@@ -502,6 +502,10 @@ TEST_CASE("TouchCalibration: is_resistive_touchscreen_name",
         REQUIRE(is_resistive_touchscreen_name("NS2016") == true);
     }
 
+    SECTION("Xptek resistive ADC (Kobra 3)") {
+        REQUIRE(is_resistive_touchscreen_name("Xptek xpt7603 TouchScreen") == true);
+    }
+
     // --- Capacitive controllers that do NOT need calibration ---
 
     SECTION("Goodix capacitive") {
