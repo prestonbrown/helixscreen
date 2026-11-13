@@ -3,6 +3,7 @@
 
 #include "ui_history_list_view.h"
 
+#include "ui_format_utils.h"
 #include "ui_virtual_list.h"
 
 #include "filament_chip_model.h"
@@ -209,7 +210,10 @@ void HistoryListView::configure_row(lv_obj_t* row, size_t data_index, const Prin
     // Date label
     lv_obj_t* date_label = helix::ui::find_required(row, "row_date", "HistoryListView");
     if (date_label) {
-        lv_label_set_text(date_label, job.date_str.c_str());
+        // DECLARATIVE_OK: a recycled pool row rebound to the job it now shows
+        lv_label_set_text(
+            date_label,
+            helix::ui::format_modified_date(static_cast<time_t>(job.start_time)).c_str());
     }
 
     // Duration label
