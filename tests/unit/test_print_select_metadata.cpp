@@ -51,7 +51,6 @@ static PrintFileData create_test_file_with_metadata(const std::string& name, tim
     file.metadata_fetched = metadata_fetched;
 
     file.size_str = format_file_size(file.file_size_bytes);
-    file.modified_str = format_modified_date(file.modified_timestamp);
     file.print_time_str = format_print_time(file.print_time_minutes);
     file.filament_str = format_filament_weight(file.filament_grams);
 
