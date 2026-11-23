@@ -34,6 +34,7 @@
 #include "bed_mesh_stats.h"
 #include "display_settings_manager.h"
 #include "format_utils.h"
+#include "gcode_wait_line.h"
 #include "i18n_plural.h"
 #include "i_moonraker_api.h"
 #include "layout_manager.h"
@@ -1156,17 +1157,13 @@ void BedMeshPanel::prepare_and_probe() {
         // Build TEMPERATURE_WAIT command for heaters we turned on
         std::string wait_cmd;
         if (preheat_turned_on_nozzle_) {
-            char buf[128];
-            std::snprintf(buf, sizeof(buf), "TEMPERATURE_WAIT SENSOR=%s MINIMUM=%.0f\n",
-                          get_printer_state().temperature_state().active_extruder_name().c_str(),
-                          kProbeNozzleTemp);
-            wait_cmd += buf;
+            wait_cmd +=
+                heat_wait_line(get_printer_state().temperature_state().active_extruder_name(),
+                               kProbeNozzleTemp) +
+                "\n";
         }
         if (preheat_turned_on_bed_) {
-            char buf[128];
-            std::snprintf(buf, sizeof(buf), "TEMPERATURE_WAIT SENSOR=heater_bed MINIMUM=%.0f",
-                          kProbeBedTemp);
-            wait_cmd += buf;
+            wait_cmd += heat_wait_line("heater_bed", kProbeBedTemp);
         }
 
         spdlog::info("[BedMeshPanel] Waiting for preheat: {}", wait_cmd);

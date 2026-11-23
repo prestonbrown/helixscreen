@@ -14,6 +14,8 @@
 #include "../test_helpers/update_queue_test_access.h"
 #include "../ui_test_utils.h"
 #include "app_globals.h"
+#include "bed_mesh_probe_temp.h"
+#include "gcode_wait_line.h"
 #include "moonraker_advanced_api.h"
 #include "moonraker_api.h"
 #include "moonraker_api_mock.h"
@@ -452,6 +454,42 @@ TEST_CASE_METHOD(BedMeshPanelFlowFixture,
     CHECK(home >= 0);
     CHECK(wait < home);
     CHECK(home < mesh);
+}
+
+TEST_CASE_METHOD(BedMeshPanelFlowFixture,
+                 "the preheat accepts a heater settled just under its target",
+                 "[bed_mesh_flow][heat_wait]") {
+    // A heater under PID can hold a fraction of a degree under its target for
+    // good: each wait must return there rather than hold the queue.
+    use_printer("");
+    set_bed(24.0, 0.0);
+
+    BedMeshPanel panel;
+    panel.init_subjects();
+    calibrate_as(panel, "default");
+
+    std::vector<std::string> waits;
+    for (const std::string& script : sent()) {
+        size_t at = 0;
+        while ((at = script.find("TEMPERATURE_WAIT", at)) != std::string::npos) {
+            const size_t end = script.find('\n', at);
+            waits.push_back(script.substr(at, end == std::string::npos ? end : end - at));
+            at += 1;
+        }
+    }
+    INFO("waits sent: " << waits.size());
+    const std::string bed_wait =
+        heat_wait_line("heater_bed", helix::bed_mesh::kDefaultProbeBedTempC);
+    CHECK(std::find(waits.begin(), waits.end(), bed_wait) != waits.end());
+    for (const auto& w : waits) {
+        INFO(w);
+        CHECK(w != "TEMPERATURE_WAIT SENSOR=heater_bed MINIMUM=" +
+                       std::to_string(static_cast<int>(helix::bed_mesh::kDefaultProbeBedTempC)));
+        CHECK(w != "TEMPERATURE_WAIT SENSOR=extruder MINIMUM=150");
+    }
+    CHECK(bed_wait == "TEMPERATURE_WAIT SENSOR=heater_bed MINIMUM=" +
+                          std::to_string(static_cast<int>(helix::bed_mesh::kDefaultProbeBedTempC -
+                                                          kHeatWaitMarginC)));
 }
 
 TEST_CASE_METHOD(BedMeshPanelFlowFixture,
