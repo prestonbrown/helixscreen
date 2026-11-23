@@ -817,7 +817,7 @@ TEST_CASE_METHOD(CrashReporterTestFixture,
     helix::CrashHistory::instance().shutdown();
 }
 
-// Phase 2: Fault Info & Register State in CrashReport [crash_reporter]
+// Fault Info & Register State in CrashReport [crash_reporter]
 
 /// Helper to write a V2 crash file with fault/register fields
 void write_crash_file_v2(const fs::path& dir, int signal = 11, const std::string& name = "SIGSEGV",
@@ -936,7 +936,7 @@ TEST_CASE_METHOD(CrashReporterTestFixture, "CrashReporter: generate_github_url i
     REQUIRE(url.size() <= 2000);
 }
 
-// Phase 3: Stack Dump, Extra Registers, Full Memory Map [crash_reporter]
+// Stack Dump, Extra Registers, Full Memory Map [crash_reporter]
 
 /// Helper to write a V3 crash file with stack dump, extra registers, and memory map
 void write_crash_file_v3(const fs::path& dir) {

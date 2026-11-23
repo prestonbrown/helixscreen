@@ -44,7 +44,7 @@ std::vector<AccelSample> two_exact_samples() {
 
 } // namespace
 
-// Step 1: render_capture() - pure, exact bytes
+// render_capture() - pure, exact bytes
 
 TEST_CASE("render_capture writes the exact three-comment-line format",
           "[belt_tension][belt_capture]") {
@@ -139,7 +139,7 @@ TEST_CASE("render_capture's header round-trips through parse_accel_csv unchanged
     }
 }
 
-// Step 2: round-trip against a real fixture
+// round-trip against a real fixture
 
 TEST_CASE("a real fixture survives render_capture unchanged",
           "[belt_tension][belt_capture][golden]") {

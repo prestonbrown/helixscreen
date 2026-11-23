@@ -385,7 +385,7 @@ TEST_CASE_METHOD(InitedLedControllerFixture,
     REQUIRE(ctrl.last_brightness() == before);
 }
 
-// Phase 1: macro: prefix handling
+// macro: prefix handling
 
 TEST_CASE_METHOD(InitedLedControllerFixture, "LedController: backend_for_strip with macro: prefix",
                  "[led][controller]") {
@@ -419,7 +419,7 @@ TEST_CASE_METHOD(InitedLedControllerFixture,
     CHECK(ctrl.toggle_power({"macro:Cabinet Light"}));
 }
 
-// Phase 2: all_selectable_strips
+// all_selectable_strips
 
 TEST_CASE_METHOD(InitedLedControllerFixture,
                  "LedController: all_selectable_strips includes native + WLED + macros",
@@ -480,7 +480,7 @@ TEST_CASE_METHOD(InitedLedControllerFixture,
     REQUIRE(strips.empty());
 }
 
-// Phase 3: first_available_strip
+// first_available_strip
 
 TEST_CASE_METHOD(InitedLedControllerFixture, "LedController: first_available_strip priority order",
                  "[led][controller]") {
@@ -537,7 +537,7 @@ TEST_CASE_METHOD(InitedLedControllerFixture,
     REQUIRE(ctrl.first_available_strip() == "macro:Desk Lamp");
 }
 
-// Phase 4: MacroBackend state tracking + abstract API
+// MacroBackend state tracking + abstract API
 
 TEST_CASE_METHOD(LedControllerFixture, "MacroBackend: ON_OFF has known state", "[led][macro]") {
     helix::led::MacroBackend backend;
@@ -1200,7 +1200,7 @@ TEST_CASE_METHOD(LedMockApiFixture,
     REQUIRE(ctrl.last_white() <= 1.0);
 }
 
-// Task 1: led_command_in_flight subject + counter scaffolding
+// led_command_in_flight subject + counter scaffolding
 
 TEST_CASE_METHOD(LedMockApiFixture, "LedController: in-flight subject defaults to 0",
                  "[led][controller][inflight]") {
@@ -1263,7 +1263,7 @@ TEST_CASE_METHOD(LedMockApiFixture, "LedController: in-flight covers every devic
     REQUIRE(lv_subject_get_int(s) == 0);
 }
 
-// Task 3: connection-state observer clears in-flight on disconnect
+// connection-state observer clears in-flight on disconnect
 
 TEST_CASE_METHOD(LedMockApiFixture, "LedController: disconnect clears in-flight LED state",
                  "[led][controller][inflight]") {
