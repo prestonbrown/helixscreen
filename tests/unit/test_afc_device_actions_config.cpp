@@ -3,7 +3,7 @@
 
 /**
  * @file test_afc_device_actions_config.cpp
- * @brief Unit tests for AFC config-backed device actions (Phase 3)
+ * @brief Unit tests for AFC config-backed device actions
  *
  * Tests for AFC configuration file integration with device actions:
  * - Hub & Cutter settings (from AFC.cfg)

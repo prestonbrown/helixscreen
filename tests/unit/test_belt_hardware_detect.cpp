@@ -14,13 +14,11 @@
  * cleanly: one of the two callbacks fires, and nothing escapes the callback
  * as an exception.
  *
- * hw.has_adxl reads helix::sensors::AccelSensorManager::sensor_count(). That
- * was reporting false on every printer until #1262 was fixed: the manager's
- * only populating call, discover_from_config(), had no production caller, so
- * `sensors_` never filled and a Voron with a real [adxl345] section detected
- * no accelerometer. The discovery sequence now seeds it from
- * configfile.config alongside the probe manager
- * (moonraker_discovery_sequence.cpp). Accelerometer modules have no
+ * hw.has_adxl reads helix::sensors::AccelSensorManager::sensor_count(). The
+ * manager's only populating call is discover_from_config(), so the discovery
+ * sequence must seed it from configfile.config alongside the probe manager
+ * (moonraker_discovery_sequence.cpp); otherwise a Voron with a real [adxl345]
+ * section detects no accelerometer (#1262). Accelerometer modules have no
  * get_status(), so configfile is the only place they appear at all.
  */
 
