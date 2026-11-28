@@ -6436,6 +6436,40 @@ TEST_CASE_METHOD(helix::VariantPresetFixture,
     TearDown();
 }
 
+// A printer added from the printer list (PrinterSwitchFlow::add_printer) gets an entry
+// with only its host, so it never records wizard_completed. Every reconnect to it, a
+// printer switch included, runs discovery's preset migration for its saved type, and a
+// choice the user made on that printer has to survive it.
+TEST_CASE_METHOD(helix::VariantPresetFixture,
+                 "a user's choice on a printer added without the wizard survives switching back",
+                 "[printer_detector][preset][1888]") {
+    SetUp();
+    std::filesystem::copy_file(std::filesystem::current_path() / "assets/config/presets/cc1.json",
+                               temp_dir + "/assets/config/presets/cc1.json");
+    config.set<bool>(config.df() + "wizard_completed", true);
+
+    config.add_printer("printer-2", {{"moonraker_host", "192.0.2.10"}, {"moonraker_port", 80}});
+    REQUIRE(config.set_active_printer("printer-2"));
+    helix::PrinterDiscovery hw;
+    hw.set_printer_objects({"extruder", "heater_bed", "fan", "fan_generic aux_fan"});
+
+    // First connection: the type is known and the preset seeds the printer's roles.
+    config.set<std::string>(config.df() + helix::wizard::PRINTER_TYPE, "Elegoo Centauri Carbon");
+    PrinterDetector::auto_detect_and_save(hw, &config);
+    REQUIRE(config.get<std::string>(config.df() + "fans/part", "") == "fan");
+
+    // The user assigns the part fan to another output, then switches away and back.
+    config.set<std::string>(config.df() + "fans/part", "fan_generic aux_fan");
+    REQUIRE(config.set_active_printer("default"));
+    REQUIRE(config.set_active_printer("printer-2"));
+    PrinterDetector::auto_detect_and_save(hw, &config);
+
+    CHECK(config.get<std::string>(config.df() + "fans/part", "") == "fan_generic aux_fan");
+
+    get_printer_state().set_printer_type_sync("");
+    TearDown();
+}
+
 // ============================================================================
 // Preset installs: nobody is asked, so detection has to decide
 // ============================================================================
