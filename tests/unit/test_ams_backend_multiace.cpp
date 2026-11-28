@@ -324,6 +324,31 @@ TEST_CASE_METHOD(MultiAceFixture, "head mode shows each ACE as a hub into its he
     CHECK_FALSE(b.slot_is_actively_loaded(multiace::bay_global(0, 1)));
 }
 
+TEST_CASE_METHOD(MultiAceFixture, "an emptied place shows no unit and the rest keep their bays",
+                 "[multiace]") {
+    json frame = ace_frame("head_mode_4ace.json");
+    frame["ace"]["aces"][1] = {{"idx", 1},
+                               {"connected", false},
+                               {"unit_present", false},
+                               {"unit_key", ""},
+                               {"slots", json::array()}};
+    frame["ace"]["aces"][3]["kind"] = "cfs";
+    CapturingMultiAce b;
+    b.frame(frame);
+    const AmsSystemInfo info = b.get_system_info();
+
+    REQUIRE(info.units.size() == 4);
+    CHECK(info.units[1].name == "ACE 1");
+    CHECK(info.units[2].name == "ACE 3");
+    CHECK(info.units[2].first_slot_global_index == multiace::bay_global(2, 0));
+    CHECK(info.units[3].name == "CFS 4");
+
+    // The emptied place's bays feed no head and cannot be loaded.
+    CHECK_FALSE(b.head_for_slot(multiace::bay_global(1, 0)).has_value());
+    CHECK(b.head_for_slot(multiace::bay_global(2, 0)) == 2);
+    CHECK_FALSE(b.load_filament(multiace::bay_global(1, 0)).success());
+}
+
 TEST_CASE_METHOD(MultiAceFixture, "an unwired head-mode ACE unit feeds no nozzle", "[multiace]") {
     CapturingMultiAce b;
     json frame = ace_frame("head_mode_4ace.json");

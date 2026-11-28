@@ -144,11 +144,22 @@ Bay parse_bay(const json& slot, int position, const std::vector<int>& gate_statu
     return bay;
 }
 
+// A place the user emptied: listed so the indices above it keep their meaning,
+// with no unit and no key. An assigned unit that is unplugged keeps its key.
+bool is_free_place(const json& u) {
+    return bool_of(field(u, "unit_present")) == false && str_or_empty(u, "unit_key").empty();
+}
+
 Unit parse_unit(const json& u, int position) {
     Unit unit;
     unit.idx = int_of(field(u, "idx")).value_or(position);
     unit.connected = bool_of(field(u, "connected")).value_or(false);
     unit.protocol = str_or_empty(u, "protocol");
+    unit.kind = str_or_empty(u, "kind");
+    if (unit.kind.empty()) {
+        unit.kind = unit.protocol;
+    }
+    unit.name = str_or_empty(u, "unit_name");
     unit.model = str_or_empty(u, "model");
     unit.firmware = str_or_empty(u, "firmware");
     unit.status = str_or_empty(u, "status");
@@ -177,6 +188,13 @@ Unit parse_unit(const json& u, int position) {
 }
 
 } // namespace
+
+std::string unit_display_name(const Unit& unit) {
+    if (!unit.name.empty()) {
+        return unit.name;
+    }
+    return fmt::format("{} {}", unit.kind == "cfs" ? "CFS" : "ACE", unit.idx + 1);
+}
 
 bool present(const helix::PrinterDiscovery& hw) {
     const auto& names = hw.ace_object_names();
@@ -227,7 +245,7 @@ StatusDelta parse_ace_status(const json& ace) {
         std::vector<Unit> units;
         int position = 0;
         for (const auto& u : *aces) {
-            if (u.is_object()) {
+            if (u.is_object() && !is_free_place(u)) {
                 units.push_back(parse_unit(u, position));
             }
             ++position;
