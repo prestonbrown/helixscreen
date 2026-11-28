@@ -39,7 +39,7 @@ def test_a_mask_that_misses_a_locale_is_reported(tmp_path):
     root = copy_tree(tmp_path)
     path = root / component.COMPONENT
     cfg = json.loads(path.read_text())
-    cfg["filemask"] = "translations/??.yml"
+    cfg["component"]["filemask"] = "translations/??.yml"
     path.write_text(json.dumps(cfg))
     assert any("misses" in m for m in component.check(root))
 
@@ -48,7 +48,7 @@ def test_a_filter_that_shows_a_variant_is_reported(tmp_path):
     root = copy_tree(tmp_path)
     path = root / component.COMPONENT
     cfg = json.loads(path.read_text())
-    cfg["language_regex"] = "^.*$"
+    cfg["component"]["language_regex"] = "^.*$"
     path.write_text(json.dumps(cfg))
     assert any("en-GB" in m for m in component.check(root))
 
@@ -57,7 +57,7 @@ def test_a_flag_that_drops_a_field_kind_is_reported(tmp_path):
     root = copy_tree(tmp_path)
     path = root / component.COMPONENT
     cfg = json.loads(path.read_text())
-    cfg["check_flags"] = cfg["check_flags"].replace("|\\{\\}", "")
+    cfg["component"]["check_flags"] = cfg["component"]["check_flags"].replace("|\\{\\}", "")
     path.write_text(json.dumps(cfg))
     assert any("placeholder flag" in m for m in component.check(root))
 
@@ -77,3 +77,20 @@ def test_a_weblate_style_edit_stays_in_the_locale_file_shape(tmp_path):
     assert files_gate.check_locale_field([target]) == []
     changed = [a for a, b in zip(text.splitlines(), weblate_output.splitlines()) if a != b]
     assert len(changed) == 1
+
+
+def test_drift_names_every_setting_the_live_component_gets_wrong():
+    wanted = json.loads((ROOT / component.COMPONENT).read_text())["component"]
+    live = dict(wanted, language_regex="^[^.]+$", edit_template=True)
+    live["file_format_params"] = dict(wanted["file_format_params"], yaml_line_wrap="80")
+    found = component.drift(wanted, live)
+    assert len(found) == 3
+    assert any("language_regex" in m for m in found)
+    assert any("file_format_params" in m for m in found)
+
+
+def test_drift_ignores_live_settings_the_file_does_not_name():
+    wanted = json.loads((ROOT / component.COMPONENT).read_text())["component"]
+    live = dict(wanted, merge_style="rebase")
+    live["file_format_params"] = dict(wanted["file_format_params"], extra_option=1)
+    assert component.drift(wanted, live) == []

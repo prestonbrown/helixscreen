@@ -2,23 +2,29 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Check translations/weblate/component.json against the repository it configures.
 
-The file is the Weblate component the maintainer creates once
-(docs/devel/TRANSLATION_SYSTEM.md, "Weblate setup"). This confirms its file mask,
-base file, language filter and placeholder flag still describe the checked-in
-locale files and agree with the prose in TRANSLATION_SYSTEM.md. No network.
+The file's "component" object is what the hosted Weblate component must hold for
+Weblate's pull requests to pass our gates (docs/devel/TRANSLATION_SYSTEM.md, "How our
+Weblate component is set up"). Offline, this confirms its file mask, base file, language
+filter and placeholder flag still describe the checked-in locale files and agree with that
+doc. With --live it also reads the public component from hosted.weblate.org (anonymous,
+read-only) and lists every setting where it differs.
 
-Exit status: 0 = consistent, 1 = a finding.
+Exit status: 0 = consistent, 1 = a finding (with --live, a difference from the live
+component is a finding).
 """
 
+import argparse
 import fnmatch
 import json
 import re
 import sys
+import urllib.request
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 COMPONENT = Path("translations/weblate/component.json")
 DOC = Path("docs/devel/TRANSLATION_SYSTEM.md")
+LIVE_URL = "https://hosted.weblate.org/api/components/helixscreen/helixscreen/"
 
 # Strings the placeholder flag must see as fields.
 FIELD_SAMPLES = ["%d", "%s", "%.1f", "%1$s", "%%", "{}", "%ld", "%u"]
@@ -26,7 +32,7 @@ FIELD_SAMPLES = ["%d", "%s", "%.1f", "%1$s", "%%", "{}", "%ld", "%u"]
 
 def check(root: Path) -> list:
     messages = []
-    cfg = json.loads((root / COMPONENT).read_text(encoding="utf-8"))
+    cfg = json.loads((root / COMPONENT).read_text(encoding="utf-8"))["component"]
 
     for field in ("repo", "branch", "file_format", "filemask", "template",
                   "language_regex", "check_flags"):
@@ -83,8 +89,29 @@ def check(root: Path) -> list:
     return messages
 
 
+def drift(wanted: dict, live: dict) -> list:
+    """One message per wanted setting the live component does not hold."""
+    messages = []
+    for key, want in wanted.items():
+        have = live.get(key)
+        if isinstance(want, dict) and isinstance(have, dict):
+            want, have = ({k: str(v) for k, v in d.items()} for d in (want, have))
+            have = {k: v for k, v in have.items() if k in want}
+        if have != want:
+            messages.append(f"live {key} is {live.get(key)!r}, the repository needs {wanted[key]!r}")
+    return messages
+
+
 def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--live", action="store_true",
+                    help="also compare with the public hosted Weblate component (network)")
+    args = ap.parse_args()
     messages = check(REPO_ROOT)
+    if args.live:
+        wanted = json.loads((REPO_ROOT / COMPONENT).read_text(encoding="utf-8"))["component"]
+        with urllib.request.urlopen(LIVE_URL, timeout=30) as response:
+            messages += drift(wanted, json.load(response))
     for message in messages:
         print(f"❌ {message}")
     if not messages:
