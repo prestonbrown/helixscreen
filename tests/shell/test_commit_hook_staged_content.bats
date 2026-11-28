@@ -143,9 +143,65 @@ assert_judged_on_staged_file() {
     lacks "Found trailing whitespace:" "$output"
 }
 
+# Malformed XML in the index alone: the hook fails and the gates that parse in
+# Python name the file, on every runner. The xmllint pass of phase1 adds a line
+# of its own only where that tool is installed. Then the same offense on disk
+# alone passes, and says neither.
+assert_malformed_xml_judged_on_staged_file() {
+    local xml="$1" parsed="error: $1: not parseable XML"
+    stage "$xml" a-broken.xml
+    check
+    [ "$status" -ne 0 ] || fail "malformed XML in the index alone passed the hook: $output"
+    contains "$parsed" "$output"
+    if command -v xmllint >/dev/null 2>&1; then
+        contains "Invalid XML: $xml" "$output"
+    fi
+
+    unstage_all
+    fixture a-broken.xml > "$xml"
+    stage "$xml" a-more.xml
+    check
+    [ "$status" -eq 0 ] || fail "malformed XML on disk alone failed the hook: $output"
+    lacks "$parsed" "$output"
+    if command -v xmllint >/dev/null 2>&1; then
+        lacks "Invalid XML: $xml" "$output"
+    fi
+}
+
+# A copy of PATH with every directory that holds $1 replaced by one without it.
+path_without() {
+    local tool="$1" root out= d f i=0
+    root="$BATS_TEST_TMPDIR/path-without-$tool"
+    local dirs
+    IFS=: read -ra dirs <<< "$PATH"
+    for d in "${dirs[@]}"; do
+        [ -d "$d" ] || { out="${out:+$out:}$d"; continue; }
+        if [ -e "$d/$tool" ]; then
+            i=$((i + 1))
+            mkdir -p "$root/$i"
+            for f in "$d"/*; do
+                [ "${f##*/}" = "$tool" ] || ln -s "$f" "$root/$i/${f##*/}" 2>/dev/null
+            done
+            d="$root/$i"
+        fi
+        out="${out:+$out:}$d"
+    done
+    printf '%s\n' "$out"
+}
+
 @test "malformed XML is judged on the staged file" {
-    assert_judged_on_staged_file "$XML" a-broken.xml a-more.xml \
-        "Invalid XML: $XML"
+    assert_malformed_xml_judged_on_staged_file "$XML"
+}
+
+@test "malformed XML is refused where xmllint is not installed" {
+    # CI's runner has no xmllint, so phase1 skips its pass there. The gates
+    # that parse in Python still refuse the file, by name.
+    stage "$XML" a-broken.xml
+    run env PATH="$(path_without xmllint)" bash -c 'cd "$1" && QC_NO_CACHE=1 ./scripts/quality-checks.sh --staged-only' _ "$R"
+    [ "$status" -ne 0 ] || fail "malformed XML passed the hook with no xmllint on PATH: $output"
+    contains "xmllint not found - skipping XML validation" "$output"
+    lacks "Invalid XML:" "$output"
+    contains "error: $XML: not parseable XML" "$output"
 }
 
 @test "a hand-built header button is judged on the staged XML, not the working copy" {
@@ -434,8 +490,7 @@ lock_waiter() (
 }
 
 @test "malformed XML in a staged path with a space is judged" {
-    assert_judged_on_staged_file "$XML_SPACE" a-broken.xml a-more.xml \
-        "Invalid XML: $XML_SPACE"
+    assert_malformed_xml_judged_on_staged_file "$XML_SPACE"
 }
 
 @test "the hook formats XML in a staged path with a space" {
