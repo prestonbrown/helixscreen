@@ -231,3 +231,31 @@ _stop_without_pidof() { # mode
 
     [ "$status" -eq 0 ] || fail "status said not running: $output"
 }
+
+# =============================================================================
+# PATH
+# =============================================================================
+
+# The init's PATH line, evaluated with the given inherited PATH.
+_init_path() { # inherited PATH
+    local line
+    line=$(grep '^export PATH=' "$INIT_SCRIPT")
+    env -i PATH="$1" /bin/sh -c "$line; printf '%s' \"\$PATH\""
+}
+
+@test "init PATH reaches Entware tools a boot environment omits, after the system directories" {
+    local p
+    p=$(_init_path "/usr/sbin:/usr/bin:/sbin:/bin")
+    case ":$p:" in *:/opt/bin:*) ;; *) echo "no /opt/bin in $p"; return 1 ;; esac
+    # Every system directory comes before /opt/bin, so a shim there never wins.
+    local before="${p%%:/opt/bin*}"
+    for d in /usr/sbin /usr/bin /sbin /bin; do
+        case ":$before:" in *:$d:*) ;; *) echo "$d not ahead of /opt/bin in $p"; return 1 ;; esac
+    done
+}
+
+@test "init PATH keeps an inherited shim directory behind the system directories" {
+    local p
+    p=$(_init_path "/mnt/UDISK/bin:/usr/bin")
+    [ "${p%%:/mnt/UDISK/bin*}" = "/usr/sbin:/usr/bin:/sbin:/bin" ]
+}
