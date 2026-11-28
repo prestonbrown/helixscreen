@@ -145,6 +145,7 @@ const char* plugin_status_name(PluginStatus s) {
 
 PluginHost::PluginHost(Deps deps) : deps_(std::move(deps)) {
     g_live_host = this;
+    set_live(this);
     layout_hook_ = theme_manager_add_layout_refresh_hook(
         [this](lv_display_t* display) { refresh_layout_constants(display); });
 }
@@ -162,8 +163,10 @@ PluginHost::~PluginHost() {
     theme_manager_remove_layout_refresh_hook(layout_hook_);
     unload_all();
     guard_.invalidate();
-    if (g_live_host == this)
+    if (g_live_host == this) {
         g_live_host = nullptr;
+        set_live(nullptr);
+    }
 }
 
 void PluginHost::load_from(const std::string& dir) {

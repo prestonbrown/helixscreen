@@ -447,6 +447,7 @@ src/ui/plugin/plugins_overlay.cpp  # not in the v1 Core+AMS cut
 src/plugin/plugin_source.cpp  # not in the v1 Core+AMS cut
 src/plugin/plugin_source_app.cpp  # not in the v1 Core+AMS cut
 src/plugin/plugin_dir_watcher.cpp  # not in the v1 Core+AMS cut
+src/plugin/plugin_host_api.cpp  # not in the v1 Core+AMS cut
 src/ui/plugin/plugin_canvas.cpp  # not in the v1 Core+AMS cut
 src/network/wifi_link_monitor.cpp  # only consumers are application.cpp and the debug bundle, both excluded
 src/ui/ui_presentation_gate.cpp  # not in the v1 Core+AMS cut

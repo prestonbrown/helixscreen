@@ -130,6 +130,7 @@ CLEARED_PAIRS: tuple[tuple[str, str], ...] = (
     ("plugin", "plugin_overlay_host.h"),
     ("plugin", "plugin_presenter.h"),
     ("plugin", "grid_layout.h"),
+    ("plugin", "plugin_host.h"),
 )
 
 # A header with no same-stem .cpp takes its owner from the first row whose prefix
