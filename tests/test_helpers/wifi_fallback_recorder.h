@@ -12,7 +12,9 @@
  * fallback that counts its starts, so a case sees both the ask and the install
  * without looking inside the manager. The factory is scoped
  * (WiFiManager::ScopedBackendFactory): the previous one is back when the
- * recorder dies. Declare it before the manager, so that it outlives it.
+ * recorder dies, so the recorder has to be alive at the swap it counts. A
+ * manager's destructor asks for nothing, so one destroyed after the recorder
+ * is gone is fine.
  */
 
 #include "wifi_backend_wpa_supplicant.h"

@@ -110,6 +110,8 @@ class WiFiManager {
     /// backend of the global manager get_wifi_manager() builds, and the
     /// wpa_supplicant fallback a manager swaps to after INIT_FAILED. The
     /// manager that asks is passed, so a test can tell its managers apart.
+    /// get_wifi_manager() asks under its own lock, so a factory that calls
+    /// get_wifi_manager() deadlocks.
     using BackendFactory = std::function<std::unique_ptr<WifiBackend>(const WiFiManager& for_owner,
                                                                       bool silent, bool fallback)>;
 

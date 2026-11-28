@@ -451,11 +451,13 @@ TEST_CASE_METHOD(RootFixture, "settings root: Android shows the printer host as 
 
     // The root builds its EthernetManager through the factory it is given.
     // Installing one drops any manager the root holds, so the count starts at
-    // zero whatever an earlier case left.
-    int built = 0;
-    get_global_settings_panel().set_ethernet_manager_factory([&] {
-        ++built;
-        return std::make_unique<EthernetManager>(ethernet_mock_);
+    // zero whatever an earlier case left. The root keeps the factory until
+    // this fixture puts its own back, so it shares the count and the mock by
+    // value and borrows nothing of this case.
+    const auto built = std::make_shared<int>(0);
+    get_global_settings_panel().set_ethernet_manager_factory([built, mock = ethernet_mock_] {
+        ++*built;
+        return std::make_unique<EthernetManager>(mock);
     });
 
     helix::set_platform_override(1); // force Android
@@ -466,7 +468,7 @@ TEST_CASE_METHOD(RootFixture, "settings root: Android shows the printer host as 
 
     // The Android row builds no EthernetManager: the platform has no backend
     // for it, so building one only logs an error.
-    CHECK(built == 0);
+    CHECK(*built == 0);
 
     // No async probe was issued either: give any stray one a moment to land,
     // then confirm the status still reads the host rather than having been
@@ -476,7 +478,7 @@ TEST_CASE_METHOD(RootFixture, "settings root: Android shows the printer host as 
 
     // The desktop row does build one, so the zero above is the Android row's own.
     get_global_settings_panel().refresh_status_lines();
-    CHECK(built == 1);
+    CHECK(*built == 1);
 
     config->set<std::string>(host_key, saved_host);
     config->set<int>(port_key, saved_port);
