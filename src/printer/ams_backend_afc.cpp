@@ -279,8 +279,8 @@ void AmsBackendAfc::on_started() {
     // Always attempt the lane_data query. There is no reliable capability flag to
     // gate on: AFC's `lane_data_enabled` reports whether Moonraker has the (now
     // unused) [lane_data] section, NOT whether the database namespace holds data —
-    // send_lane_data() writes to the database unconditionally. A live BoxTurtle on
-    // 2026-07-26 had lane_data_enabled=false with a fully populated namespace.
+    // send_lane_data() writes to the database unconditionally. A live BoxTurtle
+    // can report lane_data_enabled=false with a fully populated namespace.
     // Attempting and adapting is the only correct detection: a missing namespace
     // just errors, and the probe is silent.
     query_lane_data();
@@ -687,7 +687,7 @@ PathTopology AmsBackendAfc::get_unit_topology(int unit_index) const {
         }
         return system_info_.units[unit_index].topology;
     }
-    return compute_topology_unlocked(); // Fallback to system-wide topology
+    return compute_topology_unlocked();
 }
 
 PathSegment AmsBackendAfc::get_filament_segment() const {
@@ -698,12 +698,10 @@ PathSegment AmsBackendAfc::get_filament_segment() const {
 PathSegment AmsBackendAfc::get_slot_filament_segment(int slot_index) const {
     std::lock_guard<std::mutex> lock(mutex_);
 
-    // Check if this is the active slot - return the current filament segment
     if (slot_index == system_info_.current_slot && system_info_.filament_loaded) {
         return compute_filament_segment_unlocked();
     }
 
-    // For non-active slots, check lane sensors to determine filament position
     const auto* entry = slots_.get(slot_index);
     if (!entry) {
         return PathSegment::NONE;
@@ -724,10 +722,10 @@ PathSegment AmsBackendAfc::get_slot_filament_segment(int slot_index) const {
     // clear. There is no per-slot hub sensor to fall back on for a non-active
     // slot, so below load/prep is the furthest this can honestly report.
     if (sensors.load) {
-        return PathSegment::LANE; // Filament in lane (load sensor triggered)
+        return PathSegment::LANE;
     }
     if (sensors.prep) {
-        return PathSegment::PREP; // Filament at prep sensor
+        return PathSegment::PREP;
     }
 
     // Check slot status - if available, assume filament at spool
@@ -794,7 +792,7 @@ AmsBackendAfc::recovery_actions_for_lane(const std::string& lane) const {
 
     const bool toolhead_loaded = tool_start_sensor_ || system_info_.filament_loaded;
     if (toolhead_loaded) {
-        // Closes R1: unload from the toolhead before any eject is possible.
+        // Unload from the toolhead before any eject is possible.
         // Retracts filament back out through the melt zone — cold, it snaps or
         // leaves the plug behind.
         actions.push_back({lv_tr("Unload"), "TOOL_UNLOAD", "afc::tool_unload", "",
@@ -883,7 +881,6 @@ AmsBackendAfc::classify_error(const std::string& raw_line,
 
     std::lock_guard<std::mutex> lock(mutex_);
 
-    // Strip the "!! " prefix for the detail text.
     std::string detail = helix::strip_bang_prefix(raw_line);
 
     // 1) Toolhead jam / break (handle_toolhead_runout signature).
@@ -928,8 +925,8 @@ AmsBackendAfc::toolchange_phase_template(StepOperationType op) const {
     //
     // The phases are therefore ordered by FIRST occurrence — poop, brush, kick —
     // not by the order a naive reading of the macro names suggests. Listing kick
-    // before brush made the published index run 4 -> 6 -> 5 -> 6 on every stock
-    // toolchange: the bar jumped to "Brush nozzle", snapped back to "Kick away",
+    // before brush makes the published index run 4 -> 6 -> 5 -> 6 on every stock
+    // toolchange: the bar jumps to "Brush nozzle", snaps back to "Kick away",
     // then forward again. The bar has no notion of a repeated step, so the
     // trailing wipe re-reports the brush phase; AmsState::set_narration_phase()
     // latches the high-water index and swallows it.
@@ -1155,7 +1152,6 @@ PathSegment AmsBackendAfc::compute_filament_segment_unlocked() const {
         lane_to_check = slots_.index_of(current_lane_name_);
     }
 
-    // If we have a current lane, check its sensors
     if (lane_to_check >= 0) {
         const auto* entry = slots_.get(lane_to_check);
         if (entry) {
@@ -1171,7 +1167,6 @@ PathSegment AmsBackendAfc::compute_filament_segment_unlocked() const {
         }
     }
 
-    // Fallback: check all lanes for any sensor activity
     for (int i = 0; i < slots_.slot_count(); ++i) {
         const auto* entry = slots_.get(i);
         if (!entry)
@@ -1218,9 +1213,9 @@ void AmsBackendAfc::handle_status(const nlohmann::json& params) {
         // Distinct from the flag above, which is true whichever WAY the AFC object
         // spoke — a named current_load sets it too. This one means specifically
         // "AFC said nothing is at the toolhead", and only apply_mount_state()
-        // consults it. Both are per-frame locals on purpose: #1229 was a value
-        // latching and never moving again, and a variable reborn every frame
-        // cannot latch.
+        // consults it. Both are per-frame locals on purpose: a value that latches
+        // never moves again (#1229), and a variable reborn every frame cannot
+        // latch.
         bool afc_stated_unloaded = false;
 
         if (frame.afc) {
@@ -1345,10 +1340,10 @@ void AmsBackendAfc::handle_status(const nlohmann::json& params) {
         // Parse unit-level Klipper objects (AFC_BoxTurtle, AFC_OpenAMS, AFC_vivid).
         // These build the multi-unit layout (apply_unit_object →
         // rebuild_unit_map_from_klipper → reorganize_slots), so they MUST run before
-        // anything that resolves a lane to a unit. Parsing buffers first meant every
-        // buffer in the first frame resolved against the synthetic single unit
-        // initialize_slots() creates, and a five-unit rig put all five buffers on
-        // unit 0.
+        // anything that resolves a lane to a unit. Parsing buffers first resolves
+        // every buffer in the first frame against the synthetic single unit
+        // initialize_slots() creates, and a five-unit rig puts all five buffers
+        // on unit 0.
         for (auto& unit_info : unit_infos_) {
             if (auto it = frame.units.find(unit_info.klipper_key); it != frame.units.end()) {
                 apply_unit_object(unit_info, it->second);
@@ -1889,7 +1884,6 @@ void AmsBackendAfc::apply_afc_state(const afc::StateDelta& afc, std::string& def
         if (slot_index >= 0) {
             system_info_.current_slot = slot_index;
             current_slot_set_by_afc_state = true;
-            // Derive current_tool from slot's mapped tool
             int mapped = slots_.tool_for_slot(slot_index);
             if (mapped >= 0) {
                 system_info_.current_tool = mapped;
@@ -1960,7 +1954,6 @@ void AmsBackendAfc::apply_afc_state(const afc::StateDelta& afc, std::string& def
         // Track message type for per-lane error severity mapping
         last_message_type_ = msg_type;
 
-        // Handle message text changes for toast/notification dispatch
         if (msg_text.empty()) {
             // Error cleared - reset dedup tracking and the visible detail.
             // operation_detail outranks the action-derived string in
@@ -1977,7 +1970,6 @@ void AmsBackendAfc::apply_afc_state(const afc::StateDelta& afc, std::string& def
             // in a later session.
             AfcMessageDedup::instance().record_cleared();
         } else if (msg_text != last_seen_message_) {
-            // New or changed message - update dedup tracker
             last_seen_message_ = msg_text;
             rederive_lane_sensors_locked();
 
@@ -2534,7 +2526,6 @@ void AmsBackendAfc::apply_lane_status(int slot_index, const std::string& lane_na
     prepare_lane_repaint_locked(slot_index, slot);
     apply_resolved_lane(slot, slot_index);
 
-    // Populate or clear per-slot error based on lane status
     if (data.status) {
         if (*data.status == "Error") {
             if (acknowledged_lane_errors_.count(lane_name) == 0) {
@@ -2789,7 +2780,6 @@ void AmsBackendAfc::apply_hub(const std::string& hub_name, const afc::HubDelta& 
             bool owns_hub =
                 std::find(uinfo.hubs.begin(), uinfo.hubs.end(), hub_name) != uinfo.hubs.end();
             if (owns_hub) {
-                // Find the corresponding system_info_ unit by name
                 std::string display_name = uinfo.type + " " + uinfo.name;
                 for (auto& sys_unit : system_info_.units) {
                     if (sys_unit.name == display_name) {
@@ -2810,7 +2800,6 @@ void AmsBackendAfc::apply_hub(const std::string& hub_name, const afc::HubDelta& 
                 break;
             }
         }
-        // Fallback: direct name match (hub name == unit name)
         if (!found) {
             for (auto& unit : system_info_.units) {
                 if (unit.name == hub_name) {
@@ -3292,7 +3281,6 @@ void AmsBackendAfc::rebuild_unit_map_when_complete() {
 }
 
 void AmsBackendAfc::rebuild_unit_map_from_klipper() {
-    // Rebuild unit_lane_map_ from unit_infos_ data and trigger reorganization
     unit_lane_map_.clear();
     for (const auto& ui : unit_infos_) {
         if (!ui.lanes.empty()) {
@@ -3323,8 +3311,8 @@ void AmsBackendAfc::rebuild_unit_map_from_klipper() {
                         // name. An unrecognisable name leaves hub_tool_label at its
                         // -1 "absent" default rather than inventing a number.
                         // ui.extruders holds AFC SECTION names, so this must go
-                        // through the resolver — parsing them directly left every
-                        // unit at -1 on a renamed config and defeated the
+                        // through the resolver — parsing them directly leaves every
+                        // unit at -1 on a renamed config and defeats the
                         // cross-unit nozzle merge entirely.
                         if (ui.topology == PathTopology::HUB && ui.extruders.size() == 1) {
                             const int n = tool_index_for_extruder_unlocked(ui.extruders[0]);
@@ -3364,8 +3352,8 @@ bool AmsBackendAfc::apply_afc_version_response(const nlohmann::json& response) {
     // Informational only — never gate behavior on this. AFC removed the code that
     // writes the afc-install namespace (its commit 7d20db7, #451, 2025-06-16), so
     // the value is either absent or frozen at whatever it was before that date. A
-    // live BoxTurtle reported "1.0.0" on 2026-07-26 while its payload proved
-    // 1.0.32-era. Capabilities are detected from the data itself instead.
+    // live BoxTurtle can report "1.0.0" while its payload proves it 1.0.32-era.
+    // Capabilities are detected from the data itself instead.
     spdlog::info("[AMS AFC] Reported AFC version: {} (informational; capabilities are "
                  "feature-detected)",
                  afc_version_);
@@ -3767,11 +3755,10 @@ void AmsBackendAfc::apply_configfile_topology(ConfigfileTopology topo) {
         spdlog::debug("[AMS AFC] configfile: {} AFC_extruder -> Klipper extruder names",
                       extruder_klipper_names_.size());
 
-        // This query races the first status frames — on the reporter's
-        // machine it landed 17ms after the units were first mapped, so
-        // every toolhead label was derived from names it could not yet
-        // resolve. Redo that derivation now rather than carrying wrong
-        // labels until AFC happens to push another unit frame.
+        // This query races the first status frames: it can land 17ms after the
+        // units are first mapped, so every toolhead label would be derived from
+        // names that could not be resolved yet. Redo that derivation now rather
+        // than carrying wrong labels until AFC happens to push another unit frame.
         if (!extruder_klipper_names_.empty() && !unit_infos_.empty()) {
             rebuild_unit_map_from_klipper();
         }
@@ -3921,8 +3908,8 @@ int AmsBackendAfc::tool_index_for_extruder_unlocked(const std::string& ext_name)
     // to start (AFC_extruder.py:384 rejects any th_extruder_name without
     // "extruder" in it), so on every machine that boots at all the answer
     // exists and has merely not arrived — the query races the first status
-    // frames by milliseconds. Warning here told users to add an option they
-    // were already required to have. query_afc_configfile_topology() clears
+    // frames by milliseconds. A warning here would tell users to add an
+    // option they are already required to have. query_afc_configfile_topology() clears
     // the warned set when it lands, so a config that genuinely lacks one still
     // gets told, once, with the evidence in hand.
     if (!configfile_answered_) {
@@ -4077,7 +4064,6 @@ void AmsBackendAfc::apply_lane_data(const std::vector<afc::LaneDataRecord>& reco
         pending_tool_lane_data_.reset();
     }
 
-    // Extract lane names and sort numerically (lane2 < lane10, not alphabetically)
     std::sort(lane_keys.begin(), lane_keys.end(), natural_less);
 
     // This payload is a supplement (colours, materials, spool ids), never the
@@ -4269,8 +4255,8 @@ void AmsBackendAfc::apply_mount_state(bool extruder_set_active_slot, bool afc_st
             system_info_.mount_state = MountState::MOUNTED;
             // mounted_tool is an int for consumers that predate extruder-name
             // identity. -1 is its "unknown" value, already used by the NONE
-            // branch above; the old .value_or(0) here meant a renamed config
-            // had every extruder in turn claim to be T0 as it was parsed.
+            // branch above; defaulting to 0 here would have every extruder in
+            // turn claim to be T0 on a renamed config as it is parsed.
             system_info_.mounted_tool = tool_index_for_extruder_unlocked(mounted_name);
 
             // The mounted extruder names its own seated lane. Precise even where
@@ -4309,8 +4295,8 @@ void AmsBackendAfc::apply_mount_state(bool extruder_set_active_slot, bool afc_st
 
     // UNKNOWN means no carriage exists (every non-toolchanger machine) or no
     // signal has arrived yet. Either way there is nothing to assert, and the
-    // negotiated value stands — this is what keeps single-extruder AFC, Box
-    // Turtle and friends behaving exactly as before.
+    // negotiated value stands — this is what leaves single-extruder AFC, Box
+    // Turtle and friends untouched.
     if (system_info_.mount_state == MountState::UNKNOWN) {
         return;
     }
@@ -4324,9 +4310,9 @@ void AmsBackendAfc::apply_mount_state(bool extruder_set_active_slot, bool afc_st
 
     if (system_info_.mount_state == MountState::NONE) {
         // Parked toolheads may well hold filament — that is normal on a
-        // toolchanger and does NOT make any of them current. Before #1229 the
-        // first such lane was elected and then latched, because the other
-        // writers are all guarded by `current_slot < 0`.
+        // toolchanger and does NOT make any of them current. Electing the first
+        // such lane latches it, because the other writers are all guarded by
+        // `current_slot < 0` (#1229).
         if (system_info_.current_slot != -1 || system_info_.filament_loaded) {
             spdlog::debug("[AMS AFC] Carriage empty — clearing elected slot {} (filament_loaded "
                           "was {})",
@@ -4388,8 +4374,8 @@ void AmsBackendAfc::apply_mount_state(bool extruder_set_active_slot, bool afc_st
         // machine. The suppression would never fire in production and only look
         // fixed in a fixture with no per-extruder data.
         // extruder_sensors_ is keyed by AFC SECTION name, so this needs the
-        // resolver too; parsing the key directly matched nothing on a renamed
-        // config and silently took the "no evidence" branch below every frame.
+        // resolver too; parsing the key directly matches nothing on a renamed
+        // config and silently takes the "no evidence" branch below every frame.
         const AfcExtruderSensors* mounted_sensors = nullptr;
         for (const auto& entry : extruder_sensors_) {
             const int tool_num = tool_index_for_extruder_unlocked(entry.first);
@@ -4458,7 +4444,6 @@ void AmsBackendAfc::initialize_slots(const std::vector<std::string>& lane_names)
     slots_.initialize("AFC", lane_names);
     lane_sensors_.clear();
 
-    // Set up system_info_ for non-slot fields (unit-level metadata)
     AmsUnit unit;
     unit.unit_index = 0;
     unit.name = "AFC";
@@ -4497,7 +4482,6 @@ void AmsBackendAfc::initialize_slots(const std::vector<std::string>& lane_names)
     // placeholder. apply_lane_data()'s T(n) join must not trust it.
     firmware_mapped_slots_.clear();
 
-    // Clear pre-init storage now that registry is initialized
     discovered_lane_names_.clear();
 }
 
@@ -4513,11 +4497,9 @@ void AmsBackendAfc::initialize_slots(const std::vector<std::string>& lane_names)
  */
 void AmsBackendAfc::reorganize_slots() {
     if (unit_lane_map_.size() <= 1) {
-        // Single unit - just update the name if available
         if (!unit_lane_map_.empty() && !system_info_.units.empty()) {
             const auto& map_name = unit_lane_map_.begin()->first;
             system_info_.units[0].name = map_name;
-            // Set pretty display name from unit_infos_ if available
             for (const auto& uinfo : unit_infos_) {
                 std::string full_name = uinfo.type + " " + uinfo.name;
                 if (full_name == map_name) {
@@ -4967,7 +4949,7 @@ bool AmsBackendAfc::can_recover_lane_position(int slot_index) const {
     // the reset moves anyway, retracting the lane while the extruder still
     // gripped the filament. Reported as AFCProject/AFC-Klipper-Add-On#803,
     // fixed by their PR #814 and shipping in 1.3.0. Installs predating that —
-    // including the .112 BoxTurtle as of 2026-07-29 — still fall through.
+    // including the .112 BoxTurtle — still fall through.
     //
     // Even against 1.3.0 this stays: upstream reads one signal (AFC.current),
     // while toolhead_is_free_unlocked() reads three, and two of them catch the
@@ -5020,15 +5002,15 @@ bool AmsBackendAfc::can_recover_lane_position(int slot_index) const {
     // The hub sensor is shared by every lane on the unit, so it cannot say whose
     // filament is past it. Only offer the recovery on a lane AFC itself names.
     //
-    // This deliberately offers NOTHING when AFC names no lane (#1182). The older
-    // all-lanes fallback assumed a wrong guess cost one harmless refusal; the
-    // blind opening retract documented above is why that was wrong. Nor does
+    // This deliberately offers NOTHING when AFC names no lane (#1182). Offering
+    // every lane would assume a wrong guess costs one harmless refusal; the
+    // blind opening retract documented above is why it does not. Nor does
     // refusing strand the user: the sidebar Reset dispatches AFC_RESET, which is
     // AFC's own lane picker (cmd_AFC_RESET), and its candidate list is a better
     // answer than anything we could guess from a shared sensor.
     //
-    // That picker is still not self-consistent, though, and #803 closing did not
-    // change it: cmd_AFC_RESET filters on raw_load_state while cmd_AFC_LANE_RESET
+    // That picker is still not self-consistent, though, and the #803 fix leaves
+    // it so: cmd_AFC_RESET filters on raw_load_state while cmd_AFC_LANE_RESET
     // requires hub_obj.state, so a lane at prep with a clear hub gets offered and
     // then errors "Hub is already clear while trying to reset '<lane>'". That
     // error latches in printer.AFC.message and re-fires for the session.
@@ -5634,7 +5616,7 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
         // since well before any version we would recognize, and the version string
         // is not a usable signal (AFC stopped writing it — see
         // apply_afc_version_response). Skipping gcode on an unrecognized version
-        // caused issue #644, where spool assignment silently bypassed AFC.
+        // silently bypasses AFC for spool assignment (#644).
         std::string lane_name = slots_.name_of(slot_index);
         if (!lane_name.empty()) {
             // AFC copies the lane's material into lane_data, where the slicer
@@ -5676,8 +5658,8 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
             //   valid id  -> AFC fetches the spool from Spoolman and overwrites
             //               material, color, weight, temps, density, diameter
             //   empty id  -> AFC runs clear_values() and wipes all of the above
-            // Emitting it last made a single save set the data and then destroy it,
-            // which is why an edit needed two passes to stick.
+            // Emitting it last makes a single save set the data and then destroy it,
+            // which is why an edit needs two passes to stick.
 
             if (info.spoolman_id > 0) {
                 execute_gcode(
@@ -5701,7 +5683,7 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
             // Material (validate to prevent command injection). The material
             // charset is deliberately wider than an identifier's: `PLA+`,
             // `PA6-CF` and `Silk PLA` are all in our own filament database, and
-            // gating this on is_safe_gcode_param() dropped every one of them.
+            // gating this on is_safe_gcode_param() drops every one of them.
             if (!afc_material.empty() && IMoonrakerAPI::is_safe_material_param(afc_material)) {
                 execute_gcode(fmt::format("SET_MATERIAL LANE={} MATERIAL={}", lane_name,
                                           IMoonrakerAPI::gcode_param_value(afc_material)),
@@ -5712,7 +5694,6 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
                 rejected_material = info.material;
             }
 
-            // Weight (if valid)
             if (info.remaining_weight_g > 0) {
                 execute_gcode(set_weight_command(lane_name, info.remaining_weight_g));
             }
@@ -5933,8 +5914,8 @@ AmsError AmsBackendAfc::enable_bypass() {
         // execute_gcode() is fire-and-forget — it returns success before Klipper
         // answers and passes silent=true — so a bypass request with filament at
         // the toolhead would report success and change nothing. Refusing here is
-        // what makes allows_implicit_chaining() == false safe: the sidebar no
-        // longer unloads on AFC's behalf, so AFC has to give the answer (#1229).
+        // what makes allows_implicit_chaining() == false safe: the sidebar does
+        // not unload on AFC's behalf, so AFC has to give the answer (#1229).
         if (system_info_.filament_loaded) {
             return AmsError(AmsResult::WRONG_STATE, "Unload filament first",
                             lv_tr("Filament is loaded at the toolhead. Unload it before enabling "
@@ -6245,7 +6226,6 @@ void AmsBackendAfc::update_tip_method_from_config() {
         }
     }
 
-    // Check tip forming from [AFC] section
     bool form_tip = parser.get_bool("AFC", "form_tip", false);
 
     TipMethod method = TipMethod::NONE;
@@ -6272,7 +6252,6 @@ std::vector<helix::printer::DeviceSection> AmsBackendAfc::get_device_sections() 
     std::lock_guard<std::mutex> lock(mutex_);
     auto sections = helix::printer::afc_default_sections();
 
-    // Hide tip forming section when tip forming isn't the active method
     if (system_info_.tip_method != TipMethod::TIP_FORM) {
         sections.erase(std::remove_if(sections.begin(), sections.end(),
                                       [](const helix::printer::DeviceSection& s) {
@@ -6353,7 +6332,6 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
     using helix::printer::ActionType;
     using helix::printer::DeviceAction;
 
-    // Start from shared defaults for static actions
     auto actions = helix::printer::afc_default_actions();
 
     // get_device_sections() drops the tip_forming section unless tip forming
@@ -6490,7 +6468,6 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
     bool macro_ready = loaded && macro_vars_config_ && macro_vars_config_->is_loaded();
     std::string not_loaded_reason = TR_NOOP("Loading configuration...");
 
-    // Find first AFC_hub section from config (for hub actions)
     std::string hub_section;
     if (cfg_ready) {
         auto hubs = afc_config_->parser().get_sections_matching("AFC_hub");
@@ -6500,7 +6477,6 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
     }
     bool hub_ready = cfg_ready && !hub_section.empty();
 
-    // Config save state
     bool has_changes = (afc_config_ && afc_config_->has_unsaved_changes()) ||
                        (macro_vars_config_ && macro_vars_config_->has_unsaved_changes());
 
@@ -6593,7 +6569,6 @@ AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
                     break;
                 }
             }
-            // Fall back to first known hub
             if (hub_name.empty() && !hub_names_.empty()) {
                 hub_name = hub_names_[0];
             }
@@ -6624,7 +6599,7 @@ AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
             AmsError err = execute_gcode("SET_LONG_MOVE_SPEED LANE=" + slots_.name_of(i) + " " +
                                          param + "=" + std::to_string(multiplier));
             if (!err)
-                return err; // Return first error
+                return err;
         }
         return AmsErrorHelper::success();
     } else if (action_id == "test_lanes") {
@@ -6655,7 +6630,7 @@ AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
         // parameter to the CURRENT value — `gcmd.get_int("ENABLE",
         // self._get_quiet_mode(), ...)` (AFC.py v1.2.0:934-953, identical at
         // v1.1.0:736-756) — so a bare `AFC_QUIET_MODE` sets quiet mode to what
-        // it already was and the button did nothing.
+        // it already was and the button does nothing.
         //
         // The `show_macros` wrapper does not supply one either: _create_options
         // emits `{%set dummy=params.ENABLE|default('0')|int%}` followed by
@@ -6749,8 +6724,8 @@ AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
         // UPDATE_TOOLHEAD_SENSORS / SAVE_EXTRUDER_VALUES are mux commands
         // keyed on the AFC_extruder SECTION name (AFC_extruder.py:364-369,
         // muxed on self.name = the section suffix), not on the Klipper
-        // extruder name. Rebuilding "extruder<N>" here addressed a mux key
-        // that does not exist on a renamed config, so both commands failed.
+        // extruder name. Rebuilding "extruder<N>" here addresses a mux key
+        // that does not exist on a renamed config, so both commands fail.
         // Same key the sibling AFC_SET_EXTRUDER_LED action already uses.
         std::string ext_name;
         {

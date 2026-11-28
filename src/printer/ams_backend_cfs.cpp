@@ -293,7 +293,7 @@ void AmsBackendCfs::query_box_state() {
     objects_to_query["box"] = nullptr;
     objects_to_query["motor_control"] = nullptr;
     objects_to_query["filament_switch_sensor filament_sensor"] = nullptr;
-    // Phase synthesis (Task #2) needs target rises to detect purge phase
+    // Phase synthesis needs target rises to detect purge phase
     objects_to_query["extruder"] = nlohmann::json::array({"target", "temperature"});
 
     nlohmann::json params = {{"objects", objects_to_query}};
@@ -1020,8 +1020,7 @@ void AmsBackendCfs::handle_status(const nlohmann::json& params) {
     // Probe-on-insert. Firmware reports occupancy the moment a spool goes in but
     // does NOT read its RFID, so a tagged spool sits at vender "unknown" /
     // material_type "unknown" indefinitely and a stale override keeps painting
-    // the lane. Diagnosed by cubewhy on prestonbrown/helixscreen#1077 and
-    // reproduced on a K2 Plus with a genuine Creality tag.
+    // the lane (prestonbrown/helixscreen#1077).
     //
     // BOX_INFO_REFRESH is the whole sequence and all three steps are load
     // bearing — measured on a K2 Plus, bay C, red Creality PLA:
@@ -1083,7 +1082,7 @@ void AmsBackendCfs::handle_box_frame(const nlohmann::json& box, bool print_holds
     spdlog::trace("[AMS CFS] Received box data with {} keys", box.size());
 
     // Log box.filament_useup transitions with box-local context. Decoded
-    // (2026-06-18, live K2 runout->reload): runout / path-empty signal —
+    // from a live K2 runout->reload: runout / path-empty signal —
     // 1 when no filament at the box gate (pre-load, runout), 0 when loaded
     // and feeding. Reads only the notification's own fields — no
     // system_info_ access, so no lock needed for the transition itself.
@@ -1740,10 +1739,10 @@ void AmsBackendCfs::converge_box_bypass_locked(BoxFrame& f) {
     // no BOX_ENABLE_CFS_PRINT anywhere in klippy.log, no disable_bypass()
     // in ours, and the prints in that window were plain Moonraker
     // start_print calls from a third-party client, which runs nothing
-    // vendor-specific. Keying the drop on enable therefore discarded the
+    // vendor-specific. Keying the drop on enable therefore discards the
     // declaration on the first full frame after every restart (partial
-    // frames omit the field, so it only ever bit at startup) and took
-    // bypass down with it while the external spool was still feeding the
+    // frames omit the field, so it only ever bites at startup) and takes
+    // bypass down with it while the external spool is still feeding the
     // nozzle.
     //
     // current_slot >= 0 keys on the feed instead: an armed box with every
@@ -2250,8 +2249,8 @@ AmsError AmsBackendCfs::do_change_tool(int tool) {
         // Cut-first decision centralized in needs_unload_before_load(): on K1 CFS
         // current_slot reports a *preloaded* (cassette-staged) slot with the
         // nozzle still empty, so the K1 override keys on filament_loaded only
-        // (avoids the "hallucinated cut on an empty nozzle" the reporter saw,
-        // #968). K2 retains the filament_loaded || current_slot >= 0 behavior.
+        // (avoids the "hallucinated cut on an empty nozzle", #968). K2 retains
+        // the filament_loaded || current_slot >= 0 behavior.
         //
         // Safe under mutex_ — CFS does not override get_unit_topology(), so the
         // base's per-lane arm reaches only the inline get_topology() constant.
@@ -2338,7 +2337,6 @@ void write_filament_fields(SlotInfo& bay, const SlotInfo& info) {
 } // namespace
 
 SlotInfo* AmsBackendCfs::bay_locked(int slot_index) {
-    // Find the unit and local slot for this global index
     for (auto& unit : system_info_.units) {
         int first = unit.first_slot_global_index;
         int last = first + static_cast<int>(unit.slots.size()) - 1;
@@ -2695,8 +2693,8 @@ AmsError AmsBackendCfs::set_tool_mapping_impl(int tool_number, int slot_index) {
     //
     // Both directions move together (assign_tool_slot), because the AMS panel's
     // lane badge reads mapped_tool while the filament panel's op buttons read
-    // tool_to_slot_map. Writing the forward entry alone left the badge on the
-    // lane the tool was moved AWAY from until the next box frame — and on K1,
+    // tool_to_slot_map. Writing the forward entry alone leaves the badge on the
+    // lane the tool is moved AWAY from until the next box frame — and on K1,
     // whose box status carries no `map` field at all, no such frame ever
     // arrives (see reports_firmware_tool_mapping).
     //
@@ -2728,10 +2726,10 @@ AmsError AmsBackendCfs::set_tool_mapping_impl(int tool_number, int slot_index) {
     std::string cmd = "BOX_MODIFY_TN " + tool_tnn + "=" + slot_tnn;
     spdlog::info("[AMS CFS] Remapping tool {} -> slot {} ({})", tool_tnn, slot_tnn, cmd);
     if (macro_variant_ == CfsMacroVariant::K1) {
-        // #968 — this is NOT a no-op on K1, despite the reporter observing that
-        // "nothing happened". The command updates the wrapper's remap table and
-        // persists all 16 keys to creality/userdata/box/tn_data.json; it simply
-        // prints nothing to the console, so a bare invocation looks inert.
+        // #968 — this is NOT a no-op on K1. The command updates the wrapper's
+        // remap table and persists all 16 keys to
+        // creality/userdata/box/tn_data.json; it simply prints nothing to the
+        // console, so a bare invocation looks inert.
         //
         // It also lands where we want it. The remap exists for the SLICER's
         // in-print tool changes, and those arrive as T0..T15, which is exactly
@@ -3030,8 +3028,8 @@ namespace {
 /// on_error path.
 ///
 /// `wipe_after` toggles step 6. Load and swap end with the nozzle full
-/// of fresh filament — wipe required (observed K2 Plus 2026-05-23: T1
-/// load drip-trailed across the bed). Unload ends with the nozzle empty
+/// of fresh filament — wipe required (observed on a K2 Plus: a T1 load
+/// drip-trailed across the bed). Unload ends with the nozzle empty
 /// post-cut — wipe omitted to avoid pushing dribble back into the hotend.
 std::string wrap_with_park_k2(const std::string& body, bool wipe_after) {
     std::string post_body = "\n";
@@ -3062,15 +3060,14 @@ std::string wrap_with_park_k2(const std::string& body, bool wipe_after) {
 ///   RESTORE_GCODE_STATE NAME=helix_cfs_load
 ///
 /// BOX_MODE_WAIT is genuinely absent on K1 and stays out. BOX_SAVE_FAN /
-/// BOX_RESTORE_FAN are NOT — they were omitted here on a premise that turned
-/// out to be unsound, namely "verified absent in the public K1-Max box.cfg
-/// dump". They are C-extension commands registered from
+/// BOX_RESTORE_FAN are NOT: they are C-extension commands registered from
 /// box_wrapper.cpython-38-mipsel-linux-gnu.so (handlers cmd_save_fan /
-/// cmd_restore_fan), never [gcode_macro]s, so no config dump could have listed
-/// them and their absence there proved nothing. Symbol grep of the extension in
-/// CR4CU220812S11_ota_img_V2.3.5.34 shows both present. Until this, every K1
-/// load, cut and flush ran with the part-cooling fan blowing across the nozzle,
-/// which is exactly what the K2 envelope has always suppressed (#1278).
+/// cmd_restore_fan), never [gcode_macro]s, so a config dump never lists them,
+/// the public K1-Max box.cfg dump included, and their absence there proves
+/// nothing. Symbol grep of the extension in CR4CU220812S11_ota_img_V2.3.5.34
+/// shows both present. Without them every K1 load, cut and flush runs with the
+/// part-cooling fan blowing across the nozzle, which is exactly what the K2
+/// envelope suppresses (#1278).
 ///
 /// Ordering mirrors the K2 envelope: save before the body so the cut is covered
 /// too, restore before the park so a raise during BOX_MOVE_TO_SAFE_POS still
@@ -3336,8 +3333,8 @@ namespace {
 /// normally splits: `tn_retrude = -10` at the extruder against `tn_extrude =
 /// 140` for the path, with the box's feeder reeling the difference.
 ///
-/// 80 mm because that is what the filament actually needs. Measured on a K2 Plus
-/// 2026-08-18: QUIT_MATERIAL's own -13.99 mm left it gripped, and another 50 mm
+/// 80 mm because that is what the filament actually needs. Measured on a K2 Plus:
+/// QUIT_MATERIAL's own -13.99 mm left it gripped, and another 50 mm
 /// by hand freed it — a release point near 64 mm. Past that the stub is clear of
 /// the gears and further travel just spins them, so the margin costs nothing but
 /// a few seconds. Also the length filament_unload_fallback_gcode() already uses
@@ -3402,8 +3399,8 @@ std::string AmsBackendCfs::bypass_unload_gcode(CfsMacroVariant variant, bool has
         // K2 Plus carries `tn_retrude = -10` against `tn_extrude = 140`, so the
         // extruder only ever breaks the grip and the box's feeder motors reel
         // the rest back down the tube. A bypass spool has no feeder. Measured on
-        // a K2 Plus 2026-08-18: QUIT_MATERIAL alone moved E by -13.99 mm and
-        // left the filament still gripped by the gears.
+        // a K2 Plus: QUIT_MATERIAL alone moved E by -13.99 mm and left the
+        // filament still gripped by the gears.
         //
         // The tail runs on a nozzle SET_COOL_TEMP has already targeted to 0.
         // Accepted: the hotend is still within a few degrees of the panel's
@@ -3577,7 +3574,7 @@ AmsError AmsBackendCfs::dispatch_action_script(std::string gcode) {
 }
 
 // ============================================================================
-// Sub-phase synthesis (Task #2)
+// Sub-phase synthesis
 //
 // CFS macros decompose into Heat → Cut → Retract → Feed → Purge but the
 // backend sets system_info_.action once at dispatch and leaves it until the
@@ -4033,8 +4030,8 @@ AmsBackendCfs::classify_error(const std::string& raw_line,
     // no_matching_spool, which means no compatible group exists at all.
     //
     // Note this string contains none of the fragments above and not even
-    // "refill", so before this branch existed it fell through every tier
-    // including the weak one: the print paused with no modal at all.
+    // "refill", so without this arm it falls through every tier, the weak one
+    // included: the print pauses with no modal at all.
     const bool no_tray_available =
         helix::text_io::contains_ignore_case(detail, "tray with ingredient");
 
@@ -4212,8 +4209,6 @@ bool AmsBackendCfs::reports_firmware_tool_mapping() const {
     //
     // This is about the STATUS surface, not the command: BOX_MODIFY_TN itself
     // works on K1 (it persists tnn_map and the firmware's T0-T15 path reads it).
-    // The two were conflated while we believed the command was a no-op; the
-    // behaviour here is unchanged and still correct, only the reason is.
     return macro_variant_ != CfsMacroVariant::K1;
 }
 
@@ -4315,8 +4310,7 @@ AmsError AmsBackendCfs::do_execute_device_action(const std::string& action_id,
         // in the UI until refreshed). ADDR is the 1-based unit index; NUM is a
         // per-slot bitflag (A=1, B=2, C=4, D=8), so NUM=15 (0b1111) refreshes all
         // four slots of the unit. Sent verbatim on both K2 and K1 macro variants,
-        // like the other BOX_* control commands. (prestonbrown/helixscreen#1077,
-        // workflow reported by cubewhy.)
+        // like the other BOX_* control commands (prestonbrown/helixscreen#1077).
         std::vector<int> unit_addrs;
         {
             std::lock_guard<std::mutex> lock(mutex_);
