@@ -9,6 +9,7 @@
 #include "filament_catalog.h"
 #include "json_utils.h"
 #include "lane_translation.h"
+#include "sort_small.h"
 
 #include <spdlog/spdlog.h>
 
@@ -274,7 +275,7 @@ std::vector<BayVender> parse_bay_venders(const nlohmann::json& box) {
 }
 
 void reserve_address_gaps(AmsSystemInfo& info) {
-    std::sort(info.units.begin(), info.units.end(), [](const AmsUnit& a, const AmsUnit& b) {
+    helix::sort_small(info.units.begin(), info.units.end(), [](const AmsUnit& a, const AmsUnit& b) {
         return a.first_slot_global_index < b.first_slot_global_index;
     });
     std::vector<AmsUnit> units;

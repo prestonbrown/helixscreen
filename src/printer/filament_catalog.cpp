@@ -723,7 +723,7 @@ std::vector<std::string> FilamentCatalog::all_families() const {
     for (const auto& p : products_) {
         insert_ci(keys, out, filament::display_family(p.type), filament::display_family(p.type));
     }
-    std::sort(out.begin(), out.end(), [](const std::string& a, const std::string& b) {
+    helix::sort_small(out.begin(), out.end(), [](const std::string& a, const std::string& b) {
         return tio::to_lower(a) < tio::to_lower(b);
     });
     return out;
@@ -745,7 +745,7 @@ FilamentCatalog::variants_in_family(const std::string& family) const {
         const std::string key = fv.label;
         insert_ci(keys, out, key, std::move(fv));
     }
-    std::sort(out.begin(), out.end(), [](const FamilyVariant& a, const FamilyVariant& b) {
+    helix::sort_small(out.begin(), out.end(), [](const FamilyVariant& a, const FamilyVariant& b) {
         if (a.label == "Basic" || b.label == "Basic") {
             return a.label == "Basic" && b.label != "Basic";
         }
