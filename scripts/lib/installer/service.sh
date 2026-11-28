@@ -166,7 +166,7 @@ _init_script_has_stale_hooks_path() {
 }
 
 # The PATH line that names only the system directories, so a tool installed
-# under Entware's /opt/bin (git on stock K2 firmware) is unreachable.
+# under Entware's /opt/bin (git with k2-improvements) is unreachable.
 _init_script_has_bare_path_line() {
     grep -qxF 'export PATH="/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}"' "$1" 2>/dev/null
 }

@@ -22,7 +22,7 @@
 # the stock system directories first ensures our killall/pidof/kill (and the
 # commands in sourced platform hooks) resolve to the real binaries at boot.
 # The inherited PATH follows, then the add-on tool directories a login shell
-# would reach (Entware's /opt/bin holds git on stock K2 firmware) but a boot
+# would reach (git from Entware, which k2-improvements adds, is in /opt/bin) but a boot
 # environment omits; they come last so they never shadow a system binary.
 export PATH="/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}:/usr/local/bin:/opt/bin:/opt/sbin"
 
