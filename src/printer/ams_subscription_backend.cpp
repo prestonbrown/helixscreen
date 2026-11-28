@@ -77,10 +77,10 @@ AmsError AmsSubscriptionBackend::start() {
                 // L081 Mechanism C: handle_status_update mutates members + emits events.
                 // High-volume WS notify path: every status frame goes through queue_update,
                 // matching the rest of printer state which is already main-thread-marshaled.
-                // First-fire baseline state (initial subscription frame from Klipper) used
-                // to need defer_critical to survive the splash→home scoped_freeze(); under
-                // the new buffer-not-drop semantics, plain defer is sufficient — buffered
-                // callbacks splice back into pending_ when the freeze releases.
+                // Plain defer is enough for the first-fire baseline state (the initial
+                // subscription frame from Klipper) across the splash→home scoped_freeze():
+                // defer buffers rather than drops, and buffered callbacks splice back into
+                // pending_ when the freeze releases.
                 token.defer("AmsSubscriptionBackend::notify_update",
                             [this, notification]() { handle_status_update(notification); });
             });
@@ -871,7 +871,7 @@ AmsError AmsSubscriptionBackend::claim_filament_op(FilamentOp op, bool check_sta
     // The read is under mutex_ for the same reason every other system_info_ read
     // in this class is: it is the field's declared discipline. Every writer today
     // happens to land on the main thread — handle_status_update() and the gcode
-    // acks all marshal through token.defer() — so an unlocked read here was
+    // acks all marshal through token.defer() — so an unlocked read here is
     // formally a race and practically quiet. Do not take that as licence to skip
     // the lock; the next background writer would make it loud.
     if (check_state) {
@@ -1292,9 +1292,9 @@ void AmsSubscriptionBackend::handle_dispatch_error(
         on_error(err);
         return;
     }
-    // Historical behaviour, preserved exactly for the 8 pre-existing callers
-    // (none of which pass on_error): log and reset to IDLE so the UI doesn't
-    // get stuck on a "loading" spinner after a failed G28/payload.
+    // A caller that passes no on_error gets the default unwind: log and reset
+    // to IDLE so the UI doesn't get stuck on a "loading" spinner after a failed
+    // G28/payload.
     spdlog::error("{} G-code failed: {}", backend_log_tag(), err.message);
     std::lock_guard<std::mutex> lock(mutex_);
     system_info_.action = AmsAction::IDLE;

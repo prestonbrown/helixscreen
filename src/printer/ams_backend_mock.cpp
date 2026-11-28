@@ -82,7 +82,7 @@ AmsBackendMock::AmsBackendMock(int slot_count) {
     // Up to one backend's block of lane ids, so a mock can exceed kAmsMaxSlots.
     slot_count = std::clamp(slot_count, 1, helix::ams::kLanesPerBackend);
 
-    system_info_.type = AmsType::HAPPY_HARE; // Mock as Happy Hare
+    system_info_.type = AmsType::HAPPY_HARE;
     system_info_.type_name = "Happy Hare (Mock)";
     system_info_.version = "2.7.0-mock";
     system_info_.current_tool = -1;
@@ -112,7 +112,7 @@ AmsBackendMock::AmsBackendMock(int slot_count) {
         entry->info.slot_index = i;
         entry->info.global_index = i;
         entry->info.status = SlotStatus::AVAILABLE;
-        entry->info.mapped_tool = i; // Direct 1:1 mapping
+        entry->info.mapped_tool = i;
 
         // Assign sample filament data (cycle through samples)
         const auto& sample = kSampleFilaments[i % kNumSampleFilaments];
@@ -128,17 +128,16 @@ AmsBackendMock::AmsBackendMock(int slot_count) {
         // init_mock_spools().
 
         // Mock Spoolman link — weights mirror init_mock_spools() so the slot
-        // editor and Spoolman views agree (spec §9 drift fix).
+        // editor and Spoolman views agree (spec §9).
         entry->info.spoolman_id = i + 1;
         // Shaped like the real thing: apply_spool_to_slot() puts the Spoolman
         // filament name in spool_name, with the vendor and material in their
-        // own fields. Seeding "Polymaker PLA" here made mock mode render a
+        // own fields. Seeding "Polymaker PLA" here makes mock mode render a
         // label real hardware never produces.
         entry->info.spool_name = sample.color_name;
         entry->info.total_weight_g = sample.total_g;
         entry->info.remaining_weight_g = sample.remaining_g;
 
-        // Temperature recommendations from filament database
         auto mat_info = filament::find_material(sample.material);
         if (mat_info) {
             entry->info.nozzle_temp_min = mat_info->nozzle_min;
@@ -228,7 +227,6 @@ AmsBackendMock::AmsBackendMock(int slot_count) {
 }
 
 AmsBackendMock::~AmsBackendMock() {
-    // Signal shutdown and wait for all threads to finish
     shutdown_requested_ = true;
     dryer_stop_requested_ = true;
     shutdown_cv_.notify_all();
@@ -594,7 +592,6 @@ AmsSystemInfo AmsBackendMock::get_system_info() const {
         info.system_buffer_motion.reset();
     }
 
-    // Populate environment sensor data based on configured mode
     populate_environment_data(info);
 
     return info;
@@ -602,7 +599,7 @@ AmsSystemInfo AmsBackendMock::get_system_info() const {
 
 AmsType AmsBackendMock::get_type() const {
     std::lock_guard<std::mutex> lock(mutex_);
-    return system_info_.type; // Returns TOOL_CHANGER or HAPPY_HARE based on mode
+    return system_info_.type;
 }
 
 SlotInfo AmsBackendMock::get_slot_info(int slot_index) const {
@@ -613,7 +610,6 @@ SlotInfo AmsBackendMock::get_slot_info(int slot_index) const {
         return entry->info;
     }
 
-    // Return empty slot info for invalid index
     SlotInfo empty;
     empty.slot_index = -1;
     empty.global_index = -1;
@@ -664,8 +660,8 @@ void AmsBackendMock::on_simulated_gcode_tool_changed(int tool_index, uint32_t sl
                 // temporarily overriding current_slot's color. Without this,
                 // the swatch falls back to whatever current_slot was last
                 // (often slot 0 = PLA) and looks wrong (the "midnight blue"
-                // bug). Real fix is #959 — for now we patch the current slot's
-                // color and let AmsState pick it up.
+                // bug). #959 tracks the real fix; this patches the current
+                // slot's color meanwhile, and AmsState picks it up.
                 int cs = system_info_.current_slot;
                 if (cs >= 0 && slots_.is_valid_index(cs)) {
                     auto* entry = slots_.get_mut(cs);
@@ -742,12 +738,10 @@ PathSegment AmsBackendMock::get_filament_segment() const {
 PathSegment AmsBackendMock::get_slot_filament_segment(int slot_index) const {
     std::lock_guard<std::mutex> lock(mutex_);
 
-    // Check if this is the active slot - return the current filament segment
     if (slot_index == system_info_.current_slot && system_info_.filament_loaded) {
         return filament_segment_;
     }
 
-    // For non-active slots, check if filament is installed at the slot
     const auto* entry = slots_.get(slot_index);
     if (!entry) {
         return PathSegment::NONE;
@@ -827,7 +821,7 @@ AmsError AmsBackendMock::load_filament(int slot_index) {
         system_info_.action = AmsAction::LOADING;
         system_info_.operation_detail =
             "Loading from slot " + std::to_string(helix::ui::lane_number(slot_index));
-        filament_segment_ = PathSegment::SPOOL; // Start at spool
+        filament_segment_ = PathSegment::SPOOL;
         spdlog::info("[AmsBackendMock] Loading from slot {}", slot_index);
     }
 
@@ -1062,7 +1056,7 @@ AmsError AmsBackendMock::change_tool(int tool_number) {
         }
 
         // Start tool change (unload + load sequence)
-        system_info_.action = AmsAction::UNLOADING; // Start with unload
+        system_info_.action = AmsAction::UNLOADING;
         system_info_.operation_detail = fmt::format(lv_tr("Tool change to T{}"), tool_number);
         target_slot = mapped_slot; // Capture while locked
         system_info_.pending_target_slot = target_slot;
@@ -1113,7 +1107,6 @@ AmsError AmsBackendMock::recover() {
         return AmsErrorHelper::success();
     }
 
-    // Realistic mode: run recovery sequence in background
     emit_event(EVENT_STATE_CHANGED);
     schedule_recovery_sequence();
 
@@ -1218,7 +1211,6 @@ AmsError AmsBackendMock::clear_fault(int slot_index) {
                                                 slots_.slot_count() - 1);
         }
 
-        // Clear error state and return slot to normal
         entry->info.error = std::nullopt;
         if (entry->info.status == SlotStatus::BLOCKED) {
             entry->info.status = SlotStatus::AVAILABLE;
@@ -1419,9 +1411,9 @@ AmsError AmsBackendMock::write_slot(int slot_index, const SlotInfo& info) {
         // mock accept a write no real backend accepts, and a test built on that
         // would pass against behaviour that cannot ship.
         //
-        // But dropping it silently cost a full debugging cycle: a test helper
-        // set status through here, nothing happened, and three failures read as
-        // implementation bugs. So say so, loudly, and name the path that works.
+        // A status write dropped silently reads as an implementation bug: a
+        // test helper that sets status through here sees nothing happen. So the
+        // drop is logged loudly, naming the path that works.
         // UNKNOWN is the default-constructed value, i.e. "caller expressed no
         // opinion" — not a request.
         if (info.status != SlotStatus::UNKNOWN && info.status != entry->info.status) {
@@ -1476,14 +1468,11 @@ AmsError AmsBackendMock::set_tool_mapping_impl(int tool_number, int slot_index) 
         return err;
     }
 
-    // Get current tool map and grow it if needed so the new tool index fits.
     auto current_info = slots_.build_system_info();
     if (tool_number >= static_cast<int>(current_info.tool_to_slot_map.size())) {
         current_info.tool_to_slot_map.resize(tool_number + 1, -1);
     }
 
-    // Update the tool map entry and re-apply.
-    //
     // Mock allows multiple tools to map to the same slot (lenient behavior) —
     // pinned by test_ams_tool_mapping.cpp, and the one place this backend does
     // NOT go through slots_.set_tool_mapping(), which enforces one tool per lane
@@ -1577,7 +1566,6 @@ void AmsBackendMock::simulate_error(AmsResult error) {
         system_info_.action = AmsAction::ERROR;
         system_info_.operation_detail = ams_result_to_string(error);
 
-        // Infer error segment based on error type
         if (error == AmsResult::FILAMENT_JAM || error == AmsResult::ENCODER_ERROR) {
             error_segment_ = PathSegment::HUB; // Jam typically in selector/hub
         } else if (error == AmsResult::SENSOR_ERROR || error == AmsResult::LOAD_FAILED) {
@@ -1755,7 +1743,6 @@ void AmsBackendMock::inject_mock_errors() {
         auto [first, end] = slots_.unit_slot_range(u);
         int last_slot = end - 1;
 
-        // Add a lane ERROR on the last slot of each unit
         if (first < end) {
             auto* entry = slots_.get_mut(last_slot);
             if (entry) {
@@ -1973,7 +1960,6 @@ void AmsBackendMock::populate_environment_data(AmsSystemInfo& info) const {
     }
 
     if (mode == "slot") {
-        // Per-slot environment data with varying values
         constexpr float slot_temps[] = {23.0f, 24.0f, 25.0f, 26.0f};
         constexpr float slot_humidity[] = {38.0f, 45.0f, 52.0f, 61.0f};
 
@@ -2025,7 +2011,6 @@ void AmsBackendMock::set_dryer_enabled(bool enabled) {
     dryer_state_.max_duration_min = 720;
     dryer_state_.supports_fan_control = true;
 
-    // Check for environment variable override of speed
     const char* speed_env = std::getenv("HELIX_MOCK_DRYER_SPEED");
     if (speed_env) {
         dryer_speed_x_ = std::max(1, std::atoi(speed_env));
@@ -2110,7 +2095,6 @@ AmsError AmsBackendMock::start_drying(float temp_c, int duration_min, int fan_pc
         speed_x = effective_dryer_speed_x();
     }
 
-    // Wait for previous thread to finish using atomic exchange
     if (dryer_thread_running_.exchange(false)) {
         if (dryer_thread_.joinable()) {
             dryer_thread_.join();
@@ -2207,7 +2191,6 @@ AmsError AmsBackendMock::start_drying(float temp_c, int duration_min, int fan_pc
             }
             emit_event(EVENT_STATE_CHANGED);
 
-            // Quick cool-down simulation (10 ticks)
             for (int i = 0; i < 10 && !dryer_stop_requested_; ++i) {
                 std::this_thread::sleep_for(std::chrono::milliseconds(tick_ms));
                 float room_temp = 25.0f;
@@ -2338,7 +2321,6 @@ AmsError AmsBackendMock::stop_drying(int unit) {
         dryer_stop_requested_ = true;
     }
 
-    // Wait for thread to finish using atomic exchange
     if (dryer_thread_running_.exchange(false)) {
         if (dryer_thread_.joinable()) {
             dryer_thread_.join();
@@ -2375,7 +2357,6 @@ void AmsBackendMock::set_tool_changer_mode(bool enabled) {
         // Use parallel topology (each slot → own toolhead)
         topology_ = PathTopology::PARALLEL;
 
-        // Rename unit to reflect tool changer nature
         if (!system_info_.units.empty()) {
             // klipper-toolchanger publishes no per-tool filament sensor.
             system_info_.units[0].has_toolhead_sensor = false;
@@ -2403,7 +2384,6 @@ void AmsBackendMock::set_tool_changer_mode(bool enabled) {
             system_info_.units[0].name = "Mock MMU";
         }
 
-        // Restore Happy Hare device sections and actions
         mock_device_sections_ = helix::printer::hh_default_sections();
         mock_device_actions_ = helix::printer::hh_default_actions();
 
@@ -2473,7 +2453,7 @@ void AmsBackendMock::set_afc_mode(bool enabled) {
             float remaining;
         };
         // Mirrors MockSpoolmanServer::init_mock_spools() spools 1-7 so a
-        // lane's spoolman_id cross-references consistently (spec §9 drift fix).
+        // lane's spoolman_id cross-references consistently (spec §9).
         // Lane index 3 is deliberately UNLINKED (spoolman_id=0, Generic PETG)
         // to exercise the untracked-filament path in mock mode. It also carries
         // no known weight (remaining=-1 sentinel below), so it's the one mock
@@ -2530,7 +2510,6 @@ void AmsBackendMock::set_afc_mode(bool enabled) {
             scanned->info.scanned_time = "2026-10-08T09:30:00";
         }
 
-        // Tool-to-slot mapping: 1:1
         std::vector<int> tool_map(lane_count);
         for (int i = 0; i < lane_count; ++i) {
             tool_map[i] = i;
@@ -2587,7 +2566,6 @@ void AmsBackendMock::set_afc_mode(bool enabled) {
         system_info_.current_toolchange = 2;
         system_info_.number_of_toolchanges = lane_count + 1;
 
-        // AFC device sections and actions — use all defaults
         mock_device_sections_ = helix::printer::afc_default_sections();
         mock_device_actions_ = helix::printer::afc_default_actions();
         helix::printer::afc_add_toolhead_calibration_action(mock_device_actions_);
@@ -2613,7 +2591,6 @@ void AmsBackendMock::set_afc_mode(bool enabled) {
             system_info_.units[0].name = "Mock MMU";
         }
 
-        // Restore Happy Hare device sections and actions
         mock_device_sections_ = helix::printer::hh_default_sections();
         mock_device_actions_ = helix::printer::hh_default_actions();
 
@@ -2876,7 +2853,6 @@ void AmsBackendMock::set_mixed_topology_mode(bool enabled) {
         populate_slot(10, 2, "PETG", 0x90CAF9, "Sky Blue", SlotStatus::AVAILABLE, 10, 322, 800.0f);
         populate_slot(11, 3, "PLA-CF", 0x424242, "Carbon", SlotStatus::AVAILABLE, 11, 323, 700.0f);
 
-        // Tool mapping: 12 virtual tools, 1:1 with slots
         slots_.set_tool_map({0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11});
 
         system_info_.units.clear();
@@ -2945,7 +2921,6 @@ void AmsBackendMock::set_mixed_topology_mode(bool enabled) {
         system_info_.filament_loaded = true;
         filament_segment_ = PathSegment::NOZZLE;
 
-        // AFC device sections and actions
         mock_device_sections_ = helix::printer::afc_default_sections();
         mock_device_actions_ = helix::printer::afc_default_actions();
         helix::printer::afc_add_toolhead_calibration_action(mock_device_actions_);
@@ -3018,8 +2993,6 @@ void AmsBackendMock::set_vivid_mixed_mode(bool enabled) {
         unit_topologies_.push_back(PathTopology::HUB);
         unit_topologies_.push_back(PathTopology::HUB);
 
-        // Reinitialize registry with 3 units (4+4+4=12 slots)
-        // Turtle_1 lanes 1-4, Turtle_2 lanes 5-8, Vivid_1 lanes 13-16
         slots_.clear();
         slots_.initialize_units({
             {"Box_Turtle Turtle_1", {"lane1", "lane2", "lane3", "lane4"}},
@@ -3134,7 +3107,6 @@ void AmsBackendMock::set_vivid_mixed_mode(bool enabled) {
         system_info_.filament_loaded = true;
         filament_segment_ = PathSegment::NOZZLE;
 
-        // AFC device sections and actions
         mock_device_sections_ = helix::printer::afc_default_sections();
         mock_device_actions_ = helix::printer::afc_default_actions();
         helix::printer::afc_add_toolhead_calibration_action(mock_device_actions_);
@@ -3186,17 +3158,15 @@ void AmsBackendMock::set_ifs_mode(bool enabled) {
         system_info_.endless_spool_enabled = false;
         // Must clear the CAPABILITY flag too, not just this bit: the flag is what
         // get_endless_spool_capabilities() reads, and leaving it at its default
-        // true gave the mock AD5X an editable backup dropdown and endless-spool
+        // true gives the mock AD5X an editable backup dropdown and endless-spool
         // arrows that the real AD5X IFS backend does not have.
         endless_spool_supported_ = false;
         endless_spool_editable_ = false;
         system_info_.supports_purge = false;
 
-        // Reinitialize registry as single IFS unit with 4 ports
         slots_.clear();
         slots_.initialize("IFS", {"1", "2", "3", "4"});
 
-        // Populate 4 slots with typical IFS filament data
         auto populate_slot = [this](int gi, const char* material, uint32_t color,
                                     const char* color_name, SlotStatus status) {
             auto* entry = slots_.get_mut(gi);
@@ -3225,7 +3195,7 @@ void AmsBackendMock::set_ifs_mode(bool enabled) {
         //
         // set_tool_map() writes BOTH directions from this one vector. Stamping
         // mapped_tool inside populate_slot() (and the forward map onto
-        // system_info_, which get_system_info() does not read) left the mock
+        // system_info_, which get_system_info() does not read) leaves the mock
         // shipping a reverse map with no forward map at all — the exact
         // asymmetry a test using this mode exists to catch.
         std::vector<int> ifs_tool_map(16, -1);
@@ -3282,7 +3252,6 @@ void AmsBackendMock::set_snapmaker_mode(bool enabled) {
     system_info_.has_hardware_bypass_sensor = false;
     system_info_.tip_method = TipMethod::NONE;
 
-    // Reinitialize registry as a single SnapSwap unit with 4 lanes.
     slots_.clear();
     slots_.initialize("SnapSwap", {"1", "2", "3", "4"});
 
@@ -3350,11 +3319,10 @@ void AmsBackendMock::apply_remap_overrides(const std::string& csv) {
     // Collected first and applied in one slots_.set_tool_map() call at the end,
     // for two reasons. It clears every prior mapping as a side effect, so a
     // partial CSV still lands deterministically (unlisted tools fall back to
-    // color/positional) — what the old per-slot clear loop was for. And it
-    // writes BOTH directions: the old code stamped mapped_tool straight onto
-    // the registry entries and never touched the registry's forward map, so
-    // HELIX_MOCK_REMAP handed the UI two mappings that disagreed, and any test
-    // written against it was testing a state no backend can produce.
+    // color/positional). And it writes BOTH directions: stamping mapped_tool
+    // straight onto the registry entries leaves the registry's forward map
+    // untouched, so the UI is handed two mappings that disagree, and a test
+    // written against that tests a state no backend can produce.
     std::vector<int> forward;
     std::stringstream ss(csv);
     std::string pair;
@@ -3439,7 +3407,6 @@ void AmsBackendMock::set_htlf_toolchanger_mode(bool enabled) {
         unit_topologies_.push_back(PathTopology::MIXED);    // HTLF unit
         unit_topologies_.push_back(PathTopology::PARALLEL); // Tools unit
 
-        // Initialize registry with 2 units (4+3=7 slots)
         slots_.clear();
         slots_.initialize_units({
             {"HTLF HTLF_1", {"lane1", "lane2", "lane3", "lane4"}},
@@ -3476,8 +3443,9 @@ void AmsBackendMock::set_htlf_toolchanger_mode(bool enabled) {
         populate_slot(1, 1, "ABS", 0x0D2441, "Navy", SlotStatus::LOADED, 2, 4, 430.0f);
         // Sparkle is a colorant, not a material — it belongs in color_name. No
         // vendor ships an "ASA Sparkle" grade (the Sparkle lines are PLA), and the
-        // string did not resolve in the material database, so this slot silently
-        // carried a 0 °C bed and no nozzle range via the find_material() lookup below.
+        // string does not resolve in the material database, so a slot naming it
+        // silently carries a 0 °C bed and no nozzle range from the
+        // find_material() lookup below.
         populate_slot(2, 2, "ASA", 0x0F274E, "Navy Sparkle", SlotStatus::AVAILABLE, 1, 28, 581.0f);
         populate_slot(3, 3, "", 0x000000, "", SlotStatus::EMPTY, 3, -1, 0.0f);
 
@@ -3533,7 +3501,6 @@ void AmsBackendMock::set_htlf_toolchanger_mode(bool enabled) {
         system_info_.filament_loaded = true;
         filament_segment_ = PathSegment::NOZZLE;
 
-        // AFC device sections and actions
         mock_device_sections_ = helix::printer::afc_default_sections();
         mock_device_actions_ = helix::printer::afc_default_actions();
         helix::printer::afc_add_toolhead_calibration_action(mock_device_actions_);
@@ -4105,7 +4072,6 @@ void AmsBackendMock::execute_tool_change_operation(int target_slot,
         return;
     emit_event(EVENT_STATE_CHANGED);
 
-    // SELECTING only in realistic mode.
     if (realistic_mode_) {
         spdlog::debug("[AmsBackendMock] Tool change phase: SELECTING slot {}", target_slot);
         if (!interruptible_sleep(get_effective_delay_ms(kSelectingBaseMs, kSelectingVariance)))
@@ -4118,7 +4084,6 @@ void AmsBackendMock::execute_tool_change_operation(int target_slot,
 }
 
 void AmsBackendMock::schedule_recovery_sequence() {
-    // Wait for any previous operation to complete first
     wait_for_operation_thread();
 
     shutdown_requested_ = false;
@@ -4147,7 +4112,7 @@ void AmsBackendMock::schedule_recovery_sequence() {
             std::lock_guard<std::mutex> lock(mutex_);
             system_info_.action = AmsAction::IDLE;
             system_info_.operation_detail.clear();
-            error_segment_ = PathSegment::NONE; // Clear error location
+            error_segment_ = PathSegment::NONE;
         }
         emit_event(EVENT_STATE_CHANGED);
         spdlog::info("[AmsBackendMock] Recovery complete (realistic mode)");
@@ -4168,7 +4133,6 @@ void AmsBackendMock::emit_event(const std::string& event, const std::string& dat
 
 void AmsBackendMock::schedule_completion(AmsAction action, const std::string& complete_event,
                                          int slot_index) {
-    // Wait for any previous operation to complete first
     wait_for_operation_thread();
 
     shutdown_requested_ = false;
@@ -4180,7 +4144,6 @@ void AmsBackendMock::schedule_completion(AmsAction action, const std::string& co
     // Check if this is a tool change (complete_event signals intent)
     bool is_tool_change = (complete_event == kEventToolChanged);
 
-    // Simulate operation delay in background thread with path segment progression
     operation_thread_ =
         helix::make_thread([this, action, complete_event, slot_index, is_tool_change]() {
             // Helper lambda for interruptible sleep (returns false if cancelled/shutdown)
@@ -4208,7 +4171,6 @@ void AmsBackendMock::schedule_completion(AmsAction action, const std::string& co
                 // Use phase executor (handles both realistic and simple modes)
                 execute_unload_operation(interruptible_sleep);
             } else {
-                // For other actions, just wait and complete
                 if (!interruptible_sleep(get_effective_delay_ms(operation_delay_ms_)))
                     return;
                 {
@@ -4407,7 +4369,7 @@ std::vector<int> AmsBackendMock::get_tool_mapping() const {
 #if HELIX_HAS_SNAPMAKER
         // The real gate, not a re-implementation of it — same reason
         // build_preprint_gcode() delegates to the real builder. Without it the
-        // mock published the attachment map as this print's routing, and
+        // mock publishes the attachment map as this print's routing, and
         // FilamentMapper::effective_routing() believes any non-empty answer.
         return AmsBackendSnapmaker::task_routing(snapmaker_extruders_used_,
                                                  snapmaker_extruder_map_);
@@ -4513,7 +4475,6 @@ AmsError AmsBackendMock::execute_device_action(const std::string& action_id,
         return AmsErrorHelper::success();
     }
 
-    // Find the action to verify it exists
     for (const auto& action : mock_device_actions_) {
         if (action.id == action_id) {
             if (!action.enabled) {

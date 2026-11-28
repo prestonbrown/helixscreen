@@ -101,7 +101,7 @@ EndlessSpoolStatus endless_spool_status(const EndlessSpoolCapabilities& caps) {
 
     // Second line: why it is the way it is, or why you cannot change it here.
     // Both halves matter - "nothing will switch" without "and the firmware owns
-    // that decision" is the greyed-control-with-no-explanation complaint again.
+    // that decision" is the greyed-control-with-no-explanation complaint.
     const std::string reason = endless_spool_restriction_text(caps.restriction);
     if (!reason.empty()) {
         out.text += "\n" + reason;

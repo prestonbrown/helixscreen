@@ -39,10 +39,10 @@
 #include <string_view>
 #include <utility>
 
-// Stub backend for the QIDI Box filament changer. Read-path mirrors
+// Backend for the QIDI Box filament changer. Read-path mirrors
 // save_variables onto AmsSystemInfo; write-path (load/unload/change_tool)
-// is still not implemented pending field-test access (issue #954 brought
-// the protocol reference; hardware validation still gated on Sib6019).
+// is always enabled but not yet validated on real hardware (#1030; protocol
+// reference #954; hardware validation still gated on Sib6019).
 
 namespace helix {
 
@@ -151,12 +151,12 @@ void resize_qidi_units(AmsSystemInfo& info, int box_count) {
 // known.
 constexpr int kQidiDefaultLoadTempC = 250;
 
-// Task 15 R2: cap for the officiall_filas_list.cfg fetch below. The file is a
-// small generated INI (fila<N>/colordict/vendor_list sections); this is
-// generous enough that a real stock file never hits it. download_file_partial
-// fails loud on an over-cap response rather than silently truncating (see
+// Cap for the officiall_filas_list.cfg fetch below. The file is a small
+// generated INI (fila<N>/colordict/vendor_list sections); this is generous
+// enough that a real stock file never hits it. download_file_partial fails
+// loud on an over-cap response rather than silently truncating (see
 // esp_http_lane.cpp on ESP32), so an oversized file degrades exactly like any
-// other fetch failure here — non-fatal, temps stay at defaults.
+// other fetch failure here: non-fatal, temps stay at defaults.
 constexpr size_t kQidiFilasListCapBytes = 32 * 1024;
 
 int load_temp_for_slot(const SlotInfo& slot) {
@@ -351,10 +351,10 @@ void AmsBackendQidi::on_started() {
     // canonical Klipper config location used by box_extras.py.
     //
     // download_file_partial (bounded, in-memory), not download_file
-    // (unbounded): the latter is a hard stub on ESP32 (Task 10's HTTP lane
-    // only supports capped fetches — see esp_rest_api.cpp). Same Range-GET
-    // semantics on desktop (moonraker_file_transfer_api.cpp), so this isn't
-    // an ESP-only change.
+    // (unbounded): the latter is a hard stub on ESP32 (EspHttpLane only
+    // supports capped fetches; see esp_rest_api.cpp). Same Range-GET
+    // semantics on desktop (moonraker_file_transfer_api.cpp), so this is not
+    // an ESP-only call.
     if (api_) {
         auto fila_token = lifetime_.token();
         api_->transfers().download_file_partial(
@@ -558,7 +558,6 @@ void AmsBackendQidi::apply_heater_status(const nlohmann::json& notification) {
             env->humidity_pct = *reading.humidity;
             env->has_humidity = true;
         }
-        // Per-box dryer state: write each box's heater reading into its own unit.
         if (i < dryer_info_.size()) {
             if (reading.temp) {
                 dryer_info_[i].current_temp_c = *reading.temp;
@@ -958,7 +957,7 @@ void AmsBackendQidi::parse_save_variables(const nlohmann::json& variables) {
     // word alone, which carries no notion of "seated at the extruder"; only the
     // last_load_slot block below it writes current_slot / filament_loaded. A
     // payload that repeats slot<M> without repeating last_load_slot therefore
-    // demoted the seated slot to AVAILABLE while the aggregate still named it,
+    // demotes the seated slot to AVAILABLE while the aggregate still names it,
     // which is the disagreement has_per_slot_loaded_authority() cannot tolerate
     // (#1199).
     //
@@ -1404,7 +1403,7 @@ std::optional<helix::ErrorEvent> AmsBackendQidi::current_error() const {
     // A CRITICAL event with empty recovery_actions renders via RecoveryModalPresenter
     // as a button-less ActionPromptModal — non-dismissible UI trap. Provide one
     // dismiss affordance. An empty gcode is the dismiss spelling: the modal
-    // closes and sends nothing (#1172; this used to need a Klipper comment).
+    // closes and sends nothing (#1172).
     // Recovery gcode is absent: QIDI BLOCKED slot clearance is unknown; ships blind
     // (no QIDI hardware). (prestonbrown/helixscreen#1041)
     e.recovery_actions = {{lv_tr("OK"), "", "qidi::dismiss", ""}};
@@ -1490,7 +1489,6 @@ int AmsBackendQidi::resolve_vendor_id(const std::map<int, std::string>& vendors,
             }
         }
     }
-    // Fall back to the "Generic" vendor when present.
     for (const auto& [id, name] : vendors) {
         if (helix::text_io::to_lower(name) == "generic") {
             return id;

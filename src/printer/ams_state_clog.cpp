@@ -96,7 +96,6 @@ ClogReading detector_reading(const AmsSystemInfo& info, int source_override,
 
         snprintf(r.mode_text, sizeof(r.mode_text), "FlowGuard");
 
-        // Enhanced clog detection widget subjects
         r.danger_pct = 80;
         float max_clog = std::abs(info.flowguard_info.max_clog);
         float max_tangle = std::abs(info.flowguard_info.max_tangle);

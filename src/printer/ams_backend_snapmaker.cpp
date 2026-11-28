@@ -197,7 +197,7 @@ constexpr std::string_view kSoftCompatGroup = "TPU";
     return token;
 }
 
-// User-facing message for a *_fail channel_state (Change 2). The firmware
+// User-facing message for a *_fail channel_state. The firmware
 // signals the failure in channel_state itself (e.g. "load_fail") independently
 // of the channel_error token, so surface a direction-aware message when a fail
 // state lands. lane_index is 0-based.
@@ -634,14 +634,14 @@ AmsError AmsBackendSnapmaker::do_load_filament(int slot_index) {
     // filament-detected gate (which silent-returns when PRINTING=1 and the
     // port sensor reads no filament — the exact runout-recovery state).
     //
-    // Trail of bad guesses, in order:
-    //   1. T{n} — no-op when target tool already active (Klipper logged
-    //      "Extruder extruderN already active"). That's always the case
-    //      after a runout, so loads did nothing.
-    //   2. AUTO_FEEDING EXTRUDER={n} — silent no-op because no LOAD
-    //      parameter was passed; cmd_FEED_AUTO fell through.
-    //   3. SM_PRINT_AUTO_FEED — gated on print_task_config.extruders_used,
-    //      which can be all-false on a partially-extruded paused print.
+    // Alternatives, and why each fails as a load:
+    //   T{n} is a no-op when the target tool is already active (Klipper logs
+    //   "Extruder extruderN already active"), which is always the case after
+    //   a runout.
+    //   AUTO_FEEDING EXTRUDER={n} with no LOAD parameter is the silent no-op
+    //   described above.
+    //   SM_PRINT_AUTO_FEED is gated on print_task_config.extruders_used,
+    //   which can be all-false on a partially-extruded paused print.
     // The firmware's cmd_FEED_AUTO is the definitive reference; see
     // /home/lava/klipper/klippy/extras/filament_feed.py around line 1681.
     //
@@ -688,7 +688,7 @@ AmsError AmsBackendSnapmaker::do_unload_filament(int slot_index) {
     // On a plain U1 that's fine, but it breaks aftermarket feeders that hook
     // the unload-finish state: the DnG-Crafts U1-Ace mod retracts the Anycubic
     // ACE Pro spool only when a channel reaches "unload_finish", so the bare
-    // macro left filament dangling at the toolhead (prestonbrown/helixscreen#974).
+    // macro leaves filament dangling at the toolhead (prestonbrown/helixscreen#974).
     //
     // Resolve which extruder to unload: callers usually pass nothing (-1,
     // "the currently loaded one"), so fall back to current_slot. If we still
@@ -1834,7 +1834,6 @@ void AmsBackendSnapmaker::apply_active_tool_locked(const snapmaker::StatusDelta&
         has_extruder_data = false;
     }
     if (has_extruder_data && active != system_info_.current_tool) {
-        // Demote previous active tool from LOADED to AVAILABLE
         if (system_info_.current_tool >= 0 && system_info_.current_tool < kNumTools) {
             auto* prev_slot = system_info_.units[0].get_slot(system_info_.current_tool);
             if (prev_slot && prev_slot->status == SlotStatus::LOADED) {
@@ -2237,7 +2236,7 @@ void AmsBackendSnapmaker::apply_channel_progress_locked(int i, const std::string
         fx.in_progress_head = i;
     }
 
-    // "Loaded at toolhead" latch (the core fix). Driven purely
+    // "Loaded at toolhead" latch. Driven purely
     // from channel_state transitions, NOT the motion sensor
     // (which fails to clear after an unload on current firmware).
     // SET on load_finish; CLEAR on unload_finish / wait_insert /
@@ -2259,7 +2258,7 @@ void AmsBackendSnapmaker::apply_channel_outcome_locked(int i, const std::string&
                                                        const ChannelStateInfo& op_info,
                                                        const std::string& error,
                                                        bool outcome_is_new, FrameEffects& fx) {
-    // Error surfacing: either a firmware channel_error token OR a *_fail channel_state (Change 2).
+    // Error surfacing: either a firmware channel_error token OR a *_fail channel_state.
     // Preserve the multi-color false-alarm guard — the firmware reports channel_error="no_filament"
     // for ANY empty lane, and briefly a *_fail channel_state when it auto-feeds a lane deliberately
     // left unloaded for a multi-color print (heads 0+2 used, head 1 empty). Neither must latch the
@@ -3246,13 +3245,13 @@ std::string AmsBackendSnapmaker::preprint_gcode(const std::set<int>& tools_used,
     // Emit SET_PRINT_EXTRUDER_MAP for EVERY used tool, including the ones landing
     // on their firmware-default head.
     //
-    // Emitting only the genuine remaps left the rest at whatever the PREVIOUS
+    // Emitting only the genuine remaps leaves the rest at whatever the PREVIOUS
     // print wrote: the command sets one entry and resets nothing, and the
     // firmware's reset_print_info() does not run between our send and the print.
-    // So a job that remapped T0->head2 left extruder_map_table[0]=2 behind, and
+    // So a job that remapped T0->head2 leaves extruder_map_table[0]=2 behind, and
     // the next job — needing plain T0->head0 and therefore emitting nothing for
-    // it — printed from head 2. That also corrupted the SET_PRINT_USED_EXTRUDERS
-    // line below, which assumed the default applied. Writing each used entry
+    // it — prints from head 2. That also corrupts the SET_PRINT_USED_EXTRUDERS
+    // line below, which assumes the default applies. Writing each used entry
     // explicitly makes the table say exactly what this print means, which is
     // also what lets get_tool_mapping() be read back as truth.
     //

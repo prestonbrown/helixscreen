@@ -167,15 +167,15 @@ constexpr BackendClassOps kSnapmakerOps{};
 namespace helix {
 
 namespace {
-// Task 15 R2: ACE (500ms REST poll) and AD5X IFS (5s whole-file HTTP poll)
-// are the only AMS backends that need a raw HTTP transport instead of the
-// WebSocket JSON-RPC channel every other backend rides. On ESP32 that
-// transport is the Task 10 HTTP lane (EspHttpLane) — a single dedicated
-// worker thread with a bounded, capped fetch model — still an evaluation arm
-// pending a real-hardware budget/latency measurement, so it's gated by
-// CONFIG_HELIX_AMS_HTTP_POLL_BACKENDS (default n). Flipping the flag is the
-// only delta between "unsupported on this screen" and a real backend.
-// Desktop always supports both (unconditional real HTTP stack).
+// ACE (500ms REST poll) and AD5X IFS (5s whole-file HTTP poll) are the only
+// AMS backends that need a raw HTTP transport instead of the WebSocket
+// JSON-RPC channel every other backend rides. On ESP32 that transport is
+// EspHttpLane: a single dedicated worker thread with a bounded, capped fetch
+// model, and an evaluation arm pending a real-hardware budget/latency
+// measurement, so it is gated by CONFIG_HELIX_AMS_HTTP_POLL_BACKENDS (default
+// n). Flipping the flag is the only delta between "unsupported on this
+// screen" and a real backend. Desktop always supports both (unconditional
+// real HTTP stack).
 #if defined(ESP_PLATFORM)
 bool http_poll_ams_backends_supported() {
     // A Kconfig bool set to 'n' (the default) is OMITTED from sdkconfig.h
@@ -609,7 +609,6 @@ match_material(const std::string& material, const std::vector<std::string>& list
                const std::vector<std::pair<std::string, std::string>>& aliases) {
     const std::string input_lc = helix::text_io::to_lower(material);
 
-    // Case-insensitive exact match against the whitelist.
     for (const auto& s : list) {
         if (helix::text_io::to_lower(s) == input_lc) {
             return s;
@@ -624,7 +623,6 @@ match_material(const std::string& material, const std::vector<std::string>& list
         }
     }
 
-    // compat_group match via the filament database.
     auto info = filament::find_material(material);
     if (info.has_value() && info->compat_group != nullptr) {
         std::string_view group(info->compat_group);
@@ -651,8 +649,6 @@ std::string AmsBackend::normalize_material(const std::string& material) const {
 
 #ifdef HELIX_ENABLE_MOCKS
 
-// Helper to create mock backend with optional features.
-//
 // `mock_client` (when non-null) is the client the caller wants the AMS mock
 // bound to. The AMS mock subscribes to its active-gcode-tool notifications so
 // the active-tool indicator follows the gcode (mock-side proxy for production's
