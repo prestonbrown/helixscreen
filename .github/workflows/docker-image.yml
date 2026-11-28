@@ -24,8 +24,8 @@ on:
       - '.github/workflows/docker-image.yml'
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (startsWith(github.ref, 'refs/heads/release/') && github.sha || github.ref) }}
+  cancel-in-progress: ${{ fromJSON(github.ref != 'refs/heads/main') }}
 
 permissions:
   contents: read
