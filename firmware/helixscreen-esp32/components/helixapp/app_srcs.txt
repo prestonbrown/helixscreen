@@ -572,7 +572,7 @@ src/ui/controls/temp_graph_tooltip.cpp
 src/temperature/temperature_controller.cpp
 src/ui/filament/bed_drying_controller.cpp
 src/ui/controls/temperature_service.cpp
-src/ui/theme/theme_loader.cpp
+src/system/theme_loader.cpp
 src/ui/theme/theme_manager_new.cpp
 src/ui/filament/tool_change_request.cpp
 src/ui/filament/tool_heads_model.cpp
