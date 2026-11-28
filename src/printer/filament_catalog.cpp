@@ -7,6 +7,7 @@
 #include "filament_variants.h"
 #include "helix_fs.h"
 #include "json_utils.h"
+#include "sort_small.h"
 #include "spoolman_types.h"
 #include "system/helix_paths.h"
 
@@ -851,28 +852,28 @@ void sort_for_display(std::vector<const EffectiveFilament*>& products, const std
             return 2;
         return 1;
     };
-    std::stable_sort(products.begin(), products.end(),
-                     [&](const EffectiveFilament* a, const EffectiveFilament* b) {
-                         const int ta = tier_of(a);
-                         const int tb = tier_of(b);
-                         if (ta != tb)
-                             return ta < tb;
-                         if (ta == 0)
-                             return false;
-                         if (ta == 2) {
-                             const std::string ka = variant_key(a);
-                             const std::string kb = variant_key(b);
-                             if (ka != kb)
-                                 return ka < kb;
-                             const int ra = rank_of(a);
-                             const int rb = rank_of(b);
-                             if (ra != rb)
-                                 return ra < rb;
-                             if (ra != 1)
-                                 return false;
-                         }
-                         return tio::to_lower(a->name) < tio::to_lower(b->name);
-                     });
+    helix::sort_small(products.begin(), products.end(),
+                      [&](const EffectiveFilament* a, const EffectiveFilament* b) {
+                          const int ta = tier_of(a);
+                          const int tb = tier_of(b);
+                          if (ta != tb)
+                              return ta < tb;
+                          if (ta == 0)
+                              return false;
+                          if (ta == 2) {
+                              const std::string ka = variant_key(a);
+                              const std::string kb = variant_key(b);
+                              if (ka != kb)
+                                  return ka < kb;
+                              const int ra = rank_of(a);
+                              const int rb = rank_of(b);
+                              if (ra != rb)
+                                  return ra < rb;
+                              if (ra != 1)
+                                  return false;
+                          }
+                          return tio::to_lower(a->name) < tio::to_lower(b->name);
+                      });
 }
 
 } // namespace helix::printer

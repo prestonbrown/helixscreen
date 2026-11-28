@@ -21,6 +21,7 @@
 #include "printer_state.h"
 #include "probe_preparation.h"
 #include "probe_sensor_manager.h"
+#include "sort_small.h"
 #include "thermal_rate_model.h"
 #include "width_sensor_manager.h"
 #include "wizard_config_paths.h"
@@ -934,13 +935,13 @@ PrinterDetectionResult PrinterDetector::detect(const PrinterHardwareData& hardwa
 
     // Equal on every tiebreaker leaves database order deciding, so the sort
     // has to be stable to keep answering the way the loop that fed it did.
-    std::stable_sort(candidates.begin(), candidates.end(),
-                     [](const ScoredCandidate& a, const ScoredCandidate& b) {
-                         return std::tie(b.result.confidence, b.result.best_single_confidence,
-                                         b.result.match_count) <
-                                std::tie(a.result.confidence, a.result.best_single_confidence,
-                                         a.result.match_count);
-                     });
+    helix::sort_small(candidates.begin(), candidates.end(),
+                      [](const ScoredCandidate& a, const ScoredCandidate& b) {
+                          return std::tie(b.result.confidence, b.result.best_single_confidence,
+                                          b.result.match_count) <
+                                 std::tie(a.result.confidence, a.result.best_single_confidence,
+                                          a.result.match_count);
+                      });
 
     if (!candidates.empty()) {
         const ScoredCandidate& winner = candidates.front();
