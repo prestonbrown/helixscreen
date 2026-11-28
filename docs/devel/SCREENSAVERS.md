@@ -38,11 +38,11 @@ This doc is the map: which file owns what, how the gate decides, and how to add 
 | `include/screensaver_analog_paint.h` | Antialiased shapes from distance fields (`APainter`): discs, rings, arcs, wedges, tapered bars, trails, glows and soft shadows over a FrameTarget. No LVGL |
 | `include/screensaver_clock_reading.h` | What every clock saver reads: `ClockState` (the countdown, pause and done-hold machine), `ClockReading`, `clock_time`, `clock_drift_at`. No LVGL |
 | `include/screensaver_clock.h` | The app side of the clock savers: `saver_clock_now`, `clock_print_phase`, the print, date and AM/PM text, `clock_font_fitting`, and `SaverLabel`, a text line kept over a scene that repaints beneath it |
-| `include/screensaver_stroke_digits.h` | Digits as strokes along lines and arcs, rasterised at any size and stroke weight: the flip clock's bold cards, Aqua's ring digits and High Fly's thin numerals |
+| `include/screensaver_stroke_digits.h` | Digits as strokes along lines and arcs, rasterised at any size and stroke weight: the flip clock's bold cards, Aqua's ring digits and High Fly's numerals |
 | `include/screensaver_heightfield.h` | The voxel-space column renderer for a surface seen at a grazing angle (`HeightfieldRenderer`), and `upscale_frame`. No LVGL |
 | `include/screensaver_fast_math.h` | Table sine and e^-s, built at compile time into .rodata |
 | `include/screensaver_aqua_sim.h`, `include/screensaver_aqua.h` | Aqua Surface: the water (`AquaWater`), droplets (`AquaSplashes`), the ring clock and the scene (`AquaSim`) |
-| `include/screensaver_highfly_sim.h`, `include/screensaver_highfly.h` | High Fly: the cloud field, textures, the thin clock and the scene (`HighFlySim`) |
+| `include/screensaver_highfly_sim.h`, `include/screensaver_highfly.h` | High Fly: the cloud field, textures, the clock and the scene (`HighFlySim`) |
 | `include/screensaver_card_markers.h` | `CardClockMarkers`: the AM/PM text the flip and nixie clocks keep over their cards, shared by the savers and the home clock's faces |
 | `src/ui/panel_widgets/clock_face.h`, `src/ui/panel_widgets/clock_face_view.h`, `src/ui/panel_widgets/clock_face_picker.h` | The home clock's faces: which face fits a tile and how often it moves (`clock_face_shown`, `clock_face_tempo`), the canvas that hosts a clock sim in a tile (`ClockFaceView`), and the Face picker |
 | `scripts/screensaver-perf/` | Measuring a saver on a real board |
@@ -836,10 +836,14 @@ white haze over the bottom rows.
   eases toward a blue-grey interior capped at `kHighflyWhiteoutMax`, wisps stream outward
   from a polar lookup sampled bilinearly, and it clears. Over the clock the two together cover
   at most `kHighflyClockCoverMax` of the scene, so the numerals stay readable.
-- The clock: thin stroke numerals at the cloud line with superscript seconds, AM/PM under
+- The clock: stroke numerals at the cloud line with superscript seconds, AM/PM under
   them and a two-line date (or the print's ETA and time left) on the left. Every part has a
   soft deep-blue shadow so it reads over white cloud: under the numerals a halo baked once per
-  glyph size (`build_stroke_halo`), under the text lines a `SaverLabelHalo`.
+  glyph size (`build_stroke_halo`, at least 10 px so it holds the lower strokes' outline on a
+  small screen), under the text lines a `SaverLabelHalo`. Over sky the shadow is close to the
+  sky's own blue and barely shows. The date block's two lines share one face and AM/PM takes its
+  own (`highfly_text_font`): the largest that fits, from the breakpoint fonts and the regular
+  faces between them.
 - The numerals and their shadows are baked once per digit change into a layer per group
   (hours and minutes, seconds): per pixel, the colour they leave over black and how much of the
   scene shows through. A frame composes those layers over whatever it repainted, so the
@@ -865,7 +869,7 @@ white haze over the bottom rows.
   (towers at most about 0.7, the layers 0.8, the band 0.3), and a 100% print frame stays within
   2/255 of full-resolution shade. The shade bytes total 129,792 (the band 23,040, each layer
   16,384, each tower 19,200), counted in `heap_bytes()` and freed with the scene; 800 x 480's
-  init heap is 4,684,390 B against its test cap of 4608 KB. The band and layers use the deck's
+  init heap is 4,753,678 B against its test cap of 4736 KB. The band and layers use the deck's
   ramp; a tower's shadow and midtone stops are its day stops regraded per channel through the
   palette's shadow, midtone and lit (`highfly_tower_rgb`), so the day palette gives today's
   tower exactly. Nothing per pixel changes: `draw_billboard` still samples the premultiplied

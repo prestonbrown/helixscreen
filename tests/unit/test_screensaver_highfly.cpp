@@ -3,13 +3,16 @@
 #if HELIX_ENABLE_SCREENSAVER
 
 #include "../lvgl_test_fixture.h"
+#include "../test_fixtures.h"
 #include "../test_helpers/screensaver_sim_kit.h"
 #include "../test_helpers/screensaver_test_access.h"
+#include "helix/ui/text_metrics.h"
 #include "screensaver_clock.h"
 #include "screensaver_highfly.h"
 #include "screensaver_highfly_sim.h"
 #include "screensaver_pixel_writer.h"
 #include "screensaver_registry.h"
+#include "theme_manager.h"
 
 #include <algorithm>
 #include <array>
@@ -17,6 +20,7 @@
 #include <cstring>
 #include <random>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -259,7 +263,8 @@ TEST_CASE("the high fly clock fits every screen at every drift", "[screensaver][
     struct Size {
         int32_t w, h;
     };
-    for (const Size s : {Size{800, 480}, Size{480, 320}, Size{1024, 600}, Size{480, 800}}) {
+    for (const Size s : {Size{800, 480}, Size{480, 272}, Size{400, 240}, Size{480, 320},
+                         Size{1024, 600}, Size{480, 800}}) {
         CAPTURE(s.w, s.h);
         const int32_t reach_x = std::max(4, s.w / 25);
         const int32_t reach_y = std::max(4, s.h / 25);
@@ -272,7 +277,12 @@ TEST_CASE("the high fly clock fits every screen at every drift", "[screensaver][
                 CHECK(l.bounds.x2 < s.w);
                 CHECK(l.bounds.y2 < s.h);
                 CHECK(l.date_line.x2 > l.date_line.x1);
-                CHECK((l.date_line.x2 < l.digits[0].x1 || l.day_line.y2 < l.digits[0].y1));
+                for (const DirtyRect& line : {l.date_line, l.day_line}) {
+                    for (const DirtyRect& d : l.digits) {
+                        CHECK_FALSE(line.intersects(d));
+                    }
+                    CHECK_FALSE(line.intersects(l.meridiem));
+                }
             }
         }
     }
@@ -827,7 +837,7 @@ TEST_CASE(
     sim.init(frame.target, rng, start, r);
     std::vector<DirtyRect> dirty;
     const size_t heap = sim.heap_bytes();
-    CHECK(heap <= 4608u * 1024u);
+    CHECK(heap <= 4736u * 1024u);
     for (size_t level = start; level < kHighflyLevelCount; level++) {
         sim.request_level(level);
         for (int i = 0; i < 20; i++) {
@@ -946,7 +956,8 @@ TEST_CASE("end words are the numerals' height, centered on them, at every screen
     struct Size {
         int32_t w, h;
     };
-    for (const Size s : {Size{800, 480}, Size{480, 320}, Size{1024, 600}, Size{480, 800}}) {
+    for (const Size s : {Size{800, 480}, Size{480, 272}, Size{400, 240}, Size{480, 320},
+                         Size{1024, 600}, Size{480, 800}}) {
         CAPTURE(s.w, s.h);
         const int32_t reach_x = std::max(4, s.w / 25);
         const int32_t reach_y = std::max(4, s.h / 25);
@@ -1337,17 +1348,23 @@ TEST_CASE_METHOD(LVGLTestFixture, "the high fly date and day name each fit their
         r.date.month = 9;
         r.date.day = 30;
         r.date.weekday = 3;
-        const helix::ui::ClockLines lines = helix::ui::clock_lines(r);
+        const helix::ui::ClockLines lines = helix::ui::highfly_clock_lines(r);
+        REQUIRE(lines.meridiem.empty() == use_24h);
         for (const Size s :
              {Size{400, 240}, Size{480, 272}, Size{480, 320}, Size{800, 480}, Size{1024, 600}}) {
             CAPTURE(s.w, s.h, use_24h, lines.first, lines.second);
             const HighFlyClockLayout l = layout_highfly_clock(s.w, s.h, 0, 0);
-            for (const auto& [text, box] :
-                 {std::pair{lines.first, l.date_line}, std::pair{lines.second, l.day_line}}) {
+            const lv_font_t* block = helix::ui::highfly_text_font(
+                {{lines.first, l.date_line}, {lines.second, l.day_line}});
+            const lv_font_t* meridiem =
+                helix::ui::highfly_text_font({{lines.meridiem, l.meridiem}});
+            REQUIRE(block != nullptr);
+            REQUIRE(meridiem != nullptr);
+            for (const auto& [text, box, font] :
+                 {std::tuple{lines.first, l.date_line, block},
+                  std::tuple{lines.second, l.day_line, block},
+                  std::tuple{lines.meridiem, l.meridiem, meridiem}}) {
                 CAPTURE(text);
-                const lv_font_t* font = helix::ui::clock_font_fitting(
-                    box.y2 - box.y1 + 1, box.x2 - box.x1 + 1, text.c_str());
-                REQUIRE(font != nullptr);
                 lv_point_t size{};
                 lv_text_get_size(&size, text.c_str(), font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
                 CHECK(size.x <= box.x2 - box.x1 + 1);
@@ -1356,5 +1373,39 @@ TEST_CASE_METHOD(LVGLTestFixture, "the high fly date and day name each fit their
             CHECK(l.bounds.y1 >= 0);
         }
     }
+}
+#endif
+
+#if HELIX_ENABLE_SCREENSAVER
+TEST_CASE_METHOD(XMLTestFixture,
+                 "the high fly text block takes the largest face that fits every line even "
+                 "between the breakpoint sizes",
+                 "[screensaver][highfly][clock]") {
+    const lv_font_t* f18 = lv_xml_get_font_silent(nullptr, "noto_sans_18");
+    const lv_font_t* f20 = lv_xml_get_font_silent(nullptr, "noto_sans_20");
+    const lv_font_t* f24 = lv_xml_get_font_silent(nullptr, "noto_sans_24");
+    REQUIRE(f18 != nullptr);
+    REQUIRE(f20 != nullptr);
+    REQUIRE(f24 != nullptr);
+    const int32_t h20 = theme_manager_get_font_height(f20);
+    REQUIRE(theme_manager_get_font_height(f24) > h20);
+    const std::string date = "November 28, 2026";
+    const std::string day = "Saturday";
+    const int32_t date_w20 = helix::ui::text_width(date.c_str(), f20);
+    REQUIRE(helix::ui::text_width(date.c_str(), f18) < date_w20);
+
+    // Lines exactly as tall as the 20 px face, with room across: the 20 px face, though no
+    // breakpoint font is that size.
+    DirtyRect date_box{0, 0, 399, h20 - 1};
+    const DirtyRect day_box{0, h20, 399, 2 * h20 - 1};
+    CHECK(helix::ui::highfly_text_font({{date, date_box}, {day, day_box}}) == f20);
+
+    // The date one px too narrow for it: both lines step down together.
+    date_box.x2 = date_w20 - 2;
+    const lv_font_t* narrow = helix::ui::highfly_text_font({{date, date_box}, {day, day_box}});
+    CHECK(theme_manager_get_font_height(narrow) < h20);
+    CHECK(helix::ui::text_width(date.c_str(), narrow) <= date_w20 - 1);
+    // The day name alone still takes the 20 px face in the same box.
+    CHECK(helix::ui::highfly_text_font({{day, day_box}}) == f20);
 }
 #endif

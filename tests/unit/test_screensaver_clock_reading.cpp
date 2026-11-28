@@ -389,18 +389,50 @@ TEST_CASE("a digit's halo spreads past its strokes and fades out", "[screensaver
     StrokeDigitSet thin;
     helix::ui::build_stroke_digits(50, 0.06f, thin);
     StrokeDigitSet halo;
-    helix::ui::build_stroke_halo(thin, 5, halo);
-    CHECK(halo.w == thin.w + 10);
-    CHECK(halo.h == thin.h + 10);
+    helix::ui::build_stroke_halo(thin, 8, halo);
+    CHECK(halo.w == thin.w + 16);
+    CHECK(halo.h == thin.h + 16);
     // Digit one's upright: covered under the stroke, still shaded a few px beside it, clear
     // well away from it.
-    const auto x = static_cast<int32_t>((0.55f + 0.03f) * 50.0f) + 5;
+    const auto x = static_cast<int32_t>((0.55f + 0.03f) * 50.0f) + 8;
     const int32_t y = halo.h / 2;
     CHECK(halo.at(1, x, y) > 120);
     CHECK(halo.at(1, x + 4, y) > 30);
     CHECK(halo.at(1, x + 4, y) < halo.at(1, x, y));
     CHECK(halo.at(1, x + 12, y) == 0);
     CHECK(halo.at(1, 0, y) == 0);
+}
+
+TEST_CASE("a digit's halo fades out before the edge of its box", "[screensaver][clock_reading]") {
+    StrokeDigitSet digits;
+    helix::ui::build_stroke_digits(40, 0.12f, digits);
+    for (const int32_t radius : {4, 5, 8, 10, 14, 20}) {
+        CAPTURE(radius);
+        StrokeDigitSet halo;
+        helix::ui::build_stroke_halo(digits, radius, halo);
+        for (int digit = 0; digit < 10; digit++) {
+            CAPTURE(digit);
+            // The shade spreads out of the glyph box into the margin round it...
+            uint8_t margin = 0;
+            for (int32_t y = 0; y < halo.h; y++) {
+                for (int32_t x = 0; x < halo.w; x++) {
+                    if (x < radius || y < radius || x >= halo.w - radius || y >= halo.h - radius) {
+                        margin = std::max(margin, halo.at(digit, x, y));
+                    }
+                }
+            }
+            REQUIRE(margin > 0);
+            // ...and has faded out by the margin's outer edge.
+            uint8_t edge = 0;
+            for (int32_t x = 0; x < halo.w; x++) {
+                edge = std::max({edge, halo.at(digit, x, 0), halo.at(digit, x, halo.h - 1)});
+            }
+            for (int32_t y = 0; y < halo.h; y++) {
+                edge = std::max({edge, halo.at(digit, 0, y), halo.at(digit, halo.w - 1, y)});
+            }
+            CHECK(edge == 0);
+        }
+    }
 }
 
 TEST_CASE("clear frees the coverage", "[screensaver][clock_reading]") {

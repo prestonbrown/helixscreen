@@ -10,8 +10,10 @@
 #include "screensaver_highfly_sim.h"
 
 #include <cstdint>
+#include <initializer_list>
 #include <lvgl.h>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace helix::ui {
@@ -21,6 +23,17 @@ namespace helix::ui {
 /// and the weekday; with no AM/PM in either, since the numerals are not a time. clock_lines()
 /// otherwise.
 ClockLines highfly_clock_lines(const ClockReading& reading);
+
+/// A line of High Fly text and the box it must fit.
+struct HighflyTextLine {
+    const std::string& text;
+    DirtyRect box;
+};
+
+/// The one face `lines` share (the date block's two lines; AM/PM on its own): the largest that
+/// puts each non-empty line on one row inside its box, the smallest face when none does. Null
+/// only with no fonts registered.
+const lv_font_t* highfly_text_font(std::initializer_list<HighflyTextLine> lines);
 
 /**
  * @brief High Fly: over a sunlit cloud deck with a thin clock at the cloud line
@@ -50,6 +63,11 @@ class HighFlyScreensaver : public ClockSaver<HighFlySim> {
     SaverLabel day_line_;
     SaverLabel meridiem_;
     ClockTextCache lines_{highfly_clock_lines, true};
+    /// highfly_text_font() for font_lines_' date block and AM/PM, picked again when the lines
+    /// change.
+    ClockLines font_lines_;
+    const lv_font_t* block_font_ = nullptr;
+    const lv_font_t* meridiem_font_ = nullptr;
 };
 
 } // namespace helix::ui

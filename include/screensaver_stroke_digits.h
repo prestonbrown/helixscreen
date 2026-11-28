@@ -111,9 +111,14 @@ struct StrokeDigitSet {
  */
 void build_stroke_digits(int32_t unit, float stroke, StrokeDigitSet& out);
 
+/// The least halo radius whose shade fades out inside its box: below it one blur step already
+/// reaches past the edge.
+inline constexpr int32_t kStrokeHaloMinRadius = 4;
+
 /**
- * @brief A soft halo for each of `digits`: its coverage widened by a third of `radius` and
- * blurred by half of it, in boxes `radius` px larger on every side
+ * @brief A soft halo for each of `digits`: its coverage widened and blurred, in boxes `radius`
+ * px larger on every side, the shade reaching no further than `radius` beyond the strokes
+ * (from kStrokeHaloMinRadius up), so it fades out before the box ends
  *
  * Built once per glyph size; a clock draws it under the digits in a dark colour so pale
  * strokes stay readable over bright clouds.

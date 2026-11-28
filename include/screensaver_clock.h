@@ -137,10 +137,11 @@ class SaverLabel {
                     const std::vector<DirtyRect>& under) const;
 
     /// Draws `text` into `box` if needed and adds `box` to `dirty` when it does. Returns true
-    /// when it drew.
+    /// when it drew. The text takes `font`, or without one clock_font_fitting() for the box; a
+    /// changed font draws again.
     bool draw(SaverCanvas& canvas, const std::string& text, const DirtyRect& box, Rgb color,
               lv_opa_t opa, lv_text_align_t align, const std::vector<DirtyRect>& under,
-              std::vector<DirtyRect>& dirty);
+              std::vector<DirtyRect>& dirty, const lv_font_t* font = nullptr);
 
     /// The box last drawn into, empty when nothing is drawn.
     const DirtyRect& box() const {
@@ -155,6 +156,7 @@ class SaverLabel {
   private:
     std::string text_;
     DirtyRect box_;
+    const lv_font_t* font_ = nullptr;
     SaverLabelHalo halo_;
 };
 
