@@ -71,6 +71,11 @@ static const char *TAG = "websocket_client";
 
 #define WS_OVER_TCP_SCHEME  "ws"
 #define WS_OVER_TLS_SCHEME  "wss"
+/* wss needs IDF's TLS transport, which links the whole TLS stack. Off by
+ * default: the firmware connects to Moonraker over plain ws:// only. */
+#ifndef HELIX_WS_TLS
+#define HELIX_WS_TLS 0
+#endif
 #define WS_HTTP_BASIC_AUTH  "Basic "
 #define WS_HTTP_REDIRECT(code) ((code >= 300) && (code < 400))
 
@@ -624,6 +629,7 @@ static esp_err_t esp_websocket_client_create_transport(esp_websocket_client_hand
         esp_transport_set_default_port(ws, WEBSOCKET_TCP_DEFAULT_PORT);
         esp_transport_list_add(client->transport_list, ws, WS_OVER_TCP_SCHEME);
         ESP_WS_CLIENT_ERR_OK_CHECK(TAG, set_websocket_transport_optional_settings(client, WS_OVER_TCP_SCHEME), return ESP_FAIL;)
+#if HELIX_WS_TLS
     } else if (strcasecmp(client->config->scheme, WS_OVER_TLS_SCHEME) == 0) {
         esp_transport_handle_t ssl = esp_transport_ssl_init();
         ESP_WS_CLIENT_MEM_CHECK(TAG, ssl, return ESP_ERR_NO_MEM);
@@ -689,8 +695,13 @@ static esp_err_t esp_websocket_client_create_transport(esp_websocket_client_hand
 
         esp_transport_list_add(client->transport_list, wss, WS_OVER_TLS_SCHEME);
         ESP_WS_CLIENT_ERR_OK_CHECK(TAG, set_websocket_transport_optional_settings(client, WS_OVER_TLS_SCHEME), return ESP_FAIL;)
+#endif /* HELIX_WS_TLS */
     } else {
+#if HELIX_WS_TLS
         ESP_LOGE(TAG, "Not support this websocket scheme %s, only support %s and %s", client->config->scheme, WS_OVER_TCP_SCHEME, WS_OVER_TLS_SCHEME);
+#else
+        ESP_LOGE(TAG, "Not support this websocket scheme %s, only support %s", client->config->scheme, WS_OVER_TCP_SCHEME);
+#endif
         return ESP_FAIL;
     }
     return ESP_OK;

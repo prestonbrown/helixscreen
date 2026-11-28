@@ -252,7 +252,7 @@ parameter.
 | `scripts/check_esp32_xml_bindings.py` | commit (`scripts/qc/esp32_xml_bindings.sh`) | XML bindings the firmware does not register, outside the screens `scripts/esp32_xml_exempt_screens.txt` exempts |
 | `scripts/check_esp32_stub_coverage.py` | commit (`scripts/qc/esp32_stub_coverage.sh`) | A virtual (or a constructor a firmware source calls) of a class whose vtable the firmware emits, defined only in an excluded file. Escape hatch `// ESP32_STUB_OK: <reason>` on the definition |
 | `scripts/esp32_syntax_check.py` | by hand only | Xtensa `-fsyntax-only` on touched firmware units; `esp32-build.yml` is the gate |
-| `scripts/check_esp32_size.py` | `esp32-build.yml` | App image vs `app_max_bytes`, `.dram0.bss`/`.data` vs their ceilings, exception support or `std::locale` linked. A breach prints the eight largest inputs of the section (size, input section, object file) so the offending static is named; read that list before raising a ceiling |
+| `scripts/check_esp32_size.py` | `esp32-build.yml` | App image vs `app_max_bytes`, `.dram0.bss`/`.data` vs their ceilings, exception support, `std::locale` or IDF's TLS transport linked. A breach prints the eight largest inputs of the section (size, input section, object file) so the offending static is named; read that list before raising a ceiling |
 | `tests/python/test_esp32_pack_assets.py` | `esp32-build.yml` | The frogfs packer round trip |
 | `scripts/code_lint.sh` | `qc_code_lint` | A PSRAM heap walk on a per-event path (thumbnail, print select, print status) |
 | `tests/unit/test_esp32_*.cpp` | unit sweep | Reconnect backoff, link liveness, transport ordering, the HTTP lane queue, tested on the host |

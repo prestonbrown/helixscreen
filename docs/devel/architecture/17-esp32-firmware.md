@@ -102,7 +102,8 @@ banned from the subset because each one links libstdc++'s locale machinery; `hel
 | `helixcore` | LVGL from `lib/lvgl` (with `patches/` applied) and `lib/helix-xml`, against the firmware's own `lv_conf.h`. LVGL's draw, core, misc and layout sources and the XML engine compile at `-O2` while the image is `-Os`; the S3 PIE SIMD blend routines come from esp_lvgl_port. Fonts are zero-filled shims that the boot fills from `.bin` faces in the asset partition |
 | `helixapp` | The app core from `app_srcs.txt`, plus the firmware's own boot (`app_boot.cpp`), WiFi backend, provisioning portal, wall clock, font aliases and the stubs above |
 | `helixnet` | `EspMoonrakerClient`, `EspHttpLane`, `esp_rest_api.cpp`, and the spdlog / `hv/json.hpp` shims the app includes. The pure decision logic (`reconnect_backoff.h`, `http_lane_queue.h`, `transport_lifecycle.h`, `link_liveness.h`) has no IDF includes, so the desktop suite tests it (`tests/unit/test_esp32_*.cpp`) |
-| `esp_websocket_client` | Espressif's client, vendored at 1.8.0 so the firmware can carry fixes to it (`VENDORED.md`) |
+| `esp_websocket_client` | Espressif's client, vendored at 1.8.0 so the firmware can carry fixes to it (`VENDORED.md`). Its `wss` branch compiles only with `HELIX_WS_TLS=1` |
+| `plain_tcp_transport` | The TCP transport under the websocket and HTTP clients. IDF's own builds TCP on esp-tls, which links the TLS stack (about 68 KB); the firmware speaks no TLS, so this one uses plain sockets |
 | `main` | Board bring-up, LVGL glue, touch, storage mount, OTA confirm, serial console, font registration |
 
 The dependency runs one way: `main` requires `helixapp`, which requires `helixcore` and `helixnet`. When `main` has
