@@ -102,6 +102,19 @@ wait that sleeps on the real clock *without* `lv_tick_inc()` leaves LVGL's clock
 `lv_async_call` one-shots (period 0) still fire, but no timer with a real period ever comes
 due, however long you wait.
 
+### A manager's backend comes from above
+
+A test that needs the handle of a manager's mock builds the manager around the mock it holds
+(`WiFiManager(std::make_unique<WifiBackendMock>(), silent)`) and hands the manager to the
+subject: the settings root takes both (`SettingsPanel::set_wifi_manager`,
+`SettingsPanel::set_ethernet_manager_factory`), and the network tile takes its WiFiManager in
+its constructor. A subject that reaches for the global manager itself gets the same seam, not
+a friend. `WiFiManager` asks a backend factory only where nothing above can hand one down, the
+global `get_wifi_manager()` and the wpa_supplicant fallback after INIT_FAILED; a case installs
+one for a scope with `WiFiManager::ScopedBackendFactory`, which puts the previous factory back
+when it ends, and there is no bare setter. Neither manager has a friend that hands out its
+backend.
+
 ---
 
 ## LVGL traps in tests

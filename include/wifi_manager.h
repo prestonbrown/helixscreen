@@ -106,6 +106,30 @@ class WiFiManager {
      */
     explicit WiFiManager(std::unique_ptr<WifiBackend> backend, bool silent = true);
 
+    /// Builds a backend where nothing above can hand one down: the first
+    /// backend of the global manager get_wifi_manager() builds, and the
+    /// wpa_supplicant fallback a manager swaps to after INIT_FAILED. The
+    /// manager that asks is passed, so a test can tell its managers apart.
+    using BackendFactory = std::function<std::unique_ptr<WifiBackend>(const WiFiManager& for_owner,
+                                                                      bool silent, bool fallback)>;
+
+    /// A backend factory installed for a scope. The previous factory goes back
+    /// when the scope ends, so nothing a test installs outlives it. A manager
+    /// asks the installed factory for a backend it would otherwise build
+    /// itself and keeps what it is handed; a null answer means the backend it
+    /// would have built. No factory is installed outside every scope.
+    class ScopedBackendFactory {
+      public:
+        explicit ScopedBackendFactory(BackendFactory factory);
+        ~ScopedBackendFactory();
+
+        ScopedBackendFactory(const ScopedBackendFactory&) = delete;
+        ScopedBackendFactory& operator=(const ScopedBackendFactory&) = delete;
+
+      private:
+        BackendFactory previous_;
+    };
+
     /**
      * @brief Destructor - ensures clean shutdown
      */
@@ -491,6 +515,14 @@ class WiFiManager {
     // Grants the auth-failure-debounce regression test direct access to the
     // connection handlers and grace-timer state (helixscreen#1050).
     friend class WiFiManagerTestAccess;
+
+    // Installs @p factory and returns the one it replaces. ScopedBackendFactory
+    // is its only caller: a factory never outlives the scope that installed it.
+    static BackendFactory set_backend_factory(BackendFactory factory);
+
+    // The installed factory's answer for (silent, fallback), or what the
+    // manager builds itself when there is none or it answers null.
+    std::unique_ptr<WifiBackend> make_backend(bool silent, bool fallback);
 
     std::unique_ptr<WifiBackend> backend_;
 

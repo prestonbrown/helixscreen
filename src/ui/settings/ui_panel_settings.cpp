@@ -70,6 +70,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <utility>
 
 using namespace helix;
 
@@ -86,6 +87,16 @@ SettingsPanel::~SettingsPanel() {
 
     // Note: Klipper/Moonraker/OS version observers bound declaratively in XML
     // Note: Don't log here - spdlog may be destroyed during static destruction
+}
+
+SettingsPanel::EthernetManagerFactory
+SettingsPanel::set_ethernet_manager_factory(EthernetManagerFactory factory) {
+    ethernet_manager_.reset();
+    return std::exchange(ethernet_manager_factory_, std::move(factory));
+}
+
+void SettingsPanel::set_wifi_manager(std::shared_ptr<WiFiManager> wifi_manager) {
+    wifi_manager_ = std::move(wifi_manager);
 }
 
 // PANELBASE IMPLEMENTATION
@@ -284,7 +295,8 @@ void SettingsPanel::refresh_status_lines() {
         render_connection_status();
 
         if (!ethernet_manager_) {
-            ethernet_manager_ = std::make_unique<EthernetManager>();
+            ethernet_manager_ = ethernet_manager_factory_ ? ethernet_manager_factory_()
+                                                          : std::make_unique<EthernetManager>();
         }
         const uint32_t seq = ++connection_probe_seq_;
         auto tok = lifetime_.token();
@@ -298,15 +310,16 @@ void SettingsPanel::refresh_status_lines() {
                 render_connection_status();
             });
         });
-        get_wifi_manager()->get_status_async(
-            tok, [this, seq](const WifiBackend::ConnectionStatus& status) {
-                if (seq != connection_probe_seq_) {
-                    return;
-                }
-                last_wifi_phase_ = helix::ui::wifi::link_phase(status);
-                last_wifi_ssid_ = status.ssid;
-                render_connection_status();
-            });
+        // The manager the root was given, or the global one.
+        std::shared_ptr<WiFiManager> wifi = wifi_manager_ ? wifi_manager_ : get_wifi_manager();
+        wifi->get_status_async(tok, [this, seq](const WifiBackend::ConnectionStatus& status) {
+            if (seq != connection_probe_seq_) {
+                return;
+            }
+            last_wifi_phase_ = helix::ui::wifi::link_phase(status);
+            last_wifi_ssid_ = status.ssid;
+            render_connection_status();
+        });
     }
 
     lv_subject_set_string(

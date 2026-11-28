@@ -11,6 +11,7 @@
 #include "subject_managed_panel.h" // For SubjectManager
 #include "wifi_ui_utils.h"
 
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -18,6 +19,9 @@
 class ChangeHostModal;
 class EthernetManager; // NAMESPACE_OK: matches its own definition (ethernet_manager.h), global by
                        // design
+namespace helix {
+class WiFiManager;
+} // namespace helix
 
 /**
  * @file ui_panel_settings.h
@@ -104,7 +108,18 @@ class SettingsPanel : public PanelBase {
         return parent_screen_;
     }
 
-    friend class SettingsPanelTestAccess;
+    /// Builds the EthernetManager the root's link probe reads. The default
+    /// builds an EthernetManager, which picks the platform's backend.
+    using EthernetManagerFactory = std::function<std::unique_ptr<EthernetManager>()>;
+
+    /// Where the root's EthernetManager comes from. A manager the root already
+    /// holds is dropped, so its next refresh builds one through @p factory.
+    /// Returns the factory that was in effect, for a caller that restores it.
+    EthernetManagerFactory set_ethernet_manager_factory(EthernetManagerFactory factory);
+
+    /// The WiFiManager the root's link probe reads. Null, the default, means
+    /// the global one (get_wifi_manager()).
+    void set_wifi_manager(std::shared_ptr<helix::WiFiManager> wifi_manager);
 
   private:
     //
@@ -169,6 +184,9 @@ class SettingsPanel : public PanelBase {
     // that outlives this panel's subjects (e.g. across a deinit_subjects() /
     // init_subjects() cycle) is safely dropped instead of writing stale data.
     std::unique_ptr<EthernetManager> ethernet_manager_;
+    EthernetManagerFactory ethernet_manager_factory_;
+    // Null means the global manager.
+    std::shared_ptr<helix::WiFiManager> wifi_manager_;
     helix::AsyncLifetimeGuard lifetime_;
     // Last resolved link states, so the provisional (pre-probe) status on a
     // later refresh reads "Ethernet" or the Wi-Fi network instead of guessing

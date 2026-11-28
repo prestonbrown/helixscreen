@@ -19,7 +19,10 @@ class WiFiManager;
 
 class NetworkWidget : public TiledPanelWidget {
   public:
-    NetworkWidget();
+    /// @param wifi_manager The manager the tile reads Wi-Fi status through.
+    ///        Null, the default, means the global one (get_wifi_manager()),
+    ///        taken at every attach().
+    explicit NetworkWidget(std::shared_ptr<WiFiManager> wifi_manager = nullptr);
     ~NetworkWidget() override;
 
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
@@ -58,6 +61,9 @@ class NetworkWidget : public TiledPanelWidget {
     bool backend_ready_ = false; // True after WiFi backend fires READY event
     bool active_ = false;        // Home is showing: between attach/on_activate and on_deactivate
     lv_timer_t* signal_poll_timer_ = nullptr;
+    // Set by the constructor; kept across detach(), since tiles are recycled.
+    std::shared_ptr<WiFiManager> injected_wifi_manager_;
+    // The manager this attach() reads through: the injected one, or the global.
     std::shared_ptr<WiFiManager> wifi_manager_;
     std::unique_ptr<EthernetManager> ethernet_manager_;
 

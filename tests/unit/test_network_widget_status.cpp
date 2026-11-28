@@ -34,6 +34,9 @@ constexpr int kIconAwaitingAddress = 6;
 
 struct NetworkWidgetStatusFixture : LVGLUITestFixture {
     ScopedRuntimeConfig scoped_config_;
+    // The manager the tile is given, around a mock the fixture holds. The
+    // global one is never freed and no case can reach its backend.
+    std::shared_ptr<helix::WiFiManager> wifi_manager;
     WifiBackendMock* wifi = nullptr;
     std::unique_ptr<NetworkWidget> widget;
 
@@ -47,24 +50,32 @@ struct NetworkWidgetStatusFixture : LVGLUITestFixture {
         // A module static: without this a previous test's icon satisfies a wait.
         lv_subject_set_int(lv_xml_get_subject(nullptr, "home_network_icon_state"), 0);
 
-        auto wm = helix::get_wifi_manager();
-        wifi = dynamic_cast<WifiBackendMock*>(helix::WiFiManagerTestAccess::backend(*wm));
-        REQUIRE(wifi != nullptr);
+        auto backend = std::make_unique<WifiBackendMock>();
+        backend->set_silent(true);
+        wifi = backend.get();
+        wifi_manager = std::make_shared<helix::WiFiManager>(std::move(backend), /*silent=*/true);
+        wifi_manager->init_self_reference(wifi_manager);
     }
 
     ~NetworkWidgetStatusFixture() override {
+        // Never leaves an HttpExecutor worker parked in a held status read.
         wifi->release_held_status();
         widget.reset();
-        wifi->set_connected_state(false);
+        wifi_manager.reset();
         EthernetBackendMock::set_default_connected(true);
     }
 
-    void attach() {
-        lv_obj_t* tile =
+    /// A fresh network tile on the test screen.
+    lv_obj_t* tile() {
+        lv_obj_t* root =
             static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "panel_widget_network", nullptr));
-        REQUIRE(tile != nullptr);
-        widget = std::make_unique<NetworkWidget>();
-        widget->attach(tile, test_screen());
+        REQUIRE(root != nullptr);
+        return root;
+    }
+
+    void attach() {
+        widget = std::make_unique<NetworkWidget>(wifi_manager);
+        widget->attach(tile(), test_screen());
     }
 
     static int icon() {
@@ -75,7 +86,7 @@ struct NetworkWidgetStatusFixture : LVGLUITestFixture {
     /// issued now is answered, every earlier answer has been applied.
     void await_earlier_answers() {
         auto delivered = std::make_shared<bool>(false);
-        helix::get_wifi_manager()->get_status_async(
+        wifi_manager->get_status_async(
             probe_guard_.token(),
             [delivered](const WifiBackend::ConnectionStatus&) { *delivered = true; });
         REQUIRE(wait_until([&]() { return *delivered; }));
@@ -176,8 +187,39 @@ TEST_CASE_METHOD(NetworkWidgetStatusFixture,
     REQUIRE(wait_until([&]() { return icon() == 4; }));
 
     // Clears the mock's link, then fires the event exactly as the backend does.
-    helix::WiFiManagerTestAccess::fire_disconnected(*helix::get_wifi_manager());
+    helix::WiFiManagerTestAccess::fire_disconnected(*wifi_manager);
     CHECK(wait_until([&]() { return icon() == 0; }));
+}
+
+TEST_CASE_METHOD(NetworkWidgetStatusFixture,
+                 "network tile: a recycled tile keeps reading the manager it was given",
+                 "[network_widget]") {
+    wifi->set_connected_state(true, "HomeNet", "192.168.1.100", 80);
+    attach();
+    REQUIRE(wait_until([&]() { return icon() == 4; }));
+    widget->detach();
+
+    // Attached again, the tile listens to the manager it was given: its link
+    // dropping is news to it.
+    widget->attach(tile(), test_screen());
+    wifi->set_connected_state(false);
+    helix::WiFiManagerTestAccess::fire_disconnected(*wifi_manager);
+    REQUIRE(wait_until([&]() { return icon() == 0; }));
+}
+
+TEST_CASE_METHOD(NetworkWidgetStatusFixture,
+                 "network tile: a tile given no manager takes the global one at every attach",
+                 "[network_widget]") {
+    // The global manager's reference count says which manager a tile holds.
+    const auto global = helix::get_wifi_manager();
+    const long held = global.use_count();
+    NetworkWidget default_tile;
+    default_tile.attach(tile(), test_screen());
+    CHECK(global.use_count() == held + 1);
+    default_tile.detach();
+    CHECK(global.use_count() == held);
+    default_tile.attach(tile(), test_screen());
+    CHECK(global.use_count() == held + 1);
 }
 
 TEST_CASE_METHOD(
