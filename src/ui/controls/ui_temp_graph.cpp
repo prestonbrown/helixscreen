@@ -1277,9 +1277,7 @@ static void draw_x_axis_labels_cb(lv_event_t* e) {
     const int32_t content_x1 = plot.x1;
     const int32_t content_x2 = plot.x2;
 
-    // Setup label descriptor - match Y-axis label style exactly
-    // Y-axis labels use configurable font and get their color from LVGL's theme default
-    // We get the text color from the chart's LV_PART_TICKS style (used for axis labels)
+    // Match the Y-axis labels: the configurable axis font and the chart's text color
     lv_draw_label_dsc_t label_dsc;
     lv_draw_label_dsc_init(&label_dsc);
     label_dsc.color = lv_obj_get_style_text_color(chart, LV_PART_MAIN); // Use chart's text color
@@ -1489,7 +1487,7 @@ static void draw_grid_lines_cb(lv_event_t* e) {
             lv_draw_line(layer, &line_dsc);
         }
     } else {
-        // Draw horizontal grid lines (5 lines = 4 divisions)
+        // Draw the horizontal grid lines: kHDivisions + 1 lines bound kHDivisions divisions
         constexpr int kHDivisions = 5;
         for (int i = 0; i <= kHDivisions; i++) {
             int32_t y = content_y1 + (content_height * i) / kHDivisions;
@@ -1748,7 +1746,6 @@ ui_temp_graph_t* ui_temp_graph_create(lv_obj_t* parent) {
 
     lv_obj_add_event_cb(graph->chart, chart_delete_cb, LV_EVENT_DELETE, graph);
 
-    // Register resize callback to recalculate value-based cursor positions
     lv_obj_add_event_cb(graph->chart, chart_resize_cb, LV_EVENT_SIZE_CHANGED, nullptr);
 
     lv_obj_add_event_cb(graph->chart, draw_grid_lines_cb, LV_EVENT_DRAW_MAIN, graph);
