@@ -1250,14 +1250,33 @@ lint_esp32_psram_walk() {
 }
 
 # The desktop and firmware boots, which each register what the XML engine needs.
-BOOT_PATHS="src/application/application_startup.cpp firmware/helixscreen-esp32/components/helixapp/app_boot.cpp"
+# The desktop boot is Application, split over src/application/application*.cpp.
+DESKTOP_BOOT_GLOB="src/application/application*.cpp"
+FIRMWARE_BOOT="firmware/helixscreen-esp32/components/helixapp/app_boot.cpp"
 
-# Prints each boot path that does not call `$1();` exactly once.
+desktop_boot_files() {
+    local f
+    for f in $DESKTOP_BOOT_GLOB; do [ -f "$f" ] && printf '%s\n' "$f"; done
+}
+
+# Counts the statements calling `$2();` in the files after it, namespace
+# qualified or not. A statement starts its line, so a comment naming the call
+# does not count.
+count_call_statements() {
+    local fn=$1
+    shift
+    grep -hcE "^[[:space:]]*([A-Za-z_][A-Za-z0-9_]*::)*${fn}\(\);" /dev/null "$@" |
+        awk '{ n += $1 } END { print n + 0 }'
+}
+
+# Prints each boot, desktop or firmware, that does not call `$1();` exactly once.
 boot_paths_call_once() {
-    local f rc=0
-    for f in $BOOT_PATHS; do
-        [ "$(grep -cF "$1();" "$f")" = 1 ] || { echo "$f does not call $1() once"; rc=1; }
-    done
+    local rc=0
+    # shellcheck disable=SC2046
+    [ "$(count_call_statements "$1" $(desktop_boot_files))" -eq 1 ] ||
+        { echo "the desktop boot ($DESKTOP_BOOT_GLOB) does not call $1() once"; rc=1; }
+    [ "$(count_call_statements "$1" "$FIRMWARE_BOOT")" -eq 1 ] ||
+        { echo "$FIRMWARE_BOOT does not call $1() once"; rc=1; }
     return $rc
 }
 
@@ -1287,10 +1306,16 @@ lint_guided_device_flows() {
 # register_custom_widgets() in src/xml_registration.cpp. A widget registered
 # directly in one boot path is missing from the other.
 lint_custom_widgets_shared() {
-    local rc=0
+    local names pattern rc=0
     boot_paths_call_once register_custom_widgets || rc=1
-    # shellcheck disable=SC2086
-    none_found "$(grep -nE '(register_[a-z0-9_]*widget|ui_[a-z0-9_]+_register|ui_[a-z0-9_]+_init)\(\);' $BOOT_PATHS)" ||
+    # A boot calling a register_*_widget() or ui_*_register() of its own, or
+    # any registration the shared list already makes.
+    names=$(sed -n '/^void register_custom_widgets() {/,/^}/p' src/xml_registration.cpp 2>/dev/null |
+        grep -oE '[a-z_][a-z0-9_]*\(\);' | sed 's/();$//' | paste -sd'|' -)
+    pattern="register_[a-z0-9_]*widget|ui_[a-z0-9_]+_register${names:+|$names}"
+    # shellcheck disable=SC2046
+    none_found "$(grep -nE "^[[:space:]]*([A-Za-z_][A-Za-z0-9_]*::)*($pattern)\(\);" /dev/null \
+        $(desktop_boot_files) "$FIRMWARE_BOOT")" ||
         { echo "register these in register_custom_widgets() (src/xml_registration.cpp)"; rc=1; }
     return $rc
 }
