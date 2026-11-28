@@ -529,7 +529,7 @@ UI_FULL = (
     'src/ui/*.cpp', 'src/ui/theme/', 'src/ui/components/',
     'src/main.cpp', 'src/xml_registration.cpp', 'src/application/application*',
     'src/application/panel_factory.cpp', 'src/application/subject_initializer.cpp',
-    'src/application/display_manager.cpp', 'src/application/main_loop_handler.cpp',
+    'src/application/display_manager*.cpp', 'src/application/main_loop_handler.cpp',
     'src/application/asset_manager.cpp', 'src/application/session_wiring.cpp',
     'include/application*.h', 'include/panel_factory.h', 'include/subject_initializer.h',
     'include/display_manager.h', 'src/remote/', 'include/remote_control_server.h',

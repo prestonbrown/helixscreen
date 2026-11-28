@@ -45,14 +45,6 @@
 #include "hv/json.hpp"
 
 // --- DisplayManager (SDL/DRM/fbdev backends; ESP32 uses esp_lcd) -----------
-// The header contract allows instance() to return nullptr when no Application
-// has constructed one — exactly the slice's situation, so no static instance
-// is needed.
-DisplayManager* DisplayManager::instance() {
-    return nullptr;
-}
-void DisplayManager::wake_display() {}
-void DisplayManager::hold_flush_for_power_off() {}
 void DisplayManager::register_resize_callback(ResizeCallback) {}
 bool DisplayManager::needs_touch_calibration() const {
     return false;
@@ -559,12 +551,7 @@ ssize_t readlink(const char*, char*, size_t) {
 // Round 3 — third batch of link-loop demands.
 // ============================================================================
 
-// --- DisplayManager screensaver/backlight, third batch (sysfs backlight) -----
-void DisplayManager::set_dim_timeout(int) {}
-void DisplayManager::set_backlight_brightness(int) {}
-bool DisplayManager::has_backlight_control() const {
-    return false;
-}
+// --- DisplayManager calibration readout ------------------------------------
 helix::TouchCalibration DisplayManager::get_current_calibration() const {
     return {};
 }
@@ -803,8 +790,10 @@ std::string app_get_install_root() {
 
 // --- DisplayManager, fourth batch (see rounds 1-3) -----------------------------
 void DisplayManager::enable_affine_calibration() {}
-bool DisplayManager::has_dimming_control() const {
-    return false;
+void DisplayManager::disable_affine_calibration() {}
+// GT911 reports panel coordinates directly; there is no evdev range to read back.
+helix::LiveTouchRange DisplayManager::current_touch_range() const {
+    return {};
 }
 bool DisplayManager::is_software_rotated() const {
     return false;

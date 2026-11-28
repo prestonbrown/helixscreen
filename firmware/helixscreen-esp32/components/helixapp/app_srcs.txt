@@ -85,7 +85,9 @@ src/abort/abort_manager.cpp
 src/application/asset_manager.cpp
 src/core/data_root_resolver.cpp
 src/application/discovery_steps_core.cpp
+src/application/display_manager_sleep.cpp
 src/application/display_metrics.cpp
+src/application/display_sleep_controller.cpp
 # clean_error_text only (e-stop recovery dialog) — the full router stays excluded
 src/application/gcode_error_text.cpp
 src/application/hardware_fingerprint.cpp
@@ -94,6 +96,7 @@ src/application/panel_factory.cpp
 src/application/printer_cache_registry.cpp
 src/application/printer_retarget.cpp
 src/application/printer_switch_flow.cpp
+src/application/screen_hide_hold.cpp
 src/application/home_layout_sync.cpp
 src/application/session_wiring.cpp
 src/core/static_panel_registry.cpp

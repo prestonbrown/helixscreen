@@ -132,12 +132,10 @@ src/application/color_transform.cpp  # not in the v1 Core+AMS cut
 src/application/demo_overlays.cpp  # not in the v1 Core+AMS cut
 src/application/detect_printer_cmd.cpp  # not in the v1 Core+AMS cut
 src/application/discovery_steps.cpp  # desktop tail: update checker, telemetry, wizard prompts, timelapse; the firmware runs discovery_steps_core.cpp
-src/application/display_manager.cpp  # not in the v1 Core+AMS cut
-src/application/display_sleep_controller.cpp  # not in the v1 Core+AMS cut
-src/application/sleep_input_wait.cpp  # waits for DisplayManager, which the firmware does not build
+src/application/display_manager.cpp  # display backends and init(); the firmware compiles display_manager_sleep.cpp and adopts its board display in display_esp.cpp
+src/application/sleep_input_wait.cpp  # parks fd-backed Linux input timers while asleep; the K-Touch reads touch from a queue, not an fd
 src/application/refresh_period_hold.cpp  # not in the v1 Core+AMS cut
 src/application/rotation_probe.cpp  # not in the v1 Core+AMS cut
-src/application/screen_hide_hold.cpp  # not in the v1 Core+AMS cut
 src/application/process_guards.cpp  # not in the v1 Core+AMS cut
 src/application/probe_egl_cmd.cpp  # DRM/EGL probe, no meaning on the firmware
 src/application/bench_gcode_cmd.cpp  # desktop/Linux measurement CLI, no meaning on the firmware

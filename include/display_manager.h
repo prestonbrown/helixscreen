@@ -56,6 +56,10 @@
  * display_mgr.shutdown();
  * @endcode
  */
+namespace helix {
+class Config;
+}
+
 #if HELIX_ENABLE_SCREENSAVER
 namespace helix::ui {
 struct SaverHost;
@@ -117,6 +121,17 @@ class DisplayManager : public helix::ICalibrationSink {
      * @return true on success, false on failure (logs error details)
      */
     bool init(const Config& config);
+
+    /**
+     * @brief Take over a display, touch pointer and backlight that board code created
+     *
+     * For a target whose own bring-up creates the LVGL display and input device in
+     * place of init() (the ESP32 firmware, which defines this). Wraps @p pointer for
+     * touch-to-wake, configures dim and sleep from the settings, and publishes this
+     * manager as instance().
+     */
+    void adopt_board_display(lv_display_t* display, lv_indev_t* pointer,
+                             std::unique_ptr<BacklightBackend> backlight);
 
     /**
      * @brief Shutdown display and release resources
@@ -771,6 +786,10 @@ class DisplayManager : public helix::ICalibrationSink {
     /// through it, shutdown() clears it. Named so both call sites read as the
     /// same action instead of a bare pointer write repeated twice.
     static void set_active_instance(DisplayManager* dm);
+
+    /// The dim timeout, dim level and sleep backlight setting from the settings file.
+    /// The panel mechanism (hardware blank, power-off) is the caller's to fill in.
+    static helix::DisplaySleepConfig read_idle_config(helix::Config& cfg);
 
     /// The input setup init() runs once m_pointer exists: configures the pointer,
     /// creates the keyboard, then applies m_refresh_timing to the timers both

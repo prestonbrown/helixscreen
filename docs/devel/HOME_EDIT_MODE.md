@@ -478,7 +478,7 @@ the shield could commit on follows a reset.
 
 **So input is reset only when the press itself should end.** Navigation, a modal closing and the
 display waking from sleep, dim or a screensaver interrupt a drag for real, and cancel it (the
-wake through `src/application/display_manager.cpp#cancel_pointer_presses`); nothing resets input as the
+wake through `src/application/display_manager_sleep.cpp#cancel_pointer_presses`); nothing resets input as the
 display goes to sleep. The rule for new code that retires
 objects while a press may be in flight on them: reset input through
 `helix::ui::reset_input_within(subtree)` (`src/ui/ui_utils.cpp#reset_input_within`), which resets

@@ -66,6 +66,8 @@
 #include "core/text_io.h"
 #include "core/update_queue.h"
 #include "discovery_steps.h"
+#include "display_esp.h"
+#include "display_manager.h"
 #include "esp_heap_caps.h"
 #include "esp_http_lane.h"
 #include "esp_log.h"
@@ -886,6 +888,9 @@ extern "C" void app_boot_ui(void) {
     helix::AmsBackend::init_persistent_state("/config");
     apply_boot_crash_guard(config);
 
+    // Before the settings subjects, which read whether the backlight can be driven.
+    helix::esp::start_display_manager();
+
     // Task 12 R2: first-boot-only Moonraker host/port seed. If settings.json
     // already has a value (any boot after the user has edited Host in Settings,
     // or a prior first-boot seed), leave it untouched — the Kconfig value must
@@ -1018,6 +1023,8 @@ extern "C" void app_boot_ui(void) {
     print_history.hold_until_discovery();
     set_print_history_manager(&print_history);
     log_heap_milestone("subjects-up");
+    // The panel came up at full duty; the saved brightness applies from here.
+    DisplayManager::instance()->ensure_display_on();
 
     // A touch controller that failed to probe no longer aborts boot, so the
     // only thing telling the user why the panel is unresponsive is this
@@ -1112,6 +1119,8 @@ extern "C" void app_boot_tick(void) {
         g_manager->process_notifications();
         g_manager->process_timeouts();
     }
+    // Dim, sleep and wake, after the notifications and outside any batch, as on desktop.
+    helix::esp::tick_display_sleep();
     // One-shot steady-state budget sample at t=60s: by then WiFi, WebSocket,
     // discovery, and live status streaming are all up, so this reads budgets
     // under real load. It runs once, so it can afford the largest-block walk
