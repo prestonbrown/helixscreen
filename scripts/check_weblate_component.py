@@ -28,8 +28,8 @@ def check(root: Path) -> list:
     messages = []
     cfg = json.loads((root / COMPONENT).read_text(encoding="utf-8"))
 
-    for field in ("vcs", "repo", "branch", "file_format", "filemask", "template",
-                  "language_regex", "language_code_style", "check_flags"):
+    for field in ("repo", "branch", "file_format", "filemask", "template",
+                  "language_regex", "check_flags"):
         if not cfg.get(field):
             messages.append(f"{COMPONENT}: '{field}' is missing")
     if messages:

@@ -186,10 +186,10 @@ locale files or this section.
 | Template for new translations | Empty | |
 | Adding new translation | Contact maintainers | A language needs code and font work first, see below |
 | Language filter | `^(?!en-GB$).*$` | Regional variants stay in git, see below |
-| File format parameters | YAML indentation `2`, Long lines wrapping **No line wrapping**, Line breaks UNIX | The shape the committed files are in |
+| File format parameters | `yaml_indent` 2, `yaml_line_wrap` 65535 (UI: no line wrapping), `yaml_line_break` `unix` | The shape the committed files are in |
 | Translation flags | the `placeholders:` flag below | Weblate highlights printf and `{}` fields and warns when a translation drops one |
 | Add-ons | Neither "Cleanup translation files" nor "Remove blank strings" | Cleanup deletes every plural form (below); blank values are meaningful here |
-| Language code style | BCP (`en-GB`, not `en_GB`) | Matches the file names; only relevant if a variant is ever shown |
+| Language code style | "BCP style using hyphen as a separator" (`en-GB`, not `en_GB`) | Matches the file names; only relevant if a variant is ever shown |
 | Add-on: Squash Git commits | Squash by language | One commit per language in each pull request |
 
 The component's translation flag, so Weblate marks the format fields a translation must keep:
@@ -320,11 +320,12 @@ change.
    translation instructions link to
    [TRANSLATION_CONTRIBUTOR_GUIDE.md](TRANSLATION_CONTRIBUTOR_GUIDE.md).
 3. **Component.** Add the component from `translations/weblate/component.json`: through
-   the REST API (`POST /api/projects/helixscreen/components/` with that body; leave out
-   the `addons` and `read_only_units` entries, which are notes) or by entering the values
-   in "Add component". The "Component settings" table above lists each value and why. The
-   `file_format_params` key names follow Weblate 5; if the form names them differently,
-   enter the same values (indent 2, no line wrapping, UNIX line breaks).
+   the REST API (`POST /api/projects/helixscreen/components/`) or by entering the values in
+   "Add component". Leave out the `addons`, `read_only_units` and `ui_only` entries of the
+   file, which are notes. `ui_only` lists the settings whose REST value strings are not in
+   Weblate's documentation (version control system, new-language policy, language code
+   style, push branch): pick them in the form, or read the identifiers off an existing
+   component through the API, and leave "Push branch" empty so Weblate pushes through its fork. The "Component settings" table above lists each value and why.
 4. **Import check.** After the first import Weblate should list every language except
    `en-GB`, about 2,400 strings each, with English as the source. If the languages show
    as untranslated wholesale, the file format is wrong (it must be "YAML file", not "Ruby
@@ -336,7 +337,8 @@ change.
 6. **Add-ons.** Install "Squash Git commits" (by language). Do not install the cleanup or
    remove-blank add-ons.
 7. **Webhook.** Add a GitHub webhook (repository Settings, Webhooks) to
-   `https://hosted.weblate.org/hooks/github/`, content type JSON, push events only, so
+   `https://hosted.weblate.org/hooks/github/`, push events only (either content type works), and
+   turn on "Enable hooks" in the project, so
    Weblate pulls each `main` update, including the blank entries `make translation-sync`
    adds, without waiting for its periodic fetch.
 8. **Glossary.** Generate the TBX and upload it to each language of the glossary
@@ -346,6 +348,20 @@ change.
    the README.
 10. **First pull request.** Merge it only after the packs commit above and a green Code
     Quality run.
+
+Sources for the identifiers above, all docs.weblate.org: component fields and
+`file_format_params`: [api.html](https://docs.weblate.org/en/latest/api.html); `yaml`
+(plain "YAML file") and `yaml_indent`, `yaml_line_wrap`, `yaml_line_break`:
+[formats.html](https://docs.weblate.org/en/latest/formats.html) and
+[formats/yaml.html](https://docs.weblate.org/en/latest/formats/yaml.html);
+`weblate.git.squash` with `squash` = `language`, `weblate.flags.bulk`:
+[admin/addons.html](https://docs.weblate.org/en/latest/admin/addons.html); webhook URL,
+"Enable hooks" and fork pushing when "Push branch" is empty:
+[admin/code-hosting.html](https://docs.weblate.org/en/latest/admin/code-hosting.html);
+new-language policy and code style options:
+[admin/projects.html](https://docs.weblate.org/en/latest/admin/projects.html). Weblate's
+code-hosting page also recommends its GitHub app for hosted projects; if the hosting team
+points you to it, it replaces the webhook step.
 
 ## Build Pipeline
 
