@@ -64,11 +64,15 @@ CLANG_FORMAT_BASELINE=""
 CF_OK=false
 if qc_resolve_clang_format; then CF_OK=true; fi
 # The candidates, each path then a NUL byte (qc_cxx_sources, _lib.sh), kept in
-# a file: a path with a space in it is one candidate with one verdict.
-CF_CAND="$(mktemp)"
-CF_FOUND="$(mktemp)"
-CF_DIRTY="$(mktemp)"
-CF_SEEN="$(mktemp)"
+# a file: a path with a space in it is one candidate with one verdict. The
+# files are the run's own, under QC_TMP, which the driver removes on every way
+# out: a commit with no C++ file reaches this point and leaves nothing behind.
+CF_CAND="$QC_TMP/phase2.clang-format.candidates"
+CF_FOUND="$QC_TMP/phase2.clang-format.found"
+CF_DIRTY="$QC_TMP/phase2.clang-format.dirty"
+CF_SEEN="$QC_TMP/phase2.clang-format.seen"
+# The fan-out's workers append the files they looked at.
+: > "$CF_SEEN"
 qc_cxx_sources > "$CF_CAND"
 CF_TOTAL=$(qc_nul_count "$CF_CAND")
 if [ "$CF_TOTAL" -gt 0 ]; then
@@ -117,7 +121,6 @@ if [ "$CF_TOTAL" -gt 0 ]; then
           qc_nul_file_has "$CF_FOUND" "$cf_f" && printf '%s\0' "$cf_f" >> "$CF_DIRTY"
         done < "$CF_CAND"
       fi
-      rm -f "$CF_FOUND"
       # Which of the dirty files already carried unstaged work, captured BEFORE
       # clang-format -i runs: afterwards every reformatted file differs from the
       # index, so the question can no longer be asked. Mirrors XML_PRE_DIRTY in
@@ -223,7 +226,6 @@ if [ "$CF_TOTAL" -gt 0 ]; then
           EXIT_CODE=1
         fi
       fi
-      rm -f "$CF_CAND" "$CF_DIRTY" "$CF_SEEN"
     else
       echo "ℹ️  No .clang-format file found - skipping format check"
     fi

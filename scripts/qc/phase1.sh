@@ -48,7 +48,8 @@ while IFS= read -r -d '' qc_f; do
   CHECKED=$((CHECKED + 1))
   qc_file="$(qc_read_path "$qc_f")"
   [ -f "$qc_file" ] || continue
-  qc_hits="$(grep -n "[[:space:]]$" "$qc_file" 2>/dev/null | sed "s|^|$qc_f:|" || true)"
+  qc_hits="$(grep -n "[[:space:]]$" "$qc_file" 2>/dev/null |
+    qc_f="$qc_f" awk '{ print ENVIRON["qc_f"] ":" $0 }' || true)"
   if [ -n "$qc_hits" ]; then
     TRAILING_WS="$TRAILING_WS$qc_hits
 "

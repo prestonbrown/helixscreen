@@ -388,6 +388,16 @@ lock_waiter() (
     contains "$CPP_SPACE:3:" "$output"
 }
 
+@test "trailing whitespace is reported in a staged path with a pipe, by its whole name" {
+    # The file's name is prefixed to each hit without a delimiter. A sed with
+    # one breaks on a pipe in the path, and the file then passes unreported.
+    stage_new 'src/ui/a|b.cpp' a-trailing-ws.cpp
+    check
+    [ "$status" -eq 0 ] || fail "$output"
+    contains "Found trailing whitespace:" "$output"
+    contains 'src/ui/a|b.cpp:3:' "$output"
+}
+
 @test "unformatted C++ in a staged path with a space is judged, then repaired and counted" {
     needs_venv
     stage "$CPP_SPACE" a-unformatted.cpp
@@ -468,6 +478,21 @@ lock_waiter() (
     check
     [ "$status" -eq 0 ] || fail "$output"
     contains "All files properly formatted (2 file(s) checked)" "$output"
+}
+
+@test "a commit with no C++ file leaves nothing behind in the temp directory" {
+    # clang-format's list files are made before the gate knows whether it has a
+    # C++ file to judge, and an XML-only commit reaches them and uses none.
+    needs_venv
+    stage "$XML" a-more.xml
+    local tmp="$BATS_TEST_TMPDIR/tmp" before after
+    mkdir -p "$tmp"
+    before=$(find "$tmp" -mindepth 1 | wc -l)
+    run env TMPDIR="$tmp" bash -c 'cd "$1" && QC_NO_CACHE=1 ./scripts/quality-checks.sh --staged-only --auto-fix' _ "$R"
+    [ "$status" -eq 0 ] || fail "$output"
+    after=$(find "$tmp" -mindepth 1 | wc -l)
+    [ "$after" -eq "$before" ] || fail "the hook left $((after - before)) entries in TMPDIR:
+$(find "$tmp" -mindepth 1 | sed 's/^/   /')"
 }
 
 @test "two clean scripts, one with a space, are two scripts to the shellcheck gate" {

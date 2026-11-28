@@ -84,8 +84,18 @@ run_shellcheck_gate() {
 @test "no gate leans on a NUL-data option that a BSD tool lacks" {
   # The lists are NUL-separated, and this hook runs on a Mac too. Its BSD grep
   # reads -z as decompress, and its sort has no -z. The gates take the records
-  # apart in the shell instead.
-  run bash -c "grep -vE '^[[:space:]]*#' scripts/qc/*.sh scripts/quality-checks.sh | grep -nE 'grep [^|;]*[[:space:]]-z|grep [^|;]*--null-data|sort [^|;]*-z|sort [^|;]*--zero|tr [^|;]*-c'"
+  # apart in the shell instead. The pattern names an option token, first or
+  # later, alone or bundled with other short flags; the guards prove it sees
+  # each of those, and spares a character range that merely holds the letter.
+  local pattern='grep( +[^|;&]*)?[[:space:]]-[a-zA-Z]*z|grep( +[^|;&]*)?[[:space:]]--null-data|sort( +[^|;&]*)?[[:space:]]-[a-zA-Z]*z|sort( +[^|;&]*)?[[:space:]]--zero|tr( +[^|;&]*)?[[:space:]]-[a-zA-Z]*c'
+  local line
+  for line in 'grep -z needle list' 'grep -qz needle list' 'sort -uz' "tr -cd '\\n'"; do
+    printf '%s\n' "$line" | grep -qE "$pattern" || fail "the pattern does not see: $line"
+  done
+  for line in "tr -d 'a-c'" 'grep -q baz list'; do
+    printf '%s\n' "$line" | grep -qE "$pattern" && fail "the pattern matches what it should spare: $line"
+  done
+  run bash -c "grep -vE '^[[:space:]]*#' scripts/qc/*.sh scripts/quality-checks.sh | grep -nE '$pattern'"
   [ "$status" -eq 1 ] || fail "a gate leans on a NUL-data option a BSD tool lacks: $output"
 }
 
