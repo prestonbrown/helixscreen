@@ -620,10 +620,13 @@ void WifiBackendNetd::handle_ack(const helix::netd::Ack& ack) {
 }
 
 void WifiBackendNetd::handle_snapshot_diff(const helix::netd::NetdSnapshot& after) {
+    const ConnectionStatus link = status_from_snapshot(after);
+    // CONNECTED is the daemon's own verdict (CONNECTED/ONLINE), so a join
+    // whose DHCP times out still ends as a failed join; a link waiting for
+    // DHCP reaches the screens as ADDRESS_CHANGED below. Never fire
+    // CONNECTED for mode==ETHERNET.
     const bool now_connected = after.connected_state() && after.mode == "WIFI";
     if (now_connected && !was_connected_) {
-        // Association counts even before an address arrives (wpa COMPLETED
-        // parity). Never fire CONNECTED for mode==ETHERNET.
         auth_failure_latched_.store(false);
         connect_in_flight_.store(false);
         // Reaching WIFI means the transport flipped and wlan0 exists now; on a
@@ -645,8 +648,19 @@ void WifiBackendNetd::handle_snapshot_diff(const helix::netd::NetdSnapshot& afte
         connect_in_flight_.store(false);
         dispatch_event("DISCONNECTED", after.state);
         flush_deferred_scan();
+    } else {
+        // No connection edge announces DHCP finishing or a join entering it,
+        // so a change in what get_status() reports is said here.
+        if (link.connected != last_link_.connected ||
+            link.awaiting_ipv4 != last_link_.awaiting_ipv4 ||
+            link.ip_address != last_link_.ip_address) {
+            spdlog::debug("[WifiBackendNetd] Link changed (state={} progress={} awaiting_ipv4={})",
+                          after.state, after.progress, link.awaiting_ipv4);
+            dispatch_event("ADDRESS_CHANGED", after.state);
+        }
     }
     was_connected_ = now_connected;
+    last_link_ = link;
 }
 
 void WifiBackendNetd::finish_scan(helix::netd::Ack::Kind completing) {
@@ -1015,11 +1029,25 @@ WifiBackend::ConnectionStatus WifiBackendNetd::get_status() {
         snapshot = snapshot_;
         status.mac_address = mac_address_;
     }
-    // Association counts even with an empty IP (wpa COMPLETED parity), and
-    // ethernet mode is not "connected wifi". Reads never touch the socket.
-    status.connected = snapshot.connected_state() && snapshot.mode == "WIFI";
+    // Reads never touch the socket.
+    ConnectionStatus mapped = status_from_snapshot(snapshot);
+    mapped.mac_address = status.mac_address;
+    return mapped;
+}
+
+WifiBackend::ConnectionStatus
+WifiBackendNetd::status_from_snapshot(const helix::netd::NetdSnapshot& snapshot) {
+    ConnectionStatus status;
+    // Joined counts before an address arrives (wpa COMPLETED and NM state 70
+    // parity), and ethernet mode is not "connected wifi".
+    status.connected = snapshot.joined_state() && snapshot.mode == "WIFI";
+    status.awaiting_ipv4 = status.connected && snapshot.awaiting_address();
     status.ssid = snapshot.ssid;
-    status.ip_address = snapshot.ip;
+    // The IP field is merged across pushes, so outside a joined link with its
+    // address it can still hold the previous link's.
+    if (status.connected && !status.awaiting_ipv4) {
+        status.ip_address = snapshot.ip;
+    }
     status.signal_strength = parse_signal_percent(snapshot.signal);
     status.frequency_mhz = 0; // the protocol carries no association frequency
     return status;

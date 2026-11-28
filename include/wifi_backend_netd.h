@@ -102,6 +102,11 @@ class WifiBackendNetd : public WifiBackend, private hv::EventLoopThread {
     WiFiError disconnect_network() override;
 
     ConnectionStatus get_status() override;
+
+    /// The Wi-Fi status a daemon snapshot describes. Pure: the mapping
+    /// get_status() and the snapshot diff both use.
+    static ConnectionStatus status_from_snapshot(const helix::netd::NetdSnapshot& snapshot);
+
     bool supports_5ghz() const override;
     WiFiError set_radio_enabled(bool on) override;
     bool is_radio_enabled() const override;
@@ -325,6 +330,10 @@ class WifiBackendNetd : public WifiBackend, private hv::EventLoopThread {
     /// supports_wpa_supplicant_fallback().
     std::atomic<bool> daemon_unreachable_{false};
     bool was_connected_ = false; ///< loop thread only (snapshot state diff)
+    /// The link the last diff saw, so a change no CONNECTED/DISCONNECTED edge
+    /// announces (DHCP pending, an address arriving) still wakes the screens.
+    /// Loop thread only.
+    ConnectionStatus last_link_;
 
     // Timers and liveness bookkeeping. Loop thread only.
     static constexpr hv::TimerID kNoTimer{0};

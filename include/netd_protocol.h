@@ -48,6 +48,24 @@ struct NetdSnapshot {
     bool connected_state() const {
         return state == "CONNECTED" || state == "ONLINE";
     }
+
+    /// Joined, with DHCP still running: a join past association (the daemon
+    /// reports it as STATE=CONNECTING with PROGRESS=ASSOCIATED or DHCP_WAIT),
+    /// or a connected state that carries no address yet.
+    bool awaiting_address() const {
+        if (connected_state()) {
+            return ip.empty();
+        }
+        if (state == "DHCP_WAIT") {
+            return true;
+        }
+        return state == "CONNECTING" && (progress == "ASSOCIATED" || progress == "DHCP_WAIT");
+    }
+
+    /// Joined to a network, whether or not its address has arrived.
+    bool joined_state() const {
+        return connected_state() || awaiting_address();
+    }
 };
 
 /// An OK/ERR acknowledgement line.
