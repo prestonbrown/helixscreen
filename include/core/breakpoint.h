@@ -16,6 +16,20 @@
 #include <cstdint>
 #include <cstring>
 
+// Screen size presets for CLI (-s flag) — named to match responsive breakpoints
+#define UI_SCREEN_MICRO_W 480
+#define UI_SCREEN_MICRO_H 272
+#define UI_SCREEN_TINY_W 480
+#define UI_SCREEN_TINY_H 320
+#define UI_SCREEN_SMALL_W 480
+#define UI_SCREEN_SMALL_H 400
+#define UI_SCREEN_MEDIUM_W 800
+#define UI_SCREEN_MEDIUM_H 480
+#define UI_SCREEN_LARGE_W 1024
+#define UI_SCREEN_LARGE_H 600
+#define UI_SCREEN_XLARGE_W 1280
+#define UI_SCREEN_XLARGE_H 720
+
 namespace helix {
 
 /// Breakpoint tiers — used everywhere instead of magic integers.
@@ -23,7 +37,12 @@ namespace helix {
 /// returns — not from the height. On landscape the narrow axis is usually the
 /// height; on portrait it is the width, so a 320x1480 panel classifies from 320.
 /// Underlying integer values are stored in the ui_breakpoint LVGL subject
-/// and referenced from XML via bind_flag_if_eq ref_value — do not renumber.
+/// (kBreakpointSubjectName) and referenced from XML via bind_flag_if_eq
+/// ref_value — do not renumber.
+/// XML name of the int subject the theme publishes the display's tier on. It
+/// holds a UiBreakpoint; services below the UI read it by this name.
+constexpr const char* kBreakpointSubjectName = "ui_breakpoint";
+
 enum class UiBreakpoint : int32_t {
     Micro = 0,   // narrow axis ≤ 272  — 480x272
     Tiny = 1,    // narrow axis ≤ 390  — 480x320

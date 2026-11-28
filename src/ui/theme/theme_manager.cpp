@@ -229,7 +229,7 @@ static void publish_layout_subjects(lv_display_t* display) {
         int32_t resp_res = responsive_dimension(display);
         UiBreakpoint bp = breakpoint_for(resp_res);
 
-        publish_int_subject(subjects().breakpoint, to_int(bp), "ui_breakpoint");
+        publish_int_subject(subjects().breakpoint, to_int(bp), helix::kBreakpointSubjectName);
         spdlog::debug("[Theme] Registered ui_breakpoint subject: {} (min_dim={})", to_int(bp),
                       resp_res);
     }

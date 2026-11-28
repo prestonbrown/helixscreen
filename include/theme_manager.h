@@ -314,19 +314,7 @@ class ThemeManager {
 // Responsive breakpoints — authoritative definition lives in ui_breakpoint.h
 #include "ui_breakpoint.h"
 
-// Screen size presets for CLI (-s flag) — named to match responsive breakpoints
-#define UI_SCREEN_MICRO_W 480
-#define UI_SCREEN_MICRO_H 272
-#define UI_SCREEN_TINY_W 480
-#define UI_SCREEN_TINY_H 320
-#define UI_SCREEN_SMALL_W 480
-#define UI_SCREEN_SMALL_H 400
-#define UI_SCREEN_MEDIUM_W 800
-#define UI_SCREEN_MEDIUM_H 480
-#define UI_SCREEN_LARGE_W 1024
-#define UI_SCREEN_LARGE_H 600
-#define UI_SCREEN_XLARGE_W 1280
-#define UI_SCREEN_XLARGE_H 720
+// Screen size presets for CLI (-s flag) live with the tiers in core/breakpoint.h.
 
 // Spacing tokens (read with theme_manager_get_spacing()):
 //   space_xxs, space_xs, space_sm, space_md, space_lg, space_xl
