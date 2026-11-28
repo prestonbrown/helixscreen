@@ -131,16 +131,17 @@ fan_out_without_wait_n() {
   [ "$output" = "[end]" ]
 }
 
-# qc_staged_compile_units over a staged list; prints both results.
+# qc_staged_compile_units over a staged list: each path an argument, handed to it
+# NUL-terminated on standard input as the index gives paths; prints both results.
 staged_units() {
-  bash -c '. "$2/scripts/qc/_lib.sh"; qc_staged_compile_units "$1"; echo "UNITS<$CHECK_UNITS>"; echo "UNREACHED<$UNREACHED_HDR>"' _ "$1" "$QC_TREE"
+  bash -c '. "$1/scripts/qc/_lib.sh"; shift; list=$(mktemp); printf "%s\0" "$@" > "$list"; qc_staged_compile_units < "$list"; rm -f "$list"; printf "UNITS<%s>\nUNREACHED<%s>\n" "$(printf "%s\n" "${CHECK_UNITS[@]}")" "$UNREACHED_HDR"' _ "$QC_TREE" "$@"
 }
 
 @test "the compile check takes each staged source and an includer of each staged header" {
   compile_repo
   cd "$BATS_TEST_TMPDIR/repo"
   # src/a.cpp does not include b.h, so its includer is a second unit in any traversal order.
-  run staged_units $'src/a.cpp\ninclude/b.h\ndocs/x.md'
+  run staged_units src/a.cpp include/b.h docs/x.md
   [ "$status" -eq 0 ]
   [ "$output" = $'UNITS<src/a.cpp\nsrc/c.cpp>\nUNREACHED<>' ] || fail "$output"
 }
@@ -152,8 +153,14 @@ staged_units() {
   contains "UNREACHED< include/helix_no_such_header_xyz.h>" "$output"
 }
 
+@test "a staged path with a space is one unit" {
+  run staged_units 'src/my a.cpp' docs/x.md
+  [ "$status" -eq 0 ]
+  [ "$output" = $'UNITS<src/my a.cpp>\nUNREACHED<>' ] || fail "$output"
+}
+
 @test "a staged list with no source yields no unit" {
-  run staged_units $'docs/a.md\nui_xml/x.xml'
+  run staged_units docs/a.md ui_xml/x.xml
   [ "$status" -eq 0 ]
   contains "UNITS<>" "$output"
   contains "UNREACHED<>" "$output"
@@ -271,7 +278,6 @@ phase2_gate() {
     QC_TMP="$PWD/qc_tmp"; mkdir -p "$QC_TMP"
     QC_COUNTS="$QC_TMP/counts"; : > "$QC_COUNTS"
     QC_STAGED_DIR=""
-    FILES="$(git diff --cached --name-only --diff-filter=ACM | grep -E "\\.(cpp|c|h|mm)$")"
     . "$2/scripts/qc/_lib.sh" && . "$2/scripts/qc/phase2.sh" && qc_phase2
   ' _ "$repo" "$QC_TREE"
 }

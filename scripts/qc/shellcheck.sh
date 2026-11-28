@@ -17,14 +17,14 @@ SHELLCHECK_PATH_RE='(config/platform/.*\.sh|config/.*\.init|^scripts/.*\.sh|^con
 # change to either is answered by the whole set, never by the changed paths.
 SHELLCHECK_SELF_RE='^(scripts/qc/shellcheck\.sh|\.shellcheckrc)$'
 
-# Every script the gate lints, one word each.
+# Every script the gate lints, each path then a NUL byte.
 qc_shellcheck_all_files() {
-  find assets/config/platform -name "*.sh" 2>/dev/null || true
+  find assets/config/platform -name "*.sh" -print0 2>/dev/null || true
   # Every init script at the top of config/ ships to devices (helixscreen.init,
   # creality-backend.init); lint all of them, not a hand-kept name list.
-  find config -maxdepth 1 -name '*.init' 2>/dev/null || true
-  git ls-files 'scripts/*.sh' 'scripts/**/*.sh' 2>/dev/null || true
-  printf '%s\n' "$SHELLCHECK_CONFIG_SCRIPTS" | tr ' ' '\n'
+  find config -maxdepth 1 -name '*.init' -print0 2>/dev/null || true
+  git ls-files -z 'scripts/*.sh' 'scripts/**/*.sh' 2>/dev/null || true
+  printf '%s\0' $SHELLCHECK_CONFIG_SCRIPTS
 }
 
 qc_shellcheck() {
@@ -61,22 +61,33 @@ SHELLCHECK_BASELINE=""
 # `local` allowed for BusyBox ash) rather than the hook/init bar.
 SHELLCHECK_CONFIG_SCRIPTS="config/restore-user-config.sh config/refresh-service-units.sh config/fix-user-config-owner.sh"
 
-SHELL_FILES=""
+# One path per element, read a NUL byte at a time from the index or the
+# tree: a path with a space in it stays one script.
+SHELL_FILES=()
+SHELL_LIST_SOURCE=()
 if [ "$STAGED_ONLY" = true ]; then
-  SHELL_FILES=$(git diff --cached --name-only --diff-filter=ACM | grep -E "$SHELLCHECK_PATH_RE" || true)
+  SHELL_LIST_SOURCE=(git diff --cached --name-only -z --diff-filter=ACMRT)
 elif [ -n "${HELIX_QC_GATE_CHANGED:-}" ] && ! grep -qE "$SHELLCHECK_SELF_RE" "$HELIX_QC_GATE_CHANGED" 2>/dev/null; then
   # make land-gate: each script is linted on its own, so the changed ones answer
-  # for the change; a deleted one drops out as a missing file below.
-  SHELL_FILES=$(grep -E "$SHELLCHECK_PATH_RE" "$HELIX_QC_GATE_CHANGED" 2>/dev/null || true)
+  # for the change; a deleted one drops out as a missing file below. Its list
+  # has a path on each line.
+  while IFS= read -r f; do
+    SHELL_FILES+=("$f")
+  done < <(grep -E "$SHELLCHECK_PATH_RE" "$HELIX_QC_GATE_CHANGED" 2>/dev/null || true)
 else
-  SHELL_FILES=$(qc_shellcheck_all_files)
+  SHELL_LIST_SOURCE=(qc_shellcheck_all_files)
+fi
+if [ "${#SHELL_LIST_SOURCE[@]}" -gt 0 ]; then
+  while IFS= read -r -d '' f; do
+    SHELL_FILES+=("$f")
+  done < <("${SHELL_LIST_SOURCE[@]}" | grep -zE "$SHELLCHECK_PATH_RE" || true)
 fi
 
-if [ -n "$SHELL_FILES" ]; then
+if [ "${#SHELL_FILES[@]}" -gt 0 ]; then
   if command -v shellcheck >/dev/null 2>&1; then
     SHELL_ERRORS=0
     SHELL_BASELINED=0
-    SHELL_FAILED_FILES=""
+    SHELL_FAILED_FILES=()
     # This was the longest section of a full run at ~8s. The cost is the
     # analysis itself, not process startup - one large script takes ~0.9s on
     # its own, and batching every file into a single invocation only saved 8%
@@ -89,8 +100,8 @@ if [ -n "$SHELL_FILES" ]; then
     # directive and fails the file.
     SC_DIR="$QC_TMP/shellcheck"
     mkdir -p "$SC_DIR"
-    printf '%s\n' $SHELL_FILES > "$SC_DIR/files"
-    SHELL_TOTAL=$(grep -c . "$SC_DIR/files")
+    printf '%s\0' "${SHELL_FILES[@]}" > "$SC_DIR/files"
+    SHELL_TOTAL=$(qc_nul_count "$SC_DIR/files")
     # scripts/ is linted at warning severity minus the two excluded codes;
     # config/ keeps the stricter default.
     #
@@ -100,7 +111,7 @@ if [ -n "$SHELL_FILES" ]; then
     # worker leaves a marker (.out, or .skip for a listed file that is not on
     # disk), and the verdict refuses a run that examined fewer files than it
     # was given.
-    < "$SC_DIR/files" xargs -P "${QC_JOBS:-4}" -I{} sh -c '
+    < "$SC_DIR/files" xargs -0 -P "${QC_JOBS:-4}" -I{} sh -c '
       f="$1"
       out="$2/$(printf "%s" "$f" | tr "/" "_")"
       # A commit lints the staged content: $4 holds the copies, empty otherwise.
@@ -114,7 +125,7 @@ if [ -n "$SHELL_FILES" ]; then
       shellcheck $flags "$r" > "$out.out" 2>/dev/null || : > "$out.bad"
     ' _ {} "$SC_DIR" "$SHELLCHECK_SCRIPTS_EXCLUDE" "$QC_STAGED_DIR"
     SHELL_EXAMINED=$(find "$SC_DIR" \( -name '*.out' -o -name '*.skip' \) | wc -l | tr -d ' ')
-    for script in $SHELL_FILES; do
+    for script in "${SHELL_FILES[@]}"; do
       sc_stem="$SC_DIR/$(printf '%s' "$script" | tr '/' '_')"
       [ -f "$sc_stem.bad" ] || continue
       cat "$sc_stem.out"
@@ -122,7 +133,7 @@ if [ -n "$SHELL_FILES" ]; then
         SHELL_BASELINED=$((SHELL_BASELINED + 1))
       else
         SHELL_ERRORS=$((SHELL_ERRORS + 1))
-        SHELL_FAILED_FILES="$SHELL_FAILED_FILES $script"
+        SHELL_FAILED_FILES+=("$script")
       fi
     done
     section_time $SECTION_START
@@ -139,9 +150,7 @@ if [ -n "$SHELL_FILES" ]; then
       fi
     else
       echo "❌ shellcheck found issues in $SHELL_ERRORS file(s)"
-      for script in $SHELL_FAILED_FILES; do
-        echo "   Run: shellcheck $script"
-      done
+      printf '   Run: shellcheck %s\n' "${SHELL_FAILED_FILES[@]}"
       EXIT_CODE=1
     fi
   else

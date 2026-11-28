@@ -70,10 +70,27 @@ run_shellcheck_gate() {
 @test "the clang-format probe counts the files it covered" {
   # The probe lives inside qc_phase2 beside unrelated checks, so it is pinned
   # statically: the worker records every file it saw, and the verdict compares
-  # that count against the candidate list.
+  # that count against the candidate list. Both lists are NUL-separated, one
+  # record a file, and xargs reads them with -0.
   run sed -n '/^qc_phase2() {/,/^}/p' scripts/qc/phase2.sh
   [ "$status" -eq 0 ]
-  contains '< "$CF_CAND" xargs' "$output"
-  contains 'CF_EXAMINED=$(grep -c . "$CF_SEEN")' "$output"
+  contains '< "$CF_CAND" xargs -0' "$output"
+  contains 'CF_EXAMINED=$(qc_nul_count "$CF_SEEN")' "$output"
+  contains 'CF_TOTAL=$(qc_nul_count "$CF_CAND")' "$output"
   contains '"$CF_EXAMINED" -ne "$CF_TOTAL"' "$output"
+  contains 'printf "%s\0" "$f" >> "$2"' "$output"
 }
+
+@test "no gate splits a list at its blanks in a for loop" {
+  # A list of paths is NUL-separated and read one record at a time. `for f in
+  # $LIST` splits a path with a space in it into names that match nothing, and
+  # the file passes every check that reads the list. The loop is the one form
+  # shellcheck does not refuse; an unquoted $LIST anywhere else is its SC2086.
+  # The pattern reaches grep with a literal dollar: the guard below proves it.
+  local pattern='for [A-Za-z_]+ in \$[A-Za-z_]+'
+  printf '%s\n' 'for file in $FILES; do' | grep -qE "$pattern" || fail "the pattern does not match the loop it names"
+  printf '%s\n' 'for fn in "$QC_ALL"; do' | grep -qE "$pattern" && fail "the pattern matches a quoted loop"
+  run grep -nE "$pattern" scripts/qc/*.sh
+  [ "$status" -eq 1 ] || fail "a gate word-splits a list in a for loop: $output"
+}
+

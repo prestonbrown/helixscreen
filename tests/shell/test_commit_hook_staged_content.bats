@@ -19,6 +19,9 @@ SH=config/platform/x.sh
 XML_TOKENS=ui_xml/globals.xml
 TABLE=src/generated/theme_token_table.cpp
 SCHEMA=tools/xml-linter/schema/schema.json
+CPP_SPACE='src/ui/a b.cpp'
+XML_SPACE='ui_xml/a b.xml'
+SH_SPACE='config/platform/x y.sh'
 
 setup() {
     unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_INDEX_VERSION GIT_OBJECT_DIRECTORY
@@ -35,6 +38,9 @@ setup() {
     # scanning nothing is not a clean tree.
     fixture a-icons.xml > ui_xml/icons.xml
     fixture a-ok.sh > "$SH"
+    fixture a-ok.cpp > "$CPP_SPACE"
+    fixture a-ok.xml > "$XML_SPACE"
+    fixture a-ok.sh > "$SH_SPACE"
     # What the XML rules read beside the staged files.
     printf 'static const IconEntry kIconMap[] = {\n' > include/ui_icon_codepoints.h
     printf '    {"alert", "\\xF3\\xB0\\x80\\xA6"},\n};\n' >> include/ui_icon_codepoints.h
@@ -66,7 +72,7 @@ fixture() { # $1 = a file under fixtures/staged-content, printed as it is
 # Puts fixture $2 in the index for $1, byte for byte, and leaves the working
 # copy as it is: `fixture $2 > "$1"` then writes the same bytes to disk.
 stage() {
-    git update-index --cacheinfo "100644,$(git hash-object -w --stdin < "$FIXTURES/$2.txt"),"$1""
+    git update-index --cacheinfo "100644,$(git hash-object -w --stdin < "$FIXTURES/$2.txt"),$1"
 }
 
 # The index content of $1.
@@ -353,6 +359,117 @@ lock_waiter() (
     # The line the author did not stage is neither in the commit nor lost.
     contains "// unstaged" "$(cat "$TABLE")"
     lacks "// unstaged" "$(staged "$TABLE")"
+}
+
+# A path with a space in it is one path. Every list these checks read is
+# NUL-separated and taken one record at a time; split at its blanks, the path
+# became two names that matched nothing and the file passed (finding 5 of the
+# #1961 review).
+@test "a missing copyright header is judged in a staged path with a space" {
+    assert_judged_on_staged_file "$CPP_SPACE" a-no-header.cpp a-more.cpp \
+        "Missing GPL v3 header: $CPP_SPACE"
+}
+
+@test "a merge conflict marker is judged in a staged path with a space" {
+    assert_judged_on_staged_file "$CPP_SPACE" a-conflict.cpp a-more.cpp \
+        "Merge conflict markers found in:"
+}
+
+@test "trailing whitespace is reported in a staged path with a space, by its whole name" {
+    stage "$CPP_SPACE" a-trailing-ws.cpp
+    check
+    [ "$status" -eq 0 ] || fail "$output"
+    contains "Found trailing whitespace:" "$output"
+    contains "$CPP_SPACE:3:" "$output"
+}
+
+@test "unformatted C++ in a staged path with a space is judged, then repaired and counted" {
+    needs_venv
+    stage "$CPP_SPACE" a-unformatted.cpp
+    fixture a-unformatted.cpp > "$CPP_SPACE"
+
+    check
+    [ "$status" -ne 0 ] || fail "an unformatted file with a space in its name passed the check: $output"
+    contains "Unformatted C++" "$output"
+    contains "   $CPP_SPACE" "$output"
+
+    hook
+    [ "$status" -eq 0 ] || fail "$output"
+    # One candidate, one verdict: a list split at the blank gave two names that
+    # were neither on disk, and the probe then covered none of them.
+    contains "Auto-formatted: $CPP_SPACE" "$output"
+    lacks "clang-format probe covered" "$output"
+    [ "$(staged "$CPP_SPACE")" = "$(fixture a-formatted.cpp)" ] || fail "the index holds: $(staged "$CPP_SPACE")"
+}
+
+@test "a C++ path with a space, formatted in the index alone, is named whole" {
+    needs_venv
+    stage "$CPP_SPACE" a-unformatted.cpp
+    fixture a-unformatted.cpp > "$CPP_SPACE"
+    printf 'int unstaged;\n' >> "$CPP_SPACE"
+
+    hook
+
+    [ "$status" -eq 0 ] || fail "$output"
+    contains "Formatted in the index only, the working copy keeps its unstaged edits:" "$output"
+    contains "     $CPP_SPACE" "$output"
+    [ "$(staged "$CPP_SPACE")" = "$(fixture a-formatted.cpp)" ] || fail "the index holds: $(staged "$CPP_SPACE")"
+    contains "int unstaged;" "$(cat "$CPP_SPACE")"
+}
+
+@test "malformed XML in a staged path with a space is judged" {
+    assert_judged_on_staged_file "$XML_SPACE" a-broken.xml a-more.xml \
+        "Invalid XML: $XML_SPACE"
+}
+
+@test "the hook formats XML in a staged path with a space" {
+    needs_venv
+    stage "$XML_SPACE" a-unformatted.xml
+    fixture a-unformatted.xml > "$XML_SPACE"
+
+    hook
+
+    [ "$status" -eq 0 ] || fail "$output"
+    contains "Auto-formatted: $XML_SPACE" "$output"
+    [ "$(staged "$XML_SPACE")" = "$(fixture a-ok.xml)" ] || fail "the index holds: $(staged "$XML_SPACE")"
+    [ "$(cat "$XML_SPACE")" = "$(fixture a-ok.xml)" ] || fail "the working copy was not formatted"
+}
+
+@test "a shellcheck finding is judged in a staged path with a space, and named whole" {
+    command -v shellcheck >/dev/null 2>&1 || skip "shellcheck is not installed"
+    stage "$SH_SPACE" a-bad.sh
+    check
+    [ "$status" -ne 0 ] || fail "an offense in the index alone passed the hook: $output"
+    contains "shellcheck found issues in 1 file(s)" "$output"
+    contains "Run: shellcheck $SH_SPACE" "$output"
+}
+
+@test "two clean C++ files, one with a space, are two candidates with two verdicts" {
+    needs_venv
+    stage "$CPP" a-more.cpp
+    stage "$CPP_SPACE" a-more.cpp
+    check
+    [ "$status" -eq 0 ] || fail "$output"
+    contains "All files properly formatted (2 file(s) checked)" "$output"
+}
+
+@test "two clean scripts, one with a space, are two scripts to the shellcheck gate" {
+    command -v shellcheck >/dev/null 2>&1 || skip "shellcheck is not installed"
+    stage "$SH" a-ok-more.sh
+    stage "$SH_SPACE" a-ok-two.sh
+    check
+    [ "$status" -eq 0 ] || fail "$output"
+    contains "(2 file(s) linted)" "$output"
+}
+
+@test "the shared file lists keep a staged path with a space as one record" {
+    stage "$CPP_SPACE" a-more.cpp
+    stage "$XML_SPACE" a-more.xml
+    run bash -c 'cd "$1" && STAGED_ONLY=true && . scripts/qc/_lib.sh && qc_cxx_sources | tr "\0" "\n"; echo ---; qc_xml_files | tr "\0" "\n"' _ "$R"
+    [ "$status" -eq 0 ] || fail "$output"
+    [ "$(printf '%s\n' "$output")" = "$CPP_SPACE
+---
+$XML_SPACE" ] || fail "$output"
 }
 
 # clang-format and the XML formatter come from the venv. Without it the hook fails

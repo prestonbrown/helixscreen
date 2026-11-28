@@ -36,7 +36,7 @@ gate_baseline() {
             # The sed range below cannot read this form: GNU sed starts
             # matching the end regex on the line AFTER the start match, so a
             # one-line value overruns into the next quote-terminated
-            # assignment (SHELL_FILES="").
+            # assignment (SHELLCHECK_CONFIG_SCRIPTS="").
             first=${first#SHELLCHECK_BASELINE=\"}
             printf '%s\n' "${first%\"}"
             ;;
@@ -266,6 +266,26 @@ run_scoped() {
         QC_TMP=$(mktemp -d) STAGED_ONLY=false QC_COUNTS=/dev/null qc_shellcheck' _ "$tree" "$repo"
     [ "$status" -ne 0 ] || { echo "the hooks were not linted: $output"; false; }
     [[ "$output" == *"assets/config/platform/hooks-x.sh"* ]] || { echo "$output"; false; }
+}
+
+@test "at the land gate a script whose name holds a space is linted" {
+    mkdir -p "$BATS_TEST_TMPDIR/tree/scripts"
+    printf '#!/bin/sh\nrm -rf $DIR/*\n' >"$BATS_TEST_TMPDIR/tree/scripts/a b.sh"
+    run_scoped "scripts/a b.sh" docs/x.md
+    [ "$status" -ne 0 ] || { echo "a dirty script with a space in its name passed: $output"; false; }
+    [[ "$output" == *"shellcheck found issues in 1 file(s)"* ]] || { echo "$output"; false; }
+    [[ "$output" == *"Run: shellcheck scripts/a b.sh"* ]] || { echo "$output"; false; }
+}
+
+@test "the full sweep lints a script whose name holds a space" {
+    local tree="$BATS_TEST_TMPDIR/full" repo="$PWD"
+    mkdir -p "$tree/assets/config/platform"
+    printf '#!/bin/sh\nrm -rf $DIR/*\n' >"$tree/assets/config/platform/hook x.sh"
+    run bash -c 'cd "$1" && . "$2/scripts/qc/_lib.sh" && . "$2/scripts/qc/shellcheck.sh" &&
+        QC_TMP=$(mktemp -d) STAGED_ONLY=false QC_COUNTS=/dev/null qc_shellcheck' _ "$tree" "$repo"
+    [ "$status" -ne 0 ] || { echo "the script was not linted: $output"; false; }
+    [[ "$output" == *"shellcheck found issues in 1 file(s)"* ]] || { echo "$output"; false; }
+    [[ "$output" == *"Run: shellcheck assets/config/platform/hook x.sh"* ]] || { echo "$output"; false; }
 }
 
 @test "the gate wakes on every path it lints and on its own script and config" {

@@ -54,16 +54,17 @@ tokens() {
     contains "0 hardcoded colors" "$output"
 }
 
+# A sweep over the scratch tree: the gate names its own files (qc_cxx_sources).
 phase1() {
-    run bash -c 'cd "$1" && STAGED_ONLY=false FILES="$3" && . "$2/scripts/qc/_lib.sh" && . "$2/scripts/qc/phase1.sh" && qc_phase1' \
-        _ "$ROOT" "$REPO" "$1"
+    run bash -c 'cd "$1" && STAGED_ONLY=false && . "$2/scripts/qc/_lib.sh" && . "$2/scripts/qc/phase1.sh" && qc_phase1' \
+        _ "$ROOT" "$REPO"
 }
 
 @test "phase1: each of the three conflict markers at a line start is reported" {
     printf 'a\n<<<<<<< HEAD\nb\n' > "$ROOT/src/ui/ours.cpp"
     printf 'a\n=======\nb\n' > "$ROOT/src/ui/mid.cpp"
     printf 'a\n>>>>>>> branch\n' > "$ROOT/src/ui/theirs.cpp"
-    phase1 "$(printf '%s\n' src/ui/ours.cpp src/ui/mid.cpp src/ui/theirs.cpp)"
+    phase1
     [ "$status" -eq 1 ]
     contains "conflict markers found" "$output"
     contains "src/ui/ours.cpp" "$output"
@@ -73,6 +74,19 @@ phase1() {
 
 @test "phase1: a marker-like string that does not start the line is quiet" {
     printf 'auto s = "<<<<<<< x";\n  // ======= not at line start\nint a;\n' > "$ROOT/src/ui/ok.cpp"
-    phase1 "src/ui/ok.cpp"
+    phase1
     contains "No merge conflict markers" "$output"
+}
+
+@test "phase1: a file whose name holds a space is judged, and named whole" {
+    # A list of paths that is split at its blanks hands the gate two names that
+    # match nothing, and the file passes.
+    printf 'a\n<<<<<<< HEAD\nb\n' > "$ROOT/src/ui/our side.cpp"
+    printf 'a\n' > "$ROOT/src/ui/plain.cpp"
+    phase1
+    [ "$status" -eq 1 ]
+    contains "conflict markers found" "$output"
+    # One line under the finding, the whole path.
+    contains $'\n   src/ui/our side.cpp\n' "$output"
+    [ "$(printf '%s\n' "$output" | grep -c '^   src/ui/our')" -eq 1 ] || fail "$output"
 }

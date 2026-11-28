@@ -63,7 +63,14 @@ echo "🎨 Checking code formatting (clang-format)..."
 CLANG_FORMAT_BASELINE=""
 CF_OK=false
 if qc_resolve_clang_format; then CF_OK=true; fi
-if [ -n "$FILES" ]; then
+# The candidates, each path then a NUL byte (qc_cxx_sources, _lib.sh), kept in
+# a file: a path with a space in it is one candidate with one verdict.
+CF_CAND="$(mktemp)"
+CF_DIRTY="$(mktemp)"
+CF_SEEN="$(mktemp)"
+qc_cxx_sources > "$CF_CAND"
+CF_TOTAL=$(qc_nul_count "$CF_CAND")
+if [ "$CF_TOTAL" -gt 0 ]; then
   if [ "$CF_OK" = true ]; then
     if [ -f ".clang-format" ]; then
       # This probe was the single slowest thing in the script - 41s of a 44s
@@ -71,13 +78,6 @@ if [ -n "$FILES" ]; then
       # source file, strictly serially. The probe is read-only, so it fans out;
       # --auto-fix then rewrites only the files that came back dirty, which is
       # normally a handful, and stays serial so its output keeps a stable order.
-      FORMAT_ISSUES=""
-      CF_CAND="$(mktemp)"
-      CF_DIRTY="$(mktemp)"
-      CF_SEEN="$(mktemp)"
-      printf '%s
-' $FILES > "$CF_CAND"
-      CF_TOTAL=$(grep -c . "$CF_CAND")
       # Skipping auto-generated sources is part of the parallel pass: their
       # on-disk format is owned by the generator (e.g.
       # src/generated/theme_token_table.cpp), and
@@ -93,39 +93,33 @@ if [ -n "$FILES" ]; then
       # directory of staged copies, empty in a full sweep. The copy is read on
       # standard input with --assume-filename naming the real path, which keeps the
       # style lookup where that path has it, a nearer .clang-format included.
-      < "$CF_CAND" xargs -P "${QC_JOBS:-4}" -I{} sh -c '
+      < "$CF_CAND" xargs -0 -P "${QC_JOBS:-4}" -I{} sh -c '
         f="$1"
-        printf "%s\n" "$f" >> "$2"
+        printf "%s\0" "$f" >> "$2"
         if [ -n "$3" ]; then
           [ -f "$3/$f" ] || exit 0
           head -5 "$3/$f" | grep -qiE "auto-generated|DO NOT EDIT" && exit 0
-          "$0" --dry-run --Werror "--assume-filename=$4/$f" < "$3/$f" >/dev/null 2>&1 || printf "%s
-" "$f"
+          "$0" --dry-run --Werror "--assume-filename=$4/$f" < "$3/$f" >/dev/null 2>&1 || printf "%s\0" "$f"
         else
           [ -f "$f" ] || exit 0
           head -5 "$f" | grep -qiE "auto-generated|DO NOT EDIT" && exit 0
-          "$0" --dry-run --Werror "$f" >/dev/null 2>&1 || printf "%s
-" "$f"
+          "$0" --dry-run --Werror "$f" >/dev/null 2>&1 || printf "%s\0" "$f"
         fi
-      ' "$CF_BIN" {} "$CF_SEEN" "$QC_STAGED_DIR" "${REPO_ROOT:-$PWD}" | sort > "$CF_DIRTY"
-      CF_EXAMINED=$(grep -c . "$CF_SEEN")
-      # Leading space is load-bearing: a message below prints "git add$FORMAT_ISSUES".
-      FORMAT_ISSUES="$(sed 's|^| |' "$CF_DIRTY" | tr -d '
-')"
+      ' "$CF_BIN" {} "$CF_SEEN" "$QC_STAGED_DIR" "${REPO_ROOT:-$PWD}" | sort -z > "$CF_DIRTY"
+      CF_EXAMINED=$(qc_nul_count "$CF_SEEN")
+      CF_DIRTY_N=$(qc_nul_count "$CF_DIRTY")
       # Which of the dirty files already carried unstaged work, captured BEFORE
       # clang-format -i runs: afterwards every reformatted file differs from the
       # index, so the question can no longer be asked. Mirrors XML_PRE_DIRTY in
       # the XML formatter below.
-      CF_PRE_DIRTY=""
-      if [ "$STAGED_ONLY" = true ] && [ -s "$CF_DIRTY" ]; then
-        while IFS= read -r cf_f; do
-          [ -n "$cf_f" ] || continue
-          git diff --quiet -- "$cf_f" || CF_PRE_DIRTY="$CF_PRE_DIRTY $cf_f "
+      CF_PRE_DIRTY=()
+      if [ "$STAGED_ONLY" = true ] && [ "$CF_DIRTY_N" -gt 0 ]; then
+        while IFS= read -r -d '' cf_f; do
+          git diff --quiet -- "$cf_f" || CF_PRE_DIRTY+=("$cf_f")
         done < "$CF_DIRTY"
       fi
-      if [ -n "$FORMAT_ISSUES" ] && [ "$AUTO_FIX" = true ]; then
-        while IFS= read -r file; do
-          [ -n "$file" ] || continue
+      if [ "$CF_DIRTY_N" -gt 0 ] && [ "$AUTO_FIX" = true ]; then
+        while IFS= read -r -d '' file; do
           if [ "$STAGED_ONLY" = true ]; then
             # The formatter rewrites the staged content, and that becomes the
             # index's version. The working file gets it too only where it holds
@@ -137,10 +131,9 @@ if [ -n "$FILES" ]; then
               # The staged copy is the index's now: the gates that fan out
               # after this one read it, not the text from before the format.
               [ -z "$QC_STAGED_DIR" ] || cp "$qc_formatted" "$QC_STAGED_DIR/$file"
-              case "$CF_PRE_DIRTY" in
-                *" $file "*) ;;
-                *) cp "$qc_formatted" "$file" ;;
-              esac
+              if ! qc_array_has CF_PRE_DIRTY "$file"; then
+                cp "$qc_formatted" "$file"
+              fi
               echo "   ✓ Auto-formatted: $file"
             fi
           else
@@ -149,7 +142,6 @@ if [ -n "$FILES" ]; then
           fi
         done < "$CF_DIRTY"
       fi
-      rm -f "$CF_CAND" "$CF_DIRTY" "$CF_SEEN"
 
       if [ "$CF_EXAMINED" -ne "$CF_TOTAL" ]; then
         echo "❌ clang-format probe covered $CF_EXAMINED of $CF_TOTAL file(s): the fan-out did not run them"
@@ -158,67 +150,70 @@ if [ -n "$FILES" ]; then
       fi
       # Split the dirty list against the baseline, and find baseline entries
       # that were examined this run and came back clean.
-      CF_NEW=""; CF_BASELINED=""; CF_RETIRE=""
-      for cf_f in $FORMAT_ISSUES; do
-        if printf '%s\n' $CLANG_FORMAT_BASELINE | grep -Fxq "$cf_f"; then
-          CF_BASELINED="$CF_BASELINED $cf_f"
+      CF_NEW=(); CF_BASELINED=(); CF_RETIRE=()
+      while IFS= read -r -d '' cf_f; do
+        if printf '%s\n' "$CLANG_FORMAT_BASELINE" | grep -Fxq "$cf_f"; then
+          CF_BASELINED+=("$cf_f")
         else
-          CF_NEW="$CF_NEW $cf_f"
+          CF_NEW+=("$cf_f")
         fi
-      done
-      for cf_f in $CLANG_FORMAT_BASELINE; do
-        printf '%s\n' $FILES | grep -Fxq "$cf_f" || continue
-        case "$FORMAT_ISSUES " in *" $cf_f "*) continue ;; esac
-        CF_RETIRE="$CF_RETIRE $cf_f"
-      done
-      if [ -n "$FORMAT_ISSUES" ]; then
+      done < "$CF_DIRTY"
+      while IFS= read -r cf_f; do
+        [ -n "$cf_f" ] || continue
+        grep -Fxzq -- "$cf_f" "$CF_CAND" || continue
+        qc_array_has CF_NEW "$cf_f" && continue
+        CF_RETIRE+=("$cf_f")
+      done <<< "$CLANG_FORMAT_BASELINE"
+      if [ "$CF_DIRTY_N" -gt 0 ]; then
         if [ "$AUTO_FIX" = true ]; then
           # Auto-stage formatted files when in pre-commit mode (--staged-only)
           if [ "$STAGED_ONLY" = true ]; then
             # A file with unstaged edits was formatted in the index alone: its
             # working copy keeps those edits and the lines as their author wrote them.
-            CF_HELD=""
-            for cf_f in $FORMAT_ISSUES; do
-              case "$CF_PRE_DIRTY" in
-                *" $cf_f "*) CF_HELD="$CF_HELD $cf_f" ;;
-              esac
-            done
-            if [ -n "$CF_HELD" ]; then
-              echo "ℹ️  Formatted in the index only, the working copy keeps its unstaged edits:$CF_HELD"
+            CF_HELD=()
+            while IFS= read -r -d '' cf_f; do
+              qc_array_has CF_PRE_DIRTY "$cf_f" && CF_HELD+=("$cf_f")
+            done < "$CF_DIRTY"
+            if [ "${#CF_HELD[@]}" -gt 0 ]; then
+              echo "ℹ️  Formatted in the index only, the working copy keeps its unstaged edits:"
+              printf '     %s\n' "${CF_HELD[@]}"
             fi
           else
             echo "✅ Auto-formatted files - re-stage them before committing:"
-            echo "$FORMAT_ISSUES" | tr ' ' '\n' | grep -v '^$' | sed 's/^/   /'
+            while IFS= read -r -d '' cf_f; do echo "   $cf_f"; done < "$CF_DIRTY"
             echo ""
             echo "ℹ️  Stage formatted files with:"
-            echo "   git add$FORMAT_ISSUES"
+            while IFS= read -r -d '' cf_f; do printf '   git add %q\n' "$cf_f"; done < "$CF_DIRTY"
           fi
         else
-          if [ -n "$CF_NEW" ]; then
+          if [ "${#CF_NEW[@]}" -gt 0 ]; then
             echo "❌ Unformatted C++ (clang-format $CF_PIN, the pinned wheel, disagrees):"
-            echo "$CF_NEW" | tr ' ' '\n' | grep -v '^$' | sed 's/^/   /'
+            printf '   %s\n' "${CF_NEW[@]}"
             echo "   Fix with: ./scripts/quality-checks.sh --auto-fix   (then git add the files it names)"
             EXIT_CODE=1
           fi
-          if [ -n "$CF_BASELINED" ]; then
+          if [ "${#CF_BASELINED[@]}" -gt 0 ]; then
             echo "⚠️  Baselined and still unformatted (auto-formatted when next staged):"
-            echo "$CF_BASELINED" | tr ' ' '\n' | grep -v '^$' | sed 's/^/   /'
+            printf '   %s\n' "${CF_BASELINED[@]}"
           fi
-          if [ -z "$CF_NEW" ] && [ "$CF_EXAMINED" -eq "$CF_TOTAL" ]; then
-            qc_count "✅ clang-format: $CF_EXAMINED file(s) checked, $(echo "$CF_BASELINED" | wc -w | tr -d ' ') baselined still unformatted"
+          if [ "${#CF_NEW[@]}" -eq 0 ] && [ "$CF_EXAMINED" -eq "$CF_TOTAL" ]; then
+            qc_count "✅ clang-format: $CF_EXAMINED file(s) checked, ${#CF_BASELINED[@]} baselined still unformatted"
           fi
         fi
       elif [ "$CF_EXAMINED" -eq "$CF_TOTAL" ]; then
         qc_count "✅ All files properly formatted ($CF_EXAMINED file(s) checked)"
       fi
-      if [ -n "$CF_RETIRE" ]; then
+      if [ "${#CF_RETIRE[@]}" -gt 0 ]; then
         if [ "$STAGED_ONLY" = true ]; then
-          echo "ℹ️  Formatted now; retire from CLANG_FORMAT_BASELINE (scripts/quality-checks.sh) before pushing:$CF_RETIRE"
+          echo "ℹ️  Formatted now; retire from CLANG_FORMAT_BASELINE (scripts/quality-checks.sh) before pushing:"
+          printf '     %s\n' "${CF_RETIRE[@]}"
         else
-          echo "❌ Formatted now but still listed in CLANG_FORMAT_BASELINE (scripts/quality-checks.sh); retire:$CF_RETIRE"
+          echo "❌ Formatted now but still listed in CLANG_FORMAT_BASELINE (scripts/quality-checks.sh); retire:"
+          printf '     %s\n' "${CF_RETIRE[@]}"
           EXIT_CODE=1
         fi
       fi
+      rm -f "$CF_CAND" "$CF_DIRTY" "$CF_SEEN"
     else
       echo "ℹ️  No .clang-format file found - skipping format check"
     fi
@@ -244,15 +239,14 @@ echo ""
 # formatter's house style does not apply to them. Only the staged path can reach
 # them - the find below walks ui_xml/ alone. Mirrors FOREIGN_DIRS in format-xml.py.
 echo "📐 Checking XML formatting..."
-if [ "$STAGED_ONLY" = true ]; then
-  XML_FILES=$(git diff --cached --name-only --diff-filter=ACM | grep "\.xml$" | grep -v "^ui_xml/translations/" | grep -v "^android/" || true)
-else
-  XML_FILES=$(find ui_xml -name "*.xml" -not -path "ui_xml/translations/*" 2>/dev/null || true)
-fi
+XML_FILES=()
+while IFS= read -r -d '' qc_f; do
+  XML_FILES+=("$qc_f")
+done < <(qc_xml_files | grep -zv '^ui_xml/translations/' | grep -zv '^android/' || true)
 
 VENV_PYTHON=".venv/bin/python"
 
-if [ -n "$XML_FILES" ]; then
+if [ "${#XML_FILES[@]}" -gt 0 ]; then
   # Prefer Python formatter with attribute wrapping, fallback to xmllint
   if [ -x "$VENV_PYTHON" ] && $VENV_PYTHON -c "import lxml" 2>/dev/null; then
     # Use our custom formatter with --check mode.
@@ -263,7 +257,7 @@ if [ -n "$XML_FILES" ]; then
     # At a commit each file as the commit will hold it (qc_read_path); the
     # formatter names the copy it wrote, and that is mapped back below.
     XML_READ=()
-    for qc_f in $XML_FILES; do
+    for qc_f in "${XML_FILES[@]}"; do
       XML_READ+=("$(qc_read_path "$qc_f")")
     done
     if $VENV_PYTHON scripts/format-xml.py --check "${XML_READ[@]}"; then
@@ -273,10 +267,10 @@ if [ -n "$XML_FILES" ]; then
       # place XML formatting is enforced, so a commit formats what it stages.
       # Which files already had unstaged work — recorded BEFORE formatting,
       # because the reformat itself makes every file differ from the index.
-      XML_PRE_DIRTY=""
+      XML_PRE_DIRTY=()
       if [ "$STAGED_ONLY" = true ]; then
-        for f in $XML_FILES; do
-          git diff --quiet -- "$f" || XML_PRE_DIRTY="$XML_PRE_DIRTY $f "
+        for f in "${XML_FILES[@]}"; do
+          git diff --quiet -- "$f" || XML_PRE_DIRTY+=("$f")
         done
       fi
       # In a full sweep the formatter rewrote the files it names. At a commit it
@@ -286,23 +280,25 @@ if [ -n "$XML_FILES" ]; then
       XML_FIXED=$($VENV_PYTHON scripts/format-xml.py "${XML_READ[@]}" 2>&1 \
                   | sed -n 's/^Formatted: //p')
       if [ -n "$XML_FIXED" ]; then
-        XML_HELD=""
+        XML_HELD=()
         while IFS= read -r qc_read; do
           [ -n "$qc_read" ] || continue
           if [ "$STAGED_ONLY" = true ]; then
             qc_f="${qc_read#"$QC_STAGED_DIR"/}"
             qc_stage_content "$qc_f" "$qc_read" || continue
             echo "   ✓ Auto-formatted: $qc_f"
-            case "$XML_PRE_DIRTY" in
-              *" $qc_f "*) XML_HELD="$XML_HELD $qc_f" ;;
-              *) cp "$qc_read" "$qc_f" ;;
-            esac
+            if qc_array_has XML_PRE_DIRTY "$qc_f"; then
+              XML_HELD+=("$qc_f")
+            else
+              cp "$qc_read" "$qc_f"
+            fi
           else
             echo "   ✓ Auto-formatted: $qc_read"
           fi
         done <<< "$XML_FIXED"
-        if [ -n "$XML_HELD" ]; then
-          echo "ℹ️  Formatted in the index only, the working copy keeps its unstaged edits:$XML_HELD"
+        if [ "${#XML_HELD[@]}" -gt 0 ]; then
+          echo "ℹ️  Formatted in the index only, the working copy keeps its unstaged edits:"
+          printf '     %s\n' "${XML_HELD[@]}"
         fi
       else
         # --check disagreed with a real run: the file is unparseable, not unformatted.
@@ -321,8 +317,8 @@ if [ -n "$XML_FILES" ]; then
     fi
   elif command -v xmllint >/dev/null 2>&1; then
     echo "ℹ️  Python formatter not available, using xmllint (basic check only)"
-    FORMAT_ISSUES=""
-    for file in $XML_FILES; do
+    FORMAT_ISSUES=()
+    for file in "${XML_FILES[@]}"; do
       qc_file="$(qc_read_path "$file")"
       if [ -f "$qc_file" ]; then
         # Check if file needs formatting (xmllint --format for consistent indentation)
@@ -332,15 +328,15 @@ if [ -n "$XML_FILES" ]; then
         else
           ORIGINAL=$(cat "$qc_file")
           if [ "$FORMATTED" != "$ORIGINAL" ]; then
-            FORMAT_ISSUES="$FORMAT_ISSUES $file"
+            FORMAT_ISSUES+=("$file")
           fi
         fi
       fi
     done
 
-    if [ -n "$FORMAT_ISSUES" ]; then
+    if [ "${#FORMAT_ISSUES[@]}" -gt 0 ]; then
       echo "⚠️  XML files may need formatting (basic check):"
-      echo "$FORMAT_ISSUES" | tr ' ' '\n' | grep -v '^$' | sed 's/^/   /'
+      printf '   %s\n' "${FORMAT_ISSUES[@]}"
       echo "ℹ️  For proper formatting: make venv-setup && make format"
     else
       echo "✅ All XML files pass basic formatting check"
@@ -368,7 +364,7 @@ if [ "$STAGED_ONLY" = true ] &&
   SECTION_START=$(date +%s)
   echo -n "🔨 Verifying staged sources compile..."
 
-  qc_staged_compile_units "$(git diff --cached --name-only --diff-filter=ACMR 2>/dev/null)"
+  qc_staged_compile_units < <(git diff --cached --name-only -z --diff-filter=ACMRT 2>/dev/null)
   # Named for this gate, so qc_keep_gate_log keeps the whole of it on a failure, and
   # in QC_TMP, because a fixed path is overwritten by any other session's commit.
   QC_SYNTAX_LOG="$QC_TMP/phase2.syntax.log"
@@ -389,7 +385,7 @@ if [ "$STAGED_ONLY" = true ] &&
       echo "   Run 'make' to see full error output"
       EXIT_CODE=1
     fi
-  elif [ -z "$CHECK_UNITS" ]; then
+  elif [ "${#CHECK_UNITS[@]}" -eq 0 ]; then
     section_time $SECTION_START
     echo ""
     if [ -n "$UNREACHED_HDR" ]; then
@@ -401,7 +397,7 @@ if [ "$STAGED_ONLY" = true ] &&
     section_time $SECTION_START
     echo ""
     echo "ℹ️  No compile_commands.json, so staged sources were not compiled; pre-push checks them"
-  elif qc_syntax_check $CHECK_UNITS >"$QC_SYNTAX_LOG" 2>&1; then
+  elif qc_syntax_check "${CHECK_UNITS[@]}" >"$QC_SYNTAX_LOG" 2>&1; then
     section_time $SECTION_START
     echo ""
     echo "✅ $(grep '^summary:' "$QC_SYNTAX_LOG" || echo 'staged sources compile') - pre-push checks the rest"

@@ -173,7 +173,7 @@ write_and_run() {
     # cannot tell "author held this back" from "the formatter just touched it" — it
     # reports every file as partially staged and re-stages nothing. Written the wrong way
     # round first; this pins the order.
-    run bash -c "grep -n 'XML_PRE_DIRTY=\"\"' scripts/qc/phase2.sh | head -1 | cut -d: -f1"
+    run bash -c "grep -n 'XML_PRE_DIRTY=()' scripts/qc/phase2.sh | head -1 | cut -d: -f1"
     [ "$status" -eq 0 ]
     pre_line="$output"
     run bash -c "grep -n 'XML_FIXED=.*format-xml.py' scripts/qc/phase2.sh | head -1 | cut -d: -f1"
@@ -185,7 +185,7 @@ write_and_run() {
 
 @test "auto-fix decides re-staging from the recorded set, not a live git diff" {
     # A live `git diff` at decision time is the same bug in a different dress.
-    run bash -c "sed -n '/XML_HELD=\"\"$/,/Formatted in the index only/p' scripts/qc/phase2.sh"
+    run bash -c "sed -n '/XML_HELD=()$/,/Formatted in the index only/p' scripts/qc/phase2.sh"
     [ "$status" -eq 0 ]
     contains "XML_PRE_DIRTY" "$output"
     [[ "$output" != *"git diff"* ]]

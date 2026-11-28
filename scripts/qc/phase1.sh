@@ -16,18 +16,20 @@ qc_phase1() {
 echo "⚠️  Checking for merge conflict markers..."
 # Each file is read as the commit will hold it, at a commit (qc_read_path), and
 # reported under its own name.
-if [ -n "$FILES" ]; then
-  CONFLICT_FILES=""
-  for qc_f in $FILES; do
-    qc_file="$(qc_read_path "$qc_f")"
-    [ -f "$qc_file" ] || continue
-    if grep -q "^<<<<<<< \|^=======$\|^>>>>>>> " "$qc_file" 2>/dev/null; then
-      CONFLICT_FILES="$CONFLICT_FILES $qc_f"
-    fi
-  done
-  if [ -n "$CONFLICT_FILES" ]; then
+CHECKED=0
+CONFLICT_FILES=()
+while IFS= read -r -d '' qc_f; do
+  CHECKED=$((CHECKED + 1))
+  qc_file="$(qc_read_path "$qc_f")"
+  [ -f "$qc_file" ] || continue
+  if grep -q "^<<<<<<< \|^=======$\|^>>>>>>> " "$qc_file" 2>/dev/null; then
+    CONFLICT_FILES+=("$qc_f")
+  fi
+done < <(qc_cxx_sources)
+if [ "$CHECKED" -gt 0 ]; then
+  if [ "${#CONFLICT_FILES[@]}" -gt 0 ]; then
     echo "❌ Merge conflict markers found in:"
-    echo "$CONFLICT_FILES" | tr ' ' '\n' | grep -v '^$' | sed 's/^/   /'
+    printf '   %s\n' "${CONFLICT_FILES[@]}"
     EXIT_CODE=1
   else
     echo "✅ No merge conflict markers"
@@ -40,17 +42,19 @@ echo ""
 
 # Trailing Whitespace Check
 echo "🧹 Checking for trailing whitespace..."
-if [ -n "$FILES" ]; then
-  TRAILING_WS=""
-  for qc_f in $FILES; do
-    qc_file="$(qc_read_path "$qc_f")"
-    [ -f "$qc_file" ] || continue
-    qc_hits="$(grep -n "[[:space:]]$" "$qc_file" 2>/dev/null | sed "s|^|$qc_f:|" || true)"
-    if [ -n "$qc_hits" ]; then
-      TRAILING_WS="$TRAILING_WS$qc_hits
+CHECKED=0
+TRAILING_WS=""
+while IFS= read -r -d '' qc_f; do
+  CHECKED=$((CHECKED + 1))
+  qc_file="$(qc_read_path "$qc_f")"
+  [ -f "$qc_file" ] || continue
+  qc_hits="$(grep -n "[[:space:]]$" "$qc_file" 2>/dev/null | sed "s|^|$qc_f:|" || true)"
+  if [ -n "$qc_hits" ]; then
+    TRAILING_WS="$TRAILING_WS$qc_hits
 "
-    fi
-  done
+  fi
+done < <(qc_cxx_sources)
+if [ "$CHECKED" -gt 0 ]; then
   if [ -n "$TRAILING_WS" ]; then
     echo "⚠️  Found trailing whitespace:"
     echo "$TRAILING_WS" | head -10 | sed 's/^/   /'
@@ -69,38 +73,31 @@ echo ""
 
 # XML Validation
 echo "📄 Validating XML files..."
-if [ "$STAGED_ONLY" = true ]; then
-  XML_FILES=$(git diff --cached --name-only --diff-filter=ACM | grep "\.xml$" || true)
-else
-  XML_FILES=$(find ui_xml -name "*.xml" 2>/dev/null || true)
-fi
-
-if [ -n "$XML_FILES" ]; then
-  if command -v xmllint >/dev/null 2>&1; then
-    XML_ERRORS=0
-    for xml in $XML_FILES; do
-      if [ -f "$(qc_read_path "$xml")" ]; then
-        # Use --recover to continue on namespace errors (LVGL uses colon syntax like
-        # style_arc_color:indicator which xmllint interprets as namespace prefixes).
-        # Filter: only keep error lines (file:line: format) and exclude namespace errors.
-        XMLLINT_OUTPUT=$(qc_xmllint "$xml" | grep -E "^[^:]+:[0-9]+:" | grep -v "namespace error" || true)
-        if [ -n "$XMLLINT_OUTPUT" ]; then
-          echo "❌ Invalid XML: $xml"
-          echo "$XMLLINT_OUTPUT"
-          XML_ERRORS=$((XML_ERRORS + 1))
-          EXIT_CODE=1
-        fi
-      fi
-    done
-    if [ $XML_ERRORS -eq 0 ]; then
-      echo "✅ All XML files are valid"
-    fi
-  else
-    echo "⚠️  xmllint not found - skipping XML validation"
-    echo "   Install with: brew install libxml2 (macOS) or apt install libxml2-utils (Linux)"
-  fi
-else
+XML_CHECKED=$(qc_xml_files | qc_nul_count /dev/stdin)
+if [ "$XML_CHECKED" -eq 0 ]; then
   echo "ℹ️  No XML files to validate"
+elif ! command -v xmllint >/dev/null 2>&1; then
+  echo "⚠️  xmllint not found - skipping XML validation"
+  echo "   Install with: brew install libxml2 (macOS) or apt install libxml2-utils (Linux)"
+else
+  XML_ERRORS=0
+  while IFS= read -r -d '' xml; do
+    if [ -f "$(qc_read_path "$xml")" ]; then
+      # Use --recover to continue on namespace errors (LVGL uses colon syntax like
+      # style_arc_color:indicator which xmllint interprets as namespace prefixes).
+      # Filter: only keep error lines (file:line: format) and exclude namespace errors.
+      XMLLINT_OUTPUT=$(qc_xmllint "$xml" | grep -E "^[^:]+:[0-9]+:" | grep -v "namespace error" || true)
+      if [ -n "$XMLLINT_OUTPUT" ]; then
+        echo "❌ Invalid XML: $xml"
+        echo "$XMLLINT_OUTPUT"
+        XML_ERRORS=$((XML_ERRORS + 1))
+        EXIT_CODE=1
+      fi
+    fi
+  done < <(qc_xml_files)
+  if [ "$XML_ERRORS" -eq 0 ]; then
+    echo "✅ All XML files are valid"
+  fi
 fi
 
 echo ""

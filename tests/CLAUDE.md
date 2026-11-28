@@ -415,6 +415,14 @@ about (`writing-tests` § "Lint gates and checkers").
 A gate that must not match inside comments or string literals blanks them with
 `scripts/source_strip.py` (`blank_cxx`, `blank_xml_comments`), never a private copy.
 
+A gate that takes a list of paths reads it one record at a time from a NUL-separated
+list: `qc_cxx_sources` or `qc_xml_files` (`scripts/qc/_lib.sh`), or
+`git diff --cached --name-only -z` for the staged paths, taken with
+`while IFS= read -r -d '' f`. Never `for f in $LIST`, and never a newline list: both
+split a path with a space in it into names that match nothing, and the file passes the
+gate. `tests/shell/test_xargs_portable_gates.bats` pins the loop; the cases with a
+space in a path in `tests/shell/test_commit_hook_staged_content.bats` pin the behavior.
+
 quality-checks.sh runs every gate over the real tree in a full sweep (a push to main,
 `release/*` or a tag, land-gate, CI); at a commit (`--staged-only`) it runs only the
 per-file tier, `QC_PER_FILE`, each gate on the staged content as the commit will hold it

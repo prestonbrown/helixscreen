@@ -15,15 +15,13 @@ echo "📄 Validating XML attributes..."
 
 if [ -x "build/bin/validate-xml-attributes" ]; then
   if [ "$STAGED_ONLY" = true ]; then
-    # Check only staged XML files in pre-commit mode
-    STAGED_XML_FILES=$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.xml$' || true)
-    if [ -n "$STAGED_XML_FILES" ]; then
-      # shellcheck disable=SC2086
-      # Each file as the commit will hold it, not as the working tree has it.
-      STAGED_XML_READ=()
-      for qc_f in $STAGED_XML_FILES; do
-        STAGED_XML_READ+=("$(qc_read_path "$qc_f")")
-      done
+    # Each staged file as the commit will hold it, not as the working tree
+    # has it.
+    STAGED_XML_READ=()
+    while IFS= read -r -d '' qc_f; do
+      STAGED_XML_READ+=("$(qc_read_path "$qc_f")")
+    done < <(qc_xml_files)
+    if [ "${#STAGED_XML_READ[@]}" -gt 0 ]; then
       if ./build/bin/validate-xml-attributes --warn-only "${STAGED_XML_READ[@]}" 2>/dev/null; then
         echo "✅ XML attribute validation passed"
       else
