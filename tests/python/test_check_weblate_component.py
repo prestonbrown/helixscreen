@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""translations/weblate/component.json describes the repository, and a Weblate-style
+edit of one locale file passes the locale-file checks a Weblate pull request runs."""
+
+import json
+import shutil
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+
+pytest.importorskip("ruamel.yaml")
+
+import check_translation_files as files_gate  # noqa: E402
+import check_weblate_component as component  # noqa: E402
+from translations.yaml_manager import canonical_text  # noqa: E402
+
+
+def copy_tree(tmp_path: Path) -> Path:
+    root = tmp_path / "repo"
+    (root / "translations/weblate").mkdir(parents=True)
+    (root / "docs/devel").mkdir(parents=True)
+    for p in (ROOT / "translations").glob("*.yml"):
+        shutil.copy(p, root / "translations" / p.name)
+    shutil.copy(ROOT / component.COMPONENT, root / component.COMPONENT)
+    shutil.copy(ROOT / component.DOC, root / component.DOC)
+    return root
+
+
+def test_component_matches_the_repository(tmp_path):
+    assert component.check(copy_tree(tmp_path)) == []
+
+
+def test_a_mask_that_misses_a_locale_is_reported(tmp_path):
+    root = copy_tree(tmp_path)
+    path = root / component.COMPONENT
+    cfg = json.loads(path.read_text())
+    cfg["filemask"] = "translations/??.yml"
+    path.write_text(json.dumps(cfg))
+    assert any("misses" in m for m in component.check(root))
+
+
+def test_a_filter_that_shows_a_variant_is_reported(tmp_path):
+    root = copy_tree(tmp_path)
+    path = root / component.COMPONENT
+    cfg = json.loads(path.read_text())
+    cfg["language_regex"] = "^.*$"
+    path.write_text(json.dumps(cfg))
+    assert any("en-GB" in m for m in component.check(root))
+
+
+def test_a_flag_that_drops_a_field_kind_is_reported(tmp_path):
+    root = copy_tree(tmp_path)
+    path = root / component.COMPONENT
+    cfg = json.loads(path.read_text())
+    cfg["check_flags"] = cfg["check_flags"].replace("|\\{\\}", "")
+    path.write_text(json.dumps(cfg))
+    assert any("placeholder flag" in m for m in component.check(root))
+
+
+def test_a_weblate_style_edit_stays_in_the_locale_file_shape(tmp_path):
+    # Weblate rewrites one value and re-serializes the file; the result must still
+    # be what the shape gate calls canonical, with its locale field intact.
+    text = (ROOT / "translations/de.yml").read_text(encoding="utf-8")
+    key = "Cancel"
+    old = next(line for line in text.splitlines() if line.startswith(f"  {key}:"))
+    edited = text.replace(old, f"  {key}: Abbruch", 1)
+    assert edited != text
+    weblate_output = canonical_text(edited)
+    target = tmp_path / "de.yml"
+    target.write_text(weblate_output, encoding="utf-8")
+    assert files_gate.check_shape([target], fix=False) == []
+    assert files_gate.check_locale_field([target]) == []
+    changed = [a for a, b in zip(text.splitlines(), weblate_output.splitlines()) if a != b]
+    assert len(changed) == 1

@@ -125,6 +125,7 @@ elsewhere. Rows carry what a gate fails on and its opt-out marker.
 | `check_translation_format_specifiers.py` | Fail on translated format strings whose placeholders differ from English |
 | `check_translation_packs_fresh.py` | Fail if the packs in the index are not what the index's `translations/*.yml` generates (`make translations`); also run by `pre-merge-commit` |
 | `check_translation_files.py` | Locale files in Weblate's shape (`--fix`), `locale:` matching the file name, no plural mapping collapsed. Also `tests/python/test_check_translation_files.py` |
+| `check_weblate_component.py` | `translations/weblate/component.json` still matches the locale files and TRANSLATION_SYSTEM.md. Tests in `tests/python/test_check_weblate_component.py` |
 | `check_cjk_font_staleness.sh` + `check_cjk_font_coverage.py` | Fail if the runtime CJK fonts miss a codepoint translations or filenames need |
 | `check_update_queue_leaks.py` | Ratchet on cross-test UpdateQueue leaks vs a baseline |
 | `check_asan_leaks.py` | Ratchet on LeakSanitizer at-exit leaks vs a baseline |

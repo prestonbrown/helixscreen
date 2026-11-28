@@ -1,0 +1,32 @@
+{
+  "name": "HelixScreen",
+  "slug": "helixscreen",
+  "vcs": "github",
+  "repo": "https://github.com/prestonbrown/helixscreen.git",
+  "branch": "main",
+  "file_format": "yaml",
+  "filemask": "translations/*.yml",
+  "template": "translations/en.yml",
+  "edit_template": false,
+  "new_base": "",
+  "new_lang": "contact",
+  "language_regex": "^(?!en-GB$).*$",
+  "language_code_style": "bcp",
+  "file_format_params": {
+    "yaml_indent": 2,
+    "yaml_line_wrapping": "none",
+    "line_ending": "unix"
+  },
+  "check_flags": "placeholders:r\"%(\\d+\\$)?[-+#0]*\\d*(\\.\\d+)?(hh|h|ll|l|z|j|t)?[diouxXeEfFgGcsp]|%%|\\{\\}\"",
+  "addons": [
+    {
+      "name": "weblate.git.squash",
+      "configuration": {"squash": "language"},
+      "why": "One commit per language keeps the pull request reviewable by the person who knows that language."
+    }
+  ],
+  "read_only_units": {
+    "locale_unit": "translations->locale",
+    "plural_keys_command": ".venv/bin/python scripts/check_translation_files.py --list-plural-keys"
+  }
+}

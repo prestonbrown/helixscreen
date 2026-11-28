@@ -169,7 +169,11 @@ gates still decide what lands.
 ### Component settings
 
 One component covers every language. These are the settings the repository is prepared
-for; anything not listed keeps Weblate's default.
+for; anything not listed keeps Weblate's default. `translations/weblate/component.json`
+holds the same settings in the field names of Weblate's component REST API, so the
+component is created from the file rather than re-typed. `scripts/check_weblate_component.py`
+(and `tests/python/test_check_weblate_component.py`) fails when the file stops matching the
+locale files or this section.
 
 | Setting | Value | Why |
 |---|---|---|
@@ -185,6 +189,8 @@ for; anything not listed keeps Weblate's default.
 | File format parameters | YAML indentation `2`, Long lines wrapping **No line wrapping**, Line breaks UNIX | The shape the committed files are in |
 | Translation flags | the `placeholders:` flag below | Weblate highlights printf and `{}` fields and warns when a translation drops one |
 | Add-ons | Neither "Cleanup translation files" nor "Remove blank strings" | Cleanup deletes every plural form (below); blank values are meaningful here |
+| Language code style | BCP (`en-GB`, not `en_GB`) | Matches the file names; only relevant if a variant is ever shown |
+| Add-on: Squash Git commits | Squash by language | One commit per language in each pull request |
 
 The component's translation flag, so Weblate marks the format fields a translation must keep:
 
@@ -274,6 +280,72 @@ selection exports as one multilingual TBX file for Weblate's glossary:
 Upload it to each language of the project's glossary component. The prose in
 `GLOSSARY.md` (the position-noun rules, the loanword policy) does not travel with the TBX
 file; the glossary component's description links to it.
+
+### What a Weblate pull request must also carry
+
+Weblate edits `translations/*.yml` only. The XML packs the app loads
+(`ui_xml/translations/*.xml`) are generated from them and checked in, and
+`qc_translation_packs_fresh` fails any pull request whose packs are behind its YAML. So a
+Weblate pull request is red on that one gate until someone regenerates the packs. Weblate
+runs in a fork and no workflow token can push to it, so this is a maintainer step, once per
+pull request, after review:
+
+```bash
+gh pr checkout <N>                      # the Weblate pull request
+make translations                       # regenerates ui_xml/translations/*.xml
+git commit -m "chore(i18n): regenerate packs for the Weblate update" -- ui_xml/translations
+git push                                # needs "allow edits by maintainers" on the PR
+```
+
+The commit changes only the packs of the languages Weblate touched, plus `translations.xml`.
+A second Weblate update to the same pull request force-pushes its own branch; run the same
+commands again.
+
+Every other gate runs on the pull request as on any other, with no configuration:
+`qc_translation_files` (shape, `locale:` field, collapsed plurals), `qc_translation_fmt`
+(format specifiers), `qc_translation_coverage`, `qc_base_locale` and `qc_cjk_fonts` all run
+in the Code Quality workflow on every pull request to `main`. Whether Weblate's own
+serialization stays inside the shape gate was measured, not assumed: a one-value edit
+re-serialized through `canonical_text()` passes it and changes one line
+(`tests/python/test_check_weblate_component.py`).
+
+## Weblate setup
+
+Steps for the maintainer, once. The repository side is done; nothing below needs a code
+change.
+
+1. **Hosting.** Apply for libre hosting at <https://hosted.weblate.org/hosting/>
+   (HelixScreen is GPL-3.0-or-later). Weblate staff approve it; the project then exists.
+2. **Project.** Create the project "HelixScreen" with the repository website and a
+   translation instructions link to
+   [TRANSLATION_CONTRIBUTOR_GUIDE.md](TRANSLATION_CONTRIBUTOR_GUIDE.md).
+3. **Component.** Add the component from `translations/weblate/component.json`: through
+   the REST API (`POST /api/projects/helixscreen/components/` with that body; leave out
+   the `addons` and `read_only_units` entries, which are notes) or by entering the values
+   in "Add component". The "Component settings" table above lists each value and why. The
+   `file_format_params` key names follow Weblate 5; if the form names them differently,
+   enter the same values (indent 2, no line wrapping, UNIX line breaks).
+4. **Import check.** After the first import Weblate should list every language except
+   `en-GB`, about 2,400 strings each, with English as the source. If the languages show
+   as untranslated wholesale, the file format is wrong (it must be "YAML file", not "Ruby
+   YAML") or the mask is.
+5. **Read-only strings.** Set the `read-only` flag on the English units listed in
+   "Unit IDs and read-only strings": `translations->locale` and each key from
+   `scripts/check_translation_files.py --list-plural-keys`. Bulk edit with a `key:`
+   search does it in one pass per set. Redo this when a new plural key is added.
+6. **Add-ons.** Install "Squash Git commits" (by language). Do not install the cleanup or
+   remove-blank add-ons.
+7. **Webhook.** Add a GitHub webhook (repository Settings, Webhooks) to
+   `https://hosted.weblate.org/hooks/github/`, content type JSON, push events only, so
+   Weblate pulls each `main` update, including the blank entries `make translation-sync`
+   adds, without waiting for its periodic fetch.
+8. **Glossary.** Generate the TBX and upload it to each language of the glossary
+   component (see [Glossary](#glossary)); the description links to `translations/GLOSSARY.md`.
+9. **Link it up.** Put the project's URL in the "On Weblate" paragraph of
+   [TRANSLATION_CONTRIBUTOR_GUIDE.md](TRANSLATION_CONTRIBUTOR_GUIDE.md#on-weblate) and in
+   the README.
+10. **First pull request.** Merge it only after the packs commit above and a green Code
+    Quality run.
 
 ## Build Pipeline
 
