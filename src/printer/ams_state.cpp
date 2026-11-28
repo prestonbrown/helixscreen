@@ -207,7 +207,7 @@ LogoArt AmsState::get_logo(const std::string& type_name) {
     }
 
     // AFC names a unit by type AND instance — "Box_Turtle Turtle_1" — so the
-    // whole string never matches a type key and every AFC unit fell through to
+    // whole string never matches a type key and every AFC unit falls through to
     // the generic AFC mark, Box Turtles included. Retry on the leading token,
     // which is the type. Only reached once the exact lookup has failed, so
     // multi-word system names ("happy hare") keep their own entry.
@@ -885,7 +885,7 @@ void AmsState::sync_filament_runout(const AmsSystemInfo& info) {
     // the spool used up and which ONLY BoxAction::extruder_extrude clears, on a
     // successful extrude. It is not print-scoped and nothing resets it when a job
     // ends. A live K2 Plus read `filament_useup: 1` at `print_stats.state:
-    // standby`. Level-and-paused therefore lit the warning icon on ANY unrelated
+    // standby`. Level-and-paused therefore lights the warning icon on ANY unrelated
     // pause afterwards — a user pause, an M600, a CFS fault pausing via
     // BoxError.handle_event — for a runout that may have been days earlier.
     //
@@ -969,10 +969,10 @@ void AmsState::sync_bypass(AmsBackend* backend, const AmsSystemInfo& info) {
     // bypass while a file's detail view is already open and the false
     // empty-slot block still fires on Print.
     //
-    // Still tracked off any_bypass_active() rather than the bypass_active_
-    // subject above, but for a different reason now that both read
-    // is_bypass_active(): the subject reports backend 0 only, while this walks
-    // every backend, and the pre-print check it refreshes is whole-printer.
+    // Tracked off any_bypass_active() rather than the bypass_active_ subject
+    // above, although both read is_bypass_active(): the subject reports
+    // backend 0 only, while this walks every backend, and the pre-print check
+    // it refreshes is whole-printer.
     const bool bypass_now = any_bypass_active();
     if (bypass_now != last_bypass_active_) {
         last_bypass_active_ = bypass_now;
@@ -1599,7 +1599,6 @@ void AmsState::on_backend_event(int backend_index, const std::string& event,
         queue_sync(true, -1, /*ends_operation=*/true);
         spdlog::warn("[AMS State] Backend error - {}", data);
     } else if (event == AmsBackend::kEventAttentionRequired) {
-        // User intervention needed
         queue_sync(true, -1);
         spdlog::warn("[AMS State] Attention required - {}", data);
     } else if (event == AmsBackend::kEventEndlessSpoolRefused) {
@@ -2140,7 +2139,6 @@ void AmsState::set_current_slot_header(AmsBackend& backend, const AmsSystemInfo&
         for (const auto& unit : sys.units) {
             if (slot_index >= unit.first_slot_global_index &&
                 slot_index < unit.first_slot_global_index + unit.slot_count) {
-                // Prefer display_name, fall back to name, replace _ with spaces
                 unit_display = !unit.display_name.empty() ? unit.display_name : unit.name;
                 std::replace(unit_display.begin(), unit_display.end(), '_', ' ');
                 break;
@@ -2149,7 +2147,6 @@ void AmsState::set_current_slot_header(AmsBackend& backend, const AmsSystemInfo&
         const std::string slot_label =
             helix::ui::active_tool_lane_label(backend.lane_noun(), slot_index);
         if (!unit_display.empty() && sys.units.size() > 1) {
-            // Multi-unit: show unit name + slot label on one line
             snprintf(tmp, sizeof(tmp), "%s · %s", unit_display.c_str(), slot_label.c_str());
         } else {
             snprintf(tmp, sizeof(tmp), "%s", slot_label.c_str());
@@ -2258,7 +2255,6 @@ void AmsState::sync_current_loaded_from_backend(const AmsSystemInfo& primary_inf
             lv_subject_set_string(&current_slot_text_, bypass_text);
         }
 
-        // Show actual spool info if external spool is assigned
         auto ext_spool = get_external_spool_info();
         if (ext_spool.has_value()) {
             const auto& ext = ext_spool.value();
@@ -2315,7 +2311,6 @@ void AmsState::sync_current_loaded_from_backend(const AmsSystemInfo& primary_inf
             lv_subject_set_int(&current_fill_pct_, -1);
         }
     } else if (slot_index >= 0 && filament_loaded) {
-        // Filament is loaded - show slot info from the backend that has it loaded
         if (loaded_identity_changed) {
             spdlog::debug("[AmsState] sync_current_loaded: slot={}, filament_loaded=true",
                           slot_index);

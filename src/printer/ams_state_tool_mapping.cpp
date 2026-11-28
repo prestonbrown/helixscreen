@@ -41,7 +41,6 @@ std::optional<helix::ToolTopology> build_ams_topology(AmsBackend* backend, int b
 
     std::vector<int> mapping = backend->get_tool_mapping();
     if (mapping.empty()) {
-        // Fallback: default 1:1 from slot count
         int n = info.total_slots;
         mapping.resize(static_cast<size_t>(n));
         for (int i = 0; i < n; ++i)
@@ -249,19 +248,18 @@ bool AmsState::effective_auto_match() const {
     // mapping card is editable. Editability is only one of the two routes, and
     // the backend it gets wrong is the one where the toggle does the most
     // damage: the U1 honors every pick through its pre-print send, so pinning
-    // auto-match there left color proximity rewriting the print's routing with
+    // auto-match there leaves color proximity rewriting the print's routing with
     // no way for the user to decline it.
     bool user_choice_honored = false;
     if (auto* backend = get_backend(0)) {
         user_choice_honored = helix::printer::can_remap(*backend);
 
-        // HOLD — kPreprintSeedFollowsUserSetting (ams_state.h) carries the full
+        // HOLD: kPreprintSeedFollowsUserSetting (ams_state.h) carries the full
         // reasoning and the hardware evidence that would lift it. A backend that
         // cannot remap PERSISTENTLY can only have answered true through its
-        // pre-print send, so this is exactly the case being held, and putting it
-        // back leaves the U1 seeding as it does today. The predicate itself is
-        // untouched: it is still the one rule the print-start warning shares, and
-        // gating it there would resurrect a false toast on the U1.
+        // pre-print send, so this is exactly the case being held. The hold covers
+        // this seed only: can_remap() itself stays the one rule the print-start
+        // warning shares, and gating it there shows the U1 a false toast.
         if (!kPreprintSeedFollowsUserSetting &&
             !(helix::printer::remap_is_persistent(backend->get_remap_strategy()) &&
               backend->remap_ready())) {

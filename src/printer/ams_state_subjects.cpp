@@ -1050,7 +1050,6 @@ void AmsState::deinit_subjects() {
     // while they are still alive.
     clear_backends();
 
-    // Use SubjectManager for automatic cleanup of all registered subjects
     subjects_.deinit_all();
 
     initialized_ = false;
