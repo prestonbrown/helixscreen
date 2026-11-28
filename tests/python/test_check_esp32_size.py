@@ -94,6 +94,42 @@ def test_no_exception_support_and_an_empty_eh_frame_pass(tmp_path):
     assert run(tmp_path, 100, 200, MAP_EMPTY_EH_FRAME).returncode == 0
 
 
+# The websocket client's wss branch pulling IDF's TLS transport, and the link
+# with the plain-TCP transport answering the same TCP references instead.
+MAP_WITH_TLS_TRANSPORT = """\
+Archive member included to satisfy reference by file (symbol)
+
+esp-idf/tcp_transport/libtcp_transport.a(transport_ssl.c.obj)
+                              esp-idf/esp_websocket_client/libesp_websocket_client.a(esp_websocket_client.c.obj) (esp_transport_ssl_enable_global_ca_store)
+esp-idf/tcp_transport/libtcp_transport.a(transport_internal.c.obj)
+                              esp-idf/tcp_transport/libtcp_transport.a(transport_ssl.c.obj) (esp_transport_utils_ms_to_timeval)
+
+Discarded input sections
+"""
+
+MAP_WITH_PLAIN_TCP_TRANSPORT = """\
+Archive member included to satisfy reference by file (symbol)
+
+esp-idf/plain_tcp_transport/libplain_tcp_transport.a(plain_tcp_transport.c.obj)
+                              esp-idf/esp_websocket_client/libesp_websocket_client.a(esp_websocket_client.c.obj) (esp_transport_tcp_init)
+esp-idf/tcp_transport/libtcp_transport.a(transport_internal.c.obj)
+                              esp-idf/plain_tcp_transport/libplain_tcp_transport.a(plain_tcp_transport.c.obj) (esp_transport_utils_ms_to_timeval)
+
+Discarded input sections
+"""
+
+
+def test_linked_tls_transport_fails_and_names_the_referencer(tmp_path):
+    r = run(tmp_path, 100, 200, MAP_WITH_TLS_TRANSPORT)
+    assert r.returncode == 1
+    assert ("transport_ssl.c.obj <- esp_websocket_client.c.obj "
+            "(esp_transport_ssl_enable_global_ca_store)") in r.stderr
+
+
+def test_plain_tcp_transport_passes(tmp_path):
+    assert run(tmp_path, 100, 200, MAP_WITH_PLAIN_TCP_TRANSPORT).returncode == 0
+
+
 # Internal-DRAM output sections as the ESP-IDF link map lays them out: the
 # output section's size on its own line, then each input section with its size
 # and object, long names wrapping onto the next line.
