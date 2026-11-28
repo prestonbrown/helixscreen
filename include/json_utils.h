@@ -10,7 +10,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <string>
+#include <type_traits>
 
 #include "hv/json.hpp"
 
@@ -136,6 +138,54 @@ inline const nlohmann::json* find_member(const nlohmann::json& j, const char* ke
     }
     const auto it = j.find(key);
     return it == j.end() ? nullptr : &*it;
+}
+
+/// The value under @p key when it is a JSON object, else nullptr.
+inline const nlohmann::json* find_object(const nlohmann::json& j, const char* key) {
+    const auto* v = find_member(j, key);
+    return v && v->is_object() ? v : nullptr;
+}
+
+/// Mutable forms of find_member / find_object, for code that edits the value it
+/// finds (config migrations). Same guards: nullptr when @p j is not an object,
+/// lacks the key, or holds another type.
+inline nlohmann::json* find_member(nlohmann::json& j, const char* key) {
+    if (!j.is_object()) {
+        return nullptr;
+    }
+    const auto it = j.find(key);
+    return it == j.end() ? nullptr : &*it;
+}
+
+inline nlohmann::json* find_object(nlohmann::json& j, const char* key) {
+    auto* v = find_member(j, key);
+    return v && v->is_object() ? v : nullptr;
+}
+
+/// @p v as a T when it holds that JSON type (any number for an arithmetic T), else nullopt.
+template <typename T> [[nodiscard]] std::optional<T> read_scalar(const nlohmann::json& v) {
+    if constexpr (std::is_same_v<T, bool>) {
+        if (v.is_boolean()) {
+            return v.get<bool>();
+        }
+    } else if constexpr (std::is_same_v<T, std::string>) {
+        if (v.is_string()) {
+            return v.get<std::string>();
+        }
+    } else if constexpr (std::is_arithmetic_v<T>) {
+        if (v.is_number()) {
+            return v.get<T>();
+        }
+    }
+    return std::nullopt;
+}
+
+/// The member @p key of @p obj as a T, or nullopt when @p obj is not an object,
+/// lacks the key, or holds a null or another type there.
+template <typename T>
+[[nodiscard]] std::optional<T> read_field(const nlohmann::json& obj, const char* key) {
+    const auto* v = find_member(obj, key);
+    return v ? read_scalar<T>(*v) : std::nullopt;
 }
 
 /// A string value. @p accept_number also takes a JSON integer, returned as its

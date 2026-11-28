@@ -35,8 +35,8 @@ Every config file has an integer `config_version` at the root level:
 The current version is defined in `config.h`:
 
 ```cpp
-static constexpr int CURRENT_CONFIG_VERSION = 28;
-static constexpr int MIN_MIGRATABLE_CONFIG_VERSION = 9;
+static constexpr int kCurrentConfigVersion = 36;
+static constexpr int kMinMigratableConfigVersion = 9;
 ```
 
 The full migration ladder lives in `config_migrations.cpp`: one function per step and one ordered table, `kMigrations`, that `run_versioned_migrations()` walks.
@@ -92,6 +92,9 @@ The current head of the ladder:
   with sharing off, so turning it on for one printer never lists the screen among another
   printer's webcams. The pairing code, paired browsers and port stay global: they belong to
   the screen, not to a printer.
+- **v35 -> v36** records `preset_applied` on a printer whose preset was merged without its
+  wizard completing (a detected `type` and a `preset`), so later connects take the post-wizard
+  path instead of merging the preset over the user's choices again. Nothing is merged.
 
 Each has a dedicated test: `tests/unit/test_config_migration_v24.cpp`,
 `tests/unit/test_config_migration_v25.cpp`,
