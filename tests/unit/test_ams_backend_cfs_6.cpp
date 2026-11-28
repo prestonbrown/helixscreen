@@ -13,7 +13,6 @@
 #include "../lvgl_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/cfs_test_fixtures.h"
-#include "../test_helpers/filament_slot_override_store_test_access.h"
 #include "../test_helpers/force_bypass_controls_guard.h"
 #include "../test_helpers/mock_printer.h"
 #include "../test_helpers/toast_log.h"

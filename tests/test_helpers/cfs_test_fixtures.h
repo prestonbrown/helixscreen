@@ -45,7 +45,6 @@
 #include "test_helpers/backend_user_edit.h"
 #include "test_helpers/cfs_box_fixtures.h"
 #include "test_helpers/cfs_test_access.h"
-#include "test_helpers/filament_slot_override_store_test_access.h"
 #include "test_helpers/force_bypass_controls_guard.h"
 #include "test_helpers/gcode_recording_api.h"
 #include "test_helpers/mock_printer.h"

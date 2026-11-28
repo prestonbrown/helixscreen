@@ -4,7 +4,6 @@
 // The lane record store: Lane Status Surface §5 records in Moonraker's database, read
 // whole and written through, with no local copy.
 #include "../helix_test_fixture.h"
-#include "../test_helpers/filament_slot_override_store_test_access.h"
 #include "../test_helpers/mock_printer.h"
 #include "ams_types.h"
 #include "filament_slot_override.h"
@@ -707,9 +706,9 @@ TEST_CASE("the seated slot's blocking read holds out its whole timeout when no r
           "[filament_slot_override][seated]") {
     MockPrinter printer;
     printer.client.mock_db_set("helix-screen", "ifs_seated", json(2));
-    FilamentSlotOverrideStore store(&printer.api, "ifs");
     constexpr std::chrono::milliseconds kTimeout(40);
-    FilamentSlotOverrideStoreTestAccess::set_load_timeout(store, kTimeout);
+    FilamentSlotOverrideStore store(&printer.api, "ifs", LaneKeyStyle::Lane,
+                                    helix::ams::kLaneDataNamespace, kTimeout);
     printer.client.defer_next("server.database.get_item");
 
     const auto started = std::chrono::steady_clock::now();
@@ -720,6 +719,9 @@ TEST_CASE("the seated slot's blocking read holds out its whole timeout when no r
     // Load can only make the read run longer, never shorter, so a read that
     // gave up before its timeout fails on any machine.
     CHECK(std::chrono::duration<double, std::milli>(held).count() >= kTimeout.count());
+    // The wait also ends at that timeout: it is over long before the five
+    // seconds a store built without one holds out for.
+    CHECK(held < kTimeout + std::chrono::seconds(2));
 }
 
 TEST_CASE("the seated slot's blocking read waits for a reply that comes late",

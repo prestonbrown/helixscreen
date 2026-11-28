@@ -40,7 +40,6 @@
 #include "spoolman_types.h" // SpoolInfo + apply_spool_to_slot (the picker-side writer)
 #include "test_helpers/backend_harness.h"
 #include "test_helpers/backend_user_edit.h"
-#include "test_helpers/filament_slot_override_store_test_access.h"
 #include "test_helpers/mock_printer.h"
 #include "test_helpers/printer_state_test_access.h"
 #include "test_helpers/registered_backend.h"

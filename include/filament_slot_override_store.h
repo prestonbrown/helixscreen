@@ -22,7 +22,6 @@
 namespace helix {
 class IMoonrakerAPI;
 }
-class FilamentSlotOverrideStoreTestAccess;
 
 namespace helix::ams {
 
@@ -121,9 +120,12 @@ parse_namespace_document(const nlohmann::json& namespace_doc, LaneKeyStyle key_s
 /// that fails is reported, never queued.
 class FilamentSlotOverrideStore {
   public:
-    FilamentSlotOverrideStore(IMoonrakerAPI* api, std::string backend_id,
-                              LaneKeyStyle key_style = LaneKeyStyle::Lane,
-                              std::string ns = kLaneDataNamespace);
+    /// @param load_timeout How long a blocking read waits for its database
+    ///        answer before it gives up and reports nothing.
+    FilamentSlotOverrideStore(
+        IMoonrakerAPI* api, std::string backend_id, LaneKeyStyle key_style = LaneKeyStyle::Lane,
+        std::string ns = kLaneDataNamespace,
+        std::chrono::milliseconds load_timeout = std::chrono::milliseconds(5000));
 
     [[nodiscard]] const std::string& namespace_name() const {
         return namespace_;
@@ -221,8 +223,6 @@ class FilamentSlotOverrideStore {
     }
 
   private:
-    friend class ::FilamentSlotOverrideStoreTestAccess;
-
     /// One database get, waited for up to load_timeout_. nullopt when the key
     /// is absent or the read failed.
     std::optional<nlohmann::json> get_item_blocking(const std::string& ns, const std::string& key);
@@ -234,7 +234,7 @@ class FilamentSlotOverrideStore {
     std::string backend_id_;
     LaneKeyStyle key_style_;
     std::string namespace_;
-    std::chrono::milliseconds load_timeout_{5000};
+    std::chrono::milliseconds load_timeout_;
 
     std::function<void()> on_written_;
     std::function<void(int)> on_write_failed_;
