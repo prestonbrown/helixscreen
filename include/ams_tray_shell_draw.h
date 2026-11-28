@@ -9,6 +9,7 @@
 
 #include "ams_tray_projection.h"
 #include "lvgl/lvgl.h"
+#include "unit_colors.h"
 
 namespace helix::ui::tray {
 
@@ -32,7 +33,13 @@ struct ShellView {
     float spool_size;
     const float* lane_x;
     int lane_count;
+    /// The user's colors for the unit; the regions it leaves unset keep the shell's own.
+    UnitColors colors = {};
 };
+
+/// What a color @p baked of @p view's shell, printed in @p region (FrontPart::region), shows in
+/// the user's colors.
+uint32_t shell_color(const ShellView& view, uint32_t baked, int8_t region);
 
 lv_point_precise_t to_screen(lv_point_t origin, PointF p);
 

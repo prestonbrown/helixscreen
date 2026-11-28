@@ -7,6 +7,7 @@
 #include "ams_unit_shell.h"
 
 #include <cmath>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -116,6 +117,61 @@ TEST_CASE_METHOD(LVGLTestFixture, "tray shell draw: fill_box paints its rectangl
     CHECK(px(25, 25) == 0xffff0000u);
     CHECK((px(8, 8) >> 24) == 0u);
     CHECK((px(45, 25) >> 24) == 0u);
+    lv_obj_delete(canvas);
+    lv_draw_buf_destroy(buf);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "tray shell draw: a printed unit's front takes the user's colors by region",
+                 "[ams][tray][unit-art][unit-colors]") {
+    const UnitShell* shell = unit_shell_by_id("box_turtle");
+    REQUIRE(shell != nullptr);
+    REQUIRE(shell->body_region >= 0);
+    const TrayBox box = lid_box();
+    const float lane_x[1] = {150.0f};
+    helix::UnitColors colors;
+    colors.main = 0xC02080;
+    colors.accent = 0x2040C0;
+    colors.panels = 0x20C0C0;
+
+    lv_draw_buf_t* buf = lv_draw_buf_create(480, 200, LV_COLOR_FORMAT_ARGB8888, 0);
+    REQUIRE(buf != nullptr);
+    lv_obj_t* canvas = lv_canvas_create(test_screen());
+    lv_canvas_set_draw_buf(canvas, buf);
+    const auto px = [&](float x, float y) {
+        const uint8_t* p = static_cast<const uint8_t*>(
+            lv_draw_buf_goto_xy(buf, (uint32_t)std::lround(x), (uint32_t)std::lround(y)));
+        return (uint32_t)p[2] << 16 | (uint32_t)p[1] << 8 | p[0];
+    };
+    // Each part's middle, drawn with and without the user's colors.
+    const auto draw_parts = [&](const ShellView& view, std::vector<uint32_t>& out) {
+        lv_canvas_fill_bg(canvas, lv_color_black(), LV_OPA_TRANSP);
+        lv_layer_t layer;
+        lv_canvas_init_layer(canvas, &layer);
+        draw_shell_front(view, &layer, lv_point_t{0, 0});
+        lv_canvas_finish_layer(canvas, &layer);
+        out.clear();
+        for (int p = 0; p < shell->front_n; ++p) {
+            float b[4];
+            front_part_box(box, shell->front[p], 110.0f, lane_x[0], b);
+            out.push_back(px((b[0] + b[2]) / 2, (b[1] + b[3]) / 2));
+        }
+    };
+    std::vector<uint32_t> baked, picked;
+    draw_parts(ShellView{box, shell, 110.0f, lane_x, 1}, baked);
+    draw_parts(ShellView{box, shell, 110.0f, lane_x, 1, colors}, picked);
+
+    int recolored = 0;
+    for (int p = 0; p < shell->front_n; ++p) {
+        const FrontPart& part = shell->front[p];
+        INFO("part " << p);
+        CHECK(baked[p] == part.color);
+        CHECK(picked[p] ==
+              helix::unit_color_part(part.color, part.region, shell->color_defaults, colors));
+        recolored += part.region >= 0 && picked[p] != part.color ? 1 : 0;
+    }
+    // Every region tagged on the front shows in its pick; the untagged tick keeps its white.
+    CHECK(recolored == 5);
     lv_obj_delete(canvas);
     lv_draw_buf_destroy(buf);
 }

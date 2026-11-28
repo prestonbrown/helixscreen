@@ -27,6 +27,7 @@
 #include "core/update_queue.h"
 #include "display_settings_manager.h"
 #include "settings_manager.h"
+#include "src/ui/filament/ui_ams_detail_tray.h"
 #include "src/ui/filament/unit_art_internal.h"
 #include "unit_colors.h"
 
@@ -312,8 +313,8 @@ class UnitTypePanel : public LVGLUITestFixture {
         DisplaySettingsManager::instance().set_animations_enabled(animations_were_enabled_);
     }
 
-    void install(bool multi_unit) {
-        auto mock = std::make_unique<AmsBackendMock>(4);
+    void install(bool multi_unit, int lanes = 4) {
+        auto mock = std::make_unique<AmsBackendMock>(lanes);
         if (multi_unit)
             mock->set_multi_unit_mode(true);
         else
@@ -867,4 +868,32 @@ TEST_CASE_METHOD(UnitTypePanel, "unit colors: the unit page on screen redraws in
     REQUIRE(accent != nullptr);
     CHECK((lv_color_to_u32(lv_obj_get_style_image_recolor(accent, LV_PART_MAIN)) & 0xFFFFFFu) ==
           preset.accent);
+}
+
+TEST_CASE_METHOD(UnitTypePanel, "unit colors: the drawn tray on screen takes new colors",
+                 "[ams][unit-colors][ui_integration]") {
+    // One lane: the Box Turtle has no drawing for it, so the unit page draws the tray.
+    install(false, 1);
+    open();
+    pick(0, "box_turtle");
+    using helix::ui::ams_tray::s_tray;
+    REQUIRE(s_tray.valid);
+    REQUIRE(s_tray.shell != nullptr);
+    REQUIRE(std::string(s_tray.shell->id) == "box_turtle");
+    REQUIRE_FALSE(s_tray.art);
+    CHECK(s_tray.colors.empty());
+
+    // What the Colors rows do on a pick: save, then ask every picture to refresh.
+    const UnitColorPreset& preset = unit_color_presets()[0];
+    SettingsManager::instance().set_ams_unit_colors(identity(0), preset.colors());
+    AmsState::instance().bump_slots_version();
+    settle();
+    process_lvgl(80);
+    CHECK(s_tray.colors == preset.colors());
+
+    SettingsManager::instance().set_ams_unit_colors(identity(0), UnitColors{});
+    AmsState::instance().bump_slots_version();
+    settle();
+    process_lvgl(80);
+    CHECK(s_tray.colors.empty());
 }

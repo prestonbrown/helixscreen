@@ -42,6 +42,8 @@ struct FrontPart {
     float y0, y1;
     uint32_t color;
     int radius;
+    /// The UnitColorRegion it is printed in (unit_colors.h), -1 for a part that keeps its color.
+    int8_t region = -1;
 };
 
 /// How a sliding selector moves in its art for one gate count. The steps are fractions of
@@ -110,6 +112,10 @@ struct UnitShell {
     /// The colors the drawing bakes for each region, in UnitColorRegion order: what a region
     /// the user left unset shows. Zero for a unit without color regions.
     uint32_t color_defaults[3] = {};
+    /// The UnitColorRegion its body and its corner blocks are printed in, -1 for a color the
+    /// user's colors leave alone.
+    int8_t body_region = -1;
+    int8_t corner_region = -1;
 };
 
 /// The head-on art for a unit built with @p lanes gates, or nullptr.
