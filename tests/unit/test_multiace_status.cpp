@@ -363,3 +363,39 @@ TEST_CASE("the other fixtures parse to their modes", "[multiace]") {
     CHECK(done.last_swap_result->status == "ok");
     CHECK((*done.head_source)[1]->slot == 2);
 }
+
+TEST_CASE("the unit table drops an emptied place and keeps an unplugged unit", "[multiace]") {
+    json ace = load_fixture("head_mode_4ace.json");
+    auto& aces = ace["aces"];
+    // Place 2 emptied by the user; place 3 assigned but unplugged; place 4 a CFS.
+    aces[1] = {{"idx", 1},       {"connected", false}, {"unit_present", false},
+               {"unit_key", ""}, {"unit_name", ""},    {"slots", json::array()}};
+    aces[2] = {{"idx", 2},
+               {"connected", false},
+               {"unit_present", false},
+               {"unit_key", "port:platform-1.5:1.0"},
+               {"slots", json::array()}};
+    aces[3]["kind"] = "cfs";
+    aces[0]["unit_name"] = "Silk";
+
+    const StatusDelta d = parse_ace_status(ace);
+    REQUIRE(d.aces);
+    REQUIRE(d.aces->size() == 3);
+    const auto& units = *d.aces;
+    CHECK(units[0].idx == 0);
+    CHECK(units[1].idx == 2);
+    CHECK_FALSE(units[1].connected);
+    CHECK(units[2].idx == 3);
+
+    CHECK(unit_display_name(units[0]) == "Silk");
+    CHECK(unit_display_name(units[1]) == "ACE 3");
+    CHECK(unit_display_name(units[2]) == "CFS 4");
+}
+
+TEST_CASE("a unit's kind falls back to its protocol", "[multiace]") {
+    const StatusDelta d = parse_ace_status(
+        json{{"aces", json::array({json{{"idx", 0}, {"protocol", "cfs"}, {"connected", true}}})}});
+    REQUIRE(d.aces);
+    REQUIRE(d.aces->size() == 1);
+    CHECK(unit_display_name((*d.aces)[0]) == "CFS 1");
+}

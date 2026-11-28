@@ -78,6 +78,10 @@ struct Unit {
     int idx = 0;
     bool connected = false;
     std::string protocol, model, firmware, status, connect_error;
+    /// `kind` (`protocol` on engines that predate it): v1, v2, ace2k, cfs, ...
+    std::string kind;
+    /// `unit_name`: the user's own name for the unit, empty when unset.
+    std::string name;
     std::optional<float> temp, humidity;
     /// ACE Pro capabilities with this unit's reported dryer state laid over.
     DryerInfo dryer;
@@ -85,6 +89,10 @@ struct Unit {
     int feed_assist = -1;
     std::vector<Bay> bays;
 };
+
+/// The unit's label on screen: the user's name when set, else its family and
+/// place ("ACE 1", "CFS 2").
+std::string unit_display_name(const Unit& unit);
 
 /// `last_swap_result`: the most recent swap's outcome.
 struct LastSwap {
