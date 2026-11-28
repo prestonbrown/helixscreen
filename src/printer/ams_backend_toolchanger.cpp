@@ -84,7 +84,6 @@ std::string listed_tool_object_name(const std::string& listed) {
 
 AmsBackendToolChanger::AmsBackendToolChanger(IMoonrakerAPI* api, IMoonrakerClient* client)
     : AmsSubscriptionBackend(api, client) {
-    // Initialize system info with tool changer defaults
     system_info_.type = AmsType::TOOL_CHANGER;
     system_info_.type_name = TR_NOOP("Tool Changer");
 
@@ -146,7 +145,6 @@ void AmsBackendToolChanger::set_discovered_tools(std::vector<std::string> tool_n
 
     tool_names_ = std::move(tool_names);
 
-    // Initialize tool structures now that we have tool names
     if (!tool_names_.empty()) {
         initialize_tools();
     }
@@ -424,7 +422,7 @@ bool AmsBackendToolChanger::slot_is_mounted_locked(int slot_index) const {
     // deliberately not interchangeable: ASSIGN_TOOL moves a G-code tool number
     // onto a different physical tool, and klipper-toolchanger reports the
     // ASSIGNED number in toolchanger.tool_number. Comparing a slot index to it
-    // offered Unload on the wrong toolhead whenever a remap was in effect.
+    // offers Unload on the wrong toolhead whenever a remap is in effect.
     return system_info_.current_slot >= 0 && slot_index == system_info_.current_slot;
 }
 
@@ -1267,7 +1265,7 @@ void AmsBackendToolChanger::apply_tool_sensor_locked(
             operation_confirmed_ = false;
             // The gripper latch is NOT cleared here. This same frame is the
             // closing grip, and the phase computation below needs the latch to
-            // recognise it as such; clearing first made it report no step at the
+            // recognise it as such; clearing first makes it report no step at the
             // exact moment the bar should light its last one.
             operation_ended = true;
         }
@@ -1601,7 +1599,7 @@ void AmsBackendToolChanger::parse_tool_state(const std::string& tool_name,
     // is a different Moonraker object from the toolchanger one that assigns the
     // aggregate pair, and an all-tools-mounted payload is a shape we emit
     // ourselves in mock mode — writing `mounted ? LOADED : AVAILABLE` straight
-    // into slot.status marked every tool loaded at once (#1199). The stamp is
+    // into slot.status marks every tool loaded at once (#1199). The stamp is
     // re-derived from the carriage tool instead, so the two writers agree.
     if (const auto mounted_field = json_util::read_field<bool>(tool_data, "mounted")) {
         bool mounted = *mounted_field;
@@ -1830,7 +1828,7 @@ uint64_t AmsBackendToolChanger::begin_dispatch_locked(AmsAction action) {
     // from the closed gripper that precedes one, so a value carried over from
     // the previous operation resolves this dispatch's first closed-gripper
     // frame to the final step - the bar paints itself complete before the
-    // carriage has moved, which is the exact failure the latch was added to
+    // carriage has moved, which is the exact failure the latch exists to
     // prevent. apply_tool_sensor_locked() clears it when an operation ends
     // through the idle branch; this covers the ends that never reach it.
     feeder_opened_this_operation_ = false;
@@ -2952,7 +2950,6 @@ AmsError AmsBackendToolChanger::recover() {
     }
     spdlog::info("[AMS ToolChanger] Attempting recovery");
     // klipper-toolchanger doesn't have a dedicated recovery command
-    // Try to reinitialize the toolchanger
     return execute_gcode("INITIALIZE_TOOLCHANGER");
 }
 
@@ -3249,14 +3246,13 @@ AmsError AmsBackendToolChanger::set_tool_mapping_impl(int tool_number, int slot_
             return AmsErrorHelper::success();
         }
 
-        // The physical tool to assign (slot_index maps to tool_names_[slot_index])
         physical_tool_name = tool_names_[slot_index];
 
         // Update internal mapping — both directions, with eviction. The AMS
         // panel badges a lane from SlotInfo::mapped_tool while the filament
         // panel's op buttons resolve their lane through tool_to_slot_map;
-        // writing only the forward entry here left the badge on the lane the
-        // tool had just been moved away from.
+        // writing only the forward entry here leaves the badge on the lane the
+        // tool has just been moved away from.
         helix::printer::assign_tool_slot(system_info_, tool_number, slot_index);
     }
 
@@ -3297,7 +3293,6 @@ AmsError AmsBackendToolChanger::reset_tool_mappings() {
         for (int i = 0; !listed && i < tool_count; ++i) {
             if (i < static_cast<int>(system_info_.tool_to_slot_map.size()) &&
                 system_info_.tool_to_slot_map[i] != i) {
-                // Tool i is currently mapped to a different slot — restore to identity
                 remaps_needed.emplace_back(i, tool_names_[i]);
                 system_info_.tool_to_slot_map[i] = i;
             }

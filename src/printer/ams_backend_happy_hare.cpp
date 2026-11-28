@@ -140,7 +140,6 @@ nlohmann::json AmsBackendHappyHare::required_status_objects(const helix::Printer
 
 AmsBackendHappyHare::AmsBackendHappyHare(IMoonrakerAPI* api, IMoonrakerClient* client)
     : AmsSubscriptionBackend(api, client) {
-    // Initialize system info with Happy Hare defaults
     system_info_.type = AmsType::HAPPY_HARE;
     system_info_.type_name = "Happy Hare";
     // Endless spool AVAILABILITY is unconditional for Happy Hare and lives in
@@ -358,14 +357,12 @@ void AmsBackendHappyHare::update_unit_topologies() {
 
 PathSegment AmsBackendHappyHare::get_filament_segment() const {
     std::lock_guard<std::mutex> lock(mutex_);
-    // Convert Happy Hare filament_pos to unified PathSegment
     return path_segment_from_happy_hare_pos(filament_pos_);
 }
 
 PathSegment AmsBackendHappyHare::get_slot_filament_segment(int slot_index) const {
     std::lock_guard<std::mutex> lock(mutex_);
 
-    // Check if this is the active slot - return the current filament segment
     if (slot_index == system_info_.current_slot && system_info_.filament_loaded) {
         return path_segment_from_happy_hare_pos(filament_pos_);
     }
@@ -421,7 +418,6 @@ void AmsBackendHappyHare::handle_status(const nlohmann::json& params) {
         clock_anchor_epoch_ = now_fn_();
     }
 
-    // Parse MMU core state if present.
     const nlohmann::json* mmu = json_util::find_object(params, "mmu");
     const bool mmu_present = mmu != nullptr;
     if (mmu_present) {
@@ -644,7 +640,6 @@ void AmsBackendHappyHare::apply_gate_status_locked(const happy_hare::GateIdentit
     const auto& gate_status = *identity.gate_status;
     const int gate_count = static_cast<int>(gate_status.size());
 
-    // Initialize gates if this is the first time we see gate_status
     if (!slots_.is_initialized() && gate_count > 0) {
         initialize_slots(gate_count);
     }
@@ -1163,7 +1158,6 @@ void AmsBackendHappyHare::apply_mmu_sensors_locked(const happy_hare::MmuStatusDe
             spdlog::trace("[AMS HappyHare] Aggregate sensors: pre_gate={}", pre_gate_val);
         }
 
-        // Update has_slot_sensors flag on units based on actual sensor data
         for (auto& unit : system_info_.units) {
             unit.has_slot_sensors = any_sensor || entry_sensor_objects_seen_;
             unit.has_toolhead_sensor = sensors.has_toolhead_sensor;
@@ -1390,9 +1384,8 @@ void AmsBackendHappyHare::refresh_gate_statuses_locked() {
         SlotStatus status = slot_status_from_happy_hare(gate_status_raw_[i]);
 
         // The gate Happy Hare reports loaded reads LOADED whatever its fill
-        // state is — including gate_status 2 (from_buffer), which the old
-        // `status == AVAILABLE` precondition silently excluded, so a buffered
-        // gate never showed as seated while it was feeding the toolhead.
+        // state is, including gate_status 2 (from_buffer), so a buffered gate
+        // reads seated while it feeds the toolhead.
         //
         // gate_status 0 is the deliberate exception. An empty gate that Happy
         // Hare still names as loaded is a runout: the filament it already fed is
@@ -1717,7 +1710,6 @@ void AmsBackendHappyHare::initialize_slots(int gate_count) {
 
     system_info_.total_slots = gate_count;
 
-    // Initialize tool-to-gate mapping (1:1 default)
     if (!resplit) {
         system_info_.tool_to_slot_map.clear();
         system_info_.tool_to_slot_map.reserve(gate_count);
@@ -2990,7 +2982,7 @@ AmsError AmsBackendHappyHare::apply_user_edit(int slot_index, const SlotInfo& in
     // Material (validate to prevent command injection). The material charset is
     // deliberately wider than an identifier's: `PLA+`, `PA6-CF` and `Silk PLA` are
     // all in our own filament database, and gating this on is_safe_gcode_param()
-    // dropped every one of them. An empty where the gate map held a material is
+    // drops every one of them. An empty where the gate map held a material is
     // a clear and needs the explicit empty for the same reason as the colour.
     if (!info.material.empty() && IMoonrakerAPI::is_safe_material_param(info.material)) {
         cmd += fmt::format(" MATERIAL={}", IMoonrakerAPI::gcode_param_value(info.material));
@@ -3199,7 +3191,6 @@ AmsError AmsBackendHappyHare::set_tool_mapping_impl(int tool_number, int slot_in
             return err;
         }
 
-        // Check if another tool already maps to this slot
         for (size_t i = 0; i < system_info_.tool_to_slot_map.size(); ++i) {
             if (i != static_cast<size_t>(tool_number) &&
                 system_info_.tool_to_slot_map[i] == slot_index) {
@@ -3725,8 +3716,8 @@ AmsBackendHappyHare::test_config_command_locked(std::string_view key,
 
 std::string AmsBackendHappyHare::heater_suffix_locked(int unit) const {
     const std::string unit_suffix = unit_suffix_locked(unit);
-    // Single-unit MMU: omit GATES so HH targets all non-empty gates, matching
-    // the long-standing whole-MMU behavior.
+    // Single-unit MMU: omit GATES so HH targets all non-empty gates, the same
+    // as a whole-MMU request.
     if (unit < 0 || system_info_.units.size() <= 1) {
         return unit_suffix;
     }

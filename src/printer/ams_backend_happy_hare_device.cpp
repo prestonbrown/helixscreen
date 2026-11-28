@@ -270,7 +270,6 @@ std::vector<helix::printer::DeviceAction> AmsBackendHappyHare::get_device_action
     };
     auto eff_i = [&](const std::optional<int>& ovr, int def) -> int { return ovr.value_or(def); };
 
-    // Overlay effective values onto actions
     for (auto& a : actions) {
         // Clog detection's value is the encoder mode the mmu status reports,
         // which needs no config; only its write waits.
@@ -322,7 +321,6 @@ std::vector<helix::printer::DeviceAction> AmsBackendHappyHare::get_device_action
             // what the MMU runs before its first frame.
             const int mode = flowguard_encoder_mode_ >= 0 ? flowguard_encoder_mode_
                                                           : config_defaults_.clog_detection;
-            // Map int to display string
             switch (mode) {
             case 1:
                 a.current_value = std::string("Manual");

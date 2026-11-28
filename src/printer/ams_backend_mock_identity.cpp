@@ -43,7 +43,6 @@ void AmsBackendMock::set_openams_identity() {
 void AmsBackendMock::set_endless_spool_supported(bool supported) {
     std::lock_guard<std::mutex> lock(mutex_);
     endless_spool_supported_ = supported;
-    // Update system_info to reflect the new capability
     system_info_.endless_spool_enabled = supported;
     spdlog::debug("[AmsBackendMock] Endless spool supported set to {}", supported);
 }
