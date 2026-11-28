@@ -334,6 +334,38 @@ OKEOF
     [ "$before" = "$after" ]
 }
 
+@test "install_service_sysv: self-update adds the add-on tool directories to a bare PATH line" {
+    cat > "$INIT_SCRIPT_DEST" << 'PATHEOF'
+#!/bin/sh
+export PATH="/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}"
+platform_pre_start() { echo "zmod-custom" > /tmp/marker; }
+PATHEOF
+    HELIX_SELF_UPDATE=1
+    _self_update_needs_service_write
+
+    install_service_sysv
+
+    grep -qxF 'export PATH="/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}:/usr/local/bin:/opt/bin:/opt/sbin"' "$INIT_SCRIPT_DEST"
+    grep -q 'zmod-custom' "$INIT_SCRIPT_DEST"
+    # Already migrated: a second self-update has nothing to write.
+    run _self_update_needs_service_write
+    [ "$status" -ne 0 ]
+}
+
+@test "install_service_sysv: self-update leaves a customized PATH line alone" {
+    cat > "$INIT_SCRIPT_DEST" << 'PATHEOF'
+#!/bin/sh
+export PATH="/usr/sbin:/usr/bin:/sbin:/bin:/custom/bin:${PATH:-}"
+PATHEOF
+    local before
+    before=$(md5sum "$INIT_SCRIPT_DEST" | awk '{print $1}')
+    HELIX_SELF_UPDATE=1
+
+    install_service_sysv
+
+    [ "$before" = "$(md5sum "$INIT_SCRIPT_DEST" | awk '{print $1}')" ]
+}
+
 @test "install_service_sysv: self-update does not overwrite init script from tarball" {
     # Core #314 guarantee: self-update must NOT clobber the installed init
     # script with the fresh tarball copy, even while doing the surgical sed.
