@@ -371,6 +371,25 @@ inline std::string next_instance_prefix(const char* base) {
 void publish_managed_subject(SubjectManager& manager, lv_subject_t* subject, const char* xml_name,
                              lv_subject_type_t type, const char* file, int line);
 
+/// @name The UI_MANAGED_SUBJECT_* bodies
+/// Each one initializes @p subject, then runs publish_managed_subject() on it.
+/// One call per site instead of two keeps the init call and its arguments out of
+/// every caller: there are well over a thousand sites.
+/// @{
+void managed_subject_int(SubjectManager& manager, Subject& subject, int32_t value,
+                         const char* xml_name HELIX_SUBJECT_SITE_PARAMS);
+void managed_subject_pointer(SubjectManager& manager, Subject& subject, void* value,
+                             const char* xml_name HELIX_SUBJECT_SITE_PARAMS);
+void managed_subject_color(SubjectManager& manager, Subject& subject, lv_color_t value,
+                           const char* xml_name HELIX_SUBJECT_SITE_PARAMS);
+/// subject_init_string() with no previous-value buffer.
+void managed_subject_string(SubjectManager& manager, Subject& subject, char* buf, size_t size,
+                            const char* value, const char* xml_name HELIX_SUBJECT_SITE_PARAMS);
+/// Copies @p value into @p buf first (truncated to @p size), then initializes from @p buf.
+void managed_subject_string_n(SubjectManager& manager, Subject& subject, char* buf, size_t size,
+                              const char* value, const char* xml_name HELIX_SUBJECT_SITE_PARAMS);
+/// @}
+
 } // namespace helix
 
 /**
@@ -384,11 +403,8 @@ void publish_managed_subject(SubjectManager& manager, lv_subject_t* subject, con
  * @param manager SubjectManager instance
  */
 #define UI_MANAGED_SUBJECT_INT(subject, initial_value, xml_name, manager)                          \
-    do {                                                                                           \
-        helix::subject_init_int((subject), (initial_value));                                       \
-        ::helix::publish_managed_subject((manager), &(subject), (xml_name), LV_SUBJECT_TYPE_INT,   \
-                                         HELIX_SUBJECT_SITE);                                      \
-    } while (0)
+    ::helix::managed_subject_int((manager), (subject), (initial_value),                            \
+                                 (xml_name)HELIX_SUBJECT_SITE_TAIL)
 
 /**
  * @brief Helper macro to init, register with XML system, AND register with SubjectManager
@@ -402,11 +418,8 @@ void publish_managed_subject(SubjectManager& manager, lv_subject_t* subject, con
  * @param manager SubjectManager instance
  */
 #define UI_MANAGED_SUBJECT_STRING(subject, buffer, initial_value, xml_name, manager)               \
-    do {                                                                                           \
-        helix::subject_init_string((subject), (buffer), nullptr, sizeof(buffer), (initial_value)); \
-        ::helix::publish_managed_subject((manager), &(subject), (xml_name),                        \
-                                         LV_SUBJECT_TYPE_STRING, HELIX_SUBJECT_SITE);              \
-    } while (0)
+    ::helix::managed_subject_string((manager), (subject), (buffer), sizeof(buffer),                \
+                                    (initial_value), (xml_name)HELIX_SUBJECT_SITE_TAIL)
 
 /**
  * @brief Helper macro to init, register with XML system, AND register with SubjectManager
@@ -422,12 +435,8 @@ void publish_managed_subject(SubjectManager& manager, lv_subject_t* subject, con
  * @param manager SubjectManager instance
  */
 #define UI_MANAGED_SUBJECT_STRING_N(subject, buffer, size, initial_value, xml_name, manager)       \
-    do {                                                                                           \
-        snprintf((buffer), (size), "%s", (initial_value));                                         \
-        helix::subject_init_string((subject), (buffer), nullptr, (size), (buffer));                \
-        ::helix::publish_managed_subject((manager), &(subject), (xml_name),                        \
-                                         LV_SUBJECT_TYPE_STRING, HELIX_SUBJECT_SITE);              \
-    } while (0)
+    ::helix::managed_subject_string_n((manager), (subject), (buffer), (size), (initial_value),     \
+                                      (xml_name)HELIX_SUBJECT_SITE_TAIL)
 
 /**
  * @brief Helper macro to init, register with XML system, AND register with SubjectManager
@@ -440,11 +449,8 @@ void publish_managed_subject(SubjectManager& manager, lv_subject_t* subject, con
  * @param manager SubjectManager instance
  */
 #define UI_MANAGED_SUBJECT_POINTER(subject, initial_value, xml_name, manager)                      \
-    do {                                                                                           \
-        helix::subject_init_pointer((subject), (initial_value));                                   \
-        ::helix::publish_managed_subject((manager), &(subject), (xml_name),                        \
-                                         LV_SUBJECT_TYPE_POINTER, HELIX_SUBJECT_SITE);             \
-    } while (0)
+    ::helix::managed_subject_pointer((manager), (subject), (initial_value),                        \
+                                     (xml_name)HELIX_SUBJECT_SITE_TAIL)
 
 /**
  * @brief Helper macro to init, register with XML system, AND register with SubjectManager
@@ -457,8 +463,5 @@ void publish_managed_subject(SubjectManager& manager, lv_subject_t* subject, con
  * @param manager SubjectManager instance
  */
 #define UI_MANAGED_SUBJECT_COLOR(subject, initial_value, xml_name, manager)                        \
-    do {                                                                                           \
-        helix::subject_init_color((subject), (initial_value));                                     \
-        ::helix::publish_managed_subject((manager), &(subject), (xml_name), LV_SUBJECT_TYPE_COLOR, \
-                                         HELIX_SUBJECT_SITE);                                      \
-    } while (0)
+    ::helix::managed_subject_color((manager), (subject), (initial_value),                          \
+                                   (xml_name)HELIX_SUBJECT_SITE_TAIL)

@@ -54,6 +54,18 @@
 #define HELIX_SUBJECT_SITE nullptr, 0
 #endif
 
+/// The same call site as trailing arguments, for helpers whose firmware build
+/// drops the file and line parameters altogether: each site then loads no
+/// arguments for them. HELIX_SUBJECT_SITE_PARAMS declares the matching
+/// parameters (`file`, `line`) on the helper.
+#if HELIX_SUBJECT_DEBUG_REGISTRY_ENABLED
+#define HELIX_SUBJECT_SITE_TAIL , __FILE__, __LINE__
+#define HELIX_SUBJECT_SITE_PARAMS , const char *file, int line
+#else
+#define HELIX_SUBJECT_SITE_TAIL
+#define HELIX_SUBJECT_SITE_PARAMS
+#endif
+
 /**
  * @brief Debug information for a registered subject
  */
