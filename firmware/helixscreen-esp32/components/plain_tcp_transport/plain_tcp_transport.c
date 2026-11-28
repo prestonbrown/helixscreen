@@ -11,7 +11,9 @@
 // esp-tls (DNS, non-blocking connect with timeout, keep-alive, interface bind)
 // and reaches no TLS code. Read, write, poll and close are plain socket calls.
 // Behavior matches IDF's tcp transport, including its error capture, so the
-// websocket client's error reporting reads the same fields.
+// websocket client's error reporting reads the same fields. One gap: there is
+// no async connect, so esp_transport_connect_async() returns -1. Neither
+// client here asks for one (esp_http_client only with is_async set).
 
 #include "esp_log.h"
 #include "esp_tls.h"
