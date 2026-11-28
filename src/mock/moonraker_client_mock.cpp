@@ -2551,6 +2551,7 @@ void MoonrakerClientMock::dispatch_initial_state() {
 
     if (is_mock_lane_status()) {
         initial_status["lane_status"] = lane_status_json();
+        initial_status[kMockLaneTagsObject] = lane_tags_json();
     }
     merge_mock_ams_hardware_status(initial_status);
 

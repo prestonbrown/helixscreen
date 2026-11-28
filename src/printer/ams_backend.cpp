@@ -1042,6 +1042,13 @@ nlohmann::json AmsBackend::required_status_objects(const helix::PrinterDiscovery
             objects[it.key()] = it.value();
         }
     }
+    // A tag reader that is not the producer publishes its own object, read by
+    // whichever backend names the lanes it reports (SPEC.md §2.4).
+    if (hw.mmu_type() != AmsType::NONE) {
+        for (const auto& name : helix::lane_tags::reader_objects(hw.printer_objects())) {
+            objects[name] = nullptr;
+        }
+    }
     return objects;
 }
 

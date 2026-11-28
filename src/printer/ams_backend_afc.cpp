@@ -5787,6 +5787,11 @@ AmsBackendAfc::lane_rfid_tag_locked(const std::string& lane_name) const {
     return std::nullopt;
 }
 
+std::string AmsBackendAfc::tag_lane_name(int slot_index) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return slots_.name_of(slot_index);
+}
+
 std::optional<helix::ams::TagReading> AmsBackendAfc::tag_reading(int slot_index) const {
     std::lock_guard<std::mutex> lock(mutex_);
     const SlotInfo* slot = slot_info_locked(slot_index);
