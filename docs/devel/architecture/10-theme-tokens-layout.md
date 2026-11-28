@@ -160,7 +160,7 @@ Editing this subsystem rarely needs C++. The workflows, in increasing order of c
 - **New theme**: copy any JSON from `assets/config/themes/defaults/` into the config dir's `themes/`, fill the 16 slots, select it in Settings > Appearance > Theme Colors. [`THEME_CONTRIBUTOR_GUIDE.md`](../THEME_CONTRIBUTOR_GUIDE.md) has the schema.
 - **New token**: add the full `_small`/`_medium`/`_large` triplet (plus optional outer tiers) to a *top-level* XML file, relaunch, reference `#name`. Then `make regen-tokens` and refresh the const golden (`HELIX_UPDATE_GOLDEN=1 ./build/bin/helix-tests "[theme_pins]"`); a token missing from the committed table renders unstyled on ESP32 and release builds only, which no native run will show you.
 - **A panel that differs on one screen shape**: branch in its own file (`LAYOUT_SYSTEM.md` § "Adapting a Panel"), keep every widget name, subject binding and callback in each branch, test with `--layout <class>` and the matching `-s`.
-- **Testing across sizes**: run with `-s/--size <preset>` (`micro`, `tiny`, `small`, `medium`, `large`, `xlarge`; `include/theme_manager.h#UI_SCREEN_MICRO_W` and its neighbours); combined with `--layout` this covers the geometry matrix without hardware.
+- **Testing across sizes**: run with `-s/--size <preset>` (`micro`, `tiny`, `small`, `medium`, `large`, `xlarge`; `include/core/breakpoint.h#UI_SCREEN_MICRO_W` and its neighbours); combined with `--layout` this covers the geometry matrix without hardware.
 
 The traps, in rough order of how often they bite:
 
