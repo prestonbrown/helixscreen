@@ -65,6 +65,13 @@ filter_selects() {
     printf '%s\n' "$1" | grep -qE "$filter"
 }
 
+# Whether the gate's own filter, the shell's regular expression, selects $1.
+gate_filter_selects() {
+    local filter
+    filter=$(gate_filter) || return 2
+    bash -c '[[ "$1" =~ $2 ]]' _ "$1" "$filter"
+}
+
 # The exact invocation the gate uses for scripts/.
 check_as_gate_does() {
     shellcheck -S warning -e "$(gate_excludes)" "$1" 2>/dev/null
@@ -109,6 +116,21 @@ gate_scripts() {
 }
 
 # ------------------------------------------------------------ ratchet honesty
+
+@test "the gate's filter selects by grep and by the shell alike" {
+    # The path filter is one regular expression, read by grep in these tests
+    # and by the gate with [[ =~ ]]. The two must agree on what it selects.
+    local p
+    for p in config/platform/hooks-x.sh config/x.init scripts/a.sh scripts/lib/installer/main.sh \
+        config/restore-user-config.sh config/platform/hooks/x.init docs/x.md src/a.sh \
+        scripts/a.bats config/platform/x.txt; do
+        if filter_selects "$p"; then
+            if ! gate_filter_selects "$p"; then fail "the shell's regex does not select $p, grep's does"; fi
+        elif gate_filter_selects "$p"; then
+            fail "the shell's regex selects $p, grep's does not"
+        fi
+    done
+}
 
 @test "every baselined path still exists" {
     local missing=""
@@ -286,6 +308,16 @@ run_scoped() {
     [ "$status" -ne 0 ] || { echo "the script was not linted: $output"; false; }
     [[ "$output" == *"shellcheck found issues in 1 file(s)"* ]] || { echo "$output"; false; }
     [[ "$output" == *"Run: shellcheck assets/config/platform/hook x.sh"* ]] || { echo "$output"; false; }
+}
+
+@test "the full sweep lints an init script at the top of config/" {
+    local tree="$BATS_TEST_TMPDIR/full" repo="$PWD"
+    mkdir -p "$tree/config"
+    printf '#!/bin/sh\nrm -rf $DIR/*\n' >"$tree/config/x.init"
+    run bash -c 'cd "$1" && . "$2/scripts/qc/_lib.sh" && . "$2/scripts/qc/shellcheck.sh" &&
+        QC_TMP=$(mktemp -d) STAGED_ONLY=false QC_COUNTS=/dev/null qc_shellcheck' _ "$tree" "$repo"
+    [ "$status" -ne 0 ] || { echo "the init script was not linted: $output"; false; }
+    [[ "$output" == *"config/x.init"* ]] || { echo "$output"; false; }
 }
 
 @test "the gate wakes on every path it lints and on its own script and config" {

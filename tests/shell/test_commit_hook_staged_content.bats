@@ -75,6 +75,11 @@ stage() {
     git update-index --cacheinfo "100644,$(git hash-object -w --stdin < "$FIXTURES/$2.txt"),$1"
 }
 
+# The same for a path the index does not hold yet.
+stage_new() {
+    git update-index --add --cacheinfo "100644,$(git hash-object -w --stdin < "$FIXTURES/$2.txt"),$1"
+}
+
 # The index content of $1.
 staged() {
     git show ":$1"
@@ -391,7 +396,8 @@ lock_waiter() (
     check
     [ "$status" -ne 0 ] || fail "an unformatted file with a space in its name passed the check: $output"
     contains "Unformatted C++" "$output"
-    contains "   $CPP_SPACE" "$output"
+    # One finding under it: the one file that is dirty, and no other candidate.
+    [ "$(printf '%s\n' "$output" | grep -c '^   src/')" -eq 1 ] || fail "$output"
 
     hook
     [ "$status" -eq 0 ] || fail "$output"
@@ -444,6 +450,17 @@ lock_waiter() (
     contains "Run: shellcheck $SH_SPACE" "$output"
 }
 
+@test "two C++ files staged, one unformatted: one finding, naming that file" {
+    needs_venv
+    stage "$CPP" a-more.cpp
+    stage "$CPP_SPACE" a-unformatted.cpp
+    check
+    [ "$status" -ne 0 ] || fail "an unformatted staged file passed the check: $output"
+    contains "Unformatted C++" "$output"
+    [ "$(printf '%s\n' "$output" | grep -c '^   src/')" -eq 1 ] || fail "$output"
+    contains $'   '"$CPP_SPACE"$'\n' "$output"
+}
+
 @test "two clean C++ files, one with a space, are two candidates with two verdicts" {
     needs_venv
     stage "$CPP" a-more.cpp
@@ -460,6 +477,40 @@ lock_waiter() (
     check
     [ "$status" -eq 0 ] || fail "$output"
     contains "(2 file(s) linted)" "$output"
+}
+
+# What the staged list names, one path a line.
+staged_cxx_sources() {
+    bash -c 'cd "$1" && STAGED_ONLY=true && . scripts/qc/_lib.sh && qc_cxx_sources' _ "$R" |
+        while IFS= read -r -d '' f; do printf '%s\n' "$f"; done
+}
+
+@test "a vendored or generated file stays out of the staged list, whatever it is named after" {
+    # The exclusions are shell patterns. Each path here is one they must
+    # match, and each has a neighbour the pattern must not reach.
+    stage_new lib/vendor.cpp a-ok.cpp
+    stage_new assets/fonts/font.c a-ok.cpp
+    stage_new src/ui/fonts/gen.cpp a-ok.cpp
+    stage_new src/ui/my_lv_conf.h a-ok.cpp
+    stage_new src/ui/simd/esp_lvgl_port_linux.cpp a-ok.cpp
+    stage_new firmware/helixscreen-esp32/components/esp_websocket_client/x.c a-ok.cpp
+    stage_new firmware/native-audit/probe.c a-ok.cpp
+    stage_new node_modules/pkg/a.cpp a-ok.cpp
+    stage_new build/gen.cpp a-ok.cpp
+    stage_new src/.hidden/gen.cpp a-ok.cpp
+    stage_new "$CPP" a-more.cpp
+    stage_new "$CPP_SPACE" a-more.cpp
+    stage_new src/ui/fonts.cpp a-more.cpp
+    stage_new src/ui/lv_conf_helper.h a-more.cpp
+    stage_new src/ui/simd/other.cpp a-more.cpp
+    run staged_cxx_sources
+    [ "$status" -eq 0 ] || fail "$output"
+    # In the index's order, which sorts a space before a dot.
+    [ "$(printf '%s\n' "$output")" = "src/ui/a b.cpp
+src/ui/a.cpp
+src/ui/fonts.cpp
+src/ui/lv_conf_helper.h
+src/ui/simd/other.cpp" ] || fail "$output"
 }
 
 @test "the shared file lists keep a staged path with a space as one record" {

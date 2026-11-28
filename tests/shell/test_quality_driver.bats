@@ -146,6 +146,15 @@ staged_units() {
   [ "$output" = $'UNITS<src/a.cpp\nsrc/c.cpp>\nUNREACHED<>' ] || fail "$output"
 }
 
+@test "a source that is staged and is also a header's includer is one unit" {
+  compile_repo
+  cd "$BATS_TEST_TMPDIR/repo"
+  # src/c.cpp includes b.h, so it is the header's includer and a staged source.
+  run staged_units src/c.cpp include/b.h
+  [ "$status" -eq 0 ] || fail "$output"
+  [ "$output" = $'UNITS<src/c.cpp>\nUNREACHED<>' ] || fail "$output"
+}
+
 @test "a header no source includes is named, not silently dropped" {
   run staged_units 'include/helix_no_such_header_xyz.h'
   [ "$status" -eq 0 ]

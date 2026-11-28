@@ -80,7 +80,13 @@ fi
 if [ "${#SHELL_LIST_SOURCE[@]}" -gt 0 ]; then
   while IFS= read -r -d '' f; do
     SHELL_FILES+=("$f")
-  done < <("${SHELL_LIST_SOURCE[@]}" | grep -zE "$SHELLCHECK_PATH_RE" || true)
+  # The filter is the shell's regular expression, on a NUL-separated list
+  # the shell reads: BSD grep has no NUL-data option on a Mac.
+  done < <(
+    while IFS= read -r -d '' f; do
+      [[ "$f" =~ $SHELLCHECK_PATH_RE ]] && printf '%s\0' "$f"
+    done < <("${SHELL_LIST_SOURCE[@]}")
+  )
 fi
 
 if [ "${#SHELL_FILES[@]}" -gt 0 ]; then

@@ -81,6 +81,14 @@ run_shellcheck_gate() {
   contains 'printf "%s\0" "$f" >> "$2"' "$output"
 }
 
+@test "no gate leans on a NUL-data option that a BSD tool lacks" {
+  # The lists are NUL-separated, and this hook runs on a Mac too. Its BSD grep
+  # reads -z as decompress, and its sort has no -z. The gates take the records
+  # apart in the shell instead.
+  run bash -c "grep -vE '^[[:space:]]*#' scripts/qc/*.sh scripts/quality-checks.sh | grep -nE 'grep [^|;]*[[:space:]]-z|grep [^|;]*--null-data|sort [^|;]*-z|sort [^|;]*--zero|tr [^|;]*-c'"
+  [ "$status" -eq 1 ] || fail "a gate leans on a NUL-data option a BSD tool lacks: $output"
+}
+
 @test "no gate splits a list at its blanks in a for loop" {
   # A list of paths is NUL-separated and read one record at a time. `for f in
   # $LIST` splits a path with a space in it into names that match nothing, and

@@ -156,8 +156,23 @@ qc_xmllint() {
   fi
 }
 
-# The records in a NUL-separated list kept in a file.
-qc_nul_count() { tr -cd '\0' < "$1" | wc -c | tr -d ' '; }
+# The records in a NUL-separated list kept in a file, and whether the list holds
+# a given record. Both are the shell's own reading. The lists are NUL-separated
+# and this hook runs on a Mac too, whose BSD grep reads -z as decompress and
+# whose sort has no -z, so no gate takes the records apart with either.
+qc_nul_count() {
+  local n=0 qc_e
+  while IFS= read -r -d '' qc_e; do n=$((n + 1)); done < "$1"
+  printf '%s\n' "$n"
+}
+
+qc_nul_file_has() {
+  local qc_e
+  while IFS= read -r -d '' qc_e; do
+    [ "$qc_e" = "$2" ] && return 0
+  done < "$1"
+  return 1
+}
 
 # Whether the array $1 holds $2, compared whole. The /bin/bash of a Mac is 3.2
 # and has no nameref, so the array is reached through its name.
@@ -185,23 +200,45 @@ qc_array_has() {
 # names that match nothing, which is how a file with a space in its name
 # passed three of these checks. A reader takes the list one record at a time:
 #   while IFS= read -r -d '' f; do ...; done < <(qc_cxx_sources)
+# The filters are shell patterns, for the reason qc_nul_count gives.
 # ACMRT admits a rename: `git mv` plus an edit reports as R.
 qc_cxx_sources() {
+  local f
   if [ "$STAGED_ONLY" = true ]; then
-    git diff --cached --name-only -z --diff-filter=ACMRT 2>/dev/null |
-      grep -zE '\.(cpp|c|h|mm)$' |
-      grep -zvE '^lib/|^assets/fonts/|/fonts/|lv_conf\.h$|/simd/esp_lvgl_port_|^firmware/helixscreen-esp32/components/esp_websocket_client/|^firmware/native-audit/|^node_modules/|^build/|/\.' || true
+    while IFS= read -r -d '' f; do
+      case "$f" in
+        *.cpp | *.c | *.h | *.mm) ;;
+        *) continue ;;
+      esac
+      case "$f" in
+        lib/* | assets/fonts/* | */fonts/* | *lv_conf.h | */simd/esp_lvgl_port_* | \
+          firmware/helixscreen-esp32/components/esp_websocket_client/* | firmware/native-audit/* | \
+          node_modules/* | build/* | */.*)
+          continue
+          ;;
+        *) printf '%s\0' "$f" ;;
+      esac
+    done < <(git diff --cached --name-only -z --diff-filter=ACMRT 2>/dev/null)
   else
-    find src include \( -name '*.cpp' -o -name '*.c' -o -name '*.h' -o -name '*.mm' \) -print0 2>/dev/null |
-      grep -zv '/\.' | grep -zv '^lv_conf\.h$' || true
+    while IFS= read -r -d '' f; do
+      case "$f" in
+        */.* | lv_conf.h) continue ;;
+        *) printf '%s\0' "$f" ;;
+      esac
+    done < <(find src include \( -name '*.cpp' -o -name '*.c' -o -name '*.h' -o -name '*.mm' \) -print0 2>/dev/null)
   fi
 }
 
 # The XML files a gate judges, each path then a NUL byte: at a commit the
 # staged ones, in a sweep everything under ui_xml/.
 qc_xml_files() {
+  local f
   if [ "$STAGED_ONLY" = true ]; then
-    git diff --cached --name-only -z --diff-filter=ACMRT 2>/dev/null | grep -zE '\.xml$' || true
+    while IFS= read -r -d '' f; do
+      case "$f" in
+        *.xml) printf '%s\0' "$f" ;;
+      esac
+    done < <(git diff --cached --name-only -z --diff-filter=ACMRT 2>/dev/null)
   else
     find ui_xml -name '*.xml' -print0 2>/dev/null || true
   fi
@@ -222,29 +259,30 @@ QC_COMPILE_JOBS=4
 # What the compile check takes from the staged paths, which arrive NUL-separated
 # on standard input as the index gives them: each staged source, and one source
 # including each staged header. Sets CHECK_UNITS, an array that holds each unit
-# once, sorted, and UNREACHED_HDR (the staged headers no source includes
-# directly, which pre-push's clang gate still reaches through their dependents).
+# once, in the order the index lists the paths, and UNREACHED_HDR (the staged
+# headers no source includes directly, which pre-push's clang gate still reaches
+# through their dependents).
 qc_staged_compile_units() {
-  local staged units hdr unit
-  staged="$(mktemp "${TMPDIR:-/tmp}/helix_qc_staged.XXXXXX")" || return 1
-  units="$(mktemp "${TMPDIR:-/tmp}/helix_qc_units.XXXXXX")" || { rm -f "$staged"; return 1; }
-  cat > "$staged"
+  local path hdr unit
+  local -a headers=()
+  CHECK_UNITS=()
   UNREACHED_HDR=""
-  : > "$units"
-  grep -zE '\.(cpp|cc|cxx|mm)$' "$staged" >> "$units" || true
-  while IFS= read -r -d '' hdr; do
+  while IFS= read -r -d '' path; do
+    case "$path" in
+      *.h | *.hh | *.hpp | *.hxx | *.inc) headers+=("$path") ;;
+      *.cpp | *.cc | *.cxx | *.mm) CHECK_UNITS+=("$path") ;;
+    esac
+  done
+  # The index lists a path once, so a source is its own single entry. An
+  # includer may be a staged source too, and then it is there already.
+  for hdr in "${headers[@]}"; do
     unit=$(qc_one_includer "$hdr")
     if [ -n "$unit" ]; then
-      printf '%s\0' "$unit" >> "$units"
+      qc_array_has CHECK_UNITS "$unit" || CHECK_UNITS+=("$unit")
     else
       UNREACHED_HDR="$UNREACHED_HDR $hdr"
     fi
-  done < <(grep -zE '\.(h|hh|hpp|hxx|inc)$' "$staged" || true)
-  CHECK_UNITS=()
-  while IFS= read -r -d '' unit; do
-    CHECK_UNITS+=("$unit")
-  done < <(sort -zu "$units")
-  rm -f "$staged" "$units"
+  done
 }
 
 # Runs syntax_check.py over its arguments, in parallel past QC_COMPILE_SERIAL_MAX.

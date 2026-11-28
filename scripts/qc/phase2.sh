@@ -66,6 +66,7 @@ if qc_resolve_clang_format; then CF_OK=true; fi
 # The candidates, each path then a NUL byte (qc_cxx_sources, _lib.sh), kept in
 # a file: a path with a space in it is one candidate with one verdict.
 CF_CAND="$(mktemp)"
+CF_FOUND="$(mktemp)"
 CF_DIRTY="$(mktemp)"
 CF_SEEN="$(mktemp)"
 qc_cxx_sources > "$CF_CAND"
@@ -105,9 +106,18 @@ if [ "$CF_TOTAL" -gt 0 ]; then
           head -5 "$f" | grep -qiE "auto-generated|DO NOT EDIT" && exit 0
           "$0" --dry-run --Werror "$f" >/dev/null 2>&1 || printf "%s\0" "$f"
         fi
-      ' "$CF_BIN" {} "$CF_SEEN" "$QC_STAGED_DIR" "${REPO_ROOT:-$PWD}" | sort -z > "$CF_DIRTY"
+      ' "$CF_BIN" {} "$CF_SEEN" "$QC_STAGED_DIR" "${REPO_ROOT:-$PWD}" > "$CF_FOUND"
       CF_EXAMINED=$(qc_nul_count "$CF_SEEN")
-      CF_DIRTY_N=$(qc_nul_count "$CF_DIRTY")
+      CF_DIRTY_N=$(qc_nul_count "$CF_FOUND")
+      # The workers finish in any order. The dirty list takes the candidate
+      # order, so the transcript does not move between runs.
+      : > "$CF_DIRTY"
+      if [ "$CF_DIRTY_N" -gt 0 ]; then
+        while IFS= read -r -d '' cf_f; do
+          qc_nul_file_has "$CF_FOUND" "$cf_f" && printf '%s\0' "$cf_f" >> "$CF_DIRTY"
+        done < "$CF_CAND"
+      fi
+      rm -f "$CF_FOUND"
       # Which of the dirty files already carried unstaged work, captured BEFORE
       # clang-format -i runs: afterwards every reformatted file differs from the
       # index, so the question can no longer be asked. Mirrors XML_PRE_DIRTY in
@@ -160,7 +170,7 @@ if [ "$CF_TOTAL" -gt 0 ]; then
       done < "$CF_DIRTY"
       while IFS= read -r cf_f; do
         [ -n "$cf_f" ] || continue
-        grep -Fxzq -- "$cf_f" "$CF_CAND" || continue
+        qc_nul_file_has "$CF_CAND" "$cf_f" || continue
         qc_array_has CF_NEW "$cf_f" && continue
         CF_RETIRE+=("$cf_f")
       done <<< "$CLANG_FORMAT_BASELINE"
@@ -241,8 +251,11 @@ echo ""
 echo "📐 Checking XML formatting..."
 XML_FILES=()
 while IFS= read -r -d '' qc_f; do
+  case "$qc_f" in
+    ui_xml/translations/* | android/*) continue ;;
+  esac
   XML_FILES+=("$qc_f")
-done < <(qc_xml_files | grep -zv '^ui_xml/translations/' | grep -zv '^android/' || true)
+done < <(qc_xml_files)
 
 VENV_PYTHON=".venv/bin/python"
 
