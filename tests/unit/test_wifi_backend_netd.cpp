@@ -1625,4 +1625,94 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd DHCP wait reports the pending state",
     }
 }
 
+// PROGRESS belongs to the STATE it came with: a new state that arrives in its
+// own read must not read the previous join's phase as "getting an address".
+TEST_CASE_METHOD(NetdBackendFixture, "netd new state never inherits the last phase",
+                 "[netd][wifi][wifi_dhcp_pending]") {
+    REQUIRE(start_and_settle());
+
+    server_->push_line("MODE=WIFI");
+    server_->push_line("STATE=CONNECTING");
+    server_->push_line("PROGRESS=DHCP_WAIT");
+    REQUIRE(wait_until([&] { return backend_->get_status().awaiting_ipv4; }));
+
+    server_->push_line("STATE=DISCONNECTED");
+    REQUIRE(drain_wire());
+    server_->push_line("STATE=CONNECTING");
+    REQUIRE(drain_wire());
+    const auto status = backend_->get_status();
+    CHECK_FALSE(status.connected);
+    CHECK_FALSE(status.awaiting_ipv4);
+}
+
+// A connected link falling back to DHCP stays joined, as NetworkManager's
+// 100 -> 70 does: the screens hear ADDRESS_CHANGED, not a disconnect, and the
+// address coming back is not a second connect.
+TEST_CASE_METHOD(NetdBackendFixture, "netd connected link renewing DHCP stays joined",
+                 "[netd][wifi][wifi_dhcp_pending]") {
+    register_standard_events();
+    backend_->register_event_callback(
+        "ADDRESS_CHANGED", [this](const std::string&) { count_event("ADDRESS_CHANGED"); });
+    REQUIRE(start_and_settle());
+
+    server_->push_line("MODE=WIFI");
+    server_->push_line("STATE=ONLINE");
+    server_->push_line("IP=10.0.0.4");
+    REQUIRE(wait_for_event("CONNECTED", 1));
+    REQUIRE(wait_until([&] { return backend_->get_status().ip_address == "10.0.0.4"; }));
+    REQUIRE(drain_wire());
+    const int before = event_count("ADDRESS_CHANGED");
+
+    server_->push_line("STATE=CONNECTING");
+    server_->push_line("PROGRESS=DHCP_WAIT");
+    REQUIRE(wait_until([&] { return backend_->get_status().awaiting_ipv4; }));
+    REQUIRE(wait_for_event("ADDRESS_CHANGED", before + 1));
+    REQUIRE(drain_wire());
+    CHECK(backend_->get_status().connected);
+    CHECK(event_count("DISCONNECTED") == 0);
+
+    server_->push_line("STATE=ONLINE");
+    REQUIRE(wait_until([&] { return !backend_->get_status().awaiting_ipv4; }));
+    REQUIRE(drain_wire());
+    CHECK(backend_->get_status().ip_address == "10.0.0.4");
+    CHECK(event_count("CONNECTED") == 1);
+    CHECK(event_count("DISCONNECTED") == 0);
+}
+
+// A join to another network whose daemon goes straight from the old link into
+// the new one's DHCP never leaves the joined state, and still ends with
+// CONNECTED when the daemon calls the new link connected.
+TEST_CASE_METHOD(NetdBackendFixture, "netd join to another network through DHCP lands",
+                 "[netd][wifi][wifi_dhcp_pending]") {
+    register_standard_events();
+    REQUIRE(start_and_settle());
+
+    server_->push_line("MODE=WIFI");
+    server_->push_line("STATE=ONLINE");
+    server_->push_line("SSID=" + b64("Home"));
+    server_->push_line("IP=10.0.0.4");
+    REQUIRE(wait_for_event("CONNECTED", 1));
+    REQUIRE(drain_wire());
+
+    WiFiError join{WiFiResult::UNKNOWN_ERROR};
+    std::thread caller([&] { join = backend_->connect_network("Cafe 5G", "pw"); });
+    helix::test::JoinOnExit caller_join(caller);
+    REQUIRE(wait_until([&] {
+        return line_recorded("CONNECT_WIFI ssid=" + b64("Cafe 5G") + " psk=" + b64("pw"));
+    }));
+    caller.join();
+    REQUIRE(join.success());
+
+    server_->push_line("STATE=CONNECTING");
+    server_->push_line("PROGRESS=DHCP_WAIT");
+    REQUIRE(wait_until([&] { return backend_->get_status().awaiting_ipv4; }));
+    REQUIRE(drain_wire());
+    CHECK(event_count("CONNECTED") == 1);
+
+    server_->push_line("STATE=ONLINE");
+    server_->push_line("IP=10.0.0.9");
+    REQUIRE(wait_for_event("CONNECTED", 2));
+    CHECK(event_count("DISCONNECTED") == 0);
+}
+
 #endif // !__APPLE__ && !__ANDROID__

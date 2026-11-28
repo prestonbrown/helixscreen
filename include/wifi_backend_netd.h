@@ -329,7 +329,11 @@ class WifiBackendNetd : public WifiBackend, private hv::EventLoopThread {
     /// thread by open_connection(), read from the manager's thread through
     /// supports_wpa_supplicant_fallback().
     std::atomic<bool> daemon_unreachable_{false};
-    bool was_connected_ = false; ///< loop thread only (snapshot state diff)
+    /// The daemon confirmed this link connected and it is still joined
+    /// (DHCP renewing counts). Loop thread only.
+    bool was_connected_ = false;
+    /// The last diff's snapshot was in a connected state. Loop thread only.
+    bool last_connected_state_ = false;
     /// The link the last diff saw, so a change no CONNECTED/DISCONNECTED edge
     /// announces (DHCP pending, an address arriving) still wakes the screens.
     /// Loop thread only.
