@@ -697,7 +697,11 @@ static esp_err_t esp_websocket_client_create_transport(esp_websocket_client_hand
         ESP_WS_CLIENT_ERR_OK_CHECK(TAG, set_websocket_transport_optional_settings(client, WS_OVER_TLS_SCHEME), return ESP_FAIL;)
 #endif /* HELIX_WS_TLS */
     } else {
+#if HELIX_WS_TLS
         ESP_LOGE(TAG, "Not support this websocket scheme %s, only support %s and %s", client->config->scheme, WS_OVER_TCP_SCHEME, WS_OVER_TLS_SCHEME);
+#else
+        ESP_LOGE(TAG, "Not support this websocket scheme %s, only support %s", client->config->scheme, WS_OVER_TCP_SCHEME);
+#endif
         return ESP_FAIL;
     }
     return ESP_OK;
