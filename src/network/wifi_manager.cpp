@@ -41,6 +41,7 @@
 #include <cstring>
 #include <dirent.h>
 #include <sys/stat.h>
+#include <utility>
 
 using namespace helix;
 
@@ -70,6 +71,59 @@ std::string WiFiManager::sys_root_ = "/sys";
 
 // Constructor / Destructor
 
+namespace {
+
+// The installed factory, and the lock that serializes reading and replacing
+// it. A manager asks in its constructor and at the fallback swap, on the
+// thread that builds it, and a test installs one for the scope of a case; the
+// lock is for a manager built on another thread while one is being replaced.
+std::mutex& backend_factory_mutex() {
+    static std::mutex mutex;
+    return mutex;
+}
+
+WiFiManager::BackendFactory& backend_factory_slot() {
+    static WiFiManager::BackendFactory factory;
+    return factory;
+}
+
+} // namespace
+
+WiFiManager::BackendFactory WiFiManager::set_backend_factory(BackendFactory factory) {
+    std::lock_guard<std::mutex> lock(backend_factory_mutex());
+    return std::exchange(backend_factory_slot(), std::move(factory));
+}
+
+WiFiManager::ScopedBackendFactory::ScopedBackendFactory(BackendFactory factory)
+    : previous_(set_backend_factory(std::move(factory))) {}
+
+WiFiManager::ScopedBackendFactory::~ScopedBackendFactory() {
+    set_backend_factory(std::move(previous_));
+}
+
+std::unique_ptr<WifiBackend> WiFiManager::make_backend(bool silent, bool fallback) {
+    BackendFactory factory;
+    {
+        std::lock_guard<std::mutex> lock(backend_factory_mutex());
+        factory = backend_factory_slot();
+    }
+    if (factory) {
+        if (std::unique_ptr<WifiBackend> backend = factory(*this, silent, fallback)) {
+            return backend;
+        }
+    }
+    if (!fallback) {
+        return WifiBackend::create(silent);
+    }
+    // The fallback exists on the Linux desktop path alone; swap_to_wpa_supplicant
+    // is compiled under the same guard.
+#if !defined(__APPLE__) && !defined(__ANDROID__) && !defined(ESP_PLATFORM)
+    return std::make_unique<WifiBackendWpaSupplicant>();
+#else
+    return nullptr;
+#endif
+}
+
 WiFiManager::WiFiManager(bool silent) : scan_timer_(nullptr), scan_pending_(false) {
     spdlog::debug("[WiFiManager] Initializing with backend system{}",
                   silent ? " (silent mode)" : "");
@@ -78,7 +132,7 @@ WiFiManager::WiFiManager(bool silent) : scan_timer_(nullptr), scan_pending_(fals
     // backend is NOT yet initialized. We register our event handlers first,
     // then kick off the deferred init via start_async() so we never miss a
     // READY / INIT_FAILED event.
-    backend_ = WifiBackend::create(silent);
+    backend_ = make_backend(silent, /*fallback=*/false);
     if (!backend_) {
         if (!silent) {
             NOTIFY_ERROR_MODAL(
@@ -332,7 +386,7 @@ void WiFiManager::swap_to_wpa_supplicant(bool silent) {
     // its one exception (stop) are stated on WifiBackend::trigger_scan.
     scan_scheduler_.on_scan_failed();
     backend_.reset();
-    backend_ = std::make_unique<WifiBackendWpaSupplicant>();
+    backend_ = make_backend(silent, /*fallback=*/true);
     backend_->set_silent(silent);
     {
         // The strikes belong to the backend that failed; the new one starts

@@ -6,13 +6,13 @@
 // not be asked twice for a scan it is already running.
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/wifi_fallback_recorder.h"
 #include "../test_helpers/wifi_manager_test_access.h"
 #include "../ui_test_utils.h"
 #include "async_lifetime_guard.h"
 #include "core/http_executor.h"
 #include "core/update_queue.h"
 #include "wifi_backend_mock.h"
-#include "wifi_backend_wpa_supplicant.h"
 #include "wifi_control_breaker.h"
 #include "wifi_manager.h"
 
@@ -586,11 +586,15 @@ TEST_CASE_METHOD(ControlLaneFixture, "calls after the lane has closed are not ru
     }
 }
 
-// The wpa_supplicant backend is Linux-only (wifi_backend_wpa_supplicant.h).
-#ifndef __APPLE__
+// The fallback exists on the Linux desktop path alone; wifi_manager.cpp compiles
+// the swap out elsewhere, under the same guard.
+#if !defined(__APPLE__) && !defined(__ANDROID__) && !defined(ESP_PLATFORM)
 TEST_CASE_METHOD(ControlLaneFixture,
                  "the wpa_supplicant fallback does not hold the UI thread for the lane",
                  "[wifi][wifi_control_lane]") {
+    // The manager was given its first backend, so the factory is asked for the
+    // fallback alone; the recorder counts those asks and what they handed.
+    helix::test::FallbackRecorder recorder;
     backend->stall();
     wm->start_scan([](const std::vector<WiFiNetwork>&) {});
     REQUIRE(wait_until([&] { return backend->triggers() == 1; }));
@@ -616,16 +620,12 @@ TEST_CASE_METHOD(ControlLaneFixture,
         worst = std::max(worst, std::chrono::steady_clock::now() - t0);
     }
     CHECK(worst < kNeverWaited);
-    REQUIRE(dynamic_cast<WifiBackendWpaSupplicant*>(WiFiManagerTestAccess::backend(*wm)) ==
-            nullptr);
+    REQUIRE(recorder.asks() == 0);
 
     // The swap happens once the call in progress returns; what was queued for
     // the failed backend is answered, not sent.
     backend->release();
-    REQUIRE(wait_until([&] {
-        return dynamic_cast<WifiBackendWpaSupplicant*>(WiFiManagerTestAccess::backend(*wm)) !=
-               nullptr;
-    }));
+    REQUIRE(wait_until([&] { return recorder.starts() > 0; }));
     backend = nullptr; // freed by the swap
     REQUIRE(wait_until([&] { return forgot.has_value(); }));
     CHECK_FALSE(*forgot);
@@ -732,10 +732,12 @@ TEST_CASE_METHOD(ControlLaneFixture,
     CHECK(cached.ssid.empty());
 }
 
-// The wpa_supplicant backend is Linux-only (wifi_backend_wpa_supplicant.h).
-#ifndef __APPLE__
+// The fallback exists on the Linux desktop path alone; wifi_manager.cpp compiles
+// the swap out elsewhere, under the same guard.
+#if !defined(__APPLE__) && !defined(__ANDROID__) && !defined(ESP_PLATFORM)
 TEST_CASE_METHOD(ControlLaneFixture, "the wpa_supplicant fallback starts with the breaker closed",
                  "[wifi][wifi_control_lane][wifi_breaker]") {
+    helix::test::FallbackRecorder recorder;
     WiFiManagerTestAccess::set_breaker_config(*wm, {50, 3, 400, 2000});
     backend->set_status_delay_ms(80);
     for (int i = 0; i < 3; ++i) {
@@ -745,10 +747,7 @@ TEST_CASE_METHOD(ControlLaneFixture, "the wpa_supplicant fallback starts with th
     backend->set_status_delay_ms(0);
 
     WiFiManagerTestAccess::fire_init_failed(*wm, /*silent=*/true, "init failed");
-    REQUIRE(wait_until([&] {
-        return dynamic_cast<WifiBackendWpaSupplicant*>(WiFiManagerTestAccess::backend(*wm)) !=
-               nullptr;
-    }));
+    REQUIRE(wait_until([&] { return recorder.starts() > 0; }));
     backend = nullptr; // freed by the swap
     CHECK_FALSE(WiFiManagerTestAccess::breaker_open(*wm));
 }

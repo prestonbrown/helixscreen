@@ -52,8 +52,9 @@ void register_network_widget() {
 
 using namespace helix;
 
-NetworkWidget::NetworkWidget()
-    : TiledPanelWidget("network", TileSizing::Content{"", "", "Network", false}) {}
+NetworkWidget::NetworkWidget(std::shared_ptr<WiFiManager> wifi_manager)
+    : TiledPanelWidget("network", TileSizing::Content{"", "", "Network", false}),
+      injected_wifi_manager_(std::move(wifi_manager)) {}
 
 NetworkWidget::~NetworkWidget() {
     detach();
@@ -67,8 +68,8 @@ void NetworkWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
     // Use module-owned subjects (initialized via network_widget_init_subjects)
     network_icon_state_ = &s_network_icon_state;
 
-    // Get WiFiManager for connection and signal status reads
-    wifi_manager_ = get_wifi_manager();
+    // The manager the tile was given, or, at every attach, the global one.
+    wifi_manager_ = injected_wifi_manager_ ? injected_wifi_manager_ : get_wifi_manager();
 
     install_delete_hook(widget_obj_);
 

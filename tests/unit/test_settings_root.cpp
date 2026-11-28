@@ -6,13 +6,10 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/application_test_access.h"
 #include "../test_helpers/config_dir_guard.h"
-#include "../test_helpers/ethernet_manager_test_access.h"
 #include "../test_helpers/plugin_host_test_support.h"
 #include "../test_helpers/scoped_env.h"
 #include "../test_helpers/scoped_runtime_config.h"
-#include "../test_helpers/settings_panel_test_access.h"
 #include "../test_helpers/widget_in_tree.h"
-#include "../test_helpers/wifi_manager_test_access.h"
 #include "../test_helpers/xml_stand_in_subject.h"
 #include "app_globals.h"
 #include "config.h"
@@ -20,6 +17,7 @@
 #include "core/update_queue.h"
 #include "display_settings_manager.h"
 #include "ethernet_backend_mock.h"
+#include "ethernet_manager.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "platform_info.h"
 #include "plugins_overlay.h"
@@ -41,20 +39,36 @@
 
 namespace {
 struct RootFixture : LVGLUITestFixture {
-    // Declared first so it is torn down LAST (reverse declaration order):
-    // refresh_status_lines() reads get_wifi_manager() (a process-lifetime
-    // singleton) and constructs a member EthernetManager, and without
-    // test_mode both pick real platform backends — WifiBackend::create()'s
-    // start_async() hands the singleton a worker thread with no join site
-    // here (prestonbrown/helixscreen#1531). Forcing the mock backends keeps
-    // every case in this file hermetic and gives EthernetBackendMock's
-    // connected=true a deterministic "Ethernet" status to assert against.
+    // Declared first so it is torn down LAST: the WiFiManager and the mocks below
+    // go while the runtime config still says test mode. Without it a manager built
+    // in these cases picks a real platform backend, and WifiBackend::create()'s
+    // start_async() hands it a worker thread with no join site here
+    // (prestonbrown/helixscreen#1531).
     ScopedRuntimeConfig scoped_config_;
+    // The root reads each link through what the fixture hands it: a
+    // WiFiManager around a mock the fixture holds, and an EthernetManager its
+    // factory builds around another. Both are fresh for every case, so none
+    // sees the link state another left.
+    std::shared_ptr<EthernetBackendMock> ethernet_mock_;
+    SettingsPanel::EthernetManagerFactory saved_ethernet_factory_;
+    WifiBackendMock* wifi_mock_ = nullptr;
+    std::shared_ptr<helix::WiFiManager> wifi_manager_;
     lv_obj_t* root_ = nullptr;
     RootFixture() {
         get_runtime_config()->test_mode = true;
         get_runtime_config()->use_real_wifi = false;
         get_runtime_config()->use_real_ethernet = false;
+
+        ethernet_mock_ = std::make_shared<EthernetBackendMock>();
+        saved_ethernet_factory_ = get_global_settings_panel().set_ethernet_manager_factory(
+            [mock = ethernet_mock_] { return std::make_unique<EthernetManager>(mock); });
+        auto wifi_backend = std::make_unique<WifiBackendMock>();
+        wifi_backend->set_silent(true);
+        wifi_mock_ = wifi_backend.get();
+        wifi_manager_ =
+            std::make_shared<helix::WiFiManager>(std::move(wifi_backend), /*silent=*/true);
+        wifi_manager_->init_self_reference(wifi_manager_);
+        get_global_settings_panel().set_wifi_manager(wifi_manager_);
 
         // Nothing in this fixture runs PrinterCapabilitiesState::init_subjects(),
         // so printer_has_speaker is otherwise absent and the Sound row's gate
@@ -72,6 +86,15 @@ struct RootFixture : LVGLUITestFixture {
         helix::ui::UpdateQueue::instance().drain();
         get_global_settings_panel().deinit_subjects();
         helix::ui::UpdateQueue::instance().drain();
+
+        // The root goes back to the global WiFiManager and to building its own
+        // EthernetManager; nothing of this case's stays with it.
+        get_global_settings_panel().set_wifi_manager(nullptr);
+        get_global_settings_panel().set_ethernet_manager_factory(
+            std::move(saved_ethernet_factory_));
+        // Never leaves an HttpExecutor worker parked in a held status read.
+        wifi_mock_->release_held_status();
+        wifi_manager_.reset();
     }
     lv_obj_t* find(const char* n) const {
         return lv_obj_find_by_name(root_, n);
@@ -345,45 +368,17 @@ TEST_CASE_METHOD(RootFixture, "settings root: tapping Printer opens the Printer 
 
 namespace {
 
-struct LinkMocks {
-    EthernetBackendMock* eth;
-    WifiBackendMock* wifi;
-};
-
-/// Settles a first refresh (ethernet_manager_ is created lazily) and returns
-/// both mocks, with Ethernet down so the row reports the Wi-Fi state.
-LinkMocks settle_with_ethernet_down(RootFixture& f) {
-    auto wifi_mgr = helix::get_wifi_manager();
-    auto* wifi = dynamic_cast<WifiBackendMock*>(helix::WiFiManagerTestAccess::backend(*wifi_mgr));
-    REQUIRE(wifi != nullptr);
-    wifi->clear_status_callers();
+/// Settles a first refresh, then takes Ethernet down, so the row reports the
+/// Wi-Fi state from the next refresh on.
+void settle_with_ethernet_down(RootFixture& f) {
+    f.wifi_mock_->clear_status_callers();
     get_global_settings_panel().refresh_status_lines();
     REQUIRE(f.wait_until([&]() {
         return status_text(f.root_, "row_connection") == "Ethernet" &&
-               !wifi->status_callers().empty();
+               !f.wifi_mock_->status_callers().empty();
     }));
-
-    auto* eth_mgr = SettingsPanelTestAccess::ethernet_manager(get_global_settings_panel());
-    REQUIRE(eth_mgr != nullptr);
-    auto* eth = dynamic_cast<EthernetBackendMock*>(EthernetManagerTestAccess::backend(*eth_mgr));
-    REQUIRE(eth != nullptr);
-    eth->set_connected_state(false);
-    return {eth, wifi};
+    f.ethernet_mock_->set_connected_state(false);
 }
-
-/// Restores the shared mock state for later tests in this process, and never
-/// leaves an HttpExecutor worker parked in a held status read.
-struct RestoreLinks {
-    RootFixture& f;
-    LinkMocks m;
-    ~RestoreLinks() {
-        m.wifi->release_held_status();
-        m.eth->set_connected_state(true);
-        m.wifi->set_connected_state(false);
-        get_global_settings_panel().refresh_status_lines();
-        f.wait_until([&]() { return status_text(f.root_, "row_connection") == "Ethernet"; });
-    }
-};
 
 } // namespace
 
@@ -391,15 +386,14 @@ TEST_CASE_METHOD(RootFixture, "settings root: the Wi-Fi status is read off the U
                  "[settings][settings_root]") {
     // On wpa_supplicant a status read is a control-socket round trip that can
     // wait 10s, so the panel's own thread must never make one.
-    const LinkMocks m = settle_with_ethernet_down(*this);
-    RestoreLinks restore{*this, m};
-    m.wifi->set_connected_state(true, "TestSSID", "192.168.1.100", 75);
-    m.wifi->clear_status_callers();
+    settle_with_ethernet_down(*this);
+    wifi_mock_->set_connected_state(true, "TestSSID", "192.168.1.100", 75);
+    wifi_mock_->clear_status_callers();
 
     get_global_settings_panel().refresh_status_lines();
     REQUIRE(wait_until([&]() { return status_text(root_, "row_connection") == "Wi-Fi TestSSID"; }));
 
-    const auto callers = m.wifi->status_callers();
+    const auto callers = wifi_mock_->status_callers();
     REQUIRE_FALSE(callers.empty());
     for (const auto& id : callers) {
         CHECK(id != std::this_thread::get_id());
@@ -408,8 +402,7 @@ TEST_CASE_METHOD(RootFixture, "settings root: the Wi-Fi status is read off the U
 
 TEST_CASE_METHOD(RootFixture, "settings root: a superseded refresh's Wi-Fi probe is dropped",
                  "[settings][settings_root]") {
-    const LinkMocks m = settle_with_ethernet_down(*this);
-    RestoreLinks restore{*this, m};
+    settle_with_ethernet_down(*this);
 
     // Every value the row takes, so a stale answer that is overwritten a
     // moment later still shows up.
@@ -425,15 +418,15 @@ TEST_CASE_METHOD(RootFixture, "settings root: a superseded refresh's Wi-Fi probe
         &shown);
 
     // The first refresh's read answers "Stale", then parks until released.
-    m.wifi->set_connected_state(true, "Stale", "192.168.1.100", 75);
-    m.wifi->clear_status_callers();
-    m.wifi->hold_next_status();
+    wifi_mock_->set_connected_state(true, "Stale", "192.168.1.100", 75);
+    wifi_mock_->clear_status_callers();
+    wifi_mock_->hold_next_status();
     get_global_settings_panel().refresh_status_lines();
-    REQUIRE(wait_until([&]() { return !m.wifi->status_callers().empty(); }));
+    REQUIRE(wait_until([&]() { return !wifi_mock_->status_callers().empty(); }));
 
-    m.wifi->set_connected_state(true, "Fresh", "192.168.1.100", 75);
+    wifi_mock_->set_connected_state(true, "Fresh", "192.168.1.100", 75);
     get_global_settings_panel().refresh_status_lines();
-    m.wifi->release_held_status();
+    wifi_mock_->release_held_status();
     REQUIRE(wait_until([&]() { return status_text(root_, "row_connection") == "Wi-Fi Fresh"; }));
     process_lvgl(50);
 
@@ -456,8 +449,16 @@ TEST_CASE_METHOD(RootFixture, "settings root: Android shows the printer host as 
     config->set<std::string>(host_key, "192.168.1.42");
     config->set<int>(port_key, 7125);
 
-    EthernetManager* before =
-        SettingsPanelTestAccess::ethernet_manager(get_global_settings_panel());
+    // The root builds its EthernetManager through the factory it is given.
+    // Installing one drops any manager the root holds, so the count starts at
+    // zero whatever an earlier case left. The root keeps the factory until
+    // this fixture puts its own back, so it shares the count and the mock by
+    // value and borrows nothing of this case.
+    const auto built = std::make_shared<int>(0);
+    get_global_settings_panel().set_ethernet_manager_factory([built, mock = ethernet_mock_] {
+        ++*built;
+        return std::make_unique<EthernetManager>(mock);
+    });
 
     helix::set_platform_override(1); // force Android
     get_global_settings_panel().refresh_status_lines();
@@ -465,16 +466,19 @@ TEST_CASE_METHOD(RootFixture, "settings root: Android shows the printer host as 
 
     CHECK(status_text(root_, "row_connection") == "192.168.1.42:7125");
 
-    // The Android branch must not construct a new EthernetManager (it would
-    // otherwise log an error creating a backend the platform has no use for).
-    EthernetManager* after = SettingsPanelTestAccess::ethernet_manager(get_global_settings_panel());
-    CHECK(before == after);
+    // The Android row builds no EthernetManager: the platform has no backend
+    // for it, so building one only logs an error.
+    CHECK(*built == 0);
 
     // No async probe was issued either: give any stray one a moment to land,
     // then confirm the status still reads the host rather than having been
     // overwritten by a Wi-Fi/Ethernet result.
     process_lvgl(50);
     CHECK(status_text(root_, "row_connection") == "192.168.1.42:7125");
+
+    // The desktop row does build one, so the zero above is the Android row's own.
+    get_global_settings_panel().refresh_status_lines();
+    CHECK(*built == 1);
 
     config->set<std::string>(host_key, saved_host);
     config->set<int>(port_key, saved_port);
