@@ -6,6 +6,7 @@
 #include "../../src/mock/moonraker_client_mock_internal.h"
 #include "../lvgl_test_fixture.h"
 #include "ams_backend.h"
+#include "ams_dryer.h"
 #include "ams_types.h"
 #include "happy_hare_status_parse.h"
 #include "mock_persona.h"
@@ -89,11 +90,11 @@ TEST_CASE("mock_hardware_backend: migrated modes run production, the screenshot 
           "topologies stay on the mock backend",
           "[ams][mock]") {
     for (const char* mode :
-         {"toolchanger", "tool_changer", "tc",          "afc",      "box_turtle",
-          "boxturtle",   "ifs",          "ad5x",        "ad5x_ifs", "snapmaker",
-          "snapswap",    "u1",           "medusahc",    "indx",     "cfs",
-          "happy_hare",  "hh",           "quattro_box", "afc_bmcu", "ercf",
-          "tradrack",    "kms",          "hh_qidi",     "hh_vivid", "hh_other"}) {
+         {"toolchanger", "tool_changer", "tc",       "afc",        "box_turtle", "boxturtle",
+          "ifs",         "ad5x",         "ad5x_ifs", "snapmaker",  "snapswap",   "u1",
+          "medusahc",    "indx",         "cfs",      "happy_hare", "hh",         "quattro_box",
+          "afc_bmcu",    "ercf",         "tradrack", "kms",        "hh_qidi",    "hh_vivid",
+          "hh_other",    "ace"}) {
         CAPTURE(mode);
         CHECK(helix::mock::mock_hardware_backend(mode, nullptr) != nullptr);
     }
@@ -616,4 +617,69 @@ TEST_CASE_METHOD(ProductionOverMock,
     settle(2500);
     CHECK(mock->afc_boxturtle_status_json()["AFC"]["current_load"] == "lane3");
     CHECK(backend->get_system_info().current_slot == 2);
+}
+
+namespace {
+/// HELIX_MOCK_AMS=ace: the ACEPRO driver on one ACE Pro.
+struct AceMock : MockHardware {
+    AceMock() : MockHardware("ace") {}
+};
+} // namespace
+
+TEST_CASE_METHOD(AceMock, "ACE mock: discovery claims ACE from the ACEPRO driver's objects",
+                 "[ams][mock][ace]") {
+    const helix::PrinterDiscovery hw = mock->hardware();
+    CHECK(hw.mmu_type() == helix::AmsType::ACE);
+    const auto& names = hw.ace_object_names();
+    CHECK(std::find(names.begin(), names.end(), "ace") != names.end());
+    CHECK(std::find(names.begin(), names.end(), "ace_instance_0") != names.end());
+
+    const json status = mock->ace_status_json();
+    CHECK_FALSE(status.contains("mmu"));
+    // The manager carries the seat and no slots; the unit carries an ACE Pro's four.
+    CHECK_FALSE(status["ace"].contains("slots"));
+    CHECK(status["ace"]["current_index"] == 0);
+    CHECK(status["ace_state"] == status["ace"]);
+    const json& unit = status["ace_instance_0"];
+    REQUIRE(unit["slots"].size() == 4);
+    CHECK(unit["protocol"] == "ace1_json");
+    CHECK(unit["slots"][3]["status"] == "empty");
+}
+
+TEST_CASE_METHOD(ProductionOverMock,
+                 "ACE mode: the production backend reads one ACE Pro and swaps over mock frames",
+                 "[ams][mock][ace][real_backend]") {
+    helix::ScopedEnv ams{"HELIX_MOCK_AMS", "ace"};
+    helix::ScopedEnv printer{"HELIX_MOCK_PRINTER", nullptr};
+    build(helix::AmsType::ACE);
+    settle(500);
+
+    helix::AmsSystemInfo info = backend->get_system_info();
+    REQUIRE(info.units.size() == 1);
+    CHECK(info.units[0].slot_count == 4);
+    CHECK(info.current_slot == 0);
+    CHECK(info.filament_loaded);
+    CHECK(backend->get_slot_info(0).status == helix::SlotStatus::LOADED);
+    CHECK(backend->get_slot_info(0).material == "PLA");
+    CHECK(backend->get_slot_info(3).status == helix::SlotStatus::EMPTY);
+
+    REQUIRE(backend->load_filament(2).success());
+    settle(6000);
+    info = backend->get_system_info();
+    CHECK(info.current_slot == 2);
+    CHECK(info.action == helix::AmsAction::IDLE);
+    CHECK(mock->ace_status_json()["ace"]["current_index"] == 2);
+
+    REQUIRE(backend->unload_filament(-1).success());
+    settle(6000);
+    CHECK(backend->get_system_info().current_slot == -1);
+    CHECK(mock->ace_status_json()["ace"]["current_index"] == -1);
+
+    auto* dryer = backend->as<helix::IDryer>();
+    REQUIRE(dryer != nullptr);
+    CHECK_FALSE(dryer->get_dryer_info(0).active);
+    REQUIRE(dryer->start_drying(55.0f, 240, -1, 0).success());
+    settle(500);
+    CHECK(dryer->get_dryer_info(0).active);
+    CHECK(dryer->get_dryer_info(0).target_temp_c == Catch::Approx(55.0f));
 }

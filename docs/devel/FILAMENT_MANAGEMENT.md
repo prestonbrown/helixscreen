@@ -3932,7 +3932,7 @@ Most `HELIX_MOCK_AMS` modes are mock HARDWARE: `MoonrakerClientMock` publishes t
 controller does and answers the G-code its backend sends, so `--test` runs the production backend
 (`helix::mock::mock_hardware_backend()` in `include/mock_persona.h` is the one list). `AmsBackendMock`
 remains for the fictional screenshot topologies (`mixed`, `multi`, `torture`, `stealth`,
-`afc_direct`, `vivid`, `htlf_toolchanger`), the `ace` identity, the default Happy Hare when a
+`afc_direct`, `vivid`, `htlf_toolchanger`), the default Happy Hare when a
 scenario knob only it serves is set, and as a seedable backend for unit tests.
 
 ### Activation

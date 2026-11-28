@@ -820,12 +820,6 @@ create_mock_with_features(int gate_count, IMoonrakerClient* mock_client = nullpt
         spdlog::info("[AMS Backend] Mock environment mode: {}", env_mode);
     }
 
-    // Applied after every other mock option, each of which can rebuild the unit.
-    if (ams_type == "ace") {
-        mock->set_ace_identity();
-        spdlog::info("[AMS Backend] Mock ACE identity enabled");
-    }
-
     // HELIX_MOCK_AMS_FILL=<pct>,<pct>,...: each lane's remaining weight as a share of its spool;
     // "empty" clears that lane to a bare bay, "ghost" takes its spool out and keeps its name.
     if (const char* fill_env = std::getenv("HELIX_MOCK_AMS_FILL")) {
