@@ -384,6 +384,11 @@ test that wants scripted systemctl behaviour still calls `mock_command*` (its la
 to the same PATH slot wins); `HELIX_TEST_REAL_SYSTEMCTL=1` disables the shadow for
 debugging the helpers themselves.
 
+The tests in a file share that file's state and run one at a time. A run of bats by hand with
+`-j` passes `--no-parallelize-within-files`, as `make test-shell` does: without it bats runs a
+file's tests together, and `setup_suite.bash` refuses the run by name before any test starts
+(`test_bats_parallel_guard.bats`).
+
 ---
 
 ## Test isolation

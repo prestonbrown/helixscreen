@@ -182,6 +182,7 @@ tests/shell/test_resource_advisor.bats	scripts/helix-claim scripts/lib/build_hos
 tests/shell/test_responsive_token_scope_gate.bats	scripts/check_xml_rules.py scripts/path_scope.py scripts/source_strip.py scripts/staged_content.py src/ui/theme/theme_token_scan.cpp
 tests/shell/test_runtime_file_lists.bats	android/app/build.gradle config/ mk/cross.mk scripts/lib/installer/platform.sh src/application/android_asset_extractor.cpp
 tests/shell/test_sandbox_gate.bats	Makefile lib/lvgl scripts/code_lint.sh
+tests/shell/test_bats_parallel_guard.bats	tests/shell/setup_suite.bash tests/shell/fixtures/parallel-guard/ tests/shell/helpers.bash
 tests/shell/test_screensaver_perf_names.bats	include/screensaver_registry.h scripts/screensaver-perf/
 tests/shell/test_screenshot_printer_ids.bats	include/mock_persona.h scripts/screenshot.sh
 tests/shell/test_section_return_gate.bats	scripts/check_source_rules.py scripts/code_lint.sh scripts/source_strip.py
