@@ -35,7 +35,7 @@ idf_component_register(
     SRCS esp_moonraker_client.cpp esp_http_lane.cpp esp_rest_api.cpp coverage_assert.cpp
          shim/platform_stubs.cpp ${REPO_SRCS}
     INCLUDE_DIRS "."
-    REQUIRES esp_websocket_client esp_http_client esp_timer esp_event
+    REQUIRES esp_websocket_client esp_http_client plain_tcp_transport esp_timer esp_event
     PRIV_REQUIRES pthread)
 
 # Repo headers + shim aliases are PRIVATE: only helixnet's own TUs compile
