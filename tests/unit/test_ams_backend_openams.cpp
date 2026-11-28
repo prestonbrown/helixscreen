@@ -10,7 +10,6 @@
 
 #include "../helix_test_fixture.h"
 #include "../test_helpers/ams_backend_openams_fixtures.h"
-#include "../test_helpers/filament_slot_override_store_test_access.h"
 #include "../test_helpers/mock_printer.h"
 #include "ams_backend_openams.h"
 #include "ams_error.h"

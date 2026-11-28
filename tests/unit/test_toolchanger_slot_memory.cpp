@@ -103,12 +103,11 @@ class SlotMemoryHelper : public helix::AmsBackendToolChanger {
 
 /// Redirects the local override cache for the test's lifetime.
 ///
-/// NOT the same as TmpCacheDir in test_filament_slot_override_store.cpp: that
-/// one pairs with FilamentSlotOverrideStoreTestAccess::set_cache_directory(),
-/// which needs the store object. Here the store lives inside the backend and is
-/// built by additional_start_checks(), so the only reachable lever is the
-/// HELIX_CONFIG_DIR env var that get_user_config_dir() reads. Without this the
-/// store's cache write lands in the developer's real ~/.helixscreen.
+/// The store lives inside the backend and is built by
+/// additional_start_checks(), so the case holds no store to redirect, and the
+/// reachable lever is the HELIX_CONFIG_DIR env var that get_user_config_dir()
+/// reads. Without this the store's cache write lands in the developer's real
+/// ~/.helixscreen.
 struct ScopedCacheDir {
     std::filesystem::path path;
     std::string previous;

@@ -10,7 +10,6 @@
 
 #include "../helix_test_fixture.h"
 #include "../test_helpers/backend_user_edit.h"
-#include "../test_helpers/filament_slot_override_store_test_access.h"
 #include "../test_helpers/mock_printer.h"
 #include "../test_helpers/printer_state_test_access.h"
 #include "../test_helpers/scoped_env.h"

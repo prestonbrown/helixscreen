@@ -563,9 +563,8 @@ Tests live in `tests/unit/test_filament_slot_override_store.cpp`,
 the per-backend `test_ams_backend_*.cpp` files.
 
 - **Friend-class test access**: `Ad5xIfsTestAccess`, `SnapmakerTestAccess`,
-  `AceTestAccess`, `CfsTestAccess`, `ToolChangerTestAccess` and
-  `FilamentSlotOverrideStoreTestAccess` reach private hooks (`call_on_started`,
-  `refresh_lane_records`) without a live Moonraker. Their `call_on_started` drains
+  `AceTestAccess`, `CfsTestAccess` and `ToolChangerTestAccess` reach private
+  hooks (`call_on_started`, `refresh_lane_records`) without a live Moonraker. Their `call_on_started` drains
   `UpdateQueue`, so the first read has landed when it returns.
 - **Mock hooks for the database** on `MoonrakerClientMock`: `mock_db_set`,
   `mock_db_get`, and the generic `fail_next`, `defer_next` + `fire_deferred` /

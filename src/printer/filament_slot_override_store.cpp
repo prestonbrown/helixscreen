@@ -478,9 +478,10 @@ stage_weight_override(std::unordered_map<int, FilamentSlotOverride>& overrides, 
 }
 
 FilamentSlotOverrideStore::FilamentSlotOverrideStore(IMoonrakerAPI* api, std::string backend_id,
-                                                     LaneKeyStyle key_style, std::string ns)
+                                                     LaneKeyStyle key_style, std::string ns,
+                                                     std::chrono::milliseconds load_timeout)
     : api_(api), backend_id_(std::move(backend_id)), key_style_(key_style),
-      namespace_(std::move(ns)) {}
+      namespace_(std::move(ns)), load_timeout_(load_timeout) {}
 
 void FilamentSlotOverrideStore::reload_async(ReloadCallback cb,
                                              helix::SharedCallback<void()> on_failure) {

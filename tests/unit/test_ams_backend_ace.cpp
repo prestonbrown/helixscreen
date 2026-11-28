@@ -4,7 +4,6 @@
 #include "ui_ams_detail.h"
 #include "ui_test_utils.h"
 
-#include "../test_helpers/filament_slot_override_store_test_access.h"
 #include "../test_helpers/mock_printer.h"
 #include "../test_helpers/toast_log.h"
 #include "../test_helpers/update_queue_test_access.h"
