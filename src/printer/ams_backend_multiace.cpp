@@ -224,7 +224,7 @@ void AmsBackendMultiAce::rebuild_units_locked() {
             const multiace::Unit& u = units_[pos];
             AmsUnit unit;
             unit.unit_index = static_cast<int>(pos) + 1;
-            unit.name = fmt::format("ACE {}", u.idx + 1);
+            unit.name = multiace::unit_display_name(u);
             unit.display_name = unit.name;
             unit.slot_count = multiace::kBaysPerUnit;
             unit.first_slot_global_index = multiace::bay_global(u.idx, 0);

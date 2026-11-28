@@ -35,10 +35,16 @@ that carries `mode`, the per-head flags, `head_source` or `aces`.
 | Global slot | Meaning | Unit |
 |---|---|---|
 | 0..3 | U1 head h, exactly as the U1 backend has it | unit 0, PARALLEL |
-| `4 + 4k + s` | ACE unit k (`aces[k].idx`), bay s | unit k+1, "ACE k+1" |
+| `4 + 4k + s` | ACE unit k (`aces[k].idx`), bay s | one unit per place, named by `multiace::unit_display_name` |
 
 `multiace::bay_global()` / `multiace::bay_of()` (`include/multiace_status.h`) are the only
-translation. Every inherited per-head array is bounded to the four heads, so bay indices
+translation.
+
+From multiACE 1.30b `aces[]` is a unit table with one entry per place (index = place). A place
+the user emptied comes with `unit_present` false and no `unit_key`; the parser drops it, so it
+shows no unit. An assigned unit that is unplugged keeps its key and shows as a disconnected
+unit. A unit is named by its `unit_name` when the user set one, else by family and place:
+"CFS n" for a `cfs` unit, "ACE n" for every other `kind` (`protocol` on older engines). Every inherited per-head array is bounded to the four heads, so bay indices
 never reach the U1 logic.
 
 Which heads an ACE feeds (`multiace::head_feed`, mirroring multiACE's `head_uses_ace`): a
