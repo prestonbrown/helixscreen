@@ -7,6 +7,7 @@
 #include "core/text_io.h"
 #include "json_utils.h"
 #include "lvgl.h"
+#include "sort_small.h"
 
 #include <spdlog/spdlog.h>
 
@@ -536,10 +537,10 @@ bool PrintStartProfile::parse_json(const json& j, const std::string& source_path
                 json_util::read_field<std::string>(entry_json, "message").value_or(e.message);
             silent_progression_.push_back(std::move(e));
         }
-        std::sort(silent_progression_.begin(), silent_progression_.end(),
-                  [](const SilentPhaseEntry& a, const SilentPhaseEntry& b) {
-                      return a.after_temps_ready_seconds < b.after_temps_ready_seconds;
-                  });
+        helix::sort_small(silent_progression_.begin(), silent_progression_.end(),
+                          [](const SilentPhaseEntry& a, const SilentPhaseEntry& b) {
+                              return a.after_temps_ready_seconds < b.after_temps_ready_seconds;
+                          });
     }
 
     spdlog::debug("[PrintStartProfile] Parsed '{}': {} signal_formats, {} response_patterns, "

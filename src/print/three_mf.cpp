@@ -5,6 +5,7 @@
 
 #include "core/gcode_filename.h"
 #include "core/text_io.h"
+#include "sort_small.h"
 
 #include <algorithm>
 #include <cctype>
@@ -196,8 +197,9 @@ std::vector<ThreeMfPlate> sliced_plates(const std::vector<zip::ZipEntry>& entrie
         }
         add_plate(n).gcode = &e;
     }
-    std::sort(plates.begin(), plates.end(),
-              [](const ThreeMfPlate& a, const ThreeMfPlate& b) { return a.index < b.index; });
+    helix::sort_small(
+        plates.begin(), plates.end(),
+        [](const ThreeMfPlate& a, const ThreeMfPlate& b) { return a.index < b.index; });
 
     for (const auto& e : entries) {
         int n = 0;
