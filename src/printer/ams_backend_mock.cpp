@@ -659,7 +659,9 @@ void AmsBackendMock::on_simulated_gcode_tool_changed(int tool_index, uint32_t sl
                 // Unmapped: show the slicer's intended color for this tool by
                 // temporarily overriding current_slot's color. Without this,
                 // the swatch falls back to whatever current_slot was last
-                // (often slot 0 = PLA) and looks wrong (#959).
+                // (often slot 0 = PLA) and looks wrong (the "midnight blue"
+                // bug). #959 tracks the real fix; this patches the current
+                // slot's color meanwhile, and AmsState picks it up.
                 int cs = system_info_.current_slot;
                 if (cs >= 0 && slots_.is_valid_index(cs)) {
                     auto* entry = slots_.get_mut(cs);

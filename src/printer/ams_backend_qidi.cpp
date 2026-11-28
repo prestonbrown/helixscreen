@@ -41,8 +41,8 @@
 
 // Backend for the QIDI Box filament changer. Read-path mirrors
 // save_variables onto AmsSystemInfo; write-path (load/unload/change_tool)
-// is always on and field-validated only (protocol reference: issue #954;
-// hardware validation still gated on Sib6019).
+// is always enabled but not yet validated on real hardware (#1030; protocol
+// reference #954; hardware validation still gated on Sib6019).
 
 namespace helix {
 

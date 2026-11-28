@@ -5746,7 +5746,7 @@ bool AmsBackendAd5xIfs::derive_head_loaded_from_summary_locked(const ZColorSilen
     if (result.extruder_slot.has_value()) {
         // "Extruder: N" — positive, authoritative evidence of filament at the
         // extruder. Assert loaded. This also self-heals a transient clobber from
-        // the motion sensor, which (device-confirmed) reads
+        // the motion sensor, which (device-confirmed 2026-06-28) reads
         // filament_detected=false while idle even with filament loaded — see the
         // parse_head_sensor() conflation NOTE in the header.
         if (!head_filament_) {
@@ -5982,8 +5982,8 @@ void AmsBackendAd5xIfs::parse_adventurer_json(const std::string& content) {
         // accepted external edit. If anything synced or anything ejected,
         // mirror the new colors_/materials_ snapshot into the
         // lessWaste/bambufy plugin's _IFS_VARS save_variables — those don't
-        // self-sync against zmod's truth (neither Hrybmo/lesswaste nor
-        // function3d/bambufy listens for CHANGE_ZCOLOR).
+        // self-sync against zmod's truth (audited 2026-05-04: neither
+        // Hrybmo/lesswaste nor function3d/bambufy listens for CHANGE_ZCOLOR).
         // Without this push, the plugin's runout-recovery alternate-port
         // lookup, smart-purge skip decision, and color-assign dialog all run
         // against stale data and silently print the wrong color or skip the

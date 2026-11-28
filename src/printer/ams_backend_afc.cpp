@@ -280,7 +280,8 @@ void AmsBackendAfc::on_started() {
     // gate on: AFC's `lane_data_enabled` reports whether Moonraker has the (now
     // unused) [lane_data] section, NOT whether the database namespace holds data —
     // send_lane_data() writes to the database unconditionally. A live BoxTurtle
-    // can report lane_data_enabled=false with a fully populated namespace.
+    // can report lane_data_enabled=false with a fully populated namespace (seen
+    // 2026-07-26).
     // Attempting and adapting is the only correct detection: a missing namespace
     // just errors, and the probe is silent.
     query_lane_data();
@@ -3352,8 +3353,8 @@ bool AmsBackendAfc::apply_afc_version_response(const nlohmann::json& response) {
     // Informational only — never gate behavior on this. AFC removed the code that
     // writes the afc-install namespace (its commit 7d20db7, #451, 2025-06-16), so
     // the value is either absent or frozen at whatever it was before that date. A
-    // live BoxTurtle can report "1.0.0" while its payload proves it 1.0.32-era.
-    // Capabilities are detected from the data itself instead.
+    // live BoxTurtle can report "1.0.0" while its payload proves it 1.0.32-era
+    // (seen 2026-07-26). Capabilities are detected from the data itself instead.
     spdlog::info("[AMS AFC] Reported AFC version: {} (informational; capabilities are "
                  "feature-detected)",
                  afc_version_);
@@ -4949,7 +4950,7 @@ bool AmsBackendAfc::can_recover_lane_position(int slot_index) const {
     // the reset moves anyway, retracting the lane while the extruder still
     // gripped the filament. Reported as AFCProject/AFC-Klipper-Add-On#803,
     // fixed by their PR #814 and shipping in 1.3.0. Installs predating that —
-    // including the .112 BoxTurtle — still fall through.
+    // including the .112 BoxTurtle (seen 2026-07-29) — still fall through.
     //
     // Even against 1.3.0 this stays: upstream reads one signal (AFC.current),
     // while toolhead_is_free_unlocked() reads three, and two of them catch the

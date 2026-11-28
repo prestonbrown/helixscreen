@@ -1082,7 +1082,7 @@ void AmsBackendCfs::handle_box_frame(const nlohmann::json& box, bool print_holds
     spdlog::trace("[AMS CFS] Received box data with {} keys", box.size());
 
     // Log box.filament_useup transitions with box-local context. Decoded
-    // from a live K2 runout->reload: runout / path-empty signal —
+    // from a live K2 runout->reload (2026-06-18): runout / path-empty signal —
     // 1 when no filament at the box gate (pre-load, runout), 0 when loaded
     // and feeding. Reads only the notification's own fields — no
     // system_info_ access, so no lock needed for the transition itself.
@@ -3028,8 +3028,8 @@ namespace {
 /// on_error path.
 ///
 /// `wipe_after` toggles step 6. Load and swap end with the nozzle full
-/// of fresh filament — wipe required (observed on a K2 Plus: a T1 load
-/// drip-trailed across the bed). Unload ends with the nozzle empty
+/// of fresh filament — wipe required (observed on a K2 Plus 2026-05-23: a T1
+/// load drip-trailed across the bed). Unload ends with the nozzle empty
 /// post-cut — wipe omitted to avoid pushing dribble back into the hotend.
 std::string wrap_with_park_k2(const std::string& body, bool wipe_after) {
     std::string post_body = "\n";
@@ -3333,8 +3333,8 @@ namespace {
 /// normally splits: `tn_retrude = -10` at the extruder against `tn_extrude =
 /// 140` for the path, with the box's feeder reeling the difference.
 ///
-/// 80 mm because that is what the filament actually needs. Measured on a K2 Plus:
-/// QUIT_MATERIAL's own -13.99 mm left it gripped, and another 50 mm
+/// 80 mm because that is what the filament actually needs. Measured on a K2
+/// Plus (2026-08-18): QUIT_MATERIAL's own -13.99 mm left it gripped, and another 50 mm
 /// by hand freed it — a release point near 64 mm. Past that the stub is clear of
 /// the gears and further travel just spins them, so the margin costs nothing but
 /// a few seconds. Also the length filament_unload_fallback_gcode() already uses
@@ -3399,8 +3399,8 @@ std::string AmsBackendCfs::bypass_unload_gcode(CfsMacroVariant variant, bool has
         // K2 Plus carries `tn_retrude = -10` against `tn_extrude = 140`, so the
         // extruder only ever breaks the grip and the box's feeder motors reel
         // the rest back down the tube. A bypass spool has no feeder. Measured on
-        // a K2 Plus: QUIT_MATERIAL alone moved E by -13.99 mm and left the
-        // filament still gripped by the gears.
+        // a K2 Plus 2026-08-18: QUIT_MATERIAL alone moved E by -13.99 mm and
+        // left the filament still gripped by the gears.
         //
         // The tail runs on a nozzle SET_COOL_TEMP has already targeted to 0.
         // Accepted: the hotend is still within a few degrees of the panel's
