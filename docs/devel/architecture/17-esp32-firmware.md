@@ -262,7 +262,10 @@ backlight behind `BacklightBackend` (`firmware/helixscreen-esp32/components/heli
 `app_boot_tick()` runs `check_display_sleep()` every loop, so the shared `DisplaySleepController` decides when to
 dim and sleep, stays awake through a print when the setting says so, and swallows the waking touch through the same
 pointer wrapper (`src/application/display_manager_sleep.cpp#sleep_aware_read_cb`). Sleep is the software overlay
-with the backlight at 0; the panel has no blank or power-off.
+with the backlight at 0; the panel has no blank or power-off. A panel whose touch probe failed never dims or
+sleeps, since nothing could wake it. A rise of more than a quarter of the backlight's range ramps up over about
+200ms (`firmware/helixscreen-esp32/main/backlight_ramp.h`): lighting it in one step dips the board's 5V far enough
+to drop the USB serial bridge.
 
 The sdkconfig choices that keep rendering alive are measured and commented in place: 80MHz octal PSRAM (at 40MHz
 the bounce refill misses continuously), 64-byte data cache lines, a 32KB instruction cache, QIO flash, and

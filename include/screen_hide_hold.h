@@ -27,8 +27,9 @@ class ScreenHideHoldTestAccess;
  *   while it is still alive. A screen loaded mid-hold is never touched.
  * - release() without a matching acquire() does nothing.
  *
- * Defined in display_manager.cpp, which every build compiles; the screensaver
- * sources that also take this hold are optional. Main thread only.
+ * Defined in screen_hide_hold.cpp, which every build compiles, the ESP32 firmware
+ * included; the screensaver sources that also take this hold are optional. Main
+ * thread only.
  */
 class ScreenHideHold {
   public:

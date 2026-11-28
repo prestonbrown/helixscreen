@@ -10,4 +10,8 @@ namespace helix::esp {
 /// Config is loaded, before any settings subject reads the backlight capability.
 void start_display_manager();
 
+/// One dim/sleep/wake check, from the render loop outside any batch. Does nothing on a
+/// panel without touch input, which must stay lit.
+void tick_display_sleep();
+
 } // namespace helix::esp

@@ -1120,9 +1120,7 @@ extern "C" void app_boot_tick(void) {
         g_manager->process_timeouts();
     }
     // Dim, sleep and wake, after the notifications and outside any batch, as on desktop.
-    if (DisplayManager* dm = DisplayManager::instance()) {
-        dm->check_display_sleep();
-    }
+    helix::esp::tick_display_sleep();
     // One-shot steady-state budget sample at t=60s: by then WiFi, WebSocket,
     // discovery, and live status streaming are all up, so this reads budgets
     // under real load. It runs once, so it can afford the largest-block walk

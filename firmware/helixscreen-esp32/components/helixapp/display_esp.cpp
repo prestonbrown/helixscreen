@@ -78,6 +78,18 @@ void start_display_manager() {
     auto* dm = new (s_display_storage) DisplayManager();
     dm->adopt_board_display(lv_display_get_default(), first_pointer(),
                             std::make_unique<LedcBacklight>(s_board_backlight));
+    if (!dm->pointer_input()) {
+        spdlog::warn("[DisplayManager] No touch input: dim and sleep stay off, since nothing "
+                     "could wake the panel");
+    }
+}
+
+void tick_display_sleep() {
+    // A display-only panel (the touch probe failed) stays lit: nothing can wake it.
+    DisplayManager* dm = DisplayManager::instance();
+    if (dm && dm->pointer_input()) {
+        dm->check_display_sleep();
+    }
 }
 
 } // namespace helix::esp
