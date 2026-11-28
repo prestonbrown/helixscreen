@@ -42,10 +42,22 @@ TEST_CASE("v36 leaves printers it cannot call provisioned as they are",
     const json printers = {
         {"wizard_done", {{"type", "Voron 2.4"}, {"preset", "voron"}, {"wizard_completed", true}}},
         {"no_type", {{"preset", "cc1"}}},
-        {"no_preset", {{"type", "Voron 2.4"}}},
         {"marked",
          {{"type", "Elegoo Centauri Carbon"},
           {"preset", "cc1"},
           {helix::wizard::kPresetApplied, "cc1_variant"}}}};
     CHECK(migrate(printers) == printers);
+}
+
+// The saved-type connect path merges the preset the type resolves to without saving its
+// name, and resolving it needs the printer database, so the mark names the type.
+TEST_CASE("v36 marks a printer with a type and no preset name by its type",
+          "[config][migration][1888]") {
+    const json added = {{"type", "Elegoo Centauri Carbon"},
+                        {"fans", {{"part", "fan_generic aux_fan"}}}};
+    const json printers = migrate({{"printer-2", added}});
+
+    json expected = added;
+    expected[helix::wizard::kPresetApplied] = helix::wizard::kPresetAppliedForType;
+    CHECK(printers["printer-2"] == expected);
 }

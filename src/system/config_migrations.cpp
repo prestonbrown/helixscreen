@@ -1542,7 +1542,9 @@ static void migrate_v34_to_v35(json& config, const std::string& /*config_path*/)
 /// printer list, or any printer on the K-Touch) records that preset as applied, so
 /// later connects fill in only what it lacks instead of merging the preset over the
 /// user's choices again (prestonbrown/helixscreen#1888). A printer with a detected
-/// type and a preset name has had its preset merged; nothing is merged here.
+/// type has had its preset merged; nothing is merged here. With no preset name saved,
+/// the saved-type connect path merged the preset the type resolves to, which needs the
+/// printer database, so the mark names the type instead (kPresetAppliedForType).
 static void migrate_v35_to_v36(json& config, const std::string& /*config_path*/) {
     json* printers = helix::json_util::find_object(config, "printers");
     if (printers == nullptr) {
@@ -1556,11 +1558,12 @@ static void migrate_v35_to_v36(json& config, const std::string& /*config_path*/)
         }
         const std::string type =
             helix::json_util::safe_string(printer, helix::wizard::PRINTER_TYPE);
-        const std::string preset = helix::json_util::safe_string(printer, "preset");
-        if (type.empty() || preset.empty()) {
+        if (type.empty()) {
             continue;
         }
-        printer[helix::wizard::kPresetApplied] = preset;
+        const std::string preset = helix::json_util::safe_string(printer, "preset");
+        printer[helix::wizard::kPresetApplied] =
+            preset.empty() ? helix::wizard::kPresetAppliedForType : preset;
         ++marked;
     }
     if (marked > 0) {

@@ -489,6 +489,9 @@ class Config {
      */
     bool apply_preset_file(const std::string& preset_name);
 
+    /// True when @p preset_name is the preset recorded as merged into the active printer.
+    bool preset_already_applied(const std::string& preset_name) const;
+
     /**
      * @brief Check if first-run wizard is required
      *

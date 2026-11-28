@@ -1602,6 +1602,11 @@ void Config::clear_preset() {
         if (printer != nullptr && printer->erase("preset") > 0) {
             cleared = true;
         }
+        // A wizard re-run blanks the preset's roles, so the next pick has to merge it
+        // whole again rather than take the provisioned path.
+        if (printer != nullptr && printer->erase(helix::wizard::kPresetApplied) > 0) {
+            cleared = true;
+        }
     }
     // Drop any legacy root-level marker too. Leaving it would let lift_root_preset()
     // put the preset straight back on the next boot, silently undoing the wizard
@@ -1672,6 +1677,21 @@ bool Config::preset_file_exists(const std::string& preset_name) {
     return !preset_name.empty() && hfs::exists(preset_file_path(preset_name));
 }
 
+bool Config::preset_already_applied(const std::string& preset_name) const {
+    const std::string applied = get<std::string>(df() + helix::wizard::kPresetApplied, "");
+    if (applied == preset_name) {
+        return true;
+    }
+#if !defined(HELIX_SPLASH_ONLY) && !defined(HELIX_WATCHDOG)
+    // The saved-type connect path merges the preset the type resolves to.
+    if (applied == helix::wizard::kPresetAppliedForType) {
+        const std::string type = get<std::string>(df() + helix::wizard::PRINTER_TYPE, "");
+        return !type.empty() && PrinterDetector::get_preset_for_name(type) == preset_name;
+    }
+#endif
+    return false;
+}
+
 bool Config::apply_preset_file(const std::string& preset_name) {
     // Guard: only full-apply to a printer not yet provisioned, meaning its wizard has
     // not completed and this preset was never merged into it. A provisioned printer
@@ -1681,8 +1701,7 @@ bool Config::apply_preset_file(const std::string& preset_name) {
     // hardware/expected union. Without this, fixing a preset only helps fresh
     // installs: existing users stay broken even after an update.
     const bool wizard_done = get<bool>(df() + "wizard_completed", false);
-    const bool provisioned =
-        wizard_done || get<std::string>(df() + helix::wizard::kPresetApplied, "") == preset_name;
+    const bool provisioned = wizard_done || preset_already_applied(preset_name);
     if (provisioned) {
         // The merge addresses the printer both through df() pointers and as
         // /printers/<id>, so both have to be usable.

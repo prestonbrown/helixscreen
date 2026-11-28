@@ -4567,6 +4567,32 @@ TEST_CASE_METHOD(helix::VariantPresetFixture,
 // with only its host, so it never records wizard_completed. Every reconnect to it, a
 // printer switch included, runs discovery's preset migration for its saved type, and a
 // choice the user made on that printer has to survive it.
+// A printer migrated with its type as the applied mark (no preset name was saved) takes
+// the provisioned path for the preset its type resolves to.
+TEST_CASE_METHOD(helix::VariantPresetFixture,
+                 "a printer marked by its type keeps a user's choice on the next connect",
+                 "[printer_detector][preset][1888]") {
+    SetUp();
+    std::filesystem::copy_file(std::filesystem::current_path() / "assets/config/presets/cc1.json",
+                               temp_dir + "/assets/config/presets/cc1.json");
+    const std::string df = config.df();
+    config.set<std::string>(df + helix::wizard::PRINTER_TYPE, "Elegoo Centauri Carbon");
+    config.set<std::string>(df + helix::wizard::kPresetApplied,
+                            helix::wizard::kPresetAppliedForType);
+    config.set<std::string>(df + "fans/part", "fan_generic aux_fan");
+
+    helix::PrinterDiscovery hw;
+    hw.set_printer_objects({"extruder", "heater_bed", "fan", "fan_generic aux_fan"});
+    PrinterDetector::auto_detect_and_save(hw, &config);
+
+    CHECK(config.get<std::string>(df + "fans/part", "") == "fan_generic aux_fan");
+    // The roles it never held are still filled in from the preset.
+    CHECK(config.get<std::string>(df + "heaters/bed", "") == "heater_bed");
+
+    get_printer_state().set_printer_type_sync("");
+    TearDown();
+}
+
 TEST_CASE_METHOD(helix::VariantPresetFixture,
                  "a user's choice on a printer added without the wizard survives switching back",
                  "[printer_detector][preset][1888]") {
