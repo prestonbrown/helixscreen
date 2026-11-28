@@ -17,8 +17,10 @@ static const char* TAG = "board_display";
 static bool s_backlight_ok;
 
 #define BACKLIGHT_DUTY_MAX ((1u << 11) - 1)
-// Ten steps 20ms apart light the panel over about 200ms.
+// Ten steps 20ms apart raise the panel over about 200ms. A rise of a quarter of the
+// range or less is written at once.
 #define BACKLIGHT_RAMP_PERIOD_US (20 * 1000)
+#define BACKLIGHT_RAMP_MIN_RISE (BACKLIGHT_DUTY_MAX / 4)
 
 // Both the UI thread and the esp_timer task write the duty, each under this lock.
 static SemaphoreHandle_t s_backlight_lock;
@@ -172,7 +174,7 @@ void board_display_backlight(uint8_t percent) {
     // Stopping a timer that is not running fails harmlessly; a tick already
     // dispatched finds the ramp ended or replaced once it takes the lock.
     esp_timer_stop(s_ramp_timer);
-    write_duty(backlight_ramp_set(&s_ramp, duty));
+    write_duty(backlight_ramp_set(&s_ramp, duty, BACKLIGHT_RAMP_MIN_RISE));
     if (s_ramp.ramping) {
         esp_timer_start_periodic(s_ramp_timer, BACKLIGHT_RAMP_PERIOD_US);
     }

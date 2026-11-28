@@ -32,9 +32,12 @@ std::vector<uint32_t> run_ticks(backlight_ramp& r) {
 
 } // namespace
 
+// A quarter of the 11-bit range, as board_display.c passes.
+constexpr uint32_t kMinRise = 511;
+
 TEST_CASE("lighting the backlight from off ramps up in steps to the level", "[esp32][backlight]") {
     backlight_ramp r{};
-    const uint32_t first = backlight_ramp_set(&r, 1637);
+    const uint32_t first = backlight_ramp_set(&r, 1637, kMinRise);
     REQUIRE(r.ramping);
     CHECK(first == 164);
 
@@ -45,27 +48,40 @@ TEST_CASE("lighting the backlight from off ramps up in steps to the level", "[es
     CHECK_FALSE(r.ramping);
 }
 
+TEST_CASE("waking from a dim level near off ramps up from that level", "[esp32][backlight]") {
+    backlight_ramp r{};
+    backlight_ramp_set(&r, 20, kMinRise); // a 1% dim: a rise too small to ramp
+    REQUIRE_FALSE(r.ramping);
+
+    const uint32_t first = backlight_ramp_set(&r, 1637, kMinRise);
+    REQUIRE(r.ramping);
+    CHECK(first == 182);
+    CHECK(run_ticks(r).back() == 1637);
+}
+
+TEST_CASE("a small rise and any fall are written at once", "[esp32][backlight]") {
+    backlight_ramp r{};
+    backlight_ramp_set(&r, 1637, kMinRise);
+    run_ticks(r);
+    REQUIRE(r.duty == 1637);
+
+    CHECK(backlight_ramp_set(&r, 614, kMinRise) == 614);
+    CHECK_FALSE(r.ramping);
+    CHECK(backlight_ramp_set(&r, 1125, kMinRise) == 1125);
+    CHECK_FALSE(r.ramping);
+}
+
 TEST_CASE("a level set mid-ramp is written at once and no later tick overwrites it",
           "[esp32][backlight]") {
     backlight_ramp r{};
-    backlight_ramp_set(&r, 2047);
+    backlight_ramp_set(&r, 2047, kMinRise);
     uint32_t duty = 0;
     REQUIRE(backlight_ramp_tick(&r, &duty));
 
     // A dim, then a sleep, landing while the panel is still lighting.
-    CHECK(backlight_ramp_set(&r, 614) == 614);
+    CHECK(backlight_ramp_set(&r, 614, kMinRise) == 614);
     CHECK(run_ticks(r).empty());
-    CHECK(backlight_ramp_set(&r, 0) == 0);
+    CHECK(backlight_ramp_set(&r, 0, kMinRise) == 0);
     CHECK(run_ticks(r).empty());
     CHECK(r.duty == 0);
-}
-
-TEST_CASE("a change between two lit levels is immediate", "[esp32][backlight]") {
-    backlight_ramp r{};
-    backlight_ramp_set(&r, 614);
-    run_ticks(r);
-    REQUIRE(r.duty == 614);
-
-    CHECK(backlight_ramp_set(&r, 1637) == 1637);
-    CHECK_FALSE(r.ramping);
 }
