@@ -1673,26 +1673,29 @@ bool Config::preset_file_exists(const std::string& preset_name) {
 }
 
 bool Config::apply_preset_file(const std::string& preset_name) {
-    // Guard: only full-apply if wizard hasn't been completed for this printer.
-    // Post-wizard, still allow narrow migrations for an already-provisioned printer:
+    // Guard: only full-apply to a printer not yet provisioned, meaning its wizard has
+    // not completed and this preset was never merged into it. A provisioned printer
+    // still gets narrow migrations:
     // filament_sensors, default_macros, role keys the stored config never held
     // (fans/*, heaters/*, temp_sensors/*, seeded only when absent), and a
     // hardware/expected union. Without this, fixing a preset only helps fresh
     // installs: existing users stay broken even after an update.
     const bool wizard_done = get<bool>(df() + "wizard_completed", false);
-    if (wizard_done) {
+    const bool provisioned =
+        wizard_done || get<std::string>(df() + helix::wizard::kPresetApplied, "") == preset_name;
+    if (provisioned) {
         // The merge addresses the printer both through df() pointers and as
         // /printers/<id>, so both have to be usable.
         if (active_printer_id_.empty() || !pointer_tokens(df()) ||
             (data.contains("printers") && !data["printers"].is_object())) {
-            spdlog::info("[Config] Wizard completed, skipping preset '{}' merge", preset_name);
+            spdlog::info("[Config] Printer provisioned, skipping preset '{}' merge", preset_name);
             return false;
         }
         const std::optional<json> preset_json = load_preset(preset_name, false);
         const json* preset_printer_ptr =
             preset_json ? helix::json_util::find_object(*preset_json, "printer") : nullptr;
         if (!preset_printer_ptr) {
-            spdlog::info("[Config] Wizard completed, skipping preset '{}' merge", preset_name);
+            spdlog::info("[Config] Printer provisioned, skipping preset '{}' merge", preset_name);
             return false;
         }
         const auto& preset_printer = *preset_printer_ptr;
@@ -1875,7 +1878,7 @@ bool Config::apply_preset_file(const std::string& preset_name) {
             save();
             return true;
         }
-        spdlog::info("[Config] Wizard completed, preset '{}' already applied (no upgrades)",
+        spdlog::info("[Config] Printer provisioned, preset '{}' already applied (no upgrades)",
                      preset_name);
         return false;
     }
@@ -1990,6 +1993,7 @@ bool Config::apply_preset_file(const std::string& preset_name) {
     }
 #endif
 
+    set<std::string>(df() + helix::wizard::kPresetApplied, preset_name);
     spdlog::info("[Config] Applied preset '{}' to active printer", preset_name);
     save();
     return true;

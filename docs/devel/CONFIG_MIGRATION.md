@@ -35,7 +35,7 @@ Every config file has an integer `config_version` at the root level:
 The current version is defined in `config.h`:
 
 ```cpp
-static constexpr int kCurrentConfigVersion = 35;
+static constexpr int kCurrentConfigVersion = 36;
 static constexpr int kMinMigratableConfigVersion = 9;
 ```
 
@@ -105,6 +105,9 @@ Recent steps of the ladder (the doc comment on each `migrate_vN_to_vM` in
   in Moonraker's database at the next connect.
 - **v34 -> v35** moves a display sleep still at the old 20-minute default (`1200`) to the
   one-hour default; any other value, Never included, stays.
+- **v35 -> v36** records `preset_applied` on a printer whose preset was merged without its
+  wizard completing (a detected `type` and a `preset`), so later connects take the post-wizard
+  path instead of merging the preset over the user's choices again. Nothing is merged.
 
 Steps from v21 on have a dedicated test each, `tests/unit/test_config_migration_v<N>.cpp`
 (v23 is covered in `tests/unit/test_config.cpp`).
@@ -166,7 +169,7 @@ v17->v18 skips a version-0 document whose active printer has not completed the s
 In `include/config.h`:
 
 ```cpp
-static constexpr int kCurrentConfigVersion = 36;  // one above the current head
+static constexpr int kCurrentConfigVersion = 37;  // one above the current head
 ```
 
 ### Step 2: Write the migration function
@@ -174,8 +177,8 @@ static constexpr int kCurrentConfigVersion = 36;  // one above the current head
 In `src/system/config_migrations.cpp`, add a static function in the anonymous namespace alongside the existing migrations:
 
 ```cpp
-/// Migration v35->v36: <description of what and why>
-static void migrate_v35_to_v36(json& config, const std::string& /*config_path*/) {
+/// Migration v36->v37: <description of what and why>
+static void migrate_v36_to_v37(json& config, const std::string& /*config_path*/) {
     // Modify config in place; spdlog::info() what changed.
 }
 ```
@@ -185,8 +188,8 @@ static void migrate_v35_to_v36(json& config, const std::string& /*config_path*/)
 ### Step 3: Add a row to `kMigrations`
 
 ```cpp
-    {35, migrate_v34_to_v35},
-    {36, migrate_v35_to_v36},  // <-- ADD THIS
+    {36, migrate_v35_to_v36},
+    {37, migrate_v36_to_v37},  // <-- ADD THIS
 ```
 
 A `static_assert` fails the build if the last row does not reach `kCurrentConfigVersion`.
