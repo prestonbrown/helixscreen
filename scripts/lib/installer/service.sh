@@ -165,37 +165,52 @@ _init_script_has_stale_hooks_path() {
     grep -q 'assets/config/platform/hooks\.sh' "$1" 2>/dev/null
 }
 
-# Fix a known-broken PLATFORM_HOOKS path in an already-deployed init script.
+# The PATH line that names only the system directories, so a tool installed
+# under Entware's /opt/bin (git with k2-improvements) is unreachable.
+_init_script_has_bare_path_line() {
+    grep -qxF 'export PATH="/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}"' "$1" 2>/dev/null
+}
+
+_init_script_needs_migration() {
+    _init_script_has_stale_hooks_path "$1" || _init_script_has_bare_path_line "$1"
+}
+
+# Fix known-broken lines in an already-deployed init script.
 #
 # Init scripts shipped before 2026-04-20 sourced platform hooks from
 # ${DAEMON_DIR}/assets/config/platform/hooks.sh, but the installer (and the
 # deploy makefile) write hooks to ${DAEMON_DIR}/platform/hooks.sh.  Result:
-# platform_stop_competing_uis() silently stays a no-op there.
+# platform_stop_competing_uis() silently stays a no-op there. A bare PATH
+# line (_init_script_has_bare_path_line) leaves Entware's tools unreachable.
 #
 # Self-update deliberately skips copying the init script to preserve
 # platform customizations (#314), so a pure source-tree fix can't reach
-# already-installed users.  This surgical sed rewrites only that one
-# known-broken substring; anything else the platform may have customized
+# already-installed users.  Each surgical sed rewrites only its one
+# known-broken line; anything else the platform may have customized
 # is left alone.
-_migrate_init_script_hooks_path() {
+_migrate_init_script_lines() {
     local init_script="${INIT_SCRIPT_DEST:-}"
     [ -n "$init_script" ] && [ -f "$init_script" ] || return 0
     if _init_script_has_stale_hooks_path "$init_script"; then
         log_info "Migrating stale PLATFORM_HOOKS path in $init_script"
         _sed_inplace 's|assets/config/platform/hooks\.sh|platform/hooks.sh|' "$init_script"
     fi
+    if _init_script_has_bare_path_line "$init_script"; then
+        log_info "Adding the add-on tool directories to PATH in $init_script"
+        _sed_inplace 's|^export PATH="/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}"$|export PATH="/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}:/usr/local/bin:/opt/bin:/opt/sbin"|' "$init_script"
+    fi
 }
 
 # True when this run writes the SysV init script: a fresh install, a
 # self-update with no script installed, or a self-update whose
 # install_service_sysv edits the installed script (a root migration
-# repointing DAEMON_DIR, or the stale hooks path). Any other self-update
+# repointing DAEMON_DIR, the stale hooks path, or the bare PATH line). Any other self-update
 # leaves the script exactly as it is.
 _self_update_needs_service_write() {
     _is_self_update || return 0
     [ -n "${INIT_SCRIPT_DEST:-}" ] && [ -f "$INIT_SCRIPT_DEST" ] || return 0
     [ -z "${MIGRATE_FROM_DIR:-}" ] || return 0
-    _init_script_has_stale_hooks_path "$INIT_SCRIPT_DEST"
+    _init_script_needs_migration "$INIT_SCRIPT_DEST"
 }
 
 # Install service (dispatcher)
@@ -699,7 +714,7 @@ install_service_sysv() {
     # Overwriting it destroys platform customizations (ZMOD, Klipper Mod) (#314).
     if _is_self_update; then
         log_info "Skipping init script install (self-update; already installed)"
-        _migrate_init_script_hooks_path
+        _migrate_init_script_lines
         # A migration is the one case where the installed script names a tree
         # that is about to stop existing. Rewrite that single line rather than
         # copying the script, so platform customizations survive (#314).
