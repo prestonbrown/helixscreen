@@ -230,7 +230,7 @@ void ConsolePanel::on_activate() {
     history_index_ = -1;
     saved_input_.clear();
 
-    // Refresh the firmware-noise filter for the active printer (cheap if unchanged).
+    // Refresh the firmware-noise filter for the active printer.
     rebuild_firmware_filter();
 
     fetch_history();

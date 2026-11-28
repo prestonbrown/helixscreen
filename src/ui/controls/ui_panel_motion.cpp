@@ -276,8 +276,6 @@ helix::HomeBarSegments helix::motion_home_bar_segments(bool individual_xyz_homin
     return {.all = five_fit, .xy = true};
 }
 
-/// Bed-grid preset keys as they appear in motion_panel.xml user_data, in
-/// MotionPreset declaration order (rear row first, front row last).
 // Constructor
 
 MotionPanel::MotionPanel()
@@ -971,8 +969,6 @@ void MotionPanel::register_position_observers() {
         },
         get_printer_state().get_subjects_lifetime());
 
-    // Coordinate source preference: commanded (default) or actual (live).
-    // Flipping the persisted setting re-renders the readouts.
     // Tab labels are translated into subject buffers, so a live language
     // switch has to re-fill them; XML text around them re-translates itself.
     language_observer_ = helix::ui::observe_language_change(this, [](MotionPanel* self) {
@@ -996,6 +992,8 @@ void MotionPanel::register_position_observers() {
         },
         SettingsManager::instance().get_subjects_lifetime());
 
+    // Coordinate source preference: commanded (default) or actual (live).
+    // Flipping the persisted setting re-renders the readouts.
     coordinate_mode_observer_ = observe<int>(
         SettingsManager::instance().subject_motion_show_actual_position(), this,
         [](MotionPanel* self, int show_actual) {

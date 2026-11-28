@@ -297,12 +297,11 @@ static void jog_pad_draw_cb(lv_event_t* e) {
     jog_pad_recompute_zones(state, radius);
     int32_t inner_boundary = state->inner_boundary_px;
 
-    // LAYERED APPROACH: Draw from back to front
-    // Layer 1: Full light gray background circle (0% to 100% radius)
-    // Layer 2: Dark gray inner circle overlay (0% to 60% radius)
-    // Result: Outer ring (60-100%) shows as light gray, extends all the way to edge
+    // Drawn from back to front: a background circle over the whole pad (0% to
+    // 100% of the radius), then the inner circle over it (0% to 60%). The
+    // background shows as the outer ring, from 60% out to the edge.
 
-    // Layer 1: Full background circle (light gray)
+    // Layer 1: the full background circle
     lv_draw_arc_dsc_t bg_arc_dsc;
     lv_draw_arc_dsc_init(&bg_arc_dsc);
     bg_arc_dsc.color = state->jog_color_outer_ring;
@@ -314,7 +313,7 @@ static void jog_pad_draw_cb(lv_event_t* e) {
     bg_arc_dsc.end_angle = 360;
     lv_draw_arc(layer, &bg_arc_dsc);
 
-    // Layer 2: Inner circle overlay (dark gray)
+    // Layer 2: the inner circle over it
     lv_draw_arc_dsc_t inner_arc_dsc;
     lv_draw_arc_dsc_init(&inner_arc_dsc);
     inner_arc_dsc.color = state->jog_color_inner_circle;
@@ -503,7 +502,7 @@ static void jog_pad_draw_cb(lv_event_t* e) {
             lv_draw_arc_dsc_t highlight_dsc;
             lv_draw_arc_dsc_init(&highlight_dsc);
             highlight_dsc.color = state->jog_color_highlight;
-            highlight_dsc.opa = LV_OPA_60; // ~23% opacity
+            highlight_dsc.opa = LV_OPA_60;
             int32_t highlight_home_radius = state->home_radius_px;
             highlight_dsc.width = static_cast<uint16_t>(highlight_home_radius * 2);
             highlight_dsc.center.x = center_x;
@@ -781,7 +780,6 @@ lv_obj_t* ui_jog_pad_create(lv_obj_t* parent) {
     state->is_homed = false; // Printer boots unhomed; observer updates this
     state->zone_options = helix::JogPadZoneOptions{};
 
-    // Load colors from component scope (tries "motion_panel" first, falls back to defaults)
     load_colors(state, "motion_panel");
 
     // Transfer ownership to LVGL widget
