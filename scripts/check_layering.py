@@ -121,7 +121,8 @@ CLEARED_PAIRS: tuple[tuple[str, str], ...] = (
     ("system", "grid_layout.h"),
     ("system", "layout_port.h"),
     ("system", "theme_loader.h"),
-    ("plugin", "theme_loader.h"),
+    ("plugin", "theme_manager.h"),
+    ("plugin", "theme_manager_internal.h"),
 )
 
 # A header with no same-stem .cpp takes its owner from the first row whose prefix

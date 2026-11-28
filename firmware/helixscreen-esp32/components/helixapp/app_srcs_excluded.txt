@@ -436,9 +436,9 @@ src/plugin/lua_bind_printer.cpp  # not in the v1 Core+AMS cut
 src/plugin/lua_bind_moonraker.cpp  # not in the v1 Core+AMS cut
 src/plugin/lua_bind_io.cpp  # not in the v1 Core+AMS cut
 src/ui/plugin/plugin_host.cpp  # not in the v1 Core+AMS cut
-src/plugin/plugin_xml_policy.cpp  # not in the v1 Core+AMS cut
+src/ui/plugin/plugin_xml_policy.cpp  # not in the v1 Core+AMS cut
 src/plugin/lua_bind_widget.cpp  # not in the v1 Core+AMS cut
-src/plugin/lua_bind_canvas.cpp  # not in the v1 Core+AMS cut
+src/ui/plugin/lua_bind_canvas.cpp  # not in the v1 Core+AMS cut
 src/plugin/lua_panel_widget.cpp  # not in the v1 Core+AMS cut
 src/ui/plugin/plugin_overlay_host.cpp  # not in the v1 Core+AMS cut
 src/ui/plugin/plugin_settings_overlay.cpp  # not in the v1 Core+AMS cut
@@ -447,13 +447,13 @@ src/ui/plugin/plugins_overlay.cpp  # not in the v1 Core+AMS cut
 src/plugin/plugin_source.cpp  # not in the v1 Core+AMS cut
 src/plugin/plugin_source_app.cpp  # not in the v1 Core+AMS cut
 src/plugin/plugin_dir_watcher.cpp  # not in the v1 Core+AMS cut
-src/plugin/plugin_canvas.cpp  # not in the v1 Core+AMS cut
+src/ui/plugin/plugin_canvas.cpp  # not in the v1 Core+AMS cut
 src/network/wifi_link_monitor.cpp  # only consumers are application.cpp and the debug bundle, both excluded
 src/ui/ui_presentation_gate.cpp  # not in the v1 Core+AMS cut
 src/ui/plugin/plugin_dialog.cpp  # not in the v1 Core+AMS cut
 src/ui/plugin/plugin_presenter.cpp  # not in the v1 Core+AMS cut
 src/plugin/plugin_surfaces.cpp  # not in the v1 Core+AMS cut
-src/plugin/plugin_consts.cpp  # not in the v1 Core+AMS cut
+src/ui/plugin/plugin_consts.cpp  # not in the v1 Core+AMS cut
 src/system/jpeg_encode.cpp  # no screen server on the K-Touch: nothing to encode
 src/system/http_listen_socket.cpp  # only the screen server and the mock file server listen
 src/system/random_bytes.cpp  # its callers (telemetry, screen server pairing) are not in the firmware
@@ -462,8 +462,8 @@ src/utils/lan_host.cpp  # only the Android LAN routing uses it
 src/plugin/lua_bind_sound.cpp  # not in the v1 Core+AMS cut
 src/ui/components/ui_icon_image.cpp  # not in the v1 Core+AMS cut
 src/ui/print/ui_timelapse_macro_card.cpp  # scope decision 2026-08-12: unreachable while ESP discovery omits server.info#2; re-adding requires restoring these TUs + verifying flash budget
-src/plugin/plugin_table.cpp  # not in the v1 Core+AMS cut
-src/plugin/lua_bind_table.cpp  # not in the v1 Core+AMS cut
+src/ui/plugin/plugin_table.cpp  # not in the v1 Core+AMS cut
+src/ui/plugin/lua_bind_table.cpp  # not in the v1 Core+AMS cut
 src/ui/calibration/calibration_owned_heat.cpp
 src/system/firmware_update.cpp  # firmware updates run on the printer's host; the K-Touch has no flasher to drive
 src/system/firmware_update_runner.cpp  # firmware updates run on the printer's host; the K-Touch has no flasher to drive
