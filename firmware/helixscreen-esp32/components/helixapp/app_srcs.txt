@@ -197,6 +197,7 @@ src/printer/ams_runout_grace.cpp
 src/printer/ams_tag_reading.cpp
 src/printer/legacy_spool_import.cpp
 src/printer/tag_spool_link.cpp
+src/printer/tag_spool_pairing.cpp
 src/printer/ams_state.cpp
 src/printer/ams_state_buffer.cpp
 src/printer/ams_state_clog.cpp

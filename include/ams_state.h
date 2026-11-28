@@ -21,6 +21,7 @@
 #include "moonraker_error.h"
 #include "subject_managed_panel.h"
 #include "tag_spool_link.h"
+#include "tag_spool_pairing.h"
 
 #include <array>
 #include <atomic>
@@ -764,6 +765,17 @@ class AmsState {
      * @param api IMoonrakerAPI instance (not owned)
      */
     void set_moonraker_api(IMoonrakerAPI* api);
+
+    /**
+     * @brief Set the store that remembers which spool a tag UID belongs to
+     *
+     * With one set, a tag a Lane Status Surface reader reports on a lane
+     * (AmsBackend::lane_tag()) links the lane to its paired spool through the
+     * same rules as a tag that names its spool, and a spool the user links
+     * while an unpaired tag stays seated becomes that tag's pairing. nullptr
+     * (the default) turns both off. Main thread only.
+     */
+    void set_spool_tag_pairings(std::shared_ptr<helix::ams::ISpoolTagPairings> pairings);
 
     /**
      * @brief Set callback for mock backend gcode response injection
@@ -2417,6 +2429,13 @@ class AmsState {
     /// up, then link it or report that it does not exist.
     void sync_tag_spool_link(AmsBackend& backend, int slot_index, const SlotInfo& slot);
     void finish_tag_spool_link(int slot_index, int spool_id, const std::optional<SpoolInfo>& spool);
+    /// The spool the lane's seated tag is paired with, starting its lookup if
+    /// none ran; pairs an unpaired tag with a link the user just made.
+    /// @p reads_uid is false for an empty lane and for one whose tag names its
+    /// spool itself, which have no UID to pair. nullopt with no store, no seated
+    /// tag, or no answer yet.
+    std::optional<int> sync_tag_pairing(AmsBackend& backend, int slot_index, const SlotInfo& slot,
+                                        bool reads_uid);
     /// Reset the slot subjects past @p total_slots.
     /// @return true when a slot subject changed
     bool clear_unused_slot_subjects(int total_slots);
@@ -2478,6 +2497,9 @@ class AmsState {
 
     /// Which primary-backend lanes should be linked to the spool their tag names.
     helix::ams::TagSpoolLinkTracker tag_link_tracker_;
+    /// Tag UID pairings, and the store they come from (null: none).
+    helix::ams::SpoolTagPairingTracker tag_pairing_tracker_;
+    std::shared_ptr<helix::ams::ISpoolTagPairings> tag_pairings_;
 
     /// Resolved (slot, loaded) identity behind the "Currently Loaded" card.
     /// Backend status frames arrive several times a second and each one re-runs
