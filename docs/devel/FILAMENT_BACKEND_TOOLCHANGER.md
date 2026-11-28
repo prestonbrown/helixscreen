@@ -446,7 +446,12 @@ does.
 
 **The printer prompt.** Z-Mod on the Creator 5 ships `CALIBRATE_EXTRUDERS`, which only opens
 an action:prompt asking the user to remove the build plate; the prompt's OK runs
-`_T_CALIBRATE_EXTRUDERS` for all four heads. Its rpc answers before anything moves, so the
+`_T_CALIBRATE_EXTRUDERS` with the same parameters. `T0` to `T3` each default to 1, and
+`_T_CALIBRATE_EXTRUDERS` skips a head flagged 0, so the row sets `subset_heads = 4` and
+`subset_gcode(procedure, heads)` (`src/printer/tool_offset_calibration.cpp#subset_gcode`)
+builds `CALIBRATE_EXTRUDERS T0=1 T1=0 T2=1 T3=1` for a chosen subset, the bare macro when
+every head is chosen. No other row takes a head list: OpenCreator's wizard picks its own
+tool. Its rpc answers before anything moves, so the
 panel cannot follow it: its completion and result rows would claim a finish that has not
 happened. HelixScreen sends the macro, `ActionPromptManager` renders the printer's prompt,
 and the firmware keeps its own measurements; no progress or rows are shown.
