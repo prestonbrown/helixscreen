@@ -103,7 +103,7 @@ The whole ladder, one line per phase comment (all in `run()` unless noted):
 | 4 | `init_display()` | `src/application/application_display.cpp#init_display` | `lv_init()`, backend, input; splash suppression armed |
 | 5 | `init_assets()` | `src/application/application_display.cpp#init_assets` | Fonts before globals.xml names them |
 | 6 | `init_theme()` | `src/application/application_display.cpp#init_theme` | globals.xml, then `theme_manager_init()`, then bg color |
-| 7 | `register_widgets()` | `src/application/application_startup.cpp#register_widgets` | 14 custom C widgets + header-bar system |
+| 7 | `register_widgets()` | `src/xml_registration.cpp#register_custom_widgets` | The custom C++ widgets and the header-bar system, from the one list the firmware boot calls too |
 | 8a | `init_translations()` | `src/application/application_startup.cpp#init_translations` | Current locale only; `lv_tr()` for the probe |
 | 8b | `run_rotation_probe_and_layout()` | `src/application/application_display.cpp#run_rotation_probe_and_layout` | Rotation + `LayoutManager` before variant XML resolves |
 | 8c | `register_xml_components()` | `src/application/application_startup.cpp#register_xml_components` | `styles.xml`, component loader, guided device flows, hot reloader |

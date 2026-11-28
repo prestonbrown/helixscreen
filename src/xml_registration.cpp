@@ -7,21 +7,30 @@
 #include "ui_ams_device_operations_overlay.h"
 #include "ui_ams_device_section_detail_overlay.h"
 #include "ui_ams_edit_overlay.h"
+#include "ui_ams_mini_status.h"
 #include "ui_bed_drying_modal.h"
+#include "ui_bed_mesh.h"
 #include "ui_belt_gap_gauge.h"
 #include "ui_belt_path_sketch.h"
 #include "ui_button.h"
+#include "ui_card.h"
 #include "ui_carousel.h"
 #include "ui_cold_pull_tip_sketch.h"
+#include "ui_component_header_bar.h"
 #include "ui_confetti.h"
 #include "ui_context_menu.h"
+#include "ui_dialog.h"
 #include "ui_event_safety.h"
 #include "ui_fan_control_overlay.h"
 #include "ui_fan_dial.h"
 #include "ui_fault_path.h"
+#include "ui_filament_motion_glyph.h"
 #include "ui_fonts.h"
 #include "ui_gcode_viewer.h"
+#include "ui_gradient_canvas.h"
 #include "ui_heater_response_sketch.h"
+#include "ui_humidity_drop.h"
+#include "ui_icon.h"
 #include "ui_icon_codepoints.h"
 #include "ui_leader_line.h"
 #include "ui_lock_screen.h"
@@ -33,19 +42,24 @@
 #include "ui_panel_home.h"
 #include "ui_panel_settings.h"
 #include "ui_pin_entry_modal.h"
+#include "ui_plate_glow.h"
 #include "ui_plugin_feature_row.h"
 #include "ui_plugin_menu_rows.h"
 #include "ui_printer_switch_menu.h"
 #include "ui_progress_bar.h"
+#include "ui_severity_card.h"
 #include "ui_spinner.h"
 #include "ui_split_button.h"
 #include "ui_spool_canvas.h"
 #include "ui_swatch.h"
 #include "ui_switch.h"
+#include "ui_temp_display.h"
 #include "ui_text.h"
 #include "ui_text_edit_menu.h"
 #include "ui_text_input.h"
+#include "ui_tile_rung.h"
 #include "ui_toolhead_view.h"
+#include "ui_unit_art.h"
 #include "ui_z_offset_indicator.h"
 
 #include "async_lifetime_guard.h"
@@ -55,7 +69,9 @@
 #include "core/subject.h"
 #include "helix-xml/src/xml/lv_xml_component_private.h"
 #include "helix_fs.h"
+#include "helix_sparkline.h"
 #include "page_scroll_auto_inject.h"
+#include "setting_group.h"
 #include "theme_manager.h"
 #include "z_offset_utils.h"
 
@@ -299,6 +315,27 @@ void register_xml_on_first_use() {
 
 void stop_xml_on_first_use() {
     lv_xml_set_component_loader(nullptr);
+}
+
+void register_custom_widgets() {
+    ui::icon::register_widget();
+    ui::register_tile_rung_binding();
+    ui_switch_register();
+    ui_card_register();
+    setting_group_register();
+    ui_temp_display_init();
+    ui_ams_mini_status_init();
+    ui_severity_card_register();
+    ui_dialog_register();
+    ui_bed_mesh_register();
+    ui::gcode_viewer_register();
+    ui_gradient_canvas_register();
+    ui::register_helix_sparkline_widget();
+    ui::register_unit_art_widget();
+    ui::register_humidity_drop_widget();
+    ui::register_filament_motion_glyph_widget();
+    ui::register_plate_glow_widget();
+    ui_component_header_bar_init();
 }
 
 void register_xml_components() {

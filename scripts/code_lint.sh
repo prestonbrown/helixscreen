@@ -59,6 +59,7 @@ src own_endpoint_http
 src ui_nav_manager_includers
 src esp32_psram_walk
 src guided_device_flows
+src custom_widgets_shared
 src init_list_ternary
 src address_keys
 src registry_key_names
@@ -1248,6 +1249,18 @@ lint_esp32_psram_walk() {
     return $rc
 }
 
+# The desktop and firmware boots, which each register what the XML engine needs.
+BOOT_PATHS="src/application/application_startup.cpp firmware/helixscreen-esp32/components/helixapp/app_boot.cpp"
+
+# Prints each boot path that does not call `$1();` exactly once.
+boot_paths_call_once() {
+    local f rc=0
+    for f in $BOOT_PATHS; do
+        [ "$(grep -cF "$1();" "$f")" = 1 ] || { echo "$f does not call $1() once"; rc=1; }
+    done
+    return $rc
+}
+
 # A device action naming a guided flow is refused when the flow is
 # unregistered, so every boot path that registers XML components must also
 # register every family of flows the guided-flow header declares.
@@ -1265,10 +1278,20 @@ lint_guided_device_flows() {
         [ "$(grep -cE "^[[:space:]]*${fn%();},\$" src/ui/filament/ui_guided_device_flow.cpp)" = 1 ] ||
             { echo "register_builtin_guided_device_flows() does not run ${fn%;}"; rc=1; }
     done
-    for f in src/application/application_startup.cpp firmware/helixscreen-esp32/components/helixapp/app_boot.cpp; do
-        [ "$(grep -cF "register_builtin_guided_device_flows();" "$f")" = 1 ] ||
-            { echo "$f does not call register_builtin_guided_device_flows()"; rc=1; }
-    done
+    boot_paths_call_once register_builtin_guided_device_flows || rc=1
+    return $rc
+}
+
+# XML naming a widget neither boot registered is built without it, so both
+# boots register custom widgets through the one shared list,
+# register_custom_widgets() in src/xml_registration.cpp. A widget registered
+# directly in one boot path is missing from the other.
+lint_custom_widgets_shared() {
+    local rc=0
+    boot_paths_call_once register_custom_widgets || rc=1
+    # shellcheck disable=SC2086
+    none_found "$(grep -nE '(register_[a-z0-9_]*widget|ui_[a-z0-9_]+_register|ui_[a-z0-9_]+_init)\(\);' $BOOT_PATHS)" ||
+        { echo "register these in register_custom_widgets() (src/xml_registration.cpp)"; rc=1; }
     return $rc
 }
 

@@ -16,6 +16,16 @@
 namespace helix {
 
 /**
+ * @brief Register the C++ widgets that XML tags and components extend
+ *
+ * Every boot path calls this one list, desktop and firmware alike, before
+ * register_xml_components(): a widget registered on only one path leaves its
+ * XML unparsed on the other. A widget a firmware build excludes compiles to a
+ * stub there (HELIX_HAS_* gates) and stays in this list.
+ */
+void register_custom_widgets();
+
+/**
  * @brief Register XML components from ui_xml/ directory
  *
  * Registers the components that must exist before their first use and

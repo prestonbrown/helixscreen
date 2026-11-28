@@ -41,7 +41,7 @@ class HelixSparkline {
 };
 
 /// Register the helix_sparkline custom widget with the helix-xml engine.
-/// Called once from Application::register_widgets().
+/// Called once from helix::register_custom_widgets().
 void register_helix_sparkline_widget();
 
 } // namespace ui
