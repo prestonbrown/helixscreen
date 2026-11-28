@@ -617,3 +617,24 @@ TEST_CASE_METHOD(ProductionOverMock,
     CHECK(mock->afc_boxturtle_status_json()["AFC"]["current_load"] == "lane3");
     CHECK(backend->get_system_info().current_slot == 2);
 }
+
+TEST_CASE_METHOD(ProductionOverMock,
+                 "A prepfault lane reaches the production backend as a fault at its prep sensor",
+                 "[ams][mock][real_backend][prep]") {
+    auto [mode, type] = GENERATE(table<const char*, helix::AmsType>(
+        {{"afc", helix::AmsType::AFC}, {"hh_3ms", helix::AmsType::HAPPY_HARE}}));
+    CAPTURE(mode);
+    helix::ScopedEnv ams{"HELIX_MOCK_AMS", mode};
+    helix::ScopedEnv printer{"HELIX_MOCK_PRINTER", nullptr};
+    helix::ScopedEnv fill{"HELIX_MOCK_AMS_FILL", "100,prepfault"};
+    build(type);
+    mock->dispatch_status_update(type == helix::AmsType::AFC ? mock->afc_boxturtle_status_json()
+                                                             : mock->happy_hare_status_json());
+    settle(500);
+
+    const helix::SlotInfo faulted = backend->get_slot_info(1);
+    REQUIRE(faulted.error.has_value());
+    CHECK(faulted.error->sensor == helix::LaneSensor::PREP);
+    const helix::SlotInfo other = backend->get_slot_info(0);
+    CHECK_FALSE(other.error.has_value());
+}
