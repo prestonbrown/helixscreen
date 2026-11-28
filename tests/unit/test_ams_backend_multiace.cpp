@@ -342,6 +342,11 @@ TEST_CASE_METHOD(MultiAceFixture, "an emptied place shows no unit and the rest k
     CHECK(info.units[2].name == "ACE 3");
     CHECK(info.units[2].first_slot_global_index == multiace::bay_global(2, 0));
     CHECK(info.units[3].name == "CFS 4");
+
+    // The emptied place's bays feed no head and cannot be loaded.
+    CHECK_FALSE(b.head_for_slot(multiace::bay_global(1, 0)).has_value());
+    CHECK(b.head_for_slot(multiace::bay_global(2, 0)) == 2);
+    CHECK_FALSE(b.load_filament(multiace::bay_global(1, 0)).success());
 }
 
 TEST_CASE_METHOD(MultiAceFixture, "an unwired head-mode ACE unit feeds no nozzle", "[multiace]") {
