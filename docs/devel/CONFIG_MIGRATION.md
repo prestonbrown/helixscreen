@@ -93,8 +93,9 @@ The current head of the ladder:
   printer's webcams. The pairing code, paired browsers and port stay global: they belong to
   the screen, not to a printer.
 - **v35 -> v36** records `preset_applied` on a printer whose preset was merged without its
-  wizard completing (a detected `type` and a `preset`), so later connects take the post-wizard
-  path instead of merging the preset over the user's choices again. Nothing is merged.
+  wizard completing (a detected `type`), so later connects take the post-wizard path instead
+  of merging the preset over the user's choices again. With no `preset` name saved the mark is
+  `@type`: the preset the type resolves to. Nothing is merged.
 
 Each has a dedicated test: `tests/unit/test_config_migration_v24.cpp`,
 `tests/unit/test_config_migration_v25.cpp`,
@@ -213,13 +214,22 @@ See the testing section below.
 
 ## Testing Migrations
 
-Migration tests are in `tests/unit/test_config.cpp` under the `[core][config][migration][versioning]` tags.
+Each step has its own file, `tests/unit/test_config_migration_v<N>.cpp`, tagged
+`[config][migration]`. Loading and stamping through `Config::init()` is covered in
+`tests/unit/test_config.cpp` under `[core][config][migration][versioning]`.
 
-### Pattern: Write config to temp file, run init(), verify results
+### Pattern: run the ladder on a document in memory
 
-The standard pattern creates a temp config file with pre-migration data, runs `Config::init()` on it, and verifies the post-migration state:
+A step's test builds a document stamped with the version before the step, calls
+`helix::config_detail::run_versioned_migrations(config, "")`, and asserts on the result and
+on `config_version == kCurrentConfigVersion`. `tests/unit/test_config_migration_v36.cpp` is
+the shape. The ladder runs every later step too, so a fixture another step would touch has to
+be one that step leaves alone.
 
-`tests/unit/test_config.cpp` "a config at the migration floor is migrated" is the shape: write a stamped document to a temp file, wrap `init()` in a `BackupGuard` so no real rolling backup is found, then assert on the loaded result.
+Reach for `Config::init()` on a temp file only for what happens around the ladder: loading,
+the version stamp, the pre-migration snapshot or a document below the floor.
+`tests/unit/test_config.cpp` "a config at the migration floor is migrated" is that shape: it
+wraps `init()` in a `BackupGuard` so no real rolling backup is found.
 
 ### What to test for each migration
 

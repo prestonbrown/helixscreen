@@ -1124,3 +1124,20 @@ TEST_CASE_METHOD(PresetConfigFixture,
 
     TearDown();
 }
+
+// A wizard re-run blanks the preset's roles and clears the preset marker; picking the
+// same printer again has to bring the roles back.
+TEST_CASE_METHOD(PresetConfigFixture, "a wizard re-run after clear_preset merges the preset again",
+                 "[config][preset][1888]") {
+    SetUp();
+    write_preset("again", {{"preset", "again"}, {"printer", {{"fans", {{"part", "fan"}}}}}});
+    REQUIRE(config.apply_preset_file("again"));
+    config.set_preset("again");
+
+    printer_data()["fans"]["part"] = "";
+    config.clear_preset();
+    REQUIRE(config.apply_preset_file("again"));
+    CHECK(printer_data()["fans"]["part"] == "fan");
+
+    TearDown();
+}
