@@ -575,6 +575,7 @@ static void* ui_thread_main(void* arg) {
     // layer here, which runs before s_ui_build() below, so app_boot_ui() can
     // enqueue the user-visible warning before it drains the warning queue.
     app_boot_set_touch_available(touch_input_init());
+    app_boot_set_backlight(board_display_backlight_available() ? board_display_backlight : NULL);
 
     // Scrolls move the shadow's pixels and render only what scrolled in. The
     // copy runs row to row: the band is the presenter's, whose fallback copy

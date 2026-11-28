@@ -92,7 +92,7 @@ main-loop floor, which every device run sets explicitly (`scripts/screensaver-pe
 
 The touch that wakes the display never presses anything, whether the display is asleep,
 dimmed or under a screensaver. On every embedded backend the sleep-aware read wrapper
-(`src/application/display_manager.cpp#sleep_aware_read_cb`) asks
+(`src/application/display_manager_sleep.cpp#sleep_aware_read_cb`) asks
 `DisplaySleepController::note_press()` whether a press is waking the display; when it is,
 `helix::WakeTouchLatch` (`include/wake_touch_latch.h`) reports every read of that touch as
 released, at the pointer's resting point, until the finger lifts. A lift within

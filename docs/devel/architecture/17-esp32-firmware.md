@@ -63,7 +63,7 @@ flowchart TB
 
 `helixapp` reads its sources from `app_srcs.txt`, one repo-relative path per line, and `app_srcs_excluded.txt`
 records each file left out with its reason. What stays out is the Linux shell around the app (`Application`,
-`DisplayManager`, `PrinterSession`, `main.cpp`, the libhv `MoonrakerClient`, crash handling, mDNS, Bluetooth,
+`DisplayManager`'s display backends and `init()`, `PrinterSession`, `main.cpp`, the libhv `MoonrakerClient`, crash handling, mDNS, Bluetooth,
 remote screen and the ctl server) and the subsystems the panel cannot afford or has no hardware for. Those
 subsystems compile out through the definitions in `components/helixapp/CMakeLists.txt`: `HELIX_HAS_CAMERA`,
 `GCODE_VIEWER`, `BED_MESH_3D`, `LABEL_PRINTER`, `PLUGINS`, `TIMELAPSE_VIEWER`, `BELT_TUNER`, `HIDPI_FONTS`,
@@ -255,6 +255,14 @@ release (`firmware/helixscreen-esp32/main/touch_edge_queue.h`); LVGL's indev rea
 before the first lifts is queued as a release and a press. A failed probe leaves the panel display-only with a
 startup toast instead of aborting. The render loop sleeps 5-50ms between `lv_timer_handler()` calls and logs
 `slow ui cycle` and `slow refresh cycle` above 100ms, because taps wait out a long cycle.
+
+Dim, sleep and touch-to-wake are the desktop's. The firmware builds a `DisplayManager` over the board's display and
+pointer (`firmware/helixscreen-esp32/components/helixapp/display_esp.cpp#adopt_board_display`) with the LEDC
+backlight behind `BacklightBackend` (`firmware/helixscreen-esp32/components/helixapp/ledc_backlight.h`), and
+`app_boot_tick()` runs `check_display_sleep()` every loop, so the shared `DisplaySleepController` decides when to
+dim and sleep, stays awake through a print when the setting says so, and swallows the waking touch through the same
+pointer wrapper (`src/application/display_manager_sleep.cpp#sleep_aware_read_cb`). Sleep is the software overlay
+with the backlight at 0; the panel has no blank or power-off.
 
 The sdkconfig choices that keep rendering alive are measured and commented in place: 80MHz octal PSRAM (at 40MHz
 the bounce refill misses continuously), 64-byte data cache lines, a 32KB instruction cache, QIO flash, and

@@ -26,6 +26,11 @@ extern "C" {
 // helixapp does not have main/ on its include path.
 void app_boot_set_touch_available(bool available);
 
+// Hand down the board's backlight setter (0-100 percent), or NULL when the
+// backlight did not come up. Dim, sleep and the brightness setting drive it
+// through DisplayManager. Called before app_boot_ui().
+void app_boot_set_backlight(void (*set_percent)(uint8_t percent));
+
 // Hand the display's retained frame to the scroll blit (include/scroll_blit.h):
 // `buf` is the full-screen frame flush_cb writes, `scratch` bounce rows for the
 // copy, and `claim_rows` makes rows [y1, y2] part of the refresh in progress,

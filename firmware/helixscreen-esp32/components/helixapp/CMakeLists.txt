@@ -72,6 +72,7 @@ endif()
 # font-face aliases, the app_main link probe, and the Task 13 WifiBackend impl.
 set(LOCAL_SRCS
     app_boot.cpp
+    display_esp.cpp
     helixapp_platform_stubs.cpp
     helixapp_platform_stubs2.cpp
     task10_pending_stubs.cpp

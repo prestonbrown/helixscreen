@@ -133,3 +133,7 @@ void board_display_backlight(uint8_t percent) {
     ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, duty);
     ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0);
 }
+
+bool board_display_backlight_available(void) {
+    return s_backlight_ok;
+}
