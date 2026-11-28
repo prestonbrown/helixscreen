@@ -121,6 +121,7 @@ CLEARED_PAIRS: tuple[tuple[str, str], ...] = (
     ("system", "grid_layout.h"),
     ("system", "layout_port.h"),
     ("system", "theme_loader.h"),
+    ("system", "theme_manager.h"),
     ("plugin", "theme_manager.h"),
     ("plugin", "theme_manager_internal.h"),
     ("plugin", "ui_plugin_items_menu.h"),
