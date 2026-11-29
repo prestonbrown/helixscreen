@@ -31,7 +31,7 @@ on the object list, before any status exists.
 
 | Source | Read | Gives |
 |---|---|---|
-| `lane_status` object | subscribed by name, the 12 keys of SPEC.md §2.1 | lanes and their order, current lane, state, error, producer name and version, kind, capabilities |
+| `lane_status` object | subscribed by name, the 12 keys of SPEC.md §2.1 and `tags` (§2.4) | lanes and their order, current lane, state, error, producer name and version, kind, capabilities |
 | `lane_data` namespace | `database_get_namespace`, at start and every 10 s | per-lane identity and presence |
 
 Status updates carry only the keys that changed, so they are merged over the
@@ -87,7 +87,8 @@ weight or Spoolman update is not persisted.
 ## Mock
 
 `HELIX_MOCK_AMS=lane_status` (`src/mock/moonraker_client_mock_lane_status.cpp`)
-publishes a producer and its records; `HELIX_MOCK_LANE_STATUS_KIND=status_only`
+publishes a producer, its records and a `lane_tags mock_reader` object with a tag
+on `lane1` and a UID last read on `lane2`; `HELIX_MOCK_LANE_STATUS_KIND=status_only`
 turns it into a status-only producer. See `MOCK_ENVIRONMENT_VARIABLES.md`.
 
 ## Not yet read

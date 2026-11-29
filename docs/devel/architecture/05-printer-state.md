@@ -1,6 +1,6 @@
 # 05 - Printer State & the Singleton Map
 
-Every fact the UI shows about the printer lives in one object graph rooted at `PrinterState`, a Meyers singleton reached through `get_printer_state()`. It is not a god class: it holds thirteen domain components (temperature, motion, print, capabilities, ...) by value, each owning the LVGL subjects for exactly one concern, and callers reach a domain through its accessor (`temperature_state()`, `print_state()`, ...). Around it orbit two satellites with different jobs and different access patterns - `ToolState` (a classic `::instance()` singleton for multi-tool tracking) and `TemperatureController` (owned by `SubjectInitializer`, and the only code allowed to send a heater target). This chapter covers the decomposition, the two satellites, and the map of every global in the tree: 81 `::instance()` singletons plus four other access shapes, and which of them register with the two shutdown registries.
+Every fact the UI shows about the printer lives in one object graph rooted at `PrinterState`, a Meyers singleton reached through `get_printer_state()`. It is not a god class: it holds thirteen domain components (temperature, motion, print, capabilities, ...) by value, each owning the LVGL subjects for exactly one concern, and callers reach a domain through its accessor (`temperature_state()`, `print_state()`, ...). Around it orbit two satellites with different jobs and different access patterns - `ToolState` (a classic `::instance()` singleton for multi-tool tracking) and `TemperatureController` (owned by `SubjectInitializer`, and the only code allowed to send a heater target). This chapter covers the decomposition, the two satellites, and the map of every global in the tree: 87 `::instance()` singletons plus four other access shapes, and which of them register with the two shutdown registries.
 
 Chapter 02 covered the subject machinery itself - init macros, observer factories, the `SubjectInitializer` phase ordering - so this chapter stays on the map: which class owns which data, and how you are allowed to reach it.
 
@@ -102,11 +102,11 @@ Like `PrinterState`, `ToolState` is fed `update_from_status()` on the main threa
 - Subjects `bed_occupied` (0/1, which the Cleared buttons bind; both buttons call `confirm_bed_cleared()` in `src/ui/home/bed_plate_context.cpp`, which asks before `mark_cleared()`) and `bed_occupancy_version` (bumped on any change of the verdict or the outlines, and whenever a print starts or stops holding the machine, since `outlines()` switches source then). Homing never clears it: a home proves only that the Z homing point was clear.
 - One instance per printer session: `PrinterSession` creates it beside the `PrintHistoryManager`, calls `detach_history()` before it destroys the manager, and publishes it with `set_bed_occupancy_state()` (`src/application/printer_session.cpp#init_moonraker`). Main thread only.
 
-### The singleton census: five access shapes, 81 `::instance()` classes
+### The singleton census: five access shapes, 87 `::instance()` classes
 
-The tree has **81 classes with a `static X& instance()` (or pointer) declaration** in `include/`, plus four other shapes worth knowing before you grep:
+The tree has **87 classes with a `static X& instance()` (or pointer) declaration** in `include/`, plus four other shapes worth knowing before you grep:
 
-1. **Meyers `::instance()` singletons** - the 81 in the table below, which also lists the two † classes from shape 4.
+1. **Meyers `::instance()` singletons** - the 87 in the table below, which also lists the two † classes from shape 4.
 2. **`get_printer_state()`** ([`include/app_globals.h#get_printer_state`](../../../include/app_globals.h)) - same Meyers technique, free-function spelling; there is no `PrinterState::instance()`.
 3. **Published pointers** - get/set pairs in [`app_globals.h`](../../../include/app_globals.h) for objects owned elsewhere and published as globals (nullable!): `MoonrakerManager` (owned by `PrinterSession`, itself an `Application` member; `set_moonraker_manager()` in [`src/application/printer_session.cpp#init_moonraker`](../../../src/application/printer_session.cpp)), `IMoonrakerClient` / `IMoonrakerAPI` (owned by MoonrakerManager behind interfaces), `JobQueueState`, `PrintHistoryManager`, `TemperatureHistoryManager`. `BedOccupancyState` follows the same shape with its pair in its own header (`include/bed_occupancy_state.h#get_bed_occupancy_state`), owned by `PrinterSession`.
 4. **`Config::get_instance()`** ([`include/config.h#get_instance`](../../../include/config.h)) and `TipsManager::get_instance()`: static-member-pointer spelling of the same idea.
@@ -116,6 +116,8 @@ The tree has **81 classes with a `static X& instance()` (or pointer) declaration
 |-----------|--------|------|
 | **Printer & job state** | | |
 | `ToolState` | [`tool_state.h`](../../../include/tool_state.h) | Multi-tool tracking, AMS topology, tool offsets |
+| `TargetTool` | [`target_tool.h`](../../../include/target_tool.h) | The tool the temperature and filament surfaces act on, with its name, nozzle label and temperature subjects |
+| `ToolHeadsModel` | [`tool_heads_model.h`](../../../include/tool_heads_model.h) | Per-head pools of subjects (what each head is loaded with) bound by the tool-head XML |
 | `AmsState` | [`ams_state.h`](../../../include/ams_state.h) | Multi-backend filament-system state (ch. 07) |
 | `TimelapseState` | [`timelapse_state.h`](../../../include/timelapse_state.h) | Timelapse recording + render progress |
 | `PrintControlButtons` | [`print_control_buttons.h`](../../../include/print_control_buttons.h) | Shared pause/resume/stop subjects + callbacks |
@@ -141,6 +143,7 @@ The tree has **81 classes with a `static X& instance()` (or pointer) declaration
 | `FilamentConsumptionTracker` | [`filament_consumption_tracker.h`](../../../include/filament_consumption_tracker.h) | Per-spool filament consumption accounting |
 | `PostOpCooldownManager` | [`post_op_cooldown_manager.h`](../../../include/post_op_cooldown_manager.h) | Cooldown after load/unload/swap operations |
 | `LaneSourceStore` | [`lane_source_store.h`](../../../include/lane_source_store.h) | Per-lane source records (ch. 07); reached only through its two funnels |
+| `MaterialZOffsetState` | [`material_z_offset_state.h`](../../../include/material_z_offset_state.h) | Z offset by material: the table read from status, the per-printer setting, and the writes |
 | `AfcMessageDedup` | [`system/afc_message_dedup.h`](../../../include/system/afc_message_dedup.h) | Per-printer seed so a restart does not re-toast a latched AFC error; loaded and released by `AmsBackend::init_persistent_state()` / `shutdown_persistent_state()`, so startup never names it |
 | **Settings & config** | | |
 | `SettingsManager` | [`settings_manager.h`](../../../include/settings_manager.h) | Persistent settings root |
@@ -186,6 +189,9 @@ The tree has **81 classes with a `static X& instance()` (or pointer) declaration
 | `SubjectDebugRegistry` | [`subject_debug_registry.h`](../../../include/subject_debug_registry.h) | Subject registry for debugging |
 | `PrinterCacheRegistry` | [`printer_cache_registry.h`](../../../include/printer_cache_registry.h) | Per-printer cache invalidation on switch |
 | `BeltLiveData` | [`belt_live_data.h`](../../../include/belt_live_data.h) | Belt-tension live traces, main thread only |
+| `CalibrationHistory` | [`calibration_history_store.h`](../../../include/calibration_history_store.h) | What each calibration step last measured and when, kept in the Moonraker database |
+| `RippleResultCache` | [`motor_ripple_store.h`](../../../include/motor_ripple_store.h) | The last motor ripple sweep, kept in the Moonraker database |
+| `ActivePrintCost` | [`print_cost_service.h`](../../../include/print_cost_service.h) | Gathers the spool, currency, settings and shared record that price the active print file |
 | **Network & remote** | | |
 | `RemotePointer` | [`remote_pointer.h`](../../../include/remote_pointer.h) | `ctl`-driven pointer input device |
 | `BluetoothLoader` | [`bluetooth_loader.h`](../../../include/bluetooth_loader.h) | Bluetooth subsystem loader |
@@ -237,7 +243,7 @@ Registration order is load-bearing: `SubjectInitializer` initializes `Navigation
 - **`Preparing` is not a sub-state of Moonraker's PRINTING.** `PrinterPrintState` owns the window between the user committing to a job and the printer reporting it (`begin_preparing()` / `retire_preparing()`), because a host-side pre-start block runs *before* the printer is handed the job and `print_stats` describes the PREVIOUS job for its whole duration. Two guards deliberately yield to a live preparing job: the phase-update stale guard and the `print_active -> 0` safety reset. Do not re-tighten either to "only while printing" - see [`../PRINT_STATE_MACHINE.md`](../PRINT_STATE_MACHINE.md) § "The preparing job".
 - **`begin_preparing()` is synchronous, unlike its neighbours.** `set_print_start_state()` defers because WebSocket callbacks call it; a button press is already on the main thread, and the previous job's outcome must be cleared before any observer can paint a `Preparing` state next to the finished job's numbers.
 - **A new session-scoped member on `PrinterPrintState` must also be cleared in `PrinterPrintStateTestAccess::reset_extra()`** ([`tests/test_helpers/printer_state_test_access.h`](../../../tests/test_helpers/printer_state_test_access.h)). Members that survive `reset_for_new_print()` by design - `printer_reports_layers_`, `preparing_job_` - leak across tests sharing the singleton, and the failure surfaces in whatever unrelated test runs next in that shard, not in yours.
-- **Counting rule for the census:** `rg -l 'static\s+\w+(&|\*)\s+instance\s*\(' include/ --glob '*.h' | wc -l` gives 81. If you add singleton number 82, add its row and update the count.
+- **Counting rule for the census:** `rg -l 'static\s+\w+(&|\*)\s+instance\s*\(' include/ --glob '*.h' | wc -l` gives 87. If you add singleton number 88, add its row and update the count.
 
 ## Going deeper
 

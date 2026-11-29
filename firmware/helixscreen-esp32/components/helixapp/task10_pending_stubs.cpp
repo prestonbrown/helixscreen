@@ -268,6 +268,27 @@ void MoonrakerSpoolmanAPI::search_spoolman_external_filaments(const std::string&
     task10_unimplemented_err("MoonrakerSpoolmanAPI::search_spoolman_external_filaments", err);
 }
 
+void MoonrakerSpoolmanAPI::get_spoolman_version(std::function<void(const std::string&)>,
+                                                ErrorCallback err) {
+    task10_unimplemented_err("MoonrakerSpoolmanAPI::get_spoolman_version", err);
+}
+
+void MoonrakerSpoolmanAPI::find_spoolman_spool_by_tag(const std::string&, bool,
+                                                      std::function<void(std::optional<int>)>,
+                                                      ErrorCallback err) {
+    task10_unimplemented_err("MoonrakerSpoolmanAPI::find_spoolman_spool_by_tag", err);
+}
+
+void MoonrakerSpoolmanAPI::link_spoolman_spool_tag(int, const std::string&, SuccessCallback,
+                                                   ErrorCallback err) {
+    task10_unimplemented_err("MoonrakerSpoolmanAPI::link_spoolman_spool_tag", err);
+}
+
+void MoonrakerSpoolmanAPI::unlink_spoolman_spool_tag(int, const std::string&, SuccessCallback,
+                                                     ErrorCallback err) {
+    task10_unimplemented_err("MoonrakerSpoolmanAPI::unlink_spoolman_spool_tag", err);
+}
+
 void MoonrakerSpoolmanAPI::set_spoolman_filament_extra_number(int, const std::string&,
                                                               const std::string&, double,
                                                               SuccessCallback, ErrorCallback err) {

@@ -125,7 +125,7 @@ Adjacent to the updater sits **UpgradeBanner** (an `Application` member, [`inclu
 | SDL | Desktop builds where SDL audio initializes | SDL audio device |
 | ALSA PCM | Linux with `HELIX_HAS_ALSA`; a stale saved/env device retries `default` before falling through | ALSA PCM device (runtime-switchable) |
 | JzPwm | `HELIX_HAS_JZ_PWM` and the AD5X's `/dev/jz_pwm` + `fx-pwm` present | the AD5X piezo through the jz_pwm DMA engine |
-| PWM sysfs, auto | `HELIX_PWM_AUTO_EXPORT` builds only (AD5M), never probed elsewhere: other boards have PWM controllers with no buzzer on them | sysfs buzzer |
+| PWM sysfs, auto | `HELIX_HAS_PWM_SOUND` builds on a board whose row sets `sysfs_pwm_buzzer` (the AD5M), never probed elsewhere: other boards have PWM controllers with no buzzer on them | sysfs buzzer |
 | M300 | **Lazily**, from `PrinterCapabilitiesState` once discovery finds a speaker (a beeper-named `output_pin` or an `M300` macro) or the speaker override forces one (`src/sound/sound_manager.cpp#try_install_m300_backend`) | Klipper gcode through the injected Moonraker client |
 | PCM pipe | `HELIX_HAS_PCM_PIPE` builds (MIPS), probed last, only with an executable `aplay` and a playback node under `/dev/snd` | in-process PCM piped to a child `aplay`, one process per sound burst |
 

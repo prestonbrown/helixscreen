@@ -30,8 +30,11 @@
 #include "core/crash_handler_hooks.h"
 #include "json_fwd.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace crash_handler {
 
@@ -76,6 +79,35 @@ bool has_crash_file(const std::string& crash_file_path);
  * @return JSON object with crash event data, or null on failure
  */
 nlohmann::json read_crash_file(const std::string& crash_file_path);
+
+/**
+ * @brief Which of a crash file's extra registers to return
+ */
+enum class RegisterSet {
+    /// Every one: the local crash report and the debug bundle
+    All,
+    /// Only those that keep a caller's value across a call (aarch64 x19-x28,
+    /// x86_64 rbx and r12-r15, MIPS s0-s7 and gp, and fp). Argument and
+    /// scratch registers can hold a piece of user data at the crash, such as
+    /// part of a filename, so telemetry sends only this set.
+    CalleeSaved,
+};
+
+/**
+ * @brief The registers a crash file records beyond pc, sp, lr and bp
+ *
+ * Reads the `reg_*` keys of a read_crash_file() result: x0-x28, fp and pstate
+ * on aarch64, r0-r10, fp, ip and cpsr on ARM32, the general registers on
+ * x86_64 and MIPS. MIPS `ra` is left out, since it is the link register.
+ * Names come back without the `reg_` prefix, ordered by letters then number
+ * (x2 before x10). A file with none yields an empty list.
+ *
+ * @param crash_data A read_crash_file() result
+ * @param set        All of them, or only the callee-saved ones
+ * @return (name, hex value) pairs
+ */
+std::vector<std::pair<std::string, std::string>>
+extra_registers(const nlohmann::json& crash_data, RegisterSet set = RegisterSet::All);
 
 /**
  * @brief Delete the crash file after it has been processed
@@ -209,6 +241,21 @@ namespace detail {
  * @return now_ms - start_ms, modulo 2^32.
  */
 uint32_t elapsed_ms(uint32_t start_ms, uint32_t now_ms) noexcept;
+
+/**
+ * @brief Format one crash-file register line, `reg_<name>:0x<hex>\n`
+ *
+ * Async-signal-safe: no allocation, writes only into @p out. The hex has no
+ * leading zeros, as every other crash-file address does.
+ *
+ * @param out      Destination, NUL-terminated on success
+ * @param out_size Size of @p out in bytes
+ * @param name     Register name without the `reg_` prefix
+ * @param value    Register value
+ * @return Bytes written before the NUL, or 0 (with @p out left empty when it
+ *         has room for the NUL) when the line does not fit
+ */
+size_t format_register_line(char* out, size_t out_size, const char* name, uintptr_t value) noexcept;
 
 } // namespace detail
 

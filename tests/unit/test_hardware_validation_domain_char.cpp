@@ -8,19 +8,17 @@
  * These tests capture the CURRENT behavior of hardware validation subjects
  * in PrinterState before extraction to a dedicated state class.
  *
- * Hardware validation subjects (8 total):
+ * Hardware validation subjects (7 total):
  * - hardware_status_level_ (int) - 0=OK, 1=ATTENTION, 2=CRITICAL
  * - hardware_critical_count_ (int) - count of critical issues
  * - hardware_warning_count_ (int) - count of warning (expected_missing) issues
  * - hardware_info_count_ (int) - count of info (newly_discovered) issues
- * - hardware_session_count_ (int) - count of session change issues
  * - hardware_status_title_ (string) - "All Healthy" or "X Issues Detected"
  * - hardware_status_detail_ (string) - e.g., "1 critical, 2 missing, 1 new"
  * - hardware_issues_label_ (string) - "1 Hardware Issue" or "5 Hardware Issues"
  *
  * Update mechanism:
  * - set_hardware_validation_result(HardwareValidationResult) - synchronous
- * - remove_hardware_issue(string) - removes issue and re-applies result
  *
  * Key behaviors:
  * - All subjects initialize to 0/"" or default strings
@@ -98,7 +96,6 @@ TEST_CASE_METHOD(FreshRegisteredPrinterState,
         REQUIRE(lv_subject_get_int(get_subject_by_name("hardware_critical_count")) == 0);
         REQUIRE(lv_subject_get_int(get_subject_by_name("hardware_warning_count")) == 0);
         REQUIRE(lv_subject_get_int(get_subject_by_name("hardware_info_count")) == 0);
-        REQUIRE(lv_subject_get_int(get_subject_by_name("hardware_session_count")) == 0);
     }
 
     SECTION("status_title is non-empty for empty result") {
@@ -137,7 +134,6 @@ TEST_CASE_METHOD(FreshRegisteredPrinterState,
     SECTION("other category counts remain 0") {
         REQUIRE(lv_subject_get_int(get_subject_by_name("hardware_warning_count")) == 0);
         REQUIRE(lv_subject_get_int(get_subject_by_name("hardware_info_count")) == 0);
-        REQUIRE(lv_subject_get_int(get_subject_by_name("hardware_session_count")) == 0);
     }
 
     SECTION("status_title shows '2 Issues Detected'") {
@@ -218,42 +214,16 @@ TEST_CASE_METHOD(FreshRegisteredPrinterState,
         REQUIRE(lv_subject_get_int(get_subject_by_name("hardware_info_count")) == 3);
     }
 
-    SECTION("status_detail shows '3 new'") {
-        lv_subject_t* subject = get_subject_by_name("hardware_status_detail");
-        REQUIRE(std::string(lv_subject_get_string(subject)) == "3 new");
+    // New hardware is no issue: the headline counts it as new items.
+    SECTION("status_title counts new items") {
+        lv_subject_t* subject = get_subject_by_name("hardware_status_title");
+        REQUIRE(std::string(lv_subject_get_string(subject)) == "3 new items");
     }
 
-    SECTION("issues_label shows '3 Hardware Issues'") {
+    SECTION("issues_label counts new items") {
         REQUIRE(std::string(lv_subject_get_string(
                     state.hardware_validation_state().get_hardware_issues_label_subject())) ==
-                "3 Hardware Issues");
-    }
-}
-
-// ============================================================================
-// Session Changed Issues Tests
-// ============================================================================
-
-TEST_CASE_METHOD(FreshRegisteredPrinterState,
-                 "Hardware validation characterization: session changed issues only",
-                 "[characterization][hardware-validation][setter]") {
-    HardwareValidationResult result;
-    // Session changes are warnings that hardware was present last session but is now missing
-    HardwareIssue session_issue;
-    session_issue.hardware_name = "temperature_sensor enclosure";
-    session_issue.hardware_type = HardwareType::SENSOR;
-    session_issue.severity = HardwareIssueSeverity::WARNING;
-    session_issue.message = "Was present last session";
-    result.changed_from_last_session.push_back(session_issue);
-    state.hardware_validation_state().set_hardware_validation_result(result);
-
-    SECTION("session_count matches number of changed_from_last_session issues") {
-        REQUIRE(lv_subject_get_int(get_subject_by_name("hardware_session_count")) == 1);
-    }
-
-    SECTION("status_detail shows '1 changed'") {
-        lv_subject_t* subject = get_subject_by_name("hardware_status_detail");
-        REQUIRE(std::string(lv_subject_get_string(subject)) == "1 changed");
+                "3 new items");
     }
 }
 
@@ -274,7 +244,6 @@ TEST_CASE_METHOD(FreshRegisteredPrinterState, "Hardware validation characterizat
         REQUIRE(lv_subject_get_int(get_subject_by_name("hardware_critical_count")) == 1);
         REQUIRE(lv_subject_get_int(get_subject_by_name("hardware_warning_count")) == 2);
         REQUIRE(lv_subject_get_int(get_subject_by_name("hardware_info_count")) == 1);
-        REQUIRE(lv_subject_get_int(get_subject_by_name("hardware_session_count")) == 0);
     }
 
     SECTION("status_title shows total count") {
@@ -317,7 +286,6 @@ TEST_CASE_METHOD(
         REQUIRE(result.critical_missing.empty());
         REQUIRE(result.expected_missing.empty());
         REQUIRE(result.newly_discovered.empty());
-        REQUIRE(result.changed_from_last_session.empty());
         REQUIRE(result.has_issues() == false);
     }
 
@@ -336,83 +304,6 @@ TEST_CASE_METHOD(
     }
 }
 
-// ============================================================================
-// remove_hardware_issue Tests
-// ============================================================================
-
-TEST_CASE_METHOD(FreshRegisteredPrinterState,
-                 "Hardware validation characterization: remove_hardware_issue",
-                 "[characterization][hardware-validation][remove]") {
-    SECTION("removes issue from expected_missing") {
-        HardwareValidationResult result;
-        result.expected_missing.push_back(make_warning("probe"));
-        result.expected_missing.push_back(make_warning("bltouch"));
-        state.hardware_validation_state().set_hardware_validation_result(result);
-
-        state.hardware_validation_state().remove_hardware_issue("probe");
-
-        REQUIRE(lv_subject_get_int(get_subject_by_name("hardware_warning_count")) == 1);
-        REQUIRE(state.hardware_validation_state()
-                    .get_hardware_validation_result()
-                    .expected_missing.size() == 1);
-    }
-
-    SECTION("removing last issue sets has_issues to 0") {
-        HardwareValidationResult result;
-        result.critical_missing.push_back(make_critical("extruder"));
-        state.hardware_validation_state().set_hardware_validation_result(result);
-
-        REQUIRE(state.hardware_validation_state().has_hardware_issues() == true);
-
-        state.hardware_validation_state().remove_hardware_issue("extruder");
-
-        REQUIRE(state.hardware_validation_state().has_hardware_issues() == false);
-        REQUIRE(std::string(lv_subject_get_string(get_subject_by_name("hardware_status_title"))) ==
-                "All Healthy");
-    }
-
-    SECTION("removes issue from critical_missing") {
-        HardwareValidationResult result;
-        result.critical_missing.push_back(make_critical("extruder"));
-        result.critical_missing.push_back(make_critical("heater_bed"));
-        state.hardware_validation_state().set_hardware_validation_result(result);
-
-        state.hardware_validation_state().remove_hardware_issue("extruder");
-
-        REQUIRE(lv_subject_get_int(get_subject_by_name("hardware_critical_count")) == 1);
-        REQUIRE(state.hardware_validation_state()
-                    .get_hardware_validation_result()
-                    .critical_missing.size() == 1);
-    }
-
-    SECTION("removes issue from newly_discovered") {
-        HardwareValidationResult result;
-        result.newly_discovered.push_back(make_info("neopixel toolhead"));
-        result.newly_discovered.push_back(make_info("fan_generic exhaust"));
-        state.hardware_validation_state().set_hardware_validation_result(result);
-
-        state.hardware_validation_state().remove_hardware_issue("neopixel toolhead");
-
-        REQUIRE(lv_subject_get_int(get_subject_by_name("hardware_info_count")) == 1);
-        REQUIRE(state.hardware_validation_state()
-                    .get_hardware_validation_result()
-                    .newly_discovered.size() == 1);
-    }
-
-    SECTION("removing a name that is not present leaves every list intact") {
-        HardwareValidationResult result;
-        result.critical_missing.push_back(make_critical("extruder"));
-        state.hardware_validation_state().set_hardware_validation_result(result);
-
-        state.hardware_validation_state().remove_hardware_issue("no_such_hardware");
-
-        REQUIRE(lv_subject_get_int(get_subject_by_name("hardware_critical_count")) == 1);
-        REQUIRE(state.hardware_validation_state().has_hardware_issues() == true);
-    }
-}
-
-// ============================================================================
-// String Formatting Tests
 // ============================================================================
 
 TEST_CASE_METHOD(FreshRegisteredPrinterState,
@@ -548,12 +439,12 @@ TEST_CASE_METHOD(FreshRegisteredPrinterState,
         REQUIRE(lv_subject_get_int(level) == 0);
     }
 
-    SECTION("info-only issues select the attention badge, not the OK badge") {
+    SECTION("info-only issues select the info badge, not the attention badge") {
         HardwareValidationResult result;
         result.newly_discovered.push_back(make_info("neopixel toolhead_lights"));
         state.hardware_validation_state().set_hardware_validation_result(result);
 
-        REQUIRE(lv_subject_get_int(level) == 1);
+        REQUIRE(lv_subject_get_int(level) == static_cast<int>(HardwareStatusLevel::INFO));
     }
 
     SECTION("warning issues select the attention badge") {

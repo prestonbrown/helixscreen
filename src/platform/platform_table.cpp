@@ -2,6 +2,8 @@
 
 #include "platform_table.h"
 
+#include <array>
+
 namespace helix::platform {
 
 namespace {
@@ -30,7 +32,7 @@ constexpr uint8_t kElf32 = 1, ELF64 = 2, LE = 1;
 constexpr uint16_t EM_ARM_ = 0x28, EM_AARCH64_ = 0xB7, EM_X86_64_ = 0x3E, EM_MIPS_ = 0x08;
 
 // Rows mirror the toolchains in mk/cross.mk. "ad5x" and "k1" name the board
-// behind the unified "mips" key.
+// behind the unified "mips" key, "ad5m" and "cc1" the board behind "armv7".
 const std::vector<Info> kPlatforms = {
     {"pi", "Raspberry Pi", false, ELF64, LE, EM_AARCH64_, {}},
     {"pi32", "Raspberry Pi (32-bit)", false, kElf32, LE, EM_ARM_, {}},
@@ -43,6 +45,9 @@ const std::vector<Info> kPlatforms = {
     // One build serves the K2, K2 Pro and K2 Plus, so the name covers all three.
     {"k2", "Creality K2", true, kElf32, LE, EM_ARM_, {}},
     {"cc1", "Elegoo Centauri Carbon", true, kElf32, LE, EM_ARM_, {}},
+    // The AD5M asks for the zmod files and the Centauri Carbon has none; on a CC1 they
+    // are 404s, which the collector skips.
+    {"armv7", "ARMv7 (AD5M / Centauri Carbon)", true, kElf32, LE, EM_ARM_, kZmodDiagnosticFiles},
     {"snapmaker-u1", "Snapmaker U1", true, ELF64, LE, EM_AARCH64_, {}},
     // The K-Touch ships a firmware image, never an ELF release zip.
     {"esp32", "BTT K-Touch", false, 0, 0, 0, {}},
@@ -77,6 +82,48 @@ std::vector<std::string> release_asset_keys(const std::string& key, board::Board
     return keys;
 }
 
+namespace {
+
+// Builds published as one package per board they serve, and those boards. Each board's
+// package is its board row's legacy_release_asset.
+struct PerBoardPackages {
+    const char* key;
+    std::array<board::Board, 2> boards;
+};
+// VENDOR_OK: the platform table's own row of which boards a key's packages serve
+constexpr PerBoardPackages kPerBoardPackages[] = {
+    {"armv7", {board::Board::Ad5m, board::Board::Cc1}},
+};
+
+const PerBoardPackages* per_board_packages(const std::string& key) {
+    for (const auto& row : kPerBoardPackages) {
+        if (key == row.key) {
+            return &row;
+        }
+    }
+    return nullptr;
+}
+
+} // namespace
+
+bool packages_per_board(const std::string& key) {
+    return per_board_packages(key) != nullptr;
+}
+
+std::string package_asset_key(const std::string& key, board::Board board) {
+    const auto* row = per_board_packages(key);
+    if (row == nullptr) {
+        return key;
+    }
+    for (const auto served : row->boards) {
+        if (served == board) {
+            const char* own = board::info(board).legacy_release_asset;
+            return own != nullptr ? own : "";
+        }
+    }
+    return "";
+}
+
 std::string display_name(const std::string& key) {
     const auto* p = find(key);
     return p ? p->display_name : key;
@@ -95,9 +142,12 @@ bool elf_header_matches(const Info& platform, const uint8_t (&header)[20]) {
 
 std::string current_key() {
 #ifdef HELIX_PLATFORM_AD5M
+    // The Klipper Mod buildroot build (ad5m-br) serves the AD5M alone.
     return "ad5m";
-#elif defined(HELIX_PLATFORM_CC1)
-    return "cc1";
+#elif defined(HELIX_PLATFORM_ARMV7)
+    // One binary serves the AD5M and the Centauri Carbon; helix::board::current()
+    // tells them apart at runtime, as it does for the MIPS boards below.
+    return "armv7";
 #elif defined(HELIX_PLATFORM_MIPS)
     // One binary serves the K1 series, the AD5X and the Creator 5 line, so one
     // platform key. Which board the binary is ON is a separate runtime question

@@ -1,18 +1,21 @@
 <?xml version="1.0"?>
 <!-- Copyright (C) 2025-2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Hardware Issue Row - Displays a single hardware validation issue -->
+<!-- Hardware Issue Row - One hardware inventory row: what it is, its state, its actions -->
 <!-- A flat row inside a setting_group card: the group draws the card, the row only its content -->
 <!-- After creating, call ui_severity_card_finalize(row) to show correct icon -->
 <component>
   <api>
     <prop name="severity" type="string"/>
     <!-- "error", "warning", "info" -->
-    <!-- Index the Ignore and Save callbacks receive as event user_data. C++ sets
+    <!-- Index both button callbacks receive as event user_data. C++ sets
          hardware_name after creation: object names are printer data. -->
     <prop name="index" type="int" default="0"/>
     <!-- A translation key: the row shows it in the current language -->
     <prop name="message" type="string" default=""/>
+    <!-- Button labels, translation keys; an empty one hides its button -->
+    <prop name="primary" type="string" default=""/>
+    <prop name="secondary" type="string" default=""/>
   </api>
   <!-- severity_card selects the per-severity icon; the enclosing group supplies the card -->
   <view name="hardware_issue_row"
@@ -40,20 +43,19 @@
       <text_body name="hardware_name" width="100%" text="" long_mode="wrap"/>
       <text_small name="issue_message" width="100%" text="Issue description" translation_tag="$message" long_mode="wrap"/>
     </lv_obj>
-    <!-- Action buttons: every issue can be ignored -->
+    <!-- Action buttons: what the row's state allows -->
     <lv_obj name="action_buttons"
             width="content" height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_xs"
             scrollable="false" style_flex_cross_place="center">
-      <!-- Ignore button (mark as optional) -->
-      <ui_button name="ignore_btn"
-                 width="content" height="#button_height" style_min_width="64" variant="ghost" text="Ignore">
-        <event_cb trigger="clicked" callback="on_hardware_issue_ignore" user_data="$index"/>
+      <ui_button name="secondary_btn"
+                 width="content" height="#button_height" hidden_if_prop_eq="$secondary|" style_min_width="64"
+                 variant="outline" text="$secondary" translation_tag="$secondary">
+        <event_cb trigger="clicked" callback="on_hardware_row_secondary" user_data="$index"/>
       </ui_button>
-      <!-- Save button (add to expected list): only newly discovered (info) hardware -->
-      <ui_button name="save_btn"
-                 width="content" height="#button_height" hidden_if_prop_not_eq="$severity|info" style_min_width="64"
-                 variant="primary" text="Save">
-        <event_cb trigger="clicked" callback="on_hardware_issue_save" user_data="$index"/>
+      <ui_button name="primary_btn"
+                 width="content" height="#button_height" hidden_if_prop_eq="$primary|" style_min_width="64"
+                 variant="primary" text="$primary" translation_tag="$primary">
+        <event_cb trigger="clicked" callback="on_hardware_row_primary" user_data="$index"/>
       </ui_button>
     </lv_obj>
   </view>

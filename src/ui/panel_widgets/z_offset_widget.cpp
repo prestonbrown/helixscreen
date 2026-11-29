@@ -48,10 +48,12 @@ helix::Subject s_rung_subject{};
 helix::Subject s_show_save_subject{};
 helix::Subject s_show_steppers_subject{};
 helix::Subject s_show_tool_label_subject{};
+helix::Subject s_show_tape_range_subject{};
 helix::Subject s_status_subject{};
 helix::Subject s_value_text_subject{};
 helix::Subject s_caption_text_subject{};
 helix::Subject s_step_text_subject{};
+helix::Subject s_step_microns_subject{};
 helix::Subject s_tool_text_subject{};
 char s_value_text_buf[32];
 char s_caption_text_buf[48];
@@ -71,6 +73,8 @@ void z_offset_init_subjects() {
         UI_MANAGED_SUBJECT_INT(s_show_steppers_subject, 0, "z_offset_show_steppers", s_subjects);
         UI_MANAGED_SUBJECT_INT(s_show_tool_label_subject, 0, "z_offset_show_tool_label",
                                s_subjects);
+        UI_MANAGED_SUBJECT_INT(s_show_tape_range_subject, 0, "z_offset_show_tape_range",
+                               s_subjects);
         UI_MANAGED_SUBJECT_INT(s_status_subject, 0, "z_offset_status", s_subjects);
         UI_MANAGED_SUBJECT_STRING(s_value_text_subject, s_value_text_buf, "", "z_offset_value_text",
                                   s_subjects);
@@ -78,6 +82,10 @@ void z_offset_init_subjects() {
                                   "z_offset_caption_text", s_subjects);
         UI_MANAGED_SUBJECT_STRING(s_step_text_subject, s_step_text_buf, "", "z_offset_step_text",
                                   s_subjects);
+        // The baby step's size zooms the indicator's tape.
+        UI_MANAGED_SUBJECT_INT(s_step_microns_subject,
+                               helix::zoffset::step_microns(helix::zoffset::kZStepDefaultIndex),
+                               "z_offset_step_microns", s_subjects);
         UI_MANAGED_SUBJECT_STRING(s_tool_text_subject, s_tool_text_buf, "", "z_offset_tool_text",
                                   s_subjects);
     });
@@ -273,6 +281,12 @@ void ZOffsetWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
         spdlog::warn("[ZOffsetWidget] z_offset_save_available is not published; the value "
                      "will not follow unsaved offsets");
     }
+    // The step can change on another surface (Print Tune): the chip and the tape's
+    // zoom follow it.
+    if (lv_subject_t* step = zoffset::get_step_index_subject()) {
+        step_index_observer_ =
+            ui::observe<int>(step, this, on_change, zoffset::get_step_index_lifetime());
+    }
     auto& tools = ToolState::instance();
     const auto tools_lifetime = tools.get_subjects_lifetime();
     tools_version_observer_ =
@@ -300,6 +314,7 @@ void ZOffsetWidget::detach() {
     pending_observer_.reset();
     print_active_observer_.reset();
     save_available_observer_.reset();
+    step_index_observer_.reset();
     tools_version_observer_.reset();
     active_tool_observer_.reset();
     per_tool_observer_.reset();
@@ -324,6 +339,7 @@ void ZOffsetWidget::on_size_changed(int /*colspan*/, int /*rowspan*/, int width_
     lv_subject_set_int(&s_show_save_subject, verdict_.show_save_row ? 1 : 0);
     lv_subject_set_int(&s_show_steppers_subject, verdict_.show_steppers ? 1 : 0);
     lv_subject_set_int(&s_show_tool_label_subject, verdict_.show_tool_label ? 1 : 0);
+    lv_subject_set_int(&s_show_tape_range_subject, verdict_.show_tape_range ? 1 : 0);
     publish(live);
 
     spdlog::debug("[ZOffsetWidget] on_size_changed {}x{} rung={} decimals={} save={} steppers={} "
@@ -349,6 +365,8 @@ void ZOffsetWidget::publish(const LiveState& live) {
     set(&s_value_text_subject, format_z_offset_value(live.readings.microns, verdict_.decimals));
     set(&s_caption_text_subject, compose_caption(live.readings));
     set(&s_step_text_subject, step_text(zoffset::persisted_step_index()));
+    lv_subject_set_int(&s_step_microns_subject,
+                       zoffset::step_microns(zoffset::persisted_step_index()));
     set(&s_tool_text_subject, live.tool_label);
     lv_subject_set_int(&s_status_subject,
                        static_cast<int>(status::z_offset_status(live.save_available)));

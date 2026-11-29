@@ -3707,3 +3707,29 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     CHECK(events[0]["failure_class"] == "accelerometer");
     CHECK(events[0]["duration_bucket"] == "5-15min");
 }
+
+// ============================================================================
+// hardware_profile macros section [telemetry][hw_macros]
+// ============================================================================
+
+TEST_CASE("hardware_profile macro flags report what discovery matched", "[telemetry][hw_macros]") {
+    auto section_for = [](std::vector<std::string> objects) {
+        helix::PrinterDiscovery hw;
+        hw.parse_objects(nlohmann::json(objects));
+        return TelemetryManagerTestAccess::hw_macros_section(hw);
+    };
+
+    SECTION("a macro discovery recognizes is reported") {
+        auto m = section_for({"gcode_macro BED_SOAK", "gcode_macro INTRO_LINE"});
+        CHECK(m["has_heat_soak"] == true);
+        CHECK(m["has_purge_line"] == true);
+        CHECK(m["has_nozzle_clean"] == false);
+    }
+
+    SECTION("a macro discovery does not recognize is not reported") {
+        auto m = section_for({"gcode_macro PURGE_FILAMENT", "gcode_macro PRINT_START"});
+        CHECK(m["has_heat_soak"] == false);
+        CHECK(m["has_purge_line"] == false);
+        CHECK(m["has_print_start"] == true);
+    }
+}

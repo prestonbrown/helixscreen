@@ -273,6 +273,10 @@ TEST_CASE("bypass toggle chain: a head that reads loaded with no lane loaded unl
           "[ams][bypass-home][bypass_guard]") {
     BypassToggleFixtureOf<HeadSensorMockBackend> fx;
     seed_print_state(PrintJobState::STANDBY);
+    // The mock starts with its first lane loaded; empty every lane first.
+    REQUIRE(fx.backend->unload_filament(0).result == AmsResult::SUCCESS);
+    fx.backend->wait_for_operation_thread();
+    settle_backend_events();
     REQUIRE_FALSE(fx.backend->get_system_info().filament_loaded);
     fx.backend->head_reads_loaded = true;
 

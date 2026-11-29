@@ -233,6 +233,7 @@ inline std::map<std::string, nlohmann::json> record_one_of_every_event(Telemetry
         "reg_sp:0x7ffc0000\n"
         "reg_lr:0x401200\n"
         "reg_bp:0x7ffc0040\n"
+        "reg_x19:0x7ffc0100\n"
         "load_base:0x400000\n"
         "bt:0x401000\n"
         "bt:0x401200\n"

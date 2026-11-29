@@ -3,7 +3,7 @@
 // build out of the issue tracker (see issue #1410).
 //
 // A HelixScreen build reports whatever UpdateChecker::get_platform_key() compiles
-// in, plus platform keys retired by the MIPS unification that deployed binaries
+// in, plus platform keys retired by the MIPS and armv7 unifications that deployed binaries
 // keep sending until the fleet turns over. A report naming anything else came
 // from a modified binary, whose addresses resolve against no symbol file we
 // publish — so the issue it files is unactionable no matter how complete it looks.
@@ -19,7 +19,7 @@ import { isKnownPlatform } from "../index";
 const RELEASE_PLATFORMS = [
   "ad5m",
   "android",
-  "cc1",
+  "armv7",
   "esp32",
   "k2",
   "mips",
@@ -34,6 +34,7 @@ const RELEASE_PLATFORMS = [
 const RETIRED_PLATFORMS = [
   "k1", // pre-unification K1 series builds; now "mips"
   "ad5x", // pre-unification AD5X builds; now "mips"
+  "cc1", // pre-unification Centauri Carbon builds; now "armv7"
 ];
 
 describe("isKnownPlatform", () => {
@@ -45,7 +46,7 @@ describe("isKnownPlatform", () => {
 
   it("accepts retired keys while pre-unification binaries remain deployed", () => {
     // Refusing these would silently drop every crash report from the
-    // pre-unification k1/ad5x fleet.
+    // pre-unification k1/ad5x/cc1 fleet.
     for (const p of RETIRED_PLATFORMS) {
       expect(isKnownPlatform(p), `${p} should still be accepted`).toBe(true);
     }

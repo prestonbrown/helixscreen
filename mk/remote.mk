@@ -93,7 +93,7 @@ remote-sync:
 # Retrieves only final binaries (not object files) - use remote-fetch-full for everything
 remote-fetch:
 	@echo "$(CYAN)$(BOLD)Fetching binaries from $(REMOTE_SSH_TARGET):$(REMOTE_DIR)/build/...$(RESET)"
-	@mkdir -p build/pi/bin build/ad5m/bin build/bin
+	@mkdir -p build/pi/bin build/armv7/bin build/bin
 	rsync -avz --progress \
 		--exclude='*.o' \
 		--exclude='*.d' \
@@ -124,10 +124,10 @@ remote-fetch-pi:
 
 remote-fetch-ad5m:
 	@echo "$(CYAN)Fetching AD5M binaries from $(REMOTE_HOST)...$(RESET)"
-	@mkdir -p build/ad5m/bin
+	@mkdir -p build/armv7/bin
 	rsync -az \
-		$(REMOTE_SSH_TARGET):$(REMOTE_DIR)/build/ad5m/bin/ \
-		./build/ad5m/bin/
+		$(REMOTE_SSH_TARGET):$(REMOTE_DIR)/build/armv7/bin/ \
+		./build/armv7/bin/
 	@echo "$(GREEN)✓ AD5M binaries retrieved$(RESET)"
 
 remote-fetch-native:
@@ -151,8 +151,8 @@ remote-fetch-ad5m-full:
 	@echo "$(CYAN)Fetching full AD5M build from $(REMOTE_HOST)...$(RESET)"
 	@mkdir -p build/ad5m
 	rsync -az --info=progress2 \
-		$(REMOTE_SSH_TARGET):$(REMOTE_DIR)/build/ad5m/ \
-		./build/ad5m/
+		$(REMOTE_SSH_TARGET):$(REMOTE_DIR)/build/armv7/ \
+		./build/armv7/
 	@echo "$(GREEN)✓ Full AD5M build retrieved$(RESET)"
 
 # Clean remote build directory
@@ -195,7 +195,7 @@ remote-ad5m: remote-sync
 	ELAPSED=$$((END_TIME - START_TIME)); \
 	echo "$(GREEN)✓ Remote build completed in $${ELAPSED}s$(RESET)"
 	@$(MAKE) --no-print-directory remote-fetch-ad5m
-	@echo "$(GREEN)$(BOLD)✓ AD5M build complete - binaries in build/ad5m/$(RESET)"
+	@echo "$(GREEN)$(BOLD)✓ AD5M build complete - binaries in build/armv7/$(RESET)"
 
 # Build native Linux on the remote host.
 #
@@ -245,12 +245,12 @@ remote-status:
 	@echo "Docker status:"
 	@ssh $(REMOTE_SSH_TARGET) "docker info >/dev/null 2>&1 && echo '  ✓ Docker is running' || echo '  $(YELLOW)⚠ Docker not available$(RESET)'"
 	@ssh $(REMOTE_SSH_TARGET) "docker image inspect helixscreen/toolchain-pi >/dev/null 2>&1 && echo '  ✓ Pi toolchain image exists' || echo '  ○ Pi toolchain not built yet'"
-	@ssh $(REMOTE_SSH_TARGET) "docker image inspect helixscreen/toolchain-ad5m >/dev/null 2>&1 && echo '  ✓ AD5M toolchain image exists' || echo '  ○ AD5M toolchain not built yet'"
+	@ssh $(REMOTE_SSH_TARGET) "docker image inspect helixscreen/toolchain-armv7 >/dev/null 2>&1 && echo '  ✓ armv7 (AD5M + CC1) toolchain image exists' || echo '  ○ armv7 toolchain not built yet'"
 	@echo ""
 	@echo "Project directory:"
 	@ssh $(REMOTE_SSH_TARGET) "test -d $(REMOTE_DIR) && echo '  ✓ $(REMOTE_DIR) exists' || echo '  ○ $(REMOTE_DIR) not created yet'"
 	@ssh $(REMOTE_SSH_TARGET) "test -d $(REMOTE_DIR)/build/pi/bin && ls -la $(REMOTE_DIR)/build/pi/bin/*.screen 2>/dev/null | head -1 | awk '{print \"  Pi binary: \" \$$9 \" (\" \$$5 \" bytes)\"}' || echo '  ○ No Pi binaries'"
-	@ssh $(REMOTE_SSH_TARGET) "test -d $(REMOTE_DIR)/build/ad5m/bin && ls -la $(REMOTE_DIR)/build/ad5m/bin/*.screen 2>/dev/null | head -1 | awk '{print \"  AD5M binary: \" \$$9 \" (\" \$$5 \" bytes)\"}' || echo '  ○ No AD5M binaries'"
+	@ssh $(REMOTE_SSH_TARGET) "test -d $(REMOTE_DIR)/build/armv7/bin && ls -la $(REMOTE_DIR)/build/armv7/bin/*.screen 2>/dev/null | head -1 | awk '{print \"  AD5M binary: \" \$$9 \" (\" \$$5 \" bytes)\"}' || echo '  ○ No AD5M binaries'"
 
 # SSH into remote build host
 remote-ssh:

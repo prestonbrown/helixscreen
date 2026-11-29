@@ -480,7 +480,7 @@ Zmod has an option to rename slots from 0-indexed (0,1,2,3) to 1-indexed (1,2,3,
 | Backlight | `/dev/disp` ioctl (Allwinner sunxi) | `FBIOBLANK` (standard Linux) |
 | Install root | `/opt/helixscreen/` (Forge-X, Klipper Mod), `/srv/helixscreen` (ZMOD) | `/srv/helixscreen` inside Z-Mod's chroot at `/usr/data/.mod/.zmod`, launched by Z-Mod's `/etc/init.d/S80helixscreen` |
 | Multi-material | No (single extruder) | IFS (4 spools) |
-| Build target | `PLATFORM_TARGET=ad5m` | `PLATFORM_TARGET=ad5x` (alias of `mips`) |
+| Build target | `PLATFORM_TARGET=ad5m` (alias of `armv7`) | `PLATFORM_TARGET=ad5x` (alias of `mips`) |
 | Binary | ARM static (glibc sysroot) | MIPS32r2 static (musl), shared with the K1 |
 
 ## Known Limitations

@@ -130,7 +130,32 @@ void AmsSubscriptionBackend::handle_status_update(const nlohmann::json& notifica
     }
     status_eventtime_ =
         params->size() > 1 && (*params)[1].is_number() ? (*params)[1].get<double>() : 0.0;
+    bool tags_changed = false;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        tags_changed = lane_tags_.apply((*params)[0]);
+        if (tags_changed) {
+            for (const auto& [source, tags] : lane_tags_.sources()) {
+                for (const auto& [lane, tag] : tags.lanes) {
+                    spdlog::debug("{} {}: lane {} tag {} uid '{}'", backend_log_tag(), source, lane,
+                                  tag.present ? "present" : "absent", tag.uid);
+                }
+            }
+        }
+    }
     handle_status((*params)[0]);
+    if (tags_changed) {
+        emit_event(EVENT_STATE_CHANGED);
+    }
+}
+
+std::optional<helix::lane_tags::LaneTag> AmsSubscriptionBackend::lane_tag(int slot_index) const {
+    const std::string lane = tag_lane_name(slot_index);
+    if (lane.empty()) {
+        return std::nullopt;
+    }
+    std::lock_guard<std::mutex> lock(mutex_);
+    return lane_tags_.lane(lane);
 }
 
 void AmsSubscriptionBackend::stop() {

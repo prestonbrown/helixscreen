@@ -73,6 +73,10 @@ constexpr ProvenPlatform kRollbackProvenPlatforms[] = {
     // SysV with the watchdog, proven on a CC1 under COSMOS, its GUI switcher
     // included. The launcher's EGL probe needs its own deadline there.
     {"cc1", helix::board::Board::Cc1}, // VENDOR_OK: a proven row of this table
+    // The armv7 key is the AD5M and CC1 rows above in one binary; the board, not the
+    // build, is what was proven.
+    {"armv7", helix::board::Board::Ad5m}, // VENDOR_OK: a proven row of this table
+    {"armv7", helix::board::Board::Cc1},  // VENDOR_OK: a proven row of this table
 };
 
 bool platform_proven(const RollbackFacts& facts) {
