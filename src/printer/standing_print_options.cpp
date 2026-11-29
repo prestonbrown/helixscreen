@@ -12,20 +12,9 @@
 
 namespace helix {
 
-std::string render_standing_gcode(const std::vector<const AmsBackend*>& backends) {
-    std::string out;
-    for (const AmsBackend* backend : backends) {
-        if (backend == nullptr) {
-            continue;
-        }
-        const IPrintRouting* const routing = backend->as<IPrintRouting>();
-        const std::string gcode = routing ? routing->standing_print_gcode() : std::string{};
-        if (gcode.empty()) {
-            continue;
-        }
-        out += (out.empty() ? "" : "\n") + gcode;
-    }
-    return out;
+std::string render_standing_gcode(const AmsBackend* backend) {
+    const IPrintRouting* const routing = backend ? backend->as<IPrintRouting>() : nullptr;
+    return routing ? routing->standing_print_gcode() : std::string{};
 }
 
 nlohmann::json standing_options_record(const std::string& gcode) {

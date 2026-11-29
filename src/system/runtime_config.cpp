@@ -121,7 +121,7 @@ bool RuntimeConfig::should_show_runout_modal() const {
         // by swapping spools. Treat them like "no AMS" for runout guidance so
         // the user gets the same Load/Resume/Cancel modal they would on a
         // single-extruder printer. Bypass doesn't apply to tool changers.
-        if (auto* backend = ams.get_backend(0);
+        if (auto* backend = ams.get_backend();
             backend && backend->supports_per_tool_spool_assignment()) {
             spdlog::debug("[RuntimeConfig] Tool-changer AMS - runout modal allowed");
             return true;
@@ -137,7 +137,7 @@ bool RuntimeConfig::should_show_runout_modal() const {
         //   with nothing put in its place (#1250).
         int bypass_active = lv_subject_get_int(ams.get_bypass_active_subject());
         if (bypass_active == 0) {
-            auto* backend = ams.get_backend(0);
+            auto* backend = ams.get_backend();
             const helix::AmsType type = backend ? backend->get_type() : helix::AmsType::NONE;
             if (backend && backend->raises_runout_fault()) {
                 spdlog::debug("[RuntimeConfig] Suppressing runout modal - {} raises its own "

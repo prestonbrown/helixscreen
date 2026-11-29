@@ -119,13 +119,12 @@ class SpoolmanManager {
      * refresh_spool() walks the slots linked to one id.
      *
      * The bypass spool is a lane like any other: @p slot_index
-     * helix::ams::kBypassSlotIndex names it (@p backend_index is then unused),
-     * and its answer is filed on the bypass lane and written to the bypass
-     * record.
+     * helix::ams::kBypassSlotIndex names it, and its answer is filed on the
+     * bypass lane and written to the bypass record.
      *
      * Called with mutex_ held, which is what makes api_ safe to read.
      */
-    void fetch_linked_slot(int backend_index, int slot_index, int spoolman_id);
+    void fetch_linked_slot(int slot_index, int spoolman_id);
 
   public:
     // Spoolman identity side channel
@@ -190,13 +189,12 @@ class SpoolmanManager {
      * cached slot and the slot's subjects. A filing that changes nothing stops
      * at the lane.
      *
-     * @param owner         The backend holding the slot
-     * @param backend_index Its index in AmsState
-     * @param slot_index    Slot the spool is linked on (0-based, global)
-     * @param spool         The record Spoolman returned
+     * @param owner      The backend holding the slot
+     * @param slot_index Slot the spool is linked on (0-based, global)
+     * @param spool      The record Spoolman returned
      * @return whether the lane's Spoolman record changed
      */
-    static bool apply_fetched_spool(helix::AmsBackend& owner, int backend_index, int slot_index,
+    static bool apply_fetched_spool(helix::AmsBackend& owner, int slot_index,
                                     const SpoolInfo& spool);
 
     /// Mark a spool id as unresolvable (Spoolman answered "no such spool").

@@ -13,6 +13,8 @@
 
 namespace helix {
 
+class AmsBackend;
+
 /// Concrete sink type tag. Used instead of `dynamic_cast` for branch logic
 /// (Phase 5 per-extruder routing filters out AMS sinks from external sinks
 /// via this tag; the tracker test helper uses it to count AMS sinks).
@@ -131,6 +133,10 @@ class AmsSlotSink : public IConsumptionSink {
     [[nodiscard]] int backend_index() const {
         return backend_index_;
     }
+    /// The backend holding this slot, or nullptr. The registry gives every
+    /// registered backend sinks; the printer's filament system is backend 0,
+    /// the one AmsState::get_backend() returns.
+    [[nodiscard]] AmsBackend* backend() const;
     [[nodiscard]] int slot_index() const {
         return slot_index_;
     }
