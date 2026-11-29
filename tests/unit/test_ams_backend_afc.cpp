@@ -6350,6 +6350,19 @@ TEST_CASE("AFC change_tool takes a T number above the lane count when a lane car
         CHECK_FALSE(helper.change_tool(5));
         CHECK(helper.captured_gcodes.empty());
     }
+
+    SECTION("before AFC publishes its maps, a T number past the lanes that no lane carries is "
+            "refused") {
+        AmsBackendAfcTestHelper helper;
+        helper.initialize_test_lanes_with_slots(4);
+        helper.set_running(true);
+        helper.captured_gcodes.clear();
+        CHECK(helper.change_tool(999).result == AmsResult::INVALID_TOOL);
+        CHECK(helper.change_tool(4).result == AmsResult::INVALID_TOOL);
+        CHECK(helper.captured_gcodes.empty());
+        REQUIRE(helper.change_tool(3));
+        CHECK(helper.captured_gcodes == std::vector<std::string>{"T3"});
+    }
 }
 
 TEST_CASE("AFC SET_MAP takes a T number above the lane count when a lane carries it",

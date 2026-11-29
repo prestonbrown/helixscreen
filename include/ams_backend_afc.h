@@ -1134,7 +1134,8 @@ class AmsBackendAfc : public AmsSubscriptionBackend {
     /// position: AFC registers T<n> for every tool in every lane's map (the
     /// extras of a multi-tool lane included), so lane4 may run T7 on a
     /// four-lane unit, and SET_MAP and T<n> both refuse an unregistered one.
-    /// True for any tool >= 0 until AFC has published its registered set.
+    /// Until AFC has published its registered set, true for a tool below the
+    /// lane count or listed in a lane's map.
     /// @pre mutex_ held.
     [[nodiscard]] bool tool_registered_locked(int tool_number) const;
 
