@@ -181,9 +181,7 @@ class AmsBackend : public AmsCapabilityHost {
   public:
     virtual ~AmsBackend() = default;
 
-    // ========================================================================
     // Event Types
-    // ========================================================================
 
     /**
      * @brief Standard AMS event types
@@ -204,9 +202,7 @@ class AmsBackend : public AmsCapabilityHost {
     static constexpr const char* kEventAttentionRequired =
         "ATTENTION"; ///< User intervention needed
 
-    // ========================================================================
     // Lifecycle Management
-    // ========================================================================
 
     /**
      * @brief Initialize and start the AMS backend
@@ -306,9 +302,7 @@ class AmsBackend : public AmsCapabilityHost {
     int backend_index_ = -1;
 
   public:
-    // ========================================================================
     // Event System
-    // ========================================================================
 
     /**
      * @brief Callback type for AMS events
@@ -329,9 +323,7 @@ class AmsBackend : public AmsCapabilityHost {
      */
     virtual void set_event_callback(EventCallback callback) = 0;
 
-    // ========================================================================
     // State Queries
-    // ========================================================================
 
     /**
      * @brief Get current AMS system information
@@ -806,9 +798,7 @@ class AmsBackend : public AmsCapabilityHost {
         return {};
     }
 
-    // ========================================================================
     // Filament Path Visualization
-    // ========================================================================
 
     /**
      * @brief Get the path topology for this AMS system
@@ -1024,9 +1014,7 @@ class AmsBackend : public AmsCapabilityHost {
         return false;
     }
 
-    // ========================================================================
     // Filament Operations
-    // ========================================================================
 
     /**
      * @brief Does this backend's load/unload/tool-change macro home the toolhead
@@ -1234,7 +1222,6 @@ class AmsBackend : public AmsCapabilityHost {
         return !unit.lane_is_hub_routed[static_cast<size_t>(lane)];
     }
 
-    // ========================================================================
     // Filament Operations
     //
     // Every real backend derives from AmsSubscriptionBackend, which implements
@@ -1243,7 +1230,6 @@ class AmsBackend : public AmsCapabilityHost {
     // writes instead. So a subscription backend does not implement these
     // directly and cannot skip the gate. Only AmsBackendMock, which has no
     // IMoonrakerAPI and therefore no print state to consult, overrides them here.
-    // ========================================================================
 
     /**
      * @brief Load filament from specified slot (async)
@@ -1283,17 +1269,13 @@ class AmsBackend : public AmsCapabilityHost {
      */
     virtual AmsError unload_filament(int slot_index) = 0;
 
-    // ========================================================================
     // Batch Filament Operations (parallel-toolhead printers)
-    // ========================================================================
 
-    // ========================================================================
     // Heads (backend-neutral filament questions)
     //
     // A head is a nozzle filament is fed into. None of these read the current
     // tool or slot: which head is mounted or active is never an input to a
     // filament op.
-    // ========================================================================
 
     /// How many heads filament can be fed into. One on a shared toolhead.
     [[nodiscard]] virtual int filament_head_count() const {
@@ -1469,9 +1451,7 @@ class AmsBackend : public AmsCapabilityHost {
         return tool < 0 ? std::string() : "T" + std::to_string(tool); // DISPLAY_NUMBERING_OK: gcode
     }
 
-    // ========================================================================
     // Recovery Operations
-    // ========================================================================
 
     /**
      * @brief Attempt recovery from error state
@@ -1840,9 +1820,7 @@ class AmsBackend : public AmsCapabilityHost {
         return true;
     }
 
-    // ========================================================================
     // Resume Preparation
-    // ========================================================================
 
     /**
      * @brief Completion callback for prepare_for_resume()
@@ -1882,9 +1860,7 @@ class AmsBackend : public AmsCapabilityHost {
         }
     }
 
-    // ========================================================================
     // Configuration Operations
-    // ========================================================================
 
     /**
      * @brief Apply a person's edit to a slot's filament information.
@@ -2159,9 +2135,7 @@ class AmsBackend : public AmsCapabilityHost {
         (void)record;
     }
 
-    // ========================================================================
     // Bypass Mode Operations
-    // ========================================================================
 
     /**
      * @brief Enable bypass mode
@@ -2190,9 +2164,7 @@ class AmsBackend : public AmsCapabilityHost {
      */
     [[nodiscard]] virtual bool is_bypass_active() const = 0;
 
-    // ========================================================================
     // Environment zones
-    // ========================================================================
 
     /**
      * @brief The environment zones this system exposes.
@@ -2214,9 +2186,7 @@ class AmsBackend : public AmsCapabilityHost {
     [[nodiscard]] virtual std::vector<helix::printer::EnvironmentZone>
     get_environment_zones(int unit = -1) const;
 
-    // ========================================================================
     // Endless Spool Control
-    // ========================================================================
 
     /**
      * @brief What this backend can do about endless spool.
@@ -2388,9 +2358,7 @@ class AmsBackend : public AmsCapabilityHost {
     [[nodiscard]] int endless_spool_slot_count() const;
 
   public:
-    // ========================================================================
     // Tool Mapping Control
-    // ========================================================================
 
     /**
      * @brief Get current tool-to-slot mapping
@@ -2463,9 +2431,7 @@ class AmsBackend : public AmsCapabilityHost {
      */
     [[nodiscard]] bool firmware_reported_tool_mapping() const;
 
-    // ========================================================================
     // Device-Specific Actions
-    // ========================================================================
 
     /**
      * @brief Get available device sections for this backend
@@ -2549,9 +2515,7 @@ class AmsBackend : public AmsCapabilityHost {
         return false;
     }
 
-    // ========================================================================
     // Capability Queries
-    // ========================================================================
 
     /**
      * @brief How this backend maps tool numbers to filament slots.
@@ -3126,9 +3090,7 @@ class AmsBackend : public AmsCapabilityHost {
      */
     [[nodiscard]] virtual std::string normalize_material(const std::string& material) const;
 
-    // ========================================================================
     // Discovery Configuration (Optional - default implementations are no-ops)
-    // ========================================================================
 
     /**
      * @brief Hand the backend the discovery snapshot its printer reported
@@ -3145,9 +3107,7 @@ class AmsBackend : public AmsCapabilityHost {
         (void)discovery;
     }
 
-    // ========================================================================
     // Mock Support
-    // ========================================================================
 
     /**
      * @brief Set callback for gcode response injection
@@ -3159,9 +3119,7 @@ class AmsBackend : public AmsCapabilityHost {
      */
     virtual void set_gcode_response_callback(std::function<void(const std::string&)>) {}
 
-    // ========================================================================
     // Sensor Ownership
-    // ========================================================================
 
     /**
      * @brief Whether the backend of @p type owns the filament sensor @p bare_name.
@@ -3224,9 +3182,7 @@ class AmsBackend : public AmsCapabilityHost {
      */
     [[nodiscard]] static nlohmann::json required_status_objects(const helix::PrinterDiscovery& hw);
 
-    // ========================================================================
     // Factory Method
-    // ========================================================================
 
     /**
      * @brief Create appropriate backend for detected AMS type with dependencies
