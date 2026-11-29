@@ -107,7 +107,12 @@ int littlefs_esp_part_erase(const struct lfs_config *c, lfs_block_t block) {
 
     /* A block erased ahead of time (esp_littlefs_erase_ahead) needs no erase now. An erase
      * turns the flash cache off for tens of milliseconds, which stalls anything reading
-     * PSRAM or flash through it, a display's scan-out among them. */
+     * PSRAM or flash through it, a display's scan-out among them.
+     *
+     * Accepted risk: an erase cut short by a power loss can leave a block that reads all
+     * 0xFF while holding marginal cells, and this skips erasing it again. Metadata commits
+     * carry a CRC and littlefs verifies each program, but a data block has no CRC of its
+     * own, so a marginal cell there can read back wrong later. */
     if (littlefs_esp_part_block_erased(efs, block)) {
         return 0;
     }

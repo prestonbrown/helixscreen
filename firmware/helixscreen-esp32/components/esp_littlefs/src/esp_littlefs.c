@@ -372,9 +372,19 @@ esp_err_t esp_littlefs_info(const char* partition_label, size_t *total_bytes, si
     return ESP_OK;
 }
 
+typedef struct {
+    uint8_t *used;
+    lfs_size_t block_count;
+} erase_ahead_map_t;
+
+/* Traversal hands over a block address before reading it, so a damaged filesystem can name
+ * one past the end; that stops the pass, as littlefs's own lookahead callback does. */
 static int erase_ahead_mark_used(void *data, lfs_block_t block) {
-    uint8_t *used = data;
-    used[block / 8] |= (uint8_t)(1u << (block % 8));
+    erase_ahead_map_t *map = data;
+    if (block >= map->block_count) {
+        return LFS_ERR_CORRUPT;
+    }
+    map->used[block / 8] |= (uint8_t)(1u << (block % 8));
     return 0;
 }
 
@@ -392,7 +402,8 @@ esp_err_t esp_littlefs_erase_ahead(const char* partition_label, size_t max_block
     size_t erased = 0;
     size_t pending = 0;
     sem_take(efs);
-    int res = lfs_fs_traverse(efs->fs, erase_ahead_mark_used, used);
+    erase_ahead_map_t map = { .used = used, .block_count = block_count };
+    int res = lfs_fs_traverse(efs->fs, erase_ahead_mark_used, &map);
     if (res < 0) {
         ESP_LOGE(ESP_LITTLEFS_TAG, "erase-ahead: traverse failed (%d)", res);
         err = ESP_FAIL;
