@@ -215,33 +215,41 @@ TEST_CASE("orphan_client_pid adopts only a client with exactly our command line"
 
     const std::string ours("udhcpc\0-f\0-R\0-i\0wlan0\0-p\0/tmp/helix-udhcpc.wlan0.pid\0", 53);
     set_cmdline(ours);
-    CHECK(orphan_client_pid(proc, pidfile, "wlan0") == 321);
+    CHECK(orphan_client_pid(proc, pidfile, "wlan0", "") == 321);
 
     SECTION("a recycled pid running something else") {
         set_cmdline(std::string("sleep\0"
                                 "100\0",
                                 10));
-        CHECK(orphan_client_pid(proc, pidfile, "wlan0") == -1);
+        CHECK(orphan_client_pid(proc, pidfile, "wlan0", "") == -1);
     }
     SECTION("someone else's udhcpc on the same interface") {
         set_cmdline(std::string("udhcpc\0-i\0wlan0\0", 16));
-        CHECK(orphan_client_pid(proc, pidfile, "wlan0") == -1);
+        CHECK(orphan_client_pid(proc, pidfile, "wlan0", "") == -1);
+    }
+    SECTION("ours with the shipped event script, which the command line must name") {
+        const std::string with_script =
+            ours + std::string("-s\0/opt/helixscreen/bin/helix-udhcpc.sh\0", 40);
+        set_cmdline(with_script);
+        CHECK(orphan_client_pid(proc, pidfile, "wlan0", "/opt/helixscreen/bin/helix-udhcpc.sh") ==
+              321);
+        CHECK(orphan_client_pid(proc, pidfile, "wlan0", "") == -1);
     }
     SECTION("ours, but for another interface") {
-        CHECK(orphan_client_pid(proc, pidfile, "wlan1") == -1);
+        CHECK(orphan_client_pid(proc, pidfile, "wlan1", "") == -1);
     }
     SECTION("no process, or no usable pidfile") {
         fs::remove_all(root / "proc/321");
-        CHECK(orphan_client_pid(proc, pidfile, "wlan0") == -1);
+        CHECK(orphan_client_pid(proc, pidfile, "wlan0", "") == -1);
         std::ofstream(pidfile) << "garbage\n";
-        CHECK(orphan_client_pid(proc, pidfile, "wlan0") == -1);
-        CHECK(orphan_client_pid(proc, (root / "missing.pid").string(), "wlan0") == -1);
+        CHECK(orphan_client_pid(proc, pidfile, "wlan0", "") == -1);
+        CHECK(orphan_client_pid(proc, (root / "missing.pid").string(), "wlan0", "") == -1);
     }
     fs::remove_all(root);
 }
 
 TEST_CASE("the started client stays in the foreground and releases on stop", "[wifi_dhcp]") {
-    const auto argv = helix::wifi::detail::dhcp_client_argv("wlan0");
+    const auto argv = helix::wifi::detail::dhcp_client_argv("wlan0", "");
     // Backgrounding (-b) would fork away from the pid we hold and stop.
     CHECK(std::find(argv.begin(), argv.end(), "-f") != argv.end());
     CHECK(std::find(argv.begin(), argv.end(), "-b") == argv.end());

@@ -116,15 +116,22 @@ bool dhcp_client_serves(const std::string& proc_root, const std::string& sys_roo
 std::string dhcp_client_pidfile(const std::string& iface);
 
 /// The argv the keeper starts: BusyBox udhcpc in the foreground (so its pid stays
-/// ours) with its default script, releasing the lease when it is stopped, and
-/// recording its pid in dhcp_client_pidfile().
-std::vector<std::string> dhcp_client_argv(const std::string& iface);
+/// ours), releasing the lease when it is stopped, recording its pid in
+/// dhcp_client_pidfile(), and running @p script for its events (BusyBox's
+/// default script when empty).
+std::vector<std::string> dhcp_client_argv(const std::string& iface, const std::string& script);
+
+/// The event script the app ships (scripts/helix-udhcpc.sh, installed as
+/// `<install root>/bin/helix-udhcpc.sh`): it keeps a wired link's default route
+/// and resolver lines in charge. "" when the install has none.
+std::string dhcp_client_script();
 
 /// The pid in @p pidfile when `<proc_root>/<pid>/cmdline` is exactly
-/// dhcp_client_argv(@p iface): a client an earlier run of the app started. -1
-/// otherwise, so a recycled pid or someone else's udhcpc is never signalled.
+/// dhcp_client_argv(@p iface, @p script): a client an earlier run of the app
+/// started. -1 otherwise, so a recycled pid or someone else's udhcpc is never
+/// signalled.
 pid_t orphan_client_pid(const std::string& proc_root, const std::string& pidfile,
-                        const std::string& iface);
+                        const std::string& iface, const std::string& script);
 
 } // namespace detail
 

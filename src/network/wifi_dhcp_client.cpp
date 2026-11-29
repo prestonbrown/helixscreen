@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "wifi_dhcp_client.h"
 
+#include "app_globals.h"
 #include "system/child_process.h"
 
 #include <spdlog/spdlog.h>
@@ -15,6 +16,7 @@
 #include <string_view>
 #include <sys/wait.h>
 #include <thread>
+#include <unistd.h>
 #include <utility>
 
 namespace fs = std::filesystem;
@@ -264,11 +266,26 @@ std::string dhcp_client_pidfile(const std::string& iface) {
     return "/tmp/helix-udhcpc." + iface + ".pid";
 }
 
-std::vector<std::string> dhcp_client_argv(const std::string& iface) {
+std::vector<std::string> dhcp_client_argv(const std::string& iface, const std::string& script) {
     // -f: stay in the foreground, so the pid we hold is the client's own.
     // -R: release the lease when stopped, so Wi-Fi off leaves no address or route.
     // -p: lets the next run of the app find a client this one left behind.
-    return {"udhcpc", "-f", "-R", "-i", iface, "-p", dhcp_client_pidfile(iface)};
+    std::vector<std::string> argv{
+        "udhcpc", "-f", "-R", "-i", iface, "-p", dhcp_client_pidfile(iface)};
+    if (!script.empty()) {
+        argv.push_back("-s");
+        argv.push_back(script);
+    }
+    return argv;
+}
+
+std::string dhcp_client_script() {
+    const std::string root = app_get_install_root();
+    if (root.empty()) {
+        return {};
+    }
+    const std::string script = root + "/bin/helix-udhcpc.sh";
+    return ::access(script.c_str(), X_OK) == 0 ? script : std::string();
 }
 
 namespace {
@@ -286,7 +303,7 @@ std::vector<std::string> read_cmdline(const fs::path& path) {
 } // namespace
 
 pid_t orphan_client_pid(const std::string& proc_root, const std::string& pidfile,
-                        const std::string& iface) {
+                        const std::string& iface, const std::string& script) {
     std::ifstream in(pidfile);
     std::string text;
     if (!in.is_open() || !std::getline(in, text)) {
@@ -299,18 +316,19 @@ pid_t orphan_client_pid(const std::string& proc_root, const std::string& pidfile
         return -1;
     }
     const auto argv = read_cmdline(fs::path(proc_root) / std::to_string(pid) / "cmdline");
-    return argv == dhcp_client_argv(iface) ? static_cast<pid_t>(pid) : -1;
+    return argv == dhcp_client_argv(iface, script) ? static_cast<pid_t>(pid) : -1;
 }
 
 } // namespace detail
 
 DhcpClientKeeper::Probes system_dhcp_probes() {
     DhcpClientKeeper::Probes probes;
+    const std::string script = detail::dhcp_client_script();
     probes.client_serves = [](const std::string& iface) {
         return detail::dhcp_client_serves("/proc", "/sys", iface);
     };
-    probes.start = [](const std::string& iface) -> pid_t {
-        const std::vector<std::string> args = detail::dhcp_client_argv(iface);
+    probes.start = [script](const std::string& iface) -> pid_t {
+        const std::vector<std::string> args = detail::dhcp_client_argv(iface, script);
         std::vector<const char*> argv;
         argv.reserve(args.size() + 1);
         for (const auto& a : args) {
@@ -327,9 +345,9 @@ DhcpClientKeeper::Probes system_dhcp_probes() {
         // ECHILD: reaped elsewhere (SIGCHLD ignored), so it is gone either way.
         return r == pid || (r < 0 && errno == ECHILD);
     };
-    probes.stop_orphan = [](const std::string& iface) {
+    probes.stop_orphan = [script](const std::string& iface) {
         const std::string pidfile = detail::dhcp_client_pidfile(iface);
-        const pid_t pid = detail::orphan_client_pid("/proc", pidfile, iface);
+        const pid_t pid = detail::orphan_client_pid("/proc", pidfile, iface, script);
         if (pid <= 0) {
             return;
         }
@@ -344,7 +362,7 @@ DhcpClientKeeper::Probes system_dhcp_probes() {
             }
             std::this_thread::sleep_for(std::chrono::milliseconds(50));
         }
-        if (detail::orphan_client_pid("/proc", pidfile, iface) == pid) {
+        if (detail::orphan_client_pid("/proc", pidfile, iface, script) == pid) {
             ::kill(pid, SIGKILL);
         }
     };
