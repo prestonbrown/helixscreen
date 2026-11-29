@@ -6,6 +6,7 @@
 #include "ace_slot_parse.h"
 #include "ams_fault_event.h"
 #include "display_numbering.h"
+#include "dryer_request.h"
 #include "klipper_extruder_naming.h"
 #include "lane_source_store.h"
 #include "lvgl.h"
@@ -58,9 +59,7 @@ std::optional<int> fault_head(int index, const std::string& message) {
 AmsBackendMultiAce::AmsBackendMultiAce(IMoonrakerAPI* api, helix::IMoonrakerClient* client)
     : AmsBackendSnapmaker(api, client) {}
 
-// ============================================================================
 // Engine state
-// ============================================================================
 
 bool AmsBackendMultiAce::active_locked() const {
     return api_version_ == multiace::kApiVersion &&
@@ -329,9 +328,7 @@ void AmsBackendMultiAce::rebuild_units_locked() {
     system_info_.total_slots = total;
 }
 
-// ============================================================================
 // Base hooks
-// ============================================================================
 
 bool AmsBackendMultiAce::head_is_upstream_fed_locked(int head) const {
     return ace_fed_locked(head);
@@ -351,9 +348,7 @@ bool AmsBackendMultiAce::preload_finish_ends_unload_locked(int head) const {
     return ace_fed_locked(head);
 }
 
-// ============================================================================
 // Slot identity
-// ============================================================================
 
 AmsError AmsBackendMultiAce::apply_user_edit(int slot_index, const SlotInfo& info) {
     if (!multiace::bay_of(slot_index)) {
@@ -386,9 +381,7 @@ void AmsBackendMultiAce::after_override_cleared_locked(int slot_index, SlotInfo&
     }
 }
 
-// ============================================================================
 // Queries
-// ============================================================================
 
 PathTopology AmsBackendMultiAce::get_unit_topology(int unit_index) const {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -558,9 +551,7 @@ bool AmsBackendMultiAce::slot_is_actively_loaded(int slot_index) const {
     return slot && slot->status == SlotStatus::LOADED;
 }
 
-// ============================================================================
 // Filament operations
-// ============================================================================
 
 std::optional<AmsError> AmsBackendMultiAce::head_load_refusal(int head, bool ace_head) const {
     if (AmsBackendSnapmaker::slot_has_filament_at_toolhead(head)) {
@@ -987,9 +978,7 @@ AmsError AmsBackendMultiAce::do_filament_batch(const std::vector<int>& slots, bo
     return err;
 }
 
-// ============================================================================
 // Dryer
-// ============================================================================
 
 DryerInfo AmsBackendMultiAce::get_dryer_info(int unit) const {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -1017,8 +1006,10 @@ AmsError AmsBackendMultiAce::start_drying(float temp_c, int duration_min, int fa
     if (ace < 0) {
         return AmsErrorHelper::not_supported("Drying on a unit with no ACE");
     }
-    if (auto refusal = helix::ace::check_dryer_request(dryer, temp_c, duration_min)) {
-        return *refusal;
+    const auto limits = DryerLimits::of(dryer);
+    const auto verdict = classify_dryer_request(limits, temp_c, duration_min);
+    if (!verdict.accepted()) {
+        return dryer_refusal_error(verdict, limits);
     }
     spdlog::info("{} Drying ACE {}: {}°C for {} minutes", backend_log_tag(), ace + 1, temp_c,
                  duration_min);
@@ -1041,23 +1032,14 @@ AmsError AmsBackendMultiAce::stop_drying(int unit) {
 }
 
 AmsError AmsBackendMultiAce::update_drying(float temp_c, int duration_min, int fan_pct, int unit) {
-    auto err = stop_drying(unit);
-    if (!err.success()) {
-        return err;
-    }
-    const DryerInfo dryer = get_dryer_info(unit);
-    const auto [target_temp, target_duration] =
-        helix::ace::restart_request(dryer, temp_c, duration_min);
-    return start_drying(target_temp, target_duration, fan_pct, unit);
+    return restart_drying(*this, temp_c, duration_min, fan_pct, unit);
 }
 
 std::vector<DryingPreset> AmsBackendMultiAce::get_drying_presets() const {
     return get_default_drying_presets();
 }
 
-// ============================================================================
 // Errors
-// ============================================================================
 
 std::optional<helix::ErrorEvent>
 AmsBackendMultiAce::classify_error(const std::string& raw_line,

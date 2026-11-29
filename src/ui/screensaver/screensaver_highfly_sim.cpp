@@ -48,12 +48,16 @@ constexpr float kFieldX0 = 64.0f;
 constexpr Rgb kCLit = kHighflyDay.lit;
 constexpr Rgb INSIDE{200, 216, 230};
 constexpr Rgb kNumeral{226, 238, 250};
-constexpr float kNumeralOpacity = 0.85f;
-/// The numerals' soft shadow: the sky's deep blue, barely there over sky, enough to lift the
-/// pale strokes off white cloud.
-constexpr Rgb kHalo{10, 50, 92};
-constexpr float kHaloOpacity = 0.45f;
-constexpr float kDigitStroke = 0.06f;
+constexpr float kNumeralOpacity = 0.95f;
+/// The numerals' soft shadow: a blue deeper than the sky's, barely there over sky, enough to
+/// keep the lower strokes' outline where they cross white cloud.
+constexpr Rgb kHalo{4, 26, 54};
+constexpr float kHaloOpacity = 0.80f;
+constexpr float kDigitStroke = 0.12f;
+/// The numerals' shadow reach, in digit units, and its least in px: below about 10 px the
+/// shadow beside a stroke is too thin to hold its outline against cloud.
+constexpr float kHaloReach = 0.22f;
+constexpr int32_t kHaloMinPx = 10;
 
 const HeightfieldFog kFog{25.0f, 300.0f, 0.8f, false};
 
@@ -833,7 +837,7 @@ HighFlyClockLayout layout_highfly_clock(int32_t w, int32_t h, int32_t dx, int32_
     const int32_t my = l.seconds[0].y2 + 1 + px(0.1f * u);
     l.meridiem = {sx, my, std::max(l.seconds[1].x2, sx + px(1.2f * u)), my + px(0.3f * gh) - 1};
     // The date block sits in the sky beside the numerals' upper half, clear of the clouds.
-    const int32_t line_h = std::max(10, px(0.055f * static_cast<float>(h)));
+    const int32_t line_h = std::max(10, px(0.068f * static_cast<float>(h)));
     const int32_t lx1 = px(0.05f * static_cast<float>(w)) + dx;
     const int32_t lx2 =
         std::min(px(0.30f * static_cast<float>(w)) + dx, l.digits[0].x1 - px(0.1f * u));
@@ -849,8 +853,8 @@ HighFlyClockLayout layout_highfly_clock(int32_t w, int32_t h, int32_t dx, int32_
     }
     l.date_line = {block_x1, date_y, block_x2, date_y + line_h - 1};
     l.day_line = {block_x1, date_y + line_h, block_x2, date_y + 2 * line_h - 1};
-    l.halo = std::max(3, px(0.12f * u));
-    l.second_halo = std::max(2, px(0.12f * u * 0.6f));
+    l.halo = std::max(kHaloMinPx, px(kHaloReach * u));
+    l.second_halo = std::max(kStrokeHaloMinRadius, px(kHaloReach * u * 0.6f));
     l.bounds = {};
     for (const DirtyRect& d : l.digits) {
         l.bounds.add(d.x1 - l.halo, d.y1 - l.halo, d.x2 + l.halo, d.y2 + l.halo);
@@ -860,7 +864,7 @@ HighFlyClockLayout layout_highfly_clock(int32_t w, int32_t h, int32_t dx, int32_
                      d.y2 + l.second_halo);
     }
     // The text lines' soft shadow reaches this far round their boxes.
-    l.text_halo = std::max(2, px(0.04f * u));
+    l.text_halo = std::max(2, px(0.09f * u));
     for (const DirtyRect& d : {l.meridiem, l.date_line, l.day_line}) {
         l.bounds.add(d.x1 - l.text_halo, d.y1 - l.text_halo, d.x2 + l.text_halo,
                      d.y2 + l.text_halo);

@@ -792,6 +792,7 @@ translations:
   Calibrate part fan: 校准模型风扇
   Calibrate this printer, step by step: '分步校准此打印机'
   Calibrate tool offsets?: 校准工具偏移？
+  Calibrate which tools?: 校准哪些工具？
   Calibrate your printer: '校准您的打印机'
   Calibrate your touchscreen for accurate input: 校准触摸屏以确保输入准确
   Calibrated: 已校准
@@ -2985,6 +2986,7 @@ translations:
   Macro may still be running — response timed out: 宏可能仍在运行 — 响应超时
   Macro skipped while a job holds the printer: 打印任务占用打印机，已跳过宏
   "Macro stopped: printer has no '{}' command": 宏已停止：打印机没有 '{}' 命令
+  Macro the Controls panel's Nozzle Offset button runs. The button stays hidden until one is set: “控制”面板中“喷嘴偏移”按钮运行的宏。选择宏之前该按钮保持隐藏
   Macro to cancel an active print: 取消当前打印的宏
   Macro to clean/wipe the nozzle: 清洁/擦拭喷嘴的宏
   Macro to load filament into extruder: 将耗材加载到挤出机的宏
@@ -3451,6 +3453,7 @@ translations:
   Nothing was saved: 未保存任何内容
   Nothing was saved and the heaters are off.: 未保存任何内容，加热器已关闭。
   Nothing was saved.: '未保存任何内容。'
+  Nothing was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /: '未保存任何内容。请使用字母、数字、空格以及 + - _ . ( ) / 重命名材料'
   Notification: 通知
   Notification History: 通知历史
   Notifications: 通知
@@ -3466,6 +3469,7 @@ translations:
   Nozzle Max: 喷嘴最高温度
   Nozzle Min: 喷嘴最低温度
   Nozzle Moves: 喷嘴移动
+  Nozzle Offset: 喷嘴偏移
   Nozzle Temp: 喷嘴温度
   Nozzle Temperature: 喷嘴温度
   Nozzle Temperatures: '喷嘴温度'
@@ -3482,6 +3486,12 @@ translations:
   'Nozzle not changed: the printer did not confirm it': "喷嘴未更改：打印机未确认"
   'Nozzle not changed: {}': "喷嘴未更改：{}"
   Nozzle not reported: '未报告喷嘴'
+  Nozzle offset calibration: 喷嘴偏移校准
+  Nozzle offset calibration complete: 喷嘴偏移校准完成
+  'Nozzle offset calibration failed: {}': '喷嘴偏移校准失败：{}'
+  Nozzle offset calibration may still be running — response timed out: 喷嘴偏移校准可能仍在运行 — 响应超时
+  Nozzle offset calibration started...: 喷嘴偏移校准已开始...
+  Nozzle offset calibration timed out: 喷嘴偏移校准超时
   Nozzle size: "喷嘴尺寸"
   Nozzle size and flow type per head: "每个工具头的喷嘴尺寸和流量类型"
   Nozzle target set to {}: 喷嘴目标已设为 {}
@@ -4927,6 +4937,7 @@ translations:
   : 请停止主机上的摄像头、延时摄影和额外服务，检查其电源和 SD 卡，然后重启固件。如果在同一位置再次发生，请降低速度或细分。
   Stop when the paper just drags under the nozzle.: 当纸张在喷嘴下略有阻力时停止。
   Stop when the paper just lightly drags between the toolhead nozzle and the bed.: "当纸张在喷嘴和热床之间略有阻力时停止。"
+  Stop when the paper lightly drags: 纸张略有阻力时停止
   Stop with an emergency stop?: '要用紧急停止来停止吗？'
   Stopped: 已停止
   Stopped between Hub and Toolhead: 停在集线器与工具头之间

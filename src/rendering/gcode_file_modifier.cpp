@@ -4,6 +4,7 @@
 #include "gcode_file_modifier.h"
 
 #include "app_globals.h"
+#include "core/file_io.h"
 #include "core/text_io.h"
 #include "gcode_streaming_config.h"
 #include "helix_fs.h"

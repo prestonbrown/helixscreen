@@ -20,7 +20,7 @@ TRANS_VARIANTS := scripts/translations/locale_variants.py
 # When set, generate_translations.py emits only those locales' packs. Base
 # locale (en) is always kept as fallback. Unset = all locales from
 # translations/*.yml. Platform Makefiles set this to shrink what ships on
-# memory-constrained targets. See mk/cross.mk (cc1).
+# memory-constrained targets. See mk/cross.mk (armv7).
 HELIX_LANG ?=
 ifneq ($(HELIX_LANG),)
     TRANS_LANG_FLAG := --languages "$(HELIX_LANG)"

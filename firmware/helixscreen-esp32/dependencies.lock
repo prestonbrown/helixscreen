@@ -37,21 +37,10 @@ dependencies:
       registry_url: https://components.espressif.com/
       type: service
     version: 5.5.1
-  joltwallet/littlefs:
-    component_hash: e1a0f4a6adf821759cb34703a91107bbdce5d7ff6f4728f40ab012bb87842974
-    dependencies:
-    - name: idf
-      require: private
-      version: '>=5.0'
-    source:
-      registry_url: https://components.espressif.com/
-      type: service
-    version: 1.23.1
 direct_dependencies:
 - espressif/esp_lcd_touch_gt911
 - idf
 - jkent/frogfs
-- joltwallet/littlefs
-manifest_hash: 0d659dcf172fab3ffd83b71dcb59b273976634e2b185910a4da15236de560fbe
+manifest_hash: 98fe08a3a7f6e9db9cd8b01bf59590dc1bedcd43c3943accbaa8c140bb26c899
 target: esp32s3
 version: 2.0.0

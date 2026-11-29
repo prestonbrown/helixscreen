@@ -32,8 +32,8 @@ std::optional<int> slot_id(const nlohmann::json& entry) {
 
 std::optional<std::vector<std::optional<Slot>>> parse_slots(const nlohmann::json& obj,
                                                             int max_slots) {
-    auto it = obj.find("slots");
-    if (it == obj.end() || !it->is_array() || max_slots <= 0) {
+    const auto* it = helix::json_util::find_array(obj, "slots");
+    if (it == nullptr || max_slots <= 0) {
         return std::nullopt;
     }
     std::vector<std::optional<Slot>> out(static_cast<size_t>(max_slots));
@@ -52,8 +52,8 @@ std::optional<std::vector<std::optional<Slot>>> parse_slots(const nlohmann::json
                 slot.material.clear();
             }
         }
-        if (auto hex = entry.find("HEX"); hex != entry.end() && hex->is_string()) {
-            slot.hex = hex->get<std::string>();
+        if (const auto hex = helix::json_util::read_field<std::string>(entry, "HEX")) {
+            slot.hex = *hex;
         }
         if (const auto has = helix::json_util::read_field<bool>(entry, "hasFilament")) {
             slot.filament_present = *has;

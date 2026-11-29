@@ -173,10 +173,10 @@ bool per_tool_unit(const SystemPathData& data, int u) {
 // Where a tube meets a head in the multi-tool row and on the single nozzle: the
 // head's filament inlet, which an art head sets from its own entry point.
 int32_t tool_row_inlet_y(const SystemPathData& data, const SysLayout& L) {
-    return helix::ui::toolhead_inlet(data.toolhead_style, L.tools_y, small_tool_scale(data)).y;
+    return helix::ui::toolhead_inlet(data.toolhead_style, L.tools_y, L.tool_scale).y;
 }
 int32_t single_nozzle_inlet_y(const SystemPathData& data, const SysLayout& L) {
-    return helix::ui::toolhead_inlet(data.toolhead_style, L.nozzle_y, data.extruder_scale).y;
+    return helix::ui::toolhead_inlet(data.toolhead_style, L.nozzle_y, L.head_scale).y;
 }
 
 // The hub box row: junction boxes stand just above their nozzles, a short
@@ -1344,7 +1344,11 @@ SysLayout compute_sys_layout(const SystemPathData& data, const lv_area_t& obj_co
     // The toolheads stand on their glyph-bottom line; the stems converge, and
     // the combiner sits, fixed fractions of the run down to them.
     const float bottom_ratio = L.multi_tool ? kMultiGlyphBottomRatio : kSingleGlyphBottomRatio;
-    const int32_t scale = L.multi_tool ? small_tool_scale(data) : data.extruder_scale;
+    L.head_scale = fpath::head_scale_within_height(
+        data.toolhead_style, data.extruder_scale, (float)L.height * kSingleGlyphBottomRatio - 1.0f);
+    L.tool_scale = fpath::head_scale_within_height(data.toolhead_style, small_tool_scale(data),
+                                                   (float)L.height * kMultiGlyphBottomRatio - 1.0f);
+    const int32_t scale = L.multi_tool ? L.tool_scale : L.head_scale;
     const int32_t toolhead_y = L.y_off + (int32_t)(L.height * bottom_ratio) -
                                helix::ui::toolhead_bounds(data.toolhead_style, 0, 0, scale).bottom;
     const int32_t run = toolhead_y - L.entry_y;
@@ -1423,7 +1427,7 @@ BypassGeometry compute_bypass_geometry(const SystemPathData& data, const lv_area
     if (data.total_tools > 0) {
         int32_t rightmost_tool_x =
             calc_tool_x(data.total_tools - 1, data.total_tools, x_off, width);
-        int32_t scale = small_tool_scale(data);
+        int32_t scale = L.tool_scale;
         int32_t tool_right_edge = rightmost_tool_x + scale * 2;
 
         int32_t want_x = tool_right_edge + comfort + spool_half;

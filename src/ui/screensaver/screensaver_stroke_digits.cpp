@@ -315,8 +315,11 @@ void build_glyph_halo(const uint8_t* cov, int32_t w, int32_t h, int32_t radius,
     radius = std::max<int32_t>(1, radius);
     const int32_t ow = w + 2 * radius;
     const int32_t oh = h + 2 * radius;
-    const int32_t grow = std::max<int32_t>(1, radius / 3);
-    const int32_t soften = std::max<int32_t>(1, radius / 2);
+    // The widening and the blur's three passes together reach under `radius` px, so the shade
+    // has faded out before the edge of the box (from kStrokeHaloMinRadius up).
+    const int32_t reach = radius - 1;
+    const int32_t soften = std::max<int32_t>(1, (reach - radius / 3) / 3);
+    const int32_t grow = std::clamp<int32_t>(radius / 3, 0, std::max(0, reach - 3 * soften));
     std::vector<float> grid(static_cast<size_t>(ow) * oh, 0.0f);
     std::vector<float> wide(grid.size());
     std::vector<float> tmp(grid.size());

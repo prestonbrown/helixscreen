@@ -792,6 +792,7 @@ translations:
   Calibrate part fan: パーツファンを校正
   Calibrate this printer, step by step: 'このプリンターを順番にキャリブレーション'
   Calibrate tool offsets?: ツールオフセットをキャリブレートしますか？
+  Calibrate which tools?: どのツールをキャリブレートしますか？
   Calibrate your printer: 'プリンターをキャリブレーション'
   Calibrate your touchscreen for accurate input: タッチスクリーンの入力精度をキャリブレートします
   Calibrated: キャリブレーション済み
@@ -2985,6 +2986,7 @@ translations:
   Macro may still be running — response timed out: マクロがまだ実行中の可能性があります — 応答タイムアウト
   Macro skipped while a job holds the printer: 印刷ジョブがプリンターを使用中のため、マクロをスキップしました
   "Macro stopped: printer has no '{}' command": "マクロを停止しました: プリンターに '{}' コマンドがありません"
+  Macro the Controls panel's Nozzle Offset button runs. The button stays hidden until one is set: コントロール画面の「ノズルオフセット」ボタンが実行するマクロです。設定するまでボタンは非表示です
   Macro to cancel an active print: アクティブな印刷をキャンセルするマクロ
   Macro to clean/wipe the nozzle: ノズルを清掃/ワイプするマクロ
   Macro to load filament into extruder: フィラメントをエクストルーダーに装填するマクロ
@@ -3451,6 +3453,7 @@ translations:
   Nothing was saved: 何も保存されていません
   Nothing was saved and the heaters are off.: 何も保存されず、ヒーターはオフです。
   Nothing was saved.: '何も保存されませんでした。'
+  Nothing was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /: '何も保存されませんでした。材料名は英字・数字・スペース・+ - _ . ( ) / で構成される名前に変更してください'
   Notification: 通知
   Notification History: 通知履歴
   Notifications: 通知
@@ -3466,6 +3469,7 @@ translations:
   Nozzle Max: ノズル最高温度
   Nozzle Min: ノズル最低温度
   Nozzle Moves: ノズル移動
+  Nozzle Offset: ノズルオフセット
   Nozzle Temp: ノズル温度
   Nozzle Temperature: ノズル温度
   Nozzle Temperatures: 'ノズル温度'
@@ -3482,6 +3486,12 @@ translations:
   'Nozzle not changed: the printer did not confirm it': "ノズルは変更されていません: プリンターが確認しませんでした"
   'Nozzle not changed: {}': "ノズルは変更されていません: {}"
   Nozzle not reported: 'ノズルが報告されていません'
+  Nozzle offset calibration: ノズルオフセット キャリブレーション
+  Nozzle offset calibration complete: ノズルオフセットのキャリブレーションが完了しました
+  'Nozzle offset calibration failed: {}': 'ノズルオフセットのキャリブレーションに失敗しました: {}'
+  Nozzle offset calibration may still be running — response timed out: ノズルオフセットのキャリブレーションはまだ実行中の可能性があります — 応答がタイムアウトしました
+  Nozzle offset calibration started...: ノズルオフセットのキャリブレーションを開始しました...
+  Nozzle offset calibration timed out: ノズルオフセットのキャリブレーションがタイムアウトしました
   Nozzle size: "ノズルサイズ"
   Nozzle size and flow type per head: "ツールヘッドごとのノズルサイズとフロータイプ"
   Nozzle target set to {}: ノズル目標温度を {} に設定しました
@@ -4927,6 +4937,7 @@ translations:
   : ホストのウェブカメラ、タイムラプス、余分なサービスを停止し、電源と SD カードを確認してから、ファームウェアを再起動してください。同じ箇所で再発する場合は、速度またはマイクロステップを下げてください。
   Stop when the paper just drags under the nozzle.: ノズルの下で紙が軽く引っかかったら止めます。
   Stop when the paper just lightly drags between the toolhead nozzle and the bed.: "ノズルとベッドの間で紙が軽く引っかかったら止めます。"
+  Stop when the paper lightly drags: 紙が軽く引っかかったら止めます
   Stop with an emergency stop?: '緊急停止で停止しますか？'
   Stopped: 停止しました
   Stopped between Hub and Toolhead: ハブとツールヘッドの間で停止

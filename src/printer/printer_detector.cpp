@@ -7,6 +7,7 @@
 #include "config.h"
 #include "core/data_root_resolver.h"
 #include "core/error_reporting.h"
+#include "core/file_io.h"
 #include "core/text_io.h"
 #include "filament_sensor_manager.h"
 #include "helix_fs.h"
@@ -149,6 +150,20 @@ struct PrinterDatabase {
             name_index.emplace(
                 helix::text_io::to_lower(helix::json_util::safe_string(printers[i], "name")), i);
         }
+        // Former names resolve to their entry too, so a type saved under one
+        // still finds its picture and presets. Current names were indexed
+        // first and win a collision.
+        for (std::size_t i = 0; i < printers.size(); ++i) {
+            const json* aliases = helix::json_util::find_member(printers[i], "aliases");
+            if (aliases == nullptr || !aliases->is_array()) {
+                continue;
+            }
+            for (const auto& alias : *aliases) {
+                if (alias.is_string()) {
+                    name_index.emplace(helix::text_io::to_lower(alias.get<std::string>()), i);
+                }
+            }
+        }
     }
 
     void reload() {
@@ -176,8 +191,8 @@ struct PrinterDatabase {
                 continue;
             }
             // Extract kinematics before stripping heuristics (needed for filtered lists)
-            if (!printer.contains("_kinematics") && printer.contains("heuristics") &&
-                printer["heuristics"].is_array()) {
+            if (!printer.contains("_kinematics") &&
+                helix::json_util::find_array(printer, "heuristics")) {
                 for (const auto& h : printer["heuristics"]) {
                     if (helix::json_util::safe_string(h, "type") == "kinematics_match") {
                         printer["_kinematics"] = helix::json_util::safe_string(h, "pattern");
@@ -267,8 +282,7 @@ struct PrinterDatabase {
         // or replace a bundled one by name. Same override rule as printers:
         // last writer wins, and files are processed in sorted order.
         bool merged_sets = false;
-        if (extension_data.contains("console_filter_sets") &&
-            extension_data["console_filter_sets"].is_object()) {
+        if (helix::json_util::find_object(extension_data, "console_filter_sets")) {
             if (!helix::json_util::find_object(data, "console_filter_sets")) {
                 data["console_filter_sets"] = json::object();
             }
@@ -1016,6 +1030,11 @@ const json* find_printer_entry(const std::string& printer_name, bool match_id = 
     const auto by_name = g_database.name_index.find(wanted);
     const std::size_t name_hit =
         by_name == g_database.name_index.end() ? printers->size() : by_name->second;
+    if (name_hit < printers->size() && helix::text_io::to_lower(helix::json_util::safe_string(
+                                           (*printers)[name_hit], "name")) != wanted) {
+        spdlog::debug("[PrinterDetector] '{}' is a former name of '{}'", printer_name,
+                      helix::json_util::safe_string((*printers)[name_hit], "name"));
+    }
     if (!match_id) {
         return name_hit < printers->size() ? &(*printers)[name_hit] : nullptr;
     }

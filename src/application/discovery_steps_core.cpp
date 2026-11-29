@@ -138,11 +138,12 @@ void temp_graph_seed_step(DiscoveryContext& ctx) {
 // it was captured on the background thread when the subscribe response landed and has
 // been carried through the rest of discovery, so it can be seconds stale by the time it
 // lands here. Live WebSocket frames have been updating the same state the whole time, so
-// this replay must not walk a liveness signal (klippy state) backwards.
+// this replay must not walk a liveness signal (klippy state) backwards, nor any field a
+// live frame has written since the capture: the client drops those, keyed on the
+// generation read when the snapshot was captured.
 void status_dispatch_step(DiscoveryContext& ctx) {
     if (!ctx.status.empty()) {
-        ctx.client.dispatch_status_update(ctx.status, /*from_cached_snapshot=*/true,
-                                          /*whole_objects=*/true);
+        ctx.client.replay_status_snapshot(ctx.status, ctx.status_generation);
     }
 }
 

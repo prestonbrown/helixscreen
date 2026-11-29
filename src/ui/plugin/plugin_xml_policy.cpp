@@ -33,7 +33,7 @@ bool is_const_value_element(std::string_view el) {
 /// App subjects a plugin may read in a conditional bind: the display tier and
 /// orientation, so a plugin component can lay itself out per screen size.
 bool is_readonly_layout_subject(std::string_view s) {
-    return s == "ui_breakpoint" || s == "ui_breakpoint_v" || s == "ui_is_portrait";
+    return s == helix::kBreakpointSubjectName || s == "ui_breakpoint_v" || s == "ui_is_portrait";
 }
 
 // helix-xml resolves a child tag both as written and with an "lv_obj-" prefix

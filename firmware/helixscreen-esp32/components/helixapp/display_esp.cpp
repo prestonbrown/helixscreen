@@ -10,6 +10,7 @@
 #include "display_esp.h"
 
 #include "app_boot.h"
+#include "cfg_erase_ahead.h"
 #include "config.h"
 #include "display_manager.h"
 #include "helix_psram_attr.h"
@@ -82,6 +83,7 @@ void start_display_manager() {
         spdlog::warn("[DisplayManager] No touch input: dim and sleep stay off, since nothing "
                      "could wake the panel");
     }
+    helix::esp::start_cfg_erase_ahead(*dm);
 }
 
 void tick_display_sleep() {

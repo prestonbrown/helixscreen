@@ -520,9 +520,7 @@ AmsError AmsBackendIndx::do_filament_batch(const std::vector<int>& slots, bool l
                                   IMoonrakerAPI::kAmsOperationTimeoutMs);
 }
 
-// ============================================================================
 // Device actions
-// ============================================================================
 
 namespace {
 
@@ -764,9 +762,7 @@ AmsError AmsBackendIndx::do_run_device_action(const std::string& action_id, cons
     return sent;
 }
 
-// ============================================================================
 // Edit follow-up: the heater model after a material edit
-// ============================================================================
 
 AmsError AmsBackendIndx::follow_up_refusal_locked(int slot_index, const SlotInfo& before,
                                                   const SlotInfo& after, std::string& preset_key,

@@ -800,6 +800,7 @@
   <translation tag="Calibrate part fan" pl="Kalibruj wentylator modelu"/>
   <translation tag="Calibrate this printer, step by step" pl="Kalibruj tę drukarkę krok po kroku"/>
   <translation tag="Calibrate tool offsets?" pl="Kalibrować offsety narzędzi?"/>
+  <translation tag="Calibrate which tools?" pl="Które narzędzia skalibrować?"/>
   <translation tag="Calibrate with this tool?" pl="Kalibrować tym narzędziem?"/>
   <translation tag="Calibrate your printer" pl="Kalibruj drukarkę"/>
   <translation tag="Calibrate your touchscreen for accurate input" pl="Skalibruj ekran dotykowy, aby dotyk był dokładny"/>
@@ -2907,6 +2908,7 @@
   <translation tag="Macro may still be running — response timed out" pl="Makro może nadal działać — przekroczono czas odpowiedzi"/>
   <translation tag="Macro skipped while a job holds the printer" pl="Pominięto makro: zadanie druku zajmuje drukarkę"/>
   <translation tag="Macro stopped: printer has no &apos;{}&apos; command" pl="Makro zatrzymane: drukarka nie ma polecenia „{}”"/>
+  <translation tag="Macro the Controls panel&apos;s Nozzle Offset button runs. The button stays hidden until one is set" pl="Makro uruchamiane przyciskiem Offset dyszy w panelu Sterowanie. Przycisk pozostaje ukryty, dopóki nie zostanie wybrane"/>
   <translation tag="Macro to cancel an active print" pl="Makro anulowania trwającego druku"/>
   <translation tag="Macro to clean/wipe the nozzle" pl="Makro czyszczenia/wycierania dyszy"/>
   <translation tag="Macro to load filament into extruder" pl="Makro ładowania filamentu do ekstrudera"/>
@@ -3365,6 +3367,7 @@
   <translation tag="Nothing was saved" pl="Nic nie zapisano"/>
   <translation tag="Nothing was saved and the heaters are off." pl="Nic nie zapisano, a grzałki są wyłączone."/>
   <translation tag="Nothing was saved." pl="Nic nie zapisano."/>
+  <translation tag="Nothing was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /" pl="Nic nie zapisano. Zmień nazwę materiału, używając liter, cyfr, spacji oraz + - _ . ( ) /"/>
   <translation tag="Notification" pl="Powiadomienie"/>
   <translation tag="Notification History" pl="Historia powiadomień"/>
   <translation tag="Notifications" pl="Powiadomienia"/>
@@ -3380,6 +3383,7 @@
   <translation tag="Nozzle Max" pl="Dysza maks."/>
   <translation tag="Nozzle Min" pl="Dysza min."/>
   <translation tag="Nozzle Moves" pl="Ruchy dyszy"/>
+  <translation tag="Nozzle Offset" pl="Offset dyszy"/>
   <translation tag="Nozzle Temp" pl="Temp. dyszy"/>
   <translation tag="Nozzle Temperature" pl="Temperatura dyszy"/>
   <translation tag="Nozzle Temperatures" pl="Temperatury dyszy"/>
@@ -3396,6 +3400,12 @@
   <translation tag="Nozzle not changed: the printer did not confirm it" pl="Dysza niezmieniona: drukarka tego nie potwierdziła"/>
   <translation tag="Nozzle not changed: {}" pl="Dysza niezmieniona: {}"/>
   <translation tag="Nozzle not reported" pl="Drukarka nie zgłosiła dyszy"/>
+  <translation tag="Nozzle offset calibration" pl="Kalibracja offsetu dyszy"/>
+  <translation tag="Nozzle offset calibration complete" pl="Kalibracja offsetu dyszy zakończona"/>
+  <translation tag="Nozzle offset calibration failed: {}" pl="Kalibracja offsetu dyszy nie powiodła się: {}"/>
+  <translation tag="Nozzle offset calibration may still be running — response timed out" pl="Kalibracja offsetu dyszy może nadal trwać — przekroczono czas odpowiedzi"/>
+  <translation tag="Nozzle offset calibration started..." pl="Kalibracja offsetu dyszy rozpoczęta..."/>
+  <translation tag="Nozzle offset calibration timed out" pl="Przekroczono czas kalibracji offsetu dyszy"/>
   <translation tag="Nozzle size" pl="Rozmiar dyszy"/>
   <translation tag="Nozzle size and flow type per head" pl="Rozmiar i typ przepływu dyszy dla każdej głowicy"/>
   <translation tag="Nozzle target set to {}" pl="Cel dyszy ustawiony na {}"/>
@@ -4833,6 +4843,7 @@
   <translation tag="Stop webcams, timelapses and extra services on the host, check its power supply and SD card, then restart the firmware. If it happens at the same spot again, lower the speed or the microsteps." pl="Zatrzymaj kamery, timelapse i dodatkowe usługi na hoście, sprawdź jego zasilacz i kartę SD, potem zrestartuj firmware. Jeśli zdarzy się znowu w tym samym miejscu, zmniejsz prędkość lub mikrokroki."/>
   <translation tag="Stop when the paper just drags under the nozzle." pl="Zatrzymaj, gdy kartka lekko ociera pod dyszą."/>
   <translation tag="Stop when the paper just lightly drags between the toolhead nozzle and the bed." pl="Zatrzymaj, gdy kartka lekko ociera między dyszą głowicy a stołem."/>
+  <translation tag="Stop when the paper lightly drags" pl="Zatrzymaj, gdy kartka lekko ociera"/>
   <translation tag="Stop with an emergency stop?" pl="Zatrzymać awaryjnie?"/>
   <translation tag="Stopped" pl="Zatrzymano"/>
   <translation tag="Stopped between Hub and Toolhead" pl="Zatrzymano między hubem a głowicą"/>

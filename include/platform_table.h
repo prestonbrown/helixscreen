@@ -42,6 +42,16 @@ bool installs_from_release_asset(const std::string& key);
 /// to none.
 std::vector<std::string> release_asset_keys(const std::string& key, board::Board board);
 
+/// True when the @p key build is published as one package per board it serves rather
+/// than under its own key: "armv7" ships as helixscreen-ad5m.zip and helixscreen-cc1.zip.
+bool packages_per_board(const std::string& key);
+
+/// The key of the release zip a @p key build running on @p board was installed from,
+/// helixscreen-<key>.zip: the key itself, except for a build packaged per board, where it is
+/// @p board's package (its legacy_release_asset) when the build serves @p board, and empty
+/// for any other board.
+std::string package_asset_key(const std::string& key, board::Board board);
+
 /// Table row for @p key, or nullptr for an unknown key.
 const Info* find(const std::string& key);
 

@@ -848,6 +848,7 @@ translations:
   Calibrate part fan: Калибровать обдув модели
   Calibrate this printer, step by step: 'Пошаговая калибровка принтера'
   Calibrate tool offsets?: Калибровать смещения инструментов?
+  Calibrate which tools?: Какие инструменты калибровать?
   Calibrate your printer: 'Откалибруйте принтер'
   Calibrate your touchscreen for accurate input: Калибровка сенсорного экрана для точного ввода
   Calibrated: Откалиброван
@@ -3049,6 +3050,7 @@ translations:
   Macro may still be running — response timed out: Макрос может ещё выполняться — время ожидания истекло
   Macro skipped while a job holds the printer: 'Макрос пропущен: задание печати занимает принтер'
   "Macro stopped: printer has no '{}' command": 'Макрос остановлен: у принтера нет команды «{}»'
+  Macro the Controls panel's Nozzle Offset button runs. The button stays hidden until one is set: 'Макрос, который запускает кнопка «Смещение сопла» на панели управления. Кнопка скрыта, пока макрос не выбран'
   Macro to cancel an active print: Макрос для отмены текущей печати
   Macro to clean/wipe the nozzle: Макрос для очистки/протирки сопла
   Macro to load filament into extruder: Макрос для загрузки филамента в экструдер
@@ -3515,6 +3517,7 @@ translations:
   Nothing was saved: Ничего не сохранено
   Nothing was saved and the heaters are off.: Ничего не сохранено, нагреватели выключены.
   Nothing was saved.: 'Ничего не сохранено.'
+  Nothing was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /: 'Ничего не сохранено. Переименуйте материал, используя буквы, цифры, пробелы и + - _ . ( ) /'
   Notification: Уведомление
   Notification History: История уведомлений
   Notifications: Уведомления
@@ -3530,6 +3533,7 @@ translations:
   Nozzle Max: Макс. сопло
   Nozzle Min: Мин. сопло
   Nozzle Moves: Сопло движется
+  Nozzle Offset: Смещение сопла
   Nozzle Temp: Темп. сопла
   Nozzle Temperature: Температура сопла
   Nozzle Temperatures: 'Температуры сопел'
@@ -3546,6 +3550,12 @@ translations:
   'Nozzle not changed: the printer did not confirm it': "Сопло не изменено: принтер не подтвердил"
   'Nozzle not changed: {}': "Сопло не изменено: {}"
   Nozzle not reported: 'Сопло не сообщено'
+  Nozzle offset calibration: Калибровка смещения сопла
+  Nozzle offset calibration complete: Калибровка смещения сопла завершена
+  'Nozzle offset calibration failed: {}': 'Ошибка калибровки смещения сопла: {}'
+  Nozzle offset calibration may still be running — response timed out: 'Калибровка смещения сопла, возможно, ещё выполняется — время ожидания ответа истекло'
+  Nozzle offset calibration started...: Калибровка смещения сопла запущена...
+  Nozzle offset calibration timed out: Калибровка смещения сопла — время ожидания истекло
   Nozzle size: "Размер сопла"
   Nozzle size and flow type per head: "Размер сопла и тип потока для каждой печатающей головки"
   Nozzle target set to {}: Целевая температура сопла {}
@@ -5015,6 +5025,7 @@ translations:
   : Остановите веб-камеры, таймлапсы и лишние службы на хосте, проверьте его блок питания и SD-карту, затем перезапустите прошивку. Если это снова происходит в том же месте, снизьте скорость или микрошаг.
   Stop when the paper just drags under the nozzle.: Остановитесь, когда бумага начнёт цепляться под соплом.
   Stop when the paper just lightly drags between the toolhead nozzle and the bed.: "Остановитесь, когда бумага начнёт слегка цепляться между соплом и столом."
+  Stop when the paper lightly drags: Остановитесь, когда бумага слегка цепляется
   Stop with an emergency stop?: 'Остановить аварийной остановкой?'
   Stopped: Остановлено
   Stopped between Hub and Toolhead: Остановка между хабом и печатающей головкой

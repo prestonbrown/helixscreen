@@ -3,7 +3,7 @@
 
 #include "memory_monitor.h"
 
-#include "core/text_io.h"
+#include "core/file_io.h"
 #include "core/update_queue.h"
 #include "exception_policy.h"
 #include "helix_thread.h"
@@ -63,12 +63,18 @@ MemoryThresholds MemoryThresholds::for_device(const MemoryInfo& info) {
     // std::max means this only ever RAISES a threshold relative to the old flat
     // values, so it cannot introduce a warning on any device that was quiet.
     if (info.is_constrained_device()) {
-        // <256MB (AD5M ~110MB, K1/K1C ~209-214MB): tight budgets
+        // <256MB (AD5M ~110MB, K1/K1C ~209-214MB): tight budgets. The growth
+        // budget is a share of RAM too: print-start cache warm-up adds 1-4MB
+        // inside one window here (a thumbnail decode alone is a few percent of
+        // an AD5M), and steady-state RSS sits above warn_rss/2 on these boards,
+        // so nothing else gates that check. 3% keeps a warm-up quiet while
+        // growth that would spend an AD5M's free memory inside the hour still
+        // escalates.
         t.warn_rss_kb = std::max<size_t>(30 * 1024, info.total_kb * 30 / 100);
         t.critical_rss_kb = std::max<size_t>(40 * 1024, info.total_kb * 50 / 100);
         t.warn_available_kb = 15 * 1024;
         t.critical_available_kb = 8 * 1024;
-        t.growth_5min_kb = 1 * 1024;
+        t.growth_5min_kb = std::max<size_t>(1 * 1024, info.total_kb * 3 / 100);
     } else if (info.is_normal_device()) {
         // 256-448MB. Warn at 40%: a ~415MB Pi driving a printer holds ~130MB
         // RSS mid-print with ~165MB still free, which 30% (124MB) called a
@@ -129,6 +135,13 @@ void MemoryMonitor::start(int interval_ms) {
 
     interval_ms_.store(interval_ms);
     running_.store(true);
+
+    // A run begins with no memory of the last one. A trim or an allocator read
+    // remembered from before the monitor stopped would hold this run's first
+    // deep sample back for its cooldown or its backstop, over a heap that has
+    // changed since.
+    heap_trim_ = HeapTrimState{};
+    heap_read_gate_ = HeapReadGate{};
 
     // Compute thresholds based on device tier
     auto sys_info = get_system_memory_info();
@@ -239,6 +252,33 @@ void MemoryMonitor::check_main_loop_liveness() {
     if (cb) {
         cb(stalled_ms);
     }
+}
+
+void MemoryMonitor::trim_stranded_heap(size_t rss_kb) {
+    // glibc keeps freed heap in its arenas until asked. On a large host a few
+    // hundred MB of it is nowhere near the RSS bands, so no pressure responder
+    // ever returns it: this sample does, whatever the pressure level.
+    if (!heap_trim_supported())
+        return;
+    const auto now_ms =
+        static_cast<uint32_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                                  std::chrono::steady_clock::now().time_since_epoch())
+                                  .count());
+    // The allocator read walks every free chunk under its lock, and LVGL
+    // allocates through it, so the RSS (already read this tick) says when the
+    // walk can find anything.
+    if (!heap_read_due(heap_read_gate_, rss_kb, now_ms))
+        return;
+    const auto free_bytes = allocator_free_bytes();
+    if (!should_trim_heap_periodically(heap_trim_, free_bytes, now_ms))
+        return;
+    spdlog::debug("[MemoryMonitor] Periodic heap trim: free arena at {} kB",
+                  free_bytes.value() / 1024);
+    // The trim walks every arena under its lock, which stalls any thread
+    // allocating meanwhile whatever thread runs it. It runs here because this
+    // thread has no deadline shorter than its sample interval; the UI thread
+    // never waits on the walk itself.
+    release_free_heap("periodic");
 }
 
 MemoryMonitor::PressureResponderId
@@ -729,6 +769,10 @@ void MemoryMonitor::monitor_loop() {
             if (rss_history_count_ < kRssHistorySize) {
                 ++rss_history_count_;
             }
+
+            // Reading the allocator walks every arena under its lock, so the
+            // heap check rides this slow sample, not the tick.
+            trim_stranded_heap(stats.vm_rss_kb);
         }
 
         prev_stats = stats;

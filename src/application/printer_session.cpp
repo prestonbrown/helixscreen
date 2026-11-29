@@ -773,7 +773,7 @@ void PrinterSession::teardown_printer_scope(TeardownScope scope, DisplayManager*
     AmsState::instance().clear_backends();
 
     // Drain deferred UI callbacks BEFORE destroying panels. observe<int> and
-    // observe<const char*> defer via ui_queue_update(), so queued callbacks may hold
+    // observe<const char*> defer via queue_update(), so queued callbacks may hold
     // `this` pointers to living panels; running them after m_panels.reset() is a
     // use-after-free.
     helix::ui::update_queue_shutdown();

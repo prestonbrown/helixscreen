@@ -236,18 +236,20 @@ bool clock_text_fits(const lv_font_t* font, const char* text, int32_t width, int
 
 bool SaverLabel::draw(SaverCanvas& canvas, const std::string& text, const DirtyRect& box, Rgb color,
                       lv_opa_t opa, lv_text_align_t align, const std::vector<DirtyRect>& under,
-                      std::vector<DirtyRect>& dirty) {
-    if (!needs_draw(text, box, under)) {
+                      std::vector<DirtyRect>& dirty, const lv_font_t* font) {
+    if (!needs_draw(text, box, under) && font == font_) {
         return false;
     }
     text_ = text;
     box_ = box;
+    font_ = font;
     if (text.empty() || box.empty()) {
         return false;
     }
 
-    const lv_font_t* font =
-        clock_font_fitting(box.y2 - box.y1 + 1, box.x2 - box.x1 + 1, text_.c_str());
+    if (font == nullptr) {
+        font = clock_font_fitting(box.y2 - box.y1 + 1, box.x2 - box.x1 + 1, text_.c_str());
+    }
     if (font == nullptr) {
         return false;
     }
@@ -301,6 +303,7 @@ bool SaverLabel::draw(SaverCanvas& canvas, const std::string& text, const DirtyR
 void SaverLabel::reset() {
     text_.clear();
     box_ = {};
+    font_ = nullptr;
 }
 
 } // namespace helix::ui

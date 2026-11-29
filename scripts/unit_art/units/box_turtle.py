@@ -180,6 +180,9 @@ def _shell(**over):
         rail=0xb99a4a,
         accent=int(HUB[1:], 16),
         corner=int(CORNER[1:], 16),
+        # As the art paints them: the gold frame and its rail, the drive blocks, the green
+        # panel and corner blocks.
+        regions={"body": "main", "rail": "main", "accent": "accent", "panel": "panels", "corner": "panels"},
     )
     base.update(over)
     return TrayShellDef(**base, combiner="internal")

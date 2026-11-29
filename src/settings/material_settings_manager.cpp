@@ -48,18 +48,17 @@ std::vector<nlohmann::json>::iterator find_entry(std::vector<nlohmann::json>& en
 std::optional<filament::MaterialOverride> parse_override(const nlohmann::json& e) {
     filament::MaterialOverride ovr;
     auto read_int = [&](const char* key, std::optional<int>& out) {
-        auto it = e.find(key);
-        if (it != e.end() && it->is_number())
-            out = static_cast<int>(it->get<double>());
+        if (const auto v = helix::json_util::read_field<double>(e, key))
+            out = static_cast<int>(*v);
     };
     read_int(kKeyNozzleMin, ovr.nozzle_min);
     read_int(kKeyNozzleMax, ovr.nozzle_max);
     read_int(kKeyBed, ovr.bed_temp);
     read_int(kKeyChamber, ovr.chamber_temp);
-    if (auto it = e.find(kKeyMacro); it != e.end() && it->is_string())
-        ovr.preheat_macro = it->get<std::string>();
-    if (auto it = e.find(kKeyMacroHeats); it != e.end() && it->is_boolean())
-        ovr.macro_handles_heating = it->get<bool>();
+    if (auto macro = helix::json_util::read_field<std::string>(e, kKeyMacro))
+        ovr.preheat_macro = std::move(*macro);
+    if (const auto heats = helix::json_util::read_field<bool>(e, kKeyMacroHeats))
+        ovr.macro_handles_heating = *heats;
     if (!ovr.nozzle_min && !ovr.nozzle_max && !ovr.bed_temp && !ovr.chamber_temp &&
         !ovr.preheat_macro && !ovr.macro_handles_heating)
         return std::nullopt;

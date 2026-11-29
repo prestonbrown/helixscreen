@@ -36,6 +36,7 @@
 #include "card_thumbnail_plan.h"
 #include "config.h"
 #include "connection_state.h" // For ConnectionState enum
+#include "core/file_io.h"
 #include "core/gcode_filename.h"
 #include "core/observer_factory.h"
 #include "core/static_panel_registry.h"
@@ -897,7 +898,7 @@ void PrintSelectPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
     auto* history_manager = get_print_history_manager();
     if (history_manager && !history_observer_) {
         history_observer_ = [this]() {
-            // This runs on main thread (PrintHistoryManager uses ui_queue_update)
+            // This runs on main thread (PrintHistoryManager uses queue_update)
             spdlog::trace("[{}] History changed, merging status into file list", get_name());
             merge_history_into_file_list();
             schedule_view_refresh(); // Debounced refresh

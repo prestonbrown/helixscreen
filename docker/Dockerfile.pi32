@@ -17,7 +17,7 @@
 #
 # Note: Uses Debian's arm-linux-gnueabihf toolchain (NOT ARM's standalone toolchain)
 # because dynamic linking requires matching the target's glibc version exactly.
-# ARM's standalone toolchain is used for static builds (see Dockerfile.ad5m).
+# ARM's standalone toolchain is used for static builds (see Dockerfile.armv7).
 
 FROM debian:bullseye-slim
 

@@ -479,6 +479,12 @@
                         icon_name="btn_tool_offsets_icon" moves_machine="true" hidden="true">
               <bind_flag_if_eq subject="printer_has_tool_offset_cal" flag="hidden" ref_value="0"/>
             </calib_tile>
+            <calib_tile icon="nozzle"
+                        label="Nozzle Offset" callback="on_calibration_nozzle_offset" button_name="btn_nozzle_offset"
+                        icon_name="btn_nozzle_offset_icon" moves_machine="true"
+                        disabled_cond="controls_operation_in_progress eq 1" hidden="true">
+              <bind_flag_if_eq subject="controls_nozzle_offset_cal_set" flag="hidden" ref_value="0"/>
+            </calib_tile>
             <calib_tile icon="spirit_level"
                         label="QGL" callback="on_controls_qgl" button_name="btn_qgl" icon_name="btn_qgl_icon"
                         moves_machine="true" disabled_cond="controls_operation_in_progress eq 1" hidden="true">

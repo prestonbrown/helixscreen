@@ -792,6 +792,7 @@ translations:
   Calibrate part fan: Bauteillüfter kalibrieren
   Calibrate this printer, step by step: 'Diesen Drucker Schritt für Schritt kalibrieren'
   Calibrate tool offsets?: Werkzeug-Offsets kalibrieren?
+  Calibrate which tools?: Welche Werkzeuge kalibrieren?
   Calibrate your printer: 'Kalibriere deinen Drucker'
   Calibrate your touchscreen for accurate input: Touchscreen für präzise Eingabe kalibrieren
   Calibrated: Kalibriert
@@ -2985,6 +2986,7 @@ translations:
   Macro may still be running — response timed out: Makro läuft möglicherweise noch — Zeitüberschreitung
   Macro skipped while a job holds the printer: Makro übersprungen, solange ein Druckauftrag den Drucker belegt
   "Macro stopped: printer has no '{}' command": "Makro gestoppt: Drucker kennt den Befehl '{}' nicht"
+  Macro the Controls panel's Nozzle Offset button runs. The button stays hidden until one is set: 'Makro, das die Schaltfläche „Düsen-Offset“ im Steuerungs-Bereich ausführt. Die Schaltfläche bleibt ausgeblendet, bis eines gewählt ist'
   Macro to cancel an active print: Makro zum Abbrechen eines aktiven Drucks
   Macro to clean/wipe the nozzle: Makro zum Reinigen/Wischen der Düse
   Macro to load filament into extruder: Makro zum Laden von Filament in den Extruder
@@ -3451,6 +3453,7 @@ translations:
   Nothing was saved: Nichts wurde gespeichert
   Nothing was saved and the heaters are off.: Es wurde nichts gespeichert und die Heizungen sind aus.
   Nothing was saved.: 'Es wurde nichts gespeichert.'
+  Nothing was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /: 'Es wurde nichts gespeichert. Benennen Sie das Material mit Buchstaben, Ziffern, Leerzeichen sowie + - _ . ( ) / um'
   Notification: Benachrichtigung
   Notification History: Benachrichtigungsverlauf
   Notifications: Benachrichtigungen
@@ -3466,6 +3469,7 @@ translations:
   Nozzle Max: Düse Max
   Nozzle Min: Düse Min
   Nozzle Moves: Düse bewegt sich
+  Nozzle Offset: Düsen-Offset
   Nozzle Temp: Düsentemperatur
   Nozzle Temperature: Düsentemperatur
   Nozzle Temperatures: 'Düsentemperaturen'
@@ -3482,6 +3486,12 @@ translations:
   'Nozzle not changed: the printer did not confirm it': "Düse nicht geändert: der Drucker hat es nicht bestätigt"
   'Nozzle not changed: {}': "Düse nicht geändert: {}"
   Nozzle not reported: 'Düse nicht gemeldet'
+  Nozzle offset calibration: Düsen-Offset-Kalibrierung
+  Nozzle offset calibration complete: Düsen-Offset-Kalibrierung abgeschlossen
+  'Nozzle offset calibration failed: {}': 'Düsen-Offset-Kalibrierung fehlgeschlagen: {}'
+  Nozzle offset calibration may still be running — response timed out: Die Düsen-Offset-Kalibrierung läuft möglicherweise noch — Zeitüberschreitung
+  Nozzle offset calibration started...: Düsen-Offset-Kalibrierung gestartet...
+  Nozzle offset calibration timed out: 'Düsen-Offset-Kalibrierung: Zeitüberschreitung'
   Nozzle size: "Düsengröße"
   Nozzle size and flow type per head: "Düsengröße und Durchflusstyp je Werkzeugkopf"
   Nozzle target set to {}: Düsen-Zieltemperatur auf {} gesetzt
@@ -4927,6 +4937,7 @@ translations:
   : Webcams, Zeitraffer und zusätzliche Dienste auf dem Host stoppen, Netzteil und SD-Karte prüfen, dann die Firmware neu starten. Wenn es an derselben Stelle erneut passiert, die Geschwindigkeit oder die Microsteps senken.
   Stop when the paper just drags under the nozzle.: Hör auf, sobald das Papier unter der Düse leicht schleift.
   Stop when the paper just lightly drags between the toolhead nozzle and the bed.: "Hör auf, sobald das Papier zwischen Düse und Heizbett leicht schleift."
+  Stop when the paper lightly drags: Hör auf, sobald das Papier leicht schleift
   Stop with an emergency stop?: 'Mit Notaus stoppen?'
   Stopped: Gestoppt
   Stopped between Hub and Toolhead: Zwischen Hub und Werkzeugkopf gestoppt

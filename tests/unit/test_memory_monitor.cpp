@@ -15,8 +15,12 @@
 
 #include <atomic>
 #include <chrono>
+#include <cstdlib>
+#include <cstring>
+#include <functional>
 #include <string>
 #include <thread>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -42,7 +46,8 @@ TEST_CASE("MemoryThresholds for constrained device", "[memory_monitor]") {
     REQUIRE(t.critical_rss_kb == 55u * 1024);
     REQUIRE(t.warn_available_kb == 15 * 1024);
     REQUIRE(t.critical_available_kb == 8 * 1024);
-    REQUIRE(t.growth_5min_kb == 1 * 1024);
+    // Growth is a share of RAM too, over the 1MB floor: 110MB * 3% = 3379KB.
+    REQUIRE(t.growth_5min_kb == 3379);
 
     // Hysteresis: clear at 90% for RSS, 110% for available
     REQUIRE(t.clear_warn_rss_kb == t.warn_rss_kb * 90 / 100);
@@ -63,6 +68,7 @@ TEST_CASE("MemoryThresholds for normal device", "[memory_monitor]") {
     REQUIRE(t.warn_rss_kb == 160u * 1024);
     REQUIRE(t.critical_rss_kb == info.total_kb * 50 / 100);
     REQUIRE(t.critical_rss_kb == 200u * 1024);
+    REQUIRE(t.growth_5min_kb == 3u * 1024);
 }
 
 TEST_CASE("MemoryThresholds for good device", "[memory_monitor]") {
@@ -78,6 +84,7 @@ TEST_CASE("MemoryThresholds for good device", "[memory_monitor]") {
     // At 2GB total, the scaled values win.
     REQUIRE(t.warn_rss_kb == info.total_kb * 30 / 100);
     REQUIRE(t.critical_rss_kb == info.total_kb * 50 / 100);
+    REQUIRE(t.growth_5min_kb == 5u * 1024);
 }
 
 TEST_CASE("MemoryThresholds for good device honors RSS floor on small good devices",
@@ -207,6 +214,91 @@ TEST_CASE("compute_pressure_level: growth still warns constrained device under l
 
     auto level = compute_pressure_level(stats, t, MemoryPressureLevel::none, sys, growth);
     REQUIRE(level == MemoryPressureLevel::elevated);
+}
+
+namespace {
+// A constrained board mid-print: RSS at its steady state, which sits above
+// warn_rss/2 on both boards, so the growth check is armed by RSS alone.
+struct ConstrainedBoard {
+    const char* name;
+    size_t total_kb;
+    size_t rss_kb;
+    size_t available_kb;
+};
+const ConstrainedBoard kConstrainedBoards[] = {
+    {"AD5M", 114 * 1024, 20 * 1024, 40 * 1024},
+    {"K1", 209 * 1024, 35 * 1024, 124 * 1024},
+};
+
+MemoryInfo board_info(const ConstrainedBoard& board) {
+    MemoryInfo sys;
+    sys.total_kb = board.total_kb;
+    sys.available_kb = board.available_kb;
+    return sys;
+}
+} // namespace
+
+TEST_CASE("compute_pressure_level: a constrained board's print-start warm-up stays quiet",
+          "[memory_monitor][2215]") {
+    // Caches warming at print start add 1-4MB inside one window on these boards,
+    // and their steady-state RSS keeps near_rss_limit true, so the growth budget
+    // alone decides. Two weeks of field telemetry put the constrained-tier growth
+    // events at a 1.3MB median and a 2.7MB 90th percentile, every one on a board
+    // whose RSS oscillates in a fixed band for days: a warm-up, not a leak.
+    struct Case {
+        const char* name;
+        ConstrainedBoard board;
+        int64_t growth_kb;
+    };
+    const Case cases[] = {
+        {"AD5M, +1.5MB", kConstrainedBoards[0], 1536},
+        {"AD5M, +2.5MB", kConstrainedBoards[0], 2560},
+        {"K1, +1.5MB", kConstrainedBoards[1], 1536},
+    };
+
+    for (const Case& c : cases) {
+        INFO(c.name);
+        const MemoryInfo sys = board_info(c.board);
+        REQUIRE(sys.is_constrained_device());
+        const auto t = MemoryThresholds::for_device(sys);
+
+        MemoryStats stats;
+        stats.vm_rss_kb = c.board.rss_kb;
+        // The setup reaches the branch: RSS alone arms the growth check, no
+        // other band is breached, and the growth is over the old flat 1MB line.
+        REQUIRE(stats.vm_rss_kb >= t.warn_rss_kb / 2);
+        REQUIRE(stats.vm_rss_kb < t.warn_rss_kb);
+        REQUIRE(sys.available_kb > t.warn_available_kb * 2);
+        REQUIRE(c.growth_kb > 1024);
+
+        const auto a =
+            assess_memory_pressure(stats, t, MemoryPressureLevel::none, sys, c.growth_kb, 0);
+        CHECK(a.level == MemoryPressureLevel::none);
+        CHECK(a.cause == MemoryPressureCause::none);
+    }
+}
+
+TEST_CASE("compute_pressure_level: growth that is a real share of a constrained board's RAM still "
+          "escalates",
+          "[memory_monitor][2215]") {
+    // 5% of RAM in five minutes is 68MB/h on an AD5M: it spends the board's
+    // free memory inside half an hour, so it is a leak on any board.
+    for (const ConstrainedBoard& board : kConstrainedBoards) {
+        INFO(board.name);
+        const MemoryInfo sys = board_info(board);
+        const auto t = MemoryThresholds::for_device(sys);
+
+        MemoryStats stats;
+        stats.vm_rss_kb = board.rss_kb;
+        REQUIRE(stats.vm_rss_kb >= t.warn_rss_kb / 2);
+        REQUIRE(stats.vm_rss_kb < t.warn_rss_kb);
+        REQUIRE(sys.available_kb > t.warn_available_kb * 2);
+
+        const int64_t growth = static_cast<int64_t>(board.total_kb) * 5 / 100;
+        const auto a = assess_memory_pressure(stats, t, MemoryPressureLevel::none, sys, growth, 0);
+        CHECK(a.level == MemoryPressureLevel::elevated);
+        CHECK(a.cause == MemoryPressureCause::growth);
+    }
 }
 
 TEST_CASE("MemoryThresholds: a 209MB K1 does not warn at its own steady-state RSS",
@@ -741,6 +833,107 @@ TEST_CASE("MemoryMonitor sleeps between samples and still stops at once", "[memo
     const auto t0 = std::chrono::steady_clock::now();
     monitor.stop();
     CHECK(std::chrono::steady_clock::now() - t0 < std::chrono::seconds(1));
+}
+#endif
+
+// Both spellings of each sanitizer guard are required: __SANITIZE_ADDRESS__ and
+// __SANITIZE_THREAD__ are GCC's, clang answers only __has_feature, and the
+// sanitizer jobs build with clang. Under either sanitizer the allocator is
+// replaced and reports no free arena, so this test's setup cannot hold.
+#if defined(__linux__) && defined(__GLIBC__) && !defined(__UCLIBC__) &&                            \
+    !defined(__SANITIZE_ADDRESS__) && !defined(__SANITIZE_THREAD__) &&                             \
+    !(defined(__has_feature) && __has_feature(address_sanitizer)) &&                               \
+    !(defined(__has_feature) && __has_feature(thread_sanitizer))
+TEST_CASE(
+    "MemoryMonitor's deep sample trims a stranded heap, holds the floor, and forgets a trim on "
+    "restart",
+    "[memory_monitor][heap-trim][2215]") {
+    // The real allocator is the input and the periodic trim's own log line is
+    // the output. The block is allocated whole before every other chunk is
+    // freed: a chunk freed while it is the newest one merges back into the top
+    // of the heap at once, and nothing is stranded. With the halves held, the
+    // freed 64 kB chunks wait in the bins until a trim.
+    constexpr size_t kChunkBytes = 64 * 1024;
+    constexpr size_t kChunksPerBlock = 128u * 1024 * 1024 / kChunkBytes;
+    std::vector<void*> chunks;
+    chunks.reserve(2 * kChunksPerBlock);
+    bool allocated = true;
+    auto strand = [&]() {
+        const size_t base = chunks.size();
+        for (size_t i = 0; i < kChunksPerBlock && allocated; i++) {
+            void* chunk = std::malloc(kChunkBytes);
+            if (!chunk) {
+                allocated = false;
+                break;
+            }
+            std::memset(chunk, 1, kChunkBytes);
+            chunks.push_back(chunk);
+        }
+        for (size_t i = base; i < chunks.size(); i += 2) {
+            std::free(chunks[i]);
+            chunks[i] = nullptr;
+        }
+    };
+
+    LogCapture log(4096);
+    // The monitor's own trace line, one per tick, is its progress. No public
+    // API exposes a tick or drives a sample, so the test waits on these; the
+    // clock only bounds a monitor that never ticks.
+    auto ticks = [&log]() { return log.count_containing("[MemoryMonitor] RSS="); };
+    auto wait_ticks = [&](int at_least) {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(20);
+        while (ticks() < at_least && std::chrono::steady_clock::now() < deadline) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        return ticks() >= at_least;
+    };
+    auto trims = [&log]() { return log.count_containing("[Memory] Heap trim (periodic):"); };
+
+    auto& monitor = MemoryMonitor::instance();
+    // The heap is stranded before the monitor runs: a run's first deep sample
+    // reads the allocator whatever the RSS says, and it must find the heap
+    // stranded already, not part way there.
+    strand();
+    // The freed halves wait in the allocator's bins, where the sample reads them.
+    const size_t free_after_strand = allocator_free_bytes().value_or(0);
+    monitor.stop();
+    // 50 ms ticks put a deep sample every 300 ms.
+    monitor.start(50);
+
+    // A deep sample runs on every sixth tick, and its trim line is written
+    // before the next tick's trace line: seven tick lines mean one has run.
+    const bool ticked = wait_ticks(7);
+    const int trims_first = trims();
+
+    // 64 MB more free clears the level; inside the floor it must not trim.
+    strand();
+    const int ticks_before = ticks();
+    const bool sampled = wait_ticks(ticks_before + 13);
+    const int trims_after = trims();
+
+    // A run that starts after a trim remembers none of it: with the heap
+    // stranded again it trims at its first deep sample, not 30 s after the last.
+    strand();
+    const int ticks_mid = ticks();
+    monitor.stop();
+    monitor.start(50);
+    const bool restarted = wait_ticks(ticks_mid + 7);
+    const int trims_on_restart = trims();
+
+    monitor.stop();
+    for (void* chunk : chunks) {
+        std::free(chunk);
+    }
+
+    REQUIRE(allocated);
+    REQUIRE(free_after_strand >= kHeapTrimFreeThresholdBytes);
+    INFO("monitor ticks seen: " << ticks() << ", periodic trim lines: " << trims_on_restart);
+    REQUIRE(ticked);
+    REQUIRE(trims_first == 1); // the deep sample trimmed
+    REQUIRE(sampled);          // at least two deep samples ran inside the floor
+    CHECK(trims_after == 1);
+    REQUIRE(restarted);
+    CHECK(trims_on_restart == 2); // the new run forgot the last trim's cooldown
 }
 #endif
 

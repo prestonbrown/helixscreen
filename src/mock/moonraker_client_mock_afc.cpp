@@ -153,9 +153,10 @@ void MoonrakerClientMock::init_afc_boxturtle(int lanes) {
             {s.name, s.material, s.color, s.spool_id, s.weight, i, true, "", 0, 0});
     }
     // HELIX_MOCK_AMS_FILL's "empty" and "ghost" lanes: no spool and nothing known about one,
-    // or the spool taken out with its identity kept; a "loadfault" lane stands in error short of
-    // its load sensor, named on its own line of AFC's message; a "toolfault" lane stops short of
-    // the toolhead's post-gear sensor.
+    // or the spool taken out with its identity kept; a "prepfault" lane ran out past its prep
+    // sensor with no lane to switch to; a "loadfault" lane stands in error short of its load
+    // sensor, each named on its own line of AFC's message; a "toolfault" lane stops short of the
+    // toolhead's post-gear sensor.
     int tooled_fault = -1;
     if (const char* fill = std::getenv("HELIX_MOCK_AMS_FILL")) {
         std::string_view rest(fill);
@@ -167,6 +168,8 @@ void MoonrakerClientMock::init_afc_boxturtle(int lanes) {
                 afc_lanes_[i] = {"", "", "", 0, -1.0, -1, false, "", 0, 0};
             else if (item == "ghost")
                 afc_lanes_[i].present = false;
+            else if (item == "prepfault")
+                afc_lanes_[i].fault = 1;
             else if (item == "loadfault")
                 afc_lanes_[i].fault = 2;
             else if (item == "toolfault")
@@ -241,6 +244,15 @@ nlohmann::json MoonrakerClientMock::afc_boxturtle_status_json() const {
         }
         if (!lanes[i].fault)
             continue;
+        // handle_prep_runout's form, which pauses the print.
+        if (lanes[i].fault == 1) {
+            fault_message += std::string(fault_message.empty() ? "" : "\n") +
+                             "Runout triggered for lane " + lane_name(static_cast<int>(i)) +
+                             " and runout lane is not setup to switch to another lane.\nPlease "
+                             "manually load next spool into toolhead and then hit resume to "
+                             "continue.";
+            continue;
+        }
         // handle_lane_failure's form: the lane goes to Error and its name leads the sentence.
         fault_message += (fault_message.empty() ? "" : "\n") + lane_name(static_cast<int>(i)) +
                          " Current lane not loaded, LOAD TRIGGER NOT TRIGGERED";
@@ -352,7 +364,7 @@ nlohmann::json MoonrakerClientMock::afc_boxturtle_status_json() const {
             {"lane", static_cast<int>(i) + 1},
             {"map", l.map >= 0 ? nlohmann::json(tool_name(l.map)) : nlohmann::json(nullptr)},
             {"load", l.present},
-            {"prep", l.present},
+            {"prep", l.present && l.fault != 1},
             {"tool_loaded", tooled},
             {"loaded_to_hub", tooled},
             {"material", l.material},
@@ -367,9 +379,9 @@ nlohmann::json MoonrakerClientMock::afc_boxturtle_status_json() const {
             {"bed_temp", l.bed_temp > 0 ? nlohmann::json(l.bed_temp) : nlohmann::json(nullptr)},
             {"runout_lane", nullptr},
             {"filament_status", tooled ? "In Tool" : (l.present ? "Ready" : "Not Ready")},
-            {"status", l.fault == 2 ? "Error"
-                       : tooled     ? "Tooled"
-                                    : (l.present ? "Loaded" : "None")},
+            {"status", l.fault == 1 || l.fault == 2 ? "Error"
+                       : tooled                     ? "Tooled"
+                                                    : (l.present ? "Loaded" : "None")},
             {"dist_hub", 194.57},
             {"td1_color", ""},
             {"td1_td", ""},

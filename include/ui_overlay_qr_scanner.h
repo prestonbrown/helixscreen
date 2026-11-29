@@ -11,7 +11,7 @@
  *
  * @pattern Overlay (lazy init, singleton)
  * @threading Camera/USB callbacks fire on background threads; all LVGL
- *           interaction marshalled via ui_queue_update().
+ *           interaction marshalled via queue_update().
  */
 
 #pragma once

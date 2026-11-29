@@ -1372,9 +1372,8 @@ void PrinterDiscovery::order_tools_by_number(const nlohmann::json& toolchanger_s
     // klipper-toolchanger names each tool by its config section, "tool Left".
     static constexpr std::string_view kSectionPrefix = "tool ";
     // tool_numbers[i] is the number of tool_names[i] (klipper/extras/toolchanger.py).
-    const auto numbers = toolchanger_status.find("tool_numbers");
-    const bool has_numbers = numbers != toolchanger_status.end() && numbers->is_array() &&
-                             numbers->size() == listed->size();
+    const auto* numbers = json_util::find_array(toolchanger_status, "tool_numbers");
+    const bool has_numbers = numbers != nullptr && numbers->size() == listed->size();
 
     std::vector<std::string> ordered;
     std::vector<int> ordered_numbers;

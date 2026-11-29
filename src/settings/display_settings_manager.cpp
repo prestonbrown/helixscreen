@@ -3,6 +3,7 @@
 
 #include "display_settings_manager.h"
 
+#include "active_theme.h"
 #include "app_constants.h"
 #include "config.h"
 #include "core/observer_factory.h"
@@ -22,7 +23,6 @@
 #include "screensaver_setting.h"
 #include "spdlog/spdlog.h"
 #include "theme_loader.h"
-#include "theme_manager.h"
 #include "timezone_env.h"
 #include "wizard_config_paths.h"
 
@@ -63,8 +63,8 @@ static void android_set_navbar_always_visible(bool enabled) {
 using namespace helix;
 
 // Display dim option values (seconds) - time before screen dims to lower brightness
-// Index: 0=Never, 1=30sec, 2=1min, 3=2min, 4=5min
-static const int kDimOptions[] = {0, 30, 60, 120, 300, 600};
+// Index: 0=Never, 1=30sec, 2=1min, 3=2min, 4=5min, 5=10min, 6=20min, 7=30min, 8=60min
+static const int kDimOptions[] = {0, 30, 60, 120, 300, 600, 1200, 1800, 3600};
 static const int kDimOptionsCount = sizeof(kDimOptions) / sizeof(kDimOptions[0]);
 
 // Display sleep option values (seconds) - time before screen fully sleeps
@@ -483,11 +483,11 @@ void DisplaySettingsManager::set_dark_mode(bool enabled) {
     spdlog::info("[DisplaySettingsManager] set_dark_mode({})", enabled);
 
     // Guard: Check if requested mode is supported
-    if (enabled && !theme_manager_supports_dark_mode()) {
+    if (enabled && !helix::active_theme().supports_dark()) {
         spdlog::warn("[DisplaySettingsManager] Cannot enable dark mode - theme doesn't support it");
         return;
     }
-    if (!enabled && !theme_manager_supports_light_mode()) {
+    if (!enabled && !helix::active_theme().supports_light()) {
         spdlog::warn(
             "[DisplaySettingsManager] Cannot enable light mode - theme doesn't support it");
         return;
@@ -509,8 +509,8 @@ bool DisplaySettingsManager::is_dark_mode_available() const {
 
 void DisplaySettingsManager::on_theme_changed() {
     // Check what modes the current theme supports
-    bool supports_dark = theme_manager_supports_dark_mode();
-    bool supports_light = theme_manager_supports_light_mode();
+    bool supports_dark = helix::active_theme().supports_dark();
+    bool supports_light = helix::active_theme().supports_light();
 
     if (supports_dark && supports_light) {
         // Dual-mode theme - enable toggle
@@ -543,12 +543,12 @@ void DisplaySettingsManager::on_theme_changed() {
 
 std::string DisplaySettingsManager::get_theme_name() const {
     // Use the actual active theme (which respects HELIX_THEME env override)
-    const auto& active = theme_manager_get_active_theme();
+    const auto& active = helix::active_theme();
     if (!active.filename.empty()) {
         // Return the filename to match dropdown option matching
         return active.filename;
     }
-    // Fallback to config if theme_manager not initialized yet
+    // Fallback to config before the first theme loads
     Config* config = Config::get_instance();
     return config->get<std::string>("/display/theme", helix::kDefaultTheme);
 }

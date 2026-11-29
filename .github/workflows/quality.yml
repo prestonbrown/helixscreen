@@ -106,7 +106,7 @@ jobs:
       run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends librsvg2-bin
 
     - name: Run Python script tests
-      run: .venv/bin/pytest tests/python/ -v --tb=short
+      run: .venv/bin/pytest tests/python/ -n auto -v --tb=short
 
     - name: Run quality checks
       id: quality

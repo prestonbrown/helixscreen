@@ -71,8 +71,8 @@ cut, it removes:
 | `HELIX_HAS_SIDE_BAND=0` | The ultrawide side band (`src/ui/ui_side_band.cpp`): Motion beside Controls and the AMS view beside Filament. The K-Touch panel is never ultrawide, so nothing visible goes | None. `excluded_subsystems_stub.cpp` links no-op `SideBand` definitions: the band never shows, `SideBand::take_open_request()` is false so Motion and the AMS views open as overlays, and `controls_side_band`, `filament_side_band`, `motion_in_side_band` and `ams_in_side_band` still register at 0 for the XML that binds them |
 
 Measured with the app-component LTO build (#1916): with the console and Snake gates at 0 the app image went from 6,197,264 to 6,164,992 bytes, saving
-32,272 bytes, nearly all of it in `.flash.text` (29 KB) and `.flash.rodata` (3 KB). That leaves 445,952 bytes under
-`app_max_bytes`. To cut another feature, gate it the same way and record the measured saving in this table.
+32,272 bytes, nearly all of it in `.flash.text` (29 KB) and `.flash.rodata` (3 KB). The ceiling is `app_max_bytes` in
+`firmware/helixscreen-esp32/size_budget.json` (currently 6,662,144), and `scripts/check_esp32_size.py` fails a CI build whose image exceeds it. To cut another feature, gate it the same way and record the measured saving in this table.
 
 ## Building
 
@@ -117,6 +117,27 @@ image with 5,208,040 bytes of `.flash.text`:
 layout the linker can share one literal among the functions of a `.literal` section, while pools in `.text` give each
 function its own copies. `-mauto-litpools` implies
 text-section literals, so the two together are no better than `-mauto-litpools` alone.
+
+The LTO link passes `-Wa,--no-target-align -Wl,--size-opt`. By default the assembler pads branch targets and
+return points so they do not straddle an instruction-fetch boundary, and the linker inserts no-ops or widens
+instructions to keep that alignment when it turns a long call into a direct `call8`. Both flags drop only that
+optional padding. `LOOP` instructions keep their required alignment, because the assembler aligns them whatever the
+flag says (the Xtensa backend of binutils' GNU assembler, and the GAS manual under `--target-align`). Measured on main cfd1ca8a21 in
+`espressif/idf:v5.5.5`, as deltas against a baseline built the same way:
+
+| Flags | Image change (bytes) | `.flash.text` | `.iram0.text` | K-Touch render (16 full refreshes, ms) |
+|------|---:|---:|---:|------|
+| none (baseline) | | 5,703,708 | 65,123 | 3,526 to 3,716 over four runs |
+| `-Wl,--size-opt` | -14,800 | -13,872 | -928 | 3,374 and 3,451 |
+| `-Wa,--no-target-align` on the LTO link | -96,080 | -96,076 | 0 | 3,593 to 3,717 over four runs |
+| both (shipped) | -110,672 | -109,740 | -928 | 3,586 and 3,665 |
+| both, plus `-Wa,--no-target-align` on every component | -114,048 | -112,796 | -1,248 | not measured |
+| `-mextra-l32r-costs=4` on helixapp and the LTO link | 0 | 0 | 0 | not measured |
+
+Render time is the sum of the `slow refresh cycle` lines over four rounds of navbar taps through Controls,
+Filament, Settings and Home. Every variant falls within the baseline's own spread between runs, and none added
+`[scanout]` underruns or `late blit` lines. The every-component variant saves only 3.4 KB more, and it would also
+strip the padding from LVGL's drawing code and the ESP-IDF IRAM code, so those keep the default.
 
 ### Local configuration
 

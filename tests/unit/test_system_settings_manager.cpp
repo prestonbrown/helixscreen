@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/log_capture.h"
 #include "../test_helpers/scoped_config_write_counter.h"
 #include "config.h"
 #include "logging_init.h"
@@ -181,47 +182,60 @@ void init_logging_at(spdlog::level::level_enum level) {
     helix::logging::set_runtime_level(level);
 }
 
+// Both log-level cases run logging::init() in a forked child
+// (helix::run_in_forked_child): init() replaces the process default logger,
+// which the process-lifetime worker pools read without a lock whenever they
+// log, and a child has no thread but the caller. The child reads the level the
+// manager's subject derives there and returns what the parent asserts on.
+
 } // namespace
 
 TEST_CASE_METHOD(LVGLTestFixture, "SystemSettingsManager log level reports the sink level",
-                 "[system_settings]") {
-    init_logging_at(spdlog::level::warn);
+                 "[system_settings][subprocess]") {
+    const auto child = helix::run_in_forked_child([] {
+        init_logging_at(spdlog::level::warn);
+
+        Config::get_instance()->set<std::string>("/log_level", "");
+
+        SystemSettingsManager::instance().deinit_subjects();
+        SystemSettingsManager::instance().init_subjects();
+
+        return helix::ForkedValues{
+            {"logger_level", std::to_string(spdlog::get_level())},
+            {"effective", std::to_string(helix::logging::effective_log_level())},
+            {"index", std::to_string(SystemSettingsManager::instance().get_log_level_index())}};
+    });
+    INFO(child.note);
+    REQUIRE(child.ok);
 
     // The condition that makes this test worth running: the logger floor is
     // debug (the ring buffer's), so anything reading spdlog::get_level() sees
     // "debug" on a device whose sinks are at warn.
-    REQUIRE(spdlog::get_level() == spdlog::level::debug);
-    REQUIRE(helix::logging::effective_log_level() == spdlog::level::warn);
-
-    auto* config = Config::get_instance();
-    config->set<std::string>("/log_level", "");
-
-    SystemSettingsManager::instance().deinit_subjects();
-    SystemSettingsManager::instance().init_subjects();
+    REQUIRE(child.value("logger_level") == std::to_string(spdlog::level::debug));
+    REQUIRE(child.value("effective") == std::to_string(spdlog::level::warn));
 
     // Index 0 is warn, 2 is debug.
-    REQUIRE(SystemSettingsManager::instance().get_log_level_index() == 0);
-
-    SystemSettingsManager::instance().deinit_subjects();
-    helix::logging::set_runtime_level(spdlog::level::info);
+    REQUIRE(child.value("index") == "0");
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "SystemSettingsManager log level prefers a saved value",
-                 "[system_settings]") {
-    init_logging_at(spdlog::level::warn);
+                 "[system_settings][subprocess]") {
+    const auto child = helix::run_in_forked_child([] {
+        init_logging_at(spdlog::level::warn);
 
-    auto* config = Config::get_instance();
-    config->set<std::string>("/log_level", "trace");
+        Config::get_instance()->set<std::string>("/log_level", "trace");
 
-    SystemSettingsManager::instance().deinit_subjects();
-    SystemSettingsManager::instance().init_subjects();
+        SystemSettingsManager::instance().deinit_subjects();
+        SystemSettingsManager::instance().init_subjects();
+
+        return helix::ForkedValues{
+            {"index", std::to_string(SystemSettingsManager::instance().get_log_level_index())}};
+    });
+    INFO(child.note);
+    REQUIRE(child.ok);
 
     // Index 3 is trace: a saved choice outranks whatever the sinks run at.
-    REQUIRE(SystemSettingsManager::instance().get_log_level_index() == 3);
-
-    config->set<std::string>("/log_level", "");
-    SystemSettingsManager::instance().deinit_subjects();
-    helix::logging::set_runtime_level(spdlog::level::info);
+    REQUIRE(child.value("index") == "3");
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "SystemSettingsManager: declining the plugin install is saved",

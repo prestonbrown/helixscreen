@@ -571,16 +571,17 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
      */
     void dispatch_method_callback(const std::string& method, const json& msg);
 
+  protected:
     /**
-     * @brief Dispatch printer status to notify AND method-callback registrants
+     * @brief Hand each delivered status to method-callback registrants too
      *
      * The live WebSocket path delivers notify_status_update to method-callback
      * registrants too (plugin subscriptions among them), so the mock's
      * synthetic status updates must reach those listeners as well.
      */
-    void dispatch_status_update(const json& status, bool from_cached_snapshot = false,
-                                bool whole_objects = false) override;
+    void on_status_delivered(const json& notification) override;
 
+  public:
     /**
      * @brief Set heaters list for testing
      * @param heaters List of heater names (e.g., "extruder", "heater_bed")
@@ -1539,6 +1540,10 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
     /// printer.objects.query / subscribe handlers read it).
     bool is_mock_ace() const;
     [[nodiscard]] nlohmann::json ace_status_json() const;
+    /// The tag reader beside the lane_status mock: a `lane_tags <name>` object
+    /// (SPEC.md §2.4) reporting a tag on lane1 and the UID last read on lane2.
+    static constexpr const char* kMockLaneTagsObject = "lane_tags mock_reader";
+    [[nodiscard]] nlohmann::json lane_tags_json() const;
     /// Happy Hare mock hardware: "mmu" is published (moonraker_client_mock_happy_hare.cpp).
     bool is_mock_happy_hare() const;
     /// The Happy Hare `mmu` frame: a v4 ERCF unit whose state follows the MMU_* commands.
@@ -2954,7 +2959,8 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
         std::string vendor;    ///< spool_vendor, from SET_FILAMENT_INFO
         int extruder_temp = 0; ///< 0 = none, from AFC_SET_SPOOL_TEMP
         int bed_temp = 0;      ///< 0 = none
-        int fault = 0;         ///< 2 = short of its load sensor, 3 = of the toolhead's post-gear
+        int fault = 0; ///< 1 = ran out at its prep sensor, 2 = short of its load sensor, 3 = of
+                       ///< the toolhead's post-gear
     };
     mutable std::mutex afc_mutex_;
     std::vector<AfcLane> afc_lanes_;

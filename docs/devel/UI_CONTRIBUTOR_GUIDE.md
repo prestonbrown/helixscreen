@@ -104,7 +104,7 @@ Worked example - the 320x1480 Waveshare 11.9":
 
 So padding stays tight (the panel really is only 320px wide) while buttons become credible touch targets instead of the 32px the cramped ladder alone would have given them.
 
-**Which subject holds which.** The `ui_breakpoint` LVGL subject holds the **cramped-axis** tier, and only that - every `bind_flag_if_eq` / `bind_style_if_*` `ref_value` in `ui_xml/` is written against it. There is no subject for the vertical tier; it exists only in C++, inside token resolution. If you need a *structural* portrait decision in XML, use `ui_breakpoint` plus the layout variant directories, not a second tier value.
+**Which subject holds which.** The `ui_breakpoint` LVGL subject holds the **cramped-axis** tier, and only that - every `bind_flag_if_eq` / `bind_style_if_*` `ref_value` in `ui_xml/` is written against it. There is no subject for the vertical tier; it exists only in C++, inside token resolution. If you need a *structural* portrait decision in XML, bind `ui_is_portrait` (or `ui_breakpoint`) in the same file, since there are no per-layout directories (`LAYOUT_SYSTEM.md`), not a second tier value.
 
 Background: prestonbrown/helixscreen#1209.
 
@@ -1288,7 +1288,7 @@ Two rules, both required - they address different crashes.
 
 **Rule 1 - never destroy a container from inside an event callback on its own child** (issue #80). The child widget is still on the call stack; deleting its parent synchronously causes use-after-free. Defer the rebuild to the next tick.
 
-**Rule 2 - never call synchronous widget deletion inside a deferred callback** (issue #776). `lv_obj_clean()`, `lv_obj_delete()`, and `helix::ui::safe_delete()` all run synchronously. Multiple sync deletions in the same `UpdateQueue::process_pending()` batch corrupt LVGL's event linked list → SIGSEGV in `lv_event_mark_deleted`. `ui_queue_update`, `lifetime_.defer`, `tok.defer`, and observer callbacks all share that batch - the deferral alone is not enough.
+**Rule 2 - never call synchronous widget deletion inside a deferred callback** (issue #776). `lv_obj_clean()`, `lv_obj_delete()`, and `helix::ui::safe_delete()` all run synchronously. Multiple sync deletions in the same `UpdateQueue::process_pending()` batch corrupt LVGL's event linked list → SIGSEGV in `lv_event_mark_deleted`. `helix::ui::queue_update`, `lifetime_.defer`, `tok.defer`, and observer callbacks all share that batch - the deferral alone is not enough.
 
 **Use the safe replacement** - it reparents children to `lv_layer_top()` and schedules them for `lv_obj_delete_async()`, which runs outside our UpdateQueue batch:
 
@@ -1301,7 +1301,7 @@ void handle_color_selected(...) {
 
 // ❌ STILL BAD (#776): deferred, but lv_obj_clean is still a sync batch deletion
 void handle_color_selected(...) {
-    ui_queue_update([this]() {
+    helix::ui::queue_update([this]() {
         lv_obj_clean(container);      // Corrupts event list under load
         rebuild(container);
     });

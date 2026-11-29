@@ -850,6 +850,7 @@ translations:
   Calibrate part fan: Kalibruj wentylator modelu
   Calibrate this printer, step by step: Kalibruj tę drukarkę krok po kroku
   Calibrate tool offsets?: Kalibrować offsety narzędzi?
+  Calibrate which tools?: Które narzędzia skalibrować?
   Calibrate your printer: Kalibruj drukarkę
   Calibrate your touchscreen for accurate input: Skalibruj ekran dotykowy, aby dotyk był dokładny
   Calibrated: Skalibrowano
@@ -3084,6 +3085,7 @@ translations:
   Macro may still be running — response timed out: Makro może nadal działać — przekroczono czas odpowiedzi
   Macro skipped while a job holds the printer: 'Pominięto makro: zadanie druku zajmuje drukarkę'
   'Macro stopped: printer has no ''{}'' command': 'Makro zatrzymane: drukarka nie ma polecenia „{}”'
+  Macro the Controls panel's Nozzle Offset button runs. The button stays hidden until one is set: 'Makro uruchamiane przyciskiem Offset dyszy w panelu Sterowanie. Przycisk pozostaje ukryty, dopóki nie zostanie wybrane'
   Macro to cancel an active print: Makro anulowania trwającego druku
   Macro to clean/wipe the nozzle: Makro czyszczenia/wycierania dyszy
   Macro to load filament into extruder: Makro ładowania filamentu do ekstrudera
@@ -3594,6 +3596,7 @@ translations:
   Nothing was saved: Nic nie zapisano
   Nothing was saved and the heaters are off.: Nic nie zapisano, a grzałki są wyłączone.
   Nothing was saved.: Nic nie zapisano.
+  Nothing was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /: Nic nie zapisano. Zmień nazwę materiału, używając liter, cyfr, spacji oraz + - _ . ( ) /
   Notification: Powiadomienie
   Notification History: Historia powiadomień
   Notifications: Powiadomienia
@@ -3609,6 +3612,7 @@ translations:
   Nozzle Max: Dysza maks.
   Nozzle Min: Dysza min.
   Nozzle Moves: Ruchy dyszy
+  Nozzle Offset: Offset dyszy
   Nozzle Temp: Temp. dyszy
   Nozzle Temperature: Temperatura dyszy
   Nozzle Temperatures: Temperatury dyszy
@@ -3625,6 +3629,12 @@ translations:
   'Nozzle not changed: the printer did not confirm it': 'Dysza niezmieniona: drukarka tego nie potwierdziła'
   'Nozzle not changed: {}': 'Dysza niezmieniona: {}'
   Nozzle not reported: Drukarka nie zgłosiła dyszy
+  Nozzle offset calibration: Kalibracja offsetu dyszy
+  Nozzle offset calibration complete: Kalibracja offsetu dyszy zakończona
+  'Nozzle offset calibration failed: {}': 'Kalibracja offsetu dyszy nie powiodła się: {}'
+  Nozzle offset calibration may still be running — response timed out: Kalibracja offsetu dyszy może nadal trwać — przekroczono czas odpowiedzi
+  Nozzle offset calibration started...: Kalibracja offsetu dyszy rozpoczęta...
+  Nozzle offset calibration timed out: Przekroczono czas kalibracji offsetu dyszy
   Nozzle size: "Rozmiar dyszy"
   Nozzle size and flow type per head: Rozmiar i typ przepływu dyszy dla każdej głowicy
   Nozzle target set to {}: Cel dyszy ustawiony na {}
@@ -5102,6 +5112,7 @@ translations:
   : Zatrzymaj kamery, timelapse i dodatkowe usługi na hoście, sprawdź jego zasilacz i kartę SD, potem zrestartuj firmware. Jeśli zdarzy się znowu w tym samym miejscu, zmniejsz prędkość lub mikrokroki.
   Stop when the paper just drags under the nozzle.: Zatrzymaj, gdy kartka lekko ociera pod dyszą.
   Stop when the paper just lightly drags between the toolhead nozzle and the bed.: Zatrzymaj, gdy kartka lekko ociera między dyszą głowicy a stołem.
+  Stop when the paper lightly drags: Zatrzymaj, gdy kartka lekko ociera
   Stop with an emergency stop?: Zatrzymać awaryjnie?
   Stopped: Zatrzymano
   Stopped between Hub and Toolhead: Zatrzymano między hubem a głowicą

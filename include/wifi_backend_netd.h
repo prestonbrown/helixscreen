@@ -57,6 +57,9 @@
  */
 class WifiBackendNetd : public WifiBackend, private hv::EventLoopThread {
   public:
+    /// Default wait for the PROGRESS line of a joined link's bare STATE=CONNECTING.
+    static constexpr int kPhaseGraceMs = 400;
+
     /// Station-MAC source: the wlan address, or empty while the netdev can't
     /// be resolved yet. Injectable so tests can simulate wlan0 appearing late
     /// (prestonbrown/helixscreen#1399); production probes sysfs.
@@ -76,10 +79,13 @@ class WifiBackendNetd : public WifiBackend, private hv::EventLoopThread {
      *                         probe while an op is outstanding (default 20 s).
      * @param liveness_giveup_ms Silence past the probe that means the daemon
      *                         is wedged and the connection is forced (5 s).
+     * @param phase_grace_ms    How long a joined link whose STATE reads a bare
+     *                         CONNECTING waits for the PROGRESS line naming its
+     *                         phase before the drop is reported (default kPhaseGraceMs).
      */
     explicit WifiBackendNetd(int reconnect_ms = 5000, int scan_watchdog_ms = 15000,
                              MacReader mac_reader = {}, int liveness_probe_ms = 20000,
-                             int liveness_giveup_ms = 5000);
+                             int liveness_giveup_ms = 5000, int phase_grace_ms = kPhaseGraceMs);
 
     /**
      * @brief Destructor - full teardown (stop loop, join threads, close socket)
@@ -102,6 +108,11 @@ class WifiBackendNetd : public WifiBackend, private hv::EventLoopThread {
     WiFiError disconnect_network() override;
 
     ConnectionStatus get_status() override;
+
+    /// The Wi-Fi status a daemon snapshot describes. Pure: the mapping
+    /// get_status() and the snapshot diff both use.
+    static ConnectionStatus status_from_snapshot(const helix::netd::NetdSnapshot& snapshot);
+
     bool supports_5ghz() const override;
     WiFiError set_radio_enabled(bool on) override;
     bool is_radio_enabled() const override;
@@ -165,7 +176,10 @@ class WifiBackendNetd : public WifiBackend, private hv::EventLoopThread {
     void handle_ack(const helix::netd::Ack& ack);
 
     /// State-diff event logic over the just-merged snapshot.
-    void handle_snapshot_diff(const helix::netd::NetdSnapshot& after);
+    /// @p phase_grace_spent: the grace for a missing PROGRESS line has run out,
+    /// so a bare CONNECTING counts as the drop it reads as.
+    void handle_snapshot_diff(const helix::netd::NetdSnapshot& after,
+                              bool phase_grace_spent = false);
 
     /// End the in-progress scan: kill the watchdog, resolve the row cache
     /// (publish incoming rows; keep the previous list on an ERR/abandoned
@@ -256,6 +270,7 @@ class WifiBackendNetd : public WifiBackend, private hv::EventLoopThread {
     const int scan_watchdog_ms_;
     const int liveness_probe_ms_;
     const int liveness_giveup_ms_;
+    const int phase_grace_ms_;
 
     // Connection. io_ / fd_ are written under cmd_mutex_; fd_ is owned by
     // io_ once registered (hio_close closes it — never ::close(fd_) too).
@@ -324,7 +339,15 @@ class WifiBackendNetd : public WifiBackend, private hv::EventLoopThread {
     /// thread by open_connection(), read from the manager's thread through
     /// supports_wpa_supplicant_fallback().
     std::atomic<bool> daemon_unreachable_{false};
-    bool was_connected_ = false; ///< loop thread only (snapshot state diff)
+    /// The daemon confirmed this link connected and it is still joined
+    /// (DHCP renewing counts). Loop thread only.
+    bool was_connected_ = false;
+    /// The last diff's snapshot was in a connected state. Loop thread only.
+    bool last_connected_state_ = false;
+    /// The link the last diff saw, so a change no CONNECTED/DISCONNECTED edge
+    /// announces (DHCP pending, an address arriving) still wakes the screens.
+    /// Loop thread only.
+    ConnectionStatus last_link_;
 
     // Timers and liveness bookkeeping. Loop thread only.
     static constexpr hv::TimerID kNoTimer{0};
@@ -332,6 +355,8 @@ class WifiBackendNetd : public WifiBackend, private hv::EventLoopThread {
     hv::TimerID scan_watchdog_timer_{kNoTimer};
     hv::TimerID liveness_probe_timer_{kNoTimer};
     hv::TimerID liveness_giveup_timer_{kNoTimer};
+    /// Waits for the PROGRESS line of a joined link's bare STATE=CONNECTING.
+    hv::TimerID phase_grace_timer_{kNoTimer};
     std::chrono::steady_clock::time_point last_line_at_;
 
     // Async init worker (start_async()); joined in stop() and the dtor.

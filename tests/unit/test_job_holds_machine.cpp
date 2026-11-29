@@ -369,7 +369,7 @@ constexpr GuardedFile kGuardedFiles[] = {
     {"ui_xml/input_shaper_panel.xml", 1},
     {"ui_xml/panel_belt_tension.xml", 1},
     {"ui_xml/components/bed_mesh_intro_footer.xml", 1},
-    {"ui_xml/controls_panel.xml", 17},
+    {"ui_xml/controls_panel.xml", 18},
     {"ui_xml/components/quick_action_slot.xml", 1},
     {"ui_xml/guided_load_modal.xml", 2},
     {"ui_xml/header_bar.xml", 1},

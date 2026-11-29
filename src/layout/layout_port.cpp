@@ -3,11 +3,9 @@
 
 #include "layout_port.h"
 
-#include "ui_breakpoint.h"
-
-#include "grid_edit_mode.h"
-#include "grid_layout.h"
+#include "core/breakpoint.h"
 #include "layout_manager.h"
+#include "panel_widget_registry.h"
 
 #include <algorithm>
 #include <array>
@@ -38,7 +36,7 @@ constexpr int kLegacyMinPortraitCols = 2;
 /// Track step each axis of this widget may occupy, from the same registry
 /// answer edit mode enforces during a drag.
 std::pair<int, int> steps_for(const std::string& widget_id) {
-    auto [c, r] = GridEditMode::snap_step_for(widget_id);
+    auto [c, r] = widget_snap_steps(widget_id);
     return {std::max(1, c), std::max(1, r)};
 }
 
@@ -50,7 +48,7 @@ std::pair<int, int> steps_for(const std::string& widget_id) {
 /// a sliver between two widgets the user had touching.
 std::map<int, int> map_boundaries(const std::vector<LegacyPlacement>& saved, bool column_axis,
                                   int old_n, int new_n) {
-    const int cell = GridLayout::TRACKS_PER_CELL;
+    const int cell = kTracksPerCell;
 
     // Every boundary any positioned widget uses, plus both grid edges.
     // A disabled widget's edges are left out: it held no space on the old grid,

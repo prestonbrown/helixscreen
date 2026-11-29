@@ -1157,6 +1157,10 @@ TEST_CASE("AD5X IFS module ops dispatch the module's macros", "[ams][ad5x_ifs][i
     SECTION("fault recovery and abort use the module's commands") {
         REQUIRE(backend.recover().success());
         CHECK(backend.has_gcode("IFS_RESET_DRIVER"));
+        // A timed-out operation leaves the ERROR an abort answers.
+        Ad5xIfsTestAccess::set_action(backend, helix::AmsAction::LOADING);
+        Ad5xIfsTestAccess::check_action_timeout(backend, std::chrono::seconds(120));
+        REQUIRE(backend.get_current_action() == helix::AmsAction::ERROR);
         REQUIRE(backend.cancel().success());
         CHECK(backend.has_gcode("IFS_STOP"));
         CHECK_FALSE(backend.has_gcode_containing("IFS_UNLOCK"));

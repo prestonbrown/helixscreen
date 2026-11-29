@@ -117,6 +117,18 @@ TEST_CASE_METHOD(XMLTestFixture, "Quick action releases the guard on failure",
     REQUIRE_FALSE(ControlsPanelTestAccess::guard_active(panel));
 }
 
+TEST_CASE_METHOD(XMLTestFixture,
+                 "Nozzle offset calibration releases the guard when its macro has gone",
+                 "[controls][quick_action][nozzle_offset_cal]") {
+    ControlsPanel panel(state(), &api());
+    StandardMacros::instance().set_macro(StandardMacroSlot::NozzleOffsetCal, "");
+
+    ControlsPanelTestAccess::run_nozzle_offset_cal(panel);
+    drain();
+
+    REQUIRE_FALSE(ControlsPanelTestAccess::guard_active(panel));
+}
+
 TEST_CASE("Homing quick actions carry a message for every outcome", "[controls][quick_action]") {
     // A quick action with an empty `completed` leaves the user watching a button
     // that never reports finishing. Holding all five strings in one struct is

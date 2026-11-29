@@ -34,8 +34,13 @@ constexpr const char* kPanelMacro = "CALIBRATE_TOOL_OFFSETS";
 constexpr const char* kVrtxPanelMacro = "VRTX_CALIBRATE";
 
 /// Z-Mod's Creator 5 calibration (c5pro_display_off.cfg): opens "remove the build
-/// plate" in an action:prompt whose OK runs _T_CALIBRATE_EXTRUDERS.
+/// plate" in an action:prompt whose OK runs _T_CALIBRATE_EXTRUDERS with the same
+/// parameters.
 constexpr const char* kPromptMacro = "CALIBRATE_EXTRUDERS";
+
+/// The heads CALIBRATE_EXTRUDERS flags: T0..T3, each `| default(1)`, and
+/// _T_CALIBRATE_EXTRUDERS (zmod_color.py) skips a head flagged 0.
+constexpr int kPromptMacroFlaggedHeads = 4;
 
 /// OpenCreator's Creator 5 calibration (printer.creator5.cfg): with no
 /// arguments it runs C5_OFFSET_WIZARD, an action:prompt that picks the tool,
@@ -56,6 +61,7 @@ struct Row {
     const char* entry_description;
     bool needs_homed_idle = false;
     bool persists_itself = false;
+    int subset_heads = 0;
 };
 
 bool has_afc_toolchanger_unit(const PrinterDiscovery& hw) {
@@ -104,7 +110,8 @@ const Row kRows[] = {
     {"changer firmware offset wizard", wizard_prompt_detect, ProcedureKind::PrinterPrompt,
      kWizardPromptMacro, kMeasureDescription},
     {"changer firmware prompt", prompt_detect, ProcedureKind::PrinterPrompt, kPromptMacro,
-     kMeasureDescription},
+     kMeasureDescription, /*needs_homed_idle=*/false, /*persists_itself=*/false,
+     kPromptMacroFlaggedHeads},
 };
 
 ProgressSink& progress_sink() {
@@ -250,6 +257,7 @@ Procedure resolve_procedure(const PrinterDiscovery& hw) {
         p.entry_description = row.entry_description;
         p.needs_homed_idle = row.needs_homed_idle;
         p.persists_itself = row.persists_itself;
+        p.subset_heads = row.subset_heads;
         if (row.kind == ProcedureKind::GuidedFlow) {
             p.flow_id = row.target;
         } else {
@@ -271,6 +279,30 @@ const char* start_refusal(const Procedure& procedure, bool homed, bool job_holds
         return TR_NOOP("Home the printer first: the calibration needs X, Y and Z homed");
     }
     return nullptr;
+}
+
+std::string subset_gcode(const Procedure& procedure, const std::vector<int>& heads) {
+    if (procedure.subset_heads <= 0) {
+        return procedure.gcode;
+    }
+    std::vector<bool> chosen(static_cast<size_t>(procedure.subset_heads), false);
+    for (const int head : heads) {
+        if (head >= 0 && head < procedure.subset_heads) {
+            chosen[static_cast<size_t>(head)] = true;
+        }
+    }
+    const auto count = std::count(chosen.begin(), chosen.end(), true);
+    if (count == 0) {
+        return {};
+    }
+    if (count == procedure.subset_heads) {
+        return procedure.gcode;
+    }
+    std::string gcode = procedure.gcode;
+    for (int head = 0; head < procedure.subset_heads; ++head) {
+        gcode += " T" + std::to_string(head) + (chosen[static_cast<size_t>(head)] ? "=1" : "=0");
+    }
+    return gcode;
 }
 
 bool supported(const PrinterDiscovery& hw) {

@@ -4,12 +4,19 @@ assets/test_gcodes/** linguist-vendored
 *.gcode linguist-vendored
 tests/fixtures/gcode_edits/** -text
 
-# Generated from translations/*.yml: the translation packs (make translations) and
-# the CJK font bake (make regen-text-fonts). Two branches that both regenerated them
-# would conflict on output nobody resolves by hand, so a merge keeps this side's copy
-# (the helix-generated driver, which `make`'s dependency check and `make setup`
-# configure). qc_translation_packs_fresh, run by pre-merge-commit, pre-commit,
-# pre-push and make land-gate, fails packs that no longer match the YAML until
-# `make translations` regenerates them; qc_cjk_fonts does the same for the bake.
+# Generated output: the translation packs (make translations from translations/*.yml),
+# the CJK font bake (make regen-text-fonts) and the MDI icon font bakes
+# (make regen-fonts from include/ui_icon_codepoints.h and include/ui_fonts.h).
+# Two branches that both regenerated them would conflict on output nobody resolves
+# by hand, so a merge keeps this side's copy (the helix-generated driver, which
+# `make`'s dependency check and `make setup` configure). qc_translation_packs_fresh
+# fails packs that no longer match the YAML until `make translations` regenerates
+# them; qc_cjk_fonts does the same for the bake; qc_icon_font
+# (scripts/validate_icon_fonts.sh) fails an icon bake that lacks a codepoint the
+# icon table names until `make regen-fonts` rebakes it. The ESP32 compressed twins
+# of the icon bake (.c only; the .bin copies are not read by that gate) follow it. pre-merge-commit,
+# pre-commit, pre-push and make land-gate run the packs and icon checks.
 ui_xml/translations/*.xml merge=helix-generated
 assets/fonts/cjk/** merge=helix-generated
+assets/fonts/mdi_icons_*.c merge=helix-generated
+firmware/helixscreen-esp32/components/helixcore/fonts/mdi_icons_*.c merge=helix-generated

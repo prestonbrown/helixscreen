@@ -373,7 +373,7 @@ event linked list → SIGSEGV in `lv_event_mark_deleted` (#776, #190, #80).
 **What counts as "inside a queued callback"** - everything that runs through
 `process_pending()`:
 
-- `helix::ui::queue_update(...)` / `ui_queue_update(...)` lambdas
+- `helix::ui::queue_update(...)` lambdas
 - `register_overlay_close_callback(...)` lambdas
 - `AsyncLifetimeGuard::defer(...)` / `lifetime_.defer(...)` lambdas
 - `LifetimeToken::defer(...)` / `tok.defer(...)` lambdas
@@ -969,6 +969,36 @@ invariant.
 both halves of a cycle must execute in the *same process* for TSan to see it, so a filter
 narrow enough to exclude one of the two tests reports nothing.
 
+### libhv loop threads: stop, join, then free
+
+`hv::EventLoopThread`, and the two WiFi backends that inherit it, run their callbacks on a
+thread of their own. From any other thread the order is fixed: whatever the callbacks still
+use is scheduled on the loop or released first, then `stop()`, then `join()`, and only then
+are the remaining resources freed. The loop thread is the one that frees the loop, in
+`EventLoop::run()` once `hloop_run()` has returned, so handles into it (`hio_t`, `htimer_t`)
+are gone after the join: null the pointers that hold them and never use them again.
+
+`stop()` may be called from any thread, while a callback is still running and posting. It
+only asks the loop to stop; `patches/libhv-eventloop-stop-race.patch` keeps the loop readable
+until its thread has left it. Without it a callback's post could hand libhv a NULL loop and
+take the loop thread down with a SIGSEGV: `tests/unit/test_event_loop_stop_race.cpp` forces
+that crash under ThreadSanitizer on an unpatched tree.
+
+`EventLoopThread::stop(true)` waits for the loop thread whether or not this call is the one that
+asked the loop to stop, and `join()` recognizes the loop thread by the id it stored at its start
+(`patches/libhv-eventloopthread-join.patch`). Before it, `stop(true)` asked the loop for its thread
+id and got the caller's own back once `EventLoop::run()` had cleared the loop, so it returned without
+joining and an owner that then destroyed what a close callback still used raced `hloop_free()`.
+`tests/unit/test_event_loop_stop_race.cpp` forces both windows. A callback that must know
+whether it runs on the loop thread asks `EventLoopThread::is_loop_thread()`, never the
+loop's `isInLoopThread()`: that turns false as soon as the loop is cleared, while the
+teardown's close callbacks are still running on that thread. `BeltStreamClient::stop()`
+relies on it to leave its join to the owner when a callback stops the stream.
+
+`EventLoopThread` cannot be restarted after `stop()`, because the loop is gone once its
+thread has left `run()`. A backend that must survive being disabled keeps its thread running
+and tears its connections down instead, as both WiFi backends do in their `stop()`.
+
 ---
 
 ## 9. No deletion during input event processing
@@ -1136,6 +1166,7 @@ Relevant tags: `[state]` (subjects/observers), `[connection]` (WebSocket lifecyc
 | `[UpdateQueue] DROPPED (shutdown): <tag>` in a device log | Background thread enqueueing after `update_queue_shutdown()` | Real bug - find the thread that outlived shutdown (§4) |
 | Two panel widget instances, only one updates | Per-instance subject registered globally, or XML scope mismatch | Pick one: shared subject in component scope, or filter a shared subject by ID |
 | TSan `lock-order-inversion (potential deadlock)` between two managers | One holds its own `recursive_mutex` across a call into the other | Hoist the read above the lock, or snapshot under it and decide outside (§8) |
+| SIGSEGV on an event-loop thread in `hloop_post_event()`, reading near address 0, while the loop is being stopped | A callback's post read a loop that `EventLoop::stop()` on another thread had cleared | `patches/libhv-eventloop-stop-race.patch`; stop, join, then free (§8) |
 
 ---
 
@@ -1156,6 +1187,7 @@ Relevant tags: `[state]` (subjects/observers), `[connection]` (WebSocket lifecyc
 | `include/ui_widget_memory.h` | `lvgl_unique_ptr` / `lvgl_make_unique` |
 | `src/printer/printer_state.cpp` | `set_*_internal()` reference pattern |
 | `src/network/wifi_manager.cpp` | Backend integration reference |
+| `tests/unit/test_event_loop_stop_race.cpp` | The libhv loop-thread stop contract, under ThreadSanitizer |
 | `src/application/application.cpp` | Main loop |
 | `src/application/application_shutdown.cpp` | Shutdown order |
 | `scripts/check_l081_anti_pattern.py` | L081 lint gate |

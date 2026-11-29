@@ -792,6 +792,7 @@ translations:
   Calibrate part fan: Calibrar ventoinha da peça
   Calibrate this printer, step by step: 'Calibre esta impressora passo a passo'
   Calibrate tool offsets?: Calibrar os offsets de ferramenta?
+  Calibrate which tools?: Quais ferramentas calibrar?
   Calibrate your printer: 'Calibre sua impressora'
   Calibrate your touchscreen for accurate input: Calibrar a tela touch para entrada precisa
   Calibrated: Calibrado
@@ -2985,6 +2986,7 @@ translations:
   Macro may still be running — response timed out: A macro pode ainda estar em execução — tempo esgotado
   Macro skipped while a job holds the printer: Macro ignorado enquanto um trabalho de impressão ocupa a impressora
   "Macro stopped: printer has no '{}' command": "Macro parada: a impressora não tem o comando '{}'"
+  Macro the Controls panel's Nozzle Offset button runs. The button stays hidden until one is set: Macro executada pelo botão Offset do bico do painel Controles. O botão fica oculto até que uma seja escolhida
   Macro to cancel an active print: Macro para cancelar uma impressão ativa
   Macro to clean/wipe the nozzle: Macro para limpar o bico
   Macro to load filament into extruder: Macro para carregar filamento no extrusor
@@ -3451,6 +3453,7 @@ translations:
   Nothing was saved: Nada foi salvo
   Nothing was saved and the heaters are off.: Nada foi salvo e os aquecedores estão desligados.
   Nothing was saved.: 'Nada foi salvo.'
+  Nothing was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /: 'Nada foi salvo. Renomeie o material usando letras, dígitos, espaços e + - _ . ( ) /'
   Notification: Notificação
   Notification History: Histórico de notificações
   Notifications: Notificações
@@ -3466,6 +3469,7 @@ translations:
   Nozzle Max: Bocal Máx
   Nozzle Min: Bocal Mín
   Nozzle Moves: Bocal se move
+  Nozzle Offset: Offset do bico
   Nozzle Temp: Temp. Bico
   Nozzle Temperature: Temperatura do Bico
   Nozzle Temperatures: 'Temperaturas dos bicos'
@@ -3482,6 +3486,12 @@ translations:
   'Nozzle not changed: the printer did not confirm it': "Bico não alterado: a impressora não confirmou"
   'Nozzle not changed: {}': "Bico não alterado: {}"
   Nozzle not reported: 'Bico não informado'
+  Nozzle offset calibration: Calibração do offset do bico
+  Nozzle offset calibration complete: Calibração do offset do bico concluída
+  'Nozzle offset calibration failed: {}': 'Falha na calibração do offset do bico: {}'
+  Nozzle offset calibration may still be running — response timed out: A calibração do offset do bico pode ainda estar em andamento — tempo esgotado
+  Nozzle offset calibration started...: Calibração do offset do bico iniciada...
+  Nozzle offset calibration timed out: Calibração do offset do bico — tempo esgotado
   Nozzle size: "Tamanho do bico"
   Nozzle size and flow type per head: "Tamanho e tipo de fluxo do bico por cabeçote"
   Nozzle target set to {}: Bico configurado para {}
@@ -4927,6 +4937,7 @@ translations:
   : Pare webcams, timelapses e serviços extras no host, verifique a fonte de alimentação e o cartão SD, e reinicie o firmware. Se acontecer de novo no mesmo ponto, reduza a velocidade ou os micropassos.
   Stop when the paper just drags under the nozzle.: Pare quando o papel arrastar sob o bico.
   Stop when the paper just lightly drags between the toolhead nozzle and the bed.: "Pare quando o papel arrastar levemente entre o bico do cabeçote e a mesa."
+  Stop when the paper lightly drags: Pare quando o papel arrastar levemente
   Stop with an emergency stop?: 'Parar com uma parada de emergência?'
   Stopped: Parado
   Stopped between Hub and Toolhead: Parado entre o Hub e o cabeçote

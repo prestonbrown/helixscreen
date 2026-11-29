@@ -28,7 +28,7 @@ using namespace helix::ui;
 using helix::PrintJobState;
 
 // Helper to drain the update queue after subject changes.
-// observe<int> and observe<const char*> defer callbacks via ui_queue_update.
+// observe<int> and observe<const char*> defer callbacks via queue_update.
 static void drain() {
     helix::ui::UpdateQueue::instance().drain();
 }

@@ -5,7 +5,7 @@ RAM) has two build targets:
 
 | Target | What it is |
 |--------|------------|
-| `cc1` | The release build: fully static, built in Docker (`make cc1-docker`, `make package-cc1`), installed onto COSMOS by the regular installer into `/user-resource/helixscreen/`. Deploy with `make deploy-cc1 CC1_HOST=<ip>` (`-fg`, `-bin` variants as for other printers). User steps: [`../../user/guide/install-cc1.md`](../../user/guide/install-cc1.md) |
+| `armv7` (spelled `cc1` too) | The release build: the unified armv7 binary the AD5M also runs, fully static, built in Docker (`make armv7-docker`, `make package-armv7`) and published as `helixscreen-cc1.zip` with the CC1's own art and preset. The board is the CC1 at runtime because COSMOS's `/usr/bin/update-cosmos` is present. Installed onto COSMOS by the regular installer into `/user-resource/helixscreen/`. Deploy with `make deploy-cc1 CC1_HOST=<ip>` (`-fg`, `-bin` variants as for other printers). User steps: [`../../user/guide/install-cc1.md`](../../user/guide/install-cc1.md) |
 | `yocto` | Built by bitbake as a recipe inside [OpenCentauri/cosmos](https://github.com/OpenCentauri/cosmos) (`meta-opencentauri/recipes-apps/helixscreen/`). Bitbake supplies `CC`/`CXX`/`CFLAGS`/`LDFLAGS` and every library through the recipe's `DEPENDS`, so `YOCTO_BUILD := yes` skips all in-tree submodule builds |
 
 The rest of this page is the local dev loop for the `yocto` target, which lets you iterate on

@@ -415,6 +415,31 @@ inline bool ams_action_is_busy(AmsAction action) {
 }
 
 /**
+ * @brief What a cancel offered now would reach, for the surfaces that offer one.
+ *
+ * Running: an operation is under way (ams_action_is_busy()); the sidebar shows
+ * Cancel in place of its action buttons. Standing: an operation is left
+ * standing (ERROR, PAUSED, RESETTING, CHECKING) or runs where the action does
+ * not show it (AmsSystemInfo::hidden_operation), which cancel() still acts on;
+ * Device Operations' Abort stays offered for it. None: nothing is in flight,
+ * where cancel() sends nothing, or the backend's cancel cannot reach what runs
+ * (AmsBackend::can_cancel_operation()).
+ */
+enum class AmsCancelReach { None, Running, Standing };
+
+inline AmsCancelReach ams_cancel_reach(AmsAction action, bool backend_can_cancel,
+                                       bool hidden_operation) {
+    if (!backend_can_cancel) {
+        return AmsCancelReach::None;
+    }
+    if (ams_action_is_busy(action)) {
+        return AmsCancelReach::Running;
+    }
+    return action != AmsAction::IDLE || hidden_operation ? AmsCancelReach::Standing
+                                                         : AmsCancelReach::None;
+}
+
+/**
  * @brief The filament-system step vocabulary: heat, feed, purge, cut, tip, retract.
  *
  * The default answer to IStepOperation::action_tracks_step_operation(). Lives
@@ -1732,6 +1757,10 @@ struct AmsSystemInfo {
     bool filament_runout =
         false; ///< CFS: active path empty (box.filament_useup); UI gates display on paused state
     AmsAction action = AmsAction::IDLE; ///< Current operation
+    /// An operation in flight that `action` may not show: AFC's eject queue
+    /// between LANE_UNLOADs, a tool changer's mount-to-feed run between
+    /// publishes. cancel() acts on it, so a surface offering Abort counts it.
+    bool hidden_operation = false;
     /// The status line. A fixed phrase is stored as its untranslated catalog
     /// key (TR_NOOP) and AmsState translates it at display time, so it follows
     /// a language switch; firmware or composed text is shown as it is.

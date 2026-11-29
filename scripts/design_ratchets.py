@@ -231,6 +231,36 @@ def comment_sha_sites(root: Path, files: list[str] | None) -> list[Site]:
     return [Site(f, n, t) for f, n, t in hits if t in real]
 
 
+AMS_BACKEND_HEADER = "include/ams_backend.h"
+# The virtual functions AmsBackend declares, its destructor aside. A hook belongs there only
+# as a generic question with a default every other backend relies on (#1948), so the count
+# only shrinks; lower the ceiling when a change removes one.
+AMS_BACKEND_VIRTUAL_CEILING = 137
+# A virtual declaration, under any attributes (`[[nodiscard("why")]]` included), that is
+# not the destructor.
+VIRTUAL_DECL_RE = re.compile(r"^\s*(?:\[\[[^\]]*\]\]\s*)*virtual\b(?![^(]*~)")
+
+
+def ams_backend_virtual_sites(root: Path, files: list[str] | None) -> list[Site]:
+    """Each AmsBackend virtual as a site named by its declaration.
+
+    The whole tree (files None, scripts/ratchet_report.py) lists every one, so the trend is
+    the count itself. A change's files list them only past the ceiling, so a virtual that
+    replaces a removed one stays quiet; new_sites() then keeps the added lines.
+    """
+    from source_strip import blank_cxx
+    targets = [AMS_BACKEND_HEADER] if files is None else [f for f in files if f == AMS_BACKEND_HEADER]
+    sites = []
+    for f, text in texts(root, targets, (), ()).items():
+        lines = text.splitlines()
+        decls = [n for n, line in enumerate(blank_cxx(text, strings="blank").splitlines(), 1)
+                 if VIRTUAL_DECL_RE.search(line)]
+        if files is not None and len(decls) <= AMS_BACKEND_VIRTUAL_CEILING:
+            continue
+        sites += [Site(f, n, lines[n - 1].strip()) for n in decls]
+    return sites
+
+
 def orphan_subject_sites(root: Path, files: list[str] | None) -> list[Site]:
     rc, out = run([str(SCRIPTS / "check_orphan_subjects.py"), "--list", "--repo-root", str(root)], root)
     if rc != 0:
@@ -320,6 +350,12 @@ RULES = (
          "docs/devel/CI_CD_GUIDE.md (XML and work-marker checks)",
          re.compile(r"\.(cpp|c|h|hpp|mm|sh)$"),
          via_cli("check_todo_markers.py", "--list", whole=("src", "include", "scripts"))),
+    Rule("ams-backend-virtuals",
+         "A new AmsBackend hook is a generic question with a default every other backend "
+         "relies on (#1948); a vendor-family feature goes in a capability interface "
+         "(AmsCapabilityHost::as<I>()) or a BackendTraits field instead.",
+         "docs/devel/FILAMENT_MANAGEMENT.md (Implement the Backend Class), include/ams_capability.h",
+         re.compile(r"^include/ams_backend\.h$"), ams_backend_virtual_sites),
     Rule("comment-sha",
          "A comment explains the code as it is; how it got here belongs in the commit message.",
          "CLAUDE.md (Code Standards: Comment archaeology)",

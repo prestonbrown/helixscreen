@@ -215,6 +215,12 @@ std::vector<HeadPickRow> decide_head_picker_rows(const FilamentHeadView& view, H
             // it suggests none.
             row.enabled = true;
             break;
+        case HeadPickOp::CalibrateOffsets:
+            // Measuring moves no filament, so no head's state rules it out;
+            // the run measures them all unless the user leaves some out.
+            row.enabled = true;
+            row.preselected = true;
+            break;
         }
         rows.push_back(std::move(row));
     }

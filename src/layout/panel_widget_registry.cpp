@@ -214,6 +214,15 @@ const PanelWidgetDef* find_widget_def(std::string_view id) {
     return nullptr;
 }
 
+std::pair<int, int> widget_snap_steps(std::string_view widget_id) {
+    const auto* def = find_widget_def(widget_id);
+    if (!def) {
+        return {kTracksPerCell, kTracksPerCell};
+    }
+    return {def->supports_half_col ? 1 : kTracksPerCell,
+            def->supports_half_row ? 1 : kTracksPerCell};
+}
+
 bool is_screen_scoped(const std::string& widget_id) {
     const PanelWidgetDef* def = find_widget_def(widget_id);
     return def && def->scope == WidgetScope::Screen;

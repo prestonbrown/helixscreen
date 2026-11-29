@@ -56,7 +56,7 @@ Use calibration when you first set up a printer, after changing a nozzle, probe 
 3. Tap **Start**. The printer homes if needed, moves over the center of the plate, and starts the calibration.
 4. Do the paper test. Slide a sheet of paper under the nozzle and use the **+/-** buttons until the paper drags slightly but still moves. Smaller steps are available for the last fine adjustments.
 5. Tap **Accept** when the paper test feels right, or **Abort** to cancel without changing anything.
-6. HelixScreen saves the result. For most printers this restarts Klipper, so the screen disconnects briefly and then reconnects.
+6. A result page shows **Z offset found** with the value before and after. Nothing is saved yet: choose **Save to Config** to keep it (for most printers this restarts Klipper, so the screen disconnects briefly and then reconnects), **Keep for Now** to hold it until the next restart or config save, or **Discard** to drop it. See [The Result Page](calibration.md#the-result-page). On a firmware-managed printer there is no result page: HelixScreen applies the offset and the firmware stores it.
 
 Calibrate at your normal printing temperatures if you can. A hot nozzle and a heated bed expand, so a paper test on a cold machine can leave you a little off at print temperature. A bed warm-up is the quick way to close most of that gap.
 
@@ -127,7 +127,7 @@ When the Save button never restarts Klipper: on a firmware-managed printer, noth
 
 If your printer's Klipper does not offer the command Klipper uses to fold the offset into the config (`Z_OFFSET_APPLY_PROBE` for a probe, `Z_OFFSET_APPLY_ENDSTOP` for an endstop), HelixScreen refuses to save and says "This printer has no Z_OFFSET_APPLY_PROBE command, so the Z-offset cannot be saved." It does this rather than report a save that kept nothing. HelixScreen checks the printer's command list first, so this appears before anything is changed. You can still calibrate, and you can set the number by hand in your config.
 
-Calibration saves its own result when you tap **Accept**, so you do not need the Save button afterward.
+On printers that have one, calibration ends on its own result page, where **Save to Config** saves it, so you do not need the Save button afterward.
 
 ---
 
@@ -177,8 +177,8 @@ Printers with several toolheads have a separate Z offset for each tool, on top o
 
 | State | Effect |
 |-------|--------|
-| **On** | The Save button shows on the Controls panel, the Z-Offset home widget and the header whenever there is an unsaved change, and calibration saves its result on Accept. |
-| **Off** | Every Save button is gone. Calibration still runs, but Accept stages the result without saving it: Klipper holds it until the next config save from anywhere (for example, from Mainsail), and the completion screen says so. Baby steps still adjust the current session. |
+| **On** | The Save button shows on the Controls panel, the Z-Offset home widget and the header whenever there is an unsaved change, and the calibration's result page offers **Save to Config**. |
+| **Off** | Every Save button is gone. Calibration still runs, but Accept stages the result without a result page or any save: Klipper holds it until the next config save from anywhere (for example, from Mainsail), and the completion screen says so. Baby steps still adjust the current session. |
 
 The default depends on the printer: **on** for ordinary printers, **off** on tool changers where each tool keeps its own Z offset. Switching it writes an explicit choice for that printer, and the choice is never reset to the default. The row does not appear on firmware-managed printers, because there is no save to turn off.
 

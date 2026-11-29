@@ -16,6 +16,7 @@
 #include "filament_slot_override.h"
 #include "filament_slot_override_store.h"
 #include "gcode_response_lines.h"
+#include "i_moonraker_api.h"
 #include "json_utils.h"
 #include "klipper_error_table.h"
 #include "lane_apply.h"
@@ -601,11 +602,9 @@ AmsSystemInfo AmsBackendCfs::parse_flat_box_status(const nlohmann::json& box_jso
     if (path_it != nullptr) {
         const auto& path = *path_it;
 
-        auto encoder_it = path.find("encoder");
-        unit.has_encoder = encoder_it != path.end() && encoder_it->is_object();
-
-        auto sensor_it = path.find("printhead_sensor");
-        unit.has_toolhead_sensor = sensor_it != path.end() && sensor_it->is_object();
+        unit.has_encoder = helix::json_util::find_object(path, "encoder") != nullptr;
+        unit.has_toolhead_sensor =
+            helix::json_util::find_object(path, "printhead_sensor") != nullptr;
 
         auto* buffer_it = helix::json_util::find_object(path, "buffer");
         if (buffer_it != nullptr) {
@@ -715,8 +714,7 @@ AmsSystemInfo AmsBackendCfs::parse_flat_box_status(const nlohmann::json& box_jso
         }
     } else {
         int environment_address = boxes.empty() ? -1 : boxes.begin()->first;
-        if (auto path_it = box_json.find("load_path");
-            path_it != box_json.end() && path_it->is_object()) {
+        if (const auto* path_it = helix::json_util::find_object(box_json, "load_path")) {
             const int box_addr = helix::json_util::safe_int(*path_it, "box_addr", 0);
             if (boxes.count(box_addr - 1) != 0) {
                 environment_address = box_addr - 1;
@@ -2316,7 +2314,7 @@ void AmsBackendCfs::on_klipper_restarted() {
     AmsSubscriptionBackend::on_klipper_restarted();
 }
 
-AmsError AmsBackendCfs::cancel() {
+AmsError AmsBackendCfs::do_cancel() {
     auto err = check_preconditions();
     if (err.result != AmsResult::SUCCESS)
         return err;
@@ -2508,6 +2506,12 @@ AmsError AmsBackendCfs::push_slot_identity_to_firmware(
         // the box reports back as the product (file_box_readings), so a catalog
         // pick writes the product's name; without one, the spool's own name.
         const std::string& name = info.product_name.empty() ? info.spool_name : info.product_name;
+        // A material outside is_safe_material_param()'s set (letters, digits,
+        // space and + - _ . ( ) /) cannot be left out, since the command
+        // requires one, so the whole write is refused.
+        if (!info.material.empty() && !IMoonrakerAPI::is_safe_material_param(info.material)) {
+            return AmsErrorHelper::material_not_sendable(info.material, /*rest_saved=*/false);
+        }
         const std::string gcode = info.material.empty()
                                       ? "_BOX_SLOT_CLEAR SLOT=" + std::to_string(firmware_slot)
                                       : slot_set_gcode(firmware_slot, info.material, color_rgb,
@@ -3121,14 +3125,29 @@ std::string AmsBackendCfs::slot_set_gcode(int global_slot_index, const std::stri
                       global_slot_index);
         return "";
     }
+    if (!IMoonrakerAPI::is_safe_material_param(material)) {
+        spdlog::warn("[AMS CFS] slot_set: unsafe characters in material '{}' - skipping write",
+                     material);
+        return "";
+    }
+    // A brand or name the line cannot carry goes out empty; the lane record
+    // keeps the user's text.
+    const auto text = [](const std::string& value, const char* field) {
+        if (value.empty() || IMoonrakerAPI::is_safe_text_param(value)) {
+            return value;
+        }
+        spdlog::warn("[AMS CFS] slot_set: sending {} empty - unsafe characters in: {}", field,
+                     value);
+        return std::string{};
+    };
     std::string upper = helix::text_io::to_upper(material);
     char color[10];
     std::snprintf(color, sizeof(color), "#%06X", color_rgb & 0xFFFFFFu);
     return "_BOX_SLOT_SET SLOT=" + std::to_string(global_slot_index) +
-           " MATERIAL=" + helix::text_io::quote_gcode_param(upper) +
-           " COLOR=" + helix::text_io::quote_gcode_param(color) +
-           " BRAND=" + helix::text_io::quote_gcode_param(brand) +
-           " NAME=" + helix::text_io::quote_gcode_param(name) +
+           " MATERIAL=" + IMoonrakerAPI::quoted_gcode_param_value(upper) +
+           " COLOR=" + IMoonrakerAPI::quoted_gcode_param_value(color) +
+           " BRAND=" + IMoonrakerAPI::quoted_gcode_param_value(text(brand, "BRAND")) +
+           " NAME=" + IMoonrakerAPI::quoted_gcode_param_value(text(name, "NAME")) +
            " SPOOLMAN_ID=" + std::to_string(spoolman_id > 0 ? spoolman_id : -1);
 }
 

@@ -513,8 +513,8 @@ AmsSystemInfo parse_stock_box(const nlohmann::json& box_json,
         // default instead. Same is_array() discipline as build_cfs_slot_uid's
         // `pick` lambda below.
         auto array_field = [&unit_json](const char* field) -> nlohmann::json {
-            auto it = unit_json.find(field);
-            if (it == unit_json.end() || !it->is_array())
+            const auto* it = json_util::find_array(unit_json, field);
+            if (!it)
                 return nlohmann::json::array();
             return *it;
         };

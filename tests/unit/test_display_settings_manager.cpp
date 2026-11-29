@@ -122,6 +122,17 @@ TEST_CASE_METHOD(LVGLTestFixture, "DisplaySettingsManager default values after i
     DisplaySettingsManager::instance().deinit_subjects();
 }
 
+TEST_CASE_METHOD(LVGLTestFixture, "DisplaySettingsManager keeps a stored one-hour dim",
+                 "[display_settings]") {
+    Config::get_instance()->set<int>("/display/dim_sec", 3600);
+    Config::get_instance()->set<int>("/display/sleep_sec", 3600);
+    DisplaySettingsManager::instance().deinit_subjects();
+    DisplaySettingsManager::instance().init_subjects();
+    CHECK(DisplaySettingsManager::instance().get_display_dim_sec() == 3600);
+    DisplaySettingsManager::instance().deinit_subjects();
+    Config::get_instance()->set<int>("/display/dim_sec", 600);
+}
+
 TEST_CASE_METHOD(LVGLTestFixture, "DisplaySettingsManager set/get round trips",
                  "[display_settings]") {
     Config::get_instance();
@@ -276,13 +287,17 @@ TEST_CASE_METHOD(LVGLTestFixture,
 
 TEST_CASE_METHOD(LVGLTestFixture, "DisplaySettingsManager dim seconds to index conversion",
                  "[display_settings]") {
-    // dim_seconds_to_index: 0=Never, 30=30sec, 60=1min, 120=2min, 300=5min, 600=10min
+    // dim_seconds_to_index: 0=Never, 30=30sec, 60=1min, 120=2min, 300=5min, 600=10min,
+    // 1200=20min, 1800=30min, 3600=1h
     REQUIRE(DisplaySettingsManager::dim_seconds_to_index(0) == 0);
     REQUIRE(DisplaySettingsManager::dim_seconds_to_index(30) == 1);
     REQUIRE(DisplaySettingsManager::dim_seconds_to_index(60) == 2);
     REQUIRE(DisplaySettingsManager::dim_seconds_to_index(120) == 3);
     REQUIRE(DisplaySettingsManager::dim_seconds_to_index(300) == 4);
     REQUIRE(DisplaySettingsManager::dim_seconds_to_index(600) == 5);
+    REQUIRE(DisplaySettingsManager::dim_seconds_to_index(1200) == 6);
+    REQUIRE(DisplaySettingsManager::dim_seconds_to_index(1800) == 7);
+    REQUIRE(DisplaySettingsManager::dim_seconds_to_index(3600) == 8);
 
     // Unknown value defaults to index 5 (10 minutes)
     REQUIRE(DisplaySettingsManager::dim_seconds_to_index(999) == 5);
@@ -294,6 +309,9 @@ TEST_CASE_METHOD(LVGLTestFixture, "DisplaySettingsManager dim seconds to index c
     REQUIRE(DisplaySettingsManager::index_to_dim_seconds(3) == 120);
     REQUIRE(DisplaySettingsManager::index_to_dim_seconds(4) == 300);
     REQUIRE(DisplaySettingsManager::index_to_dim_seconds(5) == 600);
+    REQUIRE(DisplaySettingsManager::index_to_dim_seconds(6) == 1200);
+    REQUIRE(DisplaySettingsManager::index_to_dim_seconds(7) == 1800);
+    REQUIRE(DisplaySettingsManager::index_to_dim_seconds(8) == 3600);
 
     // Out of range defaults to 600 (10 minutes)
     REQUIRE(DisplaySettingsManager::index_to_dim_seconds(-1) == 600);

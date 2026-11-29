@@ -29,7 +29,7 @@ flowchart TB
     U3 -->|last step| NET["app_net pthread, 24KB<br/>WiFi bring-up, portal, exits"]
     NET -->|WiFi up + thread gone| CONN["connect on UI thread"]
     CONN --> WS["websocket_task, 10KB internal<br/>frames, discovery, callbacks"]
-    WS -->|ui_queue_update| U5
+    WS -->|queue_update| U5
     U5 -.->|flush_cb stages chunks| SH[("PSRAM shadow FB")]
     PR["present task, prio 10<br/>vsync-aligned blit"] -->|only writer| FB[("scan-out FB, PSRAM")]
     SH --> PR
@@ -103,6 +103,7 @@ banned from the subset because each one links libstdc++'s locale machinery; `hel
 | `helixapp` | The app core from `app_srcs.txt`, plus the firmware's own boot (`app_boot.cpp`), WiFi backend, provisioning portal, wall clock, font aliases and the stubs above |
 | `helixnet` | `EspMoonrakerClient`, `EspHttpLane`, `esp_rest_api.cpp`, and the spdlog / `hv/json.hpp` shims the app includes. The pure decision logic (`reconnect_backoff.h`, `http_lane_queue.h`, `transport_lifecycle.h`, `link_liveness.h`) has no IDF includes, so the desktop suite tests it (`tests/unit/test_esp32_*.cpp`) |
 | `esp_websocket_client` | Espressif's client, vendored at 1.8.0 so the firmware can carry fixes to it (`VENDORED.md`). Its `wss` branch compiles only with `HELIX_WS_TLS=1` |
+| `esp_littlefs` | joltwallet's LittleFS component, vendored at 1.23.1 (`VENDORED.md`). It skips the erase of a block that already reads erased, and `esp_littlefs_erase_ahead()` erases free blocks ahead of time: `helixapp/cfg_erase_ahead.cpp` runs it on `cfg` while the display sleeps, so a settings save erases nothing while the screen shows (#1866) |
 | `plain_tcp_transport` | The TCP transport under the websocket and HTTP clients. IDF's own builds TCP on esp-tls, which links the TLS stack (about 68 KB); the firmware speaks no TLS, so this one uses plain sockets |
 | `main` | Board bring-up, LVGL glue, touch, storage mount, OTA confirm, serial console, font registration |
 
@@ -187,7 +188,7 @@ main thread id, so code that must know it is on the LVGL thread asks `helix_on_u
 (`src/xml_registration.cpp#on_lvgl_thread`). LVGL runs with `LV_OS_NONE`: there is one LVGL thread and no locking.
 
 `EspMoonrakerClient` keeps the contract consumers expect from the libhv client: callbacks arrive on a background
-task (the websocket task), and consumers hop to the UI through `ui_queue_update()` / `tok.defer()`. Inside the
+task (the websocket task), and consumers hop to the UI through `helix::ui::queue_update()` / `tok.defer()`. Inside the
 client, the rule is that no websocket task ever stops itself and the UI thread never waits on one. A disconnect on
 the websocket task only records reconnect intent; the stop/start runs as a job on the `ws_transport` worker
 (`TransportLifecycle`), and sends from the UI thread are bounded at 3s

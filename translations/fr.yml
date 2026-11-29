@@ -804,6 +804,7 @@ translations:
   Calibrate part fan: Calibrer le ventilateur de pièce
   Calibrate this printer, step by step: 'Calibrer cette imprimante étape par étape'
   Calibrate tool offsets?: Calibrer les offsets d'outil ?
+  Calibrate which tools?: Quels outils calibrer ?
   Calibrate your printer: 'Calibrez votre imprimante'
   Calibrate your touchscreen for accurate input: Calibrer votre écran tactile pour une saisie précise
   Calibrated: Calibré
@@ -2997,6 +2998,7 @@ translations:
   Macro may still be running — response timed out: La macro est peut-être encore en cours — délai dépassé
   Macro skipped while a job holds the printer: 'Macro ignorée : un travail d''impression occupe l''imprimante'
   "Macro stopped: printer has no '{}' command": "Macro arrêtée : l'imprimante n'a pas la commande '{}'"
+  Macro the Controls panel's Nozzle Offset button runs. The button stays hidden until one is set: 'Macro lancée par le bouton Offset de buse du panneau Contrôle. Le bouton reste masqué tant qu''aucune n''est choisie'
   Macro to cancel an active print: Macro pour annuler une impression active
   Macro to clean/wipe the nozzle: Macro pour nettoyer/essuyer la buse
   Macro to load filament into extruder: Macro pour charger le filament dans l'extrudeur
@@ -3463,6 +3465,7 @@ translations:
   Nothing was saved: Rien n'a été enregistré
   Nothing was saved and the heaters are off.: Rien n'a été enregistré et les chauffages sont éteints.
   Nothing was saved.: 'Rien n''a été enregistré.'
+  Nothing was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /: 'Rien n''a été enregistré. Renommez le matériau en utilisant des lettres, des chiffres, des espaces et + - _ . ( ) /'
   Notification: Notification
   Notification History: Historique des notifications
   Notifications: Notifications
@@ -3478,6 +3481,7 @@ translations:
   Nozzle Max: Buse max
   Nozzle Min: Buse min
   Nozzle Moves: La buse bouge
+  Nozzle Offset: Offset de buse
   Nozzle Temp: Temp. de la buse
   Nozzle Temperature: Température de la buse
   Nozzle Temperatures: 'Températures des buses'
@@ -3494,6 +3498,12 @@ translations:
   'Nozzle not changed: the printer did not confirm it': "Buse non modifiée : l'imprimante ne l'a pas confirmé"
   'Nozzle not changed: {}': "Buse non modifiée : {}"
   Nozzle not reported: 'Buse non signalée'
+  Nozzle offset calibration: 'Calibration de l''offset de buse'
+  Nozzle offset calibration complete: 'Calibration de l''offset de buse terminée'
+  'Nozzle offset calibration failed: {}': 'Échec de la calibration de l''offset de buse : {}'
+  Nozzle offset calibration may still be running — response timed out: 'La calibration de l''offset de buse est peut-être encore en cours — délai dépassé'
+  Nozzle offset calibration started...: 'Calibration de l''offset de buse démarrée...'
+  Nozzle offset calibration timed out: 'Calibration de l''offset de buse : délai dépassé'
   Nozzle size: "Taille de la buse"
   Nozzle size and flow type per head: "Taille et type de débit de buse par tête d'outil"
   Nozzle target set to {}: Cible buse réglée à {}
@@ -4939,6 +4949,7 @@ translations:
   : Arrêtez les webcams, les timelapses et les services supplémentaires sur l'hôte, vérifiez son alimentation et sa carte SD, puis redémarrez le firmware. Si cela se reproduit au même endroit, réduisez la vitesse ou les micropas.
   Stop when the paper just drags under the nozzle.: Arrête-toi quand le papier frotte sous la buse.
   Stop when the paper just lightly drags between the toolhead nozzle and the bed.: "Arrête-toi quand le papier frotte légèrement entre la buse et le plateau."
+  Stop when the paper lightly drags: Arrête-toi quand le papier frotte légèrement
   Stop with an emergency stop?: 'Arrêter par un arrêt d''urgence ?'
   Stopped: Arrêté
   Stopped between Hub and Toolhead: Arrêté entre le Hub et la tête d'outil

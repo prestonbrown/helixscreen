@@ -34,7 +34,8 @@ json AmsBackendLaneStatus::required_status_objects(const PrinterDiscovery& hw) {
     if (hw.mmu_type() == AmsType::LANE_STATUS) {
         objects[lane_status::kObject] =
             json::array({"spec_version", "producer", "kind", "wraps", "capabilities", "automap",
-                         "compat_profiles", "units", "lanes", "current_lane", "state", "error"});
+                         "compat_profiles", "units", "lanes", "current_lane", "state", "error",
+                         lane_tags::kLaneStatusKey});
     }
     return objects;
 }
@@ -47,9 +48,7 @@ AmsBackendLaneStatus::AmsBackendLaneStatus(IMoonrakerAPI* api, IMoonrakerClient*
     system_info_.supports_bypass = false;
 }
 
-// ============================================================================
 // Lifecycle and status
-// ============================================================================
 
 void AmsBackendLaneStatus::on_started() {
     read_records();
@@ -203,9 +202,7 @@ void AmsBackendLaneStatus::rebuild_locked() {
     system_info_ = std::move(next);
 }
 
-// ============================================================================
 // State queries
-// ============================================================================
 
 AmsSystemInfo AmsBackendLaneStatus::get_system_info() const {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -267,9 +264,7 @@ std::optional<helix::ErrorEvent> AmsBackendLaneStatus::current_error() const {
                                        detail, std::move(actions));
 }
 
-// ============================================================================
 // Filament operations
-// ============================================================================
 
 AmsError AmsBackendLaneStatus::offered_locked(const char* capability, const char* what) const {
     if (!status_.offers(capability)) {
@@ -340,13 +335,11 @@ AmsError AmsBackendLaneStatus::reset() {
     return AmsErrorHelper::not_supported("Reset through lane_status");
 }
 
-AmsError AmsBackendLaneStatus::cancel() {
+AmsError AmsBackendLaneStatus::do_cancel() {
     return AmsErrorHelper::not_supported("Cancel through lane_status");
 }
 
-// ============================================================================
 // Identity: the producer's records, read only
-// ============================================================================
 
 AmsError AmsBackendLaneStatus::apply_user_edit(int slot_index, const SlotInfo& /*info*/) {
     std::lock_guard<std::mutex> lock(mutex_);

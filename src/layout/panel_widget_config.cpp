@@ -4,11 +4,12 @@
 #include "panel_widget_config.h"
 
 #include "config.h"
+#include "core/breakpoint.h"
 #include "core/data_root_resolver.h"
+#include "core/file_io.h"
 #include "core/text_io.h"
 #include "core/timer_guard.h"
 #include "default_layout_resolver.h"
-#include "grid_layout.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "helix_fs.h"
 #include "helix_psram_attr.h"
@@ -18,7 +19,6 @@
 #include "layout_port.h"
 #include "panel_widget_registry.h"
 #include "runtime_config.h"
-#include "theme_manager.h"
 
 #include <hv/json.hpp>
 #include <spdlog/spdlog.h>
@@ -1075,7 +1075,7 @@ namespace {
 
 /// The name the default table keys the current breakpoint's tier by.
 const char* current_tier_name() {
-    lv_subject_t* bp_subj = theme_manager_get_breakpoint_subject();
+    lv_subject_t* bp_subj = lv_xml_find_subject(nullptr, kBreakpointSubjectName);
     const UiBreakpoint breakpoint = bp_subj ? as_breakpoint(lv_subject_get_int(bp_subj))
                                             : UiBreakpoint::Medium; // Default MEDIUM
 

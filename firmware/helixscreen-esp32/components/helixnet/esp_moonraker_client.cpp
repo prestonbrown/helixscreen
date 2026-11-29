@@ -1670,7 +1670,7 @@ void EspMoonrakerClient::discovery_subscribe(DiscoveryDone done, DiscoveryFail f
                 initial_status = resp["result"]["status"];
             }
 
-            std::function<void(const helix::PrinterDiscovery&, const json&)> done_cb;
+            helix::DiscoveryCompleteCallback done_cb;
             {
                 std::lock_guard<std::mutex> lock(callbacks_mutex_);
                 done_cb = on_discovery_complete_;
@@ -1681,7 +1681,8 @@ void EspMoonrakerClient::discovery_subscribe(DiscoveryDone done, DiscoveryFail f
                 snap = hardware_;
             }
             if (done_cb) {
-                done_cb(snap, initial_status);
+                // This client replays the snapshot whole: generation 0.
+                done_cb(snap, initial_status, 0);
             }
 
             // uxTaskGetStackHighWaterMark reports the least free stack this
@@ -1767,6 +1768,13 @@ void EspMoonrakerClient::parse_objects(const json& objects) {
 void EspMoonrakerClient::clear_discovery_cache() {
     std::lock_guard<std::mutex> lock(hardware_mutex_);
     hardware_ = PrinterDiscovery{};
+    hardware_.set_non_tool_extruders(non_tool_extruders_);
+}
+
+void EspMoonrakerClient::set_non_tool_extruders(std::vector<std::string> names) {
+    std::lock_guard<std::mutex> lock(hardware_mutex_);
+    non_tool_extruders_ = std::move(names);
+    hardware_.set_non_tool_extruders(non_tool_extruders_);
 }
 
 void EspMoonrakerClient::set_on_hardware_discovered(
@@ -1775,8 +1783,7 @@ void EspMoonrakerClient::set_on_hardware_discovered(
     on_hardware_discovered_ = std::move(cb);
 }
 
-void EspMoonrakerClient::set_on_discovery_complete(
-    std::function<void(const helix::PrinterDiscovery&, const json&)> cb) {
+void EspMoonrakerClient::set_on_discovery_complete(helix::DiscoveryCompleteCallback cb) {
     std::lock_guard<std::mutex> lock(callbacks_mutex_);
     on_discovery_complete_ = std::move(cb);
 }

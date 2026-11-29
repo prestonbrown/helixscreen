@@ -6,6 +6,7 @@
 #include "ams_state.h"
 #include "ams_tool_park.h"
 #include "device_display_name.h"
+#include "json_utils.h"
 #include "lvgl.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -40,10 +41,7 @@ const char* kind_token(ToolheadPresetSlot::Kind kind) {
 
 /// The string at @p key, or empty when it is missing or not a string.
 std::string string_field(const nlohmann::json& entry, const char* key) {
-    const auto it = entry.find(key);
-    if (it == entry.end() || !it->is_string())
-        return {};
-    return it->get<std::string>();
+    return helix::json_util::read_field<std::string>(entry, key).value_or(std::string());
 }
 
 ToolheadPresetSlot slot_from_entry(const nlohmann::json& entry) {
@@ -91,8 +89,7 @@ ToolheadPresetSlots default_toolhead_preset_slots(bool can_dock_tool) {
 bool toolhead_preset_slots_saved(const nlohmann::json& config) {
     if (!config.is_object())
         return false;
-    const auto it = config.find(kPresetsKey);
-    return it != config.end() && it->is_array();
+    return helix::json_util::find_array(config, kPresetsKey) != nullptr;
 }
 
 ToolheadPresetSlots toolhead_preset_slots_from_config(const nlohmann::json& config,

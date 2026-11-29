@@ -2,6 +2,7 @@
 #include "filament_catalog.h"
 
 #include "core/data_root_resolver.h"
+#include "core/file_io.h"
 #include "core/text_io.h"
 #include "filament_database.h"
 #include "filament_variants.h"
@@ -441,8 +442,8 @@ FilamentCatalog::load_user_orca_type_map_from(const std::string& path) {
     // the object form.
     if (!doc.is_object())
         return out;
-    auto it = doc.find("orca_type_map");
-    if (it == doc.end() || !it->is_object())
+    const auto* it = helix::json_util::find_object(doc, "orca_type_map");
+    if (!it)
         return out;
     for (const auto& [k, v] : it->items()) {
         if (v.is_string())

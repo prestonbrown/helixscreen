@@ -201,6 +201,7 @@ CMAKE
     run_gate
     [ "$status" -eq 1 ]
     contains "src/printer/compiled.cpp:2: <sstream>" "$output"
+    contains "core/file_io.h" "$output"
     contains "core/text_io.h" "$output"
 }
 

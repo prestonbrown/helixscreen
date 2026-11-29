@@ -12,7 +12,7 @@
 // moonraker_file_transfer_api.cpp, which calls on_success() straight from the
 // HttpExecutor worker with no queue_update wrapping). This class has zero LVGL
 // dependency; callers that touch UI/subjects/`this` from their callback remain
-// responsible for hopping to the main thread via ui_queue_update()/tok.defer()
+// responsible for hopping to the main thread via queue_update()/tok.defer()
 // themselves (CLAUDE.md § Threading).
 
 #pragma once

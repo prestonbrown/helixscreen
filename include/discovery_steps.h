@@ -56,6 +56,9 @@ struct DiscoveryContext {
 
     /// Written by the acknowledge step, read by the prompt step.
     bool hardware_setup_deferred = false;
+    /// The client's generation for `status`, read as the subscribe response landed;
+    /// the replay presents it (IMoonrakerClient::replay_status_snapshot).
+    uint64_t status_generation = 0;
 };
 
 struct DiscoveryStep {

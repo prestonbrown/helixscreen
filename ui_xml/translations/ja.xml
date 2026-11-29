@@ -758,6 +758,7 @@
   <translation tag="Calibrate part fan" ja="パーツファンを校正"/>
   <translation tag="Calibrate this printer, step by step" ja="このプリンターを順番にキャリブレーション"/>
   <translation tag="Calibrate tool offsets?" ja="ツールオフセットをキャリブレートしますか？"/>
+  <translation tag="Calibrate which tools?" ja="どのツールをキャリブレートしますか？"/>
   <translation tag="Calibrate with this tool?" ja="このツールで校正しますか？"/>
   <translation tag="Calibrate your printer" ja="プリンターをキャリブレーション"/>
   <translation tag="Calibrate your touchscreen for accurate input" ja="タッチスクリーンの入力精度をキャリブレートします"/>
@@ -2859,6 +2860,7 @@
   <translation tag="Macro may still be running — response timed out" ja="マクロがまだ実行中の可能性があります — 応答タイムアウト"/>
   <translation tag="Macro skipped while a job holds the printer" ja="印刷ジョブがプリンターを使用中のため、マクロをスキップしました"/>
   <translation tag="Macro stopped: printer has no &apos;{}&apos; command" ja="マクロを停止しました: プリンターに &apos;{}&apos; コマンドがありません"/>
+  <translation tag="Macro the Controls panel&apos;s Nozzle Offset button runs. The button stays hidden until one is set" ja="コントロール画面の「ノズルオフセット」ボタンが実行するマクロです。設定するまでボタンは非表示です"/>
   <translation tag="Macro to cancel an active print" ja="アクティブな印刷をキャンセルするマクロ"/>
   <translation tag="Macro to clean/wipe the nozzle" ja="ノズルを清掃/ワイプするマクロ"/>
   <translation tag="Macro to load filament into extruder" ja="フィラメントをエクストルーダーに装填するマクロ"/>
@@ -3317,6 +3319,7 @@
   <translation tag="Nothing was saved" ja="何も保存されていません"/>
   <translation tag="Nothing was saved and the heaters are off." ja="何も保存されず、ヒーターはオフです。"/>
   <translation tag="Nothing was saved." ja="何も保存されませんでした。"/>
+  <translation tag="Nothing was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /" ja="何も保存されませんでした。材料名は英字・数字・スペース・+ - _ . ( ) / で構成される名前に変更してください"/>
   <translation tag="Notification" ja="通知"/>
   <translation tag="Notification History" ja="通知履歴"/>
   <translation tag="Notifications" ja="通知"/>
@@ -3332,6 +3335,7 @@
   <translation tag="Nozzle Max" ja="ノズル最高温度"/>
   <translation tag="Nozzle Min" ja="ノズル最低温度"/>
   <translation tag="Nozzle Moves" ja="ノズル移動"/>
+  <translation tag="Nozzle Offset" ja="ノズルオフセット"/>
   <translation tag="Nozzle Temp" ja="ノズル温度"/>
   <translation tag="Nozzle Temperature" ja="ノズル温度"/>
   <translation tag="Nozzle Temperatures" ja="ノズル温度"/>
@@ -3348,6 +3352,12 @@
   <translation tag="Nozzle not changed: the printer did not confirm it" ja="ノズルは変更されていません: プリンターが確認しませんでした"/>
   <translation tag="Nozzle not changed: {}" ja="ノズルは変更されていません: {}"/>
   <translation tag="Nozzle not reported" ja="ノズルが報告されていません"/>
+  <translation tag="Nozzle offset calibration" ja="ノズルオフセット キャリブレーション"/>
+  <translation tag="Nozzle offset calibration complete" ja="ノズルオフセットのキャリブレーションが完了しました"/>
+  <translation tag="Nozzle offset calibration failed: {}" ja="ノズルオフセットのキャリブレーションに失敗しました: {}"/>
+  <translation tag="Nozzle offset calibration may still be running — response timed out" ja="ノズルオフセットのキャリブレーションはまだ実行中の可能性があります — 応答がタイムアウトしました"/>
+  <translation tag="Nozzle offset calibration started..." ja="ノズルオフセットのキャリブレーションを開始しました..."/>
+  <translation tag="Nozzle offset calibration timed out" ja="ノズルオフセットのキャリブレーションがタイムアウトしました"/>
   <translation tag="Nozzle size" ja="ノズルサイズ"/>
   <translation tag="Nozzle size and flow type per head" ja="ツールヘッドごとのノズルサイズとフロータイプ"/>
   <translation tag="Nozzle target set to {}" ja="ノズル目標温度を {} に設定しました"/>
@@ -4767,6 +4777,7 @@
   <translation tag="Stop webcams, timelapses and extra services on the host, check its power supply and SD card, then restart the firmware. If it happens at the same spot again, lower the speed or the microsteps." ja="ホストのウェブカメラ、タイムラプス、余分なサービスを停止し、電源と SD カードを確認してから、ファームウェアを再起動してください。同じ箇所で再発する場合は、速度またはマイクロステップを下げてください。"/>
   <translation tag="Stop when the paper just drags under the nozzle." ja="ノズルの下で紙が軽く引っかかったら止めます。"/>
   <translation tag="Stop when the paper just lightly drags between the toolhead nozzle and the bed." ja="ノズルとベッドの間で紙が軽く引っかかったら止めます。"/>
+  <translation tag="Stop when the paper lightly drags" ja="紙が軽く引っかかったら止めます"/>
   <translation tag="Stop with an emergency stop?" ja="緊急停止で停止しますか？"/>
   <translation tag="Stopped" ja="停止しました"/>
   <translation tag="Stopped between Hub and Toolhead" ja="ハブとツールヘッドの間で停止"/>

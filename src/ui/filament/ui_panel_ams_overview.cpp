@@ -128,8 +128,8 @@ void AmsOverviewPanel::init_subjects() {
 
         // Observe external spool color changes to reactively update bypass display.
         // NOTE: set_external_spool_info() calls lv_subject_set_int() directly (not via
-        // ui_queue_update) which is safe because all current callers are on the LVGL thread.
-        // If callers from background threads are added, those must use ui_queue_update().
+        // queue_update) which is safe because all current callers are on the LVGL thread.
+        // If callers from background threads are added, those must use queue_update().
         external_spool_observer_ = observe<int>(
             AmsState::instance().get_external_spool_color_subject(), this,
             [](AmsOverviewPanel* self, int /*color_int*/) {

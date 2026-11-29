@@ -916,8 +916,8 @@ void open_slot_editor(lv_obj_t* parent_screen, IMoonrakerAPI* api, int slot_inde
             // Capture the pre-edit slot BEFORE the commit: its unlink arm (clear the
             // server active spool) needs the old link.
             SlotInfo original = backend->get_slot_info(result.slot_index);
-            AmsError err = AmsState::instance().commit_slot_edit(result.slot_index, original,
-                                                                 result.slot_info);
+            AmsError err = AmsState::instance().commit_slot_edit(
+                result.slot_index, original, result.slot_info, SlotEditOrigin::User);
             // The editor reports the outcome inline: it closes once the lane
             // holds the edit and stays open saying why when it does not.
             if (err.success() || err.partially_applied) {
@@ -938,7 +938,8 @@ void scan_qr_into_slot(const SlotMenuHost& host, int slot) {
         if (!AmsState::instance().get_backend()) {
             return;
         }
-        const auto link = AmsState::instance().link_spool_to_slot(slot, spool);
+        const auto link =
+            AmsState::instance().link_spool_to_slot(slot, spool, SlotEditOrigin::User);
         if (link.error.success() || link.error.partially_applied) {
             helix::ui::offer_edit_follow_up(slot, link.original, link.linked);
         }

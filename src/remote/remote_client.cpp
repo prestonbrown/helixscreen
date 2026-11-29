@@ -410,12 +410,10 @@ static int handle_response(const std::string& raw_response, nlohmann::json* out_
                 std::string message = "Unknown error";
                 int code = -1;
                 if (error.is_object()) {
-                    const auto it = error.find("message");
-                    if (it != error.end() && it->is_string())
-                        message = it->get<std::string>();
-                    const auto ic = error.find("code");
-                    if (ic != error.end() && ic->is_number_integer())
-                        code = ic->get<int>();
+                    if (auto text = helix::json_util::read_field<std::string>(error, "message"))
+                        message = std::move(*text);
+                    if (const auto error_code = helix::json_util::read_integer_field(error, "code"))
+                        code = *error_code;
                 } else if (error.is_string()) {
                     message = error.get<std::string>();
                 }
@@ -1324,9 +1322,8 @@ static void print_describe_grouped(const nlohmann::json& result) {
     std::vector<std::string> inert;
     std::map<std::string, int> inert_count;
     for (const auto& w : widgets) {
-        const auto actions_it = w.find("actions");
-        const bool has_any =
-            actions_it != w.end() && actions_it->is_array() && !actions_it->empty();
+        const auto* actions = helix::json_util::find_array(w, "actions");
+        const bool has_any = actions != nullptr && !actions->empty();
         if (!has_any) {
             const std::string name = w.value("name", std::string("?"));
             if (inert_count[name]++ == 0) {

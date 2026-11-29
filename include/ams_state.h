@@ -21,6 +21,7 @@
 #include "moonraker_error.h"
 #include "subject_managed_panel.h"
 #include "tag_spool_link.h"
+#include "tag_spool_pairing.h"
 
 #include <array>
 #include <atomic>
@@ -129,6 +130,10 @@ class PrinterDiscovery;
  */
 namespace helix {
 inline constexpr bool kPreprintSeedFollowsUserSetting = false;
+
+/// Who made a slot edit: the user in HelixScreen, or anything else (a tag, an
+/// import, a sync with Spoolman's active spool).
+enum class SlotEditOrigin { Automatic, User };
 
 /**
  * @brief A printer's own tool map, held while a print's remap is still on it.
@@ -766,6 +771,18 @@ class AmsState {
     void set_moonraker_api(IMoonrakerAPI* api);
 
     /**
+     * @brief Set the store that remembers which spool a tag UID belongs to
+     *
+     * With one set, a tag a Lane Status Surface reader reports on a lane
+     * (AmsBackend::lane_tag()) links the lane to its paired spool through the
+     * same rules as a tag that names its spool, and a spool the user links
+     * while the tag stays seated becomes that tag's pairing. nullptr turns both
+     * off. set_moonraker_api() sets the app's store
+     * (helix::ams::make_spool_tag_pairings()). Main thread only.
+     */
+    void set_spool_tag_pairings(std::shared_ptr<helix::ams::ISpoolTagPairings> pairings);
+
+    /**
      * @brief Set callback for mock backend gcode response injection
      *
      * Stored and applied to any mock backends when they are added.
@@ -878,6 +895,16 @@ class AmsState {
      */
     lv_subject_t* get_ams_can_cancel_subject() {
         return &ams_can_cancel_;
+    }
+
+    /**
+     * @brief The primary backend's AmsSystemInfo::hidden_operation, 0 or 1
+     *
+     * Work cancel() acts on that the action subject does not show, so a
+     * surface offering Abort observes this too.
+     */
+    lv_subject_t* get_ams_hidden_operation_subject() {
+        return &ams_hidden_operation_;
     }
 
     /**
@@ -2068,12 +2095,16 @@ class AmsState {
      * Refused while the connection is lost or the lane records are unread.
      *
      * @param slot_index a global slot index on the primary backend.
+     * @param origin SlotEditOrigin::User for an edit the user made in
+     *        HelixScreen: a spool it links then becomes the pairing of a tag
+     *        seated on the lane (set_spool_tag_pairings()).
      *
      * @return the AmsError from apply_user_edit. An error the backend marks
      *         AmsError::partially_applied still files what it applied. The
      *         result is also kept for take_slot_edit_result().
      */
-    AmsError commit_slot_edit(int slot_index, const SlotInfo& original, const SlotInfo& info);
+    AmsError commit_slot_edit(int slot_index, const SlotInfo& original, const SlotInfo& info,
+                              SlotEditOrigin origin = SlotEditOrigin::Automatic);
 
     /// The result of the last commit_slot_edit() on @p slot_index, taken (a
     /// second call answers nullopt). Lets the spool editor, which hands its
@@ -2097,14 +2128,15 @@ class AmsState {
         SlotInfo original;
         SlotInfo linked;
     };
-    SpoolLink link_spool_to_slot(int slot_index, const SpoolInfo& spool);
+    SpoolLink link_spool_to_slot(int slot_index, const SpoolInfo& spool,
+                                 SlotEditOrigin origin = SlotEditOrigin::Automatic);
 
     /**
      * @brief Commit an external-spool assignment through every backing store.
      *
      * Non-empty (spoolman_id > 0 OR material set) → S5 persist via
      * set_external_spool_info; empty → S5 erase via clear_external_spool_info
-     * (an empty assigned=true record is the bug the FilamentPanel arm avoided).
+     * (an empty assigned=true record is never persisted).
      * S1: set/clear the Spoolman server active spool to match.
      * S6: invalidate the replaced link's identity cache entry on a link change
      * (mirrors commit_slot_edit).
@@ -2417,6 +2449,15 @@ class AmsState {
     /// up, then link it or report that it does not exist.
     void sync_tag_spool_link(AmsBackend& backend, int slot_index, const SlotInfo& slot);
     void finish_tag_spool_link(int slot_index, int spool_id, const std::optional<SpoolInfo>& spool);
+    /// The spool the lane's seated tag resolved to on this insert, starting
+    /// its lookup if none ran; stores a pick that waited for that answer.
+    /// @p reads_uid is false for an empty lane and for one whose tag names its
+    /// spool itself, which have no UID to pair. nullopt with no store, no seated
+    /// tag, or no answer yet.
+    std::optional<int> sync_tag_pairing(AmsBackend& backend, int slot_index, bool reads_uid);
+    /// Store the pairing of @p uid with @p spool_id, and settle the tracker
+    /// with the store's answer.
+    void store_tag_pairing(int slot_index, const std::string& uid, int spool_id);
     /// Reset the slot subjects past @p total_slots.
     /// @return true when a slot subject changed
     bool clear_unused_slot_subjects(int total_slots);
@@ -2478,6 +2519,12 @@ class AmsState {
 
     /// Which primary-backend lanes should be linked to the spool their tag names.
     helix::ams::TagSpoolLinkTracker tag_link_tracker_;
+    /// Tag UID pairings, and the store they come from (null: none).
+    helix::ams::SpoolTagPairingTracker tag_pairing_tracker_;
+    std::shared_ptr<helix::ams::ISpoolTagPairings> tag_pairings_;
+    /// Bumped with each store set, so an answer from the store before (another
+    /// printer's Spoolman) is dropped.
+    unsigned tag_pairings_generation_ = 0;
 
     /// Resolved (slot, loaded) identity behind the "Currently Loaded" card.
     /// Backend status frames arrive several times a second and each one re-runs
@@ -2522,6 +2569,7 @@ class AmsState {
     helix::Subject ams_is_tool_changer_{};
     helix::Subject ams_nozzle_heat_blocked_{};
     helix::Subject ams_can_cancel_{};
+    helix::Subject ams_hidden_operation_{};
     helix::Subject ams_lane_records_ready_{};
     /// commit_slot_edit()'s last result, for take_slot_edit_result().
     std::optional<std::pair<int, AmsError>> last_slot_edit_;
@@ -2823,7 +2871,7 @@ class AmsState {
     helix::Subject ams_current_toolchange_{};    // 0-based current toolchange index (-1=none)
     helix::Subject ams_number_of_toolchanges_{}; // Total expected toolchanges
     helix::Subject toolchange_text_{};           // "2 / 5" formatted display
-    char toolchange_text_buf_[32]{};             // Buffer for formatted text
+    char toolchange_text_buf_[32]{};
 
     // Filament path visualization subjects
     helix::Subject path_topology_{};

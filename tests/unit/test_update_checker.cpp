@@ -59,6 +59,7 @@
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <thread>
+#include <tuple>
 #include <unistd.h>
 #include <vector>
 
@@ -110,6 +111,90 @@ TEST_CASE("Self-restart sentinel creates a missing fallback dir", "[update_check
     CHECK(UpdateChecker::write_self_restart_sentinel());
     CHECK(fs::exists(dir / "self_restart_sentinel"));
 
+    helix::app_constants::update::detail::backup_fallback_dir_ref() = prev;
+    fs::remove_all(root);
+}
+
+TEST_CASE("The self-restart sentinel lives where the update unit and the launcher look",
+          "[update_checker][sentinel]") {
+    std::string src = __FILE__;
+    const auto pos = src.rfind("/tests/unit/");
+    const std::string repo = pos == std::string::npos ? "." : src.substr(0, pos);
+    auto read = [&](const std::string& rel) {
+        std::ifstream in(repo + "/" + rel);
+        REQUIRE(in);
+        return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    };
+
+    // Both readers name the directory beside the install, never the app's $HOME:
+    // the install can live outside it (/opt, /usr/data) with $HOME read-only.
+    CHECK(read("config/helixscreen-update.service")
+              .find("\"@@INSTALL_PARENT@@/.helixscreen/self_restart_sentinel\"") !=
+          std::string::npos);
+    CHECK(read("scripts/helix-launcher.sh")
+              .find("\"$(dirname \"${INSTALL_DIR}\")/.helixscreen/self_restart_sentinel\"") !=
+          std::string::npos);
+
+    const std::string fallback = helix::app_constants::update::backup_fallback_dir();
+    using Dirs = std::vector<std::string>;
+    CHECK(UpdateChecker::self_restart_sentinel_dirs("/opt/helixscreen") ==
+          Dirs{"/opt/.helixscreen", fallback});
+    CHECK(UpdateChecker::self_restart_sentinel_dirs("") == Dirs{fallback});
+}
+
+TEST_CASE("Every self-restart sentinel caller uses both directories",
+          "[update_checker][sentinel]") {
+    namespace fs = std::filesystem;
+    const fs::path root =
+        fs::temp_directory_path() / ("helix-sentinel-both-" + std::to_string(getpid()));
+    fs::remove_all(root);
+    const fs::path beside = root / "opt" / ".helixscreen" / "self_restart_sentinel";
+    const fs::path home = root / "home" / ".helixscreen" / "self_restart_sentinel";
+    const std::string prev = helix::app_constants::update::detail::backup_fallback_dir_ref();
+    helix::app_constants::update::detail::backup_fallback_dir_ref() = home.parent_path().string();
+    helix::update::detail::sentinel_install_root_ref() = (root / "opt" / "helixscreen").string();
+    auto aged = [](const fs::path& p, int pid) {
+        fs::create_directories(p.parent_path());
+        {
+            std::ofstream out(p);
+            if (pid > 0)
+                out << pid << "\n";
+        }
+        fs::last_write_time(p, fs::file_time_type::clock::now() - std::chrono::seconds(60));
+    };
+
+    REQUIRE(UpdateChecker::write_self_restart_sentinel());
+    CHECK(fs::exists(beside));
+    CHECK(fs::exists(home));
+    UpdateChecker::settle_self_restart_sentinel(false);
+    CHECK_FALSE(fs::exists(beside));
+    CHECK_FALSE(fs::exists(home));
+
+    // Each directory alone is read: an install.sh named in either keeps the
+    // sentinels, and an aged one in either is removed on connect.
+    for (const fs::path& only : {beside, home}) {
+        const fs::path script = root / "install.sh";
+        { std::ofstream(script) << "#!/bin/sh\nsleep 30\n"; }
+        const pid_t installer = fork();
+        if (installer == 0) {
+            execl("/bin/sh", "sh", script.c_str(), static_cast<char*>(nullptr));
+            _exit(127);
+        }
+        REQUIRE(installer > 0);
+        usleep(200 * 1000);
+        aged(only, installer);
+        CHECK(UpdateChecker::sentinel_installer_running());
+        kill(installer, SIGKILL);
+        waitpid(installer, nullptr, 0);
+
+        aged(only, 0);
+        helix::test::FakeMoonrakerClient client;
+        UpdateChecker::instance().settle_sentinel_after_connect(client);
+        CHECK_FALSE(fs::exists(only));
+        CHECK(client.rpc_count("machine.update.refresh") == 1);
+    }
+
+    helix::update::detail::sentinel_install_root_ref().clear();
     helix::app_constants::update::detail::backup_fallback_dir_ref() = prev;
     fs::remove_all(root);
 }
@@ -442,6 +527,18 @@ TEST_CASE("release_asset_keys gives a Creator 5 no legacy asset",
     // The AD5X by machine id or by a layout naming no machine (Forge-X), and the K1.
     CHECK(release_asset_keys("mips", Board::Ad5x) == Keys{"mips", "ad5x"});
     CHECK(release_asset_keys("mips", Board::K1) == Keys{"mips", "k1"});
+    // The armv7 build ships one package per board, so each board falls through to its own.
+    CHECK(release_asset_keys("armv7", Board::Ad5m) == Keys{"armv7", "ad5m"});
+    CHECK(release_asset_keys("armv7", Board::Cc1) == Keys{"armv7", "cc1"});
+    // The zip an install came from: the board's package for armv7, none for a board
+    // without one, and the key itself for every other build.
+    using helix::platform::package_asset_key;
+    CHECK(package_asset_key("armv7", Board::Ad5m) == "ad5m");
+    CHECK(package_asset_key("armv7", Board::Cc1) == "cc1");
+    CHECK(package_asset_key("armv7", Board::Generic).empty());
+    CHECK(package_asset_key("armv7", Board::K1).empty());
+    CHECK(package_asset_key("mips", Board::K1) == "mips");
+    CHECK(package_asset_key("ad5m", Board::Ad5m) == "ad5m");
     // A dedicated build of a board whose legacy asset is its own key is not listed twice.
     CHECK(release_asset_keys("k1", Board::K1) == Keys{"k1"});
     CHECK(release_asset_keys("pi", Board::Generic) == Keys{"pi"});
@@ -557,6 +654,39 @@ TEST_CASE("a release with this board's legacy asset is offered normally",
     CHECK(helix::release_has_build_for_this_board(release));
     CHECK(helix::decide_check_outcome("1.0.4", release).status ==
           UpdateChecker::Status::UpdateAvailable);
+}
+
+TEST_CASE("an armv7 build updates to its own board's package and never the other board's",
+          "[update_checker][platform][json]") {
+    using helix::board::Board;
+    const std::string github = R"({"tag_name": "v1.2.0", "assets": [)" +
+                               asset_json("helixscreen-ad5m.zip") + "," +
+                               asset_json("helixscreen-cc1.zip") + R"(]})";
+    // The armv7 build on each board, and the per-board builds already installed.
+    for (const auto& [key, board, want] : {std::tuple{"armv7", Board::Ad5m, "helixscreen-ad5m.zip"},
+                                           std::tuple{"armv7", Board::Cc1, "helixscreen-cc1.zip"},
+                                           std::tuple{"ad5m", Board::Ad5m, "helixscreen-ad5m.zip"},
+                                           std::tuple{"cc1", Board::Cc1, "helixscreen-cc1.zip"}}) {
+        INFO("key: " << key << " board: " << helix::board::info(board).key);
+        UpdateChecker::ReleaseInfo release;
+        std::string error;
+        REQUIRE(helix::parse_github_release(github, release, error,
+                                            helix::platform::release_asset_keys(key, board)));
+        CHECK(release.download_url.find(want) != std::string::npos);
+    }
+
+    // A release missing the CC1's package is no update for a CC1, and an armv7 host
+    // that resolved to no board takes neither package.
+    const std::string ad5m_only =
+        R"({"tag_name": "v1.2.0", "assets": [)" + asset_json("helixscreen-ad5m.zip") + R"(]})";
+    for (const auto board : {Board::Cc1, Board::Generic}) {
+        INFO("board: " << helix::board::info(board).key);
+        UpdateChecker::ReleaseInfo release;
+        std::string error;
+        REQUIRE(helix::parse_github_release(ad5m_only, release, error,
+                                            helix::platform::release_asset_keys("armv7", board)));
+        CHECK(release.download_url.empty());
+    }
 }
 
 TEST_CASE("a Creator 5 Pro is refused a release with no mips asset on the main thread",
@@ -2631,8 +2761,8 @@ TEST_CASE("current_key returns a known platform", "[update_checker][platform]") 
     // in-app updates for that platform (falls through to "pi", so the device
     // downloads the Pi tarball and ends up with missing shared libs).
     std::vector<std::string> known_platforms = {
-        "pi",   "pi32", "x86", "x86-desktop", "ad5m",         "k1",     "k2",
-        "ad5x", "mips", "cc1", "esp32",       "snapmaker-u1", "android"};
+        "pi",   "pi32", "x86",   "x86-desktop", "ad5m",  "k1",           "k2",
+        "ad5x", "mips", "armv7", "cc1",         "esp32", "snapmaker-u1", "android"};
     bool found = false;
     for (const auto& p : known_platforms) {
         if (platform == p) {
@@ -2681,8 +2811,8 @@ TEST_CASE("display_name returns non-empty string for all known platforms",
     // Mirror the known_platforms list from "current_key returns a known platform".
     // Every key that helix::platform::current_key() can return MUST have a display name.
     std::vector<std::string> known_platforms = {
-        "pi",   "pi32", "x86", "x86-desktop", "ad5m",         "k1",     "k2",
-        "ad5x", "mips", "cc1", "esp32",       "snapmaker-u1", "android"};
+        "pi",   "pi32", "x86",   "x86-desktop", "ad5m",  "k1",           "k2",
+        "ad5x", "mips", "armv7", "cc1",         "esp32", "snapmaker-u1", "android"};
 
     for (const auto& key : known_platforms) {
         INFO("platform key: " << key);

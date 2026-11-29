@@ -792,6 +792,7 @@ translations:
   Calibrate part fan: Calibra ventola pezzo
   Calibrate this printer, step by step: 'Calibra questa stampante passo dopo passo'
   Calibrate tool offsets?: Calibrare gli offset degli strumenti?
+  Calibrate which tools?: Quali strumenti calibrare?
   Calibrate your printer: 'Calibra la tua stampante'
   Calibrate your touchscreen for accurate input: Calibra il touchscreen per un input preciso
   Calibrated: Calibrato
@@ -2985,6 +2986,7 @@ translations:
   Macro may still be running — response timed out: La macro potrebbe essere ancora in esecuzione — tempo scaduto
   Macro skipped while a job holds the printer: 'Macro saltata: un lavoro di stampa occupa la stampante'
   "Macro stopped: printer has no '{}' command": "Macro interrotta: la stampante non ha il comando '{}'"
+  Macro the Controls panel's Nozzle Offset button runs. The button stays hidden until one is set: Macro eseguita dal pulsante Offset ugello del pannello Controlli. Il pulsante resta nascosto finché non ne viene scelta una
   Macro to cancel an active print: Macro per annullare una stampa attiva
   Macro to clean/wipe the nozzle: Macro per pulire l'ugello
   Macro to load filament into extruder: Macro per caricare filamento nell'estrusore
@@ -3451,6 +3453,7 @@ translations:
   Nothing was saved: Non è stato salvato nulla
   Nothing was saved and the heaters are off.: Non è stato salvato nulla e i riscaldatori sono spenti.
   Nothing was saved.: 'Non è stato salvato nulla.'
+  Nothing was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /: 'Non è stato salvato nulla. Rinomina il materiale usando lettere, cifre, spazi e + - _ . ( ) /'
   Notification: Notifica
   Notification History: Cronologia notifiche
   Notifications: Notifiche
@@ -3466,6 +3469,7 @@ translations:
   Nozzle Max: Ugello max
   Nozzle Min: Ugello min
   Nozzle Moves: Ugello si muove
+  Nozzle Offset: Offset ugello
   Nozzle Temp: Temp. ugello
   Nozzle Temperature: Temperatura ugello
   Nozzle Temperatures: 'Temperature degli ugelli'
@@ -3482,6 +3486,12 @@ translations:
   'Nozzle not changed: the printer did not confirm it': "Ugello non cambiato: la stampante non l'ha confermato"
   'Nozzle not changed: {}': "Ugello non cambiato: {}"
   Nozzle not reported: 'Ugello non segnalato'
+  Nozzle offset calibration: Calibrazione offset ugello
+  Nozzle offset calibration complete: Calibrazione offset ugello completata
+  'Nozzle offset calibration failed: {}': 'Calibrazione offset ugello non riuscita: {}'
+  Nozzle offset calibration may still be running — response timed out: La calibrazione offset ugello potrebbe essere ancora in corso — tempo scaduto
+  Nozzle offset calibration started...: Calibrazione offset ugello avviata...
+  Nozzle offset calibration timed out: Calibrazione offset ugello — tempo scaduto
   Nozzle size: "Dimensione ugello"
   Nozzle size and flow type per head: "Dimensione e tipo di flusso dell'ugello per testina"
   Nozzle target set to {}: Obiettivo ugello impostato a {}
@@ -4927,6 +4937,7 @@ translations:
   : Ferma webcam, timelapse e servizi aggiuntivi sull'host, controlla il suo alimentatore e la scheda SD, poi riavvia il firmware. Se succede di nuovo nello stesso punto, riduci la velocità o i microstep.
   Stop when the paper just drags under the nozzle.: Fermati quando la carta striscia sotto l'ugello.
   Stop when the paper just lightly drags between the toolhead nozzle and the bed.: "Fermati quando la carta striscia leggermente tra l'ugello e il piano."
+  Stop when the paper lightly drags: Fermati quando la carta striscia leggermente
   Stop with an emergency stop?: 'Fermare con un arresto di emergenza?'
   Stopped: Fermato
   Stopped between Hub and Toolhead: Fermo tra Hub e testina

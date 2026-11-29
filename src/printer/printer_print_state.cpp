@@ -612,7 +612,7 @@ void PrinterPrintState::clear_print_identity_override() {
 }
 
 void PrinterPrintState::set_print_thumbnail(const std::string& for_file, const std::string& path) {
-    // Callers marshal to the main thread (ui_queue_update / token.defer) before
+    // Callers marshal to the main thread (queue_update / token.defer) before
     // reaching here, so the subject can be updated directly.
     if (path.empty()) {
         spdlog::debug("[PrinterPrintState] Clearing print thumbnail path for '{}'", for_file);
@@ -706,7 +706,7 @@ void PrinterPrintState::set_print_start_state(PrintStartPhase phase, const char*
     spdlog::trace("[PrinterPrintState] Print start: phase={}, message='{}', progress={}%",
                   static_cast<int>(phase), message ? message : "", progress);
 
-    // CRITICAL: Defer to main thread via ui_queue_update to avoid LVGL assertion
+    // CRITICAL: Defer to main thread via queue_update to avoid LVGL assertion
     // when subject updates trigger lv_obj_invalidate() during rendering.
     // This is called from WebSocket callbacks (background thread).
     std::string msg = message ? message : "";
@@ -764,7 +764,7 @@ void PrinterPrintState::set_print_start_state(PrintStartPhase phase, const char*
 }
 
 void PrinterPrintState::reset_print_start_state() {
-    // CRITICAL: Defer to main thread via ui_queue_update
+    // CRITICAL: Defer to main thread via queue_update
     async_lifetime_.defer("PrinterPrintState::reset_print_start_state", [this]() {
         int phase = lv_subject_get_int(&print_start_phase_);
         if (phase != static_cast<int>(PrintStartPhase::IDLE)) {

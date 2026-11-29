@@ -1,0 +1,85 @@
+diff --git a/evpp/EventLoopThread.h b/evpp/EventLoopThread.h
+--- a/evpp/EventLoopThread.h
++++ b/evpp/EventLoopThread.h
+@@ -1,6 +1,8 @@
+ #ifndef HV_EVENT_LOOP_THREAD_HPP_
+ #define HV_EVENT_LOOP_THREAD_HPP_
+ 
++#include <atomic>
++#include <mutex>
+ #include <thread>
+ 
+ #include "hlog.h"
+@@ -58,22 +60,43 @@
+ 
+     // @param wait_thread_started: if ture this method will block until loop_thread stopped.
+     // stop thread-safe
++    // PATCH NOTE(helixscreen): the wait is honored whether or not this call
++    // is the one that asks the loop to stop. Asked earlier, the loop thread
++    // can still be inside callbacks, or in hloop_free(), and join() waits
++    // that out.
+     void stop(bool wait_thread_stopped = false) {
+-        if (status() < kStarting || status() >= kStopping) return;
+-        setStatus(kStopping);
+-
+-        long loop_tid = loop_->tid();
+-        loop_->stop();
+-
++        if (status() >= kStarting && status() < kStopping) {
++            setStatus(kStopping);
++            loop_->stop();
++        }
+         if (wait_thread_stopped) {
+-            if (hv_gettid() == loop_tid) return;
+             join();
+         }
+     }
+ 
++    // PATCH NOTE(helixscreen): true on the loop thread for as long as it is
++    // inside the loop or its teardown. The loop's own isInLoopThread() turns
++    // false as soon as run() has cleared the loop, while hloop_free() still
++    // runs the handles' close callbacks on that thread.
++    bool is_loop_thread() {
++        return std::this_thread::get_id() ==
++               loop_thread_id_.load(std::memory_order_relaxed);
++    }
++
+     // @brief join loop_thread
+     // @note  destructor will join loop_thread if you forget to call this method.
++    // PATCH NOTE(helixscreen): a thread cannot join itself. The loop thread is
++    // known by the id it stored first thing, not by loop_->tid(): once
++    // EventLoop::run() has cleared the loop, tid() returns the caller's own
++    // id, and stop(true) returned without joining while hloop_free() was
++    // still running close callbacks.
+     void join() {
++        if (is_loop_thread()) {
++            return;
++        }
++        // PATCH NOTE(helixscreen): two threads that both ask to wait take turns
++        // here. A std::thread joins once, so the second finds thread_ cleared.
++        std::lock_guard<std::mutex> lock(join_mutex_);
+         if (thread_ && thread_->joinable()) {
+             thread_->join();
+             thread_ = NULL;
+@@ -82,6 +105,8 @@
+ 
+ private:
+     void loop_thread(const Functor& pre, const Functor& post) {
++        loop_thread_id_.store(std::this_thread::get_id(),
++                              std::memory_order_relaxed);
+         hlogi("EventLoopThread started, tid=%ld", hv_gettid());
+         setStatus(kStarted);
+ 
+@@ -107,6 +132,12 @@
+ private:
+     EventLoopPtr                 loop_;
+     std::shared_ptr<std::thread> thread_;
++    // PATCH NOTE(helixscreen): the loop thread's own id, written by that thread
++    // before anything else it does. Another thread that reads it only ever
++    // learns that it is not the loop thread. join_mutex_ guards thread_ inside
++    // join(). Last members, so no other offset moves.
++    std::atomic<std::thread::id> loop_thread_id_{std::thread::id()};
++    std::mutex join_mutex_;
+ };
+ 
+ typedef std::shared_ptr<EventLoopThread> EventLoopThreadPtr;

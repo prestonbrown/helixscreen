@@ -149,7 +149,7 @@ void TimelapseState::handle_timelapse_event(const nlohmann::json& event) {
     const std::string& action = *action_it;
 
     if (action == "newframe") {
-        // Increment frame count — read+write both inside ui_queue_update
+        // Increment frame count — read+write both inside queue_update
         // since lv_subject_get_int must be called from the UI thread
         async_lifetime_.defer("TimelapseState::newframe", [this]() {
             int current = lv_subject_get_int(&timelapse_frame_count_);

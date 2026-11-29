@@ -489,7 +489,7 @@ bool theme_manager_refresh_layout_constants(lv_display_t* display) {
     // downgrades XXLarge to XLarge.
     UiBreakpoint bp = breakpoint_for(resp_res);
 
-    lv_subject_t* bp_subject = lv_xml_get_subject(nullptr, "ui_breakpoint");
+    lv_subject_t* bp_subject = lv_xml_get_subject(nullptr, helix::kBreakpointSubjectName);
     if (bp_subject) {
         moved = moved || lv_subject_get_int(bp_subject) != to_int(bp);
         lv_subject_set_int(bp_subject, to_int(bp));
