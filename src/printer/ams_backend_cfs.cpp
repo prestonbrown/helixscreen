@@ -3084,6 +3084,14 @@ AmsError AmsBackendCfs::push_slot_identity_to_firmware(
                             lv_tr("the CFS material name can't use accented or non-Latin letters"),
                             "", global_index);
         }
+        // `_BOX_SLOT_SET` cannot go without its MATERIAL, so one Klipper would cut
+        // the line at refuses the whole write.
+        if (helix::text_io::klipper_cuts_line_in(info.material)) {
+            return AmsError(AmsResult::WRONG_STATE,
+                            "_BOX_SLOT_SET material '" + info.material +
+                                "' holds a character Klipper cuts the line at",
+                            lv_tr("Couldn't save the material name"), "", global_index);
+        }
         // `_BOX_SLOT_SET` requires a colour and stores whatever it is given,
         // so an edit naming none keeps the colour the box holds (or, with
         // none, the module's own unset grey) rather than writing the "no
@@ -3693,14 +3701,29 @@ std::string AmsBackendCfs::slot_set_gcode(int global_slot_index, const std::stri
                       global_slot_index);
         return "";
     }
+    if (helix::text_io::klipper_cuts_line_in(material)) {
+        spdlog::warn("[AMS CFS] slot_set: material '{}' would cut the line short - skipping write",
+                     material);
+        return "";
+    }
+    // A brand or name the line cannot carry goes out empty; the lane record
+    // keeps the user's text.
+    const auto sendable = [](const std::string& value, const char* field) {
+        if (!helix::text_io::klipper_cuts_line_in(value)) {
+            return value;
+        }
+        spdlog::warn("[AMS CFS] slot_set: sending {} empty - '{}' would cut the line short", field,
+                     value);
+        return std::string{};
+    };
     std::string upper = helix::text_io::to_upper(material);
     char color[10];
     std::snprintf(color, sizeof(color), "#%06X", color_rgb & 0xFFFFFFu);
     return "_BOX_SLOT_SET SLOT=" + std::to_string(global_slot_index) +
            " MATERIAL=" + helix::text_io::quote_gcode_param(upper) +
            " COLOR=" + helix::text_io::quote_gcode_param(color) +
-           " BRAND=" + helix::text_io::quote_gcode_param(brand) +
-           " NAME=" + helix::text_io::quote_gcode_param(name) +
+           " BRAND=" + helix::text_io::quote_gcode_param(sendable(brand, "BRAND")) +
+           " NAME=" + helix::text_io::quote_gcode_param(sendable(name, "NAME")) +
            " SPOOLMAN_ID=" + std::to_string(spoolman_id > 0 ? spoolman_id : -1);
 }
 

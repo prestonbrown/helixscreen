@@ -239,8 +239,10 @@ edit is refused (a box write changes the same-material refill groups under the p
   what the lane waits for and the record carries. An edit that empties the material sends
   `_BOX_SLOT_CLEAR`, since `_BOX_SLOT_SET` requires one.
   A non-ASCII material is refused with nothing sent: box.py uppercases with Python's Unicode
-  rules and the lane's ASCII-only uppercase could never match its readback. Brand and name
-  go out quoted as written, UTF-8 included.
+  rules and the lane's ASCII-only uppercase could never match its readback. A material holding
+  `#`, `;` or `*` is refused too, since Klipper cuts the line there
+  (`helix::text_io::klipper_cuts_line_in`). Brand and name go out quoted as written, UTF-8
+  included; one holding those characters goes out empty and stays in the lane record.
 - **Unidentified flat module:** no write command, so an edit is refused.
 
 The colour/material mirror into the record (`converge_box_lanes_locked`) waits for the first

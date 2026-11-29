@@ -744,8 +744,11 @@ void write_filament_fields(SlotInfo& slot, const SlotInfo& info) {
 /// ConfigParser raises on a `%` and takes Klipper into shutdown. Driver releases
 /// before Kobra-S1/ACEPRO d9b927b1 put the inventory's JSON inside single quotes
 /// on that line unescaped, so an apostrophe ends the value early: the save fails,
-/// or literal_eval raises a SyntaxError Klipper also shuts down on. A control
-/// character belongs in no material name. UTF-8 and other printable text pass.
+/// or literal_eval raises a SyntaxError Klipper also shuts down on. Klipper cuts
+/// a command line at ';' even inside quotes, and older Klipper also ends a
+/// command's parameters at '#' or '*', so the line would go out cut short, as
+/// Happy Hare and AFC already refuse. A control character belongs in no
+/// material name. UTF-8 and other printable text pass.
 std::optional<AmsError> ace_material_refusal(const std::string& material, int slot_index) {
     for (const char c : material) {
         const auto byte = static_cast<unsigned char>(c);
@@ -759,6 +762,12 @@ std::optional<AmsError> ace_material_refusal(const std::string& material, int sl
             return AmsError(AmsResult::WRONG_STATE,
                             fmt::format("ACE_SET_SLOT cannot carry '%' (material '{}')", material),
                             lv_tr("the ACE can't store '%' in a material name"), "", slot_index);
+        }
+        if (helix::text_io::klipper_cuts_line_at(c)) {
+            return AmsError(
+                AmsResult::WRONG_STATE,
+                fmt::format("ACE_SET_SLOT would be cut short at '{}' (material '{}')", c, material),
+                lv_tr("Couldn't save the material name"), "", slot_index);
         }
         if (byte < 0x20 || byte == 0x7F) {
             return AmsError(AmsResult::WRONG_STATE,

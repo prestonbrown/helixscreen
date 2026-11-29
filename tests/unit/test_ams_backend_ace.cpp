@@ -4055,7 +4055,8 @@ TEST_CASE("ACE on the ACEPRO driver refuses an edit the inventory cannot hold",
 }
 
 // The driver saves its inventory through SAVE_VARIABLE, which shuts Klipper
-// down on a '%'. Other text, UTF-8 included, goes out quoted.
+// down on a '%', and Klipper would cut the line at '#', ';' or '*'. Other text,
+// UTF-8 included, goes out quoted.
 TEST_CASE("ACE on the ACEPRO driver refuses a material name the inventory cannot save",
           "[ams][ace][kobra][filament_slot_override]") {
     helix::test::RegisteredBackend<AmsBackendAceTestHelper> harness;
@@ -4092,12 +4093,23 @@ TEST_CASE("ACE on the ACEPRO driver refuses a material name the inventory cannot
         CHECK_FALSE(b.commit_user_edit(0, b.get_slot_info(0), edit).success());
         CHECK(b.captured_gcodes.empty());
     }
+    for (const char* material : {"PLA #2", "PLA;M112", "PLA*3"}) {
+        DYNAMIC_SECTION("a character Klipper would cut the line at is refused: " << material) {
+            edit.material = material;
+            const auto err = b.commit_user_edit(0, b.get_slot_info(0), edit);
+            CHECK_FALSE(err.success());
+            CHECK_FALSE(err.user_msg.empty());
+            CHECK(b.captured_gcodes.empty());
+            CHECK_FALSE(AceTestAccess::get_override(b, 0).has_value());
+            CHECK(b.get_slot_info(0).material == "PLA");
+        }
+    }
     SECTION("a UTF-8 name goes out quoted") {
-        edit.material = "PLA+ \xE9\xAB\x98\xE9\x80\x9F #1; x"; // "PLA+ 高速 #1; x"
+        edit.material = "PLA+ \xE9\xAB\x98\xE9\x80\x9F (x)"; // "PLA+ 高速 (x)"
         REQUIRE(b.commit_user_edit(0, b.get_slot_info(0), edit).success());
         CHECK(b.captured_gcodes ==
               std::vector<std::string>{"ACE_SET_SLOT INSTANCE=0 INDEX=0 COLOR=0,255,128 "
-                                       "MATERIAL=\"PLA+ \xE9\xAB\x98\xE9\x80\x9F #1; x\" "
+                                       "MATERIAL=\"PLA+ \xE9\xAB\x98\xE9\x80\x9F (x)\" "
                                        "TEMP=245"});
     }
 }

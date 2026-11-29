@@ -261,6 +261,18 @@ inline std::string to_lower(std::string_view s) {
     return out;
 }
 
+/// Whether Klipper cuts a G-code line at @p c, quoting or not: every release
+/// drops everything after ';', and releases that parse extended parameters
+/// with a regex end them at '#' or '*'. quote_gcode_param() cannot carry these.
+inline bool klipper_cuts_line_at(char c) {
+    return c == '#' || c == ';' || c == '*';
+}
+
+/// Whether @p value holds a character klipper_cuts_line_at().
+inline bool klipper_cuts_line_in(std::string_view value) {
+    return value.find_first_of("#;*") != std::string_view::npos;
+}
+
 /// @p value as one quoted G-code parameter value (`"..."`), which Klipper's
 /// extended-command parser splits like a shell word: quotes and backslashes are
 /// escaped, and a line break, which would end the command, becomes a space.

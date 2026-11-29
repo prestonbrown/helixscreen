@@ -7037,15 +7037,38 @@ TEST_CASE("CFS fork: commands name the firmware slot, not the bay position",
     SECTION("a UTF-8 brand and name go out quoted as written") {
         SlotInfo info;
         info.material = "PLA+";
-        info.brand = "Sunlu \xE9\xAB\x98\xE9\x80\x9F";     // "Sunlu 高速"
-        info.spool_name = "PolyTerra\xE2\x84\xA2 #2; 50%"; // "PolyTerra™ #2; 50%"
+        info.brand = "Sunlu \xE9\xAB\x98\xE9\x80\x9F"; // "Sunlu 高速"
+        info.spool_name = "PolyTerra\xE2\x84\xA2 50%"; // "PolyTerra™ 50%"
         info.color_rgb = 0xD74242;
         REQUIRE(backend.push_info(6, info).success());
         REQUIRE(backend.captured.size() == 1);
         CHECK(backend.captured[0].find(" BRAND=\"Sunlu \xE9\xAB\x98\xE9\x80\x9F\" ") !=
               std::string::npos);
-        CHECK(backend.captured[0].find(" NAME=\"PolyTerra\xE2\x84\xA2 #2; 50%\" ") !=
+        CHECK(backend.captured[0].find(" NAME=\"PolyTerra\xE2\x84\xA2 50%\" ") !=
               std::string::npos);
+    }
+    // Klipper cuts the line at ';' whatever the quoting, and older releases at
+    // '#' and '*' too.
+    for (const char* material : {"PLA #2", "PLA;M112", "PLA*3"}) {
+        DYNAMIC_SECTION("a material Klipper would cut short is refused: " << material) {
+            SlotInfo info;
+            info.material = material;
+            info.color_rgb = 0xD74242;
+            const auto err = backend.push_info(6, info);
+            CHECK_FALSE(err.success());
+            CHECK_FALSE(err.user_msg.empty());
+            CHECK(backend.captured.empty());
+        }
+    }
+    SECTION("a brand or name Klipper would cut short goes out empty") {
+        SlotInfo info;
+        info.material = "PLA";
+        info.brand = "Red #1";
+        info.spool_name = "Ocean; Blue";
+        info.color_rgb = 0xD74242;
+        REQUIRE(backend.push_info(6, info).success());
+        REQUIRE(backend.captured.size() == 1);
+        CHECK(backend.captured[0].find(" BRAND=\"\" NAME=\"\" ") != std::string::npos);
     }
 }
 
