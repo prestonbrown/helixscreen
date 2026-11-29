@@ -1235,6 +1235,24 @@ TEST_CASE_METHOD(RegisteredAd5xIfs,
     CHECK(backend.get_slot_info(0).status == SlotStatus::EMPTY);
 }
 
+// After a power cycle no lane is seated yet, but the remembered lane is. Its tail
+// frame (port empty, head switch reading filament, Chan and FFMInfo.channel agreeing)
+// seats it and keeps it loaded.
+TEST_CASE_METHOD(RegisteredAd5xIfs,
+                 "AD5X IFS a remembered lane with filament at the head is seated on its tail frame",
+                 "[ams][ad5x_ifs][insert_presence]") {
+    Ad5xIfsTestAccess::set_head_filament(backend, true);
+    Ad5xIfsTestAccess::set_head_switch(backend, true, true);
+    Ad5xIfsTestAccess::set_ffm_channel(backend, 2);
+    Ad5xIfsTestAccess::set_persisted_seated_slot(backend, 1);
+    REQUIRE(Ad5xIfsTestAccess::seated_chan(backend) == 0);
+
+    apply_seat_frame(backend, 2, {true, false, true, true});
+
+    CHECK(Ad5xIfsTestAccess::seated_chan(backend) == 2);
+    CHECK(backend.get_slot_info(1).status == SlotStatus::LOADED);
+}
+
 // #1071: AD5X must match the AFC / Happy Hare backends, which never clear the
 // lane->Spoolman link when a lane goes empty (runout / unload / eject). The
 // emptied lane renders as removed (presence=false, status != LOADED) but
