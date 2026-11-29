@@ -65,6 +65,38 @@ int littlefs_esp_part_write(const struct lfs_config *c, lfs_block_t block,
     return 0;
 }
 
+bool littlefs_esp_part_block_erased(esp_littlefs_t *efs, lfs_block_t block) {
+    const size_t block_size = efs->cfg.block_size;
+    const size_t part_off = (size_t)block * block_size;
+    if (part_off + block_size > efs->partition->size) {
+        return false;
+    }
+#ifdef CONFIG_LITTLEFS_MMAP_PARTITION
+    /* Through the cache: a direct flash read turns the cache off while it runs. */
+    const uint32_t *words = (const uint32_t *)((const uint8_t *)efs->mmap_data + part_off);
+    for (size_t i = 0; i < block_size / sizeof(uint32_t); i++) {
+        if (words[i] != 0xFFFFFFFFu) {
+            return false;
+        }
+    }
+    return true;
+#else
+    uint32_t chunk[64];
+    for (size_t off = 0; off < block_size; off += sizeof(chunk)) {
+        const size_t n = block_size - off < sizeof(chunk) ? block_size - off : sizeof(chunk);
+        if (esp_partition_read(efs->partition, part_off + off, chunk, n) != ESP_OK) {
+            return false;
+        }
+        for (size_t i = 0; i < n / sizeof(uint32_t); i++) {
+            if (chunk[i] != 0xFFFFFFFFu) {
+                return false;
+            }
+        }
+    }
+    return true;
+#endif
+}
+
 int littlefs_esp_part_erase(const struct lfs_config *c, lfs_block_t block) {
     esp_littlefs_t * efs = c->context;
     size_t part_off = block * c->block_size;
@@ -72,7 +104,14 @@ int littlefs_esp_part_erase(const struct lfs_config *c, lfs_block_t block) {
 #ifdef CONFIG_LITTLEFS_WDT_RESET
     esp_task_wdt_reset();
 #endif
-    
+
+    /* A block erased ahead of time (esp_littlefs_erase_ahead) needs no erase now. An erase
+     * turns the flash cache off for tens of milliseconds, which stalls anything reading
+     * PSRAM or flash through it, a display's scan-out among them. */
+    if (littlefs_esp_part_block_erased(efs, block)) {
+        return 0;
+    }
+
     esp_err_t err = esp_partition_erase_range(efs->partition, part_off, c->block_size);
     if (err) {
         ESP_LOGE(ESP_LITTLEFS_TAG, "failed to erase addr %08x, size %08x, err %d", (unsigned int) part_off, (unsigned int) c->block_size, err);

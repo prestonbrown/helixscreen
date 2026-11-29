@@ -111,6 +111,14 @@ int littlefs_esp_part_read_mmap(const struct lfs_config *c, lfs_block_t block,
 #endif
 
 /**
+ * @brief Whether every byte of a partition block reads as erased (0xFF).
+ *
+ * Programming a block only clears bits, so a block that reads all 0xFF needs no
+ * erase before it is programmed.
+ */
+bool littlefs_esp_part_block_erased(esp_littlefs_t *efs, lfs_block_t block);
+
+/**
  * @brief Read a region in a block.
  *
  * Negative error codes are propogated to the user.

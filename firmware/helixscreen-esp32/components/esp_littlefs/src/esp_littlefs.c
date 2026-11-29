@@ -372,6 +372,69 @@ esp_err_t esp_littlefs_info(const char* partition_label, size_t *total_bytes, si
     return ESP_OK;
 }
 
+static int erase_ahead_mark_used(void *data, lfs_block_t block) {
+    uint8_t *used = data;
+    used[block / 8] |= (uint8_t)(1u << (block % 8));
+    return 0;
+}
+
+esp_err_t esp_littlefs_erase_ahead(const char* partition_label, size_t max_blocks, size_t *remaining) {
+    int index;
+    esp_err_t err = esp_littlefs_by_label(partition_label, &index);
+    if (err != ESP_OK) return ESP_ERR_NOT_FOUND;
+    esp_littlefs_t *efs = _efs[index];
+    if (efs->partition == NULL || efs->read_only) return ESP_ERR_NOT_FOUND;
+
+    const lfs_size_t block_count = efs->fs->block_count;
+    uint8_t *used = calloc((block_count + 7) / 8, 1);
+    if (used == NULL) return ESP_ERR_NO_MEM;
+
+    size_t erased = 0;
+    size_t pending = 0;
+    sem_take(efs);
+    int res = lfs_fs_traverse(efs->fs, erase_ahead_mark_used, used);
+    if (res < 0) {
+        ESP_LOGE(ESP_LITTLEFS_TAG, "erase-ahead: traverse failed (%d)", res);
+        err = ESP_FAIL;
+    } else {
+        for (lfs_block_t block = 0; block < block_count; block++) {
+            if (used[block / 8] & (1u << (block % 8))) continue;
+            if (littlefs_esp_part_block_erased(efs, block)) continue;
+            if (erased >= max_blocks) {
+                pending++;
+                continue;
+            }
+            size_t part_off = (size_t)block * efs->cfg.block_size;
+            if (esp_partition_erase_range(efs->partition, part_off, efs->cfg.block_size) != ESP_OK) {
+                ESP_LOGE(ESP_LITTLEFS_TAG, "erase-ahead: erase of block %u failed", (unsigned)block);
+                err = ESP_FAIL;
+                break;
+            }
+            erased++;
+        }
+    }
+    sem_give(efs);
+    free(used);
+    if (remaining) *remaining = pending;
+    ESP_LOGD(ESP_LITTLEFS_TAG, "erase-ahead: erased %u, %u left", (unsigned)erased, (unsigned)pending);
+    return err;
+}
+
+esp_err_t esp_littlefs_gc(const char* partition_label) {
+    int index;
+    if (esp_littlefs_by_label(partition_label, &index) != ESP_OK) return ESP_ERR_NOT_FOUND;
+    esp_littlefs_t *efs = _efs[index];
+    if (efs->read_only) return ESP_ERR_NOT_FOUND;
+    sem_take(efs);
+    int res = lfs_fs_gc(efs->fs);
+    sem_give(efs);
+    if (res < 0) {
+        ESP_LOGE(ESP_LITTLEFS_TAG, "gc failed (%d)", res);
+        return ESP_FAIL;
+    }
+    return ESP_OK;
+}
+
 esp_err_t esp_littlefs_partition_info(const esp_partition_t* partition, size_t *total_bytes, size_t *used_bytes){
     int index;
     esp_err_t err;

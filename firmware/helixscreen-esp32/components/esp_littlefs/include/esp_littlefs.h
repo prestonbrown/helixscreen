@@ -189,6 +189,41 @@ bool esp_littlefs_blockdev_mounted(esp_blockdev_handle_t blockdev);
 #endif
 
 /**
+ * Erase free blocks of a mounted partition ahead of the writes that will use them
+ *
+ * A block littlefs allocates is erased right before it is programmed, and that erase
+ * turns the flash cache off for tens of milliseconds. Erasing the partition's free
+ * blocks while nothing is watching (a sleeping display, say) lets those writes skip
+ * the erase: a block that already reads erased is not erased again. Only blocks no
+ * file or metadata uses are erased, under the filesystem lock, so nothing stored is
+ * touched and a power cut part way leaves only a block erased again later.
+ *
+ * @param partition_label  Label of the mounted partition.
+ * @param max_blocks       Erase at most this many blocks in this call.
+ * @param[out] remaining   Free blocks still not erased after this call (may be NULL).
+ * @return
+ *          - ESP_OK                 on success
+ *          - ESP_ERR_NOT_FOUND      if the partition is not mounted
+ *          - ESP_ERR_NO_MEM         if the block map could not be allocated
+ *          - ESP_FAIL               if the filesystem could not be traversed or an erase failed
+ */
+esp_err_t esp_littlefs_erase_ahead(const char* partition_label, size_t max_blocks, size_t *remaining);
+
+/**
+ * Run littlefs's janitorial work on a mounted partition now (lfs_fs_gc)
+ *
+ * Compacts metadata blocks nearing full and fills the block allocator, so the erases a
+ * compaction costs happen now rather than during a later write.
+ *
+ * @param partition_label  Label of the mounted partition.
+ * @return
+ *          - ESP_OK                 on success
+ *          - ESP_ERR_NOT_FOUND      if the partition is not mounted
+ *          - ESP_FAIL               on a littlefs error
+ */
+esp_err_t esp_littlefs_gc(const char* partition_label);
+
+/**
  * Format the littlefs partition
  *
  * @param partition_label  Label of the partition to format.
