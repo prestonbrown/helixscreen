@@ -165,3 +165,36 @@ SH
     contains "a modal the walk did not open is on screen" "$output"
     ! grep -q '^reset' "$CALLS"
 }
+
+moonraker_says() {
+    printf '#!/usr/bin/env bash\nprintf %%s %q\n' "{\"result\": {\"status\": {\"print_stats\": {\"state\": \"$1\"}}}}" >"$BATS_TEST_TMPDIR/curl"
+    chmod +x "$BATS_TEST_TMPDIR/curl"
+    PATH="$BATS_TEST_TMPDIR:$PATH"
+}
+
+@test "Moonraker reporting a print stops the walk even when the app says standby" {
+    moonraker_says printing
+    run "$SMOKE" --bin "$FAKE" --out "$OUT" --moonraker http://printer.invalid:7125 /s
+    [ "$status" -eq 3 ]
+    contains "Moonraker print_stats.state=printing" "$output"
+    ! grep -Eq '^(navigate|click|reset) ' "$CALLS"
+}
+
+@test "an unreachable Moonraker counts as not idle" {
+    printf '#!/usr/bin/env bash\nexit 7\n' >"$BATS_TEST_TMPDIR/curl"
+    chmod +x "$BATS_TEST_TMPDIR/curl"
+    PATH="$BATS_TEST_TMPDIR:$PATH" run "$SMOKE" --bin "$FAKE" --out "$OUT" --moonraker http://printer.invalid:7125 /s
+    [ "$status" -eq 3 ]
+    contains "print_stats.state=unreadable" "$output"
+}
+
+@test "both idle lets the walk run" {
+    moonraker_says standby
+    run "$SMOKE" --bin "$FAKE" --out "$OUT" --moonraker http://printer.invalid:7125 /s
+    [ "$status" -eq 0 ]
+}
+
+@test "a non-http Moonraker value is a usage error" {
+    run "$SMOKE" --bin "$FAKE" --out "$OUT" --moonraker printer.invalid /s
+    [ "$status" -eq 2 ]
+}

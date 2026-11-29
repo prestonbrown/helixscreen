@@ -4,7 +4,7 @@
 # Lab smoke: a scripted, read-only `helix-screen ctl` walk of one running HelixScreen
 # instance (#1910).
 #
-#   scripts/lab-smoke.sh [--out DIR] [--bin PATH] [--settle SECS] <socket>
+#   scripts/lab-smoke.sh [--out DIR] [--bin PATH] [--moonraker URL] <socket>
 #   scripts/lab-smoke.sh --check-verb <verb> [target]     # allowlist query, no instance needed
 #
 # It visits every main panel and the key overlays. Per screen it asserts that the app reports
@@ -23,7 +23,8 @@
 # Read-only by design. A dismissed modal can carry a printer-side action (an action prompt, a
 # runout or pause dialog), and `reset` dismisses modals, so the walk runs only on an idle
 # printer: `get print_state` must read standby, complete, cancelled or error before the walk and
-# before every step. It also never clears a modal it did not open: before each reset it checks
+# before every step; with --moonraker http://HOST:7125 it also asks Moonraker for
+# print_stats.state and requires both to read idle. It also never clears a modal it did not open: before each reset it checks
 # that the frontmost layer is still the screen it put up, and stops otherwise. Every ctl call goes through lab_ctl, which refuses any verb that is not
 # in LAB_ALLOWED_VERBS before the client runs. The walk never sends gcode, homes, heats,
 # moves, starts a print, or cancels one: `click` is allowed only on the open-handler targets in
@@ -82,6 +83,7 @@ lab_ctl() {
 }
 
 LAB_FIRST_FAIL=""
+LAB_MOONRAKER=""
 LAB_FAILS=0
 
 # lab_record <screen> <PASS|FAIL> [reason]
@@ -155,10 +157,20 @@ lab_guard_idle() {
   local out state
   out=$(lab_ctl get print_state 2>&1) || out=""
   state=$(printf '%s' "$out" | sed -n 's/.*"value":"\([^"]*\)".*/\1/p')
+  if ! lab_in_list "$state" "$LAB_IDLE_STATES"; then
+    lab_record walk FAIL "printer is not idle (print_state=${state:-unreadable}); walk aborted"
+    return 3
+  fi
+  [ -n "$LAB_MOONRAKER" ] || return 0
+  # The app's own state can be stale (it reported "complete" on a printer that was printing),
+  # so Moonraker is asked directly as well. One GET of print_stats.state; both must read idle.
+  out=$(curl -fsS --max-time 5 "$LAB_MOONRAKER/printer/objects/query?print_stats=state" 2>/dev/null) \
+    || out=""
+  state=$(printf '%s' "$out" | sed -n 's/.*"state": *"\([^"]*\)".*/\1/p')
   if lab_in_list "$state" "$LAB_IDLE_STATES"; then
     return 0
   fi
-  lab_record walk FAIL "printer is not idle (print_state=${state:-unreadable}); walk aborted"
+  lab_record walk FAIL "printer is not idle (Moonraker print_stats.state=${state:-unreadable}); walk aborted"
   return 3
 }
 
@@ -249,6 +261,7 @@ lab_main() {
     case "$1" in
       --out) LAB_OUT="${2-}"; shift 2 ;;
       --bin) LAB_BIN="${2-}"; shift 2 ;;
+      --moonraker) LAB_MOONRAKER="${2-}"; shift 2 ;;
       --check-verb) check_verb=1; shift ;;
       -h | --help) lab_usage; return 0 ;;
       --*) echo "lab-smoke: unknown option '$1'" >&2; lab_usage; return 2 ;;
@@ -260,6 +273,11 @@ lab_main() {
     lab_check_verb "${pos[0]-}" "${pos[1]-}"
     return $?
   fi
+
+  case "$LAB_MOONRAKER" in
+    "" | http://* | https://*) LAB_MOONRAKER="${LAB_MOONRAKER%/}" ;;
+    *) echo "lab-smoke: --moonraker takes an http(s) URL" >&2; return 2 ;;
+  esac
 
   if [ "${#pos[@]}" -ne 1 ]; then
     echo "lab-smoke: expected exactly one socket path" >&2

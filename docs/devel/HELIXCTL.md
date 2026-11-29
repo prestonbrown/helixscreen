@@ -1160,7 +1160,9 @@ argument, 3 a printer that is not idle, 4 a foreign modal, 64 a refused verb.
 A dismissed modal can carry a printer-side action, and `reset` dismisses modals, so the walk
 runs only on an idle printer. It reads `get print_state` before the walk and before every step and
 stops with exit 3 unless the value is `standby`, `complete`, `cancelled` or `error` (an unreadable
-value counts as not idle). Before each `reset` it checks that the frontmost layer is still the
+value counts as not idle). With `--moonraker http://HOST:7125` it also asks Moonraker for
+`print_stats.state` with curl at the same points and requires both to read idle, because the app's
+value can be stale. Before each `reset` it checks that the frontmost layer is still the
 screen it put up; a modal it did not open stops the walk with exit 4 and is left in place.
 
 It is read-only in code, not by convention: every call goes through `lab_ctl`, which refuses any
