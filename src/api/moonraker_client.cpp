@@ -152,14 +152,14 @@ void MoonrakerClient::on_health_tick() {
 }
 
 void MoonrakerClient::stop_health_timer() {
-    if (health_timer_id_ == 0) {
+    const hv::TimerID timer_id = health_timer_id_.exchange(0);
+    if (timer_id == 0) {
         return;
     }
     auto l = loop();
     if (l) {
-        l->killTimer(health_timer_id_);
+        l->killTimer(timer_id);
     }
-    health_timer_id_ = 0;
     spdlog::debug("[Moonraker Client] Health check timer stopped");
 }
 
@@ -409,10 +409,8 @@ void MoonrakerClient::disconnect() {
 
     // Stop the timer and close. A successful drain means no callback is running at
     // this point; a timed-out drain means one still is, and close() races it.
-    // stop_reconnect false: the setReconnect(nullptr) above is the clear that counts,
-    // and the close is posted behind it to the loop thread. A plain close() would post
-    // a second clear there, landing after the reconnect that a connect() following this
-    // disconnect() (force_reconnect) has armed in the meantime, and kill its retry chain.
+    // stop_reconnect false: the setReconnect(nullptr) above is the clear, and this
+    // call has nothing left to do but close the channel, on the loop thread.
     stop_health_timer();
     close(false);
 
@@ -475,11 +473,10 @@ int MoonrakerClient::connect(const char* url, helix::SharedCallback<void()> on_c
     // is not atomic and concurrent callers race on libhv internal state.
     std::lock_guard<std::recursive_mutex> connect_lock(connect_mutex_);
 
-    // The previous session is replaced inside open(), on the loop thread, after the
-    // reconnect armed below: a close() here would post libhv's setReconnect(NULL) past
-    // that arm, and this dial would come up with no retry chain. open() refuses a
-    // stopped loop or an unresolvable host before it posts anything; that path still
-    // replaces the session, with nothing.
+    // The previous session is replaced inside open(), on the loop thread: the dial
+    // it posts closes the current channel first, in queue order behind any dial a
+    // caller already posted. open() refuses a stopped loop or an unresolvable host
+    // before it posts anything; that path still replaces the session, with nothing.
 
     // Apply connection timeout to libhv (must be called before open())
     setConnectTimeout(static_cast<int>(connection_timeout_ms_));
