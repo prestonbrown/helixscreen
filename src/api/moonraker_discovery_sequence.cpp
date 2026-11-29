@@ -1714,6 +1714,7 @@ void MoonrakerDiscoverySequence::send_discovery_subscribe(uint64_t seq, const Pr
 void MoonrakerDiscoverySequence::finish_discovery_subscription(const PrinterDiscovery& hw,
                                                                size_t num_subscribed,
                                                                const json& sub_response) {
+    uint64_t status_generation = 0;
     if (const json* result = helix::json_util::find_member(sub_response, "result")) {
         spdlog::info("[Moonraker Client] Subscription complete: {} objects subscribed",
                      num_subscribed);
@@ -1723,9 +1724,8 @@ void MoonrakerDiscoverySequence::finish_discovery_subscription(const PrinterDisc
         if (const json* status_json = helix::json_util::find_member(*result, "status")) {
             const auto& status = *status_json;
             spdlog::info("[Moonraker Client] Processing initial printer state from subscription");
-            // Replayed at the end of discovery, after live frames that arrive meanwhile;
-            // the callback below reads the generation this marks.
-            client_.note_status_snapshot_taken();
+            // Replayed at the end of discovery, after live frames that arrive meanwhile.
+            status_generation = client_.note_status_snapshot_taken();
 
             // DEBUG: Log print_stats specifically to diagnose startup sync issues
             if (const json* print_stats = helix::json_util::find_member(status, "print_stats")) {
@@ -1789,7 +1789,7 @@ void MoonrakerDiscoverySequence::finish_discovery_subscription(const PrinterDisc
             std::lock_guard<std::mutex> lock(hardware_mutex_);
             hw_snapshot = hardware_;
         }
-        on_discovery_complete_(hw_snapshot, initial_status);
+        on_discovery_complete_(hw_snapshot, initial_status, status_generation);
     }
     discovery_completed_.store(true);
     if (on_complete_discovery_) {
@@ -1935,7 +1935,7 @@ void MoonrakerDiscoverySequence::invoke_discovery_complete() {
             std::lock_guard<std::mutex> lock(hardware_mutex_);
             snapshot = hardware_;
         }
-        on_discovery_complete_(snapshot, json::object());
+        on_discovery_complete_(snapshot, json::object(), 0);
     }
 }
 

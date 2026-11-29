@@ -16,9 +16,10 @@ uint64_t StatusSnapshotFreshness::start() {
     return ++generation_;
 }
 
-uint64_t StatusSnapshotFreshness::generation() const {
+void StatusSnapshotFreshness::stop() {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
-    return generation_;
+    written_.clear();
+    recording_ = false;
 }
 
 void StatusSnapshotFreshness::note_live(const nlohmann::json& status) {
@@ -47,7 +48,8 @@ void StatusSnapshotFreshness::deliver_replay(
     }
     if (generation != generation_ || !recording_) {
         spdlog::debug("[StatusSnapshotFreshness] Dropping replay of snapshot {} (current {}, {})",
-                      generation, generation_, recording_ ? "pending" : "already replayed");
+                      generation, generation_,
+                      recording_ ? "superseded" : "replayed or its connection closed");
         return;
     }
     recording_ = false;

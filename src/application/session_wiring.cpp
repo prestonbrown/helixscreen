@@ -88,15 +88,13 @@ void wire_discovery(IMoonrakerAPI& api, IMoonrakerClient& client, DiscoveryHooks
     });
 
     client.set_on_discovery_complete([a, c, shared](const PrinterDiscovery& hardware,
-                                                    const nlohmann::json& initial_status) {
+                                                    const nlohmann::json& initial_status,
+                                                    uint64_t status_generation) {
         spdlog::debug("[Discovery] complete, WebSocket-thread entry (status keys: {})",
                       initial_status.is_object() ? initial_status.size() : 0);
         auto snapshot = std::make_shared<PrinterDiscovery>(hardware);
         auto status = std::make_shared<const nlohmann::json>(initial_status);
         const uint64_t epoch = http_epoch::current();
-        // Read here, on the thread that captured the snapshot and before it can capture
-        // another.
-        const uint64_t status_generation = c->status_snapshot_generation();
         ui::queue_update("wire_discovery::discovery_complete", [a, c, shared, snapshot, status,
                                                                 epoch, status_generation]() {
             if (!still_current(*shared, epoch)) {

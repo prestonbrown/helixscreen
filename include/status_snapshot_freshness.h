@@ -42,8 +42,9 @@ class StatusSnapshotFreshness {
     /// Returns the generation the snapshot's replay must present.
     uint64_t start();
 
-    /// The generation start() last returned; 0 before the first.
-    uint64_t generation() const;
+    /// The connection that took the snapshot closed: stop recording and drop its
+    /// replay (it is reported as already replayed).
+    void stop();
 
     /// Record @p status (the first param of notify_status_update) while a replay is
     /// pending. Call before the frame is delivered to any consumer.
@@ -52,13 +53,14 @@ class StatusSnapshotFreshness {
     /// Hand @p snapshot to @p deliver without the fields live frames wrote since
     /// start(); an object left with no fields is dropped. Generation 0 (a snapshot
     /// nothing recorded against) is delivered whole. A generation older than the
-    /// current one belongs to a superseded snapshot, and a generation already
-    /// replayed has been delivered once: neither is delivered.
+    /// current one belongs to a superseded snapshot, a generation already replayed
+    /// has been delivered once, and one whose connection closed (stop()) has no
+    /// record left to strip with: none of them is delivered.
     void deliver_replay(uint64_t generation, const nlohmann::json& snapshot,
                         const std::function<void(const nlohmann::json&)>& deliver);
 
   private:
-    mutable std::recursive_mutex mutex_;
+    std::recursive_mutex mutex_;
     uint64_t generation_ = 0;
     bool recording_ = false;
     std::map<std::string, std::set<std::string>> written_;

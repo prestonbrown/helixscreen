@@ -64,6 +64,12 @@ inline constexpr const char* kCachedSnapshotMarker = "_helix_cached_snapshot";
  */
 inline constexpr const char* kWholeObjectsMarker = "_helix_whole_objects";
 
+/// Discovery finished: the hardware, the subscription response's status, and the
+/// generation the client gave that snapshot, which its replay presents
+/// (IMoonrakerClient::replay_status_snapshot). 0 from a client that does not track it.
+using DiscoveryCompleteCallback = std::function<void(
+    const PrinterDiscovery&, const nlohmann::json& initial_status, uint64_t status_generation)>;
+
 /**
  * @brief Abstract interface for the Moonraker WebSocket + JSON-RPC transport layer.
  *
@@ -169,8 +175,7 @@ class IMoonrakerClient {
     set_on_hardware_discovered(std::function<void(const helix::PrinterDiscovery&)> cb) = 0;
 
     /// @brief Set callback for printer discovery completion
-    virtual void set_on_discovery_complete(
-        std::function<void(const helix::PrinterDiscovery&, const json& initial_status)> cb) = 0;
+    virtual void set_on_discovery_complete(DiscoveryCompleteCallback cb) = 0;
 
     /// @brief Set callback for bed mesh updates received via WebSocket
     virtual void set_bed_mesh_callback(helix::SharedCallback<void(const json&)> callback) = 0;
@@ -210,14 +215,6 @@ class IMoonrakerClient {
     ///        kWholeObjectsMarker.
     virtual void dispatch_status_update(const json& status, bool from_cached_snapshot = false,
                                         bool whole_objects = false) = 0;
-
-    /// @brief Generation of the subscription snapshot the discovery sequence last captured
-    ///
-    /// Read on the WebSocket thread as discovery completes, and handed back with that
-    /// snapshot to replay_status_snapshot(). 0 from a client that does not track it.
-    virtual uint64_t status_snapshot_generation() const {
-        return 0;
-    }
 
     /// @brief Replay the discovery subscription snapshot of @p generation
     ///

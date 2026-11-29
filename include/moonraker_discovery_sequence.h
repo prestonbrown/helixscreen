@@ -4,6 +4,7 @@
 #pragma once
 
 #include "helix_shared_callback.h"
+#include "i_moonraker_client.h"
 #include "printer_discovery.h"
 #include "webcam_selection.h"
 
@@ -136,8 +137,7 @@ class MoonrakerDiscoverySequence {
      * subsystems (e.g., init_fans) to avoid race conditions where status updates are
      * processed before fan/sensor subjects exist.
      */
-    void set_on_discovery_complete(
-        std::function<void(const PrinterDiscovery&, const nlohmann::json& initial_status)> cb) {
+    void set_on_discovery_complete(DiscoveryCompleteCallback cb) {
         on_discovery_complete_ = std::move(cb);
     }
 
@@ -438,8 +438,7 @@ class MoonrakerDiscoverySequence {
 
     // Callbacks
     std::function<void(const PrinterDiscovery&)> on_hardware_discovered_;
-    std::function<void(const PrinterDiscovery&, const nlohmann::json& initial_status)>
-        on_discovery_complete_;
+    DiscoveryCompleteCallback on_discovery_complete_;
     helix::SharedCallback<void(const json&)> bed_mesh_callback_;
     std::mutex callbacks_mutex_;
 };

@@ -102,8 +102,7 @@ TEST_CASE_METHOD(HelixTestFixture,
 
     // Subscribe response lands, the printer starts the next job, then discovery
     // replays the response it captured.
-    client.note_status_snapshot_taken();
-    const uint64_t generation = client.status_snapshot_generation();
+    const uint64_t generation = client.note_status_snapshot_taken();
     client.onmessage(live_frame(new_job_delta()).dump());
     client.replay_status_snapshot(finished_job_snapshot(), generation);
 
@@ -140,8 +139,8 @@ TEST_CASE_METHOD(HelixTestFixture,
         applied->apply(n);
     });
 
-    client.note_status_snapshot_taken();
-    client.replay_status_snapshot(finished_job_snapshot(), client.status_snapshot_generation());
+    const uint64_t generation = client.note_status_snapshot_taken();
+    client.replay_status_snapshot(finished_job_snapshot(), generation);
     REQUIRE(websocket.valid());
     websocket.wait();
 
@@ -192,14 +191,15 @@ TEST_CASE("the discovery sequence marks its subscribe response as the snapshot",
     DiscoveringClient client(MoonrakerClientMock::PrinterType::VORON_24);
     client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
 
-    // Read where session wiring reads it: as discovery completes.
     auto captured = std::make_shared<json>();
     uint64_t generation = 0;
-    client.set_on_discovery_complete([&, captured](const PrinterDiscovery&, const json& status) {
-        *captured = status;
-        generation = client.status_snapshot_generation();
-    });
+    client.set_on_discovery_complete(
+        [&, captured](const PrinterDiscovery&, const json& status, uint64_t status_generation) {
+            *captured = status;
+            generation = status_generation;
+        });
     REQUIRE(client.discover_real());
+    REQUIRE(generation != 0);
     REQUIRE(captured->contains("print_stats"));
     REQUIRE((*captured)["print_stats"].value("state", "") != "printing");
 
@@ -211,4 +211,49 @@ TEST_CASE("the discovery sequence marks its subscribe response as the snapshot",
     client.replay_status_snapshot(*captured, generation);
 
     CHECK(applied->state["print_stats"]["state"] == "printing");
+}
+
+TEST_CASE("a snapshot is replayed once", "[moonraker][snapshot_replay]") {
+    StatusSnapshotFreshness freshness;
+    const uint64_t generation = freshness.start();
+
+    int deliveries = 0;
+    freshness.deliver_replay(generation, finished_job_snapshot(),
+                             [&](const json&) { ++deliveries; });
+    REQUIRE(deliveries == 1);
+    freshness.deliver_replay(generation, finished_job_snapshot(),
+                             [&](const json&) { ++deliveries; });
+    CHECK(deliveries == 1);
+}
+
+TEST_CASE("a snapshot no client generation tracks is replayed whole",
+          "[moonraker][snapshot_replay]") {
+    StatusSnapshotFreshness freshness;
+    freshness.start();
+    freshness.note_live(new_job_delta());
+
+    json delivered;
+    freshness.deliver_replay(0, finished_job_snapshot(),
+                             [&](const json& fresh) { delivered = fresh; });
+    CHECK(delivered == finished_job_snapshot());
+}
+
+TEST_CASE_METHOD(HelixTestFixture, "a closed connection stops recording for its replay",
+                 "[moonraker][snapshot_replay]") {
+    auto loop_thread = std::make_shared<hv::EventLoopThread>();
+    loop_thread->start();
+    MoonrakerClient client(loop_thread->loop());
+    MoonrakerClientTestAccess::install_ws_callbacks(client);
+
+    auto applied = std::make_shared<AppliedState>();
+    client.register_notify_update([applied](const json& n) { applied->apply(n); });
+
+    const uint64_t generation = client.note_status_snapshot_taken();
+    MoonrakerClientTestAccess::fire_ws_close(client);
+    client.replay_status_snapshot(finished_job_snapshot(), generation);
+
+    CHECK(applied->state.empty());
+
+    loop_thread->stop();
+    loop_thread->join();
 }

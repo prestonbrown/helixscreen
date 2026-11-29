@@ -851,6 +851,9 @@ void MoonrakerClient::on_ws_close() {
         // rejected for the life of the process. Touches two POD fields under their
         // own lock, no LVGL: safe from this event-loop thread.
         get_printer_state().network_state().reset_klippy_state_freshness();
+        // A replay this connection has not run yet is dropped; recording for it
+        // would only cost every later frame until the next subscription.
+        snapshot_freshness_.stop();
 
         if (was_connected_) {
             spdlog::warn("[Moonraker Client] WebSocket connection closed");
@@ -1105,13 +1108,11 @@ void MoonrakerClient::deliver_status(const json& status, bool from_cached_snapsh
         }
     }
 
-    // Wrap each callback in try/catch — this path delivers the initial subscription
-    // snapshot synchronously on the main thread (Application::on_discovery_complete →
-    // dispatch_status_update). An unhandled exception here unwinds straight through
-    // run_main_loop into main()'s top-level catch, exiting 134 and triggering a crash
-    // loop the watchdog can't break out of (#filament_motion_sensor null fields,
-    // f75b961d8). The onmessage path already wraps each callback (line 533); this
-    // mirrors that contract for the initial-state path.
+    // Each callback is wrapped in try/catch, as on_ws_message wraps the live path's:
+    // replay_status_snapshot delivers the discovery snapshot synchronously on the main
+    // thread, where an unhandled exception unwinds through run_main_loop into main()'s
+    // top-level catch and exits the app, which the watchdog then restarts into the same
+    // crash.
     for (const auto& cb : callbacks_copy) {
         if (!cb)
             continue;

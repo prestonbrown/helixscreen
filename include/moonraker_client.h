@@ -480,9 +480,7 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
      *
      * @param cb Callback invoked with discovered hardware
      */
-    void set_on_discovery_complete(
-        std::function<void(const helix::PrinterDiscovery&, const nlohmann::json& initial_status)>
-            cb) override {
+    void set_on_discovery_complete(helix::DiscoveryCompleteCallback cb) override {
         discovery_.set_on_discovery_complete(std::move(cb));
     }
 
@@ -693,10 +691,6 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
     void dispatch_status_update(const json& status, bool from_cached_snapshot = false,
                                 bool whole_objects = false) override;
 
-    uint64_t status_snapshot_generation() const override {
-        return snapshot_freshness_.generation();
-    }
-
     void replay_status_snapshot(const json& status, uint64_t generation) override;
 
     /**
@@ -705,9 +699,11 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
      * Called on the WebSocket thread as the subscribe response lands. Fields live
      * frames write from here on are stripped from the snapshot's replay
      * (replay_status_snapshot), so the replay cannot walk them back.
+     *
+     * @return The generation the replay must present.
      */
-    void note_status_snapshot_taken() {
-        snapshot_freshness_.start();
+    uint64_t note_status_snapshot_taken() {
+        return snapshot_freshness_.start();
     }
 
     void set_subscription_extras_provider(std::function<json()> provider) override {
