@@ -230,6 +230,9 @@ edit is refused (a box write changes the same-material refill groups under the p
   name, Spoolman id); the material is uppercased as box.py stores it, and that spelling is
   what the lane waits for and the record carries. An edit that empties the material sends
   `_BOX_SLOT_CLEAR`, since `_BOX_SLOT_SET` requires one.
+  A non-ASCII material is refused with nothing sent: box.py uppercases with Python's Unicode
+  rules and the lane's ASCII-only uppercase could never match its readback. Brand and name
+  go out quoted as written, UTF-8 included.
 - **Unidentified flat module:** no write command, so an edit is refused.
 
 The colour/material mirror into the record (`converge_box_lanes_locked`) waits for the first
