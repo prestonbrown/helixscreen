@@ -115,8 +115,8 @@ struct SentStartFixture : LVGLTestFixture {
     std::unique_ptr<MoonrakerAPIMock> api;
     int cancels = 0;
     bool refuse_unsent = false;
-    std::function<void(const json&)> cancel_ok;
-    std::function<void(const MoonrakerError&)> cancel_err;
+    helix::SharedCallback<void(const json&)> cancel_ok;
+    helix::SharedCallback<void(const MoonrakerError&)> cancel_err;
 };
 
 } // namespace

@@ -471,12 +471,12 @@ StateDelta parse_state(const nlohmann::json& afc) {
         }
     }
 
-    const auto lanes = afc.find("lanes");
-    if (lanes != afc.end() && lanes->is_object()) {
+    const auto* lanes = json_util::find_object(afc, "lanes");
+    if (lanes) {
         d.lanes = parse_lane_data(*lanes);
     }
-    const auto units = afc.find("units");
-    if (units != afc.end() && units->is_array()) {
+    const auto* units = json_util::find_array(afc, "units");
+    if (units) {
         d.units = parse_units(*units);
     }
 

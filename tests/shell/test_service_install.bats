@@ -362,6 +362,106 @@ PATHEOF
     [ "$before" = "$(md5sum "$INIT_SCRIPT_DEST" | awk '{print $1}')" ]
 }
 
+# A sed that behaves like BusyBox sed before 1.37 on a full filesystem: under
+# -i it leaves an empty file at the name it was given and exits 0.
+fake_sed_that_empties_on_write() {
+    mkdir -p "$BATS_TEST_TMPDIR/fakebin"
+    cat > "$BATS_TEST_TMPDIR/fakebin/sed" << 'SEDEOF'
+#!/bin/sh
+for last; do :; done
+: > "$last"
+exit 0
+SEDEOF
+    chmod +x "$BATS_TEST_TMPDIR/fakebin/sed"
+    PATH="$BATS_TEST_TMPDIR/fakebin:$PATH"
+}
+
+seed_bare_path_init() {
+    cat > "$INIT_SCRIPT_DEST" << 'PATHEOF'
+#!/bin/sh
+export PATH="/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}"
+platform_pre_start() { echo "zmod-custom" > /tmp/marker; }
+PATHEOF
+    chmod 755 "$INIT_SCRIPT_DEST"
+}
+
+@test "install_service_sysv: a sed that writes nothing on a full disk leaves the init script byte-identical" {
+    seed_bare_path_init
+    local before
+    before=$(md5sum "$INIT_SCRIPT_DEST" | awk '{print $1}')
+    fake_sed_that_empties_on_write
+    HELIX_SELF_UPDATE=1
+
+    install_service_sysv
+
+    [ "$before" = "$(md5sum "$INIT_SCRIPT_DEST" | awk '{print $1}')" ]
+    [ -x "$INIT_SCRIPT_DEST" ]
+    [ -z "$(ls -A "$(dirname "$INIT_SCRIPT_DEST")" | grep -v '^S99helixscreen$')" ]
+}
+
+@test "_sed_inplace: reports a failed edit" {
+    seed_bare_path_init
+    fake_sed_that_empties_on_write
+
+    run _sed_inplace 's|bin|BIN|' "$INIT_SCRIPT_DEST"
+    [ "$status" -ne 0 ]
+}
+
+@test "_sed_inplace: a temp copy that cannot be created leaves the file untouched" {
+    seed_bare_path_init
+    local before
+    before=$(md5sum "$INIT_SCRIPT_DEST" | awk '{print $1}')
+    mkdir -p "$BATS_TEST_TMPDIR/fakebin"
+    printf '#!/bin/sh\necho "cp: No space left on device" >&2\nexit 1\n' > "$BATS_TEST_TMPDIR/fakebin/cp"
+    chmod +x "$BATS_TEST_TMPDIR/fakebin/cp"
+    PATH="$BATS_TEST_TMPDIR/fakebin:$PATH"
+
+    run _sed_inplace 's|bin|BIN|' "$INIT_SCRIPT_DEST"
+
+    [ "$status" -ne 0 ]
+    [ "$before" = "$(md5sum "$INIT_SCRIPT_DEST" | awk '{print $1}')" ]
+    [ -z "$(ls -A "$(dirname "$INIT_SCRIPT_DEST")" | grep -v '^S99helixscreen$')" ]
+}
+
+@test "_sed_inplace: an edit that changes nothing does not replace the file" {
+    seed_bare_path_init
+    local inode
+    inode=$(stat -c %i "$INIT_SCRIPT_DEST")
+
+    run _sed_inplace 's|no-such-text|other|' "$INIT_SCRIPT_DEST"
+
+    [ "$status" -eq 0 ]
+    [ "$inode" = "$(stat -c %i "$INIT_SCRIPT_DEST")" ]
+    [ -z "$(ls -A "$(dirname "$INIT_SCRIPT_DEST")" | grep -v '^S99helixscreen$')" ]
+}
+
+@test "install_service_sysv: the bare PATH rewrite keeps the init script executable" {
+    seed_bare_path_init
+    HELIX_SELF_UPDATE=1
+
+    install_service_sysv
+
+    grep -qxF 'export PATH="/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}:/usr/local/bin:/opt/bin:/opt/sbin"' "$INIT_SCRIPT_DEST"
+    [ "$(stat -c %a "$INIT_SCRIPT_DEST")" = 755 ]
+    [ -z "$(ls -A "$(dirname "$INIT_SCRIPT_DEST")" | grep -v '^S99helixscreen$')" ]
+}
+
+@test "install_service_sysv: the bare PATH rewrite edits a symlinked init script at its target" {
+    local target="$BATS_TEST_TMPDIR/mod/S80helixscreen"
+    mkdir -p "$(dirname "$target")"
+    seed_bare_path_init
+    mv "$INIT_SCRIPT_DEST" "$target"
+    ln -s "$target" "$INIT_SCRIPT_DEST"
+    HELIX_SELF_UPDATE=1
+
+    install_service_sysv
+
+    [ -L "$INIT_SCRIPT_DEST" ]
+    [ "$(readlink "$INIT_SCRIPT_DEST")" = "$target" ]
+    grep -qxF 'export PATH="/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}:/usr/local/bin:/opt/bin:/opt/sbin"' "$target"
+    [ -x "$target" ]
+}
+
 @test "install_service_sysv: self-update does not overwrite init script from tarball" {
     # Core #314 guarantee: self-update must NOT clobber the installed init
     # script with the fresh tarball copy, even while doing the surgical sed.

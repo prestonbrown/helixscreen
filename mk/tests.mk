@@ -374,16 +374,16 @@ TEST_APP_OBJS := $(filter-out \
 # the host. The gate decides what SHIPS, not what is testable, so add the object
 # back for the test link. $(sort) keeps this idempotent on the platforms where
 # APP_OBJS already contains it.
-TEST_APP_OBJS := $(sort $(TEST_APP_OBJS) $(OBJ_DIR)/system/pwm_sound_backend.o)
+TEST_APP_OBJS := $(sort $(TEST_APP_OBJS) $(OBJ_DIR)/sound/pwm_sound_backend.o)
 # The jz_pwm backend is platform-gated out of APP_SRCS (ad5x ships it), but
 # tests/unit/test_jz_pwm_sound_backend.cpp exercises its pure renderer on
 # the host. The gate decides what SHIPS, not what is testable - same
 # treatment as the sysfs PWM backend above.
-TEST_APP_OBJS := $(sort $(TEST_APP_OBJS) $(OBJ_DIR)/system/jz_pwm_sound_backend.o)
+TEST_APP_OBJS := $(sort $(TEST_APP_OBJS) $(OBJ_DIR)/sound/jz_pwm_sound_backend.o)
 # The PCM pipe backend ships in the MIPS builds only, but
 # tests/unit/test_pcm_pipe_sound_backend.cpp drives it against a fake player
 # on the host - same treatment again.
-TEST_APP_OBJS := $(sort $(TEST_APP_OBJS) $(OBJ_DIR)/system/pcm_pipe_sound_backend.o)
+TEST_APP_OBJS := $(sort $(TEST_APP_OBJS) $(OBJ_DIR)/sound/pcm_pipe_sound_backend.o)
 
 # Test Targets
 
@@ -400,17 +400,20 @@ TEST_APP_OBJS := $(sort $(TEST_APP_OBJS) $(OBJ_DIR)/system/pcm_pipe_sound_backen
 clean-tests:
 	$(ECHO) "$(YELLOW)Cleaning test artifacts...$(RESET)"
 	$(Q)rm -rf $(OBJ_DIR)/tests
-	$(Q)rm -f $(TEST_BIN) $(TEST_ASAN_BIN) $(TEST_TSAN_BIN)
+	$(Q)rm -f $(TEST_BIN) $(TEST_ASAN_BIN) $(TEST_TSAN_BIN) $(BIN_DIR)/.helix-tests*.link.* $(BIN_DIR)/.helix-screen.link.*
 	$(ECHO) "$(GREEN)✓ Test artifacts cleaned$(RESET)"
 
 # Build tests — delegates to $(TEST_BIN) which handles -j detection via Phase 1
-test-build: prune-orphan-test-objs $(TEST_BIN)
+test-build: $(TEST_BIN)
 ifndef SKIP_COMPILE_COMMANDS
 	@$(MERGE_COMPILE_COMMANDS)
 endif
 
 # Delete object files whose test source no longer exists, and drop the binary so
-# it relinks without them.
+# it relinks without them. The binary goes, rather than being dated back, so a
+# link that then fails leaves nothing that still runs the deleted tests. It is
+# an order-only prerequisite of the link (Phase 1 below), so it runs before make
+# decides whether to relink and never deletes a binary this make just linked.
 #
 # Deleting a test .cpp does NOT make $(TEST_BIN) out of date — the removed file
 # is simply absent from the prerequisite list, nothing the binary depends on got
@@ -845,6 +848,14 @@ test-plugin:
 # tests" step runs it. PYTHON_TESTS narrows it to some files (land-gate does,
 # for a change to C++ source alone).
 PYTHON_TESTS ?= tests/python/
+# The suite runs across pytest-xdist workers. PYTEST_JOBS sets their number;
+# empty takes it from the machine's job pool: helix-claim hold, which inside a
+# recipe never blocks, counts this recipe's own slot as the first and adds what
+# is free, up to PYTEST_JOBS_MAX. With no pool (no jobpool, or JOBPOOL=0) it is
+# 4. A count of 1 runs the suite in one process, as one xdist worker is slower
+# than none; so do PYTEST_JOBS=1 and a venv without xdist (with a hint).
+PYTEST_JOBS ?=
+PYTEST_JOBS_MAX ?= 8
 test-python:
 	$(ECHO) "$(CYAN)$(BOLD)Running Python script tests (pytest, tests/python/)...$(RESET)"
 	@if [ ! -x "$(VENV_PYTHON)" ]; then \
@@ -852,7 +863,18 @@ test-python:
 		exit 1; \
 	fi
 	@START_TIME=$$(date +%s); \
-	$(VENV_PYTHON) -m pytest $(PYTHON_TESTS) -v --tb=short; \
+	if [ "$(PYTEST_JOBS)" = 1 ]; then \
+		$(VENV_PYTHON) -m pytest $(PYTHON_TESTS) -v --tb=short; \
+	elif ! $(VENV_PYTHON) -c 'import xdist' 2>/dev/null; then \
+		echo "$(YELLOW)⚠ pytest-xdist is not in the venv, so the suite runs serially: make venv-setup installs it$(RESET)"; \
+		$(VENV_PYTHON) -m pytest $(PYTHON_TESTS) -v --tb=short; \
+	elif [ -n "$(PYTEST_JOBS)" ]; then \
+		$(VENV_PYTHON) -m pytest -n $(PYTEST_JOBS) $(PYTHON_TESTS) -v --tb=short; \
+	else \
+		scripts/helix-claim hold -n $(PYTEST_JOBS_MAX) --fallback 4 -- \
+			sh -c 'if [ "$$JOBPOOL_SLOTS" -gt 1 ]; then exec "$$0" -m pytest -n "$$JOBPOOL_SLOTS" "$$@"; fi; exec "$$0" -m pytest "$$@"' \
+			$(VENV_PYTHON) $(PYTHON_TESTS) -v --tb=short; \
+	fi; \
 	$(call report_test_result,Python script tests)
 
 # Convenience Test Targets - Run tests by component
@@ -975,7 +997,7 @@ test-smoke: test-build
 # exec'ing with neither would leave Phase 2 at -j1, building hundreds of files
 # serially.
 ifndef _PARALLEL_GUARD
-$(TEST_BIN): FORCE
+$(TEST_BIN): FORCE | prune-orphan-test-objs
 	@# Phase 1 has no object prerequisites, so this is the last point at which
 	@# a toolchain swap can still be caught before test objects compile.
 	$(check-toolchain-change)
@@ -1032,7 +1054,7 @@ $(TEST_BIN): $(TEST_LINK_INPUTS)
 	printf 'const char helix_build_tree_stamp[] = "%s";\nconst char helix_build_tree_stamp_paths[] = "%s";\n' \
 		"$${stamp:-unknown}" "$(TEST_STAMP_BASE).stamp-paths" > $(TEST_STAMP_BASE).tree-stamp.c && \
 	$(CC) $(CFLAGS) -c $(TEST_STAMP_BASE).tree-stamp.c -o $(TEST_STAMP_BASE).tree-stamp.o
-	$(Q)$(CXX) $(CXXFLAGS) @$(OBJ_DIR)/$(notdir $@).objs -o $@ $(LDFLAGS) || { \
+	$(Q)$(call atomic-link,$(CXX) $(CXXFLAGS) @$(OBJ_DIR)/$(notdir $@).objs,$(LDFLAGS)) || { \
 		echo "$(RED)$(BOLD)✗ Test linking failed!$(RESET)"; \
 		exit 1; \
 	}
@@ -1056,22 +1078,34 @@ FORCE:
 # The compiler and flags of each tests/ object rule, without -c and -o; $(1)
 # takes what the recipe adds and its .ccj leaves out. mk/rules.mk explains the
 # shape, and print-compile-command (Makefile) prints these for a tests/ source.
-TEST_COMPILE = $(CXX) $(CXXFLAGS) $(1) $(FORCED_INCLUDE) -I$(TEST_DIR) $(INCLUDES) $(LV_CONF)
-TEST_APP_COMPILE = $(CXX) $(CXXFLAGS) $(1) $(FORCED_INCLUDE) -I$(TEST_DIR) -I$(TEST_UNIT_DIR)/application $(INCLUDES) $(LV_CONF)
-TEST_MOCK_COMPILE = $(CXX) $(CXXFLAGS) $(1) $(FORCED_INCLUDE) -I$(TEST_MOCK_DIR) $(INCLUDES) $(LV_CONF)
-TEST_MAIN_COMPILE = $(CXX) $(CXXFLAGS) $(1) -I$(TEST_DIR)
-CATCH2_COMPILE = $(CXX) $(CXXFLAGS) $(1)
+# Debug info for the test binary's own objects (tests/, its mocks and
+# fixtures, Catch2): -g1, which keeps function names and line tables (clang
+# reads it as -gline-tables-only), so a failing assertion and a crash still
+# resolve to file and line, at a fraction of -g2's DWARF. Those objects are
+# about 70% of the test link's bytes. The app objects the test binary links
+# are the app's own, and keep DBGLEVEL. A DBGLEVEL given on the command line
+# or in the environment (CI's DBGLEVEL=0, `make test-build DBGLEVEL=2`) sets
+# every object's level, and these flags then add nothing.
+ifeq ($(origin DBGLEVEL),file)
+TEST_DBGLEVEL ?= 1
+endif
+TEST_DBG_FLAGS = $(if $(TEST_DBGLEVEL),-g$(TEST_DBGLEVEL))
+TEST_COMPILE = $(CXX) $(CXXFLAGS) $(TEST_DBG_FLAGS) $(1) $(FORCED_INCLUDE) -I$(TEST_DIR) $(INCLUDES) $(LV_CONF)
+TEST_APP_COMPILE = $(CXX) $(CXXFLAGS) $(TEST_DBG_FLAGS) $(1) $(FORCED_INCLUDE) -I$(TEST_DIR) -I$(TEST_UNIT_DIR)/application $(INCLUDES) $(LV_CONF)
+TEST_MOCK_COMPILE = $(CXX) $(CXXFLAGS) $(TEST_DBG_FLAGS) $(1) $(FORCED_INCLUDE) -I$(TEST_MOCK_DIR) $(INCLUDES) $(LV_CONF)
+TEST_MAIN_COMPILE = $(CXX) $(CXXFLAGS) $(TEST_DBG_FLAGS) $(1) -I$(TEST_DIR)
+CATCH2_COMPILE = $(CXX) $(CXXFLAGS) $(TEST_DBG_FLAGS) $(1)
 
 # Compile test main (Catch2 runner)
 # Note: No DEPFLAGS for Catch2 infrastructure - rarely changes
-$(TEST_MAIN_OBJ): $(TEST_DIR)/test_main.cpp $(TEST_DIR)/test_helpers/stale_binary_check.h $(TEST_DIR)/test_helpers/test_sandbox.h $(ABI_STAMP)
+$(TEST_MAIN_OBJ): $(TEST_DIR)/test_main.cpp $(TEST_DIR)/test_helpers/stale_binary_check.h $(TEST_DIR)/test_helpers/test_sandbox.h $(ABI_STAMP) $(FLAGS_STAMP)
 	$(Q)mkdir -p $(dir $@)
 	$(ECHO) "$(BLUE)[TEST-MAIN]$(RESET) $<"
 	$(Q)$(call TEST_MAIN_COMPILE) -c $< -o $@
 
 # Compile Catch2 amalgamated source
 # Note: No DEPFLAGS - this is third-party code that never changes
-$(CATCH2_OBJ): $(TEST_DIR)/catch_amalgamated.cpp
+$(CATCH2_OBJ): $(TEST_DIR)/catch_amalgamated.cpp $(FLAGS_STAMP)
 	$(Q)mkdir -p $(dir $@)
 	$(ECHO) "$(BLUE)[CATCH2]$(RESET) $<"
 	$(Q)$(call CATCH2_COMPILE) -c $< -o $@
@@ -1082,7 +1116,7 @@ $(CATCH2_OBJ): $(TEST_DIR)/catch_amalgamated.cpp
 #
 # Compile UI test utilities
 # Uses DEPFLAGS to track header dependencies
-$(UI_TEST_UTILS_OBJ): $(TEST_DIR)/ui_test_utils.cpp $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(PATCHES_STAMP) $(ABI_STAMP) | $(PATCH_MARKER_STAMP)
+$(UI_TEST_UTILS_OBJ): $(TEST_DIR)/ui_test_utils.cpp $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(PATCHES_STAMP) $(ABI_STAMP) $(FLAGS_STAMP) | $(PATCH_MARKER_STAMP)
 	$(Q)mkdir -p $(dir $@)
 	$(ECHO) "$(CYAN)[UI-TEST]$(RESET) $<"
 	$(Q)$(call TEST_COMPILE,$(TEST_WARN_FLAGS) $(DEPFLAGS)) -c $< -o $@
@@ -1090,7 +1124,7 @@ $(UI_TEST_UTILS_OBJ): $(TEST_DIR)/ui_test_utils.cpp $(LIBHV_LIB) $(LIBHV_JSON_HE
 
 # Compile LVGL test fixture (shared base class for UI tests)
 # Uses DEPFLAGS to track header dependencies
-$(LVGL_TEST_FIXTURE_OBJ): $(TEST_DIR)/lvgl_test_fixture.cpp $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(PATCHES_STAMP) $(ABI_STAMP) | $(PATCH_MARKER_STAMP)
+$(LVGL_TEST_FIXTURE_OBJ): $(TEST_DIR)/lvgl_test_fixture.cpp $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(PATCHES_STAMP) $(ABI_STAMP) $(FLAGS_STAMP) | $(PATCH_MARKER_STAMP)
 	$(Q)mkdir -p $(dir $@)
 	$(ECHO) "$(CYAN)[LVGL-FIXTURE]$(RESET) $<"
 	$(Q)$(call TEST_COMPILE,$(TEST_WARN_FLAGS) $(DEPFLAGS)) -c $< -o $@
@@ -1098,7 +1132,7 @@ $(LVGL_TEST_FIXTURE_OBJ): $(TEST_DIR)/lvgl_test_fixture.cpp $(LIBHV_LIB) $(LIBHV
 
 # Compile HelixScreen test fixture (base class that resets process singletons)
 # Uses DEPFLAGS to track header dependencies
-$(HELIX_TEST_FIXTURE_OBJ): $(TEST_DIR)/helix_test_fixture.cpp $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(PATCHES_STAMP) $(ABI_STAMP) | $(PATCH_MARKER_STAMP)
+$(HELIX_TEST_FIXTURE_OBJ): $(TEST_DIR)/helix_test_fixture.cpp $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(PATCHES_STAMP) $(ABI_STAMP) $(FLAGS_STAMP) | $(PATCH_MARKER_STAMP)
 	$(Q)mkdir -p $(dir $@)
 	$(ECHO) "$(CYAN)[HELIX-FIXTURE]$(RESET) $<"
 	$(Q)$(call TEST_COMPILE,$(TEST_WARN_FLAGS) $(DEPFLAGS)) -c $< -o $@
@@ -1106,7 +1140,7 @@ $(HELIX_TEST_FIXTURE_OBJ): $(TEST_DIR)/helix_test_fixture.cpp $(LIBHV_LIB) $(LIB
 
 # Compile test fixtures (reusable fixtures with mock initialization helpers)
 # Uses DEPFLAGS to track header dependencies
-$(TEST_FIXTURES_OBJ): $(TEST_DIR)/test_fixtures.cpp $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(PATCHES_STAMP) $(ABI_STAMP) | $(PATCH_MARKER_STAMP)
+$(TEST_FIXTURES_OBJ): $(TEST_DIR)/test_fixtures.cpp $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(PATCHES_STAMP) $(ABI_STAMP) $(FLAGS_STAMP) | $(PATCH_MARKER_STAMP)
 	$(Q)mkdir -p $(dir $@)
 	$(ECHO) "$(CYAN)[TEST-FIXTURE]$(RESET) $<"
 	$(Q)$(call TEST_COMPILE,$(TEST_WARN_FLAGS) $(DEPFLAGS)) -c $< -o $@
@@ -1115,7 +1149,7 @@ $(TEST_FIXTURES_OBJ): $(TEST_DIR)/test_fixtures.cpp $(LIBHV_LIB) $(LIBHV_JSON_HE
 # Compile LVGL UI test fixture (full UI integration test fixture)
 # Uses DEPFLAGS to track header dependencies
 # Emits .ccj fragment for incremental compile_commands.json generation
-$(LVGL_UI_TEST_FIXTURE_OBJ): $(TEST_DIR)/lvgl_ui_test_fixture.cpp $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(PATCHES_STAMP) $(ABI_STAMP) | $(PATCH_MARKER_STAMP)
+$(LVGL_UI_TEST_FIXTURE_OBJ): $(TEST_DIR)/lvgl_ui_test_fixture.cpp $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(PATCHES_STAMP) $(ABI_STAMP) $(FLAGS_STAMP) | $(PATCH_MARKER_STAMP)
 	$(Q)mkdir -p $(dir $@)
 	$(ECHO) "$(CYAN)[UI-FIXTURE]$(RESET) $<"
 	$(Q)$(call TEST_COMPILE,$(TEST_WARN_FLAGS) $(DEPFLAGS)) -c $< -o $@

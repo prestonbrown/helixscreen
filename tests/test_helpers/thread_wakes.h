@@ -7,7 +7,7 @@
 
 #ifdef __linux__
 
-#include "core/text_io.h"
+#include "core/file_io.h"
 
 #include <cstdlib>
 #include <filesystem>

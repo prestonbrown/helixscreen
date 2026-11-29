@@ -16,7 +16,7 @@ echo -n "📢 Checking spdlog-only logging..."
 
 # stdout IS the product in these files (CLI subcommands, splash, demo, ctl client),
 # so printing there is correct. Everywhere else, logging goes through spdlog.
-LOG_ALLOW='src/system/cli_args.cpp|src/application/detect_printer_cmd.cpp|src/application/probe_egl_cmd.cpp|src/application/bench_gcode_cmd.cpp|src/helix_splash.cpp|src/lvgl-demo/|src/remote/remote_client.cpp'
+LOG_ALLOW='src/application/cli_args.cpp|src/application/detect_printer_cmd.cpp|src/application/probe_egl_cmd.cpp|src/application/bench_gcode_cmd.cpp|src/helix_splash.cpp|src/remote/remote_client.cpp'
 if [ "$STAGED_ONLY" = true ]; then
   # Each staged source as the commit will hold it, under its own name.
   LOG_HITS=""

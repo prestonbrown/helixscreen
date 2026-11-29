@@ -99,7 +99,7 @@ TEST_CASE("lane_status claims a printer only when no backend of its own does",
         // It subscribes the spec's keys by name, and nothing else.
         const json objects = AmsBackendLaneStatus::required_status_objects(hw);
         REQUIRE(objects.contains("lane_status"));
-        CHECK(objects["lane_status"].size() == 12);
+        CHECK(objects["lane_status"].size() == 13);
         CHECK(helix::AmsBackend::required_status_objects(hw).contains("lane_status"));
     }
     SECTION("a vendor backend beside it keeps the printer") {

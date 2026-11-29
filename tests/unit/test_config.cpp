@@ -7,7 +7,7 @@
 #include "app_constants.h"
 #include "config.h"
 #include "config_testing.h"
-#include "core/text_io.h"
+#include "core/file_io.h"
 #include "runtime_config.h"
 #include "test_helpers/unique_temp_dir.h"
 #include "wizard_config_paths.h"
@@ -562,9 +562,9 @@ struct ConfigDefault {
 };
 
 /// The defaults get_default_config() builds, keyed by JSON pointer.
-/// /display/* comes from get_default_display_config() (src/system/config.cpp:90);
-/// /input/* from the literal in get_default_config() (src/system/config.cpp:1364)
-/// and the ensure-block that mirrors it (src/system/config.cpp:1886).
+/// /display/* comes from get_default_display_config() (src/settings/config.cpp:90);
+/// /input/* from the literal in get_default_config() (src/settings/config.cpp:1364)
+/// and the ensure-block that mirrors it (src/settings/config.cpp:1886).
 /// Deliberately absent: /display/rotate — see the rotate case below.
 const std::vector<ConfigDefault>& expected_defaults() {
     static const std::vector<ConfigDefault> table = {
@@ -594,8 +594,8 @@ const std::vector<ConfigDefault>& expected_defaults() {
 
 /// Builds a config the way first boot does: an empty sandbox directory with no
 /// settings.json, so Config::init() takes the "Create default config" branch
-/// (src/system/config.cpp:1766) and then runs the ensure-defaults blocks
-/// (src/system/config.cpp:1872, :1886). HELIX_CONFIG_DIR keeps the
+/// (src/settings/config.cpp:1766) and then runs the ensure-defaults blocks
+/// (src/settings/config.cpp:1872, :1886). HELIX_CONFIG_DIR keeps the
 /// backup-restore search paths inside the temp dir so the host config cannot
 /// leak in and supply the values under test.
 class FreshConfigFixture {

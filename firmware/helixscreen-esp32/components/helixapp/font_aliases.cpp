@@ -32,7 +32,7 @@
 //
 // noto_sans_10/11/12/14/16/20/24/28/32/40, noto_sans_bold_*, and
 // noto_sans_light_* MUST stay non-const to match their `extern lv_font_t`
-// declarations in ui_fonts.h - CjkFontManager (src/system/cjk_font_manager.cpp)
+// declarations in ui_fonts.h - CjkFontManager (src/content/cjk_font_manager.cpp)
 // takes their address into a `lv_font_t*` table at HELIX_MAX_FONT_TIER=6 and
 // writes `->fallback` at runtime. mdi_icons_14/80/96/128 and the
 // source_code_pro_* aliases stay `const` on montserrat_14 permanently,

@@ -17,6 +17,7 @@
 #include "spdlog/spdlog.h"
 #include "temperature_sensor_manager.h"
 #include "width_sensor_manager.h"
+#include "wizard_config_paths.h"
 
 #include <algorithm>
 #include <climits>
@@ -188,6 +189,7 @@ void SensorManager::replace_entries_locked(std::vector<SensorEntry> found) {
         if (const SensorEntry* known = find_locked(entry.klipper_name)) {
             entry.role = known->role;
             entry.enabled = known->enabled;
+            entry.role_user_set = known->role_user_set;
         }
     }
     entries_ = std::move(found);
@@ -290,6 +292,9 @@ nlohmann::json SensorManager::settings_json_locked() const {
         out["klipper_name"] = entry.klipper_name;
         out["role"] = role_config_name(entry.role);
         out["enabled"] = entry.enabled;
+        if (entry.role_user_set) {
+            out[wizard::kSensorRoleUserSet] = true;
+        }
         if (const TypeSpec* spec = type_spec(entry.type)) {
             out["type"] = spec->config_name;
         } else if (!options_.types.empty()) {
@@ -311,11 +316,7 @@ std::string saved_klipper_name(const nlohmann::json& item) {
     if (!item.is_object()) {
         return {};
     }
-    const auto name = item.find("klipper_name");
-    if (name == item.end() || !name->is_string()) {
-        return {};
-    }
-    return json_util::as_string(*name);
+    return json_util::read_field<std::string>(item, "klipper_name").value_or(std::string());
 }
 } // namespace
 
@@ -336,10 +337,11 @@ void SensorManager::apply_settings_locked(const nlohmann::json& saved) {
                 entry->role =
                     role->is_string() ? role_from_config_name(json_util::as_string(*role)) : 0;
             }
-            if (const auto enabled = item.find("enabled");
-                enabled != item.end() && enabled->is_boolean()) {
-                entry->enabled = json_util::as_bool(*enabled, entry->enabled);
+            if (const auto enabled = json_util::read_field<bool>(item, "enabled")) {
+                entry->enabled = *enabled;
             }
+            entry->role_user_set =
+                json_util::read_field<bool>(item, wizard::kSensorRoleUserSet).value_or(false);
             read_entry_extra(*entry, item);
         }
     }
@@ -466,10 +468,12 @@ void SensorManager::set_role(std::string_view klipper_name, uint8_t role) {
             for (auto& other : entries_) {
                 if (other.role == role && other.klipper_name != klipper_name) {
                     other.role = 0;
+                    other.role_user_set = true;
                 }
             }
         }
         entry->role = role;
+        entry->role_user_set = true;
         spdlog::info("[{}] Set role for {} to {}", options_.name, entry->display_name,
                      role_config_name(role));
     }

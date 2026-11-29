@@ -45,8 +45,8 @@ void f() {
     snprintf(b, sizeof b, "%d", 1);
 }
 CPP
-    mkdir -p "$ROOT/src/system"
-    printf 'void g() { printf("usage\\n"); }\n' > "$ROOT/src/system/cli_args.cpp"
+    mkdir -p "$ROOT/src/application"
+    printf 'void g() { printf("usage\\n"); }\n' > "$ROOT/src/application/cli_args.cpp"
     run_gate spdlog_only qc_spdlog_only
     [ "$status" -eq 0 ]
 }

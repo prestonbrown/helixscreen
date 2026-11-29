@@ -31,6 +31,7 @@
 #include "lane_translation.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
+#include "preflight_validator.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
 #include "test_helpers/ad5x_ifs_test_access.h"
@@ -1164,6 +1165,92 @@ TEST_CASE_METHOD(RegisteredAd5xIfs,
     REQUIRE_FALSE(backend.get_slot_info(3).is_present()); // lane 4 does not flash loaded
     REQUIRE(backend.get_slot_info(3).status == SlotStatus::EMPTY);
     REQUIRE(backend.get_slot_info(2).is_present());
+}
+
+namespace {
+
+/// One GET_ZCOLOR frame: Chan @p chan with @p ports, slots 1 and 2 filled in.
+void apply_seat_frame(AmsBackendAd5xIfs& backend, int chan, std::vector<bool> ports) {
+    AmsBackendAd5xIfs::ZColorSilentResult r;
+    r.saw_valid_response = true;
+    r.ifs_active = true;
+    r.ifs_chan = chan;
+    r.ifs_ports = std::move(ports);
+    r.slots[0] = AmsBackendAd5xIfs::ZColorSlot{"PLA", "111111"};
+    r.slots[1] = AmsBackendAd5xIfs::ZColorSlot{"PETG", "222222"};
+    Ad5xIfsTestAccess::apply_zcolor_result(backend, r);
+}
+
+} // namespace
+
+// The tail of a spool has cleared the lane's port sensor but still sits in the
+// toolhead. The lane is already seated (FFMInfo.channel and Chan both name it) and
+// the head switch reads filament, so it prints: it stays seated and LOADED, and
+// the pre-print check passes it.
+TEST_CASE_METHOD(RegisteredAd5xIfs,
+                 "AD5X IFS seated lane with filament at the head stays loaded when its port "
+                 "reads empty",
+                 "[ams][ad5x_ifs][insert_presence]") {
+    Ad5xIfsTestAccess::set_head_filament(backend, true);
+    Ad5xIfsTestAccess::set_head_switch(backend, true, true);
+    Ad5xIfsTestAccess::set_ffm_channel(backend, 2);
+    apply_seat_frame(backend, 2, {true, true, true, true});
+    REQUIRE(Ad5xIfsTestAccess::seated_chan(backend) == 2);
+
+    apply_seat_frame(backend, 2, {true, false, true, true}); // lane 2's port is past the tail
+
+    CHECK(Ad5xIfsTestAccess::seated_chan(backend) == 2);
+    CHECK(backend.get_current_slot() == 1);
+    CHECK(backend.get_slot_info(1).status == SlotStatus::LOADED);
+
+    const std::vector<helix::GcodeToolInfo> tools = {{1, 0x222222, "PETG"}};
+    helix::ToolMapping m;
+    m.tool_index = 1;
+    m.mapped_slot = 1;
+    m.mapped_backend = 0;
+    const auto result = helix::PreflightValidator::validate(
+        tools, AmsState::instance().collect_available_slots(), {m},
+        helix::FirmwareRouting::identity(), /*bypass_active=*/false, /*material_needed=*/false);
+    REQUIRE(result.checks.size() == 1);
+    CHECK(result.checks[0].severity == helix::ToolCheck::Severity::Ok);
+}
+
+// FFMInfo.channel stays on lane 1 until the next JSON poll. Lane 2 is seated; the
+// user cold-ejects lane 1, so Chan=1 with port 1 empty while the head switch still
+// reads lane 2's filament. Chan and FFM agree on an empty lane, but it was never
+// seated, so lane 2 keeps the seat (#1065).
+TEST_CASE_METHOD(RegisteredAd5xIfs,
+                 "AD5X IFS a cold-ejected lane named by the sticky channel does not take the seat",
+                 "[ams][ad5x_ifs][insert_presence][1065]") {
+    Ad5xIfsTestAccess::set_head_filament(backend, true);
+    Ad5xIfsTestAccess::set_head_switch(backend, true, true);
+    Ad5xIfsTestAccess::set_ffm_channel(backend, 2);
+    apply_seat_frame(backend, 2, {true, true, true, true});
+    REQUIRE(Ad5xIfsTestAccess::seated_chan(backend) == 2);
+
+    Ad5xIfsTestAccess::set_ffm_channel(backend, 1); // sticky until the poll
+    apply_seat_frame(backend, 1, {false, true, true, true});
+
+    CHECK(Ad5xIfsTestAccess::seated_chan(backend) == 2);
+    CHECK(backend.get_slot_info(0).status == SlotStatus::EMPTY);
+}
+
+// After a power cycle no lane is seated yet, but the remembered lane is. Its tail
+// frame (port empty, head switch reading filament, Chan and FFMInfo.channel agreeing)
+// seats it and keeps it loaded.
+TEST_CASE_METHOD(RegisteredAd5xIfs,
+                 "AD5X IFS a remembered lane with filament at the head is seated on its tail frame",
+                 "[ams][ad5x_ifs][insert_presence]") {
+    Ad5xIfsTestAccess::set_head_filament(backend, true);
+    Ad5xIfsTestAccess::set_head_switch(backend, true, true);
+    Ad5xIfsTestAccess::set_ffm_channel(backend, 2);
+    Ad5xIfsTestAccess::set_persisted_seated_slot(backend, 1);
+    REQUIRE(Ad5xIfsTestAccess::seated_chan(backend) == 0);
+
+    apply_seat_frame(backend, 2, {true, false, true, true});
+
+    CHECK(Ad5xIfsTestAccess::seated_chan(backend) == 2);
+    CHECK(backend.get_slot_info(1).status == SlotStatus::LOADED);
 }
 
 // #1071: AD5X must match the AFC / Happy Hare backends, which never clear the

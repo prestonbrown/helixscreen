@@ -309,7 +309,9 @@ Interactive panel for dialing in your Z-offset when not printing. The [Z Offset 
 3. Tap **Start** — the printer homes and begins the calibration sequence
 4. Use the **+/−** adjustment buttons to lower the nozzle (paper test: adjust until paper drags slightly)
 5. Tap **Accept** when satisfied, or **Abort** to cancel
-6. The offset is saved to your Klipper config automatically. On printers whose firmware keeps the Z-offset itself (FlashForge with ZMOD, for example) HelixScreen applies it and the firmware stores it. On the Snapmaker U1 nothing stores it: the firmware re-applies each head's own stored offset whenever that head is picked up, so the result lasts only until the next tool change. With **Save Z-Offset Buttons** off in [Settings > Motion](motion.md#motion-settings), HelixScreen does not save the result: Klipper holds it until the next config save, and the completion screen says so
+6. On a printer with a probe or Z endstop, a result page follows. See [The result page](#the-result-page) below: nothing is saved until you choose **Save to Config**
+
+On printers whose firmware keeps the Z-offset itself (FlashForge with ZMOD, for example) there is no result page: HelixScreen applies the offset and the firmware stores it. On the Snapmaker U1 nothing stores it: the firmware re-applies each head's own stored offset whenever that head is picked up, so the result lasts only until the next tool change. With **Save Z-Offset Buttons** off in [Settings > Motion](motion.md#motion-settings), HelixScreen sends nothing to save: Klipper holds the offset until the next config save, and the completion screen says so.
 
 HelixScreen picks the right calibration command for your setup (`PROBE_CALIBRATE`, `Z_ENDSTOP_CALIBRATE`, or `SET_GCODE_OFFSET`) based on your printer's detected probe configuration.
 
@@ -376,10 +378,24 @@ Reforge derives each head's offsets from its measurements, so HelixScreen doesn'
 On a Creator 5 Pro running Z-Mod, the printer runs its own tool offset calibration, and the Tool Offsets screen above does not open. Instead:
 
 1. Navigate to **Advanced > Calibration > Tool offsets**, or tap **Tool Offsets** on the Controls panel.
-2. The printer shows its own dialog, **CALIBRATE EXTRUDERS**, asking you to remove the build plate first.
-3. Remove the build plate, then tap **OK** to start, or **Cancel** to back out.
+2. HelixScreen asks **Calibrate which tools?** with every tool ticked. Untick any tool you want to leave as it is, then tap **Calibrate**.
+3. The printer shows its own dialog, **CALIBRATE EXTRUDERS**, asking you to remove the build plate first. It lists each tool as `T0=1` (measured) or `T0=0` (skipped), counting from `T0`, so `T0` is Tool 1 and `T3` is Tool 4.
+4. Remove the build plate, then tap **OK** to start, or **Cancel** to back out.
 
-The printer measures all four heads and keeps the results itself. HelixScreen does not show per-tool progress or results for this run; follow it on the printer and in the console. The entry appears only when Z-Mod's `CALIBRATE_EXTRUDERS` macro is present, and it is refused while a print is running.
+The printer measures the chosen tools and keeps the results itself; a tool left out keeps its previous offsets. HelixScreen shows each step of the run as a notification but does not show the measured offsets; the printer's console has them. The entry appears only when Z-Mod's `CALIBRATE_EXTRUDERS` macro is present, and it is refused while a print is running.
+
+### VRTX
+
+> Added in 1.2.
+
+On a printer running [VRTX](https://github.com/Slimohan/VRTX) (a tool changer whose config provides the `VRTX_CALIBRATE` macro), the **Tool offsets** tile and the Controls panel button open the Tool Offsets screen above and run `VRTX_CALIBRATE`, which measures every tool.
+
+- **Home the printer first.** VRTX needs X, Y and Z homed and no print running. HelixScreen checks both before it asks you to confirm: it tells you to home the printer, or that tool offsets cannot be calibrated during a print.
+- **VRTX saves the results itself.** When the run finishes, the status line reads **Calibration complete - the printer saved the offsets**. There is nothing left to save, so unlike other tool changers HelixScreen does not ask you to **Save offsets** or restart Klipper.
+- **A refused run fails and saves nothing.** When VRTX declines to run, it says why in the console and does nothing. HelixScreen shows **Calibration failed** with VRTX's own reason, and no offsets change.
+- **Tools mount through `T0`, `T1` and so on.** When you pick up a tool from HelixScreen (the **Mount** button, a tap on a lane), it sends VRTX's own `T<n>` command for that tool instead of selecting the tool directly, so VRTX's offsets, standby handling and its guard after a failed change all apply. Unmounting still uses `UNSELECT_TOOL`.
+
+<!-- TODO: screenshot of Tool Offsets after a VRTX run -->
 
 ---
 
@@ -590,26 +606,42 @@ Leaving the screen while it is still heating stops the run. Once measuring has s
 
 ## Pressure Advance Tuning (test tower)
 
-> Added in 1.1.
+> Added in 1.1. Rebuilt around the tower picture in 1.2.
 
 Works on any Klipper printer. HelixScreen prints a small test tower, raises pressure advance as the tower grows, and lets you take over while you watch the corners. You pick the height that looked best, and that value is applied.
 
+A picture of the tower stays on the left of every stage, so you always see where you are in the print:
+
+| Stage | What the tower shows |
+|-------|----------------------|
+| Setup | The plan: the tower dimmed, divided into bands, each labeled with the pressure advance it will print at |
+| Starting | An outline only, because nothing has printed. The printer homes and heats, and the right side shows its temperatures |
+| Printing | The tower fills in from the bottom as layers print, with the value at the nozzle beside the layer line |
+| Picking | The finished tower, with the bands you can pick |
+
 1. Open **Advanced > Calibration > Pressure advance tuning**.
 
-   ![Pressure Advance Tuning: material presets, Direct drive or Bowden, the Start K and End K range, and Print Test Tower](../../images/user/calibration-pa-tuning.png)
-2. On a printer with more than one extruder (a tool changer or IDEX), pick which one to tune; filament lanes feeding one nozzle count as one. Tap the material preset that matches what's loaded; it sets the nozzle and bed temperature.
-3. Choose **Direct drive** or **Bowden**. That sets a sensible range (0 to 0.1 for direct drive, 0 to 1.0 for Bowden); adjust **Start K** and **End K** with **-** and **+** if you want a different range.
-4. Clear the plate, tap **Print Test Tower** and confirm. HelixScreen uploads a hollow tower 40 mm wide and about 31 mm tall (roughly 11 minutes plus heating) and starts it. It begins with your printer's own start macro (PRINT_START or similar, with the bed and nozzle temperatures), so homing, leveling and purging happen the way they do for a sliced file, and ends with your end macro. A printer without a start macro just homes and heats.
-5. The tuner fills the screen while the tower prints: the pressure advance in effect, large, and the current layer and height. The value steps up every 3 mm. Under the value, a list shows each height range printed so far and the value it printed at, newest first.
-6. Watch the corners. Tap **-** or **+** at any time (pick the step size along the bottom): the automatic steps stop and your value stays until the print ends, so you can judge it.
-7. When the print finishes, or you tap **End Test**, you get a list of height ranges and the value that was in effect for each. Measure up from the plate, find the band with sharp corners (no bulge, no gap), tap it and tap **Apply**. **Keep current** keeps whatever value you ended on. **Discard** puts back the value you started with. The end of the tower's own G-code also puts the original value back, so a print stopped any other way never leaves a test value behind.
+   ![Pressure Advance Tuning: material presets, Direct drive or Bowden, the Start K and End K range, and Print Tower](../../images/user/calibration-pa-tuning.png)
+   <!-- TODO: new screenshot of the setup stage with the planned tower on the left -->
+2. On a printer with more than one extruder (a tool changer or IDEX), pick which one to tune; filament lanes feeding one nozzle count as one. Tap the material preset that matches what's loaded; it sets the nozzle and bed temperature, shown beside the **Material** heading.
+3. Choose **Direct drive** or **Bowden**. That sets a sensible range (0 to 0.1 for direct drive, 0 to 1.0 for Bowden); adjust **Start K** and **End K** with **-** and **+** if you want a different range. A line under the choices says how many bands the tower has, how far apart their values are, and the size of the tower, a 40 mm square about 31 mm tall. It also says whether the tower starts with your printer's own start macro (PRINT_START or similar, with the bed and nozzle temperatures, so homing, leveling and purging happen the way they do for a sliced file) or homes and heats on its own because no start macro was found. The footer says how long the print runs without you.
+4. Clear the plate, tap **Print Tower** and confirm **Print the test tower?**. If the toolhead has no filament, HelixScreen refuses first and offers the Filament panel. HelixScreen uploads the tower and starts it. It ends with your end macro.
+5. While the printer homes and heats, the tower shows its outline, the status reads **Heating and homing**, and the temperatures and progress of the start sit beside it. No pressure advance is sent until the first layer starts.
+6. When layers print, the tower fills in. The status line reads **Layer 12 of 155 · 2.40 mm**, and a pill reads **Ramp: band 3 of 10**. The pressure advance in effect is large, with a line under it such as **Next 0.0400 in 1.5 mm**. The value steps up every 3 mm. Print progress and time left sit under it.
+7. Watch the corners. Tap **-** or **+** at any time (pick the step size under **Step**: 0.001, 0.005, 0.01 or 0.05). The automatic steps stop, the pill turns to **Manual: the ramp has stopped at your value**, the number changes color, and your value holds to the top of the tower. Each tap sets a new value from the current layer up, so you can judge it.
+8. When the print finishes, or you tap **End Test** (and confirm **End the test print?**), the tower gets a short flourish: a light wash over it that fades, with a bright line across its top. A test ended early leaves you the bands that printed so far.
+9. Pick a height. Measure up from the plate to find where the corners are sharpest (no bulge, no gap). Then either **tap** the tower at that height or **press and drag** along it. A drag keeps picking as your finger moves, and it stays on the face where the press started, so a vertical drag that drifts sideways keeps its place. The right side shows the picked band, its height range and its pressure advance next to the value the printer had **Before the test**. Reference pictures show what sharp, too little and too much look like (they are left out on the smallest screens).
+10. Tap **Use <value>** to apply it. **Keep <value>** keeps the value the test ended on instead, without picking a band. **Discard** (top right) puts back the value you started with. A tower that is stopped any other way never leaves a test value behind: the end of the tower's own G-code puts the original value back.
 
-The values in the list are what the printer reported while each band printed, so if you changed the value from the console or a macro during the test, the list shows that too.
+The values come from what the printer reported while each band printed, so if you changed the value from the console or a macro during the test, the bands show that too.
 
-**After you apply:**
+**The result screen** shows the value you chose, with the value from before. A warning card reminds you to clear pressure advance in your slicer's filament profile, because a slicer that sets it overwrites this value at every print. The buttons are:
 
-- The value is active right away, but Klipper forgets it at the next restart. Keep it with **Save to Config**, **Save for <material>** (below), or by entering it as **Pressure advance** in your slicer's filament profile.
-- If Spoolman is connected and a spool is active, **Save to Spool** stores it on that spool's filament. See [Pressure advance per filament](filament-tracking.md#pressure-advance-per-filament).
+- **Save to Config** writes **Pressure advance** into the extruder's section of `printer.cfg` (with a backup) and restarts Klipper.
+- **Save for <material>** stores it for that material only (see below).
+- **Save to Spool** appears when Spoolman is connected and a spool is active. It stores the value on that spool's filament. See [Pressure advance per filament](filament-tracking.md#pressure-advance-per-filament).
+- **Keep for Now** leaves the value live until Klipper restarts. Klipper forgets an applied value at the next restart unless you save it or enter it as **Pressure advance** in your slicer's filament profile.
+- **Discard** puts back the value you started with.
 
 You can leave the tuner during the print; the steps keep going. Open it again from **Tuner** in the print's **Tune** overlay.
 
@@ -629,22 +661,31 @@ Saving for a material turns the feature on. To turn it off, switch off **Pressur
 
 ### Nonlinear pressure advance (Kalico)
 
-Kalico's `bleeding-edge-v2` branch can run a nonlinear pressure advance model instead of a single K: the advance rises steeply at slow speeds and settles into a linear slope at fast ones. When your printer runs that firmware, the tuner's setup shows **Linear K** and **Nonlinear**. Other firmware, including Kalico's main branch and mainline Klipper, shows neither.
+Kalico builds with the nonlinear model can run a nonlinear pressure advance model instead of a single K: the advance rises steeply at slow speeds and settles into a linear slope at fast ones. When your printer runs that firmware, the tuner's setup shows **Linear K** and **Nonlinear**. Other firmware, including Kalico's main branch and mainline Klipper, shows neither. On a printer already running the nonlinear model, the classic tower is refused: it would overwrite part of the model, so the setup points you to the Nonlinear tuner.
 
-Choose **Nonlinear** and tap **Start Guided Tuning**. HelixScreen follows Kalico's own procedure, using the firmware's test tower, which prints slow and fast segments on every layer:
+Choose **Nonlinear** and tap **Start Tuning**. HelixScreen follows Kalico's own procedure, using the firmware's test tower, which prints slow and fast segments on every layer. The setup shows a card for each tower, with a small picture, what you will judge on it and how long it prints. The towers print at your printer's `max_accel`, so the setup reminds you to set it to the highest acceleration you print with. If the printer's config has no `[pa_test]` section, the firmware has no test tower yet: **Add Tower to Config** adds one and restarts Klipper first (you confirm **Add the test tower to the config?**).
 
-- **Direct drive, three towers:** the nonlinear offset (judge the left side), then the linear advance (the left and front sides should look best at the same height), then the time offset (the front side; light it from the side, the differences are small).
+- **Direct drive, three towers:** the nonlinear offset (judge the left side), then the linear advance (the left and front sides should converge at the same height), then the time offset (the front side; light it from the far left or right, the differences are very small).
 - **Bowden, four towers:** the linear advance first, then the offset, the time offset, and the offset again.
 
-After each tower, set the height where the side you are judging looks best, measured up from the plate. On a pass that compares the two sides, also say whether the left side looked best **lower**, at the **same height**, or **higher** than the front; when they differ, HelixScreen adjusts the other value by 10% and prints that pass again.
+A row of segments above the tower shows which pass you are on and the value each finished pass found. If you leave partway, the tuner offers to **Continue the earlier tuning?** next time: passes already judged are kept.
 
-The tuner switches the extruder to the nonlinear model for the session; nothing is written to `printer.cfg` until the end, where you choose:
+While a tower prints, the tower on the left fills in and the screen shows **Pass 2 of 3**, the layer, the value at the nozzle and the time left. **Stop Tower** ends it early, and you judge what has printed so far (a tower needs at least two layers to judge). You do not need to stay while it prints.
+
+**Judging a tower.** Light the tower from the side. Then set the height where the side you are judging looks best, measured up from the plate: tap or drag on the tower to put the height under your finger, or use the **-5**, **-0.5**, **+0.5** and **+5** buttons. The value at that height is shown beside it. Reference pictures show what to look for, and the screen says which side to look at and how the light should fall.
+
+**The pass with two heights: left and front.** Linear advance and the offset interact, so this pass has you set **two** heights, one for the **Left side** and one for the **Front**, and the screen shows the tower with both faces. If the left side is clean all the way up, its best height is 0.
+
+- If the two heights are within 1 mm of each other, they agree: **Use** takes their average.
+- If they are further apart, the other value of the pair is a little off. The screen says which side was lower and by how much, and the button changes to **Correct and Reprint**. HelixScreen moves the other value by about 10% and prints that tower again. This is why a pass can print more than once.
+- After four reprints without the sides agreeing, HelixScreen stops correcting and takes the middle of your last two heights.
+
+The tuner switches the extruder to the nonlinear model for the session; nothing is written to `printer.cfg` until the end, where the result screen lists each tuned value with what it was, and you choose:
 
 - **Save to Config** writes the values to the extruder's section of `printer.cfg` (with a backup), comments out `pressure_advance`, and restarts Klipper.
+- **Save for <material>** stores them for that material only (above).
 - **Keep for Now** keeps them until the next restart.
 - **Discard** puts back the model and values the extruder had before.
-
-If the printer's config has no `[pa_test]` section, the firmware has no test tower yet: **Add Tower to Config** adds one and restarts Klipper first.
 
 While a nonlinear model runs, the print's **Tune** overlay labels its value **Lin. adv.**: the steps there change the linear advance. A value saved to a spool is a classic K, so it is not applied to an extruder running the nonlinear model.
 
@@ -673,9 +714,9 @@ Calibrate temperature controllers for stable heating. HelixScreen supports two c
 - **Stop** ends the run early. It is an emergency stop followed by a firmware restart, because the heater test cannot be paused partway through, so use it only when something is wrong
 - A **20-minute timeout** acts as a safety net for stuck calibrations (slow-cooling beds can legitimately take longer than 15 minutes, so the limit sits above that)
 
-**When complete:**
-- View new PID values (Kp, Ki, Kd) with **old-to-new deltas** so you can see what changed
-- Tap **Save Config** to persist the new values to your Klipper configuration
+**When complete:** the [result page](#the-result-page) shows each value with its old value beside the new one (**Response (Kp)**, **Correction (Ki)**, **Damping (Kd)**). Nothing is saved until you choose **Save to Config**.
+
+If the run also switched the heater from PID to MPC or back, there is no choice to make: the printer's config already names the new control, which has no tuning until the result is saved, so HelixScreen saves it at once and restarts Klipper.
 
 **On Kalico**, PID calibration repeats heating cycles until the last ones agree closely enough, instead of Klipper's fixed five, so it can take longer, especially on the bed. HelixScreen asks for a looser fit on the bed (0.15) than on the nozzle (0.02, Kalico's own default).
 
@@ -695,9 +736,38 @@ If you are running Kalico firmware, a **Method** selector appears with MPC and P
 
 **First-time MPC switch:** If your heater is currently configured for PID, HelixScreen will automatically update your Klipper configuration to MPC mode and restart Klipper before beginning calibration. A progress screen shows "Updating Configuration..." during this step.
 
-**When complete:**
-- View MPC model parameters: Heat Capacity, Sensor Response, Ambient Transfer, and Fan Transfer (nozzle only)
-- Results are automatically saved to your Klipper configuration
+**When complete:** the [result page](#the-result-page) lists the model's Heat Capacity, Sensor Response, Ambient Transfer and Fan Transfer (nozzle only). They are new values with nothing to compare against, so the Before column is blank. Nothing is saved until you choose **Save to Config**.
+
+---
+
+## The Result Page
+
+Heater calibration (PID and MPC) and the stand-alone Z offset calibration on a printer with a probe or Z endstop end on a result page instead of saving on their own. Nothing is saved until you choose.
+
+The page names what was measured (**Z offset found**, **Nozzle heater tuned**, **Bed heater tuned**) and lists each value in a table with three columns: **Value**, **Before** and **After**. Before is what the printer used until now; After is what the run measured. MPC results have no Before, so that column is blank. The smallest screens show only the table and the buttons.
+
+Under the table, two lines say what each choice does:
+
+- **Keep for Now** keeps the result in use (or, for a result that is not live until Klipper restarts, holds it) until the next restart. **In use now. A restart forgets it unless you save it.** or **Not in use yet. Klipper holds it until a save or a restart.**
+- **Save to Config** writes it to `printer.cfg`. The line says whether it restarts Klipper: **Save to Config keeps Klipper running. Discard restarts it.** or **Save to Config and Discard both restart Klipper.**
+- **Discard** throws the result away. When something is waiting to be saved, that is a Klipper restart, since a restart is what drops it.
+
+If other calibration results were already waiting to be saved when this run finished, the page lists them (**Also waiting to be saved: ...**) because **Save to Config** and **Discard** apply to everything waiting, not only this run. When nothing is waiting, the page says so and **Save to Config** is hidden.
+
+**Save to Config** and **Discard** are refused while the printer is printing, since both can restart Klipper. **Keep for Now** still works. If Klipper restarts while the page is open, the staged result is gone: the screen says so and you run the calibration again.
+
+A heater that was switched between PID and MPC as part of the run skips the choice: the printer's config already names the new control, which has no tuning until it is saved, so HelixScreen saves at once.
+
+---
+
+## Calibration Run Screens
+
+The calibration screens that move or heat the printer on their own (heater calibration, Z offset, tool offsets, belt tension, input shaper, motor ripple, screws tilt and the nozzle-offset and chute calibrations on printers that have them) share a few behaviors:
+
+- **The emergency stop button is shown** for as long as the printer is moving or heating on its own, including a start that only waits for the machine to answer. It disappears when the step finishes, fails or is canceled.
+- **The screen stays awake** while your hands are on the printer, such as the paper test of the Z offset, a belt adjustment, or a nozzle-cleaning prompt, so the screensaver or dimming does not hide the instructions. Screens that run unattended do not hold it.
+- **The intro tells you the time.** A screen that runs by itself says **Runs on its own, about N min** (a tower print says **Prints on its own, about N min**). A part that needs you says **Needs you, about N min** with what you will do.
+- **Long times read in hours.** Past one hour, times read as **1 h 30 min**, or **2 h** on the hour, instead of a large number of minutes.
 
 ---
 

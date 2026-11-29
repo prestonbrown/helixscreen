@@ -358,7 +358,7 @@ overlay id for fan-out kinds). A lost response makes the client resend a batch, 
 worker stores the resend as a second row; queries remove it (below) rather than the
 ingest path trying to.
 
-Client delivery (`src/system/telemetry_manager.cpp#fire_periodic_snapshot`, `#on_auto_send_tick` and `#enqueue_event`):
+Client delivery (`src/diagnostics/telemetry_manager.cpp#fire_periodic_snapshot`, `#on_auto_send_tick` and `#enqueue_event`):
 
 - Each periodic snapshot (`kSnapshotIntervalMs`, 4h) saves the event queue and the
   unsent accumulator together.
@@ -478,6 +478,10 @@ Content-Type: application/json
 - Batch of 1-20 events per request
 - Validation checks only `schema_version` (number), `event`, `device_id` and `timestamp`;
   the rest of the envelope is not enforced, so older clients keep ingesting
+- A client field the table has no column for is ignored, not rejected: the point is built from
+  the declared columns only, and the raw batch in R2 keeps it. So a worker deploys before or
+  after a client that starts sending new fields; deployed after, it holds that gap's events
+  in R2 only, and the field's column reads absent for them
 - Rate limited: 10 requests/min per IP
 - Dual-writes to R2 (permanent) + Analytics Engine (90-day)
 - Per-device flood cap: a device may add at most `ERROR_EVENTS_PER_DEVICE_PER_DAY` (100,
@@ -713,7 +717,7 @@ If `HELIX_ANALYTICS_READ_TOKEN` needs to be recreated:
 
 ### Envelope
 
-Every event is built through `src/system/telemetry_manager.cpp#stamp_envelope`,
+Every event is built through `src/diagnostics/telemetry_manager.cpp#stamp_envelope`,
 so these fields are on all of them and builders never set them by hand:
 
 | Field | Meaning |
@@ -737,7 +741,7 @@ those explicitly, so the stamped `app_version` never overwrites the update's tar
 | `crash` | App crash | signal_name, version, platform, board, uptime, backtrace_depth |
 | `update_failed` | Update attempt failed | reason, version, from_version, platform, http_code |
 | `update_success` | Update completed | version, from_version, platform |
-| `memory_snapshot` | Periodic memory check | trigger, uptime_sec, rss_kb, vm_size_kb, vm_peak_kb, vm_hwm_kb, private_dirty_kb, private_clean_kb, shared_clean_kb, pss_kb, system_total_mb, system_available_mb |
+| `memory_snapshot` | Periodic memory check | trigger, uptime_sec, rss_kb, vm_size_kb, vm_peak_kb, vm_hwm_kb, private_dirty_kb, private_clean_kb, shared_clean_kb, pss_kb, system_total_mb, system_available_mb, print_state, malloc_arena_kb, malloc_uordblks_kb, malloc_fordblks_kb, malloc_hblks, malloc_hblkhd_kb |
 | `memory_warning` | Memory threshold breach | level, reason, rss_kb, vm_size_kb, vm_hwm_kb, vm_swap_kb, system_total_mb, system_available_mb, growth_5min_kb, private_dirty_kb, pss_kb; top_processes[] (name, rss_mb) at warning and critical |
 | `hardware_profile` | Hardware/feature inventory | printer.*, mcus.*, extruders.*, fans.*, steppers.*, leds.*, sensors.*, probe.*, capabilities.*, ams.*, tools.*, macros.*, printer_objects[] |
 | `settings_snapshot` | User configuration | theme, theme_name, brightness_pct, screensaver_timeout_sec, screen_blank_timeout_sec, screensaver_type, locale, sound_enabled, auto_update_channel, animations_enabled, time_format, home_widgets[], spoolman_configured, theme_changed, multi_printer |
@@ -750,7 +754,7 @@ those explicitly, so the stamped `app_version` never overwrites the update's tar
 | `settings_changes` | Batched setting diffs | changes[]: setting, old_value, new_value |
 | `async_lifetime_skips` | Deferred async work skipped at shutdown | skips[], window stats |
 
-A `main_loop_hang`'s three doubles in Analytics Engine are stored as the value **plus one**, so that 0 means absent: the writer stores a missing double as 0, and Home is panel 0. `double9` is `active_panel + 1` (0 for every other error, and for a hang before any panel was shown, which the client sends as -1), `double10` is `mem_available_mb + 1`, `double11` is `major_faults + 1`. A query keeps the rows where the column is above 0 and subtracts one. R2 keeps the raw values. `main_state` and `main_wchan` (`blob18`, `blob19`) are the main thread's scheduler state and wait channel during the stall; a build that sends neither leaves both empty.
+A `main_loop_hang`'s three doubles in Analytics Engine are stored as the value **plus one**, so that 0 means absent: the writer stores a missing double as 0, and Home is panel 0. `double9` is `active_panel + 1` (0 for every other error, and for a hang before any panel was shown, which the client sends as -1), `double10` is `mem_available_mb + 1`, `double11` is `major_faults + 1`. A query keeps the rows where the column is above 0 and subtracts one. R2 keeps the raw values. `main_state` and `main_wchan` (`blob18`, `blob19`) are the main thread's scheduler state and wait channel during the stall; a build that sends neither leaves both empty. `memory_snapshot.print_state` (`double7`) is stored as the value plus one for the same reason: 0 (standby) is a real `PrintJobState`, and a snapshot from a client too old to send the field, or taken before any print state arrived (-1), reads as absent. The mallinfo fields of a snapshot stay in R2 only.
 
 ### Event Trigger Summary
 
@@ -891,8 +895,8 @@ Fired when `MemoryMonitor` detects a threshold breach. Rate-limited to at most o
 }
 ```
 
-`reason` is free text with the measurements in it, so it never groups. `reason_code` is the stable id of the band that set the level (`rss_critical`, `rss_warning`, `available_critical`, `available_warning`, `growth`, `sustained_low_available`, `hysteresis`; `src/system/memory_monitor.cpp#memory_pressure_cause_code`). Analytics Engine stores the code in `blob5` (`reason`) instead of the text: the worker uses the client's `reason_code`, or, when it is absent or not one of those seven, derives the same code from the text (`memoryReasonCode` in the worker's `schema.ts`; unknown wording becomes a slug of its words with the numbers dropped). `blob5` holds a reason code in rows written from 2026-11-23 on; older rows hold the client's text.
+`reason` is free text with the measurements in it, so it never groups. `reason_code` is the stable id of the band that set the level (`rss_critical`, `rss_warning`, `available_critical`, `available_warning`, `growth`, `sustained_low_available`, `hysteresis`; `src/diagnostics/memory_monitor.cpp#memory_pressure_cause_code`). Analytics Engine stores the code in `blob5` (`reason`) instead of the text: the worker uses the client's `reason_code`, or, when it is absent or not one of those seven, derives the same code from the text (`memoryReasonCode` in the worker's `schema.ts`; unknown wording becomes a slug of its words with the numbers dropped). `blob5` holds a reason code in rows written from 2026-11-23 on; older rows hold the client's text.
 
-`top_processes` is present at `warning` and `critical` only: each process named by `telemetry_process_name()` and its RSS. A comm is free text chosen by whoever built the binary, so it is sent only when it names a program on the fixed list in `kKnownPrograms` (`src/system/memory_utils.cpp#telemetry_process_name`) (HelixScreen, the Klipper stack, camera streamers, stock vendor UIs, the daemons of printer-host images), matched on the first 15 characters as the kernel keeps them; any other process is `other`. An interpreter (python, python3, python3.11, node, bash, sh, dash, ash) has its arguments after argv[0] matched against a second fixed list (`klipper`, `moonraker`, `obico`, `klipperscreen`, `crowsnest`, `octoapp`, `spoolman`), and keeps its interpreter name when none matches. Arguments and paths are never sent. Analytics Engine stores it as `blob13` (`name:MB` joined by commas) and the largest RSS as `double9`.
+`top_processes` is present at `warning` and `critical` only: each process named by `telemetry_process_name()` and its RSS. A comm is free text chosen by whoever built the binary, so it is sent only when it names a program on the fixed list in `kKnownPrograms` (`src/diagnostics/memory_utils.cpp#telemetry_process_name`) (HelixScreen, the Klipper stack, camera streamers, stock vendor UIs, the daemons of printer-host images), matched on the first 15 characters as the kernel keeps them; any other process is `other`. An interpreter (python, python3, python3.11, node, bash, sh, dash, ash) has its arguments after argv[0] matched against a second fixed list (`klipper`, `moonraker`, `obico`, `klipperscreen`, `crowsnest`, `octoapp`, `spoolman`), and keeps its interpreter name when none matches. Arguments and paths are never sent. Analytics Engine stores it as `blob13` (`name:MB` joined by commas) and the largest RSS as `double9`.
 
 **Implementation:** `MemoryMonitor` (background thread, 5s sampling) → `WarningCallback` → `TelemetryManager::record_memory_warning()`. Growth tracking uses a circular buffer of 10 RSS samples at 30s intervals (5-minute window).

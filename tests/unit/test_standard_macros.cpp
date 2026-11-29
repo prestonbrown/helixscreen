@@ -2,8 +2,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../helix_test_fixture.h"
+#include "../lvgl_test_fixture.h"
 #include "config.h"
+#include "moonraker_api.h"
+#include "moonraker_client_mock.h"
 #include "printer_discovery.h"
+#include "printer_state.h"
 #include "standard_macros.h"
 #include "wizard_config_paths.h"
 
@@ -476,6 +480,7 @@ TEST_CASE("StandardMacros - all() returns all slots", "[standard_macros]") {
     REQUIRE(all_slots[9].slot == StandardMacroSlot::CleanNozzle);
     REQUIRE(all_slots[10].slot == StandardMacroSlot::HeatSoak);
     REQUIRE(all_slots[11].slot == StandardMacroSlot::ParkToolhead);
+    REQUIRE(all_slots[12].slot == StandardMacroSlot::NozzleOffsetCal);
 
     // This test exists to make an enum insertion LOUD. It is safe to renumber
     // here only because persistence keys on slot_name, never the index:
@@ -616,6 +621,83 @@ TEST_CASE_METHOD(HelixTestFixture, "ParkToolhead user override round-trips throu
     macros.set_macro(StandardMacroSlot::Purge, "PURGE");
     REQUIRE(helix::Config::get_instance()->get<std::string>("/standard_macros/park_toolhead", "") ==
             "MY_PARK");
+}
+
+TEST_CASE_METHOD(HelixTestFixture, "NozzleOffsetCal stays empty until the user assigns a macro",
+                 "[standard_macros][nozzle_offset_cal]") {
+    auto& macros = StandardMacros::instance();
+    helix::Config::get_instance()->set<std::string>("/standard_macros/nozzle_offset_cal", "");
+
+    macros.reset();
+    helix::PrinterDiscovery hw;
+    // The printer defines the macros an MHC user would pick; none is picked for them.
+    json objects = {"extruder", "gcode_macro CALIBRATE_XYZ_EDDY", "gcode_macro CALIBRATE_Z_EDDY",
+                    "gcode_macro CALIBRATE_NOZZLE_OFFSET"};
+    hw.parse_objects(objects);
+    macros.init(hw);
+
+    const auto& slot = macros.get(StandardMacroSlot::NozzleOffsetCal);
+    CHECK(slot.is_empty());
+    CHECK(slot.get_macro().empty());
+    CHECK(slot.get_source() == MacroSource::NONE);
+    CHECK(StandardMacros::slot_from_name("nozzle_offset_cal") ==
+          StandardMacroSlot::NozzleOffsetCal);
+}
+
+TEST_CASE_METHOD(HelixTestFixture, "NozzleOffsetCal assignment persists and survives other saves",
+                 "[standard_macros][nozzle_offset_cal]") {
+    auto& macros = StandardMacros::instance();
+    helix::Config::get_instance()->set<std::string>("/standard_macros/nozzle_offset_cal", "");
+    macros.reset();
+    helix::PrinterDiscovery hw;
+    json objects = {"extruder", "gcode_macro CALIBRATE_Z_EDDY"};
+    hw.parse_objects(objects);
+    macros.init(hw);
+
+    macros.set_macro(StandardMacroSlot::NozzleOffsetCal, "CALIBRATE_Z_EDDY");
+    CHECK(helix::Config::get_instance()->get<std::string>("/standard_macros/nozzle_offset_cal",
+                                                          "") == "CALIBRATE_Z_EDDY");
+
+    macros.set_macro(StandardMacroSlot::Purge, "PURGE");
+    CHECK(helix::Config::get_instance()->get<std::string>("/standard_macros/nozzle_offset_cal",
+                                                          "") == "CALIBRATE_Z_EDDY");
+
+    // A fresh load, as at the next start, finds the same assignment.
+    macros.load_from_config();
+    CHECK(macros.get(StandardMacroSlot::NozzleOffsetCal).get_macro() == "CALIBRATE_Z_EDDY");
+
+    macros.set_macro(StandardMacroSlot::NozzleOffsetCal, "");
+    macros.set_macro(StandardMacroSlot::Purge, "");
+    CHECK(macros.get(StandardMacroSlot::NozzleOffsetCal).is_empty());
+}
+
+TEST_CASE("NozzleOffsetCal sends exactly the assigned macro",
+          "[standard_macros][nozzle_offset_cal]") {
+    LVGLTestFixture fixture;
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::PrinterState state;
+    state.init_subjects(false);
+    MoonrakerAPI api(client, state);
+    auto& macros = StandardMacros::instance();
+
+    macros.reset();
+    helix::PrinterDiscovery hw;
+    json objects = {"extruder", "gcode_macro CALIBRATE_XYZ_EDDY", "gcode_macro CALIBRATE_Z_EDDY"};
+    hw.parse_objects(objects);
+    macros.init(hw);
+    client.clear_gcode_script_history();
+
+    SECTION("an empty slot sends nothing") {
+        macros.set_macro(StandardMacroSlot::NozzleOffsetCal, "");
+        CHECK_FALSE(macros.execute(StandardMacroSlot::NozzleOffsetCal, &api, nullptr, nullptr));
+        CHECK(client.gcode_script_history().empty());
+    }
+    SECTION("an assigned slot sends that macro and no other") {
+        macros.set_macro(StandardMacroSlot::NozzleOffsetCal, "CALIBRATE_XYZ_EDDY");
+        CHECK(macros.execute(StandardMacroSlot::NozzleOffsetCal, &api, nullptr, nullptr));
+        CHECK(client.gcode_script_history() == std::vector<std::string>{"CALIBRATE_XYZ_EDDY"});
+        macros.set_macro(StandardMacroSlot::NozzleOffsetCal, "");
+    }
 }
 
 // ============================================================================

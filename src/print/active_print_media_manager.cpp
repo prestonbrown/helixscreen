@@ -1108,19 +1108,15 @@ void ActivePrintMediaManager::register_moonraker_listeners() {
             std::string action;
             std::string item_path;
             std::string source_path;
-            const auto params_it = msg.find("params");
-            if (params_it != msg.end() && params_it->is_array() && !params_it->empty()) {
-                const json& p = (*params_it)[0];
-                if (p.is_object()) {
-                    action = json_util::safe_string(p, "action");
-                    auto* item_it = helix::json_util::find_object(p, "item");
-                    if (item_it != nullptr) {
-                        item_path = json_util::safe_string(*item_it, "path");
-                    }
-                    auto* src_it = helix::json_util::find_object(p, "source_item");
-                    if (src_it != nullptr) {
-                        source_path = json_util::safe_string(*src_it, "path");
-                    }
+            if (const json* p = json_util::notification_payload(msg)) {
+                action = json_util::safe_string(*p, "action");
+                auto* item_it = helix::json_util::find_object(*p, "item");
+                if (item_it != nullptr) {
+                    item_path = json_util::safe_string(*item_it, "path");
+                }
+                auto* src_it = helix::json_util::find_object(*p, "source_item");
+                if (src_it != nullptr) {
+                    source_path = json_util::safe_string(*src_it, "path");
                 }
             }
             token.defer("ActivePrintMediaManager::on_filelist_changed",

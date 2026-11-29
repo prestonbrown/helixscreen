@@ -2,6 +2,7 @@
 
 #include "shaper_csv_parser.h"
 
+#include "core/file_io.h"
 #include "core/text_io.h"
 
 #include <spdlog/spdlog.h>

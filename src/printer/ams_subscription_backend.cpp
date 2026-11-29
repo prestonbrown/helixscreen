@@ -4,6 +4,7 @@
 #include "ams_subscription_backend.h"
 
 #include "core/http_executor.h"
+#include "filament_op_dispatch.h"
 #include "json_utils.h"
 #include "lane_source_store.h"
 #include "lane_translation.h"
@@ -129,7 +130,32 @@ void AmsSubscriptionBackend::handle_status_update(const nlohmann::json& notifica
     }
     status_eventtime_ =
         params->size() > 1 && (*params)[1].is_number() ? (*params)[1].get<double>() : 0.0;
+    bool tags_changed = false;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        tags_changed = lane_tags_.apply((*params)[0]);
+        if (tags_changed) {
+            for (const auto& [source, tags] : lane_tags_.sources()) {
+                for (const auto& [lane, tag] : tags.lanes) {
+                    spdlog::debug("{} {}: lane {} tag {} uid '{}'", backend_log_tag(), source, lane,
+                                  tag.present ? "present" : "absent", tag.uid);
+                }
+            }
+        }
+    }
     handle_status((*params)[0]);
+    if (tags_changed) {
+        emit_event(EVENT_STATE_CHANGED);
+    }
+}
+
+std::optional<helix::lane_tags::LaneTag> AmsSubscriptionBackend::lane_tag(int slot_index) const {
+    const std::string lane = tag_lane_name(slot_index);
+    if (lane.empty()) {
+        return std::nullopt;
+    }
+    std::lock_guard<std::mutex> lock(mutex_);
+    return lane_tags_.lane(lane);
 }
 
 void AmsSubscriptionBackend::stop() {
@@ -933,6 +959,15 @@ AmsError AmsSubscriptionBackend::run_filament_op(FilamentOp op, int arg,
     case FilamentOp::Load:
         return do_load_filament(arg);
     case FilamentOp::Unload:
+        // The three sentinels name a target each backend resolves itself; any
+        // other index must name a slot, or a backend that unloads whatever is
+        // loaded would send its unload for a slot that does not exist.
+        if (arg != helix::ui::kActiveHeadSlot && arg != helix::ui::kExternalSpoolSlot &&
+            arg != kClearToolheadSlot) {
+            if (AmsError valid = validate_slot_index(arg); !valid.success()) {
+                return valid;
+            }
+        }
         return do_unload_filament(arg);
     case FilamentOp::SelectSlot:
         return do_select_slot(arg);
@@ -958,6 +993,25 @@ AmsError AmsSubscriptionBackend::select_slot(int slot_index) {
 
 AmsError AmsSubscriptionBackend::change_tool(int tool_number) {
     return run_filament_op(FilamentOp::ChangeTool, tool_number);
+}
+
+bool AmsSubscriptionBackend::operation_in_flight() const {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (system_info_.action != AmsAction::IDLE || system_info_.hidden_operation ||
+            filament_op_in_flight_) {
+            return true;
+        }
+    }
+    return tracked_run_active_.load();
+}
+
+AmsError AmsSubscriptionBackend::cancel() {
+    if (!operation_in_flight()) {
+        spdlog::info("{} Cancel with no operation in flight: nothing sent", backend_log_tag());
+        return AmsErrorHelper::success();
+    }
+    return do_cancel();
 }
 
 AmsError AmsSubscriptionBackend::run_park_active_tool(bool supported) {

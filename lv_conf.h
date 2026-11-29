@@ -163,7 +163,7 @@
  *  - LV_COLOR_FORMAT_ARGB8888
  *  - LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED
  */
-/* Constrained FBDEV devices (AD5M, CC1, K1/MIPS, AD5X, K2, Snapmaker U1)
+/* Constrained FBDEV devices (armv7: AD5M and CC1; ad5m-br; MIPS: K1 and AD5X; K2, Snapmaker U1)
  * render RGB565 to halve framebuffer and draw buffer memory.
  * Pi (DRM) and desktop (SDL) render 32-bit XRGB8888.
  *
@@ -171,7 +171,7 @@
  * allocations. Use these instead of hardcoding LV_COLOR_FORMAT_ARGB8888 in rendering
  * buffers; data-interchange buffers (thumbnails, .bin files, snapshots needing alpha)
  * stay ARGB8888 explicitly. */
-#if defined(HELIX_PLATFORM_AD5M) || defined(HELIX_PLATFORM_CC1) || \
+#if defined(HELIX_PLATFORM_ARMV7) || defined(HELIX_PLATFORM_AD5M) || \
     defined(HELIX_PLATFORM_MIPS) || defined(HELIX_PLATFORM_K2) || \
     defined(HELIX_PLATFORM_SNAPMAKER_U1)
     #define LV_COLOR_FORMAT_DEFAULT LV_COLOR_FORMAT_RGB565
@@ -792,11 +792,7 @@
  *  Enable: LV_USE_FLOAT
  */
 /* Gesture recognition needs floats */
-#if !defined(HELIX_PLATFORM_CC1)
-    #define LV_USE_GESTURE_RECOGNITION 1
-#else
-    #define LV_USE_GESTURE_RECOGNITION 0
-#endif
+#define LV_USE_GESTURE_RECOGNITION 1
 
 #if LV_USE_GESTURE_RECOGNITION
 /** Scale the fingers need to pinch down to before pinch events are sent. */
@@ -996,7 +992,7 @@
 #define LV_USE_RLE 0
 
 /** LZ4 compress/decompress functions, used by LVGL's compressed binary images. */
-/* The prerendered image tiers ship LZ4-compressed (src/system/prerendered_images.cpp). */
+/* The prerendered image tiers ship LZ4-compressed (src/content/prerendered_images.cpp). */
 #define LV_USE_LZ4 1
 
 #if LV_USE_LZ4
@@ -2532,7 +2528,7 @@
 /** LV_ASSERT_OBJ */
 #define LV_USE_ASSERT_OBJ 0
 
-/* Call helix_lvgl_thread_check() (src/system/lvgl_thread_check.cpp) at the subject, timer and
+/* Call helix_lvgl_thread_check() (src/core/lvgl_thread_check.cpp) at the subject, timer and
  * object-delete entry points, so --test and the unit tests catch LVGL calls made off the LVGL
  * thread (lvgl_thread_check_hook.patch). Release builds compile the checks out. */
 #ifndef HELIX_RELEASE_BUILD
@@ -2821,7 +2817,7 @@
 /* Camera support: platforms with networking and enough RAM. Camera JPEG frames
  * decode via libturbojpeg when it is present at runtime (dlopen), otherwise via
  * stb_image. */
-#if defined(HELIX_PLATFORM_AD5M) || defined(HELIX_PLATFORM_CC1) || \
+#if defined(HELIX_PLATFORM_ARMV7) || defined(HELIX_PLATFORM_AD5M) || \
     defined(HELIX_PLATFORM_MIPS) || defined(HELIX_PLATFORM_K2) || \
     defined(HELIX_PLATFORM_SNAPMAKER_U1)
     #define HELIX_HAS_CAMERA 0

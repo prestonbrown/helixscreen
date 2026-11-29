@@ -112,11 +112,14 @@ TEST_CASE("v33 leaves fan roles the user chose alone", "[config][migration][ad5m
 }
 
 TEST_CASE("v33 touches no other printer", "[config][migration][ad5m]") {
-    for (const json& printer :
-         {json{{"preset", "ad5m_pro"}, {"fans", old_preset_fans()}},
-          json{{"type", "FlashForge Adventurer 5M Pro"}, {"fans", old_preset_fans()}},
-          json{{"preset", "ad5x"}, {"fans", old_preset_fans()}},
-          json{{"preset", "ad5m_pro_zmod"}, {"type", "FlashForge Adventurer 5M Pro"}}}) {
+    for (const json& printer : {json{{"preset", "ad5m_pro"}, {"fans", old_preset_fans()}},
+                                json{{"type", "FlashForge Adventurer 5M Pro"},
+                                     {"fans", old_preset_fans()},
+                                     {"wizard_completed", true}},
+                                json{{"preset", "ad5x"}, {"fans", old_preset_fans()}},
+                                json{{"preset", "ad5m_pro_zmod"},
+                                     {"type", "FlashForge Adventurer 5M Pro"},
+                                     {"wizard_completed", true}}}) {
         json config = migrate(single_printer(printer));
         INFO(printer.dump());
         CHECK(config["printers"]["a"] == printer);

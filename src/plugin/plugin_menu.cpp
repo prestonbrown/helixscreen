@@ -3,7 +3,7 @@
 #include "plugin_menu.h"
 
 #if HELIX_HAS_PLUGINS
-#include "plugin_host.h"
+#include "plugin_host_api.h"
 #endif
 
 namespace helix::plugin_menu {
@@ -27,20 +27,20 @@ int row_cap(MenuKind kind) {
 
 #if HELIX_HAS_PLUGINS
 
-using helix::plugin::PluginHost;
+using helix::plugin::PluginHostApi;
 
 bool any_declared(MenuKind kind, std::string_view plugin_id) {
-    PluginHost* host = PluginHost::live();
+    PluginHostApi* host = PluginHostApi::live();
     return host && host->menu_declared(kind, plugin_id);
 }
 
 std::vector<Entry> resolve(MenuKind kind, const json& context, std::string_view only_plugin) {
-    PluginHost* host = PluginHost::live();
+    PluginHostApi* host = PluginHostApi::live();
     return host ? host->resolve_menu(kind, context, only_plugin) : std::vector<Entry>{};
 }
 
 void activate(const Entry& e, const json& context) {
-    if (PluginHost* host = PluginHost::live())
+    if (PluginHostApi* host = PluginHostApi::live())
         host->activate_menu(e, context);
 }
 

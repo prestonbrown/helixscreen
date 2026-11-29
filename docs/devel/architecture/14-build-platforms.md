@@ -14,7 +14,7 @@ the matrix; [`BUILD_SYSTEM.md`](../BUILD_SYSTEM.md) is the reference manual.
 flowchart TB
     subgraph hosts["Where the build runs"]
         DEV["Dev workstation<br/>PLATFORM_TARGET=native (SDL)"]
-        DOCKER["Per-target Docker images<br/>pi-docker, ad5m-docker, k2-docker, ..."]
+        DOCKER["Per-target Docker images<br/>pi-docker, armv7-docker, k2-docker, ..."]
         REMOTE["Build host<br/>remote-pi / remote-test / pi-test"]
         THOST["Test host (Docker)<br/>scripts/test-host-run.sh"]
     end
@@ -98,7 +98,7 @@ dependency-free first phase alone, then re-invokes itself: as it is when a jobse
 (an explicit `-jN`, or the jobpool shim), otherwise with the `-j` from `scripts/helix-claim jobs`, which is also
 what a bare unlimited `-j` is rewritten to. So parallelism never crushes the machine. And a `build/.build-target` marker auto-cleans when the architecture or the compiler changes
 ([`mk/rules.mk#TOOLCHAIN_MARKER`](../../../mk/rules.mk)), so you cannot mix ARM and x86 objects in the one shared native `build/` dir -
-cross builds are already isolated (`build/pi/`, `build/ad5m/`, ... via `BUILD_SUBDIR`,
+cross builds are already isolated (`build/pi/`, `build/armv7/`, ... via `BUILD_SUBDIR`,
 [`mk/cross.mk`](../../../mk/cross.mk)). `make help` prints the target menu; `make help-all` adds the test, cross, and
 remote groups.
 
@@ -151,7 +151,7 @@ firmware-owned updates, legacy release asset). Capability modules that own large
 key their own tables on `board::Board` the same way: touch fits
 (`src/platform/input/touch_calibration.cpp#factory_touch_fit`), panel geometry
 (`src/application/display_metrics.cpp`) and cache rungs
-(`src/system/helix_cache_dir.cpp#board_cache_candidates`). Generic code asks the board; it never
+(`src/settings/helix_cache_dir.cpp#board_cache_candidates`). Generic code asks the board; it never
 tests a `HELIX_PLATFORM_*` macro or probes the filesystem for a vendor. A new board is one enum
 value and one row. `scripts/check_vendor_branches.py` is the ratchet that enforces it.
 
@@ -314,7 +314,7 @@ variants), with `pi-test` doing the full build + deploy + run cycle and `remote-
 `remote-native` / `remote-test` ([`mk/remote.mk`](../../../mk/remote.mk)) building on a fast remote host, which
 clones from GitHub and receives only a patch of your local delta, and fetching the binaries back;
 Docker wrappers
-(`pi-docker`, `ad5m-docker`, ...) remove the local-toolchain requirement. Beyond the Makefile three
+(`pi-docker`, `armv7-docker`, ...) remove the local-toolchain requirement. Beyond the Makefile three
 packaging pipelines exist: a Yocto recipe in OpenCentauri COSMOS ([`printers/ELEGOO_CENTAURI_CARBON_YOCTO.md`](../printers/ELEGOO_CENTAURI_CARBON_YOCTO.md)), an Android build
 whose CI job attaches signed APKs and an AAB to every release ([`ANDROID_PLAY_STORE.md`](../ANDROID_PLAY_STORE.md)), and the
 end-user installer - modular POSIX shell with KIAUH and Moonraker-updater integration
@@ -353,7 +353,7 @@ Read in this order; about 25 minutes total.
 2. `mk/rules.mk#"Phase 1: Check for unlimited -j"` - the two-phase `all` target: toolchain check, then re-invocation under a bounded `-j`; then `mk/rules.mk#"$(TARGET) $(FBDEV_TARGET)"` for what a build actually gates on (`apply-patches` first).
 3. [`mk/rules.mk#TOOLCHAIN_MARKER`](../../../mk/rules.mk) - the `.build-target` target-and-compiler marker and auto-clean.
 4. [`mk/tests.mk#test`](../../../mk/tests.mk) - the `test` (build-only) vs `unit-sweep` (parallel shards) split, and the `~[.] ~[slow]` filter convention.
-5. [`mk/cross.mk`](../../../mk/cross.mk) - the commented platform menu; then `mk/cross.mk#"$(PLATFORM_TARGET),pi)"` (pi: DRM+GLES, all font tiers) against `mk/cross.mk#"else ifeq ($(PLATFORM_TARGET),ad5m)"` (ad5m: `-Os -flto -static`, label-printer gate off, trimmed fonts) to see how far the knobs turn.
+5. [`mk/cross.mk`](../../../mk/cross.mk) - the commented platform menu; then `mk/cross.mk#"$(PLATFORM_TARGET),pi)"` (pi: DRM+GLES, all font tiers) against `mk/cross.mk#"else ifneq ($(filter armv7 ad5m cc1"` (ad5m: `-Os -flto -static`, label-printer gate off, trimmed fonts) to see how far the knobs turn.
 6. [`mk/cross.mk`](../../../mk/cross.mk) - the `native` block: SDL backend, and why dev conveniences live here rather than in cross builds.
 7. `Makefile#"ENABLE_REMOTE_CONTROL ?= no"` - `ENABLE_REMOTE_CONTROL`'s developer-on / packaging-off wiring, keyed on `HELIX_PACKAGING`; `Makefile#"ENABLE_DEV_PANELS ?= yes"` shows the simpler native-only shape for dev panels.
 8. [`mk/display-lib.mk`](../../../mk/display-lib.mk) - compile-time backend inclusion per OS (Darwin gets SDL only; Linux always gets fbdev+DRM).

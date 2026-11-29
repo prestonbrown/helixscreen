@@ -53,13 +53,13 @@ export interface PointKind {
 
 export const MAX_SLOT = 20;
 
-// Mirrors src/system/install_provenance.cpp; "unknown" is what the client sends
+// Mirrors src/update/install_provenance.cpp; "unknown" is what the client sends
 // for a missing marker.
 const INSTALL_SOURCES = ["helix-installer", "kiauh", "helper-script", "curl", "other", "unknown"];
 const HOST_MODS = ["forge_x", "zmod", "klipper_mod", "cosmos", "paxx", "simple_af", "rinkhals", "none"];
-// Mirrors src/system/telemetry_manager.cpp#gcode_render_mode_name.
+// Mirrors src/diagnostics/telemetry_manager.cpp#gcode_render_mode_name.
 const GCODE_RENDER_MODES = ["auto", "3d", "2d", "thumbnail"];
-// Mirrors src/system/telemetry_outcomes.cpp#failure_class_name.
+// Mirrors src/diagnostics/telemetry_outcomes.cpp#failure_class_name.
 const FAILURE_CLASSES = [
   "none",
   "thermal_runaway",
@@ -95,7 +95,7 @@ const AMS_TYPE_SLUGS = [
   "indx",
   "lane_status",
 ];
-// Mirror src/system/telemetry_outcomes.cpp: filament_op_name, filament_op_outcome_name,
+// Mirror src/diagnostics/telemetry_outcomes.cpp: filament_op_name, filament_op_outcome_name,
 // filament_op_error_name; the buckets mirror TelemetryManager::bucket_short_duration.
 const FILAMENT_OPS = ["load", "unload", "tool_change"];
 const FILAMENT_OP_OUTCOMES = ["success", "failed", "aborted"];
@@ -355,7 +355,7 @@ const dbl = (slot: number, field: string, read?: Reader): ColumnDef => column("d
 /**
  * Ordered so the more specific wording wins ("held below warning threshold"
  * before "below warning threshold"). The ids match the codes the client sends
- * (src/system/memory_monitor.cpp#memory_pressure_cause_code), so a client that
+ * (src/diagnostics/memory_monitor.cpp#memory_pressure_cause_code), so a client that
  * predates `reason_code` groups with one that sends it.
  */
 const MEMORY_REASON_PATTERNS: readonly [RegExp, string][] = [
@@ -566,6 +566,9 @@ const KINDS: PointKind[] = [
     // Older hang events carry no memory of their own, so the loop reads this series to tell
     // a host out of memory from an app that blocked.
     dbl(6, "system_available_mb", plusOne("system_available_mb")),
+    // What the printer was doing: the client's PrintJobState int (0 standby .. 5 error), stored + 1
+    // (0 = absent: a client too old to send it, or -1 unset) so a query keeps 0 as a real state.
+    dbl(7, "print_state", plusOne("print_state")),
   ]),
 
   kind("memory_warning", [
@@ -985,7 +988,18 @@ export const R2_ONLY: Record<string, string[]> = mergeLists(
     ],
   },
   // Crash forensics for symbolizing one crash; AE keeps the fields crashes are grouped and counted by.
-  { crash: ["backtrace", "memory_map", "fault_code", "reg_pc", "reg_sp", "reg_lr", "reg_bp"] },
+  {
+    crash: [
+      "backtrace",
+      "memory_map",
+      "fault_code",
+      "reg_pc",
+      "reg_sp",
+      "reg_lr",
+      "reg_bp",
+      "extra_registers",
+    ],
+  },
   // Per-panel frame breakdown; the kind stores the worst panel and its p95.
   { performance_snapshot: ["panels"] },
   // Per-tag skip counts; the kind stores the window totals.

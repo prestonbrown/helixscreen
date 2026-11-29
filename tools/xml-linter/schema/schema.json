@@ -1963,6 +1963,9 @@
         },
         "bind_estimate": {
           "type": "string"
+        },
+        "bind_range_shown": {
+          "type": "string"
         }
       },
       "inherits": "lv_obj"
@@ -2127,6 +2130,22 @@
           "type": "string"
         },
         "animated": {
+          "type": "string"
+        }
+      },
+      "inherits": "lv_obj"
+    },
+    "plugin_canvas": {
+      "attributes": {
+        "name": {
+          "type": "string"
+        }
+      },
+      "inherits": "lv_obj"
+    },
+    "plugin_table": {
+      "attributes": {
+        "name": {
           "type": "string"
         }
       },
@@ -3112,6 +3131,8 @@
     "toolhead_view",
     "unit_art",
     "lv_obj-bind_tile_rung",
+    "plugin_canvas",
+    "plugin_table",
     "setting_group"
   ],
   "runtime_constants": [

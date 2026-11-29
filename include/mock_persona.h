@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
-// Compiled into every build (src/system/cli_args.cpp includes it), mock or not:
+// Compiled into every build (src/application/cli_args.cpp includes it), mock or not:
 // header-only, std and core/text_io.h only.
 
 #include "core/text_io.h"
@@ -98,7 +98,7 @@ inline constexpr PersonaHardware kCrealityK1Hardware = {
     {"heater_fan hotend_fan", "fan", "fan_generic auxiliary_fan"},
     {"neopixel logo_led"}};
 
-/// Fans mirror assets/config/presets/ad5m.json hardware/expected. No chamber light:
+/// Fans mirror assets/config/presets/ad5m.json hardware/inventory. No chamber light:
 /// a chamber_l* LED is what tells the 5M Pro apart.
 inline constexpr PersonaHardware kFlashforgeAd5mHardware = {
     {"heater_bed", "extruder"},
@@ -132,7 +132,7 @@ inline constexpr PersonaHardware kBareHardware = {
 
 /// Elegoo Centauri Carbon on COSMOS. Names mirror
 /// tests/fixtures/printers/elegoo_centauri_carbon.json and
-/// assets/config/presets/cc1.json hardware/expected.
+/// assets/config/presets/cc1.json hardware/inventory.
 inline constexpr PersonaHardware kElegooCc1Hardware = {
     {"heater_bed", "extruder"},
     {"heater_bed", "extruder", "temperature_sensor chamber", "temperature_sensor mcu_toolhead",
@@ -141,7 +141,7 @@ inline constexpr PersonaHardware kElegooCc1Hardware = {
      "temperature_fan mainboard"},
     {"led case", "led hotend"}};
 
-/// Fans and LEDs mirror assets/config/presets/ad5x.json hardware/expected.
+/// Fans and LEDs mirror assets/config/presets/ad5x.json hardware/inventory.
 inline constexpr PersonaHardware kFlashforgeAd5xHardware = {
     {"heater_bed", "extruder"},
     {"heater_bed", "extruder", "temperature_sensor chamber"},
@@ -150,7 +150,7 @@ inline constexpr PersonaHardware kFlashforgeAd5xHardware = {
     {"led chamber_led", "led chamber_light"}};
 
 /// Names mirror tests/fixtures/printers/creality_k2_plus.json and
-/// assets/config/presets/k2.json hardware/expected. `temperature_fan chamber_fan` is
+/// assets/config/presets/k2.json hardware/inventory. `temperature_fan chamber_fan` is
 /// the M141 thermostat half of the chamber pair (its PTC-fan twin is the heater_fan of
 /// the same bare name), and a sensor too: subscription and status emission key on the
 /// sensors list.

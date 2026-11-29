@@ -152,6 +152,18 @@ $(LIBHV_JSON_HEADER): $(LIBHV_LIB)
 	fi
 endif
 
+# $(call atomic-link,<command up to its -o>,<arguments after the output>): link
+# to a temp name beside $@ and rename it into place only once the linker
+# succeeds. A test shard, a running app or a second make reading the binary
+# then sees the old file or the new one, never a missing or half-written one.
+# The temp name carries the recipe shell's pid, so two links of one binary
+# never write the same file, and the trap removes it when the link fails or is
+# interrupted. The expansion is one shell command list; a recipe appends its
+# own `|| { ...; exit 1; }`.
+atomic-link = tmp='$(dir $@).$(notdir $@).link.'$$$$; \
+	trap 'rm -f "$$tmp"' EXIT; trap 'exit 1' INT TERM HUP; \
+	$(1) -o "$$tmp" $(2) && mv -f "$$tmp" '$@'
+
 # Link binary (SDL2_LIB is empty if using system SDL2)
 # Keep broad filtering so non-object prerequisites can be added safely later.
 $(TARGET): $(SDL2_LIB) $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(CONTRIBUTORS_H) $(APP_C_OBJS) $(APP_OBJS) $(APP_MODULE_OBJS) $(REMOTE_LINENOISE_OBJ) $(OBJCPP_OBJS) $(LVGL_OBJS) $(HELIX_XML_OBJS) $(THORVG_OBJS) $(SPDLOG_OBJS) $(LVGL_OPENGLES_OBJS) $(LV_MARKDOWN_OBJS) $(QUIRC_OBJS) $(MONOCYPHER_OBJS) $(VTERM_OBJS) $(LUA_OBJS) $(FONT_OBJS) $(APP_DNS_RESOLV_OBJ) $(WPA_DEPS)
@@ -159,7 +171,7 @@ $(TARGET): $(SDL2_LIB) $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(CONTRIBUTORS_H) $(APP
 	$(Q)mkdir -p $(BIN_DIR)
 	$(ECHO) "$(MAGENTA)$(BOLD)[LD]$(RESET) $@"
 	# Exclude header prerequisites (including .hpp generated deps like hv/json.hpp).
-	$(Q)$(CXX) $(CXXFLAGS) $(filter-out %.a %.h %.hh %.hpp %.hxx,$^) -o $@ $(LDFLAGS) || { \
+	$(Q)$(call atomic-link,$(CXX) $(CXXFLAGS) $(filter-out %.a %.h %.hh %.hpp %.hxx,$^),$(LDFLAGS)) || { \
 		echo "$(RED)$(BOLD)✗ Linking failed!$(RESET)"; \
 		echo "$(YELLOW)Command:$(RESET) $(CXX) $(CXXFLAGS) [objects] -o $@ $(LDFLAGS)"; \
 		exit 1; \
@@ -214,7 +226,6 @@ APP_CXX_COMPILE = $(CXX) $(CXXFLAGS) $(1) $(FORCED_INCLUDE) $(INCLUDES) $(LV_CON
 LVGL_C_COMPILE = $(CC) $(LVGL_C_CFLAGS) $(1) $(INCLUDES) $(LV_CONF)
 LVGL_CXX_COMPILE = $(CXX) $(SUBMODULE_CXXFLAGS) $(1) $(INCLUDES) $(LV_CONF)
 LVGL_GLES_COMPILE = $(CXX) $(SUBMODULE_CXXFLAGS) -fpermissive $(1) $(INCLUDES) $(LV_CONF)
-LVGL_DEMO_COMPILE = $(CC) $(1) $(LVGL_INC) $(SUBMODULE_CFLAGS)
 HELIX_XML_COMPILE = $(CC) $(SUBMODULE_CFLAGS) $(1) $(INCLUDES) $(LV_CONF)
 SPDLOG_COMPILE = $(CXX) $(SUBMODULE_CXXFLAGS) $(1) $(SPDLOG_DEFINES) $(SPDLOG_INC)
 LV_MARKDOWN_COMPILE = $(CC) $(SUBMODULE_CFLAGS) $(1) $(INCLUDES) $(LV_CONF)
@@ -287,7 +298,7 @@ endif
 # its own temp file, suffixed with make's pid (the $(shell)'s parent), and
 # renames it over the stamp only when the text differs: a shared temp file
 # would let one parse truncate it while another compares it.
-FLAGS_STAMP_TEXT := $(CC) $(CFLAGS) $(CXX) $(CXXFLAGS) $(SUBMODULE_CXXFLAGS) $(SUBMODULE_CFLAGS) $(LVGL_C_CFLAGS)
+FLAGS_STAMP_TEXT := $(CC) $(CFLAGS) $(CXX) $(CXXFLAGS) $(SUBMODULE_CXXFLAGS) $(SUBMODULE_CFLAGS) $(LVGL_C_CFLAGS) $(TEST_DBG_FLAGS)
 ifeq ($(findstring n,$(firstword -$(MAKEFLAGS)))$(findstring q,$(firstword -$(MAKEFLAGS))),)
 FLAGS_STAMP_TMP := $(FLAGS_STAMP).new.$(shell mkdir -p $(OBJ_DIR) && echo $$PPID)
 $(file >$(FLAGS_STAMP_TMP),$(FLAGS_STAMP_TEXT))
@@ -330,7 +341,7 @@ $(OBJ_DIR)/rendering/gcode_data_source.o: override CXXFLAGS += -D_FILE_OFFSET_BI
 # included; its API carries int64_t offsets, never off_t.
 $(OBJ_DIR)/core/text_io.o: override CXXFLAGS += -D_FILE_OFFSET_BITS=64
 # helix_fs stats and lists the same files; a 32-bit stat fails a >2GB file with EOVERFLOW.
-$(OBJ_DIR)/system/helix_fs.o: override CXXFLAGS += -D_FILE_OFFSET_BITS=64
+$(OBJ_DIR)/core/helix_fs.o: override CXXFLAGS += -D_FILE_OFFSET_BITS=64
 
 # A size-tuned build still compiles the screensavers for speed: on the AD5M their per-pixel
 # loops take a quarter less CPU at -O2 for about 100 KB of binary and no resident memory,
@@ -346,7 +357,7 @@ endif
 # object's context, where no target-specific variable reaches, so it adds these
 # and the screensaver pair above from here. tests/shell/test_print_compile_command.bats fails when an object
 # carries a target-specific CXXFLAGS this list does not repeat.
-LFS_OBJS := $(OBJ_DIR)/rendering/gcode_data_source.o $(OBJ_DIR)/core/text_io.o $(OBJ_DIR)/system/helix_fs.o
+LFS_OBJS := $(OBJ_DIR)/rendering/gcode_data_source.o $(OBJ_DIR)/core/text_io.o $(OBJ_DIR)/core/helix_fs.o
 LFS_CXXFLAGS := -D_FILE_OFFSET_BITS=64
 
 # Compile app Objective-C++ sources (macOS .mm files)
@@ -593,20 +604,6 @@ build:
 	DURATION=$$((END_TIME - START_TIME)); \
 	echo ""; \
 	echo "$(GREEN)$(BOLD)✓ Build completed in $${DURATION}s$(RESET)"
-
-# Demo widgets target
-demo: $(LVGL_OBJS) $(THORVG_OBJS) $(LVGL_DEMO_OBJS)
-	$(ECHO) "$(MAGENTA)[LD]$(RESET) lvgl-demo"
-	$(Q)$(CXX) -o $(BIN_DIR)/lvgl-demo $(SRC_DIR)/lvgl-demo/main.cpp $(LVGL_OBJS) $(THORVG_OBJS) $(LVGL_DEMO_OBJS) \
-	  $(INCLUDES) $(CXXFLAGS) $(SDL2_LIBS)
-	$(ECHO) "$(GREEN)✓ Demo ready:$(RESET) ./build/bin/lvgl-demo"
-	$(ECHO) ""
-	$(ECHO) "$(CYAN)Run with:$(RESET) $(YELLOW)./build/bin/lvgl-demo$(RESET)"
-
-$(OBJ_DIR)/lvgl/demos/%.o: $(LVGL_DIR)/demos/%.c
-	$(Q)mkdir -p $(dir $@)
-	$(ECHO) "$(CYAN)[DEMO]$(RESET) $<"
-	$(Q)$(call LVGL_DEMO_COMPILE) -c $< -o $@
 
 # Generate compile_commands.json for IDE/LSP support
 # Fast incremental approach: merges .ccj fragments generated during compilation

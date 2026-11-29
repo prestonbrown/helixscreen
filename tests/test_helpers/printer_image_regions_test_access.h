@@ -8,7 +8,7 @@
 
 // Grants tests control of the table lookup_image_regions() reads. TestAccess
 // pattern ([L088]) rather than a production _for_testing() entry; both are
-// defined in src/system/printer_image_regions.cpp.
+// defined in src/content/printer_image_regions.cpp.
 namespace helix {
 
 /// Replace the shipped table and mark it loaded, so the shipped file is never

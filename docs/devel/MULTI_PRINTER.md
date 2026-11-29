@@ -19,8 +19,8 @@ Key properties:
 | File | Purpose |
 |------|---------|
 | `include/config.h` | Config class: `df()`, CRUD methods, `slugify()`, `kCurrentConfigVersion` |
-| `src/system/config.cpp` | Config v4 schema, multi-printer CRUD |
-| `src/system/config_migrations.cpp` | `normalize_versionless_document()` |
+| `src/settings/config.cpp` | Config v4 schema, multi-printer CRUD |
+| `src/settings/config_migrations.cpp` | `normalize_versionless_document()` |
 | `include/application.h` | `switch_printer()`, `add_printer_via_wizard()`, `cancel_add_printer_wizard()`, soft restart state |
 | `src/application/application.cpp` | Soft restart lifecycle: `tear_down_printer_state()`, `init_printer_state()` |
 | `include/ui_printer_switch_menu.h` | `PrinterSwitchMenu` context menu (extends `ContextMenu`) |
@@ -114,7 +114,7 @@ The badge appears when `show_printer_switcher` is non-zero.
       "fans": { "part": "fan", "hotend": "heater_fan hotend_fan" },
       "leds": { "strip": "", "selected": [] },
       "default_macros": { ... },
-      "hardware": { "optional": [], "expected": [], "last_snapshot": {} },
+      "hardware": { "inventory": {} },
       "filament": { ... },
       "panel_widgets": { ... },
       "printer_image": "shipped:voron-v2"

@@ -135,7 +135,7 @@ TEST_CASE("the core discovery steps run in this order", "[discovery_steps]") {
 }
 
 TEST_CASE("the tail discovery steps run in this order", "[discovery_steps]") {
-    // The prompts come after validation and before its snapshot is saved.
+    // The prompts come after validation.
     std::vector<std::string> tail;
     for (const DiscoveryStep& step : helix::discovery_tail_steps()) {
         tail.emplace_back(step.name);
@@ -149,7 +149,6 @@ TEST_CASE("the tail discovery steps run in this order", "[discovery_steps]") {
         "acknowledge_deferred_hardware",
         "validate_hardware",
         "hardware_prompts",
-        "save_validation_snapshot",
         "telemetry",
         "spoolman_sync",
         "auto_update_check",

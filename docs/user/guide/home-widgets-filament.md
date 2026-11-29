@@ -1,6 +1,23 @@
 # Home Panel: Filament Widgets
 
-The widgets that watch your filament path and drying: Clog Detection, Filament Buffer and Filament Dryer. Sizes and hardware needs are in the [Widget Catalog](home-widgets.md).
+The widgets that watch your filament path and drying: Multi-Filament System Status, Clog Detection, Filament Buffer and Filament Dryer. Sizes and hardware needs are in the [Widget Catalog](home-widgets.md).
+
+## Multi-Filament System Status Widget
+
+A live strip of your filament system's lanes. Tap it to open the full [AMS panel](filament-ams-panel.md). It appears only on a printer with a multi-filament system or MMU that has at least one slot.
+
+At the smallest size the strip is a row of bars, one per lane, each filled to show how much filament is left and colored like the filament. An empty lane is gray. On a printer with more than one unit the bars are grouped:
+
+- **One box per unit.** Each unit's lanes sit together in their own box, so you can tell a Box Turtle's four lanes from a second unit's.
+- **The active unit is highlighted.** The unit holding the loaded lane is drawn highlighted, the way a selected chip is. On a tile too tight for full boxes, only the active unit draws its border.
+- **As many lines as it takes.** The strip wraps its units onto as many lines as gives the largest bars the tile can hold, and it never draws a bar too small to read its fill (about 4 by 8 pixels).
+- **"+N" for what does not fit.** When the units cannot all fit at a readable size, whole units are left off, never the active one, and a **+N** at the end counts the lanes that were left off. A single unit too wide for the tile shows the lanes that fit and counts the rest in **+N**, keeping the active lane in view.
+
+<!-- TODO: screenshot of the strip with two units, the active one outlined, and a +N -->
+
+A tile tall enough to wrap its lanes switches to the detailed spool view (see the [Widget Catalog](home-widgets.md)): each unit becomes a group of spools, titled with the unit's name when the printer has several units, and the spools grow to use the room. A bypass lane, when your system has one, stays at the end of the strip after a divider.
+
+---
 
 ## Clog Detection Widget
 

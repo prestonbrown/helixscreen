@@ -1376,7 +1376,7 @@ SOURCES = {
 
 
 def test_auto_filter_is_the_test_files_naming_the_stem_as_a_word():
-    filt = md.auto_tests_filter("src/utils/network_validation.cpp", SOURCES)
+    filt = md.auto_tests_filter("src/core/network_validation.cpp", SOURCES)
     assert filt == ("[#test_moonraker_connect_failure]~[.]~[slow],"
                     "[#test_network_validation]~[.]~[slow]")
 
@@ -1474,17 +1474,17 @@ def test_data_consumers_follow_the_map_globs():
     rows = md.parse_data_consumers(
         "# comment\n\n"
         "assets/config/gizmo_db.json\tsrc/gizmo_loader.cpp\tgizmo_db.json\n"
-        "assets/config/presets/*.json\tsrc/system/config.cpp\tpresets/\n"
+        "assets/config/presets/*.json\tsrc/settings/config.cpp\tpresets/\n"
         "assets/config/gizmo_db.json\tsrc/gizmo_rules.cpp\tgizmo_rules(\n")
     assert md.data_consumers("assets/config/gizmo_db.json", rows) \
         == ["src/gizmo_loader.cpp", "src/gizmo_rules.cpp"]
-    assert md.data_consumers("assets/config/presets/k1.json", rows) == ["src/system/config.cpp"]
+    assert md.data_consumers("assets/config/presets/k1.json", rows) == ["src/settings/config.cpp"]
     assert md.data_consumers("assets/config/other.json", rows) == []
 
 
 def test_a_row_naming_its_reach_replaces_the_sources_own():
     rows = md.parse_data_consumers(
-        "assets/config/presets/*.json\tsrc/system/config.cpp\t\"presets/\"\t"
+        "assets/config/presets/*.json\tsrc/settings/config.cpp\t\"presets/\"\t"
         "apply_preset_file, config/presets\n"
         "assets/config/presets/*.json\tsrc/other.cpp\tpresets\n")
     path = "assets/config/presets/k1.json"
@@ -1546,7 +1546,7 @@ def test_the_printer_database_reaches_the_tests_reading_it_through_code():
     # "config" / "presets") read it without naming the loader.
     ("assets/config/presets/ad5x.json",
      ("test_config_preset", "test_preset_database_links", "test_display_manager",
-      "test_display_metrics", "test_hardware_validator")),
+      "test_display_metrics")),
     ("assets/config/default_layout.json",
      ("test_default_layout", "test_default_layout_resolver", "test_panel_widget_live_default")),
 ])
@@ -1681,8 +1681,8 @@ def test_filter_for_reads_the_split_tu_it_is_given():
 
 
 def test_filter_for_prefers_explicit_then_auto_then_default():
-    tests_for = [("src/utils/*", "[explicit]")]
-    assert md.filter_for("src/utils/network_validation.cpp", tests_for, True, SOURCES,
+    tests_for = [("src/core/*", "[explicit]")]
+    assert md.filter_for("src/core/network_validation.cpp", tests_for, True, SOURCES,
                          "[all]")[0] == "[explicit]"
     assert md.filter_for("src/net/network_validation.cpp", tests_for, True, SOURCES,
                          "[all]")[0].startswith("[#test_")

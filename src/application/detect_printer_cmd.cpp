@@ -58,9 +58,8 @@ void populate_discovery(helix::PrinterDiscovery& disc, const nlohmann::json& obj
     // is only JSON_ASSERT-guarded, so a response that omits "hostname" aborts
     // where asserts are live and is undefined behaviour where they are not.
     if (info.is_object()) {
-        const auto h = info.find("hostname");
-        if (h != info.end() && h->is_string())
-            disc.set_hostname(h->get<std::string>());
+        if (const auto hostname = helix::json_util::read_field<std::string>(info, "hostname"))
+            disc.set_hostname(*hostname);
     }
 
     // configfile.settings block: kinematics + build volume.

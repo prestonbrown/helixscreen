@@ -58,20 +58,20 @@ void wizard_reset_preset_session_state();
 
 /// Config key (appended to Config::df()) recording that this printer's wizard
 /// finished without ever reaching Klipper, so the hardware pickers had nothing
-/// to offer and hardware/expected was never populated.
+/// to offer and the hardware inventory was never recorded.
 ///
 /// Per-printer from the start, alongside `preset` and kWizardPresetProvisional.
 /// A root-level flag would make a second printer inherit — or clear — the first
 /// one's debt (#1162 for the preset marker; the same trap).
 inline constexpr const char* kWizardHardwareSetupDeferred = "hardware_setup_deferred";
 
-/// Whether a finishing wizard run owes its expected-hardware snapshot to a
+/// Whether a finishing wizard run owes its hardware inventory record to a
 /// later boot.
 ///
 /// Finishing setup while Klipper is in `error` is allowed, since otherwise
 /// that state is an inescapable dead end. But discovery never ran, so the
 /// heater/fan/LED/sensor pickers had empty lists and the user selected
-/// nothing. Committing that as the expected-hardware
+/// nothing. Committing that as the hardware inventory
 /// snapshot makes the first boot where Klipper does come up report every fan,
 /// filament sensor and LED as newly appeared (#1160).
 ///

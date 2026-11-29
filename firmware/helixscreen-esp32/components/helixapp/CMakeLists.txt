@@ -72,6 +72,7 @@ endif()
 # font-face aliases, the app_main link probe, and the Task 13 WifiBackend impl.
 set(LOCAL_SRCS
     app_boot.cpp
+    cfg_erase_ahead.cpp
     display_esp.cpp
     helixapp_platform_stubs.cpp
     helixapp_platform_stubs2.cpp
@@ -94,7 +95,9 @@ idf_component_register(
     # esp_wifi/esp_netif/esp_event/nvs_flash: the non-mock connect path
     # (app_boot.cpp, Task 8) brings up the WiFi station before connecting.
     # esp_http_server: Task 14's provisioning captive portal (provisioning_esp.cpp).
-    PRIV_REQUIRES pthread esp_timer esp_wifi esp_netif esp_event nvs_flash esp_http_server)
+    # esp_littlefs: erase-ahead on the settings partition (cfg_erase_ahead.cpp).
+    PRIV_REQUIRES pthread esp_timer esp_wifi esp_netif esp_event nvs_flash esp_http_server
+                  esp_littlefs)
 
 # The PCH -include is C++-only: font/image .c sources compile as plain C.
 target_compile_options(${COMPONENT_LIB} PRIVATE

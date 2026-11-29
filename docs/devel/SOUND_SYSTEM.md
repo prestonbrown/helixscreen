@@ -67,7 +67,7 @@ LVGL thread (main)                  Sequencer thread              Audio render t
 
 **NoteEvent publishing**: At step boundaries the sequencer calls `publish_note()`, which writes a complete `NoteEvent` (frequency, amplitude, duty, waveform, ADSR, LFO, sweep, filter) into a `VoiceSlot` and bumps a generation counter. The audio callback detects the new generation, snapshots all parameters at once, and `VoiceSlot::render_sample()` computes envelope + modulation + waveform per-sample. This eliminates timing-dependent pitch variation from independent atomic writes. Backends without note-event rendering (PWM, M300) do not use `publish_note()`; the sequencer continues to drive per-tick computation for them. (PWM's PCM path is a separate render-source mechanism -- see [PWM PCM machinery](#pwm-pcm-machinery-dormant) below.)
 
-The sequencer thread sleeps on a condition variable when idle (no sound playing, queue empty). When a sound is queued, it wakes and ticks at the backend's `min_tick_ms()` interval until playback completes. Steps advance only on ticks, so every step sounds for at least one `min_tick_ms()` interval - that quantization is the audible floor that keeps sub-floor PWM theme notes from collapsing into clicks (`src/system/sound_sequencer.cpp#min_tick` picks the interval, `src/system/sound_sequencer.cpp#sequencer_loop` sleeps it).
+The sequencer thread sleeps on a condition variable when idle (no sound playing, queue empty). When a sound is queued, it wakes and ticks at the backend's `min_tick_ms()` interval until playback completes. Steps advance only on ticks, so every step sounds for at least one `min_tick_ms()` interval - that quantization is the audible floor that keeps sub-floor PWM theme notes from collapsing into clicks (`src/sound/sound_sequencer.cpp#min_tick` picks the interval, `src/sound/sound_sequencer.cpp#sequencer_loop` sleeps it).
 
 ---
 
@@ -87,7 +87,7 @@ The sequencer thread sleeps on a condition variable when idle (no sound playing,
 | 7 | None | All above failed | Sounds silently disabled |
 
 PcmPipe is the same in-process VoiceSlot synthesis as SDL/ALSA with a child
-`aplay -t raw -f S16_LE -c 1 -r 44100 -` as the sink (`src/system/pcm_pipe_sound_backend.cpp`).
+`aplay -t raw -f S16_LE -c 1 -r 44100 -` as the sink (`src/sound/pcm_pipe_sound_backend.cpp`).
 One child per sound burst, not per note: `resume()` spawns it (or reuses one still
 alive from the 1.5 s idle grace), `suspend()` feeds silence through the grace and
 then closes the pipe so the player drains and exits. The render thread paces
@@ -124,7 +124,7 @@ AD5M both HelixScreen (PWM sysfs) and klippy's tone_player plugin (for every
 M300/TONE it handles) write `/sys/class/pwm/pwmchip0/pwm6`, so with PWM
 installed the two fight over the channel forever. `try_install_m300_backend()`
 therefore REPLACES an installed PWM backend when - and only when - the gate
-opened on a real signal (`src/system/sound_manager.cpp#try_install_m300_backend`). The type check
+opened on a real signal (`src/sound/sound_manager.cpp#try_install_m300_backend`). The type check
 is the `owns_sysfs_pwm_channel()` capability probe on SoundBackend, not a
 dynamic_cast (firmware builds `-fno-rtti`). SDL/ALSA/JzPwm are real host
 audio and never displaced; the forced `enable` override alone never displaces
@@ -132,7 +132,7 @@ anything (M300 may be unhandled there - the feedback loop again). If M300
 cannot install (no Moonraker client yet, sound disabled), the PWM backend
 stays, and clearing the client drops M300 and re-runs the host probe so the
 displaced PWM backend returns instead of leaving the box soundless
-(`src/system/sound_manager.cpp#set_moonraker_client`) - except at full app shutdown, which
+(`src/sound/sound_manager.cpp#set_moonraker_client`) - except at full app shutdown, which
 clears the client with `host_recovery=false` since the manager is torn down
 moments later anyway.
 
@@ -158,7 +158,7 @@ The sequencer adapts to what the backend can do. Features not supported by the b
 drives the JzPwm backend through `set_voice`. Each tracker row's
 four-voice state is captured only at burst starts (a 4 ms gap since the
 last call marks a new burst, `kVoiceBurstGapMs` in
-`src/system/jz_pwm_sound_backend.cpp#kVoiceBurstGapMs`)
+`src/sound/jz_pwm_sound_backend.cpp#kVoiceBurstGapMs`)
 and appended to a rolling row history; once that history spans a
 phrase (1900 ms, one daemon buffer), it renders into one sustained chord
 phrase. No PCM path is involved: the SCHED_IDLE render loop is not
@@ -242,11 +242,11 @@ A single voice carries one note at a time, and a MOD gives it nothing to choose 
 
 This is a hardware verdict, not a preference: verified on an AD5M Pro 2026-08-30, the buzzer is a resonant piezo with no reconstruction filter, so a duty-modulated carrier demodulates as static -- an audible beat, not music. Note-frequency square waves are what the transducer is built for.
 
-Tracker builds are the Pi family, x86, native and unified MIPS (`mips k1 ad5x`, where the JzPwm backend drives a PC-speaker path with per-note buffers). ad5m/ad5m-br build no tracker: their buzzer could not play it anyway, and the note path runs on the sound thread of a single core. `HELIX_PWM_AUTO_EXPORT` still applies to ad5m/ad5m-br for tone SFX.
+Tracker builds are the Pi family, x86, native and unified MIPS (`mips k1 ad5x`, where the JzPwm backend drives a PC-speaker path with per-note buffers). armv7/ad5m-br build no tracker: their buzzer could not play it anyway, and the note path runs on the sound thread of a single core. The AD5M's channel auto-export still applies for tone SFX, decided by its board row (`sysfs_pwm_buzzer`).
 
 ### PWM PCM machinery (dormant)
 
-The PCM render path stays compiled and unit-tested for hardware that can actually demodulate duty-modulated PWM (a filtered speaker circuit) -- on the AD5M's piezo it is unreachable because nothing installs a render source. The render loop is built to be printer-safe above all (`src/system/pwm_sound_backend.cpp#render_loop`):
+The PCM render path stays compiled and unit-tested for hardware that can actually demodulate duty-modulated PWM (a filtered speaker circuit) -- on the AD5M's piezo it is unreachable because nothing installs a render source. The render loop is built to be printer-safe above all (`src/sound/pwm_sound_backend.cpp#render_loop`):
 
 - **8 kHz sample rate** -- the piezo's response rolls off around 3-4 kHz, so rendering faster adds no audible content (`kPcmSampleRate`, `include/pwm_sound_backend.h#kPcmSampleRate`).
 - **62.5 kHz carrier**, above the audible range; each sample becomes a duty-cycle value within that period (`kPcmCarrierHz`).
@@ -254,7 +254,7 @@ The PCM render path stays compiled and unit-tested for hardware that can actuall
 - **Absolute pacing with a 20 µs spin budget** -- sleep (`TIMER_ABSTIME`) to each sample deadline minus 20 µs, then spin the final stretch. This absorbs hrtimer wake lateness without burning real CPU (`kPcmSpinBudgetNs`).
 - **Bounded catch-up** -- more than 2 samples late snaps the sample clock forward (resync) instead of bursting the missed writes, which would starve klippy (`kPcmCatchupMaxSamples`).
 - **Silence auto-park** -- 8 consecutive exactly-silent buffers (~512 ms at 64 ms/buffer) park the channel (duty 0, enable 0) and drop to a 10 ms poll. Each poll pulls an 80-frame probe (10 ms @ 8 kHz) from the render source at 1x real time and resumes the moment real audio shows up (`kPcmParkSilentBuffers`, `park_probe_frames()`).
-- **Channel auto-export** -- the stock AD5M kernel ships the beeper channel unexported; nothing materializes pwm6 until `initialize()` writes the channel number to `pwmchip0/export` (`HELIX_PWM_AUTO_EXPORT`, ad5m/ad5m-br only). This one is live for tone mode too: without it the backend never initializes and the AD5M has no audio at all after boot.
+- **Channel auto-export** -- the stock AD5M kernel ships the beeper channel unexported; nothing materializes pwm6 until `initialize()` writes the channel number to `pwmchip0/export` (the board row's `sysfs_pwm_buzzer`, true for the AD5M only; the armv7 binary's other board, the Centauri Carbon, drives its backlight from the same controller and never probes it). This one is live for tone mode too: without it the backend never initializes and the AD5M has no audio at all after boot.
 
 The PCM path stays dormant behind the transducer verdict above (nothing installs a render source on the AD5M's piezo), and the render loop's printer-safe shape (SCHED_IDLE, bounded catch-up, silence auto-park) is what keeps it harmless to leave compiled and unit-tested for hardware that can demodulate it.
 
@@ -492,7 +492,7 @@ If the sound name isn't found in the current theme, `play()` logs a debug messag
 
 ## Adding a New Backend
 
-1. Create header include/my_backend.h and source src/system/my_backend.cpp
+1. Create header include/my_backend.h and source src/sound/my_backend.cpp
 2. Inherit from `SoundBackend` and implement the required interface:
 
 ```cpp
@@ -657,17 +657,17 @@ if (SoundManager::instance().is_available()) {
 | `include/pwm_sound_backend.h` | PWM sysfs backend (AD5M buzzer) |
 | `include/pcm_pipe_sound_backend.h` | PCM through a child `aplay` over a pipe (K1 series); owns `VoiceSlot voice_slots_[kMaxVoices]` (`#ifdef HELIX_HAS_PCM_PIPE`) |
 | `include/m300_sound_backend.h` | M300 G-code backend (Klipper via Moonraker) |
-| `src/system/sound_theme.cpp` | Theme JSON parsing, note-to-freq, musical duration conversion |
-| `src/system/sound_sequencer.cpp` | Sequencer thread + tick loop, LFO/sweep math; `publish_note_for_step()` for PCM backends |
-| `src/system/sound_synthesis.cpp` | Waveform generation, biquad coefficient computation, filter application |
-| `src/system/render_source_slot.cpp` | `RenderSourceSlot` |
-| `src/system/sound_manager.cpp` | Manager singleton, backend auto-detection, theme loading |
-| `src/system/sdl_sound_backend.cpp` | SDL audio callback, per-sample envelope, biquad filter |
-| `src/system/alsa_sound_backend.cpp` | ALSA render thread, per-sample envelope, biquad filter |
-| `src/system/jz_pwm_sound_backend.cpp` | AD5X piezo backend: NoteEvent render → duty-encoded words → `fx-pwm serve` daemon socket |
-| `src/system/pwm_sound_backend.cpp` | PWM sysfs writes (period, duty_cycle, enable) + PCM render thread (SCHED_IDLE pacing, silence auto-park, channel auto-export) |
-| `src/system/pcm_pipe_sound_backend.cpp` | Player probe (`aplay`, `/dev/snd`), posix_spawn per sound burst, self-paced render thread writing S16 over the pipe, idle grace, failure latch |
-| `src/system/m300_sound_backend.cpp` | M300 G-code formatting, frequency deduplication |
+| `src/sound/sound_theme.cpp` | Theme JSON parsing, note-to-freq, musical duration conversion |
+| `src/sound/sound_sequencer.cpp` | Sequencer thread + tick loop, LFO/sweep math; `publish_note_for_step()` for PCM backends |
+| `src/sound/sound_synthesis.cpp` | Waveform generation, biquad coefficient computation, filter application |
+| `src/sound/render_source_slot.cpp` | `RenderSourceSlot` |
+| `src/sound/sound_manager.cpp` | Manager singleton, backend auto-detection, theme loading |
+| `src/sound/sdl_sound_backend.cpp` | SDL audio callback, per-sample envelope, biquad filter |
+| `src/sound/alsa_sound_backend.cpp` | ALSA render thread, per-sample envelope, biquad filter |
+| `src/sound/jz_pwm_sound_backend.cpp` | AD5X piezo backend: NoteEvent render → duty-encoded words → `fx-pwm serve` daemon socket |
+| `src/sound/pwm_sound_backend.cpp` | PWM sysfs writes (period, duty_cycle, enable) + PCM render thread (SCHED_IDLE pacing, silence auto-park, channel auto-export) |
+| `src/sound/pcm_pipe_sound_backend.cpp` | Player probe (`aplay`, `/dev/snd`), posix_spawn per sound burst, self-paced render thread writing S16 over the pipe, idle grace, failure latch |
+| `src/sound/m300_sound_backend.cpp` | M300 G-code formatting, frequency deduplication |
 | `assets/config/sounds/default.json` | Default theme (13 sounds, balanced) |
 | `assets/config/sounds/minimal.json` | Minimal theme (7 sounds, event/alarm only) |
 | `assets/config/sounds/retro.json` | Retro chiptune theme (13 sounds, 8-bit style) |

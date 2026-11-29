@@ -7,7 +7,7 @@
 
 #include "app_globals.h"
 #include "async_lifetime_guard.h"
-#include "core/text_io.h"
+#include "core/file_io.h"
 #include "core/update_queue.h"
 #include "json_utils.h"
 
@@ -155,7 +155,7 @@ std::string plugin_cache_dir_for(const std::string& printer_id) {
     return dir.string();
 }
 
-PluginSyncDriver::PluginSyncDriver(PluginHost& host, SourceDeps deps, std::string cache_dir,
+PluginSyncDriver::PluginSyncDriver(PluginHostApi& host, SourceDeps deps, std::string cache_dir,
                                    uint32_t debounce_ms)
     : host_(host), source_(std::make_unique<PluginSource>(std::move(deps), std::move(cache_dir))),
       debounce_ms_(debounce_ms) {}

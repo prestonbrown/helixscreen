@@ -527,12 +527,15 @@ hold)
     # growing and shrinking it with the pool, for a command that re-reads it
     # (GNU parallel --jobs FILE). Otherwise FILE is never written, which is
     # the caller's cue to size from JOBPOOL_SLOTS.
-    usage="usage: helix-claim hold [-n N] [--min M] [--min-wait SECS] [--grow FILE] -- <cmd...>"
-    n="" min_given="" grow="" pass=()
+    # --fallback F: JOBPOOL_SLOTS where no pool runs, in place of N or the cores,
+    # for a runner whose useful width without a pool is smaller than its cap.
+    usage="usage: helix-claim hold [-n N] [--min M] [--min-wait SECS] [--grow FILE] [--fallback F] -- <cmd...>"
+    n="" min_given="" grow="" fallback="" pass=()
     while :; do
         case ${1:-} in
             -n) [ $# -ge 2 ] || die "$usage"; n=$2; pass+=(-n "$2"); shift 2 ;;
             --grow) [ $# -ge 2 ] || die "$usage"; grow=$2; shift 2 ;;
+            --fallback) [ $# -ge 2 ] || die "$usage"; fallback=$2; shift 2 ;;
             --min) [ $# -ge 2 ] || die "$usage"; min_given=1; pass+=("$1" "$2"); shift 2 ;;
             --min-wait) [ $# -ge 2 ] || die "$usage"; pass+=("$1" "$2"); shift 2 ;;
             *) break ;;
@@ -553,7 +556,7 @@ hold)
         fi
         exec "$jp" hold "${pass[@]}" -- "$@"
     fi
-    JOBPOOL_SLOTS=${n:-$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)}
+    JOBPOOL_SLOTS=${fallback:-${n:-$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)}}
     export JOBPOOL_SLOTS
     exec "$@"
     ;;
@@ -817,10 +820,10 @@ helix-claim - advisory claims on resources shared between agent sessions
   jobs [-v]                                   the -j a build takes: the jobpool's
                                               target, else cores capped by memory
   pool                                        the live jobpool's target; exit 1 if none
-  hold [-n N] [--min M] [--min-wait S] [--grow FILE] -- <cmd...>
+  hold [-n N] [--min M] [--min-wait S] [--grow FILE] [--fallback F] -- <cmd...>
                                               run cmd with JOBPOOL_SLOTS set: up to N
                                               pool tokens (waiting up to S seconds
-                                              for M) under jobpool, else N or cores;
+                                              for M) under jobpool, else F, N or cores;
                                               --grow keeps the live count in FILE
   resources [--no-test-host]                  memory, load, build -j, live claims,
                                               unpooled heavy runners, top memory

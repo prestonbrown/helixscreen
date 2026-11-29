@@ -469,6 +469,25 @@ TEST_CASE("plr_parse_saved_file reads the name and normalizes empty spellings",
     CHECK_FALSE(out.has_value());
 }
 
+TEST_CASE("plr_parse_interrupted_flag distinguishes interrupted, not interrupted and unknown",
+          "[plr][backend][qidi]") {
+    const auto frame = [](json vars) { return json{{"save_variables", {{"variables", vars}}}}; };
+
+    CHECK(helix::plr_parse_interrupted_flag(frame({{"was_interrupted", true}})) == 1);
+    CHECK(helix::plr_parse_interrupted_flag(frame({{"was_interrupted", false}})) == 0);
+
+    // Anything that is not a stated bool is "unknown" (-1), never a clean 0: a
+    // frame that says nothing must not read as "the last print finished".
+    CHECK(helix::plr_parse_interrupted_flag(json::object()) == -1);
+    CHECK(helix::plr_parse_interrupted_flag(json{{"save_variables", json::object()}}) == -1);
+    CHECK(helix::plr_parse_interrupted_flag(json{{"save_variables", 3}}) == -1);
+    CHECK(helix::plr_parse_interrupted_flag(json{{"save_variables", {{"variables", 3}}}}) == -1);
+    CHECK(helix::plr_parse_interrupted_flag(frame({{"last_file", "a.gcode"}})) == -1);
+    CHECK(helix::plr_parse_interrupted_flag(frame({{"was_interrupted", 1}})) == -1);
+    CHECK(helix::plr_parse_interrupted_flag(frame({{"was_interrupted", "true"}})) == -1);
+    CHECK(helix::plr_parse_interrupted_flag(frame({{"was_interrupted", nullptr}})) == -1);
+}
+
 TEST_CASE("plr_resume_macro_present: keyed on the RESUME_INTERRUPTED macro",
           "[plr][backend][qidi]") {
     helix::PrinterDiscovery stock;

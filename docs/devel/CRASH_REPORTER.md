@@ -7,7 +7,7 @@ How the crash reporter works end-to-end: crash detection, report collection, del
 | File | Purpose |
 |------|---------|
 | `include/system/crash_reporter.h` | CrashReporter API |
-| `src/system/crash_reporter.cpp` | Core logic: parsing, formatting, sending |
+| `src/diagnostics/crash_reporter.cpp` | Core logic: parsing, formatting, sending |
 | `include/ui_crash_report_modal.h` | Modal dialog class |
 | `src/ui/notify/ui_crash_report_modal.cpp` | Modal UI logic and delivery flow |
 | `ui_xml/crash_report_modal.xml` | Modal layout (XML) |
@@ -38,7 +38,12 @@ crash_handler.cpp                  CrashReporter                    CrashReportM
 
 ### Relationship to TelemetryManager
 
-CrashReporter is **independent** of TelemetryManager. Both read crash.txt, but CrashReporter runs first and calls `consume_crash_file()` to delete it. TelemetryManager's `check_previous_crash()` then finds no file and silently skips. This means crash reports are sent even when telemetry is disabled.
+CrashReporter and TelemetryManager both read crash.txt, and they meet in two places.
+
+- **Boot, telemetry opted in:** `TelemetryManager::check_previous_crash()` reads crash.txt without deleting it and enqueues a crash event (skipped when `update_success.json` marks the expected post-update restart). CrashReporter's `consume_crash_file()` rotates the file afterwards. `check_previous_crash()` runs from `TelemetryManager::init()` whether or not telemetry is enabled: it sets `had_update_restart()` (which `Application` uses to skip the crash dialog after an update restart), and only the enqueue of the crash event is gated on the opt-in.
+- **User sends a report:** `CrashReportModal::send_with_bundle()` calls `TelemetryManager::enqueue_crash_event_unconditional()` (and `try_send(true)`) after a successful `try_auto_send()` and before `consume_crash_file()`, because sending the report is consent for a lightweight crash event even when telemetry is off. It is a no-op if a crash event was already enqueued this session.
+
+So crash reports are sent regardless of the telemetry setting, and the telemetry crash event follows either the opt-in or the user's explicit send; it is not skipped because CrashReporter ran first. Dismissing the modal enqueues nothing itself (`include/system/telemetry_manager.h#enqueue_crash_event_unconditional`).
 
 ---
 
@@ -67,9 +72,26 @@ bt:0x566b24
 
 Key-value pairs, one per line; the register set depends on the architecture, and there is one `bt:` line per frame. Parsed by `crash_handler::read_crash_file()`.
 
+### Registers
+
+Every architecture writes `reg_pc` and `reg_sp`, plus `reg_lr` (ARM, aarch64), `reg_ra` (MIPS) or `reg_bp` (x86_64). The rest of the register file follows from the signal's ucontext:
+
+| Architecture | Further `reg_*` lines |
+|---|---|
+| aarch64 (Linux) | `x0`-`x28`, `fp` (x29), `pstate` |
+| ARM32 | `r0`-`r10`, `fp`, `ip`, `cpsr` |
+| x86_64 (Linux) | `rax`, `rbx`, `rcx`, `rdx`, `rsi`, `rdi`, `r8`-`r15`, `eflags` |
+| MIPS | `at`, `v0`, `v1`, `a0`-`a3`, `t0`-`t9`, `s0`-`s7`, `gp`, `fp` |
+
+The callee-saved ones (x19-x28, r4-r10, rbx/r12-r15, s0-s7) are the ones a stack scan cannot recover: a crash where one of them holds a wrong value (#2104) is visible only here. The handler formats each line with `crash_handler::detail::format_register_line()`, which writes into a fixed buffer and allocates nothing. `crash_handler::extra_registers()` returns every register beyond pc/sp/lr/bp (and MIPS `ra`, which is the link register), ordered by letters then number; CrashReporter puts them all in the report's `extra_registers`, which the debug bundle and the user-approved crash report carry. TelemetryManager sends only `RegisterSet::CalleeSaved` (x19-x28, rbx, r12-r15, s0-s7, gp, fp) in the crash event's `extra_registers` object: argument and scratch registers can hold a piece of user data at the crash, such as part of a filename, which the privacy policy says telemetry never sends. A file from an older build simply has fewer `reg_*` lines.
+
 ### Stack overflows
 
 A handler that runs on the faulting stack has no room when that stack is what overflowed. `install()` gives the installing (main) thread a 64 KiB alternate signal stack and registers the fatal signals with `SA_ONSTACK`, so a main-thread overflow still writes crash.txt. `sigaltstack` is per thread: an overflow on any other thread (the Moonraker callbacks, workers) dies with no crash file. On musl builds threads get a 1 MiB stack from the link flags ([BUILD_SYSTEM.md](BUILD_SYSTEM.md#target-specifications)), which makes that much less likely. A SIGSEGV that leaves no crash.txt on a device where `HELIX_CRASH_TEST=1` does write one points at a non-main-thread stack overflow.
+
+### Deaths the app cannot record
+
+A crash signal the handler never caught gets a minimal record from `helix-watchdog` (`recorded_by:watchdog`, no backtrace). So does a SIGKILL (the OOM killer, a stop timeout, a `kill -9`) unless the watchdog was asked to stop or the app left the update-restart marker: `name:SIGKILL`, `uptime`, and `kill_*` lines holding only numbers read unprivileged when the watchdog reaps the app (MemTotal/MemAvailable, memory PSI avg10, peak RSS from `wait4`, OOM-kill counter deltas from `/proc/vmstat` and the cgroup's `memory.events`). `kill_cause` names the OOM killer only when one of those counters moved; otherwise it is `unknown`. `read_crash_file()` passes the `kill_*` lines over, so they reach the debug bundle's raw `crash_txt` but not the report JSON (`src/diagnostics/crash_record.cpp#format_kill_record`). An app started without the watchdog (PAXX's own U1 package) gets no such record.
 
 ---
 
@@ -121,7 +143,7 @@ if (m_crash_reporter.has_crash_report()) {
 }
 ```
 
-The modal self-deletes via `ui_queue_update()` in `on_hide()` - no external ownership needed.
+The modal self-deletes via `helix::ui::queue_update()` in `on_hide()` - no external ownership needed.
 
 ### Startup Order
 

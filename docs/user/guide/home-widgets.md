@@ -73,7 +73,7 @@ Every widget you can put on the Home Panel, in the five groups the Widget Catalo
 | **Network** | Current network connection status - WiFi signal strength (with bar indicator) or Ethernet. When the screen has joined a WiFi network but has not been given an address yet, the tile shows a warning-colored WiFi alert icon in place of the bars, and the bars return once the address arrives. Ethernet takes priority over WiFi. | 1x1 | 0.5x0.5 | Full grid | Yes | None |
 | **Host Health** | How hard the computer running Klipper and your printer's controller boards are working: CPU load and temperature, memory, and the busiest board. It turns amber or red when something needs attention (see [Host Health Widget](home-widgets-controls.md#host-health-widget) below). Tap to open the Performance screen. | 2x1 | 0.5x0.5 | 4x4 | Yes | Performance readings |
 | **Notifications** | Shows pending notification count with a severity badge (info/warning/error). Tap to open the notification history overlay. Remove it and **Advanced > Notification History** takes its place. | 1x1 | 0.5x0.5 | Full grid | Yes | None |
-| **Digital Clock** | Current time and date. Respects your 12/24-hour preference from display settings. Content adapts to size: time only when the date does not fit, time + date once it does (about 1.5x1), time + date + system uptime at 2x2+. Resizes in half-cell steps, see [Snapping and half cells](home-edit-mode.md#snapping-and-half-cells). | 2x1 | 1x1 | 3x3 | Yes | None |
+| **Digital Clock** | Current time and date. Respects your 12/24-hour preference from display settings. Content adapts to size: time only when the date does not fit, time + date once it does (about 1.5x1), time + date + system uptime at 2x2+. Resizes in half-cell steps, see [Snapping and half cells](home-edit-mode.md#snapping-and-half-cells). Pick a clock face with **Configure** in Edit Mode: see [Clock faces](#clock-faces). | 2x1 | 1x1 | 3x3 | Yes | None |
 | **Maintenance** | Print-hour meters for up to seven consumable parts: **XY axis**, **Z axis**, **Nozzle**, **Extruder**, **Air filter**, **Electronics fans** and **Belt tension**. Which ones appear depends on the printer: the air filter needs an enclosure, a chamber filter fan or a filter counter in the firmware, the electronics fans need a Klipper `controller_fan`, and belt tension appears only for Voron-style printers HelixScreen has a profile for. Hours count up while the printer is printing (pauses do not count) and are kept per printer. The ring shows the part closest to its service interval, turning amber at three quarters of the interval and red once it is reached. Wider sizes list the most due parts first with their hours left; at 2x2 each part gets a bar, and the total print time shows where it fits. When a part comes due, a notice appears once when the print ends, or a few seconds after the printer connects if nothing is printing. One due part gets a **Details** button, and several share one notice that opens the Maintenance screen. Tap the tile to open that screen, where each part has a card. Tap a card for its task page, which says what the part does and the steps to service it, and tap **Mark done** afterwards (it asks first). **Reminder intervals** sets each part's interval in hours and an optional calendar limit in days, whichever comes first, where **Off** hides that part. The day limit waits until the screen knows the real date. If you used the Maintenance Meters example plugin, its hours carry over the first time. | 1x1 | 0.5x0.5 | 4x2 | Yes | None |
 | **Tips** | Rotating helpful tips about 3D printing and HelixScreen features. Tap any tip to see the full article. Tips rotate automatically. | 4x2 | 2x1 | Full width x2 | Yes | None |
 | **Shutdown/Reboot** | Shutdown or reboot your printer's host system. Shows a confirmation dialog before acting. When the screen runs on a different machine than the printer, the dialog lets you pick Screen, Printer or Both, and starts on Screen. | 1x1 | 0.5x0.5 | Full grid | Yes | Not available on Android |
@@ -185,6 +185,29 @@ While **not** in Edit Mode, widgets respond to taps and other gestures:
 | Shutdown/Reboot | Shows confirmation, then shuts down/reboots |
 | Firmware Restart | Restarts Klipper firmware |
 | Lock Screen | Locks the screen immediately; requires PIN to unlock |
+
+## Clock Faces
+
+> Added in 1.2.
+
+The Digital Clock can show a face instead of text. The faces are the same ones the clock screensavers use:
+
+- **Text Clock** (the default): the time and, as room allows, the date and uptime
+- **Chronograph**, **Station Clock**, **Neon**, **Bauhaus** and **Orrery**: analog dials
+- **Flip Clock**: flip cards
+- **Nixie Clock**: glowing nixie tubes
+
+To choose one, enter Edit Mode, tap the clock to select it, tap it again to open its menu and tap **Configure**. The **Clock Face** list shows a small still preview of every face beside its name. Tap one and the tile changes at once; there is nothing to confirm. The choice is kept for that clock tile, so two clock tiles can wear different faces.
+
+<!-- TODO: screenshot of the Clock Face picker -->
+
+A face needs room. When the tile is too small for the face you chose, the tile shows the Text Clock instead and keeps your choice, so the face returns as soon as you make the tile bigger. A dial needs a square about 72 pixels across (the Chronograph, with its small dials and date window, about 110), and a flip card or a nixie tube needs room for the four digits of the hour and minute in one row. Where the screen has little memory, a face is drawn smaller inside its tile.
+
+Dials show a seconds hand where the screen can keep up; on a slower screen they move once a minute. A face stops moving while the screen is asleep or the tile is not on the visible page.
+
+A face takes the whole tile, so the date and uptime lines of the Text Clock are not shown with it. The 12/24-hour preference from display settings applies as before. Builds without the screensaver feature, such as some small displays, have no faces and no **Configure** row.
+
+---
 
 ## Macro Button Confirmation
 

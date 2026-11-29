@@ -2,6 +2,7 @@
 
 #include "filament_variants.h"
 
+#include "core/file_io.h"
 #include "core/text_io.h"
 #include "filament_catalog.h"
 #include "filament_database.h"

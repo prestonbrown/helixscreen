@@ -178,7 +178,7 @@ class CrashReporter {
         std::string stack_base;
         std::vector<std::string> stack_dump;
 
-        // Extra registers (ARM32: r0-r12, fp, ip; MIPS: ra, etc.)
+        // Registers beyond pc/sp/lr/bp, from crash_handler::extra_registers()
         // Key = register name (e.g., "r0", "fp"), value = hex string
         std::vector<std::pair<std::string, std::string>> extra_registers;
 
@@ -193,7 +193,7 @@ class CrashReporter {
         int ram_total_mb = 0;
         int cpu_cores = 0;
         // Which FlashForge mod tree this is ("none", "ZMOD" or "Forge-X"). One
-        // platform key ("mips") serves several boards; `board` names the board,
+        // platform key ("mips", "armv7") serves several boards; `board` names the board,
         // this names the mod's filesystem layout.
         std::string mod_flavor;
         std::string board; ///< helix::board::current_info().key

@@ -58,9 +58,9 @@ class FeedChanger : public helix::test::ToolChangerHelper {
         return helix::AmsErrorHelper::success();
     }
 
-    helix::AmsError cancel() override {
+    helix::AmsError do_cancel() override {
         ++cancel_calls_;
-        return ToolChangerHelper::cancel();
+        return ToolChangerHelper::do_cancel();
     }
 
     [[nodiscard]] bool can_cancel_operation() const override {

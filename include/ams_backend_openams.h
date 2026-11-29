@@ -92,12 +92,21 @@ class AmsBackendOpenAms : public AmsSubscriptionBackend, public helix::IDryer {
 
     AmsError recover() override;
     AmsError reset() override;
+    /// reset() and recover() send the manager's clear script, which needs its
+    /// UI API and a clear command it advertises.
+    [[nodiscard]] bool reset_available() const override;
+    [[nodiscard]] bool recover_available() const override {
+        return reset_available();
+    }
 
     /// Only a load the manager is running on its own (a runout reload) can be
     /// cancelled. A load started here holds Klipper's G-code queue until it
     /// finishes, so the cancel command could not run until there is nothing
     /// left to cancel; that case is refused as busy.
-    AmsError cancel() override;
+  protected:
+    AmsError do_cancel() override;
+
+  public:
     /// Also forgets the load or unload this backend dispatched, which would
     /// otherwise outrank the manager's report on the next frame, and retires
     /// its generation so the command's late answer reports no outcome.

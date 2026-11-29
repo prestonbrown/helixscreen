@@ -24,22 +24,6 @@ struct Provider {
     nlohmann::json (*decision_params)(const PendingRequest& req, bool approve);
 };
 
-/// The notification's payload object, or nullptr.
-///
-/// Moonraker wraps every notification's event args in an array, so the object
-/// is params[0] and not params itself.
-const nlohmann::json* notification_payload(const nlohmann::json& msg) {
-    if (!msg.is_object()) {
-        return nullptr;
-    }
-    auto params = msg.find("params");
-    if (params == msg.end() || !params->is_array() || params->empty()) {
-        return nullptr;
-    }
-    const nlohmann::json& payload = (*params)[0];
-    return payload.is_object() ? &payload : nullptr;
-}
-
 /// Read a string member, tolerating the number a firmware may send instead.
 ///
 /// Snapmaker's own screen formats the request id back into the answer with
@@ -150,7 +134,7 @@ std::optional<PendingRequest> parse_request(const std::string& method, const nlo
     if (!provider) {
         return std::nullopt;
     }
-    const nlohmann::json* payload = notification_payload(msg);
+    const nlohmann::json* payload = json_util::notification_payload(msg);
     if (!payload) {
         spdlog::warn("[LanAuth] {} notification carried no payload object", provider->name);
         return std::nullopt;

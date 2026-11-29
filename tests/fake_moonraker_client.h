@@ -217,8 +217,7 @@ class FakeMoonrakerClient : public helix::IMoonrakerClient {
     /// The callbacks a consumer installed through set_on_hardware_discovered() and
     /// set_on_discovery_complete(). Empty until installed.
     std::function<void(const helix::PrinterDiscovery&)> on_hardware_discovered;
-    std::function<void(const helix::PrinterDiscovery&, const nlohmann::json&)>
-        on_discovery_complete;
+    helix::DiscoveryCompleteCallback on_discovery_complete;
 
     /// Every (method, handler) subscription still live, sorted. Take one before
     /// attaching a feature and compare after detaching it: equal means the feature
@@ -380,12 +379,12 @@ class FakeMoonrakerClient : public helix::IMoonrakerClient {
     }
     void parse_objects(const nlohmann::json&) override {}
     void clear_discovery_cache() override {}
+    void set_non_tool_extruders(std::vector<std::string>) override {}
     void
     set_on_hardware_discovered(std::function<void(const helix::PrinterDiscovery&)> cb) override {
         on_hardware_discovered = std::move(cb);
     }
-    void set_on_discovery_complete(
-        std::function<void(const helix::PrinterDiscovery&, const nlohmann::json&)> cb) override {
+    void set_on_discovery_complete(helix::DiscoveryCompleteCallback cb) override {
         on_discovery_complete = std::move(cb);
     }
     void set_bed_mesh_callback(helix::SharedCallback<void(const nlohmann::json&)>) override {}

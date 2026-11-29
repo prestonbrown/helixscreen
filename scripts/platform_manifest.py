@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Read assets/config/platforms.json and answer derived questions about a platform.
 
-Build-time counterpart to src/system/prerender_size_class.cpp. Both evaluate the
+Build-time counterpart to src/content/prerender_size_class.cpp. Both evaluate the
 same ladder, which lives as data in the manifest's "size_classes" section, and
 tests/unit/test_prerender_size_class.cpp asserts the compiled selector agrees
 with it so the two cannot drift apart.

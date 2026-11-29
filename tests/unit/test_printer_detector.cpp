@@ -4506,8 +4506,8 @@ TEST_CASE_METHOD(helix::VariantPresetFixture,
 
 // A Z-Mod AD5M Pro is typed as the stock 5M Pro, but was set up from
 // ad5m_pro_zmod. The boot migration has to read the preset that was installed,
-// or it unions the stock machine's fans and runout switch into the expected
-// hardware of a printer that has none of them (prestonbrown/helixscreen#2064).
+// or it seeds the stock machine's fan roles onto a printer that has none of
+// them (prestonbrown/helixscreen#2064).
 TEST_CASE_METHOD(helix::VariantPresetFixture,
                  "auto_detect_and_save migrates a saved type from its installed variant preset",
                  "[printer_detector][preset]") {
@@ -4521,47 +4521,31 @@ TEST_CASE_METHOD(helix::VariantPresetFixture,
     const std::string df = config.df();
     config.set<std::string>(df + helix::wizard::PRINTER_TYPE, "FlashForge Adventurer 5M Pro");
     config.set<bool>(df + "wizard_completed", true);
-    config.set<nlohmann::json>(
-        df + "hardware/expected",
-        nlohmann::json::array({"heater_bed", "extruder", "fan_generic fanM106"}));
-
     helix::PrinterDiscovery hw;
     hw.set_printer_objects({"extruder", "heater_bed", "fan_generic fanM106"});
 
-    const std::vector<std::string> stock_only = {
-        "fan", "heater_fan hotend_fan", "fan_generic internal_fan", "fan_generic external_fan",
-        "filament_switch_sensor runout_sensor"};
-    auto expected_has = [&](const std::string& name) {
-        const auto expected = config.get<nlohmann::json>(df + "hardware/expected");
-        return std::find(expected.begin(), expected.end(), name) != expected.end();
-    };
+    // The role keys the migration seeds tell the two presets apart.
+    auto role = [&](const char* key) { return config.get<std::string>(df + key, ""); };
 
     SECTION("The installed Z-Mod preset is the one migrated") {
         config.set_preset("ad5m_pro_zmod");
         PrinterDetector::auto_detect_and_save(hw, &config);
 
-        for (const auto& name : stock_only) {
-            CAPTURE(name);
-            CHECK_FALSE(expected_has(name));
-        }
-        CHECK(expected_has("filament_switch_sensor e0_sensor"));
+        CHECK(role("fans/hotend") == "heater_fan heat_fan");
         CHECK_FALSE(config.exists(df + "fans/exhaust"));
     }
 
     SECTION("With no recorded preset the base preset is migrated") {
         PrinterDetector::auto_detect_and_save(hw, &config);
 
-        for (const auto& name : stock_only) {
-            CAPTURE(name);
-            CHECK(expected_has(name));
-        }
+        CHECK(role("fans/exhaust") == "fan_generic external_fan");
     }
 
     SECTION("An installed preset from another family falls back to the base") {
         config.set_preset("ad5x");
         PrinterDetector::auto_detect_and_save(hw, &config);
 
-        CHECK(expected_has("filament_switch_sensor runout_sensor"));
+        CHECK(role("fans/exhaust") == "fan_generic external_fan");
     }
 
     SECTION("An installed variant whose file is gone falls back to the base") {
@@ -4569,8 +4553,183 @@ TEST_CASE_METHOD(helix::VariantPresetFixture,
         config.set_preset("ad5m_pro_zmod");
         PrinterDetector::auto_detect_and_save(hw, &config);
 
-        CHECK(expected_has("filament_switch_sensor runout_sensor"));
+        CHECK(role("fans/exhaust") == "fan_generic external_fan");
     }
+
+    get_printer_state().set_printer_type_sync("");
+    TearDown();
+}
+
+// A printer migrated with its type as the applied mark (no preset name was saved) takes
+// the provisioned path for the preset its type resolves to.
+TEST_CASE_METHOD(helix::VariantPresetFixture,
+                 "a printer marked by its type keeps a user's choice on the next connect",
+                 "[printer_detector][preset][1888]") {
+    SetUp();
+    std::filesystem::copy_file(std::filesystem::current_path() / "assets/config/presets/cc1.json",
+                               temp_dir + "/assets/config/presets/cc1.json");
+    const std::string df = config.df();
+    config.set<std::string>(df + helix::wizard::PRINTER_TYPE, "Elegoo Centauri Carbon");
+    config.set<std::string>(df + helix::wizard::kPresetApplied,
+                            std::string(helix::wizard::kPresetAppliedForType) +
+                                "Elegoo Centauri Carbon");
+    config.set<std::string>(df + "fans/part", "fan_generic aux_fan");
+
+    helix::PrinterDiscovery hw;
+    hw.set_printer_objects({"extruder", "heater_bed", "fan", "fan_generic aux_fan"});
+    PrinterDetector::auto_detect_and_save(hw, &config);
+
+    CHECK(config.get<std::string>(df + "fans/part", "") == "fan_generic aux_fan");
+    // The roles it never held are still filled in from the preset.
+    CHECK(config.get<std::string>(df + "heaters/bed", "") == "heater_bed");
+
+    get_printer_state().set_printer_type_sync("");
+    TearDown();
+}
+
+// The mark records the type it was made for. A type picked since then is another
+// printer, and its preset merges whole once.
+TEST_CASE_METHOD(helix::VariantPresetFixture,
+                 "a printer marked by its type takes a newly picked type's preset whole",
+                 "[printer_detector][preset][1888]") {
+    SetUp();
+    for (const char* name : {"cc1", "ad5m_pro"}) {
+        std::filesystem::copy_file(std::filesystem::current_path() / "assets/config/presets" /
+                                       (std::string(name) + ".json"),
+                                   temp_dir + "/assets/config/presets/" + name + ".json");
+    }
+    const std::string df = config.df();
+    config.set<std::string>(df + helix::wizard::PRINTER_TYPE, "Elegoo Centauri Carbon");
+    config.set<std::string>(df + helix::wizard::kPresetApplied,
+                            std::string(helix::wizard::kPresetAppliedForType) +
+                                "Elegoo Centauri Carbon");
+    config.set<std::string>(df + "fans/hotend", "heater_fan extruder");
+
+    helix::PrinterDiscovery hw;
+    hw.set_printer_objects({"extruder", "heater_bed", "fan", "heater_fan hotend_fan"});
+    PrinterDetector::apply_type_choice(&config, "FlashForge Adventurer 5M Pro", hw);
+
+    CHECK(config.get<std::string>(df + "fans/hotend", "") == "heater_fan hotend_fan");
+    CHECK(config.get<std::string>(df + helix::wizard::kPresetApplied, "") == "ad5m_pro");
+
+    get_printer_state().set_printer_type_sync("");
+    TearDown();
+}
+
+// A Z-Mod printer's preset is its base preset's _zmod variant, which a mark recorded for
+// its type covers: the variant fills in, and the mark takes the variant's name.
+TEST_CASE_METHOD(helix::VariantPresetFixture,
+                 "a printer marked by its type takes its firmware variant without a full merge",
+                 "[printer_detector][preset][1888]") {
+    SetUp();
+    for (const char* name : {"ad5m_pro", "ad5m_pro_zmod"}) {
+        std::filesystem::copy_file(std::filesystem::current_path() / "assets/config/presets" /
+                                       (std::string(name) + ".json"),
+                                   temp_dir + "/assets/config/presets/" + name + ".json");
+    }
+    const std::string df = config.df();
+    const std::string type = "FlashForge Adventurer 5M Pro";
+    config.set<std::string>(df + helix::wizard::PRINTER_TYPE, type);
+    config.set<std::string>(df + helix::wizard::kPresetApplied,
+                            std::string(helix::wizard::kPresetAppliedForType) + type);
+    config.set<std::string>(df + "fans/part", "fan_generic mine");
+
+    helix::PrinterDiscovery hw;
+    hw.set_printer_objects({"extruder", "heater_bed", "fan_generic fanM106", "zmod"});
+    REQUIRE(PrinterDetector::apply_type_choice(&config, type, hw) == "ad5m_pro_zmod");
+
+    CHECK(config.get<std::string>(df + "fans/part", "") == "fan_generic mine");
+    CHECK(config.get<std::string>(df + helix::wizard::kPresetApplied, "") == "ad5m_pro_zmod");
+
+    get_printer_state().set_printer_type_sync("");
+    TearDown();
+}
+
+// A Z-Mod printer already holding its variant has nothing for a second pick of its type to
+// fill. That must not read as a missing variant file and merge the stock base over it.
+TEST_CASE_METHOD(helix::VariantPresetFixture,
+                 "picking a Z-Mod printer's type again leaves the user's choices alone",
+                 "[printer_detector][preset][1888]") {
+    SetUp();
+    for (const char* name : {"ad5m_pro", "ad5m_pro_zmod"}) {
+        std::filesystem::copy_file(std::filesystem::current_path() / "assets/config/presets" /
+                                       (std::string(name) + ".json"),
+                                   temp_dir + "/assets/config/presets/" + name + ".json");
+    }
+    const std::string df = config.df();
+    const std::string type = "FlashForge Adventurer 5M Pro";
+    config.set<std::string>(df + helix::wizard::PRINTER_TYPE, type);
+    config.set<std::string>(df + helix::wizard::kPresetApplied, "ad5m_pro_zmod");
+    config.set<std::string>(df + "fans/part", "fan_generic mine");
+
+    helix::PrinterDiscovery hw;
+    hw.set_printer_objects({"extruder", "heater_bed", "fan_generic fanM106", "zmod"});
+    for (int pick = 0; pick < 2; ++pick) {
+        CAPTURE(pick);
+        PrinterDetector::apply_type_choice(&config, type, hw);
+        CHECK(config.get<std::string>(df + "fans/part", "") == "fan_generic mine");
+        // The stock base names an exhaust fan the Z-Mod preset does not.
+        CHECK_FALSE(config.exists(df + "fans/exhaust"));
+        CHECK(config.get<std::string>(df + helix::wizard::kPresetApplied, "") == "ad5m_pro_zmod");
+    }
+
+    get_printer_state().set_printer_type_sync("");
+    TearDown();
+}
+
+// A resumed first wizard picks the type it picked before. The preset is already merged,
+// so nothing is filled, yet the pick still names the preset in force: that is what lets
+// the wizard collapse the hardware steps the preset answers.
+TEST_CASE_METHOD(helix::VariantPresetFixture,
+                 "picking the type whose preset is already merged still reports that preset",
+                 "[printer_detector][preset][1888]") {
+    SetUp();
+    std::filesystem::copy_file(std::filesystem::current_path() /
+                                   "assets/config/presets/ad5m_pro.json",
+                               temp_dir + "/assets/config/presets/ad5m_pro.json");
+    const std::string df = config.df();
+    const std::string type = "FlashForge Adventurer 5M Pro";
+    helix::PrinterDiscovery hw;
+    hw.set_printer_objects({"extruder", "heater_bed", "fan"});
+    REQUIRE(PrinterDetector::apply_type_choice(&config, type, hw) == "ad5m_pro");
+    config.set<std::string>(df + "fans/part", "fan_generic mine");
+
+    CHECK(PrinterDetector::apply_type_choice(&config, type, hw) == "ad5m_pro");
+    CHECK(config.get<std::string>(df + "fans/part", "") == "fan_generic mine");
+
+    get_printer_state().set_printer_type_sync("");
+    TearDown();
+}
+
+// A printer added from the printer list (PrinterSwitchFlow::add_printer) gets an entry
+// with only its host, so it never records wizard_completed. Every reconnect to it, a
+// printer switch included, runs discovery's preset migration for its saved type, and a
+// choice the user made on that printer has to survive it.
+TEST_CASE_METHOD(helix::VariantPresetFixture,
+                 "a user's choice on a printer added without the wizard survives switching back",
+                 "[printer_detector][preset][1888]") {
+    SetUp();
+    std::filesystem::copy_file(std::filesystem::current_path() / "assets/config/presets/cc1.json",
+                               temp_dir + "/assets/config/presets/cc1.json");
+    config.set<bool>(config.df() + "wizard_completed", true);
+
+    config.add_printer("printer-2", {{"moonraker_host", "192.0.2.10"}, {"moonraker_port", 80}});
+    REQUIRE(config.set_active_printer("printer-2"));
+    helix::PrinterDiscovery hw;
+    hw.set_printer_objects({"extruder", "heater_bed", "fan", "fan_generic aux_fan"});
+
+    // First connection: the type is known and the preset seeds the printer's roles.
+    config.set<std::string>(config.df() + helix::wizard::PRINTER_TYPE, "Elegoo Centauri Carbon");
+    PrinterDetector::auto_detect_and_save(hw, &config);
+    REQUIRE(config.get<std::string>(config.df() + "fans/part", "") == "fan");
+
+    // The user assigns the part fan to another output, then switches away and back.
+    config.set<std::string>(config.df() + "fans/part", "fan_generic aux_fan");
+    REQUIRE(config.set_active_printer("default"));
+    REQUIRE(config.set_active_printer("printer-2"));
+    PrinterDetector::auto_detect_and_save(hw, &config);
+
+    CHECK(config.get<std::string>(config.df() + "fans/part", "") == "fan_generic aux_fan");
 
     get_printer_state().set_printer_type_sync("");
     TearDown();

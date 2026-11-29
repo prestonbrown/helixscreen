@@ -68,7 +68,7 @@ class SafetyLimitsFixture : public LVGLTestFixture {
         api_.reset();
 
         // update_safety_limits_from_printer() lands its results through
-        // ui_queue_update(); those callbacks capture state_'s subjects, which
+        // queue_update(); those callbacks capture state_'s subjects, which
         // die the moment this body returns.
         helix::ui::UpdateQueue::instance().drain();
         state_.deinit_subjects();

@@ -3,7 +3,7 @@
 
 #if HELIX_HAS_PLUGINS
 
-#include "core/text_io.h"
+#include "core/file_io.h"
 #include "core/timer_guard.h"
 #include "lua_bindings.h"
 

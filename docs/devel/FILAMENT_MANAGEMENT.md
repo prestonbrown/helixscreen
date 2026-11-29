@@ -79,7 +79,7 @@ HelixScreen uses a backend abstraction layer to support multiple multi-filament 
 
 1. **Discovery**: `PrinterDiscovery::parse_objects()` scans Klipper's `printer.objects.list` for `mmu`, `AFC`, `toolchanger`, `ace`, `AFC_stepper lane*`, `AFC_hub *`, `tool T*`, and `filament_switch_sensor _ifs_port_sensor_*` objects. A system whose name cannot decide the claim (`oams_manager`) is settled from its status by `claim_status_query()` / `settle_status_claims()` before the hardware callback fires ([FILAMENT_BACKEND_OPENAMS.md](FILAMENT_BACKEND_OPENAMS.md)).
 2. **Backend Creation**: `AmsState::init_backend_from_hardware()` calls `AmsBackend::create()` with the detected `AmsType` and Moonraker dependencies.
-3. **Slot State**: Each backend stores per-slot state in its `SlotRegistry` instance (`slots_`), which provides indexed access, name lookup, and multi-unit reorganization. Moonraker status updates write to the registry under the backend's mutex.
+3. **Slot State**: AFC, Happy Hare and AD5X IFS (and the mock) store per-slot state in a `SlotRegistry` instance (`slots_`), which provides indexed access, name lookup, and multi-unit reorganization; the other backends hold their slots in `system_info_.units` (see [SlotRegistry](#slotregistry-per-slot-state)). Moonraker status updates write to the slot store under the backend's mutex.
 4. **State Sync**: Backend emits events (`STATE_CHANGED`, `SLOT_CHANGED`, etc.) which `AmsState` translates to LVGL subject updates.
 5. **UI Binding**: XML widgets bind to subjects (`ams_type`, `ams_action`, `current_slot`, `slots_version`, etc.) for reactive updates.
 
@@ -416,11 +416,12 @@ Per backend:
 |---------|---------|------------|
 | AFC | `SET_MATERIAL LANE={lane} MATERIAL={material}` | `is_safe_material_param()` + `gcode_param_value()` |
 | Happy Hare | `MMU_GATE_MAP GATE={n} … MATERIAL={material}` | same pair |
-| CFS | `_BOX_SLOT_SET SLOT={n} MATERIAL=… BRAND=… NAME=…` | local `quote_gcode_param()` (`ams_backend_cfs.cpp`) - always quotes, escapes `\` and `"`, folds CR/LF to a space. It escapes rather than rejects because `BRAND`/`NAME` are free-form strings arriving from RFID, not values the user picked from a list |
+| CFS (Fork) | `_BOX_SLOT_SET SLOT={n} MATERIAL=… BRAND=… NAME=…` | `is_safe_material_param()` on the material (letters, digits, space and `+ - _ . ( ) /` only), `is_safe_text_param()` on brand and name (printable ASCII except `" \ # ; *`), every value always quoted (`slot_set_gcode`). The command requires a material, so a refused one sends nothing; a refused brand or name goes out empty and the lane record keeps it |
+| ACE (ACEPRO driver) | `ACE_SET_SLOT INSTANCE={i} INDEX={n} COLOR=r,g,b MATERIAL=… TEMP=…` | `is_safe_material_param()` (letters, digits, space and `+ - _ . ( ) /` only), always quoted (`set_slot_gcode`). MATERIAL is required, so a refused one sends nothing |
 | AD5X IFS | `_IFS_VARS types="['PLA', …]"` | `build_type_list_value()` emits an already-quoted Python list literal. This is a mirror to the lessWaste/bambufy plugin, not the primary persistence path |
 | Tool changer (Z-Mod) | `CHANGE_ZCOLOR SLOT={n} HEX={RRGGBB} TYPE={material} SILENT=1` | `SLOT` is 1-based: the backend's 0-based slot index plus one. `HEX` and `TYPE` are both required for a prompt-free write, so the send always carries the slot's current colour too, snapped to the firmware palette first; `normalize_material()` maps into `zmod_color.valid_types` by compat group, then `is_safe_material_param()` + `gcode_param_value()` (`src/printer/ams_backend_toolchanger.cpp#apply_user_edit`). See [FILAMENT_BACKEND_TOOLCHANGER.md](FILAMENT_BACKEND_TOOLCHANGER.md#z-mod-on-the-creator-5-pro) |
 
-Backends that persist through `FilamentSlotOverrideStore` (IFS, Snapmaker, ACE)
+Backends that persist through `FilamentSlotOverrideStore` (IFS, Snapmaker, ACE on a driver that stores no edit)
 or through a numeric id (QIDI Box's `SAVE_VARIABLE VARIABLE=filament_slot{n}`)
 never put the string on a G-code line and need neither helper.
 
@@ -431,7 +432,10 @@ filename legitimately carries characters no material name would - see
 
 **A rejected material is an error, not a silent skip.** `AmsBackendAfc::apply_user_edit()`
 and `AmsBackendHappyHare::apply_user_edit()` issue every *other* write first, then
-return `AmsResult::COMMAND_FAILED` naming the material. The user keeps the color,
+return `AmsErrorHelper::material_not_sendable()`, a partial success naming the material.
+ACE and CFS, whose one command requires the material, send nothing and return the same
+error without the partial flag, so the lane drops the pending edit and shows what the
+unit holds. The user keeps the color,
 weight and Spoolman link and is told which part did not land; returning success
 for a write that never happened is what made this invisible for so long.
 
@@ -935,7 +939,7 @@ data.
 
 **The preset's macro mark and the picker's row.** A preset whose material names a macro
 (`MaterialOverride::names_a_macro`) shows the `script_text` glyph, bound to
-`preset_material_<slot>_has_macro` from `src/system/preset_materials.cpp#refresh_subjects`; the spool
+`preset_material_<slot>_has_macro` from `src/settings/preset_materials.cpp#refresh_subjects`; the spool
 preset's is bound to `filament_spool_preset_has_macro`. The glyph sits before the name while the
 name fits beside it, and before the temperature line in a narrower button (480x320 and 480x272):
 `src/ui/filament/ui_panel_filament.cpp#preset_fit_temps` measures both with
@@ -3301,6 +3305,14 @@ The dryer is the `IDryer` capability (`include/ams_dryer.h`), reached with `back
 | `update_drying(temp, minutes, fan, unit)` | NOT_SUPPORTED | Change temp/time mid-session |
 | `get_drying_presets()` | `get_default_drying_presets()` | Return material-preset list |
 
+### Shared Dryer Decisions
+
+`include/dryer_request.h` holds what the dryer backends decide the same way; each backend reads its own state, asks it, and emits its own command.
+
+- `classify_dryer_request(limits, temp, minutes)` returns a verdict: accepted with the temperature and duration to send, or refused with a reason. The temperature must be a finite target above 0 within the unit's range (`dryer_temp_in_range()`; a floor of 0 is unset; a unit stating no ceiling is held to `DryerInfo`'s default one, never left unbounded) and the duration in 1..`max_duration_min`; `dryer_refusal_error()` turns a refusal into the error the overlay shows. Every backend with a dryer refuses before it sends anything: ACE, MultiACE, AFC, the QIDI box, OpenAMS (against a seven-day ceiling) and Happy Hare (its `heater_max_temp`, else `DryerInfo`'s defaults, with the default floor dropped when `heater_max_temp` sits below it; a retarget and a retime are judged too, a retime before its stop). The mock simulates and checks nothing.
+- `restart_drying(dryer, temp, minutes, fan, unit)` is a stop-and-restart adjustment over `restart_request()`: a negative temperature keeps the target, a negative duration keeps what is left. ACE, MultiACE and AFC use it for `update_drying()`.
+- `dryer_countdown(end_epoch, now)` is the time left of a cycle with a known end. The QIDI box and Happy Hare's HelixScreen-started cycles count down with it.
+
 ### Backend Support Matrix
 
 **Boxes** is what the backend reports to the environment-zone layer: heated (a sensor and a heater), passive (a sensor, nothing to drive), or none. A passive box still gets a card, a humidity verdict and storage advice; it just has no controls. Zone shapes are [FILAMENT_ENVIRONMENT_ZONES.md](FILAMENT_ENVIRONMENT_ZONES.md) § Backend matrix.
@@ -3417,7 +3429,7 @@ The `AmsDeviceOperationsOverlay` (`ui_ams_device_operations_overlay.h`) consolid
 |--------|---------------------------|-------------|
 | Home | `MMU_HOME` / `AFC_RESET` | Reset to home position (label follows `IGateSelector::reset_button_label()`, else `Reset`; AFC sends `AFC_RESET`, not `AFC_HOME`) |
 | Recover | `MMU_RECOVER` / `AFC_RESET` | Attempt error recovery. A backend answering `supports_recover_with_state()` opens `AmsRecoverStateModal` instead, which sends the user's asserted slot and loaded state through `recover_with_state()` |
-| Abort | `cancel()` | Cancel current operation |
+| Abort | `cancel()` | Cancel current operation; with none in flight it sends nothing |
 | Bypass Toggle | `enable_bypass()` / `disable_bypass()` | Toggle bypass mode (if supported) |
 
 ### Unit Type
@@ -3770,7 +3782,7 @@ of the primary backend. Ask it, not `get_backend() != nullptr`, `backend_count()
 | Too many tools | `current_fit_machine()` passes `is_available()` |
 | First-run wizard and expected hardware | `WizardAmsIdentifyStep::should_skip()` |
 | Tour | `tour::hardware_has_ams()` |
-| Printer image variant | `src/system/printer_image_manager.cpp#detected_hardware_facts` |
+| Printer image variant | `src/content/printer_image_manager.cpp#detected_hardware_facts` |
 | Printer manager chips | `src/ui/printers/printer_manager_chips.cpp#gather_capability_chip_facts` |
 
 A sensor a backend claims by name is the printer's own once that backend reports its
@@ -4129,12 +4141,13 @@ Create include/ams_backend_mysystem.h and src/printer/ams_backend_mysystem.cpp. 
 - `handle_status()` -- Parse your status object
 - `backend_log_tag()` -- The log prefix, like `"[AMS AFC]"`
 - `do_load_filament()`, `do_unload_filament()`, `do_select_slot()`, `do_change_tool()` -- The operations, reached only after the gate has passed. When one operation is really another, forward to the sibling `do_*`, never to the public entry point
+- `do_cancel()` -- The cancel, reached only while an operation is in flight. `cancel()` itself sends nothing and succeeds when none is: an action other than IDLE, `AmsSystemInfo::hidden_operation` (set by a backend whose work the action does not show: AFC's eject queue, a tool changer's mount-to-feed run), a tracked device action, or a claimed filament op. Device Operations' Abort follows the same inputs through `ams_cancel_reach()`
 
 And the pure virtuals of `AmsBackend` (`include/ams_backend.h`) that the subscription base leaves to you:
 
 - `get_type()`, `get_system_info()` -- State queries
 - `get_topology()`, `get_filament_segment()`, `get_slot_filament_segment()`, `infer_error_segment()` -- Path visualization
-- `recover()`, `reset()`, `cancel()` -- Recovery
+- `recover()`, `reset()` -- Recovery
 - `apply_user_edit()` -- Filament identity. Every link and identity write is a person's edit
   through `AmsState::commit_slot_edit()`; a metered weight reaches the live slot through
   `update_slot_weight_impl()` (the `AmsSubscriptionBackend` default writes the slot and hands a
@@ -4172,6 +4185,9 @@ static constexpr BackendTraits kTraits = [] {
 (`include/ams_capability.h`). To publish one, inherit the interface and return
 `static_cast<I*>(this)` from `capability()` for `helix::type_tag<I>()`, deferring to the base for
 any other tag. The interface sits in its own header, so changing it rebuilds only its users.
+A hook goes on `AmsBackend` itself only as a generic question with a default every other backend
+relies on (#1948). A new virtual there past the ceiling in `scripts/design_ratchets.py`
+(`AMS_BACKEND_VIRTUAL_CEILING`) warns as the `ams-backend-virtuals` design ratchet.
 A caller spells out what a backend without the interface means: the sidebar's button reads
 `"Reset"`, and an operation reports `AmsErrorHelper::not_supported`.
 

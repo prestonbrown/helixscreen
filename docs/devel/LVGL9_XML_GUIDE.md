@@ -1708,7 +1708,7 @@ syntax:
 
 **Every duration is scaled by the animations preference, and can become `0`.**
 HelixScreen drives `lv_xml_set_transition_scale()` from the animations-enabled
-setting (`src/system/display_settings_manager.cpp#init_subjects`); with animations
+setting (`src/settings/display_settings_manager.cpp#init_subjects`); with animations
 off, every duration authored in XML runs as `0` - instant - no matter what the XML
 says. `HelixTestFixture` forces that preference off suite-wide
 (`tests/helix_test_fixture.cpp#reset_all`), so a test asserting on a transition's
@@ -1872,7 +1872,7 @@ if (!index || *index < 0 || static_cast<size_t>(*index) >= self.issue_names_.siz
 - No heap payload, no `lv_obj_add_event_cb()` and no delete callback to free it:
   the user data is the `$index` string the engine already owns.
 
-`src/ui/settings/ui_settings_hardware_health.cpp#on_issue_action` is the worked
+`src/ui/settings/ui_settings_hardware_health.cpp#on_row_button` is the worked
 example. The AMS unit tiles, the widget catalog, the pre-print option tiles, the
 barcode scanner, fan and nozzle rows and the power device picker follow the same
 pattern.

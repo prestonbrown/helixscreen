@@ -3,7 +3,7 @@ idf_component_register(SRCS "app_main.c" "board_display.c" "lvgl_glue.c" "touch_
                              "storage_mount.c" "net_hil.cpp" "font_registration.c" "serial_snapshot.c"
                        PRIV_REQUIRES esp_timer esp_mm esp_hw_support app_update esp_lcd driver helixcore helixnet helixapp pthread
                                      mbedtls
-                                     esp_wifi esp_netif esp_event nvs_flash joltwallet__littlefs
+                                     esp_wifi esp_netif esp_event nvs_flash esp_littlefs
                                      jkent__frogfs
                        INCLUDE_DIRS "." "../boards")
 

@@ -21,7 +21,7 @@ from helix.app import HelixApp
 
 _REPO = Path(__file__).resolve().parents[2]
 _BINARY = Path(os.environ.get("HELIX_UI_BINARY", str(_REPO / "build" / "bin" / "helix-screen")))
-_LANGUAGES = _REPO / "src" / "system" / "system_settings_manager.cpp"
+_LANGUAGES = _REPO / "src" / "settings" / "system_settings_manager.cpp"
 
 
 def _german_index() -> int:

@@ -6,7 +6,7 @@ import { ERROR_EVENTS_PER_DEVICE_PER_DAY } from "../flood_cap";
 import worker, { CDN_CRON, LOOP_CRON, configuredFeature, deriveFeatureAdoption, toYesNo } from "../index";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { col } from "../schema";
+import { col, POINT_KINDS } from "../schema";
 import { mapEventToDataPoints } from "../analytics";
 import * as queries from "../queries";
 import { parseRange } from "../queries";
@@ -734,6 +734,56 @@ describe("Analytics Engine dual-write", () => {
     expect(capped).toBe(20);
     const raw = Array.from(env.TELEMETRY_BUCKET._storage.keys()).filter((k) => k.startsWith("events/"));
     expect(raw).toHaveLength(ERROR_EVENTS_PER_DEVICE_PER_DAY / 20 + 1);
+  });
+
+  it("ingests a field it has no column for: R2 keeps it, Analytics Engine omits it", async () => {
+    const snapshot = validEvent({
+      event: "memory_snapshot",
+      schema_version: 3,
+      trigger: "hourly",
+      uptime_sec: 3600,
+      rss_kb: 120000,
+      vm_size_kb: 200000,
+      vm_peak_kb: 210000,
+      vm_hwm_kb: 125000,
+      system_total_mb: 3900,
+      system_available_mb: 2500,
+      print_state: 1,
+    });
+    const ingest = async () => {
+      env.TELEMETRY_ANALYTICS.writeDataPoint.mockClear();
+      const res = await worker.fetch(ingestRequest([snapshot]), env);
+      expect(res.status).toBe(200);
+      expect(((await res.json()) as { status: string }).status).toBe("ok");
+      return env.TELEMETRY_ANALYTICS.writeDataPoint.mock.calls[0][0] as {
+        indexes: string[];
+        doubles: number[];
+      };
+    };
+
+    // The table a worker predating a client field runs with: the column is
+    // simply absent, so the point is built from the declared columns only.
+    const columns = POINT_KINDS.memory_snapshot.columns;
+    const at = columns.findIndex((c) => c.field === "print_state");
+    expect(at).toBeGreaterThanOrEqual(0);
+    const [column] = columns.splice(at, 1);
+    let point: { indexes: string[]; doubles: number[] };
+    let rawBody = "";
+    try {
+      point = await ingest();
+      const raw = Array.from(env.TELEMETRY_BUCKET._storage.values()).find((o) =>
+        o.key.startsWith("events/"),
+      );
+      rawBody = raw?.body ?? "";
+    } finally {
+      columns.splice(at, 0, column);
+    }
+    // Slot 7 (doubles[6]) stays empty for the undeclared field; R2 keeps the raw event.
+    expect(point.indexes).toEqual(["memory_snapshot"]);
+    expect(point.doubles[6]).toBe(0);
+    expect(JSON.parse(rawBody)[0].print_state).toBe(1);
+    // The current table stores the same field in that slot, as the value plus one.
+    expect((await ingest()).doubles[6]).toBe(2);
   });
 
   it("does not write to Analytics Engine when R2 fails", async () => {

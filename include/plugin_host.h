@@ -8,6 +8,7 @@
 #include "lua_runtime.h"
 #include "plugin_backend.h"
 #include "plugin_consts.h"
+#include "plugin_host_api.h"
 #include "plugin_manifest.h"
 #include "plugin_menu.h"
 #include "plugin_overlay_host.h"
@@ -54,7 +55,7 @@ struct PluginInfo {
 
 /// Owns every plugin: discovery, enable state, memory budget, load, unload and faults.
 /// Main thread only.
-class PluginHost {
+class PluginHost : public PluginHostApi {
   public:
     struct Deps {
         PluginBackend backend;
@@ -70,7 +71,7 @@ class PluginHost {
     };
 
     explicit PluginHost(Deps deps);
-    ~PluginHost();
+    ~PluginHost() override;
     PluginHost(const PluginHost&) = delete;
     PluginHost& operator=(const PluginHost&) = delete;
 
@@ -82,7 +83,7 @@ class PluginHost {
     /// on disk is unloaded (when loaded), re-read and reconsidered; each id
     /// whose manifest is gone is unloaded and dropped. Ids not named keep
     /// their runtime and generation.
-    void rescan(const std::vector<std::string>& ids);
+    void rescan(const std::vector<std::string>& ids) override;
 
     /// The host the app runs, or nullptr.
     static PluginHost* live();
@@ -126,12 +127,12 @@ class PluginHost {
     bool owns_row_binding(const void* ud);
 
     /// plugin_menu::any_declared over the loaded, unfaulted plugins.
-    bool menu_declared(MenuKind kind, std::string_view plugin_id = {}) const;
+    bool menu_declared(MenuKind kind, std::string_view plugin_id = {}) const override;
     /// plugin_menu::resolve: runs each item's check, applies plugin_menu::row_cap.
     std::vector<plugin_menu::Entry> resolve_menu(MenuKind kind, const json& context,
-                                                 std::string_view only_plugin = {});
+                                                 std::string_view only_plugin = {}) override;
     /// plugin_menu::activate: runs the item's handler when `e.gen` is still loaded.
-    void activate_menu(const plugin_menu::Entry& e, const json& context);
+    void activate_menu(const plugin_menu::Entry& e, const json& context) override;
 
     /// The body of the global `plugin_event` XML callback.
     void dispatch_event(std::string_view user_data);

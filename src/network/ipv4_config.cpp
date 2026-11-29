@@ -4,6 +4,7 @@
 #include "ipv4_config.h"
 
 #include "core/data_root_resolver.h"
+#include "core/file_io.h"
 #include "core/text_io.h"
 #include "json_utils.h"
 

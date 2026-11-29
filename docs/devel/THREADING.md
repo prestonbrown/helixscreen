@@ -276,7 +276,7 @@ Don't "fix" a missing abort in a release build.
 if (tok.expired()) return; // L081_OK: synchronous wait wrapper, dtor joins this thread
 ```
 
-See `src/system/camera_stream.cpp` for legitimate examples.
+See `src/camera/camera_stream.cpp` for legitimate examples.
 
 **The comment silences the lint gate, not the runtime detector.** For a site that runs on a
 background thread every launch, that leaves the anomaly channel emitting a hit per launch
@@ -373,7 +373,7 @@ event linked list → SIGSEGV in `lv_event_mark_deleted` (#776, #190, #80).
 **What counts as "inside a queued callback"** - everything that runs through
 `process_pending()`:
 
-- `helix::ui::queue_update(...)` / `ui_queue_update(...)` lambdas
+- `helix::ui::queue_update(...)` lambdas
 - `register_overlay_close_callback(...)` lambdas
 - `AsyncLifetimeGuard::defer(...)` / `lifetime_.defer(...)` lambdas
 - `LifetimeToken::defer(...)` / `tok.defer(...)` lambdas
@@ -984,6 +984,17 @@ until its thread has left it. Without it a callback's post could hand libhv a NU
 take the loop thread down with a SIGSEGV: `tests/unit/test_event_loop_stop_race.cpp` forces
 that crash under ThreadSanitizer on an unpatched tree.
 
+`EventLoopThread::stop(true)` waits for the loop thread whether or not this call is the one that
+asked the loop to stop, and `join()` recognizes the loop thread by the id it stored at its start
+(`patches/libhv-eventloopthread-join.patch`). Before it, `stop(true)` asked the loop for its thread
+id and got the caller's own back once `EventLoop::run()` had cleared the loop, so it returned without
+joining and an owner that then destroyed what a close callback still used raced `hloop_free()`.
+`tests/unit/test_event_loop_stop_race.cpp` forces both windows. A callback that must know
+whether it runs on the loop thread asks `EventLoopThread::is_loop_thread()`, never the
+loop's `isInLoopThread()`: that turns false as soon as the loop is cleared, while the
+teardown's close callbacks are still running on that thread. `BeltStreamClient::stop()`
+relies on it to leave its join to the owner when a callback stops the stream.
+
 `EventLoopThread` cannot be restarted after `stop()`, because the loop is gone once its
 thread has left `run()`. A backend that must survive being disabled keeps its thread running
 and tears its connections down instead, as both WiFi backends do in their `stop()`.
@@ -1075,7 +1086,7 @@ queued callbacks can't leak between tests. It also opts into
 ### Off-thread LVGL calls abort
 
 `helix-tests` and `--test` run with the LVGL thread check in abort mode
-(`src/system/lvgl_thread_check.cpp`, `patches/lvgl_thread_check_hook.patch`): a subject
+(`src/core/lvgl_thread_check.cpp`, `patches/lvgl_thread_check_hook.patch`): a subject
 write or notify, `lv_timer_create`/`lv_timer_delete`, or `lv_obj_delete`/`lv_obj_clean`
 reached from a thread other than UpdateQueue's main thread prints an `[LvglThreadCheck]`
 block with a backtrace to stderr and aborts. `HELIX_LVGL_THREAD_CHECK=report` instead

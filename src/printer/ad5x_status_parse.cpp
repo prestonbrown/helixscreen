@@ -160,10 +160,9 @@ void read_ifs_status_object(const json& obj, ZColorSilentResult& result) {
     // resurrection from a stale ffmColor impossible (#981). All or nothing: one
     // non-boolean entry discards the array rather than inventing a value for
     // that port.
-    auto ports_it = obj.find("Ports");
+    const auto* ports_it = helix::json_util::find_array(obj, "Ports");
     // One entry per port: never fewer than one IFS has, never more than kMaxPorts.
-    if (ports_it == obj.end() || !ports_it->is_array() ||
-        ports_it->size() < static_cast<size_t>(kDefaultPorts) ||
+    if (ports_it == nullptr || ports_it->size() < static_cast<size_t>(kDefaultPorts) ||
         ports_it->size() > static_cast<size_t>(kMaxPorts)) {
         return;
     }
@@ -428,9 +427,8 @@ SaveVariables parse_save_variables(const json& vars, const std::string& known_pr
     // legitimately hold 4 entries, and a non-array row is not ours to judge.
     if (p == "less_waste") {
         for (const std::string& key : {p + "_colors", p + "_types"}) {
-            const auto it = vars.find(key);
-            if (it != vars.end() && it->is_array() &&
-                it->size() < static_cast<size_t>(kToolMapSize)) {
+            const auto* it = helix::json_util::find_array(vars, key);
+            if (it != nullptr && it->size() < static_cast<size_t>(kToolMapSize)) {
                 out.short_tool_list = std::make_pair(key, it->size());
                 break;
             }

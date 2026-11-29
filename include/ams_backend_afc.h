@@ -505,7 +505,10 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         return true;
     }
 
-    AmsError cancel() override;
+  protected:
+    AmsError do_cancel() override;
+
+  public:
     /// Also drops the optimistic dispatch, whose ack the restart ended, and
     /// retires its generation so a late ack resolves nothing.
     void on_klipper_restarted() override;
@@ -721,6 +724,8 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     }
     SlotInfo* cached_slot_locked(int slot_index) override;
     void prepare_lane_repaint_locked(int slot_index, SlotInfo& slot) override;
+    /// The lane's AFC config name (`lane1`), which a tag reader names it by.
+    [[nodiscard]] std::string tag_lane_name(int slot_index) const override;
 
   private:
     /// Whether AFC has Spoolman configured, from its status `spoolman` (a URL,
@@ -1137,7 +1142,8 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// position: AFC registers T<n> for every tool in every lane's map (the
     /// extras of a multi-tool lane included), so lane4 may run T7 on a
     /// four-lane unit, and SET_MAP and T<n> both refuse an unregistered one.
-    /// True for any tool >= 0 until AFC has published its registered set.
+    /// Until AFC has published its registered set, true for a tool below the
+    /// lane count or listed in a lane's map.
     /// @pre mutex_ held.
     [[nodiscard]] bool tool_registered_locked(int tool_number) const;
 
@@ -1286,7 +1292,7 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
      * @brief Execute a G-code command with user-facing toast notifications
      *
      * Like execute_gcode() but shows a success or error toast when the
-     * async Moonraker callback fires. Thread-safe (uses ui_queue_update()).
+     * async Moonraker callback fires. Thread-safe (uses queue_update()).
      *
      * @param gcode The G-code command to execute
      * @param success_msg Toast message on success (empty = no toast)
@@ -1635,10 +1641,10 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
 
     /// What AFC last reported for each buffer, keyed by buffer name. This is the
     /// record; AmsUnit::buffer_health is a derived view of it. Accumulating into
-    /// the unit instead was wrong twice over: reorganize_slots() rebuilds every
-    /// AmsUnit from scratch, so the reading survived only until the next frame
+    /// the unit instead would be wrong twice over: reorganize_slots() rebuilds every
+    /// AmsUnit from scratch, so the reading would survive only until the next frame
     /// carrying a unit object, and on a multi-unit rig whose layout was not built
-    /// yet every buffer resolved to unit 0 and read-modify-wrote the previous
+    /// yet every buffer would resolve to unit 0 and read-modify-write the previous
     /// buffer's fields.
     std::unordered_map<std::string, BufferHealth> buffer_health_;
 
@@ -1735,6 +1741,10 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// success on enqueue — the caller does not need to re-issue if a previous
     /// eject is still running.
     AmsError enqueue_lane_unload(const std::string& lane_name);
+
+    /// Publish the eject queue as AmsSystemInfo::hidden_operation, and emit
+    /// a state change when it flips. Takes mutex_; call without it held.
+    void set_eject_queue_running(bool running);
 
   protected:
     /// Dispatch a LANE_UNLOAD via api_->execute_gcode with completion callbacks

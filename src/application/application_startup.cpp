@@ -159,12 +159,8 @@ bool Application::run_wizard() {
     if (m_args.force_wizard && m_config) {
         spdlog::info("[Application] Re-running wizard — clearing wizard configuration");
 
-        // Clear hardware validation state
-        m_config->set<nlohmann::json>(m_config->df() + "hardware/expected",
-                                      nlohmann::json::array());
-        m_config->set<nlohmann::json>(m_config->df() + "hardware/optional",
-                                      nlohmann::json::array());
-        m_config->set<nlohmann::json>(m_config->df() + "hardware/last_snapshot",
+        // Clear the hardware inventory: the new run's picks decide what is in use
+        m_config->set<nlohmann::json>(m_config->df() + "hardware/inventory",
                                       nlohmann::json::object());
 
         // Clear wizard hardware selections (heaters, fans, LEDs, sensors)

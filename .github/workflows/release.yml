@@ -131,8 +131,7 @@ jobs:
           [
             {"platform": "pi", "display_name": "Raspberry Pi", "build_target": "pi-both"},
             {"platform": "pi32", "display_name": "Raspberry Pi 32-bit", "build_target": "pi32-both"},
-            {"platform": "ad5m", "display_name": "Flashforge AD5M"},
-            {"platform": "cc1", "display_name": "Elegoo Centauri Carbon 1"},
+            {"platform": "armv7", "display_name": "Unified armv7 (Flashforge AD5M + Elegoo Centauri Carbon 1)"},
             {"platform": "mips", "display_name": "Unified MIPS (K1 Series + AD5X)", "build_target": "mips", "build_dir": "mips"},
             {"platform": "k2", "display_name": "Creality K2 Series"},
             {"platform": "x86", "display_name": "x86_64 Debian", "build_target": "x86-both"},
@@ -339,13 +338,17 @@ jobs:
         # The k1/ad5x paths only match in the mips build, whose Makefile
         # target copies the unified archive under the retired board keys so
         # deployed binaries whose get_platform_key() still reports them keep
-        # finding an update asset (self-update survives the rename). On every
+        # finding an update asset (self-update survives the rename). The
+        # ad5m/cc1 paths only match in the armv7 build, which publishes its one
+        # binary as a package per board and none under its own key. On every
         # other platform they match nothing, which is inert: upload-artifact
         # warns only when NO path matches at all.
         path: |
           releases/helixscreen-${{ matrix.platform }}.zip
           releases/helixscreen-k1.zip
           releases/helixscreen-ad5x.zip
+          releases/helixscreen-ad5m.zip
+          releases/helixscreen-cc1.zip
         retention-days: 7
 
     - name: Upload symbol map artifact
@@ -998,12 +1001,12 @@ jobs:
         # lists assets sorted by name in C (byte) order, which LC_ALL=C sort
         # reproduces; "Verify assets[0] of the published release" checks the
         # real API order after upload. A dry run that builds a subset without
-        # ad5m has no AD5M zip to put first, so it only checks that assets[0]
-        # is a helixscreen-* package.
+        # armv7 (the build that packages the AD5M) has no AD5M zip to put
+        # first, so it only checks that assets[0] is a helixscreen-* package.
         first_asset=$(cd release-files && ls -1 | LC_ALL=C sort | head -1)
         expected=helixscreen-ad5m.zip
         case " $PLAN_PLATFORMS " in
-          *" ad5m "*) ;;
+          *" armv7 "*) ;;
           *) expected="helixscreen-*" ;;
         esac
         # shellcheck disable=SC2254  # $expected is a pattern on purpose

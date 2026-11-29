@@ -17,7 +17,7 @@ Set the number of filament gates in the mock AMS (Automatic Material System).
 |----------|-------|
 | **Values** | `1` to `16` |
 | **Default** | `4` |
-| **File** | `src/config/environment_config.cpp` (surfaced via `src/application/application.cpp`) |
+| **File** | `src/core/environment_config.cpp` (surfaced via `src/application/application.cpp`) |
 
 ```bash
 # Simulate 8-slot AMS
@@ -1465,6 +1465,23 @@ spool wizard's search drop superseded answers and parse off the UI thread
 HELIX_MOCK_SPOOLMAN_DB_SEARCH_LATENCY_MS=150 ./build/bin/helix-screen --test -vv
 ```
 
+### `HELIX_MOCK_SPOOLMAN_VERSION`
+
+The version the mock Spoolman reports on `GET /v1/info`. From `0.27.0` it serves the tag
+table routes (`GET /v1/spool?tag=`, `POST /v1/spool/{id}/tag`,
+`DELETE /v1/spool/{id}/tag/{uid}`); below it the tag filter is ignored and the routes
+answer 404, so tag pairings go to Moonraker's database instead.
+
+| Property | Value |
+|----------|-------|
+| **Values** | a Spoolman version string, such as `0.26.1` |
+| **Default** | `0.27.0` |
+| **File** | `src/mock/moonraker_client_mock_spoolman.cpp` (`MockSpoolmanServer`) |
+
+```bash
+HELIX_MOCK_SPOOLMAN_VERSION=0.26.1 HELIX_MOCK_AMS=lane_status ./build/bin/helix-screen --test -vv
+```
+
 ### `HELIX_MOCK_FILAMENT_SENSORS`
 
 Configure custom filament sensor configurations for testing.
@@ -1522,7 +1539,7 @@ Force the filament runout guidance modal to appear even when an AMS/MMU system i
 |----------|-------|
 | **Values** | `1` (enable), unset (normal behavior) |
 | **Default** | Unset (modal suppressed with AMS) |
-| **File** | `src/system/runtime_config.cpp` |
+| **File** | `src/settings/runtime_config.cpp` |
 
 ```bash
 # Force runout modal with real AMS system
@@ -1611,16 +1628,16 @@ bench CC1 capture (`tests/fixtures/printers/elegoo_centauri_carbon.json`): hostn
 `load_cell_probe`), the chassis switch `filament_switch_sensor filament_sensor`,
 LEDs `led case` / `led hotend`, and the COSMOS macros that name the machine.
 
-`ad5x`: hostname `ad5x-mock`, a 220x220x220 CoreXY volume, the hardware in
-`assets/config/presets/ad5x.json` `hardware/expected`, the Flashforge `loadcell`
+`ad5x`: hostname `ad5x-mock`, a 220x220x220 CoreXY volume, the fans and heaters
+`assets/config/presets/ad5x.json` maps, the Flashforge `loadcell`
 probe, and `gcode_macro SET_EXTRUDER_SLOT`, which names the machine. Its default
 `HELIX_MOCK_AMS` is `ifs`: native Z-Mod's `zmod_ifs` / `zmod_color` for the stock
 four-port IFS, which the production `AmsBackendAd5xIfs` drives. The standalone IFS
 module's objects (`ifs`, `ifs_materials`) come only with `HELIX_MOCK_AMS=ifs-module`.
 
 `k2`: the Creality **K2 Plus**. Hostname `K2Plus-50C1`, the capture's 352.5x400x360
-CoreXY volume, and the hardware in `tests/fixtures/printers/creality_k2_plus.json` and
-`assets/config/presets/k2.json` `hardware/expected`: `motor_control`, `fan_feedback`,
+CoreXY volume, and the hardware in `tests/fixtures/printers/creality_k2_plus.json`:
+`motor_control`, `fan_feedback`,
 `load_ai`, `filament_rack`, the belt tensioners `belt_mdl mdlx` / `belt_mdl mdly` with
 the stock `BELT_TENSION` and `CALIBRATE_CUT_POS` macros, the chamber heater `heater_generic chamber_heater` with
 `temperature_sensor chamber_temp`, and fans `fan` / `heater_fan chamber_fan`. It reports the
@@ -2303,7 +2320,7 @@ Inject host throttle flags into the mock performance sampler so the performance 
 |----------|-------|
 | **Values** | `freq_capped_prev` → `0x40000` "Frequency previously capped". Any other non-empty value → `0x50000` "Under-voltage detected (now)". |
 | **Default** | Unset — no throttle flags |
-| **File** | `src/system/mock_performance_source.cpp` |
+| **File** | `src/diagnostics/mock_performance_source.cpp` |
 
 ```bash
 # Under-voltage warning (any non-empty value that isn't freq_capped_prev)
@@ -2323,7 +2340,7 @@ Set the free space the mock reports for the gcodes disk, so the host-health widg
 |----------|-------|
 | **Values** | A whole number of megabytes, capped at the 29 GB mock disk |
 | **Default** | Unset: 18 GB free of 29 GB |
-| **Files** | `include/mock_disk_usage.h`, `src/system/mock_performance_source.cpp`, `src/mock/moonraker_client_mock_files.cpp` |
+| **Files** | `include/mock_disk_usage.h`, `src/diagnostics/mock_performance_source.cpp`, `src/mock/moonraker_client_mock_files.cpp` |
 
 ```bash
 HELIX_MOCK_DISK_FREE_MB=300 ./build/bin/helix-screen --test -vv

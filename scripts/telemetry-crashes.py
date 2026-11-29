@@ -139,7 +139,7 @@ GH_RELEASE_BASE = (
 # as the Thumb marker; nm addresses never do. Everything else (aarch64 pi, MIPS
 # k1/ad5x) is unaffected by the mask, but listing only the ARM32 targets keeps
 # the intent explicit.
-THUMB_PLATFORMS = frozenset({"ad5m", "cc1", "pi32"})
+THUMB_PLATFORMS = frozenset({"armv7", "ad5m", "cc1", "pi32"})
 
 
 def _http_download(url: str, dest: Path) -> Optional[int]:
@@ -331,7 +331,7 @@ def is_static_platform(platform: str) -> bool:
     """
     # "mips" is the unified K1/AD5X build (static); "ad5x" stays for bundles
     # written by pre-unification builds still in the field.
-    return platform in ("ad5m", "ad5x", "mips", "cc1")
+    return platform in ("armv7", "ad5m", "ad5x", "mips", "cc1")
 
 
 # ---------------------------------------------------------------------------
@@ -357,7 +357,7 @@ def parse_binary_segments(memory_map: list) -> list[tuple[int, int, int]]:
     segments in /proc/self/maps lines. Returns [] if no map data or no matches.
 
     Telemetry's `memory_map` field is already filtered to r-xp .so / helix-screen
-    lines (src/system/telemetry_manager.cpp:1217-1234), so we just match on path
+    lines (src/diagnostics/telemetry_manager.cpp:1217-1234), so we just match on path
     suffix here.
     """
     segments: list[tuple[int, int, int]] = []
@@ -429,7 +429,7 @@ def is_shared_lib_addr(addr: int, platform: str, load_base: int = 0,
     # subsystem dlopen()s libc.so, libresolv.so, libnss_dns.so at runtime.
     # Binary text is typically < 20MB starting at 0x10000.
     # NSS shared libs land at 0xa0000000+ on ARM32.
-    if platform in ("ad5m", "cc1"):
+    if platform in ("armv7", "ad5m", "cc1"):
         return addr >= 0x10000000
 
     # MIPS (unified K1/AD5X build, and legacy ad5x bundles): binary at
@@ -967,7 +967,7 @@ _BT_RE = _re.compile(r"\bbt=([0-9a-fA-Fx,]+)")
 _ANCHOR_RE = _re.compile(r"\bruntime_anchor=0x([0-9a-fA-F]+)")
 
 
-_ZERO_BASE_PLATFORMS = frozenset({"ad5m", "cc1"})
+_ZERO_BASE_PLATFORMS = frozenset({"armv7", "ad5m", "cc1"})
 
 
 def _derive_anomaly_base(

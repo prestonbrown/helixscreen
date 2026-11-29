@@ -277,9 +277,8 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
         if (segments.size() > 1) {
             parent = find_db_value(db, ns, key.substr(0, key.rfind('.')));
         } else {
-            auto ns_it = db.find(ns);
-            if (ns_it != db.end() && ns_it->is_object()) {
-                parent = &ns_it.value();
+            if (auto* ns_obj = helix::json_util::find_object(db, ns)) {
+                parent = ns_obj;
             }
         }
         if (parent == nullptr || parent->find(segments.back()) == parent->end()) {
@@ -390,6 +389,18 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
         const bool ok = self->spoolman_mock().proxy(params, result, err);
         const int latency_ms = self->spoolman_mock().external_search_latency_ms();
         const std::string path = helix::json_util::safe_string(params, "path");
+        if (path == "/v1/info" && self->spoolman_mock().hold_info) {
+            self->spoolman_mock().held_info.push_back([ok, result, err, success_cb, error_cb]() {
+                if (!ok) {
+                    if (error_cb) {
+                        error_cb(err);
+                    }
+                } else if (success_cb) {
+                    success_cb(json{{"jsonrpc", "2.0"}, {"result", result}});
+                }
+            });
+            return true;
+        }
         if (latency_ms > 0 && path.rfind("/v1/external/filament/search", 0) == 0) {
             // Answer from a worker thread after the delay, as a real response
             // arrives on the WebSocket thread.

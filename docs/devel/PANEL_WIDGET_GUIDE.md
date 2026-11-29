@@ -25,7 +25,7 @@ printer image's live callouts are a third instance
 
 | Piece | Where | Notes |
 |-------|-------|-------|
-| Registry def | `src/system/panel_widget_registry.cpp` | id, display name, icon, category, default/enabled, colspan/rowspan and their min/max, whether it may span half cells, `scope` |
+| Registry def | `src/layout/panel_widget_registry.cpp` | id, display name, icon, category, default/enabled, colspan/rowspan and their min/max, whether it may span half cells, `scope` |
 | Widget class | `src/ui/panel_widgets/<name>_widget.{h,cpp}` | extends `PanelWidget`; implements `attach()` / `detach()` / `on_size_changed()` |
 | XML component | `ui_xml/components/panel_widget_<name>.xml` | the entire appearance |
 | Row/child components | `ui_xml/components/<name>_*.xml` | repeated fragments the widget creates per item |
@@ -45,7 +45,7 @@ time as runtime definitions (`register_runtime_widget_def`,
 `include/panel_widget_registry.h`): they land in the catalog's Plugins category,
 are never enabled by default, and their ids carry the plugin's `<id>__` prefix.
 The saved layout keeps ids it has no definition for
-(`PanelWidgetConfig::parse_widget_array` in `src/system/panel_widget_config.cpp`),
+(`PanelWidgetConfig::parse_widget_array` in `src/layout/panel_widget_config.cpp`),
 so a plugin widget's placement survives a disabled or absent plugin and returns
 when the definition is registered again. The registry bumps a generation counter
 on every runtime register and unregister (`runtime_widget_generation`), because a
@@ -223,7 +223,7 @@ is pure and has a boundary test; the widget measures, decides and publishes.
 | `print_stats` | `print_stats_tile_layout.h`, `include/print_activity.h` | - | this week's hours on one line at Strip; hours stacked over "this week" at Cell; seven day bars beside the hours at Wide; bars with weekday initials under them at Full; a lifetime line (prints, hours, filament in meters) where it fits whole |
 | `maintenance` | `maintenance_tile_layout.h`, `maintenance_model.h`, `include/maintenance_meters.h` | - | the ring of the meter closest to due with its hours left at Glance; its name and hours on one line at Strip; the ring over the name at Column and Cell; the ring beside a row per meter at Wide; a title, a row and a bar per meter and the total print time at Full. The ring is a square whose side the widget publishes (`maintenance_ring_d`), because an arc draws its circle from its top-left corner |
 
-All ten offer half-cell spans: their registry rows in `src/system/panel_widget_registry.cpp`
+All ten offer half-cell spans: their registry rows in `src/layout/panel_widget_registry.cpp`
 set `supports_half_col` and `supports_half_row` and a one-track minimum, which is the
 combination `PanelWidgetDef` requires for a minimum below a whole cell (the flag on that
 axis AND a `fits_at()` that can refuse). A Glance tile is therefore a legal 0.5x0.5
@@ -345,7 +345,7 @@ These are the checks a new widget in this family has to pass. The ones with a ga
 - **Put module-level subjects and text buffers in PSRAM on the ESP32.** Every `lv_subject_t`
   and `char` buffer at namespace scope in these widgets is declared
   `HELIX_PSRAM_BSS` (`include/helix_psram_attr.h`), as are the state singletons they read
-  (`src/printer/bed_mesh_state.cpp#instance`, `src/system/performance_state.cpp#instance`).
+  (`src/printer/bed_mesh_state.cpp#instance`, `src/diagnostics/performance_state.cpp#instance`).
   The macro is empty off the firmware. It is for statics first touched after boot and never
   reached by DMA or an ISR, which describes all of them. Without it, a handful of widgets
   moves `.dram0.bss` past its ceiling and WiFi stops associating; see

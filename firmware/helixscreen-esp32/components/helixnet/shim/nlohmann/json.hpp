@@ -12964,6 +12964,17 @@ class parser
     */
     void parse(const bool strict, BasicJsonType& result)
     {
+// HELIX LOCAL CHANGE: no firmware caller passes a parser callback, and the callback branch
+// instantiates a second SAX handler and parse loop (about 4.8 KB). On ESP-IDF a parse given
+// a callback returns a discarded value, which every caller already treats as a failed parse.
+#if defined(ESP_PLATFORM)
+        if (callback)
+        {
+            result = value_t::discarded;
+            return;
+        }
+        {
+#else
         if (callback)
         {
             json_sax_dom_callback_parser<BasicJsonType, InputAdapterType> sdp(result, callback, allow_exceptions, &m_lexer);
@@ -12994,6 +13005,7 @@ class parser
         }
         else
         {
+#endif
             json_sax_dom_parser<BasicJsonType, InputAdapterType> sdp(result, allow_exceptions, &m_lexer);
             sax_parse_internal(&sdp);
 

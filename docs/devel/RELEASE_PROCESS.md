@@ -33,13 +33,13 @@ MAJOR.MINOR.PATCH[-PRERELEASE]
 > ### A prerelease sorts below its release, and the whole scheme rests on that
 >
 > `helix::version::Version` implements Semantic Versioning 2.0.0 precedence
-> (`src/util/version.cpp`), so `1.1.0-beta.1 < 1.1.0-beta.2 < 1.1.0-rc.1 < 1.1.0`.
+> (`src/core/version.cpp`), so `1.1.0-beta.1 < 1.1.0-beta.2 < 1.1.0-rc.1 < 1.1.0`.
 > That ordering is what lets the trunk ship `1.1.0-beta.N` while `release/1.0`
 > still ships `1.0.x`: a beta outranks every 1.0 hotfix and is still superseded by
 > the real `1.1.0` when it publishes.
 >
 > The same question gets asked in three languages, so three implementations exist:
-> the app (`src/util/version.cpp`), CI's pre-upload channel guard
+> the app (`src/core/version.cpp`), CI's pre-upload channel guard
 > (`scripts/version-compare.sh`), and the Android versionCode
 > (`scripts/android-version-code.sh`). They share one set of cases in
 > `tests/fixtures/version_precedence.txt`, and adding a version there fails every
@@ -382,8 +382,8 @@ If GitHub Actions fails, you can build and release manually:
 # Build for Pi
 make PLATFORM_TARGET=pi clean release-pi
 
-# Build for AD5M
-make PLATFORM_TARGET=ad5m clean release-ad5m
+# Build for the AD5M and Centauri Carbon (one binary, a package per board)
+make PLATFORM_TARGET=armv7 clean release-armv7
 ```
 
 ### Create Release Manually

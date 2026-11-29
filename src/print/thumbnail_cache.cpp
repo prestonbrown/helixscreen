@@ -5,7 +5,7 @@
 
 #include "app_globals.h"
 #include "config.h"
-#include "core/text_io.h"
+#include "core/file_io.h"
 #include "core/update_queue.h"
 #include "gcode_parser.h"
 #include "helix_fs.h"

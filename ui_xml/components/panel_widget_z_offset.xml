@@ -4,8 +4,10 @@
 <component>
   <!--
     Live Z-offset home widget. ZOffsetWidget publishes z_offset_rung (SizeRung),
-    z_offset_show_save, z_offset_show_steppers, z_offset_show_tool_label, z_offset_status
-    and the value, caption, step and tool texts; everything below binds off them. A tap
+    z_offset_show_save, z_offset_show_steppers, z_offset_show_tool_label,
+    z_offset_show_tape_range (the tape's range note, Full only), z_offset_status and the
+    value, caption, step and tool texts, and z_offset_step_microns, which zooms the
+    indicator's tape; everything below binds off them. A tap
     anywhere that is not a button opens the Tune overlay.
 
     Rungs: 0 glance (icon above a small value), 2 column (the same, with the unit under it), 1 strip (icon beside a
@@ -59,7 +61,9 @@
             <bind_flag_if_eq subject="z_offset_show_tool_label" flag="hidden" ref_value="0"/>
           </text_small>
         </pass_through>
-        <z_offset_indicator name="z_offset_indicator" height="100%" flex_grow="1">
+        <z_offset_indicator name="z_offset_indicator"
+                            height="100%" flex_grow="1" mode="tape" bed="none" bind_step_microns="z_offset_step_microns"
+                            bind_range_shown="z_offset_show_tape_range">
           <bind_flag_if_lt subject="z_offset_rung" flag="hidden" ref_value="4"/>
         </z_offset_indicator>
         <ui_button name="z_offset_save_wide"

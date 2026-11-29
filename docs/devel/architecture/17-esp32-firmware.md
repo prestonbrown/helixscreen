@@ -29,7 +29,7 @@ flowchart TB
     U3 -->|last step| NET["app_net pthread, 24KB<br/>WiFi bring-up, portal, exits"]
     NET -->|WiFi up + thread gone| CONN["connect on UI thread"]
     CONN --> WS["websocket_task, 10KB internal<br/>frames, discovery, callbacks"]
-    WS -->|ui_queue_update| U5
+    WS -->|queue_update| U5
     U5 -.->|flush_cb stages chunks| SH[("PSRAM shadow FB")]
     PR["present task, prio 10<br/>vsync-aligned blit"] -->|only writer| FB[("scan-out FB, PSRAM")]
     SH --> PR
@@ -103,6 +103,7 @@ banned from the subset because each one links libstdc++'s locale machinery; `hel
 | `helixapp` | The app core from `app_srcs.txt`, plus the firmware's own boot (`app_boot.cpp`), WiFi backend, provisioning portal, wall clock, font aliases and the stubs above |
 | `helixnet` | `EspMoonrakerClient`, `EspHttpLane`, `esp_rest_api.cpp`, and the spdlog / `hv/json.hpp` shims the app includes. The pure decision logic (`reconnect_backoff.h`, `http_lane_queue.h`, `transport_lifecycle.h`, `link_liveness.h`) has no IDF includes, so the desktop suite tests it (`tests/unit/test_esp32_*.cpp`) |
 | `esp_websocket_client` | Espressif's client, vendored at 1.8.0 so the firmware can carry fixes to it (`VENDORED.md`). Its `wss` branch compiles only with `HELIX_WS_TLS=1` |
+| `esp_littlefs` | joltwallet's LittleFS component, vendored at 1.23.1 (`VENDORED.md`). It skips the erase of a block that already reads erased, and `esp_littlefs_erase_ahead()` erases free blocks ahead of time: `helixapp/cfg_erase_ahead.cpp` runs it on `cfg` while the display sleeps, so a settings save erases nothing while the screen shows (#1866) |
 | `plain_tcp_transport` | The TCP transport under the websocket and HTTP clients. IDF's own builds TCP on esp-tls, which links the TLS stack (about 68 KB); the firmware speaks no TLS, so this one uses plain sockets |
 | `main` | Board bring-up, LVGL glue, touch, storage mount, OTA confirm, serial console, font registration |
 
@@ -136,13 +137,13 @@ Everything else is pushed out. A large static in firmware-compiled code carries 
 on every other platform: `AmsState`'s instance
 (`src/printer/ams_state.cpp#"static HELIX_PSRAM_BSS AmsState instance"`), the filament path planner's scratch
 (`src/ui/filament/ui_filament_path_topology.cpp#plan_scratch`), `PrinterState`, `SettingsManager`
-(`src/system/settings_manager.cpp#"static HELIX_PSRAM_BSS SettingsManager instance"`), `TelemetryManager`, `UpdateChecker`, the theme's XML
+(`src/settings/settings_manager.cpp#"static HELIX_PSRAM_BSS SettingsManager instance"`), `TelemetryManager`, `UpdateChecker`, the theme's XML
 subjects (`src/ui/theme/theme_manager.cpp#subjects`), and the subjects and hint buffers of the AMS sidebar and context
 menu (`src/ui/filament/ui_ams_sidebar.cpp`, `src/ui/filament/ui_ams_context_menu.cpp`). The
 home widgets follow the same rule: the module-level subjects and text buffers of the toolhead, host health,
 dryer, bed mesh tile and tool switcher widgets, the dryer model's subjects, and the `BedMeshState` and `PerformanceState` singletons
 they read are `HELIX_PSRAM_BSS` (`src/ui/panel_widgets/toolhead_widget.cpp`, `src/printer/bed_mesh_state.cpp#instance`,
-`src/system/performance_state.cpp#instance`), because the subjects and buffers of a handful of widgets are
+`src/diagnostics/performance_state.cpp#instance`), because the subjects and buffers of a handful of widgets are
 enough together to push `.dram0.bss` over its ceiling. Only for statics first touched after boot and never reached by DMA or an ISR. A thread that does not need internal RAM
 gets a PSRAM stack through `PsramThreadStackScope`
 ([`include/psram_thread_stack.h`](../../../include/psram_thread_stack.h)), which also bars that thread from storage
@@ -161,7 +162,7 @@ is the attribute, not a higher ceiling.
 Heap telemetry follows one rule: while the panel scans out, read counters, never walk.
 `heap_caps_get_largest_free_block()` on PSRAM walks every block with interrupts masked for 20-30ms, the bounce
 refill misses for the whole walk, and the screen glitches. So steady-state code reads `heap_caps_get_free_size()`,
-`src/system/memory_utils.cpp` reports PSRAM from counters only, and a lint test in
+`src/diagnostics/memory_utils.cpp` reports PSRAM from counters only, and a lint test in
 `scripts/code_lint.sh#lint_esp32_psram_walk` fails a walk in
 the thumbnail, print-select and print-status paths. Largest-block walks happen only on internal RAM at discrete
 milestones (`firmware/helixscreen-esp32/components/helixapp/app_boot.cpp#log_heap_milestone`) and once at 60s
@@ -187,7 +188,7 @@ main thread id, so code that must know it is on the LVGL thread asks `helix_on_u
 (`src/xml_registration.cpp#on_lvgl_thread`). LVGL runs with `LV_OS_NONE`: there is one LVGL thread and no locking.
 
 `EspMoonrakerClient` keeps the contract consumers expect from the libhv client: callbacks arrive on a background
-task (the websocket task), and consumers hop to the UI through `ui_queue_update()` / `tok.defer()`. Inside the
+task (the websocket task), and consumers hop to the UI through `helix::ui::queue_update()` / `tok.defer()`. Inside the
 client, the rule is that no websocket task ever stops itself and the UI thread never waits on one. A disconnect on
 the websocket task only records reconnect intent; the stop/start runs as a job on the `ws_transport` worker
 (`TransportLifecycle`), and sends from the UI thread are bounded at 3s
@@ -275,7 +276,7 @@ the bounce refill misses continuously), 64-byte data cache lines, a 32KB instruc
 ### What a limited UI looks like here
 
 The firmware has no `/proc`, so `PlatformCapabilities::detect()` reads no RAM and no cores and classifies it
-`EMBEDDED`, the lowest tier (`src/system/platform_capabilities.cpp#detect`). Everything gated on the tier follows:
+`EMBEDDED`, the lowest tier (`src/core/platform_capabilities.cpp#detect`). Everything gated on the tier follows:
 no pressed-scale transforms or scrollbar restyles (`full_style_effects_allowed`), the `platform_tier` subject that
 XML binds for square overlay corners, and overlays built under the "Loading..." pill
 (`NavigationManager::build_under_loading_pill`). On top of that, a few firmware-only arms:

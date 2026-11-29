@@ -144,7 +144,7 @@ Decided on **Tier 1A + 1B + 2D**, dropping Tier 1C as redundant once 1A+1B both 
 - crash_handler stores them in `s_current_event_target_class` (const ref into `.rodata`) and a 32-byte fixed buffer `s_current_event_target_name`.
 - Crash dump now writes `event_target_class:` and `event_target_name:` lines so the next bundle reads "lv_button (recovery_dismiss_btn)" instead of "0x23042e0".
 
-**Tier 2D — bg-thread `tok.expired()` detector** (`include/async_lifetime_guard.h`, `src/system/async_lifetime_guard.cpp`, `src/main.cpp`):
+**Tier 2D — bg-thread `tok.expired()` detector** (`include/async_lifetime_guard.h`, `src/settings/async_lifetime_guard.cpp`, `src/main.cpp`):
 - `LifetimeToken::expired()` is `[[gnu::always_inline]]`. After computing the boolean, if `!is_expired && !on_main_thread()`, calls a `[[gnu::noinline]]` trampoline `report_bg_expired_check()`.
 - The trampoline captures `__builtin_return_address(0)` *inside the noinline*, which after expired() is inlined into caller F gives the LR within F at the inlined call site — the user's source-level `tok.expired()` location. (Capturing the LR up in the inline path would have given F's caller's LR, which is the wrong frame — review caught this as B1.)
 - Per-thread first-fire-only via TLS 64-slot seen-set; same (thread, LR) fires once per session. Different threads each get one report per LR.

@@ -8,10 +8,10 @@
 #include "ams_error.h"
 #include "app_globals.h"
 #include "color_utils.h"
-#include "core/temperature_units.h"
 #include "core/text_io.h"
 #include "core/update_queue.h"
 #include "display_numbering.h"
+#include "dryer_request.h"
 #include "filament_macro_profiles.h"
 #include "json_utils.h"
 #include "lane_apply.h"
@@ -392,8 +392,7 @@ void AmsBackendQidi::handle_status(const nlohmann::json& notification) {
     // Controller info first, so a save_variables frame in the same
     // notification resolves its string ids against it.
     bool controller_changed = false;
-    if (auto mcc_it = notification.find("multi_color_controller");
-        mcc_it != notification.end() && mcc_it->is_object()) {
+    if (const auto* mcc_it = json_util::find_object(notification, "multi_color_controller")) {
         std::lock_guard<std::mutex> lock(mutex_);
         controller_changed = apply_controller_status_locked(*mcc_it);
     }
@@ -430,8 +429,7 @@ void AmsBackendQidi::handle_status(const nlohmann::json& notification) {
 
     // box_extras carries box_drying_state.box<N>.{dry_state, end_time}
     // which drives the countdown timer shown in the dryer UI.
-    if (auto be_it = notification.find("box_extras");
-        be_it != notification.end() && be_it->is_object()) {
+    if (const auto* be_it = json_util::find_object(notification, "box_extras")) {
         apply_box_extras(*be_it);
     }
 }
@@ -1264,7 +1262,7 @@ AmsError AmsBackendQidi::reset() {
     return AmsErrorHelper::not_supported("QIDI Box reset");
 }
 
-AmsError AmsBackendQidi::cancel() {
+AmsError AmsBackendQidi::do_cancel() {
     spdlog::warn("{} {} not yet implemented", backend_log_tag(), __func__);
     return AmsErrorHelper::not_supported("QIDI Box cancel");
 }
@@ -1816,10 +1814,9 @@ DryerInfo AmsBackendQidi::get_dryer_info(int unit) const {
     DryerInfo out = dryer_info_[static_cast<size_t>(unit)];
     const std::time_t end = dry_end_epoch_[static_cast<size_t>(unit)];
     if (end > 0) {
-        const std::time_t now = now_fn_();
-        const int remaining = static_cast<int>((end - now) / 60);
-        out.remaining_min = remaining > 0 ? remaining : 0;
-        out.active = remaining > 0;
+        const DryerCountdown left = dryer_countdown(end, now_fn_());
+        out.remaining_min = left.remaining_min;
+        out.active = left.running;
     }
     return out;
 }
@@ -1830,31 +1827,17 @@ AmsError AmsBackendQidi::start_drying(float temp_c, int duration_min, int fan_pc
     spdlog::info("{} start_drying(temp={}C, dur={}min, box={})", backend_log_tag(), temp_c,
                  duration_min, box);
 
-    float min_temp, max_temp;
-    int max_duration;
+    DryerLimits limits;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (unit < 0 || unit >= static_cast<int>(dryer_info_.size())) {
             return AmsErrorHelper::not_supported("Dryer");
         }
-        const size_t u = static_cast<size_t>(unit);
-        min_temp = dryer_info_[u].min_temp_c;
-        max_temp = dryer_info_[u].max_temp_c;
-        max_duration = dryer_info_[u].max_duration_min;
+        limits = DryerLimits::of(dryer_info_[static_cast<size_t>(unit)]);
     }
-    if (temp_c < min_temp || temp_c > max_temp) {
-        return AmsError(AmsResult::COMMAND_FAILED,
-                        "Temperature out of range: " + std::to_string(temp_c),
-                        lv_tr("Invalid temperature"),
-                        fmt::format(lv_tr("Set temperature between {} and {}"),
-                                    units::format_display_temp(static_cast<int>(min_temp)),
-                                    units::format_display_temp(static_cast<int>(max_temp))));
-    }
-    if (duration_min <= 0 || duration_min > max_duration) {
-        return AmsError(AmsResult::COMMAND_FAILED,
-                        "Duration out of range: " + std::to_string(duration_min),
-                        lv_tr("Invalid duration"),
-                        fmt::format(lv_tr("Set duration between 1 and {} minutes"), max_duration));
+    const auto verdict = classify_dryer_request(limits, temp_c, duration_min);
+    if (!verdict.accepted()) {
+        return dryer_refusal_error(verdict, limits);
     }
 
     const int temp_i = static_cast<int>(temp_c);

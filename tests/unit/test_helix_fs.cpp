@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "core/text_io.h"
+#include "core/file_io.h"
 #include "helix_fs.h"
 #include "test_helpers/unique_temp_dir.h"
 

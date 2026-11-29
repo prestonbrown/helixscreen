@@ -57,7 +57,7 @@ Runs on the printer's built-in 4.3" screen, with the four-color **IFS (Intellige
 
 **Status:** Tested.
 
-> **Good to know:** Infinite Spool is always on in stock ZMOD, with no switch. The optional [bambufy](https://github.com/function3d/bambufy) and [lessWaste](https://github.com/Hrybmo/lesswaste) plugins add an on/off switch in their own Mainsail or Fluidd dialog; HelixScreen shows which one is active but does not offer the switch itself. Virtual channels beyond four tools are not shown yet. Some units show a random solid color while the screen sleeps; if yours does, set the sleep timeout to Never.
+> **Good to know:** Infinite Spool is always on in stock ZMOD, with no switch. The optional [bambufy](https://github.com/function3d/bambufy) and [lessWaste](https://github.com/Hrybmo/lesswaste) plugins add an on/off switch in their own Mainsail or Fluidd dialog; HelixScreen shows which one is active but does not offer the switch itself. With an [IFS Jacker](https://github.com/ninjamida/ifs-jacker) splitter, which joins several IFS units, HelixScreen shows every lane the printer reports (up to 16) in groups of four, **IFS 1**, **IFS 2** and so on. That needs ZMOD 1.7.3 or newer, which is the first to report the lane count; on 1.7.1 and 1.7.2 only the first four lanes show. Some units show a random solid color while the screen sleeps; if yours does, set the sleep timeout to Never.
 
 ---
 

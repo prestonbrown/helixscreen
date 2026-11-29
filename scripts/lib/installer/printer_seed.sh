@@ -325,7 +325,7 @@ seed_update_channel() {
 }
 
 # The channels install.sh may record. An app-side twin validates the marker
-# (src/system/install_provenance.cpp), so a new name goes in both, and in the
+# (src/update/install_provenance.cpp), so a new name goes in both, and in the
 # worker's list (server/telemetry-worker/src/schema.ts).
 install_source_allowlist() {
     echo "helix-installer kiauh helper-script curl other"

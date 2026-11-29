@@ -359,7 +359,7 @@ OBJ_DIR ?= $(BUILD_DIR)/obj
 FLAGS_STAMP := $(OBJ_DIR)/.build-flags
 # Created empty here, before the first rule naming it is parsed. A prerequisite
 # that neither exists nor has a rule makes make discard the whole pattern rule,
-# and every one of the 15 rules naming this stamp shares that one file record --
+# and every rule naming this stamp shares that one file record --
 # so an object not already on disk reports "No rule to make target" instead. Only
 # a build with no $(OBJ_DIR) yet is affected, which is why CI sees it and an
 # incremental tree never does. mk/rules.mk fills in the flag text below.
@@ -444,10 +444,6 @@ LV_MARKDOWN_INC := -isystem $(LV_MARKDOWN_DIR)/src -isystem $(LV_MARKDOWN_DIR)/d
 LV_MARKDOWN_SRCS := $(wildcard $(LV_MARKDOWN_DIR)/src/*.c) $(LV_MARKDOWN_DIR)/deps/md4c/md4c.c
 LV_MARKDOWN_OBJS := $(patsubst $(LV_MARKDOWN_DIR)/%.c,$(OBJ_DIR)/lv_markdown/%.o,$(LV_MARKDOWN_SRCS))
 
-# LVGL Demos (separate target)
-LVGL_DEMO_SRCS := $(shell find $(LVGL_DIR)/demos -name "*.c" 2>/dev/null)
-LVGL_DEMO_OBJS := $(patsubst $(LVGL_DIR)/%.c,$(OBJ_DIR)/lvgl/%.o,$(LVGL_DEMO_SRCS))
-
 # 3D G-code Rendering default (must be set before APP_SRCS filtering below)
 # EGL/GLES is only available on Linux — disable on macOS
 ifeq ($(UNAME_S),Darwin)
@@ -463,9 +459,9 @@ ENABLE_SCREENSAVER ?= yes
 APP_C_SRCS := $(wildcard $(SRC_DIR)/*.c)
 APP_C_OBJS := $(patsubst $(SRC_DIR)/%.c,$(OBJ_DIR)/%.o,$(APP_C_SRCS))
 
-# Application C++ sources (exclude test binaries, splash binary, and lvgl-demo)
+# Application C++ sources (exclude test binaries, splash and watchdog binaries)
 # Include all subdirectories: ui/, api/, rendering/, printer/, print/, system/, application/
-APP_SRCS := $(filter-out $(SRC_DIR)/test_dynamic_cards.cpp $(SRC_DIR)/test_responsive_theme.cpp $(SRC_DIR)/test_gcode_geometry.cpp $(SRC_DIR)/test_gcode_analysis.cpp $(SRC_DIR)/test_sdf_reconstruction.cpp $(SRC_DIR)/test_sparse_grid.cpp $(SRC_DIR)/test_partial_extraction.cpp $(SRC_DIR)/test_render_comparison.cpp $(SRC_DIR)/test_network_tester.cpp $(SRC_DIR)/helix_splash.cpp $(SRC_DIR)/helix_watchdog.cpp $(SRC_DIR)/lvgl-demo/main.cpp,$(wildcard $(SRC_DIR)/*.cpp) $(wildcard $(SRC_DIR)/*/*.cpp) $(wildcard $(SRC_DIR)/*/*/*.cpp))
+APP_SRCS := $(filter-out $(SRC_DIR)/test_dynamic_cards.cpp $(SRC_DIR)/test_responsive_theme.cpp $(SRC_DIR)/test_gcode_geometry.cpp $(SRC_DIR)/test_gcode_analysis.cpp $(SRC_DIR)/test_sdf_reconstruction.cpp $(SRC_DIR)/test_sparse_grid.cpp $(SRC_DIR)/test_partial_extraction.cpp $(SRC_DIR)/test_render_comparison.cpp $(SRC_DIR)/test_network_tester.cpp $(SRC_DIR)/helix_splash.cpp $(SRC_DIR)/helix_watchdog.cpp,$(wildcard $(SRC_DIR)/*.cpp) $(wildcard $(SRC_DIR)/*/*.cpp) $(wildcard $(SRC_DIR)/*/*/*.cpp))
 # Exclude src/tools/ — standalone build tools have their own rules in tools.mk
 APP_SRCS := $(filter-out $(wildcard $(SRC_DIR)/tools/*.cpp),$(APP_SRCS))
 # Exclude src/bluetooth/ — built as separate shared library (mk/bluetooth.mk)
@@ -478,7 +474,7 @@ endif
 SCREENSAVER_SRCS := $(wildcard $(SRC_DIR)/ui/screensaver/*.cpp)
 # Targets whose lv_conf.h LV_COLOR_DEPTH is 16. The savers below static_assert 32 bpp, so a
 # 16 bpp target missing here fails to compile rather than shipping them.
-SCREENSAVER_16BPP_TARGETS := ad5m ad5m-br cc1 mips k1 ad5x k2 snapmaker-u1
+SCREENSAVER_16BPP_TARGETS := armv7 ad5m ad5m-br cc1 mips k1 ad5x k2 snapmaker-u1
 # Every saver now draws at both depths, so a 16 bpp build compiles all of them. A saver that
 # cannot would be listed here and marked SAVER_DEPTH_32 in SCREENSAVERS; the two must agree.
 SCREENSAVER_32BPP_ONLY_SRCS :=
@@ -496,7 +492,7 @@ else
     ENABLE_MOCKS ?= yes
 endif
 
-# PWM sysfs buzzer backend — ad5m/ad5m-br probe it; the generic SBC builds
+# PWM sysfs buzzer backend — the AD5M probes it (armv7, ad5m-br); the generic SBC builds
 # (pi, pi32, x86, yocto, native) and the unified MIPS build (mips, k1, ad5x)
 # carry it for a sound.pwm_channel setting, a buzzer wired to any board's
 # hardware PWM pin. With no channel named, those builds never select it.
@@ -514,17 +510,14 @@ endif
 # Decided HERE, above APP_OBJS, and not down in the sound-flags section: APP_OBJS
 # is computed from APP_SRCS a few lines below, so a filter-out placed after it is
 # a silent no-op that still compiles and still links the backend.
-ifneq (,$(filter ad5m ad5m-br mips k1 ad5x pi pi-fbdev pi-both pi32 pi32-fbdev pi32-both x86 x86-fbdev x86-both yocto native,$(PLATFORM_TARGET)))
+ifneq (,$(filter armv7 ad5m cc1 ad5m-br mips k1 ad5x pi pi-fbdev pi-both pi32 pi32-fbdev pi32-both x86 x86-fbdev x86-both yocto native,$(PLATFORM_TARGET)))
+    # Which board probes the buzzer without a named channel, exporting it first
+    # because the stock AD5M kernel ships pwm6 unexported, is the board row's
+    # sysfs_pwm_buzzer (src/platform/board_identity.cpp): the armv7 build carries
+    # the backend for the AD5M, and the CC1 it also runs on never probes it.
     PWM_SOUND_CXXFLAGS := -DHELIX_HAS_PWM_SOUND
-    # Auto-export: the stock AD5M kernel ships the beeper channel unexported
-    # and nothing materializes pwm6, so initialize() writes the channel to
-    # pwmchip0/export first. ad5x is excluded: pwm6 unverified there, no test
-    # rig, large installed base - behavior must not change silently.
-    ifneq (,$(filter ad5m ad5m-br,$(PLATFORM_TARGET)))
-        PWM_AUTO_EXPORT_CXXFLAGS := -DHELIX_PWM_AUTO_EXPORT
-    endif
 else
-    APP_SRCS := $(filter-out $(SRC_DIR)/system/pwm_sound_backend.cpp,$(APP_SRCS))
+    APP_SRCS := $(filter-out $(SRC_DIR)/sound/pwm_sound_backend.cpp,$(APP_SRCS))
 endif
 
 # The FlashForge MIPS boards' piezo via the jz_pwm DMA engine, exec'd through fx-pwm - there is no
@@ -536,7 +529,7 @@ endif
 ifneq (,$(filter mips k1 ad5x,$(PLATFORM_TARGET)))
     JZ_PWM_CXXFLAGS := -DHELIX_HAS_JZ_PWM
 else
-    APP_SRCS := $(filter-out $(SRC_DIR)/system/jz_pwm_sound_backend.cpp,$(APP_SRCS))
+    APP_SRCS := $(filter-out $(SRC_DIR)/sound/jz_pwm_sound_backend.cpp,$(APP_SRCS))
 endif
 
 # PCM piped to the rootfs player (aplay) for boards whose binary cannot reach
@@ -547,14 +540,14 @@ endif
 ifneq (,$(filter mips k1 ad5x,$(PLATFORM_TARGET)))
     PCM_PIPE_CXXFLAGS := -DHELIX_HAS_PCM_PIPE
 else
-    APP_SRCS := $(filter-out $(SRC_DIR)/system/pcm_pipe_sound_backend.cpp,$(APP_SRCS))
+    APP_SRCS := $(filter-out $(SRC_DIR)/sound/pcm_pipe_sound_backend.cpp,$(APP_SRCS))
 endif
 
 ifneq ($(ENABLE_MOCKS),yes)
     APP_SRCS := $(filter-out $(wildcard $(SRC_DIR)/mock/*_mock*.cpp $(SRC_DIR)/network/*_mock*.cpp $(SRC_DIR)/platform/usb/*_mock*.cpp),$(APP_SRCS))
     APP_SRCS := $(filter-out $(wildcard $(SRC_DIR)/printer/ams_backend_mock*.cpp),$(APP_SRCS))
     APP_SRCS := $(filter-out $(SRC_DIR)/mock/moonraker_api_mock.cpp,$(APP_SRCS))
-    APP_SRCS := $(filter-out $(SRC_DIR)/system/mock_performance_source.cpp,$(APP_SRCS))
+    APP_SRCS := $(filter-out $(SRC_DIR)/diagnostics/mock_performance_source.cpp,$(APP_SRCS))
 endif
 
 # Remote-control subsystem (helixctl server + socket/HTTP transport + the folded
@@ -1150,11 +1143,11 @@ endif
 # Sound system — synth, sequencer, backends (PWM/M300/SDL/ALSA), themes
 # Tracker player — MOD/MED file playback with PCM samples (requires HELIX_HAS_SOUND)
 #
-# HELIX_HAS_SOUND:   Pi, x86, x86-desktop, AD5M family, unified MIPS, native —
+# HELIX_HAS_SOUND:   Pi, x86, x86-desktop, armv7 (AD5M + CC1), ad5m-br, unified MIPS, native —
 #                    any platform with audio output
 # HELIX_HAS_TRACKER: Pi, x86, x86-desktop, native, unified MIPS — platforms
 #                    cleared for tracker playback
-# ad5m/ad5m-br: tone-only. The PWM backend answers supports_render_source() false —
+# armv7/ad5m-br: tone-only on the AD5M. The PWM backend answers supports_render_source() false —
 #   the piezo demodulates a duty-modulated carrier as static — so tracker playback
 #   falls back to the set_voice note path on the sequencer thread: SCHED_OTHER, a
 #   2 ms tick, and no print-state gating anywhere in the sound path. That is the
@@ -1165,15 +1158,15 @@ endif
 # K1, MIPS and AD5X: tone SFX via the jz_pwm backend, or PCM SFX through the PCM pipe
 #   backend where the board has a card; on that backend the tracker renders PCM on
 #   its render thread, unmeasured against a running print (HELIX_HAS_SOUND).
-# K2, cc1, snapmaker-u1 and yocto match no branch below: no sound flags at all.
+# K2, snapmaker-u1 and yocto match no branch below: no sound flags at all.
 SOUND_CXXFLAGS :=
 TRACKER_CXXFLAGS :=
 ifneq (,$(filter pi pi-fbdev pi-both pi32 pi32-fbdev pi32-both x86 x86-fbdev x86-both,$(PLATFORM_TARGET)))
     SOUND_CXXFLAGS := -DHELIX_HAS_SOUND
     TRACKER_CXXFLAGS := -DHELIX_HAS_TRACKER
-else ifneq (,$(filter ad5m ad5m-br mips k1 ad5x,$(PLATFORM_TARGET)))
-    # PWM buzzer for tone-mode SFX only. Auto-export still applies to
-    # ad5m/ad5m-br above; only tracker playback is withheld.
+else ifneq (,$(filter armv7 ad5m cc1 ad5m-br mips k1 ad5x,$(PLATFORM_TARGET)))
+    # armv7/ad5m-br: the AD5M's PWM buzzer for tone-mode SFX only; tracker
+    # playback is withheld. The CC1 finds no backend and plays nothing.
     SOUND_CXXFLAGS := -DHELIX_HAS_SOUND
     ifneq (,$(filter mips k1 ad5x,$(PLATFORM_TARGET)))
         # Unified MIPS: the jz_pwm backend drives the tracker's PC-speaker
@@ -1185,7 +1178,7 @@ else ifneq (,$(filter native x86-desktop,$(PLATFORM_TARGET)))
     SOUND_CXXFLAGS := -DHELIX_HAS_SOUND
     TRACKER_CXXFLAGS := -DHELIX_HAS_TRACKER
 endif
-CXXFLAGS +=$(SOUND_CXXFLAGS) $(TRACKER_CXXFLAGS) $(PWM_SOUND_CXXFLAGS) $(PWM_AUTO_EXPORT_CXXFLAGS) $(JZ_PWM_CXXFLAGS) $(PCM_PIPE_CXXFLAGS)
+CXXFLAGS +=$(SOUND_CXXFLAGS) $(TRACKER_CXXFLAGS) $(PWM_SOUND_CXXFLAGS) $(JZ_PWM_CXXFLAGS) $(PCM_PIPE_CXXFLAGS)
 
 # Feature gates. include/helix_features.h holds every gate's default; each one becomes a
 # make variable here so mk/cross.mk can turn it off for a platform and make logic (the
@@ -1301,7 +1294,7 @@ MOCK_OBJS := $(patsubst $(TEST_MOCK_DIR)/%.cpp,$(OBJ_DIR)/tests/mocks/%.o,$(MOCK
 # Default target
 .DEFAULT_GOAL := all
 
-.PHONY: all build clean run test tests demo compile_commands compile_commands_full libhv-build apply-patches generate-fonts validate-fonts regen-fonts check-doc-anchors docs-pinned regen-lvgl-event-codes check-lvgl-event-codes update-mdi-cache help check-deps install-deps venv-setup icon format format-staged screenshots tools moonraker-inspector strict quality setup translations symbols strip dev install regen-filaments
+.PHONY: all build clean run test tests compile_commands compile_commands_full libhv-build apply-patches generate-fonts validate-fonts regen-fonts check-doc-anchors docs-pinned regen-lvgl-event-codes check-lvgl-event-codes update-mdi-cache help check-deps install-deps venv-setup icon format format-staged screenshots tools moonraker-inspector strict quality setup translations symbols strip dev install regen-filaments
 
 # Fast development build: -O0 skips optimization passes (~2x faster compilation)
 # Library code still builds at -O2 (via SUBMODULE_CFLAGS) since it rarely changes
@@ -1472,7 +1465,7 @@ $(GIT_HASH_H): force-git-hash
 # Named explicitly rather than left to the .d file: on a clean tree the header
 # does not exist yet, and the generic pattern rule would compile before it is
 # written. OBJ_DIR follows the sanitizer variants, so this covers those too.
-$(OBJ_DIR)/system/helix_version.o: $(GIT_HASH_H)
+$(OBJ_DIR)/core/helix_version.o: $(GIT_HASH_H)
 
 # Refresh CONTRIBUTORS.txt from git history (respects .mailmap).
 # Unions primary authors (%aN) with Co-authored-by trailer names so pair- and
@@ -1568,7 +1561,6 @@ PRINT_COMPILE_RULES := \
 	$(TEST_DIR)/test_main.cpp=TEST_MAIN_COMPILE \
 	$(TEST_DIR)/catch_amalgamated.cpp=CATCH2_COMPILE \
 	$(addsuffix =LVGL_GLES_COMPILE,$(LVGL_OPENGLES_CXX_SRCS)) \
-	$(LVGL_DIR)/demos/%.c=LVGL_DEMO_COMPILE \
 	$(LVGL_DIR)/%.c=LVGL_C_COMPILE \
 	$(LVGL_DIR)/%.cpp=LVGL_CXX_COMPILE \
 	$(HELIX_XML_DIR)/%.c=HELIX_XML_COMPILE \
@@ -1668,7 +1660,7 @@ install:
 	@# filaments.json: unified filament catalog, loaded on demand by FilamentCatalog
 	@if [ -f assets/filaments.json ]; then cp -a assets/filaments.json "$(DESTDIR)/opt/helixscreen/assets/"; fi
 	@echo "  → assets/"
-	@# certs (optional — only present after `make ad5m-docker` fetched them)
+	@# certs (optional — only present after `make armv7-docker` fetched them)
 	@if [ -f "$(BUILD_DIR)/certs/ca-certificates.crt" ]; then \
 		install -d "$(DESTDIR)/opt/helixscreen/certs"; \
 		install -m 0644 "$(BUILD_DIR)/certs/ca-certificates.crt" "$(DESTDIR)/opt/helixscreen/certs/"; \

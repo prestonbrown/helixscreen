@@ -1594,3 +1594,31 @@ TEST_CASE_METHOD(FrequencyResponseChartTestFixture,
     tm.set_palettes(saved_light, saved_dark);
     tm.set_dark_mode(saved_dark_mode);
 }
+
+TEST_CASE_METHOD(
+    FrequencyResponseChartTestFixture,
+    "a chart whose tree dies before destroy leaves the theme subject and frees cleanly",
+    "[frequency_response_chart][theme][lifecycle]") {
+    lv_subject_t* changed = theme_manager_get_changed_subject();
+    REQUIRE(changed != nullptr);
+    const uint32_t observers_before = lv_ll_get_len(&changed->subs_ll);
+
+    lv_obj_t* host = lv_obj_create(screen);
+    ui_frequency_response_chart_t* chart = ui_frequency_response_chart_create(host);
+    REQUIRE(chart != nullptr);
+    ui_frequency_response_chart_configure_for_platform(chart, PlatformTier::STANDARD);
+    const int series = ui_frequency_response_chart_add_series(chart, "X", lv_color_hex(0xFF0000));
+    REQUIRE(series >= 0);
+    REQUIRE(lv_ll_get_len(&changed->subs_ll) == observers_before + 1);
+
+    // The owner's tree goes first, as an overlay torn down while open does.
+    lv_obj_delete(host);
+    CHECK(lv_ll_get_len(&changed->subs_ll) == observers_before);
+    CHECK(ui_frequency_response_chart_get_obj(chart) == nullptr);
+
+    // A theme change now must not repaint the dead plot (a use-after-free under ASAN).
+    lv_subject_set_int(changed, lv_subject_get_int(changed) + 1);
+    helix::ui::UpdateQueue::instance().drain();
+
+    ui_frequency_response_chart_destroy(chart);
+}

@@ -6,15 +6,19 @@
  *        head's size can change, and the one resolver every consumer reads.
  */
 
+#include "../lvgl_test_fixture.h"
 #include "core/update_queue.h"
 #include "moonraker_client_mock.h"
 #include "nozzle_size.h"
+#include "print_lifecycle_state.h"
+#include "printer_state.h"
 #include "snapmaker_nozzle_properties.h"
 
 #include <cmath>
 #include <limits>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 using namespace helix::nozzle_size;
 
@@ -436,4 +440,25 @@ TEST_CASE("nozzle size: a lost probe answer is asked for again", "[nozzle_size]"
 
     set_size_command_listener({});
     set_size_command_state(CommandProbe::Unknown);
+}
+
+// The inputs plan_change() refuses on come from the live printer. A host-side
+// pre-print block (a forced bed mesh) homes and probes while print_stats still
+// reads standby, so only the lifecycle says the job owns the toolhead; a nozzle
+// change then edits printer.cfg and asks for a restart under the homing.
+TEST_CASE("nozzle size: a job still preparing holds the machine for a nozzle change",
+          "[nozzle_size][job_holds_machine]") {
+    LVGLTestFixture fx;
+    helix::PrinterState state;
+    state.init_subjects(false);
+
+    state.update_from_status(nlohmann::json{{"print_stats", {{"state", "standby"}}}});
+    state.print_state().set_print_start_state(helix::PrintStartPhase::BED_MESH, "", 0);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    REQUIRE(state.print_state().get_print_lifecycle() == PrintState::Preparing);
+    REQUIRE(inputs_from_state(state).printing);
+
+    state.print_state().set_print_start_state(helix::PrintStartPhase::IDLE, "", 0);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK_FALSE(inputs_from_state(state).printing);
 }

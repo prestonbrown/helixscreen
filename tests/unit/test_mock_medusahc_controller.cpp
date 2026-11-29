@@ -356,3 +356,30 @@ TEST_CASE_METHOD(StockMedusaFixture,
     REQUIRE(status.contains("gcode_macro _TOOL_OFFSET"));
     CHECK(status["gcode_macro _TOOL_OFFSET"]["t1_off_x"].get<double>() == Approx(0.12));
 }
+
+TEST_CASE_METHOD(StockMedusaFixture, "MedusaHC mock: every tool's extruder has a config section",
+                 "[medusahc][mock][nozzle]") {
+    MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
+    const json settings = query(mock, {"configfile"})["configfile"]["settings"];
+    for (int t = 1; t < MoonrakerClientMock::medusa_tool_count(); ++t) {
+        const std::string name = "extruder" + std::to_string(t);
+        INFO(name);
+        REQUIRE(settings.contains(name));
+        CHECK(settings[name]["nozzle_diameter"].get<double>() == Approx(0.4));
+    }
+}
+
+TEST_CASE("Toolchanger mock: every tool's extruder has a config section",
+          "[toolchanger][mock][nozzle]") {
+    ScopedEnv printer_env{"HELIX_MOCK_PRINTER", nullptr};
+    ScopedEnv ams_env{"HELIX_MOCK_AMS", "toolchanger"};
+    MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
+    const json settings = query(mock, {"configfile"})["configfile"]["settings"];
+    REQUIRE(MoonrakerClientMock::toolchanger_tool_count() > 1);
+    for (int t = 1; t < MoonrakerClientMock::toolchanger_tool_count(); ++t) {
+        const std::string name = "extruder" + std::to_string(t);
+        INFO(name);
+        REQUIRE(settings.contains(name));
+        CHECK(settings[name]["nozzle_diameter"].get<double>() == Approx(0.4));
+    }
+}

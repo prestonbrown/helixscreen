@@ -56,7 +56,7 @@ struct AccelBatch {
  * there is no bare std::thread here (which would be EAGAIN -> std::terminate on
  * AD5M and CC1). start() and stop() are main-thread calls. **on_batch and
  * on_error fire on the loop thread and must not touch LVGL** - the consumer
- * marshals with ui_queue_update() or an AsyncLifetimeGuard.
+ * marshals with queue_update() or an AsyncLifetimeGuard.
  *
  * @par Why the fd dance
  * libhv has no UDS client helper: hloop.h exposes only host:port constructors

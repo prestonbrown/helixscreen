@@ -12,6 +12,8 @@ Which tool the Filament panel acts on, the **Pick up** and **Park** button, and 
 
 A klipper-toolchanger printer with no feed command has no Load and Unload: filament goes in and out of each tool by hand, and the sidebar offers **Pick up...** and **Park** instead. A Creator 5 with its own filament feed loads filament into the tool through Load, while Unload stays a cut by hand. Both are covered under [The sidebar](filament-ams-panel.md#sidebar), and the Creator 5's tool offset prompt is in [Calibration](calibration.md).
 
+A printer running VRTX mounts a tool by sending that tool's own `T0`, `T1`, ... command, and calibrates every tool's offsets with its `VRTX_CALIBRATE` macro: see [VRTX](calibration.md#vrtx). Which nozzle is fitted on each head, and whether it is Standard or High Flow, is set under [Settings > Printing > Toolhead](settings/printing.md#toolhead).
+
 ---
 
 ## Snapmaker U1 (SnapSwap)

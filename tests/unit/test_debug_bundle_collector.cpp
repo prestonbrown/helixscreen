@@ -2255,6 +2255,12 @@ TEST_CASE("DebugBundleCollector: the bundle names the board as platform_model", 
     CHECK(helix::DebugBundleCollector::platform_model_for(nullptr, Board::Generic).empty());
     CHECK(helix::DebugBundleCollector::platform_model_for(
               helix::platform::find("ad5m"), Board::Ad5m) == "FlashForge Adventurer 5M");
+    const auto* armv7 = helix::platform::find("armv7");
+    REQUIRE(armv7 != nullptr);
+    CHECK(helix::DebugBundleCollector::platform_model_for(armv7, Board::Cc1) ==
+          "Elegoo Centauri Carbon");
+    CHECK(helix::DebugBundleCollector::platform_model_for(armv7, Board::Ad5m) ==
+          "FlashForge Adventurer 5M");
 }
 
 TEST_CASE("DebugBundleCollector: a printer's Moonraker API key never reaches a bundle",

@@ -27,13 +27,14 @@
  * @endcode
  */
 
+#include "core/crash_handler_hooks.h"
 #include "json_fwd.h"
 
+#include <cstddef>
 #include <cstdint>
-#include <cstdlib>
-#include <cxxabi.h>
 #include <string>
-#include <typeinfo>
+#include <utility>
+#include <vector>
 
 namespace crash_handler {
 
@@ -78,6 +79,35 @@ bool has_crash_file(const std::string& crash_file_path);
  * @return JSON object with crash event data, or null on failure
  */
 nlohmann::json read_crash_file(const std::string& crash_file_path);
+
+/**
+ * @brief Which of a crash file's extra registers to return
+ */
+enum class RegisterSet {
+    /// Every one: the local crash report and the debug bundle
+    All,
+    /// Only those that keep a caller's value across a call (aarch64 x19-x28,
+    /// x86_64 rbx and r12-r15, MIPS s0-s7 and gp, and fp). Argument and
+    /// scratch registers can hold a piece of user data at the crash, such as
+    /// part of a filename, so telemetry sends only this set.
+    CalleeSaved,
+};
+
+/**
+ * @brief The registers a crash file records beyond pc, sp, lr and bp
+ *
+ * Reads the `reg_*` keys of a read_crash_file() result: x0-x28, fp and pstate
+ * on aarch64, r0-r10, fp, ip and cpsr on ARM32, the general registers on
+ * x86_64 and MIPS. MIPS `ra` is left out, since it is the link register.
+ * Names come back without the `reg_` prefix, ordered by letters then number
+ * (x2 before x10). A file with none yields an empty list.
+ *
+ * @param crash_data A read_crash_file() result
+ * @param set        All of them, or only the callee-saved ones
+ * @return (name, hex value) pairs
+ */
+std::vector<std::pair<std::string, std::string>>
+extra_registers(const nlohmann::json& crash_data, RegisterSet set = RegisterSet::All);
 
 /**
  * @brief Delete the crash file after it has been processed
@@ -146,47 +176,6 @@ void set_terminate_context(const char* what) noexcept;
 [[noreturn]] void trigger_test_crash();
 
 /**
- * @brief Register a pointer to the current callback tag
- *
- * The UpdateQueue stores the tag of the currently executing callback in a
- * volatile pointer. Registering it here lets the crash signal handler read
- * and write it to crash.txt without depending on core/update_queue.h.
- *
- * @param tag_ptr Pointer to the volatile const char* that holds the current tag
- */
-void register_callback_tag_ptr(volatile const char* const* tag_ptr);
-
-/**
- * @brief Register a ring of recently-completed callback tags
- *
- * Lets the signal handler emit `queue_prev:` / `queue_prev2:` / ... lines
- * naming the most recently completed callbacks when the crash happens
- * AFTER a queued callback finished. Useful for pinning heap corruption
- * that detonates on the next main-thread malloc, or cascades a few
- * callbacks later.
- *
- * The ring is walked newest→oldest starting at `(*next - 1) % capacity`.
- * Producer writes slot `*next % capacity`, then stores `*next + 1` back.
- * All four parameters are read by the signal handler, so their storage
- * must outlive any possible crash (typically static).
- *
- * `count_ring[i]` records how many consecutive identical-tag callbacks
- * share slot `i`. The producer coalesces repeats by bumping the count
- * instead of advancing — high-frequency callbacks (per-WebSocket-tick
- * temperature updates, etc.) collapse into a single slot tagged
- * `tag (xN)`, preserving runway for distinct prior callbacks. Pass
- * `nullptr` for `count_ring` to disable counts (legacy behavior).
- *
- * @param ring       Pointer to the tag-pointer array (string literals)
- * @param count_ring Parallel array of repeat counts (or nullptr to disable)
- * @param capacity   Number of slots in the ring (power-of-two recommended)
- * @param next       Pointer to the write-index counter (monotonically increasing)
- */
-void register_previous_tag_ring(volatile const char* const* ring,
-                                volatile const uint32_t* count_ring, unsigned int capacity,
-                                volatile const unsigned int* next);
-
-/**
  * @brief Register a ring of the most recent ERROR-level log messages
  *
  * The signal handler emits these as `recent_error:` / `recent_error2:` / ...
@@ -205,35 +194,6 @@ void register_previous_tag_ring(volatile const char* const* ring,
  */
 void register_error_log_ring(const char* ring, unsigned int capacity,
                              volatile const unsigned int* next) noexcept;
-
-/**
- * @brief Demangled type name of the exception currently being handled
- *
- * Reports the type that was THROWN, not the static type of the catch
- * parameter, via the Itanium ABI's __cxa_current_exception_type() — which
- * works under -fno-rtti, so firmware builds can name an exception without
- * typeid. Allocates through __cxa_demangle: call from catch blocks on
- * normal threads, never from a signal handler.
- *
- * @return Human-readable type name (e.g. "std::system_error"); the mangled
- *         name when demangling fails; "<unknown>" when no exception is in
- *         flight.
- */
-// NAMESPACE_OK: crash_handler is a global namespace by design; helper belongs with its siblings.
-inline std::string current_exception_type_name() {
-    const std::type_info* ti = abi::__cxa_current_exception_type();
-    if (ti == nullptr) {
-        return "<unknown>";
-    }
-    int status = 0;
-    char* demangled = abi::__cxa_demangle(ti->name(), nullptr, nullptr, &status);
-    if (demangled == nullptr) {
-        return ti->name();
-    }
-    std::string out(demangled);
-    std::free(demangled);
-    return out;
-}
 
 /**
  * @brief Record the LVGL event currently being dispatched
@@ -282,6 +242,21 @@ namespace detail {
  */
 uint32_t elapsed_ms(uint32_t start_ms, uint32_t now_ms) noexcept;
 
+/**
+ * @brief Format one crash-file register line, `reg_<name>:0x<hex>\n`
+ *
+ * Async-signal-safe: no allocation, writes only into @p out. The hex has no
+ * leading zeros, as every other crash-file address does.
+ *
+ * @param out      Destination, NUL-terminated on success
+ * @param out_size Size of @p out in bytes
+ * @param name     Register name without the `reg_` prefix
+ * @param value    Register value
+ * @return Bytes written before the NUL, or 0 (with @p out left empty when it
+ *         has room for the NUL) when the line does not fit
+ */
+size_t format_register_line(char* out, size_t out_size, const char* name, uintptr_t value) noexcept;
+
 } // namespace detail
 
 /**
@@ -293,7 +268,7 @@ uint32_t elapsed_ms(uint32_t start_ms, uint32_t now_ms) noexcept;
  *
  * Storage is entirely static (no heap). note() may be called from any thread
  * and is lock-free; the reader, the crash handler, is given only whole crumbs
- * (src/system/breadcrumb_slot.h). Do not note from a signal handler.
+ * (src/diagnostics/breadcrumb_slot.h). Do not note from a signal handler.
  *
  * Use for high-signal transitions: panel navigation, modal show/hide, XML
  * component instantiation, style add/remove. Avoid for hot-path events.
