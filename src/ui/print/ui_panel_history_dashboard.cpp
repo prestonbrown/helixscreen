@@ -81,7 +81,6 @@ void HistoryDashboardPanel::init_subjects() {
     UI_MANAGED_SUBJECT_INT(history_filter_year_active_, 0, "history_filter_year_active", subjects_);
     UI_MANAGED_SUBJECT_INT(history_filter_all_active_, 1, "history_filter_all_active", subjects_);
 
-    // Initialize string subjects for stat labels
     UI_MANAGED_SUBJECT_STRING(stat_total_prints_subject_, stat_total_prints_buf_, "0",
                               "stat_total_prints", subjects_);
 
@@ -188,7 +187,6 @@ void HistoryDashboardPanel::on_ui_destroyed() {
 }
 
 void HistoryDashboardPanel::on_activate() {
-    // Call base class first
     OverlayBase::on_activate();
 
     is_active_ = true;
@@ -220,8 +218,6 @@ void HistoryDashboardPanel::on_deactivating(DeactivateReason) {
         history_manager_->remove_observer(&history_observer_);
         history_observer_ = nullptr;
     }
-
-    // Call base class last
 }
 
 // PUBLIC API
@@ -259,7 +255,6 @@ void HistoryDashboardPanel::refresh_data() {
         return;
     }
 
-    // Calculate time range based on filter
     double since = 0.0;
     double now = static_cast<double>(std::time(nullptr));
 
@@ -293,7 +288,6 @@ void HistoryDashboardPanel::refresh_data() {
         history_manager_->ensure_covers_since(since);
     }
 
-    // Get time-filtered jobs from manager (DRY: uses shared cache)
     cached_jobs_ = history_manager_->get_jobs_since(since);
     update_coverage_note(!covered);
     spdlog::info("[{}] Got {} jobs from manager (filter={})", get_name(), cached_jobs_.size(),
@@ -312,7 +306,6 @@ void HistoryDashboardPanel::refresh_data() {
 void HistoryDashboardPanel::fetch_totals_for_all_time() {
     IMoonrakerAPI* api = get_moonraker_api();
     if (!api) {
-        // Fallback to cached jobs if no API
         update_statistics(cached_jobs_);
         return;
     }
@@ -344,7 +337,6 @@ void HistoryDashboardPanel::update_all_time_statistics(const PrintHistoryTotals&
         return;
     }
 
-    // Total prints, time, filament from server-computed totals (accurate)
     char buf[32];
     snprintf(buf, sizeof(buf), "%llu", static_cast<unsigned long long>(totals.total_jobs));
     lv_subject_set_string(&stat_total_prints_subject_, buf);
@@ -388,7 +380,6 @@ void HistoryDashboardPanel::update_statistics(const std::vector<PrintHistoryJob>
     lv_subject_set_int(&history_has_jobs_subject_, jobs.empty() ? 0 : 1);
 
     if (jobs.empty()) {
-        // Clear stats via subjects (bindings will update UI automatically)
         lv_subject_set_string(&stat_total_prints_subject_, "0");
         lv_subject_set_string(&stat_print_time_subject_, "0h");
         lv_subject_set_string(&stat_filament_subject_, "0m");
@@ -416,7 +407,6 @@ void HistoryDashboardPanel::update_statistics(const std::vector<PrintHistoryJob>
             (static_cast<double>(completed_count) / static_cast<double>(total_prints)) * 100.0;
     }
 
-    // Update stat subjects (bindings will update UI automatically)
     char buf[32];
     snprintf(buf, sizeof(buf), "%llu", static_cast<unsigned long long>(total_prints));
     lv_subject_set_string(&stat_total_prints_subject_, buf);
@@ -451,13 +441,11 @@ std::string HistoryDashboardPanel::format_filament(double mm) {
 
     double meters = mm / 1000.0;
     if (meters < 1000) {
-        // Show 1 decimal for meters
         char buf[32];
         snprintf(buf, sizeof(buf), "%.1fm", meters);
         return buf;
     }
 
-    // Kilometers for really large values
     double km = meters / 1000.0;
     char buf[32];
     snprintf(buf, sizeof(buf), "%.1fkm", km);
@@ -502,14 +490,12 @@ void HistoryDashboardPanel::create_trend_chart() {
     lv_obj_set_style_width(trend_chart_, 0, LV_PART_INDICATOR);
     lv_obj_set_style_height(trend_chart_, 0, LV_PART_INDICATOR);
 
-    // Add data series with gold color
     trend_series_ = lv_chart_add_series(trend_chart_, line_color, LV_CHART_AXIS_PRIMARY_Y);
     if (!trend_series_) {
         spdlog::error("[{}] Failed to create trend series", get_name());
         return;
     }
 
-    // Initialize with zero data
     for (int i = 0; i < get_trend_period_count(); i++) {
         lv_chart_set_next_value(trend_chart_, trend_series_, 0);
     }
@@ -528,7 +514,6 @@ void HistoryDashboardPanel::create_filament_chart() {
 }
 
 int HistoryDashboardPanel::get_trend_period_count() const {
-    // Number of data points for trend based on time filter
     switch (current_filter_) {
     case HistoryTimeFilter::DAY:
         return 24; // Hourly for day view
@@ -545,7 +530,6 @@ int HistoryDashboardPanel::get_trend_period_count() const {
 }
 
 double HistoryDashboardPanel::get_trend_period_seconds() const {
-    // Seconds per time bucket based on current filter
     switch (current_filter_) {
     case HistoryTimeFilter::DAY:
         return 60 * 60; // 1 hour
@@ -608,7 +592,6 @@ void HistoryDashboardPanel::update_trend_chart(const std::vector<PrintHistoryJob
     double period_seconds = get_trend_period_seconds();
     double now = static_cast<double>(std::time(nullptr));
 
-    // Update period label text via subject (binding will update UI automatically)
     const char* period_text = lv_tr("Last 7 days");
     switch (current_filter_) {
     case HistoryTimeFilter::DAY:
@@ -632,21 +615,18 @@ void HistoryDashboardPanel::update_trend_chart(const std::vector<PrintHistoryJob
     const std::vector<int> counts = count_trend_buckets(
         jobs, now, period_count, period_seconds, current_filter_ == HistoryTimeFilter::ALL_TIME);
 
-    // Find max for Y-axis scaling
     int max_count = 1;
     for (int count : counts) {
         if (count > max_count)
             max_count = count;
     }
 
-    // Update chart point count if it changed
     if (lv_chart_get_point_count(trend_chart_) != static_cast<uint32_t>(period_count)) {
         lv_chart_set_point_count(trend_chart_, static_cast<uint32_t>(period_count));
     }
 
     lv_chart_set_axis_range(trend_chart_, LV_CHART_AXIS_PRIMARY_Y, 0, max_count);
 
-    // Update series data - use lv_chart_set_series_value_by_id for precise control
     for (int i = 0; i < period_count; i++) {
         lv_chart_set_series_value_by_id(trend_chart_, trend_series_, static_cast<uint32_t>(i),
                                         counts[static_cast<size_t>(i)]);
@@ -705,7 +685,6 @@ void HistoryDashboardPanel::update_filament_chart(const std::vector<PrintHistory
         sorted_types.resize(kFilamentRowCount);
     }
 
-    // Find max for proportional bar widths
     double max_filament = 1.0;
     for (const auto& [type, amount] : sorted_types) {
         if (amount > max_filament)
@@ -716,7 +695,6 @@ void HistoryDashboardPanel::update_filament_chart(const std::vector<PrintHistory
     // This creates visually harmonious colors that fit the theme
     lv_color_t primary = theme_manager_get_color("primary");
 
-    // Convert primary to HSV to generate palette
     lv_color_hsv_t primary_hsv = lv_color_to_hsv(primary);
 
     // Generate colors by rotating hue - creates triadic/complementary harmony
@@ -731,7 +709,7 @@ void HistoryDashboardPanel::update_filament_chart(const std::vector<PrintHistory
         }
 
         // Rotate hue by hash-based offset (evenly distributed around color wheel)
-        // Use golden ratio angle (137.5 deg) for good distribution
+        // Use golden ratio angle (137.5 deg, as the whole number 137 here) for good distribution
         uint16_t hue_offset = static_cast<uint16_t>((hash * 137) % 360);
         uint16_t new_hue = (primary_hsv.h + hue_offset) % 360;
 

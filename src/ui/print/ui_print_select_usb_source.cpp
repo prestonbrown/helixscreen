@@ -95,10 +95,8 @@ void PrintSelectUsbSource::init_subjects() {
 
     s_source_subject_initialized = true;
 
-    // Self-register cleanup with StaticSubjectRegistry (co-located with init
-    // — see CLAUDE.md's "Subject shutdown safety"). Covers all three
-    // subjects: s_print_source_is_usb predates this and was never
-    // registered before, so this also closes that pre-existing gap.
+    // Self-register cleanup with StaticSubjectRegistry, co-located with init
+    // (see CLAUDE.md's "Subject shutdown safety"). Covers all three subjects.
     StaticSubjectRegistry::instance().register_deinit("PrintSelectUsbSourceSubjects", []() {
         if (s_source_subject_initialized && lv_is_initialized()) {
             s_subjects.deinit_all();
@@ -141,7 +139,6 @@ bool PrintSelectUsbSource::setup(lv_obj_t* panel) {
 void PrintSelectUsbSource::set_usb_manager(UsbManager* manager) {
     usb_manager_ = manager;
 
-    // If USB source is currently active, refresh the file list
     if (current_source_ == FileSource::USB && usb_manager_) {
         refresh_files();
     }
@@ -150,9 +147,9 @@ void PrintSelectUsbSource::set_usb_manager(UsbManager* manager) {
     // drive was detected (UsbBackendMock's demo-insert thread, or a real
     // drive already plugged in) before this panel existed to be told about
     // it. Whether the selector actually shows is decided declaratively in
-    // XML from this subject combined with print_source_moonraker_usb_access
-    // — not decided here, and not conditioned on moonraker_has_usb_access_
-    // the way the old imperative check was (that's now the binding's job).
+    // XML from this subject combined with print_source_moonraker_usb_access,
+    // not here: this is drive presence alone, whatever
+    // moonraker_has_usb_access_ holds.
     const bool has_drives = manager && !manager->get_drives().empty();
     if (s_source_subject_initialized) {
         lv_subject_set_int(&s_print_source_usb_present, has_drives ? 1 : 0);
@@ -215,11 +212,9 @@ void PrintSelectUsbSource::set_moonraker_has_usb_access(bool has_access) {
     moonraker_has_usb_access_ = has_access;
 
     // Mirror into the subject that drives source_selector's visibility
-    // binding — declarative, not an imperative show/hide here. Unlike the
-    // old imperative version (which only ever hid on has_access==true, with
-    // no path back to visible if access were revoked), this reacts to
-    // has_access going false too: if a drive is still present, the
-    // selector correctly reappears.
+    // binding, so declaratively rather than by an imperative show/hide here.
+    // This reacts to has_access going false too: if a drive is still present,
+    // the selector correctly reappears.
     if (s_source_subject_initialized) {
         lv_subject_set_int(&s_print_source_moonraker_usb_access, has_access ? 1 : 0);
     }

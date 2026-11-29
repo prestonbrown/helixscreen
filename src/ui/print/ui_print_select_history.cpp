@@ -23,13 +23,11 @@ void PrintSelectHistoryIntegration::merge_history_into_files(
 
         std::string basename = extract_basename(file.filename);
 
-        // Check if currently printing this file
         if (!current_print_basename.empty() && basename == current_print_basename) {
             file.history_status = FileHistoryStatus::CURRENTLY_PRINTING;
             continue;
         }
 
-        // Look up in history stats
         auto it = stats_by_filename.find(basename);
         if (it == stats_by_filename.end()) {
             file.history_status = FileHistoryStatus::NEVER_PRINTED;
@@ -39,7 +37,6 @@ void PrintSelectHistoryIntegration::merge_history_into_files(
 
         const auto& stats = it->second;
 
-        // Validate match with UUID or size if available
         bool match_confirmed = false;
         if (!file.uuid.empty() && !stats.uuid.empty()) {
             match_confirmed = (file.uuid == stats.uuid);
@@ -56,7 +53,6 @@ void PrintSelectHistoryIntegration::merge_history_into_files(
             continue;
         }
 
-        // Set status based on last print result
         file.success_count = stats.success_count;
         switch (stats.last_status) {
         case PrintJobStatus::COMPLETED:

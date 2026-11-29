@@ -158,8 +158,6 @@ void TimelapseVideosOverlay::on_activate() {
     fetch_frame_info();
     fetch_video_list();
 
-    // Register render-complete callback to auto-refresh the video list
-    // when a new timelapse render finishes (picks up new video + companion thumbnail)
     auto tok = lifetime_.token();
     helix::TimelapseState::instance().set_on_render_complete(
         [this, tok](const std::string& filename) {
@@ -252,7 +250,6 @@ TimelapseCardDimensions TimelapseVideosOverlay::calculate_card_dimensions() {
         return dims;
     }
 
-    // Force layout so dimensions are computed
     lv_obj_update_layout(overlay_root_);
 
     int32_t overlay_height = lv_obj_get_height(overlay_root_);
@@ -265,7 +262,6 @@ TimelapseCardDimensions TimelapseVideosOverlay::calculate_card_dimensions() {
     int32_t content_pad_top = content ? lv_obj_get_style_pad_top(content, LV_PART_MAIN) : 0;
     int32_t content_pad_bottom = content ? lv_obj_get_style_pad_bottom(content, LV_PART_MAIN) : 0;
 
-    // Check if render section is visible and get its height
     lv_obj_t* render_section =
         helix::ui::find_required(overlay_root_, "render_section", get_name());
     int32_t render_height = 0;
@@ -278,7 +274,6 @@ TimelapseCardDimensions TimelapseVideosOverlay::calculate_card_dimensions() {
     // Content row gap (between render section and grid)
     int32_t content_gap = content ? lv_obj_get_style_pad_row(content, LV_PART_MAIN) : 0;
 
-    // Available height for video grid
     int32_t available_height = overlay_height - header_height - content_pad_top -
                                content_pad_bottom - render_height - grid_pad_top - content_gap;
 
@@ -289,7 +284,6 @@ TimelapseCardDimensions TimelapseVideosOverlay::calculate_card_dimensions() {
     int row_height = (available_height - bottom_margin) / 2;
     dims.card_height = row_height - card_gap;
 
-    // Clamp to reasonable range
     dims.card_height = std::max(dims.card_height, 120);
     dims.card_height = std::min(dims.card_height, 280);
 
@@ -308,7 +302,6 @@ void TimelapseVideosOverlay::populate_video_grid(const std::vector<FileInfo>& fi
     clear_video_grid();
     videos_.clear();
 
-    // Filter to video files only and build entries
     for (const auto& file : files) {
         if (!helix::timelapse::is_video_file(file.filename)) {
             continue;
@@ -323,7 +316,6 @@ void TimelapseVideosOverlay::populate_video_grid(const std::vector<FileInfo>& fi
         videos_.push_back(std::move(entry));
     }
 
-    // Sort newest first
     std::sort(videos_.begin(), videos_.end(),
               [](const VideoEntry& a, const VideoEntry& b) { return a.modified > b.modified; });
 
@@ -333,7 +325,6 @@ void TimelapseVideosOverlay::populate_video_grid(const std::vector<FileInfo>& fi
     if (videos_.empty() || !video_grid_container_)
         return;
 
-    // Calculate responsive card dimensions to fit 2 rows on screen
     lv_obj_update_layout(overlay_root_);
     auto dims = calculate_card_dimensions();
 
@@ -360,7 +351,6 @@ void TimelapseVideosOverlay::populate_video_grid(const std::vector<FileInfo>& fi
 
         lv_obj_set_height(card, dims.card_height);
 
-        // Apply shared gradient buffer to card
         ensure_gradient_cache(dims.card_width, dims.card_height);
         lv_obj_t* gradient_bg = helix::ui::find_required(card, "gradient_bg", get_name());
         if (gradient_bg && cached_gradient_) {
@@ -382,7 +372,6 @@ void TimelapseVideosOverlay::populate_video_grid(const std::vector<FileInfo>& fi
         lv_obj_add_event_cb(card, on_card_clicked, LV_EVENT_CLICKED, this);
         lv_obj_add_event_cb(card, on_card_long_pressed, LV_EVENT_LONG_PRESSED, this);
 
-        // Load thumbnail (companion image) or show placeholder
         load_thumbnail_for_card(card, video, available_files);
     }
 }
@@ -410,11 +399,6 @@ void TimelapseVideosOverlay::load_thumbnail_for_card(lv_obj_t* card, VideoEntry&
         load_extracted_thumbnail(card, video);
         return;
     }
-
-    // Build the relative path for Moonraker download: "timelapse/<companion>"
-    // ThumbnailCache's fetch goes through api->download_thumbnail, which expects
-    // a relative path under ".thumbnails/". For timelapse files, we use the
-    // transfers API directly since these aren't gcode thumbnails.
 
     auto target = helix::ThumbnailProcessor::get_target_for_display(helix::ThumbnailSize::Card);
 

@@ -95,16 +95,13 @@ void ExcludeObjectMapView::create(lv_obj_t* parent, helix::PrinterExcludedObject
         return;
     }
 
-    // Disable scrolling on root view
     lv_obj_set_scrollable(root_, false);
     lv_obj_set_scrollbar_mode(root_, LV_SCROLLBAR_MODE_OFF);
 
-    // Force layout so children have valid sizes
     lv_obj_update_layout(root_);
 
     plate_area_ = helix::ui::find_required(root_, "plate_area", "ExcludeObjectMapView");
 
-    // Disable scrolling on plate area
     if (plate_area_) {
         lv_obj_set_scrollable(plate_area_, false);
         lv_obj_set_scrollbar_mode(plate_area_, LV_SCROLLBAR_MODE_OFF);
@@ -123,7 +120,6 @@ void ExcludeObjectMapView::create(lv_obj_t* parent, helix::PrinterExcludedObject
     build_surface();
     build_object_rects();
 
-    // Set up observers to react to state changes
     if (state_) {
         auto rebuild_handler = [](ExcludeObjectMapView* self, int) {
             if (!self->root_)
@@ -182,7 +178,6 @@ void ExcludeObjectMapView::build_surface() {
     }
 
     if (have_extents) {
-        // Add 10% padding around the extents
         float range_x = coord_max_x - coord_min_x;
         float range_y = coord_max_y - coord_min_y;
         float pad_x = range_x * 0.1f, pad_y = range_y * 0.1f;
@@ -245,8 +240,6 @@ void ExcludeObjectMapView::resize() {
     build_object_rects();
 }
 
-// Destroy
-
 void ExcludeObjectMapView::publish_view_subjects() {
     view_subjects_.reset();
     dims_text_.init_string(dims_buf_, nullptr, sizeof(dims_buf_), "");
@@ -254,6 +247,8 @@ void ExcludeObjectMapView::publish_view_subjects() {
     has_objects_.init_int(1);
     view_subjects_.publish(&has_objects_, "has_objects_subject", "has_objects");
 }
+
+// Destroy
 
 void ExcludeObjectMapView::destroy() {
     // A tree deleted under the view leaves root_ null but the buffer and the
@@ -398,8 +393,6 @@ void ExcludeObjectMapView::build_object_rects() {
     update_visual_states();
 }
 
-// draw_first_layer_outlines
-
 // Convex hull using Andrew's monotone chain algorithm.
 // Returns hull points in counter-clockwise order.
 static std::vector<glm::vec2> convex_hull(std::vector<glm::vec2>& pts) {
@@ -411,7 +404,6 @@ static std::vector<glm::vec2> convex_hull(std::vector<glm::vec2>& pts) {
         return a.x < b.x || (a.x == b.x && a.y < b.y);
     });
 
-    // Cross product of OA and OB vectors
     auto cross = [](const glm::vec2& o, const glm::vec2& a, const glm::vec2& b) -> float {
         return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
     };
@@ -471,6 +463,8 @@ void ExcludeObjectMapView::copy_parsed_geometry(const helix::gcode::ParsedGCodeF
     }
 }
 
+// draw_first_layer_outlines
+
 void ExcludeObjectMapView::draw_first_layer_outlines() {
     if (!canvas_ || !mapper_ || !state_)
         return;
@@ -509,7 +503,6 @@ void ExcludeObjectMapView::draw_first_layer_outlines() {
                       poly.size());
     }
 
-    // Build name -> color index mapping
     std::unordered_map<std::string, int> name_to_index;
     for (int i = 0; i < static_cast<int>(defined.size()); ++i) {
         name_to_index[defined[i]] = i;
@@ -521,7 +514,6 @@ void ExcludeObjectMapView::draw_first_layer_outlines() {
     const lv_color_t current_color = theme_manager_get_color("primary");
     const int hatch_px = std::max<int>(4, theme_manager_get_spacing("space_xs"));
 
-    // Draw polygon outlines on canvas
     const auto draw_line = [&](float x1, float y1, float x2, float y2, lv_color_t color,
                                int32_t width, lv_opa_t opa) {
         lv_draw_line_dsc_t dsc;
@@ -560,7 +552,6 @@ void ExcludeObjectMapView::draw_first_layer_outlines() {
             px[i] = {x, y};
         }
 
-        // Draw closed polygon edges
         for (size_t i = 0; i < px.size(); ++i) {
             const glm::vec2& a = px[i];
             const glm::vec2& b = px[(i + 1) % px.size()];

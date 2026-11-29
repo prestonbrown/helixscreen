@@ -136,8 +136,8 @@ void PrintPreviewController::on_thumbnail_published(const char* path) {
 
 void PrintPreviewController::restore_cached_thumbnail() {
 #if defined(HELIX_PLATFORM_ESP32)
-    // cached_thumbnail_path_ is always empty here (no disk cache): restore from
-    // the PSRAM buffer PrinterState is holding instead.
+    // ESP32 has no disk thumbnail cache: restore from the PSRAM buffer
+    // PrinterState is holding instead.
     apply_psram_thumbnail();
 #else
     if (print_thumbnail_ && !cached_thumbnail_path_.empty()) {
@@ -208,11 +208,9 @@ void PrintPreviewController::load_file(const char* file_path, const std::string&
 
     spdlog::debug("[{}] Loading G-code file: {}", log_tag_, file_path);
 
-    // Register callback to be notified when loading completes
     helix::ui::gcode_viewer_set_load_callback(gcode_viewer_,
                                               &PrintPreviewController::on_viewer_loaded, this);
 
-    // Start loading the file
     gcode_load_filename_ = print_filename;
     helix::ui::gcode_viewer_set_layer_index_sidecar(gcode_viewer_, std::move(layer_index_sidecar));
     helix::ui::gcode_viewer_load_file(gcode_viewer_, file_path);
@@ -247,14 +245,12 @@ void PrintPreviewController::on_viewer_loaded(lv_obj_t* viewer, void* user_data,
         return;
     }
 
-    // Get layer count from loaded geometry
     int max_layer = helix::ui::gcode_viewer_get_max_layer(viewer);
     if (max_layer >= 0)
         spdlog::debug("[{}] G-code loaded: {} layers", self->log_tag_, max_layer);
     else
         spdlog::debug("[{}] G-code loaded (renderer pending)", self->log_tag_);
 
-    // Mark G-code as successfully loaded (enables viewer mode on state changes)
     self->lifecycle_.set_gcode_loaded(true);
     // The viewer now holds the geometry of the print this load was for.
     // Record that name as the GCODE marker: ensure_current() then
@@ -274,9 +270,8 @@ void PrintPreviewController::on_viewer_loaded(lv_obj_t* viewer, void* user_data,
         }
     }
 
-    // Override extrusion colors with AMS filament colors.
-    // For multi-tool prints, applies per-tool AMS slot colors.
-    // For single-tool, falls back to current AMS color subject.
+    // Override extrusion colors with AMS filament colors: each tool takes the
+    // color of the lane that prints it, at any tool count.
     self->apply_tool_colors();
 
     // The parsed file now carries the tools this print uses and its objects'
@@ -289,9 +284,7 @@ void PrintPreviewController::on_viewer_loaded(lv_obj_t* viewer, void* user_data,
         self->host_.show_viewer(true);
     }
 
-    // Force layout recalculation now that viewer is visible
     lv_obj_update_layout(viewer);
-    // Reset camera to fit model to new viewport dimensions
     helix::ui::gcode_viewer_reset_camera(viewer);
 
     // Set print progress to current layer (not 0!) when joining a print in progress.
@@ -310,7 +303,6 @@ void PrintPreviewController::on_viewer_loaded(lv_obj_t* viewer, void* user_data,
         spdlog::info("[{}] Set total layers from gcode viewer: {}", self->log_tag_, layer_count);
     }
 
-    // Update lifecycle state while we're at it
     self->lifecycle_.on_layer_changed(current_layer, total_layers,
                                       self->printer_state_.print_state().has_real_layer_data());
 
@@ -345,13 +337,11 @@ void PrintPreviewController::on_viewer_loaded(lv_obj_t* viewer, void* user_data,
 void PrintPreviewController::load_for_viewing(const std::string& filename) {
     spdlog::debug("[{}] Loading G-code for viewing: {}", log_tag_, filename);
 
-    // Skip if no viewer widget
     if (!gcode_viewer_) {
         spdlog::debug("[{}] No gcode_viewer_ widget - skipping G-code load", log_tag_);
         return;
     }
 
-    // Skip if no API available
     if (!api_) {
         spdlog::debug("[{}] No API available - skipping G-code load", log_tag_);
         return;
@@ -506,7 +496,6 @@ void PrintPreviewController::apply_psram_thumbnail() {
 #endif
 
 void PrintPreviewController::ensure_current() {
-    // Desired state = the effective filename of the current print.
     const std::string& desired = printer_state_.print_state().get_effective_print_filename();
 
     // Read ACTUAL widget state — not intent bools, which can lie after a
@@ -612,7 +601,7 @@ void PrintPreviewController::ensure_current() {
 
     if (action.load_gcode) {
         // Queue the (expensive) gcode download. The deferred timer debounces and
-        // load_gcode_file's success callback records gcode_displayed_file_.
+        // on_viewer_loaded records gcode_displayed_file_.
         // Schedule immediately when active; otherwise on_activate() runs this again.
         pending_gcode_filename_ = desired;
         if (host_.is_active()) {

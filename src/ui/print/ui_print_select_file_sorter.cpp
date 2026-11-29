@@ -64,7 +64,7 @@ void PrintSelectFileSorter::apply_sort(std::vector<PrintFileData>& files) {
                                                                      : ascending(a, b);
               });
 
-    // Pin ".." parent directory to position 0 (after sort, bulletproof)
+    // ".." goes first whatever the sort did with it.
     for (size_t i = 1; i < files.size(); i++) {
         if (files[i].is_dir && files[i].filename == "..") {
             std::rotate(files.begin(), files.begin() + i, files.begin() + i + 1);

@@ -133,7 +133,6 @@ void PrintSelectFileProvider::refresh_files(const std::string& current_path,
                     continue;
                 }
 
-                // Check if we have existing data for this file
                 auto it = existing_data.find(file.filename);
                 if (it != existing_data.end()) {
                     // Check if file was modified (e.g., re-uploaded with same name)
@@ -160,7 +159,6 @@ void PrintSelectFileProvider::refresh_files(const std::string& current_path,
                         file_list.push_back(preserved);
                         continue;
                     }
-                    // File was modified - invalidate cached thumbnails and refetch
                     spdlog::debug(
                         "[FileProvider] File modified, invalidating cache: {} (old: {}, new: {})",
                         file.filename, it->second.modified_timestamp, new_modified);
@@ -172,7 +170,6 @@ void PrintSelectFileProvider::refresh_files(const std::string& current_path,
 
                 // New file or modified file - create with factory methods
                 if (file.is_dir) {
-                    // Directory - use folder icon
                     file_list.push_back(PrintFileData::make_directory(
                         file.filename, PrintSelectCardView::kFolderIcon, false));
                 } else {
@@ -198,7 +195,6 @@ void PrintSelectFileProvider::refresh_files(const std::string& current_path,
             spdlog::trace("[FileProvider] File list updated: {} directories, {} printable files",
                           dir_count, file_count);
 
-            // Deliver results via callback (metadata_fetched is now in each file struct)
             if (!on_ready) {
                 return;
             }

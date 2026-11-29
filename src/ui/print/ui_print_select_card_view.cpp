@@ -169,7 +169,6 @@ void PrintSelectCardView::ensure_gradient_cache(int32_t card_width, int32_t card
     const bool solid = container_ && solid_color_behind(container_, &behind);
     const uint32_t behind_key = solid ? lv_color_to_u32(behind) : 0;
 
-    // Already cached at this size, theme mode and background?
     if (cached_gradient_ && cached_gradient_w_ == card_width && cached_gradient_h_ == card_height &&
         cached_gradient_dark_ == dark && cached_gradient_behind_ == behind_key) {
         return;
@@ -220,11 +219,9 @@ void PrintSelectCardView::init_pool(const CardDimensions& dims) {
     }
     pool_initialized_ = true;
 
-    // Update layout to get accurate dimensions
     lv_obj_update_layout(container_);
     cards_per_row_ = dims.num_columns;
 
-    // Render shared gradient at exact card dimensions (applies to all pool cards)
     ensure_gradient_cache(dims.card_width, dims.card_height);
 
     // Observe theme changes to re-render gradient for dark/light switch
@@ -278,7 +275,6 @@ void PrintSelectCardView::grow_pool(size_t count, const CardDimensions& dims) {
             lv_obj_add_event_cb(card, on_card_clicked, LV_EVENT_CLICKED, this);
             lv_obj_add_event_cb(card, on_card_long_pressed, LV_EVENT_LONG_PRESSED, this);
 
-            // Create per-card data with subjects for declarative text binding
             auto data = std::make_unique<CardWidgetData>();
 
             data->filename_subject.init_string(data->filename_buf, nullptr,
@@ -589,7 +585,6 @@ void PrintSelectCardView::populate(const std::vector<PrintFileData>& file_list,
     spdlog::debug("[PrintSelectCardView] Populating with {} files (preserve_scroll={})",
                   file_list.size(), preserve_scroll);
 
-    // Save scroll position before any changes if preserving
     int32_t saved_scroll = preserve_scroll ? lv_obj_get_scroll_y(container_) : 0;
 
     // Shared pool state on first call; cards are created by update_visible()
@@ -599,7 +594,6 @@ void PrintSelectCardView::populate(const std::vector<PrintFileData>& file_list,
 
     cards_per_row_ = dims.num_columns;
 
-    // Reset visible range tracking
     visible_start_row_ = -1;
     visible_end_row_ = -1;
 
@@ -659,10 +653,8 @@ void PrintSelectCardView::update_visible(const std::vector<PrintFileData>& file_
     const int first_visible_row = win.first;
     const int last_visible_row = win.last;
 
-    // Force re-render if total item count changed (e.g. directory change)
     bool data_changed = (static_cast<int>(file_list.size()) != total_items_);
 
-    // Skip update if visible range hasn't changed
     if (!data_changed && first_visible_row == visible_start_row_ &&
         last_visible_row == visible_end_row_) {
         return;
@@ -670,7 +662,6 @@ void PrintSelectCardView::update_visible(const std::vector<PrintFileData>& file_
 
     total_items_ = static_cast<int>(file_list.size());
 
-    // Calculate file index range
     int first_visible_idx = first_visible_row * cards_per_row_;
     int last_visible_idx =
         std::min(static_cast<int>(file_list.size()), last_visible_row * cards_per_row_);
@@ -703,7 +694,6 @@ void PrintSelectCardView::update_visible(const std::vector<PrintFileData>& file_
     visible_start_row_ = first_visible_row;
     visible_end_row_ = last_visible_row;
 
-    // Trigger metadata fetch for newly visible range
     if (on_metadata_fetch_) {
         on_metadata_fetch_(static_cast<size_t>(first_visible_idx),
                            static_cast<size_t>(last_visible_idx));
@@ -716,7 +706,6 @@ void PrintSelectCardView::refresh_content(const std::vector<PrintFileData>& file
         return;
     }
 
-    // Re-configure each visible pool card with latest data
     for (size_t i = 0; i < card_pool_.size(); i++) {
         ssize_t file_idx = card_pool_indices_[i];
         if (file_idx >= 0 && static_cast<size_t>(file_idx) < file_list.size()) {
@@ -765,7 +754,6 @@ void PrintSelectCardView::on_card_long_pressed(lv_event_t* e) {
     }
     int32_t folder_type = lv_subject_get_int(&data->folder_type_subject);
     if (folder_type != 0) {
-        // Directory or parent-dir card — ignore long-press.
         spdlog::trace("[PrintSelectCardView] long-press ignored for non-file card (folder_type={})",
                       folder_type);
         return;
