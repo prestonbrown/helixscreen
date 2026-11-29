@@ -190,7 +190,8 @@ int view_unit(const helix::AmsSystemInfo& info, int unit_index) {
 
 void refresh_tray_colors() {
     const auto info = helix::AmsState::instance().system_info();
-    const int u = info && s_tray.shell ? view_unit(*info, s_tray.unit_index) : -1;
+    // The tray draws nothing while the unit's art stands in for it.
+    const int u = info && s_tray.shell && !s_tray.art ? view_unit(*info, s_tray.unit_index) : -1;
     const helix::UnitColors colors =
         u >= 0 && u < static_cast<int>(info->units.size())
             ? helix::ui::unit_art_colors(info->units[static_cast<size_t>(u)])
@@ -1116,10 +1117,10 @@ void lay_out_tray(AmsDetailWidgets& w, const helix::ui::WidgetRef slot_widgets[]
 
     UnitViewArt drawn;
     s_tray.unit_index = unit_index;
-    refresh_tray_colors();
     for (int i = 0; i < n; ++i)
         s_tray.slot[i] = slot_widgets[i].get();
     s_tray.art = place_unit_view_art(container, slot_widgets, n, unit_index, cx, cy_mean, drawn);
+    refresh_tray_colors();
     const UnitViewArt* art = s_tray.art ? &drawn : nullptr;
     if (art) {
         // The path's lanes start at the drawing's foot.

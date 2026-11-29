@@ -94,9 +94,7 @@ void tray_back_draw_cb(lv_event_t* e) {
         tray::fill_convex(layer, o, f.back_wall, 4, c.back, LV_OPA_COVER);
         tray::fill_convex(layer, o, f.floor, 4, c.floor, LV_OPA_COVER);
         if (s_tray.shell)
-            tray::fill_cheek(
-                shell_view(), layer, o, s_tray.box.fl,
-                tray::shell_color(shell_view(), s_tray.shell->body, s_tray.shell->body_region));
+            tray::fill_body_side(shell_view(), layer, o, s_tray.box.fl);
         else
             tray::fill_convex(layer, o, f.left_wall, 4, c.wall, LV_OPA_COVER);
     }

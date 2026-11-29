@@ -56,6 +56,9 @@ void fill_box(lv_layer_t* layer, lv_point_t o, float x0, float y0, float x1, flo
 /// The solid side of the unit at @p x, floor to the cheek's top edge.
 void fill_cheek(const ShellView& view, lv_layer_t* layer, lv_point_t o, float x, uint32_t rgb);
 
+/// The unit's solid side at @p x in its body color, in the user's colors.
+void fill_body_side(const ShellView& view, lv_layer_t* layer, lv_point_t o, float x);
+
 /// The glass at a lid's end, reaching down to the body's contour.
 void fill_shell_cap(const ShellView& view, lv_layer_t* layer, lv_point_t o, const PointF* cap,
                     float x, lv_color_t color, lv_opa_t opa);

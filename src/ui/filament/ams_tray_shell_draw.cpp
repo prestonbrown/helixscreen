@@ -129,6 +129,10 @@ void fill_cheek(const ShellView& view, lv_layer_t* layer, lv_point_t o, float x,
     }
 }
 
+void fill_body_side(const ShellView& view, lv_layer_t* layer, lv_point_t o, float x) {
+    fill_cheek(view, layer, o, x, shell_color(view, view.shell->body, view.shell->body_region));
+}
+
 /// The glass at a lid's end, reaching down to the body's contour.
 void fill_shell_cap(const ShellView& view, lv_layer_t* layer, lv_point_t o, const PointF* cap,
                     float x, lv_color_t color, lv_opa_t opa) {
@@ -167,7 +171,7 @@ void stroke_lid_top(lv_layer_t* layer, lv_point_t o, const Lid& lid, lv_color_t 
 /// A unit's own front wall, rail and side, in the shell's hardware colours.
 void fill_box_side(const ShellView& view, lv_layer_t* layer, lv_point_t o, const PointF* cap,
                    float x, lv_color_t edge_color, lv_opa_t edge_opa) {
-    fill_cheek(view, layer, o, x, shell_color(view, view.shell->body, view.shell->body_region));
+    fill_body_side(view, layer, o, x);
     fill_shell_cap(view, layer, o, cap, x, lv_color_hex(view.shell->lid_color), LV_OPA_COVER);
     // The glass meets the top from the base up to the crest: the edge starts where the cap's
     // outline crosses the base's top, not at its first point above it.
@@ -190,9 +194,8 @@ void fill_box_side(const ShellView& view, lv_layer_t* layer, lv_point_t o, const
 void draw_shell_front(const ShellView& view, lv_layer_t* layer, lv_point_t o) {
     const UnitShell& shell = *view.shell;
     const TrayBox& b = view.box;
-    const uint32_t body = shell_color(view, shell.body, shell.body_region);
-    fill_cheek(view, layer, o, b.fr, body);
-    fill_box(layer, o, b.fl, b.ft, b.fr, b.fb, body, 3);
+    fill_body_side(view, layer, o, b.fr);
+    fill_box(layer, o, b.fl, b.ft, b.fr, b.fb, shell_color(view, shell.body, shell.body_region), 3);
     if (shell.corner) {
         const float block = 8.0f * view.spool_size / kShellReferenceSpool;
         const float back_x = b.fr + kDepthSkew * b.depth;
