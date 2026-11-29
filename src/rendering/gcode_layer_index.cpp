@@ -67,7 +67,7 @@ constexpr int kPow10MaxDigits = 18;
  *
  * Accepts `[+-]?digits[.digits]?` and nothing else. An exponent, an overlong
  * mantissa, or anything unexpected returns false and the caller falls back to
- * strtof — so the parsed VALUE is never worse than strtof's, only cheaper in the
+ * strtof, so the parsed VALUE is never worse than strtof's, only cheaper in the
  * case that covers essentially every coordinate a slicer emits. Notably
  * `X10E5`, where 'E' would otherwise be read as an axis letter, falls back and
  * keeps strtof's scientific-notation reading.
@@ -426,7 +426,7 @@ bool GCodeLayerIndex::build_from_file(const std::string& filepath,
     // layer byte range, so each entry snapshots the mode and E value in effect at
     // its offset for the per-layer parser to be seeded with (#1127). Tracking E
     // here also lets the scan compute a real extrusion delta instead of the
-    // "is there an E followed by a digit" guess — which is what makes the XY
+    // "is there an E followed by a digit" guess, which is what makes the XY
     // bounds below trustworthy.
     bool absolute_extrusion = true;
     float current_e = 0.0f;
@@ -455,7 +455,7 @@ bool GCodeLayerIndex::build_from_file(const std::string& filepath,
 
     while (reader.next(line)) {
         size_t line_len = line.length();
-        // Computed once and reused by every axis lookup on this line — computing
+        // Computed once and reused by every axis lookup on this line: computing
         // it per call would rescan the whole line for the ';' four times on a
         // typical move.
         const size_t code_len = gcode_code_len(line.c_str(), line_len);
@@ -533,9 +533,8 @@ bool GCodeLayerIndex::build_from_file(const std::string& filepath,
         // Track the RUNNING tool, not just the file's first one. Streaming mode
         // parses each layer with a fresh GCodeParser, so every layer entry has
         // to carry the tool active at its own byte offset: seeding them all with
-        // the file-global first tool tags a tool changer's whole model with T0,
-        // and renders a print sliced to a non-T0 tool entirely in T0's colour
-        // (#776).
+        // the file-global first tool tags a tool changer's whole model with that
+        // one tool (#776).
         //
         // Cheap pre-filter first: tool_index_for_line() scans for a ';' across
         // the whole line, and this loop runs over every line of a 10MB+ file.

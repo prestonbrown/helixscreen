@@ -641,14 +641,14 @@ static void project_and_cache_quads(bed_mesh_renderer_t* renderer, int canvas_wi
 /**
  * @brief Compute 2D bounding box of projected mesh points
  *
- * Scans all cached projected_points to find min/max X and Y coordinates in screen space.
+ * Scans all cached projected_points to find min/max X and Y coordinates in canvas space.
  * Used for FOV scaling and centering calculations.
  *
  * @param renderer Renderer with projected_points cache populated
- * @param[out] out_min_x Minimum screen X coordinate
- * @param[out] out_max_x Maximum screen X coordinate
- * @param[out] out_min_y Minimum screen Y coordinate
- * @param[out] out_max_y Maximum screen Y coordinate
+ * @param[out] out_min_x Minimum canvas X coordinate
+ * @param[out] out_max_x Maximum canvas X coordinate
+ * @param[out] out_min_y Minimum canvas Y coordinate
+ * @param[out] out_max_y Maximum canvas Y coordinate
  */
 static void compute_projected_mesh_bounds(const bed_mesh_renderer_t* renderer, int* out_min_x,
                                           int* out_max_x, int* out_min_y, int* out_max_y) {
