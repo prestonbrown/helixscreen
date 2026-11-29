@@ -345,7 +345,7 @@ TEST_CASE_METHOD(BatchFixture, "Batch shape follows the discovery the backend wa
     get_printer_state().set_hardware(helix::PrinterDiscovery{});
     REQUIRE_FALSE(get_printer_state().get_discovery().has_auto_feeding_batch());
 
-    /// A backend built the way init_backends_from_hardware() builds one:
+    /// A backend built the way init_backend_from_hardware() builds one:
     /// discovery applied before start().
     auto make = [&](const helix::PrinterDiscovery& hw) {
         auto b = helix::AmsBackend::create(helix::AmsType::SNAPMAKER, api.get(), &mock_client);

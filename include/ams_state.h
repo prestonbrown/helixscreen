@@ -360,11 +360,13 @@ class AmsState {
     }
 
     /**
-     * @brief Initialize AMS backend from discovered hardware
+     * @brief Create and start the printer's filament backend from discovery
      *
-     * Called after Moonraker discovery completes. If the printer has an MMU system
-     * (AFC/Box Turtle, Happy Hare, etc.), creates and starts the appropriate backend.
-     * Does nothing if no MMU is detected or if already in mock mode.
+     * Called after Moonraker discovery completes. Discovery names at most one
+     * filament system (FILAMENT_MANAGEMENT.md § "One Filament System per
+     * Printer"); this creates its backend, registers it, starts it and syncs.
+     * Does nothing when no system is detected, in mock mode, or when a backend
+     * is already registered.
      *
      * @param hardware Discovered printer hardware
      * @param api IMoonrakerAPI instance for making API calls
@@ -372,20 +374,6 @@ class AmsState {
      */
     void init_backend_from_hardware(const helix::PrinterDiscovery& hardware, IMoonrakerAPI* api,
                                     helix::IMoonrakerClient* client);
-
-    /**
-     * @brief Initialize backends from all detected AMS/filament systems
-     *
-     * Called after Moonraker discovery completes. Creates a backend for each
-     * detected system (MMU, tool changer, AFC, etc.). Supports multiple
-     * concurrent backends for printers with multiple filament systems.
-     *
-     * @param hardware Discovered printer hardware
-     * @param api IMoonrakerAPI instance for making API calls
-     * @param client helix::IMoonrakerClient instance for WebSocket communication
-     */
-    void init_backends_from_hardware(const helix::PrinterDiscovery& hardware, IMoonrakerAPI* api,
-                                     helix::IMoonrakerClient* client);
 
     /**
      * @brief Set the AMS backend
@@ -398,10 +386,16 @@ class AmsState {
     void set_backend(std::unique_ptr<AmsBackend> backend);
 
     /**
-     * @brief Get the primary backend (index 0)
-     * @return Pointer to backend (may be nullptr)
+     * @brief The printer's filament backend
+     *
+     * A printer has one filament system, so AmsState holds one backend.
+     * Main thread only: clear_backends() frees it.
+     * @return nullptr when none is registered
      */
     [[nodiscard]] AmsBackend* get_backend() const;
+
+    /// Whether a backend is registered. Safe off the main thread.
+    [[nodiscard]] bool has_backend() const;
 
     /**
      * @brief A number that changes whenever the set of backends does
@@ -473,9 +467,14 @@ class AmsState {
     [[nodiscard]] std::optional<BackendTraits> primary_traits() const;
 
     /**
-     * @brief Add a backend to the multi-backend list
+     * @brief Register @p backend without clearing first
+     *
+     * Stamps the backend's index (AmsBackend::backend_index()) from the
+     * registration order. The first backend registered is the one get_backend()
+     * returns; only its events reach the subjects. set_backend() is the
+     * clear-then-register form.
      * @param backend Backend instance (ownership transferred)
-     * @return Index of the added backend
+     * @return The index stamped onto the backend
      */
     int add_backend(std::unique_ptr<AmsBackend> backend);
 
@@ -515,9 +514,9 @@ class AmsState {
     void clear_backends();
 
     /**
-     * @brief Flatten the live AMS state of every backend into AvailableSlots.
+     * @brief Flatten the backend's live AMS state into AvailableSlots.
      *
-     * Walks each registered backend's get_system_info() and converts each
+     * Reads the backend's system_info() and converts each
      * unit's slots into the LVGL-free helix::AvailableSlot abstraction
      * (mapping SlotStatus::EMPTY/UNKNOWN to is_empty, copying color/material,
      * unit/global indices, and current tool mapping).
@@ -529,13 +528,13 @@ class AmsState {
      * for non-editable backends (Snapmaker U1 / ACE), so its own cache is empty
      * for exactly those backends, but this accessor still reports their slots.
      *
-     * @return One AvailableSlot per slot across all backends (empty if none).
+     * @return One AvailableSlot per slot, backend_index 0 (empty with no backend).
      */
     [[nodiscard]] std::vector<helix::AvailableSlot> collect_available_slots() const;
 
     /**
-     * @brief A backend's system info, read once and shared by every reader until
-     *        it changes.
+     * @brief The backend's system info, read once and shared by every reader
+     *        until it changes.
      *
      * One slots_version bump wakes many observers. Each one reading
      * get_system_info() itself would copy the whole unit tree per bump; through
@@ -549,9 +548,9 @@ class AmsState {
      * Main thread only. Code about to act on a backend (start a load, clear a
      * fault) reads get_system_info() for the live answer instead.
      *
-     * @return nullptr when no backend is registered at @p backend_index
+     * @return nullptr when no backend is registered
      */
-    [[nodiscard]] std::shared_ptr<const AmsSystemInfo> system_info(int backend_index = 0) const;
+    [[nodiscard]] std::shared_ptr<const AmsSystemInfo> system_info() const;
 
     /// The primary backend's firmware DEFAULT tool -> head map, for the mapper.
     /// Identity when no backend is present, which is also the majority shape.
@@ -712,7 +711,6 @@ class AmsState {
     /// The lane that feeds a tool, and so holds its spool: a tool has no spool
     /// of its own.
     struct ToolLane {
-        int backend_index = -1;
         int slot = -1;
         SlotInfo info;
     };
@@ -2265,15 +2263,15 @@ class AmsState {
   private:
     friend class AmsStateTestAccess;
 
-    /// One backend's system_info() reading and the generation it was read at.
+    /// The backend's system_info() reading and the generation it was read at.
     struct SystemInfoSnapshot {
         std::shared_ptr<const AmsSystemInfo> info;
         uint64_t generation = 0;
     };
 
-    /// Read @p backend_index's system info from the backend and keep it as that
-    /// backend's system_info() reading. nullptr when no backend is registered there.
-    std::shared_ptr<const AmsSystemInfo> read_system_info(int backend_index) const;
+    /// Read the backend's system info and keep it as the system_info() reading.
+    /// nullptr when no backend is registered.
+    std::shared_ptr<const AmsSystemInfo> read_system_info() const;
 
     /// Drop every system_info() reading. Safe from any thread.
     void invalidate_system_info() {
@@ -2284,8 +2282,8 @@ class AmsState {
     /// whose bump announces the reading they just took.
     void bump_slots_version_from_sync();
 
-    /// Per backend index; an entry is current while its generation matches.
-    mutable std::vector<SystemInfoSnapshot> system_info_snapshots_;
+    /// Current while its generation matches.
+    mutable SystemInfoSnapshot system_info_snapshot_;
     /// Advanced by every invalidation, including backend events on their own thread.
     std::atomic<uint64_t> system_info_generation_{1};
 
@@ -2386,12 +2384,11 @@ class AmsState {
     ~AmsState();
 
     /**
-     * @brief Handle backend event callback
-     * @param backend_index Index of the backend that emitted the event
+     * @brief Handle an event from the backend
      * @param event Event name
      * @param data Event data
      */
-    void on_backend_event(int backend_index, const std::string& event, const std::string& data);
+    void on_backend_event(const std::string& event, const std::string& data);
 
     /// @name sync_from_backend() steps, in the order it runs them. Main thread
     /// only; @p backend is the primary backend and never null.

@@ -713,7 +713,7 @@ TEST_CASE_METHOD(MultiBackendFixture, "AmsState: get_backend negative index retu
 // Task 5: Multi-backend init flow tests
 // ============================================================================
 
-TEST_CASE_METHOD(MultiBackendFixture, "AmsState: init_backends_from_hardware with single system",
+TEST_CASE_METHOD(MultiBackendFixture, "AmsState: init_backend_from_hardware with single system",
                  "[ams][multi-backend]") {
     lv_init_safe();
     AmsState& ams = AmsState::instance();

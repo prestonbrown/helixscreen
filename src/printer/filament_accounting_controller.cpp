@@ -176,7 +176,7 @@ FilamentAccountingController::fallback_sender(PluginFeatureState accounting, Act
 
 FeedEntry FilamentAccountingController::feed_for_tool(int tool_index) {
     if (const auto lane = AmsState::instance().lane_feeding_tool(tool_index)) {
-        if (const AmsBackend* backend = AmsState::instance().get_backend(lane->backend_index)) {
+        if (const AmsBackend* backend = AmsState::instance().get_backend()) {
             FeedEntry feed = feed_for_slot(*backend, lane->slot);
             feed.tool = tool_index;
             return feed;

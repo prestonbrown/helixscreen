@@ -392,14 +392,10 @@ CapabilityChipFacts gather_capability_chip_facts() {
     f.has_tool_changer = hw.has_tool_changer();
 
     auto& ams = AmsState::instance();
-    for (int i = 0; i < ams.backend_count(); ++i) {
-        const auto info = ams.system_info(i);
-        if (!info || !info->presents_filament_system()) {
-            continue;
-        }
+    if (const auto info = ams.system_info(); info && info->presents_filament_system()) {
         const bool tool_changer = is_tool_changer(info->type);
         f.has_tool_changer = f.has_tool_changer || tool_changer;
-        const AmsBackend* backend = ams.get_backend(i);
+        const AmsBackend* backend = ams.get_backend();
         const auto noun = backend ? backend->lane_noun() : helix::ui::LaneNoun::Slot;
         f.filament_systems.push_back({info->type_name, tool_changer,
                                       info->total_slots > 0

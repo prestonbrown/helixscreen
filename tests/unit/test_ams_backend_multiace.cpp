@@ -232,7 +232,7 @@ TEST_CASE_METHOD(MultiAcePrintFixture, "AmsState builds the multiACE backend fro
     AmsState& ams = AmsState::instance();
     ams.deinit_subjects();
     ams.init_subjects(false);
-    ams.init_backends_from_hardware(modded, api.get(), &client);
+    ams.init_backend_from_hardware(modded, api.get(), &client);
     REQUIRE(ams.backend_count() == 1);
 
     // Only the multiACE variant shows the ACE units.
@@ -253,7 +253,7 @@ TEST_CASE_METHOD(MultiAcePrintFixture, "a 4-ACE rig gives every bay a slot subje
     AmsState& ams = AmsState::instance();
     ams.deinit_subjects();
     ams.init_subjects(false);
-    ams.init_backends_from_hardware(modded, api.get(), &client);
+    ams.init_backend_from_hardware(modded, api.get(), &client);
     REQUIRE(ams.backend_count() == 1);
 
     auto& snap = static_cast<AmsBackendSnapmaker&>(*ams.get_backend(0));

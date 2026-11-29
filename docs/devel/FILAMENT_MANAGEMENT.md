@@ -354,7 +354,7 @@ struct ToolInfo {
 - `backend_index >= 0` maps the tool to a specific AMS backend; with one filament system per printer that is backend 0.
 - `backend_slot` pins the tool to a specific slot within that backend, or `-1` for dynamic slot selection (e.g., Happy Hare tool-to-gate mapping).
 
-`ToolState` and `AmsState` coordinate through `PrinterDiscovery`: tools are discovered from `tool T*` Klipper objects, and the mapping between tools and AMS backends is established during `init_backends_from_hardware()`.
+`ToolState` and `AmsState` coordinate through `PrinterDiscovery`: tools are discovered from `tool T*` Klipper objects, and the mapping between tools and AMS backends is established during `init_backend_from_hardware()`.
 
 ---
 

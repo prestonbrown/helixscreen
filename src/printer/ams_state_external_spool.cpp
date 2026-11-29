@@ -438,7 +438,7 @@ void AmsState::restart_unclaimed_toolhead_grace() {
             self.unclaimed_toolhead_grace_over_ = true;
             self.unclaimed_toolhead_grace_timer_.reset();
             if (AmsBackend* backend = self.get_backend()) {
-                self.sync_unclaimed_toolhead(backend, *self.read_system_info(0));
+                self.sync_unclaimed_toolhead(backend, *self.read_system_info());
             }
         },
         kUnclaimedToolheadGraceMs, nullptr);
@@ -481,7 +481,7 @@ bool AmsState::unclaimed_toolhead_now() {
         return false;
     }
     const helix::ams::UnclaimedToolheadReading r =
-        read_unclaimed_toolhead(backend, *read_system_info(0));
+        read_unclaimed_toolhead(backend, *read_system_info());
     return !r.busy && !r.printing && helix::ams::unclaimed_toolhead_filament(r);
 }
 
