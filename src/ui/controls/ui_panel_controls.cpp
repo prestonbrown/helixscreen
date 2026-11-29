@@ -121,6 +121,7 @@ void ControlsPanel::init_subjects() {
     UI_MANAGED_SUBJECT_INT(more_sensors_count_, 0, "controls_more_sensors_count", subjects_);
 
     UI_MANAGED_SUBJECT_INT(calib_grid_labels_, 1, "calib_grid_labels", subjects_);
+    UI_MANAGED_SUBJECT_INT(nozzle_offset_cal_set_, 0, "controls_nozzle_offset_cal_set", subjects_);
 
     UI_MANAGED_SUBJECT_STRING(fan_speed_subject_, fan_speed_buf_, lv_tr("Off"),
                               "controls_fan_speed", subjects_);
@@ -217,6 +218,8 @@ void ControlsPanel::init_subjects() {
          [](lv_event_t*) { get_global_controls_panel().handle_calibration_pa(); }},
         {"on_calibration_screws",
          [](lv_event_t*) { get_global_controls_panel().handle_calibration_screws(); }},
+        {"on_calibration_nozzle_offset",
+         [](lv_event_t*) { get_global_controls_panel().handle_calibration_nozzle_offset(); }},
         {"on_calibration_motors",
          [](lv_event_t*) { get_global_controls_panel().handle_calibration_motors(); }},
         {"on_calib_grid_layout_changed",
@@ -301,6 +304,14 @@ void ControlsPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
     helix::ui::TargetTool::instance().attach(printer_state_);
 
     register_observers();
+
+    // Klipper restarts and config changes re-resolve the slot, so the tile
+    // follows the registry rather than sampling it once.
+    macros_version_observer_ = observe<int>(
+        StandardMacros::instance().get_macros_version_subject(), this,
+        [](ControlsPanel* self, int) { self->sync_nozzle_offset_cal_set(); },
+        StandardMacros::instance().get_subjects_lifetime());
+    sync_nozzle_offset_cal_set();
 
     // Populate secondary fans on initial setup (will be empty until discovery)
     populate_secondary_fans();
@@ -940,6 +951,33 @@ void ControlsPanel::handle_calibration_screws() {
 #else
     helix::ui::open_screws_tilt_panel(parent_screen_);
 #endif
+}
+
+void ControlsPanel::sync_nozzle_offset_cal_set() {
+    // Only a macro the user assigned counts: the slot has no detection or fallback.
+    const bool set =
+        !StandardMacros::instance().get(StandardMacroSlot::NozzleOffsetCal).get_macro().empty();
+    lv_subject_set_int(&nozzle_offset_cal_set_, set ? 1 : 0);
+}
+
+void ControlsPanel::handle_calibration_nozzle_offset() {
+    ensure_bed_clear_then(lifetime_.token(), [this]() { run_nozzle_offset_cal(); });
+}
+
+void ControlsPanel::run_nozzle_offset_cal() {
+    spdlog::debug("[{}] Nozzle offset calibration clicked", get_name());
+    run_quick_action(IAdvancedAPI::kLevelingTimeoutMs,
+                     {lv_tr("Nozzle offset calibration started..."),
+                      lv_tr("Nozzle offset calibration complete"),
+                      lv_tr("Nozzle offset calibration timed out"),
+                      lv_tr("Nozzle offset calibration may still be running — response timed out"),
+                      lv_tr("Nozzle offset calibration failed: {}")},
+                     [this](IMoonrakerAPI::SuccessCallback ok, IMoonrakerAPI::ErrorCallback err) {
+                         // An empty slot sends nothing; its tile is hidden then.
+                         StandardMacros::instance().execute(StandardMacroSlot::NozzleOffsetCal,
+                                                            api_, std::move(ok), std::move(err),
+                                                            IAdvancedAPI::kLevelingTimeoutMs);
+                     });
 }
 
 void ControlsPanel::handle_calibration_motors() {

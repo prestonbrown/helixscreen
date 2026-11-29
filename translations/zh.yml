@@ -2974,6 +2974,7 @@ translations:
   Macro may still be running — response timed out: 宏可能仍在运行 — 响应超时
   Macro skipped while a job holds the printer: 打印任务占用打印机，已跳过宏
   "Macro stopped: printer has no '{}' command": 宏已停止：打印机没有 '{}' 命令
+  Macro the Controls panel's Nozzle Offset button runs. The button stays hidden until one is set: “控制”面板中“喷嘴偏移”按钮运行的宏。选择宏之前该按钮保持隐藏
   Macro to cancel an active print: 取消当前打印的宏
   Macro to clean/wipe the nozzle: 清洁/擦拭喷嘴的宏
   Macro to load filament into extruder: 将耗材加载到挤出机的宏
@@ -3449,6 +3450,7 @@ translations:
   Nozzle Max: 喷嘴最高温度
   Nozzle Min: 喷嘴最低温度
   Nozzle Moves: 喷嘴移动
+  Nozzle Offset: 喷嘴偏移
   Nozzle Temp: 喷嘴温度
   Nozzle Temperature: 喷嘴温度
   Nozzle Temperatures: '喷嘴温度'
@@ -3465,6 +3467,12 @@ translations:
   'Nozzle not changed: the printer did not confirm it': "喷嘴未更改：打印机未确认"
   'Nozzle not changed: {}': "喷嘴未更改：{}"
   Nozzle not reported: '未报告喷嘴'
+  Nozzle offset calibration: 喷嘴偏移校准
+  Nozzle offset calibration complete: 喷嘴偏移校准完成
+  'Nozzle offset calibration failed: {}': '喷嘴偏移校准失败：{}'
+  Nozzle offset calibration may still be running — response timed out: 喷嘴偏移校准可能仍在运行 — 响应超时
+  Nozzle offset calibration started...: 喷嘴偏移校准已开始...
+  Nozzle offset calibration timed out: 喷嘴偏移校准超时
   Nozzle size: "喷嘴尺寸"
   Nozzle size and flow type per head: "每个工具头的喷嘴尺寸和流量类型"
   Nozzle target set to {}: 喷嘴目标已设为 {}

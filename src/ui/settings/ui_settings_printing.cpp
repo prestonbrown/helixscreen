@@ -32,6 +32,7 @@
 #include "post_op_cooldown_manager.h"
 #include "safety_settings_manager.h"
 #include "settings_manager.h"
+#include "standard_macros.h"
 
 #include <spdlog/spdlog.h>
 
@@ -174,6 +175,11 @@ void PrintingSettingsOverlay::register_callbacks() {
              SafetySettingsManager::instance().set_tool_change_require_confirmation(
                  event_checked(e));
          }},
+        {"on_nozzle_offset_cal_changed",
+         [](lv_event_t* e) {
+             get_macro_buttons_overlay().handle_standard_macro_changed(
+                 StandardMacroSlot::NozzleOffsetCal, lv_event_get_current_target_obj(e));
+         }},
         {"on_filament_auto_open_editor_changed",
          [](lv_event_t* e) {
              SettingsManager::instance().set_filament_auto_open_editor(event_checked(e));
@@ -238,10 +244,22 @@ void PrintingSettingsOverlay::register_callbacks() {
         get_printer_state().get_subjects_lifetime());
 }
 
+void PrintingSettingsOverlay::populate_nozzle_offset_cal_row() {
+    lv_obj_t* row = lv_obj_find_by_name(overlay_root_, "row_nozzle_offset_cal");
+    lv_obj_t* dropdown = row ? lv_obj_find_by_name(row, "dropdown") : nullptr;
+    if (!dropdown) {
+        return;
+    }
+    populate_macro_dropdown(dropdown,
+                            StandardMacros::instance().get(StandardMacroSlot::NozzleOffsetCal),
+                            sorted_printer_macros());
+}
+
 void PrintingSettingsOverlay::on_activate() {
     OverlayBase::on_activate();
     get_toolhead_settings_overlay().refresh_summary();
     query_plr_mesh_include();
+    populate_nozzle_offset_cal_row();
 }
 
 } // namespace helix::settings

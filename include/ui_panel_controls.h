@@ -170,6 +170,11 @@ class ControlsPanel : public PanelBase {
     // Calibration & Tools grid: cells sized for the tiles visible after layout,
     // fitted to the grid's own box (fit_tile_grid); labels only where they fit
     helix::Subject calib_grid_labels_{};
+
+    /// 1 once the user has assigned a nozzle offset calibration macro; shows its tile.
+    helix::Subject nozzle_offset_cal_set_{};
+    ObserverGuard macros_version_observer_;
+    void sync_nozzle_offset_cal_set();
     static void update_calib_grid(lv_obj_t* grid);
 
     // Fan speed display
@@ -398,6 +403,8 @@ class ControlsPanel : public PanelBase {
     void handle_calibration_screws();
     void handle_calibration_tool_offsets();
     void handle_calibration_motors();
+    void handle_calibration_nozzle_offset();
+    void run_nozzle_offset_cal();
 
     /// XML on_controls_macro: the macro slot index rides in user_data.
     static void on_macro(lv_event_t* e);
