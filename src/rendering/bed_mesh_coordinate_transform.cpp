@@ -34,14 +34,6 @@ double compute_mesh_z_center(double mesh_min_z, double mesh_max_z) {
     return (mesh_min_z + mesh_max_z) / 2.0;
 }
 
-double compute_grid_z(double z_center, double z_scale) {
-    // This function is deprecated - grid_z should be computed from mesh_min_z directly
-    // Return 0 as a fallback, but callers should use mesh_z_to_world_z(mesh_min_z, ...) instead
-    (void)z_center;
-    (void)z_scale;
-    return 0.0;
-}
-
 // Printer coordinate transforms (origin-agnostic)
 
 double printer_x_to_world_x(double x_mm, double bed_center_x, double scale_factor) {
