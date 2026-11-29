@@ -20,6 +20,8 @@ Tap it to see the list:
 
 ![Hardware Health](../../../images/user/settings-hardware-health.png)
 
+The card at the top sums up the list. New hardware alone is information, shown in blue as a count of new items with "Nothing is missing"; hardware that is not found turns it amber, and missing hardware the printer needs turns it red.
+
 | Section | Meaning |
 |---------|---------|
 | **CRITICAL** | Hardware the printer needs is missing, such as the nozzle heater |
