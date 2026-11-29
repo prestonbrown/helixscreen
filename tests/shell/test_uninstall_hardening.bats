@@ -274,3 +274,24 @@ setup() {
     "$WORKTREE_ROOT/scripts/bundle-installer.sh" -o "$regen"
     diff "$INSTALL_BUNDLE" "$regen"
 }
+
+@test "bundle-installer.sh with one pins file regenerates identical output, pins included" {
+    local pins="$BATS_TEST_TMPDIR/pins.txt" a="$BATS_TEST_TMPDIR/a.sh" b="$BATS_TEST_TMPDIR/b.sh"
+    printf 'pi %s\nmips %s\n' "$(printf 'a%.0s' $(seq 64))" "$(printf 'b%.0s' $(seq 64))" > "$pins"
+    HELIX_VERIFY_PINS="$pins" "$WORKTREE_ROOT/scripts/bundle-installer.sh" -o "$a"
+    HELIX_VERIFY_PINS="$pins" "$WORKTREE_ROOT/scripts/bundle-installer.sh" -o "$b"
+    diff "$a" "$b"
+    grep -q "mips) echo \"$(printf 'b%.0s' $(seq 64))\" ;;" "$a"
+    # The generated table comes after signature.sh's empty one, so it is the one that runs.
+    [ "$(grep -c '^_helix_verify_pin() {$' "$a")" -eq 2 ]
+    [ "$(grep -n '^_helix_verify_pin() {$' "$a" | tail -1 | cut -d: -f1)" -gt \
+        "$(grep -n '^# Module: signature.sh' "$a" | cut -d: -f1)" ]
+}
+
+@test "bundle-installer.sh refuses a malformed pins file rather than drop a platform" {
+    local pins="$BATS_TEST_TMPDIR/pins.txt"
+    printf 'pi deadbeef\n' > "$pins"
+    run env HELIX_VERIFY_PINS="$pins" "$WORKTREE_ROOT/scripts/bundle-installer.sh" -o "$BATS_TEST_TMPDIR/x.sh"
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"malformed pin line 1"* ]]
+}

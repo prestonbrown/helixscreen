@@ -11,6 +11,7 @@ are in `docs/devel/SCRIPTS_REFERENCE.md`, and the script's own header carries th
 |--------|---------|
 | `install-dev.sh` | Modular dev installer - uses `lib/installer/` modules. Edit this one |
 | `bundle-installer.sh` | Bundles `lib/installer/*` into the end-user `install.sh` (`make installer`); never committed |
+| `helix-verify-pins.sh` | The helix-verify pin table install.sh carries, from the built binaries (`HELIX_VERIFY_PINS`) |
 | `install.sh` | Bootstrap for the old raw-GitHub URL: fetches and runs the release-bundled installer |
 | `bundle-uninstaller.sh` | Bundles uninstall modules → `uninstall.sh` (`make installer` → `build/installer/`) |
 | `render-installer-logo.sh` | Regenerates the installer banner `lib/installer/logo.sh` from the app icon (needs Pillow) |

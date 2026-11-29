@@ -11,6 +11,20 @@
 [ -n "${_HELIX_RELEASE_SOURCED:-}" ] && return 0
 _HELIX_RELEASE_SOURCED=1
 
+# The manifest signature check (_check_manifest_signature). The bundled installer carries it
+# as its own module; sourced on its own, this file brings it along.
+if [ -z "${_HELIX_BUNDLED_INSTALLER:-}" ]; then
+    # shellcheck disable=SC3028  # BASH_SOURCE under bash (the tests); LIB_DIR under ash
+    _helix_release_sh="${BASH_SOURCE:-${LIB_DIR:-scripts/lib/installer}/release.sh}"
+    # No dirname: a caller may source this with a PATH that has nothing but the shell.
+    case "$_helix_release_sh" in
+        */*) _helix_release_sh="${_helix_release_sh%/*}" ;;
+        *) _helix_release_sh="." ;;
+    esac
+    # shellcheck source=scripts/lib/installer/signature.sh
+    . "$_helix_release_sh/signature.sh"
+fi
+
 # R2 CDN configuration (overridable via environment)
 : "${R2_BASE_URL:=https://releases.helixscreen.org}"
 # Whether R2_CHANNEL arrived from the environment (as opposed to the default
@@ -24,9 +38,16 @@ _R2_CHANNEL_FROM_ENV="${R2_CHANNEL:+yes}"
 # Cached manifest from R2 (set by get_latest_version, consumed by download_release)
 _R2_MANIFEST=""
 
+# True when the version being installed is the channel's latest, resolved by
+# get_latest_version rather than named by --version, a local archive or a package
+# (main.sh sets it). signature.sh's _check_resolved_release holds such an install
+# to the signed manifest.
+_VERSION_IS_LATEST=false
+
 # Which transport delivered _R2_MANIFEST ("https" or "http"). A hash read from
 # the plain-HTTP mirror is integrity-only — it travelled the same channel the
-# archive will — so download_release warns instead of claiming authenticity.
+# archive will — so download_release warns instead of claiming authenticity,
+# unless the manifest's signature verified (_R2_MANIFEST_SIGNATURE, signature.sh).
 _R2_MANIFEST_TRANSPORT=""
 
 # Which archive format is in use for this install. Set by download_release() or
@@ -602,7 +623,24 @@ _verify_archive_hash() {
         fi
     fi
 
-    [ "$transport" = "https" ] && return 0
+    if [ "$transport" = "https" ]; then
+        if _signature_required; then
+            log_warn "No signed hash for $(basename "$file"); trusting the HTTPS connection alone."
+        fi
+        return 0
+    fi
+
+    # An installer that pins a verifier installs nothing over plain HTTP it cannot hash, and
+    # only HELIX_ALLOW_UNSIGNED, its one override, lifts that.
+    if _signature_required; then
+        if [ "${HELIX_ALLOW_UNSIGNED:-0}" = "1" ]; then
+            log_warn "Installing an UNVERIFIED plain-HTTP download (HELIX_ALLOW_UNSIGNED=1)."
+            return 0
+        fi
+        _UNVERIFIED_HTTP_REFUSED=true
+        log_warn "Refusing an unverified plain-HTTP download: $(basename "$file")"
+        return 1
+    fi
 
     if [ "${HELIX_ALLOW_UNVERIFIED_HTTP:-0}" = "1" ]; then
         log_warn "Installing an UNVERIFIED plain-HTTP download (HELIX_ALLOW_UNVERIFIED_HTTP=1)."
@@ -649,24 +687,49 @@ _ensure_manifest() {
     return 1
 }
 
-# Fetch one channel's manifest into _R2_MANIFEST / _R2_MANIFEST_TRANSPORT.
+# Fetch one channel's manifest into _R2_MANIFEST / _R2_MANIFEST_TRANSPORT, and check its
+# signature (signature.sh) before any hash in it is used: a refused signature ends the
+# install here, so no caller goes on to another channel.
 # Args: channel
 _fetch_channel_manifest() {
+    _R2_MANIFEST_SIGNATURE=""
     if check_https_capability; then
         _R2_MANIFEST=$(fetch_url "${R2_BASE_URL}/${1}/manifest.json") || true
+        _drop_non_manifest
         if [ -n "$_R2_MANIFEST" ]; then
             _R2_MANIFEST_TRANSPORT="https"
+            _judge_fetched_manifest "$1" https
             return 0
         fi
     fi
 
     _R2_MANIFEST=$(fetch_url_http "${HTTP_BASE_URL}/${1}/manifest.json") || true
+    _drop_non_manifest
     if [ -n "$_R2_MANIFEST" ]; then
         _R2_MANIFEST_TRANSPORT="http"
+        _judge_fetched_manifest "$1" http
         return 0
     fi
     _R2_MANIFEST_TRANSPORT=""
     return 1
+}
+
+# fetch_url hands back whatever body the server sent, an error page for a 403 or 5xx included.
+# Only a body with a release version is a manifest; anything else is no manifest, so the next
+# transport or channel is tried rather than judging an error page.
+_drop_non_manifest() {
+    [ -n "$_R2_MANIFEST" ] || return 0
+    [ -n "$(echo "$_R2_MANIFEST" | parse_manifest_version)" ] || _R2_MANIFEST=""
+}
+
+# Check the signature of the manifest just fetched, unless probe_release is looking ahead: it
+# writes nothing before the confirm point, so its manifest stays unjudged and download_release
+# fetches and judges its own.
+# Args: channel, transport
+_judge_fetched_manifest() {
+    [ "${_SIGNATURE_DEFERRED:-false}" = true ] && return 0
+    _check_manifest_signature "$1" "$2"
+    _apply_manifest_signature "$1"
 }
 
 # True when the cached manifest describes the exact version being downloaded.
@@ -1047,6 +1110,8 @@ _release_candidates() {
     # All three transports serve byte-identical artifacts (one CI job uploads
     # the same files to the GitHub release and to R2, and generates the
     # manifest from them), so one pair of hashes covers every candidate.
+    _check_resolved_release "$version" "$manifest_ok"
+
     zip_sha=""
     tar_sha=""
     if [ "$manifest_ok" = true ]; then
@@ -1102,7 +1167,12 @@ probe_release() {
     fi
     local zip_filename tar_filename zip_r2 tar_r2 zip_gh tar_gh zip_http tar_http
     local zip_sha tar_sha manifest_ok url answer unknown=false
+    # The probe only looks: download_release fetches the manifest again and checks its signature.
+    _SIGNATURE_DEFERRED=true
     _release_candidates "$(_release_tag "$1")" "$(get_release_platform "$2")"
+    _SIGNATURE_DEFERRED=false
+    _R2_MANIFEST=""
+    _R2_MANIFEST_TRANSPORT=""
     # shellcheck disable=SC2034  # consumed by plan.sh (confirm_point)
     if [ -n "$zip_sha$tar_sha" ]; then
         PROBE_SIZE_TEXT="SHA256 available"
@@ -1193,9 +1263,11 @@ download_release() {
     if [ "$manifest_ok" = true ]; then
         # A hash fetched over the plain-HTTP mirror travelled the same
         # unauthenticated channel as the archive will, so it proves integrity
-        # (truncation, a stale mirror) but not authenticity. Say so rather than
-        # letting "SHA256 verified" imply more than it does.
-        if [ "${_R2_MANIFEST_TRANSPORT:-}" = "http" ]; then
+        # (truncation, a stale mirror) but not authenticity, unless the manifest's
+        # signature verified. Say so rather than letting "SHA256 verified" imply
+        # more than it does.
+        if [ "${_R2_MANIFEST_TRANSPORT:-}" = "http" ] &&
+            [ "${_R2_MANIFEST_SIGNATURE:-}" != "verified" ]; then
             log_warn "Release hashes came from the plain-HTTP mirror: they detect corruption,"
             log_warn "but cannot prove the release is genuine. Prefer an HTTPS-capable system."
         fi
@@ -1310,7 +1382,11 @@ download_release() {
         log_error "Installing the CURRENT release instead usually fixes this — its"
         log_error "manifest carries hashes for every artifact. To accept an"
         log_error "unverified download anyway (not recommended):"
-        log_error "  HELIX_ALLOW_UNVERIFIED_HTTP=1 sh install.sh ..."
+        if _signature_required; then
+            log_error "  HELIX_ALLOW_UNSIGNED=1 sh install.sh ..."
+        else
+            log_error "  HELIX_ALLOW_UNVERIFIED_HTTP=1 sh install.sh ..."
+        fi
     fi
     exit 1
 }

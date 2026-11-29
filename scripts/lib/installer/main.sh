@@ -1167,6 +1167,8 @@ main() {
         log_info "Installing the package next to this installer: ${version} (${package_platform})"
     elif [ -z "$version" ]; then
         version=$(get_latest_version "$download_platform")
+        # shellcheck disable=SC2034  # read by signature.sh (_check_resolved_release)
+        _VERSION_IS_LATEST=true
     fi
     # A prerelease installed by name, as --version, an archive whose name
     # carries it, or the package beside the installer, puts the install on
@@ -1234,6 +1236,9 @@ apply_install() {
     # Before any service starts, so none inherits helix-screen's OOM score.
     # Not earlier: everything before confirm_point only reads (--dry-run).
     reset_inherited_oom_score_adj
+
+    # The release's signature is judged before anything below changes the machine.
+    verify_release_before_changes "$version" "$download_platform"
 
     if [ "${platform:-}" = "x86-desktop" ]; then
         apply_desktop_install

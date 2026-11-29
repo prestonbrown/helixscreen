@@ -82,6 +82,7 @@ echo "tmpfs       10240     0  10240       0% /tmp"
 '
 
     export TMP_DIR=""
+    export TMPDIR="$BATS_TEST_TMPDIR"
     run detect_tmp_dir
 
     # Should warn about using /tmp
@@ -304,4 +305,64 @@ esac
     run detect_tmp_dir
     [[ "$output" != *"bad number"* ]] || fail "$output"
     [[ "$output" == *"(500MB free)"* ]] || fail "$output"
+}
+
+# A scratch dir someone else made first could have the verifier or the archive swapped after
+# its hash is checked, so detect_tmp_dir stages only in one it creates or one this user owns
+# and nobody else can write.
+@test "detect_tmp_dir: never stages in a pre-made scratch dir others can write, or a symlink" {
+    local parent fake_install
+    parent="$(mktemp -d "$BATS_TEST_TMPDIR/parent.XXXXXX")"
+    fake_install="$parent/helixscreen"
+    mkdir -p "$fake_install"
+    export INSTALL_DIR="$fake_install"
+
+    mkdir "$parent/.helixscreen-install"
+    chmod 777 "$parent/.helixscreen-install"
+    export TMP_DIR=""
+    detect_tmp_dir
+    [ "$TMP_DIR" != "$parent/.helixscreen-install" ]
+
+    chmod 770 "$parent/.helixscreen-install"
+    export TMP_DIR=""
+    detect_tmp_dir
+    [ "$TMP_DIR" != "$parent/.helixscreen-install" ]
+
+    rmdir "$parent/.helixscreen-install"
+    ln -s "$BATS_TEST_TMPDIR" "$parent/.helixscreen-install"
+    export TMP_DIR=""
+    detect_tmp_dir
+    [ "$TMP_DIR" != "$parent/.helixscreen-install" ]
+
+    rm "$parent/.helixscreen-install"
+    mkdir "$parent/.helixscreen-install"
+    chmod 755 "$parent/.helixscreen-install"
+    export TMP_DIR=""
+    detect_tmp_dir
+    [ "$TMP_DIR" = "$parent/.helixscreen-install" ]
+}
+
+@test "detect_tmp_dir: refuses a user TMP_DIR that exists and others can write" {
+    local d="$BATS_TEST_TMPDIR/helixscreen-install"
+    mkdir "$d"
+    chmod 777 "$d"
+    export TMP_DIR="$d"
+    run detect_tmp_dir
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"only this user owns and can write"* ]]
+}
+
+@test "detect_tmp_dir: in /tmp or /var/tmp it takes a fresh private name, never the fixed one" {
+    mock_command_script "df" '
+echo "Filesystem  1K-blocks  Used Available Use% Mounted on"
+echo "tmpfs       10240     0  10240       0% /tmp"
+'
+    export TMP_DIR="" TMPDIR="$BATS_TEST_TMPDIR"
+    detect_tmp_dir
+    case "$TMP_DIR" in
+        "$BATS_TEST_TMPDIR"/helixscreen-install.??????) ;;
+        *) fail "TMP_DIR=$TMP_DIR is not a fresh mktemp name under TMPDIR" ;;
+    esac
+    [ -d "$TMP_DIR" ]
+    [ "$(ls -ld "$TMP_DIR" | cut -c1-10)" = drwx------ ]
 }

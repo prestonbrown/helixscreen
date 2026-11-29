@@ -938,6 +938,26 @@ _user_dir_name_ok() {
     return 1
 }
 
+# Whether directory @1 is safe to stage executables and archives in: absent (the installer
+# creates it), or a real directory (not a symlink) owned by the user running the installer
+# that neither its group nor anyone else can write. A scratch dir someone else made first, under a fixed name in
+# /tmp, could have the verifier or the archive swapped after its hash is checked.
+tmp_dir_is_ours() {
+    local d="$1" mode owner
+    [ -e "$d" ] || [ -L "$d" ] || return 0
+    [ -d "$d" ] && [ ! -L "$d" ] || return 1
+    # shellcheck disable=SC2012,SC2046  # ls -ldn: the owner and mode BusyBox reliably prints
+    set -- $(ls -ldn "$d" 2>/dev/null)
+    mode=${1:-}
+    owner=${3:-}
+    [ -n "$owner" ] && [ "$owner" = "$(id -u)" ] || return 1
+    case "$mode" in
+        d????w*) return 1 ;;
+        d???????w*) return 1 ;;
+    esac
+    return 0
+}
+
 # Accept only scratch directories the installer created, or the staging dir the
 # in-app updater hands over via TMP_DIR (update_checker.cpp kStagingName).
 # Mod-owned refusal is NOT here: common.sh is the bundle's first module and
@@ -946,7 +966,12 @@ _user_dir_name_ok() {
 validate_tmp_dir() {
     local d="$1"
     if _user_dir_name_ok "$d" '*helixscreen-install*' '.helix-update-staging'; then
-        return 0
+        if tmp_dir_is_ours "$d"; then
+            return 0
+        fi
+        log_error "Refusing to use TMP_DIR='$d': it already exists and is not a directory"
+        log_error "only this user owns and can write. Remove it, or pick another TMP_DIR."
+        return 1
     fi
     log_error "Refusing to use TMP_DIR='$d'"
     log_error "TMP_DIR is removed with 'rm -rf' when the installer finishes, so it"

@@ -352,6 +352,55 @@ describe("GET /releases/{version}/helixscreen-*.zip", () => {
   });
 });
 
+describe("GET /{channel}/manifest.json.minisig", () => {
+  it("returns the signature beside the manifest", async () => {
+    const env = createEnv();
+    env.RELEASES_BUCKET.seed("stable/manifest.json.minisig", "untrusted comment: x\n");
+    const res = await worker.fetch(makeRequest("/stable/manifest.json.minisig"), env);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Type")).toBe("text/plain");
+    expect(res.headers.get("Cache-Control")).toBe("public, max-age=300");
+    expect(await res.text()).toBe("untrusted comment: x\n");
+  });
+
+  it("returns 404 for an invalid channel", async () => {
+    const env = createEnv();
+    env.RELEASES_BUCKET.seed("nightly/manifest.json.minisig", "x");
+    const res = await worker.fetch(makeRequest("/nightly/manifest.json.minisig"), env);
+    expect(res.status).toBe(404);
+  });
+});
+
+describe("GET /verify/{platform}/{sha256}/helix-verify", () => {
+  const sha = "a".repeat(64);
+
+  it("returns the pinned verifier as an immutable binary", async () => {
+    const env = createEnv();
+    env.RELEASES_BUCKET.seed(`verify/mips/${sha}/helix-verify`, "ELF");
+    const res = await worker.fetch(makeRequest(`/verify/mips/${sha}/helix-verify`), env);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Type")).toBe("application/octet-stream");
+    expect(res.headers.get("Cache-Control")).toBe("public, max-age=31536000, immutable");
+    expect(await res.text()).toBe("ELF");
+  });
+
+  it("returns 404 for a malformed platform, hash or file name", async () => {
+    const env = createEnv();
+    env.RELEASES_BUCKET.seed(`verify/mips/${sha}/other`, "x");
+    env.RELEASES_BUCKET.seed("verify/mips/abc/helix-verify", "x");
+    env.RELEASES_BUCKET.seed(`verify/MIPS/${sha}/helix-verify`, "x");
+    for (const path of [
+      `/verify/mips/${sha}/other`,
+      "/verify/mips/abc/helix-verify",
+      `/verify/MIPS/${sha}/helix-verify`,
+      `/verify/mips/${sha}`,
+    ]) {
+      const res = await worker.fetch(makeRequest(path), env);
+      expect(res.status, path).toBe(404);
+    }
+  });
+});
+
 describe("Disallowed paths", () => {
   it("returns 404 for arbitrary paths", async () => {
     const res = await worker.fetch(makeRequest("/some/random/path"), createEnv());

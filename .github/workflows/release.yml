@@ -42,6 +42,8 @@ jobs:
   # ============================================================================
   validate-shell:
     name: Validate Shell Scripts
+    # The bundled install.sh pins build-verify's helix-verify binaries.
+    needs: [build-verify]
     runs-on: ubuntu-22.04
     # build.yml's test-shell budget, on the same 4-core runner: every build
     # job waits on this one, and a timeout here cancels the whole release.
@@ -66,13 +68,23 @@ jobs:
     - name: Install bats
       run: sudo npm install -g bats
 
+    - name: Download helix-verify binaries
+      uses: actions/download-artifact@v8
+      with:
+        pattern: helix-verify-*
+        path: verify-bins
+
     # The installer bundles are generated, never committed. Built once here: the
     # release job attaches this install.sh to the GitHub release and upload-r2
     # publishes the same file as the one-line installer. Each release zip's
-    # copy comes from its own `make release-*`, which the bundlers' determinism
-    # (test_uninstall_hardening.bats) keeps byte-identical to this one.
+    # copy comes from its own `make release-*` with the same pins, which the
+    # bundlers' determinism (test_uninstall_hardening.bats) keeps byte-identical
+    # to this one.
     - name: Build installer bundles
-      run: make installer
+      run: |
+        scripts/helix-verify-pins.sh verify-bins > verify-pins.txt
+        cat verify-pins.txt
+        make installer HELIX_VERIFY_PINS=verify-pins.txt
 
     - name: Upload installer artifact
       uses: actions/upload-artifact@v7
@@ -186,11 +198,69 @@ jobs:
         echo "signing=$(scripts/release-channel.sh --tag "$GITHUB_REF_NAME" --field signing)" >> "$GITHUB_OUTPUT"
 
   # ============================================================================
+  # Build helix-verify, install.sh's manifest-signature checker, per platform
+  # ============================================================================
+  # Its SHA-256 per platform is pinned into the bundled install.sh
+  # (scripts/helix-verify-pins.sh), so every job that bundles the installer
+  # needs these binaries: validate-shell and each build-platforms package.
+  # upload-r2 publishes each at verify/<platform>/<sha256>/helix-verify.
+  # docs/devel/RELEASE_SIGNING.md § "install.sh".
+  build-verify:
+    name: Build helix-verify (${{ matrix.platform }})
+    needs: [plan]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: true
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v6
+
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v4
+
+    # The same toolchain image and buildx cache as build-platforms.
+    - name: Build ${{ matrix.docker_image || matrix.platform }} toolchain image
+      uses: nick-fields/retry@v4
+      with:
+        timeout_minutes: 45
+        max_attempts: 3
+        retry_wait_seconds: 180
+        command: |
+          docker buildx build \
+            --cache-from type=gha,scope=toolchain-${{ matrix.docker_image || matrix.platform }} \
+            --load \
+            -t helixscreen/toolchain-${{ matrix.docker_image || matrix.platform }} \
+            -f docker/Dockerfile.${{ matrix.docker_image || matrix.platform }} \
+            docker/
+
+    - name: Build helix-verify for ${{ matrix.platform }}
+      run: |
+        docker run --rm \
+          -v "${{ github.workspace }}":/src \
+          -w /src \
+          helixscreen/toolchain-${{ matrix.docker_image || matrix.platform }} \
+          make PLATFORM_TARGET=${{ matrix.platform }} SKIP_OPTIONAL_DEPS=1 verify
+        sudo chown -R "$(id -u):$(id -g)" build/
+        ls -l "build/${{ matrix.platform }}/bin/helix-verify"
+        sha256sum "build/${{ matrix.platform }}/bin/helix-verify"
+
+    - name: Upload helix-verify artifact
+      uses: actions/upload-artifact@v7
+      with:
+        name: helix-verify-${{ matrix.platform }}
+        path: build/${{ matrix.platform }}/bin/helix-verify
+        if-no-files-found: error
+        retention-days: 7
+
+  # ============================================================================
   # Build embedded platform binaries using Docker cross-compilation
   # ============================================================================
   build-platforms:
     name: Build (${{ matrix.display_name }})
-    needs: [validate-shell, plan]
+    needs: [validate-shell, build-verify, plan]
     runs-on: ubuntu-22.04
     # The pi-both / pi32-both / x86-both cross-compiles are the long poles here:
     # a full DRM+GLES+thorvg build that lands at 58-70 min and grows with the
@@ -328,8 +398,20 @@ jobs:
     - name: Generate pre-rendered images
       run: make venv-setup && make gen-all-images
 
+    - name: Download helix-verify binaries
+      uses: actions/download-artifact@v8
+      with:
+        pattern: helix-verify-*
+        path: verify-bins
+
+    # The package carries this platform's helix-verify as bin/helix-verify, and its
+    # install.sh pins every platform's, exactly as validate-shell's bundle does.
     - name: Package ${{ matrix.platform }} release
-      run: make release-${{ matrix.platform }}
+      run: |
+        scripts/helix-verify-pins.sh verify-bins > verify-pins.txt
+        install -m 755 "verify-bins/helix-verify-${{ matrix.platform }}/helix-verify" \
+          "build/${{ matrix.build_dir || matrix.platform }}/bin/helix-verify"
+        make release-${{ matrix.platform }} HELIX_VERIFY_PINS=verify-pins.txt
 
     - name: Upload ${{ matrix.platform }} artifact
       uses: actions/upload-artifact@v7
@@ -1591,6 +1673,12 @@ jobs:
         name: installer
         path: installer
 
+    - name: Download helix-verify binaries
+      uses: actions/download-artifact@v8
+      with:
+        pattern: helix-verify-*
+        path: verify-bins
+
     - name: Flatten release files
       run: |
         mkdir -p release-files
@@ -1709,7 +1797,8 @@ jobs:
             --notes "$RELEASE_NOTES" \
             --dir release-files \
             --base-url "${R2_PUBLIC_URL}/${R2_PREFIX}releases/v${RELEASE_VERSION}" \
-            --output "release-files/manifest-${CHANNEL}.json"
+            --output "release-files/manifest-${CHANNEL}.json" \
+            --installer installer/install.sh
 
           echo "Generated manifest for ${CHANNEL}:"
           cat "release-files/manifest-${CHANNEL}.json" | jq .
@@ -1797,6 +1886,18 @@ jobs:
           fi
         }
 
+        # 0. The helix-verify binaries install.sh pins, at content-addressed paths, before
+        #    anything that could send an installer looking for them. Never pruned: an
+        #    installed install.sh keeps asking for the verifier it was bundled with.
+        echo "=== Uploading helix-verify to ${R2_PREFIX}verify/ ==="
+        scripts/helix-verify-pins.sh verify-bins > verify-pins.txt
+        while read -r plat sha; do
+          echo "Uploading ${R2_PREFIX}verify/${plat}/${sha}/helix-verify..."
+          s3cp "verify-bins/helix-verify-${plat}/helix-verify" \
+            "s3://${R2_BUCKET}/${R2_PREFIX}verify/${plat}/${sha}/helix-verify" \
+            --content-type "application/octet-stream"
+        done < verify-pins.txt
+
         # 1. Upload the .zip artifacts the manifest references. These MUST land
         #    before the manifest goes live so clients never 404 mid-download.
         echo "=== Uploading zip artifacts to ${R2_PREFIX}releases/v${RELEASE_VERSION}/ ==="
@@ -1806,6 +1907,11 @@ jobs:
           echo "Uploading ${R2_PREFIX}releases/v${RELEASE_VERSION}/${filename}..."
           s3cp "$zip" "s3://${R2_BUCKET}/${R2_PREFIX}releases/v${RELEASE_VERSION}/${filename}"
         done
+        # The versioned install.sh the manifest's "installer" entry names: the root copy
+        # below is replaced by every release, this one keeps matching its signed hash.
+        s3cp installer/install.sh \
+          "s3://${R2_BUCKET}/${R2_PREFIX}releases/v${RELEASE_VERSION}/install.sh" \
+          --content-type "text/x-shellscript"
 
         # 2. Upload the per-channel manifests (signed in the step before). This is the artifact
         #    that makes a release visible to in-app updaters, so it is published as
