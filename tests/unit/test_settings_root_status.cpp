@@ -100,6 +100,13 @@ TEST_CASE("wifi::AddressWait turns a joined link with no address overdue after 3
     }
 }
 
+TEST_CASE("wifi::display_ssid keeps a name with control characters on one line", "[wifi][2218]") {
+    using helix::ui::wifi::display_ssid;
+    CHECK(display_ssid("Caf\xc3\xa9") == "Caf\xc3\xa9");
+    CHECK(display_ssid("a\"b\\c") == "a\"b\\c");
+    CHECK(display_ssid("two\nlines\there\x1b\x7f\x01") == "two\\nlines\\there\\e\\x7f\\x01");
+}
+
 TEST_CASE("status::language_time", "[settings][root_status]") {
     CHECK(status::language_time("English", 1) == "English · 24-hour");
     CHECK(status::language_time("Deutsch", 0) == "Deutsch · 12-hour");

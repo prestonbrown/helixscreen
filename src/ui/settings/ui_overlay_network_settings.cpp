@@ -65,7 +65,8 @@ struct NetworkSettingsItemData {
 
     NetworkSettingsItemData(const std::string& ssid_, bool secured, const std::string& band)
         : ssid(ssid_), is_secured(secured) {
-        std::snprintf(ssid_buffer, sizeof(ssid_buffer), "%s", ssid_.c_str());
+        std::snprintf(ssid_buffer, sizeof(ssid_buffer), "%s",
+                      helix::ui::wifi::display_ssid(ssid_).c_str());
         ssid_text.init_string(ssid_buffer, nullptr, sizeof(ssid_buffer), ssid_buffer);
         std::snprintf(band_buffer, sizeof(band_buffer), "%s", band.c_str());
         band_text.init_string(band_buffer, nullptr, sizeof(band_buffer), band_buffer);
@@ -605,7 +606,8 @@ void NetworkSettingsOverlay::apply_wifi_status(const WifiBackend::ConnectionStat
         const std::string& ip = status.ip_address;
         const std::string& mac = status.mac_address;
 
-        strncpy(ssid_buffer_, ssid.c_str(), sizeof(ssid_buffer_) - 1);
+        strncpy(ssid_buffer_, helix::ui::wifi::display_ssid(ssid).c_str(),
+                sizeof(ssid_buffer_) - 1);
         ssid_buffer_[sizeof(ssid_buffer_) - 1] = '\0';
         lv_subject_notify(&connected_ssid_);
 

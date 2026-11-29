@@ -296,6 +296,36 @@ LinkPhase link_phase(const WifiBackend::ConnectionStatus& status) {
     return status.ipv4_overdue ? LinkPhase::NoAddress : LinkPhase::GettingAddress;
 }
 
+std::string display_ssid(const std::string& ssid) {
+    std::string out;
+    for (const unsigned char c : ssid) {
+        switch (c) {
+        case '\n':
+            out += "\\n";
+            break;
+        case '\r':
+            out += "\\r";
+            break;
+        case '\t':
+            out += "\\t";
+            break;
+        case '\033':
+            out += "\\e";
+            break;
+        default:
+            if (c < 32 || c == 127) {
+                static constexpr char kHex[] = "0123456789abcdef";
+                out += "\\x";
+                out += kHex[c >> 4];
+                out += kHex[c & 0xf];
+            } else {
+                out += static_cast<char>(c);
+            }
+        }
+    }
+    return out;
+}
+
 bool AddressWait::observe(const WifiBackend::ConnectionStatus& status, Clock::time_point now) {
     if (!status.connected || !status.ip_address.empty()) {
         since_.reset();

@@ -140,6 +140,10 @@ std::string validate_ssid(const std::string& ssid) {
         LOG_ERROR_INTERNAL("Invalid SSID length: {}", ssid.size());
         return "";
     }
+    if (ssid.find('\0') != std::string::npos) {
+        LOG_ERROR_INTERNAL("SSID contains a NUL byte");
+        return "";
+    }
     return ssid;
 }
 
@@ -176,12 +180,10 @@ std::string find_network_id(const std::string& list_networks_reply, const std::s
     return {};
 }
 
-// Character/length rules for a value that will be spliced into a
-// wpa_supplicant SET_NETWORK command. Pure predicate, no logging — shared by
-// validate_wpa_string() below (which additionally logs *what* failed, for
-// non-secret fields like an SSID) and reconcile_saved_networks() (which must
-// validate a stored PSK without ever routing it through a diagnostic that
-// echoes the offending byte). Declared in the header outside the __APPLE__
+// Character/length rules for a PSK spliced into a quoted SET_NETWORK value.
+// Pure predicate, no logging — shared by validate_wpa_string() below (which
+// additionally logs which rule failed) and reconcile_saved_networks() (which
+// must validate a stored PSK without any diagnostic). Declared in the header outside the __APPLE__
 // guard, like find_network_id, so it can be unit-tested directly instead of
 // only indirectly through platform-specific backend behaviour.
 bool wpa_string_is_valid(const std::string& input) {
@@ -193,10 +195,9 @@ bool wpa_string_is_valid(const std::string& input) {
 }
 
 // Thin wrapper over wpa_string_is_valid(): one rule set, two behaviours. Logs
-// the specific violation on failure, so this must only be called with values
-// safe to echo into a log line — an SSID, never a PSK or other secret.
-// reconcile_saved_networks() validates a stored PSK via wpa_string_is_valid()
-// directly instead of this function, for exactly that reason.
+// which rule failed, by field name and length only, for the password a user
+// just typed. reconcile_saved_networks() validates a stored PSK via
+// wpa_string_is_valid() directly and logs nothing about it.
 std::string validate_wpa_string(const std::string& input, const std::string& field_name) {
     if (wpa_string_is_valid(input))
         return input;
@@ -1711,10 +1712,9 @@ void WifiBackendWpaSupplicant::reconcile_saved_networks() {
             continue;
         }
 
-        // Defence in depth: connect_network() already validated these
-        // characters before anything was written to the store, but the store
-        // is a plain file on disk and this loop is about to splice both
-        // fields into wpa_supplicant's quoted command protocol.
+        // The store is a plain file on disk. The SSID is bounded here and sent
+        // quoted or hex by wpa_ssid_value(); the PSK is spliced into a quoted
+        // value, so it must pass the PSK character rules.
         const std::string clean_ssid = helix::wifi::detail::validate_ssid(net.ssid);
         if (clean_ssid.empty()) {
             spdlog::warn("[WifiBackend] Reconcile: skipping a stored network with an invalid SSID");
@@ -1801,7 +1801,9 @@ WiFiError WifiBackendWpaSupplicant::connect_network(const std::string& ssid,
                          "WiFi system not ready");
     }
 
-    // SECURITY: Validate inputs to prevent command injection
+    // The SSID reaches the supplicant quoted or hex (wpa_ssid_value), so any
+    // bytes are safe; the password is spliced into a quoted value and must pass
+    // the PSK character rules.
     std::string clean_ssid = helix::wifi::detail::validate_ssid(ssid);
     if (clean_ssid.empty()) {
         return WiFiError(WiFiResult::INVALID_PARAMETERS, "SSID is empty or longer than 32 bytes",
@@ -2478,6 +2480,11 @@ std::vector<WiFiNetwork> WifiBackendWpaSupplicant::parse_scan_results(const std:
         }
         // The real name: shown as it is, and joined with these bytes.
         std::string ssid = helix::wifi::detail::wpa_ssid_from_text(ssid_text);
+        if (ssid.find('\0') != std::string::npos) {
+            spdlog::trace("[WifiBackend] Skipping a network whose name holds a NUL byte: {}",
+                          helix::redact::mac(bssid));
+            continue;
+        }
 
         // Parse signal strength (dBm)
         int signal_dbm = 0;

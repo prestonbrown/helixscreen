@@ -67,7 +67,8 @@ struct WifiWizardNetworkItemData {
     WifiWizardNetworkItemData(const WiFiNetwork& net, WizardWifiStep* p,
                               const std::string& band_label)
         : network(net), parent(p) {
-        strncpy(ssid_buffer, network.ssid.c_str(), sizeof(ssid_buffer) - 1);
+        strncpy(ssid_buffer, helix::ui::wifi::display_ssid(network.ssid).c_str(),
+                sizeof(ssid_buffer) - 1);
         ssid_buffer[sizeof(ssid_buffer) - 1] = '\0';
         ssid.init_string(ssid_buffer, nullptr, sizeof(ssid_buffer), ssid_buffer);
         signal_strength.init_int(network.signal_strength);

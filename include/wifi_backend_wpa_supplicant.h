@@ -41,24 +41,21 @@ std::string wpa_ssid_from_text(const std::string& text);
 /// supplicant unchanged.
 std::string wpa_ssid_value(const std::string& ssid);
 
-/// @p ssid when it can be joined (1 to 32 bytes, any bytes: wpa_ssid_value
-/// carries them), "" otherwise (logged).
+/// @p ssid when it can be joined (1 to 32 bytes with no NUL, which the UI's C
+/// strings would cut short; any other byte, since wpa_ssid_value() carries it),
+/// "" otherwise (logged).
 std::string validate_ssid(const std::string& ssid);
 
-/// Character/length rules for a value that will be spliced into a
-/// wpa_supplicant SET_NETWORK command (SSID or PSK): no double quote,
-/// backslash, control character, and non-empty within 255 bytes. Pure
-/// predicate, no logging — this is the injection barrier between untrusted
-/// input and a command protocol, so it is the single rule set both
-/// validate_wpa_string() (below) and any PSK-only caller must share rather
-/// than reimplement. Exposed for unit testing.
+/// Character/length rules for a PSK spliced into a quoted wpa_supplicant
+/// SET_NETWORK value: no double quote, backslash or control character, and
+/// non-empty within 255 bytes. Pure predicate, no logging. SSIDs do not use it:
+/// validate_ssid() bounds them and wpa_ssid_value() quotes or hex-encodes them.
+/// Exposed for unit testing.
 bool wpa_string_is_valid(const std::string& input);
 
-/// Validate @p input against wpa_string_is_valid() and additionally log the
-/// specific violation on failure — so this must only be called with values
-/// safe to echo into a log line (an SSID, never a PSK or other secret).
-/// Returns @p input unchanged on success, "" on failure. Exposed for unit
-/// testing.
+/// wpa_string_is_valid() for the password a user just typed, logging which rule
+/// failed (by @p field_name, never the value). Returns @p input unchanged on
+/// success, "" on failure. Exposed for unit testing.
 std::string validate_wpa_string(const std::string& input, const std::string& field_name);
 
 /// Whether a SCAN_RESULTS ssid field names no network: empty, or only the

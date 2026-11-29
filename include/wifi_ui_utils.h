@@ -151,6 +151,11 @@ enum class LinkPhase {
 
 LinkPhase link_phase(const WifiBackend::ConnectionStatus& status);
 
+/// @p ssid for a label: control characters shown as `\n`, `\r`, `\t`, `\e` or
+/// `\xNN`, so one line stays one line; every other byte as is. Display only:
+/// a join uses the SSID itself.
+std::string display_ssid(const std::string& ssid);
+
 /**
  * @brief How long a joined link has waited for an address
  *

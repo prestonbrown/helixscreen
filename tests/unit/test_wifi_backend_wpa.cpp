@@ -722,7 +722,9 @@ TEST_CASE("wpa shows a scanned name's real bytes and joins with them", "[network
     fx.fake->set_reply("SCAN_RESULTS",
                        scan_results({"aa:bb:cc:dd:ee:01\t2412\t-50\t[ESS]\tCaf\\xc3\\xa9",
                                      "aa:bb:cc:dd:ee:02\t2437\t-60\t[ESS]\ta\\\"b\\\\c",
-                                     "aa:bb:cc:dd:ee:03\t2462\t-70\t[ESS]\tPlain"}));
+                                     "aa:bb:cc:dd:ee:03\t2462\t-70\t[ESS]\tPlain",
+                                     // A NUL inside a name: C strings would cut it short.
+                                     "aa:bb:cc:dd:ee:04\t2412\t-55\t[ESS]\tab\\x00cd"}));
     WifiBackendWpaSupplicant backend(kWatchdogMs);
     REQUIRE(backend.start().success());
 
@@ -747,6 +749,8 @@ TEST_CASE("wpa shows a scanned name's real bytes and joins with them", "[network
     CHECK(joined_with("Caf\xc3\xa9") == "SET_NETWORK 0 ssid 436166c3a9");
     CHECK(joined_with("a\"b\\c") == "SET_NETWORK 0 ssid 6122625c63");
     CHECK(joined_with("Plain") == "SET_NETWORK 0 ssid \"Plain\"");
+    CHECK(backend.connect_network(std::string("ab\0cd", 5), "", false).result ==
+          WiFiResult::INVALID_PARAMETERS);
 
     std::error_code ec;
     std::filesystem::remove_all(cfg_dir, ec);
