@@ -24,4 +24,16 @@ if [ -f scripts/check_translation_packs_fresh.py ] &&
         exit 1
     fi
 fi
+# The MDI icon font bakes take the same driver: a merge that brings in new icon
+# codepoints or a font file is checked against the icon table before it commits.
+if [ -f scripts/validate_icon_fonts.sh ] &&
+    [ -n "$(git diff --cached --name-only HEAD -- 'assets/fonts/mdi_icons_*.c' \
+        include/ui_icon_codepoints.h include/ui_fonts.h 2>/dev/null)" ]; then
+    if ! ./scripts/validate_icon_fonts.sh >/dev/null 2>&1; then
+        echo "A merged icon font bake does not carry every icon in include/ui_icon_codepoints.h."
+        echo "   Run: make regen-fonts   (details: ./scripts/validate_icon_fonts.sh)"
+        echo "   The merge is staged but not committed; fix, stage the fonts, then commit."
+        exit 1
+    fi
+fi
 exit 0
