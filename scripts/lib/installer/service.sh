@@ -171,10 +171,6 @@ _init_script_has_bare_path_line() {
     grep -qxF 'export PATH="/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}"' "$1" 2>/dev/null
 }
 
-_init_script_needs_migration() {
-    _init_script_has_stale_hooks_path "$1" || _init_script_has_bare_path_line "$1"
-}
-
 # Fix known-broken lines in an already-deployed init script.
 #
 # Init scripts shipped before 2026-04-20 sourced platform hooks from
@@ -201,16 +197,18 @@ _migrate_init_script_lines() {
     fi
 }
 
-# True when this run writes the SysV init script: a fresh install, a
+# True when this run must write the SysV init script: a fresh install, a
 # self-update with no script installed, or a self-update whose
-# install_service_sysv edits the installed script (a root migration
-# repointing DAEMON_DIR, the stale hooks path, or the bare PATH line). Any other self-update
-# leaves the script exactly as it is.
+# install_service_sysv must edit the installed script (a root migration
+# repointing DAEMON_DIR, or the stale hooks path). The bare PATH line is
+# rewritten when the directory takes the write and left as it is when not:
+# every script installed before it changed carries that line, so requiring
+# the write would stop a self-update on a full or read-only init dir.
 _self_update_needs_service_write() {
     _is_self_update || return 0
     [ -n "${INIT_SCRIPT_DEST:-}" ] && [ -f "$INIT_SCRIPT_DEST" ] || return 0
     [ -z "${MIGRATE_FROM_DIR:-}" ] || return 0
-    _init_script_needs_migration "$INIT_SCRIPT_DEST"
+    _init_script_has_stale_hooks_path "$INIT_SCRIPT_DEST"
 }
 
 # Install service (dispatcher)
