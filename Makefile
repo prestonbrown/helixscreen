@@ -1036,11 +1036,11 @@ CXXFLAGS += $(DEV_PANELS_DEFINES)
 CXXFLAGS += $(SYSTEMD_CXXFLAGS)
 
 # ALSA audio backend — real waveform synthesis on Linux targets with libasound2
-# Enabled for: Pi (all variants), x86 SBCs
+# Enabled for: Pi (all variants), x86 SBCs, Snapmaker U1 (no built-in card; a USB one)
 # Not available on: macOS (no ALSA), AD5M (no sound card), K1/K2/MIPS (musl, no ALSA)
 ALSA_LIBS :=
 ALSA_CXXFLAGS :=
-ifneq (,$(filter pi pi-fbdev pi-both pi32 pi32-fbdev pi32-both x86 x86-fbdev x86-both,$(PLATFORM_TARGET)))
+ifneq (,$(filter pi pi-fbdev pi-both pi32 pi32-fbdev pi32-both x86 x86-fbdev x86-both snapmaker-u1,$(PLATFORM_TARGET)))
     ALSA_CXXFLAGS := -DHELIX_HAS_ALSA
     ALSA_LIBS := -lasound
 else ifeq ($(PLATFORM_TARGET),native)

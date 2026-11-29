@@ -60,6 +60,7 @@ RUN dpkg --add-architecture arm64 && apt-get update && apt-get install -y --no-i
     libudev-dev:arm64 \
     libevdev-dev:arm64 \
     libmtdev-dev:arm64 \
+    libasound2-dev:arm64 \
     && rm -rf /var/lib/apt/lists/*
 
 # ==============================================================================
