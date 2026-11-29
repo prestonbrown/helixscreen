@@ -3664,6 +3664,16 @@ AmsError AmsBackendAd5xIfs::enable_bypass() {
     auto err = check_preconditions();
     if (!err.success())
         return err;
+    {
+        // The head reading the unload routing trusts: filament there is
+        // unloaded before bypass takes the path.
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (!head_empty_for_unload_routing_locked()) {
+            return AmsError(AmsResult::WRONG_STATE, "Unload filament first",
+                            lv_tr("Filament is still loaded. Unload it before enabling bypass."),
+                            "");
+        }
+    }
 
     spdlog::info("{} Enabling bypass (external) mode", backend_log_tag());
     if (!has_ifs_vars_) {
