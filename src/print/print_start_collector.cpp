@@ -3173,7 +3173,22 @@ helix::PreprintChecklistInput PrintStartCollector::checklist_input() const {
     }
     in.predicted_seconds = predictor_.predicted_phases();
     helix::apply_declared_to_checklist(declared_, in.expected_order, in.predicted_seconds);
+    // The mesh under way times itself: its row counts down what the probes
+    // still need, as the total does, not what an earlier mesh of another size took.
+    if (const auto left = live_mesh_seconds_left_locked()) {
+        in.predicted_seconds[static_cast<int>(PrintStartPhase::BED_MESH)] =
+            in.current_elapsed_seconds + static_cast<int>(*left);
+    }
     return in;
+}
+
+std::optional<float> PrintStartCollector::live_mesh_seconds_left_locked() const {
+    if (current_phase_ != PrintStartPhase::BED_MESH || mesh_probe_total_ <= 0 ||
+        mesh_seconds_per_probe_ <= 0.0f) {
+        return std::nullopt;
+    }
+    return mesh_seconds_per_probe_ *
+           static_cast<float>(std::max(0, mesh_probe_total_ - mesh_probe_current_));
 }
 
 std::chrono::seconds PrintStartCollector::phase_seconds_locked(PrintStartPhase phase) const {
@@ -3256,11 +3271,9 @@ void PrintStartCollector::update_eta_display() {
                     current == static_cast<int>(PrintStartPhase::HEATING_NOZZLE)) {
                     float frac = compute_heating_fraction();
                     remaining_f += phase_dur * (1.0f - frac);
-                } else if (current == static_cast<int>(PrintStartPhase::BED_MESH) &&
-                           mesh_probe_total_ > 0 && mesh_seconds_per_probe_ > 0.0f) {
+                } else if (const auto mesh_left = live_mesh_seconds_left_locked()) {
                     // Live per-probe time extrapolation overrides historical prediction
-                    int probes_left = mesh_probe_total_ - mesh_probe_current_;
-                    remaining_f += mesh_seconds_per_probe_ * static_cast<float>(probes_left);
+                    remaining_f += *mesh_left;
                 } else {
                     remaining_f += std::max(0.0f, phase_dur - static_cast<float>(phase_elapsed));
                 }
@@ -3282,16 +3295,15 @@ void PrintStartCollector::update_eta_display() {
         // current BED_MESH phase, it IS the remaining contribution — through
         // the in-loop branch when history recorded the phase, or the
         // unrecorded-phase fallback right below.
-        mesh_live_snap = current == static_cast<int>(PrintStartPhase::BED_MESH) &&
-                         mesh_probe_total_ > 0 && mesh_seconds_per_probe_ > 0.0f;
+        const auto mesh_left = live_mesh_seconds_left_locked();
+        mesh_live_snap = mesh_left.has_value();
         // A phase the printer runs but predictor history never mapped has no
         // weights key, so the loop above contributed nothing for the mesh
         // under way. No double count: the in-loop current-phase branch only
         // runs when the key exists.
         if (mesh_live_snap &&
             predicted_phase_weights_.find(current) == predicted_phase_weights_.end()) {
-            remaining_f += mesh_seconds_per_probe_ *
-                           static_cast<float>(mesh_probe_total_ - mesh_probe_current_);
+            remaining_f += *mesh_left;
         }
         // First tick where live extrapolation becomes the mesh's contribution:
         // every publish before probe #2 armed the timing was a provisional
