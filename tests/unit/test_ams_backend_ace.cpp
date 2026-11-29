@@ -1101,6 +1101,27 @@ TEST_CASE("ACE target_index leaves an error and a screen-started load alone", "[
     }
 }
 
+TEST_CASE("ACE Abort during an unload the unit reads ready still sends the cancel",
+          "[ams][ace][cancel][idle_cancel]") {
+    // The idle-cancel gate reads the action, so the unload must keep it.
+    AmsBackendAceTestHelper helper;
+    helper.set_running(true);
+    json bootstrap = json::object();
+    bootstrap["ace_instance_0"] = make_kobra_instance_object();
+    bootstrap["ace"] = make_kobra_manager_object(-1);
+    helper.test_handle_status_update({{"params", json::array({bootstrap, 4242.0})}});
+
+    REQUIRE(helper.unload_filament(0).success());
+    json unit_frame = json::object();
+    unit_frame["ace_instance_0"] = {{"status", "ready"}};
+    helper.test_handle_status_update({{"params", json::array({unit_frame, 4243.0})}});
+    helper.captured_gcodes.clear();
+
+    REQUIRE(helper.cancel().success());
+    CHECK(helper.captured_gcodes == std::vector<std::string>{"ACE_CHANGE_TOOL TOOL=-1"});
+    CHECK(helper.get_test_system_info().action == AmsAction::IDLE);
+}
+
 TEST_CASE("ACE unload sent from the screen stays UNLOADING through a unit's ready frame",
           "[ams][ace]") {
     AmsBackendAceTestHelper helper;
