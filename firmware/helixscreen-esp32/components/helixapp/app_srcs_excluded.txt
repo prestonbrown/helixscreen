@@ -189,6 +189,7 @@ src/calibration/sweep_response_estimator.cpp  # not in the v1 Core+AMS cut
 src/calibration/sweep_synth.cpp  # not in the v1 Core+AMS cut
 src/helix_splash.cpp  # not in the v1 Core+AMS cut
 src/helix_watchdog.cpp  # not in the v1 Core+AMS cut
+src/helix_verify_main.cpp  # entry point of helix-verify, an installer tool for Linux printers
 src/main.cpp  # not in the v1 Core+AMS cut
 src/print/thumbnail_processor.cpp  # not in the v1 Core+AMS cut
 src/print/timelapse_player_decoder.cpp  # not in the v1 Core+AMS cut
@@ -289,6 +290,7 @@ src/sound/tracker_module_mod.cpp  # not in the v1 Core+AMS cut
 src/sound/tracker_player.cpp  # not in the v1 Core+AMS cut
 src/update/update_checker.cpp  # not in the v1 Core+AMS cut
 src/update/update_gate.cpp  # not in the v1 Core+AMS cut
+src/update/helix_verify.cpp  # helix-verify's command line, an installer tool for Linux printers
 src/update/update_rollback.cpp  # the firmware updates by OTA; the in-app installer it backs is off the firmware
 src/update/upgrade_nudge.cpp  # not in the v1 Core+AMS cut
 src/settings/wizard_step.cpp  # not in the v1 Core+AMS cut
