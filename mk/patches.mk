@@ -661,6 +661,7 @@ $(PATCHES_STAMP): $(PATCH_FILES) $(LVGL_HEAD) $(LIBHV_HEAD) $(LUA_HEAD) $(APPLIE
 	$(Q)$(APPLY_PATCH) $(LIBHV_DIR) $(PATCH_DIR)/libhv-websocket-open-install-once.patch "libhv WebSocketClient install-once patch" "Without it a reconnect from another thread overwrites onConnection while the loop thread is running it, and a redirect reassigns onMessage from inside onMessage."
 	$(Q)$(APPLY_PATCH) $(LIBHV_DIR) $(PATCH_DIR)/libhv-outbound-socket-hook.patch "libhv outbound socket hook patch" "Without it the Android app cannot route LAN printer sockets over a Wi-Fi that has no internet."
 	$(Q)$(APPLY_PATCH) $(LIBHV_DIR) $(PATCH_DIR)/libhv-http-request-hook.patch "libhv HTTP request hook patch" "Without it no HTTP request carries the Moonraker API key, so a printer with force_logins rejects every one."
+	$(Q)$(APPLY_PATCH) $(LIBHV_DIR) $(PATCH_DIR)/libhv-websocket-dial-on-loop-thread.patch "libhv WebSocketClient dial-on-loop patch" "Without it open() creates the socket on the caller's thread while the loop runs: the loop's epoll_ctl on that descriptor races its socket() (nightly TSAN, force_reconnect), and the deferred close kills the retry chain connect() just armed."
 	$(Q)if [ -d "$(LIBHV_DIR)/include/hv" ]; then \
 		for h in evpp/TcpClient.h http/client/WebSocketClient.h cpputil/hthreadpool.h http/HttpMessage.h base/hsocket.h http/client/HttpClient.h; do \
 			base=$$(basename $$h); \

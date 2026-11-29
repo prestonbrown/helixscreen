@@ -836,8 +836,11 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
                // reassignment — prevents UAF on the libhv thread)
 
     // Periodic health-check timer (runs on libhv event loop thread)
-    // Checks request timeouts and reconnection staleness independently of message flow
-    hv::TimerID health_timer_id_{0};
+    // Checks request timeouts and reconnection staleness independently of message flow.
+    // Written on the loop thread (on_ws_open starts it) and read and written on the
+    // caller's thread (disconnect() stops it, force_reconnect() from the main thread),
+    // hence atomic.
+    std::atomic<hv::TimerID> health_timer_id_{0};
     static constexpr int kHealthCheckIntervalMs = 5000;
 
     void start_health_timer();
