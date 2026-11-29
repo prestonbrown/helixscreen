@@ -24,16 +24,36 @@ if [ -f scripts/check_translation_packs_fresh.py ] &&
         exit 1
     fi
 fi
-# The MDI icon font bakes take the same driver: a merge that brings in new icon
+# The MDI icon font bakes take the same driver, so a merge that brings in icon
 # codepoints or a font file is checked against the icon table before it commits.
+# The check runs on the staged copies of exactly the files validate_icon_fonts.sh
+# reads (the icon tables, the 32 px bake and its ESP32 twin, the top-level
+# ui_xml/*.xml and the two helper scripts), never the working tree, so a peer's
+# uncommitted icon edit cannot block an unrelated merge.
 if [ -f scripts/validate_icon_fonts.sh ] &&
     [ -n "$(git diff --cached --name-only HEAD -- 'assets/fonts/mdi_icons_*.c' \
         include/ui_icon_codepoints.h include/ui_fonts.h 2>/dev/null)" ]; then
-    if ! ./scripts/validate_icon_fonts.sh >/dev/null 2>&1; then
-        echo "A merged icon font bake does not carry every icon in include/ui_icon_codepoints.h."
-        echo "   Run: make regen-fonts   (details: ./scripts/validate_icon_fonts.sh)"
+    _icon_tmp="$(mktemp -d "${TMPDIR:-/tmp}/icon-fonts-fresh-XXXXXX")"
+    git ls-files -z -- scripts/validate_icon_fonts.sh scripts/mdi_icon_codepoints.py \
+        include/ui_icon_codepoints.h include/ui_fonts.h assets/fonts/mdi_icons_32.c \
+        firmware/helixscreen-esp32/components/helixcore/fonts/mdi_icons_32.c \
+        ':(glob)ui_xml/*.xml' |
+        git checkout-index -z --stdin --prefix="$_icon_tmp/"
+    "$_icon_tmp/scripts/validate_icon_fonts.sh" >"$_icon_tmp/out.log" 2>&1
+    _icon_rc=$?
+    if [ "$_icon_rc" -ne 0 ]; then
+        if [ "$_icon_rc" -eq 1 ]; then
+            sed -n '/❌/,$p' "$_icon_tmp/out.log"
+            echo "A merged icon font bake does not match the icon table."
+            echo "   Run: make regen-fonts"
+        else
+            cat "$_icon_tmp/out.log"
+            echo "The icon font check itself failed (exit $_icon_rc), see the output above."
+        fi
+        rm -rf "$_icon_tmp"
         echo "   The merge is staged but not committed; fix, stage the fonts, then commit."
         exit 1
     fi
+    rm -rf "$_icon_tmp"
 fi
 exit 0
