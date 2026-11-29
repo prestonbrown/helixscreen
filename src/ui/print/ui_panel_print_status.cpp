@@ -1024,6 +1024,10 @@ void PrintStatusPanel::deinit_subjects() {
 lv_obj_t* PrintStatusPanel::create(lv_obj_t* parent) {
     parent_screen_ = parent;
 
+    // A rebuild replaces a tree that is still alive; the tiles' placement data
+    // points into it and has to go before the successor exists.
+    tiles_.on_tree_destroyed();
+
     overlay_root_ = helix::ui::create_xml_hidden(parent, xml_component());
     if (!overlay_root_) {
         spdlog::error("[{}] Failed to create overlay from XML", get_name());
@@ -1476,6 +1480,7 @@ void PrintStatusPanel::on_root_deleted(lv_event_t* e) {
     }
 
     self->forget_cached_widgets();
+    self->tiles_.on_tree_destroyed();
     self->delete_hook_root_ = nullptr;
     log_tree_destroyed(PrintStatusTreeDestroyCause::WidgetTreeDeleted,
                        self->printer_state_.print_state().get_print_lifecycle());

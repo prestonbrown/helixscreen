@@ -1459,6 +1459,28 @@ TEST_CASE_METHOD(Landscape800, "a rebuilt tree gets its chips placed by the next
     CHECK(placed.w > 0);
 }
 
+TEST_CASE_METHOD(Landscape800, "a temperature tick after the tree is deleted places nothing",
+                 "[print_status]") {
+    auto& temps = state().temperature_state();
+    set_int(temps.get_bed_target_subject(), 600);
+    set_int(temps.get_bed_temp_subject(), 300);
+    settle();
+    const int before = tiles().layout_count();
+
+    // A raw delete of the root, as a theme change or hot reload does to the old tree.
+    lv_obj_t* dying = root_;
+    root_ = nullptr;
+    lv_obj_delete(dying);
+    process_lvgl(50);
+
+    set_int(temps.get_bed_temp_subject(), 450);
+    UpdateQueue::instance().drain();
+    process_lvgl(50);
+    // The placement data went with the tree: a pass over freed chips is a sanitizer
+    // report, and no pass over a tree that is gone is a layout.
+    CHECK(tiles().layout_count() == before);
+}
+
 TEST_CASE_METHOD(Landscape800, "a tuned speed does not change the mode", "[print_status]") {
     state().update_from_status({{"print_stats", {{"state", "printing"}}}});
     size_printer_area(root_, 200, 280);
