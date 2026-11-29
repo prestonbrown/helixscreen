@@ -15,6 +15,7 @@
 #include <cstring>
 #include <fcntl.h>
 #include <poll.h>
+#include <sstream>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/time.h>
@@ -245,11 +246,19 @@ bool socket_present() {
 }
 
 bool daemon_process_running(const std::string& proc_root) {
+    const std::string bin = binary_path();
     for (const auto& proc : helix::diag::read_process_table(proc_root)) {
-        const std::string argv0 = proc.cmdline.substr(0, proc.cmdline.find(' '));
-        const size_t slash = argv0.rfind('/');
-        if ((slash == std::string::npos ? argv0 : argv0.substr(slash + 1)) == "netd")
+        if (proc.exe == bin)
             return true;
+        // argv0 and argv1: the daemon run directly, or through an interpreter.
+        std::istringstream args(proc.cmdline);
+        std::string arg;
+        for (int i = 0; i < 2 && args >> arg; ++i) {
+            const size_t slash = arg.rfind('/');
+            if (arg == bin ||
+                (i == 0 && arg.substr(slash == std::string::npos ? 0 : slash + 1) == "netd"))
+                return true;
+        }
     }
     return false;
 }

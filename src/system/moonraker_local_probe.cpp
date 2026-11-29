@@ -377,6 +377,11 @@ std::vector<ProcMatch> read_process_table(const std::string& proc_root) {
         if (m.cmdline.empty())
             continue; // kernel thread: no argv to match on, and no daemon either
         m.pid = std::strtol(name.c_str(), nullptr, 10);
+        // Another user's process, or one already gone, leaves exe unreadable.
+        std::error_code exe_ec;
+        const fs::path exe = fs::read_symlink(entry.path() / "exe", exe_ec);
+        if (!exe_ec)
+            m.exe = exe.string();
         candidates.push_back(std::move(m));
     }
     return candidates;

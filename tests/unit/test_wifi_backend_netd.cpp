@@ -198,6 +198,11 @@ class NetdBackendFixture {
         return dir_ + "/wpa";
     }
 
+    /// The process table the WiFi layer is pinned to.
+    std::string proc_dir() const {
+        return dir_ + "/proc";
+    }
+
     /// Add a process to the pinned process table under @p pid, running @p argv.
     void add_process(int pid, const std::vector<std::string>& argv) {
         const std::string pid_dir = dir_ + "/proc/" + std::to_string(pid);
@@ -1536,6 +1541,25 @@ TEST_CASE_METHOD(NetdBackendFixture,
     SECTION("a netd process without its socket yet is a daemon still starting") {
         add_process(4242, {"wpa_supplicant", "-B", "-i", "wlan0"});
         add_process(4243, {"/opt/config/mod/.bin/exec/netd", "--adopt-existing"});
+        const int ctrl_fd = bind_socket_file(ctrl, SOCK_DGRAM);
+        REQUIRE(ctrl_fd >= 0);
+        CHECK_FALSE(backend_->supports_wpa_supplicant_fallback());
+        ::close(ctrl_fd);
+    }
+
+    SECTION("a netd run through an interpreter is still netd running") {
+        add_process(4242, {"wpa_supplicant", "-B", "-i", "wlan0"});
+        add_process(4243, {"sh", "/bin/sh", "--adopt-existing"});
+        const int ctrl_fd = bind_socket_file(ctrl, SOCK_DGRAM);
+        REQUIRE(ctrl_fd >= 0);
+        CHECK_FALSE(backend_->supports_wpa_supplicant_fallback());
+        ::close(ctrl_fd);
+    }
+
+    SECTION("a netd whose argv0 was rewritten is known by its exe") {
+        add_process(4242, {"wpa_supplicant", "-B", "-i", "wlan0"});
+        add_process(4243, {"network-daemon"});
+        REQUIRE(::symlink("/bin/sh", (proc_dir() + "/4243/exe").c_str()) == 0);
         const int ctrl_fd = bind_socket_file(ctrl, SOCK_DGRAM);
         REQUIRE(ctrl_fd >= 0);
         CHECK_FALSE(backend_->supports_wpa_supplicant_fallback());

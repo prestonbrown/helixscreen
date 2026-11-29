@@ -28,6 +28,7 @@ namespace helix::diag {
 struct ProcMatch {
     long pid = 0;
     std::string cmdline; ///< NULs collapsed to spaces
+    std::string exe;     ///< Target of <proc_root>/<pid>/exe ("" when unreadable)
 };
 
 /**
