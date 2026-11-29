@@ -680,8 +680,7 @@ _fetch_channel_manifest() {
         _R2_MANIFEST=$(fetch_url "${R2_BASE_URL}/${1}/manifest.json") || true
         if [ -n "$_R2_MANIFEST" ]; then
             _R2_MANIFEST_TRANSPORT="https"
-            _check_manifest_signature "$1" https
-            _apply_manifest_signature "$1"
+            _judge_fetched_manifest "$1" https
             return 0
         fi
     fi
@@ -689,12 +688,21 @@ _fetch_channel_manifest() {
     _R2_MANIFEST=$(fetch_url_http "${HTTP_BASE_URL}/${1}/manifest.json") || true
     if [ -n "$_R2_MANIFEST" ]; then
         _R2_MANIFEST_TRANSPORT="http"
-        _check_manifest_signature "$1" http
-        _apply_manifest_signature "$1"
+        _judge_fetched_manifest "$1" http
         return 0
     fi
     _R2_MANIFEST_TRANSPORT=""
     return 1
+}
+
+# Check the signature of the manifest just fetched, unless probe_release is looking ahead: it
+# writes nothing before the confirm point, so its manifest stays unjudged and download_release
+# fetches and judges its own.
+# Args: channel, transport
+_judge_fetched_manifest() {
+    [ "${_SIGNATURE_DEFERRED:-false}" = true ] && return 0
+    _check_manifest_signature "$1" "$2"
+    _apply_manifest_signature "$1"
 }
 
 # True when the cached manifest describes the exact version being downloaded.
@@ -1132,7 +1140,12 @@ probe_release() {
     fi
     local zip_filename tar_filename zip_r2 tar_r2 zip_gh tar_gh zip_http tar_http
     local zip_sha tar_sha manifest_ok url answer unknown=false
+    # The probe only looks: download_release fetches the manifest again and checks its signature.
+    _SIGNATURE_DEFERRED=true
     _release_candidates "$(_release_tag "$1")" "$(get_release_platform "$2")"
+    _SIGNATURE_DEFERRED=false
+    _R2_MANIFEST=""
+    _R2_MANIFEST_TRANSPORT=""
     # shellcheck disable=SC2034  # consumed by plan.sh (confirm_point)
     if [ -n "$zip_sha$tar_sha" ]; then
         PROBE_SIZE_TEXT="SHA256 available"

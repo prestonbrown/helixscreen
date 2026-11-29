@@ -135,7 +135,9 @@ install.sh (trusted by how it arrived)
 ```
 
 `_fetch_channel_manifest()` (`scripts/lib/installer/release.sh`) checks every manifest it
-fetches before anything reads a hash from it. `signature.sh` fetches `manifest.json.minisig`
+fetches before anything reads a hash from it, except in `probe_release`'s look-ahead before
+the confirm point, which writes nothing: `download_release` fetches the manifest again and
+checks it there. `signature.sh` fetches `manifest.json.minisig`
 over the transport the manifest came by, then looks for a verifier matching the pin: the
 install's own `bin/helix-verify` (every release zip carries one), then
 `verify/<platform>/<sha256>/helix-verify` from R2 over HTTPS, then the same path from the

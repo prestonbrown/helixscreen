@@ -369,3 +369,18 @@ use_real_verifier() {
     [ "$status" -eq 1 ]
     contains "REFUSED: signed with a key this channel does not trust" "$output"
 }
+
+@test "probe_release writes nothing and judges no signature; download_release then verifies" {
+    _url_probe() { echo found; }
+    _VERSION_IS_LATEST=true
+    probe_release v1.0.0 pi 2>/dev/null
+    [ ! -e "$TMP_DIR" ]
+    run grep DOWNLOAD "$CALLS"
+    [ "$status" -ne 0 ]
+    [ -z "$_R2_MANIFEST" ]
+
+    _try_download_candidate() { : > "$2"; return 0; }
+    run download_release v1.0.0 pi
+    [ "$status" -eq 0 ]
+    contains "Release signature verified" "$output"
+}
