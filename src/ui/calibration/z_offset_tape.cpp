@@ -6,6 +6,7 @@
 
 #include <spdlog/fmt/fmt.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 
@@ -40,6 +41,11 @@ int step_microns(int index) {
         index = kDefaultStepIndex;
     }
     return kStepMicrons[index];
+}
+
+int nozzle_pct_below(int pct, int tip_y, int clear_row) {
+    const int fits = (tip_y - clear_row) * 100 / kNozzleHeight;
+    return std::max(pct / 5, std::min(pct, fits));
 }
 
 Zoom zoom_for_step(int step) {

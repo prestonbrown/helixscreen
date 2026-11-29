@@ -230,7 +230,8 @@ void draw_text(lv_layer_t* layer, const char* text, const lv_font_t* font, lv_co
 void draw_nozzle(lv_layer_t* layer, const ZOffsetIndicatorData& d, int32_t cx, int32_t tip,
                  int pct) {
     auto s = [pct](int v) { return static_cast<int32_t>(v * pct / 100); };
-    fill_rect(layer, d.color_elevated, LV_OPA_COVER, s(8), cx - s(42), tip - s(114), cx + s(42),
+    fill_rect(layer, d.color_elevated, LV_OPA_COVER, s(8), cx - s(helix::ztape::kNozzleHalfWidth),
+              tip - s(helix::ztape::kNozzleHeight), cx + s(helix::ztape::kNozzleHalfWidth),
               tip - s(56));
     fill_rect(layer, d.color_text_subtle, LV_OPA_COVER, 0, cx - s(18), tip - s(56), cx + s(18),
               tip - s(34));
@@ -387,10 +388,26 @@ void tape_draw(lv_layer_t* layer, const ZOffsetIndicatorData& d, const lv_area_t
                   x0 + nx2);
     }
 
-    // The fixed nozzle, then the marker at its tip.
-    // A box shorter than the reference shrinks the nozzle with its rows.
-    const int nozzle_pct =
-        static_cast<int>(L.nozzle_scale_pct * std::min<int32_t>(h, L.ref_h) / L.ref_h);
+    // The range note: a pill top right, or a plain note on the micro column.
+    const std::string range =
+        L.compact ? range_text(zoom) : fmt::format("Z \xC2\xB7 {}", range_text(zoom));
+    lv_point_t range_sz;
+    lv_text_get_size(&range_sz, range.c_str(), note_font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    const int32_t pill_w = range_sz.x + 16, pill_h = range_sz.y + 4;
+    const int32_t range_left = L.compact ? c.x2 - 5 - range_sz.x : c.x2 + 1 - pill_w;
+    // The plain note's glyphs end at its baseline; the pill ends at its edge.
+    const int32_t range_bottom =
+        L.compact ? y0 + 3 + range_sz.y - note_font->base_line : y0 + 2 + pill_h;
+
+    // The fixed nozzle, then the marker at its tip. A box shorter than the
+    // reference shrinks the nozzle with its rows. The micro column's plain note
+    // sits over the nozzle's block, so there the nozzle shrinks further until
+    // the block clears the note's text. The 800x480 and portrait nozzles rise
+    // past the box top beside their pill, as the canvas draws them.
+    int nozzle_pct = static_cast<int>(L.nozzle_scale_pct * std::min<int32_t>(h, L.ref_h) / L.ref_h);
+    if (L.compact && x0 + nozzle_cx + kNozzleHalfWidth * nozzle_pct / 100 >= range_left) {
+        nozzle_pct = nozzle_pct_below(nozzle_pct, tip, range_bottom - y0);
+    }
     draw_nozzle(layer, d, x0 + nozzle_cx, y0 + tip, nozzle_pct);
     dashed_segment(layer, d.color_warning, LV_OPA_COVER, 2,
                    {(float)(x0 + ruler_x + 2), (float)(y0 + tip)},
@@ -405,23 +422,15 @@ void tape_draw(lv_layer_t* layer, const ZOffsetIndicatorData& d, const lv_area_t
     m.p[2] = {(float)(mx + L.marker_w), (float)(y0 + tip)};
     lv_draw_triangle(layer, &m);
 
-    // Range, last so the nozzle never covers it: a pill top right, or a
-    // plain note on the micro column.
-    {
-        const std::string range =
-            L.compact ? range_text(zoom) : fmt::format("Z \xC2\xB7 {}", range_text(zoom));
-        lv_point_t sz;
-        lv_text_get_size(&sz, range.c_str(), note_font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-        if (L.compact) {
-            draw_text(layer, range.c_str(), note_font, d.color_text_subtle, LV_TEXT_ALIGN_RIGHT, x0,
-                      y0 + 3, c.x2 - 5);
-        } else {
-            const int32_t pw = sz.x + 16, ph = sz.y + 4;
-            fill_rect(layer, d.color_overlay, LV_OPA_COVER, ph / 2, c.x2 + 1 - pw, y0 + 2, c.x2 + 1,
-                      y0 + 2 + ph);
-            draw_text(layer, range.c_str(), note_font, d.color_text_muted, LV_TEXT_ALIGN_CENTER,
-                      c.x2 + 1 - pw, y0 + 4, c.x2);
-        }
+    // The range note last, so nothing covers it.
+    if (L.compact) {
+        draw_text(layer, range.c_str(), note_font, d.color_text_subtle, LV_TEXT_ALIGN_RIGHT, x0,
+                  y0 + 3, c.x2 - 5);
+    } else {
+        fill_rect(layer, d.color_overlay, LV_OPA_COVER, pill_h / 2, c.x2 + 1 - pill_w, y0 + 2,
+                  c.x2 + 1, y0 + 2 + pill_h);
+        draw_text(layer, range.c_str(), note_font, d.color_text_muted, LV_TEXT_ALIGN_CENTER,
+                  c.x2 + 1 - pill_w, y0 + 4, c.x2);
     }
 }
 

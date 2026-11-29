@@ -54,6 +54,15 @@ struct Tick {
 /// The range note: "±2 mm", "±0.5 mm", "±0.2 mm", "±0.1 mm".
 [[nodiscard]] std::string range_text(Zoom zoom);
 
+/// The drawn nozzle at 100%: its block's half width and its height above the tip.
+inline constexpr int kNozzleHalfWidth = 42;
+inline constexpr int kNozzleHeight = 114;
+
+/// The nozzle's scale, at most @p pct, at which its top stays at or below row
+/// @p clear_row with its tip on row @p tip_y; never under a fifth of @p pct, so
+/// a box too short for both still shows a nozzle.
+[[nodiscard]] int nozzle_pct_below(int pct, int tip_y, int clear_row);
+
 /// Where the bed is drawn.
 enum class BedView {
     Unknown,     ///< no estimate: the bed below a break, distance unknown

@@ -150,3 +150,13 @@ TEST_CASE("z offset tape: the guide reads against the estimate, or from the star
     CHECK(guide(5100, kNoEstimate, 5000, true).text == "up 0.100 from start");
     CHECK(guide(5000, kNoEstimate, 5000, false).text == "start position");
 }
+
+TEST_CASE("z offset tape: a crowded nozzle shrinks to clear the range note", "[zoffset][tape]") {
+    // Tip on row 44: at 31% the block's top is row 9, above a note ending on row 19.
+    const int pct = nozzle_pct_below(31, 44, 19);
+    CHECK(pct == 21);
+    CHECK(44 - kNozzleHeight * pct / 100 >= 19);
+    // A nozzle already clear keeps its size; one with no room keeps a fifth.
+    CHECK(nozzle_pct_below(31, 107, 19) == 31);
+    CHECK(nozzle_pct_below(30, 10, 19) == 6);
+}

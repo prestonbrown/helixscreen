@@ -15,6 +15,7 @@
 
 #include "ui_modal.h"
 #include "ui_print_tune_overlay.h"
+#include "ui_z_offset_indicator.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/panel_widget_size_harness.h"
@@ -484,6 +485,20 @@ TEST_CASE_METHOD(ZOffsetFixture,
     CHECK(subject_text("z_offset_value_text") == "-0.010");
     CHECK(subject_text("z_offset_caption_text") == "-0.010 unsaved");
     CHECK(subject_int("z_offset_status") == 1);
+}
+
+TEST_CASE_METHOD(ZOffsetFixture, "z_offset: the indicator is a tape zoomed by the baby step",
+                 "[widget_size][z_offset][tape]") {
+    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), state());
+    h.resize(1, 1, kFull.w, kFull.h);
+    lv_obj_t* tape = part(h, "z_offset_indicator");
+    REQUIRE(tape != nullptr);
+    // 0.01 mm shows ±0.1 mm; a 0.05 mm step widens it to ±0.2 mm.
+    CHECK(ui::z_offset_indicator_tape_span(tape) == 200);
+    tap(part(h, "z_offset_step_chip")); // 0.005
+    tap(part(h, "z_offset_step_chip")); // 0.05
+    REQUIRE(zoffset::persisted_step_index() == 0);
+    CHECK(ui::z_offset_indicator_tape_span(tape) == 400);
 }
 
 TEST_CASE_METHOD(ZOffsetFixture, "z_offset: the step chip cycles the shared step table and wraps",

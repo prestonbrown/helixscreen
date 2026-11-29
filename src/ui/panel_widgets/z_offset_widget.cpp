@@ -52,6 +52,7 @@ helix::Subject s_status_subject{};
 helix::Subject s_value_text_subject{};
 helix::Subject s_caption_text_subject{};
 helix::Subject s_step_text_subject{};
+helix::Subject s_step_microns_subject{};
 helix::Subject s_tool_text_subject{};
 char s_value_text_buf[32];
 char s_caption_text_buf[48];
@@ -78,6 +79,10 @@ void z_offset_init_subjects() {
                                   "z_offset_caption_text", s_subjects);
         UI_MANAGED_SUBJECT_STRING(s_step_text_subject, s_step_text_buf, "", "z_offset_step_text",
                                   s_subjects);
+        // The baby step's size zooms the indicator's tape.
+        UI_MANAGED_SUBJECT_INT(s_step_microns_subject,
+                               helix::zoffset::step_microns(helix::zoffset::kZStepDefaultIndex),
+                               "z_offset_step_microns", s_subjects);
         UI_MANAGED_SUBJECT_STRING(s_tool_text_subject, s_tool_text_buf, "", "z_offset_tool_text",
                                   s_subjects);
     });
@@ -349,6 +354,8 @@ void ZOffsetWidget::publish(const LiveState& live) {
     set(&s_value_text_subject, format_z_offset_value(live.readings.microns, verdict_.decimals));
     set(&s_caption_text_subject, compose_caption(live.readings));
     set(&s_step_text_subject, step_text(zoffset::persisted_step_index()));
+    lv_subject_set_int(&s_step_microns_subject,
+                       zoffset::step_microns(zoffset::persisted_step_index()));
     set(&s_tool_text_subject, live.tool_label);
     lv_subject_set_int(&s_status_subject,
                        static_cast<int>(status::z_offset_status(live.save_available)));
