@@ -965,23 +965,32 @@ void ControlsPanel::handle_calibration_nozzle_offset() {
 
 void ControlsPanel::run_nozzle_offset_cal() {
     spdlog::debug("[{}] Nozzle offset calibration clicked", get_name());
-    run_quick_action(
-        IAdvancedAPI::kLevelingTimeoutMs,
-        {lv_tr("Nozzle offset calibration started..."), lv_tr("Nozzle offset calibration complete"),
-         lv_tr("Nozzle offset calibration timed out"),
-         lv_tr("Nozzle offset calibration may still be running — response timed out"),
-         lv_tr("Nozzle offset calibration failed: {}")},
-        [this](IMoonrakerAPI::SuccessCallback ok, IMoonrakerAPI::ErrorCallback err) {
-            // The slot can empty between the press and here (a restart marks
-            // its macro missing); report it so the guard and toast end.
-            if (!StandardMacros::instance().execute(StandardMacroSlot::NozzleOffsetCal, api_, ok,
-                                                    err, IAdvancedAPI::kLevelingTimeoutMs)) {
-                MoonrakerError none;
-                none.type = MoonrakerErrorType::UNKNOWN;
-                none.message = lv_tr("No macros available");
-                err(none);
-            }
-        });
+    run_quick_action(IAdvancedAPI::kLevelingTimeoutMs,
+                     {lv_tr("Nozzle offset calibration started..."),
+                      lv_tr("Nozzle offset calibration complete"),
+                      lv_tr("Nozzle offset calibration timed out"),
+                      lv_tr("Nozzle offset calibration may still be running — response timed out"),
+                      lv_tr("Nozzle offset calibration failed: {}")},
+                     [this](IMoonrakerAPI::SuccessCallback ok, IMoonrakerAPI::ErrorCallback err) {
+                         // The slot can empty between the press and here (a restart marks
+                         // its macro missing); report it so the guard and toast end.
+                         if (!StandardMacros::instance().execute(
+                                 StandardMacroSlot::NozzleOffsetCal, api_,
+                                 [ok]() {
+                                     if (ok)
+                                         ok();
+                                 },
+                                 [err](const MoonrakerError& e) {
+                                     if (err)
+                                         err(e);
+                                 },
+                                 IAdvancedAPI::kLevelingTimeoutMs)) {
+                             MoonrakerError none;
+                             none.type = MoonrakerErrorType::UNKNOWN;
+                             none.message = lv_tr("No macros available");
+                             err(none);
+                         }
+                     });
 }
 
 void ControlsPanel::handle_calibration_motors() {
