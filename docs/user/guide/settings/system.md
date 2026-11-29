@@ -81,6 +81,8 @@ Many printers cannot be updated from this page yet. There the card gives the rea
 
 ![The Firmware Update page](../../../images/user/settings-firmware-update.png)
 
+*Screenshot wanted: the Firmware Update progress page.*
+
 ---
 
 ## Performance

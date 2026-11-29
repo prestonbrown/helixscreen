@@ -272,6 +272,8 @@ If another tool has already stored a cost for the file, HelixScreen shows that f
 
 ![The Print Cost page](../../../images/user/settings-print-cost.png)
 
+*Screenshot wanted: the file details with a cost.*
+
 ---
 
 ## Z Offset by Material
