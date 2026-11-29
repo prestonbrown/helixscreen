@@ -270,12 +270,12 @@ TEST_CASE_METHOD(WiredPublisherFixture,
     tried.dark.primary = "#123457";
     theme_manager_preview(tried, true);
     drain();
-    REQUIRE(theme_manager_is_previewing());
+    REQUIRE(helix::theme_preview_active());
     CHECK(api.posted_to.size() == 1);
 
     // Discarded: the explorer restores the applied theme and ends the preview.
     theme_manager_apply_theme(theme, true);
-    theme_manager_end_preview();
+    helix::theme_end_preview();
     drain();
     CHECK(api.posted_to.size() == 1);
     CHECK(api.stored == applied);
@@ -284,7 +284,7 @@ TEST_CASE_METHOD(WiredPublisherFixture,
     theme_manager_preview(tried, true);
     drain();
     CHECK(api.posted_to.size() == 1);
-    theme_manager_end_preview();
+    helix::theme_end_preview();
     drain();
     REQUIRE(api.posted_to.size() == 2);
     CHECK(api.stored["primary"] == "#123457");

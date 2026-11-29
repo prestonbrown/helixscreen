@@ -642,7 +642,8 @@ bool theme_manager_supports_light_mode();
 /**
  * @brief Apply theme with specified dark mode setting
  *
- * Unified function for ALL live theme changes. Replaces both toggle and preview.
+ * Unified function for ALL live theme changes, and it ends any preview;
+ * theme_manager_preview() runs the same apply marked as a preview.
  * Sets active theme + dark mode, rebuilds palettes, re-registers XML constants,
  * refreshes widget tree, and fires theme change notification.
  *
@@ -651,13 +652,15 @@ bool theme_manager_supports_light_mode();
  */
 void theme_manager_apply_theme(const helix::ThemeData& theme, bool dark_mode);
 
+namespace helix {
+
 /**
  * @brief Whether the theme on screen is a preview the user has not applied
  *
  * theme_manager_preview() starts one; theme_manager_apply_theme() and
- * theme_manager_end_preview() end it.
+ * theme_end_preview() end it.
  */
-bool theme_manager_is_previewing();
+bool theme_preview_active();
 
 /**
  * @brief Keep the previewed theme as the applied one
@@ -666,7 +669,9 @@ bool theme_manager_is_previewing();
  * notification so listeners that ignore previews see the result. Does
  * nothing when no preview is on screen.
  */
-void theme_manager_end_preview();
+void theme_end_preview();
+
+} // namespace helix
 
 /**
  * @brief Get the theme change notification subject
@@ -708,7 +713,7 @@ void theme_manager_notify_change();
  * @brief Show a theme the user is trying out, in the current mode
  *
  * Applies it as theme_manager_apply_theme() does but marks it a preview
- * (theme_manager_is_previewing()) until it is applied or ended.
+ * (helix::theme_preview_active()) until it is applied or ended.
  *
  * @param theme Theme data to preview
  */

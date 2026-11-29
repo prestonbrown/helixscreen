@@ -42,7 +42,7 @@ nlohmann::json theme_palette_record(const ThemePalette& palette, bool dark) {
 }
 
 nlohmann::json applied_theme_palette_record() {
-    if (theme_manager_is_previewing()) {
+    if (theme_preview_active()) {
         return nullptr;
     }
     const auto& tm = ThemeManager::instance();

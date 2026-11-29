@@ -519,11 +519,11 @@ void theme_manager_apply_theme(const helix::ThemeData& theme, bool dark_mode) {
     apply_theme_as(theme, dark_mode, /*preview=*/false);
 }
 
-bool theme_manager_is_previewing() {
+bool helix::theme_preview_active() {
     return runtime().previewing;
 }
 
-void theme_manager_end_preview() {
+void helix::theme_end_preview() {
     if (!runtime().previewing) {
         return;
     }
