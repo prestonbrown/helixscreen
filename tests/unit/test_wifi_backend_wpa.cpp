@@ -597,6 +597,15 @@ TEST_CASE("wpa status reads the kernel's address when STATUS carries none",
         CHECK(status.ip_address.empty());
         CHECK(asked.empty());
     }
+
+    SECTION("a dropped link drops the address STATUS still prints") {
+        fx.fake->set_reply("STATUS", "wpa_state=SCANNING\nssid=Home\nip_address=10.0.0.5\n");
+        asked.clear();
+        status = backend.get_status();
+        CHECK_FALSE(status.connected);
+        CHECK(status.ip_address.empty());
+        CHECK(asked.empty());
+    }
 }
 
 #endif // !__APPLE__

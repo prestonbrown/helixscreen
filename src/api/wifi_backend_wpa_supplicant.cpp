@@ -2177,6 +2177,11 @@ WifiBackend::ConnectionStatus WifiBackendWpaSupplicant::get_status() {
         }
     }
 
+    // STATUS prints the interface's address in every state, so a link that
+    // dropped still carries the address it had until DHCP gives it up.
+    if (!status.connected) {
+        status.ip_address.clear();
+    }
     // STATUS leaves out ip_address on some builds while the kernel holds one.
     if (status.connected && status.ip_address.empty()) {
         if (const auto iface = resolved_interface(); iface && !iface->netdev.empty()) {

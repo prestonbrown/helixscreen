@@ -150,6 +150,33 @@ TEST_CASE("netd connected_state recognises CONNECTED and ONLINE only", "[netd][p
     REQUIRE_FALSE(snap.connected_state());
 }
 
+TEST_CASE("netd awaiting_address reads a join past association",
+          "[netd][protocol][wifi_dhcp_pending]") {
+    NetdSnapshot snap;
+    snap.state = "CONNECTING";
+    snap.progress = "ASSOCIATING";
+    CHECK_FALSE(snap.awaiting_address());
+    CHECK_FALSE(snap.joined_state());
+
+    snap.progress = "ASSOCIATED";
+    CHECK(snap.awaiting_address());
+    CHECK(snap.joined_state());
+
+    snap.progress = "DHCP_WAIT";
+    CHECK(snap.awaiting_address());
+
+    snap.state = "ONLINE";
+    snap.ip = "10.0.0.4";
+    CHECK_FALSE(snap.awaiting_address());
+    CHECK(snap.joined_state());
+
+    snap.ip.clear();
+    CHECK(snap.awaiting_address());
+
+    snap.state = "RETRYING";
+    CHECK_FALSE(snap.joined_state());
+}
+
 // ============================================================================
 // parse_ack
 // ============================================================================
