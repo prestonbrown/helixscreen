@@ -46,6 +46,10 @@ template <typename D> struct SharedBox : SharedBlock {
     D value;
 };
 
+/// False for every signature; a static_assert on it fires only where the
+/// enclosing member is used.
+template <typename Sig> inline constexpr bool kPlainNewAllowed = false;
+
 } // namespace callback_detail
 
 namespace callback_detail {
@@ -141,14 +145,34 @@ class SharedCallback<R(Args...)> : public callback_detail::SharedCallbackBase {
 
   public:
     SharedCallback() noexcept = default;
-    /// Never converts implicitly into a std::function: an empty one would become a
-    /// non-empty std::function, and calling that aborts. Under libc++ (the macOS
-    /// build) argument passing and copy-initialization are compile errors, so a
-    /// Mac build lists every such site; libstdc++ (Linux, ESP32) prefers
-    /// std::function's own constructor and refuses nothing, and direct-initialization,
-    /// emplace and assignment wrap on both. Hand a std::function a lambda that
-    /// tests this first.
+    /// Never becomes a std::function: an empty one would become a non-empty
+    /// std::function, and calling that aborts. Hand a std::function a lambda that
+    /// tests this first. libstdc++ (Linux, ESP32) stores a std::function target in
+    /// place only when it is trivially copyable, which this class's copy
+    /// constructor rules out, so it allocates the target with a plain `new` that
+    /// the operator new below refuses at compile time: every construction,
+    /// assignment and emplace. libc++ (macOS, Android) allocates through
+    /// std::allocator and never calls it; there this deleted conversion makes
+    /// argument passing and copy-initialization ambiguous, and
+    /// direct-initialization and assignment still compile.
     template <typename S> operator std::function<S>() const = delete;
+
+    /// A plain `new` of a SharedCallback does not compile: std::function is the
+    /// usual caller, and libstdc++'s std::any, std::make_unique and a bare `new`
+    /// are refused the same way. std::make_shared and helix::Callback box one, and
+    /// containers and std::optional hold one in place.
+    static void* operator new(std::size_t size) {
+        static_assert(callback_detail::kPlainNewAllowed<R(Args...)>,
+                      "a SharedCallback is never allocated with a plain new, which is how "
+                      "std::function, std::any and std::make_unique store one. For a "
+                      "std::function pass a lambda that tests the SharedCallback before "
+                      "calling it; to box one use std::make_shared or helix::Callback");
+        return ::operator new(size);
+    }
+    /// Placement new constructs in storage the caller owns, so it stays open.
+    static void* operator new(std::size_t, void* where) noexcept {
+        return where;
+    }
     SharedCallback(std::nullptr_t) noexcept {}
     SharedCallback(const SharedCallback& other) noexcept = default;
     SharedCallback(SharedCallback&& other) noexcept = default;
