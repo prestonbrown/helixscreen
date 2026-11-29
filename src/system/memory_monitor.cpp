@@ -137,6 +137,13 @@ void MemoryMonitor::start(int interval_ms) {
     interval_ms_.store(interval_ms);
     running_.store(true);
 
+    // A run begins with no memory of the last one. A trim or an allocator read
+    // remembered from before the monitor stopped would hold this run's first
+    // deep sample back for its cooldown or its backstop, over a heap that has
+    // changed since.
+    heap_trim_ = HeapTrimState{};
+    heap_read_gate_ = HeapReadGate{};
+
     // Compute thresholds based on device tier
     auto sys_info = get_system_memory_info();
     thresholds_ = MemoryThresholds::for_device(sys_info);

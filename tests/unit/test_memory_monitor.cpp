@@ -840,8 +840,10 @@ TEST_CASE_METHOD(LVGLTestFixture,
     !defined(__SANITIZE_ADDRESS__) && !defined(__SANITIZE_THREAD__) &&                             \
     !(defined(__has_feature) && __has_feature(address_sanitizer)) &&                               \
     !(defined(__has_feature) && __has_feature(thread_sanitizer))
-TEST_CASE("MemoryMonitor's deep sample trims a stranded heap, then holds the floor",
-          "[memory_monitor][heap-trim][2215]") {
+TEST_CASE(
+    "MemoryMonitor's deep sample trims a stranded heap, holds the floor, and forgets a trim on "
+    "restart",
+    "[memory_monitor][heap-trim][2215]") {
     // The real allocator is the input and the periodic trim's own log line is
     // the output. The block is allocated whole before every other chunk is
     // freed: a chunk freed while it is the newest one merges back into the top
@@ -884,12 +886,15 @@ TEST_CASE("MemoryMonitor's deep sample trims a stranded heap, then holds the flo
     auto trims = [&log]() { return log.count_containing("[Memory] Heap trim (periodic):"); };
 
     auto& monitor = MemoryMonitor::instance();
-    monitor.stop();
-    // 50 ms ticks put a deep sample every 300 ms.
-    monitor.start(50);
+    // The heap is stranded before the monitor runs: a run's first deep sample
+    // reads the allocator whatever the RSS says, and it must find the heap
+    // stranded already, not part way there.
     strand();
     // The freed halves wait in the allocator's bins, where the sample reads them.
     const size_t free_after_strand = allocator_free_bytes().value_or(0);
+    monitor.stop();
+    // 50 ms ticks put a deep sample every 300 ms.
+    monitor.start(50);
 
     // A deep sample runs on every sixth tick, and its trim line is written
     // before the next tick's trace line: seven tick lines mean one has run.
@@ -902,6 +907,15 @@ TEST_CASE("MemoryMonitor's deep sample trims a stranded heap, then holds the flo
     const bool sampled = wait_ticks(ticks_before + 13);
     const int trims_after = trims();
 
+    // A run that starts after a trim remembers none of it: with the heap
+    // stranded again it trims at its first deep sample, not 30 s after the last.
+    strand();
+    const int ticks_mid = ticks();
+    monitor.stop();
+    monitor.start(50);
+    const bool restarted = wait_ticks(ticks_mid + 7);
+    const int trims_on_restart = trims();
+
     monitor.stop();
     for (void* chunk : chunks) {
         std::free(chunk);
@@ -909,11 +923,13 @@ TEST_CASE("MemoryMonitor's deep sample trims a stranded heap, then holds the flo
 
     REQUIRE(allocated);
     REQUIRE(free_after_strand >= kHeapTrimFreeThresholdBytes);
-    INFO("monitor ticks seen: " << ticks() << ", periodic trim lines: " << trims_after);
+    INFO("monitor ticks seen: " << ticks() << ", periodic trim lines: " << trims_on_restart);
     REQUIRE(ticked);
     REQUIRE(trims_first == 1); // the deep sample trimmed
     REQUIRE(sampled);          // at least two deep samples ran inside the floor
     CHECK(trims_after == 1);
+    REQUIRE(restarted);
+    CHECK(trims_on_restart == 2); // the new run forgot the last trim's cooldown
 }
 #endif
 

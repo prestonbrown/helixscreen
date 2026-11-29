@@ -256,8 +256,8 @@ class MemoryMonitor {
     int deep_sample_counter_ = 0; ///< Counts 5s ticks; deep sample every 6th (30s)
 
     // The periodic heap trim's memory of its last trim, and of when the
-    // allocator was last worth reading. Touched only by the monitor thread,
-    // on the deep sample.
+    // allocator was last worth reading. Cleared by start() before the monitor
+    // thread exists, then touched only by that thread, on the deep sample.
     HeapTrimState heap_trim_{};
     HeapReadGate heap_read_gate_{};
 
