@@ -527,6 +527,8 @@
   <translation tag="At least {} lines in helixscreen.env were ignored" ru="В helixscreen.env проигнорировано не менее {} строк"/>
   <translation tag="At startup the toolhead holds filament, but the Box could not tell which slot it came from." ru="При запуске в печатающей головке есть филамент, но Бокс не смог определить, из какого он слота."/>
   <translation tag="At target" ru="Цель достигнута"/>
+  <translation tag="At {} the tower needs {}, over the {} limit of {}. It prints at {}." ru="При {} башне нужно {}, больше лимита {} в {}. Она печатается на {}."/>
+  <translation tag="At {} the walls need {}, over the {} limit of {}. They print at {}." ru="При {} стенкам нужно {}, больше лимита {} в {}. Они печатаются на {}."/>
   <translation tag="At {}, about {} minutes." ru="При {} около {} минуты."/>
   <translation tag="At {}, about {} minutes._few" ru="При {} около {} минут."/>
   <translation tag="At {}, about {} minutes._many" ru="При {} около {} минут."/>
@@ -1434,6 +1436,8 @@
   <translation tag="Default border thickness" ru="Толщина границы по умолчанию"/>
   <translation tag="Default: %s nozzle, %s bed" ru="По умолчанию: сопло %s, стол %s"/>
   <translation tag="Default: %s nozzle, %s bed, %s chamber" ru="По умолчанию: сопло %s, стол %s, камера %s"/>
+  <translation tag="Default: %s nozzle, %s bed, %s chamber, %s flow" ru="По умолчанию: сопло %s, стол %s, камера %s, поток %s"/>
+  <translation tag="Default: %s nozzle, %s bed, %s flow" ru="По умолчанию: сопло %s, стол %s, поток %s"/>
   <translation tag="Defaults restored" ru="Настройки по умолчанию восстановлены"/>
   <translation tag="Define macros in your printer.cfg" ru="Определите макросы в вашем printer.cfg"/>
   <translation tag="Delete" ru="Удалить"/>
@@ -1667,6 +1671,7 @@
   <translation tag="Endless Spool state unknown" ru="Бесконечная катушка: состояние неизвестно"/>
   <translation tag="Endstop {1} is stuck triggered" ru="Концевик {1} залип в сработавшем состоянии"/>
   <translation tag="Ensure Happy Hare or AFC is installed and configured" ru="Убедитесь, что Happy Hare или AFC установлен и настроен"/>
+  <translation tag="Enter 0 for no cap, or at least {} mm³/s" ru="0 без ограничения, иначе не меньше {} мм³/с"/>
   <translation tag="Enter API Key" ru="Ввести API-ключ"/>
   <translation tag="Enter Current PIN" ru="Введите текущий PIN"/>
   <translation tag="Enter G-code command..." ru="Введите команду G-code..."/>
@@ -1924,6 +1929,8 @@
   <translation tag="Fans" ru="Вентиляторы"/>
   <translation tag="Fans besides the part cooling fan. Control them on the Fans screen." ru="Вентиляторы, кроме обдува модели. Управляются на экране «Вентиляторы»."/>
   <translation tag="Farther" ru="Дальше"/>
+  <translation tag="Fast sections print at {}, {} of the {} limit of {}." ru="Быстрые участки печатаются на {}, {} из лимита {} в {}."/>
+  <translation tag="Fast: {}, {}." ru="Быстро: {}, {}."/>
   <translation tag="Favorites" ru="Избранное"/>
   <translation tag="Feature not available" ru="Функция недоступна"/>
   <translation tag="Features: " ru="Функции: "/>
@@ -2979,6 +2986,8 @@
   <translation tag="Max Velocity" ru="Макс. скорость"/>
   <translation tag="Max Z Accel" ru="Макс. ускорение Z"/>
   <translation tag="Max Z Velocity" ru="Макс. скорость Z"/>
+  <translation tag="Max flow" ru="Макс. поток"/>
+  <translation tag="Max flow must be %s-%s mm³/s" ru="Макс. поток должен быть %s-%s мм³/с"/>
   <translation tag="Max speed through corners (mm/s)" ru="Макс. скорость на поворотах (мм/с)"/>
   <translation tag="Maximum" ru="Максимум"/>
   <translation tag="Maximum acceleration (mm/s²)" ru="Максимальное ускорение (мм/с²)"/>
@@ -3503,6 +3512,7 @@
   <translation tag="Output Mode" ru="Режим вывода"/>
   <translation tag="Output Pin" ru="Выходной пин"/>
   <translation tag="Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it." ru="Вне обычного диапазона ({:.2f}-{:.2f}) для экструдера {}. Стоит измерить ещё раз, прежде чем доверять."/>
+  <translation tag="Over {}: prints at {}." ru="Больше {}: печать на {}."/>
   <translation tag="Overheating" ru="Перегрев"/>
   <translation tag="Overlay Visits: " ru="Посещений оверлея: "/>
   <translation tag="Overlays Opened" ru="Открыто оверлеев"/>
@@ -5198,6 +5208,7 @@
   <translation tag="The macro failed while running: {3}. A macro usually fails like this when it uses a parameter the slicer did not pass or an object the printer does not have." ru="Макрос завершился ошибкой при выполнении: {3}. Обычно так бывает, когда макрос использует параметр, который слайсер не передал, или объект, которого нет у принтера."/>
   <translation tag="The measured offset between toolheads is outside the allowed range." ru="Измеренное смещение между печатающими головками вне допустимого диапазона."/>
   <translation tag="The message your printer&apos;s macros show (M117)" ru="Сообщение, которое показывают макросы принтера (M117)"/>
+  <translation tag="The most this hotend melts, any material" ru="Сколько этот хотенд плавит максимум, любой материал"/>
   <translation tag="The mounted nozzle heats to {} and cools again while the heater&apos;s safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes." ru="Установленное сопло нагреется до {} и снова остынет, пока определяется модель безопасности нагревателя. Держите обдув выключенным, а горючие материалы подальше от головки. Это займёт несколько минут."/>
   <translation tag="The new IPv4 settings could not be marked as kept, so the next start undoes them." ru="Не удалось отметить новые настройки IPv4 как сохранённые, поэтому при следующем запуске они будут отменены."/>
   <translation tag="The new dock position is too far from the current one." ru="Новое положение дока слишком далеко от текущего."/>
@@ -6254,6 +6265,7 @@
   <translation tag="helixscreen.env ignored: writable by other users" ru="helixscreen.env проигнорирован: доступен на запись другим пользователям"/>
   <translation tag="helixscreen.env ignored: {}" ru="helixscreen.env проигнорирован: {}"/>
   <translation tag="homes, then moves fast" ru="парковка, затем быстрые движения"/>
+  <translation tag="hotend" ru="хотенда"/>
   <translation tag="idle" ru="простой"/>
   <translation tag="in unit {} slot {}" ru="в блоке {} слот {}"/>
   <translation tag="in {}" ru="в {}"/>

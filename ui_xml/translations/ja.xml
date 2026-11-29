@@ -491,6 +491,8 @@
   <translation tag="At least {} lines in helixscreen.env were ignored" ja="helixscreen.env の少なくとも{}行が無視されました"/>
   <translation tag="At startup the toolhead holds filament, but the Box could not tell which slot it came from." ja="起動時にツールヘッドにフィラメントがありますが、どのスロットからのものかボックスが判別できませんでした。"/>
   <translation tag="At target" ja="目標どおり"/>
+  <translation tag="At {} the tower needs {}, over the {} limit of {}. It prints at {}." ja="{}ではタワーに{}が必要で、{}の上限{}を超えます。{}で印刷します。"/>
+  <translation tag="At {} the walls need {}, over the {} limit of {}. They print at {}." ja="{}では壁に{}が必要で、{}の上限{}を超えます。{}で印刷します。"/>
   <translation tag="At {}, about {} minutes." ja="{} で約{}分です。"/>
   <translation tag="Authentication failed" ja="認証に失敗しました"/>
   <translation tag="Auto" ja="自動"/>
@@ -1389,6 +1391,8 @@
   <translation tag="Default border thickness" ja="デフォルトの境界線の太さ"/>
   <translation tag="Default: %s nozzle, %s bed" ja="デフォルト: ノズル %s、ベッド %s"/>
   <translation tag="Default: %s nozzle, %s bed, %s chamber" ja="デフォルト: ノズル %s、ベッド %s、チャンバー %s"/>
+  <translation tag="Default: %s nozzle, %s bed, %s chamber, %s flow" ja="デフォルト: ノズル %s、ベッド %s、チャンバー %s、流量 %s"/>
+  <translation tag="Default: %s nozzle, %s bed, %s flow" ja="デフォルト: ノズル %s、ベッド %s、流量 %s"/>
   <translation tag="Defaults restored" ja="デフォルトを復元しました"/>
   <translation tag="Define macros in your printer.cfg" ja="printer.cfg でマクロを定義してください"/>
   <translation tag="Delete" ja="削除"/>
@@ -1622,6 +1626,7 @@
   <translation tag="Endless Spool state unknown" ja="エンドレススプールの状態は不明です"/>
   <translation tag="Endstop {1} is stuck triggered" ja="エンドストップ {1} が反応したままです"/>
   <translation tag="Ensure Happy Hare or AFC is installed and configured" ja="Happy Hare または AFC がインストールされ、設定されていることを確認してください"/>
+  <translation tag="Enter 0 for no cap, or at least {} mm³/s" ja="上限なしは0、それ以外は{} mm³/s以上"/>
   <translation tag="Enter API Key" ja="APIキーを入力"/>
   <translation tag="Enter Current PIN" ja="現在の PIN を入力"/>
   <translation tag="Enter G-code command..." ja="G-code コマンドを入力..."/>
@@ -1879,6 +1884,8 @@
   <translation tag="Fans" ja="ファン"/>
   <translation tag="Fans besides the part cooling fan. Control them on the Fans screen." ja="パーツ冷却ファン以外のファン。ファン画面で操作できます。"/>
   <translation tag="Farther" ja="遠く"/>
+  <translation tag="Fast sections print at {}, {} of the {} limit of {}." ja="高速部分は{}、{}で印刷します({}の上限{})。"/>
+  <translation tag="Fast: {}, {}." ja="高速: {}、{}。"/>
   <translation tag="Favorites" ja="お気に入り"/>
   <translation tag="Feature not available" ja="この機能は利用できません"/>
   <translation tag="Features: " ja="機能: "/>
@@ -2931,6 +2938,8 @@
   <translation tag="Max Velocity" ja="最大速度"/>
   <translation tag="Max Z Accel" ja="最大Z加速度"/>
   <translation tag="Max Z Velocity" ja="最大Z速度"/>
+  <translation tag="Max flow" ja="最大流量"/>
+  <translation tag="Max flow must be %s-%s mm³/s" ja="最大流量は%s-%s mm³/sにしてください"/>
   <translation tag="Max speed through corners (mm/s)" ja="コーナー通過時の最大速度 (mm/s)"/>
   <translation tag="Maximum" ja="最大"/>
   <translation tag="Maximum acceleration (mm/s²)" ja="最大加速度 (mm/s²)"/>
@@ -3455,6 +3464,7 @@
   <translation tag="Output Mode" ja="出力モード"/>
   <translation tag="Output Pin" ja="出力ピン"/>
   <translation tag="Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it." ja="通常範囲（{:.2f}-{:.2f}、{} エクストルーダー）外です。信頼する前に再測定をおすすめします。"/>
+  <translation tag="Over {}: prints at {}." ja="{}超過: {}で印刷します。"/>
   <translation tag="Overheating" ja="過熱"/>
   <translation tag="Overlay Visits: " ja="オーバーレイ表示回数: "/>
   <translation tag="Overlays Opened" ja="開いたオーバーレイ数"/>
@@ -5132,6 +5142,7 @@
   <translation tag="The macro failed while running: {3}. A macro usually fails like this when it uses a parameter the slicer did not pass or an object the printer does not have." ja="実行中にマクロが失敗しました: {3}。スライサーが渡していないパラメーターや、プリンターにないオブジェクトを使うと、マクロはこのように失敗することがよくあります。"/>
   <translation tag="The measured offset between toolheads is outside the allowed range." ja="測定したツールヘッド間のオフセットが許容範囲外です。"/>
   <translation tag="The message your printer&apos;s macros show (M117)" ja="プリンターのマクロが表示するメッセージ (M117)"/>
+  <translation tag="The most this hotend melts, any material" ja="このホットエンドが溶かせる最大量(全材料)"/>
   <translation tag="The mounted nozzle heats to {} and cools again while the heater&apos;s safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes." ja="ヒーターの安全モデルを測定する間、装着中のノズルが{}まで加熱され再び冷却されます。パーツファンはオフにし、引火しやすい物をヘッドから遠ざけてください。数分かかります。"/>
   <translation tag="The new IPv4 settings could not be marked as kept, so the next start undoes them." ja="新しいIPv4設定を保持済みとして記録できなかったため、次回の起動時に元に戻されます。"/>
   <translation tag="The new dock position is too far from the current one." ja="新しいドック位置が現在の位置から離れすぎています。"/>
@@ -6185,6 +6196,7 @@
   <translation tag="helixscreen.env ignored: writable by other users" ja="helixscreen.env は無視されました：他のユーザーが書き込み可能です"/>
   <translation tag="helixscreen.env ignored: {}" ja="helixscreen.env は無視されました：{}"/>
   <translation tag="homes, then moves fast" ja="原点復帰後に高速移動"/>
+  <translation tag="hotend" ja="ホットエンド"/>
   <translation tag="idle" ja="アイドル"/>
   <translation tag="in unit {} slot {}" ja="ユニット {} スロット {}"/>
   <translation tag="in {}" ja="{}内"/>

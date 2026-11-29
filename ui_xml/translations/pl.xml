@@ -527,6 +527,8 @@
   <translation tag="At least {} lines in helixscreen.env were ignored" pl="Pominięto co najmniej {} linii w helixscreen.env"/>
   <translation tag="At startup the toolhead holds filament, but the Box could not tell which slot it came from." pl="Przy starcie głowica ma filament, ale Box nie wie, z którego slotu pochodzi."/>
   <translation tag="At target" pl="Osiągnięto cel"/>
+  <translation tag="At {} the tower needs {}, over the {} limit of {}. It prints at {}." pl="Przy {} wieża potrzebuje {}, ponad limit {} wynoszący {}. Drukuje z {}."/>
+  <translation tag="At {} the walls need {}, over the {} limit of {}. They print at {}." pl="Przy {} ściany potrzebują {}, ponad limit {} wynoszący {}. Drukują się z {}."/>
   <translation tag="At {}, about {} minutes." pl="Przy {} około {} minuty."/>
   <translation tag="At {}, about {} minutes._few" pl="Przy {} około {} minut."/>
   <translation tag="At {}, about {} minutes._many" pl="Przy {} około {} minut."/>
@@ -1434,6 +1436,8 @@
   <translation tag="Default border thickness" pl="Domyślna grubość obramowania"/>
   <translation tag="Default: %s nozzle, %s bed" pl="Domyślnie: dysza %s, stół %s"/>
   <translation tag="Default: %s nozzle, %s bed, %s chamber" pl="Domyślnie: dysza %s, stół %s, komora %s"/>
+  <translation tag="Default: %s nozzle, %s bed, %s chamber, %s flow" pl="Domyślnie: dysza %s, stół %s, komora %s, przepływ %s"/>
+  <translation tag="Default: %s nozzle, %s bed, %s flow" pl="Domyślnie: dysza %s, stół %s, przepływ %s"/>
   <translation tag="Defaults restored" pl="Przywrócono ustawienia domyślne"/>
   <translation tag="Define macros in your printer.cfg" pl="Zdefiniuj makra w printer.cfg"/>
   <translation tag="Delete" pl="Usuń"/>
@@ -1667,6 +1671,7 @@
   <translation tag="Endless Spool state unknown" pl="Nieznany stan Nieskończonej szpuli"/>
   <translation tag="Endstop {1} is stuck triggered" pl="Krańcówka {1} jest stale wyzwolona"/>
   <translation tag="Ensure Happy Hare or AFC is installed and configured" pl="Upewnij się, że Happy Hare lub AFC jest zainstalowany i skonfigurowany"/>
+  <translation tag="Enter 0 for no cap, or at least {} mm³/s" pl="Wpisz 0, aby nie ograniczać, lub co najmniej {} mm³/s"/>
   <translation tag="Enter API Key" pl="Wpisz klucz API"/>
   <translation tag="Enter Current PIN" pl="Wpisz obecny PIN"/>
   <translation tag="Enter G-code command..." pl="Wpisz polecenie G-code..."/>
@@ -1924,6 +1929,8 @@
   <translation tag="Fans" pl="Wentylatory"/>
   <translation tag="Fans besides the part cooling fan. Control them on the Fans screen." pl="Wentylatory poza wentylatorem chłodzenia modelu. Sterujesz nimi na ekranie Wentylatory."/>
   <translation tag="Farther" pl="Dalej"/>
+  <translation tag="Fast sections print at {}, {} of the {} limit of {}." pl="Szybkie odcinki drukują z {}, {} z limitu {} wynoszącego {}."/>
+  <translation tag="Fast: {}, {}." pl="Szybko: {}, {}."/>
   <translation tag="Favorites" pl="Ulubione"/>
   <translation tag="Feature not available" pl="Funkcja niedostępna"/>
   <translation tag="Features: " pl="Funkcje: "/>
@@ -2979,6 +2986,8 @@
   <translation tag="Max Velocity" pl="Maks. prędkość"/>
   <translation tag="Max Z Accel" pl="Maks. przysp. Z"/>
   <translation tag="Max Z Velocity" pl="Maks. prędkość Z"/>
+  <translation tag="Max flow" pl="Maks. przepływ"/>
+  <translation tag="Max flow must be %s-%s mm³/s" pl="Maks. przepływ musi wynosić %s-%s mm³/s"/>
   <translation tag="Max speed through corners (mm/s)" pl="Maks. prędkość w narożnikach (mm/s)"/>
   <translation tag="Maximum" pl="Maksimum"/>
   <translation tag="Maximum acceleration (mm/s²)" pl="Maksymalne przyspieszenie (mm/s²)"/>
@@ -3503,6 +3512,7 @@
   <translation tag="Output Mode" pl="Tryb wyjścia"/>
   <translation tag="Output Pin" pl="Pin wyjściowy"/>
   <translation tag="Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it." pl="Poza typowym zakresem {:.2f}-{:.2f} dla ekstrudera {}. Warto zmierzyć ponownie, zanim mu zaufasz."/>
+  <translation tag="Over {}: prints at {}." pl="Ponad {}: drukuje z {}."/>
   <translation tag="Overheating" pl="Przegrzewanie"/>
   <translation tag="Overlay Visits: " pl="Odwiedziny nakładek: "/>
   <translation tag="Overlays Opened" pl="Otwarte nakładki"/>
@@ -5198,6 +5208,7 @@
   <translation tag="The macro failed while running: {3}. A macro usually fails like this when it uses a parameter the slicer did not pass or an object the printer does not have." pl="Makro nie powiodło się w trakcie działania: {3}. Zwykle dzieje się tak, gdy używa parametru, którego slicer nie przekazał, albo obiektu, którego drukarka nie ma."/>
   <translation tag="The measured offset between toolheads is outside the allowed range." pl="Zmierzony offset między głowicami jest poza dozwolonym zakresem."/>
   <translation tag="The message your printer&apos;s macros show (M117)" pl="Komunikat wyświetlany przez makra drukarki (M117)"/>
+  <translation tag="The most this hotend melts, any material" pl="Najwięcej, ile topi ten hotend, dowolny materiał"/>
   <translation tag="The mounted nozzle heats to {} and cools again while the heater&apos;s safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes." pl="Zamontowana dysza nagrzeje się do {} i ostygnie, podczas gdy dopasowywany jest model bezpieczeństwa grzałki. Wentylator części ma być wyłączony, a materiały łatwopalne z dala od głowicy. Trwa to kilka minut."/>
   <translation tag="The new IPv4 settings could not be marked as kept, so the next start undoes them." pl="Nie udało się oznaczyć nowych ustawień IPv4 jako zachowanych, więc następny start je cofnie."/>
   <translation tag="The new dock position is too far from the current one." pl="Nowa pozycja doku jest za daleko od bieżącej."/>
@@ -6254,6 +6265,7 @@
   <translation tag="helixscreen.env ignored: writable by other users" pl="helixscreen.env zignorowany: zapisywalny przez innych użytkowników"/>
   <translation tag="helixscreen.env ignored: {}" pl="helixscreen.env zignorowany: {}"/>
   <translation tag="homes, then moves fast" pl="bazuje, potem jedzie szybko"/>
+  <translation tag="hotend" pl="hotend"/>
   <translation tag="idle" pl="bezczynna"/>
   <translation tag="in unit {} slot {}" pl="w jednostce {} slot {}"/>
   <translation tag="in {}" pl="w {}"/>

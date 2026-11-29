@@ -491,6 +491,8 @@
   <translation tag="At least {} lines in helixscreen.env were ignored" de="Mindestens {} Zeilen in helixscreen.env wurden ignoriert"/>
   <translation tag="At startup the toolhead holds filament, but the Box could not tell which slot it came from." de="Beim Start enthält der Werkzeugkopf Filament, aber die Box konnte nicht erkennen, aus welchem Slot es stammt."/>
   <translation tag="At target" de="Am Ziel"/>
+  <translation tag="At {} the tower needs {}, over the {} limit of {}. It prints at {}." de="Bei {} braucht der Turm {}, mehr als das {}-Limit von {}. Er druckt mit {}."/>
+  <translation tag="At {} the walls need {}, over the {} limit of {}. They print at {}." de="Bei {} brauchen die Wände {}, mehr als das {}-Limit von {}. Sie drucken mit {}."/>
   <translation tag="At {}, about {} minutes." de="Bei {} etwa {} Minuten."/>
   <translation tag="Authentication failed" de="Authentifizierung fehlgeschlagen"/>
   <translation tag="Auto" de="Automatisch"/>
@@ -1389,6 +1391,8 @@
   <translation tag="Default border thickness" de="Standard-Rahmendicke"/>
   <translation tag="Default: %s nozzle, %s bed" de="Standard: %s Düse, %s Bett"/>
   <translation tag="Default: %s nozzle, %s bed, %s chamber" de="Standard: %s Düse, %s Bett, %s Kammer"/>
+  <translation tag="Default: %s nozzle, %s bed, %s chamber, %s flow" de="Standard: %s Düse, %s Bett, %s Kammer, %s Fluss"/>
+  <translation tag="Default: %s nozzle, %s bed, %s flow" de="Standard: %s Düse, %s Bett, %s Fluss"/>
   <translation tag="Defaults restored" de="Standardeinstellungen wiederhergestellt"/>
   <translation tag="Define macros in your printer.cfg" de="Makros in Ihrer printer.cfg definieren"/>
   <translation tag="Delete" de="Löschen"/>
@@ -1622,6 +1626,7 @@
   <translation tag="Endless Spool state unknown" de="Endlosspule: Status unbekannt"/>
   <translation tag="Endstop {1} is stuck triggered" de="Endschalter {1} bleibt ausgelöst"/>
   <translation tag="Ensure Happy Hare or AFC is installed and configured" de="Stellen Sie sicher, dass Happy Hare oder AFC installiert und konfiguriert ist"/>
+  <translation tag="Enter 0 for no cap, or at least {} mm³/s" de="0 für keine Grenze, sonst mindestens {} mm³/s"/>
   <translation tag="Enter API Key" de="API-Schlüssel eingeben"/>
   <translation tag="Enter Current PIN" de="Aktuelle PIN eingeben"/>
   <translation tag="Enter G-code command..." de="G-Code-Befehl eingeben..."/>
@@ -1879,6 +1884,8 @@
   <translation tag="Fans" de="Lüfter"/>
   <translation tag="Fans besides the part cooling fan. Control them on the Fans screen." de="Lüfter außer dem Bauteillüfter. Steuere sie im Lüfter-Bildschirm."/>
   <translation tag="Farther" de="Weiter"/>
+  <translation tag="Fast sections print at {}, {} of the {} limit of {}." de="Schnelle Abschnitte drucken mit {}, {} vom {}-Limit von {}."/>
+  <translation tag="Fast: {}, {}." de="Schnell: {}, {}."/>
   <translation tag="Favorites" de="Favoriten"/>
   <translation tag="Feature not available" de="Funktion nicht verfügbar"/>
   <translation tag="Features: " de="Funktionen: "/>
@@ -2931,6 +2938,8 @@
   <translation tag="Max Velocity" de="Max. Geschwindigkeit"/>
   <translation tag="Max Z Accel" de="Max. Z-Beschl."/>
   <translation tag="Max Z Velocity" de="Max. Z-Geschw."/>
+  <translation tag="Max flow" de="Max. Fluss"/>
+  <translation tag="Max flow must be %s-%s mm³/s" de="Max. Fluss muss %s-%s mm³/s sein"/>
   <translation tag="Max speed through corners (mm/s)" de="Max. Geschwindigkeit durch Ecken (mm/s)"/>
   <translation tag="Maximum" de="Maximum"/>
   <translation tag="Maximum acceleration (mm/s²)" de="Maximale Beschleunigung (mm/s²)"/>
@@ -3455,6 +3464,7 @@
   <translation tag="Output Mode" de="Ausgabemodus"/>
   <translation tag="Output Pin" de="Ausgangspin"/>
   <translation tag="Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it." de="Außerhalb des Üblichen ({:.2f}-{:.2f}) für einen {}-Extruder. Vor dem Vertrauen erneut messen."/>
+  <translation tag="Over {}: prints at {}." de="Über {}: druckt mit {}."/>
   <translation tag="Overheating" de="Überhitzung"/>
   <translation tag="Overlay Visits: " de="Overlay-Aufrufe: "/>
   <translation tag="Overlays Opened" de="Geöffnete Overlays"/>
@@ -5132,6 +5142,7 @@
   <translation tag="The macro failed while running: {3}. A macro usually fails like this when it uses a parameter the slicer did not pass or an object the printer does not have." de="Das Makro ist bei der Ausführung fehlgeschlagen: {3}. Ein Makro schlägt meist so fehl, wenn es einen Parameter verwendet, den der Slicer nicht übergeben hat, oder ein Objekt, das der Drucker nicht hat."/>
   <translation tag="The measured offset between toolheads is outside the allowed range." de="Der gemessene Offset zwischen den Werkzeugköpfen liegt außerhalb des erlaubten Bereichs."/>
   <translation tag="The message your printer&apos;s macros show (M117)" de="Die Meldung, die die Makros deines Druckers anzeigen (M117)"/>
+  <translation tag="The most this hotend melts, any material" de="Was dieses Hotend höchstens schmilzt, jedes Material"/>
   <translation tag="The mounted nozzle heats to {} and cools again while the heater&apos;s safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes." de="Die montierte Düse heizt auf {} und kühlt wieder ab, während das Sicherheitsmodell der Heizung ermittelt wird. Lassen Sie den Bauteillüfter aus und halten Sie brennbares Material vom Kopf fern. Das dauert mehrere Minuten."/>
   <translation tag="The new IPv4 settings could not be marked as kept, so the next start undoes them." de="Die neuen IPv4-Einstellungen konnten nicht als behalten markiert werden, daher macht der nächste Start sie rückgängig."/>
   <translation tag="The new dock position is too far from the current one." de="Die neue Dock-Position liegt zu weit von der aktuellen entfernt."/>
@@ -6185,6 +6196,7 @@
   <translation tag="helixscreen.env ignored: writable by other users" de="helixscreen.env ignoriert: von anderen Benutzern beschreibbar"/>
   <translation tag="helixscreen.env ignored: {}" de="helixscreen.env ignoriert: {}"/>
   <translation tag="homes, then moves fast" de="referenziert, dann schnelle Bewegungen"/>
+  <translation tag="hotend" de="Hotend"/>
   <translation tag="idle" de="Leerlauf"/>
   <translation tag="in unit {} slot {}" de="in Einheit {} Slot {}"/>
   <translation tag="in {}" de="in {}"/>

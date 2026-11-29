@@ -491,6 +491,8 @@
   <translation tag="At least {} lines in helixscreen.env were ignored" zh="helixscreen.env 中至少有 {} 行被忽略"/>
   <translation tag="At startup the toolhead holds filament, but the Box could not tell which slot it came from." zh="启动时工具头内有耗材，但料盒无法判断它来自哪个槽位。"/>
   <translation tag="At target" zh="在目标值"/>
+  <translation tag="At {} the tower needs {}, over the {} limit of {}. It prints at {}." zh="以 {} 打印时塔需要 {},超过{}上限 {}。将以 {} 打印。"/>
+  <translation tag="At {} the walls need {}, over the {} limit of {}. They print at {}." zh="以 {} 打印时外壁需要 {},超过{}上限 {}。将以 {} 打印。"/>
   <translation tag="At {}, about {} minutes." zh="在 {} 下约需 {} 分钟。"/>
   <translation tag="Authentication failed" zh="认证失败"/>
   <translation tag="Auto" zh="自动"/>
@@ -1389,6 +1391,8 @@
   <translation tag="Default border thickness" zh="默认边框厚度"/>
   <translation tag="Default: %s nozzle, %s bed" zh="默认: 喷嘴 %s,热床 %s"/>
   <translation tag="Default: %s nozzle, %s bed, %s chamber" zh="默认: 喷嘴 %s,热床 %s,腔体 %s"/>
+  <translation tag="Default: %s nozzle, %s bed, %s chamber, %s flow" zh="默认: 喷嘴 %s,热床 %s,腔体 %s,流量 %s"/>
+  <translation tag="Default: %s nozzle, %s bed, %s flow" zh="默认: 喷嘴 %s,热床 %s,流量 %s"/>
   <translation tag="Defaults restored" zh="已恢复默认设置"/>
   <translation tag="Define macros in your printer.cfg" zh="在 printer.cfg 中定义宏"/>
   <translation tag="Delete" zh="删除"/>
@@ -1622,6 +1626,7 @@
   <translation tag="Endless Spool state unknown" zh="无限料盘状态未知"/>
   <translation tag="Endstop {1} is stuck triggered" zh="限位开关 {1} 一直处于触发状态"/>
   <translation tag="Ensure Happy Hare or AFC is installed and configured" zh="请确保已安装并配置 Happy Hare 或 AFC"/>
+  <translation tag="Enter 0 for no cap, or at least {} mm³/s" zh="输入 0 表示不限制,否则至少 {} mm³/s"/>
   <translation tag="Enter API Key" zh="输入 API 密钥"/>
   <translation tag="Enter Current PIN" zh="输入当前 PIN 码"/>
   <translation tag="Enter G-code command..." zh="输入 G-code 命令..."/>
@@ -1879,6 +1884,8 @@
   <translation tag="Fans" zh="风扇"/>
   <translation tag="Fans besides the part cooling fan. Control them on the Fans screen." zh="除模型冷却风扇外的其他风扇。在风扇界面控制。"/>
   <translation tag="Farther" zh="更远"/>
+  <translation tag="Fast sections print at {}, {} of the {} limit of {}." zh="快速段以 {} 打印,{}({}上限 {})。"/>
+  <translation tag="Fast: {}, {}." zh="快速:{},{}。"/>
   <translation tag="Favorites" zh="收藏"/>
   <translation tag="Feature not available" zh="功能不可用"/>
   <translation tag="Features: " zh="特性: "/>
@@ -2931,6 +2938,8 @@
   <translation tag="Max Velocity" zh="最大速度"/>
   <translation tag="Max Z Accel" zh="最大 Z 轴加速度"/>
   <translation tag="Max Z Velocity" zh="最大 Z 轴速度"/>
+  <translation tag="Max flow" zh="最大流量"/>
+  <translation tag="Max flow must be %s-%s mm³/s" zh="最大流量必须为 %s-%s mm³/s"/>
   <translation tag="Max speed through corners (mm/s)" zh="转角最大速度 (mm/s)"/>
   <translation tag="Maximum" zh="最大值"/>
   <translation tag="Maximum acceleration (mm/s²)" zh="最大加速度 (mm/s²)"/>
@@ -3455,6 +3464,7 @@
   <translation tag="Output Mode" zh="输出模式"/>
   <translation tag="Output Pin" zh="输出引脚"/>
   <translation tag="Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it." zh="超出常见范围（{:.2f}-{:.2f}，{} 挤出机）。建议再次测量后再采用。"/>
+  <translation tag="Over {}: prints at {}." zh="超过 {}:以 {} 打印。"/>
   <translation tag="Overheating" zh="过热"/>
   <translation tag="Overlay Visits: " zh="浮层访问次数: "/>
   <translation tag="Overlays Opened" zh="已打开浮层数"/>
@@ -5132,6 +5142,7 @@
   <translation tag="The macro failed while running: {3}. A macro usually fails like this when it uses a parameter the slicer did not pass or an object the printer does not have." zh="宏在运行时失败：{3}。宏出现这种失败，通常是使用了切片软件未传入的参数，或打印机没有的对象。"/>
   <translation tag="The measured offset between toolheads is outside the allowed range." zh="测得的工具头间偏移超出允许范围。"/>
   <translation tag="The message your printer&apos;s macros show (M117)" zh="打印机宏显示的消息 (M117)"/>
+  <translation tag="The most this hotend melts, any material" zh="此热端能熔化的最大量,任何材料"/>
   <translation tag="The mounted nozzle heats to {} and cools again while the heater&apos;s safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes." zh="测定加热器安全模型时，已安装的喷嘴会加热到{}再冷却。请保持模型风扇关闭，并让易起火的物品远离打印头。这需要几分钟。"/>
   <translation tag="The new IPv4 settings could not be marked as kept, so the next start undoes them." zh="无法将新的 IPv4 设置标记为已保留，因此下次启动时会撤销它们。"/>
   <translation tag="The new dock position is too far from the current one." zh="新的停靠位置离当前位置太远。"/>
@@ -6185,6 +6196,7 @@
   <translation tag="helixscreen.env ignored: writable by other users" zh="已忽略 helixscreen.env：其他用户可写入"/>
   <translation tag="helixscreen.env ignored: {}" zh="已忽略 helixscreen.env：{}"/>
   <translation tag="homes, then moves fast" zh="先回零，再快速移动"/>
+  <translation tag="hotend" zh="热端"/>
   <translation tag="idle" zh="空闲"/>
   <translation tag="in unit {} slot {}" zh="在单元 {} 槽位 {}"/>
   <translation tag="in {}" zh="位于{}"/>
