@@ -2704,7 +2704,25 @@ TEST_CASE("DebugBundleCollector: sanitize_value redacts the value of a credentia
          {"f00dcafe"},
          {"\"api_key\": [REDACTED], \"x\": 1"}},
         {"GET /api/files?apikey=F00D&path=a", {"F00D"}, {"apikey=[REDACTED]&path=a"}},
-        {"auth: Basic dXNlcjpwYXNz", {"dXNlcjpwYXNz"}, {"auth: [REDACTED]"}},
+        {"auth: Basic dXNlcjpwYXNz", {"dXNlcjpwYXNz"}, {"auth: Basic [REDACTED]"}},
+        // An unquoted value runs to the end of the line, or to the next key
+        {"password: correct horse battery staple", {"horse", "staple"}, {"password: [REDACTED]"}},
+        {"password = two words, user = bob", {"two words"}, {"password = [REDACTED], user = bob"}},
+        // An Authorization value keeps only its scheme name, whatever the scheme
+        {"Authorization: Token 9944b09199c62bcf",
+         {"9944b09199c62bcf"},
+         {"Authorization: Token [REDACTED]"}},
+        {"Authorization: Digest username=\"bob\", response=\"6629fae4\"",
+         {"bob", "6629fae4"},
+         {"Authorization: Digest [REDACTED]"}},
+        {"X-Api-Key: 6b1d3c9fa0e24e57 Authorization: Bearer eyJhbGciOiJSUzI1Nb",
+         {"6b1d3c9fa0e24e57", "eyJhbGciOiJSUzI1Nb"},
+         {"X-Api-Key: [REDACTED] Authorization: Bearer [REDACTED]"}},
+        // An escaped quote does not end a quoted value
+        {"{\"password\": \"ab\\\"cd\", \"x\": 1}",
+         {"ab", "cd"},
+         {"\"password\": [REDACTED], \"x\": 1"}},
+        {"{'password': 'ab\\'cd', 'x': 1}", {"cd"}, {"'password': [REDACTED], 'x': 1"}},
         {"/websocket?token=Q8F2K1ZP7XWM&client=mainsail", {"Q8F2K1ZP7XWM"}, {"client=mainsail"}},
         {"Client info {'program': 'Mainsail', 'access_token': 'eyJhbGciOiJIUzI1'}",
          {"eyJhbGciOiJIUzI1"},
@@ -2748,4 +2766,19 @@ TEST_CASE("DebugBundleCollector: sanitize_value keeps only a notification URL's 
     });
     CHECK(helix::DebugBundleCollector::sanitize_value("http://cam:CamPass9@192.168.1.41/stream") ==
           "http://[REDACTED_CREDENTIALS]@192.168.1.41/stream");
+}
+
+TEST_CASE("DebugBundleCollector: sanitize_value fails closed on a pattern that gives up",
+          "[debug-bundle][sanitize][2133]") {
+    // A boundary-dense word run makes the email pattern backtrack past the
+    // matcher's step limit before it reaches the address: the line is withheld.
+    std::string dense;
+    while (dense.size() < 3900)
+        dense += "a-b.c_";
+    CHECK(helix::DebugBundleCollector::sanitize_value(dense + " owner@example.com") ==
+          "[REDACTED]");
+
+    const std::string out =
+        helix::DebugBundleCollector::sanitize_value(dense + " password=hunter2");
+    CHECK(out.find("hunter2") == std::string::npos);
 }
