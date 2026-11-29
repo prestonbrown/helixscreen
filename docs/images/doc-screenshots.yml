@@ -145,6 +145,12 @@ images:
   - path: docs/images/user/advanced-console.png
     kind: app
     recipe: console
+  - path: docs/images/user/advanced-host-access.png
+    kind: app
+    recipe: host-access
+  - path: docs/images/user/advanced-host-terminal.png
+    kind: app
+    recipe: host-terminal
   - path: docs/images/user/advanced-history.png
     kind: app
     recipe: history-dashboard
@@ -551,6 +557,17 @@ images:
   - path: docs/images/user/settings-printing-2.png
     kind: app
     recipe: printing-2
+  - path: docs/images/user/settings-print-cost.png
+    kind: app
+    recipe: print-cost
+  - path: docs/images/user/settings-firmware-update.png
+    kind: app
+    recipe: firmware-update
+  - path: docs/images/user/settings-toolhead.png
+    kind: app
+    env:
+      HELIX_MOCK_AMS: "toolchanger"
+    recipe: toolhead
   - path: docs/images/user/settings-printing-3.png
     kind: app
     recipe: printing-3

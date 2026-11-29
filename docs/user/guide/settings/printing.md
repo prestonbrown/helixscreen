@@ -84,7 +84,7 @@ A size shown in gray with a short reason underneath is read-only on this printer
 
 On a printer with a filament system, the same page opens from the system's **Settings** page, from the **Toolhead settings** row.
 
-*Screenshot wanted: the Toolhead page with two toolhead cards.*
+![The Toolhead page with one card per toolhead](../../../images/user/settings-toolhead.png)
 
 ---
 
@@ -270,7 +270,7 @@ HelixScreen can show what a print costs: filament, and electricity if you give i
 
 If another tool has already stored a cost for the file, HelixScreen shows that figure instead of working out its own.
 
-*Screenshot wanted: the Print Cost page, and the file details with a cost.*
+![The Print Cost page](../../../images/user/settings-print-cost.png)
 
 ---
 

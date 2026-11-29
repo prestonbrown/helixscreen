@@ -89,7 +89,9 @@ Switch it off in the same place to hide the row again.
 
 When you leave the shell with `exit`, the screen says **The shell exited. Tap the terminal to start a new one.** Tap the terminal to start a fresh shell. If the shell cannot start at all, the message **The shell could not start** gives the reason.
 
-*Screenshot wanted: the Host Terminal with its key row, and the HOST ACCESS switch on the Advanced screen.*
+![The HOST ACCESS switch on the Advanced screen](../../images/user/advanced-host-access.png)
+
+![The Host Terminal with its key row](../../images/user/advanced-host-terminal.png)
 
 ---
 

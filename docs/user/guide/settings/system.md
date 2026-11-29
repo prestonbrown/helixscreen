@@ -79,7 +79,7 @@ On some printers a card named **PRINTER FIRMWARE** appears. Where HelixScreen ca
 
 Many printers cannot be updated from this page yet. There the card gives the reason instead, for example that installing the maker's firmware from this screen is not available yet, that the firmware is managed by its own tools, or that it can only be updated from its own screen app. A printer whose firmware offers updates by itself, such as the Centauri Carbon, says so and needs nothing from you here.
 
-*Screenshot wanted: the Firmware Update page with software entries, and the progress page.*
+![The Firmware Update page](../../../images/user/settings-firmware-update.png)
 
 ---
 
