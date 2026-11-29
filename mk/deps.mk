@@ -269,7 +269,8 @@ install-deps:
 
 # Build libhv (configure + compile)
 # Supports native and cross-compilation via CROSS_COMPILE variable
-# Output: $(BUILD_DIR)/lib/libhv.a for architecture isolation
+# Output: $(LIBHV_ARCHIVE) ($(BUILD_DIR)/lib/libhv.a, or libhv-asan.a/libhv-tsan.a
+# for a sanitizer flavour) for architecture isolation
 # Note: libhv builds in-tree, so we must clean before cross-compilation
 # to avoid mixing object files from different architectures
 
@@ -284,7 +285,8 @@ libhv-clean:
 	# -L follows symlinks so worktrees (where $(LIBHV_DIR) may be a symlink to
 	# the main repo's lib/libhv) also get their stale artifacts cleaned.
 	$(Q)find -L $(LIBHV_DIR) -type f \( -name '*.o' -o -name '*.a' -o -name '*.so' -o -name '*.dylib' \) -delete 2>/dev/null || true
-	$(Q)rm -f $(BUILD_DIR)/lib/libhv.a 2>/dev/null || true
+	$(Q)rm -f $(BUILD_DIR)/lib/libhv.a $(BUILD_DIR)/lib/libhv-asan.a $(BUILD_DIR)/lib/libhv-tsan.a 2>/dev/null || true
+	$(Q)rm -rf $(BUILD_DIR)/libhv-objs $(BUILD_DIR)/libhv-objs-asan $(BUILD_DIR)/libhv-objs-tsan 2>/dev/null || true
 	$(ECHO) "$(GREEN)✓ libhv cleaned$(RESET)"
 
 # Clean SDL2 build artifacts (CMake build directory)
@@ -339,8 +341,9 @@ libs-clean: libhv-clean sdl2-clean lvgl-clean libnl-clean wpa-clean
 # Makefile.in honors OBJDIR/LIBDIR, so each arch's objects land under its own
 # $(BUILD_DIR): build/libhv-objs/ (native), build/pi/libhv-objs/ (pi), etc.
 # That makes the stomping structurally impossible, with no in-tree clean step
-# or cross-compile lock needed.
-LIBHV_OBJDIR := $(abspath $(BUILD_DIR)/libhv-objs)
+# or cross-compile lock needed. A sanitizer flavour (LIBHV_FLAVOUR, Makefile)
+# adds its suffix: build/libhv-objs-tsan/ next to build/libhv-objs/.
+LIBHV_OBJDIR := $(abspath $(BUILD_DIR)/libhv-objs$(LIBHV_FLAVOUR))
 
 # libhv's `make libhv` copies every header into include/hv/ on each run, and
 # $(LIBHV_JSON_HEADER) is a prerequisite of every C++ object, so a fresh mtime
@@ -354,13 +357,14 @@ LIBHV_KEEP_MTIMES := scripts/keep-unchanged-mtimes.sh $(LIBHV_DIR)/include/hv --
 LIBHV_DRY_RUN = $(if $(findstring n,$(firstword -$(MAKEFLAGS))),-n)
 
 # libhv's Makefile takes `CXXFLAGS ?=` and `CFLAGS ?=`, so any flags reaching it
-# replace its own. test-asan/test-tsan re-invoke make with a sanitizer CXXFLAGS
-# on the command line, and make hands a command-line variable to every sub-make
-# twice: in MAKEFLAGS and as an exported environment variable. Either one alone
-# instruments $(BUILD_DIR)/lib/libhv.a, which is shared by every flavour, and a
-# plain build then fails to link on undefined __asan_* symbols. The empty
-# MAKEOVERRIDES drops the MAKEFLAGS copy while keeping the jobserver; `env -u`
-# on the native recipes drops the environment copy.
+# replace its own. test-asan/test-tsan re-invoke make with the project's whole
+# CXXFLAGS on the command line, and make hands a command-line variable to every
+# sub-make twice: in MAKEFLAGS and as an exported environment variable. The
+# empty MAKEOVERRIDES drops the MAKEFLAGS copy while keeping the jobserver;
+# `env -u` on the native recipes drops the environment copy. A sanitizer flavour
+# then sets libhv's flags itself: libhv's own release default (-O2) plus
+# LIBHV_SANITIZE_FLAGS, compiled into that flavour's own archive.
+LIBHV_FLAVOUR_FLAGS := $(if $(LIBHV_SANITIZE_FLAGS),CFLAGS="-O2 $(LIBHV_SANITIZE_FLAGS)" CXXFLAGS="-O2 $(LIBHV_SANITIZE_FLAGS)")
 libhv-build: MAKEOVERRIDES :=
 libhv-build:
 	$(ECHO) "$(CYAN)Building libhv...$(RESET)"
@@ -409,21 +413,26 @@ else ifeq ($(UNAME_S),Darwin)
 	# because libhv's Makefile doesn't pass `-framework CoreFoundation -framework
 	# Security` (needed by ssl/appletls.o). We only consume libhv as a static
 	# archive anyway, so the dylib is just dead weight that breaks the build.
-	$(Q)$(LIBHV_KEEP_MTIMES) env -u CFLAGS -u CXXFLAGS MACOSX_DEPLOYMENT_TARGET=$(MACOS_MIN_VERSION) $(MAKE) -C $(LIBHV_DIR) OBJDIR="$(LIBHV_OBJDIR)" LIBDIR="$(LIBHV_OBJDIR)/lib" LDFLAGS= LIBHV_TARGET_TYPE=STATIC libhv
+	$(Q)$(LIBHV_KEEP_MTIMES) env -u CFLAGS -u CXXFLAGS $(LIBHV_FLAVOUR_FLAGS) MACOSX_DEPLOYMENT_TARGET=$(MACOS_MIN_VERSION) $(MAKE) -C $(LIBHV_DIR) OBJDIR="$(LIBHV_OBJDIR)" LIBDIR="$(LIBHV_OBJDIR)/lib" LDFLAGS= LIBHV_TARGET_TYPE=STATIC libhv
 else
 	$(Q)cd $(LIBHV_DIR) && env -u CFLAGS -u CXXFLAGS ./configure --with-http-client $(if $(filter yes,$(ENABLE_SSL)),--with-openssl)
 	# LDFLAGS= override: see cross-compile branch above for rationale. Critical
 	# for test-asan/test-tsan where the parent invokes us with the project's
 	# full LDFLAGS containing `build/lib/lib*.a` paths.
-	$(Q)$(LIBHV_KEEP_MTIMES) env -u CFLAGS -u CXXFLAGS $(MAKE) -C $(LIBHV_DIR) OBJDIR="$(LIBHV_OBJDIR)" LIBDIR="$(LIBHV_OBJDIR)/lib" LDFLAGS= libhv
+	$(Q)$(LIBHV_KEEP_MTIMES) env -u CFLAGS -u CXXFLAGS $(LIBHV_FLAVOUR_FLAGS) $(MAKE) -C $(LIBHV_DIR) OBJDIR="$(LIBHV_OBJDIR)" LIBDIR="$(LIBHV_OBJDIR)/lib" LDFLAGS= libhv
 endif
 	# Copy built library from the per-arch out-of-tree objdir to the architecture-
-	# specific output directory. Falls back to the legacy in-tree locations so an
-	# unexpected build path still resolves.
-	$(Q)cp $(LIBHV_OBJDIR)/lib/libhv.a $(BUILD_DIR)/lib/libhv.a 2>/dev/null || \
-		cp $(LIBHV_DIR)/lib/libhv.a $(BUILD_DIR)/lib/libhv.a 2>/dev/null || \
-		cp $(LIBHV_DIR)/libhv.a $(BUILD_DIR)/lib/libhv.a
-	$(ECHO) "$(GREEN)✓ libhv built: $(BUILD_DIR)/lib/libhv.a$(RESET)"
+	# specific output directory. The plain flavour falls back to the in-tree
+	# locations so an unexpected build path still resolves; a sanitizer flavour
+	# never does, since an in-tree archive is uninstrumented.
+ifeq ($(LIBHV_FLAVOUR),)
+	$(Q)cp $(LIBHV_OBJDIR)/lib/libhv.a $(LIBHV_ARCHIVE) 2>/dev/null || \
+		cp $(LIBHV_DIR)/lib/libhv.a $(LIBHV_ARCHIVE) 2>/dev/null || \
+		cp $(LIBHV_DIR)/libhv.a $(LIBHV_ARCHIVE)
+else
+	$(Q)cp $(LIBHV_OBJDIR)/lib/libhv.a $(LIBHV_ARCHIVE)
+endif
+	$(ECHO) "$(GREEN)✓ libhv built: $(LIBHV_ARCHIVE)$(RESET)"
 
 # Build libnl from submodule (autotools)
 # Required for WiFi backend on Linux/embedded targets

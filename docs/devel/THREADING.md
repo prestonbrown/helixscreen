@@ -969,6 +969,11 @@ invariant.
 both halves of a cycle must execute in the *same process* for TSan to see it, so a filter
 narrow enough to exclude one of the two tests reports nothing.
 
+libhv is instrumented too: each sanitizer flavour builds and links its own archive
+(`build/lib/libhv-tsan.a`, `build/lib/libhv-asan.a`, objects under `build/libhv-objs-tsan/`
+and `-asan/`) next to the plain `build/lib/libhv.a`, so TSan sees accesses and atomics
+inside libhv rather than only its interceptors (`mk/deps.mk#LIBHV_FLAVOUR_FLAGS`).
+
 ### libhv loop threads: stop, join, then free
 
 `hv::EventLoopThread`, and the two WiFi backends that inherit it, run their callbacks on a

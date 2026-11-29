@@ -1,0 +1,44 @@
+diff --git a/event/hevent.h b/event/hevent.h
+--- a/event/hevent.h
++++ b/event/hevent.h
+@@ -5,6 +5,7 @@
+ #include "iowatcher.h"
+ #include "rudp.h"
+ 
++#include "hatomic.h"
+ #include "hbuf.h"
+ #include "hmutex.h"
+ 
+@@ -30,14 +31,18 @@
+ 
+ struct hloop_s {
+     uint32_t    flags;
+-    hloop_status_e status;
++    // PATCH NOTE(helixscreen): hloop_stop(), hloop_pause() and hloop_resume() write
++    // the status from the thread that calls them, and hloop_run() reads it on the
++    // loop thread under no lock, so both go through an atomic. So does the thread
++    // id hloop_run() stores, which any thread compares itself with.
++    hatomic_t   status;
+     uint64_t    start_ms;       // ms
+     uint64_t    start_hrtime;   // us
+     uint64_t    end_hrtime;
+     uint64_t    cur_hrtime;
+     uint64_t    loop_cnt;
+     long        pid;
+-    long        tid;
++    hatomic_t   tid;
+     void*       userdata;
+ //private:
+     // events
+diff --git a/event/hloop.c b/event/hloop.c
+--- a/event/hloop.c
++++ b/event/hloop.c
+@@ -530,7 +530,7 @@
+ }
+ 
+ hloop_status_e hloop_status(hloop_t* loop) {
+-    return loop->status;
++    return (hloop_status_e)loop->status;
+ }
+ 
+ void hloop_update_time(hloop_t* loop) {
