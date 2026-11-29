@@ -57,6 +57,8 @@ wget -O - http://dl.helixscreen.org/install.sh | sh
 
 The AD5M's `wget` can't download over HTTPS (it answers `not an http or ftp url`), so this address uses plain HTTP. The installer then fetches the right release over plain HTTP as well, on its own.
 
+> **This one-liner trusts your network.** Nothing on the printer can check an installer that arrives over plain HTTP, so anyone able to tamper with the connection could hand the printer a different script. Option B fetches the installer over HTTPS on your computer instead; prefer it on a network you don't control. Once HelixScreen is installed, its updates check the release's signature before installing anything, plain HTTP included.
+
 ### Option B: Two-step install
 
 1. On your computer, open the [latest release page](https://github.com/prestonbrown/helixscreen/releases/latest) and download `helixscreen-ad5m.zip` and `install.sh` from its Assets.

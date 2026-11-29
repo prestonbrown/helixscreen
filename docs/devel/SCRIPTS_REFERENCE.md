@@ -8,7 +8,8 @@ elsewhere. Scripts whose index line already says everything are not repeated her
 
 ## Installation & Deployment
 
-- `bundle-installer.sh`: Bundles `lib/installer/*` → `install.sh`, the single-file end-user installer (`curl\|sh`). Run through `make installer` → `build/installer/`; never committed
+- `bundle-installer.sh`: Bundles `lib/installer/*` → `install.sh`, the single-file end-user installer (`curl\|sh`). Run through `make installer` → `build/installer/`; never committed. `HELIX_VERIFY_PINS=<file>` (`make installer HELIX_VERIFY_PINS=...`) writes each release platform's helix-verify SHA-256 into the bundle; a malformed line fails the bundle. Tests: `tests/shell/test_uninstall_hardening.bats`
+- `helix-verify-pins.sh DIR`: The `<platform> <sha256>` pin table from `DIR/helix-verify-<platform>/helix-verify`, the release workflow's `build-verify` artifacts; feeds `HELIX_VERIFY_PINS` and the R2 `verify/` upload (`docs/devel/RELEASE_SIGNING.md` § "install.sh")
 - `install.sh`: Bootstrap behind the old one-line URL (the raw GitHub URL for main/scripts/install.sh): downloads the release-bundled installer from `https://releases.helixscreen.org/install.sh` (`HELIX_INSTALLER_URL` overrides) with curl or wget and runs it with the same arguments. Docs give the releases URL. Tests: `tests/shell/test_install_bootstrap.bats`
 - `render-installer-logo.sh`: Regenerates `lib/installer/logo.sh` (the installer's banner: half-block text art plus kitty, iTerm2 and sixel images) from `assets/images/helix-icon-256.png`, drawing each with `installer_logo_art.py`. Needs python3 with Pillow; the output is committed, so only re-run it when the icon changes
 - `device-env-set.sh`: Idempotently set one `KEY=VALUE` in a deployed device's `helixscreen.env` over ssh. Deploys exclude that file, so this is the only thing that writes it; `sync-device-features` (`mk/cross.mk`) calls it per `bin/.build-features`

@@ -28,6 +28,7 @@ scripts/
     competing_uis.sh           # Stop GuppyScreen, KlipperScreen, Xorg, stock UI
     desktop.sh                 # x86 desktop vs kiosk flavour; per-user desktop install/uninstall
     release.sh                 # Download from R2 CDN/GitHub, extract, validate arch
+    signature.sh               # Check each channel manifest's signature with helix-verify (RELEASE_SIGNING.md)
     service.sh                 # systemd/SysV service install, platform hooks
     moonraker.sh               # Moonraker update_manager configuration
     klipper_include.sh         # Klipper config include management

@@ -48,7 +48,7 @@ sh <install folder>/install.sh --update
 | Elegoo Centauri Carbon | `/user-resource/helixscreen` |
 | Snapmaker U1 | `/userdata/helixscreen` |
 
-For example, on a K2: `sh /mnt/UDISK/helixscreen/install.sh --update`. When the printer cannot download over HTTPS, the installer says `HTTPS not available, trying HTTP fallback...` and fetches the release and its checksum over plain HTTP from `dl.helixscreen.org` instead, so this command also works on printers with only a basic `wget`, such as the Adventurer 5M. **Settings > Help & About > About** shows the install folder as **Install Root**.
+For example, on a K2: `sh /mnt/UDISK/helixscreen/install.sh --update`. When the printer cannot download over HTTPS, the installer says `HTTPS not available, trying HTTP fallback...` and fetches the release and its checksum over plain HTTP from `dl.helixscreen.org` instead, so this command also works on printers with only a basic `wget`, such as the Adventurer 5M. Either way it checks the release list's signature first and says `Release signature verified`; if the signature does not match, it stops without installing anything. A release list with no signature, or a printer where the check can't run, gets a warning and the update goes on. **Settings > Help & About > About** shows the install folder as **Install Root**.
 
 **Printers with their own update steps:**
 
@@ -123,6 +123,8 @@ curl -sSL https://releases.helixscreen.org/install.sh | sh -s -- --update --vers
 ```
 
 A beta version, such as `v1.1.0-beta.9`, can be installed the same way.
+
+The release lists the installer checks describe only the newest version on each channel, so an older version picked this way is installed without a signature check. Over plain HTTP the installer refuses it unless you set `HELIX_ALLOW_UNVERIFIED_HTTP=1`; to be safe, download that version's zip from the [releases page](https://github.com/prestonbrown/helixscreen/releases) on your computer and install it with `--local`.
 
 To go back to an older version from the app, switch **Settings > Updates > Update Channel** to a channel whose latest version is older than yours. Install Update then asks **Install Older Version?** before it goes ahead. Anything added in the newer version is removed, and settings the newer version wrote are not converted back.
 

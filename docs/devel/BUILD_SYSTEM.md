@@ -781,6 +781,7 @@ The build system is organized into focused modules:
 | `mk/pi-dual-link.mk` | ~249 | Pi dual-link build (compile once, link DRM + fbdev) |
 | `mk/watchdog.mk` | ~198 | Hardware watchdog support |
 | `mk/splash.mk` | ~183 | Splash screen generation |
+| `mk/verify.mk` | ~62 | `helix-verify`, install.sh's static manifest-signature checker (`make verify`) |
 | `mk/translations.mk` | ~168 | Translation string generation |
 | `mk/format.mk` | ~110 | Code and XML formatting |
 | `mk/bluetooth.mk` | ~86 | Bluetooth support |

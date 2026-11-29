@@ -80,6 +80,8 @@ wget -O - http://dl.helixscreen.org/install.sh | sh
 
 The K1's `wget` can't download over HTTPS, so this address uses plain HTTP. The installer finds the right release on its own.
 
+> **This one-liner trusts your network.** Nothing on the printer can check an installer that arrives over plain HTTP, so anyone able to tamper with the connection could hand the printer a different script. The [easy installer](#with-the-easy-installer) and Option B below fetch the installer over HTTPS on your computer instead; prefer them on a network you don't control. Once HelixScreen is installed, its updates check the release's signature before installing anything, plain HTTP included.
+
 ### Option B: Two-step install (no internet on the printer)
 
 On your computer, open the [latest release page](https://github.com/prestonbrown/helixscreen/releases/latest) and download `helixscreen-k1.zip` and `install.sh` from its Assets. Then copy both to the printer and run the installer:

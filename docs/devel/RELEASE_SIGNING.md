@@ -45,9 +45,12 @@ two steps (§ "Setting it up", step 5).
 | `include/system/release_signature.h` | `kReleasePublicKey` and `kDevPublicKey`, the keys compiled into the app; tests pin each equal to its `.pub` once that holds a key |
 | `src/update/release_signature.cpp` | The app's minisign verifier (Monocypher's BLAKE2b and Ed25519) and `verify_channel_manifest()`, the per-channel key and trusted-comment rule |
 | `lib/monocypher/` | Monocypher 4.0.2, vendored unmodified (CC0 / BSD-2) |
+| `src/update/helix_verify.cpp`, `src/helix_verify_main.cpp`, `mk/verify.mk` | `helix-verify`, the same verifier behind a stdio command line, built static per platform for `install.sh` (`make [PLATFORM_TARGET=<p>] verify`) |
+| `scripts/lib/installer/signature.sh` | `install.sh`'s check: fetches the signature, finds a verifier matching its pin, runs it, applies the verdict |
+| `scripts/helix-verify-pins.sh` | The `<platform> <sha256>` pin table, from the built verifiers; `bundle-installer.sh` writes it into `install.sh` (`HELIX_VERIFY_PINS`) |
 | `scripts/release-channel.sh` | Resolves a release's channels and its signing key (`signing=main\|dev`) |
 | `scripts/sign-release-manifest.sh` | Signs and checks each channel manifest in CI; `--key dev` signs only the dev channel's manifest |
-| `.github/workflows/release.yml` (`upload-r2`) | Generates, signs, verifies and uploads each manifest, behind `release-signing` or `release-signing-dev` |
+| `.github/workflows/release.yml` (`upload-r2`) | Generates, signs, verifies and uploads each manifest, behind `release-signing` or `release-signing-dev`. Its `build-verify` job builds `helix-verify` per platform for the bundles, and `upload-r2` publishes each at `verify/<platform>/<sha256>/helix-verify` |
 | `.github/workflows/recover-r2.yml` | Republishes a tag's R2 upload, signing its regenerated manifests the same way, in the same environment; dispatched from the tag (`--ref vX.Y.Z`), since both environments admit only tags. A dispatch runs the tag's own copy of the workflow, so a tag whose recover-r2 predates signing would republish an unsigned manifest beside the old signature. If that tag's own `release.yml` already signs (v1.1.0-rc.3 and later on 1.1), re-run its Release `upload-r2` job instead. A tag whose `release.yml` predates signing too (v1.0.9 and earlier, 1.1 betas before rc.3) can't be republished signed by any workflow: recover by cutting a new tag |
 | helix-installer `crates/core/src/keys.rs` (`RELEASE_PUBKEY`) | The release key compiled into the easy installer. It reads the dev channel too (an installed prerelease, a pinned channel), so it needs the dev key, trusted on dev only, before alphas sign with it |
 
@@ -64,7 +67,7 @@ The dev key is equally permanent once compiled in; its secret half reaches CI on
 | Release workflow | A signature that does not verify, prehashed, against the chosen key's `.pub`; a missing secret; a placeholder `.pub`; the dev key on any manifest but dev's | `scripts/sign-release-manifest.sh` |
 | Easy installer | A release list with no signature, a wrong-key, legacy or failing one, before any hash in it is used for `helix_install` or the K-Touch zip | `fetch_signed_release_list()` in helix-installer's release step |
 | HelixScreen's update checker | The same, before the manifest is parsed, plus the dev key on stable or beta and a trusted comment naming another channel; a release that did not come from a verified manifest is never downloaded | `src/update/update_checker.cpp#fetch_verified_manifest`, `#start_download` |
-| `install.sh` | Nothing (out of scope) | see below |
+| `install.sh` | A manifest whose signature is present and does not verify (bad, wrong key, wrong channel, legacy, malformed), before any hash in it is used; no other channel is tried. A missing signature, or one it cannot check, only warns | `scripts/lib/installer/signature.sh` with `helix-verify`, see below |
 
 ### The update checker
 
@@ -107,10 +110,78 @@ checker does.
 
 ### `install.sh`
 
-Out of scope. BusyBox printers have no tool that can check Ed25519, and a release-bundled installer
-run by hand checks only GitHub's published digest. The in-app update path is covered because the
-app verifies the manifest before it downloads the archive and hands it to `install.sh --local`.
-Options for later: a tiny static verifier per platform shipped beside `install.sh`.
+`install.sh` runs as root and is itself unsigned, so a check inside it is worth what the route
+the script arrived by is worth. What it buys:
+
+| How the script reached the printer | What the check adds |
+|---|---|
+| The installed copy, `sh <install>/install.sh --update` | **Everything.** The script came out of an archive the app, the easy installer or an earlier verified install checked, and on an HTTP-only printer its manifest and archive travel plain HTTP: the signature is the only thing that authenticates them |
+| A copy fetched over HTTPS on a PC from the GitHub release, then copied over | Real: GitHub and R2 are separate write domains |
+| `curl -sSL https://releases.helixscreen.org/install.sh \| sh` | Little: someone who can write R2 rewrites the script and skips the check. It stops an archive or manifest swapped without the script |
+| `wget -O - http://dl.helixscreen.org/install.sh \| sh` (K1 and AD5M guides) | Nothing: a network attacker serves their own script. The guides keep it as an alternative to the easy installer and the two-step install (download `install.sh` over HTTPS on a computer), and say so |
+| The easy installer (`--local`), the app's updater (`--local --update`) | None needed: they verified the release themselves |
+
+**The chain.** A printer with no minisign gets a small static `helix-verify` built from the
+app's own verifier (`release_signature::verify_channel_manifest()`, so the channel-key rule
+and the trusted comment are the app's), and `install.sh` carries the SHA-256 of each release
+platform's binary:
+
+```
+install.sh (trusted by how it arrived)
+  -> pinned SHA-256 of helix-verify for this platform     (sha256sum, openssl or python)
+  -> helix-verify, with the release and dev keys compiled in  (any transport: the pin decides)
+  -> manifest.json + manifest.json.minisig for the channel   (any transport: the signature decides)
+  -> sha256 of the archive                                   (_verify_archive_hash)
+```
+
+`_fetch_channel_manifest()` (`scripts/lib/installer/release.sh`) checks every manifest it
+fetches before anything reads a hash from it. `signature.sh` fetches `manifest.json.minisig`
+over the transport the manifest came by, then looks for a verifier matching the pin: the
+install's own `bin/helix-verify` (every release zip carries one), then
+`verify/<platform>/<sha256>/helix-verify` from R2 over HTTPS, then the same path from the
+plain-HTTP mirror. Whatever it finds is copied into `TMP_DIR` and hashed there, and a copy
+that fails the pin is deleted unrun. Boards sharing a release build share its pin (`k1` and
+`ad5x` use `mips`, `ad5m` and `cc1` use `armv7`).
+
+| Verdict | What install.sh does |
+|---|---|
+| **verified** | Uses the manifest's hashes and says "Release signature verified". A hash from the plain-HTTP mirror is then authenticated, not integrity-only |
+| **refused**: a signature is present and does not verify (bad, wrong key, wrong channel, legacy, malformed) | Stops with an error before downloading anything, and tries no other channel, mirror or GitHub. A refusal is final, as in the app |
+| **missing**: the channel serves no `.minisig` | Warns and goes on, on HTTPS and HTTP alike |
+| **unverifiable**: no pin for this platform (a bundle made without pins), no hash tool, no verifier matching the pin, or one that will not run (exit other than 0 or 1, e.g. a `noexec` `TMP_DIR`) | Warns and goes on; a plain-HTTP hash stays integrity-only, as before signing |
+
+Only a present, wrong signature refuses. Absence and inability warn (Preston, 2026-11-29):
+refusing them would strand a printer whose channel is not yet signed, or whose temp
+directory cannot execute, with no override worth having. Tightening either is a later choice.
+
+`HELIX_RELEASE_PUBKEY=<base64 key line>` makes the verifier trust that key instead of the
+compiled-in ones (`helix-verify --key`), for a test server and the end-to-end tests, as
+`release_pubkey` does for the app.
+
+**Out of scope.** `install.sh --version vX.Y.Z` of a release no channel manifest describes
+gets no signed hash: the manifests describe only each channel's newest release, so such an
+install is checked against nothing (and over plain HTTP refused without
+`HELIX_ALLOW_UNVERIFIED_HTTP=1`, as before). The user guide says so.
+
+**The pins and the binaries.** The release workflow's `build-verify` job builds
+`helix-verify` for every release platform in its toolchain image. `validate-shell` and each
+`build-platforms` package bundle `install.sh` with the pins of those binaries
+(`scripts/helix-verify-pins.sh`, `HELIX_VERIFY_PINS`), so every copy of the script is
+byte-identical, and each package ships its platform's binary as `bin/helix-verify`.
+`upload-r2` puts each binary at `verify/<platform>/<sha256>/helix-verify` before the archives,
+manifests and `install.sh`. The path is content-addressed and nothing prunes `verify/`, so an
+installed `install.sh` keeps finding the verifier it was bundled with. Pins are made by CI at
+release time; a local `make installer` pins nothing and checks no signature.
+
+Stripped sizes (2026-11-29): mips 189 KB, armv7 385 KB and k2 145 KB (fully static), pi 34 KB
+(dynamic glibc); a host x86_64 build is 45 KB.
+
+**The installer's own hash.** Each channel manifest names the release's `install.sh`
+(`"installer": {url, sha256, size}`, `generate-manifest.sh --installer`), at its per-version
+URL `releases/v<version>/install.sh`, so the script's hash is covered by the channel
+signature. The easy installer can take the script's hash from the verified release list
+instead of GitHub's asset digest (a helix-installer change, once a signed release carries
+the field).
 
 ## Setting it up (Preston, once)
 
@@ -292,6 +363,9 @@ Tests use throwaway keys only (`tests/fixtures/release_signing/README.md`), neve
 | `tests/unit/test_update_checker_signature.cpp` (`[update_checker][signature]`) | Unsigned, badly signed and other-channel manifests refused, a good one parsed as verified, GitHub releases never installable, and a full check against a loopback server |
 | `tests/shell/test_release_manifest_signing.bats` | The release and recovery workflows' signing step, upload order, secret gating, and the environment and key for each run mode and signing key; the script's dev-key rules |
 | `tests/shell/test_release_channel.bats` | Which releases resolve to the dev key |
+| `tests/unit/test_helix_verify.cpp` (`[helix_verify]`) | helix-verify's exit status: good signature, one changed byte, another key, malformed, legacy and other-channel signatures, compiled-in keys, usage errors and unreadable files |
+| `tests/shell/test_installer_signature.bats` | install.sh's verdicts with a stub verifier pinned by hash, and three end-to-end cases with helix-verify compiled from source against the signing fixtures |
+| `tests/shell/test_release_manifest_signing.bats` (helix-verify cases) | `build-verify` precedes both bundling jobs, which bundle its pins; `upload-r2` puts `verify/` up before the archives, manifests and `install.sh`, and the manifests list `install.sh` |
 
 Signing a test manifest by hand:
 
