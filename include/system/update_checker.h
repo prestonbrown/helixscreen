@@ -593,11 +593,21 @@ class UpdateChecker {
                                                       const std::string& extract_dir);
 
     /**
-     * @brief Write the self-restart sentinel into the fallback backup dir
+     * @brief The self-restart sentinel's directory for @p install_root
+     *
+     * `.helixscreen` beside the install, where helixscreen-update.service and
+     * the launcher's rollback look (`<install parent>/.helixscreen`) and which
+     * the service unit's ReadWritePaths= keeps writable. Without a resolved
+     * install root it is backup_fallback_dir().
+     */
+    static std::string self_restart_sentinel_dir(const std::string& install_root);
+
+    /**
+     * @brief Write the self-restart sentinel into self_restart_sentinel_dir()
      *
      * Tells helixscreen-update.service that the app is handling its own restart.
      * Creates the dir first: a box updated only through Moonraker may never have
-     * had ~/.helixscreen created. Exposed as public static for unit testing.
+     * had it created. Exposed as public static for unit testing.
      * @param installer_pid install.sh's pid while it runs, so the sentinel
      *        outlives a reconnect or restart meanwhile; 0 when none runs.
      * @return true when the sentinel was written
