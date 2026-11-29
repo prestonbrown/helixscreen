@@ -89,6 +89,10 @@ theme_apply_current_palette_to_tree()    ← re-colors widgets with baked XML in
 theme_manager_notify_change()            ← bumps the theme-changed subject (generation counter)
 ```
 
+### The Palette in Moonraker
+
+`ThemePalettePublisher` (`include/theme_palette_publisher.h`) writes the palette on screen to Moonraker's database, namespace `helixscreen`, key `theme`, for companion displays such as helix-knomi: `{"version": 1, "mode": "dark"|"light"}` plus `primary`, `secondary`, `success`, `warning`, `danger`, `info`, `screen_bg` and `text` as uppercase `#RRGGBB`. It writes once per connection and again on each theme-changed notification that changes the record, and leaves a stored record that already matches alone. Moonraker sends no notification for a database change, so readers poll the entry.
+
 ### Authored Inline Colors
 
 helix-xml records every inline `style_*` color an XML author writes, per object, property

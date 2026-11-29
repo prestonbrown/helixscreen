@@ -85,6 +85,7 @@
 #include "spoolman_manager.h"
 #include "standard_macros.h"
 #include "standing_print_options_controller.h"
+#include "theme_palette_publisher.h"
 #if HELIX_HAS_CAMERA
 #include "camera_frame.h"
 #endif
@@ -516,6 +517,10 @@ void SubjectInitializer::init_observers(helix::IMoonrakerAPI* api) {
     // Standing print options: kept in Moonraker for the plugin's print hooks,
     // and sent by this screen at a foreign job start when the plugin cannot.
     m_standing_print_options = std::make_unique<helix::StandingPrintOptionsController>(api);
+
+    // The theme palette in Moonraker, for a companion display matching this screen.
+    m_theme_palette_publisher = std::make_unique<helix::ThemePalettePublisher>(api);
+    m_theme_palette_publisher->start();
 
     // Filament accounting: the spool map the plugin switches the active spool
     // from, and this screen's switch at a tool change when the plugin cannot.
