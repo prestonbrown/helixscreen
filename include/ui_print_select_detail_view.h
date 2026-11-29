@@ -879,10 +879,10 @@ class PrintSelectDetailView : public OverlayBase {
     helix::Subject detail_options_more_below_{};
     // 0 = mapping/swatch chips not authoritative yet (XML shows skeletons),
     // 1 = authoritative chip state rendered: is_preflight_ready(), the tools
-    // question the print-start gate waits on, AND palette_settled_. Flips 0→1 at show()
-    // on a tools-used cache hit, else when the headless scan or the viewer
-    // parse completes; back to 0 in on_deactivate(). Published ONLY via
-    // publish_mapping_ready().
+    // question the print-start gate waits on, AND palette_settled_. 1 at show()
+    // when the palette is already known, else when the tools scan, the viewer
+    // parse or the footer read settles its question; back to 0 in
+    // on_deactivate(). Published ONLY via publish_mapping_ready().
     helix::Subject detail_mapping_ready_{};
     /// The file's objects with the pending picks as its excluded set. Private
     /// to this view: init_subjects(false) keeps it off the XML registry.

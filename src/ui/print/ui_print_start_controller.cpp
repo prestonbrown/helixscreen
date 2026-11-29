@@ -953,8 +953,8 @@ void PrintStartController::start_reprint(const std::string& filename, const std:
     AmsBackend* backend = AmsState::instance().get_backend();
     if (backend && backend->requires_preprint_send()) {
         auto preprint = [this, routing, start, on_error](const std::set<int>& tools_used) {
-            // Read again here: the backend may have been replaced since the
-            // outer read.
+            // Read again here, defensively: nothing runs between the outer
+            // read and this call, so the answer is the same.
             AmsBackend* backend = AmsState::instance().get_backend();
             if (!backend || !backend->requires_preprint_send()) {
                 start();

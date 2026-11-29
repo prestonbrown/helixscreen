@@ -1221,7 +1221,7 @@ void PrintSelectDetailView::on_ui_destroyed() {
     }
 
     // Note: prep_manager_ is NOT reset — it holds no widget references and
-    // retains its callbacks (scan_complete, macro_analysis), which
+    // retains its callbacks (the scan answer and the macro analysis), which
     // set_analysis_dependencies() sets. It will be re-wired with dependencies
     // in show() -> set_dependencies().
 }

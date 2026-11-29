@@ -708,8 +708,9 @@ void HistoryDashboardPanel::update_filament_chart(const std::vector<PrintHistory
             hash = hash * 31 + static_cast<uint32_t>(uc);
         }
 
-        // Rotate hue by hash-based offset (evenly distributed around color wheel)
-        // Use golden ratio angle (137.5 deg, as the whole number 137 here) for good distribution
+        // Rotate hue by a hash-based offset around the color wheel. 137 is the
+        // golden angle in degrees rounded down (137.5) and shares no factor with
+        // 360, so hash * 137 spreads distinct hashes over all 360 hues.
         uint16_t hue_offset = static_cast<uint16_t>((hash * 137) % 360);
         uint16_t new_hue = (primary_hsv.h + hue_offset) % 360;
 

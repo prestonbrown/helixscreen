@@ -772,7 +772,7 @@ void PrintSelectPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
     }
 
     // With an API, ask for the listing now (refresh_files() itself waits for
-    // the first activation); without one, set_api() asks later.
+    // the first activation); without one the listing loads from on_activate().
     if (api_) {
         refresh_files();
     } else {

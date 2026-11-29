@@ -911,8 +911,9 @@ void PrintStatusPanel::init_subjects() {
     recompute_paused_overlay_visibility();
 
     // Sync initial state from PrinterState (in case app opens while print in progress).
-    // The constructor's observers fire once on attach, deferred; a fire that lands
-    // before init_subjects() updates nothing past the handlers' subjects_initialized_ guard.
+    // The constructor's progress, layer and state observers fire once on attach,
+    // deferred; a fire that lands before init_subjects() updates nothing past the
+    // handlers' subjects_initialized_ guard.
     int initial_progress =
         lv_subject_get_int(printer_state_.print_state().get_print_progress_subject());
     int initial_layer =

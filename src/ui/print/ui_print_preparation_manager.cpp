@@ -1105,9 +1105,10 @@ void PrintPreparationManager::start_print(const std::string& filename,
     // No double-tap guard here: the flag is published by PrinterPrintState from
     // the preparing job, and the caller arms that job immediately before calling
     // us, so a check here would only see the job it was just handed and reject
-    // every print. The guard belongs at the arming site: PrintStartController runs
-    // can_start_new_print() (refuse_while_printer_busy()) in initiate() and again
-    // before a reprint starts, each time ahead of begin_preparing().
+    // every print. The guard belongs at the arming site. Each of
+    // PrintStartController's two entry paths runs can_start_new_print()
+    // (refuse_while_printer_busy()) ahead of begin_preparing(): initiate() for a
+    // normal start, and the file-facts callback of a reprint.
 
     // The in-progress flag is published by PrinterPrintState from the preparing
     // job itself, so no wrapper clears it on exit.
