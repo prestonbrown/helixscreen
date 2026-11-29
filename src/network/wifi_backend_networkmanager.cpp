@@ -13,6 +13,7 @@
 #if !defined(__APPLE__) && !defined(__ANDROID__)
 // Linux Implementation: NetworkManager fallback via nmcli
 
+#include "core/file_io.h"
 #include "core/text_io.h"
 #include "wifi_5ghz_detection.h"
 #include "wifi_country.h"

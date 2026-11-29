@@ -3,6 +3,7 @@
 
 #include "timelapse_host_mock.h"
 
+#include "core/file_io.h"
 #include "core/text_io.h"
 #include "helix_fs.h"
 

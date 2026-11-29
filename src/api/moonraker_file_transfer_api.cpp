@@ -4,9 +4,9 @@
 #include "moonraker_file_transfer_api.h"
 
 #include "core/error_reporting.h"
+#include "core/file_io.h"
 #include "core/gcode_filename.h"
 #include "core/http_executor.h"
-#include "core/text_io.h"
 #include "http_request_epoch.h"
 #include "hv/hfile.h"
 #include "hv/hurl.h"

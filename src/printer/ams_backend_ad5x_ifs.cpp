@@ -8,6 +8,7 @@
 #include "ams_state.h"
 #include "app_globals.h"
 #include "config.h"
+#include "core/file_io.h"
 #include "core/http_executor.h"
 #include "core/run_after.h"
 #include "core/static_subject_registry.h"

@@ -4,7 +4,7 @@
 
 #include "app_constants.h"
 #include "app_globals.h"
-#include "core/text_io.h"
+#include "core/file_io.h"
 #include "helix_fs.h"
 #include "spdlog/spdlog.h"
 

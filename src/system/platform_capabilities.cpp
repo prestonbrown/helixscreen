@@ -11,6 +11,7 @@
 
 #include "platform_capabilities.h"
 
+#include "core/file_io.h"
 #include "core/text_io.h"
 #include "helix_regex.h"
 
