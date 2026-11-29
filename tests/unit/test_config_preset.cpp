@@ -1145,3 +1145,24 @@ TEST_CASE_METHOD(PresetConfigFixture, "a wizard re-run after clear_preset merges
 
     TearDown();
 }
+
+// A base preset and its firmware variant describe one printer, so either one already
+// merged leaves the other to fill in only.
+TEST_CASE_METHOD(PresetConfigFixture, "a base preset and its variant count as one applied preset",
+                 "[config][preset][1888]") {
+    SetUp();
+    write_preset("fam", {{"preset", "fam"}, {"printer", {{"fans", {{"part", "fan"}}}}}});
+    write_preset("fam_zmod", {{"preset", "fam_zmod"},
+                              {"printer", {{"fans", {{"part", "fan_generic fanM106"}}}}}});
+    printer_data()["fans"]["part"] = "fan_generic mine";
+
+    const char* marked = GENERATE("fam", "fam_zmod");
+    const std::string other = std::string(marked) == "fam" ? "fam_zmod" : "fam";
+    CAPTURE(marked);
+    printer_data()[helix::wizard::kPresetApplied] = marked;
+    config.apply_preset_file(other);
+    CHECK(printer_data()["fans"]["part"] == "fan_generic mine");
+    CHECK(printer_data()[helix::wizard::kPresetApplied] == marked);
+
+    TearDown();
+}

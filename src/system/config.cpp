@@ -1683,6 +1683,12 @@ bool Config::preset_already_applied(const std::string& preset_name) const {
         return true;
     }
 #if !defined(HELIX_SPLASH_ONLY) && !defined(HELIX_WATCHDOG)
+    // A base preset and its firmware variants describe one printer: either one applied
+    // stands for the other.
+    if (PrinterDetector::is_preset_or_variant(preset_name, applied) ||
+        PrinterDetector::is_preset_or_variant(applied, preset_name)) {
+        return true;
+    }
     // The type recorded with the mark, not the current one: a type picked since then
     // is a different printer, and its preset merges whole.
     const std::string prefix = helix::wizard::kPresetAppliedForType;
@@ -1725,7 +1731,9 @@ bool Config::apply_preset_file(const std::string& preset_name) {
         // A mark that matched through the recorded type takes the real name, so a later
         // type change compares against it.
         const std::string marker_path = df() + helix::wizard::kPresetApplied;
-        if (!wizard_done && get<std::string>(marker_path, "") != preset_name) {
+        const std::string type_prefix = helix::wizard::kPresetAppliedForType;
+        if (!wizard_done &&
+            get<std::string>(marker_path, "").compare(0, type_prefix.size(), type_prefix) == 0) {
             set<std::string>(marker_path, preset_name);
             changed = true;
         }
