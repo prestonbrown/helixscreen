@@ -46,6 +46,19 @@ struct DryingPreset {
     DryingPreset() = default;
 };
 
+/// @p temp_c inside [@p min_temp_c, @p max_temp_c]. A bound of 0 is unset and clamps
+/// nothing on its side. A NaN @p temp_c comes back unchanged, since it compares false
+/// against both bounds.
+[[nodiscard]] inline float clamp_dryer_temp(float temp_c, float min_temp_c, float max_temp_c) {
+    if (max_temp_c > 0.0f && temp_c > max_temp_c) {
+        temp_c = max_temp_c;
+    }
+    if (min_temp_c > 0.0f && temp_c < min_temp_c) {
+        temp_c = min_temp_c;
+    }
+    return temp_c;
+}
+
 /// What a running cycle is doing right now. Unknown where the backend does not say,
 /// which is every backend whose firmware reports only on/off.
 enum class DryingPhase : int {
@@ -129,13 +142,7 @@ struct DryerInfo {
     /// clamps nothing on its side. Every surface offering a preset clamps
     /// through here, so the value it shows is the value it sends.
     [[nodiscard]] float clamp_temp(float temp_c) const {
-        if (max_temp_c > 0.0f && temp_c > max_temp_c) {
-            temp_c = max_temp_c;
-        }
-        if (min_temp_c > 0.0f && temp_c < min_temp_c) {
-            temp_c = min_temp_c;
-        }
-        return temp_c;
+        return clamp_dryer_temp(temp_c, min_temp_c, max_temp_c);
     }
 
     /// @p minutes rounded UP to whole duration steps, at least one step and at
