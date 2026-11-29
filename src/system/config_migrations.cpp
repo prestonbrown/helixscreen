@@ -13,6 +13,7 @@
 #include "json_utils.h"
 #include "platform_capabilities.h"
 #include "screensaver_setting.h"
+#include "wizard_config_paths.h"
 
 #if !defined(HELIX_SPLASH_ONLY) && !defined(HELIX_WATCHDOG)
 #include "system/telemetry_manager.h"
@@ -23,7 +24,6 @@
 
 #include <spdlog/spdlog.h>
 
-#include <algorithm>
 #include <iterator>
 #include <optional>
 #include <string>
@@ -1538,6 +1538,39 @@ static void migrate_v34_to_v35(json& config, const std::string& /*config_path*/)
     }
 }
 
+/// A printer whose preset was merged without its wizard completing (one added from the
+/// printer list, or any printer on the K-Touch) records that preset as applied, so
+/// later connects fill in only what it lacks instead of merging the preset over the
+/// user's choices again (prestonbrown/helixscreen#1888). A printer with a detected
+/// type has had its preset merged; nothing is merged here. With no preset name saved,
+/// the saved-type connect path merged the preset the type resolves to, which needs the
+/// printer database, so the mark records the type instead (kPresetAppliedForType).
+static void migrate_v35_to_v36(json& config, const std::string& /*config_path*/) {
+    json* printers = helix::json_util::find_object(config, "printers");
+    if (printers == nullptr) {
+        return;
+    }
+    int marked = 0;
+    for (auto& [printer_id, printer] : printers->items()) {
+        if (!printer.is_object() || printer.contains(helix::wizard::kPresetApplied) ||
+            helix::json_util::read_field<bool>(printer, "wizard_completed").value_or(false)) {
+            continue;
+        }
+        const std::string type =
+            helix::json_util::safe_string(printer, helix::wizard::PRINTER_TYPE);
+        if (type.empty()) {
+            continue;
+        }
+        const std::string preset = helix::json_util::safe_string(printer, "preset");
+        printer[helix::wizard::kPresetApplied] =
+            preset.empty() ? std::string(helix::wizard::kPresetAppliedForType) + type : preset;
+        ++marked;
+    }
+    if (marked > 0) {
+        spdlog::info("[Config] Migration v36: marked {} printer(s) as provisioned", marked);
+    }
+}
+
 /// Migration v36->v37: each printer's hardware/optional, hardware/expected,
 /// hardware/last_snapshot, hardware/seen_fans and hardware/seen_heaters become one
 /// hardware/inventory map (#2184). Optional names read ignored. An expected filament
@@ -1624,7 +1657,8 @@ constexpr struct {
     {25, migrate_v24_to_v25}, {26, migrate_v25_to_v26}, {27, migrate_v26_to_v27},
     {28, migrate_v27_to_v28}, {29, migrate_v28_to_v29}, {30, migrate_v29_to_v30},
     {31, migrate_v30_to_v31}, {32, migrate_v31_to_v32}, {33, migrate_v32_to_v33},
-    {34, migrate_v33_to_v34}, {35, migrate_v34_to_v35}, {37, migrate_v36_to_v37},
+    {34, migrate_v33_to_v34}, {35, migrate_v34_to_v35}, {36, migrate_v35_to_v36},
+    {37, migrate_v36_to_v37},
 };
 
 static_assert(kMigrations[std::size(kMigrations) - 1].to_version == kCurrentConfigVersion,

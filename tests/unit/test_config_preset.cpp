@@ -4,6 +4,7 @@
 #include "../test_helpers/config_test_access.h"
 #include "config.h"
 #include "printer_discovery.h"
+#include "wizard_config_paths.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -732,9 +733,11 @@ TEST_CASE_METHOD(PresetConfigFixture,
     REQUIRE(config.apply_preset_file("quiet_preset") == true);
     CHECK(data()["sounds_enabled"] == false);
 
-    // A separate host plays through its own speaker, never the printer's beeper.
+    // A separate host plays through its own speaker, never the printer's beeper. The
+    // printer here has not had the preset merged yet, as on its first connect.
     data()["sounds_enabled"] = true;
     printer_data()["moonraker_host"] = kRemoteTestHost;
+    printer_data().erase(helix::wizard::kPresetApplied);
     REQUIRE(config.apply_preset_file("quiet_preset") == true);
     CHECK(data()["sounds_enabled"] == true);
 
@@ -1027,6 +1030,74 @@ TEST_CASE_METHOD(PresetConfigFixture,
         REQUIRE(printer_data()["fans"].value("aux", "") == "fan_generic chamber_fan");
         CHECK_FALSE(printer_data().contains("capability_overrides"));
     }
+
+    TearDown();
+}
+
+// A printer whose wizard has not completed can still be given another preset (the
+// wizard's type step, picked again): only the preset already merged is held back.
+TEST_CASE_METHOD(PresetConfigFixture,
+                 "a printer not yet provisioned takes a different preset whole",
+                 "[config][preset][1888]") {
+    SetUp();
+    write_preset("first", {{"preset", "first"}, {"printer", {{"fans", {{"part", "fan"}}}}}});
+    write_preset("second",
+                 {{"preset", "second"}, {"printer", {{"fans", {{"part", "fan_generic part"}}}}}});
+
+    REQUIRE(config.apply_preset_file("first"));
+    REQUIRE(printer_data()["fans"]["part"] == "fan");
+    REQUIRE(config.apply_preset_file("second"));
+    CHECK(printer_data()["fans"]["part"] == "fan_generic part");
+
+    // The same preset again only fills in what the printer lacks.
+    printer_data()["fans"]["part"] = "fan_generic mine";
+    CHECK_FALSE(config.apply_preset_file("second"));
+    CHECK(printer_data()["fans"]["part"] == "fan_generic mine");
+
+    TearDown();
+}
+
+// A wizard re-run blanks the preset's roles and clears the preset marker; picking the
+// same printer again has to bring the roles back.
+TEST_CASE_METHOD(PresetConfigFixture, "a wizard re-run after clear_preset merges the preset again",
+                 "[config][preset][1888]") {
+    SetUp();
+    write_preset("again", {{"preset", "again"}, {"printer", {{"fans", {{"part", "fan"}}}}}});
+    REQUIRE(config.apply_preset_file("again"));
+    config.set_preset("again");
+
+    printer_data()["fans"]["part"] = "";
+    config.clear_preset();
+    REQUIRE(config.apply_preset_file("again"));
+    CHECK(printer_data()["fans"]["part"] == "fan");
+
+    TearDown();
+}
+
+// Moving between stock firmware and its _zmod variant is a different printer to the
+// preset: the newly picked one merges whole once and becomes the applied preset.
+TEST_CASE_METHOD(PresetConfigFixture, "a firmware switch merges the other variant once",
+                 "[config][preset][1888]") {
+    SetUp();
+    write_preset("fam", {{"preset", "fam"}, {"printer", {{"fans", {{"part", "fan"}}}}}});
+    write_preset("fam_zmod", {{"preset", "fam_zmod"},
+                              {"printer", {{"fans", {{"part", "fan_generic fanM106"}}}}}});
+
+    const char* from = GENERATE("fam", "fam_zmod");
+    const std::string to = std::string(from) == "fam" ? "fam_zmod" : "fam";
+    const std::string to_part = to == "fam" ? "fan" : "fan_generic fanM106";
+    CAPTURE(from);
+    printer_data()[helix::wizard::kPresetApplied] = from;
+    printer_data()["fans"]["part"] = "fan_generic mine";
+
+    CHECK(config.apply_preset_file(to));
+    CHECK(printer_data()["fans"]["part"] == to_part);
+    CHECK(printer_data()[helix::wizard::kPresetApplied] == to);
+
+    // Once merged, the same pick only fills in.
+    printer_data()["fans"]["part"] = "fan_generic mine";
+    CHECK_FALSE(config.apply_preset_file(to));
+    CHECK(printer_data()["fans"]["part"] == "fan_generic mine");
 
     TearDown();
 }
