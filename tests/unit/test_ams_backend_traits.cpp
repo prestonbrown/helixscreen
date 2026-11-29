@@ -64,9 +64,6 @@ TEST_CASE("Mock personas answer their real backend's traits",
     SECTION("Tool changer") {
         check_persona<AmsBackendToolChanger>(&AmsBackendMock::set_tool_changer_mode);
     }
-    SECTION("AD5X IFS") {
-        check_persona<AmsBackendAd5xIfs>(&AmsBackendMock::set_ifs_mode);
-    }
     SECTION("Snapmaker U1") {
         check_persona<AmsBackendSnapmaker>(&AmsBackendMock::set_snapmaker_mode);
     }

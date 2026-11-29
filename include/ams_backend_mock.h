@@ -355,11 +355,6 @@ class AmsBackendMock : public AmsBackend,
     /// Emulate a backend built to remap through a firmware object it has not
     /// discovered yet: AD5X IFS before `_IFS_VARS`. Declared route, unusable.
     /// Reached in a mock run with HELIX_MOCK_REMAP_READY=0.
-    ///
-    /// Note that ifs_mode_ does NOT set this — the mock AD5X declares itself
-    /// ready, where the real AmsBackendAd5xIfs answers has_ifs_vars_. That is
-    /// deliberate (a mock that starts unusable makes a poor demo) and it is why
-    /// the knob exists: the pre-discovery shape has to be asked for.
     void set_remap_ready(bool ready);
 
     /// Emulates the U1's firmware-native pre-print config in Snapmaker mode, ""
@@ -729,11 +724,6 @@ class AmsBackendMock : public AmsBackend,
      * @param enabled true to enable ViViD mixed mode
      */
     void set_vivid_mixed_mode(bool enabled);
-
-    /**
-     * @brief Set AD5X IFS mode (4 slots, LINEAR, bypass + tool mapping)
-     */
-    void set_ifs_mode(bool enabled);
 
     /**
      * @brief Set HTLF + Toolchanger mixed topology mode
@@ -1137,7 +1127,6 @@ class AmsBackendMock : public AmsBackend,
     bool multi_unit_mode_ = false;       ///< Simulate multi-unit AFC (2x Box Turtle)
     bool mixed_topology_mode_ = false;   ///< Simulate mixed topology (BT + 2x OpenAMS)
     bool vivid_mixed_mode_ = false;      ///< Simulate 2x BoxTurtle + 1x ViViD
-    bool ifs_mode_ = false;              ///< Simulate AD5X IFS (4 slots, LINEAR)
     bool htlf_toolchanger_mode_ = false; ///< Simulate HTLF + Toolchanger mixed topology
     bool torture_mode_ = false;          ///< A table-driven AFC rig profile (torture, stealth)
     bool snapmaker_mode_ = false; ///< Simulate Snapmaker U1 (4 slots, PARALLEL, non-editable)
