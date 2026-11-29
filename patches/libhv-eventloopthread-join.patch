@@ -1,15 +1,16 @@
 diff --git a/evpp/EventLoopThread.h b/evpp/EventLoopThread.h
 --- a/evpp/EventLoopThread.h
 +++ b/evpp/EventLoopThread.h
-@@ -1,6 +1,7 @@
+@@ -1,6 +1,8 @@
  #ifndef HV_EVENT_LOOP_THREAD_HPP_
  #define HV_EVENT_LOOP_THREAD_HPP_
  
 +#include <atomic>
++#include <mutex>
  #include <thread>
  
  #include "hlog.h"
-@@ -58,22 +59,32 @@
+@@ -58,22 +60,35 @@
  
      // @param wait_thread_started: if ture this method will block until loop_thread stopped.
      // stop thread-safe
@@ -46,10 +47,13 @@ diff --git a/evpp/EventLoopThread.h b/evpp/EventLoopThread.h
 +        if (self == loop_thread_id_.load(std::memory_order_relaxed)) {
 +            return;
 +        }
++        // PATCH NOTE(helixscreen): two threads that both ask to wait take turns
++        // here. A std::thread joins once, so the second finds thread_ cleared.
++        std::lock_guard<std::mutex> lock(join_mutex_);
          if (thread_ && thread_->joinable()) {
              thread_->join();
              thread_ = NULL;
-@@ -82,6 +93,8 @@
+@@ -82,6 +97,8 @@
  
  private:
      void loop_thread(const Functor& pre, const Functor& post) {
@@ -58,15 +62,16 @@ diff --git a/evpp/EventLoopThread.h b/evpp/EventLoopThread.h
          hlogi("EventLoopThread started, tid=%ld", hv_gettid());
          setStatus(kStarted);
  
-@@ -107,6 +120,11 @@
+@@ -107,6 +124,12 @@
  private:
      EventLoopPtr                 loop_;
      std::shared_ptr<std::thread> thread_;
 +    // PATCH NOTE(helixscreen): the loop thread's own id, written by that thread
 +    // before anything else it does. Another thread that reads it only ever
-+    // learns that it is not the loop thread. Last member, so no other offset
-+    // moves.
++    // learns that it is not the loop thread. join_mutex_ guards thread_ inside
++    // join(). Last members, so no other offset moves.
 +    std::atomic<std::thread::id> loop_thread_id_{std::thread::id()};
++    std::mutex join_mutex_;
  };
  
  typedef std::shared_ptr<EventLoopThread> EventLoopThreadPtr;

@@ -390,3 +390,43 @@ TEST_CASE("EventLoopThread: stop(true) waits even when the stop was already aske
 
     CHECK(callback_done.load());
 }
+
+TEST_CASE("EventLoopThread: two threads that both ask to wait both come back",
+          "[libhv][event_loop_stop][eventloop][threading]") {
+    // A std::thread joins once. Both ask while the loop thread is still inside
+    // its callback, so both find a thread to wait for.
+    std::atomic<bool> in_callback{false};
+    auto thread = std::make_unique<hv::EventLoopThread>();
+    thread->start(true, [&]() -> int {
+        thread->loop()->setTimeout(1, [&](hv::TimerID) {
+            in_callback = true;
+            std::this_thread::sleep_for(std::chrono::milliseconds(400));
+        });
+        return 0;
+    });
+    REQUIRE(soon([&] { return in_callback.load(); }));
+
+    std::atomic<int> ready{0};
+    std::atomic<bool> go{false};
+    std::atomic<int> returned{0};
+    std::vector<std::thread> waiters;
+    for (int i = 0; i < 2; ++i) {
+        waiters.emplace_back([&]() {
+            ready.fetch_add(1);
+            while (!go.load()) {
+                std::this_thread::yield();
+            }
+            thread->stop(true);
+            returned.fetch_add(1);
+        });
+    }
+    while (ready.load() < 2) {
+        std::this_thread::yield();
+    }
+    go = true;
+    for (auto& waiter : waiters) {
+        waiter.join();
+    }
+
+    CHECK(returned.load() == 2);
+}
