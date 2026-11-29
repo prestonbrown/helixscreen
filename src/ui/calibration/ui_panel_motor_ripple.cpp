@@ -81,6 +81,7 @@ MotorRipplePanel& get_motor_ripple_panel() {
 MotorRipplePanel::MotorRipplePanel() = default;
 
 MotorRipplePanel::~MotorRipplePanel() {
+    destroy_chart();
     holds_.release();
     runner_.reset();
     deinit_subjects_base(subjects_);
