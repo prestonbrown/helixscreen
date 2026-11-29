@@ -2033,8 +2033,8 @@ void PrintStartCollector::handle_status_signals(const json& status) {
     // seen per field is the live one.
     const auto note_heater = [&status](const char* name, std::atomic<int>& temp,
                                        std::atomic<int>& target, std::atomic<bool>& target_seen) {
-        const auto heater = status.find(name);
-        if (heater == status.end() || !heater->is_object()) {
+        const auto* heater = json_util::find_object(status, name);
+        if (!heater) {
             return;
         }
         const auto t = heater->find("temperature");

@@ -59,8 +59,7 @@ bool phase_is_live(Runner::Phase phase) {
 /// when it already is one.
 const nlohmann::json* status_map(const nlohmann::json& response) {
     const nlohmann::json* status = &response;
-    if (const auto result = response.find("result");
-        result != response.end() && result->is_object()) {
+    if (const auto* result = helix::json_util::find_object(response, "result")) {
         status = &*result;
     }
     if (auto* inner = helix::json_util::find_object(*status, "status")) {

@@ -715,8 +715,7 @@ AmsSystemInfo AmsBackendCfs::parse_flat_box_status(const nlohmann::json& box_jso
         }
     } else {
         int environment_address = boxes.empty() ? -1 : boxes.begin()->first;
-        if (auto path_it = box_json.find("load_path");
-            path_it != box_json.end() && path_it->is_object()) {
+        if (const auto* path_it = helix::json_util::find_object(box_json, "load_path")) {
             const int box_addr = helix::json_util::safe_int(*path_it, "box_addr", 0);
             if (boxes.count(box_addr - 1) != 0) {
                 environment_address = box_addr - 1;

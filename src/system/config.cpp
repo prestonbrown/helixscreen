@@ -729,8 +729,7 @@ std::string Config::resolve_path(const std::string& config_path) {
 /// another host still reaches it, and /update/channel, so an install the
 /// installer put on beta does not fall back to stable.
 static void carry_across_migration_floor(const json& old_doc, json& fresh) {
-    if (const auto update = old_doc.find("update");
-        update != old_doc.end() && update->is_object()) {
+    if (const auto* update = helix::json_util::find_object(old_doc, "update")) {
         const auto channel = update->find("channel");
         if (channel != update->end() && channel->is_number_integer()) {
             fresh["update"]["channel"] = *channel;
@@ -738,14 +737,12 @@ static void carry_across_migration_floor(const json& old_doc, json& fresh) {
     }
 
     const json* printer = nullptr;
-    if (const auto printers = old_doc.find("printers");
-        printers != old_doc.end() && printers->is_object()) {
+    if (const auto* printers = helix::json_util::find_object(old_doc, "printers")) {
         const auto it = printers->find(find_active_printer_key(old_doc));
         if (it != printers->end()) {
             printer = &*it;
         }
-    } else if (const auto single = old_doc.find("printer");
-               single != old_doc.end() && single->is_object()) {
+    } else if (const auto* single = helix::json_util::find_object(old_doc, "printer")) {
         printer = &*single;
     }
     if (printer == nullptr) {
