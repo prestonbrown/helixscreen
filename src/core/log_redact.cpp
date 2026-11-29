@@ -789,20 +789,33 @@ std::string names_in_text(std::string_view text, std::string_view known_name) {
     if (known_name.empty()) {
         return shaped;
     }
+    // The name counts only where it stands alone: inside a longer word ("a" in
+    // "password") it is that word's text, and next to a '#' it is part of a
+    // net# token the shape pass wrote.
+    const auto separates = [](char c) { return !is_word_char(c) && c != '#'; };
     const std::string token = ssid(known_name);
     std::string out;
     out.reserve(shaped.size());
     size_t i = 0;
-    while (i < shaped.size()) {
-        const size_t hit = shaped.find(known_name, i);
+    size_t from = 0;
+    while (true) {
+        const size_t hit = shaped.find(known_name, from);
         if (hit == std::string::npos) {
-            out.append(shaped, i, std::string::npos);
             break;
+        }
+        const size_t end = hit + known_name.size();
+        const bool alone = (hit == 0 || separates(shaped[hit - 1])) &&
+                           (end == shaped.size() || separates(shaped[end]));
+        if (!alone) {
+            from = hit + 1;
+            continue;
         }
         out.append(shaped, i, hit - i);
         out.append(token);
-        i = hit + known_name.size();
+        i = end;
+        from = end;
     }
+    out.append(shaped, i, std::string::npos);
     return out;
 }
 

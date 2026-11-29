@@ -564,3 +564,36 @@ TEST_CASE("redact::names_in_text scrubs the network name and keeps the error rea
         CHECK(helix::redact::names_in_text(untouched) == untouched);
     }
 }
+
+// The known-name form feeds toasts the user reads, so it replaces the name only
+// where it stands alone and leaves the words around it whole.
+TEST_CASE("redact::names_in_text with a known name replaces it only where it stands alone",
+          "[redact][privacy][wifi]") {
+    using helix::redact::names_in_text;
+    using helix::redact::ssid;
+    const std::string auth = "Incorrect password or network authentication failed";
+
+    SECTION("a one-letter name") {
+        CHECK(names_in_text(auth, "a") == auth);
+        CHECK(names_in_text("Network 'a' is not in range", "a") ==
+              "Network '" + ssid("a") + "' is not in range");
+    }
+    SECTION("a name that is also part of a word") {
+        CHECK(names_in_text(auth, "on") == auth);
+        CHECK(names_in_text("Network not found: on", "on") == "Network not found: " + ssid("on"));
+    }
+    SECTION("a name with spaces") {
+        CHECK(names_in_text("Network 'Home Net' is not in range", "Home Net") ==
+              "Network '" + ssid("Home Net") + "' is not in range");
+        CHECK(names_in_text("Home Network down", "Home Net") == "Home Network down");
+    }
+    SECTION("a name equal to a word in the message is caught at its boundaries") {
+        const std::string out = names_in_text("Network 'Network' is not in range", "Network");
+        CHECK(out.find("Network") == std::string::npos);
+        CHECK(out.find("is not in range") != std::string::npos);
+    }
+    SECTION("a token the shape pass wrote is not scanned again") {
+        const std::string shaped = names_in_text("ssid=\"net\" failed");
+        CHECK(names_in_text("ssid=\"net\" failed", "net") == shaped);
+    }
+}

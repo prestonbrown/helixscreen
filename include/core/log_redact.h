@@ -152,10 +152,13 @@ std::string ips_in_text(std::string_view text);
 std::string names_in_text(std::string_view text);
 
 /**
- * @brief names_in_text(), and every occurrence of @p known_name too.
+ * @brief names_in_text(), and every occurrence of @p known_name that stands alone.
  *
  * For an error about a network the caller knows the name of: the app's own
  * error text names it in shapes no backend prints ("Network not found: X").
+ * An occurrence counts only between word boundaries, so a name such as "a" or
+ * "on" leaves "password" and "authentication" whole; the text may be shown to
+ * the user.
  */
 std::string names_in_text(std::string_view text, std::string_view known_name);
 
