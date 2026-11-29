@@ -97,7 +97,10 @@ class AmsBackendOpenAms : public AmsSubscriptionBackend, public helix::IDryer {
     /// cancelled. A load started here holds Klipper's G-code queue until it
     /// finishes, so the cancel command could not run until there is nothing
     /// left to cancel; that case is refused as busy.
-    AmsError cancel() override;
+  protected:
+    AmsError do_cancel() override;
+
+  public:
     /// Also forgets the load or unload this backend dispatched, which would
     /// otherwise outrank the manager's report on the next frame, and retires
     /// its generation so the command's late answer reports no outcome.

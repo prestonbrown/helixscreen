@@ -485,9 +485,10 @@ TEST_CASE_METHOD(HelixTestFixture, "OpenAMS cancel", "[ams][openams]") {
         CHECK(backend.commands == std::vector<std::string>{"OAMSM_LOAD_FILAMENT_CANCEL"});
     }
 
-    SECTION("with no load running is refused") {
+    SECTION("with nothing running sends nothing") {
         backend.feed(loaded_manager());
-        CHECK(backend.cancel().result == AmsResult::WRONG_STATE);
+        REQUIRE(backend.get_current_action() == AmsAction::IDLE);
+        CHECK(backend.cancel().success());
         CHECK(backend.commands.empty());
     }
 }

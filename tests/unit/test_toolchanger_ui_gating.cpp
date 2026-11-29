@@ -57,7 +57,9 @@ class AbortingChanger : public ToolChangerHelper {
     explicit AbortingChanger(int tools) : ToolChangerHelper(tools) {}
     std::vector<std::string>* infos = nullptr;
     size_t infos_at_cancel = 99;
-    AmsError cancel() override {
+
+  protected:
+    AmsError do_cancel() override {
         infos_at_cancel = infos ? infos->size() : 0;
         return AmsErrorHelper::success();
     }
@@ -121,6 +123,9 @@ TEST_CASE_METHOD(DeviceOpsFixture, "Device Operations' Abort says Aborting befor
     ui::set_test_notification_info_hook([&infos](const std::string& m) { infos.push_back(m); });
     test::RegisteredBackend<AbortingChanger> tc(4);
     (*tc).infos = &infos;
+    // A swap under way: an idle changer has nothing to cancel.
+    (*tc).feed_status("changing", 0);
+    REQUIRE((*tc).get_current_action() == AmsAction::SELECTING);
     show();
     lv_event_cb_t abort = lv_xml_get_event_cb(nullptr, "on_ams_device_ops_abort");
     REQUIRE(abort != nullptr);

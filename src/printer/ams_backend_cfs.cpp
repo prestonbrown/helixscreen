@@ -2313,7 +2313,7 @@ void AmsBackendCfs::on_klipper_restarted() {
     AmsSubscriptionBackend::on_klipper_restarted();
 }
 
-AmsError AmsBackendCfs::cancel() {
+AmsError AmsBackendCfs::do_cancel() {
     auto err = check_preconditions();
     if (err.result != AmsResult::SUCCESS)
         return err;

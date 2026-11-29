@@ -776,15 +776,30 @@ TEST_CASE("CFS phase verify: a raised fault survives later status frames", "[ams
     CHECK(backend.current_error().has_value());
 }
 
+namespace {
+
+/// A started CFS standing in a phase fault: ERROR, with the gcode history clear.
+template <typename Backend> void raise_phase_fault(Backend& backend) {
+    CfsTestAccess::force_phase_intent(backend, AmsAction::LOADING);
+    CfsTestAccess::set_filament_sensor(backend, true, false);
+    CfsTestAccess::complete_action(backend);
+    REQUIRE(backend.get_system_info().action == AmsAction::ERROR);
+    backend.captured.clear();
+}
+
+} // namespace
+
 TEST_CASE("CFS clear_fault sends nothing, so a Reset mid-print cannot cancel it",
           "[ams][cfs][clear_fault]") {
-    // The same backend state sends CANCEL_PRINT through cancel(), so a
+    // The same faulted state sends CANCEL_PRINT through cancel(), so a
     // clear_fault() that fell back to it would be caught here.
     helix::test::StartedBackend<CfsRemapHelper> canceller;
+    raise_phase_fault(canceller);
     REQUIRE(canceller.cancel().success());
     REQUIRE(canceller.captured == std::vector<std::string>{"CANCEL_PRINT"});
 
     helix::test::StartedBackend<CfsRemapHelper> backend;
+    raise_phase_fault(backend);
     CHECK(backend.clear_fault(0).success());
     CHECK(backend.clear_fault(-1).success());
     CHECK(backend.captured.empty());
@@ -794,6 +809,7 @@ TEST_CASE("CFS cancel counts as a cancel the screen sent, for the print outcome"
           "[ams][cfs][telemetry]") {
     auto& tm = TelemetryManager::instance();
     helix::test::StartedBackend<CfsRemapHelper> backend;
+    raise_phase_fault(backend);
     const auto before = tm.print_cancels_requested();
     REQUIRE(backend.cancel().success());
     CHECK(tm.print_cancels_requested() == before + 1);

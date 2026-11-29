@@ -5471,7 +5471,12 @@ void AmsBackendAfc::on_klipper_restarted() {
     }
 }
 
-AmsError AmsBackendAfc::cancel() {
+bool AmsBackendAfc::runs_unpublished_operation() const {
+    std::lock_guard<std::mutex> lock(eject_queue_mutex_);
+    return eject_in_flight_ || !pending_eject_lanes_.empty();
+}
+
+AmsError AmsBackendAfc::do_cancel() {
     // Drop any queued LANE_UNLOAD requests — the user wants to abort, not chain
     // through a pile of pending ejects after RESET_FAILURE. We deliberately do
     // NOT clear `eject_in_flight_`: the in-flight LANE_UNLOAD's completion

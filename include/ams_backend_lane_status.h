@@ -55,8 +55,11 @@ class AmsBackendLaneStatus : public AmsSubscriptionBackend {
 
     AmsError recover() override;
     AmsError reset() override;
-    AmsError cancel() override;
 
+  protected:
+    AmsError do_cancel() override;
+
+  public:
     /// The producer owns every record; an edit here would be a second writer.
     AmsError apply_user_edit(int slot_index, const SlotInfo& info) override;
     void clear_slot_override(int slot_index) override;

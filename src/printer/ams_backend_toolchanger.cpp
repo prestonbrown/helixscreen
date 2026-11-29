@@ -2991,7 +2991,7 @@ void AmsBackendToolChanger::on_connection_lost() {
     stop_feed_run_unreachable();
 }
 
-AmsError AmsBackendToolChanger::cancel() {
+AmsError AmsBackendToolChanger::do_cancel() {
     if (feed_run_ && feed_cancel_after_swap_) {
         // Already asked: the run ends once the swap settles.
         return AmsErrorHelper::success();

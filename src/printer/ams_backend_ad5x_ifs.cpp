@@ -2853,7 +2853,7 @@ AmsError AmsBackendAd5xIfs::clear_fault(int /*slot_index*/) {
     return execute_gcode("IFS_UNLOCK");
 }
 
-AmsError AmsBackendAd5xIfs::cancel() {
+AmsError AmsBackendAd5xIfs::do_cancel() {
     auto err = check_preconditions();
     if (!err.success())
         return err;

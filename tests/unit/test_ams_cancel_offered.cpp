@@ -7,7 +7,7 @@
  *
  * The sidebar's Cancel and Device Operations' Abort both ask
  * can_cancel_operation(); a backend answering true there with a cancel() that
- * always refuses shows the user a button that only fails.
+ * refuses whenever an operation runs shows the user a button that only fails.
  */
 
 #include "ams_backend_multiace.h"
@@ -21,17 +21,14 @@ using namespace helix;
 TEST_CASE("Backends whose cancel() cannot act offer no Cancel", "[ams][cancel]") {
     SECTION("Snapmaker U1") {
         AmsBackendSnapmaker backend(nullptr, nullptr);
-        REQUIRE(backend.cancel().result == AmsResult::NOT_SUPPORTED);
         CHECK_FALSE(backend.can_cancel_operation());
     }
     SECTION("Multi-ACE, which cancels as the U1 does") {
         AmsBackendMultiAce backend(nullptr, nullptr);
-        REQUIRE(backend.cancel().result == AmsResult::NOT_SUPPORTED);
         CHECK_FALSE(backend.can_cancel_operation());
     }
     SECTION("QIDI Box") {
         AmsBackendQidi backend(nullptr, nullptr);
-        REQUIRE(backend.cancel().result == AmsResult::NOT_SUPPORTED);
         CHECK_FALSE(backend.can_cancel_operation());
     }
 }

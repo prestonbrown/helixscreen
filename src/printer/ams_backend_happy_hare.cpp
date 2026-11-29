@@ -2779,7 +2779,7 @@ AmsError AmsBackendHappyHare::check_all_gates() {
     return execute_gcode("MMU_CHECK_GATE");
 }
 
-AmsError AmsBackendHappyHare::cancel() {
+AmsError AmsBackendHappyHare::do_cancel() {
     {
         std::lock_guard<std::mutex> lock(mutex_);
 

@@ -505,7 +505,12 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         return true;
     }
 
-    AmsError cancel() override;
+  protected:
+    AmsError do_cancel() override;
+    /// A LANE_UNLOAD in flight or queued: the eject queue sets no action.
+    [[nodiscard]] bool runs_unpublished_operation() const override;
+
+  public:
     /// Also drops the optimistic dispatch, whose ack the restart ended, and
     /// retires its generation so a late ack resolves nothing.
     void on_klipper_restarted() override;
@@ -1727,7 +1732,7 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     // (Moonraker fires our success/error callback), we pop the next from the
     // queue and dispatch it.
     // ------------------------------------------------------------------
-    std::mutex eject_queue_mutex_;
+    mutable std::mutex eject_queue_mutex_;
     std::deque<std::string> pending_eject_lanes_;
     bool eject_in_flight_{false};
 
