@@ -859,6 +859,27 @@ TEST_CASE("remap restore: assigning a tool in lane settings updates the pending 
     CHECK(pending_mapping() == std::vector<int>{3, 1});
 }
 
+TEST_CASE("remap restore: a lane settings edit on a backend AmsState does not hold leaves the "
+          "record alone",
+          "[remap-restore][1859]") {
+    LVGLTestFixture fx;
+    ConfigDirGuard config_dir{"remap_lane_settings_other"};
+    ScopedCountingBackend be{{1, 2}};
+    auto second_owned = std::make_unique<CountingAfcBackend>();
+    second_owned->current = {1, 2};
+    CountingAfcBackend* const second = second_owned.get();
+    REQUIRE(AmsState::instance().add_backend(std::move(second_owned)) == 1);
+    Harness h;
+    h.set_klippy(KlippyState::READY);
+    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1});
+
+    // The edit lands on that backend's table; the record is backend 0's.
+    REQUIRE(helix::ui::lane_settings::commit_assigned_tool(*second, 3, 0));
+    REQUIRE(second->calls.size() == 1);
+    CHECK(be.backend->calls.empty());
+    CHECK(pending_mapping() == std::vector<int>{2, 1});
+}
+
 TEST_CASE("remap restore: a hand edit that takes a saved lane releases it",
           "[remap-restore][1859]") {
     LVGLTestFixture fx;
@@ -878,6 +899,27 @@ TEST_CASE("remap restore: a hand edit that takes a saved lane releases it",
     REQUIRE(be.backend->calls.size() == 1); // T2 back on lane 1; nothing takes lane 2
     CHECK(be.backend->calls[0].tool == 2);
     CHECK(be.backend->calls[0].slot == 1);
+}
+
+TEST_CASE("remap restore: a print with only Auto rows keeps the held record",
+          "[remap-restore][1859]") {
+    LVGLTestFixture fx;
+    ConfigDirGuard config_dir{"remap_all_auto"};
+    ScopedCountingBackend be{{1, 2}};
+    Harness h;
+    h.set_klippy(KlippyState::READY);
+    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1});
+
+    helix::ToolMapping auto_row;
+    auto_row.tool_index = 0;
+    auto_row.is_auto = true;
+    helix::ui::PrintSelectDetailView view;
+    h.controller.set_detail_view(&view);
+    view.set_filament_mappings({auto_row});
+    PrintStartControllerTestAccess::apply_remaps(h.controller);
+    CHECK(pending_mapping() == std::vector<int>{2, 1});
+    CHECK(AmsState::instance().pending_tool_map_restore().backend_index == 0);
+    h.controller.set_detail_view(nullptr);
 }
 
 TEST_CASE("remap restore: startup replays only the active printer's record",

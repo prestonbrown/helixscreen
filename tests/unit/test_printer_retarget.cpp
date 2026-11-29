@@ -118,13 +118,13 @@ class RetargetFixture : public LVGLTestFixture {
 
 TEST_CASE_METHOD(RetargetFixture, "Retarget: connects to the active printer as a new printer",
                  "[multi-printer][retarget]") {
-    REQUIRE(helix::AmsState::instance().has_backend());
+    REQUIRE(helix::AmsState::instance().get_backend() != nullptr);
     REQUIRE(shown_name() == "Alpha");
 
     CHECK(helix::retarget_printer_connection());
 
     CHECK(client_->get_last_url() == "ws://10.0.0.2:7126/websocket");
-    CHECK_FALSE(helix::AmsState::instance().has_backend());
+    CHECK_FALSE(helix::AmsState::instance().get_backend() != nullptr);
     CHECK(shown_name() == "Beta");
 }
 

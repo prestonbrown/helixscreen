@@ -110,8 +110,6 @@ using ams_state_detail::assert_main_thread;
 using ams_state_detail::set_int_if_changed;
 using ams_state_detail::slot_error_state;
 
-namespace {} // namespace
-
 AmsState& AmsState::instance() {
     // ~9.5KB singleton: relocate to PSRAM on ESP to reclaim internal DRAM (it's
     // app-state, first touched at runtime, never DMA/ISR). No-op elsewhere.
@@ -318,7 +316,8 @@ int AmsState::add_backend(std::unique_ptr<AmsBackend> backend) {
     }
     const int index = registry_.add(
         std::move(backend), [this](int i, const std::string& event, const std::string& data) {
-            // The printer's filament system is the first backend registered.
+            // The printer's filament system is the first backend registered;
+            // a later one's events are dropped (see add_backend()).
             if (i == 0) {
                 on_backend_event(event, data);
             }
@@ -529,10 +528,6 @@ bool AmsState::active_spool_describes_bypass() const {
 
 AmsBackend* AmsState::get_backend() const {
     return registry_.get(0);
-}
-
-bool AmsState::has_backend() const {
-    return registry_.count() > 0;
 }
 
 bool AmsState::is_available() const {

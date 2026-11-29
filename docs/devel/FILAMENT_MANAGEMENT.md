@@ -323,10 +323,8 @@ Machines that carry two kinds of hardware are modelled inside one backend, never
 ### What that means for AmsState
 
 `AmsState` holds the printer's one backend: `AmsState::init_backend_from_hardware()` creates it
-from the one detected system, `get_backend()` returns it (nullptr with none) and `has_backend()`
-asks whether one is registered. It lives in `AmsBackendRegistry` (`registry_`) as backend 0. Its
-slots publish
-through the flat per-slot subject arrays (`slot_colors_[kMaxSlots]`, `slot_statuses_[]`,
+from the one detected system and `get_backend()` returns it (nullptr with none). It lives in
+`AmsBackendRegistry` (`registry_`) as backend 0. Its slots publish through the flat per-slot subject arrays (`slot_colors_[kMaxSlots]`, `slot_statuses_[]`,
 `slot_fills_[]`, ...) that the XML binds as `ams_slot_<n>_*`. The token'd accessors
 (`get_slot_color_subject(slot, SubjectLifetime&)` and its siblings) return those same subjects
 with `get_subjects_lifetime()`, which dies in `deinit_subjects()`.
@@ -3775,7 +3773,7 @@ bus runs `AmsBackendCfs` for the external spool alone
 and every "a backend exists" rule would show AMS UI for hardware that is not there.
 
 The question is `AmsSystemInfo::presents_filament_system()`; `AmsState::is_available()` asks it
-of the primary backend. Ask it, not `get_backend() != nullptr`, `has_backend()` or
+of the primary backend. Ask it, not `get_backend() != nullptr` or
 `get_type() != AmsType::NONE`, whenever the answer decides what the user sees or is told:
 
 | Surface | What reads it |

@@ -593,10 +593,10 @@ TEST_CASE_METHOD(MultiBackendFixture, "AmsState: clear_backends removes the back
     ams.init_subjects(false);
 
     ams.add_backend(AmsBackend::create_mock(4));
-    REQUIRE(ams.has_backend());
+    REQUIRE(ams.get_backend() != nullptr);
 
     ams.clear_backends();
-    REQUIRE_FALSE(ams.has_backend());
+    REQUIRE_FALSE(ams.get_backend() != nullptr);
     REQUIRE(ams.get_backend() == nullptr);
 
     ams.deinit_subjects();
@@ -643,6 +643,39 @@ TEST_CASE_METHOD(MultiBackendFixture, "AmsState: update_slot refreshes a slot fr
     ams.update_slot(0);
     REQUIRE(lv_subject_get_int(color) == expected);
 
+    ams.deinit_subjects();
+}
+
+TEST_CASE_METHOD(MultiBackendFixture,
+                 "AmsState: a backend registered after the first reaches no subject",
+                 "[ams][multi-backend]") {
+    lv_init_safe();
+    AmsState& ams = AmsState::instance();
+    ams.clear_backends();
+    ams.deinit_subjects();
+    ams.init_subjects(false);
+
+    ams.add_backend(AmsBackend::create_mock(4));
+    auto owned = AmsBackend::create_mock(2);
+    AmsBackend* second = owned.get();
+    REQUIRE(ams.add_backend(std::move(owned)) == 1);
+    ams.sync_from_backend();
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    REQUIRE(lv_subject_get_int(ams.get_slot_count_subject()) == 4);
+
+    // A sync would repaint the color from backend 0 and tick the revision.
+    lv_subject_t* color = ams.get_slot_color_subject(0);
+    lv_subject_set_int(color, 0x123456);
+    const int revision = lv_subject_get_int(ams.get_ams_data_revision_subject());
+
+    REQUIRE(second->start().success()); // raises STATE_CHANGED
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(lv_subject_get_int(color) == 0x123456);
+    CHECK(lv_subject_get_int(ams.get_slot_count_subject()) == 4);
+    CHECK(lv_subject_get_int(ams.get_ams_data_revision_subject()) == revision);
+
+    second->stop();
+    ams.clear_backends();
     ams.deinit_subjects();
 }
 
@@ -698,7 +731,7 @@ TEST_CASE_METHOD(MultiBackendFixture, "AmsState: backend full lifecycle", "[ams]
 
     ams.add_backend(AmsBackend::create_mock(4));
 
-    REQUIRE(ams.has_backend());
+    REQUIRE(ams.get_backend() != nullptr);
     REQUIRE(lv_subject_get_int(ams.get_backend_count_subject()) == 1);
 
     ams.sync_from_backend();
@@ -707,7 +740,7 @@ TEST_CASE_METHOD(MultiBackendFixture, "AmsState: backend full lifecycle", "[ams]
 
     // Deinit cleans everything up
     ams.deinit_subjects();
-    REQUIRE_FALSE(ams.has_backend());
+    REQUIRE_FALSE(ams.get_backend() != nullptr);
     REQUIRE(lv_subject_get_int(ams.get_backend_count_subject()) == 0);
 }
 
@@ -721,13 +754,13 @@ TEST_CASE_METHOD(MultiBackendFixture, "AmsState: deinit then re-init is safe",
     ams.deinit_subjects();
     ams.init_subjects(false);
     ams.add_backend(AmsBackend::create_mock(4));
-    REQUIRE(ams.has_backend());
+    REQUIRE(ams.get_backend() != nullptr);
     ams.deinit_subjects();
 
     // Second cycle
     ams.init_subjects(false);
-    REQUIRE_FALSE(ams.has_backend());
+    REQUIRE_FALSE(ams.get_backend() != nullptr);
     ams.add_backend(AmsBackend::create_mock(2));
-    REQUIRE(ams.has_backend());
+    REQUIRE(ams.get_backend() != nullptr);
     ams.deinit_subjects();
 }

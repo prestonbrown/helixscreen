@@ -60,7 +60,7 @@ class PrinterDiscovery;
  * Thread Safety:
  * Main thread only, checked, except where a method says otherwise. The
  * exceptions answer from state with its own guard: the backend registry
- * (has_backend, primary_type, primary_traits, any_filament_batch_in_flight; get_backend
+ * (primary_type, primary_traits, any_filament_batch_in_flight; get_backend
  * returns a raw pointer and is main-thread only),
  * RunoutGrace (the unload grace and per-slot unload stamps), the action and
  * step-operation atomics, and the setters that marshal themselves to the main
@@ -396,9 +396,6 @@ class AmsState {
      */
     [[nodiscard]] AmsBackend* get_backend() const;
 
-    /// Whether a backend is registered. Safe off the main thread.
-    [[nodiscard]] bool has_backend() const;
-
     /**
      * @brief A number that changes whenever the set of backends does
      *
@@ -473,7 +470,10 @@ class AmsState {
      *
      * Stamps the backend's index (AmsBackend::backend_index()) from the
      * registration order. The first backend registered is the one get_backend()
-     * returns; only its events reach the subjects. set_backend() is the
+     * returns, and AmsState guarantees nothing past it: a later one keeps its
+     * index, its slot sinks and a place in the registry's any-backend queries,
+     * but its events are dropped and no reader asks it. Production registers
+     * one (init_backend_from_hardware(), set_backend()); set_backend() is the
      * clear-then-register form.
      * @param backend Backend instance (ownership transferred)
      * @return The index stamped onto the backend

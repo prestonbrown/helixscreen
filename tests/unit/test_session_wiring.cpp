@@ -231,7 +231,7 @@ TEST_CASE_METHOD(SessionWiringFixture,
 
     // Replayed before the backend existed, the record would be dropped as naming
     // a backend that is gone. Its lanes are unreported yet, so it is held for them.
-    REQUIRE(ams.has_backend());
+    REQUIRE(ams.get_backend() != nullptr);
     CHECK_FALSE(ams.pending_tool_map_restore().empty());
 
     ams.clear_pending_tool_map_restore();
