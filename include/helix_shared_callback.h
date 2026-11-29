@@ -141,14 +141,26 @@ class SharedCallback<R(Args...)> : public callback_detail::SharedCallbackBase {
 
   public:
     SharedCallback() noexcept = default;
-    /// Never converts implicitly into a std::function: an empty one would become a
-    /// non-empty std::function, and calling that aborts. Under libc++ (the macOS
-    /// build) argument passing and copy-initialization are compile errors, so a
-    /// Mac build lists every such site; libstdc++ (Linux, ESP32) prefers
-    /// std::function's own constructor and refuses nothing, and direct-initialization,
-    /// emplace and assignment wrap on both. Hand a std::function a lambda that
-    /// tests this first.
+    /// Never becomes a std::function: an empty one would become a non-empty
+    /// std::function, and calling that aborts. Hand a std::function a lambda that
+    /// tests this first. libstdc++ (Linux, ESP32) heap-allocates a std::function
+    /// target this size with the target's own operator new, so the one below
+    /// refuses each construction, assignment and emplace at compile time. libc++
+    /// (macOS, Android) allocates through std::allocator and never calls it; there
+    /// this deleted conversion makes argument passing and copy-initialization
+    /// ambiguous, and direct-initialization and assignment still compile.
     template <typename S> operator std::function<S>() const = delete;
+
+    /// Refuses std::function's allocation (above). Containers, std::optional and
+    /// std::make_shared construct in place with the global placement new, and
+    /// helix::Callback boxes one with `::new`, so all of those still hold one.
+    static void* operator new(std::size_t size) {
+        static_assert(sizeof(Invoker) == 0,
+                      "a SharedCallback cannot be stored in a std::function: an empty one "
+                      "becomes a non-empty std::function that aborts when called. Pass a "
+                      "lambda that tests the SharedCallback before calling it");
+        return ::operator new(size);
+    }
     SharedCallback(std::nullptr_t) noexcept {}
     SharedCallback(const SharedCallback& other) noexcept = default;
     SharedCallback(SharedCallback&& other) noexcept = default;
