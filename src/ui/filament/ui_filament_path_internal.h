@@ -101,6 +101,8 @@ inline constexpr float kBufferYRatio = 0.46f;
 // renderer and the click hit-test alike.
 inline constexpr float kParallelGlyphBottomRatio = 0.74f;
 inline constexpr float kParallelSensorFraction = 0.75f;
+// MIXED topology: the shared head and the per-lane heads stand on this line.
+inline constexpr float kMixedGlyphBottomRatio = 0.80f;
 
 // Slot-entry click hit-test padding (click handler only; no renderer
 // counterpart — these widen the entry band so taps near the spool grid still

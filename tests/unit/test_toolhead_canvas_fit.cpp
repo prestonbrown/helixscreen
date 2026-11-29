@@ -1,0 +1,177 @@
+// Copyright (C) 2026 356C LLC
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+/**
+ * @file test_toolhead_canvas_fit.cpp
+ * @brief Every toolhead style's drawn bounds lie inside the canvas that draws it, at the head
+ *        scale and canvas shape of every breakpoint (#1873): a short canvas shrinks the head
+ *        instead of drawing it past its edge.
+ */
+
+#include "ui_filament_path_canvas.h"
+#include "ui_toolhead_badge.h"
+
+#include "../lvgl_test_fixture.h"
+#include "lvgl/lvgl.h"
+#include "settings_manager.h"
+#include "src/ui/filament/ui_filament_path_internal.h"
+#include "src/ui/filament/ui_filament_path_plan.h"
+#include "src/ui/filament/ui_system_path_plan.h"
+#include "test_helpers/sample_checks.h"
+
+#include <iterator>
+#include <string>
+
+#include "../catch_amalgamated.hpp"
+
+using namespace helix::ui::fpath;
+using helix::ToolheadStyle;
+using helix::ui::GlyphBounds;
+
+namespace {
+
+/// One canvas width and the head scale (LV_MAX(8, space_md)) of a breakpoint, micro (480x272)
+/// through xxlarge.
+struct Breakpoint {
+    int32_t scale;
+    int32_t width;
+};
+constexpr Breakpoint kBreakpoints[] = {{8, 260},  {8, 340},  {10, 420},
+                                       {12, 520}, {16, 680}, {20, 880}};
+/// Canvas heights from a 480x272 screen's short path to a 1280x720 one's.
+constexpr int32_t kHeights[] = {60, 80, 95, 110, 140, 170, 200, 240, 300, 420, 560};
+constexpr int kLastStyle = helix::kLastToolheadStyle;
+
+struct ScopedStyle {
+    ToolheadStyle previous;
+    explicit ScopedStyle(ToolheadStyle style) {
+        helix::SettingsManager::instance().init_subjects();
+        previous = helix::SettingsManager::instance().get_toolhead_style();
+        helix::SettingsManager::instance().set_toolhead_style(style);
+    }
+    ~ScopedStyle() {
+        helix::SettingsManager::instance().set_toolhead_style(previous);
+    }
+};
+
+/// The rows' bounds against the canvas, spelled out so a failure names the edge.
+std::string describe(const GlyphBounds& g, const lv_area_t& a) {
+    return "glyph [" + std::to_string(g.left) + "," + std::to_string(g.top) + "]-[" +
+           std::to_string(g.right) + "," + std::to_string(g.bottom) + "] canvas [" +
+           std::to_string(a.x1) + "," + std::to_string(a.y1) + "]-[" + std::to_string(a.x2) + "," +
+           std::to_string(a.y2) + "]";
+}
+
+bool lies_inside(const GlyphBounds& g, const lv_area_t& a) {
+    return g.left >= a.x1 && g.right <= a.x2 && g.top >= a.y1 && g.bottom <= a.y2;
+}
+
+/// Only the rows: a per-lane head stands under its own lane, so its column is the lanes'.
+bool rows_inside(const GlyphBounds& g, const lv_area_t& a) {
+    return g.top >= a.y1 && g.bottom <= a.y2;
+}
+
+lv_obj_t* make_canvas(lv_obj_t* parent, int topology, int32_t w, int32_t h) {
+    lv_obj_t* obj = ui_filament_path_canvas_create(parent);
+    lv_obj_set_pos(obj, 10, 20);
+    lv_obj_set_size(obj, w, h);
+    ui_filament_path_canvas_set_topology(obj, topology);
+    ui_filament_path_canvas_set_slot_count(obj, 4);
+    ui_filament_path_canvas_set_slot_width(obj, w / 5);
+    ui_filament_path_canvas_set_slot_overlap(obj, 0);
+    lv_obj_update_layout(parent);
+    return obj;
+}
+
+} // namespace
+
+TEST_CASE("Overview layout keeps every head inside its canvas", "[toolhead_fit][system_path]") {
+    helix::test::SampleChecks samples;
+    helix::ui::syspath::SystemPathData d;
+    for (int s = static_cast<int>(ToolheadStyle::DEFAULT); s <= kLastStyle; ++s) {
+        d.toolhead_style = static_cast<ToolheadStyle>(s);
+        for (const Breakpoint& bp : kBreakpoints) {
+            d.extruder_scale = bp.scale;
+            for (int32_t h : kHeights) {
+                const lv_area_t area = {10, 20, 10 + bp.width - 1, 20 + h - 1};
+                for (int tools : {1, 4}) {
+                    d.total_tools = tools;
+                    const auto L = helix::ui::syspath::compute_sys_layout(d, area);
+                    const int32_t scale = tools > 1 ? L.tool_scale : L.head_scale;
+                    const int32_t cx = tools > 1 ? L.x_off + L.width / 2 : L.center_x;
+                    const GlyphBounds g = helix::ui::toolhead_bounds(
+                        d.toolhead_style,
+                        cx + helix::ui::toolhead_inlet(d.toolhead_style, L.tools_y, scale).dx,
+                        L.tools_y, scale);
+                    SAMPLE_CHECK(samples, lies_inside(g, area),
+                                 "style " + std::to_string(s) + " head scale " +
+                                     std::to_string(bp.scale) + " tools " + std::to_string(tools) +
+                                     " " + describe(g, area));
+                }
+            }
+        }
+    }
+    samples.done((kLastStyle - static_cast<int>(ToolheadStyle::DEFAULT) + 1) *
+                 std::size(kBreakpoints) * std::size(kHeights) * 2);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "Hub path canvas keeps every head inside its canvas",
+                 "[toolhead_fit][filament-path]") {
+    helix::test::SampleChecks samples;
+    for (int s = static_cast<int>(ToolheadStyle::DEFAULT); s <= kLastStyle; ++s) {
+        ScopedStyle style(static_cast<ToolheadStyle>(s));
+        for (int topology : {0, 1}) {
+            for (const Breakpoint& bp : kBreakpoints) {
+                for (int32_t h : kHeights) {
+                    lv_obj_t* obj = make_canvas(test_screen(), topology, bp.width, h);
+                    FilamentPathData* data = get_data(obj);
+                    data->theme.extruder_scale = bp.scale;
+                    const BaseGeometry g = compute_base_geometry(obj, data);
+                    const lv_area_t area = {g.x_off, g.y_off, g.x_off + g.width - 1,
+                                            g.y_off + g.height - 1};
+                    const LinearHubFrame f = compute_linear_hub_frame(*data, g);
+                    const GlyphBounds b = toolhead_glyph_bounds(f.head_x, f.nozzle_y, f.tool_scale);
+                    SAMPLE_CHECK(samples, lies_inside(b, area),
+                                 "style " + std::to_string(s) + " topology " +
+                                     std::to_string(topology) + " head scale " +
+                                     std::to_string(bp.scale) + " " + describe(b, area));
+                    lv_obj_delete(obj);
+                }
+            }
+        }
+    }
+    samples.done((kLastStyle - static_cast<int>(ToolheadStyle::DEFAULT) + 1) * 2 *
+                 std::size(kBreakpoints) * std::size(kHeights));
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "Per-lane path canvas keeps every head's rows inside its canvas",
+                 "[toolhead_fit][filament-path]") {
+    helix::test::SampleChecks samples;
+    for (int s = static_cast<int>(ToolheadStyle::DEFAULT); s <= kLastStyle; ++s) {
+        ScopedStyle style(static_cast<ToolheadStyle>(s));
+        for (int topology : {2, 3}) {
+            for (const Breakpoint& bp : kBreakpoints) {
+                for (int32_t h : kHeights) {
+                    lv_obj_t* obj = make_canvas(test_screen(), topology, bp.width, h);
+                    FilamentPathData* data = get_data(obj);
+                    data->theme.extruder_scale = bp.scale;
+                    const BaseGeometry g = compute_base_geometry(obj, data);
+                    const lv_area_t area = {g.x_off, g.y_off, g.x_off + g.width - 1,
+                                            g.y_off + g.height - 1};
+                    const int32_t y = topology == 2 ? parallel_rows(*data, g).toolhead_y
+                                                    : compute_mixed_frame(*data, g).toolhead_y;
+                    const int32_t scale = topology == 2 ? parallel_rows(*data, g).tool_scale
+                                                        : compute_mixed_frame(*data, g).tool_scale;
+                    const GlyphBounds b = toolhead_glyph_bounds(0, y, scale);
+                    SAMPLE_CHECK(samples, rows_inside(b, area),
+                                 "style " + std::to_string(s) + " topology " +
+                                     std::to_string(topology) + " head scale " +
+                                     std::to_string(bp.scale) + " " + describe(b, area));
+                    lv_obj_delete(obj);
+                }
+            }
+        }
+    }
+    samples.done((kLastStyle - static_cast<int>(ToolheadStyle::DEFAULT) + 1) * 2 *
+                 std::size(kBreakpoints) * std::size(kHeights));
+}

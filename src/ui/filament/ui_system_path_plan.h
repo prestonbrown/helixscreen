@@ -163,6 +163,9 @@ struct SysLayout {
     int32_t center_x = 0; // shifted ~10% left in single-tool bypass layouts
     bool multi_tool = false;
     bool hub_labeled = true; // the single-toolhead combiner fits its label
+    // The scales its heads draw at: the single nozzle's and the tool row's, each shrunk to
+    // stand inside the canvas above the line it stands on.
+    int32_t head_scale = 0, tool_scale = 0;
 };
 
 SysLayout compute_sys_layout(const SystemPathData& data, const lv_area_t& obj_coords);
