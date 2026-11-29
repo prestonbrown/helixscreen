@@ -5484,6 +5484,18 @@ TEST_CASE("canonical_type_name resolves former database names", "[detector][mism
         REQUIRE(PD::canonical_type_name("FlashForge AD5M Pro") == "FlashForge Adventurer 5M Pro");
         REQUIRE(PD::canonical_type_name("Zero G Nebula 255") == "Zero G Mercury One.1 Nebula");
         REQUIRE(PD::canonical_type_name("Zero G Nebula 370") == "Zero G Mercury One.1 Plus Nebula");
+        REQUIRE(PD::canonical_type_name("ZeroG Mercury Hydra 255") == "Zero G Mercury One.1 Hydra");
+        for (const char* ke : {"Ender 3 V3 KE", "Ender-3 V3 KE", "creality_ender_3_v3_ke"}) {
+            REQUIRE(PD::canonical_type_name(ke) == "Creality Ender-3 V3 KE");
+        }
+    }
+    SECTION("a saved former name finds its entry's picture") {
+        REQUIRE(PD::get_image_for_printer("ZeroG Mercury Hydra 255") ==
+                PD::get_image_for_printer("Zero G Mercury One.1 Hydra"));
+        REQUIRE_FALSE(PD::get_image_for_printer("ZeroG Mercury Hydra 255").empty());
+        REQUIRE(PD::get_image_for_printer("Ender 3 V3 KE") ==
+                PD::get_image_for_printer("Creality Ender-3 V3 KE"));
+        REQUIRE_FALSE(PD::get_image_for_printer("Ender 3 V3 KE").empty());
     }
     SECTION("unknown and empty names pass through unchanged") {
         REQUIRE(PD::canonical_type_name("") == "");
