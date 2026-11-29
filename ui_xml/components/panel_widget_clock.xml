@@ -22,10 +22,11 @@
     </text_heading>
     <!-- Date and uptime: stacked down, or side by side in size mode 4 (a short box wide enough
          for both on one line). -->
-    <lv_obj name="clock_detail" width="100%" height="content" style_pad_all="0" scrollable="false">
+    <lv_obj name="clock_detail"
+            width="100%" height="content" style_pad_all="0" style_pad_row="0" style_pad_column="#space_xs"
+            scrollable="false">
       <bind_style_if_not_eq name="styles.flow_column" subject="$size_subject" ref_value="4"/>
       <bind_style_if_eq name="styles.flow_row" subject="$size_subject" ref_value="4"/>
-      <bind_style_if_eq name="styles.stack_gap_beside" subject="$size_subject" ref_value="4"/>
       <!-- Date (hidden in compact 1x1 mode) -->
       <text_body name="clock_date"
                  width="content" style_max_width="100%" bind_text="clock_date_text" style_text_align="center">

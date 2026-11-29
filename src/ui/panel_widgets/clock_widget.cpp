@@ -218,7 +218,7 @@ namespace {
 /// longest sub-day span.
 int widest_uptime_px(const lv_font_t* font) {
     constexpr int kSecondsPerDay = 24 * 60 * 60;
-    const std::string days = helix::display_format::format_uptime(99 * kSecondsPerDay + 23 * 3600);
+    const std::string days = helix::display_format::format_uptime(999 * kSecondsPerDay + 23 * 3600);
     const std::string hours = helix::display_format::format_uptime(kSecondsPerDay - 1);
     return std::max(static_cast<int>(helix::ui::text_width(days.c_str(), font)),
                     static_cast<int>(helix::ui::text_width(hours.c_str(), font)));
@@ -232,10 +232,11 @@ bool ClockWidget::date_and_uptime_fit(int width_px) const {
     int chrome_w = 0;
     int gap = 0;
     if (widget_obj_) {
+        if (const lv_obj_t* detail = lv_obj_find_by_name(widget_obj_, "clock_detail"))
+            gap = static_cast<int>(lv_obj_get_style_pad_column(detail, LV_PART_MAIN));
         chrome_w = static_cast<int>(lv_obj_get_style_pad_left(widget_obj_, LV_PART_MAIN) +
                                     lv_obj_get_style_pad_right(widget_obj_, LV_PART_MAIN));
     }
-    gap = static_cast<int>(theme_manager_get_spacing("space_xs"));
     return width_px - chrome_w >= widest_date_px(date_font) + gap + widest_uptime_px(uptime_font);
 }
 

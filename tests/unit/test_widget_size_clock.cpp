@@ -116,7 +116,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "clock mode follows pixels on both axes, not
     // Tall boxes stack the uptime under the date.
     lv_obj_get_coords(date_label, &date_area);
     lv_obj_get_coords(uptime_label, &uptime_area);
-    CHECK(uptime_area.y1 >= date_area.y2);
+    CHECK(uptime_area.y1 == date_area.y2 + 1);
 
     // Mode 3 (large): both axes at/over threshold. Contradicting span: 1x1
     // (old predicate -> mode 0).
