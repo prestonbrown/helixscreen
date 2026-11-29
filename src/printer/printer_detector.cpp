@@ -1259,6 +1259,11 @@ std::string PrinterDetector::apply_preset_with_variants(helix::Config* config,
         variant_signal = zmod_signal;
     }
 
+    // A printer this preset was already merged into has nothing to fill, which
+    // apply_preset_file() reports as false; the preset is still the one in force.
+    auto apply = [config](const std::string& name) {
+        return config->apply_preset_file(name) || config->preset_already_applied(name);
+    };
     std::string applied = preset;
     if (variant_suffix != nullptr) {
         std::string variant_preset = preset + variant_suffix;
@@ -1268,19 +1273,19 @@ std::string PrinterDetector::apply_preset_with_variants(helix::Config* config,
         // found nothing to fill on a provisioned printer must not, or the base's stock
         // names would be merged over a variant printer.
         if (helix::Config::preset_file_exists(variant_preset)) {
-            if (!config->apply_preset_file(variant_preset)) {
+            if (!apply(variant_preset)) {
                 return "";
             }
             applied = variant_preset;
         } else {
             spdlog::info("[PrinterDetector] No '{}' preset variant, using '{}'", variant_suffix,
                          preset);
-            if (!config->apply_preset_file(preset)) {
+            if (!apply(preset)) {
                 return "";
             }
         }
     } else {
-        if (!config->apply_preset_file(preset)) {
+        if (!apply(preset)) {
             return "";
         }
     }

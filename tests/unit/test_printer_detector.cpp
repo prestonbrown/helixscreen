@@ -4680,6 +4680,30 @@ TEST_CASE_METHOD(helix::VariantPresetFixture,
     TearDown();
 }
 
+// A resumed first wizard picks the type it picked before. The preset is already merged,
+// so nothing is filled, yet the pick still names the preset in force: that is what lets
+// the wizard collapse the hardware steps the preset answers.
+TEST_CASE_METHOD(helix::VariantPresetFixture,
+                 "picking the type whose preset is already merged still reports that preset",
+                 "[printer_detector][preset][1888]") {
+    SetUp();
+    std::filesystem::copy_file(std::filesystem::current_path() /
+                                   "assets/config/presets/ad5m_pro.json",
+                               temp_dir + "/assets/config/presets/ad5m_pro.json");
+    const std::string df = config.df();
+    const std::string type = "FlashForge Adventurer 5M Pro";
+    helix::PrinterDiscovery hw;
+    hw.set_printer_objects({"extruder", "heater_bed", "fan"});
+    REQUIRE(PrinterDetector::apply_type_choice(&config, type, hw) == "ad5m_pro");
+    config.set<std::string>(df + "fans/part", "fan_generic mine");
+
+    CHECK(PrinterDetector::apply_type_choice(&config, type, hw) == "ad5m_pro");
+    CHECK(config.get<std::string>(df + "fans/part", "") == "fan_generic mine");
+
+    get_printer_state().set_printer_type_sync("");
+    TearDown();
+}
+
 // A printer added from the printer list (PrinterSwitchFlow::add_printer) gets an entry
 // with only its host, so it never records wizard_completed. Every reconnect to it, a
 // printer switch included, runs discovery's preset migration for its saved type, and a
