@@ -205,6 +205,9 @@ struct AnimState {
     // manual_motion a manual Extrude / Retract (the filament_manual_motion
     // subject). Either one shows the stream; one lv_anim moves it for both.
     bool flow_active = false;
+    // The filament operation the system runs (set_action): which way the
+    // stream flows, and whether it outlives the segment slide that started it.
+    AnimDirection operation = AnimDirection::NONE;
     helix::FilamentMotion manual_motion = helix::FilamentMotion::Idle;
     int32_t flow_offset = 0; // 0 → flow_span, cycles continuously
     int32_t flow_span = 1;   // chevron spacing the running cycle covers
@@ -683,6 +686,9 @@ void stop_flow_animation(lv_obj_t* obj, FilamentPathData* data);
 /// Show (or end) the flow for a manual Extrude / Retract. With animations off
 /// the chevrons stand still in the travel direction.
 void set_manual_motion(lv_obj_t* obj, FilamentPathData* data, helix::FilamentMotion motion);
+/// Record the system's filament operation. Ending it stops a stream that is no
+/// longer riding a segment slide.
+void set_operation(lv_obj_t* obj, FilamentPathData* data, helix::AmsAction action);
 void start_output_x_animation(lv_obj_t* obj, FilamentPathData* data, int32_t from_x, int32_t to_x);
 
 /// Delete every lv_anim this widget may have running (widget teardown).

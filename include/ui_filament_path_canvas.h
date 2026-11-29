@@ -507,6 +507,16 @@ int ui_filament_path_canvas_get_manual_motion(lv_obj_t* obj);
 bool ui_filament_path_canvas_flow_reversed(lv_obj_t* obj);
 
 /**
+ * @brief Name the filament operation the system is running
+ *
+ * @p action is a helix::AmsAction value. The flow chevrons a segment change
+ * starts travel toward the nozzle while it is LOADING and back toward the
+ * spool while it is UNLOADING, for as long as the operation runs; any other
+ * action ends the stream once the running segment slide finishes.
+ */
+void ui_filament_path_canvas_set_action(lv_obj_t* obj, int action);
+
+/**
  * @brief Set buffer fault state for hub tinting
  *
  * Tints the hub box based on buffer health:

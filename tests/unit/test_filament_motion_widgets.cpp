@@ -186,3 +186,39 @@ TEST_CASE_METHOD(XMLTestFixture, "filament_path_canvas streams chevrons for a ma
     process_lvgl(20);
     lv_obj_delete(canvas);
 }
+
+TEST_CASE_METHOD(XMLTestFixture,
+                 "filament_path_canvas streams an unload toward the spool until the action ends",
+                 "[filament-chevrons][widget]") {
+    AnimationsOn on;
+    ui_filament_path_canvas_register();
+    auto* canvas =
+        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "filament_path_canvas", nullptr));
+    REQUIRE(canvas != nullptr);
+    ui_filament_path_canvas_set_active_slot(canvas, 0);
+    ui_filament_path_canvas_set_filament_segment(canvas,
+                                                 static_cast<int>(helix::PathSegment::LANE));
+    process_lvgl(500);
+
+    // An eject pulls the strand back one sensor and stops short of the spool.
+    ui_filament_path_canvas_set_action(canvas, static_cast<int>(helix::AmsAction::UNLOADING));
+    ui_filament_path_canvas_set_filament_segment(canvas,
+                                                 static_cast<int>(helix::PathSegment::PREP));
+    process_lvgl(500); // past the segment slide: the stream outlives it
+    REQUIRE(ui_filament_path_canvas_is_animating(canvas));
+    CHECK(ui_filament_path_canvas_flow_reversed(canvas));
+
+    // The operation is over at a segment that is neither end of the path.
+    ui_filament_path_canvas_set_action(canvas, static_cast<int>(helix::AmsAction::IDLE));
+    process_lvgl(20);
+    CHECK_FALSE(ui_filament_path_canvas_is_animating(canvas));
+
+    // A sensor that moves with nothing running streams only for its slide.
+    ui_filament_path_canvas_set_filament_segment(canvas,
+                                                 static_cast<int>(helix::PathSegment::LANE));
+    process_lvgl(20);
+    REQUIRE(ui_filament_path_canvas_is_animating(canvas));
+    process_lvgl(500);
+    CHECK_FALSE(ui_filament_path_canvas_is_animating(canvas));
+    lv_obj_delete(canvas);
+}

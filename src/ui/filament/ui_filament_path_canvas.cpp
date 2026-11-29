@@ -850,6 +850,14 @@ int ui_filament_path_canvas_get_manual_motion(lv_obj_t* obj) {
 }
 
 // NAMESPACE_OK: beside this widget's global C API
+void ui_filament_path_canvas_set_action(lv_obj_t* obj, int action) {
+    auto* data = get_data(obj);
+    if (!data)
+        return;
+    set_operation(obj, data, static_cast<helix::AmsAction>(action));
+}
+
+// NAMESPACE_OK: beside this widget's global C API
 bool ui_filament_path_canvas_flow_reversed(lv_obj_t* obj) {
     auto* data = get_data(obj);
     return data && flow_reversed(*data);

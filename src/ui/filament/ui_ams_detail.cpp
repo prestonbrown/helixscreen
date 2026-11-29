@@ -1334,6 +1334,8 @@ bool ams_detail_setup_path_canvas(lv_obj_t* canvas, lv_obj_t* slot_grid, int uni
     if (action == helix::AmsAction::IDLE) {
         ui_filament_path_canvas_set_eject_mode(canvas, false);
     }
+    // Before the segment: the slide it starts flows the operation's way.
+    ui_filament_path_canvas_set_action(canvas, static_cast<int>(action));
 
     ui_filament_path_canvas_set_filament_segment(canvas, static_cast<int>(segment));
 

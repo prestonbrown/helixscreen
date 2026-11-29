@@ -560,7 +560,11 @@ canvas:
 - **Flow chevrons**: `chevrons_along()` (`filament_path_geometry.h`) placing
   chevrons along the cached `path_cache`, sized from the tube gauge, pointing
   the way the filament travels, at an animated phase. They run during a
-  load/unload (`flow_active`) and during a manual Extrude / Retract
+  load/unload (`flow_active`): a segment change starts them, the operation
+  the panel names with `ui_filament_path_canvas_set_action()` sets their
+  direction for as long as it runs, and they stop at either end of the path,
+  when that operation ends, or with the slide itself when none is running.
+  They also run during a manual Extrude / Retract
   (`manual_motion`, bound with `bind_motion="filament_manual_motion"`, the
   subject `FilamentPanel` publishes). The cache is in display coordinates
   recorded with the widget's origin, so the pass shifts it by however far the
