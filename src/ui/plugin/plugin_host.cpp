@@ -209,8 +209,8 @@ json PluginHost::enabled_entry(const std::string& id) const {
     json block = deps_.read_block();
     if (!block.is_object())
         return json();
-    auto en = block.find("enabled");
-    if (en == block.end() || !en->is_object())
+    const auto* en = helix::json_util::find_object(block, "enabled");
+    if (!en)
         return json();
     auto it = en->find(id);
     return it == en->end() ? json() : *it;
@@ -440,7 +440,7 @@ bool PluginHost::load(PluginInfo& info) {
     json block = deps_.read_block();
     if (block.is_object()) {
         if (auto* s = helix::json_util::find_object(block, "settings")) {
-            if (auto e = s->find(id); e != s->end() && e->is_object())
+            if (const auto* e = helix::json_util::find_object(*s, id))
                 l.settings = *e;
         }
     }
@@ -707,8 +707,8 @@ PermissionSet PluginHost::granted(const std::string& id) const {
     json entry = enabled_entry(id);
     if (!entry.is_object())
         return out;
-    auto p = entry.find("permissions");
-    if (p == entry.end() || !p->is_array())
+    const auto* p = helix::json_util::find_array(entry, "permissions");
+    if (!p)
         return out;
     for (const auto& n : *p) {
         if (!n.is_string())

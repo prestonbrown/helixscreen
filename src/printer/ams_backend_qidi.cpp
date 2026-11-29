@@ -392,8 +392,7 @@ void AmsBackendQidi::handle_status(const nlohmann::json& notification) {
     // Controller info first, so a save_variables frame in the same
     // notification resolves its string ids against it.
     bool controller_changed = false;
-    if (auto mcc_it = notification.find("multi_color_controller");
-        mcc_it != notification.end() && mcc_it->is_object()) {
+    if (const auto* mcc_it = json_util::find_object(notification, "multi_color_controller")) {
         std::lock_guard<std::mutex> lock(mutex_);
         controller_changed = apply_controller_status_locked(*mcc_it);
     }
@@ -430,8 +429,7 @@ void AmsBackendQidi::handle_status(const nlohmann::json& notification) {
 
     // box_extras carries box_drying_state.box<N>.{dry_state, end_time}
     // which drives the countdown timer shown in the dryer UI.
-    if (auto be_it = notification.find("box_extras");
-        be_it != notification.end() && be_it->is_object()) {
+    if (const auto* be_it = json_util::find_object(notification, "box_extras")) {
         apply_box_extras(*be_it);
     }
 }

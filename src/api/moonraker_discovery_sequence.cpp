@@ -681,14 +681,9 @@ void MoonrakerDiscoverySequence::query_status_claims(uint64_t seq, const json& c
     client_.send_jsonrpc(
         "printer.objects.query", json{{"objects", claim_query}},
         [this, seq](const json& reply) {
-            const json* status = nullptr;
-            auto result = reply.find("result");
-            if (result != reply.end() && result->is_object()) {
-                auto it = result->find("status");
-                if (it != result->end() && it->is_object()) {
-                    status = &*it;
-                }
-            }
+            const auto* result = helix::json_util::find_object(reply, "result");
+            const json* status =
+                result ? helix::json_util::find_object(*result, "status") : nullptr;
             on_status_claims(seq, status ? *status : json::object());
         },
         [this, seq](const MoonrakerError& err) {

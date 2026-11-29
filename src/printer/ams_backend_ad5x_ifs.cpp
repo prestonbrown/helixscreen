@@ -5038,7 +5038,7 @@ bool AmsBackendAd5xIfs::apply_zmod_status_objects(const json& status) {
     std::optional<int> ffm_channel;
     bool saw_object = false;
 
-    if (auto it = status.find("zmod_ifs"); it != status.end() && it->is_object()) {
+    if (const auto* it = json_util::find_object(status, "zmod_ifs")) {
         ad5x::read_ifs_status_object(*it, result);
         saw_object = true;
 
@@ -5089,7 +5089,7 @@ bool AmsBackendAd5xIfs::apply_ifs_module_objects(const json& status) {
     std::string activity;
     std::string error_text;
 
-    if (auto it = status.find("ifs"); it != status.end() && it->is_object()) {
+    if (const auto* it = json_util::find_object(status, "ifs")) {
         auto obj = ad5x::parse_ifs_module_object(*it);
         if (obj.loaded_ports) {
             result.ifs_ports =

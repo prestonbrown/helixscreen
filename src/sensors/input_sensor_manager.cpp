@@ -280,9 +280,8 @@ void InputSensorManager::set_door_check_enabled(bool enabled) {
 }
 
 void InputSensorManager::read_entry_extra(SensorEntry& entry, const nlohmann::json& saved) {
-    const auto inverted = saved.find("inverted");
-    if (inverted != saved.end() && inverted->is_boolean()) {
-        readings_[entry.klipper_name].inverted = json_util::as_bool(*inverted, false);
+    if (const auto inverted = json_util::read_field<bool>(saved, "inverted")) {
+        readings_[entry.klipper_name].inverted = *inverted;
     }
 }
 
@@ -292,9 +291,8 @@ void InputSensorManager::write_entry_extra(const SensorEntry& entry, nlohmann::j
 
 void InputSensorManager::read_extra_settings(const nlohmann::json& saved) {
     door_check_.reset();
-    const auto check = saved.find("door_check");
-    if (check != saved.end() && check->is_boolean()) {
-        door_check_ = json_util::as_bool(*check, false);
+    if (const auto check = json_util::read_field<bool>(saved, "door_check")) {
+        door_check_ = *check;
     }
 }
 

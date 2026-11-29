@@ -601,11 +601,9 @@ AmsSystemInfo AmsBackendCfs::parse_flat_box_status(const nlohmann::json& box_jso
     if (path_it != nullptr) {
         const auto& path = *path_it;
 
-        auto encoder_it = path.find("encoder");
-        unit.has_encoder = encoder_it != path.end() && encoder_it->is_object();
-
-        auto sensor_it = path.find("printhead_sensor");
-        unit.has_toolhead_sensor = sensor_it != path.end() && sensor_it->is_object();
+        unit.has_encoder = helix::json_util::find_object(path, "encoder") != nullptr;
+        unit.has_toolhead_sensor =
+            helix::json_util::find_object(path, "printhead_sensor") != nullptr;
 
         auto* buffer_it = helix::json_util::find_object(path, "buffer");
         if (buffer_it != nullptr) {
@@ -715,8 +713,7 @@ AmsSystemInfo AmsBackendCfs::parse_flat_box_status(const nlohmann::json& box_jso
         }
     } else {
         int environment_address = boxes.empty() ? -1 : boxes.begin()->first;
-        if (auto path_it = box_json.find("load_path");
-            path_it != box_json.end() && path_it->is_object()) {
+        if (const auto* path_it = helix::json_util::find_object(box_json, "load_path")) {
             const int box_addr = helix::json_util::safe_int(*path_it, "box_addr", 0);
             if (boxes.count(box_addr - 1) != 0) {
                 environment_address = box_addr - 1;

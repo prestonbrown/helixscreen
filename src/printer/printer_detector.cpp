@@ -190,8 +190,8 @@ struct PrinterDatabase {
                 continue;
             }
             // Extract kinematics before stripping heuristics (needed for filtered lists)
-            if (!printer.contains("_kinematics") && printer.contains("heuristics") &&
-                printer["heuristics"].is_array()) {
+            if (!printer.contains("_kinematics") &&
+                helix::json_util::find_array(printer, "heuristics")) {
                 for (const auto& h : printer["heuristics"]) {
                     if (helix::json_util::safe_string(h, "type") == "kinematics_match") {
                         printer["_kinematics"] = helix::json_util::safe_string(h, "pattern");
@@ -281,8 +281,7 @@ struct PrinterDatabase {
         // or replace a bundled one by name. Same override rule as printers:
         // last writer wins, and files are processed in sorted order.
         bool merged_sets = false;
-        if (extension_data.contains("console_filter_sets") &&
-            extension_data["console_filter_sets"].is_object()) {
+        if (helix::json_util::find_object(extension_data, "console_filter_sets")) {
             if (!helix::json_util::find_object(data, "console_filter_sets")) {
                 data["console_filter_sets"] = json::object();
             }

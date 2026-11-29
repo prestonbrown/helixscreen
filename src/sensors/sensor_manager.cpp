@@ -311,11 +311,7 @@ std::string saved_klipper_name(const nlohmann::json& item) {
     if (!item.is_object()) {
         return {};
     }
-    const auto name = item.find("klipper_name");
-    if (name == item.end() || !name->is_string()) {
-        return {};
-    }
-    return json_util::as_string(*name);
+    return json_util::read_field<std::string>(item, "klipper_name").value_or(std::string());
 }
 } // namespace
 
@@ -336,9 +332,8 @@ void SensorManager::apply_settings_locked(const nlohmann::json& saved) {
                 entry->role =
                     role->is_string() ? role_from_config_name(json_util::as_string(*role)) : 0;
             }
-            if (const auto enabled = item.find("enabled");
-                enabled != item.end() && enabled->is_boolean()) {
-                entry->enabled = json_util::as_bool(*enabled, entry->enabled);
+            if (const auto enabled = json_util::read_field<bool>(item, "enabled")) {
+                entry->enabled = *enabled;
             }
             read_entry_extra(*entry, item);
         }

@@ -1528,10 +1528,8 @@ static void migrate_v34_to_v35(json& config, const std::string& /*config_path*/)
         return;
     }
     json& display = *display_obj;
-    const auto sleep = display.find("sleep_sec");
-    if (sleep != display.end() && sleep->is_number_integer() &&
-        sleep->get<int>() == kOldDefaultSleepSec) {
-        *sleep = helix::app_constants::display::kDefaultSleepSec;
+    if (helix::json_util::read_integer_field(display, "sleep_sec") == kOldDefaultSleepSec) {
+        display["sleep_sec"] = helix::app_constants::display::kDefaultSleepSec;
         spdlog::info("[Config] Migration v35: display sleep {}s -> {}s", kOldDefaultSleepSec,
                      helix::app_constants::display::kDefaultSleepSec);
     }
