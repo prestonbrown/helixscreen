@@ -37,10 +37,10 @@ index e355b61..ee3cc35 100644
      }
  
      int createsocket(struct sockaddr* remote_addr) {
-+        // hv::EventLoop::stop() nulls its hloop_t* on the CALLING thread while
-+        // hloop_run() is still executing on the loop thread. A callback that
-+        // lands in that window — typically the auto-reconnect timer armed by
-+        // startReconnect() — would hand NULL to hio_get() and fault reading
++        // A loop that has stopped hands out a NULL hloop_t*: EventLoop::run()
++        // clears it once hloop_run() has returned (libhv-eventloop-stop-race).
++        // No callback runs after that, so what reaches hio_get() with NULL is
++        // a connect() issued on a stopped loop, which faults reading
 +        // loop->ios. EventLoop::setTimer() and postEvent() already bail on a
 +        // null loop_; this call site was the one that did not.
 +        hloop_t* hl = loop_->loop();
@@ -222,10 +222,10 @@ index e355b61..ee3cc35 100644
 +        reconn_timer_id = loop_->setTimeout(delay, [this](TimerID timerID){
              (void)(timerID);
 +            reconn_timer_id = INVALID_TIMER_ID;
-+            // setReconnect(NULL) ran after this retry was armed — the client is
++            // setReconnect(NULL) ran after this retry was armed: the client is
 +            // disconnecting or being destroyed. Reconnecting now resurrects a
-+            // socket on a torn-down client and, once the loop starts stopping,
-+            // faults in createsocket().
++            // socket on a torn-down client. The loop's callbacks all stop
++            // before EventLoop::run() clears it, so createsocket() sees a loop.
 +            bool armed;
 +            {
 +                std::lock_guard<std::mutex> lock(reconn_mtx);
