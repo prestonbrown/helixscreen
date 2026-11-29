@@ -1635,10 +1635,10 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
 
     /// What AFC last reported for each buffer, keyed by buffer name. This is the
     /// record; AmsUnit::buffer_health is a derived view of it. Accumulating into
-    /// the unit instead was wrong twice over: reorganize_slots() rebuilds every
-    /// AmsUnit from scratch, so the reading survived only until the next frame
+    /// the unit instead would be wrong twice over: reorganize_slots() rebuilds every
+    /// AmsUnit from scratch, so the reading would survive only until the next frame
     /// carrying a unit object, and on a multi-unit rig whose layout was not built
-    /// yet every buffer resolved to unit 0 and read-modify-wrote the previous
+    /// yet every buffer would resolve to unit 0 and read-modify-write the previous
     /// buffer's fields.
     std::unordered_map<std::string, BufferHealth> buffer_health_;
 

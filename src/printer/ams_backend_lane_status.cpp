@@ -47,9 +47,7 @@ AmsBackendLaneStatus::AmsBackendLaneStatus(IMoonrakerAPI* api, IMoonrakerClient*
     system_info_.supports_bypass = false;
 }
 
-// ============================================================================
 // Lifecycle and status
-// ============================================================================
 
 void AmsBackendLaneStatus::on_started() {
     read_records();
@@ -203,9 +201,7 @@ void AmsBackendLaneStatus::rebuild_locked() {
     system_info_ = std::move(next);
 }
 
-// ============================================================================
 // State queries
-// ============================================================================
 
 AmsSystemInfo AmsBackendLaneStatus::get_system_info() const {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -267,9 +263,7 @@ std::optional<helix::ErrorEvent> AmsBackendLaneStatus::current_error() const {
                                        detail, std::move(actions));
 }
 
-// ============================================================================
 // Filament operations
-// ============================================================================
 
 AmsError AmsBackendLaneStatus::offered_locked(const char* capability, const char* what) const {
     if (!status_.offers(capability)) {
@@ -344,9 +338,7 @@ AmsError AmsBackendLaneStatus::cancel() {
     return AmsErrorHelper::not_supported("Cancel through lane_status");
 }
 
-// ============================================================================
 // Identity: the producer's records, read only
-// ============================================================================
 
 AmsError AmsBackendLaneStatus::apply_user_edit(int slot_index, const SlotInfo& /*info*/) {
     std::lock_guard<std::mutex> lock(mutex_);
