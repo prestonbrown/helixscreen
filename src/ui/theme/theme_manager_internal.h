@@ -59,6 +59,8 @@ struct ThemeRuntime {
     lv_theme_t* current_theme = nullptr;
     bool dark = true;
     lv_display_t* display = nullptr;
+    /// The theme on screen came from theme_manager_preview() and is not yet applied.
+    bool previewing = false;
 
     // Repeat-guard state for theme_manager_init(): the display pointer, its
     // resolution and the mode of the last FULL rebuild, plus a count of

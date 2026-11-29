@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "../lvgl_test_fixture.h"
+#include "../lvgl_ui_test_fixture.h"
 #include "connection_state.h"
 #include "core/update_queue.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
 #include "printer_state.h"
+#include "theme_loader.h"
 #include "theme_manager.h"
 #include "theme_palette_publisher.h"
 
@@ -85,6 +87,32 @@ struct PublisherFixture : LVGLTestFixture {
     MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
     helix::PrinterState state;
     json record = helix::theme_palette_record(sample_palette(), true);
+};
+
+/// The publisher as SubjectInitializer runs it: the real theme manager and the
+/// app's PrinterState subjects.
+struct WiredPublisherFixture : LVGLUITestFixture {
+    WiredPublisherFixture() {
+        theme_manager_apply_theme(theme, true);
+        state().set_printer_connection_state(static_cast<int>(ConnectionState::DISCONNECTED), "");
+        drain();
+    }
+    ~WiredPublisherFixture() override {
+        theme_manager_apply_theme(restore_theme, restore_dark);
+        drain();
+    }
+    static void drain() {
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    }
+    void connect() {
+        state().set_printer_connection_state(static_cast<int>(ConnectionState::CONNECTED), "Ready");
+        drain();
+    }
+    helix::ThemeData restore_theme = theme_manager_get_active_theme();
+    bool restore_dark = theme_manager_is_dark_mode();
+    helix::ThemeData theme = helix::get_builtin_fallback_theme();
+    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
+    DatabaseAPI api{client, state()};
 };
 
 } // namespace
@@ -204,4 +232,60 @@ TEST_CASE_METHOD(PublisherFixture, "a failed write is tried again at the next th
     publisher.on_theme_changed();
     CHECK(api.posted_to.size() == 2);
     CHECK(api.stored == record);
+}
+
+TEST_CASE_METHOD(WiredPublisherFixture,
+                 "the started publisher writes on connect and on a theme change",
+                 "[theme][theme_publisher]") {
+    ThemePalettePublisher publisher(&api);
+    publisher.start();
+    drain();
+    CHECK(api.posted_to.empty());
+
+    connect();
+    REQUIRE(api.posted_to == std::vector<std::string>{"helixscreen/theme"});
+    CHECK(api.stored["mode"] == "dark");
+
+    // A notification that changes nothing writes nothing.
+    theme_manager_notify_change();
+    drain();
+    CHECK(api.posted_to.size() == 1);
+
+    theme_manager_apply_theme(theme, false);
+    drain();
+    REQUIRE(api.posted_to.size() == 2);
+    CHECK(api.stored["mode"] == "light");
+}
+
+TEST_CASE_METHOD(WiredPublisherFixture,
+                 "a previewed theme is published only once the user keeps it",
+                 "[theme][theme_publisher]") {
+    ThemePalettePublisher publisher(&api);
+    publisher.start();
+    connect();
+    REQUIRE(api.posted_to.size() == 1);
+    const json applied = api.stored;
+
+    helix::ThemeData tried = theme;
+    tried.dark.primary = "#123457";
+    theme_manager_preview(tried, true);
+    drain();
+    REQUIRE(theme_manager_is_previewing());
+    CHECK(api.posted_to.size() == 1);
+
+    // Discarded: the explorer restores the applied theme and ends the preview.
+    theme_manager_apply_theme(theme, true);
+    theme_manager_end_preview();
+    drain();
+    CHECK(api.posted_to.size() == 1);
+    CHECK(api.stored == applied);
+
+    // Kept: Apply ends the preview with the tried theme on screen.
+    theme_manager_preview(tried, true);
+    drain();
+    CHECK(api.posted_to.size() == 1);
+    theme_manager_end_preview();
+    drain();
+    REQUIRE(api.posted_to.size() == 2);
+    CHECK(api.stored["primary"] == "#123457");
 }

@@ -27,8 +27,9 @@ inline constexpr int kThemeRecordVersion = 1;
 /// and eight colors from @p palette as uppercase "#RRGGBB".
 nlohmann::json theme_palette_record(const ThemePalette& palette, bool dark);
 
-/// The record for the palette and mode on screen now.
-nlohmann::json active_theme_palette_record();
+/// The record for the applied palette and mode on screen now; null while the
+/// screen shows a theme preview, which a companion display does not follow.
+nlohmann::json applied_theme_palette_record();
 
 /// Writes the theme record once per Moonraker connection and again whenever
 /// the palette or mode on screen changes. Owned per printer connection: a
@@ -39,7 +40,8 @@ class ThemePalettePublisher {
   public:
     using RecordSource = std::function<nlohmann::json()>;
 
-    /// @p source gives the record to publish; empty reads the theme on screen.
+    /// @p source gives the record to publish, null for none; empty means
+    /// applied_theme_palette_record().
     explicit ThemePalettePublisher(IMoonrakerAPI* api, RecordSource source = {});
     ~ThemePalettePublisher();
 
@@ -53,7 +55,7 @@ class ThemePalettePublisher {
     /// one written: the database it reaches may hold another printer's, or none.
     void on_connection_state(ConnectionState state);
 
-    /// Write the current record if connected and it differs from the last one written.
+    /// Write the current record if connected, not null, and different from the last one written.
     void on_theme_changed();
 
   private:

@@ -652,6 +652,23 @@ bool theme_manager_supports_light_mode();
 void theme_manager_apply_theme(const helix::ThemeData& theme, bool dark_mode);
 
 /**
+ * @brief Whether the theme on screen is a preview the user has not applied
+ *
+ * theme_manager_preview() starts one; theme_manager_apply_theme() and
+ * theme_manager_end_preview() end it.
+ */
+bool theme_manager_is_previewing();
+
+/**
+ * @brief Keep the previewed theme as the applied one
+ *
+ * Ends the preview without re-applying, and fires the theme change
+ * notification so listeners that ignore previews see the result. Does
+ * nothing when no preview is on screen.
+ */
+void theme_manager_end_preview();
+
+/**
  * @brief Get the theme change notification subject
  *
  * Returns an LVGL int subject that fires whenever the theme changes.
@@ -688,19 +705,17 @@ lv_subject_t* theme_manager_get_breakpoint_subject();
 void theme_manager_notify_change();
 
 /**
- * @brief Preview theme colors (delegates to theme_manager_apply_theme)
+ * @brief Show a theme the user is trying out, in the current mode
  *
- * @deprecated Use theme_manager_apply_theme() directly. This wrapper exists
- * for backward compatibility with existing callers.
+ * Applies it as theme_manager_apply_theme() does but marks it a preview
+ * (theme_manager_is_previewing()) until it is applied or ended.
  *
  * @param theme Theme data to preview
  */
 void theme_manager_preview(const helix::ThemeData& theme);
 
 /**
- * @brief Preview theme colors with explicit dark mode
- *
- * @deprecated Use theme_manager_apply_theme() directly.
+ * @brief Show a theme the user is trying out, in the given mode
  *
  * @param theme Theme data to preview
  * @param is_dark Whether to preview in dark mode

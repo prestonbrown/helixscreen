@@ -41,13 +41,16 @@ nlohmann::json theme_palette_record(const ThemePalette& palette, bool dark) {
     };
 }
 
-nlohmann::json active_theme_palette_record() {
+nlohmann::json applied_theme_palette_record() {
+    if (theme_manager_is_previewing()) {
+        return nullptr;
+    }
     const auto& tm = ThemeManager::instance();
     return theme_palette_record(tm.current_palette(), tm.is_dark_mode());
 }
 
 ThemePalettePublisher::ThemePalettePublisher(IMoonrakerAPI* api, RecordSource source)
-    : api_(api), source_(source ? std::move(source) : RecordSource(active_theme_palette_record)) {}
+    : api_(api), source_(source ? std::move(source) : RecordSource(applied_theme_palette_record)) {}
 
 ThemePalettePublisher::~ThemePalettePublisher() = default;
 
@@ -82,7 +85,7 @@ void ThemePalettePublisher::on_theme_changed() {
 }
 
 void ThemePalettePublisher::publish(const nlohmann::json& record) {
-    if (api_ == nullptr || !connected_) {
+    if (api_ == nullptr || !connected_ || record.is_null()) {
         return;
     }
     std::string serialized = record.dump();
