@@ -281,3 +281,31 @@ TEST_CASE("EventLoop: the loop thread is still the loop thread while its own sto
     CHECK_FALSE(thread->loop()->isInLoopThread());
     CHECK(thread->loop()->loop() == nullptr);
 }
+
+TEST_CASE("EventLoop: pause() and resume() from another thread hold and release the loop",
+          "[libhv][event_loop_stop][eventloop]") {
+    BusyLoop busy;
+    REQUIRE(soon([&] { return busy.ticks.load() > 0; }));
+
+    busy.thread().loop()->pause();
+    CHECK(busy.thread().loop()->isPause());
+    // The pause takes effect after the tick that is running, so the count is
+    // watched until it stands still: six samples in a row agree.
+    int held = busy.ticks.load();
+    int still_for = 0;
+    const auto deadline = Clock::now() + std::chrono::seconds(3);
+    while (still_for < 6 && Clock::now() < deadline) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(30));
+        if (busy.ticks.load() == held) {
+            ++still_for;
+        } else {
+            still_for = 0;
+            held = busy.ticks.load();
+        }
+    }
+    REQUIRE(still_for == 6);
+
+    busy.thread().loop()->resume();
+    CHECK(busy.thread().loop()->isRunning());
+    REQUIRE(soon([&] { return busy.ticks.load() > held; }));
+}

@@ -14,12 +14,14 @@ diff --git a/evpp/EventLoop.h b/evpp/EventLoop.h
              is_loop_owner = true;
          }
          connectionNum = 0;
-@@ -41,47 +45,91 @@
+@@ -41,49 +45,96 @@
          stop();
      }
  
-+    // PATCH NOTE(helixscreen): loop_ is read under mutex_ everywhere. The loop
-+    // thread clears it when run() returns; see run() and stop().
++    // PATCH NOTE(helixscreen): off the loop thread, loop_ is read under
++    // mutex_. setTimer() and onFirstTick() read it bare: they run on the
++    // loop thread, the only writer once run() has marked the loop running.
++    // The loop thread clears it when run() returns; see run() and stop().
      hloop_t* loop() {
 -        return loop_;
 +        mutex_.lock();
@@ -84,10 +86,11 @@ diff --git a/evpp/EventLoop.h b/evpp/EventLoop.h
 -            return;
 +            free_now = is_loop_owner;
 +        } else if (loop != NULL && !stop_requested_.exchange(true)) {
-+            // PATCH NOTE(helixscreen): the first stop() of a running loop. Asked
-+            // while loop_ is still set, so the loop thread has not freed the loop;
-+            // hloop_stop() runs no callback. A later stop() must not reach
-+            // hloop_stop(), since it could. loop_ stays set; see run().
++            // PATCH NOTE(helixscreen): a stop() of a running loop. hloop_stop()
++            // only sets a flag and runs no callback. run() clears loop_ under
++            // this same mutex before it frees the loop, so the loop is alive
++            // here. The first stop() asks. A later one finds stop_requested_
++            // set and has nothing to add. loop_ stays set; see run().
 +            setStatus(kStopping);
 +            hloop_stop(loop);
          }
@@ -98,32 +101,34 @@ diff --git a/evpp/EventLoop.h b/evpp/EventLoop.h
 +        if (free_now) hloop_free(&loop);
      }
  
++    // PATCH NOTE(helixscreen): pause() and resume() use the loop under mutex_,
++    // not a copy taken from under it: run() clears loop_ under the same
++    // mutex before it frees the loop. hloop_pause() and hloop_resume() only
++    // set the loop's status; they run no callback.
      void pause() {
 -        if (loop_ == NULL) return;
+-        if (isRunning()) {
 +        mutex_.lock();
-+        hloop_t* loop = loop_;
-+        mutex_.unlock();
-+        if (loop == NULL) return;
-         if (isRunning()) {
--            hloop_pause(loop_);
-+            hloop_pause(loop);
++        if (loop_ != NULL && isRunning()) {
+             hloop_pause(loop_);
              setStatus(kPause);
          }
++        mutex_.unlock();
      }
  
      void resume() {
 -        if (loop_ == NULL) return;
+-        if (isPause()) {
 +        mutex_.lock();
-+        hloop_t* loop = loop_;
-+        mutex_.unlock();
-+        if (loop == NULL) return;
-         if (isPause()) {
--            hloop_resume(loop_);
-+            hloop_resume(loop);
++        if (loop_ != NULL && isPause()) {
+             hloop_resume(loop_);
              setStatus(kRunning);
          }
++        mutex_.unlock();
      }
-@@ -145,14 +193,20 @@
+ 
+     // Timer interfaces: setTimer, killTimer, resetTimer
+@@ -145,14 +196,20 @@
          });
      }
  
@@ -148,7 +153,7 @@ diff --git a/evpp/EventLoop.h b/evpp/EventLoop.h
      }
  
      void assertInLoopThread() {
-@@ -175,20 +229,35 @@
+@@ -175,20 +232,35 @@
      }
  
      void postEvent(EventCallback cb) {
@@ -188,7 +193,7 @@ diff --git a/evpp/EventLoop.h b/evpp/EventLoop.h
      TimerID generateTimerID() {
          return (((TimerID)tid() & 0xFFFFFFFF) << 32) | ++nextTimerID;
      }
-@@ -234,6 +303,9 @@
+@@ -234,6 +306,9 @@
      std::queue<EventPtr>        customEvents;   // GUAREDE_BY(mutex_)
      std::map<TimerID, TimerPtr> timers;
      std::atomic<TimerID>        nextTimerID;
