@@ -3073,6 +3073,17 @@ AmsError AmsBackendCfs::push_slot_identity_to_firmware(
         if (firmware_slot < 0) {
             return firmware_slot_unknown(global_index);
         }
+        // box.py stores MATERIAL through Python's Unicode upper(), and the
+        // lane waits for it to restate text_io::to_upper()'s ASCII-only
+        // spelling. Those agree on ASCII alone, so a material outside it is
+        // refused rather than left Pending. BRAND and NAME are stored as sent.
+        if (std::any_of(info.material.begin(), info.material.end(),
+                        [](char c) { return static_cast<unsigned char>(c) > 0x7F; })) {
+            return AmsError(AmsResult::WRONG_STATE,
+                            "_BOX_SLOT_SET material '" + info.material + "' is not ASCII",
+                            lv_tr("the CFS material name can't use accented or non-Latin letters"),
+                            "", global_index);
+        }
         // `_BOX_SLOT_SET` requires a colour and stores whatever it is given,
         // so an edit naming none keeps the colour the box holds (or, with
         // none, the module's own unset grey) rather than writing the "no
