@@ -2125,13 +2125,11 @@ nlohmann::json TelemetryManager::build_hw_macros_section(const helix::PrinterDis
     macros["total_count"] = static_cast<int>(hw.macros().size());
     macros["has_helix_macros"] = !hw.helix_macros().empty();
     macros["has_print_start"] = hw.has_macro("PRINT_START");
-    // Third hand-rolled copy of the nozzle-clean name list, now folded into the
-    // one discovery already scanned for (include/macro_patterns.h).
+    // Each flag reports what PrinterDiscovery's macro scan matched (name tables in
+    // include/macro_patterns.h and the scan itself), so telemetry never spells names.
     macros["has_nozzle_clean"] = hw.has_nozzle_clean_macro();
-    macros["has_heat_soak"] = hw.has_macro("HEAT_SOAK") || hw.has_macro("CHAMBER_SOAK") ||
-                              hw.has_macro("SOAK") || hw.has_macro("BED_SOAK");
-    macros["has_purge_line"] = hw.has_macro("PURGE_LINE") || hw.has_macro("PRIME_LINE") ||
-                               hw.has_macro("INTRO_LINE") || hw.has_macro("LINE_PURGE");
+    macros["has_heat_soak"] = hw.has_heat_soak_macro();
+    macros["has_purge_line"] = hw.has_purge_line_macro();
     macros["led_macro_count"] = static_cast<int>(hw.led_macros().size());
 
     // Name-level data for printer detection analysis. Sorted, so the report and
