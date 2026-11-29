@@ -1158,12 +1158,19 @@ failed (the first is named on stderr, the walk continues), 2 no ctl server answe
 argument, 3 a printer that is not idle, 4 a foreign modal, 64 a refused verb.
 
 A dismissed modal can carry a printer-side action, and `reset` dismisses modals, so the walk
-runs only on an idle printer. It reads `get print_state` before the walk and before every step and
-stops with exit 3 unless the value is `standby`, `complete`, `cancelled` or `error` (an unreadable
-value counts as not idle). With `--moonraker http://HOST:7125` it also asks Moonraker for
-`print_stats.state` with curl at the same points and requires both to read idle, because the app's
-value can be stale. Before each `reset` it checks that the frontmost layer is still the
-screen it put up; a modal it did not open stops the walk with exit 4 and is left in place.
+runs only on an idle printer, judged by two sources that must both read `standby`, `complete`,
+`cancelled` or `error`: the app (`get print_state`) and Klipper through Moonraker
+(`print_stats.state`, one curl GET of `/printer/objects/query?print_stats=state`). The app's value
+can be stale, so a disagreement (say the app reads `complete` while Moonraker reads `printing`)
+refuses the walk and names both values. Both are read before the walk, at the start of every step,
+before every click and before every reset; an unreadable value counts as not idle (exit 3).
+
+The Moonraker check is required. The URL comes from `--moonraker http://HOST:7125`, else from the
+`settings.json` in `$HELIX_CONFIG_DIR` (default `~/helixscreen/config`) when it names exactly one
+`moonraker_host`. With neither, the script refuses to run (exit 2). A `--test` mock has no
+Moonraker, so a mock run needs a stub one behind `--moonraker`. Before each reset it also checks
+that the frontmost layer is still the screen the walk put up; a modal it did not open stops the
+walk with exit 4 and is left in place.
 
 It is read-only in code, not by convention: every call goes through `lab_ctl`, which refuses any
 verb outside `LAB_ALLOWED_VERBS` before the client runs, and permits `click` only on the

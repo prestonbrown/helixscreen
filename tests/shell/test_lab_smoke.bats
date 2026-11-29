@@ -1,6 +1,12 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 
+moonraker_says() {
+    printf '#!/usr/bin/env bash\necho "$*" >>"$FAKE_CALLS.curl"\nprintf %%s %q\n' "{\"result\": {\"status\": {\"print_stats\": {\"state\": \"$1\"}}}}" >"$BATS_TEST_TMPDIR/curl"
+    chmod +x "$BATS_TEST_TMPDIR/curl"
+    case ":$PATH:" in *":$BATS_TEST_TMPDIR:"*) ;; *) PATH="$BATS_TEST_TMPDIR:$PATH" ;; esac
+}
+
 setup() {
     load helpers
     SMOKE="$BATS_TEST_DIRNAME/../../scripts/lab-smoke.sh"
@@ -36,6 +42,12 @@ esac
 SH
     chmod +x "$FAKE"
     export FAKE_CALLS="$CALLS"
+    # The app's config names one Moonraker, and a stub curl answers for it: idle by default.
+    export HELIX_CONFIG_DIR="$BATS_TEST_TMPDIR/cfg"
+    mkdir -p "$HELIX_CONFIG_DIR"
+    printf '{"printers":{"default":{"moonraker_host":"printer.invalid","moonraker_port":7125}}}\n' \
+        >"$HELIX_CONFIG_DIR/settings.json"
+    moonraker_says standby
     : >"$CALLS"
 }
 
@@ -132,9 +144,10 @@ SH
 
 @test "a printing printer stops the walk before any step, with exit 3" {
     echo printing >"$CALLS.printstate"
+    moonraker_says printing
     run "$SMOKE" --bin "$FAKE" --out "$OUT" /s
     [ "$status" -eq 3 ]
-    contains "printer is not idle (print_state=printing)" "$output"
+    contains "printer is not idle: app print_state=printing" "$output"
     ! grep -Eq '^(navigate|click|reset) ' "$CALLS"
 }
 
@@ -166,32 +179,67 @@ SH
     ! grep -q '^reset' "$CALLS"
 }
 
-moonraker_says() {
-    printf '#!/usr/bin/env bash\nprintf %%s %q\n' "{\"result\": {\"status\": {\"print_stats\": {\"state\": \"$1\"}}}}" >"$BATS_TEST_TMPDIR/curl"
-    chmod +x "$BATS_TEST_TMPDIR/curl"
-    PATH="$BATS_TEST_TMPDIR:$PATH"
-}
-
-@test "Moonraker reporting a print stops the walk even when the app says standby" {
+@test "app says complete, Moonraker says printing: refused as a disagreement naming both" {
+    echo complete >"$CALLS.printstate"
     moonraker_says printing
-    run "$SMOKE" --bin "$FAKE" --out "$OUT" --moonraker http://printer.invalid:7125 /s
+    run "$SMOKE" --bin "$FAKE" --out "$OUT" /s
     [ "$status" -eq 3 ]
-    contains "Moonraker print_stats.state=printing" "$output"
+    contains "app and Moonraker disagree: app print_state=complete, Moonraker print_stats.state=printing" "$output"
     ! grep -Eq '^(navigate|click|reset) ' "$CALLS"
 }
 
-@test "an unreachable Moonraker counts as not idle" {
-    printf '#!/usr/bin/env bash\nexit 7\n' >"$BATS_TEST_TMPDIR/curl"
-    chmod +x "$BATS_TEST_TMPDIR/curl"
-    PATH="$BATS_TEST_TMPDIR:$PATH" run "$SMOKE" --bin "$FAKE" --out "$OUT" --moonraker http://printer.invalid:7125 /s
+@test "app says printing, Moonraker says standby: refused as a disagreement" {
+    echo printing >"$CALLS.printstate"
+    run "$SMOKE" --bin "$FAKE" --out "$OUT" /s
     [ "$status" -eq 3 ]
-    contains "print_stats.state=unreadable" "$output"
+    contains "app and Moonraker disagree" "$output"
 }
 
-@test "both idle lets the walk run" {
-    moonraker_says standby
-    run "$SMOKE" --bin "$FAKE" --out "$OUT" --moonraker http://printer.invalid:7125 /s
+@test "an unreachable Moonraker refuses the walk" {
+    printf '#!/usr/bin/env bash\nexit 7\n' >"$BATS_TEST_TMPDIR/curl"
+    run "$SMOKE" --bin "$FAKE" --out "$OUT" /s
+    [ "$status" -eq 3 ]
+    contains "Moonraker print_stats.state=unreadable" "$output"
+    ! grep -Eq '^(navigate|click|reset) ' "$CALLS"
+}
+
+@test "Moonraker starting a print mid-walk stops it before the next click" {
+    cat >"$BATS_TEST_TMPDIR/curl" <<'SH'
+#!/usr/bin/env bash
+n=$(wc -l <"$FAKE_CALLS.curl" 2>/dev/null || echo 0)
+echo x >>"$FAKE_CALLS.curl"
+if [ "$n" -ge 10 ]; then s=printing; else s=standby; fi
+printf '{"result":{"status":{"print_stats":{"state":"%s"}}}}' "$s"
+SH
+    chmod +x "$BATS_TEST_TMPDIR/curl"
+    run "$SMOKE" --bin "$FAKE" --out "$OUT" /s
+    [ "$status" -eq 3 ]
+    contains "Moonraker print_stats.state=printing" "$output"
+}
+
+@test "the Moonraker URL comes from --moonraker, else the config" {
+    run "$SMOKE" --bin "$FAKE" --out "$OUT" --moonraker http://other.invalid:7126 /s
     [ "$status" -eq 0 ]
+    grep -q "http://other.invalid:7126/printer/objects/query" "$CALLS.curl"
+    run "$SMOKE" --bin "$FAKE" --out "$OUT" /s
+    [ "$status" -eq 0 ]
+    grep -q "http://printer.invalid:7125/printer/objects/query?print_stats=state" "$CALLS.curl"
+}
+
+@test "no Moonraker from a flag or the config refuses to run" {
+    rm "$HELIX_CONFIG_DIR/settings.json"
+    run "$SMOKE" --bin "$FAKE" --out "$OUT" /s
+    [ "$status" -eq 2 ]
+    contains "refusing to run without a Moonraker" "$output"
+    ! grep -Eq '^(navigate|click|reset|ping) ' "$CALLS"
+}
+
+@test "a config naming several printers is ambiguous and refuses to run" {
+    printf '{"printers":{"a":{"moonraker_host":"one.invalid"},"b":{"moonraker_host":"two.invalid"}}}\n' \
+        >"$HELIX_CONFIG_DIR/settings.json"
+    run "$SMOKE" --bin "$FAKE" --out "$OUT" /s
+    [ "$status" -eq 2 ]
+    contains "refusing to run without a Moonraker" "$output"
 }
 
 @test "a non-http Moonraker value is a usage error" {

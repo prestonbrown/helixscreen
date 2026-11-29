@@ -15,16 +15,17 @@
 #   0  every screen passed
 #   1  a screen failed (the first failure is named on stderr; the walk continues so the
 #      table covers every screen)
-#   2  no usable instance at the socket, or a bad argument: NOT a pass
-#   3  the printer is not idle (print_state): the walk stops at once, NOT a pass
+#   2  no usable instance at the socket, no Moonraker to check, or a bad argument: NOT a pass
+#   3  the printer is not idle, or the app and Moonraker disagree: the walk stops at once, NOT a pass
 #   4  a modal the walk did not open is on screen: the walk stops and leaves it alone
 #   64 a ctl verb outside the allowlist was requested (see lab_ctl)
 #
 # Read-only by design. A dismissed modal can carry a printer-side action (an action prompt, a
 # runout or pause dialog), and `reset` dismisses modals, so the walk runs only on an idle
 # printer: `get print_state` must read standby, complete, cancelled or error before the walk and
-# before every step; with --moonraker http://HOST:7125 it also asks Moonraker for
-# print_stats.state and requires both to read idle. It also never clears a modal it did not open: before each reset it checks
+# before every step; it also asks Moonraker for print_stats.state (--moonraker
+# http://HOST:7125, else the host in the app's settings.json) and requires both to read idle;
+# with no Moonraker to ask, it refuses to run. It also never clears a modal it did not open: before each reset it checks
 # that the frontmost layer is still the screen it put up, and stops otherwise. Every ctl call goes through lab_ctl, which refuses any verb that is not
 # in LAB_ALLOWED_VERBS before the client runs. The walk never sends gcode, homes, heats,
 # moves, starts a print, or cancels one: `click` is allowed only on the open-handler targets in
@@ -151,27 +152,39 @@ lab_check_instance() {
 
 LAB_IDLE_STATES="standby complete cancelled error"
 
-# lab_guard_idle: 0 when print_state (read with `get print_state`) is idle; else records the
-# abort and returns 3. An unreadable state counts as not idle.
+# lab_guard_idle: 0 only when BOTH the app (`get print_state`) and Klipper through Moonraker
+# (print_stats.state) read idle; else records the abort and returns 3. The app's value can be
+# stale (it reported "complete" on a printer that was printing), so neither source is trusted
+# alone. An unreadable value counts as not idle; a disagreement names both values.
 lab_guard_idle() {
-  local out state
+  local out app mr
   out=$(lab_ctl get print_state 2>&1) || out=""
-  state=$(printf '%s' "$out" | sed -n 's/.*"value":"\([^"]*\)".*/\1/p')
-  if ! lab_in_list "$state" "$LAB_IDLE_STATES"; then
-    lab_record walk FAIL "printer is not idle (print_state=${state:-unreadable}); walk aborted"
-    return 3
-  fi
-  [ -n "$LAB_MOONRAKER" ] || return 0
-  # The app's own state can be stale (it reported "complete" on a printer that was printing),
-  # so Moonraker is asked directly as well. One GET of print_stats.state; both must read idle.
+  app=$(printf '%s' "$out" | sed -n 's/.*"value":"\([^"]*\)".*/\1/p')
   out=$(curl -fsS --max-time 5 "$LAB_MOONRAKER/printer/objects/query?print_stats=state" 2>/dev/null) \
     || out=""
-  state=$(printf '%s' "$out" | sed -n 's/.*"state": *"\([^"]*\)".*/\1/p')
-  if lab_in_list "$state" "$LAB_IDLE_STATES"; then
-    return 0
+  mr=$(printf '%s' "$out" | sed -n 's/.*"state": *"\([^"]*\)".*/\1/p')
+  local app_idle=0 mr_idle=0
+  lab_in_list "$app" "$LAB_IDLE_STATES" && app_idle=1
+  lab_in_list "$mr" "$LAB_IDLE_STATES" && mr_idle=1
+  [ "$app_idle$mr_idle" = 11 ] && return 0
+  if [ "$app_idle$mr_idle" = 10 ] || [ "$app_idle$mr_idle" = 01 ]; then
+    lab_record walk FAIL "app and Moonraker disagree: app print_state=${app:-unreadable}, Moonraker print_stats.state=${mr:-unreadable}; refusing, walk aborted"
+  else
+    lab_record walk FAIL "printer is not idle: app print_state=${app:-unreadable}, Moonraker print_stats.state=${mr:-unreadable}; walk aborted"
   fi
-  lab_record walk FAIL "printer is not idle (Moonraker print_stats.state=${state:-unreadable}); walk aborted"
   return 3
+}
+
+# lab_config_moonraker <config dir>: the Moonraker URL in the app's settings.json, or nothing.
+# Several distinct hosts (a multi-printer config) are ambiguous, so none is returned.
+lab_config_moonraker() {
+  local f="$1/settings.json" hosts port
+  [ -r "$f" ] || return 0
+  hosts=$(grep -o '"moonraker_host"[[:space:]]*:[[:space:]]*"[^"]*"' "$f" \
+    | sed 's/.*:[[:space:]]*"\([^"]*\)"/\1/' | sort -u)
+  [ -n "$hosts" ] && [ "$(printf '%s\n' "$hosts" | wc -l)" -eq 1 ] || return 0
+  port=$(grep -o '"moonraker_port"[[:space:]]*:[[:space:]]*[0-9]*' "$f" | head -1 | grep -o '[0-9]*$')
+  printf 'http://%s:%s' "$hosts" "${port:-7125}"
 }
 
 # lab_top_layer: the frontmost layer `ls` reports, empty when unreadable.
@@ -232,6 +245,7 @@ lab_step_overlay() {
     lab_record "$name" FAIL "navigate $panel was refused"
     return 0
   fi
+  lab_guard_idle || return $?
   if ! lab_ctl click "$target" >/dev/null 2>&1; then
     lab_record "$name" FAIL "click $target found no opener on $panel"
     return 0
@@ -274,17 +288,27 @@ lab_main() {
     return $?
   fi
 
-  case "$LAB_MOONRAKER" in
-    "" | http://* | https://*) LAB_MOONRAKER="${LAB_MOONRAKER%/}" ;;
-    *) echo "lab-smoke: --moonraker takes an http(s) URL" >&2; return 2 ;;
-  esac
-
   if [ "${#pos[@]}" -ne 1 ]; then
     echo "lab-smoke: expected exactly one socket path" >&2
     lab_usage
     return 2
   fi
   LAB_SOCKET="${pos[0]}"
+
+  case "$LAB_MOONRAKER" in
+    "" | http://* | https://*) LAB_MOONRAKER="${LAB_MOONRAKER%/}" ;;
+    *) echo "lab-smoke: --moonraker takes an http(s) URL" >&2; return 2 ;;
+  esac
+  if [ -z "$LAB_MOONRAKER" ]; then
+    LAB_MOONRAKER=$(lab_config_moonraker "${HELIX_CONFIG_DIR:-$HOME/helixscreen/config}")
+  fi
+  if [ -z "$LAB_MOONRAKER" ]; then
+    echo "lab-smoke: refusing to run without a Moonraker to check the print state against:" \
+      "pass --moonraker http://HOST:7125, or run where \$HELIX_CONFIG_DIR (default" \
+      "$HOME/helixscreen/config) holds a settings.json naming exactly one moonraker_host" >&2
+    return 2
+  fi
+
   [ -n "$LAB_OUT" ] || LAB_OUT="./lab-smoke-$(date -u +%Y%m%dT%H%M%SZ)"
   mkdir -p "$LAB_OUT" || { echo "lab-smoke: cannot create $LAB_OUT" >&2; return 2; }
   : >"$LAB_OUT/summary.tsv"
