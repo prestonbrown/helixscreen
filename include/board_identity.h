@@ -52,8 +52,9 @@ struct Info {
 /// key except "mips" and "armv7" is Generic. For "mips" the FlashForge machine id names
 /// Ad5x, Creator5 or Creator5Pro; otherwise a FlashForge mod tree without a machine id (the
 /// Forge-X chroot) is an Ad5x; otherwise the board is a K1. For "armv7" an OpenCentauri
-/// COSMOS host is a Cc1, a host with an AD5M firmware's tree (FlashForge stock, ZMOD,
-/// Forge-X, Klipper Mod) an Ad5m, and a host with neither Generic. Probes resolve under
+/// COSMOS host (elegoo_cosmos_host) is a Cc1, a host with an AD5M firmware's tree (FlashForge
+/// stock, ZMOD, Forge-X, Klipper Mod) an Ad5m, and a host with neither Generic. Probes resolve
+/// under
 /// @p probe_root.
 Board resolve(const std::string& platform_key, const std::string& probe_root = "/");
 

@@ -102,6 +102,14 @@ TEST_CASE("board::resolve names an armv7 board only from its own firmware's evid
     TempDirGuard tmp;
     const auto exec = fs::perms::owner_all | fs::perms::group_read | fs::perms::others_read;
     CHECK(resolve("armv7", make_cosmos_root(tmp.path / "cosmos", exec)) == Board::Cc1);
+    // Either other Centauri Carbon marker alone, with no update tool at all.
+    const fs::path conf = tmp.path / "cosmos-conf";
+    fs::create_directories(conf / "etc/klipper/config");
+    std::ofstream(conf / "etc/klipper/config/cosmos.conf") << "[ui]\n";
+    CHECK(resolve("armv7", conf.string()) == Board::Cc1);
+    const fs::path partition = tmp.path / "user-resource";
+    fs::create_directories(partition / "user-resource");
+    CHECK(resolve("armv7", partition.string()) == Board::Cc1);
 
     // Every AD5M firmware: stock FlashForge, ZMOD, both Forge-X descriptors and its overlay
     // root, and Klipper Mod before and after v00.06.

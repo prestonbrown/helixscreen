@@ -101,8 +101,9 @@ Board resolve(const std::string& platform_key, const std::string& probe_root) {
         if (ad5m_firmware_present(probe_root))
             return Board::Ad5m;
         spdlog::warn("[board] armv7 host under '{}' shows neither board: no executable "
-                     "/usr/bin/update-cosmos (Centauri Carbon), no FlashForge, ZMOD, Forge-X "
-                     "or Klipper Mod tree (AD5M); running as a generic host",
+                     "/usr/bin/update-cosmos, cosmos.conf or /user-resource (Centauri Carbon), "
+                     "no FlashForge, ZMOD, Forge-X or Klipper Mod tree (AD5M); running as a "
+                     "generic host",
                      probe_root);
         return Board::Generic;
     }

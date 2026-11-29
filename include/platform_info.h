@@ -128,11 +128,14 @@ enum class FlashForgeMachine {
 /// resolve under `probe_root` (default "/") for tests.
 std::optional<FlashForgeMachine> flashforge_machine_id(const std::string& probe_root = "/");
 
-/// True when the host runs OpenCentauri COSMOS, the Centauri Carbon firmware: its
-/// `/usr/bin/update-cosmos` tool is present and executable. The AD5M and the Centauri
-/// Carbon share the armv7 binary, the CPU and the kernel version, and this is what tells
-/// them apart, the same rule the installer's detect_platform() applies
-/// (scripts/lib/installer/platform.sh). Probes resolve under `probe_root` (default "/").
+/// True when the host is a Centauri Carbon running OpenCentauri COSMOS, from any one of
+/// three markers: COSMOS's executable `/usr/bin/update-cosmos` (the installer's
+/// detect_platform() rule, scripts/lib/installer/platform.sh), its config file
+/// `/etc/klipper/config/cosmos.conf`, or the board's `/user-resource` partition, which
+/// HelixScreen's own install lives on. Any one is enough, so a COSMOS release that
+/// renames or drops its update tool still reads as the Centauri Carbon. The AD5M and the
+/// Centauri Carbon share the armv7 binary, the CPU and the kernel version, and this is
+/// what tells them apart. Probes resolve under `probe_root` (default "/").
 bool elegoo_cosmos_host(const std::string& probe_root = "/");
 
 /// The printer-database spelling of a board ("FlashForge Creator 5 Pro"), the
