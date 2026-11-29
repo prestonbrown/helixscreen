@@ -143,6 +143,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     // A short box at the two-column width: too narrow for the date and uptime on one
     // line, tall enough for the three lines stacked.
     h.resize(2, 1, w_normal(), h_tall() - 1);
+    CHECK(clock_size_mode(h.widget()) == 2);
     CHECK_FALSE(lv_obj_is_hidden(date_label));
     REQUIRE_FALSE(lv_obj_is_hidden(uptime_label));
     lv_area_t date_area;
@@ -156,5 +157,10 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
     // One column narrower, the same height keeps the uptime off.
     h.resize(1, 1, w_normal() - 1, h_tall() - 1);
+    CHECK(clock_size_mode(h.widget()) == 1);
     CHECK(lv_obj_is_hidden(uptime_label));
+
+    // Where the date and uptime fit on one line, beside still wins over stacking.
+    h.resize(2, 1, w_wide(), h_tall() - 1);
+    CHECK(clock_size_mode(h.widget()) == 4);
 }
