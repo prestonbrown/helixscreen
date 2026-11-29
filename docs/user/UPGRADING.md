@@ -124,7 +124,7 @@ curl -sSL https://releases.helixscreen.org/install.sh | sh -s -- --update --vers
 
 A beta version, such as `v1.1.0-beta.9`, can be installed the same way.
 
-The release lists the installer checks describe only the newest version on each channel, so an older version picked this way is installed without a signature check. Over plain HTTP the installer refuses it unless you set `HELIX_ALLOW_UNSIGNED=1`; to be safe, download that version's zip from the [releases page](https://github.com/prestonbrown/helixscreen/releases) on your computer and install it with `--local`.
+The release lists the installer checks describe only the newest version on each channel, so an older version picked this way is installed without a signature check. Over plain HTTP the installer refuses it unless you run it with the environment variable `HELIX_ALLOW_UNSIGNED` set to 1; to be safe, download that version's zip from the [releases page](https://github.com/prestonbrown/helixscreen/releases) on your computer and install it with `--local`.
 
 To go back to an older version from the app, switch **Settings > Updates > Update Channel** to a channel whose latest version is older than yours. Install Update then asks **Install Older Version?** before it goes ahead. Anything added in the newer version is removed, and settings the newer version wrote are not converted back.
 
