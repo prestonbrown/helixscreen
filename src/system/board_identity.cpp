@@ -2,7 +2,7 @@
 #include "board_identity.h"
 
 #include "core/data_root_resolver.h"
-#include "core/text_io.h"
+#include "core/file_io.h"
 #include "helix_fs.h"
 #include "json_utils.h"
 #include "platform_info.h"
