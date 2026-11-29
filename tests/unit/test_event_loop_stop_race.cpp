@@ -309,3 +309,124 @@ TEST_CASE("EventLoop: pause() and resume() from another thread hold and release 
     CHECK(busy.thread().loop()->isRunning());
     REQUIRE(soon([&] { return busy.ticks.load() > held; }));
 }
+
+TEST_CASE("EventLoopThread: stop(true) waits for a loop that is already tearing itself down",
+          "[libhv][event_loop_stop][eventloop][threading]") {
+    // The loop ends from its own thread here, so EventLoopThread::stop() is never
+    // the one that asks. EventLoop::run() then clears the loop and frees it, and
+    // the free runs the close callback of every handle still open. A stop(true)
+    // from the owner inside that window must wait for the loop thread: what the
+    // callback touches is destroyed right after it returns.
+    struct Teardown {
+        std::atomic<bool> in_close{false};
+        std::atomic<bool> released{false};
+        std::atomic<bool> closed{false};
+    } state;
+
+    int fds[2];
+    REQUIRE(::socketpair(AF_UNIX, SOCK_STREAM, 0, fds) == 0);
+    auto thread = std::make_unique<hv::EventLoopThread>();
+    thread->start(true, [&]() -> int {
+        hio_t* io = hio_get(thread->loop()->loop(), fds[0]);
+        if (io == nullptr) {
+            return -1;
+        }
+        hio_set_context(io, &state);
+        hio_setcb_close(io, [](hio_t* io) {
+            auto* state = static_cast<Teardown*>(hio_context(io));
+            state->in_close = true;
+            // Held until released, three seconds at the most.
+            for (int i = 0; i < 3000 && !state->released.load(); ++i) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            }
+            state->closed = true;
+        });
+        hio_read_start(io);
+        hv::EventLoopPtr loop = thread->loop();
+        loop->setTimeout(1, [loop](hv::TimerID) { loop->stop(); });
+        return 0;
+    });
+    REQUIRE(soon([&] { return state.in_close.load(); }));
+
+    // The callback is released 100 ms from now, whoever is waiting on it.
+    struct Releaser {
+        std::thread thread;
+        ~Releaser() {
+            if (thread.joinable()) {
+                thread.join();
+            }
+        }
+    } releaser{std::thread([&]() {
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        state.released = true;
+    })};
+
+    thread->stop(true);
+
+    // stop(true) came back while the loop thread was still in the callback.
+    CHECK(state.closed.load());
+
+    ::close(fds[1]);
+}
+
+TEST_CASE("EventLoopThread: stop(true) waits even when the stop was already asked",
+          "[libhv][event_loop_stop][eventloop][threading]") {
+    // A first stop() only asks: the loop thread can still be inside a callback.
+    std::atomic<bool> in_callback{false};
+    std::atomic<bool> callback_done{false};
+    auto thread = std::make_unique<hv::EventLoopThread>();
+    thread->start(true, [&]() -> int {
+        thread->loop()->setTimeout(1, [&](hv::TimerID) {
+            in_callback = true;
+            std::this_thread::sleep_for(std::chrono::milliseconds(300));
+            callback_done = true;
+        });
+        return 0;
+    });
+
+    REQUIRE(soon([&] { return in_callback.load(); }));
+    thread->stop();
+    thread->stop(true);
+
+    CHECK(callback_done.load());
+}
+
+TEST_CASE("EventLoopThread: two threads that both ask to wait both come back",
+          "[libhv][event_loop_stop][eventloop][threading]") {
+    // A std::thread joins once. Both ask while the loop thread is still inside
+    // its callback, so both find a thread to wait for.
+    std::atomic<bool> in_callback{false};
+    auto thread = std::make_unique<hv::EventLoopThread>();
+    thread->start(true, [&]() -> int {
+        thread->loop()->setTimeout(1, [&](hv::TimerID) {
+            in_callback = true;
+            std::this_thread::sleep_for(std::chrono::milliseconds(400));
+        });
+        return 0;
+    });
+    REQUIRE(soon([&] { return in_callback.load(); }));
+
+    std::atomic<int> ready{0};
+    std::atomic<bool> go{false};
+    std::atomic<int> returned{0};
+    std::vector<std::thread> waiters;
+    for (int i = 0; i < 2; ++i) {
+        waiters.emplace_back([&]() {
+            ready.fetch_add(1);
+            while (!go.load()) {
+                std::this_thread::yield();
+            }
+            thread->stop(true);
+            returned.fetch_add(1);
+        });
+    }
+    while (ready.load() < 2) {
+        std::this_thread::yield();
+    }
+    go = true;
+    for (auto& waiter : waiters) {
+        waiter.join();
+    }
+
+    CHECK(returned.load() == 2);
+}

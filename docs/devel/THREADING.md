@@ -984,6 +984,13 @@ until its thread has left it. Without it a callback's post could hand libhv a NU
 take the loop thread down with a SIGSEGV: `tests/unit/test_event_loop_stop_race.cpp` forces
 that crash under ThreadSanitizer on an unpatched tree.
 
+`EventLoopThread::stop(true)` waits for the loop thread whether or not this call is the one that
+asked the loop to stop, and `join()` recognizes the loop thread by the id it stored at its start
+(`patches/libhv-eventloopthread-join.patch`). Before it, `stop(true)` asked the loop for its thread
+id and got the caller's own back once `EventLoop::run()` had cleared the loop, so it returned without
+joining and an owner that then destroyed what a close callback still used raced `hloop_free()`.
+`tests/unit/test_event_loop_stop_race.cpp` forces both windows.
+
 `EventLoopThread` cannot be restarted after `stop()`, because the loop is gone once its
 thread has left `run()`. A backend that must survive being disabled keeps its thread running
 and tears its connections down instead, as both WiFi backends do in their `stop()`.

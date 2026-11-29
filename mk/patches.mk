@@ -106,6 +106,7 @@ LIBHV_PATCHED_FILES := \
 	cpputil/hthreadpool.h \
 	event/hloop.c \
 	evpp/EventLoop.h \
+	evpp/EventLoopThread.h \
 	evpp/TcpClient.h \
 	http/HttpMessage.h \
 	http/client/WebSocketClient.h \
@@ -663,8 +664,9 @@ $(PATCHES_STAMP): $(PATCH_FILES) $(LVGL_HEAD) $(LIBHV_HEAD) $(LUA_HEAD) $(APPLIE
 	$(Q)$(APPLY_PATCH) $(LIBHV_DIR) $(PATCH_DIR)/libhv-outbound-socket-hook.patch "libhv outbound socket hook patch" "Without it the Android app cannot route LAN printer sockets over a Wi-Fi that has no internet."
 	$(Q)$(APPLY_PATCH) $(LIBHV_DIR) $(PATCH_DIR)/libhv-http-request-hook.patch "libhv HTTP request hook patch" "Without it no HTTP request carries the Moonraker API key, so a printer with force_logins rejects every one."
 	$(Q)$(APPLY_PATCH) $(LIBHV_DIR) $(PATCH_DIR)/libhv-eventloop-stop-race.patch "libhv EventLoop stop race patch" "Without it EventLoop::stop() clears the loop while the loop thread still reads it: a callback's post hands the NULL to hloop_post_event(), which does not check for one, and the loop thread takes a SIGSEGV (nightly TSAN data race in test_live_sweep_preview; tests/unit/test_event_loop_stop_race.cpp forces the crash on an unpatched tree)."
+	$(Q)$(APPLY_PATCH) $(LIBHV_DIR) $(PATCH_DIR)/libhv-eventloopthread-join.patch "libhv EventLoopThread join patch" "Without it EventLoopThread::stop(true) returns without joining once EventLoop::run() has cleared the loop, or when a stop was already asked: the owner then destroys what the loop thread's close callbacks still use (tests/unit/test_event_loop_stop_race.cpp forces both)."
 	$(Q)if [ -d "$(LIBHV_DIR)/include/hv" ]; then \
-		for h in evpp/EventLoop.h evpp/TcpClient.h http/client/WebSocketClient.h cpputil/hthreadpool.h http/HttpMessage.h base/hsocket.h http/client/HttpClient.h; do \
+		for h in evpp/EventLoop.h evpp/EventLoopThread.h evpp/TcpClient.h http/client/WebSocketClient.h cpputil/hthreadpool.h http/HttpMessage.h base/hsocket.h http/client/HttpClient.h; do \
 			base=$$(basename $$h); \
 			if ! diff -q "$(LIBHV_DIR)/$$h" "$(LIBHV_DIR)/include/hv/$$base" >/dev/null 2>&1; then \
 				echo "$(YELLOW)→ Syncing patched $$base to include/hv/$(RESET)"; \
