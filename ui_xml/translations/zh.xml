@@ -58,6 +58,8 @@
   <translation tag="%zu plugins failed to load" zh="%zu 个插件加载失败"/>
   <translation tag="&apos;{}&apos; already exists. Replace the stored mesh?" zh="&apos;{}&apos; 已存在。替换已保存的网格？"/>
   <translation tag="&apos;{}&apos; and &apos;{}&apos; already exist. Replace the stored meshes?" zh="&apos;{}&apos; 和 &apos;{}&apos; 已存在。替换已保存的网格？"/>
+  <translation tag="(Auto: {})" zh="（自动：{}）"/>
+  <translation tag="(Empty)" zh="（空）"/>
   <translation tag="(different grade)" zh="（等级不同）"/>
   <translation tag="(incompatible)" zh="(不兼容)"/>
   <translation tag="(multi-tool)" zh="(多工具)"/>

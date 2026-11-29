@@ -64,6 +64,8 @@
   <translation tag="%zu plugins failed to load" fr="%zu plugins n&apos;ont pas pu se charger"/>
   <translation tag="&apos;{}&apos; already exists. Replace the stored mesh?" fr="&apos;{}&apos; existe déjà. Remplacer le maillage enregistré ?"/>
   <translation tag="&apos;{}&apos; and &apos;{}&apos; already exist. Replace the stored meshes?" fr="&apos;{}&apos; et &apos;{}&apos; existent déjà. Remplacer les maillages enregistrés ?"/>
+  <translation tag="(Auto: {})" fr="(Auto : {})"/>
+  <translation tag="(Empty)" fr="(Vide)"/>
   <translation tag="(different grade)" fr="(grade différent)"/>
   <translation tag="(incompatible)" fr="(incompatible)"/>
   <translation tag="(multi-tool)" fr="(multi-outils)"/>

@@ -58,6 +58,8 @@
   <translation tag="%zu plugins failed to load" it="Caricamento di %zu plugin non riuscito"/>
   <translation tag="&apos;{}&apos; already exists. Replace the stored mesh?" it="&apos;{}&apos; esiste già. Sostituire la mesh salvata?"/>
   <translation tag="&apos;{}&apos; and &apos;{}&apos; already exist. Replace the stored meshes?" it="&apos;{}&apos; e &apos;{}&apos; esistono già. Sostituire le mesh salvate?"/>
+  <translation tag="(Auto: {})" it="(Auto: {})"/>
+  <translation tag="(Empty)" it="(Vuoto)"/>
   <translation tag="(different grade)" it="(grado diverso)"/>
   <translation tag="(incompatible)" it="(incompatibile)"/>
   <translation tag="(multi-tool)" it="(multi-utensile)"/>
