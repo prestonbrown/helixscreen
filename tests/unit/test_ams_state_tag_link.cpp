@@ -577,3 +577,39 @@ TEST_CASE_METHOD(TagLinkFixture,
     CHECK(store->pairings.at(kUid) == kTaggedSpool);
     CHECK(store->pair_calls == 0);
 }
+
+TEST_CASE_METHOD(TagLinkFixture, "a pick made while the tag's lookup is out stays on the lane",
+                 "[ams][tag_link][tag_pairing]") {
+    auto store = use_pairings();
+    store->pairings[kUid] = kTaggedSpool;
+    store->hold_lookups = true;
+    insert_uid(kUid);
+    REQUIRE(linked() == 0);
+    REQUIRE(store->held.size() == 1);
+
+    pick(kOtherSpool);
+    store->release_lookups();
+    ui::UpdateQueue::instance().drain_until_empty();
+    frame();
+    frame();
+    CHECK(linked() == kOtherSpool);
+    CHECK(store->pairings.at(kUid) == kOtherSpool);
+}
+
+TEST_CASE_METHOD(TagLinkFixture, "an answer from the store before a switch is dropped",
+                 "[ams][tag_link][tag_pairing]") {
+    auto before = use_pairings();
+    before->pairings[kUid] = kTaggedSpool;
+    before->hold_lookups = true;
+    insert_uid(kUid);
+    REQUIRE(before->held.size() == 1);
+
+    // Another printer's store: it has no pairing for the tag.
+    auto after = use_pairings();
+    before->release_lookups();
+    ui::UpdateQueue::instance().drain_until_empty();
+    frame();
+    frame();
+    CHECK(linked() == 0);
+    CHECK(after->lookups == 1);
+}

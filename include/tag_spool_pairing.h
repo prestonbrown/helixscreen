@@ -14,8 +14,9 @@ namespace helix::ams {
 /// user picks becomes its pairing.
 ///
 /// Each lane resolves its seated UID once per insert: the first answer the
-/// store gives while that UID stays seated is what lane_spool() reports until
-/// the UID changes or the lane empties. AmsState hands it to
+/// store gives while that UID stays seated, or a pick the user made before it
+/// came, is what lane_spool() reports until the UID changes or the lane
+/// empties. AmsState hands it to
 /// TagSpoolLinkTracker as the tag's spool id, so a paired tag links its lane on
 /// an insert under the same rules as a tag that names its spool. A pairing
 /// that changes while the tag stays seated (a pick, a failed write) is no new

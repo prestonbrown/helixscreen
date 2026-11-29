@@ -2596,6 +2596,7 @@ void AmsState::sync_tag_spool_link(AmsBackend& backend, int slot_index, const Sl
 void AmsState::set_spool_tag_pairings(std::shared_ptr<helix::ams::ISpoolTagPairings> pairings) {
     assert_main_thread();
     tag_pairings_ = std::move(pairings);
+    ++tag_pairings_generation_;
     tag_pairing_tracker_.clear();
 }
 
@@ -2616,19 +2617,24 @@ std::optional<int> AmsState::sync_tag_pairing(AmsBackend& backend, int slot_inde
     if (tag_pairing_tracker_.needs_lookup(uid)) {
         tag_pairing_tracker_.begin_lookup(uid);
         auto tok = async_lifetime_.token();
-        tag_pairings_->lookup(uid, [tok, uid](const helix::ams::TagPairingLookup& lookup) {
-            tok.defer("AmsState::tag_pairing_lookup", [uid, lookup]() {
-                auto& ams = AmsState::instance();
-                ams.tag_pairing_tracker_.finish_lookup(uid, lookup);
-                if (!lookup.answered) {
-                    spdlog::warn("[AMS State] Pairing of tag {} could not be read", uid);
-                    return;
-                }
-                // The answer is for a lane that may not report another frame
-                // soon, so the lanes read it now.
-                ams.sync_from_backend();
+        const unsigned generation = tag_pairings_generation_;
+        tag_pairings_->lookup(
+            uid, [tok, uid, generation](const helix::ams::TagPairingLookup& lookup) {
+                tok.defer("AmsState::tag_pairing_lookup", [uid, lookup, generation]() {
+                    auto& ams = AmsState::instance();
+                    if (generation != ams.tag_pairings_generation_) {
+                        return;
+                    }
+                    ams.tag_pairing_tracker_.finish_lookup(uid, lookup);
+                    if (!lookup.answered) {
+                        spdlog::warn("[AMS State] Pairing of tag {} could not be read", uid);
+                        return;
+                    }
+                    // The answer is for a lane that may not report another frame
+                    // soon, so the lanes read it now.
+                    ams.sync_from_backend();
+                });
             });
-        });
     }
     if (const std::optional<int> pick = tag_pairing_tracker_.observe(slot_index, uid)) {
         store_tag_pairing(slot_index, uid, *pick);
@@ -2641,8 +2647,10 @@ void AmsState::store_tag_pairing(int slot_index, const std::string& uid, int spo
     spdlog::info("[AMS State] Slot {} tag {} paired with Spoolman spool {}", slot_index, uid,
                  spool_id);
     auto tok = async_lifetime_.token();
+    const unsigned generation = tag_pairings_generation_;
     tag_pairings_->pair(
-        uid, spool_id, [tok, uid, spool_id](helix::ams::PairResult result, const std::string& err) {
+        uid, spool_id,
+        [tok, uid, spool_id, generation](helix::ams::PairResult result, const std::string& err) {
             if (result == helix::ams::PairResult::Done) {
                 return;
             }
@@ -2650,7 +2658,10 @@ void AmsState::store_tag_pairing(int slot_index, const std::string& uid, int spo
             // The lane keeps the pick either way; only the pairing is not kept.
             spdlog::warn("[AMS State] Tag {} not paired with Spoolman spool {}{}: {}", uid,
                          spool_id, conflict ? " (Spoolman links the tag elsewhere)" : "", err);
-            tok.defer("AmsState::tag_pairing_not_stored", [uid, conflict]() {
+            tok.defer("AmsState::tag_pairing_not_stored", [uid, conflict, generation]() {
+                if (generation != AmsState::instance().tag_pairings_generation_) {
+                    return;
+                }
                 auto& tracker = AmsState::instance().tag_pairing_tracker_;
                 if (conflict) {
                     tracker.pair_conflict(uid);

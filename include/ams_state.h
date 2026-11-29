@@ -2512,6 +2512,9 @@ class AmsState {
     /// Tag UID pairings, and the store they come from (null: none).
     helix::ams::SpoolTagPairingTracker tag_pairing_tracker_;
     std::shared_ptr<helix::ams::ISpoolTagPairings> tag_pairings_;
+    /// Bumped with each store set, so an answer from the store before (another
+    /// printer's Spoolman) is dropped.
+    unsigned tag_pairings_generation_ = 0;
 
     /// Resolved (slot, loaded) identity behind the "Currently Loaded" card.
     /// Backend status frames arrive several times a second and each one re-runs

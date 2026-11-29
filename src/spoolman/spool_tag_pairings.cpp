@@ -266,7 +266,10 @@ class MigratingTagTable : public ISpoolTagPairings,
     std::shared_ptr<MoonrakerDbPairings> database_;
 };
 
-/// The store a call goes to, picked from the Spoolman version.
+/// The store a call goes to, picked from the Spoolman version. A version read
+/// is kept for the router's life, so a Spoolman upgraded to 0.27.0 while the
+/// app runs keeps the database until set_moonraker_api() builds a new router;
+/// the tag table then picks up the database pairings on lookup.
 class SpoolTagPairingsRouter : public ISpoolTagPairings,
                                public std::enable_shared_from_this<SpoolTagPairingsRouter> {
   public:

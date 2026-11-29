@@ -52,7 +52,8 @@ std::optional<int> SpoolTagPairingTracker::observe(int slot_index, const std::st
         return std::nullopt;
     }
     if (!lane.resolved) {
-        lane.resolved = *known->second.spool;
+        // A pick made while the answer was out is what the lane holds now.
+        lane.resolved = lane.pending_pick.value_or(*known->second.spool);
     }
     if (!lane.pending_pick) {
         return std::nullopt;

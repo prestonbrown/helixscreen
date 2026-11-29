@@ -91,8 +91,10 @@ TEST_CASE("a pick made before the answer is in pairs once it is", "[ams][tag_pai
     (void)t.observe(0, kUid);
     CHECK_FALSE(t.user_picked(0, 9).has_value());
     CHECK_FALSE(t.observe(0, kUid).has_value());
-    t.finish_lookup(kUid, answer(std::nullopt));
+    t.finish_lookup(kUid, answer(42));
     CHECK(t.observe(0, kUid) == 9);
+    // The lane holds the pick, not the answer that came after it.
+    CHECK(t.lane_spool(0) == 9);
     CHECK_FALSE(t.observe(0, kUid).has_value());
 
     SECTION("not when the answer agrees with it") {
