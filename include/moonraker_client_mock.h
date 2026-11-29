@@ -1540,6 +1540,10 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
     /// printer.objects.query / subscribe handlers read it).
     bool is_mock_ace() const;
     [[nodiscard]] nlohmann::json ace_status_json() const;
+    /// The tag reader beside the lane_status mock: a `lane_tags <name>` object
+    /// (SPEC.md §2.4) reporting a tag on lane1 and the UID last read on lane2.
+    static constexpr const char* kMockLaneTagsObject = "lane_tags mock_reader";
+    [[nodiscard]] nlohmann::json lane_tags_json() const;
     /// Happy Hare mock hardware: "mmu" is published (moonraker_client_mock_happy_hare.cpp).
     bool is_mock_happy_hare() const;
     /// The Happy Hare `mmu` frame: a v4 ERCF unit whose state follows the MMU_* commands.

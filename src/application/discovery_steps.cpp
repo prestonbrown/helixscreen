@@ -17,6 +17,7 @@
 #include "core/update_queue.h"
 #include "filament_temperature_source.h"
 #include "hardware_setup_prompter.h"
+#include "hardware_validator.h"
 #include "nozzle_size.h"
 #include "power_device_state.h"
 #include "printer_state.h"
@@ -80,32 +81,24 @@ void acknowledge_deferred_hardware_step(DiscoveryContext& ctx) {
     }
 }
 
-// Hardware validation: check config expectations vs discovered hardware. Uses the
-// post-preset config so preset-mapped fan/heater names are checked against discovery, not
-// the pre-preset scaffolded defaults. validate() always runs (cheap, caches result,
-// updates the validation_result subject for the UI); the user-facing notify is gated on a
-// changed shape, or every reconnect would re-fire "expected fan not found". The
-// validator's session snapshot, taken after the prompts, tracks state across runs
-// regardless.
+// Hardware validation: record this discovery into the hardware inventory and classify
+// it. Uses the post-preset config so preset-mapped fan/heater names are judged against
+// discovery, not the pre-preset scaffolded defaults. Runs on every discovery; the notice
+// repeats nothing on a reconnect, since what is new is new once and what is not found
+// is told once per boot.
 void validate_hardware_step(DiscoveryContext& ctx) {
-    ctx.validator.emplace();
-    auto validation_result = ctx.validator->validate(Config::get_instance(), ctx.hw);
+    HardwareValidator validator;
+    auto validation_result = validator.validate(Config::get_instance(), ctx.hw);
     get_printer_state().hardware_validation_state().set_hardware_validation_result(
         validation_result);
-    if (validation_result.has_issues() && ctx.hw_changed &&
-        !Config::get_instance()->is_wizard_required() && !is_wizard_active()) {
-        ctx.validator->notify_user(validation_result);
+    if (!Config::get_instance()->is_wizard_required() && !is_wizard_active()) {
+        validator.notify_user(validation_result);
     }
 }
 
 void hardware_prompts_step(DiscoveryContext& ctx) {
     ctx.prompter->run_discovery_prompts(ctx.hw, ctx.hw_changed, ctx.print_active,
                                         ctx.hardware_setup_deferred);
-}
-
-// Save session snapshot for next comparison (even if no issues).
-void save_validation_snapshot_step(DiscoveryContext& ctx) {
-    ctx.validator->save_session_snapshot(Config::get_instance(), ctx.hw);
 }
 
 // record_session always runs (it counts sessions, including reconnects). The settings and
@@ -186,9 +179,8 @@ constexpr DiscoveryStep kTailSteps[] = {
     {"timelapse_events", false, timelapse_events_step, nullptr},
     {"power_sensor_subscribe", false, power_sensor_subscribe_step, "post_subscribe"},
     {"acknowledge_deferred_hardware", false, acknowledge_deferred_hardware_step, nullptr},
-    {"validate_hardware", false, validate_hardware_step, nullptr},
+    {"validate_hardware", false, validate_hardware_step, "post_validate"},
     {"hardware_prompts", false, hardware_prompts_step, nullptr},
-    {"save_validation_snapshot", false, save_validation_snapshot_step, "post_validate"},
     {"telemetry", false, telemetry_step, "post_telemetry"},
     {"spoolman_sync", false, spoolman_sync_step, nullptr},
     {"auto_update_check", false, auto_update_check_step, nullptr},

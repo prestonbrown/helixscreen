@@ -98,7 +98,7 @@ void MacroButtonsOverlay::populate_dropdowns() {
 
     // === Populate Quick Button Dropdowns ===
     // Options: "(Empty)", then slot display names
-    std::string quick_button_options = "(Empty)";
+    std::string quick_button_options = std::string("(") + lv_tr("Empty") + ")";
     for (const auto& slot : StandardMacros::instance().all()) {
         quick_button_options += "\n" + slot.display_name;
     }
@@ -185,18 +185,20 @@ void populate_macro_dropdown(lv_obj_t* dropdown, const StandardMacroInfo& info,
                              const std::vector<std::string>& printer_macros) {
     // The first option shows what "no override" resolves to. It follows
     // StandardMacroInfo's own priority, or the row claims one thing while
-    // dispatch runs another.
+    // dispatch runs another. The entry is rebuilt on every populate, so it
+    // reads in the current language.
+    const std::string auto_prefix = std::string("(") + lv_tr("Auto") + ": ";
     std::string options;
     if (!info.shipped_macro.empty()) {
         // A shipped sequence is multi-line gcode, not a name; printing it raw
         // would fill the dropdown with a script.
-        options = std::string("(Auto: ") + lv_tr("printer default") + ")";
+        options = auto_prefix + lv_tr("printer default") + ")";
     } else if (!info.detected_macro.empty()) {
-        options = "(Auto: " + info.detected_macro + ")";
+        options = auto_prefix + info.detected_macro + ")";
     } else if (!info.fallback_macro.empty()) {
-        options = "(Auto: " + info.fallback_macro + ")";
+        options = auto_prefix + info.fallback_macro + ")";
     } else {
-        options = "(Empty)";
+        options = std::string("(") + lv_tr("Empty") + ")";
     }
 
     for (const auto& macro : printer_macros) {
@@ -217,15 +219,14 @@ void populate_macro_dropdown(lv_obj_t* dropdown, const StandardMacroInfo& info,
 }
 
 std::string selected_macro_from_dropdown(lv_obj_t* dropdown) {
-    char buf[128]; // 128 bytes to handle longer macro names
-    lv_dropdown_get_selected_str(dropdown, buf, sizeof(buf));
-    std::string selected(buf);
-
-    // The auto/empty entry clears the configured macro
-    if (selected.find("(Auto") == 0 || selected.find("(Empty)") == 0) {
+    // Entry 0 is the auto/empty entry, whatever language it reads in, and it
+    // clears the configured macro.
+    if (lv_dropdown_get_selected(dropdown) == 0) {
         return "";
     }
-    return selected;
+    char buf[128]; // 128 bytes to handle longer macro names
+    lv_dropdown_get_selected_str(dropdown, buf, sizeof(buf));
+    return std::string(buf);
 }
 
 // EVENT HANDLERS

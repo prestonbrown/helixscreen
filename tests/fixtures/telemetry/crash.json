@@ -9,12 +9,15 @@
   "boot_id": "<boot_id>",
   "device_id": "<device_id>",
   "event": "crash",
+  "extra_registers": {
+    "x19": "0x7ffc0100"
+  },
   "fault_addr": "0x0",
   "fault_code": 1,
   "fault_code_name": "SEGV_MAPERR",
   "load_base": "0x400000",
   "memory_map": [
-    "00400000-00500000 r-xp 00000000 00:00 0 /opt/helixscreen/bin/helix-screen"
+    "00400000-00500000 r-xp 00000000 00:00 0 helix-screen"
   ],
   "reg_bp": "0x7ffc0040",
   "reg_lr": "0x401200",

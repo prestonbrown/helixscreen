@@ -8,7 +8,7 @@
 #include "core/text_io.h"
 #include "display_numbering.h" // helix::ui::tool_label
 #include "json_utils.h"
-#include "klipper_extruder_naming.h" // count_extruder_names
+#include "klipper_extruder_naming.h" // is_extruder_name
 #include "lane_status_parse.h"       // lane_status::kObject
 #include "macro_patterns.h"
 #include "openams_api.h" // OpenAMS claims only a manager speaking its API
@@ -634,7 +634,10 @@ void PrinterDiscovery::parse_objects(const nlohmann::json& objects) {
     //
     // Never overwrites real tool objects - a klipper-toolchanger name is
     // arbitrary, and ASSIGN_TOOL can remap it.
-    const std::size_t extruder_heater_count = helix::count_extruder_names(heaters_);
+    // An extruder marked Not a tool (a filament feeder driven as [extruder1]) is
+    // left out, so it never makes a single-hotend printer a tool changer.
+    tool_objects_reported_ = !tool_names_.empty();
+    const std::size_t extruder_heater_count = tool_extruder_names().size();
     if (tool_names_.empty() && extruder_heater_count > 1) {
         for (std::size_t i = 0; i < extruder_heater_count; ++i) {
             tool_names_.push_back(helix::ui::tool_label(static_cast<int>(i)));
@@ -829,6 +832,8 @@ void PrinterDiscovery::settle_status_claims(const nlohmann::json& status) {
 
 void PrinterDiscovery::register_detected_ams_systems() {
     detected_ams_systems_.clear();
+    // Every branch but the last registers a system that lays out its own tools.
+    filament_system_lays_out_tools_ = true;
 
     // Register the filament management backend. When a real MMU (AFC, Happy
     // Hare, etc.) is present, it always wins — even on Snapmaker U1 hardware
@@ -866,6 +871,9 @@ void PrinterDiscovery::register_detected_ams_systems() {
         // Still last in the chain, so a real MMU always keeps its backend.
         mmu_type_ = AmsType::TOOL_CHANGER;
         detected_ams_systems_.push_back({mmu_type_, ams_type_to_string(mmu_type_)});
+        filament_system_lays_out_tools_ = false;
+    } else {
+        filament_system_lays_out_tools_ = false;
     }
 }
 
@@ -1082,6 +1090,22 @@ void PrinterDiscovery::apply_printer_info(const nlohmann::json& result) {
     }
 }
 
+std::vector<std::string> PrinterDiscovery::tool_extruder_names() const {
+    // Real tool objects number their own tools; a mark there would only shift the
+    // extruders ToolState maps onto them by index.
+    const bool honor_marks = !tool_objects_reported_;
+    std::vector<std::string> out;
+    for (const auto& h : heaters_) {
+        if (helix::is_extruder_name(h) &&
+            (!honor_marks || std::find(non_tool_extruders_.begin(), non_tool_extruders_.end(), h) ==
+                                 non_tool_extruders_.end()) &&
+            std::find(out.begin(), out.end(), h) == out.end()) {
+            out.push_back(h);
+        }
+    }
+    return out;
+}
+
 void PrinterDiscovery::clear() {
     objects_.clear();
     sections_.clear();
@@ -1102,6 +1126,8 @@ void PrinterDiscovery::clear() {
     afc_extruder_names_.clear();
     tool_names_.clear();
     tool_numbers_.clear();
+    tool_objects_reported_ = false;
+    filament_system_lays_out_tools_ = false;
     filament_sensor_names_.clear();
     width_sensor_objects_.clear();
     mmu_encoder_names_.clear();

@@ -60,6 +60,7 @@ TEST_CASE("z_offset layout: flags follow the rung", "[z_offset][layout]") {
         CHECK(v.show_save_row == r.save_row);
         CHECK(v.show_steppers == r.steppers);
         CHECK(v.show_tool_label == r.tool_label);
+        CHECK(v.show_tape_range == (r.rung == SizeRung::Full));
     }
 }
 

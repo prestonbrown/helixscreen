@@ -104,6 +104,7 @@
   <translation tag="1 mm steps can press the nozzle into the bed. Switch to 0.1 before it gets close." zh="1 mm 步进可能会把喷嘴压到热床上。接近之前请切换到 0.1。"/>
   <translation tag="1 mm steps can press the nozzle into the bed. Watch the gap, and switch to 0.1 before it gets close." zh="1 mm 步进可能会把喷嘴压到热床上。注意间隙，接近之前请切换到 0.1。"/>
   <translation tag="1 more tap to {} beta features" zh="再点击 1 次以{}测试功能"/>
+  <translation tag="1 new item" zh="1 个新项目"/>
   <translation tag="1 print" zh="1 次打印"/>
   <translation tag="1 profile" zh="1 个配置"/>
   <translation tag="1 step due · about {} min" zh="1 个步骤待完成 · 约 {} 分钟"/>
@@ -285,6 +286,7 @@
   <translation tag="AFC&apos;s remember_spool is retaining spool info in firmware; that takes precedence over this toggle" zh="AFC 的 remember_spool 会在固件中保留料盘信息；其优先级高于此开关"/>
   <translation tag="AI detection" zh="AI 检测"/>
   <translation tag="ALL DEVICES" zh="所有设备"/>
+  <translation tag="ALL HARDWARE" zh="全部硬件"/>
   <translation tag="AMS" zh="AMS"/>
   <translation tag="AMS Active: " zh="AMS 已激活: "/>
   <translation tag="AMS is busy" zh="AMS 正忙"/>
@@ -317,6 +319,7 @@
   <translation tag="Accelerometers" zh="加速度传感器"/>
   <translation tag="Accents" zh="强调色"/>
   <translation tag="Accept" zh="接受"/>
+  <translation tag="Accepted" zh="已接受"/>
   <translation tag="Accepted Z Position: 0.000" zh="已接受 Z 位置: 0.000"/>
   <translation tag="Accepted Z Position: {:.3f}" zh="已确认 Z 位置：{:.3f}"/>
   <translation tag="Accepted at Z {:.3f} mm" zh="已在 Z {:.3f} mm 处确认"/>
@@ -441,6 +444,7 @@
   <translation tag="Animations" zh="动画"/>
   <translation tag="Anonymous data to help improve HelixScreen" zh="匿名数据以帮助改进 HelixScreen"/>
   <translation tag="Anonymous usage statistics" zh="匿名使用统计"/>
+  <translation tag="Another extruder found. Is it a tool?" zh="发现另一个挤出机。它是工具吗？"/>
   <translation tag="Another filament is already in the toolhead, so the Box will not feed {}." zh="工具头内已有其他耗材，料盒不会送入 {}。"/>
   <translation tag="Another filament operation is heating the nozzle." zh="其他耗材操作正在加热喷嘴。"/>
   <translation tag="Another print is in progress." zh="另一个打印正在进行。"/>
@@ -1985,6 +1989,7 @@
   <translation tag="Filament stuck in the extruder" zh="耗材卡在挤出机中"/>
   <translation tag="Filament stuck inside the CFS hub" zh="耗材卡在 CFS 集线器内"/>
   <translation tag="Filament stuck on the nozzle" zh="耗材粘在喷嘴上"/>
+  <translation tag="Filament system found" zh="发现耗材系统"/>
   <translation tag="Filament tracking &amp; label printing" zh="耗材跟踪和标签打印"/>
   <translation tag="Filament tracking and inventory" zh="耗材跟踪和库存"/>
   <translation tag="FilamentSensor" zh="耗材传感器"/>
@@ -2156,6 +2161,7 @@
   <translation tag="Hardware Keyboard" zh="硬件键盘"/>
   <translation tag="Hardware Name" zh="硬件名称"/>
   <translation tag="Hardware Profile" zh="硬件配置"/>
+  <translation tag="Hardware ignored" zh="已忽略硬件"/>
   <translation tag="Hardware is validated on startup and reconnection" zh="硬件在启动和重新连接时进行验证"/>
   <translation tag="Hardware marked as optional" zh="硬件已标记为可选"/>
   <translation tag="Hardware saved to config" zh="硬件已保存到配置"/>
@@ -2390,11 +2396,13 @@
   <translation tag="If the extruder has no tension lever, see your printer&apos;s manual." zh="如果挤出机没有张紧杆,请参阅打印机手册。"/>
   <translation tag="Ignore" zh="忽略"/>
   <translation tag="Ignore the click that fires when you lift after scrolling" zh="忽略滚动后抬起手指时触发的点击"/>
+  <translation tag="Ignored: never warns" zh="已忽略：从不警告"/>
   <translation tag="Import failed: {}" zh="导入失败: {}"/>
   <translation tag="Imported {}" zh="已导入 {}"/>
   <translation tag="Importing {}..." zh="正在导入 {}..."/>
   <translation tag="In Progress" zh="进行中"/>
   <translation tag="In config · {}" zh="配置中 · {}"/>
+  <translation tag="In use" zh="使用中"/>
   <translation tag="In use now. A restart forgets it unless you save it." zh="现在已生效。不保存的话，重启后会丢失。"/>
   <translation tag="Inactive" zh="未激活"/>
   <translation tag="Inch units not supported" zh="不支持英寸单位"/>
@@ -2486,6 +2494,7 @@
   <translation tag="Invert" zh="反转"/>
   <translation tag="Is new filament coming out of the nozzle?" zh="喷嘴是否有新耗材挤出？"/>
   <translation tag="Is the bed clear?" zh="热床已清空吗？"/>
+  <translation tag="Is {} a tool? Marked Not a tool, tool changes and per-tool filament won&apos;t include it. Its heater still shows." zh="{} 是工具吗？标记为“不是工具”后，换工具和按工具的耗材将不包括它。它的加热器仍会显示。"/>
   <translation tag="Issue description" zh="问题描述"/>
   <translation tag="It applies after the next Klipper restart." zh="将在下次重启 Klipper 后生效。"/>
   <translation tag="It can be un-archived in Spoolman&apos;s web UI." zh="可以在 Spoolman 的网页界面中取消归档。"/>
@@ -2499,6 +2508,7 @@
   <translation tag="It saves the result and restarts Klipper when it finishes." zh="完成后将保存结果并重启 Klipper。"/>
   <translation tag="It starts with your {} macro." zh="使用你的{}宏开始。"/>
   <translation tag="It&apos;s a new spool" zh="这是新料盘"/>
+  <translation tag="It&apos;s a tool" zh="是工具"/>
   <translation tag="Its filament is a different color." zh="其耗材颜色不同。"/>
   <translation tag="Its filament record cannot be copied" zh="无法复制其耗材记录"/>
   <translation tag="Its home tile" zh="其主页磁贴"/>
@@ -3043,10 +3053,12 @@
   <translation tag="My Custom Theme" zh="我的自定义主题"/>
   <translation tag="My Panel" zh="我的面板"/>
   <translation tag="My Printer" zh="我的打印机"/>
+  <translation tag="NEW" zh="新"/>
   <translation tag="NEW HIGH SCORE!&#10;{}&#10;Tap to play again" zh="新纪录！&#10;{}&#10;点按再玩一次"/>
   <translation tag="NEWLY DISCOVERED" zh="新发现"/>
   <translation tag="NOT AVAILABLE HERE" zh="此处不可用"/>
   <translation tag="NOT DONE" zh="未完成"/>
+  <translation tag="NOT FOUND" zh="未找到"/>
   <translation tag="Name" zh="名称"/>
   <translation tag="Name (optional)" zh="名称（可选）"/>
   <translation tag="Name, image and model" zh="名称、图片和型号"/>
@@ -3079,11 +3091,13 @@
   <translation tag="Never run · optional" zh="从未运行 · 可选"/>
   <translation tag="Never run · required" zh="从未运行 · 必需"/>
   <translation tag="Never sleeps" zh="从不休眠"/>
+  <translation tag="New" zh="新"/>
   <translation tag="New Spool" zh="新料盘"/>
   <translation tag="New Spool: Step 1 of 3" zh="新料盘：步骤 1 / 3"/>
   <translation tag="New Spool: Step {} of {}" zh="新线轴: 第 {} 步,共 {} 步"/>
   <translation tag="New Version Available" zh="发现新版本"/>
   <translation tag="New fan name" zh="新风扇名称"/>
+  <translation tag="New hardware found" zh="发现新硬件"/>
   <translation tag="New in 1.1" zh="1.1 新功能"/>
   <translation tag="New plugin available: {}. Enable it in Settings &gt; Plugins." zh="新插件可用：{}。请在设置 &gt; 插件中启用。"/>
   <translation tag="New printer successfully added" zh="新打印机已成功添加"/>
@@ -3249,6 +3263,8 @@
   <translation tag="Not Listed? Add New Spool" zh="不在列表中？添加新料盘"/>
   <translation tag="Not Now" zh="暂不"/>
   <translation tag="Not Supported" zh="不支持"/>
+  <translation tag="Not a tool" zh="不是工具"/>
+  <translation tag="Not a tool: tool changes and per-tool filament won&apos;t include this extruder" zh="不是工具：换工具和按工具的耗材将不包括此挤出机"/>
   <translation tag="Not added" zh="未添加"/>
   <translation tag="Not available here. Update from a terminal." zh="此处不可用。请通过终端更新。"/>
   <translation tag="Not available now" zh="当前不可用"/>
@@ -3288,6 +3304,7 @@
   <translation tag="Nothing due · about {} min" zh="无待完成步骤 · 约 {} 分钟"/>
   <translation tag="Nothing followed the turns on {0}. Undo them, then check the mechanics." zh="{0} 的转动没有带来变化。请撤回这些转动,然后检查机械部分。"/>
   <translation tag="Nothing followed {1} turns of {0}. Turn {0} back {1} turns, then check the mechanics." zh="{0} 转了 {1} 圈没有带来变化。请将 {0} 反向转回 {1} 圈,然后检查机械部分。"/>
+  <translation tag="Nothing is missing" zh="没有缺失"/>
   <translation tag="Nothing loaded" zh="未装载耗材"/>
   <translation tag="Nothing starred yet. Tap the star on a filament to add it here." zh="还没有收藏。点击耗材行的星标即可收藏到这里。"/>
   <translation tag="Nothing to clean up" zh="没有可清理的内容"/>
@@ -4110,6 +4127,7 @@
   <translation tag="Restart failed: not connected" zh="重启失败: 未连接"/>
   <translation tag="Restart failed: {}" zh="重启失败: {}"/>
   <translation tag="Restart from the beginning to recover" zh="请从头重新开始以恢复打印"/>
+  <translation tag="Restart now" zh="立即重启"/>
   <translation tag="Restart pending" zh="重启待执行"/>
   <translation tag="Restart print" zh="重新开始打印"/>
   <translation tag="Restart the display application" zh="重启显示应用程序"/>
@@ -4121,6 +4139,7 @@
   <translation tag="Restart the printer or screen" zh="重启打印机或屏幕"/>
   <translation tag="Restart the printer, and check that storage has free space." zh="请重启打印机，并检查存储是否有剩余空间。"/>
   <translation tag="Restart the printer. If SSH still refuses, see the Snapmaker U1 install guide" zh="请重启打印机。如果 SSH 仍然拒绝连接，请参阅 Snapmaker U1 安装指南"/>
+  <translation tag="Restart to apply" zh="重启以应用"/>
   <translation tag="Restart, seat the toolhead again and check that the hotend is fully inserted." zh="请重启，重新安装工具头并检查热端已完全插入。"/>
   <translation tag="Restarting HelixScreen..." zh="正在重启 HelixScreen…"/>
   <translation tag="Restarting Klipper to drop the results..." zh="正在重启 Klipper 以丢弃结果..."/>
@@ -4523,6 +4542,7 @@
   <translation tag="Show up/down buttons on long lists" zh="在长列表中显示上/下按钮"/>
   <translation tag="Show whatever curves you last had visible on the full graph." zh="显示您上次在完整图表上可见的曲线。"/>
   <translation tag="Showing the 50 newest files. See more in the printer&apos;s web UI." zh="仅显示最新的 50 个文件。更多请在打印机网页界面查看。"/>
+  <translation tag="Shown with the other sensors" zh="与其他传感器一起显示"/>
   <translation tag="Shows the new K next to the old one. You choose to save it" zh="在旧值旁显示新的 K 值，由你决定是否保存"/>
   <translation tag="Shuffle" zh="轮换"/>
   <translation tag="Shut down or restart the host" zh="关闭或重启主机"/>
@@ -4757,6 +4777,7 @@
   <translation tag="Stop webcams, timelapses and extra services on the host, check its power supply and SD card, then restart the firmware. If it happens at the same spot again, lower the speed or the microsteps." zh="请停止主机上的摄像头、延时摄影和额外服务，检查其电源和 SD 卡，然后重启固件。如果在同一位置再次发生，请降低速度或细分。"/>
   <translation tag="Stop when the paper just drags under the nozzle." zh="当纸张在喷嘴下略有阻力时停止。"/>
   <translation tag="Stop when the paper just lightly drags between the toolhead nozzle and the bed." zh="当纸张在喷嘴和热床之间略有阻力时停止。"/>
+  <translation tag="Stop when the paper lightly drags" zh="纸张略有阻力时停止"/>
   <translation tag="Stop with an emergency stop?" zh="要用紧急停止来停止吗？"/>
   <translation tag="Stopped" zh="已停止"/>
   <translation tag="Stopped between Hub and Toolhead" zh="停在集线器与工具头之间"/>
@@ -5285,6 +5306,7 @@
   <translation tag="The timelapse plugin is installed. Making videos also needs ffmpeg, which is not installed on this printer." zh="延时摄影插件已安装。生成视频还需要 ffmpeg，但此打印机上没有安装它。"/>
   <translation tag="The tool change under way finished, and the tool was not parked" zh="正在进行的换工具已完成，工具未停放"/>
   <translation tag="The tool change under way finished, and {} was not put back on the carriage" zh="正在进行的换工具已完成，{}未放回打印头"/>
+  <translation tag="The tool list is read when HelixScreen connects. Restart now to apply the change." zh="工具列表在 HelixScreen 连接时读取。立即重启以应用更改。"/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?" zh="工具头内有耗材，但没有 AMS 槽位报告已装载。请在打印前手动取出耗材。仍要开始打印吗？"/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?" zh="工具头内有耗材，但没有 AMS 槽位报告已装载。在清空之前，打印机可能拒绝装载槽位。仍要开始打印吗？"/>
   <translation tag="The toolhead is already loaded" zh="工具头已加载"/>
@@ -5878,6 +5900,7 @@
   <translation tag="Warn if a door is open" zh="门打开时发出警告"/>
   <translation tag="Warning" zh="警告"/>
   <translation tag="Warnings &amp; errors" zh="警告与错误"/>
+  <translation tag="Watch" zh="监视"/>
   <translation tag="Watch and control this screen from a browser" zh="从浏览器查看和控制此屏幕"/>
   <translation tag="Watch on Your Phone" zh="在手机上观看"/>
   <translation tag="Watch the camera during a print for failed prints" zh="打印期间监视摄像头以发现打印失败"/>
@@ -6407,6 +6430,9 @@
   <translation tag="{} needs the HelixPrint plugin. Printing original file." zh="{} 需要 HelixPrint 插件。将打印原始文件。"/>
   <translation tag="{} new" zh="{} 个新增"/>
   <translation tag="{} new hardware available" zh="{} 个新硬件可用"/>
+  <translation tag="{} new item found" zh="发现 {} 个新项目"/>
+  <translation tag="{} new items" zh="{} 个新项目"/>
+  <translation tag="{} new items found" zh="发现 {} 个新项目"/>
   <translation tag="{} new plugins available. Enable them in Settings &gt; Plugins." zh="{} 个新插件可用。请在设置 &gt; 插件中启用。"/>
   <translation tag="{} nozzle" zh="{} 喷嘴"/>
   <translation tag="{} nozzle sensor fault" zh="{} 喷嘴传感器故障"/>

@@ -914,7 +914,7 @@ static void ui_wizard_load_screen(helix::wizard::StepId step) {
 // (ui_wizard_complete_targeted): clean up the active step, dismiss the
 // keyboard, async-delete the container, and clear the global active flag.
 //
-// It deliberately does NOT touch config flags, expected-hardware, the
+// It deliberately does NOT touch config flags, the hardware inventory, the
 // post-wizard re-discovery, or the deferred Home navigation — those are
 // completion-mode specific and remain in ui_wizard_complete().
 static void dismiss_wizard_container() {
@@ -946,7 +946,7 @@ std::vector<helix::wizard::StepId> ui_wizard_deferred_hardware_steps() {
     return helix::wizard_deferred_hardware_steps(helix::wizard::skip_vector(ctx));
 }
 
-size_t ui_wizard_record_expected_hardware(helix::Config* config) {
+size_t ui_wizard_record_hardware(helix::Config* config) {
     if (!config) {
         return 0;
     }
@@ -995,11 +995,29 @@ size_t ui_wizard_record_expected_hardware(helix::Config* config) {
         }
     }
 
+    // The picks are in use; the inventory records them as seen in use, and a
+    // filament system as accepted, since it stays in use only while detected.
+    helix::inventory::Inventory inventory = helix::inventory::Inventory::load(*config);
     for (const auto& name : names) {
-        HardwareValidator::add_expected_hardware(config, name);
-        spdlog::debug("[Wizard] Added '{}' to expected_hardware", name);
+        const auto kind = helix::inventory::kind_of(name);
+        if (kind && !inventory.stored(name)) {
+            inventory.set(name, kind == helix::inventory::Kind::FilamentSystem
+                                    ? helix::inventory::Stored::Acknowledged
+                                    : helix::inventory::Stored::Seen);
+            spdlog::debug("[Wizard] Recorded '{}' in the hardware inventory", name);
+        }
     }
-    return names.size();
+    inventory.store(*config);
+
+    // Everything else the printer reported was on screen during setup, so none of
+    // it is news at the next discovery.
+    size_t discovered = 0;
+    if (IMoonrakerAPI* api = get_moonraker_api()) {
+        const auto& hw = api->hardware();
+        discovered = helix::inventory::discovered_items(hw).size();
+        HardwareValidator::acknowledge_discovered_hardware(config, hw);
+    }
+    return names.size() + discovered;
 }
 
 void ui_wizard_complete() {
@@ -1019,7 +1037,7 @@ void ui_wizard_complete() {
 
     // 1b. Populate expected_hardware from wizard selections so later
     // discoveries don't report already-present hardware as newly appeared.
-    const size_t recorded = ui_wizard_record_expected_hardware(config);
+    const size_t recorded = ui_wizard_record_hardware(config);
 
     // 1c. A run that never reached Klipper had empty pickers and recorded
     // nothing. Committing that emptiness as the final snapshot makes the
@@ -1047,6 +1065,7 @@ void ui_wizard_complete() {
     // etc.) were registered in PrinterSession::init_moonraker() via setup_discovery_callbacks().
     IMoonrakerClient* client = get_moonraker_client();
     if (client && client->get_connection_state() == ConnectionState::CONNECTED) {
+        helix::inventory::push_non_tool_extruders(*client, *config);
         client->discover_printer([]() { spdlog::info("[Wizard] Post-wizard discovery complete"); });
     } else {
         spdlog::warn("[Wizard] Not connected after wizard - subsystems will initialize on restart");
@@ -1085,7 +1104,7 @@ void ui_wizard_complete_targeted() {
 
     // NOTE: do NOT set wizard_completed here — targeted sessions reconfigure
     // specific hardware step(s) without re-running / re-finishing the full
-    // first-run wizard, so the completion flag and expected-hardware population
+    // first-run wizard, so the completion flag and hardware inventory recording
     // done by ui_wizard_complete() are intentionally skipped.
 
     // Capture + clear the callback and subset BEFORE tearing down / firing, so

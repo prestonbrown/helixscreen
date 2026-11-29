@@ -23,8 +23,8 @@
 src/camera/  # all 5 src/ files beneath
 #   bitmap_font_5x7.cpp: only the label printer and the screen server draw with it
 src/label_printer/  # all 26 src/ files beneath
-#   pty_session.cpp: the Host Terminal, compiled out (HELIX_HAS_HOST_TERMINAL=0): no pty on the firmware
 #   terminal_screen.cpp: the Host Terminal, compiled out (HELIX_HAS_HOST_TERMINAL=0): no pty on the firmware
+#   pty_session.cpp: the Host Terminal, compiled out (HELIX_HAS_HOST_TERMINAL=0): no pty on the firmware
 src/platform/terminal/  # all 2 src/ files beneath
 src/bluetooth/  # all 9 src/ files beneath
 src/calibration/motor_ripple_plan.cpp  # not in the v1 Core+AMS cut

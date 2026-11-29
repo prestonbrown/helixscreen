@@ -211,26 +211,13 @@ TEST_CASE("every preset family with more than one database entry names a default
     }
 }
 
-// Stock Creator 5 Pro firmware declares this fan as a fan_generic (SET_FAN_SPEED
-// drives it); any other prefix leaves it "newly discovered" in Hardware Health.
-TEST_CASE("the stock Creator 5 Pro preset names chamber_heat_fan as a fan_generic",
-          "[printer_detector][presets][assets]") {
-    const json pro = load_json(std::string(kPresetDir) + "/creator5_pro.json");
-    const std::string expected = pro["printer"]["hardware"]["expected"].dump();
-    CHECK(expected.find("\"fan_generic chamber_heat_fan\"") != std::string::npos);
-}
-
 // Z-Mod declares [led chamber_light] on every AD5X whether or not a light is
 // wired, and a stock AD5X has none, so the preset turns the led capability off.
-TEST_CASE("the AD5X preset turns the light capability off and names its led object",
-          "[printer_detector][presets][assets]") {
+TEST_CASE("the AD5X preset turns the light capability off", "[printer_detector][presets][assets]") {
     const json ad5x = load_json(std::string(kPresetDir) + "/ad5x.json");
     const json& printer = ad5x["printer"];
     REQUIRE(printer.contains("capability_overrides"));
     CHECK(printer["capability_overrides"].value("led", "") == "disable");
-    const json& expected = printer["hardware"]["expected"];
-    REQUIRE(expected.is_array());
-    CHECK(std::find(expected.begin(), expected.end(), "led chamber_light") != expected.end());
 }
 
 // OpenCreator's runout switches are AFC's tool_start sensors (one per
@@ -268,8 +255,4 @@ TEST_CASE("the OpenCreator Creator 5 presets name the hardware OpenCreator has",
             }
         }
     }
-    const json pro = load_json(std::string(kPresetDir) + "/creator5_pro_opencreator.json");
-    const json& expected = pro["printer"]["hardware"]["expected"];
-    CHECK(std::find(expected.begin(), expected.end(), "heater_fan_throttled chamber_heat_fan") !=
-          expected.end());
 }

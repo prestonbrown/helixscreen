@@ -666,6 +666,10 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
             if (objects.contains("lane_status") && self->is_mock_lane_status()) {
                 status_obj["lane_status"] = self->lane_status_json();
             }
+            if (objects.contains(MoonrakerClientMock::kMockLaneTagsObject) &&
+                self->is_mock_lane_status()) {
+                status_obj[MoonrakerClientMock::kMockLaneTagsObject] = self->lane_tags_json();
+            }
             self->merge_mock_ams_hardware_status(status_obj, &objects);
             // multiACE on a U1: both feeder sides at rest, so the backend's
             // first frame carries each head's channel state and Auto loading, and
@@ -1012,6 +1016,10 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
             }
             if (objects.contains("lane_status") && self->is_mock_lane_status()) {
                 status_obj["lane_status"] = self->lane_status_json();
+            }
+            if (objects.contains(MoonrakerClientMock::kMockLaneTagsObject) &&
+                self->is_mock_lane_status()) {
+                status_obj[MoonrakerClientMock::kMockLaneTagsObject] = self->lane_tags_json();
             }
             self->merge_mock_ams_hardware_status(status_obj, &objects);
             // multiACE on a U1: both feeder sides at rest, so the backend's

@@ -120,6 +120,7 @@ translations:
   1 mm steps can press the nozzle into the bed. Switch to 0.1 before it gets close.: "1 mm 步进可能会把喷嘴压到热床上。接近之前请切换到 0.1。"
   1 mm steps can press the nozzle into the bed. Watch the gap, and switch to 0.1 before it gets close.: "1 mm 步进可能会把喷嘴压到热床上。注意间隙，接近之前请切换到 0.1。"
   1 more tap to {} beta features: 再点击 1 次以{}测试功能
+  1 new item: '1 个新项目'
   1 print: '1 次打印'
   1 profile: '1 个配置'
   1 step in {} min · review, then save once: 1 个步骤，用时 {} 分钟 · 检查后一次保存
@@ -313,6 +314,7 @@ translations:
   AFC reset failed: AFC重置失败
   AFC retracts filament from the toolhead at end of print: AFC 在打印结束时将耗材从工具头退出
   ALL DEVICES: 所有设备
+  ALL HARDWARE: '全部硬件'
   AMS: AMS
   'AMS Active: ': 'AMS 已激活: '
   AMS is busy: AMS 正忙
@@ -345,6 +347,7 @@ translations:
   Accelerometers: 加速度传感器
   Accents: '强调色'
   Accept: 接受
+  Accepted: '已接受'
   'Accepted Z Position: 0.000': '已接受 Z 位置: 0.000'
   'Accepted Z Position: {:.3f}': '已确认 Z 位置：{:.3f}'
   Accepted at Z {:.3f} mm: '已在 Z {:.3f} mm 处确认'
@@ -470,6 +473,7 @@ translations:
   Animations: 动画
   Anonymous data to help improve HelixScreen: 匿名数据以帮助改进 HelixScreen
   Anonymous usage statistics: 匿名使用统计
+  Another extruder found. Is it a tool?: '发现另一个挤出机。它是工具吗？'
   Another filament is already in the toolhead, so the Box will not feed {}.: 工具头内已有其他耗材，料盒不会送入 {}。
   Another filament operation is heating the nozzle.: "其他耗材操作正在加热喷嘴。"
   Another print is in progress.: '另一个打印正在进行。'
@@ -1320,6 +1324,7 @@ translations:
   ? "Long-press any tile to enter edit mode. The rebuilt grid lets you rearrange, resize, remove, or add widgets, and drag them between pages."
   : "长按任意磁贴进入编辑模式。全新的网格可让您重新排列、调整大小、移除或添加小部件，并在页面之间拖动。"
   'Moonraker answered at {}.': "Moonraker 在 {} 响应。"
+  New hardware found: '发现新硬件'
   "New in 1.1": "1.1 新功能"
   No filament system to send this to: "没有可发送的耗材系统"
   No filament type is set for a toolhead this print uses.: '本次打印使用的某个工具头未设置耗材类型。'
@@ -2088,6 +2093,7 @@ translations:
   Filament stuck in the extruder: 耗材卡在挤出机中
   Filament stuck inside the CFS hub: 耗材卡在 CFS 集线器内
   Filament stuck on the nozzle: '耗材粘在喷嘴上'
+  Filament system found: '发现耗材系统'
   Filament tracking & label printing: 耗材跟踪和标签打印
   Filament tracking and inventory: 耗材跟踪和库存
   FilamentSensor: 耗材传感器
@@ -2260,6 +2266,7 @@ translations:
   Hardware Keyboard: 硬件键盘
   Hardware Name: 硬件名称
   Hardware Profile: 硬件配置
+  Hardware ignored: '已忽略硬件'
   Hardware is validated on startup and reconnection: 硬件在启动和重新连接时进行验证
   Hardware marked as optional: 硬件已标记为可选
   Hardware saved to config: 硬件已保存到配置
@@ -2500,11 +2507,13 @@ translations:
   If the extruder has no tension lever, see your printer's manual.: "如果挤出机没有张紧杆,请参阅打印机手册。"
   Ignore: 忽略
   Ignore the click that fires when you lift after scrolling: 忽略滚动后抬起手指时触发的点击
+  'Ignored: never warns': '已忽略：从不警告'
   'Import failed: {}': '导入失败: {}'
   Imported {}: 已导入 {}
   Importing {}...: '正在导入 {}...'
   In Progress: 进行中
   In config · {}: '配置中 · {}'
+  In use: '使用中'
   "In use now. A restart forgets it unless you save it.": "现在已生效。不保存的话，重启后会丢失。"
   Inactive: 未激活
   Inch units not supported: '不支持英寸单位'
@@ -2597,6 +2606,7 @@ translations:
   Is new filament coming out of the nozzle?: "喷嘴是否有新耗材挤出？"
   Invert: 反转
   Is the bed clear?: "热床已清空吗？"
+  Is {} a tool? Marked Not a tool, tool changes and per-tool filament won't include it. Its heater still shows.: '{} 是工具吗？标记为“不是工具”后，换工具和按工具的耗材将不包括它。它的加热器仍会显示。'
   Issue description: 问题描述
   It applies after the next Klipper restart.: "将在下次重启 Klipper 后生效。"
   It can be un-archived in Spoolman's web UI.: 可以在 Spoolman 的网页界面中取消归档。
@@ -2610,6 +2620,7 @@ translations:
   It saves the result and restarts Klipper when it finishes.: '完成后将保存结果并重启 Klipper。'
   It starts with your {} macro.: 使用你的{}宏开始。
   It's a new spool: 这是新料盘
+  It's a tool: '是工具'
   Its filament is a different color.: '其耗材颜色不同。'
   Its filament record cannot be copied: '无法复制其耗材记录'
   Its home tile: '其主页磁贴'
@@ -3173,10 +3184,12 @@ translations:
   My Custom Theme: 我的自定义主题
   My Panel: 我的面板
   My Printer: 我的打印机
+  NEW: '新'
   ? "NEW HIGH SCORE!\n{}\nTap to play again"
   : "新纪录！\n{}\n点按再玩一次"
   NEWLY DISCOVERED: 新发现
   NOT DONE: "未完成"
+  NOT FOUND: '未找到'
   Name: 名称
   Name (optional): 名称（可选）
   Name, image and model: 名称、图片和型号
@@ -3208,6 +3221,7 @@ translations:
   Never run · optional: '从未运行 · 可选'
   Never run · required: '从未运行 · 必需'
   Never sleeps: 从不休眠
+  New: '新'
   New Spool: 新料盘
   'New Spool: Step 1 of 3': 新料盘：步骤 1 / 3
   'New Spool: Step {} of {}': '新线轴: 第 {} 步,共 {} 步'
@@ -3377,6 +3391,8 @@ translations:
   Not Listed? Add New Spool: 不在列表中？添加新料盘
   Not Now: 暂不
   Not Supported: '不支持'
+  Not a tool: '不是工具'
+  "Not a tool: tool changes and per-tool filament won't include this extruder": '不是工具：换工具和按工具的耗材将不包括此挤出机'
   Not added: 未添加
   Not available here. Update from a terminal.: 此处不可用。请通过终端更新。
   Not available now: 当前不可用
@@ -3415,6 +3431,7 @@ translations:
   Nothing due · about {} min: '无待完成步骤 · 约 {} 分钟'
   Nothing followed the turns on {0}. Undo them, then check the mechanics.: "{0} 的转动没有带来变化。请撤回这些转动,然后检查机械部分。"
   Nothing followed {1} turns of {0}. Turn {0} back {1} turns, then check the mechanics.: "{0} 转了 {1} 圈没有带来变化。请将 {0} 反向转回 {1} 圈,然后检查机械部分。"
+  Nothing is missing: '没有缺失'
   Nothing loaded: 未装载耗材
   Nothing starred yet. Tap the star on a filament to add it here.: '还没有收藏。点击耗材行的星标即可收藏到这里。'
   Nothing to clean up: '没有可清理的内容'
@@ -4254,6 +4271,7 @@ translations:
   'Restart failed: not connected': '重启失败: 未连接'
   'Restart failed: {}': '重启失败: {}'
   Restart from the beginning to recover: 请从头重新开始以恢复打印
+  Restart now: '立即重启'
   Restart pending: '重启待执行'
   Restart print: '重新开始打印'
   Restart the display application: 重启显示应用程序
@@ -4264,6 +4282,7 @@ translations:
   Restart the firmware. If it happens during prints, avoid heavy extra load such as camera streaming or large uploads.: '请重启固件。如在打印中发生，请避免摄像头推流或大文件上传等额外负载。'
   Restart the printer or screen: 重启打印机或屏幕
   Restart the printer, and check that storage has free space.: '请重启打印机，并检查存储是否有剩余空间。'
+  Restart to apply: '重启以应用'
   Restart, seat the toolhead again and check that the hotend is fully inserted.: '请重启，重新安装工具头并检查热端已完全插入。'
   Restart the printer. If SSH still refuses, see the Snapmaker U1 install guide: '请重启打印机。如果 SSH 仍然拒绝连接，请参阅 Snapmaker U1 安装指南'
   Restarting HelixScreen...: 正在重启 HelixScreen…
@@ -4675,6 +4694,7 @@ translations:
   Show up/down buttons on long lists: 在长列表中显示上/下按钮
   Show whatever curves you last had visible on the full graph.: 显示您上次在完整图表上可见的曲线。
   Showing the 50 newest files. See more in the printer's web UI.: '仅显示最新的 50 个文件。更多请在打印机网页界面查看。'
+  Shown with the other sensors: '与其他传感器一起显示'
   Shows the new K next to the old one. You choose to save it: 在旧值旁显示新的 K 值，由你决定是否保存
   Shuffle: '轮换'
   Shut down or restart the host: 关闭或重启主机
@@ -4917,6 +4937,7 @@ translations:
   : 请停止主机上的摄像头、延时摄影和额外服务，检查其电源和 SD 卡，然后重启固件。如果在同一位置再次发生，请降低速度或细分。
   Stop when the paper just drags under the nozzle.: 当纸张在喷嘴下略有阻力时停止。
   Stop when the paper just lightly drags between the toolhead nozzle and the bed.: "当纸张在喷嘴和热床之间略有阻力时停止。"
+  Stop when the paper lightly drags: 纸张略有阻力时停止
   Stop with an emergency stop?: '要用紧急停止来停止吗？'
   Stopped: 已停止
   Stopped between Hub and Toolhead: 停在集线器与工具头之间
@@ -5477,6 +5498,7 @@ translations:
   The timelapse plugin is installed. Making videos also needs ffmpeg, which is not installed on this printer.: '延时摄影插件已安装。生成视频还需要 ffmpeg，但此打印机上没有安装它。'
   The tool change under way finished, and the tool was not parked: '正在进行的换工具已完成，工具未停放'
   The tool change under way finished, and {} was not put back on the carriage: '正在进行的换工具已完成，{}未放回打印头'
+  The tool list is read when HelixScreen connects. Restart now to apply the change.: '工具列表在 HelixScreen 连接时读取。立即重启以应用更改。'
   The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?: 工具头内有耗材，但没有 AMS 槽位报告已装载。请在打印前手动取出耗材。仍要开始打印吗？
   ? The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?
   : '工具头内有耗材，但没有 AMS 槽位报告已装载。在清空之前，打印机可能拒绝装载槽位。仍要开始打印吗？'
@@ -6103,6 +6125,7 @@ translations:
   Warn if a door is open: 门打开时发出警告
   Warning: 警告
   Warnings & errors: '警告与错误'
+  Watch: '监视'
   Watch and control this screen from a browser: '从浏览器查看和控制此屏幕'
   Watch on Your Phone: '在手机上观看'
   Watch the camera during a print for failed prints: 打印期间监视摄像头以发现打印失败
@@ -6638,6 +6661,9 @@ translations:
   '{} needs the HelixPrint plugin. Printing original file.': '{} 需要 HelixPrint 插件。将打印原始文件。'
   '{} new': '{} 个新增'
   '{} new hardware available': '{} 个新硬件可用'
+  '{} new item found': '发现 {} 个新项目'
+  '{} new items': '{} 个新项目'
+  '{} new items found': '发现 {} 个新项目'
   '{} new plugins available. Enable them in Settings > Plugins.': '{} 个新插件可用。请在设置 > 插件中启用。'
   '{} nozzle': "{} 喷嘴"
   '{} nozzle sensor fault': '{} 喷嘴传感器故障'

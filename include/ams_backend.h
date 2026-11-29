@@ -26,6 +26,7 @@
 #include "firmware_routing.h"
 #include "lane_binding.h"
 #include "lane_source_store.h"
+#include "lane_tags.h"
 #include "print_start_params.h"
 #include "tool_mapping_origin.h"
 #include "toolchanger_addon.h"
@@ -459,6 +460,21 @@ class AmsBackend : public AmsCapabilityHost {
      * reading, and an out-of-range slot all answer nullopt. Thread-safe.
      */
     [[nodiscard]] virtual std::optional<helix::ams::TagReading> tag_reading(int slot_index) const {
+        (void)slot_index;
+        return std::nullopt;
+    }
+
+    /**
+     * @brief What a Lane Status Surface tag reader reports for the slot's lane
+     *
+     * The live reading of a `lane_tags <name>` object or `lane_status.tags`
+     * (SPEC.md §2.4): whether a tag is on the lane's reader now and the UID
+     * last read there. Unlike tag_reading() it carries no decoded contents, only
+     * the tag's identity. nullopt when no reader reports the lane, and for a
+     * backend whose lanes have no name a reader could report them by.
+     * Thread-safe.
+     */
+    [[nodiscard]] virtual std::optional<helix::lane_tags::LaneTag> lane_tag(int slot_index) const {
         (void)slot_index;
         return std::nullopt;
     }

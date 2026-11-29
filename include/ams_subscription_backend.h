@@ -149,6 +149,10 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// frames fill the forward map needs no override.
     [[nodiscard]] std::vector<int> get_tool_mapping() const override;
 
+    /// What the Lane Status Surface tag readers report for the lane
+    /// tag_lane_name() names, read under mutex_.
+    [[nodiscard]] std::optional<helix::lane_tags::LaneTag> lane_tag(int slot_index) const override;
+
     /// The IEditFollowUp run for a backend that implements it: refuses while a
     /// print holds the printer, paused included, then do_run_edit_follow_up().
     AmsError run_edit_follow_up(int slot_index, const SlotInfo& before, const SlotInfo& after);
@@ -376,9 +380,17 @@ class AmsSubscriptionBackend : public AmsBackend {
         return AmsErrorHelper::success();
     }
 
-    /// Unwrap a notify_status_update frame (`{"params": [{status}, eventtime]}`)
-    /// and hand its status object to handle_status(). Any other shape is ignored.
+    /// Unwrap a notify_status_update frame (`{"params": [{status}, eventtime]}`),
+    /// fold its tag reader objects into lane_tag(), and hand its status object to
+    /// handle_status(). Any other shape is ignored.
     void handle_status_update(const nlohmann::json& notification);
+
+    /// The name a tag reader reports @p slot_index's lane by (SPEC.md §2.4:
+    /// lanes named as the producer names them); empty when the lane has none.
+    /// Called without mutex_. Defaults to lane_name().
+    [[nodiscard]] virtual std::string tag_lane_name(int slot_index) const {
+        return lane_name(slot_index);
+    }
 
     /// Klipper's eventtime (reactor clock, seconds) of the frame handle_status()
     /// is reading; 0 for a frame that carries none, such as the subscription's
@@ -712,6 +724,8 @@ class AmsSubscriptionBackend : public AmsBackend {
     helix::IMoonrakerClient* client_;
     mutable std::mutex mutex_;
     AmsSystemInfo system_info_;
+    /// Every tag reader's live state, by source. Guarded by mutex_.
+    helix::lane_tags::Board lane_tags_;
     std::atomic<bool> running_{false};
 
     /// Lifetime guard for async callback safety. Tokens captured in the

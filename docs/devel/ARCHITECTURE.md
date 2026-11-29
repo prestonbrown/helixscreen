@@ -41,7 +41,7 @@ graph TB
             XMLW["ui_xml/*.xml<br/>registered on first use"]
         end
         subgraph State["State Layer"]
-            PS["PrinterState<br/>get_printer_state()<br/>13 domains, ~120 subjects"]
+            PS["PrinterState<br/>get_printer_state()<br/>13 domain components"]
             AS["AmsState<br/>AmsBackendRegistry +<br/>per-system backends"]
             TS["ToolState<br/>multi-tool tracking"]
             SM["SettingsManager"]

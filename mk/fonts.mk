@@ -172,8 +172,8 @@ endif
 #   - k2 (a medium panel, xxl 128): ~512MB RAM, 395MB free, a 27GB user
 #     partition beside the root overlay.
 #   - "all" builds (pi, pi32, x86) link every face already.
-#   - ad5m / ad5m-br scale: the root partition is 91-95% full.
-#   - cc1, k1, mips and yocto scale: MIPS or ~110MB boards.
+#   - armv7 (AD5M + CC1) and ad5m-br scale: the AD5M's root partition is 91-95% full.
+#   - k1, mips and yocto scale: MIPS or ~110MB boards.
 #   - ESP32 builds its own font set (firmware/helixscreen-esp32) and is untouched.
 EXTRA_ICON_FONTS :=
 ifeq ($(PLATFORM_TARGET),snapmaker-u1)
