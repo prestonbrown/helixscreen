@@ -249,11 +249,8 @@ void MoonrakerSpoolmanAPI::get_spoolman_status(std::function<void(bool, int)> on
 
             if (const json* reply = json_util::find_member(response, "result")) {
                 const auto& result = *reply;
-                connected = result.value("spoolman_connected", false);
-                const json* spool_id = json_util::find_member(result, "spool_id");
-                if (spool_id && !spool_id->is_null()) {
-                    active_spool_id = spool_id->get<int>();
-                }
+                connected = json_util::safe_bool(result, "spoolman_connected", false);
+                active_spool_id = json_util::read_field<int>(result, "spool_id").value_or(0);
             }
 
             spdlog::debug("[SpoolmanAPI] Spoolman status: connected={}, active_spool={}", connected,

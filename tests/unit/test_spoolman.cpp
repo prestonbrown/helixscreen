@@ -179,6 +179,65 @@ TEST_CASE("MoonrakerAPIMock - get_spoolman_status", "[filament][mock]") {
     }
 }
 
+/// Answers the Spoolman status query with the reply a test hands it.
+class StatusReplyClient : public MoonrakerClientMock {
+  public:
+    using MoonrakerClientMock::send_jsonrpc;
+
+    helix::RequestId
+    send_jsonrpc(const std::string& method, const json& params,
+                 helix::SharedCallback<void(const json&)> success_cb,
+                 helix::SharedCallback<void(const MoonrakerError&)> error_cb, uint32_t timeout_ms,
+                 bool silent,
+                 std::optional<helix::rpc_error_policy::CallerIntent> intent) override {
+        if (method == "server.spoolman.status") {
+            success_cb(reply);
+            return 1;
+        }
+        return MoonrakerClientMock::send_jsonrpc(method, params, std::move(success_cb),
+                                                 std::move(error_cb), timeout_ms, silent, intent);
+    }
+
+    json reply = json::object();
+};
+
+TEST_CASE("The Spoolman status query answers a reply it cannot read without throwing",
+          "[filament][mock][1293]") {
+    // A result that is no object reads as not connected, and so does a flag that is
+    // neither a boolean nor a spelling of one. The spool id is read only where it is
+    // a number.
+    struct Odd {
+        json reply;
+        bool connected;
+    };
+    const Odd odd = GENERATE_COPY(values<Odd>({
+        {json{{"result", "ok"}}, false},
+        {json{{"result", nullptr}}, false},
+        {json{{"result", json::array()}}, false},
+        {json{{"result", {{"spoolman_connected", json::object()}}}}, false},
+        {json{{"result", {{"spoolman_connected", true}, {"spool_id", "seven"}}}}, true},
+    }));
+    CAPTURE(odd.reply.dump());
+    StatusReplyClient client;
+    client.reply = odd.reply;
+    MoonrakerSpoolmanAPI api(client);
+
+    bool called = false;
+    bool connected = !odd.connected;
+    int active_spool_id = -1;
+    api.get_spoolman_status(
+        [&](bool c, int id) {
+            called = true;
+            connected = c;
+            active_spool_id = id;
+        },
+        [](const MoonrakerError&) { FAIL("Error callback should not be called"); });
+
+    REQUIRE(called);
+    CHECK(connected == odd.connected);
+    CHECK(active_spool_id == 0);
+}
+
 /// The mock printer and the API the Spoolman calls go through.
 struct SpoolmanApiFixture {
     PrinterState state;

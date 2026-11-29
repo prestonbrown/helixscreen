@@ -457,6 +457,126 @@ TEST_CASE("A discovery step acts on its reply only while its pass is current",
     }
 }
 
+// ============================================================================
+// A reply whose result is not what the step expects
+// ============================================================================
+
+TEST_CASE("Discovery completes when a step's reply carries a result it cannot read",
+          "[discovery][klippy_gate][1293]") {
+    LVGLTestFixture fixture;
+    get_printer_state().init_subjects(false);
+    helix::moonraker_auth::set_credential({"printer.lan", 7125, ""});
+
+    // A string, null and an array are no object to read a member from. The fourth
+    // is an object whose one member is not of the type the identify step reads.
+    const json odd_result = GENERATE_COPY(
+        values<json>({json("ok"), json(), json::array(), json{{"connection_id", "seven"}}}));
+    // The steps whose success callback reads its reply: the identify, the
+    // server.info that lists the components, and printer.info.
+    struct Where {
+        const char* method;
+        int skip;
+    };
+    const Where where = GENERATE_COPY(values<Where>({
+        {"server.connection.identify", 0},
+        {"server.info", 1},
+        {"printer.info", 0},
+    }));
+    CAPTURE(odd_result.dump(), where.method, where.skip);
+    HeldStepClient client(HeldStep{where.method, where.method, where.skip, false, false, false,
+                                   json{{"result", odd_result}}});
+    client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
+    client.set_mock_spoolman_enabled(true);
+
+    int hardware_callbacks = 0;
+    client.set_on_hardware_discovered(
+        [&hardware_callbacks](const helix::PrinterDiscovery&) { ++hardware_callbacks; });
+
+    {
+        // A refused login leaves the screen unauthorized, for the next identify to clear.
+        helix::ScopedEnv force_logins("HELIX_MOCK_FORCE_LOGINS", "1");
+        client.holding = false;
+        client.discover_printer_real([]() {}, [](const std::string&) {});
+        REQUIRE(helix::moonraker_auth::unauthorized());
+    }
+
+    client.holding = true;
+    bool completed = false;
+    std::string error_reason;
+    client.discover_printer_real(
+        [&completed]() { completed = true; },
+        [&error_reason](const std::string& reason) { error_reason = reason; });
+    REQUIRE_FALSE(client.held_success.empty());
+    client.holding = false;
+    for (auto& cb : client.held_success) {
+        cb(json{{"result", odd_result}});
+    }
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+
+    CHECK(completed);
+    CHECK(error_reason.empty());
+    CHECK(hardware_callbacks == 1);
+    CHECK_FALSE(helix::moonraker_auth::unauthorized());
+    helix::moonraker_auth::set_credential({});
+}
+
+TEST_CASE("A Spoolman or timelapse status reply the screen cannot read leaves the flag off",
+          "[discovery][klippy_gate][1293]") {
+    LVGLTestFixture fixture;
+    get_printer_state().init_subjects(false);
+
+    // The fourth reply is an object, but the flag each query reads is neither a
+    // boolean nor a spelling of one.
+    const json odd_reply = GENERATE_COPY(values<json>({
+        json{{"result", "ok"}},
+        json{{"result", nullptr}},
+        json{{"result", json::array()}},
+        json{{"result", {{"spoolman_connected", json::object()}, {"enabled", json::array()}}}},
+    }));
+    const bool spoolman = GENERATE(true, false);
+    CAPTURE(odd_reply.dump(), spoolman);
+    HeldStepClient client(spoolman ? HeldStep{"spoolman reply", "server.spoolman.status", 0, false,
+                                              false, false, odd_reply}
+                                   : HeldStep{"timelapse settings reply",
+                                              "machine.timelapse.get_settings", 0, false, false,
+                                              false, odd_reply});
+    client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
+    client.set_mock_spoolman_enabled(true);
+
+    bool completed = false;
+    client.discover_printer_real([&completed]() { completed = true; }, [](const std::string&) {});
+    REQUIRE(completed);
+    REQUIRE_FALSE(client.held_success.empty());
+
+    // Both flags as an earlier discovery that could read its replies left them.
+    get_printer_state().capabilities_state().set_spoolman_available(true);
+    get_printer_state().set_timelapse_mode("layermacro");
+    get_printer_state().set_timelapse_default_enabled(true);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    REQUIRE(get_printer_state().is_spoolman_available());
+    REQUIRE(helix::TimelapseState::instance().layer_mode());
+
+    for (auto& cb : client.held_success) {
+        cb(odd_reply);
+    }
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+
+    if (spoolman) {
+        CHECK_FALSE(get_printer_state().is_spoolman_available());
+    } else {
+        const auto* timelapse =
+            get_printer_state().profile_state().pre_print_option_set().find("timelapse");
+        const bool default_enabled = timelapse && timelapse->default_enabled;
+        CHECK(timelapse != nullptr);
+        CHECK_FALSE(default_enabled);
+        CHECK_FALSE(helix::TimelapseState::instance().layer_mode());
+    }
+
+    get_printer_state().capabilities_state().set_spoolman_available(false);
+    get_printer_state().set_timelapse_default_enabled(false);
+    helix::TimelapseState::instance().set_mode("");
+}
+
 TEST_CASE("Discovery records the timelapse plugin's recording mode",
           "[discovery][klippy_gate][timelapse]") {
     LVGLTestFixture fixture;

@@ -738,8 +738,11 @@ void MoonrakerDiscoverySequence::on_server_info(uint64_t seq, const json& info_r
 
 void MoonrakerDiscoverySequence::apply_server_info(uint64_t seq, const json& result) {
     update_manager_listed_ = false;
-    std::string klippy_version = result.value("klippy_version", "unknown");
-    auto moonraker_version = result.value("moonraker_version", "unknown");
+    // A reply's result is not always the object the method documents. These reads
+    // default where the JSON library's value() would throw, so one odd reply
+    // cannot cut this callback short and leave the rest of discovery unrequested.
+    std::string klippy_version = helix::json_util::safe_string(result, "klippy_version", "unknown");
+    auto moonraker_version = helix::json_util::safe_string(result, "moonraker_version", "unknown");
     {
         std::lock_guard<std::mutex> lock(hardware_mutex_);
         hardware_.set_moonraker_version(moonraker_version);
@@ -850,7 +853,7 @@ void MoonrakerDiscoverySequence::query_spoolman_status(uint64_t seq) {
                 return;
             bool connected = false;
             if (const json* result = helix::json_util::find_member(response, "result")) {
-                connected = result->value("spoolman_connected", false);
+                connected = helix::json_util::safe_bool(*result, "spoolman_connected", false);
             }
             spdlog::info("[Moonraker Client] Spoolman status: connected={}", connected);
             get_printer_state().capabilities_state().set_spoolman_available(connected);
@@ -874,7 +877,7 @@ void MoonrakerDiscoverySequence::query_timelapse_settings(uint64_t seq) {
             bool enabled = false;
             std::string mode;
             if (const json* result = helix::json_util::find_member(response, "result")) {
-                enabled = result->value("enabled", false);
+                enabled = helix::json_util::safe_bool(*result, "enabled", false);
                 mode = helix::json_util::safe_string(*result, "mode", "");
             }
             spdlog::info("[Moonraker Client] Timelapse global enabled={} mode={}", enabled, mode);
@@ -938,7 +941,7 @@ void MoonrakerDiscoverySequence::on_printer_info(uint64_t seq, const json& print
 }
 
 void MoonrakerDiscoverySequence::publish_printer_info(const json& result) {
-    auto hostname = result.value("hostname", "unknown");
+    auto hostname = helix::json_util::safe_string(result, "hostname", "unknown");
     std::string software_version;
     bool kalico = false;
     {
