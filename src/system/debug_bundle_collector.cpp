@@ -8,6 +8,7 @@
 #include "core/http_executor.h"
 #include "core/log_redact.h"
 #include "core/text_io.h"
+#include "core/text_scan.h"
 #include "core/update_queue.h"
 #include "helix_install_roots.h"
 #include "helix_regex.h"

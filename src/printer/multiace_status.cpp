@@ -4,7 +4,7 @@
 #include "multiace_status.h"
 
 #include "ace_slot_parse.h"
-#include "core/text_io.h"
+#include "core/text_scan.h"
 #include "lane_translation.h"
 #include "printer_discovery.h"
 

@@ -4,7 +4,7 @@
 // commands, and the inner fan's work time accruing with the simulation clock.
 
 #include "core/gcode_params.h"
-#include "core/text_io.h"
+#include "core/text_scan.h"
 #include "moonraker_client_mock.h"
 
 #include <spdlog/spdlog.h>

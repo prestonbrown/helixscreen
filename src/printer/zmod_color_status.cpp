@@ -3,7 +3,7 @@
 #include "zmod_color_status.h"
 
 #include "color_utils.h"
-#include "core/text_io.h"
+#include "core/text_scan.h"
 #include "json_utils.h"
 
 #include "hv/json.hpp"

@@ -6,7 +6,7 @@
 #include "ui_event_safety.h"
 
 #include "core/subject.h"
-#include "core/text_io.h"
+#include "core/text_scan.h"
 #include "helix/xml/indexed_subject_pool.h"
 #include "led/led_controller.h"
 #include "led/led_devices.h"

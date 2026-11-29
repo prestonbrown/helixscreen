@@ -2,7 +2,7 @@
 
 #include "u1_stock_screen.h"
 
-#include "core/text_io.h"
+#include "core/file_io.h"
 #include "lvgl.h"
 #include "notice.h"
 

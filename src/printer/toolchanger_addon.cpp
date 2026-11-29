@@ -3,7 +3,7 @@
 #include "toolchanger_addon.h"
 
 #include "color_utils.h"
-#include "core/text_io.h"
+#include "core/text_scan.h"
 #include "json_utils.h"
 #include "macro_param_cache.h"
 #include "printer_discovery.h"

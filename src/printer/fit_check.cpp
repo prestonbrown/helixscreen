@@ -3,6 +3,7 @@
 
 #include "core/temperature_units.h"
 #include "core/text_io.h"
+#include "core/text_scan.h"
 #include "gcode_wait_line.h"
 #include "json_utils.h"
 #include "lvgl.h"

@@ -8,6 +8,7 @@
 #include "../helix_test_fixture.h"
 #include "../test_helpers/script_lines.h"
 #include "belt_settle.h"
+#include "core/text_scan.h"
 #include "printer_motion_state.h"
 
 #include <array>

@@ -3,6 +3,7 @@
 #include "resonance_console.h"
 
 #include "core/text_io.h"
+#include "core/text_scan.h"
 #include "helix_regex.h"
 #include "i_moonraker_client.h"
 #include "json_utils.h"

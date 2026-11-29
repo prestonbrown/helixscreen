@@ -3,7 +3,7 @@
 
 #include "snapmaker_screws_tilt.h"
 
-#include "core/text_io.h"
+#include "core/text_scan.h"
 #include "i_moonraker_client.h"
 #include "json_utils.h"
 #include "moonraker_advanced_api.h"

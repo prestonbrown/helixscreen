@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include "core/text_io.h"
+#include "core/text_scan.h"
 #include "helix_regex.h"
 
 #include <algorithm>

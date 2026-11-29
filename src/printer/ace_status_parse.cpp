@@ -5,7 +5,7 @@
 #include "ace_status_parse.h"
 
 #include "ams_status_json.h"
-#include "core/text_io.h"
+#include "core/text_scan.h"
 #include "json_utils.h"
 
 #include <spdlog/spdlog.h>

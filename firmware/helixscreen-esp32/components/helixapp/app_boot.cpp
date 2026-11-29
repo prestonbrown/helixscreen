@@ -50,7 +50,7 @@
 #include "config_storage.h"
 #include "connection_state.h"
 #include "core/data_root_resolver.h"
-#include "core/text_io.h"
+#include "core/text_scan.h"
 #include "core/update_queue.h"
 #include "discovery_steps.h"
 #include "display_esp.h"

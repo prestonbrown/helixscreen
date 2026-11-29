@@ -3,7 +3,7 @@
 
 #include "moonraker_spoolman_api.h"
 
-#include "core/text_io.h"
+#include "core/text_scan.h"
 #include "hv/hurl.h"
 #include "i_moonraker_client.h"
 #include "json_utils.h"

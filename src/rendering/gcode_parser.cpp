@@ -3,8 +3,10 @@
 
 #include "gcode_parser.h"
 
+#include "core/file_io.h"
 #include "core/gcode_params.h"
 #include "core/text_io.h"
+#include "core/text_scan.h"
 #include "filament_database.h"
 #include "gcode_color_metadata.h"
 #include "sort_small.h"

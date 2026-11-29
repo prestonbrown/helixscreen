@@ -2,6 +2,7 @@
 #include "calibration_config_results.h"
 
 #include "core/text_io.h"
+#include "core/text_scan.h"
 #include "hardware_object_table.h"
 #include "json_utils.h"
 #include "translation_loader.h"

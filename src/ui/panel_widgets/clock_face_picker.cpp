@@ -8,7 +8,7 @@
 #include "ui_event_safety.h"
 
 #include "core/subject.h"
-#include "core/text_io.h"
+#include "core/text_scan.h"
 #include "helix/xml/indexed_subject_pool.h"
 #include "screensaver_clock.h"
 #include "subject_managed_panel.h"

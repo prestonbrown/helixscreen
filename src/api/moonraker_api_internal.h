@@ -14,6 +14,7 @@
 #if !defined(HELIX_PLATFORM_ESP32)
 #include "hv/HttpMessage.h" // HttpResponse — only the REST/HTTP sub-APIs use it
 #endif
+#include "core/text_scan.h"
 #include "json_fwd.h"
 #include "json_utils.h"
 #include "moonraker_api.h"

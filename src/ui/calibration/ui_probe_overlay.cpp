@@ -13,7 +13,7 @@
 #include "app_globals.h"
 #include "bed_plate_context.h"
 #include "core/static_panel_registry.h"
-#include "core/text_io.h"
+#include "core/text_scan.h"
 #include "core/update_queue.h"
 #include "gcode_response_lines.h"
 #include "i_moonraker_api.h"

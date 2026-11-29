@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "core/file_io.h"
 #include "core/text_io.h"
+#include "core/text_scan.h"
 #include "test_helpers/unique_temp_dir.h"
 
 #include <atomic>

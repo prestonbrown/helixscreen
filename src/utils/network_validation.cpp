@@ -4,6 +4,7 @@
 #include "utils/network_validation.h"
 
 #include "core/text_io.h"
+#include "core/text_scan.h"
 #include "translation_loader.h"
 
 #include <algorithm>

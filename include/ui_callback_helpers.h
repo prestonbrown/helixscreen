@@ -16,7 +16,7 @@
 
 #include "ui_event_safety.h"
 
-#include "core/text_io.h"
+#include "core/text_scan.h"
 #include "lvgl/lvgl.h"
 
 #include <spdlog/spdlog.h>

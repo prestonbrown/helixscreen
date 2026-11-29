@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "core/text_io.h"
+#include "core/text_scan.h"
 #include "env_knobs.h"
 #include "json_utils.h"
 #include "moonraker_client_mock_internal.h"

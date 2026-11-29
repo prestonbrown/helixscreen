@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../tests/mocks/mock_printer_state.h"
-#include "core/text_io.h"
+#include "core/text_scan.h"
 #include "gcode_parser.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_internal.h"

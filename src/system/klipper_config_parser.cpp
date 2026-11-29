@@ -3,6 +3,7 @@
 #include "klipper_config_parser.h"
 
 #include "core/text_io.h"
+#include "core/text_scan.h"
 
 #include <spdlog/spdlog.h>
 

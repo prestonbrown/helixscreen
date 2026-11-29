@@ -3,7 +3,7 @@
 
 #include "format_utils.h"
 
-#include "core/text_io.h"
+#include "core/text_scan.h"
 #include "translation_loader.h"
 
 #include <cstdint>

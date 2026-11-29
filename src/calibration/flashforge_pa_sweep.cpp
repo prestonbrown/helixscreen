@@ -2,7 +2,7 @@
 
 #include "flashforge_pa_sweep.h"
 
-#include "core/text_io.h"
+#include "core/text_scan.h"
 #include "json_utils.h"
 
 #include <spdlog/fmt/fmt.h>

@@ -5,6 +5,7 @@
 
 #include "color_utils.h"
 #include "core/text_io.h"
+#include "core/text_scan.h"
 #include "json_utils.h"
 #include "lane_translation.h"
 

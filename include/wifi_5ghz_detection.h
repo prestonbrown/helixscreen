@@ -4,6 +4,7 @@
 #pragma once
 
 #include "core/text_io.h"
+#include "core/text_scan.h"
 
 #include <string>
 #include <string_view>

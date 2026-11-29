@@ -3,7 +3,7 @@
 
 #include "wifi_backend.h"
 
-#include "core/text_io.h"
+#include "core/text_scan.h"
 #include "exception_policy.h"
 #include "runtime_config.h"
 #include "spdlog/spdlog.h"

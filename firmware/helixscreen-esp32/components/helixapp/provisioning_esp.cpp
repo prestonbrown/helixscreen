@@ -54,7 +54,7 @@ bool provisioning_run_portal() {
 
 #include "config.h"
 #include "core/log_redact.h"
-#include "core/text_io.h"
+#include "core/text_scan.h"
 #include "core/update_queue.h"
 #include "display_settings_manager.h"
 #include "esp_http_server.h"

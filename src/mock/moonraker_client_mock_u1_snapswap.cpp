@@ -6,7 +6,7 @@
 // filament-config command that change them, so real discovery builds the
 // production AmsBackendSnapmaker under --test.
 
-#include "core/text_io.h"
+#include "core/text_scan.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_internal.h"
 

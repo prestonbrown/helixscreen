@@ -8,7 +8,7 @@
 // production AFC backend under --test. ff_toolchange's klipper-toolchanger views
 // (`toolchanger`, `tool T<n>`) come from the shared toolchanger mock.
 
-#include "core/text_io.h"
+#include "core/text_scan.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_internal.h"
 

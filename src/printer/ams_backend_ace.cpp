@@ -19,6 +19,7 @@
 #include "ams_status_json.h"
 #include "ams_tool_map_sync.h"
 #include "core/text_io.h"
+#include "core/text_scan.h"
 #include "core/update_queue.h"
 #include "exception_policy.h"
 #include "helix_thread.h"

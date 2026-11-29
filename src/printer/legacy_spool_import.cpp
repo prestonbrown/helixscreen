@@ -2,7 +2,7 @@
 
 #include "legacy_spool_import.h"
 
-#include "core/text_io.h"
+#include "core/text_scan.h"
 #include "filament_op_dispatch.h"
 #include "json_utils.h"
 

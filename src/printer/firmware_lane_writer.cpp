@@ -2,7 +2,7 @@
 
 #include "firmware_lane_writer.h"
 
-#include "core/text_io.h"
+#include "core/text_scan.h"
 #include "i_moonraker_api.h"
 #include "json_utils.h"
 #include "printer_discovery.h"

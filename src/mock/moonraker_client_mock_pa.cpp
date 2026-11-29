@@ -7,7 +7,7 @@
 // PRINT_PA_TOWER prints the tower, riding the mock's ordinary print phase.
 
 #include "core/gcode_params.h"
-#include "core/text_io.h"
+#include "core/text_scan.h"
 #include "env_knobs.h"
 #include "moonraker_client_mock.h"
 

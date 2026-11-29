@@ -33,6 +33,7 @@
 #include "core/error_reporting.h"
 #include "core/temperature_units.h"
 #include "core/text_io.h"
+#include "core/text_scan.h"
 #include "core/update_queue.h"
 #include "display_numbering.h"
 #include "filament_accounting_controller.h"

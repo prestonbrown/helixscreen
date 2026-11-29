@@ -13,6 +13,7 @@
 #include "color_utils.h"
 #include "config.h"
 #include "core/text_io.h"
+#include "core/text_scan.h"
 #include "display_numbering.h"
 #include "filament_database.h"
 #include "filament_slot_override.h"

@@ -11,6 +11,7 @@
 
 #include "active_print_media_manager.h"
 #include "app_globals.h"
+#include "core/file_io.h"
 #include "core/gcode_filename.h"
 #include "core/http_executor.h"
 #include "core/observer_factory.h"

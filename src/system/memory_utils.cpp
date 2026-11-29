@@ -4,7 +4,9 @@
 #include "memory_utils.h"
 
 #include "app_globals.h"
+#include "core/file_io.h"
 #include "core/text_io.h"
+#include "core/text_scan.h"
 #include "env_knobs.h"
 #include "gcode_layer_cache.h"
 #include "gcode_layer_index.h"

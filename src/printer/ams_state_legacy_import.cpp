@@ -10,7 +10,7 @@
 #include "ams_state.h"
 #include "ams_state_internal.h"
 #include "config.h"
-#include "core/text_io.h"
+#include "core/file_io.h"
 #include "core/update_queue.h"
 #include "helix_fs.h"
 #include "i_moonraker_api.h"

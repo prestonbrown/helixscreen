@@ -4,6 +4,7 @@
 #include "ams_types.h"
 #include "color_utils.h"
 #include "core/text_io.h"
+#include "core/text_scan.h"
 #include "filament_catalog.h"
 #include "filament_color_mode.h"
 #include "filament_database.h"

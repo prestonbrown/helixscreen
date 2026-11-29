@@ -8,6 +8,7 @@
 // M104/M109 rule: nothing heats with no tool on the head or a no-hotend tool.
 
 #include "core/text_io.h"
+#include "core/text_scan.h"
 #include "env_knobs.h"
 #include "mock_persona.h"
 #include "moonraker_client_mock.h"
