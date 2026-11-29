@@ -686,6 +686,24 @@ endif
 # libhv (WebSocket client for Moonraker) - Use system version if available, otherwise build from submodule
 # LIBHV_DIR always points to the submodule — needed for internal headers (e.g. base/dns_resolv.h)
 LIBHV_DIR := lib/libhv
+# A sanitizer flavour links a libhv compiled with its own sanitizer, so TSan sees
+# libhv's accesses and its atomics, and ASan its heap. LIBHV_SANITIZE_FLAGS holds
+# that sanitizer's compile flags: test-asan/test-tsan pass them on the command
+# line, and a native `make SANITIZE=...` takes SANITIZE_FLAGS. Each flavour gets
+# its own archive and object dir (libhv-tsan.a, libhv-objs-tsan/), so the plain
+# and instrumented builds in one tree never rebuild or overwrite each other's.
+# Cross builds keep the one per-platform libhv their BUILD_DIR already isolates.
+ifeq ($(CROSS_COMPILE),)
+    LIBHV_SANITIZE_FLAGS ?= $(SANITIZE_FLAGS)
+else
+    LIBHV_SANITIZE_FLAGS :=
+endif
+# $(call libhv_flavour,<sanitizer flags>): the flavour's suffix, empty for plain.
+libhv_flavour = $(if $(findstring -fsanitize=address,$(1)),-asan)$(if $(findstring -fsanitize=thread,$(1)),-tsan)
+# $(call libhv_archive,<sanitizer flags>): the archive that flavour links.
+libhv_archive = $(BUILD_DIR)/lib/libhv$(call libhv_flavour,$(1)).a
+LIBHV_FLAVOUR := $(call libhv_flavour,$(LIBHV_SANITIZE_FLAGS))
+LIBHV_ARCHIVE := $(call libhv_archive,$(LIBHV_SANITIZE_FLAGS))
 LIBHV_PKG_CONFIG := $(shell pkg-config --exists libhv 2>/dev/null && echo "yes")
 ifeq ($(YOCTO_BUILD),yes)
     # Yocto: libhv comes from DEPENDS (sysroot include/link paths baked into CC).
@@ -705,7 +723,7 @@ else
     # This allows concurrent native/pi/ad5m builds without conflicts
     # Use -isystem to suppress warnings from third-party headers in strict mode
     LIBHV_INC := -isystem $(LIBHV_DIR)/include -isystem $(LIBHV_DIR)/cpputil -isystem $(LIBHV_DIR)
-    LIBHV_LIB := $(BUILD_DIR)/lib/libhv.a
+    LIBHV_LIB := $(LIBHV_ARCHIVE)
     LIBHV_LIBS := $(LIBHV_LIB)
 endif
 

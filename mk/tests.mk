@@ -1233,18 +1233,26 @@ TSAN_OBJ_DIR := $(BUILD_DIR)/obj-tsan
 # stable means $(TEST_ASAN_BIN) resolves to the same path in both makes.
 # ASan instruments the submodules too: a freed widget is nearly always read inside
 # LVGL's own C, which an uninstrumented build never reports.
+# LIBHV_SANITIZE_FLAGS builds the flavour's own instrumented libhv (Makefile,
+# LIBHV_FLAVOUR). The link takes libhv from LDFLAGS, not from its prerequisites,
+# and a command-line LDFLAGS replaces the sub-make's own, so sanitizer_ldflags
+# swaps the plain archive in this make's LDFLAGS for the flavour's.
+# $(call sanitizer_ldflags,<sanitizer flags>)
+sanitizer_ldflags = $(if $(LIBHV_LIB),$(patsubst $(LIBHV_LIB),$(call libhv_archive,$(1)),$(LDFLAGS)),$(LDFLAGS)) $(1)
 ASAN_MAKE_OVERRIDES := OBJ_DIR=$(ASAN_OBJ_DIR) \
-	CXXFLAGS='$(CXXFLAGS) $(ASAN_FLAGS)' LDFLAGS='$(LDFLAGS) $(ASAN_FLAGS)' \
+	CXXFLAGS='$(CXXFLAGS) $(ASAN_FLAGS)' LDFLAGS='$(call sanitizer_ldflags,$(ASAN_FLAGS))' \
 	SUBMODULE_CFLAGS='$(SUBMODULE_CFLAGS) $(ASAN_FLAGS)' \
-	SUBMODULE_CXXFLAGS='$(SUBMODULE_CXXFLAGS) $(ASAN_FLAGS)'
+	SUBMODULE_CXXFLAGS='$(SUBMODULE_CXXFLAGS) $(ASAN_FLAGS)' \
+	LIBHV_SANITIZE_FLAGS='$(ASAN_FLAGS)'
 # TSan also instruments the submodules. LVGL's draw-task handshake is C atomics in
 # lv_draw.c and lv_draw_sw.c; left uninstrumented, TSan sees none of that ordering
 # but still sees the memcpy and free interceptors either side of it, and reports
 # the render thread's read of a task against the main thread freeing it.
 TSAN_MAKE_OVERRIDES := OBJ_DIR=$(TSAN_OBJ_DIR) \
-	CXXFLAGS='$(CXXFLAGS) $(TSAN_FLAGS)' LDFLAGS='$(LDFLAGS) $(TSAN_FLAGS)' \
+	CXXFLAGS='$(CXXFLAGS) $(TSAN_FLAGS)' LDFLAGS='$(call sanitizer_ldflags,$(TSAN_FLAGS))' \
 	SUBMODULE_CFLAGS='$(SUBMODULE_CFLAGS) $(TSAN_FLAGS)' \
-	SUBMODULE_CXXFLAGS='$(SUBMODULE_CXXFLAGS) $(TSAN_FLAGS)'
+	SUBMODULE_CXXFLAGS='$(SUBMODULE_CXXFLAGS) $(TSAN_FLAGS)' \
+	LIBHV_SANITIZE_FLAGS='$(TSAN_FLAGS)'
 
 # Patterns that mean "the sanitizer reported something". Kept as variables so
 # the four sanitizer recipes share one definition. No commas — these are passed
@@ -1494,6 +1502,8 @@ clean-sanitizers:
 	$(Q)rm -rf $(ASAN_OBJ_DIR) $(TSAN_OBJ_DIR)
 	$(Q)rm -rf $(APP_ASAN_BIN_DIR) $(APP_TSAN_BIN_DIR)
 	$(Q)rm -rf $(APP_ASAN_OBJ_DIR) $(APP_TSAN_OBJ_DIR)
+	$(Q)rm -f $(call libhv_archive,$(ASAN_FLAGS)) $(call libhv_archive,$(TSAN_FLAGS))
+	$(Q)rm -rf $(BUILD_DIR)/libhv-objs$(call libhv_flavour,$(ASAN_FLAGS)) $(BUILD_DIR)/libhv-objs$(call libhv_flavour,$(TSAN_FLAGS))
 	$(ECHO) "$(GREEN)✓ Sanitizer artifacts cleaned (normal build untouched)$(RESET)"
 
 # App-level sanitizer runs: drive the real binary headlessly

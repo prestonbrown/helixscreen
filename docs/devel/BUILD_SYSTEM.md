@@ -1322,7 +1322,8 @@ regression-tested in `tests/shell/test_libhv_dns_resolver_patch.bats`.
    ```make
    $(LIBHV_LIB): $(PATCHES_STAMP)
    ```
-   When in doubt, `rm build/<plat>/lib/libhv.a` to force a clean archive, and
+   When in doubt, `rm build/<plat>/lib/libhv.a` (`libhv-asan.a`/`libhv-tsan.a`
+   for a native sanitizer build) to force a clean archive, and
    confirm a patch's marker actually made it in: `strings <binary> | grep <sym>`.
 
 3. **A file a patch creates needs a producer rule in every build flavour.** The
