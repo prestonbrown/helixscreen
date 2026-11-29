@@ -6510,6 +6510,7 @@ translations:
   target {}%: 'alvo {}%'
   target {}°: 'alvo {}°'
   the ACE can't store '%' in a material name: "o ACE não pode guardar '%' num nome de material"
+  the ACE can't store an apostrophe in a material name: "o ACE não pode guardar um apóstrofo num nome de material"
   the ACE can't store control characters in a material name: "o ACE não pode guardar caracteres de controlo num nome de material"
   the ACE needs a material and its nozzle temperature: "o ACE precisa de um material e da sua temperatura do bico"
   "the CFS can't change a slot while a print is running": "o CFS não pode alterar um slot durante uma impressão"

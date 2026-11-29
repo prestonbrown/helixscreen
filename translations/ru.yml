@@ -6602,6 +6602,7 @@ translations:
   target {}%: 'цель {}%'
   target {}°: 'цель {}°'
   the ACE can't store '%' in a material name: "ACE не может сохранить «%» в названии материала"
+  the ACE can't store an apostrophe in a material name: "ACE не может сохранить апостроф в названии материала"
   the ACE can't store control characters in a material name: "ACE не может сохранить управляющие символы в названии материала"
   the ACE needs a material and its nozzle temperature: "ACE нужен материал и его температура сопла"
   "the CFS can't change a slot while a print is running": "CFS не может изменить слот во время печати"

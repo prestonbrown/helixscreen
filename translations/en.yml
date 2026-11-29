@@ -6471,6 +6471,7 @@ translations:
   target {}%: target {}%
   target {}°: target {}°
   the ACE can't store '%' in a material name: the ACE can't store '%' in a material name
+  the ACE can't store an apostrophe in a material name: the ACE can't store an apostrophe in a material name
   the ACE can't store control characters in a material name: the ACE can't store control characters in a material name
   the ACE needs a material and its nozzle temperature: the ACE needs a material and its nozzle temperature
   "the CFS can't change a slot while a print is running": "the CFS can't change a slot while a print is running"
