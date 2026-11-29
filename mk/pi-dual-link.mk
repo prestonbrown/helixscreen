@@ -81,14 +81,14 @@ $(FBDEV_DISPLAY_DIR):
 FBDEV_VARIANT_DIR := $(BUILD_DIR)/fbdev-variant
 FBDEV_CRASH_OBJ := $(FBDEV_VARIANT_DIR)/crash_reporter.o
 
-# The DRM crash_reporter.o is at $(OBJ_DIR)/system/crash_reporter.o
-DRM_CRASH_OBJ := $(OBJ_DIR)/system/crash_reporter.o
+# The DRM crash_reporter.o is at $(OBJ_DIR)/diagnostics/crash_reporter.o
+DRM_CRASH_OBJ := $(OBJ_DIR)/diagnostics/crash_reporter.o
 
 # Compile crash_reporter.cpp with fbdev variant define
 # Strip the DRM variant define and add fbdev
 FBDEV_VARIANT_CXXFLAGS := $(subst -DHELIX_BINARY_VARIANT=\"drm\",-DHELIX_BINARY_VARIANT=\"fbdev\",$(CXXFLAGS))
 
-$(FBDEV_CRASH_OBJ): src/system/crash_reporter.cpp $(LIBHV_LIB) $(PATCHES_STAMP) $(ABI_STAMP) | $(FBDEV_VARIANT_DIR) $(PATCH_MARKER_STAMP)
+$(FBDEV_CRASH_OBJ): src/diagnostics/crash_reporter.cpp $(LIBHV_LIB) $(PATCHES_STAMP) $(ABI_STAMP) | $(FBDEV_VARIANT_DIR) $(PATCH_MARKER_STAMP)
 	@echo "[CXX/fbdev] $< (variant=fbdev)"
 	$(Q)$(CXX) $(FBDEV_VARIANT_CXXFLAGS) $(DEPFLAGS) $(FORCED_INCLUDE) $(INCLUDES) $(LV_CONF) -c $< -o $@
 

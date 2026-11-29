@@ -8,7 +8,7 @@
 1 scripts/check_x11_macro_collisions.py
 1 src/api/moonraker_client.cpp
 1 src/helix_watchdog.cpp
-1 src/system/panel_widget_config.cpp
+1 src/layout/panel_widget_config.cpp
 2 src/ui/filament/ui_filament_catalog_selector.cpp
 1 src/ui/filament/ui_panel_filament.cpp
 1 src/ui/panel_widgets/active_spool_widget.h

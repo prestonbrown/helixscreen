@@ -66,22 +66,22 @@ flowchart LR
 | [`src/bluetooth/bt_ble.cpp`](../../../src/bluetooth/bt_ble.cpp) / [`bt_rfcomm.cpp`](../../../src/bluetooth/bt_rfcomm.cpp) / [`bt_sdp.cpp`](../../../src/bluetooth/bt_sdp.cpp) | The two BT data paths (GATT, RFCOMM socket) and SDP channel lookup |
 | [`include/bluetooth_loader.h`](../../../include/bluetooth_loader.h) | `BluetoothLoader` - dlopen wrapper exposing the resolved C function-pointer table |
 | [`include/bt_discovery_run.h`](../../../include/bt_discovery_run.h) | `SharedContext` and `DiscoveryRun`: the context a settings screen owns and the scan worker it reports through |
-| [`src/system/label_printer_utils.cpp`](../../../src/system/label_printer_utils.cpp) | `print_spool_label()` - transport routing and printer dispatch, the one entry point |
+| [`src/label_printer/label_printer_utils.cpp`](../../../src/label_printer/label_printer_utils.cpp) | `print_spool_label()` - transport routing and printer dispatch, the one entry point |
 | [`include/label_printer.h`](../../../include/label_printer.h) | `ILabelPrinter` - the interface every backend implements (`LabelSize`, `PrintCallback`) |
-| [`src/system/label_renderer.cpp`](../../../src/system/label_renderer.cpp) | `LabelRenderer::render()` - spool data to a 1bpp `LabelBitmap` shared by all backends |
+| [`src/label_printer/label_renderer.cpp`](../../../src/label_printer/label_renderer.cpp) | `LabelRenderer::render()` - spool data to a 1bpp `LabelBitmap` shared by all backends |
 | [`include/label_printer_settings.h`](../../../include/label_printer_settings.h) | `LabelPrinterSettingsManager` - persisted printers, sizes, media choices |
-| [`src/system/ipp_protocol.cpp`](../../../src/system/ipp_protocol.cpp) / [`sheet_label_layout.cpp`](../../../src/system/sheet_label_layout.cpp) | IPP 2.0 encoding + PWG Raster and the 10 Avery sheet templates (A4/Letter) |
+| [`src/label_printer/ipp_protocol.cpp`](../../../src/label_printer/ipp_protocol.cpp) / [`sheet_label_layout.cpp`](../../../src/label_printer/sheet_label_layout.cpp) | IPP 2.0 encoding + PWG Raster and the 10 Avery sheet templates (A4/Letter) |
 | [`include/bt_discovery_utils.h`](../../../include/bt_discovery_utils.h) | Brand-detection table (name prefix → protocol family) + BLE UUID matching |
-| [`include/camera_stream.h`](../../../include/camera_stream.h) / [`src/system/camera_stream.cpp`](../../../src/system/camera_stream.cpp) | `CameraStream` - MJPEG decode thread, turbojpeg dlopen, snapshot fallback |
+| [`include/camera_stream.h`](../../../include/camera_stream.h) / [`src/camera/camera_stream.cpp`](../../../src/camera/camera_stream.cpp) | `CameraStream` - MJPEG decode thread, turbojpeg dlopen, snapshot fallback |
 | [`include/camera_view.h`](../../../include/camera_view.h) / [`src/ui/home/camera_view.cpp`](../../../src/ui/home/camera_view.cpp) | `CameraView` - one displayed feed: owns the stream, marshals frames to the UI thread, safe stop |
-| [`include/usb_scanner_monitor.h`](../../../include/usb_scanner_monitor.h) / [`src/system/usb_scanner_monitor.cpp`](../../../src/system/usb_scanner_monitor.cpp) | `UsbScannerMonitor` - evdev reader for HID keyboard-wedge scanners |
-| [`include/snapshot_qr_scanner.h`](../../../include/snapshot_qr_scanner.h) / [`src/system/snapshot_qr_scanner.cpp`](../../../src/system/snapshot_qr_scanner.cpp) | `SnapshotQrScanner` - snapshot-polling viewfinder + QUIRC QR decode |
+| [`include/usb_scanner_monitor.h`](../../../include/usb_scanner_monitor.h) / [`src/camera/usb_scanner_monitor.cpp`](../../../src/camera/usb_scanner_monitor.cpp) | `UsbScannerMonitor` - evdev reader for HID keyboard-wedge scanners |
+| [`include/snapshot_qr_scanner.h`](../../../include/snapshot_qr_scanner.h) / [`src/camera/snapshot_qr_scanner.cpp`](../../../src/camera/snapshot_qr_scanner.cpp) | `SnapshotQrScanner` - snapshot-polling viewfinder + QUIRC QR decode |
 | [`src/ui/settings/ui_settings_label_printer.cpp`](../../../src/ui/settings/ui_settings_label_printer.cpp) | Integration site: BT discovery/pairing UI, printer selection, test prints |
 | [`src/ui/components/ui_overlay_qr_scanner.cpp`](../../../src/ui/components/ui_overlay_qr_scanner.cpp) | The scan overlay: races all three scanner paths, converges on `on_spool_id_detected()` |
 | [`include/usb_manager.h`](../../../include/usb_manager.h) / [`src/platform/usb/usb_backend_linux.cpp`](../../../src/platform/usb/usb_backend_linux.cpp) | `UsbManager` and its Linux backend: removable-drive detection from the mount table |
 | [`include/mdns_discovery.h`](../../../include/mdns_discovery.h) / [`src/network/mdns_discovery.cpp`](../../../src/network/mdns_discovery.cpp) | `MdnsDiscovery` - LAN discovery of Moonraker servers (PIMPL + own thread) |
-| [`include/lan_sweep.h`](../../../include/lan_sweep.h) / [`src/system/lan_sweep.cpp`](../../../src/system/lan_sweep.cpp) | `LanSweepDiscovery` (asks every address of our /24 for `/server/info`) and `MoonrakerDiscovery` (it plus mDNS, merged); the platform pieces are [`src/network/lan_sweep_posix.cpp`](../../../src/network/lan_sweep_posix.cpp) and the firmware's `components/helixapp/lan_sweep_esp.cpp` |
-| [`include/printer_discovery_list.h`](../../../include/printer_discovery_list.h) / [`src/system/printer_discovery_list.cpp`](../../../src/system/printer_discovery_list.cpp) | The discovery source the wizard and host modal ask, the mDNS/sweep merge, and the dropdown rows |
+| [`include/lan_sweep.h`](../../../include/lan_sweep.h) / [`src/klipper/lan_sweep.cpp`](../../../src/klipper/lan_sweep.cpp) | `LanSweepDiscovery` (asks every address of our /24 for `/server/info`) and `MoonrakerDiscovery` (it plus mDNS, merged); the platform pieces are [`src/network/lan_sweep_posix.cpp`](../../../src/network/lan_sweep_posix.cpp) and the firmware's `components/helixapp/lan_sweep_esp.cpp` |
+| [`include/printer_discovery_list.h`](../../../include/printer_discovery_list.h) / [`src/klipper/printer_discovery_list.cpp`](../../../src/klipper/printer_discovery_list.cpp) | The discovery source the wizard and host modal ask, the mDNS/sweep merge, and the dropdown rows |
 | [`include/remote_control_server.h`](../../../include/remote_control_server.h) / [`src/remote/remote_control_server.cpp`](../../../src/remote/remote_control_server.cpp) | JSON-RPC 2.0 server over Unix socket (or HTTP), auto-started in `--test` |
 | [`src/remote/unix_socket_transport.cpp`](../../../src/remote/unix_socket_transport.cpp) / [`http_transport.cpp`](../../../src/remote/http_transport.cpp) | The two `IRemoteTransport`s the server listens through |
 | [`src/remote/widget_resolution.cpp`](../../../src/remote/widget_resolution.cpp) | Widget-by-name lookup and value-control classification (`is_value_control`) |
@@ -118,7 +118,7 @@ Bluetooth support is a separate shared library, `libhelix-bluetooth.so`, built f
 ([`include/bluetooth_loader.h#BluetoothLoader`](../../../include/bluetooth_loader.h)) makes absence a non-event: `is_available()` returns false and every operation
 is a no-op, so a BT-less device loads no library and starts no threads. A `--test` run skips the plugin too
 unless `HELIX_BLUETOOTH=1`, so a dev run never registers a BlueZ agent on the developer's machine
-(`src/system/bluetooth_loader.cpp#bluetooth_enabled`). The loader resolves a C-ABI
+(`src/label_printer/bluetooth_loader.cpp#bluetooth_enabled`). The loader resolves a C-ABI
 function-pointer table (discover, pair, trust, RFCOMM connect, BLE GATT read/write, SDP, LZO compress) and offers
 a shared context via `get_or_create_context()`, used by the print paths. The label-printer and barcode-scanner
 settings screens each own a `SharedContext` (`include/bt_discovery_run.h#SharedContext`) that their scan workers
@@ -149,7 +149,7 @@ app's log sinks.
 ### Label printing: one interface, six protocol families, three transports
 
 Every spool label goes through one function: `print_spool_label(spool, callback)`
-([`src/system/label_printer_utils.cpp#print_spool_label`](../../../src/system/label_printer_utils.cpp)), called from the Spoolman panel, the Spoolman edit modal, and the AMS
+([`src/label_printer/label_printer_utils.cpp#print_spool_label`](../../../src/label_printer/label_printer_utils.cpp)), called from the Spoolman panel, the Spoolman edit modal, and the AMS
 edit overlay. It renders once - `LabelRenderer::render()` produces a 1bpp `LabelBitmap`
 ([`include/label_renderer.h#render`](../../../include/label_renderer.h)) - then dispatches on the configured printer's protocol family:
 
@@ -165,17 +165,17 @@ edit overlay. It renders once - `LabelRenderer::render()` produces a 1bpp `Label
 Each backend implements `ILabelPrinter` ([`include/label_printer.h#ILabelPrinter`](../../../include/label_printer.h)); protocol encoding is kept in pure
 functions (`*_protocol.cpp`) separate from transport. Classic-BT printers share one send helper -
 `rfcomm_send()` owns the whole lifecycle (init context, connect, chunked write, 5s drain, disconnect) behind a
-single mutex that serializes all RFCOMM prints ([`src/system/bt_print_utils.cpp#rfcomm_send`](../../../src/system/bt_print_utils.cpp)). Which printers exist, which
+single mutex that serializes all RFCOMM prints ([`src/label_printer/bt_print_utils.cpp#rfcomm_send`](../../../src/label_printer/bt_print_utils.cpp)). Which printers exist, which
 is default, and the selected label size live in `LabelPrinterSettingsManager`
 ([`include/label_printer_settings.h`](../../../include/label_printer_settings.h)); the dispatch also reads detected media length at print time and falls back
-to the user-selected size when the printer reports none (`src/system/label_printer_utils.cpp#print_spool_label`). Device-name
+to the user-selected size when the printer reports none (`src/label_printer/label_printer_utils.cpp#print_spool_label`). Device-name
 prefixes map to protocol families through the `kKnownBrands` table ([`include/bt_discovery_utils.h`](../../../include/bt_discovery_utils.h)), which is
 also how discovery decides whether a new printer needs BLE or RFCOMM. The two facts most likely to bite: RFCOMM
 channel resolution caches SDP results per MAC (`resolve_label_printer_channel`, [`include/bt_print_utils.h#resolve_label_printer_channel`](../../../include/bt_print_utils.h)),
 and BLE connections are deliberately *persistent* - Niimbot printers print blank if reconnected without
 repeating the full init sequence (1s settle + `Connect` handshake), which is why the connection outlives each
 print. The IPP family is the odd one out: it targets ordinary network inkjet/laser printers, converting the same
-bitmap to PWG Raster and tiling it onto Avery-style sheet templates ([`src/system/sheet_label_layout.cpp`](../../../src/system/sheet_label_layout.cpp), 10
+bitmap to PWG Raster and tiling it onto Avery-style sheet templates ([`src/label_printer/sheet_label_layout.cpp`](../../../src/label_printer/sheet_label_layout.cpp), 10
 A4/Letter layouts).
 
 ### Camera and scanners: image in, image out
@@ -186,7 +186,7 @@ main thread by `resolve_from_printer()` (`include/camera_stream.h#CameraStream/r
 `webcam::select_webcam()` ([`include/webcam_selection.h`](../../../include/webcam_selection.h)) over the printer's
 webcam list, honouring a view's named camera when it is usable and auto-picking otherwise, and resolves relative
 URLs through `IMoonrakerAPI`. The thread then parses multipart boundaries and decodes JPEG frames through
-libturbojpeg, dlopen'd at runtime ([`src/system/camera_stream.cpp#"for (const char* soname : {\"libturbojpeg.so.0\", \"libturbojpeg.so\"}) {"`](../../../src/system/camera_stream.cpp), so Android ships only `libturbojpeg.so` in
+libturbojpeg, dlopen'd at runtime ([`src/camera/camera_stream.cpp#"for (const char* soname : {\"libturbojpeg.so.0\", \"libturbojpeg.so\"}) {"`](../../../src/camera/camera_stream.cpp), so Android ships only `libturbojpeg.so` in
 the APK) with stb_image as fallback. Three load-bearing details:
 
 - **Decode-time downscaling** (`set_target_size()`): turbojpeg decodes at the smallest scaling factor that still covers the widget, so a 1920x1080 camera feeding an 800x480 tile never decodes full resolution.
@@ -224,7 +224,7 @@ through the app are grabbed exclusively with `EVIOCGRAB`. Keycodes become ASCII 
 `SnapshotQrScanner` ([`include/snapshot_qr_scanner.h#SnapshotQrScanner`](../../../include/snapshot_qr_scanner.h)) is the camera-based path when no stream
 is available, either because the webcam has no stream URL or because the build has no `HELIX_HAS_CAMERA`, in which
 case the overlay reads the snapshot URL from `capabilities_state()` directly. It polls the webcam snapshot URL (~2.8MB steady state), decodes with stb_image, and runs QUIRC
-([`src/system/qr_decoder.cpp`](../../../src/system/qr_decoder.cpp)) on a subsampled grayscale buffer; the UI signals `frame_consumed()` after drawing,
+([`src/camera/qr_decoder.cpp`](../../../src/camera/qr_decoder.cpp)) on a subsampled grayscale buffer; the UI signals `frame_consumed()` after drawing,
 which is the backpressure handshake pacing the next fetch.
 
 All three paths converge on one handler: each callback defers to the main thread with a lifetime token and lands
@@ -299,7 +299,7 @@ swept before the decision ([`src/remote/remote_control_server.cpp#resolve_socket
 - **Camera frame callbacks fire on the stream thread.** Touching any LVGL object there violates chapter 03; route through `ui_queue_update()`. And never destroy a `CameraStream` whose `was_detached()` is true - the leak is the fix (#624).
 - **`retired_bufs_` exist because LVGL may still hold a pointer** to an old front buffer via `lv_image_set_src`; freeing eagerly is a use-after-free on the next draw.
 - **Scanner keymap is user configuration.** The layout lives in the scanner's firmware; inferring it from app language mis-maps keys (AZERTY 'a' arrives as `KEY_Q`). `set_active_layout()` is UI-thread-only by contract ([`include/usb_scanner_monitor.h#UsbScannerMonitor`](../../../include/usb_scanner_monitor.h)), and only one scanner runs at a time - the `s_live_instance_` static assumes it.
-- **Label-print errors surface as callback text, not exceptions.** `print_spool_label()` reports through its `PrintCallback` with already-translated strings (e.g. the "No Bluetooth printer selected" message, [`src/system/label_printer_utils.cpp#friendly_label_printer_error`](../../../src/system/label_printer_utils.cpp)) - the UI layers just show it; don't add a parallel error channel.
+- **Label-print errors surface as callback text, not exceptions.** `print_spool_label()` reports through its `PrintCallback` with already-translated strings (e.g. the "No Bluetooth printer selected" message, [`src/label_printer/label_printer_utils.cpp#friendly_label_printer_error`](../../../src/label_printer/label_printer_utils.cpp)) - the UI layers just show it; don't add a parallel error channel.
 - **[`remote_control_server.cpp`](../../../src/remote/remote_control_server.cpp) is imperative by charter** - it is on the declarative-UI exception list precisely because its job is reaching into an arbitrary live widget tree on command. Don't copy its patterns into feature code.
 - **BT callbacks arrive on background threads - the settings screens show the pattern.** Discovery results and pairing state are marshaled with `helix::ui::queue_update()` plus a lifetime token at every consumer site ([`src/ui/settings/ui_settings_label_printer.cpp#init_bt_printer_dropdown`](../../../src/ui/settings/ui_settings_label_printer.cpp), `src/ui/settings/ui_settings_label_printer.cpp#start_bt_discovery`); a new BT-adjacent UI that skips the token is an L081-shaped bug.
 - **mDNS must tolerate a dead network silently** - the wizard runs on boxes with no network stack configured yet; a hard failure there reads as "the wizard is broken".
@@ -323,11 +323,11 @@ Read in this order; about 30 minutes total.
 1. [`src/bluetooth/bt_bus_thread.h#helix::bluetooth`](../../../src/bluetooth/bt_bus_thread.h) - `BusWork` and the single-thread sd-bus ownership contract, including the null-bus idle-worker defense.
 2. [`src/bluetooth/bt_plugin.cpp`](../../../src/bluetooth/bt_plugin.cpp) - `helix_bt_init()`: the 5s method timeout, BusThread start, and why the pairing agent must exist before any `Pair()`.
 3. [`include/bluetooth_loader.h#BluetoothLoader`](../../../include/bluetooth_loader.h) - the C function-pointer table and `get_or_create_context()`; the whole app-side surface of Bluetooth.
-4. [`src/system/label_printer_utils.cpp#print_spool_label`](../../../src/system/label_printer_utils.cpp) - `print_spool_label()`: media detection, size fallback, and the transport/protocol dispatch.
+4. [`src/label_printer/label_printer_utils.cpp#print_spool_label`](../../../src/label_printer/label_printer_utils.cpp) - `print_spool_label()`: media detection, size fallback, and the transport/protocol dispatch.
 5. [`include/label_printer.h#ILabelPrinter`](../../../include/label_printer.h) - `ILabelPrinter`: what every backend must provide.
 6. [`include/bt_print_utils.h#helix::bluetooth`](../../../include/bt_print_utils.h) - `rfcomm_send()`'s full lifecycle (connect → chunked write → drain → disconnect) and the shared mutex; then `include/bt_print_utils.h#resolve_label_printer_channel` for SDP channel caching.
 7. [`include/camera_stream.h#helix`](../../../include/camera_stream.h) - the class doc: threading contract, snapshot fallback, downscaling, and the `was_detached()` leak rule.
-8. [`src/system/camera_stream.cpp#"for (const char* soname : {\"libturbojpeg.so.0\", \"libturbojpeg.so\"}) {"`](../../../src/system/camera_stream.cpp) - turbojpeg runtime loading; then `src/system/camera_stream.cpp#stop` for `stop()`'s timed-join-or-detach path.
+8. [`src/camera/camera_stream.cpp#"for (const char* soname : {\"libturbojpeg.so.0\", \"libturbojpeg.so\"}) {"`](../../../src/camera/camera_stream.cpp) - turbojpeg runtime loading; then `src/camera/camera_stream.cpp#stop` for `stop()`'s timed-join-or-detach path.
 9. [`src/ui/panel_widgets/camera_widget.cpp#update_stream_fps`](../../../src/ui/panel_widgets/camera_widget.cpp) - the fps ladder: paused under overlays, 2fps in edit mode, configured cap otherwise.
 10. [`include/usb_scanner_monitor.h#ScannerKeymap`](../../../include/usb_scanner_monitor.h) - `ScannerKeymap` rationale and the `ScannerSource` grab-vs-passive split.
 11. [`src/ui/components/ui_overlay_qr_scanner.cpp#start_scanning`](../../../src/ui/components/ui_overlay_qr_scanner.cpp) - the overlay racing both scanner paths (`src/ui/components/ui_overlay_qr_scanner.cpp#"Camera stream not available"` for the snapshot viewfinder, `src/ui/components/ui_overlay_qr_scanner.cpp#"usb_monitor_.start("` for the evdev wedge).

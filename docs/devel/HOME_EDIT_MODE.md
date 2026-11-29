@@ -54,7 +54,7 @@ Rules that hold throughout:
 | `include/grid_edit_page_set.h`, `src/ui/home/grid_edit_page_set.cpp` | `page_set_landing()` and `page_set_focus()`: where a page-set rebuild comes up, and the page it and the session end on |
 | `include/ui_panel_home.h`, `src/ui/home/ui_panel_home.cpp` | `HomePanel`: carousel build, grid event handlers, `show_edit_page()`, swipe policy, page subjects, adding and deleting pages |
 | `include/ui_carousel.h`, `src/ui/components/ui_carousel.cpp` | `helix::ui::carousel_set_swipe`, `carousel_set_bubble_events`, `carousel_goto_tile`, `carousel_set_trailing_tiles_reachable` |
-| `include/panel_widget_config.h`, `src/system/panel_widget_config.cpp` | Page operations: `page_entries`, `place_entry`, `page_is_populated`, `can_add_page`, `add_page`, `remove_page` |
+| `include/panel_widget_config.h`, `src/layout/panel_widget_config.cpp` | Page operations: `page_entries`, `place_entry`, `page_is_populated`, `can_add_page`, `add_page`, `remove_page` |
 | `ui_xml/home_panel.xml` | `carousel_host` with the grid event callbacks, and the page badge |
 | `ui_xml/components/home_page_container.xml` | A page's grid container |
 | `ui_xml/components/home_next_page_slot.xml` | The next-page slot past the last page: the drag's drop target and the + button that adds a page |

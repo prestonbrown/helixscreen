@@ -88,7 +88,7 @@ every tool that publishes a section strips HTML comments from it.
 
 Three parts of the file are load-bearing for things that are not human readers:
 
-- The `## [X.Y.Z] - YYYY-MM-DD` heading grammar. `src/system/update_checker.cpp` parses
+- The `## [X.Y.Z] - YYYY-MM-DD` heading grammar. `src/update/update_checker.cpp` parses
   these headings out of the raw file at runtime to show each version's notes in the
   update dialog. Do not reformat, reflow or "improve" the heading line.
 - The `### Added` / `### Fixed` / `### Changed` categories (Keep a Changelog).

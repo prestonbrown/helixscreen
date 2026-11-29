@@ -12,7 +12,7 @@ HelixScreen pre-renders splash screen images to LVGL binary format (`.bin`) at b
 ## How It Works
 
 1. **Build time**: The `scripts/regen_images.sh` script converts `helixscreen-logo.png` to LVGL binary format at exact pixel sizes matching each supported screen resolution
-2. **Runtime**: `src/system/splash_asset_choice.cpp#choose_splash_asset` (called from `src/ui/splash_screen.cpp` and `src/helix_splash.cpp`) checks for pre-rendered images and uses them directly if available, falling back to PNG with runtime scaling otherwise
+2. **Runtime**: `src/content/splash_asset_choice.cpp#choose_splash_asset` (called from `src/ui/splash_screen.cpp` and `src/helix_splash.cpp`) checks for pre-rendered images and uses them directly if available, falling back to PNG with runtime scaling otherwise
 
 ### Pre-rendered Image Sizes
 
@@ -165,7 +165,7 @@ The AD5M has a fixed 800×480 display, so only the `medium` class is generated. 
 
 ## Runtime Behavior
 
-The size class comes from `src/system/prerender_size_class.cpp#get_splash_3d_size_name`:
+The size class comes from `src/content/prerender_size_class.cpp#get_splash_3d_size_name`:
 
 ```cpp
 const char* get_splash_3d_size_name(int screen_width, int screen_height) {
@@ -178,7 +178,7 @@ const char* get_splash_3d_size_name(int screen_width, int screen_height) {
 }
 ```
 
-`src/system/splash_asset_choice.cpp#choose_splash_asset` tries a portrait canvas first on a
+`src/content/splash_asset_choice.cpp#choose_splash_asset` tries a portrait canvas first on a
 portrait panel, then builds `splash-3d-<mode>-<class>.bin` (a `small` panel falls back to the
 `tiny` canvas), checks it exists, and compares the canvas's target width and height against
 the real screen before using it. A missing file or an oversized canvas falls back to the PNG.
@@ -208,7 +208,7 @@ ls -la build/assets/images/prerendered/
 
 ### Wrong image size displayed
 
-The size classes in `src/system/prerender_size_class.cpp` must match the sizes defined in `regen_images.sh` (`ALL_SCREEN_SIZES`). If you add new screen sizes, update both files.
+The size classes in `src/content/prerender_size_class.cpp` must match the sizes defined in `regen_images.sh` (`ALL_SCREEN_SIZES`). If you add new screen sizes, update both files.
 
 ### Build fails with missing Pillow
 

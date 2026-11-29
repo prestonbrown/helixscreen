@@ -467,7 +467,7 @@ R2 manifests may have sparse release notes. After a successful R2 fetch, the che
 ## Platform Detection
 
 The platform key is determined at compile time via preprocessor defines, in
-`helix::platform::current_key()` (`src/system/platform_table.cpp#current_key`):
+`helix::platform::current_key()` (`src/platform/platform_table.cpp#current_key`):
 
 | Define | Platform Key | Devices |
 |--------|-------------|---------|
@@ -566,7 +566,7 @@ Users can dismiss a specific version via the "Ignore" button. The dismissed vers
 
 ### Automatic Updates and Rollback (prestonbrown/helixscreen#1304)
 
-Settings > Updates > Automatic Updates stores `/update/auto_mode` (`helix::update::AutoUpdateMode`: 0 Off, 1 Download and ask, 2 Install overnight; default 1). `UpdateChecker::auto_update_tick()` runs every 5 minutes and asks `decide_auto_update()` (`src/system/auto_update_schedule.cpp`) what to do. Install overnight is offered only where `helix::update::auto_rollback_supported()` is true: the platform rule below accepts the install and the device test plan (§ "Rollback device test plan") has passed for its platform class (`kRollbackDeviceProven`, `include/system/update_rollback.h`). Elsewhere the row lists Off and Download and ask, and a stored Install overnight runs as Download and ask (`effective_auto_update_mode()`). An automatic install also waits while Klipper reports startup, shutdown or error (`AutoUpdateInputs::klippy_ready`, read from the klippy-state subject), and resumes if Klipper recovers inside the window; a manual Install Update is not affected.
+Settings > Updates > Automatic Updates stores `/update/auto_mode` (`helix::update::AutoUpdateMode`: 0 Off, 1 Download and ask, 2 Install overnight; default 1). `UpdateChecker::auto_update_tick()` runs every 5 minutes and asks `decide_auto_update()` (`src/update/auto_update_schedule.cpp`) what to do. Install overnight is offered only where `helix::update::auto_rollback_supported()` is true: the platform rule below accepts the install and the device test plan (§ "Rollback device test plan") has passed for its platform class (`kRollbackDeviceProven`, `include/system/update_rollback.h`). Elsewhere the row lists Off and Download and ask, and a stored Install overnight runs as Download and ask (`effective_auto_update_mode()`). An automatic install also waits while Klipper reports startup, shutdown or error (`AutoUpdateInputs::klippy_ready`, read from the klippy-state subject), and resumes if Klipper recovers inside the window; a manual Install Update is not affected.
 
 Rollback, in order:
 
@@ -593,7 +593,7 @@ The platform rule:
 | x86 desktop, Android, ESP32 | No | They never run the in-app installer |
 | Any other platform key or board | No | The rule allows only what a device run proved |
 
-Every platform difference lives in `rollback_support()` and its allow-list `kRollbackProvenPlatforms` (platform key plus the board it must resolve to, `src/system/update_rollback.cpp`); the runtime facts (guard exported, watchdog parent, install suppressed, mod tree) decide the rest. An install whose layout turns out not to allow a kept copy fails the automatic install cleanly; nothing is changed.
+Every platform difference lives in `rollback_support()` and its allow-list `kRollbackProvenPlatforms` (platform key plus the board it must resolve to, `src/update/update_rollback.cpp`); the runtime facts (guard exported, watchdog parent, install suppressed, mod tree) decide the rest. An install whose layout turns out not to allow a kept copy fails the automatic install cleanly; nothing is changed.
 
 Known limits:
 
@@ -841,7 +841,7 @@ overrides live in the root-owned `/var/lib/helixscreen/update_urls.json` (see
 1. `mk/cross.mk`: the `PLATFORM_TARGET` block (with a `HELIX_PLATFORM_*` define in its
    `TARGET_CFLAGS`), a `<platform>-docker` target, `REL_LABEL.<platform>`, and
    `release-<platform>` / `package-<platform>` targets
-2. `src/system/platform_table.cpp`: an `#elif` in `current_key()` and a row in `kPlatforms`; then
+2. `src/platform/platform_table.cpp`: an `#elif` in `current_key()` and a row in `kPlatforms`; then
    the known-platform lists in `tests/unit/test_update_checker.cpp`
 3. `assets/config/platforms.json`: the platform's entry (`scripts/check_platform_manifest.py --strict`
    cross-checks it against the package targets)
@@ -1090,9 +1090,9 @@ Or for deployed installations, set `HELIX_LOG_LEVEL=debug` in `~/helixscreen/con
 | File | Purpose |
 |------|---------|
 | `include/system/update_checker.h` | UpdateChecker class declaration |
-| `src/system/update_checker.cpp` | Full implementation (check, download, install, auto-check) |
-| `src/system/update_checker_subjects.cpp` | The `update_*` / `download_*` subjects |
-| `src/system/system_settings_manager.cpp` | `update_channel` subject and persistence |
+| `src/update/update_checker.cpp` | Full implementation (check, download, install, auto-check) |
+| `src/update/update_checker_subjects.cpp` | The `update_*` / `download_*` subjects |
+| `src/settings/system_settings_manager.cpp` | `update_channel` subject and persistence |
 | `src/ui/settings/ui_panel_settings.cpp` | Settings root: the Updates row and its status line |
 | `src/ui/settings/ui_settings_updates.cpp` | UpdatesSettingsOverlay - channel rows, check/install, download modal callbacks, firmware-managed and unavailable notices |
 | `src/ui/settings/ui_settings_about.cpp` | AboutSettingsOverlay - version info, branding, easter eggs, the beta 7-tap |

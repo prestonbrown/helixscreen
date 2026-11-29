@@ -33,7 +33,7 @@
       "because its canvas shape is unlike anything else at its tier. And nothing is composited",
       "above `xlarge`, so the last rule is a catch-all and a larger panel scales.",
       "",
-      "src/system/prerender_size_class.cpp is the compiled implementation and",
+      "src/content/prerender_size_class.cpp is the compiled implementation and",
       "scripts/platform_manifest.py the build-time one; tests/unit/test_prerender_size_class.cpp",
       "asserts both agree with these rules and that the thresholds still match ui_breakpoint.h.",
       "",

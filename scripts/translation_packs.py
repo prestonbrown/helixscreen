@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Which ui_xml/translations/ files the app never loads at runtime.
 
-The runtime registers one <lang>.xml per locale (src/system/translation_loader.cpp)
+The runtime registers one <lang>.xml per locale (src/core/translation_loader.cpp)
 and skips the identity locale, whose pack maps every tag to itself. The merged
 all-languages catalogue is a build artefact no runtime path reads. Every packager
 (release tarballs via platform_manifest.py, the ESP32 image via

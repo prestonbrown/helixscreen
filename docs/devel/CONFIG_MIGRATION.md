@@ -2,7 +2,7 @@
 
 How the versioned config migration system works, how to add new migrations, and how migrations are tested.
 
-**Key files**: `include/config.h`, `src/system/config_migrations.cpp` (the ladder), `src/system/config.cpp` (`Config::init()`), `tests/unit/test_config.cpp`
+**Key files**: `include/config.h`, `src/settings/config_migrations.cpp` (the ladder), `src/settings/config.cpp` (`Config::init()`), `tests/unit/test_config.cpp`
 
 ---
 
@@ -51,7 +51,7 @@ Two properties of the ladder worth knowing before you add to it:
   stamping, so an older binary never rewrites data it does not understand.
 
 Recent steps of the ladder (the doc comment on each `migrate_vN_to_vM` in
-`src/system/config_migrations.cpp` describes every step):
+`src/settings/config_migrations.cpp` describes every step):
 
 - **v23 -> v24** tags every saved home layout with `layout_units: "cells_v21"` and a
   `legacy_rows` floor harvested from the old `/ui/cached_grid` node, then lifts legacy
@@ -153,7 +153,7 @@ Steps from v21 on have a dedicated test each, `tests/unit/test_config_migration_
 5. Save to disk if anything changed
 ```
 
-The `.pre-migration` copy is the only record of the pre-upgrade document: the save in step 5 also refreshes the rolling backup (`src/system/config_backup.cpp#write_rolling_backup`) with the migrated one. It holds one generation, overwritten by the next migrating boot from a different version. A copy already at the starting version is kept, since a migration that threw can leave settings.json partly migrated under its old stamp. No restore path reads it; recovering from it is a manual copy. Small-footprint storage (the K-Touch firmware, `ConfigFootprint::Small` in `include/config_storage.h`) keeps no such copy, since its 128 KB partition cannot spare one, and deletes any it finds at boot; a below-floor document is the exception, because it has no other copy.
+The `.pre-migration` copy is the only record of the pre-upgrade document: the save in step 5 also refreshes the rolling backup (`src/settings/config_backup.cpp#write_rolling_backup`) with the migrated one. It holds one generation, overwritten by the next migrating boot from a different version. A copy already at the starting version is kept, since a migration that threw can leave settings.json partly migrated under its old stamp. No restore path reads it; recovering from it is a manual copy. Small-footprint storage (the K-Touch firmware, `ConfigFootprint::Small` in `include/config_storage.h`) keeps no such copy, since its 128 KB partition cannot spare one, and deletes any it finds at boot; a below-floor document is the exception, because it has no other copy.
 
 Versioned migrations only run on **existing** configs. A fresh install skips straight to step 4 because `get_default_config()` already sets `config_version = kCurrentConfigVersion`.
 
@@ -181,7 +181,7 @@ static constexpr int kCurrentConfigVersion = 37;  // one above the current head
 
 ### Step 2: Write the migration function
 
-In `src/system/config_migrations.cpp`, add a static function in the anonymous namespace alongside the existing migrations:
+In `src/settings/config_migrations.cpp`, add a static function in the anonymous namespace alongside the existing migrations:
 
 ```cpp
 /// Migration v36->v37: <description of what and why>

@@ -43,7 +43,7 @@ two steps (§ "Setting it up", step 5).
 | `.github/release-minisign.pub` | The release public key. The release workflow verifies every release-key signature against it before upload |
 | `.github/release-minisign-dev.pub` | The dev public key, or a placeholder while there is none. Release-key signing is unaffected by it; a real key here switches alpha releases to the dev key |
 | `include/system/release_signature.h` | `kReleasePublicKey` and `kDevPublicKey`, the keys compiled into the app; tests pin each equal to its `.pub` once that holds a key |
-| `src/system/release_signature.cpp` | The app's minisign verifier (Monocypher's BLAKE2b and Ed25519) and `verify_channel_manifest()`, the per-channel key and trusted-comment rule |
+| `src/update/release_signature.cpp` | The app's minisign verifier (Monocypher's BLAKE2b and Ed25519) and `verify_channel_manifest()`, the per-channel key and trusted-comment rule |
 | `lib/monocypher/` | Monocypher 4.0.2, vendored unmodified (CC0 / BSD-2) |
 | `scripts/release-channel.sh` | Resolves a release's channels and its signing key (`signing=main\|dev`) |
 | `scripts/sign-release-manifest.sh` | Signs and checks each channel manifest in CI; `--key dev` signs only the dev channel's manifest |
@@ -63,7 +63,7 @@ The dev key is equally permanent once compiled in; its secret half reaches CI on
 |---------|---------|-------|
 | Release workflow | A signature that does not verify, prehashed, against the chosen key's `.pub`; a missing secret; a placeholder `.pub`; the dev key on any manifest but dev's | `scripts/sign-release-manifest.sh` |
 | Easy installer | A release list with no signature, a wrong-key, legacy or failing one, before any hash in it is used for `helix_install` or the K-Touch zip | `fetch_signed_release_list()` in helix-installer's release step |
-| HelixScreen's update checker | The same, before the manifest is parsed, plus the dev key on stable or beta and a trusted comment naming another channel; a release that did not come from a verified manifest is never downloaded | `src/system/update_checker.cpp#fetch_verified_manifest`, `#start_download` |
+| HelixScreen's update checker | The same, before the manifest is parsed, plus the dev key on stable or beta and a trusted comment naming another channel; a release that did not come from a verified manifest is never downloaded | `src/update/update_checker.cpp#fetch_verified_manifest`, `#start_download` |
 | `install.sh` | Nothing (out of scope) | see below |
 
 ### The update checker

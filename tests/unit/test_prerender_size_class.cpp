@@ -7,7 +7,7 @@
  *
  * assets/config/platforms.json carries the pre-render size-class ladder as data,
  * and scripts/platform_manifest.py evaluates it to decide which splash classes a
- * package contains. src/system/prerender_size_class.cpp is the compiled copy the
+ * package contains. src/content/prerender_size_class.cpp is the compiled copy the
  * app and the splash binary use at runtime, and it derives its answer from
  * breakpoint_for() in ui_breakpoint.h.
  *

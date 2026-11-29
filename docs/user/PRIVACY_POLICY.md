@@ -273,8 +273,8 @@ We do not sell, rent, or share raw telemetry data with third parties. Aggregated
 
 HelixScreen is open-source software. The complete telemetry implementation is available for public review:
 
-- **Telemetry manager**: `src/system/telemetry_manager.cpp`
-- **Crash handler**: `src/system/crash_handler.cpp`
+- **Telemetry manager**: `src/diagnostics/telemetry_manager.cpp`
+- **Crash handler**: `src/diagnostics/crash_handler.cpp`
 - **Unit tests**: `tests/unit/test_telemetry_manager.cpp`
 - **User documentation**: `docs/user/TELEMETRY.md`
 

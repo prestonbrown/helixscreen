@@ -92,7 +92,7 @@ Widget naming follows a three-level precedence, set in the engine at `lib/helix-
 
 Because components are plain files resolved by name, live editing works.
 
-**Nothing above is compiled in.** `ui_xml/` files are read from disk on first use, so an XML edit takes effect on the next launch with no `make` needed. With hot reload on you do not even relaunch: `XmlHotReloader` ([`src/application/xml_hot_reloader.cpp`](../../../src/application/xml_hot_reloader.cpp)) polls `ui_xml/` every 500 ms on a background thread, well-formedness-checks changed files with expat (no LVGL state touched off the main thread), re-registers changed components, and rebuilds the active panel/overlay/modal in place via `NavigationManager::rebuild_active_views()`. Invalid XML - mid-write truncation, syntax errors - is silently skipped; the existing UI stays live and the next poll retries. Hot reload defaults ON for native dev builds and OFF for cross-compiled release builds; `HELIX_HOT_RELOAD={0,1}` overrides either way ([`src/system/runtime_config.cpp#hot_reload_enabled`](../../../src/system/runtime_config.cpp)). Components whose scopes C++ extends after registration are exempt - `globals`, plus every component marked with `helix::keep_xml_component_registered()` ([`src/xml_registration.cpp`](../../../src/xml_registration.cpp)): the wizard scopes - because a fresh registration of those would lose theme tokens and breakpoint constants. Editing [`globals.xml`](../../../ui_xml/globals.xml) therefore still needs a relaunch.
+**Nothing above is compiled in.** `ui_xml/` files are read from disk on first use, so an XML edit takes effect on the next launch with no `make` needed. With hot reload on you do not even relaunch: `XmlHotReloader` ([`src/application/xml_hot_reloader.cpp`](../../../src/application/xml_hot_reloader.cpp)) polls `ui_xml/` every 500 ms on a background thread, well-formedness-checks changed files with expat (no LVGL state touched off the main thread), re-registers changed components, and rebuilds the active panel/overlay/modal in place via `NavigationManager::rebuild_active_views()`. Invalid XML - mid-write truncation, syntax errors - is silently skipped; the existing UI stays live and the next poll retries. Hot reload defaults ON for native dev builds and OFF for cross-compiled release builds; `HELIX_HOT_RELOAD={0,1}` overrides either way ([`src/settings/runtime_config.cpp#hot_reload_enabled`](../../../src/settings/runtime_config.cpp)). Components whose scopes C++ extends after registration are exempt - `globals`, plus every component marked with `helix::keep_xml_component_registered()` ([`src/xml_registration.cpp`](../../../src/xml_registration.cpp)): the wizard scopes - because a fresh registration of those would lose theme tokens and breakpoint constants. Editing [`globals.xml`](../../../ui_xml/globals.xml) therefore still needs a relaunch.
 
 One trap follows directly from runtime loading: the XML and the binary can drift. XML referencing a widget that this binary never registered produces an unknown-element path, not a build error (`lib/helix-xml/src/xml/lv_xml.c#lv_xml_create`). If a layout change "does nothing", confirm the binary actually contains the C++ side of what the XML uses.
 
@@ -132,7 +132,7 @@ Structural conditionals avoid building both branches: `<if cond="expr">...</if>`
 ```
 
 - `ui_button` is a custom widget, one of the files calling `lv_xml_register_widget`, registered by `ui_button_init()` from `register_xml_components()`.
-- `bind_text="preset_material_0_name"` resolves at creation against the globals scope. The subject is registered from C++ in [`src/system/preset_materials.cpp`](../../../src/system/preset_materials.cpp):
+- `bind_text="preset_material_0_name"` resolves at creation against the globals scope. The subject is registered from C++ in [`src/settings/preset_materials.cpp`](../../../src/settings/preset_materials.cpp):
 
   ```cpp
   static constexpr const char* kNameSubjects[kPresetCount] = {
@@ -144,7 +144,7 @@ Structural conditionals avoid building both branches: `<if cond="expr">...</if>`
   s.subjects.publish(kNameSubjects[i], &s.name_subjects[i]);
   ```
 
-  (verbatim from [`src/system/preset_materials.cpp#init_subjects`](../../../src/system/preset_materials.cpp)). `SubjectManager::publish()` ([`include/subject_managed_panel.h#publish`](../../../include/subject_managed_panel.h)) registers the name in the current XML scope, globals at boot, and remembers it so teardown can withdraw the name before freeing the subject. When preset names load from settings, C++ writes the subject once and every bound button across every panel updates.
+  (verbatim from [`src/settings/preset_materials.cpp#init_subjects`](../../../src/settings/preset_materials.cpp)). `SubjectManager::publish()` ([`include/subject_managed_panel.h#publish`](../../../include/subject_managed_panel.h)) registers the name in the current XML scope, globals at boot, and remembers it so teardown can withdraw the name before freeing the subject. When preset names load from settings, C++ writes the subject once and every bound button across every panel updates.
 
 - `<event_cb ... callback="on_temp_graph_preset_clicked"/>` resolves the name against C++ registrations, here the overlay's own table in [`src/ui/controls/ui_overlay_temp_graph.cpp#register_callbacks`](../../../src/ui/controls/ui_overlay_temp_graph.cpp):
 
@@ -159,7 +159,7 @@ Structural conditionals avoid building both branches: `<if cond="expr">...</if>`
 
 Three files, no direct references between them. The XML names a subject and a callback; C++ publishes both by name; the engine ties them at instantiation. This is the shape essentially every interactive element in the app takes.
 
-The overlay those three files produce, as the user meets it - the preset buttons bottom-right are the excerpt's `preset_1`/`preset_2`/`preset_3` widgets, their labels ("PLA", "PETG", "ABS") arriving through the `preset_material_*` subjects that [`preset_materials.cpp`](../../../src/system/preset_materials.cpp) registers (the faulted chamber card in the right column carries the shared banner from [`components/chamber_fault_banner.xml`](../../../ui_xml/components/chamber_fault_banner.xml)):
+The overlay those three files produce, as the user meets it - the preset buttons bottom-right are the excerpt's `preset_1`/`preset_2`/`preset_3` widgets, their labels ("PLA", "PETG", "ABS") arriving through the `preset_material_*` subjects that [`preset_materials.cpp`](../../../src/settings/preset_materials.cpp) registers (the faulted chamber card in the right column carries the shared banner from [`components/chamber_fault_banner.xml`](../../../ui_xml/components/chamber_fault_banner.xml)):
 
 <img src="../../images/screenshot-temp-graph-overlay.png" alt="The temperature graph overlay: chart, current/target card, preset buttons, and the faulted chamber card in the right column" width="800"/>
 

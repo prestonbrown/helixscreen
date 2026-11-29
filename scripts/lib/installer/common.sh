@@ -1217,7 +1217,7 @@ config_backup_tiers() {
 }
 
 # The rolling settings backup file names Config::init restores from, in its
-# priority order (config_backup_search_paths, src/system/config.cpp).
+# priority order (config_backup_search_paths, src/settings/config.cpp).
 config_backup_names() {
     echo "settings.json.backup"
     echo "helixconfig.json.backup"
