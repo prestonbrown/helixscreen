@@ -31,7 +31,7 @@
       "owner": "prestonbrown",
       "contact": "TBD",
       "fetches": [
-        {"asset": "helixscreen-ad5m.zip", "built_by": "ad5m", "via": "partner"},
+        {"asset": "helixscreen-ad5m.zip", "built_by": "armv7", "via": "partner"},
         {"asset": "helixscreen-ad5x.zip", "built_by": "mips", "via": "partner"}
       ],
       "sources": [
@@ -54,7 +54,7 @@
       "contact": "TBD",
       "fetches": [
         {"asset": "install.sh", "built_by": "installer", "via": "installer"},
-        {"asset": "helixscreen-ad5m.zip", "built_by": "ad5m", "via": "installer"},
+        {"asset": "helixscreen-ad5m.zip", "built_by": "armv7", "via": "installer"},
         {"asset": "helixscreen-ad5x.zip", "built_by": "mips", "via": "installer"}
       ],
       "sources": [
@@ -118,7 +118,7 @@
       "contact": "TBD",
       "fetches": [
         {"asset": "install.sh", "built_by": "installer", "via": "installer"},
-        {"asset": "helixscreen-cc1.zip", "built_by": "cc1", "via": "installer"}
+        {"asset": "helixscreen-cc1.zip", "built_by": "armv7", "via": "installer"}
       ],
       "sources": [
         "https://github.com/OpenCentauri/cosmos/blob/main/meta-opencentauri/recipes-apps/helixscreen/helixscreen_0.1.bb (SRC_URI, SRCREV)",

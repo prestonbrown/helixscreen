@@ -15,8 +15,9 @@
 
 load helpers
 
-# The 110-128MB boards. cc1 is 112MB, ad5m/ad5m-br are the same 110MB hardware.
-LEAN_TARGETS="cc1 ad5m ad5m-br"
+# The 110-128MB boards. cc1 is 112MB, ad5m/ad5m-br are the same 110MB hardware;
+# armv7 is their one build, and ad5m and cc1 are its spellings.
+LEAN_TARGETS="armv7 cc1 ad5m ad5m-br"
 
 # Roomy board, same Makefile paths: the control that proves these assertions
 # discriminate rather than pass on everything.
@@ -104,10 +105,16 @@ mkvar() {
     return 0
 }
 
-@test "size flags: the class membership list is exactly cc1 ad5m ad5m-br" {
+@test "size flags: the class membership list is exactly armv7 cc1 ad5m ad5m-br" {
     local all found=""
-    all=$(grep -oE 'ifeq \(\$\(PLATFORM_TARGET\),[a-z0-9_-]+\)' "$BATS_TEST_DIRNAME/../../mk/cross.mk" \
-        | sed 's/.*,\(.*\))/\1/' | sort -u)
+    # Every target a platform block names: `ifeq ($(PLATFORM_TARGET),x)` and the
+    # spellings a unified block lists in `$(filter a b c,$(PLATFORM_TARGET))`.
+    all=$( {
+        grep -oE 'ifeq \(\$\(PLATFORM_TARGET\),[a-z0-9_-]+\)' "$BATS_TEST_DIRNAME/../../mk/cross.mk" \
+            | sed 's/.*,\(.*\))/\1/'
+        grep -oE '\$\(filter [a-z0-9_ -]+,\$\(PLATFORM_TARGET\)\)' "$BATS_TEST_DIRNAME/../../mk/cross.mk" \
+            | sed 's/^\$(filter \([^,]*\),.*/\1/' | tr ' ' '\n'
+    } | grep -v '^$' | sort -u)
 
     [ -n "$all" ] || {
         echo "could not enumerate PLATFORM_TARGETs from mk/cross.mk"

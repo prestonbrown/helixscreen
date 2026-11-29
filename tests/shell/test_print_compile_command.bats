@@ -106,7 +106,7 @@ check_target_specific_flags() {
 # A size-tuned target adds its own (the screensavers at -O2), which a desktop
 # build never shows.
 @test "the same holds on a size-tuned cross target" {
-    check_target_specific_flags build/ad5m/obj PLATFORM_TARGET=ad5m
+    check_target_specific_flags build/armv7/obj PLATFORM_TARGET=armv7
 }
 
 @test "printing a command builds nothing" {

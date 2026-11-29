@@ -193,7 +193,7 @@ class CrashReporter {
         int ram_total_mb = 0;
         int cpu_cores = 0;
         // Which FlashForge mod tree this is ("none", "ZMOD" or "Forge-X"). One
-        // platform key ("mips") serves several boards; `board` names the board,
+        // platform key ("mips", "armv7") serves several boards; `board` names the board,
         // this names the mod's filesystem layout.
         std::string mod_flavor;
         std::string board; ///< helix::board::current_info().key

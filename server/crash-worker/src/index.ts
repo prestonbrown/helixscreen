@@ -249,7 +249,7 @@ const KNOWN_PLATFORMS = new Set([
   // Current keys (get_platform_key()).
   "ad5m",
   "android",
-  "cc1",
+  "armv7",
   "esp32",
   "k2",
   "mips",
@@ -261,6 +261,7 @@ const KNOWN_PLATFORMS = new Set([
   // Retired keys, accepted while pre-unify binaries remain deployed.
   "k1", // k1 -> mips (unified MIPS package); k1-series builds report it
   "ad5x", // ad5x -> mips (unified MIPS package); AD5X builds report it
+  "cc1", // cc1 -> armv7 (unified armv7 binary); Centauri Carbon builds report it
 ]);
 
 export function isKnownPlatform(platform: string): boolean {

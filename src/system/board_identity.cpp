@@ -2,13 +2,19 @@
 #include "board_identity.h"
 
 #include "core/data_root_resolver.h"
+#include "core/text_io.h"
 #include "helix_fs.h"
+#include "json_utils.h"
 #include "platform_info.h"
 #include "platform_table.h"
+
+#include <spdlog/spdlog.h>
 
 #include <array>
 #include <sys/stat.h>
 #include <unistd.h>
+
+#include "hv/json.hpp"
 
 namespace helix::board {
 
@@ -17,26 +23,26 @@ namespace {
 // Row order is enumerator order; info() relies on it and the static_assert below
 // keeps the table the size of the enum.
 //                        key             display_name                 legacy   cam    jz     fx dim
-//                        fw-pkg   installer-root
+//                        fw-pkg   installer-root   sysfs-pwm-buzzer
 constexpr std::array<Info, kBoardCount> kRows = {{
-    {Board::Generic, "generic", "", nullptr, true, false, false, false, nullptr, nullptr},
-    {Board::Ad5m, "ad5m", "FlashForge Adventurer 5M", nullptr, false, false, false, true, nullptr,
-     nullptr},
+    {Board::Generic, "generic", "", nullptr, true, false, false, false, nullptr, nullptr, false},
+    {Board::Ad5m, "ad5m", "FlashForge Adventurer 5M", "ad5m", false, false, false, true, nullptr,
+     nullptr, true},
     {Board::Ad5x, "ad5x", "FlashForge Adventurer 5X", "ad5x", false, true, false, true, nullptr,
-     nullptr},
+     nullptr, false},
     {Board::Creator5, "creator5", "FlashForge Creator 5", nullptr, false, true, false, true,
-     nullptr, nullptr},
+     nullptr, nullptr, false},
     {Board::Creator5Pro, "creator5-pro", "FlashForge Creator 5 Pro", nullptr, false, true, false,
-     true, nullptr, nullptr},
-    {Board::K1, "k1", "Creality K1", "k1", true, false, false, false, nullptr, nullptr},
-    {Board::K2, "k2", "Creality K2", nullptr, true, false, true, false, nullptr, nullptr},
-    {Board::Cc1, "cc1", "Elegoo Centauri Carbon", nullptr, true, false, false, false, nullptr,
-     nullptr},
+     true, nullptr, nullptr, false},
+    {Board::K1, "k1", "Creality K1", "k1", true, false, false, false, nullptr, nullptr, false},
+    {Board::K2, "k2", "Creality K2", nullptr, true, false, true, false, nullptr, nullptr, false},
+    {Board::Cc1, "cc1", "Elegoo Centauri Carbon", "cc1", true, false, false, false, nullptr,
+     nullptr, false},
     // PAXX Extended Firmware's extended-pkg unpacks HelixScreen into a versioned dir under
     // /oem/apps/helixscreen and points `latest` at it; its lmd hook bind-mounts that
     // binary over /usr/bin/gui. On stock firmware our installer owns /userdata/helixscreen.
     {Board::SnapmakerU1, "snapmaker-u1", "Snapmaker U1", nullptr, true, false, false, false,
-     "/oem/apps/helixscreen", "/userdata/helixscreen"},
+     "/oem/apps/helixscreen", "/userdata/helixscreen", false},
 }};
 
 constexpr bool rows_follow_enum_order() {
@@ -51,9 +57,59 @@ static_assert(rows_follow_enum_order(), "every Board needs a row, in enumerator 
 
 std::optional<Board> s_override;
 
+/// @p abs_path under @p probe_root ("/" or empty probes the real path).
+std::string rooted(const std::string& probe_root, const char* abs_path) {
+    std::string root = probe_root;
+    while (!root.empty() && root.back() == '/')
+        root.pop_back();
+    return root + abs_path;
+}
+
+/// Positive evidence of one of the AD5M's firmwares on an armv7 host: a FlashForge
+/// tree (stock /usr/prog, the /ZMOD marker, a Forge-X mod tree, Forge-X's overlay
+/// root) or Klipper Mod's (/root/printer_software up to v00.05, /mnt/data/.klipper_mod
+/// after). The installer's detect_mod_flavor() reads the same markers
+/// (scripts/lib/installer/platform.sh).
+bool ad5m_firmware_present(const std::string& probe_root) {
+    if (flashforge_mod_tree(probe_root) != FlashForgeModTree::None)
+        return true;
+    for (const char* dir :
+         {"/opt/config/mod/.root", "/root/printer_software", "/mnt/data/.klipper_mod"}) {
+        if (helix::fs::is_directory(rooted(probe_root, dir)))
+            return true;
+    }
+    return false;
+}
+
 } // namespace
 
-Board resolve(const std::string& platform_key, const std::string& probe_root) {
+std::optional<Board> board_for_package_asset(const std::string& platform_key,
+                                             const std::string& asset_name) {
+    if (!platform::packages_per_board(platform_key) || asset_name.empty())
+        return std::nullopt;
+    for (int i = 0; i < kBoardCount; ++i) {
+        const auto board = static_cast<Board>(i);
+        const std::string key = platform::package_asset_key(platform_key, board);
+        if (!key.empty() && asset_name == "helixscreen-" + key + ".zip")
+            return board;
+    }
+    return std::nullopt;
+}
+
+std::string installed_package_asset(const std::string& install_root) {
+    if (install_root.empty())
+        return {};
+    const auto text = helix::text_io::read_file(install_root + "/release_info.json", 64 * 1024);
+    if (!text)
+        return {};
+    const nlohmann::json j = nlohmann::json::parse(*text, nullptr, /*allow_exceptions=*/false);
+    if (j.is_discarded() || !j.is_object())
+        return {};
+    return helix::json_util::safe_string(j, "asset_name", "");
+}
+
+Board resolve(const std::string& platform_key, const std::string& probe_root,
+              const std::string& package_asset) {
     if (platform_key == "ad5m")
         return Board::Ad5m;
     if (platform_key == "ad5x")
@@ -66,6 +122,40 @@ Board resolve(const std::string& platform_key, const std::string& probe_root) {
         return Board::Cc1;
     if (platform_key == "snapmaker-u1")
         return Board::SnapmakerU1;
+    if (platform_key == "armv7") {
+        // Each board needs its own positive signal. A host that shows neither is
+        // Generic: no PWM buzzer probe, no board panel table, no rollback and no
+        // update package, rather than one board's hardware handling on the other.
+        const auto packaged = board_for_package_asset(platform_key, package_asset);
+        std::optional<Board> found;
+        // Ranked by strength: COSMOS's own files, then the AD5M firmwares' trees, then
+        // the Centauri Carbon's partition, which a stray directory could fake.
+        if (elegoo_cosmos_host(probe_root))
+            found = Board::Cc1;
+        else if (ad5m_firmware_present(probe_root))
+            found = Board::Ad5m;
+        else if (centauri_carbon_partition_present(probe_root))
+            found = Board::Cc1;
+        if (found) {
+            if (packaged && *packaged != *found)
+                spdlog::warn("[board] {} package installed on a host that shows a {}; "
+                             "running as the {}",
+                             info(*packaged).key, info(*found).key, info(*found).key);
+            return *found;
+        }
+        if (packaged) {
+            spdlog::warn("[board] armv7 host under '{}' shows neither board's markers; "
+                         "running as the {} its package {} is for",
+                         probe_root, info(*packaged).key, package_asset);
+            return *packaged;
+        }
+        spdlog::warn("[board] armv7 host under '{}' shows neither board: no executable "
+                     "/usr/bin/update-cosmos, cosmos.conf or /user-resource (Centauri Carbon), "
+                     "no FlashForge, ZMOD, Forge-X or Klipper Mod tree (AD5M), and no package "
+                     "names one ('{}'); running as a generic host",
+                     probe_root, package_asset);
+        return Board::Generic;
+    }
     if (platform_key != "mips")
         return Board::Generic;
 
@@ -87,7 +177,15 @@ Board resolve(const std::string& platform_key, const std::string& probe_root) {
 Board current() {
     if (s_override)
         return *s_override;
-    static const Board cached = resolve(platform::current_key(), "/");
+    static const Board cached = [] {
+        const std::string key = platform::current_key();
+        std::string package;
+        if (platform::packages_per_board(key)) {
+            if (const auto exe = helix::fs::read_symlink("/proc/self/exe"))
+                package = installed_package_asset(resolve_data_root_from_exe(*exe));
+        }
+        return resolve(key, "/", package);
+    }();
     return cached;
 }
 
@@ -97,14 +195,6 @@ const Info&(info)(Board board) {
 }
 
 namespace {
-
-/// @p abs_path under @p probe_root ("/" or empty probes the real path).
-std::string rooted(const std::string& probe_root, const char* abs_path) {
-    std::string root = probe_root;
-    while (!root.empty() && root.back() == '/')
-        root.pop_back();
-    return root + abs_path;
-}
 
 bool same_file(const struct ::stat& a, const std::string& path) {
     struct ::stat b {};
