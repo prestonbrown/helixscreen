@@ -1140,6 +1140,33 @@ handler) — is now a thin wrapper over the two.
 | `wait_for <subject> <value> [--timeout N]` | Block until a subject matches |
 | `scenario <name>` / `list_scenarios` | Apply / list mock scenarios |
 
+## Lab smoke: a read-only walk of a running instance
+
+`scripts/lab-smoke.sh <socket>` walks one running instance and records a verdict per screen,
+for a rig or a lab printer where nobody should be sending commands.
+
+```bash
+scripts/lab-smoke.sh --out /tmp/smoke -- /tmp/helix-mytree.sock   # --bin <helix-screen> overrides the client
+```
+
+It visits `home`, `controls`, `filament`, `settings`, `advanced` and `print-select`, then opens
+the overlays behind the Controls, Advanced and Settings rows (motion, temperatures, bed mesh,
+cooling, calibration, display, appearance, touch input, sound). Per screen it checks that `current`
+reports the expected panel, that `ls` lists widgets, and that a PNG was written. `summary.tsv` in
+the output directory holds screen, verdict and reason. Exit 0 means every screen passed, 1 a screen
+failed (the first is named on stderr, the walk continues), 2 no ctl server answered or a bad
+argument, 64 a refused verb.
+
+It is read-only in code, not by convention: every call goes through `lab_ctl`, which refuses any
+verb outside `LAB_ALLOWED_VERBS` before the client runs, and permits `click` only on the
+overlay-opener names in `LAB_ALLOWED_CLICKS`. `lab-smoke.sh --check-verb <verb> [target]` asks
+the allowlist without an instance. Run it on the machine that owns the socket; the target needs a
+dev-feature build, so the run verifies that build, not the packaged one.
+
+Not yet built (#1910): deploying a build to each lab printer under a `device:<printer>` claim,
+restoring the previous build, RSS comparison against the telemetry `/performance` p95, and a
+policy for which printers may run unattended.
+
 ## Interactive REPL
 
 `helix-screen repl` (or `helix-screen ctl` with no command) opens an interactive
