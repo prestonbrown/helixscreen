@@ -5,6 +5,7 @@
 
 #include "core/base64_field.h"
 #include "core/text_io.h"
+#include "system/moonraker_local_probe.h"
 
 #include <spdlog/spdlog.h>
 
@@ -241,6 +242,16 @@ bool binary_present() {
 bool socket_present() {
     struct stat st {};
     return ::stat(socket_path().c_str(), &st) == 0 && (st.st_mode & S_IFMT) == S_IFSOCK;
+}
+
+bool daemon_process_running(const std::string& proc_root) {
+    for (const auto& proc : helix::diag::read_process_table(proc_root)) {
+        const std::string argv0 = proc.cmdline.substr(0, proc.cmdline.find(' '));
+        const size_t slash = argv0.rfind('/');
+        if ((slash == std::string::npos ? argv0 : argv0.substr(slash + 1)) == "netd")
+            return true;
+    }
+    return false;
 }
 
 bool available() {

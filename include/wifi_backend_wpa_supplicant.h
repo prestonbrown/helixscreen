@@ -207,6 +207,20 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
     static std::string control_directory();
 
     /**
+     * @brief A wpa_supplicant is running and one of its control sockets accepts a client.
+     *
+     * Needs a wpa_supplicant process in proc_root() AND a control socket in
+     * control_directory() that a wpa_ctrl client can open. The open is a local
+     * connect, so a socket file left behind by a dead daemon fails it at once
+     * (ECONNREFUSED); nothing here waits on the daemon to reply.
+     */
+    static bool supplicant_accepting();
+
+    /// The process table the WiFi layer scans: $HELIX_WPA_PROC_ROOT (the test
+    /// seam) when set and non-empty, else "/proc".
+    static std::string proc_root();
+
+    /**
      * @brief Destructor - ensures clean shutdown
      */
     ~WifiBackendWpaSupplicant();
@@ -318,7 +332,7 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
      * @param socket_path Path to test socket access
      * @return WiFiError indicating permission status
      */
-    WiFiError check_socket_permissions(const std::string& socket_path);
+    static WiFiError check_socket_permissions(const std::string& socket_path);
 
     /**
      * @brief Detect WiFi hardware interfaces

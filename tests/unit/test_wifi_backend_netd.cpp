@@ -28,7 +28,9 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <functional>
 #include <map>
 #include <mutex>
@@ -88,9 +90,8 @@ class NetdBackendFixture {
             backend_->stop();
         backend_.reset(); // full teardown incl. event-loop join
         server_.reset();  // closes clients, unlinks the socket
-        ::rmdir(wpa_ctrl_dir().c_str());
-        ::rmdir((dir_ + "/proc").c_str());
-        ::rmdir(dir_.c_str());
+        std::error_code ec;
+        std::filesystem::remove_all(dir_, ec);
     }
 
     void count_event(const std::string& name) {
@@ -195,6 +196,19 @@ class NetdBackendFixture {
     /// The control-socket directory the wpa_supplicant locator is pinned to.
     std::string wpa_ctrl_dir() const {
         return dir_ + "/wpa";
+    }
+
+    /// Add a process to the pinned process table under @p pid, running @p argv.
+    void add_process(int pid, const std::vector<std::string>& argv) {
+        const std::string pid_dir = dir_ + "/proc/" + std::to_string(pid);
+        REQUIRE(::mkdir(pid_dir.c_str(), 0700) == 0);
+        std::string cmdline;
+        for (const auto& a : argv)
+            cmdline += a + '\0';
+        std::FILE* f = std::fopen((pid_dir + "/cmdline").c_str(), "wb");
+        REQUIRE(f != nullptr);
+        std::fwrite(cmdline.data(), 1, cmdline.size(), f);
+        std::fclose(f);
     }
 
     /// Bind (and never answer on) an AF_UNIX socket at @p path, so the path
@@ -1490,46 +1504,62 @@ TEST_CASE_METHOD(NetdBackendFixture,
 // instead: a board the binary cannot run on, or a recovery boot onto the stock
 // stack. There a supplicant already runs the radio, and with no daemon to
 // reconnect to, refusing the fallback leaves WiFi reading unavailable on a
-// printer whose WiFi works.
+// printer whose WiFi works. Every sign has to agree that netd is gone and the
+// supplicant is live, or the radio ends up with two managers.
 TEST_CASE_METHOD(NetdBackendFixture,
-                 "netd binary without a daemon yields to a supplicant already running the radio",
-                 "[netd][wifi]") {
+                 "netd binary without a daemon yields only to a live supplicant", "[netd][wifi]") {
     bin_env_.set("/bin/sh");
     server_.reset();
     REQUIRE_FALSE(backend_->start().success());
 
     const std::string ctrl = wpa_ctrl_dir() + "/wlan0";
-    const int ctrl_fd = bind_socket_file(ctrl, SOCK_DGRAM);
-    REQUIRE(ctrl_fd >= 0);
-    CHECK(backend_->supports_wpa_supplicant_fallback());
 
-    // A netd socket that is still there is a daemon that is wedged, not gone,
-    // and it may be the one driving that supplicant.
-    const int netd_fd = bind_socket_file(socket_path(), SOCK_STREAM);
-    REQUIRE(netd_fd >= 0);
-    CHECK_FALSE(backend_->supports_wpa_supplicant_fallback());
+    SECTION("a running supplicant whose control socket accepts admits the fallback") {
+        add_process(4242, {"wpa_supplicant", "-B", "-i", "wlan0", "-c", "/etc/wpa.conf"});
+        const int ctrl_fd = bind_socket_file(ctrl, SOCK_DGRAM);
+        REQUIRE(ctrl_fd >= 0);
+        CHECK(backend_->supports_wpa_supplicant_fallback());
+        ::close(ctrl_fd);
+    }
 
-    ::close(netd_fd);
-    ::unlink(socket_path().c_str());
-    ::close(ctrl_fd);
-    ::unlink(ctrl.c_str());
-}
+    SECTION("a netd socket still present is a wedged daemon, not a gone one") {
+        add_process(4242, {"wpa_supplicant", "-B", "-i", "wlan0"});
+        const int ctrl_fd = bind_socket_file(ctrl, SOCK_DGRAM);
+        REQUIRE(ctrl_fd >= 0);
+        const int netd_fd = bind_socket_file(socket_path(), SOCK_STREAM);
+        REQUIRE(netd_fd >= 0);
+        CHECK_FALSE(backend_->supports_wpa_supplicant_fallback());
+        ::close(netd_fd);
+        ::close(ctrl_fd);
+    }
 
-TEST_CASE_METHOD(NetdBackendFixture,
-                 "netd binary without a daemon or a supplicant keeps the fallback refused",
-                 "[netd][wifi]") {
-    // The locator also searches the standard directories, which the fixture
-    // cannot pin; a host with a live supplicant there cannot run this case.
-    if (!WifiBackendWpaSupplicant::control_directory().empty())
-        SKIP("this host runs wpa_supplicant with a control socket in a standard directory");
+    SECTION("a netd process without its socket yet is a daemon still starting") {
+        add_process(4242, {"wpa_supplicant", "-B", "-i", "wlan0"});
+        add_process(4243, {"/opt/config/mod/.bin/exec/netd", "--adopt-existing"});
+        const int ctrl_fd = bind_socket_file(ctrl, SOCK_DGRAM);
+        REQUIRE(ctrl_fd >= 0);
+        CHECK_FALSE(backend_->supports_wpa_supplicant_fallback());
+        ::close(ctrl_fd);
+    }
 
-    bin_env_.set("/bin/sh");
-    server_.reset();
-    REQUIRE_FALSE(backend_->start().success());
+    SECTION("a control socket with no supplicant process runs nothing") {
+        const int ctrl_fd = bind_socket_file(ctrl, SOCK_DGRAM);
+        REQUIRE(ctrl_fd >= 0);
+        CHECK_FALSE(backend_->supports_wpa_supplicant_fallback());
+        ::close(ctrl_fd);
+    }
 
-    // Nothing runs the radio: the installed daemon is what would load the
-    // driver, so the netd backend keeps waiting for it.
-    REQUIRE_FALSE(backend_->supports_wpa_supplicant_fallback());
+    SECTION("a stale control socket refuses the client") {
+        add_process(4242, {"wpa_supplicant", "-B", "-i", "wlan0"});
+        const int ctrl_fd = bind_socket_file(ctrl, SOCK_DGRAM);
+        REQUIRE(ctrl_fd >= 0);
+        ::close(ctrl_fd); // the file stays; nothing is bound to it any more
+        CHECK_FALSE(backend_->supports_wpa_supplicant_fallback());
+    }
+
+    SECTION("no supplicant at all keeps the netd backend waiting for its daemon") {
+        CHECK_FALSE(backend_->supports_wpa_supplicant_fallback());
+    }
 }
 
 // 8. Single transport: netd answers a Wi-Fi join by downing eth0 and moving

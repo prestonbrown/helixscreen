@@ -179,6 +179,11 @@ std::string binary_path();
 /// left its socket behind.
 bool socket_present();
 
+/// True iff a process named netd appears in the process table under
+/// @p proc_root. netd's own supplicant can be up before netd binds its socket,
+/// so a missing socket alone does not prove the daemon is gone.
+bool daemon_process_running(const std::string& proc_root);
+
 /**
  * @brief Cheap filesystem probe: is netd present on this machine?
  *

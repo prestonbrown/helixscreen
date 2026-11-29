@@ -434,6 +434,12 @@ static std::vector<std::string> wpa_socket_dirs() {
 /// non-p2p control socket. Mirrors init_wpa()'s own socket search exactly (same
 /// order, same is_socket + "p2p" filter) so resolve_and_store_interface()
 /// probes candidates from the same directory init_wpa() just connected into.
+/// A per-interface control socket: a socket that is not a p2p-dev endpoint.
+static bool is_interface_ctrl_socket(const fs::path& path) {
+    std::error_code ec;
+    return fs::is_socket(path, ec) && path.string().find("p2p") == std::string::npos;
+}
+
 std::string WifiBackendWpaSupplicant::control_directory() {
     for (const auto& base_path : wpa_socket_dirs()) {
         std::error_code ec;
@@ -443,13 +449,32 @@ std::string WifiBackendWpaSupplicant::control_directory() {
         for (const auto& entry : fs::directory_iterator(base_path, ec)) {
             if (ec)
                 break;
-            if (fs::is_socket(entry.path()) &&
-                entry.path().string().find("p2p") == std::string::npos) {
+            if (is_interface_ctrl_socket(entry.path()))
                 return base_path;
-            }
         }
     }
     return {};
+}
+
+std::string WifiBackendWpaSupplicant::proc_root() {
+    return wpa_proc_root();
+}
+
+bool WifiBackendWpaSupplicant::supplicant_accepting() {
+    if (helix::wifi::detail::list_wpa_daemons(wpa_proc_root()).empty())
+        return false;
+    const std::string dir = control_directory();
+    if (dir.empty())
+        return false;
+    std::error_code ec;
+    for (const auto& entry : fs::directory_iterator(dir, ec)) {
+        if (ec)
+            break;
+        if (is_interface_ctrl_socket(entry.path()) &&
+            check_socket_permissions(entry.path().string()).success())
+            return true;
+    }
+    return false;
 }
 
 WifiBackendWpaSupplicant::WifiBackendWpaSupplicant(int scan_watchdog_ms)

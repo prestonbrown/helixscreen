@@ -1170,10 +1170,13 @@ bool WifiBackendNetd::supports_wpa_supplicant_fallback() const {
     // misleading one and abandon the reconnect that recovers when it returns.
     // A firmware that ships the binary but boots its own stack instead (a board
     // the binary cannot run on, a stock-network recovery boot) has a supplicant
-    // already running the radio, and its control socket is the proof. The netd
-    // socket must also be gone: a socket that is present but refused or timed
-    // out is a wedged daemon that may still hold that supplicant.
-    return !helix::netd::socket_present() && !WifiBackendWpaSupplicant::control_directory().empty();
+    // already running the radio. Admitting wpa_supplicant there takes every
+    // sign that netd is gone and that supplicant is live: netd launches its own
+    // supplicant before it binds its socket, and a socket that is present but
+    // refused or timed out is a wedged daemon that may still hold one.
+    return !helix::netd::socket_present() &&
+           !helix::netd::daemon_process_running(WifiBackendWpaSupplicant::proc_root()) &&
+           WifiBackendWpaSupplicant::supplicant_accepting();
 }
 
 bool WifiBackendNetd::supports_radio_toggle() const {
