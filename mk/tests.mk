@@ -848,6 +848,12 @@ test-plugin:
 # tests" step runs it. PYTHON_TESTS narrows it to some files (land-gate does,
 # for a change to C++ source alone).
 PYTHON_TESTS ?= tests/python/
+# The suite runs across pytest-xdist workers. PYTEST_JOBS sets their number;
+# empty takes it from the machine's job pool (helix-claim hold, up to
+# PYTEST_JOBS_MAX), or 4 where no pool runs. PYTEST_JOBS=1 runs it in one
+# process, as does a venv without xdist (with a hint to update it).
+PYTEST_JOBS ?=
+PYTEST_JOBS_MAX ?= 8
 test-python:
 	$(ECHO) "$(CYAN)$(BOLD)Running Python script tests (pytest, tests/python/)...$(RESET)"
 	@if [ ! -x "$(VENV_PYTHON)" ]; then \
@@ -855,7 +861,18 @@ test-python:
 		exit 1; \
 	fi
 	@START_TIME=$$(date +%s); \
-	$(VENV_PYTHON) -m pytest $(PYTHON_TESTS) -v --tb=short; \
+	if [ "$(PYTEST_JOBS)" = 1 ]; then \
+		$(VENV_PYTHON) -m pytest $(PYTHON_TESTS) -v --tb=short; \
+	elif ! $(VENV_PYTHON) -c 'import xdist' 2>/dev/null; then \
+		echo "$(YELLOW)⚠ pytest-xdist is not in the venv, so the suite runs serially: make venv-setup installs it$(RESET)"; \
+		$(VENV_PYTHON) -m pytest $(PYTHON_TESTS) -v --tb=short; \
+	elif [ -n "$(PYTEST_JOBS)" ]; then \
+		$(VENV_PYTHON) -m pytest -n $(PYTEST_JOBS) $(PYTHON_TESTS) -v --tb=short; \
+	else \
+		scripts/helix-claim hold -n $(PYTEST_JOBS_MAX) --min 2 --fallback 4 -- \
+			sh -c 'exec "$$0" -m pytest -n "$$JOBPOOL_SLOTS" "$$@"' \
+			$(VENV_PYTHON) $(PYTHON_TESTS) -v --tb=short; \
+	fi; \
 	$(call report_test_result,Python script tests)
 
 # Convenience Test Targets - Run tests by component
