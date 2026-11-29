@@ -1,20 +1,17 @@
 diff --git a/evpp/TcpClient.h b/evpp/TcpClient.h
 --- a/evpp/TcpClient.h
 +++ b/evpp/TcpClient.h
-@@ -144,7 +144,19 @@
+@@ -144,7 +144,16 @@
      }
  
      // closesocket thread-safe
 -    void closesocket() {
-+    // PATCH NOTE(helixscreen): the channel is closed on the loop thread, and a channel
-+    // closed on request does not re-arm the retry chain from its own onclose: by the
-+    // time that runs, the caller may have armed a new chain (force_reconnect) or
-+    // cleared the setting (a connection probe), and either is the caller's to make.
-+    // A dial that fails on its own closes a channel nobody asked to close, and that
-+    // one re-arms. stop_reconnect clears the setting here, on the calling thread, so
-+    // it lands in the caller's own order with the setReconnect() calls around this
-+    // one: deferred to the loop thread, it lands after a chain the caller arms for
-+    // its next dial.
++    // PATCH NOTE(helixscreen): the channel is closed on the loop thread, and one closed
++    // on request re-arms no retry from its own onclose: by then the caller may have
++    // armed a new chain or cleared the setting, and either is the caller's to make (an
++    // onclose compares the count of requested closes it was installed under). A dial
++    // that fails on its own still re-arms. stop_reconnect clears the setting on the
++    // calling thread, in the caller's own order with its other setReconnect() calls.
 +    void closesocket(bool stop_reconnect = true) {
 +        if (stop_reconnect) {
 +            setReconnect(NULL);
@@ -22,7 +19,7 @@ diff --git a/evpp/TcpClient.h b/evpp/TcpClient.h
          TSocketChannelPtr ch = channel_ref();
          if (ch && ch->status != SocketChannel::CLOSED) {
              loop_->runInLoop([this](){
-@@ -153,7 +165,8 @@
+@@ -153,7 +162,8 @@
                  // post runs, which is what the caller asked for.
                  TSocketChannelPtr ch = channel_ref();
                  if (ch) {
@@ -32,7 +29,7 @@ diff --git a/evpp/TcpClient.h b/evpp/TcpClient.h
                      ch->close();
                  }
              });
-@@ -213,8 +226,9 @@
+@@ -213,8 +223,9 @@
          if (channel == NULL || channel->status >= SocketChannel::CONNECTING) {
              return -1;
          }
@@ -44,19 +41,21 @@ diff --git a/evpp/TcpClient.h b/evpp/TcpClient.h
          }
          if (tls) {
              channel->enableSSL();
-@@ -253,7 +267,10 @@
+@@ -253,7 +264,12 @@
                  onWriteComplete(channel, buf);
              }
          };
 -        channel->onclose = [this]() {
 +        // PATCH NOTE(helixscreen): an onclose installed before a close was asked of this
-+        // client belongs to that close and re-arms nothing (see closesocket).
++        // client belongs to that close and re-arms nothing (see closesocket). One that
++        // runs between a caller's arm and the dial it arms for re-arms a single retry,
++        // which that dial makes moot.
 +        const uint64_t installed_generation = close_generation_;
 +        channel->onclose = [this, installed_generation]() {
              bool reconnect;
              {
                  std::lock_guard<std::mutex> lock(reconn_mtx);
-@@ -262,7 +279,7 @@
+@@ -262,7 +278,7 @@
              if (onConnection) {
                  onConnection(channel);
              }
@@ -65,7 +64,7 @@ diff --git a/evpp/TcpClient.h b/evpp/TcpClient.h
                  startReconnect();
              }
          };
-@@ -404,7 +421,10 @@
+@@ -404,7 +420,10 @@
      std::string             remote_host;
      int                     remote_port;
      sockaddr_u              remote_addr;
@@ -77,7 +76,7 @@ diff --git a/evpp/TcpClient.h b/evpp/TcpClient.h
      bool                    tls;
      hssl_ctx_opt_t*         tls_setting;
      reconn_setting_t*       reconn_setting;
-@@ -432,6 +452,12 @@
+@@ -432,6 +451,12 @@
  
  private:
      EventLoopPtr            loop_;
@@ -266,10 +265,7 @@ diff --git a/http/client/WebSocketClient.cpp b/http/client/WebSocketClient.cpp
 +        // closed here re-arms nothing (see TcpClient::closesocket). On the loop
 +        // thread the close runs inline, ahead of the dial below.
 +        closesocket(false);
- 
--    for (auto& header : headers) {
--        http_req_->headers[header.first] = header.second;
--    }
++
 +        if (!ws_url.empty()) url = ws_url;
 +        hlogi("%s", url.c_str());
 +        if (!http_req_) {
@@ -284,7 +280,10 @@ diff --git a/http/client/WebSocketClient.cpp b/http/client/WebSocketClient.cpp
 +        if (addr.sa.sa_family == AF_UNSPEC) {
 +            sockaddr_set_ipport(&remote_addr, remote_host.c_str(), remote_port);
 +        }
-+
+ 
+-    for (auto& header : headers) {
+-        http_req_->headers[header.first] = header.second;
+-    }
 +        // wss
 +        bool wss = strncmp(url.c_str(), "wss", 3) == 0;
 +        if (wss && !http_req_->IsProxy()) {
@@ -330,3 +329,24 @@ diff --git a/http/client/WebSocketClient.cpp b/http/client/WebSocketClient.cpp
      return 0;
  }
  
+@@ -246,8 +320,18 @@
+ }
+ 
+ int WebSocketClient::send(const char* buf, int len, enum ws_opcode opcode) {
+-    if (channel == NULL) return -1;
+-    return channel->send(buf, len, opcode);
++    // PATCH NOTE(helixscreen): the channel, its io and the loop's own state are touched
++    // on the loop thread only. send() runs on any thread: read on the caller's, the
++    // channel member raced the loop thread replacing it on a redial, and used there the
++    // channel was freed under the call. So every send takes a counted copy of the channel
++    // and queues the message on the loop, in one order for every caller.
++    WebSocketChannelPtr ch = channel_ref();
++    if (ch == NULL || ch->status != WebSocketChannel::CONNECTED) return -1;
++    EventLoopPtr loop_ptr = loop();
++    loop_ptr->queueInLoop([ch, msg = std::string(buf, len), opcode]() {
++        ch->send(msg.data(), static_cast<int>(msg.size()), opcode);
++    });
++    return len;
+ }
+ 
+ }

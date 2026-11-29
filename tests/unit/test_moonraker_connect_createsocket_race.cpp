@@ -117,6 +117,20 @@ class ConnectStormFixture : public LVGLTestFixture {
         return drained->load();
     }
 
+    // The answer of @p probe, read on the loop thread. A probe that copies the
+    // channel runs there, where the channel is released: a copy taken on the test
+    // thread and one released by the loop are ordered by their count, which the
+    // sanitizer build cannot see through libhv's own objects.
+    bool on_loop(const std::function<bool()>& probe) {
+        auto answer = std::make_shared<std::atomic<int>>(-1);
+        loop_thread_->loop()->runInLoop([probe, answer]() { answer->store(probe() ? 1 : 0); });
+        const auto deadline = steady_clock::now() + seconds(5);
+        while (answer->load() < 0 && steady_clock::now() < deadline) {
+            std::this_thread::sleep_for(milliseconds(1));
+        }
+        return answer->load() == 1;
+    }
+
     // Holds the loop thread inside a post of its own until release(), so the test
     // thread can queue work behind it and choose the order the loop runs it in.
     // Destroyed without a release, it opens the gate on the way out: a loop left
@@ -137,14 +151,17 @@ class ConnectStormFixture : public LVGLTestFixture {
         std::shared_ptr<std::atomic<bool>> go_;
     };
 
-    LoopPark park_loop() {
+    LoopPark park_loop(hv::EventLoop::Functor after = nullptr) {
         auto parked = std::make_shared<std::atomic<bool>>(false);
         auto go = std::make_shared<std::atomic<bool>>(false);
-        loop_thread_->loop()->runInLoop([parked, go]() {
+        loop_thread_->loop()->runInLoop([parked, go, after]() {
             parked->store(true);
             while (!go->load()) {
                 std::this_thread::sleep_for(microseconds(100));
             }
+            // On the loop thread, ahead of everything queued behind the park.
+            if (after)
+                after();
         });
         const auto deadline = steady_clock::now() + seconds(5);
         while (!parked->load() && steady_clock::now() < deadline) {
@@ -388,5 +405,188 @@ TEST_CASE_METHOD(ConnectStormFixture,
             CHECK_FALSE(
                 wait_until([&] { return counters_->disconnected.load() >= 2; }, kSettleMs, 1));
         }
+    }
+}
+
+/**
+ * MoonrakerClient::send_jsonrpc() reads the libhv client's channel on the caller's
+ * thread, and the loop thread replaces that channel on every redial. A plain build
+ * cannot show the two unordered, so ThreadSanitizer is the oracle here; the assertions
+ * only show that the run reached both sides.
+ */
+TEST_CASE_METHOD(ConnectStormFixture, "sends from other threads while the client keeps redialing",
+                 "[connection][eventloop][threading][1293][slow]") {
+    REQUIRE(start_live_server());
+    REQUIRE(client_->connect(server_->url().c_str(), on_connected(), on_disconnected()) == 0);
+    REQUIRE(wait_until([&] { return counters_->connected.load() == 1; }, 5000, 1));
+
+    auto stop = std::make_shared<std::atomic<bool>>(false);
+    auto sent = std::make_shared<std::atomic<int>>(0);
+    std::vector<std::thread> senders;
+    for (int t = 0; t < 2; ++t) {
+        senders.emplace_back([this, stop, sent]() {
+            while (!stop->load()) {
+                // ready_to_send() refuses while the link is down, so what gets through
+                // lands just before and just after a redial, where the channel changes.
+                if (client_->send_jsonrpc("server.info") == 0) {
+                    sent->fetch_add(1);
+                }
+                std::this_thread::sleep_for(microseconds(500));
+            }
+        });
+    }
+
+    constexpr int kRedials = 30;
+    for (int i = 0; i < kRedials; ++i) {
+        client_->force_reconnect();
+        const int connected_after_this_one = i + 2;
+        REQUIRE(wait_until([&] { return counters_->connected.load() >= connected_after_this_one; },
+                           5000, 1));
+    }
+
+    stop->store(true);
+    for (auto& sender : senders) {
+        sender.join();
+    }
+
+    // The setup reached the branch: sends went through from the other threads while the
+    // loop thread replaced the channel that many times.
+    CHECK(sent->load() > 0);
+    CHECK(counters_->connected.load() >= kRedials + 1);
+}
+
+/**
+ * WebSocketClient::send() runs on any thread and queues the message on the loop, which
+ * alone touches the channel. These cases pin what every caller can rely on: one order
+ * for all senders, a refusal that leaves nothing queued, a request that fails once when
+ * the link drops, and a queued message that holds its own counted copy of the channel.
+ */
+TEST_CASE_METHOD(ConnectStormFixture,
+                 "sends keep one order for every caller and hold a counted channel",
+                 "[connection][eventloop][threading][1293][slow]") {
+    constexpr uint32_t kSettleMs = 100;
+    // A JSON-RPC request the mock answers with an empty result and lists by method.
+    auto request = [](const char* method) {
+        return std::string("{\"jsonrpc\":\"2.0\",\"method\":\"") + method + "\",\"id\":1}";
+    };
+    // Where the server listed @p method among those it received, or -1.
+    auto received_at = [this](const std::string& method) {
+        const auto methods = server_->received_methods();
+        const auto it = std::find(methods.begin(), methods.end(), method);
+        return it == methods.end() ? -1 : static_cast<int>(it - methods.begin());
+    };
+    auto all_received = [&](std::initializer_list<const char*> methods) {
+        return wait_until(
+            [&] {
+                for (const char* method : methods) {
+                    if (received_at(method) < 0)
+                        return false;
+                }
+                return true;
+            },
+            5000, 1);
+    };
+
+    SECTION("two sends from one thread arrive in order, and one made on the loop thread "
+            "waits behind a send already queued") {
+        REQUIRE(start_live_server());
+        REQUIRE(client_->connect(server_->url().c_str(), on_connected(), on_disconnected()) == 0);
+        REQUIRE(wait_until([&] { return counters_->connected.load() == 1; }, 5000, 1));
+
+        // The test thread queues two sends behind the parked loop; released, the park
+        // itself sends from the loop thread.
+        MoonrakerClient* client = client_.get();
+        auto park = park_loop([client]() { client->send_jsonrpc("test.from.the.loop"); });
+        REQUIRE(client_->send_jsonrpc("test.queued.first") == 0);
+        REQUIRE(client_->send_jsonrpc("test.queued.second") == 0);
+        park.release();
+
+        REQUIRE(all_received({"test.queued.first", "test.queued.second", "test.from.the.loop"}));
+        CHECK(received_at("test.queued.first") < received_at("test.queued.second"));
+        CHECK(received_at("test.queued.second") < received_at("test.from.the.loop"));
+    }
+
+    SECTION("a send while the channel is not connected returns -1 and leaves nothing queued") {
+        REQUIRE(start_live_server());
+        hv::WebSocketClient& ws = raw_client();
+        const std::string refused = request("test.never.sent");
+        const std::string accepted = request("test.sent");
+
+        // No channel yet.
+        CHECK(ws.send(refused) == -1);
+        ws.open(server_->url().c_str());
+        REQUIRE(wait_until([&] { return on_loop([&] { return ws.isConnected(); }); }, 5000, 1));
+        CHECK(ws.send(accepted) == static_cast<int>(accepted.size()));
+        ws.close();
+        REQUIRE(loop_drained());
+        // The channel is closed now.
+        CHECK(ws.send(refused) == -1);
+
+        // A new connection must not deliver either refused message.
+        ws.open(server_->url().c_str());
+        REQUIRE(wait_until([&] { return on_loop([&] { return ws.isConnected(); }); }, 5000, 1));
+        REQUIRE(loop_drained());
+        REQUIRE(all_received({"test.sent"}));
+        CHECK_FALSE(wait_until([&] { return received_at("test.never.sent") >= 0; }, kSettleMs, 1));
+    }
+
+    SECTION("a message accepted behind a queued close is dropped, not held for later") {
+        REQUIRE(start_live_server());
+        hv::WebSocketClient& ws = raw_client();
+        ws.open(server_->url().c_str());
+        REQUIRE(wait_until([&] { return on_loop([&] { return ws.isConnected(); }); }, 5000, 1));
+
+        // The channel still reads connected until the loop runs the close, so the send
+        // is accepted; the loop then finds the channel closed when its turn comes.
+        auto park = park_loop();
+        ws.close(false);
+        const std::string behind = request("test.behind.the.close");
+        CHECK(ws.send(behind) == static_cast<int>(behind.size()));
+        park.release();
+        REQUIRE(loop_drained());
+        CHECK_FALSE(on_loop([&] { return ws.isConnected(); }));
+        CHECK_FALSE(
+            wait_until([&] { return received_at("test.behind.the.close") >= 0; }, kSettleMs, 1));
+    }
+
+    SECTION("a request whose link drops before its answer fails once, through its error "
+            "callback") {
+        REQUIRE(start_live_server());
+        // The server holds its answer past the disconnect, so only the drop can settle
+        // the request.
+        server_->set_response_delay_ms(1500);
+        auto errors = std::make_shared<std::atomic<int>>(0);
+        auto answers = std::make_shared<std::atomic<int>>(0);
+        REQUIRE(client_->connect(server_->url().c_str(), on_connected(), on_disconnected()) == 0);
+        REQUIRE(wait_until([&] { return counters_->connected.load() == 1; }, 5000, 1));
+        const RequestId id = client_->send_jsonrpc(
+            "test.held", json(), [answers](const json&) { answers->fetch_add(1); },
+            [errors](const MoonrakerError&) { errors->fetch_add(1); });
+        REQUIRE(id != kInvalidRequestId);
+
+        // A disconnect fails what is pending at once: no wait for the request's timeout.
+        client_->disconnect();
+        CHECK(errors->load() == 1);
+        CHECK(answers->load() == 0);
+        // And nothing fires a second time behind it.
+        CHECK_FALSE(
+            wait_until([&] { return errors->load() != 1 || answers->load() != 0; }, 300, 1));
+    }
+
+    SECTION("a queued message holds its own counted copy of the channel") {
+        REQUIRE(start_live_server());
+        hv::WebSocketClient& ws = raw_client();
+        ws.open(server_->url().c_str());
+        REQUIRE(wait_until([&] { return on_loop([&] { return ws.isConnected(); }); }, 5000, 1));
+
+        auto park = park_loop();
+        const std::string queued = request("test.holds.the.channel");
+        CHECK(ws.send(queued) == static_cast<int>(queued.size()));
+        std::weak_ptr<hv::WebSocketChannel> channel = ws.channel_ref();
+        // The client's member and the queued message.
+        CHECK(channel.use_count() == 2);
+        park.release();
+        REQUIRE(loop_drained());
+        CHECK(channel.use_count() == 1);
     }
 }
