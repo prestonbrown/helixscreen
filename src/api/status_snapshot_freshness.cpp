@@ -3,22 +3,27 @@
 
 #include "status_snapshot_freshness.h"
 
+#include <spdlog/spdlog.h>
+
 #include "hv/json.hpp"
 
 namespace helix {
 
-void StatusSnapshotFreshness::start() {
-    std::lock_guard<std::mutex> lock(mutex_);
+uint64_t StatusSnapshotFreshness::start() {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     written_.clear();
     recording_ = true;
+    return ++generation_;
+}
+
+uint64_t StatusSnapshotFreshness::generation() const {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    return generation_;
 }
 
 void StatusSnapshotFreshness::note_live(const nlohmann::json& status) {
-    if (!status.is_object()) {
-        return;
-    }
-    std::lock_guard<std::mutex> lock(mutex_);
-    if (!recording_) {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    if (!recording_ || !status.is_object()) {
         return;
     }
     for (auto obj = status.begin(); obj != status.end(); ++obj) {
@@ -32,15 +37,25 @@ void StatusSnapshotFreshness::note_live(const nlohmann::json& status) {
     }
 }
 
-nlohmann::json StatusSnapshotFreshness::fresh_part(const nlohmann::json& snapshot) {
-    std::map<std::string, std::set<std::string>> written;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        written.swap(written_);
-        recording_ = false;
+void StatusSnapshotFreshness::deliver_replay(
+    uint64_t generation, const nlohmann::json& snapshot,
+    const std::function<void(const nlohmann::json&)>& deliver) {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    if (generation == 0) {
+        deliver(snapshot);
+        return;
     }
+    if (generation != generation_ || !recording_) {
+        spdlog::debug("[StatusSnapshotFreshness] Dropping replay of snapshot {} (current {}, {})",
+                      generation, generation_, recording_ ? "pending" : "already replayed");
+        return;
+    }
+    recording_ = false;
+    std::map<std::string, std::set<std::string>> written;
+    written.swap(written_);
     if (written.empty() || !snapshot.is_object()) {
-        return snapshot;
+        deliver(snapshot);
+        return;
     }
     nlohmann::json fresh = nlohmann::json::object();
     for (auto obj = snapshot.begin(); obj != snapshot.end(); ++obj) {
@@ -59,7 +74,7 @@ nlohmann::json StatusSnapshotFreshness::fresh_part(const nlohmann::json& snapsho
             fresh[obj.key()] = std::move(kept);
         }
     }
-    return fresh;
+    deliver(fresh);
 }
 
 } // namespace helix

@@ -211,6 +211,24 @@ class IMoonrakerClient {
     virtual void dispatch_status_update(const json& status, bool from_cached_snapshot = false,
                                         bool whole_objects = false) = 0;
 
+    /// @brief Generation of the subscription snapshot the discovery sequence last captured
+    ///
+    /// Read on the WebSocket thread as discovery completes, and handed back with that
+    /// snapshot to replay_status_snapshot(). 0 from a client that does not track it.
+    virtual uint64_t status_snapshot_generation() const {
+        return 0;
+    }
+
+    /// @brief Replay the discovery subscription snapshot of @p generation
+    ///
+    /// A client that tracks the live frames since the snapshot was captured drops the
+    /// fields they wrote, and drops a snapshot a newer one has superseded. The default
+    /// replays it whole.
+    virtual void replay_status_snapshot(const json& status, uint64_t generation) {
+        (void)generation;
+        dispatch_status_update(status, /*from_cached_snapshot=*/true, /*whole_objects=*/true);
+    }
+
     /// @brief Objects merged into every printer.objects.subscribe the discovery sequence sends
     ///
     /// The result is a printer.objects.subscribe objects map (object name to null or an array

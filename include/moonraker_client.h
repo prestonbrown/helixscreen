@@ -693,13 +693,18 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
     void dispatch_status_update(const json& status, bool from_cached_snapshot = false,
                                 bool whole_objects = false) override;
 
+    uint64_t status_snapshot_generation() const override {
+        return snapshot_freshness_.generation();
+    }
+
+    void replay_status_snapshot(const json& status, uint64_t generation) override;
+
     /**
      * @brief The subscription snapshot the discovery sequence carries was captured now
      *
      * Called on the WebSocket thread as the subscribe response lands. Fields live
-     * frames write from here on are stripped from the snapshot's later replay
-     * (dispatch_status_update with from_cached_snapshot), so the replay cannot walk
-     * them back.
+     * frames write from here on are stripped from the snapshot's replay
+     * (replay_status_snapshot), so the replay cannot walk them back.
      */
     void note_status_snapshot_taken() {
         snapshot_freshness_.start();
@@ -773,6 +778,16 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
 
     // Fields live frames wrote since the discovery snapshot was captured.
     helix::StatusSnapshotFreshness snapshot_freshness_;
+
+    /// Hands @p status, already ordered against the snapshot replay, to every notify
+    /// callback, then to on_status_delivered().
+    void deliver_status(const json& status, bool from_cached_snapshot, bool whole_objects);
+
+    /// Runs after the notify callbacks for each status dispatch_status_update() or
+    /// replay_status_snapshot() delivers, with the notification they received.
+    virtual void on_status_delivered(const json& notification) {
+        (void)notification;
+    }
 
     /**
      * @brief Gate for outbound sends — true only when connection_state_ ==

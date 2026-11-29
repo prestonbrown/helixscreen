@@ -12,9 +12,14 @@
 #include "../test_helpers/moonraker_client_test_access.h"
 #include "core/update_queue.h"
 #include "moonraker_client_mock.h"
+#include "status_snapshot_freshness.h"
 
+#include <chrono>
+#include <future>
 #include <memory>
+#include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -27,9 +32,11 @@ namespace {
 /// Every notify_status_update a client dispatches, overlaid the way the status
 /// consumers apply them: each frame replaces the top-level fields it names.
 struct AppliedState {
+    std::mutex mutex;
     json state = json::object();
 
     void apply(const json& notification) {
+        std::lock_guard<std::mutex> lock(mutex);
         if (!notification.contains("method") || notification["method"] != "notify_status_update")
             return;
         const json& status = notification["params"][0];
@@ -96,9 +103,9 @@ TEST_CASE_METHOD(HelixTestFixture,
     // Subscribe response lands, the printer starts the next job, then discovery
     // replays the response it captured.
     client.note_status_snapshot_taken();
+    const uint64_t generation = client.status_snapshot_generation();
     client.onmessage(live_frame(new_job_delta()).dump());
-    client.dispatch_status_update(finished_job_snapshot(), /*from_cached_snapshot=*/true,
-                                  /*whole_objects=*/true);
+    client.replay_status_snapshot(finished_job_snapshot(), generation);
 
     CHECK(applied->state["print_stats"]["state"] == "printing");
     CHECK(applied->state["print_stats"]["filename"] == "next.gcode");
@@ -111,7 +118,8 @@ TEST_CASE_METHOD(HelixTestFixture,
     loop_thread->join();
 }
 
-TEST_CASE_METHOD(HelixTestFixture, "a snapshot replayed with no live frame since is applied whole",
+TEST_CASE_METHOD(HelixTestFixture,
+                 "a live frame arriving while the replay is delivered lands after it",
                  "[moonraker][snapshot_replay]") {
     auto loop_thread = std::make_shared<hv::EventLoopThread>();
     loop_thread->start();
@@ -119,19 +127,63 @@ TEST_CASE_METHOD(HelixTestFixture, "a snapshot replayed with no live frame since
     MoonrakerClientTestAccess::install_ws_callbacks(client);
 
     auto applied = std::make_shared<AppliedState>();
-    client.register_notify_update([applied](const json& n) { applied->apply(n); });
+    std::future<void> websocket;
+    // The replay's own delivery is where a frame from the WebSocket thread would slip
+    // in. It starts one there and gives it time to land before the replay does.
+    client.register_notify_update([&, applied](const json& n) {
+        if (n.contains(kCachedSnapshotMarker) && !websocket.valid()) {
+            websocket = std::async(std::launch::async, [&client]() {
+                client.onmessage(live_frame(new_job_delta()).dump());
+            });
+            websocket.wait_for(std::chrono::milliseconds(200));
+        }
+        applied->apply(n);
+    });
 
-    // A live frame before the snapshot was taken is older than it.
-    client.onmessage(live_frame(new_job_delta()).dump());
     client.note_status_snapshot_taken();
-    client.dispatch_status_update(finished_job_snapshot(), /*from_cached_snapshot=*/true,
-                                  /*whole_objects=*/true);
+    client.replay_status_snapshot(finished_job_snapshot(), client.status_snapshot_generation());
+    REQUIRE(websocket.valid());
+    websocket.wait();
 
-    CHECK(applied->state["print_stats"]["state"] == "complete");
-    CHECK(applied->state["print_stats"]["filename"] == "previous.gcode");
+    CHECK(applied->state["print_stats"]["state"] == "printing");
+    CHECK(applied->state["print_stats"]["filename"] == "next.gcode");
 
     loop_thread->stop();
     loop_thread->join();
+}
+
+TEST_CASE("a new snapshot forgets the fields written before it", "[moonraker][snapshot_replay]") {
+    StatusSnapshotFreshness freshness;
+    freshness.start();
+    freshness.note_live(new_job_delta());
+    const uint64_t second = freshness.start();
+
+    json delivered;
+    freshness.deliver_replay(second, finished_job_snapshot(),
+                             [&](const json& fresh) { delivered = fresh; });
+
+    CHECK(delivered == finished_job_snapshot());
+}
+
+TEST_CASE("a superseded snapshot's replay is dropped and leaves the current one's record",
+          "[moonraker][snapshot_replay]") {
+    StatusSnapshotFreshness freshness;
+    const uint64_t first = freshness.start();
+    const uint64_t second = freshness.start();
+    freshness.note_live(new_job_delta());
+
+    int deliveries = 0;
+    freshness.deliver_replay(first, finished_job_snapshot(), [&](const json&) { ++deliveries; });
+    CHECK(deliveries == 0);
+
+    json delivered;
+    freshness.deliver_replay(second, finished_job_snapshot(), [&](const json& fresh) {
+        ++deliveries;
+        delivered = fresh;
+    });
+    REQUIRE(deliveries == 1);
+    CHECK_FALSE(delivered["print_stats"].contains("state"));
+    CHECK(delivered["print_stats"]["filament_used"] == 6478.1);
 }
 
 TEST_CASE("the discovery sequence marks its subscribe response as the snapshot",
@@ -140,9 +192,13 @@ TEST_CASE("the discovery sequence marks its subscribe response as the snapshot",
     DiscoveringClient client(MoonrakerClientMock::PrinterType::VORON_24);
     client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
 
+    // Read where session wiring reads it: as discovery completes.
     auto captured = std::make_shared<json>();
-    client.set_on_discovery_complete(
-        [captured](const PrinterDiscovery&, const json& status) { *captured = status; });
+    uint64_t generation = 0;
+    client.set_on_discovery_complete([&, captured](const PrinterDiscovery&, const json& status) {
+        *captured = status;
+        generation = client.status_snapshot_generation();
+    });
     REQUIRE(client.discover_real());
     REQUIRE(captured->contains("print_stats"));
     REQUIRE((*captured)["print_stats"].value("state", "") != "printing");
@@ -152,8 +208,7 @@ TEST_CASE("the discovery sequence marks its subscribe response as the snapshot",
 
     // A live frame after the subscribe response, then the replay discovery queues.
     client.dispatch_status_update(json{{"print_stats", {{"state", "printing"}}}});
-    client.dispatch_status_update(*captured, /*from_cached_snapshot=*/true,
-                                  /*whole_objects=*/true);
+    client.replay_status_snapshot(*captured, generation);
 
     CHECK(applied->state["print_stats"]["state"] == "printing");
 }

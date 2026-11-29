@@ -1723,7 +1723,8 @@ void MoonrakerDiscoverySequence::finish_discovery_subscription(const PrinterDisc
         if (const json* status_json = helix::json_util::find_member(*result, "status")) {
             const auto& status = *status_json;
             spdlog::info("[Moonraker Client] Processing initial printer state from subscription");
-            // Replayed at the end of discovery, after live frames that arrive meanwhile.
+            // Replayed at the end of discovery, after live frames that arrive meanwhile;
+            // the callback below reads the generation this marks.
             client_.note_status_snapshot_taken();
 
             // DEBUG: Log print_stats specifically to diagnose startup sync issues
