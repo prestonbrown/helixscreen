@@ -750,9 +750,10 @@ class AmsBackendAce : public AmsSubscriptionBackend, public helix::IDryer {
     /// the two phases apart.
     int target_index_ = -1;
     bool driver_action_ = false;
-    // A load this backend sent is in flight: its LOADING ends with the
-    // command's ack, not when the driver's target clears. Guarded by mutex_.
-    bool own_load_ = false;
+    // The load (LOADING) or unload (UNLOADING) this backend sent and still
+    // owns, IDLE when none: its action ends with the command's ack, not when a
+    // unit reads ready or the driver's target clears. Guarded by mutex_.
+    AmsAction own_op_ = AmsAction::IDLE;
     bool swap_hub_cleared_ = false;
 
     /// Whether the driver has published `ace_pro_enabled`, and its last value.

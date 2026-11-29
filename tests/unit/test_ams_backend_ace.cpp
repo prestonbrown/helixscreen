@@ -720,11 +720,14 @@ TEST_CASE("ACE driver-started toolchange shows its target lane before it seats",
           "[ams][ace][segment][1678]") {
     AmsBackendAceTestHelper helper;
     helper.set_running(true);
-    AceTestAccess::parse_ace(helper, make_kobra_instance_object());
     json idle = make_kobra_manager_object(-1);
     idle["rdm_sensor"] = false;
     idle["toolhead_sensor"] = false;
-    AceTestAccess::parse_ace(helper, idle);
+    // Through the frame path, so the unit's own frames below reach its status.
+    json bootstrap = json::object();
+    bootstrap["ace_instance_0"] = make_kobra_instance_object();
+    bootstrap["ace"] = idle;
+    helper.test_handle_status_update({{"params", json::array({bootstrap, 4241.0})}});
     REQUIRE(helper.get_test_system_info().action == AmsAction::IDLE);
     REQUIRE(helper.get_test_system_info().pending_target_slot == -1);
 
@@ -966,6 +969,50 @@ TEST_CASE("ACE target_index leaves an error and a screen-started load alone", "[
         helix::ui::UpdateQueue::instance().drain();
         CHECK(helper.get_test_system_info().action == AmsAction::IDLE);
     }
+}
+
+TEST_CASE("ACE unload sent from the screen stays UNLOADING through a unit's ready frame",
+          "[ams][ace]") {
+    AmsBackendAceTestHelper helper;
+    helper.set_running(true);
+    // Through the frame path, so later unit frames reach the unit's status.
+    json bootstrap = json::object();
+    bootstrap["ace_instance_0"] = make_kobra_instance_object();
+    bootstrap["ace"] = make_kobra_manager_object(-1);
+    helper.test_handle_status_update({{"params", json::array({bootstrap, 4242.0})}});
+
+    REQUIRE(helper.unload_filament(0).success());
+    REQUIRE(helper.pending_ack != nullptr);
+    REQUIRE(helper.get_test_system_info().action == AmsAction::UNLOADING);
+
+    // The unit reads "ready" while ACE_CHANGE_TOOL TOOL=-1 still runs.
+    json unit_frame = json::object();
+    unit_frame["ace_instance_0"] = {{"status", "ready"}};
+    helper.test_handle_status_update({{"params", json::array({unit_frame, 4243.0})}});
+    CHECK(helper.get_test_system_info().action == AmsAction::UNLOADING);
+
+    helper.pending_ack();
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(helper.get_test_system_info().action == AmsAction::IDLE);
+}
+
+TEST_CASE("ACE cancelled load leaves a later driver toolchange to end IDLE", "[ams][ace]") {
+    AmsBackendAceTestHelper helper;
+    helper.set_running(true);
+    json bootstrap = json::object();
+    bootstrap["ace_instance_0"] = make_kobra_instance_object();
+    bootstrap["ace"] = make_kobra_manager_object(-1);
+    helper.test_handle_status_update({{"params", json::array({bootstrap, 4242.0})}});
+
+    REQUIRE(helper.load_filament(2).success());
+    REQUIRE(helper.cancel().success());
+    REQUIRE(helper.get_test_system_info().action == AmsAction::IDLE);
+
+    // A toolchange the printer starts itself, then seats.
+    notify_ace(helper, {{"target_index", 1}});
+    REQUIRE(helper.get_test_system_info().action == AmsAction::LOADING);
+    notify_ace(helper, {{"current_index", 1}, {"target_index", -1}});
+    CHECK(helper.get_test_system_info().action == AmsAction::IDLE);
 }
 
 TEST_CASE("ACE REST bridge reads target_index from ace_manager", "[ams][ace][1678]") {

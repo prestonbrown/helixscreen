@@ -183,12 +183,12 @@ void AmsBackendAce::on_started() {
         feed_assist_slots_.clear();
         // The bootstrap answer restates every unit's identity.
         unit_identities_.clear();
-        // The load's ack died with the old session, so nothing would end it.
-        if (own_load_ && (system_info_.action == AmsAction::LOADING ||
-                          system_info_.action == AmsAction::UNLOADING)) {
+        // The load or unload's ack died with the old session, so nothing would end it.
+        if (own_op_ != AmsAction::IDLE && (system_info_.action == AmsAction::LOADING ||
+                                           system_info_.action == AmsAction::UNLOADING)) {
             system_info_.action = AmsAction::IDLE;
         }
-        own_load_ = false;
+        own_op_ = AmsAction::IDLE;
     }
 
     open_lane_record_store("ace");
@@ -536,7 +536,7 @@ AmsError AmsBackendAce::do_load_filament(int slot_index) {
         system_info_.action = (seat_loaded_ && seated >= 0 && seated != slot_index)
                                   ? AmsAction::UNLOADING
                                   : AmsAction::LOADING;
-        own_load_ = true;
+        own_op_ = AmsAction::LOADING;
     }
     emit_event(EVENT_STATE_CHANGED);
 
@@ -556,7 +556,6 @@ AmsError AmsBackendAce::do_load_filament(int slot_index) {
             {
                 std::lock_guard<std::mutex> lock(mutex_);
                 end_own_op_locked();
-                own_load_ = false;
 
                 // Where firmware states the seat itself, the ack is only
                 // "the command was accepted" and the seat waits for the
@@ -580,7 +579,6 @@ AmsError AmsBackendAce::do_load_filament(int slot_index) {
                 {
                     std::lock_guard<std::mutex> lock(mutex_);
                     end_own_op_locked();
-                    own_load_ = false;
                 }
                 emit_event(EVENT_STATE_CHANGED);
             });
@@ -594,6 +592,7 @@ AmsError AmsBackendAce::do_unload_filament(int /*slot_index*/) {
     {
         std::lock_guard<std::mutex> lock(mutex_);
         system_info_.action = AmsAction::UNLOADING;
+        own_op_ = AmsAction::UNLOADING;
     }
     emit_event(EVENT_STATE_CHANGED);
 
@@ -714,6 +713,8 @@ AmsError AmsBackendAce::do_cancel() {
     {
         std::lock_guard<std::mutex> lock(mutex_);
         system_info_.action = AmsAction::IDLE;
+        // The invalidated ack will never clear it.
+        own_op_ = AmsAction::IDLE;
     }
     emit_event(EVENT_STATE_CHANGED);
 
@@ -1290,6 +1291,7 @@ void AmsBackendAce::end_own_op_locked() {
     if (system_info_.action == AmsAction::LOADING || system_info_.action == AmsAction::UNLOADING) {
         system_info_.action = AmsAction::IDLE;
     }
+    own_op_ = AmsAction::IDLE;
 }
 
 void AmsBackendAce::set_unit_action_locked(int unit, AmsAction action) {
@@ -1302,11 +1304,12 @@ void AmsBackendAce::set_unit_action_locked(int unit, AmsAction action) {
     const auto busy = std::find_if(unit_actions_.begin(), unit_actions_.end(),
                                    [](AmsAction a) { return a != AmsAction::IDLE; });
     const AmsAction resolved = busy == unit_actions_.end() ? AmsAction::IDLE : *busy;
-    // A load sent from here ends with its own ack: the unit reads "busy" or
-    // "ready" while the driver feeds, and both resolve to IDLE.
+    // A load or unload sent from here ends with its own ack: the unit reads
+    // "busy" or "ready" while the driver moves the strand, and both resolve
+    // to IDLE.
     const bool moving =
         system_info_.action == AmsAction::LOADING || system_info_.action == AmsAction::UNLOADING;
-    if (own_load_ && moving && resolved == AmsAction::IDLE) {
+    if (own_op_ != AmsAction::IDLE && moving && resolved == AmsAction::IDLE) {
         return;
     }
     system_info_.action = resolved;
@@ -1434,7 +1437,8 @@ bool AmsBackendAce::apply_target_index_locked(std::optional<int> target_index) {
         // outgoing strand still makes.
         const AmsAction action = system_info_.action;
         const bool moving = action == AmsAction::LOADING || action == AmsAction::UNLOADING;
-        if (action == AmsAction::IDLE || ((driver_action_ || own_load_) && moving)) {
+        if (action == AmsAction::IDLE ||
+            ((driver_action_ || own_op_ != AmsAction::IDLE) && moving)) {
             system_info_.action = retracting ? AmsAction::UNLOADING : AmsAction::LOADING;
             driver_action_ = true;
         }
@@ -1442,8 +1446,8 @@ bool AmsBackendAce::apply_target_index_locked(std::optional<int> target_index) {
         system_info_.pending_target_slot = -1;
         if (driver_action_ && (system_info_.action == AmsAction::LOADING ||
                                system_info_.action == AmsAction::UNLOADING)) {
-            // A load sent from here stays LOADING until its own ack.
-            system_info_.action = own_load_ ? AmsAction::LOADING : AmsAction::IDLE;
+            // A load or unload sent from here keeps its own action until its ack.
+            system_info_.action = own_op_;
         }
         driver_action_ = false;
         swap_hub_cleared_ = false;
