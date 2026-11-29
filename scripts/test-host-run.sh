@@ -111,8 +111,12 @@
 # before it starts, and refuses after an hour over it. The ceiling is four
 # fifths of the host's logical CPUs (57 on a 72-thread host), which leaves the
 # rest for whoever else uses it; at the full count a run starts on a host that
-# is already saturated. HELIX_TEST_MAX_LOAD names another ceiling, or 0 for no
-# wait. A host whose load cannot be read does not hold a run back.
+# is already saturated. A host whose jobpool daemon is running shares its CPUs
+# among the builds itself, so there a full pool reads as a high load, and the
+# default ceiling would hold back whichever run arrived last until the others
+# had drained it: with no ceiling named, such a run does not wait.
+# HELIX_TEST_MAX_LOAD names another ceiling, which holds beside a pool too, or
+# 0 for no wait. A host whose load cannot be read does not hold a run back.
 #
 # The patched submodules are mirrored as they are on disk, patches applied,
 # not pristine: `make reapply-patches` resets them with git, which a mirror
@@ -997,6 +1001,19 @@ default_load_ceiling() { # <cpus>
     echo $(( c > 0 ? c : 1 ))
 }
 
+# Prints the target of the host's jobpool when its daemon is running, nothing
+# when there is none to join. The heredoc runs on the host, so JOBPOOL_BIN
+# expands there.
+host_pool_target() {
+    local out
+    # shellcheck disable=SC2087 # JOBPOOL_BIN is a local setting, expanded on the host.
+    out=$(ssh "${SSH_OPTS[@]}" "$HOST" bash -se 2>/dev/null <<REMOTE
+[ -x "$JOBPOOL_BIN" ] && "$JOBPOOL_BIN" status --json 2>/dev/null | sed -n 's/.*"running":true.*"target":\([0-9]*\).*/\1/p'
+REMOTE
+    ) || return 0
+    if [ -n "$out" ]; then echo "$out"; fi
+}
+
 # Prints "<one-minute load, whole part> <ceiling>" for the test host, or nothing
 # when either cannot be read.
 host_load() {
@@ -1023,7 +1040,14 @@ REMOTE
 # the start and every ten polls so a long wait still shows in the log.
 wait_for_load() {
     [ "$MAX_LOAD" = 0 ] && return 0
-    local reading load ceiling waited=0 polls=0
+    local reading load ceiling waited=0 polls=0 pool_target
+    if [ -z "$MAX_LOAD" ]; then
+        pool_target=$(host_pool_target)
+        if [ -n "$pool_target" ]; then
+            echo "→ jobpool running on $HOST (target $pool_target): it shares the CPUs among the builds, so this run does not wait for the load"
+            return 0
+        fi
+    fi
     while :; do
         reading=$(host_load)
         [ -n "$reading" ] || return 0

@@ -260,6 +260,47 @@ exec "$@"'
     [ "$status" -eq 0 ]
 }
 
+@test "beside a running jobpool a run with no ceiling named does not wait for the load" {
+    fake_jobpool
+    unset HELIX_TEST_MAX_LOAD
+    export HELIX_TEST_LOAD_WAIT_SECS=0
+    export HELIX_TEST_LOADAVG_FILE="$BATS_TEST_TMPDIR/loadavg"
+    mock_command_script nproc 'echo 72'
+    echo "999.00 90.00 80.00 3/900 1234" > "$HELIX_TEST_LOADAVG_FILE"
+    run "$SCRIPT" --commit test "[tag]"
+    [ "$status" -eq 0 ]
+    contains "jobpool running on testhost.invalid (target 30)" "$output"
+    lacks "waiting" "$output"
+    [ -s "$MOCK_DOCKER_LOG" ]
+}
+
+@test "a ceiling named by hand holds beside a running jobpool" {
+    fake_jobpool
+    export HELIX_TEST_MAX_LOAD=72 HELIX_TEST_LOAD_POLL_SECS=1
+    export HELIX_TEST_LOADAVG_FILE="$BATS_TEST_TMPDIR/loadavg"
+    echo "103.20 90.00 80.00 3/900 1234" > "$HELIX_TEST_LOADAVG_FILE"
+    mock_command_script sleep "echo \"12.00 90.00 80.00 3/900 1234\" > \"$HELIX_TEST_LOADAVG_FILE\""
+    run "$SCRIPT" --commit test "[tag]"
+    [ "$status" -eq 0 ]
+    contains "load 103, ceiling 72; waiting" "$output"
+    lacks "does not wait for the load" "$output"
+}
+
+@test "a jobpool whose daemon is not running leaves the load gate in place" {
+    fake_jobpool
+    # With no daemon, status prints nothing and exits 1.
+    sed -i 's/^    status) .*/    status) exit 1 ;;/' "$HELIX_TEST_JOBPOOL"
+    unset HELIX_TEST_MAX_LOAD
+    export HELIX_TEST_LOAD_WAIT_SECS=0
+    export HELIX_TEST_LOADAVG_FILE="$BATS_TEST_TMPDIR/loadavg"
+    mock_command_script nproc 'echo 72'
+    echo "57.10 50.00 40.00 3/900 1234" > "$HELIX_TEST_LOADAVG_FILE"
+    run "$SCRIPT" --commit test "[tag]"
+    [ "$status" -ne 0 ]
+    contains "still over its ceiling of 57" "$output"
+    [ ! -s "$MOCK_DOCKER_LOG" ]
+}
+
 @test "a second run waits for the workdir lock and names the holder" {
     local lock ready out holder runner
     lock="$(lock_file)"
