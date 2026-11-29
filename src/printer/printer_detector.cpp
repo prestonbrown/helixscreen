@@ -149,6 +149,20 @@ struct PrinterDatabase {
             name_index.emplace(
                 helix::text_io::to_lower(helix::json_util::safe_string(printers[i], "name")), i);
         }
+        // Former names resolve to their entry too, so a type saved under one
+        // still finds its picture and presets. Current names were indexed
+        // first and win a collision.
+        for (std::size_t i = 0; i < printers.size(); ++i) {
+            const json* aliases = helix::json_util::find_member(printers[i], "aliases");
+            if (aliases == nullptr || !aliases->is_array()) {
+                continue;
+            }
+            for (const auto& alias : *aliases) {
+                if (alias.is_string()) {
+                    name_index.emplace(helix::text_io::to_lower(alias.get<std::string>()), i);
+                }
+            }
+        }
     }
 
     void reload() {
@@ -1016,6 +1030,11 @@ const json* find_printer_entry(const std::string& printer_name, bool match_id = 
     const auto by_name = g_database.name_index.find(wanted);
     const std::size_t name_hit =
         by_name == g_database.name_index.end() ? printers->size() : by_name->second;
+    if (name_hit < printers->size() && helix::text_io::to_lower(helix::json_util::safe_string(
+                                           (*printers)[name_hit], "name")) != wanted) {
+        spdlog::debug("[PrinterDetector] '{}' is a former name of '{}'", printer_name,
+                      helix::json_util::safe_string((*printers)[name_hit], "name"));
+    }
     if (!match_id) {
         return name_hit < printers->size() ? &(*printers)[name_hit] : nullptr;
     }
