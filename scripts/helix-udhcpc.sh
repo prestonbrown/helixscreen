@@ -6,8 +6,12 @@
 # lease the way BusyBox's default script does, except that a wired link already
 # set up keeps carrying traffic and name lookups:
 #
-#  - the Wi-Fi default route gets metric 0 only when no other interface has a
-#    default route, otherwise a higher metric, so Ethernet stays preferred;
+#  - the Wi-Fi default route gets metric 0 only when no other interface with
+#    carrier has a default route, otherwise a higher metric, so Ethernet stays
+#    preferred. An unplugged cable keeps its route until its lease runs out, so
+#    carrier, not the route, decides; the app sends a renew (SIGUSR1) when
+#    another interface's carrier changes, and the renew re-ranks the route,
+#    adding the new one before removing the old so there is always a default;
 #  - the Wi-Fi nameservers go after the existing ones, and a search line is
 #    added only when no other interface has written resolver lines.
 #
@@ -15,10 +19,12 @@
 # script, so deconfig removes exactly those. POSIX sh (BusyBox ash).
 #
 # udhcpc sets: interface ip subnet broadcast router dns domain search.
-# HELIX_RESOLV_CONF overrides the resolver file (tests).
+# HELIX_RESOLV_CONF and HELIX_SYS_NET override the resolver file and
+# /sys/class/net (tests).
 # shellcheck disable=SC2154 # udhcpc sets ip, dns and the rest in the environment
 
 RESOLV_CONF="${HELIX_RESOLV_CONF:-/etc/resolv.conf}"
+SYS_NET="${HELIX_SYS_NET:-/sys/class/net}"
 WIFI_METRIC=600
 
 [ -n "$1" ] || { echo "helix-udhcpc: run by udhcpc with an event name" >&2; exit 1; }
@@ -33,15 +39,40 @@ drop_our_resolver_lines() {
     rm -f "$tmp"
 }
 
-drop_our_default_routes() {
-    while route del default gw 0.0.0.0 dev "$interface" 2>/dev/null; do :; done
+# Default routes as "gateway metric interface", one per line.
+default_routes() {
+    route -n 2>/dev/null | awk '$1 == "0.0.0.0" && $3 == "0.0.0.0" { print $2, $5, $NF }'
 }
 
-# True when an interface other than ours has a default route.
+# Remove our default routes, except through gateway $1 at metric $2 when given.
+drop_our_default_routes() {
+    default_routes | while read -r gw metric ifc; do
+        [ "$ifc" = "$interface" ] || continue
+        if [ -n "$2" ] && [ "$metric" = "$2" ]; then
+            for keep in $1; do
+                [ "$gw" = "$keep" ] && continue 2
+            done
+        fi
+        route del default gw "$gw" dev "$interface" metric "$metric"
+    done
+}
+
+# True when another interface that has carrier holds a default route.
 other_default_route() {
-    route -n 2>/dev/null | awk -v ifc="$interface" '
-        $1 == "0.0.0.0" && $3 == "0.0.0.0" && $NF != ifc { found = 1 }
-        END { exit found ? 0 : 1 }'
+    for ifc in $(default_routes | awk -v me="$interface" '$3 != me { print $3 }'); do
+        [ "$(cat "$SYS_NET/$ifc/carrier" 2>/dev/null)" = 1 ] && return 0
+    done
+    return 1
+}
+
+# Our default route through each of $router at metric $1, added before the old
+# ones go so the host is never left without a default route.
+set_default_routes() {
+    for gw in $router; do
+        default_routes | grep -q -F -x "$gw $1 $interface" ||
+            route add default gw "$gw" dev "$interface" metric "$1"
+    done
+    drop_our_default_routes "$router" "$1"
 }
 
 case "$1" in
@@ -62,12 +93,9 @@ case "$1" in
             ${subnet:+netmask "$subnet"}
 
         if [ -n "$router" ]; then
-            drop_our_default_routes
             metric=0
             other_default_route && metric=$WIFI_METRIC
-            for gw in $router; do
-                route add default gw "$gw" dev "$interface" metric "$metric"
-            done
+            set_default_routes "$metric"
         fi
 
         drop_our_resolver_lines

@@ -43,6 +43,8 @@ class DhcpClientKeeper {
         /// Ends a client an earlier run of the app started for the interface,
         /// if one is still running.
         std::function<void(const std::string& iface)> stop_orphan;
+        /// Asks our client @p pid to renew its lease, which reruns its script.
+        std::function<void(pid_t pid)> renew;
     };
 
     enum class Outcome {
@@ -77,6 +79,12 @@ class DhcpClientKeeper {
     /// started there.
     void release(const std::string& iface);
 
+    /// The carrier of every interface but ours, as other_carriers() reads it.
+    /// When it changed since the last call while our client runs, the client
+    /// renews, so its script ranks the Wi-Fi default route against links that
+    /// came up or went down. True when it asked for a renew.
+    bool on_other_carriers(const std::string& carriers);
+
     /// The pid of the client we started and still own, or -1.
     pid_t client_pid() const;
 
@@ -92,6 +100,7 @@ class DhcpClientKeeper {
     const std::chrono::milliseconds start_grace_;
     mutable std::mutex mutex_;
     pid_t pid_ = -1;
+    std::optional<std::string> carriers_;
     bool decided_ = false;
     std::optional<Clock::time_point> joined_at_;
 };
@@ -111,6 +120,10 @@ bool argv_serves_iface(const std::vector<std::string>& argv, const std::string& 
 /// names come from `<sys_root>/class/net`.
 bool dhcp_client_serves(const std::string& proc_root, const std::string& sys_root,
                         const std::string& iface);
+
+/// `eth0=1 usb0=0`: the carrier of each interface in `<sys_root>/class/net` other
+/// than @p own_iface and `lo`, sorted by name; an unreadable carrier reads 0.
+std::string other_carriers(const std::string& sys_root, const std::string& own_iface);
 
 /// Where the client the keeper starts for @p iface records its pid.
 std::string dhcp_client_pidfile(const std::string& iface);

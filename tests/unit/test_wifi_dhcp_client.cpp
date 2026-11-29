@@ -26,6 +26,7 @@ struct FakeSystem {
     std::vector<std::string> started;
     std::vector<pid_t> stopped;
     std::vector<std::string> orphans_stopped;
+    std::vector<pid_t> renewed;
     std::vector<pid_t> exited_pids;
 
     DhcpClientKeeper::Probes probes() {
@@ -43,6 +44,7 @@ struct FakeSystem {
         };
         p.stop = [this](pid_t pid) { stopped.push_back(pid); };
         p.stop_orphan = [this](const std::string& iface) { orphans_stopped.push_back(iface); };
+        p.renew = [this](pid_t pid) { renewed.push_back(pid); };
         return p;
     }
 };
@@ -132,6 +134,45 @@ TEST_CASE("DHCP keeper leaves the join alone when something else owns DHCP", "[w
     }
 
     CHECK(sys.started.empty());
+}
+
+TEST_CASE("DHCP keeper renews its client when another link's carrier changes", "[wifi_dhcp]") {
+    FakeSystem sys;
+    DhcpClientKeeper keeper(true, sys.probes(), milliseconds(0));
+
+    CHECK_FALSE(keeper.on_other_carriers("eth0=1")); // no client of ours yet
+    REQUIRE(keeper.on_joined("wlan0", false, kT0) == Outcome::Started);
+
+    CHECK_FALSE(keeper.on_other_carriers("eth0=1")); // the baseline
+    CHECK_FALSE(keeper.on_other_carriers("eth0=1"));
+    CHECK(keeper.on_other_carriers("eth0=0"));
+    CHECK(sys.renewed == std::vector<pid_t>{4242});
+    CHECK(keeper.on_other_carriers("eth0=1"));
+    CHECK(sys.renewed.size() == 2);
+
+    keeper.release("wlan0");
+    CHECK_FALSE(keeper.on_other_carriers("eth0=0"));
+    CHECK(sys.renewed.size() == 2);
+}
+
+TEST_CASE("other_carriers reads every other interface's carrier", "[wifi_dhcp]") {
+    namespace fs = std::filesystem;
+    const fs::path root = fs::temp_directory_path() /
+                          ("helix_dhcp_carrier_" + std::to_string(static_cast<long>(::getpid())));
+    fs::remove_all(root);
+    auto add = [&](const std::string& name, const char* carrier) {
+        fs::create_directories(root / "class/net" / name);
+        if (carrier)
+            std::ofstream(root / "class/net" / name / "carrier") << carrier << "\n";
+    };
+    add("wlan0", "1");
+    add("lo", "1");
+    add("usb0", nullptr); // down: the kernel refuses to read carrier
+    add("eth0", "0");
+    CHECK(helix::wifi::detail::other_carriers(root.string(), "wlan0") == "eth0=0 usb0=0");
+    add("eth0", "1");
+    CHECK(helix::wifi::detail::other_carriers(root.string(), "wlan0") == "eth0=1 usb0=0");
+    fs::remove_all(root);
 }
 
 TEST_CASE("DHCP keeper start failure is reported and owns nothing", "[wifi_dhcp]") {

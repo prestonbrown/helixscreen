@@ -111,6 +111,31 @@ void DhcpClientKeeper::release(const std::string& iface) {
     }
 }
 
+bool DhcpClientKeeper::on_other_carriers(const std::string& carriers) {
+    pid_t pid = -1;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        reap_locked();
+        if (pid_ <= 0) {
+            carriers_.reset();
+            return false;
+        }
+        const bool changed = carriers_ && *carriers_ != carriers;
+        carriers_ = carriers;
+        if (!changed) {
+            return false;
+        }
+        pid = pid_;
+    }
+    spdlog::info("[DhcpClient] Another link's carrier changed ({}); renewing so the Wi-Fi "
+                 "route is ranked again",
+                 carriers);
+    if (probes_.renew) {
+        probes_.renew(pid);
+    }
+    return true;
+}
+
 pid_t DhcpClientKeeper::client_pid() const {
     std::lock_guard<std::mutex> lock(mutex_);
     return pid_;
@@ -262,6 +287,25 @@ bool dhcp_client_serves(const std::string& proc_root, const std::string& sys_roo
     return false;
 }
 
+std::string other_carriers(const std::string& sys_root, const std::string& own_iface) {
+    std::vector<std::string> names = list_ifaces(sys_root);
+    std::sort(names.begin(), names.end());
+    std::string out;
+    for (const auto& name : names) {
+        if (name == own_iface || name == "lo") {
+            continue;
+        }
+        std::ifstream in(sys_root + "/class/net/" + name + "/carrier");
+        std::string value;
+        const bool up = in.is_open() && std::getline(in, value) && value == "1";
+        if (!out.empty()) {
+            out += ' ';
+        }
+        out += name + (up ? "=1" : "=0");
+    }
+    return out;
+}
+
 std::string dhcp_client_pidfile(const std::string& iface) {
     return "/tmp/helix-udhcpc." + iface + ".pid";
 }
@@ -366,6 +410,7 @@ DhcpClientKeeper::Probes system_dhcp_probes() {
             ::kill(pid, SIGKILL);
         }
     };
+    probes.renew = [](pid_t pid) { ::kill(pid, SIGUSR1); };
     probes.stop = [](pid_t pid) {
         const auto result = helix::terminate_and_reap(pid, std::chrono::steady_clock::now(),
                                                       std::chrono::milliseconds(3000),

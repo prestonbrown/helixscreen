@@ -36,6 +36,7 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <mutex>
 #include <optional>
 #include <sys/stat.h>
@@ -631,6 +632,7 @@ TEST_CASE("wpa a join with no address starts a DHCP client; a disconnect stops i
     std::mutex m;
     std::vector<std::string> started;
     std::vector<pid_t> stopped;
+    std::vector<pid_t> renewed;
     helix::wifi::DhcpClientKeeper::Probes probes;
     probes.client_serves = [](const std::string&) { return false; };
     probes.start = [&](const std::string& iface) {
@@ -643,6 +645,13 @@ TEST_CASE("wpa a join with no address starts a DHCP client; a disconnect stops i
         std::lock_guard<std::mutex> lock(m);
         stopped.push_back(pid);
     };
+    probes.renew = [&](pid_t pid) {
+        std::lock_guard<std::mutex> lock(m);
+        renewed.push_back(pid);
+    };
+    const std::string eth_carrier = fx.dir + "/sys/class/net/eth0/carrier";
+    std::filesystem::create_directories(fx.dir + "/sys/class/net/eth0");
+    std::ofstream(eth_carrier) << "1\n";
     backend.set_dhcp_keeper_for_test(std::make_unique<helix::wifi::DhcpClientKeeper>(
         true, std::move(probes), std::chrono::milliseconds(0)));
     REQUIRE(backend.start().success());
@@ -667,6 +676,20 @@ TEST_CASE("wpa a join with no address starts a DHCP client; a disconnect stops i
         CHECK_FALSE(backend.get_status().connected);
         std::lock_guard<std::mutex> lock(m);
         CHECK(stopped.empty());
+    }
+
+    SECTION("pulling the Ethernet cable makes the client renew") {
+        // The watch's first reading is the baseline: give it time to take it.
+        std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        std::ofstream(eth_carrier) << "0\n";
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(4);
+        bool renewed_once = false;
+        while (!renewed_once && std::chrono::steady_clock::now() < deadline) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            std::lock_guard<std::mutex> lock(m);
+            renewed_once = renewed == std::vector<pid_t>{777};
+        }
+        CHECK(renewed_once);
     }
 
     SECTION("the user's disconnect stops the client we started") {

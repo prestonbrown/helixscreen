@@ -2234,6 +2234,29 @@ void WifiBackendWpaSupplicant::check_dhcp_after_join() {
                                250,
                            [this](hv::TimerID) { check_dhcp_after_join(); });
     }
+    if (dhcp_->client_pid() > 0) {
+        watch_other_carriers();
+    }
+}
+
+void WifiBackendWpaSupplicant::watch_other_carriers() {
+    if (carrier_timer_ != kNoTimer || !event_loop_active() || !loop()) {
+        return;
+    }
+    const auto own_iface = [this]() {
+        const auto iface = resolved_interface();
+        return iface ? iface->netdev : std::string();
+    };
+    // The first reading is the baseline a later change is measured against.
+    dhcp_->on_other_carriers(helix::wifi::detail::other_carriers(wpa_sys_root(), own_iface()));
+    carrier_timer_ = loop()->setInterval(kCarrierPollMs, [this, own_iface](hv::TimerID) {
+        if (dhcp_->client_pid() <= 0) {
+            loop()->killTimer(carrier_timer_);
+            carrier_timer_ = kNoTimer;
+            return;
+        }
+        dhcp_->on_other_carriers(helix::wifi::detail::other_carriers(wpa_sys_root(), own_iface()));
+    });
 }
 
 WifiBackend::ConnectionStatus WifiBackendWpaSupplicant::get_status() {

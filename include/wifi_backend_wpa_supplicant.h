@@ -566,6 +566,13 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
     std::atomic<bool> link_joined_{false};
     /// Loop thread: after a CONNECTED event, asks the keeper once the grace is over.
     void check_dhcp_after_join();
+    /// Loop thread: while our DHCP client runs, reads the other interfaces'
+    /// carrier every kCarrierPollMs (a few sysfs reads) and hands it to the
+    /// keeper, which has the client renew when one changed. An unplugged cable
+    /// raises no event the client itself would see.
+    void watch_other_carriers();
+    static constexpr int kCarrierPollMs = 1000;
+    hv::TimerID carrier_timer_{kNoTimer}; ///< loop-thread only
     /// The user ended the join: forget the link and stop our DHCP client.
     void end_join_by_user();
 

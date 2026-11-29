@@ -4,9 +4,10 @@
 # scripts/helix-udhcpc.sh, the event script of the DHCP client the app starts on
 # a Wi-Fi join. It runs here with ifconfig and route replaced by fakes on PATH:
 # route keeps a small default-route table in a file and prints it the way
-# `route -n` does, and the resolver file is a temp file. The cases: a wired
-# default route present or absent at bound, the resolver lines it adds beside
-# another interface's, and deconfig removing exactly what bound added.
+# `route -n` does, logging each add and del in order; the resolver file and
+# /sys/class/net are temp files. The cases: a wired default route present or
+# absent, with or without carrier, at bound and at a renew; the resolver lines
+# it adds beside another interface's; deconfig removing exactly what bound added.
 
 setup() {
     load helpers
@@ -19,6 +20,10 @@ setup() {
     export ROUTES IFCONFIG_LOG
 
     export HELIX_RESOLV_CONF="$BATS_TEST_TMPDIR/resolv.conf"
+    export HELIX_SYS_NET="$BATS_TEST_TMPDIR/sys-net"
+    ROUTE_LOG="$BATS_TEST_TMPDIR/route.log"
+    : > "$ROUTE_LOG"
+    export ROUTE_LOG
 
     mock_command_script "ifconfig" 'echo "$*" >> "$IFCONFIG_LOG"'
     # route add default gw G dev I metric M | route del default gw 0.0.0.0 dev I | route -n
@@ -32,14 +37,21 @@ case "$1" in
         done < "$ROUTES"
         ;;
     add)
+        echo "add $4 $6 $8" >> "$ROUTE_LOG"
         echo "$4 $6 $8" >> "$ROUTES"
         ;;
     del)
-        line=$(grep -n " $6 " "$ROUTES" | head -n 1 | cut -d: -f1)
+        echo "del $4 $6 $8" >> "$ROUTE_LOG"
+        line=$(grep -n -F -x "$4 $6 $8" "$ROUTES" | head -n 1 | cut -d: -f1)
         [ -n "$line" ] || exit 1
         sed -i "${line}d" "$ROUTES"
         ;;
 esac'
+}
+
+carrier() { # carrier <interface> <0|1>
+    mkdir -p "$HELIX_SYS_NET/$1"
+    echo "$2" > "$HELIX_SYS_NET/$1/carrier"
 }
 
 bound() {
@@ -60,6 +72,7 @@ nameserver 1.1.1.1 # wlan0" ]
 
 @test "with Ethernet's default route present, Wi-Fi's goes behind it and adds no search line" {
     echo "10.0.0.1 eth0 0" > "$ROUTES"
+    carrier eth0 1
     printf 'search office.lan # eth0\nnameserver 10.0.0.1 # eth0\n' > "$HELIX_RESOLV_CONF"
 
     run bound
@@ -84,6 +97,7 @@ nameserver 1.1.1.1 # wlan0" ]
 
 @test "renew replaces its own lines and route rather than adding more" {
     echo "10.0.0.1 eth0 0" > "$ROUTES"
+    carrier eth0 1
     bound
     interface=wlan0 ip=192.168.50.20 subnet=255.255.255.0 router=192.168.50.1 \
         dns="192.168.50.1" sh "$SCRIPT" renew
@@ -94,6 +108,7 @@ nameserver 1.1.1.1 # wlan0" ]
 
 @test "deconfig removes exactly what bound added" {
     echo "10.0.0.1 eth0 0" > "$ROUTES"
+    carrier eth0 1
     printf 'search office.lan # eth0\nnameserver 10.0.0.1 # eth0\n' > "$HELIX_RESOLV_CONF"
     cp "$HELIX_RESOLV_CONF" "$BATS_TEST_TMPDIR/before"
     bound
@@ -114,4 +129,36 @@ nameserver 1.1.1.1 # wlan0" ]
     bound
     [ -L "$HELIX_RESOLV_CONF" ]
     grep -q "nameserver 1.1.1.1 # wlan0" "$target"
+}
+
+@test "an unplugged cable's leftover default route does not push Wi-Fi back" {
+    echo "10.0.0.1 eth0 0" > "$ROUTES"
+    carrier eth0 0
+    run bound
+    [ "$status" -eq 0 ]
+    [ "$(cat "$ROUTES")" = "10.0.0.1 eth0 0
+192.168.50.1 wlan0 0" ]
+}
+
+@test "a renew after the cable is pulled re-ranks Wi-Fi, adding the new route first" {
+    echo "10.0.0.1 eth0 0" > "$ROUTES"
+    carrier eth0 1
+    bound
+    [ "$(grep wlan0 "$ROUTES")" = "192.168.50.1 wlan0 600" ]
+
+    carrier eth0 0
+    : > "$ROUTE_LOG"
+    interface=wlan0 ip=192.168.50.20 subnet=255.255.255.0 router=192.168.50.1 \
+        dns="192.168.50.1" sh "$SCRIPT" renew
+    [ "$(grep wlan0 "$ROUTES")" = "192.168.50.1 wlan0 0" ]
+    [ "$(cat "$ROUTE_LOG")" = "add 192.168.50.1 wlan0 0
+del 192.168.50.1 wlan0 600" ]
+
+    carrier eth0 1
+    : > "$ROUTE_LOG"
+    interface=wlan0 ip=192.168.50.20 subnet=255.255.255.0 router=192.168.50.1 \
+        dns="192.168.50.1" sh "$SCRIPT" renew
+    [ "$(grep wlan0 "$ROUTES")" = "192.168.50.1 wlan0 600" ]
+    [ "$(cat "$ROUTE_LOG")" = "add 192.168.50.1 wlan0 600
+del 192.168.50.1 wlan0 0" ]
 }
