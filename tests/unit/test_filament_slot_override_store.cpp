@@ -11,7 +11,6 @@
 #include "lane_source_store.h"
 #include "lane_translation.h"
 #include "moonraker_api_mock.h"
-#include "moonraker_client_mock.h"
 #include "moonraker_spoolman_api.h"
 #include "spoolman_types.h"
 

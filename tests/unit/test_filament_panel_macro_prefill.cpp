@@ -39,7 +39,6 @@
 #include "macro_param_cache.h"
 #include "macro_param_modal.h"
 #include "moonraker_api.h"
-#include "moonraker_client_mock.h"
 #include "post_op_cooldown_manager.h"
 #include "preset_materials.h"
 #include "printer_discovery.h"
