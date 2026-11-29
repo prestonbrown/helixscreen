@@ -152,10 +152,16 @@ each pinned refusal marked † into a warning.
 | Verdict | Pinned | Not pinned |
 |---|---|---|
 | **verified** | Uses the manifest's hashes and says "Release signature verified". A hash from the plain-HTTP mirror is then authenticated, not integrity-only | (cannot happen) |
-| **refused**: a signature is present and does not verify (bad, wrong key, wrong channel, legacy, malformed); a manifest or signature larger than 4 MiB (the shell refuses the manifest before writing it); a manifest that cannot be written to `TMP_DIR`; or any other failure of a verifier that passed its preflight (a crash included: the attacker chose that input) | Stops with an error before downloading anything, and tries no other channel, mirror or GitHub. A refusal is final, as in the app | (cannot happen) |
-| **missing**: `manifest.json.minisig` could not be fetched: anything but HTTP 200 (an error page is never read as a signature), or a failed request | Stops † | Warns and goes on |
+| **refused**: a signature is present and does not verify (bad, wrong key, wrong channel, legacy, malformed); a minisign-shaped signature over 1 KiB; a manifest larger than 4 MiB (the shell refuses the manifest before writing it); a manifest that cannot be written to `TMP_DIR`; or any other failure of a verifier that passed its preflight (a crash included: the attacker chose that input) | Stops with an error before downloading anything, and tries no other channel, mirror or GitHub. A refusal is final, as in the app | (cannot happen) |
+| **missing**: `manifest.json.minisig` could not be fetched (anything but HTTP 200, a failed request, a full disk), or what came back is not minisign-shaped (an error page a `wget` stand-in saves for a 404 and exits 0 with, as the K2's python shim does) | Stops † | Warns and goes on |
 | **no-verifier**: no helix-verify matching the pin in the install, on R2 or on the mirror (a mismatch is deleted unrun), or no hash tool to check one | Stops † | (cannot happen) |
 | **unverifiable**: the verifier matches its pin but fails its preflight, `helix-verify version-compare 1.0.0 1.0.0` on input of our own (a `noexec` `TMP_DIR`, a loader failure; the log names the binary, the exit code and its first line of output) | Warns and goes on; a plain-HTTP hash stays integrity-only | Warns: no pin for this platform |
+
+The order is fixed so that nothing the server sends can turn a refusal into a warning: the
+pin, then the verifier, then its preflight, and only then the signature and the manifest are
+written to `TMP_DIR`. A signature big enough to fill a tmpfs can only make its own fetch fail
+(missing), never the preflight. A verifier body that is an error page fails its pin and is
+deleted unrun.
 
 A manifest body is judged only when it carries a release version: an error page `fetch_url`
 hands back for a 403 or 5xx is no manifest, so the next transport (the plain-HTTP mirror) or
@@ -387,6 +393,10 @@ A client that requires a signature cannot update from a channel that serves none
    Every channel must be signed (step 1) before such a release is tagged, and the plain-HTTP
    mirror (`server/dl-worker`) must serve `manifest.json.minisig` and `verify/` first, or every
    HTTP-only printer refuses its update.
+
+   Release note for that release: on an installer that pins `helix-verify` (every release
+   bundle), `HELIX_ALLOW_UNVERIFIED_HTTP=1` no longer overrides anything; use
+   `HELIX_ALLOW_UNSIGNED=1` to install without the signature check.
 
 ## Testing
 

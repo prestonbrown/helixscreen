@@ -15,8 +15,10 @@ _HELIX_SIGNATURE_SOURCED=1
 #   verified      helix-verify accepted its signature, so its hashes are authentic on any
 #                 transport, plain HTTP included
 #   refused       a signature is present and does not verify (bad, wrong key, wrong channel,
-#                 legacy, malformed, oversized); the install stops, no other channel tried
-#   missing       the channel serves no manifest.json.minisig (anything but HTTP 200)
+#                 legacy, malformed, a signature over 1 KiB, a manifest over 4 MiB); the
+#                 install stops, no other channel tried
+#   missing       no manifest.json.minisig could be fetched (anything but HTTP 200, a failed
+#                 request), or the body is not minisign-shaped (a saved error page)
 #   no-verifier   no helix-verify matching the pin could be found or downloaded, or nothing
 #                 here can hash one to check it
 #   unverifiable  nothing could judge the signature: this platform has no pin (a bundle made
@@ -92,6 +94,37 @@ _fetch_file_ok() {
     }
 }
 
+# A minisign signature is four short lines; anything past this is not one.
+_HELIX_MINISIG_MAX_BYTES=1024
+
+# Fetch channel @1's manifest.json.minisig over transport @2 into @3, and set the verdict when
+# there is none to judge. Returns 0 with a minisign-shaped file of at most 1 KiB in @3.
+#  - Not fetched (not HTTP 200, a failed request, a full disk): missing.
+#  - Not minisign-shaped: missing. That covers an error page a wget stand-in saves for a 404
+#    and still exits 0 with (the python shim on K2 firmware).
+#  - Minisign-shaped but over 1 KiB: refused, because the server chose that.
+# Args: channel, transport, dest
+_fetch_minisig() {
+    local ch=$1 transport=$2 sf=$3 base size
+    base="$HTTP_BASE_URL"
+    [ "$transport" = "https" ] && base="$R2_BASE_URL"
+    if ! _fetch_file_ok "${base}/${ch}/manifest.json.minisig" "$sf" "$transport" || [ ! -s "$sf" ] ||
+        [ "$(head -c 19 "$sf" 2>/dev/null)" != "untrusted comment: " ]; then
+        rm -f "$sf"
+        _R2_MANIFEST_SIGNATURE="missing"
+        _R2_MANIFEST_SIGNATURE_REASON="could not fetch the ${ch} channel's manifest.json.minisig (not served, or the request failed)"
+        return 1
+    fi
+    size=$(wc -c < "$sf" | tr -d ' ')
+    if [ "${size:-0}" -gt "$_HELIX_MINISIG_MAX_BYTES" ]; then
+        rm -f "$sf"
+        _R2_MANIFEST_SIGNATURE="refused"
+        _R2_MANIFEST_SIGNATURE_REASON="the ${ch} channel's manifest.json.minisig is ${size} bytes, larger than any signature"
+        return 1
+    fi
+    return 0
+}
+
 # Find a helix-verify whose SHA-256 matches @2 and stage it in TMP_DIR: the existing
 # install's own copy first, then a download from R2 over HTTPS, then from the plain-HTTP
 # mirror. The download path is content-addressed (verify/<platform>/<sha256>/helix-verify),
@@ -151,51 +184,48 @@ _helix_verify_fetch() {
 # _R2_MANIFEST plus one newline.
 # Args: channel, transport
 _check_manifest_signature() {
-    local ch=$1 transport=$2 base plat pin verifier rc out
+    local ch=$1 transport=$2 plat pin verifier rc out
     local mf="${TMP_DIR}/manifest-${ch}.json" sf="${TMP_DIR}/manifest-${ch}.json.minisig"
     _R2_MANIFEST_SIGNATURE=""
     _R2_MANIFEST_SIGNATURE_REASON=""
     mkdir -p "$TMP_DIR" 2>/dev/null || true
 
-    base="$HTTP_BASE_URL"
-    [ "$transport" = "https" ] && base="$R2_BASE_URL"
-    if ! _fetch_file_ok "${base}/${ch}/manifest.json.minisig" "$sf" "$transport" || [ ! -s "$sf" ]; then
-        rm -f "$sf"
-        _R2_MANIFEST_SIGNATURE="missing"
-        _R2_MANIFEST_SIGNATURE_REASON="could not fetch the ${ch} channel's manifest.json.minisig (not served, or the request failed)"
-        return 0
-    fi
-
     plat=$(_helix_verify_platform)
     pin=$(_helix_verify_pin "$plat")
     if [ -z "$pin" ]; then
+        # Nothing here can judge a signature; only say whether the channel serves one.
+        if _fetch_minisig "$ch" "$transport" "$sf"; then
+            _R2_MANIFEST_SIGNATURE="unverifiable"
+            _R2_MANIFEST_SIGNATURE_REASON="this installer pins no signature verifier for '${plat}'"
+        fi
         rm -f "$sf"
-        _R2_MANIFEST_SIGNATURE="unverifiable"
-        _R2_MANIFEST_SIGNATURE_REASON="this installer pins no signature verifier for '${plat}'"
         return 0
     fi
     if [ -z "$(_sha256_file /dev/null)" ]; then
-        rm -f "$sf"
         _R2_MANIFEST_SIGNATURE="no-verifier"
         _R2_MANIFEST_SIGNATURE_REASON="no sha256sum, openssl or python to check the verifier's pin"
         return 0
     fi
     if ! verifier=$(_helix_verify_fetch "$plat" "$pin"); then
-        rm -f "$sf"
         _R2_MANIFEST_SIGNATURE="no-verifier"
         _R2_MANIFEST_SIGNATURE_REASON="no helix-verify matching this installer's pin could be found"
         return 0
     fi
-    # Does it run at all, on input that is ours? Only a failure here is "cannot run".
+    # Does it run at all, on input that is ours? Only a failure here is "cannot run". It runs
+    # before anything the server sent is written, so no download can make it fail.
     rc=0
     out=$("$verifier" version-compare 1.0.0 1.0.0 2>&1) || rc=$?
     if [ "$rc" != 0 ] || [ "$out" != 0 ]; then
-        rm -f "$sf"
         _R2_MANIFEST_SIGNATURE="unverifiable"
         _R2_MANIFEST_SIGNATURE_REASON="helix-verify at ${verifier} could not run (exit ${rc}${out:+: $(printf '%s' "$out" | head -n 1)})"
         return 0
     fi
     _HELIX_VERIFY_BIN="$verifier"
+
+    if ! _fetch_minisig "$ch" "$transport" "$sf"; then
+        rm -f "$sf"
+        return 0
+    fi
 
     # From here every failure is the input's doing, so each one refuses.
     if [ "${#_R2_MANIFEST}" -gt "$_HELIX_VERIFY_MAX_BYTES" ]; then

@@ -173,6 +173,8 @@ serve_file() {
     log_error() { echo "ERROR: $1" >&2; }
     fetch_url() { serve "$1"; }
     type download_file | grep -q _DOWNLOAD_HTTP_CODE
+    # The verifier is found first; the install's own copy needs no download.
+    cp "$SERVER/helix-verify" "$INSTALL_DIR/bin/helix-verify"
     mkdir -p "$BATS_TEST_TMPDIR/bin"
     cat > "$BATS_TEST_TMPDIR/bin/curl" <<'SH'
 #!/bin/sh
@@ -492,4 +494,91 @@ use_real_verifier() {
     run download_release v1.0.0 pi
     [ "$status" -eq 0 ]
     contains "Release signature verified" "$output"
+}
+
+@test "a minisign-shaped signature over 1 KiB is refused" {
+    { printf 'untrusted comment: x\nRW==\ntrusted comment: '; head -c 2000 /dev/zero | tr '\0' a; printf '\nRW==\n'; } \
+        > "$SERVER/manifest.json.minisig"
+    run _fetch_channel_manifest stable
+    [ "$status" -eq 1 ]
+    contains "REFUSED: the stable channel's manifest.json.minisig is" "$output"
+    contains "larger than any signature" "$output"
+    [ ! -f "$RAN" ]
+}
+
+@test "the verifier's preflight runs before any signature is fetched" {
+    STUB_PREFLIGHT_RC=126
+    run _fetch_channel_manifest stable
+    [ "$status" -eq 0 ]
+    contains "could not run (exit 126)" "$output"
+    run grep "manifest.json.minisig" "$CALLS"
+    [ "$status" -ne 0 ]
+}
+
+# --- a wget that saves the error page for a 404 and exits 0, as the K2's python stand-in does ---
+
+use_k2_wget() {
+    unset _HELIX_RELEASE_SOURCED
+    source "$RELEASE_SH"
+    log_info() { echo "INFO: $1" >&2; }
+    log_warn() { echo "WARN: $1" >&2; }
+    log_error() { echo "ERROR: $1" >&2; }
+    check_https_capability() { return 1; }
+    _REAL_CURL=no
+    export WGET_OK="$1" SERVER CALLS
+    mkdir -p "$BATS_TEST_TMPDIR/k2bin"
+    cat > "$BATS_TEST_TMPDIR/k2bin/wget" <<'SH'
+#!/bin/sh
+out=-
+url=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -O) out=$2; shift ;;
+        -qO-) out=- ;;
+        -U | --timeout) shift ;;
+        -*) ;;
+        *) url=$1 ;;
+    esac
+    shift
+done
+echo "WGET $url" >> "$CALLS"
+body='{"error":"Not found"}'
+case " $WGET_OK " in
+    *" ${url##*/} "*) body=$(cat "$SERVER/${url##*/}") ;;
+esac
+if [ "$out" = - ]; then printf '%s\n' "$body"; else printf '%s\n' "$body" > "$out"; fi
+exit 0
+SH
+    chmod 755 "$BATS_TEST_TMPDIR/k2bin/wget"
+    PATH="$BATS_TEST_TMPDIR/k2bin:$PATH"
+}
+
+@test "K2 wget: a 404 body for the signature reads as missing, never as a tampered signature" {
+    use_k2_wget "manifest.json"
+    cp "$SERVER/helix-verify" "$INSTALL_DIR/bin/helix-verify"
+    run _fetch_channel_manifest stable
+    [ "$status" -eq 1 ]
+    contains "Cannot verify the release: could not fetch the stable channel's manifest.json.minisig" "$output"
+    lacks "REFUSED" "$output"
+    [ ! -f "$RAN" ]
+}
+
+@test "K2 wget: a 404 body for the verifier fails its pin and is never run" {
+    use_k2_wget "manifest.json manifest.json.minisig"
+    run _fetch_channel_manifest stable
+    [ "$status" -eq 1 ]
+    contains "Discarded a downloaded helix-verify that does not match its pin" "$output"
+    contains "no helix-verify matching this installer's pin could be found" "$output"
+    [ ! -f "$RAN" ]
+}
+
+@test "K2 wget: a 404 body for the manifest is no manifest at all" {
+    use_k2_wget "manifest.json.minisig"
+    run _fetch_channel_manifest stable
+    [ "$status" -eq 1 ]
+    lacks "Release signature" "$output"
+    # Nothing was judged: no signature or verifier was even asked for.
+    grep -q "WGET http://dl.test/stable/manifest.json$" "$CALLS"
+    run grep -E "minisig|helix-verify" "$CALLS"
+    [ "$status" -ne 0 ]
 }
