@@ -134,6 +134,13 @@ class AmsBackendAce : public AmsSubscriptionBackend, public helix::IDryer {
 
     AmsError recover() override;
     AmsError reset() override;
+    /// ACE_RESET and ACE_RECOVER belong to the community drivers; native
+    /// GoKlipper (`filament_hub`) has neither, so reset() and recover() refuse
+    /// there.
+    [[nodiscard]] bool reset_available() const override;
+    [[nodiscard]] bool recover_available() const override {
+        return reset_available();
+    }
 
   protected:
     AmsError do_cancel() override;
@@ -573,6 +580,10 @@ class AmsBackendAce : public AmsSubscriptionBackend, public helix::IDryer {
     // Set once the driver publishes per-unit `ace_instance_N` objects (the
     // ACEPRO driver), whose commands name a unit or a tool. Guarded by mutex_.
     bool instance_objects_ = false;
+
+    // Discovery listed native GoKlipper's `filament_hub`, which registers no
+    // ACE_RESET or ACE_RECOVER. Guarded by mutex_.
+    bool native_hub_ = false;
 
     // Info tracking
     std::atomic<bool> info_fetched_{false};

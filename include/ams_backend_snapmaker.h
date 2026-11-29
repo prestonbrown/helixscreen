@@ -383,6 +383,13 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
     // Recovery (not supported)
     AmsError recover() override;
     AmsError reset() override;
+    /// reset() and recover() always refuse here.
+    [[nodiscard]] bool reset_available() const override {
+        return false;
+    }
+    [[nodiscard]] bool recover_available() const override {
+        return false;
+    }
 
   protected:
     AmsError do_cancel() override;

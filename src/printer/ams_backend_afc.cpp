@@ -4749,8 +4749,7 @@ AmsError AmsBackendAfc::do_unload_filament(int slot_index) {
         // Resolve the requested lane so AFC unloads THAT lane, picking up its
         // tool first if it isn't the one on the shuttle (#999). slot_index < 0
         // (the default) means "unload whatever is loaded" and leaves lane_name
-        // empty; an out-of-range index resolves to "" too, falling back to the
-        // active-lane unload.
+        // empty. An index no slot has is refused before this hook runs.
         lane_name = slots_.name_of(slot_index);
     }
 
@@ -5821,7 +5820,9 @@ bool AmsBackendAfc::tool_registered_locked(int tool_number) const {
         return false;
     }
     if (afc_tool_cmds_.empty()) {
-        return true;
+        // AFC registers a T<n> for every tool in every lane's map, and the
+        // default map gives the lanes T0 up to one less than the lane count.
+        return tool_number < slots_.slot_count() || lane_carrying_tool_locked(tool_number) >= 0;
     }
     // HEAD_LABEL_OK: matches a lane's own T<n> macro against AFC's registered commands
     const std::string cmd = "T" + std::to_string(tool_number);

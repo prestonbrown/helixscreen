@@ -18,6 +18,7 @@
 #include "ams_backend_cfs.h"
 #include "ams_backend_happy_hare.h"
 #include "ams_backend_indx.h"
+#include "ams_backend_lane_status.h"
 #include "ams_backend_mock.h"
 #include "ams_backend_multiace.h"
 #include "ams_backend_openams.h"
@@ -103,6 +104,8 @@ TEST_CASE("Real kTraits keep the answers the UI branches on", "[ams][traits]") {
     // Reset is offered only where it clears something the backend keeps.
     CHECK_FALSE(AmsBackendSnapmaker::kTraits.supports_reset);
     CHECK_FALSE(AmsBackendToolChanger::kTraits.supports_reset);
+    CHECK_FALSE(AmsBackendQidi::kTraits.supports_reset);
+    CHECK_FALSE(AmsBackendLaneStatus::kTraits.supports_reset);
     // Only a backend silent until its firmware starts holds the UI's action.
     CHECK(AmsBackendHappyHare::kTraits.holds_optimistic_action);
     CHECK_FALSE(AmsBackendAfc::kTraits.holds_optimistic_action);
@@ -446,4 +449,29 @@ TEST_CASE("every backend's constant traits number tools from 1", "[ams][traits][
         CHECK(row.traits.tool_number_style == ToolNumberStyle::Physical);
     }
     CHECK(AmsBackendMultiAce(nullptr, nullptr).tool_number_style() == ToolNumberStyle::Physical);
+}
+
+TEST_CASE("reset and recover are unavailable where they always refuse",
+          "[ams][traits][reset_availability]") {
+    AmsBackendQidi qidi(nullptr, nullptr);
+    AmsBackendSnapmaker snapmaker(nullptr, nullptr);
+    AmsBackendMultiAce multi_ace(nullptr, nullptr);
+    AmsBackendLaneStatus lane_status(nullptr, nullptr);
+    AmsBackendOpenAms openams_without_api(nullptr, nullptr);
+    struct Row {
+        const char* name;
+        AmsBackend* backend;
+    };
+    const Row rows[] = {{"QIDI Box", &qidi},
+                        {"Snapmaker U1", &snapmaker},
+                        {"MultiACE", &multi_ace},
+                        {"Lane Status", &lane_status},
+                        {"OpenAMS without its UI API", &openams_without_api}};
+    for (const Row& row : rows) {
+        CAPTURE(row.name);
+        CHECK_FALSE(row.backend->reset_available());
+        CHECK_FALSE(row.backend->recover_available());
+        CHECK(row.backend->reset().result == AmsResult::NOT_SUPPORTED);
+        CHECK(row.backend->recover().result == AmsResult::NOT_SUPPORTED);
+    }
 }

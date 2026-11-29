@@ -824,6 +824,11 @@ AmsError AmsBackendOpenAms::reset() {
     return execute_gcode(script);
 }
 
+bool AmsBackendOpenAms::reset_available() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return api_supported_ && !clear_script_locked().empty();
+}
+
 AmsError AmsBackendOpenAms::recover() {
     return reset();
 }

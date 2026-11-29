@@ -116,6 +116,10 @@ class AmsSubscriptionBackend : public AmsBackend {
     // See filament_op_in_flight_ for why holding mutex_ across the busy check —
     // which is what the pre-NVI backends did — never achieved that.
     AmsError load_filament(int slot_index) final;
+    /// Refuses, sending nothing, a @p slot_index that is neither a slot
+    /// validate_slot_index() accepts nor one of the unload sentinels
+    /// (kActiveHeadSlot, kExternalSpoolSlot, kClearToolheadSlot), which reach
+    /// do_unload_filament() unchanged.
     AmsError unload_filament(int slot_index) final;
     AmsError select_slot(int slot_index) final;
     AmsError change_tool(int tool_number) final;

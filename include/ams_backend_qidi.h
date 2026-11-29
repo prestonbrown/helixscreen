@@ -105,6 +105,8 @@ class AmsBackendQidi : public AmsSubscriptionBackend, public helix::IDryer {
         // EXTRUDER_UNLOAD fallback heats to the slot's temperature first
         // (do_unload_filament()).
         t.supports_auto_heat_on_unload = true;
+        // reset() has no command to send on a QIDI Box.
+        t.supports_reset = false;
         return t;
     }();
     [[nodiscard]] BackendTraits traits() const override {
@@ -179,6 +181,13 @@ class AmsBackendQidi : public AmsSubscriptionBackend, public helix::IDryer {
   public:
     AmsError recover() override;
     AmsError reset() override;
+    /// reset() and recover() always refuse on a QIDI Box.
+    [[nodiscard]] bool reset_available() const override {
+        return false;
+    }
+    [[nodiscard]] bool recover_available() const override {
+        return false;
+    }
 
   protected:
     AmsError do_cancel() override;

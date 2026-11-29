@@ -4,6 +4,7 @@
 #include "ams_subscription_backend.h"
 
 #include "core/http_executor.h"
+#include "filament_op_dispatch.h"
 #include "json_utils.h"
 #include "lane_source_store.h"
 #include "lane_translation.h"
@@ -933,6 +934,15 @@ AmsError AmsSubscriptionBackend::run_filament_op(FilamentOp op, int arg,
     case FilamentOp::Load:
         return do_load_filament(arg);
     case FilamentOp::Unload:
+        // The three sentinels name a target each backend resolves itself; any
+        // other index must name a slot, or a backend that unloads whatever is
+        // loaded would send its unload for a slot that does not exist.
+        if (arg != helix::ui::kActiveHeadSlot && arg != helix::ui::kExternalSpoolSlot &&
+            arg != kClearToolheadSlot) {
+            if (AmsError valid = validate_slot_index(arg); !valid.success()) {
+                return valid;
+            }
+        }
         return do_unload_filament(arg);
     case FilamentOp::SelectSlot:
         return do_select_slot(arg);
