@@ -236,21 +236,28 @@ AMS_BACKEND_HEADER = "include/ams_backend.h"
 # as a generic question with a default every other backend relies on (#1948), so the count
 # only shrinks; lower the ceiling when a change removes one.
 AMS_BACKEND_VIRTUAL_CEILING = 137
-VIRTUAL_DECL_RE = re.compile(r"^\s*(?:\[\[\w+\]\]\s*)*virtual\b(?![^(]*~)")
+# A virtual declaration, under any attributes (`[[nodiscard("why")]]` included), that is
+# not the destructor.
+VIRTUAL_DECL_RE = re.compile(r"^\s*(?:\[\[[^\]]*\]\]\s*)*virtual\b(?![^(]*~)")
 
 
 def ams_backend_virtual_sites(root: Path, files: list[str] | None) -> list[Site]:
+    """Each AmsBackend virtual as a site named by its declaration.
+
+    The whole tree (files None, scripts/ratchet_report.py) lists every one, so the trend is
+    the count itself. A change's files list them only past the ceiling, so a virtual that
+    replaces a removed one stays quiet; new_sites() then keeps the added lines.
+    """
     from source_strip import blank_cxx
     targets = [AMS_BACKEND_HEADER] if files is None else [f for f in files if f == AMS_BACKEND_HEADER]
     sites = []
     for f, text in texts(root, targets, (), ()).items():
         lines = text.splitlines()
-        decls = [n for n, line in enumerate(blank_cxx(text, strings="keep").splitlines(), 1)
+        decls = [n for n, line in enumerate(blank_cxx(text, strings="blank").splitlines(), 1)
                  if VIRTUAL_DECL_RE.search(line)]
-        if len(decls) <= AMS_BACKEND_VIRTUAL_CEILING:
+        if files is not None and len(decls) <= AMS_BACKEND_VIRTUAL_CEILING:
             continue
-        note = f"{len(decls)} virtuals, ceiling {AMS_BACKEND_VIRTUAL_CEILING}"
-        sites += [Site(f, n, f"{lines[n - 1].strip()[:80]} ({note})") for n in decls]
+        sites += [Site(f, n, lines[n - 1].strip()) for n in decls]
     return sites
 
 
