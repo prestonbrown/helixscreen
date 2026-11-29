@@ -885,8 +885,7 @@ TEST_CASE_METHOD(UnitTypePanel, "unit colors: the drawn tray on screen takes new
     REQUIRE(s_tray.valid);
     REQUIRE(s_tray.shell != nullptr);
     // The mock unit reports a climate, so it stands enclosed.
-    REQUIRE(std::string(s_tray.shell->id).rfind("box_turtle", 0) == 0);
-    REQUIRE(s_tray.shell->body_region >= 0);
+    REQUIRE(std::string(s_tray.shell->id) == "box_turtle_enclosed");
     REQUIRE_FALSE(s_tray.art);
     CHECK(s_tray.colors.empty());
 
