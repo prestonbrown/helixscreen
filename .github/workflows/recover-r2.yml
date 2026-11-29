@@ -210,11 +210,15 @@ jobs:
         manifests=()
         for CHANNEL in $UPLOAD_CHANNELS; do
           echo "=== Generating ${CHANNEL} manifest ==="
+          # The release's install.sh, listed under the signature (generate-manifest.sh
+          # --installer), when the GitHub release carries one.
+          installer=()
+          [ -f release-files/install.sh ] && installer=(--installer release-files/install.sh)
           scripts/generate-manifest.sh \
             --version "$RELEASE_VERSION" --tag "$RELEASE_TAG" --notes "$RELEASE_NOTES" \
             --dir release-files \
             --base-url "${R2_PUBLIC_URL}/releases/v${RELEASE_VERSION}" \
-            --output "release-files/manifest-${CHANNEL}.json"
+            --output "release-files/manifest-${CHANNEL}.json" "${installer[@]}"
           jq . "release-files/manifest-${CHANNEL}.json"
           manifests+=("release-files/manifest-${CHANNEL}.json")
         done
@@ -255,6 +259,11 @@ jobs:
           [ -f "$archive" ] || continue
           s3cp "$archive" "s3://${R2_BUCKET}/releases/v${RELEASE_VERSION}/$(basename "$archive")"
         done
+        # The versioned install.sh the manifest's "installer" entry names.
+        if [ -f release-files/install.sh ]; then
+          s3cp release-files/install.sh "s3://${R2_BUCKET}/releases/v${RELEASE_VERSION}/install.sh" \
+            --content-type "text/x-shellscript"
+        fi
 
         # 2. Per-channel signature + manifest + readback-verify (the visibility artifact).
         for CHANNEL in $UPLOAD_CHANNELS; do

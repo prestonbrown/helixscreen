@@ -13,10 +13,11 @@ NOTES=""
 DIR=""
 BASE_URL=""
 OUTPUT=""
+INSTALLER=""
 
 usage() {
     cat <<EOF
-Usage: generate-manifest.sh --version VERSION --tag TAG --notes NOTES --dir DIR --base-url URL --output FILE
+Usage: generate-manifest.sh --version VERSION --tag TAG --notes NOTES --dir DIR --base-url URL --output FILE [--installer FILE]
 
 Generate a manifest.json from the release zips in DIR.
 
@@ -27,6 +28,8 @@ Options:
   --dir DIR           Directory containing helixscreen-{platform}.zip files
   --base-url URL      Base URL for download links (e.g., "https://releases.helixscreen.org/dev")
   --output FILE       Output manifest.json path
+  --installer FILE    The release's install.sh, listed as "installer" {url, sha256, size} at
+                      URL/install.sh, so the channel signature covers the script too
   --help              Show this help message
 
 Each platform entry carries the zip twice: as zip_url/zip_sha256/zip_size,
@@ -45,6 +48,7 @@ while [[ $# -gt 0 ]]; do
         --dir)         DIR="$2";         shift 2 ;;
         --base-url)    BASE_URL="$2";    shift 2 ;;
         --output)      OUTPUT="$2";      shift 2 ;;
+        --installer)   INSTALLER="$2";   shift 2 ;;
         --help)        usage ;;
         *)
             echo "Error: Unknown option $1" >&2
@@ -63,6 +67,11 @@ missing=()
 
 if [[ ${#missing[@]} -gt 0 ]]; then
     echo "Error: Missing required arguments: ${missing[*]}" >&2
+    exit 1
+fi
+
+if [[ -n "$INSTALLER" && ! -f "$INSTALLER" ]]; then
+    echo "Error: Installer not found: $INSTALLER" >&2
     exit 1
 fi
 
@@ -150,6 +159,18 @@ if [[ "$FOUND_ANY" == "false" ]]; then
     exit 1
 fi
 
+# The installer the release ships, at its per-version URL: the root install.sh is replaced by
+# every release, so only the versioned copy keeps matching this hash. Consumers that run the
+# script (the easy installer) take its hash from here, under the manifest's signature.
+INSTALLER_JSON="null"
+if [[ -n "$INSTALLER" ]]; then
+    INSTALLER_JSON=$(jq -n \
+        --arg url "${BASE_URL}/install.sh" \
+        --arg sha256 "$($SHA256_CMD "$INSTALLER" | awk '{print $1}')" \
+        --argjson size "$(wc -c < "$INSTALLER" | tr -d ' ')" \
+        '{url: $url, sha256: $sha256, size: $size}')
+fi
+
 # Generate timestamp
 PUBLISHED_AT=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 
@@ -160,12 +181,13 @@ jq -n \
     --arg notes "${NOTES:-}" \
     --arg published_at "$PUBLISHED_AT" \
     --argjson assets "$ASSETS_JSON" \
+    --argjson installer "$INSTALLER_JSON" \
     '{
         version: $version,
         tag: $tag,
         notes: $notes,
         published_at: $published_at,
         assets: $assets
-    }' > "$OUTPUT"
+    } + (if $installer == null then {} else {installer: $installer} end)' > "$OUTPUT"
 
 echo "Generated $OUTPUT with platforms: $(echo "$ASSETS_JSON" | jq -r 'keys | join(", ")')"

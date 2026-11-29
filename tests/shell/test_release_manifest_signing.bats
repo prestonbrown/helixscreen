@@ -420,3 +420,62 @@ keypair() {
     [ "$status" -eq 1 ] || fail "$output"
     [[ "$output" == *"release-minisign-dev.pub does not hold a minisign public key"* ]] || fail "$output"
 }
+
+# --- helix-verify, install.sh's signature checker ---
+
+@test "helix-verify is built before both jobs that bundle install.sh, and both bundle its pins" {
+    run python3 - "$YML" <<'PY'
+import sys, yaml
+jobs = yaml.safe_load(open(sys.argv[1]))["jobs"]
+bad = []
+bv = jobs.get("build-verify")
+if not bv:
+    sys.exit("no build-verify job")
+if bv["strategy"]["matrix"] != jobs["build-platforms"]["strategy"]["matrix"]:
+    bad.append("build-verify does not build the release platform matrix")
+if "verify" not in " ".join(s.get("run", "") for s in bv["steps"]):
+    bad.append("build-verify does not run make verify")
+for job in ("validate-shell", "build-platforms"):
+    needs = jobs[job].get("needs", [])
+    if "build-verify" not in (needs if isinstance(needs, list) else [needs]):
+        bad.append(f"{job} does not need build-verify")
+def step_run(job, name):
+    return next((s.get("run", "") for s in jobs[job]["steps"] if s.get("name", "").startswith(name)), "")
+vs = step_run("validate-shell", "Build installer bundles")
+if "helix-verify-pins.sh verify-bins > verify-pins.txt" not in vs or \
+        "make installer HELIX_VERIFY_PINS=verify-pins.txt" not in vs:
+    bad.append("validate-shell bundles install.sh without the pins")
+pk = step_run("build-platforms", "Package")
+if "helix-verify-pins.sh verify-bins > verify-pins.txt" not in pk or \
+        "HELIX_VERIFY_PINS=verify-pins.txt" not in pk or "bin/helix-verify" not in pk:
+    bad.append("a release package bundles install.sh without the pins, or ships no bin/helix-verify")
+print("\n".join(bad)); sys.exit(1 if bad else 0)
+PY
+    [ "$status" -eq 0 ] || fail "$output"
+}
+
+@test "upload-r2 puts each helix-verify under verify/ before the archives, manifests and install.sh" {
+    run python3 - "$YML" <<'PY'
+import sys, yaml
+steps = yaml.safe_load(open(sys.argv[1]))["jobs"]["upload-r2"]["steps"]
+run = next(s["run"] for s in steps if s.get("name") == "Upload artifacts and manifests to R2")
+def at(needle):
+    i = run.find(needle)
+    if i < 0:
+        sys.exit(f"upload step lacks: {needle}")
+    return i
+verify = at('verify/${plat}/${sha}/helix-verify"')
+archives = at('releases/v${RELEASE_VERSION}/${filename}"')
+versioned = at('releases/v${RELEASE_VERSION}/install.sh"')
+sig = at('${CHANNEL}/manifest.json.minisig" \\')
+root = at('"s3://${R2_BUCKET}/${R2_PREFIX}install.sh"')
+if not verify < archives < sig < root:
+    sys.exit(f"order: verify={verify} archives={archives} minisig={sig} install.sh={root}")
+if not versioned < sig:
+    sys.exit("the versioned install.sh the manifest names goes up after the manifest")
+gen = next(s["run"] for s in steps if s.get("name") == "Generate and sign channel manifests")
+if "--installer installer/install.sh" not in gen:
+    sys.exit("the channel manifests do not list install.sh")
+PY
+    [ "$status" -eq 0 ] || fail "$output"
+}
