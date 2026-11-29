@@ -804,6 +804,19 @@ TEST_CASE("PrinterState: was_ever_connected flag behavior",
 
         REQUIRE_FALSE(state.network_state().was_ever_connected());
     }
+
+    SECTION("is forgotten when the subjects are rebuilt, as on a printer switch") {
+        // The status icon shows a printer that has not connected yet as
+        // disconnected, not as having lost its connection.
+        state.network_state().set_printer_connection_state_internal(
+            static_cast<int>(ConnectionState::CONNECTED), "Ready");
+        REQUIRE(state.network_state().was_ever_connected() == true);
+
+        state.deinit_subjects();
+        state.init_subjects(false);
+
+        REQUIRE_FALSE(state.network_state().was_ever_connected());
+    }
 }
 
 // ============================================================================

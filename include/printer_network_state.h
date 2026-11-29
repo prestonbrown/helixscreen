@@ -48,9 +48,14 @@ enum class MoonrakerLocality { Unknown = 0, Local = 1, Remote = 2 };
  * - klippy_state_message_seq_ (int) - bumped on every state message change
  *
  * Additional state:
- * - was_ever_connected_ (bool) - tracks if ever successfully connected this session
+ * - was_ever_connected_ (bool) - whether this printer has connected since it became the
+ *   current one
  *
- * @note The was_ever_connected_ flag persists across resets - it tracks session lifetime.
+ * @note The was_ever_connected_ flag stays true through disconnects and reconnects. Only
+ * clear_data() clears it. PrinterState::deinit_subjects() runs that through
+ * PrinterState::clear_printer_data(), and a printer switch deinitializes the subjects
+ * before it rebuilds the UI: the status icon then shows the next printer as not connected
+ * yet, not as having lost its connection.
  */
 class PrinterNetworkState {
   public:
