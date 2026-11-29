@@ -26,6 +26,7 @@
 #include "ui_wizard.h"
 
 #include "app_globals.h"
+#include "helix-xml/src/xml/lv_xml.h"
 #include "printer_state.h"
 
 // Event callbacks
@@ -39,6 +40,8 @@
 
 #include <spdlog/spdlog.h>
 
+#include "catch_amalgamated.hpp"
+
 using namespace helix;
 
 LVGLUITestFixture::LVGLUITestFixture() {
@@ -51,6 +54,11 @@ LVGLUITestFixture::LVGLUITestFixture() {
         lv_obj_delete(m_test_screen);
         m_test_screen = nullptr;
     }
+
+    // Strict bindings cover phase 6 too: a <subject_expr> resolves its operands
+    // when its component is registered.
+    lv_xml_set_strict(kStrictXmlBindings);
+    lv_xml_reset_unresolved_count();
 
     // Phase 1: Assets (fonts, images)
     init_assets();
@@ -79,8 +87,18 @@ LVGLUITestFixture::LVGLUITestFixture() {
         lv_screen_load(m_test_screen);
     }
 
+    if (kStrictXmlBindings) {
+        CHECK(take_unresolved_xml_bindings() == 0);
+    }
+
     m_fully_initialized = true;
     spdlog::info("[LVGLUITestFixture] Fully initialized");
+}
+
+uint32_t LVGLUITestFixture::take_unresolved_xml_bindings() {
+    const uint32_t count = lv_xml_get_unresolved_count();
+    lv_xml_reset_unresolved_count();
+    return count;
 }
 
 LVGLUITestFixture::~LVGLUITestFixture() {
@@ -209,6 +227,10 @@ void LVGLUITestFixture::register_xml_components() {
 
 void LVGLUITestFixture::cleanup() {
     spdlog::debug("[LVGLUITestFixture] Starting cleanup...");
+
+    // The switch outlives lv_xml_deinit(); the next fixture must not inherit it.
+    lv_xml_set_strict(LV_XML_STRICT_BINDINGS_DEFAULT);
+    lv_xml_reset_unresolved_count();
 
     // Cleanup follows reverse initialization order (per L041)
 

@@ -290,6 +290,12 @@ lv_subject_set_string(&status_subject, "New status");
 ```
 
 **CRITICAL:** Register subjects BEFORE creating XML components that bind to them.
+A name that is not registered when the XML is parsed is dropped for good, with one
+`No subject was found with name "x".` warning (`No event was found` for a callback).
+Strict bindings (`lv_xml_set_strict(true)`) report each miss as
+`Unresolved subject 'x': <lv_label bind_text="x"> in 'my_panel' is not bound` and
+count it (`lv_xml_get_unresolved_count()`, or `LVGLUITestFixture::take_unresolved_xml_bindings()`
+in a test); see `lib/helix-xml/docs/BINDINGS.md` § "Strict bindings".
 
 Every subject is a `helix::Subject`, which owns an `lv_subject_create()` node with a stable address; `&subject` is the
 `lv_subject_t*` the LVGL calls take. LVGL 9.6 deprecates `lv_subject_init_*()` / `lv_subject_deinit()` and a by-value

@@ -3,6 +3,7 @@
 
 #include "lvgl_log_handler.h"
 
+#include "helix-xml/src/xml/lv_xml.h"
 #include "helix_lvgl_anomaly.h"
 #include "runtime_config.h"
 #include "subject_debug_registry.h"
@@ -451,6 +452,17 @@ void lvgl_log_callback(lv_log_level_t level, const char* buf) {
     }
 }
 
+// helix-xml strict bindings: one unresolved subject or callback name the XML
+// wrote, with where it came from. Fires only while lv_xml_get_strict() is on.
+void xml_unresolved_to_spdlog(const lv_xml_unresolved_t* info, void* /*user_data*/) {
+    if (!s_sink_alive.load(std::memory_order_acquire)) {
+        return;
+    }
+    spdlog::error("[XML] Unresolved {} '{}': <{} {}=\"{}\"> in '{}' is not bound",
+                  info->kind == LV_XML_UNRESOLVED_SUBJECT ? "subject" : "event callback",
+                  info->name, info->element, info->attribute, info->value, info->component);
+}
+
 } // namespace
 
 namespace helix {
@@ -463,6 +475,7 @@ void register_lvgl_log_handler() {
     static const SinkLifetimeAnchor anchor;
     s_sink_alive.store(true, std::memory_order_release);
     lv_log_register_print_cb(lvgl_log_callback);
+    lv_xml_set_unresolved_cb(xml_unresolved_to_spdlog, nullptr);
     spdlog::trace("[Logging] Registered custom LVGL log handler");
 }
 

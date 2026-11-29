@@ -380,9 +380,11 @@ rung that fits wins, so a tile grows its glyph rather than its text.
 - **Constructor registration is load-bearing.** A tile's subjects are per-instance, so
   they register in the widget's CONSTRUCTOR, never from `attach()`. The manager creates
   the widget, then calls `lv_xml_create()` on its component, and only then `attach()`;
-  the parser permanently and silently drops a binding whose subject does not exist at
-  parse time, so subjects registered from `attach()` never bind and the tile renders at
-  its default appearance forever. The nozzle-temps spelling satisfies the same constraint
+  the parser permanently drops a binding whose subject does not exist at parse time,
+  with only a `No subject was found` warning, so subjects registered from `attach()`
+  never bind and the tile renders at its default appearance forever. A test can catch
+  it: with `lv_xml_set_strict(true)` the miss is reported with the component, element
+  and attribute, and `LVGLUITestFixture::take_unresolved_xml_bindings()` counts it. The nozzle-temps spelling satisfies the same constraint
   with `register_widget_subjects()`, which runs at registration, before any XML is parsed.
 - **Per-instance subject names reach XML through `xml_attrs()`.**
   `PanelWidget::xml_attrs()` returns the flat key/value list `lv_xml_create()` takes; the
