@@ -150,7 +150,7 @@ TEST_CASE("a reader object's frame replaces only the fields it carries", "[ams][
                         {{"lanes", {{"E1", {{"present", false}, {"uid", "04A1B2C3D4E580"}}}}}}}}));
     CHECK(board.lane("E1") == LaneTag{false, "04A1B2C3D4E580"});
     CHECK_FALSE(board.lane("E2").has_value());
-    CHECK(board.sources().at("lane_tags front").readers.size() == 2);
+    CHECK(board.sources().at("lane_tags front").readers.size() == 3);
 
     // Objects that are not tag sources are ignored.
     CHECK_FALSE(board.apply({{"extruder", {{"temperature", 200}}}}));

@@ -5,6 +5,7 @@
 #include "moonraker_error.h"
 #include "spoolman_types.h"
 
+#include <functional>
 #include <map>
 #include <optional>
 #include <set>
@@ -76,6 +77,17 @@ class MockSpoolmanServer {
     std::set<std::string> filament_tags;
     /// GET /v1/info requests answered so far.
     int info_requests = 0;
+    /// While set, GET /v1/info answers wait in held_info until release_info(),
+    /// so a test can make calls while a version read is outstanding.
+    bool hold_info = false;
+    std::vector<std::function<void()>> held_info;
+    void release_info() {
+        auto answers = std::move(held_info);
+        held_info.clear();
+        for (auto& answer : answers) {
+            answer();
+        }
+    }
 
     /// The inventory, for tests to inspect or reshape.
     std::vector<SpoolInfo>& get_mock_spools() {

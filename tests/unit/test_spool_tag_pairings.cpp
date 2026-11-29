@@ -169,9 +169,14 @@ TEST_CASE("after an upgrade to 0.27.0 a database pairing still answers and moves
 TEST_CASE("the Spoolman version is read once for every call waiting on it",
           "[tag_pairing][spoolman]") {
     StoreRig rig("0.27.0");
-    (void)rig.lookup(kUid);
-    (void)rig.lookup("04BB");
-    REQUIRE(rig.pair(kUid, 1));
+    rig.client.spoolman_mock().hold_info = true;
+    int answered = 0;
+    for (const char* uid : {kUid, "04BB", "04CC"}) {
+        rig.store->lookup(uid, [&answered](const TagPairingLookup& l) { answered += l.answered; });
+    }
+    CHECK(answered == 0);
+    rig.client.spoolman_mock().release_info();
+    CHECK(answered == 3);
     CHECK(rig.client.spoolman_mock().info_requests == 1);
 }
 
