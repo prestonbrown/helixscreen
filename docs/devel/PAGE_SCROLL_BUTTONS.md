@@ -24,7 +24,7 @@ on top of somebody's content.
 | `include/page_scroll_controller.h` + `src/ui/home/page_scroll_controller.cpp` | One controller per managed container. Owns the gutter, the reserved padding, and the scroll wiring |
 | `include/page_scroll_auto_inject.h` + `src/ui/home/page_scroll_auto_inject.cpp` | The policy. Walks a shown root and decides what gets a controller |
 | `ui_xml/components/page_scroll_gutter.xml` | The chevron column itself. Created by the controller, never placed in screen XML |
-| `src/system/display_settings_manager.cpp` (`kPageScrollDefault`) | The setting and its per-platform default |
+| `src/settings/display_settings_manager.cpp` (`kPageScrollDefault`) | The setting and its per-platform default |
 
 The gutter component registers on first use, like every other component. The
 `PageScrollAutoInject::init()` call is in `src/xml_registration.cpp#register_xml_components`. Teardown is
@@ -39,7 +39,7 @@ Config key `/display/page_scroll_buttons`, subject
 `DisplaySettingsManager::get_page_scroll_buttons()` / `set_page_scroll_buttons()`.
 
 ```cpp
-// src/system/display_settings_manager.cpp
+// src/settings/display_settings_manager.cpp
 #if defined(ESP_PLATFORM)
 static constexpr int kPageScrollDefault = 1;
 #else

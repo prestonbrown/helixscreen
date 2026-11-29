@@ -170,7 +170,7 @@ code_offenders() {
         {
             # Walk the line left to right, honouring whichever delimiter opens
             # first. A `//` and a `/*` on one line is not hypothetical:
-            # src/system/config.cpp documents a `scanner/*` config path inside a
+            # src/settings/config.cpp documents a `scanner/*` config path inside a
             # `///` comment, and stripping block comments first would latch
             # in_block there and swallow the rest of the FILE.
             line = $0
@@ -240,7 +240,7 @@ lint_busyclock_advance_for_test() {
 # These view files delegate temperature commands to helix::TemperatureController.
 # A direct send is either `api_->set_temperature(` or any `->set_temperature(`
 # whose receiver is not a `controller`.
-RAW_SET_TEMPERATURE_FILES="src/ui/controls/ui_overlay_temp_graph.cpp src/ui/controls/ui_panel_controls.cpp src/system/post_op_cooldown_manager.cpp src/ui/panel_widgets/preheat_widget.cpp src/ui/calibration/ui_panel_bed_mesh.cpp src/ui/filament/ui_panel_filament.cpp src/ui/controls/temperature_service.cpp src/ui/filament/ui_ams_sidebar.cpp"
+RAW_SET_TEMPERATURE_FILES="src/ui/controls/ui_overlay_temp_graph.cpp src/ui/controls/ui_panel_controls.cpp src/printer/post_op_cooldown_manager.cpp src/ui/panel_widgets/preheat_widget.cpp src/ui/calibration/ui_panel_bed_mesh.cpp src/ui/filament/ui_panel_filament.cpp src/ui/controls/temperature_service.cpp src/ui/filament/ui_ams_sidebar.cpp"
 
 raw_set_temperature_offenders() {
     grep -n 'api_->set_temperature' "$@"
@@ -306,7 +306,7 @@ lint_centidegree_misnomer() {
 # The x100 pattern catches a decidegree read at 1/10 scale (45C shown as "4C"),
 # which the x10 tail lets through. Its identifier set is narrower: the keypad
 # converts centimm via `value / 100`, and bed-mesh Z values are distances.
-INLINE_DECIDEGREE_FILES="src/print/print_start_collector.cpp src/api/moonraker_api_controls.cpp src/api/moonraker_discovery_sequence.cpp src/printer/ams_backend_ad5x_ifs.cpp src/printer/ams_backend_cfs.cpp src/system/telemetry_manager.cpp src/ui/panel_widgets/nozzle_temps_widget.cpp src/ui/filament/ui_ams_sidebar.cpp src/ui/controls/temperature_service.cpp src/ui/controls/ui_overlay_temp_graph.cpp src/ui/calibration/ui_panel_bed_mesh.cpp src/ui/calibration/ui_panel_calibration_pid.cpp src/ui/controls/ui_panel_controls.cpp src/ui/filament/ui_panel_filament.cpp src/ui/print/ui_print_preparation_manager.cpp src/ui/controls/ui_temp_display.cpp"
+INLINE_DECIDEGREE_FILES="src/print/print_start_collector.cpp src/api/moonraker_api_controls.cpp src/api/moonraker_discovery_sequence.cpp src/printer/ams_backend_ad5x_ifs.cpp src/printer/ams_backend_cfs.cpp src/diagnostics/telemetry_manager.cpp src/ui/panel_widgets/nozzle_temps_widget.cpp src/ui/filament/ui_ams_sidebar.cpp src/ui/controls/temperature_service.cpp src/ui/controls/ui_overlay_temp_graph.cpp src/ui/calibration/ui_panel_bed_mesh.cpp src/ui/calibration/ui_panel_calibration_pid.cpp src/ui/controls/ui_panel_controls.cpp src/ui/filament/ui_panel_filament.cpp src/ui/print/ui_print_preparation_manager.cpp src/ui/controls/ui_temp_display.cpp"
 
 inline_decidegree_offenders() {
     local pat='(target|temp|deci|nozzle|bed|chamber|heater|value)[A-Za-z_]*(\s*\))?\s*[*/]\s*10(\.0?f?)?([^0-9.]|$)'
@@ -1186,8 +1186,9 @@ lint_slot_validator() {
 # requests:: on purpose. $1 = the root holding src/.
 own_endpoint_http_offenders() {
     local root="$1" f
-    for f in update_checker telemetry_manager crash_reporter ingest_client; do
-        grep -nE '^[^/]*(requests::|HttpClient)' "$root/src/system/$f.cpp" | sed "s|^|$f.cpp:|"
+    for f in update/update_checker diagnostics/telemetry_manager diagnostics/crash_reporter \
+             diagnostics/ingest_client; do
+        grep -nE '^[^/]*(requests::|HttpClient)' "$root/src/$f.cpp" | sed "s|^|${f##*/}.cpp:|"
     done
     # Any other file naming one of our hosts must reach it through trusted_*.
     grep -rlE 'helixscreen\.org|api\.github\.com|github(usercontent)?\.com/prestonbrown' \
@@ -1200,8 +1201,8 @@ own_endpoint_http_offenders() {
          on && /^[^\/]*(requests::|HttpClient)/ { print "debug_bundle_collector.cpp:" FNR ": " $0 }
          on && /^}/ { on = 0 }
          END { if (!seen) print "debug_bundle_collector.cpp: upload to kWorkerUrl not found" }' \
-        "$root/src/system/debug_bundle_collector.cpp"
-    grep -rnF '["X-API-Key"]' "$root/src" | grep -v '^[^:]*/src/system/ingest_client\.cpp:' |
+        "$root/src/diagnostics/debug_bundle_collector.cpp"
+    grep -rnF '["X-API-Key"]' "$root/src" | grep -v '^[^:]*/src/diagnostics/ingest_client\.cpp:' |
         sed 's|$| (ingest uploads go through helix::ingest::post)|'
 }
 
@@ -1236,7 +1237,7 @@ lint_ui_nav_manager_includers() {
 # for 20-30ms on the K-Touch, and the RGB panel's bounce-buffer refill misses
 # for the whole walk: the screen glitches once per call. These files run per
 # thumbnail decode, per file-detail open and per print-status build.
-ESP32_PER_EVENT_FILES="include/esp_psram_thumbnail.h include/tinfl_inflate.h src/system/memory_utils.cpp src/ui/print/ui_panel_print_select.cpp src/print/active_print_media_manager.cpp src/ui/print/ui_panel_print_status.cpp"
+ESP32_PER_EVENT_FILES="include/esp_psram_thumbnail.h include/tinfl_inflate.h src/diagnostics/memory_utils.cpp src/ui/print/ui_panel_print_select.cpp src/print/active_print_media_manager.cpp src/ui/print/ui_panel_print_status.cpp"
 
 lint_esp32_psram_walk() {
     local rc=0

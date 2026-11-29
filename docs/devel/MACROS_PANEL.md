@@ -137,7 +137,7 @@ run; only the form disappears.
 under `panel_widgets/<panel>/pages[]/widgets[]`, and omitted when `true` to keep
 the JSON minimal. Before config v23 the same switch was stored inverted as
 `skip_param_prompt`, which suppressed only the param modal. `migrate_v22_to_v23()`
-(`src/system/config.cpp`) rewrites it in place;
+(`src/settings/config.cpp`) rewrites it in place;
 `favorite_macro_config_from_json()` also reads the legacy key, for configs the
 migration cannot reach (preset assets, hand-edited files).
 

@@ -424,7 +424,7 @@ Saving never sends `SET_INPUT_SHAPER` or `SAVE_CONFIG`: `handle_save_clicked()` 
 
 ### Where the save writes
 
-`KlipperConfigEditor` (`src/system/klipper_config_editor.cpp`) serves this save, PID/MPC migration (`ui_panel_calibration_pid.cpp`) and the probe overlay's config rows (`safe_edit_value()`). `config_edit_route()` picks one of two writers from `plugin_feature("config_edit", 1)`:
+`KlipperConfigEditor` (`src/klipper/klipper_config_editor.cpp`) serves this save, PID/MPC migration (`ui_panel_calibration_pid.cpp`) and the probe overlay's config rows (`safe_edit_value()`). `config_edit_route()` picks one of two writers from `plugin_feature("config_edit", 1)`:
 
 - **Plugin ready:** `plugin_multi_edit()` reads the section with `server.helix.config`, `plan_plugin_config_edits()` turns the edit list into `server.helix.config_edit` edits that each carry the option's current value as `expect`, and the plugin writes them atomically into the file and line that define each option, after a backup under `.helix_backups/`. A revert copies the backups it returned back over their files.
 - **Otherwise, and when the plugin path hands back:** the file API. `load_config_files()` downloads the include chain, `resolve_includes()` maps each section to the file of its last definition in Klipper's read order (an include is read where its line stands, so a section an include redefines belongs to the include), `config_edit_target_file()` picks the file, `apply_edits()` edits it in memory, `backup_file()` copies it to `config_backup_path()` (`.helix_backups/<file>.helix_backup`), and the upload replaces it. `restore_backups()` / `cleanup_backups()` find backups by `config_backup_original()`.

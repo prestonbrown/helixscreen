@@ -383,7 +383,7 @@ class AsyncLifetimeGuard {
 } // namespace helix
 
 // Skip-rate telemetry — declared in this header because the three skip paths
-// below are the only producers. See `src/system/async_lifetime_guard.cpp` for
+// below are the only producers. See `src/settings/async_lifetime_guard.cpp` for
 // the implementation.
 //
 // Every deferred callback that fires with an invalidated generation counter

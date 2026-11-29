@@ -88,9 +88,9 @@ PY
     # libhv honours no proxy environment; the env override is the only seam
     # that lets the unit tests point uploads at a counting listener. Removing
     # it turns a future reverted gate back into a real CDN upload.
-    run grep -F 'HELIX_BUNDLE_WORKER_URL' src/system/debug_bundle_collector.cpp
+    run grep -F 'HELIX_BUNDLE_WORKER_URL' src/diagnostics/debug_bundle_collector.cpp
     [ "$status" -eq 0 ]
-    run grep -F 'HELIX_CRASH_WORKER_URL' src/system/crash_reporter.cpp
+    run grep -F 'HELIX_CRASH_WORKER_URL' src/diagnostics/crash_reporter.cpp
     [ "$status" -eq 0 ]
 }
 

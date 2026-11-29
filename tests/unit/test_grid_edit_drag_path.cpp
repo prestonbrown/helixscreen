@@ -120,7 +120,7 @@ TEST_CASE_METHOD(XMLTestFixture, "GridEditMode: real drag lands on the gutter-aw
     // Config: put the widget on a SECOND page. PanelWidgetConfig::load()
     // appends registry-default widgets onto page 0 only (parse_widget_array's
     // append_registry_defaults, gated on `pages_.empty()` in
-    // src/system/panel_widget_config.cpp) — a second page is the same trick
+    // src/layout/panel_widget_config.cpp) — a second page is the same trick
     // test_panel_widget_manager_cell_px.cpp uses to keep the page's widget
     // list exactly what this test wrote.
     const std::string panel_id = "test_grid_edit_drag_path";

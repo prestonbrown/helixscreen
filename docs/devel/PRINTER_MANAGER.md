@@ -32,7 +32,7 @@ It follows the standard OverlayBase lifecycle and uses the `overlay_panel` XML c
 | `ui_xml/printer_manager_overlay.xml` | Declarative layout (3 sections) |
 | `tests/unit/test_printer_manager_overlay.cpp` | Unit tests |
 | `include/printer_image_manager.h` | Image import/conversion/selection |
-| `src/system/printer_image_manager.cpp` | PNG/JPEG to LVGL .bin pipeline |
+| `src/content/printer_image_manager.cpp` | PNG/JPEG to LVGL .bin pipeline |
 | `include/ui_overlay_printer_image.h` | Image picker overlay |
 | `src/ui/printers/ui_overlay_printer_image.cpp` | Image picker implementation |
 | `ui_xml/printer_image_overlay.xml` | Image picker layout (list + preview) |
@@ -359,7 +359,7 @@ Detection scores are combined across multiple heuristics. A confidence of >= 70 
 `PrinterDetector::get_image_for_printer(name)` returns the `image` field for a given printer name. Note: there is no `PrinterDatabase` class -- the printer database is a JSON file (`assets/config/printer_database.json`) accessed through `PrinterDetector` static methods. The two-argument overload, `get_image_for_printer(name, facts)`, applies `image_variants`. `helix::printer_images::get_best_image_for_file()` then resolves a filename to an LVGL path, preferring pre-rendered `.bin` files.
 
 **What the connected printer shows** comes from one resolver,
-`src/system/printer_image_manager.cpp#get_displayed_image_path`: the
+`src/content/printer_image_manager.cpp#get_displayed_image_path`: the
 user's chosen image (`custom:` or `shipped:`) if there is one, else
 `get_detected_image_path()`, the configured printer type's image after `image_variants`.
 The home widget, the printer manager, the screensavers, the image picker's Auto-Detect
@@ -382,7 +382,7 @@ A condition key or value the build does not know makes its variant never match, 
 entry degrades to its plain image; the `[printer_database][schema]` test fails on one, and
 `scripts/check_printer_images.py` fails on a variant image that is not on disk. A new
 condition is a new `HardwareFacts` field, a branch in `condition_holds()`, and its
-gathering in `PrinterImageManager` (`src/system/printer_image_manager.cpp#detected_hardware_facts`). The home widget re-resolves when AmsState's
+gathering in `PrinterImageManager` (`src/content/printer_image_manager.cpp#detected_hardware_facts`). The home widget re-resolves when AmsState's
 backend count, type or data revision changes, or the enclosure-top or chamber-heater subject does, so a filament system whose units report in after connect switches the
 image live, and one whose units drop back to disconnected switches it back; a top fitted or lifted off, or a heater assigned by hand, does the same. Conditions in one `when` all have to hold; to show one image when either of two facts holds, list two variants naming the same image. Each variant image needs its own `regions.json` entry for the callout chips.
 

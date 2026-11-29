@@ -27,7 +27,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 RECIPES = REPO_ROOT / "scripts" / "screenshot-recipes.sh"
 BINARY = Path(os.environ.get("HELIX_UI_BINARY", str(REPO_ROOT / "build" / "bin" / "helix-screen")))
 RUSSIAN = REPO_ROOT / "translations" / "ru.yml"
-LANGUAGES = REPO_ROOT / "src" / "system" / "system_settings_manager.cpp"
+LANGUAGES = REPO_ROOT / "src" / "settings" / "system_settings_manager.cpp"
 
 # Edit-mode callouts drive raw pointer gestures, not screens of their own.
 SKIP = {"callouts-2x2", "callouts-4x2", "callouts-untagged"}

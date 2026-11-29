@@ -38,14 +38,14 @@ through to `generic-corexy` and the user just sees a CoreXY frame for their bed-
 
 ## How an image reaches the screen
 
-`src/system/prerendered_images.cpp#get_prerendered_printer_path` resolves in this
+`src/content/prerendered_images.cpp#get_prerendered_printer_path` resolves in this
 order, degrading rather than failing:
 
 1. `prerendered/<name>-<300|150>.bin` — LVGL binary, LZ4-compressed, no PNG decode
 2. `<name>.png` — this directory, decoded at full resolution by lodepng
 3. `generic-corexy` at the same tier, then its PNG
 
-The tier comes from `src/system/prerender_size_class.cpp#get_printer_image_size`:
+The tier comes from `src/content/prerender_size_class.cpp#get_printer_image_size`:
 screen width >= 600 selects 300px, narrower selects 150px.
 
 **Step 2 is the expensive one.** These PNGs are large (see below), LVGL's image cache
@@ -198,7 +198,7 @@ Users add their own without touching this directory:
 3. Custom images appear under the "Custom" section
 
 **Limits:** 5 MB, 2048x2048 (`MAX_FILE_SIZE` / `MAX_IMAGE_DIMENSION` in
-`src/system/printer_image_manager.cpp`). On first picker open,
+`src/content/printer_image_manager.cpp`). On first picker open,
 `#PrinterImageManager::auto_import_raw_images` converts each raw file to `-300.bin`
 and `-150.bin` beside it, so custom art skips the PNG decode that shipped art hits.
 
