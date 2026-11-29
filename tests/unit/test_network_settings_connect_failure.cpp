@@ -24,6 +24,7 @@
 #include "../test_helpers/scoped_runtime_config.h"
 #include "../test_helpers/wifi_manager_test_access.h"
 #include "../ui_test_utils.h"
+#include "log_redact.h"
 #include "wifi_backend_mock.h"
 #include "wifi_manager.h"
 
@@ -164,11 +165,13 @@ TEST_CASE_METHOD(ConnectFailureFixture, "Tapping an open network that fails to j
     REQUIRE(helix::WiFiManagerTestAccess::settle(*wm));
 
     // An open network opens no modal, so a toast is the only surface. Silence
-    // here is a tap that visibly does nothing at all.
+    // here is a tap that visibly does nothing at all. The toast is logged, so
+    // the reason names the network by its token.
     REQUIRE_FALSE(toasts.errors.empty());
     bool named_the_reason = false;
     for (const auto& e : toasts.errors) {
-        if (e.find(kUnknownSsid) != std::string::npos)
+        CHECK(e.find(kUnknownSsid) == std::string::npos);
+        if (e.find(helix::redact::ssid(kUnknownSsid)) != std::string::npos)
             named_the_reason = true;
     }
     REQUIRE(named_the_reason);
