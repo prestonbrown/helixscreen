@@ -9,19 +9,18 @@
 
 #include <spdlog/fmt/fmt.h>
 
-#include <algorithm>
 #include <string>
 
 namespace helix {
 
+bool dryer_temp_in_range(const DryerLimits& limits, float temp_c) {
+    // Written so a NaN fails instead of slipping past both bounds.
+    return temp_c >= limits.min_temp_c && temp_c <= limits.max_temp_c;
+}
+
 DryerRequestVerdict classify_dryer_request(const DryerLimits& limits, float temp_c,
-                                           int duration_min, DryerRequestPolicy policy) {
-    if (policy == DryerRequestPolicy::Clamp) {
-        return {DryerRefusal::None, clamp_dryer_temp(temp_c, limits.min_temp_c, limits.max_temp_c),
-                std::min(std::max(duration_min, 1), limits.max_duration_min)};
-    }
-    // Written so a NaN fails the range test instead of slipping past both bounds.
-    if (!(temp_c >= limits.min_temp_c && temp_c <= limits.max_temp_c)) {
+                                           int duration_min) {
+    if (!dryer_temp_in_range(limits, temp_c)) {
         return {DryerRefusal::Temperature, temp_c, duration_min};
     }
     if (duration_min <= 0 || duration_min > limits.max_duration_min) {

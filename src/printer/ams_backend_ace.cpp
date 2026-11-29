@@ -1035,8 +1035,7 @@ AmsError AmsBackendAce::start_drying(float temp_c, int duration_min, int fan_pct
     }
     const DryerInfo dryer = get_dryer_info(unit);
     const auto limits = DryerLimits::of(dryer);
-    const auto verdict =
-        classify_dryer_request(limits, temp_c, duration_min, DryerRequestPolicy::Refuse);
+    const auto verdict = classify_dryer_request(limits, temp_c, duration_min);
     if (!verdict.accepted()) {
         return dryer_refusal_error(verdict, limits);
     }

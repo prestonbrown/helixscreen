@@ -19,12 +19,6 @@ namespace helix {
 
 class IDryer;
 
-/// What a backend does with a request outside its unit's range.
-enum class DryerRequestPolicy {
-    Refuse, ///< Out of range (or not a number) is refused before anything is sent
-    Clamp,  ///< Out of range is pulled into range and sent
-};
-
 /// Why a request was refused. None means it was accepted.
 enum class DryerRefusal {
     None,
@@ -53,27 +47,26 @@ struct DryerRequestVerdict {
     [[nodiscard]] bool accepted() const {
         return refusal == DryerRefusal::None;
     }
-    /// Two NaN temperatures compare equal, so a verdict that passes NaN through matches.
+    /// Two NaN temperatures compare equal, so the refusal of a NaN request matches.
     bool operator==(const DryerRequestVerdict& o) const {
         return refusal == o.refusal && duration_min == o.duration_min &&
                (temp_c == o.temp_c || (std::isnan(temp_c) && std::isnan(o.temp_c)));
     }
 };
 
+/// Whether @p temp_c lies in [min_temp_c, max_temp_c] inclusive. NaN never does.
+[[nodiscard]] bool dryer_temp_in_range(const DryerLimits& limits, float temp_c);
+
 /**
- * @brief Classify a drying request against @p limits under @p policy
+ * @brief Classify a drying request against @p limits
  *
- * Refuse: the temperature must lie in [min_temp_c, max_temp_c] inclusive, and a NaN
- * or infinite temperature outside it is refused; then the duration must lie in
- * [1, max_duration_min]. Temperature is judged first.
- *
- * Clamp: never refuses. The temperature goes through clamp_dryer_temp() (a bound of
- * 0 is unset, NaN passes through), the duration into [1, max_duration_min].
- * @p limits.max_duration_min must be at least 1.
+ * A request outside the unit's limits is refused before anything is sent: the
+ * temperature must pass dryer_temp_in_range() (so NaN and infinities are refused),
+ * then the duration must lie in [1, max_duration_min]. Temperature is judged first.
+ * An accepted request is sent exactly as given.
  */
 [[nodiscard]] DryerRequestVerdict classify_dryer_request(const DryerLimits& limits, float temp_c,
-                                                         int duration_min,
-                                                         DryerRequestPolicy policy);
+                                                         int duration_min);
 
 /// The error a refusing backend returns for @p verdict, naming @p limits' range in the
 /// display unit. A success when @p verdict was accepted.

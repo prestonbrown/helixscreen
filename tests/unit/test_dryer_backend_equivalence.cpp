@@ -2,17 +2,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // Each dryer backend's public start_drying(), driven across the request classes
-// include/dryer_request.h judges: what it sends, or that it sends nothing and
-// refuses. One case per backend; the AFC case lives with its fixture in
+// include/dryer_request.h judges: what it sends, or that it refuses and sends
+// nothing. One case per backend; the AFC case lives with its fixture in
 // test_afc_ace_unit.cpp.
 
 #include "../helix_test_fixture.h"
 #include "../test_helpers/ace_backend_test_helper.h"
 #include "../test_helpers/ams_backend_openams_fixtures.h"
 #include "../test_helpers/ams_backend_qidi_fixtures.h"
+#include "../test_helpers/happy_hare_test_access.h"
+#include "../test_helpers/happy_hare_test_fixtures.h"
 #include "ams_backend_multiace.h"
 #include "core/update_queue.h"
 #include "test_helpers/backend_harness.h"
+#include "test_helpers/registered_backend.h"
 
 #include <fstream>
 #include <limits>
@@ -135,22 +138,63 @@ TEST_CASE("QIDI Box start_drying refuses outside the box's range", "[dryer_reque
                    });
 }
 
-TEST_CASE_METHOD(HelixTestFixture, "OpenAMS start_drying clamps into the unit's range",
+TEST_CASE_METHOD(HelixTestFixture, "OpenAMS start_drying refuses outside the unit's range",
                  "[dryer_request][openams]") {
     OpenAmsHarness backend;
     backend.feed(openams_json::dryer_manager());
-    // Unit 0 states 45..60 C; durations hold to one minute .. seven days.
+    // Unit 0 states 45..60 C; the firmware takes up to seven days.
     check_requests(backend, backend.commands, 0,
                    {
-                       {55.0f, 120, "OAMS_DRYER_START OAMS=1 TARGET=55 DURATION=7200"},
+                       {45.0f, 1, "OAMS_DRYER_START OAMS=1 TARGET=45 DURATION=60"},
+                       {60.0f, 10080, "OAMS_DRYER_START OAMS=1 TARGET=60 DURATION=604800"},
                        {55.5f, 120, "OAMS_DRYER_START OAMS=1 TARGET=55.5 DURATION=7200"},
-                       {70.0f, 60, "OAMS_DRYER_START OAMS=1 TARGET=60 DURATION=3600"},
-                       {30.0f, 60, "OAMS_DRYER_START OAMS=1 TARGET=45 DURATION=3600"},
-                       {kInf, 60, "OAMS_DRYER_START OAMS=1 TARGET=60 DURATION=3600"},
-                       {-kInf, 60, "OAMS_DRYER_START OAMS=1 TARGET=45 DURATION=3600"},
-                       {kNaN, 60, "OAMS_DRYER_START OAMS=1 TARGET=nan DURATION=3600"},
-                       {55.0f, 0, "OAMS_DRYER_START OAMS=1 TARGET=55 DURATION=60"},
-                       {55.0f, -5, "OAMS_DRYER_START OAMS=1 TARGET=55 DURATION=60"},
-                       {55.0f, 999999, "OAMS_DRYER_START OAMS=1 TARGET=55 DURATION=604800"},
+                       {70.0f, 60, ""},
+                       {30.0f, 60, ""},
+                       {kNaN, 60, ""},
+                       {kInf, 60, ""},
+                       {-kInf, 60, ""},
+                       {55.0f, 0, ""},
+                       {55.0f, -5, ""},
+                       {55.0f, 999999, ""},
                    });
+    const AmsError hot = backend.start_drying(70.0f, 60, -1, 0);
+    CHECK(hot.user_msg == "Invalid temperature");
+    CHECK(hot.suggestion == "Set temperature between 45°C and 60°C");
+}
+
+TEST_CASE("Happy Hare refuses a dryer request outside the heater's range",
+          "[dryer_request][happy_hare]") {
+    helix::test::RegisteredBackend<AmsBackendHappyHareTestHelper> reg;
+    AmsBackendHappyHareTestHelper& helper = *reg;
+    helper.test_set_clock([] { return std::time_t{1000}; });
+    helper.test_parse_mmu_state({{"drying_state", {{"active", false}}}});
+    helper.initialize_test_gates(4);
+    // No heater_max_temp stated: DryerInfo's 35..70 C and 720 minutes.
+    check_requests(helper, helper.captured_gcodes, 0,
+                   {
+                       {35.0f, 1, "MMU_HEATER DRY=1 TEMP=35 TIMER=1"},
+                       {70.0f, 720, "MMU_HEATER DRY=1 TEMP=70 TIMER=720"},
+                       {34.9f, 60, ""},
+                       {70.1f, 60, ""},
+                       {kNaN, 60, ""},
+                       {kInf, 60, ""},
+                       {-kInf, 60, ""},
+                       {50.0f, 0, ""},
+                       {50.0f, -1, ""},
+                       {50.0f, 721, ""},
+                   });
+    const AmsError hot = helper.start_drying(80.0f, 60);
+    CHECK(hot.suggestion == "Set temperature between 35°C and 70°C");
+
+    SECTION("a retarget outside the range sends no setpoint") {
+        helper.clear_captured_gcodes();
+        CHECK_FALSE(helper.update_drying(80.0f, -1, -1, 0).success());
+        CHECK(helper.captured_gcodes.empty());
+    }
+    SECTION("a retime that cannot restart leaves the running cycle alone") {
+        HappyHareTestAccess::dryer_info(helper).target_temp_c = 50.0f;
+        helper.clear_captured_gcodes();
+        CHECK_FALSE(helper.update_drying(-1.0f, 721, -1, 0).success());
+        CHECK(helper.captured_gcodes.empty());
+    }
 }

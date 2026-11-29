@@ -3897,11 +3897,19 @@ void AmsBackendHappyHare::forget_dry_gates_locked() {
 AmsError AmsBackendHappyHare::start_drying_cycle(float temp_c, int duration_min,
                                                  std::optional<float> humidity_pct, int unit,
                                                  std::vector<int> gates, bool rotate) {
+    DryerLimits limits;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (!dryer_info_.supported) {
             return AmsErrorHelper::not_supported("Dryer not available on this hardware");
         }
+        limits = DryerLimits::of(dryer_info_);
+    }
+    // Happy Hare states only its heater_max_temp; the floor and the longest cycle are
+    // DryerInfo's defaults, the same range the dryer overlay offers.
+    const auto verdict = classify_dryer_request(limits, temp_c, duration_min);
+    if (!verdict.accepted()) {
+        return dryer_refusal_error(verdict, limits);
     }
 
     // Happy Hare uses TIMER= (minutes) not DURATION=, and has no FAN parameter.
@@ -4020,6 +4028,7 @@ AmsError AmsBackendHappyHare::update_drying(float temp_c, int duration_min, int 
         std::optional<float> humidity;
         std::vector<int> gates;
         bool rotate = false;
+        DryerLimits limits;
         {
             std::lock_guard<std::mutex> lock(mutex_);
             if (!want_temp) {
@@ -4028,6 +4037,13 @@ AmsError AmsBackendHappyHare::update_drying(float temp_c, int duration_min, int 
             humidity = dry_humidity_target_;
             gates = dry_gates_;
             rotate = dry_rotate_;
+            limits = DryerLimits::of(dryer_info_);
+        }
+        // Judged before the stop, so a restart that would be refused leaves the
+        // running cycle alone.
+        const auto verdict = classify_dryer_request(limits, target, duration_min);
+        if (!verdict.accepted()) {
+            return dryer_refusal_error(verdict, limits);
         }
         auto stopped = stop_drying(unit);
         if (!stopped.success()) {
@@ -4040,11 +4056,16 @@ AmsError AmsBackendHappyHare::update_drying(float temp_c, int duration_min, int 
     // per-gate heaters a TEMP= names the heaters it turns on, so it goes only to the
     // gates drying.
     std::vector<std::string> gate_targets;
+    DryerLimits limits;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (!dry_gates_.empty()) {
             gate_targets = heater_targets_for_gates_locked(dry_gates_);
         }
+        limits = DryerLimits::of(dryer_info_);
+    }
+    if (!dryer_temp_in_range(limits, temp_c)) {
+        return dryer_refusal_error({DryerRefusal::Temperature, temp_c, duration_min}, limits);
     }
     const std::string cmd = fmt::format("MMU_HEATER TEMP={:.0f}", temp_c);
     return gate_targets.empty() ? send_heater_command(cmd, unit)

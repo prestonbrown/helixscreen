@@ -1835,8 +1835,7 @@ AmsError AmsBackendQidi::start_drying(float temp_c, int duration_min, int fan_pc
         }
         limits = DryerLimits::of(dryer_info_[static_cast<size_t>(unit)]);
     }
-    const auto verdict =
-        classify_dryer_request(limits, temp_c, duration_min, DryerRequestPolicy::Refuse);
+    const auto verdict = classify_dryer_request(limits, temp_c, duration_min);
     if (!verdict.accepted()) {
         return dryer_refusal_error(verdict, limits);
     }

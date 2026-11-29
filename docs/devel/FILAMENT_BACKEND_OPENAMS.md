@@ -254,8 +254,8 @@ A unit offers drying when `devices.<unit>.capabilities.dryer` is true and
 reports the unit's range (`dryer_target_min_c` / `dryer_target_max_c`), whether it is running
 (any `dryer.state` other than off, idle or fault), its target, the time left, the chamber
 temperature (`telemetry.dryer.chamber_c`) and the fan. The generic environment indicator and
-overlay drive it per unit. Start clamps the target to the unit's range and the duration to
-1 s - 7 days and sends `OAMS_DRYER_START OAMS=<units[].id> TARGET=<C> DURATION=<s>`; stop sends
+overlay drive it per unit. Start refuses a target outside the unit's range or a duration
+outside 1 minute - 7 days, sending nothing, and otherwise sends `OAMS_DRYER_START OAMS=<units[].id> TARGET=<C> DURATION=<s>`; stop sends
 `OAMS_DRYER_STOP OAMS=<idx>`. A unit with `dryer_requires_unloaded` (the AMS 2 Pro) refuses
 to start while any of its bays is loaded. klipper_openams publishes no `devices`, so it shows
 no climate readout and no dryer.

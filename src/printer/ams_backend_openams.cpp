@@ -931,8 +931,10 @@ AmsError AmsBackendOpenAms::start_drying(float temp_c, int duration_min, int fan
         // Seven days is the firmware's ceiling whatever the capabilities state.
         DryerLimits limits = DryerLimits::of(dryer.info);
         limits.max_duration_min = openams::kMaxDryerSeconds / 60;
-        const auto verdict =
-            classify_dryer_request(limits, temp_c, duration_min, DryerRequestPolicy::Clamp);
+        const auto verdict = classify_dryer_request(limits, temp_c, duration_min);
+        if (!verdict.accepted()) {
+            return dryer_refusal_error(verdict, limits);
+        }
         const int seconds = verdict.duration_min * 60;
         gcode = fmt::format("OAMS_DRYER_START OAMS={} TARGET={:g} DURATION={}", unit_oams_idx_[u],
                             verdict.temp_c, seconds);

@@ -1007,8 +1007,7 @@ AmsError AmsBackendMultiAce::start_drying(float temp_c, int duration_min, int fa
         return AmsErrorHelper::not_supported("Drying on a unit with no ACE");
     }
     const auto limits = DryerLimits::of(dryer);
-    const auto verdict =
-        classify_dryer_request(limits, temp_c, duration_min, DryerRequestPolicy::Refuse);
+    const auto verdict = classify_dryer_request(limits, temp_c, duration_min);
     if (!verdict.accepted()) {
         return dryer_refusal_error(verdict, limits);
     }
