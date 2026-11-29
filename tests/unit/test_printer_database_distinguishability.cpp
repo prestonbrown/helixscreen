@@ -296,3 +296,25 @@ TEST_CASE("a printer database entry's own fingerprint scores for that entry",
         CHECK(result.confidence >= strongest);
     }
 }
+
+TEST_CASE("every printer name and alias is claimed by exactly one entry",
+          "[printer][database][aliases]") {
+    // The name lookup is case-insensitive and lets a current name win over an
+    // alias, so a shared spelling would silently send a printer to the wrong
+    // entry's picture and presets.
+    const json db = load_database();
+    std::map<std::string, std::string> owner;
+    const auto claim = [&](const std::string& spelling, const std::string& id) {
+        const std::string key = helix::text_io::to_lower(spelling);
+        const auto [it, inserted] = owner.emplace(key, id);
+        INFO("'" << spelling << "' claimed by " << it->second << " and " << id);
+        CHECK(inserted);
+    };
+    for (const auto& entry : db["printers"]) {
+        const std::string id = entry.value("id", "");
+        claim(entry.value("name", ""), id);
+        for (const auto& alias : entry.value("aliases", json::array())) {
+            claim(alias.get<std::string>(), id);
+        }
+    }
+}
