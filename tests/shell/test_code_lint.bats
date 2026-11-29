@@ -2274,6 +2274,46 @@ EOF
     contains "app_boot.cpp does not call" "$output"
 }
 
+@test "the custom-widget lint fires on a boot path that skips the shared list or registers its own" {
+    local boot=firmware/helixscreen-esp32/components/helixapp/app_boot.cpp
+    fixture_root
+    printf '    helix::register_custom_widgets();\n' | put src/application/application_startup.cpp
+    printf '    helix::register_custom_widgets();\n' | put "$boot"
+    run lint_custom_widgets_shared
+    [ "$status" -eq 0 ] || fail "$output"
+    printf '    helix::register_custom_widgets();\n    helix::ui::register_plate_glow_widget();\n' |
+        put src/application/application_startup.cpp
+    run lint_custom_widgets_shared
+    [ "$status" -eq 1 ]
+    contains "application_startup.cpp:2:" "$output"
+    printf '    helix::register_custom_widgets();\n' | put src/application/application_startup.cpp
+    printf '    ui_card_register();\n' | put "$boot"
+    run lint_custom_widgets_shared
+    [ "$status" -eq 1 ]
+    contains "app_boot.cpp does not call register_custom_widgets() once" "$output"
+    contains "app_boot.cpp:1:" "$output"
+}
+
+@test "the custom-widget lint reads every desktop boot file and code, not comments" {
+    local boot=firmware/helixscreen-esp32/components/helixapp/app_boot.cpp
+    fixture_root
+    printf 'void register_custom_widgets() {\n    ui::register_unit_art_widget();\n    ui_temp_display_init();\n}\n' |
+        put src/xml_registration.cpp
+    printf '    helix::register_custom_widgets();\n    ui_notification_init();\n' | put src/application/application_startup.cpp
+    printf '    helix::register_custom_widgets();\n' | put "$boot"
+    run lint_custom_widgets_shared
+    [ "$status" -eq 0 ] || fail "$output"
+    printf '    ui_temp_display_init();\n' | put src/application/application.cpp
+    run lint_custom_widgets_shared
+    [ "$status" -eq 1 ]
+    contains "src/application/application.cpp:1:" "$output"
+    printf '    // helix::register_custom_widgets(); runs in Phase 5\n' | put src/application/application.cpp
+    printf '    // helix::register_custom_widgets(); runs in Phase 5\n' | put "$boot"
+    run lint_custom_widgets_shared
+    [ "$status" -eq 1 ]
+    contains "app_boot.cpp does not call register_custom_widgets() once" "$output"
+}
+
 @test "the RegistryKey name lint names a name two keys share" {
     local d="$BATS_TEST_TMPDIR/keys"
     mkdir -p "$d"

@@ -32,26 +32,13 @@
 
 #include "app_boot.h"
 
-#include "ui_ams_mini_status.h"
-#include "ui_bed_mesh.h"
-#include "ui_card.h"
 #include "ui_change_host_modal.h"
-#include "ui_component_header_bar.h"
-#include "ui_dialog.h"
-#include "ui_gcode_viewer.h"
-#include "ui_gradient_canvas.h"
 #include "ui_guided_device_flow.h"
-#include "ui_humidity_drop.h"
-#include "ui_icon.h"
 #include "ui_nav_manager.h"
 #include "ui_notification_history.h"
 #include "ui_notification_manager.h"
 #include "ui_panel_ams.h"
 #include "ui_panel_home.h"
-#include "ui_severity_card.h"
-#include "ui_switch.h"
-#include "ui_temp_display.h"
-#include "ui_tile_rung.h"
 
 #include "ams_state.h"
 #include "app_globals.h"
@@ -79,7 +66,6 @@
 #include "freertos/task.h"
 #include "hardware_fingerprint.h"
 #include "helix_fs.h"
-#include "helix_sparkline.h"
 #include "i_moonraker_client.h"
 #include "job_queue_state.h"
 #include "lap_log.h"
@@ -99,7 +85,6 @@
 #include "scroll_blit.h"
 #include "sdkconfig.h"
 #include "session_wiring.h"
-#include "setting_group.h"
 #include "src/xml/lv_xml.h"
 #include "status_dispatch.h"
 #include "subject_initializer.h"
@@ -207,30 +192,6 @@ HostPort parse_moonraker_kconfig_url(const std::string& url) {
     const int port =
         helix::text_io::parse_leading<int>(working.substr(colon_pos + 1)).value_or(7125);
     return {host, port};
-}
-
-// Register the custom C++ widgets the XML components extend. Same set as the
-// desktop register_widgets() phase (application.cpp:1517) minus the subsystems
-// gated off for v1 (camera/gcode-3D/etc.). helix::ui::gcode_viewer_register() resolves
-// to the no-op #else branch in ui_gcode_viewer.cpp on ESP (HELIX_HAS_GCODE_
-// VIEWER=0) — it still registers a stub <gcode_viewer> widget so XML that names
-// it parses.
-void register_widgets() {
-    helix::ui::icon::register_widget();
-    helix::ui::register_tile_rung_binding();
-    ui_switch_register();
-    ui_card_register();
-    setting_group_register();
-    ui_temp_display_init();
-    ui_ams_mini_status_init();
-    ui_severity_card_register();
-    ui_dialog_register();
-    ui_bed_mesh_register();
-    helix::ui::gcode_viewer_register();
-    ui_gradient_canvas_register();
-    helix::ui::register_helix_sparkline_widget();
-    helix::ui::register_humidity_drop_widget();
-    ui_component_header_bar_init();
 }
 
 // The restart fallback of a live switch: boot connects to the active printer, with every
@@ -943,7 +904,7 @@ extern "C" void app_boot_ui(void) {
     log_heap_milestone("theme-up");
 
     // Phase 5: custom widgets.
-    register_widgets();
+    helix::register_custom_widgets();
 
     // Phase 6: translations for the active locale (before XML create — layout
     // + bindings resolve lv_tr() strings).

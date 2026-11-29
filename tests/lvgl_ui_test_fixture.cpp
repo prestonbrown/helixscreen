@@ -10,24 +10,7 @@
 #include "theme_manager.h"
 
 // Custom widgets (must be registered before XML components that use them)
-#include "ui_bed_mesh.h"
-#include "ui_card.h"
-#include "ui_component_header_bar.h"
-#include "ui_dialog.h"
-#include "ui_filament_motion_glyph.h"
-#include "ui_gcode_viewer.h"
-#include "ui_gradient_canvas.h"
-#include "ui_humidity_drop.h"
-#include "ui_icon.h"
-#include "ui_plate_glow.h"
-#include "ui_severity_card.h"
-#include "ui_switch.h"
-#include "ui_temp_display.h"
 #include "ui_text_input.h"
-#include "ui_tile_rung.h"
-#include "ui_unit_art.h"
-
-#include "setting_group.h"
 
 // XML registration
 #include "ui_overlay_temp_graph.h"
@@ -139,30 +122,10 @@ void LVGLUITestFixture::init_theme() {
 void LVGLUITestFixture::register_widgets() {
     spdlog::debug("[LVGLUITestFixture] Registering custom widgets...");
 
-    // Register C++ widgets in dependency order
-    // These are needed before XML components that embed them
-    helix::ui::icon::register_widget();
-    helix::ui::register_unit_art_widget();
-    helix::ui::register_humidity_drop_widget();
-    helix::ui::register_filament_motion_glyph_widget();
-    helix::ui::register_plate_glow_widget();
-    helix::ui::register_tile_rung_binding();
-    ui_switch_register();
-    ui_card_register();
-    ui_temp_display_init();
-    ui_severity_card_register();
-    ui_dialog_register();
-    ui_bed_mesh_register();
-    helix::ui::gcode_viewer_register();
-    ui_gradient_canvas_register();
-    // Grouped-list card used by every settings-style overlay
-    setting_group_register();
-
-    // Initialize text input widget
+    // The boots' own list, so a component a test builds finds the widgets it
+    // extends exactly as the app does.
+    helix::register_custom_widgets();
     ui_text_input_init();
-
-    // Initialize component systems
-    ui_component_header_bar_init();
 
     m_widgets_registered = true;
     spdlog::debug("[LVGLUITestFixture] Custom widgets registered");
