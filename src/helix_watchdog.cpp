@@ -25,6 +25,7 @@
 #include "board_identity.h"
 #include "config.h"
 #include "core/data_root_resolver.h"
+#include "core/text_io.h"
 #include "display_backend.h"
 #include "install_root_cwd.h"
 #ifdef HELIX_DISPLAY_DRM
@@ -58,6 +59,7 @@
 #include <signal.h>
 #include <string>
 #include <sys/reboot.h>
+#include <sys/resource.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #include <vector>
@@ -158,6 +160,8 @@ struct CrashInfo {
     bool was_signaled = false;
     std::string signal_name;
     time_t crash_time = 0;
+    time_t started = 0; ///< wall clock at launch, for write_record_if_absent()
+    helix::crash_record::KillEvidence kill_evidence; ///< filled for a SIGKILL death only
 };
 
 // =============================================================================
@@ -445,6 +449,10 @@ static void cleanup_splash(pid_t splash_pid) {
 static CrashInfo run_child_process(const WatchdogArgs& args, pid_t splash_pid) {
     CrashInfo crash = {};
     const time_t started = time(nullptr);
+    const auto started_mono = std::chrono::steady_clock::now();
+    crash.started = started;
+    // The baseline a SIGKILL's OOM-kill deltas are measured from: a few small reads.
+    crash.kill_evidence.at_start = helix::crash_record::read_oom_counters();
 
     // Build argv for execv - need to own the strings for splash_pid arg
     std::vector<std::string> arg_strings;
@@ -544,9 +552,11 @@ static CrashInfo run_child_process(const WatchdogArgs& args, pid_t splash_pid) {
 
     // Parent: wait for child with proper EINTR handling
     // Use waitpid(-1) to reap any child, including splash process
+    // wait4, not waitpid: the reaped child's rusage carries its peak RSS for free.
     int status;
+    struct rusage usage {};
     while (true) {
-        pid_t result = waitpid(-1, &status, 0);
+        pid_t result = wait4(-1, &status, 0, &usage);
 
         if (result == child_pid) {
             // helix-screen exited
@@ -607,9 +617,22 @@ static CrashInfo run_child_process(const WatchdogArgs& args, pid_t splash_pid) {
         crash.signal_name = strsignal(crash.signal_num);
         spdlog::warn("[Watchdog] Child killed by signal {} ({})", crash.signal_num,
                      crash.signal_name);
+        if (crash.signal_num == SIGKILL) {
+            // Read now, while the pressure that led to the kill is still in the averages.
+            // The victim's own memory is already freed, so MemAvailable reads after it.
+            auto& ev = crash.kill_evidence;
+            ev.uptime_sec = static_cast<long>(std::chrono::duration_cast<std::chrono::seconds>(
+                                                  std::chrono::steady_clock::now() - started_mono)
+                                                  .count());
+            ev.peak_rss_kb = static_cast<long long>(usage.ru_maxrss); // kB on Linux
+            ev.meminfo = helix::text_io::read_file("/proc/meminfo", 8192).value_or("");
+            ev.pressure = helix::text_io::read_file("/proc/pressure/memory", 512).value_or("");
+            ev.at_death = helix::crash_record::read_oom_counters();
+        }
         // The app's handler records the crash signals it catches; one it does not
         // catch, or one that kills it before the handler writes, leaves no record
-        // unless this one. A stop request (TERM, KILL, INT) is not a crash, and a
+        // unless this one. A stop request (TERM, INT) is not a crash, a SIGKILL is
+        // recorded by run_watchdog() once it knows whether a stop explains it, and a
         // --test child records nothing, as the app itself does not.
         const bool test_child = std::find(args.child_args.begin(), args.child_args.end(),
                                           "--test") != args.child_args.end();
@@ -1214,6 +1237,31 @@ static int run_watchdog(WatchdogArgs args) {
                 fs::remove(marker, ec);
                 was_update_restart = true;
                 spdlog::info("[Watchdog] Consumed update restart marker");
+            }
+        }
+
+        // A SIGKILL leaves no record of its own. One that a stop request or an update
+        // restart explains is not a crash; any other one is recorded before the dialog.
+        {
+            helix::crash_record::DeathFacts facts;
+            facts.was_signaled = crash.was_signaled;
+            facts.signal = crash.signal_num;
+            facts.stop_requested = g_quit != 0;
+            facts.update_restart = was_update_restart;
+            facts.test_child = std::find(args.child_args.begin(), args.child_args.end(),
+                                         "--test") != args.child_args.end();
+            if (helix::crash_record::classify_death(facts) ==
+                helix::crash_record::DeathRecord::Killed) {
+                const std::string record = helix::crash_record::format_kill_record(
+                    crash.kill_evidence, HELIX_VERSION, static_cast<long>(crash.crash_time),
+                    "watchdog");
+                if (helix::crash_record::write_record_if_absent(helix::writable_path("crash.txt"),
+                                                                record,
+                                                                static_cast<long>(crash.started))) {
+                    spdlog::info("[Watchdog] Wrote a crash record for SIGKILL (uptime {}s, peak "
+                                 "RSS {} kB)",
+                                 crash.kill_evidence.uptime_sec, crash.kill_evidence.peak_rss_kb);
+                }
             }
         }
 
