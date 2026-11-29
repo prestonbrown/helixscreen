@@ -276,6 +276,10 @@ These are the native verbs from GoKlipper `extras_ace.go` (ValgACE mirrors them)
 
 > Note: `ACE_RECOVER` and `ACE_RESET` are **not** native GoKlipper commands — do not send them on the native path.
 
+`reset()` sends `ACE_RESET` only once the backend is started and not busy (`check_preconditions()`);
+`recover()` sends `ACE_RECOVER` once it is started, busy or not, since a stuck operation is what
+recovery is for.
+
 ### REST Endpoints (community fallback only)
 
 These belong to ValgACE's Moonraker component (`ace_status.py`) and are used **only** on the community fallback path; the native Rinkhals deployment never uses them. BunnyACE/DuckACE users must install ValgACE's `ace_status.py` separately to get this bridge.

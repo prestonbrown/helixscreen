@@ -660,11 +660,23 @@ AmsError AmsBackendAce::do_change_tool(int tool_number) {
 // ============================================================================
 
 AmsError AmsBackendAce::recover() {
+    // Started is the whole gate: a stuck operation is what recovery is for,
+    // so a busy system must still reach ACE_RECOVER.
+    if (!running_) {
+        return AmsErrorHelper::not_connected(std::string(backend_log_tag()) +
+                                             " backend not started");
+    }
     spdlog::info("[ACE] Attempting recovery");
     return execute_gcode("ACE_RECOVER");
 }
 
 AmsError AmsBackendAce::reset() {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (AmsError precondition = check_preconditions(); !precondition) {
+            return precondition;
+        }
+    }
     spdlog::info("[ACE] Resetting");
     return execute_gcode("ACE_RESET");
 }
