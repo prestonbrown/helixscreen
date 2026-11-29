@@ -59,18 +59,33 @@ std::vector<Request> ace_pro_requests(const std::string& prefix) {
     };
 }
 
+/// Drives every row through start_drying() and checks them once: each row whose
+/// outcome differs is listed.
 template <typename Backend, typename Sent>
 void check_requests(Backend& backend, Sent& sent, int unit, const std::vector<Request>& rows) {
+    std::vector<std::string> mismatches;
     for (const Request& row : rows) {
-        INFO(row.temp_c << "C " << row.duration_min << "min");
         sent.clear();
         const AmsError err = backend.start_drying(row.temp_c, row.duration_min, -1, unit);
-        if (row.sent.empty()) {
-            CHECK((!err.success() && sent.empty()));
-        } else {
-            CHECK((err.success() && sent == std::vector<std::string>{row.sent}));
+        const bool as_expected =
+            row.sent.empty() ? (!err.success() && sent.empty())
+                             : (err.success() && sent == std::vector<std::string>{row.sent});
+        if (!as_expected) {
+            std::string got = err.success() ? "accepted:" : "refused:";
+            for (const auto& g : sent) {
+                got += " [" + std::string(g) + "]";
+            }
+            mismatches.push_back(std::to_string(row.temp_c) + "C " +
+                                 std::to_string(row.duration_min) + "min: expected [" + row.sent +
+                                 "], got " + got);
         }
     }
+    std::string list;
+    for (const auto& m : mismatches) {
+        list += m + "\n";
+    }
+    INFO(list);
+    CHECK(mismatches.empty());
 }
 
 class CapturingMultiAce : public test::StartedBackend<AmsBackendMultiAce> {
@@ -142,13 +157,13 @@ TEST_CASE_METHOD(HelixTestFixture, "OpenAMS start_drying refuses outside the uni
                  "[dryer_request][openams]") {
     OpenAmsHarness backend;
     backend.feed(openams_json::dryer_manager());
-    // Unit 0 states 45..60 C; the firmware takes up to seven days.
+    // Unit 0 (ams_ht) states 45..80 C; the firmware takes up to seven days.
     check_requests(backend, backend.commands, 0,
                    {
                        {45.0f, 1, "OAMS_DRYER_START OAMS=1 TARGET=45 DURATION=60"},
-                       {60.0f, 10080, "OAMS_DRYER_START OAMS=1 TARGET=60 DURATION=604800"},
+                       {80.0f, 10080, "OAMS_DRYER_START OAMS=1 TARGET=80 DURATION=604800"},
                        {55.5f, 120, "OAMS_DRYER_START OAMS=1 TARGET=55.5 DURATION=7200"},
-                       {70.0f, 60, ""},
+                       {85.0f, 60, ""},
                        {30.0f, 60, ""},
                        {kNaN, 60, ""},
                        {kInf, 60, ""},
@@ -157,9 +172,27 @@ TEST_CASE_METHOD(HelixTestFixture, "OpenAMS start_drying refuses outside the uni
                        {55.0f, -5, ""},
                        {55.0f, 999999, ""},
                    });
-    const AmsError hot = backend.start_drying(70.0f, 60, -1, 0);
+    const AmsError hot = backend.start_drying(85.0f, 60, -1, 0);
     CHECK(hot.user_msg == "Invalid temperature");
-    CHECK(hot.suggestion == "Set temperature between 45°C and 60°C");
+    CHECK(hot.suggestion == "Set temperature between 45°C and 80°C");
+}
+
+TEST_CASE_METHOD(HelixTestFixture, "OpenAMS judges no side of the range it leaves unset",
+                 "[dryer_request][openams]") {
+    // A stated bound of 0 is unset, as DryerInfo::clamp_temp reads it: only the
+    // stated floor and a real (finite, positive) target are required.
+    nlohmann::json ht = openams_json::dryer_device(true);
+    ht["capabilities"]["dryer_target_max_c"] = 0.0;
+    OpenAmsHarness backend;
+    backend.feed(openams_json::dryer_manager(-1, ht));
+    check_requests(backend, backend.commands, 0,
+                   {
+                       {95.0f, 60, "OAMS_DRYER_START OAMS=1 TARGET=95 DURATION=3600"},
+                       {45.0f, 60, "OAMS_DRYER_START OAMS=1 TARGET=45 DURATION=3600"},
+                       {44.0f, 60, ""},
+                       {kInf, 60, ""},
+                       {kNaN, 60, ""},
+                   });
 }
 
 TEST_CASE("Happy Hare refuses a dryer request outside the heater's range",
@@ -196,5 +229,30 @@ TEST_CASE("Happy Hare refuses a dryer request outside the heater's range",
         helper.clear_captured_gcodes();
         CHECK_FALSE(helper.update_drying(-1.0f, 721, -1, 0).success());
         CHECK(helper.captured_gcodes.empty());
+    }
+    SECTION("a retime with no published target keeps the unit's cycle target") {
+        helper.test_parse_mmu_state(
+            {{"drying", nlohmann::json::array({{{"temp", 50.0}, {"time", 60}}})}});
+        REQUIRE(HappyHareTestAccess::dryer_info(helper).target_temp_c == 0.0f);
+        helper.clear_captured_gcodes();
+        CHECK(helper.update_drying(-1.0f, 90, -1, 0).success());
+        CHECK(helper.captured_gcodes ==
+              std::vector<std::string>{"MMU_HEATER STOP=1", "MMU_HEATER DRY=1 TEMP=50 TIMER=90"});
+    }
+    SECTION("a retime with no target at all says the dryer is not running") {
+        REQUIRE(HappyHareTestAccess::dryer_info(helper).target_temp_c == 0.0f);
+        helper.clear_captured_gcodes();
+        const AmsError err = helper.update_drying(-1.0f, 90, -1, 0);
+        CHECK(err.user_msg == "Dryer is not running");
+        CHECK(helper.captured_gcodes.empty());
+    }
+    SECTION("a ceiling below the default floor leaves every target up to it open") {
+        HappyHareTestAccess::dryer_info(helper).max_temp_c = 30.0f;
+        check_requests(helper, helper.captured_gcodes, 0,
+                       {
+                           {30.0f, 60, "MMU_HEATER DRY=1 TEMP=30 TIMER=60"},
+                           {25.0f, 60, "MMU_HEATER DRY=1 TEMP=25 TIMER=60"},
+                           {31.0f, 60, ""},
+                       });
     }
 }

@@ -41,6 +41,17 @@ namespace tio = ::helix::text_io;
 
 namespace {
 
+/// The range a drying request is judged against. Happy Hare states only
+/// heater_max_temp; the floor is DryerInfo's default. A ceiling configured below that
+/// floor drops the floor, so every target up to the heater's own ceiling stays open.
+DryerLimits heater_dryer_limits(const DryerInfo& dryer) {
+    DryerLimits limits = DryerLimits::of(dryer);
+    if (limits.max_temp_c > 0.0f && limits.max_temp_c < limits.min_temp_c) {
+        limits.min_temp_c = 0.0f;
+    }
+    return limits;
+}
+
 /// The two printer.mmu filament_pos values Happy Hare's own check_if_loaded()
 /// treats as "not loaded" (mmu.py FILAMENT_POS_UNKNOWN / FILAMENT_POS_UNLOADED).
 /// Every other position, including the intermediate ones, is refused.
@@ -2010,6 +2021,11 @@ void AmsBackendHappyHare::apply_heater_config(const nlohmann::json& settings,
             // this key is present whether or not a heater is fitted.
             dryer_info_.max_temp_c = *max_temp;
             spdlog::info("[AMS HappyHare] Heater max temp: {:.1f}°C", *max_temp);
+            if (*max_temp < dryer_info_.min_temp_c) {
+                spdlog::warn("[AMS HappyHare] heater_max_temp {:.1f}°C is below the {:.0f}°C "
+                             "drying floor; any target up to it is accepted",
+                             *max_temp, dryer_info_.min_temp_c);
+            }
         } else {
             spdlog::warn("[AMS HappyHare] Could not parse heater_max_temp");
         }
@@ -3903,7 +3919,7 @@ AmsError AmsBackendHappyHare::start_drying_cycle(float temp_c, int duration_min,
         if (!dryer_info_.supported) {
             return AmsErrorHelper::not_supported("Dryer not available on this hardware");
         }
-        limits = DryerLimits::of(dryer_info_);
+        limits = heater_dryer_limits(dryer_info_);
     }
     // Happy Hare states only its heater_max_temp; the floor and the longest cycle are
     // DryerInfo's defaults, the same range the dryer overlay offers.
@@ -4033,11 +4049,24 @@ AmsError AmsBackendHappyHare::update_drying(float temp_c, int duration_min, int 
             std::lock_guard<std::mutex> lock(mutex_);
             if (!want_temp) {
                 target = dryer_info_.target_temp_c;
+                // Happy Hare may publish no heater target; the unit's own cycle names it.
+                if (!(target > 0.0f) && unit >= 0 &&
+                    static_cast<size_t>(unit) < drying_cycles_.size()) {
+                    const auto& cycle = drying_cycles_[static_cast<size_t>(unit)];
+                    if (cycle && cycle->temp_c) {
+                        target = *cycle->temp_c;
+                    }
+                }
             }
             humidity = dry_humidity_target_;
             gates = dry_gates_;
             rotate = dry_rotate_;
-            limits = DryerLimits::of(dryer_info_);
+            limits = heater_dryer_limits(dryer_info_);
+        }
+        // A retime keeps the running target; with none known there is no cycle to retime.
+        if (!want_temp && !(target > 0.0f)) {
+            return AmsError(AmsResult::WRONG_STATE, "No drying target to restart with",
+                            lv_tr("Dryer is not running"));
         }
         // Judged before the stop, so a restart that would be refused leaves the
         // running cycle alone.
@@ -4062,7 +4091,7 @@ AmsError AmsBackendHappyHare::update_drying(float temp_c, int duration_min, int 
         if (!dry_gates_.empty()) {
             gate_targets = heater_targets_for_gates_locked(dry_gates_);
         }
-        limits = DryerLimits::of(dryer_info_);
+        limits = heater_dryer_limits(dryer_info_);
     }
     if (!dryer_temp_in_range(limits, temp_c)) {
         return dryer_refusal_error({DryerRefusal::Temperature, temp_c, duration_min}, limits);

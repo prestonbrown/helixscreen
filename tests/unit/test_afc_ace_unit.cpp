@@ -205,16 +205,21 @@ TEST_CASE_METHOD(LVGLTestFixture, "AFC ACE unit: start_drying refuses outside th
         {45.0f, -1, nullptr},
         {45.0f, 721, nullptr},
     };
+    std::string mismatches;
     for (const Request& row : rows) {
-        INFO(row.temp_c << "C " << row.duration_min << "min");
         afc.gcodes.clear();
         const AmsError err = afc.start_drying(row.temp_c, row.duration_min, -1, 0);
-        if (row.sent) {
-            CHECK((err.success() && afc.gcodes == std::vector<std::string>{row.sent}));
-        } else {
-            CHECK((!err.success() && afc.gcodes.empty()));
+        const bool as_expected =
+            row.sent ? (err.success() && afc.gcodes == std::vector<std::string>{row.sent})
+                     : (!err.success() && afc.gcodes.empty());
+        if (!as_expected) {
+            mismatches += std::to_string(row.temp_c) + "C " + std::to_string(row.duration_min) +
+                          "min: " + (err.success() ? "accepted" : "refused") + ", " +
+                          std::to_string(afc.gcodes.size()) + " sent\n";
         }
     }
+    INFO(mismatches);
+    CHECK(mismatches.empty());
     const AmsError cold = afc.start_drying(34.9f, 60, -1, 0);
     CHECK(cold.suggestion == "Set temperature between 35°C and 55°C");
 }

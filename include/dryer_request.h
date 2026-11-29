@@ -54,14 +54,16 @@ struct DryerRequestVerdict {
     }
 };
 
-/// Whether @p temp_c lies in [min_temp_c, max_temp_c] inclusive. NaN never does.
+/// Whether @p temp_c is a target @p limits allow: a finite temperature above 0, at or
+/// above min_temp_c and at or below max_temp_c. A bound of 0 or below is unset and
+/// judges nothing on its side, as DryerInfo::clamp_temp() reads it.
 [[nodiscard]] bool dryer_temp_in_range(const DryerLimits& limits, float temp_c);
 
 /**
  * @brief Classify a drying request against @p limits
  *
  * A request outside the unit's limits is refused before anything is sent: the
- * temperature must pass dryer_temp_in_range() (so NaN and infinities are refused),
+ * temperature must pass dryer_temp_in_range() (NaN and infinities never do),
  * then the duration must lie in [1, max_duration_min]. Temperature is judged first.
  * An accepted request is sent exactly as given.
  */

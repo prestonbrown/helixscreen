@@ -27,6 +27,8 @@ constexpr DryerLimits kAcePro{35.0f, 55.0f, 720};
 constexpr DryerLimits kWeekUnit{45.0f, 60.0f, 10080};
 /// No temperature bounds stated.
 constexpr DryerLimits kUnbounded{0.0f, 0.0f, 10080};
+/// A floor and no stated ceiling.
+constexpr DryerLimits kFloorOnly{45.0f, 0.0f, 720};
 
 struct Row {
     const char* name;
@@ -74,16 +76,31 @@ TEST_CASE("classify_dryer_request: limits x requests", "[dryer_request]") {
          kNaN,
          0,
          {R::Temperature, kNaN, 0}},
-        // A bound of 0 is read literally: only 0 C is in range.
-        {"unbounded accepts only zero", kUnbounded, 0.0f, 60, {R::None, 0.0f, 60}},
-        {"unbounded refuses a real target", kUnbounded, 50.0f, 60, {R::Temperature, 50.0f, 60}},
+        // A bound of 0 is unset and judges nothing on its side; a target must still be a
+        // finite temperature above 0.
+        {"unbounded takes a hot target", kUnbounded, 95.0f, 60, {R::None, 95.0f, 60}},
+        {"unbounded takes a low target", kUnbounded, 5.0f, 60, {R::None, 5.0f, 60}},
+        {"unbounded refuses zero", kUnbounded, 0.0f, 60, {R::Temperature, 0.0f, 60}},
+        {"unbounded refuses a negative target", kUnbounded, -5.0f, 60, {R::Temperature, -5.0f, 60}},
+        {"unbounded refuses NaN", kUnbounded, kNaN, 60, {R::Temperature, kNaN, 60}},
+        {"unbounded refuses +inf", kUnbounded, kInf, 60, {R::Temperature, kInf, 60}},
+        {"no ceiling takes a hot target", kFloorOnly, 95.0f, 60, {R::None, 95.0f, 60}},
+        {"no ceiling keeps the floor", kFloorOnly, 44.0f, 60, {R::Temperature, 44.0f, 60}},
     };
+    std::vector<std::string> mismatches;
     for (const Row& row : rows) {
-        INFO(row.name);
         const auto got = classify_dryer_request(row.limits, row.temp_c, row.duration_min);
-        INFO("got " << describe(got) << ", expected " << describe(row.expected));
-        CHECK(got == row.expected);
+        if (!(got == row.expected)) {
+            mismatches.push_back(std::string(row.name) + ": got " + describe(got) + ", expected " +
+                                 describe(row.expected));
+        }
     }
+    std::string list;
+    for (const auto& m : mismatches) {
+        list += m + "\n";
+    }
+    INFO(list);
+    CHECK(mismatches.empty());
 }
 
 TEST_CASE("DryerLimits::of reads a dryer's range", "[dryer_request]") {
@@ -194,10 +211,19 @@ TEST_CASE("dryer_countdown counts whole minutes down to the end", "[dryer_reques
         {1800, 30, true}, {1799, 29, true}, {60, 1, true},    {59, 0, false},
         {0, 0, false},    {-59, 0, false},  {-120, 0, false},
     };
+    std::vector<std::string> mismatches;
     for (const Case& c : cases) {
-        INFO("seconds left " << c.seconds_left);
         const DryerCountdown got = dryer_countdown(kNow + c.seconds_left, kNow);
-        CHECK(got.remaining_min == c.remaining_min);
-        CHECK(got.running == c.running);
+        if (got.remaining_min != c.remaining_min || got.running != c.running) {
+            mismatches.push_back(std::to_string(c.seconds_left) + " s left: got " +
+                                 std::to_string(got.remaining_min) + " min, running " +
+                                 (got.running ? "yes" : "no"));
+        }
     }
+    std::string list;
+    for (const auto& m : mismatches) {
+        list += m + "\n";
+    }
+    INFO(list);
+    CHECK(mismatches.empty());
 }
