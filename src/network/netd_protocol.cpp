@@ -4,8 +4,8 @@
 #include "netd_protocol.h"
 
 #include "core/base64_field.h"
+#include "core/process_table.h"
 #include "core/text_io.h"
-#include "system/moonraker_local_probe.h"
 
 #include <spdlog/spdlog.h>
 
@@ -247,7 +247,7 @@ bool socket_present() {
 
 bool daemon_process_running(const std::string& proc_root) {
     const std::string bin = binary_path();
-    for (const auto& proc : helix::diag::read_process_table(proc_root)) {
+    for (const auto& proc : helix::proc::read_process_table(proc_root)) {
         if (proc.exe == bin)
             return true;
         // argv0 and argv1: the daemon run directly, or through an interpreter.
