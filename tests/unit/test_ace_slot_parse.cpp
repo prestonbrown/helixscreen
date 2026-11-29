@@ -143,6 +143,11 @@ TEST_CASE("check_dryer_request accepts the hardware range inclusive of both ends
     CHECK(check_dryer_request(d, 45.0f, 721).has_value());
 }
 
+TEST_CASE("check_dryer_request refuses a temperature that is not a number", "[ace][slot_parse]") {
+    const DryerInfo d = ace_pro_dryer_info();
+    CHECK(check_dryer_request(d, std::numeric_limits<float>::quiet_NaN(), 60).has_value());
+}
+
 TEST_CASE("restart_request keeps the cycle's target and what is left of it", "[ace][slot_parse]") {
     DryerInfo running = ace_pro_dryer_info();
     running.target_temp_c = 50.0f;

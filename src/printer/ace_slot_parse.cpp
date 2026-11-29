@@ -216,7 +216,7 @@ void apply_dryer_state(const json& data, DryerInfo& out) {
 
 std::optional<AmsError> check_dryer_request(const DryerInfo& dryer, float temp_c,
                                             int duration_min) {
-    if (temp_c < dryer.min_temp_c || temp_c > dryer.max_temp_c) {
+    if (!(temp_c >= dryer.min_temp_c && temp_c <= dryer.max_temp_c)) {
         return AmsError(
             AmsResult::COMMAND_FAILED, "Temperature out of range: " + std::to_string(temp_c),
             lv_tr("Invalid temperature"),
