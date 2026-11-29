@@ -7,8 +7,8 @@
 namespace helix::board {
 
 /// Which printer board this process runs on, or Generic when it drives a printer
-/// somewhere else. The unified `mips` build serves several boards, so the
-/// platform key alone cannot answer it; resolve() adds the runtime probe.
+/// somewhere else. The unified `mips` and `armv7` builds each serve several boards, so
+/// the platform key alone cannot answer it; resolve() adds the runtime probe.
 enum class Board {
     Generic, ///< Drives a printer somewhere else: Pi, x86, desktop, Android, K-Touch
     Ad5m,    ///< Adventurer 5M and 5M Pro, one board
@@ -40,13 +40,21 @@ struct Info {
     const char* firmware_package_dir;
     /// Where our own installer puts HelixScreen on this board, or nullptr.
     const char* installer_root;
+    /// A piezo on the board's sysfs PWM controller that the kernel leaves unexported, so
+    /// the PWM sound backend exports the channel itself and probes it without a named
+    /// channel. Only where the buzzer is known to sit there: on other boards that
+    /// controller can drive something else entirely (the Centauri Carbon's backlight).
+    bool sysfs_pwm_buzzer;
 };
 
 /// The board a build with platform key @p platform_key is on. "ad5m", "ad5x", "k1", "k2",
 /// "cc1" and "snapmaker-u1" map to their board with no filesystem access, and every other
-/// key except "mips" is Generic. For "mips" the FlashForge machine id names Ad5x, Creator5
-/// or Creator5Pro; otherwise a FlashForge mod tree without a machine id (the Forge-X
-/// chroot) is an Ad5x; otherwise the board is a K1. Probes resolve under @p probe_root.
+/// key except "mips" and "armv7" is Generic. For "mips" the FlashForge machine id names
+/// Ad5x, Creator5 or Creator5Pro; otherwise a FlashForge mod tree without a machine id (the
+/// Forge-X chroot) is an Ad5x; otherwise the board is a K1. For "armv7" an OpenCentauri
+/// COSMOS host is a Cc1, a host with an AD5M firmware's tree (FlashForge stock, ZMOD,
+/// Forge-X, Klipper Mod) an Ad5m, and a host with neither Generic. Probes resolve under
+/// @p probe_root.
 Board resolve(const std::string& platform_key, const std::string& probe_root = "/");
 
 /// resolve(platform::current_key(), "/"), computed once. The cached value never changes

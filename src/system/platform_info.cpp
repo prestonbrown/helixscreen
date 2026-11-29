@@ -223,6 +223,12 @@ std::optional<FlashForgeMachine> flashforge_machine_id(const std::string& probe_
         last_assignment_value(rooted(probe_root, "/etc/os-release"), "VERSION_CODENAME", true));
 }
 
+bool elegoo_cosmos_host(const std::string& probe_root) {
+    struct ::stat st {};
+    return ::stat(rooted(probe_root, "/usr/bin/update-cosmos").c_str(), &st) == 0 &&
+           S_ISREG(st.st_mode) && (st.st_mode & 0111) != 0;
+}
+
 const char* flashforge_machine_display_name(FlashForgeMachine machine) {
     switch (machine) {
     case FlashForgeMachine::Ad5x:

@@ -242,7 +242,7 @@ A single voice carries one note at a time, and a MOD gives it nothing to choose 
 
 This is a hardware verdict, not a preference: verified on an AD5M Pro 2026-08-30, the buzzer is a resonant piezo with no reconstruction filter, so a duty-modulated carrier demodulates as static -- an audible beat, not music. Note-frequency square waves are what the transducer is built for.
 
-Tracker builds are the Pi family, x86, native and unified MIPS (`mips k1 ad5x`, where the JzPwm backend drives a PC-speaker path with per-note buffers). ad5m/ad5m-br build no tracker: their buzzer could not play it anyway, and the note path runs on the sound thread of a single core. `HELIX_PWM_AUTO_EXPORT` still applies to ad5m/ad5m-br for tone SFX.
+Tracker builds are the Pi family, x86, native and unified MIPS (`mips k1 ad5x`, where the JzPwm backend drives a PC-speaker path with per-note buffers). armv7/ad5m-br build no tracker: their buzzer could not play it anyway, and the note path runs on the sound thread of a single core. The AD5M's channel auto-export still applies for tone SFX, decided by its board row (`sysfs_pwm_buzzer`).
 
 ### PWM PCM machinery (dormant)
 
@@ -254,7 +254,7 @@ The PCM render path stays compiled and unit-tested for hardware that can actuall
 - **Absolute pacing with a 20 µs spin budget** -- sleep (`TIMER_ABSTIME`) to each sample deadline minus 20 µs, then spin the final stretch. This absorbs hrtimer wake lateness without burning real CPU (`kPcmSpinBudgetNs`).
 - **Bounded catch-up** -- more than 2 samples late snaps the sample clock forward (resync) instead of bursting the missed writes, which would starve klippy (`kPcmCatchupMaxSamples`).
 - **Silence auto-park** -- 8 consecutive exactly-silent buffers (~512 ms at 64 ms/buffer) park the channel (duty 0, enable 0) and drop to a 10 ms poll. Each poll pulls an 80-frame probe (10 ms @ 8 kHz) from the render source at 1x real time and resumes the moment real audio shows up (`kPcmParkSilentBuffers`, `park_probe_frames()`).
-- **Channel auto-export** -- the stock AD5M kernel ships the beeper channel unexported; nothing materializes pwm6 until `initialize()` writes the channel number to `pwmchip0/export` (`HELIX_PWM_AUTO_EXPORT`, ad5m/ad5m-br only). This one is live for tone mode too: without it the backend never initializes and the AD5M has no audio at all after boot.
+- **Channel auto-export** -- the stock AD5M kernel ships the beeper channel unexported; nothing materializes pwm6 until `initialize()` writes the channel number to `pwmchip0/export` (the board row's `sysfs_pwm_buzzer`, true for the AD5M only; the armv7 binary's other board, the Centauri Carbon, drives its backlight from the same controller and never probes it). This one is live for tone mode too: without it the backend never initializes and the AD5M has no audio at all after boot.
 
 The PCM path stays dormant behind the transducer verdict above (nothing installs a render source on the AD5M's piezo), and the render loop's printer-safe shape (SCHED_IDLE, bounded catch-up, silence auto-park) is what keeps it harmless to leave compiled and unit-tested for hardware that can demodulate it.
 

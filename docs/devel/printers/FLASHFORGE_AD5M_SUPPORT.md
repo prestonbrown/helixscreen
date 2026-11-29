@@ -81,20 +81,24 @@ rule covers every printer whose firmware variant has its own preset (`_zmod`, `_
 
 | Target | Toolchain | Linking | Use |
 |--------|-----------|---------|-----|
-| `ad5m` | ARM GCC 10.3 in Docker (`make ad5m-docker`) | fully static | Release tarballs, sideload onto Forge-X / Klipper Mod / ZMOD |
+| `armv7` (spelled `ad5m` too) | ARM GCC 10.3 in Docker (`make armv7-docker`) | fully static | The release package `helixscreen-ad5m.zip`, sideload onto Forge-X / Klipper Mod / ZMOD. The same binary ships to the Centauri Carbon 1 |
 | `ad5m-br` | caller-provided (buildroot) | dynamic | Packaged by an outer build system such as Klipper Mod's buildroot |
 
-Both build the same armv7-a binary with `-DHELIX_PLATFORM_AD5M`, `-Os -flto`, the `medium` and
-`large` font tiers. The `HELIX_HAS_*` gates in `mk/cross.mk` compile out the label printer
-(`HELIX_HAS_LABEL_PRINTER := 0`) and the vendor filament backends CFS, IFS, ACE, QIDI and Snapmaker
-(`HELIX_HAS_CFS := 0` and friends). AFC, Happy Hare, OpenAMS and the tool changer have no gate and
-are always built. The `ad5m` target links statically because the toolchain sysroot
+Both build an armv7-a binary with `-DHELIX_PLATFORM_ARMV7` and `-Os -flto`, and both report the
+`armv7` platform key; the board is told apart at runtime (`helix::board::resolve`: a host without
+OpenCentauri COSMOS's `/usr/bin/update-cosmos` is the AD5M). `armv7` links all four font tiers and
+the label printer, since it also serves the Centauri Carbon's 480x272 panel; the AD5M's own
+`medium` and `large` tiers already link the same font objects, so that costs the AD5M nothing, and
+the label printer adds 152 KiB. `ad5m-br` keeps `medium` and `large` and compiles the label printer
+out (`HELIX_HAS_LABEL_PRINTER := 0`). Both compile out the vendor filament backends CFS, IFS, ACE,
+QIDI and Snapmaker (`HELIX_HAS_CFS := 0` and friends). AFC, Happy Hare, OpenAMS and the tool changer
+have no gate and are always built. The `armv7` target links statically because the toolchain sysroot
 carries glibc 2.33 symbols (`stat`, `fcntl`, `pow`) that the printer's glibc 2.25 lacks. The
 toolchain survey behind that choice is in
 [`../printer-research/FLASHFORGE_AD5M_TOOLCHAIN_NOTES.md`](../printer-research/FLASHFORGE_AD5M_TOOLCHAIN_NOTES.md).
 
 ```bash
-make ad5m-docker                          # build/ad5m/bin/helix-screen + helix-splash
+make armv7-docker                         # build/armv7/bin/helix-screen + helix-splash
 make deploy-ad5m AD5M_HOST=<ip>           # default host: ad5m.local
 make deploy-ad5m-fg AD5M_HOST=<ip>        # run in the foreground with debug logging
 make deploy-ad5m-bin AD5M_HOST=<ip>       # binaries only, fast iteration
@@ -138,8 +142,8 @@ Docker build, `certs/ca-certificates.crt`. Writable state is not installed.
 strips `/bin` from the binary's path to find `/opt/helixscreen/`, so no environment variables
 are needed.
 
-To check the install layout locally, build inside the `helixscreen/toolchain-ad5m` image
-(`make docker-toolchain-ad5m`) with `PLATFORM_TARGET=ad5m-br`, the `arm-none-linux-gnueabihf-`
+To check the install layout locally, build inside the `helixscreen/toolchain-armv7` image
+(`make docker-toolchain-armv7`) with `PLATFORM_TARGET=ad5m-br`, the `arm-none-linux-gnueabihf-`
 tools passed as `CC`/`CXX`/etc., and `SKIP_OPTIONAL_DEPS=1`, then run
 `make install PLATFORM_TARGET=ad5m-br DESTDIR=build/ad5m-br-staging`. From a worktree, also
 bind-mount the main repo at its own absolute path so the `lib/` symlinks resolve.

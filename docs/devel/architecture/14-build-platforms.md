@@ -14,7 +14,7 @@ the matrix; [`BUILD_SYSTEM.md`](../BUILD_SYSTEM.md) is the reference manual.
 flowchart TB
     subgraph hosts["Where the build runs"]
         DEV["Dev workstation<br/>PLATFORM_TARGET=native (SDL)"]
-        DOCKER["Per-target Docker images<br/>pi-docker, ad5m-docker, k2-docker, ..."]
+        DOCKER["Per-target Docker images<br/>pi-docker, armv7-docker, k2-docker, ..."]
         REMOTE["Build host<br/>remote-pi / remote-test / pi-test"]
         THOST["Test host (Docker)<br/>scripts/test-host-run.sh"]
     end
@@ -98,7 +98,7 @@ dependency-free first phase alone, then re-invokes itself: as it is when a jobse
 (an explicit `-jN`, or the jobpool shim), otherwise with the `-j` from `scripts/helix-claim jobs`, which is also
 what a bare unlimited `-j` is rewritten to. So parallelism never crushes the machine. And a `build/.build-target` marker auto-cleans when the architecture or the compiler changes
 ([`mk/rules.mk#TOOLCHAIN_MARKER`](../../../mk/rules.mk)), so you cannot mix ARM and x86 objects in the one shared native `build/` dir -
-cross builds are already isolated (`build/pi/`, `build/ad5m/`, ... via `BUILD_SUBDIR`,
+cross builds are already isolated (`build/pi/`, `build/armv7/`, ... via `BUILD_SUBDIR`,
 [`mk/cross.mk`](../../../mk/cross.mk)). `make help` prints the target menu; `make help-all` adds the test, cross, and
 remote groups.
 
@@ -314,7 +314,7 @@ variants), with `pi-test` doing the full build + deploy + run cycle and `remote-
 `remote-native` / `remote-test` ([`mk/remote.mk`](../../../mk/remote.mk)) building on a fast remote host, which
 clones from GitHub and receives only a patch of your local delta, and fetching the binaries back;
 Docker wrappers
-(`pi-docker`, `ad5m-docker`, ...) remove the local-toolchain requirement. Beyond the Makefile three
+(`pi-docker`, `armv7-docker`, ...) remove the local-toolchain requirement. Beyond the Makefile three
 packaging pipelines exist: a Yocto recipe in OpenCentauri COSMOS ([`printers/ELEGOO_CENTAURI_CARBON_YOCTO.md`](../printers/ELEGOO_CENTAURI_CARBON_YOCTO.md)), an Android build
 whose CI job attaches signed APKs and an AAB to every release ([`ANDROID_PLAY_STORE.md`](../ANDROID_PLAY_STORE.md)), and the
 end-user installer - modular POSIX shell with KIAUH and Moonraker-updater integration

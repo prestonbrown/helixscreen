@@ -81,11 +81,35 @@ setup() {
         echo "$output"
         return 1
     }
-    echo "$output" | grep -q 'DHELIX_PWM_AUTO_EXPORT' || {
-        echo "Expected -DHELIX_PWM_AUTO_EXPORT in ad5m CXXFLAGS (stock kernel ships pwm6 unexported):"
+    echo "$output" | grep -q 'DHELIX_HAS_PWM_SOUND' || {
+        echo "Expected -DHELIX_HAS_PWM_SOUND in ad5m CXXFLAGS (its buzzer is on the sysfs PWM controller):"
         echo "$output"
         return 1
     }
+}
+
+@test "ad5m and cc1 spell the one armv7 build" {
+    local armv7 spelled
+    # print-cxxflags heads its output with the spelling it was given; the flags are
+    # what must match.
+    run make -n PLATFORM_TARGET=armv7 CROSS_COMPILE= CC=gcc CXX=g++ print-cxxflags
+    [ "$status" -eq 0 ]
+    armv7=$(echo "$output" | grep -v '^Building for:')
+    echo "$armv7" | grep -q 'DHELIX_PLATFORM_ARMV7' || {
+        echo "Expected -DHELIX_PLATFORM_ARMV7 in armv7 CXXFLAGS:"
+        echo "$armv7"
+        return 1
+    }
+    for target in ad5m cc1; do
+        run make -n PLATFORM_TARGET=$target CROSS_COMPILE= CC=gcc CXX=g++ print-cxxflags
+        [ "$status" -eq 0 ]
+        spelled=$(echo "$output" | grep -v '^Building for:')
+        [ "$spelled" = "$armv7" ] || {
+            echo "$target CXXFLAGS differ from armv7's:"
+            diff <(echo "$armv7") <(echo "$spelled")
+            return 1
+        }
+    done
 }
 
 @test "ad5x: tracker enabled for the jz PC-speaker path" {
@@ -93,11 +117,6 @@ setup() {
     [ "$status" -eq 0 ]
     echo "$output" | grep -q 'DHELIX_HAS_TRACKER' || {
         echo "Expected -DHELIX_HAS_TRACKER in ad5x CXXFLAGS (tracker rides the jz PC-speaker path - per-note buffers through the fx-pwm daemon, no PCM render loop):"
-        echo "$output"
-        return 1
-    }
-    ! echo "$output" | grep -q 'DHELIX_PWM_AUTO_EXPORT' || {
-        echo "Unexpected -DHELIX_PWM_AUTO_EXPORT (pwm6 function unverified on ad5x):"
         echo "$output"
         return 1
     }

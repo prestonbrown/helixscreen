@@ -85,6 +85,46 @@ TEST_CASE("board::resolve calls a mod tree with no machine id an AD5X and nothin
     CHECK(resolve("mips", make_flashforge_layout(tmp.path, "plain").string()) == Board::K1);
 }
 
+namespace {
+
+/// A host root carrying /usr/bin/update-cosmos with @p mode, the OpenCentauri COSMOS tool.
+std::string make_cosmos_root(const fs::path& root, fs::perms mode) {
+    fs::create_directories(root / "usr/bin");
+    const fs::path tool = root / "usr/bin/update-cosmos";
+    std::ofstream(tool) << "#!/bin/sh\n";
+    fs::permissions(tool, mode);
+    return root.string();
+}
+
+} // namespace
+
+TEST_CASE("board::resolve names an armv7 board only from its own firmware's evidence", "[board]") {
+    TempDirGuard tmp;
+    const auto exec = fs::perms::owner_all | fs::perms::group_read | fs::perms::others_read;
+    CHECK(resolve("armv7", make_cosmos_root(tmp.path / "cosmos", exec)) == Board::Cc1);
+
+    // Every AD5M firmware: stock FlashForge, ZMOD, both Forge-X descriptors and its overlay
+    // root, and Klipper Mod before and after v00.06.
+    for (const char* layout : {"zmod-prog", "zmod-marker", "forgex-common", "forgex-common-host"}) {
+        INFO("layout: " << layout);
+        CHECK(resolve("armv7", make_flashforge_layout(tmp.path / "ff", layout).string()) ==
+              Board::Ad5m);
+    }
+    for (const char* dir :
+         {"opt/config/mod/.root", "root/printer_software", "mnt/data/.klipper_mod"}) {
+        INFO("dir: " << dir);
+        const fs::path host = tmp.path / "mods" / fs::path(dir).filename().string();
+        fs::create_directories(host / dir);
+        CHECK(resolve("armv7", host.string()) == Board::Ad5m);
+    }
+
+    // Neither board's evidence, or a COSMOS tool that cannot run: Generic, so neither
+    // board's PWM, panel or update package is applied to the other.
+    CHECK(resolve("armv7", (tmp.path / "empty").string()) == Board::Generic);
+    CHECK(resolve("armv7", make_cosmos_root(tmp.path / "noexec", fs::perms::owner_read)) ==
+          Board::Generic);
+}
+
 TEST_CASE("board::resolve never probes for a compile-time board", "[board]") {
     TempDirGuard tmp;
     const std::string c5 =
@@ -148,9 +188,18 @@ TEST_CASE("board rows carry the spec's values", "[board]") {
 
     CHECK(std::string(info(Board::Ad5x).legacy_release_asset) == "ad5x");
     CHECK(std::string(info(Board::K1).legacy_release_asset) == "k1");
-    for (Board b : {Board::Generic, Board::Ad5m, Board::Creator5, Board::Creator5Pro, Board::K2,
-                    Board::Cc1, Board::SnapmakerU1})
+    CHECK(std::string(info(Board::Ad5m).legacy_release_asset) == "ad5m");
+    CHECK(std::string(info(Board::Cc1).legacy_release_asset) == "cc1");
+    for (Board b :
+         {Board::Generic, Board::Creator5, Board::Creator5Pro, Board::K2, Board::SnapmakerU1})
         CHECK(info(b).legacy_release_asset == nullptr);
+
+    // Only the AD5M's sysfs PWM controller carries a buzzer; the Centauri Carbon's drives
+    // its backlight.
+    CHECK(info(Board::Ad5m).sysfs_pwm_buzzer);
+    for (Board b : {Board::Generic, Board::Ad5x, Board::Creator5, Board::Creator5Pro, Board::K1,
+                    Board::K2, Board::Cc1, Board::SnapmakerU1})
+        CHECK_FALSE(info(b).sysfs_pwm_buzzer);
 
     CHECK(std::string(info(Board::Generic).display_name).empty());
     CHECK(std::string(info(Board::Creator5Pro).display_name) == "FlashForge Creator 5 Pro");

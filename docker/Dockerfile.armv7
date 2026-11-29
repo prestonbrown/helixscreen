@@ -1,18 +1,27 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# HelixScreen - Adventurer 5M (armv7-a) Cross-Compilation Toolchain
+# HelixScreen - unified armv7-a Cross-Compilation Toolchain (AD5M + Centauri Carbon 1)
 #
-# Build: docker build -t helixscreen/toolchain-ad5m -f Dockerfile.ad5m .
-# Usage: docker run --rm -v $(pwd):/src -w /src helixscreen/toolchain-ad5m make PLATFORM_TARGET=ad5m -j$(nproc)
+# Build: docker build -t helixscreen/toolchain-armv7 -f Dockerfile.armv7 .
+# Usage: docker run --rm -v $(pwd):/src -w /src helixscreen/toolchain-armv7 make PLATFORM_TARGET=armv7 -j$(nproc)
 #
-# Target: Flashforge Adventurer 5M
+# Targets: one binary for both boards, told apart at runtime
+#   Flashforge Adventurer 5M
 #   - CPU: Cortex-A7 (armv7-a hard-float)
 #   - Display: 800x480 framebuffer
 #   - RAM: 110MB total
 #   - C Library: glibc 2.25
+#   Elegoo Centauri Carbon 1
+#   - SoC: Allwinner R528 (sun8iw20), Cortex-A7 dual-core (armv7-a hard-float)
+#   - Display: 480x272 framebuffer, 32bpp ARGB8888
+#   - RAM: 112MB total
+#   - C Library: glibc 2.23
+#   - OS: OpenCentauri COSMOS, Linux 5.4.61
+#   - Touch: Goodix gt9xxnew_ts (evdev)
 #
 # Strategy: Use ARM's pre-built GCC 10.3 toolchain with FULLY STATIC linking.
-# This avoids glibc version conflicts - the binary has no runtime glibc dependency.
+# This avoids glibc version conflicts - the binary has no runtime glibc dependency,
+# so the boards' 2.25 and 2.23 never matter.
 #
 # Trade-off: Larger binary (~5-8MB vs ~2MB dynamic) but guaranteed compatibility
 # on any armv7-a Linux system regardless of glibc version.
@@ -22,7 +31,7 @@
 FROM debian:bookworm-slim
 
 LABEL maintainer="HelixScreen <dev@helixscreen.io>"
-LABEL description="Cross-compilation toolchain for Adventurer 5M (armv7-a Cortex-A7)"
+LABEL description="Cross-compilation toolchain for the AD5M and Centauri Carbon 1 (armv7-a Cortex-A7)"
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -155,6 +164,6 @@ RUN arm-none-linux-gnueabihf-gcc --version && \
     echo "NOTE: This toolchain uses STATIC linking (-static flag in cross.mk)" && \
     echo "to avoid glibc version conflicts. Binary will be self-contained."
 
-# Default command: build for AD5M
+# Default command: build the unified armv7 binary
 # SKIP_OPTIONAL_DEPS=1 runs minimal dependency check (skips npm, clang-format, etc.)
-CMD ["make", "PLATFORM_TARGET=ad5m", "SKIP_OPTIONAL_DEPS=1", "-j"]
+CMD ["make", "PLATFORM_TARGET=armv7", "SKIP_OPTIONAL_DEPS=1", "-j"]

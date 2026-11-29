@@ -30,7 +30,7 @@ constexpr uint8_t kElf32 = 1, ELF64 = 2, LE = 1;
 constexpr uint16_t EM_ARM_ = 0x28, EM_AARCH64_ = 0xB7, EM_X86_64_ = 0x3E, EM_MIPS_ = 0x08;
 
 // Rows mirror the toolchains in mk/cross.mk. "ad5x" and "k1" name the board
-// behind the unified "mips" key.
+// behind the unified "mips" key, "ad5m" and "cc1" the board behind "armv7".
 const std::vector<Info> kPlatforms = {
     {"pi", "Raspberry Pi", false, ELF64, LE, EM_AARCH64_, {}},
     {"pi32", "Raspberry Pi (32-bit)", false, kElf32, LE, EM_ARM_, {}},
@@ -43,6 +43,9 @@ const std::vector<Info> kPlatforms = {
     // One build serves the K2, K2 Pro and K2 Plus, so the name covers all three.
     {"k2", "Creality K2", true, kElf32, LE, EM_ARM_, {}},
     {"cc1", "Elegoo Centauri Carbon", true, kElf32, LE, EM_ARM_, {}},
+    // The AD5M asks for the zmod files and the Centauri Carbon has none; on a CC1 they
+    // are 404s, which the collector skips.
+    {"armv7", "ARMv7 (AD5M / Centauri Carbon)", true, kElf32, LE, EM_ARM_, kZmodDiagnosticFiles},
     {"snapmaker-u1", "Snapmaker U1", true, ELF64, LE, EM_AARCH64_, {}},
     // The K-Touch ships a firmware image, never an ELF release zip.
     {"esp32", "BTT K-Touch", false, 0, 0, 0, {}},
@@ -94,10 +97,10 @@ bool elf_header_matches(const Info& platform, const uint8_t (&header)[20]) {
 }
 
 std::string current_key() {
-#ifdef HELIX_PLATFORM_AD5M
-    return "ad5m";
-#elif defined(HELIX_PLATFORM_CC1)
-    return "cc1";
+#ifdef HELIX_PLATFORM_ARMV7
+    // One binary serves the AD5M and the Centauri Carbon; helix::board::current()
+    // tells them apart at runtime, as it does for the MIPS boards below.
+    return "armv7";
 #elif defined(HELIX_PLATFORM_MIPS)
     // One binary serves the K1 series, the AD5X and the Creator 5 line, so one
     // platform key. Which board the binary is ON is a separate runtime question
