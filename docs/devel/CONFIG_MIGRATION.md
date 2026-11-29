@@ -105,7 +105,7 @@ Recent steps of the ladder (the doc comment on each `migrate_vN_to_vM` in
   in Moonraker's database at the next connect.
 - **v34 -> v35** moves a display sleep still at the old 20-minute default (`1200`) to the
   one-hour default; any other value, Never included, stays.
-- **v37 -> v38** folds each printer's `hardware/optional`, `hardware/expected`,
+- **v36 -> v37** folds each printer's `hardware/optional`, `hardware/expected`,
   `hardware/last_snapshot`, `hardware/seen_fans` and `hardware/seen_heaters` into one
   `hardware/inventory` map: optional names read `ignored`, an expected filament system
   `acknowledged`, any other expected name `seen`, and names only the snapshot or the seen

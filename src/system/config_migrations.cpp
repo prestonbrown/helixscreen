@@ -1538,14 +1538,14 @@ static void migrate_v34_to_v35(json& config, const std::string& /*config_path*/)
     }
 }
 
-/// Migration v37->v38: each printer's hardware/optional, hardware/expected,
+/// Migration v36->v37: each printer's hardware/optional, hardware/expected,
 /// hardware/last_snapshot, hardware/seen_fans and hardware/seen_heaters become one
 /// hardware/inventory map (#2184). Optional names read ignored. An expected filament
 /// system reads acknowledged, since it always warned when absent; any other expected
 /// name reads seen, which warns only while a role still names it. Names only the
 /// snapshot or the seen lists held read acknowledged: the user has lived with them,
 /// so none is new. An entry the map already holds is kept.
-static void migrate_v37_to_v38(json& config, const std::string& /*config_path*/) {
+static void migrate_v36_to_v37(json& config, const std::string& /*config_path*/) {
     // The filament systems' entry names as they stood at this step.
     static constexpr const char* kSystemNames[] = {"mmu",     "AFC",  "ace",        "toolchanger",
                                                    "ifs",     "cfs",  "snapmaker",  "qidi_box",
@@ -1603,7 +1603,7 @@ static void migrate_v37_to_v38(json& config, const std::string& /*config_path*/)
             hardware->erase(key);
         }
         (*hardware)["inventory"] = std::move(inventory);
-        spdlog::info("[Config] Migration v38: printer '{}' hardware inventory ({} entries added)",
+        spdlog::info("[Config] Migration v37: printer '{}' hardware inventory ({} entries added)",
                      it.key(), added);
     }
 }
@@ -1624,7 +1624,7 @@ constexpr struct {
     {25, migrate_v24_to_v25}, {26, migrate_v25_to_v26}, {27, migrate_v26_to_v27},
     {28, migrate_v27_to_v28}, {29, migrate_v28_to_v29}, {30, migrate_v29_to_v30},
     {31, migrate_v30_to_v31}, {32, migrate_v31_to_v32}, {33, migrate_v32_to_v33},
-    {34, migrate_v33_to_v34}, {35, migrate_v34_to_v35}, {38, migrate_v37_to_v38},
+    {34, migrate_v33_to_v34}, {35, migrate_v34_to_v35}, {37, migrate_v36_to_v37},
 };
 
 static_assert(kMigrations[std::size(kMigrations) - 1].to_version == kCurrentConfigVersion,
