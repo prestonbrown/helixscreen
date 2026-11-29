@@ -851,11 +851,12 @@ def test_the_shell_table_records_the_region_masks_a_drawing_bakes():
         return next(line for line in table.splitlines() if line.strip().startswith('{"%s"' % uid))
 
     bits = sum(kit.unit_color_mask_bit(*key.split("_")) for key in BOX_TURTLE_MASKS[box_turtle.UNIT.id])
-    # The region bits, then the drawing's own main, accent and panels colors.
+    # The region bits, the drawing's own main, accent and panels colors, then the regions its
+    # tray body (main) and corner blocks (panels) are printed in.
     scene = kit.Scene(kit.ART_CAMERA)
     box_turtle.UNIT.draw_art(scene, ["#ffffff"] * 4, "full")
     defaults = ", ".join(f"0x{c[1:]}" for c in scene.region_bases())
-    assert row("box_turtle").rstrip().endswith(f"0x{bits:02x}, {{{defaults}}}}},")
+    assert row("box_turtle").rstrip().endswith(f"0x{bits:02x}, {{{defaults}}}, 0, 2}},")
     assert row("ace_pro").rstrip().endswith("0x0},")
 
 
@@ -929,3 +930,19 @@ def test_the_box_turtle_regions_follow_its_printed_colors(unit):
     assert kit.same_hue(main, box_turtle.FRAME)
     assert kit.same_hue(accent, box_turtle.HUB)
     assert kit.same_hue(panels, box_turtle.PANEL) and not kit.same_hue(panels, box_turtle.FRAME)
+
+
+def test_a_tray_color_tagged_with_a_region_must_be_a_shade_of_the_arts():
+    regions, bases = build.unit_color_regions(box_turtle.UNIT)
+    parts = kit.classic_front(box_turtle.UNIT.tray)
+    build.check_tray_regions(box_turtle.UNIT, parts, bases)
+    assert [p[7] for p in parts] == ["panels", "main", "accent", None, "panels", "panels"]
+
+    red = dataclasses.replace(box_turtle.UNIT, tray=dataclasses.replace(box_turtle.UNIT.tray, body=0xC02020))
+    with pytest.raises(ValueError, match="not a shade"):
+        build.check_tray_regions(red, parts, bases)
+    with pytest.raises(ValueError, match="does not paint"):
+        build.check_tray_regions(box_turtle.UNIT, parts, ("", "", ""))
+    stray = dataclasses.replace(box_turtle.UNIT.tray, regions={"lid": "main"})
+    with pytest.raises(ValueError, match="tags only"):
+        kit.classic_front(stray)

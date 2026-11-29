@@ -422,8 +422,9 @@ def generate_shell_table(units):
 
     def fronts(parts):
         return ", ".join(
-            f"{{FrontAnchor::{a}, {x0:.2f}f, {x1:.2f}f, {y0:.2f}f, {y1:.2f}f, 0x{c:06x}, {r}}}"
-            for a, x0, x1, y0, y1, c, r in parts
+            f"{{FrontAnchor::{a}, {x0:.2f}f, {x1:.2f}f, {y0:.2f}f, {y1:.2f}f, 0x{c:06x}, {r}"
+            f"{_trailing_fields([(str(region_index(region)), '-1')])}}}"
+            for a, x0, x1, y0, y1, c, r, region in parts
         )
 
     def points(pts):
@@ -468,8 +469,10 @@ def generate_shell_table(units):
         lid = "true" if t.lid_spans_row else "false"
         variants = sum(1 << lanes for lanes in unit.lane_variants)
         regions, bases = unit_color_regions(unit)
+        check_tray_regions(unit, parts, bases)
+        tagged = kit.tray_region(t)
         # The row's optional tail, in UnitShell's field order, each with its default.
-        tail = [("nullptr, 0", "nullptr, 0"), ("nullptr, 0", "nullptr, 0"), (f"0x{t.lid_color:06x}", "0x000000"), (f"{t.spool_lift_px:.1f}f", "0.0f"), ("true" if t.plain_tray else "false", "false"), (f"0x{regions:02x}", "0x00"), (region_defaults(bases), "{}")]
+        tail = [("nullptr, 0", "nullptr, 0"), ("nullptr, 0", "nullptr, 0"), (f"0x{t.lid_color:06x}", "0x000000"), (f"{t.spool_lift_px:.1f}f", "0.0f"), ("true" if t.plain_tray else "false", "false"), (f"0x{regions:02x}", "0x00"), (region_defaults(bases), "{}"), (str(region_index(tagged("body"))), "-1"), (str(region_index(tagged("corner"))), "-1")]
         if unit.carriage_step is not None:
             carriage = carriage_rows(unit)
             out.append(f"constexpr CarriageTrack k_{unit.id}_carriage[] = {{{', '.join(carriage)}}};")
@@ -543,6 +546,30 @@ def unit_color_regions(unit):
     if len(found) != 1:
         raise ValueError(f"{unit.id}: its color regions differ between lane counts or tiers: {sorted(found)}")
     return found.pop()
+
+
+def region_index(region):
+    """A tray color's generated region: its UnitColorRegion value, -1 for none."""
+    return -1 if region is None else kit.UNIT_COLOR_REGIONS.index(region)
+
+
+def check_tray_regions(unit, parts, bases):
+    """Refuse tray colors tagged with a region the art does not paint, or in another hue than
+    the art's color for that region: the runtime shades each from the art's region color."""
+    t = unit.tray
+    tagged = kit.tray_region(t)
+    colors = [(field, getattr(t, field), tagged(field)) for field in ("body", "corner")]
+    colors += [(f"front part {i}", part[5], part[7]) for i, part in enumerate(parts)]
+    for what, color, region in colors:
+        if region is None:
+            continue
+        if region not in kit.UNIT_COLOR_REGIONS:
+            raise ValueError(f"{unit.id}: tray {what} names region {region!r}; regions are {kit.UNIT_COLOR_REGIONS}")
+        base = bases[kit.UNIT_COLOR_REGIONS.index(region)] if bases else None
+        if not base:
+            raise ValueError(f"{unit.id}: tray {what} is tagged {region!r}, which its art does not paint")
+        if not kit.same_hue(f"#{color:06x}", base):
+            raise ValueError(f"{unit.id}: tray {what} #{color:06x} is not a shade of its {region!r} color {base}")
 
 
 def region_defaults(bases):
