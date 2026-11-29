@@ -2974,6 +2974,7 @@ translations:
   Macro may still be running — response timed out: La macro potrebbe essere ancora in esecuzione — tempo scaduto
   Macro skipped while a job holds the printer: 'Macro saltata: un lavoro di stampa occupa la stampante'
   "Macro stopped: printer has no '{}' command": "Macro interrotta: la stampante non ha il comando '{}'"
+  Macro the Controls panel's Nozzle Offset button runs. The button stays hidden until one is set: Macro eseguita dal pulsante Offset ugello del pannello Controlli. Il pulsante resta nascosto finché non ne viene scelta una
   Macro to cancel an active print: Macro per annullare una stampa attiva
   Macro to clean/wipe the nozzle: Macro per pulire l'ugello
   Macro to load filament into extruder: Macro per caricare filamento nell'estrusore
@@ -3449,6 +3450,7 @@ translations:
   Nozzle Max: Ugello max
   Nozzle Min: Ugello min
   Nozzle Moves: Ugello si muove
+  Nozzle Offset: Offset ugello
   Nozzle Temp: Temp. ugello
   Nozzle Temperature: Temperatura ugello
   Nozzle Temperatures: 'Temperature degli ugelli'
@@ -3465,6 +3467,12 @@ translations:
   'Nozzle not changed: the printer did not confirm it': "Ugello non cambiato: la stampante non l'ha confermato"
   'Nozzle not changed: {}': "Ugello non cambiato: {}"
   Nozzle not reported: 'Ugello non segnalato'
+  Nozzle offset calibration: Calibrazione offset ugello
+  Nozzle offset calibration complete: Calibrazione offset ugello completata
+  'Nozzle offset calibration failed: {}': 'Calibrazione offset ugello non riuscita: {}'
+  Nozzle offset calibration may still be running — response timed out: La calibrazione offset ugello potrebbe essere ancora in corso — tempo scaduto
+  Nozzle offset calibration started...: Calibrazione offset ugello avviata...
+  Nozzle offset calibration timed out: Calibrazione offset ugello — tempo scaduto
   Nozzle size: "Dimensione ugello"
   Nozzle size and flow type per head: "Dimensione e tipo di flusso dell'ugello per testina"
   Nozzle target set to {}: Obiettivo ugello impostato a {}

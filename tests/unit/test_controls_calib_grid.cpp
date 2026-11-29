@@ -9,6 +9,7 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "core/update_queue.h"
+#include "standard_macros.h"
 
 #include <set>
 #include <string>
@@ -353,4 +354,54 @@ TEST_CASE_METHOD(ControlsCalibGridFixture,
     }
 
     lv_subject_set_int(bp, bp_before);
+}
+
+TEST_CASE_METHOD(ControlsCalibGridFixture,
+                 "Controls Nozzle Offset tile shows only once a macro is assigned",
+                 "[controls][calib-grid][nozzle_offset_cal]") {
+    auto& macros = StandardMacros::instance();
+    macros.set_macro(StandardMacroSlot::NozzleOffsetCal, "");
+    build();
+    show(0, 0, 0, 0, 0);
+    auto tile_hidden = [this] {
+        lv_obj_t* obj = lv_obj_find_by_name(panel_obj, "btn_nozzle_offset");
+        REQUIRE(obj != nullptr);
+        for (; obj && obj != grid(); obj = lv_obj_get_parent(obj)) {
+            if (lv_obj_is_hidden(obj)) {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    settle();
+    CHECK(tile_hidden());
+    const int without = shape().visible;
+
+    macros.set_macro(StandardMacroSlot::NozzleOffsetCal, "CALIBRATE_Z_EDDY");
+    settle();
+    CHECK_FALSE(tile_hidden());
+    CHECK(shape().visible == without + 1);
+
+    macros.set_macro(StandardMacroSlot::NozzleOffsetCal, "");
+    settle();
+    CHECK(tile_hidden());
+}
+
+TEST_CASE_METHOD(ControlsCalibGridFixture,
+                 "Controls Nozzle Offset tile is shown at build when a macro is already assigned",
+                 "[controls][calib-grid][nozzle_offset_cal]") {
+    auto& macros = StandardMacros::instance();
+    macros.set_macro(StandardMacroSlot::NozzleOffsetCal, "CALIBRATE_Z_EDDY");
+    build();
+    show(0, 0, 0, 0, 0);
+    settle();
+    lv_obj_t* tile = lv_obj_find_by_name(panel_obj, "btn_nozzle_offset");
+    REQUIRE(tile != nullptr);
+    bool hidden = false;
+    for (lv_obj_t* o = tile; o && o != grid(); o = lv_obj_get_parent(o)) {
+        hidden = hidden || lv_obj_is_hidden(o);
+    }
+    CHECK_FALSE(hidden);
+    macros.set_macro(StandardMacroSlot::NozzleOffsetCal, "");
 }

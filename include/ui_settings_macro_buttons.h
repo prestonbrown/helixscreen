@@ -33,6 +33,22 @@
 
 namespace helix::settings {
 
+/// The printer's discovered gcode_macros, sorted; empty when not connected.
+std::vector<std::string> sorted_printer_macros();
+
+/**
+ * @brief Fill a macro-picker dropdown for @p info.
+ *
+ * Entry 0 names what an unconfigured slot resolves to; the printer's macros
+ * follow, with the slot's configured macro selected. Shared by every settings
+ * row that assigns a StandardMacroSlot.
+ */
+void populate_macro_dropdown(lv_obj_t* dropdown, const StandardMacroInfo& info,
+                             const std::vector<std::string>& printer_macros);
+
+/// The macro a picker dropdown selects, or empty for its auto/empty entry.
+std::string selected_macro_from_dropdown(lv_obj_t* dropdown);
+
 /**
  * @class MacroButtonsOverlay
  * @brief Overlay for configuring quick action buttons and standard macro slots
@@ -106,13 +122,6 @@ class MacroButtonsOverlay : public OverlayBase {
      * @brief Populate all dropdown options from current printer state
      */
     void populate_dropdowns();
-
-    /**
-     * @brief Get selected macro name from standard macro dropdown
-     * @param dropdown The dropdown widget
-     * @return Macro name or empty string (for auto-detection)
-     */
-    static std::string get_selected_macro_from_dropdown(lv_obj_t* dropdown);
 
     std::vector<std::string> printer_macros_; ///< Cached sorted list of printer macros
 };

@@ -55,6 +55,9 @@ class PrintingSettingsOverlay : public OverlayBase {
     void on_activate() override;
 
   private:
+    /// Fills the nozzle-offset macro picker from the printer's discovered macros.
+    void populate_nozzle_offset_cal_row();
+
     /// Re-asks the mesh-include status whenever the plr feature publishes a
     /// non-Absent state, so the rows cannot sit on a stale or missing answer
     /// while the page is open.

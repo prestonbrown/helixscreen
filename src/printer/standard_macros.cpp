@@ -102,6 +102,7 @@ const std::map<StandardMacroSlot, std::string> kFallbackMacros = {
     {StandardMacroSlot::CleanNozzle,    "HELIX_CLEAN_NOZZLE"},
     {StandardMacroSlot::HeatSoak,       ""},
     {StandardMacroSlot::ParkToolhead,   "HELIX_PARK_TOOLHEAD"},
+    {StandardMacroSlot::NozzleOffsetCal, ""},
 };
 // clang-format on
 
@@ -124,6 +125,7 @@ const std::map<StandardMacroSlot, SlotMeta> kSlotMetadata = {
     {StandardMacroSlot::CleanNozzle,    {"clean_nozzle",    "Clean Nozzle"}},
     {StandardMacroSlot::HeatSoak,       {"heat_soak",       "Heat Soak"}},
     {StandardMacroSlot::ParkToolhead,   {"park_toolhead",   "Park Toolhead"}},
+    {StandardMacroSlot::NozzleOffsetCal, {"nozzle_offset_cal", "Nozzle Offset Calibration"}},
 };
 // clang-format on
 
