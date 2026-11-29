@@ -1442,6 +1442,12 @@ Where it is installed:
   `make test-shell` stops with the install line rather than run the files one
   after another, which takes most of an hour; `BATS_ALLOW_SERIAL=1` runs them
   serially anyway, except under `BATS_REQUIRED=1` (land-gate and CI).
+  `make test-python` runs `tests/python` as that many pytest-xdist workers
+  (`hold -n 8 --fallback 4`; `--fallback` is `JOBPOOL_SLOTS` with no pool or
+  under `JOBPOOL=0`). Inside a recipe a hold never blocks: the recipe's own
+  slot is the first and the rest are what is free. A grant of one slot runs the
+  suite in one process; `PYTEST_JOBS=N` fixes the count and `PYTEST_JOBS=1`
+  runs it serially.
 - Container builds go through `scripts/pool-docker.sh`: a container's make
   joins the pool (state dir mounted, FIFO opened inside, `-j` dropped, kept as
   the fallback when the container cannot open the FIFO). An idf.py or ninja
