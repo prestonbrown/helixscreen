@@ -106,22 +106,22 @@ ifeq ($(DLOPEN_GPU_LIBS),yes)
 endif
 
 # Compile config for splash (with HELIX_SPLASH_ONLY to guard get_runtime_config dependency)
-$(BUILD_DIR)/splash/config.o: src/system/config.cpp $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(ABI_STAMP) | $(BUILD_DIR)/splash
+$(BUILD_DIR)/splash/config.o: src/settings/config.cpp $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(ABI_STAMP) | $(BUILD_DIR)/splash
 	@echo "[CXX] $< (splash)"
 	$(Q)$(CXX) $(SPLASH_CXXFLAGS) $(DEPFLAGS) -c $< -o $@
 
 # Compile config_migrations for splash (config.cpp runs the migration ladder)
-$(BUILD_DIR)/splash/config_migrations.o: src/system/config_migrations.cpp $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(ABI_STAMP) | $(BUILD_DIR)/splash
+$(BUILD_DIR)/splash/config_migrations.o: src/settings/config_migrations.cpp $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(ABI_STAMP) | $(BUILD_DIR)/splash
 	@echo "[CXX] $< (splash)"
 	$(Q)$(CXX) $(SPLASH_CXXFLAGS) $(DEPFLAGS) -c $< -o $@
 
 # Compile config_backup for splash (config.cpp references it)
-$(BUILD_DIR)/splash/config_backup.o: src/system/config_backup.cpp $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(ABI_STAMP) | $(BUILD_DIR)/splash
+$(BUILD_DIR)/splash/config_backup.o: src/settings/config_backup.cpp $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(ABI_STAMP) | $(BUILD_DIR)/splash
 	@echo "[CXX] $< (splash)"
 	$(Q)$(CXX) $(SPLASH_CXXFLAGS) $(DEPFLAGS) -c $< -o $@
 
 # Compile config_storage_file for splash (config.cpp's default ConfigStorage backend)
-$(BUILD_DIR)/splash/config_storage_file.o: src/system/config_storage_file.cpp $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(ABI_STAMP) | $(BUILD_DIR)/splash
+$(BUILD_DIR)/splash/config_storage_file.o: src/settings/config_storage_file.cpp $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(ABI_STAMP) | $(BUILD_DIR)/splash
 	@echo "[CXX] $< (splash)"
 	$(Q)$(CXX) $(SPLASH_CXXFLAGS) $(DEPFLAGS) -c $< -o $@
 
@@ -132,7 +132,7 @@ $(BUILD_DIR)/splash/data_root_resolver.o: src/core/data_root_resolver.cpp $(ABI_
 
 # Compile helix_paths for splash (pure path primitives; data_root_resolver.cpp
 # calls helix::paths::strip_trailing_slash).
-$(BUILD_DIR)/splash/helix_paths.o: src/system/helix_paths.cpp $(ABI_STAMP) | $(BUILD_DIR)/splash
+$(BUILD_DIR)/splash/helix_paths.o: src/core/helix_paths.cpp $(ABI_STAMP) | $(BUILD_DIR)/splash
 	@echo "[CXX] $< (splash)"
 	$(Q)$(CXX) $(SPLASH_CXXFLAGS) $(DEPFLAGS) -c $< -o $@
 
@@ -144,7 +144,7 @@ $(BUILD_DIR)/splash/text_io.o: src/core/text_io.cpp $(ABI_STAMP) | $(BUILD_DIR)/
 
 # Compile helix_fs for splash (config, config_backup, config_storage_file and
 # helix_paths query and copy files through it). Large-file offsets, as text_io.
-$(BUILD_DIR)/splash/helix_fs.o: src/system/helix_fs.cpp $(ABI_STAMP) | $(BUILD_DIR)/splash
+$(BUILD_DIR)/splash/helix_fs.o: src/core/helix_fs.cpp $(ABI_STAMP) | $(BUILD_DIR)/splash
 	@echo "[CXX] $< (splash)"
 	$(Q)$(CXX) $(SPLASH_CXXFLAGS) -D_FILE_OFFSET_BITS=64 $(DEPFLAGS) -c $< -o $@
 
@@ -164,7 +164,7 @@ $(BUILD_DIR)/splash/fbdev_signal_clear.o: src/platform/display/fbdev_signal_clea
 	$(Q)$(CXX) $(SPLASH_CXXFLAGS) $(DEPFLAGS) -c $< -o $@
 
 # PendingStartupWarnings queue (referenced by both display backends). Added for #766.
-$(BUILD_DIR)/splash/pending_startup_warnings.o: src/system/pending_startup_warnings.cpp $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(ABI_STAMP) | $(BUILD_DIR)/splash
+$(BUILD_DIR)/splash/pending_startup_warnings.o: src/core/pending_startup_warnings.cpp $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(ABI_STAMP) | $(BUILD_DIR)/splash
 	@echo "[CXX] $< (splash)"
 	$(Q)$(CXX) $(SPLASH_CXXFLAGS) $(DEPFLAGS) -c $< -o $@
 
@@ -187,13 +187,13 @@ $(BUILD_DIR)/splash/ui_notification_stub.o: tools/ui_notification_stub.cpp $(LIB
 # touch_calibration.cpp (in DISPLAY_LIB, linked --whole-archive) picks its
 # default fit via the mod-layout probe on the unified MIPS build, so the probe
 # implementation is a hard link dependency here too. Zero deps beyond spdlog.
-$(BUILD_DIR)/splash/platform_info.o: src/system/platform_info.cpp $(ABI_STAMP) | $(BUILD_DIR)/splash
+$(BUILD_DIR)/splash/platform_info.o: src/platform/platform_info.cpp $(ABI_STAMP) | $(BUILD_DIR)/splash
 	@echo "[CXX] $< (splash)"
 	$(Q)$(CXX) $(SPLASH_CXXFLAGS) $(DEPFLAGS) -c $< -o $@
 
 # platform_info.cpp answers board questions through board_identity, which keys on the
 # platform table, so both are link dependencies of every binary that links it.
-$(BUILD_DIR)/splash/board_identity.o: src/system/board_identity.cpp $(ABI_STAMP) | $(BUILD_DIR)/splash
+$(BUILD_DIR)/splash/board_identity.o: src/platform/board_identity.cpp $(ABI_STAMP) | $(BUILD_DIR)/splash
 	@echo "[CXX] $< (splash)"
 	$(Q)$(CXX) $(SPLASH_CXXFLAGS) $(DEPFLAGS) -c $< -o $@
 
@@ -202,7 +202,7 @@ $(BUILD_DIR)/splash/display_metrics.o: src/application/display_metrics.cpp $(ABI
 	@echo "[CXX] $< (splash)"
 	$(Q)$(CXX) $(SPLASH_CXXFLAGS) $(DEPFLAGS) -c $< -o $@
 
-$(BUILD_DIR)/splash/platform_table.o: src/system/platform_table.cpp $(ABI_STAMP) | $(BUILD_DIR)/splash
+$(BUILD_DIR)/splash/platform_table.o: src/platform/platform_table.cpp $(ABI_STAMP) | $(BUILD_DIR)/splash
 	@echo "[CXX] $< (splash)"
 	$(Q)$(CXX) $(SPLASH_CXXFLAGS) $(DEPFLAGS) -c $< -o $@
 
@@ -217,18 +217,18 @@ $(BUILD_DIR)/splash/log_redact.o: src/core/log_redact.cpp $(ABI_STAMP) | $(BUILD
 
 # Splash and helix-screen must agree on which pre-rendered asset a panel asks
 # for, so both link the one implementation of the rule. Pure, no deps.
-$(BUILD_DIR)/splash/prerender_size_class.o: src/system/prerender_size_class.cpp $(ABI_STAMP) | $(BUILD_DIR)/splash
+$(BUILD_DIR)/splash/prerender_size_class.o: src/content/prerender_size_class.cpp $(ABI_STAMP) | $(BUILD_DIR)/splash
 	@echo "[CXX] $< (splash)"
 	$(Q)$(CXX) $(SPLASH_CXXFLAGS) $(DEPFLAGS) -c $< -o $@
 
 # The splash artwork decision, shared with helix-screen so the picture cannot
 # change at handoff. Pure, no deps beyond prerender_size_class.
-$(BUILD_DIR)/splash/splash_asset_choice.o: src/system/splash_asset_choice.cpp $(ABI_STAMP) | $(BUILD_DIR)/splash
+$(BUILD_DIR)/splash/splash_asset_choice.o: src/content/splash_asset_choice.cpp $(ABI_STAMP) | $(BUILD_DIR)/splash
 	@echo "[CXX] $< (splash)"
 	$(Q)$(CXX) $(SPLASH_CXXFLAGS) $(DEPFLAGS) -c $< -o $@
 
 # No-op stub for helix_lvgl_anomaly() — patched LVGL references it but splash
-# has no telemetry pipeline. Real impl lives in src/system/helix_lvgl_anomaly.cpp.
+# has no telemetry pipeline. Real impl lives in src/diagnostics/helix_lvgl_anomaly.cpp.
 $(BUILD_DIR)/splash/helix_lvgl_anomaly_stub.o: tools/helix_lvgl_anomaly_stub.cpp $(ABI_STAMP) | $(BUILD_DIR)/splash
 	@echo "[CXX] $< (splash stub)"
 	$(Q)$(CXX) $(SPLASH_CXXFLAGS) $(DEPFLAGS) -c $< -o $@

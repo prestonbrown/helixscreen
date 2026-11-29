@@ -226,7 +226,6 @@ APP_CXX_COMPILE = $(CXX) $(CXXFLAGS) $(1) $(FORCED_INCLUDE) $(INCLUDES) $(LV_CON
 LVGL_C_COMPILE = $(CC) $(LVGL_C_CFLAGS) $(1) $(INCLUDES) $(LV_CONF)
 LVGL_CXX_COMPILE = $(CXX) $(SUBMODULE_CXXFLAGS) $(1) $(INCLUDES) $(LV_CONF)
 LVGL_GLES_COMPILE = $(CXX) $(SUBMODULE_CXXFLAGS) -fpermissive $(1) $(INCLUDES) $(LV_CONF)
-LVGL_DEMO_COMPILE = $(CC) $(1) $(LVGL_INC) $(SUBMODULE_CFLAGS)
 HELIX_XML_COMPILE = $(CC) $(SUBMODULE_CFLAGS) $(1) $(INCLUDES) $(LV_CONF)
 SPDLOG_COMPILE = $(CXX) $(SUBMODULE_CXXFLAGS) $(1) $(SPDLOG_DEFINES) $(SPDLOG_INC)
 LV_MARKDOWN_COMPILE = $(CC) $(SUBMODULE_CFLAGS) $(1) $(INCLUDES) $(LV_CONF)
@@ -342,7 +341,7 @@ $(OBJ_DIR)/rendering/gcode_data_source.o: override CXXFLAGS += -D_FILE_OFFSET_BI
 # included; its API carries int64_t offsets, never off_t.
 $(OBJ_DIR)/core/text_io.o: override CXXFLAGS += -D_FILE_OFFSET_BITS=64
 # helix_fs stats and lists the same files; a 32-bit stat fails a >2GB file with EOVERFLOW.
-$(OBJ_DIR)/system/helix_fs.o: override CXXFLAGS += -D_FILE_OFFSET_BITS=64
+$(OBJ_DIR)/core/helix_fs.o: override CXXFLAGS += -D_FILE_OFFSET_BITS=64
 
 # A size-tuned build still compiles the screensavers for speed: on the AD5M their per-pixel
 # loops take a quarter less CPU at -O2 for about 100 KB of binary and no resident memory,
@@ -358,7 +357,7 @@ endif
 # object's context, where no target-specific variable reaches, so it adds these
 # and the screensaver pair above from here. tests/shell/test_print_compile_command.bats fails when an object
 # carries a target-specific CXXFLAGS this list does not repeat.
-LFS_OBJS := $(OBJ_DIR)/rendering/gcode_data_source.o $(OBJ_DIR)/core/text_io.o $(OBJ_DIR)/system/helix_fs.o
+LFS_OBJS := $(OBJ_DIR)/rendering/gcode_data_source.o $(OBJ_DIR)/core/text_io.o $(OBJ_DIR)/core/helix_fs.o
 LFS_CXXFLAGS := -D_FILE_OFFSET_BITS=64
 
 # Compile app Objective-C++ sources (macOS .mm files)
@@ -605,20 +604,6 @@ build:
 	DURATION=$$((END_TIME - START_TIME)); \
 	echo ""; \
 	echo "$(GREEN)$(BOLD)✓ Build completed in $${DURATION}s$(RESET)"
-
-# Demo widgets target
-demo: $(LVGL_OBJS) $(THORVG_OBJS) $(LVGL_DEMO_OBJS)
-	$(ECHO) "$(MAGENTA)[LD]$(RESET) lvgl-demo"
-	$(Q)$(CXX) -o $(BIN_DIR)/lvgl-demo $(SRC_DIR)/lvgl-demo/main.cpp $(LVGL_OBJS) $(THORVG_OBJS) $(LVGL_DEMO_OBJS) \
-	  $(INCLUDES) $(CXXFLAGS) $(SDL2_LIBS)
-	$(ECHO) "$(GREEN)✓ Demo ready:$(RESET) ./build/bin/lvgl-demo"
-	$(ECHO) ""
-	$(ECHO) "$(CYAN)Run with:$(RESET) $(YELLOW)./build/bin/lvgl-demo$(RESET)"
-
-$(OBJ_DIR)/lvgl/demos/%.o: $(LVGL_DIR)/demos/%.c
-	$(Q)mkdir -p $(dir $@)
-	$(ECHO) "$(CYAN)[DEMO]$(RESET) $<"
-	$(Q)$(call LVGL_DEMO_COMPILE) -c $< -o $@
 
 # Generate compile_commands.json for IDE/LSP support
 # Fast incremental approach: merges .ccj fragments generated during compilation

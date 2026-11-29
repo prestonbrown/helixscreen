@@ -801,7 +801,7 @@ A theme JSON carries only the 16 palette colors (`ModePalette::color_names()` in
 | `include/glass_shading.h`, `include/glass_painter.h`, `include/glass_gate.h` | Glass appearance: the derived stops, the draw-task painter and families, the gate and live switching |
 | `src/ui/overlay_geometry.cpp` | Nav width ladder, overlay widths and heights, `ui_set_overlay_geometry()` |
 | `src/ui/theme/theme_manager_internal.h` | `helix::theme_detail`: what these files share. Not public API |
-| `src/system/theme_loader.cpp`, `include/theme_loader.h` | Parses theme JSON into `ThemeData` / `ModePalette` |
-| `src/system/active_theme.cpp`, `include/active_theme.h` | The applied `ThemeData`: the theme manager writes it, display settings and telemetry read it |
+| `src/content/theme_loader.cpp`, `include/theme_loader.h` | Parses theme JSON into `ThemeData` / `ModePalette` |
+| `src/content/active_theme.cpp`, `include/active_theme.h` | The applied `ThemeData`: the theme manager writes it, display settings and telemetry read it |
 | `ui_xml/globals.xml` | Spacing, font, and icon token definitions |
 | `assets/config/themes/defaults/*.json` | Theme color definitions |

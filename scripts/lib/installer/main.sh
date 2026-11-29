@@ -953,7 +953,7 @@ _paxx_selected_gui() {
 # The HelixPrint plugin asks the same question in
 # moonraker-plugin/helix_signal_migration.py#paxx_runs_helixscreen. The in-app
 # updater asks a narrower one in helix::board::firmware_manages_updates()
-# (src/system/board_identity.cpp): whether the running binary is the package's.
+# (src/platform/board_identity.cpp): whether the running binary is the package's.
 # They differ only where our install runs while PAXX also binds its package (gui
 # switched to helixscreen after our install): the app offers the update and this
 # guard refuses it, every night, without touching anything. The refusal is the

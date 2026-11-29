@@ -1154,7 +1154,7 @@ def test_check_exempts_a_bare_ref_in_a_plan(tmp_path):
 
 
 def test_destructor_parses_with_its_leading_tilde():
-    c = parse_citation("src/system/update_checker.cpp#~UpdateChecker")
+    c = parse_citation("src/update/update_checker.cpp#~UpdateChecker")
     assert c.segments == (Segment("~UpdateChecker", False),)
 
 
