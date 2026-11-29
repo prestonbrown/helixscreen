@@ -2977,52 +2977,72 @@ void UpdateChecker::handle_external_update_complete() {
 
 // Static helpers
 
-std::string UpdateChecker::self_restart_sentinel_dir(const std::string& install_root) {
+std::vector<std::string>
+UpdateChecker::self_restart_sentinel_dirs(const std::string& install_root) {
+    std::vector<std::string> dirs;
     const auto slash = install_root.find_last_of('/');
-    if (install_root.empty() || slash == std::string::npos) {
-        return app_constants::update::backup_fallback_dir();
+    if (!install_root.empty() && slash != std::string::npos) {
+        dirs.push_back(install_root.substr(0, slash) + "/.helixscreen");
     }
-    return install_root.substr(0, slash) + "/.helixscreen";
+    const std::string fallback = app_constants::update::backup_fallback_dir();
+    if (dirs.empty() || dirs.front() != fallback) {
+        dirs.push_back(fallback);
+    }
+    return dirs;
 }
 
 namespace {
-std::string self_restart_sentinel_path() {
-    return UpdateChecker::self_restart_sentinel_dir(app_get_install_root()) +
-           "/self_restart_sentinel";
+std::vector<std::string> self_restart_sentinels() {
+    const std::string& override_root = helix::update::detail::sentinel_install_root_ref();
+    std::vector<std::string> paths;
+    for (const auto& dir : UpdateChecker::self_restart_sentinel_dirs(
+             override_root.empty() ? app_get_install_root() : override_root)) {
+        paths.push_back(dir + "/self_restart_sentinel");
+    }
+    return paths;
 }
 } // namespace
 
 bool UpdateChecker::write_self_restart_sentinel(int installer_pid) {
-    const std::string dir = self_restart_sentinel_dir(app_get_install_root());
-    const std::string sentinel = dir + "/self_restart_sentinel";
-    std::error_code ec;
-    std::filesystem::create_directories(dir, ec);
-    if (ec) {
-        spdlog::warn("[UpdateChecker] Failed to create {}: {}", dir, ec.message());
+    bool wrote = false;
+    for (const auto& sentinel : self_restart_sentinels()) {
+        const std::string dir = std::filesystem::path(sentinel).parent_path().string();
+        std::error_code ec;
+        std::filesystem::create_directories(dir, ec);
+        if (ec) {
+            spdlog::warn("[UpdateChecker] Failed to create {}: {}", dir, ec.message());
+        }
+        std::ofstream ofs(sentinel, std::ios::trunc);
+        if (!ofs) {
+            spdlog::warn("[UpdateChecker] Failed to write sentinel: {}", sentinel);
+            continue;
+        }
+        if (installer_pid > 0) {
+            ofs << installer_pid << "\n";
+        }
+        spdlog::info("[UpdateChecker] Wrote self-restart sentinel: {}", sentinel);
+        wrote = true;
     }
-    std::ofstream ofs(sentinel, std::ios::trunc);
-    if (!ofs) {
-        spdlog::warn("[UpdateChecker] Failed to write sentinel: {}", sentinel);
-        return false;
-    }
-    if (installer_pid > 0) {
-        ofs << installer_pid << "\n";
-    }
-    spdlog::info("[UpdateChecker] Wrote self-restart sentinel: {}", sentinel);
-    return true;
+    return wrote;
 }
 
 bool UpdateChecker::sentinel_installer_running() {
-    std::ifstream in(self_restart_sentinel_path());
-    long pid = 0;
-    if (!(in >> pid) || pid <= 0) {
-        return false; // no file, or written without an installer (a restart is underway)
+    for (const auto& sentinel : self_restart_sentinels()) {
+        std::ifstream in(sentinel);
+        long pid = 0;
+        if (!(in >> pid) || pid <= 0) {
+            continue; // no file, or written without an installer (a restart is underway)
+        }
+        // A live pid is only the installer while it still runs install.sh: a
+        // reused pid belongs to something else.
+        std::ifstream cmdline("/proc/" + std::to_string(pid) + "/cmdline");
+        std::string args((std::istreambuf_iterator<char>(cmdline)),
+                         std::istreambuf_iterator<char>());
+        if (args.find("install.sh") != std::string::npos) {
+            return true;
+        }
     }
-    // A live pid is only the installer while it still runs install.sh: a reused
-    // pid belongs to something else.
-    std::ifstream cmdline("/proc/" + std::to_string(pid) + "/cmdline");
-    std::string args((std::istreambuf_iterator<char>(cmdline)), std::istreambuf_iterator<char>());
-    return args.find("install.sh") != std::string::npos;
+    return false;
 }
 
 void UpdateChecker::settle_self_restart_sentinel(bool installed) {
@@ -3031,9 +3051,10 @@ void UpdateChecker::settle_self_restart_sentinel(bool installed) {
     }
     // Nothing was installed, so no restart follows: a sentinel left behind would
     // make helixscreen-update.path skip the restart after a later Moonraker update.
-    const std::string sentinel = self_restart_sentinel_path();
-    std::error_code ec;
-    std::filesystem::remove(sentinel, ec);
+    for (const auto& sentinel : self_restart_sentinels()) {
+        std::error_code ec;
+        std::filesystem::remove(sentinel, ec);
+    }
 }
 
 std::string UpdateChecker::extract_installer_from_tarball(const std::string& tarball_path,
@@ -4044,8 +4065,7 @@ void helix::request_update_manager_refresh(helix::IMoonrakerClient& client,
 
 void UpdateChecker::settle_sentinel_after_connect(helix::IMoonrakerClient& client) {
     namespace fs = std::filesystem;
-    std::error_code ec;
-    const std::string sentinel = self_restart_sentinel_path();
+    const std::vector<std::string> sentinels = self_restart_sentinels();
     if (installing_.load() || sentinel_installer_running()) {
         spdlog::info("[UpdateChecker] Keeping the self-restart sentinel: install.sh is running");
         return;
@@ -4053,8 +4073,12 @@ void UpdateChecker::settle_sentinel_after_connect(helix::IMoonrakerClient& clien
     // helixscreen-update.path checks for the sentinel ten seconds after the
     // tree changes. A sentinel written moments ago (a rollback's restore) is
     // still answering that check, so it is removed once that has passed.
-    const auto written = fs::last_write_time(sentinel, ec);
-    if (!ec) {
+    for (const auto& sentinel : sentinels) {
+        std::error_code ec;
+        const auto written = fs::last_write_time(sentinel, ec);
+        if (ec) {
+            continue;
+        }
         const auto age = fs::file_time_type::clock::now() - written;
         const auto fresh = std::chrono::seconds(kFreshSentinelSeconds);
         // A sentinel dated in the future survived a reboot onto a clock that is
@@ -4080,7 +4104,12 @@ void UpdateChecker::settle_sentinel_after_connect(helix::IMoonrakerClient& clien
     }
     // The sentinel goes now, so a recheck still pending has nothing left to do.
     cancel_sentinel_cleanup_timer();
-    if (fs::remove(sentinel, ec)) {
+    bool removed = false;
+    for (const auto& sentinel : sentinels) {
+        std::error_code ec;
+        removed = fs::remove(sentinel, ec) || removed;
+    }
+    if (removed) {
         spdlog::info("[UpdateChecker] Cleaned up self-restart sentinel");
         // Moonraker re-reads release_info.json only on a refresh, and its
         // own schedule can be a week apart, so Mainsail keeps showing the

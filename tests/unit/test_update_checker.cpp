@@ -134,13 +134,68 @@ TEST_CASE("The self-restart sentinel lives where the update unit and the launche
               .find("\"$(dirname \"${INSTALL_DIR}\")/.helixscreen/self_restart_sentinel\"") !=
           std::string::npos);
 
-    CHECK(UpdateChecker::self_restart_sentinel_dir("/opt/helixscreen") == "/opt/.helixscreen");
-    CHECK(UpdateChecker::self_restart_sentinel_dir("/usr/data/helixscreen") ==
-          "/usr/data/.helixscreen");
-    CHECK(UpdateChecker::self_restart_sentinel_dir("/home/pi/helixscreen") ==
-          "/home/pi/.helixscreen");
-    CHECK(UpdateChecker::self_restart_sentinel_dir("") ==
-          helix::app_constants::update::backup_fallback_dir());
+    const std::string fallback = helix::app_constants::update::backup_fallback_dir();
+    using Dirs = std::vector<std::string>;
+    CHECK(UpdateChecker::self_restart_sentinel_dirs("/opt/helixscreen") ==
+          Dirs{"/opt/.helixscreen", fallback});
+    CHECK(UpdateChecker::self_restart_sentinel_dirs("") == Dirs{fallback});
+}
+
+TEST_CASE("Every self-restart sentinel caller uses both directories",
+          "[update_checker][sentinel]") {
+    namespace fs = std::filesystem;
+    const fs::path root =
+        fs::temp_directory_path() / ("helix-sentinel-both-" + std::to_string(getpid()));
+    fs::remove_all(root);
+    const fs::path beside = root / "opt" / ".helixscreen" / "self_restart_sentinel";
+    const fs::path home = root / "home" / ".helixscreen" / "self_restart_sentinel";
+    const std::string prev = helix::app_constants::update::detail::backup_fallback_dir_ref();
+    helix::app_constants::update::detail::backup_fallback_dir_ref() = home.parent_path().string();
+    helix::update::detail::sentinel_install_root_ref() = (root / "opt" / "helixscreen").string();
+    auto aged = [](const fs::path& p, int pid) {
+        fs::create_directories(p.parent_path());
+        {
+            std::ofstream out(p);
+            if (pid > 0)
+                out << pid << "\n";
+        }
+        fs::last_write_time(p, fs::file_time_type::clock::now() - std::chrono::seconds(60));
+    };
+
+    REQUIRE(UpdateChecker::write_self_restart_sentinel());
+    CHECK(fs::exists(beside));
+    CHECK(fs::exists(home));
+    UpdateChecker::settle_self_restart_sentinel(false);
+    CHECK_FALSE(fs::exists(beside));
+    CHECK_FALSE(fs::exists(home));
+
+    // Each directory alone is read: an install.sh named in either keeps the
+    // sentinels, and an aged one in either is removed on connect.
+    for (const fs::path& only : {beside, home}) {
+        const fs::path script = root / "install.sh";
+        { std::ofstream(script) << "#!/bin/sh\nsleep 30\n"; }
+        const pid_t installer = fork();
+        if (installer == 0) {
+            execl("/bin/sh", "sh", script.c_str(), static_cast<char*>(nullptr));
+            _exit(127);
+        }
+        REQUIRE(installer > 0);
+        usleep(200 * 1000);
+        aged(only, installer);
+        CHECK(UpdateChecker::sentinel_installer_running());
+        kill(installer, SIGKILL);
+        waitpid(installer, nullptr, 0);
+
+        aged(only, 0);
+        helix::test::FakeMoonrakerClient client;
+        UpdateChecker::instance().settle_sentinel_after_connect(client);
+        CHECK_FALSE(fs::exists(only));
+        CHECK(client.rpc_count("machine.update.refresh") == 1);
+    }
+
+    helix::update::detail::sentinel_install_root_ref().clear();
+    helix::app_constants::update::detail::backup_fallback_dir_ref() = prev;
+    fs::remove_all(root);
 }
 
 TEST_CASE("The install-time sentinel stays only for an install that succeeded",
