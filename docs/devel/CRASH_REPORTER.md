@@ -71,6 +71,10 @@ Key-value pairs, one per line; the register set depends on the architecture, and
 
 A handler that runs on the faulting stack has no room when that stack is what overflowed. `install()` gives the installing (main) thread a 64 KiB alternate signal stack and registers the fatal signals with `SA_ONSTACK`, so a main-thread overflow still writes crash.txt. `sigaltstack` is per thread: an overflow on any other thread (the Moonraker callbacks, workers) dies with no crash file. On musl builds threads get a 1 MiB stack from the link flags ([BUILD_SYSTEM.md](BUILD_SYSTEM.md#target-specifications)), which makes that much less likely. A SIGSEGV that leaves no crash.txt on a device where `HELIX_CRASH_TEST=1` does write one points at a non-main-thread stack overflow.
 
+### Deaths the app cannot record
+
+A crash signal the handler never caught gets a minimal record from `helix-watchdog` (`recorded_by:watchdog`, no backtrace). So does a SIGKILL (the OOM killer, a stop timeout, a `kill -9`) unless the watchdog was asked to stop or the app left the update-restart marker: `name:SIGKILL`, `uptime`, and `kill_*` lines holding only numbers read unprivileged when the watchdog reaps the app (MemTotal/MemAvailable, memory PSI avg10, peak RSS from `wait4`, OOM-kill counter deltas from `/proc/vmstat` and the cgroup's `memory.events`). `kill_cause` names the OOM killer only when one of those counters moved; otherwise it is `unknown`. `read_crash_file()` passes the `kill_*` lines over, so they reach the debug bundle's raw `crash_txt` but not the report JSON (`src/system/crash_record.cpp#format_kill_record`). An app started without the watchdog (PAXX's own U1 package) gets no such record.
+
 ---
 
 ## Delivery Pipeline
