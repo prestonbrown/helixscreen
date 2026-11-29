@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstdlib>
+#include <stdexcept>
 #include <string>
 #include <thread>
 
@@ -365,4 +366,16 @@ TEST_CASE_METHOD(
     stop.store(true, std::memory_order_relaxed);
     worker.join();
     CHECK(sink_list_untouched);
+}
+
+TEST_CASE("a forked body that throws ends the child, and the parent says with what status",
+          "[log_ring][log_capture]") {
+    // Left alone, the throw would unwind into Catch2's runner inside the child,
+    // which would report it and carry on running the rest of the shard.
+    const auto result = helix::run_in_forked_child([]() -> helix::ForkedValues {
+        throw std::runtime_error("the body failed");
+        return {};
+    });
+    REQUIRE_FALSE(result.ok);
+    CHECK(result.note == "the child exited with status 3");
 }

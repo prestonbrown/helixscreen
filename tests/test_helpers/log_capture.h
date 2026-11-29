@@ -45,6 +45,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <fcntl.h>
 #include <map>
 #include <memory>
 #include <poll.h>
@@ -399,13 +400,21 @@ inline void write_all(int fd, const char* data, std::size_t size) {
 /// in it, because one evaluated in the child is reported by the child
 /// (tests/CLAUDE.md). A mutex another thread held at the fork stays locked in
 /// the child, so a body that hangs is killed at @p deadline and the result
-/// says so instead of the shard waiting forever.
+/// says so instead of the shard waiting forever. The body runs as it is, after
+/// a fork in a threaded process: `spdlog::set_default_logger` takes spdlog's
+/// registry mutex and libhv's `hlogw` takes libhv's log mutex, so a parent
+/// thread holding either at the fork leaves it locked for good in the child.
+/// The deadline turns that into a red at the deadline, not a hang.
 template <class Body>
 ForkedResult run_in_forked_child(Body&& body,
                                  std::chrono::milliseconds deadline = std::chrono::seconds(30)) {
     int fds[2];
     if (::pipe(fds) != 0) {
         return {false, std::string("pipe() failed: ") + std::strerror(errno), {}};
+    }
+    // Neither end is for anything this process execs.
+    for (const int fd : fds) {
+        ::fcntl(fd, F_SETFD, FD_CLOEXEC);
     }
     // A child that writes to stdout flushes whatever the parent still holds in
     // its stdio buffers, so the parent's pending output would print twice.
@@ -418,10 +427,17 @@ ForkedResult run_in_forked_child(Body&& body,
     }
     if (pid == 0) {
         ::close(fds[0]);
-        const ForkedValues values = body();
-        std::string payload;
-        detail::encode_forked_values(values, payload);
-        detail::write_all(fds[1], payload.data(), payload.size());
+        try {
+            const ForkedValues values = body();
+            std::string payload;
+            detail::encode_forked_values(values, payload);
+            detail::write_all(fds[1], payload.data(), payload.size());
+        } catch (...) {
+            // A throw that unwound past here would land in Catch2's runner,
+            // which in the child would report it and run the rest of the
+            // shard. Status 3 is a note the parent already has words for.
+            ::_exit(3);
+        }
         ::close(fds[1]);
         ::_exit(0);
     }
