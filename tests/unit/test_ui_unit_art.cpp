@@ -12,9 +12,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <unistd.h>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -960,6 +962,51 @@ TEST_CASE_METHOD(LVGLTestFixture, "unit art spin: spools stand still while the d
     unit_art_set_display_asleep(false);
     process_lvgl(500);
     CHECK(unit_art_lane_spin_angle(art, 3) != asleep);
+}
+
+namespace {
+
+/// Runs from a scratch directory that holds @p unit's baked art minus @p dropped, so a bake
+/// with a missing layer can be drawn without touching a shipped asset.
+class ScopedBakeMissing {
+  public:
+    ScopedBakeMissing(const std::string& unit, const std::string& dropped)
+        : previous_(std::filesystem::current_path()),
+          root_(std::filesystem::temp_directory_path() /
+                ("helix-unit-art-" + std::to_string(::getpid()))) {
+        namespace fs = std::filesystem;
+        const fs::path dest = root_ / "assets" / "images" / "units" / unit;
+        fs::create_directories(dest);
+        for (const auto& entry : fs::directory_iterator(previous_ / "assets/images/units" / unit))
+            if (entry.is_regular_file() && entry.path().filename() != dropped)
+                fs::copy_file(entry.path(), dest / entry.path().filename());
+        fs::current_path(root_);
+    }
+    ~ScopedBakeMissing() {
+        std::error_code ec;
+        std::filesystem::current_path(previous_, ec);
+        std::filesystem::remove_all(root_, ec);
+    }
+
+  private:
+    std::filesystem::path previous_;
+    std::filesystem::path root_;
+};
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "unit art spin: a bake missing its turning vents leaves the lane still",
+                 "[ams][unit-art][spool_spin]") {
+    ScopedBakeMissing bake("ace_pro", "full_vents.png");
+    lv_obj_t* art = unit_art_create(test_screen(), UnitArtTier::Full);
+    lv_obj_set_size(art, 320, 271);
+    unit_art_set_unit(art, ace_system(), 0);
+    REQUIRE(unit_art_is_flattened(art));
+    unit_art_set_lane_spin(art, 3, feeding_spin(3, 400));
+    process_lvgl(500);
+    CHECK(unit_art_lane_spin_obj(art, 3) == nullptr);
+    CHECK(unit_art_lane_spin_angle(art, 3) == 0.0f);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "unit art spin: a rebuilt drawing leaves no old spin turning",
