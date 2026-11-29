@@ -38,7 +38,7 @@ Full rules: [`THREADING.md`](THREADING.md).
 
 | Check | What to look for | Refs |
 |-------|------------------|------|
-| **LVGL off the main thread** | Any `lv_*` or `lv_subject_set_*` reachable from a WebSocket/libhv, HTTP, or timer callback without `ui_queue_update()` / `tok.defer()`. Remember `lv_subject_set_int()` counts — it fires observers. | — |
+| **LVGL off the main thread** | Any `lv_*` or `lv_subject_set_*` reachable from a WebSocket/libhv, HTTP, or timer callback without `helix::ui::queue_update()` / `tok.defer()`. Remember `lv_subject_set_int()` counts — it fires observers. | — |
 | **Sync deletion inside a queued callback** | `safe_delete()`, `lv_obj_delete()`, `lv_obj_clean()` inside `queue_update` / `lifetime_.defer` / `tok.defer` / `observe<int>` bodies. `lifetime_.defer` does **not** escape the batch. | #776, #190, #80 |
 | **Dynamic subject's `SubjectLifetime` fetched but not passed to `observe_*`** | `get_temp_subject(name, lt)` / `get_fan_speed_subject(name, lt)` / `get_extruder_temp_subject(name, lt)` where `lt` never reaches the factory's `lifetime` argument (a `{}` or `subject_never_freed()` there compiles silently). Local vs member storage of the token is **not** the tell — the owner keeps its own copy. | #705 |
 | **`ObserverGuard::release()` in normal cleanup** | `release()` anywhere except a `StaticSubjectRegistry::register_deinit` callback. The reasoning "release skips the remove so it's safer" is the exact misconception behind 17 reports. | #579 |

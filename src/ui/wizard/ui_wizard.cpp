@@ -1057,7 +1057,7 @@ void ui_wizard_complete() {
     get_global_home_panel().apply_printer_config();
 
     // Defer navigation to Home panel — discovery callbacks queue deferred subject updates
-    // via ui_queue_update() that can override panel state. A short timer ensures we
+    // via queue_update() that can override panel state. A short timer ensures we
     // navigate AFTER those queued updates have been processed.
     g_completion_timers.arm_home_navigation();
 

@@ -440,7 +440,7 @@ class MdnsDiscovery::Impl {
     }
 
     /**
-     * @brief Dispatch update to main thread via ui_queue_update()
+     * @brief Dispatch update to main thread via queue_update()
      *
      * Must be called with mutex_ held.
      */

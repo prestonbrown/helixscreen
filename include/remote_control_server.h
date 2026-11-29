@@ -8,7 +8,7 @@
  *
  * Provides a JSON-RPC 2.0 interface over a Unix domain socket for controlling
  * a running HelixScreen instance. Commands are dispatched to the LVGL main
- * thread via ui_queue_update() + std::promise for thread-safe execution.
+ * thread via queue_update() + std::promise for thread-safe execution.
  *
  * Usage:
  *   RemoteControlServer server;
@@ -88,7 +88,7 @@ bool http_token_matches(const std::string& expected, const std::string& authoriz
  *
  * Singleton that listens on a Unix socket for JSON-RPC requests.
  * All UI-affecting commands are dispatched to the LVGL main thread
- * via ui_queue_update() and block on a std::promise until complete.
+ * via queue_update() and block on a std::promise until complete.
  *
  * Thread model:
  * - Accept loop runs in a dedicated background thread

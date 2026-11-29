@@ -139,7 +139,7 @@ void moonraker_update_channel_step(DiscoveryContext&) {
 
 // Auto-navigate to Z-Offset Calibration if manual probe is already active (e.g.,
 // PROBE_CALIBRATE started from Mainsail or console before HelixScreen launched). Deferred
-// one tick: status updates from the subscription response are queued via ui_queue_update
+// one tick: status updates from the subscription response are queued via queue_update
 // and may not have landed yet at this point.
 void manual_probe_autoopen_step(DiscoveryContext& ctx) {
     IMoonrakerAPI* api = &ctx.api;

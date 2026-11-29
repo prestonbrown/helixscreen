@@ -669,7 +669,7 @@ class WifiBackendEsp : public WifiBackend {
     // esp_wifi_connect()/disconnect() are lightweight driver calls (the
     // vendor's own reference pattern uses them directly from this context),
     // and dispatch_event() just invokes the registered WiFiManager callback,
-    // which marshals real UI/subject work via ui_queue_update itself.
+    // which marshals real UI/subject work via queue_update itself.
     static void wifi_event_handler(void* arg, esp_event_base_t base, int32_t id, void* data) {
         auto* self = static_cast<WifiBackendEsp*>(arg);
         if (!self) {

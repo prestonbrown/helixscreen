@@ -227,7 +227,7 @@ void BypassToggleController::arm_backend_observer() {
     // identical to the last one. The value itself is ignored — the handler
     // re-reads the backend.
     //
-    // observe<int> defers the handler through ui_queue_update(), so the
+    // observe<int> defers the handler through queue_update(), so the
     // guard mutation on settle never runs inside lv_subject_notify (issue #82
     // discipline). AmsState subjects fire on the main thread.
     backend_observer_ = observe<int>(

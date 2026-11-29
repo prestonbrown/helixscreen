@@ -989,7 +989,7 @@ class PrinterPrintState {
      * observers that call LVGL widget APIs, and replacing the shared_ptr can
      * drop the last reference to the previous thumbnail, whose destructor
      * calls lv_image_cache_drop(). Background callers must marshal via
-     * tok.defer()/ui_queue_update() first.
+     * tok.defer()/queue_update() first.
      *
      * @param thumb New thumbnail (may be nullptr to clear)
      */

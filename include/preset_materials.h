@@ -33,7 +33,7 @@ class PrinterTemperatureState;
  *  - LVGL subjects (init/refresh) — globally-scoped string subjects so XML can
  *    bind button labels declaratively instead of hardcoding text="PLA".
  *
- * Threading: main LVGL thread only. Call refresh_subjects() via ui_queue_update()
+ * Threading: main LVGL thread only. Call refresh_subjects() via queue_update()
  * if you ever need to poke it from a background thread.
  */
 namespace helix::presets {

@@ -4,7 +4,7 @@ This chapter is the catch-all for everything that talks to the world outside the
 runtime-loaded Bluetooth plugin, thermal label printers, the webcam pipeline, barcode scanners, USB drives, mDNS
 printer discovery, and the helixctl remote-control server that drives the UI from a shell. The shared shape is *plugin
 or peripheral owns a background thread, app-side code only ever touches a small facade, and every result crosses
-back to LVGL through `ui_queue_update()`*. Each subsystem is also gated by something different: a dlopen, a
+back to LVGL through `helix::ui::queue_update()`*. Each subsystem is also gated by something different: a dlopen, a
 `HELIX_HAS_CAMERA` define, an `ENABLE_REMOTE_CONTROL` build flag. So "why isn't this working" often starts with
 "is it even compiled in". Bluetooth, label printing, USB and helixctl have deep-dive docs; the camera, scanners
 and mDNS live only in code, so this chapter is their map.
@@ -36,8 +36,8 @@ flowchart LR
 
     subgraph main["Main thread"]
         W["Settings panels · Spoolman · AMS edit<br/>QrScannerOverlay · CameraWidget"]
-        DISP["RPC handlers<br/>ui_queue_update + promise"]
-        UQ["ui_queue_update()"]
+        DISP["RPC handlers<br/>queue_update + promise"]
+        UQ["queue_update()"]
     end
 
     W --> LP --> LOAD --> BUS --> BLUEZ --> PRN
@@ -90,7 +90,7 @@ flowchart LR
 | [`src/remote/remote_client.cpp`](../../../src/remote/remote_client.cpp) | The `ctl`/`repl` client, folded into the same binary |
 
 Boundary of the chapter: the *threading contract* these subsystems ride (`BusThread`, `HttpExecutor` lanes,
-`ui_queue_update`) is chapter 03's; the Moonraker webcam config and HTTP endpoint story is chapter 04's; how
+`helix::ui::queue_update`) is chapter 03's; the Moonraker webcam config and HTTP endpoint story is chapter 04's; how
 `CameraWidget` recycles a live stream across home-panel rebuilds is chapter 09's. What stays here is each
 peripheral's own machinery.
 
@@ -228,7 +228,7 @@ case the overlay reads the snapshot URL from `capabilities_state()` directly. It
 which is the backpressure handshake pacing the next fetch.
 
 All three paths converge on one handler: each callback defers to the main thread with a lifetime token and lands
-in `on_spool_id_detected()` ([`src/ui/components/ui_overlay_qr_scanner.cpp#start_scanning`](../../../src/ui/components/ui_overlay_qr_scanner.cpp), `src/ui/components/ui_overlay_qr_scanner.cpp#"No compiled camera support"`, `src/ui/components/ui_overlay_qr_scanner.cpp#"tok_usb.defer("`) - the same
+in `on_spool_id_detected()` ([`src/ui/components/ui_overlay_qr_scanner.cpp#start_scanning`](../../../src/ui/components/ui_overlay_qr_scanner.cpp), `src/ui/components/ui_overlay_qr_scanner.cpp#"state.capabilities_state().get_webcam_snapshot_url()"`, `src/ui/components/ui_overlay_qr_scanner.cpp#"tok_usb.defer("`) - the same
 bg-callback-to-defer pattern chapter 03 prescribes.
 
 ### mDNS discovery and the remote-control server
@@ -276,7 +276,7 @@ elsewhere, which a device's launcher passes when `helixscreen.env` sets `HELIX_R
 developer build, native and cross, and off only for production packaging builds (`Makefile#"ENABLE_REMOTE_CONTROL ?= no"`). A failed start logs an error and the app runs on. The default
 transport is a Unix socket; `RemoteConfig::Transport::Http` switches to a TCP listener bound to loopback by default
 (port 7130), and an off-box bind is refused unless `HELIX_REMOTE_HTTP_TOKEN` holds a token of at least 16 bytes. The accept loop runs on its own thread; every UI-affecting handler posts a lambda
-through `ui_queue_update()` and blocks on a `std::promise` until the main thread executes it
+through `helix::ui::queue_update()` and blocks on a `std::promise` until the main thread executes it
 ([`src/remote/remote_control_server.cpp#promise`](../../../src/remote/remote_control_server.cpp)). Name-based targeting resolves through [`widget_resolution.cpp`](../../../src/remote/widget_resolution.cpp), which also
 decides which widget classes accept `set_value` (`is_value_control`); synthetic gestures come from
 `RemotePointer` ([`src/application/remote_pointer.cpp`](../../../src/application/remote_pointer.cpp)), an LVGL input device whose read callback publishes atomics
@@ -296,7 +296,7 @@ swept before the decision ([`src/remote/remote_control_server.cpp#resolve_socket
 - **All sd-bus calls happen on the BusThread** - app code reaches Bluetooth only through `BluetoothLoader`'s function table, and never waits on a `submit()` future from inside a work item (self-deadlock; same rule as `HttpExecutor::run_sync` on a single-worker lane).
 - **BT absence is a designed no-op, not an error.** Gate on `is_available()`; don't add fallbacks that pretend a printer is reachable. The one built-in degradation is intentional: MakeID falls back to uncompressed frames when the plugin (and thus LZO) is unavailable.
 - **Persistent BLE connections are a correctness requirement, not an optimization** - Niimbot reconnect-without-reinit produces blank labels (D110); MakeID keeps static globals + mutex with a handshake heartbeat. Don't "clean these up".
-- **Camera frame callbacks fire on the stream thread.** Touching any LVGL object there violates chapter 03; route through `ui_queue_update()`. And never destroy a `CameraStream` whose `was_detached()` is true - the leak is the fix (#624).
+- **Camera frame callbacks fire on the stream thread.** Touching any LVGL object there violates chapter 03; route through `helix::ui::queue_update()`. And never destroy a `CameraStream` whose `was_detached()` is true - the leak is the fix (#624).
 - **`retired_bufs_` exist because LVGL may still hold a pointer** to an old front buffer via `lv_image_set_src`; freeing eagerly is a use-after-free on the next draw.
 - **Scanner keymap is user configuration.** The layout lives in the scanner's firmware; inferring it from app language mis-maps keys (AZERTY 'a' arrives as `KEY_Q`). `set_active_layout()` is UI-thread-only by contract ([`include/usb_scanner_monitor.h#UsbScannerMonitor`](../../../include/usb_scanner_monitor.h)), and only one scanner runs at a time - the `s_live_instance_` static assumes it.
 - **Label-print errors surface as callback text, not exceptions.** `print_spool_label()` reports through its `PrintCallback` with already-translated strings (e.g. the "No Bluetooth printer selected" message, [`src/system/label_printer_utils.cpp#friendly_label_printer_error`](../../../src/system/label_printer_utils.cpp)) - the UI layers just show it; don't add a parallel error channel.
@@ -330,9 +330,9 @@ Read in this order; about 30 minutes total.
 8. [`src/system/camera_stream.cpp#"for (const char* soname : {\"libturbojpeg.so.0\", \"libturbojpeg.so\"}) {"`](../../../src/system/camera_stream.cpp) - turbojpeg runtime loading; then `src/system/camera_stream.cpp#stop` for `stop()`'s timed-join-or-detach path.
 9. [`src/ui/panel_widgets/camera_widget.cpp#update_stream_fps`](../../../src/ui/panel_widgets/camera_widget.cpp) - the fps ladder: paused under overlays, 2fps in edit mode, configured cap otherwise.
 10. [`include/usb_scanner_monitor.h#ScannerKeymap`](../../../include/usb_scanner_monitor.h) - `ScannerKeymap` rationale and the `ScannerSource` grab-vs-passive split.
-11. [`src/ui/components/ui_overlay_qr_scanner.cpp#start_scanning`](../../../src/ui/components/ui_overlay_qr_scanner.cpp) - the overlay racing both scanner paths (`src/ui/components/ui_overlay_qr_scanner.cpp#"Camera stream not available"` for the snapshot viewfinder, `src/ui/components/ui_overlay_qr_scanner.cpp#"usb_monitor_.start("` for the evdev wedge).
+11. [`src/ui/components/ui_overlay_qr_scanner.cpp#start_scanning`](../../../src/ui/components/ui_overlay_qr_scanner.cpp) - the overlay racing both scanner paths (`src/ui/components/ui_overlay_qr_scanner.cpp#"No webcam URL, USB scanner only"` for the snapshot viewfinder, `src/ui/components/ui_overlay_qr_scanner.cpp#"usb_monitor_.start("` for the evdev wedge).
 12. [`include/mdns_discovery.h#helix`](../../../include/mdns_discovery.h) - the class doc: PIMPL, threading, and callback contract.
 13. [`include/remote_control_server.h`](../../../include/remote_control_server.h) - the file doc: thread model, transports, and the `RemoteConfig` options.
-14. [`src/remote/remote_control_server.cpp#promise`](../../../src/remote/remote_control_server.cpp) - the promise/`ui_queue_update` dispatch every UI command rides; then `src/remote/remote_control_server.cpp#resolve_socket_path` for socket-path resolution and the pid-suffix rule.
+14. [`src/remote/remote_control_server.cpp#promise`](../../../src/remote/remote_control_server.cpp) - the promise/`helix::ui::queue_update` dispatch every UI command rides; then `src/remote/remote_control_server.cpp#resolve_socket_path` for socket-path resolution and the pid-suffix rule.
 15. [`src/remote/remote_client.cpp#resolve_socket_path`](../../../src/remote/remote_client.cpp) - the client's mirror-image resolution and its refusal to guess among live instances.
 16. [`docs/devel/HELIXCTL.md`](../HELIXCTL.md) - skim the command tables; this is the doc you'll actually use daily.

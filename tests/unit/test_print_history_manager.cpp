@@ -148,7 +148,7 @@ class HistoryManagerTestFixture : public LVGLTestFixture {
     /// Wait for async fetch to complete
     bool wait_for_loaded(int timeout_ms = 500) {
         for (int i = 0; i < timeout_ms / 10; ++i) {
-            // Drain the update queue to process callbacks scheduled via ui_queue_update
+            // Drain the update queue to process callbacks scheduled via queue_update
             helix::ui::UpdateQueue::instance().drain();
 
             if (manager_->is_loaded(HistoryScope::RECENT)) {
