@@ -108,10 +108,11 @@ constexpr int step_microns(int idx) {
 /// index. Out-of-range or unset returns kZStepDefaultIndex.
 int persisted_step_index();
 
-/// `z_offset_step_index`: the persisted step index as a subject, so every surface
-/// showing the step (the home tile, Print Tune) follows a change made on another.
-/// set_persisted_step_index() publishes to it. Call before any panel XML is created.
-void init_step_index_subject(bool register_xml = true);
+/// The persisted step index as a subject, so every surface showing the step (the
+/// home tile, Print Tune) follows a change made on another.
+/// set_persisted_step_index() publishes to it. C++ observes it; no XML binds it,
+/// so it is not registered by name.
+void init_step_index_subject();
 /// Drop the subject. Idempotent.
 void deinit_step_index_subject();
 /// The published subject, or nullptr before init_step_index_subject().

@@ -314,8 +314,8 @@ struct StepIndexPublisher {
     SubjectManager subjects;
     helix::Subject z_offset_step_index_{};
 
-    void init(bool register_xml) {
-        INIT_SUBJECT_INT(z_offset_step_index, persisted_step_index(), subjects, register_xml);
+    void init() {
+        INIT_SUBJECT_INT(z_offset_step_index, persisted_step_index(), subjects, false);
     }
 };
 
@@ -326,13 +326,13 @@ std::optional<StepIndexPublisher>& step_index_storage() {
 
 } // namespace
 
-void init_step_index_subject(bool register_xml) {
+void init_step_index_subject() {
     auto& storage = step_index_storage();
     if (storage) {
         return;
     }
     storage.emplace();
-    storage->init(register_xml);
+    storage->init();
     StaticSubjectRegistry::instance().register_deinit("zoffset::step_index",
                                                       deinit_step_index_subject);
 }

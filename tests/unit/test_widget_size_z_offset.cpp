@@ -66,7 +66,7 @@ struct ZOffsetFixture : public LVGLUITestFixture {
         zoffset::deinit_save_available_subject();
         zoffset::init_save_available_subject(true);
         zoffset::deinit_step_index_subject();
-        zoffset::init_step_index_subject(true);
+        zoffset::init_step_index_subject();
 
         PanelWidgetManager::instance().init_widget_subjects();
         zoffset::set_persisted_step_index(zoffset::kZStepDefaultIndex);
