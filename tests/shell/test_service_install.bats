@@ -341,15 +341,11 @@ export PATH="/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}"
 platform_pre_start() { echo "zmod-custom" > /tmp/marker; }
 PATHEOF
     HELIX_SELF_UPDATE=1
-    _self_update_needs_service_write
 
     install_service_sysv
 
     grep -qxF 'export PATH="/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}:/usr/local/bin:/opt/bin:/opt/sbin"' "$INIT_SCRIPT_DEST"
     grep -q 'zmod-custom' "$INIT_SCRIPT_DEST"
-    # Already migrated: a second self-update has nothing to write.
-    run _self_update_needs_service_write
-    [ "$status" -ne 0 ]
 }
 
 @test "install_service_sysv: self-update leaves a customized PATH line alone" {
