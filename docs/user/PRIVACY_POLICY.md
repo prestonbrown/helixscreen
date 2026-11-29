@@ -46,10 +46,14 @@ Recorded once per application launch.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `schema_version` | integer | Event schema version (currently `2`) |
+| `schema_version` | integer | Event schema version (currently `3`) |
 | `event` | string | Always `"session"` |
 | `device_id` | string | Double-hashed anonymous device identifier (64-char hex) |
 | `timestamp` | string | ISO 8601 UTC timestamp (e.g., `"2026-02-08T14:30:00Z"`) |
+| `app_version` | string | HelixScreen version that sent the event |
+| `app_platform` | string | Hardware platform (e.g., `"pi"`, `"mips"`) |
+| `app_board` | string | Printer board, where HelixScreen can tell (e.g., `"ad5x"`) |
+| `boot_id` | string | Random ID generated at each start and never saved, so reports from one run can be told apart from other runs |
 | `app.version` | string | HelixScreen software version (e.g., `"0.99.111"`) |
 | `app.platform` | string | Hardware platform (e.g., `"rpi4"`, `"rpi5"`, `"x86_64"`) |
 | `app.display` | string | Display resolution (e.g., `"800x480"`) |
@@ -66,10 +70,14 @@ Recorded when a print job reaches a terminal state (completion, failure, or canc
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `schema_version` | integer | Event schema version (currently `2`) |
+| `schema_version` | integer | Event schema version (currently `3`) |
 | `event` | string | Always `"print_outcome"` |
 | `device_id` | string | Double-hashed anonymous device identifier |
 | `timestamp` | string | ISO 8601 UTC timestamp |
+| `app_version` | string | HelixScreen version that sent the event |
+| `app_platform` | string | Hardware platform (e.g., `"pi"`, `"mips"`) |
+| `app_board` | string | Printer board, where HelixScreen can tell (e.g., `"ad5x"`) |
+| `boot_id` | string | Random ID generated at each start and never saved, so reports from one run can be told apart from other runs |
 | `outcome` | string | `"success"`, `"failure"`, or `"cancelled"` |
 | `duration_sec` | integer | Print duration in seconds |
 | `phases_completed` | integer | Number of print start phases completed (0-10) |
@@ -105,7 +113,7 @@ Written to local storage at crash time using async-signal-safe functions. Picked
 | `fault_code_name` | string | That code's name (e.g., `"SEGV_MAPERR"`) |
 | `reg_pc`, `reg_sp`, `reg_lr`, `reg_bp` | string | The program counter, stack pointer, return address and frame pointer at the crash, as hexadecimal addresses |
 | `load_base` | string | The address HelixScreen's program was loaded at, so the other addresses can be matched to its code |
-| `memory_map` | array of strings | The list of program files mapped into HelixScreen's own process (HelixScreen and the system libraries it uses), with their address ranges and paths. No file of yours appears in it, but HelixScreen's own path shows where it is installed, which can include the name of the account it is installed under (e.g., `/home/pi/helixscreen`) |
+| `memory_map` | array of strings | The program files mapped into HelixScreen's own process (HelixScreen and the system libraries it uses), with their address ranges. Each path is cut to the file name (e.g., `helix-screen`, `libc.so.6`) before sending, so no folder or account name leaves your device |
 | `extra_registers` | object | The values of the processor registers that hold a function's saved state (for example `x19` to `x28` on 64-bit ARM), as hexadecimal numbers. Registers that pass data between functions are never sent, since at a crash they can hold part of a filename or other text |
 
 ### 4.4 Diagnostic and Usage Events

@@ -997,6 +997,26 @@ TEST_CASE_METHOD(CrashTestFixture, "Crash: TelemetryManager reports the crash fi
         }
         CHECK(sent.size() == callee_saved.size());
     }
+    SECTION("memory map lines reach the event with file names, never directories") {
+        std::ofstream(file)
+            << "signal:11\nname:SIGSEGV\nversion:0.9.6\ntimestamp:1707350400\nuptime:3600\n"
+               "map:aaaaaac40000-aaaaac41b000 r-xp 00000000 b3:02 1234 "
+               "/home/someuser/helixscreen/bin/helix-screen\n"
+               "map:ffff9f700000-ffff9f890000 r-xp 00000000 b3:02 77 "
+               "/usr/lib/aarch64-linux-gnu/libc.so.6\n"
+               "map:aaaaac4ec000-aaaaad1ab000 rw-p 018ab000 b3:02 1234 "
+               "/home/someuser/helixscreen/bin/helix-screen\n"
+               "map:fffffe1d8000-fffffe1f9000 rw-p 00000000 00:00 0 [stack]\n";
+        const json event = boot_telemetry_and_find_crash(temp_dir(), true);
+        REQUIRE_FALSE(event.is_null());
+        CHECK(event.value("memory_map", json::array()) ==
+              json::array({"aaaaaac40000-aaaaac41b000 r-xp 00000000 b3:02 1234 helix-screen",
+                           "ffff9f700000-ffff9f890000 r-xp 00000000 b3:02 77 libc.so.6"}));
+        for (const auto& line : event.value("memory_map", json::array())) {
+            INFO("map line: " << line);
+            CHECK(line.get<std::string>().find('/') == std::string::npos);
+        }
+    }
     SECTION("opted out: no event, file kept") {
         std::ofstream(file) << "signal:11\nname:SIGSEGV\nversion:0.9.6\ntimestamp:1707350400\n"
                                "uptime:3600\n";
