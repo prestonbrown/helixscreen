@@ -111,6 +111,7 @@ The full file format is in the [Sound System developer docs](../../../devel/SOUN
 | **Desktop (SDL)** | Full sound through your computer's speakers. The best quality |
 | **Linux sound card (ALSA)** | Full sound with 4 notes at once, plus music tracks for richer themes |
 | **FlashForge AD5X, Creator 5 and Creator 5 Pro** | The printer's speaker. Chords, full themes and music (including the startup jingle) played as tone sequences |
+| **Snapmaker U1** | The U1 has no speaker of its own. Plug in a USB sound card or USB speaker before HelixScreen starts and it plays full sound through it, the same as a Linux sound card. Without one there is no sound, and the Sound row is hidden |
 | **Creality K1 / K1C / K1 Max** | None. The K1 series has no speaker, so there is nothing to play through |
 | **FlashForge AD5M / AD5M Pro** | The printer's buzzer. Tones only: no startup music and no music themes |
 | **Other Klipper printers** | Beeps sent through Moonraker. Needs an output pin in your Klipper config whose name contains `beeper`, `buzzer` or `speaker` (for example `[output_pin beeper]`), or an `M300` macro. Simple beeps only |
