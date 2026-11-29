@@ -7,6 +7,7 @@
 #include "filament_variants.h"
 #include "helix_fs.h"
 #include "json_utils.h"
+#include "sort_small.h"
 #include "spoolman_types.h"
 #include "system/helix_paths.h"
 
@@ -722,7 +723,7 @@ std::vector<std::string> FilamentCatalog::all_families() const {
     for (const auto& p : products_) {
         insert_ci(keys, out, filament::display_family(p.type), filament::display_family(p.type));
     }
-    std::sort(out.begin(), out.end(), [](const std::string& a, const std::string& b) {
+    helix::sort_small(out.begin(), out.end(), [](const std::string& a, const std::string& b) {
         return tio::to_lower(a) < tio::to_lower(b);
     });
     return out;
@@ -744,7 +745,7 @@ FilamentCatalog::variants_in_family(const std::string& family) const {
         const std::string key = fv.label;
         insert_ci(keys, out, key, std::move(fv));
     }
-    std::sort(out.begin(), out.end(), [](const FamilyVariant& a, const FamilyVariant& b) {
+    helix::sort_small(out.begin(), out.end(), [](const FamilyVariant& a, const FamilyVariant& b) {
         if (a.label == "Basic" || b.label == "Basic") {
             return a.label == "Basic" && b.label != "Basic";
         }
@@ -851,28 +852,28 @@ void sort_for_display(std::vector<const EffectiveFilament*>& products, const std
             return 2;
         return 1;
     };
-    std::stable_sort(products.begin(), products.end(),
-                     [&](const EffectiveFilament* a, const EffectiveFilament* b) {
-                         const int ta = tier_of(a);
-                         const int tb = tier_of(b);
-                         if (ta != tb)
-                             return ta < tb;
-                         if (ta == 0)
-                             return false;
-                         if (ta == 2) {
-                             const std::string ka = variant_key(a);
-                             const std::string kb = variant_key(b);
-                             if (ka != kb)
-                                 return ka < kb;
-                             const int ra = rank_of(a);
-                             const int rb = rank_of(b);
-                             if (ra != rb)
-                                 return ra < rb;
-                             if (ra != 1)
-                                 return false;
-                         }
-                         return tio::to_lower(a->name) < tio::to_lower(b->name);
-                     });
+    helix::sort_small(products.begin(), products.end(),
+                      [&](const EffectiveFilament* a, const EffectiveFilament* b) {
+                          const int ta = tier_of(a);
+                          const int tb = tier_of(b);
+                          if (ta != tb)
+                              return ta < tb;
+                          if (ta == 0)
+                              return false;
+                          if (ta == 2) {
+                              const std::string ka = variant_key(a);
+                              const std::string kb = variant_key(b);
+                              if (ka != kb)
+                                  return ka < kb;
+                              const int ra = rank_of(a);
+                              const int rb = rank_of(b);
+                              if (ra != rb)
+                                  return ra < rb;
+                              if (ra != 1)
+                                  return false;
+                          }
+                          return tio::to_lower(a->name) < tio::to_lower(b->name);
+                      });
 }
 
 } // namespace helix::printer

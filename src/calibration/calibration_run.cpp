@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "calibration_run.h"
 
+#include "sort_small.h"
+
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
@@ -66,7 +68,7 @@ std::vector<StepInfo> guided_run_steps(const std::vector<StepInfo>& applicable) 
             out.push_back(s);
         }
     }
-    std::stable_sort(out.begin(), out.end(), [](const StepInfo& a, const StepInfo& b) {
+    helix::sort_small(out.begin(), out.end(), [](const StepInfo& a, const StepInfo& b) {
         return run_rank(a.kind) < run_rank(b.kind);
     });
     return out;

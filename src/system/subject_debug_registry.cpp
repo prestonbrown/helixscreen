@@ -182,4 +182,52 @@ void publish_managed_subject(SubjectManager& manager, lv_subject_t* subject, con
 #endif
 }
 
+// The helpers' own file and line parameters, passed on: as the two trailing
+// arguments of publish_managed_subject(), and as a sibling helper's tail.
+#if HELIX_SUBJECT_DEBUG_REGISTRY_ENABLED
+#define HELIX_SUBJECT_SITE_FORWARD file, line
+#define HELIX_SUBJECT_SITE_TAIL_FORWARD , file, line
+#else
+#define HELIX_SUBJECT_SITE_FORWARD nullptr, 0
+#define HELIX_SUBJECT_SITE_TAIL_FORWARD
+#endif
+
+void managed_subject_int(SubjectManager& manager, Subject& subject, int32_t value,
+                         const char* xml_name HELIX_SUBJECT_SITE_PARAMS) {
+    subject_init_int(subject, value);
+    publish_managed_subject(manager, &subject, xml_name, LV_SUBJECT_TYPE_INT,
+                            HELIX_SUBJECT_SITE_FORWARD);
+}
+
+void managed_subject_pointer(SubjectManager& manager, Subject& subject, void* value,
+                             const char* xml_name HELIX_SUBJECT_SITE_PARAMS) {
+    subject_init_pointer(subject, value);
+    publish_managed_subject(manager, &subject, xml_name, LV_SUBJECT_TYPE_POINTER,
+                            HELIX_SUBJECT_SITE_FORWARD);
+}
+
+void managed_subject_color(SubjectManager& manager, Subject& subject, lv_color_t value,
+                           const char* xml_name HELIX_SUBJECT_SITE_PARAMS) {
+    subject_init_color(subject, value);
+    publish_managed_subject(manager, &subject, xml_name, LV_SUBJECT_TYPE_COLOR,
+                            HELIX_SUBJECT_SITE_FORWARD);
+}
+
+void managed_subject_string(SubjectManager& manager, Subject& subject, char* buf, size_t size,
+                            const char* value, const char* xml_name HELIX_SUBJECT_SITE_PARAMS) {
+    subject_init_string(subject, buf, nullptr, size, value);
+    publish_managed_subject(manager, &subject, xml_name, LV_SUBJECT_TYPE_STRING,
+                            HELIX_SUBJECT_SITE_FORWARD);
+}
+
+void managed_subject_string_n(SubjectManager& manager, Subject& subject, char* buf, size_t size,
+                              const char* value, const char* xml_name HELIX_SUBJECT_SITE_PARAMS) {
+    snprintf(buf, size, "%s", value);
+    managed_subject_string(manager, subject, buf, size, buf,
+                           xml_name HELIX_SUBJECT_SITE_TAIL_FORWARD);
+}
+
+#undef HELIX_SUBJECT_SITE_FORWARD
+#undef HELIX_SUBJECT_SITE_TAIL_FORWARD
+
 } // namespace helix

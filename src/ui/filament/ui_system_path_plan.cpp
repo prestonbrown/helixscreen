@@ -11,6 +11,7 @@
 #include "filament_tube_stroker.h"
 #include "helix/ui/text_metrics.h"
 #include "hub_buffer_meter.h"
+#include "sort_small.h"
 #include "tube_router.h"
 
 #include <algorithm>
@@ -467,8 +468,8 @@ void resolve_hub_row(const SystemPathData& data, const SysLayout& L, const Nozzl
 
 // Draw order: left to right by the nozzle each route ends at.
 void sort_routes(GlobalRoute* routes, int n) {
-    std::stable_sort(routes, routes + n,
-                     [](const GlobalRoute& a, const GlobalRoute& b) { return a.end_x < b.end_x; });
+    helix::sort_small(routes, routes + n,
+                      [](const GlobalRoute& a, const GlobalRoute& b) { return a.end_x < b.end_x; });
 }
 
 // Clear distance two tube centerlines keep: a haloed tube's width.
@@ -917,7 +918,7 @@ struct RouterInput {
 };
 
 void router_input(const SystemPathData& data, GlobalRoute* routes, int n, RouterInput& in) {
-    std::stable_sort(routes, routes + n, [](const GlobalRoute& a, const GlobalRoute& b) {
+    helix::sort_small(routes, routes + n, [](const GlobalRoute& a, const GlobalRoute& b) {
         return a.start_x < b.start_x;
     });
     in.bus_count = 0;
