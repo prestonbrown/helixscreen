@@ -1544,7 +1544,7 @@ static void migrate_v34_to_v35(json& config, const std::string& /*config_path*/)
 /// user's choices again (prestonbrown/helixscreen#1888). A printer with a detected
 /// type has had its preset merged; nothing is merged here. With no preset name saved,
 /// the saved-type connect path merged the preset the type resolves to, which needs the
-/// printer database, so the mark names the type instead (kPresetAppliedForType).
+/// printer database, so the mark records the type instead (kPresetAppliedForType).
 static void migrate_v35_to_v36(json& config, const std::string& /*config_path*/) {
     json* printers = helix::json_util::find_object(config, "printers");
     if (printers == nullptr) {
@@ -1563,7 +1563,7 @@ static void migrate_v35_to_v36(json& config, const std::string& /*config_path*/)
         }
         const std::string preset = helix::json_util::safe_string(printer, "preset");
         printer[helix::wizard::kPresetApplied] =
-            preset.empty() ? helix::wizard::kPresetAppliedForType : preset;
+            preset.empty() ? std::string(helix::wizard::kPresetAppliedForType) + type : preset;
         ++marked;
     }
     if (marked > 0) {

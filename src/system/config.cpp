@@ -1683,10 +1683,13 @@ bool Config::preset_already_applied(const std::string& preset_name) const {
         return true;
     }
 #if !defined(HELIX_SPLASH_ONLY) && !defined(HELIX_WATCHDOG)
-    // The saved-type connect path merges the preset the type resolves to.
-    if (applied == helix::wizard::kPresetAppliedForType) {
-        const std::string type = get<std::string>(df() + helix::wizard::PRINTER_TYPE, "");
-        return !type.empty() && PrinterDetector::get_preset_for_name(type) == preset_name;
+    // The type recorded with the mark, not the current one: a type picked since then
+    // is a different printer, and its preset merges whole.
+    const std::string prefix = helix::wizard::kPresetAppliedForType;
+    if (applied.compare(0, prefix.size(), prefix) == 0) {
+        const std::string type = applied.substr(prefix.size());
+        return !type.empty() && PrinterDetector::is_preset_or_variant(
+                                    preset_name, PrinterDetector::get_preset_for_name(type));
     }
 #endif
     return false;
@@ -1719,6 +1722,13 @@ bool Config::apply_preset_file(const std::string& preset_name) {
         }
         const auto& preset_printer = *preset_printer_ptr;
         bool changed = false;
+        // A mark that matched through the recorded type takes the real name, so a later
+        // type change compares against it.
+        const std::string marker_path = df() + helix::wizard::kPresetApplied;
+        if (!wizard_done && get<std::string>(marker_path, "") != preset_name) {
+            set<std::string>(marker_path, preset_name);
+            changed = true;
+        }
 
         // Migration 1: filament_sensors. Two cases:
         //  A) filament_sensors.sensors is empty/missing → seed from preset

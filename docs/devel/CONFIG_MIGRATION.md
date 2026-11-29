@@ -108,7 +108,8 @@ Recent steps of the ladder (the doc comment on each `migrate_vN_to_vM` in
 - **v35 -> v36** records `preset_applied` on a printer whose preset was merged without its
   wizard completing (a detected `type`), so later connects take the post-wizard path instead
   of merging the preset over the user's choices again. With no `preset` name saved the mark is
-  `@type`: the preset the type resolves to. Nothing is merged.
+  `@type:<type>`: the preset that type resolves to, or one of its firmware variants, until a
+  merge records the real name. Nothing is merged.
 
 Steps from v21 on have a dedicated test each, `tests/unit/test_config_migration_v<N>.cpp`
 (v23 is covered in `tests/unit/test_config.cpp`).

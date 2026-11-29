@@ -1192,6 +1192,20 @@ std::string PrinterDetector::get_preset_for_name(const std::string& printer_name
     return printer_field(printer_name, "preset");
 }
 
+namespace {
+// The firmware variants apply_preset_with_variants() tries ahead of a base preset.
+constexpr const char* kOpenCreatorPresetSuffix = "_opencreator";
+constexpr const char* kZmodPresetSuffix = "_zmod";
+} // namespace
+
+bool PrinterDetector::is_preset_or_variant(const std::string& candidate, const std::string& base) {
+    if (base.empty()) {
+        return false;
+    }
+    return candidate == base || candidate == base + kOpenCreatorPresetSuffix ||
+           candidate == base + kZmodPresetSuffix;
+}
+
 std::string PrinterDetector::apply_preset_with_variants(helix::Config* config,
                                                         const std::string& preset,
                                                         const helix::PrinterDiscovery& discovery) {
@@ -1238,10 +1252,10 @@ std::string PrinterDetector::apply_preset_with_variants(helix::Config* config,
     const char* variant_suffix = nullptr;
     const char* variant_signal = nullptr;
     if (has_object(kOpenCreatorSignal)) {
-        variant_suffix = "_opencreator";
+        variant_suffix = kOpenCreatorPresetSuffix;
         variant_signal = kOpenCreatorSignal;
     } else if (is_zmod) {
-        variant_suffix = "_zmod";
+        variant_suffix = kZmodPresetSuffix;
         variant_signal = zmod_signal;
     }
 
