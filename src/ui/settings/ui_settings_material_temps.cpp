@@ -18,6 +18,7 @@
 #include "filament_database.h"
 #include "i_moonraker_api.h"
 #include "material_settings_manager.h"
+#include "max_flow.h"
 #include "printer_state.h"
 #include "sort_small.h"
 #include "temperature_controller.h"
@@ -45,6 +46,14 @@ constexpr int kChamberInputAbsMaxC = 120;
 static void temp_input_range_msg(char* msg, size_t size, const char* fmt, int min_c, int max_c) {
     snprintf(msg, size, lv_tr(fmt), helix::units::to_display_temp_whole(min_c),
              helix::units::format_display_temp(max_c).c_str());
+}
+
+/// The limit a material falls back to with no value of its own: its shipped
+/// type's, else its family's.
+static float default_max_flow(const std::string& material) {
+    auto in = helix::max_flow::material_inputs(material, "");
+    in.user = 0.0f;
+    return helix::max_flow::material_limit(in).mm3_s;
 }
 
 // INITIALIZATION
@@ -262,6 +271,15 @@ void MaterialTempsOverlay::show_edit_view(const std::string& material_name) {
             snprintf(buf, sizeof(buf), "%d", helix::units::to_display_temp_whole(cur_chamber));
             lv_textarea_set_text(chamber_temp_input, buf);
         }
+        // Empty uses the default, which the placeholder shows.
+        if (lv_obj_t* flow_input =
+                helix::ui::find_required(edit_view_, "edit_max_flow", get_name())) {
+            const float user = (ovr && ovr->max_flow_mm3_s) ? *ovr->max_flow_mm3_s : 0.0f;
+            lv_textarea_set_text(flow_input, helix::max_flow::text_for_field(user).c_str());
+            lv_textarea_set_placeholder_text(
+                flow_input,
+                helix::max_flow::text_for_field(default_max_flow(material_name)).c_str());
+        }
     }
 
     // Populate macro dropdown and select current override
@@ -398,6 +416,19 @@ void MaterialTempsOverlay::handle_save() {
                                       3000);
         return;
     }
+    std::optional<float> max_flow;
+    if (lv_obj_t* flow_input = helix::ui::find_required(edit_view_, "edit_max_flow", get_name())) {
+        const char* flow_text = lv_textarea_get_text(flow_input);
+        max_flow = helix::max_flow::parse_field(flow_text ? flow_text : "");
+        if (max_flow && *max_flow <= 0.0f) {
+            char msg[kToastBufBytes];
+            snprintf(msg, sizeof(msg), lv_tr("Max flow must be %s-%s mm³/s"),
+                     helix::max_flow::text_for_field(helix::max_flow::kMinSettableMm3S).c_str(),
+                     helix::max_flow::text_for_field(helix::max_flow::kMaxSettableMm3S).c_str());
+            ToastManager::instance().show(ToastSeverity::WARNING, msg, 3000);
+            return;
+        }
+    }
 
     // Sparse against the shipped row. A user-defined type has no shipped row,
     // so every value is written: they are its definition.
@@ -411,6 +442,8 @@ void MaterialTempsOverlay::handle_save() {
         ovr.bed_temp = bed_temp;
     if (!shipped || chamber_temp != shipped->chamber_temp_c)
         ovr.chamber_temp = chamber_temp;
+    if (max_flow && (!shipped || *max_flow != default_max_flow(editing_material_)))
+        ovr.max_flow_mm3_s = max_flow;
 
     if (macro_dropdown_) {
         uint32_t sel = lv_dropdown_get_selected(macro_dropdown_);
@@ -424,7 +457,8 @@ void MaterialTempsOverlay::handle_save() {
     }
 
     // Only save if there are actual overrides
-    if (ovr.nozzle_min || ovr.nozzle_max || ovr.bed_temp || ovr.chamber_temp || ovr.preheat_macro) {
+    if (ovr.nozzle_min || ovr.nozzle_max || ovr.bed_temp || ovr.chamber_temp || ovr.preheat_macro ||
+        ovr.max_flow_mm3_s) {
         MaterialSettingsManager::instance().set_override(editing_material_, ovr);
     } else {
         // All values match defaults — clear any existing override

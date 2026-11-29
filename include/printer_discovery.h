@@ -24,6 +24,7 @@
 #include "json_fwd.h"
 #include "leveling_probe_points.h"
 #include "motor_ripple_types.h"
+#include "pa_tower_plan.h"
 #include "preprint_skip_wrappers.h"
 #include "printer_detector.h" // For BuildVolume struct
 #include "signal_macro_names.h"
@@ -772,6 +773,12 @@ class PrinterDiscovery {
         return pa_test_size_mm_;
     }
 
+    /// The [pa_test] knobs the tower prints with, the firmware's defaults filling
+    /// what the section leaves out; nullopt without the section.
+    [[nodiscard]] const std::optional<helix::pa::PaTestConfig>& pa_test_config() const {
+        return pa_test_config_;
+    }
+
     [[nodiscard]] std::optional<calibration::ripple::MotorGeometry>
     motor_geometry(calibration::ripple::MotorId m) const {
         return m == calibration::ripple::MotorId::StepperX ? stepper_x_geometry_
@@ -1322,6 +1329,7 @@ class PrinterDiscovery {
                                              ///< target, not the heater's.
     float filament_diameter_mm_ = filament::kDefaultDiameterMm; ///< [extruder] filament_diameter
     std::optional<std::pair<float, float>> pa_test_size_mm_;    ///< [pa_test] size_x, size_y
+    std::optional<helix::pa::PaTestConfig> pa_test_config_;     ///< [pa_test] knobs
     std::optional<calibration::ripple::MotorGeometry> stepper_x_geometry_;
     std::optional<calibration::ripple::MotorGeometry> stepper_y_geometry_;
     std::optional<FitMachine> fit_machine_;                 ///< configfile limits for the fit check

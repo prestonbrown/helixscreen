@@ -59,6 +59,8 @@ class ToolheadSettingsOverlay : public OverlayBase {
     /// choices the row listed.
     void on_size_picked(int extruder_index, int option);
     void on_flow_picked(int extruder_index, int option);
+    /// Opens the keypad for extruder @p extruder_index's max flow cap.
+    void edit_max_flow(int extruder_index);
 
   private:
     void populate();

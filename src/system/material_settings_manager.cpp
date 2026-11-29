@@ -32,8 +32,9 @@ constexpr const char* kKeyBed = "bed";
 constexpr const char* kKeyChamber = "chamber";
 constexpr const char* kKeyMacro = "preheat_macro";
 constexpr const char* kKeyMacroHeats = "macro_handles_heating";
-constexpr const char* kManagedKeys[] = {kKeyNozzleMin, kKeyNozzleMax, kKeyBed,
-                                        kKeyChamber,   kKeyMacro,     kKeyMacroHeats};
+constexpr const char* kKeyMaxFlow = "max_volumetric_speed";
+constexpr const char* kManagedKeys[] = {kKeyNozzleMin, kKeyNozzleMax,  kKeyBed,    kKeyChamber,
+                                        kKeyMacro,     kKeyMacroHeats, kKeyMaxFlow};
 
 /// The entry naming @p name (any case, aliases resolved), or end().
 std::vector<nlohmann::json>::iterator find_entry(std::vector<nlohmann::json>& entries,
@@ -60,8 +61,10 @@ std::optional<filament::MaterialOverride> parse_override(const nlohmann::json& e
         ovr.preheat_macro = it->get<std::string>();
     if (auto it = e.find(kKeyMacroHeats); it != e.end() && it->is_boolean())
         ovr.macro_handles_heating = it->get<bool>();
+    if (auto it = e.find(kKeyMaxFlow); it != e.end() && it->is_number() && it->get<double>() > 0)
+        ovr.max_flow_mm3_s = static_cast<float>(it->get<double>());
     if (!ovr.nozzle_min && !ovr.nozzle_max && !ovr.bed_temp && !ovr.chamber_temp &&
-        !ovr.preheat_macro && !ovr.macro_handles_heating)
+        !ovr.preheat_macro && !ovr.macro_handles_heating && !ovr.max_flow_mm3_s)
         return std::nullopt;
     return ovr;
 }
@@ -79,6 +82,8 @@ void write_override(nlohmann::json& e, const filament::MaterialOverride& ovr) {
         e[kKeyMacro] = *ovr.preheat_macro;
     if (ovr.macro_handles_heating)
         e[kKeyMacroHeats] = *ovr.macro_handles_heating;
+    if (ovr.max_flow_mm3_s)
+        e[kKeyMaxFlow] = *ovr.max_flow_mm3_s;
 }
 
 } // namespace

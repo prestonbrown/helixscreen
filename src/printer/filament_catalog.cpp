@@ -281,22 +281,25 @@ FilamentCatalog FilamentCatalog::load_full() {
 
 namespace {
 
-/// The print temperature a catalog product states about itself.
-struct ProductTemps {
-    std::string type; ///< The product's material type ("PLA")
-    int nozzle = 0;   ///< Recommended print temperature; 0 = the product states none
+/// What a catalog product states about itself, inheriting nothing from its type.
+struct ProductFacts {
+    std::string type;   ///< The product's material type ("PLA")
+    int nozzle = 0;     ///< Recommended print temperature; 0 = the product states none
+    float max_flow = 0; ///< Max volumetric speed, mm³/s; 0 = the product states none
 };
 
 /// What the resident per-product index keeps about each catalog product.
 struct ProductIndex {
     std::unordered_map<std::string, std::string> orca_ids;
-    std::unordered_map<std::string, ProductTemps> temps;
+    std::unordered_map<std::string, ProductFacts> facts;
 };
 
-ProductTemps stated_temps(const nlohmann::json& p) {
-    ProductTemps t;
+ProductFacts stated_facts(const nlohmann::json& p) {
+    ProductFacts t;
     t.type = helix::json_util::safe_string(p, "type");
     t.nozzle = get_int(p, "nozzle", 0);
+    t.max_flow = std::max(
+        0.0f, helix::json_util::read_field<float>(p, "max_volumetric_speed").value_or(0.0f));
     return t;
 }
 
@@ -312,7 +315,7 @@ ProductIndex product_index_from(const std::string& builtin_path, const std::stri
             if (id.empty())
                 continue;
             by_product[id] = helix::json_util::safe_string(jp, "orca_id");
-            index.temps[std::move(id)] = stated_temps(jp);
+            index.facts[std::move(id)] = stated_facts(jp);
         }
     }
 
@@ -369,15 +372,30 @@ std::string FilamentCatalog::orca_id_for(const std::string& catalog_id) {
     return it == index->orca_ids.end() ? std::string{} : it->second;
 }
 
+namespace {
+/// What product @p catalog_id states, when it is a product of @p material: a
+/// pick of another material describes some earlier filament, not the one loaded.
+std::optional<ProductFacts> facts_for(const std::string& catalog_id, const std::string& material) {
+    if (catalog_id.empty() || material.empty())
+        return std::nullopt;
+    const auto index = product_index();
+    const auto it = index->facts.find(catalog_id);
+    if (it == index->facts.end() || !helix::text_io::equals_ignore_case(it->second.type, material))
+        return std::nullopt;
+    return it->second;
+}
+} // namespace
+
 int FilamentCatalog::product_nozzle_temp(const std::string& catalog_id,
                                          const std::string& material) {
-    if (catalog_id.empty() || material.empty())
-        return 0;
-    const auto index = product_index();
-    const auto it = index->temps.find(catalog_id);
-    if (it == index->temps.end() || !helix::text_io::equals_ignore_case(it->second.type, material))
-        return 0;
-    return it->second.nozzle;
+    const auto f = facts_for(catalog_id, material);
+    return f ? f->nozzle : 0;
+}
+
+float FilamentCatalog::product_max_flow(const std::string& catalog_id,
+                                        const std::string& material) {
+    const auto f = facts_for(catalog_id, material);
+    return f ? f->max_flow : 0.0f;
 }
 
 namespace {

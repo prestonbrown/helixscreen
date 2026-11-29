@@ -493,6 +493,8 @@
   <translation tag="At least {} lines in helixscreen.env were ignored" fr="Au moins {} lignes de helixscreen.env ont été ignorées"/>
   <translation tag="At startup the toolhead holds filament, but the Box could not tell which slot it came from." fr="Au démarrage, la tête d&apos;outil contient du filament, mais la Box n&apos;a pas pu déterminer de quel slot il provient."/>
   <translation tag="At target" fr="Sur la cible"/>
+  <translation tag="At {:.0f} mm/s the tower needs {} mm³/s, over the {} limit of {} mm³/s. It prints at {:.0f} mm/s." fr="À {:.0f} mm/s, la tour demande {} mm³/s, au-dessus de la limite {} de {} mm³/s. Elle s&apos;imprime à {:.0f} mm/s."/>
+  <translation tag="At {:.0f} mm/s the walls need {} mm³/s, over the {} limit of {} mm³/s. They print at {:.0f} mm/s." fr="À {:.0f} mm/s, les parois demandent {} mm³/s, au-dessus de la limite {} de {} mm³/s. Elles s&apos;impriment à {:.0f} mm/s."/>
   <translation tag="At {}, about {} minutes." fr="À {}, environ {} minutes."/>
   <translation tag="Authentication failed" fr="Échec de l&apos;authentification"/>
   <translation tag="Auto" fr="Auto"/>
@@ -1623,6 +1625,7 @@
   <translation tag="Endless Spool state unknown" fr="État de la bobine infinie inconnu"/>
   <translation tag="Endstop {1} is stuck triggered" fr="La butée {1} reste déclenchée"/>
   <translation tag="Ensure Happy Hare or AFC is installed and configured" fr="Vérifiez que Happy Hare ou AFC est installé et configuré"/>
+  <translation tag="Enter 0 for no cap, or at least {} mm³/s" fr="0 pour aucune limite, sinon au moins {} mm³/s"/>
   <translation tag="Enter API Key" fr="Saisir la clé API"/>
   <translation tag="Enter Current PIN" fr="Saisissez le code PIN actuel"/>
   <translation tag="Enter G-code command..." fr="Entrez une commande G-code..."/>
@@ -1880,6 +1883,8 @@
   <translation tag="Fans" fr="Ventilateurs"/>
   <translation tag="Fans besides the part cooling fan. Control them on the Fans screen." fr="Ventilateurs autres que celui de refroidissement de la pièce. Commandez-les sur l&apos;écran Ventilateurs."/>
   <translation tag="Farther" fr="Plus loin"/>
+  <translation tag="Fast sections print at {:.0f} mm/s, {} mm³/s of the {} limit of {} mm³/s." fr="Les sections rapides s&apos;impriment à {:.0f} mm/s, {} mm³/s sur la limite {} de {} mm³/s."/>
+  <translation tag="Fast: {:.0f} mm/s, {} mm³/s." fr="Rapide : {:.0f} mm/s, {} mm³/s."/>
   <translation tag="Favorites" fr="Favoris"/>
   <translation tag="Feature not available" fr="Fonctionnalité non disponible"/>
   <translation tag="Features: " fr="Fonctionnalités : "/>
@@ -2922,9 +2927,12 @@
   <translation tag="Max" fr="Max"/>
   <translation tag="Max Accel" fr="Accél. max"/>
   <translation tag="Max Acceleration" fr="Accélération max"/>
+  <translation tag="Max Flow" fr="Débit max."/>
   <translation tag="Max Velocity" fr="Vitesse max"/>
   <translation tag="Max Z Accel" fr="Accél. Z max"/>
   <translation tag="Max Z Velocity" fr="Vitesse Z max"/>
+  <translation tag="Max flow" fr="Débit max."/>
+  <translation tag="Max flow must be %s-%s mm³/s" fr="Le débit max. doit être de %s-%s mm³/s"/>
   <translation tag="Max speed through corners (mm/s)" fr="Vitesse max dans les virages (mm/s)"/>
   <translation tag="Maximum" fr="Maximum"/>
   <translation tag="Maximum acceleration (mm/s²)" fr="Accélération maximale (mm/s²)"/>
@@ -3434,6 +3442,7 @@
   <translation tag="Output Mode" fr="Mode de sortie"/>
   <translation tag="Output Pin" fr="Broche de sortie"/>
   <translation tag="Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it." fr="Hors de la plage habituelle ({:.2f}-{:.2f}) pour un extrudeur {}. À remesurer avant de s&apos;y fier."/>
+  <translation tag="Over {} mm³/s: prints at {:.0f} mm/s." fr="Plus de {} mm³/s : imprime à {:.0f} mm/s."/>
   <translation tag="Overheating" fr="Surchauffe"/>
   <translation tag="Overlay Visits: " fr="Visites de superposition : "/>
   <translation tag="Overlays Opened" fr="Superpositions ouvertes"/>
@@ -5107,6 +5116,7 @@
   <translation tag="The macro failed while running: {3}. A macro usually fails like this when it uses a parameter the slicer did not pass or an object the printer does not have." fr="La macro a échoué pendant son exécution : {3}. Une macro échoue généralement ainsi lorsqu&apos;elle utilise un paramètre que le trancheur n&apos;a pas transmis ou un objet que l&apos;imprimante n&apos;a pas."/>
   <translation tag="The measured offset between toolheads is outside the allowed range." fr="L&apos;offset mesuré entre les têtes d&apos;outil est hors de la plage autorisée."/>
   <translation tag="The message your printer&apos;s macros show (M117)" fr="Le message affiché par les macros de votre imprimante (M117)"/>
+  <translation tag="The most this hotend melts, any material" fr="Le maximum que fond cette hotend, tout matériau"/>
   <translation tag="The mounted nozzle heats to {} and cools again while the heater&apos;s safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes." fr="La buse montée chauffe à {} puis refroidit pendant l&apos;ajustement du modèle de sécurité du chauffage. Laissez le ventilateur de pièce éteint et éloignez tout matériau inflammable de la tête. Cela prend plusieurs minutes."/>
   <translation tag="The new IPv4 settings could not be marked as kept, so the next start undoes them." fr="Les nouveaux paramètres IPv4 n&apos;ont pas pu être marqués comme conservés ; le prochain démarrage les annulera."/>
   <translation tag="The new dock position is too far from the current one." fr="La nouvelle position du dock est trop éloignée de l&apos;actuelle."/>
@@ -6158,6 +6168,7 @@
   <translation tag="helixscreen.env ignored: writable by other users" fr="helixscreen.env ignoré : accessible en écriture aux autres utilisateurs"/>
   <translation tag="helixscreen.env ignored: {}" fr="helixscreen.env ignoré : {}"/>
   <translation tag="homes, then moves fast" fr="prise d&apos;origine, puis mouvements rapides"/>
+  <translation tag="hotend" fr="hotend"/>
   <translation tag="idle" fr="inactif"/>
   <translation tag="in unit {} slot {}" fr="dans l&apos;unité {} slot {}"/>
   <translation tag="in {}" fr="dans {}"/>

@@ -1258,6 +1258,7 @@ void PrinterDiscovery::parse_extruder_dimensions(const nlohmann::json& settings)
 
 void PrinterDiscovery::parse_pa_test_size(const nlohmann::json& settings) {
     pa_test_size_mm_.reset();
+    pa_test_config_.reset();
     auto* section = helix::json_util::find_object(settings, "pa_test");
     if (section == nullptr) {
         return;
@@ -1274,6 +1275,20 @@ void PrinterDiscovery::parse_pa_test_size(const nlohmann::json& settings) {
     if (x && y) {
         pa_test_size_mm_ = std::make_pair(*x, *y);
     }
+    helix::pa::PaTestConfig c;
+    if (pa_test_size_mm_) {
+        c.size_x_mm = x.value();
+        c.size_y_mm = y.value();
+    }
+    c.height_mm = positive("height").value_or(c.height_mm);
+    c.layer_height_mm = positive("layer_height").value_or(c.layer_height_mm);
+    c.first_layer_height_mm = positive("first_layer_height").value_or(c.first_layer_height_mm);
+    c.perimeters = static_cast<int>(positive("perimeters").value_or(c.perimeters));
+    c.brim_width_mm = positive("brim_width").value_or(c.brim_width_mm);
+    c.slow_velocity_mm_s = positive("slow_velocity").value_or(c.slow_velocity_mm_s);
+    c.medium_velocity_mm_s = positive("medium_velocity").value_or(c.medium_velocity_mm_s);
+    c.fast_velocity_mm_s = positive("fast_velocity").value_or(c.fast_velocity_mm_s);
+    pa_test_config_ = c;
 }
 
 void PrinterDiscovery::parse_stepper_geometry(const nlohmann::json& settings) {

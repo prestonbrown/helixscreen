@@ -83,6 +83,7 @@ All developer documentation lives here. When working on features, look up the re
 | `CALIBRATION.md` | The calibration subsystem: step catalog and database tiers, the Calibration screen and its In-config readers, the history store, the guided run (steps, stop, Save all / Discard all), `SaveConfigWatch` and Kalico `RESTART=0`, Kalico PID tolerance, adding a step |
 | `INPUT_SHAPER.md` | Calibration panels, frequency response charts, CSV parser, PID |
 | `PRESSURE_ADVANCE_TUNING.md` | Pressure advance tuning by eye: tower, ramp, band picker, the Moonraker key slicers read |
+| `MAX_VOLUMETRIC_FLOW.md` | Max volumetric flow per material and per head: where the limit comes from (user, catalog product, Orca type default, family, hotend cap), the flow formula, how the PA towers pick their speeds |
 | `BELT_TUNER.md` | Pluck-based belt tuner. **Read its Validation status first: green in CI, never measured a real belt, thresholds circular** |
 | `MOTOR_RIPPLE_CHECK.md` | Vertical Artifact Check: motor ripple speed sweep, band rule, FlashForge compensation compare, print-start warning, mock stream |
 | `BELT_TENSION.md` | Belt Tension: `TEST_RESONANCES` sweep comparison, the Start gate, the guided tuning loop, mock knobs |

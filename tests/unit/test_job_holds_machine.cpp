@@ -430,6 +430,8 @@ constexpr const char* kNoMachineControlFiles[] = {
     // A nozzle size moves nothing; the change plan refuses it while a job runs.
     "ui_xml/toolhead_flow_row.xml",
     "ui_xml/toolhead_size_row.xml",
+    // A head's card: its rows above, and a max flow cap kept in the settings.
+    "ui_xml/toolhead_card.xml",
     "ui_xml/bed_mesh_calibrate_modal.xml",
     "ui_xml/bed_mesh_panel.xml",
     "ui_xml/components/bed_mesh_intro_settings.xml",

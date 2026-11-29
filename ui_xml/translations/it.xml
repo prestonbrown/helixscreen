@@ -487,6 +487,8 @@
   <translation tag="At least {} lines in helixscreen.env were ignored" it="Almeno {} righe di helixscreen.env sono state ignorate"/>
   <translation tag="At startup the toolhead holds filament, but the Box could not tell which slot it came from." it="All&apos;avvio la testina contiene filamento, ma il Box non è riuscito a capire da quale slot proviene."/>
   <translation tag="At target" it="Sul target"/>
+  <translation tag="At {:.0f} mm/s the tower needs {} mm³/s, over the {} limit of {} mm³/s. It prints at {:.0f} mm/s." it="A {:.0f} mm/s la torre richiede {} mm³/s, oltre il limite {} di {} mm³/s. Stampa a {:.0f} mm/s."/>
+  <translation tag="At {:.0f} mm/s the walls need {} mm³/s, over the {} limit of {} mm³/s. They print at {:.0f} mm/s." it="A {:.0f} mm/s le pareti richiedono {} mm³/s, oltre il limite {} di {} mm³/s. Stampano a {:.0f} mm/s."/>
   <translation tag="At {}, about {} minutes." it="A {}, circa {} minuti."/>
   <translation tag="Authentication failed" it="Autenticazione fallita"/>
   <translation tag="Auto" it="Auto"/>
@@ -1617,6 +1619,7 @@
   <translation tag="Endless Spool state unknown" it="Stato della bobina infinita sconosciuto"/>
   <translation tag="Endstop {1} is stuck triggered" it="Il finecorsa {1} è bloccato in stato attivato"/>
   <translation tag="Ensure Happy Hare or AFC is installed and configured" it="Assicurati che Happy Hare o AFC sia installato e configurato"/>
+  <translation tag="Enter 0 for no cap, or at least {} mm³/s" it="0 per nessun limite, altrimenti almeno {} mm³/s"/>
   <translation tag="Enter API Key" it="Inserisci chiave API"/>
   <translation tag="Enter Current PIN" it="Inserisci il PIN attuale"/>
   <translation tag="Enter G-code command..." it="Inserisci comando G-code..."/>
@@ -1874,6 +1877,8 @@
   <translation tag="Fans" it="Ventole"/>
   <translation tag="Fans besides the part cooling fan. Control them on the Fans screen." it="Ventole oltre a quella di raffreddamento del pezzo. Controllale nella schermata Ventole."/>
   <translation tag="Farther" it="Più lontano"/>
+  <translation tag="Fast sections print at {:.0f} mm/s, {} mm³/s of the {} limit of {} mm³/s." it="Le sezioni veloci stampano a {:.0f} mm/s, {} mm³/s del limite {} di {} mm³/s."/>
+  <translation tag="Fast: {:.0f} mm/s, {} mm³/s." it="Veloce: {:.0f} mm/s, {} mm³/s."/>
   <translation tag="Favorites" it="Preferiti"/>
   <translation tag="Feature not available" it="Funzione non disponibile"/>
   <translation tag="Features: " it="Caratteristiche: "/>
@@ -2916,9 +2921,12 @@
   <translation tag="Max" it="Max"/>
   <translation tag="Max Accel" it="Accel. max"/>
   <translation tag="Max Acceleration" it="Accelerazione massima"/>
+  <translation tag="Max Flow" it="Flusso max"/>
   <translation tag="Max Velocity" it="Velocità massima"/>
   <translation tag="Max Z Accel" it="Accel. Z massima"/>
   <translation tag="Max Z Velocity" it="Velocità Z massima"/>
+  <translation tag="Max flow" it="Flusso max"/>
+  <translation tag="Max flow must be %s-%s mm³/s" it="Il flusso max deve essere %s-%s mm³/s"/>
   <translation tag="Max speed through corners (mm/s)" it="Velocità massima in curva (mm/s)"/>
   <translation tag="Maximum" it="Massimo"/>
   <translation tag="Maximum acceleration (mm/s²)" it="Accelerazione massima (mm/s²)"/>
@@ -3428,6 +3436,7 @@
   <translation tag="Output Mode" it="Modalità uscita"/>
   <translation tag="Output Pin" it="Pin di uscita"/>
   <translation tag="Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it." it="Fuori dal consueto ({:.2f}-{:.2f}) per un estrusore {}. Conviene rimisurare prima di fidarsene."/>
+  <translation tag="Over {} mm³/s: prints at {:.0f} mm/s." it="Oltre {} mm³/s: stampa a {:.0f} mm/s."/>
   <translation tag="Overheating" it="Surriscaldamento"/>
   <translation tag="Overlay Visits: " it="Visite overlay: "/>
   <translation tag="Overlays Opened" it="Overlay aperti"/>
@@ -5101,6 +5110,7 @@
   <translation tag="The macro failed while running: {3}. A macro usually fails like this when it uses a parameter the slicer did not pass or an object the printer does not have." it="La macro non è riuscita durante l&apos;esecuzione: {3}. Di solito una macro fallisce così quando usa un parametro che lo slicer non ha passato o un oggetto che la stampante non ha."/>
   <translation tag="The measured offset between toolheads is outside the allowed range." it="L&apos;offset misurato tra le testine è fuori dall&apos;intervallo consentito."/>
   <translation tag="The message your printer&apos;s macros show (M117)" it="Il messaggio mostrato dalle macro della stampante (M117)"/>
+  <translation tag="The most this hotend melts, any material" it="Il massimo che fonde questo hotend, qualsiasi materiale"/>
   <translation tag="The mounted nozzle heats to {} and cools again while the heater&apos;s safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes." it="L&apos;ugello montato si scalda a {} e si raffredda di nuovo mentre viene adattato il modello di sicurezza del riscaldatore. Tieni spenta la ventola pezzo e il materiale infiammabile lontano dalla testina. Richiede diversi minuti."/>
   <translation tag="The new IPv4 settings could not be marked as kept, so the next start undoes them." it="Impossibile segnare come mantenute le nuove impostazioni IPv4, quindi il prossimo avvio le annullerà."/>
   <translation tag="The new dock position is too far from the current one." it="La nuova posizione del dock è troppo lontana da quella attuale."/>
@@ -6152,6 +6162,7 @@
   <translation tag="helixscreen.env ignored: writable by other users" it="helixscreen.env ignorato: scrivibile da altri utenti"/>
   <translation tag="helixscreen.env ignored: {}" it="helixscreen.env ignorato: {}"/>
   <translation tag="homes, then moves fast" it="esegue l&apos;homing, poi si muove veloce"/>
+  <translation tag="hotend" it="hotend"/>
   <translation tag="idle" it="inattivo"/>
   <translation tag="in unit {} slot {}" it="nell&apos;unità {} slot {}"/>
   <translation tag="in {}" it="in {}"/>

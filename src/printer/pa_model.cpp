@@ -152,13 +152,11 @@ std::string tuning_tower_gcode(const TowerSweep& sweep) {
                        param_name(sweep.param), num(sweep.start), num(sweep.factor));
 }
 
-std::string print_tower_gcode(float nozzle_diameter_mm, int target_temp, int fast_velocity_mm_s) {
-    std::string g =
-        fmt::format("PRINT_PA_TOWER NOZZLE={:.2f} TARGET_TEMP={}", nozzle_diameter_mm, target_temp);
-    if (fast_velocity_mm_s > 0) {
-        g += fmt::format(" FAST_VELOCITY={}", fast_velocity_mm_s);
-    }
-    return g;
+std::string print_tower_gcode(float nozzle_diameter_mm, int target_temp,
+                              const std::string& velocity_params) {
+    return fmt::format("PRINT_PA_TOWER NOZZLE={:.2f} TARGET_TEMP={}", nozzle_diameter_mm,
+                       target_temp) +
+           velocity_params;
 }
 
 std::vector<ExtruderConfigKey> nonlinear_config_keys(const NonlinearValues& v) {

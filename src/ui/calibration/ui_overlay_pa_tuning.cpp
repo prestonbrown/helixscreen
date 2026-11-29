@@ -30,8 +30,11 @@
 #include "klipper_extruder_naming.h"
 #include "lvgl.h"
 #include "macro_param_cache.h"
+#include "material_settings_manager.h"
 #include "material_z_offset_state.h"
+#include "max_flow.h"
 #include "nozzle_size.h"
+#include "pa_tower_plan.h"
 #include "pa_tower_start.h"
 #include "panel_widget_size.h"
 #include "preset_materials.h"
@@ -179,6 +182,8 @@ void PaTuningOverlay::init_subjects() {
         UI_MANAGED_SUBJECT_STRING(end_k_, end_k_buf_, "0.1000", "pa_tune_end_k", subjects_);
         UI_MANAGED_SUBJECT_STRING(summary_, summary_buf_, "", "pa_tune_summary", subjects_);
         UI_MANAGED_SUBJECT_STRING(nl_accel_, nl_accel_buf_, "", "pa_tune_nl_accel", subjects_);
+        UI_MANAGED_SUBJECT_STRING(flow_note_, flow_note_buf_, "", "pa_tune_flow_note", subjects_);
+        UI_MANAGED_SUBJECT_INT(flow_state_, 0, "pa_tune_flow_state", subjects_);
         UI_MANAGED_SUBJECT_INT(can_start_, 1, "pa_tune_can_start", subjects_);
         UI_MANAGED_SUBJECT_INT(nl_available_, 0, "pa_tune_nl_available", subjects_);
         UI_MANAGED_SUBJECT_INT(nl_mode_, 0, "pa_tune_nl_mode", subjects_);
@@ -515,6 +520,13 @@ helix::pa::TestPrintParams PaTuningOverlay::build_params() const {
     }
     p.heater = head.extruder;
     p.restore_k = state.temperature_state().extruder_pressure_advance(head.extruder);
+    const auto branded = MaterialSettingsManager::instance().get_preset_filament(selected_preset_);
+    const auto limit =
+        helix::max_flow::limit_for(p.material, branded ? branded->filament_id : std::string(),
+                                   helix::tool_number_for_extruder(head.extruder).value_or(0));
+    p.max_flow_mm3_s = limit.mm3_s;
+    p.max_flow_is_hotend_cap = limit.source == helix::max_flow::Source::Hotend;
+    helix::pa::hold_to_flow_limit(p);
     return p;
 }
 
@@ -627,6 +639,56 @@ void PaTuningOverlay::refresh_accel_note() {
     lv_subject_set_string(&nl_accel_, note.c_str());
 }
 
+void PaTuningOverlay::refresh_flow_note(const helix::pa::TestPrintParams& params, bool nonlinear) {
+    const auto limit_name = [&params]() -> std::string {
+        return params.max_flow_is_hotend_cap ? std::string(lv_tr("hotend")) : params.material;
+    };
+    const auto mm3 = [](float v) { return helix::max_flow::text_for_field(v); };
+    const auto bp = helix::widget_size::current_breakpoint();
+    const bool small = bp == UiBreakpoint::Micro || bp == UiBreakpoint::Tiny;
+    std::string note;
+    bool over = false;
+    if (params.max_flow_mm3_s > 0.0f && nonlinear) {
+        const auto plan = PaNonlinearOverlay::tower_plan(params);
+        over = plan.config_over_limit;
+        const auto& cfg = get_printer_state().get_discovery().pa_test_config();
+        const float config_fast = cfg.value_or(helix::pa::PaTestConfig{}).fast_velocity_mm_s;
+        if (over) {
+            note = small ? fmt::format(fmt::runtime(lv_tr("Over {} mm³/s: prints at {:.0f} mm/s.")),
+                                       mm3(params.max_flow_mm3_s), plan.config.fast_velocity_mm_s)
+                         : fmt::format(fmt::runtime(lv_tr(
+                                           "At {:.0f} mm/s the tower needs {} mm³/s, over the {} "
+                                           "limit of {} mm³/s. It prints at {:.0f} mm/s.")),
+                                       config_fast, mm3(plan.config_flow_mm3_s), limit_name(),
+                                       mm3(params.max_flow_mm3_s), plan.config.fast_velocity_mm_s);
+        } else if (plan.changed) {
+            note = small ? fmt::format(fmt::runtime(lv_tr("Fast: {:.0f} mm/s, {} mm³/s.")),
+                                       plan.config.fast_velocity_mm_s, mm3(plan.flow_mm3_s))
+                         : fmt::format(fmt::runtime(lv_tr("Fast sections print at {:.0f} mm/s, {} "
+                                                          "mm³/s of the {} limit of {} mm³/s.")),
+                                       plan.config.fast_velocity_mm_s, mm3(plan.flow_mm3_s),
+                                       limit_name(), mm3(params.max_flow_mm3_s));
+        }
+    } else if (params.max_flow_mm3_s > 0.0f) {
+        helix::pa::TestPrintParams asked = params;
+        asked.wall_speed_mm_s = helix::pa::TestPrintParams{}.wall_speed_mm_s;
+        over = params.wall_speed_mm_s < asked.wall_speed_mm_s;
+        if (over) {
+            note =
+                small
+                    ? fmt::format(fmt::runtime(lv_tr("Over {} mm³/s: prints at {:.0f} mm/s.")),
+                                  mm3(params.max_flow_mm3_s), params.wall_speed_mm_s)
+                    : fmt::format(
+                          fmt::runtime(lv_tr("At {:.0f} mm/s the walls need {} mm³/s, over the {} "
+                                             "limit of {} mm³/s. They print at {:.0f} mm/s.")),
+                          asked.wall_speed_mm_s, mm3(helix::pa::wall_flow_mm3_s(asked)),
+                          limit_name(), mm3(params.max_flow_mm3_s), params.wall_speed_mm_s);
+        }
+    }
+    lv_subject_set_int(&flow_state_, note.empty() ? 0 : (over ? 2 : 1));
+    lv_subject_set_string(&flow_note_, note.c_str());
+}
+
 void PaTuningOverlay::refresh_model_choice() {
     const auto model =
         get_printer_state().temperature_state().extruder_pa_model(chosen_head().extruder);
@@ -698,8 +760,10 @@ void PaTuningOverlay::refresh_setup() {
     helix::calibration::TimeEstimate est;
     // The tower count comes from the procedure itself, as the cards do.
     const helix::pa::NonlinearProcedure order(kind_, helix::pa::ModelKind::Tanh);
+    refresh_flow_note(params, nl);
     if (nl) {
-        est = helix::calibration::nonlinear_pa_run_estimate(order.pass_count());
+        est = helix::calibration::nonlinear_pa_run_estimate(
+            order.pass_count(), PaNonlinearOverlay::tower_plan(params).seconds);
     } else {
         est =
             helix::calibration::linear_pa_tower_estimate(helix::pa::estimate_print_seconds(params));

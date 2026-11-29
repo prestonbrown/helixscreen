@@ -16,6 +16,7 @@
 #include "overlay_base.h"
 #include "pa_model.h"
 #include "pa_nonlinear_tuning.h"
+#include "pa_tower_plan.h"
 #include "pa_tuning.h"
 #include "subject_managed_panel.h"
 
@@ -127,6 +128,10 @@ class PaNonlinearOverlay : public OverlayBase {
     /// Start, or resume, the procedure for @p params' extruder and show it.
     /// A procedure already under way on the same extruder resumes.
     void begin(const helix::pa::TestPrintParams& params, helix::pa::ExtruderKind kind);
+
+    /// The firmware tower's velocities and print time for @p params: the
+    /// printer's [pa_test] knobs held to params.max_flow_mm3_s.
+    [[nodiscard]] static helix::pa::TowerPlan tower_plan(const helix::pa::TestPrintParams& params);
 
     /// A procedure is under way: started and neither saved nor discarded.
     bool session_active() const {

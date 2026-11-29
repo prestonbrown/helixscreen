@@ -21,6 +21,8 @@
     <prop name="marker_icon" type="string" default=""/>
     <prop name="marker_subject" type="string" default=""/>
     <prop name="value_subject" type="string" default=""/>
+    <!-- Static value text, for a row whose owner sets it rather than binding it -->
+    <prop name="value" type="string" default=""/>
     <prop name="callback" type="string" default=""/>
     <prop name="user_data" type="string" default=""/>
   </api>
@@ -47,6 +49,6 @@
     <icon src="$marker_icon" size="sm" variant="muted" clickable="false" hidden_if_empty="$marker_subject">
       <bind_flag_if_eq subject="$marker_subject" flag="hidden" ref_value="0"/>
     </icon>
-    <setting_value_field value_subject="$value_subject" callback="$callback" user_data="$user_data"/>
+    <setting_value_field value_subject="$value_subject" value="$value" callback="$callback" user_data="$user_data"/>
   </view>
 </component>

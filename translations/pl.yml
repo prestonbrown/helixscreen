@@ -569,6 +569,8 @@ translations:
   At least {} lines in helixscreen.env were ignored: Pominięto co najmniej {} linii w helixscreen.env
   At startup the toolhead holds filament, but the Box could not tell which slot it came from.: Przy starcie głowica ma filament, ale Box nie wie, z którego slotu pochodzi.
   At target: Osiągnięto cel
+  At {:.0f} mm/s the tower needs {} mm³/s, over the {} limit of {} mm³/s. It prints at {:.0f} mm/s.: "Przy {:.0f} mm/s wieża potrzebuje {} mm³/s, ponad limit {} wynoszący {} mm³/s. Drukuje z {:.0f} mm/s."
+  At {:.0f} mm/s the walls need {} mm³/s, over the {} limit of {} mm³/s. They print at {:.0f} mm/s.: "Przy {:.0f} mm/s ściany potrzebują {} mm³/s, ponad limit {} wynoszący {} mm³/s. Drukują się z {:.0f} mm/s."
   At {}, about {} minutes.:
     one: Przy {} około {} minuty.
     few: Przy {} około {} minut.
@@ -1769,6 +1771,7 @@ translations:
   Endless Spool state unknown: Nieznany stan Nieskończonej szpuli
   Endstop {1} is stuck triggered: Krańcówka {1} jest stale wyzwolona
   Ensure Happy Hare or AFC is installed and configured: Upewnij się, że Happy Hare lub AFC jest zainstalowany i skonfigurowany
+  Enter 0 for no cap, or at least {} mm³/s: "Wpisz 0, aby nie ograniczać, lub co najmniej {} mm³/s"
   Enter API Key: Wpisz klucz API
   Enter Current PIN: Wpisz obecny PIN
   Enter G-code command...: Wpisz polecenie G-code...
@@ -2044,6 +2047,8 @@ translations:
   Fans: Wentylatory
   Fans besides the part cooling fan. Control them on the Fans screen.: Wentylatory poza wentylatorem chłodzenia modelu. Sterujesz nimi na ekranie Wentylatory.
   Farther: Dalej
+  Fast sections print at {:.0f} mm/s, {} mm³/s of the {} limit of {} mm³/s.: "Szybkie odcinki drukują z {:.0f} mm/s, {} mm³/s z limitu {} wynoszącego {} mm³/s."
+  'Fast: {:.0f} mm/s, {} mm³/s.': "Szybko: {:.0f} mm/s, {} mm³/s."
   Favorites: Ulubione
   Feature not available: Funkcja niedostępna
   'Features: ': 'Funkcje: '
@@ -3171,9 +3176,12 @@ translations:
   Max: Maks.
   Max Accel: Maks. przysp.
   Max Acceleration: Maks. przyspieszenie
+  Max Flow: "Maks. przepływ"
   Max Velocity: Maks. prędkość
   Max Z Accel: Maks. przysp. Z
   Max Z Velocity: Maks. prędkość Z
+  Max flow: "Maks. przepływ"
+  Max flow must be %s-%s mm³/s: "Maks. przepływ musi wynosić %s-%s mm³/s"
   Max speed through corners (mm/s): Maks. prędkość w narożnikach (mm/s)
   Maximum: Maksimum
   Maximum acceleration (mm/s²): Maksymalne przyspieszenie (mm/s²)
@@ -3709,6 +3717,7 @@ translations:
   Output Mode: Tryb wyjścia
   Output Pin: Pin wyjściowy
   Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it.: Poza typowym zakresem {:.2f}-{:.2f} dla ekstrudera {}. Warto zmierzyć ponownie, zanim mu zaufasz.
+  'Over {} mm³/s: prints at {:.0f} mm/s.': "Ponad {} mm³/s: drukuje z {:.0f} mm/s."
   Overheating: Przegrzewanie
   'Overlay Visits: ': 'Odwiedziny nakładek: '
   Overlays Opened: Otwarte nakładki
@@ -5460,6 +5469,7 @@ translations:
   : 'Makro nie powiodło się w trakcie działania: {3}. Zwykle dzieje się tak, gdy używa parametru, którego slicer nie przekazał, albo obiektu, którego drukarka nie ma.'
   The measured offset between toolheads is outside the allowed range.: Zmierzony offset między głowicami jest poza dozwolonym zakresem.
   The message your printer's macros show (M117): Komunikat wyświetlany przez makra drukarki (M117)
+  The most this hotend melts, any material: "Najwięcej, ile topi ten hotend, dowolny materiał"
   ? The mounted nozzle heats to {} and cools again while the heater's safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes.
   : Zamontowana dysza nagrzeje się do {} i ostygnie, podczas gdy dopasowywany jest model bezpieczeństwa grzałki. Wentylator części ma być wyłączony, a materiały łatwopalne z dala od głowicy. Trwa to kilka minut.
   The new IPv4 settings could not be marked as kept, so the next start undoes them.: Nie udało się oznaczyć nowych ustawień IPv4 jako zachowanych, więc następny start je cofnie.
@@ -6580,6 +6590,7 @@ translations:
   'helixscreen.env ignored: writable by other users': 'helixscreen.env zignorowany: zapisywalny przez innych użytkowników'
   'helixscreen.env ignored: {}': 'helixscreen.env zignorowany: {}'
   homes, then moves fast: bazuje, potem jedzie szybko
+  hotend: "hotend"
   idle: bezczynna
   in unit {} slot {}: w jednostce {} slot {}
   in {}: w {}

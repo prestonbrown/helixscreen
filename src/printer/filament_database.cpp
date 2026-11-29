@@ -68,6 +68,8 @@ MaterialInfo to_material_info(const nlohmann::json& t, bool user_defined) {
         .compat_group = intern(group),
     };
     m.user_defined = user_defined;
+    m.max_flow_mm3_s =
+        helix::json_util::read_field<float>(t, "max_volumetric_speed").value_or(0.0f);
     return m;
 }
 
@@ -77,8 +79,9 @@ MaterialInfo to_material_info(const nlohmann::json& t, bool user_defined) {
 /// of the real bound and 0.
 void drop_non_numeric_fields(nlohmann::json& patch, const std::string& name,
                              const std::string& path) {
-    static constexpr const char* kNumericKeys[] = {"nozzle_min", "nozzle_max", "bed",    "chamber",
-                                                   "dry_temp",   "dry_time",   "density"};
+    static constexpr const char* kNumericKeys[] = {
+        "nozzle_min", "nozzle_max", "bed",     "chamber",
+        "dry_temp",   "dry_time",   "density", "max_volumetric_speed"};
     for (const char* key : kNumericKeys) {
         auto it = patch.find(key);
         if (it != patch.end() && !it->is_number()) {

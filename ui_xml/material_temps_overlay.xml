@@ -77,7 +77,7 @@
           <text_heading name="edit_material_name" bind_text="material_edit_name"/>
           <text_small name="edit_defaults_hint" bind_text="material_edit_defaults" style_text_color="#text_muted"/>
         </lv_obj>
-        <!-- Nozzle Min / Nozzle Max / Bed Temp / Chamber Temp (four-column row).
+        <!-- Nozzle Min / Nozzle Max / Bed Temp / Chamber Temp / Max Flow (one row).
              Each input fills its own column (flex_grow="1") up to a 120px cap,
              so the row shrinks on a narrow screen but never grows past its
              standard size on a wide one. Micro portrait is too narrow to hold
@@ -135,6 +135,20 @@
             </lv_obj>
             <text_input name="edit_chamber_temp"
                         width="100%" style_max_width="120" keyboard_hint="numeric" max_length="4">
+              <event_cb trigger="value_changed" callback="on_material_field_changed"/>
+            </text_input>
+          </lv_obj>
+          <!-- Max volumetric flow column. Empty uses the material's default, which
+               the placeholder shows. -->
+          <lv_obj flex_grow="1" flex_flow="column" style_pad_all="0" scrollable="false">
+            <bind_style_if_eq name="temp_col_micro" subject="material_temps_cols_wrap" ref_value="1"/>
+            <lv_obj width="100%"
+                    height="content" style_pad_all="0" style_pad_bottom="#space_xs" flex_flow="row"
+                    style_pad_column="#space_xxs" scrollable="false">
+              <text_body text="Max Flow"/>
+              <text_body text="(mm³/s)"/>
+            </lv_obj>
+            <text_input name="edit_max_flow" width="100%" style_max_width="120" keyboard_hint="numeric" max_length="5">
               <event_cb trigger="value_changed" callback="on_material_field_changed"/>
             </text_input>
           </lv_obj>

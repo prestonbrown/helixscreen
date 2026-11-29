@@ -136,9 +136,10 @@ float value_at(const TowerSweep& sweep, float height_mm);
 std::string tuning_tower_gcode(const TowerSweep& sweep);
 
 /// The command that prints the tower. The firmware refuses it unless the
-/// extruder's target already equals @p target_temp. @p fast_velocity_mm_s is
-/// the tower's fastest segment; 0 keeps the config's.
-std::string print_tower_gcode(float nozzle_diameter_mm, int target_temp, int fast_velocity_mm_s);
+/// extruder's target already equals @p target_temp. @p velocity_params is
+/// appended as given (pa::tower_velocity_params(); "" keeps the config's).
+std::string print_tower_gcode(float nozzle_diameter_mm, int target_temp,
+                              const std::string& velocity_params = {});
 
 /// One key of an `[extruder]` edit: set to @p value, or commented out.
 struct ExtruderConfigKey {

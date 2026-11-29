@@ -257,6 +257,7 @@ src/printer/macro_params.cpp
 src/printer/material_pa.cpp
 src/printer/material_z_offset.cpp
 src/printer/material_z_offset_state.cpp
+src/printer/max_flow.cpp
 src/printer/mount_feed_sequence.cpp
 src/printer/openams_status_parse.cpp
 src/printer/pause_cause.cpp
