@@ -42,11 +42,19 @@ runs:
     # resolves to the newest entry, so one shared key would hand each ABI
     # whichever ABI saved last. evict-old-files trims a saved cache to the
     # entries this compile used.
+    #
+    # max-size is a ceiling for the compile, not for what is saved: one ABI's
+    # generation restores at about 1 GB and a compile that misses widely writes
+    # over 1 GB more, so a 1.5 GB ceiling has ccache cleaning up mid-compile.
+    # A cleanup evicts the oldest entries first, which are the restored ones
+    # this compile has not reached yet. 3G holds a
+    # restored generation plus a compile's misses, and evict-old-files still
+    # trims what is saved to the entries the compile used.
     - name: Set up ccache
       uses: hendrikmuhs/ccache-action@v1.2.22
       with:
         key: release-android-${{ inputs.abi }}
-        max-size: 1500M
+        max-size: 3G
         save: ${{ inputs.save-cache }}
         evict-old-files: ${{ inputs.save-cache == 'true' && 'job' || '' }}
 

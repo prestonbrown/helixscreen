@@ -46,6 +46,28 @@ jobs:
           submodules: recursive
       - name: Apply submodule patches
         run: make apply-patches
+      # The IDF image compiles through ccache already, but into the container's
+      # own home, which is gone when the build step ends. The build step points
+      # CCACHE_DIR into the workspace instead, so the cache outlives the
+      # container and actions/cache carries it to the next run. Only main saves
+      # (the shared 10 GB budget, see build.yml's compile-ubuntu); every other
+      # ref restores main's newest generation, and a release line still hits
+      # the ESP-IDF components, which do not change between lines.
+      - name: Restore ccache
+        uses: actions/cache/restore@v5
+        with:
+          path: .ccache-esp32
+          key: ccache-esp32-${{ github.sha }}
+          restore-keys: |
+            ccache-esp32-
+      # Read from the cache directory because CCACHE_DIR is set explicitly.
+      # max_size is a ceiling for the build, not for what is saved: the trim
+      # step below cuts the saved cache back to the entries this build used.
+      - name: Configure ccache
+        run: |
+          echo "CCACHE_RUN_START=$(date +%s)" >> "$GITHUB_ENV"
+          mkdir -p .ccache-esp32
+          printf 'max_size = 2G\ncompression = true\n' > .ccache-esp32/ccache.conf
       - name: Build firmware
         # Pinned to a commit, not the rolling @v1 major tag: @v1 moves, and this
         # action's whole job is choosing and running a toolchain container, so a
@@ -82,6 +104,8 @@ jobs:
           # container (cwd = path).
           command: |
             set -e
+            export CCACHE_DIR=/app/${{ github.repository }}/.ccache-esp32
+            ccache -z
             idf.py reconfigure || true
             test -f managed_components/jkent__frogfs/tools/mkfrogfs.py
             python3 -m venv /tmp/esp32imgs-venv
@@ -92,6 +116,24 @@ jobs:
             /tmp/esp32pack-venv/bin/pip install --quiet pyyaml
             /tmp/esp32pack-venv/bin/python ../../scripts/esp32_pack_assets.py
             idf.py build
+            ccache -s
+      # A hit refreshes an entry's mtime, so everything older than this job is
+      # an entry no compile of this commit used. The container wrote the cache
+      # as root, so the trim runs in the same image. A failed trim leaves the
+      # cache larger, never wrong, so it does not fail the firmware build.
+      - name: Trim ccache
+        if: always()
+        continue-on-error: true
+        run: |
+          docker run --rm -v "$PWD/.ccache-esp32:/ccache" -e CCACHE_DIR=/ccache \
+            "espressif/idf:$ESP_IDF_VERSION" \
+            bash -c "ccache --evict-older-than $(( $(date +%s) - CCACHE_RUN_START + 60 ))s && ccache -s"
+      - name: Save ccache
+        if: always() && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v5
+        with:
+          path: .ccache-esp32
+          key: ccache-esp32-${{ github.sha }}
       # The packer round-trip (tests/python/test_esp32_pack_assets.py) drives the
       # real mkfrogfs.py out of managed_components/jkent__frogfs, which only
       # exists because the reconfigure above vendored it. No other CI job has

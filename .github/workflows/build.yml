@@ -446,11 +446,11 @@ jobs:
         restore-keys: |
           deps-macos-15-
 
-    # Restore and save are split so the save can be limited to one ref. macOS is
-    # a development platform, never a deployment target, so this job is a
-    # portability check rather than something a release depends on - it does not
-    # earn a slice of the shared 10 GB cache on every long-lived branch. A
-    # release/** run still restores the default branch's generation.
+    # Restore and save are split so the save can be limited to the refs that
+    # restore it: main and release/**, as in compile-ubuntu. A release line's
+    # tree differs from main's, so main's generation hits only the handful of
+    # objects the two still share; each line has to keep its own. Trimmed to
+    # this run's entries, a generation is about 0.1 GB.
     - name: Restore ccache
       uses: actions/cache/restore@v5
       with:
@@ -494,7 +494,7 @@ jobs:
         ccache -s | grep -i 'cache size'
 
     - name: Save ccache
-      if: always() && github.ref == 'refs/heads/main'
+      if: always() && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/'))
       uses: actions/cache/save@v5
       with:
         path: ~/Library/Caches/ccache
@@ -564,10 +564,12 @@ jobs:
       run: make apply-patches
 
     # The two ABIs compile one after the other, 17-20 minutes each with no
-    # cache. Restored from main's newest generation on every ref, saved from
-    # main only (see the ccache note in compile-ubuntu), and trimmed to the
-    # entries this job used. The key is not release.yml's: that cache holds
-    # release objects, which share nothing with a debug build.
+    # cache. Saved from main and release/** (see the ccache note in
+    # compile-ubuntu) and trimmed to the entries this job used; every other ref
+    # restores main's newest generation. A release line needs its own: its tree
+    # and its ABI list differ from main's, and main's generation hits nothing
+    # there. The key is not release.yml's: that cache holds release objects,
+    # which share nothing with a debug build.
     # The ccache action runs `apt-get install` without an update, so the mirrors are
     # set and the index refreshed against them first: the runner image's cached index
     # names the sources apt-prepare just replaced, and the install fails with exit 100.
@@ -583,7 +585,7 @@ jobs:
         key: android-debug-ubuntu-22.04
         max-size: 3G
         evict-old-files: job
-        save: ${{ github.ref == 'refs/heads/main' }}
+        save: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/') }}
 
     - name: Build Android APK (debug)
       working-directory: android
