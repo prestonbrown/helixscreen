@@ -1333,6 +1333,51 @@ void MoonrakerDiscoverySequence::publish_mcu_results(McuQueryState& state) {
     }
 }
 
+namespace {
+
+/// A capability module that subscribes whole status objects (every field) on
+/// the printers it recognizes. The module owns which printers and which
+/// objects; a new capability of this shape is one row here.
+struct SubscriptionContributor {
+    const char* name;
+    std::vector<std::string> (*required_status_objects)(const PrinterDiscovery& hw);
+};
+
+/// Every row assigns null, which no merge in the builder narrows, so the rows
+/// commute with each other and with the merges and set-if-absent blocks that
+/// follow. The plain assignments that follow the rows (toolchanger, tools,
+/// layer pause, retraction, start macros) never name an object a row returns.
+const SubscriptionContributor kSubscriptionContributors[] = {
+    // The authoritative z-offset kept outside gcode_move; without it the
+    // Z-offset row reads 0.000 whenever such a printer is idle.
+    {"z_offset_persistence", &helix::zoffset::required_status_objects},
+    // The print-area limit of firmware that widens axis_maximum for a service
+    // zone; whole-bed moves planned without it can target the zone.
+    {"motion_envelope",
+     [](const PrinterDiscovery& hw) {
+         return helix::motion_envelope::required_status_objects(hw.printer_objects());
+     }},
+    // The standing list of structured fault codes; a fault that survived a
+    // restart is never printed to the console again.
+    {"firmware_fault_codes", &helix::faultcodes::required_status_objects},
+    // Pre-print option settings the firmware keeps; they seed the print
+    // dialog's toggles.
+    {"pre_print_preferences", &helix::preprint_prefs::required_status_objects},
+    // Per-tool z-offsets kept outside the `tool T*` objects (one macro holding
+    // every tool's offsets).
+    {"tool_offsets", &helix::tool_offsets::required_status_objects},
+    // Chamber-heater backend surfaces: diagnostics object and filter fan pin.
+    {"chamber_heater_backend",
+     [](const PrinterDiscovery& hw) {
+         return helix::chamber::required_status_objects(hw.chamber_diagnostics_object(),
+                                                        hw.chamber_filter_fan_pin());
+     }},
+    // Tool-changer add-ons (dock sensors, feeder).
+    {"toolchanger_addon", &helix::toolchanger_addon::required_status_objects},
+};
+
+} // namespace
+
 json MoonrakerDiscoverySequence::build_subscription_objects(const PrinterDiscovery& hw) {
     json subscription_objects;
 
@@ -1447,18 +1492,12 @@ json MoonrakerDiscoverySequence::build_subscription_objects(const PrinterDiscove
     subscription_objects =
         merge_subscription_objects(subscription_objects, AmsBackend::required_status_objects(hw));
 
-    // Firmware that keeps the authoritative z-offset outside gcode_move needs
-    // whatever object stores it; without this the Z-offset row reads 0.000
-    // whenever such a printer is idle. See include/z_offset_persistence.h.
-    for (const auto& obj : helix::zoffset::required_status_objects(hw)) {
-        subscription_objects[obj] = nullptr;
-    }
-
-    // Firmware that widens axis_maximum for a service zone past the print
-    // area reports the print-area limit in its own object; whole-bed moves
-    // planned without it can target the zone. See include/motion_envelope.h.
-    for (const auto& obj : helix::motion_envelope::required_status_objects(hw.printer_objects())) {
-        subscription_objects[obj] = nullptr;
+    // Every capability that subscribes whole objects (kSubscriptionContributors).
+    for (const auto& row : kSubscriptionContributors) {
+        for (const auto& obj : row.required_status_objects(hw)) {
+            spdlog::trace("[Moonraker Client] {} subscribes {}", row.name, obj);
+            subscription_objects[obj] = nullptr;
+        }
     }
 
     // The per-material Z offset table and what the start macro last applied.
@@ -1470,21 +1509,6 @@ json MoonrakerDiscoverySequence::build_subscription_objects(const PrinterDiscove
         }
     }
 
-    // Firmware that reports faults as structured codes keeps the standing
-    // list in its own status object; a fault that survived a restart is never
-    // printed to the console again, so without this subscription it stays
-    // invisible. See include/firmware_fault_codes.h.
-    for (const auto& obj : helix::faultcodes::required_status_objects(hw)) {
-        subscription_objects[obj] = nullptr;
-    }
-
-    // Firmware that keeps pre-print option settings itself holds them in its
-    // own status object; they seed the print dialog's toggles. A key another
-    // block also subscribes is one entry. See include/pre_print_preferences.h.
-    for (const auto& obj : helix::preprint_prefs::required_status_objects(hw)) {
-        subscription_objects[obj] = nullptr;
-    }
-
     // A removable enclosure top and chamber air control can read one status object;
     // their field lists are unioned, as an assignment keeps only the later one's.
     // See include/enclosure_top.h and include/chamber_air_modes.h.
@@ -1492,22 +1516,6 @@ json MoonrakerDiscoverySequence::build_subscription_objects(const PrinterDiscove
         subscription_objects, helix::enclosure_top::required_status_objects(hw));
     subscription_objects = helix::merge_subscription_objects(
         subscription_objects, helix::chamber_air::required_status_objects(hw));
-
-    // Firmware that keeps a z-offset PER TOOL needs whatever object stores it.
-    // Empty for klipper-toolchanger, whose offsets ride on the `tool T*`
-    // objects requested above; a machine keeping all four on one macro needs
-    // that macro, and without it its selector would show nothing forever.
-    // See include/tool_offsets.h.
-    for (const auto& obj : helix::tool_offsets::required_status_objects(hw)) {
-        subscription_objects[obj] = nullptr;
-    }
-
-    // Chamber-heater backend surfaces (diagnostics object + filter fan pin).
-    // See include/chamber_heater_backend.h.
-    for (const auto& obj : helix::chamber::required_status_objects(hw.chamber_diagnostics_object(),
-                                                                   hw.chamber_filter_fan_pin())) {
-        subscription_objects[obj] = nullptr;
-    }
 
     // Power-loss recovery and the structured pause cause: each module owns
     // which fields its firmwares need, including fields on the core objects
@@ -1537,12 +1545,6 @@ json MoonrakerDiscoverySequence::build_subscription_objects(const PrinterDiscove
         for (const auto& tool_name : hw.tool_names()) {
             subscription_objects["tool " + tool_name] = tool_fields;
         }
-    }
-
-    // Tool-changer add-ons (dock sensors, feeder). The module owns which
-    // machines have them and what their objects are called.
-    for (const auto& object : helix::toolchanger_addon::required_status_objects(hw)) {
-        subscription_objects[object] = nullptr;
     }
 
     // Scheduled layer pause: the macro whose variables hold the schedule.
