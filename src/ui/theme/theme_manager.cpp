@@ -508,6 +508,7 @@ void apply_theme_as(const helix::ThemeData& theme, bool dark_mode, bool preview)
 
     lv_obj_invalidate(lv_screen_active());
     runtime().previewing = preview;
+    runtime().apply_count++;
     theme_manager_notify_change();
 
     spdlog::info("[Theme] Theme apply complete (generation={})", subjects().generation);
