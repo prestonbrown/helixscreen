@@ -38,7 +38,12 @@ crash_handler.cpp                  CrashReporter                    CrashReportM
 
 ### Relationship to TelemetryManager
 
-CrashReporter is **independent** of TelemetryManager. Both read crash.txt, but CrashReporter runs first and calls `consume_crash_file()` to delete it. TelemetryManager's `check_previous_crash()` then finds no file and silently skips. This means crash reports are sent even when telemetry is disabled.
+CrashReporter and TelemetryManager both read crash.txt, and they meet in two places.
+
+- **Boot, telemetry opted in:** `TelemetryManager::check_previous_crash()` reads crash.txt without deleting it and enqueues a crash event (skipped when `update_success.json` marks the expected post-update restart). CrashReporter's `consume_crash_file()` rotates the file afterwards. `check_previous_crash()` runs from `TelemetryManager::init()` whether or not telemetry is enabled: it sets `had_update_restart()` (which `Application` uses to skip the crash dialog after an update restart), and only the enqueue of the crash event is gated on the opt-in.
+- **User sends a report:** `CrashReportModal::send_with_bundle()` calls `TelemetryManager::enqueue_crash_event_unconditional()` (and `try_send(true)`) after a successful `try_auto_send()` and before `consume_crash_file()`, because sending the report is consent for a lightweight crash event even when telemetry is off. It is a no-op if a crash event was already enqueued this session.
+
+So crash reports are sent regardless of the telemetry setting, and the telemetry crash event follows either the opt-in or the user's explicit send; it is not skipped because CrashReporter ran first. Dismissing the modal enqueues nothing itself (`include/system/telemetry_manager.h#enqueue_crash_event_unconditional`).
 
 ---
 
