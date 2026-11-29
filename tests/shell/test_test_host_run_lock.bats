@@ -15,8 +15,9 @@
 # under test is the lock protocol itself. HELIX_TEST_LOCK_DIR points the lock at
 # the per-test sandbox, the same way HELIX_TEST_WORKDIR and TMPDIR do.
 #
-# The tsan cases at the end pin that job's make target and its refusal to
-# call a run with no test output clean.
+# The tsan cases pin that job's make target and its refusal to call a run with
+# no test output clean; the last case pins that a stop returns every pool token
+# the job's make holds, which needs GNU make 4.2 or later.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 SCRIPT="$WORKTREE_ROOT/scripts/test-host-run.sh"
@@ -1021,4 +1022,76 @@ watchdog_fixture() { # <heartbeat age in seconds>
     kill "$left" "$copy" "$WRAPPER" "$hold" 2>/dev/null || true
     [ "$status" -eq 0 ]
     [ "$stopped" = 1 ]
+}
+
+# --- stopping a job keeps the pool's tokens ---------------------------------
+
+# Tokens waiting in a FIFO, by FIONREAD, without taking any: how jobpool's
+# status counts them.
+fifo_tokens() { # <fifo>
+    local req=0x541B
+    [ "$(uname -s)" != Darwin ] || req=0x4004667f
+    perl -MFcntl -e 'sysopen(my $f, $ARGV[0], O_RDWR|O_NONBLOCK) or exit 1; my $n = pack("i", 0); ioctl($f, hex($ARGV[1]), $n) or exit 1; print unpack("i", $n)' "$1" "$req"
+}
+
+# A job as the container runs it, joined to a pool of its own: bash opens the
+# FIFO on 3 and 4 and exports MAKEFLAGS, make recurses once through $(MAKE),
+# and the sub-make takes every token for its six jobs. Its children take two
+# seconds to die on TERM, as a compiler under load does, so a second TERM
+# reaching the sub-make while it waits for them finds it waiting.
+pooled_job_fixture() { # <tokens>
+    POOL="$BATS_TEST_TMPDIR/pool"
+    mkdir -p "$POOL"
+    mkfifo "$POOL/fifo"
+    exec 9<>"$POOL/fifo"
+    TOKENS=$1
+    printf '%*s' "$TOKENS" '' | tr ' ' '+' >&9
+    printf 'all:\n\t@$(MAKE) --no-print-directory -f sub.mk all\n' > "$POOL/top.mk"
+    { echo 'JOBS := j1 j2 j3 j4 j5 j6'
+      echo 'all: $(JOBS)'
+      echo '$(JOBS):'
+      echo "	@sh -c 'trap \"sleep 2; exit 143\" TERM; sleep 600 & wait'"; } > "$POOL/sub.mk"
+    TAG="kill-pool-$$"
+    FUNCS="$BATS_TEST_TMPDIR/kill.sh"
+    awk '/^job_kill_snippet\(\) \{$/ { f = 1; next }
+         f && /^SNIPPET$/ { f = 0 }
+         f && !/^    cat <<.SNIPPET.$/' "$SCRIPT" > "$FUNCS"
+    bash -n "$FUNCS"
+    grep -q "^helix_job_kill()" "$FUNCS"
+    HELIX_TEST_JOB=$TAG bash -c 'if { exec 3<>"'"$POOL"'/fifo" 4<>"'"$POOL"'/fifo" && export MAKEFLAGS="-j --jobserver-auth=3,4" CARGO_MAKEFLAGS="-j --jobserver-auth=3,4"; } 2>/dev/null; then :; else exit 9; fi; cd "'"$POOL"'" && make -f top.mk all' > "$POOL/out.log" 2>&1 &
+    WRAPPER=$!
+    local _
+    for _ in $(seq 1 200); do [ "$(fifo_tokens "$POOL/fifo")" = 0 ] && break; sleep 0.05; done
+}
+
+# A stop that failed leaves its tree sleeping: end it, by the pids its tag names.
+teardown() {
+    [ -n "${TAG:-}" ] || return 0
+    local p
+    for p in $(grep -lz "HELIX_TEST_JOB=$TAG" /proc/[0-9]*/environ 2>/dev/null | cut -d/ -f3); do kill -KILL "$p" 2>/dev/null; done
+}
+
+@test "a stop returns every pool token the job's make holds" {
+    command -v perl >/dev/null 2>&1 || skip "counting a FIFO needs perl"
+    make --version 2>/dev/null | head -n 1 | grep -Eq '^GNU Make (4\.[2-9]|[5-9])' || skip "joining a pool needs GNU make 4.2 or later"
+    pooled_job_fixture 4
+    [ "$(fifo_tokens "$POOL/fifo")" = 0 ] || { cat "$POOL/out.log"; fail "the make took no pool token"; }
+    # Two stops overlapping, the second 0.3s in: the second TERM that reaches
+    # the sub-make while it waits for its children. In the container the
+    # parent make's own forward supplies that TERM microseconds after the
+    # loop's, close enough to coalesce about half the time, so a lone stop is
+    # a coin flip; a second instance is the same TERM, on demand.
+    timeout 40 bash -c '. "$1"; helix_job_kill helix-test "$2" "" 3' _ "$FUNCS" "$TAG" & local first=$!
+    sleep 0.3
+    timeout 40 bash -c '. "$1"; helix_job_kill helix-test "$2" "" 3' _ "$FUNCS" "$TAG" & local second=$!
+    wait "$first"; local rc1=$?
+    wait "$second"; local rc2=$?
+    wait "$WRAPPER" 2>/dev/null || true
+    # Counted before 9 closes: the last descriptor on a FIFO takes what it holds with it.
+    local got
+    got=$(fifo_tokens "$POOL/fifo")
+    exec 9>&-
+    [ "$rc1$rc2" = 00 ]
+    echo "tokens back after the stop: $got of $TOKENS"
+    [ "$got" = "$TOKENS" ]
 }
