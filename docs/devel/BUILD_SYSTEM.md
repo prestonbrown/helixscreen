@@ -23,14 +23,9 @@ make ad5m-docker
 # Build for Elegoo Centauri Carbon 1 (armv7-a/ARM32)
 make cc1-docker
 
-# Build for Creality K1 (MIPS32, static/musl)
-make mips-docker          # Or: make k1-docker (alias)
-
-# Build for FlashForge AD5X (MIPS32r5, glibc)
-make ad5x-docker
-
-# Build for FlashForge Creator 5 Pro (MIPS32r2, static/musl, shares the K1 image)
-make creator5-docker
+# Build the unified MIPS binary (MIPS32r2, static/musl): Creality K1 series,
+# FlashForge AD5X and FlashForge Creator 5 Pro all run this one binary
+make mips-docker          # Aliases: k1-docker, ad5x-docker, creator5-docker
 
 # Build for Creality K2 series (ARM, tested on K2 Plus)
 make k2-docker
@@ -40,8 +35,7 @@ file build/pi/bin/helix-screen     # ELF 64-bit LSB, ARM aarch64
 file build/pi32/bin/helix-screen   # ELF 32-bit LSB, ARM, EABI5
 file build/ad5m/bin/helix-screen   # ELF 32-bit LSB, ARM, EABI5
 file build/cc1/bin/helix-screen    # ELF 32-bit LSB, ARM, EABI5
-file build/mips/bin/helix-screen   # ELF 32-bit LSB, MIPS32 (static)
-file build/ad5x/bin/helix-screen  # ELF 32-bit LSB, MIPS32r5 (dynamic)
+file build/mips/bin/helix-screen   # ELF 32-bit LSB, MIPS32 rel2 (static)
 file build/k2/bin/helix-screen     # ELF 32-bit LSB, ARM, EABI5
 ```
 
@@ -55,8 +49,7 @@ Docker images are **automatically built** on first use - no manual setup require
 | **Raspberry Pi (32-bit)** | `make pi32-docker` | armv7-a (armhf) | DRM/fbdev | `build/pi32/` |
 | **Adventurer 5M** | `make ad5m-docker` | armv7-a (hard-float) | fbdev | `build/ad5m/` |
 | **Centauri Carbon 1** | `make cc1-docker` | armv7-a (hard-float) | fbdev | `build/cc1/` |
-| **Creality K1** | `make mips-docker` | MIPS32r2 (musl) | fbdev | `build/mips/` |
-| **FlashForge AD5X** | `make ad5x-docker` | MIPS32r5 (glibc) | fbdev | `build/ad5x/` |
+| **Creality K1 series, FlashForge AD5X, FlashForge Creator 5 Pro** | `make mips-docker` (aliases `k1-docker`, `ad5x-docker`, `creator5-docker`) | MIPS32r2, nan2008 (static musl) | fbdev | `build/mips/` |
 | **Creality K2** | `make k2-docker` | armv7-a (musl) | fbdev | `build/k2/` |
 | **x86_64 SBC / mini PC (kiosk)** | `make x86-all-docker` | x86_64 (glibc 2.31) | DRM/fbdev | `build/x86/`, `build/x86-fbdev/` |
 | **x86_64 Linux desktop (window)** | `make x86-desktop-docker` | x86_64 (glibc 2.31) | SDL2 | `build/x86-desktop/` |
@@ -147,7 +140,7 @@ make pi                  # Raspberry Pi 64-bit (needs aarch64-linux-gnu-gcc)
 make pi32                # Raspberry Pi 32-bit (needs arm-linux-gnueabihf-gcc)
 make ad5m                # Adventurer 5M (needs arm-linux-gnueabihf-gcc)
 make cc1                 # Centauri Carbon 1 (needs arm-linux-gnueabihf-gcc)
-make k1                  # Creality K1 static (needs Bootlin mips32el-musl toolchain)
+make mips                # Unified MIPS: K1, AD5X, Creator 5 Pro (needs the ct-ng mipsel-k1-linux-musl toolchain; aliases k1, ad5x, creator5)
 make k2                  # Creality K2 (needs Bootlin armv7-eabihf-musl toolchain)
 
 # Information
@@ -191,16 +184,16 @@ make cross-info          # Show cross-compilation help
 
 #### Creality K1 Series — Static (K1C, K1 Max)
 - **CPU**: Ingenic X2000E (MIPS32r2 dual-core @ 1.2 GHz)
-- **Toolchain**: Bootlin `mips32el-musl` (GCC 12, musl libc)
+- **Build**: the unified `mips` target (`make k1` / `make mips-docker`), shared with the AD5X and Creator 5 Pro: ct-ng `mipsel-k1-linux-musl-` (GCC 13.2, musl 1.2.4), `-march=mips32r2 -mnan=2008 -mfp64`
 - **Display**: 480×400 framebuffer
 - **Input**: evdev for touch
 - **C Library**: musl (fully static binary — no system library dependencies)
 - **RAM**: 256MB
-- **Docker Image**: `helixscreen/toolchain-k1` (Debian Bookworm)
+- **Docker Image**: `helixscreen/toolchain-mips` (`docker/Dockerfile.mips`), shared with the AD5X and Creator 5 Pro
 
 #### FlashForge Creator 5 Pro
-- **CPU**: Ingenic X2000 (XBurst2, MIPS32r2 dual-core @ 1.2 GHz)
-- **Build**: the unified `mips` target (`make creator5` / `make creator5-docker`) — same binary and toolchain as the K1/AD5X (`mipsel-k1-linux-musl-`, GCC 13 + musl, NaN2008/FP64, fully static, LTO on)
+- **CPU**: Ingenic X2600 (XBurst2, MIPS32r2 dual-core; the device tree reports `ingenic,x2600`)
+- **Build**: the unified `mips` target (`make creator5` / `make creator5-docker`) — same binary and toolchain as the K1 and AD5X (`mipsel-k1-linux-musl-`, GCC 13 + musl, NaN2008/FP64, fully static, LTO on)
 - **Display**: 480×800 portrait framebuffer (`/dev/fb0`); the creator5 preset rotates 90
 - **Input**: evdev for touch (`/dev/input/event2`)
 - **NaN encoding**: the Creator 5 Pro kernel refuses legacy-NaN executables with `ENOEXEC`; the unified target's NaN2008 output is the encoding it execs
@@ -246,7 +239,7 @@ docker/
 ├── Dockerfile.pi32        # Pi 32-bit toolchain (Debian Bullseye, GCC 10)
 ├── Dockerfile.ad5m        # AD5M toolchain (Debian Buster, GCC 8)
 ├── Dockerfile.cc1         # CC1 toolchain (Debian Bookworm, ARM GCC 10.3)
-├── Dockerfile.k1          # K1 static toolchain (Bootlin mips32el-musl, GCC 12)
+├── Dockerfile.mips        # Unified MIPS toolchain: K1, AD5X, Creator 5 Pro (ct-ng musl, GCC 13.2)
 ├── Dockerfile.k2          # K2 toolchain (Bootlin armv7-eabihf-musl, GCC 12)
 ├── Dockerfile.snapmaker-u1 # Snapmaker U1 toolchain
 └── Dockerfile.x86         # x86 native/container build
@@ -2370,8 +2363,8 @@ target in `mk/cross.mk`:
 |-------------------|-------|
 | `pi`, `pi-fbdev`, `pi-both`, `pi32`, `pi32-fbdev`, `pi32-both` | `all` |
 | `x86`, `x86-fbdev`, `x86-both`, `x86-desktop`, `native` | `all` |
-| `ad5m`, `ad5m-br`, `ad5x` | `medium large` |
-| `mips` / `k1` | `small medium` |
+| `ad5m`, `ad5m-br` | `medium large` |
+| `mips` / `k1` / `ad5x` | `small medium large` |
 | `k2` | `large xlarge` |
 | `snapmaker-u1` | `tiny small` |
 | `cc1`, `yocto` | `micro tiny` |
