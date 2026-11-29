@@ -41,9 +41,9 @@
 
 #include "ui_widget_ref.h"
 
+#include "core/crash_handler_hooks.h"
 #include "helix_callback.h"
 #include "lvgl/lvgl.h"
-#include "system/crash_handler.h"
 
 #include <spdlog/spdlog.h>
 
