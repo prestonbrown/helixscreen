@@ -1567,9 +1567,10 @@ void AmsOperationSidebar::refresh_button_gating() {
     // backend can stop: the sidebar is where the operation is watched.
     const auto action =
         static_cast<AmsAction>(lv_subject_get_int(AmsState::instance().get_ams_action_subject()));
-    lv_subject_set_int(
-        &s_cancel_shown,
-        backend && ams_action_is_busy(action) && backend->can_cancel_operation() ? 1 : 0);
+    const bool cancel_shown =
+        ams_cancel_reach(action, backend && backend->can_cancel_operation()) ==
+        AmsCancelReach::Running;
+    lv_subject_set_int(&s_cancel_shown, cancel_shown ? 1 : 0);
 
     // Where several heads dock, which one is on the carriage is the first
     // thing the sidebar answers.

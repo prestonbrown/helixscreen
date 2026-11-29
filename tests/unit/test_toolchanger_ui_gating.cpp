@@ -16,6 +16,7 @@
 #include "../test_helpers/seeded_override.h"
 #include "../test_helpers/toolchanger_test_helper.h"
 #include "../ui_test_utils.h"
+#include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
@@ -203,4 +204,25 @@ TEST_CASE_METHOD(LVGLUITestFixture, "The Load picker offers All where every head
         Modal::hide(dialog);
         process_lvgl(200);
     }
+}
+
+TEST_CASE_METHOD(DeviceOpsFixture,
+                 "Device Operations offers Abort only while something can be aborted",
+                 "[ams][device-ops][cancel][idle_cancel]") {
+    test::RegisteredBackend<AmsBackendMock> backend(4);
+    REQUIRE((*backend).can_cancel_operation());
+    auto& ams = AmsState::instance();
+    ams.set_action(AmsAction::IDLE);
+    show();
+    CHECK(subject_value("ams_device_ops_can_abort") == 0);
+
+    ams.set_action(AmsAction::LOADING);
+    CHECK(subject_value("ams_device_ops_can_abort") == 1);
+
+    // A fault left standing is still something cancel() acts on.
+    ams.set_action(AmsAction::ERROR);
+    CHECK(subject_value("ams_device_ops_can_abort") == 1);
+
+    ams.set_action(AmsAction::IDLE);
+    CHECK(subject_value("ams_device_ops_can_abort") == 0);
 }
