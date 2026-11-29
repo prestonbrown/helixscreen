@@ -16,8 +16,13 @@ _HELIX_RELEASE_SOURCED=1
 if [ -z "${_HELIX_BUNDLED_INSTALLER:-}" ]; then
     # shellcheck disable=SC3028  # BASH_SOURCE under bash (the tests); LIB_DIR under ash
     _helix_release_sh="${BASH_SOURCE:-${LIB_DIR:-scripts/lib/installer}/release.sh}"
+    # No dirname: a caller may source this with a PATH that has nothing but the shell.
+    case "$_helix_release_sh" in
+        */*) _helix_release_sh="${_helix_release_sh%/*}" ;;
+        *) _helix_release_sh="." ;;
+    esac
     # shellcheck source=scripts/lib/installer/signature.sh
-    . "$(dirname "$_helix_release_sh")/signature.sh"
+    . "$_helix_release_sh/signature.sh"
 fi
 
 # R2 CDN configuration (overridable via environment)
