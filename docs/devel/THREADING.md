@@ -989,7 +989,11 @@ asked the loop to stop, and `join()` recognizes the loop thread by the id it sto
 (`patches/libhv-eventloopthread-join.patch`). Before it, `stop(true)` asked the loop for its thread
 id and got the caller's own back once `EventLoop::run()` had cleared the loop, so it returned without
 joining and an owner that then destroyed what a close callback still used raced `hloop_free()`.
-`tests/unit/test_event_loop_stop_race.cpp` forces both windows.
+`tests/unit/test_event_loop_stop_race.cpp` forces both windows. A callback that must know
+whether it runs on the loop thread asks `EventLoopThread::is_loop_thread()`, never the
+loop's `isInLoopThread()`: that turns false as soon as the loop is cleared, while the
+teardown's close callbacks are still running on that thread. `BeltStreamClient::stop()`
+relies on it to leave its join to the owner when a callback stops the stream.
 
 `EventLoopThread` cannot be restarted after `stop()`, because the loop is gone once its
 thread has left `run()`. A backend that must survive being disabled keeps its thread running
