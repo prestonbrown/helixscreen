@@ -631,6 +631,9 @@ TEST_CASE("AD5X IFS module identity map publishes both directions", "[ams][ad5x_
         CHECK(slot_of_tool(info, t) == -1);
     }
     require_symmetric(info);
+    // The module's identity is no table the user owns: nothing to edit or publish.
+    CHECK(backend.get_tool_mapping().empty());
+    CHECK_FALSE(backend.owns_tool_mapping_table());
 }
 #endif // HELIX_HAS_IFS
 

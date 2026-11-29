@@ -583,7 +583,9 @@ TEST_CASE_METHOD(HelixTestFixture, "every mock-backend fixture material resolves
     };
 
     size_t checked = 0;
+    std::string silent_modes; // modes that produced no material to check
     for (const auto& [mode_name, apply_mode] : kModes) {
+        const size_t before = checked;
         helix::AmsBackendMock backend;
         apply_mode(backend);
         backend.start();
@@ -601,12 +603,18 @@ TEST_CASE_METHOD(HelixTestFixture, "every mock-backend fixture material resolves
             CHECK(find_material(slot.material).has_value());
             ++checked;
         }
+        if (checked == before) {
+            silent_modes += std::string(silent_modes.empty() ? "" : ", ") + mode_name;
+        }
     }
 
     // Guard the guard: if the mock stops producing slots (API drift, start() failing
     // silently), the loop above would vacuously pass while checking nothing.
     INFO("materials checked across " << kModes.size() << " mock configurations");
     CHECK(checked >= 20);
+    // And every configuration in the table took part, or its fixture goes unchecked.
+    INFO("modes with no material checked: " << silent_modes);
+    CHECK(silent_modes.empty());
 }
 
 TEST_CASE("get_comfort_range covers EVERY material, and only real materials",
