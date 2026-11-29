@@ -25,6 +25,7 @@ struct FakeSystem {
     pid_t next_pid = 4242;
     std::vector<std::string> started;
     std::vector<pid_t> stopped;
+    std::vector<std::string> orphans_stopped;
     std::vector<pid_t> exited_pids;
 
     DhcpClientKeeper::Probes probes() {
@@ -41,6 +42,7 @@ struct FakeSystem {
             return false;
         };
         p.stop = [this](pid_t pid) { stopped.push_back(pid); };
+        p.stop_orphan = [this](const std::string& iface) { orphans_stopped.push_back(iface); };
         return p;
     }
 };
@@ -79,11 +81,12 @@ TEST_CASE("DHCP keeper starts a client for a join that nothing serves", "[wifi_d
     }
 
     SECTION("the user ending the join stops our client") {
-        keeper.release();
+        keeper.release("wlan0");
         CHECK(sys.stopped == std::vector<pid_t>{4242});
+        CHECK(sys.orphans_stopped.empty());
         CHECK(keeper.client_pid() == -1);
 
-        keeper.release();
+        keeper.release("wlan0");
         CHECK(sys.stopped.size() == 1);
     }
 
@@ -108,14 +111,18 @@ TEST_CASE("DHCP keeper leaves the join alone when something else owns DHCP", "[w
         DhcpClientKeeper keeper(false, sys.probes());
         CHECK(keeper.on_joined("wlan0", false, kAfterGrace) == Outcome::Disabled);
         CHECK_FALSE(keeper.join_pending());
+        keeper.release("wlan0");
+        CHECK(sys.orphans_stopped.empty());
     }
 
-    SECTION("another DHCP client already serves the interface, and is never stopped") {
+    SECTION("another DHCP client already serves the interface; only a leftover of ours is "
+            "stopped") {
         sys.other_client = true;
         DhcpClientKeeper keeper(true, sys.probes(), milliseconds(0));
         CHECK(keeper.on_joined("wlan0", false, kT0) == Outcome::OtherClient);
-        keeper.release();
+        keeper.release("wlan0");
         CHECK(sys.stopped.empty());
+        CHECK(sys.orphans_stopped == std::vector<std::string>{"wlan0"});
     }
 
     SECTION("the join already has an address") {
@@ -133,7 +140,7 @@ TEST_CASE("DHCP keeper start failure is reported and owns nothing", "[wifi_dhcp]
     DhcpClientKeeper keeper(true, sys.probes(), milliseconds(0));
     CHECK(keeper.on_joined("wlan0", false, kT0) == Outcome::StartFailed);
     CHECK(keeper.client_pid() == -1);
-    keeper.release();
+    keeper.release("wlan0");
     CHECK(sys.stopped.empty());
 }
 
@@ -146,6 +153,15 @@ TEST_CASE("argv_serves_iface recognizes the DHCP clients serving an interface", 
         {{"udhcpc", "--interface=wlan0"}, true},
         {{"udhcpc", "-i", "eth0", "-p", "/var/run/udhcpc.pid"}, false},
         {{"udhcpc", "-b"}, false}, // no interface named: BusyBox serves eth0 by default
+        {{"udhcpc", "-fqi", "wlan0"}, true},
+        {{"udhcpc", "-bqiwlan0"}, true},
+        {{"udhcpc", "-fqi", "eth0", "-s", "wlan0"}, false}, // a value, not the interface
+        {{"udhcpc", "-p", "wlan0", "-i", "eth0"}, false},
+        {{"udhcpc", "--interface", "wlan0"}, true},
+        {{"/bin/busybox", "udhcpc", "-i", "wlan0"}, true},
+        {{"busybox", "udhcpc", "-i", "eth0"}, false},
+        {{"dhclient", "-pf", "wlan0", "eth0"}, false},
+        {{"dhclient", "-v", "-pf", "/run/d.pid", "wlan0"}, true},
         {{"dhclient", "wlan0"}, true},
         {{"dhclient", "eth0"}, false},
         {{"dhcpcd", "-q", "-b"}, true}, // manages every interface
@@ -180,6 +196,47 @@ TEST_CASE("dhcp_client_serves scans a process table", "[wifi_dhcp]") {
     add_proc("57", std::string("/sbin/udhcpc\0-i\0wlan0\0", 22));
     CHECK(helix::wifi::detail::dhcp_client_serves(proc, sys, "wlan0"));
 
+    fs::remove_all(root);
+}
+
+TEST_CASE("orphan_client_pid adopts only a client with exactly our command line", "[wifi_dhcp]") {
+    namespace fs = std::filesystem;
+    const fs::path root = fs::temp_directory_path() /
+                          ("helix_dhcp_orphan_" + std::to_string(static_cast<long>(::getpid())));
+    fs::remove_all(root);
+    fs::create_directories(root / "proc/321");
+    const std::string pidfile = (root / "udhcpc.pid").string();
+    std::ofstream(pidfile) << "321\n";
+    auto set_cmdline = [&](const std::string& nul_argv) {
+        std::ofstream(root / "proc/321/cmdline", std::ios::binary) << nul_argv;
+    };
+    using helix::wifi::detail::orphan_client_pid;
+    const std::string proc = (root / "proc").string();
+
+    const std::string ours("udhcpc\0-f\0-R\0-i\0wlan0\0-p\0/tmp/helix-udhcpc.wlan0.pid\0", 53);
+    set_cmdline(ours);
+    CHECK(orphan_client_pid(proc, pidfile, "wlan0") == 321);
+
+    SECTION("a recycled pid running something else") {
+        set_cmdline(std::string("sleep\0"
+                                "100\0",
+                                10));
+        CHECK(orphan_client_pid(proc, pidfile, "wlan0") == -1);
+    }
+    SECTION("someone else's udhcpc on the same interface") {
+        set_cmdline(std::string("udhcpc\0-i\0wlan0\0", 16));
+        CHECK(orphan_client_pid(proc, pidfile, "wlan0") == -1);
+    }
+    SECTION("ours, but for another interface") {
+        CHECK(orphan_client_pid(proc, pidfile, "wlan1") == -1);
+    }
+    SECTION("no process, or no usable pidfile") {
+        fs::remove_all(root / "proc/321");
+        CHECK(orphan_client_pid(proc, pidfile, "wlan0") == -1);
+        std::ofstream(pidfile) << "garbage\n";
+        CHECK(orphan_client_pid(proc, pidfile, "wlan0") == -1);
+        CHECK(orphan_client_pid(proc, (root / "missing.pid").string(), "wlan0") == -1);
+    }
     fs::remove_all(root);
 }
 

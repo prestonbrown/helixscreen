@@ -170,6 +170,11 @@ class AddressWait {
     /// nullopt when the link is not waiting.
     std::optional<Clock::duration> remaining(Clock::time_point now) const;
 
+    /// A join began or ended: the next waiting read starts a new wait.
+    void reset() {
+        since_.reset();
+    }
+
   private:
     std::optional<Clock::time_point> since_;
 };

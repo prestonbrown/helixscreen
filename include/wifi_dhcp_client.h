@@ -21,8 +21,9 @@ namespace helix::wifi {
  * script start its own client, the keeper looks for a DHCP client already serving
  * the interface and starts one only when there is none.
  *
- * The keeper stops only the client it started, and only when the user ends the
- * join: a disconnect, forgetting the joined network, or Wi-Fi off. A link that drops on its own
+ * The keeper stops only a client the app started, in this run or an earlier one
+ * (found by its pidfile and exact command line), and only when the user ends
+ * the join: a disconnect, forgetting the joined network, or Wi-Fi off. A link that drops on its own
  * keeps the client, which serves the next join on the same interface. Thread-safe: the backend
  * calls it from its event loop and from the control lane.
  */
@@ -39,6 +40,9 @@ class DhcpClientKeeper {
         std::function<bool(pid_t pid)> exited;
         /// Ends our client @p pid and reaps it.
         std::function<void(pid_t pid)> stop;
+        /// Ends a client an earlier run of the app started for the interface,
+        /// if one is still running.
+        std::function<void(const std::string& iface)> stop_orphan;
     };
 
     enum class Outcome {
@@ -68,9 +72,10 @@ class DhcpClientKeeper {
     /// The link dropped: the next join is decided afresh. Our client keeps running.
     void on_link_lost();
 
-    /// The user ended the join (disconnect, forgetting the joined network, Wi-Fi
-    /// off): stop our client.
-    void release();
+    /// The user ended the join on @p iface (disconnect, forgetting the joined
+    /// network, Wi-Fi off): stop our client, or one an earlier run of the app
+    /// started there.
+    void release(const std::string& iface);
 
     /// The pid of the client we started and still own, or -1.
     pid_t client_pid() const;
@@ -81,7 +86,6 @@ class DhcpClientKeeper {
 
   private:
     void reap_locked();
-    void release_locked();
 
     const bool enabled_;
     Probes probes_;
@@ -95,10 +99,11 @@ class DhcpClientKeeper {
 namespace detail {
 
 /// True when the process whose argv is @p argv is a DHCP client serving
-/// @p iface. udhcpc and dhclient count when they name it (`-i wlan0`, `-iwlan0`,
-/// `--interface=wlan0`, or a bare `wlan0`); dhcpcd counts when it names it or names
-/// none of @p known_ifaces, because a dhcpcd started without an interface manages
-/// every one; systemd-networkd always counts.
+/// @p iface. udhcpc counts when its -i (`-i wlan0`, `-iwlan0`, a cluster such as
+/// `-fqi wlan0`, `--interface=wlan0`) names it, also run as `busybox udhcpc`;
+/// dhclient when it names it as an interface argument; dhcpcd when it names it
+/// or names none of @p known_ifaces, because a dhcpcd started without an
+/// interface manages every one; systemd-networkd always counts.
 bool argv_serves_iface(const std::vector<std::string>& argv, const std::string& iface,
                        const std::vector<std::string>& known_ifaces);
 
@@ -107,9 +112,19 @@ bool argv_serves_iface(const std::vector<std::string>& argv, const std::string& 
 bool dhcp_client_serves(const std::string& proc_root, const std::string& sys_root,
                         const std::string& iface);
 
+/// Where the client the keeper starts for @p iface records its pid.
+std::string dhcp_client_pidfile(const std::string& iface);
+
 /// The argv the keeper starts: BusyBox udhcpc in the foreground (so its pid stays
-/// ours) with its default script, releasing the lease when it is stopped.
+/// ours) with its default script, releasing the lease when it is stopped, and
+/// recording its pid in dhcp_client_pidfile().
 std::vector<std::string> dhcp_client_argv(const std::string& iface);
+
+/// The pid in @p pidfile when `<proc_root>/<pid>/cmdline` is exactly
+/// dhcp_client_argv(@p iface): a client an earlier run of the app started. -1
+/// otherwise, so a recycled pid or someone else's udhcpc is never signalled.
+pid_t orphan_client_pid(const std::string& proc_root, const std::string& pidfile,
+                        const std::string& iface);
 
 } // namespace detail
 

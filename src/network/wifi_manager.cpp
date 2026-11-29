@@ -1761,6 +1761,7 @@ void WiFiManager::handle_connected(const std::string& event_data) {
         fresh.connected = true;
         fresh.mac_address = cached_status_.mac_address;
         cached_status_ = fresh;
+        address_wait_.reset();
     }
 
     // Fan out to passive UI observers regardless of whether there's an active
@@ -1827,6 +1828,7 @@ void WiFiManager::handle_disconnected(const std::string& event_data) {
     {
         std::lock_guard<std::mutex> lock(status_waiters_mutex_);
         cached_status_ = WifiBackend::ConnectionStatus{};
+        address_wait_.reset();
     }
     // Genuine disconnect — wake passive observers so they can refresh UI state.
     notify_state_observers();

@@ -26,6 +26,11 @@ namespace helix::wifi::detail {
 /// after a reboot. Exposed for unit testing.
 std::string find_network_id(const std::string& list_networks_reply, const std::string& ssid);
 
+/// @p ssid as wpa_supplicant prints it in LIST_NETWORKS and STATUS: printable
+/// ASCII as is, `"`, `\` and control characters backslash-escaped, any other
+/// byte (a UTF-8 name's) as `\xNN`.
+std::string wpa_ssid_text(const std::string& ssid);
+
 /// Character/length rules for a value that will be spliced into a
 /// wpa_supplicant SET_NETWORK command (SSID or PSK): no double quote,
 /// backslash, control character, and non-empty within 255 bytes. Pure

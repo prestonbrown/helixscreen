@@ -25,6 +25,42 @@
 // unit-tested on macOS — so its definition lives outside the guard too,
 // unlike the wpa_ctrl-dependent implementation below.
 namespace helix::wifi::detail {
+std::string wpa_ssid_text(const std::string& ssid) {
+    std::string out;
+    for (const unsigned char c : ssid) {
+        switch (c) {
+        case '"':
+            out += "\\\"";
+            break;
+        case '\\':
+            out += "\\\\";
+            break;
+        case '\033':
+            out += "\\e";
+            break;
+        case '\n':
+            out += "\\n";
+            break;
+        case '\r':
+            out += "\\r";
+            break;
+        case '\t':
+            out += "\\t";
+            break;
+        default:
+            if (c >= 32 && c <= 126) {
+                out += static_cast<char>(c);
+            } else {
+                static constexpr char kHex[] = "0123456789abcdef";
+                out += "\\x";
+                out += kHex[c >> 4];
+                out += kHex[c & 0xf];
+            }
+        }
+    }
+    return out;
+}
+
 std::string find_network_id(const std::string& list_networks_reply, const std::string& ssid) {
     if (list_networks_reply.empty() || ssid.empty())
         return {};
@@ -47,7 +83,7 @@ std::string find_network_id(const std::string& list_networks_reply, const std::s
             const std::string this_ssid = (tab2 == std::string::npos)
                                               ? line.substr(tab1 + 1)
                                               : line.substr(tab1 + 1, tab2 - tab1 - 1);
-            if (this_ssid == ssid)
+            if (this_ssid == ssid || this_ssid == wpa_ssid_text(ssid))
                 return line.substr(0, tab1);
         }
 
@@ -67,7 +103,7 @@ std::string find_network_id(const std::string& list_networks_reply, const std::s
 // guard, like find_network_id, so it can be unit-tested directly instead of
 // only indirectly through platform-specific backend behaviour.
 bool wpa_string_is_valid(const std::string& input) {
-    for (char c : input) {
+    for (const unsigned char c : input) {
         if (c == '"' || c == '\\' || c == '\n' || c == '\r' || c == '\t' || c < 32 || c == 127)
             return false;
     }
@@ -1962,8 +1998,9 @@ WiFiError WifiBackendWpaSupplicant::forget_network(const std::string& ssid) {
 
     if (!network_id.empty()) {
         // Forgetting the joined network ends the join; another saved one does not.
+        // By id: STATUS prints the SSID escaped, which the name given here is not.
         const bool forgets_joined =
-            helix::wifi::detail::status_field(send_command("STATUS"), "ssid") == clean_ssid;
+            helix::wifi::detail::status_field(send_command("STATUS"), "id") == network_id;
         const std::string remove_result = send_command("REMOVE_NETWORK " + network_id);
         if (remove_result != "OK\n") {
             LOG_ERROR_INTERNAL("Failed to remove network {}: {}", network_id, remove_result);
@@ -2084,7 +2121,8 @@ std::string WifiBackendWpaSupplicant::lookup_ipv4(const std::string& netdev) con
 
 void WifiBackendWpaSupplicant::end_join_by_user() {
     link_joined_ = false;
-    dhcp_->release();
+    const auto iface = resolved_interface();
+    dhcp_->release(iface ? iface->netdev : std::string());
 }
 
 void WifiBackendWpaSupplicant::check_dhcp_after_join() {

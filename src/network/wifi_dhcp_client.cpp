@@ -8,9 +8,13 @@
 #include <algorithm>
 #include <cctype>
 #include <cerrno>
+#include <csignal>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <string_view>
 #include <sys/wait.h>
+#include <thread>
 #include <utility>
 
 namespace fs = std::filesystem;
@@ -82,23 +86,27 @@ void DhcpClientKeeper::on_link_lost() {
     joined_at_.reset();
 }
 
-void DhcpClientKeeper::release_locked() {
-    decided_ = false;
-    joined_at_.reset();
-    reap_locked();
-    if (pid_ <= 0) {
+void DhcpClientKeeper::release(const std::string& iface) {
+    if (!enabled_) {
         return;
     }
-    spdlog::info("[DhcpClient] Stopping our DHCP client (pid {})", pid_);
-    if (probes_.stop) {
-        probes_.stop(pid_);
+    pid_t pid = -1;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        decided_ = false;
+        joined_at_.reset();
+        reap_locked();
+        std::swap(pid, pid_);
     }
-    pid_ = -1;
-}
-
-void DhcpClientKeeper::release() {
-    std::lock_guard<std::mutex> lock(mutex_);
-    release_locked();
+    // Stopping can take seconds; the lock stays free for the event loop meanwhile.
+    if (pid > 0) {
+        spdlog::info("[DhcpClient] Stopping our DHCP client (pid {})", pid);
+        if (probes_.stop) {
+            probes_.stop(pid);
+        }
+    } else if (!iface.empty() && probes_.stop_orphan) {
+        probes_.stop_orphan(iface);
+    }
 }
 
 pid_t DhcpClientKeeper::client_pid() const {
@@ -121,12 +129,65 @@ std::string basename_of(const std::string& path) {
 }
 
 bool names_iface(const std::vector<std::string>& argv, const std::string& iface) {
+    return std::find(argv.begin() + 1, argv.end(), iface) != argv.end();
+}
+
+/// BusyBox udhcpc's short options that take a value.
+constexpr std::string_view kUdhcpcValueOpts = "cCVHhFiprsTtAOxP";
+
+/// The interface a udhcpc command line names with -i, or "" (BusyBox then
+/// serves eth0).
+std::string udhcpc_iface(const std::vector<std::string>& argv) {
+    std::string iface;
     for (size_t i = 1; i < argv.size(); ++i) {
         const std::string& a = argv[i];
-        if (a == iface || a == "-i" + iface || a == "--interface=" + iface) {
-            return true;
+        if (a.rfind("--interface=", 0) == 0) {
+            iface = a.substr(12);
+            continue;
         }
-        if ((a == "-i" || a == "--interface") && i + 1 < argv.size() && argv[i + 1] == iface) {
+        if (a == "--interface") {
+            if (i + 1 < argv.size())
+                iface = argv[++i];
+            continue;
+        }
+        if (a.size() < 2 || a[0] != '-' || a[1] == '-') {
+            continue;
+        }
+        // A cluster of short options: the first that takes a value takes the
+        // rest of the word, or the next word.
+        for (size_t c = 1; c < a.size(); ++c) {
+            if (kUdhcpcValueOpts.find(a[c]) == std::string_view::npos) {
+                continue;
+            }
+            std::string value;
+            if (c + 1 < a.size()) {
+                value = a.substr(c + 1);
+            } else if (i + 1 < argv.size()) {
+                value = argv[++i];
+            }
+            if (a[c] == 'i') {
+                iface = value;
+            }
+            break;
+        }
+    }
+    return iface;
+}
+
+/// dhclient's options that take a value.
+bool dhclient_value_opt(const std::string& a) {
+    static const char* const kOpts[] = {
+        "-cf",      "-lf", "-pf", "-sf", "-s", "-g", "-p", "-e", "-df", "-n6", "--prefix-len-hint",
+        "--timeout"};
+    return std::any_of(std::begin(kOpts), std::end(kOpts), [&a](const char* o) { return a == o; });
+}
+
+bool dhclient_names(const std::vector<std::string>& argv, const std::string& iface) {
+    for (size_t i = 1; i < argv.size(); ++i) {
+        const std::string& a = argv[i];
+        if (dhclient_value_opt(a)) {
+            ++i;
+        } else if (a == iface) {
             return true;
         }
     }
@@ -154,12 +215,18 @@ bool argv_serves_iface(const std::vector<std::string>& argv, const std::string& 
     if (argv.empty() || iface.empty()) {
         return false;
     }
+    if (basename_of(argv[0]) == "busybox" && argv.size() > 1) {
+        return argv_serves_iface({argv.begin() + 1, argv.end()}, iface, known_ifaces);
+    }
     const std::string name = basename_of(argv[0]);
     if (name == "systemd-networkd") {
         return true;
     }
-    if (name == "udhcpc" || name == "dhclient") {
-        return names_iface(argv, iface);
+    if (name == "udhcpc") {
+        return udhcpc_iface(argv) == iface;
+    }
+    if (name == "dhclient") {
+        return dhclient_names(argv, iface);
     }
     if (name == "dhcpcd") {
         return names_iface(argv, iface) || !names_any(argv, known_ifaces);
@@ -193,10 +260,46 @@ bool dhcp_client_serves(const std::string& proc_root, const std::string& sys_roo
     return false;
 }
 
+std::string dhcp_client_pidfile(const std::string& iface) {
+    return "/tmp/helix-udhcpc." + iface + ".pid";
+}
+
 std::vector<std::string> dhcp_client_argv(const std::string& iface) {
     // -f: stay in the foreground, so the pid we hold is the client's own.
     // -R: release the lease when stopped, so Wi-Fi off leaves no address or route.
-    return {"udhcpc", "-f", "-R", "-i", iface};
+    // -p: lets the next run of the app find a client this one left behind.
+    return {"udhcpc", "-f", "-R", "-i", iface, "-p", dhcp_client_pidfile(iface)};
+}
+
+namespace {
+
+std::vector<std::string> read_cmdline(const fs::path& path) {
+    std::vector<std::string> argv;
+    std::ifstream cmd(path, std::ios::binary);
+    std::string arg;
+    while (cmd.is_open() && std::getline(cmd, arg, '\0')) {
+        argv.push_back(arg);
+    }
+    return argv;
+}
+
+} // namespace
+
+pid_t orphan_client_pid(const std::string& proc_root, const std::string& pidfile,
+                        const std::string& iface) {
+    std::ifstream in(pidfile);
+    std::string text;
+    if (!in.is_open() || !std::getline(in, text)) {
+        return -1;
+    }
+    char* end = nullptr;
+    errno = 0;
+    const long pid = std::strtol(text.c_str(), &end, 10);
+    if (errno != 0 || end == text.c_str() || pid <= 0 || pid > 0x3fffffff) {
+        return -1;
+    }
+    const auto argv = read_cmdline(fs::path(proc_root) / std::to_string(pid) / "cmdline");
+    return argv == dhcp_client_argv(iface) ? static_cast<pid_t>(pid) : -1;
 }
 
 } // namespace detail
@@ -223,6 +326,27 @@ DhcpClientKeeper::Probes system_dhcp_probes() {
         const pid_t r = waitpid(pid, &status, WNOHANG);
         // ECHILD: reaped elsewhere (SIGCHLD ignored), so it is gone either way.
         return r == pid || (r < 0 && errno == ECHILD);
+    };
+    probes.stop_orphan = [](const std::string& iface) {
+        const std::string pidfile = detail::dhcp_client_pidfile(iface);
+        const pid_t pid = detail::orphan_client_pid("/proc", pidfile, iface);
+        if (pid <= 0) {
+            return;
+        }
+        // Not our child, so it cannot be reaped: wait for /proc to drop it.
+        spdlog::info("[DhcpClient] Stopping the DHCP client an earlier run started (pid {})", pid);
+        ::kill(pid, SIGTERM);
+        const std::string proc_dir = "/proc/" + std::to_string(pid);
+        for (int i = 0; i < 60; ++i) {
+            std::error_code ec;
+            if (!fs::exists(proc_dir, ec)) {
+                return;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        }
+        if (detail::orphan_client_pid("/proc", pidfile, iface) == pid) {
+            ::kill(pid, SIGKILL);
+        }
     };
     probes.stop = [](pid_t pid) {
         const auto result = helix::terminate_and_reap(pid, std::chrono::steady_clock::now(),

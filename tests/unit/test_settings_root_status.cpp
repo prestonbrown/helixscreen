@@ -87,6 +87,11 @@ TEST_CASE("wifi::AddressWait turns a joined link with no address overdue after 3
         CHECK_FALSE(wait.observe(online, t0 + seconds(40)));
         CHECK_FALSE(wait.remaining(t0 + seconds(40)).has_value());
     }
+    SECTION("a new join between two reads starts the wait from zero") {
+        wait.reset();
+        CHECK_FALSE(wait.observe(waiting, t0 + seconds(40)));
+        CHECK(wait.remaining(t0 + seconds(40)) == seconds(30));
+    }
     SECTION("a dropped link starts the next wait from zero") {
         CHECK_FALSE(wait.observe(dropped, t0 + seconds(40)));
         CHECK_FALSE(wait.observe(waiting, t0 + seconds(41)));

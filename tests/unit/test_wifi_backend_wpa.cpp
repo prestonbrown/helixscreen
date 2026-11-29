@@ -24,6 +24,7 @@
 // Subject TU is Linux-only (wifi_backend_wpa_supplicant.h guards __APPLE__ too).
 #if !defined(__APPLE__)
 
+#include "../test_helpers/config_dir_guard.h"
 #include "../test_helpers/wpa_fake_supplicant.h"
 #include "netd_test_server.h" // helix_test::EnvVarGuard
 #include "wifi_backend_wpa_supplicant.h"
@@ -622,6 +623,7 @@ TEST_CASE("wpa status reads the kernel's address when STATUS carries none",
 TEST_CASE("wpa a join with no address starts a DHCP client; a disconnect stops it",
           "[network][wpa][wifi_dhcp]") {
     WpaFakeFixture fx;
+    helix::ConfigDirGuard config_dir("wpa_dhcp_forget");
     fx.fake->set_reply("STATUS", "wpa_state=COMPLETED\nssid=Home\nfreq=2412\n");
     WifiBackendWpaSupplicant backend(kWatchdogMs);
     backend.set_ipv4_lookup_for_test([](const std::string&) { return std::string(); });
@@ -673,6 +675,23 @@ TEST_CASE("wpa a join with no address starts a DHCP client; a disconnect stops i
         CHECK(stopped == std::vector<pid_t>{777});
     }
 
+    SECTION("forgetting the joined network stops it, even by a name STATUS escapes") {
+        fx.fake->set_reply("STATUS", "wpa_state=COMPLETED\nid=1\nssid=Caf\\xc3\\xa9\n");
+        fx.fake->set_reply("LIST_NETWORKS", "network id / ssid / bssid / flags\n"
+                                            "0\tOther\tany\t\n"
+                                            "1\tCaf\\xc3\\xa9\tany\t[CURRENT]\n");
+        SECTION("another saved network leaves it running") {
+            REQUIRE(backend.forget_network("Other").success());
+            std::lock_guard<std::mutex> lock(m);
+            CHECK(stopped.empty());
+        }
+        SECTION("the joined one") {
+            REQUIRE(backend.forget_network("Caf\xc3\xa9").success());
+            std::lock_guard<std::mutex> lock(m);
+            CHECK(stopped == std::vector<pid_t>{777});
+        }
+    }
+
     SECTION("turning Wi-Fi off stops it") {
         REQUIRE(backend.set_radio_enabled(false).success());
         std::lock_guard<std::mutex> lock(m);
@@ -680,6 +699,16 @@ TEST_CASE("wpa a join with no address starts a DHCP client; a disconnect stops i
     }
 
     backend.stop();
+}
+
+TEST_CASE("wpa_ssid_text escapes an SSID the way wpa_supplicant prints it", "[network][wpa]") {
+    using helix::wifi::detail::wpa_ssid_text;
+    CHECK(wpa_ssid_text("Home Net") == "Home Net");
+    CHECK(wpa_ssid_text("Caf\xc3\xa9") == "Caf\\xc3\\xa9");
+    CHECK(wpa_ssid_text("a\"b\\c\td\x1b") == "a\\\"b\\\\c\\td\\e");
+    CHECK(helix::wifi::detail::find_network_id(
+              "network id / ssid / bssid / flags\n3\tCaf\\xc3\\xa9\tany\t\n", "Caf\xc3\xa9") ==
+          "3");
 }
 
 #endif // !__APPLE__
