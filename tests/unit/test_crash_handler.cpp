@@ -1158,6 +1158,45 @@ TEST_CASE_METHOD(CrashTestFixture, "Crash: TelemetryManager enqueues crash event
     tm.shutdown();
 }
 
+// The install directory in a memory map path can name the account HelixScreen
+// runs under; symbolizing needs only the file name.
+TEST_CASE_METHOD(CrashTestFixture,
+                 "Crash: memory map lines reach the crash event with file names, never directories",
+                 "[telemetry][crash][privacy]") {
+    const std::string tm_crash_path = (temp_dir() / "crash.txt").string();
+    std::ofstream(tm_crash_path)
+        << "signal:11\nname:SIGSEGV\nversion:0.9.6\ntimestamp:1707350400\nuptime:3600\n"
+           "map:aaaaaac40000-aaaaac41b000 r-xp 00000000 b3:02 1234 "
+           "/home/someuser/helixscreen/bin/helix-screen\n"
+           "map:ffff9f700000-ffff9f890000 r-xp 00000000 b3:02 77 "
+           "/usr/lib/aarch64-linux-gnu/libc.so.6\n"
+           "map:aaaaac4ec000-aaaaad1ab000 rw-p 018ab000 b3:02 1234 "
+           "/home/someuser/helixscreen/bin/helix-screen\n"
+           "map:fffffe1d8000-fffffe1f9000 rw-p 00000000 00:00 0 [stack]\n";
+    helix::Config::get_instance()->set<bool>("/telemetry_enabled", true);
+    auto& tm = TelemetryManager::instance();
+    tm.shutdown();
+    tm.init(temp_dir().string());
+
+    json crash;
+    for (const auto& event : tm.get_queue_snapshot()) {
+        if (event.value("event", "") == "crash") {
+            crash = event;
+        }
+    }
+    REQUIRE_FALSE(crash.is_null());
+    CHECK(crash.value("memory_map", json::array()) ==
+          json::array({"aaaaaac40000-aaaaac41b000 r-xp 00000000 b3:02 1234 helix-screen",
+                       "ffff9f700000-ffff9f890000 r-xp 00000000 b3:02 77 libc.so.6"}));
+    for (const auto& line : crash.value("memory_map", json::array())) {
+        INFO("map line: " << line);
+        CHECK(line.get<std::string>().find('/') == std::string::npos);
+    }
+
+    fs::remove(tm_crash_path);
+    tm.shutdown();
+}
+
 TEST_CASE_METHOD(CrashTestFixture, "Crash: TelemetryManager ignores absent crash file",
                  "[telemetry][crash]") {
     // Initialize without any crash file
