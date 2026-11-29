@@ -827,14 +827,21 @@ TEST_CASE_METHOD(LVGLTestFixture,
 }
 #endif
 
-#if defined(__linux__) && defined(__GLIBC__) && !defined(__UCLIBC__)
+// Both spellings of each sanitizer guard are required: __SANITIZE_ADDRESS__ and
+// __SANITIZE_THREAD__ are GCC's, clang answers only __has_feature, and the
+// sanitizer jobs build with clang. Under either sanitizer the allocator is
+// replaced and reports no free arena, so this test's setup cannot hold.
+#if defined(__linux__) && defined(__GLIBC__) && !defined(__UCLIBC__) &&                            \
+    !defined(__SANITIZE_ADDRESS__) && !defined(__SANITIZE_THREAD__) &&                             \
+    !(defined(__has_feature) && __has_feature(address_sanitizer)) &&                               \
+    !(defined(__has_feature) && __has_feature(thread_sanitizer))
 TEST_CASE("MemoryMonitor's deep sample trims a stranded heap, then holds the floor",
           "[memory_monitor][heap-trim][2215]") {
-    // The real allocator is the input and the trim's own log line is the
-    // output. The block is allocated whole before every other chunk is freed:
-    // a chunk freed while it is the newest one merges back into the top of the
-    // heap at once, and nothing is stranded. With the halves held, the freed
-    // 64 kB chunks wait in the bins until a trim.
+    // The real allocator is the input and the periodic trim's own log line is
+    // the output. The block is allocated whole before every other chunk is
+    // freed: a chunk freed while it is the newest one merges back into the top
+    // of the heap at once, and nothing is stranded. With the halves held, the
+    // freed 64 kB chunks wait in the bins until a trim.
     constexpr size_t kChunkBytes = 64 * 1024;
     constexpr size_t kChunksPerBlock = 128u * 1024 * 1024 / kChunkBytes;
     std::vector<void*> chunks;
@@ -856,15 +863,21 @@ TEST_CASE("MemoryMonitor's deep sample trims a stranded heap, then holds the flo
             chunks[i] = nullptr;
         }
     };
-    auto settle = [](const std::function<bool()>& done) {
-        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
-        while (!done() && std::chrono::steady_clock::now() < deadline) {
-            std::this_thread::sleep_for(std::chrono::milliseconds(10));
-        }
-        return done();
-    };
 
     LogCapture log(4096);
+    // The monitor's own trace line, one per tick, is its progress. No public
+    // API exposes a tick or drives a sample, so the test waits on these; the
+    // clock only bounds a monitor that never ticks.
+    auto ticks = [&log]() { return log.count_containing("[MemoryMonitor] RSS="); };
+    auto wait_ticks = [&](int at_least) {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(20);
+        while (ticks() < at_least && std::chrono::steady_clock::now() < deadline) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        return ticks() >= at_least;
+    };
+    auto trims = [&log]() { return log.count_containing("[Memory] Heap trim (periodic):"); };
+
     auto& monitor = MemoryMonitor::instance();
     monitor.stop();
     // 50 ms ticks put a deep sample every 300 ms.
@@ -873,15 +886,16 @@ TEST_CASE("MemoryMonitor's deep sample trims a stranded heap, then holds the flo
     // The freed halves wait in the allocator's bins, where the sample reads them.
     const size_t free_after_strand = allocator_free_bytes().value_or(0);
 
-    const bool trimmed = settle([&] { return log.count_containing("[Memory] Heap trim:") >= 1; });
+    // A deep sample runs on every sixth tick, and its trim line is written
+    // before the next tick's trace line: seven tick lines mean one has run.
+    const bool ticked = wait_ticks(7);
+    const int trims_first = trims();
 
     // 64 MB more free clears the level; inside the floor it must not trim.
     strand();
-    const int ticks_before = log.count_containing("[MemoryMonitor] RSS=");
-    const bool sampled =
-        settle([&] { return log.count_containing("[MemoryMonitor] RSS=") >= ticks_before + 13; });
-    const int trims = log.count_containing("[Memory] Heap trim:");
-    const int ticks = log.count_containing("[MemoryMonitor] RSS=");
+    const int ticks_before = ticks();
+    const bool sampled = wait_ticks(ticks_before + 13);
+    const int trims_after = trims();
 
     monitor.stop();
     for (void* chunk : chunks) {
@@ -890,10 +904,11 @@ TEST_CASE("MemoryMonitor's deep sample trims a stranded heap, then holds the flo
 
     REQUIRE(allocated);
     REQUIRE(free_after_strand >= kHeapTrimFreeThresholdBytes);
-    INFO("monitor ticks seen: " << ticks << ", heap trim lines: " << trims);
-    REQUIRE(trimmed);
-    REQUIRE(sampled); // at least two deep samples ran inside the floor
-    CHECK(trims == 1);
+    INFO("monitor ticks seen: " << ticks() << ", periodic trim lines: " << trims_after);
+    REQUIRE(ticked);
+    REQUIRE(trims_first == 1); // the deep sample trimmed
+    REQUIRE(sampled);          // at least two deep samples ran inside the floor
+    CHECK(trims_after == 1);
 }
 #endif
 

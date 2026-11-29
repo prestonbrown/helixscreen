@@ -385,19 +385,38 @@ bool should_trim_heap_periodically(HeapTrimState& state, std::optional<size_t> f
     if (!free_bytes)
         return false;
     if (*free_bytes < kHeapTrimFreeThresholdBytes) {
-        state.free_at_last_trim.reset();
+        state.lowest_free.reset();
         return false;
     }
-    const size_t trim_level = kHeapTrimFreeThresholdBytes + state.free_at_last_trim.value_or(0);
-    if (*free_bytes < trim_level || !heap_trim_due(now_ms, state.last_trim_ms)) {
+    // With no low recorded, reaching the threshold is itself the rise.
+    const size_t rise = state.lowest_free ? *free_bytes - std::min(*state.lowest_free, *free_bytes)
+                                          : kHeapTrimFreeThresholdBytes;
+    if (rise < kHeapTrimFreeThresholdBytes || !heap_trim_due(now_ms, state.last_trim_ms)) {
+        // Refused, not consumed: the low keeps following the free space down.
+        if (state.lowest_free)
+            state.lowest_free = std::min(*state.lowest_free, *free_bytes);
         return false;
     }
     state.last_trim_ms = now_ms;
-    state.free_at_last_trim = *free_bytes;
+    state.lowest_free = *free_bytes;
     return true;
 }
 
-bool release_free_heap() {
+bool heap_read_due(HeapReadGate& gate, size_t rss_kb, uint32_t now_ms) {
+    if (!gate.lowest_rss_kb || rss_kb < *gate.lowest_rss_kb)
+        gate.lowest_rss_kb = rss_kb;
+    const size_t risen = rss_kb - *gate.lowest_rss_kb;
+    const bool backstop =
+        !gate.last_read_ms ||
+        static_cast<uint32_t>(now_ms - *gate.last_read_ms) >= kHeapTrimReadBackstopMs;
+    if (risen < kHeapTrimFreeThresholdBytes / 1024 && !backstop)
+        return false;
+    gate.last_read_ms = now_ms;
+    gate.lowest_rss_kb = rss_kb;
+    return true;
+}
+
+bool release_free_heap(const char* reason) {
 #if HELIX_HAS_MALLOC_TRIM
     int64_t rss_before = 0, rss_after = 0, hwm = 0;
     read_memory_stats(rss_before, hwm);
@@ -406,10 +425,12 @@ bool release_free_heap() {
     const auto took = std::chrono::duration_cast<std::chrono::microseconds>(
         std::chrono::steady_clock::now() - start);
     read_memory_stats(rss_after, hwm);
-    spdlog::debug("[Memory] Heap trim: RSS {} -> {} kB ({} kB returned) in {} us", rss_before,
-                  rss_after, rss_before - rss_after, took.count());
+    spdlog::debug("[Memory] Heap trim{}: RSS {} -> {} kB ({} kB returned) in {} us",
+                  reason ? fmt::format(" ({})", reason) : std::string(), rss_before, rss_after,
+                  rss_before - rss_after, took.count());
     return true;
 #else
+    (void)reason;
     return false;
 #endif
 }

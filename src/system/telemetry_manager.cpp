@@ -26,6 +26,7 @@
 #include "json_utils.h"
 #include "klipper_extruder_naming.h"
 #include "load_cell_manager.h"
+#include "memory_utils.h"
 #include "moonraker_types.h"
 #include "panel_widget_config.h"
 #include "panel_widget_manager.h"
