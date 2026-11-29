@@ -24,7 +24,8 @@ namespace helix::ui {
 /// otherwise.
 ClockLines highfly_clock_lines(const ClockReading& reading);
 
-/// A line of High Fly text and the box it must fit.
+/// A line of High Fly text and the box it must fit: a view for one highfly_text_font() call,
+/// so `text` refers to the caller's string and must not outlive that call.
 struct HighflyTextLine {
     const std::string& text;
     DirtyRect box;
@@ -36,7 +37,8 @@ struct HighflyTextLine {
 const lv_font_t* highfly_text_font(std::initializer_list<HighflyTextLine> lines);
 
 /**
- * @brief High Fly: over a sunlit cloud deck with a thin clock at the cloud line
+ * @brief High Fly: over a sunlit cloud deck with a clock of haloed stroke numerals at the
+ * cloud line
  *
  * helix::ui::HighFlySim draws the sky, clouds and numerals; this class draws the date block
  * and AM/PM with lv_draw_label, so the canvas takes kLvDrawCanvasFormat.

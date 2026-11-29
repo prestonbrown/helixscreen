@@ -84,6 +84,8 @@ void HighFlyScreensaver::draw_clock_text(const std::vector<DirtyRect>& under,
     const ClockLines& lines = lines_.get(clock_reading());
     const HighFlyClockLayout& layout = sim_.clock_layout();
     const Rgb color = print_state_color(clock_reading().mode, TEXT_COLOR);
+    // Keyed on the lines alone: drift moves the line boxes but never resizes them, and a run
+    // keeps one screen size (start() resets the cache), so only new text can change a face.
     if (block_font_ == nullptr ||
         !(lines.first == font_lines_.first && lines.second == font_lines_.second &&
           lines.meridiem == font_lines_.meridiem)) {
