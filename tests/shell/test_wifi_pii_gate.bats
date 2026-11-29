@@ -159,6 +159,13 @@ run_gate() {
     [ "$status" -eq 0 ]
 }
 
+@test "allows an SSID handed to names_in_text to scrub" {
+    run_gate 'void f() {
+    spdlog::error("[HiddenNetworkModal] Joining failed: @@", helix::redact::names_in_text(error, ssid));
+}'
+    [ "$status" -eq 0 ]
+}
+
 @test "allows a redacted MAC" {
     run_gate 'void f() {
     spdlog::debug("[wifi_ui] MAC for @@: @@", iface, helix::redact::mac(mac_address));

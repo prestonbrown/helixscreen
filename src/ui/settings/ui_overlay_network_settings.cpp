@@ -1334,7 +1334,7 @@ void NetworkSettingsOverlay::handle_network_item_clicked(lv_event_t* e) {
                         refresh_transport_status();
                     } else {
                         spdlog::error("[NetworkSettingsOverlay] Failed to connect: {}",
-                                      helix::redact::names_in_text(error));
+                                      helix::redact::names_in_text(error, current_ssid_));
                         // An open network opens no modal, so a toast is the
                         // only surface this branch has. Without it the user
                         // taps a network and nothing whatsoever happens.
@@ -1567,7 +1567,7 @@ void NetworkSettingsOverlay::handle_password_connect_clicked() {
                     }
                 } else {
                     spdlog::error("[NetworkSettingsOverlay] Connection failed: {}",
-                                  helix::redact::names_in_text(error));
+                                  helix::redact::names_in_text(error, ssid));
 
                     // Show what actually went wrong. Only a credential rejection
                     // gets the canned password text - everything else carries a

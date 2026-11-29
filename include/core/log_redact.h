@@ -137,11 +137,12 @@ std::string ip(std::string_view addr);
 std::string ips_in_text(std::string_view text);
 
 /**
- * @brief Apply ssid() to every `ssid=` assignment embedded in free text.
+ * @brief Apply ssid() to every network name embedded in free text.
  *
- * wpa_supplicant and nmcli error text quotes the network name verbatim
- * (`ssid="My Home WiFi"`). Handles the quoted form, which may contain spaces,
- * and the bare form, which ends at whitespace, a comma or a closing bracket.
+ * wpa_supplicant and nmcli error text quotes the network name verbatim, in
+ * three shapes: an `ssid=` assignment (`ssid="My Home WiFi"`, or bare up to
+ * whitespace, a comma or a closing bracket), wpa_supplicant's SET_NETWORK
+ * command (`ssid "My Home WiFi"`), and nmcli's `SSID 'My Home WiFi'`.
  * `bssid=` and `scan_ssid=` are not touched. The rest of the text is returned
  * unchanged, so the error stays readable.
  *
@@ -149,6 +150,14 @@ std::string ips_in_text(std::string_view text);
  * from the WiFi layer.
  */
 std::string names_in_text(std::string_view text);
+
+/**
+ * @brief names_in_text(), and every occurrence of @p known_name too.
+ *
+ * For an error about a network the caller knows the name of: the app's own
+ * error text names it in shapes no backend prints ("Network not found: X").
+ */
+std::string names_in_text(std::string_view text, std::string_view known_name);
 
 /**
  * @brief Free text made safe for anonymous telemetry.
