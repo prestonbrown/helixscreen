@@ -10,6 +10,8 @@
 #include "../test_helpers/print_status_panel_fixture.h"
 #include "../test_helpers/print_status_panel_test_access.h"
 #include "app_globals.h"
+#include "core/observer_factory.h"
+#include "core/subject.h"
 #include "core/update_queue.h"
 #include "display_settings_manager.h"
 #include "printer_state.h"
@@ -63,6 +65,29 @@ TEST_CASE_METHOD(RemoteWebcamPanelFixture,
     const uint32_t before = lv_ll_get_len(&choice->subs_ll);
     panel().deinit_subjects();
     CHECK(lv_ll_get_len(&choice->subs_ll) == before - 1);
+}
+
+// A printer switch deinits the panel's subjects and the UI is rebuilt on the
+// same panel. The rebuilt XML binds to exclude_objects_available by name, and a
+// binding to a subject init_subjects() left reset is refused: the objects
+// button then never follows the print.
+TEST_CASE_METHOD(PrintStatusPanelFixture,
+                 "Print status subjects rebuilt after a switch take bindings again",
+                 "[print_status][printer_switch]") {
+    helix::ui::UpdateQueue::instance().drain();
+    delete_widget_tree();
+    panel().deinit_subjects();
+    panel().init_subjects();
+
+    lv_subject_t* available = lv_xml_get_subject(nullptr, "exclude_objects_available");
+    REQUIRE(available != nullptr);
+    CHECK(helix::subject_is_live(available));
+    int seen = -1;
+    auto guard = helix::ui::observe<int>(
+        available, &seen, [](int* s, int value) { *s = value; }, subject_never_freed());
+    CHECK(static_cast<bool>(guard));
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(seen == 0);
 }
 
 #if HELIX_HAS_CAMERA
