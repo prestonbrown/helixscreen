@@ -2021,7 +2021,11 @@ void AmsBackendHappyHare::apply_heater_config(const nlohmann::json& settings,
             // this key is present whether or not a heater is fitted.
             dryer_info_.max_temp_c = *max_temp;
             spdlog::info("[AMS HappyHare] Heater max temp: {:.1f}°C", *max_temp);
-            if (*max_temp < dryer_info_.min_temp_c) {
+            if (*max_temp <= 0.0) {
+                spdlog::warn("[AMS HappyHare] heater_max_temp {:.1f}°C is not a ceiling; "
+                             "drying is held to {:.0f}°C",
+                             *max_temp, DryerInfo{}.max_temp_c);
+            } else if (*max_temp < dryer_info_.min_temp_c) {
                 spdlog::warn("[AMS HappyHare] heater_max_temp {:.1f}°C is below the {:.0f}°C "
                              "drying floor; any target up to it is accepted",
                              *max_temp, dryer_info_.min_temp_c);
@@ -4049,8 +4053,10 @@ AmsError AmsBackendHappyHare::update_drying(float temp_c, int duration_min, int 
             std::lock_guard<std::mutex> lock(mutex_);
             if (!want_temp) {
                 target = dryer_info_.target_temp_c;
-                // Happy Hare may publish no heater target; the unit's own cycle names it.
-                if (!(target > 0.0f) && unit >= 0 &&
+                // Happy Hare may publish no heater target; the unit's own cycle names it
+                // while that cycle is still running. A finished cycle's entry restarts nothing.
+                const auto left = firmware_dry_seconds_left_locked(unit);
+                if (!(target > 0.0f) && left && *left > 0.0 && unit >= 0 &&
                     static_cast<size_t>(unit) < drying_cycles_.size()) {
                     const auto& cycle = drying_cycles_[static_cast<size_t>(unit)];
                     if (cycle && cycle->temp_c) {

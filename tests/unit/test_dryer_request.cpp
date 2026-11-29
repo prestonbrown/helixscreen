@@ -27,7 +27,7 @@ constexpr DryerLimits kAcePro{35.0f, 55.0f, 720};
 constexpr DryerLimits kWeekUnit{45.0f, 60.0f, 10080};
 /// No temperature bounds stated.
 constexpr DryerLimits kUnbounded{0.0f, 0.0f, 10080};
-/// A floor and no stated ceiling.
+/// A floor and no stated ceiling: judged against DryerInfo's default 70 C.
 constexpr DryerLimits kFloorOnly{45.0f, 0.0f, 720};
 
 struct Row {
@@ -76,15 +76,21 @@ TEST_CASE("classify_dryer_request: limits x requests", "[dryer_request]") {
          kNaN,
          0,
          {R::Temperature, kNaN, 0}},
-        // A bound of 0 is unset and judges nothing on its side; a target must still be a
-        // finite temperature above 0.
-        {"unbounded takes a hot target", kUnbounded, 95.0f, 60, {R::None, 95.0f, 60}},
+        // A floor of 0 is unset; a missing ceiling is DryerInfo's default 70 C. A target
+        // must still be a finite temperature above 0.
+        {"unbounded takes the default ceiling", kUnbounded, 70.0f, 60, {R::None, 70.0f, 60}},
+        {"unbounded refuses past the default ceiling",
+         kUnbounded,
+         70.1f,
+         60,
+         {R::Temperature, 70.1f, 60}},
         {"unbounded takes a low target", kUnbounded, 5.0f, 60, {R::None, 5.0f, 60}},
         {"unbounded refuses zero", kUnbounded, 0.0f, 60, {R::Temperature, 0.0f, 60}},
         {"unbounded refuses a negative target", kUnbounded, -5.0f, 60, {R::Temperature, -5.0f, 60}},
         {"unbounded refuses NaN", kUnbounded, kNaN, 60, {R::Temperature, kNaN, 60}},
         {"unbounded refuses +inf", kUnbounded, kInf, 60, {R::Temperature, kInf, 60}},
-        {"no ceiling takes a hot target", kFloorOnly, 95.0f, 60, {R::None, 95.0f, 60}},
+        {"no ceiling takes the default ceiling", kFloorOnly, 70.0f, 60, {R::None, 70.0f, 60}},
+        {"no ceiling refuses past the default", kFloorOnly, 95.0f, 60, {R::Temperature, 95.0f, 60}},
         {"no ceiling keeps the floor", kFloorOnly, 44.0f, 60, {R::Temperature, 44.0f, 60}},
     };
     std::vector<std::string> mismatches;

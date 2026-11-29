@@ -35,6 +35,13 @@ struct DryerLimits {
     [[nodiscard]] static DryerLimits of(const DryerInfo& dryer) {
         return {dryer.min_temp_c, dryer.max_temp_c, dryer.max_duration_min};
     }
+
+    /// The ceiling a request is judged against: max_temp_c, or DryerInfo's default
+    /// ceiling when the unit states none (0 or below). An unknown ceiling never means
+    /// an unbounded heater.
+    [[nodiscard]] float ceiling_c() const {
+        return max_temp_c > 0.0f ? max_temp_c : DryerInfo{}.max_temp_c;
+    }
 };
 
 /// The classification of one request. On acceptance @p temp_c and @p duration_min are
@@ -55,8 +62,8 @@ struct DryerRequestVerdict {
 };
 
 /// Whether @p temp_c is a target @p limits allow: a finite temperature above 0, at or
-/// above min_temp_c and at or below max_temp_c. A bound of 0 or below is unset and
-/// judges nothing on its side, as DryerInfo::clamp_temp() reads it.
+/// above min_temp_c and at or below ceiling_c(). A floor of 0 or below is unset and
+/// judges nothing; a missing ceiling falls back to the default one.
 [[nodiscard]] bool dryer_temp_in_range(const DryerLimits& limits, float temp_c);
 
 /**

@@ -177,22 +177,25 @@ TEST_CASE_METHOD(HelixTestFixture, "OpenAMS start_drying refuses outside the uni
     CHECK(hot.suggestion == "Set temperature between 45°C and 80°C");
 }
 
-TEST_CASE_METHOD(HelixTestFixture, "OpenAMS judges no side of the range it leaves unset",
+TEST_CASE_METHOD(HelixTestFixture, "OpenAMS with no stated ceiling is held to the default one",
                  "[dryer_request][openams]") {
-    // A stated bound of 0 is unset, as DryerInfo::clamp_temp reads it: only the
-    // stated floor and a real (finite, positive) target are required.
+    // An unknown ceiling is never an unbounded heater: DryerInfo's default 70 C stands in.
     nlohmann::json ht = openams_json::dryer_device(true);
     ht["capabilities"]["dryer_target_max_c"] = 0.0;
     OpenAmsHarness backend;
     backend.feed(openams_json::dryer_manager(-1, ht));
     check_requests(backend, backend.commands, 0,
                    {
-                       {95.0f, 60, "OAMS_DRYER_START OAMS=1 TARGET=95 DURATION=3600"},
+                       {70.0f, 60, "OAMS_DRYER_START OAMS=1 TARGET=70 DURATION=3600"},
                        {45.0f, 60, "OAMS_DRYER_START OAMS=1 TARGET=45 DURATION=3600"},
+                       {71.0f, 60, ""},
+                       {120.0f, 60, ""},
                        {44.0f, 60, ""},
                        {kInf, 60, ""},
                        {kNaN, 60, ""},
                    });
+    CHECK(backend.start_drying(120.0f, 60, -1, 0).suggestion ==
+          "Set temperature between 45°C and 70°C");
 }
 
 TEST_CASE("Happy Hare refuses a dryer request outside the heater's range",
@@ -230,14 +233,31 @@ TEST_CASE("Happy Hare refuses a dryer request outside the heater's range",
         CHECK_FALSE(helper.update_drying(-1.0f, 721, -1, 0).success());
         CHECK(helper.captured_gcodes.empty());
     }
-    SECTION("a retime with no published target keeps the unit's cycle target") {
-        helper.test_parse_mmu_state(
-            {{"drying", nlohmann::json::array({{{"temp", 50.0}, {"time", 60}}})}});
+    SECTION("a retime with no published target keeps a running cycle's target") {
+        // Started at reactor 1000 s for 60 min; this frame is a minute in.
+        helper.feed_mmu_status_at({{"drying",
+                                    {{{"temp", 50},
+                                      {"time", 60},
+                                      {"start_time", 1000.0},
+                                      {"end_time", 1000.0 + 60 * 60}}}}},
+                                  1060.0);
         REQUIRE(HappyHareTestAccess::dryer_info(helper).target_temp_c == 0.0f);
         helper.clear_captured_gcodes();
         CHECK(helper.update_drying(-1.0f, 90, -1, 0).success());
         CHECK(helper.captured_gcodes ==
               std::vector<std::string>{"MMU_HEATER STOP=1", "MMU_HEATER DRY=1 TEMP=50 TIMER=90"});
+    }
+    SECTION("a retime after the cycle ended restarts nothing") {
+        // The entry stays after its end: ended at reactor 1060 s, this frame is at 1200 s.
+        helper.feed_mmu_status_at(
+            {{"drying",
+              {{{"temp", 50}, {"time", 1}, {"start_time", 1000.0}, {"end_time", 1060.0}}}}},
+            1200.0);
+        REQUIRE(HappyHareTestAccess::dryer_info(helper).target_temp_c == 0.0f);
+        helper.clear_captured_gcodes();
+        const AmsError err = helper.update_drying(-1.0f, 90, -1, 0);
+        CHECK(err.user_msg == "Dryer is not running");
+        CHECK(helper.captured_gcodes.empty());
     }
     SECTION("a retime with no target at all says the dryer is not running") {
         REQUIRE(HappyHareTestAccess::dryer_info(helper).target_temp_c == 0.0f);
@@ -245,6 +265,15 @@ TEST_CASE("Happy Hare refuses a dryer request outside the heater's range",
         const AmsError err = helper.update_drying(-1.0f, 90, -1, 0);
         CHECK(err.user_msg == "Dryer is not running");
         CHECK(helper.captured_gcodes.empty());
+    }
+    SECTION("a heater_max_temp of 0 is held to the default ceiling") {
+        HappyHareTestAccess::dryer_info(helper).max_temp_c = 0.0f;
+        check_requests(helper, helper.captured_gcodes, 0,
+                       {
+                           {70.0f, 60, "MMU_HEATER DRY=1 TEMP=70 TIMER=60"},
+                           {71.0f, 60, ""},
+                           {34.0f, 60, ""},
+                       });
     }
     SECTION("a ceiling below the default floor leaves every target up to it open") {
         HappyHareTestAccess::dryer_info(helper).max_temp_c = 30.0f;

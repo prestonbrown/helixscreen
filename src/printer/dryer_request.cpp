@@ -21,7 +21,7 @@ bool dryer_temp_in_range(const DryerLimits& limits, float temp_c) {
     if (limits.min_temp_c > 0.0f && temp_c < limits.min_temp_c) {
         return false;
     }
-    return !(limits.max_temp_c > 0.0f && temp_c > limits.max_temp_c);
+    return temp_c <= limits.ceiling_c();
 }
 
 DryerRequestVerdict classify_dryer_request(const DryerLimits& limits, float temp_c,
@@ -44,7 +44,7 @@ AmsError dryer_refusal_error(const DryerRequestVerdict& verdict, const DryerLimi
             lv_tr("Invalid temperature"),
             fmt::format(lv_tr("Set temperature between {} and {}"),
                         units::format_display_temp(static_cast<int>(limits.min_temp_c)),
-                        units::format_display_temp(static_cast<int>(limits.max_temp_c))));
+                        units::format_display_temp(static_cast<int>(limits.ceiling_c()))));
     case DryerRefusal::Duration:
         return AmsError(
             AmsResult::COMMAND_FAILED,
