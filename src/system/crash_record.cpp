@@ -3,6 +3,7 @@
 
 #include "system/crash_record.h"
 
+#include "core/file_io.h"
 #include "core/text_io.h"
 #include "platform_capabilities.h"
 
