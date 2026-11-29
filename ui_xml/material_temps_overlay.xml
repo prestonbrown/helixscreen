@@ -16,6 +16,11 @@
          column at least 30% wide cannot share a row with three siblings, so the
          row_wrap container breaks after the third and five columns take two rows. -->
     <style name="temp_col_micro" min_width="30%"/>
+    <!-- The gap under the name and its hint, in styles only so micro portrait can
+         tighten it: there the hint wraps to a second line and the form has no
+         height to spare. -->
+    <style name="name_row" pad_bottom="#space_lg"/>
+    <style name="name_row_tight" pad_bottom="0"/>
     <!-- The macro section's arrangement lives in styles only: an inline
          attribute would outrank the portrait style bound over it. -->
     <style name="macro_section" layout="flex" flex_flow="row"/>
@@ -72,10 +77,14 @@
         <!-- Material name + defaults hint row -->
         <!-- The hint wraps under the name where the two cannot share a line. -->
         <lv_obj width="100%"
-                flex_flow="row_wrap" style_pad_all="0" style_pad_bottom="#space_lg" scrollable="false"
+                flex_flow="row_wrap" style_pad_top="0" style_pad_left="0" style_pad_right="0" scrollable="false"
                 style_flex_main_place="space_between" style_flex_cross_place="center" style_pad_row="#space_xxs">
+          <style name="name_row"/>
+          <bind_style_if_eq name="name_row_tight" subject="material_temps_cols_wrap" ref_value="1"/>
           <text_heading name="edit_material_name" bind_text="material_edit_name"/>
-          <text_small name="edit_defaults_hint" bind_text="material_edit_defaults" style_text_color="#text_muted"/>
+          <text_small name="edit_defaults_hint"
+                      bind_text="material_edit_defaults" style_text_color="#text_muted" long_mode="wrap"
+                      style_max_width="100%" wrap_at_spaces="true"/>
         </lv_obj>
         <!-- Nozzle Min / Nozzle Max / Bed Temp / Chamber Temp / Max Flow (one row).
              Micro drops the units from the captions so five fit across.
