@@ -400,7 +400,7 @@ TEST_APP_OBJS := $(sort $(TEST_APP_OBJS) $(OBJ_DIR)/system/pcm_pipe_sound_backen
 clean-tests:
 	$(ECHO) "$(YELLOW)Cleaning test artifacts...$(RESET)"
 	$(Q)rm -rf $(OBJ_DIR)/tests
-	$(Q)rm -f $(TEST_BIN) $(TEST_ASAN_BIN) $(TEST_TSAN_BIN)
+	$(Q)rm -f $(TEST_BIN) $(TEST_ASAN_BIN) $(TEST_TSAN_BIN) $(BIN_DIR)/.helix-tests*.link.*
 	$(ECHO) "$(GREEN)✓ Test artifacts cleaned$(RESET)"
 
 # Build tests — delegates to $(TEST_BIN) which handles -j detection via Phase 1
@@ -410,7 +410,10 @@ ifndef SKIP_COMPILE_COMMANDS
 endif
 
 # Delete object files whose test source no longer exists, and drop the binary so
-# it relinks without them.
+# it relinks without them. The binary goes, rather than being dated back, so a
+# link that then fails leaves nothing that still runs the deleted tests. It is
+# an order-only prerequisite of the link (Phase 1 below), so it runs before make
+# decides whether to relink and never deletes a binary this make just linked.
 #
 # Deleting a test .cpp does NOT make $(TEST_BIN) out of date — the removed file
 # is simply absent from the prerequisite list, nothing the binary depends on got
@@ -975,7 +978,7 @@ test-smoke: test-build
 # exec'ing with neither would leave Phase 2 at -j1, building hundreds of files
 # serially.
 ifndef _PARALLEL_GUARD
-$(TEST_BIN): FORCE
+$(TEST_BIN): FORCE | prune-orphan-test-objs
 	@# Phase 1 has no object prerequisites, so this is the last point at which
 	@# a toolchain swap can still be caught before test objects compile.
 	$(check-toolchain-change)
@@ -1032,7 +1035,7 @@ $(TEST_BIN): $(TEST_LINK_INPUTS)
 	printf 'const char helix_build_tree_stamp[] = "%s";\nconst char helix_build_tree_stamp_paths[] = "%s";\n' \
 		"$${stamp:-unknown}" "$(TEST_STAMP_BASE).stamp-paths" > $(TEST_STAMP_BASE).tree-stamp.c && \
 	$(CC) $(CFLAGS) -c $(TEST_STAMP_BASE).tree-stamp.c -o $(TEST_STAMP_BASE).tree-stamp.o
-	$(Q)$(CXX) $(CXXFLAGS) @$(OBJ_DIR)/$(notdir $@).objs -o $@ $(LDFLAGS) || { \
+	$(Q)$(call atomic-link,$(CXX) $(CXXFLAGS) @$(OBJ_DIR)/$(notdir $@).objs,$(LDFLAGS)) || { \
 		echo "$(RED)$(BOLD)✗ Test linking failed!$(RESET)"; \
 		exit 1; \
 	}
