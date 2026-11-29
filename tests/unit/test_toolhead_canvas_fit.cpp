@@ -17,7 +17,9 @@
 #include "src/ui/filament/ui_filament_path_internal.h"
 #include "src/ui/filament/ui_filament_path_plan.h"
 #include "src/ui/filament/ui_system_path_plan.h"
+#include "test_helpers/sample_checks.h"
 
+#include <iterator>
 #include <string>
 
 #include "../catch_amalgamated.hpp"
@@ -84,6 +86,7 @@ lv_obj_t* make_canvas(lv_obj_t* parent, int topology, int32_t w, int32_t h) {
 } // namespace
 
 TEST_CASE("Overview layout keeps every head inside its canvas", "[toolhead_fit][system_path]") {
+    helix::test::SampleChecks samples;
     helix::ui::syspath::SystemPathData d;
     for (int s = static_cast<int>(ToolheadStyle::DEFAULT); s <= kLastStyle; ++s) {
         d.toolhead_style = static_cast<ToolheadStyle>(s);
@@ -100,17 +103,21 @@ TEST_CASE("Overview layout keeps every head inside its canvas", "[toolhead_fit][
                         d.toolhead_style,
                         cx + helix::ui::toolhead_inlet(d.toolhead_style, L.tools_y, scale).dx,
                         L.tools_y, scale);
-                    INFO("style " << s << " head scale " << bp.scale << " tools " << tools << " "
-                                  << describe(g, area));
-                    CHECK(lies_inside(g, area));
+                    SAMPLE_CHECK(samples, lies_inside(g, area),
+                                 "style " + std::to_string(s) + " head scale " +
+                                     std::to_string(bp.scale) + " tools " + std::to_string(tools) +
+                                     " " + describe(g, area));
                 }
             }
         }
     }
+    samples.done((kLastStyle - static_cast<int>(ToolheadStyle::DEFAULT) + 1) *
+                 std::size(kBreakpoints) * std::size(kHeights) * 2);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "Hub path canvas keeps every head inside its canvas",
                  "[toolhead_fit][filament-path]") {
+    helix::test::SampleChecks samples;
     for (int s = static_cast<int>(ToolheadStyle::DEFAULT); s <= kLastStyle; ++s) {
         ScopedStyle style(static_cast<ToolheadStyle>(s));
         for (int topology : {0, 1}) {
@@ -124,18 +131,22 @@ TEST_CASE_METHOD(LVGLTestFixture, "Hub path canvas keeps every head inside its c
                                             g.y_off + g.height - 1};
                     const LinearHubFrame f = compute_linear_hub_frame(*data, g);
                     const GlyphBounds b = toolhead_glyph_bounds(f.head_x, f.nozzle_y, f.tool_scale);
-                    INFO("style " << s << " topology " << topology << " head scale " << bp.scale
-                                  << " " << describe(b, area));
-                    CHECK(lies_inside(b, area));
+                    SAMPLE_CHECK(samples, lies_inside(b, area),
+                                 "style " + std::to_string(s) + " topology " +
+                                     std::to_string(topology) + " head scale " +
+                                     std::to_string(bp.scale) + " " + describe(b, area));
                     lv_obj_delete(obj);
                 }
             }
         }
     }
+    samples.done((kLastStyle - static_cast<int>(ToolheadStyle::DEFAULT) + 1) * 2 *
+                 std::size(kBreakpoints) * std::size(kHeights));
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "Per-lane path canvas keeps every head's rows inside its canvas",
                  "[toolhead_fit][filament-path]") {
+    helix::test::SampleChecks samples;
     for (int s = static_cast<int>(ToolheadStyle::DEFAULT); s <= kLastStyle; ++s) {
         ScopedStyle style(static_cast<ToolheadStyle>(s));
         for (int topology : {2, 3}) {
@@ -152,12 +163,15 @@ TEST_CASE_METHOD(LVGLTestFixture, "Per-lane path canvas keeps every head's rows 
                     const int32_t scale = topology == 2 ? parallel_rows(*data, g).tool_scale
                                                         : compute_mixed_frame(*data, g).tool_scale;
                     const GlyphBounds b = toolhead_glyph_bounds(0, y, scale);
-                    INFO("style " << s << " topology " << topology << " head scale " << bp.scale
-                                  << " " << describe(b, area));
-                    CHECK(rows_inside(b, area));
+                    SAMPLE_CHECK(samples, rows_inside(b, area),
+                                 "style " + std::to_string(s) + " topology " +
+                                     std::to_string(topology) + " head scale " +
+                                     std::to_string(bp.scale) + " " + describe(b, area));
                     lv_obj_delete(obj);
                 }
             }
         }
     }
+    samples.done((kLastStyle - static_cast<int>(ToolheadStyle::DEFAULT) + 1) * 2 *
+                 std::size(kBreakpoints) * std::size(kHeights));
 }
