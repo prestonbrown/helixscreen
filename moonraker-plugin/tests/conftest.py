@@ -14,8 +14,13 @@ import sys
 import threading
 import time
 import traceback
+from pathlib import Path
 
 import pytest
+
+sys.path.insert(0, str(Path(__file__).parent.parent))
+
+import helix_gcode_reader as reader  # noqa: E402
 
 TIMEOUT_ENV = "HELIX_PLUGIN_TEST_TIMEOUT_S"
 DEFAULT_TIMEOUT_S = 300.0
@@ -56,3 +61,32 @@ def pytest_runtest_protocol(item: pytest.Item, nextitem: object):
         yield
     finally:
         timer.cancel()
+
+
+_FULL_PRIORITY_BOOTSTRAP = (
+    "import os, runpy, sys; os.nice = lambda increment: 0; sys.argv = sys.argv[1:]; "
+    "sys.path[0] = os.path.dirname(sys.argv[0]); "
+    "runpy.run_path(sys.argv[0], run_name='__main__')")
+
+
+@pytest.fixture(autouse=True)
+def full_priority_background_work(monkeypatch):
+    """Background work runs at the suite's own priority here.
+
+    On a printer the plugin's background threads are niced and its worker
+    processes run at nice 19 under `ionice -c 3`, so Klipper keeps the CPU and
+    the disk. On a build host that priority queues every fsync the suite makes
+    behind the build's own writes (BFQ serves the idle class only when nothing
+    else waits), and a test that takes a second alone runs for minutes. The
+    tests of lower_thread_priority import it by name, so they still exercise
+    the real one.
+    """
+    def script_args(script, args):
+        # The worker nices itself first thing (worker_nice); the bootstrap
+        # makes that a no-op in the child and then runs the script as __main__.
+        return [sys.executable or "python3", "-c", _FULL_PRIORITY_BOOTSTRAP,
+                os.path.abspath(script)] + list(args)
+
+    monkeypatch.setattr(reader, "lower_thread_priority",
+                        lambda increment=reader.BACKGROUND_NICE: True)
+    monkeypatch.setattr(reader, "worker_argv", script_args)
