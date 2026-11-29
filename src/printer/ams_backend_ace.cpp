@@ -800,7 +800,8 @@ std::string AmsBackendAce::set_slot_gcode(int slot_index, const SlotInfo& info) 
     temps.material = info.material;
     helix::ams::populate_temps_from_slot_info(temps, info);
     const int nozzle = helix::ams::resolved_temps(temps).nozzle_temp;
-    if (info.material.empty() || nozzle <= 0 || nozzle > 300) {
+    if (info.material.empty() || nozzle <= 0 || nozzle > 300 ||
+        !IMoonrakerAPI::is_safe_material_param(info.material)) {
         return {};
     }
     const uint32_t rgb =
@@ -845,6 +846,13 @@ AmsError AmsBackendAce::apply_user_edit(int slot_index, const SlotInfo& info) {
     // its inventory, so the edit goes there and the lane waits for the hub to
     // restate it. Other drivers hold no write: the lane record is the edit.
     if (hub_stores_edits) {
+        // ACE_SET_SLOT cannot go without its MATERIAL, so a name Klipper would
+        // cut short refuses the whole write and nothing is sent.
+        if (!info.material.empty() && !IMoonrakerAPI::is_safe_material_param(info.material)) {
+            spdlog::warn("[ACE] Skipping ACE_SET_SLOT - unsafe characters in material: {}",
+                         info.material);
+            return AmsErrorHelper::material_not_sendable(info.material, /*rest_saved=*/false);
+        }
         const std::string gcode = set_slot_gcode(slot_index, info);
         if (gcode.empty()) {
             return AmsError(AmsResult::WRONG_STATE,

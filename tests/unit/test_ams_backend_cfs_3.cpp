@@ -241,6 +241,43 @@ TEST_CASE("CFS Fork: an edit naming no colour keeps the colour the box holds",
     CHECK(b.captured[0].find("808080") == std::string::npos);
 }
 
+TEST_CASE("CFS Fork: a material Klipper would cut short sends no slot write",
+          "[ams][cfs][fork][firmware_writeback][gcode_param]") {
+    helix::test::RegisteredWired<CfsRemapHelper> reg;
+    auto& b = *reg;
+    b.fire_status(make_cfs_notification(make_flat_box("PLA", "Polymaker", "PolyLite", "#1A1A1A")));
+
+    SlotInfo edit = b.get_slot_info(0);
+    edit.material = "PLA #2";
+    edit.color_rgb = 0x00FF00;
+    const auto err = b.commit_user_edit(0, b.get_slot_info(0), edit);
+
+    CHECK(err.result == AmsResult::COMMAND_FAILED);
+    CHECK_FALSE(err.partially_applied);
+    CHECK(b.captured.empty());
+    CHECK_FALSE(helix::ams::lane_sources(b.lane_id(0)).pending.has_value());
+    CHECK(b.get_slot_info(0).material == "PLA");
+    CHECK(b.get_slot_info(0).color_rgb == 0x1A1A1Au);
+}
+
+TEST_CASE("CFS Fork: a brand Klipper would cut short goes out empty and stays on the lane",
+          "[ams][cfs][fork][firmware_writeback][gcode_param]") {
+    helix::test::RegisteredWired<CfsRemapHelper> reg;
+    auto& b = *reg;
+    b.fire_status(make_cfs_notification(make_flat_box("PLA", "None", "None", "#1A1A1A")));
+
+    SlotInfo edit = b.get_slot_info(0);
+    edit.brand = "Red #1";
+    edit.spool_name = "Ocean Blue";
+    REQUIRE(b.commit_user_edit(0, b.get_slot_info(0), edit).success());
+    REQUIRE(b.captured.size() == 1);
+    CHECK(b.captured[0] == "_BOX_SLOT_SET SLOT=0 MATERIAL=\"PLA\" COLOR=\"#1A1A1A\" BRAND=\"\" "
+                           "NAME=\"Ocean Blue\" SPOOLMAN_ID=-1");
+    const auto record = CfsTestAccess::get_override(b, 0);
+    REQUIRE(record.has_value());
+    CHECK(record->brand == "Red #1");
+}
+
 TEST_CASE("CFS a material the box has no code for shows from the lane record",
           "[ams][cfs][filament_slot_override][firmware_writeback]") {
     helix::test::RegisteredWired<CfsRemapHelper> reg;

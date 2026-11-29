@@ -581,6 +581,26 @@ class AmsErrorHelper {
     }
 
     /**
+     * @brief A material name IMoonrakerAPI::is_safe_material_param() refuses
+     * @param material The refused name, for the log
+     * @param rest_saved The edit's other writes went out without it, so the
+     *        error is a partial success that says so. A backend whose command
+     *        cannot go without a material sends nothing and passes false.
+     * @return AmsError configured for UI display
+     */
+    static AmsError material_not_sendable(const std::string& material, bool rest_saved) {
+        AmsError err(AmsResult::COMMAND_FAILED,
+                     "Material '" + material +
+                         "' contains characters that cannot be sent as a G-code parameter",
+                     lv_tr("Couldn't save the material name"),
+                     rest_saved ? lv_tr("Everything else was saved. Rename the material using "
+                                        "letters, digits, spaces, and + - _ . ( ) /")
+                                : std::string{});
+        err.partially_applied = rest_saved;
+        return err;
+    }
+
+    /**
      * @brief Create a result that tells the resume dispatcher to surface a
      * restart-from-beginning modal instead of firing RESUME.
      *

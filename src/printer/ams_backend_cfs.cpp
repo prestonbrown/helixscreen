@@ -16,6 +16,7 @@
 #include "filament_slot_override.h"
 #include "filament_slot_override_store.h"
 #include "gcode_response_lines.h"
+#include "i_moonraker_api.h"
 #include "json_utils.h"
 #include "klipper_error_table.h"
 #include "lane_apply.h"
@@ -2505,6 +2506,11 @@ AmsError AmsBackendCfs::push_slot_identity_to_firmware(
         // the box reports back as the product (file_box_readings), so a catalog
         // pick writes the product's name; without one, the spool's own name.
         const std::string& name = info.product_name.empty() ? info.spool_name : info.product_name;
+        // A material Klipper would cut short cannot be left out, since the
+        // command requires one, so the whole write is refused.
+        if (!info.material.empty() && !IMoonrakerAPI::is_safe_material_param(info.material)) {
+            return AmsErrorHelper::material_not_sendable(info.material, /*rest_saved=*/false);
+        }
         const std::string gcode = info.material.empty()
                                       ? "_BOX_SLOT_CLEAR SLOT=" + std::to_string(firmware_slot)
                                       : slot_set_gcode(firmware_slot, info.material, color_rgb,
@@ -3118,14 +3124,29 @@ std::string AmsBackendCfs::slot_set_gcode(int global_slot_index, const std::stri
                       global_slot_index);
         return "";
     }
+    if (!IMoonrakerAPI::is_safe_material_param(material)) {
+        spdlog::warn("[AMS CFS] slot_set: unsafe characters in material '{}' - skipping write",
+                     material);
+        return "";
+    }
+    // A brand or name the line cannot carry goes out empty; the lane record
+    // keeps the user's text.
+    const auto text = [](const std::string& value, const char* field) {
+        if (value.empty() || IMoonrakerAPI::is_safe_text_param(value)) {
+            return value;
+        }
+        spdlog::warn("[AMS CFS] slot_set: sending {} empty - unsafe characters in: {}", field,
+                     value);
+        return std::string{};
+    };
     std::string upper = helix::text_io::to_upper(material);
     char color[10];
     std::snprintf(color, sizeof(color), "#%06X", color_rgb & 0xFFFFFFu);
     return "_BOX_SLOT_SET SLOT=" + std::to_string(global_slot_index) +
            " MATERIAL=" + helix::text_io::quote_gcode_param(upper) +
            " COLOR=" + helix::text_io::quote_gcode_param(color) +
-           " BRAND=" + helix::text_io::quote_gcode_param(brand) +
-           " NAME=" + helix::text_io::quote_gcode_param(name) +
+           " BRAND=" + helix::text_io::quote_gcode_param(text(brand, "BRAND")) +
+           " NAME=" + helix::text_io::quote_gcode_param(text(name, "NAME")) +
            " SPOOLMAN_ID=" + std::to_string(spoolman_id > 0 ? spoolman_id : -1);
 }
 

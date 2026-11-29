@@ -616,10 +616,23 @@ TEST_CASE("CFS Fork dialect: slot metadata write", "[ams][cfs][flat][fork]") {
                 "SPOOLMAN_ID=-1");
     }
 
-    SECTION("escapes quoted profile fields") {
-        REQUIRE(AmsBackendCfs::slot_set_gcode(0, "petg", 0xFFFFFF, "A\\B", "Bob \"Blue\"", 7) ==
-                "_BOX_SLOT_SET SLOT=0 MATERIAL=\"PETG\" COLOR=\"#FFFFFF\" BRAND=\"A\\\\B\" "
-                "NAME=\"Bob \\\"Blue\\\"\" SPOOLMAN_ID=7");
+    SECTION("a brand or name Klipper would cut short or unquote goes out empty") {
+        for (const char* text : {"Red #1", "PLA;M112", "x*y", "A\\B", "Bob \"Blue\"", "a\nb"}) {
+            INFO(text);
+            CHECK(AmsBackendCfs::slot_set_gcode(0, "petg", 0xFFFFFF, text, "Ocean Blue", 7) ==
+                  "_BOX_SLOT_SET SLOT=0 MATERIAL=\"PETG\" COLOR=\"#FFFFFF\" BRAND=\"\" "
+                  "NAME=\"Ocean Blue\" SPOOLMAN_ID=7");
+            CHECK(AmsBackendCfs::slot_set_gcode(0, "petg", 0xFFFFFF, "eSUN", text, 7) ==
+                  "_BOX_SLOT_SET SLOT=0 MATERIAL=\"PETG\" COLOR=\"#FFFFFF\" BRAND=\"eSUN\" "
+                  "NAME=\"\" SPOOLMAN_ID=7");
+        }
+    }
+
+    SECTION("no command for a material Klipper would cut short") {
+        for (const char* material : {"PLA #2", "PLA;M112", "PLA*3", "say \"hi\""}) {
+            INFO(material);
+            CHECK(AmsBackendCfs::slot_set_gcode(0, material, 0xFFFFFF, "", "", 0).empty());
+        }
     }
 
     SECTION("quotes free-text material names") {

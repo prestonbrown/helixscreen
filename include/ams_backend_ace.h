@@ -301,7 +301,8 @@ class AmsBackendAce : public AmsSubscriptionBackend, public helix::IDryer {
     /// The ACE_SET_SLOT command writing @p info to @p slot_index's ACEPRO
     /// inventory entry (EMPTY=1 for an edit naming no material and no colour),
     /// or "" when the edit lacks the material or nozzle temperature the
-    /// command requires. Takes mutex_ (slot_command()); call without it.
+    /// command requires, or names a material IMoonrakerAPI::is_safe_material_param()
+    /// refuses. Takes mutex_ (slot_command()); call without it.
     [[nodiscard]] std::string set_slot_gcode(int slot_index, const SlotInfo& info) const;
 
     /// Lay the hub's temperatures (temp_min / temp_max, or the ACEPRO
