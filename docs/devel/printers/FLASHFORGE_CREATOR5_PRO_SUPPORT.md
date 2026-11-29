@@ -288,9 +288,11 @@ capability rather than by naming the machine.
 
 | Macro | What it does on the printer | HelixScreen entry | Provider row |
 |-------|-----------------------------|-------------------|--------------|
-| `CALIBRATE_EXTRUDERS` | Opens an action:prompt ("Please remove the build plate first!"); OK runs `_T_CALIBRATE_EXTRUDERS`, measuring all four heads | Tool Offsets (Advanced row, Controls tile) sends it without opening the panel | the procedure table in `src/printer/tool_offset_calibration.cpp`; see [`FILAMENT_BACKEND_TOOLCHANGER.md`](../FILAMENT_BACKEND_TOOLCHANGER.md#which-procedure-the-entry-runs) |
+| `CALIBRATE_EXTRUDERS` | Opens an action:prompt ("Please remove the build plate first!"); OK runs `_T_CALIBRATE_EXTRUDERS` with the same `T0`..`T3=0\|1` flags, measuring the heads flagged 1 (all by default) | Tool Offsets (Advanced row, Controls tile) asks which heads, then sends it with their flags, without opening the panel | the procedure table in `src/printer/tool_offset_calibration.cpp`; see [`FILAMENT_BACKEND_TOOLCHANGER.md`](../FILAMENT_BACKEND_TOOLCHANGER.md#which-procedure-the-entry-runs) |
 | `CALIBRATE_VFA T=<n>` | Mounts head n, zeroes the gcode offset, moves to X130 Y130, runs `STEPPER_RESONANCE_FACTORY_CALIBRATE`, parks the head, then `SAVE_CONFIG` | Advanced ▸ Vertical Artifact Compensation, with a tool picker | the procedure table in `src/printer/stepper_resonance_calibration.cpp` |
 | `AIR_CIRCULATION_INTERNAL` / `_EXTERNAL` / `_STOP` | Recirculate (heat 0.9, loop 0.3), exhaust (chamber 0.5, cool 0.7), all four chamber fans off | **Chamber air** row on the fan overlay | `kProviders` in `src/printer/chamber_air_modes.cpp`; see [`CHAMBER_HEATER.md`](../CHAMBER_HEATER.md#chamber-air-modes) |
+
+An older Z-Mod whose `CALIBRATE_EXTRUDERS` does not forward `{rawparams}` to `_T_CALIBRATE_EXTRUDERS` measures every head whatever the picker chose; the run's `[CALIB] T<n>` lines show which heads it measured, and no head reads `Skipped`.
 
 **Stepper resonance calibration** (`include/stepper_resonance_calibration.h`,
 `helix::stepper_resonance_cal`) does not depend on Z-Mod. `Procedure resolve(hw)` returns

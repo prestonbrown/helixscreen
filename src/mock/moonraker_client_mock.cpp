@@ -1124,21 +1124,48 @@ MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_zmod(const std::stri
         dispatch_status_update({{"zmod_color", {{"active_tool_id", -1}}}});
         return 0;
     }
+    // T0..T3 each default to 1; a head flagged 0 is left out of the run.
+    auto head_flag = [&param](int head) {
+        const std::string key =
+            "T" + std::to_string(head); // DISPLAY_NUMBERING_OK: gcode parameter name
+        const std::string value = param(key.c_str());
+        return value.empty() ? 1 : helix::text_io::parse_leading<int>(value).value_or(1);
+    };
     if (cmd == "CALIBRATE_EXTRUDERS") {
-        // The real macro only opens this prompt; its OK starts the measurement.
+        // The real macro only opens this prompt; its OK starts the measurement
+        // with the same parameters.
+        const std::string raw = token_end == std::string::npos ? "" : gcode.substr(token_end);
         dispatch_gcode_response("// action:prompt_end");
         dispatch_gcode_response("// action:prompt_begin CALIBRATE EXTRUDERS");
         dispatch_gcode_response("// action:prompt_text Please remove the build plate first!");
-        dispatch_gcode_response("// action:prompt_text T0=1, T1=1, T2=1, T3=1");
-        dispatch_gcode_response("// action:prompt_footer_button OK|_T_CALIBRATE_EXTRUDERS|primary");
+        dispatch_gcode_response(fmt::format("// action:prompt_text T0={}, T1={}, T2={}, T3={}",
+                                            head_flag(0), head_flag(1), head_flag(2),
+                                            head_flag(3)));
+        dispatch_gcode_response("// action:prompt_footer_button OK|_T_CALIBRATE_EXTRUDERS" + raw +
+                                "|primary");
         dispatch_gcode_response("// action:prompt_footer_button Cancel|RESPOND TYPE=command "
                                 "MSG=action:prompt_end|secondary");
         dispatch_gcode_response("// action:prompt_show");
         return 0;
     }
     if (cmd == "_T_CALIBRATE_EXTRUDERS") {
+        // zmod_color.py's narration, all at once: the station, then each head
+        // measured or skipped by its flag.
         dispatch_gcode_response("// action:prompt_end");
-        dispatch_gcode_response("// Extruder calibration finished");
+        dispatch_gcode_response("// Starting automatic extruder calibration...");
+        dispatch_gcode_response("// [CALIB] TS: ...");
+        dispatch_gcode_response("// [CALIB] TS: X=28.5000 Y=214.5000 Z=-1.0780");
+        for (int head = 0; head < 4; ++head) {
+            if (head_flag(head) == 0) {
+                dispatch_gcode_response(
+                    fmt::format("// [CALIB] T{}: Skipped (parameter T{}=0)", head, head));
+                continue;
+            }
+            dispatch_gcode_response(fmt::format("// [CALIB] T{}: ...", head));
+            dispatch_gcode_response(fmt::format("// [CALIB] T{}: X={:.6f} Y={:.6f} Z={:.6f}", head,
+                                                0.05 * head, -0.025 * head, 0.01 * head));
+        }
+        dispatch_gcode_response("// Calibration complete.");
         return 0;
     }
     if (cmd == "AIR_CIRCULATION_INTERNAL" || cmd == "AIR_CIRCULATION_EXTERNAL" ||

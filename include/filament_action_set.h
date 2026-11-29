@@ -64,8 +64,9 @@ struct FilamentActionSet {
 };
 
 /// What the head picker is choosing heads for. SeatByHand claims a tool the
-/// user holds on the head: any tool, none suggested.
-enum class HeadPickOp { Load, Unload, Mount, SeatByHand };
+/// user holds on the head: any tool, none suggested. CalibrateOffsets picks the
+/// heads a tool offset calibration measures: every head, all suggested.
+enum class HeadPickOp { Load, Unload, Mount, SeatByHand, CalibrateOffsets };
 
 /// Whether @p op acts on exactly one head, naming no slot.
 [[nodiscard]] constexpr bool single_select(HeadPickOp op) {

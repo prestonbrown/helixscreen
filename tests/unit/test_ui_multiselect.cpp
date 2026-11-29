@@ -321,6 +321,29 @@ TEST_CASE_METHOD(MultiSelectTestFixture, "UiMultiselect: no All row unless asked
 }
 
 TEST_CASE_METHOD(MultiSelectTestFixture,
+                 "UiMultiselect: All starts checked when every enabled row arrives selected",
+                 "[multiselect][batch]") {
+    lv_obj_t* container = lv_obj_create(test_screen());
+    UiMultiselect ms;
+    ms.attach(container);
+    ms.set_select_all_label("All");
+    lv_obj_t* all_check = nullptr;
+    auto all_checked = [&] {
+        lv_obj_t* all = lv_obj_find_by_name(container, "item_all");
+        REQUIRE(all != nullptr);
+        all_check = lv_obj_find_by_name(all, "check");
+        REQUIRE(all_check != nullptr);
+        return lv_obj_has_state(all_check, LV_STATE_CHECKED);
+    };
+
+    ms.set_items({{"0", "T0", true}, {"1", "T1", true}, {"2", "T2", false, false}});
+    CHECK(all_checked());
+
+    ms.set_items({{"0", "T0", true}, {"1", "T1", false}});
+    CHECK_FALSE(all_checked());
+}
+
+TEST_CASE_METHOD(MultiSelectTestFixture,
                  "UiMultiselect: rows divide but the last, and a disabled row is muted and inert",
                  "[multiselect]") {
     lv_obj_t* container = lv_obj_create(test_screen());
