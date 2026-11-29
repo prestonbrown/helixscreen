@@ -133,3 +133,38 @@ TEST_CASE("helix-verify reports usage errors and unreadable files apart from ref
     CHECK(run({"manifest", "dev", manifest, "/nonexistent/manifest.json.minisig", "--key", key}) ==
           kExitUsage);
 }
+
+TEST_CASE("helix-verify refuses a manifest padded past any real one, never reports it unread",
+          "[helix_verify]") {
+    ScratchDir dir;
+    std::string padded = read_fixture("manifest.json");
+    padded.append((4u << 20) - padded.size() + 1, ' ');
+    const auto big = dir.write("manifest.json", padded);
+    CHECK(run({"manifest", "dev", big, fixture_path("good.minisig"), "--key",
+               key_of("test.pub")}) == kExitRefused);
+    const auto big_sig = dir.write("big.minisig", padded);
+    CHECK(run({"manifest", "dev", fixture_path("manifest.json"), big_sig, "--key",
+               key_of("test.pub")}) == kExitRefused);
+}
+
+TEST_CASE("helix-verify version-compare orders by the app's semver precedence", "[helix_verify]") {
+    const auto compare = [](const char* a, const char* b, std::string* printed) {
+        std::FILE* out = std::tmpfile();
+        REQUIRE(out != nullptr);
+        const char* argv[] = {"helix-verify", "version-compare", a, b};
+        const int rc = helix_verify_main(4, argv, out);
+        std::rewind(out);
+        char buf[16] = {};
+        printed->assign(std::fgets(buf, sizeof(buf), out) ? buf : "");
+        std::fclose(out);
+        return rc;
+    };
+    std::string printed;
+    CHECK(compare("1.1.0-beta.2", "v1.1.0", &printed) == kExitVerified);
+    CHECK(printed == "-1\n");
+    CHECK(compare("1.2.0", "1.1.9", &printed) == kExitVerified);
+    CHECK(printed == "1\n");
+    CHECK(compare("v1.2.0", "1.2.0", &printed) == kExitVerified);
+    CHECK(printed == "0\n");
+    CHECK(compare("1.2.0", "latest", &printed) == kExitUsage);
+}

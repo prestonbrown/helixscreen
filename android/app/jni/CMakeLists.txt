@@ -213,6 +213,8 @@ file(GLOB_RECURSE HELIX_SOURCES CONFIGURE_DEPENDS "${PROJECT_ROOT}/src/*.cpp")
 list(FILTER HELIX_SOURCES EXCLUDE REGEX ".*/test_.*\\.cpp$")
 list(FILTER HELIX_SOURCES EXCLUDE REGEX ".*/helix_splash\\.cpp$")
 list(FILTER HELIX_SOURCES EXCLUDE REGEX ".*/helix_watchdog\\.cpp$")
+# helix-verify's own main(); the installer runs that binary, the app never does.
+list(FILTER HELIX_SOURCES EXCLUDE REGEX ".*/helix_verify_main\\.cpp$")
 list(FILTER HELIX_SOURCES EXCLUDE REGEX ".*/bluetooth/.*\\.cpp$")
 # Remote-control subsystem (helixctl server + folded REPL client) is dev/test-only.
 # The Makefile ships it just for PLATFORM_TARGET=native (ENABLE_REMOTE_CONTROL); Android
