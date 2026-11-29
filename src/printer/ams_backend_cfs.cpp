@@ -601,11 +601,9 @@ AmsSystemInfo AmsBackendCfs::parse_flat_box_status(const nlohmann::json& box_jso
     if (path_it != nullptr) {
         const auto& path = *path_it;
 
-        auto encoder_it = path.find("encoder");
-        unit.has_encoder = encoder_it != path.end() && encoder_it->is_object();
-
-        auto sensor_it = path.find("printhead_sensor");
-        unit.has_toolhead_sensor = sensor_it != path.end() && sensor_it->is_object();
+        unit.has_encoder = helix::json_util::find_object(path, "encoder") != nullptr;
+        unit.has_toolhead_sensor =
+            helix::json_util::find_object(path, "printhead_sensor") != nullptr;
 
         auto* buffer_it = helix::json_util::find_object(path, "buffer");
         if (buffer_it != nullptr) {

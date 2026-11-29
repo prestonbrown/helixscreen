@@ -138,8 +138,8 @@ Preparation resolve_from_rules(const nlohmann::json& rules,
         }
 
         // Fail closed: a rule with no predicates does not match everything.
-        const auto when = rule.find("when");
-        if (when == rule.end() || !when->is_array() || when->empty()) {
+        const auto* when = helix::json_util::find_array(rule, "when");
+        if (when == nullptr || when->empty()) {
             spdlog::debug("[ProbePrep] Rule '{}' has no usable 'when' — skipping",
                           helix::json_util::safe_string(rule, "id", "?"));
             continue;

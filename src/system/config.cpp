@@ -503,9 +503,9 @@ static bool lift_root_preset(json& config, const std::string& active_printer_id)
     // Only ever erase a node we have finished with (cf. migrate_v19_to_v20). With
     // no printer to lift into, leave the root key so a later boot that can resolve
     // one gets another chance.
-    if (active_printer_id.empty() || !config.contains("printers") ||
-        !config["printers"].is_object() || !config["printers"].contains(active_printer_id) ||
-        !config["printers"][active_printer_id].is_object()) {
+    const json* printers = helix::json_util::find_object(config, "printers");
+    if (active_printer_id.empty() || printers == nullptr ||
+        helix::json_util::find_object(*printers, active_printer_id) == nullptr) {
         return false;
     }
 
@@ -518,12 +518,11 @@ static bool lift_root_preset(json& config, const std::string& active_printer_id)
     }
 
     json& printer = config["printers"][active_printer_id];
-    const auto it = printer.find("preset");
-    const bool already_set =
-        it != printer.end() && it->is_string() && !it->get<std::string>().empty();
+    const auto preset = helix::json_util::read_field<std::string>(printer, "preset");
+    const bool already_set = preset && !preset->empty();
     if (already_set) {
         spdlog::debug("[Config] Printer '{}' already has preset '{}'; discarding root-level '{}'",
-                      active_printer_id, it->get<std::string>(), name);
+                      active_printer_id, *preset, name);
     } else {
         printer["preset"] = name;
         spdlog::info("[Config] Lifted root-level preset '{}' into printer '{}'", name,
@@ -1076,9 +1075,8 @@ void Config::init(const std::string& config_path) {
             json& leds = printer["leds"];
             if (leds.is_object() && (!leds.contains("selected") || leds["selected"].is_null())) {
                 // Seed it from a legacy strip value when there is one.
-                const auto strip = leds.find("strip");
                 std::string led =
-                    (strip != leds.end() && strip->is_string()) ? strip->get<std::string>() : "";
+                    helix::json_util::read_field<std::string>(leds, "strip").value_or("");
                 leds["selected"] = led.empty() ? json::array() : json::array({led});
                 config_modified = true;
             }

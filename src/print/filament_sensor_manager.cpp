@@ -1142,9 +1142,9 @@ void FilamentSensorManager::update_from_status(const json& status) {
             // (e.g. Snapmaker U1's filament_motion_sensor reports no detection_count).
             // contains() returns true for null values, so we must explicitly skip
             // null before calling .value(), which throws type_error.302 on null.
-            if (auto it = sensor_data.find("filament_detected");
-                it != sensor_data.end() && it->is_boolean()) {
-                state.filament_detected = it->get<bool>();
+            if (const auto detected =
+                    helix::json_util::read_field<bool>(sensor_data, "filament_detected")) {
+                state.filament_detected = *detected;
                 // Filament back on the sensor re-arms the idle dialog for it.
                 if (state.filament_detected && acked != idle_runout_acknowledged_.end()) {
                     acked->second.erase(sensor.klipper_name);
@@ -1157,9 +1157,8 @@ void FilamentSensorManager::update_from_status(const json& status) {
             // (arm_runout_sensors_for_bypass) needs the switch-sensor reading
             // to know whether there is anything to arm. Same null-skip rule
             // as filament_detected above.
-            if (auto it = sensor_data.find("enabled");
-                it != sensor_data.end() && it->is_boolean()) {
-                state.enabled = it->get<bool>();
+            if (const auto enabled = helix::json_util::read_field<bool>(sensor_data, "enabled")) {
+                state.enabled = *enabled;
                 // A stand-down/stand-up with filament_detected unchanged is
                 // still a subject-level change: the runout badge mutes or
                 // unmutes with the firmware flag.
@@ -1186,9 +1185,9 @@ void FilamentSensorManager::update_from_status(const json& status) {
 
             // Motion sensors have additional fields
             if (type_of(sensor) == FilamentSensorType::MOTION) {
-                if (auto it = sensor_data.find("detection_count");
-                    it != sensor_data.end() && it->is_number_integer()) {
-                    state.detection_count = it->get<int>();
+                if (const auto count =
+                        helix::json_util::read_integer_field(sensor_data, "detection_count")) {
+                    state.detection_count = *count;
                 }
             }
 

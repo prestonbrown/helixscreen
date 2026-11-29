@@ -3224,8 +3224,8 @@ void TelemetryManager::recover_accumulator() {
 
     int recovered = 0;
     for (const char* kind : kDeltaKinds) {
-        auto payload = state.find(kind);
-        if (payload == state.end() || !payload->is_object() || !delta_has_activity(*payload)) {
+        const auto* payload = helix::json_util::find_object(state, kind);
+        if (payload == nullptr || !delta_has_activity(*payload)) {
             continue;
         }
 

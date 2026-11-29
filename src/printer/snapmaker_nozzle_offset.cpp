@@ -130,9 +130,9 @@ std::string failure_text(const std::string& error_message) {
     }
     const auto parsed = nlohmann::json::parse(error_message, nullptr, false);
     if (parsed.is_object()) {
-        const auto msg = parsed.find("msg");
-        if (msg != parsed.end() && msg->is_string() && !msg->get<std::string>().empty()) {
-            return msg->get<std::string>();
+        auto msg = helix::json_util::read_field<std::string>(parsed, "msg");
+        if (msg && !msg->empty()) {
+            return std::move(*msg);
         }
     }
     return error_message;
