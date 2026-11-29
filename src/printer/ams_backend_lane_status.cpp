@@ -334,7 +334,7 @@ AmsError AmsBackendLaneStatus::reset() {
     return AmsErrorHelper::not_supported("Reset through lane_status");
 }
 
-AmsError AmsBackendLaneStatus::cancel() {
+AmsError AmsBackendLaneStatus::do_cancel() {
     return AmsErrorHelper::not_supported("Cancel through lane_status");
 }
 

@@ -250,8 +250,11 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
      * @brief Probe all gate sensors (MMU_CHECK_GATE, no params).
      */
     AmsError check_all_gates() override;
-    AmsError cancel() override;
 
+  protected:
+    AmsError do_cancel() override;
+
+  public:
     // Error-center: classify a pausing MMU fault into a recovery ErrorEvent.
     [[nodiscard]] std::optional<helix::ErrorEvent>
     classify_error(const std::string& raw_line, const helix::ClassifyContext& ctx) const override;

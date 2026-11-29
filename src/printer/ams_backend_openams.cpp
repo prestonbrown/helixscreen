@@ -838,7 +838,7 @@ void AmsBackendOpenAms::on_klipper_restarted() {
     AmsSubscriptionBackend::on_klipper_restarted();
 }
 
-AmsError AmsBackendOpenAms::cancel() {
+AmsError AmsBackendOpenAms::do_cancel() {
     std::string command;
     {
         std::lock_guard<std::mutex> lock(mutex_);

@@ -179,7 +179,11 @@ class AmsBackendQidi : public AmsSubscriptionBackend, public helix::IDryer {
   public:
     AmsError recover() override;
     AmsError reset() override;
-    AmsError cancel() override;
+
+  protected:
+    AmsError do_cancel() override;
+
+  public:
     /// cancel() has nothing to send on a QIDI Box, so no Abort is offered.
     [[nodiscard]] bool can_cancel_operation() const override {
         return false;

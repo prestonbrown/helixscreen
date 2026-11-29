@@ -134,7 +134,11 @@ class AmsBackendAce : public AmsSubscriptionBackend, public helix::IDryer {
 
     AmsError recover() override;
     AmsError reset() override;
-    AmsError cancel() override;
+
+  protected:
+    AmsError do_cancel() override;
+
+  public:
     /// Also forgets the toolchange target the driver last stated, so the next
     /// frame cannot re-raise the toolchange the restart already ended.
     void on_klipper_restarted() override;

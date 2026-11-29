@@ -680,7 +680,7 @@ void AmsBackendAce::on_klipper_restarted() {
     AmsSubscriptionBackend::on_klipper_restarted();
 }
 
-AmsError AmsBackendAce::cancel() {
+AmsError AmsBackendAce::do_cancel() {
     spdlog::info("[ACE] Cancelling operation");
 
     // Invalidate outstanding load/unload callbacks so they don't

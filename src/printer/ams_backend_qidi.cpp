@@ -1262,7 +1262,7 @@ AmsError AmsBackendQidi::reset() {
     return AmsErrorHelper::not_supported("QIDI Box reset");
 }
 
-AmsError AmsBackendQidi::cancel() {
+AmsError AmsBackendQidi::do_cancel() {
     spdlog::warn("{} {} not yet implemented", backend_log_tag(), __func__);
     return AmsErrorHelper::not_supported("QIDI Box cancel");
 }

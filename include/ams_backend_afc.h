@@ -505,7 +505,10 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         return true;
     }
 
-    AmsError cancel() override;
+  protected:
+    AmsError do_cancel() override;
+
+  public:
     /// Also drops the optimistic dispatch, whose ack the restart ended, and
     /// retires its generation so a late ack resolves nothing.
     void on_klipper_restarted() override;
@@ -1735,6 +1738,10 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// success on enqueue — the caller does not need to re-issue if a previous
     /// eject is still running.
     AmsError enqueue_lane_unload(const std::string& lane_name);
+
+    /// Publish the eject queue as AmsSystemInfo::hidden_operation, and emit
+    /// a state change when it flips. Takes mutex_; call without it held.
+    void set_eject_queue_running(bool running);
 
   protected:
     /// Dispatch a LANE_UNLOAD via api_->execute_gcode with completion callbacks

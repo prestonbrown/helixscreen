@@ -3421,7 +3421,7 @@ The `AmsDeviceOperationsOverlay` (`ui_ams_device_operations_overlay.h`) consolid
 |--------|---------------------------|-------------|
 | Home | `MMU_HOME` / `AFC_RESET` | Reset to home position (label follows `IGateSelector::reset_button_label()`, else `Reset`; AFC sends `AFC_RESET`, not `AFC_HOME`) |
 | Recover | `MMU_RECOVER` / `AFC_RESET` | Attempt error recovery. A backend answering `supports_recover_with_state()` opens `AmsRecoverStateModal` instead, which sends the user's asserted slot and loaded state through `recover_with_state()` |
-| Abort | `cancel()` | Cancel current operation |
+| Abort | `cancel()` | Cancel current operation; with none in flight it sends nothing |
 | Bypass Toggle | `enable_bypass()` / `disable_bypass()` | Toggle bypass mode (if supported) |
 
 ### Unit Type
@@ -4133,12 +4133,13 @@ Create include/ams_backend_mysystem.h and src/printer/ams_backend_mysystem.cpp. 
 - `handle_status()` -- Parse your status object
 - `backend_log_tag()` -- The log prefix, like `"[AMS AFC]"`
 - `do_load_filament()`, `do_unload_filament()`, `do_select_slot()`, `do_change_tool()` -- The operations, reached only after the gate has passed. When one operation is really another, forward to the sibling `do_*`, never to the public entry point
+- `do_cancel()` -- The cancel, reached only while an operation is in flight. `cancel()` itself sends nothing and succeeds when none is: an action other than IDLE, `AmsSystemInfo::hidden_operation` (set by a backend whose work the action does not show: AFC's eject queue, a tool changer's mount-to-feed run), a tracked device action, or a claimed filament op. Device Operations' Abort follows the same inputs through `ams_cancel_reach()`
 
 And the pure virtuals of `AmsBackend` (`include/ams_backend.h`) that the subscription base leaves to you:
 
 - `get_type()`, `get_system_info()` -- State queries
 - `get_topology()`, `get_filament_segment()`, `get_slot_filament_segment()`, `infer_error_segment()` -- Path visualization
-- `recover()`, `reset()`, `cancel()` -- Recovery
+- `recover()`, `reset()` -- Recovery
 - `apply_user_edit()` -- Filament identity. Every link and identity write is a person's edit
   through `AmsState::commit_slot_edit()`; a metered weight reaches the live slot through
   `update_slot_weight_impl()` (the `AmsSubscriptionBackend` default writes the slot and hands a

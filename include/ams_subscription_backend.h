@@ -150,6 +150,12 @@ class AmsSubscriptionBackend : public AmsBackend {
     AmsError run_edit_follow_up(int slot_index, const SlotInfo& before, const SlotInfo& after);
     AmsError unload_filament_batch(const std::vector<int>& slots) final;
 
+    /// With no operation in flight (operation_in_flight()) this sends nothing
+    /// and succeeds, on every backend: each backend's cancel command is a
+    /// machine command (CANCEL_PRINT, an unload, a driver unlock) that is only
+    /// right while something is running. Otherwise do_cancel().
+    AmsError cancel() final;
+
     /// Retires an ERROR this backend raised itself (fault_is_own_locked()) and
     /// sends nothing. An ERROR that mirrors a fault the firmware still reports
     /// is left standing and answered not_supported: clearing the mirror would
@@ -422,6 +428,11 @@ class AmsSubscriptionBackend : public AmsBackend {
         (void)load;
         return AmsErrorHelper::not_supported("Batch filament ops");
     }
+
+    /// Backend implementation of cancel(), reached only while
+    /// operation_in_flight() holds. Called WITHOUT mutex_ held, on the main
+    /// thread; take mutex_ for the state you need and not across the send.
+    virtual AmsError do_cancel() = 0;
 
     /// Does a slot SELECT move the toolhead on this backend?
     ///
@@ -789,6 +800,11 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// this WITH mutex_ held, which is what makes the gate's read of
     /// system_info_.action race-free on the filament-op path.
     [[nodiscard]] AmsError state_preconditions_unlocked() const;
+
+    /// cancel()'s question: an action other than IDLE (ERROR and PAUSED
+    /// included: each is an operation left standing), system_info_.hidden_operation,
+    /// a tracked device action, or a filament op holding its claim.
+    [[nodiscard]] bool operation_in_flight() const;
 
     /// Test-and-set the in-flight claim, in the SAME critical section as the
     /// started/busy read it has to be atomic with. Returns the refusal when the
