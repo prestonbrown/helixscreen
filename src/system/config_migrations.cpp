@@ -1571,6 +1571,41 @@ static void migrate_v35_to_v36(json& config, const std::string& /*config_path*/)
     }
 }
 
+/// A filament sensor role the user chose stays across connects (kSensorRoleUserSet), "none"
+/// included. A stored "none" cannot say whether the user chose it, so it reads as chosen:
+/// every connect has been moving a "none" the preset assigns back to the preset's role, so a
+/// "none" still standing on such a sensor was set since the last connect, and on a sensor the
+/// preset leaves at "none" the mark changes nothing (prestonbrown/helixscreen#1888).
+static void migrate_v36_to_v37(json& config, const std::string& /*config_path*/) {
+    json* printers = helix::json_util::find_object(config, "printers");
+    if (printers == nullptr) {
+        return;
+    }
+    int marked = 0;
+    for (auto& [printer_id, printer] : printers->items()) {
+        json* block = helix::json_util::find_object(printer, "filament_sensors");
+        if (block == nullptr) {
+            continue;
+        }
+        const auto sensors = block->find("sensors");
+        if (sensors == block->end() || !sensors->is_array()) {
+            continue;
+        }
+        for (auto& sensor : *sensors) {
+            if (!sensor.is_object() || sensor.contains(helix::wizard::kSensorRoleUserSet) ||
+                helix::json_util::safe_string(sensor, "role", "none") != "none") {
+                continue;
+            }
+            sensor[helix::wizard::kSensorRoleUserSet] = true;
+            ++marked;
+        }
+    }
+    if (marked > 0) {
+        spdlog::info("[Config] Migration v37: kept {} unassigned filament sensor(s) as chosen",
+                     marked);
+    }
+}
+
 using MigrationFn = void (*)(json& config, const std::string& config_path);
 
 /// The ladder, oldest first. A row runs when the document's stamp is below
@@ -1588,6 +1623,7 @@ constexpr struct {
     {28, migrate_v27_to_v28}, {29, migrate_v28_to_v29}, {30, migrate_v29_to_v30},
     {31, migrate_v30_to_v31}, {32, migrate_v31_to_v32}, {33, migrate_v32_to_v33},
     {34, migrate_v33_to_v34}, {35, migrate_v34_to_v35}, {36, migrate_v35_to_v36},
+    {37, migrate_v36_to_v37},
 };
 
 static_assert(kMigrations[std::size(kMigrations) - 1].to_version == kCurrentConfigVersion,

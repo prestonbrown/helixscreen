@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../test_helpers/config_test_access.h"
+#include "../test_helpers/mock_config_storage.h"
 #include "config.h"
 #include "hardware_role_registry.h"
 #include "printer_discovery.h"
@@ -1170,6 +1171,41 @@ TEST_CASE_METHOD(PresetConfigFixture, "a firmware switch merges the other varian
     printer_data()["fans"]["part"] = "fan_generic mine";
     CHECK_FALSE(config.apply_preset_file(to));
     CHECK(printer_data()["fans"]["part"] == "fan_generic mine");
+
+    TearDown();
+}
+
+// A filament sensor role the user chose stays on every connect, "none" included, and a
+// connect with nothing to fill writes nothing.
+TEST_CASE_METHOD(PresetConfigFixture,
+                 "a filament sensor the user set to none stays none and nothing is saved",
+                 "[config][preset][1888]") {
+    SetUp();
+    const json runout = {{"klipper_name", "filament_switch_sensor fs"}, {"role", "runout"}};
+    write_preset("sensored", {{"preset", "sensored"},
+                              {"printer", {{"filament_sensors", {{"sensors", {runout}}}}}}});
+    printer_data()["wizard_completed"] = true;
+    auto store = std::make_unique<helix::test::MockConfigStorage>();
+    auto* writes = store.get();
+    ConfigTestAccess::storage(config) = std::move(store);
+    ConfigTestAccess::storage_is_default(config) = false;
+
+    SECTION("chosen by the user") {
+        printer_data()["filament_sensors"]["sensors"] =
+            json::array({{{"klipper_name", "filament_switch_sensor fs"},
+                          {"role", "none"},
+                          {helix::wizard::kSensorRoleUserSet, true}}});
+        CHECK_FALSE(config.apply_preset_file("sensored"));
+        CHECK(printer_data()["filament_sensors"]["sensors"][0]["role"] == "none");
+        CHECK(writes->store_calls == 0);
+    }
+    SECTION("never chosen") {
+        printer_data()["filament_sensors"]["sensors"] =
+            json::array({{{"klipper_name", "filament_switch_sensor fs"}, {"role", "none"}}});
+        CHECK(config.apply_preset_file("sensored"));
+        CHECK(printer_data()["filament_sensors"]["sensors"][0]["role"] == "runout");
+        CHECK(writes->store_calls == 1);
+    }
 
     TearDown();
 }
