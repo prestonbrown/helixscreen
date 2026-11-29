@@ -63,11 +63,20 @@ void PrinterHardwareValidationState::set_hardware_validation_result(
     lv_subject_set_int(&hardware_warning_count_, static_cast<int>(result.expected_missing.size()));
     lv_subject_set_int(&hardware_info_count_, static_cast<int>(result.newly_discovered.size()));
 
+    const size_t new_count = result.newly_discovered.size();
     if (!result.has_issues()) {
         snprintf(hardware_status_title_buf_, sizeof(hardware_status_title_buf_), "%s",
                  lv_tr("All Healthy"));
         snprintf(hardware_status_detail_buf_, sizeof(hardware_status_detail_buf_), "%s",
                  lv_tr("All configured hardware detected"));
+    } else if (result.headline_level() == HardwareStatusLevel::INFO) {
+        // New hardware is no issue: say what it is.
+        snprintf(hardware_status_title_buf_, sizeof(hardware_status_title_buf_), "%s",
+                 fmt::format(fmt::runtime(ui::tr_plural("1 new item", "{} new items", new_count)),
+                             new_count)
+                     .c_str());
+        snprintf(hardware_status_detail_buf_, sizeof(hardware_status_detail_buf_), "%s",
+                 lv_tr("Nothing is missing"));
     } else {
         size_t total = result.total_issue_count();
         snprintf(
@@ -101,6 +110,11 @@ void PrinterHardwareValidationState::set_hardware_validation_result(
     if (total == 0) {
         snprintf(hardware_issues_label_buf_, sizeof(hardware_issues_label_buf_), "%s",
                  lv_tr("No Hardware Issues"));
+    } else if (result.headline_level() == HardwareStatusLevel::INFO) {
+        snprintf(hardware_issues_label_buf_, sizeof(hardware_issues_label_buf_), "%s",
+                 fmt::format(fmt::runtime(ui::tr_plural("1 new item", "{} new items", new_count)),
+                             new_count)
+                     .c_str());
     } else {
         snprintf(
             hardware_issues_label_buf_, sizeof(hardware_issues_label_buf_), "%s",

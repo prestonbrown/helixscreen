@@ -1,6 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "../fake_moonraker_client.h"
 #include "../helix_test_fixture.h"
 #include "../test_helpers/config_test_access.h"
 #include "../ui_test_utils.h"
@@ -218,7 +219,7 @@ TEST_CASE("Inventory: the client's Not a tool list outlives a cache clear",
 TEST_CASE("Inventory: each row offers what its state allows", "[inventory]") {
     using A = RowAction;
     auto actions = [](Kind kind, State state, bool present) {
-        const RowActions a = row_actions(Item{"x", kind, state, present});
+        const RowActions a = row_actions(Item{"x", kind, state, present}, true);
         return std::pair<A, A>{a.primary, a.secondary};
     };
     CHECK(actions(Kind::Fan, State::New, true) == std::pair<A, A>{A::SetUp, A::Ignore});
@@ -231,4 +232,54 @@ TEST_CASE("Inventory: each row offers what its state allows", "[inventory]") {
           std::pair<A, A>{A::NotATool, A::Ignore});
     CHECK(actions(Kind::Fan, State::Ignored, false) == std::pair<A, A>{A::Watch, A::None});
     CHECK(actions(Kind::Extruder, State::NotATool, true) == std::pair<A, A>{A::IsATool, A::None});
+
+    // Where the printer numbers its own tools, an extruder is never asked about.
+    const RowActions own = row_actions(Item{"extruder1", Kind::Extruder, State::Acknowledged, true},
+                                       /*not_a_tool_applies=*/false);
+    CHECK(own.primary == A::None);
+}
+
+TEST_CASE("Inventory: Not a tool applies only to tools counted from extruders",
+          "[inventory][tool-state]") {
+    CHECK(not_a_tool_applies(discovery_of({"extruder", "extruder1"})));
+    // klipper-toolchanger numbers its tools; a mark there would shift the mapping.
+    const auto changer =
+        discovery_of({"toolchanger", "tool T0", "tool T1", "extruder", "extruder1"});
+    CHECK_FALSE(not_a_tool_applies(changer));
+
+    PrinterDiscovery hw;
+    hw.set_non_tool_extruders({"extruder1"});
+    hw.parse_objects(json::array({"toolchanger", "tool T0", "tool T1", "extruder", "extruder1"}));
+    CHECK(hw.tool_extruder_names() == std::vector<std::string>{"extruder", "extruder1"});
+}
+
+namespace {
+struct RecordingClient : public helix::test::FakeMoonrakerClient {
+    std::vector<std::vector<std::string>> pushes;
+    void set_non_tool_extruders(std::vector<std::string> names) override {
+        pushes.push_back(std::move(names));
+    }
+};
+} // namespace
+
+TEST_CASE("Inventory: a discovery gets the active printer's Not a tool marks",
+          "[inventory][discovery]") {
+    Config config;
+    ConfigTestAccess::data(config) = {
+        {"config_version", 3},
+        {"active_printer_id", "a"},
+        {"printers",
+         {{"a", {{"hardware", {{"inventory", {{"extruder1", "not_a_tool"}}}}}}},
+          {"b", {{"hardware", {{"inventory", json::object()}}}}}}}};
+    ConfigTestAccess::active_printer_id(config) = "a";
+    RecordingClient client;
+
+    push_non_tool_extruders(client, config);
+    ConfigTestAccess::active_printer_id(config) = "b";
+    push_non_tool_extruders(client, config);
+
+    REQUIRE(client.pushes.size() == 2);
+    CHECK(client.pushes[0] == std::vector<std::string>{"extruder1"});
+    // Printer b keeps its extruder1 a tool: a's mark does not follow the switch.
+    CHECK(client.pushes[1].empty());
 }

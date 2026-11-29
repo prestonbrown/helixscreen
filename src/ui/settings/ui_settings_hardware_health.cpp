@@ -124,10 +124,11 @@ void HardwareHealthOverlay::populate_hardware_issues() {
 
     // Rows in every list index this, so it restarts with them.
     rows_.clear();
+    not_a_tool_applies_ = result.not_a_tool_applies;
 
     auto add_row = [&](lv_obj_t* list, const inv::Item& item, const char* severity,
                        const char* message) {
-        const inv::RowActions actions = inv::row_actions(item);
+        const inv::RowActions actions = inv::row_actions(item, not_a_tool_applies_);
         const std::string index = std::to_string(rows_.size());
         const char* attrs[] = {"severity",  severity,
                                "message",   message,
@@ -218,7 +219,7 @@ void HardwareHealthOverlay::handle_row_action(size_t index, bool primary) {
     }
     // Copied: acting on it rebuilds the rows.
     const inv::Item item = rows_[index];
-    const inv::RowActions actions = inv::row_actions(item);
+    const inv::RowActions actions = inv::row_actions(item, not_a_tool_applies_);
     switch (primary ? actions.primary : actions.secondary) {
     case inv::RowAction::SetUp:
         // Opening the setup step answers a New row; a missing row stays as it is

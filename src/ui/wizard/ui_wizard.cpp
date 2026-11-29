@@ -1065,6 +1065,7 @@ void ui_wizard_complete() {
     // etc.) were registered in PrinterSession::init_moonraker() via setup_discovery_callbacks().
     IMoonrakerClient* client = get_moonraker_client();
     if (client && client->get_connection_state() == ConnectionState::CONNECTED) {
+        helix::inventory::push_non_tool_extruders(*client, *config);
         client->discover_printer([]() { spdlog::info("[Wizard] Post-wizard discovery complete"); });
     } else {
         spdlog::warn("[Wizard] Not connected after wizard - subsystems will initialize on restart");

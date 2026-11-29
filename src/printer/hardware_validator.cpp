@@ -82,6 +82,9 @@ HardwareValidationResult HardwareValidator::validate(Config* config,
                                                      const helix::PrinterDiscovery& hardware) {
     HardwareValidationResult result;
     spdlog::debug("[HardwareValidator] Starting hardware validation...");
+    if (config != nullptr) {
+        result.printer_key = config->df();
+    }
 
     validate_critical_hardware(config, hardware, result);
     if (config == nullptr) {
@@ -108,7 +111,7 @@ HardwareValidationResult HardwareValidator::validate(Config* config,
     result.fresh_new_count = recorded_new.size();
 
     result.items = inventory.classify(present, in_use);
-    std::vector<std::string> missing;
+    result.not_a_tool_applies = inv::not_a_tool_applies(hardware);
     for (const auto& item : result.items) {
         const HardwareType type = hardware_type_for(item.kind);
         if (item.missing()) {
@@ -116,22 +119,17 @@ HardwareValidationResult HardwareValidator::validate(Config* config,
                 HardwareIssue::warning(item.name, type, missing_message(item.kind));
             issue.kind = item.kind;
             result.expected_missing.push_back(std::move(issue));
-            missing.push_back(item.name);
         } else if (item.present && item.state == inv::State::New) {
             HardwareIssue issue = HardwareIssue::info(item.name, type, new_message(item.kind));
             issue.kind = item.kind;
             result.newly_discovered.push_back(std::move(issue));
         }
     }
-    result.fresh_missing_count =
-        inv::MissingNoticeGate::instance().take(config->df(), missing).size();
-
     if (result.has_issues()) {
-        spdlog::info("[HardwareValidator] Validation complete: {} critical, {} not found ({} new "
-                     "this boot), {} new ({} first seen now)",
+        spdlog::info("[HardwareValidator] Validation complete: {} critical, {} not found, {} new "
+                     "({} first seen now)",
                      result.critical_missing.size(), result.expected_missing.size(),
-                     result.fresh_missing_count, result.newly_discovered.size(),
-                     result.fresh_new_count);
+                     result.newly_discovered.size(), result.fresh_new_count);
     } else {
         spdlog::debug("[HardwareValidator] Validation complete: no issues found");
     }
@@ -144,43 +142,61 @@ static void on_hardware_toast_view_clicked(void* /*user_data*/) {
 }
 
 void HardwareValidator::notify_user(const HardwareValidationResult& result) {
-    std::string message;
-    NoticeSeverity severity = NoticeSeverity::INFO;
+    auto publish = [](NoticeSeverity severity, const std::string& message) {
+        publish_notice({severity, message, 8000, lv_tr("View"), on_hardware_toast_view_clicked});
+        spdlog::debug("[HardwareValidator] Notified user ({}): {}",
+                      severity == NoticeSeverity::ERROR     ? "error"
+                      : severity == NoticeSeverity::WARNING ? "warning"
+                                                            : "info",
+                      message);
+    };
 
-    if (result.has_critical()) {
+    // Each name is told once per boot. The gate is taken here, where the notice is
+    // shown, so a suppressed pass (setup running) spends nothing. Critical names have
+    // their own key: an absent extruder is both critical and an inventory row.
+    auto& gate = inv::MissingNoticeGate::instance();
+    std::vector<std::string> critical_keys;
+    for (const auto& issue : result.critical_missing) {
+        critical_keys.push_back("critical\n" + issue.hardware_name);
+    }
+    std::vector<std::string> missing_names;
+    for (const auto& issue : result.expected_missing) {
+        missing_names.push_back(issue.hardware_name);
+    }
+    const size_t fresh_critical = gate.take(result.printer_key, critical_keys).size();
+    const size_t fresh_missing = gate.take(result.printer_key, missing_names).size();
+
+    // Every kind of news earns its own notice: what is missing does not hide what is new.
+    if (fresh_critical > 0) {
         if (result.critical_missing.size() == 1) {
-            message = fmt::format(lv_tr("Critical hardware missing: {}"),
-                                  result.critical_missing[0].hardware_name);
+            publish(NoticeSeverity::ERROR, fmt::format(lv_tr("Critical hardware missing: {}"),
+                                                       result.critical_missing[0].hardware_name));
         } else {
             const size_t critical = result.critical_missing.size();
-            message = fmt::format(fmt::runtime(helix::ui::tr_plural(
-                                      nullptr, "{} critical hardware issues", critical)),
-                                  critical);
+            publish(NoticeSeverity::ERROR,
+                    fmt::format(fmt::runtime(helix::ui::tr_plural(
+                                    nullptr, "{} critical hardware issues", critical)),
+                                critical));
         }
-        severity = NoticeSeverity::ERROR;
-    } else if (result.fresh_missing_count > 0) {
-        const size_t count = result.fresh_missing_count;
-        message =
+    }
+    if (fresh_missing > 0) {
+        const size_t count = result.expected_missing.size();
+        publish(
+            NoticeSeverity::WARNING,
             fmt::format(fmt::runtime(helix::ui::tr_plural("{} configured item not found",
                                                           "{} configured items not found", count)),
-                        count);
-        severity = NoticeSeverity::WARNING;
-    } else if (result.fresh_new_count > 0) {
-        const size_t count = result.fresh_new_count;
-        message = fmt::format(
-            fmt::runtime(helix::ui::tr_plural("{} new item found", "{} new items found", count)),
-            count);
-    } else {
-        spdlog::debug("[HardwareValidator] Nothing new to report; no notice");
-        return;
+                        count));
     }
-
-    publish_notice({severity, message, 8000, lv_tr("View"), on_hardware_toast_view_clicked});
-    spdlog::debug("[HardwareValidator] Notified user ({}): {}",
-                  severity == NoticeSeverity::ERROR     ? "error"
-                  : severity == NoticeSeverity::WARNING ? "warning"
-                                                        : "info",
-                  message);
+    if (result.fresh_new_count > 0) {
+        const size_t count = result.fresh_new_count;
+        publish(NoticeSeverity::INFO,
+                fmt::format(fmt::runtime(helix::ui::tr_plural("{} new item found",
+                                                              "{} new items found", count)),
+                            count));
+    }
+    if (fresh_critical == 0 && fresh_missing == 0 && result.fresh_new_count == 0) {
+        spdlog::debug("[HardwareValidator] Nothing new to report; no notice");
+    }
 }
 
 void HardwareValidator::set_inventory_state(Config* config, const std::string& hardware_name,

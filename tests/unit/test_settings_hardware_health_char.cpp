@@ -23,13 +23,13 @@ TEST_CASE("HardwareValidationResult - headline_level rollup", "[hardware][valida
         REQUIRE(result.headline_level() == HardwareStatusLevel::OK);
     }
 
-    SECTION("newly discovered hardware is INFO but still asks for attention") {
+    SECTION("newly discovered hardware alone is information") {
         HardwareValidationResult result;
         result.newly_discovered.push_back(HardwareIssue::info(
             "filament_switch_sensor runout", HardwareType::FILAMENT_SENSOR, "Detected"));
 
         REQUIRE(result.max_severity() == HardwareIssueSeverity::INFO);
-        REQUIRE(result.headline_level() == HardwareStatusLevel::ATTENTION);
+        REQUIRE(result.headline_level() == HardwareStatusLevel::INFO);
     }
 
     SECTION("missing configured hardware asks for attention") {

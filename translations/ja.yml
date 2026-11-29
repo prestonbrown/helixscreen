@@ -120,6 +120,7 @@ translations:
   1 mm steps can press the nozzle into the bed. Switch to 0.1 before it gets close.: "1 mm ステップではノズルがベッドに押し付けられることがあります。近づく前に 0.1 に切り替えてください。"
   1 mm steps can press the nozzle into the bed. Watch the gap, and switch to 0.1 before it gets close.: "1 mm ステップではノズルがベッドに押し付けられることがあります。すき間を見ながら、近づく前に 0.1 に切り替えてください。"
   1 more tap to {} beta features: あと1回タップでベータ機能を{}
+  1 new item: '新しい項目 1 件'
   1 print: '1 件'
   1 profile: '1 個のプロファイル'
   1 step in {} min · review, then save once: 1ステップ {}分 · 確認して一度に保存
@@ -1322,6 +1323,7 @@ translations:
   ? "Long-press any tile to enter edit mode. The rebuilt grid lets you rearrange, resize, remove, or add widgets, and drag them between pages."
   : "タイルを長押しすると編集モードになります。新しいグリッドでは、ウィジェットの並べ替え、サイズ変更、削除、追加、ページ間のドラッグができます。"
   'Moonraker answered at {}.': "{} でMoonrakerが応答しました。"
+  New hardware found: '新しいハードウェアが見つかりました'
   "New in 1.1": "1.1 の新機能"
   No filament system to send this to: "送信先のフィラメントシステムがありません"
   No filament type is set for a toolhead this print uses.: 'この印刷で使うツールヘッドにフィラメントの種類が設定されていません。'
@@ -3427,6 +3429,7 @@ translations:
   Nothing due · about {} min: '実行が必要なものはありません · 約{}分'
   Nothing followed the turns on {0}. Undo them, then check the mechanics.: "{0}を回しても変化がありませんでした。元に戻してから機構を確認してください。"
   Nothing followed {1} turns of {0}. Turn {0} back {1} turns, then check the mechanics.: "{0}を{1}回転しても変化がありませんでした。{0}を{1}回転戻してから機構を確認してください。"
+  Nothing is missing: '不足しているものはありません'
   Nothing loaded: 装填されていません
   Nothing starred yet. Tap the star on a filament to add it here.: 'まだ何も登録されていません。フィラメントの星をタップしてここに追加してください。'
   Nothing to clean up: 'クリーンアップするものはありません'
@@ -6648,6 +6651,7 @@ translations:
   '{} new': '新規 {} 件'
   '{} new hardware available': '{} 個の新しいハードウェアが利用可能です'
   '{} new item found': '新しい項目が {} 件見つかりました'
+  '{} new items': '新しい項目 {} 件'
   '{} new items found': '新しい項目が {} 件見つかりました'
   '{} new plugins available. Enable them in Settings > Plugins.': '{} 個の新しいプラグインが利用可能です。設定 > プラグインで有効化してください。'
   '{} nozzle': "{} ノズル"

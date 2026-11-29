@@ -4,7 +4,7 @@
 
 Spoolman's settings are not on this page: they are under [Settings > Printing > Spoolman](printing.md#spoolman).
 
-On the Settings screen, the **Devices** row shows a one-line health check: *All healthy*, *Needs attention* (Hardware Health lists something worth a look) or *Problem found* (hardware the printer needs is missing).
+On the Settings screen, the **Devices** row shows a one-line health check: *All healthy*, *New hardware found*, *Needs attention* (hardware in use is not found) or *Problem found* (hardware the printer needs is missing).
 
 ![Devices settings, top of the page](../../../images/user/settings-devices.png)
 
@@ -14,7 +14,7 @@ On the Settings screen, the **Devices** row shows a one-line health check: *All 
 
 ## Hardware Health
 
-Lists every piece of hardware Klipper reports (heaters, the extruders, temperature sensors, fans, LEDs, filament sensors and filament systems) and what HelixScreen does with each. The row itself shows the result: **No Hardware Issues**, or a count such as **3 Hardware Issues**. Its icon turns amber when something needs attention and red when something is critical.
+Lists every piece of hardware Klipper reports (heaters, the extruders, temperature sensors, fans, LEDs, filament sensors and filament systems) and what HelixScreen does with each. The row itself shows the result: **No Hardware Issues**, a count of new items such as **3 new items**, or a count such as **3 Hardware Issues**. Its icon turns blue for new hardware, amber when something needs attention and red when something is critical.
 
 Tap it to see the list:
 

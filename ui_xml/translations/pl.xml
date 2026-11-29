@@ -140,6 +140,7 @@
   <translation tag="1 mm steps can press the nozzle into the bed. Switch to 0.1 before it gets close." pl="Kroki 1 mm mogą wcisnąć dyszę w stół. Przełącz na 0,1, zanim dysza się zbliży."/>
   <translation tag="1 mm steps can press the nozzle into the bed. Watch the gap, and switch to 0.1 before it gets close." pl="Kroki 1 mm mogą wcisnąć dyszę w stół. Obserwuj szczelinę i przełącz na 0,1, zanim dysza się zbliży."/>
   <translation tag="1 more tap to {} beta features" pl="Jeszcze 1 dotknięcie, aby {} funkcje beta"/>
+  <translation tag="1 new item" pl="1 nowy element"/>
   <translation tag="1 print" pl="1 wydruk"/>
   <translation tag="1 profile" pl="1 profil"/>
   <translation tag="1 step due · about {} min" pl="1 krok do zrobienia · ok. {} min"/>
@@ -3142,6 +3143,7 @@
   <translation tag="New Spool: Step {} of {}" pl="Nowa szpula: krok {} z {}"/>
   <translation tag="New Version Available" pl="Dostępna nowa wersja"/>
   <translation tag="New fan name" pl="Nowa nazwa wentylatora"/>
+  <translation tag="New hardware found" pl="Znaleziono nowy sprzęt"/>
   <translation tag="New in 1.1" pl="Nowości w 1.1"/>
   <translation tag="New plugin available: {}. Enable it in Settings &gt; Plugins." pl="Dostępna nowa wtyczka: {}. Włącz ją w Ustawienia &gt; Wtyczki."/>
   <translation tag="New printer successfully added" pl="Dodano nową drukarkę"/>
@@ -3348,6 +3350,7 @@
   <translation tag="Nothing due · about {} min" pl="Nic do zrobienia · ok. {} min"/>
   <translation tag="Nothing followed the turns on {0}. Undo them, then check the mechanics." pl="Nic nie zareagowało na obroty {0}. Cofnij je, potem sprawdź mechanikę."/>
   <translation tag="Nothing followed {1} turns of {0}. Turn {0} back {1} turns, then check the mechanics." pl="Nic nie zareagowało na {1} obrotów {0}. Obróć {0} z powrotem o {1} obrotów, potem sprawdź mechanikę."/>
+  <translation tag="Nothing is missing" pl="Niczego nie brakuje"/>
   <translation tag="Nothing loaded" pl="Nic nie załadowano"/>
   <translation tag="Nothing starred yet. Tap the star on a filament to add it here." pl="Brak ulubionych. Dotknij gwiazdki przy filamencie, aby go tu dodać."/>
   <translation tag="Nothing to clean up" pl="Nie ma czego sprzątać"/>
@@ -6495,10 +6498,14 @@
   <translation tag="{} new" pl="Nowe: {}"/>
   <translation tag="{} new hardware available" pl="Nowy sprzęt dostępny: {}"/>
   <translation tag="{} new item found" pl="Znaleziono {} nowy element"/>
+  <translation tag="{} new items" pl="{} nowych elementów"/>
   <translation tag="{} new items found" pl="Znaleziono {} nowych elementów"/>
   <translation tag="{} new items found_few" pl="Znaleziono {} nowe elementy"/>
   <translation tag="{} new items found_many" pl="Znaleziono {} nowych elementów"/>
   <translation tag="{} new items found_one" pl="Znaleziono {} nowy element"/>
+  <translation tag="{} new items_few" pl="{} nowe elementy"/>
+  <translation tag="{} new items_many" pl="{} nowych elementów"/>
+  <translation tag="{} new items_one" pl="{} nowy element"/>
   <translation tag="{} new plugins available. Enable them in Settings &gt; Plugins." pl="Nowe wtyczki dostępne: {}. Włącz je w Ustawienia &gt; Wtyczki."/>
   <translation tag="{} nozzle" pl="Dysza {}"/>
   <translation tag="{} nozzle sensor fault" pl="Usterka czujnika dyszy {}"/>

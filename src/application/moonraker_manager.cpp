@@ -231,8 +231,7 @@ int MoonrakerManager::connect(const std::string& websocket_url, const std::strin
     // Discovery runs on the WebSocket thread and reads no Config, so the active
     // printer's Not a tool marks are handed over here, on the main thread.
     if (Config* config = Config::get_instance()) {
-        m_client->set_non_tool_extruders(
-            helix::inventory::Inventory::load(*config).non_tool_extruders());
+        helix::inventory::push_non_tool_extruders(*m_client, *config);
     }
 
     if (m_api) {

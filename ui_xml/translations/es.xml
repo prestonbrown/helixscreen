@@ -104,6 +104,7 @@
   <translation tag="1 mm steps can press the nozzle into the bed. Switch to 0.1 before it gets close." es="Los pasos de 1 mm pueden clavar la boquilla en la cama. Cambia a 0.1 antes de acercarte."/>
   <translation tag="1 mm steps can press the nozzle into the bed. Watch the gap, and switch to 0.1 before it gets close." es="Los pasos de 1 mm pueden clavar la boquilla en la cama. Vigila el hueco y cambia a 0.1 antes de acercarte."/>
   <translation tag="1 more tap to {} beta features" es="1 toque más para {} funciones beta"/>
+  <translation tag="1 new item" es="1 elemento nuevo"/>
   <translation tag="1 print" es="1 impresión"/>
   <translation tag="1 profile" es="1 perfil"/>
   <translation tag="1 step due · about {} min" es="1 paso pendiente · unos {} min"/>
@@ -3094,6 +3095,7 @@
   <translation tag="New Spool: Step {} of {}" es="Nueva bobina: paso {} de {}"/>
   <translation tag="New Version Available" es="Nueva versión disponible"/>
   <translation tag="New fan name" es="Nuevo nombre de ventilador"/>
+  <translation tag="New hardware found" es="Hardware nuevo encontrado"/>
   <translation tag="New in 1.1" es="Novedades en 1.1"/>
   <translation tag="New plugin available: {}. Enable it in Settings &gt; Plugins." es="Nuevo plugin disponible: {}. Actívalo en Ajustes &gt; Plugins."/>
   <translation tag="New printer successfully added" es="Nueva impresora añadida correctamente"/>
@@ -3300,6 +3302,7 @@
   <translation tag="Nothing due · about {} min" es="Nada pendiente · unos {} min"/>
   <translation tag="Nothing followed the turns on {0}. Undo them, then check the mechanics." es="Nada respondió a las vueltas en {0}. Deshazlas y luego revisa la mecánica."/>
   <translation tag="Nothing followed {1} turns of {0}. Turn {0} back {1} turns, then check the mechanics." es="Nada respondió a {1} vueltas de {0}. Gira {0} {1} vueltas hacia atrás y luego revisa la mecánica."/>
+  <translation tag="Nothing is missing" es="No falta nada"/>
   <translation tag="Nothing loaded" es="Nada cargado"/>
   <translation tag="Nothing starred yet. Tap the star on a filament to add it here." es="Nada marcado aún. Toca la estrella de un filamento para añadirlo aquí."/>
   <translation tag="Nothing to clean up" es="No hay nada que limpiar"/>
@@ -6417,6 +6420,7 @@
   <translation tag="{} new" es="{} nuevo(s)"/>
   <translation tag="{} new hardware available" es="{} nuevo hardware disponible"/>
   <translation tag="{} new item found" es="{} elemento nuevo encontrado"/>
+  <translation tag="{} new items" es="{} elementos nuevos"/>
   <translation tag="{} new items found" es="{} elementos nuevos encontrados"/>
   <translation tag="{} new plugins available. Enable them in Settings &gt; Plugins." es="{} nuevos plugins disponibles. Actívalos en Ajustes &gt; Plugins."/>
   <translation tag="{} nozzle" es="Boquilla de {}"/>

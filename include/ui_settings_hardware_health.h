@@ -113,6 +113,9 @@ class HardwareHealthOverlay : public OverlayBase {
     /// Each row's inventory item, indexed by the row's `index` prop
     std::vector<inventory::Item> rows_;
 
+    /// Whether the rows' extruders may be marked Not a tool, from the same result
+    bool not_a_tool_applies_ = false;
+
     /// The one dialog this overlay may have open; nulls itself when the dialog dies
     helix::ui::WidgetRef dialog_;
 };

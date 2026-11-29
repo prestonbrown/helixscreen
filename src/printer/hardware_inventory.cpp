@@ -6,8 +6,10 @@
 #include "ams_types.h"
 #include "config.h"
 #include "filament_sensor_manager.h"
+#include "fixed_tool_topology.h"
 #include "hardware_object_table.h"
 #include "hardware_role_registry.h"
+#include "i_moonraker_client.h"
 #include "klipper_extruder_naming.h"
 #include "printer_discovery.h"
 #include "printer_hardware.h"
@@ -180,6 +182,13 @@ std::vector<std::string> in_use_names(Config* config, const PrinterDiscovery& hw
             add(expected);
         }
     }
+    if (!not_a_tool_applies(hw)) {
+        for (const auto& heater : hw.heaters()) {
+            if (is_extruder_name(heater)) {
+                add(heater);
+            }
+        }
+    }
     return out;
 }
 
@@ -198,17 +207,24 @@ bool has_setup_step(Kind kind) {
     }
 }
 
-RowActions row_actions(const Item& item) {
+bool not_a_tool_applies(const PrinterDiscovery& hw) {
+    if (hw.tool_objects_reported() || !tool_topology::fixed_toolheads(hw).empty()) {
+        return false;
+    }
+    return !hw.filament_system_lays_out_tools();
+}
+
+RowActions row_actions(const Item& item, bool not_a_tool_applies) {
     const RowAction setup = has_setup_step(item.kind) ? RowAction::SetUp : RowAction::None;
+    const bool ask_tool = item.kind == Kind::Extruder && not_a_tool_applies;
     if (item.missing()) {
         return {setup, RowAction::Ignore};
     }
     switch (item.state) {
     case State::New:
-        return {item.kind == Kind::Extruder ? RowAction::AskTool : setup, RowAction::Ignore};
+        return {ask_tool ? RowAction::AskTool : setup, RowAction::Ignore};
     case State::Acknowledged:
-        return {item.kind == Kind::Extruder ? RowAction::NotATool : RowAction::None,
-                RowAction::Ignore};
+        return {ask_tool ? RowAction::NotATool : RowAction::None, RowAction::Ignore};
     case State::Ignored:
         return {RowAction::Watch, RowAction::None};
     case State::NotATool:
@@ -338,6 +354,10 @@ std::vector<Item> Inventory::classify(const std::vector<Discovered>& present,
         out.push_back({name, *kind, *state, false});
     }
     return out;
+}
+
+void push_non_tool_extruders(IMoonrakerClient& client, const Config& config) {
+    client.set_non_tool_extruders(Inventory::load(config).non_tool_extruders());
 }
 
 MissingNoticeGate& MissingNoticeGate::instance() {

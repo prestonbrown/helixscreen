@@ -636,6 +636,7 @@ void PrinterDiscovery::parse_objects(const nlohmann::json& objects) {
     // arbitrary, and ASSIGN_TOOL can remap it.
     // An extruder marked Not a tool (a filament feeder driven as [extruder1]) is
     // left out, so it never makes a single-hotend printer a tool changer.
+    tool_objects_reported_ = !tool_names_.empty();
     const std::size_t extruder_heater_count = tool_extruder_names().size();
     if (tool_names_.empty() && extruder_heater_count > 1) {
         for (std::size_t i = 0; i < extruder_heater_count; ++i) {
@@ -1085,11 +1086,14 @@ void PrinterDiscovery::apply_printer_info(const nlohmann::json& result) {
 }
 
 std::vector<std::string> PrinterDiscovery::tool_extruder_names() const {
+    // Real tool objects number their own tools; a mark there would only shift the
+    // extruders ToolState maps onto them by index.
+    const bool honor_marks = !tool_objects_reported_;
     std::vector<std::string> out;
     for (const auto& h : heaters_) {
         if (helix::is_extruder_name(h) &&
-            std::find(non_tool_extruders_.begin(), non_tool_extruders_.end(), h) ==
-                non_tool_extruders_.end() &&
+            (!honor_marks || std::find(non_tool_extruders_.begin(), non_tool_extruders_.end(), h) ==
+                                 non_tool_extruders_.end()) &&
             std::find(out.begin(), out.end(), h) == out.end()) {
             out.push_back(h);
         }
@@ -1117,6 +1121,7 @@ void PrinterDiscovery::clear() {
     afc_extruder_names_.clear();
     tool_names_.clear();
     tool_numbers_.clear();
+    tool_objects_reported_ = false;
     filament_sensor_names_.clear();
     width_sensor_objects_.clear();
     mmu_encoder_names_.clear();

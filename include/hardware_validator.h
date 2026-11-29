@@ -44,14 +44,14 @@ enum class HardwareIssueSeverity {
 /**
  * @brief Which badge summarizes a validation result in the health headline
  *
- * Coarser than HardwareIssueSeverity. Newly discovered hardware is INFO on its
- * own row but still asks the user for attention in the headline, so INFO and
- * WARNING share one level here.
+ * New hardware alone is information, not a problem: it has its own level so the
+ * headline does not dress it as a warning.
  */
 enum class HardwareStatusLevel {
     OK = 0,        ///< Nothing to report
-    ATTENTION = 1, ///< Hardware is missing, newly discovered, or changed
-    CRITICAL = 2   ///< Core hardware missing
+    ATTENTION = 1, ///< Hardware in use or accepted is not found
+    CRITICAL = 2,  ///< Core hardware missing
+    INFO = 3,      ///< Only new hardware to report
 };
 
 /**
@@ -132,8 +132,11 @@ struct HardwareValidationResult {
     /// Recorded New by this discovery: the one notice they earn
     size_t fresh_new_count = 0;
 
-    /// Not found and not yet warned about this boot
-    size_t fresh_missing_count = 0;
+    /// The printer this result describes (Config::df()), the per-boot notice gate's key
+    std::string printer_key;
+
+    /// Whether an extruder row may be marked Not a tool (inventory::not_a_tool_applies)
+    bool not_a_tool_applies = false;
 
     [[nodiscard]] bool has_issues() const {
         return !critical_missing.empty() || !expected_missing.empty() || !newly_discovered.empty();
@@ -160,17 +163,19 @@ struct HardwareValidationResult {
     /**
      * @brief Get the headline badge level for this result
      *
-     * Only critical issues earn the critical badge; every other kind of issue
-     * shares the attention badge.
+     * Critical outranks not found, which outranks new.
      */
     [[nodiscard]] HardwareStatusLevel headline_level() const {
-        if (!has_issues()) {
-            return HardwareStatusLevel::OK;
-        }
         if (has_critical()) {
             return HardwareStatusLevel::CRITICAL;
         }
-        return HardwareStatusLevel::ATTENTION;
+        if (!expected_missing.empty()) {
+            return HardwareStatusLevel::ATTENTION;
+        }
+        if (!newly_discovered.empty()) {
+            return HardwareStatusLevel::INFO;
+        }
+        return HardwareStatusLevel::OK;
     }
 };
 
@@ -192,19 +197,20 @@ class HardwareValidator {
      * First settles every role naming hardware the inventory has never seen
      * (settle_unreported_roles()), so a preset's stock name for hardware this
      * printer lacks is not reported missing.
-     * Saves the config when the discovery changed the inventory. The per-boot
-     * missing-notice gate (inventory::MissingNoticeGate) is consulted here, so a
-     * second call in the same boot reports no fresh missing hardware.
+     * Saves the config when the discovery changed the inventory. Raises no notice
+     * and takes nothing from the per-boot gate: notify_user() does both.
      */
     HardwareValidationResult validate(helix::Config* config,
                                       const helix::PrinterDiscovery& hardware);
 
     /**
-     * @brief Show the notice this result earns, if any
+     * @brief Show the notices this result earns, if any
      *
-     * Critical hardware missing is an error notice; otherwise hardware not found
-     * this boot is one warning, and hardware new to the inventory is one
-     * "N new items found". Every notice's View opens Hardware Health.
+     * Up to three, one per kind: critical hardware missing (an error), hardware
+     * not found (a warning) and hardware new to the inventory ("N new items
+     * found"). The first two are told once per boot per name, through
+     * inventory::MissingNoticeGate, taken here so a pass that shows nothing spends
+     * nothing. Every notice's View opens Hardware Health.
      */
     void notify_user(const HardwareValidationResult& result);
 

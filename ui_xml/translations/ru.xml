@@ -140,6 +140,7 @@
   <translation tag="1 mm steps can press the nozzle into the bed. Switch to 0.1 before it gets close." ru="Шаг 1 мм может вдавить сопло в стол. Переключитесь на 0.1, пока зазор не стал малым."/>
   <translation tag="1 mm steps can press the nozzle into the bed. Watch the gap, and switch to 0.1 before it gets close." ru="Шаг 1 мм может вдавить сопло в стол. Следите за зазором и переключитесь на 0.1, пока он не стал малым."/>
   <translation tag="1 more tap to {} beta features" ru="1 нажатие до {} бета-функций"/>
+  <translation tag="1 new item" ru="1 новый элемент"/>
   <translation tag="1 print" ru="1 печать"/>
   <translation tag="1 profile" ru="1 профиль"/>
   <translation tag="1 step due · about {} min" ru="1 шаг к выполнению · около {} мин"/>
@@ -3142,6 +3143,7 @@
   <translation tag="New Spool: Step {} of {}" ru="Новая катушка: шаг {} из {}"/>
   <translation tag="New Version Available" ru="Доступна новая версия"/>
   <translation tag="New fan name" ru="Новое имя вентилятора"/>
+  <translation tag="New hardware found" ru="Найдено новое оборудование"/>
   <translation tag="New in 1.1" ru="Новое в 1.1"/>
   <translation tag="New plugin available: {}. Enable it in Settings &gt; Plugins." ru="Доступен новый плагин: {}. Включите его в разделе Настройки &gt; Плагины."/>
   <translation tag="New printer successfully added" ru="Новый принтер успешно добавлен"/>
@@ -3348,6 +3350,7 @@
   <translation tag="Nothing due · about {} min" ru="Ничего не требуется · около {} мин"/>
   <translation tag="Nothing followed the turns on {0}. Undo them, then check the mechanics." ru="Повороты {0} ничего не изменили. Верните их и проверьте механику."/>
   <translation tag="Nothing followed {1} turns of {0}. Turn {0} back {1} turns, then check the mechanics." ru="{1} оборота {0} ничего не изменили. Поверните {0} на {1} оборота назад и проверьте механику."/>
+  <translation tag="Nothing is missing" ru="Ничего не отсутствует"/>
   <translation tag="Nothing loaded" ru="Ничего не загружено"/>
   <translation tag="Nothing starred yet. Tap the star on a filament to add it here." ru="Пока ничего не отмечено. Нажмите звезду у филамента, чтобы добавить его сюда."/>
   <translation tag="Nothing to clean up" ru="Нечего очищать"/>
@@ -6495,10 +6498,14 @@
   <translation tag="{} new" ru="новых: {}"/>
   <translation tag="{} new hardware available" ru="Доступно нового оборудования: {}"/>
   <translation tag="{} new item found" ru="Найден {} новый элемент"/>
+  <translation tag="{} new items" ru="{} новых элемента"/>
   <translation tag="{} new items found" ru="Найдено {} новых элемента"/>
   <translation tag="{} new items found_few" ru="Найдено {} новых элемента"/>
   <translation tag="{} new items found_many" ru="Найдено {} новых элементов"/>
   <translation tag="{} new items found_one" ru="Найден {} новый элемент"/>
+  <translation tag="{} new items_few" ru="{} новых элемента"/>
+  <translation tag="{} new items_many" ru="{} новых элементов"/>
+  <translation tag="{} new items_one" ru="{} новый элемент"/>
   <translation tag="{} new plugins available. Enable them in Settings &gt; Plugins." ru="Доступно новых плагинов: {}. Включите их в разделе Настройки &gt; Плагины."/>
   <translation tag="{} nozzle" ru="Сопло {}"/>
   <translation tag="{} nozzle sensor fault" ru="{}: неисправность датчика сопла"/>

@@ -104,6 +104,7 @@
   <translation tag="1 mm steps can press the nozzle into the bed. Switch to 0.1 before it gets close." zh="1 mm 步进可能会把喷嘴压到热床上。接近之前请切换到 0.1。"/>
   <translation tag="1 mm steps can press the nozzle into the bed. Watch the gap, and switch to 0.1 before it gets close." zh="1 mm 步进可能会把喷嘴压到热床上。注意间隙，接近之前请切换到 0.1。"/>
   <translation tag="1 more tap to {} beta features" zh="再点击 1 次以{}测试功能"/>
+  <translation tag="1 new item" zh="1 个新项目"/>
   <translation tag="1 print" zh="1 次打印"/>
   <translation tag="1 profile" zh="1 个配置"/>
   <translation tag="1 step due · about {} min" zh="1 个步骤待完成 · 约 {} 分钟"/>
@@ -3094,6 +3095,7 @@
   <translation tag="New Spool: Step {} of {}" zh="新线轴: 第 {} 步,共 {} 步"/>
   <translation tag="New Version Available" zh="发现新版本"/>
   <translation tag="New fan name" zh="新风扇名称"/>
+  <translation tag="New hardware found" zh="发现新硬件"/>
   <translation tag="New in 1.1" zh="1.1 新功能"/>
   <translation tag="New plugin available: {}. Enable it in Settings &gt; Plugins." zh="新插件可用：{}。请在设置 &gt; 插件中启用。"/>
   <translation tag="New printer successfully added" zh="新打印机已成功添加"/>
@@ -3300,6 +3302,7 @@
   <translation tag="Nothing due · about {} min" zh="无待完成步骤 · 约 {} 分钟"/>
   <translation tag="Nothing followed the turns on {0}. Undo them, then check the mechanics." zh="{0} 的转动没有带来变化。请撤回这些转动,然后检查机械部分。"/>
   <translation tag="Nothing followed {1} turns of {0}. Turn {0} back {1} turns, then check the mechanics." zh="{0} 转了 {1} 圈没有带来变化。请将 {0} 反向转回 {1} 圈,然后检查机械部分。"/>
+  <translation tag="Nothing is missing" zh="没有缺失"/>
   <translation tag="Nothing loaded" zh="未装载耗材"/>
   <translation tag="Nothing starred yet. Tap the star on a filament to add it here." zh="还没有收藏。点击耗材行的星标即可收藏到这里。"/>
   <translation tag="Nothing to clean up" zh="没有可清理的内容"/>
@@ -6417,6 +6420,7 @@
   <translation tag="{} new" zh="{} 个新增"/>
   <translation tag="{} new hardware available" zh="{} 个新硬件可用"/>
   <translation tag="{} new item found" zh="发现 {} 个新项目"/>
+  <translation tag="{} new items" zh="{} 个新项目"/>
   <translation tag="{} new items found" zh="发现 {} 个新项目"/>
   <translation tag="{} new plugins available. Enable them in Settings &gt; Plugins." zh="{} 个新插件可用。请在设置 &gt; 插件中启用。"/>
   <translation tag="{} nozzle" zh="{} 喷嘴"/>

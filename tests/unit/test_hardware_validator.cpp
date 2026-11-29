@@ -239,3 +239,57 @@ TEST_CASE_METHOD(ValidatorFixture, "Accepting discovered hardware makes none of 
     CHECK(count == 0);
     CHECK(HardwareValidator::acknowledge_discovered_hardware(&config, client.hardware()) == 0);
 }
+
+TEST_CASE_METHOD(ValidatorFixture, "Missing and new hardware each get their notice",
+                 "[hardware][validator]") {
+    client.set_leds({"neopixel lights"});
+    connect();
+    HardwareValidator::set_inventory_state(&config, "neopixel lights", Stored::Acknowledged);
+
+    // A board swap: the light is gone and a fan is new, in one discovery.
+    client.set_leds({});
+    client.set_fans({"fan", "fan_generic board_fan"});
+    helix::test::ScopedNoticeCapture notices;
+    HardwareValidator validator;
+    validator.notify_user(validator.validate(&config, client.hardware()));
+
+    bool warned = false;
+    bool told_new = false;
+    for (const auto& n : notices.all()) {
+        warned = warned || n.severity == NoticeSeverity::WARNING;
+        told_new = told_new || n.severity == NoticeSeverity::INFO;
+    }
+    CHECK(warned);
+    CHECK(told_new);
+}
+
+TEST_CASE_METHOD(ValidatorFixture, "A missing extruder is announced once per boot",
+                 "[hardware][validator]") {
+    client.set_heaters({"heater_bed"});
+    auto errors = [&] {
+        helix::test::ScopedNoticeCapture notices;
+        HardwareValidator validator;
+        validator.notify_user(validator.validate(&config, client.hardware()));
+        return std::count_if(notices.all().begin(), notices.all().end(),
+                             [](const auto& n) { return n.severity == NoticeSeverity::ERROR; });
+    };
+    CHECK(errors() == 1);
+    CHECK(errors() == 0);                             // a reconnect
+    inventory::MissingNoticeGate::instance().reset(); // the next boot
+    CHECK(errors() == 1);
+}
+
+TEST_CASE_METHOD(ValidatorFixture, "A pass that shows no notice spends no warning",
+                 "[hardware][validator]") {
+    client.set_leds({"neopixel lights"});
+    connect();
+    HardwareValidator::set_inventory_state(&config, "neopixel lights", Stored::Acknowledged);
+    client.set_leds({});
+
+    // Setup is running: the discovery validates but shows nothing.
+    REQUIRE(lists(HardwareValidator().validate(&config, client.hardware()).expected_missing,
+                  "neopixel lights"));
+    size_t count = 0;
+    connect(&count);
+    CHECK(count == 1);
+}

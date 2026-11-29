@@ -20,6 +20,7 @@
 #include "ams_error.h"
 #include "core/error_reporting.h"
 #include "core/update_queue.h"
+#include "hardware_inventory.h"
 #include "hardware_validator.h"
 #include "notice.h"
 #include "print_completion.h"
@@ -151,8 +152,10 @@ TEST_CASE_METHOD(LVGLUITestFixture, "A notice's action becomes the toast's butto
 TEST_CASE_METHOD(LVGLTestFixture, "Hardware validation publishes its notice with a View action",
                  "[toast][hardware][validator]") {
     helix::test::ScopedNoticeCapture notices;
+    helix::inventory::MissingNoticeGate::instance().reset();
     HardwareValidator validator;
     HardwareValidationResult result;
+    result.printer_key = "/printers/notice-router/";
 
     SECTION("missing critical hardware is an error") {
         result.critical_missing.push_back(

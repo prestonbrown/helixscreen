@@ -18,7 +18,7 @@ namespace helix {
  * One of PrinterState's domain sub-states.
  *
  * ## Subjects (7 total):
- * - hardware_status_level_ (int): 0=ok, 1=attention, 2=critical (headline badge)
+ * - hardware_status_level_ (int): 0=ok, 1=attention, 2=critical, 3=info (headline badge)
  * - hardware_critical_count_ (int): Count of critical issues
  * - hardware_warning_count_ (int): Count of warning issues
  * - hardware_info_count_ (int): Count of info issues
@@ -75,7 +75,7 @@ class PrinterHardwareValidationState {
     /**
      * @brief Get the headline badge level subject for UI binding
      *
-     * Integer subject: 0=ok, 1=attention, 2=critical. Each headline badge in
+     * Integer subject: 0=ok, 1=attention, 2=critical, 3=info. Each headline badge in
      * hardware_health_overlay binds to exactly one of these values, so the
      * XML never has to decode a HardwareIssueSeverity ordinal itself.
      */
@@ -151,7 +151,7 @@ class PrinterHardwareValidationState {
     bool subjects_initialized_ = false;
 
     // Hardware validation subjects
-    helix::Subject hardware_status_level_{};   // Integer: 0=ok, 1=attention, 2=critical
+    helix::Subject hardware_status_level_{};   // Integer: 0=ok, 1=attention, 2=critical, 3=info
     helix::Subject hardware_critical_count_{}; // Integer: count of critical issues
     helix::Subject hardware_warning_count_{};  // Integer: count of warning issues
     helix::Subject hardware_info_count_{};     // Integer: count of info issues

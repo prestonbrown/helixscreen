@@ -424,6 +424,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                     Item{"fan", Kind::Fan, State::InUse, true},
                     Item{"extruder1", Kind::Extruder, State::Acknowledged, true}};
     auto& validation = get_printer_state().hardware_validation_state();
+    result.not_a_tool_applies = true;
     validation.set_hardware_validation_result(result);
 
     auto& overlay = helix::settings::get_hardware_health_overlay();

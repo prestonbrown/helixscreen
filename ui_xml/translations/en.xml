@@ -104,6 +104,7 @@
   <translation tag="1 mm steps can press the nozzle into the bed. Switch to 0.1 before it gets close." en="1 mm steps can press the nozzle into the bed. Switch to 0.1 before it gets close."/>
   <translation tag="1 mm steps can press the nozzle into the bed. Watch the gap, and switch to 0.1 before it gets close." en="1 mm steps can press the nozzle into the bed. Watch the gap, and switch to 0.1 before it gets close."/>
   <translation tag="1 more tap to {} beta features" en="1 more tap to {} beta features"/>
+  <translation tag="1 new item" en="1 new item"/>
   <translation tag="1 print" en="1 print"/>
   <translation tag="1 profile" en="1 profile"/>
   <translation tag="1 step due · about {} min" en="1 step due · about {} min"/>
@@ -3094,6 +3095,7 @@
   <translation tag="New Spool: Step {} of {}" en="New Spool: Step {} of {}"/>
   <translation tag="New Version Available" en="New Version Available"/>
   <translation tag="New fan name" en="New fan name"/>
+  <translation tag="New hardware found" en="New hardware found"/>
   <translation tag="New in 1.1" en="New in 1.1"/>
   <translation tag="New plugin available: {}. Enable it in Settings &gt; Plugins." en="New plugin available: {}. Enable it in Settings &gt; Plugins."/>
   <translation tag="New printer successfully added" en="New printer successfully added"/>
@@ -3300,6 +3302,7 @@
   <translation tag="Nothing due · about {} min" en="Nothing due · about {} min"/>
   <translation tag="Nothing followed the turns on {0}. Undo them, then check the mechanics." en="Nothing followed the turns on {0}. Undo them, then check the mechanics."/>
   <translation tag="Nothing followed {1} turns of {0}. Turn {0} back {1} turns, then check the mechanics." en="Nothing followed {1} turns of {0}. Turn {0} back {1} turns, then check the mechanics."/>
+  <translation tag="Nothing is missing" en="Nothing is missing"/>
   <translation tag="Nothing loaded" en="Nothing loaded"/>
   <translation tag="Nothing starred yet. Tap the star on a filament to add it here." en="Nothing starred yet. Tap the star on a filament to add it here."/>
   <translation tag="Nothing to clean up" en="Nothing to clean up"/>
@@ -6417,6 +6420,7 @@
   <translation tag="{} new" en="{} new"/>
   <translation tag="{} new hardware available" en="{} new hardware available"/>
   <translation tag="{} new item found" en="{} new item found"/>
+  <translation tag="{} new items" en="{} new items"/>
   <translation tag="{} new items found" en="{} new items found"/>
   <translation tag="{} new plugins available. Enable them in Settings &gt; Plugins." en="{} new plugins available. Enable them in Settings &gt; Plugins."/>
   <translation tag="{} nozzle" en="{} nozzle"/>

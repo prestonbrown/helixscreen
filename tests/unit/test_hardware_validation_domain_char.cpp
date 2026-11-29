@@ -214,15 +214,16 @@ TEST_CASE_METHOD(FreshRegisteredPrinterState,
         REQUIRE(lv_subject_get_int(get_subject_by_name("hardware_info_count")) == 3);
     }
 
-    SECTION("status_detail shows '3 new'") {
-        lv_subject_t* subject = get_subject_by_name("hardware_status_detail");
-        REQUIRE(std::string(lv_subject_get_string(subject)) == "3 new");
+    // New hardware is no issue: the headline counts it as new items.
+    SECTION("status_title counts new items") {
+        lv_subject_t* subject = get_subject_by_name("hardware_status_title");
+        REQUIRE(std::string(lv_subject_get_string(subject)) == "3 new items");
     }
 
-    SECTION("issues_label shows '3 Hardware Issues'") {
+    SECTION("issues_label counts new items") {
         REQUIRE(std::string(lv_subject_get_string(
                     state.hardware_validation_state().get_hardware_issues_label_subject())) ==
-                "3 Hardware Issues");
+                "3 new items");
     }
 }
 
@@ -438,12 +439,12 @@ TEST_CASE_METHOD(FreshRegisteredPrinterState,
         REQUIRE(lv_subject_get_int(level) == 0);
     }
 
-    SECTION("info-only issues select the attention badge, not the OK badge") {
+    SECTION("info-only issues select the info badge, not the attention badge") {
         HardwareValidationResult result;
         result.newly_discovered.push_back(make_info("neopixel toolhead_lights"));
         state.hardware_validation_state().set_hardware_validation_result(result);
 
-        REQUIRE(lv_subject_get_int(level) == 1);
+        REQUIRE(lv_subject_get_int(level) == static_cast<int>(HardwareStatusLevel::INFO));
     }
 
     SECTION("warning issues select the attention badge") {

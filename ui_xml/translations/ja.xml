@@ -104,6 +104,7 @@
   <translation tag="1 mm steps can press the nozzle into the bed. Switch to 0.1 before it gets close." ja="1 mm ステップではノズルがベッドに押し付けられることがあります。近づく前に 0.1 に切り替えてください。"/>
   <translation tag="1 mm steps can press the nozzle into the bed. Watch the gap, and switch to 0.1 before it gets close." ja="1 mm ステップではノズルがベッドに押し付けられることがあります。すき間を見ながら、近づく前に 0.1 に切り替えてください。"/>
   <translation tag="1 more tap to {} beta features" ja="あと1回タップでベータ機能を{}"/>
+  <translation tag="1 new item" ja="新しい項目 1 件"/>
   <translation tag="1 print" ja="1 件"/>
   <translation tag="1 profile" ja="1 個のプロファイル"/>
   <translation tag="1 step due · about {} min" ja="実行が必要なステップ 1 · 約{}分"/>
@@ -3094,6 +3095,7 @@
   <translation tag="New Spool: Step {} of {}" ja="新規スプール: ステップ {} / {}"/>
   <translation tag="New Version Available" ja="新バージョンあり"/>
   <translation tag="New fan name" ja="新しいファン名"/>
+  <translation tag="New hardware found" ja="新しいハードウェアが見つかりました"/>
   <translation tag="New in 1.1" ja="1.1 の新機能"/>
   <translation tag="New plugin available: {}. Enable it in Settings &gt; Plugins." ja="新しいプラグインが利用可能です: {}。設定 &gt; プラグインで有効化してください。"/>
   <translation tag="New printer successfully added" ja="新しいプリンターを追加しました"/>
@@ -3300,6 +3302,7 @@
   <translation tag="Nothing due · about {} min" ja="実行が必要なものはありません · 約{}分"/>
   <translation tag="Nothing followed the turns on {0}. Undo them, then check the mechanics." ja="{0}を回しても変化がありませんでした。元に戻してから機構を確認してください。"/>
   <translation tag="Nothing followed {1} turns of {0}. Turn {0} back {1} turns, then check the mechanics." ja="{0}を{1}回転しても変化がありませんでした。{0}を{1}回転戻してから機構を確認してください。"/>
+  <translation tag="Nothing is missing" ja="不足しているものはありません"/>
   <translation tag="Nothing loaded" ja="装填されていません"/>
   <translation tag="Nothing starred yet. Tap the star on a filament to add it here." ja="まだ何も登録されていません。フィラメントの星をタップしてここに追加してください。"/>
   <translation tag="Nothing to clean up" ja="クリーンアップするものはありません"/>
@@ -6417,6 +6420,7 @@
   <translation tag="{} new" ja="新規 {} 件"/>
   <translation tag="{} new hardware available" ja="{} 個の新しいハードウェアが利用可能です"/>
   <translation tag="{} new item found" ja="新しい項目が {} 件見つかりました"/>
+  <translation tag="{} new items" ja="新しい項目 {} 件"/>
   <translation tag="{} new items found" ja="新しい項目が {} 件見つかりました"/>
   <translation tag="{} new plugins available. Enable them in Settings &gt; Plugins." ja="{} 個の新しいプラグインが利用可能です。設定 &gt; プラグインで有効化してください。"/>
   <translation tag="{} nozzle" ja="{} ノズル"/>

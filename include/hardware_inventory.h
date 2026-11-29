@@ -27,6 +27,7 @@
 
 namespace helix {
 class Config;
+class IMoonrakerClient;
 class PrinterDiscovery;
 } // namespace helix
 
@@ -68,7 +69,8 @@ struct Discovered {
 [[nodiscard]] std::vector<Discovered> discovered_items(const PrinterDiscovery& hw);
 
 /// Names in use on the active printer: every hardware role, the configured LED
-/// strips, the saved filament sensors and every detected filament system.
+/// strips, the saved filament sensors, every detected filament system, and every
+/// extruder when the printer numbers its tools itself (not_a_tool_applies() false).
 [[nodiscard]] std::vector<std::string> in_use_names(Config* config, const PrinterDiscovery& hw);
 
 /// The configured LED strips, in precedence order: leds/auto_state/strips, then
@@ -106,8 +108,13 @@ struct RowActions {
 /// Whether @p kind has a settings page that gives it a role.
 [[nodiscard]] bool has_setup_step(Kind kind);
 
+/// Whether marking an extruder Not a tool means anything here: the tools come from
+/// counting extruders, not from tool objects, fixed toolheads or a filament system.
+[[nodiscard]] bool not_a_tool_applies(const PrinterDiscovery& hw);
+
 /// The buttons a row offers, from its state: the one decision every row reads.
-[[nodiscard]] RowActions row_actions(const Item& item);
+/// @p not_a_tool_applies offers an extruder the Not a tool question.
+[[nodiscard]] RowActions row_actions(const Item& item, bool not_a_tool_applies);
 
 class Inventory {
   public:
@@ -141,6 +148,12 @@ class Inventory {
   private:
     std::map<std::string, Stored> entries_;
 };
+
+/// Hand the ACTIVE printer's Not a tool marks to @p client, whose discovery parse
+/// reads them on the WebSocket thread. Main thread; call before every
+/// discover_printer(), so a printer switch or a cleared inventory never leaves the
+/// previous printer's marks in the client.
+void push_non_tool_extruders(IMoonrakerClient& client, const Config& config);
 
 /// Hands out each missing name once per process for each printer, so a
 /// reconnect in the same boot repeats nothing.
