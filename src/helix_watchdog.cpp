@@ -441,6 +441,22 @@ static void cleanup_splash(pid_t splash_pid) {
 // =============================================================================
 
 /**
+ * @brief What classify_death() needs to know about @p crash
+ * @param update_restart Whether the app left the update-restart marker
+ */
+static helix::crash_record::DeathFacts death_facts(const CrashInfo& crash, const WatchdogArgs& args,
+                                                   bool update_restart) {
+    helix::crash_record::DeathFacts facts;
+    facts.was_signaled = crash.was_signaled;
+    facts.signal = crash.signal_num;
+    facts.stop_requested = g_quit != 0;
+    facts.update_restart = update_restart;
+    facts.test_child = std::find(args.child_args.begin(), args.child_args.end(), "--test") !=
+                       args.child_args.end();
+    return facts;
+}
+
+/**
  * @brief Fork and exec helix-screen, wait for it to exit
  * @param args Watchdog arguments
  * @param splash_pid PID of splash process to pass to helix-screen (0 if none)
@@ -631,12 +647,11 @@ static CrashInfo run_child_process(const WatchdogArgs& args, pid_t splash_pid) {
         }
         // The app's handler records the crash signals it catches; one it does not
         // catch, or one that kills it before the handler writes, leaves no record
-        // unless this one. A stop request (TERM, INT) is not a crash, a SIGKILL is
-        // recorded by run_watchdog() once it knows whether a stop explains it, and a
-        // --test child records nothing, as the app itself does not.
-        const bool test_child = std::find(args.child_args.begin(), args.child_args.end(),
-                                          "--test") != args.child_args.end();
-        if (!test_child && helix::crash_record::is_crash_signal(crash.signal_num) &&
+        // unless this one. A crash signal is a crash whatever the stop and update
+        // state, so it is written here; a SIGKILL waits for run_watchdog(), which
+        // knows whether the update-restart marker explains it.
+        if (helix::crash_record::classify_death(death_facts(crash, args, false)) ==
+                helix::crash_record::DeathRecord::CrashSignal &&
             helix::crash_record::write_external(helix::writable_path("crash.txt"), crash.signal_num,
                                                 HELIX_VERSION, static_cast<long>(crash.crash_time),
                                                 "watchdog", static_cast<long>(started))) {
@@ -1243,14 +1258,7 @@ static int run_watchdog(WatchdogArgs args) {
         // A SIGKILL leaves no record of its own. One that a stop request or an update
         // restart explains is not a crash; any other one is recorded before the dialog.
         {
-            helix::crash_record::DeathFacts facts;
-            facts.was_signaled = crash.was_signaled;
-            facts.signal = crash.signal_num;
-            facts.stop_requested = g_quit != 0;
-            facts.update_restart = was_update_restart;
-            facts.test_child = std::find(args.child_args.begin(), args.child_args.end(),
-                                         "--test") != args.child_args.end();
-            if (helix::crash_record::classify_death(facts) ==
+            if (helix::crash_record::classify_death(death_facts(crash, args, was_update_restart)) ==
                 helix::crash_record::DeathRecord::Killed) {
                 const std::string record = helix::crash_record::format_kill_record(
                     crash.kill_evidence, HELIX_VERSION, static_cast<long>(crash.crash_time),

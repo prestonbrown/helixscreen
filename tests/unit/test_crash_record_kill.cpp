@@ -6,6 +6,7 @@
 
 #include <chrono>
 #include <csignal>
+#include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -136,6 +137,19 @@ TEST_CASE("Kill record: a crash-signal record keeps its exact bytes", "[crash][k
                             "version:1.2.3\n"
                             "timestamp:1707350400\n"
                             "recorded_by:watchdog\n");
+}
+
+TEST_CASE("Kill record: a record too long to format still clears a previous run's leftover",
+          "[crash][kill_record]") {
+    KillRecordDir dir;
+    { std::ofstream(dir.path()) << "signal:11\nname:SIGSEGV\n"; }
+    REQUIRE(fs::exists(dir.path()));
+
+    const std::string long_version(300, '9');
+    const long started = static_cast<long>(time(nullptr)) + 60;
+    CHECK_FALSE(
+        cr::write_external(dir.path(), SIGILL, long_version.c_str(), 1, "watchdog", started));
+    CHECK_FALSE(fs::exists(dir.path()));
 }
 
 TEST_CASE("Kill record: which deaths the supervisor records", "[crash][kill_record]") {

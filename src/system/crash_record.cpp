@@ -71,11 +71,10 @@ bool write_external(const std::string& path, int sig, const char* version, long 
     const int n = std::snprintf(buf, sizeof(buf),
                                 "signal:%d\nname:%s\nversion:%s\ntimestamp:%ld\nrecorded_by:%s\n",
                                 sig, signal_name(sig), version, timestamp, writer);
-    if (n <= 0 || n >= static_cast<int>(sizeof(buf))) {
-        return false;
-    }
-    return write_record_if_absent(path, std::string_view(buf, static_cast<size_t>(n)),
-                                  process_started);
+    // An overflowed format still clears a previous run's leftover and claims the path,
+    // then writes nothing: the empty record write_record_if_absent() refuses.
+    const size_t len = (n > 0 && n < static_cast<int>(sizeof(buf))) ? static_cast<size_t>(n) : 0;
+    return write_record_if_absent(path, std::string_view(buf, len), process_started);
 }
 
 DeathRecord classify_death(const DeathFacts& facts) {
