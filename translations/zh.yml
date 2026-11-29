@@ -523,6 +523,8 @@ translations:
   At least {} lines in helixscreen.env were ignored: 'helixscreen.env 中至少有 {} 行被忽略'
   At startup the toolhead holds filament, but the Box could not tell which slot it came from.: 启动时工具头内有耗材，但料盒无法判断它来自哪个槽位。
   At target: 在目标值
+  At {} the tower needs {}, over the {} limit of {}. It prints at {}.: "以 {} 打印时塔需要 {},超过{}上限 {}。将以 {} 打印。"
+  At {} the walls need {}, over the {} limit of {}. They print at {}.: "以 {} 打印时外壁需要 {},超过{}上限 {}。将以 {} 打印。"
   At {}, about {} minutes.: 在 {} 下约需 {} 分钟。
   Authentication failed: 认证失败
   Auto: 自动
@@ -1481,6 +1483,8 @@ translations:
   Default border thickness: 默认边框厚度
   'Default: %s nozzle, %s bed': '默认: 喷嘴 %s,热床 %s'
   'Default: %s nozzle, %s bed, %s chamber': '默认: 喷嘴 %s,热床 %s,腔体 %s'
+  'Default: %s nozzle, %s bed, %s chamber, %s flow': "默认: 喷嘴 %s,热床 %s,腔体 %s,流量 %s"
+  'Default: %s nozzle, %s bed, %s flow': "默认: 喷嘴 %s,热床 %s,流量 %s"
   Defaults restored: 已恢复默认设置
   Define macros in your printer.cfg: 在 printer.cfg 中定义宏
   Delete: 删除
@@ -1721,6 +1725,7 @@ translations:
   Endless Spool state unknown: 无限料盘状态未知
   Endstop {1} is stuck triggered: 限位开关 {1} 一直处于触发状态
   Ensure Happy Hare or AFC is installed and configured: 请确保已安装并配置 Happy Hare 或 AFC
+  Enter 0 for no cap, or at least {} mm³/s: "输入 0 表示不限制,否则至少 {} mm³/s"
   Enter API Key: '输入 API 密钥'
   Enter Current PIN: 输入当前 PIN 码
   Enter G-code command...: 输入 G-code 命令...
@@ -1980,6 +1985,8 @@ translations:
   Fans: 风扇
   Fans besides the part cooling fan. Control them on the Fans screen.: '除模型冷却风扇外的其他风扇。在风扇界面控制。'
   Farther: 更远
+  Fast sections print at {}, {} of the {} limit of {}.: "快速段以 {} 打印,{}({}上限 {})。"
+  'Fast: {}, {}.': "快速:{},{}。"
   Favorites: '收藏'
   Feature not available: 功能不可用
   'Features: ': '特性: '
@@ -3062,6 +3069,8 @@ translations:
   Max Velocity: 最大速度
   Max Z Accel: 最大 Z 轴加速度
   Max Z Velocity: 最大 Z 轴速度
+  Max flow: "最大流量"
+  Max flow must be %s-%s mm³/s: "最大流量必须为 %s-%s mm³/s"
   Max speed through corners (mm/s): 转角最大速度 (mm/s)
   Maximum: 最大值
   Maximum acceleration (mm/s²): 最大加速度 (mm/s²)
@@ -3594,6 +3603,7 @@ translations:
   Output Mode: 输出模式
   Output Pin: 输出引脚
   Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it.: '超出常见范围（{:.2f}-{:.2f}，{} 挤出机）。建议再次测量后再采用。'
+  'Over {}: prints at {}.': "超过 {}:以 {} 打印。"
   Overheating: 过热
   'Overlay Visits: ': '浮层访问次数: '
   Overlays Opened: 已打开浮层数
@@ -5319,6 +5329,7 @@ translations:
   : 宏在运行时失败：{3}。宏出现这种失败，通常是使用了切片软件未传入的参数，或打印机没有的对象。
   The measured offset between toolheads is outside the allowed range.: '测得的工具头间偏移超出允许范围。'
   The message your printer's macros show (M117): '打印机宏显示的消息 (M117)'
+  The most this hotend melts, any material: "此热端能熔化的最大量,任何材料"
   ? The mounted nozzle heats to {} and cools again while the heater's safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes.
   : 测定加热器安全模型时，已安装的喷嘴会加热到{}再冷却。请保持模型风扇关闭，并让易起火的物品远离打印头。这需要几分钟。
   The new IPv4 settings could not be marked as kept, so the next start undoes them.: '无法将新的 IPv4 设置标记为已保留，因此下次启动时会撤销它们。'
@@ -6408,6 +6419,7 @@ translations:
   'helixscreen.env ignored: writable by other users': '已忽略 helixscreen.env：其他用户可写入'
   'helixscreen.env ignored: {}': '已忽略 helixscreen.env：{}'
   homes, then moves fast: 先回零，再快速移动
+  hotend: "热端"
   idle: 空闲
   in unit {} slot {}: 在单元 {} 槽位 {}
   in {}: '位于{}'

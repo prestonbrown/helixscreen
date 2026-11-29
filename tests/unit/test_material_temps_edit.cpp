@@ -377,3 +377,37 @@ TEST_CASE_METHOD(MaterialEditFixture, "Saving keeps how the macro heats with the
     CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "material_macro_heats")) ==
           (handles_heating ? 1 : 0));
 }
+
+TEST_CASE_METHOD(MaterialEditFixture,
+                 "The max flow field shows the default, saves a value, and refuses a bad one",
+                 "[material_temps][max_flow]") {
+    auto& overlay = open_abs();
+    lv_obj_t* flow = find_widget("edit_max_flow");
+    CHECK(shown(flow));
+    // Empty uses the default, which the placeholder shows: Orca's generic ABS.
+    CHECK(std::string(lv_textarea_get_text(flow)).empty());
+    CHECK(std::string(lv_textarea_get_placeholder_text(flow)) == "12");
+
+    lv_textarea_set_text(flow, "200");
+    REQUIRE(UITest::click(find_widget("btn_save_material")));
+    process_lvgl(50);
+    CHECK(editing());
+    CHECK(MaterialSettingsManager::instance().get_override("ABS") == nullptr);
+
+    lv_textarea_set_text(flow, "20");
+    REQUIRE(UITest::click(find_widget("btn_save_material")));
+    process_lvgl(50);
+    const auto* saved = MaterialSettingsManager::instance().get_override("ABS");
+    REQUIRE(saved != nullptr);
+    CHECK(saved->max_flow_mm3_s == std::optional<float>(20.0f));
+
+    overlay.handle_material_row_clicked("ABS");
+    process_lvgl(50);
+    CHECK(std::string(lv_textarea_get_text(find_widget("edit_max_flow"))) == "20");
+
+    // The default's own value is no override.
+    lv_textarea_set_text(find_widget("edit_max_flow"), "12");
+    REQUIRE(UITest::click(find_widget("btn_save_material")));
+    process_lvgl(50);
+    CHECK(MaterialSettingsManager::instance().get_override("ABS") == nullptr);
+}

@@ -9,6 +9,7 @@
 #include "ui_settings_toolhead.h"
 
 #include "ui_callback_helpers.h"
+#include "ui_component_keypad.h"
 #include "ui_modal.h"
 #include "ui_toast_manager.h"
 #include "ui_utils.h"
@@ -20,6 +21,7 @@
 #include "helix-xml/src/xml/lv_xml.h"
 #include "i_moonraker_api.h"
 #include "klipper_extruder_naming.h"
+#include "max_flow.h"
 #include "printer_state.h"
 #include "tool_state.h"
 #include "ui/ui_widget_helpers.h"
@@ -143,6 +145,11 @@ void ToolheadSettingsOverlay::register_callbacks() {
              get_toolhead_settings_overlay().on_flow_picked(head_of(dd),
                                                             helix::ui::event_selected(e));
          }},
+        {"on_toolhead_max_flow_clicked",
+         [](lv_event_t* e) {
+             get_toolhead_settings_overlay().edit_max_flow(
+                 head_of(static_cast<lv_obj_t*>(lv_event_get_current_target(e))));
+         }},
     });
 }
 
@@ -238,6 +245,9 @@ void ToolheadSettingsOverlay::populate() {
         const std::string flow_options = join_lines(flow_entries);
         const bool flow_editable = h.flow_changeable;
         const std::string flow_note = h.flow_note.empty() ? "" : lv_tr(h.flow_note.c_str());
+        const float cap_mm3_s = max_flow::hotend_cap(h.extruder_index);
+        const std::string max_flow_value =
+            cap_mm3_s > 0.0f ? max_flow::flow_label(cap_mm3_s) : lv_tr("Not set");
 
         const char* attrs[] = {
             "name",
@@ -260,6 +270,8 @@ void ToolheadSettingsOverlay::populate() {
             h.flow_current.c_str(),
             "flow_note",
             flow_note.c_str(),
+            "max_flow_value",
+            max_flow_value.c_str(),
             nullptr};
         auto* card = static_cast<lv_obj_t*>(lv_xml_create(list, "toolhead_card", attrs));
         if (!card) {
@@ -281,6 +293,35 @@ void ToolheadSettingsOverlay::populate() {
         }
     }
     refresh_summary();
+}
+
+void ToolheadSettingsOverlay::edit_max_flow(int extruder_index) {
+    if (extruder_index < 0) {
+        return;
+    }
+    ui_keypad_config_t config{};
+    config.initial_value = max_flow::hotend_cap(extruder_index);
+    config.min_value = 0.0f;
+    config.max_value = max_flow::kMaxSettableMm3S;
+    config.allow_decimal = true;
+    config.max_fraction_digits = 1;
+    config.title_label = lv_tr("Max flow");
+    config.unit_label = "mm³/s";
+    config.default_value = 0.0f;
+    // 0 clears the cap; any other value must be one the hotend could melt.
+    config.validate = [](float v) -> std::string {
+        if (v > 0.0f && v < max_flow::kMinSettableMm3S) {
+            return fmt::format(fmt::runtime(lv_tr("Enter 0 for no cap, or at least {} mm³/s")),
+                               max_flow::text_for_field(max_flow::kMinSettableMm3S));
+        }
+        return {};
+    };
+    // The overlay is a process-lifetime global; populate() finds no list once its view is gone.
+    config.on_confirm = [this, extruder_index](float v) {
+        max_flow::set_hotend_cap(extruder_index, v);
+        populate();
+    };
+    ui_keypad_show(&config);
 }
 
 nozzle_size::ChangePlan ToolheadSettingsOverlay::plan_for(const Request& request) {

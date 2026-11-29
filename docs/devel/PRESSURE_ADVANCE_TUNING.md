@@ -23,7 +23,8 @@ firmware-measured calibration is a separate screen (`include/ui_panel_calibratio
    preset (nozzle and bed temperature come from `presets::slot_temps()`), extruder kind
    (direct drive sweeps 0 to 0.1, bowden 0 to 1.0) and edit the start and end K.
 2. `pa::generate_test_gcode()` writes a 40 mm hollow square tower centred on the bed
-   (`toolhead.axis_minimum/maximum` in gcode space): two walls at 100 mm/s, 0.2 mm
+   (`toolhead.axis_minimum/maximum` in gcode space): two walls at 100 mm/s (lowered to fit
+   the material's max volumetric flow, [MAX_VOLUMETRIC_FLOW.md](MAX_VOLUMETRIC_FLOW.md)), 0.2 mm
    layers (line width from `[extruder] nozzle_diameter`), a 1 mm base, ten 3 mm bands, a
    brim and a prime line (skipped when the start macro already purges, per
    `PrintStartAnalyzer`). It starts through the printer's own start macro, found by
@@ -263,7 +264,11 @@ generic code names the firmware:
 and Bowden orders, on the firmware's own tower (`[pa_test]`, `PRINT_PA_TOWER`). Each pass sends
 `pa::machine_ready_lines` (shared with the classic tower), the model switch, `TUNING_TOWER
 COMMAND=SET_PRESSURE_ADVANCE PARAMETER=<p> START=0 FACTOR=<f>` and `PRINT_PA_TOWER NOZZLE=
-TARGET_TEMP=`. The tower prints through `virtual_sdcard` as print_stats file `PA tower`.
+TARGET_TEMP=`. The tower prints through `virtual_sdcard` as print_stats file `PA tower`. Where
+the material's max volumetric flow is known, the command also carries `SLOW_VELOCITY`,
+`MEDIUM_VELOCITY` and `FAST_VELOCITY` chosen to fit it, and the setup screen shows the
+resulting time and a warning when the printer's own `[pa_test]` speeds are over it
+([MAX_VOLUMETRIC_FLOW.md](MAX_VOLUMETRIC_FLOW.md#pressure-advance-towers)).
 
 Firmware behavior the overlay is built around:
 

@@ -571,6 +571,8 @@ translations:
   At least {} lines in helixscreen.env were ignored: 'В helixscreen.env проигнорировано не менее {} строк'
   At startup the toolhead holds filament, but the Box could not tell which slot it came from.: При запуске в печатающей головке есть филамент, но Бокс не смог определить, из какого он слота.
   At target: Цель достигнута
+  At {} the tower needs {}, over the {} limit of {}. It prints at {}.: "При {} башне нужно {}, больше лимита {} в {}. Она печатается на {}."
+  At {} the walls need {}, over the {} limit of {}. They print at {}.: "При {} стенкам нужно {}, больше лимита {} в {}. Они печатаются на {}."
   At {}, about {} minutes.:
     one: При {} около {} минуты.
     few: При {} около {} минут.
@@ -1541,6 +1543,8 @@ translations:
   Default border thickness: Толщина границы по умолчанию
   'Default: %s nozzle, %s bed': 'По умолчанию: сопло %s, стол %s'
   'Default: %s nozzle, %s bed, %s chamber': 'По умолчанию: сопло %s, стол %s, камера %s'
+  'Default: %s nozzle, %s bed, %s chamber, %s flow': "По умолчанию: сопло %s, стол %s, камера %s, поток %s"
+  'Default: %s nozzle, %s bed, %s flow': "По умолчанию: сопло %s, стол %s, поток %s"
   Defaults restored: Настройки по умолчанию восстановлены
   Define macros in your printer.cfg: Определите макросы в вашем printer.cfg
   Delete: Удалить
@@ -1781,6 +1785,7 @@ translations:
   Endless Spool state unknown: 'Бесконечная катушка: состояние неизвестно'
   Endstop {1} is stuck triggered: Концевик {1} залип в сработавшем состоянии
   Ensure Happy Hare or AFC is installed and configured: Убедитесь, что Happy Hare или AFC установлен и настроен
+  Enter 0 for no cap, or at least {} mm³/s: "0 без ограничения, иначе не меньше {} мм³/с"
   Enter API Key: 'Ввести API-ключ'
   Enter Current PIN: Введите текущий PIN
   Enter G-code command...: Введите команду G-code...
@@ -2040,6 +2045,8 @@ translations:
   Fans: Вентиляторы
   Fans besides the part cooling fan. Control them on the Fans screen.: 'Вентиляторы, кроме обдува модели. Управляются на экране «Вентиляторы».'
   Farther: Дальше
+  Fast sections print at {}, {} of the {} limit of {}.: "Быстрые участки печатаются на {}, {} из лимита {} в {}."
+  'Fast: {}, {}.': "Быстро: {}, {}."
   Favorites: 'Избранное'
   Feature not available: Функция недоступна
   'Features: ': 'Функции: '
@@ -3126,6 +3133,8 @@ translations:
   Max Velocity: Макс. скорость
   Max Z Accel: Макс. ускорение Z
   Max Z Velocity: Макс. скорость Z
+  Max flow: "Макс. поток"
+  Max flow must be %s-%s mm³/s: "Макс. поток должен быть %s-%s мм³/с"
   Max speed through corners (mm/s): Макс. скорость на поворотах (мм/с)
   Maximum: Максимум
   Maximum acceleration (mm/s²): Максимальное ускорение (мм/с²)
@@ -3658,6 +3667,7 @@ translations:
   Output Mode: Режим вывода
   Output Pin: Выходной пин
   Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it.: 'Вне обычного диапазона ({:.2f}-{:.2f}) для экструдера {}. Стоит измерить ещё раз, прежде чем доверять.'
+  'Over {}: prints at {}.': "Больше {}: печать на {}."
   Overheating: Перегрев
   'Overlay Visits: ': 'Посещений оверлея: '
   Overlays Opened: Открыто оверлеев
@@ -5407,6 +5417,7 @@ translations:
   : 'Макрос завершился ошибкой при выполнении: {3}. Обычно так бывает, когда макрос использует параметр, который слайсер не передал, или объект, которого нет у принтера.'
   The measured offset between toolheads is outside the allowed range.: 'Измеренное смещение между печатающими головками вне допустимого диапазона.'
   The message your printer's macros show (M117): 'Сообщение, которое показывают макросы принтера (M117)'
+  The most this hotend melts, any material: "Сколько этот хотенд плавит максимум, любой материал"
   ? The mounted nozzle heats to {} and cools again while the heater's safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes.
   : Установленное сопло нагреется до {} и снова остынет, пока определяется модель безопасности нагревателя. Держите обдув выключенным, а горючие материалы подальше от головки. Это займёт несколько минут.
   The new IPv4 settings could not be marked as kept, so the next start undoes them.: 'Не удалось отметить новые настройки IPv4 как сохранённые, поэтому при следующем запуске они будут отменены.'
@@ -6500,6 +6511,7 @@ translations:
   'helixscreen.env ignored: writable by other users': 'helixscreen.env проигнорирован: доступен на запись другим пользователям'
   'helixscreen.env ignored: {}': 'helixscreen.env проигнорирован: {}'
   homes, then moves fast: парковка, затем быстрые движения
+  hotend: "хотенда"
   idle: простой
   in unit {} slot {}: 'в блоке {} слот {}'
   in {}: 'в {}'

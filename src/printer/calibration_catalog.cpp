@@ -296,13 +296,16 @@ int hands_on_minutes(const std::vector<StepInfo>& steps) {
     return total;
 }
 
-TimeEstimate firmware_pa_tower_estimate() {
-    return {kFirmwarePaTowerMinutes, kPaTowerJudgeMinutes};
+TimeEstimate firmware_pa_tower_estimate(int print_seconds) {
+    if (print_seconds <= 0) {
+        return {kFirmwarePaTowerMinutes, kPaTowerJudgeMinutes};
+    }
+    return {(print_seconds + 59) / 60 + kPaTowerHeatHomeMinutes, kPaTowerJudgeMinutes};
 }
 
-TimeEstimate nonlinear_pa_run_estimate(int towers) {
+TimeEstimate nonlinear_pa_run_estimate(int towers, int print_seconds) {
     const int n = std::max(0, towers);
-    const TimeEstimate one = firmware_pa_tower_estimate();
+    const TimeEstimate one = firmware_pa_tower_estimate(print_seconds);
     return {one.walk_away_minutes * n, one.hands_minutes * n};
 }
 

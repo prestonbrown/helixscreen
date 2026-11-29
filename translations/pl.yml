@@ -573,6 +573,8 @@ translations:
   At least {} lines in helixscreen.env were ignored: Pominięto co najmniej {} linii w helixscreen.env
   At startup the toolhead holds filament, but the Box could not tell which slot it came from.: Przy starcie głowica ma filament, ale Box nie wie, z którego slotu pochodzi.
   At target: Osiągnięto cel
+  At {} the tower needs {}, over the {} limit of {}. It prints at {}.: "Przy {} wieża potrzebuje {}, ponad limit {} wynoszący {}. Drukuje z {}."
+  At {} the walls need {}, over the {} limit of {}. They print at {}.: "Przy {} ściany potrzebują {}, ponad limit {} wynoszący {}. Drukują się z {}."
   At {}, about {} minutes.:
     one: Przy {} około {} minuty.
     few: Przy {} około {} minut.
@@ -1542,6 +1544,8 @@ translations:
   Default border thickness: Domyślna grubość obramowania
   'Default: %s nozzle, %s bed': 'Domyślnie: dysza %s, stół %s'
   'Default: %s nozzle, %s bed, %s chamber': 'Domyślnie: dysza %s, stół %s, komora %s'
+  'Default: %s nozzle, %s bed, %s chamber, %s flow': "Domyślnie: dysza %s, stół %s, komora %s, przepływ %s"
+  'Default: %s nozzle, %s bed, %s flow': "Domyślnie: dysza %s, stół %s, przepływ %s"
   Defaults restored: Przywrócono ustawienia domyślne
   Define macros in your printer.cfg: Zdefiniuj makra w printer.cfg
   Delete: Usuń
@@ -1775,6 +1779,7 @@ translations:
   Endless Spool state unknown: Nieznany stan Nieskończonej szpuli
   Endstop {1} is stuck triggered: Krańcówka {1} jest stale wyzwolona
   Ensure Happy Hare or AFC is installed and configured: Upewnij się, że Happy Hare lub AFC jest zainstalowany i skonfigurowany
+  Enter 0 for no cap, or at least {} mm³/s: "Wpisz 0, aby nie ograniczać, lub co najmniej {} mm³/s"
   Enter API Key: Wpisz klucz API
   Enter Current PIN: Wpisz obecny PIN
   Enter G-code command...: Wpisz polecenie G-code...
@@ -2050,6 +2055,8 @@ translations:
   Fans: Wentylatory
   Fans besides the part cooling fan. Control them on the Fans screen.: Wentylatory poza wentylatorem chłodzenia modelu. Sterujesz nimi na ekranie Wentylatory.
   Farther: Dalej
+  Fast sections print at {}, {} of the {} limit of {}.: "Szybkie odcinki drukują z {}, {} z limitu {} wynoszącego {}."
+  'Fast: {}, {}.': "Szybko: {}, {}."
   Favorites: Ulubione
   Feature not available: Funkcja niedostępna
   'Features: ': 'Funkcje: '
@@ -3187,6 +3194,8 @@ translations:
   Max Velocity: Maks. prędkość
   Max Z Accel: Maks. przysp. Z
   Max Z Velocity: Maks. prędkość Z
+  Max flow: "Maks. przepływ"
+  Max flow must be %s-%s mm³/s: "Maks. przepływ musi wynosić %s-%s mm³/s"
   Max speed through corners (mm/s): Maks. prędkość w narożnikach (mm/s)
   Maximum: Maksimum
   Maximum acceleration (mm/s²): Maksymalne przyspieszenie (mm/s²)
@@ -3736,6 +3745,7 @@ translations:
   Output Mode: Tryb wyjścia
   Output Pin: Pin wyjściowy
   Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it.: Poza typowym zakresem {:.2f}-{:.2f} dla ekstrudera {}. Warto zmierzyć ponownie, zanim mu zaufasz.
+  'Over {}: prints at {}.': "Ponad {}: drukuje z {}."
   Overheating: Przegrzewanie
   'Overlay Visits: ': 'Odwiedziny nakładek: '
   Overlays Opened: Otwarte nakładki
@@ -5491,6 +5501,7 @@ translations:
   : 'Makro nie powiodło się w trakcie działania: {3}. Zwykle dzieje się tak, gdy używa parametru, którego slicer nie przekazał, albo obiektu, którego drukarka nie ma.'
   The measured offset between toolheads is outside the allowed range.: Zmierzony offset między głowicami jest poza dozwolonym zakresem.
   The message your printer's macros show (M117): Komunikat wyświetlany przez makra drukarki (M117)
+  The most this hotend melts, any material: "Najwięcej, ile topi ten hotend, dowolny materiał"
   ? The mounted nozzle heats to {} and cools again while the heater's safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes.
   : Zamontowana dysza nagrzeje się do {} i ostygnie, podczas gdy dopasowywany jest model bezpieczeństwa grzałki. Wentylator części ma być wyłączony, a materiały łatwopalne z dala od głowicy. Trwa to kilka minut.
   The new IPv4 settings could not be marked as kept, so the next start undoes them.: Nie udało się oznaczyć nowych ustawień IPv4 jako zachowanych, więc następny start je cofnie.
@@ -6613,6 +6624,7 @@ translations:
   'helixscreen.env ignored: writable by other users': 'helixscreen.env zignorowany: zapisywalny przez innych użytkowników'
   'helixscreen.env ignored: {}': 'helixscreen.env zignorowany: {}'
   homes, then moves fast: bazuje, potem jedzie szybko
+  hotend: "hotend"
   idle: bezczynna
   in unit {} slot {}: w jednostce {} slot {}
   in {}: w {}

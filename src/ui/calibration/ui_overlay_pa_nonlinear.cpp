@@ -20,6 +20,7 @@
 #include "i_moonraker_api.h"
 #include "json_utils.h"
 #include "material_z_offset_state.h"
+#include "pa_tower_plan.h"
 #include "pa_tower_start.h"
 #include "print_lifecycle_state.h"
 #include "printer_state.h"
@@ -525,7 +526,8 @@ void PaNonlinearOverlay::refresh() {
     lv_subject_set_int(&can_back_, proc_->can_go_back() ? 1 : 0);
     lv_subject_set_string(&ready_primary_,
                           has_tower ? lv_tr("Print Tower") : lv_tr("Add Tower to Config"));
-    const auto estimate = helix::calibration::firmware_pa_tower_estimate();
+    const auto estimate =
+        helix::calibration::firmware_pa_tower_estimate(tower_plan(params_).seconds);
     lv_subject_set_string(&time_line_,
                           helix::calibration::time_away_line(helix::calibration::AwayKind::Prints,
                                                              estimate.walk_away_minutes)
@@ -776,6 +778,15 @@ void PaNonlinearOverlay::add_tower_section() {
         owned_confirm());
 }
 
+helix::pa::TowerPlan PaNonlinearOverlay::tower_plan(const helix::pa::TestPrintParams& params) {
+    auto& state = get_printer_state();
+    const auto& cfg = state.get_discovery().pa_test_config();
+    const int max_velocity = lv_subject_get_int(state.motion_state().get_max_velocity_subject());
+    return helix::pa::plan_tower(cfg.value_or(helix::pa::PaTestConfig{}), params.nozzle_diameter_mm,
+                                 params.max_flow_mm3_s,
+                                 static_cast<float>(std::max(0, max_velocity)));
+}
+
 void PaNonlinearOverlay::confirm_print() {
     if (stage_ != READY || !proc_ || proc_->done()) {
         return;
@@ -813,7 +824,14 @@ void PaNonlinearOverlay::print_pass() {
     // otherwise undo the model switch.
     script += helix::pa::set_nonlinear_gcode(params_.heater, proc_->values()) + "\n";
     script += helix::pa::tuning_tower_gcode(proc_->current().sweep) + "\n";
-    script += helix::pa::print_tower_gcode(params_.nozzle_diameter_mm, params_.nozzle_temp, 0);
+    const auto plan = tower_plan(params_);
+    if (plan.changed) {
+        spdlog::info("[{}] Tower velocities {:.0f}/{:.0f}/{:.0f} mm/s for {:.1f} mm³/s", get_name(),
+                     plan.config.slow_velocity_mm_s, plan.config.medium_velocity_mm_s,
+                     plan.config.fast_velocity_mm_s, params_.max_flow_mm3_s);
+    }
+    script += helix::pa::print_tower_gcode(params_.nozzle_diameter_mm, params_.nozzle_temp,
+                                           helix::pa::tower_velocity_params(plan));
 
     saw_printing_ = false;
     time_left_est_.reset();
@@ -899,7 +917,8 @@ void PaNonlinearOverlay::refresh_live() {
     lv_subject_set_int(&progress_, percent);
     lv_subject_set_string(&progress_text_, fmt::format("{}%", percent).c_str());
     if (!time_left_est_) {
-        const auto estimate = helix::calibration::firmware_pa_tower_estimate();
+        const auto estimate =
+            helix::calibration::firmware_pa_tower_estimate(tower_plan(params_).seconds);
         time_left_est_.emplace(
             (estimate.walk_away_minutes - helix::calibration::kPaTowerHeatHomeMinutes) * 60);
     }

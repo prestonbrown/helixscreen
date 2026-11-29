@@ -5,6 +5,7 @@
 
 #include "gcode_wait_line.h"
 #include "json_utils.h"
+#include "max_flow.h"
 
 #include <spdlog/fmt/fmt.h>
 
@@ -259,6 +260,34 @@ int estimate_print_seconds(const TestPrintParams& p) {
         seconds += length / std::max(1.0, speed) + 1.0;
     }
     return static_cast<int>(std::lround(seconds));
+}
+
+float wall_line_width_mm(const TestPrintParams& p) {
+    return static_cast<float>(line_width(p));
+}
+
+float wall_flow_mm3_s(const TestPrintParams& p) {
+    return max_flow::volumetric_flow(p.wall_speed_mm_s, p.geometry.layer_mm, wall_line_width_mm(p));
+}
+
+bool hold_to_flow_limit(TestPrintParams& p) {
+    if (p.max_flow_mm3_s <= 0.0f) {
+        return false;
+    }
+    const bool over = wall_flow_mm3_s(p) > p.max_flow_mm3_s;
+    const float w = wall_line_width_mm(p);
+    const auto fit = [&](float& speed, float layer_mm) {
+        const float most = max_flow::whole_speed_for_flow(p.max_flow_mm3_s, layer_mm, w);
+        if (most >= 1.0f && speed > most) {
+            speed = most;
+            return true;
+        }
+        return false;
+    };
+    // Every loop, the first layer's included, prints at the one line width.
+    fit(p.first_layer_speed_mm_s, p.geometry.first_layer_mm);
+    fit(p.wall_speed_mm_s, p.geometry.layer_mm);
+    return over;
 }
 
 std::string generate_test_gcode(const TestPrintParams& p) {

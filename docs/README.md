@@ -82,6 +82,7 @@ Welcome to the HelixScreen documentation. Choose your path:
 | [**Calibration**](devel/CALIBRATION.md) | Step catalog and tiers, the Calibration screen, calibration history, the guided run with one save at the end, Kalico saves without a restart |
 | [**Input Shaper & PID**](devel/INPUT_SHAPER.md) | Calibration, frequency response charts, CSV parser |
 | [**Pressure Advance Tuning**](devel/PRESSURE_ADVANCE_TUNING.md) | Tune K by eye on a live test print; Spoolman and Moonraker persistence |
+| [**Max Volumetric Flow**](devel/MAX_VOLUMETRIC_FLOW.md) | Max flow per material and per head; the speeds the pressure advance towers pick from it |
 | [**Vertical Artifact Check**](devel/MOTOR_RIPPLE_CHECK.md) | Motor ripple speed sweep: speeds to avoid, compensation off/on compare, the outer-wall-speed print-start warning, mock knobs |
 | [**Belt Tension**](devel/BELT_TENSION.md) | Resonance-sweep belt path comparison and guided tuning loop: gate, collector, settling laps, provisional verdicts, mock knobs |
 | [**Preprint Prediction**](devel/PREPRINT_PREDICTION.md) | ETA prediction engine, phase timing, history |

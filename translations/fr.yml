@@ -535,6 +535,8 @@ translations:
   At least {} lines in helixscreen.env were ignored: 'Au moins {} lignes de helixscreen.env ont été ignorées'
   At startup the toolhead holds filament, but the Box could not tell which slot it came from.: Au démarrage, la tête d'outil contient du filament, mais la Box n'a pas pu déterminer de quel slot il provient.
   At target: Sur la cible
+  At {} the tower needs {}, over the {} limit of {}. It prints at {}.: "À {}, la tour demande {}, au-dessus de la limite {} de {}. Elle s'imprime à {}."
+  At {} the walls need {}, over the {} limit of {}. They print at {}.: "À {}, les parois demandent {}, au-dessus de la limite {} de {}. Elles s'impriment à {}."
   At {}, about {} minutes.: À {}, environ {} minutes.
   Authentication failed: Échec de l'authentification
   Auto: Auto
@@ -1493,6 +1495,8 @@ translations:
   Default border thickness: Épaisseur de bordure par défaut
   'Default: %s nozzle, %s bed': 'Par défaut : buse %s, plateau %s'
   'Default: %s nozzle, %s bed, %s chamber': 'Par défaut : buse %s, plateau %s, enceinte %s'
+  'Default: %s nozzle, %s bed, %s chamber, %s flow': "Par défaut : buse %s, plateau %s, enceinte %s, débit %s"
+  'Default: %s nozzle, %s bed, %s flow': "Par défaut : buse %s, plateau %s, débit %s"
   Defaults restored: Valeurs par défaut restaurées
   Define macros in your printer.cfg: Définissez les macros dans votre printer.cfg
   Delete: Supprimer
@@ -1733,6 +1737,7 @@ translations:
   Endless Spool state unknown: État de la bobine infinie inconnu
   Endstop {1} is stuck triggered: La butée {1} reste déclenchée
   Ensure Happy Hare or AFC is installed and configured: Vérifiez que Happy Hare ou AFC est installé et configuré
+  Enter 0 for no cap, or at least {} mm³/s: "0 pour aucune limite, sinon au moins {} mm³/s"
   Enter API Key: 'Saisir la clé API'
   Enter Current PIN: Saisissez le code PIN actuel
   Enter G-code command...: Entrez une commande G-code...
@@ -1992,6 +1997,8 @@ translations:
   Fans: Ventilateurs
   Fans besides the part cooling fan. Control them on the Fans screen.: 'Ventilateurs autres que celui de refroidissement de la pièce. Commandez-les sur l''écran Ventilateurs.'
   Farther: Plus loin
+  Fast sections print at {}, {} of the {} limit of {}.: "Les sections rapides s'impriment à {}, {} sur la limite {} de {}."
+  'Fast: {}, {}.': "Rapide : {}, {}."
   Favorites: 'Favoris'
   Feature not available: Fonctionnalité non disponible
   'Features: ': 'Fonctionnalités : '
@@ -3074,6 +3081,8 @@ translations:
   Max Velocity: Vitesse max
   Max Z Accel: Accél. Z max
   Max Z Velocity: Vitesse Z max
+  Max flow: "Débit max."
+  Max flow must be %s-%s mm³/s: "Le débit max. doit être de %s-%s mm³/s"
   Max speed through corners (mm/s): Vitesse max dans les virages (mm/s)
   Maximum: Maximum
   Maximum acceleration (mm/s²): Accélération maximale (mm/s²)
@@ -3606,6 +3615,7 @@ translations:
   Output Mode: Mode de sortie
   Output Pin: Broche de sortie
   Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it.: 'Hors de la plage habituelle ({:.2f}-{:.2f}) pour un extrudeur {}. À remesurer avant de s''y fier.'
+  'Over {}: prints at {}.': "Plus de {} : imprime à {}."
   Overheating: Surchauffe
   'Overlay Visits: ': 'Visites de superposition : '
   Overlays Opened: Superpositions ouvertes
@@ -5331,6 +5341,7 @@ translations:
   : "La macro a échoué pendant son exécution : {3}. Une macro échoue généralement ainsi lorsqu'elle utilise un paramètre que le trancheur n'a pas transmis ou un objet que l'imprimante n'a pas."
   The measured offset between toolheads is outside the allowed range.: 'L''offset mesuré entre les têtes d''outil est hors de la plage autorisée.'
   The message your printer's macros show (M117): 'Le message affiché par les macros de votre imprimante (M117)'
+  The most this hotend melts, any material: "Le maximum que fond cette hotend, tout matériau"
   ? The mounted nozzle heats to {} and cools again while the heater's safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes.
   : La buse montée chauffe à {} puis refroidit pendant l'ajustement du modèle de sécurité du chauffage. Laissez le ventilateur de pièce éteint et éloignez tout matériau inflammable de la tête. Cela prend plusieurs minutes.
   The new IPv4 settings could not be marked as kept, so the next start undoes them.: 'Les nouveaux paramètres IPv4 n''ont pas pu être marqués comme conservés ; le prochain démarrage les annulera.'
@@ -6420,6 +6431,7 @@ translations:
   'helixscreen.env ignored: writable by other users': 'helixscreen.env ignoré : accessible en écriture aux autres utilisateurs'
   'helixscreen.env ignored: {}': 'helixscreen.env ignoré : {}'
   homes, then moves fast: prise d'origine, puis mouvements rapides
+  hotend: "hotend"
   idle: inactif
   in unit {} slot {}: dans l'unité {} slot {}
   in {}: 'dans {}'

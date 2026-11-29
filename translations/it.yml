@@ -523,6 +523,8 @@ translations:
   At least {} lines in helixscreen.env were ignored: 'Almeno {} righe di helixscreen.env sono state ignorate'
   At startup the toolhead holds filament, but the Box could not tell which slot it came from.: All'avvio la testina contiene filamento, ma il Box non è riuscito a capire da quale slot proviene.
   At target: Sul target
+  At {} the tower needs {}, over the {} limit of {}. It prints at {}.: "A {} la torre richiede {}, oltre il limite {} di {}. Stampa a {}."
+  At {} the walls need {}, over the {} limit of {}. They print at {}.: "A {} le pareti richiedono {}, oltre il limite {} di {}. Stampano a {}."
   At {}, about {} minutes.: A {}, circa {} minuti.
   Authentication failed: Autenticazione fallita
   Auto: Auto
@@ -1481,6 +1483,8 @@ translations:
   Default border thickness: Spessore bordo predefinito
   'Default: %s nozzle, %s bed': 'Predefinito: %s ugello, %s piano'
   'Default: %s nozzle, %s bed, %s chamber': 'Predefinito: %s ugello, %s piano, %s camera'
+  'Default: %s nozzle, %s bed, %s chamber, %s flow': "Predefinito: %s ugello, %s piano, %s camera, %s flusso"
+  'Default: %s nozzle, %s bed, %s flow': "Predefinito: %s ugello, %s piano, %s flusso"
   Defaults restored: Predefiniti ripristinati
   Define macros in your printer.cfg: Definire le macro nel proprio printer.cfg
   Delete: Elimina
@@ -1721,6 +1725,7 @@ translations:
   Endless Spool state unknown: Stato della bobina infinita sconosciuto
   Endstop {1} is stuck triggered: Il finecorsa {1} è bloccato in stato attivato
   Ensure Happy Hare or AFC is installed and configured: Assicurati che Happy Hare o AFC sia installato e configurato
+  Enter 0 for no cap, or at least {} mm³/s: "0 per nessun limite, altrimenti almeno {} mm³/s"
   Enter API Key: 'Inserisci chiave API'
   Enter Current PIN: Inserisci il PIN attuale
   Enter G-code command...: Inserisci comando G-code...
@@ -1980,6 +1985,8 @@ translations:
   Fans: Ventole
   Fans besides the part cooling fan. Control them on the Fans screen.: 'Ventole oltre a quella di raffreddamento del pezzo. Controllale nella schermata Ventole.'
   Farther: Più lontano
+  Fast sections print at {}, {} of the {} limit of {}.: "Le sezioni veloci stampano a {}, {} del limite {} di {}."
+  'Fast: {}, {}.': "Veloce: {}, {}."
   Favorites: 'Preferiti'
   Feature not available: Funzione non disponibile
   'Features: ': 'Caratteristiche: '
@@ -3062,6 +3069,8 @@ translations:
   Max Velocity: Velocità massima
   Max Z Accel: Accel. Z massima
   Max Z Velocity: Velocità Z massima
+  Max flow: "Flusso max"
+  Max flow must be %s-%s mm³/s: "Il flusso max deve essere %s-%s mm³/s"
   Max speed through corners (mm/s): Velocità massima in curva (mm/s)
   Maximum: Massimo
   Maximum acceleration (mm/s²): Accelerazione massima (mm/s²)
@@ -3594,6 +3603,7 @@ translations:
   Output Mode: Modalità uscita
   Output Pin: Pin di uscita
   Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it.: 'Fuori dal consueto ({:.2f}-{:.2f}) per un estrusore {}. Conviene rimisurare prima di fidarsene.'
+  'Over {}: prints at {}.': "Oltre {}: stampa a {}."
   Overheating: Surriscaldamento
   'Overlay Visits: ': 'Visite overlay: '
   Overlays Opened: Overlay aperti
@@ -5319,6 +5329,7 @@ translations:
   : "La macro non è riuscita durante l'esecuzione: {3}. Di solito una macro fallisce così quando usa un parametro che lo slicer non ha passato o un oggetto che la stampante non ha."
   The measured offset between toolheads is outside the allowed range.: 'L''offset misurato tra le testine è fuori dall''intervallo consentito.'
   The message your printer's macros show (M117): 'Il messaggio mostrato dalle macro della stampante (M117)'
+  The most this hotend melts, any material: "Il massimo che fonde questo hotend, qualsiasi materiale"
   ? The mounted nozzle heats to {} and cools again while the heater's safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes.
   : L'ugello montato si scalda a {} e si raffredda di nuovo mentre viene adattato il modello di sicurezza del riscaldatore. Tieni spenta la ventola pezzo e il materiale infiammabile lontano dalla testina. Richiede diversi minuti.
   The new IPv4 settings could not be marked as kept, so the next start undoes them.: 'Impossibile segnare come mantenute le nuove impostazioni IPv4, quindi il prossimo avvio le annullerà.'
@@ -6408,6 +6419,7 @@ translations:
   'helixscreen.env ignored: writable by other users': 'helixscreen.env ignorato: scrivibile da altri utenti'
   'helixscreen.env ignored: {}': 'helixscreen.env ignorato: {}'
   homes, then moves fast: esegue l'homing, poi si muove veloce
+  hotend: "hotend"
   idle: inattivo
   in unit {} slot {}: 'nell''unità {} slot {}'
   in {}: 'in {}'

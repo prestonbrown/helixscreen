@@ -523,6 +523,8 @@ translations:
   At least {} lines in helixscreen.env were ignored: 'helixscreen.env の少なくとも{}行が無視されました'
   At startup the toolhead holds filament, but the Box could not tell which slot it came from.: 起動時にツールヘッドにフィラメントがありますが、どのスロットからのものかボックスが判別できませんでした。
   At target: 目標どおり
+  At {} the tower needs {}, over the {} limit of {}. It prints at {}.: "{}ではタワーに{}が必要で、{}の上限{}を超えます。{}で印刷します。"
+  At {} the walls need {}, over the {} limit of {}. They print at {}.: "{}では壁に{}が必要で、{}の上限{}を超えます。{}で印刷します。"
   At {}, about {} minutes.: '{} で約{}分です。'
   Authentication failed: 認証に失敗しました
   Auto: 自動
@@ -1481,6 +1483,8 @@ translations:
   Default border thickness: デフォルトの境界線の太さ
   'Default: %s nozzle, %s bed': 'デフォルト: ノズル %s、ベッド %s'
   'Default: %s nozzle, %s bed, %s chamber': 'デフォルト: ノズル %s、ベッド %s、チャンバー %s'
+  'Default: %s nozzle, %s bed, %s chamber, %s flow': "デフォルト: ノズル %s、ベッド %s、チャンバー %s、流量 %s"
+  'Default: %s nozzle, %s bed, %s flow': "デフォルト: ノズル %s、ベッド %s、流量 %s"
   Defaults restored: デフォルトを復元しました
   Define macros in your printer.cfg: printer.cfg でマクロを定義してください
   Delete: 削除
@@ -1721,6 +1725,7 @@ translations:
   Endless Spool state unknown: エンドレススプールの状態は不明です
   Endstop {1} is stuck triggered: エンドストップ {1} が反応したままです
   Ensure Happy Hare or AFC is installed and configured: Happy Hare または AFC がインストールされ、設定されていることを確認してください
+  Enter 0 for no cap, or at least {} mm³/s: "上限なしは0、それ以外は{} mm³/s以上"
   Enter API Key: 'APIキーを入力'
   Enter Current PIN: 現在の PIN を入力
   Enter G-code command...: G-code コマンドを入力...
@@ -1980,6 +1985,8 @@ translations:
   Fans: ファン
   Fans besides the part cooling fan. Control them on the Fans screen.: 'パーツ冷却ファン以外のファン。ファン画面で操作できます。'
   Farther: 遠く
+  Fast sections print at {}, {} of the {} limit of {}.: "高速部分は{}、{}で印刷します({}の上限{})。"
+  'Fast: {}, {}.': "高速: {}、{}。"
   Favorites: 'お気に入り'
   Feature not available: この機能は利用できません
   'Features: ': '機能: '
@@ -3062,6 +3069,8 @@ translations:
   Max Velocity: 最大速度
   Max Z Accel: 最大Z加速度
   Max Z Velocity: 最大Z速度
+  Max flow: "最大流量"
+  Max flow must be %s-%s mm³/s: "最大流量は%s-%s mm³/sにしてください"
   Max speed through corners (mm/s): コーナー通過時の最大速度 (mm/s)
   Maximum: 最大
   Maximum acceleration (mm/s²): 最大加速度 (mm/s²)
@@ -3594,6 +3603,7 @@ translations:
   Output Mode: 出力モード
   Output Pin: 出力ピン
   Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it.: '通常範囲（{:.2f}-{:.2f}、{} エクストルーダー）外です。信頼する前に再測定をおすすめします。'
+  'Over {}: prints at {}.': "{}超過: {}で印刷します。"
   Overheating: 過熱
   'Overlay Visits: ': 'オーバーレイ表示回数: '
   Overlays Opened: 開いたオーバーレイ数
@@ -5319,6 +5329,7 @@ translations:
   : '実行中にマクロが失敗しました: {3}。スライサーが渡していないパラメーターや、プリンターにないオブジェクトを使うと、マクロはこのように失敗することがよくあります。'
   The measured offset between toolheads is outside the allowed range.: '測定したツールヘッド間のオフセットが許容範囲外です。'
   The message your printer's macros show (M117): 'プリンターのマクロが表示するメッセージ (M117)'
+  The most this hotend melts, any material: "このホットエンドが溶かせる最大量(全材料)"
   ? The mounted nozzle heats to {} and cools again while the heater's safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes.
   : ヒーターの安全モデルを測定する間、装着中のノズルが{}まで加熱され再び冷却されます。パーツファンはオフにし、引火しやすい物をヘッドから遠ざけてください。数分かかります。
   The new IPv4 settings could not be marked as kept, so the next start undoes them.: '新しいIPv4設定を保持済みとして記録できなかったため、次回の起動時に元に戻されます。'
@@ -6408,6 +6419,7 @@ translations:
   'helixscreen.env ignored: writable by other users': 'helixscreen.env は無視されました：他のユーザーが書き込み可能です'
   'helixscreen.env ignored: {}': 'helixscreen.env は無視されました：{}'
   homes, then moves fast: 原点復帰後に高速移動
+  hotend: "ホットエンド"
   idle: アイドル
   in unit {} slot {}: 'ユニット {} スロット {}'
   in {}: '{}内'

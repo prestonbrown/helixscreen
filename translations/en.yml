@@ -526,6 +526,8 @@ translations:
   At least {} lines in helixscreen.env were ignored: At least {} lines in helixscreen.env were ignored
   At startup the toolhead holds filament, but the Box could not tell which slot it came from.: At startup the toolhead holds filament, but the Box could not tell which slot it came from.
   At target: At target
+  At {} the tower needs {}, over the {} limit of {}. It prints at {}.: At {} the tower needs {}, over the {} limit of {}. It prints at {}.
+  At {} the walls need {}, over the {} limit of {}. They print at {}.: At {} the walls need {}, over the {} limit of {}. They print at {}.
   At {}, about {} minutes.: At {}, about {} minutes.
   Authentication failed: Authentication failed
   Auto: Auto
@@ -1479,6 +1481,8 @@ translations:
   Default border thickness: Default border thickness
   'Default: %s nozzle, %s bed': 'Default: %s nozzle, %s bed'
   'Default: %s nozzle, %s bed, %s chamber': 'Default: %s nozzle, %s bed, %s chamber'
+  'Default: %s nozzle, %s bed, %s chamber, %s flow': 'Default: %s nozzle, %s bed, %s chamber, %s flow'
+  'Default: %s nozzle, %s bed, %s flow': 'Default: %s nozzle, %s bed, %s flow'
   Defaults restored: Defaults restored
   Define macros in your printer.cfg: Define macros in your printer.cfg
   Delete: Delete
@@ -1712,6 +1716,7 @@ translations:
   Endless Spool state unknown: Endless Spool state unknown
   Endstop {1} is stuck triggered: Endstop {1} is stuck triggered
   Ensure Happy Hare or AFC is installed and configured: Ensure Happy Hare or AFC is installed and configured
+  Enter 0 for no cap, or at least {} mm³/s: Enter 0 for no cap, or at least {} mm³/s
   Enter API Key: Enter API Key
   Enter Current PIN: Enter Current PIN
   Enter G-code command...: Enter G-code command...
@@ -1971,6 +1976,8 @@ translations:
   Fans: Fans
   Fans besides the part cooling fan. Control them on the Fans screen.: Fans besides the part cooling fan. Control them on the Fans screen.
   Farther: Farther
+  Fast sections print at {}, {} of the {} limit of {}.: Fast sections print at {}, {} of the {} limit of {}.
+  'Fast: {}, {}.': 'Fast: {}, {}.'
   Favorites: Favorites
   Feature not available: Feature not available
   'Features: ': 'Features: '
@@ -3035,6 +3042,8 @@ translations:
   Max Velocity: Max Velocity
   Max Z Accel: Max Z Accel
   Max Z Velocity: Max Z Velocity
+  Max flow: Max flow
+  Max flow must be %s-%s mm³/s: Max flow must be %s-%s mm³/s
   Max speed through corners (mm/s): Max speed through corners (mm/s)
   Maximum: Maximum
   Maximum acceleration (mm/s²): Maximum acceleration (mm/s²)
@@ -3568,6 +3577,7 @@ translations:
   Output Mode: Output Mode
   Output Pin: Output Pin
   Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it.: 'Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it.'
+  'Over {}: prints at {}.': 'Over {}: prints at {}.'
   Overheating: Overheating
   'Overlay Visits: ': 'Overlay Visits: '
   Overlays Opened: Overlays Opened
@@ -5285,6 +5295,7 @@ translations:
   : 'The macro failed while running: {3}. A macro usually fails like this when it uses a parameter the slicer did not pass or an object the printer does not have.'
   The measured offset between toolheads is outside the allowed range.: The measured offset between toolheads is outside the allowed range.
   The message your printer's macros show (M117): The message your printer's macros show (M117)
+  The most this hotend melts, any material: The most this hotend melts, any material
   ? The mounted nozzle heats to {} and cools again while the heater's safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes.
   : The mounted nozzle heats to {} and cools again while the heater's safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes.
   The new IPv4 settings could not be marked as kept, so the next start undoes them.: The new IPv4 settings could not be marked as kept, so the next start undoes them.
@@ -6375,6 +6386,7 @@ translations:
   'helixscreen.env ignored: writable by other users': 'helixscreen.env ignored: writable by other users'
   'helixscreen.env ignored: {}': 'helixscreen.env ignored: {}'
   homes, then moves fast: homes, then moves fast
+  hotend: hotend
   idle: idle
   in unit {} slot {}: in unit {} slot {}
   in {}: in {}

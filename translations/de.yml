@@ -523,6 +523,8 @@ translations:
   At least {} lines in helixscreen.env were ignored: 'Mindestens {} Zeilen in helixscreen.env wurden ignoriert'
   At startup the toolhead holds filament, but the Box could not tell which slot it came from.: Beim Start enthält der Werkzeugkopf Filament, aber die Box konnte nicht erkennen, aus welchem Slot es stammt.
   At target: Am Ziel
+  At {} the tower needs {}, over the {} limit of {}. It prints at {}.: "Bei {} braucht der Turm {}, mehr als das {}-Limit von {}. Er druckt mit {}."
+  At {} the walls need {}, over the {} limit of {}. They print at {}.: "Bei {} brauchen die Wände {}, mehr als das {}-Limit von {}. Sie drucken mit {}."
   At {}, about {} minutes.: Bei {} etwa {} Minuten.
   Authentication failed: Authentifizierung fehlgeschlagen
   Auto: Automatisch
@@ -1481,6 +1483,8 @@ translations:
   Default border thickness: Standard-Rahmendicke
   'Default: %s nozzle, %s bed': 'Standard: %s Düse, %s Bett'
   'Default: %s nozzle, %s bed, %s chamber': 'Standard: %s Düse, %s Bett, %s Kammer'
+  'Default: %s nozzle, %s bed, %s chamber, %s flow': "Standard: %s Düse, %s Bett, %s Kammer, %s Fluss"
+  'Default: %s nozzle, %s bed, %s flow': "Standard: %s Düse, %s Bett, %s Fluss"
   Defaults restored: Standardeinstellungen wiederhergestellt
   Define macros in your printer.cfg: Makros in Ihrer printer.cfg definieren
   Delete: Löschen
@@ -1721,6 +1725,7 @@ translations:
   Endless Spool state unknown: 'Endlosspule: Status unbekannt'
   Endstop {1} is stuck triggered: Endschalter {1} bleibt ausgelöst
   Ensure Happy Hare or AFC is installed and configured: Stellen Sie sicher, dass Happy Hare oder AFC installiert und konfiguriert ist
+  Enter 0 for no cap, or at least {} mm³/s: "0 für keine Grenze, sonst mindestens {} mm³/s"
   Enter API Key: 'API-Schlüssel eingeben'
   Enter Current PIN: Aktuelle PIN eingeben
   Enter G-code command...: G-Code-Befehl eingeben...
@@ -1980,6 +1985,8 @@ translations:
   Fans: Lüfter
   Fans besides the part cooling fan. Control them on the Fans screen.: 'Lüfter außer dem Bauteillüfter. Steuere sie im Lüfter-Bildschirm.'
   Farther: Weiter
+  Fast sections print at {}, {} of the {} limit of {}.: "Schnelle Abschnitte drucken mit {}, {} vom {}-Limit von {}."
+  'Fast: {}, {}.': "Schnell: {}, {}."
   Favorites: 'Favoriten'
   Feature not available: Funktion nicht verfügbar
   'Features: ': 'Funktionen: '
@@ -3062,6 +3069,8 @@ translations:
   Max Velocity: Max. Geschwindigkeit
   Max Z Accel: Max. Z-Beschl.
   Max Z Velocity: Max. Z-Geschw.
+  Max flow: "Max. Fluss"
+  Max flow must be %s-%s mm³/s: "Max. Fluss muss %s-%s mm³/s sein"
   Max speed through corners (mm/s): Max. Geschwindigkeit durch Ecken (mm/s)
   Maximum: Maximum
   Maximum acceleration (mm/s²): Maximale Beschleunigung (mm/s²)
@@ -3594,6 +3603,7 @@ translations:
   Output Mode: Ausgabemodus
   Output Pin: Ausgangspin
   Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it.: 'Außerhalb des Üblichen ({:.2f}-{:.2f}) für einen {}-Extruder. Vor dem Vertrauen erneut messen.'
+  'Over {}: prints at {}.': "Über {}: druckt mit {}."
   Overheating: Überhitzung
   'Overlay Visits: ': 'Overlay-Aufrufe: '
   Overlays Opened: Geöffnete Overlays
@@ -5319,6 +5329,7 @@ translations:
   : 'Das Makro ist bei der Ausführung fehlgeschlagen: {3}. Ein Makro schlägt meist so fehl, wenn es einen Parameter verwendet, den der Slicer nicht übergeben hat, oder ein Objekt, das der Drucker nicht hat.'
   The measured offset between toolheads is outside the allowed range.: 'Der gemessene Offset zwischen den Werkzeugköpfen liegt außerhalb des erlaubten Bereichs.'
   The message your printer's macros show (M117): 'Die Meldung, die die Makros deines Druckers anzeigen (M117)'
+  The most this hotend melts, any material: "Was dieses Hotend höchstens schmilzt, jedes Material"
   ? The mounted nozzle heats to {} and cools again while the heater's safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes.
   : Die montierte Düse heizt auf {} und kühlt wieder ab, während das Sicherheitsmodell der Heizung ermittelt wird. Lassen Sie den Bauteillüfter aus und halten Sie brennbares Material vom Kopf fern. Das dauert mehrere Minuten.
   The new IPv4 settings could not be marked as kept, so the next start undoes them.: 'Die neuen IPv4-Einstellungen konnten nicht als behalten markiert werden, daher macht der nächste Start sie rückgängig.'
@@ -6408,6 +6419,7 @@ translations:
   'helixscreen.env ignored: writable by other users': 'helixscreen.env ignoriert: von anderen Benutzern beschreibbar'
   'helixscreen.env ignored: {}': 'helixscreen.env ignoriert: {}'
   homes, then moves fast: referenziert, dann schnelle Bewegungen
+  hotend: "Hotend"
   idle: Leerlauf
   in unit {} slot {}: 'in Einheit {} Slot {}'
   in {}: 'in {}'

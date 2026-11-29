@@ -275,6 +275,9 @@ class PaTuningOverlay : public OverlayBase {
     /// nonlinear setup's acceleration note.
     void query_max_accel();
     void refresh_accel_note();
+    /// The flow note for @p params: the firmware tower's when @p nonlinear, else the
+    /// classic tower's (whose speeds build_params() already held to the limit).
+    void refresh_flow_note(const helix::pa::TestPrintParams& params, bool nonlinear);
     /// Confirm-dialog options whose callbacks die with this object.
     ConfirmOptions owned_confirm();
     void begin_upload();
@@ -399,6 +402,11 @@ class PaTuningOverlay : public OverlayBase {
     char summary_buf_[640] = {};
     helix::Subject nl_accel_{};
     char nl_accel_buf_[192] = {};
+    /// How the tower's speeds meet the max volumetric flow; "" while it is unknown.
+    helix::Subject flow_note_{};
+    char flow_note_buf_[256] = {};
+    /// 0 no note, 1 a note, 2 a warning: the printer's own speeds are over the limit.
+    helix::Subject flow_state_{};
     helix::Subject can_start_{};
     helix::Subject nl_available_{};
     helix::Subject nl_mode_{};

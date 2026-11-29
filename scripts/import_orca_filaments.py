@@ -40,6 +40,9 @@ _MATERIAL_FACT_KEYS = (
 
 BED_PRIORITY = ("textured_plate_temp", "hot_plate_temp", "cool_plate_temp")
 
+# Orca's per-filament melt limit in mm^3/s, emitted as `max_volumetric_speed`.
+FLOW_KEY = "filament_max_volumetric_speed"
+
 
 def load_profiles(root: str) -> dict:
     """Map every profile's `name` -> profile dict, across the whole tree."""
@@ -114,8 +117,22 @@ def _slug(brand: str, name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", raw).strip("-")
 
 
-def build_product(resolved: dict, base_type_range):
-    """Turn a resolved Orca profile into a filaments.json product dict."""
+def max_flow(resolved: dict):
+    """The profile's max volumetric speed in mm^3/s, or None when it states none."""
+    v = first_scalar(resolved.get(FLOW_KEY))
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return None
+    return round(f, 2) if f > 0 else None
+
+
+def build_product(resolved: dict, base_type_range, base_type_flow=None):
+    """Turn a resolved Orca profile into a filaments.json product dict.
+
+    `max_volumetric_speed` is emitted only where it differs from the type's own
+    (`base_type_flow`), as the nozzle range is: a product inherits its type's.
+    """
     orca_type = first_scalar(resolved.get("filament_type")) or ""
     brand = first_scalar(resolved.get("filament_vendor")) or "Generic"
     orca_id = resolved.get("filament_id", "")  # top-level bare string
@@ -167,6 +184,9 @@ def build_product(resolved: dict, base_type_range):
     dval = first_scalar(density)
     if dval and float(dval) > 0:
         product["density"] = round(float(dval), 3)
+    flow = max_flow(resolved)
+    if flow is not None and flow != base_type_flow:
+        product["max_volumetric_speed"] = flow
     if orca_id:
         product["orca_id"] = orca_id
     return product
@@ -211,12 +231,13 @@ def _display_name(profile_name: str, brand: str) -> str:
     return name or profile_name
 
 
-def _add_product(products, seen, resolved, profile_name, type_ranges):
+def _add_product(products, seen, resolved, profile_name, type_ranges, flows):
     """Build one product from a resolved profile, collapsing per-color duplicates."""
     brand = first_scalar(resolved.get("filament_vendor")) or "Generic"
     resolved["_product_name"] = _display_name(profile_name, brand)
     orca_type = first_scalar(resolved.get("filament_type")) or ""
-    product = build_product(resolved, type_ranges.get(map_type(orca_type)))
+    our_type = map_type(orca_type)
+    product = build_product(resolved, type_ranges.get(our_type), flows.get(our_type))
     if product.get("orca_id") and resolved.get("_filament_id_inherited"):
         product["_orca_id_inherited"] = True
     key = (product["brand"], product["name"])
@@ -265,22 +286,76 @@ def resolve_vendor_profile(profile: dict, by_name: dict) -> dict:
     return resolved
 
 
+def _library_profiles(orca_root):
+    """The OrcaFilamentLibrary's profiles by name (the whole tree when it has none)."""
+    lib_root = os.path.join(orca_root, "OrcaFilamentLibrary", "filament")
+    return load_profiles(lib_root if os.path.isdir(lib_root) else orca_root)
+
+
+def _orca_names_for_type(type_name):
+    """The Orca filament_type spellings that stand for our type @p type_name."""
+    names = [type_name]
+    if type_name in ORCA_TYPE_OVERRIDES:
+        names.append(ORCA_TYPE_OVERRIDES[type_name])
+    names += [orca for orca, ours in TYPE_MAP.items() if ours == type_name and orca != type_name]
+    return names
+
+
+def type_flows(by_name, type_names):
+    """Each type's max volumetric speed from Orca's generic profiles.
+
+    For each Orca spelling of the type (_orca_names_for_type), in order: the
+    library's "Generic <type> @System" product, then a base template that
+    declares that filament_type itself. A type neither covers gets no entry.
+    """
+    flows = {}
+    for t in type_names:
+        for orca in _orca_names_for_type(t):
+            generic = by_name.get(f"Generic {orca} @System")
+            flow = max_flow(resolve_inherits(generic, by_name)) if generic else None
+            if flow is None:
+                for name in sorted(by_name):
+                    p = by_name[name]
+                    if (p.get("instantiation") != "true"
+                            and first_scalar(p.get("filament_type")) == orca):
+                        flow = max_flow(resolve_inherits(p, by_name))
+                        if flow is not None:
+                            break
+            if flow is not None:
+                flows[t] = flow
+                break
+    return flows
+
+
+def apply_type_flows(types, flows):
+    """Write each type row's `max_volumetric_speed` from @p flows, dropping a stale one."""
+    for t in types:
+        flow = flows.get(t["name"])
+        if flow is None:
+            t.pop("max_volumetric_speed", None)
+        else:
+            t["max_volumetric_speed"] = flow
+    return types
+
+
 def build_catalog(orca_root, seed, type_ranges, library_marker="OrcaFilamentLibrary",
-                  vendor_packs=None, id_products=None):
+                  vendor_packs=None, id_products=None, flows=None):
     """Products and library types from one Orca tree, plus the seed.
 
     `id_products`, the products of a second tag's tree, replaces the orca_ids
-    (overlay_orca_ids) before the seed merges in.
+    (overlay_orca_ids) before the seed merges in. `flows` maps a type to
+    its max volumetric speed, which its products then carry only where theirs
+    differs.
     """
+    if flows is None:
+        flows = {}
     if vendor_packs is None:
         vendor_packs = VENDOR_PACKS
     # The OrcaFilamentLibrary is self-contained (its own base/ dir). Resolve
     # inheritance ONLY within it: loading the ~30 other vendor packs clobbers
     # same-named bases (e.g. fdm_filament_pc) in the flat name->profile map and
     # corrupts inherited vendor + temperature values. See the collision test.
-    lib_root = os.path.join(orca_root, "OrcaFilamentLibrary", "filament")
-    load_root = lib_root if os.path.isdir(lib_root) else orca_root
-    by_name = load_profiles(load_root)
+    by_name = _library_profiles(orca_root)
     products = []
     seen = set()
     library_types = set()
@@ -295,7 +370,7 @@ def build_catalog(orca_root, seed, type_ranges, library_marker="OrcaFilamentLibr
         # map_type()'d: our catalog deliberately carries finer types than Orca.
         if orca_type:
             library_types.add(orca_type)
-        _add_product(products, seen, resolved, pname, type_ranges)
+        _add_product(products, seen, resolved, pname, type_ranges, flows)
     # Vendor packs add products only. Their types are not library types: Orca
     # shows a vendor pack's presets on that vendor's printers alone, so a lane
     # material matched against them would miss on every other printer.
@@ -310,7 +385,7 @@ def build_catalog(orca_root, seed, type_ranges, library_marker="OrcaFilamentLibr
             if profile.get("instantiation") != "true" or "@" in pname:
                 continue
             resolved = _own_filament_id(resolve_vendor_profile(profile, vendor_by_name), profile)
-            _add_product(products, seen, resolved, pname, type_ranges)
+            _add_product(products, seen, resolved, pname, type_ranges, flows)
     _drop_shared_inherited_orca_ids(products)
     if id_products is not None:
         overlay_orca_ids(products, id_products)
@@ -541,8 +616,11 @@ def main(argv=None):
     _check_id_tag(attributed_id_tag(existing), args.orca_id_tag, args.allow_id_tag_change,
                   args.out)
     ranges = _type_ranges(types)
+    flows = type_flows(_library_profiles(args.orca), [t["name"] for t in types])
+    apply_type_flows(types, flows)
     id_products = build_catalog(args.orca_ids, [], ranges)[0] if args.orca_ids else None
-    catalog, library_types = build_catalog(args.orca, seed, ranges, id_products=id_products)
+    catalog, library_types = build_catalog(args.orca, seed, ranges, id_products=id_products,
+                                           flows=flows)
     doc = {
         "_attribution": attribution(args.orca_tag, args.orca_id_tag),
         "orca_library_types": library_types,
