@@ -313,12 +313,15 @@ class UnitTypePanel : public LVGLUITestFixture {
         DisplaySettingsManager::instance().set_animations_enabled(animations_were_enabled_);
     }
 
-    void install(bool multi_unit, int lanes = 4) {
-        auto mock = std::make_unique<AmsBackendMock>(lanes);
+    void install(bool multi_unit) {
+        auto mock = std::make_unique<AmsBackendMock>(4);
         if (multi_unit)
             mock->set_multi_unit_mode(true);
         else
             mock->set_unit_model("Other", PathTopology::HUB);
+        install(std::move(mock));
+    }
+    void install(std::unique_ptr<AmsBackendMock> mock) {
         REQUIRE(mock->start().success());
         AmsState::instance().set_backend(std::move(mock));
         AmsState::instance().init_subjects(true);
@@ -872,14 +875,18 @@ TEST_CASE_METHOD(UnitTypePanel, "unit colors: the unit page on screen redraws in
 
 TEST_CASE_METHOD(UnitTypePanel, "unit colors: the drawn tray on screen takes new colors",
                  "[ams][unit-colors][ui_integration]") {
-    // One lane: the Box Turtle has no drawing for it, so the unit page draws the tray.
-    install(false, 1);
+    // A one-lane Box Turtle: its drawing has no set for one lane, so the unit page draws the
+    // tray in its shell.
+    auto mock = std::make_unique<AmsBackendMock>(1);
+    mock->set_afc_mode(true);
+    install(std::move(mock));
     open();
-    pick(0, "box_turtle");
     using helix::ui::ams_tray::s_tray;
     REQUIRE(s_tray.valid);
     REQUIRE(s_tray.shell != nullptr);
-    REQUIRE(std::string(s_tray.shell->id) == "box_turtle");
+    // The mock unit reports a climate, so it stands enclosed.
+    REQUIRE(std::string(s_tray.shell->id).rfind("box_turtle", 0) == 0);
+    REQUIRE(s_tray.shell->body_region >= 0);
     REQUIRE_FALSE(s_tray.art);
     CHECK(s_tray.colors.empty());
 
