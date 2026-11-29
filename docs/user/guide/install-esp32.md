@@ -118,6 +118,14 @@ To install it, open **Advanced** on the K-Touch and tap the plugin's **Install**
 
 Without the plugin, those files show no thumbnail and the per-tool filament checks have nothing to go on. Nothing else on the K-Touch needs the plugin.
 
+## Screen dimming and sleep
+
+The K-Touch dims and sleeps on the same timers as other screens. Set them under **Settings > Display**: [Screen Dim](settings/display.md#screen-dim) says how long it waits before dimming, and [Display Sleep](settings/display.md#display-sleep) how long before the screen turns off. **Brightness** sets how bright it is the rest of the time, and [Sleep While Printing](settings/display.md#sleep-while-printing) works as it does elsewhere. The K-Touch has no screensavers, so its Screen Dim row just dims.
+
+- **Touch the screen to wake it.** The touch that wakes a dimmed or sleeping K-Touch never presses anything under your finger. Lift it, then tap what you want.
+- **Sleep turns the backlight off.** The panel itself stays powered. The backlight comes back up over about a fifth of a second rather than in one step.
+- **A K-Touch whose touch panel was not found never dims or sleeps**, since nothing could wake it.
+
 ## What doesn't work yet on the K-Touch
 
 - The camera feed and QR code features

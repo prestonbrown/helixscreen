@@ -30,7 +30,7 @@ These docs are **end-user facing**. They must be written for people who are NOT 
 | `guide/home-panel.md` | Home dashboard, printer manager, custom images |
 | `guide/home-widgets.md` | Widget catalog: every Home Panel widget by group, sizes and hardware needs |
 | `guide/home-widgets-print.md` | Print widgets: Job Queue, Speed / Flow, Z-Offset, Exclude Objects, Camera |
-| `guide/home-widgets-filament.md` | Filament widgets: Clog Detection, Filament Buffer, Filament Dryer |
+| `guide/home-widgets-filament.md` | Filament widgets: Multi-Filament System Status strip, Clog Detection, Filament Buffer, Filament Dryer |
 | `guide/home-widgets-controls.md` | Control and system widgets: Toolhead, Bed Mesh, Tool Switcher, GCode Console, power, LEDs |
 | `guide/home-edit-mode.md` | Edit Mode: adding, moving and resizing widgets, pages |
 | `guide/printer-manager.md` | Printer Manager: name, model, custom printer image, capability chips |

@@ -190,7 +190,7 @@ When you open a file, HelixScreen compares it with your printer's own limits and
 
 On a Creality K1, K1C or K1 Max with the CFS upgrade, the CFS takes 5 mm of the bed's Y travel, so the check allows 5 mm less in Y while the CFS is connected.
 
-Nozzles are checked only on the toolheads the file prints with, and tool T0 in the file is compared with the printer's first toolhead, T1 with the second and so on. Where the printer reports which nozzle each toolhead has fitted, as the Snapmaker U1 does, that is what the file is compared with; the High Flow and standard checks need such a printer and a slicer that writes the nozzle type, such as OrcaSlicer.
+Nozzles are checked only on the toolheads the file prints with, and tool T0 in the file is compared with the printer's first toolhead, T1 with the second and so on. Where the printer reports which nozzle each toolhead has fitted, as the Snapmaker U1 does, that is what the file is compared with. Otherwise it is the nozzle size and flow type you set under [Settings > Printing > Toolhead](settings/printing.md#toolhead); a head whose flow type is **Not set** is not checked for High Flow. The High Flow and standard checks also need a slicer that writes the nozzle type, such as OrcaSlicer.
 
 A blocked file shows **File Does Not Fit This Printer**, naming each problem; re-slice it with a profile made for this printer. A nozzle mismatch alone shows **Sliced for a Different Setup**.
 
