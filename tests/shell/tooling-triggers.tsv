@@ -246,3 +246,4 @@ tests/shell/test_doc_images_gate.bats	scripts/check_doc_images.py scripts/qc/doc
 tests/shell/test_doc_anchors_gate.bats	scripts/doc_anchors.py scripts/qc/doc_anchors.sh scripts/quality-checks.sh
 tests/shell/test_depfile_moved_source.bats	mk/depfiles.mk
 tests/shell/test_helpers_tmpdir.bats	tests/shell/helpers.bash
+tests/shell/test_lab_smoke.bats	scripts/lab-smoke.sh
