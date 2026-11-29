@@ -3726,8 +3726,13 @@ TEST_CASE("hardware_profile macro flags report what discovery matched", "[teleme
         CHECK(m["has_nozzle_clean"] == false);
     }
 
+    SECTION("an in-place purge counts as a purge") {
+        auto m = section_for({"gcode_macro PURGE_FILAMENT"});
+        CHECK(m["has_purge_line"] == true);
+    }
+
     SECTION("a macro discovery does not recognize is not reported") {
-        auto m = section_for({"gcode_macro PURGE_FILAMENT", "gcode_macro PRINT_START"});
+        auto m = section_for({"gcode_macro MY_CUSTOM_MACRO", "gcode_macro PRINT_START"});
         CHECK(m["has_heat_soak"] == false);
         CHECK(m["has_purge_line"] == false);
         CHECK(m["has_print_start"] == true);
