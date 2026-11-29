@@ -130,6 +130,17 @@ sysv_self_update_unwritable() {
     contains "Cannot write the service definition" "$output"
 }
 
+@test "check_service_dest_space: a SysV self-update whose init script has the bare PATH line warns and proceeds" {
+    sysv_self_update_unwritable
+    printf '#!/bin/sh\nexport PATH="/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}"\n' > "$INIT_SCRIPT_DEST"
+    grep -qxF 'export PATH="/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}"' "$INIT_SCRIPT_DEST"
+
+    run check_service_dest_space
+    [ "$status" -eq 0 ]
+    contains "WARN: " "$output"
+    lacks "Cannot write the service definition" "$output"
+}
+
 @test "_self_update_needs_service_write: a fresh install always writes the service" {
     sysv_self_update_unwritable
     unset HELIX_SELF_UPDATE
