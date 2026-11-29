@@ -662,12 +662,16 @@ TEST_CASE("is_safe_text_param() takes vendor and product names, never a parser c
     // An apostrophe unquoted opens a quote for Klipper's shlex: every value is quoted.
     CHECK(helix::IMoonrakerAPI::quoted_gcode_param_value("Overture's") == "\"Overture's\"");
     CHECK(helix::IMoonrakerAPI::quoted_gcode_param_value("Polymaker") == "\"Polymaker\"");
+    // shlex reads a backslash inside double quotes as an escape for '"' and '\'.
+    CHECK(helix::IMoonrakerAPI::quoted_gcode_param_value("say \"hi\" a\\b") ==
+          "\"say \\\"hi\\\" a\\\\b\"");
 }
 
 TEST_CASE("material and text params refuse every character Klipper acts on, quoted or not",
           "[moonraker_validation][material][gcode_param]") {
-    // Klipper's line parser cuts at '#', ';' and '*' before any quoting is
-    // read; '"' and '\' end or escape the quoting; a line break ends the command.
+    // Unquoted, Klipper's parser cuts a value at '#' or ';', and a macro can hand a
+    // quoted value on unquoted; '"' and '\' end or escape the quoting; a line break
+    // ends the command.
     const std::string breakers[] = {"#",  ";",  "*",    "\"",   "\\",      "\n",
                                     "\r", "\t", "\x01", "\x7f", "\xc3\xbc"};
     for (const std::string& c : breakers) {

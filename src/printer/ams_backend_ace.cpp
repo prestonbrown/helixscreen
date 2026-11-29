@@ -742,6 +742,30 @@ void write_filament_fields(SlotInfo& slot, const SlotInfo& info) {
     slot.assign_filament_fields(info);
 }
 
+/// Why the ACEPRO inventory cannot hold @p material, or nullopt when it can.
+/// The driver saves its inventory through Klipper's SAVE_VARIABLE, whose
+/// ConfigParser raises on a `%` and takes Klipper into shutdown; a control
+/// character belongs in no material name. UTF-8 and other printable text pass.
+std::optional<AmsError> ace_material_refusal(const std::string& material, int slot_index) {
+    for (const char c : material) {
+        const auto byte = static_cast<unsigned char>(c);
+        if (c == '%') {
+            return AmsError(AmsResult::WRONG_STATE,
+                            fmt::format("ACE_SET_SLOT cannot carry '%' (material '{}')", material),
+                            lv_tr("the ACE can't store '%' in a material name"), "", slot_index);
+        }
+        if (byte < 0x20 || byte == 0x7F) {
+            return AmsError(AmsResult::WRONG_STATE,
+                            fmt::format("ACE_SET_SLOT cannot carry control character 0x{:02X} "
+                                        "(material '{}')",
+                                        byte, material),
+                            lv_tr("the ACE can't store control characters in a material name"), "",
+                            slot_index);
+        }
+    }
+    return std::nullopt;
+}
+
 } // namespace
 
 void AmsBackendAce::forget_user_temps_locked(int slot_index) {
@@ -825,7 +849,7 @@ std::string AmsBackendAce::set_slot_gcode(int slot_index, const SlotInfo& info) 
     helix::ams::populate_temps_from_slot_info(temps, info);
     const int nozzle = helix::ams::resolved_temps(temps).nozzle_temp;
     if (info.material.empty() || nozzle <= 0 || nozzle > 300 ||
-        !IMoonrakerAPI::is_safe_material_param(info.material)) {
+        ace_material_refusal(info.material, slot_index)) {
         return {};
     }
     const uint32_t rgb =
@@ -870,13 +894,9 @@ AmsError AmsBackendAce::apply_user_edit(int slot_index, const SlotInfo& info) {
     // its inventory, so the edit goes there and the lane waits for the hub to
     // restate it. Other drivers hold no write: the lane record is the edit.
     if (hub_stores_edits) {
-        // ACE_SET_SLOT cannot go without its MATERIAL, so a material outside
-        // is_safe_material_param()'s set (letters, digits, space and
-        // + - _ . ( ) /) refuses the whole write and nothing is sent.
-        if (!info.material.empty() && !IMoonrakerAPI::is_safe_material_param(info.material)) {
-            spdlog::warn("[ACE] Skipping ACE_SET_SLOT - unsafe characters in material: {}",
-                         info.material);
-            return AmsErrorHelper::material_not_sendable(info.material, /*rest_saved=*/false);
+        if (auto refusal = ace_material_refusal(info.material, slot_index)) {
+            spdlog::warn("[ACE] {}", refusal->technical_msg);
+            return *refusal;
         }
         const std::string gcode = set_slot_gcode(slot_index, info);
         if (gcode.empty()) {

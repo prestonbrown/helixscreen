@@ -3861,35 +3861,40 @@ TEST_CASE("ACE on the ACEPRO driver refuses an edit the inventory cannot hold",
     CHECK(b.get_slot_info(0).material == "PLA");
 }
 
-TEST_CASE("ACE on the ACEPRO driver sends no slot write for a material outside the G-code-safe set",
+// The driver saves its inventory through SAVE_VARIABLE, which shuts Klipper
+// down on a '%'. Other text, UTF-8 included, goes out quoted.
+TEST_CASE("ACE on the ACEPRO driver refuses a material name the inventory cannot save",
           "[ams][ace][kobra][filament_slot_override][gcode_param]") {
     helix::test::RegisteredBackend<AmsBackendAceTestHelper> harness;
     AmsBackendAceTestHelper& b = *harness;
     b.test_handle_status_update(
         status_notification("ace_instance_0", json{{"slots", slot_reading("PLA", "#FF5500")}}));
+    SlotInfo edit = b.get_slot_info(0);
+    edit.color_rgb = 0x00FF80;
+    edit.nozzle_temp_min = 240;
+    edit.nozzle_temp_max = 250;
 
-    for (const char* material : {"PLA #2", "PLA;M112", "PLA*3", "PLA, Matte"}) {
-        INFO(material);
-        SlotInfo edit = b.get_slot_info(0);
-        edit.material = material;
-        edit.color_rgb = 0x00FF80;
-        edit.nozzle_temp_min = 200;
-        edit.nozzle_temp_max = 220;
+    SECTION("a '%' is refused with nothing sent") {
+        edit.material = "PETG-CF 15%";
         const auto err = b.commit_user_edit(0, b.get_slot_info(0), edit);
-
-        CHECK(err.result == AmsResult::COMMAND_FAILED);
-        // The message says the whole edit was refused, not only the material.
-        CHECK(err.user_msg ==
-              helix::AmsErrorHelper::material_not_sendable(material, false).user_msg);
-        CHECK(err.user_msg !=
-              helix::AmsErrorHelper::material_not_sendable(material, true).user_msg);
-        // Nothing went out, so nothing is reported as partly saved.
-        CHECK_FALSE(err.partially_applied);
+        CHECK_FALSE(err.success());
+        CHECK_FALSE(err.user_msg.empty());
         CHECK(b.captured_gcodes.empty());
         CHECK_FALSE(AceTestAccess::get_override(b, 0).has_value());
-        CHECK_FALSE(helix::ams::lane_sources(harness.lane(0)).pending.has_value());
         CHECK(b.get_slot_info(0).material == "PLA");
-        CHECK(b.get_slot_info(0).color_rgb == 0xFF5500u);
+    }
+    SECTION("a control character is refused with nothing sent") {
+        edit.material = "PETG\tCF";
+        CHECK_FALSE(b.commit_user_edit(0, b.get_slot_info(0), edit).success());
+        CHECK(b.captured_gcodes.empty());
+    }
+    SECTION("a UTF-8 name goes out quoted") {
+        edit.material = "PLA+ \xE9\xAB\x98\xE9\x80\x9F #1; x"; // "PLA+ 高速 #1; x"
+        REQUIRE(b.commit_user_edit(0, b.get_slot_info(0), edit).success());
+        CHECK(b.captured_gcodes ==
+              std::vector<std::string>{"ACE_SET_SLOT INSTANCE=0 INDEX=0 COLOR=0,255,128 "
+                                       "MATERIAL=\"PLA+ \xE9\xAB\x98\xE9\x80\x9F #1; x\" "
+                                       "TEMP=245"});
     }
 }
 
