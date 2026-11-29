@@ -4,8 +4,9 @@
 #include "ui_print_start_controller.h"
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/backend_harness.h"
 #include "../test_helpers/registered_backend.h"
-#include "ams_backend_mock.h"
+#include "ams_backend_snapmaker.h"
 #include "core/update_queue.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
@@ -15,6 +16,7 @@
 
 using namespace helix;
 
+#if HELIX_HAS_SNAPMAKER
 // A file whose routing is known writes that routing in the pre-print send,
 // not the previous job's crossover.
 TEST_CASE("a reprint with an explicit routing sends that map", "[pa_tune][preprint]") {
@@ -26,8 +28,7 @@ TEST_CASE("a reprint with an explicit routing sends that map", "[pa_tune][prepri
     client.connect("ws://mock/websocket", []() {}, []() {});
     MoonrakerAPI api{client, ps};
     helix::ui::PrintStartController controller{ps, &api};
-    test::RegisteredBackend<AmsBackendMock> backend(4);
-    backend->set_snapmaker_mode(true);
+    test::RegisteredBackend<test::WiredBackend<AmsBackendSnapmaker>> backend;
     REQUIRE(backend->requires_preprint_send());
 
     controller.initiate_reprint_with_routing(
@@ -41,3 +42,4 @@ TEST_CASE("a reprint with an explicit routing sends that map", "[pa_tune][prepri
     client.stop_temperature_simulation();
     client.disconnect();
 }
+#endif // HELIX_HAS_SNAPMAKER

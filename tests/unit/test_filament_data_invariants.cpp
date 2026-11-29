@@ -579,7 +579,6 @@ TEST_CASE_METHOD(HelixTestFixture, "every mock-backend fixture material resolves
         {"mixed_topology", [](helix::AmsBackendMock& b) { b.set_mixed_topology_mode(true); }},
         {"vivid_mixed", [](helix::AmsBackendMock& b) { b.set_vivid_mixed_mode(true); }},
         {"htlf_toolchanger", [](helix::AmsBackendMock& b) { b.set_htlf_toolchanger_mode(true); }},
-        {"snapmaker", [](helix::AmsBackendMock& b) { b.set_snapmaker_mode(true); }},
     };
 
     size_t checked = 0;

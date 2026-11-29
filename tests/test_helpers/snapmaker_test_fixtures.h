@@ -49,6 +49,7 @@
 #include "test_helpers/snapmaker_test_access.h"
 #include "test_helpers/step_operation_helpers.h"
 #include "test_helpers/toast_log.h"
+#include "test_helpers/u1_wire.h"
 #include "tool_state.h"
 #include "translation_loader.h"
 
@@ -830,20 +831,6 @@ inline json make_detect_card(int head, const json& card_uid) {
                                  : json{{"MAIN_TYPE", "NONE"}});
     }
     return json{{"filament_detect", json{{"info", info}}}};
-}
-
-inline json make_task_routing(std::vector<int> map, std::vector<bool> used) {
-    map.resize(32, 0);
-    json map_arr = json::array();
-    for (int head : map) {
-        map_arr.push_back(head);
-    }
-    json used_arr = json::array();
-    for (bool b : used) {
-        used_arr.push_back(b);
-    }
-    return json{
-        {"print_task_config", json{{"extruder_map_table", map_arr}, {"extruders_used", used_arr}}}};
 }
 
 inline void translucent_head_echoed(FilamentRecordHarness& h) {

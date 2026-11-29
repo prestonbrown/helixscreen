@@ -84,3 +84,17 @@ TEST_CASE("Mock outside tool-changer mode keeps the inherited rule", "[ams][tool
     }
     CHECK(any_unloadable);
 }
+
+TEST_CASE("Mock tool changer publishes no entry sensor", "[ams][mock][entry_sensor]") {
+    AmsBackendMock mock(4);
+    mock.set_tool_changer_mode(true);
+    for (int i = 0; i < 4; i++)
+        CHECK_FALSE(mock.slot_has_prep_sensor(i));
+}
+
+TEST_CASE("Mock tool changer publishes no toolhead sensor", "[ams][mock][entry_sensor]") {
+    // klipper-toolchanger publishes no per-tool filament sensor.
+    AmsBackendMock tc(4);
+    tc.set_tool_changer_mode(true);
+    CHECK_FALSE(tc.get_system_info().units[0].has_toolhead_sensor);
+}

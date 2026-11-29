@@ -182,7 +182,7 @@ class AmsBackendMock : public AmsBackend,
     AmsError select_slot(int slot_index) override;
     AmsError change_tool(int tool_number) override;
     /// Docks the mounted tool on the personas whose hardware can (tool
-    /// changer, Snapmaker U1, AFC with a Toolchanger unit): the unload simulation, ending with no
+    /// changer, AFC with a Toolchanger unit): the unload simulation, ending with no
     /// tool. Every persona publishes IToolPark; supports_tool_park() answers per persona.
     AmsError park_active_tool() override;
     [[nodiscard]] bool supports_tool_park() const override;
@@ -191,12 +191,6 @@ class AmsBackendMock : public AmsBackend,
     /// none has run. The unload itself ignores the slot, so tests asserting
     /// which target a dispatch surface chose read it here.
     [[nodiscard]] std::optional<int> last_unload_slot() const;
-
-    // Batch filament ops: advertised in Snapmaker mode so the picker UI is
-    // drivable in --test. Rehearses the real script (see the .cpp) and then
-    // runs the single-op simulation.
-    AmsError load_filament_batch(const std::vector<int>& slots) override;
-    AmsError unload_filament_batch(const std::vector<int>& slots) override;
 
     // Recovery
     AmsError recover() override;
@@ -302,24 +296,12 @@ class AmsBackendMock : public AmsBackend,
     [[nodiscard]] helix::printer::EndlessSpoolConfig get_endless_spool_config() const override;
 
     // Tool mapping
-    /// The APPLIED routing, gated the way the emulated firmware gates it.
-    ///
-    /// In Snapmaker mode that gate is AmsBackendSnapmaker::task_routing(): empty
-    /// until a task is configured, because the U1's idle table is a firmware
-    /// default and not a statement about any file. Returning the attachment map
-    /// there would publish a confident [0,1,2,3] the real machine never publishes,
-    /// and FilamentMapper::effective_routing() takes any non-empty answer as the
-    /// truth - so every --test run would resolve each tool to its own head index
-    /// and rehearse a branch the hardware does not take.
+    /// The applied routing: the slot table's forward map, empty in tool changer
+    /// mode, whose tools are its slots.
     [[nodiscard]] std::vector<int> get_tool_mapping() const override;
-    /// Four fixed heads in Snapmaker mode, lane-per-tool otherwise. The
-    /// inherited identity agrees for T0-T3 and diverges from T4 up, which is
-    /// exactly where a U1 file with extended tools lands.
-    [[nodiscard]] helix::FirmwareRouting firmware_default_routing() const override;
-    /// PrePrintSend in Snapmaker mode, otherwise whatever
-    /// set_remap_strategy() was given — Native by default, because every other
-    /// mode stands in for a backend that owns its tool->slot table and writes it
-    /// directly (AFC, CFS, Happy Hare, QIDI, the tool changer).
+    /// Whatever set_remap_strategy() was given: Native by default, because
+    /// every mode stands in for a backend that owns its tool->slot table and
+    /// writes it directly (AFC, CFS, Happy Hare, QIDI, the tool changer).
     ///
     /// Answering None for those modes would leave every `can this backend remap`
     /// gate dead under --test, so the remap picker those five backends reach
@@ -331,8 +313,7 @@ class AmsBackendMock : public AmsBackend,
     [[nodiscard]] bool tool_numbers_name_lanes() const override;
 
     /// One head per slot where the persona's backend has one per tool (tool
-    /// changer, Snapmaker), one shared head otherwise; the Snapmaker batches
-    /// all of them, as AmsBackendSnapmaker does.
+    /// changer), one shared head otherwise.
     /// A tool-changer persona answers as AmsBackendToolChanger does with no feed.
     [[nodiscard]] HeadFilamentOps head_filament_ops(int head) const override;
     [[nodiscard]] int filament_head_count() const override;
@@ -340,7 +321,6 @@ class AmsBackendMock : public AmsBackend,
     [[nodiscard]] std::optional<int> head_source_slot(int head,
                                                       const AmsSystemInfo& info) const override;
     [[nodiscard]] std::optional<bool> head_has_filament(int head) const override;
-    [[nodiscard]] int max_heads_per_filament_op() const override;
 
     /// Emulate a backend that declares a different route. The shape worth
     /// reaching for is RemapStrategy::None — ACE, or a single-extruder printer
@@ -356,17 +336,6 @@ class AmsBackendMock : public AmsBackend,
     /// discovered yet: AD5X IFS before `_IFS_VARS`. Declared route, unusable.
     /// Reached in a mock run with HELIX_MOCK_REMAP_READY=0.
     void set_remap_ready(bool ready);
-
-    /// Emulates the U1's firmware-native pre-print config in Snapmaker mode, ""
-    /// otherwise.
-    ///
-    /// Load-bearing, not cosmetic. requires_preprint_send() tells the
-    /// controller there is work to do, and an empty answer here makes it start
-    /// the print directly, so the user's head pick never reaches the printer
-    /// even though the modal logs a stored mapping. Delegates to
-    /// AmsBackendSnapmaker::preprint_gcode so the bytes are the real ones.
-    [[nodiscard]] std::string build_preprint_gcode(const std::set<int>& tools_used,
-                                                   const std::map<int, int>& remap) const override;
 
     // Device actions
     [[nodiscard]] std::vector<helix::printer::DeviceSection> get_device_sections() const override;
@@ -735,33 +704,9 @@ class AmsBackendMock : public AmsBackend,
      */
     void set_htlf_toolchanger_mode(bool enabled);
 
-    /**
-     * @brief Set Snapmaker U1 SnapSwap mode (4 slots, PARALLEL, NON-editable
-     *        tool mapping, PrePrintSend remap strategy).
-     *
-     * Mirrors AmsBackendSnapmaker: the FilamentMappingCard still renders its
-     * two-tone chips, but the mapping is not editable inline and a tap opens
-     * the native remap picker, exactly as on the device. Test/dev only (gated
-     * by HELIX_MOCK_AMS=snapmaker).
-     */
-    void set_snapmaker_mode(bool enabled);
-
     /// Hold @p slot_index's filament at its feeder: its entry sensor reads it,
     /// its toolhead has not taken it (HELIX_MOCK_AMS_STATE=feeder).
     void set_slot_at_feeder(int slot_index);
-
-    /**
-     * @brief Configure (or clear) the simulated Snapmaker print task.
-     *
-     * The U1 publishes a routing only while a task is set up; idle it holds a
-     * default table nobody may act on. Enabling Snapmaker mode starts with no
-     * task, which is the idle machine.
-     *
-     * @param routing Index = logical tool, value = physical head. EMPTY clears
-     *        the task. On a U1 head N owns lane N, so these are also the slot
-     *        indices HELIX_MOCK_REMAP names.
-     */
-    void set_snapmaker_print_task(std::vector<int> routing);
 
     /**
      * @brief Seed per-tool→slot firmware mappings from a "tool:slot" CSV.
@@ -875,25 +820,6 @@ class AmsBackendMock : public AmsBackend,
 
     /// The slot write behind apply_user_edit().
     AmsError write_slot(int slot_index, const SlotInfo& info);
-
-    /**
-     * @brief set_snapmaker_print_task() for callers already holding mutex_.
-     *
-     * Derives extruders_used from the routing, because that is what it means on
-     * the printer: a head is "used" when some tool in the task prints from it,
-     * and all-false is the firmware's own "no task configured" signal.
-     */
-    void set_snapmaker_task_locked(std::vector<int> routing);
-
-    /**
-     * @brief Shared body of load_filament_batch() / unload_filament_batch()
-     *
-     * Validates exactly as the real dispatch does, rehearses the script the
-     * printer would receive, then runs the single-op simulation: the action
-     * machine models one operation at a time, which is all the sidebar stepper
-     * needs from a mock batch.
-     */
-    AmsError run_filament_batch(const std::vector<int>& slots, bool load);
 
     /**
      * @brief Emit event to registered callback
@@ -1129,17 +1055,11 @@ class AmsBackendMock : public AmsBackend,
     bool vivid_mixed_mode_ = false;      ///< Simulate 2x BoxTurtle + 1x ViViD
     bool htlf_toolchanger_mode_ = false; ///< Simulate HTLF + Toolchanger mixed topology
     bool torture_mode_ = false;          ///< A table-driven AFC rig profile (torture, stealth)
-    bool snapmaker_mode_ = false; ///< Simulate Snapmaker U1 (4 slots, PARALLEL, non-editable)
-    /// Declared remap route outside Snapmaker mode. Native by default: every
-    /// non-Snapmaker mode stands in for a table-owning backend.
+    /// Declared remap route. Native by default: every mode stands in for a
+    /// table-owning backend.
     RemapStrategy remap_strategy_ = RemapStrategy::Native;
     bool firmware_picks_lanes_at_print_ = false;
-    bool remap_ready_ = true; ///< Cleared to emulate AD5X IFS before `_IFS_VARS`
-    /// The emulated print_task_config, in the firmware's own two fields so
-    /// AmsBackendSnapmaker::task_routing() can gate on them unchanged. Both
-    /// empty = no task, which is how Snapmaker mode starts.
-    std::vector<bool> snapmaker_extruders_used_;
-    std::vector<int> snapmaker_extruder_map_;
+    bool remap_ready_ = true;                   ///< Cleared to emulate AD5X IFS before `_IFS_VARS`
     std::vector<PathTopology> unit_topologies_; ///< Per-unit topology storage
 
     // Endless spool simulation state

@@ -27,6 +27,7 @@
 #include "../test_helpers/tile_boxes.h"
 #include "../test_helpers/tool_switcher_rig.h"
 #include "../test_helpers/tool_topologies.h"
+#include "../test_helpers/u1_wire.h"
 #include "ams_state.h"
 #include "app_globals.h"
 #include "bed_occupancy_state.h"
@@ -43,6 +44,7 @@
 #include "tool_state.h"
 #include "toolhead_preset_config_modal.h"
 
+#include <algorithm>
 #include <array>
 #include <memory>
 #include <optional>
@@ -1399,18 +1401,13 @@ TEST_CASE_METHOD(PresetFixture,
     CHECK(all_scripts().empty());
 }
 
-TEST_CASE_METHOD(PresetFixture, "toolhead presets: Dock tool reaches the mock toolchanger and U1",
+TEST_CASE_METHOD(PresetFixture, "toolhead presets: Dock tool reaches the mock toolchanger",
                  "[widget_size][toolhead][presets][dock]") {
-    const bool u1 = GENERATE(false, true);
-    INFO((u1 ? "snapmaker persona" : "toolchanger persona"));
     ToolChangerRig rig(4);
     rig.backend = nullptr;
     AmsState::instance().clear_backends();
     auto persona = std::make_unique<AmsBackendMock>(4);
-    if (u1)
-        persona->set_snapmaker_mode(true);
-    else
-        persona->set_tool_changer_mode(true);
+    persona->set_tool_changer_mode(true);
     persona->set_operation_delay(0);
     REQUIRE(persona->start());
     AmsBackendMock* mock_backend = persona.get();
@@ -1429,6 +1426,25 @@ TEST_CASE_METHOD(PresetFixture, "toolhead presets: Dock tool reaches the mock to
     CHECK(mock_backend->get_current_slot() == -1);
     CHECK(all_scripts().empty());
     AmsState::instance().clear_backends();
+}
+
+TEST_CASE_METHOD(PresetFixture, "toolhead presets: Dock tool parks a U1's mounted head",
+                 "[widget_size][toolhead][presets][dock][snapmaker]") {
+    ToolChangerRig rig(4);
+    rig.backend = nullptr;
+    helix::test::RegisteredU1 u1;
+    ToolState::instance().update_from_status({{"toolchanger", {{"tool_number", 0}}}});
+    drain();
+
+    PanelWidgetHarness<ToolheadWidget> h(test_screen(), state());
+    build_tall(h);
+    REQUIRE(h.widget().preset_slots()[2].kind == ToolheadPresetSlot::Kind::DockTool);
+    REQUIRE((*u1).get_current_slot() == 0);
+
+    tap_slot(h, 2);
+    const auto sent = helix::test::sent_scripts((*u1).wire());
+    CHECK(std::count(sent.begin(), sent.end(), "PARK_EXTRUDER") == 1);
+    CHECK(all_scripts().empty());
 }
 
 TEST_CASE_METHOD(

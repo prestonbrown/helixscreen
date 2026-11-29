@@ -209,7 +209,7 @@ TEST_CASE("Tool mapping with system_info integration", "[ams][tool_mapping][inte
     }
 
     SECTION("tool changer mode publishes an identity table") {
-        // owns_tool_mapping_table() answers !snapmaker_mode_, so asserting it
+        // owns_tool_mapping_table() is true in every mock mode, so asserting it
         // alone would pass with or without the line above. What the mode
         // actually changes is the table's SHAPE: tools ARE slots, so it is
         // identity, and that is what a consumer reads.
@@ -226,34 +226,15 @@ TEST_CASE("Tool mapping with system_info integration", "[ams][tool_mapping][inte
     backend.stop();
 }
 
-// Backend Comparison Tests (Mock backend variations)
+TEST_CASE("Mock filament system writes a persistent mapping", "[ams][tool_mapping][comparison]") {
+    AmsBackendMock mock(4);
+    mock.set_operation_delay(0);
+    REQUIRE(mock.start());
 
-TEST_CASE("Tool mapping capabilities vary by backend mode", "[ams][tool_mapping][comparison]") {
-    SECTION("Mock filament system writes a persistent mapping") {
-        AmsBackendMock mock(4);
-        mock.set_operation_delay(0);
-        REQUIRE(mock.start());
+    CHECK(helix::printer::can_remap(mock));
+    CHECK(helix::printer::remap_is_persistent(mock.get_remap_strategy()));
 
-        CHECK(helix::printer::can_remap(mock));
-        CHECK(helix::printer::remap_is_persistent(mock.get_remap_strategy()));
-
-        mock.stop();
-    }
-
-    SECTION("Mock in Snapmaker mode remaps without writing a table") {
-        // The mode that genuinely differs: PrePrintSend reaches the printer
-        // through a pre-print send, so the pick is honored and nothing persists.
-        AmsBackendMock mock(4);
-        mock.set_operation_delay(0);
-        mock.set_snapmaker_mode(true);
-        REQUIRE(mock.start());
-
-        CHECK(helix::printer::can_remap(mock));
-        CHECK_FALSE(helix::printer::remap_is_persistent(mock.get_remap_strategy()));
-        CHECK_FALSE(mock.owns_tool_mapping_table());
-
-        mock.stop();
-    }
+    mock.stop();
 }
 
 // Routing provenance

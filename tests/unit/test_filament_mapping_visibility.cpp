@@ -25,6 +25,7 @@
 #include "../mapping_card_render_fixture.h"
 #include "../test_helpers/ams_state_test_access.h"
 #include "../test_helpers/mock_bypass.h"
+#include "../test_helpers/u1_wire.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "core/update_queue.h"
@@ -268,18 +269,37 @@ TEST_CASE_METHOD(NoFilamentSystemCardFixture,
     process_lvgl(100);
 }
 
-TEST_CASE_METHOD(MappingCardRenderFixture, "Card shows on a backend whose mapping is not editable",
-                 "[filament_mapping][visibility]") {
-    // snapmaker_mode_ is the U1 case: RemapStrategy::PrePrintSend, so the
-    // pick IS honored (through the pre-print send) while no tool->slot table is
-    // written and owns_tool_mapping_table() is false. Before the merge this hid
-    // the card and a second surface drew the chips; that surface is gone.
-    // should_show() reads neither, which is the point — card visibility is
-    // decided by the tools the file uses, not by what the backend can remap.
-    mock->set_snapmaker_mode(true);
+namespace {
+
+/// The card rendered over a real U1 rather than the mock.
+struct U1MappingCardFixture : LVGLUITestFixture {
+    helix::ui::FilamentMappingCard card;
+    /// Declared after the card, so the AMS is removed before the card goes.
+    helix::test::ScopedU1Ams ams;
+
+    U1MappingCardFixture() {
+        lv_obj_t* card_widget = lv_obj_create(test_screen());
+        lv_obj_t* rows = lv_obj_create(card_widget);
+        lv_obj_t* warning = lv_obj_create(card_widget);
+        helix::ui::FilamentMappingCard::init_subjects();
+        lv_xml_create(rows, "filament_chip_row", nullptr);
+        card.create(card_widget, rows, warning);
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(U1MappingCardFixture, "Card shows on a backend whose mapping is not editable",
+                 "[filament_mapping][visibility][snapmaker]") {
+    // The U1 remaps through its pre-print send, so the pick IS honored while no
+    // tool->slot table is written and owns_tool_mapping_table() is false.
+    // should_show() reads neither: card visibility is decided by the tools the
+    // file uses, not by what the backend can remap.
+    REQUIRE(ams.backend().requires_preprint_send());
+    REQUIRE_FALSE(ams.backend().owns_tool_mapping_table());
     card.update({"#FF0000", "#00FF00"}, {"PLA", "PETG"});
     CHECK(card.should_show());
-    CHECK(chip_count() == 2);
+    CHECK(MappingCardRenderFixture::chip_count() == 2);
     process_lvgl(100);
 }
 
