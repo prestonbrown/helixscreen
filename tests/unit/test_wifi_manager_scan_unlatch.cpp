@@ -167,7 +167,6 @@ TEST_CASE("INIT_FAILED logs and toasts the backend's error without the network n
         auto wm = std::make_shared<WiFiManager>(
             std::make_unique<StalledScanBackend>(/*fallback=*/false), /*silent=*/true);
         wm->init_self_reference(wm);
-        REQUIRE(WiFiManagerTestAccess::settle(*wm));
         helix::LogCapture log;
         WiFiManagerTestAccess::fire_init_failed(*wm, /*silent=*/false, error);
         lv_timer_handler_safe();

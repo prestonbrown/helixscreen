@@ -23,13 +23,13 @@
 
 #include "../helix_test_fixture.h"
 #include "../test_helpers/live_thread_count.h"
+#include "../test_helpers/log_capture.h"
 #include "../test_helpers/thumbnail_processor_test_access.h"
 #include "../test_helpers/update_queue_test_access.h"
 #include "http_executor.h"
 #include "moonraker_client_mock.h"
 #include "thumbnail_processor.h"
 
-#include <spdlog/sinks/null_sink.h>
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
@@ -196,8 +196,11 @@ class IsolationListener : public Catch::EventListenerBase {
         // logger per test). Installed exactly once here, single-threaded.
         // Capture-style tests still swap in their own logger and restore this
         // one — those swaps stay, but this baseline removes the per-test one.
-        auto null_sink = std::make_shared<spdlog::sinks::null_sink_mt>();
-        auto null_logger = std::make_shared<spdlog::logger>("null", null_sink);
+        //
+        // Its one sink is the capture hub, which drops records until a capture
+        // joins it. A capture that pushed onto this logger's sinks() instead
+        // would race every worker thread iterating that unguarded vector.
+        auto null_logger = std::make_shared<spdlog::logger>("null", helix::log_capture_hub());
         spdlog::set_default_logger(std::move(null_logger));
 
         // Pre-warm process-wide worker pools ONCE before any per-test thread
