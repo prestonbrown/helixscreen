@@ -39,7 +39,7 @@ endif
 $(MOONRAKER_INSPECTOR): $(LIBHV_LIB) $(INSPECTOR_OBJ) $(INSPECTOR_DEPS)
 	$(Q)mkdir -p $(BIN_DIR)
 	$(ECHO) "$(MAGENTA)$(BOLD)[LD]$(RESET) $@"
-	$(Q)$(CXX) $(CXXFLAGS) $(INSPECTOR_OBJ) $(INSPECTOR_DEPS) -o $@ $(INSPECTOR_LDFLAGS) || { \
+	$(Q)$(call atomic-link,$(CXX) $(CXXFLAGS) $(INSPECTOR_OBJ) $(INSPECTOR_DEPS),$(INSPECTOR_LDFLAGS)) || { \
 		echo "$(RED)$(BOLD)✗ Linking failed!$(RESET)"; \
 		exit 1; \
 	}
@@ -131,7 +131,7 @@ VALIDATE_XML_LDFLAGS := $(LDFLAGS)
 $(VALIDATE_XML_BIN): $(TARGET) $(VALIDATE_XML_OBJ)
 	$(Q)mkdir -p $(BIN_DIR)
 	$(ECHO) "$(MAGENTA)$(BOLD)[LD]$(RESET) $@"
-	$(Q)$(CXX) $(CXXFLAGS) $(VALIDATE_XML_OBJ) $(VALIDATE_XML_DEPS) -o $@ $(VALIDATE_XML_LDFLAGS) || { \
+	$(Q)$(call atomic-link,$(CXX) $(CXXFLAGS) $(VALIDATE_XML_OBJ) $(VALIDATE_XML_DEPS),$(VALIDATE_XML_LDFLAGS)) || { \
 		echo "$(RED)$(BOLD)✗ Linking failed!$(RESET)"; \
 		exit 1; \
 	}
@@ -186,7 +186,7 @@ VALIDATE_ATTRS_LDFLAGS := -lexpat
 $(VALIDATE_ATTRS_BIN): $(VALIDATE_ATTRS_OBJ) $(VALIDATE_ATTRS_LIB_OBJ) $(SPDLOG_OBJS)
 	$(Q)mkdir -p $(BIN_DIR)
 	$(ECHO) "$(MAGENTA)$(BOLD)[LD]$(RESET) $@"
-	$(Q)$(CXX) $(CXXFLAGS) $^ -o $@ $(VALIDATE_ATTRS_LDFLAGS) || { \
+	$(Q)$(call atomic-link,$(CXX) $(CXXFLAGS) $^,$(VALIDATE_ATTRS_LDFLAGS)) || { \
 		echo "$(RED)$(BOLD)✗ Linking failed!$(RESET)"; \
 		exit 1; \
 	}

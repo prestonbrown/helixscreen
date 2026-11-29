@@ -245,6 +245,10 @@ FBDEV_LDFLAGS := $(filter-out -ldrm -linput -lEGL -lGLESv2 -lgbm,$(LDFLAGS))
 # ($(REMOTE_LINENOISE_OBJ) under HELIX_PACKAGING=1, $(APP_DNS_RESOLV_OBJ) on a
 # native build), so a missing one fails only in the build that compiles it in.
 # scripts/check_link_parity.py compares the two lists and fails on a gap.
+# The display library goes in whole. A variable, because its -Wl, commas would
+# split the atomic-link (mk/rules.mk) arguments.
+FBDEV_WHOLE_DISPLAY_LIB = -Wl,--whole-archive $(DISPLAY_LIB_FBDEV) -Wl,--no-whole-archive
+
 $(FBDEV_TARGET): $(APP_C_OBJS) $(FBDEV_APP_OBJS) $(FBDEV_GLES_VARIANT_OBJS) $(FBDEV_CRASH_OBJ) \
                  $(FBDEV_LVGL_OBJS) $(HELIX_XML_OBJS) $(THORVG_OBJS) $(SPDLOG_OBJS) $(LV_MARKDOWN_OBJS) \
                  $(QUIRC_OBJS) $(MONOCYPHER_OBJS) $(VTERM_OBJS) $(LUA_OBJS) $(FONT_OBJS) $(REMOTE_LINENOISE_OBJ) \
@@ -252,10 +256,7 @@ $(FBDEV_TARGET): $(APP_C_OBJS) $(FBDEV_APP_OBJS) $(FBDEV_GLES_VARIANT_OBJS) $(FB
                  | $(TARGET)
 	$(Q)mkdir -p $(dir $@)
 	$(ECHO) "$(MAGENTA)$(BOLD)[LD/fbdev]$(RESET) $@"
-	$(Q)$(CXX) $(CXXFLAGS) \
-		$(filter-out %.a,$^) \
-		-Wl,--whole-archive $(DISPLAY_LIB_FBDEV) -Wl,--no-whole-archive \
-		-o $@ $(FBDEV_LDFLAGS) || { \
+	$(Q)$(call atomic-link,$(CXX) $(CXXFLAGS) $(filter-out %.a,$^) $(FBDEV_WHOLE_DISPLAY_LIB),$(FBDEV_LDFLAGS)) || { \
 		echo "$(RED)$(BOLD)✗ Fbdev linking failed!$(RESET)"; \
 		exit 1; \
 	}
