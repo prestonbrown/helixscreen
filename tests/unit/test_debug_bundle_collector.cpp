@@ -2720,3 +2720,27 @@ TEST_CASE("DebugBundleCollector: sanitize_value redacts the value of a credentia
         "Token expired, re-authenticating",
     });
 }
+
+// Moonraker's [notifier] sections carry Apprise URLs whose bot token, webhook
+// key or login sits after "://".
+TEST_CASE("DebugBundleCollector: sanitize_value keeps only a notification URL's scheme",
+          "[debug-bundle][sanitize][2133]") {
+    check_redact_rows({
+        {"url = tgram://123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw/987654321",
+         {"AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw", "987654321"},
+         {"url = tgram://[REDACTED]"}},
+        {"url = discord://4174216298/JHMHI8qBe7bk2ZwO5U711o3dV_js",
+         {"JHMHI8qBe7bk2ZwO5U711o3dV_js"},
+         {"url = discord://[REDACTED]"}},
+        {"url = mailto://ownername:MailPass7@gmail.com?to=owner@example.com",
+         {"MailPass7", "ownername"},
+         {"url = mailto://[REDACTED]"}},
+        {"url = pover://uQiRzpo4DXghDmr9QzzfQu27cmVRsG@azGDORePK8gMaC0QOYAMyEEuzJnyUi",
+         {"uQiRzpo4DXghDmr9QzzfQu27cmVRsG", "azGDORePK8gMaC0QOYAMyEEuzJnyUi"},
+         {"url = pover://[REDACTED]"}},
+    });
+    // Web and websocket URLs are diagnostic and keep their host and path.
+    check_passes_through({"klippy_ws = ws://192.168.1.50:7125/websocket"});
+    CHECK(helix::DebugBundleCollector::sanitize_value("http://cam:CamPass9@192.168.1.41/stream") ==
+          "http://[REDACTED_CREDENTIALS]@192.168.1.41/stream");
+}
