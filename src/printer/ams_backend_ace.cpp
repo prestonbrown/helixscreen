@@ -808,7 +808,7 @@ std::string AmsBackendAce::set_slot_gcode(int slot_index, const SlotInfo& info) 
         helix::ams::is_declarable_color(info.color_rgb) ? info.color_rgb & 0xFFFFFFu : 0u;
     return slot_command("ACE_SET_SLOT", slot_index) +
            fmt::format(" COLOR={},{},{} MATERIAL={} TEMP={}", (rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF,
-                       rgb & 0xFF, helix::text_io::quote_gcode_param(info.material), nozzle);
+                       rgb & 0xFF, IMoonrakerAPI::quoted_gcode_param_value(info.material), nozzle);
 }
 
 void AmsBackendAce::apply_edit_to_slot(int slot_index, const SlotInfo& info) {

@@ -3143,10 +3143,10 @@ std::string AmsBackendCfs::slot_set_gcode(int global_slot_index, const std::stri
     char color[10];
     std::snprintf(color, sizeof(color), "#%06X", color_rgb & 0xFFFFFFu);
     return "_BOX_SLOT_SET SLOT=" + std::to_string(global_slot_index) +
-           " MATERIAL=" + helix::text_io::quote_gcode_param(upper) +
-           " COLOR=" + helix::text_io::quote_gcode_param(color) +
-           " BRAND=" + helix::text_io::quote_gcode_param(text(brand, "BRAND")) +
-           " NAME=" + helix::text_io::quote_gcode_param(text(name, "NAME")) +
+           " MATERIAL=" + IMoonrakerAPI::quoted_gcode_param_value(upper) +
+           " COLOR=" + IMoonrakerAPI::quoted_gcode_param_value(color) +
+           " BRAND=" + IMoonrakerAPI::quoted_gcode_param_value(text(brand, "BRAND")) +
+           " NAME=" + IMoonrakerAPI::quoted_gcode_param_value(text(name, "NAME")) +
            " SPOOLMAN_ID=" + std::to_string(spoolman_id > 0 ? spoolman_id : -1);
 }
 
