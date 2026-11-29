@@ -109,7 +109,7 @@ struct SessionWiringFixture : public LVGLTestFixture {
         REQUIRE(client.on_hardware_discovered);
         REQUIRE(client.on_discovery_complete);
         client.on_hardware_discovered(hw);
-        client.on_discovery_complete(hw, nlohmann::json{{"webhooks", {{"state", "ready"}}}});
+        client.on_discovery_complete(hw, nlohmann::json{{"webhooks", {{"state", "ready"}}}}, 0);
     }
 };
 
@@ -226,7 +226,7 @@ TEST_CASE_METHOD(SessionWiringFixture,
     }
     const auto afc = discovery_of({"extruder", "AFC", "AFC_stepper lane1", "AFC_stepper lane2"});
     client.on_hardware_discovered(afc);
-    client.on_discovery_complete(afc, {{"print_stats", {{"state", "standby"}}}});
+    client.on_discovery_complete(afc, {{"print_stats", {{"state", "standby"}}}}, 0);
     drain();
 
     // Replayed before the backend existed, the record would be dropped as naming

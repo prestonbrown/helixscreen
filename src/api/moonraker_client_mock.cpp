@@ -5514,13 +5514,8 @@ void MoonrakerClientMock::dispatch_method_callback(const std::string& method, co
     }
 }
 
-void MoonrakerClientMock::dispatch_status_update(const json& status, bool from_cached_snapshot,
-                                                 bool whole_objects) {
-    MoonrakerClient::dispatch_status_update(status, from_cached_snapshot, whole_objects);
-
-    dispatch_method_callback(
-        "notify_status_update",
-        helix::make_status_notification(status, from_cached_snapshot, whole_objects));
+void MoonrakerClientMock::on_status_delivered(const json& notification) {
+    dispatch_method_callback("notify_status_update", notification);
 }
 
 bool MoonrakerClientMock::led_effect_enabled(const std::string& object_name) const {
@@ -6300,8 +6295,8 @@ void MoonrakerClientMock::temperature_simulation_loop() {
     spdlog::debug("[MoonrakerClientMock] temperature_simulation_loop EXITED");
 }
 
-// ============================================================================
-// Fan Control Helper Methods
+// =====================================================================// Fan Control Helper
+// Methods
 // ============================================================================
 
 void MoonrakerClientMock::set_fan_speed_internal(const std::string& fan_name, double speed) {

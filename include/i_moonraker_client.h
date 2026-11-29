@@ -61,6 +61,12 @@ inline constexpr const char* kCachedSnapshotMarker = "_helix_cached_snapshot";
  */
 inline constexpr const char* kWholeObjectsMarker = "_helix_whole_objects";
 
+/// Discovery finished: the hardware, the subscription response's status, and the
+/// generation the client gave that snapshot, which its replay presents
+/// (IMoonrakerClient::replay_status_snapshot). 0 from a client that does not track it.
+using DiscoveryCompleteCallback = std::function<void(
+    const PrinterDiscovery&, const nlohmann::json& initial_status, uint64_t status_generation)>;
+
 /**
  * @brief Wrap a raw status object as the notify_status_update a client dispatches
  *
@@ -192,8 +198,7 @@ class IMoonrakerClient {
     set_on_hardware_discovered(std::function<void(const helix::PrinterDiscovery&)> cb) = 0;
 
     /// @brief Set callback for printer discovery completion
-    virtual void set_on_discovery_complete(
-        std::function<void(const helix::PrinterDiscovery&, const json& initial_status)> cb) = 0;
+    virtual void set_on_discovery_complete(DiscoveryCompleteCallback cb) = 0;
 
     /// @brief Set callback for bed mesh updates received via WebSocket
     virtual void set_bed_mesh_callback(helix::SharedCallback<void(const json&)> callback) = 0;
@@ -235,6 +240,16 @@ class IMoonrakerClient {
     ///        kWholeObjectsMarker.
     virtual void dispatch_status_update(const json& status, bool from_cached_snapshot = false,
                                         bool whole_objects = false) = 0;
+
+    /// @brief Replay the discovery subscription snapshot of @p generation
+    ///
+    /// A client that tracks the live frames since the snapshot was captured drops the
+    /// fields they wrote, and drops a snapshot a newer one has superseded. The default
+    /// replays it whole.
+    virtual void replay_status_snapshot(const json& status, uint64_t generation) {
+        (void)generation;
+        dispatch_status_update(status, /*from_cached_snapshot=*/true, /*whole_objects=*/true);
+    }
 
     /// @brief Objects merged into every printer.objects.subscribe the discovery sequence sends
     ///

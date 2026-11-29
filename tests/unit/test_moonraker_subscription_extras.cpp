@@ -351,7 +351,7 @@ TEST_CASE("a refresh pending behind one in flight survives another drain",
     // before that subscribe drains its pending refresh: the window a refresh callback
     // on the WebSocket thread leaves while the main thread starts another.
     bool staged = false;
-    client.set_on_discovery_complete([&](const helix::PrinterDiscovery&, const json&) {
+    client.set_on_discovery_complete([&](const helix::PrinterDiscovery&, const json&, uint64_t) {
         if (staged)
             return;
         staged = true;
