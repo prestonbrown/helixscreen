@@ -682,7 +682,8 @@ TEST_CASE("wpa a join with no address starts a DHCP client; a disconnect stops i
         // The watch's first reading is the baseline: give it time to take it.
         std::this_thread::sleep_for(std::chrono::milliseconds(300));
         std::ofstream(eth_carrier) << "0\n";
-        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(4);
+        // Two settled readings, a second apart.
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(6);
         bool renewed_once = false;
         while (!renewed_once && std::chrono::steady_clock::now() < deadline) {
             std::this_thread::sleep_for(std::chrono::milliseconds(20));

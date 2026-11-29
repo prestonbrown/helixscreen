@@ -2248,14 +2248,16 @@ void WifiBackendWpaSupplicant::watch_other_carriers() {
         return iface ? iface->netdev : std::string();
     };
     // The first reading is the baseline a later change is measured against.
-    dhcp_->on_other_carriers(helix::wifi::detail::other_carriers(wpa_sys_root(), own_iface()));
+    dhcp_->on_other_carriers(helix::wifi::detail::other_carriers(wpa_sys_root(), own_iface()),
+                             std::chrono::steady_clock::now());
     carrier_timer_ = loop()->setInterval(kCarrierPollMs, [this, own_iface](hv::TimerID) {
         if (dhcp_->client_pid() <= 0) {
             loop()->killTimer(carrier_timer_);
             carrier_timer_ = kNoTimer;
             return;
         }
-        dhcp_->on_other_carriers(helix::wifi::detail::other_carriers(wpa_sys_root(), own_iface()));
+        dhcp_->on_other_carriers(helix::wifi::detail::other_carriers(wpa_sys_root(), own_iface()),
+                                 std::chrono::steady_clock::now());
     });
 }
 

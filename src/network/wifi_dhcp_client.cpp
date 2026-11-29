@@ -7,6 +7,7 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 #include <cerrno>
 #include <csignal>
@@ -111,27 +112,42 @@ void DhcpClientKeeper::release(const std::string& iface) {
     }
 }
 
-bool DhcpClientKeeper::on_other_carriers(const std::string& carriers) {
-    pid_t pid = -1;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        reap_locked();
-        if (pid_ <= 0) {
-            carriers_.reset();
-            return false;
-        }
-        const bool changed = carriers_ && *carriers_ != carriers;
+bool DhcpClientKeeper::on_other_carriers(const std::string& carriers, Clock::time_point now) {
+    // The signal goes out under the lock: release() reaps the pid under it too,
+    // so the pid signalled is never one the kernel has handed to someone else.
+    std::lock_guard<std::mutex> lock(mutex_);
+    reap_locked();
+    if (pid_ <= 0) {
+        carriers_.reset();
+        pending_readings_ = 0;
+        return false;
+    }
+    if (!carriers_) {
         carriers_ = carriers;
-        if (!changed) {
-            return false;
-        }
-        pid = pid_;
+        return false;
+    }
+    if (*carriers_ == carriers) {
+        pending_readings_ = 0;
+        return false;
+    }
+    if (pending_readings_ > 0 && pending_carriers_ == carriers) {
+        ++pending_readings_;
+    } else {
+        pending_carriers_ = carriers;
+        pending_readings_ = 1;
+    }
+    if (pending_readings_ < kCarrierSettleReadings ||
+        (last_renew_ && now - *last_renew_ < kMinRenewGap)) {
+        return false;
     }
     spdlog::info("[DhcpClient] Another link's carrier changed ({}); renewing so the Wi-Fi "
                  "route is ranked again",
                  carriers);
+    carriers_ = carriers;
+    pending_readings_ = 0;
+    last_renew_ = now;
     if (probes_.renew) {
-        probes_.renew(pid);
+        probes_.renew(pid_);
     }
     return true;
 }
@@ -325,11 +341,17 @@ std::vector<std::string> dhcp_client_argv(const std::string& iface, const std::s
 
 std::string dhcp_client_script() {
     const std::string root = app_get_install_root();
-    if (root.empty()) {
-        return {};
+    const std::string script = root.empty() ? std::string() : root + "/bin/helix-udhcpc.sh";
+    if (!script.empty() && ::access(script.c_str(), X_OK) == 0) {
+        return script;
     }
-    const std::string script = root + "/bin/helix-udhcpc.sh";
-    return ::access(script.c_str(), X_OK) == 0 ? script : std::string();
+    static std::atomic<bool> warned{false};
+    if (!warned.exchange(true)) {
+        spdlog::warn("[DhcpClient] No helix-udhcpc.sh in the install ({}); the DHCP client "
+                     "uses BusyBox's default script, which puts Wi-Fi ahead of Ethernet",
+                     script.empty() ? std::string("install root unknown") : script);
+    }
+    return {};
 }
 
 namespace {
@@ -367,12 +389,14 @@ pid_t orphan_client_pid(const std::string& proc_root, const std::string& pidfile
 
 DhcpClientKeeper::Probes system_dhcp_probes() {
     DhcpClientKeeper::Probes probes;
-    const std::string script = detail::dhcp_client_script();
     probes.client_serves = [](const std::string& iface) {
         return detail::dhcp_client_serves("/proc", "/sys", iface);
     };
-    probes.start = [script](const std::string& iface) -> pid_t {
-        const std::vector<std::string> args = detail::dhcp_client_argv(iface, script);
+    // The script is looked up when a client starts or stops, so a board that
+    // never starts one never warns that it is missing.
+    probes.start = [](const std::string& iface) -> pid_t {
+        const std::vector<std::string> args =
+            detail::dhcp_client_argv(iface, detail::dhcp_client_script());
         std::vector<const char*> argv;
         argv.reserve(args.size() + 1);
         for (const auto& a : args) {
@@ -389,7 +413,8 @@ DhcpClientKeeper::Probes system_dhcp_probes() {
         // ECHILD: reaped elsewhere (SIGCHLD ignored), so it is gone either way.
         return r == pid || (r < 0 && errno == ECHILD);
     };
-    probes.stop_orphan = [script](const std::string& iface) {
+    probes.stop_orphan = [](const std::string& iface) {
+        const std::string script = detail::dhcp_client_script();
         const std::string pidfile = detail::dhcp_client_pidfile(iface);
         const pid_t pid = detail::orphan_client_pid("/proc", pidfile, iface, script);
         if (pid <= 0) {

@@ -140,19 +140,36 @@ TEST_CASE("DHCP keeper renews its client when another link's carrier changes", "
     FakeSystem sys;
     DhcpClientKeeper keeper(true, sys.probes(), milliseconds(0));
 
-    CHECK_FALSE(keeper.on_other_carriers("eth0=1")); // no client of ours yet
+    auto at = [](int s) { return kT0 + std::chrono::seconds(s); };
+    CHECK_FALSE(keeper.on_other_carriers("eth0=1", at(0))); // no client of ours yet
     REQUIRE(keeper.on_joined("wlan0", false, kT0) == Outcome::Started);
 
-    CHECK_FALSE(keeper.on_other_carriers("eth0=1")); // the baseline
-    CHECK_FALSE(keeper.on_other_carriers("eth0=1"));
-    CHECK(keeper.on_other_carriers("eth0=0"));
+    CHECK_FALSE(keeper.on_other_carriers("eth0=1", at(0))); // the baseline
+    CHECK_FALSE(keeper.on_other_carriers("eth0=1", at(1)));
+    CHECK_FALSE(keeper.on_other_carriers("eth0=0", at(2))); // one reading is not settled
+    CHECK(keeper.on_other_carriers("eth0=0", at(3)));
     CHECK(sys.renewed == std::vector<pid_t>{4242});
-    CHECK(keeper.on_other_carriers("eth0=1"));
-    CHECK(sys.renewed.size() == 2);
 
-    keeper.release("wlan0");
-    CHECK_FALSE(keeper.on_other_carriers("eth0=0"));
-    CHECK(sys.renewed.size() == 2);
+    SECTION("a carrier that flaps back before it settles asks nothing") {
+        CHECK_FALSE(keeper.on_other_carriers("eth0=1", at(4)));
+        CHECK_FALSE(keeper.on_other_carriers("eth0=0", at(5)));
+        CHECK_FALSE(keeper.on_other_carriers("eth0=1", at(6)));
+        CHECK_FALSE(keeper.on_other_carriers("eth0=0", at(7)));
+        CHECK(sys.renewed.size() == 1);
+    }
+    SECTION("a settled change waits out the gap after the last renew") {
+        CHECK_FALSE(keeper.on_other_carriers("eth0=1", at(4)));
+        CHECK_FALSE(keeper.on_other_carriers("eth0=1", at(5)));
+        CHECK_FALSE(keeper.on_other_carriers("eth0=1", at(12)));
+        CHECK(keeper.on_other_carriers("eth0=1", at(13)));
+        CHECK(sys.renewed.size() == 2);
+    }
+    SECTION("no client of ours, nothing to renew") {
+        keeper.release("wlan0");
+        CHECK_FALSE(keeper.on_other_carriers("eth0=1", at(20)));
+        CHECK_FALSE(keeper.on_other_carriers("eth0=1", at(21)));
+        CHECK(sys.renewed.size() == 1);
+    }
 }
 
 TEST_CASE("other_carriers reads every other interface's carrier", "[wifi_dhcp]") {

@@ -79,11 +79,16 @@ class DhcpClientKeeper {
     /// started there.
     void release(const std::string& iface);
 
-    /// The carrier of every interface but ours, as other_carriers() reads it.
-    /// When it changed since the last call while our client runs, the client
-    /// renews, so its script ranks the Wi-Fi default route against links that
-    /// came up or went down. True when it asked for a renew.
-    bool on_other_carriers(const std::string& carriers);
+    /// The carrier of every interface but ours, as other_carriers() reads it at
+    /// @p now. While our client runs, a reading that differs from the one the
+    /// last renew answered, and holds for kCarrierSettleReadings in a row, has the
+    /// client renew, so its script ranks the Wi-Fi default route against links
+    /// that came up or went down; at most one renew per kMinRenewGap, because a
+    /// BusyBox renew already pending restarts discovery. True when it asked.
+    bool on_other_carriers(const std::string& carriers, Clock::time_point now);
+
+    static constexpr int kCarrierSettleReadings = 2;
+    static constexpr std::chrono::seconds kMinRenewGap{10};
 
     /// The pid of the client we started and still own, or -1.
     pid_t client_pid() const;
@@ -100,7 +105,10 @@ class DhcpClientKeeper {
     const std::chrono::milliseconds start_grace_;
     mutable std::mutex mutex_;
     pid_t pid_ = -1;
-    std::optional<std::string> carriers_;
+    std::optional<std::string> carriers_; ///< The reading the last renew answered
+    std::string pending_carriers_;
+    int pending_readings_ = 0;
+    std::optional<Clock::time_point> last_renew_;
     bool decided_ = false;
     std::optional<Clock::time_point> joined_at_;
 };
@@ -142,7 +150,8 @@ std::string dhcp_client_script();
 /// The pid in @p pidfile when `<proc_root>/<pid>/cmdline` is exactly
 /// dhcp_client_argv(@p iface, @p script): a client an earlier run of the app
 /// started. -1 otherwise, so a recycled pid or someone else's udhcpc is never
-/// signalled.
+/// signalled. A client started without the event script (an older build) never
+/// matches and is left to run.
 pid_t orphan_client_pid(const std::string& proc_root, const std::string& pidfile,
                         const std::string& iface, const std::string& script);
 

@@ -38,6 +38,7 @@ case "$1" in
         ;;
     add)
         echo "add $4 $6 $8" >> "$ROUTE_LOG"
+        [ "$4" = "${UNREACHABLE_GW:-}" ] && exit 1
         echo "$4 $6 $8" >> "$ROUTES"
         ;;
     del)
@@ -161,4 +162,21 @@ del 192.168.50.1 wlan0 600" ]
     [ "$(grep wlan0 "$ROUTES")" = "192.168.50.1 wlan0 600" ]
     [ "$(cat "$ROUTE_LOG")" = "add 192.168.50.1 wlan0 600
 del 192.168.50.1 wlan0 0" ]
+}
+
+@test "a route that cannot be added leaves the old one in place" {
+    echo "10.0.0.1 eth0 0" > "$ROUTES"
+    carrier eth0 1
+    bound
+    carrier eth0 0
+    UNREACHABLE_GW=192.168.50.1 interface=wlan0 ip=192.168.50.20 subnet=255.255.255.0 \
+        router=192.168.50.1 dns="" sh "$SCRIPT" renew
+    [ "$(grep wlan0 "$ROUTES")" = "192.168.50.1 wlan0 600" ]
+}
+
+@test "several routers are ranked one metric apart" {
+    interface=wlan0 ip=192.168.50.20 subnet=255.255.255.0 \
+        router="192.168.50.1 192.168.50.2" dns="" sh "$SCRIPT" bound
+    [ "$(cat "$ROUTES")" = "192.168.50.1 wlan0 0
+192.168.50.2 wlan0 1" ]
 }

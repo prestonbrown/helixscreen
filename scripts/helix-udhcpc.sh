@@ -31,11 +31,22 @@ WIFI_METRIC=600
 [ -n "$interface" ] || exit 1
 [ -e "$RESOLV_CONF" ] || : > "$RESOLV_CONF"
 
-# Rewrite in place: resolv.conf is often a symlink into /tmp.
-drop_our_resolver_lines() {
+# The resolver file with our lines dropped and $1 (lines, may be empty) added,
+# written in one go: resolv.conf is often a symlink into /tmp, so it is
+# rewritten in place, and another writer must not see it half done. flock
+# keeps two runs of this script apart where the applet exists.
+write_resolver() {
     tmp=$(mktemp) || return 0
     grep -v -e "# $interface\$" "$RESOLV_CONF" > "$tmp"
-    cat "$tmp" > "$RESOLV_CONF"
+    [ -n "$1" ] && printf '%s\n' "$1" >> "$tmp"
+    if command -v flock > /dev/null 2>&1; then
+        (
+            flock 9
+            cat "$tmp" > "$RESOLV_CONF"
+        ) 9> "${TMPDIR:-/tmp}/helix-udhcpc.resolv.lock"
+    else
+        cat "$tmp" > "$RESOLV_CONF"
+    fi
     rm -f "$tmp"
 }
 
@@ -44,15 +55,11 @@ default_routes() {
     route -n 2>/dev/null | awk '$1 == "0.0.0.0" && $3 == "0.0.0.0" { print $2, $5, $NF }'
 }
 
-# Remove our default routes, except through gateway $1 at metric $2 when given.
+# Remove our default routes, except the "gateway metric" lines listed in $1.
 drop_our_default_routes() {
     default_routes | while read -r gw metric ifc; do
         [ "$ifc" = "$interface" ] || continue
-        if [ -n "$2" ] && [ "$metric" = "$2" ]; then
-            for keep in $1; do
-                [ "$gw" = "$keep" ] && continue 2
-            done
-        fi
+        printf '%s\n' "$1" | grep -q -F -x "$gw $metric" && continue
         route del default gw "$gw" dev "$interface" metric "$metric"
     done
 }
@@ -65,27 +72,36 @@ other_default_route() {
     return 1
 }
 
-# Our default route through each of $router at metric $1, added before the old
-# ones go so the host is never left without a default route.
+# Our default route through each of $router, the first at metric $1 and each
+# next one a metric higher, as BusyBox's script ranks them. The new routes go in
+# before the old ones come out, and the old ones stay when an add fails, so the
+# host is never left without a default route.
 set_default_routes() {
+    metric=$1
+    wanted=""
+    added=1
     for gw in $router; do
-        default_routes | grep -q -F -x "$gw $1 $interface" ||
-            route add default gw "$gw" dev "$interface" metric "$1"
+        wanted="$wanted$gw $metric
+"
+        if ! default_routes | grep -q -F -x "$gw $metric $interface"; then
+            route add default gw "$gw" dev "$interface" metric "$metric" || added=0
+        fi
+        metric=$((metric + 1))
     done
-    drop_our_default_routes "$router" "$1"
+    [ "$added" = 1 ] && drop_our_default_routes "$wanted"
 }
 
 case "$1" in
     deconfig)
         ifconfig "$interface" up
         ifconfig "$interface" 0.0.0.0
-        drop_our_default_routes
-        drop_our_resolver_lines
+        drop_our_default_routes ""
+        write_resolver ""
         ;;
 
     leasefail|nak)
-        drop_our_default_routes
-        drop_our_resolver_lines
+        drop_our_default_routes ""
+        write_resolver ""
         ;;
 
     bound|renew)
@@ -98,15 +114,17 @@ case "$1" in
             set_default_routes "$metric"
         fi
 
-        drop_our_resolver_lines
+        lines=""
         search_list="${search:-$domain}"
-        if [ -n "$search_list" ] &&
-            ! grep -q -E '^[[:space:]]*(nameserver|search|domain)[[:space:]]' "$RESOLV_CONF"; then
-            echo "search $search_list # $interface" >> "$RESOLV_CONF"
+        if [ -n "$search_list" ] && ! grep -v -e "# $interface\$" "$RESOLV_CONF" |
+            grep -q -E '^[[:space:]]*(nameserver|search|domain)[[:space:]]'; then
+            lines="search $search_list # $interface"
         fi
         for server in $dns; do
-            echo "nameserver $server # $interface" >> "$RESOLV_CONF"
+            lines="${lines:+$lines
+}nameserver $server # $interface"
         done
+        write_resolver "$lines"
         ;;
 esac
 
