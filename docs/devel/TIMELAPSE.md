@@ -335,4 +335,4 @@ not by a hostname check in the thumbnailer.
 | `tests/unit/test_timelapse_playback.cpp` | Tests for the pure player rules |
 | `tests/unit/test_timelapse_player_decoder.cpp` | Decoder lifetime: stop, seek, pause, end, reaping |
 | `include/display_format.h` | `format_short_date()` for smart date display |
-| `src/system/locale_formats.cpp` | `format_localized_short_date()` with 4 locale patterns |
+| `src/settings/locale_formats.cpp` | `format_localized_short_date()` with 4 locale patterns |

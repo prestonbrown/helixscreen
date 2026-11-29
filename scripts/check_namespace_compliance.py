@@ -72,9 +72,7 @@ FIX = {
 STRUCTURAL_FILES = {
     'src/main.cpp',
 }
-STRUCTURAL_DIRS = (
-    'src/lvgl-demo/',
-)
+STRUCTURAL_DIRS: tuple[str, ...] = ()
 
 # Forward declarations that mirror a foreign API keep the foreign spelling.
 # Every entry is matched with startswith, so an entry must be anchored to the

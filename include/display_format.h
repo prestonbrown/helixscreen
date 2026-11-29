@@ -8,7 +8,7 @@
  * @brief Strings for showing times, dates, sizes and counts to the user
  *
  * They follow the display settings (12/24-hour time, the date order, the
- * language), which is why they sit beside DisplaySettingsManager in src/system
+ * language), which is why they sit beside DisplaySettingsManager in src/settings
  * rather than with the pure formatters of format_utils.h. Nothing here touches
  * a widget, so state and print code format through it as the screens do.
  */

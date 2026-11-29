@@ -20,7 +20,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "SafetySettingsManager default values after in
     // ERASE the sections rather than pre-seed them. Writing every key with the
     // value the SECTIONs then assert would make init_subjects() read those
     // literals straight back, so the compiled-in fallbacks in
-    // src/system/safety_settings_manager.cpp would never run and flipping any
+    // src/settings/safety_settings_manager.cpp would never run and flipping any
     // of them would leave the test green. Erasing is also
     // what makes the test independent of the set/get cases below, which persist
     // into the same Config singleton.

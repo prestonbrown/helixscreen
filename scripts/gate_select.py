@@ -564,7 +564,7 @@ UI_TRIGGERS = {
     'tests/ui/test_motion_small_screen_geometry.py': (
         'ui_xml/motion_*', 'src/ui/controls/', 'ui_xml/controls_panel.xml'),
     'tests/ui/test_reset.py': ('ui_xml/runout_guidance_modal.xml',),
-    'tests/ui/test_screenshot.py': ('src/system/screenshot*', 'include/screenshot*'),
+    'tests/ui/test_screenshot.py': ('src/diagnostics/screenshot*', 'include/screenshot*'),
 }
 UI_SELECTED_FRACTION = 0.75
 UI_BLOCK_USERS = 8

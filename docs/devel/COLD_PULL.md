@@ -13,7 +13,7 @@ part fan and says when to pull, which removes the step people get wrong: the pul
 | `include/cold_pull_runner.h`, `src/ui/filament/cold_pull_runner.cpp` | `ColdPullRunner`: app-lifetime, owned by `SubjectInitializer`. Feeds the flow the printer's events and a 1 s tick, applies its actions through `TemperatureController` and `IMoonrakerAPI`, publishes the `cold_pull_*` subjects, and owns the start refusal (`cold_pull_refusal()`) |
 | `include/ui_cold_pull_overlay.h`, `src/ui/filament/ui_cold_pull_overlay.cpp`, `ui_xml/cold_pull_overlay.xml` | The overlay: a view over the runner's subjects, one view per stage |
 | `src/ui/filament/ui_cold_pull_tip_sketch.cpp`, `ui_xml/components/cold_pull_tip.xml` | The clean and dirty reference tips at Inspect, drawn with LVGL primitives so no image ships |
-| `src/system/material_settings_manager.cpp` | Persists the last material and each material's edited temperatures |
+| `src/settings/material_settings_manager.cpp` | Persists the last material and each material's edited temperatures |
 
 ## Entry points
 

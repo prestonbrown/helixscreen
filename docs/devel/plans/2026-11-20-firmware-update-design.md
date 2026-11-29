@@ -25,7 +25,7 @@ app when it completes. Listing it here would give one update two buttons.
 
 ## Capability interface
 
-`include/firmware_update.h`, `src/system/firmware_update.cpp`, `namespace helix::fwupdate`.
+`include/firmware_update.h`, `src/update/firmware_update.cpp`, `namespace helix::fwupdate`.
 The vendor-abstraction rule applies: these files are the only place a firmware's update
 mechanism is named.
 
