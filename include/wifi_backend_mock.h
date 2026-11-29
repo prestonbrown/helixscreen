@@ -12,6 +12,7 @@
 #include <random>
 #include <set>
 #include <thread>
+#include <utility>
 #include <vector>
 
 /**
@@ -154,8 +155,15 @@ class WifiBackendMock : public WifiBackend {
     // Internal State
     // ========================================================================
 
+    /// The connection as a disconnect or a forget on the control lane needs it,
+    /// read under status_mutex_: the radio toggle clears it on its caller's thread.
+    [[nodiscard]] std::pair<bool, std::string> connection();
+
     bool running_;
-    std::mutex status_mutex_; ///< get_status() runs on workers; tests write the state
+    /// Guards the connection: get_status() reads it on workers and the control
+    /// lane reads it through connection(), while the radio toggle, a connect
+    /// that completes and tests write it.
+    std::mutex status_mutex_;
     std::condition_variable status_cv_;
     std::vector<std::thread::id> status_callers_;
     bool hold_next_status_{false};
@@ -167,7 +175,9 @@ class WifiBackendMock : public WifiBackend {
     /// Bumped on each address change; shared so an event feed may outlive us.
     std::shared_ptr<std::atomic<unsigned>> address_generation_ =
         std::make_shared<std::atomic<unsigned>>(0);
-    bool radio_enabled_{true};
+    /// The radio toggle reaches the backend from its caller's thread and from a
+    /// control-lane operation, so the flag is atomic rather than under status_mutex_.
+    std::atomic<bool> radio_enabled_{true};
     bool join_displaces_wired_link_{false};
     std::optional<helix::wifi::WifiInterface> resolved_interface_;
     mutable std::mutex country_mutex_; ///< get/set_country() run on the control lane

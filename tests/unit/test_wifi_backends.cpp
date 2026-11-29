@@ -521,6 +521,39 @@ TEST_CASE_METHOD(WiFiBackendTestFixture, "Mock backend connection behavior",
     }
 }
 
+// The control lane disconnects, or forgets the connected network, while the
+// radio toggle clears the connection on its caller's thread. Both go through
+// the backend's status lock, so ThreadSanitizer reports this case when either
+// side stops taking it.
+TEST_CASE("The mock backend reads its connection under the status lock",
+          "[network][backend][mock][race][1293]") {
+    WifiBackendMock mock;
+    REQUIRE(mock.start().success());
+    mock.set_connected_state(true, "HomeNetwork-5G");
+
+    void (*op)(WifiBackendMock&) = nullptr;
+    SECTION("a disconnect") {
+        op = [](WifiBackendMock& backend) { backend.disconnect_network(); };
+    }
+    SECTION("forgetting the connected network") {
+        // A forget reads the connection only for a network it has saved.
+        REQUIRE(mock.connect_network("HomeNetwork-5G", "12345678", false).success());
+        op = [](WifiBackendMock& backend) { backend.forget_network("HomeNetwork-5G"); };
+    }
+
+    // The lane reads after the radio toggle has written. The pause orders the
+    // two in time only: it is no happens-before edge for ThreadSanitizer to lean on.
+    std::thread control_lane([op, &mock] {
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        op(mock);
+    });
+    mock.set_radio_enabled(false);
+    control_lane.join();
+
+    CHECK_FALSE(mock.get_status().connected);
+    CHECK_FALSE(mock.is_radio_enabled());
+}
+
 // Timer Cleanup Tests
 
 TEST_CASE_METHOD(WiFiBackendTestFixture, "Backend timer cleanup",
