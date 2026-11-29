@@ -1563,7 +1563,7 @@ host simply runs both suites locally, without a word.
 | `HELIX_TEST_CCACHE_SIZE` | `test-host-run.sh`, `test-host-setup.sh` | `max_size` floor for that cache, never lowered (`200G`) |
 | `HELIX_TEST_WORKDIR` | `test-host-run.sh --commit` | the shared git checkout inside the container (`/work/helixscreen`); mutate checkouts copy it |
 | `HELIX_TEST_MAX_LOAD` | `test-host-run.sh` | a run waits until the host's one-minute load is under this, and refuses after `HELIX_TEST_LOAD_WAIT_SECS` (3600); default four fifths of the host's logical CPUs (57 on zeus's 72 threads), `0` never waits |
-| `HELIX_TEST_KILL_GRACE_SECS` | `test-host-run.sh` | stopping a job sends each of its processes TERM, then KILL after this many seconds (`15`) |
+| `HELIX_TEST_KILL_GRACE_SECS` | `test-host-run.sh` | stopping a job sends each of its processes TERM (a make only once no process of the job is its child any more), then KILL after this many seconds (`15`) |
 | `HELIX_TEST_CLIENT_GONE_SECS` / `HELIX_TEST_CLIENT_GRACE_SECS` | `test-host-run.sh` | the host-side watchdog stops a job this long after its run's connection closed (`30`), or after its last ping when the link went silent (`HELIX_TEST_RECONNECT_SECS` + 60) |
 | `HELIX_TEST_SEED` | `test-host-run.sh` | `0` starts a new mirror cold instead of copying the nearest warm one (`1`) |
 | `HELIX_TEST_PRUNE_DAYS` | `test-host-run.sh` | creating a mirror or mutate checkout removes those unused this many days; `0` never (`14`) |
@@ -1671,7 +1671,16 @@ a pool of 70 and drove zeus's load to 700. So every process of a job carries
 `HELIX_TEST_JOB=<job id>` in its environment, and one function
 (`helix_job_kill`) stops a job: TERM to every process with that tag or with its
 cwd in the job's directory or a mutate worker copy, KILL after
-`HELIX_TEST_KILL_GRACE_SECS`, and it returns only once none is left. An INT,
+`HELIX_TEST_KILL_GRACE_SECS`, and it returns only once none is left. A make is
+TERM'd only once no process of the job is its child any more. TERM'd, make
+kills its children itself and returns each one's jobserver token as it reaps
+it, but make 4.3 resets SIGTERM to its default at the top of that handler and
+unblocks the fatal signals after every reap, so a second TERM arriving while it
+waits (the parent make's own forward comes in the same pass as the loop's) kills
+it holding the tokens of the children not reaped yet; under the host's pool a
+stopped TSan build loses 69 of its 70 tokens that way about every second stop.
+A make that gets no TERM leaves through `die(2)` once its children have died,
+which returns every token. An INT,
 TERM or HUP to the run calls it before killing the wrapper; the wrapper calls it
 on its own exit; and a watchdog on the host calls it when the run is gone. The
 run pings its log follow every two seconds; the watchdog stops the job 30s
