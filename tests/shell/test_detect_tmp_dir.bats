@@ -305,3 +305,43 @@ esac
     [[ "$output" != *"bad number"* ]] || fail "$output"
     [[ "$output" == *"(500MB free)"* ]] || fail "$output"
 }
+
+# A scratch dir someone else made first could have the verifier or the archive swapped after
+# its hash is checked, so detect_tmp_dir stages only in one it creates or one this user owns
+# and nobody else can write.
+@test "detect_tmp_dir: never stages in a pre-made scratch dir others can write, or a symlink" {
+    local parent fake_install
+    parent="$(mktemp -d "$BATS_TEST_TMPDIR/parent.XXXXXX")"
+    fake_install="$parent/helixscreen"
+    mkdir -p "$fake_install"
+    export INSTALL_DIR="$fake_install"
+
+    mkdir "$parent/.helixscreen-install"
+    chmod 777 "$parent/.helixscreen-install"
+    export TMP_DIR=""
+    detect_tmp_dir
+    [ "$TMP_DIR" != "$parent/.helixscreen-install" ]
+
+    rmdir "$parent/.helixscreen-install"
+    ln -s "$BATS_TEST_TMPDIR" "$parent/.helixscreen-install"
+    export TMP_DIR=""
+    detect_tmp_dir
+    [ "$TMP_DIR" != "$parent/.helixscreen-install" ]
+
+    rm "$parent/.helixscreen-install"
+    mkdir "$parent/.helixscreen-install"
+    chmod 755 "$parent/.helixscreen-install"
+    export TMP_DIR=""
+    detect_tmp_dir
+    [ "$TMP_DIR" = "$parent/.helixscreen-install" ]
+}
+
+@test "detect_tmp_dir: refuses a user TMP_DIR that exists and others can write" {
+    local d="$BATS_TEST_TMPDIR/helixscreen-install"
+    mkdir "$d"
+    chmod 777 "$d"
+    export TMP_DIR="$d"
+    run detect_tmp_dir
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"only this user owns and can write"* ]]
+}

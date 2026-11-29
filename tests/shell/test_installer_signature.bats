@@ -3,9 +3,11 @@
 #
 # install.sh's manifest-signature check (scripts/lib/installer/signature.sh): which verdict each
 # situation reaches and what the installer does with it. A present, failing signature refuses
-# and tries nothing else; a missing signature or a verifier that cannot be found or run only
-# warns. The verifier here is a stub script pinned by its own hash; the last cases run the real
-# helix-verify, compiled from the app's verifier source, against the signing fixtures.
+# and tries nothing else. A bundle that pins a verifier also refuses a missing signature, a
+# missing manifest or a verifier it cannot find, unless HELIX_ALLOW_UNSIGNED=1; a verifier that
+# will not run only warns, as everything but a failing signature does without pins. The
+# verifier here is a stub script pinned by its own hash; the last cases run the real
+# helix-verify, compiled from the app's sources, against the signing fixtures.
 
 RELEASE_SH="scripts/lib/installer/release.sh"
 FIXTURES="tests/fixtures/release_signing"
@@ -20,7 +22,8 @@ setup_file() {
         "$cc" -O1 -isystem lib/monocypher -c lib/monocypher/monocypher-ed25519.c -o "$o/me.o" &&
         "$cxx" -std=c++17 -O1 -Iinclude -isystem lib/monocypher \
             src/helix_verify_main.cpp src/update/helix_verify.cpp \
-            src/update/release_signature.cpp "$o/m.o" "$o/me.o" -o "$E2E_VERIFY" ||
+            src/update/release_signature.cpp src/core/version.cpp \
+            "$o/m.o" "$o/me.o" -o "$E2E_VERIFY" ||
         rm -f "$E2E_VERIFY"
 }
 
@@ -28,7 +31,7 @@ setup() {
     load helpers
     skip_line_tracking
     export GITHUB_REPO="prestonbrown/helixscreen"
-    unset HELIX_RELEASE_PUBKEY
+    unset HELIX_RELEASE_PUBKEY HELIX_ALLOW_UNSIGNED
     source "$RELEASE_SH"
     log_info() { echo "INFO: $1" >&2; }
     log_warn() { echo "WARN: $1" >&2; }
@@ -40,6 +43,8 @@ setup() {
     HTTP_BASE_URL="http://dl.test"
     R2_CHANNEL="stable"
     download_platform="pi"
+    update_mode=false
+    _VERSION_IS_LATEST=false
     CALLS="$BATS_TEST_TMPDIR/calls.log"
     SERVER="$BATS_TEST_TMPDIR/server"
     RAN="$BATS_TEST_TMPDIR/verifier-ran"
@@ -82,6 +87,7 @@ serve() {
 serve_file() {
     case "$1" in
         */verify/pi/"$PIN"/helix-verify) [ -f "$SERVER/helix-verify" ] && cp "$SERVER/helix-verify" "$2" ;;
+        */manifest.json.minisig) [ -f "$SERVER/manifest.json.minisig" ] && cp "$SERVER/manifest.json.minisig" "$2" ;;
         *) return 1 ;;
     esac
 }
@@ -94,7 +100,7 @@ serve_file() {
     _fetch_channel_manifest stable 2>/dev/null
     [ "$_R2_MANIFEST_SIGNATURE" = verified ]
     [ "$_R2_MANIFEST_TRANSPORT" = http ]
-    grep -q "FETCH http http://dl.test/stable/manifest.json.minisig" "$CALLS"
+    grep -q "DOWNLOAD http http://dl.test/stable/manifest.json.minisig" "$CALLS"
     grep -q "DOWNLOAD http http://dl.test/verify/pi/$PIN/helix-verify" "$CALLS"
 }
 
@@ -126,19 +132,67 @@ serve_file() {
     [ "$status" -ne 0 ]
 }
 
-@test "a channel with no signature warns and goes on, on HTTPS and HTTP" {
+@test "a pinned bundle refuses a channel with no signature, on HTTPS and HTTP" {
     rm "$SERVER/manifest.json.minisig"
     run _fetch_channel_manifest stable
-    [ "$status" -eq 0 ]
-    contains "WARN: Release signature not checked: the stable channel serves no manifest.json.minisig" "$output"
+    [ "$status" -eq 1 ]
+    contains "ERROR: Cannot verify the release: the stable channel serves no manifest.json.minisig" "$output"
     [ ! -f "$RAN" ]
-    run grep DOWNLOAD "$CALLS"
-    [ "$status" -ne 0 ]
 
     check_https_capability() { return 0; }
     run _fetch_channel_manifest stable
+    [ "$status" -eq 1 ]
+    contains "serves no manifest.json.minisig" "$output"
+}
+
+@test "HELIX_ALLOW_UNSIGNED=1 lets a pinned bundle go on without a signature, warning" {
+    rm "$SERVER/manifest.json.minisig"
+    HELIX_ALLOW_UNSIGNED=1
+    run _fetch_channel_manifest stable
+    [ "$status" -eq 0 ]
+    contains "WARN: Release signature not checked: the stable channel serves no manifest.json.minisig" "$output"
+    contains "HELIX_ALLOW_UNSIGNED=1" "$output"
+}
+
+@test "a bundle without a pin for this platform only warns about a missing signature" {
+    rm "$SERVER/manifest.json.minisig"
+    download_platform="x86"
+    run _fetch_channel_manifest stable
+    [ "$status" -eq 0 ]
+    contains "WARN: Release signature not checked: the stable channel serves no manifest.json.minisig" "$output"
+}
+
+@test "an error page in place of the signature reads as missing, never as a tampered signature" {
+    # The real download_file over a curl that answers 404 with a body, as R2 and the mirror do.
+    unset _HELIX_RELEASE_SOURCED
+    source "$RELEASE_SH"
+    log_warn() { echo "WARN: $1" >&2; }
+    log_error() { echo "ERROR: $1" >&2; }
+    fetch_url() { serve "$1"; }
+    type download_file | grep -q _DOWNLOAD_HTTP_CODE
+    mkdir -p "$BATS_TEST_TMPDIR/bin"
+    cat > "$BATS_TEST_TMPDIR/bin/curl" <<'SH'
+#!/bin/sh
+[ "$1" = --version ] && { echo "curl 8.5.0"; exit 0; }
+out=""
+while [ $# -gt 0 ]; do
+    case "$1" in -o) out=$2; shift ;; esac
+    url=$1
+    shift
+done
+echo '<html><body>404 Not Found</body></html>' > "$out"
+printf '\n404'
+SH
+    chmod 755 "$BATS_TEST_TMPDIR/bin/curl"
+    PATH="$BATS_TEST_TMPDIR/bin:$PATH"
+    _REAL_CURL=""
+    check_https_capability() { return 0; }
+    HELIX_ALLOW_UNSIGNED=1
+    run _fetch_channel_manifest stable
     [ "$status" -eq 0 ]
     contains "serves no manifest.json.minisig" "$output"
+    lacks "REFUSED" "$output"
+    [ ! -f "$RAN" ]
 }
 
 @test "no pin for this platform warns and runs nothing" {
@@ -159,28 +213,64 @@ serve_file() {
     contains "pins no signature verifier for 'pi'" "$output"
 }
 
-@test "a downloaded verifier that fails its pin is never executed" {
+@test "a downloaded verifier that fails its pin is never executed, and the install stops" {
     make_stub_verifier "$SERVER/helix-verify" "# a different build"
     run _fetch_channel_manifest stable
-    [ "$status" -eq 0 ]
-    contains "WARN: Release signature not checked: no helix-verify matching this installer's pin" "$output"
+    [ "$status" -eq 1 ]
     contains "Discarded a downloaded helix-verify" "$output"
+    contains "ERROR: Cannot verify the release: no helix-verify matching this installer's pin could be found" "$output"
     [ ! -f "$RAN" ]
     [ ! -e "$TMP_DIR/helix-verify" ]
 }
 
-@test "no verifier to download warns" {
+@test "no verifier to download stops a pinned install; HELIX_ALLOW_UNSIGNED=1 warns instead" {
     rm "$SERVER/helix-verify"
     run _fetch_channel_manifest stable
-    [ "$status" -eq 0 ]
+    [ "$status" -eq 1 ]
     contains "no helix-verify matching this installer's pin could be found" "$output"
+
+    HELIX_ALLOW_UNSIGNED=1
+    run _fetch_channel_manifest stable
+    [ "$status" -eq 0 ]
+    contains "WARN: Release signature not checked: no helix-verify matching" "$output"
 }
 
 @test "a verifier that will not run (noexec temp dir) warns" {
     STUB_RC=126
     run _fetch_channel_manifest stable
     [ "$status" -eq 0 ]
-    contains "WARN: Release signature not checked: helix-verify could not run (exit 126)" "$output"
+    contains "WARN: Release signature not checked: helix-verify at $TMP_DIR/helix-verify could not run (exit 126)" "$output"
+}
+
+@test "latest with no manifest at all stops a pinned install, and --version does not" {
+    rm "$SERVER/manifest.json" "$SERVER/manifest.json.minisig"
+    _VERSION_IS_LATEST=true
+    run _release_candidates v1.0.0 pi
+    [ "$status" -eq 1 ]
+    contains "ERROR: Cannot verify the release: no signed release list covers v1.0.0" "$output"
+
+    _VERSION_IS_LATEST=false
+    run _release_candidates v1.0.0 pi
+    [ "$status" -eq 0 ]
+}
+
+@test "latest that the verified manifest does not list (a GitHub-fallback version) is refused" {
+    _VERSION_IS_LATEST=true
+    run _release_candidates v1.0.1 pi
+    [ "$status" -eq 1 ]
+    contains "no signed release list covers v1.0.1" "$output"
+    contains "Release signature verified" "$output"
+
+    run _release_candidates v1.0.0 pi
+    [ "$status" -eq 0 ]
+}
+
+@test "a bundle without pins keeps installing latest from no manifest, as before" {
+    rm "$SERVER/manifest.json" "$SERVER/manifest.json.minisig"
+    download_platform="x86"
+    _VERSION_IS_LATEST=true
+    run _release_candidates v1.0.0 x86
+    [ "$status" -eq 0 ]
 }
 
 @test "the install's own helix-verify is used when it matches its pin" {
@@ -189,7 +279,7 @@ serve_file() {
     run _fetch_channel_manifest stable
     [ "$status" -eq 0 ]
     contains "Release signature verified" "$output"
-    run grep DOWNLOAD "$CALLS"
+    run grep "DOWNLOAD.*/helix-verify" "$CALLS"
     [ "$status" -ne 0 ]
 }
 
@@ -201,7 +291,7 @@ serve_file() {
     contains "Ignoring $INSTALL_DIR/bin/helix-verify" "$output"
     contains "Release signature verified" "$output"
     [ ! -f "$RAN.local" ]
-    grep -q "DOWNLOAD http" "$CALLS"
+    grep -q "DOWNLOAD http .*/verify/pi/.*/helix-verify" "$CALLS"
 }
 
 @test "over HTTPS the signature and verifier come from R2 first" {
@@ -209,7 +299,7 @@ serve_file() {
     run _fetch_channel_manifest stable
     [ "$status" -eq 0 ]
     contains "Release signature verified" "$output"
-    grep -q "FETCH https https://r2.test/stable/manifest.json.minisig" "$CALLS"
+    grep -q "DOWNLOAD https https://r2.test/stable/manifest.json.minisig" "$CALLS"
     grep -q "DOWNLOAD https https://r2.test/verify/pi/$PIN/helix-verify" "$CALLS"
 }
 
@@ -238,6 +328,29 @@ use_real_verifier() {
     run _fetch_channel_manifest dev
     [ "$status" -eq 0 ]
     contains "Release signature verified (dev release list)" "$output"
+    contains "WARN: HELIX_RELEASE_PUBKEY is set: trusting that key instead of the release keys" "$output"
+}
+
+@test "end to end: an --update to latest refuses a verified release older than the installed one" {
+    use_real_verifier
+    R2_CHANNEL=dev
+    update_mode=true
+    _VERSION_IS_LATEST=true
+    printf '{"version": "v100.0.0"}\n' > "$INSTALL_DIR/release_info.json"
+    run _release_candidates v99.0.0 pi
+    [ "$status" -eq 1 ]
+    contains "offers 99.0.0, older than the installed v100.0.0" "$output"
+    contains "Refusing to downgrade" "$output"
+
+    printf '{"version": "v98.5.0-beta.1"}\n' > "$INSTALL_DIR/release_info.json"
+    run _release_candidates v99.0.0 pi
+    [ "$status" -eq 0 ]
+
+    # Going back on purpose: --version names the release.
+    printf '{"version": "v100.0.0"}\n' > "$INSTALL_DIR/release_info.json"
+    _VERSION_IS_LATEST=false
+    run _release_candidates v99.0.0 pi
+    [ "$status" -eq 0 ]
 }
 
 @test "end to end: one changed byte in the manifest is refused" {

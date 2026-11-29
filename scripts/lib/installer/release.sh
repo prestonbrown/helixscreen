@@ -38,6 +38,12 @@ _R2_CHANNEL_FROM_ENV="${R2_CHANNEL:+yes}"
 # Cached manifest from R2 (set by get_latest_version, consumed by download_release)
 _R2_MANIFEST=""
 
+# True when the version being installed is the channel's latest, resolved by
+# get_latest_version rather than named by --version, a local archive or a package
+# (main.sh sets it). signature.sh's _check_resolved_release holds such an install
+# to the signed manifest.
+_VERSION_IS_LATEST=false
+
 # Which transport delivered _R2_MANIFEST ("https" or "http"). A hash read from
 # the plain-HTTP mirror is integrity-only — it travelled the same channel the
 # archive will — so download_release warns instead of claiming authenticity,
@@ -1069,6 +1075,8 @@ _release_candidates() {
     # All three transports serve byte-identical artifacts (one CI job uploads
     # the same files to the GitHub release and to R2, and generates the
     # manifest from them), so one pair of hashes covers every candidate.
+    _check_resolved_release "$version" "$manifest_ok"
+
     zip_sha=""
     tar_sha=""
     if [ "$manifest_ok" = true ]; then

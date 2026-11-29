@@ -910,6 +910,8 @@ detect_tmp_dir() {
         # a user-set TMP_DIR keeps its explicit --mod-payload exemption in the
         # ownership guard on this function's override branch instead.
         host_path_is_mod_owned "$candidate" && continue
+        # A scratch dir someone else made first is never staged into.
+        tmp_dir_is_ours "$candidate" || continue
 
         local check_dir
         check_dir=$(dirname "$candidate")
@@ -935,8 +937,15 @@ detect_tmp_dir() {
         return 0
     done
 
-    # Last resort — /tmp even if small (will fail later at extraction with a clear error)
+    # Last resort — /tmp even if small (will fail later at extraction with a clear error).
+    # A fresh mktemp name when someone else already holds the fixed one.
     TMP_DIR="/tmp/helixscreen-install"
+    if ! tmp_dir_is_ours "$TMP_DIR"; then
+        TMP_DIR=$(mktemp -d /tmp/helixscreen-install.XXXXXX) || {
+            log_error "Cannot create a private temp directory in /tmp"
+            exit 1
+        }
+    fi
     log_warn "No temp directory with ${required_mb}MB+ free found, using /tmp"
 }
 
