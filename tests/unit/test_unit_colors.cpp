@@ -92,3 +92,24 @@ TEST_CASE("unit colors: each depth and region has its own mask bit", "[unit-colo
             CHECK(bits.insert(unit_color_mask_bit(depth, region)).second);
     CHECK(bits.size() == 6);
 }
+
+TEST_CASE("unit colors: a part takes its region's pick at its own lightness", "[unit-colors]") {
+    // The region's own color, and anything lighter, shows the pick as picked.
+    CHECK(unit_color_shade(0x3d8868, 0x3d8868, 0xC02020) == 0xC02020u);
+    CHECK(unit_color_shade(0xffffff, 0x3d8868, 0xC02020) == 0xC02020u);
+    // Half the region's lightness shows the pick at half.
+    CHECK(unit_color_shade(0x404040, 0x808080, 0xC02080) == 0x601040u);
+    CHECK(unit_color_shade(0x000000, 0x808080, 0xC02080) == 0x000000u);
+}
+
+TEST_CASE("unit colors: a part keeps its own color unless its region is picked", "[unit-colors]") {
+    const uint32_t region_colors[3] = {0x808080, 0xd9bc6a, 0x3d8868};
+    UnitColors colors;
+    colors.main = 0xC02080;
+
+    CHECK(unit_color_part(0x404040, -1, region_colors, colors) == 0x404040u);
+    CHECK(unit_color_part(0x404040, 3, region_colors, colors) == 0x404040u);
+    CHECK(unit_color_part(0x1f5a3e, 2, region_colors, colors) == 0x1f5a3eu);
+    CHECK(unit_color_part(0x404040, 0, region_colors, colors) == 0x601040u);
+    CHECK(unit_color_part(0x404040, 0, region_colors, UnitColors{}) == 0x404040u);
+}

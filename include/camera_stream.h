@@ -44,7 +44,7 @@ enum class CameraRotation {
  * Falls back to periodic snapshot polling if streaming fails.
  *
  * Threading: decode happens on a background thread. The on_frame callback is
- * called from that thread — callers must use ui_queue_update() to marshal to
+ * called from that thread — callers must use queue_update() to marshal to
  * the LVGL thread.
  */
 class CameraStream {

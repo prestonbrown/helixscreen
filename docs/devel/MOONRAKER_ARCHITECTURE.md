@@ -153,7 +153,7 @@ helix::http::HttpExecutor::fast().submit([url, on_success, on_error]() {
 });
 ```
 
-The submitted lambda runs on a worker thread - callbacks invoked from it are on a background thread and must use `ui_queue_update()` or `tok.defer()` to touch UI. 
+The submitted lambda runs on a worker thread - callbacks invoked from it are on a background thread and must use `helix::ui::queue_update()` or `tok.defer()` to touch UI. 
 
 **Lifecycle:** `HttpExecutor::start_all()` is called just before `init_moonraker()` in `Application::run()`. `HttpExecutor::stop_all()` is called in `Application::shutdown()` after `PrinterSession::teardown_printer_scope()`, so no submitter outlives the workers. A soft restart (printer switch) destroys and recreates `MoonrakerManager` but leaves the executors running.
 

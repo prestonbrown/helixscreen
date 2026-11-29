@@ -96,6 +96,17 @@ no_pool() {
     [ ! -e "$FAKE_LOG" ]
 }
 
+@test "hold --fallback sizes a run with no pool and never reaches jobpool" {
+    no_pool
+    run "$CLAIM" hold -n 8 --fallback 4 -- sh -c 'echo "slots=$JOBPOOL_SLOTS"'
+    [ "$output" = "slots=4" ]
+    fake_pool
+    run "$CLAIM" hold -n 8 --fallback 4 -- sh -c 'echo "slots=$JOBPOOL_SLOTS"'
+    [ "$output" = "slots=5" ]
+    grep -q '^hold -n 8 ' "$FAKE_LOG"
+    lacks "fallback" "$(cat "$FAKE_LOG")"
+}
+
 # ---------------------------------------------------------------------------
 # make test-shell: the bats suite's -j is the hold
 # ---------------------------------------------------------------------------

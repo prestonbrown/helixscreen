@@ -26,7 +26,7 @@ enum class ScannerKeymap {
 class UsbScannerMonitor {
   public:
     // Callback fires on the monitor background thread.
-    // Callers must use ui_queue_update() if touching LVGL objects.
+    // Callers must use queue_update() if touching LVGL objects.
     using ScanCallback = std::function<void(int spool_id)>;
 
     UsbScannerMonitor() = default;

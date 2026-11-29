@@ -121,7 +121,7 @@ if (m_crash_reporter.has_crash_report()) {
 }
 ```
 
-The modal self-deletes via `ui_queue_update()` in `on_hide()` - no external ownership needed.
+The modal self-deletes via `helix::ui::queue_update()` in `on_hide()` - no external ownership needed.
 
 ### Startup Order
 

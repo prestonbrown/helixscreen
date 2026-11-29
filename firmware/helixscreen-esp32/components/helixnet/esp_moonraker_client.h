@@ -9,7 +9,7 @@
 // Threading model: esp_websocket_client owns a FreeRTOS task ("websocket_task").
 // All WEBSOCKET_EVENT_* callbacks, and therefore message dispatch and every user
 // callback we invoke, run ON that task. This IS the "background thread" contract
-// desktop consumers expect: they hop to the LVGL main thread via ui_queue_update
+// desktop consumers expect: they hop to the LVGL main thread via queue_update
 // exactly as they do behind libhv. The request tracker and callback maps are
 // therefore mutex-guarded with two-phase locking (copy the callback out under the
 // lock, invoke it outside).

@@ -122,7 +122,7 @@ Doc index: `docs/devel/CLAUDE.md` (loads in `docs/devel/`). Start with `docs/dev
 | Confirmation dialog | `helix::ui::modal_confirm(title, msg, severity, btn_text, on_confirm, ConfirmOptions)`. **Pass `on_dismiss` whenever the caller holds a guard/flag/pending entry the buttons were meant to clear**: backdrop tap, ESC and hot-reload dismiss without a button. `owner_token` gates all three callbacks | `src/ui/printers/ui_change_host_modal.cpp#show_connection_failed_modal` |
 | Modal buttons (XML) | `<modal_button_row primary_text="Save" primary_callback="on_save"/>` | `ui_xml/bed_mesh_rename_modal.xml` |
 | Home-panel widget | Subclass `PanelWidget`; `attach()` + `on_size_changed()`. Instances are **recycled**, so any imperative apply runs from `attach()` too | `src/ui/panel_widgets/motion_widget.cpp` |
-| Background → UI | Never touch LVGL off the main thread; `ui_queue_update()` or `tok.defer()` | `src/printer/printer_state.cpp` `set_*_internal()` |
+| Background → UI | Never touch LVGL off the main thread; `helix::ui::queue_update()` or `tok.defer()` | `src/printer/printer_state.cpp` `set_*_internal()` |
 
 ---
 

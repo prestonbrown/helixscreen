@@ -1347,7 +1347,9 @@ void AmsBackendAd5xIfs::update_slot_from_state(int slot_index) {
         // lane. The record is filed either way: "nothing observed" and "no
         // translation ran" are different facts.
         if (ifs_status_ports_seen_.load() || has_per_port_sensors_) {
-            sensed.present = port_presence_[idx];
+            // The seated lane holding the head's filament is present whatever its port
+            // reads: the tail of a spool has cleared the port sensor and still prints.
+            sensed.present = port_presence_[idx] || entry->info.status == SlotStatus::LOADED;
         }
         helix::ams::ingest(lane_id(slot_index), sensed);
 
@@ -5306,8 +5308,16 @@ void AmsBackendAd5xIfs::apply_zcolor_result(const ZColorSilentResult& result) {
             // snapshot — never the last-known port_presence_, which lags and would
             // wrongly reject a freshly-seated Chan on a frame that carried no Ports
             // reading (the plugin path applies Chan without Ports).
+            // The one lane both pointers name, with the head switch reading filament, is the
+            // seated lane even when its port reads empty: the tail of a spool has cleared the
+            // port sensor and still sits in the toolhead, and the lane prints. It only keeps a
+            // lane already seated (or remembered across a reboot): a cold-ejected lane the
+            // sticky FFMInfo.channel still names must not take the seat.
+            const bool tail_at_head =
+                chan > 0 && chan == ffm_channel_ && head_switch_seen_ && head_switch_present_ &&
+                (seated_chan_ == chan || persisted_seated_slot_ == std::optional<int>(chan - 1));
             const bool chan_lane_empty =
-                (valid_port(chan) && frame_port_present(result, chan) == false);
+                !tail_at_head && (valid_port(chan) && frame_port_present(result, chan) == false);
 
             // Same corroboration for FFMInfo.channel. It is sticky (only the ~5s
             // JSON poll refreshes it, only an eject clears it), so right after a
@@ -5319,6 +5329,7 @@ void AmsBackendAd5xIfs::apply_zcolor_result(const ZColorSilentResult& result) {
             // port_presence_), mirroring chan_lane_empty; on a Ports-less frame
             // the pointer is adopted as it stands.
             const bool ffm_lane_empty =
+                !tail_at_head &&
                 (valid_port(ffm_channel_) && frame_port_present(result, ffm_channel_) == false);
 
             // Adventurer5M.json's FFMInfo.channel is the firmware's own persistent

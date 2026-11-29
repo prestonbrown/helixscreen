@@ -430,3 +430,42 @@ TEST_CASE("EventLoopThread: two threads that both ask to wait both come back",
 
     CHECK(returned.load() == 2);
 }
+
+TEST_CASE("EventLoopThread: is_loop_thread() stays true while the loop's own teardown runs",
+          "[libhv][event_loop_stop][eventloop]") {
+    // A stop from a loop callback must leave its join to the owner, and the
+    // loop's own isInLoopThread() already answers false inside the teardown.
+    struct Teardown {
+        hv::EventLoopThread* thread = nullptr;
+        std::atomic<bool> registered{false};
+        std::atomic<bool> in_loop_thread{false};
+    } state;
+
+    int fds[2];
+    REQUIRE(::socketpair(AF_UNIX, SOCK_STREAM, 0, fds) == 0);
+    auto thread = std::make_unique<hv::EventLoopThread>();
+    state.thread = thread.get();
+    thread->start(true, [&]() -> int {
+        hio_t* io = hio_get(thread->loop()->loop(), fds[0]);
+        if (io == nullptr) {
+            return -1;
+        }
+        hio_set_context(io, &state);
+        hio_setcb_close(io, [](hio_t* io) {
+            auto* state = static_cast<Teardown*>(hio_context(io));
+            state->in_loop_thread = state->thread->is_loop_thread();
+        });
+        hio_read_start(io);
+        state.registered = true;
+        return 0;
+    });
+    REQUIRE(soon([&] { return state.registered.load(); }));
+    CHECK_FALSE(thread->is_loop_thread());
+
+    thread->stop(true);
+    thread->join();
+
+    CHECK(state.in_loop_thread.load());
+    CHECK_FALSE(thread->is_loop_thread());
+    ::close(fds[1]);
+}

@@ -1,6 +1,6 @@
 # 12 - System services
 
-Everything in this chapter is a long-running service the UI talks to rather than a panel or a data source: updates, crash delivery, telemetry, sound, LEDs, memory pressure, cooldowns, print-history caching, timelapse state, notifications, plugins. They share one shape: started by `Application` between phases 9b and 15, mostly `::instance()` singletons, mostly reaching off the main thread for network or `/proc` and marshaling results back through `ui_queue_update()`. This is a map chapter: one summary table, four grouped tours, and a link to the deep dive for each service that has one.
+Everything in this chapter is a long-running service the UI talks to rather than a panel or a data source: updates, crash delivery, telemetry, sound, LEDs, memory pressure, cooldowns, print-history caching, timelapse state, notifications, plugins. They share one shape: started by `Application` between phases 9b and 15, mostly `::instance()` singletons, mostly reaching off the main thread for network or `/proc` and marshaling results back through `helix::ui::queue_update()`. This is a map chapter: one summary table, four grouped tours, and a link to the deep dive for each service that has one.
 
 ```mermaid
 flowchart LR
@@ -25,7 +25,7 @@ flowchart LR
     end
 
     subgraph main["Main thread"]
-        Q["ui_queue_update()"]
+        Q["queue_update()"]
         SUBJ["LVGL subjects → XML bindings"]
     end
 
@@ -107,7 +107,7 @@ When each one comes up is chapter 11's ladder; the service-eye view, with the ca
 | Installing | `install.sh` (bundled from [`scripts/lib/installer/`](../../../scripts/lib/installer/)) via `safe_exec()` fork/exec: no shell (`src/system/update_checker.cpp#safe_exec`) | Space pre-check; systemd `NoNewPrivileges` workaround (`src/system/update_checker.cpp#cleanup_stale_old_install`) |
 | Complete → Restarting | `finish_install_and_restart()` (`src/system/update_checker.cpp#finish_install_and_restart`) holds the Complete frame 2s, publishes `Restarting`, holds 1s, then hands `::_exit(0)` to the LVGL thread via `queue_update()` | The holds exist because `report_download_status()` only *queues* its subject write: exiting straight after it would leave "Installing..." as the last painted frame |
 
-Config is read on the main thread and cached *before* the worker spawns, because Config is not thread-safe; results reach the UI only via `ui_queue_update()`.
+Config is read on the main thread and cached *before* the worker spawns, because Config is not thread-safe; results reach the UI only via `helix::ui::queue_update()`.
 
 Cancel is **deferred**, and `DownloadStatus` does not model it. `cancel_download()` (`src/system/update_checker.cpp#cancel_download`) sets a flag the worker reads only after `downloadFile()` returns, while the modal resets the status to `Idle` the moment the user taps Cancel: so `Idle` can mean "a worker is still inside an hour-long blocking call". `download_in_flight()` is the authoritative answer, and `start_download()` gates re-entry on it (`src/system/update_checker.cpp#"Previous download worker still running"`), refusing with an `Error` rather than joining. Every early return from `start_download()` must report *some* non-`Idle` status: [`ui_xml/update_download_modal.xml`](../../../ui_xml/update_download_modal.xml) binds every container and every button row to a non-zero `download_status`, so a silent return renders an empty dialog with no buttons.
 
@@ -209,7 +209,7 @@ Plugins load at boot from the per-printer cache, with or without a printer conne
 ## Patterns & gotchas
 
 - **Most services are singletons; a few are owned, and the split is deliberate.** `CrashReporter` and `UpgradeBanner` are `Application` members and `PrintHistoryManager` and `PluginHost` belong to `PrinterSession` (test isolation, explicit lifetime, one per printer); adding `::instance()` to any of them breaks those properties. `get_print_history_manager()` returns **nullptr** before phase 9b and between a switch's teardown and rebuild: always null-check.
-- **Every service here follows the UpdateQueue rule.** UpdateChecker results, MemoryMonitor responders, Timelapse events, and PostOpCooldown timers all reach LVGL through `ui_queue_update()` / `queue_update()`; `PostOpCooldownManager::schedule()` is explicitly documented as callable from any thread. A new service that touches a subject from its own thread violates chapter 03.
+- **Every service here follows the UpdateQueue rule.** UpdateChecker results, MemoryMonitor responders, Timelapse events, and PostOpCooldown timers all reach LVGL through `helix::ui::queue_update()`; `PostOpCooldownManager::schedule()` is explicitly documented as callable from any thread. A new service that touches a subject from its own thread violates chapter 03.
 - **The M300 install gate is a feedback-loop guard, not an optimization**: installing M300 without a matching Klipper macro loops error tones forever. Same class of trap: alarm-priority sounds bypass mute, so don't route user-facing chirps through `SoundPriority::ALARM`.
 - **A manual update tap inside 10 minutes is a silent no-op by design**: it returns the cached result and logs at `debug` only, which reads as "the button does nothing" in bug reports.
 - **UpdateChecker must cache Config on the main thread before spawning its worker**: Config is not thread-safe, and the worker must not read it.

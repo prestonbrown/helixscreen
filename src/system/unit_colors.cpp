@@ -6,6 +6,9 @@
 #include "json_utils.h"
 #include "translation_loader.h"
 
+#include <algorithm>
+#include <cmath>
+
 #include "hv/json.hpp"
 
 namespace helix {
@@ -97,6 +100,36 @@ std::optional<UnitColors> unit_colors_for_option(int option) {
     if (option >= 1 && option <= static_cast<int>(presets.size()))
         return presets[static_cast<size_t>(option - 1)].colors();
     return std::nullopt;
+}
+
+namespace {
+
+float rec601_luma(uint32_t rgb) {
+    return 0.299f * static_cast<float>((rgb >> 16) & 0xFF) +
+           0.587f * static_cast<float>((rgb >> 8) & 0xFF) + 0.114f * static_cast<float>(rgb & 0xFF);
+}
+
+} // namespace
+
+uint32_t unit_color_shade(uint32_t baked, uint32_t region_color, uint32_t picked) {
+    const float k = std::min(1.0f, rec601_luma(baked) / std::max(1.0f, rec601_luma(region_color)));
+    uint32_t out = 0;
+    for (int shift : {16, 8, 0}) {
+        const float channel = static_cast<float>((picked >> shift) & 0xFF) * k;
+        out |= static_cast<uint32_t>(std::lround(channel)) << shift;
+    }
+    return out;
+}
+
+uint32_t unit_color_part(uint32_t baked, int region, const uint32_t (&region_colors)[3],
+                         const UnitColors& colors) {
+    if (region < 0 || region >= static_cast<int>(kUnitColorRegions.size()))
+        return baked;
+    const UnitColorRegion which = kUnitColorRegions[static_cast<size_t>(region)];
+    const auto picked = colors.get(which);
+    if (!picked)
+        return baked;
+    return unit_color_shade(baked, region_colors[static_cast<size_t>(region)], *picked);
 }
 
 nlohmann::json unit_colors_to_json(const UnitColors& colors) {

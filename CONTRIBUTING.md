@@ -93,7 +93,7 @@ These are non-negotiable. They're in place because violations have caused real c
 
 1. **No `lv_obj_add_event_cb()` in C++.** Use XML `<event_cb>` + `lv_xml_register_event_cb()`.
 2. **No hardcoded colors or spacing.** Use design tokens (`#card_bg`, `#space_md`).
-3. **No direct `lv_subject_set_*()` calls from background threads.** Use `ui_queue_update()` or the `AsyncLifetimeGuard` pattern.
+3. **No direct `lv_subject_set_*()` calls from background threads.** Use `helix::ui::queue_update()` or the `AsyncLifetimeGuard` pattern.
 4. **No `printf`, `cout`, or `LV_LOG_*`.** Use `spdlog`.
 5. **No `--no-verify` on commits.** If a hook fails, fix the underlying issue.
 6. **No translations on product names, material codes, or URLs.** Wrap sentences that *contain* them, not the names themselves. See [CONTRIBUTOR_GOTCHAS.md](docs/devel/CONTRIBUTOR_GOTCHAS.md).

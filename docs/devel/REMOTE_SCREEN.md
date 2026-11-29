@@ -59,7 +59,7 @@ All relative to the mount (`/helixscreen/screen/` behind nginx, `/` on the LAN p
 
 ## Control
 
-`POST touch` is handed to the UI thread (`ui_queue_update`), which wakes the display and calls `RemotePointer::set_logical_state`. The HTTP thread then waits for two indev samples (`RemotePointer::wait_for_samples`), so a fast press/release pair is never coalesced away. LVGL rotates every pointer indev from physical to logical, so `set_logical_state` applies the inverse rotation (`remote_image_to_indev_point`); `ctl`'s pointer commands use the same path.
+`POST touch` is handed to the UI thread (`helix::ui::queue_update`), which wakes the display and calls `RemotePointer::set_logical_state`. The HTTP thread then waits for two indev samples (`RemotePointer::wait_for_samples`), so a fast press/release pair is never coalesced away. LVGL rotates every pointer indev from physical to logical, so `set_logical_state` applies the inverse rotation (`remote_image_to_indev_point`); `ctl`'s pointer commands use the same path.
 
 `TouchSession` releases a press that nothing followed within `kTouchStaleMs` (3 s) and drives the `remote_screen_control_active` subject behind the corner badge (`ui_xml/remote_control_indicator.xml`, on `lv_layer_top()`).
 

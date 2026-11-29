@@ -105,8 +105,8 @@ TEST_CASE_METHOD(LVGLTestFixture, "GCode viewer: a load superseded by a newer on
     helix::ui::gcode_viewer_set_load_callback(viewer, on_load_done, nullptr);
 
     {
-        // Worker threads log while this is alive, which only an exclusive
-        // capture tolerates.
+        // Worker threads log while this is alive; the capture joins the default
+        // logger through the hub.
         helix::ExclusiveLogCapture log(1024);
 
         helix::ui::gcode_viewer_load_file(viewer, first.c_str());

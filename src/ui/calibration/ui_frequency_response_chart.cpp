@@ -426,6 +426,30 @@ static void apply_plot_colors(ui_frequency_response_chart_t* chart) {
 
 // Creation/Destruction
 
+/**
+ * @brief Detach the chart from its widgets when its root dies
+ *
+ * The root can die with its parent tree before the owner calls destroy(). The
+ * theme observer, pulse animation and widget pointers all reach those widgets,
+ * so they go here; destroy() then frees only the struct.
+ */
+static void on_root_deleted(lv_event_t* e) {
+    auto* chart = static_cast<ui_frequency_response_chart_t*>(lv_event_get_user_data(e));
+    if (!chart) {
+        return;
+    }
+    chart->theme_observer.reset();
+    if (chart->pulse_active) {
+        lv_anim_delete(chart, nullptr);
+        chart->pulse_active = false;
+    }
+    for (int i = 0; i < kMaxSeries; i++) {
+        chart->series[i].lv_series = nullptr;
+    }
+    chart->chart = nullptr;
+    chart->root = nullptr;
+}
+
 ui_frequency_response_chart_t* ui_frequency_response_chart_create(lv_obj_t* parent) {
     if (!parent) {
         spdlog::error("[FreqChart] NULL parent");
@@ -459,6 +483,8 @@ ui_frequency_response_chart_t* ui_frequency_response_chart_create(lv_obj_t* pare
 
     // Store pointer in user data for retrieval
     lv_obj_set_user_data(chart->root, chart);
+    // DECLARATIVE_OK: LV_EVENT_DELETE cleanup
+    lv_obj_add_event_cb(chart->root, on_root_deleted, LV_EVENT_DELETE, chart);
 
     if (lv_subject_t* theme = theme_manager_get_changed_subject()) {
         chart->theme_observer = helix::ui::observe<int>(
@@ -482,6 +508,12 @@ void ui_frequency_response_chart_destroy(ui_frequency_response_chart_t* chart) {
         return;
     }
 
+    // An owner's destructor can run after lv_deinit(); only the struct is left to free.
+    if (!lv_is_initialized()) {
+        delete chart;
+        return;
+    }
+
     // Stop pulse animation before cleanup
     if (chart->pulse_active) {
         lv_anim_delete(chart, nullptr);
@@ -499,7 +531,8 @@ void ui_frequency_response_chart_destroy(ui_frequency_response_chart_t* chart) {
         chart_ptr->series[i].amplitudes.clear();
     }
 
-    // Delete root widget (also deletes chart if present)
+    // Delete root widget (also deletes chart if present). on_root_deleted()
+    // nulls root when the tree died first.
     if (chart_ptr->root) {
         lv_obj_delete(chart_ptr->root);
     }

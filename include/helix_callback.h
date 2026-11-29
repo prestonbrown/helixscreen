@@ -85,13 +85,10 @@ template <typename R, typename... Args> class Callback<R(Args...)> {
   public:
     Callback() noexcept = default;
     Callback(std::nullptr_t) noexcept {}
-    /// Never converts implicitly into a std::function: an empty one would become a
-    /// non-empty std::function, and calling that aborts. Under libc++ (the macOS
-    /// build) argument passing and copy-initialization are compile errors, so a
-    /// Mac build lists every such site; libstdc++ (Linux, ESP32) prefers
-    /// std::function's own constructor and refuses nothing, and direct-initialization,
-    /// emplace and assignment wrap on both. Hand a std::function a lambda that
-    /// tests this first.
+    /// Never becomes a std::function: an empty one would become a non-empty
+    /// std::function, and calling that aborts. A Callback is move-only and a
+    /// std::function target must be copyable, so every standard library refuses
+    /// it. Hand a std::function a lambda that tests this first.
     template <typename S> operator std::function<S>() const = delete;
 
     template <typename F, typename = EnableIfCallable<F>> Callback(F&& f) {
@@ -109,7 +106,8 @@ template <typename R, typename... Args> class Callback<R(Args...)> {
                 manage_ = &manage_inline<D>;
             }
         } else {
-            D* heap = new D(std::forward<F>(f));
+            // Global new and delete: SharedCallback's class operator new refuses a plain `new`.
+            D* heap = ::new D(std::forward<F>(f));
             std::memcpy(storage_, &heap, sizeof(heap));
             invoke_ = &invoke_heap<D>;
             manage_ = &manage_heap<D>;
@@ -191,7 +189,7 @@ template <typename R, typename... Args> class Callback<R(Args...)> {
         }
         D* heap;
         std::memcpy(&heap, src, sizeof(heap));
-        delete heap;
+        ::delete heap;
     }
 
     void take(Callback& other) noexcept {

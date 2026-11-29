@@ -710,7 +710,9 @@ TEST_CASE_METHOD(CrashTestFixture, "Crash: recent ERROR log lines captured into 
     if (pid == 0) {
         crash_handler::install(crash_path());
         // Route logging through the crash error-log sink (its ctor registers
-        // the ring with the crash handler).
+        // the ring with the crash handler). Replacing the default logger is
+        // safe here and nowhere else in a test: a forked child has no thread
+        // but the caller, so nothing reads the pointer it writes.
         auto sink =
             spdlog::sink_ptr(&helix::CrashErrorLogSink::instance(), [](spdlog::sinks::sink*) {});
         auto logger = std::make_shared<spdlog::logger>("crashtest", sink);

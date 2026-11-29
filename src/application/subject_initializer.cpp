@@ -586,7 +586,7 @@ void SubjectInitializer::init_observers(helix::IMoonrakerAPI* api) {
         auto& ps = get_printer_state();
 
         // Connection state observer — safe without mutex because these subjects
-        // are only updated via ui_queue_update() (fires on LVGL/main thread).
+        // are only updated via queue_update() (fires on LVGL/main thread).
         auto* conn_subject = ps.network_state().get_printer_connection_state_subject();
         if (conn_subject) {
             m_observers.push_back(ObserverGuard(

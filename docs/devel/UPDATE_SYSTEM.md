@@ -39,14 +39,14 @@ LVGL thread (main)                    Worker thread (background)
     |                          fetch_r2_manifest() or fetch_*_release()
     |                          parse JSON, compare versions
     |                          |
-    |                          report_result() --- ui_queue_update() --->|
+    |                          report_result() --- helix::ui::queue_update() --->|
     |                                                                    |
     |<---- callback(status, ReleaseInfo) on LVGL thread -----------------+
 ```
 
 Key safety rules:
 - **Config** is read on the main thread and cached before spawning the worker (Config is NOT thread-safe).
-- **LVGL subjects** are only updated via `ui_queue_update()` from background threads.
+- **LVGL subjects** are only updated via `helix::ui::queue_update()` from background threads.
 - **The LVGL thread never joins the download worker.** `start_download()` runs inside a button's
   event callback, and the worker sits in libhv's synchronous `requests::downloadFile()`, whose
   `req->timeout` is **3600 seconds** with no abort hook (its progress callback returns `void`).

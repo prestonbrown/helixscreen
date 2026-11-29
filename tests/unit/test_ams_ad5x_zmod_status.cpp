@@ -9,14 +9,18 @@
 
 #include "../lvgl_test_fixture.h"
 #include "ams_backend_ad5x_ifs.h"
+#include "ams_backend_mock.h"
 #include "ams_insert_signals.h"
+#include "ams_state.h"
 #include "ams_types.h"
 #include "app_globals.h"
+#include "preflight_validator.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
 #include "test_helpers/ad5x_ifs_test_access.h"
 #include "test_helpers/backend_harness.h"
 #include "test_helpers/log_capture.h"
+#include "test_helpers/registered_backend.h"
 #include "test_helpers/toolchanger_test_helper.h"
 
 #include <string>
@@ -434,4 +438,62 @@ TEST_CASE("AD5X IFS port presence follows zmod_ifs.Ports by zero-based slot",
     // A Ports-only diff moves the lane it names.
     backend.fire_status(json{{"zmod_ifs", {{"Ports", json::array({true, true, false, true})}}}});
     CHECK(signals->slot_insert_presence(1) == std::optional<bool>(true));
+}
+
+namespace {
+
+/// The pre-print verdict for tool 0 printing from lane 0, over what AmsState collects.
+helix::ToolCheck::Severity lane0_preflight() {
+    auto& ams = helix::AmsState::instance();
+    const std::vector<helix::GcodeToolInfo> tools = {{0, 0xA03CF7, "PLA"}};
+    helix::ToolMapping m;
+    m.tool_index = 0;
+    m.mapped_slot = 0;
+    m.mapped_backend = 0;
+    const auto result = helix::PreflightValidator::validate(
+        tools, ams.collect_available_slots(), {m}, helix::FirmwareRouting::identity(),
+        /*bypass_active=*/false, /*material_needed=*/false);
+    REQUIRE(result.checks.size() == 1);
+    return result.checks[0].severity;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLTestFixture, "AD5X IFS port reading empty flags the lane the file needs",
+                 "[ams][ad5x_ifs][zmod_status][insert_presence][preflight_validator]") {
+    helix::test::RegisteredWired<helix::AmsBackendAd5xIfs> backend;
+    backend->fire_status(live_color_frame()); // lane 0 reads hasFilament
+
+    SECTION("port 0 reports no filament inserted") {
+        backend->fire_status(ifs_frame(1, {false, false, false, true}));
+        CHECK(lane0_preflight() == helix::ToolCheck::Severity::EmptySlot);
+    }
+
+    SECTION("port 0 reports filament inserted") {
+        backend->fire_status(ifs_frame(1, {true, false, false, true}));
+        CHECK(lane0_preflight() == helix::ToolCheck::Severity::Ok);
+    }
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "AD5X IFS with no port reading is never flagged empty",
+                 "[ams][ad5x_ifs][zmod_status][insert_presence][preflight_validator]") {
+    helix::test::RegisteredWired<helix::AmsBackendAd5xIfs> backend;
+    backend->fire_status(live_color_frame());
+
+    // Stock ZMOD publishes no Ports: unknown is not empty.
+    REQUIRE_FALSE(backend->as<helix::IInsertSignals>()->slot_insert_presence(0).has_value());
+    CHECK(lane0_preflight() == helix::ToolCheck::Severity::Ok);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "A backend without insert signals keeps its slot-status verdict",
+                 "[ams][ams_state][insert_presence][preflight_validator]") {
+    helix::test::RegisteredBackend<helix::AmsBackendMock> backend(4);
+    backend->start();
+    REQUIRE(backend->as<helix::IInsertSignals>() == nullptr);
+
+    const auto slots = helix::AmsState::instance().collect_available_slots();
+    REQUIRE_FALSE(slots.empty());
+    const auto info = backend->get_slot_info(0);
+    CHECK(slots[0].is_empty ==
+          (info.status == helix::SlotStatus::EMPTY || info.status == helix::SlotStatus::UNKNOWN));
 }

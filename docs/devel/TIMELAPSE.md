@@ -113,7 +113,7 @@ Every plugin read and write from `TimelapseState` goes through one queue (`queue
 - Shows a video/video-off icon via the `timelapse_button_icon` string subject, from the `timelapse_enabled` subject: the plugin's global setting, seeded at discovery and refreshed by every successful write from this button, the settings overlay and the pre-print toggle
 - Calls `api->set_timelapse_enabled(bool)` on click
 - Is hidden unless `timelapse_owner` is 1 (plugin), because firmware-owned timelapse is set per print and a plugin write does nothing there
-- Uses `ui_queue_update()` to marshal UI updates from API callback thread to LVGL thread
+- Uses `helix::ui::queue_update()` to marshal UI updates from API callback thread to LVGL thread
 
 This class also manages the light button (LED toggle) -- they share the same helper since both appear as action buttons on the print status panel.
 

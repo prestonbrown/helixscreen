@@ -2603,11 +2603,11 @@ class Suites:
         reasons this run did not cause, at any point in a run that lasts hours,
         so the question is asked before every Catch2 run rather than once.
 
-        Rebuilding is the recovery, not just a check. `make test-build` drops the
-        binary in prune-orphan-test-objs, a sibling prerequisite of the link
-        rather than a step before it, so a concurrent make can remove what this
-        one linked and still exit 0; the orphan is gone by then, and the next
-        build links and keeps it.
+        Rebuilding is the recovery, not just a check. The link never leaves the
+        binary missing (it renames a complete one into place), but a peer make
+        in this tree can remove it after this one linked: prune-orphan-test-objs
+        deletes it whenever a test source is gone, and clean-tests deletes it
+        outright. The next build links it again and keeps it.
         """
         if self.catch2_bin.is_file():
             return None
@@ -2621,9 +2621,9 @@ class Suites:
                 f'  In {self.args.log}, "[LD] helix-tests" then "Unit test binary '
                 f'ready" with no\n'
                 f'  "Test linking failed!" means the link succeeded and something '
-                f'else took the\n'
-                f'  output: prune-orphan-test-objs (mk/tests.mk) in a peer make '
-                f'against this tree.\n'
+                f'removed the\n'
+                f'  output since: prune-orphan-test-objs or clean-tests '
+                f'(mk/tests.mk) in a peer make against this tree.\n'
                 f'  Rerun with no other make running here.\n'
                 f'  Anything else in that log means the build itself failed, and '
                 f'it says how.')

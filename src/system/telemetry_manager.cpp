@@ -3287,7 +3287,7 @@ bool s_telemetry_first_update = false;
 int s_telemetry_max_phase = 0;
 
 /// Cached filament metadata from file metadata fetch at print start.
-/// Written via ui_queue_update (main thread), read on main thread at print end.
+/// Written via queue_update (main thread), read on main thread at print end.
 std::string s_telemetry_filament_type;
 float s_telemetry_filament_used_mm = 0.0f;
 
@@ -3464,7 +3464,7 @@ void on_print_state_changed_for_telemetry(lv_observer_t* observer, lv_subject_t*
                     fname,
                     [](const FileMetadata& metadata) {
                         // Callback runs on background WebSocket thread —
-                        // marshal cache write to main thread via ui_queue_update
+                        // marshal cache write to main thread via queue_update
                         std::string ftype = metadata.filament_type;
                         float ftotal = static_cast<float>(metadata.filament_total);
                         bool has_thumb = !metadata.thumbnails.empty();

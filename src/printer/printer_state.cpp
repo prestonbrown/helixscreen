@@ -720,7 +720,7 @@ void PrinterState::merge_firmware_option_defaults(std::map<std::string, bool> de
 }
 
 void PrinterState::set_helix_plugin_installed(bool installed) {
-    // Thread-safe: Use ui_queue_update to update LVGL subject from any thread
+    // Thread-safe: Use queue_update to update LVGL subject from any thread
     // We handle the async dispatch here because we need to update composite subjects after
     async_lifetime_.defer("PrinterState::set_helix_plugin_installed", [this, installed]() {
         plugin_status_state_.set_installed(installed);
