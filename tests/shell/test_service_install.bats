@@ -424,6 +424,7 @@ PATHEOF
 }
 
 @test "_sed_inplace: an edit that changes nothing does not replace the file" {
+    command -v cmp >/dev/null 2>&1 || skip "no cmp (a BusyBox built without the applet)"
     seed_bare_path_init
     local inode
     inode=$(stat -c %i "$INIT_SCRIPT_DEST")

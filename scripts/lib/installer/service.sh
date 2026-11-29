@@ -38,6 +38,8 @@ _sed_inplace() {
     tmp="$(dirname "$file")/.helix-sed.$$.$(basename "$file")"
     lines_before=$(_sed_inplace_count -l "$file")
     bytes_before=$(_sed_inplace_count -c "$file")
+    # The line count assumes the file ends in a newline, as every init script
+    # and unit does.
     if [ -n "$lines_before" ] \
        && $SUDO cp -p "$file" "$tmp" 2>/dev/null \
        && { $SUDO sed -i "$pattern" "$tmp" 2>/dev/null \
