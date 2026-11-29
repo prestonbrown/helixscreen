@@ -178,9 +178,10 @@ void GCodeCamera::fit_to_bounds(const AABB& raw_bounds) {
         zoom_for_height = fill * side * distance_ / (proj_height * viewport_h);
         zoom_for_width = fill * side * distance_ / (proj_width * viewport_h);
     } else {
-        // Compute zoom so the projected model fits with ~5% margin on each side
+        // Compute zoom so the projected model fills kMargin (0.80) of the usable
+        // area, which leaves about 10% margin on each side of the limiting axis
         // ortho_size = distance / (2 * zoom), visible = 2 * ortho_size (vertical)
-        // We need: proj_height <= 2 * ortho_size * margin, and
+        // We need: proj_height <= 2 * ortho_size * usable_height_frac * margin, and
         //          proj_width  <= 2 * ortho_size * aspect * margin
         constexpr float kMargin = 0.80f; // ~10% margin on each side
 

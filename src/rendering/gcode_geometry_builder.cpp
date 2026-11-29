@@ -1226,7 +1226,6 @@ GeometryBuilder::generate_ribbon_vertices(const ToolpathSegment& segment, Ribbon
     uint32_t idx_start = static_cast<uint32_t>(geometry.vertices.size());
     bool is_first_segment = !prev_start_cap.has_value();
 
-    // Declared out here because the start-cap *strips* below need the same color.
     // Outer walls carry the rim light that outlines a dark part; the flanks of
     // lines inside a surface would alias it into streaks.
     if (!debug_face_colors_ && (segment.feature_type == FeatureType::OuterWall ||
@@ -1236,6 +1235,7 @@ GeometryBuilder::generate_ribbon_vertices(const ToolpathSegment& segment, Ribbon
         }
     }
 
+    // Declared out here because the start-cap *strips* below need the same color.
     uint8_t start_cap_color_idx = 0;
 
     // ========== START CAP VERTICES (first segment only) ==========

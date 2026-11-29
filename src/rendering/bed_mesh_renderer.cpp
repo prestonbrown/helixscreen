@@ -34,9 +34,6 @@ using namespace helix;
 
 namespace {
 
-// Use the default angles from the public header (bed_mesh_renderer.h)
-// This ensures consistency between the renderer and any code that reads those constants
-
 // Canvas rendering
 constexpr double kCanvasPaddingFactor = 0.98; // Margin for axis labels and tick marks at edges
 constexpr double kInitialFovScale = 150.0;    // Starting point for auto-scale (gets adjusted)
@@ -120,6 +117,8 @@ bed_mesh_renderer_t* bed_mesh_renderer_create(void) {
     renderer->circular_bed = false;
 
     // Default view state (Mainsail-style: looking from front-right toward back-left)
+    // Use the default angles from the public header (bed_mesh_renderer.h)
+    // This ensures consistency between the renderer and any code that reads those constants
     renderer->view_state.angle_x = BED_MESH_DEFAULT_ANGLE_X;
     renderer->view_state.angle_z = BED_MESH_DEFAULT_ANGLE_Z;
     renderer->view_state.z_scale = BED_MESH_DEFAULT_Z_SCALE;
@@ -476,7 +475,7 @@ static double compute_dynamic_z_scale(double z_range) {
 /**
  * Update cached trigonometric values when angles change
  * Call this once per frame before projection loop to eliminate redundant trig computations
- * @param view_state Mutable view state to update (const-cast required)
+ * @param view_state Mutable view state to update
  */
 static inline void update_trig_cache(bed_mesh_view_state_t* view_state) {
     // Angle conversion for looking DOWN at the bed from above:
@@ -518,8 +517,6 @@ static void project_and_cache_vertices(bed_mesh_renderer_t* renderer, int canvas
         renderer->projected_screen_y.resize(static_cast<size_t>(renderer->rows));
     }
 
-    // Use cached z_center (computed once in compute_mesh_bounds)
-
     // Project all vertices once (projection handles centering internally)
     for (int row = 0; row < renderer->rows; row++) {
         if (renderer->projected_screen_x[static_cast<size_t>(row)].size() !=
@@ -556,6 +553,7 @@ static void project_and_cache_vertices(bed_mesh_renderer_t* renderer, int canvas
                 world_y = helix::mesh::mesh_row_to_world_y(row, renderer->rows, BED_MESH_SCALE);
             }
 
+            // Use cached z_center (computed once in compute_mesh_bounds)
             double world_z = helix::mesh::mesh_z_to_world_z(
                 renderer->mesh[static_cast<size_t>(row)][static_cast<size_t>(col)],
                 renderer->cached_z_center, renderer->view_state.z_scale);
@@ -682,19 +680,18 @@ static void compute_projected_mesh_bounds(const bed_mesh_renderer_t* renderer, i
 }
 
 /**
- * @brief Compute centering offset to center mesh in layer
+ * @brief Compute centering offset to center mesh in canvas
  *
- * Compares mesh bounding box center (in screen space) to layer center
- * (in screen space) and returns offset needed to align them.
+ * Compares mesh bounding box center (in canvas space) to canvas center
+ * (canvas_width / 2, canvas_height / 2) and returns offset needed to align them.
  *
- * COORDINATE SPACE: All inputs and outputs are in SCREEN SPACE (absolute pixels).
+ * COORDINATE SPACE: All inputs and outputs are in CANVAS SPACE (pixels relative to
+ * the canvas origin, not screen space).
  *
- * @param mesh_min_x Minimum projected mesh X (screen space)
- * @param mesh_max_x Maximum projected mesh X (screen space)
- * @param mesh_min_y Minimum projected mesh Y (screen space)
- * @param mesh_max_y Maximum projected mesh Y (screen space)
- * @param layer_offset_x Layer's screen position X (from clip_area->x1)
- * @param layer_offset_y Layer's screen position Y (from clip_area->y1)
+ * @param mesh_min_x Minimum projected mesh X (canvas space)
+ * @param mesh_max_x Maximum projected mesh X (canvas space)
+ * @param mesh_min_y Minimum projected mesh Y (canvas space)
+ * @param mesh_max_y Maximum projected mesh Y (canvas space)
  * @param canvas_width Layer width in pixels
  * @param canvas_height Layer height in pixels
  * @param[out] out_offset_x Horizontal centering offset
@@ -804,7 +801,8 @@ static void calibrate_fov_scale(bed_mesh_renderer_t* renderer, int canvas_width,
  * @brief Compute initial centering offset for mesh in canvas
  *
  * Calculates the offset needed to center the projected mesh within the canvas.
- * Only runs on first render (when center_offset_x/y are both 0).
+ * prepare_render_frame() calls it only while renderer->initial_centering_computed
+ * is false, then sets the flag; bed_mesh_renderer_set_bounds() clears the flag.
  *
  * @param renderer Renderer instance with mesh data
  * @param canvas_width Canvas width in pixels
@@ -969,9 +967,6 @@ static void render_decorations_to_buffer(helix::mesh::PixelBuffer& buf,
                                          uint8_t grid_b) {
     helix::mesh::render_grid_lines(buf, renderer, canvas_width, canvas_height, grid_r, grid_g,
                                    grid_b);
-
-    // Note: axis labels and numeric tick labels are skipped for buffer rendering.
-    // They require LVGL's font engine and will be composited on the main thread.
 }
 
 // Adaptive Render Mode (FPS-based 3D/2D switching)
@@ -1011,15 +1006,6 @@ static bool is_fps_below_threshold(const bed_mesh_renderer_t* renderer, float mi
            calculate_average_fps(renderer) < min_fps;
 }
 
-/**
- * @brief Render mesh as 2D heatmap with triangle-based color blending
- *
- * Each cell is rendered as 4 triangles meeting at center, with colors
- * averaged from the corner Z values. This provides smooth color transitions
- * while maintaining honest probe resolution (N-1 cells for N probe points).
- * The border and touch tooltip are drawn on the main thread
- * (helix::mesh::render_heatmap_overlay).
- */
 namespace {
 
 /// Heatmap pixels <-> printer mm over the mesh area, for a round bed's circle.
@@ -1056,6 +1042,15 @@ bool heatmap_is_round(const bed_mesh_renderer_t* renderer) {
 
 } // namespace
 
+/**
+ * @brief Render mesh as 2D heatmap with triangle-based color blending
+ *
+ * Each cell is rendered as 4 triangles meeting at center, with colors
+ * averaged from the corner Z values. This provides smooth color transitions
+ * while maintaining honest probe resolution (N-1 cells for N probe points).
+ * The border and touch tooltip are drawn on the main thread
+ * (helix::mesh::render_heatmap_overlay).
+ */
 static void render_2d_heatmap_to_buffer(helix::mesh::PixelBuffer& buf,
                                         const bed_mesh_renderer_t* renderer) {
     const auto l = helix::mesh::compute_heatmap_layout(renderer->rows, renderer->cols, buf.width(),

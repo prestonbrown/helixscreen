@@ -77,8 +77,6 @@ void generate_mesh_quads(bed_mesh_renderer_t* renderer) {
     renderer->quads.reserve(static_cast<size_t>(expected_quads));
     helix::MemoryMonitor::log_now("bed_mesh_quads_reserved");
 
-    // Use cached z_center (computed once in compute_mesh_bounds)
-
     // A round bed's mesh is probed inside the circle inscribed in the mesh area;
     // the matrix pads the corners beyond it, so those are not drawn.
     const bool round = renderer->circular_bed && renderer->geometry_computed;
@@ -160,6 +158,7 @@ void generate_mesh_quads(bed_mesh_renderer_t* renderer) {
              */
             quad.vertices[0].x = base_x_0;
             quad.vertices[0].y = base_y_1;
+            // Use cached z_center (computed once in compute_mesh_bounds)
             quad.vertices[0].z = helix::mesh::mesh_z_to_world_z(
                 renderer->mesh[static_cast<size_t>(row + 1)][static_cast<size_t>(col)],
                 renderer->cached_z_center, renderer->view_state.z_scale);

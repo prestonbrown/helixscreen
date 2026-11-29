@@ -35,10 +35,6 @@ constexpr float kZEpsilon = 0.001f;
 // and the full-file parser agree on what "extruding" means.
 constexpr float kExtrusionEpsilon = 0.00001f;
 
-// Extract a single-letter float parameter (case-insensitive) from a G-code line.
-// Returns true if found. Skips over coordinates embedded inside identifier
-// tokens like "G1" by only matching at the start of a token (preceded by
-// whitespace, comma, or start-of-line).
 /// Length of `line` up to the first `;`, i.e. the part that is actual G-code.
 ///
 /// Hoisted out of extract_axis_param() so the hot loop pays for it once per
@@ -146,7 +142,7 @@ bool extract_axis_param_in_code(const char* line, size_t len, char axis, float& 
         if (line[i] != upper && line[i] != lower) {
             continue;
         }
-        // Must be at token start: preceded by whitespace or beginning of line.
+        // Must be at token start: preceded by whitespace, a comma, or beginning of line.
         if (i > 0) {
             char prev = line[i - 1];
             if (prev != ' ' && prev != '\t' && prev != ',') {
@@ -177,6 +173,10 @@ bool extract_axis_param_in_code(const char* line, size_t len, char axis, float& 
     return false;
 }
 
+// Extract a single-letter float parameter (case-insensitive) from a G-code line.
+// Returns true if found. Skips over coordinates embedded inside identifier
+// tokens like "G1" by only matching at the start of a token (preceded by
+// whitespace, comma, or start-of-line).
 bool extract_axis_param(const char* line, size_t len, char axis, float& out_value) {
     return extract_axis_param_in_code(line, gcode_code_len(line, len), axis, out_value);
 }

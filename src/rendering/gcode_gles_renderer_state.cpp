@@ -203,7 +203,7 @@ void GCodeGLESRenderer::set_tool_color_overrides(const std::vector<uint32_t>& am
             geometry_->moving_mesh->patch_prepared_buffer_colors();
         }
         // Force VBO re-upload to push the new colors to the GPU
-        // (old VBOs freed inside render() where GL context is active)
+        // (old VBOs freed by the worker's next upload step, inside the GL context)
         cancel_job();
         geometry_uploaded_ = false;
         upload_next_layer_ = 0;

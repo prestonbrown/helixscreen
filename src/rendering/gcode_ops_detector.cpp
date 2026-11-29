@@ -69,7 +69,7 @@ std::string PrintStartCallInfo::with_skip_params(
     }
 
     for (const auto& [param_name, param_value] : skip_params) {
-        // Validate param_name contains only safe characters (A-Z, 0-9, _)
+        // Validate param_name contains only safe characters (A-Z, a-z, 0-9, _)
         // This prevents injection of malformed parameters
         bool valid_name =
             !param_name.empty() && std::all_of(param_name.begin(), param_name.end(), [](char c) {
