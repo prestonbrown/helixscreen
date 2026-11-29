@@ -8,8 +8,8 @@
   <view name="row_display_dim"
         extends="setting_dropdown_row" label="Screen Dim" icon="lightbulb_on_50"
         description="Screen dims to lower brightness after period of inactivity"
-        options="Never&#10;30 seconds&#10;1 minute&#10;2 minutes&#10;5 minutes&#10;10 minutes"
-        options_tag="Never&#10;30 seconds&#10;1 minute&#10;2 minutes&#10;5 minutes&#10;10 minutes"
+        options="Never&#10;30 seconds&#10;1 minute&#10;2 minutes&#10;5 minutes&#10;10 minutes&#10;20 minutes&#10;30 minutes&#10;1 hour"
+        options_tag="Never&#10;30 seconds&#10;1 minute&#10;2 minutes&#10;5 minutes&#10;10 minutes&#10;20 minutes&#10;30 minutes&#10;1 hour"
         callback="on_dim_changed">
     <bind_flag_if_not_eq subject="settings_dim_row_kind" flag="hidden" ref_value="1"/>
   </view>

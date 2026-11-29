@@ -63,8 +63,8 @@ static void android_set_navbar_always_visible(bool enabled) {
 using namespace helix;
 
 // Display dim option values (seconds) - time before screen dims to lower brightness
-// Index: 0=Never, 1=30sec, 2=1min, 3=2min, 4=5min
-static const int kDimOptions[] = {0, 30, 60, 120, 300, 600};
+// Index: 0=Never, 1=30sec, 2=1min, 3=2min, 4=5min, 5=10min, 6=20min, 7=30min, 8=60min
+static const int kDimOptions[] = {0, 30, 60, 120, 300, 600, 1200, 1800, 3600};
 static const int kDimOptionsCount = sizeof(kDimOptions) / sizeof(kDimOptions[0]);
 
 // Display sleep option values (seconds) - time before screen fully sleeps
