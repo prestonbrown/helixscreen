@@ -59,7 +59,7 @@ The AD5X uses a FlashForge-specific layout, distinct from the Creality K1:
 | `/usr/data/config/mod_data/` | ZMOD data, logs, database |
 | `/opt/config/` | Symlink or bind-mount to `/usr/data/config/` |
 
-At run time the unified binary tells the boards apart in `helix::board::current()` (`src/system/board_identity.cpp#resolve`): the `MACHINE=` line of /usr/prog/app_startup.sh names an AD5X or a Creator 5, and a FlashForge mod tree (`/ZMOD`, or a Forge-X descriptor under `/opt/config/mod` or `/usr/data/config/mod`: `<mod>/.shell/platform.sh` from the AD5X fork of Forge-X, `<mod>/.shell/common.sh` from upstream Forge-X on the AD5M; Z-Mod ships neither) with no machine id still means an AD5X. A MIPS host with neither is a K1 (`src/system/platform_info.cpp`).
+At run time the unified binary tells the boards apart in `helix::board::current()` (`src/platform/board_identity.cpp#resolve`): the `MACHINE=` line of /usr/prog/app_startup.sh names an AD5X or a Creator 5, and a FlashForge mod tree (`/ZMOD`, or a Forge-X descriptor under `/opt/config/mod` or `/usr/data/config/mod`: `<mod>/.shell/platform.sh` from the AD5X fork of Forge-X, `<mod>/.shell/common.sh` from upstream Forge-X on the AD5M; Z-Mod ships neither) with no machine id still means an AD5X. A MIPS host with neither is a K1 (`src/platform/platform_info.cpp`).
 
 ## Build Target
 
@@ -343,8 +343,8 @@ the FBIOBLANK fires, and the display controller goes quiet.
 
 **Wizard and preset agree:** `ui_wizard_printer_identify.cpp` writes no
 display settings, so the AD5X preset's values stand. Config migrations v13 and
-v15 (`src/system/config_migrations.cpp#migrate_v12_to_v13`,
-`src/system/config_migrations.cpp#migrate_v14_to_v15`) restore
+v15 (`src/settings/config_migrations.cpp#migrate_v12_to_v13`,
+`src/settings/config_migrations.cpp#migrate_v14_to_v15`) restore
 `sleep_backlight_off=true`, `hardware_blank=1` on any AD5X config still carrying
 the stale `false` / `0` pair. See prestonbrown/helixscreen#235,
 prestonbrown/helixscreen#431, prestonbrown/helixscreen#303 for history.

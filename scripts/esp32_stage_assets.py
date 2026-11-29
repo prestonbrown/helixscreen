@@ -194,7 +194,7 @@ def stage_translations(ui_xml_dir: Path, out_dir: Path,
     """Minify and stage the per-language translation files, all but en.xml and,
     unless with_cjk, the CJK_LOCALES. en.xml maps every tag to itself and the
     runtime never loads it: English lookups fall back to the tag
-    (src/system/translation_loader.cpp#ensure_translation_loaded), so on the
+    (src/core/translation_loader.cpp#ensure_translation_loaded), so on the
     firmware it would be flash spent on nothing. Returns (raw bytes written,
     included language codes)."""
     translations_dir = ui_xml_dir / "translations"
@@ -287,7 +287,7 @@ def stage_filaments(assets_dir: Path, out_dir: Path) -> int:
 def stage_printer_images(out_dir: Path, renditions: Path = esp32_printer_images.DEFAULT_OUT) -> int:
     """Copy the downscaled printer pictures to assets/images/printers/, the path
     PrinterImageWidget's fallback resolution expects relative to the asset root
-    (see src/system/prerendered_images.cpp get_prerendered_printer_path /
+    (see src/content/prerendered_images.cpp get_prerendered_printer_path /
     get_best_printer_image callers). Regenerates them first when absent or
     stale, and raises SystemExit when that fails: an image without pictures
     shows an empty home widget. Returns raw bytes copied."""

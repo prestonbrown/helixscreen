@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The crash handler's breadcrumb ring takes crumbs from any thread. The slot
-// protocol that makes that safe is src/system/breadcrumb_slot.h; the ring is
+// protocol that makes that safe is src/diagnostics/breadcrumb_slot.h; the ring is
 // driven through its public API.
 
 #include "../test_helpers/breadcrumb_capture.h"
-#include "src/system/breadcrumb_slot.h"
+#include "src/diagnostics/breadcrumb_slot.h"
 #include "system/crash_handler.h"
 
 #include <atomic>

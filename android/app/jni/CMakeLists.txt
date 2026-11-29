@@ -213,7 +213,6 @@ file(GLOB_RECURSE HELIX_SOURCES CONFIGURE_DEPENDS "${PROJECT_ROOT}/src/*.cpp")
 list(FILTER HELIX_SOURCES EXCLUDE REGEX ".*/test_.*\\.cpp$")
 list(FILTER HELIX_SOURCES EXCLUDE REGEX ".*/helix_splash\\.cpp$")
 list(FILTER HELIX_SOURCES EXCLUDE REGEX ".*/helix_watchdog\\.cpp$")
-list(FILTER HELIX_SOURCES EXCLUDE REGEX ".*/lvgl-demo/.*")
 list(FILTER HELIX_SOURCES EXCLUDE REGEX ".*/bluetooth/.*\\.cpp$")
 # Remote-control subsystem (helixctl server + folded REPL client) is dev/test-only.
 # The Makefile ships it just for PLATFORM_TARGET=native (ENABLE_REMOTE_CONTROL); Android
@@ -222,14 +221,14 @@ list(FILTER HELIX_SOURCES EXCLUDE REGEX ".*/bluetooth/.*\\.cpp$")
 list(FILTER HELIX_SOURCES EXCLUDE REGEX ".*/remote/.*\\.cpp$")
 # PCM piped to a rootfs aplay exists for K1-family boards only (HELIX_HAS_PCM_PIPE,
 # which Android never defines), and its posix_spawn needs API 28.
-list(FILTER HELIX_SOURCES EXCLUDE REGEX ".*/system/pcm_pipe_sound_backend\\.cpp$")
+list(FILTER HELIX_SOURCES EXCLUDE REGEX ".*/sound/pcm_pipe_sound_backend\\.cpp$")
 # Mock backends build only where HELIX_ENABLE_MOCKS is defined (Debug, below): the
 # same files the Makefile drops when ENABLE_MOCKS is off.
 if(NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
     list(FILTER HELIX_SOURCES EXCLUDE REGEX ".*/(mock|network|platform/usb)/[^/]*_mock[^/]*\\.cpp$")
     list(FILTER HELIX_SOURCES EXCLUDE REGEX ".*/printer/ams_backend_mock\\.cpp$")
     list(FILTER HELIX_SOURCES EXCLUDE REGEX ".*/mock/moonraker_api_mock\\.cpp$")
-    list(FILTER HELIX_SOURCES EXCLUDE REGEX ".*/system/mock_performance_source\\.cpp$")
+    list(FILTER HELIX_SOURCES EXCLUDE REGEX ".*/diagnostics/mock_performance_source\\.cpp$")
 endif()
 
 # Also exclude Objective-C++ files (.mm) - they're macOS only
@@ -263,7 +262,7 @@ target_compile_options(lua PRIVATE -std=c++17 -w)
 
 add_library(main SHARED ${HELIX_SOURCES} ${FONT_SOURCES} ${TRANS_SOURCES} ${QUIRC_SOURCES} ${MONOCYPHER_SOURCES})
 
-# Generated git-hash header, required by src/system/helix_version.cpp. Gradle
+# Generated git-hash header, required by src/core/helix_version.cpp. Gradle
 # never runs the Makefile, so run the Makefile's own generator from here rather
 # than reimplementing it: the header's format and its only-rewrite-on-change
 # behaviour then have exactly one author. BUILD_DIR points at the CMake binary
@@ -281,7 +280,7 @@ execute_process(
 )
 if(NOT GIT_HASH_RESULT EQUAL 0)
     message(FATAL_ERROR "gen-git-hash.sh failed (${GIT_HASH_RESULT}); "
-                        "src/system/helix_version.cpp cannot compile without it")
+                        "src/core/helix_version.cpp cannot compile without it")
 endif()
 
 target_include_directories(main PRIVATE
@@ -394,7 +393,7 @@ if(CMAKE_SIZEOF_VOID_P EQUAL 4)
     set(HELIX_LFS_SOURCES
         "${PROJECT_ROOT}/src/rendering/gcode_data_source.cpp"
         "${PROJECT_ROOT}/src/core/text_io.cpp"
-        "${PROJECT_ROOT}/src/system/helix_fs.cpp"
+        "${PROJECT_ROOT}/src/core/helix_fs.cpp"
     )
     set_source_files_properties(${HELIX_LFS_SOURCES} PROPERTIES
         SKIP_PRECOMPILE_HEADERS ON

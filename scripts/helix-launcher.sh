@@ -1243,7 +1243,7 @@ WATCHDOG_BIN="${BIN_DIR}/helix-watchdog"
 
 # Point OpenSSL (the app's own, libhv's default context, child processes) at a CA
 # bundle. The shipped bundle comes first, matching find_ca_store() in
-# src/system/tls_trust.cpp: stock printer stores are years old and the bundle is
+# src/network/tls_trust.cpp: stock printer stores are years old and the bundle is
 # refreshed every release. Static glibc builds embed compiled-in cert paths from
 # the Docker build container, which don't exist on the device. A user-set
 # SSL_CERT_FILE wins.

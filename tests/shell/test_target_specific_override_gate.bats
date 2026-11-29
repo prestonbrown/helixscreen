@@ -44,7 +44,7 @@ write_mk() {
 }
 
 @test "the override form is accepted" {
-    write_mk '$(OBJ_DIR)/system/pwm_sound_backend.o: override CXXFLAGS += -DHELIX_PWM_AUTO_EXPORT'
+    write_mk '$(OBJ_DIR)/sound/pwm_sound_backend.o: override CXXFLAGS += -DHELIX_PWM_AUTO_EXPORT'
     run_gate
     [ "$status" -eq 0 ]
 }

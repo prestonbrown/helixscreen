@@ -47,7 +47,7 @@ void remove_sandbox_at_exit() {
 
 /// Pin every cache rung a test can reach into a per-run sandbox.
 ///
-/// The real cache cascade (src/system/helix_cache_dir.cpp) is linked, so an
+/// The real cache cascade (src/settings/helix_cache_dir.cpp) is linked, so an
 /// unpinned run resolves to $HOME/.cache/helix and writes there.
 ///
 /// WHY A CONSTRUCTOR AND NOT A CATCH2 LISTENER: the cache directory is latched

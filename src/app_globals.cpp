@@ -498,7 +498,7 @@ std::function<void()> get_wizard_cancel_callback() {
 // CACHE DIRECTORY HELPER
 // ============================================================================
 //
-// The resolution cascade itself lives in src/system/helix_cache_dir.cpp;
+// The resolution cascade itself lives in src/settings/helix_cache_dir.cpp;
 // its declarations are in app_globals.h.
 
 std::string app_get_install_root() {
