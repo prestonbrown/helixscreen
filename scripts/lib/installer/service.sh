@@ -17,13 +17,47 @@ _HELIX_SERVICE_SOURCED=1
 # name it is given, which would replace the link and leave the target as it
 # was. Z-Mod's /etc/init.d/S80helixscreen is such a link, and Z-Mod re-creates
 # it at every boot, so the boot path runs whatever the target holds.
+#
+# The edit runs on a mode-preserving copy in the file's directory, so the
+# final mv is a rename, and replaces the file only when the copy is whole.
+# BusyBox sed before 1.37 ignores write errors under -i: on a full filesystem it renames an empty file over the
+# original and exits 0, which leaves an init script that boots nothing. Every
+# caller passes substitutions, which keep the line count, so a copy that is
+# empty or has a different line count is a failed write.
+# Returns non-zero, with the file untouched, when the edit could not be made.
+# Install-path callers carry on (`|| true`): a failed edit leaves the file as
+# it was, never empty.
 _sed_inplace() {
-    local pattern=$1 file=$2
+    local pattern=$1 file=$2 tmp lines_before bytes_before
     if [ -L "$file" ]; then
         file=$(readlink -f "$file" 2>/dev/null || echo "$file")
     fi
-    $SUDO sed -i "$pattern" "$file" 2>/dev/null || \
-    $SUDO sed -i '' "$pattern" "$file" 2>/dev/null || true
+    # A dot name: rcS starts every /etc/init.d/S??* it finds, so a copy left
+    # by a killed run must not match that.
+    tmp="$(dirname "$file")/.helix-sed.$$.$(basename "$file")"
+    lines_before=$(_sed_inplace_count -l "$file")
+    bytes_before=$(_sed_inplace_count -c "$file")
+    if [ -n "$lines_before" ] \
+       && $SUDO cp -p "$file" "$tmp" 2>/dev/null \
+       && { $SUDO sed -i "$pattern" "$tmp" 2>/dev/null \
+            || $SUDO sed -i '' "$pattern" "$tmp" 2>/dev/null; } \
+       && [ "$(_sed_inplace_count -l "$tmp")" = "$lines_before" ] \
+       && { [ "$bytes_before" = 0 ] || [ "$(_sed_inplace_count -c "$tmp")" != 0 ]; } \
+       && $SUDO mv -f "$tmp" "$file" 2>/dev/null; then
+        return 0
+    fi
+    $SUDO rm -f "$tmp" 2>/dev/null
+    log_warn "Could not edit $file (full or read-only filesystem?); left it as it was."
+    return 1
+}
+
+# Echo a file's line (-l) or byte (-c) count as a bare number, read through
+# SUDO; echo nothing when the file cannot be read.
+_sed_inplace_count() {
+    local n
+    $SUDO test -r "$2" 2>/dev/null || return 0
+    n=$($SUDO cat "$2" 2>/dev/null | wc "$1")
+    echo $((n + 0))
 }
 
 # Fill the install-path placeholders (@@INSTALL_DIR@@, @@INSTALL_PARENT@@) in
@@ -34,7 +68,7 @@ _template_install_paths() {
     local install_dir="${INSTALL_DIR:-/opt/helixscreen}" install_parent f
     install_parent="$(dirname "$install_dir")"
     for f in "$@"; do
-        _sed_inplace "s|@@INSTALL_DIR@@|${install_dir}|g; s|@@INSTALL_PARENT@@|${install_parent}|g" "$f"
+        _sed_inplace "s|@@INSTALL_DIR@@|${install_dir}|g; s|@@INSTALL_PARENT@@|${install_parent}|g" "$f" || true
     done
 }
 
@@ -74,7 +108,7 @@ _init_hands_off_to_install() {
 # resolve_chroot_daemon_dir). Use the in-chroot one when we have it.
 _set_init_script_daemon_dir() {
     _daemon_dir="${HELIX_CHROOT_DAEMON_DIR:-$INSTALL_DIR}"
-    _sed_inplace "s|DAEMON_DIR=.*|DAEMON_DIR=\"$(_init_assignment_value "$_daemon_dir")\"|" "$INIT_SCRIPT_DEST"
+    _sed_inplace "s|DAEMON_DIR=.*|DAEMON_DIR=\"$(_init_assignment_value "$_daemon_dir")\"|" "$INIT_SCRIPT_DEST" || true
     _set_init_script_pd_helix "$INIT_SCRIPT_DEST"
 }
 
@@ -84,7 +118,7 @@ _set_init_script_daemon_dir() {
 # Args: $1 = init script path
 _set_init_script_pd_helix() {
     grep -q '^HELIX_PD_HELIX=' "$1" 2>/dev/null || return 0
-    _sed_inplace "s|^HELIX_PD_HELIX=.*|HELIX_PD_HELIX=\"$(_init_assignment_value "$(helix_pd_helix_dir)")\"|" "$1"
+    _sed_inplace "s|^HELIX_PD_HELIX=.*|HELIX_PD_HELIX=\"$(_init_assignment_value "$(helix_pd_helix_dir)")\"|" "$1" || true
 }
 
 # A value for the inside of a double-quoted assignment in an init script and
@@ -154,16 +188,23 @@ _init_script_has_bare_path_line() {
 # already-installed users.  Each surgical sed rewrites only its one
 # known-broken line; anything else the platform may have customized
 # is left alone.
+#
+# A directory check_service_dest_space found unwritable (SERVICE_DEST_WRITE_FAILED)
+# gets no edits: the script there keeps working as it is.
 _migrate_init_script_lines() {
     local init_script="${INIT_SCRIPT_DEST:-}"
     [ -n "$init_script" ] && [ -f "$init_script" ] || return 0
+    if [ "${SERVICE_DEST_WRITE_FAILED:-0}" = 1 ]; then
+        log_info "Leaving $init_script as it is: its directory refused a test write"
+        return 0
+    fi
     if _init_script_has_stale_hooks_path "$init_script"; then
         log_info "Migrating stale PLATFORM_HOOKS path in $init_script"
-        _sed_inplace 's|assets/config/platform/hooks\.sh|platform/hooks.sh|' "$init_script"
+        _sed_inplace 's|assets/config/platform/hooks\.sh|platform/hooks.sh|' "$init_script" || true
     fi
     if _init_script_has_bare_path_line "$init_script"; then
         log_info "Adding the add-on tool directories to PATH in $init_script"
-        _sed_inplace 's|^export PATH="/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}"$|export PATH="/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}:/usr/local/bin:/opt/bin:/opt/sbin"|' "$init_script"
+        _sed_inplace 's|^export PATH="/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}"$|export PATH="/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}:/usr/local/bin:/opt/bin:/opt/sbin"|' "$init_script" || true
     fi
 }
 
@@ -496,7 +537,7 @@ install_service_snapmaker_u1() {
         exit 1
     fi
     chmod +x "$init_script"
-    _sed_inplace "s|DAEMON_DIR=.*|DAEMON_DIR=\"$(_init_assignment_value "$INSTALL_DIR")\"|" "$init_script"
+    _sed_inplace "s|DAEMON_DIR=.*|DAEMON_DIR=\"$(_init_assignment_value "$INSTALL_DIR")\"|" "$init_script" || true
     _set_init_script_pd_helix "$init_script"
 
     # --- Patch S99screen to delegate to helixscreen.init on boot ---
@@ -570,9 +611,9 @@ install_service_systemd() {
     local helix_user="${KLIPPER_USER:-root}"
     local helix_group="${KLIPPER_GROUP:-${KLIPPER_USER:-root}}"
 
-    _sed_inplace "s|@@HELIX_USER@@|${helix_user}|g" "$service_dest"
-    _sed_inplace "s|@@HELIX_GROUP@@|${helix_group}|g" "$service_dest"
-    _sed_inplace "s|@@HELIX_PD_HELIX@@|$(sed_escape_replacement "$(helix_pd_helix_dir)")|g" "$service_dest"
+    _sed_inplace "s|@@HELIX_USER@@|${helix_user}|g" "$service_dest" || true
+    _sed_inplace "s|@@HELIX_GROUP@@|${helix_group}|g" "$service_dest" || true
+    _sed_inplace "s|@@HELIX_PD_HELIX@@|$(sed_escape_replacement "$(helix_pd_helix_dir)")|g" "$service_dest" || true
     _template_install_paths "$service_dest"
 
     if ! run_logged $SUDO systemctl daemon-reload; then
