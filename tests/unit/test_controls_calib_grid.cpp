@@ -387,3 +387,21 @@ TEST_CASE_METHOD(ControlsCalibGridFixture,
     settle();
     CHECK(tile_hidden());
 }
+
+TEST_CASE_METHOD(ControlsCalibGridFixture,
+                 "Controls Nozzle Offset tile is shown at build when a macro is already assigned",
+                 "[controls][calib-grid][nozzle_offset_cal]") {
+    auto& macros = StandardMacros::instance();
+    macros.set_macro(StandardMacroSlot::NozzleOffsetCal, "CALIBRATE_Z_EDDY");
+    build();
+    show(0, 0, 0, 0, 0);
+    settle();
+    lv_obj_t* tile = lv_obj_find_by_name(panel_obj, "btn_nozzle_offset");
+    REQUIRE(tile != nullptr);
+    bool hidden = false;
+    for (lv_obj_t* o = tile; o && o != grid(); o = lv_obj_get_parent(o)) {
+        hidden = hidden || lv_obj_is_hidden(o);
+    }
+    CHECK_FALSE(hidden);
+    macros.set_macro(StandardMacroSlot::NozzleOffsetCal, "");
+}
