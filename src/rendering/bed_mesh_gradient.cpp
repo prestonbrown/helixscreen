@@ -102,7 +102,6 @@ static void init_color_gradient_lut() {
 }
 
 lv_color_t bed_mesh_gradient_height_to_color(double value, double min_val, double max_val) {
-    // Ensure LUT is initialized (thread-safe, runs exactly once)
     std::call_once(g_color_gradient_lut_init_flag, init_color_gradient_lut);
 
     // Apply color compression for enhanced contrast
@@ -111,7 +110,6 @@ lv_color_t bed_mesh_gradient_height_to_color(double value, double min_val, doubl
     double data_center = (min_val + max_val) / 2.0;
     double color_min = data_center - (adjusted_range / 2.0);
 
-    // Normalize to [0, 1]
     double normalized = (value - color_min) / adjusted_range;
     normalized = std::max(0.0, std::min(1.0, normalized));
 

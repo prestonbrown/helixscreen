@@ -19,9 +19,7 @@
 namespace helix {
 namespace gcode {
 
-// =============================================================================
 // BackgroundGhostBuilder Implementation
-// =============================================================================
 
 BackgroundGhostBuilder::~BackgroundGhostBuilder() {
     cancel();
@@ -143,13 +141,10 @@ void BackgroundGhostBuilder::worker_thread() {
 
 const LayerIndexStats GCodeStreamingController::empty_stats_{};
 
-// =============================================================================
 // Construction / Destruction
-// =============================================================================
 
 GCodeStreamingController::GCodeStreamingController()
     : cache_(GCodeLayerCache::kDefaultBudgetNormal) {
-    // Select cache budget tier based on total system RAM
     auto mem = get_system_memory_info();
     const GCodeLayerCache::BudgetTier tier =
         GCodeLayerCache::budget_tier_for_total_ram_kb(mem.total_kb);
@@ -210,7 +205,6 @@ GCodeStreamingController::~GCodeStreamingController() {
     // a strong reference via the same control block.
     auto sentinel_local = std::move(prevent_uaf_sentinel_);
 
-    // Remove from MemoryMonitor to prevent future invocations
     if (memory_responder_id_ != 0) {
         helix::MemoryMonitor::instance().remove_pressure_responder(memory_responder_id_);
         memory_responder_id_ = 0;
@@ -234,7 +228,6 @@ GCodeStreamingController::~GCodeStreamingController() {
         index_complete_callback_ = nullptr;
     }
 
-    // Wait for any async indexing to complete
     if (index_future_.valid()) {
         indexing_.store(false);
         index_cancel_requested_.store(true, std::memory_order_relaxed);
@@ -246,9 +239,7 @@ GCodeStreamingController::~GCodeStreamingController() {
     }
 }
 
-// =============================================================================
 // File Operations
-// =============================================================================
 
 bool GCodeStreamingController::open_file(const std::string& filepath) {
     close();
@@ -392,7 +383,6 @@ void GCodeStreamingController::close() {
     // holds `this` and reaches into cache_, index_ and data_source_.
     stop_prefetch_worker();
 
-    // Wait for async operations
     if (index_future_.valid()) {
         indexing_.store(false);
         index_cancel_requested_.store(true, std::memory_order_relaxed);
@@ -444,9 +434,7 @@ std::string GCodeStreamingController::get_source_name() const {
     return "";
 }
 
-// =============================================================================
 // Layer Access
-// =============================================================================
 
 std::shared_ptr<const std::vector<ToolpathSegment>>
 GCodeStreamingController::get_layer_segments(size_t layer_index) {
@@ -454,7 +442,6 @@ GCodeStreamingController::get_layer_segments(size_t layer_index) {
         return nullptr;
     }
 
-    // Get from cache (loads if needed)
     auto result = cache_.get_or_load(layer_index, make_loader());
 
     if (result.load_failed) {
@@ -462,8 +449,9 @@ GCodeStreamingController::get_layer_segments(size_t layer_index) {
         return nullptr;
     }
 
-    // Warm the neighbours on the worker. Doing this inline meant a main-thread
-    // caller paid for up to 2*radius+1 extra seek-and-parses before returning.
+    // Warm the neighbours on the worker. Doing this inline would make a
+    // main-thread caller pay for up to 2*radius+1 extra seek-and-parses before
+    // returning.
     schedule_prefetch(layer_index);
 
     // Return shared_ptr - data stays valid as long as caller holds the pointer
@@ -628,7 +616,7 @@ void GCodeStreamingController::prefetch_around(size_t center_layer, size_t radiu
     }
 
     if (index_.get_layer_count() == 0) {
-        return; // Nothing to prefetch
+        return;
     }
 
     // Delegates to the worker rather than loading inline. The radius argument is
@@ -639,9 +627,7 @@ void GCodeStreamingController::prefetch_around(size_t center_layer, size_t radiu
     schedule_prefetch(center_layer);
 }
 
-// =============================================================================
 // Layer Information
-// =============================================================================
 
 size_t GCodeStreamingController::get_layer_count() const {
     return is_open_.load() ? index_.get_layer_count() : 0;
@@ -677,9 +663,7 @@ size_t GCodeStreamingController::get_file_size() const {
     return data_source_ ? data_source_->file_size() : 0;
 }
 
-// =============================================================================
 // Cache Management
-// =============================================================================
 
 float GCodeStreamingController::get_cache_hit_rate() const {
     return cache_.hit_rate();
@@ -721,9 +705,7 @@ void GCodeStreamingController::respond_to_memory_pressure() {
     }
 }
 
-// =============================================================================
 // Private Implementation
-// =============================================================================
 
 std::vector<ToolpathSegment> GCodeStreamingController::load_layer(size_t layer_index) {
     std::vector<ToolpathSegment> segments;
@@ -747,7 +729,6 @@ std::vector<ToolpathSegment> GCodeStreamingController::load_layer(size_t layer_i
         return segments;
     }
 
-    // Parse the bytes line by line
     GCodeParser parser;
     // Seed with the tool active at THIS layer's byte offset. Layer chunks don't
     // include the file prologue — nor the `Tn` that ends the previous chunk — so
@@ -809,7 +790,6 @@ std::vector<ToolpathSegment> GCodeStreamingController::load_layer(size_t layer_i
         }
     }
 
-    // Remap local object name indices to the merged string table
     if (!result.object_name_table.empty()) {
         remap_object_name_indices(segments, result.object_name_table);
     }
@@ -912,7 +892,6 @@ std::vector<std::string> GCodeStreamingController::object_name_table_snapshot() 
 
 void GCodeStreamingController::remap_object_name_indices(
     std::vector<ToolpathSegment>& segments, const std::vector<std::string>& local_table) {
-    // Build mapping from local indices to merged indices
     std::lock_guard<std::mutex> lock(name_table_mutex_);
 
     std::vector<int16_t> local_to_merged(local_table.size());

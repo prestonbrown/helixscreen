@@ -235,10 +235,10 @@ constexpr float kFullGradientHeight = 50.0f; ///< Objects shorter than this get 
 /// @param y_min  Minimum Y of the model/object bounding box
 /// @param y_max  Maximum Y of the bounding box
 /// @return Brightness multiplier in [~0.34, 1.0]
+namespace depth_shading {
 /// How much headroom-proportional light apply_shading() adds on top of the
 /// multiply. Chosen so a black filament gains real form without a light one
 /// changing perceptibly.
-namespace depth_shading {
 constexpr float kLiftStrength = 0.40f;
 /// Bottom of compute_depth_brightness()'s range: kMinBrightness * kBackFadeMin.
 constexpr float kBrightnessFloor = kMinBrightness * kBackFadeMin;
@@ -264,9 +264,9 @@ constexpr float kBrightnessFloor = kMinBrightness * kBackFadeMin;
  * A slicer thumbnail of the same object reads properly because its lighting
  * ADDS light as well as subtracting it.
  *
- * So: keep the multiply exactly as it was, and add a second term proportional
- * to the channel's remaining HEADROOM (255 - c). That term is what makes this
- * adaptive rather than a trade:
+ * So: keep the multiply, and add a second term proportional to the channel's
+ * remaining HEADROOM (255 - c). That term is what makes this adaptive rather
+ * than a trade:
  *
  *   - black has all the headroom, so it gains the entire highlight range and
  *     goes from one flat tone to real form
@@ -343,9 +343,10 @@ inline float compute_depth_brightness(float avg_z, float z_min, float z_max, flo
 /**
  * @brief Below this |w|, a clip-space point is degenerate and cannot be divided.
  *
- * Lived in gcode_gles_renderer.h, which is wrapped in `#ifdef ENABLE_GLES_3D`
- * and so was unreachable from anything else. Three copies of the guard existed
- * with three different predicates.
+ * Defined here rather than in gcode_gles_renderer.h, which sits behind
+ * `#ifdef ENABLE_GLES_3D`, so that every caller can reach it. The test itself
+ * lives in project_clip_to_screen(), once, so callers cannot drift apart in how
+ * they reject a point.
  */
 inline constexpr float kClipSpaceWEpsilon = 0.0001f;
 
@@ -354,15 +355,14 @@ inline constexpr float kClipSpaceWEpsilon = 0.0001f;
  *
  * @return nullopt when the point is degenerate OR behind the camera.
  *
- * WHY `w <= EPSILON` AND NOT `std::abs(w) < EPSILON`. Both spellings were in the
- * tree, in two copies of the same eight-corner loop in gcode_gles_renderer.cpp,
- * and they are not equivalent. Under a perspective transform w is the view-space
- * depth: it is positive in front of the camera and NEGATIVE behind it. The
- * abs() form only rejects points near the plane w == 0, so a corner at w = -5
- * sails through and divides to a mirrored NDC - a point behind your head is
- * reported at a confident, wrong position on screen, dragging the object's
- * screen bounds with it. Rejecting `w <= EPSILON` drops the degenerate case and
- * the behind-camera case together, which is what both call sites wanted.
+ * WHY `w <= EPSILON` AND NOT `std::abs(w) < EPSILON`: the two spellings are not
+ * equivalent. Under a perspective transform w is the view-space depth: it is
+ * positive in front of the camera and NEGATIVE behind it. The abs() form only
+ * rejects points near the plane w == 0, so a corner at w = -5 sails through and
+ * divides to a mirrored NDC - a point behind your head is reported at a
+ * confident, wrong position on screen, dragging the object's screen bounds with
+ * it. Rejecting `w <= EPSILON` drops the degenerate case and the behind-camera
+ * case together, which is what every call site needs.
  */
 inline std::optional<glm::vec2> project_clip_to_screen(const glm::mat4& mvp, const glm::vec3& world,
                                                        int viewport_width, int viewport_height) {

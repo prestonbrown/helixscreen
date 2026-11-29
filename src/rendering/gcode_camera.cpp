@@ -36,7 +36,6 @@ void GCodeCamera::rotate(float delta_azimuth, float delta_elevation) {
     azimuth_ += delta_azimuth;
     elevation_ += delta_elevation;
 
-    // Wrap azimuth to [0, 360)
     while (azimuth_ >= 360.0f)
         azimuth_ -= 360.0f;
     while (azimuth_ < 0.0f)
@@ -70,7 +69,7 @@ void GCodeCamera::pan(float delta_x, float delta_y) {
 void GCodeCamera::zoom(float factor) {
     zoom_level_ *= factor;
 
-    // Clamp zoom to reasonable range (increased max for close inspection)
+    // Clamp zoom to reasonable range (the 100x max allows close inspection)
     zoom_level_ = std::clamp(zoom_level_, 0.1f, 100.0f);
 
     update_matrices();
@@ -179,9 +178,10 @@ void GCodeCamera::fit_to_bounds(const AABB& raw_bounds) {
         zoom_for_height = fill * side * distance_ / (proj_height * viewport_h);
         zoom_for_width = fill * side * distance_ / (proj_width * viewport_h);
     } else {
-        // Compute zoom so the projected model fits with ~5% margin on each side
+        // Compute zoom so the projected model fills kMargin (0.80) of the usable
+        // area, which leaves about 10% margin on each side of the limiting axis
         // ortho_size = distance / (2 * zoom), visible = 2 * ortho_size (vertical)
-        // We need: proj_height <= 2 * ortho_size * margin, and
+        // We need: proj_height <= 2 * ortho_size * usable_height_frac * margin, and
         //          proj_width  <= 2 * ortho_size * aspect * margin
         constexpr float kMargin = 0.80f; // ~10% margin on each side
 
@@ -247,7 +247,6 @@ void GCodeCamera::set_isometric_view() {
 
 void GCodeCamera::set_azimuth(float azimuth) {
     azimuth_ = azimuth;
-    // Wrap azimuth to [0, 360)
     while (azimuth_ >= 360.0f)
         azimuth_ -= 360.0f;
     while (azimuth_ < 0.0f)
@@ -262,7 +261,7 @@ void GCodeCamera::set_elevation(float elevation) {
 }
 
 void GCodeCamera::set_zoom_level(float zoom) {
-    // Clamp zoom to reasonable range (increased max for close inspection)
+    // Clamp zoom to reasonable range (the 100x max allows close inspection)
     zoom_level_ = std::clamp(zoom, 0.1f, 100.0f);
     update_matrices();
 }

@@ -71,7 +71,6 @@ GCodeLayerCache::get_or_load(size_t layer_index,
         load_done_.wait(lock);
     }
 
-    // Cache miss - need to load
     miss_count_++;
     spdlog::debug("[LayerCache] Miss layer {}, loading...", layer_index);
 
@@ -184,7 +183,6 @@ bool GCodeLayerCache::is_cached(size_t layer_index) const {
 void GCodeLayerCache::prefetch(size_t center_layer, size_t radius,
                                const std::function<std::vector<ToolpathSegment>(size_t)>& loader,
                                size_t max_layer) {
-    // Calculate range
     size_t start = (center_layer > radius) ? (center_layer - radius) : 0;
     size_t end = std::min(center_layer + radius, max_layer);
 
@@ -199,9 +197,7 @@ void GCodeLayerCache::prefetch(size_t center_layer, size_t radius,
 bool GCodeLayerCache::insert(size_t layer_index, std::vector<ToolpathSegment>&& segments) {
     std::lock_guard<std::mutex> lock(mutex_);
 
-    // Check if already cached
     if (cache_.find(layer_index) != cache_.end()) {
-        // Already cached, just touch it
         touch(layer_index);
         return true;
     }
@@ -258,14 +254,12 @@ bool GCodeLayerCache::evict(size_t layer_index) {
         return false;
     }
 
-    // Remove from LRU tracking
     auto lru_it = lru_map_.find(layer_index);
     if (lru_it != lru_map_.end()) {
         lru_order_.erase(lru_it->second);
         lru_map_.erase(lru_it);
     }
 
-    // Update memory tracking (safe subtract prevents underflow)
     subtract_memory(it->second.memory_bytes);
 
     cache_.erase(it);
@@ -309,7 +303,6 @@ void GCodeLayerCache::set_memory_budget(size_t budget_bytes) {
 
     memory_budget_ = budget_bytes;
 
-    // Evict if we're now over budget
     while (current_memory_ > memory_budget_ && !lru_order_.empty()) {
         size_t oldest = lru_order_.back();
         lru_order_.pop_back();
@@ -328,7 +321,6 @@ void GCodeLayerCache::evict_for_space(size_t required_bytes) {
     // Already holding lock when called
 
     while (current_memory_ + required_bytes > memory_budget_ && !lru_order_.empty()) {
-        // Evict oldest (back of list)
         size_t oldest = lru_order_.back();
         lru_order_.pop_back();
         lru_map_.erase(oldest);
@@ -367,9 +359,7 @@ void GCodeLayerCache::subtract_memory(size_t bytes) {
     }
 }
 
-// =============================================================================
 // Adaptive Memory Management
-// =============================================================================
 
 void GCodeLayerCache::set_adaptive_mode(bool enabled, int target_percent, size_t min_budget_bytes,
                                         size_t max_budget_bytes) {
@@ -387,9 +377,6 @@ void GCodeLayerCache::set_adaptive_mode(bool enabled, int target_percent, size_t
                      adaptive_target_percent_,
                      static_cast<double>(adaptive_min_budget_) / (1024 * 1024),
                      static_cast<double>(adaptive_max_budget_) / (1024 * 1024));
-
-        // Immediately check and adjust
-        // (unlock to avoid recursive lock in check_memory_pressure)
     }
 }
 
@@ -436,7 +423,6 @@ bool GCodeLayerCache::check_memory_pressure() {
     size_t old_budget = memory_budget_;
     memory_budget_ = new_budget;
 
-    // If budget shrank, evict excess
     while (current_memory_ > memory_budget_ && !lru_order_.empty()) {
         size_t oldest = lru_order_.back();
         lru_order_.pop_back();
@@ -464,7 +450,6 @@ void GCodeLayerCache::respond_to_pressure(float emergency_factor) {
     emergency_factor = std::clamp(emergency_factor, 0.1f, 1.0f);
     size_t emergency_budget = static_cast<size_t>(memory_budget_ * emergency_factor);
 
-    // Only apply min_budget constraint if adaptive mode is enabled
     if (adaptive_enabled_) {
         emergency_budget = std::max(emergency_budget, adaptive_min_budget_);
     }
@@ -472,7 +457,6 @@ void GCodeLayerCache::respond_to_pressure(float emergency_factor) {
     spdlog::warn("[LayerCache] Emergency pressure response: reducing to {:.1f}MB",
                  static_cast<double>(emergency_budget) / (1024 * 1024));
 
-    // Evict until under emergency budget
     size_t freed_total = 0;
     size_t evicted_count = 0;
     while (current_memory_ > emergency_budget && !lru_order_.empty()) {
@@ -507,15 +491,12 @@ size_t GCodeLayerCache::calculate_adaptive_budget(const MemoryInfo& mem) const {
         return adaptive_min_budget_;
     }
 
-    // Calculate budget as percentage of available RAM
     size_t available_bytes = mem.available_kb * 1024;
     size_t target_budget = (available_bytes * adaptive_target_percent_) / 100;
 
-    // Clamp to configured range
     target_budget = std::max(target_budget, adaptive_min_budget_);
     target_budget = std::min(target_budget, adaptive_max_budget_);
 
-    // When available memory is low, be more aggressive
     if (mem.is_low_memory()) {
         // If < 64MB available, use at most 10% for cache
         target_budget = std::min(target_budget, available_bytes / 10);

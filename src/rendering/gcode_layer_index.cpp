@@ -35,10 +35,6 @@ constexpr float kZEpsilon = 0.001f;
 // and the full-file parser agree on what "extruding" means.
 constexpr float kExtrusionEpsilon = 0.00001f;
 
-// Extract a single-letter float parameter (case-insensitive) from a G-code line.
-// Returns true if found. Skips over coordinates embedded inside identifier
-// tokens like "G1" by only matching at the start of a token (preceded by
-// whitespace, comma, or start-of-line).
 /// Length of `line` up to the first `;`, i.e. the part that is actual G-code.
 ///
 /// Hoisted out of extract_axis_param() so the hot loop pays for it once per
@@ -71,7 +67,7 @@ constexpr int kPow10MaxDigits = 18;
  *
  * Accepts `[+-]?digits[.digits]?` and nothing else. An exponent, an overlong
  * mantissa, or anything unexpected returns false and the caller falls back to
- * strtof — so the parsed VALUE is never worse than before, only cheaper in the
+ * strtof — so the parsed VALUE is never worse than strtof's, only cheaper in the
  * case that covers essentially every coordinate a slicer emits. Notably
  * `X10E5`, where 'E' would otherwise be read as an axis letter, falls back and
  * keeps strtof's scientific-notation reading.
@@ -146,7 +142,7 @@ bool extract_axis_param_in_code(const char* line, size_t len, char axis, float& 
         if (line[i] != upper && line[i] != lower) {
             continue;
         }
-        // Must be at token start: preceded by whitespace or beginning of line.
+        // Must be at token start: preceded by whitespace, a comma, or beginning of line.
         if (i > 0) {
             char prev = line[i - 1];
             if (prev != ' ' && prev != '\t' && prev != ',') {
@@ -177,6 +173,10 @@ bool extract_axis_param_in_code(const char* line, size_t len, char axis, float& 
     return false;
 }
 
+// Extract a single-letter float parameter (case-insensitive) from a G-code line.
+// Returns true if found. Skips over coordinates embedded inside identifier
+// tokens like "G1" by only matching at the start of a token (preceded by
+// whitespace, comma, or start-of-line).
 bool extract_axis_param(const char* line, size_t len, char axis, float& out_value) {
     return extract_axis_param_in_code(line, gcode_code_len(line, len), axis, out_value);
 }
@@ -187,13 +187,11 @@ bool extract_z_param(const char* line, size_t len, float& out_z) {
 
 // Check if line is a movement command (G0 or G1)
 bool is_movement_command(const char* line, size_t len) {
-    // Skip leading whitespace
     size_t i = 0;
     while (i < len && (line[i] == ' ' || line[i] == '\t')) {
         ++i;
     }
 
-    // Check for G0 or G1
     if (i + 1 < len && (line[i] == 'G' || line[i] == 'g')) {
         char next = line[i + 1];
         if (next == '0' || next == '1') {
@@ -316,8 +314,8 @@ constexpr size_t kIndexProgressLineInterval = 2000;
  * Deliberately reproduces std::getline's framing byte for byte, because the
  * layer entries this scan emits are FILE OFFSETS and the renderer seeks to
  * them: split on '\n' only, keep any trailing '\r' in the line (the file is
- * opened binary, so getline did too), and let the caller advance its offset by
- * length + 1 exactly as before. Getting this subtly wrong would shift every
+ * opened binary, so getline does too), and let the caller advance its offset by
+ * length + 1 exactly as with getline. Getting this subtly wrong would shift every
  * layer's byte range and corrupt the render rather than fail loudly.
  */
 class BlockLineReader {
@@ -428,8 +426,8 @@ bool GCodeLayerIndex::build_from_file(const std::string& filepath,
     // layer byte range, so each entry snapshots the mode and E value in effect at
     // its offset for the per-layer parser to be seeded with (#1127). Tracking E
     // here also lets the scan compute a real extrusion delta instead of the
-    // "is there an E followed by a digit" guess it used before — which is what
-    // makes the XY bounds below trustworthy.
+    // "is there an E followed by a digit" guess — which is what makes the XY
+    // bounds below trustworthy.
     bool absolute_extrusion = true;
     float current_e = 0.0f;
     // Running tool. Snapshotted into each new layer entry for the same reason as
@@ -457,8 +455,8 @@ bool GCodeLayerIndex::build_from_file(const std::string& filepath,
 
     while (reader.next(line)) {
         size_t line_len = line.length();
-        // Computed once and reused by every axis lookup on this line — the
-        // per-call version rescanned the whole line for the ';' four times on a
+        // Computed once and reused by every axis lookup on this line — computing
+        // it per call would rescan the whole line for the ';' four times on a
         // typical move.
         const size_t code_len = gcode_code_len(line.c_str(), line_len);
         stats_.total_lines++;
@@ -535,9 +533,9 @@ bool GCodeLayerIndex::build_from_file(const std::string& filepath,
         // Track the RUNNING tool, not just the file's first one. Streaming mode
         // parses each layer with a fresh GCodeParser, so every layer entry has
         // to carry the tool active at its own byte offset: seeding them all with
-        // the file-global first tool tags a tool changer's whole model with T0
-        // (and, before initial_tool_index existed, rendered a print sliced to a
-        // non-T0 tool entirely in T0's colour — #776).
+        // the file-global first tool tags a tool changer's whole model with T0,
+        // and renders a print sliced to a non-T0 tool entirely in T0's colour
+        // (#776).
         //
         // Cheap pre-filter first: tool_index_for_line() scans for a ';' across
         // the whole line, and this loop runs over every line of a 10MB+ file.
@@ -566,24 +564,20 @@ bool GCodeLayerIndex::build_from_file(const std::string& filepath,
         if (is_movement_command(line.c_str(), line_len)) {
             float z;
             if (extract_axis_param_in_code(line.c_str(), code_len, 'Z', z)) {
-                // Z change detected
                 bool is_new_layer = false;
 
                 if (use_layer_markers) {
-                    // Use marker-based layer detection
                     if (pending_layer_start) {
                         is_new_layer = true;
                         pending_layer_start = false;
                     }
                 } else {
-                    // Use Z-change based layer detection
                     if (z > current_z + kZEpsilon) {
                         is_new_layer = true;
                     }
                 }
 
                 if (is_new_layer) {
-                    // Finalize previous layer if any
                     if (first_layer_started && current_layer_lines > 0) {
                         StreamingLayerEntry& last = entries_.back();
                         last.byte_length =
@@ -620,9 +614,9 @@ bool GCodeLayerIndex::build_from_file(const std::string& filepath,
             }
 
             // Resolve the real extrusion delta for this move, honouring the
-            // M82/M83 mode. The previous "E followed by a digit" heuristic
-            // mis-flagged whole files: it missed OrcaSlicer's leading-dot form
-            // (E.05482) and could not tell a retraction from an extrusion.
+            // M82/M83 mode. A text test for "E followed by a digit" mis-flags
+            // whole files: it misses OrcaSlicer's leading-dot form (E.05482)
+            // and cannot tell a retraction from an extrusion.
             float e_param;
             float e_delta = 0.0f;
             if (extract_axis_param_in_code(line.c_str(), code_len, 'E', e_param)) {
@@ -674,10 +668,10 @@ bool GCodeLayerIndex::build_from_file(const std::string& filepath,
                 // Z rides the same gate as X/Y so the index reports the height
                 // of extruded geometry, matching what the full-file parser puts
                 // in global_bounding_box (the 3D path's input). Reading Z off
-                // layer entries instead measured travel: it caught prologue
-                // clearance moves and per-layer Z-hops, and because it recorded
+                // layer entries instead measures travel: it catches prologue
+                // clearance moves and per-layer Z-hops, and because it records
                 // "first entry" and "last entry" rather than min and max, a file
-                // whose last hop sat below its prologue lift produced min > max.
+                // whose last hop sits below its prologue lift produces min > max.
                 stats_.min_z = std::min(stats_.min_z, current_seen_z);
                 stats_.max_z = std::max(stats_.max_z, current_seen_z);
             }
@@ -685,7 +679,6 @@ bool GCodeLayerIndex::build_from_file(const std::string& filepath,
                 any_position_seen = true;
             }
 
-            // Track extrusion vs travel
             if (is_extruding) {
                 stats_.extrusion_moves++;
             } else {
@@ -698,7 +691,6 @@ bool GCodeLayerIndex::build_from_file(const std::string& filepath,
         current_offset += line_len + 1;
     }
 
-    // Finalize last layer
     if (first_layer_started && !entries_.empty()) {
         StreamingLayerEntry& last = entries_.back();
         last.byte_length = static_cast<uint32_t>(stats_.total_bytes - current_layer_start);
@@ -716,7 +708,6 @@ bool GCodeLayerIndex::build_from_file(const std::string& filepath,
 
     // If no filament color found in header, scan the file footer (OrcaSlicer puts metadata at end)
     if (stats_.filament_color.empty() && stats_.total_bytes > 0) {
-        // Read last 32KB of file to find metadata
         size_t footer_size = std::min(stats_.total_bytes, size_t(32768));
         file.clear();
         file.seekg(-static_cast<std::streamoff>(footer_size), std::ios::end);
@@ -979,7 +970,6 @@ int GCodeLayerIndex::find_layer_at_z(float z) const {
 
     size_t idx = std::distance(entries_.begin(), it);
 
-    // Check if previous layer is closer
     if (idx > 0) {
         float dist_curr = std::abs(it->z_height - z);
         float dist_prev = std::abs((it - 1)->z_height - z);

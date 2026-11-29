@@ -14,11 +14,9 @@
 #include <cmath>
 #include <iterator>
 
-// ============================================================================
 // Polygon Data (design space: width=1000, height=1334)
 // Traced from A4T SVG (viewBox 0 0 766 1021)
 // Visual center measured from bounding box: X=500, Y=667
-// ============================================================================
 
 static constexpr int kDesignCenterX = 500;
 static constexpr int kDesignCenterY = 630;
@@ -223,9 +221,7 @@ enum : uint8_t {
 };
 } // namespace
 
-// ============================================================================
 // Main Drawing Function
-// ============================================================================
 
 void draw_nozzle_a4t(lv_layer_t* layer, int32_t cx, int32_t cy, std::optional<lv_color_t> filament,
                      int32_t scale_unit, lv_opa_t opa) {

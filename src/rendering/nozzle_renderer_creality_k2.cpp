@@ -57,10 +57,8 @@ void draw_nozzle_creality_k2(lv_layer_t* layer, int32_t cx, int32_t cy,
     int32_t vent_bottom = slope_bottom + vent_height;
     int32_t tip_top = body_bottom;
 
-    // ========================================
     // STEP 0: Sloped upper section (~45% of body)
     // Narrower at top, widens to full body width at slope_bottom
-    // ========================================
     {
         int32_t top_half_width = body_half_width - slope_inset;
         lv_draw_fill_dsc_t fill;
@@ -124,9 +122,7 @@ void draw_nozzle_creality_k2(lv_layer_t* layer, int32_t cx, int32_t cy,
         lv_draw_line(layer, &line_dsc);
     }
 
-    // ========================================
     // STEP 1: Breakover line — subtle horizontal separator
-    // ========================================
     {
         lv_draw_line_dsc_t line_dsc;
         lv_draw_line_dsc_init(&line_dsc);
@@ -140,9 +136,7 @@ void draw_nozzle_creality_k2(lv_layer_t* layer, int32_t cx, int32_t cy,
         lv_draw_line(layer, &line_dsc);
     }
 
-    // ========================================
     // STEP 2: Vent section (~30% of body) — vertical front face with 13 vent slits
-    // ========================================
     {
         // Front face with vertical gradient
         nr_draw_gradient_rect(layer, cx - body_half_width, slope_bottom, cx + body_half_width,
@@ -183,16 +177,13 @@ void draw_nozzle_creality_k2(lv_layer_t* layer, int32_t cx, int32_t cy,
 
         for (int32_t i = 0; i < kSlitCount; i++) {
             int32_t slit_x = vent_area_left + (vent_area_width * i) / (kSlitCount - 1);
-            // Each slit is a 1px wide vertical line
             lv_area_t slit = {slit_x, slit_top, slit_x, slit_bottom};
             lv_draw_fill(layer, &slit_fill, &slit);
         }
     }
 
-    // ========================================
     // STEP 3: Bottom pillars + U-cutout (~25% of body)
     // Two narrow pillars flanking a tall dark U-shaped cutout
-    // ========================================
     {
         lv_draw_fill_dsc_t fill;
         lv_draw_fill_dsc_init(&fill);
@@ -248,9 +239,7 @@ void draw_nozzle_creality_k2(lv_layer_t* layer, int32_t cx, int32_t cy,
         lv_draw_line(layer, &line_dsc);
     }
 
-    // ========================================
     // STEP 4: Nozzle tip (barely protrudes below body)
-    // ========================================
     {
         helix::nr_draw_tinted_tip(layer, cx, tip_top, tip_top_width, tip_bottom_width, tip_height,
                                   nr_lighten(body_base, 25), nr_darken(body_base, 10), filament,

@@ -73,12 +73,9 @@ void generate_mesh_quads(bed_mesh_renderer_t* renderer) {
     renderer->quads.clear();
 
     // Pre-allocate capacity to avoid reallocations during generation
-    // Number of quads = (rows-1) × (cols-1)
     int expected_quads = (renderer->rows - 1) * (renderer->cols - 1);
     renderer->quads.reserve(static_cast<size_t>(expected_quads));
     helix::MemoryMonitor::log_now("bed_mesh_quads_reserved");
-
-    // Use cached z_center (computed once in compute_mesh_bounds)
 
     // A round bed's mesh is probed inside the circle inscribed in the mesh area;
     // the matrix pads the corners beyond it, so those are not drawn.
@@ -117,7 +114,6 @@ void generate_mesh_quads(bed_mesh_renderer_t* renderer) {
                              (row + 1) / rows_minus_1 *
                                  (renderer->mesh_area_max_y - renderer->mesh_area_min_y);
 
-                // Convert printer coordinates to world space
                 base_x_0 = helix::mesh::printer_x_to_world_x(printer_x0, renderer->bed_center_x,
                                                              renderer->coord_scale);
                 base_x_1 = helix::mesh::printer_x_to_world_x(printer_x1, renderer->bed_center_x,
@@ -162,6 +158,7 @@ void generate_mesh_quads(bed_mesh_renderer_t* renderer) {
              */
             quad.vertices[0].x = base_x_0;
             quad.vertices[0].y = base_y_1;
+            // Use cached z_center (computed once in compute_mesh_bounds)
             quad.vertices[0].z = helix::mesh::mesh_z_to_world_z(
                 renderer->mesh[static_cast<size_t>(row + 1)][static_cast<size_t>(col)],
                 renderer->cached_z_center, renderer->view_state.z_scale);
@@ -286,7 +283,6 @@ void generate_mesh_quads(bed_mesh_renderer_t* renderer) {
             plane_cols = static_cast<int>(std::ceil((plane_max_x - plane_min_x) / mesh_cell_x)) + 1;
             plane_rows = static_cast<int>(std::ceil((plane_max_y - plane_min_y) / mesh_cell_y)) + 1;
 
-            // Clamp to reasonable limits
             plane_cols = std::max(2, std::min(plane_cols, 30));
             plane_rows = std::max(2, std::min(plane_rows, 30));
 

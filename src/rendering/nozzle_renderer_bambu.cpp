@@ -54,9 +54,7 @@ void draw_nozzle_bambu(lv_layer_t* layer, int32_t cx, int32_t cy,
     int32_t cap_top = cap_bottom - cap_height;    // Cap starts above that
     int32_t tip_top = body_bottom;
 
-    // ========================================
     // STEP 0: Draw tapered top section (cap + bevel as ONE continuous shape)
-    // ========================================
     {
         int32_t bevel_width = body_half_width - cap_half_width;
         int32_t taper_height = body_top - cap_top;
@@ -125,9 +123,7 @@ void draw_nozzle_bambu(lv_layer_t* layer, int32_t cx, int32_t cy,
         lv_draw_line(layer, &line_dsc);
     }
 
-    // ========================================
     // STEP 1: Draw main body
-    // ========================================
     {
         // Front face with vertical gradient
         nr_draw_gradient_rect(layer, cx - body_half_width, body_top, cx + body_half_width,
@@ -158,9 +154,7 @@ void draw_nozzle_bambu(lv_layer_t* layer, int32_t cx, int32_t cy,
         lv_draw_line(layer, &line_dsc);
     }
 
-    // ========================================
     // STEP 2: Draw large circular fan duct
-    // ========================================
     {
         int32_t fan_cx = cx;
         int32_t fan_cy = cy - (scale_unit * 4) / 10;
@@ -168,9 +162,7 @@ void draw_nozzle_bambu(lv_layer_t* layer, int32_t cx, int32_t cy,
                                 metal_base, opa);
     }
 
-    // ========================================
     // STEP 3: Draw nozzle tip
-    // ========================================
     {
         helix::nr_draw_tinted_tip(layer, cx, tip_top, tip_top_width, tip_bottom_width, tip_height,
                                   nr_lighten(metal_base, 30), nr_darken(metal_base, 20), filament,
