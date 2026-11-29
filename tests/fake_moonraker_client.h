@@ -380,6 +380,7 @@ class FakeMoonrakerClient : public helix::IMoonrakerClient {
     }
     void parse_objects(const nlohmann::json&) override {}
     void clear_discovery_cache() override {}
+    void set_non_tool_extruders(std::vector<std::string>) override {}
     void
     set_on_hardware_discovered(std::function<void(const helix::PrinterDiscovery&)> cb) override {
         on_hardware_discovered = std::move(cb);

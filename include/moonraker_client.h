@@ -130,6 +130,10 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
         discovery_.clear_cache();
     }
 
+    void set_non_tool_extruders(std::vector<std::string> names) override {
+        discovery_.set_non_tool_extruders(std::move(names));
+    }
+
     /**
      * @brief Force full reconnection with complete state reset
      *

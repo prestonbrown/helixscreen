@@ -27,6 +27,7 @@
 #include "core/observer_factory.h"
 #include "env_knobs.h"
 #include "filament_sensor_manager.h"
+#include "hardware_inventory.h"
 #include "home_layout_sync.h"
 #include "host_identity.h"
 #include "i_moonraker_client.h"
@@ -226,6 +227,13 @@ int MoonrakerManager::connect(const std::string& websocket_url, const std::strin
     }
 
     spdlog::info("[MoonrakerManager] Connecting to {} ...", websocket_url);
+
+    // Discovery runs on the WebSocket thread and reads no Config, so the active
+    // printer's Not a tool marks are handed over here, on the main thread.
+    if (Config* config = Config::get_instance()) {
+        m_client->set_non_tool_extruders(
+            helix::inventory::Inventory::load(*config).non_tool_extruders());
+    }
 
     if (m_api) {
         std::string effective_http_base = http_base_url;
