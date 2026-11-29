@@ -1,0 +1,258 @@
+#!/usr/bin/env bats
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# install.sh's manifest-signature check (scripts/lib/installer/signature.sh): which verdict each
+# situation reaches and what the installer does with it. A present, failing signature refuses
+# and tries nothing else; a missing signature or a verifier that cannot be found or run only
+# warns. The verifier here is a stub script pinned by its own hash; the last cases run the real
+# helix-verify, compiled from the app's verifier source, against the signing fixtures.
+
+RELEASE_SH="scripts/lib/installer/release.sh"
+FIXTURES="tests/fixtures/release_signing"
+
+setup_file() {
+    # The real helix-verify for the end-to-end cases, compiled straight from its sources (no
+    # make: no test runs make in the tree under test).
+    export E2E_VERIFY="$BATS_FILE_TMPDIR/helix-verify"
+    local cxx=${CXX:-c++} cc=${CC:-cc} o="$BATS_FILE_TMPDIR"
+    command -v "$cxx" >/dev/null 2>&1 && command -v "$cc" >/dev/null 2>&1 || return 0
+    "$cc" -O1 -isystem lib/monocypher -c lib/monocypher/monocypher.c -o "$o/m.o" &&
+        "$cc" -O1 -isystem lib/monocypher -c lib/monocypher/monocypher-ed25519.c -o "$o/me.o" &&
+        "$cxx" -std=c++17 -O1 -Iinclude -isystem lib/monocypher \
+            src/helix_verify_main.cpp src/update/helix_verify.cpp \
+            src/update/release_signature.cpp "$o/m.o" "$o/me.o" -o "$E2E_VERIFY" ||
+        rm -f "$E2E_VERIFY"
+}
+
+setup() {
+    load helpers
+    skip_line_tracking
+    export GITHUB_REPO="prestonbrown/helixscreen"
+    unset HELIX_RELEASE_PUBKEY
+    source "$RELEASE_SH"
+    log_info() { echo "INFO: $1" >&2; }
+    log_warn() { echo "WARN: $1" >&2; }
+    log_error() { echo "ERROR: $1" >&2; }
+
+    TMP_DIR="$BATS_TEST_TMPDIR/tmp"
+    INSTALL_DIR="$BATS_TEST_TMPDIR/install"
+    R2_BASE_URL="https://r2.test"
+    HTTP_BASE_URL="http://dl.test"
+    R2_CHANNEL="stable"
+    download_platform="pi"
+    CALLS="$BATS_TEST_TMPDIR/calls.log"
+    SERVER="$BATS_TEST_TMPDIR/server"
+    RAN="$BATS_TEST_TMPDIR/verifier-ran"
+    mkdir -p "$SERVER" "$INSTALL_DIR/bin"
+    : > "$CALLS"
+
+    # What the server serves: a manifest and a signature on every channel.
+    MANIFEST='{"version": "1.0.0", "assets": {"pi": {"url": "u", "sha256": "aaaa"}}}'
+    printf '%s\n' "$MANIFEST" > "$SERVER/manifest.json"
+    printf 'untrusted comment: x\nRW==\ntrusted comment: y\nRW==\n' > "$SERVER/manifest.json.minisig"
+
+    # The verifier the server hands out, and the pin this installer carries for it. STUB_RC is
+    # what it exits with; it leaves $RAN behind when it runs.
+    make_stub_verifier "$SERVER/helix-verify"
+    PIN=$(_sha256_file "$SERVER/helix-verify")
+    _helix_verify_pin() { [ "$1" = pi ] && echo "$PIN"; return 0; }
+    export STUB_RC=0 RAN
+
+    check_https_capability() { return 1; }
+    fetch_url() { echo "FETCH https $1" >> "$CALLS"; serve "$1"; }
+    fetch_url_http() { echo "FETCH http $1" >> "$CALLS"; serve "$1"; }
+    download_file() { echo "DOWNLOAD https $1" >> "$CALLS"; serve_file "$1" "$2"; }
+    download_file_http() { echo "DOWNLOAD http $1" >> "$CALLS"; serve_file "$1" "$2"; }
+}
+
+make_stub_verifier() {
+    printf '#!/bin/sh\n: > "$RAN"\n[ "$STUB_RC" = 1 ] && echo "the signature does not match the manifest" >&2\nexit "$STUB_RC"\n%s\n' \
+        "${2:-# stub}" > "$1"
+    chmod 755 "$1"
+}
+
+serve() {
+    case "$1" in
+        */manifest.json) [ -f "$SERVER/manifest.json" ] && cat "$SERVER/manifest.json" ;;
+        */manifest.json.minisig) [ -f "$SERVER/manifest.json.minisig" ] && cat "$SERVER/manifest.json.minisig" ;;
+        *) return 1 ;;
+    esac
+}
+
+serve_file() {
+    case "$1" in
+        */verify/pi/"$PIN"/helix-verify) [ -f "$SERVER/helix-verify" ] && cp "$SERVER/helix-verify" "$2" ;;
+        *) return 1 ;;
+    esac
+}
+
+@test "a verified signature over plain HTTP is used and said so" {
+    run _fetch_channel_manifest stable
+    [ "$status" -eq 0 ]
+    contains "Release signature verified" "$output"
+    [ -f "$RAN" ]
+    _fetch_channel_manifest stable 2>/dev/null
+    [ "$_R2_MANIFEST_SIGNATURE" = verified ]
+    [ "$_R2_MANIFEST_TRANSPORT" = http ]
+    grep -q "FETCH http http://dl.test/stable/manifest.json.minisig" "$CALLS"
+    grep -q "DOWNLOAD http http://dl.test/verify/pi/$PIN/helix-verify" "$CALLS"
+}
+
+@test "a verified manifest's plain-HTTP hashes are no longer called integrity-only" {
+    _try_download_candidate() { : > "$2"; return 0; }
+    run download_release v1.0.0 pi
+    [ "$status" -eq 0 ]
+    contains "Release signature verified" "$output"
+    lacks "cannot prove the release is genuine" "$output"
+}
+
+@test "a refused signature stops the install and tries no other channel" {
+    STUB_RC=1
+    run _ensure_manifest v9.9.9
+    [ "$status" -eq 1 ]
+    contains "signature was REFUSED: the signature does not match the manifest" "$output"
+    grep -c "manifest.json$" "$CALLS" | grep -qx 1
+    run grep -E "/(beta|dev)/" "$CALLS"
+    [ "$status" -ne 0 ]
+}
+
+@test "a refused signature stops download_release before any archive is fetched" {
+    STUB_RC=1
+    _try_download_candidate() { echo "CANDIDATE $1" >> "$CALLS"; return 1; }
+    run download_release v1.0.0 pi
+    [ "$status" -eq 1 ]
+    contains "REFUSED" "$output"
+    run grep CANDIDATE "$CALLS"
+    [ "$status" -ne 0 ]
+}
+
+@test "a channel with no signature warns and goes on, on HTTPS and HTTP" {
+    rm "$SERVER/manifest.json.minisig"
+    run _fetch_channel_manifest stable
+    [ "$status" -eq 0 ]
+    contains "WARN: Release signature not checked: the stable channel serves no manifest.json.minisig" "$output"
+    [ ! -f "$RAN" ]
+    run grep DOWNLOAD "$CALLS"
+    [ "$status" -ne 0 ]
+
+    check_https_capability() { return 0; }
+    run _fetch_channel_manifest stable
+    [ "$status" -eq 0 ]
+    contains "serves no manifest.json.minisig" "$output"
+}
+
+@test "no pin for this platform warns and runs nothing" {
+    download_platform="x86"
+    run _fetch_channel_manifest stable
+    [ "$status" -eq 0 ]
+    contains "WARN: Release signature not checked: this installer pins no signature verifier for 'x86'" "$output"
+    [ ! -f "$RAN" ]
+}
+
+@test "an empty pin table (a bundle made without pins) behaves as unverifiable" {
+    unset -f _helix_verify_pin
+    unset _HELIX_SIGNATURE_SOURCED
+    source scripts/lib/installer/signature.sh
+    log_warn() { echo "WARN: $1" >&2; }
+    run _fetch_channel_manifest stable
+    [ "$status" -eq 0 ]
+    contains "pins no signature verifier for 'pi'" "$output"
+}
+
+@test "a downloaded verifier that fails its pin is never executed" {
+    make_stub_verifier "$SERVER/helix-verify" "# a different build"
+    run _fetch_channel_manifest stable
+    [ "$status" -eq 0 ]
+    contains "WARN: Release signature not checked: no helix-verify matching this installer's pin" "$output"
+    contains "Discarded a downloaded helix-verify" "$output"
+    [ ! -f "$RAN" ]
+    [ ! -e "$TMP_DIR/helix-verify" ]
+}
+
+@test "no verifier to download warns" {
+    rm "$SERVER/helix-verify"
+    run _fetch_channel_manifest stable
+    [ "$status" -eq 0 ]
+    contains "no helix-verify matching this installer's pin could be found" "$output"
+}
+
+@test "a verifier that will not run (noexec temp dir) warns" {
+    STUB_RC=126
+    run _fetch_channel_manifest stable
+    [ "$status" -eq 0 ]
+    contains "WARN: Release signature not checked: helix-verify could not run (exit 126)" "$output"
+}
+
+@test "the install's own helix-verify is used when it matches its pin" {
+    cp "$SERVER/helix-verify" "$INSTALL_DIR/bin/helix-verify"
+    rm "$SERVER/helix-verify"
+    run _fetch_channel_manifest stable
+    [ "$status" -eq 0 ]
+    contains "Release signature verified" "$output"
+    run grep DOWNLOAD "$CALLS"
+    [ "$status" -ne 0 ]
+}
+
+@test "the install's own helix-verify is ignored, unrun, when it does not match" {
+    make_stub_verifier "$INSTALL_DIR/bin/helix-verify" "# tampered"
+    sed -i 's|: > "\$RAN"|: > "$RAN.local"|' "$INSTALL_DIR/bin/helix-verify"
+    run _fetch_channel_manifest stable
+    [ "$status" -eq 0 ]
+    contains "Ignoring $INSTALL_DIR/bin/helix-verify" "$output"
+    contains "Release signature verified" "$output"
+    [ ! -f "$RAN.local" ]
+    grep -q "DOWNLOAD http" "$CALLS"
+}
+
+@test "over HTTPS the signature and verifier come from R2 first" {
+    check_https_capability() { return 0; }
+    run _fetch_channel_manifest stable
+    [ "$status" -eq 0 ]
+    contains "Release signature verified" "$output"
+    grep -q "FETCH https https://r2.test/stable/manifest.json.minisig" "$CALLS"
+    grep -q "DOWNLOAD https https://r2.test/verify/pi/$PIN/helix-verify" "$CALLS"
+}
+
+@test "boards that share a release build share its pin" {
+    _helix_verify_pin() { echo "pin-for-$1"; }
+    for p in k1 ad5x; do download_platform=$p; [ "$(_helix_verify_platform)" = mips ]; done
+    for p in ad5m cc1; do download_platform=$p; [ "$(_helix_verify_platform)" = armv7 ]; done
+    download_platform=pi32
+    [ "$(_helix_verify_platform)" = pi32 ]
+}
+
+# --- the real helix-verify, against manifests signed with a throwaway key ---
+
+use_real_verifier() {
+    [ -x "$E2E_VERIFY" ] || skip "no host C/C++ compiler to build helix-verify"
+    cp "$E2E_VERIFY" "$SERVER/helix-verify"
+    PIN=$(_sha256_file "$SERVER/helix-verify")
+    cp "$FIXTURES/manifest.json" "$SERVER/manifest.json"
+    cp "$FIXTURES/good.minisig" "$SERVER/manifest.json.minisig"
+    HELIX_RELEASE_PUBKEY=$(sed -n 2p "$FIXTURES/test.pub")
+    export HELIX_RELEASE_PUBKEY
+}
+
+@test "end to end: the real helix-verify accepts a good signature through HELIX_RELEASE_PUBKEY" {
+    use_real_verifier
+    run _fetch_channel_manifest dev
+    [ "$status" -eq 0 ]
+    contains "Release signature verified (dev release list)" "$output"
+}
+
+@test "end to end: one changed byte in the manifest is refused" {
+    use_real_verifier
+    sed -i '0,/"/s//"X/' "$SERVER/manifest.json"
+    ! cmp -s "$SERVER/manifest.json" "$FIXTURES/manifest.json"
+    run _fetch_channel_manifest dev
+    [ "$status" -eq 1 ]
+    contains "REFUSED: the signature does not match the manifest" "$output"
+}
+
+@test "end to end: the compiled-in keys refuse a throwaway key's signature" {
+    use_real_verifier
+    unset HELIX_RELEASE_PUBKEY
+    run _fetch_channel_manifest dev
+    [ "$status" -eq 1 ]
+    contains "REFUSED: signed with a key this channel does not trust" "$output"
+}

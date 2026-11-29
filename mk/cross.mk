@@ -2749,9 +2749,20 @@ INSTALLER_SOURCES := $(wildcard scripts/lib/installer/*.sh)
 .PHONY: installer
 installer: $(INSTALLER_BUNDLES)
 
-$(INSTALLER_BUNDLE): scripts/bundle-installer.sh $(INSTALLER_SOURCES)
+# HELIX_VERIFY_PINS=<file> pins each release platform's helix-verify into install.sh
+# (scripts/helix-verify-pins.sh writes it; the release workflow passes it). The stamp holds the
+# pins the bundle was made with, so a different pins file, or none, rebuilds it.
+HELIX_VERIFY_PINS ?=
+INSTALLER_PINS_STAMP := $(INSTALLER_BUNDLE_DIR)/.verify-pins
+
+$(INSTALLER_PINS_STAMP): FORCE
 	@mkdir -p $(@D)
-	@sh scripts/bundle-installer.sh -o $@ >/dev/null
+	@{ [ -z "$(HELIX_VERIFY_PINS)" ] || cat "$(HELIX_VERIFY_PINS)"; } > $@.tmp
+	@if cmp -s $@.tmp $@; then rm -f $@.tmp; else mv $@.tmp $@; fi
+
+$(INSTALLER_BUNDLE): scripts/bundle-installer.sh $(INSTALLER_SOURCES) $(INSTALLER_PINS_STAMP)
+	@mkdir -p $(@D)
+	@HELIX_VERIFY_PINS="$(HELIX_VERIFY_PINS)" sh scripts/bundle-installer.sh -o $@ >/dev/null
 
 $(UNINSTALLER_BUNDLE): scripts/bundle-uninstaller.sh $(INSTALLER_SOURCES)
 	@mkdir -p $(@D)
@@ -2836,6 +2847,8 @@ define release-package
 	@cp build/$(call release-build-dir,$(1))/bin/helix-screen $(RELEASE_DIR)/helixscreen/bin/
 	@if [ -f build/$(call release-build-dir,$(1))/bin/helix-splash ]; then cp build/$(call release-build-dir,$(1))/bin/helix-splash $(RELEASE_DIR)/helixscreen/bin/; fi
 	@if [ -f build/$(call release-build-dir,$(1))/bin/helix-watchdog ]; then cp build/$(call release-build-dir,$(1))/bin/helix-watchdog $(RELEASE_DIR)/helixscreen/bin/; fi
+	@# helix-verify, the manifest-signature checker install.sh --update runs (mk/verify.mk).
+	@if [ -f build/$(call release-build-dir,$(1))/bin/helix-verify ]; then cp build/$(call release-build-dir,$(1))/bin/helix-verify $(RELEASE_DIR)/helixscreen/bin/; fi
 	@if [ -f build/$(call release-build-dir,$(1))/bin/libhelix-bluetooth.so ]; then cp build/$(call release-build-dir,$(1))/bin/libhelix-bluetooth.so $(RELEASE_DIR)/helixscreen/bin/; fi
 	$(release-bin-extra-$(1))
 	@cp scripts/helix-launcher.sh $(RELEASE_DIR)/helixscreen/bin/
