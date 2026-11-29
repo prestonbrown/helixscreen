@@ -316,6 +316,7 @@ struct StepIndexPublisher {
 
     void init() {
         INIT_SUBJECT_INT(z_offset_step_index, persisted_step_index(), subjects, false);
+        // SUBJECT_OK: read through get_step_index_subject() by the home tile's observer
     }
 };
 
