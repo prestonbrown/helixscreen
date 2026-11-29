@@ -19,10 +19,10 @@
 #include "ui_icon_codepoints.h"
 #include "ui_modal.h"
 
+#include "../test_helpers/log_capture.h"
 #include "../test_helpers/widget_in_tree.h"
 #include "async_lifetime_guard.h"
 #include "core/update_queue.h"
-#include "logging_init.h"
 
 // LVGLUITestFixture registers ALL XML components, so print_cancel_confirm_modal
 // (a self-contained dialog with no subject bindings) builds its real widget
@@ -1147,18 +1147,14 @@ TEST_CASE_METHOD(LVGLUITestFixture, "The stack names the component a dialog was 
 
 TEST_CASE_METHOD(LVGLUITestFixture, "Hiding a static modal logs which dialog closed",
                  "[modal][ui]") {
-    helix::logging::LogConfig cfg;
-    cfg.target = helix::logging::LogTarget::Console;
-    cfg.enable_console = false;
-    cfg.level = spdlog::level::info;
-    helix::logging::init(cfg);
+    helix::LogCapture log(256, spdlog::level::debug);
 
     lv_obj_t* dialog = Modal::show("print_cancel_confirm_modal");
     REQUIRE(dialog != nullptr);
     Modal::hide(dialog, ModalCloseReason::BackdropTap);
 
-    CHECK(helix::logging::tail_ring_buffer(20).find(
-              "Hiding modal 'print_cancel_confirm_modal' (backdrop tap)") != std::string::npos);
+    CHECK(log.text().find("Hiding modal 'print_cancel_confirm_modal' (backdrop tap)") !=
+          std::string::npos);
 }
 
 // Each confirmation carries its own captions and severity, so a dialog opened
