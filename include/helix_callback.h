@@ -106,7 +106,7 @@ template <typename R, typename... Args> class Callback<R(Args...)> {
                 manage_ = &manage_inline<D>;
             }
         } else {
-            // Global new: SharedCallback's class operator new refuses a plain `new` of one.
+            // Global new and delete: SharedCallback's class operator new refuses a plain `new`.
             D* heap = ::new D(std::forward<F>(f));
             std::memcpy(storage_, &heap, sizeof(heap));
             invoke_ = &invoke_heap<D>;
@@ -189,7 +189,7 @@ template <typename R, typename... Args> class Callback<R(Args...)> {
         }
         D* heap;
         std::memcpy(&heap, src, sizeof(heap));
-        delete heap;
+        ::delete heap;
     }
 
     void take(Callback& other) noexcept {
