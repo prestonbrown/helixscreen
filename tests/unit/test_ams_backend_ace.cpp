@@ -3859,6 +3859,38 @@ TEST_CASE("ACE on the ACEPRO driver refuses an edit the inventory cannot hold",
     CHECK(b.get_slot_info(0).material == "PLA");
 }
 
+TEST_CASE("ACE on the ACEPRO driver sends no slot write for a material outside the G-code-safe set",
+          "[ams][ace][kobra][filament_slot_override][gcode_param]") {
+    helix::test::RegisteredBackend<AmsBackendAceTestHelper> harness;
+    AmsBackendAceTestHelper& b = *harness;
+    b.test_handle_status_update(
+        status_notification("ace_instance_0", json{{"slots", slot_reading("PLA", "#FF5500")}}));
+
+    for (const char* material : {"PLA #2", "PLA;M112", "PLA*3", "PLA, Matte"}) {
+        INFO(material);
+        SlotInfo edit = b.get_slot_info(0);
+        edit.material = material;
+        edit.color_rgb = 0x00FF80;
+        edit.nozzle_temp_min = 200;
+        edit.nozzle_temp_max = 220;
+        const auto err = b.commit_user_edit(0, b.get_slot_info(0), edit);
+
+        CHECK(err.result == AmsResult::COMMAND_FAILED);
+        // The message says the whole edit was refused, not only the material.
+        CHECK(err.user_msg ==
+              helix::AmsErrorHelper::material_not_sendable(material, false).user_msg);
+        CHECK(err.user_msg !=
+              helix::AmsErrorHelper::material_not_sendable(material, true).user_msg);
+        // Nothing went out, so nothing is reported as partly saved.
+        CHECK_FALSE(err.partially_applied);
+        CHECK(b.captured_gcodes.empty());
+        CHECK_FALSE(AceTestAccess::get_override(b, 0).has_value());
+        CHECK_FALSE(helix::ams::lane_sources(harness.lane(0)).pending.has_value());
+        CHECK(b.get_slot_info(0).material == "PLA");
+        CHECK(b.get_slot_info(0).color_rgb == 0xFF5500u);
+    }
+}
+
 TEST_CASE("ACE on a driver that stores no edit shows the record over the hub's memory",
           "[ams][ace][filament_slot_override]") {
     helix::test::RegisteredBackend<AmsBackendAceTestHelper> harness;

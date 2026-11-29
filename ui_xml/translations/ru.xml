@@ -3350,6 +3350,7 @@
   <translation tag="Nothing was saved" ru="Ничего не сохранено"/>
   <translation tag="Nothing was saved and the heaters are off." ru="Ничего не сохранено, нагреватели выключены."/>
   <translation tag="Nothing was saved." ru="Ничего не сохранено."/>
+  <translation tag="Nothing was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /" ru="Ничего не сохранено. Переименуйте материал, используя буквы, цифры, пробелы и + - _ . ( ) /"/>
   <translation tag="Notification" ru="Уведомление"/>
   <translation tag="Notification History" ru="История уведомлений"/>
   <translation tag="Notifications" ru="Уведомления"/>

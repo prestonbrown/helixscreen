@@ -3436,6 +3436,7 @@ translations:
   Nothing was saved: 何も保存されていません
   Nothing was saved and the heaters are off.: 何も保存されず、ヒーターはオフです。
   Nothing was saved.: '何も保存されませんでした。'
+  Nothing was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /: '何も保存されませんでした。材料名は英字・数字・スペース・+ - _ . ( ) / で構成される名前に変更してください'
   Notification: 通知
   Notification History: 通知履歴
   Notifications: 通知

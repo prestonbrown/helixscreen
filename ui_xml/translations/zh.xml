@@ -3302,6 +3302,7 @@
   <translation tag="Nothing was saved" zh="未保存任何内容"/>
   <translation tag="Nothing was saved and the heaters are off." zh="未保存任何内容，加热器已关闭。"/>
   <translation tag="Nothing was saved." zh="未保存任何内容。"/>
+  <translation tag="Nothing was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /" zh="未保存任何内容。请使用字母、数字、空格以及 + - _ . ( ) / 重命名材料"/>
   <translation tag="Notification" zh="通知"/>
   <translation tag="Notification History" zh="通知历史"/>
   <translation tag="Notifications" zh="通知"/>

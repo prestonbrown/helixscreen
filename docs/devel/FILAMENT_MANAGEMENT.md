@@ -416,11 +416,12 @@ Per backend:
 |---------|---------|------------|
 | AFC | `SET_MATERIAL LANE={lane} MATERIAL={material}` | `is_safe_material_param()` + `gcode_param_value()` |
 | Happy Hare | `MMU_GATE_MAP GATE={n} … MATERIAL={material}` | same pair |
-| CFS | `_BOX_SLOT_SET SLOT={n} MATERIAL=… BRAND=… NAME=…` | local `quote_gcode_param()` (`ams_backend_cfs.cpp`) - always quotes, escapes `\` and `"`, folds CR/LF to a space. It escapes rather than rejects because `BRAND`/`NAME` are free-form strings arriving from RFID, not values the user picked from a list |
+| CFS (Fork) | `_BOX_SLOT_SET SLOT={n} MATERIAL=… BRAND=… NAME=…` | `is_safe_material_param()` on the material (letters, digits, space and `+ - _ . ( ) /` only), `is_safe_text_param()` on brand and name (printable ASCII except `" \ # ; *`), every value always quoted (`slot_set_gcode`). The command requires a material, so a refused one sends nothing; a refused brand or name goes out empty and the lane record keeps it |
+| ACE (ACEPRO driver) | `ACE_SET_SLOT INSTANCE={i} INDEX={n} COLOR=r,g,b MATERIAL=… TEMP=…` | `is_safe_material_param()` (letters, digits, space and `+ - _ . ( ) /` only), always quoted (`set_slot_gcode`). MATERIAL is required, so a refused one sends nothing |
 | AD5X IFS | `_IFS_VARS types="['PLA', …]"` | `build_type_list_value()` emits an already-quoted Python list literal. This is a mirror to the lessWaste/bambufy plugin, not the primary persistence path |
 | Tool changer (Z-Mod) | `CHANGE_ZCOLOR SLOT={n} HEX={RRGGBB} TYPE={material} SILENT=1` | `SLOT` is 1-based: the backend's 0-based slot index plus one. `HEX` and `TYPE` are both required for a prompt-free write, so the send always carries the slot's current colour too, snapped to the firmware palette first; `normalize_material()` maps into `zmod_color.valid_types` by compat group, then `is_safe_material_param()` + `gcode_param_value()` (`src/printer/ams_backend_toolchanger.cpp#apply_user_edit`). See [FILAMENT_BACKEND_TOOLCHANGER.md](FILAMENT_BACKEND_TOOLCHANGER.md#z-mod-on-the-creator-5-pro) |
 
-Backends that persist through `FilamentSlotOverrideStore` (IFS, Snapmaker, ACE)
+Backends that persist through `FilamentSlotOverrideStore` (IFS, Snapmaker, ACE on a driver that stores no edit)
 or through a numeric id (QIDI Box's `SAVE_VARIABLE VARIABLE=filament_slot{n}`)
 never put the string on a G-code line and need neither helper.
 
@@ -431,7 +432,10 @@ filename legitimately carries characters no material name would - see
 
 **A rejected material is an error, not a silent skip.** `AmsBackendAfc::apply_user_edit()`
 and `AmsBackendHappyHare::apply_user_edit()` issue every *other* write first, then
-return `AmsResult::COMMAND_FAILED` naming the material. The user keeps the color,
+return `AmsErrorHelper::material_not_sendable()`, a partial success naming the material.
+ACE and CFS, whose one command requires the material, send nothing and return the same
+error without the partial flag, so the lane drops the pending edit and shows what the
+unit holds. The user keeps the color,
 weight and Spoolman link and is told which part did not land; returning success
 for a write that never happened is what made this invisible for so long.
 

@@ -3302,6 +3302,7 @@
   <translation tag="Nothing was saved" ja="何も保存されていません"/>
   <translation tag="Nothing was saved and the heaters are off." ja="何も保存されず、ヒーターはオフです。"/>
   <translation tag="Nothing was saved." ja="何も保存されませんでした。"/>
+  <translation tag="Nothing was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /" ja="何も保存されませんでした。材料名は英字・数字・スペース・+ - _ . ( ) / で構成される名前に変更してください"/>
   <translation tag="Notification" ja="通知"/>
   <translation tag="Notification History" ja="通知履歴"/>
   <translation tag="Notifications" ja="通知"/>

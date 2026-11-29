@@ -800,14 +800,15 @@ std::string AmsBackendAce::set_slot_gcode(int slot_index, const SlotInfo& info) 
     temps.material = info.material;
     helix::ams::populate_temps_from_slot_info(temps, info);
     const int nozzle = helix::ams::resolved_temps(temps).nozzle_temp;
-    if (info.material.empty() || nozzle <= 0 || nozzle > 300) {
+    if (info.material.empty() || nozzle <= 0 || nozzle > 300 ||
+        !IMoonrakerAPI::is_safe_material_param(info.material)) {
         return {};
     }
     const uint32_t rgb =
         helix::ams::is_declarable_color(info.color_rgb) ? info.color_rgb & 0xFFFFFFu : 0u;
     return slot_command("ACE_SET_SLOT", slot_index) +
            fmt::format(" COLOR={},{},{} MATERIAL={} TEMP={}", (rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF,
-                       rgb & 0xFF, helix::text_io::quote_gcode_param(info.material), nozzle);
+                       rgb & 0xFF, IMoonrakerAPI::quoted_gcode_param_value(info.material), nozzle);
 }
 
 void AmsBackendAce::apply_edit_to_slot(int slot_index, const SlotInfo& info) {
@@ -845,6 +846,14 @@ AmsError AmsBackendAce::apply_user_edit(int slot_index, const SlotInfo& info) {
     // its inventory, so the edit goes there and the lane waits for the hub to
     // restate it. Other drivers hold no write: the lane record is the edit.
     if (hub_stores_edits) {
+        // ACE_SET_SLOT cannot go without its MATERIAL, so a material outside
+        // is_safe_material_param()'s set (letters, digits, space and
+        // + - _ . ( ) /) refuses the whole write and nothing is sent.
+        if (!info.material.empty() && !IMoonrakerAPI::is_safe_material_param(info.material)) {
+            spdlog::warn("[ACE] Skipping ACE_SET_SLOT - unsafe characters in material: {}",
+                         info.material);
+            return AmsErrorHelper::material_not_sendable(info.material, /*rest_saved=*/false);
+        }
         const std::string gcode = set_slot_gcode(slot_index, info);
         if (gcode.empty()) {
             return AmsError(AmsResult::WRONG_STATE,

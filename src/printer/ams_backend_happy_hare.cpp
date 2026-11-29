@@ -3066,16 +3066,8 @@ AmsError AmsBackendHappyHare::apply_user_edit(int slot_index, const SlotInfo& in
     emit_event(kEventSlotChanged, std::to_string(slot_index));
 
     if (!rejected_material.empty()) {
-        AmsError partial(AmsResult::COMMAND_FAILED,
-                         "Material '" + rejected_material +
-                             "' contains characters that cannot be "
-                             "sent as a G-code parameter",
-                         lv_tr("Couldn't save the material name"),
-                         lv_tr("Everything else was saved. Rename the material using letters, "
-                               "digits, spaces, and + - _ . ( ) /"));
         // Every other write above has already gone out, the spool id included.
-        partial.partially_applied = true;
-        return partial;
+        return AmsErrorHelper::material_not_sendable(rejected_material, /*rest_saved=*/true);
     }
 
     return AmsErrorHelper::success();
