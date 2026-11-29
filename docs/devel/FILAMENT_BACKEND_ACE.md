@@ -280,7 +280,8 @@ These are the native verbs from GoKlipper `extras_ace.go` (ValgACE mirrors them)
 
 `reset()` sends `ACE_RESET` only once the backend is started and not busy (`check_preconditions()`);
 `recover()` sends `ACE_RECOVER` once it is started, busy or not, since a stuck operation is what
-recovery is for.
+recovery is for. So an ACE wedged in `LOADING` or `PAUSED` refuses the sidebar Reset and Device
+Operations' Home as busy, while Recover still goes out.
 
 ### REST Endpoints (community fallback only)
 
