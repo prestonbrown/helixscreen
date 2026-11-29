@@ -1155,7 +1155,13 @@ cooling, calibration, display, appearance, touch input, sound). Per screen it ch
 reports the expected panel, that `ls` lists widgets, and that a PNG was written. `summary.tsv` in
 the output directory holds screen, verdict and reason. Exit 0 means every screen passed, 1 a screen
 failed (the first is named on stderr, the walk continues), 2 no ctl server answered or a bad
-argument, 64 a refused verb.
+argument, 3 a printer that is not idle, 4 a foreign modal, 64 a refused verb.
+
+A dismissed modal can carry a printer-side action, and `reset` dismisses modals, so the walk
+runs only on an idle printer. It reads `get print_state` before the walk and before every step and
+stops with exit 3 unless the value is `standby`, `complete`, `cancelled` or `error` (an unreadable
+value counts as not idle). Before each `reset` it checks that the frontmost layer is still the
+screen it put up; a modal it did not open stops the walk with exit 4 and is left in place.
 
 It is read-only in code, not by convention: every call goes through `lab_ctl`, which refuses any
 verb outside `LAB_ALLOWED_VERBS` before the client runs, and permits `click` only on the

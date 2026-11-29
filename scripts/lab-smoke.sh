@@ -16,9 +16,15 @@
 #   1  a screen failed (the first failure is named on stderr; the walk continues so the
 #      table covers every screen)
 #   2  no usable instance at the socket, or a bad argument: NOT a pass
+#   3  the printer is not idle (print_state): the walk stops at once, NOT a pass
+#   4  a modal the walk did not open is on screen: the walk stops and leaves it alone
 #   64 a ctl verb outside the allowlist was requested (see lab_ctl)
 #
-# Read-only by design. Every ctl call goes through lab_ctl, which refuses any verb that is not
+# Read-only by design. A dismissed modal can carry a printer-side action (an action prompt, a
+# runout or pause dialog), and `reset` dismisses modals, so the walk runs only on an idle
+# printer: `get print_state` must read standby, complete, cancelled or error before the walk and
+# before every step. It also never clears a modal it did not open: before each reset it checks
+# that the frontmost layer is still the screen it put up, and stops otherwise. Every ctl call goes through lab_ctl, which refuses any verb that is not
 # in LAB_ALLOWED_VERBS before the client runs. The walk never sends gcode, homes, heats,
 # moves, starts a print, or cancels one: `click` is allowed only on the open-handler targets in
 # LAB_ALLOWED_CLICKS, each of which opens an overlay and nothing else.
@@ -28,7 +34,7 @@
 # Run the script on the machine that owns the socket (over ssh for a device).
 
 LAB_ALLOWED_VERBS="ping status current pwd list_panels navigate go_back back ls \
-describe_screen text geom state overflow wait_idle screenshot resolve perf reset click"
+describe_screen get text geom state overflow wait_idle screenshot resolve perf reset click"
 
 # Each target opens an overlay (see scripts/screenshot-recipes.sh); none sends a command to
 # the printer. A row that is not an overlay opener never goes here.
@@ -141,11 +147,63 @@ lab_check_instance() {
   esac
 }
 
+LAB_IDLE_STATES="standby complete cancelled error"
+
+# lab_guard_idle: 0 when print_state (read with `get print_state`) is idle; else records the
+# abort and returns 3. An unreadable state counts as not idle.
+lab_guard_idle() {
+  local out state
+  out=$(lab_ctl get print_state 2>&1) || out=""
+  state=$(printf '%s' "$out" | sed -n 's/.*"value":"\([^"]*\)".*/\1/p')
+  if lab_in_list "$state" "$LAB_IDLE_STATES"; then
+    return 0
+  fi
+  lab_record walk FAIL "printer is not idle (print_state=${state:-unreadable}); walk aborted"
+  return 3
+}
+
+# lab_top_layer: the frontmost layer `ls` reports, empty when unreadable.
+lab_top_layer() {
+  lab_ctl ls 2>/dev/null | sed -n 's/.*"topmost_layer":"\([^"]*\)".*/\1/p'
+}
+
+# lab_guard_modal <base|overlay>: 0 when the frontmost layer is the one the walk put up: the app
+# layout for a base screen, the last stacked overlay's root for an overlay. Anything else is a
+# modal (or toast layer) the walk did not open; it is recorded and left alone (returns 4).
+# A layer still animating out gets up to three seconds to leave.
+lab_guard_modal() {
+  local kind="$1" top want
+  for _ in 1 2 3 4 5 6; do
+    top=$(lab_top_layer)
+    want=""
+    if [ "$kind" = overlay ]; then
+      want=$(lab_ctl current 2>/dev/null | sed -n 's/.*"overlays":\[\([^]]*\)\].*/\1/p' \
+        | sed 's/.*"\([^"]*\)"$/\1/')
+    fi
+    # An overlay step whose overlay never opened has the app layout frontmost.
+    if [ -n "$want" ]; then
+      [ "$top" = "s/$want" ] && return 0
+    else
+      case "$top" in s/app_layout*) return 0 ;; esac
+    fi
+    sleep 0.5
+  done
+  lab_record walk FAIL "a modal the walk did not open is on screen (frontmost layer '$top'); left in place"
+  return 4
+}
+
+# lab_begin_step: the guards every step opens with.
+lab_begin_step() {
+  lab_guard_idle || return $?
+  lab_guard_modal base
+}
+
 lab_step_panel() {
-  local panel="$1" reason
+  local panel="$1" reason rc
+  lab_begin_step || return $?
   if ! lab_ctl navigate "$panel" >/dev/null 2>&1; then
     lab_record "$panel" FAIL "navigate $panel was refused"
-    return
+    return 0
   fi
   if reason=$(lab_check_screen "$panel" "$panel" panel); then
     lab_record "$panel" PASS
@@ -157,14 +215,14 @@ lab_step_panel() {
 lab_step_overlay() {
   local panel="${1%%:*}" target="${1#*:}" name reason
   name="$panel-$target"
-  lab_ctl reset >/dev/null 2>&1 || true
+  lab_begin_step || return $?
   if ! lab_ctl navigate "$panel" >/dev/null 2>&1; then
     lab_record "$name" FAIL "navigate $panel was refused"
-    return
+    return 0
   fi
   if ! lab_ctl click "$target" >/dev/null 2>&1; then
     lab_record "$name" FAIL "click $target found no opener on $panel"
-    return
+    return 0
   fi
   if reason=$(lab_check_screen "$name" "$panel" overlay); then
     lab_record "$name" PASS
@@ -172,7 +230,10 @@ lab_step_overlay() {
     lab_record "$name" FAIL "$reason"
   fi
   # reset returns to Home with every overlay closed, so the next step starts from a clean
-  # base instead of waiting out a back animation.
+  # base instead of waiting out a back animation. It also dismisses modals, so it runs only
+  # while the overlay is still the frontmost layer.
+  lab_guard_idle || return $?
+  lab_guard_modal overlay || return $?
   lab_ctl reset >/dev/null 2>&1 || true
 }
 
@@ -216,10 +277,21 @@ lab_main() {
     return 2
   fi
 
-  local panel overlay
+  local panel overlay rc=0
+  lab_guard_idle || return 3
   lab_check_instance
-  for panel in $LAB_PANELS; do lab_step_panel "$panel"; done
-  for overlay in $LAB_OVERLAYS; do lab_step_overlay "$overlay"; done
+  for panel in $LAB_PANELS; do
+    lab_step_panel "$panel" || { rc=$?; break; }
+  done
+  if [ "$rc" -eq 0 ]; then
+    for overlay in $LAB_OVERLAYS; do
+      lab_step_overlay "$overlay" || { rc=$?; break; }
+    done
+  fi
+  if [ "$rc" -ne 0 ]; then
+    lab_log "walk aborted (exit $rc): $LAB_FIRST_FAIL"
+    return "$rc"
+  fi
   lab_ctl navigate home >/dev/null 2>&1 || true
 
   lab_log "$((LAB_FAILS)) failure(s); results in $LAB_OUT"

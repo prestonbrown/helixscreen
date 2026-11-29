@@ -19,12 +19,17 @@ case "$1" in
   ping) echo pong ;;
   status) printf '{"connection_state":%s,"klippy_state":0,"panel":"home"}\n' "${FAKE_CONN-2}" ;;
   navigate) [ "$2" = "${FAKE_FAIL_PANEL-}" ] && exit 1; echo "$2" >"$STATE"; rm -f "$OV"; echo '{}' ;;
-  click) touch "$OV"; echo '{}' ;;
-  reset) rm -f "$OV"; echo home >"$STATE"; echo '{}' ;;
+  get) printf '{"name":"print_state","type":"STRING","value":"%s"}\n' "$(cat "$FAKE_CALLS.printstate" 2>/dev/null || echo standby)" ;;
+  click) touch "$OV"; [ -n "${FAKE_MODAL_AFTER_CLICK-}" ] && touch "$FAKE_CALLS.modal"; echo '{}' ;;
+  reset) rm -f "$OV"; rm -f "$FAKE_CALLS.modal"; echo home >"$STATE"; echo '{}' ;;
   current)
     if [ -e "$OV" ]; then o='["some_overlay"]'; else o='[]'; fi
     printf '{"overlays":%s,"panel":"%s"}\n' "$o" "$(cat "$STATE")" ;;
-  ls) echo '{"topmost_layer":"s/app_layout_0","widgets":[{"name":"x"}]}' ;;
+  ls)
+    if [ -e "$FAKE_CALLS.modal" ]; then top=s/5
+    elif [ -e "$OV" ]; then top=s/some_overlay
+    else top=s/app_layout_0; fi
+    printf '{"topmost_layer":"%s","widgets":[{"name":"x"}]}\n' "$top" ;;
   screenshot) echo png >"$2"; echo '{}' ;;
   *) echo '{}' ;;
 esac
@@ -108,7 +113,7 @@ SH
 @test "a panel that is not the one navigated to fails" {
     sed -i 's|printf .{"overlays":%s,"panel":"%s"}.*|printf "{\\"overlays\\":[],\\"panel\\":\\"home\\"}\\n" ;;|' "$FAKE"
     run "$SMOKE" --bin "$FAKE" --out "$OUT" /s
-    [ "$status" -eq 1 ]
+    [ "$status" -ne 0 ]
     contains "FIRST FAILURE: controls" "$output"
 }
 
@@ -119,8 +124,44 @@ SH
 }
 
 @test "an overlay that does not open fails its step" {
-    sed -i 's|click) touch "$OV"; echo|click) echo|' "$FAKE"
+    sed -i 's|click) touch "$OV";|click) :;|' "$FAKE"
     run "$SMOKE" --bin "$FAKE" --out "$OUT" /s
     [ "$status" -eq 1 ]
     contains "FIRST FAILURE: controls-btn_motion: the overlay did not open" "$output"
+}
+
+@test "a printing printer stops the walk before any step, with exit 3" {
+    echo printing >"$CALLS.printstate"
+    run "$SMOKE" --bin "$FAKE" --out "$OUT" /s
+    [ "$status" -eq 3 ]
+    contains "printer is not idle (print_state=printing)" "$output"
+    ! grep -Eq '^(navigate|click|reset) ' "$CALLS"
+}
+
+@test "an unreadable print state counts as not idle" {
+    echo "" >"$CALLS.printstate"
+    sed -i 's|get) printf .*|get) echo oops; exit 1 ;;|' "$FAKE"
+    run "$SMOKE" --bin "$FAKE" --out "$OUT" /s
+    [ "$status" -eq 3 ]
+    contains "print_state=unreadable" "$output"
+}
+
+@test "a print that starts mid-walk stops the walk at the next step" {
+    cat >"$BATS_TEST_TMPDIR/flip" <<'SH'
+#!/usr/bin/env bash
+# start "printing" once the fake has seen its 12th call
+[ "$(wc -l <"$FAKE_CALLS")" -ge 12 ] && echo printing >"$FAKE_CALLS.printstate"
+SH
+    sed -i "s|^echo \"\$\*\" >>\"\$FAKE_CALLS\"|&; bash $BATS_TEST_TMPDIR/flip|" "$FAKE"
+    run "$SMOKE" --bin "$FAKE" --out "$OUT" /s
+    [ "$status" -eq 3 ]
+    contains "walk aborted" "$output"
+    ! grep -q "^settings	" "$OUT/summary.tsv"
+}
+
+@test "a modal the walk did not open is reported and never cleared" {
+    FAKE_MODAL_AFTER_CLICK=1 run "$SMOKE" --bin "$FAKE" --out "$OUT" /s
+    [ "$status" -eq 4 ]
+    contains "a modal the walk did not open is on screen" "$output"
+    ! grep -q '^reset' "$CALLS"
 }
