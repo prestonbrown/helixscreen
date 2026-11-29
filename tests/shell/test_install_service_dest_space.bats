@@ -141,6 +141,22 @@ sysv_self_update_unwritable() {
     lacks "Cannot write the service definition" "$output"
 }
 
+@test "install_service_sysv: after a refused probe the self-update leaves the bare PATH line alone" {
+    sysv_self_update_unwritable
+    printf '#!/bin/sh\nexport PATH="/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}"\n' > "$INIT_SCRIPT_DEST"
+    chmod 755 "$INIT_SCRIPT_DEST"
+    local before
+    before=$(md5sum "$INIT_SCRIPT_DEST" | awk '{print $1}')
+
+    check_service_dest_space
+    [ "$SERVICE_DEST_WRITE_FAILED" = 1 ]
+    run install_service_sysv
+
+    [ "$status" -eq 0 ]
+    [ "$before" = "$(md5sum "$INIT_SCRIPT_DEST" | awk '{print $1}')" ]
+    contains "INFO: Leaving $INIT_SCRIPT_DEST as it is" "$output"
+}
+
 @test "_self_update_needs_service_write: a fresh install always writes the service" {
     sysv_self_update_unwritable
     unset HELIX_SELF_UPDATE
