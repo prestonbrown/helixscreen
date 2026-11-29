@@ -659,7 +659,15 @@ AmsError AmsBackendAce::do_change_tool(int tool_number) {
 // Recovery Operations
 // ============================================================================
 
+bool AmsBackendAce::reset_available() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return !native_hub_;
+}
+
 AmsError AmsBackendAce::recover() {
+    if (!recover_available()) {
+        return AmsErrorHelper::not_supported("ACE_RECOVER on native GoKlipper");
+    }
     // Started is the whole gate: a stuck operation is what recovery is for,
     // so a busy system must still reach ACE_RECOVER.
     if (!running_) {
@@ -671,6 +679,9 @@ AmsError AmsBackendAce::recover() {
 }
 
 AmsError AmsBackendAce::reset() {
+    if (!reset_available()) {
+        return AmsErrorHelper::not_supported("ACE_RESET on native GoKlipper");
+    }
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (AmsError precondition = check_preconditions(); !precondition) {
@@ -933,9 +944,13 @@ void AmsBackendAce::set_discovery(const helix::PrinterDiscovery& discovery) {
     set_bypass_macros(resolve_with_stored_bypass_choices(detected));
     std::lock_guard<std::mutex> lock(mutex_);
     discovered_instances_.clear();
+    native_hub_ = false;
     for (const auto& name : discovery.ace_object_names()) {
         if (name.rfind(helix::ace::kInstanceObjectPrefix, 0) == 0) {
             discovered_instances_.push_back(name);
+        }
+        if (name == "filament_hub") {
+            native_hub_ = true;
         }
     }
 }
