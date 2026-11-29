@@ -41,8 +41,9 @@ constexpr uint32_t kHeapTrimMinIntervalMs = 30000;
 /// Free arena bytes at or above which the periodic check (MemoryMonitor's 30 s
 /// sample) has something to return. A trim releases the pages of free chunks
 /// and leaves the chunks, so the allocator's free byte count never drops after
-/// one: the periodic check trims again only once the free space stands this
-/// much above its lowest reading since the last trim.
+/// one: the periodic check trims again once the free space stands this much
+/// above its lowest reading since the last trim, or once the RSS has risen
+/// this much (see should_trim_heap_periodically).
 ///
 /// From the Nov 14-28 2026 memory snapshots (63,644 carrying
 /// malloc_fordblks_kb): a healthy boot's free arena is small, a per-boot median
@@ -87,6 +88,14 @@ std::optional<size_t> allocator_free_bytes();
 struct HeapTrimState {
     std::optional<uint32_t> last_trim_ms; ///< when the last periodic trim ran
     std::optional<size_t> lowest_free;    ///< lowest allocator free bytes since then
+    bool rss_rise_pending = false;        ///< an RSS rise no trim has answered yet
+};
+
+/// Why heap_read_due() answered: whether the allocator is worth reading now.
+enum class HeapReadReason {
+    kNotDue,   ///< the RSS has not risen and the backstop has not elapsed
+    kRssRose,  ///< the RSS rose by kHeapTrimFreeThresholdBytes above its low
+    kBackstop, ///< kHeapTrimReadBackstopMs elapsed (or nothing has been read yet)
 };
 
 /**
@@ -94,20 +103,26 @@ struct HeapTrimState {
  *
  * @param free_bytes allocator_free_bytes(); nothing to trim when unreadable.
  * @param now_ms Any millisecond counter that wraps at 2^32 (heap_trim_due).
+ * @param reason What heap_read_due() answered for this read.
  *
  * Nothing to trim while unreadable or below kHeapTrimFreeThresholdBytes. A
- * reading below the threshold also forgets the last trim: free space that
- * fell that low was allocated again, and is a new rise when it comes back.
- * Otherwise the lowest reading since the last trim is kept, and a trim is
- * due once the free space stands kHeapTrimFreeThresholdBytes above that low
- * (so free space that drops and returns to its old level is stranded again,
- * its pages having been faulted back in on the way down) and
- * kHeapTrimMinIntervalMs has passed. A sample blocked by the floor is not
- * consumed: it fires on the first sample after the floor if the free space
- * still qualifies. Records the trim in @p state when it answers true.
+ * reading below the threshold also forgets the last trim and any pending RSS
+ * rise: free space that fell that low was allocated again, and is a new rise
+ * when it comes back. Otherwise a trim is due, once kHeapTrimMinIntervalMs
+ * has passed, when either:
+ * - the read came from an RSS rise (@p reason kRssRose). A spike that reuses
+ *   chunks an earlier trim released faults their pages back in between two
+ *   samples, so the RSS climbs while the free count reads as it did at that
+ *   trim; or
+ * - the free space stands kHeapTrimFreeThresholdBytes above its lowest reading
+ *   since the last trim (free space that drops and returns to its old level
+ *   is stranded again, its pages faulted back in on the way down).
+ * A sample blocked by the floor is not consumed: the low, and an RSS rise,
+ * carry to the first sample after the floor. Records the trim in @p state
+ * when it answers true.
  */
 bool should_trim_heap_periodically(HeapTrimState& state, std::optional<size_t> free_bytes,
-                                   uint32_t now_ms);
+                                   uint32_t now_ms, HeapReadReason reason);
 
 /**
  * @brief What the periodic heap check keeps to decide when reading the
@@ -128,9 +143,10 @@ struct HeapReadGate {
  * reading since the last read. So the allocator is read then, or once
  * kHeapTrimReadBackstopMs has passed without such a rise (memory released
  * elsewhere can hide stranded heap behind a flat RSS). Records the read in
- * @p gate when it answers true.
+ * @p gate unless it answers kNotDue. A rise wins over the backstop when both
+ * hold, since a rise is what should_trim_heap_periodically() acts on.
  */
-bool heap_read_due(HeapReadGate& gate, size_t rss_kb, uint32_t now_ms);
+HeapReadReason heap_read_due(HeapReadGate& gate, size_t rss_kb, uint32_t now_ms);
 
 /**
  * @brief Return the allocator's free pages to the OS (glibc malloc_trim(0)).

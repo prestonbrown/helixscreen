@@ -381,17 +381,21 @@ std::optional<size_t> allocator_free_bytes() {
 }
 
 bool should_trim_heap_periodically(HeapTrimState& state, std::optional<size_t> free_bytes,
-                                   uint32_t now_ms) {
+                                   uint32_t now_ms, HeapReadReason reason) {
     if (!free_bytes)
         return false;
     if (*free_bytes < kHeapTrimFreeThresholdBytes) {
         state.lowest_free.reset();
+        state.rss_rise_pending = false;
         return false;
     }
+    if (reason == HeapReadReason::kRssRose)
+        state.rss_rise_pending = true;
     // With no low recorded, reaching the threshold is itself the rise.
     const size_t rise = state.lowest_free ? *free_bytes - std::min(*state.lowest_free, *free_bytes)
                                           : kHeapTrimFreeThresholdBytes;
-    if (rise < kHeapTrimFreeThresholdBytes || !heap_trim_due(now_ms, state.last_trim_ms)) {
+    const bool stranded = state.rss_rise_pending || rise >= kHeapTrimFreeThresholdBytes;
+    if (!stranded || !heap_trim_due(now_ms, state.last_trim_ms)) {
         // Refused, not consumed: the low keeps following the free space down.
         if (state.lowest_free)
             state.lowest_free = std::min(*state.lowest_free, *free_bytes);
@@ -399,21 +403,23 @@ bool should_trim_heap_periodically(HeapTrimState& state, std::optional<size_t> f
     }
     state.last_trim_ms = now_ms;
     state.lowest_free = *free_bytes;
+    state.rss_rise_pending = false;
     return true;
 }
 
-bool heap_read_due(HeapReadGate& gate, size_t rss_kb, uint32_t now_ms) {
+HeapReadReason heap_read_due(HeapReadGate& gate, size_t rss_kb, uint32_t now_ms) {
     if (!gate.lowest_rss_kb || rss_kb < *gate.lowest_rss_kb)
         gate.lowest_rss_kb = rss_kb;
     const size_t risen = rss_kb - *gate.lowest_rss_kb;
     const bool backstop =
         !gate.last_read_ms ||
         static_cast<uint32_t>(now_ms - *gate.last_read_ms) >= kHeapTrimReadBackstopMs;
-    if (risen < kHeapTrimFreeThresholdBytes / 1024 && !backstop)
-        return false;
+    const bool rose = risen >= kHeapTrimFreeThresholdBytes / 1024;
+    if (!rose && !backstop)
+        return HeapReadReason::kNotDue;
     gate.last_read_ms = now_ms;
     gate.lowest_rss_kb = rss_kb;
-    return true;
+    return rose ? HeapReadReason::kRssRose : HeapReadReason::kBackstop;
 }
 
 bool release_free_heap(const char* reason) {

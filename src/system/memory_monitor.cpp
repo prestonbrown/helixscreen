@@ -247,10 +247,11 @@ void MemoryMonitor::trim_stranded_heap(size_t rss_kb) {
     // The allocator read walks every free chunk under its lock, and LVGL
     // allocates through it, so the RSS (already read this tick) says when the
     // walk can find anything.
-    if (!heap_read_due(heap_read_gate_, rss_kb, now_ms))
+    const HeapReadReason reason = heap_read_due(heap_read_gate_, rss_kb, now_ms);
+    if (reason == HeapReadReason::kNotDue)
         return;
     const auto free_bytes = allocator_free_bytes();
-    if (!should_trim_heap_periodically(heap_trim_, free_bytes, now_ms))
+    if (!should_trim_heap_periodically(heap_trim_, free_bytes, now_ms, reason))
         return;
     spdlog::debug("[MemoryMonitor] Periodic heap trim: free arena at {} kB",
                   free_bytes.value() / 1024);
