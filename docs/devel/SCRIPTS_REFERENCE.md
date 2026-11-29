@@ -40,6 +40,7 @@ elsewhere. Scripts whose index line already says everything are not repeated her
 
 ## Performance Measurement
 
+- `linux_perf_check.py`: Main-thread instructions over a 30 s window of a scripted headless `--test` scenario (`print-status`, `print-status-anim`, `home-idle`; AD5M preset, 800x480, `--sim-speed 3`), and text+data of ELF binaries (`--size TARGET=PATH`, read from the section headers so a MIPS or ARM binary works on any host) or bytes of a file (`--file-size`), against `tests/perf/linux_baseline.json` (#2217). `--counter perf` counts `instructions:u` per thread through `perf_event_open`; `callgrind` instruments only the window under valgrind; `auto` takes perf when a counter opens. Each run records frames drawn and process CPU, so a callgrind run that fell behind shows. `--out` JSON, `--markdown` a job summary. Exit 0 in budget or in `warn` mode, 1 over in `enforce` mode, 2 when a scenario cannot be measured. Run by `nightly.yml`'s `perf-size` job and, for sizes, `release.yml`'s platform builds. Tests: `tests/python/test_linux_perf_check.py`
 - `screensaver-perf/`: Screensaver cost on real boards: CPU per thread, presented frames from DRM ioctls, and the load gate (cyclictest or `wakeup_probe` under load). Device settings come from `HELIX_PERF_*` variables; `screensaver-perf/README.md` has the flows
 
 ## Asset Generation (`make regen-*`)
