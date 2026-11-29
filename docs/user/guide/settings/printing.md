@@ -2,8 +2,8 @@
 
 **Settings > Printing** holds the settings that change how your printer moves, heats and handles filament, and the buttons and macros HelixScreen runs for you. The page has three sections:
 
-- **MACHINE**: Machine Limits, Motion, Retraction Settings and Enclosure
-- **FILAMENT**: Multi-Filament System Management, Spoolman, Material Temperatures, Z Offset by Material, Allow cold load/unload, Cool nozzle after filament ops, Edit filament on insert, Material presets heat the bed and chamber, Number slots from 0 and Confirm tool changes
+- **MACHINE**: Machine Limits, Motion, Toolhead, Retraction Settings and Enclosure
+- **FILAMENT**: Multi-Filament System Management, Spoolman, Material Temperatures, Print Cost, Z Offset by Material, Allow cold load/unload, Cool nozzle after filament ops, Edit filament on insert, Material presets heat the bed and chamber, Number slots from 0 and Confirm tool changes
 - **EXTRAS**: Timelapse, Power-loss recovery, Resume reloads the saved bed mesh, Apply start options to prints from other apps, and Macro Buttons
 
 Rows for things your printer doesn't have are hidden, so your list may be shorter than the one pictured.
@@ -43,6 +43,48 @@ Under the sliders, a **Config-defined (read-only)** section shows your **Max Z V
 ## Motion
 
 Jog layout, which way the Z buttons move, jog speeds, how far each jog pad button moves, the Z clearance a move across the plate keeps (Bed tab, Move tab positions and the home Toolhead widget), and whether Save Z-Offset buttons appear. See [Motion](../motion.md#motion-settings) for what each one does, and the [Z Offset guide](../z-offset.md#the-save-z-offset-buttons-setting) for what the save setting changes.
+
+---
+
+## Toolhead
+
+Tell HelixScreen which nozzle is fitted to each toolhead. It uses the answer to check print files against your printer (see [Does the file fit this printer?](../printing.md#does-the-file-fit-this-printer)) and to size pressure advance tuning. The row's description shows the current size, for example **0.4 mm nozzle**. On a printer with several toolheads it lists each one's size.
+
+Tap **Toolhead** to open a page with one card per toolhead. A printer with one nozzle shows one card named **Nozzle**. Where several filament slots feed one nozzle (a hub or an AMS), you still get one card, because the card is for the nozzle and not for each slot. Each card has two rows:
+
+- **Nozzle size**: the diameter of the nozzle. The list runs from 0.2 mm to 1.2 mm.
+- **Flow type**: **Standard** or **High Flow**.
+
+**Changing the size**
+
+1. Open **Settings > Printing > Toolhead**.
+2. Tap the **Nozzle size** row on the head you changed and pick the new size.
+3. Read the question that appears and tap **Change**. Tap **Cancel** to keep the old size.
+
+What happens next depends on the printer:
+
+- **Most printers** keep the size in the printer's config file. HelixScreen backs the file up, writes the new value and restarts Klipper, so the printer is unavailable for a short time. Do this when the printer is idle.
+- **Creality K2 family** printers apply the size at once. Klipper's own limit on how much it extrudes follows at its next restart.
+- **Snapmaker U1** stores the size in the printer. Choosing 0.2 mm asks first, because the printer clears the filament details of a head whose loaded filament cannot go through a 0.2 mm nozzle (PA, PC, TPU, and carbon- or glass-filled types).
+
+A size can't be changed while a print is running or paused. HelixScreen tells you so and puts the old size back.
+
+**Setting the flow type**
+
+Most printers do not know whether a nozzle is Standard or High Flow, so the flow type is your statement about the nozzle. A head you have not set shows **Not set** until you pick one. Picking applies at once, with no restart, and HelixScreen remembers it for this printer. A file sliced for High Flow then warns on a Standard head, and the reverse. Until you pick a type, no flow warning appears. On a Snapmaker U1 the printer stores the flow type itself, and High Flow is offered only with a 0.4 mm nozzle.
+
+**When a row can't be changed**
+
+A size shown in gray with a short reason underneath is read-only on this printer:
+
+- **The printer's firmware sets this nozzle size**: the firmware owns it, so HelixScreen shows it but does not change it.
+- **The printer config has no section for this toolhead**: there is nowhere to write the size.
+- **Checking what this printer supports...**: HelixScreen is still asking the printer. Reopen the page in a moment.
+- **The printer reports this flow type**: the printer already says whether the nozzle is High Flow, so that row is not yours to override.
+
+On a printer with a filament system, the same page opens from the system's **Settings** page, from the **Toolhead settings** row.
+
+*Screenshot wanted: the Toolhead page with two toolhead cards.*
 
 ---
 
@@ -202,6 +244,33 @@ Restart HelixScreen after editing so every screen picks up the change. A file th
 Which material each preset button uses is kept in `settings.json` under `preset_materials`, a list of four entries such as `{"type": "PETG"}`. Stop HelixScreen before editing `settings.json`, because it rewrites the whole file whenever it saves a setting.
 
 If you upgraded from 1.0, your Material Temperatures changes were moved into `user_filaments.json` the first time 1.1 started. If `user_filaments.json` isn't valid JSON at that moment, they stay in `settings.json` and the move is tried again at the next start.
+
+---
+
+## Print Cost
+
+HelixScreen can show what a print costs: filament, and electricity if you give it your numbers. Open **Settings > Printing > Print Cost** (described as "Filament prices and electricity") to set them up. Nothing is shown until HelixScreen can work out a price.
+
+**Where the filament price comes from**
+
+- A spool's own price in Spoolman is used when it has one. HelixScreen divides it by the spool's starting weight and multiplies by the grams the print uses.
+- Every other spool is priced by its material, from the **FILAMENT PRICE PER KG** list: **PLA**, **PETG**, **ABS**, **ASA**, **TPU**, **PA** and **PC**, plus **Any other material**. A price you have not set reads **Not set**.
+
+**Setting it up**
+
+1. Pick the **Currency**. Set it to the same currency Spoolman uses if you use both, so the figures agree.
+2. Tap a material under **FILAMENT PRICE PER KG** and enter the price for a kilogram.
+3. To include electricity, set both **Printer power** (the average draw while printing, in watts) and **Price per kWh**. Electricity is added only when both are set.
+
+**Where you see the cost**
+
+- **File details**: the price of the file appears beside its weight (a cash icon), based on the spools the tools are mapped to. It updates when you change the mapping.
+- **Print Status**: the cost so far, which grows with the filament the printer reports using.
+- **Completion dialog**: the final cost. It can appear a moment after the dialog opens.
+
+If another tool has already stored a cost for the file, HelixScreen shows that figure instead of working out its own.
+
+*Screenshot wanted: the Print Cost page, and the file details with a cost.*
 
 ---
 

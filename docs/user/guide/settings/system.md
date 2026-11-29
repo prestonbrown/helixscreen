@@ -1,6 +1,6 @@
 # Settings: System
 
-**Settings > System** looks after HelixScreen itself: the screen lock, the printer's storage, anonymous usage data, how much it logs, and restarting or resetting it. Network and printer connections are in [Connection](connection.md), and touch settings are in [Touch & Input](touch-input.md).
+**Settings > System** looks after HelixScreen itself: the screen lock, the printer's storage, software and firmware updates, anonymous usage data, how much it logs, and restarting or resetting it. Network and printer connections are in [Connection](connection.md), and touch settings are in [Touch & Input](touch-input.md).
 
 ![System settings, top of the page](../../../images/user/settings-system.png)
 
@@ -53,6 +53,33 @@ The top of the page shows how much space is free, with a bar for how full the st
 **With the [HelixPrint plugin](../helixprint-plugin.md)** the printer measures its own storage, so every line is shown, and Automatic cleanup is available. **Without it**, HelixScreen measures by listing the printer's folders, which takes longer on a printer with many files. 3MF conversions and Power-loss recovery are not shown then, conversions count under Your files, only Timelapse videos can be cleaned, and only when the timelapse folder is a folder of its own rather than your files or config folder (HelixScreen cannot tell on its own which print copy or index a power-loss resume still needs, and the printer does not let it delete logs). If the plugin is installed but refuses to clean up because a folder is set up unsafely, nothing can be cleaned from this page until that is fixed, and Automatic cleanup is not shown. Without the plugin, Automatic cleanup shows "Requires the HelixPrint plugin" with an **Install** button. This works the same whether HelixScreen runs on the printer's own screen or on a tablet or another computer.
 
 HelixScreen also checks for space before it uploads a file to the printer, a print copy or a file from a USB stick: if the upload would leave less than 100 MB free, it does not start and says so.
+
+---
+
+## Firmware Update
+
+Updates the software that runs on your printer, and on some printers the printer's own firmware, without a web interface. Tap **Firmware Update** to open it. The row's description reads **Update printer software and firmware**, or shows a version, for example **1.2.0 available**, when HelixScreen has found newer firmware for your printer. This is separate from [Updates](updates.md), which updates HelixScreen itself.
+
+The row is hidden on a printer that has nothing HelixScreen can update this way.
+
+**Printer software**
+
+This card lists what Moonraker's update manager looks after, such as Klipper, Moonraker, web interfaces and the operating system's packages. Each line shows a name and its state: **Up to date** (with the version in brackets when it is known), the new version followed by **available** (for example **v0.12.1 available**), or **N packages to update** for the system. A line that shows **Needs repair from a web interface** is broken in a way only Mainsail or Fluidd can fix.
+
+1. Tap **Refresh** at the top of the page to check again.
+2. Tap **Update** on a line that has one waiting.
+3. Read the confirmation, which says what will happen: for example that Klipper or Moonraker may restart, that the operating system packages are upgraded, or that the printer may need a reboot afterward. Tap **Update** to go ahead.
+4. A progress page shows the update, with a bar where the printer reports one. Do not turn the printer off until it finishes. When it does, tap **Done**.
+
+Only one update runs at a time, and nothing starts while a print is running or paused. HelixScreen tells you so with a short message. If the connection to the printer drops mid-update, the page says **Lost contact with the printer** and keeps checking. If the update ends but the printer still offers it, the page reports **The update's result is unknown**, so check from your web interface.
+
+**Printer firmware**
+
+On some printers a card named **PRINTER FIRMWARE** appears. Where HelixScreen can install firmware, it lists firmware files it finds in the top folder of a USB stick, each with its size, and an **Install** button. If it finds none, it says to insert a USB stick with the firmware file in its top folder. The confirmation for an install lists the risks in plain words, for example that losing power while it flashes can leave the printer unable to start, that the printer stops and restarts, and, where it applies, that the update removes HelixScreen so you must reinstall it afterward.
+
+Many printers cannot be updated from this page yet. There the card gives the reason instead, for example that installing the maker's firmware from this screen is not available yet, that the firmware is managed by its own tools, or that it can only be updated from its own screen app. A printer whose firmware offers updates by itself, such as the Centauri Carbon, says so and needs nothing from you here.
+
+*Screenshot wanted: the Firmware Update page with software entries, and the progress page.*
 
 ---
 
