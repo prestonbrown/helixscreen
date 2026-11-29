@@ -157,7 +157,6 @@ translations:
   2. Place paper between nozzle and bed: ''
   2. Results show how much to turn each screw: ''
   2. Take the PEI sheet off the bed when asked: ''
-  2.4 GHz only: ''
   20 minutes: ''
   24 Hour: ''
   24-hour: ''
@@ -3761,6 +3760,7 @@ translations:
   'Power was lost during the print; the printer stopped and saved its progress': ''
   Power was lost less than a minute ago.: ''
   Power-loss recovery: ''
+  Not set (limited): ''
   Not set up for this printer model yet.: ""
   Power-loss recovery not available: ''
   Pre-heat the extruder first: ''

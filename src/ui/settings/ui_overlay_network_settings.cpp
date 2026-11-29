@@ -20,6 +20,7 @@
 #include "core/timer_guard.h"
 #include "ethernet_manager.h"
 #include "network_tester.h"
+#include "panel_widget_size.h"
 #include "settings_root_status.h"
 #include "sort_small.h"
 #include "system/subject_registry.h"
@@ -546,9 +547,10 @@ void NetworkSettingsOverlay::show_country_choice(int index, bool hint_5ghz) {
     }
     // The closed dropdown shows the code alone, which fits the narrowest
     // card; the open list carries the names. Unset on a 5 GHz radio, it says
-    // what that costs.
+    // what that costs, where the card is wide enough to hold the longer text.
     if (index == 0) {
-        country_button_text_ = hint_5ghz ? lv_tr("2.4 GHz only") : lv_tr("Not set");
+        const bool roomy = helix::widget_size::current_breakpoint() >= helix::UiBreakpoint::Medium;
+        country_button_text_ = (hint_5ghz && roomy) ? lv_tr("Not set (limited)") : lv_tr("Not set");
     } else {
         country_button_text_ = helix::wifi::country::code_at_dropdown_index(index);
     }

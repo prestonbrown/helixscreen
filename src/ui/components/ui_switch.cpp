@@ -273,6 +273,7 @@ static void ui_switch_xml_apply(lv_xml_parser_state_t* state, const char** attrs
     int32_t explicit_width = -1;
     int32_t explicit_height = -1;
     int32_t explicit_knob_pad = -1;
+    bool flush_vertical = false;
 
     for (int i = 0; attrs[i]; i += 2) {
         const char* name = attrs[i];
@@ -286,6 +287,8 @@ static void ui_switch_xml_apply(lv_xml_parser_state_t* state, const char** attrs
             explicit_height = atoi(value);
         } else if (strcmp(name, "knob_pad") == 0) {
             explicit_knob_pad = atoi(value);
+        } else if (strcmp(name, "flush_vertical") == 0) {
+            flush_vertical = strcmp(value, "true") == 0 || strcmp(value, "1") == 0;
         }
     }
 
@@ -333,6 +336,12 @@ static void ui_switch_xml_apply(lv_xml_parser_state_t* state, const char** attrs
     if (explicit_height > 0) {
         lv_obj_set_height(obj, explicit_height);
         spdlog::trace("[Switch] Explicit height override: {}px", explicit_height);
+    }
+    // flush_vertical: the knob overflow lands in the parent's padding, so the row
+    // is as tall as the track. The ext click area set by the preset stays.
+    if (flush_vertical) {
+        lv_obj_set_style_margin_top(obj, 0, LV_PART_MAIN);
+        lv_obj_set_style_margin_bottom(obj, 0, LV_PART_MAIN);
     }
     if (explicit_knob_pad >= 0) {
         lv_obj_set_style_pad_all(obj, explicit_knob_pad, LV_PART_KNOB);

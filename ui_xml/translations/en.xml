@@ -138,7 +138,6 @@
   <translation tag="2. Place paper between nozzle and bed" en="2. Place paper between nozzle and bed"/>
   <translation tag="2. Results show how much to turn each screw" en="2. Results show how much to turn each screw"/>
   <translation tag="2. Take the PEI sheet off the bed when asked" en="2. Take the PEI sheet off the bed when asked"/>
-  <translation tag="2.4 GHz only" en="2.4 GHz only"/>
   <translation tag="20 minutes" en="20 minutes"/>
   <translation tag="24 Hour" en="24 Hour"/>
   <translation tag="24-hour" en="24-hour"/>
@@ -3301,6 +3300,7 @@
   <translation tag="Not run" en="Not run"/>
   <translation tag="Not saved: {}. Try again." en="Not saved: {}. Try again."/>
   <translation tag="Not set" en="Not set"/>
+  <translation tag="Not set (limited)" en="Not set (limited)"/>
   <translation tag="Not set up for this printer model yet." en="Not set up for this printer model yet."/>
   <translation tag="Not turned" en="Not turned"/>
   <translation tag="Not undone: the lane changed since that save." en="Not undone: the lane changed since that save."/>

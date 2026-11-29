@@ -419,3 +419,33 @@ TEST_CASE("A switch outside a flex or grid layout keeps its track as its target"
 
     lv_obj_delete(screen);
 }
+
+TEST_CASE("flush_vertical drops the vertical margins and keeps the touch area",
+          "[ui_switch][size]") {
+    SwitchTest fixture;
+    ui_switch_register();
+
+    lv_obj_t* screen = lv_obj_create(nullptr);
+    lv_obj_set_size(screen, 800, 480);
+    lv_obj_set_flex_flow(screen, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(screen, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+
+    const char* plain_attrs[] = {"size", "small", nullptr};
+    auto* plain = static_cast<lv_obj_t*>(lv_xml_create(screen, "ui_switch", plain_attrs));
+    const char* flush_attrs[] = {"size", "small", "flush_vertical", "true", nullptr};
+    auto* flush = static_cast<lv_obj_t*>(lv_xml_create(screen, "ui_switch", flush_attrs));
+    REQUIRE(plain != nullptr);
+    REQUIRE(flush != nullptr);
+
+    CHECK(lv_obj_get_style_margin_top(plain, LV_PART_MAIN) == SIZE_SMALL.vert_margin);
+    CHECK(lv_obj_get_style_margin_top(flush, LV_PART_MAIN) == 0);
+    CHECK(lv_obj_get_style_margin_bottom(flush, LV_PART_MAIN) == 0);
+    CHECK(lv_obj_get_style_margin_left(flush, LV_PART_MAIN) == SIZE_SMALL.horiz_margin);
+    lv_obj_update_layout(screen);
+    lv_area_t a;
+    lv_obj_get_coords(flush, &a);
+    const lv_point_t above{(a.x1 + a.x2) / 2, a.y1 - SIZE_SMALL.vert_margin + 1};
+    CHECK(lv_indev_search_obj(screen, const_cast<lv_point_t*>(&above)) == flush);
+
+    lv_obj_delete(screen);
+}

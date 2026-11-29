@@ -155,7 +155,6 @@ translations:
   2. Place paper between nozzle and bed: 2. Coloque papel entre o bico e a mesa
   2. Results show how much to turn each screw: 2. Os resultados mostram quanto girar cada parafuso
   2. Take the PEI sheet off the bed when asked: 2. Retire a folha PEI da mesa quando solicitado
-  2.4 GHz only: Só 2,4 GHz
   20 minutes: 20 minutos
   24 Hour: 24 horas
   24-hour: 24 horas
@@ -3785,6 +3784,7 @@ translations:
   'Power was lost during the print; the printer stopped and saved its progress': 'A energia caiu durante a impressão; a impressora parou e salvou o progresso'
   Power was lost less than a minute ago.: A energia caiu há menos de um minuto.
   Power-loss recovery: Recuperação após queda de energia
+  Not set (limited): Não definido (lim.)
   Not set up for this printer model yet.: "Ainda não configurado para este modelo de impressora."
   Power-loss recovery not available: 'Recuperação de queda de energia indisponível'
   Pre-heat the extruder first: Pré-aqueça o extrusor primeiro

@@ -138,7 +138,6 @@
   <translation tag="2. Place paper between nozzle and bed" es="2. Coloque papel entre la boquilla y la cama"/>
   <translation tag="2. Results show how much to turn each screw" es="2. Los resultados muestran cuánto girar cada tornillo"/>
   <translation tag="2. Take the PEI sheet off the bed when asked" es="2. Retira la lámina PEI de la cama cuando se te pida"/>
-  <translation tag="2.4 GHz only" es="Solo 2,4 GHz"/>
   <translation tag="20 minutes" es="20 minutos"/>
   <translation tag="24 Hour" es="24 horas"/>
   <translation tag="24-hour" es="24 horas"/>
@@ -3301,6 +3300,7 @@
   <translation tag="Not run" es="No ejecutado"/>
   <translation tag="Not saved: {}. Try again." es="No guardado: {}. Inténtalo de nuevo."/>
   <translation tag="Not set" es="Sin definir"/>
+  <translation tag="Not set (limited)" es="Sin definir (lim.)"/>
   <translation tag="Not set up for this printer model yet." es="Aún no está configurado para este modelo de impresora."/>
   <translation tag="Not turned" es="Sin girar"/>
   <translation tag="Not undone: the lane changed since that save." es="No deshecho: el carril cambió desde ese guardado."/>

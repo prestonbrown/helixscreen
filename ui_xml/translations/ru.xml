@@ -174,7 +174,6 @@
   <translation tag="2. Place paper between nozzle and bed" ru="2. Положите бумагу между соплом и столом"/>
   <translation tag="2. Results show how much to turn each screw" ru="2. Результаты покажут, насколько повернуть каждый винт"/>
   <translation tag="2. Take the PEI sheet off the bed when asked" ru="2. Снимите лист PEI со стола, когда появится запрос"/>
-  <translation tag="2.4 GHz only" ru="Только 2,4 ГГц"/>
   <translation tag="20 minutes" ru="20 минут"/>
   <translation tag="24 Hour" ru="24 часа"/>
   <translation tag="24-hour" ru="24-часовой"/>
@@ -3349,6 +3348,7 @@
   <translation tag="Not run" ru="Не выполнено"/>
   <translation tag="Not saved: {}. Try again." ru="Не сохранено: {}. Попробуйте ещё раз."/>
   <translation tag="Not set" ru="Не задана"/>
+  <translation tag="Not set (limited)" ru="Не задана (огран.)"/>
   <translation tag="Not set up for this printer model yet." ru="Для этой модели принтера пока не настроено."/>
   <translation tag="Not turned" ru="Не повёрнут"/>
   <translation tag="Not undone: the lane changed since that save." ru="Не отменено: канал изменился после сохранения."/>
