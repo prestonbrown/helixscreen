@@ -71,6 +71,19 @@ std::string text_for_field(float mm3_s) {
 }
 
 namespace {
+/// U+00A0 in UTF-8: the text fonts carry Latin-1, and a label breaks nowhere in it.
+constexpr const char* kNoBreakSpace = "\xC2\xA0";
+} // namespace
+
+std::string flow_label(float mm3_s) {
+    return text_for_field(mm3_s) + kNoBreakSpace + "mm³/s";
+}
+
+std::string speed_label(float mm_s) {
+    return fmt::format("{:.0f}", mm_s) + kNoBreakSpace + "mm/s";
+}
+
+namespace {
 
 /// The first shipped type of @p group: the table lists each family's base
 /// material first (PLA, PETG, ABS, PA, ...).

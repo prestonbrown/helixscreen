@@ -229,7 +229,18 @@ void MaterialTempsOverlay::show_edit_view(const std::string& material_name) {
     char nozzle_range[24];
     helix::ui::temperature::format_temperature_range(default_nozzle_min, default_nozzle_max,
                                                      nozzle_range, sizeof(nozzle_range));
-    if (has_chamber) {
+    const float default_flow = default_max_flow(material_name);
+    const std::string flow = helix::max_flow::flow_label(default_flow);
+    if (has_chamber && default_flow > 0.0f) {
+        snprintf(edit_defaults_buf_, sizeof(edit_defaults_buf_),
+                 lv_tr("Default: %s nozzle, %s bed, %s chamber, %s flow"), nozzle_range,
+                 helix::units::format_display_temp(default_bed).c_str(),
+                 helix::units::format_display_temp(default_chamber).c_str(), flow.c_str());
+    } else if (default_flow > 0.0f) {
+        snprintf(edit_defaults_buf_, sizeof(edit_defaults_buf_),
+                 lv_tr("Default: %s nozzle, %s bed, %s flow"), nozzle_range,
+                 helix::units::format_display_temp(default_bed).c_str(), flow.c_str());
+    } else if (has_chamber) {
         snprintf(edit_defaults_buf_, sizeof(edit_defaults_buf_),
                  lv_tr("Default: %s nozzle, %s bed, %s chamber"), nozzle_range,
                  helix::units::format_display_temp(default_bed).c_str(),

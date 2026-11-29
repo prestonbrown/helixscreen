@@ -75,6 +75,13 @@ inline constexpr float kMaxSettableMm3S = 100.0f;
 /// A limit as a field shows it: "12", "3.2"; "" for 0. Pure.
 [[nodiscard]] std::string text_for_field(float mm3_s);
 
+/// "3.2 mm³/s": a flow with its unit, joined by a no-break space so a label
+/// that wraps at spaces never parts them. Pure.
+[[nodiscard]] std::string flow_label(float mm3_s);
+
+/// "40 mm/s", joined the same way. Pure.
+[[nodiscard]] std::string speed_label(float mm_s);
+
 /// The sources for @p material as the running app knows them. @p catalog_id is
 /// the picked catalog product ("" for none); a product of another material is
 /// ignored.

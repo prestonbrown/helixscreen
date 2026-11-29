@@ -20,6 +20,8 @@ constexpr float kVerySlowSegMm = 0.2f;
 constexpr float kSeamGapRatio = 0.1f;
 constexpr float kSeamExtraWipeRatio = 1.1f;
 constexpr float kDwellSeconds = 0.040f; ///< G4 P40, twice per perimeter
+/// The slowest fast velocity that leaves whole-mm/s room for slow < medium < fast.
+constexpr float kMinFastMmS = 3.0f;
 
 /// Path length at each speed the generator uses.
 struct Lengths {
@@ -113,10 +115,10 @@ TowerPlan plan_tower(const PaTestConfig& cfg, float nozzle_mm, float limit_mm3_s
     if (limit_mm3_s > 0.0f && nozzle_mm > 0.0f) {
         // Whole mm/s, rounded down so the flow stays within the limit.
         float fast = max_flow::whole_speed_for_flow(limit_mm3_s, cfg.layer_height_mm, nozzle_mm);
-        if (max_velocity_mm_s > 0.0f) {
-            fast = std::min(fast, std::floor(max_velocity_mm_s));
-        }
-        if (fast > 0.0f && fast != cfg.fast_velocity_mm_s) {
+        // An unreported max_velocity is no licence to go faster than the config.
+        fast = std::min(fast, max_velocity_mm_s > 0.0f ? std::floor(max_velocity_mm_s)
+                                                       : cfg.fast_velocity_mm_s);
+        if (fast >= kMinFastMmS && fast != cfg.fast_velocity_mm_s) {
             PaTestConfig& c = plan.config;
             c.fast_velocity_mm_s = fast;
             if (fast <= cfg.medium_velocity_mm_s && cfg.fast_velocity_mm_s > 0.0f) {

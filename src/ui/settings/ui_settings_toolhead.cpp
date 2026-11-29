@@ -247,7 +247,7 @@ void ToolheadSettingsOverlay::populate() {
         const std::string flow_note = h.flow_note.empty() ? "" : lv_tr(h.flow_note.c_str());
         const float cap_mm3_s = max_flow::hotend_cap(h.extruder_index);
         const std::string max_flow_value =
-            cap_mm3_s > 0.0f ? max_flow::text_for_field(cap_mm3_s) + " mm³/s" : lv_tr("Not set");
+            cap_mm3_s > 0.0f ? max_flow::flow_label(cap_mm3_s) : lv_tr("Not set");
 
         const char* attrs[] = {
             "name",

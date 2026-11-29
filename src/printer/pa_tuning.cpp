@@ -274,6 +274,7 @@ bool hold_to_flow_limit(TestPrintParams& p) {
     if (p.max_flow_mm3_s <= 0.0f) {
         return false;
     }
+    const bool over = wall_flow_mm3_s(p) > p.max_flow_mm3_s;
     const float w = wall_line_width_mm(p);
     const auto fit = [&](float& speed, float layer_mm) {
         const float most = max_flow::whole_speed_for_flow(p.max_flow_mm3_s, layer_mm, w);
@@ -283,8 +284,10 @@ bool hold_to_flow_limit(TestPrintParams& p) {
         }
         return false;
     };
+    // Every loop, the first layer's included, prints at the one line width.
     fit(p.first_layer_speed_mm_s, p.geometry.first_layer_mm);
-    return fit(p.wall_speed_mm_s, p.geometry.layer_mm);
+    fit(p.wall_speed_mm_s, p.geometry.layer_mm);
+    return over;
 }
 
 std::string generate_test_gcode(const TestPrintParams& p) {

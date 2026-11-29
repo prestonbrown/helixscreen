@@ -640,10 +640,11 @@ void PaTuningOverlay::refresh_accel_note() {
 }
 
 void PaTuningOverlay::refresh_flow_note(const helix::pa::TestPrintParams& params, bool nonlinear) {
-    const auto limit_name = [&params]() -> std::string {
-        return params.max_flow_is_hotend_cap ? std::string(lv_tr("hotend")) : params.material;
-    };
-    const auto mm3 = [](float v) { return helix::max_flow::text_for_field(v); };
+    using helix::max_flow::flow_label;
+    using helix::max_flow::speed_label;
+    const std::string limit_name =
+        params.max_flow_is_hotend_cap ? std::string(lv_tr("hotend")) : params.material;
+    const std::string limit = flow_label(params.max_flow_mm3_s);
     const auto bp = helix::widget_size::current_breakpoint();
     const bool small = bp == UiBreakpoint::Micro || bp == UiBreakpoint::Tiny;
     std::string note;
@@ -653,36 +654,32 @@ void PaTuningOverlay::refresh_flow_note(const helix::pa::TestPrintParams& params
         over = plan.config_over_limit;
         const auto& cfg = get_printer_state().get_discovery().pa_test_config();
         const float config_fast = cfg.value_or(helix::pa::PaTestConfig{}).fast_velocity_mm_s;
+        const std::string fast = speed_label(plan.config.fast_velocity_mm_s);
         if (over) {
-            note = small ? fmt::format(fmt::runtime(lv_tr("Over {} mm³/s: prints at {:.0f} mm/s.")),
-                                       mm3(params.max_flow_mm3_s), plan.config.fast_velocity_mm_s)
-                         : fmt::format(fmt::runtime(lv_tr(
-                                           "At {:.0f} mm/s the tower needs {} mm³/s, over the {} "
-                                           "limit of {} mm³/s. It prints at {:.0f} mm/s.")),
-                                       config_fast, mm3(plan.config_flow_mm3_s), limit_name(),
-                                       mm3(params.max_flow_mm3_s), plan.config.fast_velocity_mm_s);
+            note = small ? fmt::format(fmt::runtime(lv_tr("Over {}: prints at {}.")), limit, fast)
+                         : fmt::format(fmt::runtime(lv_tr("At {} the tower needs {}, over the {} "
+                                                          "limit of {}. It prints at {}.")),
+                                       speed_label(config_fast), flow_label(plan.config_flow_mm3_s),
+                                       limit_name, limit, fast);
         } else if (plan.changed) {
-            note = small ? fmt::format(fmt::runtime(lv_tr("Fast: {:.0f} mm/s, {} mm³/s.")),
-                                       plan.config.fast_velocity_mm_s, mm3(plan.flow_mm3_s))
-                         : fmt::format(fmt::runtime(lv_tr("Fast sections print at {:.0f} mm/s, {} "
-                                                          "mm³/s of the {} limit of {} mm³/s.")),
-                                       plan.config.fast_velocity_mm_s, mm3(plan.flow_mm3_s),
-                                       limit_name(), mm3(params.max_flow_mm3_s));
+            note = small ? fmt::format(fmt::runtime(lv_tr("Fast: {}, {}.")), fast,
+                                       flow_label(plan.flow_mm3_s))
+                         : fmt::format(fmt::runtime(lv_tr(
+                                           "Fast sections print at {}, {} of the {} limit of {}.")),
+                                       fast, flow_label(plan.flow_mm3_s), limit_name, limit);
         }
     } else if (params.max_flow_mm3_s > 0.0f) {
         helix::pa::TestPrintParams asked = params;
         asked.wall_speed_mm_s = helix::pa::TestPrintParams{}.wall_speed_mm_s;
-        over = params.wall_speed_mm_s < asked.wall_speed_mm_s;
+        over = helix::pa::wall_flow_mm3_s(asked) > params.max_flow_mm3_s;
         if (over) {
-            note =
-                small
-                    ? fmt::format(fmt::runtime(lv_tr("Over {} mm³/s: prints at {:.0f} mm/s.")),
-                                  mm3(params.max_flow_mm3_s), params.wall_speed_mm_s)
-                    : fmt::format(
-                          fmt::runtime(lv_tr("At {:.0f} mm/s the walls need {} mm³/s, over the {} "
-                                             "limit of {} mm³/s. They print at {:.0f} mm/s.")),
-                          asked.wall_speed_mm_s, mm3(helix::pa::wall_flow_mm3_s(asked)),
-                          limit_name(), mm3(params.max_flow_mm3_s), params.wall_speed_mm_s);
+            const std::string walls = speed_label(params.wall_speed_mm_s);
+            note = small ? fmt::format(fmt::runtime(lv_tr("Over {}: prints at {}.")), limit, walls)
+                         : fmt::format(fmt::runtime(lv_tr("At {} the walls need {}, over the {} "
+                                                          "limit of {}. They print at {}.")),
+                                       speed_label(asked.wall_speed_mm_s),
+                                       flow_label(helix::pa::wall_flow_mm3_s(asked)), limit_name,
+                                       limit, walls);
         }
     }
     lv_subject_set_int(&flow_state_, note.empty() ? 0 : (over ? 2 : 1));

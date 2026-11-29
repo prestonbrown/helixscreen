@@ -59,6 +59,28 @@ TEST_CASE("A limit above the config's flow raises the fast velocity to it", "[pa
     CHECK(plan_tower(PaTestConfig{}, 0.4f, 12.0f, 100.0f).config.fast_velocity_mm_s == 100.0f);
 }
 
+TEST_CASE("An unreported max_velocity only ever lowers the fast velocity", "[pa_tower_plan]") {
+    // 100 mm³/s would allow 1250 mm/s: with no max_velocity the config's 80 stands.
+    const auto high = plan_tower(PaTestConfig{}, 0.4f, 100.0f, 0.0f);
+    CHECK_FALSE(high.changed);
+    CHECK(high.config.fast_velocity_mm_s == 80.0f);
+    CHECK(helix::pa::tower_velocity_params(high).empty());
+    // Lowering still happens.
+    CHECK(plan_tower(PaTestConfig{}, 0.4f, 5.0f, 0.0f).config.fast_velocity_mm_s == 62.0f);
+}
+
+TEST_CASE("A limit too low for slow < medium < fast leaves the config and still warns",
+          "[pa_tower_plan]") {
+    // 0.5 mm³/s on a 1.0 mm nozzle at 0.4 mm layers allows 1 mm/s.
+    PaTestConfig thick;
+    thick.layer_height_mm = 0.4f;
+    const auto plan = plan_tower(thick, 1.0f, 0.5f, 300.0f);
+    CHECK_FALSE(plan.changed);
+    CHECK(plan.config_over_limit);
+    CHECK(plan.config.fast_velocity_mm_s == 80.0f);
+    CHECK(helix::pa::tower_velocity_params(plan).empty());
+}
+
 TEST_CASE("A config already over the limit is flagged and slowed to fit", "[pa_tower_plan]") {
     const auto plan = plan_tower(PaTestConfig{}, 0.4f, 5.0f, 300.0f);
     CHECK(plan.config_over_limit);
@@ -127,6 +149,13 @@ TEST_CASE("The classic tower's walls slow to fit the limit", "[pa_tower_plan]") 
     CHECK(p.wall_speed_mm_s == 55.0f);
     CHECK(helix::pa::wall_flow_mm3_s(p) <= 5.0f + 1e-3f);
     CHECK(p.first_layer_speed_mm_s == 25.0f);
+
+    // A limit no whole speed fits still counts as over, and changes nothing.
+    helix::pa::TestPrintParams tiny;
+    tiny.nozzle_diameter_mm = 0.4f;
+    tiny.max_flow_mm3_s = 0.05f;
+    CHECK(helix::pa::hold_to_flow_limit(tiny));
+    CHECK(tiny.wall_speed_mm_s == 100.0f);
 
     // TPU's 2 mm³/s also slows the first layer.
     helix::pa::TestPrintParams tpu;

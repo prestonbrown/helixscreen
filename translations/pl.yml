@@ -569,8 +569,8 @@ translations:
   At least {} lines in helixscreen.env were ignored: Pominięto co najmniej {} linii w helixscreen.env
   At startup the toolhead holds filament, but the Box could not tell which slot it came from.: Przy starcie głowica ma filament, ale Box nie wie, z którego slotu pochodzi.
   At target: Osiągnięto cel
-  At {:.0f} mm/s the tower needs {} mm³/s, over the {} limit of {} mm³/s. It prints at {:.0f} mm/s.: "Przy {:.0f} mm/s wieża potrzebuje {} mm³/s, ponad limit {} wynoszący {} mm³/s. Drukuje z {:.0f} mm/s."
-  At {:.0f} mm/s the walls need {} mm³/s, over the {} limit of {} mm³/s. They print at {:.0f} mm/s.: "Przy {:.0f} mm/s ściany potrzebują {} mm³/s, ponad limit {} wynoszący {} mm³/s. Drukują się z {:.0f} mm/s."
+  At {} the tower needs {}, over the {} limit of {}. It prints at {}.: "Przy {} wieża potrzebuje {}, ponad limit {} wynoszący {}. Drukuje z {}."
+  At {} the walls need {}, over the {} limit of {}. They print at {}.: "Przy {} ściany potrzebują {}, ponad limit {} wynoszący {}. Drukują się z {}."
   At {}, about {} minutes.:
     one: Przy {} około {} minuty.
     few: Przy {} około {} minut.
@@ -1538,6 +1538,8 @@ translations:
   Default border thickness: Domyślna grubość obramowania
   'Default: %s nozzle, %s bed': 'Domyślnie: dysza %s, stół %s'
   'Default: %s nozzle, %s bed, %s chamber': 'Domyślnie: dysza %s, stół %s, komora %s'
+  'Default: %s nozzle, %s bed, %s chamber, %s flow': "Domyślnie: dysza %s, stół %s, komora %s, przepływ %s"
+  'Default: %s nozzle, %s bed, %s flow': "Domyślnie: dysza %s, stół %s, przepływ %s"
   Defaults restored: Przywrócono ustawienia domyślne
   Define macros in your printer.cfg: Zdefiniuj makra w printer.cfg
   Delete: Usuń
@@ -2047,8 +2049,8 @@ translations:
   Fans: Wentylatory
   Fans besides the part cooling fan. Control them on the Fans screen.: Wentylatory poza wentylatorem chłodzenia modelu. Sterujesz nimi na ekranie Wentylatory.
   Farther: Dalej
-  Fast sections print at {:.0f} mm/s, {} mm³/s of the {} limit of {} mm³/s.: "Szybkie odcinki drukują z {:.0f} mm/s, {} mm³/s z limitu {} wynoszącego {} mm³/s."
-  'Fast: {:.0f} mm/s, {} mm³/s.': "Szybko: {:.0f} mm/s, {} mm³/s."
+  Fast sections print at {}, {} of the {} limit of {}.: "Szybkie odcinki drukują z {}, {} z limitu {} wynoszącego {}."
+  'Fast: {}, {}.': "Szybko: {}, {}."
   Favorites: Ulubione
   Feature not available: Funkcja niedostępna
   'Features: ': 'Funkcje: '
@@ -3716,7 +3718,7 @@ translations:
   Output Mode: Tryb wyjścia
   Output Pin: Pin wyjściowy
   Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it.: Poza typowym zakresem {:.2f}-{:.2f} dla ekstrudera {}. Warto zmierzyć ponownie, zanim mu zaufasz.
-  'Over {} mm³/s: prints at {:.0f} mm/s.': "Ponad {} mm³/s: drukuje z {:.0f} mm/s."
+  'Over {}: prints at {}.': "Ponad {}: drukuje z {}."
   Overheating: Przegrzewanie
   'Overlay Visits: ': 'Odwiedziny nakładek: '
   Overlays Opened: Otwarte nakładki

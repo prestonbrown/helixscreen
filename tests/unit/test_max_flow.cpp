@@ -12,6 +12,7 @@
 #include "max_flow.h"
 
 #include <filesystem>
+#include <fstream>
 
 #include "../catch_amalgamated.hpp"
 
@@ -98,6 +99,9 @@ TEST_CASE("A max flow field reads empty as the default and refuses what no hoten
     CHECK(max_flow::text_for_field(12.0f) == "12");
     CHECK(max_flow::text_for_field(3.2f) == "3.2");
     CHECK(max_flow::text_for_field(0.0f).empty());
+    // A label keeps the number with its unit: a no-break space, never a plain one.
+    CHECK(max_flow::flow_label(3.2f) == "3.2\xC2\xA0mm³/s");
+    CHECK(max_flow::speed_label(40.0f) == "40\xC2\xA0mm/s");
 }
 
 TEST_CASE_METHOD(MaxFlowFixture,
@@ -152,4 +156,22 @@ TEST_CASE_METHOD(MaxFlowFixture, "The user's value outranks the catalog, the cap
 
     max_flow::set_hotend_cap(0, 0.0f);
     CHECK(max_flow::limit_for("PLA", "", 0).source == Source::User);
+}
+
+TEST_CASE_METHOD(MaxFlowFixture, "A hand-edited limit outside the settable range is no limit",
+                 "[max_flow]") {
+    const std::string path =
+        helix::printer::detail::user_overlay_dir_ref() + "/user_filaments.json";
+    for (const char* value : {"1000000", "0.1"}) {
+        CAPTURE(value);
+        {
+            std::ofstream out(path);
+            out << R"({"types": [{"name": "PLA", "max_volumetric_speed": )" << value << "}]}";
+        }
+        TestAccess::reset(MaterialSettingsManager::instance());
+        filament::reload_materials();
+        MaterialSettingsManager::instance().init();
+        CHECK(max_flow::material_inputs("PLA", "").user == 0.0f);
+        CHECK(max_flow::limit_for("PLA", "", 0).source == Source::Type);
+    }
 }

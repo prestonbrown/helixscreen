@@ -487,8 +487,8 @@
   <translation tag="At least {} lines in helixscreen.env were ignored" it="Almeno {} righe di helixscreen.env sono state ignorate"/>
   <translation tag="At startup the toolhead holds filament, but the Box could not tell which slot it came from." it="All&apos;avvio la testina contiene filamento, ma il Box non è riuscito a capire da quale slot proviene."/>
   <translation tag="At target" it="Sul target"/>
-  <translation tag="At {:.0f} mm/s the tower needs {} mm³/s, over the {} limit of {} mm³/s. It prints at {:.0f} mm/s." it="A {:.0f} mm/s la torre richiede {} mm³/s, oltre il limite {} di {} mm³/s. Stampa a {:.0f} mm/s."/>
-  <translation tag="At {:.0f} mm/s the walls need {} mm³/s, over the {} limit of {} mm³/s. They print at {:.0f} mm/s." it="A {:.0f} mm/s le pareti richiedono {} mm³/s, oltre il limite {} di {} mm³/s. Stampano a {:.0f} mm/s."/>
+  <translation tag="At {} the tower needs {}, over the {} limit of {}. It prints at {}." it="A {} la torre richiede {}, oltre il limite {} di {}. Stampa a {}."/>
+  <translation tag="At {} the walls need {}, over the {} limit of {}. They print at {}." it="A {} le pareti richiedono {}, oltre il limite {} di {}. Stampano a {}."/>
   <translation tag="At {}, about {} minutes." it="A {}, circa {} minuti."/>
   <translation tag="Authentication failed" it="Autenticazione fallita"/>
   <translation tag="Auto" it="Auto"/>
@@ -1386,6 +1386,8 @@
   <translation tag="Default border thickness" it="Spessore bordo predefinito"/>
   <translation tag="Default: %s nozzle, %s bed" it="Predefinito: %s ugello, %s piano"/>
   <translation tag="Default: %s nozzle, %s bed, %s chamber" it="Predefinito: %s ugello, %s piano, %s camera"/>
+  <translation tag="Default: %s nozzle, %s bed, %s chamber, %s flow" it="Predefinito: %s ugello, %s piano, %s camera, %s flusso"/>
+  <translation tag="Default: %s nozzle, %s bed, %s flow" it="Predefinito: %s ugello, %s piano, %s flusso"/>
   <translation tag="Defaults restored" it="Predefiniti ripristinati"/>
   <translation tag="Define macros in your printer.cfg" it="Definire le macro nel proprio printer.cfg"/>
   <translation tag="Delete" it="Elimina"/>
@@ -1877,8 +1879,8 @@
   <translation tag="Fans" it="Ventole"/>
   <translation tag="Fans besides the part cooling fan. Control them on the Fans screen." it="Ventole oltre a quella di raffreddamento del pezzo. Controllale nella schermata Ventole."/>
   <translation tag="Farther" it="Più lontano"/>
-  <translation tag="Fast sections print at {:.0f} mm/s, {} mm³/s of the {} limit of {} mm³/s." it="Le sezioni veloci stampano a {:.0f} mm/s, {} mm³/s del limite {} di {} mm³/s."/>
-  <translation tag="Fast: {:.0f} mm/s, {} mm³/s." it="Veloce: {:.0f} mm/s, {} mm³/s."/>
+  <translation tag="Fast sections print at {}, {} of the {} limit of {}." it="Le sezioni veloci stampano a {}, {} del limite {} di {}."/>
+  <translation tag="Fast: {}, {}." it="Veloce: {}, {}."/>
   <translation tag="Favorites" it="Preferiti"/>
   <translation tag="Feature not available" it="Funzione non disponibile"/>
   <translation tag="Features: " it="Caratteristiche: "/>
@@ -3435,7 +3437,7 @@
   <translation tag="Output Mode" it="Modalità uscita"/>
   <translation tag="Output Pin" it="Pin di uscita"/>
   <translation tag="Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it." it="Fuori dal consueto ({:.2f}-{:.2f}) per un estrusore {}. Conviene rimisurare prima di fidarsene."/>
-  <translation tag="Over {} mm³/s: prints at {:.0f} mm/s." it="Oltre {} mm³/s: stampa a {:.0f} mm/s."/>
+  <translation tag="Over {}: prints at {}." it="Oltre {}: stampa a {}."/>
   <translation tag="Overheating" it="Surriscaldamento"/>
   <translation tag="Overlay Visits: " it="Visite overlay: "/>
   <translation tag="Overlays Opened" it="Overlay aperti"/>

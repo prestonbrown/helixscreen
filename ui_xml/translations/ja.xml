@@ -487,8 +487,8 @@
   <translation tag="At least {} lines in helixscreen.env were ignored" ja="helixscreen.env の少なくとも{}行が無視されました"/>
   <translation tag="At startup the toolhead holds filament, but the Box could not tell which slot it came from." ja="起動時にツールヘッドにフィラメントがありますが、どのスロットからのものかボックスが判別できませんでした。"/>
   <translation tag="At target" ja="目標どおり"/>
-  <translation tag="At {:.0f} mm/s the tower needs {} mm³/s, over the {} limit of {} mm³/s. It prints at {:.0f} mm/s." ja="{:.0f} mm/sではタワーに{} mm³/sが必要で、{}の上限{} mm³/sを超えます。{:.0f} mm/sで印刷します。"/>
-  <translation tag="At {:.0f} mm/s the walls need {} mm³/s, over the {} limit of {} mm³/s. They print at {:.0f} mm/s." ja="{:.0f} mm/sでは壁に{} mm³/sが必要で、{}の上限{} mm³/sを超えます。{:.0f} mm/sで印刷します。"/>
+  <translation tag="At {} the tower needs {}, over the {} limit of {}. It prints at {}." ja="{}ではタワーに{}が必要で、{}の上限{}を超えます。{}で印刷します。"/>
+  <translation tag="At {} the walls need {}, over the {} limit of {}. They print at {}." ja="{}では壁に{}が必要で、{}の上限{}を超えます。{}で印刷します。"/>
   <translation tag="At {}, about {} minutes." ja="{} で約{}分です。"/>
   <translation tag="Authentication failed" ja="認証に失敗しました"/>
   <translation tag="Auto" ja="自動"/>
@@ -1386,6 +1386,8 @@
   <translation tag="Default border thickness" ja="デフォルトの境界線の太さ"/>
   <translation tag="Default: %s nozzle, %s bed" ja="デフォルト: ノズル %s、ベッド %s"/>
   <translation tag="Default: %s nozzle, %s bed, %s chamber" ja="デフォルト: ノズル %s、ベッド %s、チャンバー %s"/>
+  <translation tag="Default: %s nozzle, %s bed, %s chamber, %s flow" ja="デフォルト: ノズル %s、ベッド %s、チャンバー %s、流量 %s"/>
+  <translation tag="Default: %s nozzle, %s bed, %s flow" ja="デフォルト: ノズル %s、ベッド %s、流量 %s"/>
   <translation tag="Defaults restored" ja="デフォルトを復元しました"/>
   <translation tag="Define macros in your printer.cfg" ja="printer.cfg でマクロを定義してください"/>
   <translation tag="Delete" ja="削除"/>
@@ -1877,8 +1879,8 @@
   <translation tag="Fans" ja="ファン"/>
   <translation tag="Fans besides the part cooling fan. Control them on the Fans screen." ja="パーツ冷却ファン以外のファン。ファン画面で操作できます。"/>
   <translation tag="Farther" ja="遠く"/>
-  <translation tag="Fast sections print at {:.0f} mm/s, {} mm³/s of the {} limit of {} mm³/s." ja="高速部分は{:.0f} mm/s、{} mm³/sで印刷します({}の上限{} mm³/s)。"/>
-  <translation tag="Fast: {:.0f} mm/s, {} mm³/s." ja="高速: {:.0f} mm/s、{} mm³/s。"/>
+  <translation tag="Fast sections print at {}, {} of the {} limit of {}." ja="高速部分は{}、{}で印刷します({}の上限{})。"/>
+  <translation tag="Fast: {}, {}." ja="高速: {}、{}。"/>
   <translation tag="Favorites" ja="お気に入り"/>
   <translation tag="Feature not available" ja="この機能は利用できません"/>
   <translation tag="Features: " ja="機能: "/>
@@ -3435,7 +3437,7 @@
   <translation tag="Output Mode" ja="出力モード"/>
   <translation tag="Output Pin" ja="出力ピン"/>
   <translation tag="Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it." ja="通常範囲（{:.2f}-{:.2f}、{} エクストルーダー）外です。信頼する前に再測定をおすすめします。"/>
-  <translation tag="Over {} mm³/s: prints at {:.0f} mm/s." ja="{} mm³/s超過: {:.0f} mm/sで印刷します。"/>
+  <translation tag="Over {}: prints at {}." ja="{}超過: {}で印刷します。"/>
   <translation tag="Overheating" ja="過熱"/>
   <translation tag="Overlay Visits: " ja="オーバーレイ表示回数: "/>
   <translation tag="Overlays Opened" ja="開いたオーバーレイ数"/>

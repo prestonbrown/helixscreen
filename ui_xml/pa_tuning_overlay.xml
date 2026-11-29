@@ -190,7 +190,8 @@
           </text_small>
           <!-- How the tower's speeds meet the material's max volumetric flow: a warning when
                the printer's own speeds are over it. Empty while the limit is unknown. -->
-          <text_small name="pa_flow_note" width="100%" bind_text="pa_tune_flow_note" long_mode="wrap">
+          <text_small name="pa_flow_note"
+                      width="100%" bind_text="pa_tune_flow_note" long_mode="wrap" wrap_at_spaces="true">
             <style name="pa_flow_note"/>
             <bind_flag_if_eq subject="pa_tune_flow_state" flag="hidden" ref_value="0"/>
             <bind_style_if_eq name="pa_flow_over" subject="pa_tune_flow_state" ref_value="2"/>

@@ -96,7 +96,7 @@ class MaterialTempsOverlay : public OverlayBase {
     char edit_name_buf_[64];
 
     helix::Subject edit_defaults_subject_{};
-    char edit_defaults_buf_[128];
+    char edit_defaults_buf_[192];
 
     // Currently edited material name
     std::string editing_material_;

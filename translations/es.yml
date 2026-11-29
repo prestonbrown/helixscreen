@@ -519,8 +519,8 @@ translations:
   At least {} lines in helixscreen.env were ignored: 'Al menos {} líneas de helixscreen.env fueron ignoradas'
   At startup the toolhead holds filament, but the Box could not tell which slot it came from.: Al arrancar, el cabezal tiene filamento, pero la Caja no pudo saber de qué ranura viene.
   At target: En el objetivo
-  At {:.0f} mm/s the tower needs {} mm³/s, over the {} limit of {} mm³/s. It prints at {:.0f} mm/s.: "A {:.0f} mm/s la torre necesita {} mm³/s, por encima del límite de {} de {} mm³/s. Imprime a {:.0f} mm/s."
-  At {:.0f} mm/s the walls need {} mm³/s, over the {} limit of {} mm³/s. They print at {:.0f} mm/s.: "A {:.0f} mm/s las paredes necesitan {} mm³/s, por encima del límite de {} de {} mm³/s. Se imprimen a {:.0f} mm/s."
+  At {} the tower needs {}, over the {} limit of {}. It prints at {}.: "A {} la torre necesita {}, por encima del límite de {} de {}. Imprime a {}."
+  At {} the walls need {}, over the {} limit of {}. They print at {}.: "A {} las paredes necesitan {}, por encima del límite de {} de {}. Se imprimen a {}."
   At {}, about {} minutes.: A {}, unos {} minutos.
   Authentication failed: Error de autenticación
   Auto: Automático
@@ -1477,6 +1477,8 @@ translations:
   Default border thickness: Grosor de borde predeterminado
   'Default: %s nozzle, %s bed': 'Predeterminado: boquilla %s, cama %s'
   'Default: %s nozzle, %s bed, %s chamber': 'Predeterminado: boquilla %s, cama %s, cámara %s'
+  'Default: %s nozzle, %s bed, %s chamber, %s flow': "Predeterminado: boquilla %s, cama %s, cámara %s, flujo %s"
+  'Default: %s nozzle, %s bed, %s flow': "Predeterminado: boquilla %s, cama %s, flujo %s"
   Defaults restored: Valores predeterminados restaurados
   Define macros in your printer.cfg: Defina macros en su printer.cfg
   Delete: Eliminar
@@ -1977,8 +1979,8 @@ translations:
   Fans: Ventiladores
   Fans besides the part cooling fan. Control them on the Fans screen.: 'Ventiladores además del de refrigeración de pieza. Contrólalos en la pantalla Ventiladores.'
   Farther: Más lejos
-  Fast sections print at {:.0f} mm/s, {} mm³/s of the {} limit of {} mm³/s.: "Las secciones rápidas imprimen a {:.0f} mm/s, {} mm³/s del límite de {} de {} mm³/s."
-  'Fast: {:.0f} mm/s, {} mm³/s.': "Rápido: {:.0f} mm/s, {} mm³/s."
+  Fast sections print at {}, {} of the {} limit of {}.: "Las secciones rápidas imprimen a {}, {} del límite de {} de {}."
+  'Fast: {}, {}.': "Rápido: {}, {}."
   Favorites: 'Favoritos'
   Feature not available: Función no disponible
   'Features: ': 'Características: '
@@ -3574,7 +3576,7 @@ translations:
   Output Mode: Modo de Salida
   Output Pin: Pin de Salida
   Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it.: 'Fuera de lo habitual ({:.2f}-{:.2f}) para un extrusor {}. Conviene volver a medir antes de fiarse.'
-  'Over {} mm³/s: prints at {:.0f} mm/s.': "Más de {} mm³/s: imprime a {:.0f} mm/s."
+  'Over {}: prints at {}.': "Más de {}: imprime a {}."
   Overheating: Sobrecalentamiento
   'Overlay Visits: ': 'Visitas de superposición: '
   Overlays Opened: Superposiciones abiertas

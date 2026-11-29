@@ -487,8 +487,8 @@
   <translation tag="At least {} lines in helixscreen.env were ignored" es="Al menos {} líneas de helixscreen.env fueron ignoradas"/>
   <translation tag="At startup the toolhead holds filament, but the Box could not tell which slot it came from." es="Al arrancar, el cabezal tiene filamento, pero la Caja no pudo saber de qué ranura viene."/>
   <translation tag="At target" es="En el objetivo"/>
-  <translation tag="At {:.0f} mm/s the tower needs {} mm³/s, over the {} limit of {} mm³/s. It prints at {:.0f} mm/s." es="A {:.0f} mm/s la torre necesita {} mm³/s, por encima del límite de {} de {} mm³/s. Imprime a {:.0f} mm/s."/>
-  <translation tag="At {:.0f} mm/s the walls need {} mm³/s, over the {} limit of {} mm³/s. They print at {:.0f} mm/s." es="A {:.0f} mm/s las paredes necesitan {} mm³/s, por encima del límite de {} de {} mm³/s. Se imprimen a {:.0f} mm/s."/>
+  <translation tag="At {} the tower needs {}, over the {} limit of {}. It prints at {}." es="A {} la torre necesita {}, por encima del límite de {} de {}. Imprime a {}."/>
+  <translation tag="At {} the walls need {}, over the {} limit of {}. They print at {}." es="A {} las paredes necesitan {}, por encima del límite de {} de {}. Se imprimen a {}."/>
   <translation tag="At {}, about {} minutes." es="A {}, unos {} minutos."/>
   <translation tag="Authentication failed" es="Error de autenticación"/>
   <translation tag="Auto" es="Automático"/>
@@ -1386,6 +1386,8 @@
   <translation tag="Default border thickness" es="Grosor de borde predeterminado"/>
   <translation tag="Default: %s nozzle, %s bed" es="Predeterminado: boquilla %s, cama %s"/>
   <translation tag="Default: %s nozzle, %s bed, %s chamber" es="Predeterminado: boquilla %s, cama %s, cámara %s"/>
+  <translation tag="Default: %s nozzle, %s bed, %s chamber, %s flow" es="Predeterminado: boquilla %s, cama %s, cámara %s, flujo %s"/>
+  <translation tag="Default: %s nozzle, %s bed, %s flow" es="Predeterminado: boquilla %s, cama %s, flujo %s"/>
   <translation tag="Defaults restored" es="Valores predeterminados restaurados"/>
   <translation tag="Define macros in your printer.cfg" es="Defina macros en su printer.cfg"/>
   <translation tag="Delete" es="Eliminar"/>
@@ -1877,8 +1879,8 @@
   <translation tag="Fans" es="Ventiladores"/>
   <translation tag="Fans besides the part cooling fan. Control them on the Fans screen." es="Ventiladores además del de refrigeración de pieza. Contrólalos en la pantalla Ventiladores."/>
   <translation tag="Farther" es="Más lejos"/>
-  <translation tag="Fast sections print at {:.0f} mm/s, {} mm³/s of the {} limit of {} mm³/s." es="Las secciones rápidas imprimen a {:.0f} mm/s, {} mm³/s del límite de {} de {} mm³/s."/>
-  <translation tag="Fast: {:.0f} mm/s, {} mm³/s." es="Rápido: {:.0f} mm/s, {} mm³/s."/>
+  <translation tag="Fast sections print at {}, {} of the {} limit of {}." es="Las secciones rápidas imprimen a {}, {} del límite de {} de {}."/>
+  <translation tag="Fast: {}, {}." es="Rápido: {}, {}."/>
   <translation tag="Favorites" es="Favoritos"/>
   <translation tag="Feature not available" es="Función no disponible"/>
   <translation tag="Features: " es="Características: "/>
@@ -3435,7 +3437,7 @@
   <translation tag="Output Mode" es="Modo de Salida"/>
   <translation tag="Output Pin" es="Pin de Salida"/>
   <translation tag="Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it." es="Fuera de lo habitual ({:.2f}-{:.2f}) para un extrusor {}. Conviene volver a medir antes de fiarse."/>
-  <translation tag="Over {} mm³/s: prints at {:.0f} mm/s." es="Más de {} mm³/s: imprime a {:.0f} mm/s."/>
+  <translation tag="Over {}: prints at {}." es="Más de {}: imprime a {}."/>
   <translation tag="Overheating" es="Sobrecalentamiento"/>
   <translation tag="Overlay Visits: " es="Visitas de superposición: "/>
   <translation tag="Overlays Opened" es="Superposiciones abiertas"/>

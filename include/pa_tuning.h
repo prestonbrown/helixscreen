@@ -225,8 +225,9 @@ int estimate_print_seconds(const TestPrintParams& p);
 [[nodiscard]] float wall_flow_mm3_s(const TestPrintParams& p);
 
 /// Lowers the wall and first-layer speeds, in whole mm/s, until their flow
-/// fits p.max_flow_mm3_s; nothing changes while the limit is unknown.
-/// @return true when the wall speed had to come down.
+/// fits p.max_flow_mm3_s; nothing changes while the limit is unknown, and a
+/// speed the limit would take under 1 mm/s stays as it is.
+/// @return true when the walls' flow was over the limit.
 bool hold_to_flow_limit(TestPrintParams& p);
 
 /// One height range the printer reported a single K for.

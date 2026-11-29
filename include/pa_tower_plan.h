@@ -44,10 +44,12 @@ struct TowerPlan {
 
 /// The velocities that keep the tower's fast sections within @p limit_mm3_s
 /// (0 = unknown: the config stands). FAST_VELOCITY becomes the speed the
-/// limit allows, never above @p max_velocity_mm_s (0 = no cap). Where that
-/// is not above the config's medium velocity, the medium and slow velocities
-/// scale down with it, keeping the config's ratios, since the firmware wants
-/// slow < medium < fast. Pure.
+/// limit allows, never above @p max_velocity_mm_s, nor above the config's own
+/// while @p max_velocity_mm_s is unknown (0). Where that is not above the
+/// config's medium velocity, the medium and slow velocities scale down with it,
+/// keeping the config's ratios, since the firmware wants slow < medium < fast.
+/// A limit too low for that (under 3 mm/s) leaves the config's velocities, and
+/// config_over_limit still says so. Pure.
 [[nodiscard]] TowerPlan plan_tower(const PaTestConfig& cfg, float nozzle_mm, float limit_mm3_s,
                                    float max_velocity_mm_s, float scv_mm_s = 5.0f);
 
