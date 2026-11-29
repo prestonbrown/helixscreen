@@ -1339,7 +1339,13 @@ std::string PrinterDetector::apply_preset_with_variants(helix::Config* config,
         std::string variant_preset = preset + variant_suffix;
         spdlog::info("[PrinterDetector] Firmware variant detected ({}), trying preset '{}'",
                      variant_signal, variant_preset);
-        if (config->apply_preset_file(variant_preset)) {
+        // Only a missing variant file falls back to the base. A false from an apply that
+        // found nothing to fill on a provisioned printer must not, or the base's stock
+        // names would be merged over a variant printer.
+        if (helix::Config::preset_file_exists(variant_preset)) {
+            if (!config->apply_preset_file(variant_preset)) {
+                return "";
+            }
             applied = variant_preset;
         } else {
             spdlog::info("[PrinterDetector] No '{}' preset variant, using '{}'", variant_suffix,

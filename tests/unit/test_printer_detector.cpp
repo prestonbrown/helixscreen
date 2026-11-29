@@ -6521,6 +6521,38 @@ TEST_CASE_METHOD(helix::VariantPresetFixture,
     TearDown();
 }
 
+// A Z-Mod printer already holding its variant has nothing for a second pick of its type to
+// fill. That must not read as a missing variant file and merge the stock base over it.
+TEST_CASE_METHOD(helix::VariantPresetFixture,
+                 "picking a Z-Mod printer's type again leaves the user's choices alone",
+                 "[printer_detector][preset][1888]") {
+    SetUp();
+    for (const char* name : {"ad5m_pro", "ad5m_pro_zmod"}) {
+        std::filesystem::copy_file(std::filesystem::current_path() / "assets/config/presets" /
+                                       (std::string(name) + ".json"),
+                                   temp_dir + "/assets/config/presets/" + name + ".json");
+    }
+    const std::string df = config.df();
+    const std::string type = "FlashForge Adventurer 5M Pro";
+    config.set<std::string>(df + helix::wizard::PRINTER_TYPE, type);
+    config.set<std::string>(df + helix::wizard::kPresetApplied, "ad5m_pro_zmod");
+    config.set<std::string>(df + "fans/part", "fan_generic mine");
+
+    helix::PrinterDiscovery hw;
+    hw.set_printer_objects({"extruder", "heater_bed", "fan_generic fanM106", "zmod"});
+    for (int pick = 0; pick < 2; ++pick) {
+        CAPTURE(pick);
+        PrinterDetector::apply_type_choice(&config, type, hw);
+        CHECK(config.get<std::string>(df + "fans/part", "") == "fan_generic mine");
+        // The stock base names an exhaust fan the Z-Mod preset does not.
+        CHECK_FALSE(config.exists(df + "fans/exhaust"));
+        CHECK(config.get<std::string>(df + helix::wizard::kPresetApplied, "") == "ad5m_pro_zmod");
+    }
+
+    get_printer_state().set_printer_type_sync("");
+    TearDown();
+}
+
 // A printer added from the printer list (PrinterSwitchFlow::add_printer) gets an entry
 // with only its host, so it never records wizard_completed. Every reconnect to it, a
 // printer switch included, runs discovery's preset migration for its saved type, and a
