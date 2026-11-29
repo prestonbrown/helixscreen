@@ -65,6 +65,19 @@ inline constexpr int kNozzleHeight = 114;
 /// a box too short for both still shows a nozzle.
 [[nodiscard]] int nozzle_pct_below(int pct, int tip_y, int clear_row);
 
+/// The ruler's rows: its top and bottom ticks and the nozzle tip between them.
+struct RulerRows {
+    int top = 0;
+    int tip = 0;
+    int bottom = 0;
+};
+
+/// Rows for a ruler with neither bed nor note under or over it: it takes the box
+/// of height @p box_h less @p margin at each end, and the tip keeps the place a
+/// reference layout gives it between its ticks (@p ref_top, @p ref_tip, @p ref_bottom).
+[[nodiscard]] RulerRows rows_filling(int box_h, int margin, int ref_top, int ref_tip,
+                                     int ref_bottom);
+
 /// Where the bed is drawn.
 enum class BedView {
     Unknown,     ///< no estimate: the bed below a break, distance unknown

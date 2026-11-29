@@ -271,11 +271,21 @@ void tape_draw(lv_layer_t* layer, const ZOffsetIndicatorData& d, const lv_area_t
 
     const int value = d.current_pos / 10;
     const Zoom zoom = zoom_for_step(d.step_microns);
-    const int tip = ry(L.tip_y), tick_top = ry(L.tick_top), tick_bottom = ry(L.tick_bottom);
     const bool long_notes = !L.compact;
 
     const lv_font_t* tick_font = tape_font("cal_font_badge");
     const lv_font_t* note_font = tick_font;
+    // With neither bed nor range note, the ruler takes the whole box, inset by
+    // half a label at each end and a gap on the left from whatever sits beside it.
+    const bool fill = !d.tape_bed && !d.tape_range;
+    const int32_t inset = fill ? theme_manager_get_spacing("space_sm") : 0;
+    const RulerRows fill_rows = rows_filling(h, lv_font_get_line_height(tick_font) / 2 + 1,
+                                             L.tick_top, L.tip_y, L.tick_bottom);
+    const int tip = fill ? fill_rows.tip : ry(L.tip_y);
+    const int tick_top = fill ? fill_rows.top : ry(L.tick_top);
+    const int tick_bottom = fill ? fill_rows.bottom : ry(L.tick_bottom);
+    const int32_t line_top = fill ? fill_rows.top : ry(L.line_top);
+    const int32_t line_bottom = fill ? fill_rows.bottom : ry(L.line_bottom);
     const std::vector<Tick> marks = ticks(value, zoom, tip, tick_top, tick_bottom);
     // Labels wider than the layout's column (a signed offset, a Z of 10 mm or
     // more) move the ruler right by what they need, so none runs off the left.
@@ -288,7 +298,7 @@ void tape_draw(lv_layer_t* layer, const ZOffsetIndicatorData& d, const lv_area_t
     }
     // Labels end a pixel short of the marker, so the one at the tip stays legible.
     const int32_t label_col = std::min(L.label_right, L.ruler_x - L.marker_w - 1);
-    const int32_t shift = std::max<int32_t>(0, widest - label_col);
+    const int32_t shift = std::max<int32_t>(0, widest - label_col) + inset;
     const int32_t ruler_x = L.ruler_x + shift;
     const int32_t label_right = label_col + shift;
     // A note at the box's foot needs room under the bed: a box shorter than its
@@ -301,8 +311,8 @@ void tape_draw(lv_layer_t* layer, const ZOffsetIndicatorData& d, const lv_area_t
     const int32_t static_paper_top = ry(L.static_paper_top) - lift;
 
     // The ruler and its ticks.
-    fill_rect(layer, d.color_elevated, LV_OPA_COVER, 0, x0 + ruler_x, y0 + ry(L.line_top),
-              x0 + ruler_x + 2, y0 + ry(L.line_bottom));
+    fill_rect(layer, d.color_elevated, LV_OPA_COVER, 0, x0 + ruler_x, y0 + line_top,
+              x0 + ruler_x + 2, y0 + line_bottom);
     const int32_t font_h = lv_font_get_line_height(tick_font);
     for (const Tick& t : marks) {
         fill_rect(layer, d.color_text_subtle, LV_OPA_COVER, 0, x0 + ruler_x + 1 - L.tick_half,
@@ -407,7 +417,11 @@ void tape_draw(lv_layer_t* layer, const ZOffsetIndicatorData& d, const lv_area_t
     // sits over the nozzle's block, so there the nozzle shrinks further until
     // the block clears the note's text. The 800x480 and portrait nozzles rise
     // past the box top beside their pill, as the canvas draws them.
-    int nozzle_pct = static_cast<int>(L.nozzle_scale_pct * std::min<int32_t>(h, L.ref_h) / L.ref_h);
+    int nozzle_pct =
+        fill ? static_cast<int>(L.nozzle_scale_pct *
+                                std::min(tick_bottom - tick_top, L.tick_bottom - L.tick_top) /
+                                (L.tick_bottom - L.tick_top))
+             : static_cast<int>(L.nozzle_scale_pct * std::min<int32_t>(h, L.ref_h) / L.ref_h);
     if (d.tape_range && L.compact &&
         x0 + nozzle_cx + kNozzleHalfWidth * nozzle_pct / 100 >= range_left) {
         nozzle_pct = nozzle_pct_below(nozzle_pct, tip, range_bottom - y0);

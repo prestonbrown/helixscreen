@@ -165,3 +165,15 @@ TEST_CASE("z offset tape: a crowded nozzle shrinks to clear the range note", "[z
     CHECK(nozzle_pct_below(31, 107, 19) == 31);
     CHECK(nozzle_pct_below(30, 10, 19) == 6);
 }
+
+TEST_CASE("z offset tape: a bare ruler fills its box and keeps the tip's place",
+          "[zoffset][tape]") {
+    // The micro column's ticks run 18..126 with the tip at 70: 48 of 108 down.
+    const RulerRows r = rows_filling(107, 9, 18, 70, 126);
+    CHECK(r.top == 9);
+    CHECK(r.bottom == 98);
+    CHECK(r.tip == 9 + 89 * 52 / 108);
+    // A box shorter than both margins collapses to one row rather than inverting.
+    const RulerRows tiny = rows_filling(10, 9, 18, 70, 126);
+    CHECK(tiny.bottom >= tiny.top);
+}

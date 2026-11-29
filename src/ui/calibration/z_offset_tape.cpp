@@ -48,6 +48,15 @@ int nozzle_pct_below(int pct, int tip_y, int clear_row) {
     return std::max(pct / 5, std::min(pct, fits));
 }
 
+RulerRows rows_filling(int box_h, int margin, int ref_top, int ref_tip, int ref_bottom) {
+    RulerRows r;
+    r.top = margin;
+    r.bottom = std::max(margin, box_h - margin);
+    const int ref_span = std::max(1, ref_bottom - ref_top);
+    r.tip = r.top + (r.bottom - r.top) * (ref_tip - ref_top) / ref_span;
+    return r;
+}
+
 Zoom zoom_for_step(int step) {
     int span = 200;
     if (step >= 1000) {
