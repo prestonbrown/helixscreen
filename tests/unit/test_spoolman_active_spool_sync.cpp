@@ -282,7 +282,6 @@ TEST_CASE_METHOD(SyncFixture,
     mounted.tool_count = 2;
     mounted.active_tool = 0;
     mounted.tool_to_slot = {tools.tools()[0].backend_slot, tools.tools()[1].backend_slot};
-    mounted.backend_index = tools.tools()[0].backend_index;
     tools.set_ams_topology(mounted);
     REQUIRE(tools.active_tool_index() == 0);
     // A changer never reads as bypass, so the bypass gate cannot be what admits this link.
