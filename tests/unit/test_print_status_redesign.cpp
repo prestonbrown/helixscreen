@@ -1399,6 +1399,88 @@ TEST_CASE_METHOD(Landscape800, "a heater duty change places the chips without a 
     PrinterStateTestAccess::get_fan_state(state()).init_fans({});
 }
 
+TEST_CASE_METHOD(Landscape800, "a heater temperature reading skips the full chip pass",
+                 "[print_status]") {
+    auto& temps = state().temperature_state();
+    set_int(temps.get_bed_target_subject(), 600);
+    set_int(temps.get_bed_temp_subject(), 300);
+    settle();
+    const int layouts = tiles().layout_count();
+    const std::string before = subject_str("ps_chip_bed_text");
+
+    set_int(temps.get_bed_temp_subject(), 450);
+    UpdateQueue::instance().drain();
+    process_lvgl(50);
+    CHECK(tiles().layout_count() == layouts);
+    CHECK(subject_str("ps_chip_bed_text") != before);
+    CHECK(subject_str("ps_chip_bed_text").find("45") != std::string::npos);
+
+    const std::string nozzle = subject_str("ps_chip_nozzle_text");
+    set_int(temps.get_active_extruder_temp_subject(), 1234);
+    UpdateQueue::instance().drain();
+    process_lvgl(50);
+    CHECK(tiles().layout_count() == layouts);
+    CHECK(subject_str("ps_chip_nozzle_text") != nozzle);
+
+    set_int(temps.get_chamber_temp_subject(), 380);
+    UpdateQueue::instance().drain();
+    process_lvgl(50);
+    CHECK(tiles().layout_count() == layouts);
+}
+
+TEST_CASE_METHOD(Landscape800, "a rebuilt tree gets its chips placed by the next pass",
+                 "[print_status]") {
+    auto& temps = state().temperature_state();
+    set_int(temps.get_bed_target_subject(), 600);
+    set_int(temps.get_bed_temp_subject(), 600);
+    settle();
+    const auto bed_chip = [&] {
+        lv_obj_t* chip = lv_obj_find_by_name(root_, "ps_chip_bed");
+        REQUIRE(chip != nullptr);
+        return chip;
+    };
+    REQUIRE_FALSE(lv_obj_is_hidden(bed_chip()));
+
+    lv_obj_t* cached = panel().get_panel();
+    panel().destroy_overlay_ui(cached);
+    process_lvgl(50);
+    root_ = panel().create(test_screen());
+    REQUIRE(root_ != nullptr);
+    lv_obj_set_hidden(root_, false);
+    settle();
+    // Only a pass that found the new tree's chips by name can have placed them.
+    CalloutRect placed{};
+    for (const auto& c : tiles().last_layout().chips) {
+        if (c.kind == CalloutKind::Bed) {
+            placed = c.rect;
+        }
+    }
+    CHECK_FALSE(lv_obj_is_hidden(bed_chip()));
+    CHECK(placed.w > 0);
+}
+
+TEST_CASE_METHOD(Landscape800, "a temperature tick after the tree is deleted places nothing",
+                 "[print_status]") {
+    auto& temps = state().temperature_state();
+    set_int(temps.get_bed_target_subject(), 600);
+    set_int(temps.get_bed_temp_subject(), 300);
+    settle();
+    const int before = tiles().layout_count();
+
+    // A raw delete of the root, as a theme change or hot reload does to the old tree.
+    lv_obj_t* dying = root_;
+    root_ = nullptr;
+    lv_obj_delete(dying);
+    process_lvgl(50);
+
+    set_int(temps.get_bed_temp_subject(), 450);
+    UpdateQueue::instance().drain();
+    process_lvgl(50);
+    // The placement data went with the tree: a pass over freed chips is a sanitizer
+    // report, and no pass over a tree that is gone is a layout.
+    CHECK(tiles().layout_count() == before);
+}
+
 TEST_CASE_METHOD(Landscape800, "a tuned speed does not change the mode", "[print_status]") {
     state().update_from_status({{"print_stats", {{"state", "printing"}}}});
     size_printer_area(root_, 200, 280);

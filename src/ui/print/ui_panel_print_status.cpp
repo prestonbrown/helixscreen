@@ -301,13 +301,13 @@ PrintStatusPanel::PrintStatusPanel(PrinterState& printer_state, IMoonrakerAPI* a
     // parking ≤40°C targets on the cooling fan) still changes the chip.
     chamber_temp_observer_ = observe<int>(
         printer_state_.temperature_state().get_chamber_temp_subject(), this,
-        [](PrintStatusPanel* self, int) { self->tiles_.request_update(); }, ps_subjects);
+        [](PrintStatusPanel* self, int) { self->tiles_.request_heater_update(); }, ps_subjects);
     chamber_target_observer_ = observe<int>(
         printer_state_.temperature_state().get_chamber_effective_target_subject(), this,
-        [](PrintStatusPanel* self, int) { self->tiles_.request_update(); }, ps_subjects);
+        [](PrintStatusPanel* self, int) { self->tiles_.request_heater_update(); }, ps_subjects);
     chamber_mode_observer_ = observe<int>(
         printer_state_.temperature_state().get_chamber_mode_subject(), this,
-        [](PrintStatusPanel* self, int) { self->tiles_.request_update(); }, ps_subjects);
+        [](PrintStatusPanel* self, int) { self->tiles_.request_heater_update(); }, ps_subjects);
 
     // Subscribe to print progress and state
     print_progress_observer_ = observe<int>(
@@ -1024,6 +1024,10 @@ void PrintStatusPanel::deinit_subjects() {
 lv_obj_t* PrintStatusPanel::create(lv_obj_t* parent) {
     parent_screen_ = parent;
 
+    // A rebuild replaces a tree that is still alive; the tiles' placement data
+    // points into it and has to go before the successor exists.
+    tiles_.on_tree_destroyed();
+
     overlay_root_ = helix::ui::create_xml_hidden(parent, xml_component());
     if (!overlay_root_) {
         spdlog::error("[{}] Failed to create overlay from XML", get_name());
@@ -1476,6 +1480,7 @@ void PrintStatusPanel::on_root_deleted(lv_event_t* e) {
     }
 
     self->forget_cached_widgets();
+    self->tiles_.on_tree_destroyed();
     self->delete_hook_root_ = nullptr;
     log_tree_destroyed(PrintStatusTreeDestroyCause::WidgetTreeDeleted,
                        self->printer_state_.print_state().get_print_lifecycle());
@@ -2149,9 +2154,9 @@ void PrintStatusPanel::on_temperature_changed() {
     if (!subjects_initialized_)
         return;
 
-    // Only the chips (not the full display refresh): temperature observers fire
-    // frequently during heating (4 subjects x ~1Hz each).
-    tiles_.request_update();
+    // Only the heater chips: temperature observers fire frequently during heating
+    // (4 subjects x ~1Hz each), and no other chip reads a temperature.
+    tiles_.request_heater_update();
 
     spdlog::trace("[{}] Temperatures updated: nozzle {}/{}°C, bed {}/{}°C", get_name(),
                   lifecycle_.nozzle_current(), lifecycle_.nozzle_target(), lifecycle_.bed_current(),

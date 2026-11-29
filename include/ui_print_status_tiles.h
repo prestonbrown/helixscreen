@@ -103,6 +103,9 @@ class PrintStatusTiles {
     /// that changes their text and status every few hundred milliseconds. It reads only
     /// the heaters again and places the chips from the last full pass's other inputs.
     void request_heater_update();
+    /// A head's temperature or target moved: the heater chips alone, unless the
+    /// other-tools chip carries that head's reading.
+    void request_extruder_update();
     /// Run the pending update now.
     void update_now();
     /// Re-read the collector's checklist and publish the rows.
@@ -262,6 +265,26 @@ class PrintStatusTiles {
         int column_w = 0;
     };
     LaidOut laid_out_;
+
+    /// The widgets update_now() places, found by name once per tree. A tree that
+    /// is rebuilt has a new root, and on_tree_destroyed() drops them all.
+    struct Widgets {
+        lv_obj_t* root = nullptr;
+        lv_obj_t* area = nullptr;
+        lv_obj_t* image = nullptr;
+        lv_obj_t* layer = nullptr;
+        lv_obj_t* row = nullptr;
+        lv_obj_t* toolhead = nullptr;
+        std::array<lv_obj_t*, kPrintStatusChipCount> chip{};
+        std::array<lv_obj_t*, kPrintStatusChipCount> line{};
+        std::array<lv_obj_t*, kPrintStatusChipCount> glow{};
+    };
+    Widgets widgets_;
+    /// The tree's widgets, found again only when the root is not the one cached.
+    const Widgets& widgets_for(lv_obj_t* root);
+    /// True when the last full pass laid out a chip for the other heads, whose
+    /// readings only a full pass reads.
+    bool others_shown_ = false;
     CalloutLayout last_layout_;
     bool subjects_ready_ = false;
 
