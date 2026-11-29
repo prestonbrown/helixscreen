@@ -14,6 +14,7 @@
 
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/backend_user_edit.h"
+#include "../test_helpers/toolchanger_test_helper.h"
 #include "ams_backend_afc.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
@@ -345,18 +346,17 @@ TEST_CASE_METHOD(LVGLTestFixture, "ams_system_has_logo follows whether the syste
         mock_ptr->stop();
     }
     SECTION("a system with none") {
-        auto mock = std::make_unique<AmsBackendMock>(4);
-        mock->set_operation_delay(0);
-        mock->set_tool_changer_mode(true);
-        auto* mock_ptr = mock.get();
-        ams.set_backend(std::move(mock));
-        mock_ptr->start();
+        // A tool changer is a set of heads, no branded unit.
+        auto changer = std::make_unique<helix::test::ToolChangerHelper>(4);
+        changer->feed_status("ready", 0);
+        auto* changer_ptr = changer.get();
+        ams.set_backend(std::move(changer));
         ams.sync_from_backend();
         const auto* logo =
             static_cast<const char*>(lv_subject_get_pointer(ams.get_ams_system_logo_subject()));
         REQUIRE((logo == nullptr || logo[0] == '\0'));
         CHECK(lv_subject_get_int(ams.get_ams_system_has_logo_subject()) == 0);
-        mock_ptr->stop();
+        changer_ptr->stop();
     }
     ams.clear_backends();
     ams.deinit_subjects();

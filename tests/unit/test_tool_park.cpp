@@ -180,24 +180,9 @@ TEST_CASE("an AMS with one shared toolhead has no tool to park", "[ams][happy_ha
     CHECK(usable_tool_park(&backend) == nullptr);
 }
 
-TEST_CASE("the mock parks only for the personas whose hardware can", "[ams][mock][1784]") {
+TEST_CASE("the mock's filament system has no tool to park", "[ams][mock][1784]") {
     HelixTestFixture fixture;
 
-    SECTION("tool changer: the park ends with the carriage empty") {
-        AmsBackendMock backend(4);
-        backend.set_tool_changer_mode(true);
-        backend.set_operation_delay(0);
-        REQUIRE(backend.start());
-        REQUIRE(backend.get_current_tool() >= 0);
-        CHECK(backend.supports_tool_park());
-
-        CHECK(backend.park_active_tool().success());
-        backend.wait_for_operation_thread();
-        CHECK(backend.get_current_tool() == -1);
-        // Nothing left to park.
-        CHECK(backend.park_active_tool().result == AmsResult::WRONG_STATE);
-        backend.stop();
-    }
     SECTION("Happy Hare: unsupported") {
         AmsBackendMock backend(4);
         backend.set_operation_delay(0);

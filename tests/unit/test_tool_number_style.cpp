@@ -187,12 +187,8 @@ TEST_CASE("a Creator 5, a MedusaHC and a U1 keep their 1-based heads",
     CHECK(c5.tool_number_style() == ToolNumberStyle::Physical);
 
     CHECK(helix::AmsBackendSnapmaker::kTraits.tool_number_style == ToolNumberStyle::Physical);
-    helix::AmsBackendMock u1(4);
-    u1.set_snapmaker_mode(true);
+    helix::AmsBackendSnapmaker u1(nullptr, nullptr);
     CHECK(u1.tool_number_style() == ToolNumberStyle::Physical);
-    helix::AmsBackendMock changer(4);
-    changer.set_tool_changer_mode(true);
-    CHECK(changer.tool_number_style() == ToolNumberStyle::Physical);
 }
 
 TEST_CASE_METHOD(ToolStyleFixture, "the nozzle badge follows the tool number style",
@@ -341,8 +337,7 @@ TEST_CASE_METHOD(ToolStyleFixture, "the setting's any-thread copy follows every 
 
 TEST_CASE_METHOD(ToolStyleFixture, "a 1-based backend's own text follows a forced G-code style",
                  "[tool_style]") {
-    helix::AmsBackendMock u1(4);
-    u1.set_snapmaker_mode(true);
+    helix::AmsBackendSnapmaker u1(nullptr, nullptr);
     CHECK(u1.display_tool_number_style() == ToolNumberStyle::Physical);
     CHECK(helix::indx::tool_text(0) == "Tool 1 (T0)");
 

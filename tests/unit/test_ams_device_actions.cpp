@@ -954,39 +954,6 @@ TEST_CASE("Device actions thread safety", "[ams][device_actions][mock]") {
     backend.stop();
 }
 
-// Integration with Tool Changer Mode
-
-TEST_CASE("Mock backend device actions in tool changer mode",
-          "[ams][device_actions][mock][toolchanger]") {
-    helix::AmsBackendMock backend(4);
-    backend.set_operation_delay(0);
-    backend.set_tool_changer_mode(true);
-    REQUIRE(backend.start());
-
-    SECTION("tool changer mode has no device actions") {
-        // Tool changers have no AMS-style device settings —
-        // set_tool_changer_mode() correctly clears them
-        auto sections = backend.get_device_sections();
-        auto actions = backend.get_device_actions();
-
-        CHECK(sections.empty());
-        CHECK(actions.empty());
-    }
-
-    SECTION("can clear device actions in tool changer mode") {
-        backend.set_device_sections({});
-        backend.set_device_actions({});
-
-        auto sections = backend.get_device_sections();
-        auto actions = backend.get_device_actions();
-
-        CHECK(sections.empty());
-        CHECK(actions.empty());
-    }
-
-    backend.stop();
-}
-
 // Tracked device actions and edit follow-ups (AmsSubscriptionBackend gate)
 
 namespace {

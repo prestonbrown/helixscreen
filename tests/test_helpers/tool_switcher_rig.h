@@ -2,9 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "../test_helpers/backend_user_edit.h"
 #include "../test_helpers/panel_widget_size_harness.h"
+#include "../test_helpers/toolchanger_test_helper.h"
 #include "../ui_test_utils.h"
-#include "ams_backend_mock.h"
+#include "ams_backend_toolchanger.h"
 #include "ams_feeder_control.h"
 #include "ams_lane_faults.h"
 #include "ams_state.h"
@@ -14,7 +16,9 @@
 #include "src/ui/panel_widgets/tool_switcher_widget.h"
 #include "tool_state.h"
 
+#include <cstdint>
 #include <cstdlib>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <string>
@@ -44,27 +48,23 @@ template <typename W> void resize_content(PanelWidgetHarness<W>& h, int content_
     h.resize(1, 1, w, hpx);
 }
 
-/// Backend double: the tool map is what makes ToolState delegate to the backend
-/// instead of the Tn gcode fallback, and change_tool() answers straight from a
-/// flag so the refusal has somewhere to travel FROM. self_homes is settable
-/// because it is the input that decides whether PAUSED is allowed.
-///
-/// change_tool() deliberately does NOT chain to AmsBackendMock: the mock runs
-/// the change on its own thread and emits slot events, whose deferred AmsState
-/// writes can outlive this fixture's teardown and land in a LATER test's
-/// async-lifetime skip window (test_filament_dispatch_surfaces.cpp counts those
-/// exactly). Nothing here asserts simulated motion, only the dispatch result.
-class GateBackend : public AmsBackendMock, public IFeederControl, public ILaneFaults {
+/// Backend double over the real AmsBackendToolChanger: its tool map is what
+/// makes ToolState delegate to the backend instead of the Tn gcode fallback.
+/// The swap and the park are recorded instead of sent, and answer straight from
+/// a flag so a refusal has somewhere to travel FROM; the real backend's own
+/// gates (not started, busy, printing) still run ahead of them. self_homes is
+/// settable because it is the input that decides whether PAUSED is allowed.
+class GateBackend : public helix::test::ToolChangerHelper, public ILaneFaults {
   public:
-    explicit GateBackend(int slots) : AmsBackendMock(slots) {}
+    explicit GateBackend(int slots) : ToolChangerHelper(slots) {
+        feed_status("ready", 0);
+    }
 
     void* capability(TypeTag tag) override {
-        if (tag == type_tag<IFeederControl>())
-            return static_cast<IFeederControl*>(this);
         // Lane fault answers only while a case sets carriage_fault, as AFC gives them.
         if (tag == type_tag<ILaneFaults>() && carriage_fault.has_value())
             return static_cast<ILaneFaults*>(this);
-        return AmsBackendMock::capability(tag);
+        return ToolChangerHelper::capability(tag);
     }
 
     bool self_homes = false;
@@ -73,15 +73,18 @@ class GateBackend : public AmsBackendMock, public IFeederControl, public ILaneFa
     int last_tool = -1;
     bool can_park = true;
     int park_calls = 0;
+    /// What traits() answers for carriage_can_be_empty: false stands in for a
+    /// shared toolhead, whose one head never leaves the carriage.
+    bool heads_dock = true;
     /// Slot reads, which take the backend's mutex: what a widget refresh costs it.
     mutable int slot_info_calls = 0;
 
-    /// The action get_system_info() reports in place of the mock's own; IDLE
-    /// leaves the mock's.
+    /// The action get_system_info() reports in place of the backend's own; IDLE
+    /// leaves the backend's.
     AmsAction report_action = AmsAction::IDLE;
 
     AmsSystemInfo get_system_info() const override {
-        AmsSystemInfo info = AmsBackendMock::get_system_info();
+        AmsSystemInfo info = ToolChangerHelper::get_system_info();
         if (report_action != AmsAction::IDLE) {
             info.action = report_action;
         }
@@ -90,22 +93,18 @@ class GateBackend : public AmsBackendMock, public IFeederControl, public ILaneFa
 
     SlotInfo get_slot_info(int slot_index) const override {
         ++slot_info_calls;
-        return AmsBackendMock::get_slot_info(slot_index);
+        return ToolChangerHelper::get_slot_info(slot_index);
     }
 
     BackendTraits traits() const override {
-        BackendTraits t = AmsBackendMock::traits();
+        BackendTraits t = ToolChangerHelper::traits();
         t.filament_ops_self_home = self_homes;
+        t.carriage_can_be_empty = t.carriage_can_be_empty && heads_dock;
         return t;
     }
 
     bool supports_tool_park() const override {
         return can_park;
-    }
-
-    AmsError park_active_tool() override {
-        ++park_calls;
-        return AmsErrorHelper::success();
     }
 
     /// What fault_concerns_carriage() answers; unset publishes no ILaneFaults.
@@ -138,13 +137,19 @@ class GateBackend : public AmsBackendMock, public IFeederControl, public ILaneFa
         return AmsErrorHelper::success();
     }
 
-    AmsError change_tool(int tool_number) override {
+  protected:
+    AmsError do_change_tool(int tool_number) override {
         ++change_tool_calls;
         last_tool = tool_number;
         if (tool_change_should_fail) {
             return AmsError(AmsResult::TOOL_CHANGE_FAILED, "forced failure",
                             "Tool change did not complete", "Check the filament path and retry");
         }
+        return AmsErrorHelper::success();
+    }
+
+    AmsError do_park_active_tool() override {
+        ++park_calls;
         return AmsErrorHelper::success();
     }
 };
@@ -180,13 +185,11 @@ struct ToolChangerRig {
         ToolState::instance().update_from_status({{"toolchanger", {{"tool_number", 0}}}});
 
         auto owned = std::make_unique<GateBackend>(slots > 0 ? slots : heads);
-        owned->set_tool_changer_mode(true);
-        owned->set_operation_delay(0);
-        REQUIRE(owned->start());
         backend = owned.get();
         AmsState::instance().deinit_subjects();
         AmsState::instance().init_subjects(true);
         AmsState::instance().set_backend(std::move(owned));
+        load_heads();
 
         // The tile's tap callbacks, as the widget registry registers them before
         // any XML is built.
@@ -204,12 +207,28 @@ struct ToolChangerRig {
         ui::set_test_notification_warning_hook(nullptr);
         ui::set_test_notification_error_hook(nullptr);
         if (backend) {
-            backend->wait_for_operation_thread();
             backend->stop();
         }
         AmsState::instance().deinit_subjects();
         ToolState::instance().deinit_subjects();
         ui::UpdateQueue::instance().drain_until_empty();
+    }
+
+    /// Each tool holds a spool the user named: a dark PLA, a light PETG, then
+    /// red ABS and teal PLA in turn.
+    void load_heads() {
+        static constexpr std::pair<uint32_t, const char*> kSpools[] = {
+            {0x1A1A1A, "PLA"}, {0xF2F2F2, "PETG"}, {0xD62828, "ABS"}, {0x2A9D8F, "PLA"}};
+        const int slots = backend->get_system_info().total_slots;
+        for (int i = 0; i < slots; ++i) {
+            SlotInfo info = backend->get_slot_info(i);
+            const auto& spool = kSpools[static_cast<size_t>(i) % std::size(kSpools)];
+            info.color_rgb = spool.first;
+            info.material = spool.second;
+            REQUIRE(helix::test::apply_edit(*backend, i, info).success());
+        }
+        backend->slot_info_calls = 0;
+        ui::UpdateQueue::instance().drain();
     }
 
     ToolChangerRig(const ToolChangerRig&) = delete;

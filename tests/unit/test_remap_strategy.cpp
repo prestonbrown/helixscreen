@@ -361,68 +361,11 @@ TEST_CASE("requires_preprint_send agrees with build_preprint_gcode output",
     }
 }
 
-// ---------------------------------------------------------------------------
-// The MOCK has to satisfy the same invariant. An empty build in Snapmaker mode makes
-// the controller start directly, so a head picked under --test never reaches the wire
-// while the picker logs it as stored, and the U1's remap chain goes unexercised in
-// every mock run, which is where this feature is developed.
-// ---------------------------------------------------------------------------
-
-TEST_CASE("Mock in Snapmaker mode satisfies requires_preprint_send/build agreement",
-          "[ams][strategy][preprint][mock]") {
-    AmsBackendMock mock(4);
-    mock.set_snapmaker_mode(true);
-
-    REQUIRE(mock.requires_preprint_send());
-    // An empty string breaks the gate's promise and silently drops the user's remap.
-    REQUIRE_FALSE(mock.build_preprint_gcode({0}, {}).empty());
-}
-
-TEST_CASE("Mock without Snapmaker mode neither requires a pre-send nor emits gcode",
-          "[ams][strategy][preprint][mock]") {
+TEST_CASE("Mock neither requires a pre-send nor emits gcode", "[ams][strategy][preprint][mock]") {
     // A backend that does not gate on the pre-send must have nothing to send.
     AmsBackendMock mock(4);
     REQUIRE_FALSE(mock.requires_preprint_send());
     REQUIRE(mock.build_preprint_gcode({0, 1, 2}, {{0, 1}}).empty());
-
-    // Tool-changer mode is the mock's other non-Snapmaker shape.
-    mock.set_tool_changer_mode(true);
-    REQUIRE_FALSE(mock.requires_preprint_send());
-    REQUIRE(mock.build_preprint_gcode({0, 1, 2}, {{0, 1}}).empty());
-}
-
-TEST_CASE("Mock Snapmaker pre-print gcode is byte-identical to the real backend",
-          "[ams][strategy][preprint][mock]") {
-    // The mock has to emit what the printer will actually be sent, or a format
-    // change lands untested on hardware. Compared against the real builder rather
-    // than a literal, so this cannot drift when the format moves.
-    AmsBackendMock mock(4);
-    mock.set_snapmaker_mode(true);
-    SnapmakerProbe real;
-
-    struct Case {
-        std::set<int> tools;
-        std::map<int, int> remap;
-    };
-    const Case cases[] = {
-        {{0}, {}},          // single tool, no remap
-        {{0, 1, 2, 3}, {}}, // every head, identity
-        {{0, 2}, {{0, 3}}}, // the "print T0 from head 4" ask in #962
-        {{0, 1}, {{1, 0}}}, // colliding heads (dedup path)
-        {{5}, {}},          // extended tool -> firmware head 0
-    };
-
-    for (const auto& c : cases) {
-        const std::string from_mock = mock.build_preprint_gcode(c.tools, c.remap);
-        const std::string from_real = real.build_preprint_gcode(c.tools, c.remap);
-        CAPTURE(from_mock, from_real);
-        REQUIRE(from_mock == from_real);
-        REQUIRE_FALSE(from_mock.empty());
-    }
-
-    // Empty tool set is the one input that legitimately yields nothing, on both.
-    REQUIRE(mock.build_preprint_gcode({}, {}).empty());
-    REQUIRE(real.build_preprint_gcode({}, {}).empty());
 }
 
 TEST_CASE("remap_block answers the backend's half before anything else", "[ams][strategy][block]") {

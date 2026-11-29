@@ -4,16 +4,12 @@
 #include "ams_backend_mock.h"
 
 #include "afc_defaults.h"
-#include "helix_thread.h"
-#if HELIX_HAS_SNAPMAKER
-#include "ams_backend_snapmaker.h"
-#endif
 #include "ams_backend_afc.h"
 #include "ams_backend_happy_hare.h"
-#include "ams_backend_toolchanger.h"
 #include "ams_bypass_policy.h"
 #include "display_numbering.h"
 #include "filament_database.h"
+#include "helix_thread.h"
 #include "hh_defaults.h"
 #include "lane_source_store.h"
 #include "lane_translation.h"
@@ -692,28 +688,6 @@ bool AmsBackendMock::is_filament_loaded() const {
     return system_info_.filament_loaded;
 }
 
-bool AmsBackendMock::can_unload_from_toolhead(int slot_index) const {
-    bool tool_changer = false;
-    int carriage = -1;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        tool_changer = tool_changer_mode_;
-        carriage = system_info_.current_slot;
-        if (tool_changer && (slot_index < 0 || slot_index >= system_info_.total_slots)) {
-            return false;
-        }
-    }
-
-    // Lane-based modes keep the inherited status rule; only a changer narrows to
-    // the carriage. Called outside the lock because the base walks get_slot_info()
-    // and get_topology(), both of which take it.
-    if (!tool_changer) {
-        return AmsBackend::can_unload_from_toolhead(slot_index);
-    }
-
-    return carriage >= 0 && slot_index == carriage;
-}
-
 std::optional<bool> AmsBackendMock::toolhead_filament_unaccounted() const {
     std::lock_guard<std::mutex> lock(mutex_);
     if (!mock_toolhead_unaccounted_) {
@@ -757,16 +731,10 @@ PathSegment AmsBackendMock::get_slot_filament_segment(int slot_index) const {
     }
 
     // Determine filament position based on the slot's unit topology.
-    // PARALLEL (tool changer): each lane has its own toolhead, filament loaded to nozzle.
+    // PARALLEL: each lane has its own toolhead, filament loaded to nozzle.
     // HUB/LINEAR: non-active slots have filament sitting at prep sensor.
-    bool is_parallel = tool_changer_mode_;
-    if (!is_parallel) {
-        const auto* unit = system_info_.get_unit_for_slot(slot_index);
-        if (unit && unit->topology == PathTopology::PARALLEL) {
-            is_parallel = true;
-        }
-    }
-
+    const auto* unit = system_info_.get_unit_for_slot(slot_index);
+    const bool is_parallel = unit && unit->topology == PathTopology::PARALLEL;
     return is_parallel ? PathSegment::NOZZLE : PathSegment::PREP;
 }
 
@@ -778,8 +746,7 @@ PathSegment AmsBackendMock::infer_error_segment() const {
 AmsError AmsBackendMock::load_filament(int slot_index) {
     if (const HeadFilamentOps ops = head_filament_ops(std::max(slot_index, 0));
         ops.load != FilamentOpSupport::Automatic) {
-        // The backend this persona stands in for refuses the same way.
-        return AmsError(AmsResult::NOT_SUPPORTED, "No filament feed for this tool", ops.load_reason,
+        return AmsError(AmsResult::NOT_SUPPORTED, "No automatic filament load", ops.load_reason,
                         "");
     }
     {
@@ -831,8 +798,8 @@ AmsError AmsBackendMock::load_filament(int slot_index) {
 AmsError AmsBackendMock::unload_filament(int slot_index) {
     if (const HeadFilamentOps ops = head_filament_ops(std::max(slot_index, 0));
         ops.unload != FilamentOpSupport::Automatic) {
-        return AmsError(AmsResult::NOT_SUPPORTED, "No filament unload on this tool changer",
-                        ops.unload_reason, "");
+        return AmsError(AmsResult::NOT_SUPPORTED, "No automatic filament unload", ops.unload_reason,
+                        "");
     }
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -865,8 +832,6 @@ AmsError AmsBackendMock::unload_filament(int slot_index) {
 
 bool AmsBackendMock::supports_tool_park() const {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (system_info_.type == AmsType::TOOL_CHANGER || system_info_.type == AmsType::SNAPMAKER)
-        return true;
     // An AFC persona parks as the real backend does: only with a Toolchanger unit.
     return system_info_.type == AmsType::AFC &&
            std::any_of(system_info_.units.begin(), system_info_.units.end(),
@@ -916,14 +881,6 @@ BackendTraits AmsBackendMock::traits_locked() const {
     case AmsType::AFC:
         t = AmsBackendAfc::kTraits;
         break;
-    case AmsType::TOOL_CHANGER:
-        t = AmsBackendToolChanger::kTraits;
-        break;
-#if HELIX_HAS_SNAPMAKER
-    case AmsType::SNAPMAKER:
-        t = AmsBackendSnapmaker::kTraits;
-        break;
-#endif
     default:
         break;
     }
@@ -940,67 +897,6 @@ BackendTraits AmsBackendMock::traits_locked() const {
     t.has_environment_sensors = mode.empty() || mode == "passive" || mode == "dryer" ||
                                 mode == "slot" || mode == "emu_dryer";
     return t;
-}
-
-AmsError AmsBackendMock::load_filament_batch(const std::vector<int>& slots) {
-    return run_filament_batch(slots, /*load=*/true);
-}
-
-AmsError AmsBackendMock::unload_filament_batch(const std::vector<int>& slots) {
-    return run_filament_batch(slots, /*load=*/false);
-}
-
-AmsError AmsBackendMock::run_filament_batch(const std::vector<int>& slots, bool load) {
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-
-        if (!running_) {
-            return AmsErrorHelper::not_connected("Mock backend not started");
-        }
-
-        if (system_info_.action != AmsAction::IDLE) {
-            return AmsErrorHelper::busy(ams_action_to_string(system_info_.action));
-        }
-
-        if (slots.empty()) {
-            return AmsErrorHelper::invalid_parameter("batch filament op with no slots");
-        }
-
-        for (int slot : slots) {
-            if (!slots_.is_valid_index(slot)) {
-                return AmsErrorHelper::invalid_slot(lane_noun_locked(), slot,
-                                                    slots_.slot_count() - 1);
-            }
-            if (load) {
-                const auto* entry = slots_.get(slot);
-                if (!entry || entry->info.status == SlotStatus::EMPTY) {
-                    return AmsErrorHelper::slot_not_available(lane_noun_locked(), slot);
-                }
-            }
-        }
-
-#if HELIX_HAS_SNAPMAKER
-        // The real script, not a re-implementation: the mock rehearses what the
-        // printer would be sent (same reasoning as build_preprint_gcode).
-        spdlog::info("[AmsBackendMock] Batch {} G-code: {}", load ? "load" : "unload",
-                     AmsBackendSnapmaker::batch_feed_gcode(slots, load));
-#endif
-
-        system_info_.action = load ? AmsAction::LOADING : AmsAction::UNLOADING;
-        system_info_.operation_detail = std::string(load ? "Batch load: " : "Batch unload: ") +
-                                        std::to_string(slots.size()) +
-                                        (slots.size() == 1 ? " slot" : " slots");
-        filament_segment_ = load ? PathSegment::SPOOL : PathSegment::NOZZLE;
-    }
-
-    emit_event(EVENT_STATE_CHANGED);
-    if (load) {
-        schedule_completion(AmsAction::LOADING, kEventLoadComplete, slots.front());
-    } else {
-        schedule_completion(AmsAction::UNLOADING, kEventUnloadComplete);
-    }
-
-    return AmsErrorHelper::success();
 }
 
 AmsError AmsBackendMock::select_slot(int slot_index) {
@@ -2337,64 +2233,11 @@ bool AmsBackendMock::is_realistic_mode() const {
     return realistic_mode_;
 }
 
-void AmsBackendMock::set_tool_changer_mode(bool enabled) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    tool_changer_mode_ = enabled;
-
-    if (enabled) {
-        system_info_.type = AmsType::TOOL_CHANGER;
-        system_info_.type_name = "Tool Changer (Mock)";
-        system_info_.supports_bypass = false; // Not applicable for tool changers
-
-        // Use parallel topology (each slot → own toolhead)
-        topology_ = PathTopology::PARALLEL;
-
-        if (!system_info_.units.empty()) {
-            // klipper-toolchanger publishes no per-tool filament sensor.
-            system_info_.units[0].has_toolhead_sensor = false;
-            system_info_.units[0].name = "Mock Tool Changer";
-        }
-
-        // Tool changers have no AMS-style device settings
-        mock_device_sections_.clear();
-        mock_device_actions_.clear();
-
-        if (const char* env = std::getenv("HELIX_MOCK_TOOLCHANGER_TOOL")) {
-            const int mounted = helix::mock::toolchanger_start_tool(env, slots_.slot_count());
-            system_info_.current_tool = mounted;
-            system_info_.current_slot = mounted;
-        }
-
-        spdlog::info("[AmsBackendMock] Tool changer mode enabled ({} tools)", slots_.slot_count());
-    } else {
-        system_info_.type = AmsType::HAPPY_HARE;
-        system_info_.type_name = "Happy Hare (Mock)";
-        system_info_.supports_bypass = true;
-        topology_ = PathTopology::LINEAR;
-
-        if (!system_info_.units.empty()) {
-            system_info_.units[0].name = "Mock MMU";
-        }
-
-        mock_device_sections_ = helix::printer::hh_default_sections();
-        mock_device_actions_ = helix::printer::hh_default_actions();
-
-        spdlog::info("[AmsBackendMock] Tool changer mode disabled, reverting to filament system");
-    }
-}
-
-bool AmsBackendMock::is_tool_changer_mode() const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    return tool_changer_mode_;
-}
-
 void AmsBackendMock::set_afc_mode(bool enabled) {
     std::lock_guard<std::mutex> lock(mutex_);
     afc_mode_ = enabled;
 
     if (enabled) {
-        tool_changer_mode_ = false;
-
         // Respect gate count from constructor (via HELIX_AMS_GATES)
         int lane_count = system_info_.total_slots;
         if (lane_count <= 0)
@@ -2409,8 +2252,7 @@ void AmsBackendMock::set_afc_mode(bool enabled) {
 
         auto afc_caps = helix::printer::afc_default_capabilities();
         system_info_.endless_spool_enabled = afc_caps.supports_endless_spool;
-        // Restore the capability flags: an earlier Snapmaker scenario on the
-        // same instance clears them, and an AFC scenario has AFC's per-slot edits.
+        // An AFC scenario has AFC's per-slot edits, whatever ran on this instance before.
         endless_spool_supported_ = afc_caps.supports_endless_spool;
         endless_spool_editable_ = afc_caps.supports_endless_spool;
         system_info_.supports_bypass = afc_caps.supports_bypass;
@@ -2600,7 +2442,6 @@ void AmsBackendMock::set_multi_unit_mode(bool enabled) {
     multi_unit_mode_ = enabled;
 
     if (enabled) {
-        tool_changer_mode_ = false;
         torture_mode_ = false;
 
         system_info_.type = AmsType::AFC;
@@ -2770,7 +2611,6 @@ void AmsBackendMock::set_mixed_topology_mode(bool enabled) {
     mixed_topology_mode_ = enabled;
 
     if (enabled) {
-        tool_changer_mode_ = false;
         multi_unit_mode_ = false;
         torture_mode_ = false;
 
@@ -2781,8 +2621,7 @@ void AmsBackendMock::set_mixed_topology_mode(bool enabled) {
 
         auto afc_caps = helix::printer::afc_default_capabilities();
         system_info_.endless_spool_enabled = afc_caps.supports_endless_spool;
-        // Restore the capability flags: an earlier Snapmaker scenario on the
-        // same instance clears them, and an AFC scenario has AFC's per-slot edits.
+        // An AFC scenario has AFC's per-slot edits, whatever ran on this instance before.
         endless_spool_supported_ = afc_caps.supports_endless_spool;
         endless_spool_editable_ = afc_caps.supports_endless_spool;
         system_info_.supports_bypass = afc_caps.supports_bypass;
@@ -2956,7 +2795,6 @@ void AmsBackendMock::set_vivid_mixed_mode(bool enabled) {
     vivid_mixed_mode_ = enabled;
 
     if (enabled) {
-        tool_changer_mode_ = false;
         multi_unit_mode_ = false;
         mixed_topology_mode_ = false;
         torture_mode_ = false;
@@ -2968,8 +2806,7 @@ void AmsBackendMock::set_vivid_mixed_mode(bool enabled) {
 
         auto afc_caps = helix::printer::afc_default_capabilities();
         system_info_.endless_spool_enabled = afc_caps.supports_endless_spool;
-        // Restore the capability flags: an earlier Snapmaker scenario on the
-        // same instance clears them, and an AFC scenario has AFC's per-slot edits.
+        // An AFC scenario has AFC's per-slot edits, whatever ran on this instance before.
         endless_spool_supported_ = afc_caps.supports_endless_spool;
         endless_spool_editable_ = afc_caps.supports_endless_spool;
         system_info_.supports_bypass = afc_caps.supports_bypass;
@@ -3137,101 +2974,6 @@ bool AmsBackendMock::is_vivid_mixed_mode() const {
     return vivid_mixed_mode_;
 }
 
-void AmsBackendMock::set_snapmaker_mode(bool enabled) {
-    std::lock_guard<std::mutex> lock(mutex_);
-#if !HELIX_HAS_SNAPMAKER
-    // Backend compiled out (device targets set HELIX_HAS_SNAPMAKER=0): snapmaker
-    // emulation delegates to the real backend's statics for command fidelity,
-    // so it cannot run here. Refuse the mode rather than emulate a shape the
-    // real firmware would not produce.
-    if (enabled) {
-        spdlog::warn(
-            "[AMS Mock] Snapmaker mode refused: backend not compiled in (HELIX_HAS_SNAPMAKER=0)");
-    }
-    snapmaker_mode_ = false;
-    return;
-#endif
-    snapmaker_mode_ = enabled;
-    if (!enabled) {
-        return;
-    }
-
-    // Disable conflicting modes — mirror the real AmsBackendSnapmaker shape.
-    tool_changer_mode_ = false;
-    afc_mode_ = false;
-    multi_unit_mode_ = false;
-    mixed_topology_mode_ = false;
-    vivid_mixed_mode_ = false;
-    htlf_toolchanger_mode_ = false;
-    torture_mode_ = false;
-
-    // 4 slots, PARALLEL topology (each lane is its own toolhead), no tool
-    // mapping editing, no endless spool, no bypass — see AmsBackendSnapmaker.
-    topology_ = PathTopology::PARALLEL;
-    system_info_.type = AmsType::SNAPMAKER;
-    system_info_.type_name = "Snapmaker SnapSwap (Mock)";
-    system_info_.total_slots = 4;
-    system_info_.endless_spool_enabled = false;
-    endless_spool_supported_ = false;
-    endless_spool_editable_ = false;
-    system_info_.supports_bypass = false;
-    system_info_.has_hardware_bypass_sensor = false;
-    system_info_.tip_method = TipMethod::NONE;
-
-    slots_.clear();
-    slots_.initialize("SnapSwap", {"1", "2", "3", "4"});
-
-    // Slot colors are deliberately DIFFERENT from u1_4color_ring.gcode's header
-    // tool colors (#E2DEDB, #080A0D, #F4C032, #E72F1D) so the two-tone swatch
-    // visibly shows intended(top) vs actual(bottom) mismatch.
-    auto populate_slot = [this](int gi, const char* material, uint32_t color,
-                                const char* color_name, SlotStatus status) {
-        auto* entry = slots_.get_mut(gi);
-        if (!entry) {
-            return;
-        }
-        entry->info.slot_index = gi;
-        entry->info.global_index = gi;
-        entry->info.material = material;
-        entry->info.color_rgb = color;
-        entry->info.color_name = color_name;
-        entry->info.status = status;
-        auto mat_info = filament::find_material(material);
-        if (mat_info) {
-            entry->info.nozzle_temp_min = mat_info->nozzle_min;
-            entry->info.nozzle_temp_max = mat_info->nozzle_max;
-            entry->info.bed_temp = mat_info->bed_temp;
-        }
-    };
-    populate_slot(0, "PLA", 0x1E9E4A, "Green", SlotStatus::AVAILABLE);
-    populate_slot(1, "PLA", 0xC71585, "Magenta", SlotStatus::AVAILABLE);
-    populate_slot(2, "PLA", 0x19C3D6, "Cyan", SlotStatus::AVAILABLE);
-    populate_slot(3, "PLA", 0xF08000, "Orange", SlotStatus::AVAILABLE);
-
-    // Fixed 1:1 tool<->slot identity, like the real U1 (overridable via
-    // HELIX_MOCK_REMAP / apply_remap_overrides()). set_tool_map() writes both
-    // directions, so a published mapped_tool always has its forward map
-    // beside it.
-    slots_.set_tool_map({0, 1, 2, 3});
-
-    // Set PARALLEL topology on the registry-built unit metadata so
-    // get_system_info() reports it (registry units default to LINEAR).
-    if (!system_info_.units.empty()) {
-        system_info_.units[0].topology = PathTopology::PARALLEL;
-        system_info_.units[0].name = "SnapSwap";
-        system_info_.units[0].display_name = "SnapSwap";
-    }
-
-    // An idle U1 has no task, so it publishes no routing at all — only the
-    // firmware's default table, which says nothing about any particular file.
-    // set_snapmaker_print_task() (or HELIX_MOCK_REMAP below) stages one.
-    set_snapmaker_task_locked({});
-
-    system_info_.current_tool = 0;
-    system_info_.current_slot = 0;
-    system_info_.filament_loaded = true;
-}
-
 void AmsBackendMock::apply_remap_overrides(const std::string& csv) {
     std::lock_guard<std::mutex> lock(mutex_);
     if (!slots_.is_initialized()) {
@@ -3288,16 +3030,6 @@ void AmsBackendMock::apply_remap_overrides(const std::string& csv) {
     }
 
     slots_.set_tool_map(forward);
-
-    // On a U1 a remap does not move the lanes: it becomes the print task's
-    // extruder_map_table, which is what get_tool_mapping() answers from. Staging
-    // it as a task is what keeps this knob's purpose — showing a non-identity
-    // routing in the swatches — working, since the attachment map does not
-    // stand in for the routing. Head N owns lane N there, so the CSV's slot
-    // numbers are already head numbers.
-    if (snapmaker_mode_) {
-        set_snapmaker_task_locked(forward);
-    }
 }
 
 void AmsBackendMock::set_htlf_toolchanger_mode(bool enabled) {
@@ -3305,7 +3037,6 @@ void AmsBackendMock::set_htlf_toolchanger_mode(bool enabled) {
     htlf_toolchanger_mode_ = enabled;
 
     if (enabled) {
-        tool_changer_mode_ = false;
         multi_unit_mode_ = false;
         mixed_topology_mode_ = false;
         vivid_mixed_mode_ = false;
@@ -3318,8 +3049,7 @@ void AmsBackendMock::set_htlf_toolchanger_mode(bool enabled) {
 
         auto afc_caps = helix::printer::afc_default_capabilities();
         system_info_.endless_spool_enabled = afc_caps.supports_endless_spool;
-        // Restore the capability flags: an earlier Snapmaker scenario on the
-        // same instance clears them, and an AFC scenario has AFC's per-slot edits.
+        // An AFC scenario has AFC's per-slot edits, whatever ran on this instance before.
         endless_spool_supported_ = afc_caps.supports_endless_spool;
         endless_spool_editable_ = afc_caps.supports_endless_spool;
         system_info_.supports_bypass = afc_caps.supports_bypass;
@@ -3646,12 +3376,10 @@ void AmsBackendMock::apply_afc_profile_locked(const AfcMockLane* lanes, int lane
     // Disable conflicting modes. afc_mode_ stays ON: this profile IS an AFC rig,
     // and the AFC capability overrides read that flag (see the header note).
     afc_mode_ = true;
-    tool_changer_mode_ = false;
     multi_unit_mode_ = false;
     mixed_topology_mode_ = false;
     vivid_mixed_mode_ = false;
     htlf_toolchanger_mode_ = false;
-    snapmaker_mode_ = false;
 
     system_info_.type = AmsType::AFC;
     system_info_.type_name = type_name;
@@ -3768,8 +3496,8 @@ PathTopology AmsBackendMock::get_unit_topology(int unit_index) const {
 
 bool AmsBackendMock::slot_has_prep_sensor(int slot_index) const {
     std::lock_guard<std::mutex> lock(mutex_);
-    // Every persona's lanes carry an entry sensor except a tool changer's.
-    return system_info_.type != AmsType::TOOL_CHANGER && slots_.is_valid_index(slot_index);
+    // Every persona's lanes carry an entry sensor.
+    return slots_.is_valid_index(slot_index);
 }
 
 void AmsBackendMock::set_slot_at_feeder(int slot_index) {
@@ -4156,9 +3884,6 @@ AmsError AmsBackendMock::apply_endless_spool_backup(int slot_index, int backup_s
 
 AmsBackendMock::RemapStrategy AmsBackendMock::get_remap_strategy() const {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (snapmaker_mode_) {
-        return RemapStrategy::PrePrintSend;
-    }
     return remap_strategy_;
 }
 
@@ -4168,78 +3893,8 @@ bool AmsBackendMock::remap_ready() const {
 }
 
 bool AmsBackendMock::owns_tool_mapping_table() const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    // The U1 owns none — its extruders are independent. Every other mode stands
-    // in for a backend that does, including the tool changer, whose table is
-    // identity but real and rewritten by ASSIGN_TOOL.
-    return !snapmaker_mode_;
-}
-
-bool AmsBackendMock::tool_numbers_name_lanes() const {
-    if (!owns_tool_mapping_table())
-        return false;
-    std::lock_guard<std::mutex> lock(mutex_);
-    return !tool_changer_mode_;
-}
-
-HeadFilamentOps AmsBackendMock::head_filament_ops(int head) const {
-    bool changer = false;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        changer = system_info_.type == AmsType::TOOL_CHANGER;
-    }
-    // The mock tool changer has no firmware feed, so it answers as
-    // AmsBackendToolChanger does without one.
-    if (changer) {
-        return AmsBackendToolChanger::head_ops_for(/*feeds_head=*/false, /*cut_to_unload=*/false);
-    }
-    return AmsBackend::head_filament_ops(head);
-}
-
-int AmsBackendMock::filament_head_count() const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    return is_tool_changer(system_info_.type) ? system_info_.total_slots : 1;
-}
-
-std::optional<int> AmsBackendMock::head_for_slot(int slot) const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    if (slot < 0 || slot >= system_info_.total_slots) {
-        return std::nullopt;
-    }
-    return is_tool_changer(system_info_.type) ? slot : 0;
-}
-
-std::optional<int> AmsBackendMock::head_source_slot(int head, const AmsSystemInfo& info) const {
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (is_tool_changer(system_info_.type)) {
-            if (head < 0 || head >= system_info_.total_slots) {
-                return std::nullopt;
-            }
-            return head;
-        }
-    }
-    return AmsBackend::head_source_slot(head, info);
-}
-
-std::optional<bool> AmsBackendMock::head_has_filament(int head) const {
-    bool per_tool = false;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        per_tool = is_tool_changer(system_info_.type);
-        if (per_tool && (head < 0 || head >= system_info_.total_slots)) {
-            return std::nullopt;
-        }
-    }
-    if (per_tool) {
-        return can_unload_from_toolhead(head);
-    }
-    return AmsBackend::head_has_filament(head);
-}
-
-int AmsBackendMock::max_heads_per_filament_op() const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    return snapmaker_mode_ ? system_info_.total_slots : 1;
+    // Every mode stands in for a lane-multiplexing backend, which owns one.
+    return true;
 }
 
 void AmsBackendMock::set_remap_strategy(RemapStrategy strategy) {
@@ -4262,85 +3917,9 @@ void AmsBackendMock::set_remap_ready(bool ready) {
     remap_ready_ = ready;
 }
 
-std::string AmsBackendMock::build_preprint_gcode(const std::set<int>& tools_used,
-                                                 const std::map<int, int>& remap) const {
-    bool snapmaker = false;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        snapmaker = snapmaker_mode_;
-    }
-    if (!snapmaker) {
-        return "";
-    }
-#if HELIX_HAS_SNAPMAKER
-    // The real builder, not a re-implementation of it: the mock exists to
-    // rehearse what the printer will be sent, so a divergence here would be a
-    // test rig teaching the wrong command format.
-    return AmsBackendSnapmaker::preprint_gcode(tools_used, remap);
-#else
-    return ""; // Unreachable: set_snapmaker_mode() refuses the mode when gated out.
-#endif
-}
-
 std::vector<int> AmsBackendMock::get_tool_mapping() const {
     std::lock_guard<std::mutex> lock(mutex_);
-
-    // Tool changers don't support tool mapping (tools ARE slots)
-    if (tool_changer_mode_) {
-        return {};
-    }
-
-    if (snapmaker_mode_) {
-#if HELIX_HAS_SNAPMAKER
-        // The real gate, not a re-implementation of it — same reason
-        // build_preprint_gcode() delegates to the real builder. Without it the
-        // mock publishes the attachment map as this print's routing, and
-        // FilamentMapper::effective_routing() believes any non-empty answer.
-        return AmsBackendSnapmaker::task_routing(snapmaker_extruders_used_,
-                                                 snapmaker_extruder_map_);
-#else
-        return {}; // Unreachable: set_snapmaker_mode() refuses the mode when gated out.
-#endif
-    }
-
     return slots_.build_system_info().tool_to_slot_map;
-}
-
-helix::FirmwareRouting AmsBackendMock::firmware_default_routing() const {
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (snapmaker_mode_) {
-#if HELIX_HAS_SNAPMAKER
-            return AmsBackendSnapmaker::default_routing();
-#endif
-            // Unreachable: set_snapmaker_mode() refuses the mode when the backend
-            // is compiled out, so fall through to the base answer.
-        }
-    }
-    // The base reads get_tool_mapping(), which takes mutex_ itself.
-    return AmsBackend::firmware_default_routing();
-}
-
-void AmsBackendMock::set_snapmaker_print_task(std::vector<int> routing) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    set_snapmaker_task_locked(std::move(routing));
-}
-
-void AmsBackendMock::set_snapmaker_task_locked(std::vector<int> routing) {
-    snapmaker_extruder_map_ = std::move(routing);
-    snapmaker_extruders_used_.assign(
-        static_cast<size_t>(system_info_.total_slots > 0 ? system_info_.total_slots : 0), false);
-    for (int head : snapmaker_extruder_map_) {
-        if (head >= 0 && head < static_cast<int>(snapmaker_extruders_used_.size())) {
-            snapmaker_extruders_used_[static_cast<size_t>(head)] = true;
-        }
-    }
-    if (snapmaker_extruder_map_.empty()) {
-        spdlog::debug("[AmsBackendMock] Snapmaker print task cleared - no routing published");
-    } else {
-        spdlog::info("[AmsBackendMock] Snapmaker print task: {} tool(s) routed",
-                     snapmaker_extruder_map_.size());
-    }
 }
 
 // ============================================================================

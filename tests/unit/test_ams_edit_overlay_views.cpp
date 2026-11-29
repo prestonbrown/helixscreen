@@ -20,6 +20,7 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/ams_edit_overlay_view_access.h"
 #include "../test_helpers/ams_state_test_access.h"
+#include "../test_helpers/backend_harness.h"
 #include "../test_helpers/backend_user_edit.h"
 #include "../test_helpers/config_test_access.h"
 #include "../test_helpers/log_capture.h"
@@ -952,25 +953,35 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture,
     close_editor_overlay();
 
     // A tool changer's lane is the tool, spelled in the tool number style.
-    backend->set_tool_changer_mode(true);
+    // On the fixture's mock printer, whose database answers the lane write.
+    auto changer = std::make_unique<helix::AmsBackendToolChanger>(&api, &client);
+    changer->set_discovered_tools({"T0", "T1", "T2", "T3"});
+    AmsBackend* tc = changer.get();
+    backend = nullptr;
+    AmsState::instance().set_backend(std::move(changer));
+    REQUIRE(tc->start().success());
+    helix::test::fire_status(
+        client, nlohmann::json{{"toolchanger", {{"status", "ready"}, {"tool_number", 0}}}});
+    UpdateQueue::instance().drain_until_empty();
     SettingsManager::instance().init_subjects();
     SettingsManager::instance().set_tool_number_style_setting(ToolNumberStyleSetting::Gcode);
     std::vector<std::string> toasts;
     helix::ui::set_test_toast_hook(
         [&](ToastSeverity, const std::string& msg, uint32_t) { toasts.push_back(msg); });
     REQUIRE(overlay.show_for_slot(
-        test_screen(), 2, backend->get_slot_info(2), nullptr,
+        test_screen(), 2, tc->get_slot_info(2), nullptr,
         [&](const AmsEditOverlay::EditResult& r) { commit_like_consumer(r); }));
     UpdateQueue::instance().drain();
     CHECK(std::string(lv_label_get_text(access.widget("header_title"))).rfind("T2", 0) == 0);
     // The toast an assign closes with names the lane the same way.
     access.set_cached_spools(two_spools());
     access.use_spool(22);
-    UpdateQueue::instance().drain();
+    UpdateQueue::instance().drain_until_empty();
     process_lvgl(10);
     REQUIRE_FALSE(toasts.empty());
     CHECK(toasts.back().rfind("T2: ", 0) == 0);
     helix::ui::set_test_toast_hook(nullptr);
+    tc->stop();
     SettingsManager::instance().set_tool_number_style_setting(ToolNumberStyleSetting::Auto);
 }
 

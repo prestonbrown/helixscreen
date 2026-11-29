@@ -21,6 +21,7 @@
 #include "../test_helpers/queued_start_fixture.h"
 #include "../test_helpers/registered_backend.h"
 #include "../test_helpers/scoped_mock_ams.h"
+#include "../test_helpers/u1_wire.h"
 #include "ams_backend_mock.h"
 #include "app_constants.h"
 #include "app_globals.h"
@@ -30,7 +31,9 @@
 #include "moonraker_client_mock.h"
 #include "printer_plugin_status_state.h"
 
+#include <array>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -289,50 +292,53 @@ TEST_CASE_METHOD(ReprintGatesFixture, "a reprint whose file checks stall gives u
 
 namespace {
 
-/// A pre-print-send backend that last routed tool 0 to head 3.
-class RoutedToHead3 : public AmsBackendMock {
-  public:
-    RoutedToHead3() : AmsBackendMock(4) {
-        set_snapmaker_mode(true);
-    }
-    std::vector<int> last_print_tool_mapping() const override {
-        return {3, 1, 2, 0};
-    }
-};
+/// A U1's heads, from head 0 up, as {color, grams on the spool}.
+using HeadLoad = std::pair<uint32_t, float>;
 
-void fill_head(AmsBackendMock& backend, int head, uint32_t rgb, float grams, SlotStatus status) {
-    auto slot = backend.get_slot_info(head);
-    slot.color_rgb = rgb;
-    slot.material = "PLA";
-    slot.remaining_weight_g = grams;
-    helix::test::apply_edit(backend, head, slot);
-    backend.force_slot_status(head, status);
+/// Seeds @p u1's heads: each color through the firmware's own frame, each
+/// spool's weight as the user enters it, the only place a U1 has one.
+void fill_heads(helix::AmsBackend& u1, helix::test::BackendHarness& wire,
+                const std::array<HeadLoad, 4>& heads) {
+    std::array<helix::test::U1Head, 4> frame_heads{};
+    for (size_t i = 0; i < heads.size(); ++i) {
+        frame_heads[i] = {"PLA", heads[i].first};
+    }
+    wire.fire_status(helix::test::u1_idle_frame(frame_heads));
+    helix::ui::UpdateQueue::instance().drain();
+    for (int head = 0; head < 4; ++head) {
+        auto slot = u1.get_slot_info(head);
+        slot.remaining_weight_g = heads[static_cast<size_t>(head)].second;
+        REQUIRE(helix::test::apply_edit(u1, head, slot).success());
+    }
+    helix::ui::UpdateQueue::instance().drain();
+    for (int head = 0; head < 4; ++head) {
+        CAPTURE(head);
+        const SlotInfo slot = u1.get_slot_info(head);
+        REQUIRE(slot.color_rgb == heads[static_cast<size_t>(head)].first);
+        REQUIRE(slot.remaining_weight_g == heads[static_cast<size_t>(head)].second);
+        REQUIRE(slot.is_present());
+    }
 }
 
 } // namespace
 
 TEST_CASE_METHOD(ReprintGatesFixture, "a reprint's gates judge the head its routing sends it to",
-                 "[reprint_gates][reprint][print_start][preprint]") {
+                 "[reprint_gates][reprint][print_start][preprint][snapmaker]") {
     AmsState::instance().init_subjects(true);
-    helix::test::RegisteredBackend<RoutedToHead3> backend;
-    backend->set_operation_delay(0);
-    backend->start();
-    helix::ui::UpdateQueue::instance().drain();
-    struct Stop {
-        AmsBackendMock& b;
-        ~Stop() {
-            helix::ui::UpdateQueue::instance().drain();
-            b.stop();
-        }
-    } stop{*backend};
+    helix::test::RegisteredU1 u1;
+    auto& backend = *u1;
     // Only head 3, where the last print ran tool 0, has enough filament; the
     // seed alone (tool 0 on head 0, or color matching on head 1) is short.
-    fill_head(*backend, 0, 0x0000FF, 60.0F, SlotStatus::LOADED);
-    fill_head(*backend, 1, 0xFF0000, 60.0F, SlotStatus::LOADED);
-    fill_head(*backend, 2, 0x00FF00, 60.0F, SlotStatus::LOADED);
-    fill_head(*backend, 3, 0xEE1010, 500.0F, SlotStatus::LOADED);
+    fill_heads(backend, backend.wire(),
+               {{{0x0000FF, 60.0F}, {0xFF0000, 60.0F}, {0x00FF00, 60.0F}, {0xEE1010, 500.0F}}});
+    // The last print ran tool 0 on head 3; its task has since ended.
+    backend.fire_status(helix::test::make_task_routing({3, 1, 2, 0}, {true, true, true, true}));
+    backend.fire_status(helix::test::make_task_routing({3, 1, 2, 0}, {false, false, false, false}));
     helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(backend->requires_preprint_send());
+    REQUIRE(backend.get_tool_mapping().empty());
+    REQUIRE_FALSE(backend.last_print_tool_mapping().empty());
+    REQUIRE(backend.last_print_tool_mapping()[0] == 3);
+    REQUIRE(backend.requires_preprint_send());
     PlantedGcode file("reprint_routed.gcode", "", kRedPla140g);
 
     reprint(file.name());
@@ -391,53 +397,22 @@ TEST_CASE_METHOD(ReprintGatesFixture, "a Print Files start ends a reprint waitin
     }
 }
 
-namespace {
-
-/// A pre-print-send backend with no recorded routing, whose firmware returns
-/// to identity (tool n on head n) at each print end.
-class UnroutedResetsToIdentity : public AmsBackendMock {
-  public:
-    UnroutedResetsToIdentity() : AmsBackendMock(4) {
-        set_snapmaker_mode(true);
-    }
-    std::vector<int> last_print_tool_mapping() const override {
-        return {};
-    }
-    bool default_print_routing_is_identity() const override {
-        return false;
-    }
-    helix::BackendTraits traits() const override {
-        helix::BackendTraits t = AmsBackendMock::traits();
-        t.print_routing_resets_to_identity = true;
-        return t;
-    }
-};
-
-} // namespace
-
 TEST_CASE_METHOD(ReprintGatesFixture,
                  "an unrouted reprint's gates judge head n for tool n where the firmware resets",
-                 "[reprint_gates][reprint][print_start][preprint]") {
+                 "[reprint_gates][reprint][print_start][preprint][snapmaker]") {
     AmsState::instance().init_subjects(true);
-    helix::test::RegisteredBackend<UnroutedResetsToIdentity> backend;
-    backend->set_operation_delay(0);
-    backend->start();
-    helix::ui::UpdateQueue::instance().drain();
-    struct Stop {
-        AmsBackendMock& b;
-        ~Stop() {
-            helix::ui::UpdateQueue::instance().drain();
-            b.stop();
-        }
-    } stop{*backend};
+    helix::test::RegisteredU1 u1;
+    auto& backend = *u1;
+    // No print task seen yet, and a U1 returns to tool n on head n at each
+    // print end.
+    REQUIRE(backend.last_print_tool_mapping().empty());
+    REQUIRE_FALSE(backend.default_print_routing_is_identity());
+    REQUIRE(backend.print_routing_resets_to_identity());
     // Tool 0 prints on head 0, which has plenty; color matching alone would
     // pick head 1, which is short.
-    fill_head(*backend, 0, 0x0000FF, 500.0F, SlotStatus::LOADED);
-    fill_head(*backend, 1, 0xFF0000, 60.0F, SlotStatus::LOADED);
-    fill_head(*backend, 2, 0x00FF00, 60.0F, SlotStatus::LOADED);
-    fill_head(*backend, 3, 0xFFFF00, 60.0F, SlotStatus::LOADED);
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(backend->requires_preprint_send());
+    fill_heads(backend, backend.wire(),
+               {{{0x0000FF, 500.0F}, {0xFF0000, 60.0F}, {0x00FF00, 60.0F}, {0xFFFF00, 60.0F}}});
+    REQUIRE(backend.requires_preprint_send());
     PlantedGcode file("reprint_unrouted_reset.gcode", "", kRedPla140g);
 
     reprint(file.name());

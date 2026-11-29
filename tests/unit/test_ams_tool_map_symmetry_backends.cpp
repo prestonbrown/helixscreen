@@ -639,28 +639,12 @@ TEST_CASE("AD5X IFS module identity map publishes both directions", "[ams][ad5x_
 
 // Mock — the test double must not model an impossible state
 
-TEST_CASE("Mock Snapmaker mode publishes both directions", "[ams][mock]") {
-    helix::AmsBackendMock backend(4);
-    backend.set_operation_delay(0);
-    backend.set_snapmaker_mode(true);
-
-    auto info = backend.get_system_info();
-    REQUIRE(info.total_slots == 4);
-    REQUIRE(info.tool_to_slot_map.size() == 4);
-    for (int i = 0; i < 4; ++i) {
-        CHECK(mapped_tool_of(info, i) == i);
-        CHECK(slot_of_tool(info, i) == i);
-    }
-    require_symmetric(info);
-}
-
 TEST_CASE("Mock HELIX_MOCK_REMAP override publishes both directions", "[ams][mock]") {
     // The knob exists to stage a remapped printer. It wrote mapped_tool only,
     // so it staged a system whose two halves disagreed — a shape no backend can
     // produce, and therefore a useless thing to test a UI against.
     helix::AmsBackendMock backend(4);
     backend.set_operation_delay(0);
-    backend.set_snapmaker_mode(true);
     backend.apply_remap_overrides("0:2,2:0");
 
     auto info = backend.get_system_info();
@@ -678,7 +662,6 @@ TEST_CASE("Mock HELIX_MOCK_REMAP override publishes both directions", "[ams][moc
 TEST_CASE("Mock remap override clears a previous override", "[ams][mock]") {
     helix::AmsBackendMock backend(4);
     backend.set_operation_delay(0);
-    backend.set_snapmaker_mode(true);
     backend.apply_remap_overrides("0:3");
     REQUIRE(mapped_tool_of(backend.get_system_info(), 3) == 0);
 

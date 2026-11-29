@@ -22,6 +22,7 @@
 #include "../test_helpers/ams_state_test_access.h"
 #include "../test_helpers/backend_user_edit.h"
 #include "../test_helpers/scoped_geometry.h"
+#include "../test_helpers/u1_wire.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "ams_types.h"
@@ -222,7 +223,7 @@ namespace {
 
 /// Every visible sidebar action on the AMS panel at the current geometry, in
 /// every shipped language, on Happy Hare's mock (Home, Check slots), AFC's
-/// (Reset) and the Snapmaker's (Load... and Unload... for its parallel heads).
+/// (Reset) and a U1's (Load... and Unload... for its parallel heads).
 /// Each label sits inside its button and each button on screen. With
 /// @p whole_in, the languages listed must show their full text; the rest may
 /// ellipsize, inside the button.
@@ -245,11 +246,18 @@ void check_action_labels(XMLTestFixture& fx, std::initializer_list<const char*> 
 
         for (const char* backend : {"happy_hare", "afc", "snapmaker"}) {
             CAPTURE(backend);
-            auto mock = std::make_unique<AmsBackendMock>(4);
-            mock->set_afc_mode(std::strcmp(backend, "afc") == 0);
-            mock->set_snapmaker_mode(std::strcmp(backend, "snapmaker") == 0);
-            REQUIRE(mock->start().success());
-            AmsState::instance().set_backend(std::move(mock));
+            if (std::strcmp(backend, "snapmaker") == 0) {
+                auto u1 = std::make_unique<helix::test::WiredBackend<AmsBackendSnapmaker>>();
+                auto* wired = u1.get();
+                AmsState::instance().set_backend(std::move(u1));
+                REQUIRE(wired->start().success());
+                wired->fire_status(helix::test::u1_idle_frame());
+            } else {
+                auto mock = std::make_unique<AmsBackendMock>(4);
+                mock->set_afc_mode(std::strcmp(backend, "afc") == 0);
+                REQUIRE(mock->start().success());
+                AmsState::instance().set_backend(std::move(mock));
+            }
             AmsState::instance().init_subjects(true);
             AmsState::instance().sync_from_backend();
 
@@ -266,8 +274,8 @@ void check_action_labels(XMLTestFixture& fx, std::initializer_list<const char*> 
             lv_area_t screen;
             lv_obj_get_coords(fx.test_screen(), &screen);
             int checked = 0;
-            const std::string reset_key =
-                AmsState::instance().get_backend()->as<IGateSelector>()->reset_button_label();
+            const auto* gates = AmsState::instance().get_backend()->as<IGateSelector>();
+            const std::string reset_key = gates ? gates->reset_button_label() : std::string();
             const std::pair<const char*, std::string> buttons[] = {
                 {"btn_unload", "Unload"},
                 {"btn_batch_unload", "Unload..."},

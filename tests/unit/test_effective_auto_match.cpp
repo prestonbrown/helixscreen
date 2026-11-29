@@ -47,8 +47,10 @@
 #include "ui_print_select_detail_view.h"
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/backend_harness.h"
 #include "../test_helpers/print_status_panel_test_access.h"
 #include "ams_backend_mock.h"
+#include "ams_backend_snapmaker.h"
 #include "ams_remap.h"
 #include "ams_state.h"
 #include "app_globals.h"
@@ -89,29 +91,37 @@ struct AutoMatchFixture : public LVGLTestFixture {
         helix::ui::UpdateQueue::instance().drain();
     }
 
-    /// The three shapes the rule has to tell apart. The mock models all three,
-    /// so no case here is a re-implementation of the predicate.
+    /// The three shapes the rule has to tell apart: the mock for two of them and
+    /// the real U1 backend for the third, so no case here is a re-implementation
+    /// of the predicate.
     enum class Shape {
         Persistent,   ///< AFC / CFS / Happy Hare / QIDI: Native, writes a table
         PreprintOnly, ///< Snapmaker U1: PrePrintSend + requires_preprint_send()
         NeitherRoute, ///< ACE: RemapStrategy::None — no picker exists
     };
 
-    static AmsBackendMock* install_backend(Shape shape) {
+    /// The mock answers Persistent by default and NeitherRoute when told to.
+    static std::unique_ptr<AmsBackend> make_mock(Shape shape) {
         auto mock = std::make_unique<AmsBackendMock>(4);
-        if (shape == Shape::PreprintOnly) {
-            mock->set_snapmaker_mode(true);
-        } else if (shape == Shape::NeitherRoute) {
+        if (shape == Shape::NeitherRoute) {
             // Declared explicitly rather than borrowed from tool-changer mode,
-            // which used to answer "no route" only because the mock contradicted
-            // the real AmsBackendToolChanger. That mode now declares Native, as
-            // the backend it emulates always did.
+            // which declares Native, as AmsBackendToolChanger does.
             mock->set_remap_strategy(AmsBackend::RemapStrategy::None);
         }
-        auto* raw = mock.get();
-        AmsState::instance().set_backend(std::move(mock));
+        return mock;
+    }
 
-        // Load-bearing: if the mock ever stopped modelling a shape, every
+    static AmsBackend* install_backend(Shape shape) {
+        std::unique_ptr<AmsBackend> backend;
+        if (shape == Shape::PreprintOnly) {
+            backend = std::make_unique<helix::test::WiredBackend<AmsBackendSnapmaker>>();
+        } else {
+            backend = make_mock(shape);
+        }
+        auto* raw = backend.get();
+        AmsState::instance().set_backend(std::move(backend));
+
+        // Load-bearing: if a backend ever stopped modelling its shape, every
         // assertion below would still pass while testing only one branch. Pin
         // BOTH inputs to the rule — whether the pick can be carried out at all,
         // and whether the route writes a table — because the second alone is

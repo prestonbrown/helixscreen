@@ -113,21 +113,33 @@ std::string expected_seg_label(int i) {
                : "T" + std::to_string(i);
 }
 
-/// A tool-changer mock as the connected backend, for as long as it lives.
+/// The connected backend, for as long as it lives: the real tool changer, which
+/// parks, or the mock's filament system, which has no tool to park.
 struct ParkingBackend {
-    AmsBackendMock* backend = nullptr;
+    AmsBackend* backend = nullptr;
+    AmsBackendMock* mock = nullptr;
     explicit ParkingBackend(bool tool_changer) {
-        auto owned = std::make_unique<AmsBackendMock>(3);
-        owned->set_tool_changer_mode(tool_changer);
-        owned->set_operation_delay(0);
-        REQUIRE(owned->start());
+        std::unique_ptr<AmsBackend> owned;
+        if (tool_changer) {
+            auto tc = std::make_unique<helix::test::ToolChangerHelper>(3);
+            tc->feed_status("ready", 0);
+            owned = std::move(tc);
+        } else {
+            auto filament_system = std::make_unique<AmsBackendMock>(3);
+            filament_system->set_operation_delay(0);
+            REQUIRE(filament_system->start());
+            mock = filament_system.get();
+            owned = std::move(filament_system);
+        }
         backend = owned.get();
         AmsState::instance().deinit_subjects();
         AmsState::instance().init_subjects(true);
         AmsState::instance().set_backend(std::move(owned));
     }
     ~ParkingBackend() {
-        backend->wait_for_operation_thread();
+        if (mock) {
+            mock->wait_for_operation_thread();
+        }
         backend->stop();
         AmsState::instance().deinit_subjects();
         helix::ui::UpdateQueue::instance().drain_until_empty();
@@ -320,7 +332,8 @@ TEST_CASE_METHOD(ToolSwitcherFixture,
                  "tool_switcher: a head's colour comes from its own slot, and an unknown one is "
                  "flagged rather than drawn",
                  "[widget_size][tool_switcher][1784]") {
-    ParkingBackend parking(/*tool_changer=*/true);
+    // A seeded filament system: the colours are its lanes', whatever the heads.
+    ParkingBackend parking(/*tool_changer=*/false);
     const SlotInfo slot0 = parking.backend->get_slot_info(0);
     REQUIRE(slot0.status != SlotStatus::EMPTY);
     REQUIRE(slot0.color_rgb != kAmsDefaultSlotColor);
@@ -355,7 +368,7 @@ TEST_CASE_METHOD(ToolSwitcherFixture,
     // A slot that runs empty keeps reporting its old colour; the head reads
     // as unknown, and the change reaches the published head on its own.
     REQUIRE(subject_int(seg(1, "has_color").c_str()) == 1);
-    parking.backend->force_slot_status(1, SlotStatus::EMPTY);
+    parking.mock->force_slot_status(1, SlotStatus::EMPTY);
     AmsState::instance().bump_slots_version();
     process_lvgl(30);
     REQUIRE(parking.backend->get_slot_info(1).color_rgb != kAmsDefaultSlotColor);
