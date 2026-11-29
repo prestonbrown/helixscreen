@@ -547,6 +547,9 @@ TEST_CASE("redact::names_in_text scrubs the network name and keeps the error rea
          ", bssid=aa:bb:cc:dd:ee:ff"},
         {"ssid=\"A b\" then ssid=\"C d\"", "C d", "\" then ssid=\""},
         {"ssid=\"unterminated", "unterminated", "ssid=\""},
+        // wpa_supplicant's SET_NETWORK command names it after a space.
+        {"Command failed: SET_NETWORK 0 ssid \"Home Net\" (error code: -2)", "Home Net",
+         "\" (error code: -2)"},
     };
     for (const Row& r : rows) {
         const std::string out = helix::redact::names_in_text(r.line);

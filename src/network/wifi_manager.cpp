@@ -331,7 +331,7 @@ void WiFiManager::handle_init_failed(bool silent, const std::string& msg) {
         tried_fallback_ = true;
         spdlog::warn("[WiFiManager] WiFi backend INIT_FAILED ({}); "
                      "falling back to wpa_supplicant",
-                     msg);
+                     helix::redact::names_in_text(msg));
         // CRITICAL: INIT_FAILED fires from inside the backend's init worker
         // thread. Calling backend_->stop() here would invoke
         // init_thread_.join() on the currently-executing thread, producing
@@ -359,9 +359,11 @@ void WiFiManager::handle_init_failed(bool silent, const std::string& msg) {
     // Backend initialization failed asynchronously - notify user (unless silent)
     if (!silent) {
         // INIT_FAILED fires on the backend's init worker; the toast is main-thread only.
-        helix::ui::queue_update("WiFiManager::init_failed_toast", [msg]() {
-            NOTIFY_ERROR(lv_tr("WiFi initialization failed: {}"), msg);
-        });
+        // NOTIFY_ERROR logs the text it shows, so the toast carries the scrubbed copy.
+        helix::ui::queue_update("WiFiManager::init_failed_toast",
+                                [shown = helix::redact::names_in_text(msg)]() {
+                                    NOTIFY_ERROR(lv_tr("WiFi initialization failed: {}"), shown);
+                                });
     } else {
         spdlog::debug("[WiFiManager] WiFi init failed (silent): {}",
                       helix::redact::names_in_text(msg));
@@ -811,7 +813,7 @@ void WiFiManager::apply_connect_result(uint64_t generation, const std::string& s
             notify_unresponsive();
         } else {
             NOTIFY_ERROR(lv_tr("Failed to connect to WiFi network '{}': {}"),
-                         helix::redact::ssid(ssid), reason);
+                         helix::redact::ssid(ssid), helix::redact::names_in_text(reason, ssid));
         }
         // Clear in-progress + take the callback under the lock, then invoke the
         // local copy OUTSIDE the lock (the callback may re-enter WiFiManager).
