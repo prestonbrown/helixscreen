@@ -58,9 +58,7 @@ inline bool check_gl_error(const char* operation) {
     return true;
 }
 
-// ============================================================
 // GL Context Save/Restore (RAII)
-// ============================================================
 // The LVGL display backend may have a GL context bound on this thread.
 // We must save, bind ours, and restore on scope exit.
 
@@ -76,7 +74,6 @@ class SdlGlContextGuard {
                                     static_cast<SDL_GLContext>(our_context));
         if (rc != 0) {
             spdlog::error("[GCode GLES] SDL_GL_MakeCurrent failed: {}", SDL_GetError());
-            // Restore previous context on failure
             if (saved_context_) {
                 SDL_GL_MakeCurrent(saved_window_, saved_context_);
             }
@@ -132,7 +129,6 @@ class EglContextGuard {
                              static_cast<EGLContext>(our_context));
         if (!ok_) {
             spdlog::error("[GCode GLES] eglMakeCurrent failed: 0x{:X}", eglGetError());
-            // Restore previous context on failure
             if (saved_context_ != EGL_NO_CONTEXT) {
                 eglMakeCurrent(saved_display_, saved_draw_, saved_read_, saved_context_);
             }

@@ -15,17 +15,13 @@
 namespace helix {
 namespace gcode {
 
-// ============================================================================
 // DetectedOperation implementation
-// ============================================================================
 
 std::string DetectedOperation::display_name() const {
     return helix::category_name(type);
 }
 
-// ============================================================================
 // PrintStartCallInfo implementation
-// ============================================================================
 
 namespace {
 
@@ -66,14 +62,12 @@ std::string PrintStartCallInfo::with_skip_params(
         return raw_line;
     }
 
-    // Start with the original line, trimmed of trailing whitespace/newlines
     std::string modified = raw_line;
     while (!modified.empty() && (modified.back() == '\n' || modified.back() == '\r' ||
                                  modified.back() == ' ' || modified.back() == '\t')) {
         modified.pop_back();
     }
 
-    // Append skip parameters (validated for safe characters)
     for (const auto& [param_name, param_value] : skip_params) {
         // Validate param_name contains only safe characters (A-Z, 0-9, _)
         // This prevents injection of malformed parameters
@@ -99,9 +93,7 @@ std::string PrintStartCallInfo::with_skip_params(
     return modified;
 }
 
-// ============================================================================
 // ScanResult implementation
-// ============================================================================
 
 bool ScanResult::has_operation(OperationType type) const {
     return std::any_of(operations.begin(), operations.end(),
@@ -124,9 +116,7 @@ std::vector<DetectedOperation> ScanResult::get_operations(OperationType type) co
     return result;
 }
 
-// ============================================================================
 // GCodeOpsDetector implementation
-// ============================================================================
 
 GCodeOpsDetector::GCodeOpsDetector(const DetectionConfig& config) : config_(config) {
     init_default_patterns();
@@ -137,10 +127,8 @@ std::string GCodeOpsDetector::operation_type_name(OperationType type) {
 }
 
 void GCodeOpsDetector::init_default_patterns() {
-    // ========================================================================
     // Build patterns from shared operation_patterns.h registry
-    // ========================================================================
-    // All patterns are now defined in a single place (operation_patterns.h)
+    // All patterns are defined in a single place (operation_patterns.h)
     // and used by both GCodeOpsDetector and PrintStartAnalyzer.
 
     for (size_t i = 0; i < kOperationKeywordsCount; ++i) {
@@ -227,7 +215,6 @@ template <typename NextLine> ScanResult GCodeOpsDetector::scan_lines(NextLine ne
             break;
         }
 
-        // Check for layer marker (stop scanning)
         if (config_.stop_at_layer_marker && is_layer_marker(line)) {
             spdlog::debug("[GCodeOpsDetector] Layer marker at line {}, stopping", line_number);
             break;
@@ -235,12 +222,10 @@ template <typename NextLine> ScanResult GCodeOpsDetector::scan_lines(NextLine ne
 
         // Skip comment-only lines and empty lines (but still track byte offset)
         if (!line.empty() && line[0] != ';') {
-            // Check for PRINT_START or START_PRINT macro call (case-insensitive)
             std::string upper_line = helix::text_io::to_upper(line);
 
             // Capture the PRINT_START call info (first occurrence only)
             if (!result.print_start.found) {
-                // Look for PRINT_START (more common) or START_PRINT
                 size_t ps_pos = upper_line.find("PRINT_START");
                 size_t sp_pos = upper_line.find("START_PRINT");
 
@@ -259,7 +244,6 @@ template <typename NextLine> ScanResult GCodeOpsDetector::scan_lines(NextLine ne
                 }
             }
 
-            // Also parse params from the START_PRINT line
             if (upper_line.find("START_PRINT") != std::string::npos) {
                 parse_start_print_params(line, line_number, byte_offset, result);
             }
@@ -281,7 +265,6 @@ template <typename NextLine> ScanResult GCodeOpsDetector::scan_lines(NextLine ne
 
 void GCodeOpsDetector::check_line(const std::string& line, size_t line_number, size_t byte_offset,
                                   ScanResult& result) const {
-    // Trim leading whitespace for matching
     size_t start = line.find_first_not_of(" \t");
     if (start == std::string::npos) {
         return;
@@ -321,7 +304,6 @@ void GCodeOpsDetector::check_line(const std::string& line, size_t line_number, s
                 op.type = pattern.type;
                 op.embedding = pattern.embedding;
                 op.raw_line = line;
-                // Extract actual command from line (first word before space/params)
                 size_t space_pos = trimmed.find(' ');
                 op.macro_name =
                     (space_pos != std::string::npos) ? trimmed.substr(0, space_pos) : trimmed;
@@ -346,14 +328,13 @@ bool GCodeOpsDetector::is_first_extrusion(const std::string& line) const {
     for (std::string_view token : helix::text_io::split_ws(params)) {
         if (token.size() > 1 && (token[0] == 'E' || token[0] == 'e')) {
             const auto e_val = helix::text_io::parse_leading<float>(token.substr(1));
-            return e_val && *e_val > 0.001f; // Positive extrusion
+            return e_val && *e_val > 0.001f;
         }
     }
     return false;
 }
 
 bool GCodeOpsDetector::is_layer_marker(const std::string& line) const {
-    // Check for common layer change markers
     if (line.find(";LAYER_CHANGE") != std::string::npos) {
         return true;
     }
@@ -400,8 +381,6 @@ void GCodeOpsDetector::parse_start_print_params(const std::string& line, size_t 
 
     std::string upper_line = helix::text_io::to_upper(line);
 
-    // Parse all KEY=VALUE pairs from the line
-    // We scan for patterns like "KEY=" and extract the value
     size_t pos = 0;
     while (pos < upper_line.size()) {
         size_t eq_pos = upper_line.find('=', pos);
@@ -409,7 +388,6 @@ void GCodeOpsDetector::parse_start_print_params(const std::string& line, size_t 
             break;
         }
 
-        // Extract key (scan backwards from '=' to find start of key)
         size_t key_start = eq_pos;
         while (key_start > 0 && upper_line[key_start - 1] != ' ' &&
                upper_line[key_start - 1] != '\t') {
@@ -432,7 +410,6 @@ void GCodeOpsDetector::parse_start_print_params(const std::string& line, size_t 
         // Include slicer-style short params (MESH, QGL, NOZZLE_CLEAN, etc.)
         auto match = helix::match_parameter_to_category(key, true);
         if (match) {
-            // Determine if enabled based on semantic
             bool enabled = false;
             if (match->semantic == helix::ParameterSemantic::OPT_IN) {
                 // PERFORM_*, DO_*, FORCE_*, or short names: enabled if value is truthy
@@ -443,7 +420,6 @@ void GCodeOpsDetector::parse_start_print_params(const std::string& line, size_t 
             }
 
             if (enabled) {
-                // Check if we already have this operation type
                 OperationType op_type = match->category;
                 bool already_detected = std::any_of(
                     result.operations.begin(), result.operations.end(),

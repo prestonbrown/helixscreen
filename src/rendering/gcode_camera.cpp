@@ -36,7 +36,6 @@ void GCodeCamera::rotate(float delta_azimuth, float delta_elevation) {
     azimuth_ += delta_azimuth;
     elevation_ += delta_elevation;
 
-    // Wrap azimuth to [0, 360)
     while (azimuth_ >= 360.0f)
         azimuth_ -= 360.0f;
     while (azimuth_ < 0.0f)
@@ -70,7 +69,7 @@ void GCodeCamera::pan(float delta_x, float delta_y) {
 void GCodeCamera::zoom(float factor) {
     zoom_level_ *= factor;
 
-    // Clamp zoom to reasonable range (increased max for close inspection)
+    // Clamp zoom to reasonable range (the 100x max allows close inspection)
     zoom_level_ = std::clamp(zoom_level_, 0.1f, 100.0f);
 
     update_matrices();
@@ -247,7 +246,6 @@ void GCodeCamera::set_isometric_view() {
 
 void GCodeCamera::set_azimuth(float azimuth) {
     azimuth_ = azimuth;
-    // Wrap azimuth to [0, 360)
     while (azimuth_ >= 360.0f)
         azimuth_ -= 360.0f;
     while (azimuth_ < 0.0f)
@@ -262,7 +260,7 @@ void GCodeCamera::set_elevation(float elevation) {
 }
 
 void GCodeCamera::set_zoom_level(float zoom) {
-    // Clamp zoom to reasonable range (increased max for close inspection)
+    // Clamp zoom to reasonable range (the 100x max allows close inspection)
     zoom_level_ = std::clamp(zoom, 0.1f, 100.0f);
     update_matrices();
 }

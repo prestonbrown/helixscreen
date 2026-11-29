@@ -73,7 +73,6 @@ void generate_mesh_quads(bed_mesh_renderer_t* renderer) {
     renderer->quads.clear();
 
     // Pre-allocate capacity to avoid reallocations during generation
-    // Number of quads = (rows-1) × (cols-1)
     int expected_quads = (renderer->rows - 1) * (renderer->cols - 1);
     renderer->quads.reserve(static_cast<size_t>(expected_quads));
     helix::MemoryMonitor::log_now("bed_mesh_quads_reserved");
@@ -117,7 +116,6 @@ void generate_mesh_quads(bed_mesh_renderer_t* renderer) {
                              (row + 1) / rows_minus_1 *
                                  (renderer->mesh_area_max_y - renderer->mesh_area_min_y);
 
-                // Convert printer coordinates to world space
                 base_x_0 = helix::mesh::printer_x_to_world_x(printer_x0, renderer->bed_center_x,
                                                              renderer->coord_scale);
                 base_x_1 = helix::mesh::printer_x_to_world_x(printer_x1, renderer->bed_center_x,
@@ -286,7 +284,6 @@ void generate_mesh_quads(bed_mesh_renderer_t* renderer) {
             plane_cols = static_cast<int>(std::ceil((plane_max_x - plane_min_x) / mesh_cell_x)) + 1;
             plane_rows = static_cast<int>(std::ceil((plane_max_y - plane_min_y) / mesh_cell_y)) + 1;
 
-            // Clamp to reasonable limits
             plane_cols = std::max(2, std::min(plane_cols, 30));
             plane_rows = std::max(2, std::min(plane_rows, 30));
 

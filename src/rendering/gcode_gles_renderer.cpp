@@ -8,9 +8,7 @@
 namespace helix {
 namespace gcode {
 
-// ============================================================
 // RAII GL Handle Destructors
-// ============================================================
 
 GLBufferHandle::~GLBufferHandle() {
     if (id) {
@@ -30,9 +28,7 @@ GLRenderbufferHandle::~GLRenderbufferHandle() {
     }
 }
 
-// ============================================================
 // GLSL Shaders
-// ============================================================
 
 static const char* kVertexShaderDecls = R"(
     // Per-pixel Phong shading with camera-following light.
@@ -153,9 +149,7 @@ static const char* kFragmentShaderSource = R"(
     }
 )";
 
-// ============================================================
 // Construction / Destruction
-// ============================================================
 
 GCodeGLESRenderer::GCodeGLESRenderer() {
     // Selection cues from ui_xml/gcode_tokens.xml, resolved once here on the
@@ -182,9 +176,7 @@ GCodeGLESRenderer::~GCodeGLESRenderer() {
     spdlog::trace("[GCode GLES] GCodeGLESRenderer destroyed");
 }
 
-// ============================================================
 // GL Initialization
-// ============================================================
 
 #if !LV_USE_SDL
 // Open and initialize a native EGL display, then create the renderer's context
@@ -218,7 +210,6 @@ bool GCodeGLESRenderer::create_egl_context(void* egl_display, const char* label,
     auto display = static_cast<EGLDisplay>(egl_display);
     eglBindAPI(EGL_OPENGL_ES_API);
 
-    // Check surfaceless support
     const char* extensions = eglQueryString(display, EGL_EXTENSIONS);
     bool has_surfaceless =
         extensions && strstr(extensions, "EGL_KHR_surfaceless_context") != nullptr;
@@ -242,7 +233,6 @@ bool GCodeGLESRenderer::create_egl_context(void* egl_display, const char* label,
         return false;
     }
 
-    // Create context
     EGLint ctx_attribs[] = {EGL_CONTEXT_CLIENT_VERSION, 2, EGL_NONE};
     auto context = eglCreateContext(display, egl_config, EGL_NO_CONTEXT, ctx_attribs);
     if (context == EGL_NO_CONTEXT) {
@@ -250,7 +240,6 @@ bool GCodeGLESRenderer::create_egl_context(void* egl_display, const char* label,
         return false;
     }
 
-    // Create PBuffer if needed
     EGLSurface surface = EGL_NO_SURFACE;
     if (!has_surfaceless) {
         EGLint pbuf_attribs[] = {EGL_WIDTH, 1, EGL_HEIGHT, 1, EGL_NONE};
@@ -281,7 +270,6 @@ bool GCodeGLESRenderer::create_egl_context(void* egl_display, const char* label,
     EGLSurface test_surface = (surface != EGL_NO_SURFACE) ? surface : EGL_NO_SURFACE;
     if (!eglMakeCurrent(display, test_surface, test_surface, context)) {
         spdlog::debug("[GCode GLES] {} — eglMakeCurrent failed: 0x{:X}", label, eglGetError());
-        // Restore previous context
         if (had_previous_context)
             eglMakeCurrent(saved_display, saved_draw, saved_read, saved_context);
         if (surface != EGL_NO_SURFACE)
@@ -293,12 +281,10 @@ bool GCodeGLESRenderer::create_egl_context(void* egl_display, const char* label,
     // Release our context (compile_shaders will re-acquire it)
     eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
 
-    // Restore SDL's context
     if (had_previous_context) {
         eglMakeCurrent(saved_display, saved_draw, saved_read, saved_context);
     }
 
-    // Success — store state
     egl_display_ = display;
     egl_context_ = context;
     egl_surface_ = (surface != EGL_NO_SURFACE) ? static_cast<void*>(surface) : nullptr;
@@ -513,7 +499,6 @@ bool GCodeGLESRenderer::compile_shaders() {
     if (!program_)
         return false;
 
-    // Cache uniform/attribute locations
     u_mvp_ = glGetUniformLocation(program_, "u_mvp");
     u_normal_matrix_ = glGetUniformLocation(program_, "u_normal_matrix");
     u_light_dir_ = glGetUniformLocation(program_, "u_light_dir");
@@ -547,7 +532,7 @@ bool GCodeGLESRenderer::compile_shaders() {
 
 bool GCodeGLESRenderer::create_fbo(int width, int height) {
     if (fbo_.id && fbo_width_ == width && fbo_height_ == height) {
-        return true; // Already correct size
+        return true;
     }
 
     // Each scale switch rebuilds the FBO, so an out-of-memory here would otherwise repeat
@@ -587,7 +572,6 @@ bool GCodeGLESRenderer::create_fbo(int width, int height) {
     glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, color_rbo_.id);
     check_gl_error("glFramebufferRenderbuffer(color)");
 
-    // Depth renderbuffer (16-bit)
     glGenRenderbuffers(1, &depth_rbo_.id);
     glBindRenderbuffer(GL_RENDERBUFFER, depth_rbo_.id);
     glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, width, height);
@@ -627,7 +611,6 @@ void GCodeGLESRenderer::destroy_gl() {
         return;
 
 #if LV_USE_SDL
-    // Make our context current for GL resource cleanup
     if (sdl_gl_window_ && sdl_gl_context_) {
         SDL_GLContext saved_ctx = SDL_GL_GetCurrentContext();
         SDL_Window* saved_win = SDL_GL_GetCurrentWindow();
@@ -667,20 +650,17 @@ void GCodeGLESRenderer::destroy_gl() {
         sdl_gl_window_ = nullptr;
         release_sdl_video();
 
-        // Restore previous context
         if (saved_ctx) {
             SDL_GL_MakeCurrent(saved_win, saved_ctx);
         }
     }
 
 #else  // !LV_USE_SDL — EGL backend
-    // Save SDL's EGL state
     EGLDisplay saved_display = eglGetCurrentDisplay();
     EGLContext saved_context = eglGetCurrentContext();
     EGLSurface saved_draw = eglGetCurrentSurface(EGL_DRAW);
     EGLSurface saved_read = eglGetCurrentSurface(EGL_READ);
 
-    // Make our context current for GL cleanup
     if (egl_display_ && egl_context_) {
         if (saved_context != EGL_NO_CONTEXT)
             eglMakeCurrent(saved_display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
@@ -731,7 +711,6 @@ void GCodeGLESRenderer::destroy_gl() {
         egl_display_ = nullptr;
     }
 
-    // Restore SDL's EGL state
     if (saved_context != EGL_NO_CONTEXT) {
         eglMakeCurrent(saved_display, saved_draw, saved_read, saved_context);
     }
@@ -754,9 +733,7 @@ void GCodeGLESRenderer::destroy_gl() {
     spdlog::debug("[GCode GLES] GL resources destroyed");
 }
 
-// ============================================================
 // Geometry Upload
-// ============================================================
 
 // Creates a static VBO holding `bytes` of `data`. Returns an empty handle when GL reports an
 // error, and that error in `err`.
@@ -877,7 +854,6 @@ void GCodeGLESRenderer::upload_moving_mesh() {
 bool GCodeGLESRenderer::upload_geometry_chunk(const RibbonGeometry& geom,
                                               std::vector<LayerVBO>& vbos, size_t& next_layer,
                                               size_t total_layers) {
-    // Time budget: 8ms per frame for uploads
     constexpr auto kTimeBudget = std::chrono::milliseconds(8);
     auto start = std::chrono::steady_clock::now();
 

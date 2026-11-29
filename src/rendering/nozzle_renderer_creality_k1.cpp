@@ -56,10 +56,8 @@ void draw_nozzle_creality_k1(lv_layer_t* layer, int32_t cx, int32_t cy,
     int32_t vcut_top = body_bottom - vcut_height;
     int32_t tip_top = body_bottom;
 
-    // ========================================
     // STEP 0: Sloped upper section (~35% of body)
     // Narrower at top, widens to full body width at slope_bottom
-    // ========================================
     {
         int32_t top_half_width = body_half_width - slope_inset;
         lv_draw_fill_dsc_t fill;
@@ -123,9 +121,7 @@ void draw_nozzle_creality_k1(lv_layer_t* layer, int32_t cx, int32_t cy,
         lv_draw_line(layer, &line_dsc);
     }
 
-    // ========================================
     // STEP 1: Breakover line — subtle horizontal separator
-    // ========================================
     {
         lv_draw_line_dsc_t line_dsc;
         lv_draw_line_dsc_init(&line_dsc);
@@ -139,9 +135,7 @@ void draw_nozzle_creality_k1(lv_layer_t* layer, int32_t cx, int32_t cy,
         lv_draw_line(layer, &line_dsc);
     }
 
-    // ========================================
     // STEP 2: Fan section — vertical main body (~50%)
-    // ========================================
     {
         // Front face with vertical gradient
         nr_draw_gradient_rect(layer, cx - body_half_width, slope_bottom, cx + body_half_width,
@@ -164,21 +158,16 @@ void draw_nozzle_creality_k1(lv_layer_t* layer, int32_t cx, int32_t cy,
         lv_draw_line(layer, &line_dsc);
     }
 
-    // ========================================
     // STEP 3: Large circular fan duct (K1's dominant feature)
-    // ========================================
     {
-        // Fan center positioned in the middle of the fan section
         int32_t fan_cy = slope_bottom + fan_section_height / 2;
         int32_t fan_cx = cx;
         helix::nr_draw_fan_ring(layer, fan_cx, fan_cy, fan_radius, front_mid, front_light,
                                 metal_base, opa, true);
     }
 
-    // ========================================
     // STEP 4: Bottom V-cut section (~15% of body)
     // Two chamfered corners creating V-shape, flat bottom between them
-    // ========================================
     {
         int32_t cut_inset = body_half_width / 3; // How far the V cuts in from each side
         lv_draw_fill_dsc_t fill;
@@ -247,9 +236,7 @@ void draw_nozzle_creality_k1(lv_layer_t* layer, int32_t cx, int32_t cy,
         lv_draw_line(layer, &line_dsc);
     }
 
-    // ========================================
     // STEP 5: Nozzle tip (small brass/copper tip below V-cut)
-    // ========================================
     {
         helix::nr_draw_tinted_tip(layer, cx, tip_top, tip_top_width, tip_bottom_width, tip_height,
                                   nr_lighten(metal_base, 30), nr_darken(metal_base, 20), filament,

@@ -28,9 +28,7 @@ glm::mat4 dequant_matrix(const QuantizationParams& q) {
 // Fixed fill light direction (front-right)
 static constexpr glm::vec3 kLightFrontDir{0.6985074f, 0.1397015f, 0.6985074f};
 
-// ============================================================
 // FBO Rendering
-// ============================================================
 
 /// Layer ranges for the solid and ghost passes. ghosting is true when
 /// 0 <= progress_layer_ < max_layer.
@@ -50,7 +48,6 @@ bool GCodeGLESRenderer::setup_frame(const GCodeCamera& camera, float scale, bool
     int render_w = std::max(1, static_cast<int>(viewport_width_ * scale));
     int render_h = std::max(1, static_cast<int>(viewport_height_ * scale));
 
-    // Create/resize FBO
     if (!create_fbo(render_w, render_h)) {
         return false;
     }
@@ -82,7 +79,6 @@ bool GCodeGLESRenderer::setup_frame(const GCodeCamera& camera, float scale, bool
         return false;
     }
 
-    // Use shader program
     glUseProgram(program_);
 
     mvp = build_mvp(camera);
@@ -103,7 +99,6 @@ bool GCodeGLESRenderer::setup_frame(const GCodeCamera& camera, float scale, bool
     // skew a normal or flip winding.
     const glm::mat4 dequant = dequant_matrix(active_geometry_->quantization);
 
-    // Set uniforms
     mvp_dequant = mvp * dequant;
     glUniformMatrix4fv(u_mvp_, 1, GL_FALSE, glm::value_ptr(mvp_dequant));
     glUniformMatrix3fv(u_normal_matrix_, 1, GL_FALSE, glm::value_ptr(normal_mat));
@@ -129,7 +124,6 @@ bool GCodeGLESRenderer::setup_frame(const GCodeCamera& camera, float scale, bool
     glm::vec3 ambient{kAmbientIntensity};
     glUniform3fv(u_ambient_, 1, glm::value_ptr(ambient));
 
-    // Material
     glUniform1f(u_specular_intensity_, specular_intensity_);
     glUniform1f(u_specular_shininess_, specular_shininess_);
     glUniform1f(u_lift_strength_, kLiftStrength);
@@ -229,7 +223,6 @@ bool GCodeGLESRenderer::render_moving(const ParsedGCodeFile& gcode, const GCodeC
 int GCodeGLESRenderer::draw_layers(const std::vector<LayerVBO>& vbos, int layer_start,
                                    int layer_end, float color_scale, float alpha, int stride,
                                    size_t max_triangles) {
-    // Set uniforms for this draw batch
     glUniform4fv(u_base_color_, 1, glm::value_ptr(filament_color_));
     glUniform1f(u_color_scale_, color_scale);
     glUniform1f(u_base_alpha_, alpha);
@@ -306,9 +299,7 @@ int GCodeGLESRenderer::draw_layers(const std::vector<LayerVBO>& vbos, int layer_
     return layer;
 }
 
-// ============================================================
 // Time-sliced refinement
-// ============================================================
 
 void GCodeGLESRenderer::start_job(bool incremental, const CachedRenderState& scene) {
     const int previous_progress = job_.progress_layer;
@@ -422,9 +413,7 @@ void GCodeGLESRenderer::cancel_job() {
     have_complete_image_ = false;
 }
 
-// ============================================================
 // LVGL Output
-// ============================================================
 
 void GCodeGLESRenderer::draw_cached_to_lvgl(lv_layer_t* layer, const lv_area_t* widget_coords) {
     // LVGL thread: the newest finished frame render() installed.
@@ -444,7 +433,6 @@ bool GCodeGLESRenderer::read_frame(int widget_w, int widget_h, bool overlays_dra
     if (!fbo_.id || widget_w <= 0 || widget_h <= 0)
         return false;
 
-    // Read pixels from FBO
     glBindFramebuffer(GL_FRAMEBUFFER, fbo_.id);
 
     // Read RGBA from GPU (matches GL_RGBA8_OES renderbuffer format)
@@ -578,7 +566,6 @@ bool GCodeGLESRenderer::read_frame(int widget_w, int widget_h, bool overlays_dra
                 dst_row[di + 3] = src_row[si + 3] ? 255 : 0; // A
             }
         } else {
-            // No scaling: convert entire row RGBA→BGRA
             for (int dx = 0; dx < widget_w; ++dx) {
                 size_t si = static_cast<size_t>(dx) * 4;
                 size_t di = static_cast<size_t>(dx) * 4;
@@ -592,9 +579,7 @@ bool GCodeGLESRenderer::read_frame(int widget_w, int widget_h, bool overlays_dra
     return true;
 }
 
-// ============================================================
 // Selection Brackets (3D, GPU-side — drawn inside the FBO)
-// ============================================================
 
 static const char* kLineVertexShader = R"(
     uniform mat4 u_mvp;
@@ -724,9 +709,7 @@ void GCodeGLESRenderer::render_brackets_3d(const ParsedGCodeFile& gcode, const g
     glEnable(GL_DEPTH_TEST);
 }
 
-// ============================================================
 // Selection Silhouette (3D shell pass, drawn under the lit geometry)
-// ============================================================
 
 static const char* kShellVertexDecls = R"(
     // Selection tag. Consumes the same packed vertex layout as the lit program,
@@ -1002,9 +985,7 @@ void GCodeGLESRenderer::render_selection_tag(const ParsedGCodeFile& gcode,
     check_overlay_error("selection tag");
 }
 
-// ============================================================
 // Object Picking (CPU-side, no GL needed)
-// ============================================================
 
 std::optional<std::string> GCodeGLESRenderer::pick_object(const glm::vec2& screen_pos,
                                                           const ParsedGCodeFile& gcode,
@@ -1022,8 +1003,8 @@ std::optional<std::string> GCodeGLESRenderer::pick_object(const glm::vec2& scree
     // EVERY segment of every visible layer, and the test plate parses to 135,197
     // of them. Projecting eight corners per object first, and skipping segments
     // whose object's projected box is nowhere near the tap, turns most of that
-    // into one array lookup. The 2D picker got this treatment in 1ee6ba494; this
-    // is the same idea against the same data.
+    // into one array lookup. The 2D picker works the same way against the same
+    // data.
     //
     // Objects are keyed by interned index, so the candidate set is a flat array
     // rather than a set of strings.
@@ -1047,9 +1028,9 @@ std::optional<std::string> GCodeGLESRenderer::pick_object(const glm::vec2& scree
             continue;
         }
 
-        // This used to reject corners with std::abs(clip.w) < EPSILON, which let a
-        // corner BEHIND the camera through and mirrored it onto the screen,
-        // corrupting the candidate box. project_aabb_to_screen() rejects w <= EPSILON.
+        // project_aabb_to_screen() rejects corners with w <= EPSILON. Testing
+        // only std::abs(clip.w) < EPSILON would let a corner BEHIND the camera
+        // through and mirror it onto the screen, corrupting the candidate box.
         const ScreenBounds sb =
             project_aabb_to_screen(transform, box, viewport_width_, viewport_height_);
         // A box that projects to nothing usable stays a candidate: better to pay
@@ -1092,8 +1073,8 @@ std::optional<std::string> GCodeGLESRenderer::pick_object(const glm::vec2& scree
                 continue;
             }
 
-            // Was std::abs(w) < EPSILON here too, with the same behind-camera
-            // defect as the candidate pass above.
+            // project_clip_to_screen() rejects w <= EPSILON, the same
+            // behind-camera guard as the candidate pass above.
             const auto start_screen =
                 project_clip_to_screen(transform, segment.start, viewport_width_, viewport_height_);
             const auto end_screen =
@@ -1101,8 +1082,8 @@ std::optional<std::string> GCodeGLESRenderer::pick_object(const glm::vec2& scree
             if (!start_screen || !end_screen)
                 continue;
 
-            // Both endpoints must be on screen. This was spelled as an NDC range
-            // check on [-1, 1]; in screen pixels that is exactly the viewport rect.
+            // Both endpoints must be on screen. In screen pixels that is
+            // exactly the viewport rect.
             const auto on_screen = [&](const glm::vec2& p) {
                 return p.x >= 0.0f && p.x <= static_cast<float>(viewport_width_) && p.y >= 0.0f &&
                        p.y <= static_cast<float>(viewport_height_);

@@ -9,9 +9,7 @@
 namespace helix {
 namespace gcode {
 
-// ============================================================
 // Main Render Entry Point
-// ============================================================
 
 void GCodeGLESRenderer::render(lv_layer_t* layer,
                                const std::shared_ptr<const ParsedGCodeFile>& gcode,
@@ -304,9 +302,7 @@ GCodeRenderWorker::StepOutcome GCodeGLESRenderer::step_locked(const RenderReques
     return {};
 }
 
-// ============================================================
 // GPU crash-loop breaker (Layer 2, issues #966 / #1084 / #1085)
-// ============================================================
 
 void GCodeGLESRenderer::arm_gpu_guard() {
     if (gpu_guard_armed_)

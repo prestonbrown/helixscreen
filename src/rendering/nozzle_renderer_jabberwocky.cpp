@@ -14,11 +14,9 @@
 #include <cmath>
 #include <iterator>
 
-// ============================================================================
 // Polygon Data (design space: width=1000, height=1542)
 // Traced from JabberWocky V80 SVG (1420x1012)
 // Visual center measured from bounding box: X=500, Y=687
-// ============================================================================
 
 static constexpr int kDesignCenterX = 590;
 static constexpr int kDesignCenterY = 687;
@@ -754,9 +752,7 @@ enum : uint8_t {
 };
 } // namespace
 
-// ============================================================================
 // Main Drawing Function
-// ============================================================================
 
 void draw_nozzle_jabberwocky(lv_layer_t* layer, int32_t cx, int32_t cy,
                              std::optional<lv_color_t> filament, int32_t scale_unit, lv_opa_t opa) {

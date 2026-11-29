@@ -120,9 +120,7 @@ std::optional<double> parse_slicer_duration(std::string_view s) {
 namespace helix {
 namespace gcode {
 
-// ============================================================================
 // ParsedGCodeFile Methods
-// ============================================================================
 
 int ParsedGCodeFile::find_layer_at_z(float z) const {
     if (layers.empty()) {
@@ -154,16 +152,14 @@ int ParsedGCodeFile::find_layer_at_z(float z) const {
         } else if (layers[static_cast<size_t>(mid)].z_height > z) {
             right = mid - 1;
         } else {
-            return mid; // Exact match
+            return mid;
         }
     }
 
     return closest;
 }
 
-// ============================================================================
 // GCodeParser Implementation
-// ============================================================================
 
 GCodeParser::GCodeParser() {
     reset();
@@ -278,7 +274,6 @@ bool param_value_at(std::string_view line, size_t pos, float& out_value) {
 void GCodeParser::parse_line(std::string_view line) {
     lines_parsed_++;
 
-    // Extract and parse metadata comments before trimming
     size_t comment_pos = line.find(';');
     if (comment_pos != std::string_view::npos) {
         const std::string comment(line.substr(comment_pos));
@@ -306,13 +301,11 @@ void GCodeParser::parse_line(std::string_view line) {
         parse_tool_change_command(std::string(trimmed));
     }
 
-    // Check for EXCLUDE_OBJECT commands first
     if (starts_with(trimmed, "EXCLUDE_OBJECT")) {
         parse_exclude_object_command(std::string(trimmed));
         return;
     }
 
-    // Parse positioning mode commands
     if (trimmed == "G90") {
         is_absolute_positioning_ = true;
         return;
@@ -347,7 +340,6 @@ bool GCodeParser::parse_movement_command(std::string_view line) {
     bool has_extrusion = false;
     const AxisWords words = find_axis_words(line);
 
-    // Extract X, Y, Z parameters
     float value;
     if (param_value_at(line, words.x, value)) {
         new_position.x = is_absolute_positioning_ ? value : current_position_.x + value;
@@ -366,29 +358,24 @@ bool GCodeParser::parse_movement_command(std::string_view line) {
         // Otherwise fall back to Z-based detection (for older G-code without markers)
         if (std::abs(new_position.z - current_position_.z) > 0.001f) {
             if (use_layer_markers_) {
-                // Layer marker mode: only start layer if marker was seen
                 if (pending_layer_marker_) {
                     start_new_layer(new_position.z);
                     pending_layer_marker_ = false;
                 }
                 // Otherwise ignore Z movement (it's a z-hop or adjustment)
             } else {
-                // Legacy mode: every Z change is a new layer
                 start_new_layer(new_position.z);
             }
         }
     }
 
-    // Extract E (extrusion) parameter
     if (param_value_at(line, words.e, value)) {
         new_e = is_absolute_extrusion_ ? value : current_e_ + value;
         has_extrusion = true;
     }
 
-    // Add segment if there's XY movement
     if (has_movement &&
         (new_position.x != current_position_.x || new_position.y != current_position_.y)) {
-        // Determine if this is an extrusion move
         bool is_extruding = false;
         float e_delta = 0.0f;
         if (has_extrusion) {
@@ -501,7 +488,6 @@ void GCodeParser::parse_arc_command(std::string_view line, bool clockwise) {
         seg_end.y = cy + radius * std::sin(angle);
         seg_end.z = current_position_.z + (end_pos.z - current_position_.z) * t;
 
-        // Only add segment if there's XY movement
         if (seg_end.x != current_position_.x || seg_end.y != current_position_.y) {
             float seg_e_delta = is_extruding ? (total_e_delta / num_segments) : 0.0f;
             add_segment(current_position_, seg_end, is_extruding, seg_e_delta);
@@ -682,7 +668,6 @@ void GCodeParser::parse_metadata_comment(const std::string& line) {
     std::string_view line_sv(line);
     std::string_view after_semi = line_sv.substr(1);
 
-    // Skip leading whitespace
     size_t ws_start = 0;
     while (ws_start < after_semi.length() && std::isspace(after_semi[ws_start])) {
         ws_start++;
@@ -710,7 +695,6 @@ void GCodeParser::parse_metadata_comment(const std::string& line) {
     }
     const std::string value(kv->second);
 
-    // Convert key to lowercase for case-insensitive matching
     const std::string key_lower = helix::text_io::to_lower(kv->first);
 
     // Helper to check if key contains all substrings (fuzzy match)
@@ -805,7 +789,6 @@ void GCodeParser::parse_metadata_comment(const std::string& line) {
             return;
         }
 
-        // Remove "mm" suffix if present
         size_t mm_pos = numeric_value.find("mm");
         if (mm_pos != std::string::npos) {
             numeric_value = numeric_value.substr(0, mm_pos);
@@ -813,7 +796,6 @@ void GCodeParser::parse_metadata_comment(const std::string& line) {
 
         const auto parsed_width = helix::text_io::parse_leading<float>(numeric_value);
         if (!parsed_width) {
-            // Failed to parse width value
             return;
         }
         const float width = *parsed_width;
@@ -824,7 +806,6 @@ void GCodeParser::parse_metadata_comment(const std::string& line) {
             return;
         }
 
-        // Categorize by feature type
         if (contains_all({"first", "layer"}) || contains_all({"initial", "layer"})) {
             metadata_first_layer_extrusion_width_ = width;
             spdlog::trace("[GCode Parser] Parsed first layer extrusion width: {}mm", width);
@@ -943,7 +924,6 @@ std::optional<FeatureType> GCodeParser::extract_type_marker(const char* line, si
             return std::nullopt;
         }
     }
-    // Extract trimmed value.
     size_t v_start = k + kKeyLen;
     while (v_start < len && (line[v_start] == ' ' || line[v_start] == '\t')) {
         ++v_start;
@@ -1066,7 +1046,6 @@ void GCodeParser::add_segment(const glm::vec3& start, const glm::vec3& end, bool
     segment.extrusion_amount = e_delta;
     segment.feature_type = current_feature_type_;
 
-    // Multi-color support: Tag segment with current tool
     segment.tool_index = static_cast<int8_t>(current_tool_index_);
 
     // Wipe tower support: Tag wipe tower segments with interned special name
@@ -1098,11 +1077,9 @@ void GCodeParser::add_segment(const glm::vec3& start, const glm::vec3& end, bool
         float xy_distance = std::sqrt(dx * dx + dy * dy);
 
         if (xy_distance > 0.00001f) {
-            // Calculate filament cross-sectional area
             float filament_radius = metadata_filament_diameter_ / 2.0f;
             float filament_area = static_cast<float>(M_PI) * filament_radius * filament_radius;
 
-            // Calculate extruded volume: volume = e_delta * filament_area
             float volume = e_delta * filament_area;
 
             // Calculate width using Slic3r's oval cross-section formula
@@ -1181,7 +1158,6 @@ void GCodeParser::add_segment(const glm::vec3& start, const glm::vec3& end, bool
 }
 
 void GCodeParser::start_new_layer(float z) {
-    // Don't create duplicate layers at same Z
     if (!layers_.empty() && std::abs(layers_.back().z_height - z) < 0.001f) {
         return;
     }
@@ -1208,19 +1184,16 @@ void GCodeParser::start_new_layer(float z) {
 }
 
 std::string_view GCodeParser::trim_line(std::string_view sv) {
-    // Remove comments (everything after ';')
     size_t comment_pos = sv.find(';');
     if (comment_pos != std::string_view::npos) {
         sv = sv.substr(0, comment_pos);
     }
 
-    // Trim leading whitespace
     size_t start = 0;
     while (start < sv.length() && std::isspace(static_cast<unsigned char>(sv[start]))) {
         start++;
     }
 
-    // Trim trailing whitespace
     size_t end = sv.length();
     while (end > start && std::isspace(static_cast<unsigned char>(sv[end - 1]))) {
         end--;
@@ -1326,7 +1299,6 @@ ParsedGCodeFile GCodeParser::finalize(bool whole_file) {
     result.filament_color_hex = metadata_filament_color_;
     result.nozzle_diameter_mm = metadata_nozzle_diameter_;
 
-    // Transfer layer height + extrusion width metadata
     result.layer_height_mm = metadata_layer_height_;
     result.first_layer_height_mm = metadata_first_layer_height_;
     result.extrusion_width_mm = metadata_extrusion_width_;
@@ -1340,7 +1312,6 @@ ParsedGCodeFile GCodeParser::finalize(bool whole_file) {
                                                    : result.layer_height_mm,
                   result.extrusion_width_mm);
 
-    // Transfer multi-color tool palette
     result.tool_color_palette = tool_color_palette_;
 
     // Transfer the set of tool indices actually referenced by T-commands.
@@ -1352,13 +1323,11 @@ ParsedGCodeFile GCodeParser::finalize(bool whole_file) {
         result.tools_used_indices.insert(0);
     }
 
-    // Transfer interned object name table
     result.object_name_table = std::move(object_name_table_);
 
     spdlog::debug("[GCode Parser] Parsed G-code: {} layers, {} segments, {} objects",
                   result.layers.size(), result.total_segments, result.objects.size());
 
-    // Log warning summary if any out-of-range width calculations occurred
     if (out_of_range_width_count_ > 0) {
         spdlog::debug("[GCode Parser] {} segments had out-of-range calculated width (used default)",
                       out_of_range_width_count_);
@@ -1380,9 +1349,7 @@ ParsedGCodeFile GCodeParser::finalize(bool whole_file) {
     return result;
 }
 
-// ============================================================================
 // Thumbnail Extraction Implementation
-// ============================================================================
 
 // Base64 decoding table
 namespace {
@@ -1605,7 +1572,6 @@ std::string get_cached_thumbnail(const std::string& gcode_path, const std::strin
         filename = filename.substr(last_slash + 1);
     }
 
-    // Replace .gcode with .png
     size_t ext_pos = filename.rfind(".gcode");
     if (ext_pos != std::string::npos) {
         filename = filename.substr(0, ext_pos) + ".png";
@@ -1615,7 +1581,6 @@ std::string get_cached_thumbnail(const std::string& gcode_path, const std::strin
 
     std::string cache_path = cache_dir + "/" + filename;
 
-    // Check if cache exists and is newer than gcode file
     struct stat gcode_stat, cache_stat;
     if (stat(gcode_path.c_str(), &gcode_stat) == 0 && stat(cache_path.c_str(), &cache_stat) == 0) {
         if (helix::is_fresh(cache_stat.st_mtime, gcode_stat.st_mtime)) {
@@ -1632,7 +1597,6 @@ std::string get_cached_thumbnail(const std::string& gcode_path, const std::strin
         }
     }
 
-    // Ensure cache directory exists (create on-the-fly)
     struct stat dir_stat;
     if (stat(cache_dir.c_str(), &dir_stat) != 0) {
         if (mkdir(cache_dir.c_str(), 0750) != 0) {
@@ -1651,7 +1615,6 @@ std::string get_cached_thumbnail(const std::string& gcode_path, const std::strin
         return cache_path;
     }
 
-    // Log write failures only once
     if (!write_error_shown) {
         spdlog::warn(
             "[GCode Parser] Could not cache some thumbnails (further warnings suppressed)");
@@ -1670,18 +1633,14 @@ namespace {
  * @return true if line was a valid metadata comment
  */
 bool parse_metadata_line(const std::string& line, GCodeHeaderMetadata& metadata) {
-    // Skip if not a comment line
     if (line.empty() || line[0] != ';') {
         return false;
     }
 
-    // ====================
     // OrcaSlicer/PrusaSlicer format: "; generated by OrcaSlicer 2.3.1 on..."
-    // ====================
     const std::string generated_prefix = "; generated by ";
     if (line.rfind(generated_prefix, 0) == 0) {
         std::string slicer_info = line.substr(generated_prefix.length());
-        // Strip " on YYYY-MM-DD..." if present
         size_t on_pos = slicer_info.find(" on ");
         if (on_pos != std::string::npos) {
             slicer_info = slicer_info.substr(0, on_pos);
@@ -1690,18 +1649,14 @@ bool parse_metadata_line(const std::string& line, GCodeHeaderMetadata& metadata)
         return true;
     }
 
-    // ====================
     // Cura format: ";Generated with Cura_SteamEngine 5.6.0"
-    // ====================
     const std::string cura_prefix = ";Generated with ";
     if (line.rfind(cura_prefix, 0) == 0) {
         metadata.slicer = line.substr(cura_prefix.length());
         return true;
     }
 
-    // ====================
     // Cura format: ";TIME:7036" (time in seconds, no space)
-    // ====================
     const std::string cura_time = ";TIME:";
     if (line.rfind(cura_time, 0) == 0) {
         if (const auto t = helix::text_io::parse_leading<double>(line.substr(cura_time.length()))) {
@@ -1710,9 +1665,7 @@ bool parse_metadata_line(const std::string& line, GCodeHeaderMetadata& metadata)
         }
     }
 
-    // ====================
     // Cura format: ";Filament used: 1.20047m" (length in meters)
-    // ====================
     const std::string cura_filament = ";Filament used: ";
     if (line.rfind(cura_filament, 0) == 0) {
         std::string filament_str = line.substr(cura_filament.length());
@@ -1730,9 +1683,7 @@ bool parse_metadata_line(const std::string& line, GCodeHeaderMetadata& metadata)
         return true;
     }
 
-    // ====================
     // Cura format: ";Layer height: 0.12"
-    // ====================
     const std::string cura_layer_height = ";Layer height: ";
     if (line.rfind(cura_layer_height, 0) == 0) {
         if (const auto h =
@@ -1742,9 +1693,7 @@ bool parse_metadata_line(const std::string& line, GCodeHeaderMetadata& metadata)
         return true;
     }
 
-    // ====================
     // Standard key=value or key: value format (OrcaSlicer/PrusaSlicer)
-    // ====================
     const auto kv = split_comment_kv(line);
     if (!kv) {
         return false;
@@ -1752,7 +1701,6 @@ bool parse_metadata_line(const std::string& line, GCodeHeaderMetadata& metadata)
     const std::string_view key = kv->first;
     const std::string value(kv->second);
 
-    // Map known keys to metadata fields
     if (key == "generated by" || key == "slicer") {
         metadata.slicer = value;
     } else if (key == "slicer_version") {
@@ -1859,7 +1807,6 @@ std::vector<std::string> read_file_footer(const std::string& filepath, size_t by
         return lines;
     }
 
-    // Calculate start position
     const auto want = static_cast<std::int64_t>(bytes_to_read);
     const std::int64_t start_pos = file_size > want ? file_size - want : 0;
     if (!tio::seek(file.get(), start_pos, SEEK_SET)) {
@@ -1905,7 +1852,6 @@ GCodeHeaderMetadata extract_header_metadata(const std::string& filepath) {
     while (file.next(line) && lines_read < max_header_lines) {
         lines_read++;
 
-        // Skip non-comment lines
         if (line.empty() || line[0] != ';') {
             // Stop once the toolpath proper begins (a motion command). Only G
             // moves count: Cura emits M-code progress markers (M73) and temp
@@ -1966,9 +1912,7 @@ GCodeHeaderMetadata extract_header_metadata_from_content(const std::string& cont
     return metadata;
 }
 
-// ----------------------------------------------------------------------------
 // Lightweight tool-change scan (memory-safe; no geometry model)
-// ----------------------------------------------------------------------------
 
 namespace {
 
@@ -2007,7 +1951,6 @@ int arc_segment_count(float radius_mm, float sweep_rad) {
 
 // Declared in gcode_parser.h: the single T-parse the whole tree shares.
 int tool_index_for_line(const std::string& raw, std::pair<size_t, size_t>* digits) {
-    // Strip comment (everything from the first ';').
     std::string_view sv(raw);
     size_t comment_pos = sv.find(';');
     if (comment_pos != std::string_view::npos) {

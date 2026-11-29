@@ -33,9 +33,7 @@ bool apply_tool_palette(RibbonGeometry& geom, const std::vector<uint32_t>& ams_c
 }
 } // namespace
 
-// ============================================================
 // CachedRenderState
-// ============================================================
 
 bool GCodeGLESRenderer::CachedRenderState::same_scene(const CachedRenderState& o) const {
     // Epsilon comparisons: tighter for angles, looser for zoom/distance
@@ -78,9 +76,7 @@ GCodeGLESRenderer::snapshot_state(const GCodeCamera& camera) const {
     return s;
 }
 
-// ============================================================
 // Configuration Methods
-// ============================================================
 
 void GCodeGLESRenderer::set_viewport_size(int width, int height) {
     // Only this (LVGL) thread writes the viewport, so the unchanged check needs no lock.
@@ -121,11 +117,8 @@ void GCodeGLESRenderer::mark_frame_dirty() {
 
 void GCodeGLESRenderer::set_filament_color(const std::string& hex_color) {
     std::lock_guard<std::mutex> lock(state_mutex_);
-    // The sscanf("#%02x%02x%02x") this replaced happened to be the only site in
-    // the tree that read an 8-digit #RRGGBBAA token correctly - it stopped after
-    // six digits. It accepted and silently truncated anything longer, though,
-    // and its size()<7 guard documented a rule it did not enforce. Route it
-    // through the shared parser so "correct" stops being an accident.
+    // Parsing goes through the shared parser so an 8-digit #RRGGBBAA token
+    // means here what it means everywhere else.
     uint32_t rgb = 0;
     if (!helix::parse_hex_color(hex_color.c_str(), rgb)) {
         return;
@@ -190,7 +183,6 @@ void GCodeGLESRenderer::set_tool_color_overrides(const std::vector<uint32_t>& am
         mesh_baked_palette_ = geometry_->moving_mesh->color_palette;
     }
 
-    // Replace palette entries using tool→palette mapping from geometry build
     bool changed = apply_tool_palette(*geometry_, ams_colors);
     if (geometry_->moving_mesh) {
         changed = apply_tool_palette(*geometry_->moving_mesh, ams_colors) || changed;
@@ -375,9 +367,7 @@ RenderingOptions GCodeGLESRenderer::get_options() const {
     return opts;
 }
 
-// ============================================================
 // Ghost / Print Progress
-// ============================================================
 
 void GCodeGLESRenderer::set_print_progress_layer(int current_layer) {
     std::lock_guard<std::mutex> lock(state_mutex_);
@@ -417,9 +407,7 @@ int GCodeGLESRenderer::get_max_layer_index() const {
     return 0;
 }
 
-// ============================================================
 // Geometry Release
-// ============================================================
 
 void GCodeGLESRenderer::release_geometry() {
     {
@@ -442,7 +430,6 @@ void GCodeGLESRenderer::release_geometry_locked() {
         vbos->clear();
     }
 
-    // Free CPU geometry
     geometry_.reset();
     has_geometry_ = false;
     ++scene_gen_;
@@ -462,7 +449,6 @@ void GCodeGLESRenderer::release_geometry_locked() {
     upload_total_layers_ = 0;
     mesh_triangles_ = 0;
 
-    // Free readback buffer
     freed += readback_buf_.capacity();
     readback_buf_.clear();
     readback_buf_.shrink_to_fit();
@@ -472,9 +458,7 @@ void GCodeGLESRenderer::release_geometry_locked() {
     }
 }
 
-// ============================================================
 // Geometry Loading
-// ============================================================
 
 void GCodeGLESRenderer::set_prebuilt_geometry(std::unique_ptr<RibbonGeometry> geometry,
                                               const std::string& filename) {
@@ -502,12 +486,10 @@ void GCodeGLESRenderer::set_prebuilt_geometry(std::unique_ptr<RibbonGeometry> ge
 }
 
 void GCodeGLESRenderer::set_prebuilt_coarse_geometry(std::unique_ptr<RibbonGeometry> /*geometry*/) {
-    // Coarse LOD no longer used — GPU handles full geometry at full speed
+    // The GPU handles full geometry at full speed; there is no coarse LOD.
 }
 
-// ============================================================
 // Statistics
-// ============================================================
 
 size_t GCodeGLESRenderer::get_geometry_color_count() const {
     std::lock_guard<std::mutex> lock(state_mutex_);
@@ -547,8 +529,8 @@ helix::gcode::RenderMemoryReport GCodeGLESRenderer::memory_report_locked() const
     // repack once the rim pass has consumed the selection tag.
     r.add("draw_buf", draw_buf_bytes_.load());
 
-    // Was missing from the old accounting entirely. It is a full RGBA copy of
-    // the framebuffer and it is resident for the life of the renderer.
+    // The readback buffer is a full RGBA copy of the framebuffer and it is
+    // resident for the life of the renderer.
     r.add("readback", readback_buf_.size());
 
     size_t vbo = 0;

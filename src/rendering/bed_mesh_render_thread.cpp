@@ -191,7 +191,6 @@ void BedMeshRenderThread::render_loop() {
             back_available_.store(false);
         }
 
-        // Snapshot colors under lock
         bed_mesh_render_colors_t colors;
         {
             std::lock_guard<std::mutex> lock(colors_mutex_);

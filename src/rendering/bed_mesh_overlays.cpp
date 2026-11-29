@@ -19,9 +19,7 @@
 #include <cmath>
 #include <cstring>
 
-// ============================================================================
 // Constants
-// ============================================================================
 
 namespace {
 
@@ -37,7 +35,6 @@ constexpr double kZLabelAboveCeiling = 32.0; // Z label offset above ceiling
 
 constexpr double kGridSpacingMm = helix::kBedGridSpacingMm;
 
-// Number of segments for Z-axis grid divisions
 constexpr int kZAxisSegmentCount = 5;
 
 // Axis label offset from edge (world units)
@@ -118,9 +115,7 @@ static void draw_axis_line_to_buffer(helix::mesh::PixelBuffer& buf, uint8_t r, u
 
 } // anonymous namespace
 
-// ============================================================================
 // Public API Implementation
-// ============================================================================
 
 namespace helix {
 namespace mesh {
@@ -483,7 +478,7 @@ void render_numeric_axis_ticks(lv_layer_t* layer, const bed_mesh_renderer_t* ren
     // Draw Z-axis tick labels on the LEFT WALL at front-left corner
     // Use x_min_world and y_max_world (grid-aligned positions)
 
-    // Generate 3 evenly-spaced Z labels along the wall (reduced from 5 to avoid crowding)
+    // Generate 3 evenly-spaced Z labels along the wall to avoid crowding
     constexpr int kNumZLabels = 3;
     for (int i = 0; i < kNumZLabels; i++) {
         double t = static_cast<double>(i) / (kNumZLabels - 1);
@@ -502,9 +497,7 @@ void render_numeric_axis_ticks(lv_layer_t* layer, const bed_mesh_renderer_t* ren
     }
 }
 
-// ============================================================================
 // Pixel-buffer drawing (no LVGL calls - runs on the render thread)
-// ============================================================================
 
 void render_grid_lines(PixelBuffer& buf, const bed_mesh_renderer_t* renderer, int canvas_width,
                        int canvas_height, uint8_t line_r, uint8_t line_g, uint8_t line_b) {
@@ -514,7 +507,6 @@ void render_grid_lines(PixelBuffer& buf, const bed_mesh_renderer_t* renderer, in
 
     constexpr uint8_t grid_alpha = kGridLineOpacity;
 
-    // Use cached projected screen coordinates (SOA arrays)
     const auto& screen_x = renderer->projected_screen_x;
     const auto& screen_y = renderer->projected_screen_y;
 

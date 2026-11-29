@@ -42,9 +42,7 @@ double compute_grid_z(double z_center, double z_scale) {
     return 0.0;
 }
 
-// ============================================================================
 // Printer coordinate transforms (origin-agnostic)
-// ============================================================================
 
 double printer_x_to_world_x(double x_mm, double bed_center_x, double scale_factor) {
     // Simply center around the bed center - works for any origin convention
@@ -65,9 +63,7 @@ double compute_bed_scale_factor(double bed_size_mm, double target_world_size) {
     return target_world_size / bed_size_mm;
 }
 
-// ============================================================================
 // Wall/floor/ceiling bounds for reference grids
-// ============================================================================
 
 WallBounds compute_wall_bounds(double z_min_world, double z_max_world, double bed_half_width,
                                double bed_half_height) {
