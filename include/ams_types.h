@@ -475,18 +475,24 @@ inline bool ams_action_is_busy(AmsAction action) {
  *
  * Running: an operation is under way (ams_action_is_busy()); the sidebar shows
  * Cancel in place of its action buttons. Standing: an operation is left
- * standing (ERROR, PAUSED, RESETTING, CHECKING), which cancel() still acts on;
- * Device Operations' Abort stays offered for it as a way out. None: the
- * system is IDLE, where cancel() sends nothing, or the backend's cancel cannot
- * reach what runs (AmsBackend::can_cancel_operation()).
+ * standing (ERROR, PAUSED, RESETTING, CHECKING) or runs where the action does
+ * not show it (AmsSystemInfo::hidden_operation), which cancel() still acts on;
+ * Device Operations' Abort stays offered for it. None: nothing is in flight,
+ * where cancel() sends nothing, or the backend's cancel cannot reach what runs
+ * (AmsBackend::can_cancel_operation()).
  */
 enum class AmsCancelReach { None, Running, Standing };
 
-inline AmsCancelReach ams_cancel_reach(AmsAction action, bool backend_can_cancel) {
-    if (!backend_can_cancel || action == AmsAction::IDLE) {
+inline AmsCancelReach ams_cancel_reach(AmsAction action, bool backend_can_cancel,
+                                       bool hidden_operation) {
+    if (!backend_can_cancel) {
         return AmsCancelReach::None;
     }
-    return ams_action_is_busy(action) ? AmsCancelReach::Running : AmsCancelReach::Standing;
+    if (ams_action_is_busy(action)) {
+        return AmsCancelReach::Running;
+    }
+    return action != AmsAction::IDLE || hidden_operation ? AmsCancelReach::Standing
+                                                         : AmsCancelReach::None;
 }
 
 /**
@@ -1807,7 +1813,11 @@ struct AmsSystemInfo {
     bool filament_runout =
         false; ///< CFS: active path empty (box.filament_useup); UI gates display on paused state
     AmsAction action = AmsAction::IDLE; ///< Current operation
-    std::string operation_detail;       ///< Detailed operation string
+    /// An operation in flight that `action` may not show: AFC's eject queue
+    /// between LANE_UNLOADs, a tool changer's mount-to-feed run between
+    /// publishes. cancel() acts on it, so a surface offering Abort counts it.
+    bool hidden_operation = false;
+    std::string operation_detail; ///< Detailed operation string
 
     /// Granular firmware sub-phase of the active load/unload, for backends that
     /// expose one. Used to drive a multi-step progress bar that mirrors the real

@@ -231,3 +231,23 @@ TEST_CASE_METHOD(DeviceOpsFixture,
     ui::UpdateQueue::instance().drain();
     CHECK(subject_value("ams_device_ops_can_abort") == 0);
 }
+
+TEST_CASE_METHOD(DeviceOpsFixture,
+                 "Device Operations offers Abort through work the action does not show",
+                 "[ams][device-ops][cancel][idle_cancel]") {
+    // AFC's eject queue and a tool changer's mount-to-feed run leave the action
+    // IDLE between their steps; AmsState publishes them as a hidden operation.
+    test::RegisteredBackend<AmsBackendMock> backend(4);
+    auto& ams = AmsState::instance();
+    ams.set_action(AmsAction::IDLE);
+    show();
+    CHECK(subject_value("ams_device_ops_can_abort") == 0);
+
+    lv_subject_set_int(ams.get_ams_hidden_operation_subject(), 1);
+    ui::UpdateQueue::instance().drain();
+    CHECK(subject_value("ams_device_ops_can_abort") == 1);
+
+    lv_subject_set_int(ams.get_ams_hidden_operation_subject(), 0);
+    ui::UpdateQueue::instance().drain();
+    CHECK(subject_value("ams_device_ops_can_abort") == 0);
+}

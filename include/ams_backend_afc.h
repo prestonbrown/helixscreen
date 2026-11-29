@@ -1712,6 +1712,10 @@ class AmsBackendAfc : public AmsSubscriptionBackend {
     /// eject is still running.
     AmsError enqueue_lane_unload(const std::string& lane_name);
 
+    /// Publish the eject queue as AmsSystemInfo::hidden_operation, and emit
+    /// a state change when it flips. Takes mutex_; call without it held.
+    void set_eject_queue_running(bool running);
+
   protected:
     /// Dispatch a LANE_UNLOAD via api_->execute_gcode with completion callbacks
     /// that drain the queue. Caller must have set eject_in_flight_ = true.

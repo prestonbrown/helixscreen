@@ -5548,6 +5548,30 @@ TEST_CASE("AFC eject_lane serializes consecutive ejects (only first dispatches)"
     REQUIRE(helper.captured_gcodes[0] == "LANE_UNLOAD LANE=lane1");
 }
 
+TEST_CASE("AFC's eject queue is an operation the action does not show",
+          "[ams][afc][eject][cancel][idle_cancel]") {
+    // AFC reports Idle between its LANE_UNLOADs, so the queue itself is what
+    // cancel() and Device Operations' Abort reach.
+    AmsBackendAfcTestHelper helper;
+    helper.initialize_test_lanes_with_slots(4);
+    helper.set_running(true);
+    helper.defer_lane_unload_complete = true;
+    CHECK_FALSE(helper.get_system_info().hidden_operation);
+
+    REQUIRE(helper.eject_lane(0).success());
+    REQUIRE(helper.eject_lane(1).success());
+    REQUIRE(helper.get_current_action() == AmsAction::IDLE);
+    CHECK(helper.get_system_info().hidden_operation);
+    CHECK(ams_cancel_reach(AmsAction::IDLE, helper.can_cancel_operation(),
+                           helper.get_system_info().hidden_operation) == AmsCancelReach::Standing);
+
+    helper.complete_pending_unload(); // the second LANE_UNLOAD goes out
+    CHECK(helper.get_system_info().hidden_operation);
+
+    helper.complete_pending_unload(); // the queue is empty
+    CHECK_FALSE(helper.get_system_info().hidden_operation);
+}
+
 TEST_CASE("AFC eject_lane drains queue in order on each completion",
           "[ams][afc][eject][serialization]") {
     AmsBackendAfcTestHelper helper;

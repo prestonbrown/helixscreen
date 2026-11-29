@@ -892,7 +892,8 @@ AmsError AmsSubscriptionBackend::change_tool(int tool_number) {
 bool AmsSubscriptionBackend::operation_in_flight() const {
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        if (system_info_.action != AmsAction::IDLE || filament_op_in_flight_) {
+        if (system_info_.action != AmsAction::IDLE || system_info_.hidden_operation ||
+            filament_op_in_flight_) {
             return true;
         }
     }

@@ -886,6 +886,16 @@ class AmsState {
     }
 
     /**
+     * @brief The primary backend's AmsSystemInfo::hidden_operation, 0 or 1
+     *
+     * Work cancel() acts on that the action subject does not show, so a
+     * surface offering Abort observes this too.
+     */
+    lv_subject_t* get_ams_hidden_operation_subject() {
+        return &ams_hidden_operation_;
+    }
+
+    /**
      * @brief 1 once every backend has read its lane records over the live
      *        connection, else 0 ("ams_lane_records_ready")
      *
@@ -2481,6 +2491,7 @@ class AmsState {
     lv_subject_t ams_is_tool_changer_{};
     lv_subject_t ams_nozzle_heat_blocked_{};
     lv_subject_t ams_can_cancel_{};
+    lv_subject_t ams_hidden_operation_{};
     lv_subject_t ams_lane_records_ready_{};
     /// commit_slot_edit()'s last result, for take_slot_edit_result().
     std::optional<std::pair<int, AmsError>> last_slot_edit_;

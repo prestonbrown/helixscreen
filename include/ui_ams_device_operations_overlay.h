@@ -204,7 +204,8 @@ class AmsDeviceOperationsOverlay : public OverlayBase {
     lv_subject_t can_reset_endless_spool_subject_{};
 
     /// Subject enabling Abort (0=disabled, 1=enabled): ams_cancel_reach() is
-    /// not None, on refresh and on every AMS action or can-cancel change.
+    /// not None, on refresh and on every AMS action, can-cancel or
+    /// hidden-operation change.
     lv_subject_t can_abort_subject_{};
 
     /// Subjects enabling Home and Recover (0=disabled, 1=enabled), from
@@ -217,10 +218,11 @@ class AmsDeviceOperationsOverlay : public OverlayBase {
     char details_buf_[512] = {};
     lv_subject_t has_details_subject_{}; ///< 1 when details_subject_ is non-empty
 
-    /// AMS action and can-cancel observers that keep can_abort_subject_
-    /// current while the overlay exists.
+    /// AMS action, can-cancel and hidden-operation observers that keep
+    /// can_abort_subject_ current while the overlay exists.
     ObserverGuard action_observer_;
     ObserverGuard can_cancel_observer_;
+    ObserverGuard hidden_operation_observer_;
 
     /// Cached section metadata for row click dispatch
     std::vector<helix::printer::DeviceSection> cached_sections_;

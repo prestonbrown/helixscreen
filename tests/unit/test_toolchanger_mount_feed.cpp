@@ -263,6 +263,18 @@ TEST_CASE("mount-to-feed: a failure turns the rest into heater off and restore",
 // The backend
 // ============================================================================
 
+TEST_CASE("mount-to-feed: the run is an operation in flight from its start",
+          "[toolchanger][mount_feed][idle_cancel]") {
+    // Its stages can sit between publishes, so the run is what cancel() and
+    // Device Operations' Abort reach until it ends.
+    AckingChanger tc(4);
+    tc.feed_status("ready", 0);
+    CHECK_FALSE(tc.get_system_info().hidden_operation);
+
+    REQUIRE(tc.load_filament(3).success());
+    CHECK(tc.get_system_info().hidden_operation);
+}
+
 TEST_CASE("MedusaHC loads through the carriage and puts the old tool back",
           "[toolchanger][mount_feed][medusahc]") {
     AckingChanger tc(4);
