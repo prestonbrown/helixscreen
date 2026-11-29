@@ -1789,6 +1789,11 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd connected link renewing DHCP stays jo
     REQUIRE(drain_wire());
     CHECK(backend_->get_status().ip_address == "10.0.0.4");
     CHECK(event_count("CONNECTED") == 1);
+
+    // Once per change: a push that moves nothing get_status() reports is silent.
+    server_->push_line("SIGNAL=-61");
+    REQUIRE(drain_wire());
+    CHECK(event_count("ADDRESS_CHANGED") == during + 1);
     CHECK(event_count("DISCONNECTED") == 0);
 }
 
