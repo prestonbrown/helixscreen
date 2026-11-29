@@ -628,7 +628,7 @@ TEST_CASE("CFS Fork dialect: slot metadata write", "[ams][cfs][flat][fork]") {
         }
     }
 
-    SECTION("no command for a material Klipper would cut short") {
+    SECTION("no command for a material outside the G-code-safe set") {
         for (const char* material : {"PLA #2", "PLA;M112", "PLA*3", "say \"hi\""}) {
             INFO(material);
             CHECK(AmsBackendCfs::slot_set_gcode(0, material, 0xFFFFFF, "", "", 0).empty());

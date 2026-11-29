@@ -241,7 +241,7 @@ TEST_CASE("CFS Fork: an edit naming no colour keeps the colour the box holds",
     CHECK(b.captured[0].find("808080") == std::string::npos);
 }
 
-TEST_CASE("CFS Fork: a material Klipper would cut short sends no slot write",
+TEST_CASE("CFS Fork: a material outside the G-code-safe set sends no slot write",
           "[ams][cfs][fork][firmware_writeback][gcode_param]") {
     helix::test::RegisteredWired<CfsRemapHelper> reg;
     auto& b = *reg;
@@ -253,6 +253,9 @@ TEST_CASE("CFS Fork: a material Klipper would cut short sends no slot write",
     const auto err = b.commit_user_edit(0, b.get_slot_info(0), edit);
 
     CHECK(err.result == AmsResult::COMMAND_FAILED);
+    // The message says the whole edit was refused, not only the material.
+    CHECK(err.user_msg == AmsErrorHelper::material_not_sendable(edit.material, false).user_msg);
+    CHECK(err.user_msg != AmsErrorHelper::material_not_sendable(edit.material, true).user_msg);
     CHECK_FALSE(err.partially_applied);
     CHECK(b.captured.empty());
     CHECK_FALSE(helix::ams::lane_sources(b.lane_id(0)).pending.has_value());

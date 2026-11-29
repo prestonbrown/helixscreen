@@ -3435,6 +3435,7 @@ translations:
   Nothing was saved: 未保存任何内容
   Nothing was saved and the heaters are off.: 未保存任何内容，加热器已关闭。
   Nothing was saved.: '未保存任何内容。'
+  Nothing was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /: '未保存任何内容。请使用字母、数字、空格以及 + - _ . ( ) / 重命名材料'
   Notification: 通知
   Notification History: 通知历史
   Notifications: 通知

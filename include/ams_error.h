@@ -585,18 +585,25 @@ class AmsErrorHelper {
      * @param material The refused name, for the log
      * @param rest_saved The edit's other writes went out without it, so the
      *        error is a partial success that says so. A backend whose command
-     *        cannot go without a material sends nothing and passes false.
+     *        cannot go without a material sends nothing and passes false, and
+     *        the message then says the whole edit was not saved, since the
+     *        edit screen shows only user_msg.
      * @return AmsError configured for UI display
      */
     static AmsError material_not_sendable(const std::string& material, bool rest_saved) {
-        AmsError err(AmsResult::COMMAND_FAILED,
-                     "Material '" + material +
-                         "' contains characters that cannot be sent as a G-code parameter",
-                     lv_tr("Couldn't save the material name"),
-                     rest_saved ? lv_tr("Everything else was saved. Rename the material using "
-                                        "letters, digits, spaces, and + - _ . ( ) /")
-                                : std::string{});
-        err.partially_applied = rest_saved;
+        const std::string technical =
+            "Material '" + material +
+            "' contains characters that cannot be sent as a G-code parameter";
+        if (!rest_saved) {
+            return AmsError(AmsResult::COMMAND_FAILED, technical,
+                            lv_tr("Nothing was saved. Rename the material using letters, "
+                                  "digits, spaces, and + - _ . ( ) /"),
+                            "");
+        }
+        AmsError err(AmsResult::COMMAND_FAILED, technical, lv_tr("Couldn't save the material name"),
+                     lv_tr("Everything else was saved. Rename the material using "
+                           "letters, digits, spaces, and + - _ . ( ) /"));
+        err.partially_applied = true;
         return err;
     }
 

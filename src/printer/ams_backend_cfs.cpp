@@ -2506,8 +2506,9 @@ AmsError AmsBackendCfs::push_slot_identity_to_firmware(
         // the box reports back as the product (file_box_readings), so a catalog
         // pick writes the product's name; without one, the spool's own name.
         const std::string& name = info.product_name.empty() ? info.spool_name : info.product_name;
-        // A material Klipper would cut short cannot be left out, since the
-        // command requires one, so the whole write is refused.
+        // A material outside is_safe_material_param()'s set (letters, digits,
+        // space and + - _ . ( ) /) cannot be left out, since the command
+        // requires one, so the whole write is refused.
         if (!info.material.empty() && !IMoonrakerAPI::is_safe_material_param(info.material)) {
             return AmsErrorHelper::material_not_sendable(info.material, /*rest_saved=*/false);
         }

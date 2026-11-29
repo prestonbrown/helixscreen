@@ -846,8 +846,9 @@ AmsError AmsBackendAce::apply_user_edit(int slot_index, const SlotInfo& info) {
     // its inventory, so the edit goes there and the lane waits for the hub to
     // restate it. Other drivers hold no write: the lane record is the edit.
     if (hub_stores_edits) {
-        // ACE_SET_SLOT cannot go without its MATERIAL, so a name Klipper would
-        // cut short refuses the whole write and nothing is sent.
+        // ACE_SET_SLOT cannot go without its MATERIAL, so a material outside
+        // is_safe_material_param()'s set (letters, digits, space and
+        // + - _ . ( ) /) refuses the whole write and nothing is sent.
         if (!info.material.empty() && !IMoonrakerAPI::is_safe_material_param(info.material)) {
             spdlog::warn("[ACE] Skipping ACE_SET_SLOT - unsafe characters in material: {}",
                          info.material);
