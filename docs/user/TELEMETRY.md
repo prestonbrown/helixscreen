@@ -80,7 +80,15 @@ Recorded automatically when HelixScreen crashes. Picked up on the next startup. 
 | `signal` | POSIX signal number | `11` |
 | `signal_name` | Signal name | `"SIGSEGV"`, `"SIGABRT"`, `"SIGBUS"`, `"SIGFPE"` |
 | `uptime_sec` | Seconds since application started | `3600` |
+| `recorded_by` | `"watchdog"` when HelixScreen's supervisor recorded the crash because the app could not; absent otherwise | `"watchdog"` |
 | `backtrace` | Stack frame addresses (hex) | `["0x0040abcd", "0x0040ef01"]` |
+| `fault_addr` | The memory address the crash was caused by (hex) | `"0x0"` |
+| `fault_code` | The operating system's code for the kind of fault | `1` |
+| `fault_code_name` | That code's name | `"SEGV_MAPERR"` |
+| `reg_pc`, `reg_sp`, `reg_lr`, `reg_bp` | Program counter, stack pointer, return address and frame pointer at the crash (hex addresses) | `"0x401000"` |
+| `load_base` | Address HelixScreen's program was loaded at, so the other addresses can be matched to its code | `"0x400000"` |
+| `memory_map` | The program files mapped into HelixScreen's own process (HelixScreen and its system libraries) with their address ranges. Each path is cut to the file name before sending, so no folder or account name leaves your device | `["00400000-00500000 r-xp ... helix-screen"]` |
+| `extra_registers` | The processor registers that hold a function's saved state, in hex. Registers that pass data between functions are never sent, since they can hold part of a filename or other text at a crash | `{"x19": "0x7ffc0100"}` |
 
 ### Update Events
 

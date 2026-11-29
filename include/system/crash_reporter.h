@@ -178,7 +178,7 @@ class CrashReporter {
         std::string stack_base;
         std::vector<std::string> stack_dump;
 
-        // Extra registers (ARM32: r0-r12, fp, ip; MIPS: ra, etc.)
+        // Registers beyond pc/sp/lr/bp, from crash_handler::extra_registers()
         // Key = register name (e.g., "r0", "fp"), value = hex string
         std::vector<std::pair<std::string, std::string>> extra_registers;
 

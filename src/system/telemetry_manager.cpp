@@ -1399,6 +1399,22 @@ void TelemetryManager::check_previous_crash() {
     // and removes it after the user interacts with the crash report modal.
 }
 
+namespace {
+
+/// A /proc/self/maps line with its path cut to the file name. The install
+/// directory can name the account HelixScreen runs under, and symbolizing a
+/// crash needs only the file name, the address range and the file offset.
+std::string strip_map_directory(const std::string& line) {
+    const size_t path_start = line.find('/');
+    const size_t last_slash = line.rfind('/');
+    if (path_start == std::string::npos) {
+        return line;
+    }
+    return line.substr(0, path_start) + line.substr(last_slash + 1);
+}
+
+} // namespace
+
 nlohmann::json TelemetryManager::build_crash_event(const nlohmann::json& crash_data) const {
     // Build a crash event following the telemetry schema
     json event;
@@ -1430,19 +1446,35 @@ nlohmann::json TelemetryManager::build_crash_event(const nlohmann::json& crash_d
         }
     }
 
+    // The callee-saved registers, so one holding a wrong value reaches the
+    // crash event. Argument and scratch registers stay in the local report:
+    // at a crash they can hold a piece of user data.
+    const auto extra =
+        crash_handler::extra_registers(crash_data, crash_handler::RegisterSet::CalleeSaved);
+    if (!extra.empty()) {
+        json regs = json::object();
+        for (const auto& [name, value] : extra) {
+            regs[name] = value;
+        }
+        event["extra_registers"] = std::move(regs);
+    }
+
     // Filter memory map to executable mappings (.so files, main binary) to keep
     // telemetry payload small while retaining the data needed to identify which
     // library a crash PC belongs to.
     if (const json* memory_map = helix::json_util::find_array(crash_data, "memory_map")) {
         json filtered_maps = json::array();
         for (const auto& line : *memory_map) {
+            if (!line.is_string()) {
+                continue;
+            }
             const auto& s = line.get_ref<const std::string&>();
             // Only include executable mappings (r-xp) that map a file
             if (s.find("r-xp") != std::string::npos &&
                 (s.find(".so") != std::string::npos ||
                  s.find("helix-screen") != std::string::npos ||
                  s.find("helix_screen") != std::string::npos)) {
-                filtered_maps.push_back(line);
+                filtered_maps.push_back(strip_map_directory(s));
             }
         }
         if (!filtered_maps.empty()) {

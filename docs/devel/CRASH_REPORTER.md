@@ -72,6 +72,19 @@ bt:0x566b24
 
 Key-value pairs, one per line; the register set depends on the architecture, and there is one `bt:` line per frame. Parsed by `crash_handler::read_crash_file()`.
 
+### Registers
+
+Every architecture writes `reg_pc` and `reg_sp`, plus `reg_lr` (ARM, aarch64), `reg_ra` (MIPS) or `reg_bp` (x86_64). The rest of the register file follows from the signal's ucontext:
+
+| Architecture | Further `reg_*` lines |
+|---|---|
+| aarch64 (Linux) | `x0`-`x28`, `fp` (x29), `pstate` |
+| ARM32 | `r0`-`r10`, `fp`, `ip`, `cpsr` |
+| x86_64 (Linux) | `rax`, `rbx`, `rcx`, `rdx`, `rsi`, `rdi`, `r8`-`r15`, `eflags` |
+| MIPS | `at`, `v0`, `v1`, `a0`-`a3`, `t0`-`t9`, `s0`-`s7`, `gp`, `fp` |
+
+The callee-saved ones (x19-x28, r4-r10, rbx/r12-r15, s0-s7) are the ones a stack scan cannot recover: a crash where one of them holds a wrong value (#2104) is visible only here. The handler formats each line with `crash_handler::detail::format_register_line()`, which writes into a fixed buffer and allocates nothing. `crash_handler::extra_registers()` returns every register beyond pc/sp/lr/bp (and MIPS `ra`, which is the link register), ordered by letters then number; CrashReporter puts them all in the report's `extra_registers`, which the debug bundle and the user-approved crash report carry. TelemetryManager sends only `RegisterSet::CalleeSaved` (x19-x28, rbx, r12-r15, s0-s7, gp, fp) in the crash event's `extra_registers` object: argument and scratch registers can hold a piece of user data at the crash, such as part of a filename, which the privacy policy says telemetry never sends. A file from an older build simply has fewer `reg_*` lines.
+
 ### Stack overflows
 
 A handler that runs on the faulting stack has no room when that stack is what overflowed. `install()` gives the installing (main) thread a 64 KiB alternate signal stack and registers the fatal signals with `SA_ONSTACK`, so a main-thread overflow still writes crash.txt. `sigaltstack` is per thread: an overflow on any other thread (the Moonraker callbacks, workers) dies with no crash file. On musl builds threads get a 1 MiB stack from the link flags ([BUILD_SYSTEM.md](BUILD_SYSTEM.md#target-specifications)), which makes that much less likely. A SIGSEGV that leaves no crash.txt on a device where `HELIX_CRASH_TEST=1` does write one points at a non-main-thread stack overflow.
