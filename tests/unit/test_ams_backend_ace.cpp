@@ -4076,6 +4076,17 @@ TEST_CASE("ACE on the ACEPRO driver refuses a material name the inventory cannot
         CHECK_FALSE(AceTestAccess::get_override(b, 0).has_value());
         CHECK(b.get_slot_info(0).material == "PLA");
     }
+    // Older driver releases single-quote the saved inventory unescaped.
+    for (const char* material : {"Overture's PLA", "PLA' T='"}) {
+        DYNAMIC_SECTION("an apostrophe is refused with nothing sent: " << material) {
+            edit.material = material;
+            const auto err = b.commit_user_edit(0, b.get_slot_info(0), edit);
+            CHECK_FALSE(err.success());
+            CHECK_FALSE(err.user_msg.empty());
+            CHECK(b.captured_gcodes.empty());
+            CHECK(b.get_slot_info(0).material == "PLA");
+        }
+    }
     SECTION("a control character is refused with nothing sent") {
         edit.material = "PETG\tCF";
         CHECK_FALSE(b.commit_user_edit(0, b.get_slot_info(0), edit).success());

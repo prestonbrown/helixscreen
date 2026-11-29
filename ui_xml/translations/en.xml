@@ -4670,6 +4670,7 @@
   <translation tag="target {}%" en="target {}%"/>
   <translation tag="target {}°" en="target {}°"/>
   <translation tag="the ACE can&apos;t store &apos;%&apos; in a material name" en="the ACE can&apos;t store &apos;%&apos; in a material name"/>
+  <translation tag="the ACE can&apos;t store an apostrophe in a material name" en="the ACE can&apos;t store an apostrophe in a material name"/>
   <translation tag="the ACE can&apos;t store control characters in a material name" en="the ACE can&apos;t store control characters in a material name"/>
   <translation tag="the ACE needs a material and its nozzle temperature" en="the ACE needs a material and its nozzle temperature"/>
   <translation tag="the CFS can&apos;t change a slot while a print is running" en="the CFS can&apos;t change a slot while a print is running"/>

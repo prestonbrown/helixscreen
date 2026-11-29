@@ -4670,6 +4670,7 @@
   <translation tag="target {}%" ja="目標 {}%"/>
   <translation tag="target {}°" ja="目標 {}°"/>
   <translation tag="the ACE can&apos;t store &apos;%&apos; in a material name" ja="ACEは素材名に「%」を保存できません"/>
+  <translation tag="the ACE can&apos;t store an apostrophe in a material name" ja="ACEは素材名にアポストロフィを保存できません"/>
   <translation tag="the ACE can&apos;t store control characters in a material name" ja="ACEは素材名に制御文字を保存できません"/>
   <translation tag="the ACE needs a material and its nozzle temperature" ja="ACEには素材とそのノズル温度が必要です"/>
   <translation tag="the CFS can&apos;t change a slot while a print is running" ja="印刷中はCFSのスロットを変更できません"/>
