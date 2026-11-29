@@ -53,6 +53,7 @@
 #include "runtime_config.h"
 #include "settings_manager.h"
 #include "spoolman_manager.h"
+#include "spoolman_tag_uid.h"
 #include "spoolman_types.h"
 #include "tool_state.h"
 
@@ -572,6 +573,7 @@ void AmsState::set_moonraker_api(IMoonrakerAPI* api) {
     assert_main_thread();
     api_ = api;
     last_synced_spoolman_id_ = 0; // Reset tracking on API change
+    set_spool_tag_pairings(helix::ams::make_spool_tag_pairings(api));
     restart_bypass_reads();
     spdlog::debug("[AMS State] Moonraker API {} for Spoolman integration", api ? "set" : "cleared");
 }
@@ -2590,14 +2592,15 @@ void AmsState::set_spool_tag_pairings(std::shared_ptr<helix::ams::ISpoolTagPairi
 
 std::optional<int> AmsState::sync_tag_pairing(AmsBackend& backend, int slot_index,
                                               const SlotInfo& slot, bool reads_uid) {
-    if (!tag_pairings_) {
+    // Pairings name Spoolman spools; with Spoolman away there is nothing to link.
+    if (!tag_pairings_ || !get_printer_state().is_spoolman_available()) {
         return std::nullopt;
     }
     helix::ams::TagPairingSighting sighting;
     sighting.lane_spoolman_id = slot.spoolman_id;
     if (reads_uid) {
         if (const auto lane_tag = backend.lane_tag(slot_index); lane_tag && lane_tag->present) {
-            sighting.uid = lane_tag->uid;
+            sighting.uid = helix::spoolman_tags::normalize_uid(lane_tag->uid);
         }
     }
     const std::string uid = sighting.uid;

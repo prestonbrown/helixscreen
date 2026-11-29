@@ -850,3 +850,91 @@ void MoonrakerSpoolmanAPI::search_spoolman_external_filaments(
         },
         on_error, 0, /*silent=*/true);
 }
+
+// ============================================================================
+// Version and tag links (Spoolman 0.27.0+)
+// ============================================================================
+
+void MoonrakerSpoolmanAPI::get_spoolman_version(
+    std::function<void(const std::string& version)> on_success, ErrorCallback on_error) {
+    json params;
+    params["request_method"] = "GET";
+    params["path"] = "/v1/info";
+
+    client_.send_jsonrpc(
+        "server.spoolman.proxy", params,
+        [on_success](const json& response) {
+            const json* result = json_util::find_object(response, "result");
+            const std::string version =
+                result ? json_util::safe_string(*result, "version") : std::string{};
+            spdlog::debug("[SpoolmanAPI] Spoolman version: '{}'", version);
+            if (on_success) {
+                on_success(version);
+            }
+        },
+        on_error, 0, /*silent=*/true);
+}
+
+void MoonrakerSpoolmanAPI::find_spoolman_spool_by_tag(
+    const std::string& uid, bool allow_archived, std::function<void(std::optional<int>)> on_success,
+    ErrorCallback on_error) {
+    json params;
+    params["request_method"] = "GET";
+    params["path"] =
+        "/v1/spool?tag=" + HUrl::escape(uid) + (allow_archived ? "&allow_archived=true" : "");
+
+    client_.send_jsonrpc(
+        "server.spoolman.proxy", params,
+        [on_success, uid](const json& response) {
+            std::optional<int> spool_id;
+            if (const json* result = json_util::find_array(response, "result");
+                result && !result->empty()) {
+                const int id = json_util::safe_int((*result)[0], "id", 0);
+                if (id > 0) {
+                    spool_id = id;
+                }
+            }
+            spdlog::debug("[SpoolmanAPI] Tag {} is linked to spool {}", uid, spool_id.value_or(0));
+            if (on_success) {
+                on_success(spool_id);
+            }
+        },
+        on_error, 0, /*silent=*/true);
+}
+
+void MoonrakerSpoolmanAPI::link_spoolman_spool_tag(int spool_id, const std::string& uid,
+                                                   SuccessCallback on_success,
+                                                   ErrorCallback on_error) {
+    spdlog::info("[SpoolmanAPI] Linking tag {} to Spoolman spool {}", uid, spool_id);
+    json params;
+    params["request_method"] = "POST";
+    params["path"] = "/v1/spool/" + std::to_string(spool_id) + "/tag";
+    params["body"] = json{{"uid", uid}};
+
+    client_.send_jsonrpc(
+        "server.spoolman.proxy", params,
+        [on_success](const json& /*response*/) {
+            if (on_success) {
+                on_success();
+            }
+        },
+        on_error, 0, /*silent=*/true);
+}
+
+void MoonrakerSpoolmanAPI::unlink_spoolman_spool_tag(int spool_id, const std::string& uid,
+                                                     SuccessCallback on_success,
+                                                     ErrorCallback on_error) {
+    spdlog::info("[SpoolmanAPI] Unlinking tag {} from Spoolman spool {}", uid, spool_id);
+    json params;
+    params["request_method"] = "DELETE";
+    params["path"] = "/v1/spool/" + std::to_string(spool_id) + "/tag/" + HUrl::escape(uid);
+
+    client_.send_jsonrpc(
+        "server.spoolman.proxy", params,
+        [on_success](const json& /*response*/) {
+            if (on_success) {
+                on_success();
+            }
+        },
+        on_error, 0, /*silent=*/true);
+}

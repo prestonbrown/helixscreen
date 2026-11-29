@@ -270,6 +270,16 @@ class MoonrakerSpoolmanAPI : public helix::ISpoolmanAPI {
                                             helix::ExternalFilamentListCallback on_success,
                                             ErrorCallback on_error) override;
 
+    void get_spoolman_version(std::function<void(const std::string& version)> on_success,
+                              ErrorCallback on_error) override;
+    void find_spoolman_spool_by_tag(const std::string& uid, bool allow_archived,
+                                    std::function<void(std::optional<int>)> on_success,
+                                    ErrorCallback on_error) override;
+    void link_spoolman_spool_tag(int spool_id, const std::string& uid, SuccessCallback on_success,
+                                 ErrorCallback on_error) override;
+    void unlink_spoolman_spool_tag(int spool_id, const std::string& uid, SuccessCallback on_success,
+                                   ErrorCallback on_error) override;
+
   protected:
     helix::IMoonrakerClient& client_;
 };

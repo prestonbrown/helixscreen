@@ -59,7 +59,9 @@ std::optional<int> SpoolTagPairingTracker::observe(int slot_index,
         return std::nullopt;
     }
     lane->second.base_link = sighting.lane_spoolman_id;
-    if (*known->second.spool != 0 || sighting.lane_spoolman_id <= 0) {
+    // Unlinking the lane says nothing about which spool the tag is on, and a
+    // link to the spool it is paired with already agrees.
+    if (sighting.lane_spoolman_id <= 0 || *known->second.spool == sighting.lane_spoolman_id) {
         return std::nullopt;
     }
     return sighting.lane_spoolman_id;

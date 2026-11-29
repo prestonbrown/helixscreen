@@ -409,7 +409,8 @@ TEST_CASE_METHOD(TagLinkFixture,
                  "and the next insert of that tag links it",
                  "[ams][tag_link][tag_pairing]") {
     auto store = use_pairings();
-    insert_uid(kUid);
+    // Readers spell a UID their own way; the pairing keys Spoolman's spelling.
+    insert_uid("04:a1:b2:c3:d4:e5:80");
     REQUIRE(linked() == 0);
     REQUIRE(store->pairings.empty());
 
@@ -430,7 +431,8 @@ TEST_CASE_METHOD(TagLinkFixture,
     CHECK(linked() == kOtherSpool);
 }
 
-TEST_CASE_METHOD(TagLinkFixture, "a spool picked while a paired tag stays seated is kept",
+TEST_CASE_METHOD(TagLinkFixture,
+                 "a spool picked while a paired tag stays seated is kept and re-pairs it",
                  "[ams][tag_link][tag_pairing]") {
     auto store = use_pairings();
     store->pairings[kUid] = kTaggedSpool;
@@ -443,8 +445,7 @@ TEST_CASE_METHOD(TagLinkFixture, "a spool picked while a paired tag stays seated
     frame();
     frame();
     CHECK(linked() == kOtherSpool);
-    // The stored pairing is not replaced by the pick.
-    CHECK(store->pairings.at(kUid) == kTaggedSpool);
+    CHECK(store->pairings.at(kUid) == kOtherSpool);
 }
 
 TEST_CASE_METHOD(TagLinkFixture, "the link a lane holds when an unpaired tag appears is no pairing",
@@ -478,4 +479,38 @@ TEST_CASE_METHOD(TagLinkFixture, "a tag that names its spool is never paired",
     frame();
     CHECK(store->pairings.empty());
     CHECK(store->lookups == 0);
+}
+
+TEST_CASE_METHOD(TagLinkFixture,
+                 "the app's store pairs a tag in Spoolman's tag table and links it on the next "
+                 "insert",
+                 "[ams][tag_link][tag_pairing][spoolman]") {
+    client.spoolman_mock().set_version("0.27.0");
+    // The store set_moonraker_api() made, not a test double; a reader reports
+    // the UID with separators, which Spoolman's spelling drops.
+    insert_uid("04:a1:b2:c3:d4:e5:80");
+    REQUIRE(linked() == 0);
+    REQUIRE(AmsState::instance()
+                .link_spool_to_slot(0, make_spool(kOtherSpool, "Sunlu"))
+                .error.success());
+    frame();
+    CHECK(client.spoolman_mock().spool_tags() == std::map<std::string, int>{{kUid, kOtherSpool}});
+
+    insert_uid("04FFFFFFFFFF80");
+    SlotInfo slot = backend->get_slot_info(0);
+    slot.spoolman_id = 0;
+    helix::test::apply_edit(*backend, 0, slot);
+    frame();
+    insert_uid(kUid);
+    CHECK(linked() == kOtherSpool);
+}
+
+TEST_CASE_METHOD(TagLinkFixture, "with Spoolman away a seated tag pairs nothing",
+                 "[ams][tag_link][tag_pairing]") {
+    auto store = use_pairings();
+    store->pairings[kUid] = kTaggedSpool;
+    set_spoolman_available(false);
+    insert_uid(kUid);
+    CHECK(store->lookups == 0);
+    CHECK(linked() == 0);
 }

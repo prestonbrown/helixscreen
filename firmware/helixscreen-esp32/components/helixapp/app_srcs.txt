@@ -828,6 +828,7 @@ src/ui/filament/ui_spool_canvas.cpp
 src/ui/filament/ui_spool_drawing.cpp
 src/ui/filament/ui_spool_wizard.cpp
 src/spoolman/spoolman_catalog_search.cpp
+src/spoolman/spool_tag_pairings.cpp
 src/spoolman/spoolman_types.cpp
 src/ui/components/ui_step_progress.cpp
 src/api/subscription_guard.cpp

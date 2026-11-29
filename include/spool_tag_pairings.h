@@ -6,15 +6,23 @@
 // reader reports only the UID (lane_tags::LaneTag); a pairing turns it into
 // the spool the user linked while that tag was seated (prestonbrown/helixscreen#1861).
 //
-// The interface is what the lane logic depends on, so the storage behind it can
-// be Spoolman's own tag table or a record of HelixScreen's without the callers
-// changing. A UID belongs to at most one spool; a spool may carry several UIDs.
+// The interface is what the lane logic depends on. make_spool_tag_pairings()
+// builds the store the app uses: Spoolman's own tag table on a Spoolman that
+// has one (0.27.0 and later), else a HelixScreen namespace in Moonraker's
+// database keyed the way Spoolman stores a UID, so its pairings can move to
+// the tag table unchanged. A UID belongs to at most one spool; a spool may
+// carry several UIDs.
 
 #pragma once
 
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
+
+namespace helix {
+class IMoonrakerAPI;
+}
 
 namespace helix::ams {
 
@@ -40,10 +48,21 @@ class ISpoolTagPairings {
     virtual void lookup(const std::string& uid, LookupCallback on_done) = 0;
 
     /// Pair @p uid with @p spool_id, replacing any spool it was paired with.
+    /// Every @p uid a store is handed is spoolman_tags::normalize_uid()'s.
     virtual void pair(const std::string& uid, int spool_id, DoneCallback on_done) = 0;
 
     /// Forget @p uid's pairing; a UID with none succeeds.
     virtual void unpair(const std::string& uid, DoneCallback on_done) = 0;
 };
+
+/// The Moonraker database namespace pairings are kept in below Spoolman
+/// 0.27.0: key the UID as spoolman_tags::normalize_uid() spells it, value
+/// `{"spool_id": <id>}`.
+inline constexpr const char* kSpoolTagPairingNamespace = "helix-screen-spool-tags";
+
+/// The store the app uses over @p api (not owned; outlives the store): the
+/// tag table or the database namespace, chosen by the Spoolman version the
+/// first call reads. Callbacks run on whatever thread the API answers on.
+[[nodiscard]] std::shared_ptr<ISpoolTagPairings> make_spool_tag_pairings(helix::IMoonrakerAPI* api);
 
 } // namespace helix::ams

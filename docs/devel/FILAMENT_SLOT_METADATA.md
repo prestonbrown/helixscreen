@@ -456,22 +456,32 @@ that reports it.
 ### Tag pairings
 
 A tag whose contents name no spool can still be paired with one (#1861). The
-store is `helix::ams::ISpoolTagPairings` (`include/spool_tag_pairings.h`), set
-with `AmsState::set_spool_tag_pairings()`; none is set yet, which turns pairing
-off. The policy is `helix::ams::SpoolTagPairingTracker`
+store is `helix::ams::ISpoolTagPairings` (`include/spool_tag_pairings.h`);
+`AmsState::set_moonraker_api()` sets the app's, from
+`helix::ams::make_spool_tag_pairings()`. Its first call reads Spoolman's
+version (`GET /v1/info`) and picks where pairings live for the session:
+
+| Spoolman | Pairings live in | Pair | Look up |
+|---|---|---|---|
+| 0.27.0 and later | Spoolman's tag table, shared by every printer and tool on that Spoolman | unlink the UID from any spool holding it, then `POST /v1/spool/{id}/tag` | `GET /v1/spool?tag=<uid>` |
+| older, or no readable version | Moonraker's database, namespace `helix-screen-spool-tags`, key the UID, value `{"spool_id": <id>}` | `server.database.post_item` | `server.database.get_item` |
+
+A UID is normalized the way Spoolman stores it (`helix::spoolman_tags::normalize_uid()`, `include/spoolman_tag_uid.h`: no
+separators, no `0x`, upper case, hex only), so the database keys move to the
+tag table unchanged. Nothing moves them yet.
+
+The policy is `helix::ams::SpoolTagPairingTracker`
 (`include/tag_spool_pairing.h`), driven from `AmsState::sync_tag_pairing` on every
-frame `sync_tag_spool_link` reads:
+frame `sync_tag_spool_link` reads, while Spoolman is available:
 
 | Frame | Effect |
 |---|---|
 | a tag present on an occupied lane, UID not looked up | look it up once; an unanswered lookup is retried after `kLookupRetryFrames` frames |
 | the UID is paired | its spool is the sighting's `tag_spool_id`, so `TagSpoolLinkTracker` links it under the rules above, a hand pick while the tag stays seated included |
-| the UID is unpaired and the lane's link changes to a spool while it stays seated | pair the UID with that spool |
+| the lane's link changes to another spool while the tag stays seated | pair the UID with that spool, replacing any pairing it had |
 | a tag appears, or another replaces it | the lane's link then describes what was there before: it is the baseline, never a pairing |
+| the lane is unlinked | the pairing stands |
 | the tag names its spool itself (`TagReading::spoolman_id`) | no UID is read and nothing is paired |
-
-A stored pairing is never replaced by a pick; only an unpaired UID is paired.
-
 
 ### Tag-declared Spoolman links
 

@@ -26,17 +26,18 @@ struct TagPairingSighting {
 /// TagSpoolLinkTracker as the tag's spool id, so a paired tag links its lane
 /// under the same rules as a tag that names its spool.
 ///
-/// An unpaired UID is paired with the spool the lane is linked to when that
-/// link changes while the tag stays seated: the link the lane had when the tag
-/// appeared describes whatever was there before, so it is never taken as the
-/// pairing. A pairing already stored is never replaced from here.
+/// A UID is paired with the spool the lane is linked to when that link changes
+/// while the tag stays seated, replacing the spool it was paired with: the
+/// user's pick says which spool carries the tag. The link the lane had when the
+/// tag appeared describes whatever was there before, so it is never taken as a
+/// pairing, and unlinking the lane leaves the pairing alone.
 ///
 /// The UID answers are cached for the session. Pure bookkeeping, no I/O; main
 /// thread only.
 class SpoolTagPairingTracker {
   public:
-    /// The spool @p uid is paired with, nullopt when it is unpaired or not yet
-    /// looked up.
+    /// The spool @p uid (spoolman_tags::normalize_uid()'s spelling) is paired with,
+    /// nullopt when it is unpaired or not yet looked up.
     [[nodiscard]] std::optional<int> paired_spool(const std::string& uid) const;
 
     /// Whether @p uid has no answer yet and no lookup running for it.

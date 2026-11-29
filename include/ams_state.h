@@ -772,8 +772,9 @@ class AmsState {
      * With one set, a tag a Lane Status Surface reader reports on a lane
      * (AmsBackend::lane_tag()) links the lane to its paired spool through the
      * same rules as a tag that names its spool, and a spool the user links
-     * while an unpaired tag stays seated becomes that tag's pairing. nullptr
-     * (the default) turns both off. Main thread only.
+     * while the tag stays seated becomes that tag's pairing. nullptr turns both
+     * off. set_moonraker_api() sets the app's store
+     * (helix::ams::make_spool_tag_pairings()). Main thread only.
      */
     void set_spool_tag_pairings(std::shared_ptr<helix::ams::ISpoolTagPairings> pairings);
 
@@ -2430,7 +2431,7 @@ class AmsState {
     void sync_tag_spool_link(AmsBackend& backend, int slot_index, const SlotInfo& slot);
     void finish_tag_spool_link(int slot_index, int spool_id, const std::optional<SpoolInfo>& spool);
     /// The spool the lane's seated tag is paired with, starting its lookup if
-    /// none ran; pairs an unpaired tag with a link the user just made.
+    /// none ran; pairs the tag with a link the user just made.
     /// @p reads_uid is false for an empty lane and for one whose tag names its
     /// spool itself, which have no UID to pair. nullopt with no store, no seated
     /// tag, or no answer yet.

@@ -5,6 +5,7 @@
 
 #include "json_utils.h"
 #include "moonraker_client_mock.h"
+#include "spoolman_tag_uid.h"
 
 #include <spdlog/spdlog.h>
 
@@ -82,6 +83,7 @@ MoonrakerError spoolman_error(int status) {
     const char* reason = status == 404   ? "Not Found"
                          : status == 422 ? "Unprocessable Entity"
                          : status == 400 ? "Bad Request"
+                         : status == 409 ? "Conflict"
                                          : "Internal Server Error";
     const int code = status == 404 ? -32601 : status;
     return MoonrakerError::from_json_rpc({{"code", code}, {"message", reason}},
@@ -289,6 +291,60 @@ MockSpoolmanServer::MockSpoolmanServer() {
     if (const char* env = std::getenv("HELIX_MOCK_SPOOLMAN_DB_SEARCH_LATENCY_MS")) {
         external_search_latency_ms_ = std::clamp(std::atoi(env), 0, 10000);
     }
+    if (const char* env = std::getenv("HELIX_MOCK_SPOOLMAN_VERSION"); env && *env) {
+        version_ = env;
+        spdlog::info("[MockSpoolman] Spoolman version {} via HELIX_MOCK_SPOOLMAN_VERSION",
+                     version_);
+    }
+}
+
+std::optional<bool> MockSpoolmanServer::tag_route(const std::string& method,
+                                                  const std::string& path, const json& body,
+                                                  json& result, MoonrakerError& err) {
+    const std::string prefix = "/v1/spool/";
+    if (path.rfind(prefix, 0) != 0) {
+        return std::nullopt;
+    }
+    const size_t slash = path.find('/', prefix.size());
+    if (slash == std::string::npos) {
+        return std::nullopt;
+    }
+    const auto spool_id = id_after(path.substr(0, slash), prefix);
+    const std::string rest = path.substr(slash);
+    const bool link = method == "POST" && rest == "/tag";
+    const bool unlink = method == "DELETE" && rest.rfind("/tag/", 0) == 0;
+    if (!spool_id || (!link && !unlink)) {
+        return std::nullopt;
+    }
+    if (!helix::spoolman_tags::has_tag_links(version_) || !find_spool(*spool_id)) {
+        err = spoolman_error(404);
+        return false;
+    }
+    const std::string raw = link ? json_util::safe_string(body, "uid")
+                                 : url_decode(rest.substr(std::string("/tag/").size()));
+    const std::string uid = helix::spoolman_tags::normalize_uid(raw);
+    if (uid.empty()) {
+        err = spoolman_error(400);
+        return false;
+    }
+    const auto held = spool_tags_.find(uid);
+    if (link) {
+        if (held != spool_tags_.end() && held->second != *spool_id) {
+            spdlog::debug("[MockSpoolman] 409: tag {} is linked to spool {}", uid, held->second);
+            err = spoolman_error(409);
+            return false;
+        }
+        spool_tags_[uid] = *spool_id;
+        result = {{"uid", uid}, {"spool_id", *spool_id}};
+        return true;
+    }
+    if (held == spool_tags_.end() || held->second != *spool_id) {
+        err = spoolman_error(404);
+        return false;
+    }
+    spool_tags_.erase(held);
+    result = json::object();
+    return true;
 }
 
 void MockSpoolmanServer::add_vendor(int id, std::string name) {
@@ -451,10 +507,29 @@ bool MockSpoolmanServer::proxy(const json& params, json& result, MoonrakerError&
         return false;
     };
 
+    if (method == "GET" && path == "/v1/info") {
+        result = {{"version", version_}, {"debug_mode", false}};
+        return true;
+    }
+    if (auto tagged = tag_route(method, path, body, result, err)) {
+        return *tagged;
+    }
     if (method == "GET" && path == "/v1/spool") {
+        // An older Spoolman has no tag filter and ignores the parameter.
+        const std::string tag = url_decode(query_value(query, "tag"));
+        const bool filter_tag = !tag.empty() && helix::spoolman_tags::has_tag_links(version_);
+        const bool allow_archived = query_value(query, "allow_archived") == "true";
+        std::optional<int> tagged_spool;
+        if (filter_tag) {
+            const auto it = spool_tags_.find(helix::spoolman_tags::normalize_uid(tag));
+            tagged_spool = it == spool_tags_.end() ? 0 : it->second;
+        }
         std::vector<SpoolInfo> listed;
         for (const auto& spool : spools_) {
-            if (archived_spool_ids_.count(spool.id) == 0) {
+            if (tagged_spool && spool.id != *tagged_spool) {
+                continue;
+            }
+            if (allow_archived || archived_spool_ids_.count(spool.id) == 0) {
                 listed.push_back(spool);
             }
         }

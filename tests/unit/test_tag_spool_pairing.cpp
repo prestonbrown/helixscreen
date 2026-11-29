@@ -74,13 +74,17 @@ TEST_CASE("a pick made before the answer is in pairs once it is", "[ams][tag_pai
     CHECK(t.observe(0, seen(kUid, 9)) == 9);
 }
 
-TEST_CASE("a paired tag's pairing is never replaced by a pick", "[ams][tag_pairing]") {
+TEST_CASE("a pick while a paired tag stays seated re-pairs it", "[ams][tag_pairing]") {
     SpoolTagPairingTracker t;
     t.finish_lookup(kUid, answer(42));
     CHECK_FALSE(t.observe(0, seen(kUid, 0)).has_value());
+    // The lane linked to the spool it is paired with agrees already.
     CHECK_FALSE(t.observe(0, seen(kUid, 42)).has_value());
-    CHECK_FALSE(t.observe(0, seen(kUid, 9)).has_value());
-    CHECK(t.paired_spool(kUid) == 42);
+    CHECK(t.observe(0, seen(kUid, 9)) == 9);
+    t.paired(kUid, 9);
+    // Unlinking leaves the pairing.
+    CHECK_FALSE(t.observe(0, seen(kUid, 0)).has_value());
+    CHECK(t.paired_spool(kUid) == 9);
 }
 
 TEST_CASE("a new tag on the lane starts from the link it finds", "[ams][tag_pairing]") {
