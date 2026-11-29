@@ -656,6 +656,9 @@ clone_mutate_checkout() {
 # returns every token; a make with no children holds none, so its TERM is safe.
 # A make whose only children are ones this cannot see (no tag, another cwd)
 # reads as childless, is TERM'd, and forwards the TERM to them itself.
+# No make here runs with -k: one that did would start new jobs after its
+# children died, and every round would only TERM those, so it would run
+# until the grace KILL and lose its tokens that way.
 job_kill_snippet() {
     cat <<'SNIPPET'
 # An empty <dir> matches by tag alone.
