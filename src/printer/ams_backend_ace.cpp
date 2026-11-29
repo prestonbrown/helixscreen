@@ -20,6 +20,7 @@
 #include "ams_tool_map_sync.h"
 #include "core/text_io.h"
 #include "core/update_queue.h"
+#include "dryer_request.h"
 #include "exception_policy.h"
 #include "helix_thread.h"
 #include "i_moonraker_api.h"
@@ -1033,8 +1034,11 @@ AmsError AmsBackendAce::start_drying(float temp_c, int duration_min, int fan_pct
         return AmsErrorHelper::invalid_parameter("no ACE unit " + std::to_string(unit));
     }
     const DryerInfo dryer = get_dryer_info(unit);
-    if (auto refusal = helix::ace::check_dryer_request(dryer, temp_c, duration_min)) {
-        return *refusal;
+    const auto limits = DryerLimits::of(dryer);
+    const auto verdict =
+        classify_dryer_request(limits, temp_c, duration_min, DryerRequestPolicy::Refuse);
+    if (!verdict.accepted()) {
+        return dryer_refusal_error(verdict, limits);
     }
 
     spdlog::info("[ACE] Starting drying on unit {}: {}°C for {} minutes", unit, temp_c,
@@ -1077,14 +1081,7 @@ int AmsBackendAce::ace_instance_for_unit_locked(int unit) const {
 }
 
 AmsError AmsBackendAce::update_drying(float temp_c, int duration_min, int fan_pct, int unit) {
-    auto err = stop_drying(unit);
-    if (!err.success()) {
-        return err;
-    }
-    const DryerInfo dryer = get_dryer_info(unit);
-    const auto [target_temp, target_duration] =
-        helix::ace::restart_request(dryer, temp_c, duration_min);
-    return start_drying(target_temp, target_duration, fan_pct, unit);
+    return restart_drying(*this, temp_c, duration_min, fan_pct, unit);
 }
 
 std::vector<DryingPreset> AmsBackendAce::get_drying_presets() const {

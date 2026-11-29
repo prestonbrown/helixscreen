@@ -17,6 +17,7 @@
 #include "test_helpers/registered_backend.h"
 #include "test_helpers/scoped_env.h"
 
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -176,6 +177,46 @@ TEST_CASE_METHOD(LVGLTestFixture, "AFC ACE unit: start and stop name the unit",
         CHECK_FALSE(afc.start_drying(50.0f, 240, -1, 1).success());
         CHECK(afc.gcodes.empty());
     }
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "AFC ACE unit: start_drying refuses outside the ACE Pro's range",
+                 "[afc][afc_ace][ams][dryer_request]") {
+    helix::test::RegisteredBackend<AfcAceHelper> reg{eight_lanes()};
+    AfcAceHelper& afc = *reg;
+    afc.feed(ace_and_turtle({{"ace_dryer", "stop"}, {"ace_temp", 25.0}}));
+
+    constexpr float kNaN = std::numeric_limits<float>::quiet_NaN();
+    constexpr float kInf = std::numeric_limits<float>::infinity();
+    struct Request {
+        float temp_c;
+        int duration_min;
+        const char* sent; // nullptr = refused, nothing sent
+    };
+    const Request rows[] = {
+        {35.0f, 1, "AFC_ACE_DRY UNIT=Ace_1 TEMP=35 DURATION=1"},
+        {55.0f, 720, "AFC_ACE_DRY UNIT=Ace_1 TEMP=55 DURATION=720"},
+        {45.9f, 240, "AFC_ACE_DRY UNIT=Ace_1 TEMP=45 DURATION=240"},
+        {34.9f, 60, nullptr},
+        {55.1f, 60, nullptr},
+        {kNaN, 60, nullptr},
+        {kInf, 60, nullptr},
+        {-kInf, 60, nullptr},
+        {45.0f, 0, nullptr},
+        {45.0f, -1, nullptr},
+        {45.0f, 721, nullptr},
+    };
+    for (const Request& row : rows) {
+        INFO(row.temp_c << "C " << row.duration_min << "min");
+        afc.gcodes.clear();
+        const AmsError err = afc.start_drying(row.temp_c, row.duration_min, -1, 0);
+        if (row.sent) {
+            CHECK((err.success() && afc.gcodes == std::vector<std::string>{row.sent}));
+        } else {
+            CHECK((!err.success() && afc.gcodes.empty()));
+        }
+    }
+    const AmsError cold = afc.start_drying(34.9f, 60, -1, 0);
+    CHECK(cold.suggestion == "Set temperature between 35°C and 55°C");
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "AFC ACE unit: the subscription carries the climate",
