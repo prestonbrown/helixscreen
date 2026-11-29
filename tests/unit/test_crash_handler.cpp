@@ -25,6 +25,7 @@
 #include <algorithm>
 #include <chrono>
 #include <csignal>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
@@ -38,6 +39,7 @@
 #include <sys/resource.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <utility>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -267,6 +269,17 @@ TEST_CASE_METHOD(CrashTestFixture,
     REQUIRE_FALSE(result.is_null());
     CHECK(result["signal"] == sig);
     CHECK(result["signal_name"] == expected);
+    // The handler records the callee-saved registers, not only pc/sp/lr
+#if defined(__linux__) && defined(__x86_64__)
+    for (const char* key : {"reg_rbx", "reg_r12", "reg_r15", "reg_eflags"}) {
+#elif defined(__linux__) && defined(__aarch64__)
+    for (const char* key : {"reg_x19", "reg_x23", "reg_x28", "reg_fp", "reg_pstate"}) {
+#else
+    for (const char* key : {"reg_pc"}) {
+#endif
+        INFO("key: " << key);
+        CHECK(result.contains(key));
+    }
 }
 
 TEST_CASE_METHOD(CrashTestFixture, "Crash: a trap instruction records its fault code by name",
@@ -935,12 +948,24 @@ TEST_CASE_METHOD(CrashTestFixture, "Crash: TelemetryManager reports the crash fi
         CHECK(event["fault_addr"] == "0x00000000");
         CHECK(event["fault_code"] == 1);
         CHECK(event["fault_code_name"] == "SEGV_MAPERR");
+        // A record with no register lines adds no register table
+        CHECK_FALSE(event.contains("extra_registers"));
         // The device id is the 64-hex SHA-256 hash
         const std::string device_id = event["device_id"];
         CHECK(device_id.size() == 64);
         CHECK(std::all_of(device_id.begin(), device_id.end(),
                           [](char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'); }));
         CHECK(crash_handler::has_crash_file(file.string()));
+    }
+    SECTION("the registers beyond pc, sp and lr reach the event") {
+        std::ofstream(file) << "signal:11\nname:SIGSEGV\nversion:0.9.6\ntimestamp:1707350400\n"
+                               "uptime:3600\nreg_pc:0x1000\nreg_sp:0x2000\nreg_lr:0x3000\n"
+                               "reg_x23:0xd7e682f0\nreg_pstate:0x60000000\n";
+        const json event = boot_telemetry_and_find_crash(temp_dir(), true);
+        REQUIRE_FALSE(event.is_null());
+        CHECK(event["reg_pc"] == "0x1000");
+        CHECK(event.value("extra_registers", json()) ==
+              json({{"x23", "0xd7e682f0"}, {"pstate", "0x60000000"}}));
     }
     SECTION("opted out: no event, file kept") {
         std::ofstream(file) << "signal:11\nname:SIGSEGV\nversion:0.9.6\ntimestamp:1707350400\n"
@@ -970,6 +995,97 @@ TEST_CASE_METHOD(CrashTestFixture,
     // Mock file should include at least PC and SP registers
     REQUIRE(result.contains("reg_pc"));
     REQUIRE(result.contains("reg_sp"));
+}
+
+// ============================================================================
+// The full register file: formatting, read-back, old files [telemetry][crash]
+// ============================================================================
+
+TEST_CASE("Crash: a register line formats as reg_<name>:0x<hex>", "[telemetry][crash]") {
+    const std::string all_f = "0x" + std::string(2 * sizeof(uintptr_t), 'f');
+    struct Row {
+        const char* name;
+        uintptr_t value;
+        std::string line;
+    };
+    const Row rows[] = {
+        {"x23", static_cast<uintptr_t>(0xd7e682f0u), "reg_x23:0xd7e682f0\n"},
+        {"pstate", 0, "reg_pstate:0x0\n"},
+        {"rbx", UINTPTR_MAX, "reg_rbx:" + all_f + "\n"},
+    };
+    for (const Row& r : rows) {
+        DYNAMIC_SECTION(r.name) {
+            char buf[64];
+            const size_t len =
+                crash_handler::detail::format_register_line(buf, sizeof(buf), r.name, r.value);
+            CHECK(std::string(buf) == r.line);
+            CHECK(len == r.line.size());
+        }
+    }
+}
+
+TEST_CASE("Crash: a register line that does not fit writes nothing", "[telemetry][crash]") {
+    const std::string line = "reg_x23:0xd7e682f0\n";
+    char buf[64];
+    // Room for the line and its NUL: written whole
+    CHECK(crash_handler::detail::format_register_line(buf, line.size() + 1, "x23", 0xd7e682f0u) ==
+          line.size());
+    CHECK(std::string(buf) == line);
+    // One byte short: nothing, and the buffer reads as empty rather than a cut line
+    CHECK(crash_handler::detail::format_register_line(buf, line.size(), "x23", 0xd7e682f0u) == 0);
+    CHECK(buf[0] == '\0');
+    CHECK(crash_handler::detail::format_register_line(buf, sizeof(buf), nullptr, 1) == 0);
+}
+
+TEST_CASE_METHOD(CrashTestFixture,
+                 "Crash: formatted registers read back in register order without pc, sp and lr",
+                 "[telemetry][crash]") {
+    std::string lines = "signal:11\nname:SIGSEGV\n";
+    const std::pair<const char*, uintptr_t> written[] = {
+        {"pc", 0x1000}, {"sp", 0x2000}, {"lr", 0x3000}, {"x10", 0xa},
+        {"x2", 0x2},    {"x23", 0x23},  {"fp", 0x2900}, {"pstate", 0x60000000},
+    };
+    for (const auto& [name, value] : written) {
+        char buf[64];
+        REQUIRE(crash_handler::detail::format_register_line(buf, sizeof(buf), name, value) > 0);
+        lines += buf;
+    }
+    write_crash_file(lines);
+    const json result = crash_handler::read_crash_file(crash_path());
+    REQUIRE_FALSE(result.is_null());
+    CHECK(result.value("reg_x23", "") == "0x23");
+
+    using Regs = std::vector<std::pair<std::string, std::string>>;
+    CHECK(crash_handler::extra_registers(result) == Regs{{"fp", "0x2900"},
+                                                         {"pstate", "0x60000000"},
+                                                         {"x2", "0x2"},
+                                                         {"x10", "0xa"},
+                                                         {"x23", "0x23"}});
+}
+
+TEST_CASE_METHOD(CrashTestFixture,
+                 "Crash: older crash files read back with the registers they have",
+                 "[telemetry][crash]") {
+    using Regs = std::vector<std::pair<std::string, std::string>>;
+    SECTION("pc, sp and lr only: no extra registers") {
+        write_crash_file("signal:11\nname:SIGSEGV\nreg_pc:0x1\nreg_sp:0x2\nreg_lr:0x3\n");
+        CHECK(crash_handler::extra_registers(crash_handler::read_crash_file(crash_path())).empty());
+    }
+    SECTION("no register lines at all") {
+        write_realistic_crash_file();
+        CHECK(crash_handler::extra_registers(crash_handler::read_crash_file(crash_path())).empty());
+    }
+    SECTION("an ARM32 record keeps r0-r10, fp, ip and cpsr") {
+        write_crash_file("signal:11\nname:SIGSEGV\nreg_pc:0x1\nreg_r10:0xa\nreg_r0:0x0\n"
+                         "reg_r1:0x62\nreg_fp:0xb0\nreg_ip:0xc0\nreg_cpsr:0x30\n");
+        CHECK(crash_handler::extra_registers(crash_handler::read_crash_file(crash_path())) ==
+              Regs{{"cpsr", "0x30"},
+                   {"fp", "0xb0"},
+                   {"ip", "0xc0"},
+                   {"r0", "0x0"},
+                   {"r1", "0x62"},
+                   {"r10", "0xa"}});
+    }
 }
 
 // ============================================================================

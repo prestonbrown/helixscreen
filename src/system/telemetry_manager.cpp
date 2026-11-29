@@ -1436,6 +1436,17 @@ nlohmann::json TelemetryManager::build_crash_event(const nlohmann::json& crash_d
         }
     }
 
+    // The rest of the register file, so a callee-saved register holding a
+    // wrong value reaches the crash event as well as the crash report.
+    const auto extra = crash_handler::extra_registers(crash_data);
+    if (!extra.empty()) {
+        json regs = json::object();
+        for (const auto& [name, value] : extra) {
+            regs[name] = value;
+        }
+        event["extra_registers"] = std::move(regs);
+    }
+
     // Filter memory map to executable mappings (.so files, main binary) to keep
     // telemetry payload small while retaining the data needed to identify which
     // library a crash PC belongs to.

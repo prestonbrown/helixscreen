@@ -11,9 +11,11 @@
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cerrno>
 #include <chrono>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <ctime>
@@ -419,6 +421,21 @@ static char* ptr_to_hex(char* buf, size_t buf_size, uintptr_t value) {
 
     return p;
 }
+
+/// Async-signal-safe: write one `reg_<name>:0x<hex>` line
+static void write_register(int fd, const char* name, uintptr_t value) {
+    char line[64];
+    const size_t len = crash_handler::detail::format_register_line(line, sizeof(line), name, value);
+    if (len > 0) {
+        (void)write(fd, line, len);
+    }
+}
+
+/// One general register and the name its crash-file line carries
+struct NamedRegister {
+    const char* name;
+    int index;
+};
 
 /// Async-signal-safe: map signal + code to a human-readable name
 static const char* get_fault_code_name(int sig, int code) {
@@ -936,25 +953,32 @@ static void crash_signal_handler(int sig, siginfo_t* info, void* ucontext) {
         safe_write(fd, ptr_to_hex(hex_buf, sizeof(hex_buf), uctx->uc_mcontext.arm_cpsr));
         safe_write(fd, "\n");
 #elif defined(__aarch64__)
-        safe_write(fd, "reg_pc:");
-        safe_write(fd, ptr_to_hex(hex_buf, sizeof(hex_buf), uctx->uc_mcontext.pc));
-        safe_write(fd, "\n");
-        safe_write(fd, "reg_sp:");
-        safe_write(fd, ptr_to_hex(hex_buf, sizeof(hex_buf), uctx->uc_mcontext.sp));
-        safe_write(fd, "\n");
-        safe_write(fd, "reg_lr:");
-        safe_write(fd, ptr_to_hex(hex_buf, sizeof(hex_buf), uctx->uc_mcontext.regs[30]));
-        safe_write(fd, "\n");
+        write_register(fd, "pc", uctx->uc_mcontext.pc);
+        write_register(fd, "sp", uctx->uc_mcontext.sp);
+        write_register(fd, "lr", uctx->uc_mcontext.regs[30]);
+        // Every general register: a callee-saved one (x19-x28) holding a
+        // wrong value is invisible in pc/sp/lr and in a stack scan.
+        static const char* const kXNames[29] = {
+            "x0",  "x1",  "x2",  "x3",  "x4",  "x5",  "x6",  "x7",  "x8",  "x9",
+            "x10", "x11", "x12", "x13", "x14", "x15", "x16", "x17", "x18", "x19",
+            "x20", "x21", "x22", "x23", "x24", "x25", "x26", "x27", "x28"};
+        for (int i = 0; i < 29; ++i) {
+            write_register(fd, kXNames[i], uctx->uc_mcontext.regs[i]);
+        }
+        write_register(fd, "fp", uctx->uc_mcontext.regs[29]);
+        write_register(fd, "pstate", uctx->uc_mcontext.pstate);
 #elif defined(__x86_64__)
-        safe_write(fd, "reg_pc:");
-        safe_write(fd, ptr_to_hex(hex_buf, sizeof(hex_buf), uctx->uc_mcontext.gregs[REG_RIP]));
-        safe_write(fd, "\n");
-        safe_write(fd, "reg_sp:");
-        safe_write(fd, ptr_to_hex(hex_buf, sizeof(hex_buf), uctx->uc_mcontext.gregs[REG_RSP]));
-        safe_write(fd, "\n");
-        safe_write(fd, "reg_bp:");
-        safe_write(fd, ptr_to_hex(hex_buf, sizeof(hex_buf), uctx->uc_mcontext.gregs[REG_RBP]));
-        safe_write(fd, "\n");
+        write_register(fd, "pc", static_cast<uintptr_t>(uctx->uc_mcontext.gregs[REG_RIP]));
+        write_register(fd, "sp", static_cast<uintptr_t>(uctx->uc_mcontext.gregs[REG_RSP]));
+        write_register(fd, "bp", static_cast<uintptr_t>(uctx->uc_mcontext.gregs[REG_RBP]));
+        static const NamedRegister kGeneral[] = {
+            {"rax", REG_RAX}, {"rbx", REG_RBX}, {"rcx", REG_RCX},   {"rdx", REG_RDX},
+            {"rsi", REG_RSI}, {"rdi", REG_RDI}, {"r8", REG_R8},     {"r9", REG_R9},
+            {"r10", REG_R10}, {"r11", REG_R11}, {"r12", REG_R12},   {"r13", REG_R13},
+            {"r14", REG_R14}, {"r15", REG_R15}, {"eflags", REG_EFL}};
+        for (const NamedRegister& r : kGeneral) {
+            write_register(fd, r.name, static_cast<uintptr_t>(uctx->uc_mcontext.gregs[r.index]));
+        }
 #elif defined(__mips__)
         safe_write(fd, "reg_pc:");
         safe_write(
@@ -1000,6 +1024,13 @@ static void crash_signal_handler(int sig, siginfo_t* info, void* ucontext) {
         safe_write(fd, ptr_to_hex(hex_buf, sizeof(hex_buf),
                                   static_cast<uintptr_t>(uctx->uc_mcontext.gregs[7])));
         safe_write(fd, "\n");
+        static const NamedRegister kGeneral[] = {
+            {"t0", 8},  {"t1", 9},  {"t2", 10}, {"t3", 11}, {"t4", 12}, {"t5", 13}, {"t6", 14},
+            {"t7", 15}, {"s0", 16}, {"s1", 17}, {"s2", 18}, {"s3", 19}, {"s4", 20}, {"s5", 21},
+            {"s6", 22}, {"s7", 23}, {"t8", 24}, {"t9", 25}, {"gp", 28}};
+        for (const NamedRegister& r : kGeneral) {
+            write_register(fd, r.name, static_cast<uintptr_t>(uctx->uc_mcontext.gregs[r.index]));
+        }
 #endif
     }
 
@@ -1503,6 +1534,36 @@ uint32_t crash_handler::detail::elapsed_ms(uint32_t start_ms, uint32_t now_ms) n
     // than the fold, which is exactly the class of long-uptime device whose
     // crash durations matter most.
     return now_ms - start_ms;
+}
+
+size_t crash_handler::detail::format_register_line(char* out, size_t out_size, const char* name,
+                                                   uintptr_t value) noexcept {
+    if (out == nullptr || out_size == 0) {
+        return 0;
+    }
+    out[0] = '\0';
+    if (name == nullptr) {
+        return 0;
+    }
+    char hex_buf[2 + 2 * sizeof(uintptr_t) + 1];
+    const char* hex = ptr_to_hex(hex_buf, sizeof(hex_buf), value);
+    size_t len = 0;
+    bool fits = true;
+    for (const char* part : {"reg_", name, ":", hex, "\n"}) {
+        for (const char* c = part; fits && *c != '\0'; ++c) {
+            if (len + 1 >= out_size) {
+                fits = false;
+            } else {
+                out[len++] = *c;
+            }
+        }
+    }
+    if (!fits) {
+        out[0] = '\0';
+        return 0;
+    }
+    out[len] = '\0';
+    return len;
 }
 
 void crash_handler::refresh_heap_snapshot() noexcept {
@@ -2061,6 +2122,45 @@ nlohmann::json crash_handler::read_crash_file(const std::string& crash_file_path
         spdlog::error("[CrashHandler] Failed to parse crash file: {}", e.what());
         return nullptr;
     }
+}
+
+std::vector<std::pair<std::string, std::string>>
+crash_handler::extra_registers(const json& crash_data) {
+    std::vector<std::pair<std::string, std::string>> regs;
+    if (!crash_data.is_object()) {
+        return regs;
+    }
+    for (const auto& [key, value] : crash_data.items()) {
+        if (key.rfind("reg_", 0) != 0 || !value.is_string()) {
+            continue;
+        }
+        std::string name = key.substr(4);
+        if (name.empty() || name == "pc" || name == "sp" || name == "lr" || name == "bp") {
+            continue;
+        }
+        regs.emplace_back(std::move(name), value.get<std::string>());
+    }
+    // Letters first, then the number as a number: x2 before x10, r9 before r10.
+    auto split = [](const std::string& n) {
+        size_t digits = n.size();
+        while (digits > 0 && n[digits - 1] >= '0' && n[digits - 1] <= '9') {
+            --digits;
+        }
+        const std::string prefix = n.substr(0, digits);
+        const std::string number = n.substr(digits);
+        // A name without a trailing number sorts after the numbered ones of its prefix
+        size_t num = SIZE_MAX;
+        if (!number.empty() && number.size() <= 9) {
+            num = 0;
+            for (char c : number) {
+                num = num * 10 + static_cast<size_t>(c - '0');
+            }
+        }
+        return std::make_pair(prefix, num);
+    };
+    std::sort(regs.begin(), regs.end(),
+              [&](const auto& a, const auto& b) { return split(a.first) < split(b.first); });
+    return regs;
 }
 
 void crash_handler::remove_crash_file(const std::string& crash_file_path) {
