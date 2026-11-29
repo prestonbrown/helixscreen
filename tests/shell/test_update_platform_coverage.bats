@@ -159,7 +159,7 @@ _release_matrix_platforms() {
     # Retired platform keys the worker deliberately still accepts. Removing
     # one from here (and from the worker) is a fleet decision -- telemetry
     # showing the key no longer appears in checkins -- not a code cleanup.
-    local retired="k1 ad5x ad5m cc1"
+    local retired="k1 ad5x cc1"
 
     local missing=""
     for r in $returns; do

@@ -17,6 +17,7 @@ import { isKnownPlatform } from "../index";
 
 /** Every key get_platform_key() can return today. */
 const RELEASE_PLATFORMS = [
+  "ad5m",
   "android",
   "armv7",
   "esp32",
@@ -33,7 +34,6 @@ const RELEASE_PLATFORMS = [
 const RETIRED_PLATFORMS = [
   "k1", // pre-unification K1 series builds; now "mips"
   "ad5x", // pre-unification AD5X builds; now "mips"
-  "ad5m", // pre-unification AD5M builds; now "armv7"
   "cc1", // pre-unification Centauri Carbon builds; now "armv7"
 ];
 
@@ -46,7 +46,7 @@ describe("isKnownPlatform", () => {
 
   it("accepts retired keys while pre-unification binaries remain deployed", () => {
     // Refusing these would silently drop every crash report from the
-    // pre-unification k1/ad5x/ad5m/cc1 fleet.
+    // pre-unification k1/ad5x/cc1 fleet.
     for (const p of RETIRED_PLATFORMS) {
       expect(isKnownPlatform(p), `${p} should still be accepted`).toBe(true);
     }
