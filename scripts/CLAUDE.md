@@ -47,6 +47,7 @@ are in `docs/devel/SCRIPTS_REFERENCE.md`, and the script's own header carries th
 | Script | Purpose |
 |--------|---------|
 | `screensaver-perf/` | Screensaver cost on real boards (CPU, presented frames, load gate); see its README |
+| `esp32_json_cost.py` | What nlohmann/json costs in a firmware ELF: out-of-line, inlined by construct, per translation unit (#1918) |
 
 ### Asset Generation (`make regen-*`)
 | Script | Purpose |
