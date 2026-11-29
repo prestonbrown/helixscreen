@@ -253,6 +253,23 @@ TEST_CASE("whole-object contributors add exactly their objects as null",
     }
 }
 
+// The chamber row reads its objects from the matched chamber-heater backend
+// rather than from the object list, so it gets its own printer: a DragonBreath
+// heater names a diagnostics object and a filter fan pin that objects/list
+// need not report.
+TEST_CASE("the chamber-heater contributor subscribes its backend's objects as null",
+          "[subscription_parity][subscription_contributors]") {
+    PrinterDiscovery hw;
+    hw.parse_objects(json::array({"extruder", "heater_bed", "fan", "heater_generic dragonbreath"}));
+    REQUIRE(hw.chamber_diagnostics_object() == "dragonbreath");
+    REQUIRE(hw.chamber_filter_fan_pin() == "output_pin dragonbreath_filter");
+
+    const json subs = MoonrakerDiscoverySequence::build_subscription_objects(hw);
+    // An absent key reads as the empty array, so only a subscribed null passes.
+    CHECK(subs.value("dragonbreath", json::array()).is_null());
+    CHECK(subs.value("output_pin dragonbreath_filter", json::array()).is_null());
+}
+
 TEST_CASE_METHOD(HelixTestFixture, "backend sensor prefixes subscribe as filament sensors",
                  "[subscription_parity]") {
     MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
