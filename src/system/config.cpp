@@ -1634,6 +1634,12 @@ void Config::clear_preset() {
             printer->erase("preset") > 0) {
             cleared = true;
         }
+        // A wizard re-run blanks the preset's roles, so the next pick has to merge it
+        // whole again rather than take the provisioned path.
+        if (printer != data["printers"].end() && printer->is_object() &&
+            printer->erase(helix::wizard::kPresetApplied) > 0) {
+            cleared = true;
+        }
     }
     // Drop any legacy root-level marker too. Leaving it would let lift_root_preset()
     // put the preset straight back on the next boot, silently undoing the wizard
@@ -1685,38 +1691,67 @@ bool Config::preset_file_exists(const std::string& preset_name) {
     return !preset_name.empty() && hfs::exists(preset_file_path(preset_name));
 }
 
+bool Config::preset_already_applied(const std::string& preset_name) const {
+    const std::string applied = get<std::string>(df() + helix::wizard::kPresetApplied, "");
+    if (applied == preset_name) {
+        return true;
+    }
+#if !defined(HELIX_SPLASH_ONLY) && !defined(HELIX_WATCHDOG)
+    // The type recorded with the mark, not the current one: a type picked since then
+    // is a different printer, and its preset merges whole.
+    const std::string prefix = helix::wizard::kPresetAppliedForType;
+    if (applied.compare(0, prefix.size(), prefix) == 0) {
+        const std::string type = applied.substr(prefix.size());
+        return !type.empty() && PrinterDetector::is_preset_or_variant(
+                                    preset_name, PrinterDetector::get_preset_for_name(type));
+    }
+#endif
+    return false;
+}
+
 bool Config::apply_preset_file(const std::string& preset_name) {
-    // Guard: only full-apply if wizard hasn't been completed for this printer.
-    // Post-wizard, still allow narrow migrations for an already-provisioned printer:
+    // Guard: only full-apply to a printer not yet provisioned, meaning its wizard has
+    // not completed and this preset was never merged into it. A provisioned printer
+    // still gets narrow migrations:
     // filament_sensors, default_macros, role keys the stored config never held
     // (fans/*, heaters/*, temp_sensors/*, seeded only when absent), and a
     // hardware/expected union. Without this, fixing a preset only helps fresh
     // installs: existing users stay broken even after an update.
     const bool wizard_done = get<bool>(df() + "wizard_completed", false);
-    if (wizard_done) {
+    const bool provisioned = wizard_done || preset_already_applied(preset_name);
+    if (provisioned) {
         // The merge addresses the printer both through df() pointers and as
         // /printers/<id>, so both have to be usable.
         if (active_printer_id_.empty() || !pointer_tokens(df()) ||
             (data.contains("printers") && !data["printers"].is_object())) {
-            spdlog::info("[Config] Wizard completed, skipping preset '{}' merge", preset_name);
+            spdlog::info("[Config] Printer provisioned, skipping preset '{}' merge", preset_name);
             return false;
         }
         std::string preset_path = preset_file_path(preset_name);
         if (!hfs::exists(preset_path)) {
-            spdlog::info("[Config] Wizard completed, skipping preset '{}' merge", preset_name);
+            spdlog::info("[Config] Printer provisioned, skipping preset '{}' merge", preset_name);
             return false;
         }
         json preset_json = json::parse(tio::read_file(preset_path).value_or(""), nullptr, false);
         if (preset_json.is_discarded()) {
-            spdlog::info("[Config] Wizard completed, skipping preset '{}' merge", preset_name);
+            spdlog::info("[Config] Printer provisioned, skipping preset '{}' merge", preset_name);
             return false;
         }
         if (!preset_json.contains("printer") || !preset_json["printer"].is_object()) {
-            spdlog::info("[Config] Wizard completed, skipping preset '{}' merge", preset_name);
+            spdlog::info("[Config] Printer provisioned, skipping preset '{}' merge", preset_name);
             return false;
         }
         const auto& preset_printer = preset_json["printer"];
         bool changed = false;
+        // A mark that matched through the recorded type takes the real name, so a later
+        // type change compares against it.
+        const std::string marker_path = df() + helix::wizard::kPresetApplied;
+        const std::string type_prefix = helix::wizard::kPresetAppliedForType;
+        if (!wizard_done &&
+            get<std::string>(marker_path, "").compare(0, type_prefix.size(), type_prefix) == 0) {
+            set<std::string>(marker_path, preset_name);
+            changed = true;
+        }
 
         // Migration 1: filament_sensors. Two cases:
         //  A) filament_sensors.sensors is empty/missing → seed from preset
@@ -1893,7 +1928,7 @@ bool Config::apply_preset_file(const std::string& preset_name) {
             save();
             return true;
         }
-        spdlog::info("[Config] Wizard completed, preset '{}' already applied (no upgrades)",
+        spdlog::info("[Config] Printer provisioned, preset '{}' already applied (no upgrades)",
                      preset_name);
         return false;
     }
@@ -2015,6 +2050,7 @@ bool Config::apply_preset_file(const std::string& preset_name) {
     }
 #endif
 
+    set<std::string>(df() + helix::wizard::kPresetApplied, preset_name);
     spdlog::info("[Config] Applied preset '{}' to active printer", preset_name);
     save();
     return true;

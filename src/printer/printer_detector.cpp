@@ -1267,6 +1267,20 @@ std::string PrinterDetector::get_preset_for_name(const std::string& printer_name
     return printer_field(printer_name, "preset");
 }
 
+namespace {
+// The firmware variants apply_preset_with_variants() tries ahead of a base preset.
+constexpr const char* kOpenCreatorPresetSuffix = "_opencreator";
+constexpr const char* kZmodPresetSuffix = "_zmod";
+} // namespace
+
+bool PrinterDetector::is_preset_or_variant(const std::string& candidate, const std::string& base) {
+    if (base.empty()) {
+        return false;
+    }
+    return candidate == base || candidate == base + kOpenCreatorPresetSuffix ||
+           candidate == base + kZmodPresetSuffix;
+}
+
 std::string PrinterDetector::apply_preset_with_variants(helix::Config* config,
                                                         const std::string& preset,
                                                         const helix::PrinterDiscovery& discovery) {
@@ -1313,29 +1327,40 @@ std::string PrinterDetector::apply_preset_with_variants(helix::Config* config,
     const char* variant_suffix = nullptr;
     const char* variant_signal = nullptr;
     if (has_object(kOpenCreatorSignal)) {
-        variant_suffix = "_opencreator";
+        variant_suffix = kOpenCreatorPresetSuffix;
         variant_signal = kOpenCreatorSignal;
     } else if (is_zmod) {
-        variant_suffix = "_zmod";
+        variant_suffix = kZmodPresetSuffix;
         variant_signal = zmod_signal;
     }
 
+    // A printer this preset was already merged into has nothing to fill, which
+    // apply_preset_file() reports as false; the preset is still the one in force.
+    auto apply = [config](const std::string& name) {
+        return config->apply_preset_file(name) || config->preset_already_applied(name);
+    };
     std::string applied = preset;
     if (variant_suffix != nullptr) {
         std::string variant_preset = preset + variant_suffix;
         spdlog::info("[PrinterDetector] Firmware variant detected ({}), trying preset '{}'",
                      variant_signal, variant_preset);
-        if (config->apply_preset_file(variant_preset)) {
+        // Only a missing variant file falls back to the base. A false from an apply that
+        // found nothing to fill on a provisioned printer must not, or the base's stock
+        // names would be merged over a variant printer.
+        if (helix::Config::preset_file_exists(variant_preset)) {
+            if (!apply(variant_preset)) {
+                return "";
+            }
             applied = variant_preset;
         } else {
             spdlog::info("[PrinterDetector] No '{}' preset variant, using '{}'", variant_suffix,
                          preset);
-            if (!config->apply_preset_file(preset)) {
+            if (!apply(preset)) {
                 return "";
             }
         }
     } else {
-        if (!config->apply_preset_file(preset)) {
+        if (!apply(preset)) {
             return "";
         }
     }

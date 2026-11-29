@@ -32,6 +32,14 @@ constexpr const char* PRINTER_NAME = "printer_name";
 // The hostname the printer's Klipper reports; how mDNS re-finds it at a new address
 constexpr const char* kHostname = "hostname";
 constexpr const char* PRINTER_TYPE = "type";
+// The preset whose printer block was merged into this printer. A printer added without
+// the wizard counts as provisioned once it is set: later applies of that preset only
+// fill in what the printer lacks, as for a printer whose wizard completed.
+constexpr const char* kPresetApplied = "preset_applied";
+// Prefix of kPresetApplied's value on a printer whose type's preset was merged under no
+// recorded name; the type it had then follows. The preset that type resolves to, or one of
+// its firmware variants, counts as the one applied until a merge records the real name.
+constexpr const char* kPresetAppliedForType = "@type:";
 // The saved and detected printer types the saved-vs-detected mismatch warning
 // (HardwareSetupPrompter::maybe_warn_type_mismatch) was last answered for. A change to
 // either one re-arms the warning once.
