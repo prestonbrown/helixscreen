@@ -110,6 +110,19 @@ static json toolchanger_configfile_sections(const MoonrakerClientMock* self) {
              "Measures every tool's XYZ offset on the nozzle sensor. Clean all nozzles first."}};
     }
     sections.merge_patch(self->medusa_config_sections());
+    // Every tool has its own [extruderN] heater section, as a real toolchanger's config
+    // does; the nozzle size reads each head's diameter from it.
+    if (self->is_mock_toolchanger() || self->is_mock_medusahc()) {
+        const int tools = self->is_mock_medusahc() ? MoonrakerClientMock::medusa_tool_count()
+                                                   : MoonrakerClientMock::toolchanger_tool_count();
+        for (int t = 1; t < tools; ++t) {
+            sections["extruder" + std::to_string(t)] = {
+                {"min_temp", self->get_extruder_min_temp()},
+                {"max_temp", self->get_extruder_max_temp()},
+                {"min_extrude_temp", self->get_extruder_min_extrude_temp()},
+                {"nozzle_diameter", 0.4}};
+        }
+    }
     if (self->has_toolchanger_tool_fans()) {
         // Klipper keys configfile.settings sections lowercased.
         for (int t = 0; t < MoonrakerClientMock::toolchanger_tool_count(); ++t) {
