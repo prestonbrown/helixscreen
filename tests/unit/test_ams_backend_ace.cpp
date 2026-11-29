@@ -968,6 +968,31 @@ TEST_CASE("ACE target_index leaves an error and a screen-started load alone", "[
     }
 }
 
+TEST_CASE("ACE unload sent from the screen stays UNLOADING through a unit's ready frame",
+          "[ams][ace]") {
+    AmsBackendAceTestHelper helper;
+    helper.set_running(true);
+    // Through the frame path, so later unit frames reach the unit's status.
+    json bootstrap = json::object();
+    bootstrap["ace_instance_0"] = make_kobra_instance_object();
+    bootstrap["ace"] = make_kobra_manager_object(-1);
+    helper.test_handle_status_update({{"params", json::array({bootstrap, 4242.0})}});
+
+    REQUIRE(helper.unload_filament(0).success());
+    REQUIRE(helper.pending_ack != nullptr);
+    REQUIRE(helper.get_test_system_info().action == AmsAction::UNLOADING);
+
+    // The unit reads "ready" while ACE_CHANGE_TOOL TOOL=-1 still runs.
+    json unit_frame = json::object();
+    unit_frame["ace_instance_0"] = {{"status", "ready"}};
+    helper.test_handle_status_update({{"params", json::array({unit_frame, 4243.0})}});
+    CHECK(helper.get_test_system_info().action == AmsAction::UNLOADING);
+
+    helper.pending_ack();
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(helper.get_test_system_info().action == AmsAction::IDLE);
+}
+
 TEST_CASE("ACE REST bridge reads target_index from ace_manager", "[ams][ace][1678]") {
     AmsBackendAceTestHelper helper;
     helper.test_parse_slots_response({{"slots",
