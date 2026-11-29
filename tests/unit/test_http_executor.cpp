@@ -108,7 +108,7 @@ TEST_CASE("HttpExecutor: stop drains in-flight and breaks pending promises",
     // stop() drains only an item the worker has already started. The join
     // bound only caps a hang: stop() returns as soon as the worker exits, and
     // the default 2s would detach a starved worker and fail inflight_done.
-    started.wait();
+    REQUIRE(started.wait_for(30s) == std::future_status::ready);
     ex.stop(30s);
 
     REQUIRE(inflight_done.load()); // In-flight item drained.
@@ -228,9 +228,14 @@ TEST_CASE("HttpExecutor: submit from multiple threads is safe", "[http_executor]
     // Every item's own future, not a trailing run_sync: with two workers a
     // later item can finish while an earlier one is still running. get()
     // throws on a dropped item's broken promise.
+    int ready = 0;
     for (auto& mine : futs)
         for (auto& f : mine)
-            f.get();
+            if (f.wait_for(30s) == std::future_status::ready) {
+                f.get();
+                ++ready;
+            }
+    REQUIRE(ready == 200);
     REQUIRE(count.load() == 200);
 
     ex.stop();
@@ -287,7 +292,7 @@ TEST_CASE("HttpExecutor: stop with timeout detaches stuck worker", "[http_execut
         gate->cv.wait(lk, [&]() { return gate->go; });
     });
     // Unstarted work is dropped by stop(), not detached.
-    picked_up_fut.wait();
+    REQUIRE(picked_up_fut.wait_for(30s) == std::future_status::ready);
 
     // stop() should return quickly via the detach path, not block until the
     // worker finishes.
