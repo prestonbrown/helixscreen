@@ -1,0 +1,100 @@
+{
+  "_about": "component: the settings the repository needs (checked offline by scripts/check_weblate_component.py; `--live` compares them with the live component). live_snapshot: what the hosted component held on the day it was read.",
+  "component": {
+    "name": "helixscreen",
+    "slug": "helixscreen",
+    "vcs": "github-app",
+    "repo": "https://github.com/prestonbrown/helixscreen.git",
+    "branch": "main",
+    "push_branch": "",
+    "file_format": "yaml",
+    "file_format_params": {
+      "yaml_indent": 2,
+      "yaml_line_wrap": "65535",
+      "yaml_line_break": "unix",
+      "dos_eol": false
+    },
+    "filemask": "translations/*.yml",
+    "template": "translations/en.yml",
+    "edit_template": false,
+    "new_base": "",
+    "new_lang": "none",
+    "language_code_style": "",
+    "language_regex": "^(?!en-GB$)[^.]+$",
+    "check_flags": "placeholders:r\"%(\\d+\\$)?[-+#0]*\\d*(\\.\\d+)?(hh|h|ll|l|z|j|t)?[diouxXeEfFgGcsp]|%%|\\{\\}\""
+  },
+  "addons": [
+    {
+      "name": "weblate.git.squash",
+      "configuration": {
+        "squash": "language"
+      },
+      "why": "Optional: one commit per language in each pull request."
+    }
+  ],
+  "read_only_units": {
+    "locale_unit": "translations->locale",
+    "plural_keys_command": ".venv/bin/python scripts/check_translation_files.py --list-plural-keys"
+  },
+  "live_snapshot": {
+    "_read": "2026-11-28, anonymous GET https://hosted.weblate.org/api/projects/helixscreen/components/",
+    "vcs": "github-app",
+    "branch": "main",
+    "push_branch": "",
+    "push": "",
+    "vcs_params": {
+      "create_merge_request": true,
+      "merge_request_labels": "",
+      "merge_request_assignee": "",
+      "merge_request_automerge": false,
+      "merge_request_merge_method": "merge",
+      "merge_request_assign_acting_user": false
+    },
+    "merge_style": "rebase",
+    "push_on_commit": true,
+    "push_on_update": true,
+    "commit_pending_age": 24,
+    "file_format": "yaml",
+    "file_format_params": {
+      "dos_eol": false,
+      "yaml_indent": 2,
+      "yaml_line_wrap": "80",
+      "yaml_line_break": "unix"
+    },
+    "filemask": "translations/*.yml",
+    "template": "translations/en.yml",
+    "edit_template": true,
+    "new_base": "",
+    "new_lang": "add",
+    "language_code_style": "",
+    "language_regex": "^[^.]+$",
+    "check_flags": "",
+    "license": "GPL-3.0-only",
+    "addons": [],
+    "glossary_component": {
+      "slug": "glossary",
+      "vcs": "local",
+      "filemask": "*.tbx",
+      "file_format": "tbx",
+      "new_lang": "none"
+    },
+    "languages": [
+      "en",
+      "de",
+      "en-GB",
+      "es",
+      "fr",
+      "it",
+      "ja",
+      "pl",
+      "pt",
+      "ru",
+      "zh"
+    ],
+    "not_readable": [
+      "repository status (403)",
+      "add-on list beyond the empty addons field of the component object",
+      "unit flags (read-only on locale and plural keys)"
+    ]
+  }
+}
