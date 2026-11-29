@@ -2656,3 +2656,67 @@ TEST_CASE("DebugBundleCollector: launcher log paths put the running install firs
     const auto defaults = helix::logs::launcher_log_paths("");
     CHECK(std::find(defaults.begin(), defaults.end(), "/logs/launcher.log") == defaults.end());
 }
+
+namespace {
+
+/// One sanitize_value() input: every secret gone, every kept piece present.
+struct RedactRow {
+    std::string input;
+    std::vector<std::string> gone;
+    std::vector<std::string> kept;
+};
+
+void check_redact_rows(const std::vector<RedactRow>& rows) {
+    for (const RedactRow& r : rows) {
+        const std::string out = helix::DebugBundleCollector::sanitize_value(r.input);
+        INFO("input: " << r.input << "\noutput: " << out);
+        for (const auto& secret : r.gone) {
+            CHECK(out.find(secret) == std::string::npos);
+        }
+        for (const auto& piece : r.kept) {
+            CHECK(out.find(piece) != std::string::npos);
+        }
+    }
+}
+
+void check_passes_through(const std::vector<std::string>& lines) {
+    for (const auto& line : lines) {
+        INFO("input: " << line);
+        CHECK(helix::DebugBundleCollector::sanitize_value(line) == line);
+    }
+}
+
+} // namespace
+
+// moonraker.log opens with Moonraker's config written back as `key = value`,
+// and its request log carries ?token= URIs and auth headers.
+TEST_CASE("DebugBundleCollector: sanitize_value redacts the value of a credential-named key",
+          "[debug-bundle][sanitize][2133]") {
+    check_redact_rows({
+        // A sensitive key's value goes, quoted or bare, whatever the separator
+        {"PASSWORD=Hunter2", {"Hunter2"}, {"PASSWORD=[REDACTED]"}},
+        {"mqtt_password: 'two words'", {"two words"}, {"mqtt_password: [REDACTED]"}},
+        {"psk=\"my home wifi\" key_mgmt=WPA-PSK", {"my home wifi"}, {"psk=[REDACTED] key_mgmt"}},
+        {"wpa_passphrase=Sunny1", {"Sunny1"}, {"wpa_passphrase=[REDACTED]"}},
+        {"passwd = 1234", {"1234"}, {"passwd = [REDACTED]"}},
+        {"client_secret: s3cr3t", {"s3cr3t"}, {"client_secret: [REDACTED]"}},
+        {"{\"api_key\": \"f00dcafe\", \"x\": 1}",
+         {"f00dcafe"},
+         {"\"api_key\": [REDACTED], \"x\": 1"}},
+        {"GET /api/files?apikey=F00D&path=a", {"F00D"}, {"apikey=[REDACTED]&path=a"}},
+        {"auth: Basic dXNlcjpwYXNz", {"dXNlcjpwYXNz"}, {"auth: [REDACTED]"}},
+        {"/websocket?token=Q8F2K1ZP7XWM&client=mainsail", {"Q8F2K1ZP7XWM"}, {"client=mainsail"}},
+        {"Client info {'program': 'Mainsail', 'access_token': 'eyJhbGciOiJIUzI1'}",
+         {"eyJhbGciOiJIUzI1"},
+         {"'program': 'Mainsail', 'access_token': [REDACTED]"}},
+    });
+    // Settings that only name a credential carry no secret
+    check_passes_through({
+        "enable_api_key = True",
+        "force_logins: false",
+        "[authorization]",
+        "secrets_path = /home/pi/printer_data/moonraker.secrets",
+        "max_token_count = 5",
+        "Token expired, re-authenticating",
+    });
+}
