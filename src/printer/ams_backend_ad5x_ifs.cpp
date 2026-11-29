@@ -2569,6 +2569,11 @@ AmsError AmsBackendAd5xIfs::cancel() {
     auto err = check_preconditions();
     if (!err.success())
         return err;
+    // IFS_UNLOCK and IFS_STOP act on the driver whether or not it runs anything.
+    if (!operation_in_flight()) {
+        spdlog::info("{} Cancel with no operation in flight: nothing sent", backend_log_tag());
+        return AmsErrorHelper::success();
+    }
 
     // IFS_UNLOCK to abort current operation; the module's abort is IFS_STOP
     // (stop the board feeding mid-move).

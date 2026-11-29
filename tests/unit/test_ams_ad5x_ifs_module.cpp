@@ -1149,6 +1149,10 @@ TEST_CASE("AD5X IFS module ops dispatch the module's macros", "[ams][ad5x_ifs][i
     SECTION("fault recovery and abort use the module's commands") {
         REQUIRE(backend.recover().success());
         CHECK(backend.has_gcode("IFS_RESET_DRIVER"));
+        // A timed-out operation leaves the ERROR an abort answers.
+        Ad5xIfsTestAccess::set_action(backend, helix::AmsAction::LOADING);
+        Ad5xIfsTestAccess::check_action_timeout(backend, std::chrono::seconds(120));
+        REQUIRE(backend.get_current_action() == helix::AmsAction::ERROR);
         REQUIRE(backend.cancel().success());
         CHECK(backend.has_gcode("IFS_STOP"));
         CHECK_FALSE(backend.has_gcode_containing("IFS_UNLOCK"));
@@ -1242,4 +1246,31 @@ TEST_CASE_METHOD(LVGLTestFixture,
 
     ams.clear_backends();
     ams.deinit_subjects();
+}
+
+TEST_CASE("An idle AD5X IFS cancel sends nothing", "[ams][ad5x_ifs][cancel][idle_cancel]") {
+    TestableModuleBackend backend;
+    Ad5xIfsTestAccess::set_running(backend, true);
+    Ad5xIfsTestAccess::handle_status(backend, module_ifs_frame(2, {1, 2}));
+    REQUIRE(backend.get_current_action() == helix::AmsAction::IDLE);
+    backend.captured_gcodes.clear();
+
+    CHECK(backend.cancel().success());
+    CHECK(backend.captured_gcodes.empty());
+    CHECK(backend.get_current_action() == helix::AmsAction::IDLE);
+}
+
+TEST_CASE("An AD5X IFS cancel of a fault left standing sends the abort it always has",
+          "[ams][ad5x_ifs][cancel][idle_cancel]") {
+    TestableModuleBackend backend;
+    Ad5xIfsTestAccess::set_running(backend, true);
+    Ad5xIfsTestAccess::handle_status(backend, module_ifs_frame(2, {1, 2}));
+    Ad5xIfsTestAccess::set_action(backend, helix::AmsAction::LOADING);
+    Ad5xIfsTestAccess::check_action_timeout(backend, std::chrono::seconds(120));
+    REQUIRE(backend.get_current_action() == helix::AmsAction::ERROR);
+    backend.captured_gcodes.clear();
+
+    REQUIRE(backend.cancel().success());
+    CHECK(backend.has_gcode("IFS_STOP"));
+    CHECK(backend.get_current_action() == helix::AmsAction::IDLE);
 }

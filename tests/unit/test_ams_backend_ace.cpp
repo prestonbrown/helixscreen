@@ -4143,3 +4143,38 @@ TEST_CASE("ACE dryer times: the ACE 2 Pro states both in seconds", "[ace]") {
     CHECK(dryer.duration_min == 60);
     CHECK(dryer.remaining_min == 60);
 }
+
+// ACE's cancel is ACE_CHANGE_TOOL TOOL=-1, an unload: only right while
+// something runs.
+
+TEST_CASE("An idle ACE cancel sends nothing", "[ams][ace][cancel][idle_cancel]") {
+    AmsBackendAceTestHelper helper;
+    helper.set_running(true);
+    AceTestAccess::parse_ace(helper, make_kobra_instance_object());
+    AceTestAccess::parse_ace(helper, make_kobra_manager_object(2));
+    const auto before = helper.get_test_system_info();
+    REQUIRE(before.action == AmsAction::IDLE);
+
+    CHECK(helper.cancel().success());
+    helix::ui::UpdateQueueTestAccess::drain_all(helix::ui::UpdateQueue::instance());
+    CHECK(helper.captured_gcodes.empty());
+    const auto after = helper.get_test_system_info();
+    CHECK(after.action == AmsAction::IDLE);
+    CHECK(after.current_slot == before.current_slot);
+    CHECK(after.filament_loaded == before.filament_loaded);
+}
+
+TEST_CASE("An ACE cancel during a load sends the unload it always has",
+          "[ams][ace][cancel][idle_cancel]") {
+    AmsBackendAceTestHelper helper;
+    helper.set_running(true);
+    AceTestAccess::parse_ace(helper, make_kobra_instance_object());
+    AceTestAccess::parse_ace(helper, make_kobra_manager_object(-1));
+    REQUIRE(helper.load_filament(2).success());
+    REQUIRE(helper.get_test_system_info().action == AmsAction::LOADING);
+    helper.captured_gcodes.clear();
+
+    REQUIRE(helper.cancel().success());
+    CHECK(helper.captured_gcodes == std::vector<std::string>{"ACE_CHANGE_TOOL TOOL=-1"});
+    CHECK(helper.get_test_system_info().action == AmsAction::IDLE);
+}

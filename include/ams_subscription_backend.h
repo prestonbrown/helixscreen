@@ -664,6 +664,14 @@ class AmsSubscriptionBackend : public AmsBackend {
                               std::chrono::milliseconds window);
 
   protected:
+    /// cancel()'s question: an action other than IDLE (ERROR and PAUSED
+    /// included: each is an operation left standing), a tracked device action,
+    /// or a filament op holding its claim. A backend whose cancel command is a
+    /// machine command (an unload, a driver unlock) sends nothing without one.
+    /// Takes mutex_; call without it.
+    [[nodiscard]] bool operation_in_flight() const;
+
+  protected:
     /// The poll: withdraw expired pending edits, then refresh. Main thread.
     void poll_lane_records();
 

@@ -697,6 +697,11 @@ void AmsBackendAce::on_klipper_restarted() {
 }
 
 AmsError AmsBackendAce::cancel() {
+    // ACE's cancel is an unload: with nothing running it would empty the head.
+    if (!operation_in_flight()) {
+        spdlog::info("[ACE] Cancel with no operation in flight: nothing sent");
+        return AmsErrorHelper::success();
+    }
     spdlog::info("[ACE] Cancelling operation");
 
     // Invalidate outstanding load/unload callbacks so they don't

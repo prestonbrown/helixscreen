@@ -889,6 +889,16 @@ AmsError AmsSubscriptionBackend::change_tool(int tool_number) {
     return run_filament_op(FilamentOp::ChangeTool, tool_number);
 }
 
+bool AmsSubscriptionBackend::operation_in_flight() const {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (system_info_.action != AmsAction::IDLE || filament_op_in_flight_) {
+            return true;
+        }
+    }
+    return tracked_run_active_.load();
+}
+
 AmsError AmsSubscriptionBackend::park_active_tool() {
     // Unsupported is the answer whatever state the backend is in, so it comes
     // before the gate's not-started and busy refusals.
