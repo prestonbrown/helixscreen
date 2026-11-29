@@ -2125,7 +2125,13 @@ nlohmann::json crash_handler::read_crash_file(const std::string& crash_file_path
 }
 
 std::vector<std::pair<std::string, std::string>>
-crash_handler::extra_registers(const json& crash_data) {
+crash_handler::extra_registers(const json& crash_data, RegisterSet set) {
+    // Callee-saved on the architecture that writes the name. ARM32's r4-r10
+    // are left out: x86_64 writes r8-r10 as scratch registers, and a crash
+    // file does not say which architecture wrote it.
+    static const char* const kCalleeSaved[] = {
+        "x19", "x20", "x21", "x22", "x23", "x24", "x25", "x26", "x27", "x28", "fp", "rbx", "r12",
+        "r13", "r14", "r15", "s0",  "s1",  "s2",  "s3",  "s4",  "s5",  "s6",  "s7", "gp"};
     std::vector<std::pair<std::string, std::string>> regs;
     if (!crash_data.is_object()) {
         return regs;
@@ -2135,7 +2141,13 @@ crash_handler::extra_registers(const json& crash_data) {
             continue;
         }
         std::string name = key.substr(4);
-        if (name.empty() || name == "pc" || name == "sp" || name == "lr" || name == "bp") {
+        if (name.empty() || name == "pc" || name == "sp" || name == "lr" || name == "bp" ||
+            name == "ra") {
+            continue;
+        }
+        if (set == RegisterSet::CalleeSaved &&
+            std::none_of(std::begin(kCalleeSaved), std::end(kCalleeSaved),
+                         [&](const char* saved) { return name == saved; })) {
             continue;
         }
         regs.emplace_back(std::move(name), value.get<std::string>());

@@ -81,6 +81,7 @@ Recorded automatically when HelixScreen crashes. Picked up on the next startup. 
 | `signal_name` | Signal name | `"SIGSEGV"`, `"SIGABRT"`, `"SIGBUS"`, `"SIGFPE"` |
 | `uptime_sec` | Seconds since application started | `3600` |
 | `backtrace` | Stack frame addresses (hex) | `["0x0040abcd", "0x0040ef01"]` |
+| `extra_registers` | The processor registers that hold a function's saved state, in hex. Registers that pass data between functions are never sent, since they can hold part of a filename or other text at a crash | `{"x19": "0x7ffc0100"}` |
 
 ### Update Events
 

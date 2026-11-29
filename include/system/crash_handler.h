@@ -83,17 +83,33 @@ bool has_crash_file(const std::string& crash_file_path);
 nlohmann::json read_crash_file(const std::string& crash_file_path);
 
 /**
+ * @brief Which of a crash file's extra registers to return
+ */
+enum class RegisterSet {
+    /// Every one: the local crash report and the debug bundle
+    All,
+    /// Only those that keep a caller's value across a call (aarch64 x19-x28,
+    /// x86_64 rbx and r12-r15, MIPS s0-s7 and gp, and fp). Argument and
+    /// scratch registers can hold a piece of user data at the crash, such as
+    /// part of a filename, so telemetry sends only this set.
+    CalleeSaved,
+};
+
+/**
  * @brief The registers a crash file records beyond pc, sp, lr and bp
  *
  * Reads the `reg_*` keys of a read_crash_file() result: x0-x28, fp and pstate
  * on aarch64, r0-r10, fp, ip and cpsr on ARM32, the general registers on
- * x86_64 and MIPS. Names come back without the `reg_` prefix, ordered by
- * letters then number (x2 before x10). A file with none yields an empty list.
+ * x86_64 and MIPS. MIPS `ra` is left out, since it is the link register.
+ * Names come back without the `reg_` prefix, ordered by letters then number
+ * (x2 before x10). A file with none yields an empty list.
  *
  * @param crash_data A read_crash_file() result
+ * @param set        All of them, or only the callee-saved ones
  * @return (name, hex value) pairs
  */
-std::vector<std::pair<std::string, std::string>> extra_registers(const nlohmann::json& crash_data);
+std::vector<std::pair<std::string, std::string>>
+extra_registers(const nlohmann::json& crash_data, RegisterSet set = RegisterSet::All);
 
 /**
  * @brief Delete the crash file after it has been processed

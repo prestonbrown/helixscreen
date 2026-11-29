@@ -9,6 +9,9 @@
   "boot_id": "<boot_id>",
   "device_id": "<device_id>",
   "event": "crash",
+  "extra_registers": {
+    "x19": "0x7ffc0100"
+  },
   "fault_addr": "0x0",
   "fault_code": 1,
   "fault_code_name": "SEGV_MAPERR",

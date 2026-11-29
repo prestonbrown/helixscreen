@@ -96,6 +96,7 @@ Written to local storage at crash time using async-signal-safe functions. Picked
 | `app_version` | string | HelixScreen version at time of crash |
 | `uptime_sec` | integer | Application uptime in seconds at time of crash |
 | `backtrace` | array of strings | Stack frame addresses in hexadecimal |
+| `extra_registers` | object | The values of the processor registers that hold a function's saved state (for example `x19` to `x28` on 64-bit ARM), as hexadecimal numbers. Registers that pass data between functions are never sent, since at a crash they can hold part of a filename or other text |
 
 ### 4.4 Diagnostic and Usage Events
 

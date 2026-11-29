@@ -1436,9 +1436,11 @@ nlohmann::json TelemetryManager::build_crash_event(const nlohmann::json& crash_d
         }
     }
 
-    // The rest of the register file, so a callee-saved register holding a
-    // wrong value reaches the crash event as well as the crash report.
-    const auto extra = crash_handler::extra_registers(crash_data);
+    // The callee-saved registers, so one holding a wrong value reaches the
+    // crash event. Argument and scratch registers stay in the local report:
+    // at a crash they can hold a piece of user data.
+    const auto extra =
+        crash_handler::extra_registers(crash_data, crash_handler::RegisterSet::CalleeSaved);
     if (!extra.empty()) {
         json regs = json::object();
         for (const auto& [name, value] : extra) {

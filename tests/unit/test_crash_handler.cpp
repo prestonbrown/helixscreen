@@ -957,15 +957,45 @@ TEST_CASE_METHOD(CrashTestFixture, "Crash: TelemetryManager reports the crash fi
                           [](char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'); }));
         CHECK(crash_handler::has_crash_file(file.string()));
     }
-    SECTION("the registers beyond pc, sp and lr reach the event") {
-        std::ofstream(file) << "signal:11\nname:SIGSEGV\nversion:0.9.6\ntimestamp:1707350400\n"
-                               "uptime:3600\nreg_pc:0x1000\nreg_sp:0x2000\nreg_lr:0x3000\n"
-                               "reg_x23:0xd7e682f0\nreg_pstate:0x60000000\n";
+    SECTION("only the callee-saved registers reach the event") {
+        // Every register any architecture writes. Argument and scratch
+        // registers can hold user data at the crash, so they stay local.
+        std::string record = "signal:11\nname:SIGSEGV\nversion:0.9.6\ntimestamp:1707350400\n"
+                             "uptime:3600\nreg_pc:0x1000\nreg_sp:0x2000\nreg_lr:0x3000\n";
+        const std::vector<std::string> callee_saved = {
+            "x19", "x20", "x21", "x22", "x23", "x24", "x25", "x26", "x27",
+            "x28", "fp",  "rbx", "r12", "r13", "r14", "r15", "s0",  "s1",
+            "s2",  "s3",  "s4",  "s5",  "s6",  "s7",  "gp"};
+        std::vector<std::string> scratch = {
+            "pstate", "rax", "rcx", "rdx", "rsi", "rdi", "r8", "r9", "r10", "r11", "eflags",
+            "at",     "v0",  "v1",  "a0",  "a1",  "a2",  "a3", "t8", "t9",  "ra",  "r0",
+            "r1",     "r2",  "r3",  "r4",  "r5",  "r6",  "r7", "ip", "cpsr"};
+        for (int i = 0; i <= 18; ++i) {
+            scratch.push_back("x" + std::to_string(i));
+        }
+        for (int i = 0; i <= 7; ++i) {
+            scratch.push_back("t" + std::to_string(i));
+        }
+        for (const auto& n : callee_saved) {
+            record += "reg_" + n + ":0x1" + n.substr(1) + "\n";
+        }
+        for (const auto& n : scratch) {
+            record += "reg_" + n + ":0x5ec\n";
+        }
+        std::ofstream(file) << record;
         const json event = boot_telemetry_and_find_crash(temp_dir(), true);
         REQUIRE_FALSE(event.is_null());
         CHECK(event["reg_pc"] == "0x1000");
-        CHECK(event.value("extra_registers", json()) ==
-              json({{"x23", "0xd7e682f0"}, {"pstate", "0x60000000"}}));
+        const json sent = event.value("extra_registers", json::object());
+        for (const auto& n : scratch) {
+            INFO("scratch register sent: " << n);
+            CHECK_FALSE(sent.contains(n));
+        }
+        for (const auto& n : callee_saved) {
+            INFO("callee-saved register missing: " << n);
+            CHECK(sent.value(n, "") == "0x1" + n.substr(1));
+        }
+        CHECK(sent.size() == callee_saved.size());
     }
     SECTION("opted out: no event, file kept") {
         std::ofstream(file) << "signal:11\nname:SIGSEGV\nversion:0.9.6\ntimestamp:1707350400\n"
@@ -1037,9 +1067,10 @@ TEST_CASE("Crash: a register line that does not fit writes nothing", "[telemetry
     CHECK(crash_handler::detail::format_register_line(buf, sizeof(buf), nullptr, 1) == 0);
 }
 
-TEST_CASE_METHOD(CrashTestFixture,
-                 "Crash: formatted registers read back in register order without pc, sp and lr",
-                 "[telemetry][crash]") {
+TEST_CASE_METHOD(
+    CrashTestFixture,
+    "Crash: formatted registers read back by letters then number, without pc, sp and lr",
+    "[telemetry][crash]") {
     std::string lines = "signal:11\nname:SIGSEGV\n";
     const std::pair<const char*, uintptr_t> written[] = {
         {"pc", 0x1000}, {"sp", 0x2000}, {"lr", 0x3000}, {"x10", 0xa},
