@@ -201,3 +201,8 @@ CONFIG_ESP_WIFI_ENABLE_SAE_PK=n
 # Error codes log as numbers, not names: the name table costs about 8KB of
 # the app slot.
 CONFIG_ESP_ERR_TO_NAME_LOOKUP=n
+
+# littlefs reads the cfg partition through a memory map, so its reads, and the check
+# that lets a pre-erased block skip its erase (components/esp_littlefs), leave the flash
+# cache on. Every cache-off window stalls the RGB panel's PSRAM scan-out (#1866).
+CONFIG_LITTLEFS_MMAP_PARTITION=y

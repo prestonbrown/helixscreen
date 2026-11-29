@@ -101,6 +101,7 @@ DECL_DIRS = ("src/", "include/", "tests/", "tools/", "firmware/helixscreen-esp32
 # count as third-party names.
 THIRD_PARTY = (
     "firmware/helixscreen-esp32/components/esp_websocket_client/",
+    "firmware/helixscreen-esp32/components/esp_littlefs/",
     "firmware/helixscreen-esp32/components/helixnet/shim/",
     "firmware/helixscreen-esp32/components/helixcore/fonts/",
     "firmware/helixscreen-esp32/components/helixcore/simd/esp_lvgl_port_lv_blend.h",
