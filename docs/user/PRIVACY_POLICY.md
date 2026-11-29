@@ -87,15 +87,25 @@ Written to local storage at crash time using async-signal-safe functions. Picked
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `schema_version` | integer | Event schema version (currently `2`) |
+| `schema_version` | integer | Event schema version (currently `3`) |
 | `event` | string | Always `"crash"` |
 | `device_id` | string | Double-hashed anonymous device identifier |
 | `timestamp` | string | ISO 8601 UTC timestamp |
+| `app_version` | string | HelixScreen version at time of crash |
+| `app_platform` | string | Hardware platform (e.g., `"pi"`, `"mips"`) |
+| `app_board` | string | Printer board, where HelixScreen can tell (e.g., `"ad5x"`) |
+| `boot_id` | string | Random ID generated at each start and never saved, so reports from one run can be told apart from other runs |
 | `signal` | integer | POSIX signal number (e.g., `11` for SIGSEGV) |
 | `signal_name` | string | Signal name (e.g., `"SIGSEGV"`, `"SIGABRT"`, `"SIGBUS"`, `"SIGFPE"`) |
-| `app_version` | string | HelixScreen version at time of crash |
 | `uptime_sec` | integer | Application uptime in seconds at time of crash |
+| `recorded_by` | string | `"watchdog"` when HelixScreen's supervisor recorded the crash because the app could not; absent otherwise |
 | `backtrace` | array of strings | Stack frame addresses in hexadecimal |
+| `fault_addr` | string | The memory address the crash was caused by, in hexadecimal |
+| `fault_code` | integer | The operating system's code for the kind of fault (e.g., `1` for an address with nothing mapped) |
+| `fault_code_name` | string | That code's name (e.g., `"SEGV_MAPERR"`) |
+| `reg_pc`, `reg_sp`, `reg_lr`, `reg_bp` | string | The program counter, stack pointer, return address and frame pointer at the crash, as hexadecimal addresses |
+| `load_base` | string | The address HelixScreen's program was loaded at, so the other addresses can be matched to its code |
+| `memory_map` | array of strings | The list of program files mapped into HelixScreen's own process (HelixScreen and the system libraries it uses), with their address ranges and paths. No file of yours appears in it, but HelixScreen's own path shows where it is installed, which can include the name of the account it is installed under (e.g., `/home/pi/helixscreen`) |
 | `extra_registers` | object | The values of the processor registers that hold a function's saved state (for example `x19` to `x28` on 64-bit ARM), as hexadecimal numbers. Registers that pass data between functions are never sent, since at a crash they can hold part of a filename or other text |
 
 ### 4.4 Diagnostic and Usage Events
