@@ -1257,6 +1257,13 @@ TSAN_MAKE_OVERRIDES := OBJ_DIR=$(TSAN_OBJ_DIR) \
 # Working that baseline down is tracked in prestonbrown/helixscreen#1279.
 ASAN_REPORT_RE := ERROR: AddressSanitizer
 TSAN_REPORT_RE := (WARNING|ERROR): ThreadSanitizer
+# Where a sanitizer run tees its output and reads its verdict back from. The test
+# host gives each of its jobs a file of its own on the make command line: two
+# jobs at once in one container, one per tree, would else write over each
+# other's report and read each other's verdict. CI runs one sanitizer job per
+# runner and takes the defaults, which the nightly workflow then uploads.
+TSAN_REPORT_FILE ?= /tmp/tsan_output.txt
+ASAN_REPORT_FILE ?= /tmp/asan_output.txt
 
 # Report the result of the immediately-preceding sanitizer run, FAILING the
 # recipe if the sanitizer said anything. Captures $$? as its first action, so it
@@ -1395,12 +1402,12 @@ test-asan: test-asan-build
 			rc=1; \
 		fi; \
 	done; \
-	cat "$$shard_dir"/*.log > /tmp/asan_output.txt 2>/dev/null; \
+	cat "$$shard_dir"/*.log > $(ASAN_REPORT_FILE) 2>/dev/null; \
 	rm -rf "$$shard_dir"; \
 	( exit $$rc ); \
-	$(call report_sanitizer_result,ASAN,/tmp/asan_output.txt,$(ASAN_REPORT_RE))
+	$(call report_sanitizer_result,ASAN,$(ASAN_REPORT_FILE),$(ASAN_REPORT_RE))
 	@python3 scripts/check_asan_leaks.py \
-	  --baseline scripts/asan_leak_baseline.txt /tmp/asan_output.txt
+	  --baseline scripts/asan_leak_baseline.txt $(ASAN_REPORT_FILE)
 
 # Build and run tests with ThreadSanitizer
 # Override TSAN_FILTER to change which tests run (default: all non-hidden)
@@ -1456,7 +1463,7 @@ test-tsan: test-tsan-build
 		fi; \
 		echo "$(RED)$(BOLD)✗ TSAN shard $$i exited $$ec$(RESET)"; rc=$$ec; \
 	done; \
-	cat "$$shard_dir"/*.log > /tmp/tsan_output.txt 2>/dev/null; \
+	cat "$$shard_dir"/*.log > $(TSAN_REPORT_FILE) 2>/dev/null; \
 	rm -rf "$$shard_dir"; \
 	if [ -n "$$inconclusive" ]; then \
 		echo "$(YELLOW)$(BOLD)⚠ TSAN: shard(s)$$inconclusive were INCONCLUSIVE (upstream reporter abort, see #1293).$(RESET)"; \
@@ -1465,7 +1472,7 @@ test-tsan: test-tsan-build
 		if [ -n "$(TSAN_STRICT)" ]; then rc=1; fi; \
 	fi; \
 	( exit $$rc ); \
-	$(call report_sanitizer_result,TSAN,/tmp/tsan_output.txt,$(TSAN_REPORT_RE))
+	$(call report_sanitizer_result,TSAN,$(TSAN_REPORT_FILE),$(TSAN_REPORT_RE))
 
 # Run specific test with ASAN (usage: make test-asan-one TEST="[streaming]")
 # SEED=<n> runs it in Catch2's random order with that seed, so a crash that only
@@ -1474,8 +1481,8 @@ test-asan-one: test-asan-build
 	$(ECHO) "$(CYAN)$(BOLD)Running test '$(TEST)' with AddressSanitizer...$(RESET)"
 	@set -o pipefail; \
 	ASAN_OPTIONS=$(ASAN_RUN_OPTIONS) LSAN_OPTIONS=$(LSAN_RUN_OPTIONS) \
-	  $(TEST_ASAN_BIN) "$(TEST)" $(if $(SEED),--order rand --rng-seed $(SEED)) 2>&1 | tee /tmp/asan_output.txt; \
-	$(call report_sanitizer_result,ASAN,/tmp/asan_output.txt,$(ASAN_REPORT_RE))
+	  $(TEST_ASAN_BIN) "$(TEST)" $(if $(SEED),--order rand --rng-seed $(SEED)) 2>&1 | tee $(ASAN_REPORT_FILE); \
+	$(call report_sanitizer_result,ASAN,$(ASAN_REPORT_FILE),$(ASAN_REPORT_RE))
 # NOTE: no leak ratchet here. The baseline is pinned to the full-suite invocation
 # above; a filtered run leaks a different population, so checking it would fail on
 # a subset and pass on nothing useful.
@@ -1484,8 +1491,8 @@ test-asan-one: test-asan-build
 test-tsan-one: test-tsan-build
 	$(ECHO) "$(CYAN)$(BOLD)Running test '$(TEST)' with ThreadSanitizer...$(RESET)"
 	@set -o pipefail; \
-	TSAN_OPTIONS="$(TSAN_RUN_OPTIONS)" $(TEST_TSAN_BIN) "$(TEST)" 2>&1 | tee /tmp/tsan_output.txt; \
-	$(call report_sanitizer_result,TSAN,/tmp/tsan_output.txt,$(TSAN_REPORT_RE))
+	TSAN_OPTIONS="$(TSAN_RUN_OPTIONS)" $(TEST_TSAN_BIN) "$(TEST)" 2>&1 | tee $(TSAN_REPORT_FILE); \
+	$(call report_sanitizer_result,TSAN,$(TSAN_REPORT_FILE),$(TSAN_REPORT_RE))
 
 # Clean sanitizer binaries
 clean-sanitizers:
