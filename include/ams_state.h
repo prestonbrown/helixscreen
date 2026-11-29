@@ -60,7 +60,7 @@ class PrinterDiscovery;
  * Thread Safety:
  * Main thread only, checked, except where a method says otherwise. The
  * exceptions answer from state with its own guard: the backend registry
- * (backend_count, primary_type, primary_traits, any_filament_batch_in_flight; get_backend
+ * (has_backend, primary_type, primary_traits, any_filament_batch_in_flight; get_backend
  * returns a raw pointer and is main-thread only),
  * RunoutGrace (the unload grace and per-slot unload stamps), the action and
  * step-operation atomics, and the setters that marshal themselves to the main
@@ -479,15 +479,6 @@ class AmsState {
      * @return The index stamped onto the backend
      */
     int add_backend(std::unique_ptr<AmsBackend> backend);
-
-    /**
-     * @brief Get backend by index
-     * @param index Backend index (0 = primary)
-     * @return Pointer to backend or nullptr if out of range
-     */
-    [[nodiscard]] AmsBackend* get_backend(int index) const;
-
-    [[nodiscard]] int backend_count() const;
 
     /**
      * @brief Whether any backend has a filament batch it dispatched and has not
@@ -1931,27 +1922,6 @@ class AmsState {
      * Updates all subjects from the current backend state.
      */
     void sync_from_backend();
-
-    /**
-     * @brief Sync state from the backend at @p backend_index
-     *
-     * Backend 0 is the printer's one filament system (see
-     * FILAMENT_MANAGEMENT.md § "One Filament System per Printer"), so this
-     * runs sync_from_backend() for index 0 and does nothing for any other.
-     *
-     * @param backend_index Backend index to sync
-     */
-    void sync_backend(int backend_index);
-
-    /**
-     * @brief Update a single slot's subjects for the backend at @p backend_index
-     *
-     * Runs update_slot() for backend 0 and does nothing for any other.
-     *
-     * @param backend_index Backend index
-     * @param slot_index Slot that changed
-     */
-    void update_slot_for_backend(int backend_index, int slot_index);
 
     /**
      * @brief Update a single slot's subjects

@@ -334,10 +334,6 @@ int AmsState::add_backend(std::unique_ptr<AmsBackend> backend) {
     return index;
 }
 
-AmsBackend* AmsState::get_backend(int index) const {
-    return registry_.get(index);
-}
-
 std::optional<AmsType> AmsState::primary_type() const {
     return registry_.primary_type();
 }
@@ -350,10 +346,6 @@ double AmsState::printable_y_shrink_mm() const {
 
 std::optional<BackendTraits> AmsState::primary_traits() const {
     return registry_.primary_traits();
-}
-
-int AmsState::backend_count() const {
-    return registry_.count();
 }
 
 bool AmsState::any_filament_batch_in_flight() const {
@@ -565,20 +557,6 @@ void AmsState::set_moonraker_api(IMoonrakerAPI* api) {
 
 void AmsState::set_gcode_response_callback(std::function<void(const std::string&)> callback) {
     registry_.set_gcode_response_callback(std::move(callback));
-}
-
-void AmsState::sync_backend(int backend_index) {
-    assert_main_thread();
-    if (backend_index == 0) {
-        sync_from_backend();
-    }
-}
-
-void AmsState::update_slot_for_backend(int backend_index, int slot_index) {
-    assert_main_thread();
-    if (backend_index == 0) {
-        update_slot(slot_index);
-    }
 }
 
 void AmsState::sync_from_backend() {

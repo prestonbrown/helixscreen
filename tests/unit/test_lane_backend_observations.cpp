@@ -3152,7 +3152,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "the factory mock is registered before it star
     get_printer_state().init_subjects(false);
     ams.init_subjects(false);
 
-    REQUIRE(ams.backend_count() == 1);
+    REQUIRE(ams.has_backend());
 
     // A backend answers kInvalidLaneId for every slot until registration
     // stamps its index, so a population published before that lands on no lane

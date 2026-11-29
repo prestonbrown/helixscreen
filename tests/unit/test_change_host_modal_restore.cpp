@@ -267,7 +267,7 @@ TEST_CASE_METHOD(ChangeHostRestoreFixture,
                  "Change Host: saving a new host drops the old AMS backends",
                  "[change_host][connection][ams]") {
     ScopedAmsBackend printer_a_ams;
-    REQUIRE(helix::AmsState::instance().backend_count() == 1);
+    REQUIRE(helix::AmsState::instance().has_backend());
 
     lv_obj_t* dialog = open_and_test("10.9.9.9");
     lv_subject_set_int(lv_xml_get_subject(nullptr, "change_host_validated"), 1);
@@ -276,7 +276,7 @@ TEST_CASE_METHOD(ChangeHostRestoreFixture,
 
     // The new host's discovery builds backends only when none exist.
     CHECK(client_->get_last_url() == kTestedUrl);
-    CHECK(helix::AmsState::instance().backend_count() == 0);
+    CHECK_FALSE(helix::AmsState::instance().has_backend());
 }
 
 TEST_CASE_METHOD(ChangeHostRestoreFixture,
@@ -288,7 +288,7 @@ TEST_CASE_METHOD(ChangeHostRestoreFixture,
     click(dialog, "modal_cancel_btn");
 
     CHECK(client_->connect_urls.empty());
-    CHECK(helix::AmsState::instance().backend_count() == 1);
+    CHECK(helix::AmsState::instance().has_backend());
 }
 
 namespace {

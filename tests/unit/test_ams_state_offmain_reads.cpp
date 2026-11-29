@@ -151,7 +151,7 @@ TEST_CASE_METHOD(OffMainFixture, "AmsState off-main queries survive action and b
     stop = true;
     ws.join();
 
-    REQUIRE(ams.backend_count() == 1);
+    REQUIRE(ams.has_backend());
     CHECK_FALSE(ams.any_filament_batch_in_flight());
     ams.mark_slot_unloaded(1);
     CHECK(ams.was_slot_recently_unloaded(1));
