@@ -33,6 +33,9 @@ struct SensorEntry {
     uint8_t role = 0;         ///< the manager's role enum value; 0 is always "none"
     bool enabled = true;
     bool available = false;
+    /// The user chose this role (set_role, including clearing it by giving its role to another
+    /// sensor). Persisted, so a preset's later passes leave the role alone.
+    bool role_user_set = false;
 };
 
 /// One role a manager has.

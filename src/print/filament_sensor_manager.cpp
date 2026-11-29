@@ -285,12 +285,14 @@ void FilamentSensorManager::set_role(std::string_view klipper_name, uint8_t role
                     spdlog::debug("[FilamentSensorManager] Clearing role {} from {}",
                                   role_to_config_string(role), sensor.display_name);
                     sensor.role = role_id(FilamentSensorRole::NONE);
+                    sensor.role_user_set = true;
                 }
             }
         }
 
         if (assigned != sensors.end()) {
             assigned->role = role_value;
+            assigned->role_user_set = true;
             assigned_found = true;
             spdlog::info("[FilamentSensorManager] Set role for {} to {}", assigned->display_name,
                          role_to_config_string(role));

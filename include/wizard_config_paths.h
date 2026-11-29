@@ -40,6 +40,9 @@ constexpr const char* kPresetApplied = "preset_applied";
 // recorded name; the type it had then follows. The preset that type resolves to, or one of
 // its firmware variants, counts as the one applied until a merge records the real name.
 constexpr const char* kPresetAppliedForType = "@type:";
+// On a saved sensor (<printer>/<sensors key>/sensors[i]): true once the user chose its role,
+// "none" included. A preset's later passes leave such a sensor's role alone.
+constexpr const char* kSensorRoleUserSet = "role_user_set";
 // The saved and detected printer types the saved-vs-detected mismatch warning
 // (HardwareSetupPrompter::maybe_warn_type_mismatch) was last answered for. A change to
 // either one re-arms the warning once.

@@ -20,10 +20,12 @@
 #include "dynamic_subject_map.h"
 #include "filament_sensor_manager.h"
 #include "input_sensor_manager.h"
+#include "json_utils.h"
 #include "printer_discovery.h"
 #include "probe_sensor_manager.h"
 #include "sensor_manager.h"
 #include "width_sensor_manager.h"
+#include "wizard_config_paths.h"
 
 #include <fstream>
 #include <map>
@@ -584,4 +586,38 @@ TEST_CASE_METHOD(SensorManagerFixture,
     config_slot("test_sensors") =
         json{{"sensors", json::array({json{{"klipper_name", "temperature_sensor chamber"}}})}};
     CHECK(unpersisted.saved_sensor_names().empty());
+}
+
+// A role the user sets, and one it clears by giving the role away, are marked as the
+// user's; the mark is saved, read back and kept across a rediscovery.
+TEST_CASE_METHOD(SensorManagerFixture,
+                 "SensorManager: a role the user sets is marked and the mark persists",
+                 "[sensor_manager_base][1888]") {
+    discover(kTwoSensors);
+    auto user_set = [this](const std::string& name) {
+        SensorEntry e;
+        REQUIRE(mgr.find(name, e));
+        return e.role_user_set;
+    };
+    CHECK_FALSE(user_set("temperature_sensor chamber"));
+
+    mgr.set_role("temperature_sensor board", kChamber);
+    mgr.set_role("temperature_sensor chamber", kChamber);
+    CHECK(user_set("temperature_sensor board"));
+    CHECK(user_set("temperature_sensor chamber"));
+    const json saved = SensorManagerTestAccess::settings_json(mgr);
+    CHECK(helix::json_util::read_field<bool>(saved["sensors"][1], wizard::kSensorRoleUserSet) ==
+          std::optional<bool>(true));
+
+    discover(kTwoSensors);
+    CHECK(user_set("temperature_sensor board"));
+
+    config_slot("test_sensors") =
+        json{{"sensors",
+              json::array({json{{"klipper_name", "temperature_sensor board"}, {"role", "none"}}})}};
+    mgr.load_settings();
+    CHECK_FALSE(user_set("temperature_sensor board"));
+    config_slot("test_sensors")["sensors"][0][wizard::kSensorRoleUserSet] = true;
+    mgr.load_settings();
+    CHECK(user_set("temperature_sensor board"));
 }
