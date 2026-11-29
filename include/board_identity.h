@@ -51,9 +51,10 @@ struct Info {
 /// "cc1" and "snapmaker-u1" map to their board with no filesystem access, and every other
 /// key except "mips" and "armv7" is Generic. For "mips" the FlashForge machine id names
 /// Ad5x, Creator5 or Creator5Pro; otherwise a FlashForge mod tree without a machine id (the
-/// Forge-X chroot) is an Ad5x; otherwise the board is a K1. For "armv7" an OpenCentauri
-/// COSMOS host (elegoo_cosmos_host) is a Cc1 and a host with an AD5M firmware's tree
-/// (FlashForge stock, ZMOD, Forge-X, Klipper Mod) an Ad5m; a host with neither is the board
+/// Forge-X chroot) is an Ad5x; otherwise the board is a K1. For "armv7", strongest evidence
+/// first: an OpenCentauri COSMOS host (elegoo_cosmos_host) is a Cc1, a host with an AD5M
+/// firmware's tree (FlashForge stock, ZMOD, Forge-X, Klipper Mod) an Ad5m, a host with only
+/// the Centauri Carbon's /user-resource partition a Cc1; a host with none is the board
 /// whose package @p package_asset names (the install's release_info.json asset_name), and
 /// Generic when that names none. A package never overrides a board's own evidence: the AD5M
 /// package on a COSMOS host is a Cc1, with a warning. Probes resolve under @p probe_root.

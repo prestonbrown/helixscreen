@@ -128,10 +128,14 @@ Board resolve(const std::string& platform_key, const std::string& probe_root,
         // update package, rather than one board's hardware handling on the other.
         const auto packaged = board_for_package_asset(platform_key, package_asset);
         std::optional<Board> found;
+        // Ranked by strength: COSMOS's own files, then the AD5M firmwares' trees, then
+        // the Centauri Carbon's partition, which a stray directory could fake.
         if (elegoo_cosmos_host(probe_root))
             found = Board::Cc1;
         else if (ad5m_firmware_present(probe_root))
             found = Board::Ad5m;
+        else if (centauri_carbon_partition_present(probe_root))
+            found = Board::Cc1;
         if (found) {
             if (packaged && *packaged != *found)
                 spdlog::warn("[board] {} package installed on a host that shows a {}; "

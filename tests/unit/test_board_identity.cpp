@@ -110,6 +110,13 @@ TEST_CASE("board::resolve names an armv7 board only from its own firmware's evid
     const fs::path partition = tmp.path / "user-resource";
     fs::create_directories(partition / "user-resource");
     CHECK(resolve("armv7", partition.string()) == Board::Cc1);
+    // The partition is the weakest marker: beside an AD5M firmware's tree it loses.
+    for (const char* layout : {"zmod-marker", "zmod-prog"}) {
+        INFO("layout: " << layout);
+        const fs::path both = make_flashforge_layout(tmp.path / "both", layout);
+        fs::create_directories(both / "user-resource");
+        CHECK(resolve("armv7", both.string()) == Board::Ad5m);
+    }
 
     // Every AD5M firmware: stock FlashForge, ZMOD, both Forge-X descriptors and its overlay
     // root, and Klipper Mod before and after v00.06.

@@ -228,9 +228,12 @@ bool elegoo_cosmos_host(const std::string& probe_root) {
     if (::stat(rooted(probe_root, "/usr/bin/update-cosmos").c_str(), &st) == 0 &&
         S_ISREG(st.st_mode) && (st.st_mode & 0111) != 0)
         return true;
-    if (::stat(rooted(probe_root, "/etc/klipper/config/cosmos.conf").c_str(), &st) == 0 &&
-        S_ISREG(st.st_mode))
-        return true;
+    return ::stat(rooted(probe_root, "/etc/klipper/config/cosmos.conf").c_str(), &st) == 0 &&
+           S_ISREG(st.st_mode);
+}
+
+bool centauri_carbon_partition_present(const std::string& probe_root) {
+    struct ::stat st {};
     return ::stat(rooted(probe_root, "/user-resource").c_str(), &st) == 0 && S_ISDIR(st.st_mode);
 }
 
