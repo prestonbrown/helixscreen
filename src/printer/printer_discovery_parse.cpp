@@ -832,6 +832,8 @@ void PrinterDiscovery::settle_status_claims(const nlohmann::json& status) {
 
 void PrinterDiscovery::register_detected_ams_systems() {
     detected_ams_systems_.clear();
+    // Every branch but the last registers a system that lays out its own tools.
+    filament_system_lays_out_tools_ = true;
 
     // Register the filament management backend. When a real MMU (AFC, Happy
     // Hare, etc.) is present, it always wins — even on Snapmaker U1 hardware
@@ -869,6 +871,9 @@ void PrinterDiscovery::register_detected_ams_systems() {
         // Still last in the chain, so a real MMU always keeps its backend.
         mmu_type_ = AmsType::TOOL_CHANGER;
         detected_ams_systems_.push_back({mmu_type_, ams_type_to_string(mmu_type_)});
+        filament_system_lays_out_tools_ = false;
+    } else {
+        filament_system_lays_out_tools_ = false;
     }
 }
 
@@ -1122,6 +1127,7 @@ void PrinterDiscovery::clear() {
     tool_names_.clear();
     tool_numbers_.clear();
     tool_objects_reported_ = false;
+    filament_system_lays_out_tools_ = false;
     filament_sensor_names_.clear();
     width_sensor_objects_.clear();
     mmu_encoder_names_.clear();

@@ -620,7 +620,7 @@ class PrinterDiscovery {
     ///        lane-status producer) is detected: it lays out tools and slots itself,
     ///        so the extruder count does not decide them.
     [[nodiscard]] bool filament_system_lays_out_tools() const {
-        return has_mmu_ || has_snapmaker_ || has_indx_ || has_lane_status_;
+        return filament_system_lays_out_tools_;
     }
 
     /// @brief Whether the tools came from tool objects (klipper-toolchanger's
@@ -1285,7 +1285,8 @@ class PrinterDiscovery {
     std::vector<std::string> tool_names_;
     std::vector<std::string> non_tool_extruders_; // survives clear()
     bool tool_objects_reported_ = false;
-    std::vector<int> tool_numbers_; // Parallel to tool_names_ (order_tools_by_number)
+    bool filament_system_lays_out_tools_ = false; // set by register_detected_ams_systems()
+    std::vector<int> tool_numbers_;               // Parallel to tool_names_ (order_tools_by_number)
     std::vector<std::string> filament_sensor_names_;
     std::vector<std::string> width_sensor_objects_;
     std::vector<std::string> mmu_encoder_names_;
