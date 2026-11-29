@@ -13,6 +13,8 @@
 #include "ui_toolhead_badge.h"
 
 #include "../lvgl_test_fixture.h"
+#include "../lvgl_ui_test_fixture.h"
+#include "display_numbering.h"
 #include "lvgl/lvgl.h"
 #include "settings_manager.h"
 #include "src/ui/filament/ui_filament_path_internal.h"
@@ -20,6 +22,7 @@
 #include "src/ui/filament/ui_system_path_plan.h"
 #include "test_helpers/sample_checks.h"
 
+#include <algorithm>
 #include <iterator>
 #include <string>
 
@@ -65,6 +68,20 @@ std::string describe(const GlyphBounds& g, const lv_area_t& a) {
 
 bool lies_inside(const GlyphBounds& g, const lv_area_t& a) {
     return g.left >= a.x1 && g.right <= a.x2 && g.top >= a.y1 && g.bottom <= a.y2;
+}
+
+/// A per-lane head drawn on column @p x, and its tool tag, stay inside the canvas's side edges.
+/// Empty when they do, else what crosses which edge.
+std::string side_overhang(int32_t x, int32_t y, int32_t scale, int tool, const lv_area_t& a) {
+    const GlyphBounds b = toolhead_glyph_bounds(x + path_toolhead_inlet(y, scale).dx, y, scale);
+    const helix::ui::ToolBadgeLook look = helix::ui::tool_badge_look();
+    const lv_area_t tag = helix::ui::toolhead_badge_rect(
+        b, helix::ui::tool_badge_width(look, helix::ui::tool_label(tool).c_str()), look.height,
+        look.inset);
+    if (lies_inside(b, a) && tag.x1 >= a.x1 && tag.x2 <= a.x2)
+        return {};
+    return describe(b, a) + " tag x [" + std::to_string(tag.x1) + "," + std::to_string(tag.x2) +
+           "]";
 }
 
 /// Lanes spread evenly across the canvas, the outer ones half a lane in from its edges.
@@ -141,7 +158,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "Hub path canvas keeps every head inside its c
                  std::size(kBreakpoints) * std::size(kHeights));
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "Per-lane path canvas keeps every head inside its canvas",
+TEST_CASE_METHOD(LVGLUITestFixture, "Per-lane path canvas keeps every head inside its canvas",
                  "[toolhead_fit][filament-path]") {
     helix::test::SampleChecks samples;
     constexpr int kSlotCounts[] = {4, 8};
@@ -166,12 +183,13 @@ TEST_CASE_METHOD(LVGLTestFixture, "Per-lane path canvas keeps every head inside 
                                 topology == 2 ? parallel_head_x(*data, g, rows, i) : f.head_x[i];
                             const GlyphBounds b = toolhead_glyph_bounds(
                                 x + path_toolhead_inlet(y, scale).dx, y, scale);
-                            SAMPLE_CHECK(samples, lies_inside(b, area),
+                            const std::string out = side_overhang(x, y, scale, i, area);
+                            SAMPLE_CHECK(samples, (lies_inside(b, area) && out.empty()),
                                          "style " + std::to_string(s) + " topology " +
                                              std::to_string(topology) + " slots " +
                                              std::to_string(slots) + " head " + std::to_string(i) +
                                              " head scale " + std::to_string(bp.scale) + " " +
-                                             describe(b, area));
+                                             describe(b, area) + " " + out);
                         }
                         lv_obj_delete(obj);
                     }
@@ -181,4 +199,67 @@ TEST_CASE_METHOD(LVGLTestFixture, "Per-lane path canvas keeps every head inside 
     }
     samples.done((kLastStyle - static_cast<int>(ToolheadStyle::DEFAULT) + 1) * 2 *
                  std::size(kBreakpoints) * std::size(kHeights) * (4 + 8));
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "Mixed path canvas keeps the shared head inside its canvas at an edge lane",
+                 "[toolhead_fit][filament-path]") {
+    helix::test::SampleChecks samples;
+    int checked = 0;
+    for (int slots : {4, 8}) {
+        for (int edge : {0, slots - 1}) {
+            for (const Breakpoint& bp : kBreakpoints) {
+                lv_obj_t* obj = make_canvas(test_screen(), 3, bp.width, 140, slots);
+                ui_filament_path_canvas_set_slot_hub_routed(obj, edge, true);
+                FilamentPathData* data = get_data(obj);
+                data->theme.extruder_scale = bp.scale;
+                const BaseGeometry g = compute_base_geometry(obj, data);
+                const lv_area_t area = {g.x_off, g.y_off, g.x_off + g.width - 1,
+                                        g.y_off + g.height - 1};
+                const MixedFrame f = compute_mixed_frame(*data, g);
+                REQUIRE(f.hub_count == 1);
+                const std::string where = "slots " + std::to_string(slots) + " hub lane " +
+                                          std::to_string(edge) + " head scale " +
+                                          std::to_string(bp.scale) + " ";
+                const std::string shared =
+                    side_overhang(f.shared_head_x, f.toolhead_y, f.tool_scale, edge, area);
+                SAMPLE_CHECK(samples, shared.empty(), where + "shared head " + shared);
+                ++checked;
+                for (int i = 0; i < slots; ++i) {
+                    if (i == edge)
+                        continue;
+                    const std::string out =
+                        side_overhang(f.head_x[i], f.toolhead_y, f.tool_scale, i, area);
+                    SAMPLE_CHECK(samples, out.empty(),
+                                 where + "head " + std::to_string(i) + " " + out);
+                    ++checked;
+                }
+                lv_obj_delete(obj);
+            }
+        }
+    }
+    samples.done(checked);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "Per-lane heads a pixel short of a head's step stay put",
+                 "[toolhead_fit][filament-path]") {
+    // A flex row rounds its lane pitch, so one gap a pixel short of the step is not crowding.
+    FilamentPathData data;
+    const int32_t scale = 8;
+    const GlyphBounds b = toolhead_glyph_bounds(0, 0, scale);
+    const int32_t step = (b.right - b.left) + 4 * data.theme.sensor_radius;
+    BaseGeometry g;
+    g.width = 20 * step;
+    g.height = 300;
+    g.slot_count = 4;
+    const int32_t first = 8 * step;
+    const int32_t lanes[4] = {first, first + step, first + 2 * step - 1, first + 3 * step};
+    std::copy(std::begin(lanes), std::end(lanes), g.slot_x);
+    ParallelRows rows{};
+    rows.toolhead_y = 200;
+    rows.tool_scale = scale;
+    for (int i = 0; i < 4; ++i) {
+        CAPTURE(i, step);
+        CHECK(parallel_head_x(data, g, rows, i) == lanes[i]);
+    }
 }

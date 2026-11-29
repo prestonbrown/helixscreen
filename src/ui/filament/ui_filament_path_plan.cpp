@@ -1082,16 +1082,25 @@ ParallelRows parallel_rows(const FilamentPathData& data, const BaseGeometry& g) 
 
 namespace {
 /// The columns a per-lane head stands in with its drawing, shifted by the art's inlet offset,
-/// inside the canvas. A canvas narrower than the head keeps it at the left edge.
+/// and its tool tag, which overhangs the drawing's lower right, inside the canvas. A canvas
+/// narrower than the head keeps it at the left edge.
 struct HeadColumns {
     int32_t lo, hi;
 };
 
-HeadColumns head_columns(const BaseGeometry& g, int32_t nozzle_y, int32_t scale) {
+HeadColumns head_columns(const FilamentPathData& data, const BaseGeometry& g, int32_t nozzle_y,
+                         int32_t scale) {
     const GlyphBounds b =
         toolhead_glyph_bounds(path_toolhead_inlet(nozzle_y, scale).dx, nozzle_y, scale);
-    const int32_t lo = g.x_off - b.left;
-    return {lo, std::max(lo, g.x_off + g.width - 1 - b.right)};
+    int32_t left = b.left, right = b.right;
+    if (data.theme.tool_tag_w > 0) {
+        const lv_area_t tag = toolhead_badge_rect(b, data.theme.tool_tag_w, data.theme.tool_tag_h,
+                                                  data.theme.tool_tag_inset);
+        left = std::min(left, tag.x1);
+        right = std::max(right, tag.x2);
+    }
+    const int32_t lo = g.x_off - left;
+    return {lo, std::max(lo, g.x_off + g.width - 1 - right)};
 }
 
 /// The space a row of per-lane heads at @p scale keeps between neighbors' columns.
@@ -1103,11 +1112,12 @@ int32_t head_step(const FilamentPathData& data, int32_t scale) {
 /// Places a row of @p k heads, @p x their wanted columns left to right: each moves inside
 /// @p c, and where any two then stand closer than @p step the row spreads evenly @p step apart
 /// (closer on a canvas too narrow for that), centered where it stood and kept inside @p c.
+/// A gap a pixel short of @p step is a flex layout's rounding, not crowding.
 void place_head_row(int32_t* x, int k, const HeadColumns& c, int32_t step) {
     bool crowded = false;
     for (int j = 0; j < k; j++) {
         x[j] = std::clamp(x[j], c.lo, c.hi);
-        crowded |= j > 0 && x[j] - x[j - 1] < step;
+        crowded |= j > 0 && x[j] - x[j - 1] < step - 1;
     }
     if (!crowded)
         return;
@@ -1126,7 +1136,7 @@ int32_t parallel_head_x(const FilamentPathData& data, const BaseGeometry& g,
         return i >= 0 && i < FilamentPathData::kMaxSlots ? g.slot_x[i] : g.center_x;
     int32_t x[FilamentPathData::kMaxSlots];
     std::copy(g.slot_x, g.slot_x + n, x);
-    place_head_row(x, n, head_columns(g, rows.toolhead_y, rows.tool_scale),
+    place_head_row(x, n, head_columns(data, g, rows.toolhead_y, rows.tool_scale),
                    head_step(data, rows.tool_scale));
     return x[i];
 }
@@ -1348,7 +1358,7 @@ MixedFrame mixed_frame_with(const FilamentPathData& data, const BaseGeometry& g,
         int32_t x[FilamentPathData::kMaxSlots + 1];
         for (int j = 0; j < k; j++)
             x[j] = heads[j].x;
-        place_head_row(x, k, head_columns(g, f.toolhead_y, f.tool_scale),
+        place_head_row(x, k, head_columns(data, g, f.toolhead_y, f.tool_scale),
                        head_step(data, f.tool_scale));
         for (int j = 0; j < k; j++) {
             if (heads[j].lane >= 0)
