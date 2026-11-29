@@ -5310,9 +5310,12 @@ void AmsBackendAd5xIfs::apply_zcolor_result(const ZColorSilentResult& result) {
             // reading (the plugin path applies Chan without Ports).
             // The one lane both pointers name, with the head switch reading filament, is the
             // seated lane even when its port reads empty: the tail of a spool has cleared the
-            // port sensor and still sits in the toolhead, and the lane prints.
+            // port sensor and still sits in the toolhead, and the lane prints. It only keeps a
+            // lane already seated (or remembered across a reboot): a cold-ejected lane the
+            // sticky FFMInfo.channel still names must not take the seat.
             const bool tail_at_head =
-                chan > 0 && chan == ffm_channel_ && head_switch_seen_ && head_switch_present_;
+                chan > 0 && chan == ffm_channel_ && head_switch_seen_ && head_switch_present_ &&
+                (seated_chan_ == chan || persisted_seated_slot_ == std::optional<int>(chan - 1));
             const bool chan_lane_empty =
                 !tail_at_head && (valid_port(chan) && frame_port_present(result, chan) == false);
 
