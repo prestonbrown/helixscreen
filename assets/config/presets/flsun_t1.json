@@ -43,16 +43,6 @@
         }
       ]
     },
-    "hardware": {
-      "expected": [
-        "heater_bed",
-        "extruder",
-        "fan",
-        "heater_fan heat_sink_fan",
-        "probe",
-        "filament_switch_sensor filament_sensor"
-      ]
-    },
     "default_macros": {
       "cooldown": "SET_HEATER_TEMPERATURE HEATER=extruder TARGET=0\nSET_HEATER_TEMPERATURE HEATER=heater_bed TARGET=0",
       "load_filament": {

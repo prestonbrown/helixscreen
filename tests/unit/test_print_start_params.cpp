@@ -181,18 +181,13 @@ helix::ToolMapping mapping(int tool, int slot, int backend = 0, bool is_auto = f
 TEST_CASE("the full map carries every row and leaves Auto to the firmware",
           "[print_start_params][2033]") {
     // T0 picked onto slot 1, T1 a seed on slot 0, T2 Auto, T3 with no row.
-    CHECK(full_tool_slots({mapping(0, 1), mapping(1, 0), mapping(2, -1, 0, true)}, 0) ==
+    CHECK(full_tool_slots({mapping(0, 1), mapping(1, 0), mapping(2, -1, 0, true)}) ==
           std::map<int, int>{{0, 1}, {1, 0}});
     // An Auto row still naming a slot is Auto all the same.
-    CHECK(full_tool_slots({mapping(0, 2, 0, true)}, 0).empty());
-    // A row on another backend is not this backend's slot.
-    CHECK(full_tool_slots({mapping(0, 1), mapping(1, 3, 1)}, 0) == std::map<int, int>{{0, 1}});
-}
-
-TEST_CASE("the map belongs to the backend of its first mapped row", "[print_start_params][2033]") {
-    CHECK(mapped_backend({}) == 0);
-    CHECK(mapped_backend({mapping(0, -1, 1, true), mapping(1, 2, 1)}) == 1);
-    CHECK(mapped_backend({mapping(0, 2, -1)}) == 0);
+    CHECK(full_tool_slots({mapping(0, 2, 0, true)}).empty());
+    // A row naming no backend is the filament system's; one naming another
+    // backend is not its slot.
+    CHECK(full_tool_slots({mapping(0, 1, -1), mapping(1, 3, 1)}) == std::map<int, int>{{0, 1}});
 }
 
 TEST_CASE("the start request names a plate only for a printer-started .3mf plate",

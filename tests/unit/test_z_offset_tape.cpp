@@ -13,6 +13,8 @@
 
 #include "src/ui/calibration/z_offset_tape.h"
 
+#include <algorithm>
+
 #include "../catch_amalgamated.hpp"
 
 using namespace helix::ztape;
@@ -76,16 +78,21 @@ TEST_CASE("z offset tape: ticks below zero keep their spacing", "[zoffset][tape]
     }
 }
 
-TEST_CASE("z offset tape: labels never round a quarter", "[zoffset][tape]") {
+TEST_CASE("z offset tape: labels never round a quarter and share one ruler's decimals",
+          "[zoffset][tape]") {
     const Zoom z = zoom_for_step(100);
-    CHECK(tick_label(1500, z) == "1.5");
     CHECK(tick_label(1250, z) == "1.25");
+    CHECK(tick_label(1500, z) == "1.50");
     CHECK(tick_label(750, z) == "0.75");
-    CHECK(tick_label(0, z) == "0.0");
+    CHECK(tick_label(0, z) == "0.00");
     CHECK(tick_label(-250, z) == "-0.25");
+    CHECK(tick_label(300, zoom_for_step(50)) == "0.3");
+    CHECK(tick_label(0, zoom_for_step(50)) == "0.0");
     CHECK(tick_label(2000, zoom_for_step(1000)) == "2");
     CHECK(tick_label(-1000, zoom_for_step(1000)) == "-1");
     CHECK(tick_label(50, zoom_for_step(10)) == "0.05");
+    CHECK(tick_label(0, zoom_for_step(10)) == "0.00");
+    CHECK(tick_label(-100, zoom_for_step(10)) == "-0.10");
 }
 
 TEST_CASE("z offset tape: the estimated bed rises to the nozzle", "[zoffset][tape]") {
@@ -149,4 +156,33 @@ TEST_CASE("z offset tape: the guide reads against the estimate, or from the star
     CHECK(g.tone == GuideTone::Neutral);
     CHECK(guide(5100, kNoEstimate, 5000, true).text == "up 0.100 from start");
     CHECK(guide(5000, kNoEstimate, 5000, false).text == "start position");
+}
+
+TEST_CASE("z offset tape: a crowded nozzle shrinks to clear the range note", "[zoffset][tape]") {
+    // Tip on row 44: at 31% the block's top is row 9, above a note ending on row 19.
+    const int pct = nozzle_pct_below(31, 44, 19);
+    CHECK(pct == 21);
+    CHECK(44 - kNozzleHeight * pct / 100 >= 19);
+    // A nozzle already clear keeps its size; one with no room keeps a fifth.
+    CHECK(nozzle_pct_below(31, 107, 19) == 31);
+    CHECK(nozzle_pct_below(30, 10, 19) == 6);
+}
+
+TEST_CASE("z offset tape: a bare ruler fills its box with the tip centered", "[zoffset][tape]") {
+    const RulerRows r = rows_filling(107, 9);
+    CHECK(r.top == 9);
+    CHECK(r.bottom == 98);
+    CHECK(r.tip == (9 + 98) / 2);
+    // Centered, the ruler shows as far above the value as below it: at the 0.01 mm
+    // zoom both +0.10 and -0.10 land on it.
+    const std::vector<Tick> marks = ticks(0, zoom_for_step(10), r.tip, r.top, r.bottom);
+    const auto [low, high] =
+        std::minmax_element(marks.begin(), marks.end(),
+                            [](const Tick& a, const Tick& b) { return a.microns < b.microns; });
+    REQUIRE(low != marks.end());
+    CHECK(high->microns == 100);
+    CHECK(low->microns == -100);
+    // A box shorter than both margins collapses to one row rather than inverting.
+    const RulerRows tiny = rows_filling(10, 9);
+    CHECK(tiny.bottom >= tiny.top);
 }

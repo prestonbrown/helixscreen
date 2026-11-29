@@ -114,7 +114,7 @@ The badge appears when `show_printer_switcher` is non-zero.
       "fans": { "part": "fan", "hotend": "heater_fan hotend_fan" },
       "leds": { "strip": "", "selected": [] },
       "default_macros": { ... },
-      "hardware": { "optional": [], "expected": [], "last_snapshot": {} },
+      "hardware": { "inventory": {} },
       "filament": { ... },
       "panel_widgets": { ... },
       "printer_image": "shipped:voron-v2"

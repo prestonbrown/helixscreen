@@ -26,8 +26,8 @@ namespace helix {
 ///
 /// Used by Application::on_discovery_complete to detect "reconnect with same
 /// hardware" so user-facing side-effects (LED chip population, hardware
-/// validation toasts, targeted reconfig wizard, telemetry snapshots) can
-/// skip — see application.cpp for the gating rationale (issue #1117).
+/// prompts, telemetry snapshots) can skip — see application.cpp for the gating rationale (issue
+/// #1117).
 ///
 /// @return size_t hash. Two fingerprints are equal iff the relevant hardware
 ///         shape is identical. Ordering is hash-orderable, not meaningful.

@@ -232,11 +232,11 @@ TEST_CASE_METHOD(MultiAcePrintFixture, "AmsState builds the multiACE backend fro
     AmsState& ams = AmsState::instance();
     ams.deinit_subjects();
     ams.init_subjects(false);
-    ams.init_backends_from_hardware(modded, api.get(), &client);
-    REQUIRE(ams.backend_count() == 1);
+    ams.init_backend_from_hardware(modded, api.get(), &client);
+    REQUIRE(ams.get_backend() != nullptr);
 
     // Only the multiACE variant shows the ACE units.
-    auto& snap = static_cast<AmsBackendSnapmaker&>(*ams.get_backend(0));
+    auto& snap = static_cast<AmsBackendSnapmaker&>(*ams.get_backend());
     helix::test::fire_status(client, ace_frame("head_mode_4ace.json"));
     CHECK(snap.get_system_info().units.size() == 5);
 
@@ -253,10 +253,10 @@ TEST_CASE_METHOD(MultiAcePrintFixture, "a 4-ACE rig gives every bay a slot subje
     AmsState& ams = AmsState::instance();
     ams.deinit_subjects();
     ams.init_subjects(false);
-    ams.init_backends_from_hardware(modded, api.get(), &client);
-    REQUIRE(ams.backend_count() == 1);
+    ams.init_backend_from_hardware(modded, api.get(), &client);
+    REQUIRE(ams.get_backend() != nullptr);
 
-    auto& snap = static_cast<AmsBackendSnapmaker&>(*ams.get_backend(0));
+    auto& snap = static_cast<AmsBackendSnapmaker&>(*ams.get_backend());
     helix::test::fire_status(client, ace_frame("head_mode_4ace.json"));
     helix::ui::UpdateQueue::instance().drain_until_empty();
 

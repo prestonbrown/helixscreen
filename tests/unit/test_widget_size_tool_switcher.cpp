@@ -342,7 +342,6 @@ TEST_CASE_METHOD(ToolSwitcherFixture,
     ts.deinit_subjects();
     ts.init_subjects(false);
     ToolTopology topo = helix::test::make_head_topology(4);
-    topo.backend_index = 0;
     // Head 3 has no slot: nothing knows what it holds.
     topo.tool_to_slot = {0, 1, 2, -1};
     ts.set_ams_topology(topo);

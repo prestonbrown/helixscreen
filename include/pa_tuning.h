@@ -176,6 +176,11 @@ struct TestPrintParams {
     float filament_diameter_mm = 1.75f;
     /// Wall speed. Fast enough that the corners show the artefact.
     float wall_speed_mm_s = 100.0f;
+    /// The most the hotend melts of @c material, mm³/s (helix::max_flow::limit_for());
+    /// 0 when unknown.
+    float max_flow_mm3_s = 0.0f;
+    /// The limit is the head's cap rather than the material's.
+    bool max_flow_is_hotend_cap = false;
     float first_layer_speed_mm_s = 25.0f;
     /// Part-cooling fan from the third layer on, 0-100.
     int fan_percent = 100;
@@ -212,6 +217,18 @@ std::vector<std::string> machine_finish_lines(const TestPrintParams& p,
 
 /// Rough wall-clock for the print itself, heat-up excluded.
 int estimate_print_seconds(const TestPrintParams& p);
+
+/// The width every loop of the tower prints at, mm.
+[[nodiscard]] float wall_line_width_mm(const TestPrintParams& p);
+
+/// The wall speed's flow, mm³/s: speed x layer height x wall_line_width_mm().
+[[nodiscard]] float wall_flow_mm3_s(const TestPrintParams& p);
+
+/// Lowers the wall and first-layer speeds, in whole mm/s, until their flow
+/// fits p.max_flow_mm3_s; nothing changes while the limit is unknown, and a
+/// speed the limit would take under 1 mm/s stays as it is.
+/// @return true when the walls' flow was over the limit.
+bool hold_to_flow_limit(TestPrintParams& p);
 
 /// One height range the printer reported a single K for.
 struct Band {

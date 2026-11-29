@@ -7,6 +7,7 @@
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/ams_state_test_access.h"
 #include "../test_helpers/backend_user_edit.h"
+#include "../test_helpers/in_memory_spool_tag_pairings.h"
 #include "../ui_test_utils.h"
 #include "ams_backend_mock.h"
 #include "ams_spoolman_tag_links.h"
@@ -22,6 +23,7 @@
 #include "spoolman_types.h"
 
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -56,6 +58,15 @@ class TaggedMock : public AmsBackendMock, public ISpoolmanTagLinks {
         return reading;
     }
 
+    /// A Lane Status Surface reader's tag on the lane, by UID.
+    [[nodiscard]] std::optional<lane_tags::LaneTag> lane_tag(int slot_index) const override {
+        auto it = lane_uids.find(slot_index);
+        if (it == lane_uids.end()) {
+            return std::nullopt;
+        }
+        return lane_tags::LaneTag{true, it->second, shared_lanes.count(slot_index) != 0};
+    }
+
     [[nodiscard]] bool tags_name_spoolman_spools() const override {
         return true;
     }
@@ -74,6 +85,9 @@ class TaggedMock : public AmsBackendMock, public ISpoolmanTagLinks {
     }
 
     std::map<int, int> tag_ids;
+    std::map<int, std::string> lane_uids;
+    /// Lanes whose reader serves other lanes too.
+    std::set<int> shared_lanes;
     bool unit_absent = false;
 };
 
@@ -142,6 +156,7 @@ struct TagLinkFixture : LVGLTestFixture {
     ~TagLinkFixture() override {
         ui::set_test_notification_warning_hook(nullptr);
         ui::set_test_notification_info_hook(nullptr);
+        AmsState::instance().set_spool_tag_pairings(nullptr);
         SettingsManager::instance().set_ams_tag_links_spoolman(true);
         set_spoolman_available(false);
         auto& ams = AmsState::instance();
@@ -173,6 +188,35 @@ struct TagLinkFixture : LVGLTestFixture {
             backend->tag_ids[0] = *tag;
         }
         backend->force_slot_status(0, SlotStatus::AVAILABLE);
+        frame();
+    }
+
+    /// The spool leaves slot 0, and one comes back whose tag reads @p uid on
+    /// the lane's reader and names no spool.
+    void insert_uid(const std::string& uid) {
+        backend->tag_ids.erase(0);
+        backend->lane_uids.erase(0);
+        backend->force_slot_status(0, SlotStatus::EMPTY);
+        frame();
+        backend->lane_uids[0] = uid;
+        backend->force_slot_status(0, SlotStatus::AVAILABLE);
+        frame();
+        // The pairing's answer re-reads the lanes itself, with no frame after it.
+        ui::UpdateQueue::instance().drain_until_empty();
+    }
+
+    /// Pairings kept in memory, handed to AmsState.
+    std::shared_ptr<helix::test::InMemorySpoolTagPairings> use_pairings() {
+        auto store = std::make_shared<helix::test::InMemorySpoolTagPairings>();
+        AmsState::instance().set_spool_tag_pairings(store);
+        return store;
+    }
+
+    /// The user links slot 0 to @p spool_id in HelixScreen.
+    void pick(int spool_id) {
+        REQUIRE(AmsState::instance()
+                    .link_spool_to_slot(0, make_spool(spool_id, "Sunlu"), SlotEditOrigin::User)
+                    .error.success());
         frame();
     }
 
@@ -329,7 +373,7 @@ TEST_CASE_METHOD(TagLinkFixture, "a tag arriving in a single-slot update links i
     frame();
     backend->tag_ids[0] = kTaggedSpool;
     backend->force_slot_status(0, SlotStatus::AVAILABLE);
-    AmsState::instance().update_slot_for_backend(0, 0);
+    AmsState::instance().update_slot(0);
     ui::UpdateQueue::instance().drain();
     CHECK(linked() == kTaggedSpool);
 }
@@ -347,11 +391,225 @@ TEST_CASE_METHOD(TagLinkFixture, "a single-slot update from a box off the bus is
     backend->unit_absent = true;
     backend->force_slot_status(0, SlotStatus::EMPTY);
     frame();
-    AmsState::instance().update_slot_for_backend(0, 0);
+    AmsState::instance().update_slot(0);
     ui::UpdateQueue::instance().drain();
 
     backend->unit_absent = false;
     backend->force_slot_status(0, SlotStatus::AVAILABLE);
     frame();
     CHECK(linked() == kOtherSpool);
+}
+
+// A tag that names no spool, reported by UID, and the pairings remembered for it.
+
+constexpr const char* kUid = "04A1B2C3D4E580";
+
+TEST_CASE_METHOD(TagLinkFixture, "a paired tag links its lane like a tag naming its spool",
+                 "[ams][tag_link][tag_pairing]") {
+    auto store = use_pairings();
+    store->pairings[kUid] = kTaggedSpool;
+    insert_uid(kUid);
+
+    CHECK(linked() == kTaggedSpool);
+    CHECK(backend->get_slot_info(0).brand == "Prusament");
+    CHECK(count_containing(infos, "#" + std::to_string(kTaggedSpool)) == 1);
+}
+
+TEST_CASE_METHOD(TagLinkFixture,
+                 "a spool picked while an unpaired tag is seated becomes its pairing, "
+                 "and the next insert of that tag links it",
+                 "[ams][tag_link][tag_pairing]") {
+    auto store = use_pairings();
+    // Readers spell a UID their own way; the pairing keys Spoolman's spelling.
+    insert_uid("04:a1:b2:c3:d4:e5:80");
+    REQUIRE(linked() == 0);
+    REQUIRE(store->pairings.empty());
+
+    pick(kOtherSpool);
+    CHECK(store->pairings == std::map<std::string, int>{{kUid, kOtherSpool}});
+
+    // Another spool goes in, then the paired one comes back.
+    insert_uid("04FFFFFFFFFF80");
+    SlotInfo slot = backend->get_slot_info(0);
+    slot.spoolman_id = 0;
+    helix::test::apply_edit(*backend, 0, slot);
+    frame();
+    REQUIRE(linked() == 0);
+    insert_uid(kUid);
+    CHECK(linked() == kOtherSpool);
+}
+
+TEST_CASE_METHOD(TagLinkFixture,
+                 "a spool picked while a paired tag stays seated is kept and re-pairs it",
+                 "[ams][tag_link][tag_pairing]") {
+    auto store = use_pairings();
+    store->pairings[kUid] = kTaggedSpool;
+    insert_uid(kUid);
+    REQUIRE(linked() == kTaggedSpool);
+
+    pick(kOtherSpool);
+    frame();
+    CHECK(linked() == kOtherSpool);
+    CHECK(store->pairings.at(kUid) == kOtherSpool);
+}
+
+TEST_CASE_METHOD(TagLinkFixture, "the link a lane holds when an unpaired tag appears is no pairing",
+                 "[ams][tag_link][tag_pairing]") {
+    auto store = use_pairings();
+    SlotInfo slot = backend->get_slot_info(0);
+    slot.spoolman_id = kOtherSpool;
+    helix::test::apply_edit(*backend, 0, slot);
+    frame();
+
+    backend->lane_uids[0] = kUid;
+    frame();
+    frame();
+    CHECK(store->pairings.empty());
+    CHECK(linked() == kOtherSpool);
+}
+
+TEST_CASE_METHOD(TagLinkFixture, "a tag that names its spool is never paired",
+                 "[ams][tag_link][tag_pairing]") {
+    auto store = use_pairings();
+    backend->force_slot_status(0, SlotStatus::EMPTY);
+    frame();
+    backend->tag_ids[0] = kTaggedSpool;
+    backend->lane_uids[0] = kUid;
+    backend->force_slot_status(0, SlotStatus::AVAILABLE);
+    frame();
+    REQUIRE(linked() == kTaggedSpool);
+    pick(kOtherSpool);
+    CHECK(store->pairings.empty());
+    CHECK(store->lookups == 0);
+}
+
+TEST_CASE_METHOD(TagLinkFixture,
+                 "the app's store pairs a tag in Spoolman's tag table and links it on the next "
+                 "insert",
+                 "[ams][tag_link][tag_pairing][spoolman]") {
+    client.spoolman_mock().set_version("0.27.0");
+    // The store set_moonraker_api() made, not a test double; a reader reports
+    // the UID with separators, which Spoolman's spelling drops.
+    insert_uid("04:a1:b2:c3:d4:e5:80");
+    REQUIRE(linked() == 0);
+    pick(kOtherSpool);
+    CHECK(client.spoolman_mock().spool_tags() == std::map<std::string, int>{{kUid, kOtherSpool}});
+
+    insert_uid("04FFFFFFFFFF80");
+    SlotInfo slot = backend->get_slot_info(0);
+    slot.spoolman_id = 0;
+    helix::test::apply_edit(*backend, 0, slot);
+    frame();
+    insert_uid(kUid);
+    CHECK(linked() == kOtherSpool);
+}
+
+TEST_CASE_METHOD(TagLinkFixture, "with Spoolman away a seated tag pairs nothing",
+                 "[ams][tag_link][tag_pairing]") {
+    auto store = use_pairings();
+    store->pairings[kUid] = kTaggedSpool;
+    set_spoolman_available(false);
+    insert_uid(kUid);
+    CHECK(store->lookups == 0);
+    CHECK(linked() == 0);
+}
+
+TEST_CASE_METHOD(TagLinkFixture, "a pick whose pairing is not written stays on the lane",
+                 "[ams][tag_link][tag_pairing]") {
+    auto store = use_pairings();
+    store->pairings[kUid] = kTaggedSpool;
+    insert_uid(kUid);
+    REQUIRE(linked() == kTaggedSpool);
+
+    store->refuse_pairs = helix::ams::PairResult::Failed;
+    pick(kOtherSpool);
+    // Long enough for the pairing to be read again, and answer the old spool.
+    for (int i = 0; i <= helix::ams::SpoolTagPairingTracker::kLookupRetryFrames + 2; ++i) {
+        frame();
+    }
+    REQUIRE(store->lookups >= 2);
+    CHECK(linked() == kOtherSpool);
+    CHECK(store->pairings.at(kUid) == kTaggedSpool);
+}
+
+TEST_CASE_METHOD(TagLinkFixture, "a pairing Spoolman refuses for good keeps the pick",
+                 "[ams][tag_link][tag_pairing]") {
+    auto store = use_pairings();
+    store->refuse_pairs = helix::ams::PairResult::Conflict;
+    insert_uid(kUid);
+    pick(kOtherSpool);
+    for (int i = 0; i <= helix::ams::SpoolTagPairingTracker::kLookupRetryFrames + 2; ++i) {
+        frame();
+    }
+    CHECK(linked() == kOtherSpool);
+    CHECK(store->pair_calls == 1);
+    CHECK(store->lookups == 1);
+}
+
+TEST_CASE_METHOD(TagLinkFixture, "a link made anywhere but a pick here is no pairing",
+                 "[ams][tag_link][tag_pairing]") {
+    auto store = use_pairings();
+    insert_uid(kUid);
+    // An automatic commit, as an active-spool sync or an import makes.
+    REQUIRE(AmsState::instance()
+                .link_spool_to_slot(0, make_spool(kOtherSpool, "Sunlu"))
+                .error.success());
+    frame();
+    // The firmware or another client relinks the lane.
+    SlotInfo slot = backend->get_slot_info(0);
+    slot.spoolman_id = kTaggedSpool;
+    helix::test::apply_edit(*backend, 0, slot);
+    frame();
+    CHECK(store->pairings.empty());
+    CHECK(store->pair_calls == 0);
+}
+
+TEST_CASE_METHOD(TagLinkFixture,
+                 "a tag on a reader several lanes share is neither linked nor paired",
+                 "[ams][tag_link][tag_pairing]") {
+    auto store = use_pairings();
+    store->pairings[kUid] = kTaggedSpool;
+    backend->shared_lanes.insert(0);
+    insert_uid(kUid);
+    CHECK(linked() == 0);
+    CHECK(store->lookups == 0);
+    pick(kOtherSpool);
+    CHECK(store->pairings.at(kUid) == kTaggedSpool);
+    CHECK(store->pair_calls == 0);
+}
+
+TEST_CASE_METHOD(TagLinkFixture, "a pick made while the tag's lookup is out stays on the lane",
+                 "[ams][tag_link][tag_pairing]") {
+    auto store = use_pairings();
+    store->pairings[kUid] = kTaggedSpool;
+    store->hold_lookups = true;
+    insert_uid(kUid);
+    REQUIRE(linked() == 0);
+    REQUIRE(store->held.size() == 1);
+
+    pick(kOtherSpool);
+    store->release_lookups();
+    ui::UpdateQueue::instance().drain_until_empty();
+    frame();
+    frame();
+    CHECK(linked() == kOtherSpool);
+    CHECK(store->pairings.at(kUid) == kOtherSpool);
+}
+
+TEST_CASE_METHOD(TagLinkFixture, "an answer from the store before a switch is dropped",
+                 "[ams][tag_link][tag_pairing]") {
+    auto before = use_pairings();
+    before->pairings[kUid] = kTaggedSpool;
+    before->hold_lookups = true;
+    insert_uid(kUid);
+    REQUIRE(before->held.size() == 1);
+
+    // Another printer's store: it has no pairing for the tag.
+    auto after = use_pairings();
+    before->release_lookups();
+    ui::UpdateQueue::instance().drain_until_empty();
+    frame();
+    frame();
+    CHECK(linked() == 0);
+    CHECK(after->lookups == 1);
 }

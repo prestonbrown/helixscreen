@@ -988,7 +988,18 @@ export const R2_ONLY: Record<string, string[]> = mergeLists(
     ],
   },
   // Crash forensics for symbolizing one crash; AE keeps the fields crashes are grouped and counted by.
-  { crash: ["backtrace", "memory_map", "fault_code", "reg_pc", "reg_sp", "reg_lr", "reg_bp"] },
+  {
+    crash: [
+      "backtrace",
+      "memory_map",
+      "fault_code",
+      "reg_pc",
+      "reg_sp",
+      "reg_lr",
+      "reg_bp",
+      "extra_registers",
+    ],
+  },
   // Per-panel frame breakdown; the kind stores the worst panel and its p95.
   { performance_snapshot: ["panels"] },
   // Per-tag skip counts; the kind stores the window totals.

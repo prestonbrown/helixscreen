@@ -663,9 +663,10 @@ std::string DebugBundleCollector::platform_model_for(const platform::Info* platf
     if (platform == nullptr || !platform->has_printer_hardware) {
         return {};
     }
-    // The unified MIPS row names a board family, not hardware; the mismatch check
-    // against the user's printer model needs the actual board.
-    if (std::string(platform->key) == "mips") {
+    // The unified MIPS and armv7 rows name a board family, not hardware; the mismatch
+    // check against the user's printer model needs the actual board.
+    const std::string key = platform->key;
+    if (key == "mips" || key == "armv7") {
         return board::info(board).display_name;
     }
     return platform->display_name;

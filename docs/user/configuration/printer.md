@@ -43,7 +43,7 @@ How HelixScreen finds and maps chamber heaters and sensors, including the add-on
 
 ### Hardware tracking
 
-`hardware` holds what the wizard and Hardware Health remember: `optional` (optional hardware found), `expected` (hardware expected for this printer type) and `last_snapshot` (the last hardware state, used to notice changes). HelixScreen manages these. Do not edit them; use **Settings > Devices > Hardware Health**.
+`hardware` holds the hardware inventory, `inventory`: each piece of hardware HelixScreen has seen on this printer and its state (`new`, `seen`, `acknowledged`, `ignored` or `not_a_tool`). HelixScreen manages it. Do not edit it; use **Settings > Devices > Hardware Health**.
 
 ---
 

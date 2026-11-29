@@ -553,11 +553,12 @@ TEST_CASE("registration stamps each backend with its own block", "[ams][commit][
     CommitFixture f;
     f.setup(0);
     auto& ams = AmsState::instance();
-    const int second = ams.add_backend(std::make_unique<AmsBackendMock>(4));
+    auto owned = std::make_unique<AmsBackendMock>(4);
+    AmsBackend* secondary = owned.get();
+    const int second = ams.add_backend(std::move(owned));
     REQUIRE(second == 1);
 
-    AmsBackend* primary = ams.get_backend(0);
-    AmsBackend* secondary = ams.get_backend(second);
+    AmsBackend* primary = ams.get_backend();
     REQUIRE(primary != nullptr);
     REQUIRE(secondary != nullptr);
 

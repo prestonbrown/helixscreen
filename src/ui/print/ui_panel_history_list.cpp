@@ -1162,7 +1162,7 @@ void HistoryListPanel::fetch_spool_usage(const PrintHistoryJob& job) {
                 if (usage.empty()) {
                     return;
                 }
-                const AmsBackend* backend = AmsState::instance().get_backend(0);
+                const AmsBackend* backend = AmsState::instance().get_backend();
                 const ui::LaneNoun noun = backend ? backend->lane_noun() : ui::LaneNoun::Slot;
                 const std::string text = describe_spool_usage(
                     usage,

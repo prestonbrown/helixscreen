@@ -1768,6 +1768,13 @@ void EspMoonrakerClient::parse_objects(const json& objects) {
 void EspMoonrakerClient::clear_discovery_cache() {
     std::lock_guard<std::mutex> lock(hardware_mutex_);
     hardware_ = PrinterDiscovery{};
+    hardware_.set_non_tool_extruders(non_tool_extruders_);
+}
+
+void EspMoonrakerClient::set_non_tool_extruders(std::vector<std::string> names) {
+    std::lock_guard<std::mutex> lock(hardware_mutex_);
+    non_tool_extruders_ = std::move(names);
+    hardware_.set_non_tool_extruders(non_tool_extruders_);
 }
 
 void EspMoonrakerClient::set_on_hardware_discovered(

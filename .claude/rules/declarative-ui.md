@@ -8,8 +8,8 @@ paths:
 
 **DATA in C++, APPEARANCE in XML, Subjects connect them.**
 
-**Absolute for new code.** The tree still carries a few hundred sites that break these
-rules (`scripts/check_imperative_ui.py --summary`): some deliberate pragmatism from when
+**Absolute for new code.** The tree still carries sites that break these
+rules (`scripts/check_imperative_ui.py --summary` prints the current count): some deliberate pragmatism from when
 the XML engine could not express what was needed, some plain mistakes that got through
 review. Both are debt, tracked in prestonbrown/helixscreen#1140 and being ported.
 **Existing imperative code is not precedent.** Do not imitate a nearby site because it is

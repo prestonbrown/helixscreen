@@ -50,6 +50,15 @@ namespace helix {
 bool firmware_supervised() {
     return false;
 }
+
+// Board resolution (board_identity.cpp) asks platform_info.cpp whether this host is a
+// Centauri Carbon 1. An ESP32 panel never is.
+bool elegoo_cosmos_host(const std::string&) {
+    return false;
+}
+bool centauri_carbon_partition_present(const std::string&) {
+    return false;
+}
 } // namespace helix
 
 // --- crash_handler seam (Task 2 bucket D: ucontext.h) ----------------------

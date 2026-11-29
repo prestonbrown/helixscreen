@@ -293,8 +293,8 @@ void ActiveSpoolWidget::handle_clicked() {
                     // Capture the pre-edit slot BEFORE the commit — its unlink
                     // arm (clear the server active spool) needs the old link.
                     SlotInfo original = be->get_slot_info(current);
-                    AmsError err =
-                        AmsState::instance().commit_slot_edit(current, original, result.slot_info);
+                    AmsError err = AmsState::instance().commit_slot_edit(
+                        current, original, result.slot_info, SlotEditOrigin::User);
                     // The editor reports the outcome inline.
                     if (err.success() || err.partially_applied) {
                         helix::ui::offer_edit_follow_up(current, original, result.slot_info);

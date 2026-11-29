@@ -103,6 +103,8 @@ void bind_hardware_health_row(lv_obj_t* overlay_root) {
                           static_cast<int>(HardwareStatusLevel::ATTENTION));
         lv_obj_bind_style(row_icon, theme.get_style(StyleRole::IconDanger), LV_PART_MAIN, level,
                           static_cast<int>(HardwareStatusLevel::CRITICAL));
+        lv_obj_bind_style(row_icon, theme.get_style(StyleRole::IconInfo), LV_PART_MAIN, level,
+                          static_cast<int>(HardwareStatusLevel::INFO));
     }
 
     spdlog::debug("[HardwareSettingsOverlay] Hardware health row bound to live status");

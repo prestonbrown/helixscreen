@@ -53,6 +53,7 @@
 #include "lvgl_test_fixture.h"
 #include "moonraker_api.h"
 
+#include <cstdint>
 #include <memory>
 
 // Forward declarations
@@ -114,6 +115,28 @@ class LVGLUITestFixture : public LVGLTestFixture {
     bool is_fully_initialized() const {
         return m_fully_initialized;
     }
+
+    /**
+     * @brief XML references to unregistered subjects or callbacks since the last call
+     *
+     * helix-xml strict bindings (lv_xml_set_strict()) count every subject or
+     * callback name the XML wrote that was not registered when it was parsed.
+     * Returns that count and resets it, so `CHECK(take_unresolved_xml_bindings() == 0)`
+     * after building a panel says "nothing in it was left unbound". Counts only
+     * while strict bindings are on: the fixture turns them on when
+     * kStrictXmlBindings is set, and a test may call lv_xml_set_strict(true)
+     * itself; the fixture puts the switch back on destruction.
+     */
+    static uint32_t take_unresolved_xml_bindings();
+
+    /**
+     * @brief Whether the fixture builds its UI with strict XML bindings
+     *
+     * Off: unresolved references exist in ui_xml/ today, and the count has not
+     * been measured under this fixture. Turning it on makes construction CHECK
+     * that registration left nothing unbound.
+     */
+    static constexpr bool kStrictXmlBindings = false;
 
   private:
     /**

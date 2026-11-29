@@ -107,6 +107,11 @@ class FilamentCatalog {
      */
     static int product_nozzle_temp(const std::string& catalog_id, const std::string& material);
 
+    /// The max volumetric speed (mm³/s) product @p catalog_id states for a lane
+    /// holding @p material, or 0: the same rule and index as product_nozzle_temp().
+    /// A product that states none inherits its type's, which the caller reads.
+    static float product_max_flow(const std::string& catalog_id, const std::string& material);
+
     /// Bumped by every successful user-overlay write; the cache keys off it.
     /// Exposed so tests can assert invalidation rather than infer it.
     static uint64_t user_overlay_generation();

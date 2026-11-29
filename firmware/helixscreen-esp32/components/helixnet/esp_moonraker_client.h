@@ -109,6 +109,7 @@ class EspMoonrakerClient final : public IMoonrakerClient {
     PrinterDiscovery hardware() const override;
     void parse_objects(const json& objects) override;
     void clear_discovery_cache() override;
+    void set_non_tool_extruders(std::vector<std::string> names) override;
     void
     set_on_hardware_discovered(std::function<void(const helix::PrinterDiscovery&)> cb) override;
     void set_on_discovery_complete(helix::DiscoveryCompleteCallback cb) override;
@@ -492,6 +493,9 @@ class EspMoonrakerClient final : public IMoonrakerClient {
     std::atomic<bool> discovery_completed_{false};
 
     PrinterDiscovery hardware_; // populated via discovery (guarded by hardware_mutex_)
+    // Extruders the user marked "Not a tool"; survives clear_discovery_cache()
+    // (guarded by hardware_mutex_).
+    std::vector<std::string> non_tool_extruders_;
 };
 
 } // namespace helix

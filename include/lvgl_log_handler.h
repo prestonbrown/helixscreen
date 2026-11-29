@@ -27,6 +27,8 @@ namespace logging {
  * - Routes LVGL log levels to corresponding spdlog levels
  * - Detects subject type mismatch warnings and enriches with debug info
  * - Looks up subjects in SubjectDebugRegistry for enhanced debugging
+ * - Routes helix-xml strict-binding reports (lv_xml_set_unresolved_cb) to
+ *   spdlog::error, so they reach the log only while lv_xml_set_strict() is on
  */
 void register_lvgl_log_handler();
 

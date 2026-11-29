@@ -134,63 +134,6 @@
         }
       ]
     },
-    "hardware": {
-      "expected": [
-        "heater_bed",
-        "extruder",
-        "fan",
-        "heater_fan hotend_fan",
-        "neopixel case_lights",
-        "filament_switch_sensor tool_start",
-        "AFC"
-      ],
-      "last_snapshot": {
-        "fans": [
-          "fan_generic bed_fans",
-          "fan",
-          "heater_fan hotend_fan",
-          "heater_fan skirt_fan",
-          "heater_fan skirt_fan_2",
-          "temperature_fan btt_pi"
-        ],
-        "filament_sensors": [
-          "filament_switch_sensor tool_start",
-          "filament_switch_sensor tool_end",
-          "filament_switch_sensor Turtle_1_expanded",
-          "filament_switch_sensor Turtle_1_compressed",
-          "filament_switch_sensor lane1_prep",
-          "filament_switch_sensor lane1_load",
-          "filament_switch_sensor lane2_prep",
-          "filament_switch_sensor lane2_load",
-          "filament_switch_sensor lane3_prep",
-          "filament_switch_sensor lane3_load",
-          "filament_switch_sensor lane4_prep",
-          "filament_switch_sensor lane4_load",
-          "filament_switch_sensor Turtle_1_Hub",
-          "filament_switch_sensor virtual_bypass",
-          "filament_switch_sensor quiet_mode"
-        ],
-        "heaters": [
-          "heater_bed",
-          "extruder"
-        ],
-        "leds": [
-          "neopixel Turtle_Corner_Indicators",
-          "neopixel sb_leds",
-          "neopixel case_lights"
-        ],
-        "sensors": [
-          "temperature_sensor Turtle_1",
-          "temperature_sensor chamber",
-          "temperature_sensor EBB_NTC",
-          "temperature_sensor BTT-MCU",
-          "temperature_sensor BTT-PI",
-          "temperature_fan btt_pi"
-        ],
-        "timestamp": "2026-01-06T12:49:02Z"
-      },
-      "optional": []
-    },
     "heaters": {
       "bed": "heater_bed",
       "hotend": "extruder"

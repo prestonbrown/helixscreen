@@ -183,7 +183,7 @@ TEST_CASE_METHOD(U1StartFx, "a backend without IPrintRouting sends nothing ahead
             &api, "[test]", [&purged]() { purged = true; }, [](const MoonrakerError&) {});
         CHECK(purged);
         CHECK(all_scripts().empty());
-        CHECK(render_standing_gcode({&*backend}).empty());
+        CHECK(render_standing_gcode(&*backend).empty());
     }
 }
 

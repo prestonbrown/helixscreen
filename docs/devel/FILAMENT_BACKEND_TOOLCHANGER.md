@@ -142,7 +142,7 @@ non-settled states are easy to get wrong:
 
 ### Discovery Sequence
 
-Tool names must be provided via `set_discovered_tools()` before calling `start()`. `set_discovery()` does that from `PrinterDiscovery::tool_names()` when `AmsState::init_backends_from_hardware()` hands it the discovery snapshot.
+Tool names must be provided via `set_discovered_tools()` before calling `start()`. `set_discovery()` does that from `PrinterDiscovery::tool_names()` when `AmsState::init_backend_from_hardware()` hands it the discovery snapshot.
 
 ---
 

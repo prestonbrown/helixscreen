@@ -111,6 +111,14 @@ class RecordingSpoolman : public helix::ISpoolmanAPI {
     void search_spoolman_external_filaments(const std::string&, int,
                                             helix::ExternalFilamentListCallback,
                                             ErrorCallback) override {}
+    void get_spoolman_version(std::function<void(const std::string&)>, ErrorCallback) override {}
+    void find_spoolman_spool_by_tag(const std::string&, bool,
+                                    std::function<void(std::optional<int>)>,
+                                    ErrorCallback) override {}
+    void link_spoolman_spool_tag(int, const std::string&, SuccessCallback, ErrorCallback) override {
+    }
+    void unlink_spoolman_spool_tag(int, const std::string&, SuccessCallback,
+                                   ErrorCallback) override {}
 };
 
 struct SyncFixture : LVGLTestFixture {
@@ -274,7 +282,6 @@ TEST_CASE_METHOD(SyncFixture,
     mounted.tool_count = 2;
     mounted.active_tool = 0;
     mounted.tool_to_slot = {tools.tools()[0].backend_slot, tools.tools()[1].backend_slot};
-    mounted.backend_index = tools.tools()[0].backend_index;
     tools.set_ams_topology(mounted);
     REQUIRE(tools.active_tool_index() == 0);
     // A changer never reads as bypass, so the bypass gate cannot be what admits this link.

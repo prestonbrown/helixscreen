@@ -192,7 +192,7 @@ style selector suffixes (`style_bg_opa-indicator-pressed`), and `bind_style_prop
 `bind_text` / `bind_value` / `bind_flag_if_*` / `bind_state_if_*` · `<api><prop default=>` ·
 XML-driven UI tests (`lv_xml_test.c`).
 
-Two of these are dormant: no `ui_xml/` file uses `<timeline>` or `<animation>` today.
+Two of these are dormant: no `ui_xml/` file uses `<timeline>` or `<animation>` today. The five `subject_*_event` tags are in the same state: `ui_xml/` has no use of them, and the engine has no test for them (`docs/devel/plans/2026-11-28-declarative-subjects.md` records both). Their parity is registration only.
 
 ### Gaps (they have it, we don't)
 
@@ -219,6 +219,7 @@ Two of these are dormant: no `ui_xml/` file uses `<timeline>` or `<animation>` t
 | `float` and `color` subjects | Upstream Pro docs, July 2026: *"Currently, only integer and string types are supported."* |
 | `bind_src` accepting STRING subjects | Upstream only accepted POINTER |
 | `HELIX_HOT_RELOAD` re-registration | Edit XML, see it in ~500ms, no restart |
+| Strict bindings: `lv_xml_set_strict()`, `lv_xml_set_unresolved_cb()`, `lv_xml_get_unresolved_count()` | A subject or callback name the XML wrote that is not registered at parse time is reported with its component, element and attribute, and counted, instead of an anonymous `No subject was found` warning. Off by default everywhere (`LV_XML_STRICT_BINDINGS_DEFAULT`); the app routes reports to `spdlog::error` (`src/diagnostics/lvgl_log_handler.cpp#register_lvgl_log_handler`) and `LVGLUITestFixture::kStrictXmlBindings` is the test knob ([`BINDINGS.md` § *Strict bindings*](../../lib/helix-xml/docs/BINDINGS.md#strict-bindings)) |
 | Authored-color records: `lv_xml_obj_has_authored_style`, `lv_xml_reapply_token_styles`, `lv_xml_reapply_style_tokens` | Inline and `<style>` `#const` colors follow a live theme switch, and bulk recolor code can tell what the XML set (`THEME_SYSTEM.md` § Authored Inline Colors) |
 | `<subject name= type= value=>` convention | Ours; upstream uses tag-per-type (`<int name=…>`). Both parse - `type=` overrides the tag name (`lib/helix-xml/src/xml/lv_xml_component.c#"\"scope; its style storage is held until deinit\","`) |
 

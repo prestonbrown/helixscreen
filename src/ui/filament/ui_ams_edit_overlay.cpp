@@ -2129,7 +2129,7 @@ void AmsEditOverlay::show_assigned_toast(const SlotInfo& before, const SlotInfo&
                     return;
                 }
                 const AmsError err = AmsState::instance().commit_slot_edit(
-                    undo->slot_index, undo->after, undo->before);
+                    undo->slot_index, undo->after, undo->before, SlotEditOrigin::User);
                 if (!err.success() && !err.partially_applied) {
                     ToastManager::instance().show(
                         ToastSeverity::WARNING,
@@ -4452,7 +4452,7 @@ void AmsEditOverlay::run_spoolman_save(const SaveCapture& cap,
                         // spoolman_manager.cpp is scoped out of the ESP32
                         // image; the repointed record there re-reads on the
                         // next poll instead.
-                        SpoolmanManager::apply_fetched_spool(*owner, 0, cap.slot_index, repointed);
+                        SpoolmanManager::apply_fetched_spool(*owner, cap.slot_index, repointed);
 #endif
                     }
                 }

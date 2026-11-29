@@ -292,7 +292,7 @@ static void apply_lane_humidity(AmsSlotData* data, AmsBackend* backend) {
     if (!data->show_lane_humidity || !data->lane_humidity_text || !backend)
         return;
     char text[16] = "--";
-    const auto info = AmsState::instance().system_info(0);
+    const auto info = AmsState::instance().system_info();
     const SlotInfo* slot = info ? info->get_slot_global(data->slot_index) : nullptr;
     const EnvironmentData* env = (slot && slot->environment) ? &*slot->environment : nullptr;
     if (env && env->has_humidity)
@@ -538,7 +538,7 @@ bool helix::ui::slot_tool_badges_informative() {
     if (backend && backend->should_hide_slot_tool_badge())
         return false;
     // A tool feeding the lane of its own number only repeats the lane badge.
-    if (const auto info = AmsState::instance().system_info(0))
+    if (const auto info = AmsState::instance().system_info())
         return helix::ui::tool_badges_add_information(info->tool_to_slot_map, info->total_slots);
     return true;
 }

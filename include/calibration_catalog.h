@@ -163,11 +163,14 @@ inline constexpr int kPaTowerHeatHomeMinutes = 3;
 /// Judging one finished tower: finding the best height and reading it off.
 inline constexpr int kPaTowerJudgeMinutes = 2;
 
-/// One firmware-generated tower and its judging.
-[[nodiscard]] TimeEstimate firmware_pa_tower_estimate();
+/// One firmware-generated tower and its judging. @p print_seconds is the
+/// tower's printing (pa::tower_seconds()) plus heating and homing; 0 takes the
+/// measured kFirmwarePaTowerMinutes.
+[[nodiscard]] TimeEstimate firmware_pa_tower_estimate(int print_seconds = 0);
 /// @p towers firmware-generated towers, each judged: the nonlinear tuner's run
 /// is NonlinearProcedure::pass_count() of them, or the passes still to print.
-[[nodiscard]] TimeEstimate nonlinear_pa_run_estimate(int towers);
+/// @p print_seconds is one tower's, as firmware_pa_tower_estimate() takes it.
+[[nodiscard]] TimeEstimate nonlinear_pa_run_estimate(int towers, int print_seconds = 0);
 /// The linear K tower: @p print_seconds of printing (pa::estimate_print_seconds()
 /// for its parameters) plus heating, homing and judging.
 [[nodiscard]] TimeEstimate linear_pa_tower_estimate(int print_seconds);

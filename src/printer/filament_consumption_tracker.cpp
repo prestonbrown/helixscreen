@@ -226,7 +226,7 @@ void FilamentConsumptionTracker::on_filament_used_changed(int filament_mm) {
             continue;
         }
         auto* ams = static_cast<AmsSlotSink*>(sink.get());
-        AmsBackend* backend = AmsState::instance().get_backend(ams->backend_index());
+        AmsBackend* backend = ams->backend();
         if (!backend) {
             continue;
         }
@@ -262,26 +262,19 @@ void FilamentConsumptionTracker::on_extruder_filament_used_changed(int extruder_
     }
     const float f_mm = static_cast<float>(mm);
 
-    // Find any backend that declares a slot mapping for this extruder and
-    // route the delta to the matching AmsSlotSink. A single extruder can map
-    // at most one slot per backend; multiple backends are independent. A slot
-    // mapped to an extruder Klipper never reports gets no delta here;
+    // When the backend declares a slot mapping for this extruder, route the
+    // delta to the matching AmsSlotSink. An extruder maps at most one slot. A
+    // slot mapped to an extruder Klipper never reports gets no delta here;
     // warn_unreported_extruder_mappings() names it at print start.
-    for (int b = 0; b < AmsState::instance().backend_count(); ++b) {
-        AmsBackend* backend = AmsState::instance().get_backend(b);
-        if (!backend) {
-            continue;
-        }
-        auto slot = backend->slot_for_extruder(extruder_idx);
-        if (!slot) {
-            continue;
-        }
+    AmsBackend* const backend = AmsState::instance().get_backend();
+    const auto slot = backend ? backend->slot_for_extruder(extruder_idx) : std::nullopt;
+    if (slot) {
         for (auto& sink : sinks_) {
             if (sink->kind() != SinkKind::AmsSlot) {
                 continue;
             }
             auto* ams = static_cast<AmsSlotSink*>(sink.get());
-            if (ams->backend_index() == b && ams->slot_index() == *slot) {
+            if (ams->backend() == backend && ams->slot_index() == *slot) {
                 ams->apply_delta(f_mm);
             }
         }
@@ -298,21 +291,17 @@ int FilamentConsumptionTracker::warn_unreported_extruder_mappings() {
         return 0;
     }
     int dead = 0;
-    for (int b = 0; b < AmsState::instance().backend_count(); ++b) {
-        AmsBackend* backend = AmsState::instance().get_backend(b);
-        if (!backend) {
-            continue;
-        }
+    if (AmsBackend* backend = AmsState::instance().get_backend()) {
         for (int e = reported; e < kMaxTrackedExtruders; ++e) {
             auto slot = backend->slot_for_extruder(e);
             if (!slot) {
                 continue;
             }
             ++dead;
-            spdlog::warn("[FilamentTracker] Backend {} maps slot {} to extruder{}, but Klipper "
+            spdlog::warn("[FilamentTracker] The backend maps slot {} to extruder{}, but Klipper "
                          "reports only {} extruder(s): that slot will not track consumption "
                          "this print",
-                         b, *slot, e, reported);
+                         *slot, e, reported);
         }
     }
     unreported_mappings_at_start_ = dead;

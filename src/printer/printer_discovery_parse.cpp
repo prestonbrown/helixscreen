@@ -8,7 +8,7 @@
 #include "core/text_io.h"
 #include "display_numbering.h" // helix::ui::tool_label
 #include "json_utils.h"
-#include "klipper_extruder_naming.h" // count_extruder_names
+#include "klipper_extruder_naming.h" // is_extruder_name
 #include "lane_status_parse.h"       // lane_status::kObject
 #include "macro_patterns.h"
 #include "openams_api.h" // OpenAMS claims only a manager speaking its API
@@ -634,7 +634,10 @@ void PrinterDiscovery::parse_objects(const nlohmann::json& objects) {
     //
     // Never overwrites real tool objects - a klipper-toolchanger name is
     // arbitrary, and ASSIGN_TOOL can remap it.
-    const std::size_t extruder_heater_count = helix::count_extruder_names(heaters_);
+    // An extruder marked Not a tool (a filament feeder driven as [extruder1]) is
+    // left out, so it never makes a single-hotend printer a tool changer.
+    tool_objects_reported_ = !tool_names_.empty();
+    const std::size_t extruder_heater_count = tool_extruder_names().size();
     if (tool_names_.empty() && extruder_heater_count > 1) {
         for (std::size_t i = 0; i < extruder_heater_count; ++i) {
             tool_names_.push_back(helix::ui::tool_label(static_cast<int>(i)));
@@ -829,6 +832,8 @@ void PrinterDiscovery::settle_status_claims(const nlohmann::json& status) {
 
 void PrinterDiscovery::register_detected_ams_systems() {
     detected_ams_systems_.clear();
+    // Every branch but the last registers a system that lays out its own tools.
+    filament_system_lays_out_tools_ = true;
 
     // Register the filament management backend. When a real MMU (AFC, Happy
     // Hare, etc.) is present, it always wins — even on Snapmaker U1 hardware
@@ -866,6 +871,9 @@ void PrinterDiscovery::register_detected_ams_systems() {
         // Still last in the chain, so a real MMU always keeps its backend.
         mmu_type_ = AmsType::TOOL_CHANGER;
         detected_ams_systems_.push_back({mmu_type_, ams_type_to_string(mmu_type_)});
+        filament_system_lays_out_tools_ = false;
+    } else {
+        filament_system_lays_out_tools_ = false;
     }
 }
 
@@ -1082,6 +1090,22 @@ void PrinterDiscovery::apply_printer_info(const nlohmann::json& result) {
     }
 }
 
+std::vector<std::string> PrinterDiscovery::tool_extruder_names() const {
+    // Real tool objects number their own tools; a mark there would only shift the
+    // extruders ToolState maps onto them by index.
+    const bool honor_marks = !tool_objects_reported_;
+    std::vector<std::string> out;
+    for (const auto& h : heaters_) {
+        if (helix::is_extruder_name(h) &&
+            (!honor_marks || std::find(non_tool_extruders_.begin(), non_tool_extruders_.end(), h) ==
+                                 non_tool_extruders_.end()) &&
+            std::find(out.begin(), out.end(), h) == out.end()) {
+            out.push_back(h);
+        }
+    }
+    return out;
+}
+
 void PrinterDiscovery::clear() {
     objects_.clear();
     sections_.clear();
@@ -1102,6 +1126,8 @@ void PrinterDiscovery::clear() {
     afc_extruder_names_.clear();
     tool_names_.clear();
     tool_numbers_.clear();
+    tool_objects_reported_ = false;
+    filament_system_lays_out_tools_ = false;
     filament_sensor_names_.clear();
     width_sensor_objects_.clear();
     mmu_encoder_names_.clear();
@@ -1258,6 +1284,7 @@ void PrinterDiscovery::parse_extruder_dimensions(const nlohmann::json& settings)
 
 void PrinterDiscovery::parse_pa_test_size(const nlohmann::json& settings) {
     pa_test_size_mm_.reset();
+    pa_test_config_.reset();
     auto* section = helix::json_util::find_object(settings, "pa_test");
     if (section == nullptr) {
         return;
@@ -1274,6 +1301,20 @@ void PrinterDiscovery::parse_pa_test_size(const nlohmann::json& settings) {
     if (x && y) {
         pa_test_size_mm_ = std::make_pair(*x, *y);
     }
+    helix::pa::PaTestConfig c;
+    if (pa_test_size_mm_) {
+        c.size_x_mm = x.value();
+        c.size_y_mm = y.value();
+    }
+    c.height_mm = positive("height").value_or(c.height_mm);
+    c.layer_height_mm = positive("layer_height").value_or(c.layer_height_mm);
+    c.first_layer_height_mm = positive("first_layer_height").value_or(c.first_layer_height_mm);
+    c.perimeters = static_cast<int>(positive("perimeters").value_or(c.perimeters));
+    c.brim_width_mm = positive("brim_width").value_or(c.brim_width_mm);
+    c.slow_velocity_mm_s = positive("slow_velocity").value_or(c.slow_velocity_mm_s);
+    c.medium_velocity_mm_s = positive("medium_velocity").value_or(c.medium_velocity_mm_s);
+    c.fast_velocity_mm_s = positive("fast_velocity").value_or(c.fast_velocity_mm_s);
+    pa_test_config_ = c;
 }
 
 void PrinterDiscovery::parse_stepper_geometry(const nlohmann::json& settings) {

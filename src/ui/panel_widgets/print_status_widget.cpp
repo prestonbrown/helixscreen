@@ -1332,7 +1332,7 @@ void PrintStatusWidget::check_and_show_idle_runout_modal() {
     // no operator action and the runout-guidance modal is just noise. Other
     // backends that require manual intervention keep the idle modal. Mid-print
     // runout is a separate path (FilamentRunoutHandler) and is unaffected.
-    if (auto* backend = AmsState::instance().get_backend(0);
+    if (auto* backend = AmsState::instance().get_backend();
         backend && backend->should_suppress_idle_runout_modal()) {
         spdlog::debug("[PrintStatusWidget] AMS idle - suppressing runout modal");
         return;

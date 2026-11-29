@@ -5,7 +5,7 @@
  * @file test_ams_available_slots.cpp
  * @brief Tests for AmsState::collect_available_slots() field propagation.
  *
- * collect_available_slots() flattens every backend's live SlotInfo into the
+ * collect_available_slots() flattens the backend's live SlotInfo into the
  * LVGL-free helix::AvailableSlot abstraction consumed by the filament-mapping
  * surfaces (mapping modal, preflight check, slot picker). This verifies that
  * per-slot color data — including the multi-color hex list used to render
@@ -22,6 +22,7 @@
 #include "filament_mapper.h"
 
 #include <memory>
+#include <optional>
 
 #include "../catch_amalgamated.hpp"
 
@@ -231,37 +232,30 @@ TEST_CASE_METHOD(LVGLTestFixture, "an empty lane is a ghost by the drawing's rul
     ams.deinit_subjects();
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "collect_available_slots takes noun from each slot's own backend",
+TEST_CASE_METHOD(LVGLTestFixture, "collect_available_slots takes its noun from the backend",
                  "[ams][ams_state][available_slots][numbering]") {
     auto& ams = AmsState::instance();
     ams.init_subjects(false);
 
-    // Backend 0: mock, defaults to simulating Happy Hare (LaneNoun::Gate).
-    // Backend 1: AFC, LaneNoun::Lane. Two different nouns so a wrong
-    // implementation that reads one active backend's noun for every slot
-    // cannot pass by coincidence.
+    // The mock simulates Happy Hare (LaneNoun::Gate) and AFC says Lane: two
+    // nouns, so an implementation that ignores the backend's cannot pass both.
+    const auto slot_zero_noun = [&ams]() -> std::optional<helix::ui::LaneNoun> {
+        for (const auto& s : ams.collect_available_slots()) {
+            if (s.slot_index == 0) {
+                CHECK(s.backend_index == 0);
+                return s.noun;
+            }
+        }
+        return std::nullopt;
+    };
+
     ams.set_backend(std::make_unique<AmsBackendMock>());
+    CHECK(slot_zero_noun() == helix::ui::LaneNoun::Gate);
 
     auto afc = std::make_unique<AfcAvailableSlotsHelper>();
     afc->seed_one_slot();
-    ams.add_backend(std::move(afc));
-
-    const auto slots = ams.collect_available_slots();
-
-    const AvailableSlot* mock_slot = nullptr;
-    const AvailableSlot* afc_slot = nullptr;
-    for (const auto& s : slots) {
-        if (s.backend_index == 0 && s.slot_index == 0) {
-            mock_slot = &s;
-        } else if (s.backend_index == 1 && s.slot_index == 0) {
-            afc_slot = &s;
-        }
-    }
-    REQUIRE(mock_slot != nullptr);
-    REQUIRE(afc_slot != nullptr);
-
-    CHECK(mock_slot->noun == helix::ui::LaneNoun::Gate);
-    CHECK(afc_slot->noun == helix::ui::LaneNoun::Lane);
+    ams.set_backend(std::move(afc));
+    CHECK(slot_zero_noun() == helix::ui::LaneNoun::Lane);
 
     ams.clear_backends();
     ams.deinit_subjects();

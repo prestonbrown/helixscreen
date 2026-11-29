@@ -215,8 +215,12 @@ uint32_t AmsSlotSink::persist_interval_ms() const {
     return persist_interval_override_ms_ ? persist_interval_override_ms_ : kPersistIntervalMs;
 }
 
+AmsBackend* AmsSlotSink::backend() const {
+    return backend_index_ == 0 ? AmsState::instance().get_backend() : nullptr;
+}
+
 std::optional<SlotInfo> AmsSlotSink::current_info() const {
-    AmsBackend* backend = AmsState::instance().get_backend(backend_index_);
+    AmsBackend* backend = this->backend();
     if (!backend) {
         return std::nullopt;
     }
@@ -225,7 +229,7 @@ std::optional<SlotInfo> AmsSlotSink::current_info() const {
 
 void AmsSlotSink::snapshot(float filament_used_mm) {
     active_ = false;
-    AmsBackend* backend = AmsState::instance().get_backend(backend_index_);
+    AmsBackend* backend = this->backend();
     if (!backend) {
         spdlog::debug("[ConsumptionSink:{}] Backend not registered; skipping", name_);
         return;
@@ -273,7 +277,7 @@ void AmsSlotSink::apply_delta(float filament_used_mm) {
     if (!active_) {
         return;
     }
-    AmsBackend* backend = AmsState::instance().get_backend(backend_index_);
+    AmsBackend* backend = this->backend();
     if (!backend) {
         active_ = false;
         return;
@@ -350,7 +354,7 @@ void AmsSlotSink::flush() {
     if (!active_) {
         return;
     }
-    AmsBackend* backend = AmsState::instance().get_backend(backend_index_);
+    AmsBackend* backend = this->backend();
     if (!backend) {
         return;
     }

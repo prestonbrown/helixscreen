@@ -76,7 +76,7 @@ struct ToolInfo {
     bool active = false;
     bool mounted = false;
     DetectState detect_state = DetectState::UNAVAILABLE;
-    int backend_index = -1; ///< Which AMS backend feeds this tool (-1 = direct drive)
+    int backend_index = -1; ///< 0 when the filament system feeds this tool, -1 for direct drive
     int backend_slot = -1;  ///< Fixed slot in that backend (-1 = any/dynamic)
     /// This tool's lane is the one seated in its head, whether that head is
     /// mounted or parked. Where a hub feeds several lanes into one head, it
@@ -174,7 +174,6 @@ struct ToolTopology {
     /// parked, indexed like tool_to_slot. Empty where the backend does not
     /// say, which leaves no lane seated.
     std::vector<bool> tool_seated;
-    int backend_index = 0; ///< Source backend in AmsState::backends_
     /// Every tool is its own nozzle, all driven and heated through one extruder
     /// (AmsBackend::heads_share_heater()).
     bool heads_share_heater = false;

@@ -17,6 +17,7 @@
 #include "moonraker_discovery_sequence.h"
 #include "printer_discovery.h"
 
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -184,6 +185,89 @@ TEST_CASE("subscription objects are unchanged for every backend fixture", "[subs
             .obj("gcode_macro T1");
         check_against_golden("subscription_parity", "indx", p.build());
     }
+}
+
+// Each row of the whole-object contributor table, and the set-if-absent block
+// beside it, on a printer that triggers it: the map is the base fixture's golden
+// with exactly these objects added as null (every field), and nothing else moved.
+// The klipper-toolchanger rows pin that a row's null leaves the toolchanger and
+// `tool T*` field lists, assigned later in the builder, as they are.
+TEST_CASE("whole-object contributors add exactly their objects as null",
+          "[subscription_parity][subscription_contributors]") {
+    struct Row {
+        const char* label;
+        const char* base_golden;
+        std::vector<std::string> base_objects;
+        std::vector<std::string> added_objects;
+        std::vector<std::string> expected_null;
+    };
+    const std::vector<std::string> plain;
+    const std::vector<std::string> toolchanger{"toolchanger", "tool T0", "tool T1", "extruder1"};
+    const std::vector<Row> rows{
+        {"z_offset_persistence",
+         "plain",
+         plain,
+         {"gcode_macro SAVE_ZMOD_DATA"},
+         {"save_variables"}},
+        {"motion_envelope",
+         "plain",
+         plain,
+         {"extended_zone_transform"},
+         {"extended_zone_transform"}},
+        {"firmware_fault_codes", "plain", plain, {"exception_manager"}, {"exception_manager"}},
+        {"pre_print_preferences", "plain", plain, {"print_task_config"}, {"print_task_config"}},
+        {"tool_offsets",
+         "toolchanger",
+         toolchanger,
+         {"gcode_macro TOOL_OFFSET"},
+         {"gcode_macro TOOL_OFFSET"}},
+        {"toolchanger_addon", "toolchanger", toolchanger, {"pin_watch"}, {"medusahc", "pin_watch"}},
+        {"material_z_offset keeps bed_mesh's fields",
+         "plain",
+         plain,
+         {"gcode_macro HELIX_MATERIAL_OFFSET"},
+         {"save_variables", "gcode_macro _HELIX_MATERIAL"}},
+    };
+
+    for (const auto& row : rows) {
+        INFO(row.label);
+        std::ifstream in(helix::test::golden_path("subscription_parity", row.base_golden));
+        REQUIRE(in.good());
+        json expected = json::parse(in, nullptr, false);
+        REQUIRE_FALSE(expected.is_discarded());
+        for (const auto& obj : row.expected_null) {
+            REQUIRE_FALSE(expected.contains(obj));
+            expected[obj] = nullptr;
+        }
+
+        Printer p;
+        for (const auto& obj : row.base_objects) {
+            p.obj(obj);
+        }
+        for (const auto& obj : row.added_objects) {
+            p.obj(obj);
+        }
+        const json actual = p.build();
+        INFO("actual:\n" << actual.dump(2));
+        CHECK(actual == expected);
+    }
+}
+
+// The chamber row reads its objects from the matched chamber-heater backend
+// rather than from the object list, so it gets its own printer: a DragonBreath
+// heater names a diagnostics object and a filter fan pin that objects/list
+// need not report.
+TEST_CASE("the chamber-heater contributor subscribes its backend's objects as null",
+          "[subscription_parity][subscription_contributors]") {
+    PrinterDiscovery hw;
+    hw.parse_objects(json::array({"extruder", "heater_bed", "fan", "heater_generic dragonbreath"}));
+    REQUIRE(hw.chamber_diagnostics_object() == "dragonbreath");
+    REQUIRE(hw.chamber_filter_fan_pin() == "output_pin dragonbreath_filter");
+
+    const json subs = MoonrakerDiscoverySequence::build_subscription_objects(hw);
+    // An absent key reads as the empty array, so only a subscribed null passes.
+    CHECK(subs.value("dragonbreath", json::array()).is_null());
+    CHECK(subs.value("output_pin dragonbreath_filter", json::array()).is_null());
 }
 
 TEST_CASE_METHOD(HelixTestFixture, "backend sensor prefixes subscribe as filament sensors",

@@ -112,6 +112,19 @@ class MoonrakerDiscoverySequence {
     /** @brief Clear all cached discovery data (vectors + hardware) */
     void clear_cache();
 
+    /**
+     * @brief Extruders that are not tools, for every later parse_objects().
+     *
+     * Any thread. Stored under hardware_mutex_ and handed to hardware_ there, so a
+     * parse on the WebSocket thread sees the whole list or none of it; clear_cache()
+     * hands it to the fresh PrinterDiscovery.
+     */
+    void set_non_tool_extruders(std::vector<std::string> names) {
+        std::lock_guard<std::mutex> lock(hardware_mutex_);
+        non_tool_extruders_ = std::move(names);
+        hardware_.set_non_tool_extruders(non_tool_extruders_);
+    }
+
     /** @brief Get a thread-safe snapshot of discovered hardware data */
     [[nodiscard]] PrinterDiscovery hardware() const {
         std::lock_guard<std::mutex> lock(hardware_mutex_);
@@ -412,6 +425,7 @@ class MoonrakerDiscoverySequence {
 
     PrinterDiscovery hardware_;
     mutable std::mutex hardware_mutex_; // Protects hardware_ from concurrent read/write (#777)
+    std::vector<std::string> non_tool_extruders_; // Guarded by hardware_mutex_
     // Identity strings as each reply reports them, kept apart from the resolved
     // hostname so a late reply cannot undo the precedence rule.
     std::string reported_hostname_;     // printer.info "hostname"

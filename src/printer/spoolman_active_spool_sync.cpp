@@ -54,7 +54,7 @@ void try_assign_active_spool_to_tool(const SpoolInfo& spool) {
     // link is written where that lane's identity lives (the backend's own link
     // path: firmware, macro variable or lane record).
     const auto lane = ams.lane_feeding_tool(ToolState::instance().active_tool_index());
-    if (!lane || lane->backend_index != 0 || lane->info.spoolman_id > 0)
+    if (!lane || lane->info.spoolman_id > 0)
         return;
 
     SlotInfo linked = lane->info;

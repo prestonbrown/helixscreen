@@ -79,7 +79,7 @@ HelixScreen uses a backend abstraction layer to support multiple multi-filament 
 
 1. **Discovery**: `PrinterDiscovery::parse_objects()` scans Klipper's `printer.objects.list` for `mmu`, `AFC`, `toolchanger`, `ace`, `AFC_stepper lane*`, `AFC_hub *`, `tool T*`, and `filament_switch_sensor _ifs_port_sensor_*` objects. A system whose name cannot decide the claim (`oams_manager`) is settled from its status by `claim_status_query()` / `settle_status_claims()` before the hardware callback fires ([FILAMENT_BACKEND_OPENAMS.md](FILAMENT_BACKEND_OPENAMS.md)).
 2. **Backend Creation**: `AmsState::init_backend_from_hardware()` calls `AmsBackend::create()` with the detected `AmsType` and Moonraker dependencies.
-3. **Slot State**: Each backend stores per-slot state in its `SlotRegistry` instance (`slots_`), which provides indexed access, name lookup, and multi-unit reorganization. Moonraker status updates write to the registry under the backend's mutex.
+3. **Slot State**: AFC, Happy Hare and AD5X IFS (and the mock) store per-slot state in a `SlotRegistry` instance (`slots_`), which provides indexed access, name lookup, and multi-unit reorganization; the other backends hold their slots in `system_info_.units` (see [SlotRegistry](#slotregistry-per-slot-state)). Moonraker status updates write to the slot store under the backend's mutex.
 4. **State Sync**: Backend emits events (`STATE_CHANGED`, `SLOT_CHANGED`, etc.) which `AmsState` translates to LVGL subject updates.
 5. **UI Binding**: XML widgets bind to subjects (`ams_type`, `ams_action`, `current_slot`, `slots_version`, etc.) for reactive updates.
 
@@ -322,19 +322,21 @@ Machines that carry two kinds of hardware are modelled inside one backend, never
 
 ### What that means for AmsState
 
-`AmsState` keeps its backends in `AmsBackendRegistry` (`registry_`), and
-`AmsState::init_backends_from_hardware()` creates one per detected system, so in practice
-`backend_count()` is 0 or 1 and backend 0 is the printer's filament system. Its slots publish
-through the flat per-slot subject arrays (`slot_colors_[kMaxSlots]`, `slot_statuses_[]`,
+`AmsState` holds the printer's one backend: `AmsState::init_backend_from_hardware()` creates it
+from the one detected system and `get_backend()` returns it (nullptr with none). It lives in
+`AmsBackendRegistry` (`registry_`) as backend 0. Its slots publish through the flat per-slot subject arrays (`slot_colors_[kMaxSlots]`, `slot_statuses_[]`,
 `slot_fills_[]`, ...) that the XML binds as `ams_slot_<n>_*`. The token'd accessors
 (`get_slot_color_subject(slot, SubjectLifetime&)` and its siblings) return those same subjects
 with `get_subjects_lifetime()`, which dies in `deinit_subjects()`.
 
-Events still carry the index their backend was registered under: `add_backend()` captures it
-in the event callback, and `on_backend_event()` queues `sync_backend(index)` or
-`update_slot_for_backend(index, slot)`. Both act on backend 0 and ignore any other index, so a
-second registered backend reaches no subject. Code that loops over `backend_count()` (print
-start, the recovery modal, the printer chips, language refresh) stays correct for any count.
+The registry can still hold a second backend a test registers with `add_backend()`: it gets an
+index and slot sinks, but only backend 0's events reach `on_backend_event()`, and every
+AmsState reader asks backend 0. The registry's own "any backend" queries
+(`any_bypass_active()`, `any_operation_running_here()`, `any_filament_batch_in_flight()`,
+`before_disconnect()`) still ask every registered backend. Indices outside AmsState stay where
+a value means "the filament system or not": `ToolInfo::backend_index` (0 fed, -1 direct drive),
+`AvailableSlot::backend_index` and `ToolMapping::mapped_backend` (rows naming another backend
+are skipped), and `PendingToolMapRestore::backend_index`, which the pending remap record stores.
 
 The AMS panel has no backend selector: there is never a second system to pick.
 
@@ -354,7 +356,7 @@ struct ToolInfo {
 - `backend_index >= 0` maps the tool to a specific AMS backend; with one filament system per printer that is backend 0.
 - `backend_slot` pins the tool to a specific slot within that backend, or `-1` for dynamic slot selection (e.g., Happy Hare tool-to-gate mapping).
 
-`ToolState` and `AmsState` coordinate through `PrinterDiscovery`: tools are discovered from `tool T*` Klipper objects, and the mapping between tools and AMS backends is established during `init_backends_from_hardware()`.
+`ToolState` and `AmsState` coordinate through `PrinterDiscovery`: tools are discovered from `tool T*` Klipper objects, and the mapping between tools and AMS backends is established during `init_backend_from_hardware()`.
 
 ---
 
@@ -417,7 +419,7 @@ Per backend:
 | AFC | `SET_MATERIAL LANE={lane} MATERIAL={material}` | `is_safe_material_param()` + `gcode_param_value()` |
 | Happy Hare | `MMU_GATE_MAP GATE={n} … MATERIAL={material}` | same pair |
 | CFS (Fork) | `_BOX_SLOT_SET SLOT={n} MATERIAL=… BRAND=… NAME=…` | `is_safe_material_param()` on the material (letters, digits, space and `+ - _ . ( ) /` only), `is_safe_text_param()` on brand and name (printable ASCII except `" \ # ; *`), every value always quoted (`slot_set_gcode`). The command requires a material, so a refused one sends nothing; a refused brand or name goes out empty and the lane record keeps it |
-| ACE (ACEPRO driver) | `ACE_SET_SLOT INSTANCE={i} INDEX={n} COLOR=r,g,b MATERIAL=… TEMP=…` | `is_safe_material_param()` (letters, digits, space and `+ - _ . ( ) /` only), always quoted (`set_slot_gcode`). MATERIAL is required, so a refused one sends nothing |
+| ACE (ACEPRO driver) | `ACE_SET_SLOT INSTANCE={i} INDEX={n} COLOR=r,g,b MATERIAL=… TEMP=…` | `ace_material_refusal()`: `%` (the driver's `SAVE_VARIABLE` shuts Klipper down on it), an apostrophe (older drivers single-quote that value unescaped) and control characters are refused; any other text, UTF-8 included, goes out through `quoted_gcode_param_value()`, which escapes `"` and `\` (`set_slot_gcode`). MATERIAL is required, so a refused one sends nothing |
 | AD5X IFS | `_IFS_VARS types="['PLA', …]"` | `build_type_list_value()` emits an already-quoted Python list literal. This is a mirror to the lessWaste/bambufy plugin, not the primary persistence path |
 | Tool changer (Z-Mod) | `CHANGE_ZCOLOR SLOT={n} HEX={RRGGBB} TYPE={material} SILENT=1` | `SLOT` is 1-based: the backend's 0-based slot index plus one. `HEX` and `TYPE` are both required for a prompt-free write, so the send always carries the slot's current colour too, snapped to the firmware palette first; `normalize_material()` maps into `zmod_color.valid_types` by compat group, then `is_safe_material_param()` + `gcode_param_value()` (`src/printer/ams_backend_toolchanger.cpp#apply_user_edit`). See [FILAMENT_BACKEND_TOOLCHANGER.md](FILAMENT_BACKEND_TOOLCHANGER.md#z-mod-on-the-creator-5-pro) |
 
@@ -1442,7 +1444,7 @@ Key files:
 
 **The one model**: every overview draws chains of `units -> hub -> buffer -> toolhead`. A hub joins the paths of every unit on it (units naming the same non-empty `AmsUnit::hub_id`; a unit with none is a hub of its own). A hub has at most one buffer (the FPS of an OpenAMS lane), and a buffer belongs to exactly one hub. `ams_draw::compute_system_tool_layout()` computes `SystemToolLayout::hub_groups` (each hub's units and toolhead). A hub is a combiner, so the overview draws a hub box only where two or more lines enter one toolhead and one leaves: a unit card stands for the merge of its own lanes, a line that is the only one into its toolhead has no box, and every line into a shared toolhead (any unit, any topology, a shared hub or several hubs of their own) meets in ONE box above it. `syspath::nozzle_feed()` makes that call for the plan and the canvas. With several toolheads the tube router (`include/tube_router.h`) lays every line out: a drop from its card, one diagonal jog at the steepest slope the height allows, and a drop into its nozzle or junction slot, in card order so no two lines cross or come within a haloed tube's width (a PARALLEL unit's lines jog as one ribbon). When the router cannot fit them, each line instead runs across at its own height, the heights chosen to the same rule. Cards scrolled off one side share one line per destination from that edge (the active unit's when it is among them), those lines a tube pitch apart under a "+N units" chip that counts the units past the edge; tapping it (or within a finger's reach of it) scrolls the card row toward them. A box stands only where two or more lines visibly enter it: when the units sharing a hub are all off-screen, their one line runs on to its toolhead with no box, the merge implied off-screen. Overview lines carry no hub-sensor bands; sensor detail stays on the unit pages, and the one-toolhead trunk keeps its own toolhead band. The one-toolhead drawing is the case where every unit feeds the one toolhead. A hub box reads HUB. A hub at a junction may carry its buffer: the box then holds the buffer's mini meter at its right end, the same meter the unit view's hub carries (`include/hub_buffer_meter.h`), its fill colored by the buffer's state; a buffer on a lone line is a box on that line holding only the meter. The meter shows what `ams_detail_buffer_box()` reports for the unit; the one-toolhead drawing shows the system reading the same way. A toolhead badge names the extruder (`E<n>`), or its position when the backend publishes no extruder, never a filament group. Bypass stays system-level in the one-toolhead drawing.
 
-**Scope**: The overview panel queries `get_backend(0)` and displays all units from that one backend's `AmsSystemInfo` (e.g., AFC with several Box Turtle units). A printer has one filament system ([One Filament System per Printer](#one-filament-system-per-printer)).
+**Scope**: The overview panel queries `get_backend()` and displays all units from that one backend's `AmsSystemInfo` (e.g., AFC with several Box Turtle units). A printer has one filament system ([One Filament System per Printer](#one-filament-system-per-printer)).
 
 #### Per-unit environment subjects and the `kMaxUnits` cap
 
@@ -3771,7 +3773,7 @@ bus runs `AmsBackendCfs` for the external spool alone
 and every "a backend exists" rule would show AMS UI for hardware that is not there.
 
 The question is `AmsSystemInfo::presents_filament_system()`; `AmsState::is_available()` asks it
-of the primary backend. Ask it, not `get_backend() != nullptr`, `backend_count() > 0` or
+of the primary backend. Ask it, not `get_backend() != nullptr` or
 `get_type() != AmsType::NONE`, whenever the answer decides what the user sees or is told:
 
 | Surface | What reads it |

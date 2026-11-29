@@ -203,9 +203,10 @@ TEST_CASE_METHOD(XMLTestFixture, "Chamber row is absent when the printer has no 
     reset_material_temps_singleton();
 }
 
-// At 272x480 (micro portrait) the temperature inputs wrap two-by-two: the
-// columns carry a 45% min-width bound there, and four of those cannot share a
-// row. 480x272 keeps one row, which the form needs to fit 272px of height.
+// At 272x480 (micro portrait) the five inputs wrap three to a row: the columns
+// carry a 30% min-width bound there, and four of those cannot share a row, so
+// the form keeps two rows. 480x272 keeps one row, which the form needs to fit
+// 272px of height.
 namespace {
 
 int32_t input_top(lv_obj_t* obj) {
@@ -214,7 +215,7 @@ int32_t input_top(lv_obj_t* obj) {
     return area.y1;
 }
 
-void check_temp_rows(XMLTestFixture& f, int32_t screen_w, int32_t screen_h, bool two_by_two) {
+void check_temp_rows(XMLTestFixture& f, int32_t screen_w, int32_t screen_h, bool wrapped) {
     lv_display_t* disp = lv_display_get_default();
     REQUIRE(disp != nullptr);
 
@@ -245,13 +246,16 @@ void check_temp_rows(XMLTestFixture& f, int32_t screen_w, int32_t screen_h, bool
         REQUIRE(chamber != nullptr);
         CHECK_FALSE(hidden(lv_obj_get_parent(chamber)));
 
+        lv_obj_t* flow = find_widget("edit_max_flow");
+        REQUIRE(flow != nullptr);
         CHECK(input_top(nozzle_max) == input_top(nozzle_min));
-        if (two_by_two) {
-            CHECK(input_top(bed) > input_top(nozzle_min));
+        CHECK(input_top(bed) == input_top(nozzle_min));
+        if (wrapped) {
+            CHECK(input_top(chamber) > input_top(nozzle_min));
         } else {
-            CHECK(input_top(bed) == input_top(nozzle_min));
+            CHECK(input_top(chamber) == input_top(nozzle_min));
         }
-        CHECK(input_top(chamber) == input_top(bed));
+        CHECK(input_top(flow) == input_top(chamber));
 
         MaterialSettingsManager::instance().clear_override("ABS");
         reset_material_temps_singleton();
@@ -284,7 +288,7 @@ TEST_CASE_METHOD(XMLTestFixture, "Destroying the overlay releases its ui_breakpo
     CHECK(lv_ll_get_len(&breakpoint->subs_ll) == baseline);
 }
 
-TEST_CASE_METHOD(XMLTestFixture, "Micro-portrait wraps the temp inputs to two rows of two",
+TEST_CASE_METHOD(XMLTestFixture, "Micro-portrait wraps the inputs to two rows of three and two",
                  "[material_temps][chamber]") {
     check_temp_rows(*this, 272, 480, true);
 }

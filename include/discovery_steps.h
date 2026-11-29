@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
-#include "hardware_validator.h"
 #include "i_moonraker_api.h"
 #include "i_moonraker_client.h"
 #include "job_queue_state.h"
@@ -12,7 +11,6 @@
 #include "printer_discovery.h"
 
 #include <cstddef>
-#include <optional>
 
 namespace helix {
 
@@ -58,8 +56,6 @@ struct DiscoveryContext {
 
     /// Written by the acknowledge step, read by the prompt step.
     bool hardware_setup_deferred = false;
-    /// Created by the validate step; the snapshot step closes it after the prompts.
-    std::optional<HardwareValidator> validator;
     /// The client's generation for `status`, read as the subscribe response landed;
     /// the replay presents it (IMoonrakerClient::replay_status_snapshot).
     uint64_t status_generation = 0;

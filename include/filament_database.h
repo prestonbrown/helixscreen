@@ -49,6 +49,7 @@ struct MaterialOverride {
     std::optional<int> chamber_temp; ///< 0 = deliberate "no chamber heat" for this material
     std::optional<std::string> preheat_macro;  ///< Klipper macro name (uppercase canonical form)
     std::optional<bool> macro_handles_heating; ///< true = macro replaces SET_HEATER_TEMPERATURE
+    std::optional<float> max_flow_mm3_s;       ///< The most this material melts, mm³/s
 
     /// Whether a preheat macro is named. The plan for a tap on a preset and the
     /// mark on that preset both ask this.
@@ -112,6 +113,11 @@ struct MaterialInfo {
     /// its lane's), resolved by build_active_material(); 0 = none, and the
     /// material's rows never carry one. The range above stays the limits.
     int print_temp = 0;
+
+    /// The most this material melts, mm³/s: OrcaSlicer's generic profile
+    /// `filament_max_volumetric_speed` for a shipped row, the user's value where
+    /// the overlay sets one. 0 = unknown. helix::max_flow resolves the limit.
+    float max_flow_mm3_s = 0.0f;
 
     /**
      * @brief Recommended nozzle temperature: print_temp when one is known,

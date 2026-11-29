@@ -604,12 +604,12 @@ void AmsState::init_subjects(bool register_xml) {
     if (registry_.count() == 0) {
         auto backend = AmsBackend::create(AmsType::NONE, nullptr, nullptr);
         if (backend) {
-            // Register first, start second, as init_backends_from_hardware()
+            // Register first, start second, as init_backend_from_hardware()
             // does. A backend answers kInvalidLaneId for every slot until
             // add_backend() stamps its index, so anything start() files before
             // then lands on no lane and is dropped.
             set_backend(std::move(backend));
-            if (auto* b = get_backend(0)) {
+            if (auto* b = get_backend()) {
                 b->start();
             }
             sync_from_backend();
@@ -653,8 +653,8 @@ void AmsState::init_subjects(bool register_xml) {
     // The unit readouts are formatted from the backend's Celsius readings; a
     // °C/°F switch formats them again from the same snapshot.
     temp_unit_observer_ = helix::ui::observe_temp_unit_change(this, [](AmsState* self) {
-        if (auto* backend = self->get_backend(0)) {
-            if (const auto snapshot = self->read_system_info(0)) {
+        if (auto* backend = self->get_backend()) {
+            if (const auto snapshot = self->read_system_info()) {
                 self->sync_unit_environment(backend, *snapshot);
             }
         }
@@ -691,16 +691,14 @@ void AmsState::install_klippy_state_observer() {
             if (!became_ready) {
                 return;
             }
-            for (int i = 0; i < self->backend_count(); ++i) {
-                AmsBackend* backend = self->get_backend(i);
-                if (!backend) {
-                    continue;
-                }
-                if (restarted) {
-                    backend->on_klipper_restarted();
-                }
-                backend->on_klippy_ready();
+            AmsBackend* backend = self->get_backend();
+            if (!backend) {
+                return;
             }
+            if (restarted) {
+                backend->on_klipper_restarted();
+            }
+            backend->on_klippy_ready();
         },
         get_printer_state().get_subjects_lifetime());
 }
@@ -727,10 +725,8 @@ void AmsState::install_connection_state_observer() {
             }
             self->connection_lost_ = true;
             self->sync_lane_records_ready();
-            for (int i = 0; i < self->backend_count(); ++i) {
-                if (AmsBackend* backend = self->get_backend(i)) {
-                    backend->on_connection_lost();
-                }
+            if (AmsBackend* backend = self->get_backend()) {
+                backend->on_connection_lost();
             }
         },
         get_printer_state().get_subjects_lifetime());

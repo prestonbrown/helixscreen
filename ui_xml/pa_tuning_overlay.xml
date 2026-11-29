@@ -18,6 +18,10 @@
     <style name="card_title" text_font="#font_body_bold"/>
     <style name="pa_value_plain" text_color="#text"/>
     <style name="pa_value_held" text_color="#warning"/>
+    <!-- The flow note's color lives in styles only: an inline color would outrank
+         the warning style bound over it. -->
+    <style name="pa_flow_note" text_color="#text_muted"/>
+    <style name="pa_flow_over" text_color="#warning"/>
     <style name="warn_card"
            bg_color="#warning" bg_opa="25" border_width="1" border_color="#warning" border_opa="110"
            radius="#border_radius" pad_all="#space_md"/>
@@ -177,11 +181,20 @@
                       width="100%" bind_text="pa_tune_summary" long_mode="wrap" style_text_color="#text_muted">
             <bind_flag_if_eq subject="pa_tune_nl_mode" flag="hidden" ref_value="1"/>
           </text_small>
-          <!-- Nonlinear: the towers print at the printer's own acceleration (Kalico's guide). -->
+          <!-- Nonlinear: the towers print at the printer's own acceleration (Kalico's guide).
+               A flow note takes its place: the column holds one of the two. -->
           <text_small name="pa_nl_accel"
                       width="100%" bind_text="pa_tune_nl_accel" long_mode="wrap" style_text_color="#text_muted"
                       hidden="true">
-            <bind_flag_if_eq subject="pa_tune_nl_mode" flag="hidden" ref_value="0"/>
+            <bind_flag_if cond="pa_tune_nl_mode eq 0 or pa_tune_flow_state ne 0" flag="hidden"/>
+          </text_small>
+          <!-- How the tower's speeds meet the material's max volumetric flow: a warning when
+               the printer's own speeds are over it. Empty while the limit is unknown. -->
+          <text_small name="pa_flow_note"
+                      width="100%" bind_text="pa_tune_flow_note" long_mode="wrap" wrap_at_spaces="true">
+            <style name="pa_flow_note"/>
+            <bind_flag_if_eq subject="pa_tune_flow_state" flag="hidden" ref_value="0"/>
+            <bind_style_if_eq name="pa_flow_over" subject="pa_tune_flow_state" ref_value="2"/>
           </text_small>
           <text_small name="pa_error" width="100%" bind_text="pa_tune_error" long_mode="wrap" style_text_color="#danger"/>
         </calibration_intro-settings>
