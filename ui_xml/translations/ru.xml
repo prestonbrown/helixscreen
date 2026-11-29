@@ -4813,6 +4813,7 @@
   <translation tag="Stop webcams, timelapses and extra services on the host, check its power supply and SD card, then restart the firmware. If it happens at the same spot again, lower the speed or the microsteps." ru="Остановите веб-камеры, таймлапсы и лишние службы на хосте, проверьте его блок питания и SD-карту, затем перезапустите прошивку. Если это снова происходит в том же месте, снизьте скорость или микрошаг."/>
   <translation tag="Stop when the paper just drags under the nozzle." ru="Остановитесь, когда бумага начнёт цепляться под соплом."/>
   <translation tag="Stop when the paper just lightly drags between the toolhead nozzle and the bed." ru="Остановитесь, когда бумага начнёт слегка цепляться между соплом и столом."/>
+  <translation tag="Stop when the paper lightly drags" ru="Остановитесь, когда бумага слегка цепляется"/>
   <translation tag="Stop with an emergency stop?" ru="Остановить аварийной остановкой?"/>
   <translation tag="Stopped" ru="Остановлено"/>
   <translation tag="Stopped between Hub and Toolhead" ru="Остановка между хабом и печатающей головкой"/>

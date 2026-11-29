@@ -17,6 +17,9 @@ void ui_z_offset_indicator_set_value(lv_obj_t* obj, int microns);
 namespace helix::ui {
 /// @brief The value the indicator shows, or moves toward while animating, in microns
 int z_offset_indicator_value(lv_obj_t* obj);
+/// @brief The Z the tape's ruler spans from top to bottom, in microns, which its
+///        step zoom sets; 0 for an indicator not in tape mode
+int z_offset_indicator_tape_span(lv_obj_t* obj);
 } // namespace helix::ui
 
 /// @brief Flash a direction arrow (fades out over 400ms)

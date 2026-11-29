@@ -721,6 +721,11 @@ int helix::ui::z_offset_indicator_value(lv_obj_t* obj) {
     return data ? data->target_pos / 10 : 0;
 }
 
+int helix::ui::z_offset_indicator_tape_span(lv_obj_t* obj) {
+    auto* data = obj ? static_cast<ZOffsetIndicatorData*>(lv_obj_get_user_data(obj)) : nullptr;
+    return data && data->tape ? helix::ztape::zoom_for_step(data->step_microns).span_microns : 0;
+}
+
 void ui_z_offset_indicator_flash_direction(lv_obj_t* obj, int direction) {
     if (!obj)
         return;

@@ -4878,6 +4878,7 @@ translations:
   : ''
   Stop when the paper just drags under the nozzle.: ''
   Stop when the paper just lightly drags between the toolhead nozzle and the bed.: ''
+  Stop when the paper lightly drags: ''
   Stop with an emergency stop?: ''
   Stopped: ''
   Stopped between Hub and Toolhead: ''

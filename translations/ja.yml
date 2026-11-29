@@ -4907,6 +4907,7 @@ translations:
   : ホストのウェブカメラ、タイムラプス、余分なサービスを停止し、電源と SD カードを確認してから、ファームウェアを再起動してください。同じ箇所で再発する場合は、速度またはマイクロステップを下げてください。
   Stop when the paper just drags under the nozzle.: ノズルの下で紙が軽く引っかかったら止めます。
   Stop when the paper just lightly drags between the toolhead nozzle and the bed.: "ノズルとベッドの間で紙が軽く引っかかったら止めます。"
+  Stop when the paper lightly drags: 紙が軽く引っかかったら止めます
   Stop with an emergency stop?: '緊急停止で停止しますか？'
   Stopped: 停止しました
   Stopped between Hub and Toolhead: ハブとツールヘッドの間で停止

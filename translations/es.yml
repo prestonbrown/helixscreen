@@ -4907,6 +4907,7 @@ translations:
   : Detén las webcams, los timelapses y los servicios extra del host, revisa su fuente de alimentación y su tarjeta SD, y reinicia el firmware. Si vuelve a ocurrir en el mismo punto, baja la velocidad o los micropasos.
   Stop when the paper just drags under the nozzle.: Para cuando el papel roce bajo la boquilla.
   Stop when the paper just lightly drags between the toolhead nozzle and the bed.: "Para cuando el papel roce ligeramente entre la boquilla del cabezal y la cama."
+  Stop when the paper lightly drags: Para cuando el papel roce ligeramente
   Stop with an emergency stop?: '¿Detener con una parada de emergencia?'
   Stopped: Detenido
   Stopped between Hub and Toolhead: Detenido entre el Hub y el cabezal

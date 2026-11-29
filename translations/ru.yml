@@ -4995,6 +4995,7 @@ translations:
   : Остановите веб-камеры, таймлапсы и лишние службы на хосте, проверьте его блок питания и SD-карту, затем перезапустите прошивку. Если это снова происходит в том же месте, снизьте скорость или микрошаг.
   Stop when the paper just drags under the nozzle.: Остановитесь, когда бумага начнёт цепляться под соплом.
   Stop when the paper just lightly drags between the toolhead nozzle and the bed.: "Остановитесь, когда бумага начнёт слегка цепляться между соплом и столом."
+  Stop when the paper lightly drags: Остановитесь, когда бумага слегка цепляется
   Stop with an emergency stop?: 'Остановить аварийной остановкой?'
   Stopped: Остановлено
   Stopped between Hub and Toolhead: Остановка между хабом и печатающей головкой
