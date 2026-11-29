@@ -407,6 +407,34 @@ PATHEOF
     [ "$status" -ne 0 ]
 }
 
+@test "_sed_inplace: a temp copy that cannot be created leaves the file untouched" {
+    seed_bare_path_init
+    local before
+    before=$(md5sum "$INIT_SCRIPT_DEST" | awk '{print $1}')
+    mkdir -p "$BATS_TEST_TMPDIR/fakebin"
+    printf '#!/bin/sh\necho "cp: No space left on device" >&2\nexit 1\n' > "$BATS_TEST_TMPDIR/fakebin/cp"
+    chmod +x "$BATS_TEST_TMPDIR/fakebin/cp"
+    PATH="$BATS_TEST_TMPDIR/fakebin:$PATH"
+
+    run _sed_inplace 's|bin|BIN|' "$INIT_SCRIPT_DEST"
+
+    [ "$status" -ne 0 ]
+    [ "$before" = "$(md5sum "$INIT_SCRIPT_DEST" | awk '{print $1}')" ]
+    [ -z "$(ls -A "$(dirname "$INIT_SCRIPT_DEST")" | grep -v '^S99helixscreen$')" ]
+}
+
+@test "_sed_inplace: an edit that changes nothing does not replace the file" {
+    seed_bare_path_init
+    local inode
+    inode=$(stat -c %i "$INIT_SCRIPT_DEST")
+
+    run _sed_inplace 's|no-such-text|other|' "$INIT_SCRIPT_DEST"
+
+    [ "$status" -eq 0 ]
+    [ "$inode" = "$(stat -c %i "$INIT_SCRIPT_DEST")" ]
+    [ -z "$(ls -A "$(dirname "$INIT_SCRIPT_DEST")" | grep -v '^S99helixscreen$')" ]
+}
+
 @test "install_service_sysv: the bare PATH rewrite keeps the init script executable" {
     seed_bare_path_init
     HELIX_SELF_UPDATE=1
