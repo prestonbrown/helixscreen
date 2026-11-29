@@ -109,7 +109,7 @@ bool row_below_offered() {
         lv_subject_t* s = lv_xml_get_subject(nullptr, name);
         return s ? lv_subject_get_int(s) : -1;
     };
-    const int bp = value("ui_breakpoint");
+    const int bp = value(helix::kBreakpointSubjectName);
     return value("ui_is_portrait") == 1 && bp >= 0 && bp <= static_cast<int>(UiBreakpoint::Tiny) &&
            value("ps_arrangement") == 0;
 }

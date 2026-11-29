@@ -2931,7 +2931,7 @@ void PrintSelectDetailView::fit_portrait_preview() {
 
     // Micro and tiny: the same breakpoint gate the XML uses for the inline
     // filament card and the hidden prep line.
-    lv_subject_t* const bp = lv_xml_get_subject(nullptr, "ui_breakpoint");
+    lv_subject_t* const bp = lv_xml_get_subject(nullptr, helix::kBreakpointSubjectName);
     const bool fit_all = bp && lv_subject_get_int(bp) < 2;
     const int h = helix::ui::decide_detail_portrait_preview(width, avail, content, grid_top, tile_h,
                                                             gap, fit_all);

@@ -35,7 +35,7 @@ bool strip_shows_up_next(bool row) {
     lv_subject_t* queued = lv_xml_get_subject(nullptr, "job_queue_count");
     if (!queued || lv_subject_get_int(queued) == 0)
         return false;
-    lv_subject_t* bp = lv_xml_get_subject(nullptr, "ui_breakpoint");
+    lv_subject_t* bp = lv_xml_get_subject(nullptr, helix::kBreakpointSubjectName);
     return !row || !bp || lv_subject_get_int(bp) > 0;
 }
 
