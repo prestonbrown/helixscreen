@@ -152,14 +152,14 @@ void MoonrakerClient::on_health_tick() {
 }
 
 void MoonrakerClient::stop_health_timer() {
-    if (health_timer_id_ == 0) {
+    const hv::TimerID timer_id = health_timer_id_.exchange(0);
+    if (timer_id == 0) {
         return;
     }
     auto l = loop();
     if (l) {
-        l->killTimer(health_timer_id_);
+        l->killTimer(timer_id);
     }
-    health_timer_id_ = 0;
     spdlog::debug("[Moonraker Client] Health check timer stopped");
 }
 
@@ -409,8 +409,10 @@ void MoonrakerClient::disconnect() {
 
     // Stop the timer and close. A successful drain means no callback is running at
     // this point; a timed-out drain means one still is, and close() races it.
+    // stop_reconnect false: the setReconnect(nullptr) above is the clear, and this
+    // call has nothing left to do but close the channel, on the loop thread.
     stop_health_timer();
-    close();
+    close(false);
 
     // Clean up any pending requests (invokes error callbacks)
     tracker_.cleanup_all();
@@ -471,10 +473,10 @@ int MoonrakerClient::connect(const char* url, helix::SharedCallback<void()> on_c
     // is not atomic and concurrent callers race on libhv internal state.
     std::lock_guard<std::recursive_mutex> connect_lock(connect_mutex_);
 
-    // Reset WebSocket state from previous connection attempt BEFORE setting new callbacks.
-    // This prevents libhv from rejecting the new open() call if we're already connecting/connected.
-    // Note: close() is safe to call even if already closed (idempotent).
-    close();
+    // The previous session is replaced inside open(), on the loop thread: the dial
+    // it posts closes the current channel first, in queue order behind any dial a
+    // caller already posted. open() refuses a stopped loop or an unresolvable host
+    // before it posts anything; that path still replaces the session, with nothing.
 
     // Apply connection timeout to libhv (must be called before open())
     setConnectTimeout(static_cast<int>(connection_timeout_ms_));
@@ -523,12 +525,23 @@ int MoonrakerClient::connect(const char* url, helix::SharedCallback<void()> on_c
     http_headers headers;
     headers["User-Agent"] = HELIX_USER_AGENT;
     // The upgrade bypasses the request hook, and the previous printer's key must not
-    // survive into a connection to another one.
-    upgrade_request_->headers.erase(helix::moonraker_auth::kApiKeyHeader);
+    // survive into a connection to another one. The handshake dumps this request on the
+    // loop thread, so the header is written there too: through open()'s merge when
+    // there is a key, and ahead of open() when there is none. The request is captured,
+    // not this: a client destroyed before the loop runs the erase must not be touched.
     if (const std::string key = helix::moonraker_auth::key_for_url(url ? url : ""); !key.empty()) {
         headers[helix::moonraker_auth::kApiKeyHeader] = key;
+    } else {
+        const HttpRequestPtr upgrade_request = upgrade_request_;
+        loop()->runInLoop([upgrade_request]() {
+            upgrade_request->headers.erase(helix::moonraker_auth::kApiKeyHeader);
+        });
     }
-    return open(url, headers);
+    const int result = open(url, headers);
+    if (result != 0) {
+        close();
+    }
+    return result;
 }
 
 void MoonrakerClient::apply_reconnect_settings() {
