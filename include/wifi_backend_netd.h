@@ -55,11 +55,11 @@
  * The constructor's millisecond knobs are injectable so tests can shrink
  * the reconnect/watchdog timings; production uses the defaults.
  */
-/// Default wait for the PROGRESS line of a joined link's bare STATE=CONNECTING.
-constexpr int kNetdPhaseGraceMs = 400;
-
 class WifiBackendNetd : public WifiBackend, private hv::EventLoopThread {
   public:
+    /// Default wait for the PROGRESS line of a joined link's bare STATE=CONNECTING.
+    static constexpr int kPhaseGraceMs = 400;
+
     /// Station-MAC source: the wlan address, or empty while the netdev can't
     /// be resolved yet. Injectable so tests can simulate wlan0 appearing late
     /// (prestonbrown/helixscreen#1399); production probes sysfs.
@@ -81,11 +81,11 @@ class WifiBackendNetd : public WifiBackend, private hv::EventLoopThread {
      *                         is wedged and the connection is forced (5 s).
      * @param phase_grace_ms    How long a joined link whose STATE reads a bare
      *                         CONNECTING waits for the PROGRESS line naming its
-     *                         phase before the drop is reported (default kNetdPhaseGraceMs).
+     *                         phase before the drop is reported (default kPhaseGraceMs).
      */
     explicit WifiBackendNetd(int reconnect_ms = 5000, int scan_watchdog_ms = 15000,
                              MacReader mac_reader = {}, int liveness_probe_ms = 20000,
-                             int liveness_giveup_ms = 5000, int phase_grace_ms = kNetdPhaseGraceMs);
+                             int liveness_giveup_ms = 5000, int phase_grace_ms = kPhaseGraceMs);
 
     /**
      * @brief Destructor - full teardown (stop loop, join threads, close socket)
