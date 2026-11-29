@@ -301,13 +301,13 @@ PrintStatusPanel::PrintStatusPanel(PrinterState& printer_state, IMoonrakerAPI* a
     // parking ≤40°C targets on the cooling fan) still changes the chip.
     chamber_temp_observer_ = observe<int>(
         printer_state_.temperature_state().get_chamber_temp_subject(), this,
-        [](PrintStatusPanel* self, int) { self->tiles_.request_update(); }, ps_subjects);
+        [](PrintStatusPanel* self, int) { self->tiles_.request_heater_update(); }, ps_subjects);
     chamber_target_observer_ = observe<int>(
         printer_state_.temperature_state().get_chamber_effective_target_subject(), this,
-        [](PrintStatusPanel* self, int) { self->tiles_.request_update(); }, ps_subjects);
+        [](PrintStatusPanel* self, int) { self->tiles_.request_heater_update(); }, ps_subjects);
     chamber_mode_observer_ = observe<int>(
         printer_state_.temperature_state().get_chamber_mode_subject(), this,
-        [](PrintStatusPanel* self, int) { self->tiles_.request_update(); }, ps_subjects);
+        [](PrintStatusPanel* self, int) { self->tiles_.request_heater_update(); }, ps_subjects);
 
     // Subscribe to print progress and state
     print_progress_observer_ = observe<int>(
@@ -2149,9 +2149,9 @@ void PrintStatusPanel::on_temperature_changed() {
     if (!subjects_initialized_)
         return;
 
-    // Only the chips (not the full display refresh): temperature observers fire
-    // frequently during heating (4 subjects x ~1Hz each).
-    tiles_.request_update();
+    // Only the heater chips: temperature observers fire frequently during heating
+    // (4 subjects x ~1Hz each), and no other chip reads a temperature.
+    tiles_.request_heater_update();
 
     spdlog::trace("[{}] Temperatures updated: nozzle {}/{}°C, bed {}/{}°C", get_name(),
                   lifecycle_.nozzle_current(), lifecycle_.nozzle_target(), lifecycle_.bed_current(),

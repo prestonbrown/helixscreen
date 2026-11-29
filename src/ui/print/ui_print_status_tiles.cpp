@@ -334,6 +334,39 @@ void PrintStatusTiles::request_heater_update() {
     schedule_update(false);
 }
 
+void PrintStatusTiles::request_extruder_update() {
+    schedule_update(others_shown_);
+}
+
+const PrintStatusTiles::Widgets& PrintStatusTiles::widgets_for(lv_obj_t* root) {
+    if (widgets_.root == root) {
+        return widgets_;
+    }
+    widgets_ = {};
+    widgets_.root = root;
+    if (!root) {
+        return widgets_;
+    }
+    Widgets& w = widgets_;
+    w.area = lv_obj_find_by_name(root, "ps_printer_area");
+    // From the root: in the row-below mode the chips live outside the area.
+    for (size_t i = 0; i < kPrintStatusChipCount; ++i) {
+        const std::string key = kChips[i].key;
+        w.chip[i] = w.area ? lv_obj_find_by_name(root, ("ps_chip_" + key).c_str()) : nullptr;
+        if (w.area) {
+            w.line[i] = lv_obj_find_by_name(w.area, ("ps_line_" + key).c_str());
+            w.glow[i] = lv_obj_find_by_name(w.area, ("ps_glow_" + key).c_str());
+        }
+    }
+    if (w.area) {
+        w.image = lv_obj_find_by_name(w.area, "ps_printer_image");
+        w.layer = lv_obj_find_by_name(w.area, "ps_callout_layer");
+    }
+    w.row = lv_obj_find_by_name(root, "ps_chip_row");
+    w.toolhead = lv_obj_find_by_name(root, "ps_chip_toolhead");
+    return widgets_;
+}
+
 void PrintStatusTiles::schedule_update(bool full) {
     if (!subjects_ready_) {
         return;
@@ -371,6 +404,8 @@ void PrintStatusTiles::on_tree_destroyed() {
     exact_image_.forget_displayed();
     last_mode_ = CalloutMode::ImageOnly;
     laid_out_ = {};
+    widgets_ = {};
+    others_shown_ = false;
     for (auto& c : chips_) {
         c.painted.valid = false;
     }
@@ -448,7 +483,7 @@ void PrintStatusTiles::watch_extruders() {
     extruder_watches_.clear();
     auto& temps = printer_state_.temperature_state();
     extruder_watches_.reserve(temps.extruders().size());
-    const auto update = [](PrintStatusTiles* self, int) { self->request_update(); };
+    const auto update = [](PrintStatusTiles* self, int) { self->request_extruder_update(); };
     for (const auto& [name, info] : temps.extruders()) {
         ExtruderWatch& w = extruder_watches_.emplace_back();
         if (lv_subject_t* t = temps.get_extruder_temp_subject(name, w.temp_lifetime)) {
@@ -681,17 +716,12 @@ void PrintStatusTiles::update_now() {
     // The same chips with their labels left off, for a layout that sheds them.
     auto bare = decide_chips(false, false);
     lv_obj_t* root = host_.root ? host_.root() : nullptr;
-    lv_obj_t* area = root ? lv_obj_find_by_name(root, "ps_printer_area") : nullptr;
-    std::array<lv_obj_t*, kPrintStatusChipCount> chip_objs{};
+    const Widgets& w = widgets_for(root);
+    lv_obj_t* area = w.area;
+    const auto& chip_objs = w.chip;
     lv_obj_t* probe = nullptr;
-    for (size_t i = 0; i < kPrintStatusChipCount; ++i) {
-        // From the root: in the row-below mode the chips live outside the area.
-        chip_objs[i] =
-            area ? lv_obj_find_by_name(root, ("ps_chip_" + std::string(kChips[i].key)).c_str())
-                 : nullptr;
-        if (!probe && chip_objs[i]) {
-            probe = chip_objs[i];
-        }
+    for (size_t i = 0; i < kPrintStatusChipCount && !probe; ++i) {
+        probe = chip_objs[i];
     }
 
     laid_out_ = {};
@@ -716,6 +746,7 @@ void PrintStatusTiles::update_now() {
     // holding, a fan at full speed, labeled and not, speed and flow at 100%.
     const std::string badge = tool_badge();
     const std::vector<OtherToolReading> others = other_tool_readings();
+    others_shown_ = !others.empty();
     const auto worst = [&](PrintStatusChip c, bool labeled) -> std::string {
         switch (c) {
         case PrintStatusChip::Nozzle:
@@ -813,14 +844,14 @@ void PrintStatusTiles::update_now() {
     const bool printing = host_.printing && host_.printing();
     CalloutPresenter::Parts parts;
     parts.area = area;
-    parts.image = lv_obj_find_by_name(area, "ps_printer_image");
+    parts.image = w.image;
     for (size_t i = 0; i < kPrintStatusChipCount; ++i) {
         const auto chip = static_cast<PrintStatusChip>(i);
         CalloutPresenter::Chip part;
         part.kind = kChips[i].kind;
         part.chip = chip_objs[i];
-        part.line = lv_obj_find_by_name(area, ("ps_line_" + std::string(kChips[i].key)).c_str());
-        part.glow = lv_obj_find_by_name(area, ("ps_glow_" + std::string(kChips[i].key)).c_str());
+        part.line = w.line[i];
+        part.glow = w.glow[i];
         part.in_budget = in_budget(chip);
         part.active = contents[i].shown;
         part.expendable = contents[i].expendable;
@@ -866,7 +897,7 @@ void PrintStatusTiles::update_now() {
         parts.chips.push_back(part);
     }
     const std::string th_text = toolhead_text(contents[index_of(PrintStatusChip::Nozzle)].text);
-    if (lv_obj_t* th_obj = lv_obj_find_by_name(root, "ps_chip_toolhead")) {
+    if (lv_obj_t* th_obj = w.toolhead) {
         CalloutPresenter::Chip th;
         th.kind = CalloutKind::Toolhead;
         th.chip = th_obj;
@@ -886,8 +917,8 @@ void PrintStatusTiles::update_now() {
     // both tiles, which keeps the printer picture clean of them. The row and
     // layer are handed over whenever they exist, so a resize that withdraws
     // the offer brings the chips back to the picture.
-    parts.row = lv_obj_find_by_name(root, "ps_chip_row");
-    parts.layer = lv_obj_find_by_name(area, "ps_callout_layer");
+    parts.row = w.row;
+    parts.layer = w.layer;
     cfg.offer_row = row_below_offered();
     if (parts.row && lv_obj_get_parent(parts.row)) {
         cfg.row_gap = lv_obj_get_style_pad_row(lv_obj_get_parent(parts.row), LV_PART_MAIN);
