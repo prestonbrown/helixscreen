@@ -5,8 +5,9 @@
  * @file hardware_validator.h
  * @brief Hardware validation layer for detecting config/discovery mismatches
  *
- * Compares settings.json expectations against Moonraker discovery results and
- * previous session state to detect missing, new, or changed hardware.
+ * Settles each discovery into the per-printer hardware inventory
+ * (hardware_inventory.h) and reports what it finds there: core hardware missing,
+ * hardware in use or accepted that is not found, and hardware never seen before.
  *
  * @pattern Validation layer with persistence
  * @threading Main thread only (called from discovery callback)
@@ -14,6 +15,7 @@
 
 #pragma once
 
+#include "hardware_inventory.h"
 #include "hardware_role_registry.h" // helix::SeenHardware
 #include "json_fwd.h"
 
@@ -91,35 +93,23 @@ struct HardwareIssue {
     std::string hardware_name; ///< Full Klipper name (e.g., "heater_bed", "neopixel chamber_light")
     HardwareType hardware_type;     ///< Category of hardware
     HardwareIssueSeverity severity; ///< Issue severity level
-    std::string message;            ///< Human-readable description
-    bool is_optional;               ///< User marked as intentionally disconnected
-    /// Newly discovered hardware the previous session's snapshot already listed:
-    /// still worth listing in Hardware Health, but not news worth a toast.
-    bool seen_last_session = false;
+    std::string message;            ///< Translation key describing the issue
+    helix::inventory::Kind kind = helix::inventory::Kind::Heater; ///< The inventory row kind
 
-    /**
-     * @brief Create an issue for missing critical hardware
-     */
     // The parentheses stop the ESP32 spdlog shim's critical() macro expanding this declarator.
     static HardwareIssue(critical)(const std::string& name, HardwareType type,
                                    const std::string& msg) {
-        return {name, type, HardwareIssueSeverity::CRITICAL, msg, false};
+        return {name, type, HardwareIssueSeverity::CRITICAL, msg};
     }
 
-    /**
-     * @brief Create an issue for missing configured hardware
-     */
-    static HardwareIssue warning(const std::string& name, HardwareType type, const std::string& msg,
-                                 bool optional = false) {
-        return {name, type, HardwareIssueSeverity::WARNING, msg, optional};
+    static HardwareIssue warning(const std::string& name, HardwareType type,
+                                 const std::string& msg) {
+        return {name, type, HardwareIssueSeverity::WARNING, msg};
     }
 
-    /**
-     * @brief Create an issue for newly discovered hardware
-     */
     // The parentheses stop the ESP32 spdlog shim's info() macro expanding this declarator.
     static HardwareIssue(info)(const std::string& name, HardwareType type, const std::string& msg) {
-        return {name, type, HardwareIssueSeverity::INFO, msg, false};
+        return {name, type, HardwareIssueSeverity::INFO, msg};
     }
 };
 
@@ -127,49 +117,41 @@ struct HardwareIssue {
  * @brief Result of hardware validation with categorized issues
  */
 struct HardwareValidationResult {
-    /// Critical: Missing core hardware (extruder, heater_bed)
+    /// Critical: Missing core hardware (extruder)
     std::vector<HardwareIssue> critical_missing;
 
-    /// Expected: Configured in settings.json but not discovered
+    /// Not found: in use, Acknowledged or Not a tool, and absent
     std::vector<HardwareIssue> expected_missing;
 
-    /// New: Discovered but not in config (suggest adding)
+    /// New: discovered, not in use, and not yet answered
     std::vector<HardwareIssue> newly_discovered;
 
-    /// Changed: Was present last session, now missing
-    std::vector<HardwareIssue> changed_from_last_session;
+    /// Every inventory row, present or not, for the All hardware list
+    std::vector<helix::inventory::Item> items;
 
-    /**
-     * @brief Check if any issues exist
-     */
+    /// Recorded New by this discovery: the one notice they earn
+    size_t fresh_new_count = 0;
+
+    /// Not found and not yet warned about this boot
+    size_t fresh_missing_count = 0;
+
     [[nodiscard]] bool has_issues() const {
-        return !critical_missing.empty() || !expected_missing.empty() ||
-               !newly_discovered.empty() || !changed_from_last_session.empty();
+        return !critical_missing.empty() || !expected_missing.empty() || !newly_discovered.empty();
     }
 
-    /**
-     * @brief Check if critical issues exist
-     */
     [[nodiscard]] bool has_critical() const {
         return !critical_missing.empty();
     }
 
-    /**
-     * @brief Get total number of issues across all categories
-     */
     [[nodiscard]] size_t total_issue_count() const {
-        return critical_missing.size() + expected_missing.size() + newly_discovered.size() +
-               changed_from_last_session.size();
+        return critical_missing.size() + expected_missing.size() + newly_discovered.size();
     }
 
-    /**
-     * @brief Get the highest severity level among all issues
-     */
     [[nodiscard]] HardwareIssueSeverity max_severity() const {
         if (!critical_missing.empty()) {
             return HardwareIssueSeverity::CRITICAL;
         }
-        if (!expected_missing.empty() || !changed_from_last_session.empty()) {
+        if (!expected_missing.empty()) {
             return HardwareIssueSeverity::WARNING;
         }
         return HardwareIssueSeverity::INFO;
@@ -193,242 +175,73 @@ struct HardwareValidationResult {
 };
 
 /**
- * @brief Snapshot of hardware state for session comparison
- *
- * Stored in settings.json under "hardware_session/last_snapshot" to enable
- * detection of hardware changes between sessions.
- */
-struct HardwareSnapshot {
-    std::string timestamp;                     ///< ISO 8601 timestamp of when snapshot was taken
-    std::vector<std::string> heaters;          ///< Discovered heater names
-    std::vector<std::string> sensors;          ///< Discovered sensor names
-    std::vector<std::string> fans;             ///< Discovered fan names
-    std::vector<std::string> leds;             ///< Discovered LED names
-    std::vector<std::string> filament_sensors; ///< Discovered filament sensor names
-
-    /**
-     * @brief Serialize snapshot to JSON
-     */
-    [[nodiscard]] json to_json() const;
-
-    /**
-     * @brief Deserialize snapshot from JSON
-     * @param j JSON object containing snapshot data
-     * @return Populated snapshot, or empty snapshot if parse fails
-     */
-    static HardwareSnapshot from_json(const json& j);
-
-    /**
-     * @brief Get hardware items that were in this snapshot but not in current
-     * @param current Current hardware snapshot to compare against
-     * @return Vector of hardware names that were removed
-     */
-    [[nodiscard]] std::vector<std::string> get_removed(const HardwareSnapshot& current) const;
-
-    /**
-     * @brief Get hardware items in current that weren't in this snapshot
-     * @param current Current hardware snapshot to compare against
-     * @return Vector of hardware names that were added
-     */
-    [[nodiscard]] std::vector<std::string> get_added(const HardwareSnapshot& current) const;
-
-    /**
-     * @brief Check if snapshot is empty (never populated)
-     */
-    [[nodiscard]] bool is_empty() const {
-        return heaters.empty() && sensors.empty() && fans.empty() && leds.empty() &&
-               filament_sensors.empty();
-    }
-};
-
-/**
  * @brief Hardware validation layer for HelixScreen
  *
- * Compares settings.json expectations vs Moonraker discovery results.
- * Runs after on_discovery_complete_ callback.
- *
- * ## Usage:
- * @code
- * // In Application::connect_to_printer() after discovery
- * HardwareValidator validator;
- * auto result = validator.validate(
- *     config,           // settings.json expectations
- *     hardware          // PrinterDiscovery with discovered hardware
- * );
- *
- * if (result.has_issues()) {
- *     validator.notify_user(result);
- * }
- * validator.save_session_snapshot(config, hardware);
- * @endcode
+ * Runs once per completed discovery (discovery_steps.cpp#validate_hardware_step):
+ * validate() records the discovery into the inventory and classifies it, then
+ * notify_user() raises at most one notice for what is new and one per boot for what
+ * is not found.
  */
 class HardwareValidator {
   public:
     HardwareValidator() = default;
 
     /**
-     * @brief Perform hardware validation
+     * @brief Record @p hardware into the active printer's inventory and classify it
      *
-     * Compares:
-     * 1. Critical hardware existence (extruder, heater_bed)
-     * 2. Config expectations vs discovered hardware
-     * 3. Previous session vs current session
-     *
-     * @param config Config instance with hardware settings
-     * @param hardware PrinterDiscovery with discovered hardware
-     * @return Validation result with categorized issues
+     * First settles every role naming hardware the inventory has never seen
+     * (settle_unreported_roles()), so a preset's stock name for hardware this
+     * printer lacks is not reported missing.
+     * Saves the config when the discovery changed the inventory. The per-boot
+     * missing-notice gate (inventory::MissingNoticeGate) is consulted here, so a
+     * second call in the same boot reports no fresh missing hardware.
      */
     HardwareValidationResult validate(helix::Config* config,
                                       const helix::PrinterDiscovery& hardware);
 
     /**
-     * @brief Show persistent notification with "View Details" action
+     * @brief Show the notice this result earns, if any
      *
-     * Creates notification that appears in the notification list with an action
-     * button that navigates to Hardware Health section in Settings.
-     *
-     * @param result Validation result to notify about
+     * Critical hardware missing is an error notice; otherwise hardware not found
+     * this boot is one warning, and hardware new to the inventory is one
+     * "N new items found". Every notice's View opens Hardware Health.
      */
     void notify_user(const HardwareValidationResult& result);
 
     /**
-     * @brief Save current hardware state as session snapshot
-     *
-     * Call after successful validation to update last-known-good state.
-     * Persists to settings.json under "hardware_session/last_snapshot".
-     *
-     * @param config Config instance to save to
-     * @param hardware PrinterDiscovery with discovered hardware
+     * @brief Set @p hardware_name's state in the active printer's inventory and save
      */
-    void save_session_snapshot(helix::Config* config, const helix::PrinterDiscovery& hardware);
+    static void set_inventory_state(helix::Config* config, const std::string& hardware_name,
+                                    helix::inventory::Stored state);
 
     /**
-     * @brief Create snapshot from current hardware discovery state
-     *
-     * @param hardware PrinterDiscovery with discovered hardware
-     * @return Snapshot of current hardware state
+     * @brief Whether @p hardware_name is Ignored on the active printer
      */
-    static HardwareSnapshot create_snapshot(const helix::PrinterDiscovery& hardware);
+    static bool is_hardware_ignored(helix::Config* config, const std::string& hardware_name);
 
     /**
-     * @brief Load previous session snapshot from config
-     *
-     * @param config Config instance to load from
-     * @return Previous snapshot, or nullopt if none exists
-     */
-    static std::optional<HardwareSnapshot> load_session_snapshot(helix::Config* config);
-
-    /**
-     * @brief Every fan and heater this printer has reported at any earlier discovery
-     *
-     * Every save_session_snapshot() adds its fans and heaters to the record, whether or
-     * not that discovery prompted the user, so hardware that went away while a print
-     * ran or a wizard sat unanswered still counts as seen.
+     * @brief Every fan and heater this printer's inventory has an entry for
      */
     static helix::SeenHardware load_seen_hardware(helix::Config* config);
 
     /**
-     * @brief Check if hardware is marked as optional in config
+     * @brief Accept everything currently discovered on the active printer
      *
-     * @param config Config instance to check
-     * @param hardware_name Full hardware name (e.g., "neopixel chamber_light")
-     * @return true if user marked as intentionally disconnected
-     */
-    static bool is_hardware_optional(helix::Config* config, const std::string& hardware_name);
-
-    /**
-     * @brief Mark hardware as optional (suppress future warnings)
+     * Each present object with a row and no entry, or one still New, is recorded
+     * Acknowledged (Seen when in use), so the first discovery after a setup that
+     * could not reach Klipper (#1160), or that just ran, reports nothing as new.
+     * Saves once, only if something changed.
      *
-     * Updates settings.json and saves immediately.
-     *
-     * @param config Config instance to modify
-     * @param hardware_name Full hardware name
-     * @param optional true to mark optional, false to remove marking
-     */
-    static void set_hardware_optional(helix::Config* config, const std::string& hardware_name,
-                                      bool optional);
-
-    /**
-     * @brief Add hardware to expected list (save to config)
-     *
-     * Adds newly discovered hardware to the expected hardware list in
-     * settings.json so future sessions will warn if it's missing.
-     *
-     * @param config Config instance to modify
-     * @param hardware_name Full hardware name to add
-     */
-    static void add_expected_hardware(helix::Config* config, const std::string& hardware_name);
-
-    /**
-     * @brief Accept everything currently discovered as expected for this printer
-     *
-     * Pays off a wizard hardware snapshot deferred because Klipper was down
-     * during setup (#1160). Everything present at the first successful
-     * discovery was there all along — the printer was simply unreachable while
-     * the user ran the wizard — so reporting it as newly appeared is noise.
-     *
-     * Records only what validate_new_hardware() consults: fans, LEDs and
-     * standalone filament sensors. Heaters are validated through their role
-     * keys rather than this list. AMS/MMU capability names are deliberately
-     * excluded — validate_expected_hardware() treats those as must-be-present
-     * and would warn every boot if the system were later removed; only the
-     * wizard's own AMS step, where the user confirms the hardware, adds them.
-     *
-     * Idempotent: names already present are left alone, and config is saved
-     * once, only if something was added.
-     *
-     * @param config   Config instance to modify
-     * @param hardware Discovery result to accept
-     * @return Number of names added
+     * @return Number of entries added or changed
      */
     static size_t acknowledge_discovered_hardware(helix::Config* config,
                                                   const helix::PrinterDiscovery& hardware);
 
   private:
-    /**
-     * @brief Validate critical hardware exists (extruder, heater_bed)
-     *
-     * Skipped entirely for `kinematics: none`. A missing item the user marked
-     * optional is not reported.
-     */
+    /// Skipped entirely for `kinematics: none`. An Ignored extruder is not reported.
     void validate_critical_hardware(helix::Config* config, const helix::PrinterDiscovery& hardware,
                                     HardwareValidationResult& result);
 
-    /**
-     * @brief Validate configured hardware in settings.json exists
-     */
-    void validate_configured_hardware(helix::Config* config,
-                                      const helix::PrinterDiscovery& hardware,
-                                      HardwareValidationResult& result);
-
-    /**
-     * @brief Find hardware discovered but not in config (suggest adding)
-     */
-    void validate_new_hardware(helix::Config* config, const helix::PrinterDiscovery& hardware,
-                               HardwareValidationResult& result);
-
-    /**
-     * @brief Compare current session against previous to find changes
-     */
-    void validate_session_changes(const HardwareSnapshot& previous, const HardwareSnapshot& current,
-                                  helix::Config* config, HardwareValidationResult& result);
-
-    /**
-     * @brief Log the list of user-silenced (ignored) hardware at INFO level
-     *
-     * Called once per validation run so debug bundles capture which hardware
-     * the user has silenced. The ignore list itself has no timestamp/version
-     * metadata, so this log is the only visible record.
-     */
-    static void log_ignored_hardware(helix::Config* config);
-
-    /**
-     * @brief Check if a name is in a vector (case-insensitive)
-     */
-    static bool contains_name(const std::vector<std::string>& vec, const std::string& name);
-
-    /**
-     * @brief Guess hardware type from Klipper object name
-     */
-    static HardwareType guess_hardware_type(const std::string& name);
+    /// Log the Ignored hardware at INFO, so a debug bundle shows what is silenced.
+    static void log_ignored_hardware(const helix::inventory::Inventory& inv);
 };

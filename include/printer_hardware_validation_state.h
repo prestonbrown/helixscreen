@@ -17,12 +17,11 @@ namespace helix {
  *
  * One of PrinterState's domain sub-states.
  *
- * ## Subjects (8 total):
+ * ## Subjects (7 total):
  * - hardware_status_level_ (int): 0=ok, 1=attention, 2=critical (headline badge)
  * - hardware_critical_count_ (int): Count of critical issues
  * - hardware_warning_count_ (int): Count of warning issues
  * - hardware_info_count_ (int): Count of info issues
- * - hardware_session_count_ (int): Count of session change issues
  * - hardware_status_title_ (string): e.g., "All Healthy" or "3 Issues Detected"
  * - hardware_status_detail_ (string): e.g., "1 critical, 2 warnings"
  * - hardware_issues_label_ (string): "1 Hardware Issue" or "5 Hardware Issues"
@@ -66,17 +65,6 @@ class PrinterHardwareValidationState {
      */
     void set_hardware_validation_result(const HardwareValidationResult& result);
 
-    /**
-     * @brief Remove a hardware issue from the cached validation result
-     *
-     * Removes the issue matching the given hardware name from all issue lists
-     * and updates all related subjects (counts, status text, etc.).
-     * Used when user clicks "Ignore" or "Save" on a hardware issue.
-     *
-     * @param hardware_name The hardware name to remove (e.g., "filament_sensor runout")
-     */
-    void remove_hardware_issue(const std::string& hardware_name);
-
     /// Re-format the status texts in the current language.
     void refresh_texts();
 
@@ -105,10 +93,6 @@ class PrinterHardwareValidationState {
 
     lv_subject_t* get_hardware_info_count_subject() {
         return &hardware_info_count_;
-    }
-
-    lv_subject_t* get_hardware_session_count_subject() {
-        return &hardware_session_count_;
     }
 
     /**
@@ -171,7 +155,6 @@ class PrinterHardwareValidationState {
     helix::Subject hardware_critical_count_{}; // Integer: count of critical issues
     helix::Subject hardware_warning_count_{};  // Integer: count of warning issues
     helix::Subject hardware_info_count_{};     // Integer: count of info issues
-    helix::Subject hardware_session_count_{};  // Integer: count of session change issues
     helix::Subject hardware_status_title_{};   // String: e.g., "All Healthy"
     helix::Subject hardware_status_detail_{};  // String: e.g., "1 critical, 2 warnings"
     helix::Subject hardware_issues_label_{};   // String: "1 Hardware Issue" / "5 Hardware Issues"

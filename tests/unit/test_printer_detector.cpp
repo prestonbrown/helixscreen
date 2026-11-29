@@ -4493,8 +4493,8 @@ TEST_CASE_METHOD(helix::VariantPresetFixture,
 
 // A Z-Mod AD5M Pro is typed as the stock 5M Pro, but was set up from
 // ad5m_pro_zmod. The boot migration has to read the preset that was installed,
-// or it unions the stock machine's fans and runout switch into the expected
-// hardware of a printer that has none of them (prestonbrown/helixscreen#2064).
+// or it seeds the stock machine's fan roles onto a printer that has none of
+// them (prestonbrown/helixscreen#2064).
 TEST_CASE_METHOD(helix::VariantPresetFixture,
                  "auto_detect_and_save migrates a saved type from its installed variant preset",
                  "[printer_detector][preset]") {
@@ -4508,47 +4508,31 @@ TEST_CASE_METHOD(helix::VariantPresetFixture,
     const std::string df = config.df();
     config.set<std::string>(df + helix::wizard::PRINTER_TYPE, "FlashForge Adventurer 5M Pro");
     config.set<bool>(df + "wizard_completed", true);
-    config.set<nlohmann::json>(
-        df + "hardware/expected",
-        nlohmann::json::array({"heater_bed", "extruder", "fan_generic fanM106"}));
-
     helix::PrinterDiscovery hw;
     hw.set_printer_objects({"extruder", "heater_bed", "fan_generic fanM106"});
 
-    const std::vector<std::string> stock_only = {
-        "fan", "heater_fan hotend_fan", "fan_generic internal_fan", "fan_generic external_fan",
-        "filament_switch_sensor runout_sensor"};
-    auto expected_has = [&](const std::string& name) {
-        const auto expected = config.get<nlohmann::json>(df + "hardware/expected");
-        return std::find(expected.begin(), expected.end(), name) != expected.end();
-    };
+    // The role keys the migration seeds tell the two presets apart.
+    auto role = [&](const char* key) { return config.get<std::string>(df + key, ""); };
 
     SECTION("The installed Z-Mod preset is the one migrated") {
         config.set_preset("ad5m_pro_zmod");
         PrinterDetector::auto_detect_and_save(hw, &config);
 
-        for (const auto& name : stock_only) {
-            CAPTURE(name);
-            CHECK_FALSE(expected_has(name));
-        }
-        CHECK(expected_has("filament_switch_sensor e0_sensor"));
+        CHECK(role("fans/hotend") == "heater_fan heat_fan");
         CHECK_FALSE(config.exists(df + "fans/exhaust"));
     }
 
     SECTION("With no recorded preset the base preset is migrated") {
         PrinterDetector::auto_detect_and_save(hw, &config);
 
-        for (const auto& name : stock_only) {
-            CAPTURE(name);
-            CHECK(expected_has(name));
-        }
+        CHECK(role("fans/exhaust") == "fan_generic external_fan");
     }
 
     SECTION("An installed preset from another family falls back to the base") {
         config.set_preset("ad5x");
         PrinterDetector::auto_detect_and_save(hw, &config);
 
-        CHECK(expected_has("filament_switch_sensor runout_sensor"));
+        CHECK(role("fans/exhaust") == "fan_generic external_fan");
     }
 
     SECTION("An installed variant whose file is gone falls back to the base") {
@@ -4556,7 +4540,7 @@ TEST_CASE_METHOD(helix::VariantPresetFixture,
         config.set_preset("ad5m_pro_zmod");
         PrinterDetector::auto_detect_and_save(hw, &config);
 
-        CHECK(expected_has("filament_switch_sensor runout_sensor"));
+        CHECK(role("fans/exhaust") == "fan_generic external_fan");
     }
 
     get_printer_state().set_printer_type_sync("");

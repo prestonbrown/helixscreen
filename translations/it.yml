@@ -313,6 +313,7 @@ translations:
   AFC reset failed: Reset AFC fallito
   AFC retracts filament from the toolhead at end of print: AFC ritrae il filamento dalla testina al termine della stampa
   ALL DEVICES: TUTTI I DISPOSITIVI
+  ALL HARDWARE: 'TUTTO L''HARDWARE'
   AMS: AMS
   'AMS Active: ': 'AMS attivo: '
   AMS is busy: AMS occupato
@@ -345,6 +346,7 @@ translations:
   Accelerometers: Accelerometri
   Accents: 'Accenti'
   Accept: Accetta
+  Accepted: 'Accettato'
   'Accepted Z Position: 0.000': 'Posizione Z accettata: 0.000'
   'Accepted Z Position: {:.3f}': 'Posizione Z accettata: {:.3f}'
   Accepted at Z {:.3f} mm: 'Accettato a Z {:.3f} mm'
@@ -470,6 +472,7 @@ translations:
   Animations: Animazioni
   Anonymous data to help improve HelixScreen: Dati anonimi per migliorare HelixScreen
   Anonymous usage statistics: Statistiche di utilizzo anonime
+  Another extruder found. Is it a tool?: 'Trovato un altro estrusore. È uno strumento?'
   Another filament is already in the toolhead, so the Box will not feed {}.: Nella testina c'è già un altro filamento, quindi il Box non alimenterà {}.
   Another filament operation is heating the nozzle.: "Un'altra operazione sul filamento sta riscaldando l'ugello."
   Another print is in progress.: 'È in corso un''altra stampa.'
@@ -2087,6 +2090,7 @@ translations:
   Filament stuck in the extruder: Filamento bloccato nell'estrusore
   Filament stuck inside the CFS hub: Filamento bloccato nell'hub CFS
   Filament stuck on the nozzle: 'Filamento attaccato all''ugello'
+  Filament system found: 'Sistema filamento trovato'
   Filament tracking & label printing: Tracciamento filamento e stampa etichette
   Filament tracking and inventory: Tracciamento e inventario filamento
   FilamentSensor: Sensore filamento
@@ -2259,6 +2263,7 @@ translations:
   Hardware Keyboard: Tastiera fisica
   Hardware Name: Nome hardware
   Hardware Profile: Profilo hardware
+  Hardware ignored: 'Hardware ignorato'
   Hardware is validated on startup and reconnection: L'hardware viene validato all'avvio e alla riconnessione
   Hardware marked as optional: Hardware contrassegnato come opzionale
   Hardware saved to config: Hardware salvato nella configurazione
@@ -2499,11 +2504,13 @@ translations:
   If the extruder has no tension lever, see your printer's manual.: "Se l'estrusore non ha una leva di tensione, consultare il manuale della stampante."
   Ignore: Ignora
   Ignore the click that fires when you lift after scrolling: Ignora il clic che si attiva al rilascio dopo lo scorrimento
+  'Ignored: never warns': 'Ignorato: non avvisa mai'
   'Import failed: {}': 'Importazione fallita: {}'
   Imported {}: Importato {}
   Importing {}...: 'Importazione di {}...'
   In Progress: In corso
   In config · {}: 'Nella configurazione · {}'
+  In use: 'In uso'
   "In use now. A restart forgets it unless you save it.": "In uso ora. Un riavvio lo dimentica se non lo salvi."
   Inactive: Inattivo
   Inch units not supported: 'Unità in pollici non supportate'
@@ -2596,6 +2603,7 @@ translations:
   Is new filament coming out of the nozzle?: "Il nuovo filamento esce dall'ugello?"
   Invert: Inverti
   Is the bed clear?: "Il piano è libero?"
+  Is {} a tool? Marked Not a tool, tool changes and per-tool filament won't include it. Its heater still shows.: '{} è uno strumento? Se segnato come Non è uno strumento, i cambi strumento e il filamento per strumento non lo includeranno. Il suo riscaldatore resta visibile.'
   Issue description: Descrizione problema
   It applies after the next Klipper restart.: "Si applica dopo il prossimo riavvio di Klipper."
   It can be un-archived in Spoolman's web UI.: Può essere ripristinata dall'interfaccia web di Spoolman.
@@ -2609,6 +2617,7 @@ translations:
   It saves the result and restarts Klipper when it finishes.: 'Al termine salva il risultato e riavvia Klipper.'
   It starts with your {} macro.: Inizia con la tua macro {}.
   It's a new spool: È una nuova bobina
+  It's a tool: 'È uno strumento'
   Its filament is a different color.: 'Il suo filamento è di un altro colore.'
   Its filament record cannot be copied: 'Il suo record del filamento non può essere copiato'
   Its home tile: 'Il suo riquadro della home'
@@ -3171,10 +3180,12 @@ translations:
   My Custom Theme: Il mio tema personalizzato
   My Panel: Il mio pannello
   My Printer: La mia stampante
+  NEW: 'NUOVO'
   ? "NEW HIGH SCORE!\n{}\nTap to play again"
   : "NUOVO RECORD!\n{}\nTocca per rigiocare"
   NEWLY DISCOVERED: APPENA RILEVATO
   NOT DONE: "NON FATTO"
+  NOT FOUND: 'NON TROVATO'
   Name: Nome
   Name (optional): Nome (facoltativo)
   Name, image and model: Nome, immagine e modello
@@ -3206,6 +3217,7 @@ translations:
   Never run · optional: 'Mai eseguito · facoltativo'
   Never run · required: 'Mai eseguito · obbligatorio'
   Never sleeps: Non va mai in sospensione
+  New: 'Nuovo'
   New Spool: Nuova bobina
   'New Spool: Step 1 of 3': 'Nuova bobina: Passo 1 di 3'
   'New Spool: Step {} of {}': 'Nuova bobina: passaggio {} di {}'
@@ -3375,6 +3387,8 @@ translations:
   Not Listed? Add New Spool: Non c'è? Aggiungi nuova bobina
   Not Now: Non ora
   Not Supported: 'Non supportato'
+  Not a tool: 'Non è uno strumento'
+  "Not a tool: tool changes and per-tool filament won't include this extruder": 'Non è uno strumento: i cambi strumento e il filamento per strumento non includeranno questo estrusore'
   Not added: Non aggiunto
   Not available here. Update from a terminal.: Non disponibile qui. Aggiorna da un terminale.
   Not available now: Non disponibile ora
@@ -4244,6 +4258,7 @@ translations:
   'Restart failed: not connected': 'Riavvio fallito: non connesso'
   'Restart failed: {}': 'Riavvio fallito: {}'
   Restart from the beginning to recover: Riavvia dall'inizio per ripristinare la stampa
+  Restart now: 'Riavvia ora'
   Restart pending: 'Riavvio in attesa'
   Restart print: 'Riavvia stampa'
   Restart the display application: Riavvia l'applicazione display
@@ -4254,6 +4269,7 @@ translations:
   Restart the firmware. If it happens during prints, avoid heavy extra load such as camera streaming or large uploads.: 'Riavvia il firmware. Se succede durante le stampe, evita carichi aggiuntivi pesanti come lo streaming della fotocamera o grandi caricamenti.'
   Restart the printer or screen: Riavvia la stampante o lo schermo
   Restart the printer, and check that storage has free space.: 'Riavvia la stampante e verifica che la memoria abbia spazio libero.'
+  Restart to apply: 'Riavvia per applicare'
   Restart, seat the toolhead again and check that the hotend is fully inserted.: 'Riavvia, riposiziona la testina e verifica che l''hotend sia inserito a fondo.'
   Restart the printer. If SSH still refuses, see the Snapmaker U1 install guide: 'Riavvia la stampante. Se SSH rifiuta ancora la connessione, consulta la guida di installazione dello Snapmaker U1'
   Restarting HelixScreen...: Riavvio HelixScreen...
@@ -4665,6 +4681,7 @@ translations:
   Show up/down buttons on long lists: Mostra i pulsanti su/giù negli elenchi lunghi
   Show whatever curves you last had visible on the full graph.: Mostra le curve che erano visibili l'ultima volta sul grafico completo.
   Showing the 50 newest files. See more in the printer's web UI.: 'Vengono mostrati i 50 file più recenti. Vedi gli altri nell''interfaccia web della stampante.'
+  Shown with the other sensors: 'Mostrato con gli altri sensori'
   Shows the new K next to the old one. You choose to save it: Mostra il nuovo K accanto al vecchio. Scegli tu se salvarlo
   Shuffle: 'Alterna'
   Shut down or restart the host: Spegni o riavvia l'host
@@ -5467,6 +5484,7 @@ translations:
   The timelapse plugin is installed. Making videos also needs ffmpeg, which is not installed on this printer.: 'Il plugin timelapse è installato. Per creare i video serve anche ffmpeg, che non è installato su questa stampante.'
   The tool change under way finished, and the tool was not parked: 'Il cambio utensile in corso è terminato e l''utensile non è stato parcheggiato'
   The tool change under way finished, and {} was not put back on the carriage: 'Il cambio utensile in corso è terminato e {} non è stato rimesso sul carrello'
+  The tool list is read when HelixScreen connects. Restart now to apply the change.: 'L''elenco degli strumenti viene letto quando HelixScreen si connette. Riavvia ora per applicare la modifica.'
   The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?: La testina contiene filamento ma nessuno slot AMS lo riporta come caricato. Estrailo manualmente prima di stampare. Avviare comunque?
   ? The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?
   : La testina contiene filamento ma nessuno slot AMS lo riporta come caricato. La stampante potrebbe rifiutare il caricamento di uno slot finché non viene svuotata. Avviare comunque?
@@ -6093,6 +6111,7 @@ translations:
   Warn if a door is open: Avvisa se una porta è aperta
   Warning: Avviso
   Warnings & errors: 'Avvisi ed errori'
+  Watch: 'Osserva'
   Watch and control this screen from a browser: 'Visualizza e controlla questo schermo da un browser'
   Watch on Your Phone: 'Guarda sul telefono'
   Watch the camera during a print for failed prints: Controlla la telecamera durante la stampa per individuare stampe non riuscite
@@ -6628,6 +6647,8 @@ translations:
   '{} needs the HelixPrint plugin. Printing original file.': '{} richiede il plugin HelixPrint. Verrà stampato il file originale.'
   '{} new': '{} nuovi'
   '{} new hardware available': '{} nuovo hardware disponibile'
+  '{} new item found': '{} nuovo elemento trovato'
+  '{} new items found': '{} nuovi elementi trovati'
   '{} new plugins available. Enable them in Settings > Plugins.': '{} nuovi plugin disponibili. Abilitali in Impostazioni > Plugin.'
   '{} nozzle': "Ugello {}"
   '{} nozzle sensor fault': '{} guasto del sensore dell''ugello'

@@ -198,8 +198,7 @@ class PrinterSession {
 
     HardwareSetupPrompter m_prompter;
     /// This printer session's discoveries: a reconnect with the same hardware shape skips
-    /// the user-facing side effects (hardware validation toasts, targeted reconfig wizard,
-    /// telemetry snapshots).
+    /// the user-facing side effects (hardware prompts, telemetry snapshots).
     helix::HardwareChangeTracker m_hw_changes;
 };
 

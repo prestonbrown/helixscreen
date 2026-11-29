@@ -3,7 +3,6 @@
 
 #include "../test_helpers/config_test_access.h"
 #include "config.h"
-#include "hardware_role_registry.h"
 #include "printer_discovery.h"
 
 #include <algorithm>
@@ -100,7 +99,7 @@ class PresetConfigFixture {
                 {"fans", {{"hotend", "heater_fan heat_fan"}, {"part", "fan_generic fanM106"}}},
                 {"heaters", {{"bed", "heater_bed"}, {"hotend", "extruder"}}},
                 {"temp_sensors", {{"bed", "heater_bed"}, {"hotend", "extruder"}}},
-                {"hardware", {{"expected", {"heater_bed", "extruder"}}}}}}}}};
+                {"hardware", {{"inventory", {{"heater_bed", "seen"}, {"extruder", "seen"}}}}}}}}}};
     }
 
     void TearDown() {
@@ -177,10 +176,6 @@ TEST_CASE_METHOD(PresetConfigFixture,
                      {"heaters", {{"bed", "heater_bed"}, {"hotend", "extruder"}}},
                      {"temp_sensors", {{"bed", "heater_bed"}, {"hotend", "extruder"}}},
                      {"leds", {{"strip", "neopixel led_strip"}}},
-                     {"hardware",
-                      {{"expected",
-                        {"heater_bed", "extruder", "neopixel led_strip", "fan_generic chamber_fan",
-                         "fan_generic exhaust_fan"}}}},
                      {"filament_sensors", {{"runout", "filament_switch_sensor runout"}}},
                      {"default_macros", {"START_PRINT", "END_PRINT"}}}}};
     write_preset("ad5m_pro", preset);
@@ -191,7 +186,6 @@ TEST_CASE_METHOD(PresetConfigFixture,
     REQUIRE(pd["fans"].contains("chamber"));
     REQUIRE(pd["fans"].contains("exhaust"));
     REQUIRE(pd["leds"].contains("strip"));
-    REQUIRE(pd["hardware"]["expected"].size() == 5);
     REQUIRE(pd.contains("filament_sensors"));
     REQUIRE(pd.contains("default_macros"));
 
@@ -289,46 +283,6 @@ TEST_CASE_METHOD(PresetConfigFixture,
 
     CHECK(printer_data()["fans"]["exhaust"] == "");
     CHECK(printer_data()["fans"]["aux"] == "");
-
-    // The next boot's discovery must not route a Fans wizard again.
-    PrinterDiscovery hw;
-    hw.parse_objects(json::array({"heater_bed", "extruder", "heater_fan heat_fan",
-                                  "fan_generic fanM106", "fan_generic chamber_fan"}));
-    REQUIRE(unresolved_guided_steps(&config, hw).empty());
-
-    TearDown();
-}
-
-TEST_CASE_METHOD(PresetConfigFixture,
-                 "Config::apply_preset_file post-wizard unions hardware/expected without AMS "
-                 "keywords",
-                 "[config][preset]") {
-    SetUp();
-
-    printer_data()["wizard_completed"] = true;
-
-    json preset = {
-        {"printer",
-         {{"hardware",
-           {{"expected",
-             {"heater_bed", "extruder", "fan_generic chamber_fan", "led chamber_light",
-              "controller_fan driver_fan", "AFC", "mmu", "toolchanger", "ace", "indx", "cfs"}}}}}}};
-    write_preset("expected_preset", preset);
-
-    REQUIRE(config.apply_preset_file("expected_preset") == true);
-
-    auto& expected = printer_data()["hardware"]["expected"];
-    // Scaffold holds heater_bed + extruder; the union adds the rest, no duplicates.
-    REQUIRE(expected.size() == 5);
-    for (const auto& entry : expected) {
-        std::string name = entry.get<std::string>();
-        REQUIRE(name != "AFC");
-        REQUIRE(name != "mmu");
-        REQUIRE(name != "toolchanger");
-        REQUIRE(name != "ace");
-        REQUIRE(name != "indx");
-        REQUIRE(name != "cfs");
-    }
 
     TearDown();
 }
@@ -591,22 +545,16 @@ TEST_CASE_METHOD(PresetConfigFixture,
     // first-install bug, 2026-04).
     SetUp();
 
-    json preset = {
-        {"printer",
-         {{"fans",
-           {{"hotend", "heater_fan hotend_fan"},
-            {"part", "fan"},
-            {"chamber", "fan_generic chamber_fan"},
-            {"exhaust", "fan_generic external_fan"},
-            {"aux", "fan_generic internal_fan"}}},
-          {"heaters", {{"bed", "heater_bed"}, {"hotend", "extruder"}}},
-          {"temp_sensors", {{"bed", "heater_bed"}, {"hotend", "extruder"}}},
-          {"leds", {{"strip", "led chamber_light"}}},
-          {"hardware",
-           {{"expected",
-             {"heater_bed", "extruder", "fan", "heater_fan hotend_fan", "fan_generic internal_fan",
-              "fan_generic chamber_fan", "fan_generic external_fan", "led chamber_light",
-              "controller_fan driver_fan", "filament_switch_sensor e0_sensor"}}}}}}};
+    json preset = {{"printer",
+                    {{"fans",
+                      {{"hotend", "heater_fan hotend_fan"},
+                       {"part", "fan"},
+                       {"chamber", "fan_generic chamber_fan"},
+                       {"exhaust", "fan_generic external_fan"},
+                       {"aux", "fan_generic internal_fan"}}},
+                     {"heaters", {{"bed", "heater_bed"}, {"hotend", "extruder"}}},
+                     {"temp_sensors", {{"bed", "heater_bed"}, {"hotend", "extruder"}}},
+                     {"leds", {{"strip", "led chamber_light"}}}}}};
 
     write_seed_preset("ad5m_pro_forgex", preset);
     REQUIRE_FALSE(fs::exists(temp_dir + "/presets/ad5m_pro_forgex.json"));
@@ -618,7 +566,6 @@ TEST_CASE_METHOD(PresetConfigFixture,
     REQUIRE(pd["fans"]["aux"] == "fan_generic internal_fan");
     REQUIRE(pd["fans"]["chamber"] == "fan_generic chamber_fan");
     REQUIRE(pd["leds"]["strip"] == "led chamber_light");
-    REQUIRE(pd["hardware"]["expected"].size() == 10);
 
     TearDown();
 }
@@ -669,22 +616,17 @@ TEST_CASE_METHOD(PresetConfigFixture, "Config::apply_preset_file integrates with
     SetUp();
 
     // Simulate what auto_detect_and_save does: set preset then apply
-    write_preset(
-        "ad5m_pro",
-        {{"preset", "ad5m_pro"},
-         {"printer",
-          {{"fans",
-            {{"chamber", "fan_generic chamber_fan"},
-             {"exhaust", "fan_generic external_fan"},
-             {"hotend", "heater_fan heat_fan"},
-             {"part", "fan_generic fanM106"},
-             {"aux", "fan_generic internal_fan"}}},
-           {"heaters", {{"bed", "heater_bed"}, {"hotend", "extruder"}}},
-           {"temp_sensors", {{"bed", "heater_bed"}, {"hotend", "extruder"}}},
-           {"leds", {{"strip", "led chamber_light"}}},
-           {"hardware",
-            {{"expected",
-              {"heater_bed", "extruder", "fan_generic chamber_fan", "led chamber_light"}}}}}}});
+    write_preset("ad5m_pro", {{"preset", "ad5m_pro"},
+                              {"printer",
+                               {{"fans",
+                                 {{"chamber", "fan_generic chamber_fan"},
+                                  {"exhaust", "fan_generic external_fan"},
+                                  {"hotend", "heater_fan heat_fan"},
+                                  {"part", "fan_generic fanM106"},
+                                  {"aux", "fan_generic internal_fan"}}},
+                                {"heaters", {{"bed", "heater_bed"}, {"hotend", "extruder"}}},
+                                {"temp_sensors", {{"bed", "heater_bed"}, {"hotend", "extruder"}}},
+                                {"leds", {{"strip", "led chamber_light"}}}}}});
 
     // Simulate detection flow
     config.set_preset("ad5m_pro");
@@ -879,10 +821,6 @@ TEST_CASE_METHOD(PresetConfigFixture, "k1 preset claims no aux fan and no fixed 
     REQUIRE(pd["fans"]["exhaust"] == "output_pin fan2");
 
     // Nothing the preset expects may name an object it no longer maps.
-    for (const auto& expected : pd["hardware"]["expected"]) {
-        REQUIRE(expected.get<std::string>() != "output_pin fan1");
-        REQUIRE(expected.get<std::string>() != "temperature_sensor chamber_temp");
-    }
 
     TearDown();
 }
@@ -941,15 +879,6 @@ TEST_CASE_METHOD(PresetConfigFixture, "creator5 preset carries no chamber heater
     CHECK(pd["temp_sensors"].value("chamber", "") == "");
     CHECK(pd["fans"].value("chamber", "") == "");
     CHECK(pd["fans"].value("aux", "") == "");
-    // The chamber LED is shared hardware and stays; the heater and the fan
-    // suite are the Pro's.
-    for (const auto& expected : pd["hardware"]["expected"]) {
-        const std::string name = expected.get<std::string>();
-        INFO(name);
-        CHECK(name.find("chamber_heater") == std::string::npos);
-        CHECK(name.find("chamber_fan") == std::string::npos);
-        CHECK(name.find("chamber_loop_fan") == std::string::npos);
-    }
     CHECK(pd["default_macros"].value("cooldown", "").find("chamber_heater") == std::string::npos);
 
     TearDown();
@@ -1093,10 +1022,9 @@ TEST_CASE_METHOD(PresetConfigFixture,
 
     SECTION("a set-up printer keeps its capabilities") {
         printer_data()["wizard_completed"] = true;
-        // The expected-hardware union proves the post-wizard merge ran.
+        // Seeding a role key the printer never held proves the post-wizard merge ran.
         REQUIRE(config.apply_preset_file("ad5x") == true);
-        const json& expected = printer_data()["hardware"]["expected"];
-        REQUIRE(std::find(expected.begin(), expected.end(), "led chamber_light") != expected.end());
+        REQUIRE(printer_data()["fans"].value("aux", "") == "fan_generic chamber_fan");
         CHECK_FALSE(printer_data().contains("capability_overrides"));
     }
 

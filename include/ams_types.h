@@ -104,9 +104,9 @@ struct AmsTypeTraits {
     /// The type's name in the telemetry hardware profile (`ams.type`). A
     /// published schema the telemetry dashboard groups by: never rename one.
     const char* telemetry_slug;
-    /// The entry setup records in hardware/expected so the hardware validator
-    /// can warn when the system disappears. Persisted in users' settings:
-    /// never rename one. Empty for no entry.
+    /// The system's name in the hardware inventory (hardware/inventory), so the
+    /// hardware validator can warn when the system disappears. Persisted in
+    /// users' settings: never rename one. Empty for no entry.
     const char* expected_hardware;
     AmsBufferRows buffer_rows;
     /// The clog meter's name for this system's buffer fault counter; nullptr
@@ -175,9 +175,9 @@ inline const char* ams_type_telemetry_slug(AmsType type) {
 }
 
 /**
- * @brief The filament system a hardware/expected entry stands for
+ * @brief The filament system a hardware inventory entry stands for
  *
- * Expected-hardware entries naming a filament system are must-be-present: the
+ * Inventory entries naming a filament system are must-be-present: the
  * validator warns when that system is not detected, and a preset merge must
  * never add one.
  *

@@ -12,7 +12,7 @@
 
 using helix::AmsType;
 
-// hardware/expected entries are persisted in users' settings: an existing
+// Hardware inventory entries are persisted in users' settings: an existing
 // value must never change, and every one must map back to its own type.
 TEST_CASE("Expected-hardware names are stable and round-trip", "[ams][hardware][validator]") {
     using helix::ams_type_for_expected_hardware;

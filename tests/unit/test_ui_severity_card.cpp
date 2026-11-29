@@ -400,7 +400,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Hardware Health rows name their hardware and offer Save only for new hardware",
+                 "Hardware Health rows name their hardware and offer what their state allows",
                  "[reactive-severity][hardware]") {
     std::array<lv_obj_t*, kUiPanelCount> panels{};
     for (auto& p : panels) {
@@ -408,11 +408,21 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     }
     NavigationManager::instance().set_panels(panels.data());
 
+    using helix::inventory::Item;
+    using helix::inventory::Kind;
+    using helix::inventory::State;
     HardwareValidationResult result;
-    result.expected_missing.push_back(
-        HardwareIssue::warning("neopixel chamber_light", HardwareType::LED, "LED strip missing"));
-    result.newly_discovered.push_back(
-        HardwareIssue::info("fan_generic nevermore", HardwareType::FAN, "Fan available"));
+    auto missing_led =
+        HardwareIssue::warning("neopixel chamber_light", HardwareType::LED, "LED strip missing");
+    missing_led.kind = Kind::Led;
+    result.expected_missing.push_back(missing_led);
+    auto new_fan = HardwareIssue::info("fan_generic nevermore", HardwareType::FAN, "Fan available");
+    new_fan.kind = Kind::Fan;
+    result.newly_discovered.push_back(new_fan);
+    result.items = {Item{"neopixel chamber_light", Kind::Led, State::Acknowledged, false},
+                    Item{"fan_generic nevermore", Kind::Fan, State::New, true},
+                    Item{"fan", Kind::Fan, State::InUse, true},
+                    Item{"extruder1", Kind::Extruder, State::Acknowledged, true}};
     auto& validation = get_printer_state().hardware_validation_state();
     validation.set_hardware_validation_result(result);
 
@@ -439,16 +449,31 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         return lv_obj_is_hidden(obj);
     };
 
+    // Not found: re-point it, or ignore it.
     lv_obj_t* missing = only_row("warning_issues_list");
     CHECK(text_of(missing, "hardware_name") == "neopixel chamber_light");
     CHECK(text_of(missing, "issue_message") == "LED strip missing");
-    CHECK_FALSE(hidden(missing, "action_buttons"));
-    CHECK(hidden(missing, "save_btn"));
+    CHECK_FALSE(hidden(missing, "primary_btn"));
+    CHECK_FALSE(hidden(missing, "secondary_btn"));
 
+    // New: its setup step, or ignore it.
     lv_obj_t* discovered = only_row("info_issues_list");
     CHECK(text_of(discovered, "hardware_name") == "fan_generic nevermore");
-    CHECK_FALSE(hidden(discovered, "action_buttons"));
-    CHECK_FALSE(hidden(discovered, "save_btn"));
+    CHECK_FALSE(hidden(discovered, "primary_btn"));
+    CHECK_FALSE(hidden(discovered, "secondary_btn"));
+
+    // Everything else, by state: in use offers nothing, an accepted extruder can be
+    // marked Not a tool.
+    lv_obj_t* all = lv_obj_find_by_name(lv_screen_active(), "inventory_list");
+    REQUIRE(all != nullptr);
+    REQUIRE(lv_obj_get_child_count(all) == 2);
+    lv_obj_t* in_use = lv_obj_get_child(all, 0);
+    CHECK(text_of(in_use, "hardware_name") == "fan");
+    CHECK(hidden(in_use, "primary_btn"));
+    CHECK(hidden(in_use, "secondary_btn"));
+    lv_obj_t* extruder = lv_obj_get_child(all, 1);
+    CHECK(text_of(extruder, "hardware_name") == "extruder1");
+    CHECK_FALSE(hidden(extruder, "primary_btn"));
 
     validation.set_hardware_validation_result({});
     StaticPanelRegistry::instance().destroy_all();

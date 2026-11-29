@@ -16,7 +16,6 @@
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
 
-#include <algorithm>
 #include <cstdio>
 
 namespace helix {
@@ -34,7 +33,6 @@ void PrinterHardwareValidationState::init_subjects(bool register_xml) {
     INIT_SUBJECT_INT(hardware_critical_count, 0, subjects_, register_xml);
     INIT_SUBJECT_INT(hardware_warning_count, 0, subjects_, register_xml);
     INIT_SUBJECT_INT(hardware_info_count, 0, subjects_, register_xml);
-    INIT_SUBJECT_INT(hardware_session_count, 0, subjects_, register_xml);
     INIT_SUBJECT_STRING(hardware_status_title, lv_tr("Healthy"), subjects_, register_xml);
     INIT_SUBJECT_STRING(hardware_status_detail, "", subjects_, register_xml);
     INIT_SUBJECT_STRING(hardware_issues_label, lv_tr("No Hardware Issues"), subjects_,
@@ -64,8 +62,6 @@ void PrinterHardwareValidationState::set_hardware_validation_result(
     lv_subject_set_int(&hardware_critical_count_, static_cast<int>(result.critical_missing.size()));
     lv_subject_set_int(&hardware_warning_count_, static_cast<int>(result.expected_missing.size()));
     lv_subject_set_int(&hardware_info_count_, static_cast<int>(result.newly_discovered.size()));
-    lv_subject_set_int(&hardware_session_count_,
-                       static_cast<int>(result.changed_from_last_session.size()));
 
     if (!result.has_issues()) {
         snprintf(hardware_status_title_buf_, sizeof(hardware_status_title_buf_), "%s",
@@ -93,11 +89,6 @@ void PrinterHardwareValidationState::set_hardware_validation_result(
             if (!detail.empty())
                 detail += ", ";
             detail += fmt::format(lv_tr("{} new"), result.newly_discovered.size());
-        }
-        if (!result.changed_from_last_session.empty()) {
-            if (!detail.empty())
-                detail += ", ";
-            detail += fmt::format(lv_tr("{} changed"), result.changed_from_last_session.size());
         }
         snprintf(hardware_status_detail_buf_, sizeof(hardware_status_detail_buf_), "%s",
                  detail.c_str());
@@ -128,25 +119,6 @@ void PrinterHardwareValidationState::refresh_texts() {
     if (subjects_initialized_ && has_result_) {
         set_hardware_validation_result(hardware_validation_result_);
     }
-}
-
-void PrinterHardwareValidationState::remove_hardware_issue(const std::string& hardware_name) {
-    auto remove_by_name = [&hardware_name](std::vector<HardwareIssue>& issues) {
-        issues.erase(std::remove_if(issues.begin(), issues.end(),
-                                    [&hardware_name](const HardwareIssue& issue) {
-                                        return issue.hardware_name == hardware_name;
-                                    }),
-                     issues.end());
-    };
-
-    remove_by_name(hardware_validation_result_.critical_missing);
-    remove_by_name(hardware_validation_result_.expected_missing);
-    remove_by_name(hardware_validation_result_.newly_discovered);
-    remove_by_name(hardware_validation_result_.changed_from_last_session);
-
-    set_hardware_validation_result(hardware_validation_result_);
-
-    spdlog::debug("[PrinterHardwareValidationState] Removed hardware issue: {}", hardware_name);
 }
 
 } // namespace helix

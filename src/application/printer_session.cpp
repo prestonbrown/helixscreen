@@ -440,10 +440,7 @@ void PrinterSession::setup_discovery_callbacks() {
 #endif
 
     helix::wire_discovery(*api, *client,
-                          {m_hw_changes, [app] { return !app->m_host.shutdown_complete; },
-                           // A new discovery cycle re-arms the once-per-connection targeted
-                           // hardware-reconfig wizard guard, so a reconnect can re-offer it.
-                           [app] { app->m_prompter.begin_discovery_cycle(); },
+                          {m_hw_changes, [app] { return !app->m_host.shutdown_complete; }, nullptr,
                            [app](helix::DiscoveryContext& ctx) {
 #if HELIX_HAS_PLUGINS
                                // Every connect and reconnect re-syncs the plugin folder: it may

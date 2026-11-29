@@ -285,6 +285,7 @@
   <translation tag="AFC&apos;s remember_spool is retaining spool info in firmware; that takes precedence over this toggle" ja="AFC の remember_spool がファームウェア側でスプール情報を保持しているため、このトグル設定より優先されます"/>
   <translation tag="AI detection" ja="AI 検出"/>
   <translation tag="ALL DEVICES" ja="すべてのデバイス"/>
+  <translation tag="ALL HARDWARE" ja="すべてのハードウェア"/>
   <translation tag="AMS" ja="AMS"/>
   <translation tag="AMS Active: " ja="AMS 有効: "/>
   <translation tag="AMS is busy" ja="AMS はビジー状態です"/>
@@ -317,6 +318,7 @@
   <translation tag="Accelerometers" ja="加速度センサー"/>
   <translation tag="Accents" ja="アクセント"/>
   <translation tag="Accept" ja="承認"/>
+  <translation tag="Accepted" ja="承認済み"/>
   <translation tag="Accepted Z Position: 0.000" ja="確定Z位置: 0.000"/>
   <translation tag="Accepted Z Position: {:.3f}" ja="確定したZ位置: {:.3f}"/>
   <translation tag="Accepted at Z {:.3f} mm" ja="Z {:.3f} mm で確定"/>
@@ -441,6 +443,7 @@
   <translation tag="Animations" ja="アニメーション"/>
   <translation tag="Anonymous data to help improve HelixScreen" ja="HelixScreen改善のための匿名データ"/>
   <translation tag="Anonymous usage statistics" ja="匿名の使用統計"/>
+  <translation tag="Another extruder found. Is it a tool?" ja="別のエクストルーダーが見つかりました。ツールですか？"/>
   <translation tag="Another filament is already in the toolhead, so the Box will not feed {}." ja="ツールヘッドに別のフィラメントがあるため、ボックスは {} を送りません。"/>
   <translation tag="Another filament operation is heating the nozzle." ja="別のフィラメント操作がノズルを加熱しています。"/>
   <translation tag="Another print is in progress." ja="別の印刷が進行中です。"/>
@@ -1984,6 +1987,7 @@
   <translation tag="Filament stuck in the extruder" ja="フィラメントがエクストルーダーに詰まっています"/>
   <translation tag="Filament stuck inside the CFS hub" ja="CFS ハブ内でフィラメントが詰まっています"/>
   <translation tag="Filament stuck on the nozzle" ja="ノズルにフィラメントが付着しています"/>
+  <translation tag="Filament system found" ja="フィラメントシステムが見つかりました"/>
   <translation tag="Filament tracking &amp; label printing" ja="フィラメント追跡とラベル印刷"/>
   <translation tag="Filament tracking and inventory" ja="フィラメント追跡と在庫管理"/>
   <translation tag="FilamentSensor" ja="フィラメントセンサー"/>
@@ -2155,6 +2159,7 @@
   <translation tag="Hardware Keyboard" ja="ハードウェアキーボード"/>
   <translation tag="Hardware Name" ja="ハードウェア名"/>
   <translation tag="Hardware Profile" ja="ハードウェアプロファイル"/>
+  <translation tag="Hardware ignored" ja="ハードウェアを無視しました"/>
   <translation tag="Hardware is validated on startup and reconnection" ja="ハードウェアは起動時と再接続時に検証されます"/>
   <translation tag="Hardware marked as optional" ja="ハードウェアをオプションに設定しました"/>
   <translation tag="Hardware saved to config" ja="ハードウェアを設定に保存しました"/>
@@ -2389,11 +2394,13 @@
   <translation tag="If the extruder has no tension lever, see your printer&apos;s manual." ja="エクストルーダーにテンションレバーがない場合は、プリンターのマニュアルを参照してください。"/>
   <translation tag="Ignore" ja="無視"/>
   <translation tag="Ignore the click that fires when you lift after scrolling" ja="スクロール後に指を離したときに発生するクリックを無視"/>
+  <translation tag="Ignored: never warns" ja="無視：警告しません"/>
   <translation tag="Import failed: {}" ja="インポートに失敗しました: {}"/>
   <translation tag="Imported {}" ja="{} をインポートしました"/>
   <translation tag="Importing {}..." ja="{} をインポート中..."/>
   <translation tag="In Progress" ja="進行中"/>
   <translation tag="In config · {}" ja="設定済み · {}"/>
+  <translation tag="In use" ja="使用中"/>
   <translation tag="In use now. A restart forgets it unless you save it." ja="現在使用中です。保存しないと再起動で失われます。"/>
   <translation tag="Inactive" ja="非アクティブ"/>
   <translation tag="Inch units not supported" ja="インチ単位は非対応です"/>
@@ -2485,6 +2492,7 @@
   <translation tag="Invert" ja="反転"/>
   <translation tag="Is new filament coming out of the nozzle?" ja="ノズルから新しいフィラメントが出ていますか？"/>
   <translation tag="Is the bed clear?" ja="ベッドは空いていますか？"/>
+  <translation tag="Is {} a tool? Marked Not a tool, tool changes and per-tool filament won&apos;t include it. Its heater still shows." ja="{} はツールですか？ツールではないと設定すると、ツール交換とツールごとのフィラメントに含まれません。ヒーターは引き続き表示されます。"/>
   <translation tag="Issue description" ja="問題の説明"/>
   <translation tag="It applies after the next Klipper restart." ja="次回の Klipper 再起動後に適用されます。"/>
   <translation tag="It can be un-archived in Spoolman&apos;s web UI." ja="Spoolman の Web 画面でアーカイブを解除できます。"/>
@@ -2498,6 +2506,7 @@
   <translation tag="It saves the result and restarts Klipper when it finishes." ja="完了すると結果を保存し、Klipperを再起動します。"/>
   <translation tag="It starts with your {} macro." ja="{}マクロで開始します。"/>
   <translation tag="It&apos;s a new spool" ja="新しいスプールです"/>
+  <translation tag="It&apos;s a tool" ja="ツールです"/>
   <translation tag="Its filament is a different color." ja="そのフィラメントは色が異なります。"/>
   <translation tag="Its filament record cannot be copied" ja="フィラメント情報をコピーできません"/>
   <translation tag="Its home tile" ja="ホームのタイル"/>
@@ -3041,10 +3050,12 @@
   <translation tag="My Custom Theme" ja="マイカスタムテーマ"/>
   <translation tag="My Panel" ja="マイパネル"/>
   <translation tag="My Printer" ja="マイプリンター"/>
+  <translation tag="NEW" ja="新規"/>
   <translation tag="NEW HIGH SCORE!&#10;{}&#10;Tap to play again" ja="ハイスコア更新！&#10;{}&#10;タップでもう一度"/>
   <translation tag="NEWLY DISCOVERED" ja="新規検出"/>
   <translation tag="NOT AVAILABLE HERE" ja="この環境では利用不可"/>
   <translation tag="NOT DONE" ja="未実行"/>
+  <translation tag="NOT FOUND" ja="見つかりません"/>
   <translation tag="Name" ja="名前"/>
   <translation tag="Name (optional)" ja="名前（オプション）"/>
   <translation tag="Name, image and model" ja="名前、画像、モデル"/>
@@ -3077,6 +3088,7 @@
   <translation tag="Never run · optional" ja="未実行 · 任意"/>
   <translation tag="Never run · required" ja="未実行 · 必須"/>
   <translation tag="Never sleeps" ja="スリープしない"/>
+  <translation tag="New" ja="新規"/>
   <translation tag="New Spool" ja="新規スプール"/>
   <translation tag="New Spool: Step 1 of 3" ja="新しいスプール: ステップ 1 / 3"/>
   <translation tag="New Spool: Step {} of {}" ja="新規スプール: ステップ {} / {}"/>
@@ -3247,6 +3259,8 @@
   <translation tag="Not Listed? Add New Spool" ja="見つからない場合は新しいスプールを追加"/>
   <translation tag="Not Now" ja="今はしない"/>
   <translation tag="Not Supported" ja="サポートされていません"/>
+  <translation tag="Not a tool" ja="ツールではない"/>
+  <translation tag="Not a tool: tool changes and per-tool filament won&apos;t include this extruder" ja="ツールではない：ツール交換とツールごとのフィラメントにこのエクストルーダーは含まれません"/>
   <translation tag="Not added" ja="未追加"/>
   <translation tag="Not available here. Update from a terminal." ja="ここでは利用できません。ターミナルから更新してください。"/>
   <translation tag="Not available now" ja="現在は利用できません"/>
@@ -4100,6 +4114,7 @@
   <translation tag="Restart failed: not connected" ja="再起動に失敗: 未接続"/>
   <translation tag="Restart failed: {}" ja="再起動に失敗しました: {}"/>
   <translation tag="Restart from the beginning to recover" ja="復旧するには最初からやり直してください"/>
+  <translation tag="Restart now" ja="今すぐ再起動"/>
   <translation tag="Restart pending" ja="再起動保留中"/>
   <translation tag="Restart print" ja="印刷を再開始"/>
   <translation tag="Restart the display application" ja="ディスプレイアプリケーションを再起動"/>
@@ -4111,6 +4126,7 @@
   <translation tag="Restart the printer or screen" ja="プリンターまたは画面を再起動します"/>
   <translation tag="Restart the printer, and check that storage has free space." ja="プリンターを再起動し、ストレージに空き容量があるか確認してください。"/>
   <translation tag="Restart the printer. If SSH still refuses, see the Snapmaker U1 install guide" ja="プリンターを再起動してください。それでもSSHが接続を拒否する場合は、Snapmaker U1のインストールガイドを参照してください"/>
+  <translation tag="Restart to apply" ja="再起動して適用"/>
   <translation tag="Restart, seat the toolhead again and check that the hotend is fully inserted." ja="再起動し、ツールヘッドを装着し直して、ホットエンドが奥まで挿入されているか確認してください。"/>
   <translation tag="Restarting HelixScreen..." ja="HelixScreenを再起動中..."/>
   <translation tag="Restarting Klipper to drop the results..." ja="結果を破棄するため Klipper を再起動中..."/>
@@ -4513,6 +4529,7 @@
   <translation tag="Show up/down buttons on long lists" ja="長いリストに上下ボタンを表示"/>
   <translation tag="Show whatever curves you last had visible on the full graph." ja="フルグラフで最後に表示していた曲線を表示します。"/>
   <translation tag="Showing the 50 newest files. See more in the printer&apos;s web UI." ja="最新の50ファイルを表示しています。それ以外はプリンターのWeb画面で確認してください。"/>
+  <translation tag="Shown with the other sensors" ja="他のセンサーとともに表示されます"/>
   <translation tag="Shows the new K next to the old one. You choose to save it" ja="新しいKを以前の値と並べて表示します。保存するかはあなたが選びます"/>
   <translation tag="Shuffle" ja="毎回変える"/>
   <translation tag="Shut down or restart the host" ja="ホストのシャットダウンまたは再起動"/>
@@ -5275,6 +5292,7 @@
   <translation tag="The timelapse plugin is installed. Making videos also needs ffmpeg, which is not installed on this printer." ja="タイムラプスプラグインはインストールされました。動画の作成にはffmpegも必要ですが、このプリンターにはインストールされていません。"/>
   <translation tag="The tool change under way finished, and the tool was not parked" ja="実行中のツール変更は完了し、ツールは格納されていません"/>
   <translation tag="The tool change under way finished, and {} was not put back on the carriage" ja="実行中のツール変更は完了し、{}はキャリッジに戻されていません"/>
+  <translation tag="The tool list is read when HelixScreen connects. Restart now to apply the change." ja="ツールの一覧は HelixScreen の接続時に読み込まれます。今すぐ再起動して変更を適用してください。"/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?" ja="ツールヘッドにフィラメントがありますが、装填済みと報告しているAMSスロットはありません。印刷前に手動で引き抜いてください。それでも印刷を開始しますか？"/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?" ja="ツールヘッドにフィラメントがありますが、装填済みと報告しているAMSスロットはありません。取り除くまで、プリンターがスロットの装填を拒否する場合があります。それでも印刷を開始しますか？"/>
   <translation tag="The toolhead is already loaded" ja="ツールヘッドにはすでに装填されています"/>
@@ -5868,6 +5886,7 @@
   <translation tag="Warn if a door is open" ja="ドアが開いていたら警告"/>
   <translation tag="Warning" ja="警告"/>
   <translation tag="Warnings &amp; errors" ja="警告とエラー"/>
+  <translation tag="Watch" ja="監視"/>
   <translation tag="Watch and control this screen from a browser" ja="ブラウザからこの画面を表示・操作"/>
   <translation tag="Watch on Your Phone" ja="スマートフォンで見る"/>
   <translation tag="Watch the camera during a print for failed prints" ja="印刷中にカメラで印刷失敗を監視します"/>
@@ -6397,6 +6416,8 @@
   <translation tag="{} needs the HelixPrint plugin. Printing original file." ja="{} には HelixPrint プラグインが必要です。元のファイルを印刷します。"/>
   <translation tag="{} new" ja="新規 {} 件"/>
   <translation tag="{} new hardware available" ja="{} 個の新しいハードウェアが利用可能です"/>
+  <translation tag="{} new item found" ja="新しい項目が {} 件見つかりました"/>
+  <translation tag="{} new items found" ja="新しい項目が {} 件見つかりました"/>
   <translation tag="{} new plugins available. Enable them in Settings &gt; Plugins." ja="{} 個の新しいプラグインが利用可能です。設定 &gt; プラグインで有効化してください。"/>
   <translation tag="{} nozzle" ja="{} ノズル"/>
   <translation tag="{} nozzle sensor fault" ja="{} のノズルセンサー異常"/>

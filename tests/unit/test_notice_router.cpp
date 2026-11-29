@@ -165,10 +165,11 @@ TEST_CASE_METHOD(LVGLTestFixture, "Hardware validation publishes its notice with
     SECTION("new hardware is information") {
         result.newly_discovered.push_back(
             HardwareIssue::info("neopixel chamber", HardwareType::LED, "New LED found"));
+        result.fresh_new_count = 1;
         validator.notify_user(result);
         REQUIRE(notices.all().size() == 1);
         CHECK(notices.all()[0].severity == NoticeSeverity::INFO);
-        CHECK(notices.all()[0].message == "LED strip available for lighting control");
+        CHECK(notices.all()[0].message == "1 new item found");
     }
 
     // A section that failed above leaves nothing captured: say so, not crash.
