@@ -711,4 +711,63 @@ TEST_CASE("wpa_ssid_text escapes an SSID the way wpa_supplicant prints it", "[ne
           "3");
 }
 
+TEST_CASE("wpa shows a scanned name's real bytes and joins with them", "[network][wpa][2218]") {
+    WpaFakeFixture fx;
+    const std::string cfg_dir = fx.dir + "/cfg";
+    std::filesystem::create_directories(cfg_dir);
+    helix_test::EnvVarGuard config_dir("HELIX_CONFIG_DIR");
+    config_dir.set(cfg_dir);
+    // As wpa_supplicant prints them: UTF-8 bytes as \xNN, a quote and a
+    // backslash escaped.
+    fx.fake->set_reply("SCAN_RESULTS",
+                       scan_results({"aa:bb:cc:dd:ee:01\t2412\t-50\t[ESS]\tCaf\\xc3\\xa9",
+                                     "aa:bb:cc:dd:ee:02\t2437\t-60\t[ESS]\ta\\\"b\\\\c",
+                                     "aa:bb:cc:dd:ee:03\t2462\t-70\t[ESS]\tPlain"}));
+    WifiBackendWpaSupplicant backend(kWatchdogMs);
+    REQUIRE(backend.start().success());
+
+    std::vector<WiFiNetwork> networks;
+    REQUIRE(backend.get_scan_results(networks).success());
+    std::vector<std::string> names;
+    for (const auto& n : networks)
+        names.push_back(n.ssid);
+    std::sort(names.begin(), names.end());
+    REQUIRE(names == std::vector<std::string>{"Caf\xc3\xa9", "Plain", "a\"b\\c"});
+
+    auto joined_with = [&](const std::string& ssid) {
+        const size_t before = fx.fake->commands().size();
+        REQUIRE(backend.connect_network(ssid, "", false).success());
+        const auto all = fx.fake->commands();
+        std::vector<std::string> cmds(all.begin() + static_cast<long>(before), all.end());
+        for (const auto& c : cmds)
+            if (c.rfind("SET_NETWORK 0 ssid ", 0) == 0)
+                return c;
+        return std::string();
+    };
+    CHECK(joined_with("Caf\xc3\xa9") == "SET_NETWORK 0 ssid 436166c3a9");
+    CHECK(joined_with("a\"b\\c") == "SET_NETWORK 0 ssid 6122625c63");
+    CHECK(joined_with("Plain") == "SET_NETWORK 0 ssid \"Plain\"");
+
+    std::error_code ec;
+    std::filesystem::remove_all(cfg_dir, ec);
+}
+
+TEST_CASE("wpa_ssid_from_text undoes wpa_supplicant's escapes", "[network][wpa][2218]") {
+    using helix::wifi::detail::wpa_ssid_from_text;
+    CHECK(wpa_ssid_from_text("Home") == "Home");
+    CHECK(wpa_ssid_from_text("Caf\\xc3\\xa9") == "Caf\xc3\xa9");
+    CHECK(wpa_ssid_from_text("a\\\"b\\\\c\\td\\e\\n\\r") == "a\"b\\c\td\x1b\n\r");
+    CHECK(wpa_ssid_from_text("tail\\") == "tail\\");     // nothing to escape
+    CHECK(wpa_ssid_from_text("bad\\xZZ") == "bad\\xZZ"); // not a hex byte
+    const std::string odd("q\"\\\x01\xff", 5);
+    CHECK(wpa_ssid_from_text(helix::wifi::detail::wpa_ssid_text(odd)) == odd);
+}
+
+TEST_CASE("wpa config check finds a name saved in hex", "[network][wpa][2218]") {
+    using helix::wifi::detail::wpa_config_has_network;
+    CHECK(wpa_config_has_network("network={\n\tssid=436166c3a9\n}\n", "Caf\xc3\xa9"));
+    CHECK_FALSE(wpa_config_has_network("network={\n\tssid=436166c3a9aa\n}\n", "Caf\xc3\xa9"));
+    CHECK(wpa_config_has_network("network={\n\tssid=\"Home\"\n}\n", "Home"));
+}
+
 #endif // !__APPLE__

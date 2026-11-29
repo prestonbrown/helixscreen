@@ -31,6 +31,20 @@ std::string find_network_id(const std::string& list_networks_reply, const std::s
 /// byte (a UTF-8 name's) as `\xNN`.
 std::string wpa_ssid_text(const std::string& ssid);
 
+/// The SSID bytes behind wpa_ssid_text()'s form, as SCAN_RESULTS and STATUS
+/// print them: `\xNN`, `\\`, `\"`, `\e`, `\n`, `\r` and `\t` decoded. A backslash
+/// starting no known escape is kept as is.
+std::string wpa_ssid_from_text(const std::string& text);
+
+/// An SSID as a SET_NETWORK value: quoted when every byte is printable ASCII
+/// other than `"` and `\`, otherwise hex, so any SSID's bytes reach the
+/// supplicant unchanged.
+std::string wpa_ssid_value(const std::string& ssid);
+
+/// @p ssid when it can be joined (1 to 32 bytes, any bytes: wpa_ssid_value
+/// carries them), "" otherwise (logged).
+std::string validate_ssid(const std::string& ssid);
+
 /// Character/length rules for a value that will be spliced into a
 /// wpa_supplicant SET_NETWORK command (SSID or PSK): no double quote,
 /// backslash, control character, and non-empty within 255 bytes. Pure

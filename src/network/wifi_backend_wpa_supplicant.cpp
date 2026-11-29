@@ -61,6 +61,88 @@ std::string wpa_ssid_text(const std::string& ssid) {
     return out;
 }
 
+namespace {
+std::string hex_bytes(const std::string& bytes) {
+    static constexpr char kHex[] = "0123456789abcdef";
+    std::string hex;
+    for (const unsigned char c : bytes) {
+        hex += kHex[c >> 4];
+        hex += kHex[c & 0xf];
+    }
+    return hex;
+}
+
+int hex_digit(char c) {
+    if (c >= '0' && c <= '9')
+        return c - '0';
+    if (c >= 'a' && c <= 'f')
+        return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F')
+        return c - 'A' + 10;
+    return -1;
+}
+} // namespace
+
+std::string wpa_ssid_from_text(const std::string& text) {
+    std::string out;
+    for (size_t i = 0; i < text.size(); ++i) {
+        if (text[i] != '\\' || i + 1 >= text.size()) {
+            out += text[i];
+            continue;
+        }
+        const char e = text[i + 1];
+        switch (e) {
+        case '\\':
+        case '"':
+            out += e;
+            ++i;
+            continue;
+        case 'n':
+            out += '\n';
+            ++i;
+            continue;
+        case 'r':
+            out += '\r';
+            ++i;
+            continue;
+        case 't':
+            out += '\t';
+            ++i;
+            continue;
+        case 'e':
+            out += '\033';
+            ++i;
+            continue;
+        case 'x':
+            if (i + 3 < text.size() && hex_digit(text[i + 2]) >= 0 && hex_digit(text[i + 3]) >= 0) {
+                out += static_cast<char>(hex_digit(text[i + 2]) * 16 + hex_digit(text[i + 3]));
+                i += 3;
+                continue;
+            }
+            break;
+        default:
+            break;
+        }
+        out += text[i];
+    }
+    return out;
+}
+
+std::string wpa_ssid_value(const std::string& ssid) {
+    const bool plain = std::all_of(ssid.begin(), ssid.end(), [](unsigned char c) {
+        return c >= 32 && c <= 126 && c != '"' && c != '\\';
+    });
+    return plain ? "\"" + ssid + "\"" : hex_bytes(ssid);
+}
+
+std::string validate_ssid(const std::string& ssid) {
+    if (ssid.empty() || ssid.size() > 32) {
+        LOG_ERROR_INTERNAL("Invalid SSID length: {}", ssid.size());
+        return "";
+    }
+    return ssid;
+}
+
 std::string find_network_id(const std::string& list_networks_reply, const std::string& ssid) {
     if (list_networks_reply.empty() || ssid.empty())
         return {};
@@ -230,14 +312,8 @@ std::string read_ctrl_interface_from_conf(const std::string& conf_path) {
     return {};
 }
 
-bool wpa_config_has_network(const std::string& config_contents, const std::string& ssid) {
-    if (ssid.empty())
-        return false;
-
-    // wpa_supplicant writes `\tssid="name"` inside each network block. Match the
-    // quoted form exactly so a partial name ("Home" vs "HomeGuest") can't pass.
-    const std::string needle = "ssid=\"" + ssid + "\"";
-
+namespace {
+bool config_has_token(const std::string& config_contents, const std::string& needle) {
     size_t pos = 0;
     while ((pos = config_contents.find(needle, pos)) != std::string::npos) {
         const size_t after = pos + needle.size();
@@ -254,6 +330,21 @@ bool wpa_config_has_network(const std::string& config_contents, const std::strin
         if (ends_clean && starts_clean)
             return true;
         pos = after;
+    }
+    return false;
+}
+} // namespace
+
+bool wpa_config_has_network(const std::string& config_contents, const std::string& ssid) {
+    if (ssid.empty())
+        return false;
+
+    // wpa_supplicant writes `\tssid="name"` inside each network block, or the
+    // name's bytes in hex when one is not printable ASCII. Match the whole token
+    // so a partial name ("Home" vs "HomeGuest") can't pass.
+    for (const std::string& needle : {"ssid=\"" + ssid + "\"", "ssid=" + hex_bytes(ssid)}) {
+        if (config_has_token(config_contents, needle))
+            return true;
     }
     return false;
 }
@@ -1624,8 +1715,7 @@ void WifiBackendWpaSupplicant::reconcile_saved_networks() {
         // characters before anything was written to the store, but the store
         // is a plain file on disk and this loop is about to splice both
         // fields into wpa_supplicant's quoted command protocol.
-        const std::string clean_ssid =
-            helix::wifi::detail::validate_wpa_string(net.ssid, "stored SSID");
+        const std::string clean_ssid = helix::wifi::detail::validate_ssid(net.ssid);
         if (clean_ssid.empty()) {
             spdlog::warn("[WifiBackend] Reconcile: skipping a stored network with an invalid SSID");
             ++skipped;
@@ -1666,8 +1756,8 @@ void WifiBackendWpaSupplicant::reconcile_saved_networks() {
             continue;
         }
 
-        bool ok =
-            send_command("SET_NETWORK " + network_id + " ssid \"" + clean_ssid + "\"") == "OK\n";
+        bool ok = send_command("SET_NETWORK " + network_id + " ssid " +
+                               helix::wifi::detail::wpa_ssid_value(clean_ssid)) == "OK\n";
         if (ok) {
             ok = clean_psk.empty()
                      ? send_command("SET_NETWORK " + network_id + " key_mgmt NONE") == "OK\n"
@@ -1712,10 +1802,9 @@ WiFiError WifiBackendWpaSupplicant::connect_network(const std::string& ssid,
     }
 
     // SECURITY: Validate inputs to prevent command injection
-    std::string clean_ssid = helix::wifi::detail::validate_wpa_string(ssid, "SSID");
+    std::string clean_ssid = helix::wifi::detail::validate_ssid(ssid);
     if (clean_ssid.empty()) {
-        return WiFiError(WiFiResult::INVALID_PARAMETERS,
-                         "SSID contains invalid characters (quotes, control chars, etc.)",
+        return WiFiError(WiFiResult::INVALID_PARAMETERS, "SSID is empty or longer than 32 bytes",
                          "Invalid network name", "Check that the network name is correct");
     }
 
@@ -1767,7 +1856,8 @@ WiFiError WifiBackendWpaSupplicant::connect_network(const std::string& ssid,
         spdlog::debug("[WifiBackend] Added network with ID: {}", network_id);
     }
 
-    std::string set_ssid_cmd = "SET_NETWORK " + network_id + " ssid \"" + clean_ssid + "\"";
+    std::string set_ssid_cmd =
+        "SET_NETWORK " + network_id + " ssid " + helix::wifi::detail::wpa_ssid_value(clean_ssid);
     std::string ssid_result = send_command(set_ssid_cmd);
     if (ssid_result != "OK\n") {
         LOG_ERROR_INTERNAL("Failed to set SSID: {}", ssid_result);
@@ -1973,10 +2063,9 @@ WiFiError WifiBackendWpaSupplicant::forget_network(const std::string& ssid) {
                          "WiFi system not ready");
     }
 
-    std::string clean_ssid = helix::wifi::detail::validate_wpa_string(ssid, "SSID");
+    std::string clean_ssid = helix::wifi::detail::validate_ssid(ssid);
     if (clean_ssid.empty()) {
-        return WiFiError(WiFiResult::INVALID_PARAMETERS,
-                         "SSID contains invalid characters (quotes, control chars, etc.)",
+        return WiFiError(WiFiResult::INVALID_PARAMETERS, "SSID is empty or longer than 32 bytes",
                          "Invalid network name", "Check that the network name is correct");
     }
 
@@ -2177,7 +2266,7 @@ WifiBackend::ConnectionStatus WifiBackendWpaSupplicant::get_status() {
             state_known = true;
             status.connected = (value == "COMPLETED");
         } else if (key == "ssid") {
-            status.ssid = value;
+            status.ssid = helix::wifi::detail::wpa_ssid_from_text(value);
         } else if (key == "bssid") {
             status.bssid = value;
         } else if (key == "address") {
@@ -2380,13 +2469,15 @@ std::vector<WiFiNetwork> WifiBackendWpaSupplicant::parse_scan_results(const std:
         std::string signal_str = fields[2];
         std::string flags = fields[3];
         // SSID may be missing entirely for hidden networks
-        std::string ssid = (fields.size() >= 5) ? fields[4] : "";
+        const std::string ssid_text = (fields.size() >= 5) ? fields[4] : "";
 
         // Skip hidden networks (empty, missing or zero-byte SSID)
-        if (helix::wifi::detail::is_hidden_scan_ssid(ssid)) {
+        if (helix::wifi::detail::is_hidden_scan_ssid(ssid_text)) {
             spdlog::trace("[WifiBackend] Skipping hidden network: {}", helix::redact::mac(bssid));
             continue;
         }
+        // The real name: shown as it is, and joined with these bytes.
+        std::string ssid = helix::wifi::detail::wpa_ssid_from_text(ssid_text);
 
         // Parse signal strength (dBm)
         int signal_dbm = 0;
