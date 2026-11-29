@@ -136,6 +136,9 @@ safety             navigate settings; click row_safety
 connection         navigate settings; click row_connection
 network            navigate settings; click row_connection; click row_network
 printers           navigate settings; click row_connection; click row_printers
+toolhead           navigate settings; click row_printing; click row_toolhead
+print-cost         navigate settings; click row_printing; click row_print_cost
+firmware-update    navigate settings; click row_system; click row_firmware_update
 # Switches to a second printer and back, ending idle on Home: a switch tears down
 # and rebuilds every per-printer subject and panel, so this is the sanitizer
 # drive for that path (scripts/test-host-run.sh asan-app printer-switch). The
@@ -162,6 +165,8 @@ spoolman           navigate advanced; click row_spoolman
 history-dashboard  navigate advanced; click row_print_history
 macros             navigate advanced; click row_macros
 console            navigate advanced; click row_console
+host-access        navigate advanced; click row_host_terminal_enabled; wait_idle; scroll group_host_access
+host-terminal      navigate advanced; click row_host_terminal_enabled; wait_idle; click row_host_terminal; wait_idle; click btn_primary; wait_idle; click terminal_view; wait_idle
 
 # Sample-data / event-only screens (need programmatic setup — see demo command)
 lock-screen        demo lock-screen
