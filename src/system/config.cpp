@@ -1636,7 +1636,8 @@ void Config::clear_preset() {
         }
         // A wizard re-run blanks the preset's roles, so the next pick has to merge it
         // whole again rather than take the provisioned path.
-        if (printer != nullptr && printer->erase(helix::wizard::kPresetApplied) > 0) {
+        if (printer != data["printers"].end() && printer->is_object() &&
+            printer->erase(helix::wizard::kPresetApplied) > 0) {
             cleared = true;
         }
     }
