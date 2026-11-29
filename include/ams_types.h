@@ -471,6 +471,25 @@ inline bool ams_action_is_busy(AmsAction action) {
 }
 
 /**
+ * @brief What a cancel offered now would reach, for the surfaces that offer one.
+ *
+ * Running: an operation is under way (ams_action_is_busy()); the sidebar shows
+ * Cancel in place of its action buttons. Standing: an operation is left
+ * standing (ERROR, PAUSED, RESETTING, CHECKING), which cancel() still acts on;
+ * Device Operations' Abort stays offered for it as a way out. None: the
+ * system is IDLE, where cancel() sends nothing, or the backend's cancel cannot
+ * reach what runs (AmsBackend::can_cancel_operation()).
+ */
+enum class AmsCancelReach { None, Running, Standing };
+
+inline AmsCancelReach ams_cancel_reach(AmsAction action, bool backend_can_cancel) {
+    if (!backend_can_cancel || action == AmsAction::IDLE) {
+        return AmsCancelReach::None;
+    }
+    return ams_action_is_busy(action) ? AmsCancelReach::Running : AmsCancelReach::Standing;
+}
+
+/**
  * @brief The filament-system step vocabulary: heat, feed, purge, cut, tip, retract.
  *
  * The default answer to AmsBackend::action_tracks_step_operation(). Lives here

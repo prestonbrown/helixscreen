@@ -347,7 +347,11 @@ void AmsDeviceOperationsOverlay::update_abort_available() {
         return;
     }
     AmsBackend* backend = AmsState::instance().get_backend();
-    lv_subject_set_int(&can_abort_subject_, backend && backend->can_cancel_operation() ? 1 : 0);
+    const auto action =
+        static_cast<AmsAction>(lv_subject_get_int(AmsState::instance().get_ams_action_subject()));
+    const bool offered = ams_cancel_reach(action, backend && backend->can_cancel_operation()) !=
+                         AmsCancelReach::None;
+    lv_subject_set_int(&can_abort_subject_, offered ? 1 : 0);
 }
 
 void AmsDeviceOperationsOverlay::update_from_backend() {
