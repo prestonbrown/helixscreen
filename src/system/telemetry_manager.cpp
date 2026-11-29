@@ -68,17 +68,10 @@
 #include <unistd.h>
 #include <utility>
 
-// glibc ptmalloc introspection for heap-fragmentation telemetry (#758 class).
-// mallinfo2() (glibc 2.33+) returns size_t fields — preferred.
-// mallinfo() (older glibc) returns ints that wrap above 2 GB, which is fine on
-// the small-RAM devices we're actually chasing.
+// The memory snapshot's heap fields read mallinfo; which form exists is
+// HELIX_HAS_MALLINFO2 / HELIX_HAS_MALLINFO in memory_utils.h.
 #if defined(__GLIBC__)
 #include <malloc.h>
-#if defined(__GLIBC_PREREQ) && __GLIBC_PREREQ(2, 33)
-#define HELIX_HAS_MALLINFO2 1
-#else
-#define HELIX_HAS_MALLINFO 1
-#endif
 #endif
 
 using json = nlohmann::json;

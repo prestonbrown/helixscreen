@@ -101,7 +101,8 @@ struct MemoryWarningEvent {
  * @brief Background memory monitoring thread with threshold evaluation
  *
  * Singleton that periodically samples memory usage, evaluates pressure
- * thresholds, and fires callbacks when limits are breached.
+ * thresholds, and fires callbacks when limits are breached. Its 30 s deep
+ * sample also returns stranded free heap to the OS (trim_stranded_heap).
  * Only active on Linux (reads /proc/self/status).
  */
 class MemoryMonitor {
@@ -216,6 +217,7 @@ class MemoryMonitor {
 
     void monitor_loop();
     void check_main_loop_liveness();
+    void trim_stranded_heap();
     void evaluate_thresholds(const MemoryStats& stats);
     void fire_warning(MemoryPressureLevel level, const std::string& reason,
                       const MemoryStats& stats, const MemoryInfo& sys_info, int64_t growth_kb,
@@ -249,6 +251,10 @@ class MemoryMonitor {
     size_t rss_history_index_ = 0;
     size_t rss_history_count_ = 0;
     int deep_sample_counter_ = 0; ///< Counts 5s ticks; deep sample every 6th (30s)
+
+    // The periodic heap trim's memory of its last trim. Touched only by the
+    // monitor thread, on the deep sample.
+    HeapTrimState heap_trim_{};
 
     // Rate limiting per level: responder dispatch and reports are separate,
     // because responders re-run on a cadence while reports go out on change.

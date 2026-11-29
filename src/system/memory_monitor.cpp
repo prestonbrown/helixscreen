@@ -234,6 +234,28 @@ void MemoryMonitor::check_main_loop_liveness() {
     }
 }
 
+void MemoryMonitor::trim_stranded_heap() {
+    // glibc keeps freed heap in its arenas until asked. On a large host a few
+    // hundred MB of it is nowhere near the RSS bands, so no pressure responder
+    // ever returns it: this sample does, whatever the pressure level.
+    if (!heap_trim_supported())
+        return;
+    const auto now_ms =
+        static_cast<uint32_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                                  std::chrono::steady_clock::now().time_since_epoch())
+                                  .count());
+    const auto free_bytes = allocator_free_bytes();
+    if (!should_trim_heap_periodically(heap_trim_, free_bytes, now_ms))
+        return;
+    spdlog::debug("[MemoryMonitor] Free arena at {} kB: trimming the heap",
+                  free_bytes.value() / 1024);
+    // The trim walks every arena under its lock, which stalls any thread
+    // allocating meanwhile whatever thread runs it. It runs here because this
+    // thread has no deadline shorter than its sample interval; the UI thread
+    // never waits on the walk itself.
+    release_free_heap();
+}
+
 MemoryMonitor::PressureResponderId
 MemoryMonitor::add_pressure_responder(std::function<void(MemoryPressureLevel)> cb) {
     std::lock_guard<std::mutex> lock(callback_mutex_);
@@ -699,6 +721,10 @@ void MemoryMonitor::monitor_loop() {
             if (rss_history_count_ < kRssHistorySize) {
                 ++rss_history_count_;
             }
+
+            // Reading the allocator walks every arena under its lock, so the
+            // heap check rides this slow sample, not the tick.
+            trim_stranded_heap();
         }
 
         prev_stats = stats;

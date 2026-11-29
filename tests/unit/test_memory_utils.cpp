@@ -421,3 +421,98 @@ TEST_CASE("Heap trim: release_free_heap trims exactly where the libc can", "[mem
 #endif
     CHECK(release_free_heap() == heap_trim_supported());
 }
+
+// ============================================================================
+// Periodic heap trim decision
+// ============================================================================
+
+TEST_CASE("should_trim_heap_periodically: below the threshold there is nothing to trim",
+          "[memory][heap-trim][2215]") {
+    constexpr size_t kMb = 1024 * 1024;
+    HeapTrimState state;
+
+    SECTION("an unreadable free count never trims and changes nothing") {
+        REQUIRE(state.free_at_last_trim == std::nullopt);
+        CHECK_FALSE(should_trim_heap_periodically(state, std::nullopt, 0));
+        CHECK(state.last_trim_ms == std::nullopt);
+    }
+
+    SECTION("a reading under the threshold never trims") {
+        CHECK_FALSE(should_trim_heap_periodically(state, kHeapTrimFreeThresholdBytes - 1, 0));
+        CHECK(state.last_trim_ms == std::nullopt);
+    }
+
+    SECTION("an unreadable reading after a trim keeps the memory of it") {
+        REQUIRE(should_trim_heap_periodically(state, 50 * kMb, 1000));
+        CHECK_FALSE(
+            should_trim_heap_periodically(state, std::nullopt, kHeapTrimMinIntervalMs + 1000));
+        CHECK(state.free_at_last_trim == 50 * kMb);
+    }
+
+    SECTION("a reading under the threshold after a trim forgets it") {
+        REQUIRE(should_trim_heap_periodically(state, 50 * kMb, 1000));
+        CHECK_FALSE(should_trim_heap_periodically(state, kHeapTrimFreeThresholdBytes - 1, 2000));
+        CHECK(state.free_at_last_trim == std::nullopt);
+        // The same 50 MB is a new rise now, not growth past the forgotten trim.
+        CHECK(should_trim_heap_periodically(state, 50 * kMb, 1000 + kHeapTrimMinIntervalMs));
+    }
+}
+
+TEST_CASE("should_trim_heap_periodically: the first trim waits for the threshold, later ones for "
+          "that much growth",
+          "[memory][heap-trim][2215]") {
+    constexpr size_t kMb = 1024 * 1024;
+    constexpr uint32_t kLater = kHeapTrimMinIntervalMs; // the floor has passed at kLater
+    HeapTrimState state;
+
+    SECTION("the threshold itself is enough for the first trim") {
+        REQUIRE(should_trim_heap_periodically(state, kHeapTrimFreeThresholdBytes, 0));
+        CHECK(state.last_trim_ms == 0);
+        CHECK(state.free_at_last_trim == kHeapTrimFreeThresholdBytes);
+    }
+
+    SECTION("a level held after a trim is not growth") {
+        REQUIRE(should_trim_heap_periodically(state, 60 * kMb, 0));
+        CHECK_FALSE(should_trim_heap_periodically(state, 60 * kMb, kLater));
+        CHECK_FALSE(should_trim_heap_periodically(state, 60 * kMb + kHeapTrimFreeThresholdBytes - 1,
+                                                  10 * kLater));
+        CHECK(state.free_at_last_trim == 60 * kMb);
+    }
+
+    SECTION("growth by the threshold since the last trim trims again") {
+        REQUIRE(should_trim_heap_periodically(state, 60 * kMb, 0));
+        CHECK(should_trim_heap_periodically(state, 60 * kMb + kHeapTrimFreeThresholdBytes, kLater));
+        CHECK(state.free_at_last_trim == 60 * kMb + kHeapTrimFreeThresholdBytes);
+        CHECK(state.last_trim_ms == kLater);
+    }
+}
+
+TEST_CASE(
+    "should_trim_heap_periodically: the floor between trims holds without consuming the sample",
+    "[memory][heap-trim][2215]") {
+    constexpr size_t kMb = 1024 * 1024;
+    constexpr uint32_t kT0 = 7000;
+    HeapTrimState state;
+    REQUIRE(should_trim_heap_periodically(state, 50 * kMb, kT0));
+    const size_t grown = 50 * kMb + kHeapTrimFreeThresholdBytes;
+
+    SECTION("a sample inside the floor is refused and nothing is recorded") {
+        CHECK_FALSE(should_trim_heap_periodically(state, grown, kT0 + kHeapTrimMinIntervalMs - 1));
+        CHECK(state.last_trim_ms == kT0);
+        CHECK(state.free_at_last_trim == 50 * kMb);
+        // The first sample after the floor fires while the free space still qualifies.
+        CHECK(should_trim_heap_periodically(state, grown, kT0 + kHeapTrimMinIntervalMs));
+    }
+
+    SECTION("the floor is measured across the counter's wrap") {
+        HeapTrimState wrapping;
+        constexpr uint32_t kBeforeWrap = 0xFFFFF000u;
+        REQUIRE(should_trim_heap_periodically(wrapping, 50 * kMb, kBeforeWrap));
+        CHECK_FALSE(should_trim_heap_periodically(wrapping, grown, 0x00001000u));
+        CHECK(should_trim_heap_periodically(wrapping, grown, 0x00007000u));
+    }
+}
+
+// ============================================================================
+// Per-process memory for telemetry [memory][proc_stat]
+// ============================================================================

@@ -14,7 +14,13 @@
 #include <spdlog/spdlog.h>
 
 #include <atomic>
+#include <chrono>
+#include <cstdlib>
+#include <cstring>
+#include <functional>
 #include <string>
+#include <thread>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -818,6 +824,76 @@ TEST_CASE_METHOD(LVGLTestFixture,
     REQUIRE(deleted_at < lines.size());  // the deferred delete actually ran
     REQUIRE(complete_at < lines.size()); // ...and the completion sampled
     REQUIRE(deleted_at < complete_at);   // the sample lands after the delete
+}
+#endif
+
+#if defined(__linux__) && defined(__GLIBC__) && !defined(__UCLIBC__)
+TEST_CASE("MemoryMonitor's deep sample trims a stranded heap, then holds the floor",
+          "[memory_monitor][heap-trim][2215]") {
+    // The real allocator is the input and the trim's own log line is the
+    // output. The block is allocated whole before every other chunk is freed:
+    // a chunk freed while it is the newest one merges back into the top of the
+    // heap at once, and nothing is stranded. With the halves held, the freed
+    // 64 kB chunks wait in the bins until a trim.
+    constexpr size_t kChunkBytes = 64 * 1024;
+    constexpr size_t kChunksPerBlock = 128u * 1024 * 1024 / kChunkBytes;
+    std::vector<void*> chunks;
+    chunks.reserve(2 * kChunksPerBlock);
+    bool allocated = true;
+    auto strand = [&]() {
+        const size_t base = chunks.size();
+        for (size_t i = 0; i < kChunksPerBlock && allocated; i++) {
+            void* chunk = std::malloc(kChunkBytes);
+            if (!chunk) {
+                allocated = false;
+                break;
+            }
+            std::memset(chunk, 1, kChunkBytes);
+            chunks.push_back(chunk);
+        }
+        for (size_t i = base; i < chunks.size(); i += 2) {
+            std::free(chunks[i]);
+            chunks[i] = nullptr;
+        }
+    };
+    auto settle = [](const std::function<bool()>& done) {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+        while (!done() && std::chrono::steady_clock::now() < deadline) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        return done();
+    };
+
+    LogCapture log(4096);
+    auto& monitor = MemoryMonitor::instance();
+    monitor.stop();
+    // 50 ms ticks put a deep sample every 300 ms.
+    monitor.start(50);
+    strand();
+    // The freed halves wait in the allocator's bins, where the sample reads them.
+    const size_t free_after_strand = allocator_free_bytes().value_or(0);
+
+    const bool trimmed = settle([&] { return log.count_containing("[Memory] Heap trim:") >= 1; });
+
+    // 64 MB more free clears the level; inside the floor it must not trim.
+    strand();
+    const int ticks_before = log.count_containing("[MemoryMonitor] RSS=");
+    const bool sampled =
+        settle([&] { return log.count_containing("[MemoryMonitor] RSS=") >= ticks_before + 13; });
+    const int trims = log.count_containing("[Memory] Heap trim:");
+    const int ticks = log.count_containing("[MemoryMonitor] RSS=");
+
+    monitor.stop();
+    for (void* chunk : chunks) {
+        std::free(chunk);
+    }
+
+    REQUIRE(allocated);
+    REQUIRE(free_after_strand >= kHeapTrimFreeThresholdBytes);
+    INFO("monitor ticks seen: " << ticks << ", heap trim lines: " << trims);
+    REQUIRE(trimmed);
+    REQUIRE(sampled); // at least two deep samples ran inside the floor
+    CHECK(trims == 1);
 }
 #endif
 

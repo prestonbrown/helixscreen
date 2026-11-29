@@ -19,7 +19,7 @@
 #include <cstdlib>
 #include <string>
 
-#if HELIX_HAS_MALLOC_TRIM
+#if HELIX_HAS_MALLOC_TRIM || defined(HELIX_HAS_MALLINFO2) || defined(HELIX_HAS_MALLINFO)
 #include <malloc.h>
 #endif
 
@@ -364,6 +364,37 @@ bool heap_trim_due(uint32_t now_ms, std::optional<uint32_t> last_trim_ms) {
         return true;
     // Unsigned subtraction is the elapsed time across a tick wrap.
     return static_cast<uint32_t>(now_ms - *last_trim_ms) >= kHeapTrimMinIntervalMs;
+}
+
+std::optional<size_t> allocator_free_bytes() {
+#if defined(HELIX_HAS_MALLINFO2)
+    return static_cast<size_t>(mallinfo2().fordblks);
+#elif defined(HELIX_HAS_MALLINFO)
+    // The int fields wrap above 2 GB, so a negative reading is unreadable.
+    const int free_bytes = mallinfo().fordblks;
+    if (free_bytes < 0)
+        return std::nullopt;
+    return static_cast<size_t>(free_bytes);
+#else
+    return std::nullopt;
+#endif
+}
+
+bool should_trim_heap_periodically(HeapTrimState& state, std::optional<size_t> free_bytes,
+                                   uint32_t now_ms) {
+    if (!free_bytes)
+        return false;
+    if (*free_bytes < kHeapTrimFreeThresholdBytes) {
+        state.free_at_last_trim.reset();
+        return false;
+    }
+    const size_t trim_level = kHeapTrimFreeThresholdBytes + state.free_at_last_trim.value_or(0);
+    if (*free_bytes < trim_level || !heap_trim_due(now_ms, state.last_trim_ms)) {
+        return false;
+    }
+    state.last_trim_ms = now_ms;
+    state.free_at_last_trim = *free_bytes;
+    return true;
 }
 
 bool release_free_heap() {
