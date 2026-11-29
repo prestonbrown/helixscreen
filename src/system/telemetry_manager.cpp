@@ -31,6 +31,7 @@
 #include "klipper_extruder_naming.h"
 #include "klippy_state.h"
 #include "load_cell_manager.h"
+#include "memory_utils.h"
 #include "moonraker_types.h"
 #include "panel_widget_config.h"
 #include "platform_capabilities.h"
@@ -76,17 +77,10 @@
 #include <unistd.h>
 #include <utility>
 
-// glibc ptmalloc introspection for heap-fragmentation telemetry (#758 class).
-// mallinfo2() (glibc 2.33+) returns size_t fields — preferred.
-// mallinfo() (older glibc) returns ints that wrap above 2 GB, which is fine on
-// the small-RAM devices we're actually chasing.
+// The memory snapshot's heap fields read mallinfo; which form exists is
+// HELIX_HAS_MALLINFO2 / HELIX_HAS_MALLINFO in memory_utils.h.
 #if defined(__GLIBC__)
 #include <malloc.h>
-#if defined(__GLIBC_PREREQ) && __GLIBC_PREREQ(2, 33)
-#define HELIX_HAS_MALLINFO2 1
-#else
-#define HELIX_HAS_MALLINFO 1
-#endif
 #endif
 
 using json = nlohmann::json;
@@ -1954,6 +1948,11 @@ nlohmann::json TelemetryManager::build_memory_snapshot_event(const std::string& 
         event["malloc_hblkhd_kb"] = static_cast<int>(mi.hblkhd / 1024);
     }
 #endif
+
+    // What the printer was doing, so a snapshot's memory reads against the
+    // print. The PrintJobState value as an int, as memory_warning sends it.
+    event["print_state"] =
+        helix::telemetry_context::print_state_int.load(std::memory_order_relaxed);
 
     return event;
 }

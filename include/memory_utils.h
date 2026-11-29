@@ -22,6 +22,17 @@
 #define HELIX_HAS_MALLOC_TRIM 0
 #endif
 
+// glibc ptmalloc introspection. mallinfo2() (glibc 2.33+) returns size_t
+// fields; mallinfo() (older glibc) returns ints that wrap above 2 GB, which is
+// fine on the small-RAM devices we are actually chasing.
+#if defined(__GLIBC__)
+#if defined(__GLIBC_PREREQ) && __GLIBC_PREREQ(2, 33)
+#define HELIX_HAS_MALLINFO2 1
+#else
+#define HELIX_HAS_MALLINFO 1
+#endif
+#endif
+
 namespace helix {
 
 /// Quiet time after the last overlay close before the heap is trimmed: long
@@ -30,6 +41,23 @@ constexpr uint32_t kHeapTrimSettleMs = 3000;
 /// Floor between two heap trims, so rapid open/close never walks the arenas
 /// more often than this.
 constexpr uint32_t kHeapTrimMinIntervalMs = 30000;
+/// Free arena bytes at or above which the periodic check (MemoryMonitor's 30 s
+/// sample) has something to return. A trim releases the pages of free chunks
+/// and leaves the chunks, so the allocator's free byte count never drops after
+/// one: the periodic check trims again only once the free space stands this
+/// much above its lowest reading since the last trim.
+///
+/// From the Nov 14-28 2026 memory snapshots (63,644 carrying
+/// malloc_fordblks_kb): a healthy boot's free arena is small, a per-boot median
+/// of 4.4 MB on Pi-class hosts (p90 29.5 MB) and a p99 under 4 MB on the AD5M
+/// and CC1. Boots that reach 32 MB mostly stay above it for hours (365 of the
+/// 456 that reach it sit there for at least three hourly snapshots) with median
+/// maxima of 47-117 MB: stranded, not a working pool. 16 MB would trim a fifth
+/// of all boots; 64 MB leaves 5% of boots holding 32-64 MB for hours.
+constexpr size_t kHeapTrimFreeThresholdBytes = 32u * 1024 * 1024;
+/// Longest the periodic check goes without reading the allocator when the RSS
+/// gives it no reason to (see heap_read_due).
+constexpr uint32_t kHeapTrimReadBackstopMs = 5 * 60 * 1000;
 
 /// Whether this libc can return freed heap to the OS on request.
 constexpr bool heap_trim_supported() {
@@ -46,13 +74,76 @@ constexpr bool heap_trim_supported() {
 bool heap_trim_due(uint32_t now_ms, std::optional<uint32_t> last_trim_ms);
 
 /**
+ * @brief The allocator's free bytes (mallinfo fordblks, summed over arenas).
+ *
+ * Walks every free chunk under each arena's lock, so it is not free: let
+ * heap_read_due() say when it is worth reading.
+ * @return nullopt where the libc has no mallinfo.
+ */
+std::optional<size_t> allocator_free_bytes();
+
+/**
+ * @brief What the periodic heap check remembers between samples.
+ *
+ * Owned by one thread; nothing in it is synchronized.
+ */
+struct HeapTrimState {
+    std::optional<uint32_t> last_trim_ms; ///< when the last periodic trim ran
+    std::optional<size_t> lowest_free;    ///< lowest allocator free bytes since then
+};
+
+/**
+ * @brief Decide the periodic heap check: trim now, or not.
+ *
+ * @param free_bytes allocator_free_bytes(); nothing to trim when unreadable.
+ * @param now_ms Any millisecond counter that wraps at 2^32 (heap_trim_due).
+ *
+ * Nothing to trim while unreadable or below kHeapTrimFreeThresholdBytes. A
+ * reading below the threshold also forgets the last trim: free space that
+ * fell that low was allocated again, and is a new rise when it comes back.
+ * Otherwise the lowest reading since the last trim is kept, and a trim is
+ * due once the free space stands kHeapTrimFreeThresholdBytes above that low
+ * (so free space that drops and returns to its old level is stranded again,
+ * its pages having been faulted back in on the way down) and
+ * kHeapTrimMinIntervalMs has passed. A sample blocked by the floor is not
+ * consumed: it fires on the first sample after the floor if the free space
+ * still qualifies. Records the trim in @p state when it answers true.
+ */
+bool should_trim_heap_periodically(HeapTrimState& state, std::optional<size_t> free_bytes,
+                                   uint32_t now_ms);
+
+/**
+ * @brief What the periodic heap check keeps to decide when reading the
+ * allocator is worth its walk.
+ *
+ * Owned by one thread; nothing in it is synchronized.
+ */
+struct HeapReadGate {
+    std::optional<uint32_t> last_read_ms; ///< when the allocator was last read
+    std::optional<size_t> lowest_rss_kb;  ///< lowest RSS in kB since that read
+};
+
+/**
+ * @brief Whether the periodic heap check should read the allocator now.
+ *
+ * The RSS is already in hand at each sample, and no page can be stranded
+ * before the RSS has risen by kHeapTrimFreeThresholdBytes above its lowest
+ * reading since the last read. So the allocator is read then, or once
+ * kHeapTrimReadBackstopMs has passed without such a rise (memory released
+ * elsewhere can hide stranded heap behind a flat RSS). Records the read in
+ * @p gate when it answers true.
+ */
+bool heap_read_due(HeapReadGate& gate, size_t rss_kb, uint32_t now_ms);
+
+/**
  * @brief Return the allocator's free pages to the OS (glibc malloc_trim(0)).
  *
  * Blocking: it walks every arena under its lock, so call it off the UI thread.
- * Logs RSS before and after with the time it took.
+ * Logs RSS before and after with the time it took, naming @p reason in that
+ * line when given (the caller's trigger, so a log tells the trims apart).
  * @return false where the libc has no trim (see heap_trim_supported()).
  */
-bool release_free_heap();
+bool release_free_heap(const char* reason = nullptr);
 
 /**
  * @brief Read current memory stats (cross-platform: Linux + macOS)
