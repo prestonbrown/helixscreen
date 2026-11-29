@@ -164,7 +164,7 @@ publish = next(n for n, s in enumerate(steps) if "softprops/action-gh-release" i
 assert i < publish, "the check runs after the GitHub release is created"
 assert steps[i]["env"]["BUILT_PLATFORMS"] == "${{ needs.plan.outputs.platforms }}"
 print(steps[i]["run"])' > "$TEST_DIR/step.sh" || return 1
-    (cd "$tree" && RELEASE_MODE=$mode RELEASE_TAG=$tag BUILT_PLATFORMS="ad5m mips cc1 snapmaker-u1" \
+    (cd "$tree" && RELEASE_MODE=$mode RELEASE_TAG=$tag BUILT_PLATFORMS="armv7 mips snapmaker-u1" \
         bash "$TEST_DIR/step.sh")
 }
 

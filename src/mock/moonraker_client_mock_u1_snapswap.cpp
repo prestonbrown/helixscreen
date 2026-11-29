@@ -7,6 +7,7 @@
 // production AmsBackendSnapmaker under --test.
 
 #include "core/text_io.h"
+#include "json_utils.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_internal.h"
 
@@ -129,6 +130,7 @@ nlohmann::json MoonrakerClientMock::u1_snapswap_status_json() const {
 nlohmann::json MoonrakerClientMock::mock_ams_hardware_status() const {
     nlohmann::json out = afc_status_json();
     out.update(happy_hare_status_json());
+    out.update(ace_status_json());
     if (is_mock_u1_snapswap()) {
         out.update(u1_snapswap_status_json());
     }
@@ -143,8 +145,9 @@ void MoonrakerClientMock::merge_mock_ams_hardware_status(nlohmann::json& into,
             continue;
         }
         // A heater the caller already filled keeps its temperature fields.
-        if (into.contains(name) && into[name].is_object() && value.is_object()) {
-            into[name].update(value);
+        if (auto* existing = helix::json_util::find_object(into, name);
+            existing && value.is_object()) {
+            existing->update(value);
         } else {
             into[name] = value;
         }

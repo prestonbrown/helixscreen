@@ -78,9 +78,7 @@ class AmsBackendAce : public AmsSubscriptionBackend, public helix::IDryer {
     /// Empty unless @p hw detected ACE.
     [[nodiscard]] static nlohmann::json required_status_objects(const helix::PrinterDiscovery& hw);
 
-    // ========================================================================
     // Type
-    // ========================================================================
 
     [[nodiscard]] AmsType get_type() const override {
         return AmsType::ACE;
@@ -93,15 +91,11 @@ class AmsBackendAce : public AmsSubscriptionBackend, public helix::IDryer {
         return RemapStrategy::None;
     }
 
-    // ========================================================================
     // State Queries
-    // ========================================================================
 
     [[nodiscard]] AmsSystemInfo get_system_info() const override;
 
-    // ========================================================================
     // Path Visualization
-    // ========================================================================
 
     [[nodiscard]] PathTopology get_topology() const override;
     [[nodiscard]] PathSegment get_filament_segment() const override;
@@ -125,9 +119,7 @@ class AmsBackendAce : public AmsSubscriptionBackend, public helix::IDryer {
         return kTraits;
     }
 
-    // ========================================================================
     // Filament Operations
-    // ========================================================================
 
   protected:
     // Gated by AmsSubscriptionBackend's NVI wrapper — these run only once the
@@ -138,20 +130,27 @@ class AmsBackendAce : public AmsSubscriptionBackend, public helix::IDryer {
     AmsError do_change_tool(int tool_number) override;
 
   public:
-    // ========================================================================
     // Recovery Operations
-    // ========================================================================
 
     AmsError recover() override;
     AmsError reset() override;
-    AmsError cancel() override;
+    /// ACE_RESET and ACE_RECOVER belong to the community drivers; native
+    /// GoKlipper (`filament_hub`) has neither, so reset() and recover() refuse
+    /// there.
+    [[nodiscard]] bool reset_available() const override;
+    [[nodiscard]] bool recover_available() const override {
+        return reset_available();
+    }
+
+  protected:
+    AmsError do_cancel() override;
+
+  public:
     /// Also forgets the toolchange target the driver last stated, so the next
     /// frame cannot re-raise the toolchange the restart already ended.
     void on_klipper_restarted() override;
 
-    // ========================================================================
     // Configuration
-    // ========================================================================
 
     AmsError apply_user_edit(int slot_index, const SlotInfo& info) override;
 
@@ -184,7 +183,6 @@ class AmsBackendAce : public AmsSubscriptionBackend, public helix::IDryer {
     /// n, or slot n on a driver that publishes no tool numbers.
     [[nodiscard]] helix::FirmwareRouting firmware_default_routing() const override;
 
-    // ========================================================================
     // Bypass Mode
     //
     // The ACE Pro has no bypass selector of its own. What some rigs have is a
@@ -199,7 +197,6 @@ class AmsBackendAce : public AmsSubscriptionBackend, public helix::IDryer {
     // refuse-during-print guards those macros exist to enforce, so a rig that
     // names no macros reports no bypass rather than offering a control with
     // nothing safe behind it.
-    // ========================================================================
 
     AmsError enable_bypass() override;
     AmsError disable_bypass() override;
@@ -212,9 +209,7 @@ class AmsBackendAce : public AmsSubscriptionBackend, public helix::IDryer {
     /// The bypass macros and the ACEPRO driver's `ace_instance_N` objects, from discovery.
     void set_discovery(const helix::PrinterDiscovery& discovery) override;
 
-    // ========================================================================
     // Environment Sensors & Dryer Control (ACE Pro has built-in dryer + temp)
-    // ========================================================================
 
     [[nodiscard]] DryerInfo get_dryer_info(int unit = 0) const override;
     AmsError start_drying(float temp_c, int duration_min, int fan_pct = -1, int unit = 0) override;
@@ -223,17 +218,13 @@ class AmsBackendAce : public AmsSubscriptionBackend, public helix::IDryer {
                            int unit = 0) override;
     [[nodiscard]] std::vector<DryingPreset> get_drying_presets() const override;
 
-    // ========================================================================
     // Device Actions
-    // ========================================================================
 
     [[nodiscard]] std::vector<helix::printer::DeviceSection> get_device_sections() const override;
     [[nodiscard]] std::vector<helix::printer::DeviceAction> get_device_actions() const override;
     AmsError do_execute_device_action(const std::string& action_id, const std::any& value) override;
 
-    // ========================================================================
     // Endless Spool
-    // ========================================================================
 
     /// Available only once the driver has published `endless_spool_enabled`.
     /// Read-only: the driver derives its swap target from the match mode and
@@ -248,9 +239,7 @@ class AmsBackendAce : public AmsSubscriptionBackend, public helix::IDryer {
     /// ACE_ENABLE_ENDLESS_SPOOL / ACE_DISABLE_ENDLESS_SPOOL.
     AmsError apply_endless_spool_enabled(bool enabled) override;
 
-    // ========================================================================
     // AmsSubscriptionBackend hooks
-    // ========================================================================
 
     void handle_status(const nlohmann::json& status) override;
     const char* backend_log_tag() const override {
@@ -259,10 +248,8 @@ class AmsBackendAce : public AmsSubscriptionBackend, public helix::IDryer {
     void on_started() override;
     void on_stopping() override;
 
-    // ========================================================================
     // Response handling (protected for unit testing): each reads its payload
     // through helix::ace (ace_status_parse.h) and applies it under mutex_.
-    // ========================================================================
 
     /**
      * @brief Parse /server/ace/info response (REST fallback path)
@@ -325,7 +312,8 @@ class AmsBackendAce : public AmsSubscriptionBackend, public helix::IDryer {
     /// The ACE_SET_SLOT command writing @p info to @p slot_index's ACEPRO
     /// inventory entry (EMPTY=1 for an edit naming no material and no colour),
     /// or "" when the edit lacks the material or nozzle temperature the
-    /// command requires. Takes mutex_ (slot_command()); call without it.
+    /// command requires, or names a material IMoonrakerAPI::is_safe_material_param()
+    /// refuses. Takes mutex_ (slot_command()); call without it.
     [[nodiscard]] std::string set_slot_gcode(int slot_index, const SlotInfo& info) const;
 
     /// Lay the hub's temperatures (temp_min / temp_max, or the ACEPRO
@@ -344,9 +332,7 @@ class AmsBackendAce : public AmsSubscriptionBackend, public helix::IDryer {
     /// Per bay, the last identified tag read. Under mutex_.
     std::vector<std::optional<helix::ams::TagReading>> tag_readings_;
 
-    // ========================================================================
     // REST Fallback (for BunnyACE/DuckACE without get_status())
-    // ========================================================================
 
     void start_rest_fallback();
     void stop_rest_fallback();
@@ -552,9 +538,7 @@ class AmsBackendAce : public AmsSubscriptionBackend, public helix::IDryer {
     /// @return true when current_slot/current_tool/filament_loaded changed
     bool seat_from_local_index_locked(int slot_index);
 
-    // ========================================================================
     // Members
-    // ========================================================================
 
     // Each unit's dryer, by unit index (ACE-specific, not in base class).
     // Guarded by mutex_.
@@ -596,6 +580,10 @@ class AmsBackendAce : public AmsSubscriptionBackend, public helix::IDryer {
     // Set once the driver publishes per-unit `ace_instance_N` objects (the
     // ACEPRO driver), whose commands name a unit or a tool. Guarded by mutex_.
     bool instance_objects_ = false;
+
+    // Discovery listed native GoKlipper's `filament_hub`, which registers no
+    // ACE_RESET or ACE_RECOVER. Guarded by mutex_.
+    bool native_hub_ = false;
 
     // Info tracking
     std::atomic<bool> info_fetched_{false};

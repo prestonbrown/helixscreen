@@ -932,6 +932,15 @@ void MoonrakerClientMock::populate_capabilities() {
     // neutral object, which real discovery hands the generic backend.
     if (is_mock_lane_status()) {
         mock_objects.push_back("lane_status");
+        mock_objects.push_back(kMockLaneTagsObject);
+    }
+
+    // ACEPRO mock hardware (HELIX_MOCK_AMS=ace): the three objects the driver
+    // registers for one ACE Pro, as a Kobra X running it lists them.
+    if (is_mock_ace()) {
+        for (const char* obj : {"ace_state", "ace_instance_0", "ace"}) {
+            mock_objects.push_back(obj);
+        }
     }
 
     append_skip_wrapper_objects(mock_objects);

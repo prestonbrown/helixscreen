@@ -143,10 +143,10 @@ SaveVariables parse_save_variables(const json& variables, int known_slot_count) 
         }
     }
 
-    const auto tool_change_it = variables.find("is_tool_change");
-    out.has_slot_or_action_key = tool_change_it != variables.end();
-    out.tool_change = tool_change_it != variables.end() && tool_change_it->is_number_integer() &&
-                      tool_change_it->get<int>() != 0;
+    out.has_slot_or_action_key =
+        helix::json_util::find_member(variables, "is_tool_change") != nullptr;
+    out.tool_change =
+        helix::json_util::read_integer_field(variables, "is_tool_change").value_or(0) != 0;
 
     for (int i = 0; i < slot_count; ++i) {
         const std::string suffix = std::to_string(i);

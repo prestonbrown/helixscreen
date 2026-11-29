@@ -85,6 +85,7 @@
 #include "spoolman_manager.h"
 #include "standard_macros.h"
 #include "standing_print_options_controller.h"
+#include "theme_palette_publisher.h"
 #if HELIX_HAS_CAMERA
 #include "camera_frame.h"
 #endif
@@ -180,6 +181,7 @@ void SubjectInitializer::init_core_and_state() {
     // after all three, and before any panel XML binds the name.
     helix::material_zoffset::MaterialZOffsetState::instance().init_subjects();
     helix::zoffset::init_save_available_subject();
+    helix::zoffset::init_step_index_subject();
 
     // The active bed mesh's stats, read by BedMeshPanel's XML and the home tile. They
     // exist from here, so neither depends on the panel having been opened.
@@ -517,6 +519,10 @@ void SubjectInitializer::init_observers(helix::IMoonrakerAPI* api) {
     // and sent by this screen at a foreign job start when the plugin cannot.
     m_standing_print_options = std::make_unique<helix::StandingPrintOptionsController>(api);
 
+    // The theme palette in Moonraker, for a companion display matching this screen.
+    m_theme_palette_publisher = std::make_unique<helix::ThemePalettePublisher>(api);
+    m_theme_palette_publisher->start();
+
     // Filament accounting: the spool map the plugin switches the active spool
     // from, and this screen's switch at a tool change when the plugin cannot.
     m_filament_accounting = std::make_unique<helix::FilamentAccountingController>();
@@ -586,7 +592,7 @@ void SubjectInitializer::init_observers(helix::IMoonrakerAPI* api) {
         auto& ps = get_printer_state();
 
         // Connection state observer — safe without mutex because these subjects
-        // are only updated via ui_queue_update() (fires on LVGL/main thread).
+        // are only updated via queue_update() (fires on LVGL/main thread).
         auto* conn_subject = ps.network_state().get_printer_connection_state_subject();
         if (conn_subject) {
             m_observers.push_back(ObserverGuard(

@@ -5,6 +5,7 @@
 #include "gcode_ops_detector.h"
 #include "operation_patterns.h"
 #include "print_start_phase_label.h"
+#include "sort_small.h"
 
 #include <algorithm>
 #include <cctype>
@@ -140,7 +141,7 @@ std::vector<StartBlockStep> scan_start_block(std::string_view head, bool truncat
         steps.push_back({*scan.first_extrusion_offset, StartBlockStepKind::Purge, false, "G1"});
     }
     // One step per line: the first a line maps to.
-    std::stable_sort(
+    helix::sort_small(
         steps.begin(), steps.end(),
         [](const StartBlockStep& a, const StartBlockStep& b) { return a.offset < b.offset; });
     steps.erase(std::unique(steps.begin(), steps.end(),

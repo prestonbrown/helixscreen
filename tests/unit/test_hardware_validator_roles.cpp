@@ -8,8 +8,8 @@
  * Production flow: fan and heater roles are resolved+persisted to config (pre-heal)
  * by FanRoleConfig::from_config and the heater heal block in the discovery sequence,
  * BEFORE HardwareValidator::validate() runs. When a pre-heal fires, validate() sees
- * Tier 0 Resolved and stays silent. Only Unresolved roles (no confident substitute)
- * surface as expected_missing.
+ * Tier 0 Resolved and stays silent. A role naming hardware the inventory has seen
+ * and discovery no longer reports surfaces as expected_missing.
  *
  * Populate pattern: MoonrakerClientMock::set_fans/set_heaters + client.hardware()
  * Config pattern:   local Config with v3 format via setup_printer_data()
@@ -44,13 +44,14 @@ class RoleValidatorFixture {
 
     void setup_minimal(const json& fans_node = json::object(),
                        const json& heaters_node = json::object(),
-                       const json& optional_list = json::array()) {
+                       const json& ignored_list = json::array()) {
+        json inventory = json::object();
+        for (const auto& name : ignored_list) {
+            inventory[name.get<std::string>()] = "ignored";
+        }
         json printer = {{"moonraker_host", "127.0.0.1"},
                         {"moonraker_port", 7125},
-                        {"hardware",
-                         {{"optional", optional_list},
-                          {"expected", json::array()},
-                          {"last_snapshot", json::object()}}}};
+                        {"hardware", {{"inventory", inventory}}}};
         if (!fans_node.empty())
             printer["fans"] = fans_node;
         if (!heaters_node.empty())
@@ -68,12 +69,12 @@ TEST_CASE_METHOD(helix::RoleValidatorFixture,
                  "pre-healed part-fan role is silent in validator (no newly_discovered entry)",
                  "[hwvalidate][roles]") {
     // Stale role: fans/part was set to "output_pin fan0" (now gone).
-    // The user silenced "output_pin fan0" as hardware/optional.
+    // The user set "output_pin fan0" to Ignored.
     // A canonical "fan" IS available in discovery.
     setup_minimal(
         /*fans_node=*/{{"part", "output_pin fan0"}},
         /*heaters_node=*/json::object(),
-        /*optional_list=*/{"output_pin fan0"});
+        /*ignored_list=*/{"output_pin fan0"});
 
     // Discovery: "output_pin fan0" is absent; "fan" (canonical default) is live.
     client.set_heaters({"extruder", "heater_bed"});
@@ -104,20 +105,18 @@ TEST_CASE_METHOD(helix::RoleValidatorFixture,
 }
 
 // ---------------------------------------------------------------------------
-// Unresolved GUIDED role → routed to the wizard, NOT surfaced by the validator
+// Unresolved role naming hardware never reported: nothing to warn about
 // ---------------------------------------------------------------------------
 
 TEST_CASE_METHOD(helix::RoleValidatorFixture,
-                 "validator stays silent for unresolved GUIDED part-fan role (wizard owns it)",
+                 "validator stays silent for a role naming hardware this printer never reported",
                  "[hwvalidate][roles]") {
-    // Stale role: fans/part was "output_pin fan0" which no longer exists.
-    // No fans at all are discovered, so guess_part_cooling_fan() returns ""
-    // (no fallback candidate) → Unresolved. PartFan is a GUIDED role, so the
-    // validator must NOT surface it (spec §3.4: guided → reconfig wizard only).
+    // Stale role: fans/part is "output_pin fan0", which the inventory has never
+    // seen. No fans at all are discovered, so nothing can stand in for it.
     setup_minimal(
         /*fans_node=*/{{"part", "output_pin fan0"}},
         /*heaters_node=*/json::object(),
-        /*optional_list=*/{});
+        /*ignored_list=*/{});
 
     client.set_heaters({"extruder", "heater_bed"});
     client.set_fans({}); // empty: no canonical "fan", no heuristic match
@@ -125,14 +124,9 @@ TEST_CASE_METHOD(helix::RoleValidatorFixture,
     HardwareValidator v;
     auto result = v.validate(&config, client.hardware());
 
-    // Validator must NOT toast the guided role.
     for (const auto& issue : result.expected_missing)
         REQUIRE_FALSE(
             (issue.hardware_name == "output_pin fan0" && issue.hardware_type == HardwareType::FAN));
-
-    // The collector IS the authority: it routes the unresolved guided role to FanSelect.
-    auto steps = helix::unresolved_guided_steps(&config, client.hardware());
-    REQUIRE(std::find(steps.begin(), steps.end(), helix::wizard::StepId::FanSelect) != steps.end());
 }
 
 // ---------------------------------------------------------------------------
@@ -144,7 +138,7 @@ TEST_CASE_METHOD(helix::RoleValidatorFixture, "validator emits no issue when all
     setup_minimal(
         /*fans_node=*/{{"part", "fan"}, {"hotend", "heater_fan hotend_fan"}},
         /*heaters_node=*/{{"bed", "heater_bed"}, {"hotend", "extruder"}},
-        /*optional_list=*/{});
+        /*ignored_list=*/{});
 
     client.set_heaters({"extruder", "heater_bed"});
     client.set_fans({"fan", "heater_fan hotend_fan"});
@@ -172,7 +166,7 @@ TEST_CASE_METHOD(helix::RoleValidatorFixture,
     setup_minimal(
         /*fans_node=*/json::object(),
         /*heaters_node=*/{{"hotend", "heater_generic custom_nozzle"}},
-        /*optional_list=*/{"heater_generic custom_nozzle"});
+        /*ignored_list=*/{"heater_generic custom_nozzle"});
 
     client.set_heaters({"extruder", "heater_bed"});
     client.set_fans({"fan"});
@@ -203,22 +197,18 @@ TEST_CASE_METHOD(helix::RoleValidatorFixture,
 }
 
 // ---------------------------------------------------------------------------
-// load_seen_hardware: a config that predates the seen-fans record
+// load_seen_hardware: every fan and heater the inventory has an entry for
 // ---------------------------------------------------------------------------
 
 TEST_CASE_METHOD(helix::RoleValidatorFixture,
-                 "load_seen_hardware reads the last snapshot of a config with no seen record",
+                 "load_seen_hardware reads the fans and heaters of the inventory",
                  "[hwvalidate][roles][2044]") {
-    // Saved by a build before hardware/seen_fans and seen_heaters existed: the
-    // snapshot is the only record of what this printer reported.
     setup_minimal();
-    config.set<json>(config.df() + "hardware/last_snapshot",
-                     {{"timestamp", "2026-01-01T00:00:00Z"},
-                      {"heaters", {"extruder", "heater_bed"}},
-                      {"sensors", json::array()},
-                      {"fans", {"fan", "fan_generic chamber"}},
-                      {"leds", json::array()},
-                      {"filament_sensors", json::array()}});
+    config.set<json>(config.df() + "hardware/inventory", {{"extruder", "seen"},
+                                                          {"heater_bed", "acknowledged"},
+                                                          {"fan", "seen"},
+                                                          {"fan_generic chamber", "new"},
+                                                          {"neopixel lights", "acknowledged"}});
 
     const helix::SeenHardware seen = HardwareValidator::load_seen_hardware(&config);
 

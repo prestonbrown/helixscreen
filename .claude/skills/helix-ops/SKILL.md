@@ -32,8 +32,8 @@ abandoned spinners, and why a silent build is not a dead one: `docs/devel/SHARED
   `JOBPOOL_SLOTS`), and a container goes through `scripts/pool-docker.sh`. Called outside a make
   with a pool live, `jobs` says so on stderr; its stdout is always the bare number, since make and
   `SHARD_CONCURRENCY` parse it.
-- **On a Mac build with `gmake`**: bare `make` is Apple's 3.81, which parses the Makefile but
-  silently no-ops every `$(file ...)` and links a stale manifest.
+- **On a Mac build with `gmake`**: bare `make` is Apple's 3.81, and the Makefile stops with
+  `GNU make >= 4.2 required` (the `$(file ...)` function needs it); use `gmake`.
 - **The commit hook runs only the per-file gates**, each on the staged content as the commit
   will hold it (`QC_PER_FILE` in `scripts/quality-checks.sh`). The whole-tree gates
   (`QC_WHOLE_TREE`) run at a push to main, `release/*` or a tag, in `land-gate` and in CI; a

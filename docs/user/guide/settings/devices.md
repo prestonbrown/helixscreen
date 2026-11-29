@@ -4,7 +4,7 @@
 
 Spoolman's settings are not on this page: they are under [Settings > Printing > Spoolman](printing.md#spoolman).
 
-On the Settings screen, the **Devices** row shows a one-line health check: *All healthy*, *Needs attention* (Hardware Health lists something worth a look) or *Problem found* (hardware the printer needs is missing).
+On the Settings screen, the **Devices** row shows a one-line health check: *All healthy*, *New hardware found*, *Needs attention* (hardware in use is not found) or *Problem found* (hardware the printer needs is missing).
 
 ![Devices settings, top of the page](../../../images/user/settings-devices.png)
 
@@ -14,23 +14,28 @@ On the Settings screen, the **Devices** row shows a one-line health check: *All 
 
 ## Hardware Health
 
-Compares the hardware Klipper reports with what HelixScreen expects, and lists anything that doesn't match. The row itself shows the result: **No Hardware Issues**, or a count such as **3 Hardware Issues**. Its icon turns amber when something needs attention and red when something is critical.
+Lists every piece of hardware Klipper reports (heaters, the extruders, temperature sensors, fans, LEDs, filament sensors and filament systems) and what HelixScreen does with each. The row itself shows the result: **No Hardware Issues**, a count of new items such as **3 new items**, or a count such as **3 Hardware Issues**. Its icon turns blue for new hardware, amber when something needs attention and red when something is critical.
 
 Tap it to see the list:
 
 ![Hardware Health](../../../images/user/settings-hardware-health.png)
 
+The card at the top sums up the list. New hardware alone is information, shown in blue as a count of new items with "Nothing is missing"; hardware that is not found turns it amber, and missing hardware the printer needs turns it red.
+
 | Section | Meaning |
 |---------|---------|
 | **CRITICAL** | Hardware the printer needs is missing, such as the nozzle heater |
-| **MISSING CONFIGURED** | Hardware you saved as expected is no longer found |
-| **NEWLY DISCOVERED** | New hardware HelixScreen hasn't seen before |
-| **CHANGED FROM LAST SESSION** | Hardware that was there the last time HelixScreen ran is now missing |
+| **NOT FOUND** | Hardware that is in use, or that you accepted, is no longer reported |
+| **NEW** | Hardware HelixScreen hasn't seen before |
+| **ALL HARDWARE** | Everything else, with its state: **In use** (it has a role), **Accepted**, **Ignored** or **Not a tool** |
 
-For each item you can:
+New hardware gets one notification, "N new items found", whose **View** opens this page. Hardware that is not found gets one quiet notice each time HelixScreen starts, until it comes back, you point its role at other hardware, or you ignore it.
 
-- **Ignore**: mark it as optional. HelixScreen won't warn about it again, even if it goes missing. This works on critical items too, so a machine built without a nozzle heater can stop the warning about it.
-- **Save** (new hardware only): add it to the expected list. HelixScreen will warn you if it disappears later.
+What each item offers depends on its state:
+
+- **Set up**: opens the settings page that gives it a role: **Fans** for a fan, **LED** for a light, **Sensors** for a filament sensor, a heater or a temperature sensor. A new item stops being new once you open its setup.
+- **Ignore**: HelixScreen won't warn about it again, even if it goes missing. This works on critical items too, so a machine built without a nozzle heater can stop the warning about it. **Watch** undoes it.
+- **Not a tool** (extruders): for an `[extruder1]` that is not a toolhead, such as a filament feeder driven as an extruder. Tool changes, the Tool Switcher and per-tool filament leave it out; its heater still shows with the other temperatures. It takes effect after a restart, which the page offers. A new extruder asks whether it is a tool. **It's a tool** undoes it.
 
 A Klipper machine that isn't a printer, one whose `[printer]` section sets `kinematics: none`, is never warned about a missing nozzle heater.
 

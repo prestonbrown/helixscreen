@@ -15,7 +15,7 @@ inputs:
     description: One Android ABI (arm64-v8a, armeabi-v7a, x86_64).
     required: true
   save-cache:
-    description: Save the ccache at job end. Only main may save; see ccache-warm.yml.
+    description: Save the ccache after the compile and drop the generation it replaced (needs actions write). Only main may save; see ccache-warm.yml.
     required: false
     default: "false"
 
@@ -40,15 +40,29 @@ runs:
 
     # One cache per ABI: the three share no objects, and a restore-keys prefix
     # resolves to the newest entry, so one shared key would hand each ABI
-    # whichever ABI saved last. evict-old-files trims a saved cache to the
-    # entries this compile used.
+    # whichever ABI saved last. The action restores ccache-release-android-<abi>-*
+    # and never saves: its save is a post step, which runs after every step of
+    # the job, so nothing could follow it. With save-cache set, the steps at the
+    # end of this action trim, save and drop the superseded generation instead.
+    #
+    # max-size is a ceiling for the compile, not for what is saved: one ABI's
+    # generation restores at about 1 GB and a compile that misses widely writes
+    # over 1 GB more, so a 1.5 GB ceiling has ccache cleaning up mid-compile.
+    # A cleanup evicts the oldest entries first, which are the restored ones
+    # this compile has not reached yet. 3G holds a restored generation plus a
+    # compile's misses; the Trim ccache step at the end of this action cuts
+    # what is saved back to the entries the compile used.
     - name: Set up ccache
       uses: hendrikmuhs/ccache-action@v1.2.22
       with:
         key: release-android-${{ inputs.abi }}
-        max-size: 1500M
-        save: ${{ inputs.save-cache }}
-        evict-old-files: ${{ inputs.save-cache == 'true' && 'job' || '' }}
+        max-size: 3G
+        save: "false"
+
+    - name: Note the compile's start for the trim
+      if: inputs.save-cache == 'true'
+      shell: bash
+      run: echo "CCACHE_RUN_START=$(date +%s)" >> "$GITHUB_ENV"
 
     - name: Cache Gradle
       uses: actions/cache@v5
@@ -82,3 +96,29 @@ runs:
           exit 1
         fi
         ls -l "$dir"
+
+    # A hit refreshes an entry's mtime, so everything older than the compile is
+    # an entry this ABI's build no longer uses.
+    - name: Trim ccache
+      if: inputs.save-cache == 'true'
+      shell: bash
+      run: |
+        ccache --evict-older-than "$(( $(date +%s) - CCACHE_RUN_START + 60 ))s"
+        ccache -s
+
+    # The path is the one the action above restores (its cache_dir), so the
+    # release's restore through that action reads this entry; the key carries
+    # the family prefix that restore and cache-prune.yml both match on.
+    - name: Save ccache
+      if: inputs.save-cache == 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: ${{ github.workspace }}/.ccache
+        key: ccache-release-android-${{ inputs.abi }}-${{ github.run_id }}
+
+    - name: Drop the generation this save replaced
+      if: inputs.save-cache == 'true'
+      uses: ./.github/actions/drop-superseded-cache
+      with:
+        key: ccache-release-android-${{ inputs.abi }}-${{ github.run_id }}
+        family: ccache-release-android-${{ inputs.abi }}-

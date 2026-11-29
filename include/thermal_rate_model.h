@@ -137,7 +137,7 @@ class Config;
  * learned heating rates to Config between sessions.
  *
  * @thread_safety Main thread only. No internal synchronization.
- * apply_archetype_defaults() must be called via ui_queue_update() from background threads.
+ * apply_archetype_defaults() must be called via queue_update() from background threads.
  */
 class ThermalRateManager {
   public:

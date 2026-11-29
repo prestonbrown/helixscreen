@@ -2,6 +2,7 @@
 
 #include "ui_panel_calibration_tool_offset.h"
 
+#include "ui_batch_filament_modal.h"
 #include "ui_calibration_holds.h"
 #include "ui_callback_helpers.h"
 #include "ui_emergency_stop.h"
@@ -10,6 +11,7 @@
 #include "ui_modal.h"
 #include "ui_nav.h"
 
+#include "ams_state.h"
 #include "app_globals.h"
 #include "bed_plate_context.h"
 #include "calibration_abort.h"
@@ -17,6 +19,7 @@
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
 #include "display_numbering.h"
+#include "filament_op_execute.h"
 #include "format_utils.h"
 #include "i_moonraker_api.h"
 #include "lvgl.h"
@@ -659,6 +662,20 @@ void show_calibration_progress(const cal::ProgressEvent& event) {
     }
 }
 
+/// Send a PrinterPrompt procedure's gcode. The printer's prompt confirms and
+/// runs it; the panel could follow none of it.
+void send_prompt_procedure(const std::string& gcode) {
+    if (gcode.empty()) {
+        return;
+    }
+    MachineGcode cmd;
+    cmd.gcode = gcode;
+    cmd.log_name = gcode;
+    cmd.display_name = lv_tr("Tool Offsets");
+    helix::calibration::start_held_calibration_gcode(get_moonraker_api(), cmd,
+                                                     /*needs_home=*/false, "[ToolOffsetCal]");
+}
+
 } // namespace
 
 void init_tool_offset_row_handler() {
@@ -686,14 +703,24 @@ void open_tool_offset_cal_panel(lv_obj_t* parent_screen) {
         return;
     }
     case cal::ProcedureKind::PrinterPrompt: {
-        // The printer's prompt confirms and runs it; the panel could follow
-        // none of it.
-        MachineGcode cmd;
-        cmd.gcode = procedure.gcode;
-        cmd.log_name = procedure.gcode;
-        cmd.display_name = lv_tr("Tool Offsets");
-        helix::calibration::start_held_calibration_gcode(get_moonraker_api(), cmd,
-                                                         /*needs_home=*/false, "[ToolOffsetCal]");
+        // A macro that can leave heads out asks which to measure first. The
+        // picker's rows are the backend's heads; with none known yet (no
+        // backend, or one still discovering) the bare macro measures them all.
+        AmsBackend* backend = AmsState::instance().get_backend();
+        if (procedure.subset_heads > 0 && backend &&
+            !read_filament_head_view(backend, get_printer_state()).heads.empty()) {
+            BatchFilamentModal::show_owned(
+                HeadPickOp::CalibrateOffsets, [procedure](const std::vector<HeadPickRow>& chosen) {
+                    std::vector<int> heads;
+                    heads.reserve(chosen.size());
+                    for (const HeadPickRow& row : chosen) {
+                        heads.push_back(row.head);
+                    }
+                    send_prompt_procedure(cal::subset_gcode(procedure, heads));
+                });
+            return;
+        }
+        send_prompt_procedure(procedure.gcode);
         return;
     }
     case cal::ProcedureKind::Panel:

@@ -52,7 +52,7 @@ flowchart TB
 | [`src/ui/style_configs.cpp`](../../../src/ui/style_configs.cpp) | One `configure_*` function per `StyleRole`, writing palette colors into its style |
 | [`include/core/breakpoint.h`](../../../include/core/breakpoint.h) | The canonical 7-tier breakpoint ladder (`Micro`..`XXLarge`) and `breakpoint_for()` |
 | [`ui_xml/globals.xml`](../../../ui_xml/globals.xml) | Tiered `<px>`/`<str>`/`<color>` consts: the `globals` scope every `#token` resolves against |
-| [`src/ui/theme/theme_loader.cpp`](../../../src/ui/theme/theme_loader.cpp) | JSON theme loading: user themes dir first, then the 18 shipped defaults |
+| [`src/content/theme_loader.cpp`](../../../src/content/theme_loader.cpp) | JSON theme loading: user themes dir first, then the 18 shipped defaults |
 | [`include/layout_manager.h`](../../../include/layout_manager.h) + [`src/layout/layout_manager.cpp`](../../../src/layout/layout_manager.cpp) | Aspect-ratio classification, `--layout` override, `variant_chain()` |
 | [`assets/config/default_layout.json`](../../../assets/config/default_layout.json) | Home-grid anchor placements, keyed by layout variant then breakpoint |
 | [`src/settings/display_settings_manager.cpp`](../../../src/settings/display_settings_manager.cpp) | Dark-mode toggle and theme selection; persists `/dark_mode` and `/display/theme` |
@@ -93,7 +93,7 @@ Where `ui_xml/` is installed rather than edited, tokens are compiled in. [`src/g
 
 ### The theme engine: shared styles + the `helix_theme` wrapper
 
-A theme is a JSON file with `dark` and/or `light` 16-color `ModePalette`s plus non-color properties (border radius/width, shadow). The 16 slots are semantic and fixed: `screen_bg`, `overlay_bg`, `card_bg`, `elevated_bg`, `border`, `text`, `text_muted`, `text_subtle`, `primary`, `secondary`, `tertiary`, `info`, `success`, `warning`, `danger`, `focus` (`include/theme_loader.h#ModePalette`), which is exactly the set `theme_manager_get_color()` can resolve. A theme cannot invent new color names; it fills the slots. [`theme_loader.cpp`](../../../src/ui/theme/theme_loader.cpp) loads by name, the user's config dir `themes/` first, then `assets/config/themes/defaults/`. The active name comes from `/display/theme` in settings.json, overridable with the `HELIX_THEME` env var for testing and screenshots. Single-mode themes are legal; `ThemeModeSupport` records which.
+A theme is a JSON file with `dark` and/or `light` 16-color `ModePalette`s plus non-color properties (border radius/width, shadow). The 16 slots are semantic and fixed: `screen_bg`, `overlay_bg`, `card_bg`, `elevated_bg`, `border`, `text`, `text_muted`, `text_subtle`, `primary`, `secondary`, `tertiary`, `info`, `success`, `warning`, `danger`, `focus` (`include/theme_loader.h#ModePalette`), which is exactly the set `theme_manager_get_color()` can resolve. A theme cannot invent new color names; it fills the slots. [`theme_loader.cpp`](../../../src/content/theme_loader.cpp) loads by name, the user's config dir `themes/` first, then `assets/config/themes/defaults/`. The active name comes from `/display/theme` in settings.json, overridable with the `HELIX_THEME` env var for testing and screenshots. Single-mode themes are legal; `ThemeModeSupport` records which.
 
 Two cooperating pieces apply it, both behind [`theme_manager.h`](../../../include/theme_manager.h):
 
@@ -160,7 +160,7 @@ Editing this subsystem rarely needs C++. The workflows, in increasing order of c
 - **New theme**: copy any JSON from `assets/config/themes/defaults/` into the config dir's `themes/`, fill the 16 slots, select it in Settings > Appearance > Theme Colors. [`THEME_CONTRIBUTOR_GUIDE.md`](../THEME_CONTRIBUTOR_GUIDE.md) has the schema.
 - **New token**: add the full `_small`/`_medium`/`_large` triplet (plus optional outer tiers) to a *top-level* XML file, relaunch, reference `#name`. Then `make regen-tokens` and refresh the const golden (`HELIX_UPDATE_GOLDEN=1 ./build/bin/helix-tests "[theme_pins]"`); a token missing from the committed table renders unstyled on ESP32 and release builds only, which no native run will show you.
 - **A panel that differs on one screen shape**: branch in its own file (`LAYOUT_SYSTEM.md` § "Adapting a Panel"), keep every widget name, subject binding and callback in each branch, test with `--layout <class>` and the matching `-s`.
-- **Testing across sizes**: run with `-s/--size <preset>` (`micro`, `tiny`, `small`, `medium`, `large`, `xlarge`; `include/theme_manager.h#UI_SCREEN_MICRO_W` and its neighbours); combined with `--layout` this covers the geometry matrix without hardware.
+- **Testing across sizes**: run with `-s/--size <preset>` (`micro`, `tiny`, `small`, `medium`, `large`, `xlarge`; `include/core/breakpoint.h#UI_SCREEN_MICRO_W` and its neighbours); combined with `--layout` this covers the geometry matrix without hardware.
 
 The traps, in rough order of how often they bite:
 
@@ -178,7 +178,7 @@ The traps, in rough order of how often they bite:
 - **Overlay geometry is orientation-dependent and applied at push time.** Landscape puts the nav bar on the leading edge; portrait along the bottom ([`ui_xml/navigation_bar.xml`](../../../ui_xml/navigation_bar.xml), bound to `ui_is_portrait`). `ui_set_overlay_geometry()` (`src/ui/overlay_geometry.cpp#ui_set_overlay_geometry`) is the sole writer of an overlay's width (or, in portrait, height and alignment).
 - **`HELIX_THEME` overrides config at load, silently.** The settings.json value is untouched, so a test run with it set is not representative of what the device will load.
 - **Colors written from C++ are the walker's problem; XML token colors are not.** An inline `#token` color or a `<style>` token re-resolves on a switch by itself. A color C++ sets with `lv_obj_set_style_*` survives only if it matches a swap-map entry, so C++ should add a shared style or bind instead of writing palette values.
-- **Never ship a file into the user theme layer.** `config/themes/` is what `load_theme_from_file()` reads ahead of the shipped defaults, and a release copies `config/` into every install, so a theme file there shadows the real default and overwrites the user's own edit of it on update. Shipped themes live only in `assets/config/themes/defaults/`; `.gitignore` keeps `config/themes/*.json` out of the tree. Older installs can still hold the `nord.json` earlier releases put there: `ensure_themes_directory()` deletes it when its SHA-256 matches a shipped copy (`src/ui/theme/theme_loader.cpp#remove_shipped_theme_override`), so a user's own Nord edit survives.
+- **Never ship a file into the user theme layer.** `config/themes/` is what `load_theme_from_file()` reads ahead of the shipped defaults, and a release copies `config/` into every install, so a theme file there shadows the real default and overwrites the user's own edit of it on update. Shipped themes live only in `assets/config/themes/defaults/`; `.gitignore` keeps `config/themes/*.json` out of the tree. Older installs can still hold the `nord.json` earlier releases put there: `ensure_themes_directory()` deletes it when its SHA-256 matches a shipped copy (`src/content/theme_loader.cpp#remove_shipped_theme_override`), so a user's own Nord edit survives.
 - **A theme fills 16 fixed slots; it cannot add tokens.** New semantic colors mean new `ModePalette` slots in every theme JSON; reach for an explicit `_light`/`_dark` const pair in top-level XML first, which auto-registers.
 
 ## Going deeper
@@ -205,6 +205,6 @@ The traps, in rough order of how often they bite:
 11. `ui_xml/globals.xml#space_xxs_tiny`: the `space_*` ladder in situ; note the comments documenting the register-before-parse ordering traps.
 12. `src/layout/layout_manager.cpp#detect_layout_type`, then `src/layout/layout_manager.cpp#variant_chain`.
 13. [`assets/config/default_layout.json`](../../../assets/config/default_layout.json): the anchor table and its `_comment` fields; then `src/layout/panel_widget_config.cpp#build_default_grid` loading it through `variant_chain()`.
-14. `src/ui/theme/theme_loader.cpp#load_theme_from_file`: user-dir-first lookup, mode-support parsing.
+14. `src/content/theme_loader.cpp#load_theme_from_file`: user-dir-first lookup, mode-support parsing.
 15. `src/settings/display_settings_manager.cpp#set_dark_mode`: the settings side and its mode-support guards.
 16. [`scripts/check_xml_rules.py`](../../../scripts/check_xml_rules.py), the `responsive-token-scope` section: read it; it encodes the easiest way to silently break this subsystem.

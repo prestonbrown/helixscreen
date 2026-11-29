@@ -41,7 +41,7 @@ XMLTestFixture            per-instance PrinterState / MoonrakerClient / Moonrake
 
 **Always derive from one of these.** A hand-rolled fixture that calls `lv_init_safe()` and
 `lv_display_create()` looks sufficient and is not — it silently skips the UpdateQueue
-lifecycle, and anything that defers work through `ui_queue_update()` **never runs**. There is
+lifecycle, and anything that defers work through `helix::ui::queue_update()` **never runs**. There is
 no error; the code under test simply does nothing and the test fails on a value that looks
 like a logic bug.
 
@@ -59,7 +59,7 @@ class MyFixture : public LVGLTestFixture {   // ← not a bare class
 
 ### Deferred work needs an explicit drain
 
-Anything routed through `ui_queue_update()` / `tok.defer()` runs on the next queue tick, not
+Anything routed through `helix::ui::queue_update()` / `tok.defer()` runs on the next queue tick, not
 at call time. Drain before asserting:
 
 ```cpp

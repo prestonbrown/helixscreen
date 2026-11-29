@@ -112,9 +112,13 @@ class ClockWidget : public PanelWidget {
     // Update all clock subjects with current time/date/uptime
     void update_clock();
 
-    // Whether the time over the date fits this box at their widest, inside the
+    // Whether the time over the date (and, with @p with_uptime, the uptime under
+    // them) fits this box at their widest, inside the widget's own padding
+    bool time_and_date_fit(int width_px, int height_px, bool with_uptime = false) const;
+
+    // Whether the date and the uptime fit on one line at their widest, inside the
     // widget's own padding
-    bool time_and_date_fit(int width_px, int height_px) const;
+    bool date_and_uptime_fit(int width_px) const;
 
     // Static timer callback
     static void clock_timer_cb(lv_timer_t* timer);

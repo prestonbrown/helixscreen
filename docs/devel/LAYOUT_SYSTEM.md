@@ -1134,7 +1134,7 @@ parsed payload and the importing screen's grid. The payload is checked in full f
 refused import (non-positive grid axis, or no page keeping a known widget) changes and saves
 nothing. On success the layout is loaded as authored for its source grid and ported to the
 local grid by the same path a first visit to a new grid uses
-(`src/ui/home/layout_port.cpp#port_legacy_layout`). Every parked grid is discarded, since each is
+(`src/layout/layout_port.cpp#port_legacy_layout`). Every parked grid is discarded, since each is
 a port of the layout being replaced. The result is the user's own layout with no default
 marker, saved once.
 

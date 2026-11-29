@@ -47,22 +47,18 @@ using helix::HardwarePromptGates;
 
 namespace {
 
-/// The three conditions as the discovery pass wrote them out, one per prompt.
+/// The two conditions as the discovery pass wrote them out, one per prompt.
 struct Spec {
-    bool reconfig;
     bool deferred;
     bool mismatch;
 };
 
-Spec spec_for(const HardwarePromptGates& g, bool deferred_steps_empty) {
-    (void)deferred_steps_empty;
+Spec spec_for(const HardwarePromptGates& g) {
     return {
-        g.hw_changed && g.reconfig_steps_pending && !g.print_active && !g.wizard_blocked &&
-            !g.reconfig_shown,
         g.hardware_setup_deferred && g.hw_changed && !g.print_active && !g.wizard_blocked &&
-            !g.reconfig_steps_pending && !g.deferred_prompt_shown,
-        g.hw_changed && !g.print_active && !g.reconfig_steps_pending &&
-            !g.hardware_setup_deferred && !g.wizard_blocked && !g.type_mismatch_shown,
+            !g.deferred_prompt_shown,
+        g.hw_changed && !g.print_active && !g.hardware_setup_deferred && !g.wizard_blocked &&
+            !g.type_mismatch_shown,
     };
 }
 
@@ -71,33 +67,27 @@ HardwarePromptGates gates_from_bits(unsigned bits) {
     g.hw_changed = bits & 1u;
     g.print_active = bits & 2u;
     g.wizard_blocked = bits & 4u;
-    g.reconfig_steps_pending = bits & 8u;
-    g.hardware_setup_deferred = bits & 16u;
-    g.reconfig_shown = bits & 32u;
-    g.deferred_prompt_shown = bits & 64u;
-    g.type_mismatch_shown = bits & 128u;
+    g.hardware_setup_deferred = bits & 8u;
+    g.deferred_prompt_shown = bits & 16u;
+    g.type_mismatch_shown = bits & 32u;
     return g;
 }
 
 } // namespace
 
-TEST_CASE("choose_prompt agrees with the three gate conditions on every input",
+TEST_CASE("choose_prompt agrees with the two gate conditions on every input",
           "[hardware_prompt][discovery]") {
-    for (unsigned bits = 0; bits < 256; ++bits) {
+    for (unsigned bits = 0; bits < 64; ++bits) {
         for (bool steps_empty : {false, true}) {
             const HardwarePromptGates g = gates_from_bits(bits);
-            const Spec spec = spec_for(g, steps_empty);
+            const Spec spec = spec_for(g);
             const HardwarePrompt got = choose_prompt(g, [steps_empty] { return steps_empty; });
             CAPTURE(bits, steps_empty);
 
             // Mutually exclusive: the encoding as one enum loses nothing.
-            CHECK(static_cast<int>(spec.reconfig) + static_cast<int>(spec.deferred) +
-                      static_cast<int>(spec.mismatch) <=
-                  1);
+            CHECK(static_cast<int>(spec.deferred) + static_cast<int>(spec.mismatch) <= 1);
 
-            if (spec.reconfig) {
-                CHECK(got == HardwarePrompt::Reconfig);
-            } else if (spec.deferred) {
+            if (spec.deferred) {
                 CHECK(got == (steps_empty ? HardwarePrompt::DeferredSilent
                                           : HardwarePrompt::DeferredOffer));
             } else if (spec.mismatch) {
@@ -134,9 +124,6 @@ TEST_CASE("choose_prompt asks for the deferred steps only when an offer is due",
     g = due;
     g.hw_changed = false;
     CHECK(choose_prompt(g, counting) == HardwarePrompt::None);
-    g = due;
-    g.reconfig_steps_pending = true;
-    CHECK(choose_prompt(g, counting) == HardwarePrompt::Reconfig);
     g = due;
     g.deferred_prompt_shown = true;
     CHECK(choose_prompt(g, counting) == HardwarePrompt::None);

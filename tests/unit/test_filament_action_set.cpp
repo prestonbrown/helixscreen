@@ -407,6 +407,25 @@ TEST_CASE("runout target: the runout's lane names the head and its source",
     CHECK(runout_target_slot(nullptr, 1, /*load=*/true) == -1);
 }
 
+TEST_CASE("head picker: an offset calibration offers every head, all chosen",
+          "[filament][actions][tool_offset_cal]") {
+    // Measuring moves no filament: a manual, empty or mounted head is measured
+    // like any other.
+    FilamentHeadView view =
+        view_of({loaded_head(0), loaded_head(1), ready_head(2), manual_head(3)});
+    view.mounted_head = 1;
+    view.selected_head = 1;
+    const auto rows = decide_head_picker_rows(view, HeadPickOp::CalibrateOffsets);
+    REQUIRE(rows.size() == 4);
+    for (const auto& row : rows) {
+        INFO("head " << row.head);
+        CHECK(row.enabled);
+        CHECK(row.preselected);
+        CHECK(row.slot == -1);
+    }
+    CHECK_FALSE(single_select(HeadPickOp::CalibrateOffsets));
+}
+
 TEST_CASE("head picker: seat by hand offers every tool, none chosen", "[filament][actions]") {
     FilamentHeadView view =
         view_of({loaded_head(0), loaded_head(1), ready_head(2), manual_head(3)});

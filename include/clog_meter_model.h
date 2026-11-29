@@ -25,7 +25,7 @@ namespace helix::ui {
  * without LVGL. Renderers are left with only the drawing.
  *
  * Main thread only, like the observers it wraps: AmsState publishes through
- * ui_queue_update(), so callbacks arrive on the UI thread and may touch
+ * queue_update(), so callbacks arrive on the UI thread and may touch
  * widgets directly.
  */
 class ClogMeterModel {

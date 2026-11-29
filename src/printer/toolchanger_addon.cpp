@@ -610,13 +610,9 @@ std::optional<AfcStateReading> read_afc_state(const nlohmann::json& status) {
     }
     // The afclite shim registers itself as `zmod_afclite` and aliases `AFC`;
     // either can carry a delta. The built-in emulation publishes `AFC` alone.
-    const auto it = status.find("zmod_afclite");
-    const auto alias = status.find("AFC");
-    const nlohmann::json* obj = nullptr;
-    if (it != status.end() && it->is_object()) {
-        obj = &*it;
-    } else if (alias != status.end() && alias->is_object()) {
-        obj = &*alias;
+    const nlohmann::json* obj = helix::json_util::find_object(status, "zmod_afclite");
+    if (obj == nullptr) {
+        obj = helix::json_util::find_object(status, "AFC");
     }
     if (obj == nullptr) {
         return std::nullopt;

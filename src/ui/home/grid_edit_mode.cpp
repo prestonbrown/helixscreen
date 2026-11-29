@@ -1327,12 +1327,7 @@ int GridEditMode::dot_count(int ncols, int nrows, int col_step, int row_step) {
 }
 
 std::pair<int, int> GridEditMode::snap_step_for(const std::string& widget_id) {
-    const auto* def = find_widget_def(widget_id);
-    if (!def) {
-        return {GridLayout::TRACKS_PER_CELL, GridLayout::TRACKS_PER_CELL};
-    }
-    return {def->supports_half_col ? 1 : GridLayout::TRACKS_PER_CELL,
-            def->supports_half_row ? 1 : GridLayout::TRACKS_PER_CELL};
+    return widget_snap_steps(widget_id);
 }
 
 GridEditMode::ResizeResult GridEditMode::compute_resize_result(ResizeEdge edge, int orig_col,

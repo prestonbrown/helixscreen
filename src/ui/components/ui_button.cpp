@@ -1302,7 +1302,7 @@ void ui_button_apply(lv_xml_parser_state_t* state, const char** attrs) {
     const char* label_hidden_subject = lv_xml_get_value_of(attrs, "label_hidden_subject");
     const char* label_hidden_ref = lv_xml_get_value_of(attrs, "label_hidden_if_eq");
     if (label_hidden_bp) {
-        label_hidden_subject = "ui_breakpoint";
+        label_hidden_subject = helix::kBreakpointSubjectName;
         label_hidden_ref = label_hidden_bp;
     }
     // Hiding the label collapses the button to its icon, so a button with no
@@ -1367,7 +1367,7 @@ void ui_button_apply(lv_xml_parser_state_t* state, const char** attrs) {
         data->row_height_set = true;
     }
     if (stacked_bp && data && data->magic == UiButtonData::kMagic && data->icon && data->label) {
-        lv_subject_t* bp_subject = lv_xml_get_subject(&state->scope, "ui_breakpoint");
+        lv_subject_t* bp_subject = lv_xml_get_subject(&state->scope, helix::kBreakpointSubjectName);
         if (bp_subject) {
             intptr_t ref_val = static_cast<intptr_t>(atoi(stacked_bp));
             lv_subject_add_observer_obj(

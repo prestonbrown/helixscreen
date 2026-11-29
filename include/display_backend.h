@@ -15,6 +15,7 @@
 
 #include "board_identity.h"
 #include "core/data_root_resolver.h"
+#include "core/file_io.h"
 #include "core/text_io.h"
 #include "display_metrics.h"
 #include "input_wake_source_list.h"

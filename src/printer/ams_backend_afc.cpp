@@ -14,6 +14,7 @@
 #include "core/error_reporting.h"
 #include "core/text_io.h"
 #include "core/update_queue.h"
+#include "dryer_request.h"
 #include "error_wording.h"
 #include "fault_path_position.h"
 #include "filament_variants.h"
@@ -2937,8 +2938,10 @@ AmsError AmsBackendAfc::start_drying(float temp_c, int duration_min, int fan_pct
     if (!IMoonrakerAPI::is_safe_gcode_param(name)) {
         return AmsErrorHelper::invalid_parameter("unit name " + name);
     }
-    if (auto refusal = helix::ace::check_dryer_request(dryer, temp_c, duration_min)) {
-        return *refusal;
+    const auto limits = DryerLimits::of(dryer);
+    const auto verdict = classify_dryer_request(limits, temp_c, duration_min);
+    if (!verdict.accepted()) {
+        return dryer_refusal_error(verdict, limits);
     }
     spdlog::info("[AMS AFC] Starting ACE dryer on {}: {}°C for {} minutes", name, temp_c,
                  duration_min);
@@ -2964,13 +2967,7 @@ AmsError AmsBackendAfc::stop_drying(int unit) {
 }
 
 AmsError AmsBackendAfc::update_drying(float temp_c, int duration_min, int fan_pct, int unit) {
-    auto err = stop_drying(unit);
-    if (!err.success()) {
-        return err;
-    }
-    const auto [target_temp, target_duration] =
-        helix::ace::restart_request(get_dryer_info(unit), temp_c, duration_min);
-    return start_drying(target_temp, target_duration, fan_pct, unit);
+    return restart_drying(*this, temp_c, duration_min, fan_pct, unit);
 }
 
 bool AmsBackendAfc::supports_tool_park() const {
@@ -4752,8 +4749,7 @@ AmsError AmsBackendAfc::do_unload_filament(int slot_index) {
         // Resolve the requested lane so AFC unloads THAT lane, picking up its
         // tool first if it isn't the one on the shuttle (#999). slot_index < 0
         // (the default) means "unload whatever is loaded" and leaves lane_name
-        // empty; an out-of-range index resolves to "" too, falling back to the
-        // active-lane unload.
+        // empty. An index no slot has is refused before this hook runs.
         lane_name = slots_.name_of(slot_index);
     }
 
@@ -5398,6 +5394,9 @@ AmsError AmsBackendAfc::enqueue_lane_unload(const std::string& lane_name) {
         }
     }
     if (fire_now) {
+        // The queue sets no action, and AFC reports Idle between its
+        // LANE_UNLOADs: the queue is the operation cancel() and Abort reach.
+        set_eject_queue_running(true);
         dispatch_lane_unload(lane_name);
     }
     return AmsErrorHelper::success();
@@ -5444,16 +5443,33 @@ void AmsBackendAfc::dispatch_lane_unload(const std::string& lane_name) {
 
 void AmsBackendAfc::on_lane_unload_done() {
     std::string next_lane;
+    bool queue_done = false;
     {
         std::lock_guard<std::mutex> lock(eject_queue_mutex_);
         if (pending_eject_lanes_.empty()) {
             eject_in_flight_ = false;
-            return;
+            queue_done = true;
+        } else {
+            next_lane = std::move(pending_eject_lanes_.front());
+            pending_eject_lanes_.pop_front();
         }
-        next_lane = std::move(pending_eject_lanes_.front());
-        pending_eject_lanes_.pop_front();
+    }
+    if (queue_done) {
+        set_eject_queue_running(false);
+        return;
     }
     dispatch_lane_unload(next_lane);
+}
+
+void AmsBackendAfc::set_eject_queue_running(bool running) {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (system_info_.hidden_operation == running) {
+            return;
+        }
+        system_info_.hidden_operation = running;
+    }
+    emit_event(EVENT_STATE_CHANGED);
 }
 
 void AmsBackendAfc::on_klipper_restarted() {
@@ -5471,7 +5487,7 @@ void AmsBackendAfc::on_klipper_restarted() {
     }
 }
 
-AmsError AmsBackendAfc::cancel() {
+AmsError AmsBackendAfc::do_cancel() {
     // Drop any queued LANE_UNLOAD requests — the user wants to abort, not chain
     // through a pile of pending ejects after RESET_FAILURE. We deliberately do
     // NOT clear `eject_in_flight_`: the in-flight LANE_UNLOAD's completion
@@ -5726,16 +5742,8 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
     emit_event(kEventSlotChanged, std::to_string(slot_index));
 
     if (!rejected_material.empty()) {
-        AmsError partial(AmsResult::COMMAND_FAILED,
-                         "Material '" + rejected_material +
-                             "' contains characters that cannot be "
-                             "sent as a G-code parameter",
-                         lv_tr("Couldn't save the material name"),
-                         lv_tr("Everything else was saved. Rename the material using letters, "
-                               "digits, spaces, and + - _ . ( ) /"));
         // Every other write above has already gone out, the spool id included.
-        partial.partially_applied = true;
-        return partial;
+        return AmsErrorHelper::material_not_sendable(rejected_material, /*rest_saved=*/true);
     }
 
     return AmsErrorHelper::success();
@@ -5767,6 +5775,11 @@ AmsBackendAfc::lane_rfid_tag_locked(const std::string& lane_name) const {
         return ace->second.slot_tags[static_cast<size_t>(slot)];
     }
     return std::nullopt;
+}
+
+std::string AmsBackendAfc::tag_lane_name(int slot_index) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return slots_.name_of(slot_index);
 }
 
 std::optional<helix::ams::TagReading> AmsBackendAfc::tag_reading(int slot_index) const {
@@ -5812,7 +5825,9 @@ bool AmsBackendAfc::tool_registered_locked(int tool_number) const {
         return false;
     }
     if (afc_tool_cmds_.empty()) {
-        return true;
+        // AFC registers a T<n> for every tool in every lane's map, and the
+        // default map gives the lanes T0 up to one less than the lane count.
+        return tool_number < slots_.slot_count() || lane_carrying_tool_locked(tool_number) >= 0;
     }
     // HEAD_LABEL_OK: matches a lane's own T<n> macro against AFC's registered commands
     const std::string cmd = "T" + std::to_string(tool_number);

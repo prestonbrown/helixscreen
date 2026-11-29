@@ -571,16 +571,17 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
      */
     void dispatch_method_callback(const std::string& method, const json& msg);
 
+  protected:
     /**
-     * @brief Dispatch printer status to notify AND method-callback registrants
+     * @brief Hand each delivered status to method-callback registrants too
      *
      * The live WebSocket path delivers notify_status_update to method-callback
      * registrants too (plugin subscriptions among them), so the mock's
      * synthetic status updates must reach those listeners as well.
      */
-    void dispatch_status_update(const json& status, bool from_cached_snapshot = false,
-                                bool whole_objects = false) override;
+    void on_status_delivered(const json& notification) override;
 
+  public:
     /**
      * @brief Set heaters list for testing
      * @param heaters List of heater names (e.g., "extruder", "heater_bed")
@@ -1533,6 +1534,16 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
     /// printer.objects.query / subscribe handlers read it).
     bool is_mock_lane_status() const;
     [[nodiscard]] nlohmann::json lane_status_json() const;
+    /// HELIX_MOCK_AMS=ace: the ACEPRO driver on one ACE Pro, and the objects it
+    /// publishes (`ace`, its `ace_state` twin and `ace_instance_0`), keyed as
+    /// Klipper names them; {} in any other mode (public: the
+    /// printer.objects.query / subscribe handlers read it).
+    bool is_mock_ace() const;
+    [[nodiscard]] nlohmann::json ace_status_json() const;
+    /// The tag reader beside the lane_status mock: a `lane_tags <name>` object
+    /// (SPEC.md §2.4) reporting a tag on lane1 and the UID last read on lane2.
+    static constexpr const char* kMockLaneTagsObject = "lane_tags mock_reader";
+    [[nodiscard]] nlohmann::json lane_tags_json() const;
     /// Happy Hare mock hardware: "mmu" is published (moonraker_client_mock_happy_hare.cpp).
     bool is_mock_happy_hare() const;
     /// The Happy Hare `mmu` frame: a v4 ERCF unit whose state follows the MMU_* commands.
@@ -2948,7 +2959,8 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
         std::string vendor;    ///< spool_vendor, from SET_FILAMENT_INFO
         int extruder_temp = 0; ///< 0 = none, from AFC_SET_SPOOL_TEMP
         int bed_temp = 0;      ///< 0 = none
-        int fault = 0;         ///< 2 = short of its load sensor, 3 = of the toolhead's post-gear
+        int fault = 0; ///< 1 = ran out at its prep sensor, 2 = short of its load sensor, 3 = of
+                       ///< the toolhead's post-gear
     };
     mutable std::mutex afc_mutex_;
     std::vector<AfcLane> afc_lanes_;
@@ -3187,6 +3199,37 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
     void service_openams_dryers(double dt_s);
     [[nodiscard]] nlohmann::json openams_device_json(int unit) const;
 
+    // --- ACEPRO mock hardware (moonraker_client_mock_ace.cpp) ----------------
+    // HELIX_MOCK_AMS=ace: the manager and one unit in the #1069 capture's shape,
+    // so real discovery builds the production AmsBackendAce on its object path.
+    /// One slot of the unit's inventory, as `ace_instance_0.slots[]` states it.
+    struct AceMockSlot {
+        std::string status;
+        std::array<int, 3> color;
+        std::string material;
+        int temp;
+    };
+    /// The manager's seat and swap target, its two path sensors, the unit's
+    /// inventory, feed assist and dryer. Guarded by ace_mutex_.
+    int ace_current_index_{0};
+    int ace_target_index_{-1};
+    bool ace_rdm_sensor_{true};
+    bool ace_toolhead_sensor_{true};
+    int ace_feed_assist_slot_{0};
+    std::array<AceMockSlot, 4> ace_slots_{};
+    std::string ace_dryer_status_{"stop"};
+    int ace_dryer_target_{0};
+    int ace_dryer_duration_min_{0};
+    double ace_dryer_remain_s_{0.0};
+    double ace_unit_temp_{34.0};
+    mutable std::mutex ace_mutex_;
+    /// Caller holds ace_mutex_.
+    [[nodiscard]] nlohmann::json ace_manager_json_locked() const;
+    [[nodiscard]] nlohmann::json ace_instance_json_locked() const;
+    void init_ace();
+    /// Walk the dryer's countdown and the unit temperature by @p dt_s simulated seconds.
+    void service_ace_dryer(double dt_s);
+
     /// The `box` object frame, stock K1 shape (T1 unit, four bays).
     [[nodiscard]] nlohmann::json cfs_box_status_json() const;
     /// Emit the BOX_FIND_CUT_POS response lines synchronously inside
@@ -3285,6 +3328,9 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
     /// CHANGE_TOOL LANE= and TOOL_UNLOAD on the lane_status producer, which
     /// move its current_lane.
     GcodeResult gcode_lane_status(const std::string& gcode);
+    /// ACE_CHANGE_TOOL, ACE_START_DRYING / ACE_STOP_DRYING, ACE_ENABLE /
+    /// ACE_DISABLE_FEED_ASSIST and ACE_SET_SLOT, as the driver answers them.
+    GcodeResult gcode_ace(const std::string& gcode);
     /// The producer's lane_data records, one per lane, written as it would.
     void seed_lane_status_records();
     /// The T<n> lane_data records a tool changer's identity lives in (MedusaHC and plain

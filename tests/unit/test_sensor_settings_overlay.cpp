@@ -680,3 +680,92 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Sensor settings: no section's last row draw
         }
     }
 }
+
+// ============================================================================
+// Toggles, clicked on the real switches
+// ============================================================================
+
+namespace {
+
+void flip_switch(lv_obj_t* sw, bool on) {
+    if (on) {
+        lv_obj_add_state(sw, LV_STATE_CHECKED);
+    } else {
+        lv_obj_remove_state(sw, LV_STATE_CHECKED);
+    }
+    lv_obj_send_event(sw, LV_EVENT_VALUE_CHANGED, nullptr);
+}
+
+} // namespace
+
+TEST_CASE_METHOD(
+    LVGLUITestFixture,
+    "Sensor settings: a switch sensor's Enabled toggle appears with a role and is saved",
+    "[sensors][settings][ui_interaction]") {
+    ScopedSensorManagers sensors(every_kind_discovery());
+    lv_obj_t* root = activate_overlay(test_screen());
+    lv_obj_t* list = lv_obj_find_by_name(root, "switch_sensors_list");
+    REQUIRE(list != nullptr);
+    // Enabled means nothing for a sensor with no role.
+    select_option(lv_obj_find_by_name(list, "role_dropdown"), 0);
+    ScopedSensorManagers::drain();
+    CHECK(lv_obj_is_hidden(lv_obj_find_by_name(list, "row_toggle_group")));
+
+    select_option(lv_obj_find_by_name(list, "role_dropdown"), 2);
+    ScopedSensorManagers::drain();
+    CHECK_FALSE(lv_obj_is_hidden(lv_obj_find_by_name(list, "row_toggle_group")));
+
+    auto& filament = helix::FilamentSensorManager::instance();
+    REQUIRE(filament.entries()[0].enabled);
+    flip_switch(lv_obj_find_by_name(list, "row_toggle"), false);
+    ScopedSensorManagers::drain();
+    CHECK_FALSE(filament.entries()[0].enabled);
+    CHECK(SensorManagerTestAccess::settings_json(filament)["sensors"][0]["enabled"] == false);
+
+    flip_switch(lv_obj_find_by_name(list, "row_toggle"), true);
+    CHECK(filament.entries()[0].enabled);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "Sensor settings: the switch master toggle sets and saves monitoring",
+                 "[sensors][settings][ui_interaction]") {
+    ScopedSensorManagers sensors(every_kind_discovery());
+    auto& filament = helix::FilamentSensorManager::instance();
+    filament.set_master_enabled(true);
+    lv_obj_t* root = activate_overlay(test_screen());
+    ScopedSensorManagers::drain();
+    lv_obj_t* master = lv_obj_find_by_name(root, "switch_master_toggle");
+    REQUIRE(master != nullptr);
+    CHECK(lv_obj_has_state(master, LV_STATE_CHECKED));
+
+    flip_switch(master, false);
+    CHECK_FALSE(filament.is_master_enabled());
+    CHECK(SensorManagerTestAccess::settings_json(filament)["master_enabled"] == false);
+
+    flip_switch(master, true);
+    CHECK(filament.is_master_enabled());
+    filament.set_master_enabled(true);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "Sensor settings: the door check toggle and an input's Invert toggle are saved",
+                 "[sensors][settings][input_sensors][ui_interaction]") {
+    ScopedSensorManagers sensors(every_kind_discovery());
+    auto& input = helix::sensors::InputSensorManager::instance();
+    const bool door_check_before = input.door_check_enabled();
+    lv_obj_t* root = activate_overlay(test_screen());
+    ScopedSensorManagers::drain();
+
+    lv_obj_t* door = lv_obj_find_by_name(root, "door_check_toggle");
+    REQUIRE(door != nullptr);
+    flip_switch(door, !door_check_before);
+    CHECK(input.door_check_enabled() == !door_check_before);
+    CHECK(SensorManagerTestAccess::settings_json(input)["door_check"] == !door_check_before);
+
+    lv_obj_t* list = lv_obj_find_by_name(root, "input_sensors_list");
+    REQUIRE(list != nullptr);
+    REQUIRE_FALSE(input.row(0).toggle_value);
+    flip_switch(lv_obj_find_by_name(list, "row_toggle"), true);
+    CHECK(input.row(0).toggle_value);
+    input.set_door_check_enabled(door_check_before);
+}

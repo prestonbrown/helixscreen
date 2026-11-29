@@ -8,6 +8,7 @@
 #include "ams_state.h"
 #include "app_globals.h"
 #include "config.h"
+#include "core/file_io.h"
 #include "core/http_executor.h"
 #include "core/run_after.h"
 #include "core/static_subject_registry.h"
@@ -1347,7 +1348,9 @@ void AmsBackendAd5xIfs::update_slot_from_state(int slot_index) {
         // lane. The record is filed either way: "nothing observed" and "no
         // translation ran" are different facts.
         if (ifs_status_ports_seen_.load() || has_per_port_sensors_) {
-            sensed.present = port_presence_[idx];
+            // The seated lane holding the head's filament is present whatever its port
+            // reads: the tail of a spool has cleared the port sensor and still prints.
+            sensed.present = port_presence_[idx] || entry->info.status == SlotStatus::LOADED;
         }
         helix::ams::ingest(lane_id(slot_index), sensed);
 
@@ -2853,7 +2856,7 @@ AmsError AmsBackendAd5xIfs::clear_fault(int /*slot_index*/) {
     return execute_gcode("IFS_UNLOCK");
 }
 
-AmsError AmsBackendAd5xIfs::cancel() {
+AmsError AmsBackendAd5xIfs::do_cancel() {
     auto err = check_preconditions();
     if (!err.success())
         return err;
@@ -3664,6 +3667,16 @@ AmsError AmsBackendAd5xIfs::enable_bypass() {
     auto err = check_preconditions();
     if (!err.success())
         return err;
+    {
+        // The head reading the unload routing trusts: filament there is
+        // unloaded before bypass takes the path.
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (!head_empty_for_unload_routing_locked()) {
+            return AmsError(AmsResult::WRONG_STATE, "Unload filament first",
+                            lv_tr("Filament is still loaded. Unload it before enabling bypass."),
+                            "");
+        }
+    }
 
     spdlog::info("{} Enabling bypass (external) mode", backend_log_tag());
     if (!has_ifs_vars_) {
@@ -5038,7 +5051,7 @@ bool AmsBackendAd5xIfs::apply_zmod_status_objects(const json& status) {
     std::optional<int> ffm_channel;
     bool saw_object = false;
 
-    if (auto it = status.find("zmod_ifs"); it != status.end() && it->is_object()) {
+    if (const auto* it = json_util::find_object(status, "zmod_ifs")) {
         ad5x::read_ifs_status_object(*it, result);
         saw_object = true;
 
@@ -5089,7 +5102,7 @@ bool AmsBackendAd5xIfs::apply_ifs_module_objects(const json& status) {
     std::string activity;
     std::string error_text;
 
-    if (auto it = status.find("ifs"); it != status.end() && it->is_object()) {
+    if (const auto* it = json_util::find_object(status, "ifs")) {
         auto obj = ad5x::parse_ifs_module_object(*it);
         if (obj.loaded_ports) {
             result.ifs_ports =
@@ -5306,8 +5319,16 @@ void AmsBackendAd5xIfs::apply_zcolor_result(const ZColorSilentResult& result) {
             // snapshot — never the last-known port_presence_, which lags and would
             // wrongly reject a freshly-seated Chan on a frame that carried no Ports
             // reading (the plugin path applies Chan without Ports).
+            // The one lane both pointers name, with the head switch reading filament, is the
+            // seated lane even when its port reads empty: the tail of a spool has cleared the
+            // port sensor and still sits in the toolhead, and the lane prints. It only keeps a
+            // lane already seated (or remembered across a reboot): a cold-ejected lane the
+            // sticky FFMInfo.channel still names must not take the seat.
+            const bool tail_at_head =
+                chan > 0 && chan == ffm_channel_ && head_switch_seen_ && head_switch_present_ &&
+                (seated_chan_ == chan || persisted_seated_slot_ == std::optional<int>(chan - 1));
             const bool chan_lane_empty =
-                (valid_port(chan) && frame_port_present(result, chan) == false);
+                !tail_at_head && (valid_port(chan) && frame_port_present(result, chan) == false);
 
             // Same corroboration for FFMInfo.channel. It is sticky (only the ~5s
             // JSON poll refreshes it, only an eject clears it), so right after a
@@ -5319,6 +5340,7 @@ void AmsBackendAd5xIfs::apply_zcolor_result(const ZColorSilentResult& result) {
             // port_presence_), mirroring chan_lane_empty; on a Ports-less frame
             // the pointer is adopted as it stands.
             const bool ffm_lane_empty =
+                !tail_at_head &&
                 (valid_port(ffm_channel_) && frame_port_present(result, ffm_channel_) == false);
 
             // Adventurer5M.json's FFMInfo.channel is the firmware's own persistent

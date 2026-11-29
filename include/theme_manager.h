@@ -314,19 +314,7 @@ class ThemeManager {
 // Responsive breakpoints — authoritative definition lives in ui_breakpoint.h
 #include "ui_breakpoint.h"
 
-// Screen size presets for CLI (-s flag) — named to match responsive breakpoints
-#define UI_SCREEN_MICRO_W 480
-#define UI_SCREEN_MICRO_H 272
-#define UI_SCREEN_TINY_W 480
-#define UI_SCREEN_TINY_H 320
-#define UI_SCREEN_SMALL_W 480
-#define UI_SCREEN_SMALL_H 400
-#define UI_SCREEN_MEDIUM_W 800
-#define UI_SCREEN_MEDIUM_H 480
-#define UI_SCREEN_LARGE_W 1024
-#define UI_SCREEN_LARGE_H 600
-#define UI_SCREEN_XLARGE_W 1280
-#define UI_SCREEN_XLARGE_H 720
+// Screen size presets for CLI (-s flag) live with the tiers in core/breakpoint.h.
 
 // Spacing tokens (read with theme_manager_get_spacing()):
 //   space_xxs, space_xs, space_sm, space_md, space_lg, space_xl
@@ -654,7 +642,8 @@ bool theme_manager_supports_light_mode();
 /**
  * @brief Apply theme with specified dark mode setting
  *
- * Unified function for ALL live theme changes. Replaces both toggle and preview.
+ * Unified function for ALL live theme changes, and it ends any preview;
+ * theme_manager_preview() runs the same apply marked as a preview.
  * Sets active theme + dark mode, rebuilds palettes, re-registers XML constants,
  * refreshes widget tree, and fires theme change notification.
  *
@@ -662,6 +651,27 @@ bool theme_manager_supports_light_mode();
  * @param dark_mode Whether to use dark mode
  */
 void theme_manager_apply_theme(const helix::ThemeData& theme, bool dark_mode);
+
+namespace helix {
+
+/**
+ * @brief Whether the theme on screen is a preview the user has not applied
+ *
+ * theme_manager_preview() starts one; theme_manager_apply_theme() and
+ * theme_end_preview() end it.
+ */
+bool theme_preview_active();
+
+/**
+ * @brief Keep the previewed theme as the applied one
+ *
+ * Ends the preview without re-applying, and fires the theme change
+ * notification so listeners that ignore previews see the result. Does
+ * nothing when no preview is on screen.
+ */
+void theme_end_preview();
+
+} // namespace helix
 
 /**
  * @brief Get the theme change notification subject
@@ -700,19 +710,17 @@ lv_subject_t* theme_manager_get_breakpoint_subject();
 void theme_manager_notify_change();
 
 /**
- * @brief Preview theme colors (delegates to theme_manager_apply_theme)
+ * @brief Show a theme the user is trying out, in the current mode
  *
- * @deprecated Use theme_manager_apply_theme() directly. This wrapper exists
- * for backward compatibility with existing callers.
+ * Applies it as theme_manager_apply_theme() does but marks it a preview
+ * (helix::theme_preview_active()) until it is applied or ended.
  *
  * @param theme Theme data to preview
  */
 void theme_manager_preview(const helix::ThemeData& theme);
 
 /**
- * @brief Preview theme colors with explicit dark mode
- *
- * @deprecated Use theme_manager_apply_theme() directly.
+ * @brief Show a theme the user is trying out, in the given mode
  *
  * @param theme Theme data to preview
  * @param is_dark Whether to preview in dark mode

@@ -3,6 +3,7 @@
 #include "print_photos.h"
 
 #include "json_utils.h"
+#include "sort_small.h"
 
 #include <spdlog/fmt/fmt.h>
 
@@ -20,7 +21,7 @@ bool known_kind(const std::string& kind) {
 
 // Layer photo first, as the plugin orders them.
 void sort_photos(std::vector<PrintPhoto>& photos) {
-    std::stable_sort(photos.begin(), photos.end(), [](const PrintPhoto& a, const PrintPhoto& b) {
+    helix::sort_small(photos.begin(), photos.end(), [](const PrintPhoto& a, const PrintPhoto& b) {
         return a.kind == kPhotoKindLayer && b.kind != kPhotoKindLayer;
     });
 }
@@ -185,11 +186,11 @@ nlohmann::json photo_record_with(const nlohmann::json& record, const std::string
     }
     photos.push_back(nlohmann::json{
         {"kind", kind}, {"path", path}, {"size", size}, {"taken_at", taken_at}, {"source", "app"}});
-    std::stable_sort(photos.begin(), photos.end(),
-                     [](const nlohmann::json& a, const nlohmann::json& b) {
-                         return json_util::safe_string(a, "kind", "") == kPhotoKindLayer &&
-                                json_util::safe_string(b, "kind", "") != kPhotoKindLayer;
-                     });
+    helix::sort_small(photos.begin(), photos.end(),
+                      [](const nlohmann::json& a, const nlohmann::json& b) {
+                          return json_util::safe_string(a, "kind", "") == kPhotoKindLayer &&
+                                 json_util::safe_string(b, "kind", "") != kPhotoKindLayer;
+                      });
     out["photos"] = std::move(photos);
     return out;
 }

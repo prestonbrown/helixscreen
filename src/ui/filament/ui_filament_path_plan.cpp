@@ -270,8 +270,22 @@ RailArtRect through_art_rect(const FilamentPathData& data, const BaseGeometry& g
     return size.w > 0 ? RailArtRect{center_x - size.w / 2, top, size.w, size.h} : RailArtRect{};
 }
 
+int32_t canvas_head_scale(const FilamentPathData& data, const BaseGeometry& g) {
+    // A view scale sizes its own head.
+    if (view_unit(data) > 0.0f)
+        return data.theme.extruder_scale;
+    float bottom_ratio = kToolheadGlyphBottomRatio;
+    if (data.topology == static_cast<int>(PathTopology::PARALLEL))
+        bottom_ratio = kParallelGlyphBottomRatio;
+    else if (data.topology == static_cast<int>(PathTopology::MIXED))
+        bottom_ratio = kMixedGlyphBottomRatio;
+    // The head's rows run top to bottom inclusive, so it needs one more than its bottom-top.
+    return head_scale_within_height(data.theme.extruder_scale,
+                                    (float)g.height * bottom_ratio - 1.0f);
+}
+
 int32_t linear_hub_nozzle_y(const FilamentPathData& data, const BaseGeometry& g) {
-    return linear_hub_nozzle_y(data, g, data.theme.extruder_scale);
+    return linear_hub_nozzle_y(data, g, canvas_head_scale(data, g));
 }
 
 int32_t linear_hub_nozzle_y(const FilamentPathData& data, const BaseGeometry& g, int32_t scale) {
@@ -303,10 +317,10 @@ int32_t linear_hub_required_height(const FilamentPathData& data, BaseGeometry g)
     const bool wants_buffer = data.buffer_present && !data.hub_on_toolhead && !data.buffer_in_hub;
     const auto fits = [&](int32_t height) {
         g.height = height;
-        const int32_t nozzle = linear_hub_nozzle_y(data, g, data.theme.extruder_scale);
-        const LinearHubFrame f =
-            compute_linear_hub_frame(data, g, toolhead_top_y(nozzle, data.theme.extruder_scale));
-        if (f.tool_scale != data.theme.extruder_scale || (wants_buffer && !f.has_buffer))
+        const int32_t scale = canvas_head_scale(data, g);
+        const int32_t nozzle = linear_hub_nozzle_y(data, g, scale);
+        const LinearHubFrame f = compute_linear_hub_frame(data, g, toolhead_top_y(nozzle, scale));
+        if (f.tool_scale != scale || (wants_buffer && !f.has_buffer))
             return false;
         if (data.view_hub_h <= 0)
             return true;
@@ -315,7 +329,7 @@ int32_t linear_hub_required_height(const FilamentPathData& data, BaseGeometry g)
             return false;
         // Whatever stands between, the head stands clear below where the lanes leave the
         // unit: their bands, a run of tube and the room over the head.
-        const int32_t head_top = toolhead_top_y(nozzle, data.theme.extruder_scale);
+        const int32_t head_top = toolhead_top_y(nozzle, scale);
         if (head_top - f.prep_band_y < 6 * f.sensor_r + kBandThickness)
             return false;
         // Under a view scale the lanes keep room to converge smoothly into the hub (one and a
@@ -335,7 +349,7 @@ int32_t linear_hub_required_height(const FilamentPathData& data, BaseGeometry g)
             if (fan_lean_drop(std::fabs(lane.pts[3].x - lane.pts[0].x), /*hub=*/true) > drop + 0.5f)
                 return false;
         }
-        if (f.output_y + 2 * r > toolhead_top_y(nozzle, data.theme.extruder_scale))
+        if (f.output_y + 2 * r > toolhead_top_y(nozzle, scale))
             return false;
 
         return !wants_buffer || f.buffer_y - f.cap_h / 2 - f.output_y >= 3 * r;
@@ -354,9 +368,8 @@ int32_t linear_hub_required_height(const FilamentPathData& data, BaseGeometry g)
         const auto head_room = [&](int32_t height) {
             BaseGeometry at = g;
             at.height = height;
-            return toolhead_top_y(linear_hub_nozzle_y(data, at, data.theme.extruder_scale),
-                                  data.theme.extruder_scale) -
-                   g.y_off;
+            const int32_t scale = canvas_head_scale(data, at);
+            return toolhead_top_y(linear_hub_nozzle_y(data, at, scale), scale) - g.y_off;
         };
         const int32_t ceiling = height_search_ceiling(own, data);
         int32_t h = data.view_hub_h;
@@ -476,7 +489,7 @@ void base_rows(const FilamentPathData& data, const BaseGeometry& g, LinearHubFra
     // art carries it on the art itself.
     f.rail = rail_art_rect(data, g);
     f.buffer_in_hub = data.buffer_present && data.buffer_in_hub && !data.hub_on_toolhead;
-    f.tool_scale = data.theme.extruder_scale;
+    f.tool_scale = canvas_head_scale(data, g);
     f.nozzle_y = linear_hub_nozzle_y(data, g, f.tool_scale);
 }
 
@@ -528,7 +541,7 @@ void fit_toolhead_scale(HubFrameCtx& c) {
     if (!(c.hub_unit || c.selector_buffer) || c.data.view_hub_h > 0)
         return;
     LinearHubFrame& f = c.f;
-    const int32_t min_scale = LV_MAX(3, c.data.theme.extruder_scale / 3);
+    const int32_t min_scale = LV_MAX(3, canvas_head_scale(c.data, c.g) / 3);
     const auto need = [&] {
         const int32_t under = room_under_hub(c, c.trunk_buffer);
         return c.hub_unit ? c.lanes_top + f.hub_h + under
@@ -847,7 +860,7 @@ void build_hub_fan(HubFrameCtx& c, const pg::MergeLaneIn* fan_in, int n, const H
 
 LinearHubFrame compute_linear_hub_frame(const FilamentPathData& data, const BaseGeometry& g) {
     return compute_linear_hub_frame(
-        data, g, toolhead_top_y(linear_hub_nozzle_y(data, g), data.theme.extruder_scale));
+        data, g, toolhead_top_y(linear_hub_nozzle_y(data, g), canvas_head_scale(data, g)));
 }
 
 LinearHubFrame compute_linear_hub_frame(const FilamentPathData& data, const BaseGeometry& g,
@@ -990,14 +1003,26 @@ void route_fan(const pg::MergeLaneIn* fan_in, pg::MergeLaneOut* fan, int n, floa
     route_lanes(src, fan, n, clearance);
 }
 
-int32_t head_scale_within_height(int32_t scale, float max_h) {
+namespace {
+template <typename BoundsAt>
+int32_t shrink_to_height(int32_t scale, float max_h, BoundsAt bounds_at) {
     while (scale > kMinHeadScale) {
-        const GlyphBounds b = toolhead_glyph_bounds(0, 0, scale);
+        const GlyphBounds b = bounds_at(scale);
         if ((float)(b.bottom - b.top) <= max_h)
             break;
         --scale;
     }
     return scale;
+}
+} // namespace
+
+int32_t head_scale_within_height(int32_t scale, float max_h) {
+    return shrink_to_height(scale, max_h, [](int32_t s) { return toolhead_glyph_bounds(0, 0, s); });
+}
+
+int32_t head_scale_within_height(helix::ToolheadStyle style, int32_t scale, float max_h) {
+    return shrink_to_height(
+        scale, max_h, [style](int32_t s) { return helix::ui::toolhead_bounds(style, 0, 0, s); });
 }
 
 namespace {
@@ -1010,9 +1035,9 @@ constexpr int32_t kHeadsFootMargin = 2;
 /// (no taller than kHeadUnits), shrunk where the row would take more than kHeadRowShare of the
 /// canvas width, so several heads leave the drawing above its height.
 int32_t per_lane_tool_scale(const FilamentPathData& data, const BaseGeometry& g, int heads) {
-    const int32_t base = data.theme.extruder_scale;
+    const int32_t base = canvas_head_scale(data, g);
     if (data.view_hub_h <= 0)
-        return LV_MAX(6, base * 2 / 3);
+        return std::min(base, LV_MAX(6, base * 2 / 3));
     const int32_t budget = g.width * kHeadRowShareNum / kHeadRowShareDen;
     const auto row = [&](int32_t scale) {
         const GlyphBounds b = toolhead_glyph_bounds(0, 0, scale);
@@ -1055,23 +1080,65 @@ ParallelRows parallel_rows(const FilamentPathData& data, const BaseGeometry& g) 
     return r;
 }
 
+namespace {
+/// The columns a per-lane head stands in with its drawing, shifted by the art's inlet offset,
+/// and its tool tag, which overhangs the drawing's lower right, inside the canvas. A canvas
+/// narrower than the head keeps it at the left edge.
+struct HeadColumns {
+    int32_t lo, hi;
+};
+
+HeadColumns head_columns(const FilamentPathData& data, const BaseGeometry& g, int32_t nozzle_y,
+                         int32_t scale) {
+    const GlyphBounds b =
+        toolhead_glyph_bounds(path_toolhead_inlet(nozzle_y, scale).dx, nozzle_y, scale);
+    int32_t left = b.left, right = b.right;
+    if (data.theme.tool_tag_w > 0) {
+        const lv_area_t tag = toolhead_badge_rect(b, data.theme.tool_tag_w, data.theme.tool_tag_h,
+                                                  data.theme.tool_tag_inset);
+        left = std::min(left, tag.x1);
+        right = std::max(right, tag.x2);
+    }
+    const int32_t lo = g.x_off - left;
+    return {lo, std::max(lo, g.x_off + g.width - 1 - right)};
+}
+
+/// The space a row of per-lane heads at @p scale keeps between neighbors' columns.
+int32_t head_step(const FilamentPathData& data, int32_t scale) {
+    const GlyphBounds b = toolhead_glyph_bounds(0, 0, scale);
+    return (b.right - b.left) + 4 * data.theme.sensor_radius;
+}
+
+/// Places a row of @p k heads, @p x their wanted columns left to right: each moves inside
+/// @p c, and where any two then stand closer than @p step the row spreads evenly @p step apart
+/// (closer on a canvas too narrow for that), centered where it stood and kept inside @p c.
+/// A gap a pixel short of @p step is a flex layout's rounding, not crowding.
+void place_head_row(int32_t* x, int k, const HeadColumns& c, int32_t step) {
+    bool crowded = false;
+    for (int j = 0; j < k; j++) {
+        x[j] = std::clamp(x[j], c.lo, c.hi);
+        crowded |= j > 0 && x[j] - x[j - 1] < step - 1;
+    }
+    if (!crowded)
+        return;
+    const int32_t span = std::min<int32_t>((k - 1) * step, c.hi - c.lo);
+    const int32_t each = span / (k - 1);
+    const int32_t left = std::clamp((x[0] + x[k - 1]) / 2 - span / 2, c.lo, c.hi - span);
+    for (int j = 0; j < k; j++)
+        x[j] = left + j * each;
+}
+} // namespace
+
 int32_t parallel_head_x(const FilamentPathData& data, const BaseGeometry& g,
                         const ParallelRows& rows, int i) {
     const int n = LV_MIN(g.slot_count, FilamentPathData::kMaxSlots);
-    if (n < 2 || i < 0 || i >= n)
+    if (i < 0 || i >= n)
         return i >= 0 && i < FilamentPathData::kMaxSlots ? g.slot_x[i] : g.center_x;
-    const GlyphBounds b = toolhead_glyph_bounds(0, 0, rows.tool_scale);
-    const int32_t step = (b.right - b.left) + 4 * data.theme.sensor_radius;
-    const int32_t pitch = (g.slot_x[n - 1] - g.slot_x[0]) / (n - 1);
-    if (pitch >= step)
-        return g.slot_x[i];
-    const int32_t half = (b.right - b.left) / 2;
-    const int32_t span = std::min<int32_t>((n - 1) * step, g.width - 2 * half);
-    const int32_t each = span / (n - 1);
-    int32_t left = (g.slot_x[0] + g.slot_x[n - 1]) / 2 - span / 2;
-    left =
-        std::clamp(left, g.x_off + half, std::max(g.x_off + half, g.x_off + g.width - half - span));
-    return left + i * each;
+    int32_t x[FilamentPathData::kMaxSlots];
+    std::copy(g.slot_x, g.slot_x + n, x);
+    place_head_row(x, n, head_columns(data, g, rows.toolhead_y, rows.tool_scale),
+                   head_step(data, rows.tool_scale));
+    return x[i];
 }
 
 /// The lowest a MIXED hub's top stands: a short stub of shared tube over its head.
@@ -1175,7 +1242,6 @@ int32_t mixed_lane_column(const FilamentPathData& data, const BaseGeometry& g,
 /// view scale.
 MixedFrame mixed_frame_with(const FilamentPathData& data, const BaseGeometry& g, int32_t art_cut) {
     MixedFrame f;
-    constexpr float kGlyphBottomY = 0.80f;
     constexpr float kSensorFraction = 0.36f;
     constexpr float kHubFraction = 0.59f;
     constexpr float kHubHFraction = 0.11f;
@@ -1193,7 +1259,7 @@ MixedFrame mixed_frame_with(const FilamentPathData& data, const BaseGeometry& g,
     }
     f.tool_scale = per_lane_tool_scale(data, g, heads + (shared ? 1 : 0));
     f.toolhead_y =
-        toolhead_standing_on(per_lane_heads_bottom(data, g, kGlyphBottomY), f.tool_scale);
+        toolhead_standing_on(per_lane_heads_bottom(data, g, kMixedGlyphBottomRatio), f.tool_scale);
     const int32_t run = f.toolhead_y - f.entry_y;
     f.sensor_y = row_between(f.entry_y, f.toolhead_y, kSensorFraction);
     f.hub_h = LV_MAX(16, (int32_t)(run * kHubHFraction));
@@ -1263,9 +1329,9 @@ MixedFrame mixed_frame_with(const FilamentPathData& data, const BaseGeometry& g,
         }
     }
     f.hub_cx = (f.hub_count > 0) ? (hub_x_sum / f.hub_count) : (g.x_off + 150);
-    // The heads, each direct lane's and the shared one, stand in a row; where any two stand
-    // closer than a head is wide they spread evenly a head's width apart, centered where they
-    // were and kept inside the canvas.
+    // The heads, each direct lane's and the shared one, stand in a row inside the canvas; where
+    // any two stand closer than a head is wide they spread evenly a head's width apart, centered
+    // where they were.
     {
         struct Head {
             int32_t x;
@@ -1289,25 +1355,16 @@ MixedFrame mixed_frame_with(const FilamentPathData& data, const BaseGeometry& g,
             heads[k++] = {f.hub_cx, -1};
         }
         std::sort(heads, heads + k, [](const Head& l, const Head& r) { return l.x < r.x; });
-        const GlyphBounds b = toolhead_glyph_bounds(0, 0, f.tool_scale);
-        const int32_t w = b.right - b.left;
-        const int32_t step = w + 4 * data.theme.sensor_radius;
-        bool crowded = false;
-        for (int j = 1; j < k; j++)
-            crowded |= heads[j].x - heads[j - 1].x < step;
-        if (crowded && k > 1) {
-            const int32_t span = std::min<int32_t>((k - 1) * step, g.width - w);
-            const int32_t each = span / (k - 1);
-            int32_t left = (heads[0].x + heads[k - 1].x) / 2 - span / 2;
-            left = std::clamp(left, g.x_off + w / 2,
-                              std::max(g.x_off + w / 2, g.x_off + g.width - w / 2 - span));
-            for (int j = 0; j < k; j++) {
-                const int32_t x = left + j * each;
-                if (heads[j].lane >= 0)
-                    f.head_x[heads[j].lane] = x;
-                else
-                    f.hub_cx = x;
-            }
+        int32_t x[FilamentPathData::kMaxSlots + 1];
+        for (int j = 0; j < k; j++)
+            x[j] = heads[j].x;
+        place_head_row(x, k, head_columns(data, g, f.toolhead_y, f.tool_scale),
+                       head_step(data, f.tool_scale));
+        for (int j = 0; j < k; j++) {
+            if (heads[j].lane >= 0)
+                f.head_x[heads[j].lane] = x[j];
+            else
+                f.hub_cx = x[j];
         }
     }
     f.shared_head_x = f.hub_cx;

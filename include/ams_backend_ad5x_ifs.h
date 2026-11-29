@@ -491,7 +491,11 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
 
     AmsError recover() override;
     AmsError reset() override;
-    AmsError cancel() override;
+
+  protected:
+    AmsError do_cancel() override;
+
+  public:
     /// Retires the ERROR. On the stock IFS it also releases the operation lock
     /// with IFS_UNLOCK, which moves no filament: an operation that timed out or
     /// failed leaves the IFS locked, and the next load would hang on it. A
@@ -938,9 +942,8 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     // material-confirmation popup.
     //
     // Sync policy (NOT clear — color change alone is NOT a physical-swap
-    // signal, and treating it as one wiped lane_data every time the user
-    // retitled a color via the printer LCD; bug surfaced via compulsivejohnny
-    // on Discord):
+    // signal, and treating it as one wipes lane_data every time the user
+    // retitles a color via the printer LCD):
     //   - Existing override: update color_rgb + material in place, fire save_async.
     //     brand/spool_name/spoolman_*/weights/color_name are PRESERVED.
     //   - No existing override: create a minimal one carrying just color +
@@ -1247,8 +1250,8 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     // action changes), detect_load_unload_completion snaps to IDLE on a head
     // transition.
     struct IfsPhaseTracker {
-        bool active = false;              // true between begin and finalize
-        bool is_unload = false;           // unload vs load direction
+        bool active = false; // true between begin and finalize
+        bool is_unload = false;
         bool reached_target_once = false; // current temp ever within ~0.5°C of target
         bool seen_head_drop = false;      // head sensor true→false (cut/retract started)
         bool seen_head_rise = false;      // head sensor false→true (filament reached nozzle)
@@ -1436,7 +1439,7 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     // present->absent transition and any transition after the window still apply.
     std::array<std::chrono::steady_clock::time_point, kMaxPorts> last_eject_time_{};
     static constexpr std::chrono::milliseconds kEjectPresenceSuppression{4000};
-    int active_tool_ = -1; // Current tool (-1 = none)
+    int active_tool_ = -1; // -1 = none
     // Physically seated port from IFS_STATUS "Chan" (1-based; 0 = none). Persists at
     // the seated port while loaded-idle (when GET_ZCOLOR's "Extruder:" reads
     // None), so it is the seated-channel authority for unload routing. Stored
@@ -1499,8 +1502,8 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     // Atomic: written under mutex_ in apply_zcolor_result, read unlocked in the
     // schedule/query gates.
     std::atomic<bool> ifs_status_ports_seen_{false};
-    bool external_mode_ = false; // Bypass/external spool mode
-    bool head_filament_ = false; // Head sensor state
+    bool external_mode_ = false;
+    bool head_filament_ = false;
     // Toolhead SWITCH-sensor authority, tracked separately from the conflated
     // head_filament_. parse_head_sensor() writes head_filament_ from BOTH the
     // switch AND the ifs_motion_sensor, and the motion sensor is device-confirmed

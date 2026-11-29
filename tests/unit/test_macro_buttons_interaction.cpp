@@ -1,0 +1,176 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Interaction tests for the Macro Buttons settings overlay: what a dropdown pick stores for
+// the quick-action slots and the standard macro slots, and that a reopened overlay shows it.
+
+#include "ui_nav_manager.h"
+#include "ui_settings_macro_buttons.h"
+
+#include "../lvgl_ui_test_fixture.h"
+#include "app_globals.h"
+#include "config.h"
+#include "core/static_panel_registry.h"
+#include "core/update_queue.h"
+#include "moonraker_api.h"
+#include "moonraker_client_mock.h"
+#include "printer_discovery.h"
+#include "printer_state.h"
+#include "quick_action_slots.h"
+#include "standard_macros.h"
+
+#include <array>
+#include <memory>
+#include <string>
+
+#include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
+
+using namespace helix;
+
+namespace {
+
+struct MacroButtonsInteractionFixture : LVGLUITestFixture {
+    std::array<lv_obj_t*, kUiPanelCount> panels{};
+    PrinterState state;
+    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::GENERIC_COREXY};
+    std::unique_ptr<MoonrakerAPI> api;
+    IMoonrakerAPI* previous_api = nullptr;
+
+    MacroButtonsInteractionFixture() {
+        for (auto& p : panels) {
+            p = lv_obj_create(lv_screen_active());
+        }
+        NavigationManager::instance().set_panels(panels.data());
+        state.init_subjects(false);
+        api = std::make_unique<MoonrakerAPI>(client, state);
+        // The picker lists the macros this printer reports, sorted by name.
+        api->hardware().parse_objects(
+            nlohmann::json{"extruder", "gcode_macro ZZ_PURGE", "gcode_macro AA_PARK"});
+        StandardMacros::instance().reset();
+        StandardMacros::instance().init(api->hardware());
+        previous_api = get_moonraker_api();
+        set_moonraker_api(api.get());
+        open();
+    }
+
+    ~MacroButtonsInteractionFixture() {
+        set_moonraker_api(previous_api);
+        StaticPanelRegistry::instance().destroy_all();
+        StandardMacros::instance().reset();
+        helix::ui::UpdateQueue::instance().drain();
+        process_lvgl(20);
+    }
+
+    void open() {
+        REQUIRE(helix::settings::get_macro_buttons_overlay().show(lv_screen_active()));
+        pump();
+    }
+
+    void close() {
+        NavigationManager::instance().go_back();
+        pump();
+    }
+
+    void pump() {
+        for (int i = 0; i < 5; ++i) {
+            helix::ui::UpdateQueue::instance().drain();
+            process_lvgl(100);
+        }
+    }
+
+    lv_obj_t* dropdown_in(const char* row_name) {
+        lv_obj_t* row = lv_obj_find_by_name(lv_screen_active(), row_name);
+        REQUIRE(row != nullptr);
+        lv_obj_t* dd = lv_obj_find_by_name(row, "dropdown");
+        REQUIRE(dd != nullptr);
+        return dd;
+    }
+
+    /// Picks the entry the way a tap on the list does: selection, then the change event.
+    void pick(const char* row_name, uint32_t index) {
+        lv_obj_t* dd = dropdown_in(row_name);
+        REQUIRE(index < lv_dropdown_get_option_count(dd));
+        lv_dropdown_set_selected(dd, index);
+        lv_obj_send_event(dd, LV_EVENT_VALUE_CHANGED, nullptr);
+        helix::ui::UpdateQueue::instance().drain();
+    }
+
+    static std::string stored(const char* path) {
+        return Config::get_instance()->get<std::string>(path, "<unset>");
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(MacroButtonsInteractionFixture,
+                 "Macro Buttons: picking a standard macro stores it for that slot only",
+                 "[macro_buttons][ui_interaction]") {
+    // Entry 0 is the automatic choice; the printer's macros follow in sorted order.
+    lv_obj_t* dd = dropdown_in("row_purge");
+    char buf[64];
+    lv_dropdown_set_selected(dd, 2);
+    lv_dropdown_get_selected_str(dd, buf, sizeof(buf));
+    REQUIRE(std::string(buf) == "ZZ_PURGE");
+
+    pick("row_purge", 2);
+
+    CHECK(StandardMacros::instance().get(StandardMacroSlot::Purge).configured_macro == "ZZ_PURGE");
+    CHECK(stored("/standard_macros/purge") == "ZZ_PURGE");
+    // Another slot is untouched.
+    CHECK(StandardMacros::instance().get(StandardMacroSlot::Pause).configured_macro.empty());
+}
+
+TEST_CASE_METHOD(MacroButtonsInteractionFixture,
+                 "Macro Buttons: choosing the automatic entry clears a configured macro",
+                 "[macro_buttons][ui_interaction]") {
+    pick("row_purge", 1);
+    REQUIRE(StandardMacros::instance().get(StandardMacroSlot::Purge).configured_macro == "AA_PARK");
+
+    pick("row_purge", 0);
+
+    CHECK(StandardMacros::instance().get(StandardMacroSlot::Purge).configured_macro.empty());
+    CHECK(stored("/standard_macros/purge").empty());
+}
+
+TEST_CASE_METHOD(MacroButtonsInteractionFixture,
+                 "Macro Buttons: a pick survives closing and reopening the overlay",
+                 "[macro_buttons][ui_interaction]") {
+    pick("row_park_toolhead", 2);
+    REQUIRE(StandardMacros::instance().get(StandardMacroSlot::ParkToolhead).configured_macro ==
+            "ZZ_PURGE");
+
+    close();
+    open();
+
+    CHECK(lv_dropdown_get_selected(dropdown_in("row_park_toolhead")) == 2);
+}
+
+TEST_CASE_METHOD(MacroButtonsInteractionFixture,
+                 "Macro Buttons: each quick button dropdown writes its own slot key",
+                 "[macro_buttons][ui_interaction]") {
+    const auto& slots = StandardMacros::instance().all();
+    REQUIRE(slots.size() >= 3);
+
+    pick("row_quick_button_2", 3);
+    CHECK(stored(kQuickButtonKeys[1]) == slots[2].slot_name);
+    // The neighbors were never written.
+    CHECK(stored(kQuickButtonKeys[0]) == "<unset>");
+    CHECK(stored(kQuickButtonKeys[2]) == "<unset>");
+
+    pick("row_quick_button_4", 1);
+    CHECK(stored(kQuickButtonKeys[3]) == slots[0].slot_name);
+    CHECK(stored(kQuickButtonKeys[1]) == slots[2].slot_name);
+}
+
+TEST_CASE_METHOD(MacroButtonsInteractionFixture,
+                 "Macro Buttons: the last quick button entry is the light and entry zero empties "
+                 "the slot",
+                 "[macro_buttons][ui_interaction]") {
+    lv_obj_t* dd = dropdown_in("row_quick_button_1");
+    const uint32_t last = lv_dropdown_get_option_count(dd) - 1;
+
+    pick("row_quick_button_1", last);
+    CHECK(stored(kQuickButtonKeys[0]) == std::string(kQuickSlotLight));
+
+    pick("row_quick_button_1", 0);
+    CHECK(stored(kQuickButtonKeys[0]).empty());
+}

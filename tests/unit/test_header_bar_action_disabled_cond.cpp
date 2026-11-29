@@ -355,9 +355,10 @@ std::string first_label_text(lv_obj_t* obj) {
 TEST_CASE_METHOD(XMLTestFixture, "a compact footer's Back follows its live title at 480x272",
                  "[calibration_gate][zoffset]") {
     REQUIRE(register_component("wizard_frame_footer"));
-    // The Z offset screen asks for the short captions, and its Back reads "Abort" outside a run.
+    // The Z offset screen asks for the short captions (in portrait too), and its Back reads
+    // "Abort" outside a run.
     REQUIRE(footer_attr("ui_xml/calibration_zoffset_panel.xml", "zo_footer", "compact_texts") ==
-            "1");
+            "2");
     const std::string subject =
         footer_attr("ui_xml/calibration_zoffset_panel.xml", "zo_footer", "back_compact_subject");
     REQUIRE(subject == "zoffset_back_text");

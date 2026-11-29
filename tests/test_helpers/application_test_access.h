@@ -86,10 +86,6 @@ class ApplicationTestAccess {
         return app.m_session.m_prompter.guards.deferred_prompt_shown;
     }
 
-    static bool& targeted_reconfig_shown(Application& app) {
-        return app.m_session.m_prompter.guards.reconfig_shown;
-    }
-
     static void switch_printer(Application& app, const std::string& printer_id) {
         app.m_session.switch_printer(printer_id);
     }

@@ -601,6 +601,35 @@ class PrinterDiscovery {
         return tool_names_;
     }
 
+    /// @brief Extruders the user marked Not a tool (helix::inventory). Kept by
+    ///        clear(), so every later parse_objects() honors it. Set before parsing.
+    void set_non_tool_extruders(std::vector<std::string> names) {
+        non_tool_extruders_ = std::move(names);
+    }
+
+    [[nodiscard]] const std::vector<std::string>& non_tool_extruders() const {
+        return non_tool_extruders_;
+    }
+
+    /// @brief The extruder heaters that are tools: every is_extruder_name()
+    ///        heater, in discovery order, minus non_tool_extruders() unless the
+    ///        printer reports tool objects of its own. The one list discovery's
+    ///        tool count and ToolState's tool build both read.
+    [[nodiscard]] std::vector<std::string> tool_extruder_names() const;
+
+    /// @brief Whether a filament system (an MMU, a native multi-slot system, a
+    ///        lane-status producer) is detected: it lays out tools and slots itself,
+    ///        so the extruder count does not decide them.
+    [[nodiscard]] bool filament_system_lays_out_tools() const {
+        return filament_system_lays_out_tools_;
+    }
+
+    /// @brief Whether the tools came from tool objects (klipper-toolchanger's
+    ///        [tool N]) rather than from the extruder count.
+    [[nodiscard]] bool tool_objects_reported() const {
+        return tool_objects_reported_;
+    }
+
     /**
      * @brief Put the tools in the order klipper-toolchanger numbers them.
      *
@@ -1261,7 +1290,10 @@ class PrinterDiscovery {
     std::vector<std::string> afc_buffer_names_;   // Buffer suffixes: "TN", "TN1", etc.
     std::vector<std::string> afc_extruder_names_; // [AFC_extruder <name>]: "extruder", ...
     std::vector<std::string> tool_names_;
-    std::vector<int> tool_numbers_; // Parallel to tool_names_ (order_tools_by_number)
+    std::vector<std::string> non_tool_extruders_; // survives clear()
+    bool tool_objects_reported_ = false;
+    bool filament_system_lays_out_tools_ = false; // set by register_detected_ams_systems()
+    std::vector<int> tool_numbers_;               // Parallel to tool_names_ (order_tools_by_number)
     std::vector<std::string> filament_sensor_names_;
     std::vector<std::string> width_sensor_objects_;
     std::vector<std::string> mmu_encoder_names_;

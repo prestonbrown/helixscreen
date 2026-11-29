@@ -98,7 +98,7 @@ void MacroButtonsOverlay::populate_dropdowns() {
 
     // === Populate Quick Button Dropdowns ===
     // Options: "(Empty)", then slot display names
-    std::string quick_button_options = "(Empty)";
+    std::string quick_button_options = std::string("(") + lv_tr("Empty") + ")";
     for (const auto& slot : StandardMacros::instance().all()) {
         quick_button_options += "\n" + slot.display_name;
     }
@@ -124,16 +124,7 @@ void MacroButtonsOverlay::populate_dropdowns() {
     }
 
     // === Populate Standard Macro Dropdowns ===
-    // Get sorted list of all printer macros from IMoonrakerAPI
-    printer_macros_.clear();
-    IMoonrakerAPI* api = get_moonraker_api();
-    if (api) {
-        const auto& macros = api->hardware().macros();
-        for (const auto& macro : macros) {
-            printer_macros_.push_back(macro);
-        }
-        std::sort(printer_macros_.begin(), printer_macros_.end());
-    }
+    printer_macros_ = sorted_printer_macros();
 
     // Row names matching XML
     const std::vector<std::pair<StandardMacroSlot, std::string>> slot_rows = {
@@ -156,43 +147,7 @@ void MacroButtonsOverlay::populate_dropdowns() {
         if (!dropdown)
             continue;
 
-        const auto& info = StandardMacros::instance().get(slot);
-
-        // Build options string - first option shows what "no override" resolves to.
-        // Must follow StandardMacroInfo's own priority, or the row claims one
-        // thing while dispatch runs another.
-        std::string options;
-        if (!info.shipped_macro.empty()) {
-            // A shipped sequence is multi-line gcode, not a name — printing it
-            // raw would fill the dropdown with a script.
-            options = std::string("(Auto: ") + lv_tr("printer default") + ")";
-        } else if (!info.detected_macro.empty()) {
-            options = "(Auto: " + info.detected_macro + ")";
-        } else if (!info.fallback_macro.empty()) {
-            options = "(Auto: " + info.fallback_macro + ")";
-        } else {
-            options = "(Empty)";
-        }
-
-        for (const auto& macro : printer_macros_) {
-            options += "\n" + macro;
-        }
-
-        lv_dropdown_set_options(dropdown, options.c_str());
-
-        if (!info.configured_macro.empty()) {
-            int idx = 1; // Start after "(Auto/Empty)"
-            for (const auto& macro : printer_macros_) {
-                if (macro == info.configured_macro) {
-                    lv_dropdown_set_selected(dropdown, idx);
-                    break;
-                }
-                ++idx;
-            }
-        } else {
-            // Use auto (index 0)
-            lv_dropdown_set_selected(dropdown, 0);
-        }
+        populate_macro_dropdown(dropdown, StandardMacros::instance().get(slot), printer_macros_);
     }
 
     spdlog::debug("[{}] Macro dropdowns refreshed ({} printer macros)", get_name(),
@@ -216,24 +171,69 @@ std::string MacroButtonsOverlay::quick_button_index_to_slot_name(int index) {
     return "";
 }
 
-std::string MacroButtonsOverlay::get_selected_macro_from_dropdown(lv_obj_t* dropdown) {
-    char buf[128]; // 128 bytes to handle longer macro names
-    lv_dropdown_get_selected_str(dropdown, buf, sizeof(buf));
-    std::string selected(buf);
+std::vector<std::string> sorted_printer_macros() {
+    std::vector<std::string> macros;
+    if (IMoonrakerAPI* api = get_moonraker_api()) {
+        const auto& discovered = api->hardware().macros();
+        macros.assign(discovered.begin(), discovered.end());
+        std::sort(macros.begin(), macros.end());
+    }
+    return macros;
+}
 
-    // Check for special options
-    if (selected.find("(Auto") == 0 || selected.find("(Empty)") == 0) {
-        return ""; // Clear configured macro, use auto-detection
+void populate_macro_dropdown(lv_obj_t* dropdown, const StandardMacroInfo& info,
+                             const std::vector<std::string>& printer_macros) {
+    // The first option shows what "no override" resolves to. It follows
+    // StandardMacroInfo's own priority, or the row claims one thing while
+    // dispatch runs another. The entry is rebuilt on every populate, so it
+    // reads in the current language.
+    const std::string auto_prefix = std::string("(") + lv_tr("Auto") + ": ";
+    std::string options;
+    if (!info.shipped_macro.empty()) {
+        // A shipped sequence is multi-line gcode, not a name; printing it raw
+        // would fill the dropdown with a script.
+        options = auto_prefix + lv_tr("printer default") + ")";
+    } else if (!info.detected_macro.empty()) {
+        options = auto_prefix + info.detected_macro + ")";
+    } else if (!info.fallback_macro.empty()) {
+        options = auto_prefix + info.fallback_macro + ")";
+    } else {
+        options = std::string("(") + lv_tr("Empty") + ")";
     }
 
-    return selected; // Return the macro name
+    for (const auto& macro : printer_macros) {
+        options += "\n" + macro;
+    }
+    lv_dropdown_set_options(dropdown, options.c_str());
+
+    uint32_t selected = 0; // the auto/empty entry
+    if (!info.configured_macro.empty()) {
+        for (size_t i = 0; i < printer_macros.size(); ++i) {
+            if (printer_macros[i] == info.configured_macro) {
+                selected = static_cast<uint32_t>(i + 1);
+                break;
+            }
+        }
+    }
+    lv_dropdown_set_selected(dropdown, selected);
+}
+
+std::string selected_macro_from_dropdown(lv_obj_t* dropdown) {
+    // Entry 0 is the auto/empty entry, whatever language it reads in, and it
+    // clears the configured macro.
+    if (lv_dropdown_get_selected(dropdown) == 0) {
+        return "";
+    }
+    char buf[128]; // 128 bytes to handle longer macro names
+    lv_dropdown_get_selected_str(dropdown, buf, sizeof(buf));
+    return std::string(buf);
 }
 
 // EVENT HANDLERS
 
 void MacroButtonsOverlay::handle_standard_macro_changed(StandardMacroSlot slot,
                                                         lv_obj_t* dropdown) {
-    std::string macro = get_selected_macro_from_dropdown(dropdown);
+    std::string macro = selected_macro_from_dropdown(dropdown);
 
     StandardMacros::instance().set_macro(slot, macro);
 

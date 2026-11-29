@@ -59,6 +59,7 @@ src own_endpoint_http
 src ui_nav_manager_includers
 src esp32_psram_walk
 src guided_device_flows
+src custom_widgets_shared
 src init_list_ternary
 src address_keys
 src registry_key_names
@@ -1249,6 +1250,37 @@ lint_esp32_psram_walk() {
     return $rc
 }
 
+# The desktop and firmware boots, which each register what the XML engine needs.
+# The desktop boot is Application, split over src/application/application*.cpp.
+DESKTOP_BOOT_GLOB="src/application/application*.cpp"
+FIRMWARE_BOOT="firmware/helixscreen-esp32/components/helixapp/app_boot.cpp"
+
+desktop_boot_files() {
+    local f
+    for f in $DESKTOP_BOOT_GLOB; do [ -f "$f" ] && printf '%s\n' "$f"; done
+}
+
+# Counts the statements calling `$2();` in the files after it, namespace
+# qualified or not. A statement starts its line, so a comment naming the call
+# does not count.
+count_call_statements() {
+    local fn=$1
+    shift
+    grep -hcE "^[[:space:]]*([A-Za-z_][A-Za-z0-9_]*::)*${fn}\(\);" /dev/null "$@" |
+        awk '{ n += $1 } END { print n + 0 }'
+}
+
+# Prints each boot, desktop or firmware, that does not call `$1();` exactly once.
+boot_paths_call_once() {
+    local rc=0
+    # shellcheck disable=SC2046
+    [ "$(count_call_statements "$1" $(desktop_boot_files))" -eq 1 ] ||
+        { echo "the desktop boot ($DESKTOP_BOOT_GLOB) does not call $1() once"; rc=1; }
+    [ "$(count_call_statements "$1" "$FIRMWARE_BOOT")" -eq 1 ] ||
+        { echo "$FIRMWARE_BOOT does not call $1() once"; rc=1; }
+    return $rc
+}
+
 # A device action naming a guided flow is refused when the flow is
 # unregistered, so every boot path that registers XML components must also
 # register every family of flows the guided-flow header declares.
@@ -1266,10 +1298,26 @@ lint_guided_device_flows() {
         [ "$(grep -cE "^[[:space:]]*${fn%();},\$" src/ui/filament/ui_guided_device_flow.cpp)" = 1 ] ||
             { echo "register_builtin_guided_device_flows() does not run ${fn%;}"; rc=1; }
     done
-    for f in src/application/application_startup.cpp firmware/helixscreen-esp32/components/helixapp/app_boot.cpp; do
-        [ "$(grep -cF "register_builtin_guided_device_flows();" "$f")" = 1 ] ||
-            { echo "$f does not call register_builtin_guided_device_flows()"; rc=1; }
-    done
+    boot_paths_call_once register_builtin_guided_device_flows || rc=1
+    return $rc
+}
+
+# XML naming a widget neither boot registered is built without it, so both
+# boots register custom widgets through the one shared list,
+# register_custom_widgets() in src/xml_registration.cpp. A widget registered
+# directly in one boot path is missing from the other.
+lint_custom_widgets_shared() {
+    local names pattern rc=0
+    boot_paths_call_once register_custom_widgets || rc=1
+    # A boot calling a register_*_widget() or ui_*_register() of its own, or
+    # any registration the shared list already makes.
+    names=$(sed -n '/^void register_custom_widgets() {/,/^}/p' src/xml_registration.cpp 2>/dev/null |
+        grep -oE '[a-z_][a-z0-9_]*\(\);' | sed 's/();$//' | paste -sd'|' -)
+    pattern="register_[a-z0-9_]*widget|ui_[a-z0-9_]+_register${names:+|$names}"
+    # shellcheck disable=SC2046
+    none_found "$(grep -nE "^[[:space:]]*([A-Za-z_][A-Za-z0-9_]*::)*($pattern)\(\);" /dev/null \
+        $(desktop_boot_files) "$FIRMWARE_BOOT")" ||
+        { echo "register these in register_custom_widgets() (src/xml_registration.cpp)"; rc=1; }
     return $rc
 }
 

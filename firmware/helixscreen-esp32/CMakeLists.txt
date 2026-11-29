@@ -66,7 +66,12 @@ add_custom_command(TARGET ${CMAKE_PROJECT_NAME}.elf POST_BUILD
 # stay out because their linker fragments place code by object name.
 idf_component_get_property(helix_app_lib helixapp COMPONENT_LIB)
 target_compile_options(${helix_app_lib} PRIVATE -flto)
-target_link_options(${CMAKE_PROJECT_NAME}.elf PRIVATE -flto -Os)
+# The assembler (on the LTO output) and the linker skip the optional padding that
+# aligns branch targets to fetch boundaries: 110 KB of image (#1921). LOOP
+# instructions keep their required alignment either way. ESP-IDF and LVGL code
+# assembles before this link and keeps its padding.
+target_link_options(${CMAKE_PROJECT_NAME}.elf PRIVATE -flto -Os
+    -Wa,--no-target-align -Wl,--size-opt)
 add_custom_command(TARGET ${CMAKE_PROJECT_NAME}.elf PRE_LINK
     COMMAND python3 ${CMAKE_CURRENT_LIST_DIR}/tools/lto_bss_to_psram.py
             ${CMAKE_BINARY_DIR}/esp-idf/esp_system/ld/sections.ld

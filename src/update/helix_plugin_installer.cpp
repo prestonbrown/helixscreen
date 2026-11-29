@@ -5,7 +5,7 @@
 
 #include "board_identity.h"
 #include "config.h"
-#include "core/text_io.h"
+#include "core/file_io.h"
 #include "helix_fs.h"
 #include "helix_version.h"
 #include "host_identity.h"

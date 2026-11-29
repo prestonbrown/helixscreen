@@ -334,6 +334,9 @@ void MoonrakerClientMock::temperature_simulation_loop() {
         if (is_mock_openams()) {
             service_openams_dryers(effective_dt);
         }
+        if (is_mock_ace()) {
+            service_ace_dryer(effective_dt);
+        }
         service_purifier(effective_dt);
         service_update_job(effective_dt);
 

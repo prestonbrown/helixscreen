@@ -9,7 +9,7 @@
 // Threading model: esp_websocket_client owns a FreeRTOS task ("websocket_task").
 // All WEBSOCKET_EVENT_* callbacks, and therefore message dispatch and every user
 // callback we invoke, run ON that task. This IS the "background thread" contract
-// desktop consumers expect: they hop to the LVGL main thread via ui_queue_update
+// desktop consumers expect: they hop to the LVGL main thread via queue_update
 // exactly as they do behind libhv. The request tracker and callback maps are
 // therefore mutex-guarded with two-phase locking (copy the callback out under the
 // lock, invoke it outside).
@@ -111,9 +111,7 @@ class EspMoonrakerClient final : public IMoonrakerClient {
     void clear_discovery_cache() override;
     void
     set_on_hardware_discovered(std::function<void(const helix::PrinterDiscovery&)> cb) override;
-    void set_on_discovery_complete(
-        std::function<void(const helix::PrinterDiscovery&, const json& initial_status)> cb)
-        override;
+    void set_on_discovery_complete(helix::DiscoveryCompleteCallback cb) override;
     void set_bed_mesh_callback(helix::SharedCallback<void(const json&)> callback) override;
 
     // --- Subscriptions & method callbacks ---
@@ -467,7 +465,7 @@ class EspMoonrakerClient final : public IMoonrakerClient {
     // Discovery / bed-mesh callbacks (guarded by callbacks_mutex_). In v1 these
     // pair with the discover_printer stub; Plan 4 drives them from real discovery.
     std::function<void(const helix::PrinterDiscovery&)> on_hardware_discovered_;
-    std::function<void(const helix::PrinterDiscovery&, const json&)> on_discovery_complete_;
+    helix::DiscoveryCompleteCallback on_discovery_complete_;
     helix::SharedCallback<void(const json&)> bed_mesh_callback_;
 
     std::mutex observers_mutex_;

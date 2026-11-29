@@ -21,6 +21,7 @@
 #include "ui_modal.h"
 #include "ui_nav_manager.h"
 #include "ui_panel_calibration_zoffset.h"
+#include "ui_z_offset_indicator.h"
 
 #include "../lvgl_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"
@@ -775,6 +776,69 @@ TEST_CASE_METHOD(CalibrationSendFixture,
     // The tape shows the manual probe's Z.
     panel.update_z_position(4.25f);
     CHECK(subject_int("zoffset_z_microns") == 4250);
+}
+
+TEST_CASE_METHOD(CalibrationSendFixture,
+                 "Calibration adjust: the drawn tape follows the Z and the picked step",
+                 "[ui_integration][zoffset][tape]") {
+    use_strategy(ZOffsetCalibrationStrategy::PROBE_CALIBRATE);
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+    MoonrakerAPI api(client, state());
+    ZOffsetCalibrationPanel panel;
+    panel.init_subjects();
+    lv_obj_t* root = panel.create(test_screen());
+    REQUIRE(root != nullptr);
+    panel.set_api(&api);
+    ZOffsetCalibrationTestAccess::force_state(panel, ZOffsetCalibrationPanel::State::ADJUSTING);
+    lv_obj_t* tape = lv_obj_find_by_name(root, "z_offset_indicator");
+    REQUIRE(tape != nullptr);
+
+    panel.update_z_position(4.25f);
+    CHECK(helix::ui::z_offset_indicator_value(tape) == 4250);
+    panel.update_z_position(-0.3f);
+    CHECK(helix::ui::z_offset_indicator_value(tape) == -300);
+
+    // The ruler zooms with the step: ±2 mm at 1 mm, ±0.1 mm at 0.01.
+    ZOffsetCalibrationTestAccess::pick_step(panel, 3);
+    CHECK(helix::ui::z_offset_indicator_tape_span(tape) == 4000);
+    ZOffsetCalibrationTestAccess::pick_step(panel, 0);
+    CHECK(helix::ui::z_offset_indicator_tape_span(tape) == 200);
+}
+
+TEST_CASE_METHOD(CalibrationSendFixture,
+                 "Calibration adjust: the footer takes its short captions in portrait too",
+                 "[ui_integration][zoffset][layout]") {
+    lv_subject_t* portrait = lv_xml_get_subject(nullptr, "ui_is_portrait");
+    lv_subject_t* breakpoint = lv_xml_get_subject(nullptr, "ui_breakpoint");
+    REQUIRE(portrait != nullptr);
+    REQUIRE(breakpoint != nullptr);
+    const int portrait_before = lv_subject_get_int(portrait);
+    const int breakpoint_before = lv_subject_get_int(breakpoint);
+    lv_subject_set_int(breakpoint, 2);
+    lv_subject_set_int(portrait, 0);
+
+    ZOffsetCalibrationPanel panel;
+    panel.init_subjects();
+    lv_obj_t* root = panel.create(test_screen());
+    REQUIRE(root != nullptr);
+    lv_obj_t* full = lv_obj_find_by_name(root, "btn_abort");
+    lv_obj_t* compact = lv_obj_find_by_name(root, "btn_abort_compact");
+    REQUIRE(full != nullptr);
+    REQUIRE(compact != nullptr);
+    const auto shows_compact = [&] {
+        CHECK(lv_obj_is_hidden(full) != lv_obj_is_hidden(compact));
+        return !lv_obj_is_hidden(compact);
+    };
+
+    CHECK_FALSE(shows_compact());
+    lv_subject_set_int(portrait, 1);
+    CHECK(shows_compact());
+    lv_subject_set_int(portrait, 0);
+    lv_subject_set_int(breakpoint, 0);
+    CHECK(shows_compact());
+
+    lv_subject_set_int(portrait, portrait_before);
+    lv_subject_set_int(breakpoint, breakpoint_before);
 }
 
 // --- reference tool --------------------------------------------------------

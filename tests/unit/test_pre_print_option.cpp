@@ -12,6 +12,7 @@
 #include "pre_print_option.h"
 
 #include <string>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -241,6 +242,34 @@ TEST_CASE("parse_pre_print_option_set sorts by (category, order)", "[pre_print_o
     CHECK(set.options[1].id == "qgl");
     CHECK(set.options[2].id == "nozzle_clean");
     CHECK(set.options[3].id == "ai_detect");
+}
+
+TEST_CASE("sort_pre_print_options keeps tied options in input order past sixteen",
+          "[pre_print_option][set]") {
+    // Forty options over two categories, every order left at 0: past sixteen
+    // items an unstable sort is free to shuffle the ties, and the rows show in
+    // this order on screen.
+    std::vector<PrePrintOption> options;
+    std::vector<std::string> expected_quality;
+    std::vector<std::string> expected_mechanical;
+    for (int i = 0; i < 40; ++i) {
+        PrePrintOption opt;
+        opt.id = "opt_" + std::to_string(i);
+        opt.category = (i % 3 == 0) ? PrePrintCategory::Mechanical : PrePrintCategory::Quality;
+        options.push_back(opt);
+        (opt.category == PrePrintCategory::Mechanical ? expected_mechanical : expected_quality)
+            .push_back(opt.id);
+    }
+    std::vector<std::string> expected = expected_mechanical;
+    expected.insert(expected.end(), expected_quality.begin(), expected_quality.end());
+
+    helix::sort_pre_print_options(options);
+
+    std::vector<std::string> ids;
+    for (const auto& opt : options) {
+        ids.push_back(opt.id);
+    }
+    REQUIRE(ids == expected);
 }
 
 TEST_CASE("PrePrintOptionSet::find locates options by id", "[pre_print_option][set]") {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "plr_backend.h"
 
-#include "core/text_io.h"
+#include "core/file_io.h"
 #include "json_utils.h"
 #include "moonraker_subscription_merge.h"
 #include "printer_discovery.h"

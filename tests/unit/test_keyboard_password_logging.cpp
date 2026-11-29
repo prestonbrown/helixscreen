@@ -19,37 +19,25 @@
  *   2. Per-keystroke chatter does not evict the diagnostic window it shares
  *      with every other subsystem — a bundle collected after the user typed a
  *      bug report must still contain the state that explains the bug.
+ *
+ * The cases read the log through a helix::LogCapture held at the ring's debug
+ * floor, so they see exactly the lines a bundle would carry.
  */
 
 #include "ui_keyboard_manager.h"
 #include "ui_text_edit_menu.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/log_capture.h"
 #include "core/update_queue.h"
-#include "logging_init.h"
 #include "lvgl/lvgl.h"
-
-#include <spdlog/spdlog.h>
 
 #include <cstdint>
 #include <string>
 
 #include "../catch_amalgamated.hpp"
 
-using namespace helix::logging;
-
 namespace {
-
-/// Reinit logging to Console so the test never touches syslog/journal. The
-/// process-global ring sink is rebuilt on every init(), so this also gives each
-/// test a clean buffer.
-void init_console_logging(spdlog::level::level_enum level = spdlog::level::warn) {
-    LogConfig cfg;
-    cfg.target = LogTarget::Console;
-    cfg.enable_console = false;
-    cfg.level = level;
-    init(cfg);
-}
 
 /// Owns the process-wide KeyboardManager for the duration of one test.
 ///
@@ -123,7 +111,11 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     // 'g' carries an alternate, the path most likely to log a character.
     REQUIRE(find_key(kb, 'g') != UINT32_MAX);
 
-    init_console_logging();
+    helix::LogCapture log(2000, spdlog::level::debug);
+
+    // The floor the production ring reads at: a bundle carries debug and
+    // above, and the keyboard's per-key lines are trace.
+    REQUIRE(spdlog::get_level() == spdlog::level::debug);
 
     // Type a realistic passphrase. Digits and symbols live on other layers, so
     // letters are the keys that matter; 'g' also carries an alternate.
@@ -138,7 +130,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     }
     REQUIRE(typed >= secret.size() - 2); // layout must actually carry these keys
 
-    const std::string tail = tail_ring_buffer(2000);
+    const std::string tail = log.text();
     INFO("ring buffer after typing " << typed << " characters:\n" << tail.substr(0, 4000));
 
     for (char c : secret) {
@@ -162,7 +154,11 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Keyboard: keystrokes do not flood the log r
     const uint32_t g = find_key(kb, 'g');
     REQUIRE(g != UINT32_MAX);
 
-    init_console_logging();
+    helix::LogCapture log(2000, spdlog::level::debug);
+
+    // The floor the production ring reads at: a bundle carries debug and
+    // above, and the keyboard's per-key lines are trace.
+    REQUIRE(spdlog::get_level() == spdlog::level::debug);
 
     // A marker standing in for the diagnostic context a bundle is collected to
     // capture. Typing a bug report must not push it out of the window.
@@ -172,7 +168,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Keyboard: keystrokes do not flood the log r
         press(kb, g);
     }
 
-    const std::string tail = tail_ring_buffer(2000);
+    const std::string tail = log.text();
 
     // The real defect: 1776 of 2000 lines in one debug bundle were keyboard
     // chatter, and the entire ring covered 3m50s. Per-keystroke logging must not

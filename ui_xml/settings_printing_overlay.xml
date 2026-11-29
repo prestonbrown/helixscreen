@@ -90,6 +90,13 @@
                             callback="on_tool_change_confirm_changed">
           <bind_flag_if_lt subject="tool_count" flag="hidden" ref_value="2"/>
         </setting_toggle_row>
+        <!-- NOZZLE OFFSET CALIBRATION: the macro behind the Controls panel's tile; no macro, no tile -->
+        <setting_dropdown_row name="row_nozzle_offset_cal"
+                              label="Nozzle offset calibration" icon="nozzle"
+                              description="Macro the Controls panel's Nozzle Offset button runs. The button stays hidden until one is set"
+                              dropdown_width="#macro_dropdown_width" callback="on_nozzle_offset_cal_changed">
+          <bind_flag_if_lt subject="tool_count" flag="hidden" ref_value="2"/>
+        </setting_dropdown_row>
       </setting_group>
       <!-- ================================================================== -->
       <!-- EXTRAS -->

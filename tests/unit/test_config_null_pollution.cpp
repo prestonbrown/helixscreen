@@ -209,6 +209,8 @@ TEST_CASE_METHOD(ConfigPollutionFixture,
                      "not even an object",
                      {{"name", "filament_switch_sensor real"},
                       {"klipper_name", "filament_switch_sensor real"}}});
+    // Seen at an earlier discovery, so its absence now is reported.
+    cfg["printers"]["voronv2"]["hardware"]["inventory"] = {{"filament_switch_sensor real", "seen"}};
     write_and_init(cfg);
 
     helix::PrinterDiscovery hardware;
@@ -234,15 +236,15 @@ TEST_CASE_METHOD(ConfigPollutionFixture,
                  "[config][hardware][pollution]") {
     write_and_init(clean_config());
 
-    // Config::init() pre-creates hardware/{optional,expected,last_snapshot},
+    // Config::init() pre-creates hardware/inventory,
     // which would mask a vivifying probe. Drop the whole section first so the
     // probes below are genuinely reading absent paths.
     ConfigTestAccess::data(config)["printers"]["voronv2"].erase("hardware");
     REQUIRE_FALSE(config.exists("/printers/voronv2/hardware"));
 
     // Pure queries — none of these should write anything.
-    REQUIRE_FALSE(HardwareValidator::is_hardware_optional(&config, "neopixel case_lights"));
-    REQUIRE_FALSE(HardwareValidator::load_session_snapshot(&config).has_value());
+    REQUIRE_FALSE(HardwareValidator::is_hardware_ignored(&config, "neopixel case_lights"));
+    REQUIRE(HardwareValidator::load_seen_hardware(&config).fans.empty());
 
     REQUIRE_FALSE(config.exists("/printers/voronv2/hardware"));
 

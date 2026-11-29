@@ -7,28 +7,13 @@
  *        process, sound, monitoring and WiFi services.
  */
 
-#include "ui_ams_mini_status.h"
-#include "ui_bed_mesh.h"
-#include "ui_card.h"
-#include "ui_component_header_bar.h"
-#include "ui_dialog.h"
-#include "ui_filament_motion_glyph.h"
 #include "ui_gcode_viewer.h"
-#include "ui_gradient_canvas.h"
 #include "ui_guided_device_flow.h"
-#include "ui_humidity_drop.h"
-#include "ui_icon.h"
 #include "ui_ipv4_revert_retry.h"
 #include "ui_keyboard_manager.h"
 #include "ui_nav_manager.h"
 #include "ui_panel_print_select.h"
-#include "ui_plate_glow.h"
-#include "ui_severity_card.h"
-#include "ui_switch.h"
-#include "ui_temp_display.h"
-#include "ui_tile_rung.h"
 #include "ui_touch_calibration_overlay.h"
-#include "ui_unit_art.h"
 #include "ui_update_notify_modal.h"
 #include "ui_wizard.h"
 #include "ui_wizard_language_chooser.h"
@@ -45,7 +30,6 @@
 #include "core/http_executor.h"
 #include "core/update_queue.h"
 #include "display_manager.h"
-#include "helix_sparkline.h"
 #include "lvgl_log_handler.h"
 #include "main_loop_heartbeat.h"
 #include "memory_monitor.h"
@@ -56,7 +40,6 @@
 #include "printer_state.h"
 #include "remote_screen_service.h"
 #include "runtime_config.h"
-#include "setting_group.h"
 #include "sound_manager.h"
 #include "system/crash_handler.h"
 #include "system/crash_history.h"
@@ -90,25 +73,7 @@
 using namespace helix;
 
 bool Application::register_widgets() {
-    helix::ui::icon::register_widget();
-    helix::ui::register_tile_rung_binding();
-    ui_switch_register();
-    ui_card_register();
-    setting_group_register();
-    ui_temp_display_init();
-    ui_ams_mini_status_init();
-    ui_severity_card_register();
-    ui_dialog_register();
-    ui_bed_mesh_register();
-    helix::ui::gcode_viewer_register();
-    ui_gradient_canvas_register();
-    helix::ui::register_helix_sparkline_widget();
-    helix::ui::register_unit_art_widget();
-    helix::ui::register_humidity_drop_widget();
-    helix::ui::register_filament_motion_glyph_widget();
-    helix::ui::register_plate_glow_widget();
-
-    ui_component_header_bar_init();
+    helix::register_custom_widgets();
 
     // Small delay to stabilize display
     DisplayManager::delay(100);
@@ -194,12 +159,8 @@ bool Application::run_wizard() {
     if (m_args.force_wizard && m_config) {
         spdlog::info("[Application] Re-running wizard — clearing wizard configuration");
 
-        // Clear hardware validation state
-        m_config->set<nlohmann::json>(m_config->df() + "hardware/expected",
-                                      nlohmann::json::array());
-        m_config->set<nlohmann::json>(m_config->df() + "hardware/optional",
-                                      nlohmann::json::array());
-        m_config->set<nlohmann::json>(m_config->df() + "hardware/last_snapshot",
+        // Clear the hardware inventory: the new run's picks decide what is in use
+        m_config->set<nlohmann::json>(m_config->df() + "hardware/inventory",
                                       nlohmann::json::object());
 
         // Clear wizard hardware selections (heaters, fans, LEDs, sensors)

@@ -42,8 +42,8 @@ std::string macro_key(const std::string& name) {
 /// A forwarder that does not announce itself cannot be heard, so silence from it
 /// says nothing about whether anything calls the name.
 bool announces(const nlohmann::json& section, const std::string& visible) {
-    auto gcode = section.find("gcode");
-    return gcode != section.end() && gcode->is_string() &&
+    const auto* gcode = helix::json_util::find_member(section, "gcode");
+    return gcode != nullptr && gcode->is_string() &&
            gcode->get_ref<const std::string&>().find(std::string(kAliasAnnouncePrefix) + visible) !=
                std::string::npos;
 }

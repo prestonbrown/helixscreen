@@ -93,6 +93,22 @@ nlohmann::json MoonrakerClientMock::lane_status_json() const {
     };
 }
 
+nlohmann::json MoonrakerClientMock::lane_tags_json() const {
+    // Every key from the first status (SPEC.md §2.2): a reader per fed lane, a
+    // tag seated on lane1, lane2's spool taken out after its tag was read.
+    return {
+        {"readers",
+         {{"reader_1", {{"type", "pn532"}, {"alive", true}, {"lanes", {"lane1"}}}},
+          {"reader_2", {{"type", "pn532"}, {"alive", true}, {"lanes", {"lane2"}}}}}},
+        {"lanes",
+         {{"lane1", {{"present", true}, {"uid", "04A1B2C3D4E580"}}},
+          {"lane2", {{"present", false}, {"uid", "04F1E2D3C4B580"}}},
+          {"lane3", {{"present", false}, {"uid", nullptr}}},
+          {"lane4", {{"present", false}, {"uid", nullptr}}}}},
+        {"pending", nullptr},
+    };
+}
+
 void MoonrakerClientMock::seed_lane_status_records() {
     for (std::size_t i = 0; i < kLanes.size(); ++i) {
         const MockLane& lane = kLanes[i];

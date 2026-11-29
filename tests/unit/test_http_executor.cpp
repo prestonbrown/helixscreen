@@ -15,7 +15,9 @@
 
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <future>
+#include <mutex>
 #include <thread>
 #include <vector>
 
@@ -88,10 +90,11 @@ TEST_CASE("HttpExecutor: stop drains in-flight and breaks pending promises",
     ex.start();
 
     // One slow in-flight item that stop() must drain.
-    std::atomic<bool> inflight_started{false};
+    std::promise<void> inflight_started;
+    auto started = inflight_started.get_future();
     std::atomic<bool> inflight_done{false};
     auto inflight = ex.submit([&]() {
-        inflight_started.store(true);
+        inflight_started.set_value();
         std::this_thread::sleep_for(50ms);
         inflight_done.store(true);
     });
@@ -102,11 +105,11 @@ TEST_CASE("HttpExecutor: stop drains in-flight and breaks pending promises",
         pending.push_back(ex.submit([]() { std::this_thread::sleep_for(50ms); }));
     }
 
-    // stop() drains only an item the worker has already started.
-    for (int i = 0; i < 2000 && !inflight_started.load(); ++i)
-        std::this_thread::sleep_for(1ms);
-    REQUIRE(inflight_started.load());
-    ex.stop();
+    // stop() drains only an item the worker has already started. The join
+    // bound only caps a hang: stop() returns as soon as the worker exits, and
+    // the default 2s would detach a starved worker and fail inflight_done.
+    REQUIRE(started.wait_for(30s) == std::future_status::ready);
+    ex.stop(30s);
 
     REQUIRE(inflight_done.load()); // In-flight item drained.
 
@@ -180,19 +183,27 @@ TEST_CASE("HttpExecutor: multi-worker runs items concurrently", "[http_executor]
     HttpExecutor ex("test", 4);
     ex.start();
 
-    // 4 items each sleep 50ms. With parallelism they complete in ~50ms;
-    // serialized on 1 worker they'd take ~200ms. Budget 120ms to tolerate
-    // scheduler jitter while still detecting serialization.
-    auto t0 = std::chrono::steady_clock::now();
+    // Each item waits until all 4 are running at once. Fewer than 4 workers
+    // cannot get there, so every item times out and reports it; with 4 the
+    // rendezvous completes however slowly the host schedules them.
+    std::mutex mu;
+    std::condition_variable cv;
+    int arrived = 0;
+    std::atomic<int> met{0};
     std::vector<std::future<void>> futs;
     for (int i = 0; i < 4; ++i) {
-        futs.push_back(ex.submit([]() { std::this_thread::sleep_for(50ms); }));
+        futs.push_back(ex.submit([&]() {
+            std::unique_lock<std::mutex> lk(mu);
+            ++arrived;
+            cv.notify_all();
+            if (cv.wait_for(lk, 10s, [&]() { return arrived == 4; }))
+                met.fetch_add(1);
+        }));
     }
     for (auto& f : futs)
         f.wait();
-    auto elapsed = std::chrono::steady_clock::now() - t0;
 
-    REQUIRE(elapsed < 120ms);
+    REQUIRE(met.load() == 4);
 
     ex.stop();
 }
@@ -202,19 +213,29 @@ TEST_CASE("HttpExecutor: submit from multiple threads is safe", "[http_executor]
     ex.start();
 
     std::atomic<int> count{0};
+    std::vector<std::vector<std::future<void>>> futs(4);
     std::vector<std::thread> producers;
     for (int t = 0; t < 4; ++t) {
-        producers.emplace_back([&ex, &count]() {
+        producers.emplace_back([&ex, &count, &mine = futs[t]]() {
             for (int i = 0; i < 50; ++i) {
-                ex.submit([&count]() { count.fetch_add(1); });
+                mine.push_back(ex.submit([&count]() { count.fetch_add(1); }));
             }
         });
     }
     for (auto& t : producers)
         t.join();
 
-    // Drain with a final run_sync — guarantees all prior submits have run.
-    ex.run_sync([]() {});
+    // Every item's own future, not a trailing run_sync: with two workers a
+    // later item can finish while an earlier one is still running. get()
+    // throws on a dropped item's broken promise.
+    int ready = 0;
+    for (auto& mine : futs)
+        for (auto& f : mine)
+            if (f.wait_for(30s) == std::future_status::ready) {
+                f.get();
+                ++ready;
+            }
+    REQUIRE(ready == 200);
     REQUIRE(count.load() == 200);
 
     ex.stop();
@@ -263,11 +284,15 @@ TEST_CASE("HttpExecutor: stop with timeout detaches stuck worker", "[http_execut
     HttpExecutor ex("test", 1);
     ex.start();
 
-    (void)ex.submit([gate]() {
+    auto picked_up = std::make_shared<std::promise<void>>();
+    auto picked_up_fut = picked_up->get_future();
+    (void)ex.submit([gate, picked_up]() {
+        picked_up->set_value();
         std::unique_lock<std::mutex> lk(gate->mu);
         gate->cv.wait(lk, [&]() { return gate->go; });
     });
-    std::this_thread::sleep_for(10ms); // Let worker pick it up.
+    // Unstarted work is dropped by stop(), not detached.
+    REQUIRE(picked_up_fut.wait_for(30s) == std::future_status::ready);
 
     // stop() should return quickly via the detach path, not block until the
     // worker finishes.
@@ -275,7 +300,9 @@ TEST_CASE("HttpExecutor: stop with timeout detaches stuck worker", "[http_execut
     ex.stop(50ms);
     auto elapsed = std::chrono::steady_clock::now() - t0;
 
-    REQUIRE(elapsed < 500ms); // Generous: 50ms timeout + poll + detach overhead.
+    // The worker never finishes on its own, so any return is the detach path.
+    // The bound sits under the 2s default so a stop() ignoring its argument fails.
+    REQUIRE(elapsed < 1500ms);
 
     // Release the detached worker so it exits cleanly instead of lingering
     // until process teardown. SharedState keeps the mutex/cv alive via the
@@ -390,9 +417,12 @@ TEST_CASE("HttpExecutor: inflight reaches zero only after the item is destroyed"
     struct Probe {
         HttpExecutor* ex;
         std::atomic<int>* observed;
-        Probe(HttpExecutor* e, std::atomic<int>* o) : ex(e), observed(o) {}
+        std::promise<void>* destroyed;
+        Probe(HttpExecutor* e, std::atomic<int>* o, std::promise<void>* d)
+            : ex(e), observed(o), destroyed(d) {}
         ~Probe() {
             observed->store(static_cast<int>(ex->inflight()));
+            destroyed->set_value();
         }
     };
 
@@ -400,23 +430,22 @@ TEST_CASE("HttpExecutor: inflight reaches zero only after the item is destroyed"
     ex.start();
 
     std::atomic<int> observed{-1};
+    std::promise<void> destroyed;
+    auto destroyed_fut = destroyed.get_future();
     std::atomic<bool> ran{false};
     // The lambda is the probe's ONLY owner, so the destructor runs on the worker
     // thread when the work item is released. A reference held here would instead
     // keep it alive until this scope ended, long after the counter had dropped,
     // and the test would report the bug whether or not it was there.
-    ex.submit([probe = std::make_shared<Probe>(&ex, &observed), &ran]() {
+    ex.submit([probe = std::make_shared<Probe>(&ex, &observed, &destroyed), &ran]() {
           ran.store(true);
       }).wait();
 
     // The future is satisfied before the item is released, so wait for the
-    // destructor rather than assuming it has already run.
-    for (int i = 0; i < 500 && observed.load() < 0; ++i) {
-        std::this_thread::sleep_for(2ms);
-    }
-
+    // destructor rather than assuming it has already run. The bound only caps
+    // a probe that is never destroyed.
     REQUIRE(ran.load());
-    REQUIRE(observed.load() >= 0); // The probe was actually destroyed.
+    REQUIRE(destroyed_fut.wait_for(30s) == std::future_status::ready);
     REQUIRE(observed.load() == 1); // Still counted as in flight while it died.
 
     ex.stop();

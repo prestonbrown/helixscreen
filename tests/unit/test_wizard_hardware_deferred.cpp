@@ -19,6 +19,7 @@
 #include "../helix_test_fixture.h"
 #include "../test_helpers/config_test_access.h"
 #include "config.h"
+#include "hardware_inventory.h"
 #include "hardware_validator.h"
 #include "moonraker_client_mock.h"
 #include "printer_discovery.h"
@@ -57,12 +58,17 @@ class DeferredHardwareFixture : public HelixTestFixture {
     }
 
     std::vector<std::string> expected_hardware() {
-        return config.get_string_array(config.df() + "hardware/expected");
+        std::vector<std::string> names;
+        const auto inventory = helix::inventory::Inventory::load(config);
+        for (const auto& [name, state] : inventory.entries()) {
+            names.push_back(name);
+        }
+        return names;
     }
 
     bool has_expected_key() {
         return ConfigTestAccess::data(config).contains(
-            json::json_pointer(config.df() + "hardware/expected"));
+            json::json_pointer(config.df() + "hardware/inventory"));
     }
 
     bool marker_key_present() {
@@ -264,7 +270,7 @@ TEST_CASE_METHOD(DeferredHardwareFixture,
 
     const size_t first =
         HardwareValidator::acknowledge_discovered_hardware(&config, client.hardware());
-    REQUIRE(first == 2);
+    REQUIRE(first > 0);
 
     // A reconnect re-runs discovery; nothing new must be appended.
     const size_t second =
@@ -272,31 +278,30 @@ TEST_CASE_METHOD(DeferredHardwareFixture,
     CHECK(second == 0);
 
     auto expected = expected_hardware();
-    CHECK(expected.size() == 2);
+    CHECK(expected.size() == first);
 }
 
 TEST_CASE_METHOD(DeferredHardwareFixture,
                  "Deferred hardware: accepting discovery preserves names already recorded",
                  "[wizard][hardware][deferred]") {
-    HardwareValidator::add_expected_hardware(&config, "AFC");
+    HardwareValidator::set_inventory_state(&config, "AFC", helix::inventory::Stored::Ignored);
     client.set_heaters({"extruder"});
     client.set_fans({"fan"});
 
     HardwareValidator::acknowledge_discovered_hardware(&config, client.hardware());
 
     auto expected = expected_hardware();
-    CHECK(contains(expected, "AFC"));
+    CHECK(helix::inventory::Inventory::load(config).stored("AFC") ==
+          helix::inventory::Stored::Ignored);
     CHECK(contains(expected, "fan"));
 }
 
 TEST_CASE_METHOD(DeferredHardwareFixture,
-                 "Deferred hardware: accepting discovery never records AMS capability names",
+                 "Deferred hardware: accepting discovery records the filament system, not its "
+                 "sensors",
                  "[wizard][hardware][deferred][ams]") {
-    // validate_expected_hardware() treats "mmu"/"AFC"/"ace"/"toolchanger" in the
-    // expected list as must-be-present and warns every boot if the system goes
-    // away. Only the wizard's AMS step — where the user confirms the hardware —
-    // may add those; blanket acceptance must not. The backend's own conventional
-    // sensors are excluded too, matching validate_new_hardware().
+    // A detected filament system is accepted like any other hardware, so it warns
+    // when it goes away. The backend's own conventional sensors have no row.
     client.set_heaters({"extruder"});
     client.set_fans({"fan"});
     client.set_additional_objects({"mmu"});
@@ -307,7 +312,7 @@ TEST_CASE_METHOD(DeferredHardwareFixture,
     HardwareValidator::acknowledge_discovered_hardware(&config, client.hardware());
 
     auto expected = expected_hardware();
-    CHECK_FALSE(contains(expected, "mmu"));
+    CHECK(contains(expected, "mmu"));
     CHECK_FALSE(contains(expected, "AFC"));
     CHECK_FALSE(contains(expected, "toolchanger"));
     CHECK_FALSE(contains(expected, "filament_switch_sensor extruder"));

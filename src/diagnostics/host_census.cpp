@@ -3,7 +3,7 @@
 
 #include "system/host_census.h"
 
-#include "core/text_io.h"
+#include "core/file_io.h"
 #include "system/log_collector.h"
 #include "system/moonraker_local_probe.h"
 #include "system_power.h"

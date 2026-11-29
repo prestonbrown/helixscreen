@@ -192,7 +192,7 @@ style selector suffixes (`style_bg_opa-indicator-pressed`), and `bind_style_prop
 `bind_text` / `bind_value` / `bind_flag_if_*` / `bind_state_if_*` · `<api><prop default=>` ·
 XML-driven UI tests (`lv_xml_test.c`).
 
-Two of these are dormant: no `ui_xml/` file uses `<timeline>` or `<animation>` today.
+Two of these are dormant: no `ui_xml/` file uses `<timeline>` or `<animation>` today. The five `subject_*_event` tags are in the same state: `ui_xml/` has no use of them, and the engine has no test for them (`docs/devel/plans/2026-11-28-declarative-subjects.md` records both). Their parity is registration only.
 
 ### Gaps (they have it, we don't)
 

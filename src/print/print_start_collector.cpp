@@ -867,6 +867,7 @@ void PrintStartCollector::check_fallback_completion() {
             // monotonic anchor so the next publish can report the corrected
             // estimate instead of clamping it back to the target-less
             // provisional one (observed frozen at 215s for a 369s prep).
+            std::lock_guard<std::mutex> lock(state_mutex_);
             last_remaining_ = 0;
         }
     }
@@ -2033,8 +2034,8 @@ void PrintStartCollector::handle_status_signals(const json& status) {
     // seen per field is the live one.
     const auto note_heater = [&status](const char* name, std::atomic<int>& temp,
                                        std::atomic<int>& target, std::atomic<bool>& target_seen) {
-        const auto heater = status.find(name);
-        if (heater == status.end() || !heater->is_object()) {
+        const auto* heater = json_util::find_object(status, name);
+        if (!heater) {
             return;
         }
         const auto t = heater->find("temperature");
@@ -3173,7 +3174,22 @@ helix::PreprintChecklistInput PrintStartCollector::checklist_input() const {
     }
     in.predicted_seconds = predictor_.predicted_phases();
     helix::apply_declared_to_checklist(declared_, in.expected_order, in.predicted_seconds);
+    // The mesh under way times itself: its row counts down what the probes
+    // still need, as the total does, not what an earlier mesh of another size took.
+    if (const auto left = live_mesh_seconds_left_locked()) {
+        in.predicted_seconds[static_cast<int>(PrintStartPhase::BED_MESH)] =
+            in.current_elapsed_seconds + static_cast<int>(*left);
+    }
     return in;
+}
+
+std::optional<float> PrintStartCollector::live_mesh_seconds_left_locked() const {
+    if (current_phase_ != PrintStartPhase::BED_MESH || mesh_probe_total_ <= 0 ||
+        mesh_seconds_per_probe_ <= 0.0f) {
+        return std::nullopt;
+    }
+    return mesh_seconds_per_probe_ *
+           static_cast<float>(std::max(0, mesh_probe_total_ - mesh_probe_current_));
 }
 
 std::chrono::seconds PrintStartCollector::phase_seconds_locked(PrintStartPhase phase) const {
@@ -3256,11 +3272,9 @@ void PrintStartCollector::update_eta_display() {
                     current == static_cast<int>(PrintStartPhase::HEATING_NOZZLE)) {
                     float frac = compute_heating_fraction();
                     remaining_f += phase_dur * (1.0f - frac);
-                } else if (current == static_cast<int>(PrintStartPhase::BED_MESH) &&
-                           mesh_probe_total_ > 0 && mesh_seconds_per_probe_ > 0.0f) {
+                } else if (const auto mesh_left = live_mesh_seconds_left_locked()) {
                     // Live per-probe time extrapolation overrides historical prediction
-                    int probes_left = mesh_probe_total_ - mesh_probe_current_;
-                    remaining_f += mesh_seconds_per_probe_ * static_cast<float>(probes_left);
+                    remaining_f += *mesh_left;
                 } else {
                     remaining_f += std::max(0.0f, phase_dur - static_cast<float>(phase_elapsed));
                 }
@@ -3282,16 +3296,15 @@ void PrintStartCollector::update_eta_display() {
         // current BED_MESH phase, it IS the remaining contribution — through
         // the in-loop branch when history recorded the phase, or the
         // unrecorded-phase fallback right below.
-        mesh_live_snap = current == static_cast<int>(PrintStartPhase::BED_MESH) &&
-                         mesh_probe_total_ > 0 && mesh_seconds_per_probe_ > 0.0f;
+        const auto mesh_left = live_mesh_seconds_left_locked();
+        mesh_live_snap = mesh_left.has_value();
         // A phase the printer runs but predictor history never mapped has no
         // weights key, so the loop above contributed nothing for the mesh
         // under way. No double count: the in-loop current-phase branch only
         // runs when the key exists.
         if (mesh_live_snap &&
             predicted_phase_weights_.find(current) == predicted_phase_weights_.end()) {
-            remaining_f += mesh_seconds_per_probe_ *
-                           static_cast<float>(mesh_probe_total_ - mesh_probe_current_);
+            remaining_f += *mesh_left;
         }
         // First tick where live extrapolation becomes the mesh's contribution:
         // every publish before probe #2 armed the timing was a provisional
@@ -3326,56 +3339,63 @@ void PrintStartCollector::update_eta_display() {
                       cur_phase_predicted);
     }
 
-    // Always update the int subject for print time integration
-    // Monotonic bias: once under 2 minutes, only decrease unless overrun > 20%
-    if (remaining < 120 && last_remaining_ > 0 && last_remaining_ < 120) {
-        if (remaining > last_remaining_) {
-            float overrun_pct = static_cast<float>(remaining - last_remaining_) /
-                                std::max(1.0f, predicted_total_seconds_) * 100.0f;
-            if (overrun_pct < 20.0f) {
-                auto pred_phases = predictor_.predicted_phases();
-                int cur_phase_predicted = 0;
-                auto pp_it = pred_phases.find(current_snap);
-                if (pp_it != pred_phases.end())
-                    cur_phase_predicted = pp_it->second;
-                float per_phase_overrun_pct =
-                    static_cast<float>(remaining - last_remaining_) /
-                    std::max(1.0f, static_cast<float>(cur_phase_predicted)) * 100.0f;
-                int remaining_before_bias = remaining;
-                remaining = last_remaining_;
-                spdlog::debug("[PrintStartCollector] Monotonic bias: suppressed {}s→{}s, "
-                              "overrun={:.1f}% (total denom={:.0f}s), "
-                              "per-phase would be {:.1f}% (phase denom={}s)",
-                              last_remaining_, remaining_before_bias, overrun_pct,
-                              predicted_total_seconds_, per_phase_overrun_pct, cur_phase_predicted);
+    // The anchor is read, clamped against and written back under one lock: a
+    // phase change on the WebSocket thread releases it (update_phase), and a
+    // release landing mid-block would be overwritten by the old anchor.
+    {
+        std::lock_guard<std::mutex> anchor_lock(state_mutex_);
+        // Always update the int subject for print time integration
+        // Monotonic bias: once under 2 minutes, only decrease unless overrun > 20%
+        if (remaining < 120 && last_remaining_ > 0 && last_remaining_ < 120) {
+            if (remaining > last_remaining_) {
+                float overrun_pct = static_cast<float>(remaining - last_remaining_) /
+                                    std::max(1.0f, predicted_total_seconds_) * 100.0f;
+                if (overrun_pct < 20.0f) {
+                    auto pred_phases = predictor_.predicted_phases();
+                    int cur_phase_predicted = 0;
+                    auto pp_it = pred_phases.find(current_snap);
+                    if (pp_it != pred_phases.end())
+                        cur_phase_predicted = pp_it->second;
+                    float per_phase_overrun_pct =
+                        static_cast<float>(remaining - last_remaining_) /
+                        std::max(1.0f, static_cast<float>(cur_phase_predicted)) * 100.0f;
+                    int remaining_before_bias = remaining;
+                    remaining = last_remaining_;
+                    spdlog::debug("[PrintStartCollector] Monotonic bias: suppressed {}s→{}s, "
+                                  "overrun={:.1f}% (total denom={:.0f}s), "
+                                  "per-phase would be {:.1f}% (phase denom={}s)",
+                                  last_remaining_, remaining_before_bias, overrun_pct,
+                                  predicted_total_seconds_, per_phase_overrun_pct,
+                                  cur_phase_predicted);
+                }
             }
         }
-    }
-    // Strict monotonic guard: remaining time should never increase.
-    // Weight recomputation (e.g. new heater target discovered) can cause
-    // a large upward spike that looks jarring on screen. The underlying
-    // estimate will naturally catch up as heating progresses.
-    if (last_remaining_ > 0 && remaining > last_remaining_) {
-        spdlog::debug("[PrintStartCollector] Clamping remaining {}s→{}s (monotonic)", remaining,
-                      last_remaining_);
-        remaining = last_remaining_;
-    }
-    // Downward rate limit: a phase change recomputes `remaining` from per-phase
-    // weights, which can collapse the estimate in a single tick (e.g. 111→57→31)
-    // — that reads as broken on screen. Cap each tick's decrease (proportional,
-    // so a large estimate still converges from an overestimate while a small one
-    // glides) so the number eases down instead of snapping. The COMPLETE
-    // transition snaps to the print view, so a brief tail-end overshoot is fine.
-    if (last_remaining_ > 0 && remaining < last_remaining_) {
-        int max_drop = std::max(15, last_remaining_ / 6);
-        if (last_remaining_ - remaining > max_drop) {
-            spdlog::debug(
-                "[PrintStartCollector] Easing remaining {}s→{}s (cap {}s/tick, target {}s)",
-                last_remaining_, last_remaining_ - max_drop, max_drop, remaining);
-            remaining = last_remaining_ - max_drop;
+        // Strict monotonic guard: remaining time should never increase.
+        // Weight recomputation (e.g. new heater target discovered) can cause
+        // a large upward spike that looks jarring on screen. The underlying
+        // estimate will naturally catch up as heating progresses.
+        if (last_remaining_ > 0 && remaining > last_remaining_) {
+            spdlog::debug("[PrintStartCollector] Clamping remaining {}s→{}s (monotonic)", remaining,
+                          last_remaining_);
+            remaining = last_remaining_;
         }
+        // Downward rate limit: a phase change recomputes `remaining` from per-phase
+        // weights, which can collapse the estimate in a single tick (e.g. 111→57→31)
+        // — that reads as broken on screen. Cap each tick's decrease (proportional,
+        // so a large estimate still converges from an overestimate while a small one
+        // glides) so the number eases down instead of snapping. The COMPLETE
+        // transition snaps to the print view, so a brief tail-end overshoot is fine.
+        if (last_remaining_ > 0 && remaining < last_remaining_) {
+            int max_drop = std::max(15, last_remaining_ / 6);
+            if (last_remaining_ - remaining > max_drop) {
+                spdlog::debug(
+                    "[PrintStartCollector] Easing remaining {}s→{}s (cap {}s/tick, target {}s)",
+                    last_remaining_, last_remaining_ - max_drop, max_drop, remaining);
+                remaining = last_remaining_ - max_drop;
+            }
+        }
+        last_remaining_ = remaining;
     }
-    last_remaining_ = remaining;
 
     state_.print_state().set_preprint_remaining_seconds(remaining);
     if (predicted_total > 0) {

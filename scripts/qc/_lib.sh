@@ -190,7 +190,7 @@ qc_array_has() {
 # not ours to license or to reformat, so it stays out of both: LVGL
 # font-converter output, a vendored lv_conf.h, the files vendored from
 # espressif/esp-bsp that carry their own Apache-2.0 SPDX line, the vendored
-# esp_websocket_client component, and the Phase 0 feasibility audit under
+# esp_websocket_client and esp_littlefs components, and the Phase 0 feasibility audit under
 # firmware/native-audit. Stamping GPL-3.0 on any of those would be a false
 # licence claim on third-party code.
 #
@@ -212,7 +212,8 @@ qc_cxx_sources() {
       esac
       case "$f" in
         lib/* | assets/fonts/* | */fonts/* | *lv_conf.h | */simd/esp_lvgl_port_* | \
-          firmware/helixscreen-esp32/components/esp_websocket_client/* | firmware/native-audit/* | \
+          firmware/helixscreen-esp32/components/esp_websocket_client/* | \
+          firmware/helixscreen-esp32/components/esp_littlefs/* | firmware/native-audit/* | \
           node_modules/* | build/* | */.*)
           continue
           ;;

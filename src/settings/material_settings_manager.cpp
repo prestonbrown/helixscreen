@@ -50,23 +50,22 @@ std::vector<nlohmann::json>::iterator find_entry(std::vector<nlohmann::json>& en
 std::optional<filament::MaterialOverride> parse_override(const nlohmann::json& e) {
     filament::MaterialOverride ovr;
     auto read_int = [&](const char* key, std::optional<int>& out) {
-        auto it = e.find(key);
-        if (it != e.end() && it->is_number())
-            out = static_cast<int>(it->get<double>());
+        if (const auto v = helix::json_util::read_field<double>(e, key))
+            out = static_cast<int>(*v);
     };
     read_int(kKeyNozzleMin, ovr.nozzle_min);
     read_int(kKeyNozzleMax, ovr.nozzle_max);
     read_int(kKeyBed, ovr.bed_temp);
     read_int(kKeyChamber, ovr.chamber_temp);
-    if (auto it = e.find(kKeyMacro); it != e.end() && it->is_string())
-        ovr.preheat_macro = it->get<std::string>();
-    if (auto it = e.find(kKeyMacroHeats); it != e.end() && it->is_boolean())
-        ovr.macro_handles_heating = it->get<bool>();
+    if (auto macro = helix::json_util::read_field<std::string>(e, kKeyMacro))
+        ovr.preheat_macro = std::move(*macro);
+    if (const auto heats = helix::json_util::read_field<bool>(e, kKeyMacroHeats))
+        ovr.macro_handles_heating = *heats;
     // The range the field accepts: a hand-edited value outside it is no limit.
-    if (auto it = e.find(kKeyMaxFlow); it != e.end() && it->is_number() &&
-                                       it->get<double>() >= helix::max_flow::kMinSettableMm3S &&
-                                       it->get<double>() <= helix::max_flow::kMaxSettableMm3S)
-        ovr.max_flow_mm3_s = static_cast<float>(it->get<double>());
+    if (const auto flow = helix::json_util::read_field<double>(e, kKeyMaxFlow);
+        flow && *flow >= helix::max_flow::kMinSettableMm3S &&
+        *flow <= helix::max_flow::kMaxSettableMm3S)
+        ovr.max_flow_mm3_s = static_cast<float>(*flow);
     if (!ovr.nozzle_min && !ovr.nozzle_max && !ovr.bed_temp && !ovr.chamber_temp &&
         !ovr.preheat_macro && !ovr.macro_handles_heating && !ovr.max_flow_mm3_s)
         return std::nullopt;

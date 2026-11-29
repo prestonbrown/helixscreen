@@ -19,6 +19,7 @@
 #include "ui_panel_print_status.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/log_capture.h"
 #include "../test_helpers/navigation_manager_test_access.h"
 #include "../test_helpers/print_state_test_drivers.h"
 #include "../test_helpers/print_status_panel_test_access.h"
@@ -29,9 +30,6 @@
 #include "memory_utils.h"
 #include "printer_state.h"
 #include "ui/ui_widget_helpers.h"
-
-#include <spdlog/sinks/ringbuffer_sink.h>
-#include <spdlog/spdlog.h>
 
 #include <memory>
 #include <regex>
@@ -60,61 +58,25 @@ MemoryInfo roomy_host() {
     return info;
 }
 
-/// Swaps a private ring-buffer logger into spdlog's default slot for its
-/// lifetime, so the lines a case produces can be read back.
-class LogCapture {
-  public:
-    LogCapture() : sink_(std::make_shared<spdlog::sinks::ringbuffer_sink_mt>(kCapacity)) {
-        sink_->set_level(spdlog::level::trace);
-        auto logger = std::make_shared<spdlog::logger>("print_status_capture", sink_);
-        logger->set_level(spdlog::level::trace);
-        original_ = spdlog::default_logger();
-        spdlog::set_default_logger(logger);
-    }
+/// The ring a case reads its own lines back from.
+constexpr size_t kLogCapacity = 4096;
 
-    ~LogCapture() {
-        spdlog::set_default_logger(original_);
-    }
-
-    LogCapture(const LogCapture&) = delete;
-    LogCapture& operator=(const LogCapture&) = delete;
-
-    [[nodiscard]] std::vector<std::string> lines() const {
-        return sink_->last_formatted(kCapacity);
-    }
-
-    /// The number of the last tree whose destruction line reads
-    /// "destroyed: <cause_while>", or 0 when there is none. Tree numbers are
-    /// process-wide, so cases read them back rather than assume them.
-    [[nodiscard]] int destroyed_tree_number(const std::string& cause_while) const {
-        const std::regex destroyed(R"(\[info\] \[PrintStatusPanel\] Print status tree #(\d+) )"
-                                   R"(destroyed: )" +
-                                   cause_while);
-        int number = 0;
-        for (const auto& line : lines()) {
-            std::smatch m;
-            if (std::regex_search(line, m, destroyed)) {
-                number = std::stoi(m[1].str());
-            }
+/// The number of the last tree whose destruction line reads
+/// "destroyed: <cause_while>", or 0 when there is none. Tree numbers are
+/// process-wide, so cases read them back rather than assume them.
+int destroyed_tree_number(const helix::LogCapture& capture, const std::string& cause_while) {
+    const std::regex destroyed(R"(\[info\] \[PrintStatusPanel\] Print status tree #(\d+) )"
+                               R"(destroyed: )" +
+                               cause_while);
+    int number = 0;
+    for (const auto& line : capture.lines()) {
+        std::smatch m;
+        if (std::regex_search(line, m, destroyed)) {
+            number = std::stoi(m[1].str());
         }
-        return number;
     }
-
-    [[nodiscard]] int count_containing(const std::string& text) const {
-        int matches = 0;
-        for (const auto& line : lines()) {
-            if (line.find(text) != std::string::npos) {
-                ++matches;
-            }
-        }
-        return matches;
-    }
-
-  private:
-    static constexpr size_t kCapacity = 4096;
-    std::shared_ptr<spdlog::sinks::ringbuffer_sink_mt> sink_;
-    std::shared_ptr<spdlog::logger> original_;
-};
+    return number;
+}
 
 /// Home as the active main panel, animations off, and a low-memory host unless
 /// a case says otherwise.
@@ -483,7 +445,7 @@ TEST_CASE_METHOD(PrintStatusCloseFixture,
                  "A repeat print status tree logs WARN when a job holds the machine",
                  "[print_status][destroy_on_close][logging]") {
     set_wire_state(PrintJobState::COMPLETE);
-    LogCapture capture;
+    helix::LogCapture capture(kLogCapacity);
 
     lv_obj_t* first = open_print_status();
     close_print_status(first);
@@ -491,7 +453,7 @@ TEST_CASE_METHOD(PrintStatusCloseFixture,
     set_wire_state(PrintJobState::PRINTING);
     open_print_status();
 
-    const int first_number = capture.destroyed_tree_number("overlay close while Complete");
+    const int first_number = destroyed_tree_number(capture, "overlay close while Complete");
     REQUIRE(first_number > 0);
 
     const std::string expected =
@@ -510,12 +472,12 @@ TEST_CASE_METHOD(PrintStatusCloseFixture,
     // The capture starts after the first tree exists: how a tree built over
     // whatever an earlier case left behind is logged is not this case's subject.
     lv_obj_t* first = open_print_status();
-    LogCapture capture;
+    helix::LogCapture capture(kLogCapacity);
     close_print_status(first);
     REQUIRE(PrintStatusPanel::get_cached_overlay() == nullptr);
     open_print_status();
 
-    const int first_number = capture.destroyed_tree_number("overlay close while Complete");
+    const int first_number = destroyed_tree_number(capture, "overlay close while Complete");
     REQUIRE(first_number > 0);
 
     const std::string expected =

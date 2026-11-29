@@ -104,7 +104,7 @@ inline StepOperationResult detect_step_operation(AmsAction action, AmsAction pre
         return result;
     }
 
-    return result; // No change needed
+    return result;
 }
 
 } // namespace helix

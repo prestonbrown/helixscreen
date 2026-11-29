@@ -694,7 +694,7 @@ class NavigationManager {
     // Clear overlay stack (used during connection loss)
     void clear_overlay_stack();
 
-    // Internal panel switch implementation (called via ui_queue_update)
+    // Internal panel switch implementation (called via queue_update)
     void switch_to_panel_impl(int panel_id);
 
     // The body behind go_back()'s queued operation: pop panel_stack_.back()

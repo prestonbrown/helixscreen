@@ -116,6 +116,10 @@ class AmsSubscriptionBackend : public AmsBackend {
     // See filament_op_in_flight_ for why holding mutex_ across the busy check —
     // which is what the pre-NVI backends did — never achieved that.
     AmsError load_filament(int slot_index) final;
+    /// Refuses, sending nothing, a @p slot_index that is neither a slot
+    /// validate_slot_index() accepts nor one of the unload sentinels
+    /// (kActiveHeadSlot, kExternalSpoolSlot, kClearToolheadSlot), which reach
+    /// do_unload_filament() unchanged.
     AmsError unload_filament(int slot_index) final;
     AmsError select_slot(int slot_index) final;
     AmsError change_tool(int tool_number) final;
@@ -145,10 +149,20 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// frames fill the forward map needs no override.
     [[nodiscard]] std::vector<int> get_tool_mapping() const override;
 
+    /// What the Lane Status Surface tag readers report for the lane
+    /// tag_lane_name() names, read under mutex_.
+    [[nodiscard]] std::optional<helix::lane_tags::LaneTag> lane_tag(int slot_index) const override;
+
     /// The IEditFollowUp run for a backend that implements it: refuses while a
     /// print holds the printer, paused included, then do_run_edit_follow_up().
     AmsError run_edit_follow_up(int slot_index, const SlotInfo& before, const SlotInfo& after);
     AmsError unload_filament_batch(const std::vector<int>& slots) final;
+
+    /// With no operation in flight (operation_in_flight()) this sends nothing
+    /// and succeeds, on every backend: each backend's cancel command is a
+    /// machine command (CANCEL_PRINT, an unload, a driver unlock) that is only
+    /// right while something is running. Otherwise do_cancel().
+    AmsError cancel() final;
 
     /// Retires an ERROR this backend raised itself (fault_is_own_locked()) and
     /// sends nothing. An ERROR that mirrors a fault the firmware still reports
@@ -366,9 +380,17 @@ class AmsSubscriptionBackend : public AmsBackend {
         return AmsErrorHelper::success();
     }
 
-    /// Unwrap a notify_status_update frame (`{"params": [{status}, eventtime]}`)
-    /// and hand its status object to handle_status(). Any other shape is ignored.
+    /// Unwrap a notify_status_update frame (`{"params": [{status}, eventtime]}`),
+    /// fold its tag reader objects into lane_tag(), and hand its status object to
+    /// handle_status(). Any other shape is ignored.
     void handle_status_update(const nlohmann::json& notification);
+
+    /// The name a tag reader reports @p slot_index's lane by (SPEC.md §2.4:
+    /// lanes named as the producer names them); empty when the lane has none.
+    /// Called without mutex_. Defaults to lane_name().
+    [[nodiscard]] virtual std::string tag_lane_name(int slot_index) const {
+        return lane_name(slot_index);
+    }
 
     /// Klipper's eventtime (reactor clock, seconds) of the frame handle_status()
     /// is reading; 0 for a frame that carries none, such as the subscription's
@@ -422,6 +444,11 @@ class AmsSubscriptionBackend : public AmsBackend {
         (void)load;
         return AmsErrorHelper::not_supported("Batch filament ops");
     }
+
+    /// Backend implementation of cancel(), reached only while
+    /// operation_in_flight() holds. Called WITHOUT mutex_ held, on the main
+    /// thread; take mutex_ for the state you need and not across the send.
+    virtual AmsError do_cancel() = 0;
 
     /// Does a slot SELECT move the toolhead on this backend?
     ///
@@ -697,6 +724,8 @@ class AmsSubscriptionBackend : public AmsBackend {
     helix::IMoonrakerClient* client_;
     mutable std::mutex mutex_;
     AmsSystemInfo system_info_;
+    /// Every tag reader's live state, by source. Guarded by mutex_.
+    helix::lane_tags::Board lane_tags_;
     std::atomic<bool> running_{false};
 
     /// Lifetime guard for async callback safety. Tokens captured in the
@@ -789,6 +818,11 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// this WITH mutex_ held, which is what makes the gate's read of
     /// system_info_.action race-free on the filament-op path.
     [[nodiscard]] AmsError state_preconditions_unlocked() const;
+
+    /// cancel()'s question: an action other than IDLE (ERROR and PAUSED
+    /// included: each is an operation left standing), system_info_.hidden_operation,
+    /// a tracked device action, or a filament op holding its claim.
+    [[nodiscard]] bool operation_in_flight() const;
 
     /// Test-and-set the in-flight claim, in the SAME critical section as the
     /// started/busy read it has to be atomic with. Returns the refusal when the

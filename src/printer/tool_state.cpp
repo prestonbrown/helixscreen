@@ -27,6 +27,7 @@
 #include "lvgl.h"
 #include "printer_cache_registry.h"
 #include "printer_discovery.h"
+#include "sort_small.h"
 #include "state/subject_macros.h"
 #include "system/helix_paths.h"
 #include "tool_offsets.h"
@@ -172,16 +173,9 @@ void ToolState::init_tools(const helix::PrinterDiscovery& hardware) {
     // Clear existing tools
     tools_.clear();
 
-    // Every extruder heater, sorted for index mapping and deduplicated (the
-    // mock can list one twice from two parse_objects calls).
-    discovered_extruders_.clear();
-    for (const auto& h : hardware.heaters()) {
-        if (helix::is_extruder_name(h) &&
-            std::find(discovered_extruders_.begin(), discovered_extruders_.end(), h) ==
-                discovered_extruders_.end()) {
-            discovered_extruders_.push_back(h);
-        }
-    }
+    // Every extruder heater that is a tool, sorted for index mapping. An extruder
+    // marked Not a tool keeps its heater but is no tool.
+    discovered_extruders_ = hardware.tool_extruder_names();
     std::sort(discovered_extruders_.begin(), discovered_extruders_.end());
     toolchanger_reports_mount_ = false;
     tool_numbers_.clear();
@@ -968,10 +962,10 @@ std::vector<PhysicalHead> physical_heads(const std::vector<ToolInfo>& tools,
                 head.extruder_name ? tool_number_for_extruder(*head.extruder_name) : std::nullopt;
             return n.value_or(std::numeric_limits<int>::max());
         };
-        std::stable_sort(heads.begin(), heads.end(),
-                         [&](const PhysicalHead& a, const PhysicalHead& b) {
-                             return position(a) < position(b);
-                         });
+        helix::sort_small(heads.begin(), heads.end(),
+                          [&](const PhysicalHead& a, const PhysicalHead& b) {
+                              return position(a) < position(b);
+                          });
     }
     for (PhysicalHead& head : heads) {
         int seated_count = 0;

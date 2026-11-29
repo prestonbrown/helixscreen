@@ -191,10 +191,11 @@ struct ConfigSandbox {
 };
 const ConfigSandbox g_config_sandbox;
 
-/// The default logger as the process first saw it. Cases that call
-/// logging::init(), swap in a capture logger, or raise the level for their own
-/// output leave the next case logging into a different logger at a different
-/// threshold, so a case that reads back an info line finds nothing.
+/// The default logger as the process first saw it. A case that raises the
+/// level for its own output leaves the next case logging at a different
+/// threshold, so a case that reads back an info line finds nothing. The
+/// pointer goes back too when a case left another logger installed, which no
+/// case may do while a worker thread can log (test_helpers/log_capture.h).
 void restore_default_logger() {
     struct Baseline {
         std::shared_ptr<spdlog::logger> logger = spdlog::default_logger();

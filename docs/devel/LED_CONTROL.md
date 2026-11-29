@@ -442,7 +442,7 @@ light button's target is set from that button's own edit-mode gear, not from Set
 ## Threading Model
 
 - **Discovery**: Runs on main thread during printer connection
-- **WLED discovery**: Async via Moonraker HTTP - results marshaled to main thread via `ui_queue_update()`
+- **WLED discovery**: Async via Moonraker HTTP - results marshaled to main thread via `helix::ui::queue_update()`
 - **LED commands**: Sent via `MoonrakerAPI` (through WebSocket, runs on libhv thread)
 - **Status updates**: `NativeBackend::update_from_status()`, `OutputPinBackend::update_from_status()`, and `WledBackend::update_strip_state()` called from Moonraker subscription handler (background thread), change callbacks dispatched to main thread
 - **UI updates**: All subject updates and widget manipulation on main thread only

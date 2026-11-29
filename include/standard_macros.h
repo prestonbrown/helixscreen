@@ -46,18 +46,19 @@ class PrinterDiscovery;
  * These represent semantic operations that can be mapped to printer-specific macros.
  */
 enum class StandardMacroSlot {
-    LoadFilament,   ///< Load filament into toolhead
-    UnloadFilament, ///< Unload filament from toolhead
-    Purge,          ///< Purge/prime nozzle
-    Pause,          ///< Pause current print
-    Resume,         ///< Resume paused print
-    Cancel,         ///< Cancel current print
-    BedMesh,        ///< Bed mesh calibration (BED_MESH_CALIBRATE/G29)
-    BedLevel,       ///< Physical bed leveling (QGL/Z-Tilt)
-    ScrewsTilt,     ///< Manual bed screw guidance (SCREWS_TILT_CALCULATE)
-    CleanNozzle,    ///< Nozzle cleaning/wiping
-    HeatSoak,       ///< Chamber/bed heat soak
-    ParkToolhead,   ///< Park the toolhead (machine-specific park position)
+    LoadFilament,    ///< Load filament into toolhead
+    UnloadFilament,  ///< Unload filament from toolhead
+    Purge,           ///< Purge/prime nozzle
+    Pause,           ///< Pause current print
+    Resume,          ///< Resume paused print
+    Cancel,          ///< Cancel current print
+    BedMesh,         ///< Bed mesh calibration (BED_MESH_CALIBRATE/G29)
+    BedLevel,        ///< Physical bed leveling (QGL/Z-Tilt)
+    ScrewsTilt,      ///< Manual bed screw guidance (SCREWS_TILT_CALCULATE)
+    CleanNozzle,     ///< Nozzle cleaning/wiping
+    HeatSoak,        ///< Chamber/bed heat soak
+    ParkToolhead,    ///< Park the toolhead (machine-specific park position)
+    NozzleOffsetCal, ///< Nozzle offset calibration; no detection, set by the user
 
     COUNT ///< Number of slots (for iteration)
 };

@@ -7,12 +7,14 @@
 #include "completion_alert_mode.h"
 #include "config.h"
 #include "config_testing.h"
+#include "core/file_io.h"
 #include "core/text_io.h"
 #include "helix_fs.h"
 #include "input_defaults.h"
 #include "json_utils.h"
 #include "platform_capabilities.h"
 #include "screensaver_setting.h"
+#include "wizard_config_paths.h"
 
 #if !defined(HELIX_SPLASH_ONLY) && !defined(HELIX_WATCHDOG)
 #include "system/telemetry_manager.h"
@@ -1528,12 +1530,113 @@ static void migrate_v34_to_v35(json& config, const std::string& /*config_path*/)
         return;
     }
     json& display = *display_obj;
-    const auto sleep = display.find("sleep_sec");
-    if (sleep != display.end() && sleep->is_number_integer() &&
-        sleep->get<int>() == kOldDefaultSleepSec) {
-        *sleep = helix::app_constants::display::kDefaultSleepSec;
+    if (helix::json_util::read_integer_field(display, "sleep_sec") == kOldDefaultSleepSec) {
+        display["sleep_sec"] = helix::app_constants::display::kDefaultSleepSec;
         spdlog::info("[Config] Migration v35: display sleep {}s -> {}s", kOldDefaultSleepSec,
                      helix::app_constants::display::kDefaultSleepSec);
+    }
+}
+
+/// A printer whose preset was merged without its wizard completing (one added from the
+/// printer list, or any printer on the K-Touch) records that preset as applied, so
+/// later connects fill in only what it lacks instead of merging the preset over the
+/// user's choices again (prestonbrown/helixscreen#1888). A printer with a detected
+/// type has had its preset merged; nothing is merged here. With no preset name saved,
+/// the saved-type connect path merged the preset the type resolves to, which needs the
+/// printer database, so the mark records the type instead (kPresetAppliedForType).
+static void migrate_v35_to_v36(json& config, const std::string& /*config_path*/) {
+    json* printers = helix::json_util::find_object(config, "printers");
+    if (printers == nullptr) {
+        return;
+    }
+    int marked = 0;
+    for (auto& [printer_id, printer] : printers->items()) {
+        if (!printer.is_object() || printer.contains(helix::wizard::kPresetApplied) ||
+            helix::json_util::read_field<bool>(printer, "wizard_completed").value_or(false)) {
+            continue;
+        }
+        const std::string type =
+            helix::json_util::safe_string(printer, helix::wizard::PRINTER_TYPE);
+        if (type.empty()) {
+            continue;
+        }
+        const std::string preset = helix::json_util::safe_string(printer, "preset");
+        printer[helix::wizard::kPresetApplied] =
+            preset.empty() ? std::string(helix::wizard::kPresetAppliedForType) + type : preset;
+        ++marked;
+    }
+    if (marked > 0) {
+        spdlog::info("[Config] Migration v36: marked {} printer(s) as provisioned", marked);
+    }
+}
+
+/// Migration v36->v37: each printer's hardware/optional, hardware/expected,
+/// hardware/last_snapshot, hardware/seen_fans and hardware/seen_heaters become one
+/// hardware/inventory map (#2184). Optional names read ignored. An expected filament
+/// system reads acknowledged, since it always warned when absent; any other expected
+/// name reads seen, which warns only while a role still names it. Names only the
+/// snapshot or the seen lists held read acknowledged: the user has lived with them,
+/// so none is new. An entry the map already holds is kept.
+static void migrate_v36_to_v37(json& config, const std::string& /*config_path*/) {
+    // The filament systems' entry names as they stood at this step.
+    static constexpr const char* kSystemNames[] = {"mmu",     "AFC",  "ace",        "toolchanger",
+                                                   "ifs",     "cfs",  "snapmaker",  "qidi_box",
+                                                   "openams", "indx", "lane_status"};
+    auto is_system = [](const std::string& name) {
+        return std::any_of(std::begin(kSystemNames), std::end(kSystemNames),
+                           [&name](const char* s) { return name == s; });
+    };
+    json* printers = helix::json_util::find_object(config, "printers");
+    if (printers == nullptr) {
+        return;
+    }
+    for (auto it = printers->begin(); it != printers->end(); ++it) {
+        json& printer = it.value();
+        json* hardware =
+            printer.is_object() ? helix::json_util::find_object(printer, "hardware") : nullptr;
+        if (hardware == nullptr) {
+            continue;
+        }
+        json inventory = json::object();
+        if (const json* existing = helix::json_util::find_object(*hardware, "inventory")) {
+            inventory = *existing;
+        }
+        size_t added = 0;
+        auto put = [&inventory, &added](const json& name, const char* state) {
+            if (name.is_string() && !name.get<std::string>().empty() &&
+                !inventory.contains(name.get<std::string>())) {
+                inventory[name.get<std::string>()] = state;
+                ++added;
+            }
+        };
+        auto put_all = [&put](const json* list, const char* state) {
+            if (list != nullptr) {
+                for (const auto& name : *list) {
+                    put(name, state);
+                }
+            }
+        };
+        put_all(helix::json_util::find_array(*hardware, "optional"), "ignored");
+        if (const json* expected = helix::json_util::find_array(*hardware, "expected")) {
+            for (const auto& name : *expected) {
+                const bool system = name.is_string() && is_system(name.get<std::string>());
+                put(name, system ? "acknowledged" : "seen");
+            }
+        }
+        if (const json* snapshot = helix::json_util::find_object(*hardware, "last_snapshot")) {
+            for (const char* list : {"heaters", "sensors", "fans", "leds", "filament_sensors"}) {
+                put_all(helix::json_util::find_array(*snapshot, list), "acknowledged");
+            }
+        }
+        put_all(helix::json_util::find_array(*hardware, "seen_fans"), "acknowledged");
+        put_all(helix::json_util::find_array(*hardware, "seen_heaters"), "acknowledged");
+        for (const char* key :
+             {"optional", "expected", "last_snapshot", "seen_fans", "seen_heaters"}) {
+            hardware->erase(key);
+        }
+        (*hardware)["inventory"] = std::move(inventory);
+        spdlog::info("[Config] Migration v37: printer '{}' hardware inventory ({} entries added)",
+                     it.key(), added);
     }
 }
 
@@ -1553,7 +1656,8 @@ constexpr struct {
     {25, migrate_v24_to_v25}, {26, migrate_v25_to_v26}, {27, migrate_v26_to_v27},
     {28, migrate_v27_to_v28}, {29, migrate_v28_to_v29}, {30, migrate_v29_to_v30},
     {31, migrate_v30_to_v31}, {32, migrate_v31_to_v32}, {33, migrate_v32_to_v33},
-    {34, migrate_v33_to_v34}, {35, migrate_v34_to_v35},
+    {34, migrate_v33_to_v34}, {35, migrate_v34_to_v35}, {36, migrate_v35_to_v36},
+    {37, migrate_v36_to_v37},
 };
 
 static_assert(kMigrations[std::size(kMigrations) - 1].to_version == kCurrentConfigVersion,

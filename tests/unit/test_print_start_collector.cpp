@@ -1614,6 +1614,16 @@ TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
         // 23 probes at 6s replace the 64s prediction; counting the
         // extrapolation on top of the weight would publish 308.
         REQUIRE(published_remaining(*this) == 170);
+
+        // The mesh's checklist row counts down the same 138s, not the 64s
+        // history guess less the 6s spent.
+        const auto rows = helix::build_preprint_checklist(collector().checklist_input());
+        const auto mesh = std::find_if(rows.begin(), rows.end(), [](const auto& r) {
+            return r.phase == PrintStartPhase::BED_MESH;
+        });
+        REQUIRE(mesh != rows.end());
+        REQUIRE(mesh->status == helix::PreprintStepStatus::Current);
+        CHECK(mesh->seconds == 138);
     }
 
     SECTION("telemetry armed after a seed: the anchor releases here too") {

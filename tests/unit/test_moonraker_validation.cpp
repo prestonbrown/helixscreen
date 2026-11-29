@@ -663,3 +663,19 @@ TEST_CASE("is_safe_text_param() takes vendor and product names, never a parser c
     CHECK(helix::IMoonrakerAPI::quoted_gcode_param_value("Overture's") == "\"Overture's\"");
     CHECK(helix::IMoonrakerAPI::quoted_gcode_param_value("Polymaker") == "\"Polymaker\"");
 }
+
+TEST_CASE("material and text params refuse every character Klipper acts on, quoted or not",
+          "[moonraker_validation][material][gcode_param]") {
+    // Klipper's line parser cuts at '#', ';' and '*' before any quoting is
+    // read; '"' and '\' end or escape the quoting; a line break ends the command.
+    const std::string breakers[] = {"#",  ";",  "*",    "\"",   "\\",      "\n",
+                                    "\r", "\t", "\x01", "\x7f", "\xc3\xbc"};
+    for (const std::string& c : breakers) {
+        const std::string value = "PLA " + c + "2";
+        INFO("value: " << value);
+        CHECK_FALSE(helix::IMoonrakerAPI::is_safe_material_param(value));
+        CHECK_FALSE(helix::IMoonrakerAPI::is_safe_text_param(value));
+    }
+    CHECK(helix::IMoonrakerAPI::is_safe_material_param("PLA 2"));
+    CHECK(helix::IMoonrakerAPI::is_safe_text_param("PLA 2"));
+}

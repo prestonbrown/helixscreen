@@ -41,6 +41,16 @@ bool bypass_toggle_allowed(const AmsSystemInfo& info) {
     return false;
 }
 
+/// Whether the chain unloads before enabling, asked the same way to arm it and
+/// to settle it: a loaded lane in the published state, or a head the backend
+/// itself reads as holding filament (load_unloads_toolhead_now()), which is the
+/// reading a backend's enable_bypass() refuses on where the two differ.
+bool unload_first(const AmsSystemInfo& info, const AmsBackend& backend) {
+    const bool chaining = backend.allows_implicit_chaining();
+    return should_unload_before_bypass(info, chaining) ||
+           (chaining && backend.load_unloads_toolhead_now());
+}
+
 } // namespace
 
 void BypassToggleController::toggle() {
@@ -129,7 +139,7 @@ bool BypassToggleController::begin_engage() {
 
     // #1229 chaining discipline — unload first when the backend allows implicit
     // chaining, then enable once poll_pending_engage() sees the lane clear.
-    if (should_unload_before_bypass(info, backend->allows_implicit_chaining())) {
+    if (unload_first(info, *backend)) {
         spdlog::info("[BypassToggle] Unloading slot {} before enabling bypass", info.current_slot);
         pending_bypass_enable_ = true;
         // Subscribe BEFORE starting the unload: a backend that finishes inside
@@ -192,8 +202,10 @@ bool BypassToggleController::poll_pending_engage() {
     // The same question begin_engage() asked to arm the chain. Still true means
     // the lane the unload has to clear is still loaded — including the window
     // before the dispatched op has started, which is why a bare "backend is
-    // idle" test cannot settle the chain on its own.
-    if (info.is_busy() || should_unload_before_bypass(info, backend->allows_implicit_chaining())) {
+    // idle" test cannot settle the chain on its own — or that the head still
+    // reads loaded after the unload's ack, until the sensor frame that clears
+    // it bumps the revision again.
+    if (info.is_busy() || unload_first(info, *backend)) {
         return false;
     }
     // Cleared before the enable: enable_now() fires the continuation, which can
@@ -227,7 +239,7 @@ void BypassToggleController::arm_backend_observer() {
     // identical to the last one. The value itself is ignored — the handler
     // re-reads the backend.
     //
-    // observe<int> defers the handler through ui_queue_update(), so the
+    // observe<int> defers the handler through queue_update(), so the
     // guard mutation on settle never runs inside lv_subject_notify (issue #82
     // discipline). AmsState subjects fire on the main thread.
     backend_observer_ = observe<int>(

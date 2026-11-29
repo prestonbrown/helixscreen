@@ -197,7 +197,7 @@ path_without() {
     # CI's runner has no xmllint, so phase1 skips its pass there. The gates
     # that parse in Python still refuse the file, by name.
     stage "$XML" a-broken.xml
-    run env PATH="$(path_without xmllint)" bash -c 'cd "$1" && QC_NO_CACHE=1 ./scripts/quality-checks.sh --staged-only' _ "$R"
+    PATH="$(path_without xmllint)" check
     [ "$status" -ne 0 ] || fail "malformed XML passed the hook with no xmllint on PATH: $output"
     contains "xmllint not found - skipping XML validation" "$output"
     lacks "Invalid XML:" "$output"

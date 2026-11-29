@@ -382,8 +382,8 @@ If GitHub Actions fails, you can build and release manually:
 # Build for Pi
 make PLATFORM_TARGET=pi clean release-pi
 
-# Build for AD5M
-make PLATFORM_TARGET=ad5m clean release-ad5m
+# Build for the AD5M and Centauri Carbon (one binary, a package per board)
+make PLATFORM_TARGET=armv7 clean release-armv7
 ```
 
 ### Create Release Manually

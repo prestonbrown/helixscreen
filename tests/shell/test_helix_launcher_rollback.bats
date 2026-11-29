@@ -28,7 +28,12 @@ setup() {
     export PREVIOUS="${INSTALL}.old"
     export HELIX_ROLLBACK_DIR="$BATS_TEST_TMPDIR/state"
     export LAUNCHES="$BATS_TEST_TMPDIR/launches"
-    export HELIX_ROLLBACK_WINDOW=3
+    # The window is wall-clock time from the launch of the new version, and it
+    # counts the launcher, the watchdog and the app. On a loaded host that chain
+    # can take more than a few seconds, and a launch still running when the window
+    # ends is replaced as a timeout: a case about anything else would then read a
+    # timeout. Only the case about the window's end shortens it.
+    export HELIX_ROLLBACK_WINDOW=60
     export HELIX_ROLLBACK_POLL=1
     # The launch reads the real /proc, where launchers of test files running
     # beside this one would read as predecessors still exiting.
@@ -91,6 +96,7 @@ assert_rolled_back() {
 @test "rollback: a new version that never reports healthy is replaced when the window ends" {
     set_app "$INSTALL" 'sleep 30'
     arm
+    export HELIX_ROLLBACK_WINDOW=3
     launch
     assert_rolled_back
     [ "$(reason)" = "timeout" ]
@@ -109,7 +115,6 @@ assert_rolled_back() {
 @test "rollback: the app's crash-loop request ends the wait early" {
     set_app "$INSTALL" "echo reason=crash_loop > '$HELIX_ROLLBACK_DIR/update_rollback.request'; sleep 30"
     arm
-    export HELIX_ROLLBACK_WINDOW=60
     SECONDS=0
     launch
     [ "$SECONDS" -lt 30 ]
@@ -155,7 +160,7 @@ assert_rolled_back() {
 @test "rollback: under a restarting service the previous tree is kept until the restarted start is healthy" {
     set_app "$INSTALL" "touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy'; sleep 30"
     arm
-    export HELIX_SERVICE_RESTARTS=1 HELIX_ROLLBACK_WINDOW=60
+    export HELIX_SERVICE_RESTARTS=1
     SECONDS=0
     launch
     [ "$SECONDS" -lt 30 ]
@@ -177,7 +182,7 @@ assert_rolled_back() {
     set_app "$INSTALL" "touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy' '$HELIX_ROLLBACK_DIR/update_rollback.busy'
 sleep 4; rm -f '$HELIX_ROLLBACK_DIR/update_rollback.busy'; sleep 30"
     arm
-    export HELIX_SERVICE_RESTARTS=1 HELIX_ROLLBACK_WINDOW=60
+    export HELIX_SERVICE_RESTARTS=1
     SECONDS=0
     launch
     [ "$SECONDS" -ge 4 ]
@@ -254,7 +259,6 @@ kill_launch_unclean() {
 @test "rollback: unclean ends of the guarded launch still spend guarded starts" {
     set_app "$INSTALL" 'sleep 30'
     arm
-    export HELIX_ROLLBACK_WINDOW=60
     local i
     for i in 1 2 3; do
         kill_launch_unclean
@@ -269,7 +273,6 @@ kill_launch_unclean() {
 @test "rollback: a shutdown signal to the launcher during the window restores nothing" {
     set_app "$INSTALL" 'sleep 30'
     arm
-    export HELIX_ROLLBACK_WINDOW=60
     sh "$INSTALL/bin/helix-launcher.sh" >"$BATS_TEST_TMPDIR/launcher.log" 2>&1 &
     local pid=$!
     sleep 3
@@ -288,7 +291,7 @@ kill_launch_unclean() {
     arm
     printf 'reason=crash_loop\n' > "$HELIX_ROLLBACK_DIR/update_rollback.request"
     # The watcher must not act on the request before the stop arrives.
-    export HELIX_ROLLBACK_WINDOW=60 HELIX_ROLLBACK_POLL=30
+    export HELIX_ROLLBACK_POLL=30
     sh "$INSTALL/bin/helix-launcher.sh" >"$BATS_TEST_TMPDIR/launcher.log" 2>&1 &
     local pid=$! i=0
     until [ -s "$LAUNCHES" ] || [ "$i" -ge 100 ]; do
@@ -305,7 +308,6 @@ kill_launch_unclean() {
 @test "rollback: a stop after the guard passed says so, not that the window was interrupted" {
     set_app "$INSTALL" "touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy'; sleep 30"
     arm
-    export HELIX_ROLLBACK_WINDOW=60
     sh "$INSTALL/bin/helix-launcher.sh" >"$BATS_TEST_TMPDIR/launcher.log" 2>&1 &
     local pid=$! i=0
     until grep -q 'is healthy' "$BATS_TEST_TMPDIR/launcher.log" || [ "$i" -ge 100 ]; do
@@ -401,7 +403,6 @@ touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy'; sleep 3; exit 0"
 @test "rollback: a second automatic update after a finished guard is guarded, not rolled back" {
     second_update_app 1
     arm
-    export HELIX_ROLLBACK_WINDOW=60
     launch
     [ "$(cat "$INSTALL/TREE")" = "v3" ]
     [ ! -e "$HELIX_ROLLBACK_DIR/update_rollback.result" ]
@@ -422,7 +423,6 @@ if [ \$n = 1 ]; then
 fi
 touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy'; sleep 3; exit 0"
     arm
-    export HELIX_ROLLBACK_WINDOW=60
     launch
     [ "$(cat "$INSTALL/TREE")" = "v3" ]
     [ ! -e "$HELIX_ROLLBACK_DIR/update_rollback.result" ]
@@ -432,7 +432,7 @@ touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy'; sleep 3; exit 0"
     # Run 1 hands off for the unit refresh; run 2 finishes the guard and installs.
     second_update_app 2
     arm
-    export HELIX_SERVICE_RESTARTS=1 HELIX_ROLLBACK_WINDOW=60
+    export HELIX_SERVICE_RESTARTS=1
     launch
     launch
     [ "$(cat "$INSTALL/TREE")" = "v3" ]
@@ -447,7 +447,6 @@ touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy'; sleep 3; exit 0"
 if [ \$n = 1 ]; then rm -rf '$PREVIOUS'; exit 0; fi
 exit 0"
     arm
-    export HELIX_ROLLBACK_WINDOW=60
     launch
     [ "$(cat "$LAUNCHES")" = "$(printf 'new\nnew')" ]
     [ ! -e "$HELIX_ROLLBACK_DIR/update_rollback.armed" ]

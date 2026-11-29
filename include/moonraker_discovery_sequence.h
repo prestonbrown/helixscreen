@@ -4,6 +4,7 @@
 #pragma once
 
 #include "helix_shared_callback.h"
+#include "i_moonraker_client.h"
 #include "printer_discovery.h"
 #include "webcam_selection.h"
 
@@ -111,6 +112,19 @@ class MoonrakerDiscoverySequence {
     /** @brief Clear all cached discovery data (vectors + hardware) */
     void clear_cache();
 
+    /**
+     * @brief Extruders that are not tools, for every later parse_objects().
+     *
+     * Any thread. Stored under hardware_mutex_ and handed to hardware_ there, so a
+     * parse on the WebSocket thread sees the whole list or none of it; clear_cache()
+     * hands it to the fresh PrinterDiscovery.
+     */
+    void set_non_tool_extruders(std::vector<std::string> names) {
+        std::lock_guard<std::mutex> lock(hardware_mutex_);
+        non_tool_extruders_ = std::move(names);
+        hardware_.set_non_tool_extruders(non_tool_extruders_);
+    }
+
     /** @brief Get a thread-safe snapshot of discovered hardware data */
     [[nodiscard]] PrinterDiscovery hardware() const {
         std::lock_guard<std::mutex> lock(hardware_mutex_);
@@ -136,8 +150,7 @@ class MoonrakerDiscoverySequence {
      * subsystems (e.g., init_fans) to avoid race conditions where status updates are
      * processed before fan/sensor subjects exist.
      */
-    void set_on_discovery_complete(
-        std::function<void(const PrinterDiscovery&, const nlohmann::json& initial_status)> cb) {
+    void set_on_discovery_complete(DiscoveryCompleteCallback cb) {
         on_discovery_complete_ = std::move(cb);
     }
 
@@ -412,6 +425,7 @@ class MoonrakerDiscoverySequence {
 
     PrinterDiscovery hardware_;
     mutable std::mutex hardware_mutex_; // Protects hardware_ from concurrent read/write (#777)
+    std::vector<std::string> non_tool_extruders_; // Guarded by hardware_mutex_
     // Identity strings as each reply reports them, kept apart from the resolved
     // hostname so a late reply cannot undo the precedence rule.
     std::string reported_hostname_;     // printer.info "hostname"
@@ -438,8 +452,7 @@ class MoonrakerDiscoverySequence {
 
     // Callbacks
     std::function<void(const PrinterDiscovery&)> on_hardware_discovered_;
-    std::function<void(const PrinterDiscovery&, const nlohmann::json& initial_status)>
-        on_discovery_complete_;
+    DiscoveryCompleteCallback on_discovery_complete_;
     helix::SharedCallback<void(const json&)> bed_mesh_callback_;
     std::mutex callbacks_mutex_;
 };

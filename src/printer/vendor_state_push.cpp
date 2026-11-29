@@ -4,6 +4,7 @@
 
 #include "app_globals.h"
 #include "i_moonraker_client.h"
+#include "json_utils.h"
 #include "printer_state.h"
 
 #include <utility>
@@ -19,18 +20,13 @@ VendorStateSource vendor_state_source(PluginFeatureState feature) {
 }
 
 std::optional<json> vendor_state_payload(const json& notification, const std::string& vendor) {
-    auto params = notification.find("params");
-    if (params == notification.end() || !params->is_array() || params->empty()) {
+    const json* message = helix::json_util::notification_payload(notification);
+    if (message == nullptr) {
         return std::nullopt;
     }
-    const json& message = (*params)[0];
-    if (!message.is_object()) {
-        return std::nullopt;
-    }
-    auto name = message.find("vendor");
-    auto payload = message.find("payload");
-    if (name == message.end() || !name->is_string() ||
-        name->get_ref<const std::string&>() != vendor || payload == message.end()) {
+    const auto name = helix::json_util::read_field<std::string>(*message, "vendor");
+    const json* payload = helix::json_util::find_member(*message, "payload");
+    if (!name || *name != vendor || payload == nullptr) {
         return std::nullopt;
     }
     return *payload;

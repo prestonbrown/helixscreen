@@ -92,6 +92,10 @@ bool BatchFilamentModal::show_owned(HeadPickOp op, Confirm on_confirm) {
         title = lv_tr("Seat which tool by hand?");
         action = lv_tr("Seat");
         break;
+    case HeadPickOp::CalibrateOffsets:
+        title = lv_tr("Calibrate which tools?");
+        action = lv_tr("Calibrate");
+        break;
     }
     // Copy first, publish second: set_pointer fires observers synchronously,
     // and they read the buffer, so the owned strings must already hold the new
@@ -244,12 +248,16 @@ void BatchFilamentModal::on_show() {
     }
     const auto enabled_rows = static_cast<size_t>(std::count_if(
         rows_.begin(), rows_.end(), [](const HeadPickRow& row) { return row.enabled; }));
-    const auto cap = static_cast<size_t>(std::max(view.max_heads_per_op, 1));
+    // A calibration is one run over every head it measures: the backend's
+    // per-op cap is for filament moves.
+    const size_t cap = single_select(op_) ? 1
+                       : op_ == HeadPickOp::CalibrateOffsets
+                           ? std::max<size_t>(rows_.size(), 1)
+                           : static_cast<size_t>(std::max(view.max_heads_per_op, 1));
     multiselect_.set_select_all_label(
         show_select_all(enabled_rows, cap, single_select(op_)) ? lv_tr("All") : "");
     multiselect_.attach(container);
-    multiselect_.set_max_selected(
-        single_select(op_) ? 1 : static_cast<size_t>(std::max(view.max_heads_per_op, 1)));
+    multiselect_.set_max_selected(cap);
     multiselect_.set_items(items);
     spdlog::debug("[HeadPicker] {} row(s) populated", items.size());
 }

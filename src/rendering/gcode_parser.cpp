@@ -3,10 +3,12 @@
 
 #include "gcode_parser.h"
 
+#include "core/file_io.h"
 #include "core/gcode_params.h"
 #include "core/text_io.h"
 #include "filament_database.h"
 #include "gcode_color_metadata.h"
+#include "sort_small.h"
 #include "thumbnail_rules.h"
 #include "utils/decimal_parse.h"
 
@@ -1527,7 +1529,7 @@ GCodeThumbnail scan_best_thumbnail(NextLine next_line, std::string_view source) 
     if (!best_png.base64.empty()) {
         order.push_back(&best_png);
     }
-    std::stable_sort(order.begin(), order.end(), [](const Candidate* a, const Candidate* b) {
+    helix::sort_small(order.begin(), order.end(), [](const Candidate* a, const Candidate* b) {
         return a->pixels() > b->pixels();
     });
 
