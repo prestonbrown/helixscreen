@@ -253,6 +253,12 @@ TEST_CASE("board rows carry the spec's values", "[board]") {
                     Board::K2, Board::Cc1, Board::SnapmakerU1})
         CHECK_FALSE(info(b).sysfs_pwm_buzzer);
 
+    // Only the AD5M's firmware leaves DHCP on a Wi-Fi join it did not make to nobody.
+    CHECK(info(Board::Ad5m).app_starts_wifi_dhcp);
+    for (Board b : {Board::Generic, Board::Ad5x, Board::Creator5, Board::Creator5Pro, Board::K1,
+                    Board::K2, Board::Cc1, Board::SnapmakerU1})
+        CHECK_FALSE(info(b).app_starts_wifi_dhcp);
+
     CHECK(std::string(info(Board::Generic).display_name).empty());
     CHECK(std::string(info(Board::Creator5Pro).display_name) == "FlashForge Creator 5 Pro");
     CHECK(std::string(info(Board::Cc1).display_name) == "Elegoo Centauri Carbon");

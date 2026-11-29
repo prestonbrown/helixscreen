@@ -3,6 +3,7 @@
 
 #include "wifi_backend_wpa_supplicant.h"
 
+#include "board_identity.h"
 #include "core/error_reporting.h"
 #include "core/log_redact.h"
 #include "core/run_capture.h"
@@ -455,7 +456,9 @@ static std::string resolve_wpa_ctrl_directory() {
 WifiBackendWpaSupplicant::WifiBackendWpaSupplicant(int scan_watchdog_ms)
     : hv::EventLoopThread(nullptr), conn(nullptr),
       mon_conn(nullptr), // Initialize monitor connection
-      scan_watchdog_ms_(scan_watchdog_ms) {
+      scan_watchdog_ms_(scan_watchdog_ms),
+      dhcp_(std::make_unique<helix::wifi::DhcpClientKeeper>(
+          helix::board::current_info().app_starts_wifi_dhcp, helix::wifi::system_dhcp_probes())) {
     spdlog::debug("[WifiBackend] Initialized (wpa_supplicant mode)");
 }
 
@@ -641,6 +644,7 @@ void WifiBackendWpaSupplicant::stop() {
     }
 
     spdlog::info("[WifiBackend] Disabling WiFi backend (keeping event loop alive)");
+    end_join_by_user();
 
     // Reset init state so is_running() returns false and start() can re-init.
     // Clear init_succeeded_ too — the control connections are about to be torn
@@ -1271,6 +1275,14 @@ void WifiBackendWpaSupplicant::handle_wpa_events(void* data, int len) {
         return;
     }
 
+    if (callback_name == "CONNECTED") {
+        link_joined_ = true;
+        check_dhcp_after_join();
+    } else if (callback_name == "DISCONNECTED") {
+        link_joined_ = false;
+        dhcp_->on_link_lost();
+    }
+
     if (callback_name == "SCAN_COMPLETE") {
         // The scan obligation's normal resolution: the real event arrived, so
         // the watchdog is no longer owed (#1407). This runs on the loop
@@ -1857,6 +1869,7 @@ WiFiError WifiBackendWpaSupplicant::disconnect_network() {
 
     std::string result = send_command("DISCONNECT");
     if (result == "OK\n") {
+        end_join_by_user();
         spdlog::debug("[WifiBackend] Disconnect successful");
         return WiFiErrorHelper::success();
     } else if (result.empty()) {
@@ -1906,6 +1919,7 @@ WiFiError WifiBackendWpaSupplicant::set_radio_enabled(bool on) {
         if (!set_rfkill_soft_block(true)) {
             spdlog::info("[WifiBackend] No rfkill switch — radio off is association-only");
         }
+        end_join_by_user();
         spdlog::info("[WifiBackend] Radio disabled");
     }
 
@@ -1947,12 +1961,18 @@ WiFiError WifiBackendWpaSupplicant::forget_network(const std::string& ssid) {
     }
 
     if (!network_id.empty()) {
+        // Forgetting the joined network ends the join; another saved one does not.
+        const bool forgets_joined =
+            helix::wifi::detail::status_field(send_command("STATUS"), "ssid") == clean_ssid;
         const std::string remove_result = send_command("REMOVE_NETWORK " + network_id);
         if (remove_result != "OK\n") {
             LOG_ERROR_INTERNAL("Failed to remove network {}: {}", network_id, remove_result);
             return WiFiError(WiFiResult::BACKEND_ERROR,
                              "wpa_supplicant REMOVE_NETWORK failed: " + remove_result,
                              "Failed to forget network");
+        }
+        if (forgets_joined) {
+            end_join_by_user();
         }
 
         // Same persistence problem connect_network() works around: SAVE_CONFIG's
@@ -2058,9 +2078,39 @@ bool WifiBackendWpaSupplicant::set_rfkill_soft_block(bool blocked) {
     return true;
 }
 
+std::string WifiBackendWpaSupplicant::lookup_ipv4(const std::string& netdev) const {
+    return ipv4_lookup_ ? ipv4_lookup_(netdev) : helix::ui::wifi::iface_global_ipv4(netdev);
+}
+
+void WifiBackendWpaSupplicant::end_join_by_user() {
+    link_joined_ = false;
+    dhcp_->release();
+}
+
+void WifiBackendWpaSupplicant::check_dhcp_after_join() {
+    if (!link_joined_ || !dhcp_->join_pending()) {
+        return;
+    }
+    const auto iface = resolved_interface();
+    if (!iface || iface->netdev.empty()) {
+        return;
+    }
+    const bool has_ipv4 = !lookup_ipv4(iface->netdev).empty();
+    const auto outcome =
+        dhcp_->on_joined(iface->netdev, has_ipv4, std::chrono::steady_clock::now());
+    if (outcome == helix::wifi::DhcpClientKeeper::Outcome::Waiting && event_loop_active() &&
+        loop()) {
+        // Ask again once the grace is over; a later read or event may decide it first.
+        loop()->setTimeout(static_cast<int>(helix::wifi::DhcpClientKeeper::kStartGrace.count()) +
+                               250,
+                           [this](hv::TimerID) { check_dhcp_after_join(); });
+    }
+}
+
 WifiBackend::ConnectionStatus WifiBackendWpaSupplicant::get_status() {
     ConnectionStatus status = {};
     status.connected = false;
+    bool state_known = false;
 
     std::string raw_status = send_command("STATUS");
     if (raw_status.empty()) {
@@ -2086,6 +2136,7 @@ WifiBackend::ConnectionStatus WifiBackendWpaSupplicant::get_status() {
         std::string value = line.substr(eq_pos + 1);
 
         if (key == "wpa_state") {
+            state_known = true;
             status.connected = (value == "COMPLETED");
         } else if (key == "ssid") {
             status.ssid = value;
@@ -2140,11 +2191,20 @@ WifiBackend::ConnectionStatus WifiBackendWpaSupplicant::get_status() {
     // STATUS leaves out ip_address on some builds while the kernel holds one.
     if (status.connected && status.ip_address.empty()) {
         if (const auto iface = resolved_interface(); iface && !iface->netdev.empty()) {
-            status.ip_address = ipv4_lookup_ ? ipv4_lookup_(iface->netdev)
-                                             : helix::ui::wifi::iface_global_ipv4(iface->netdev);
+            status.ip_address = lookup_ipv4(iface->netdev);
         }
     }
     status.awaiting_ipv4 = status.connected && status.ip_address.empty();
+
+    // A join made before this backend started brings no CONNECTED event.
+    if (status.connected) {
+        link_joined_ = true;
+        if (dhcp_->join_pending() && event_loop_active() && loop()) {
+            loop()->runInLoop([this]() { check_dhcp_after_join(); });
+        }
+    } else if (state_known && link_joined_.exchange(false)) {
+        dhcp_->on_link_lost();
+    }
 
     // Only log when status actually changes (reduces log noise)
     bool status_changed =

@@ -4,6 +4,7 @@
 #pragma once
 
 #include "wifi_backend.h" // Base class
+#include "wifi_dhcp_client.h"
 #include "wifi_interface.h"
 
 #include <functional>
@@ -522,6 +523,11 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
         ipv4_lookup_ = std::move(lookup);
     }
 
+    /// Replace the DHCP keeper (and its system probes). Before start().
+    void set_dhcp_keeper_for_test(std::unique_ptr<helix::wifi::DhcpClientKeeper> keeper) {
+        dhcp_ = std::move(keeper);
+    }
+
     /// The resolved interface, or nullopt when resolution was inconclusive and
     /// callers must fall back to legacy first-match behaviour.
     std::optional<helix::wifi::WifiInterface> resolved_interface() const override;
@@ -533,6 +539,19 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
   private:
     /// Routable IPv4 the kernel holds on a netdev, "" when none.
     std::function<std::string(const std::string&)> ipv4_lookup_;
+
+    /// The joined interface's IPv4 address, through the test seam when set.
+    std::string lookup_ipv4(const std::string& netdev) const;
+
+    /// Starts a DHCP client for a join that nothing else serves, on boards whose
+    /// firmware leaves that to us (wifi_dhcp_client.h). Never null.
+    std::unique_ptr<helix::wifi::DhcpClientKeeper> dhcp_;
+    /// Between a CONNECTED event and the next DISCONNECTED or user teardown.
+    std::atomic<bool> link_joined_{false};
+    /// Loop thread: after a CONNECTED event, asks the keeper once the grace is over.
+    void check_dhcp_after_join();
+    /// The user ended the join: forget the link and stop our DHCP client.
+    void end_join_by_user();
 
     // Last state requested via set_radio_enabled(). Defaults to true (radio on).
     std::atomic<bool> radio_enabled_{true};

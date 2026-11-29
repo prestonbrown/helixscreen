@@ -3139,6 +3139,7 @@
   <translation tag="No accelerometer" zh="无加速度传感器"/>
   <translation tag="No actions right now" zh="当前没有可用操作"/>
   <translation tag="No active Spoolman spool." zh="Spoolman中没有当前料盘。"/>
+  <translation tag="No address from the network" zh="网络未分配地址"/>
   <translation tag="No answer from the printer; it may still be calibrating" zh="打印机无应答；可能仍在校准"/>
   <translation tag="No answer: check the IP address and that this device is on the printer&apos;s Wi-Fi, not mobile data." zh="无响应:请检查 IP 地址,并确认此设备连接的是打印机的 Wi-Fi,而不是移动数据。"/>
   <translation tag="No answer: check the IP address and that this device is on the printer&apos;s network." zh="无响应:请检查 IP 地址,并确认此设备与打印机在同一网络。"/>

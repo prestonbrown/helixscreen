@@ -2236,6 +2236,7 @@ translations:
   Generic: Générique
   Get help and share feedback: Obtenir de l'aide et partager vos retours
   Getting address…: "Obtention de l'adresse…"
+  No address from the network: "Aucune adresse du réseau"
   Getting ready...: 'Préparation...'
   Getting worse as it climbs? Stop Tower and judge it.: Ça empire en montant ? Arrêtez la tour et jugez-la.
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: Donnez à chaque fonction sa propre broche et vérifiez son orthographe dans la configuration d'exemple de la carte, puis redémarrez Klipper.

@@ -290,7 +290,29 @@ LinkPhase link_phase(const WifiBackend::ConnectionStatus& status) {
     if (!status.connected) {
         return LinkPhase::Disconnected;
     }
-    return status.awaiting_ipv4 ? LinkPhase::GettingAddress : LinkPhase::Online;
+    if (!status.awaiting_ipv4) {
+        return LinkPhase::Online;
+    }
+    return status.ipv4_overdue ? LinkPhase::NoAddress : LinkPhase::GettingAddress;
+}
+
+bool AddressWait::observe(const WifiBackend::ConnectionStatus& status, Clock::time_point now) {
+    if (!status.connected || !status.ip_address.empty()) {
+        since_.reset();
+        return false;
+    }
+    if (!since_) {
+        since_ = now;
+    }
+    return now - *since_ >= kNoAddressAfter;
+}
+
+std::optional<AddressWait::Clock::duration> AddressWait::remaining(Clock::time_point now) const {
+    if (!since_) {
+        return std::nullopt;
+    }
+    const auto left = *since_ + kNoAddressAfter - now;
+    return left > Clock::duration::zero() ? left : Clock::duration::zero();
 }
 
 } // namespace wifi

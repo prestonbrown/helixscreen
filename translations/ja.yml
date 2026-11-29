@@ -2224,6 +2224,7 @@ translations:
   Generic: 汎用
   Get help and share feedback: ヘルプとフィードバック
   Getting address…: アドレス取得中…
+  No address from the network: ネットワークからアドレスなし
   Getting ready...: '準備中...'
   Getting worse as it climbs? Stop Tower and judge it.: 上に行くほど悪化しますか？ タワーを停止して判断してください。
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: 機能ごとに別のピンを割り当て、ボードのサンプル設定と綴りを照らし合わせてから、Klipper を再起動してください。

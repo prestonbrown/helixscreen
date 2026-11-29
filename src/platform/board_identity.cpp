@@ -23,26 +23,29 @@ namespace {
 // Row order is enumerator order; info() relies on it and the static_assert below
 // keeps the table the size of the enum.
 //                        key             display_name                 legacy   cam    jz     fx dim
-//                        fw-pkg   installer-root   sysfs-pwm-buzzer
+//                        fw-pkg   installer-root   sysfs-pwm-buzzer   app-wifi-dhcp
 constexpr std::array<Info, kBoardCount> kRows = {{
-    {Board::Generic, "generic", "", nullptr, true, false, false, false, nullptr, nullptr, false},
+    {Board::Generic, "generic", "", nullptr, true, false, false, false, nullptr, nullptr, false,
+     false},
     {Board::Ad5m, "ad5m", "FlashForge Adventurer 5M", "ad5m", false, false, false, true, nullptr,
-     nullptr, true},
+     nullptr, true, true},
     {Board::Ad5x, "ad5x", "FlashForge Adventurer 5X", "ad5x", false, true, false, true, nullptr,
-     nullptr, false},
+     nullptr, false, false},
     {Board::Creator5, "creator5", "FlashForge Creator 5", nullptr, false, true, false, true,
-     nullptr, nullptr, false},
+     nullptr, nullptr, false, false},
     {Board::Creator5Pro, "creator5-pro", "FlashForge Creator 5 Pro", nullptr, false, true, false,
-     true, nullptr, nullptr, false},
-    {Board::K1, "k1", "Creality K1", "k1", true, false, false, false, nullptr, nullptr, false},
-    {Board::K2, "k2", "Creality K2", nullptr, true, false, true, false, nullptr, nullptr, false},
+     true, nullptr, nullptr, false, false},
+    {Board::K1, "k1", "Creality K1", "k1", true, false, false, false, nullptr, nullptr, false,
+     false},
+    {Board::K2, "k2", "Creality K2", nullptr, true, false, true, false, nullptr, nullptr, false,
+     false},
     {Board::Cc1, "cc1", "Elegoo Centauri Carbon", "cc1", true, false, false, false, nullptr,
-     nullptr, false},
+     nullptr, false, false},
     // PAXX Extended Firmware's extended-pkg unpacks HelixScreen into a versioned dir under
     // /oem/apps/helixscreen and points `latest` at it; its lmd hook bind-mounts that
     // binary over /usr/bin/gui. On stock firmware our installer owns /userdata/helixscreen.
     {Board::SnapmakerU1, "snapmaker-u1", "Snapmaker U1", nullptr, true, false, false, false,
-     "/oem/apps/helixscreen", "/userdata/helixscreen", false},
+     "/oem/apps/helixscreen", "/userdata/helixscreen", false, false},
 }};
 
 constexpr bool rows_follow_enum_order() {

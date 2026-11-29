@@ -619,4 +619,67 @@ TEST_CASE("wpa status reads the kernel's address when STATUS carries none",
     }
 }
 
+TEST_CASE("wpa a join with no address starts a DHCP client; a disconnect stops it",
+          "[network][wpa][wifi_dhcp]") {
+    WpaFakeFixture fx;
+    fx.fake->set_reply("STATUS", "wpa_state=COMPLETED\nssid=Home\nfreq=2412\n");
+    WifiBackendWpaSupplicant backend(kWatchdogMs);
+    backend.set_ipv4_lookup_for_test([](const std::string&) { return std::string(); });
+
+    std::mutex m;
+    std::vector<std::string> started;
+    std::vector<pid_t> stopped;
+    helix::wifi::DhcpClientKeeper::Probes probes;
+    probes.client_serves = [](const std::string&) { return false; };
+    probes.start = [&](const std::string& iface) {
+        std::lock_guard<std::mutex> lock(m);
+        started.push_back(iface);
+        return pid_t{777};
+    };
+    probes.exited = [](pid_t) { return false; };
+    probes.stop = [&](pid_t pid) {
+        std::lock_guard<std::mutex> lock(m);
+        stopped.push_back(pid);
+    };
+    backend.set_dhcp_keeper_for_test(std::make_unique<helix::wifi::DhcpClientKeeper>(
+        true, std::move(probes), std::chrono::milliseconds(0)));
+    REQUIRE(backend.start().success());
+
+    auto started_count = [&]() {
+        std::lock_guard<std::mutex> lock(m);
+        return started.size();
+    };
+    auto wait_started = [&](size_t n) {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+        while (started_count() < n && std::chrono::steady_clock::now() < deadline)
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        return started_count() >= n;
+    };
+
+    REQUIRE(backend.get_status().awaiting_ipv4);
+    REQUIRE(wait_started(1));
+    CHECK(started.front() == "wlan0");
+
+    SECTION("a link that drops on its own keeps the client") {
+        fx.fake->set_reply("STATUS", "wpa_state=SCANNING\n");
+        CHECK_FALSE(backend.get_status().connected);
+        std::lock_guard<std::mutex> lock(m);
+        CHECK(stopped.empty());
+    }
+
+    SECTION("the user's disconnect stops the client we started") {
+        REQUIRE(backend.disconnect_network().success());
+        std::lock_guard<std::mutex> lock(m);
+        CHECK(stopped == std::vector<pid_t>{777});
+    }
+
+    SECTION("turning Wi-Fi off stops it") {
+        REQUIRE(backend.set_radio_enabled(false).success());
+        std::lock_guard<std::mutex> lock(m);
+        CHECK(stopped == std::vector<pid_t>{777});
+    }
+
+    backend.stop();
+}
+
 #endif // !__APPLE__

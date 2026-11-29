@@ -2224,6 +2224,7 @@ translations:
   Generic: Generico
   Get help and share feedback: Ottieni aiuto e condividi feedback
   Getting address…: Ottenimento indirizzo…
+  No address from the network: Nessun indirizzo dalla rete
   Getting ready...: 'Preparazione...'
   Getting worse as it climbs? Stop Tower and judge it.: Peggiora salendo? Ferma la torre e valutala.
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: Assegna a ogni funzione il proprio pin e controllane l'ortografia rispetto alla configurazione di esempio della scheda, poi riavvia Klipper.
