@@ -18,6 +18,7 @@
                               skip_compact_text ("Skip"); their widgets are named
                               <name>_compact. back_compact_subject retitles the compact
                               Back live, as back_subject does the full one
+     compact_texts="2"        the same, and in portrait too
      back_style="cal_footer_danger" outlines the leading button in red (Stop calibration).
      equal_width="1"          Back, Skip and the primary all take one width, #cal_steps_w
                               (room for the longest translated caption), and in portrait
@@ -114,19 +115,26 @@
         style_border_opa="255" flex_flow="column" style_flex_main_place="center" scrollable="false">
     <bind_style_if_eq name="cal_footer_landscape" subject="ui_is_portrait" ref_value="0"/>
     <bind_style_if_eq name="cal_footer_portrait" subject="ui_is_portrait" ref_value="1"/>
-    <!-- Portrait: the status line sits above the buttons, which share the width. -->
-    <lv_obj name="cal_footer_status_top"
-            width="100%" height="content" style_pad_all="0" style_pad_gap="0" style_bg_opa="0" style_border_width="0"
-            flex_flow="column" style_flex_cross_place="center" scrollable="false">
-      <bind_flag_if_eq subject="ui_is_portrait" flag="hidden" ref_value="0"/>
-      <text_body width="100%"
-                 bind_text="$status_subject" text="$status" translation_tag="$status_tag" long_mode="dots"
-                 style_text_align="center" style_text_font="$status_font" style_text_color="$status_color"/>
-      <text_body width="100%"
-                 bind_text="$status_sub_subject" long_mode="dots" style_text_align="center"
-                 style_text_font="#cal_font_detail" style_text_color="#text_muted" hidden_if_empty="$status_sub_subject">
-        <bind_flag_if_eq subject="$status_sub_hide_subject" flag="hidden" ref_value="1"/>
-      </text_body>
+    <!-- Portrait: the status line sits above the buttons, which share the width. A
+         footer with no status gives its row to the page: the box the props hide holds
+         the box the orientation binding shows. -->
+    <lv_obj width="100%"
+            height="content" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false"
+            hidden_if_empty="${status}${status_subject}${status_sub_subject}">
+      <lv_obj name="cal_footer_status_top"
+              width="100%" height="content" style_pad_all="0" style_pad_gap="0" style_bg_opa="0" style_border_width="0"
+              flex_flow="column" style_flex_cross_place="center" scrollable="false">
+        <bind_flag_if_eq subject="ui_is_portrait" flag="hidden" ref_value="0"/>
+        <text_body width="100%"
+                   bind_text="$status_subject" text="$status" translation_tag="$status_tag" long_mode="dots"
+                   style_text_align="center" style_text_font="$status_font" style_text_color="$status_color"/>
+        <text_body width="100%"
+                   bind_text="$status_sub_subject" long_mode="dots" style_text_align="center"
+                   style_text_font="#cal_font_detail" style_text_color="#text_muted"
+                   hidden_if_empty="$status_sub_subject">
+          <bind_flag_if_eq subject="$status_sub_hide_subject" flag="hidden" ref_value="1"/>
+        </text_body>
+      </lv_obj>
     </lv_obj>
     <lv_obj name="cal_footer_row"
             width="100%" height="content" style_pad_all="0" style_bg_opa="0" style_border_width="0" flex_flow="row"
@@ -147,7 +155,7 @@
           <event_cb trigger="clicked" callback="$back_callback"/>
         </ui_button>
       </if>
-      <if cond="$compact_texts eq 1">
+      <if cond="$compact_texts ge 1">
         <!-- One box per button, so a button with no callback stays hidden at every size:
              a breakpoint binding on the button itself would show it again. -->
         <lv_obj width="content"
@@ -162,7 +170,7 @@
             <bind_flag_if_eq subject="$back_hide_subject" flag="hidden" ref_value="1"/>
             <bind_flag_if cond="$back_hide_cond" flag="hidden"/>
             <event_cb trigger="clicked" callback="$back_callback"/>
-            <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
+            <bind_flag_if cond="ui_breakpoint eq 0 or (${compact_texts} eq 2 and ui_is_portrait eq 1)" flag="hidden"/>
           </ui_button>
           <ui_button name="${back_name}_compact"
                      height="#cal_button_h" variant="outline" bind_text="$back_compact_subject"
@@ -172,7 +180,7 @@
             <bind_flag_if_eq subject="$back_hide_subject" flag="hidden" ref_value="1"/>
             <bind_flag_if cond="$back_hide_cond" flag="hidden"/>
             <event_cb trigger="clicked" callback="$back_callback"/>
-            <bind_flag_if_ge subject="ui_breakpoint" flag="hidden" ref_value="1"/>
+            <bind_flag_if cond="ui_breakpoint ge 1 and (${compact_texts} ne 2 or ui_is_portrait eq 0)" flag="hidden"/>
           </ui_button>
         </lv_obj>
       </if>
@@ -231,7 +239,7 @@
           <event_cb trigger="clicked" callback="$skip_callback"/>
         </ui_button>
       </if>
-      <if cond="$compact_texts eq 1">
+      <if cond="$compact_texts ge 1">
         <!-- One box per button, so a button with no callback stays hidden at every size:
              a breakpoint binding on the button itself would show it again. -->
         <lv_obj width="content"
@@ -246,7 +254,7 @@
             <bind_flag_if_eq subject="$skip_hide_subject" flag="hidden" ref_value="1"/>
             <bind_flag_if cond="$skip_hide_cond" flag="hidden"/>
             <event_cb trigger="clicked" callback="$skip_callback"/>
-            <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
+            <bind_flag_if cond="ui_breakpoint eq 0 or (${compact_texts} eq 2 and ui_is_portrait eq 1)" flag="hidden"/>
           </ui_button>
           <ui_button name="${skip_name}_compact"
                      height="#cal_button_h" variant="outline" text="$skip_compact_text"
@@ -256,7 +264,7 @@
             <bind_flag_if_eq subject="$skip_hide_subject" flag="hidden" ref_value="1"/>
             <bind_flag_if cond="$skip_hide_cond" flag="hidden"/>
             <event_cb trigger="clicked" callback="$skip_callback"/>
-            <bind_flag_if_ge subject="ui_breakpoint" flag="hidden" ref_value="1"/>
+            <bind_flag_if cond="ui_breakpoint ge 1 and (${compact_texts} ne 2 or ui_is_portrait eq 0)" flag="hidden"/>
           </ui_button>
         </lv_obj>
       </if>

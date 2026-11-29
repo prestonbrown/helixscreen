@@ -4917,6 +4917,7 @@ translations:
   : Pare webcams, timelapses e serviços extras no host, verifique a fonte de alimentação e o cartão SD, e reinicie o firmware. Se acontecer de novo no mesmo ponto, reduza a velocidade ou os micropassos.
   Stop when the paper just drags under the nozzle.: Pare quando o papel arrastar sob o bico.
   Stop when the paper just lightly drags between the toolhead nozzle and the bed.: "Pare quando o papel arrastar levemente entre o bico do cabeçote e a mesa."
+  Stop when the paper lightly drags: Pare quando o papel arrastar levemente
   Stop with an emergency stop?: 'Parar com uma parada de emergência?'
   Stopped: Parado
   Stopped between Hub and Toolhead: Parado entre o Hub e o cabeçote

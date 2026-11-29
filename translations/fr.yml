@@ -4929,6 +4929,7 @@ translations:
   : Arrêtez les webcams, les timelapses et les services supplémentaires sur l'hôte, vérifiez son alimentation et sa carte SD, puis redémarrez le firmware. Si cela se reproduit au même endroit, réduisez la vitesse ou les micropas.
   Stop when the paper just drags under the nozzle.: Arrête-toi quand le papier frotte sous la buse.
   Stop when the paper just lightly drags between the toolhead nozzle and the bed.: "Arrête-toi quand le papier frotte légèrement entre la buse et le plateau."
+  Stop when the paper lightly drags: Arrête-toi quand le papier frotte légèrement
   Stop with an emergency stop?: 'Arrêter par un arrêt d''urgence ?'
   Stopped: Arrêté
   Stopped between Hub and Toolhead: Arrêté entre le Hub et la tête d'outil

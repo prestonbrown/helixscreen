@@ -4917,6 +4917,7 @@ translations:
   : 请停止主机上的摄像头、延时摄影和额外服务，检查其电源和 SD 卡，然后重启固件。如果在同一位置再次发生，请降低速度或细分。
   Stop when the paper just drags under the nozzle.: 当纸张在喷嘴下略有阻力时停止。
   Stop when the paper just lightly drags between the toolhead nozzle and the bed.: "当纸张在喷嘴和热床之间略有阻力时停止。"
+  Stop when the paper lightly drags: 纸张略有阻力时停止
   Stop with an emergency stop?: '要用紧急停止来停止吗？'
   Stopped: 已停止
   Stopped between Hub and Toolhead: 停在集线器与工具头之间

@@ -4917,6 +4917,7 @@ translations:
   : Ferma webcam, timelapse e servizi aggiuntivi sull'host, controlla il suo alimentatore e la scheda SD, poi riavvia il firmware. Se succede di nuovo nello stesso punto, riduci la velocità o i microstep.
   Stop when the paper just drags under the nozzle.: Fermati quando la carta striscia sotto l'ugello.
   Stop when the paper just lightly drags between the toolhead nozzle and the bed.: "Fermati quando la carta striscia leggermente tra l'ugello e il piano."
+  Stop when the paper lightly drags: Fermati quando la carta striscia leggermente
   Stop with an emergency stop?: 'Fermare con un arresto di emergenza?'
   Stopped: Fermato
   Stopped between Hub and Toolhead: Fermo tra Hub e testina

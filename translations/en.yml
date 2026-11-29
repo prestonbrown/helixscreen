@@ -4885,6 +4885,7 @@ translations:
   : Stop webcams, timelapses and extra services on the host, check its power supply and SD card, then restart the firmware. If it happens at the same spot again, lower the speed or the microsteps.
   Stop when the paper just drags under the nozzle.: Stop when the paper just drags under the nozzle.
   Stop when the paper just lightly drags between the toolhead nozzle and the bed.: Stop when the paper just lightly drags between the toolhead nozzle and the bed.
+  Stop when the paper lightly drags: Stop when the paper lightly drags
   Stop with an emergency stop?: Stop with an emergency stop?
   Stopped: Stopped
   Stopped between Hub and Toolhead: Stopped between Hub and Toolhead

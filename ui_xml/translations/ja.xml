@@ -4757,6 +4757,7 @@
   <translation tag="Stop webcams, timelapses and extra services on the host, check its power supply and SD card, then restart the firmware. If it happens at the same spot again, lower the speed or the microsteps." ja="ホストのウェブカメラ、タイムラプス、余分なサービスを停止し、電源と SD カードを確認してから、ファームウェアを再起動してください。同じ箇所で再発する場合は、速度またはマイクロステップを下げてください。"/>
   <translation tag="Stop when the paper just drags under the nozzle." ja="ノズルの下で紙が軽く引っかかったら止めます。"/>
   <translation tag="Stop when the paper just lightly drags between the toolhead nozzle and the bed." ja="ノズルとベッドの間で紙が軽く引っかかったら止めます。"/>
+  <translation tag="Stop when the paper lightly drags" ja="紙が軽く引っかかったら止めます"/>
   <translation tag="Stop with an emergency stop?" ja="緊急停止で停止しますか？"/>
   <translation tag="Stopped" ja="停止しました"/>
   <translation tag="Stopped between Hub and Toolhead" ja="ハブとツールヘッドの間で停止"/>

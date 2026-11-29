@@ -6,6 +6,7 @@
 
 #include <spdlog/fmt/fmt.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 
@@ -42,6 +43,19 @@ int step_microns(int index) {
     return kStepMicrons[index];
 }
 
+int nozzle_pct_below(int pct, int tip_y, int clear_row) {
+    const int fits = (tip_y - clear_row) * 100 / kNozzleHeight;
+    return std::max(pct / 5, std::min(pct, fits));
+}
+
+RulerRows rows_filling(int box_h, int margin) {
+    RulerRows r;
+    r.top = margin;
+    r.bottom = std::max(margin, box_h - margin);
+    r.tip = (r.top + r.bottom) / 2;
+    return r;
+}
+
 Zoom zoom_for_step(int step) {
     int span = 200;
     if (step >= 1000) {
@@ -71,10 +85,10 @@ std::vector<Tick> ticks(int value_microns, Zoom zoom, int tip_y, int ruler_top, 
 
 std::string tick_label(int microns, Zoom zoom) {
     const double mm = microns / 1000.0;
-    if (zoom.every_microns >= 1000 && microns % 1000 == 0) {
+    if (zoom.every_microns % 1000 == 0) {
         return fmt::format("{}", microns / 1000);
     }
-    if (microns % 100 == 0) {
+    if (zoom.every_microns % 100 == 0) {
         return fmt::format("{:.1f}", mm);
     }
     return fmt::format("{:.2f}", mm);

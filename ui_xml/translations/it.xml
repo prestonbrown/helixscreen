@@ -4757,6 +4757,7 @@
   <translation tag="Stop webcams, timelapses and extra services on the host, check its power supply and SD card, then restart the firmware. If it happens at the same spot again, lower the speed or the microsteps." it="Ferma webcam, timelapse e servizi aggiuntivi sull&apos;host, controlla il suo alimentatore e la scheda SD, poi riavvia il firmware. Se succede di nuovo nello stesso punto, riduci la velocità o i microstep."/>
   <translation tag="Stop when the paper just drags under the nozzle." it="Fermati quando la carta striscia sotto l&apos;ugello."/>
   <translation tag="Stop when the paper just lightly drags between the toolhead nozzle and the bed." it="Fermati quando la carta striscia leggermente tra l&apos;ugello e il piano."/>
+  <translation tag="Stop when the paper lightly drags" it="Fermati quando la carta striscia leggermente"/>
   <translation tag="Stop with an emergency stop?" it="Fermare con un arresto di emergenza?"/>
   <translation tag="Stopped" it="Fermato"/>
   <translation tag="Stopped between Hub and Toolhead" it="Fermo tra Hub e testina"/>

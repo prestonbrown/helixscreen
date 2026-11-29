@@ -4757,6 +4757,7 @@
   <translation tag="Stop webcams, timelapses and extra services on the host, check its power supply and SD card, then restart the firmware. If it happens at the same spot again, lower the speed or the microsteps." pt="Pare webcams, timelapses e serviços extras no host, verifique a fonte de alimentação e o cartão SD, e reinicie o firmware. Se acontecer de novo no mesmo ponto, reduza a velocidade ou os micropassos."/>
   <translation tag="Stop when the paper just drags under the nozzle." pt="Pare quando o papel arrastar sob o bico."/>
   <translation tag="Stop when the paper just lightly drags between the toolhead nozzle and the bed." pt="Pare quando o papel arrastar levemente entre o bico do cabeçote e a mesa."/>
+  <translation tag="Stop when the paper lightly drags" pt="Pare quando o papel arrastar levemente"/>
   <translation tag="Stop with an emergency stop?" pt="Parar com uma parada de emergência?"/>
   <translation tag="Stopped" pt="Parado"/>
   <translation tag="Stopped between Hub and Toolhead" pt="Parado entre o Hub e o cabeçote"/>
