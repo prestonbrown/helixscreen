@@ -228,7 +228,7 @@ case the overlay reads the snapshot URL from `capabilities_state()` directly. It
 which is the backpressure handshake pacing the next fetch.
 
 All three paths converge on one handler: each callback defers to the main thread with a lifetime token and lands
-in `on_spool_id_detected()` ([`src/ui/components/ui_overlay_qr_scanner.cpp#start_scanning`](../../../src/ui/components/ui_overlay_qr_scanner.cpp), `src/ui/components/ui_overlay_qr_scanner.cpp#"state.capabilities_state().get_webcam_snapshot_url()"`, `src/ui/components/ui_overlay_qr_scanner.cpp#"tok_usb.defer("`) - the same
+in `on_spool_id_detected()` ([`src/ui/components/ui_overlay_qr_scanner.cpp#start_scanning`](../../../src/ui/components/ui_overlay_qr_scanner.cpp), `src/ui/components/ui_overlay_qr_scanner.cpp#on_camera_frame`, `src/ui/components/ui_overlay_qr_scanner.cpp#"Snapshot QR scanner started (no stream)"`, `src/ui/components/ui_overlay_qr_scanner.cpp#"tok_usb.defer("`) - the same
 bg-callback-to-defer pattern chapter 03 prescribes.
 
 ### mDNS discovery and the remote-control server
@@ -330,7 +330,7 @@ Read in this order; about 30 minutes total.
 8. [`src/system/camera_stream.cpp#"for (const char* soname : {\"libturbojpeg.so.0\", \"libturbojpeg.so\"}) {"`](../../../src/system/camera_stream.cpp) - turbojpeg runtime loading; then `src/system/camera_stream.cpp#stop` for `stop()`'s timed-join-or-detach path.
 9. [`src/ui/panel_widgets/camera_widget.cpp#update_stream_fps`](../../../src/ui/panel_widgets/camera_widget.cpp) - the fps ladder: paused under overlays, 2fps in edit mode, configured cap otherwise.
 10. [`include/usb_scanner_monitor.h#ScannerKeymap`](../../../include/usb_scanner_monitor.h) - `ScannerKeymap` rationale and the `ScannerSource` grab-vs-passive split.
-11. [`src/ui/components/ui_overlay_qr_scanner.cpp#start_scanning`](../../../src/ui/components/ui_overlay_qr_scanner.cpp) - the overlay racing both scanner paths (`src/ui/components/ui_overlay_qr_scanner.cpp#"No webcam URL, USB scanner only"` for the snapshot viewfinder, `src/ui/components/ui_overlay_qr_scanner.cpp#"usb_monitor_.start("` for the evdev wedge).
+11. [`src/ui/components/ui_overlay_qr_scanner.cpp#start_scanning`](../../../src/ui/components/ui_overlay_qr_scanner.cpp) - the overlay racing both scanner paths (`src/ui/components/ui_overlay_qr_scanner.cpp#on_snapshot_frame` for the snapshot viewfinder, `src/ui/components/ui_overlay_qr_scanner.cpp#"usb_monitor_.start("` for the evdev wedge).
 12. [`include/mdns_discovery.h#helix`](../../../include/mdns_discovery.h) - the class doc: PIMPL, threading, and callback contract.
 13. [`include/remote_control_server.h`](../../../include/remote_control_server.h) - the file doc: thread model, transports, and the `RemoteConfig` options.
 14. [`src/remote/remote_control_server.cpp#promise`](../../../src/remote/remote_control_server.cpp) - the promise/`helix::ui::queue_update` dispatch every UI command rides; then `src/remote/remote_control_server.cpp#resolve_socket_path` for socket-path resolution and the pid-suffix rule.
