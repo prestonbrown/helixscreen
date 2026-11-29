@@ -71,13 +71,16 @@ jobs:
           restore-keys: |
             ccache-esp32-
       # Read from the cache directory because CCACHE_DIR is set explicitly.
-      # max_size is a ceiling for the build, not for what is saved: the trim
-      # step below cuts the saved cache back to the entries this build used.
+      # max_size bounds what is saved as well as the build: the repo's other
+      # caches leave about 0.5 GB of the shared 10 GB budget, so this family
+      # gets no more. A build whose working set is larger shows cleanups in the
+      # ccache -s that ends the build step, and loses hits to them, before it
+      # could push the budget over and evict main's other caches.
       - name: Configure ccache
         run: |
           echo "CCACHE_RUN_START=$(date +%s)" >> "$GITHUB_ENV"
           mkdir -p .ccache-esp32
-          printf 'max_size = 2G\ncompression = true\n' > .ccache-esp32/ccache.conf
+          printf 'max_size = 512M\ncompression = true\n' > .ccache-esp32/ccache.conf
       - name: Build firmware
         # Pinned to a commit, not the rolling @v1 major tag: @v1 moves, and this
         # action's whole job is choosing and running a toolchain container, so a
@@ -128,11 +131,13 @@ jobs:
             idf.py build
             ccache -s
       # A hit refreshes an entry's mtime, so everything older than this job is
-      # an entry no compile of this commit used. The container wrote the cache
-      # as root, so the trim runs in the same image. A failed trim leaves the
-      # cache larger, never wrong, so it does not fail the firmware build.
+      # an entry no compile of this commit used. Only a passing build trims, and
+      # the save runs either way (build.yml's compile-ubuntu says why). The
+      # container wrote the cache as root, so the trim runs in the same image. A
+      # failed trim leaves the cache larger, never wrong, so it does not fail
+      # the firmware build.
       - name: Trim ccache
-        if: always()
+        if: success()
         continue-on-error: true
         run: |
           docker run --rm -v "$PWD/.ccache-esp32:/ccache" -e CCACHE_DIR=/ccache \
