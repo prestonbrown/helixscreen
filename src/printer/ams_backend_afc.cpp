@@ -5811,7 +5811,9 @@ bool AmsBackendAfc::tool_registered_locked(int tool_number) const {
         return false;
     }
     if (afc_tool_cmds_.empty()) {
-        return true;
+        // AFC registers a T<n> for every tool in every lane's map, and the
+        // default map gives the lanes T0 up to one less than the lane count.
+        return tool_number < slots_.slot_count() || lane_carrying_tool_locked(tool_number) >= 0;
     }
     // HEAD_LABEL_OK: matches a lane's own T<n> macro against AFC's registered commands
     const std::string cmd = "T" + std::to_string(tool_number);
