@@ -61,7 +61,7 @@ void U1StockSource::query_module(const char* what,
             if (auto* r = helix::json_util::find_object(resp, "result")) {
                 if (auto* st = helix::json_util::find_object(*r, "status")) {
                     if (const auto* dd = helix::json_util::find_object(*st, "defect_detection")) {
-                        module = &*dd;
+                        module = dd;
                     }
                 }
             }

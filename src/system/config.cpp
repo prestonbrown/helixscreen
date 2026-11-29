@@ -742,7 +742,7 @@ static void carry_across_migration_floor(const json& old_doc, json& fresh) {
             printer = &*it;
         }
     } else if (const auto* single = helix::json_util::find_object(old_doc, "printer")) {
-        printer = &*single;
+        printer = single;
     }
     if (printer == nullptr) {
         return;
