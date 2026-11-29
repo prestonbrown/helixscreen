@@ -249,6 +249,7 @@ const std::vector<Pinned>& pinned_values() {
         {"settings_snapshot", "theme_changed", false, false},
         {"settings_snapshot", "multi_printer", false, false},
         {"settings_snapshot", "home_widgets", json::array({"<state>"}), false},
+        {"memory_snapshot", "print_state", 0, false},
         {"memory_warning", "print_state", 0, false},
         {"memory_warning", "active_panel", 0, false},
         {"error_encountered", "active_panel", 0, false},
@@ -373,6 +374,41 @@ TEST_CASE_METHOD(TelemetryTestFixture, "Contract: every event matches its golden
         INFO("golden -> actual patch: " << diff.dump());
         CHECK(diff.empty());
     }
+}
+
+TEST_CASE_METHOD(TelemetryTestFixture,
+                 "memory snapshot: the high-water mark and the print state are integers",
+                 "[telemetry][contract][2215]") {
+    // The golden pins both to a placeholder, since one is the host's and the
+    // other the process's state; this reads real values. The print observer
+    // publishes the raw PrintJobState value, and the snapshot copies it.
+    auto& tm = TelemetryManager::instance();
+    tm.set_enabled(true);
+    constexpr int kPrinting = static_cast<int>(helix::PrintJobState::PRINTING);
+    helix::telemetry_context::print_state_int.store(kPrinting);
+    tm.record_memory_snapshot("hourly");
+    helix::telemetry_context::print_state_int.store(-1);
+
+    json snapshot = json::value_t::discarded;
+    int snapshots = 0;
+    for (const auto& event : tm.get_queue_snapshot()) {
+        if (event.value("event", "") == "memory_snapshot") {
+            snapshot = event;
+            ++snapshots;
+        }
+    }
+    REQUIRE(snapshots == 1);
+
+    CHECK(snapshot.contains("vm_hwm_kb"));
+    CHECK(snapshot["vm_hwm_kb"].is_number_integer());
+    CHECK(snapshot.contains("print_state"));
+    CHECK(snapshot["print_state"].is_number_integer());
+    CHECK(snapshot["print_state"] == kPrinting);
+#if defined(__linux__)
+    // Read from this process, where a high-water mark is never below the RSS.
+    REQUIRE(snapshot["rss_kb"] > 0);
+    CHECK(snapshot["vm_hwm_kb"] >= snapshot["rss_kb"]);
+#endif
 }
 
 TEST_CASE("Contract: every pinned path names a field some event carries", "[telemetry][contract]") {

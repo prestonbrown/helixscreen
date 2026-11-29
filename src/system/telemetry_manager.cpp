@@ -1948,6 +1948,11 @@ nlohmann::json TelemetryManager::build_memory_snapshot_event(const std::string& 
     }
 #endif
 
+    // What the printer was doing, so a snapshot's memory reads against the
+    // print. The PrintJobState value as an int, as memory_warning sends it.
+    event["print_state"] =
+        helix::telemetry_context::print_state_int.load(std::memory_order_relaxed);
+
     return event;
 }
 

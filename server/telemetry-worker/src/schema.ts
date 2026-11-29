@@ -566,6 +566,9 @@ const KINDS: PointKind[] = [
     // Older hang events carry no memory of their own, so the loop reads this series to tell
     // a host out of memory from an app that blocked.
     dbl(6, "system_available_mb", plusOne("system_available_mb")),
+    // What the printer was doing: the client's PrintJobState int (0 standby .. 5 error), stored + 1
+    // (0 = absent: a client too old to send it, or -1 unset) so a query keeps 0 as a real state.
+    dbl(7, "print_state", plusOne("print_state")),
   ]),
 
   kind("memory_warning", [
