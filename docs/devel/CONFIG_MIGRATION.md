@@ -95,7 +95,8 @@ The current head of the ladder:
 - **v35 -> v36** records `preset_applied` on a printer whose preset was merged without its
   wizard completing (a detected `type`), so later connects take the post-wizard path instead
   of merging the preset over the user's choices again. With no `preset` name saved the mark is
-  `@type`: the preset the type resolves to. Nothing is merged.
+  `@type:<type>`: the preset that type resolves to, or one of its firmware variants, until a
+  merge records the real name. Nothing is merged.
 
 Each has a dedicated test: `tests/unit/test_config_migration_v24.cpp`,
 `tests/unit/test_config_migration_v25.cpp`,
