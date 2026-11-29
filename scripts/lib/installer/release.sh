@@ -623,7 +623,24 @@ _verify_archive_hash() {
         fi
     fi
 
-    [ "$transport" = "https" ] && return 0
+    if [ "$transport" = "https" ]; then
+        if _signature_required; then
+            log_warn "No signed hash for $(basename "$file"); trusting the HTTPS connection alone."
+        fi
+        return 0
+    fi
+
+    # An installer that pins a verifier installs nothing over plain HTTP it cannot hash, and
+    # only HELIX_ALLOW_UNSIGNED, its one override, lifts that.
+    if _signature_required; then
+        if [ "${HELIX_ALLOW_UNSIGNED:-0}" = "1" ]; then
+            log_warn "Installing an UNVERIFIED plain-HTTP download (HELIX_ALLOW_UNSIGNED=1)."
+            return 0
+        fi
+        _UNVERIFIED_HTTP_REFUSED=true
+        log_warn "Refusing an unverified plain-HTTP download: $(basename "$file")"
+        return 1
+    fi
 
     if [ "${HELIX_ALLOW_UNVERIFIED_HTTP:-0}" = "1" ]; then
         log_warn "Installing an UNVERIFIED plain-HTTP download (HELIX_ALLOW_UNVERIFIED_HTTP=1)."
@@ -678,6 +695,7 @@ _fetch_channel_manifest() {
     _R2_MANIFEST_SIGNATURE=""
     if check_https_capability; then
         _R2_MANIFEST=$(fetch_url "${R2_BASE_URL}/${1}/manifest.json") || true
+        _drop_non_manifest
         if [ -n "$_R2_MANIFEST" ]; then
             _R2_MANIFEST_TRANSPORT="https"
             _judge_fetched_manifest "$1" https
@@ -686,6 +704,7 @@ _fetch_channel_manifest() {
     fi
 
     _R2_MANIFEST=$(fetch_url_http "${HTTP_BASE_URL}/${1}/manifest.json") || true
+    _drop_non_manifest
     if [ -n "$_R2_MANIFEST" ]; then
         _R2_MANIFEST_TRANSPORT="http"
         _judge_fetched_manifest "$1" http
@@ -693,6 +712,14 @@ _fetch_channel_manifest() {
     fi
     _R2_MANIFEST_TRANSPORT=""
     return 1
+}
+
+# fetch_url hands back whatever body the server sent, an error page for a 403 or 5xx included.
+# Only a body with a release version is a manifest; anything else is no manifest, so the next
+# transport or channel is tried rather than judging an error page.
+_drop_non_manifest() {
+    [ -n "$_R2_MANIFEST" ] || return 0
+    [ -n "$(echo "$_R2_MANIFEST" | parse_manifest_version)" ] || _R2_MANIFEST=""
 }
 
 # Check the signature of the manifest just fetched, unless probe_release is looking ahead: it
@@ -1355,7 +1382,11 @@ download_release() {
         log_error "Installing the CURRENT release instead usually fixes this — its"
         log_error "manifest carries hashes for every artifact. To accept an"
         log_error "unverified download anyway (not recommended):"
-        log_error "  HELIX_ALLOW_UNVERIFIED_HTTP=1 sh install.sh ..."
+        if _signature_required; then
+            log_error "  HELIX_ALLOW_UNSIGNED=1 sh install.sh ..."
+        else
+            log_error "  HELIX_ALLOW_UNVERIFIED_HTTP=1 sh install.sh ..."
+        fi
     fi
     exit 1
 }

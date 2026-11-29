@@ -61,7 +61,7 @@ setup() {
     make_stub_verifier "$SERVER/helix-verify"
     PIN=$(_sha256_file "$SERVER/helix-verify")
     _helix_verify_pin() { [ "$1" = pi ] && echo "$PIN"; return 0; }
-    export STUB_RC=0 RAN
+    export STUB_RC=0 STUB_PREFLIGHT_RC=0 RAN
 
     check_https_capability() { return 1; }
     fetch_url() { echo "FETCH https $1" >> "$CALLS"; serve "$1"; }
@@ -71,13 +71,16 @@ setup() {
 }
 
 make_stub_verifier() {
-    printf '#!/bin/sh\n: > "$RAN"\n[ "$STUB_RC" = 1 ] && echo "the signature does not match the manifest" >&2\nexit "$STUB_RC"\n%s\n' \
+    # version-compare is the preflight, exiting STUB_PREFLIGHT_RC; a manifest run leaves $RAN.
+    printf '#!/bin/sh\nif [ "$1" = version-compare ]; then [ "$STUB_PREFLIGHT_RC" = 0 ] || exit "$STUB_PREFLIGHT_RC"; echo 0; exit 0; fi\n: > "$RAN"\n[ "$STUB_RC" = 1 ] && echo "the signature does not match the manifest" >&2\nexit "$STUB_RC"\n%s\n' \
         "${2:-# stub}" > "$1"
     chmod 755 "$1"
 }
 
 serve() {
     case "$1" in
+        https://*/manifest.json) [ -f "$SERVER/https-manifest.json" ] && cat "$SERVER/https-manifest.json" && return 0
+            [ -f "$SERVER/manifest.json" ] && cat "$SERVER/manifest.json" ;;
         */manifest.json) [ -f "$SERVER/manifest.json" ] && cat "$SERVER/manifest.json" ;;
         */manifest.json.minisig) [ -f "$SERVER/manifest.json.minisig" ] && cat "$SERVER/manifest.json.minisig" ;;
         *) return 1 ;;
@@ -136,13 +139,13 @@ serve_file() {
     rm "$SERVER/manifest.json.minisig"
     run _fetch_channel_manifest stable
     [ "$status" -eq 1 ]
-    contains "ERROR: Cannot verify the release: the stable channel serves no manifest.json.minisig" "$output"
+    contains "ERROR: Cannot verify the release: could not fetch the stable channel's manifest.json.minisig" "$output"
     [ ! -f "$RAN" ]
 
     check_https_capability() { return 0; }
     run _fetch_channel_manifest stable
     [ "$status" -eq 1 ]
-    contains "serves no manifest.json.minisig" "$output"
+    contains "manifest.json.minisig (not served, or the request failed)" "$output"
 }
 
 @test "HELIX_ALLOW_UNSIGNED=1 lets a pinned bundle go on without a signature, warning" {
@@ -150,7 +153,7 @@ serve_file() {
     HELIX_ALLOW_UNSIGNED=1
     run _fetch_channel_manifest stable
     [ "$status" -eq 0 ]
-    contains "WARN: Release signature not checked: the stable channel serves no manifest.json.minisig" "$output"
+    contains "WARN: Release signature not checked: could not fetch the stable channel's manifest.json.minisig" "$output"
     contains "HELIX_ALLOW_UNSIGNED=1" "$output"
 }
 
@@ -159,7 +162,7 @@ serve_file() {
     download_platform="x86"
     run _fetch_channel_manifest stable
     [ "$status" -eq 0 ]
-    contains "WARN: Release signature not checked: the stable channel serves no manifest.json.minisig" "$output"
+    contains "WARN: Release signature not checked: could not fetch the stable channel's manifest.json.minisig" "$output"
 }
 
 @test "an error page in place of the signature reads as missing, never as a tampered signature" {
@@ -190,7 +193,7 @@ SH
     HELIX_ALLOW_UNSIGNED=1
     run _fetch_channel_manifest stable
     [ "$status" -eq 0 ]
-    contains "serves no manifest.json.minisig" "$output"
+    contains "manifest.json.minisig (not served, or the request failed)" "$output"
     lacks "REFUSED" "$output"
     [ ! -f "$RAN" ]
 }
@@ -236,10 +239,117 @@ SH
 }
 
 @test "a verifier that will not run (noexec temp dir) warns" {
-    STUB_RC=126
+    STUB_PREFLIGHT_RC=126
     run _fetch_channel_manifest stable
     [ "$status" -eq 0 ]
     contains "WARN: Release signature not checked: helix-verify at $TMP_DIR/helix-verify could not run (exit 126)" "$output"
+    [ ! -f "$RAN" ]
+}
+
+@test "once the preflight passes, a verifier that crashes on the manifest refuses it" {
+    STUB_RC=139
+    run _fetch_channel_manifest stable
+    [ "$status" -eq 1 ]
+    contains "REFUSED: helix-verify failed on this release list (exit 139)" "$output"
+    STUB_RC=2
+    run _fetch_channel_manifest stable
+    [ "$status" -eq 1 ]
+    contains "REFUSED: helix-verify failed on this release list (exit 2)" "$output"
+}
+
+@test "a release list over 4 MiB is refused before it is written or checked" {
+    head -c 4194400 /dev/zero | tr '\0' ' ' > "$SERVER/pad"
+    printf '{"version": "1.0.0", "pad": "%s"}\n' "$(cat "$SERVER/pad")" > "$SERVER/manifest.json"
+    run _fetch_channel_manifest stable
+    [ "$status" -eq 1 ]
+    contains "REFUSED: the release list is larger than 4194304 bytes" "$output"
+    [ ! -f "$RAN" ]
+}
+
+@test "a release list that cannot be written to TMP_DIR is refused, not waved through" {
+    mkdir -p "$TMP_DIR/manifest-stable.json"
+    run _fetch_channel_manifest stable
+    [ "$status" -eq 1 ]
+    contains "REFUSED: the release list could not be written" "$output"
+    [ ! -f "$RAN" ]
+}
+
+@test "an error page in place of the manifest falls through to the next transport" {
+    check_https_capability() { return 0; }
+    printf '<html>503 Service Unavailable</html>\n' > "$SERVER/https-manifest.json"
+    run _fetch_channel_manifest stable
+    [ "$status" -eq 0 ]
+    contains "Release signature verified" "$output"
+    _fetch_channel_manifest stable 2>/dev/null
+    [ "$_R2_MANIFEST_TRANSPORT" = http ]
+}
+
+@test "--version tries the next channel past one that serves no manifest" {
+    serve() {
+        case "$1" in
+            */stable/manifest.json) echo '<html>404</html>' ;;
+            */beta/manifest.json) cat "$SERVER/manifest.json" ;;
+            */manifest.json.minisig) cat "$SERVER/manifest.json.minisig" ;;
+            *) return 1 ;;
+        esac
+    }
+    serve_file() {
+        case "$1" in
+            */verify/pi/"$PIN"/helix-verify) cp "$SERVER/helix-verify" "$2" ;;
+            */manifest.json.minisig) cp "$SERVER/manifest.json.minisig" "$2" ;;
+            *) return 1 ;;
+        esac
+    }
+    run _ensure_manifest v1.0.0
+    [ "$status" -eq 0 ]
+    contains "Release signature verified (beta release list)" "$output"
+}
+
+@test "a pinned bundle refuses an unhashed plain-HTTP archive; only HELIX_ALLOW_UNSIGNED lifts it" {
+    printf 'x' > "$BATS_TEST_TMPDIR/a.zip"
+    HELIX_ALLOW_UNVERIFIED_HTTP=1
+    run _verify_archive_hash "$BATS_TEST_TMPDIR/a.zip" "" http
+    [ "$status" -eq 1 ]
+    HELIX_ALLOW_UNSIGNED=1
+    run _verify_archive_hash "$BATS_TEST_TMPDIR/a.zip" "" http
+    [ "$status" -eq 0 ]
+    unset HELIX_ALLOW_UNSIGNED
+    run _verify_archive_hash "$BATS_TEST_TMPDIR/a.zip" "" https
+    [ "$status" -eq 0 ]
+    contains "No signed hash for a.zip" "$output"
+
+    download_platform="x86"
+    run _verify_archive_hash "$BATS_TEST_TMPDIR/a.zip" "" http
+    [ "$status" -eq 0 ]
+}
+
+@test "the release is judged after the confirm point and before anything changes the printer" {
+    STUB_RC=1
+    run verify_release_before_changes v1.0.0 pi
+    [ "$status" -eq 1 ]
+    contains "REFUSED" "$output"
+
+    local_tarball="$BATS_TEST_TMPDIR/x.zip"
+    run verify_release_before_changes v1.0.0 pi
+    [ "$status" -eq 0 ]
+    unset local_tarball
+
+    # apply_install calls it before its first change to the machine.
+    run awk '/^apply_install\(\)/,/^}/' scripts/lib/installer/main.sh
+    v=$(printf '%s\n' "$output" | grep -n 'verify_release_before_changes' | cut -d: -f1)
+    for step in cleanup_ad5m_gcodes_root record_payload_root_if_payload install_libraries_step \
+        download_step apply_desktop_install; do
+        s=$(printf '%s\n' "$output" | grep -n "^ *$step" | head -1 | cut -d: -f1)
+        [ -n "$v" ] && [ -n "$s" ] && [ "$v" -lt "$s" ] || fail "$step runs before verify_release_before_changes"
+    done
+}
+
+@test "download_release reuses the list judged before the changes, fetching it once" {
+    STUB_RC=0
+    verify_release_before_changes v1.0.0 pi 2>/dev/null
+    _try_download_candidate() { : > "$2"; return 0; }
+    download_release v1.0.0 pi 2>/dev/null
+    [ "$(grep -c 'stable/manifest.json$' "$CALLS")" -eq 1 ]
 }
 
 @test "latest with no manifest at all stops a pinned install, and --version does not" {
@@ -331,16 +441,15 @@ use_real_verifier() {
     contains "WARN: HELIX_RELEASE_PUBKEY is set: trusting that key instead of the release keys" "$output"
 }
 
-@test "end to end: an --update to latest refuses a verified release older than the installed one" {
+@test "end to end: an --update to latest stops, successfully, when the installed release is newer" {
     use_real_verifier
     R2_CHANNEL=dev
     update_mode=true
     _VERSION_IS_LATEST=true
     printf '{"version": "v100.0.0"}\n' > "$INSTALL_DIR/release_info.json"
     run _release_candidates v99.0.0 pi
-    [ "$status" -eq 1 ]
-    contains "offers 99.0.0, older than the installed v100.0.0" "$output"
-    contains "Refusing to downgrade" "$output"
+    [ "$status" -eq 0 ]
+    contains "HelixScreen v100.0.0 is already newer than the dev channel's latest (99.0.0); nothing to do." "$output"
 
     printf '{"version": "v98.5.0-beta.1"}\n' > "$INSTALL_DIR/release_info.json"
     run _release_candidates v99.0.0 pi
@@ -355,7 +464,7 @@ use_real_verifier() {
 
 @test "end to end: one changed byte in the manifest is refused" {
     use_real_verifier
-    sed -i '0,/"/s//"X/' "$SERVER/manifest.json"
+    sed -i 's/"tag"/"tAg"/' "$SERVER/manifest.json"
     ! cmp -s "$SERVER/manifest.json" "$FIXTURES/manifest.json"
     run _fetch_channel_manifest dev
     [ "$status" -eq 1 ]

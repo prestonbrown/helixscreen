@@ -20,8 +20,10 @@ _HELIX_SIGNATURE_SOURCED=1
 #   no-verifier   no helix-verify matching the pin could be found or downloaded, or nothing
 #                 here can hash one to check it
 #   unverifiable  nothing could judge the signature: this platform has no pin (a bundle made
-#                 without pins), or the verifier is present but will not run (a noexec
-#                 TMP_DIR, a loader failure)
+#                 without pins), or the verifier is present but fails a preflight run on
+#                 input of our own (a noexec TMP_DIR, a loader failure). Once the preflight
+#                 passes, ANY failure on the manifest (a crash included) is a refusal: the
+#                 attacker chose that input
 # A bundle that pins a verifier for this platform refuses missing and no-verifier too, unless
 # HELIX_ALLOW_UNSIGNED=1; unverifiable only warns, as everything but refused does in a bundle
 # without pins.
@@ -30,6 +32,9 @@ _R2_MANIFEST_SIGNATURE_REASON=""
 
 # A verifier already checked against its pin in this run, reused for later channels.
 _HELIX_VERIFY_BIN=""
+
+# The largest manifest helix-verify reads; a bigger one is refused before it is written.
+_HELIX_VERIFY_MAX_BYTES=4194304
 
 # The SHA-256 of helix-verify for a pin platform, or nothing when none is pinned. Each
 # release's bundle-installer.sh redefines this from HELIX_VERIFY_PINS, right after this module;
@@ -157,7 +162,7 @@ _check_manifest_signature() {
     if ! _fetch_file_ok "${base}/${ch}/manifest.json.minisig" "$sf" "$transport" || [ ! -s "$sf" ]; then
         rm -f "$sf"
         _R2_MANIFEST_SIGNATURE="missing"
-        _R2_MANIFEST_SIGNATURE_REASON="the ${ch} channel serves no manifest.json.minisig"
+        _R2_MANIFEST_SIGNATURE_REASON="could not fetch the ${ch} channel's manifest.json.minisig (not served, or the request failed)"
         return 0
     fi
 
@@ -181,13 +186,30 @@ _check_manifest_signature() {
         _R2_MANIFEST_SIGNATURE_REASON="no helix-verify matching this installer's pin could be found"
         return 0
     fi
+    # Does it run at all, on input that is ours? Only a failure here is "cannot run".
+    rc=0
+    out=$("$verifier" version-compare 1.0.0 1.0.0 2>&1) || rc=$?
+    if [ "$rc" != 0 ] || [ "$out" != 0 ]; then
+        rm -f "$sf"
+        _R2_MANIFEST_SIGNATURE="unverifiable"
+        _R2_MANIFEST_SIGNATURE_REASON="helix-verify at ${verifier} could not run (exit ${rc}${out:+: $(printf '%s' "$out" | head -n 1)})"
+        return 0
+    fi
     _HELIX_VERIFY_BIN="$verifier"
 
-    printf '%s\n' "$_R2_MANIFEST" > "$mf" || {
-        _R2_MANIFEST_SIGNATURE="unverifiable"
-        _R2_MANIFEST_SIGNATURE_REASON="cannot write to ${TMP_DIR}"
+    # From here every failure is the input's doing, so each one refuses.
+    if [ "${#_R2_MANIFEST}" -gt "$_HELIX_VERIFY_MAX_BYTES" ]; then
+        rm -f "$sf"
+        _R2_MANIFEST_SIGNATURE="refused"
+        _R2_MANIFEST_SIGNATURE_REASON="the release list is larger than ${_HELIX_VERIFY_MAX_BYTES} bytes, more than any real one"
         return 0
-    }
+    fi
+    if ! printf '%s\n' "$_R2_MANIFEST" > "$mf"; then
+        rm -f "$mf" "$sf"
+        _R2_MANIFEST_SIGNATURE="refused"
+        _R2_MANIFEST_SIGNATURE_REASON="the release list could not be written to ${TMP_DIR} to check it"
+        return 0
+    fi
 
     rc=0
     if [ -n "${HELIX_RELEASE_PUBKEY:-}" ]; then
@@ -206,8 +228,8 @@ _check_manifest_signature() {
             _R2_MANIFEST_SIGNATURE_REASON="${out:-the signature does not verify}"
             ;;
         *)
-            _R2_MANIFEST_SIGNATURE="unverifiable"
-            _R2_MANIFEST_SIGNATURE_REASON="helix-verify at ${verifier} could not run (exit ${rc}${out:+: $(printf '%s' "$out" | head -n 1)})"
+            _R2_MANIFEST_SIGNATURE="refused"
+            _R2_MANIFEST_SIGNATURE_REASON="helix-verify failed on this release list (exit ${rc}${out:+: $(printf '%s' "$out" | head -n 1)})"
             ;;
     esac
     return 0
@@ -292,8 +314,22 @@ _check_resolved_release() {
     mver=$(echo "$_R2_MANIFEST" | parse_manifest_version)
     order=$("$_HELIX_VERIFY_BIN" version-compare "$mver" "$installed" 2>/dev/null) || return 0
     if [ "$order" = "-1" ]; then
-        log_error "The ${R2_CHANNEL} release list offers ${mver}, older than the installed ${installed}."
-        log_error "Refusing to downgrade. To go back on purpose: sh install.sh --update --version v${mver#v}"
-        exit 1
+        log_warn "HelixScreen ${installed} is already newer than the ${R2_CHANNEL} channel's latest (${mver}); nothing to do."
+        log_warn "To go back to ${mver} on purpose: sh install.sh --update --version v${mver#v}"
+        exit 0
     fi
+}
+
+# After the confirm point and before anything on the printer changes: fetch the release list
+# the download will use and judge it, so a refusal, or an --update with nothing newer, stops
+# the install while the machine is still untouched. download_release reuses the judged list.
+# Args: version, download platform
+# shellcheck disable=SC2034  # fills _release_candidates' scope and CLEANUP_TMP (common.sh)
+verify_release_before_changes() {
+    local zip_filename tar_filename zip_r2 tar_r2 zip_gh tar_gh zip_http tar_http
+    local zip_sha tar_sha manifest_ok
+    [ -z "${local_tarball:-}" ] && [ -z "${package_dir:-}" ] || return 0
+    mkdir -p "$TMP_DIR"
+    CLEANUP_TMP=true
+    _release_candidates "$(_release_tag "$1")" "$(get_release_platform "$2")"
 }

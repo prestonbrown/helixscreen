@@ -1237,6 +1237,9 @@ apply_install() {
     # Not earlier: everything before confirm_point only reads (--dry-run).
     reset_inherited_oom_score_adj
 
+    # The release's signature is judged before anything below changes the machine.
+    verify_release_before_changes "$version" "$download_platform"
+
     if [ "${platform:-}" = "x86-desktop" ]; then
         apply_desktop_install
         return 0

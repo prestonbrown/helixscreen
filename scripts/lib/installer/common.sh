@@ -940,7 +940,7 @@ _user_dir_name_ok() {
 
 # Whether directory @1 is safe to stage executables and archives in: absent (the installer
 # creates it), or a real directory (not a symlink) owned by the user running the installer
-# that no other user can write. A scratch dir someone else made first, under a fixed name in
+# that neither its group nor anyone else can write. A scratch dir someone else made first, under a fixed name in
 # /tmp, could have the verifier or the archive swapped after its hash is checked.
 tmp_dir_is_ours() {
     local d="$1" mode owner
@@ -952,6 +952,7 @@ tmp_dir_is_ours() {
     owner=${3:-}
     [ -n "$owner" ] && [ "$owner" = "$(id -u)" ] || return 1
     case "$mode" in
+        d????w*) return 1 ;;
         d???????w*) return 1 ;;
     esac
     return 0

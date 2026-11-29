@@ -930,6 +930,13 @@ detect_tmp_dir() {
             continue
         fi
 
+        # In a directory every user can write (/tmp, /var/tmp) the fixed name could be taken
+        # between this check and its use, so take a fresh private one instead.
+        case "$check_dir" in
+            /tmp | /var/tmp)
+                candidate=$(mktemp -d "$candidate.XXXXXX" 2>/dev/null) || continue
+                ;;
+        esac
         TMP_DIR="$candidate"
         if [ "$check_dir" != "/tmp" ]; then
             log_info "Temp directory: $TMP_DIR (${available_mb}MB free)"
@@ -939,14 +946,16 @@ detect_tmp_dir() {
 
     # Last resort — /tmp even if small (will fail later at extraction with a clear error).
     # A fresh mktemp name when someone else already holds the fixed one.
-    TMP_DIR="/tmp/helixscreen-install"
-    if ! tmp_dir_is_ours "$TMP_DIR"; then
-        TMP_DIR=$(mktemp -d /tmp/helixscreen-install.XXXXXX) || {
-            log_error "Cannot create a private temp directory in /tmp"
+    # A fresh private name; when none can be made (a read-only or full /tmp) the fixed one,
+    # if nobody else holds it, so the failure surfaces later with its own clear error.
+    if ! TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/helixscreen-install.XXXXXX" 2>/dev/null); then
+        TMP_DIR="${TMPDIR:-/tmp}/helixscreen-install"
+        if ! tmp_dir_is_ours "$TMP_DIR"; then
+            log_error "Refusing to use $TMP_DIR: another user owns it or can write to it."
             exit 1
-        }
+        fi
     fi
-    log_warn "No temp directory with ${required_mb}MB+ free found, using /tmp"
+    log_warn "No temp directory with ${required_mb}MB+ free found, using ${TMPDIR:-/tmp}"
 }
 
 # Set installation paths based on platform and firmware
