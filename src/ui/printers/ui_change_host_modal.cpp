@@ -12,7 +12,6 @@
 #include "core/static_panel_registry.h"
 #include "core/subject.h"
 #include "core/text_io.h"
-#include "core/text_scan.h"
 #include "core/update_queue.h"
 #include "host_identity.h"
 #include "i_moonraker_api.h"

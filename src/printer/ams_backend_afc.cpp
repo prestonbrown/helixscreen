@@ -13,7 +13,6 @@
 #include "config.h"
 #include "core/error_reporting.h"
 #include "core/text_io.h"
-#include "core/text_scan.h"
 #include "core/update_queue.h"
 #include "error_wording.h"
 #include "fault_path_position.h"

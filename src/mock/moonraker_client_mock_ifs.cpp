@@ -4,7 +4,7 @@
 // status, materials and variables plus the gcode that changes them, so the real
 // backend runs under --test. The bare "ifs" value is AmsBackendMock's simulation.
 
-#include "core/text_scan.h"
+#include "core/text_io.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_internal.h"
 #include "version.h"

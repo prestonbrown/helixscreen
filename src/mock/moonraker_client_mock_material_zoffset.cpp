@@ -13,7 +13,6 @@
 //   the material the screen passed in _HELIX_MATERIAL.next, and records it.
 
 #include "core/text_io.h"
-#include "core/text_scan.h"
 #include "moonraker_client_mock.h"
 
 #include <spdlog/spdlog.h>

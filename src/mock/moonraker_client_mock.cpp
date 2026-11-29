@@ -9,7 +9,6 @@
 #include "color_utils.h"
 #include "core/gcode_filename.h"
 #include "core/text_io.h"
-#include "core/text_scan.h"
 #include "core/update_queue.h"
 #include "env_knobs.h"
 #include "featured_tip.h"

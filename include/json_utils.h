@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "core/text_scan.h"
+#include "core/text_io.h"
 
 #include <cctype>
 #include <cmath>

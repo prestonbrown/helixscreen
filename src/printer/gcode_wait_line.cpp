@@ -2,7 +2,6 @@
 #include "gcode_wait_line.h"
 
 #include "core/text_io.h"
-#include "core/text_scan.h"
 
 #include <spdlog/fmt/fmt.h>
 

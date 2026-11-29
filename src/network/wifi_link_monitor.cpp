@@ -4,7 +4,6 @@
 #include "wifi_link_monitor.h"
 
 #include "core/text_io.h"
-#include "core/text_scan.h"
 #include "wifi_backend.h"
 #include "wifi_manager.h"
 

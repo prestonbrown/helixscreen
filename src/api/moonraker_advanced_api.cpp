@@ -12,7 +12,6 @@
 #include "core/observer_guard.h"
 #include "core/operation_timeout_guard.h"
 #include "core/text_io.h"
-#include "core/text_scan.h"
 #include "core/update_queue.h"
 #include "gcode_response_lines.h"
 #include "gcode_unknown_command.h"

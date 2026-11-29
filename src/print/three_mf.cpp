@@ -5,7 +5,6 @@
 
 #include "core/gcode_filename.h"
 #include "core/text_io.h"
-#include "core/text_scan.h"
 #include "sort_small.h"
 
 #include <algorithm>

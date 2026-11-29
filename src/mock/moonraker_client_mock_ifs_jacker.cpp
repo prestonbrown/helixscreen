@@ -6,7 +6,7 @@
 // zmod_color frames carry that count as color_limit, the way Z-Mod publishes it,
 // and the real AD5X IFS backend runs against them under --test.
 
-#include "core/text_scan.h"
+#include "core/text_io.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_internal.h"
 

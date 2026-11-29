@@ -3,7 +3,7 @@
 
 #include "probe_sensor_manager.h"
 
-#include "core/text_scan.h"
+#include "core/text_io.h"
 #include "json_utils.h"
 #include "printer_discovery.h"
 #include "probe_touch_z.h"

@@ -7,7 +7,6 @@
 // real discovery builds the production AmsBackendAce on its object path.
 
 #include "core/text_io.h"
-#include "core/text_scan.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_internal.h"
 

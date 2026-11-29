@@ -4,7 +4,6 @@
 
 #include "ams_backend.h"
 #include "core/text_io.h"
-#include "core/text_scan.h"
 #include "display_numbering.h"
 #include "i_moonraker_api.h"
 #include "json_utils.h"

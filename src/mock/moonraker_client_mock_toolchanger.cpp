@@ -3,7 +3,7 @@
 // klipper-toolchanger mock hardware (HELIX_MOCK_AMS=toolchanger): the active tool,
 // per-tool gcode offsets and the offset calibration macro.
 
-#include "core/text_scan.h"
+#include "core/text_io.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_internal.h"
 

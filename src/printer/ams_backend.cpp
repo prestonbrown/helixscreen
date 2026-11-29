@@ -25,7 +25,6 @@
 #include "ams_backend_row.h"
 #include "ams_backend_toolchanger.h"
 #include "core/text_io.h"
-#include "core/text_scan.h"
 #include "filament_database.h"
 #include "filament_slot_override.h"
 #include "filament_slot_override_store.h"

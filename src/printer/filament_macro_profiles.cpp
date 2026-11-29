@@ -4,7 +4,6 @@
 #include "filament_macro_profiles.h"
 
 #include "core/text_io.h"
-#include "core/text_scan.h"
 #include "json_utils.h"
 
 #include <array>

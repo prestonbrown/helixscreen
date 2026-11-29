@@ -3,7 +3,7 @@
 
 #include "home_layout_share.h"
 
-#include "core/text_scan.h"
+#include "core/text_io.h"
 #include "json_utils.h"
 #include "panel_widget_registry.h"
 

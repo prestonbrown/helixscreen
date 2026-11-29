@@ -5,7 +5,6 @@
 // header-only, std and core/text_io.h only.
 
 #include "core/text_io.h"
-#include "core/text_scan.h"
 
 #include <algorithm>
 #include <array>

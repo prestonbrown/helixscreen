@@ -7,7 +7,6 @@
 #include "afc_defaults.h"
 #include "ams_status_json.h"
 #include "core/text_io.h"
-#include "core/text_scan.h"
 #include "filament_slot_override_store.h"
 #include "humidity_sensor_types.h"
 #include "json_utils.h"

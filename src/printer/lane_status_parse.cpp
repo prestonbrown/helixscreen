@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "lane_status_parse.h"
 
-#include "core/text_scan.h"
+#include "core/text_io.h"
 #include "filament_slot_override_store.h"
 #include "json_utils.h"
 

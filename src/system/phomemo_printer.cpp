@@ -5,7 +5,7 @@
 
 #include "phomemo_printer.h"
 
-#include "core/text_scan.h"
+#include "core/text_io.h"
 #include "core/update_queue.h"
 #include "helix_thread.h"
 #include "phomemo_protocol.h"

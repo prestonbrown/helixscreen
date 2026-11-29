@@ -13,7 +13,7 @@
 // BMCU the same way, as `[AFC_QuattroBox QuattroBox_1]` / `[AFC_BMCU BMCU_1]` over
 // `[AFC_lane laneN]`, with the TurtleNeck buffer.
 
-#include "core/text_scan.h"
+#include "core/text_io.h"
 #include "mock_persona.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_internal.h"

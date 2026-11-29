@@ -17,7 +17,6 @@
 #include "core/data_root_resolver.h"
 #include "core/file_io.h"
 #include "core/text_io.h"
-#include "core/text_scan.h"
 #include "i_moonraker_api.h"
 #include "logging_init.h"
 #include "platform_capabilities.h"

@@ -4,7 +4,6 @@
 #include "ad5x_status_parse.h"
 
 #include "core/text_io.h"
-#include "core/text_scan.h"
 #include "helix_regex.h"
 #include "json_utils.h"
 #include "zmod_color_status.h"

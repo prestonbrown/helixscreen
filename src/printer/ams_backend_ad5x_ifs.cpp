@@ -14,7 +14,6 @@
 #include "core/static_subject_registry.h"
 #include "core/temperature_units.h"
 #include "core/text_io.h"
-#include "core/text_scan.h"
 #include "core/update_queue.h"
 #include "error_wording.h"
 #include "firmware_lane_writer.h"

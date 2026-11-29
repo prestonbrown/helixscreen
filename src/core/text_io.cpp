@@ -4,7 +4,6 @@
 #include "core/text_io.h"
 
 #include "core/file_io.h"
-#include "core/text_scan.h"
 #include "helix_fs.h"
 #include "system/helix_paths.h"
 

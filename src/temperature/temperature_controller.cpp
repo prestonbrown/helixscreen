@@ -7,7 +7,6 @@
 #include "core/observer_factory.h"
 #include "core/temperature_units.h"
 #include "core/text_io.h"
-#include "core/text_scan.h"
 #include "filament_database.h"
 #include "i_moonraker_api.h"
 #include "json_utils.h"

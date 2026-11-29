@@ -3,7 +3,7 @@
 
 #include "snapmaker_exceptions.h"
 
-#include "core/text_scan.h"
+#include "core/text_io.h"
 #include "display_numbering.h"
 #include "json_utils.h"
 #include "lvgl.h"

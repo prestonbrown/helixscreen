@@ -8,7 +8,7 @@
 #include "config.h"
 #include "config_testing.h"
 #include "core/file_io.h"
-#include "core/text_scan.h"
+#include "core/text_io.h"
 #include "helix_fs.h"
 #include "input_defaults.h"
 #include "json_utils.h"

@@ -2,7 +2,6 @@
 #include "qidi_fault_codes.h"
 
 #include "core/text_io.h"
-#include "core/text_scan.h"
 #include "display_numbering.h"
 #include "exception_policy.h"
 #include "helix_regex.h"

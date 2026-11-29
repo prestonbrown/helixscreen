@@ -6,7 +6,6 @@
 // HELIX_MOCK_LAYER_PAUSE=0 removes them to show the printer without them.
 
 #include "core/text_io.h"
-#include "core/text_scan.h"
 #include "env_knobs.h"
 #include "moonraker_client_mock.h"
 

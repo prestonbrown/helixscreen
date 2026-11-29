@@ -2,7 +2,7 @@
 #include "calibration_intro_text.h"
 
 #include "calibration_history_store.h"
-#include "core/text_scan.h"
+#include "core/text_io.h"
 #include "locale_formats.h"
 
 namespace helix::calibration {

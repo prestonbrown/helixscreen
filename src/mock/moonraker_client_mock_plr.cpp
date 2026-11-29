@@ -6,7 +6,6 @@
 // are documented in docs/devel/MOCK_ENVIRONMENT_VARIABLES.md.
 
 #include "core/text_io.h"
-#include "core/text_scan.h"
 #include "env_knobs.h"
 #include "json_utils.h"
 #include "mock_planted_gcodes.h"

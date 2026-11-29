@@ -5,7 +5,6 @@
 
 #include "core/file_io.h"
 #include "core/text_io.h"
-#include "core/text_scan.h"
 #include "operation_patterns.h"
 
 #include <spdlog/spdlog.h>

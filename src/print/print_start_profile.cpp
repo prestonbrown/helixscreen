@@ -6,7 +6,6 @@
 #include "core/data_root_resolver.h"
 #include "core/file_io.h"
 #include "core/text_io.h"
-#include "core/text_scan.h"
 #include "json_utils.h"
 #include "lvgl.h"
 #include "sort_small.h"

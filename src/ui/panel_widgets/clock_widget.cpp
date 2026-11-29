@@ -5,7 +5,7 @@
 
 #include "core/file_io.h"
 #include "core/subject.h"
-#include "core/text_scan.h"
+#include "core/text_io.h"
 #include "display_format.h"
 #include "helix/ui/text_metrics.h"
 #include "json_utils.h"

@@ -5,7 +5,6 @@
 // AUTO_FEEDING channel walk, and each head's Auto loading (FEED_AUTO AUTO=).
 
 #include "core/text_io.h"
-#include "core/text_scan.h"
 #include "moonraker_client_mock.h"
 
 #include <spdlog/spdlog.h>
