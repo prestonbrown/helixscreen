@@ -4172,6 +4172,9 @@ static constexpr BackendTraits kTraits = [] {
 (`include/ams_capability.h`). To publish one, inherit the interface and return
 `static_cast<I*>(this)` from `capability()` for `helix::type_tag<I>()`, deferring to the base for
 any other tag. The interface sits in its own header, so changing it rebuilds only its users.
+A hook goes on `AmsBackend` itself only as a generic question with a default every other backend
+relies on (#1948). A new virtual there past the ceiling in `scripts/design_ratchets.py`
+(`AMS_BACKEND_VIRTUAL_CEILING`) warns as the `ams-backend-virtuals` design ratchet.
 A caller spells out what a backend without the interface means: the sidebar's button reads
 `"Reset"`, and an operation reports `AmsErrorHelper::not_supported`.
 
