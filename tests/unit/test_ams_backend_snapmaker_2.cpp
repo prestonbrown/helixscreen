@@ -36,7 +36,6 @@
 #include "lvgl.h"
 #include "lvgl_ui_test_fixture.h"
 #include "moonraker_api_mock.h"
-#include "moonraker_client_mock.h"
 #include "post_op_cooldown_manager.h"
 #include "preflight_validator.h"
 #include "printer_discovery.h"

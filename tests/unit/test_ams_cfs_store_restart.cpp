@@ -11,7 +11,6 @@
 #include "core/update_queue.h"
 #include "filament_slot_override_store.h"
 #include "moonraker_api_mock.h"
-#include "moonraker_client_mock.h"
 #include "printer_state.h"
 #include "test_helpers/backend_harness.h"
 #include "test_helpers/cfs_box_fixtures.h"

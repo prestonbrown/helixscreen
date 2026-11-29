@@ -3,6 +3,7 @@
 
 #include "../test_helpers/archive_transfers.h"
 #include "../test_helpers/stored_zip.h"
+#include "moonraker_client_mock.h"
 #include "three_mf_reader.h"
 
 #include <atomic>

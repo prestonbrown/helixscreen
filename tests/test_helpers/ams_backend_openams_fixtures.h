@@ -25,7 +25,6 @@
 #include "lane_source_store.h"
 #include "lvgl_ui_test_fixture.h"
 #include "moonraker_api_mock.h"
-#include "moonraker_client_mock.h"
 #include "print_start_inputs.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
