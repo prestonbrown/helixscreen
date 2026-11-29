@@ -35,7 +35,8 @@ class PluginHostApi {
 
   protected:
     /// The running host registers itself on construction and clears itself on
-    /// destruction; `host` null clears.
+    /// destruction; `host` null clears. Only PluginHost registers, which is what
+    /// lets PluginHost::live() hand back its own type.
     static void set_live(PluginHostApi* host);
 };
 
