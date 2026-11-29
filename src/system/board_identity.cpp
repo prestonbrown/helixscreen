@@ -2,7 +2,9 @@
 #include "board_identity.h"
 
 #include "core/data_root_resolver.h"
+#include "core/text_io.h"
 #include "helix_fs.h"
+#include "json_utils.h"
 #include "platform_info.h"
 #include "platform_table.h"
 
@@ -11,6 +13,8 @@
 #include <array>
 #include <sys/stat.h>
 #include <unistd.h>
+
+#include "hv/json.hpp"
 
 namespace helix::board {
 
@@ -79,7 +83,33 @@ bool ad5m_firmware_present(const std::string& probe_root) {
 
 } // namespace
 
-Board resolve(const std::string& platform_key, const std::string& probe_root) {
+std::optional<Board> board_for_package_asset(const std::string& platform_key,
+                                             const std::string& asset_name) {
+    if (!platform::packages_per_board(platform_key) || asset_name.empty())
+        return std::nullopt;
+    for (int i = 0; i < kBoardCount; ++i) {
+        const auto board = static_cast<Board>(i);
+        const std::string key = platform::package_asset_key(platform_key, board);
+        if (!key.empty() && asset_name == "helixscreen-" + key + ".zip")
+            return board;
+    }
+    return std::nullopt;
+}
+
+std::string installed_package_asset(const std::string& install_root) {
+    if (install_root.empty())
+        return {};
+    const auto text = helix::text_io::read_file(install_root + "/release_info.json", 64 * 1024);
+    if (!text)
+        return {};
+    const nlohmann::json j = nlohmann::json::parse(*text, nullptr, /*allow_exceptions=*/false);
+    if (j.is_discarded() || !j.is_object())
+        return {};
+    return helix::json_util::safe_string(j, "asset_name", "");
+}
+
+Board resolve(const std::string& platform_key, const std::string& probe_root,
+              const std::string& package_asset) {
     if (platform_key == "ad5m")
         return Board::Ad5m;
     if (platform_key == "ad5x")
@@ -96,15 +126,30 @@ Board resolve(const std::string& platform_key, const std::string& probe_root) {
         // Each board needs its own positive signal. A host that shows neither is
         // Generic: no PWM buzzer probe, no board panel table, no rollback and no
         // update package, rather than one board's hardware handling on the other.
+        const auto packaged = board_for_package_asset(platform_key, package_asset);
+        std::optional<Board> found;
         if (elegoo_cosmos_host(probe_root))
-            return Board::Cc1;
-        if (ad5m_firmware_present(probe_root))
-            return Board::Ad5m;
+            found = Board::Cc1;
+        else if (ad5m_firmware_present(probe_root))
+            found = Board::Ad5m;
+        if (found) {
+            if (packaged && *packaged != *found)
+                spdlog::warn("[board] {} package installed on a host that shows a {}; "
+                             "running as the {}",
+                             info(*packaged).key, info(*found).key, info(*found).key);
+            return *found;
+        }
+        if (packaged) {
+            spdlog::warn("[board] armv7 host under '{}' shows neither board's markers; "
+                         "running as the {} its package {} is for",
+                         probe_root, info(*packaged).key, package_asset);
+            return *packaged;
+        }
         spdlog::warn("[board] armv7 host under '{}' shows neither board: no executable "
                      "/usr/bin/update-cosmos, cosmos.conf or /user-resource (Centauri Carbon), "
-                     "no FlashForge, ZMOD, Forge-X or Klipper Mod tree (AD5M); running as a "
-                     "generic host",
-                     probe_root);
+                     "no FlashForge, ZMOD, Forge-X or Klipper Mod tree (AD5M), and no package "
+                     "names one ('{}'); running as a generic host",
+                     probe_root, package_asset);
         return Board::Generic;
     }
     if (platform_key != "mips")
@@ -128,7 +173,15 @@ Board resolve(const std::string& platform_key, const std::string& probe_root) {
 Board current() {
     if (s_override)
         return *s_override;
-    static const Board cached = resolve(platform::current_key(), "/");
+    static const Board cached = [] {
+        const std::string key = platform::current_key();
+        std::string package;
+        if (platform::packages_per_board(key)) {
+            if (const auto exe = helix::fs::read_symlink("/proc/self/exe"))
+                package = installed_package_asset(resolve_data_root_from_exe(*exe));
+        }
+        return resolve(key, "/", package);
+    }();
     return cached;
 }
 

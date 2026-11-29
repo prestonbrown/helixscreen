@@ -133,6 +133,43 @@ TEST_CASE("board::resolve names an armv7 board only from its own firmware's evid
           Board::Generic);
 }
 
+TEST_CASE("an armv7 host with no board markers takes the board its package is for", "[board]") {
+    TempDirGuard tmp;
+    const std::string bare = (tmp.path / "bare").string();
+    fs::create_directories(bare);
+    CHECK(resolve("armv7", bare, "helixscreen-ad5m.zip") == Board::Ad5m);
+    CHECK(resolve("armv7", bare, "helixscreen-cc1.zip") == Board::Cc1);
+    // No package, or a package that is none of this build's boards.
+    CHECK(resolve("armv7", bare, "") == Board::Generic);
+    CHECK(resolve("armv7", bare, "helixscreen-k1.zip") == Board::Generic);
+    CHECK(resolve("armv7", bare, "helixscreen-armv7.zip") == Board::Generic);
+}
+
+TEST_CASE("a board's own markers outrank the package it was installed from", "[board]") {
+    TempDirGuard tmp;
+    const auto exec = fs::perms::owner_all | fs::perms::group_read | fs::perms::others_read;
+    CHECK(resolve("armv7", make_cosmos_root(tmp.path / "cosmos", exec), "helixscreen-ad5m.zip") ==
+          Board::Cc1);
+    CHECK(resolve("armv7", make_flashforge_layout(tmp.path / "ff", "zmod-marker").string(),
+                  "helixscreen-cc1.zip") == Board::Ad5m);
+}
+
+TEST_CASE("installed_package_asset reads the install's release_info.json asset_name", "[board]") {
+    TempDirGuard tmp;
+    const fs::path good = tmp.path / "good";
+    fs::create_directories(good);
+    std::ofstream(good / "release_info.json")
+        << R"({"project_name":"helixscreen","asset_name":"helixscreen-cc1.zip"})";
+    CHECK(helix::board::installed_package_asset(good.string()) == "helixscreen-cc1.zip");
+
+    const fs::path junk = tmp.path / "junk";
+    fs::create_directories(junk);
+    std::ofstream(junk / "release_info.json") << "{not json";
+    CHECK(helix::board::installed_package_asset(junk.string()).empty());
+    CHECK(helix::board::installed_package_asset((tmp.path / "none").string()).empty());
+    CHECK(helix::board::installed_package_asset("").empty());
+}
+
 TEST_CASE("board::resolve never probes for a compile-time board", "[board]") {
     TempDirGuard tmp;
     const std::string c5 =

@@ -1476,7 +1476,11 @@ std::string UpdateChecker::platform_asset_name() {
     // encoded in three places that drifted; repair_release_info() must compare
     // against the same expression the rest of the code means by "our asset",
     // not a copy of it.
-    return "helixscreen-" + helix::platform::current_key() + ".zip";
+    // A build packaged per board (armv7) was installed from its board's zip, so that is
+    // the name; a board with no package of its own has none.
+    const std::string key =
+        helix::platform::package_asset_key(helix::platform::current_key(), helix::board::current());
+    return key.empty() ? std::string() : "helixscreen-" + key + ".zip";
 }
 
 std::string UpdateChecker::get_platform_asset_name() const {
@@ -1491,6 +1495,11 @@ UpdateChecker::repair_release_info(const std::string& install_root) {
 
     const std::string path = install_root + "/release_info.json";
     const std::string want = platform_asset_name();
+    if (want.empty()) {
+        // No package of its own to name: rewriting would only lose the one that is there.
+        spdlog::debug("[UpdateChecker] This board has no release asset; {} left as it is", path);
+        return ReleaseInfoRepair::NotNeeded;
+    }
 
     // Parse defensively: this is on-disk, user-facing JSON that may be absent,
     // empty, truncated, or not an object.

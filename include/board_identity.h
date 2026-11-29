@@ -52,13 +52,26 @@ struct Info {
 /// key except "mips" and "armv7" is Generic. For "mips" the FlashForge machine id names
 /// Ad5x, Creator5 or Creator5Pro; otherwise a FlashForge mod tree without a machine id (the
 /// Forge-X chroot) is an Ad5x; otherwise the board is a K1. For "armv7" an OpenCentauri
-/// COSMOS host (elegoo_cosmos_host) is a Cc1, a host with an AD5M firmware's tree (FlashForge
-/// stock, ZMOD, Forge-X, Klipper Mod) an Ad5m, and a host with neither Generic. Probes resolve
-/// under
-/// @p probe_root.
-Board resolve(const std::string& platform_key, const std::string& probe_root = "/");
+/// COSMOS host (elegoo_cosmos_host) is a Cc1 and a host with an AD5M firmware's tree
+/// (FlashForge stock, ZMOD, Forge-X, Klipper Mod) an Ad5m; a host with neither is the board
+/// whose package @p package_asset names (the install's release_info.json asset_name), and
+/// Generic when that names none. A package never overrides a board's own evidence: the AD5M
+/// package on a COSMOS host is a Cc1, with a warning. Probes resolve under @p probe_root.
+Board resolve(const std::string& platform_key, const std::string& probe_root = "/",
+              const std::string& package_asset = "");
 
-/// resolve(platform::current_key(), "/"), computed once. The cached value never changes
+/// The board whose per-board package @p asset_name ("helixscreen-cc1.zip") is for a
+/// @p platform_key build, or nullopt when the build is not packaged per board or the name is
+/// none of its boards' packages.
+std::optional<Board> board_for_package_asset(const std::string& platform_key,
+                                             const std::string& asset_name);
+
+/// The asset_name in @p install_root's release_info.json, the package the install came
+/// from; empty when the file is missing, unreadable or names none.
+std::string installed_package_asset(const std::string& install_root);
+
+/// resolve(platform::current_key(), "/", the running install's package asset), computed
+/// once. The cached value never changes
 /// after the first call; the override below is the only thing that can shadow it.
 Board current();
 

@@ -454,7 +454,8 @@ class UpdateChecker {
     /// manager resolves via release_info.json's asset_name. Static so
     /// repair_release_info() compares against the same expression rather than a
     /// copy of it — #993 was caused by exactly that name drifting between
-    /// duplicates.
+    /// duplicates. A build packaged per board answers its board's package
+    /// (helix::platform::package_asset_key), and empty on a board with none.
     static std::string platform_asset_name();
 
     /**

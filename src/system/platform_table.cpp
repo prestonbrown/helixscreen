@@ -2,6 +2,8 @@
 
 #include "platform_table.h"
 
+#include <array>
+
 namespace helix::platform {
 
 namespace {
@@ -78,6 +80,48 @@ std::vector<std::string> release_asset_keys(const std::string& key, board::Board
         keys.emplace_back(legacy);
     }
     return keys;
+}
+
+namespace {
+
+// Builds published as one package per board they serve, and those boards. Each board's
+// package is its board row's legacy_release_asset.
+struct PerBoardPackages {
+    const char* key;
+    std::array<board::Board, 2> boards;
+};
+// VENDOR_OK: the platform table's own row of which boards a key's packages serve
+constexpr PerBoardPackages kPerBoardPackages[] = {
+    {"armv7", {board::Board::Ad5m, board::Board::Cc1}},
+};
+
+const PerBoardPackages* per_board_packages(const std::string& key) {
+    for (const auto& row : kPerBoardPackages) {
+        if (key == row.key) {
+            return &row;
+        }
+    }
+    return nullptr;
+}
+
+} // namespace
+
+bool packages_per_board(const std::string& key) {
+    return per_board_packages(key) != nullptr;
+}
+
+std::string package_asset_key(const std::string& key, board::Board board) {
+    const auto* row = per_board_packages(key);
+    if (row == nullptr) {
+        return key;
+    }
+    for (const auto served : row->boards) {
+        if (served == board) {
+            const char* own = board::info(board).legacy_release_asset;
+            return own != nullptr ? own : "";
+        }
+    }
+    return "";
 }
 
 std::string display_name(const std::string& key) {

@@ -192,9 +192,11 @@ lands on its own board's package. Docker image: `helixscreen/toolchain-armv7`
   dynamic linking, the AD5M's tiers only. It defines `-DHELIX_PLATFORM_AD5M` and keeps the
   compile-time `ad5m` key and board, with no runtime probe: Klipper Mod runs it in a chroot
   whose view need not show the probe's markers.
-- An `armv7` host that shows neither board's evidence runs as `Generic` (no buzzer probe,
-  no board panel table, no rollback, no update package) and logs a warning naming the
-  probes it tried.
+- An `armv7` host that shows neither board's evidence takes the board its package is for
+  (the install's release_info.json `asset_name`, `helixscreen-ad5m.zip` or `helixscreen-cc1.zip`),
+  with a warning; a package never overrides a board's own markers. With no package either,
+  it runs as `Generic` (no buzzer probe, no board panel table, no rollback, no update
+  package) and logs a warning naming the probes it tried.
 
 #### Creality K1 Series — Static (K1C, K1 Max)
 - **CPU**: Ingenic X2000E (MIPS32r2 dual-core @ 1.2 GHz)
