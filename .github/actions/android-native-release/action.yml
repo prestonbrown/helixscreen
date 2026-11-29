@@ -50,8 +50,8 @@ runs:
     # over 1 GB more, so a 1.5 GB ceiling has ccache cleaning up mid-compile.
     # A cleanup evicts the oldest entries first, which are the restored ones
     # this compile has not reached yet. 3G holds a restored generation plus a
-    # compile's misses, and the trim step still cuts what is saved to the
-    # entries the compile used.
+    # compile's misses; the Trim ccache step at the end of this action cuts
+    # what is saved back to the entries the compile used.
     - name: Set up ccache
       uses: hendrikmuhs/ccache-action@v1.2.22
       with:

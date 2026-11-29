@@ -632,7 +632,7 @@ jobs:
         path: |
           ~/.gradle/caches
           ~/.gradle/wrapper
-        key: gradle-${{ hashFiles('android/**/*.gradle', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+        key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
 
     - name: Upload APK
       uses: actions/upload-artifact@v7
