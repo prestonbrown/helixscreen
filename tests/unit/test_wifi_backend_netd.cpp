@@ -1691,17 +1691,28 @@ TEST_CASE("netd status maps the daemon's join phases", "[netd][wifi][wifi_dhcp_p
 }
 
 // Entering DHCP, the address arriving and a join that dies in DHCP each move
-// what get_status() reports. CONNECTED waits for the daemon's own connected
-// state.
+// what get_status() reports, and the screens hear each one. CONNECTED waits
+// for the daemon's own connected state.
 TEST_CASE_METHOD(NetdBackendFixture, "netd DHCP wait reports the pending state",
                  "[netd][wifi][wifi_dhcp_pending]") {
     register_standard_events();
+    backend_->register_event_callback(
+        "ADDRESS_CHANGED", [this](const std::string&) { count_event("ADDRESS_CHANGED"); });
     REQUIRE(start_and_settle());
 
     server_->push_line("MODE=WIFI");
+    WiFiError join{WiFiResult::UNKNOWN_ERROR};
+    std::thread caller([&] { join = backend_->connect_network("Home", "pw"); });
+    helix::test::JoinOnExit caller_join(caller);
+    REQUIRE(wait_until(
+        [&] { return line_recorded("CONNECT_WIFI ssid=" + b64("Home") + " psk=" + b64("pw")); }));
+    caller.join();
+    REQUIRE(join.success());
+
     server_->push_line("STATE=CONNECTING");
     server_->push_line("PROGRESS=ASSOCIATED");
     REQUIRE(wait_until([&] { return backend_->get_status().connected; }));
+    REQUIRE(wait_for_event("ADDRESS_CHANGED", 1));
     REQUIRE(drain_wire());
     const auto pending = backend_->get_status();
     CHECK(pending.connected);
@@ -1715,10 +1726,15 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd DHCP wait reports the pending state",
         REQUIRE(wait_until([&] { return backend_->get_status().ip_address == "10.0.0.4"; }));
     }
 
-    SECTION("a join that dies in DHCP reads as not connected") {
+    SECTION("a join that dies in DHCP ends as one disconnect") {
         server_->push_line("STATE=DISCONNECTED");
         REQUIRE(wait_until([&] { return !backend_->get_status().connected; }));
+        server_->push_line("ERR TIMEOUT");
+        REQUIRE(wait_for_event("DISCONNECTED", 1));
+        REQUIRE(drain_wire());
+        CHECK(event_count("DISCONNECTED") == 1);
         CHECK(event_count("CONNECTED") == 0);
+        CHECK(event_count("AUTH_FAILED") == 0);
     }
 }
 
@@ -1745,6 +1761,8 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd new state never inherits the last pha
 TEST_CASE_METHOD(NetdBackendFixture, "netd connected link renewing DHCP stays joined",
                  "[netd][wifi][wifi_dhcp_pending]") {
     register_standard_events();
+    backend_->register_event_callback(
+        "ADDRESS_CHANGED", [this](const std::string&) { count_event("ADDRESS_CHANGED"); });
     REQUIRE(start_and_settle());
 
     server_->push_line("MODE=WIFI");
@@ -1753,15 +1771,20 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd connected link renewing DHCP stays jo
     REQUIRE(wait_for_event("CONNECTED", 1));
     REQUIRE(wait_until([&] { return backend_->get_status().ip_address == "10.0.0.4"; }));
     REQUIRE(drain_wire());
+    const int before = event_count("ADDRESS_CHANGED");
 
     server_->push_line("STATE=CONNECTING");
     server_->push_line("PROGRESS=DHCP_WAIT");
     REQUIRE(wait_until([&] { return backend_->get_status().ip_address.empty(); }));
+    REQUIRE(wait_for_event("ADDRESS_CHANGED", before + 1));
     REQUIRE(drain_wire());
     CHECK(backend_->get_status().connected);
     CHECK(event_count("DISCONNECTED") == 0);
 
+    // The address coming back wakes the screens, so none keeps showing a blank IP.
+    const int during = event_count("ADDRESS_CHANGED");
     server_->push_line("STATE=ONLINE");
+    REQUIRE(wait_for_event("ADDRESS_CHANGED", during + 1));
     REQUIRE(wait_until([&] { return !backend_->get_status().ip_address.empty(); }));
     REQUIRE(drain_wire());
     CHECK(backend_->get_status().ip_address == "10.0.0.4");

@@ -134,6 +134,12 @@ void WiFiManager::register_backend_callbacks(bool silent) {
         "DISCONNECTED", [this](const std::string& data) { handle_disconnected(data); });
     backend_->register_event_callback(
         "AUTH_FAILED", [this](const std::string& data) { handle_auth_failed(data); });
+    // A link that stays joined while its address comes or goes (DHCP running,
+    // renewing or finishing) has no connect or disconnect edge to wake the screens.
+    backend_->register_event_callback("ADDRESS_CHANGED", [this](const std::string&) {
+        spdlog::debug("[WiFiManager] Address changed event received");
+        notify_state_observers();
+    });
     backend_->register_event_callback(
         "INIT_FAILED", [this, silent](const std::string& msg) { handle_init_failed(silent, msg); });
     backend_->register_event_callback("REGDOM_CHANGE", [this](const std::string& data) {
