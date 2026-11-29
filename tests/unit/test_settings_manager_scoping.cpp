@@ -43,8 +43,8 @@
 
 #include "../helix_test_fixture.h"
 #include "../test_helpers/config_test_access.h"
+#include "ams_backend_afc.h"
 #include "ams_backend_cfs.h"
-#include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "config.h"
 #include "display_numbering.h"
@@ -589,9 +589,7 @@ TEST_CASE_METHOD(SettingsScopeFixture,
     SECTION("a filament system connecting picks the default, a generic one keeps 1") {
         auto& ams = AmsState::instance();
         ams.init_subjects(false);
-        auto afc = std::make_unique<AmsBackendMock>(4);
-        afc->set_afc_mode(true);
-        ams.set_backend(std::move(afc));
+        ams.set_backend(std::make_unique<helix::AmsBackendAfc>(nullptr, nullptr));
         ams.sync_from_backend();
         CHECK(helix::ui::lane_numbering_from_zero());
         CHECK(shown());

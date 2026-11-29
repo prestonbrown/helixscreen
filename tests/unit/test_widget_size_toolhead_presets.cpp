@@ -9,6 +9,7 @@
  * Run with: ./build/bin/helix-tests "[widget_size][toolhead][presets]"
  */
 
+#include "../test_helpers/afc_wire.h"
 #include "../test_helpers/toolhead_widget_fixtures.h"
 #include "src/ui/panel_widgets/toolhead_widget.h"
 #include "toolhead_preset_config_modal.h"
@@ -402,14 +403,16 @@ TEST_CASE_METHOD(
     ToolChangerRig rig(4);
     rig.backend = nullptr;
     AmsState::instance().clear_backends();
-    auto persona = std::make_unique<AmsBackendMock>(4);
-    if (toolchanger)
+    std::optional<helix::test::RegisteredAfc<>> box_turtle;
+    if (toolchanger) {
+        auto persona = std::make_unique<AmsBackendMock>(4);
         persona->set_afc_direct_mode(true);
-    else
-        persona->set_afc_mode(true);
-    persona->set_operation_delay(0);
-    REQUIRE(persona->start());
-    AmsState::instance().set_backend(std::move(persona));
+        persona->set_operation_delay(0);
+        REQUIRE(persona->start());
+        AmsState::instance().set_backend(std::move(persona));
+    } else {
+        box_turtle.emplace();
+    }
     drain();
 
     PanelWidgetHarness<ToolheadWidget> h(test_screen(), state());

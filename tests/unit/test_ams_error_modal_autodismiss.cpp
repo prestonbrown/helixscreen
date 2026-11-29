@@ -76,10 +76,9 @@ class AmsErrorModalFixture : public XMLTestFixture {
         process_lvgl(ms);
     }
 
-    /// Install an AFC-flavoured mock backend and bring AmsState up.
+    /// Install the mock backend and bring AmsState up.
     FaultCountingBackend* install_backend() {
         auto mock = std::make_unique<FaultCountingBackend>(4);
-        mock->set_afc_mode(true);
         REQUIRE(mock->start().success());
         auto* raw = mock.get();
         AmsState::instance().set_backend(std::move(mock));

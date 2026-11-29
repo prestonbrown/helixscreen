@@ -70,10 +70,11 @@ class AmsKeepAliveFixture : public LVGLUITestFixture {
 
     AmsBackendMock* use_backend(int slots, bool multi_unit = false) {
         auto mock = std::make_unique<AmsBackendMock>(slots);
-        mock->set_afc_mode(true);
         mock->set_operation_delay(0);
         if (multi_unit) {
             mock->set_multi_unit_mode(true);
+        } else {
+            mock->set_unit_model("Other", PathTopology::HUB);
         }
         REQUIRE(mock->start().success());
         auto* raw = mock.get();

@@ -573,7 +573,6 @@ TEST_CASE_METHOD(HelixTestFixture, "every mock-backend fixture material resolves
     using ModeSetter = std::function<void(helix::AmsBackendMock&)>;
     const std::vector<std::pair<const char*, ModeSetter>> kModes = {
         {"default", [](helix::AmsBackendMock&) {}},
-        {"afc", [](helix::AmsBackendMock& b) { b.set_afc_mode(true); }},
         {"multi_unit", [](helix::AmsBackendMock& b) { b.set_multi_unit_mode(true); }},
         {"mixed_topology", [](helix::AmsBackendMock& b) { b.set_mixed_topology_mode(true); }},
         {"vivid_mixed", [](helix::AmsBackendMock& b) { b.set_vivid_mixed_mode(true); }},
