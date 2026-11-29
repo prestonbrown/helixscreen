@@ -127,7 +127,7 @@ When the Save button never restarts Klipper: on a firmware-managed printer, noth
 
 If your printer's Klipper does not offer the command Klipper uses to fold the offset into the config (`Z_OFFSET_APPLY_PROBE` for a probe, `Z_OFFSET_APPLY_ENDSTOP` for an endstop), HelixScreen refuses to save and says "This printer has no Z_OFFSET_APPLY_PROBE command, so the Z-offset cannot be saved." It does this rather than report a save that kept nothing. HelixScreen checks the printer's command list first, so this appears before anything is changed. You can still calibrate, and you can set the number by hand in your config.
 
-Calibration ends on its own result page, where **Save to Config** saves it, so you do not need the Save button afterward.
+On printers that have one, calibration ends on its own result page, where **Save to Config** saves it, so you do not need the Save button afterward.
 
 ---
 

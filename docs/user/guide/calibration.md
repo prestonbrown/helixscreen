@@ -660,7 +660,7 @@ Saving for a material turns the feature on. To turn it off, switch off **Pressur
 
 ### Nonlinear pressure advance (Kalico)
 
-Kalico's `bleeding-edge-v2` branch can run a nonlinear pressure advance model instead of a single K: the advance rises steeply at slow speeds and settles into a linear slope at fast ones. When your printer runs that firmware, the tuner's setup shows **Linear K** and **Nonlinear**. Other firmware, including Kalico's main branch and mainline Klipper, shows neither. On a printer already running the nonlinear model, the classic tower is refused: it would overwrite part of the model, so the setup points you to the Nonlinear tuner.
+Kalico builds with the nonlinear model can run a nonlinear pressure advance model instead of a single K: the advance rises steeply at slow speeds and settles into a linear slope at fast ones. When your printer runs that firmware, the tuner's setup shows **Linear K** and **Nonlinear**. Other firmware, including Kalico's main branch and mainline Klipper, shows neither. On a printer already running the nonlinear model, the classic tower is refused: it would overwrite part of the model, so the setup points you to the Nonlinear tuner.
 
 Choose **Nonlinear** and tap **Start Tuning**. HelixScreen follows Kalico's own procedure, using the firmware's test tower, which prints slow and fast segments on every layer. The setup shows a card for each tower, with a small picture, what you will judge on it and how long it prints. The towers print at your printer's `max_accel`, so the setup reminds you to set it to the highest acceleration you print with. If the printer's config has no `[pa_test]` section, the firmware has no test tower yet: **Add Tower to Config** adds one and restarts Klipper first (you confirm **Add the test tower to the config?**).
 
@@ -713,7 +713,7 @@ Calibrate temperature controllers for stable heating. HelixScreen supports two c
 - **Stop** ends the run early. It is an emergency stop followed by a firmware restart, because the heater test cannot be paused partway through, so use it only when something is wrong
 - A **20-minute timeout** acts as a safety net for stuck calibrations (slow-cooling beds can legitimately take longer than 15 minutes, so the limit sits above that)
 
-**When complete:** the [result page](#the-result-page) shows each value with its old value beside the new one (Response Kp, Correction Ki, Damping Kd). Nothing is saved until you choose **Save to Config**.
+**When complete:** the [result page](#the-result-page) shows each value with its old value beside the new one (**Response (Kp)**, **Correction (Ki)**, **Damping (Kd)**). Nothing is saved until you choose **Save to Config**.
 
 If the run also switched the heater from PID to MPC or back, there is no choice to make: the printer's config already names the new control, which has no tuning until the result is saved, so HelixScreen saves it at once and restarts Klipper.
 
@@ -753,7 +753,7 @@ Under the table, two lines say what each choice does:
 
 If other calibration results were already waiting to be saved when this run finished, the page lists them (**Also waiting to be saved: ...**) because **Save to Config** and **Discard** apply to everything waiting, not only this run. When nothing is waiting, the page says so and **Save to Config** is hidden.
 
-Saving and discarding are refused while a print is running, since both can restart Klipper. If Klipper restarts while the page is open, the staged result is gone: the screen says so and you run the calibration again.
+**Save to Config** and **Discard** are refused while the printer is printing, since both can restart Klipper. **Keep for Now** still works. If Klipper restarts while the page is open, the staged result is gone: the screen says so and you run the calibration again.
 
 A heater that was switched between PID and MPC as part of the run skips the choice: the printer's config already names the new control, which has no tuning until it is saved, so HelixScreen saves at once.
 
