@@ -573,12 +573,14 @@ class AmsSubscriptionBackend : public AmsBackend {
     bool mirror_firmware_identity_locked(int slot_index, uint32_t color,
                                          const std::string& material);
 
-    /// An edit's pending colour and material, restated as the firmware will
-    /// store them (@p material normalized, @p color snapped), so the edit
-    /// stands until those echo rather than for the whole pending timeout. Only
-    /// a field the pending edit holds, and holds differently, is restated.
+    /// An edit's pending colour, material and remaining weight, restated as
+    /// the firmware will store them (@p material normalized, @p color snapped,
+    /// @p remaining_weight_g rounded), so the edit stands until those echo
+    /// rather than for the whole pending timeout. Only a field the pending edit
+    /// holds, and holds differently, is restated.
     void restate_pending_as_stored(int slot_index, std::optional<uint32_t> color,
-                                   const std::string& material);
+                                   const std::string& material,
+                                   std::optional<float> remaining_weight_g = std::nullopt);
     /// The two answers to a firmware write of a person's edit, for
     /// execute_gcode(): once Klipper has run it, @p recorded is saved as
     /// @p slot_index's lane record; if Klipper rejects it, nothing is saved,

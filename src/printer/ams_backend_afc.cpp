@@ -6210,10 +6210,16 @@ AmsError AmsBackendAfc::cancel() {
 
 namespace {
 
+/// The weight SET_WEIGHT stores for @p grams: whole grams, a half to even.
+float set_weight_grams(float grams) {
+    return std::nearbyint(grams);
+}
+
 /// SET_WEIGHT for a lane, in whole grams. The edit path and a weight persist
 /// both send it, so they share one spelling.
 std::string set_weight_command(const std::string& lane_name, float remaining_weight_g) {
-    return fmt::format("SET_WEIGHT LANE={} WEIGHT={:.0f}", lane_name, remaining_weight_g);
+    return fmt::format("SET_WEIGHT LANE={} WEIGHT={:.0f}", lane_name,
+                       set_weight_grams(remaining_weight_g));
 }
 
 } // namespace
@@ -6340,6 +6346,9 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
             // Weight (if valid)
             if (info.remaining_weight_g > 0) {
                 execute_gcode(set_weight_command(lane_name, info.remaining_weight_g));
+                // A weight AFC metered down holds a fraction the write drops.
+                restate_pending_as_stored(slot_index, std::nullopt, std::string(),
+                                          set_weight_grams(info.remaining_weight_g));
             }
 
             // The unlink above runs AFC's clear_values(), which also wipes the

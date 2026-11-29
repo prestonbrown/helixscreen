@@ -8263,6 +8263,40 @@ TEST_CASE("AFC edit on a fresh unlinked lane settles once AFC echoes what it hol
     CHECK(record["total_weight_g"].get<double>() == Catch::Approx(1000.0));
 }
 
+// AFC meters a lane's weight down in fractions of a gram while it prints, and a
+// step in the editor keeps the fraction. SET_WEIGHT stores whole grams, so the
+// edit settles on the weight AFC holds rather than on the fraction.
+TEST_CASE("AFC edit stepped from a metered weight settles on the whole grams AFC stores",
+          "[ams][afc][override][afc-edit-echo]") {
+    const auto settle = [] {
+        for (int i = 0; i < 4; ++i) {
+            helix::ui::UpdateQueue::instance().drain();
+        }
+    };
+    MockPrinter printer;
+    helix::test::RegisteredBackend<AmsBackendAfcTestHelper> afc_reg(&printer.api, nullptr);
+    auto& afc = *afc_reg;
+    afc.initialize_test_lanes_with_slots(2);
+    AfcTestAccess::open_lane_records(afc);
+    settle();
+    afc.feed_afc_stepper(
+        "lane1",
+        {{"status", "Loaded"}, {"material", "PLA"}, {"color", "#0097D2"}, {"weight", 919.7}});
+
+    const SlotInfo original = afc.get_slot_info(0);
+    SlotInfo edit = original;
+    edit.remaining_weight_g = original.remaining_weight_g + 10.0f;
+    REQUIRE(afc.commit_user_edit(0, original, edit).success());
+    settle();
+    REQUIRE(helix::ams::lane_sources(afc_reg.lane(0)).pending.has_value());
+
+    afc.feed_afc_stepper("lane1", {{"weight", 930.0}});
+    settle();
+
+    CHECK_FALSE(helix::ams::lane_sources(afc_reg.lane(0)).pending.has_value());
+    CHECK(afc.get_slot_info(0).remaining_weight_g == Catch::Approx(930.0f));
+}
+
 TEST_CASE("AFC override survives an eject that clears firmware fields", "[ams][afc][override]") {
     helix::test::RegisteredBackend<AmsBackendAfcTestHelper> helper_reg;
     AmsBackendAfcTestHelper& helper = *helper_reg;
