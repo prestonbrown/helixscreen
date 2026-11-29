@@ -32,7 +32,7 @@ src/calibration/motor_ripple_runner.cpp  # not in the v1 Core+AMS cut
 src/core/environment_config.cpp  # not in the v1 Core+AMS cut
 src/platform/input/keyboard_shortcuts.cpp  # not in the v1 Core+AMS cut
 src/mock/ripple_batch_source_mock.cpp  # not in the v1 Core+AMS cut
-src/remote/  # all 8 src/ files beneath
+src/remote/  # all 7 src/ files beneath
 src/update/timelapse_local_installer.cpp  # not in the v1 Core+AMS cut
 src/tools/  # all 1 src/ files beneath
 src/ui/calibration/ui_panel_motor_ripple.cpp  # not in the v1 Core+AMS cut
@@ -240,6 +240,7 @@ src/rendering/gcode_streaming_controller.cpp  # not in the v1 Core+AMS cut
 src/rendering/geometry_budget_manager.cpp  # not in the v1 Core+AMS cut
 src/rendering/gl_entry_points.cpp  # not in the v1 Core+AMS cut
 src/rendering/gles2_loader.cpp  # not in the v1 Core+AMS cut
+src/rendering/jpeg_encode.cpp  # no screen server on the K-Touch: nothing to encode
 src/spoolman/spoolman_slot_saver.cpp  # scope decision 2026-08-12: unreachable while ESP discovery omits server.info#2; re-adding requires restoring these TUs + verifying flash budget; until then the UI entry points fail with an error toast
 src/sound/alsa_sound_backend.cpp  # not in the v1 Core+AMS cut
 src/update/android_update_source.cpp  # Android only
@@ -429,7 +430,6 @@ src/ui/plugin/plugin_dialog.cpp  # not in the v1 Core+AMS cut
 src/ui/plugin/plugin_presenter.cpp  # not in the v1 Core+AMS cut
 src/ui/plugin/plugin_surfaces.cpp  # not in the v1 Core+AMS cut
 src/ui/plugin/plugin_consts.cpp  # not in the v1 Core+AMS cut
-src/remote/jpeg_encode.cpp  # no screen server on the K-Touch: nothing to encode
 src/network/http_listen_socket.cpp  # only the screen server and the mock file server listen
 src/core/random_bytes.cpp  # its callers (telemetry, screen server pairing) are not in the firmware
 src/platform/android_lan_route.cpp  # Android only
