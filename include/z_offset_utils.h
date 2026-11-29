@@ -108,6 +108,18 @@ constexpr int step_microns(int idx) {
 /// index. Out-of-range or unset returns kZStepDefaultIndex.
 int persisted_step_index();
 
+/// `z_offset_step_index`: the persisted step index as a subject, so every surface
+/// showing the step (the home tile, Print Tune) follows a change made on another.
+/// set_persisted_step_index() publishes to it. Call before any panel XML is created.
+void init_step_index_subject(bool register_xml = true);
+/// Drop the subject. Idempotent.
+void deinit_step_index_subject();
+/// The published subject, or nullptr before init_step_index_subject().
+lv_subject_t* get_step_index_subject();
+/// The lifetime token an observer of get_step_index_subject() must carry. Empty
+/// (expired) before init_step_index_subject().
+[[nodiscard]] SubjectLifetime get_step_index_lifetime();
+
 /// Persist the chosen step index (per-printer). Out-of-range values are
 /// rejected outright — the previously persisted value is left untouched and
 /// a warning is logged — rather than clamped and written. The read path

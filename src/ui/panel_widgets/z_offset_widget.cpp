@@ -281,6 +281,12 @@ void ZOffsetWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
         spdlog::warn("[ZOffsetWidget] z_offset_save_available is not published; the value "
                      "will not follow unsaved offsets");
     }
+    // The step can change on another surface (Print Tune): the chip and the tape's
+    // zoom follow it.
+    if (lv_subject_t* step = zoffset::get_step_index_subject()) {
+        step_index_observer_ =
+            ui::observe<int>(step, this, on_change, zoffset::get_step_index_lifetime());
+    }
     auto& tools = ToolState::instance();
     const auto tools_lifetime = tools.get_subjects_lifetime();
     tools_version_observer_ =
@@ -308,6 +314,7 @@ void ZOffsetWidget::detach() {
     pending_observer_.reset();
     print_active_observer_.reset();
     save_available_observer_.reset();
+    step_index_observer_.reset();
     tools_version_observer_.reset();
     active_tool_observer_.reset();
     per_tool_observer_.reset();

@@ -308,6 +308,54 @@ void save_accepted_calibration(IMoonrakerAPI* api, helix::ui::SaveConfigWatch& s
                       std::move(on_error));
 }
 
+namespace {
+
+struct StepIndexPublisher {
+    SubjectManager subjects;
+    helix::Subject z_offset_step_index_{};
+
+    void init(bool register_xml) {
+        INIT_SUBJECT_INT(z_offset_step_index, persisted_step_index(), subjects, register_xml);
+    }
+};
+
+std::optional<StepIndexPublisher>& step_index_storage() {
+    static std::optional<StepIndexPublisher> storage;
+    return storage;
+}
+
+} // namespace
+
+void init_step_index_subject(bool register_xml) {
+    auto& storage = step_index_storage();
+    if (storage) {
+        return;
+    }
+    storage.emplace();
+    storage->init(register_xml);
+    StaticSubjectRegistry::instance().register_deinit("zoffset::step_index",
+                                                      deinit_step_index_subject);
+}
+
+void deinit_step_index_subject() {
+    auto& storage = step_index_storage();
+    if (!storage) {
+        return;
+    }
+    storage->subjects.deinit_all();
+    storage.reset();
+}
+
+lv_subject_t* get_step_index_subject() {
+    auto& storage = step_index_storage();
+    return storage ? &storage->z_offset_step_index_ : nullptr;
+}
+
+SubjectLifetime get_step_index_lifetime() {
+    auto& storage = step_index_storage();
+    return storage ? storage->subjects.get_subjects_lifetime() : SubjectLifetime{};
+}
+
 int persisted_step_index() {
     Config* config = Config::get_instance();
     int idx = config->get<int>(config->df() + "z_offset/step_index", kZStepDefaultIndex);
@@ -331,6 +379,9 @@ void set_persisted_step_index(int idx) {
     Config* config = Config::get_instance();
     config->set<int>(config->df() + "z_offset/step_index", idx);
     config->save();
+    if (lv_subject_t* subject = get_step_index_subject()) {
+        lv_subject_set_int(subject, idx);
+    }
 }
 
 AdjustResult adjust(IMoonrakerAPI* api, PrinterState* ps, double session_base_mm,

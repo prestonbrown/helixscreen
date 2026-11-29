@@ -180,6 +180,7 @@ void SubjectInitializer::init_core_and_state() {
     // after all three, and before any panel XML binds the name.
     helix::material_zoffset::MaterialZOffsetState::instance().init_subjects();
     helix::zoffset::init_save_available_subject();
+    helix::zoffset::init_step_index_subject();
 
     // The active bed mesh's stats, read by BedMeshPanel's XML and the home tile. They
     // exist from here, so neither depends on the panel having been opened.

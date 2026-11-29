@@ -65,6 +65,8 @@ struct ZOffsetFixture : public LVGLUITestFixture {
         ToolState::instance().init_tools(hw);
         zoffset::deinit_save_available_subject();
         zoffset::init_save_available_subject(true);
+        zoffset::deinit_step_index_subject();
+        zoffset::init_step_index_subject(true);
 
         PanelWidgetManager::instance().init_widget_subjects();
         zoffset::set_persisted_step_index(zoffset::kZStepDefaultIndex);
@@ -513,6 +515,22 @@ TEST_CASE_METHOD(ZOffsetFixture, "z_offset: the tape's range note shows at Full,
     tape = part(h, "z_offset_indicator");
     REQUIRE(shown(tape));
     CHECK(ui::z_offset_indicator_range_shown(tape));
+}
+
+TEST_CASE_METHOD(ZOffsetFixture, "z_offset: a step picked elsewhere reaches the chip and the tape",
+                 "[widget_size][z_offset][tape]") {
+    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), state());
+    h.resize(1, 1, kFull.w, kFull.h);
+    lv_obj_t* tape = part(h, "z_offset_indicator");
+    REQUIRE(tape != nullptr);
+    drain(); // the resize's own republish lands first, so it cannot stand in for the observer
+    REQUIRE(subject_text("z_offset_step_text") == "0.01");
+
+    // Print Tune persists its pick; the tile has no button press of its own to publish on.
+    zoffset::set_persisted_step_index(0);
+    drain();
+    CHECK(subject_text("z_offset_step_text") == "0.05");
+    CHECK(ui::z_offset_indicator_tape_span(tape) == 400);
 }
 
 TEST_CASE_METHOD(ZOffsetFixture, "z_offset: the step chip cycles the shared step table and wraps",

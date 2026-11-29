@@ -13,6 +13,8 @@
 
 #include "src/ui/calibration/z_offset_tape.h"
 
+#include <algorithm>
+
 #include "../catch_amalgamated.hpp"
 
 using namespace helix::ztape;
@@ -166,14 +168,21 @@ TEST_CASE("z offset tape: a crowded nozzle shrinks to clear the range note", "[z
     CHECK(nozzle_pct_below(30, 10, 19) == 6);
 }
 
-TEST_CASE("z offset tape: a bare ruler fills its box and keeps the tip's place",
-          "[zoffset][tape]") {
-    // The micro column's ticks run 18..126 with the tip at 70: 48 of 108 down.
-    const RulerRows r = rows_filling(107, 9, 18, 70, 126);
+TEST_CASE("z offset tape: a bare ruler fills its box with the tip centered", "[zoffset][tape]") {
+    const RulerRows r = rows_filling(107, 9);
     CHECK(r.top == 9);
     CHECK(r.bottom == 98);
-    CHECK(r.tip == 9 + 89 * 52 / 108);
+    CHECK(r.tip == (9 + 98) / 2);
+    // Centered, the ruler shows as far above the value as below it: at the 0.01 mm
+    // zoom both +0.10 and -0.10 land on it.
+    const std::vector<Tick> marks = ticks(0, zoom_for_step(10), r.tip, r.top, r.bottom);
+    const auto [low, high] =
+        std::minmax_element(marks.begin(), marks.end(),
+                            [](const Tick& a, const Tick& b) { return a.microns < b.microns; });
+    REQUIRE(low != marks.end());
+    CHECK(high->microns == 100);
+    CHECK(low->microns == -100);
     // A box shorter than both margins collapses to one row rather than inverting.
-    const RulerRows tiny = rows_filling(10, 9, 18, 70, 126);
+    const RulerRows tiny = rows_filling(10, 9);
     CHECK(tiny.bottom >= tiny.top);
 }

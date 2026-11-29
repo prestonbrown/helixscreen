@@ -276,11 +276,11 @@ void tape_draw(lv_layer_t* layer, const ZOffsetIndicatorData& d, const lv_area_t
     const lv_font_t* tick_font = tape_font("cal_font_badge");
     const lv_font_t* note_font = tick_font;
     // With neither bed nor range note, the ruler takes the whole box, inset by
-    // half a label at each end and a gap on the left from whatever sits beside it.
+    // half a label at each end and a gap on the left from whatever sits beside it,
+    // with the tip centered.
     const bool fill = !d.tape_bed && !d.tape_range;
     const int32_t inset = fill ? theme_manager_get_spacing("space_sm") : 0;
-    const RulerRows fill_rows = rows_filling(h, lv_font_get_line_height(tick_font) / 2 + 1,
-                                             L.tick_top, L.tip_y, L.tick_bottom);
+    const RulerRows fill_rows = rows_filling(h, lv_font_get_line_height(tick_font) / 2 + 1);
     const int tip = fill ? fill_rows.tip : ry(L.tip_y);
     const int tick_top = fill ? fill_rows.top : ry(L.tick_top);
     const int tick_bottom = fill ? fill_rows.bottom : ry(L.tick_bottom);

@@ -73,10 +73,9 @@ struct RulerRows {
 };
 
 /// Rows for a ruler with neither bed nor note under or over it: it takes the box
-/// of height @p box_h less @p margin at each end, and the tip keeps the place a
-/// reference layout gives it between its ticks (@p ref_top, @p ref_tip, @p ref_bottom).
-[[nodiscard]] RulerRows rows_filling(int box_h, int margin, int ref_top, int ref_tip,
-                                     int ref_bottom);
+/// of height @p box_h less @p margin at each end, with the tip centered, so the
+/// ruler reads as far above the value as below it.
+[[nodiscard]] RulerRows rows_filling(int box_h, int margin);
 
 /// Where the bed is drawn.
 enum class BedView {
