@@ -13,8 +13,10 @@ tests/fixtures/gcode_edits/** -text
 # fails packs that no longer match the YAML until `make translations` regenerates
 # them; qc_cjk_fonts does the same for the bake; qc_icon_font
 # (scripts/validate_icon_fonts.sh) fails an icon bake that lacks a codepoint the
-# icon table names until `make regen-fonts` rebakes it. pre-merge-commit,
+# icon table names until `make regen-fonts` rebakes it. The ESP32 compressed twins
+# of the icon bake (.c only; the .bin copies are not read by that gate) follow it. pre-merge-commit,
 # pre-commit, pre-push and make land-gate run the packs and icon checks.
 ui_xml/translations/*.xml merge=helix-generated
 assets/fonts/cjk/** merge=helix-generated
 assets/fonts/mdi_icons_*.c merge=helix-generated
+firmware/helixscreen-esp32/components/helixcore/fonts/mdi_icons_*.c merge=helix-generated

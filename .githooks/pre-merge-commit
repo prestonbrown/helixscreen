@@ -32,6 +32,7 @@ fi
 # uncommitted icon edit cannot block an unrelated merge.
 if [ -f scripts/validate_icon_fonts.sh ] &&
     [ -n "$(git diff --cached --name-only HEAD -- 'assets/fonts/mdi_icons_*.c' \
+        'firmware/helixscreen-esp32/components/helixcore/fonts/mdi_icons_*.c' \
         include/ui_icon_codepoints.h include/ui_fonts.h 2>/dev/null)" ]; then
     _icon_tmp="$(mktemp -d "${TMPDIR:-/tmp}/icon-fonts-fresh-XXXXXX")"
     git ls-files -z -- scripts/validate_icon_fonts.sh scripts/mdi_icon_codepoints.py \
