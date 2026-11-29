@@ -133,6 +133,7 @@ Some widgets have settings you change from Edit Mode. The menu of one of these w
 | **Toolhead** | Opens the Presets picker for the three preset buttons (see [Toolhead widget](home-widgets-controls.md#toolhead-widget)) |
 | **Camera** | Opens the camera window: which webcam to show, rotation and flip (see [Camera widget](home-widgets-print.md#camera-widget)) |
 | **Clog Detection** | Opens the Clog Detection settings: detection source, mode and thresholds |
+| **Digital Clock** | Opens the **Clock Face** list: the text clock, analog dials, flip cards or nixie tubes, each with a preview (see [Clock faces](home-widgets.md#clock-faces)) |
 
 The Z-Offset widget has no Configure row: its offset, baby steps and **Save** are on the widget itself (see [Z-Offset widget](home-widgets-print.md#z-offset-widget)).
 

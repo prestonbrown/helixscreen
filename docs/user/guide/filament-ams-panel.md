@@ -376,6 +376,19 @@ Every piece of information on a lane - color, material, brand, spool name, remai
 
 **Swapping a spool is noticed, even with the screen off.** Each lane remembers a fingerprint of the spool it held, so a spool swapped while HelixScreen was not running clears the old spool's edits instead of painting them onto the new one. This works on the QIDI Box, on the Creality CFS (including community Kalico-based CFS setups; see [RFID Detection](filament-cfs.md#rfid-detection) for the swaps it can't see), and - by RFID tag - on the Snapmaker U1.
 
+### AD5X with Kiln OS 1.12 or later
+
+> Added in 1.2.
+
+On an Adventurer 5X running Kiln OS 1.12 or later, Kiln writes the lane records itself, and HelixScreen sends your edits to it instead of writing the records. A few things follow:
+
+- **Edits go to Kiln in one command.** Saving a lane sends its type and color together with the spool, brand, product name and, when you changed them, the bed and nozzle temperatures. Anything Kiln does not hold (a color name, a catalog pick, weights, notes) stays in a private record HelixScreen keeps for itself.
+- **A lane edit waits for Kiln to answer first.** Shortly after HelixScreen connects it asks Kiln how it handles lane records. Until the answer arrives, saving a lane is refused with **Still reading the printer's lane records. Try again in a moment.** If Klipper is restarting, HelixScreen asks again once it is ready.
+- **Some characters are left out when sending.** Kiln refuses an apostrophe (`'`) or a percent sign (`%`) in a brand or name, and Klipper cannot carry quotes, backslashes, `#`, `;` or `*`, so these are dropped from what is sent to the printer (a brand typed as "Bob's" goes to the printer as "Bobs"). HelixScreen keeps showing your full text on the lane. A nozzle temperature outside 150 to 350 is not sent.
+- **Lanes past four keep their details.** With an IFS Jacker, lanes five and beyond (up to sixteen) appear in groups of four (**IFS 1**, **IFS 2**, and so on). Kiln's spool, brand and name for those lanes are shown and kept the same as for the first four.
+
+On Kiln before 1.12, and on the other AD5X firmwares, nothing changes: HelixScreen writes the lane records itself.
+
 ## Assigned Tool
 
 Separately from Filament Mapping, some filament systems keep their own table of which slot each tool prints from, and it stays in place from one print to the next. Where HelixScreen can write that table (such as AFC, Happy Hare and the QIDI Box), you set it in the spool editor:
