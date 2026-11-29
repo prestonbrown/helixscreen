@@ -63,10 +63,10 @@ std::string default_mac_reader() {
 // ============================================================================
 
 WifiBackendNetd::WifiBackendNetd(int reconnect_ms, int scan_watchdog_ms, MacReader mac_reader,
-                                 int liveness_probe_ms, int liveness_giveup_ms)
+                                 int liveness_probe_ms, int liveness_giveup_ms, int phase_grace_ms)
     : hv::EventLoopThread(nullptr), reconnect_ms_(reconnect_ms),
       scan_watchdog_ms_(scan_watchdog_ms), liveness_probe_ms_(liveness_probe_ms),
-      liveness_giveup_ms_(liveness_giveup_ms),
+      liveness_giveup_ms_(liveness_giveup_ms), phase_grace_ms_(phase_grace_ms),
       mac_reader_(mac_reader ? std::move(mac_reader) : MacReader(default_mac_reader)) {
     spdlog::debug("[WifiBackendNetd] Initialized (netd mode)");
 }
@@ -304,6 +304,10 @@ void WifiBackendNetd::cleanup_netd() {
     if (scan_watchdog_timer_ != kNoTimer) {
         loop()->killTimer(scan_watchdog_timer_);
         scan_watchdog_timer_ = kNoTimer;
+    }
+    if (phase_grace_timer_ != kNoTimer) {
+        loop()->killTimer(phase_grace_timer_);
+        phase_grace_timer_ = kNoTimer;
     }
     cancel_liveness_probe();
     // trigger_scan() returning success OBLIGATES an eventual SCAN_COMPLETE —
@@ -635,8 +639,36 @@ void WifiBackendNetd::handle_ack(const helix::netd::Ack& ack) {
     }
 }
 
-void WifiBackendNetd::handle_snapshot_diff(const helix::netd::NetdSnapshot& after) {
+void WifiBackendNetd::handle_snapshot_diff(const helix::netd::NetdSnapshot& after,
+                                           bool phase_grace_spent) {
     const ConnectionStatus link = status_from_snapshot(after);
+
+    // A joined link whose STATE alone reads CONNECTING is undecided: the
+    // daemon names the phase (DHCP_WAIT keeps the link joined) in a PROGRESS
+    // line that can land in the next read. Deciding now would report a
+    // disconnect the next line retracts. The verdict waits for that line or
+    // for the grace to run out; whichever diff comes first settles it.
+    const bool phase_pending = !phase_grace_spent && last_link_.connected && !link.connected &&
+                               after.mode == "WIFI" && after.state == "CONNECTING" &&
+                               after.progress.empty();
+    if (phase_pending) {
+        if (phase_grace_timer_ == kNoTimer) {
+            phase_grace_timer_ = loop()->setTimeout(phase_grace_ms_, [this](hv::TimerID) {
+                phase_grace_timer_ = kNoTimer;
+                helix::netd::NetdSnapshot current;
+                {
+                    std::lock_guard<std::mutex> lock(snapshot_mutex_);
+                    current = snapshot_;
+                }
+                handle_snapshot_diff(current, true);
+            });
+        }
+        return;
+    }
+    if (phase_grace_timer_ != kNoTimer) {
+        loop()->killTimer(phase_grace_timer_);
+        phase_grace_timer_ = kNoTimer;
+    }
     // CONNECTED is the daemon's own verdict (CONNECTED/ONLINE), so a join
     // whose DHCP times out still ends as a failed join. Never fire CONNECTED
     // for mode==ETHERNET.
