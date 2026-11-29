@@ -49,7 +49,7 @@
             scrollable="false" style_flex_cross_place="center">
       <ui_button name="secondary_btn"
                  width="content" height="#button_height" hidden_if_prop_eq="$secondary|" style_min_width="64"
-                 variant="ghost" text="$secondary" translation_tag="$secondary">
+                 variant="outline" text="$secondary" translation_tag="$secondary">
         <event_cb trigger="clicked" callback="on_hardware_row_secondary" user_data="$index"/>
       </ui_button>
       <ui_button name="primary_btn"
