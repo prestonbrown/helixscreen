@@ -550,8 +550,13 @@ jobs:
       run: |
         yes | sudo ${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager --install "ndk;29.0.14206865" || true
 
-    - name: Cache Gradle
-      uses: actions/cache@v5
+    # Gradle's cache is downloaded dependencies, about 0.4 GB, and a release
+    # line needs nearly the same ones as main, so only main saves; every other
+    # ref restores main's newest and fetches the difference. A combined
+    # actions/cache would save a copy per ref whenever the gradle files differ.
+    - name: Restore Gradle cache
+      id: gradle-cache
+      uses: actions/cache/restore@v5
       with:
         path: |
           ~/.gradle/caches
@@ -564,12 +569,12 @@ jobs:
       run: make apply-patches
 
     # The two ABIs compile one after the other, 17-20 minutes each with no
-    # cache. Saved from main and release/** (see the ccache note in
-    # compile-ubuntu) and trimmed to the entries this job used; every other ref
-    # restores main's newest generation. A release line needs its own: its tree
-    # and its ABI list differ from main's, and main's generation hits nothing
-    # there. The key is not release.yml's: that cache holds release objects,
-    # which share nothing with a debug build.
+    # cache. Restored from main's newest generation on every ref, saved from
+    # main only, and trimmed to the entries this job used. A release line's
+    # tree and ABI list differ from main's, so main's generation hits nothing
+    # there, but a generation is about 1.1 GB and the shared 10 GB budget has
+    # no room for a second one per line. The key is not release.yml's: that
+    # cache holds release objects, which share nothing with a debug build.
     # The ccache action runs `apt-get install` without an update, so the mirrors are
     # set and the index refreshed against them first: the runner image's cached index
     # names the sources apt-prepare just replaced, and the install fails with exit 100.
@@ -585,11 +590,23 @@ jobs:
         key: android-debug-ubuntu-22.04
         max-size: 3G
         evict-old-files: job
-        save: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/') }}
+        save: ${{ github.ref == 'refs/heads/main' }}
 
     - name: Build Android APK (debug)
       working-directory: android
       run: ./gradlew assembleDebug -PhelixAbis=arm64-v8a,armeabi-v7a -PuseCcache -PhelixNoDebugInfo
+
+    # Saved only after a passing build, so a Gradle killed mid-download never
+    # becomes the entry every ref restores. A primary-key hit means the entry
+    # already exists, and a second save of the same key fails.
+    - name: Save Gradle cache
+      if: success() && github.ref == 'refs/heads/main' && steps.gradle-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: |
+          ~/.gradle/caches
+          ~/.gradle/wrapper
+        key: gradle-${{ hashFiles('android/**/*.gradle', 'android/gradle/wrapper/gradle-wrapper.properties') }}
 
     - name: Upload APK
       uses: actions/upload-artifact@v7
