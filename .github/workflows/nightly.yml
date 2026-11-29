@@ -49,11 +49,10 @@ concurrency:
 #
 # Since nothing saves under `ccache-nightly-*` / `ccache-asan-` / `ccache-tsan-`
 # any more, those prefixes became dead lookups and are gone. Each step now reads
-# build.yml's family instead (`ccache-ubuntu-22.04-` / `ccache-macos-15-`), of
-# which cache-prune.yml keeps one permanent generation on main. The per-SHA
-# primary key is kept because it can genuinely hit: nightly runs on main, and
-# build.yml saved `ccache-ubuntu-22.04-<sha>` / `ccache-macos-15-<sha>` for that
-# same commit on push.
+# build.yml's family instead (`ccache-ubuntu-22.04-`), of which cache-prune.yml
+# keeps one permanent generation on main. The per-SHA primary key is kept
+# because it can genuinely hit: nightly runs on main, and build.yml saved
+# `ccache-ubuntu-22.04-<sha>` for that same commit on push.
 #
 # The toolchains match -- the workflow-level CC/CXX below is clang, and
 # build.yml's compile steps set the same -- so for the `build` job this is a
@@ -722,106 +721,9 @@ jobs:
     - name: Run Python tests
       run: pytest tests/python/ -v --tb=short
 
-  # ===========================================================================
-  # macOS cross-platform validation — BUILD ONLY.
-  #
-  # macOS is a dev convenience platform, not a release target. We compile here
-  # so a contributor breaking the macOS build is caught nightly, but we don't
-  # run the test binary: assertion failures (test_led_native_backend,
-  # test_telemetry_manager) and singleton-teardown SIGSEGVs
-  # (PrintStatusWidget formatter, consumption_sink_ams) reflect macOS-specific
-  # libc++/destructor-order behavior that isn't worth chasing for a non-ship
-  # platform. Linux ASAN/TSAN cover the memory-safety signal more rigorously.
-  # ===========================================================================
-  test-macos:
-    name: macOS Build
-    needs: gate
-    runs-on: macos-15
-    # Has to cover a fully cold build of BOTH the app and the test suite. The
-    # per-step budgets below sum to 105; the rest is brew, submodules and npm.
-    timeout-minutes: 140
-    # Matches build.yml's DBGLEVEL, which is part of every ccache key: at the
-    # default -g2 no object in the restored build.yml cache can hit.
-    env:
-      DBGLEVEL: "0"
-
-    steps:
-    - name: Checkout repository
-      uses: actions/checkout@v6
-      with:
-        submodules: false
-
-    - name: Initialize submodules
-      uses: ./.github/actions/init-submodules
-
-    - name: Install dependencies
-      run: |
-        brew install sdl2 libusb ccache coreutils make
-        # The Makefile needs GNU make >= 4.2; the runner's /usr/bin/make is Apple's 3.81.
-        # gnubin puts GNU make first as plain `make` for every later step and script.
-        echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
-
-    - name: Cache compiled dependencies
-      uses: actions/cache@v5
-      with:
-        path: |
-          build/lib/
-          lib/libhv/lib/
-          lib/libhv/include/hv/
-
-        key: deps-macos-15-${{ hashFiles('lib/libhv/**/*.c', 'lib/libhv/**/*.cpp', 'lib/libhv/**/*.h') }}
-        restore-keys: deps-macos-15-
-
-    # Restore-only by design -- nightly saves nothing back (see the "ccache
-    # policy" header at the top of this file). build.yml's macOS job compiles
-    # the app but not the test suite, so a hit warms `make -j` below and leaves
-    # `make test-build` cold either way.
-    - name: Restore ccache (read-only)
-      uses: actions/cache/restore@v5
-      with:
-        path: ~/Library/Caches/ccache
-        key: ccache-macos-15-${{ github.sha }}
-        restore-keys: |
-          ccache-macos-15-
-
-    - name: Configure ccache
-      run: |
-        # 2G, matching build.yml's macOS job. At 500M the restored
-        # `ccache-macos-15-` entry gets trimmed to a fraction of itself before
-        # the first file compiles. Nothing is saved back (see the ccache policy
-        # header), so protecting the restore is the only job this size has.
-        ccache --set-config=max_size=2G
-        ccache --set-config=compression=true
-        ccache -z
-
-    - name: Setup Python venv
-      run: make venv-setup
-
-    # Both budgets below must cover a COLD build, because this job still gets
-    # one regularly: 2026-08-27 logged "Cache not found" for every restore key
-    # it had. What it reads now is build.yml's `ccache-macos-15-` family, and
-    # cache-prune.yml keeps one generation of that per ref permanently -- so
-    # unlike the retired `ccache-nightly-macos-` fallback it does not age out,
-    # and the per-SHA primary can hit outright when build.yml already ran on
-    # this commit. But build.yml's macOS job builds only the app, so
-    # `make test-build` is cold even on a hit. Nightly saves nothing back (see
-    # the ccache policy header), so a timed-out run no longer poisons the next
-    # night -- it only wastes its own. `ccache -s` prints the hit rate so the
-    # next look at this has real numbers.
-    - name: Build HelixScreen
-      # 45 min covers a fully cold build, per build.yml's macOS job.
-      timeout-minutes: 45
-      run: |
-        make -j$(sysctl -n hw.ncpu)
-        ccache -s
-
-    - name: Build tests (compile only, do not run)
-      # The test suite is the larger half; a cold run reached test_tracker_player
-      # in 30 minutes, so 60 leaves real headroom rather than shaving the edge.
-      timeout-minutes: 60
-      run: |
-        make test-build
-        ccache -s
+  # No macOS job: macOS is a development platform, never a deployment target.
+  # build.yml's build-macos compiles the app on every push; the test suite's
+  # Mac build is fixed when it blocks someone's Mac test run.
 
   # ===========================================================================
   # Final status gate
@@ -1044,7 +946,7 @@ jobs:
   nightly-status:
     name: Nightly Status
     runs-on: ubuntu-latest
-    needs: [build, test-all, test-eventloop, test-ui-slow, test-shell, test-asan, test-tsan, test-python, test-macos, test-unsharded-leaks, suite-report, test-quality-gates, esp32-link]
+    needs: [build, test-all, test-eventloop, test-ui-slow, test-shell, test-asan, test-tsan, test-python, test-unsharded-leaks, suite-report, test-quality-gates, esp32-link]
     if: always()
 
     steps:
@@ -1058,7 +960,6 @@ jobs:
         echo "ASAN:             ${{ needs.test-asan.result }}"
         echo "TSAN:             ${{ needs.test-tsan.result }}"
         echo "Python:           ${{ needs.test-python.result }}"
-        echo "macOS (build):    ${{ needs.test-macos.result }}"
         echo "Unsharded+leaks:  ${{ needs.test-unsharded-leaks.result }}"
         echo "Suite report:     ${{ needs.suite-report.result }}"
         echo "Test quality:     ${{ needs.test-quality-gates.result }}"
@@ -1067,7 +968,7 @@ jobs:
         echo "==========================="
 
         FAILED=0
-        for job in test-all test-eventloop test-ui-slow test-shell test-asan test-tsan test-python test-macos test-unsharded-leaks suite-report test-quality-gates esp32-link; do
+        for job in test-all test-eventloop test-ui-slow test-shell test-asan test-tsan test-python test-unsharded-leaks suite-report test-quality-gates esp32-link; do
           result="${{ needs[job].result }}" 2>/dev/null || result="unknown"
         done
 
@@ -1078,7 +979,6 @@ jobs:
            [ "${{ needs.test-asan.result }}" != "success" ] || \
            [ "${{ needs.test-tsan.result }}" != "success" ] || \
            [ "${{ needs.test-python.result }}" != "success" ] || \
-           [ "${{ needs.test-macos.result }}" != "success" ] || \
            [ "${{ needs.test-unsharded-leaks.result }}" != "success" ] || \
            [ "${{ needs.suite-report.result }}" != "success" ] || \
            [ "${{ needs.test-quality-gates.result }}" != "success" ] || \
