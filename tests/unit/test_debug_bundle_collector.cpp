@@ -2740,7 +2740,12 @@ TEST_CASE("DebugBundleCollector: sanitize_value keeps only a notification URL's 
          {"url = pover://[REDACTED]"}},
     });
     // Web and websocket URLs are diagnostic and keep their host and path.
-    check_passes_through({"klippy_ws = ws://192.168.1.50:7125/websocket"});
+    check_passes_through({
+        "klippy_ws = ws://192.168.1.50:7125/websocket",
+        // Local socket and file URLs name a path, never a credential
+        "Klippy UDS: unix:///home/pi/printer_data/comms/klippy.sock",
+        "Loading file:///home/pi/printer_data/config/printer.cfg",
+    });
     CHECK(helix::DebugBundleCollector::sanitize_value("http://cam:CamPass9@192.168.1.41/stream") ==
           "http://[REDACTED_CREDENTIALS]@192.168.1.41/stream");
 }
