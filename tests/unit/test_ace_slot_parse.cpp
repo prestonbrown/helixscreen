@@ -7,8 +7,6 @@
 #include "../test_helpers/sample_checks.h"
 #include "ace_slot_parse.h"
 
-#include <limits>
-
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
@@ -125,45 +123,6 @@ TEST_CASE("dryer minutes: remaining rounds up, duration tells minutes from secon
     CHECK(dryer_duration_minutes(480) == 480);
     CHECK(dryer_duration_minutes(481) == 9);
     CHECK(dryer_duration_minutes(7200) == 120);
-}
-
-TEST_CASE("check_dryer_request accepts the hardware range inclusive of both ends",
-          "[ace][slot_parse]") {
-    const DryerInfo d = ace_pro_dryer_info();
-    CHECK_FALSE(check_dryer_request(d, 35.0f, 1).has_value());
-    CHECK_FALSE(check_dryer_request(d, 55.0f, 720).has_value());
-    CHECK_FALSE(check_dryer_request(d, 45.0f, 240).has_value());
-
-    const auto cold = check_dryer_request(d, 34.9f, 60);
-    REQUIRE(cold.has_value());
-    CHECK(cold->result == AmsResult::COMMAND_FAILED);
-    CHECK(check_dryer_request(d, 55.1f, 60).has_value());
-    CHECK(check_dryer_request(d, 45.0f, 0).has_value());
-    CHECK(check_dryer_request(d, 45.0f, -1).has_value());
-    CHECK(check_dryer_request(d, 45.0f, 721).has_value());
-}
-
-TEST_CASE("check_dryer_request refuses a temperature that is not a number", "[ace][slot_parse]") {
-    const DryerInfo d = ace_pro_dryer_info();
-    CHECK(check_dryer_request(d, std::numeric_limits<float>::quiet_NaN(), 60).has_value());
-}
-
-TEST_CASE("restart_request keeps the cycle's target and what is left of it", "[ace][slot_parse]") {
-    DryerInfo running = ace_pro_dryer_info();
-    running.target_temp_c = 50.0f;
-    running.duration_min = 240;
-    running.remaining_min = 90;
-
-    // Explicit values win.
-    CHECK(restart_request(running, 45.0f, 120) == std::pair<float, int>{45.0f, 120});
-    // A negative temperature keeps the target; a negative duration keeps the time left.
-    CHECK(restart_request(running, -1.0f, 120) == std::pair<float, int>{50.0f, 120});
-    CHECK(restart_request(running, 45.0f, -1) == std::pair<float, int>{45.0f, 90});
-    // No remaining time reported: the session length stands in.
-    running.remaining_min = 0;
-    CHECK(restart_request(running, -1.0f, -1) == std::pair<float, int>{50.0f, 240});
-    // Zero is a value, not "keep".
-    CHECK(restart_request(running, 0.0f, 0) == std::pair<float, int>{0.0f, 0});
 }
 
 TEST_CASE("DryerDelta applies only the fields it carries", "[ace][slot_parse]") {

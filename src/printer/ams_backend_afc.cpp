@@ -14,6 +14,7 @@
 #include "core/error_reporting.h"
 #include "core/text_io.h"
 #include "core/update_queue.h"
+#include "dryer_request.h"
 #include "error_wording.h"
 #include "fault_path_position.h"
 #include "filament_variants.h"
@@ -2937,8 +2938,10 @@ AmsError AmsBackendAfc::start_drying(float temp_c, int duration_min, int fan_pct
     if (!IMoonrakerAPI::is_safe_gcode_param(name)) {
         return AmsErrorHelper::invalid_parameter("unit name " + name);
     }
-    if (auto refusal = helix::ace::check_dryer_request(dryer, temp_c, duration_min)) {
-        return *refusal;
+    const auto limits = DryerLimits::of(dryer);
+    const auto verdict = classify_dryer_request(limits, temp_c, duration_min);
+    if (!verdict.accepted()) {
+        return dryer_refusal_error(verdict, limits);
     }
     spdlog::info("[AMS AFC] Starting ACE dryer on {}: {}°C for {} minutes", name, temp_c,
                  duration_min);
@@ -2964,13 +2967,7 @@ AmsError AmsBackendAfc::stop_drying(int unit) {
 }
 
 AmsError AmsBackendAfc::update_drying(float temp_c, int duration_min, int fan_pct, int unit) {
-    auto err = stop_drying(unit);
-    if (!err.success()) {
-        return err;
-    }
-    const auto [target_temp, target_duration] =
-        helix::ace::restart_request(get_dryer_info(unit), temp_c, duration_min);
-    return start_drying(target_temp, target_duration, fan_pct, unit);
+    return restart_drying(*this, temp_c, duration_min, fan_pct, unit);
 }
 
 bool AmsBackendAfc::supports_tool_park() const {

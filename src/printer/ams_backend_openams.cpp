@@ -5,6 +5,7 @@
 
 #include "ams_fault_event.h"
 #include "core/update_queue.h"
+#include "dryer_request.h"
 #include "i_moonraker_api.h"
 #include "json_utils.h"
 #include "lane_apply.h"
@@ -927,10 +928,20 @@ AmsError AmsBackendOpenAms::start_drying(float temp_c, int duration_min, int fan
                 }
             }
         }
-        const float target = dryer.info.clamp_temp(temp_c);
-        const int seconds = std::clamp(duration_min, 1, openams::kMaxDryerSeconds / 60) * 60;
+        // Seven days is the firmware's ceiling whatever the capabilities state.
+        DryerLimits limits = DryerLimits::of(dryer.info);
+        limits.max_duration_min = openams::kMaxDryerSeconds / 60;
+        if (!(limits.max_temp_c > 0.0f)) {
+            spdlog::warn("{} Unit {} states no dryer ceiling ({}); judging against {}°C",
+                         backend_log_tag(), unit, limits.max_temp_c, limits.ceiling_c());
+        }
+        const auto verdict = classify_dryer_request(limits, temp_c, duration_min);
+        if (!verdict.accepted()) {
+            return dryer_refusal_error(verdict, limits);
+        }
+        const int seconds = verdict.duration_min * 60;
         gcode = fmt::format("OAMS_DRYER_START OAMS={} TARGET={:g} DURATION={}", unit_oams_idx_[u],
-                            target, seconds);
+                            verdict.temp_c, seconds);
         requested_dry_min_[unit] = seconds / 60;
         dry_cycle_.erase(unit);
     }

@@ -3305,6 +3305,14 @@ The dryer is the `IDryer` capability (`include/ams_dryer.h`), reached with `back
 | `update_drying(temp, minutes, fan, unit)` | NOT_SUPPORTED | Change temp/time mid-session |
 | `get_drying_presets()` | `get_default_drying_presets()` | Return material-preset list |
 
+### Shared Dryer Decisions
+
+`include/dryer_request.h` holds what the dryer backends decide the same way; each backend reads its own state, asks it, and emits its own command.
+
+- `classify_dryer_request(limits, temp, minutes)` returns a verdict: accepted with the temperature and duration to send, or refused with a reason. The temperature must be a finite target above 0 within the unit's range (`dryer_temp_in_range()`; a floor of 0 is unset; a unit stating no ceiling is held to `DryerInfo`'s default one, never left unbounded) and the duration in 1..`max_duration_min`; `dryer_refusal_error()` turns a refusal into the error the overlay shows. Every backend with a dryer refuses before it sends anything: ACE, MultiACE, AFC, the QIDI box, OpenAMS (against a seven-day ceiling) and Happy Hare (its `heater_max_temp`, else `DryerInfo`'s defaults, with the default floor dropped when `heater_max_temp` sits below it; a retarget and a retime are judged too, a retime before its stop). The mock simulates and checks nothing.
+- `restart_drying(dryer, temp, minutes, fan, unit)` is a stop-and-restart adjustment over `restart_request()`: a negative temperature keeps the target, a negative duration keeps what is left. ACE, MultiACE and AFC use it for `update_drying()`.
+- `dryer_countdown(end_epoch, now)` is the time left of a cycle with a known end. The QIDI box and Happy Hare's HelixScreen-started cycles count down with it.
+
 ### Backend Support Matrix
 
 **Boxes** is what the backend reports to the environment-zone layer: heated (a sensor and a heater), passive (a sensor, nothing to drive), or none. A passive box still gets a card, a humidity verdict and storage advice; it just has no controls. Zone shapes are [FILAMENT_ENVIRONMENT_ZONES.md](FILAMENT_ENVIRONMENT_ZONES.md) § Backend matrix.

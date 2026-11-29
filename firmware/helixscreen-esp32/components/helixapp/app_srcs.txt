@@ -193,6 +193,7 @@ src/printer/ams_backend_snapmaker_auto_load.cpp
 src/printer/ams_backend_toolchanger.cpp
 src/printer/ams_endless_spool.cpp
 src/printer/ams_environment_zone.cpp
+src/printer/dryer_request.cpp
 src/printer/ams_runout_grace.cpp
 src/printer/ams_tag_reading.cpp
 src/printer/legacy_spool_import.cpp
