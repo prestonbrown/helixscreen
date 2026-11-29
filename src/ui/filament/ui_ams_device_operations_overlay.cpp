@@ -341,6 +341,10 @@ lv_obj_t* AmsDeviceOperationsOverlay::create(lv_obj_t* parent) {
         AmsState::instance().get_ams_can_cancel_subject(), this,
         [](AmsDeviceOperationsOverlay* self, int) { self->update_abort_available(); },
         AmsState::instance().get_subjects_lifetime());
+    revision_observer_ = observe<int>(
+        AmsState::instance().get_ams_data_revision_subject(), this,
+        [](AmsDeviceOperationsOverlay* self, int) { self->update_recovery_available(); },
+        AmsState::instance().get_subjects_lifetime());
 
     return overlay_root_;
 }
@@ -349,6 +353,7 @@ void AmsDeviceOperationsOverlay::on_ui_destroyed() {
     section_list_container_ = nullptr;
     action_observer_.reset();
     can_cancel_observer_.reset();
+    revision_observer_.reset();
     // The user was told the unload leads to bypass, so closing must say it no longer will.
     if (bypass_toggle_.pending_enable()) {
         NOTIFY_INFO("{}", lv_tr("Bypass canceled"));
@@ -602,6 +607,17 @@ void AmsDeviceOperationsOverlay::update_abort_available() {
     lv_subject_set_int(&can_abort_subject_, backend && backend->can_cancel_operation() ? 1 : 0);
 }
 
+void AmsDeviceOperationsOverlay::update_recovery_available() {
+    if (!subjects_initialized_) {
+        return;
+    }
+    // Home sends reset() and Recover recover(); a machine with no command
+    // behind either shows the button disabled rather than toasting a refusal.
+    AmsBackend* backend = AmsState::instance().get_backend();
+    lv_subject_set_int(&can_home_subject_, backend && backend->reset_available() ? 1 : 0);
+    lv_subject_set_int(&can_recover_subject_, backend && backend->recover_available() ? 1 : 0);
+}
+
 void AmsDeviceOperationsOverlay::update_from_backend() {
     AmsBackend* backend = AmsState::instance().get_backend();
 
@@ -704,10 +720,7 @@ void AmsDeviceOperationsOverlay::update_from_backend() {
     lv_subject_set_int(&can_reset_endless_spool_subject_,
                        backend->get_endless_spool_capabilities().editable() ? 1 : 0);
 
-    // Home sends reset() and Recover recover(); a machine with no command
-    // behind either shows the button disabled rather than toasting a refusal.
-    lv_subject_set_int(&can_home_subject_, backend->reset_available() ? 1 : 0);
-    lv_subject_set_int(&can_recover_subject_, backend->recover_available() ? 1 : 0);
+    update_recovery_available();
 
     // Populate section rows
     populate_section_list();

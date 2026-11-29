@@ -139,6 +139,9 @@ class AmsDeviceOperationsOverlay : public OverlayBase {
     /// Set can_abort_subject_ from the current backend
     void update_abort_available();
 
+    /// Set can_home_subject_ and can_recover_subject_ from the current backend
+    void update_recovery_available();
+
     /// Fill the Unit Type rows for @p info's units (nullptr: no backend).
     void update_unit_type(const helix::AmsSystemInfo* info);
     void on_unit_type_unit_picked(int option);
@@ -283,6 +286,10 @@ class AmsDeviceOperationsOverlay : public OverlayBase {
     /// current while the overlay exists.
     ObserverGuard action_observer_;
     ObserverGuard can_cancel_observer_;
+    /// Keeps can_home_subject_ and can_recover_subject_ current: a backend
+    /// whose reset command depends on live state (a latched unit fault) can
+    /// change them on any status sync, with no action edge.
+    ObserverGuard revision_observer_;
 
     /// Cached section metadata for row click dispatch
     std::vector<helix::printer::DeviceSection> cached_sections_;
