@@ -363,21 +363,31 @@ void GCodeLayerCache::subtract_memory(size_t bytes) {
 
 void GCodeLayerCache::set_adaptive_mode(bool enabled, int target_percent, size_t min_budget_bytes,
                                         size_t max_budget_bytes) {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::unique_lock<std::mutex> lock(mutex_);
 
     adaptive_enabled_ = enabled;
     adaptive_target_percent_ = std::clamp(target_percent, 1, 50);
     adaptive_min_budget_ = min_budget_bytes;
     adaptive_max_budget_ = max_budget_bytes;
-    last_pressure_check_ = std::chrono::steady_clock::now();
+    // check_memory_pressure() runs no sooner than kPressureCheckIntervalMs after
+    // the last stamp, so this leaves the next check due at once.
+    last_pressure_check_ =
+        std::chrono::steady_clock::now() - std::chrono::milliseconds(kPressureCheckIntervalMs);
 
-    if (enabled) {
-        spdlog::info("[LayerCache] Adaptive mode enabled: target {}% of available RAM, "
-                     "budget range [{:.1f}MB, {:.1f}MB]",
-                     adaptive_target_percent_,
-                     static_cast<double>(adaptive_min_budget_) / (1024 * 1024),
-                     static_cast<double>(adaptive_max_budget_) / (1024 * 1024));
+    if (!enabled) {
+        return;
     }
+
+    spdlog::info("[LayerCache] Adaptive mode enabled: target {}% of available RAM, "
+                 "budget range [{:.1f}MB, {:.1f}MB]",
+                 adaptive_target_percent_,
+                 static_cast<double>(adaptive_min_budget_) / (1024 * 1024),
+                 static_cast<double>(adaptive_max_budget_) / (1024 * 1024));
+
+    // Sizes the budget for the memory there is now rather than at the first
+    // periodic check. check_memory_pressure() takes mutex_ itself.
+    lock.unlock();
+    check_memory_pressure();
 }
 
 bool GCodeLayerCache::check_memory_pressure() {
