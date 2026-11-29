@@ -193,10 +193,12 @@ src/printer/ams_backend_snapmaker_auto_load.cpp
 src/printer/ams_backend_toolchanger.cpp
 src/printer/ams_endless_spool.cpp
 src/printer/ams_environment_zone.cpp
+src/printer/dryer_request.cpp
 src/printer/ams_runout_grace.cpp
 src/printer/ams_tag_reading.cpp
 src/printer/legacy_spool_import.cpp
 src/printer/tag_spool_link.cpp
+src/printer/tag_spool_pairing.cpp
 src/printer/ams_state.cpp
 src/printer/ams_state_buffer.cpp
 src/printer/ams_state_clog.cpp
@@ -214,6 +216,7 @@ src/printer/lane_resolver.cpp
 src/printer/lane_apply.cpp
 src/printer/lane_source_store.cpp
 src/printer/lane_status_parse.cpp
+src/printer/lane_tags.cpp
 src/printer/lane_translation.cpp
 src/printer/lane_binding.cpp
 src/printer/bed_dimensions.cpp
@@ -244,6 +247,7 @@ src/printer/firmware_error_envelope.cpp
 src/printer/firmware_fault_codes.cpp
 src/printer/flashforge_error_wording.cpp
 src/printer/hardware_object_table.cpp
+src/printer/hardware_inventory.cpp
 src/printer/hardware_role_registry.cpp
 src/printer/hardware_validator.cpp
 src/printer/happy_hare_status_parse.cpp
@@ -575,6 +579,7 @@ src/ui/controls/temperature_service.cpp
 src/content/theme_loader.cpp
 src/content/active_theme.cpp
 src/ui/theme/theme_manager_new.cpp
+src/ui/theme/theme_palette_publisher.cpp
 src/ui/filament/tool_change_request.cpp
 src/ui/filament/tool_heads_model.cpp
 src/ui/filament/tool_picker.cpp
@@ -827,6 +832,7 @@ src/ui/filament/ui_spool_canvas.cpp
 src/ui/filament/ui_spool_drawing.cpp
 src/ui/filament/ui_spool_wizard.cpp
 src/spoolman/spoolman_catalog_search.cpp
+src/spoolman/spool_tag_pairings.cpp
 src/spoolman/spoolman_types.cpp
 src/ui/components/ui_step_progress.cpp
 src/api/subscription_guard.cpp

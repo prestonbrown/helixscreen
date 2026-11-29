@@ -104,7 +104,7 @@ Worked example - the 320x1480 Waveshare 11.9":
 
 So padding stays tight (the panel really is only 320px wide) while buttons become credible touch targets instead of the 32px the cramped ladder alone would have given them.
 
-**Which subject holds which.** The `ui_breakpoint` LVGL subject holds the **cramped-axis** tier, and only that - every `bind_flag_if_eq` / `bind_style_if_*` `ref_value` in `ui_xml/` is written against it. There is no subject for the vertical tier; it exists only in C++, inside token resolution. If you need a *structural* portrait decision in XML, use `ui_breakpoint` plus the layout variant directories, not a second tier value.
+**Which subject holds which.** The `ui_breakpoint` LVGL subject holds the **cramped-axis** tier, and only that - every `bind_flag_if_eq` / `bind_style_if_*` `ref_value` in `ui_xml/` is written against it. There is no subject for the vertical tier; it exists only in C++, inside token resolution. If you need a *structural* portrait decision in XML, bind `ui_is_portrait` (or `ui_breakpoint`) in the same file, since there are no per-layout directories (`LAYOUT_SYSTEM.md`), not a second tier value.
 
 Background: prestonbrown/helixscreen#1209.
 

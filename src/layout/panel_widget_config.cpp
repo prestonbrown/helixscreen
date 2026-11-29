@@ -6,6 +6,7 @@
 #include "config.h"
 #include "core/breakpoint.h"
 #include "core/data_root_resolver.h"
+#include "core/file_io.h"
 #include "core/text_io.h"
 #include "core/timer_guard.h"
 #include "default_layout_resolver.h"

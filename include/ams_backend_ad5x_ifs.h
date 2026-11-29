@@ -491,7 +491,11 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
 
     AmsError recover() override;
     AmsError reset() override;
-    AmsError cancel() override;
+
+  protected:
+    AmsError do_cancel() override;
+
+  public:
     /// Retires the ERROR. On the stock IFS it also releases the operation lock
     /// with IFS_UNLOCK, which moves no filament: an operation that timed out or
     /// failed leaves the IFS locked, and the next load would hang on it. A

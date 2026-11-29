@@ -79,6 +79,8 @@ void UiMultiselect::set_items(const std::vector<MultiSelectItem>& items) {
         // A hairline under every row but the last
         rows_.push_back(build_row(items[i], i + 1 < items.size()));
     }
+    // Items can arrive already selected: All reads checked when they all are.
+    sync_all_row();
 }
 
 std::unique_ptr<UiMultiselect::RowData> UiMultiselect::build_row(const MultiSelectItem& item,

@@ -4,7 +4,7 @@
 #include "moonraker_api_mock.h"
 
 #include "../tests/mocks/mock_printer_state.h"
-#include "core/text_io.h"
+#include "core/file_io.h"
 #include "core/update_queue.h"
 #include "env_knobs.h"
 #include "gcode_parser.h"

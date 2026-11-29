@@ -3,6 +3,7 @@
 
 #include "clock_widget.h"
 
+#include "core/file_io.h"
 #include "core/subject.h"
 #include "core/text_io.h"
 #include "display_format.h"
@@ -240,9 +241,10 @@ bool ClockWidget::date_and_uptime_fit(int width_px) const {
     return width_px - chrome_w >= widest_date_px(date_font) + gap + widest_uptime_px(uptime_font);
 }
 
-bool ClockWidget::time_and_date_fit(int width_px, int height_px) const {
+bool ClockWidget::time_and_date_fit(int width_px, int height_px, bool with_uptime) const {
     const lv_font_t* time_font = theme_manager_get_font("font_heading");
     const lv_font_t* date_font = theme_manager_get_font("font_body");
+    const lv_font_t* uptime_font = theme_manager_get_font("font_small");
     int chrome_w = 0;
     int chrome_h = 0;
     if (widget_obj_) {
@@ -252,8 +254,12 @@ bool ClockWidget::time_and_date_fit(int width_px, int height_px) const {
                                     lv_obj_get_style_pad_bottom(widget_obj_, LV_PART_MAIN) +
                                     lv_obj_get_style_pad_row(widget_obj_, LV_PART_MAIN));
     }
-    const int need_w = std::max(widest_time_px(time_font), widest_date_px(date_font));
-    const int need_h = line_height_px(time_font) + line_height_px(date_font);
+    int need_w = std::max(widest_time_px(time_font), widest_date_px(date_font));
+    int need_h = line_height_px(time_font) + line_height_px(date_font);
+    if (with_uptime) {
+        need_w = std::max(need_w, widest_uptime_px(uptime_font));
+        need_h += line_height_px(uptime_font);
+    }
     return width_px - chrome_w >= need_w && height_px - chrome_h >= need_h;
 }
 
@@ -263,10 +269,17 @@ void ClockWidget::on_size_changed(int colspan, int rowspan, int width_px, int he
     int mode;
     if (height_px < widget_size::h_tall()) {
         // A short box shows the date wherever the time and date measurably fit.
+        // A box two columns wide that is too narrow for the uptime beside the date
+        // stacks it under the date when the three lines fit its height.
         if (!time_and_date_fit(width_px, height_px))
             mode = 0;
+        else if (date_and_uptime_fit(width_px))
+            mode = 4; // uptime beside the date
+        else if (width_px >= widget_size::w_normal() &&
+                 time_and_date_fit(width_px, height_px, /*with_uptime=*/true))
+            mode = 2; // uptime under the date
         else
-            mode = date_and_uptime_fit(width_px) ? 4 : 1; // 4: uptime beside the date
+            mode = 1;
     } else if (width_px >= widget_size::w_wide()) {
         mode = 3; // large: big time + date + uptime
     } else {

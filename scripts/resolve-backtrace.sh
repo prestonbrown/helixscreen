@@ -885,7 +885,7 @@ platform_to_cross_prefix() {
     case "${1%-fbdev}" in
         pi)         echo "aarch64-linux-gnu-" ;;
         pi32)       echo "arm-linux-gnueabihf-" ;;
-        ad5m|cc1)   echo "arm-none-linux-gnueabihf-" ;;
+        armv7|ad5m|cc1) echo "arm-none-linux-gnueabihf-" ;;
         k1)         echo "mipsel-buildroot-linux-musl-" ;;
         k2)         echo "mipsel-k1-linux-gnu-" ;;
         u1)         echo "arm-buildroot-linux-musleabihf-" ;;

@@ -159,7 +159,7 @@ _release_matrix_platforms() {
     # Retired platform keys the worker deliberately still accepts. Removing
     # one from here (and from the worker) is a fleet decision -- telemetry
     # showing the key no longer appears in checkins -- not a code cleanup.
-    local retired="k1 ad5x"
+    local retired="k1 ad5x cc1"
 
     local missing=""
     for r in $returns; do
@@ -228,14 +228,20 @@ _release_matrix_platforms() {
     # Every platform the matrix builds ships helixscreen-<platform>.zip, so each
     # must self-update to exactly its own artifact. Catches both a missing asset
     # (helixscreen-<key>.zip never built) and a wrong-but-existing asset
-    # (ad5x->k1.zip class).
+    # (ad5x->k1.zip class). The armv7 build ships no package of its own, only
+    # one per board it serves, so the installer's platforms are those boards.
     local bad=""
+    local p b
     for p in $matrix; do
-        local asset
-        asset=$(helix_self_update_asset "$p")
-        if [ "$asset" != "helixscreen-$p.zip" ]; then
-            bad="$bad ${p}->${asset}(want helixscreen-${p}.zip)"
-        fi
+        local boards="$p"
+        [ "$p" = armv7 ] && boards="ad5m cc1"
+        for b in $boards; do
+            local asset
+            asset=$(helix_self_update_asset "$b")
+            if [ "$asset" != "helixscreen-$b.zip" ]; then
+                bad="$bad ${b}->${asset}(want helixscreen-${b}.zip)"
+            fi
+        done
     done
 
     if [ -n "$bad" ]; then

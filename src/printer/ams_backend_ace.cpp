@@ -20,6 +20,7 @@
 #include "ams_tool_map_sync.h"
 #include "core/text_io.h"
 #include "core/update_queue.h"
+#include "dryer_request.h"
 #include "exception_policy.h"
 #include "helix_thread.h"
 #include "i_moonraker_api.h"
@@ -659,12 +660,35 @@ AmsError AmsBackendAce::do_change_tool(int tool_number) {
 // Recovery Operations
 // ============================================================================
 
+bool AmsBackendAce::reset_available() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return !native_hub_;
+}
+
 AmsError AmsBackendAce::recover() {
+    if (!recover_available()) {
+        return AmsErrorHelper::not_supported("ACE_RECOVER on native GoKlipper");
+    }
+    // Started is the whole gate: a stuck operation is what recovery is for,
+    // so a busy system must still reach ACE_RECOVER.
+    if (!running_) {
+        return AmsErrorHelper::not_connected(std::string(backend_log_tag()) +
+                                             " backend not started");
+    }
     spdlog::info("[ACE] Attempting recovery");
     return execute_gcode("ACE_RECOVER");
 }
 
 AmsError AmsBackendAce::reset() {
+    if (!reset_available()) {
+        return AmsErrorHelper::not_supported("ACE_RESET on native GoKlipper");
+    }
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (AmsError precondition = check_preconditions(); !precondition) {
+            return precondition;
+        }
+    }
     spdlog::info("[ACE] Resetting");
     return execute_gcode("ACE_RESET");
 }
@@ -680,7 +704,7 @@ void AmsBackendAce::on_klipper_restarted() {
     AmsSubscriptionBackend::on_klipper_restarted();
 }
 
-AmsError AmsBackendAce::cancel() {
+AmsError AmsBackendAce::do_cancel() {
     spdlog::info("[ACE] Cancelling operation");
 
     // Invalidate outstanding load/unload callbacks so they don't
@@ -800,14 +824,15 @@ std::string AmsBackendAce::set_slot_gcode(int slot_index, const SlotInfo& info) 
     temps.material = info.material;
     helix::ams::populate_temps_from_slot_info(temps, info);
     const int nozzle = helix::ams::resolved_temps(temps).nozzle_temp;
-    if (info.material.empty() || nozzle <= 0 || nozzle > 300) {
+    if (info.material.empty() || nozzle <= 0 || nozzle > 300 ||
+        !IMoonrakerAPI::is_safe_material_param(info.material)) {
         return {};
     }
     const uint32_t rgb =
         helix::ams::is_declarable_color(info.color_rgb) ? info.color_rgb & 0xFFFFFFu : 0u;
     return slot_command("ACE_SET_SLOT", slot_index) +
            fmt::format(" COLOR={},{},{} MATERIAL={} TEMP={}", (rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF,
-                       rgb & 0xFF, helix::text_io::quote_gcode_param(info.material), nozzle);
+                       rgb & 0xFF, IMoonrakerAPI::quoted_gcode_param_value(info.material), nozzle);
 }
 
 void AmsBackendAce::apply_edit_to_slot(int slot_index, const SlotInfo& info) {
@@ -845,6 +870,14 @@ AmsError AmsBackendAce::apply_user_edit(int slot_index, const SlotInfo& info) {
     // its inventory, so the edit goes there and the lane waits for the hub to
     // restate it. Other drivers hold no write: the lane record is the edit.
     if (hub_stores_edits) {
+        // ACE_SET_SLOT cannot go without its MATERIAL, so a material outside
+        // is_safe_material_param()'s set (letters, digits, space and
+        // + - _ . ( ) /) refuses the whole write and nothing is sent.
+        if (!info.material.empty() && !IMoonrakerAPI::is_safe_material_param(info.material)) {
+            spdlog::warn("[ACE] Skipping ACE_SET_SLOT - unsafe characters in material: {}",
+                         info.material);
+            return AmsErrorHelper::material_not_sendable(info.material, /*rest_saved=*/false);
+        }
         const std::string gcode = set_slot_gcode(slot_index, info);
         if (gcode.empty()) {
             return AmsError(AmsResult::WRONG_STATE,
@@ -921,9 +954,13 @@ void AmsBackendAce::set_discovery(const helix::PrinterDiscovery& discovery) {
     set_bypass_macros(resolve_with_stored_bypass_choices(detected));
     std::lock_guard<std::mutex> lock(mutex_);
     discovered_instances_.clear();
+    native_hub_ = false;
     for (const auto& name : discovery.ace_object_names()) {
         if (name.rfind(helix::ace::kInstanceObjectPrefix, 0) == 0) {
             discovered_instances_.push_back(name);
+        }
+        if (name == "filament_hub") {
+            native_hub_ = true;
         }
     }
 }
@@ -1033,8 +1070,10 @@ AmsError AmsBackendAce::start_drying(float temp_c, int duration_min, int fan_pct
         return AmsErrorHelper::invalid_parameter("no ACE unit " + std::to_string(unit));
     }
     const DryerInfo dryer = get_dryer_info(unit);
-    if (auto refusal = helix::ace::check_dryer_request(dryer, temp_c, duration_min)) {
-        return *refusal;
+    const auto limits = DryerLimits::of(dryer);
+    const auto verdict = classify_dryer_request(limits, temp_c, duration_min);
+    if (!verdict.accepted()) {
+        return dryer_refusal_error(verdict, limits);
     }
 
     spdlog::info("[ACE] Starting drying on unit {}: {}°C for {} minutes", unit, temp_c,
@@ -1077,14 +1116,7 @@ int AmsBackendAce::ace_instance_for_unit_locked(int unit) const {
 }
 
 AmsError AmsBackendAce::update_drying(float temp_c, int duration_min, int fan_pct, int unit) {
-    auto err = stop_drying(unit);
-    if (!err.success()) {
-        return err;
-    }
-    const DryerInfo dryer = get_dryer_info(unit);
-    const auto [target_temp, target_duration] =
-        helix::ace::restart_request(dryer, temp_c, duration_min);
-    return start_drying(target_temp, target_duration, fan_pct, unit);
+    return restart_drying(*this, temp_c, duration_min, fan_pct, unit);
 }
 
 std::vector<DryingPreset> AmsBackendAce::get_drying_presets() const {

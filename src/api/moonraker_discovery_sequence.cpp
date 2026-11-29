@@ -121,6 +121,7 @@ void MoonrakerDiscoverySequence::clear_cache() {
     {
         std::lock_guard<std::mutex> lock(hardware_mutex_);
         hardware_ = PrinterDiscovery{};
+        hardware_.set_non_tool_extruders(non_tool_extruders_);
     }
     discovery_completed_.store(false);
     MacroParamCache::instance().clear();

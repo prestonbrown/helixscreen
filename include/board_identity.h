@@ -7,8 +7,8 @@
 namespace helix::board {
 
 /// Which printer board this process runs on, or Generic when it drives a printer
-/// somewhere else. The unified `mips` build serves several boards, so the
-/// platform key alone cannot answer it; resolve() adds the runtime probe.
+/// somewhere else. The unified `mips` and `armv7` builds each serve several boards, so
+/// the platform key alone cannot answer it; resolve() adds the runtime probe.
 enum class Board {
     Generic, ///< Drives a printer somewhere else: Pi, x86, desktop, Android, K-Touch
     Ad5m,    ///< Adventurer 5M and 5M Pro, one board
@@ -40,16 +40,39 @@ struct Info {
     const char* firmware_package_dir;
     /// Where our own installer puts HelixScreen on this board, or nullptr.
     const char* installer_root;
+    /// A piezo on the board's sysfs PWM controller that the kernel leaves unexported, so
+    /// the PWM sound backend exports the channel itself and probes it without a named
+    /// channel. Only where the buzzer is known to sit there: on other boards that
+    /// controller can drive something else entirely (the Centauri Carbon's backlight).
+    bool sysfs_pwm_buzzer;
 };
 
 /// The board a build with platform key @p platform_key is on. "ad5m", "ad5x", "k1", "k2",
 /// "cc1" and "snapmaker-u1" map to their board with no filesystem access, and every other
-/// key except "mips" is Generic. For "mips" the FlashForge machine id names Ad5x, Creator5
-/// or Creator5Pro; otherwise a FlashForge mod tree without a machine id (the Forge-X
-/// chroot) is an Ad5x; otherwise the board is a K1. Probes resolve under @p probe_root.
-Board resolve(const std::string& platform_key, const std::string& probe_root = "/");
+/// key except "mips" and "armv7" is Generic. For "mips" the FlashForge machine id names
+/// Ad5x, Creator5 or Creator5Pro; otherwise a FlashForge mod tree without a machine id (the
+/// Forge-X chroot) is an Ad5x; otherwise the board is a K1. For "armv7", strongest evidence
+/// first: an OpenCentauri COSMOS host (elegoo_cosmos_host) is a Cc1, a host with an AD5M
+/// firmware's tree (FlashForge stock, ZMOD, Forge-X, Klipper Mod) an Ad5m, a host with only
+/// the Centauri Carbon's /user-resource partition a Cc1; a host with none is the board
+/// whose package @p package_asset names (the install's release_info.json asset_name), and
+/// Generic when that names none. A package never overrides a board's own evidence: the AD5M
+/// package on a COSMOS host is a Cc1, with a warning. Probes resolve under @p probe_root.
+Board resolve(const std::string& platform_key, const std::string& probe_root = "/",
+              const std::string& package_asset = "");
 
-/// resolve(platform::current_key(), "/"), computed once. The cached value never changes
+/// The board whose per-board package @p asset_name ("helixscreen-cc1.zip") is for a
+/// @p platform_key build, or nullopt when the build is not packaged per board or the name is
+/// none of its boards' packages.
+std::optional<Board> board_for_package_asset(const std::string& platform_key,
+                                             const std::string& asset_name);
+
+/// The asset_name in @p install_root's release_info.json, the package the install came
+/// from; empty when the file is missing, unreadable or names none.
+std::string installed_package_asset(const std::string& install_root);
+
+/// resolve(platform::current_key(), "/", the running install's package asset), computed
+/// once. The cached value never changes
 /// after the first call; the override below is the only thing that can shadow it.
 Board current();
 

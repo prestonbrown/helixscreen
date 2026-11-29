@@ -5,7 +5,7 @@
 #include "../test_helpers/unique_temp_dir.h"
 #include "app_constants.h"
 #include "config_backup.h"
-#include "core/text_io.h"
+#include "core/file_io.h"
 
 #include <spdlog/sinks/ringbuffer_sink.h>
 #include <spdlog/spdlog.h>

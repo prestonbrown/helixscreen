@@ -187,8 +187,8 @@ class DebugBundleCollector {
     /**
      * @brief The hardware name a bundle reports for @p platform on @p board.
      *
-     * The unified "mips" row names a board family, so the board's own display name
-     * stands in for it; every other row names its hardware itself. Empty for a
+     * The unified "mips" and "armv7" rows name a board family, so the board's own
+     * display name stands in for it; every other row names its hardware itself. Empty for a
      * generic host (Pi, x86), which has no printer hardware of its own.
      */
     static std::string platform_model_for(const platform::Info* platform, board::Board board);

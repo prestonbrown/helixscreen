@@ -364,6 +364,60 @@
         "gen_images_note": "gen-images-ad5x exists in mk/images.mk with TARGET_SIZES=small and has no callers. Wiring it up narrows what ships, which belongs with the rest of the asset filtering."
       }
     },
+    "armv7": {
+      "display_name": "Unified armv7 (Flashforge AD5M + Elegoo Centauri Carbon 1)",
+      "panel": {
+        "variable": true,
+        "candidates": [
+          "ad5m",
+          "cc1"
+        ],
+        "verified": true,
+        "source": "The ad5m and cc1 entries, both measured on hardware 2026-09-11. Which one this binary lands on is a runtime fact (helix::board::resolve: an OpenCentauri COSMOS host is the CC1), so the panel is unknown at package time.",
+        "notes": "Generating art for this entry covers both boards' splash classes and printer tiers; the released packages are per board (the ad5m and cc1 entries) and each keeps only its own."
+      },
+      "storage": {
+        "root": "detected",
+        "user_config_dir": "detected",
+        "state_root": "detected",
+        "cache_dir": "detected",
+        "log_file": "detected",
+        "notes": "Per-board: see the ad5m and cc1 entries. The installer's detect_platform() picks between them."
+      },
+      "service": {
+        "init_system": "sysv",
+        "init_system_pinned": false,
+        "init_script": "detected",
+        "start_order": null,
+        "needs_procd_shim": false,
+        "notes": "Per-board: see the ad5m and cc1 entries."
+      },
+      "klipper": {
+        "home": "/root",
+        "user": "root",
+        "group": "root",
+        "config_dir": null
+      },
+      "moonraker": {
+        "update_manager": true
+      },
+      "sound": {
+        "has_sound": true,
+        "has_tracker": false,
+        "source": "Makefile sound section (SOUND_CXXFLAGS / TRACKER_CXXFLAGS by PLATFORM_TARGET)",
+        "notes": "Tone SFX on the AD5M's PWM buzzer; the CC1 finds no backend."
+      },
+      "package": {
+        "asset_name": null,
+        "docker_target": "armv7-docker",
+        "build_dir": "build/armv7",
+        "splash_3d_target": "gen-splash-3d-armv7",
+        "gen_images_target": "gen-images",
+        "in_release_matrix": true,
+        "detectable": false,
+        "notes": "ONE binary for ad5m and cc1, published under no name of its own: release-armv7 builds the per-board helixscreen-ad5m.zip and helixscreen-cc1.zip. A deployed binary asks for its platform key's asset first and its board's second (helix::platform::release_asset_keys), so it lands on its own board's package."
+      }
+    },
     "ad5m": {
       "display_name": "Flashforge Adventurer 5M",
       "panel": {
@@ -433,12 +487,13 @@
       },
       "package": {
         "asset_name": "helixscreen-ad5m.zip",
-        "docker_target": "ad5m-docker",
-        "build_dir": "build/ad5m",
+        "docker_target": "armv7-docker",
+        "build_dir": "build/armv7",
         "splash_3d_target": "gen-splash-3d-ad5m",
         "gen_images_target": "gen-images-ad5m",
         "in_release_matrix": true,
-        "detectable": true
+        "detectable": true,
+        "notes": "The board ships the unified armv7 binary in a package of its own: release-armv7 builds helixscreen-ad5m.zip and helixscreen-cc1.zip from build/armv7, each pruned to this board's panel and baked with its preset, so neither carries the other's art."
       }
     },
     "cc1": {
@@ -478,19 +533,20 @@
         "update_manager": true
       },
       "sound": {
-        "has_sound": false,
+        "has_sound": true,
         "has_tracker": false,
         "source": "Makefile sound section (SOUND_CXXFLAGS / TRACKER_CXXFLAGS by PLATFORM_TARGET)",
-        "notes": "assets/sounds is MOD/MED tracker music and is unplayable here, so it is pruned from the package."
+        "notes": "Sound is compiled into the armv7 binary for the AD5M's buzzer. The CC1's sysfs PWM controller drives its backlight, so its board row never probes it, and with no other backend nothing plays. assets/sounds is MOD/MED tracker music and is unplayable here, so it is pruned from the package."
       },
       "package": {
         "asset_name": "helixscreen-cc1.zip",
-        "docker_target": "cc1-docker",
-        "build_dir": "build/cc1",
+        "docker_target": "armv7-docker",
+        "build_dir": "build/armv7",
         "splash_3d_target": "gen-splash-3d-cc1",
         "gen_images_target": "gen-images",
         "in_release_matrix": true,
-        "detectable": true
+        "detectable": true,
+        "notes": "The board ships the unified armv7 binary in a package of its own: release-armv7 builds helixscreen-ad5m.zip and helixscreen-cc1.zip from build/armv7, each pruned to this board's panel and baked with its preset, so neither carries the other's art."
       }
     },
     "snapmaker-u1": {

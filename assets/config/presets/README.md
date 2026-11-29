@@ -46,15 +46,13 @@ Presets contain only basic hardware configuration:
 - **Touch calibration** (`input.calibration`) - Hardware-specific touch matrix
 - **Display quirks** (`display.*`) - Platform-specific display driver settings
 - **Hardware mappings** (`printer.heaters`, `fans`, `leds`, `filament_sensors`) - Klipper object names
-- **Expected hardware** (`printer.hardware.expected`) - For missing hardware warnings
 - **Default macros** (`printer.default_macros`) - Platform-specific G-code macros
 
 What's NOT in presets:
 
 - **`printer.moonraker_host` / `moonraker_port` / `moonraker_api_key`** - Deployment-specific connection settings, set by the Connection wizard step. Presets must NEVER carry these: `apply_preset_file()` merges preset content over the active printer, so a hardcoded host would clobber the user's entered IP (e.g. silently reverting a real LAN IP to `127.0.0.1`). The preset apply explicitly strips these keys.
 - `printer.type` - Auto-detected from Klipper hardware fingerprints
-- `hardware.last_snapshot` - Runtime data, populated on first connection
-- `hardware.optional` - Runtime data
+- `hardware` - The hardware inventory is the printer's own record: setup accepts what discovery reports, and Hardware Health holds the user's answers
 - `dark_mode`, `brightness`, `language` - User preferences, changeable in Settings
 
 ## Creating New Presets
@@ -63,7 +61,7 @@ What's NOT in presets:
 2. Copy the generated `settings.json`
 3. Add `"preset": "<platform>"` field
 4. Set `"wizard_completed": false`
-5. Remove: `printer.type`, `hardware.last_snapshot`, `hardware.optional`
+5. Remove `printer.type` and the `hardware` block
 6. Remove user preferences (`dark_mode`, `language`, etc.)
 7. Remove sensitive data (API keys)
 8. Save as `config/presets/<platform>.json`

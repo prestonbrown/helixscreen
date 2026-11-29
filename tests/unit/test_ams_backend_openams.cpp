@@ -429,6 +429,8 @@ TEST_CASE_METHOD(HelixTestFixture, "OpenAMS without load macros still shows stat
     CHECK(std::find(backend.events.begin(), backend.events.end(),
                     helix::AmsBackend::kEventUnloadComplete) != backend.events.end());
 
+    CHECK(backend.reset_available());
+    CHECK(backend.recover_available());
     REQUIRE(backend.reset().success());
     CHECK(backend.commands == std::vector<std::string>{"OAMSM_CLEAR_ERRORS"});
 }
@@ -457,6 +459,8 @@ TEST_CASE_METHOD(HelixTestFixture, "OpenAMS without reset or cancel refuses just
     commands.erase("cancel");
     backend.feed(manager(json::array({lane("loading", "T1", nullptr)}), commands));
 
+    CHECK_FALSE(backend.reset_available());
+    CHECK_FALSE(backend.recover_available());
     CHECK(backend.reset().result == AmsResult::NOT_SUPPORTED);
     CHECK(backend.cancel().result == AmsResult::NOT_SUPPORTED);
     CHECK(backend.commands.empty());
@@ -485,9 +489,10 @@ TEST_CASE_METHOD(HelixTestFixture, "OpenAMS cancel", "[ams][openams]") {
         CHECK(backend.commands == std::vector<std::string>{"OAMSM_LOAD_FILAMENT_CANCEL"});
     }
 
-    SECTION("with no load running is refused") {
+    SECTION("with nothing running sends nothing") {
         backend.feed(loaded_manager());
-        CHECK(backend.cancel().result == AmsResult::WRONG_STATE);
+        REQUIRE(backend.get_current_action() == AmsAction::IDLE);
+        CHECK(backend.cancel().success());
         CHECK(backend.commands.empty());
     }
 }

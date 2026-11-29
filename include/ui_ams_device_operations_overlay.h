@@ -139,6 +139,9 @@ class AmsDeviceOperationsOverlay : public OverlayBase {
     /// Set can_abort_subject_ from the current backend
     void update_abort_available();
 
+    /// Set can_home_subject_ and can_recover_subject_ from the current backend
+    void update_recovery_available();
+
     /// Fill the Unit Type rows for @p info's units (nullptr: no backend).
     void update_unit_type(const helix::AmsSystemInfo* info);
     void on_unit_type_unit_picked(int option);
@@ -226,9 +229,9 @@ class AmsDeviceOperationsOverlay : public OverlayBase {
     /// for read-only systems (CFS, AD5X IFS) and backends with no endless spool.
     helix::Subject can_reset_endless_spool_subject_{};
 
-    /// Subject enabling Abort (0=disabled, 1=enabled). Set from
-    /// AmsBackend::can_cancel_operation() on refresh and on every AMS action
-    /// change, since what the backend can cancel follows what it is running.
+    /// Subject enabling Abort (0=disabled, 1=enabled): ams_cancel_reach() is
+    /// not None, on refresh and on every AMS action, can-cancel or
+    /// hidden-operation change.
     helix::Subject can_abort_subject_{};
 
     /// Subjects enabling Home and Recover (0=disabled, 1=enabled), from
@@ -279,10 +282,15 @@ class AmsDeviceOperationsOverlay : public OverlayBase {
     std::string unit_colors_identity_;
     ColorPickerModal unit_color_picker_;
 
-    /// AMS action and can-cancel observers that keep can_abort_subject_
-    /// current while the overlay exists.
+    /// AMS action, can-cancel and hidden-operation observers that keep
+    /// can_abort_subject_ current while the overlay exists.
     ObserverGuard action_observer_;
     ObserverGuard can_cancel_observer_;
+    ObserverGuard hidden_operation_observer_;
+    /// Keeps can_home_subject_ and can_recover_subject_ current: a backend
+    /// whose reset command depends on live state (a latched unit fault) can
+    /// change them on any status sync, with no action edge.
+    ObserverGuard revision_observer_;
 
     /// Cached section metadata for row click dispatch
     std::vector<helix::printer::DeviceSection> cached_sections_;

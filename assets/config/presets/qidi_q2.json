@@ -91,25 +91,6 @@
         }
       ]
     },
-    "hardware": {
-      "expected": [
-        "heater_bed",
-        "extruder",
-        "fan_generic cooling_fan",
-        "heater_fan hotend_fan",
-        "output_pin caselight",
-        "filament_switch_sensor extruder_sensor",
-        "mmu",
-        "heater_fan box1_heater_fan_a",
-        "heater_fan box1_heater_fan_b",
-        "controller_fan box1_board_fan",
-        "controller_fan board_fan",
-        "fan_generic auxiliary_cooling_fan",
-        "heater_generic chamber",
-        "controller_fan chamber_fan",
-        "fan_generic chamber_circulation_fan"
-      ]
-    },
     "default_macros": {
       "cooldown": "SET_HEATER_TEMPERATURE HEATER=extruder TARGET=0\nSET_HEATER_TEMPERATURE HEATER=heater_bed TARGET=0\nSET_HEATER_TEMPERATURE HEATER=chamber TARGET=0",
       "load_filament": {

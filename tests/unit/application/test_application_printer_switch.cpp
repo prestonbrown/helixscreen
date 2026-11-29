@@ -323,14 +323,12 @@ TEST_CASE_METHOD(PrinterSwitchFixture,
 
     ApplicationTestAccess::type_mismatch_shown(app_) = true;
     ApplicationTestAccess::hardware_setup_prompt_shown(app_) = true;
-    ApplicationTestAccess::targeted_reconfig_shown(app_) = true;
 
     ApplicationTestAccess::reset_discovery_session(app_);
 
     CHECK(ApplicationTestAccess::note_hardware_fingerprint(app_, kSameHardware));
     CHECK_FALSE(ApplicationTestAccess::type_mismatch_shown(app_));
     CHECK_FALSE(ApplicationTestAccess::hardware_setup_prompt_shown(app_));
-    CHECK_FALSE(ApplicationTestAccess::targeted_reconfig_shown(app_));
 }
 
 // ============================================================================

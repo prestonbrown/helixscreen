@@ -69,6 +69,7 @@ class ZOffsetWidget : public PanelWidget {
     ObserverGuard pending_observer_;
     ObserverGuard print_active_observer_;
     ObserverGuard save_available_observer_;
+    ObserverGuard step_index_observer_;
     ObserverGuard tools_version_observer_;
     ObserverGuard active_tool_observer_;
     ObserverGuard per_tool_observer_;

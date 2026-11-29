@@ -42,11 +42,11 @@ run_benchmark() {
 }
 
 # Check for existing builds
-NO_NEON_BUILD="$PROJECT_DIR/build/ad5m/bin/helix-screen"
+NO_NEON_BUILD="$PROJECT_DIR/build/armv7/bin/helix-screen"
 
 if [[ ! -f "$NO_NEON_BUILD" ]]; then
     echo "ERROR: No AD5M build found at $NO_NEON_BUILD"
-    echo "Run 'make ad5m-docker' first"
+    echo "Run 'make armv7-docker' first"
     exit 1
 fi
 
@@ -57,11 +57,11 @@ echo "========================================"
 echo "To compare NEON vs non-NEON:"
 echo ""
 echo "1. WITHOUT NEON (current default):"
-echo "   make ad5m-docker -j"
+echo "   make armv7-docker -j"
 echo "   ./scripts/benchmark_neon.sh"
 echo ""
 echo "2. WITH NEON (add to mk/cross.mk TARGET_CFLAGS):"
 echo "   -D__ARM_NEON"
-echo "   make ad5m-docker -j"
+echo "   make armv7-docker -j"
 echo "   ./scripts/benchmark_neon.sh"
 echo "========================================"

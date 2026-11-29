@@ -12,36 +12,100 @@
 #include "ui_event_safety.h"
 #include "ui_modal.h"
 #include "ui_row_text.h"
+#include "ui_settings_fans.h"
+#include "ui_settings_led.h"
+#include "ui_settings_sensors.h"
 #include "ui_severity_card.h"
 #include "ui_toast_manager.h"
 #include "ui_utils.h"
 
+#include "app_globals.h"
 #include "config.h"
 #include "core/update_queue.h"
 #include "hardware_validator.h"
+#include "i_moonraker_api.h"
 #include "lvgl.h"
 #include "printer_state.h"
+#include "spdlog/fmt/fmt.h"
+#include "translation_loader.h"
 #include "ui/ui_widget_helpers.h"
 
 #include <spdlog/spdlog.h>
 
 namespace helix::settings {
 
+namespace inv = helix::inventory;
+
+namespace {
+
+/// A button's label, as a translation key. Empty hides the button.
+const char* action_label(inv::RowAction action) {
+    switch (action) {
+    case inv::RowAction::SetUp:
+    case inv::RowAction::AskTool:
+        return TR_NOOP("Set up");
+    case inv::RowAction::Ignore:
+        return TR_NOOP("Ignore");
+    case inv::RowAction::Watch:
+        return TR_NOOP("Watch");
+    case inv::RowAction::NotATool:
+        return TR_NOOP("Not a tool");
+    case inv::RowAction::IsATool:
+        return TR_NOOP("It's a tool");
+    case inv::RowAction::None:
+    default:
+        return "";
+    }
+}
+
+/// What an All hardware row says about its state, as a translation key.
+const char* state_message(inv::State state) {
+    switch (state) {
+    case inv::State::InUse:
+        return TR_NOOP("In use");
+    case inv::State::Ignored:
+        return TR_NOOP("Ignored: never warns");
+    case inv::State::NotATool:
+        return TR_NOOP("Not a tool: tool changes and per-tool filament won't include this "
+                       "extruder");
+    case inv::State::New:
+        return TR_NOOP("New");
+    case inv::State::Acknowledged:
+    default:
+        return TR_NOOP("Accepted");
+    }
+}
+
+const char* severity_for(HardwareIssueSeverity sev) {
+    switch (sev) {
+    case HardwareIssueSeverity::CRITICAL:
+        return "error";
+    case HardwareIssueSeverity::WARNING:
+        return "warning";
+    case HardwareIssueSeverity::INFO:
+    default:
+        return "info";
+    }
+}
+
+} // namespace
+
 // LIFECYCLE HOOKS
 
 void HardwareHealthOverlay::on_activate() {
     OverlayBase::on_activate();
-
-    // Populate issues from validation result
     populate_hardware_issues();
 }
 
 void HardwareHealthOverlay::on_deactivating(DeactivateReason) {
-    if (hardware_save_dialog_) {
-        helix::ui::modal_hide(hardware_save_dialog_);
-        hardware_save_dialog_ = nullptr;
+    close_dialog();
+}
+
+void HardwareHealthOverlay::close_dialog() {
+    if (lv_obj_t* dialog = dialog_.get()) {
+        dialog_ = nullptr;
+        helix::ui::modal_hide(dialog);
     }
-    pending_hardware_save_.clear();
 }
 
 // INTERNAL METHODS
@@ -50,7 +114,6 @@ void HardwareHealthOverlay::populate_hardware_issues() {
     if (!overlay_root_) {
         return;
     }
-
     if (!printer_state_) {
         spdlog::error("[{}] Cannot populate - printer_state_ not set", get_name());
         return;
@@ -59,177 +122,226 @@ void HardwareHealthOverlay::populate_hardware_issues() {
     const auto& result =
         printer_state_->hardware_validation_state().get_hardware_validation_result();
 
-    // Helper to convert severity enum to string for XML attribute
-    auto severity_to_string = [](HardwareIssueSeverity sev) -> const char* {
-        switch (sev) {
-        case HardwareIssueSeverity::CRITICAL:
-            return "error";
-        case HardwareIssueSeverity::WARNING:
-            return "warning";
-        case HardwareIssueSeverity::INFO:
-        default:
-            return "info";
-        }
-    };
+    // Rows in every list index this, so it restarts with them.
+    rows_.clear();
+    not_a_tool_applies_ = result.not_a_tool_applies;
 
-    // Helper to populate a list with issues
-    auto populate_list = [&](const char* list_name, const std::vector<HardwareIssue>& issues) {
-        lv_obj_t* list = lv_obj_find_by_name(overlay_root_, list_name);
-        if (!list) {
-            spdlog::warn("[{}] Could not find list: {}", get_name(), list_name);
+    auto add_row = [&](lv_obj_t* list, const inv::Item& item, const char* severity,
+                       const char* message) {
+        const inv::RowActions actions = inv::row_actions(item, not_a_tool_applies_);
+        const std::string index = std::to_string(rows_.size());
+        const char* attrs[] = {"severity",  severity,
+                               "message",   message,
+                               "index",     index.c_str(),
+                               "primary",   action_label(actions.primary),
+                               "secondary", action_label(actions.secondary),
+                               nullptr};
+        lv_obj_t* row = static_cast<lv_obj_t*>(lv_xml_create(list, "hardware_issue_row", attrs));
+        if (!row) {
             return;
         }
+        // Printer object names are printer data.
+        helix::ui::set_row_label_text(row, "hardware_name", item.name.c_str());
+        rows_.push_back(item);
+        ui_severity_card_finalize(row);
+    };
 
+    auto list_named = [&](const char* name) -> lv_obj_t* {
+        lv_obj_t* list = lv_obj_find_by_name(overlay_root_, name);
+        if (!list) {
+            spdlog::warn("[{}] Could not find list: {}", get_name(), name);
+            return nullptr;
+        }
         helix::ui::safe_clean_children(list);
+        return list;
+    };
 
-        for (const auto& issue : issues) {
-            // Create row with severity attribute for colored left border
-            const std::string index = std::to_string(issue_names_.size());
-            const char* attrs[] = {"severity", severity_to_string(issue.severity),
-                                   "message",  issue.message.c_str(),
-                                   "index",    index.c_str(),
-                                   nullptr};
-            lv_obj_t* row =
-                static_cast<lv_obj_t*>(lv_xml_create(list, "hardware_issue_row", attrs));
-            if (!row) {
-                continue;
+    auto item_for = [&](const HardwareIssue& issue) {
+        for (const auto& item : result.items) {
+            if (item.name == issue.hardware_name) {
+                return item;
             }
+        }
+        // Core hardware missing has no inventory row: it can only be ignored.
+        return inv::Item{issue.hardware_name, issue.kind, inv::State::Acknowledged, false};
+    };
 
-            // Printer object names are printer data.
-            helix::ui::set_row_label_text(row, "hardware_name", issue.hardware_name.c_str());
-            issue_names_.push_back(issue.hardware_name);
-
-            // Finalize severity_card to show correct icon
-            ui_severity_card_finalize(row);
+    auto populate_issues = [&](const char* list_name, const std::vector<HardwareIssue>& issues) {
+        lv_obj_t* list = list_named(list_name);
+        if (!list) {
+            return;
+        }
+        for (const auto& issue : issues) {
+            add_row(list, item_for(issue), severity_for(issue.severity), issue.message.c_str());
         }
     };
 
-    // Rows in all four lists index this, so it restarts with them.
-    issue_names_.clear();
+    populate_issues("critical_issues_list", result.critical_missing);
+    populate_issues("warning_issues_list", result.expected_missing);
+    populate_issues("info_issues_list", result.newly_discovered);
 
-    // Populate each section
-    populate_list("critical_issues_list", result.critical_missing);
-    populate_list("warning_issues_list", result.expected_missing);
-    populate_list("info_issues_list", result.newly_discovered);
-    populate_list("session_issues_list", result.changed_from_last_session);
+    if (lv_obj_t* list = list_named("inventory_list")) {
+        for (const auto& item : result.items) {
+            if (item.missing() || (item.present && item.state == inv::State::New)) {
+                continue; // listed above
+            }
+            add_row(list, item, item.state == inv::State::InUse ? "success" : "info",
+                    state_message(item.state));
+        }
+    }
 
-    spdlog::debug("[{}] Populated hardware issues: {} critical, {} warning, {} info, {} session",
-                  get_name(), result.critical_missing.size(), result.expected_missing.size(),
-                  result.newly_discovered.size(), result.changed_from_last_session.size());
+    spdlog::debug("[{}] Populated hardware: {} critical, {} not found, {} new, {} rows", get_name(),
+                  result.critical_missing.size(), result.expected_missing.size(),
+                  result.newly_discovered.size(), rows_.size());
 }
 
 // EVENT HANDLERS
 
 void HardwareHealthOverlay::register_callbacks() {
     register_xml_callbacks({
-        {"on_hardware_issue_ignore", [](lv_event_t* e) { on_issue_action(e, true); }},
-        {"on_hardware_issue_save", [](lv_event_t* e) { on_issue_action(e, false); }},
+        {"on_hardware_row_primary", [](lv_event_t* e) { on_row_button(e, true); }},
+        {"on_hardware_row_secondary", [](lv_event_t* e) { on_row_button(e, false); }},
     });
 }
 
-void HardwareHealthOverlay::on_issue_action(lv_event_t* e, bool is_ignore) {
+void HardwareHealthOverlay::on_row_button(lv_event_t* e, bool primary) {
     auto& self = get_hardware_health_overlay();
     const auto index = helix::ui::event_user_int(e);
-    if (!index || *index < 0 || static_cast<size_t>(*index) >= self.issue_names_.size())
-        return;
-    // Copied: acting on it rebuilds the rows and the names with them.
-    const std::string name = self.issue_names_[static_cast<size_t>(*index)];
-    self.handle_hardware_action(name.c_str(), is_ignore);
-}
-
-void HardwareHealthOverlay::handle_hardware_action(const char* hardware_name, bool is_ignore) {
-    if (!hardware_name) {
+    if (!index || *index < 0 || static_cast<size_t>(*index) >= self.rows_.size()) {
         return;
     }
+    self.handle_row_action(static_cast<size_t>(*index), primary);
+}
 
+void HardwareHealthOverlay::handle_row_action(size_t index, bool primary) {
+    if (index >= rows_.size()) {
+        return;
+    }
+    // Copied: acting on it rebuilds the rows.
+    const inv::Item item = rows_[index];
+    const inv::RowActions actions = inv::row_actions(item, not_a_tool_applies_);
+    switch (primary ? actions.primary : actions.secondary) {
+    case inv::RowAction::SetUp:
+        // Opening the setup step answers a New row; a missing row stays as it is
+        // until the role is re-pointed.
+        if (item.present && item.state == inv::State::New) {
+            set_state(item.name, inv::Stored::Acknowledged);
+        }
+        open_setup_step(item.kind);
+        break;
+    case inv::RowAction::Ignore:
+        set_state(item.name, inv::Stored::Ignored);
+        ToastManager::instance().show(ToastSeverity::SUCCESS, lv_tr("Hardware ignored"), 2000);
+        break;
+    case inv::RowAction::Watch:
+        set_state(item.name, inv::Stored::Acknowledged);
+        break;
+    case inv::RowAction::AskTool:
+        confirm_not_a_tool(item.name, /*ask=*/true);
+        break;
+    case inv::RowAction::NotATool:
+        confirm_not_a_tool(item.name, /*ask=*/false);
+        break;
+    case inv::RowAction::IsATool:
+        set_state(item.name, inv::Stored::Acknowledged);
+        offer_restart();
+        break;
+    case inv::RowAction::None:
+    default:
+        break;
+    }
+}
+
+void HardwareHealthOverlay::set_state(const std::string& name, inv::Stored state) {
     Config* config = Config::get_instance();
-    std::string hw_name(hardware_name);
-
-    if (is_ignore) {
-        // "Ignore" - Mark hardware as optional (no confirmation needed)
-        HardwareValidator::set_hardware_optional(config, hw_name, true);
-        ToastManager::instance().show(ToastSeverity::SUCCESS, lv_tr("Hardware marked as optional"),
-                                      2000);
-        spdlog::info("[{}] Marked hardware '{}' as optional", get_name(), hw_name);
-
-        // Remove from cached validation result and refresh overlay
-        if (printer_state_) {
-            printer_state_->hardware_validation_state().remove_hardware_issue(hw_name);
+    HardwareValidator::set_inventory_state(config, name, state);
+    IMoonrakerAPI* api = get_moonraker_api();
+    if (printer_state_ && api) {
+        // validate() is idempotent here: nothing new is recorded and this boot's
+        // missing notices are spent, so it only re-classifies.
+        printer_state_->hardware_validation_state().set_hardware_validation_result(
+            HardwareValidator().validate(config, api->hardware()));
+    }
+    // The button that fired is a child of a list populate_hardware_issues() cleans.
+    // Defer the rebuild off the click stack; safe_clean_children() inside it routes
+    // per-child deletes through lv_obj_delete_async [L081].
+    lifetime_.defer("HardwareHealthOverlay::rebuild", [this]() {
+        if (is_created() && is_visible()) {
+            populate_hardware_issues();
         }
-        // The Ignore button that fired this event is a child of the list cleaned by
-        // populate_hardware_issues(). Defer the rebuild off the click stack; the actual
-        // batch-escape comes from safe_clean_children() inside populate_hardware_issues
-        // which routes per-child deletes through lv_obj_delete_async [L081].
-        lifetime_.defer("HardwareHealthOverlay::rebuild", [this]() {
-            if (is_created() && is_visible())
-                populate_hardware_issues();
-        });
-    } else {
-        // "Save" - Add to expected hardware (with confirmation)
-        // Re-entry guard: two rows tapped in quick succession must not stack
-        // two dialogs over the same pending name.
-        if (hardware_save_dialog_) {
-            helix::ui::modal_hide(hardware_save_dialog_);
-            hardware_save_dialog_ = nullptr;
-        }
+    });
+}
 
-        // Store name for confirmation callback
-        pending_hardware_save_ = hw_name;
+void HardwareHealthOverlay::open_setup_step(inv::Kind kind) {
+    switch (kind) {
+    case inv::Kind::Fan:
+        get_fan_settings_overlay().show(parent_screen_);
+        break;
+    case inv::Kind::Led:
+        get_led_settings_overlay().show(parent_screen_);
+        break;
+    case inv::Kind::FilamentSensor:
+    case inv::Kind::Heater:
+    case inv::Kind::TemperatureSensor:
+        get_sensor_settings_overlay().show(parent_screen_);
+        break;
+    case inv::Kind::Extruder:
+    case inv::Kind::FilamentSystem:
+    default:
+        break;
+    }
+}
 
-        char message_buf[256];
-        snprintf(message_buf, sizeof(message_buf),
-                 "Add '%s' to expected hardware?\n\nYou'll be notified if it's removed later.",
-                 hw_name.c_str());
-
-        helix::ui::ConfirmOptions opts;
-        opts.on_cancel = [this] { handle_hardware_save_cancel(); };
-        opts.on_dismiss = [this] {
-            // Backdrop tap / ESC strands the same pending name cancel clears
-            hardware_save_dialog_ = nullptr;
-            pending_hardware_save_.clear();
+void HardwareHealthOverlay::confirm_not_a_tool(const std::string& name, bool ask) {
+    close_dialog();
+    const std::string message =
+        fmt::format(fmt::runtime(lv_tr("Is {} a tool? Marked Not a tool, tool changes and "
+                                       "per-tool filament won't include it. Its heater still "
+                                       "shows.")),
+                    name);
+    helix::ui::ConfirmOptions opts;
+    opts.owner_token = lifetime_.token();
+    opts.on_dismiss = [this] { dialog_ = nullptr; };
+    if (ask) {
+        opts.cancel_text = lv_tr("It's a tool");
+        opts.on_cancel = [this, name] {
+            dialog_ = nullptr;
+            set_state(name, inv::Stored::Acknowledged);
         };
+    } else {
+        opts.on_cancel = [this] { dialog_ = nullptr; };
+    }
+    dialog_ = helix::ui::modal_confirm(
+        lv_tr("Not a tool"), message.c_str(), ModalSeverity::Warning, lv_tr("Not a tool"),
+        [this, name] {
+            dialog_ = nullptr;
+            set_state(name, inv::Stored::NotATool);
+            offer_restart();
+        },
+        opts);
+}
+
+void HardwareHealthOverlay::offer_restart() {
+    // The confirm callback that got here runs before its dialog closes; the next
+    // dialog opens once that one is gone.
+    lifetime_.defer("HardwareHealthOverlay::offer_restart", [this]() {
+        close_dialog();
+        helix::ui::ConfirmOptions opts;
         opts.owner_token = lifetime_.token();
-
-        // The dialog closes itself on either button; the stored handle only
-        // feeds the close-existing guard above.
-        hardware_save_dialog_ = helix::ui::modal_confirm(
-            lv_tr("Save Hardware"), message_buf, ModalSeverity::Info, lv_tr("Save"),
-            [this] { handle_hardware_save_confirm(); }, opts);
-    }
-}
-
-void HardwareHealthOverlay::handle_hardware_save_confirm() {
-    // Runs from the dialog's confirm callback, BEFORE it self-closes; drop the
-    // stale handle now so nothing re-hides an exiting/reused dialog address.
-    hardware_save_dialog_ = nullptr;
-
-    Config* cfg = Config::get_instance();
-
-    HardwareValidator::add_expected_hardware(cfg, pending_hardware_save_);
-    ToastManager::instance().show(ToastSeverity::SUCCESS, lv_tr("Hardware saved to config"), 2000);
-    spdlog::info("[{}] Added hardware '{}' to expected list", get_name(), pending_hardware_save_);
-
-    // Remove from cached validation result and refresh overlay
-    if (printer_state_) {
-        printer_state_->hardware_validation_state().remove_hardware_issue(pending_hardware_save_);
-    }
-    // Defer rebuild for consistency with the Ignore path. The actual batch-escape
-    // comes from safe_clean_children() inside populate_hardware_issues [L081].
-    {
-        lifetime_.defer("HardwareHealthOverlay::rebuild", [this]() {
-            if (is_created() && is_visible())
-                populate_hardware_issues();
-        });
-    }
-    pending_hardware_save_.clear();
-}
-
-void HardwareHealthOverlay::handle_hardware_save_cancel() {
-    // Runs from the dialog's cancel callback, BEFORE it self-closes; drop the
-    // stale handle now so nothing re-hides an exiting/reused dialog address.
-    hardware_save_dialog_ = nullptr;
-
-    pending_hardware_save_.clear();
+        opts.cancel_text = lv_tr("Later");
+        opts.on_cancel = [this] { dialog_ = nullptr; };
+        opts.on_dismiss = [this] { dialog_ = nullptr; };
+        dialog_ = helix::ui::modal_confirm(
+            lv_tr("Restart to apply"),
+            lv_tr("The tool list is read when HelixScreen connects. Restart now to apply the "
+                  "change."),
+            ModalSeverity::Info, lv_tr("Restart now"),
+            [this] {
+                dialog_ = nullptr;
+                app_request_restart_service();
+            },
+            opts);
+    });
 }
 
 } // namespace helix::settings

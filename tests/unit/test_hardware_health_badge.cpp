@@ -32,7 +32,7 @@ namespace {
 
 /// Every badge in the headline slot, in XML order.
 constexpr const char* kBadgeNames[] = {"status_icon_container", "status_icon_container_warn",
-                                       "status_icon_container_crit"};
+                                       "status_icon_container_crit", "status_icon_container_info"};
 
 /// Builds the real overlay from production XML.
 ///
@@ -85,6 +85,7 @@ TEST_CASE_METHOD(HardwareHealthBadgeFixture,
         {static_cast<int>(HardwareStatusLevel::OK), "status_icon_container"},
         {static_cast<int>(HardwareStatusLevel::ATTENTION), "status_icon_container_warn"},
         {static_cast<int>(HardwareStatusLevel::CRITICAL), "status_icon_container_crit"},
+        {static_cast<int>(HardwareStatusLevel::INFO), "status_icon_container_info"},
     };
 
     for (const auto& expected : cases) {
@@ -100,7 +101,7 @@ TEST_CASE_METHOD(HardwareHealthBadgeFixture,
 }
 
 TEST_CASE_METHOD(HardwareHealthBadgeFixture,
-                 "hardware_health_overlay: newly discovered hardware alerts in the headline",
+                 "hardware_health_overlay: new hardware alone is information in the headline",
                  "[hardware][hardware-validation][ui]") {
     REQUIRE(root_ != nullptr);
 
@@ -111,6 +112,15 @@ TEST_CASE_METHOD(HardwareHealthBadgeFixture,
     process_lvgl(10);
 
     REQUIRE(badge_hidden("status_icon_container"));
-    REQUIRE_FALSE(badge_hidden("status_icon_container_warn"));
+    REQUIRE(badge_hidden("status_icon_container_warn"));
     REQUIRE(badge_hidden("status_icon_container_crit"));
+    REQUIRE_FALSE(badge_hidden("status_icon_container_info"));
+
+    // Something missing as well turns it into a warning.
+    result.expected_missing.push_back(
+        HardwareIssue::warning("neopixel lights", HardwareType::LED, "Not found"));
+    get_printer_state().hardware_validation_state().set_hardware_validation_result(result);
+    process_lvgl(10);
+    REQUIRE_FALSE(badge_hidden("status_icon_container_warn"));
+    REQUIRE(badge_hidden("status_icon_container_info"));
 }

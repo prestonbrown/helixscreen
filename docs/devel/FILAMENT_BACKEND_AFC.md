@@ -998,7 +998,7 @@ backend is an `IDryer`: `get_dryer_info(unit)` answers for the ACE units that ha
 |--------|---------|
 | Start | `AFC_ACE_DRY UNIT=<name> TEMP=<°C> DURATION=<minutes>`. `FAN` is left at AFC's default: the ACE Pro firmware ignores it and runs its fan at 7000 rpm. `ROTATE=1` is not offered |
 | Stop | `AFC_ACE_DRY_STOP UNIT=<name>` |
-| Change temp or time | Stop, then start again with what is left (`helix::ace::restart_request`) |
+| Change temp or time | Stop, then start again with what is left (`helix::restart_drying`) |
 
 AFC also registers a `temperature_ace` sensor type for `[temperature_sensor]` sections; such
 a sensor is an ordinary Klipper temperature sensor and needs nothing AFC-specific.
