@@ -159,11 +159,25 @@ run_gate() {
     [ "$status" -eq 0 ]
 }
 
-@test "allows an SSID handed to names_in_text to scrub" {
+@test "allows an SSID handed to names_in_text to scrub as its second argument" {
     run_gate 'void f() {
     spdlog::error("[HiddenNetworkModal] Joining failed: @@", helix::redact::names_in_text(error, ssid));
 }'
     [ "$status" -eq 0 ]
+}
+
+@test "flags an SSID passed to one-argument names_in_text, which scrubs only shapes" {
+    run_gate 'void f() {
+    spdlog::error("[WifiBackend] Joining failed: @@", helix::redact::names_in_text(ssid));
+}'
+    [ "$status" -ne 0 ]
+}
+
+@test "flags an SSID in the text argument of two-argument names_in_text" {
+    run_gate 'void f() {
+    spdlog::error("[WifiBackend] Joining failed: @@", helix::redact::names_in_text(target_ssid, other));
+}'
+    [ "$status" -ne 0 ]
 }
 
 @test "allows a redacted MAC" {
