@@ -216,13 +216,14 @@ WiFiError WifiBackendMock::connect_network(const std::string& ssid, const std::s
 }
 
 WiFiError WifiBackendMock::disconnect_network() {
-    if (!connected_) {
+    const auto [connected, ssid] = connection();
+    if (!connected) {
         spdlog::debug("[WifiBackend] Mock: disconnect_network called but not connected");
         return WiFiErrorHelper::success(); // Not an error - idempotent operation
     }
 
     spdlog::info("[WifiBackend] Mock: Disconnecting from '{}'",
-                 connected_ssid_); // PII_OK: mock backend, fixture SSIDs
+                 ssid); // PII_OK: mock backend, fixture SSIDs
 
     set_connected_state(false);
 
@@ -269,7 +270,8 @@ WiFiError WifiBackendMock::forget_network(const std::string& ssid) {
     if (had_store)
         helix::wifi::store::remove(ssid);
 
-    if (connected_ && connected_ssid_ == ssid) {
+    const auto [connected, connected_ssid] = connection();
+    if (connected && connected_ssid == ssid) {
         set_connected_state(false);
         dispatch_event("DISCONNECTED", "reason=forgotten");
     }
@@ -411,6 +413,11 @@ void WifiBackendMock::set_connected_state(bool connected, const std::string& ssi
     }
     connected_ip_ = ip;
     connected_signal_ = signal;
+}
+
+std::pair<bool, std::string> WifiBackendMock::connection() {
+    std::lock_guard<std::mutex> lock(status_mutex_);
+    return {connected_, connected_ssid_};
 }
 
 std::unique_ptr<helix::net::LinkEvents> WifiBackendMock::open_address_events() {
