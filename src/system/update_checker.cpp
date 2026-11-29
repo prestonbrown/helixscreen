@@ -2732,7 +2732,7 @@ void UpdateChecker::do_install(const std::string& tarball_path, InstallOrigin or
     // The sentinel is NOT deleted by the update service — the path watcher can fire
     // multiple times after an atomic swap.  Cleaned up on next successful startup.
     //
-    // Write to ~/.helixscreen/ (survives PrivateTmp, accessible from update.service).
+    // Written beside the install (survives PrivateTmp, read by update.service).
     // Also write legacy /tmp sentinel for backward compat with old service files.
     write_self_restart_sentinel();
     // installing_ stays set: the process exits right after the status hold, and a
@@ -2977,8 +2977,23 @@ void UpdateChecker::handle_external_update_complete() {
 
 // Static helpers
 
+std::string UpdateChecker::self_restart_sentinel_dir(const std::string& install_root) {
+    const auto slash = install_root.find_last_of('/');
+    if (install_root.empty() || slash == std::string::npos) {
+        return app_constants::update::backup_fallback_dir();
+    }
+    return install_root.substr(0, slash) + "/.helixscreen";
+}
+
+namespace {
+std::string self_restart_sentinel_path() {
+    return UpdateChecker::self_restart_sentinel_dir(app_get_install_root()) +
+           "/self_restart_sentinel";
+}
+} // namespace
+
 bool UpdateChecker::write_self_restart_sentinel(int installer_pid) {
-    const std::string dir = app_constants::update::backup_fallback_dir();
+    const std::string dir = self_restart_sentinel_dir(app_get_install_root());
     const std::string sentinel = dir + "/self_restart_sentinel";
     std::error_code ec;
     std::filesystem::create_directories(dir, ec);
@@ -2998,7 +3013,7 @@ bool UpdateChecker::write_self_restart_sentinel(int installer_pid) {
 }
 
 bool UpdateChecker::sentinel_installer_running() {
-    std::ifstream in(app_constants::update::backup_fallback_dir() + "/self_restart_sentinel");
+    std::ifstream in(self_restart_sentinel_path());
     long pid = 0;
     if (!(in >> pid) || pid <= 0) {
         return false; // no file, or written without an installer (a restart is underway)
@@ -3016,8 +3031,7 @@ void UpdateChecker::settle_self_restart_sentinel(bool installed) {
     }
     // Nothing was installed, so no restart follows: a sentinel left behind would
     // make helixscreen-update.path skip the restart after a later Moonraker update.
-    const std::string sentinel =
-        app_constants::update::backup_fallback_dir() + "/self_restart_sentinel";
+    const std::string sentinel = self_restart_sentinel_path();
     std::error_code ec;
     std::filesystem::remove(sentinel, ec);
 }
@@ -4031,8 +4045,7 @@ void helix::request_update_manager_refresh(helix::IMoonrakerClient& client,
 void UpdateChecker::settle_sentinel_after_connect(helix::IMoonrakerClient& client) {
     namespace fs = std::filesystem;
     std::error_code ec;
-    const std::string sentinel =
-        app_constants::update::backup_fallback_dir() + "/self_restart_sentinel";
+    const std::string sentinel = self_restart_sentinel_path();
     if (installing_.load() || sentinel_installer_running()) {
         spdlog::info("[UpdateChecker] Keeping the self-restart sentinel: install.sh is running");
         return;

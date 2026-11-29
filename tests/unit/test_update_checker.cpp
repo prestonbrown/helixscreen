@@ -114,6 +114,35 @@ TEST_CASE("Self-restart sentinel creates a missing fallback dir", "[update_check
     fs::remove_all(root);
 }
 
+TEST_CASE("The self-restart sentinel lives where the update unit and the launcher look",
+          "[update_checker][sentinel]") {
+    std::string src = __FILE__;
+    const auto pos = src.rfind("/tests/unit/");
+    const std::string repo = pos == std::string::npos ? "." : src.substr(0, pos);
+    auto read = [&](const std::string& rel) {
+        std::ifstream in(repo + "/" + rel);
+        REQUIRE(in);
+        return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    };
+
+    // Both readers name the directory beside the install, never the app's $HOME:
+    // the install can live outside it (/opt, /usr/data) with $HOME read-only.
+    CHECK(read("config/helixscreen-update.service")
+              .find("\"@@INSTALL_PARENT@@/.helixscreen/self_restart_sentinel\"") !=
+          std::string::npos);
+    CHECK(read("scripts/helix-launcher.sh")
+              .find("\"$(dirname \"${INSTALL_DIR}\")/.helixscreen/self_restart_sentinel\"") !=
+          std::string::npos);
+
+    CHECK(UpdateChecker::self_restart_sentinel_dir("/opt/helixscreen") == "/opt/.helixscreen");
+    CHECK(UpdateChecker::self_restart_sentinel_dir("/usr/data/helixscreen") ==
+          "/usr/data/.helixscreen");
+    CHECK(UpdateChecker::self_restart_sentinel_dir("/home/pi/helixscreen") ==
+          "/home/pi/.helixscreen");
+    CHECK(UpdateChecker::self_restart_sentinel_dir("") ==
+          helix::app_constants::update::backup_fallback_dir());
+}
+
 TEST_CASE("The install-time sentinel stays only for an install that succeeded",
           "[update_checker][sentinel]") {
     namespace fs = std::filesystem;
