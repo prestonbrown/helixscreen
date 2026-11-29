@@ -64,7 +64,7 @@ struct CancelOfferedFixture : public HelixTestFixture {
 TEST_CASE_METHOD(CancelOfferedFixture, "Backends whose cancel() cannot act offer no Cancel",
                  "[ams][cancel]") {
     SECTION("Snapmaker U1") {
-        helix::test::WiredBackend<AmsBackendSnapmaker> backend;
+        helix::test::StartedBackend<AmsBackendSnapmaker> backend;
         backend.fire_status(feed_frame(2, "load_feeding"));
         REQUIRE(backend.get_current_action() == AmsAction::LOADING);
         CHECK(backend.cancel().result == AmsResult::NOT_SUPPORTED);
