@@ -1281,7 +1281,9 @@ TEST_CASE("ACE unload refused at the send unwinds UNLOADING", "[ams][ace][1720]"
     helper.set_running(true);
     helper.dispatch_via_base = true;
 
-    auto err = helper.unload_filament(0);
+    // The active-head sentinel: this helper has no slots, and a slot index
+    // would be refused before the dispatch this case is about.
+    auto err = helper.unload_active_filament();
     REQUIRE_FALSE(err.success());
 
     // The refusal came from the dispatch itself, not the capture seam.

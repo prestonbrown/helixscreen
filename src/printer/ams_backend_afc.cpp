@@ -5460,8 +5460,7 @@ AmsError AmsBackendAfc::do_unload_filament(int slot_index) {
         // Resolve the requested lane so AFC unloads THAT lane, picking up its
         // tool first if it isn't the one on the shuttle (#999). slot_index < 0
         // (the default) means "unload whatever is loaded" and leaves lane_name
-        // empty; an out-of-range index resolves to "" too, falling back to the
-        // active-lane unload.
+        // empty. An index no slot has is refused before this hook runs.
         lane_name = slots_.name_of(slot_index);
     }
 
