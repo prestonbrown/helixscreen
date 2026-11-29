@@ -65,6 +65,12 @@ class WiFiManagerTestAccess {
         wm.handle_auth_failed(data);
     }
 
+    /// Deliver @p result as the current connect attempt's outcome for @p ssid,
+    /// as the backend's connect callback does.
+    static void finish_connect(WiFiManager& wm, const std::string& ssid, const WiFiError& result) {
+        wm.apply_connect_result(wm.connect_generation_, ssid, result);
+    }
+
     /// Drive handle_init_failed() exactly as the backend's INIT_FAILED event
     /// would. The NM->wpa fallback it schedules runs on the next queue drain.
     static void fire_init_failed(WiFiManager& wm, bool silent, const std::string& msg) {

@@ -87,8 +87,9 @@ PII_PATTERNS = [
 ]
 
 # Calls whose result is already safe. Their arguments are removed before the
-# PII scan so that redact::ssid(status.ssid) does not flag on `status.ssid`.
-REDACT_CALL_RE = re.compile(r"(?:\bhelix::)?\bredact::(?:ssid|mac)\s*\(")
+# PII scan so that redact::ssid(status.ssid) does not flag on `status.ssid`;
+# names_in_text(text, ssid) takes the network's name in order to scrub it.
+REDACT_CALL_RE = re.compile(r"(?:\bhelix::)?\bredact::(?:ssid|mac|names_in_text)\s*\(")
 
 # Expressions that mention an identifier but yield its length or emptiness
 # rather than its value. `mac.size()` and `bt_mac.empty()` disclose nothing, and

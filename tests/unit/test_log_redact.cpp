@@ -557,6 +557,15 @@ TEST_CASE("redact::names_in_text scrubs nmcli's quoting and an escaped quote in 
     CHECK(escaped.find("reason=WRONG_KEY") != std::string::npos);
 }
 
+TEST_CASE("redact::names_in_text scrubs wpa_supplicant's SET_NETWORK command",
+          "[redact][privacy][wifi]") {
+    const std::string out = helix::redact::names_in_text(
+        "Command failed: SET_NETWORK 0 ssid \"Home Net\" (error code: -2)");
+    CHECK(out.find("Home Net") == std::string::npos);
+    CHECK(out.find("\" (error code: -2)") != std::string::npos);
+    CHECK(helix::redact::names_in_text("SET_NETWORK 0 scan_ssid 1") == "SET_NETWORK 0 scan_ssid 1");
+}
+
 TEST_CASE("redact::names_in_text handles bare values, repeats and lookalike keys",
           "[redact][privacy][wifi]") {
     const std::string bare =

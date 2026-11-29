@@ -12,6 +12,7 @@
 #include "../test_fixtures.h"
 #include "../test_helpers/wifi_manager_test_access.h"
 #include "../ui_test_utils.h"
+#include "log_redact.h"
 #include "wifi_backend.h"
 #include "wifi_backend_mock.h"
 #include "wifi_manager.h"
@@ -119,9 +120,10 @@ TEST_CASE_METHOD(LVGLTestFixture, "WiFiManager reports the backend's own reason 
     REQUIRE_FALSE(error.empty());
     REQUIRE(error != lv_tr("Connection failed. Check password."));
     REQUIRE(error != lv_tr("Connection failed. Check credentials."));
-    // The toast carries it too.
+    // The toast carries it too, with the network's name scrubbed, since the toast is logged.
     REQUIRE_FALSE(toasts.errors.empty());
-    REQUIRE(toasts.errors.front().find(error) != std::string::npos);
+    REQUIRE(toasts.errors.front().find(helix::redact::names_in_text(error, "NotInScanResults")) !=
+            std::string::npos);
 }
 
 // ============================================================================
