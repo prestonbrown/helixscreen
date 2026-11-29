@@ -292,6 +292,8 @@ capability rather than by naming the machine.
 | `CALIBRATE_VFA T=<n>` | Mounts head n, zeroes the gcode offset, moves to X130 Y130, runs `STEPPER_RESONANCE_FACTORY_CALIBRATE`, parks the head, then `SAVE_CONFIG` | Advanced ▸ Vertical Artifact Compensation, with a tool picker | the procedure table in `src/printer/stepper_resonance_calibration.cpp` |
 | `AIR_CIRCULATION_INTERNAL` / `_EXTERNAL` / `_STOP` | Recirculate (heat 0.9, loop 0.3), exhaust (chamber 0.5, cool 0.7), all four chamber fans off | **Chamber air** row on the fan overlay | `kProviders` in `src/printer/chamber_air_modes.cpp`; see [`CHAMBER_HEATER.md`](../CHAMBER_HEATER.md#chamber-air-modes) |
 
+An older Z-Mod whose `CALIBRATE_EXTRUDERS` does not forward `{rawparams}` to `_T_CALIBRATE_EXTRUDERS` measures every head whatever the picker chose; the run's `[CALIB] T<n>` lines show which heads it measured, and no head reads `Skipped`.
+
 **Stepper resonance calibration** (`include/stepper_resonance_calibration.h`,
 `helix::stepper_resonance_cal`) does not depend on Z-Mod. `Procedure resolve(hw)` returns
 `{name, per_tool, needs_home, restarts_klipper, build}` from a table in

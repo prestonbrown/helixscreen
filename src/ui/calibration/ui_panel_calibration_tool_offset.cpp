@@ -19,6 +19,7 @@
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
 #include "display_numbering.h"
+#include "filament_op_execute.h"
 #include "format_utils.h"
 #include "i_moonraker_api.h"
 #include "lvgl.h"
@@ -702,9 +703,12 @@ void open_tool_offset_cal_panel(lv_obj_t* parent_screen) {
         return;
     }
     case cal::ProcedureKind::PrinterPrompt: {
-        // A macro that can leave heads out asks which to measure first; the
-        // picker's rows are the changer's heads, so it needs its backend.
-        if (procedure.subset_heads > 0 && AmsState::instance().get_backend()) {
+        // A macro that can leave heads out asks which to measure first. The
+        // picker's rows are the backend's heads; with none known yet (no
+        // backend, or one still discovering) the bare macro measures them all.
+        AmsBackend* backend = AmsState::instance().get_backend();
+        if (procedure.subset_heads > 0 && backend &&
+            !read_filament_head_view(backend, get_printer_state()).heads.empty()) {
             BatchFilamentModal::show_owned(
                 HeadPickOp::CalibrateOffsets, [procedure](const std::vector<HeadPickRow>& chosen) {
                     std::vector<int> heads;

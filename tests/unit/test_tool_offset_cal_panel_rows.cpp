@@ -116,6 +116,25 @@ TEST_CASE_METHOD(ToolCalRowsFixture,
 }
 
 TEST_CASE_METHOD(ToolCalRowsFixture,
+                 "tool offset entry: Z-Mod with no heads known yet sends the bare macro",
+                 "[ui_integration][toolchanger][tool_offset_cal]") {
+    // A backend still discovering its tools has no heads to offer: an empty
+    // picker could never start the run, so every head is measured.
+    helix::AmsState::instance().init_subjects(true);
+    helix::test::RegisteredBackend<helix::test::ToolChangerHelper> tc(0);
+    get_printer_state().set_hardware(creator5(/*opencreator=*/false));
+    helix::ui::UpdateQueue::instance().drain();
+    client->clear_gcode_script_history();
+
+    helix::ui::open_tool_offset_cal_panel(lv_screen_active());
+    process_lvgl(50);
+    helix::ui::UpdateQueue::instance().drain();
+
+    CHECK(Modal::get_top() == nullptr);
+    CHECK(sent(client->gcode_script_history(), "CALIBRATE_EXTRUDERS"));
+}
+
+TEST_CASE_METHOD(ToolCalRowsFixture,
                  "tool offset entry: OpenCreator's wizard is sent at once, with no head picker",
                  "[ui_integration][toolchanger][tool_offset_cal]") {
     helix::AmsState::instance().init_subjects(true);
