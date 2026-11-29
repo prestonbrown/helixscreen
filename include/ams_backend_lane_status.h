@@ -55,6 +55,22 @@ class AmsBackendLaneStatus : public AmsSubscriptionBackend {
 
     AmsError recover() override;
     AmsError reset() override;
+    /// The spec defines no reset or recovery command: both always refuse.
+    [[nodiscard]] bool reset_available() const override {
+        return false;
+    }
+    [[nodiscard]] bool recover_available() const override {
+        return false;
+    }
+    /// Constant capability answers; see BackendTraits.
+    static constexpr BackendTraits kTraits = [] {
+        BackendTraits t;
+        t.supports_reset = false;
+        return t;
+    }();
+    [[nodiscard]] BackendTraits traits() const override {
+        return kTraits;
+    }
     AmsError cancel() override;
 
     /// The producer owns every record; an edit here would be a second writer.

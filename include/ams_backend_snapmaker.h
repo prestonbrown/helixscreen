@@ -383,6 +383,13 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
     // Recovery (not supported)
     AmsError recover() override;
     AmsError reset() override;
+    /// reset() and recover() always refuse here.
+    [[nodiscard]] bool reset_available() const override {
+        return false;
+    }
+    [[nodiscard]] bool recover_available() const override {
+        return false;
+    }
     AmsError cancel() override;
     /// cancel() has nothing to send on this firmware, so no Abort is offered.
     [[nodiscard]] bool can_cancel_operation() const override {
