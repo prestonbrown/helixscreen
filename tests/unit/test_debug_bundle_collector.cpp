@@ -2782,3 +2782,17 @@ TEST_CASE("DebugBundleCollector: sanitize_value fails closed on a pattern that g
         helix::DebugBundleCollector::sanitize_value(dense + " password=hunter2");
     CHECK(out.find("hunter2") == std::string::npos);
 }
+
+// Home Assistant and similar services put the webhook's secret id in the path,
+// on a host the known-service list does not name.
+TEST_CASE("DebugBundleCollector: sanitize_value redacts a webhook id in a URL path",
+          "[debug-bundle][sanitize][2133]") {
+    check_redact_rows({
+        {"POST https://ha.local:8123/api/webhook/print_done_a8f3c2 -> 200",
+         {"print_done_a8f3c2"},
+         {"https://ha.local:8123/api/webhook/[REDACTED] -> 200"}},
+        {"https://hooks.example.net/webhooks/T0123/B456/xyz?fmt=json",
+         {"T0123", "xyz"},
+         {"/webhooks/[REDACTED]?fmt=json"}},
+    });
+}
