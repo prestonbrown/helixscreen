@@ -432,7 +432,7 @@ TEST_CASE("should_trim_heap_periodically: below the threshold there is nothing t
     HeapTrimState state;
 
     SECTION("an unreadable free count never trims and changes nothing") {
-        REQUIRE(state.free_at_last_trim == std::nullopt);
+        REQUIRE(state.lowest_free == std::nullopt);
         CHECK_FALSE(should_trim_heap_periodically(state, std::nullopt, 0));
         CHECK(state.last_trim_ms == std::nullopt);
     }
@@ -446,20 +446,23 @@ TEST_CASE("should_trim_heap_periodically: below the threshold there is nothing t
         REQUIRE(should_trim_heap_periodically(state, 50 * kMb, 1000));
         CHECK_FALSE(
             should_trim_heap_periodically(state, std::nullopt, kHeapTrimMinIntervalMs + 1000));
-        CHECK(state.free_at_last_trim == 50 * kMb);
+        CHECK(state.lowest_free == 50 * kMb);
     }
 
     SECTION("a reading under the threshold after a trim forgets it") {
         REQUIRE(should_trim_heap_periodically(state, 50 * kMb, 1000));
         CHECK_FALSE(should_trim_heap_periodically(state, kHeapTrimFreeThresholdBytes - 1, 2000));
-        CHECK(state.free_at_last_trim == std::nullopt);
-        // The same 50 MB is a new rise now, not growth past the forgotten trim.
+        CHECK(state.lowest_free == std::nullopt);
+        // The same 50 MB is a new rise, but the floor still counts from the trim.
+        CHECK_FALSE(
+            should_trim_heap_periodically(state, 50 * kMb, 1000 + kHeapTrimMinIntervalMs - 1));
+        CHECK(state.lowest_free == std::nullopt); // a refused first rise records no low
         CHECK(should_trim_heap_periodically(state, 50 * kMb, 1000 + kHeapTrimMinIntervalMs));
     }
 }
 
 TEST_CASE("should_trim_heap_periodically: the first trim waits for the threshold, later ones for "
-          "that much growth",
+          "that much rise",
           "[memory][heap-trim][2215]") {
     constexpr size_t kMb = 1024 * 1024;
     constexpr uint32_t kLater = kHeapTrimMinIntervalMs; // the floor has passed at kLater
@@ -468,22 +471,52 @@ TEST_CASE("should_trim_heap_periodically: the first trim waits for the threshold
     SECTION("the threshold itself is enough for the first trim") {
         REQUIRE(should_trim_heap_periodically(state, kHeapTrimFreeThresholdBytes, 0));
         CHECK(state.last_trim_ms == 0);
-        CHECK(state.free_at_last_trim == kHeapTrimFreeThresholdBytes);
+        CHECK(state.lowest_free == kHeapTrimFreeThresholdBytes);
     }
 
-    SECTION("a level held after a trim is not growth") {
+    SECTION("a level held after a trim is not a rise") {
         REQUIRE(should_trim_heap_periodically(state, 60 * kMb, 0));
         CHECK_FALSE(should_trim_heap_periodically(state, 60 * kMb, kLater));
         CHECK_FALSE(should_trim_heap_periodically(state, 60 * kMb + kHeapTrimFreeThresholdBytes - 1,
                                                   10 * kLater));
-        CHECK(state.free_at_last_trim == 60 * kMb);
+        CHECK(state.lowest_free == 60 * kMb);
     }
 
-    SECTION("growth by the threshold since the last trim trims again") {
+    SECTION("a rise of the threshold above the low trims again") {
         REQUIRE(should_trim_heap_periodically(state, 60 * kMb, 0));
         CHECK(should_trim_heap_periodically(state, 60 * kMb + kHeapTrimFreeThresholdBytes, kLater));
-        CHECK(state.free_at_last_trim == 60 * kMb + kHeapTrimFreeThresholdBytes);
+        CHECK(state.lowest_free == 60 * kMb + kHeapTrimFreeThresholdBytes);
         CHECK(state.last_trim_ms == kLater);
+    }
+}
+
+TEST_CASE("should_trim_heap_periodically: free space that drops and comes back is stranded again",
+          "[memory][heap-trim][2215]") {
+    constexpr size_t kMb = 1024 * 1024;
+    constexpr uint32_t kLater = kHeapTrimMinIntervalMs; // the floor has passed at kLater
+    HeapTrimState state;
+
+    SECTION("a swing as wide as the threshold trims again at the old level") {
+        REQUIRE(should_trim_heap_periodically(state, 300 * kMb, 0));
+        CHECK_FALSE(should_trim_heap_periodically(state, 100 * kMb, kLater));
+        CHECK(state.lowest_free == 100 * kMb);
+        CHECK(should_trim_heap_periodically(state, 300 * kMb, 2 * kLater));
+        CHECK(state.lowest_free == 300 * kMb);
+    }
+
+    SECTION("a narrower swing does not") {
+        REQUIRE(should_trim_heap_periodically(state, 300 * kMb, 0));
+        CHECK_FALSE(should_trim_heap_periodically(state, 290 * kMb, kLater));
+        CHECK_FALSE(should_trim_heap_periodically(state, 300 * kMb, 2 * kLater));
+        CHECK(state.lowest_free == 290 * kMb);
+    }
+
+    SECTION("the low follows the free space down while the floor holds") {
+        REQUIRE(should_trim_heap_periodically(state, 100 * kMb, 0));
+        CHECK_FALSE(should_trim_heap_periodically(state, 40 * kMb, 1000));
+        CHECK(state.lowest_free == 40 * kMb);
+        // 40 MB above that low is a rise, and the floor has passed.
+        CHECK(should_trim_heap_periodically(state, 80 * kMb, kLater));
     }
 }
 
@@ -499,7 +532,7 @@ TEST_CASE(
     SECTION("a sample inside the floor is refused and nothing is recorded") {
         CHECK_FALSE(should_trim_heap_periodically(state, grown, kT0 + kHeapTrimMinIntervalMs - 1));
         CHECK(state.last_trim_ms == kT0);
-        CHECK(state.free_at_last_trim == 50 * kMb);
+        CHECK(state.lowest_free == 50 * kMb);
         // The first sample after the floor fires while the free space still qualifies.
         CHECK(should_trim_heap_periodically(state, grown, kT0 + kHeapTrimMinIntervalMs));
     }
@@ -510,6 +543,51 @@ TEST_CASE(
         REQUIRE(should_trim_heap_periodically(wrapping, 50 * kMb, kBeforeWrap));
         CHECK_FALSE(should_trim_heap_periodically(wrapping, grown, 0x00001000u));
         CHECK(should_trim_heap_periodically(wrapping, grown, 0x00007000u));
+    }
+}
+
+TEST_CASE("heap_read_due: the allocator is read once RSS rose by the threshold, or the backstop "
+          "elapsed",
+          "[memory][heap-trim][2215]") {
+    constexpr size_t kMbOfKb = 1024; // kB per MB: RSS readings are in kB
+    const size_t kThresholdKb = kHeapTrimFreeThresholdBytes / 1024;
+    HeapReadGate gate;
+
+    SECTION("the first sample reads") {
+        CHECK(heap_read_due(gate, 50 * kMbOfKb, 1000));
+        CHECK(gate.lowest_rss_kb == 50 * kMbOfKb);
+        CHECK(gate.last_read_ms == 1000);
+    }
+
+    SECTION("an RSS within the threshold of its low is not read") {
+        REQUIRE(heap_read_due(gate, 50 * kMbOfKb, 1000));
+        CHECK_FALSE(heap_read_due(gate, 50 * kMbOfKb + kThresholdKb - 1, 2000));
+        CHECK(gate.lowest_rss_kb == 50 * kMbOfKb);
+        CHECK(gate.last_read_ms == 1000);
+    }
+
+    SECTION("a drop, then a rise of the threshold above the new low, reads") {
+        REQUIRE(heap_read_due(gate, 50 * kMbOfKb, 1000));
+        CHECK_FALSE(heap_read_due(gate, 20 * kMbOfKb, 2000));
+        CHECK(gate.lowest_rss_kb == 20 * kMbOfKb);
+        CHECK_FALSE(heap_read_due(gate, 20 * kMbOfKb + kThresholdKb - 1, 3000));
+        CHECK(heap_read_due(gate, 20 * kMbOfKb + kThresholdKb, 4000));
+        CHECK(gate.lowest_rss_kb == 20 * kMbOfKb + kThresholdKb);
+        CHECK(gate.last_read_ms == 4000);
+    }
+
+    SECTION("without a rise, the backstop reads") {
+        constexpr uint32_t kT0 = 7000;
+        REQUIRE(heap_read_due(gate, 50 * kMbOfKb, kT0));
+        CHECK_FALSE(heap_read_due(gate, 50 * kMbOfKb, kT0 + kHeapTrimReadBackstopMs - 1));
+        CHECK(heap_read_due(gate, 50 * kMbOfKb, kT0 + kHeapTrimReadBackstopMs));
+    }
+
+    SECTION("the backstop is measured across the counter's wrap") {
+        constexpr uint32_t kBeforeWrap = 0xFFFFF000u; // + kHeapTrimReadBackstopMs is 0x000483E0
+        REQUIRE(heap_read_due(gate, 50 * kMbOfKb, kBeforeWrap));
+        CHECK_FALSE(heap_read_due(gate, 50 * kMbOfKb, 0x000483DFu));
+        CHECK(heap_read_due(gate, 50 * kMbOfKb, 0x000483E0u));
     }
 }
 
