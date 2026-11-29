@@ -367,6 +367,12 @@ untouched. The drawing keeps at least half the size its width gives it; past tha
 gives up the rest. In portrait the AMS panels scroll, so the sidebar's actions stand below
 the diagram at their own height.
 
+**A head on a short canvas.** Without a view scale a head's size comes from the breakpoint,
+not the canvas, so `canvas_head_scale()` (path) and `compute_sys_layout()` (overview) shrink it,
+down to `kMinHeadScale`, until it stands no taller than the canvas above the line its topology
+stands the glyph on. `[toolhead_fit]` pins every style's drawn bounds inside the canvas at each
+breakpoint's scale and a range of heights.
+
 **Lane numbers and labels under a drawn unit.** Each lane's sensor band, and the number on
 it, stands below where the lane leaves the drawing's slanted foot by half a number
 (`set_lane_band_drop`). Where the numbers alternate rows, odd lanes drop a number further
