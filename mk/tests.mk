@@ -374,16 +374,16 @@ TEST_APP_OBJS := $(filter-out \
 # the host. The gate decides what SHIPS, not what is testable, so add the object
 # back for the test link. $(sort) keeps this idempotent on the platforms where
 # APP_OBJS already contains it.
-TEST_APP_OBJS := $(sort $(TEST_APP_OBJS) $(OBJ_DIR)/system/pwm_sound_backend.o)
+TEST_APP_OBJS := $(sort $(TEST_APP_OBJS) $(OBJ_DIR)/sound/pwm_sound_backend.o)
 # The jz_pwm backend is platform-gated out of APP_SRCS (ad5x ships it), but
 # tests/unit/test_jz_pwm_sound_backend.cpp exercises its pure renderer on
 # the host. The gate decides what SHIPS, not what is testable - same
 # treatment as the sysfs PWM backend above.
-TEST_APP_OBJS := $(sort $(TEST_APP_OBJS) $(OBJ_DIR)/system/jz_pwm_sound_backend.o)
+TEST_APP_OBJS := $(sort $(TEST_APP_OBJS) $(OBJ_DIR)/sound/jz_pwm_sound_backend.o)
 # The PCM pipe backend ships in the MIPS builds only, but
 # tests/unit/test_pcm_pipe_sound_backend.cpp drives it against a fake player
 # on the host - same treatment again.
-TEST_APP_OBJS := $(sort $(TEST_APP_OBJS) $(OBJ_DIR)/system/pcm_pipe_sound_backend.o)
+TEST_APP_OBJS := $(sort $(TEST_APP_OBJS) $(OBJ_DIR)/sound/pcm_pipe_sound_backend.o)
 
 # Test Targets
 

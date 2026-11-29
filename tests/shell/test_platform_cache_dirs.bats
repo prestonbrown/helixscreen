@@ -15,7 +15,7 @@
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 HOOKS_DIR="$WORKTREE_ROOT/assets/config/platform"
-CACHE_DIR_CPP="$WORKTREE_ROOT/src/system/helix_cache_dir.cpp"
+CACHE_DIR_CPP="$WORKTREE_ROOT/src/settings/helix_cache_dir.cpp"
 
 setup() {
     load helpers
@@ -127,7 +127,7 @@ hook_cache_dir() {
 # re-opens the bug: a debug bundle from a CC1 or U1 with crash.txt silently
 # absent. These cases pin the wiring.
 
-CONSUMERS="src/system/log_collector.cpp src/system/debug_bundle_collector.cpp src/system/update_checker.cpp"
+CONSUMERS="src/diagnostics/log_collector.cpp src/diagnostics/debug_bundle_collector.cpp src/update/update_checker.cpp"
 
 @test "every install-root consumer reads the shared list" {
     for f in $CONSUMERS; do

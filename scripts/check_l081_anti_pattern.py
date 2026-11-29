@@ -591,7 +591,15 @@ DEFAULT_SCAN_DIRS = (
     'src/led',
     'src/print',
     'src/sensors',
-    'src/system',
+    'src/camera',
+    'src/diagnostics',
+    'src/klipper',
+    'src/label_printer',
+    'src/settings',
+    'src/sound',
+    'src/update',
+    'src/content',
+    'src/layout',
     'src/api',
     'src/network',
     'src/platform',
@@ -656,7 +664,7 @@ def main() -> int:
         freeze_files = discover_files([Path(d) for d in FREEZE_SCAN_DIRS])
 
     # Skip the detector implementation itself and the header that defines the API.
-    skip = {Path('src/system/async_lifetime_guard.cpp'),
+    skip = {Path('src/settings/async_lifetime_guard.cpp'),
             Path('include/async_lifetime_guard.h')}
     mech_c_files = [f for f in mech_c_files if f not in skip]
     freeze_files = [f for f in freeze_files if f not in skip]

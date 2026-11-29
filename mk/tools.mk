@@ -20,7 +20,7 @@ CPP_TERMINAL_VERSION_STUB_OBJ := $(OBJ_DIR)/tools/cpp_terminal_version_stub.o
 # The tracker + format_utils have zero app dependencies
 INSPECTOR_DEPS := \
 	$(OBJ_DIR)/api/moonraker_request_tracker.o \
-	$(OBJ_DIR)/format_utils.o \
+	$(OBJ_DIR)/core/format_utils.o \
 	$(INSPECTOR_INTERACTIVE_OBJ) \
 	$(CPP_TERMINAL_VERSION_STUB_OBJ) \
 	$(CPP_TERMINAL_OBJS) \

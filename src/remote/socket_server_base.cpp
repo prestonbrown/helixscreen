@@ -19,7 +19,7 @@ bool SocketServerBase::write_all(int fd, const char* buf, size_t len) {
     while (len > 0) {
         // MSG_NOSIGNAL: a client that closed its read end mid-write must yield
         // EPIPE, never a SIGPIPE that would terminate the whole process. (Same
-        // pattern as src/system/label_printer_utils.cpp.)
+        // pattern as src/label_printer/label_printer_utils.cpp.)
         ssize_t n = send(fd, buf, len, MSG_NOSIGNAL);
         if (n < 0) {
             if (errno == EINTR)

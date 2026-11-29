@@ -1708,7 +1708,7 @@ syntax:
 
 **Every duration is scaled by the animations preference, and can become `0`.**
 HelixScreen drives `lv_xml_set_transition_scale()` from the animations-enabled
-setting (`src/system/display_settings_manager.cpp#init_subjects`); with animations
+setting (`src/settings/display_settings_manager.cpp#init_subjects`); with animations
 off, every duration authored in XML runs as `0` - instant - no matter what the XML
 says. `HelixTestFixture` forces that preference off suite-wide
 (`tests/helix_test_fixture.cpp#reset_all`), so a test asserting on a transition's

@@ -763,7 +763,7 @@ TEST_CASE_METHOD(XMLTestFixture,
 
     // PanelWidgetConfig::load() appends registry defaults onto the FIRST page
     // parsed (parse_widget_array's append_registry_defaults, gated on
-    // pages_.empty() in src/system/panel_widget_config.cpp), so the test's
+    // pages_.empty() in src/layout/panel_widget_config.cpp), so the test's
     // two widgets live on a second page, the same trick test_grid_edit_drag_path
     // uses. main_page_index points AT that second page, the page edit mode
     // enters.

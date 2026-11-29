@@ -107,7 +107,7 @@ Users can set the part cooling fan to 0% at any time via the controls panel slid
 
 `settings.json` has user-editable safety limits (max temp, max distance, max feedrate). Nothing prevents setting nonsensical values like `max_temperature_celsius: 99999` or `max_temp < min_temp`.
 
-- **Location:** `config/settings.json.template:67-78`, `src/system/config.cpp:288`
+- **Location:** `config/settings.json.template:67-78`, `src/settings/config.cpp:288`
 - **Fix:** Validate on load:
   - `max > min` for all limit pairs
   - Temperature: max ≤ 500°C (no consumer printer needs more)
@@ -159,7 +159,7 @@ If another client (Mainsail, Fluidd, OctoPrint) changes printer state while Heli
 
 `settings.json` is saved with default umask (typically 0644 = world-readable). Contains Moonraker IP address and potentially sensitive configuration.
 
-- **Location:** `src/system/config.cpp:461-489`
+- **Location:** `src/settings/config.cpp:461-489`
 - **Fix:** After save, `chmod(path, 0600)` to restrict to owner only.
 - **Effort:** Trivial
 
