@@ -400,11 +400,11 @@ TEST_APP_OBJS := $(sort $(TEST_APP_OBJS) $(OBJ_DIR)/system/pcm_pipe_sound_backen
 clean-tests:
 	$(ECHO) "$(YELLOW)Cleaning test artifacts...$(RESET)"
 	$(Q)rm -rf $(OBJ_DIR)/tests
-	$(Q)rm -f $(TEST_BIN) $(TEST_ASAN_BIN) $(TEST_TSAN_BIN) $(BIN_DIR)/.helix-tests*.link.*
+	$(Q)rm -f $(TEST_BIN) $(TEST_ASAN_BIN) $(TEST_TSAN_BIN) $(BIN_DIR)/.helix-tests*.link.* $(BIN_DIR)/.helix-screen.link.*
 	$(ECHO) "$(GREEN)✓ Test artifacts cleaned$(RESET)"
 
 # Build tests — delegates to $(TEST_BIN) which handles -j detection via Phase 1
-test-build: prune-orphan-test-objs $(TEST_BIN)
+test-build: $(TEST_BIN)
 ifndef SKIP_COMPILE_COMMANDS
 	@$(MERGE_COMPILE_COMMANDS)
 endif
@@ -849,9 +849,11 @@ test-plugin:
 # for a change to C++ source alone).
 PYTHON_TESTS ?= tests/python/
 # The suite runs across pytest-xdist workers. PYTEST_JOBS sets their number;
-# empty takes it from the machine's job pool (helix-claim hold, up to
-# PYTEST_JOBS_MAX), or 4 where no pool runs. PYTEST_JOBS=1 runs it in one
-# process, as does a venv without xdist (with a hint to update it).
+# empty takes it from the machine's job pool: helix-claim hold, which inside a
+# recipe never blocks, counts this recipe's own slot as the first and adds what
+# is free, up to PYTEST_JOBS_MAX. With no pool (no jobpool, or JOBPOOL=0) it is
+# 4. A count of 1 runs the suite in one process, as one xdist worker is slower
+# than none; so do PYTEST_JOBS=1 and a venv without xdist (with a hint).
 PYTEST_JOBS ?=
 PYTEST_JOBS_MAX ?= 8
 test-python:
@@ -869,8 +871,8 @@ test-python:
 	elif [ -n "$(PYTEST_JOBS)" ]; then \
 		$(VENV_PYTHON) -m pytest -n $(PYTEST_JOBS) $(PYTHON_TESTS) -v --tb=short; \
 	else \
-		scripts/helix-claim hold -n $(PYTEST_JOBS_MAX) --min 2 --fallback 4 -- \
-			sh -c 'exec "$$0" -m pytest -n "$$JOBPOOL_SLOTS" "$$@"' \
+		scripts/helix-claim hold -n $(PYTEST_JOBS_MAX) --fallback 4 -- \
+			sh -c 'if [ "$$JOBPOOL_SLOTS" -gt 1 ]; then exec "$$0" -m pytest -n "$$JOBPOOL_SLOTS" "$$@"; fi; exec "$$0" -m pytest "$$@"' \
 			$(VENV_PYTHON) $(PYTHON_TESTS) -v --tb=short; \
 	fi; \
 	$(call report_test_result,Python script tests)
