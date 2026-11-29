@@ -1074,7 +1074,7 @@ namespace {
 
 /// The name the default table keys the current breakpoint's tier by.
 const char* current_tier_name() {
-    lv_subject_t* bp_subj = lv_xml_get_subject(nullptr, kBreakpointSubjectName);
+    lv_subject_t* bp_subj = lv_xml_find_subject(nullptr, kBreakpointSubjectName);
     const UiBreakpoint breakpoint = bp_subj ? as_breakpoint(lv_subject_get_int(bp_subj))
                                             : UiBreakpoint::Medium; // Default MEDIUM
 
