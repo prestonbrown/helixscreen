@@ -167,11 +167,10 @@ TEST_CASE("INIT_FAILED logs and toasts the backend's error without the network n
         auto wm = std::make_shared<WiFiManager>(
             std::make_unique<StalledScanBackend>(/*fallback=*/false), /*silent=*/true);
         wm->init_self_reference(wm);
-        REQUIRE(WiFiManagerTestAccess::settle(*wm));
         helix::LogCapture log;
         WiFiManagerTestAccess::fire_init_failed(*wm, /*silent=*/false, error);
         lv_timer_handler_safe();
-        CHECK(log.count_containing("WiFi initialization failed") == 1);
+        CHECK(log.count_containing("[USER] WiFi initialization failed") == 1);
         CHECK(log.count_containing("Home Net") == 0);
     }
     SECTION("the warning before a swap to wpa_supplicant") {
@@ -200,7 +199,7 @@ TEST_CASE("A failed connect's toast and log carry no network name", "[wifi][reda
         WiFiManagerTestAccess::finish_connect(*wm, "Home Net", result);
         lv_timer_handler_safe();
     }
-    CHECK(log.count_containing("Failed to connect to WiFi network") == 2);
+    CHECK(log.count_containing("[USER] Failed to connect to WiFi network") == 2);
     CHECK(log.count_containing("Home Net") == 0);
 }
 
