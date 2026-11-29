@@ -822,6 +822,19 @@ make -j
 make -j V=1
 ```
 
+**Debug info** (`DBGLEVEL`, default 2; `TEST_DBGLEVEL`, default 1)
+```bash
+make test-build               # app objects at -g2, the test binary's own objects at -g1
+make test-build DBGLEVEL=2    # every object at -g2, for a gdb session on a test
+DBGLEVEL=0 make test-build    # every object at -g0 (CI)
+```
+The test binary's own objects (`tests/`, its mocks and fixtures, Catch2) are about 70% of
+its link's bytes, and two thirds of those are DWARF. `-g1` keeps function names and line
+tables (clang reads it as `-gline-tables-only`), so a crash or a failed assertion still
+resolves to file and line; locals and types are gone. The app objects it links are the
+app's own and keep `DBGLEVEL`. A `DBGLEVEL` given on the command line or in the environment
+sets every object's level. Both are in the flags stamp, so a change rebuilds the objects once.
+
 ## Dependency Management
 
 The build system includes comprehensive dependency checking and automatic installation.

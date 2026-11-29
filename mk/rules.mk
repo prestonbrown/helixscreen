@@ -299,7 +299,7 @@ endif
 # its own temp file, suffixed with make's pid (the $(shell)'s parent), and
 # renames it over the stamp only when the text differs: a shared temp file
 # would let one parse truncate it while another compares it.
-FLAGS_STAMP_TEXT := $(CC) $(CFLAGS) $(CXX) $(CXXFLAGS) $(SUBMODULE_CXXFLAGS) $(SUBMODULE_CFLAGS) $(LVGL_C_CFLAGS)
+FLAGS_STAMP_TEXT := $(CC) $(CFLAGS) $(CXX) $(CXXFLAGS) $(SUBMODULE_CXXFLAGS) $(SUBMODULE_CFLAGS) $(LVGL_C_CFLAGS) $(TEST_DBG_FLAGS)
 ifeq ($(findstring n,$(firstword -$(MAKEFLAGS)))$(findstring q,$(firstword -$(MAKEFLAGS))),)
 FLAGS_STAMP_TMP := $(FLAGS_STAMP).new.$(shell mkdir -p $(OBJ_DIR) && echo $$PPID)
 $(file >$(FLAGS_STAMP_TMP),$(FLAGS_STAMP_TEXT))

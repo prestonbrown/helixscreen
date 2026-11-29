@@ -359,7 +359,7 @@ OBJ_DIR ?= $(BUILD_DIR)/obj
 FLAGS_STAMP := $(OBJ_DIR)/.build-flags
 # Created empty here, before the first rule naming it is parsed. A prerequisite
 # that neither exists nor has a rule makes make discard the whole pattern rule,
-# and every one of the 15 rules naming this stamp shares that one file record --
+# and every rule naming this stamp shares that one file record --
 # so an object not already on disk reports "No rule to make target" instead. Only
 # a build with no $(OBJ_DIR) yet is affected, which is why CI sees it and an
 # incremental tree never does. mk/rules.mk fills in the flag text below.
