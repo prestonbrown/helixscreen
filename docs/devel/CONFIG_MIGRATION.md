@@ -219,7 +219,7 @@ See the testing section below.
 
 ## Testing Migrations
 
-Migration tests are in `tests/unit/test_config.cpp` under the `[core][config][migration][versioning]` tags.
+Migration tests live in `tests/unit/test_config_migration_*.cpp`: one `test_config_migration_v<N>.cpp` per step from v21 on (v23 is in `tests/unit/test_config.cpp`), `test_config_migrations.cpp` for the earlier steps and the ladder itself, and `test_config_migration_future.cpp` for configs newer than the build. `tests/unit/test_config.cpp` also carries the `[core][config][migration][versioning]` cases for the floor and the versionless path.
 
 ### Pattern: Write config to temp file, run init(), verify results
 

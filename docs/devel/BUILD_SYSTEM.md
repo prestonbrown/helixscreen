@@ -542,7 +542,7 @@ The script optimizes for **fast builds** by sharing artifacts from the main tree
 2. **Adopts the main tree's mtimes** for every byte-identical file — without this, nothing below actually saves you anything (see next section)
 3. **Clones compiled libraries** — `libhv.a`, `libwpa_client.a` from main tree
 4. **Symlinks tools** — `node_modules/`, `.venv/`
-5. **Clones build objects** — copies `build/obj/` and `build/generated/` from the main tree (APFS clonefile on macOS; plain copy on Linux)
+5. **Clones build objects** — copies `build/obj/` and `build/generated/` from the main tree (APFS clonefile on macOS costs no disk; on ext4 and other filesystems without reflinks it is a full copy of `build/obj/`, which takes real disk and time per worktree)
 6. **Configures ccache for cross-worktree reuse** — so the worktree builds against the *same* ccache the main tree populated, when ccache is installed (see below)
 7. **Validates architecture** — wrong-arch `.o`/`.a` files (left by a prior cross-compile) are detected and cleared so `make` rebuilds them correctly
 8. **Configures git** — `.git/info/exclude` + `--skip-worktree` keep `git status` clean despite the symlinks. `--skip-worktree` covers the symlinked submodules only: on a private checkout it would hide a real change of pinned revision from `git status`, `git add` and the revision check.
@@ -554,7 +554,7 @@ The script optimizes for **fast builds** by sharing artifacts from the main tree
 > rewrites it, and `cp` (the tail of `make libhv-build`) follows a symlink, writing straight into
 > the main tree. A worktree build that moves the main tree's `libhv.a` mtime forward puts every
 > main-tree object back on its next build. On APFS `cp -c` is a clonefile, so a private copy
-> costs nothing.
+> costs nothing there; on ext4 it is a full copy.
 
 ### Why worktree builds are fast
 
