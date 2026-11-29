@@ -478,6 +478,10 @@ Content-Type: application/json
 - Batch of 1-20 events per request
 - Validation checks only `schema_version` (number), `event`, `device_id` and `timestamp`;
   the rest of the envelope is not enforced, so older clients keep ingesting
+- A client field the table has no column for is ignored, not rejected: the point is built from
+  the declared columns only, and the raw batch in R2 keeps it. So a worker deploys before or
+  after a client that starts sending new fields; deployed after, it holds that gap's events
+  in R2 only, and the field's column reads absent for them
 - Rate limited: 10 requests/min per IP
 - Dual-writes to R2 (permanent) + Analytics Engine (90-day)
 - Per-device flood cap: a device may add at most `ERROR_EVENTS_PER_DEVICE_PER_DAY` (100,
