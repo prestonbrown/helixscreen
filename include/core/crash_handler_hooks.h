@@ -8,7 +8,7 @@
  * @brief The crash-handler entry points the update queue calls
  *
  * Declared in core so the update queue can call them without including the
- * system layer; src/system/crash_handler.cpp defines them.
+ * system layer; src/diagnostics/crash_handler.cpp defines them.
  *
  * The update queue registers its callback-tag storage with the crash handler
  * and names caught exceptions with it. Those calls live here so a header that

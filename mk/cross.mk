@@ -2661,7 +2661,7 @@ DEV_PANEL_XML := glyphs_panel.xml
 
 # Stage ui_xml/ + config/ + moonraker-plugin/ into a release tree, minus the
 # dev-panel layouts and the plugin's dev-only files. moonraker-plugin must ride
-# every release: HelixPluginInstaller (src/system/helix_plugin_installer.cpp)
+# every release: HelixPluginInstaller (src/update/helix_plugin_installer.cpp)
 # resolves <install>/moonraker-plugin/install.sh next to bin/helix-screen, and
 # without it the in-UI plugin install/uninstall fails on every release install.
 # Args: $(1) = staged release root (e.g. $(RELEASE_DIR)/helixscreen)

@@ -11,7 +11,7 @@ PLATFORM_SH="$WORKTREE_ROOT/scripts/lib/installer/platform.sh"
 RELEASE_SH="$WORKTREE_ROOT/scripts/lib/installer/release.sh"
 # The cache cascade lives in helix_cache_dir.cpp; its per-board rung is
 # board_cache_candidates(), one `case board::Board::<X>:` per board.
-CACHE_DIR_CPP="$WORKTREE_ROOT/src/system/helix_cache_dir.cpp"
+CACHE_DIR_CPP="$WORKTREE_ROOT/src/settings/helix_cache_dir.cpp"
 
 setup() {
     load helpers

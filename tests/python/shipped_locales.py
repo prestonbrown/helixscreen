@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-SETTINGS_SRC = REPO_ROOT / "src" / "system" / "system_settings_manager.cpp"
+SETTINGS_SRC = REPO_ROOT / "src" / "settings" / "system_settings_manager.cpp"
 
 
 def shipped_locale_codes() -> set[str]:

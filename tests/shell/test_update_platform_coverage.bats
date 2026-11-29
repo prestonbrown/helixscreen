@@ -13,7 +13,7 @@
 #
 # These tests enforce that:
 #   1. Every -DHELIX_PLATFORM_* define in mk/cross.mk has a matching branch
-#      in src/system/platform_table.cpp::current_key().
+#      in src/platform/platform_table.cpp::current_key().
 #   2. Every PLATFORM_TARGET in the release.yml matrix has a corresponding
 #      entry in the known_platforms allowlist in test_update_checker.cpp
 #      (so a missing branch fails unit tests instead of silently shipping).
@@ -28,7 +28,7 @@
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 CROSS_MK="$WORKTREE_ROOT/mk/cross.mk"
-PLATFORM_TABLE_CPP="$WORKTREE_ROOT/src/system/platform_table.cpp"
+PLATFORM_TABLE_CPP="$WORKTREE_ROOT/src/platform/platform_table.cpp"
 TEST_UPDATE_CHECKER_CPP="$WORKTREE_ROOT/tests/unit/test_update_checker.cpp"
 RELEASE_YML="$WORKTREE_ROOT/.github/workflows/release.yml"
 PLATFORM_SH="$WORKTREE_ROOT/scripts/lib/installer/platform.sh"

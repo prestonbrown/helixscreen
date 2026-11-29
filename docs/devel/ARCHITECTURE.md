@@ -195,7 +195,7 @@ which `--report` prints as a directory-to-directory include matrix.
 | state | `printer`, `temperature`, `spoolman`, `print`, `calibration`, `sensors`, `led`, `plugin`, `system` | subjects, backends and services |
 | rendering | `rendering` | G-code geometry and thumbnails |
 | ui | `ui` | LVGL widgets, panels, overlays, modals |
-| app | `application`, `abort`, `remote`, `tools`, `lvgl-demo` | wiring and lifecycle |
+| app | `application`, `abort`, `remote`, `tools` | wiring and lifecycle |
 
 A header belongs to the directory holding the `.cpp` of the same stem; one with no
 `.cpp` belongs to the layer its name or `include/` subdirectory serves (`include/core/`

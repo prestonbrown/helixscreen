@@ -53,13 +53,13 @@ export interface PointKind {
 
 export const MAX_SLOT = 20;
 
-// Mirrors src/system/install_provenance.cpp; "unknown" is what the client sends
+// Mirrors src/update/install_provenance.cpp; "unknown" is what the client sends
 // for a missing marker.
 const INSTALL_SOURCES = ["helix-installer", "kiauh", "helper-script", "curl", "other", "unknown"];
 const HOST_MODS = ["forge_x", "zmod", "klipper_mod", "cosmos", "paxx", "simple_af", "rinkhals", "none"];
-// Mirrors src/system/telemetry_manager.cpp#gcode_render_mode_name.
+// Mirrors src/diagnostics/telemetry_manager.cpp#gcode_render_mode_name.
 const GCODE_RENDER_MODES = ["auto", "3d", "2d", "thumbnail"];
-// Mirrors src/system/telemetry_outcomes.cpp#failure_class_name.
+// Mirrors src/diagnostics/telemetry_outcomes.cpp#failure_class_name.
 const FAILURE_CLASSES = [
   "none",
   "thermal_runaway",
@@ -95,7 +95,7 @@ const AMS_TYPE_SLUGS = [
   "indx",
   "lane_status",
 ];
-// Mirror src/system/telemetry_outcomes.cpp: filament_op_name, filament_op_outcome_name,
+// Mirror src/diagnostics/telemetry_outcomes.cpp: filament_op_name, filament_op_outcome_name,
 // filament_op_error_name; the buckets mirror TelemetryManager::bucket_short_duration.
 const FILAMENT_OPS = ["load", "unload", "tool_change"];
 const FILAMENT_OP_OUTCOMES = ["success", "failed", "aborted"];
@@ -355,7 +355,7 @@ const dbl = (slot: number, field: string, read?: Reader): ColumnDef => column("d
 /**
  * Ordered so the more specific wording wins ("held below warning threshold"
  * before "below warning threshold"). The ids match the codes the client sends
- * (src/system/memory_monitor.cpp#memory_pressure_cause_code), so a client that
+ * (src/diagnostics/memory_monitor.cpp#memory_pressure_cause_code), so a client that
  * predates `reason_code` groups with one that sends it.
  */
 const MEMORY_REASON_PATTERNS: readonly [RegExp, string][] = [

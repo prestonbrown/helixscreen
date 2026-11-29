@@ -276,7 +276,7 @@ Don't "fix" a missing abort in a release build.
 if (tok.expired()) return; // L081_OK: synchronous wait wrapper, dtor joins this thread
 ```
 
-See `src/system/camera_stream.cpp` for legitimate examples.
+See `src/camera/camera_stream.cpp` for legitimate examples.
 
 **The comment silences the lint gate, not the runtime detector.** For a site that runs on a
 background thread every launch, that leaves the anomaly channel emitting a hit per launch
@@ -1086,7 +1086,7 @@ queued callbacks can't leak between tests. It also opts into
 ### Off-thread LVGL calls abort
 
 `helix-tests` and `--test` run with the LVGL thread check in abort mode
-(`src/system/lvgl_thread_check.cpp`, `patches/lvgl_thread_check_hook.patch`): a subject
+(`src/core/lvgl_thread_check.cpp`, `patches/lvgl_thread_check_hook.patch`): a subject
 write or notify, `lv_timer_create`/`lv_timer_delete`, or `lv_obj_delete`/`lv_obj_clean`
 reached from a thread other than UpdateQueue's main thread prints an `[LvglThreadCheck]`
 block with a backtrace to stderr and aborts. `HELIX_LVGL_THREAD_CHECK=report` instead

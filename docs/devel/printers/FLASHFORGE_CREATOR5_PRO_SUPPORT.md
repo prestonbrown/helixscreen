@@ -491,7 +491,7 @@ downloads the include chain only when the object has no print start macro. A fil
 builds link musl statically, and musl does not read `TZDIR`, so pointing `TZDIR` at the
 bundled zone files and setting `TZ=Europe/Berlin` falls back to UTC. When the system has no
 zoneinfo, HelixScreen sets `TZ` to the absolute path of the bundled zone file, which musl opens
-directly (`src/system/timezone_env.cpp#apply`). The reporter confirmed the fix on Reforge with
+directly (`src/core/timezone_env.cpp#apply`). The reporter confirmed the fix on Reforge with
 v1.1.0-beta.17, including a switch to `Asia/Tokyo` that moved the log clock by nine hours
 ([#2003](https://github.com/prestonbrown/helixscreen/issues/2003)). The setting is read from
 `display.timezone` in `settings.json`; a top-level `timezone` key is ignored.

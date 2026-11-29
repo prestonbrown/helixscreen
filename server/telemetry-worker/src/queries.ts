@@ -1114,7 +1114,7 @@ export function topVersionsQuery(days: number, filters?: FilterParams, limit = S
 
 /**
  * The update_failed reason the updater sends when it defers an update because a
- * print is running (src/system/update_checker.cpp). It is not a failure, so the
+ * print is running (src/update/update_checker.cpp). It is not a failure, so the
  * release update failure count leaves it out.
  */
 export const UPDATE_DEFERRED_REASON = "print_in_progress";

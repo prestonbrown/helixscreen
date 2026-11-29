@@ -357,7 +357,7 @@ def parse_binary_segments(memory_map: list) -> list[tuple[int, int, int]]:
     segments in /proc/self/maps lines. Returns [] if no map data or no matches.
 
     Telemetry's `memory_map` field is already filtered to r-xp .so / helix-screen
-    lines (src/system/telemetry_manager.cpp:1217-1234), so we just match on path
+    lines (src/diagnostics/telemetry_manager.cpp:1217-1234), so we just match on path
     suffix here.
     """
     segments: list[tuple[int, int, int]] = []

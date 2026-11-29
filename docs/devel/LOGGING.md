@@ -179,7 +179,7 @@ These two streams do **not** overlap. spdlog never writes to the launcher file (
 
 ## spdlog Sinks & Auto-Detection
 
-Logging is brought up in **two phases**, both implemented in `src/system/logging_init.cpp`:
+Logging is brought up in **two phases**, both implemented in `src/diagnostics/logging_init.cpp`:
 
 1. `helix::logging::init_early()`, called at the top of `Application::run()` before any
    startup phase, so nothing can log into a void.
@@ -388,7 +388,7 @@ Size is capped at 5 MB at every `start` (the init script truncates if larger). T
 
 ### Pre-v0.99.62 (legacy) path
 
-Older installs wrote to `/tmp/helixscreen.log` on every SysV target. Debug bundles still scan this path for backward compatibility (`src/system/log_collector.cpp:default_file_paths()`).
+Older installs wrote to `/tmp/helixscreen.log` on every SysV target. Debug bundles still scan this path for backward compatibility (`src/diagnostics/log_collector.cpp:default_file_paths()`).
 
 ## Controlling Log Verbosity
 
@@ -429,9 +429,9 @@ On Klipper-based platforms (Pi, AD5M, K1, K2, Snapmaker U1, etc.), `setup_config
 
 ## Debug Bundles
 
-`DebugBundleCollector::collect()` (`src/system/debug_bundle_collector.cpp`) assembles a debug bundle on user request (Settings → Help & About → Upload Debug Bundle, or the `helix_debug` Moonraker shell command), reading the on-disk log cascade through `src/system/log_collector.cpp`. It captures:
+`DebugBundleCollector::collect()` (`src/diagnostics/debug_bundle_collector.cpp`) assembles a debug bundle on user request (Settings → Help & About → Upload Debug Bundle, or the `helix_debug` Moonraker shell command), reading the on-disk log cascade through `src/diagnostics/log_collector.cpp`. It captures:
 
-- `log_tail` - the structured app log, read from the in-memory ring rather than from disk (`src/system/debug_bundle_collector.cpp`), so it is always the live process and always fresh. Because the ring is installed in `init_early()` it reaches back past Phase 2 config load; see "Ring-Buffer Sink Lifecycle". The companion `log_meta` field records the active sink target, the level the persistent sinks were configured at (which the ring may have been more verbose than), and whether the tail came from the live ring or the on-disk fallback
+- `log_tail` - the structured app log, read from the in-memory ring rather than from disk (`src/diagnostics/debug_bundle_collector.cpp`), so it is always the live process and always fresh. Because the ring is installed in `init_early()` it reaches back past Phase 2 config load; see "Ring-Buffer Sink Lifecycle". The companion `log_meta` field records the active sink target, the level the persistent sinks were configured at (which the ring may have been more verbose than), and whether the tail came from the live ring or the on-disk fallback
 - `launcher_log` - the last `kLauncherLogMaxLines` (300) lines, at most `kLauncherLogMaxBytes` (64 KB), of the freshest launcher capture among `helix::logs::launcher_log_paths()` (`/var/log/helixscreen/launcher.log`, the running install's `logs/launcher.log`, every known install and state root, and the AD5X mod tree's `helixscreen.log`). It opens with the file's path and age and passes through `sanitize_text_block()`. It is the record of each helix-screen exit code; systemd hosts log the launcher to the journal and carry no file
 - Last N lines of syslog (`/var/log/messages`, `/var/log/syslog`)
 - systemd journal entries when available (`journalctl -u helixscreen`)

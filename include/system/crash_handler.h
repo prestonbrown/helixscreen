@@ -268,7 +268,7 @@ size_t format_register_line(char* out, size_t out_size, const char* name, uintpt
  *
  * Storage is entirely static (no heap). note() may be called from any thread
  * and is lock-free; the reader, the crash handler, is given only whole crumbs
- * (src/system/breadcrumb_slot.h). Do not note from a signal handler.
+ * (src/diagnostics/breadcrumb_slot.h). Do not note from a signal handler.
  *
  * Use for high-signal transitions: panel navigation, modal show/hide, XML
  * component instantiation, style add/remove. Avoid for hot-path events.

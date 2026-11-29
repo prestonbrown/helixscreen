@@ -211,10 +211,10 @@ splash_fixture() {
     cp "$REPO_ROOT"/mk/splash.mk "$REPO_ROOT"/mk/watchdog.mk "$REPO_ROOT"/mk/display-lib.mk "$root/mk/"
     cat "$root"/mk/*.mk | grep -v '^[[:space:]]*#' |
         grep -oE '(src|tools)/[A-Za-z0-9_/]*[A-Za-z0-9_]\.cpp' | sort -u | while read -r src; do
-        [ "$src" != src/system/config_migrations.cpp ] || continue
+        [ "$src" != src/settings/config_migrations.cpp ] || continue
         printf 'build/obj/x.o: %s\n' "$src" >"$root/build/obj/$(echo "$src" | tr / _).d"
     done
-    printf 'build/obj/m.o: src/system/config_migrations.cpp include/screensaver_setting.h \\\n include/screensaver_registry.h\n' \
+    printf 'build/obj/m.o: src/settings/config_migrations.cpp include/screensaver_setting.h \\\n include/screensaver_registry.h\n' \
         >"$root/build/obj/system_config_migrations.d"
     printf 'build/obj/p.o: src/ui/panel.cpp include/panel_only.h\n' >"$root/build/obj/panel.d"
     echo "$root"

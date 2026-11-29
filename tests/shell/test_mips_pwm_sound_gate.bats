@@ -23,8 +23,8 @@ setup() {
         }
         run make -n PLATFORM_TARGET=$target CROSS_COMPILE= CC=gcc CXX=g++ print-var-APP_SRCS
         [ "$status" -eq 0 ] || { echo "$target: $output"; return 1; }
-        echo "$output" | grep -q 'system/pwm_sound_backend.cpp' || {
-            echo "$target: expected src/system/pwm_sound_backend.cpp in APP_SRCS:"
+        echo "$output" | grep -q 'sound/pwm_sound_backend.cpp' || {
+            echo "$target: expected src/sound/pwm_sound_backend.cpp in APP_SRCS:"
             echo "$output"
             return 1
         }

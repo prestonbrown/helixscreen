@@ -1003,7 +1003,7 @@ Every panel is one XML file that serves every screen shape. Where a shape needs 
 | `tiny` | Max dimension <= 480, landscape | 480x320, 320x240 |
 | `tiny_portrait` | Max dimension <= 480, portrait | 320x480, 240x320 |
 
-Detection lives in `detect_layout_type()` (`src/layout_manager.cpp`), which `LayoutManager::detect()` calls. Every portrait class
+Detection lives in `detect_layout_type()` (`src/layout/layout_manager.cpp`), which `LayoutManager::detect()` calls. Every portrait class
 sets `ui_is_portrait`, and `ui_is_ultrawide` marks the ultrawide one; the breakpoint tiers
 come from the screen size on their own.
 
@@ -1212,7 +1212,7 @@ These panels work well and can serve as reference for how to do things right:
 
 ### Ultrawide Status
 
-- The ultrawide class is `is_ultrawide_aspect()` in `src/layout_manager.cpp`
+- The ultrawide class is `is_ultrawide_aspect()` in `src/layout/layout_manager.cpp`
   (`width * 2 > height * 5`, wider than 2.5:1), published to XML as `ui_is_ultrawide`. Test it
   in C++ through that function or `app_layout_type()`, never by restating the ratio.
 - Print Status builds its ultrawide body (`ui_xml/components/print_status_ultrawide_body.xml`)

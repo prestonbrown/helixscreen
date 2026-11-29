@@ -444,10 +444,6 @@ LV_MARKDOWN_INC := -isystem $(LV_MARKDOWN_DIR)/src -isystem $(LV_MARKDOWN_DIR)/d
 LV_MARKDOWN_SRCS := $(wildcard $(LV_MARKDOWN_DIR)/src/*.c) $(LV_MARKDOWN_DIR)/deps/md4c/md4c.c
 LV_MARKDOWN_OBJS := $(patsubst $(LV_MARKDOWN_DIR)/%.c,$(OBJ_DIR)/lv_markdown/%.o,$(LV_MARKDOWN_SRCS))
 
-# LVGL Demos (separate target)
-LVGL_DEMO_SRCS := $(shell find $(LVGL_DIR)/demos -name "*.c" 2>/dev/null)
-LVGL_DEMO_OBJS := $(patsubst $(LVGL_DIR)/%.c,$(OBJ_DIR)/lvgl/%.o,$(LVGL_DEMO_SRCS))
-
 # 3D G-code Rendering default (must be set before APP_SRCS filtering below)
 # EGL/GLES is only available on Linux — disable on macOS
 ifeq ($(UNAME_S),Darwin)
@@ -463,9 +459,9 @@ ENABLE_SCREENSAVER ?= yes
 APP_C_SRCS := $(wildcard $(SRC_DIR)/*.c)
 APP_C_OBJS := $(patsubst $(SRC_DIR)/%.c,$(OBJ_DIR)/%.o,$(APP_C_SRCS))
 
-# Application C++ sources (exclude test binaries, splash binary, and lvgl-demo)
+# Application C++ sources (exclude test binaries, splash and watchdog binaries)
 # Include all subdirectories: ui/, api/, rendering/, printer/, print/, system/, application/
-APP_SRCS := $(filter-out $(SRC_DIR)/test_dynamic_cards.cpp $(SRC_DIR)/test_responsive_theme.cpp $(SRC_DIR)/test_gcode_geometry.cpp $(SRC_DIR)/test_gcode_analysis.cpp $(SRC_DIR)/test_sdf_reconstruction.cpp $(SRC_DIR)/test_sparse_grid.cpp $(SRC_DIR)/test_partial_extraction.cpp $(SRC_DIR)/test_render_comparison.cpp $(SRC_DIR)/test_network_tester.cpp $(SRC_DIR)/helix_splash.cpp $(SRC_DIR)/helix_watchdog.cpp $(SRC_DIR)/lvgl-demo/main.cpp,$(wildcard $(SRC_DIR)/*.cpp) $(wildcard $(SRC_DIR)/*/*.cpp) $(wildcard $(SRC_DIR)/*/*/*.cpp))
+APP_SRCS := $(filter-out $(SRC_DIR)/test_dynamic_cards.cpp $(SRC_DIR)/test_responsive_theme.cpp $(SRC_DIR)/test_gcode_geometry.cpp $(SRC_DIR)/test_gcode_analysis.cpp $(SRC_DIR)/test_sdf_reconstruction.cpp $(SRC_DIR)/test_sparse_grid.cpp $(SRC_DIR)/test_partial_extraction.cpp $(SRC_DIR)/test_render_comparison.cpp $(SRC_DIR)/test_network_tester.cpp $(SRC_DIR)/helix_splash.cpp $(SRC_DIR)/helix_watchdog.cpp,$(wildcard $(SRC_DIR)/*.cpp) $(wildcard $(SRC_DIR)/*/*.cpp) $(wildcard $(SRC_DIR)/*/*/*.cpp))
 # Exclude src/tools/ — standalone build tools have their own rules in tools.mk
 APP_SRCS := $(filter-out $(wildcard $(SRC_DIR)/tools/*.cpp),$(APP_SRCS))
 # Exclude src/bluetooth/ — built as separate shared library (mk/bluetooth.mk)
@@ -517,11 +513,11 @@ endif
 ifneq (,$(filter armv7 ad5m cc1 ad5m-br mips k1 ad5x pi pi-fbdev pi-both pi32 pi32-fbdev pi32-both x86 x86-fbdev x86-both yocto native,$(PLATFORM_TARGET)))
     # Which board probes the buzzer without a named channel, exporting it first
     # because the stock AD5M kernel ships pwm6 unexported, is the board row's
-    # sysfs_pwm_buzzer (src/system/board_identity.cpp): the armv7 build carries
+    # sysfs_pwm_buzzer (src/platform/board_identity.cpp): the armv7 build carries
     # the backend for the AD5M, and the CC1 it also runs on never probes it.
     PWM_SOUND_CXXFLAGS := -DHELIX_HAS_PWM_SOUND
 else
-    APP_SRCS := $(filter-out $(SRC_DIR)/system/pwm_sound_backend.cpp,$(APP_SRCS))
+    APP_SRCS := $(filter-out $(SRC_DIR)/sound/pwm_sound_backend.cpp,$(APP_SRCS))
 endif
 
 # The FlashForge MIPS boards' piezo via the jz_pwm DMA engine, exec'd through fx-pwm - there is no
@@ -533,7 +529,7 @@ endif
 ifneq (,$(filter mips k1 ad5x,$(PLATFORM_TARGET)))
     JZ_PWM_CXXFLAGS := -DHELIX_HAS_JZ_PWM
 else
-    APP_SRCS := $(filter-out $(SRC_DIR)/system/jz_pwm_sound_backend.cpp,$(APP_SRCS))
+    APP_SRCS := $(filter-out $(SRC_DIR)/sound/jz_pwm_sound_backend.cpp,$(APP_SRCS))
 endif
 
 # PCM piped to the rootfs player (aplay) for boards whose binary cannot reach
@@ -544,14 +540,14 @@ endif
 ifneq (,$(filter mips k1 ad5x,$(PLATFORM_TARGET)))
     PCM_PIPE_CXXFLAGS := -DHELIX_HAS_PCM_PIPE
 else
-    APP_SRCS := $(filter-out $(SRC_DIR)/system/pcm_pipe_sound_backend.cpp,$(APP_SRCS))
+    APP_SRCS := $(filter-out $(SRC_DIR)/sound/pcm_pipe_sound_backend.cpp,$(APP_SRCS))
 endif
 
 ifneq ($(ENABLE_MOCKS),yes)
     APP_SRCS := $(filter-out $(wildcard $(SRC_DIR)/mock/*_mock*.cpp $(SRC_DIR)/network/*_mock*.cpp $(SRC_DIR)/platform/usb/*_mock*.cpp),$(APP_SRCS))
     APP_SRCS := $(filter-out $(wildcard $(SRC_DIR)/printer/ams_backend_mock*.cpp),$(APP_SRCS))
     APP_SRCS := $(filter-out $(SRC_DIR)/mock/moonraker_api_mock.cpp,$(APP_SRCS))
-    APP_SRCS := $(filter-out $(SRC_DIR)/system/mock_performance_source.cpp,$(APP_SRCS))
+    APP_SRCS := $(filter-out $(SRC_DIR)/diagnostics/mock_performance_source.cpp,$(APP_SRCS))
 endif
 
 # Remote-control subsystem (helixctl server + socket/HTTP transport + the folded
@@ -1298,7 +1294,7 @@ MOCK_OBJS := $(patsubst $(TEST_MOCK_DIR)/%.cpp,$(OBJ_DIR)/tests/mocks/%.o,$(MOCK
 # Default target
 .DEFAULT_GOAL := all
 
-.PHONY: all build clean run test tests demo compile_commands compile_commands_full libhv-build apply-patches generate-fonts validate-fonts regen-fonts check-doc-anchors docs-pinned regen-lvgl-event-codes check-lvgl-event-codes update-mdi-cache help check-deps install-deps venv-setup icon format format-staged screenshots tools moonraker-inspector strict quality setup translations symbols strip dev install regen-filaments
+.PHONY: all build clean run test tests compile_commands compile_commands_full libhv-build apply-patches generate-fonts validate-fonts regen-fonts check-doc-anchors docs-pinned regen-lvgl-event-codes check-lvgl-event-codes update-mdi-cache help check-deps install-deps venv-setup icon format format-staged screenshots tools moonraker-inspector strict quality setup translations symbols strip dev install regen-filaments
 
 # Fast development build: -O0 skips optimization passes (~2x faster compilation)
 # Library code still builds at -O2 (via SUBMODULE_CFLAGS) since it rarely changes
@@ -1469,7 +1465,7 @@ $(GIT_HASH_H): force-git-hash
 # Named explicitly rather than left to the .d file: on a clean tree the header
 # does not exist yet, and the generic pattern rule would compile before it is
 # written. OBJ_DIR follows the sanitizer variants, so this covers those too.
-$(OBJ_DIR)/system/helix_version.o: $(GIT_HASH_H)
+$(OBJ_DIR)/core/helix_version.o: $(GIT_HASH_H)
 
 # Refresh CONTRIBUTORS.txt from git history (respects .mailmap).
 # Unions primary authors (%aN) with Co-authored-by trailer names so pair- and
@@ -1565,7 +1561,6 @@ PRINT_COMPILE_RULES := \
 	$(TEST_DIR)/test_main.cpp=TEST_MAIN_COMPILE \
 	$(TEST_DIR)/catch_amalgamated.cpp=CATCH2_COMPILE \
 	$(addsuffix =LVGL_GLES_COMPILE,$(LVGL_OPENGLES_CXX_SRCS)) \
-	$(LVGL_DIR)/demos/%.c=LVGL_DEMO_COMPILE \
 	$(LVGL_DIR)/%.c=LVGL_C_COMPILE \
 	$(LVGL_DIR)/%.cpp=LVGL_CXX_COMPILE \
 	$(HELIX_XML_DIR)/%.c=HELIX_XML_COMPILE \

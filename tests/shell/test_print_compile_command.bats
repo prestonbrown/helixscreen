@@ -23,19 +23,19 @@ pcc() {
 }
 
 @test "a src/ TU prints the app rule's command" {
-    run pcc F=src/system/config.cpp
+    run pcc F=src/settings/config.cpp
     [ "$status" -eq 0 ]
     [ "${#lines[@]}" -eq 1 ]
     contains "-include include/lvgl_pch.h" "$output"
     contains "-DHELIX_VERSION=\"$(cat VERSION.txt)\"" "$output"
     contains "-DLV_CONF_INCLUDE_SIMPLE" "$output"
     lacks "-Itests" "$output"
-    [[ "$output" == *" -c src/system/config.cpp" ]] || fail "not the file's command: $output"
+    [[ "$output" == *" -c src/settings/config.cpp" ]] || fail "not the file's command: $output"
 }
 
 @test "a tests/ TU carries the test rule's include path and the test binary's defines" {
     local app tst
-    app=$(pcc F=src/system/config.cpp)
+    app=$(pcc F=src/settings/config.cpp)
     tst=$(pcc F=tests/unit/test_json_utils.cpp)
     contains " -Itests " "$tst"
     [[ "$tst" == *" -c tests/unit/test_json_utils.cpp" ]] || fail "not the file's command: $tst"
@@ -67,10 +67,10 @@ pcc() {
 }
 
 @test "with -k, a file no rule compiles does not hide the others" {
-    run pcc -k F="README.md src/system/config.cpp"
+    run pcc -k F="README.md src/settings/config.cpp"
     [ "$status" -ne 0 ]
     [ "${#lines[@]}" -eq 1 ]
-    [[ "$output" == *" -c src/system/config.cpp" ]] || fail "lost the compilable file: $output"
+    [[ "$output" == *" -c src/settings/config.cpp" ]] || fail "lost the compilable file: $output"
 }
 
 # A target-specific CXXFLAGS on an object never reaches a recipe outside that
@@ -113,7 +113,7 @@ check_target_specific_flags() {
     local tree
     tree=$(scratch_tree)
     rm -rf "$tree/build"/*
-    run pcc F="src/system/config.cpp tests/unit/test_json_utils.cpp"
+    run pcc F="src/settings/config.cpp tests/unit/test_json_utils.cpp"
     [ "$status" -eq 0 ]
     # Parsing the Makefile writes its dot-file stamps (flags, patch id, ABI), as
     # every invocation does; anything else is something built.

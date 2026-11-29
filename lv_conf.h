@@ -992,7 +992,7 @@
 #define LV_USE_RLE 0
 
 /** LZ4 compress/decompress functions, used by LVGL's compressed binary images. */
-/* The prerendered image tiers ship LZ4-compressed (src/system/prerendered_images.cpp). */
+/* The prerendered image tiers ship LZ4-compressed (src/content/prerendered_images.cpp). */
 #define LV_USE_LZ4 1
 
 #if LV_USE_LZ4
@@ -2528,7 +2528,7 @@
 /** LV_ASSERT_OBJ */
 #define LV_USE_ASSERT_OBJ 0
 
-/* Call helix_lvgl_thread_check() (src/system/lvgl_thread_check.cpp) at the subject, timer and
+/* Call helix_lvgl_thread_check() (src/core/lvgl_thread_check.cpp) at the subject, timer and
  * object-delete entry points, so --test and the unit tests catch LVGL calls made off the LVGL
  * thread (lvgl_thread_check_hook.patch). Release builds compile the checks out. */
 #ifndef HELIX_RELEASE_BUILD

@@ -17,7 +17,7 @@ Set the number of filament gates in the mock AMS (Automatic Material System).
 |----------|-------|
 | **Values** | `1` to `16` |
 | **Default** | `4` |
-| **File** | `src/config/environment_config.cpp` (surfaced via `src/application/application.cpp`) |
+| **File** | `src/core/environment_config.cpp` (surfaced via `src/application/application.cpp`) |
 
 ```bash
 # Simulate 8-slot AMS
@@ -1539,7 +1539,7 @@ Force the filament runout guidance modal to appear even when an AMS/MMU system i
 |----------|-------|
 | **Values** | `1` (enable), unset (normal behavior) |
 | **Default** | Unset (modal suppressed with AMS) |
-| **File** | `src/system/runtime_config.cpp` |
+| **File** | `src/settings/runtime_config.cpp` |
 
 ```bash
 # Force runout modal with real AMS system
@@ -2320,7 +2320,7 @@ Inject host throttle flags into the mock performance sampler so the performance 
 |----------|-------|
 | **Values** | `freq_capped_prev` → `0x40000` "Frequency previously capped". Any other non-empty value → `0x50000` "Under-voltage detected (now)". |
 | **Default** | Unset — no throttle flags |
-| **File** | `src/system/mock_performance_source.cpp` |
+| **File** | `src/diagnostics/mock_performance_source.cpp` |
 
 ```bash
 # Under-voltage warning (any non-empty value that isn't freq_capped_prev)
@@ -2340,7 +2340,7 @@ Set the free space the mock reports for the gcodes disk, so the host-health widg
 |----------|-------|
 | **Values** | A whole number of megabytes, capped at the 29 GB mock disk |
 | **Default** | Unset: 18 GB free of 29 GB |
-| **Files** | `include/mock_disk_usage.h`, `src/system/mock_performance_source.cpp`, `src/mock/moonraker_client_mock_files.cpp` |
+| **Files** | `include/mock_disk_usage.h`, `src/diagnostics/mock_performance_source.cpp`, `src/mock/moonraker_client_mock_files.cpp` |
 
 ```bash
 HELIX_MOCK_DISK_FREE_MB=300 ./build/bin/helix-screen --test -vv

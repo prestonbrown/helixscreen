@@ -241,7 +241,7 @@ release for days: not uploaded yet, in review, or in a staged rollout. So on a P
 (`com.google.android.play:app-update`) and announces only the version Play reports for this
 device, decoded from its versionCode by the inverse of `scripts/android-version-code.sh`.
 Play saying no, or not answering, announces nothing. The decision is
-`src/system/android_update_source.cpp#decide_update`; sideloaded and other-store installs
+`src/update/android_update_source.cpp#decide_update`; sideloaded and other-store installs
 keep the manifest comparison and the GitHub release page.
 
 "Install Update" on a Play install starts Play's immediate update flow (Play's own

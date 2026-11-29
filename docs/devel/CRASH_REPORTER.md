@@ -7,7 +7,7 @@ How the crash reporter works end-to-end: crash detection, report collection, del
 | File | Purpose |
 |------|---------|
 | `include/system/crash_reporter.h` | CrashReporter API |
-| `src/system/crash_reporter.cpp` | Core logic: parsing, formatting, sending |
+| `src/diagnostics/crash_reporter.cpp` | Core logic: parsing, formatting, sending |
 | `include/ui_crash_report_modal.h` | Modal dialog class |
 | `src/ui/notify/ui_crash_report_modal.cpp` | Modal UI logic and delivery flow |
 | `ui_xml/crash_report_modal.xml` | Modal layout (XML) |
@@ -91,7 +91,7 @@ A handler that runs on the faulting stack has no room when that stack is what ov
 
 ### Deaths the app cannot record
 
-A crash signal the handler never caught gets a minimal record from `helix-watchdog` (`recorded_by:watchdog`, no backtrace). So does a SIGKILL (the OOM killer, a stop timeout, a `kill -9`) unless the watchdog was asked to stop or the app left the update-restart marker: `name:SIGKILL`, `uptime`, and `kill_*` lines holding only numbers read unprivileged when the watchdog reaps the app (MemTotal/MemAvailable, memory PSI avg10, peak RSS from `wait4`, OOM-kill counter deltas from `/proc/vmstat` and the cgroup's `memory.events`). `kill_cause` names the OOM killer only when one of those counters moved; otherwise it is `unknown`. `read_crash_file()` passes the `kill_*` lines over, so they reach the debug bundle's raw `crash_txt` but not the report JSON (`src/system/crash_record.cpp#format_kill_record`). An app started without the watchdog (PAXX's own U1 package) gets no such record.
+A crash signal the handler never caught gets a minimal record from `helix-watchdog` (`recorded_by:watchdog`, no backtrace). So does a SIGKILL (the OOM killer, a stop timeout, a `kill -9`) unless the watchdog was asked to stop or the app left the update-restart marker: `name:SIGKILL`, `uptime`, and `kill_*` lines holding only numbers read unprivileged when the watchdog reaps the app (MemTotal/MemAvailable, memory PSI avg10, peak RSS from `wait4`, OOM-kill counter deltas from `/proc/vmstat` and the cgroup's `memory.events`). `kill_cause` names the OOM killer only when one of those counters moved; otherwise it is `unknown`. `read_crash_file()` passes the `kill_*` lines over, so they reach the debug bundle's raw `crash_txt` but not the report JSON (`src/diagnostics/crash_record.cpp#format_kill_record`). An app started without the watchdog (PAXX's own U1 package) gets no such record.
 
 ---
 

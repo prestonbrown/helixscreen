@@ -233,7 +233,7 @@ export function isVersionShapeValid(version: string): boolean {
  * Every platform key a HelixScreen build can report.
  *
  * This mirrors the return values of UpdateChecker::get_platform_key() in
- * src/system/update_checker.cpp, plus the retired keys below, which stay for
+ * src/update/update_checker.cpp, plus the retired keys below, which stay for
  * as long as old binaries exist in the field: a deployed binary keeps sending
  * its compile-time key forever, and the worker refusing it silently drops
  * that platform's crash reports. Removing a retired key is a fleet decision
