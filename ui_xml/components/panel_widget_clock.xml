@@ -6,7 +6,8 @@
     <!-- Per-instance subject names, supplied by the widget at creation. They
          must exist before this component is parsed: a binding whose subject is
          missing at parse time is dropped permanently and silently. -->
-    <!-- Size mode: 0 compact (time only), 1 normal, 2 expanded, 3 large. -->
+    <!-- Size mode: 0 compact (time only), 1 normal, 2 expanded, 3 large, 4 wide row
+         (time over date and uptime side by side). -->
     <prop name="size_subject" type="string" default=""/>
     <!-- 1 while a painted clock face shows instead of the text; the widget
          adds the face's canvas to this view. -->
@@ -19,16 +20,26 @@
     <text_heading name="clock_time" width="100%" bind_text="clock_time_text" style_text_align="center">
       <bind_flag_if_eq subject="$face_subject" flag="hidden" ref_value="1"/>
     </text_heading>
-    <!-- Date (hidden in compact 1x1 mode) -->
-    <text_body name="clock_date" width="100%" bind_text="clock_date_text" style_text_align="center">
-      <bind_flag_if_eq subject="$size_subject" flag="hidden" ref_value="0"/>
-      <bind_flag_if_eq subject="$face_subject" flag="hidden" ref_value="1"/>
-    </text_body>
-    <!-- Uptime (shown in the expanded and large modes, 2 and 3) -->
-    <text_small name="clock_uptime"
-                width="100%" bind_text="clock_uptime_text" style_text_color="#text_muted" style_text_align="center">
-      <bind_flag_if_lt subject="$size_subject" flag="hidden" ref_value="2"/>
-      <bind_flag_if_eq subject="$face_subject" flag="hidden" ref_value="1"/>
-    </text_small>
+    <!-- Date and uptime: stacked down, or side by side in size mode 4 (a short box wide enough
+         for both on one line). -->
+    <lv_obj name="clock_detail"
+            width="100%" height="content" style_pad_all="0" style_pad_row="0" style_pad_column="#space_xs"
+            scrollable="false">
+      <bind_style_if_not_eq name="styles.flow_column" subject="$size_subject" ref_value="4"/>
+      <bind_style_if_eq name="styles.flow_row" subject="$size_subject" ref_value="4"/>
+      <!-- Date (hidden in compact 1x1 mode) -->
+      <text_body name="clock_date"
+                 width="content" style_max_width="100%" bind_text="clock_date_text" style_text_align="center">
+        <bind_flag_if_eq subject="$size_subject" flag="hidden" ref_value="0"/>
+        <bind_flag_if_eq subject="$face_subject" flag="hidden" ref_value="1"/>
+      </text_body>
+      <!-- Uptime (shown in the expanded, large and wide-row modes: 2, 3 and 4) -->
+      <text_small name="clock_uptime"
+                  width="content" style_max_width="100%" bind_text="clock_uptime_text" style_text_color="#text_muted"
+                  style_text_align="center">
+        <bind_flag_if_lt subject="$size_subject" flag="hidden" ref_value="2"/>
+        <bind_flag_if_eq subject="$face_subject" flag="hidden" ref_value="1"/>
+      </text_small>
+    </lv_obj>
   </view>
 </component>

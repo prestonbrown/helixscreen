@@ -13,7 +13,7 @@
  *   - `clock_time`: font_body (mode 0), font_heading (modes 1-2), font_xl
  *     (mode 3)
  *   - `clock_date`: font_body (modes 0-2), font_heading (mode 3)
- *   - `clock_uptime`: hidden unless mode >= 2
+ *   - `clock_uptime`: hidden unless mode >= 2 (mode 4 sets it beside the date)
  *
  * Four cases isolate the 4-way, 2-axis predicate. Each pairs the pixels for
  * one mode with a span that would produce a *different* mode under the old
@@ -74,18 +74,35 @@ TEST_CASE_METHOD(LVGLUITestFixture, "clock mode follows pixels on both axes, not
     CHECK(clock_size_mode(h.widget()) == 1);
     CHECK_FALSE(lv_obj_is_hidden(date_label));
 
-    // Mode 1 (normal, time+date): height below threshold, width AT/OVER
-    // w_wide(). Isolates "height below threshold" from the width axis --
-    // proves width alone cannot promote a short cell to mode 3.
-    // Contradicting span: 1x1 (old predicate: colspan<=1 && rowspan<=1 ->
-    // mode 0).
-    h.resize(1, 1, w_wide(), h_tall() - 1);
+    // A short box too narrow for the date and uptime on one line keeps the uptime off.
+    h.resize(3, 2, w_normal() - 1, h_tall() - 1);
     CHECK(clock_size_mode(h.widget()) == 1);
+    CHECK(lv_obj_is_hidden(uptime_label));
+
+    // Mode 4 (wide row): height below threshold, width AT/OVER w_wide(). Width alone
+    // cannot promote a short cell to mode 3, but the extra width carries the uptime
+    // beside the date instead of leaving it empty.
+    // Contradicting span: 1x1 (old predicate: colspan<=1 && rowspan<=1 -> mode 0).
+    h.resize(1, 1, w_wide(), h_tall() - 1);
+    CHECK(clock_size_mode(h.widget()) == 4);
     CHECK(lv_obj_get_style_text_font(time_label, LV_PART_MAIN) ==
           theme_manager_get_font("font_heading"));
     CHECK(lv_obj_get_style_text_font(date_label, LV_PART_MAIN) ==
           theme_manager_get_font("font_body"));
-    CHECK(lv_obj_is_hidden(uptime_label));
+    CHECK_FALSE(lv_obj_is_hidden(date_label));
+    CHECK_FALSE(lv_obj_is_hidden(uptime_label));
+    lv_area_t date_area;
+    lv_area_t uptime_area;
+    lv_obj_get_coords(date_label, &date_area);
+    lv_obj_get_coords(uptime_label, &uptime_area);
+    // The uptime sits on the date's line, to its right, and neither leaves the box.
+    CHECK(uptime_area.x1 >= date_area.x2);
+    CHECK(uptime_area.y1 < date_area.y2);
+    CHECK(date_area.y1 < uptime_area.y2);
+    lv_area_t box_area;
+    lv_obj_get_coords(h.root(), &box_area);
+    CHECK(date_area.x1 >= box_area.x1);
+    CHECK(uptime_area.x2 <= box_area.x2);
 
     // Mode 2 (expanded): height at/over threshold, width below w_wide().
     // Contradicting span: 1x1 (old predicate -> mode 0).
@@ -96,6 +113,10 @@ TEST_CASE_METHOD(LVGLUITestFixture, "clock mode follows pixels on both axes, not
     CHECK(lv_obj_get_style_text_font(date_label, LV_PART_MAIN) ==
           theme_manager_get_font("font_body"));
     CHECK_FALSE(lv_obj_is_hidden(uptime_label));
+    // Tall boxes stack the uptime under the date.
+    lv_obj_get_coords(date_label, &date_area);
+    lv_obj_get_coords(uptime_label, &uptime_area);
+    CHECK(uptime_area.y1 == date_area.y2 + 1);
 
     // Mode 3 (large): both axes at/over threshold. Contradicting span: 1x1
     // (old predicate -> mode 0).

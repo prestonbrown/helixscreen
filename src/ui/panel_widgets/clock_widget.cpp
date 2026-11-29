@@ -92,7 +92,7 @@ using namespace helix;
 ClockWidget::ClockWidget(const std::string& instance_id)
     : instance_id_(instance_id), size_subject_name_(instance_id + "_clock_size"),
       face_subject_name_(instance_id + "_clock_face") {
-    // Size mode: 0 compact (time only), 1 normal (time and date), 2 expanded, 3 large.
+    // Size mode: 0 compact (time only), 1 normal (time and date), 2 expanded, 3 large, 4 wide row.
     UI_MANAGED_SUBJECT_INT(size_subject_, 1, size_subject_name_.c_str(), subjects_);
     // 1 while a painted face shows instead of the text.
     UI_MANAGED_SUBJECT_INT(face_subject_, 0, face_subject_name_.c_str(), subjects_);
@@ -212,6 +212,34 @@ int line_height_px(const lv_font_t* font) {
 
 } // namespace
 
+namespace {
+
+/// The widest the uptime ever renders in @p font: a multi-day count at its widest, and the
+/// longest sub-day span.
+int widest_uptime_px(const lv_font_t* font) {
+    constexpr int kSecondsPerDay = 24 * 60 * 60;
+    const std::string days = helix::display_format::format_uptime(999 * kSecondsPerDay + 23 * 3600);
+    const std::string hours = helix::display_format::format_uptime(kSecondsPerDay - 1);
+    return std::max(static_cast<int>(helix::ui::text_width(days.c_str(), font)),
+                    static_cast<int>(helix::ui::text_width(hours.c_str(), font)));
+}
+
+} // namespace
+
+bool ClockWidget::date_and_uptime_fit(int width_px) const {
+    const lv_font_t* date_font = theme_manager_get_font("font_body");
+    const lv_font_t* uptime_font = theme_manager_get_font("font_small");
+    int chrome_w = 0;
+    int gap = 0;
+    if (widget_obj_) {
+        if (const lv_obj_t* detail = lv_obj_find_by_name(widget_obj_, "clock_detail"))
+            gap = static_cast<int>(lv_obj_get_style_pad_column(detail, LV_PART_MAIN));
+        chrome_w = static_cast<int>(lv_obj_get_style_pad_left(widget_obj_, LV_PART_MAIN) +
+                                    lv_obj_get_style_pad_right(widget_obj_, LV_PART_MAIN));
+    }
+    return width_px - chrome_w >= widest_date_px(date_font) + gap + widest_uptime_px(uptime_font);
+}
+
 bool ClockWidget::time_and_date_fit(int width_px, int height_px) const {
     const lv_font_t* time_font = theme_manager_get_font("font_heading");
     const lv_font_t* date_font = theme_manager_get_font("font_body");
@@ -231,11 +259,14 @@ bool ClockWidget::time_and_date_fit(int width_px, int height_px) const {
 
 void ClockWidget::on_size_changed(int colspan, int rowspan, int width_px, int height_px) {
     // Determine size mode from physical pixels: 0=compact, 1=normal,
-    // 2=expanded, 3=large
+    // 2=expanded, 3=large, 4=wide row
     int mode;
     if (height_px < widget_size::h_tall()) {
         // A short box shows the date wherever the time and date measurably fit.
-        mode = time_and_date_fit(width_px, height_px) ? 1 : 0;
+        if (!time_and_date_fit(width_px, height_px))
+            mode = 0;
+        else
+            mode = date_and_uptime_fit(width_px) ? 4 : 1; // 4: uptime beside the date
     } else if (width_px >= widget_size::w_wide()) {
         mode = 3; // large: big time + date + uptime
     } else {
