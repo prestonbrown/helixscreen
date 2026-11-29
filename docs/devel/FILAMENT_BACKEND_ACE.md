@@ -342,6 +342,8 @@ These are the real native verbs from GoKlipper `extras_ace.go` — the backend d
 > its slots refuses them, since slot 0 would feed a second strand into its path.
 
 > Note: `ACE_RECOVER` and `ACE_RESET` are **not** native GoKlipper commands — do not send them on the native path.
+> When discovery lists `filament_hub`, `reset_available()` and `recover_available()` answer false
+> and `reset()` / `recover()` refuse with `NOT_SUPPORTED`, sending nothing.
 
 ### REST Endpoints (community fallback only)
 

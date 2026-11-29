@@ -4260,3 +4260,28 @@ TEST_CASE("An ACE cancel during a load sends the unload it always has",
     CHECK(helper.captured_gcodes == std::vector<std::string>{"ACE_CHANGE_TOOL TOOL=-1"});
     CHECK(helper.get_test_system_info().action == AmsAction::IDLE);
 }
+
+TEST_CASE("ACE reset and recover are unavailable on native GoKlipper",
+          "[ams][ace][reset_availability]") {
+    AmsBackendAceTestHelper helper;
+    helper.set_running(true);
+    helix::PrinterDiscovery hw;
+
+    SECTION("filament_hub: neither command exists, nothing is sent") {
+        hw.parse_objects(nlohmann::json::array({"configfile", "filament_hub"}));
+        helper.set_discovery(hw);
+        CHECK_FALSE(helper.reset_available());
+        CHECK_FALSE(helper.recover_available());
+        CHECK(helper.reset().result == AmsResult::NOT_SUPPORTED);
+        CHECK(helper.recover().result == AmsResult::NOT_SUPPORTED);
+        CHECK(helper.captured_gcodes.empty());
+    }
+    SECTION("a community ace object keeps both") {
+        hw.parse_objects(nlohmann::json::array({"configfile", "ace"}));
+        helper.set_discovery(hw);
+        CHECK(helper.reset_available());
+        CHECK(helper.recover_available());
+        REQUIRE(helper.reset().success());
+        CHECK(helper.captured_gcodes == std::vector<std::string>{"ACE_RESET"});
+    }
+}
