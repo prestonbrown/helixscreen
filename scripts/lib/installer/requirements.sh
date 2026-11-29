@@ -279,6 +279,10 @@ check_disk_space() {
 # fails here rather than at the real write.
 SERVICE_DEST_PROBE_KB=64
 
+# 1 once check_service_dest_space has found the service directory unwritable and
+# let a self-update continue; _migrate_init_script_lines then edits nothing.
+SERVICE_DEST_WRITE_FAILED=0
+
 # Echo the overlayfs upperdir backing `/`, if `/` is an overlay.
 #
 # On an overlay root the bytes live in the upperdir, so that is the only tree
@@ -365,6 +369,8 @@ check_service_dest_space() {
     # the installed copy, so neither makes the write required.
     if ! _self_update_needs_service_write; then
         log_warn "Cannot write to ${dest_dir} (full or read-only); continuing, the self-update leaves the installed service definition as it is."
+        # shellcheck disable=SC2034  # read by _migrate_init_script_lines (service.sh)
+        SERVICE_DEST_WRITE_FAILED=1
         return 0
     fi
 
