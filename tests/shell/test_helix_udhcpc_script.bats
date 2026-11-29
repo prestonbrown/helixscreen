@@ -21,6 +21,9 @@ setup() {
 
     export HELIX_RESOLV_CONF="$BATS_TEST_TMPDIR/resolv.conf"
     export HELIX_SYS_NET="$BATS_TEST_TMPDIR/sys-net"
+    export HELIX_IPV4_CONF="$BATS_TEST_TMPDIR/ipv4-conf"
+    export HELIX_UDHCPC_STATE_DIR="$BATS_TEST_TMPDIR/state"
+    mkdir -p "$HELIX_UDHCPC_STATE_DIR"
     ROUTE_LOG="$BATS_TEST_TMPDIR/route.log"
     : > "$ROUTE_LOG"
     export ROUTE_LOG
@@ -53,6 +56,15 @@ esac'
 carrier() { # carrier <interface> <0|1>
     mkdir -p "$HELIX_SYS_NET/$1"
     echo "$2" > "$HELIX_SYS_NET/$1/carrier"
+}
+
+linkdown_knob() { # the interface's ignore_routes_with_linkdown file
+    echo "$HELIX_IPV4_CONF/$1/ignore_routes_with_linkdown"
+}
+
+set_linkdown() { # set_linkdown <interface> <value>
+    mkdir -p "$HELIX_IPV4_CONF/$1"
+    echo "$2" > "$(linkdown_knob "$1")"
 }
 
 bound() {
@@ -123,13 +135,21 @@ nameserver 1.1.1.1 # wlan0" ]
     grep -q "wlan0 0.0.0.0" "$IFCONFIG_LOG"
 }
 
-@test "the resolver file is rewritten in place, so a symlink stays a symlink" {
-    target="$BATS_TEST_TMPDIR/real-resolv.conf"
-    : > "$target"
+@test "the resolver file is replaced by a rename beside a symlink's target" {
+    mkdir -p "$BATS_TEST_TMPDIR/target-dir"
+    target="$BATS_TEST_TMPDIR/target-dir/resolv.conf"
+    echo "nameserver 10.0.0.1 # eth0" > "$target"
     ln -s "$target" "$HELIX_RESOLV_CONF"
+    inode_before=$(stat -c %i "$target")
+
     bound
     [ -L "$HELIX_RESOLV_CONF" ]
     grep -q "nameserver 1.1.1.1 # wlan0" "$target"
+    # A rename leaves a new inode; a rewrite in place keeps the old one and
+    # shows readers an empty file while it runs.
+    [ "$(stat -c %i "$target")" != "$inode_before" ]
+    [ "$(stat -c %a "$target")" = 644 ]
+    [ -z "$(ls -A "$BATS_TEST_TMPDIR/target-dir" | grep -v '^resolv.conf$')" ]
 }
 
 @test "an unplugged cable's leftover default route does not push Wi-Fi back" {
@@ -179,4 +199,39 @@ del 192.168.50.1 wlan0 0" ]
         router="192.168.50.1 192.168.50.2" dns="" sh "$SCRIPT" bound
     [ "$(cat "$ROUTES")" = "192.168.50.1 wlan0 0
 192.168.50.2 wlan0 1" ]
+}
+
+@test "a dead cable's default route is ignored by the kernel until deconfig" {
+    echo "10.0.0.1 eth0 0" > "$ROUTES"
+    carrier eth0 0
+    set_linkdown eth0 0
+    bound
+    [ "$(cat "$(linkdown_knob eth0)")" = 1 ]
+    # Kept, not deleted: it is the firmware's route.
+    grep -q -F -x "10.0.0.1 eth0 0" "$ROUTES"
+
+    interface=wlan0 sh "$SCRIPT" deconfig
+    [ "$(cat "$(linkdown_knob eth0)")" = 0 ]
+}
+
+@test "a live cable's setting is left alone" {
+    echo "10.0.0.1 eth0 0" > "$ROUTES"
+    carrier eth0 1
+    set_linkdown eth0 0
+    bound
+    interface=wlan0 sh "$SCRIPT" deconfig
+    [ "$(cat "$(linkdown_knob eth0)")" = 0 ]
+    bound
+    [ "$(cat "$(linkdown_knob eth0)")" = 0 ]
+}
+
+@test "a renew keeps the value from before the first change for deconfig" {
+    echo "10.0.0.1 eth0 0" > "$ROUTES"
+    carrier eth0 0
+    set_linkdown eth0 0
+    bound
+    interface=wlan0 ip=192.168.50.20 subnet=255.255.255.0 router=192.168.50.1 \
+        dns="" sh "$SCRIPT" renew
+    interface=wlan0 sh "$SCRIPT" deconfig
+    [ "$(cat "$(linkdown_knob eth0)")" = 0 ]
 }

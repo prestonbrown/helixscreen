@@ -12,6 +12,10 @@
 #    carrier, not the route, decides; the app sends a renew (SIGUSR1) when
 #    another interface's carrier changes, and the renew re-ranks the route,
 #    adding the new one before removing the old so there is always a default;
+#    Where another interface without carrier still holds a default route, its
+#    ignore_routes_with_linkdown is set, so the kernel stops choosing that dead
+#    route (an equal metric would share flows between the two); its previous
+#    value is restored at deconfig;
 #  - the Wi-Fi nameservers go after the existing ones, and a search line is
 #    added only when no other interface has written resolver lines.
 #
@@ -19,35 +23,69 @@
 # script, so deconfig removes exactly those. POSIX sh (BusyBox ash).
 #
 # udhcpc sets: interface ip subnet broadcast router dns domain search.
-# HELIX_RESOLV_CONF and HELIX_SYS_NET override the resolver file and
-# /sys/class/net (tests).
+# HELIX_RESOLV_CONF, HELIX_SYS_NET, HELIX_IPV4_CONF and HELIX_UDHCPC_STATE_DIR
+# override the resolver file, /sys/class/net, /proc/sys/net/ipv4/conf and the
+# directory of this script's state (tests).
 # shellcheck disable=SC2154 # udhcpc sets ip, dns and the rest in the environment
 
 RESOLV_CONF="${HELIX_RESOLV_CONF:-/etc/resolv.conf}"
 SYS_NET="${HELIX_SYS_NET:-/sys/class/net}"
+IPV4_CONF="${HELIX_IPV4_CONF:-/proc/sys/net/ipv4/conf}"
+STATE_DIR="${HELIX_UDHCPC_STATE_DIR:-/tmp}"
 WIFI_METRIC=600
 
 [ -n "$1" ] || { echo "helix-udhcpc: run by udhcpc with an event name" >&2; exit 1; }
 [ -n "$interface" ] || exit 1
 [ -e "$RESOLV_CONF" ] || : > "$RESOLV_CONF"
 
-# The resolver file with our lines dropped and $1 (lines, may be empty) added,
-# written in one go: resolv.conf is often a symlink into /tmp, so it is
-# rewritten in place, and another writer must not see it half done. flock
-# keeps two runs of this script apart where the applet exists.
-write_resolver() {
-    tmp=$(mktemp) || return 0
-    grep -v -e "# $interface\$" "$RESOLV_CONF" > "$tmp"
+# The resolver file with our lines dropped and $1 (lines, may be empty) added.
+# resolv.conf is often a symlink into /tmp: the new file is written beside the
+# link's target and renamed over it, so a reader sees the old file or the new
+# one, never an empty one, and the link stays. flock keeps two runs of this
+# script apart where the applet exists.
+replace_resolver() {
+    target=$(readlink -f "$RESOLV_CONF" 2>/dev/null) || target=$RESOLV_CONF
+    [ -n "$target" ] || target=$RESOLV_CONF
+    tmp=$(mktemp "$(dirname "$target")/.helix-resolv.XXXXXX") || return 0
+    grep -v -e "# $interface\$" "$target" > "$tmp"
     [ -n "$1" ] && printf '%s\n' "$1" >> "$tmp"
+    chmod 644 "$tmp"
+    mv -f "$tmp" "$target" || rm -f "$tmp"
+}
+
+write_resolver() {
     if command -v flock > /dev/null 2>&1; then
         (
             flock 9
-            cat "$tmp" > "$RESOLV_CONF"
-        ) 9> "${TMPDIR:-/tmp}/helix-udhcpc.resolv.lock"
+            replace_resolver "$1"
+        ) 9> "$STATE_DIR/helix-udhcpc.resolv.lock"
     else
-        cat "$tmp" > "$RESOLV_CONF"
+        replace_resolver "$1"
     fi
-    rm -f "$tmp"
+}
+
+# The interfaces whose ignore_routes_with_linkdown this script set, with the
+# value each had before, one "interface value" per line.
+LINKDOWN_STATE="$STATE_DIR/helix-udhcpc.$interface.linkdown"
+
+# Have the kernel skip default routes on interfaces that lost carrier.
+ignore_dead_default_routes() {
+    for ifc in $(default_routes | awk -v me="$interface" '$3 != me { print $3 }'); do
+        [ "$(cat "$SYS_NET/$ifc/carrier" 2>/dev/null)" = 1 ] && continue
+        knob="$IPV4_CONF/$ifc/ignore_routes_with_linkdown"
+        old=$(cat "$knob" 2>/dev/null) || continue
+        [ "$old" = 1 ] && continue
+        grep -q "^$ifc " "$LINKDOWN_STATE" 2>/dev/null || echo "$ifc $old" >> "$LINKDOWN_STATE"
+        echo 1 > "$knob"
+    done
+}
+
+restore_linkdown_settings() {
+    [ -f "$LINKDOWN_STATE" ] || return 0
+    while read -r ifc old; do
+        echo "$old" > "$IPV4_CONF/$ifc/ignore_routes_with_linkdown" 2>/dev/null
+    done < "$LINKDOWN_STATE"
+    rm -f "$LINKDOWN_STATE"
 }
 
 # Default routes as "gateway metric interface", one per line.
@@ -97,6 +135,7 @@ case "$1" in
         ifconfig "$interface" 0.0.0.0
         drop_our_default_routes ""
         write_resolver ""
+        restore_linkdown_settings
         ;;
 
     leasefail|nak)
@@ -111,6 +150,7 @@ case "$1" in
         if [ -n "$router" ]; then
             metric=0
             other_default_route && metric=$WIFI_METRIC
+            ignore_dead_default_routes
             set_default_routes "$metric"
         fi
 
