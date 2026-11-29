@@ -24,7 +24,8 @@ _HELIX_SERVICE_SOURCED=1
 # original and exits 0, which leaves an init script that boots nothing. Every
 # caller passes substitutions, which keep the line count, so a copy that is
 # empty or has a different line count is a failed write.
-# Returns non-zero, with the file untouched, when the edit could not be made.
+# An edit that changes nothing leaves the file untouched. Returns non-zero,
+# with the file untouched, when the edit could not be made.
 # Install-path callers carry on (`|| true`): a failed edit leaves the file as
 # it was, never empty.
 _sed_inplace() {
@@ -37,14 +38,19 @@ _sed_inplace() {
     tmp="$(dirname "$file")/.helix-sed.$$.$(basename "$file")"
     lines_before=$(_sed_inplace_count -l "$file")
     bytes_before=$(_sed_inplace_count -c "$file")
+    # The line count assumes the file ends in a newline, as every init script
+    # and unit does.
     if [ -n "$lines_before" ] \
        && $SUDO cp -p "$file" "$tmp" 2>/dev/null \
        && { $SUDO sed -i "$pattern" "$tmp" 2>/dev/null \
             || $SUDO sed -i '' "$pattern" "$tmp" 2>/dev/null; } \
        && [ "$(_sed_inplace_count -l "$tmp")" = "$lines_before" ] \
-       && { [ "$bytes_before" = 0 ] || [ "$(_sed_inplace_count -c "$tmp")" != 0 ]; } \
-       && $SUDO mv -f "$tmp" "$file" 2>/dev/null; then
-        return 0
+       && { [ "$bytes_before" = 0 ] || [ "$(_sed_inplace_count -c "$tmp")" != 0 ]; }; then
+        if $SUDO cmp -s "$tmp" "$file" 2>/dev/null; then
+            $SUDO rm -f "$tmp" 2>/dev/null
+            return 0
+        fi
+        $SUDO mv -f "$tmp" "$file" 2>/dev/null && return 0
     fi
     $SUDO rm -f "$tmp" 2>/dev/null
     log_warn "Could not edit $file (full or read-only filesystem?); left it as it was."
