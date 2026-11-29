@@ -321,3 +321,47 @@ TEST_CASE_METHOD(WlanToggleFixture, "Cleanup unlocks a switch whose radio change
     backend->release();
     helix::ui::UpdateQueue::instance().drain();
 }
+
+TEST_CASE_METHOD(WlanToggleFixture, "Turning WiFi off empties the network list and its count",
+                 "[network_settings][wlan_toggle]") {
+    NetworkSettingsOverlay overlay;
+    lv_obj_t* root = open_overlay(overlay);
+    lv_obj_t* count = lv_obj_find_by_name(root, "network_count_label");
+    REQUIRE(count != nullptr);
+    auto count_text = [count]() { return std::string(lv_label_get_text(count)); };
+    lv_obj_t* list = lv_obj_find_by_name(root, "networks_list");
+    REQUIRE(list != nullptr);
+    auto rows = [list]() {
+        int n = 0;
+        for (uint32_t i = 0; i < lv_obj_get_child_count(list); ++i) {
+            const char* name = lv_obj_get_name(lv_obj_get_child(list, static_cast<int32_t>(i)));
+            if (name && std::string(name).rfind("network_item_", 0) == 0)
+                ++n;
+        }
+        return n;
+    };
+
+    REQUIRE(backend->set_radio_enabled(true).success());
+    REQUIRE(wm->is_enabled());
+    std::vector<WiFiNetwork> three(3);
+    three[0].ssid = "One";
+    three[1].ssid = "Two";
+    three[2].ssid = "Three";
+    Access::scan_completed(overlay, three);
+    REQUIRE(drain_until([&] { return count_text() == "(3)"; }));
+    REQUIRE(rows() == 3);
+
+    REQUIRE(backend->set_radio_enabled(false).success());
+    Access::finish_wlan_toggle(overlay, /*requested=*/false, /*success=*/true, /*actual=*/false);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(count_text() == "(0)");
+    CHECK(rows() == 0);
+
+    // A scan that was in flight when the radio went off lists nothing.
+    Access::scan_completed(overlay, three);
+    CHECK_FALSE(drain_until([&] { return count_text() != "(0)"; }, 500));
+    CHECK(rows() == 0);
+
+    overlay.cleanup();
+    helix::ui::UpdateQueue::instance().drain();
+}
