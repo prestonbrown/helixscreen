@@ -78,6 +78,8 @@ class HttpExecutor {
 
     /// Convenience: submit() + wait(). Throws std::future_error if stopped
     /// before the work ran; propagates any exception the work raised.
+    /// Waits for this item only: on a multi-worker lane an earlier item can
+    /// still be running when it returns, so it is no barrier for prior work.
     /// MUST NOT be called from a worker thread on a single-worker lane
     /// (self-wait deadlock). Check `on_thread()` if unsure.
     void run_sync(HttpWork work);
