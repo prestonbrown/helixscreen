@@ -668,6 +668,10 @@ class PrintStartCollector : public std::enable_shared_from_this<PrintStartCollec
     /// Zero for IDLE, INITIALIZING and COMPLETE, which are not timed. Caller
     /// holds state_mutex_.
     std::chrono::seconds phase_seconds_locked(helix::PrintStartPhase phase) const;
+    /// Seconds the bed mesh under way still needs, from its own probe count and
+    /// per-probe timing; nullopt until the mesh is current and two probes have
+    /// timed it. Caller holds state_mutex_.
+    [[nodiscard]] std::optional<float> live_mesh_seconds_left_locked() const;
 
     /// Ask where the print is, and read the command there if the position
     /// moved since the last read. Main thread.
