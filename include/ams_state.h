@@ -2823,7 +2823,7 @@ class AmsState {
     helix::Subject ams_current_toolchange_{};    // 0-based current toolchange index (-1=none)
     helix::Subject ams_number_of_toolchanges_{}; // Total expected toolchanges
     helix::Subject toolchange_text_{};           // "2 / 5" formatted display
-    char toolchange_text_buf_[32]{};             // Buffer for formatted text
+    char toolchange_text_buf_[32]{};
 
     // Filament path visualization subjects
     helix::Subject path_topology_{};

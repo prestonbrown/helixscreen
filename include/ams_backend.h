@@ -2369,7 +2369,7 @@ class AmsBackend : public AmsCapabilityHost {
      * backend whose frames fill that map overrides nothing here.
      */
     [[nodiscard]] virtual std::vector<int> get_tool_mapping() const {
-        return {}; // Default: empty
+        return {};
     }
 
     /**
