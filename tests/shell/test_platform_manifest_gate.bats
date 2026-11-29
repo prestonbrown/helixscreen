@@ -33,13 +33,14 @@ setup() {
 make_tree() {
     TREE="$WORK/tree"
     rm -rf "$TREE"
-    mkdir -p "$TREE/mk" "$TREE/assets/config" "$TREE/scripts/lib/installer" "$TREE/src/system" "$TREE/include" "$TREE/config"
+    mkdir -p "$TREE/mk" "$TREE/assets/config" "$TREE/scripts/lib/installer" "$TREE/src/system" "$TREE/src/diagnostics" "$TREE/src/update" "$TREE/src/settings" "$TREE/include" "$TREE/config"
     cp assets/config/platforms.json "$TREE/assets/config/"
     cp config/restore-user-config.sh "$TREE/config/"
     cp mk/cross.mk mk/images.mk "$TREE/mk/"
     cp scripts/lib/installer/common.sh scripts/lib/installer/platform.sh "$TREE/scripts/lib/installer/"
-    cp src/system/log_collector.cpp src/system/update_checker.cpp \
-       src/system/debug_bundle_collector.cpp src/system/helix_cache_dir.cpp "$TREE/src/system/"
+    cp src/diagnostics/log_collector.cpp src/diagnostics/debug_bundle_collector.cpp "$TREE/src/diagnostics/"
+    cp src/update/update_checker.cpp "$TREE/src/update/"
+    cp src/settings/helix_cache_dir.cpp "$TREE/src/settings/"
     cp include/helix_install_roots.h "$TREE/include/"
 }
 

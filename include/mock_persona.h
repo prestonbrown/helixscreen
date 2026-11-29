@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
-// Compiled into every build (src/system/cli_args.cpp includes it), mock or not:
+// Compiled into every build (src/application/cli_args.cpp includes it), mock or not:
 // header-only, std and core/text_io.h only.
 
 #include "core/text_io.h"

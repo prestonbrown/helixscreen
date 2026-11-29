@@ -136,13 +136,13 @@ Everything else is pushed out. A large static in firmware-compiled code carries 
 on every other platform: `AmsState`'s instance
 (`src/printer/ams_state.cpp#"static HELIX_PSRAM_BSS AmsState instance"`), the filament path planner's scratch
 (`src/ui/filament/ui_filament_path_topology.cpp#plan_scratch`), `PrinterState`, `SettingsManager`
-(`src/system/settings_manager.cpp#"static HELIX_PSRAM_BSS SettingsManager instance"`), `TelemetryManager`, `UpdateChecker`, the theme's XML
+(`src/settings/settings_manager.cpp#"static HELIX_PSRAM_BSS SettingsManager instance"`), `TelemetryManager`, `UpdateChecker`, the theme's XML
 subjects (`src/ui/theme/theme_manager.cpp#subjects`), and the subjects and hint buffers of the AMS sidebar and context
 menu (`src/ui/filament/ui_ams_sidebar.cpp`, `src/ui/filament/ui_ams_context_menu.cpp`). The
 home widgets follow the same rule: the module-level subjects and text buffers of the toolhead, host health,
 dryer, bed mesh tile and tool switcher widgets, the dryer model's subjects, and the `BedMeshState` and `PerformanceState` singletons
 they read are `HELIX_PSRAM_BSS` (`src/ui/panel_widgets/toolhead_widget.cpp`, `src/printer/bed_mesh_state.cpp#instance`,
-`src/system/performance_state.cpp#instance`), because the subjects and buffers of a handful of widgets are
+`src/diagnostics/performance_state.cpp#instance`), because the subjects and buffers of a handful of widgets are
 enough together to push `.dram0.bss` over its ceiling. Only for statics first touched after boot and never reached by DMA or an ISR. A thread that does not need internal RAM
 gets a PSRAM stack through `PsramThreadStackScope`
 ([`include/psram_thread_stack.h`](../../../include/psram_thread_stack.h)), which also bars that thread from storage
@@ -161,7 +161,7 @@ is the attribute, not a higher ceiling.
 Heap telemetry follows one rule: while the panel scans out, read counters, never walk.
 `heap_caps_get_largest_free_block()` on PSRAM walks every block with interrupts masked for 20-30ms, the bounce
 refill misses for the whole walk, and the screen glitches. So steady-state code reads `heap_caps_get_free_size()`,
-`src/system/memory_utils.cpp` reports PSRAM from counters only, and a lint test in
+`src/diagnostics/memory_utils.cpp` reports PSRAM from counters only, and a lint test in
 `scripts/code_lint.sh#lint_esp32_psram_walk` fails a walk in
 the thumbnail, print-select and print-status paths. Largest-block walks happen only on internal RAM at discrete
 milestones (`firmware/helixscreen-esp32/components/helixapp/app_boot.cpp#log_heap_milestone`) and once at 60s
@@ -275,7 +275,7 @@ the bounce refill misses continuously), 64-byte data cache lines, a 32KB instruc
 ### What a limited UI looks like here
 
 The firmware has no `/proc`, so `PlatformCapabilities::detect()` reads no RAM and no cores and classifies it
-`EMBEDDED`, the lowest tier (`src/system/platform_capabilities.cpp#detect`). Everything gated on the tier follows:
+`EMBEDDED`, the lowest tier (`src/core/platform_capabilities.cpp#detect`). Everything gated on the tier follows:
 no pressed-scale transforms or scrollbar restyles (`full_style_effects_allowed`), the `platform_tier` subject that
 XML binds for square overlay corners, and overlays built under the "Loading..." pill
 (`NavigationManager::build_under_loading_pill`). On top of that, a few firmware-only arms:

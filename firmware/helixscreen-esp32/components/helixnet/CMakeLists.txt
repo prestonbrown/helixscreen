@@ -15,7 +15,7 @@ cmake_path(NORMAL_PATH REPO_ROOT)
 set(SHIM ${CMAKE_CURRENT_LIST_DIR}/shim)
 
 # MoonrakerError::timeout() (inline in moonraker_error.h) calls
-# helix::format::duration(); src/format_utils.cpp is its only definition and is
+# helix::format::duration(); src/core/format_utils.cpp is its only definition and is
 # self-contained (format_utils.h + <cstdio> + <ctime> — no spdlog/lvgl/i18n), so
 # it compiles UNMODIFIED here rather than being stubbed.
 # EspMoonrakerClient calls PrinterDiscovery::parse_objects(), defined out of line
@@ -26,7 +26,7 @@ set(SHIM ${CMAKE_CURRENT_LIST_DIR}/shim)
 # only hv/json.hpp, and both compile here for the same link-order reason.
 # EspMoonrakerClient asks src/api/moonraker_auth.cpp for the printer's API key,
 # also for the link-order reason.
-set(REPO_SRCS ${REPO_ROOT}/src/format_utils.cpp
+set(REPO_SRCS ${REPO_ROOT}/src/core/format_utils.cpp
               ${REPO_ROOT}/src/api/moonraker_auth.cpp
               ${REPO_ROOT}/src/api/moonraker_error_rpc.cpp
               ${REPO_ROOT}/src/printer/firmware_error_envelope.cpp

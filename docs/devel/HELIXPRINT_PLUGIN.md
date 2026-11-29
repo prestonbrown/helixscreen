@@ -53,7 +53,7 @@ most, because it is the one that is not always connected and cannot afford to re
   `HelixPluginInstaller::firmware_owns_plugin()` is true: the prompt never appears,
   `install_local*` and `uninstall_local` refuse, startup self-repair skips its check, and the
   install dialog says the plugin must come from the firmware
-  (`src/system/helix_plugin_installer.cpp#firmware_owns_plugin`). The package tree is
+  (`src/update/helix_plugin_installer.cpp#firmware_owns_plugin`). The package tree is
   unreadable to Moonraker's user and the components directory is reset at every boot, so an
   install from the screen could not work there anyway (#2136, #2154).
 - **App-only work stays in the app.** Learned ETA correction reads history the app already
@@ -922,7 +922,7 @@ it the screen keeps its own and backfills gaps on reconnect. Observer: `always_o
 | `include/printer_event_journal.h`, `src/printer/printer_event_journal.cpp` | `JournalEntry`, `classify_journal_error`, `decide_journal_source`, wire and backfill parsers, `describe_journal_entry` (firmware-compiled) |
 | `include/event_journal_recorder.h`, `src/application/event_journal_recorder.cpp` | `EventJournalRecorder` (the fallback recorder and reconnect backfill) and `LocalEventJournal` |
 | `src/ui/printers/ui_printer_events_overlay.cpp`, `ui_xml/printer_events_overlay.xml` | The Printer Events view, opened from the notification history header |
-| `src/system/debug_bundle_collector.cpp#build_event_journal` | The debug bundle's `event_journal` section |
+| `src/diagnostics/debug_bundle_collector.cpp#build_event_journal` | The debug bundle's `event_journal` section |
 
 **Endpoint.** `server.helix.journal {since=0, limit=100}` (limit capped at 500) returns
 `{entries, truncated, latest_id, enabled}`, oldest first; `latest_id` is the next `since`. Each
@@ -1177,7 +1177,7 @@ key.
 | File | Role |
 |------|------|
 | `moonraker-plugin/helix_config.py` | Reader (`read_config`), planner (`plan_edits`), writer (`write_plan`, `atomic_write`, backups), `HelixConfig` |
-| `include/klipper_config_editor.h`, `src/system/klipper_config_editor.cpp` | `KlipperConfigEditor`, `config_edit_route`, `plan_plugin_config_edits`, `plugin_config_edit_backups`, `config_edit_target_file`, `config_backup_path` |
+| `include/klipper_config_editor.h`, `src/klipper/klipper_config_editor.cpp` | `KlipperConfigEditor`, `config_edit_route`, `plan_plugin_config_edits`, `plugin_config_edit_backups`, `config_edit_target_file`, `config_backup_path` |
 | `tests/fixtures/klipper_config_tree/` | One fixture tree and `expected.json` both suites read |
 
 **Endpoints.** `server.helix.config {section?}`: the include-resolved config, per option

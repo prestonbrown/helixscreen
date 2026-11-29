@@ -11,7 +11,7 @@
 # ====================================================================
 qc_base_locale() {
   local EXIT_CODE=0
-# English loads no translation pack (see src/system/translation_loader.cpp),
+# English loads no translation pack (see src/core/translation_loader.cpp),
 # so lv_tr() returns the key itself — a key that is not its own English text
 # renders the raw key in the UI (v0.99.114: "pre_print_option.timelapse.label"
 # on the timelapse toggle row, raw tour.step.* strings across the first-run

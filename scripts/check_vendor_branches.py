@@ -92,12 +92,12 @@ VENDOR_OWNERS = (
     r"^src/rendering/toolhead_art_gen\.cpp$",
     r"^(?:src/printer|include)/ams_backend",
     r"^include/ams_types?\.h$",
-    r"^(?:src/system|include)/board_identity\.(?:cpp|h)$",
-    r"^(?:src/system|include)/platform_(?:info|table)\.(?:cpp|h)$",
+    r"^(?:src/platform|include)/board_identity\.(?:cpp|h)$",
+    r"^(?:src/platform|include)/platform_(?:info|table)\.(?:cpp|h)$",
     r"^include/helix_features\.h$",
     r"^(?:src/printer|include)/z_offset_persistence\.(?:cpp|h)$",
     r"^(?:src/printer|include)/nozzle_size\.(?:cpp|h)$",
-    r"^(?:src/system|include)/firmware_update(?:_check)?\.(?:cpp|h)$",
+    r"^(?:src/update|include)/firmware_update(?:_check)?\.(?:cpp|h)$",
     r"^(?:src/printer|include)/belt_cutter_calibration\.(?:cpp|h)$",
     r"^(?:src/printer|include)/filament_macro_profiles\.(?:cpp|h)$",
     r"^(?:src/printer|include)/plr_(?:backend|profile)\.(?:cpp|h)$",
@@ -109,15 +109,15 @@ VENDOR_OWNERS = (
     r"^(?:src/printer|include)/error_wording(?:_rows)?\.(?:cpp|h)$",
     r"^(?:src/printer|include)/printer_detector\.(?:cpp|h)$",
     r"helix_cache_dir(?:_internal)?\.(?:cpp|h)$",
-    r"^src/system/(?:log_collector|diagnostics)\.cpp$",
+    r"^src/diagnostics/(?:log_collector|diagnostics)\.cpp$",
 )
 
 # Owners per shape: the module whose job is the vendor question.
 EXEMPT = {
     "platform-macro": (
-        r"src/system/platform_table\.cpp$",
-        r"src/system/platform_info\.cpp$",
-        r"src/system/board_identity\.cpp$",
+        r"src/platform/platform_table\.cpp$",
+        r"src/platform/platform_info\.cpp$",
+        r"src/platform/board_identity\.cpp$",
     ),
     "amstype-branch": (
         r"^src/printer/ams_",
@@ -125,11 +125,11 @@ EXEMPT = {
         r"_mock",
     ),
     "board-probe": (
-        r"^(?:src|include)/(?:system/)?platform_info\.(?:cpp|h)$",
-        r"^(?:src/system|include)/board_identity\.(?:cpp|h)$",
-        r"src/system/log_collector\.cpp$",
-        r"src/system/diagnostics\.cpp$",
-        r"src/system/helix_cache_dir\.cpp$",
+        r"^(?:src|include)/(?:platform/)?platform_info\.(?:cpp|h)$",
+        r"^(?:src/platform|include)/board_identity\.(?:cpp|h)$",
+        r"src/diagnostics/log_collector\.cpp$",
+        r"src/diagnostics/diagnostics\.cpp$",
+        r"src/settings/helix_cache_dir\.cpp$",
     ),
     "vendor-name": VENDOR_OWNERS,
     "vendor-string": VENDOR_OWNERS,

@@ -1703,9 +1703,9 @@ EOF
 }
 
 @test "the own-endpoint gate fires on a plain requests:: call" {
-    local d="${BATS_TEST_TMPDIR}/offender/src/system"
-    mkdir -p "$d"
-    printf '    // requests::request is fine in a comment\n' > "$d/update_checker.cpp"
+    local d="${BATS_TEST_TMPDIR}/offender/src/diagnostics"
+    mkdir -p "$d" "$d/../update"
+    printf '    // requests::request is fine in a comment\n' > "$d/../update/update_checker.cpp"
     printf '    auto r = requests::request(req);\n' > "$d/telemetry_manager.cpp"
     printf '    hv::HttpClient cli;\n' > "$d/crash_reporter.cpp"
     printf '    req->headers["X-API-Key"] = kApiKey;\n' > "$d/ingest_client.cpp"

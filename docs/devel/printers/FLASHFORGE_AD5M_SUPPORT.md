@@ -67,7 +67,7 @@ A Z-Mod AD5M Pro is saved as "FlashForge Adventurer 5M Pro", and the installer a
 (`fan_generic external_fan` as exhaust, `fan_generic internal_fan` as aux), while
 `ad5m_pro_zmod` uses Z-Mod's own names (`heater_fan heat_fan`, `fan_generic fanM106`,
 `fan_generic chamber_fan`). The post-wizard preset migration that runs at every boot
-(`src/system/config.cpp#apply_preset_file`) seeds a fan role only when its key is absent, so a
+(`src/settings/config.cpp#apply_preset_file`) seeds a fan role only when its key is absent, so a
 role the user declined in the Fans wizard, which is stored as an empty value, stays declined
 ([#2040](https://github.com/prestonbrown/helixscreen/issues/2040)).
 

@@ -165,9 +165,9 @@ def check_install_roots(manifest, f):
         "scripts/lib/installer/common.sh": "HELIX_INSTALL_DIRS",
         "scripts/lib/installer/platform.sh": "_HELIX_KNOWN_INSTALL_DIRS",
         shared_header: "kInstallRoots",
-        "src/system/log_collector.cpp": "log roots",
-        "src/system/update_checker.cpp": "find_local_installer",
-        "src/system/debug_bundle_collector.cpp": "crash.txt config dirs",
+        "src/diagnostics/log_collector.cpp": "log roots",
+        "src/update/update_checker.cpp": "find_local_installer",
+        "src/diagnostics/debug_bundle_collector.cpp": "crash.txt config dirs",
     }
     for path, label in consumers.items():
         text = read(path)
@@ -242,9 +242,9 @@ def check_cache_rungs(manifest, f):
         if value and value.startswith("/"):
             declared.add(value)
 
-    text = read("src/system/helix_cache_dir.cpp")
+    text = read("src/settings/helix_cache_dir.cpp")
     if text is None:
-        f.add("cache-rungs", "src/system/helix_cache_dir.cpp not found")
+        f.add("cache-rungs", "src/settings/helix_cache_dir.cpp not found")
         return
     for path in sorted(declared):
         # The cascade spells a rung as its state root; "/cache/<subdir>" is appended.
@@ -319,11 +319,11 @@ def check_printer_image_sizes(manifest, f):
     invisible in a checkout: the repo tree has the source PNGs that a miss falls
     back to, and a package has none.
 
-    `src/system/prerender_size_class.cpp` holds the rule itself and is the one
+    `src/content/prerender_size_class.cpp` holds the rule itself and is the one
     place the numbers belong.
     """
     sizes = {str(r["size"]) for r in manifest["size_classes"]["printer_image"]}
-    rule_owner = os.path.join("src", "system", "prerender_size_class.cpp")
+    rule_owner = os.path.join("src", "content", "prerender_size_class.cpp")
 
     for base in ("src", "include"):
         root = os.path.join(ROOT, base)

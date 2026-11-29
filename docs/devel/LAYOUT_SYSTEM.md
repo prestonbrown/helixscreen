@@ -46,7 +46,7 @@ is guarded because a 1024x600 landscape panel and a 480x640 portrait one land on
 breakpoint while only the portrait one is actually short of room.
 
 `ui_is_ultrawide` is the same kind of subject for the `ultrawide` class (wider than 2.5:1,
-the test `is_ultrawide_aspect()` in `src/layout_manager.cpp` owns). It shares
+the test `is_ultrawide_aspect()` in `src/layout/layout_manager.cpp` owns). It shares
 `ui_is_portrait`'s sources: `theme_manager_init` seeds both from `detect_layout_type()`, and
 `theme_manager_refresh_orientation()` republishes both from `LayoutManager::type()` once a
 `--layout` override is known, and on every resize. A tier cannot stand in for it: 1920x440
@@ -668,7 +668,7 @@ placements" case in `test_default_layout.cpp`.
 
 **No default places `toolhead`, `host_health` or `exclude_map`.** They stay in the catalog.
 
-`PanelWidgetConfig::build_default_grid()` (`src/system/panel_widget_config.cpp`) is snapshot
+`PanelWidgetConfig::build_default_grid()` (`src/layout/panel_widget_config.cpp`) is snapshot
 plus resolve: `snapshot_capabilities()` reads every gate and `requires` subject the table names
 from the live XML subject registry, `resolve_default_layout()` does the rest. The shared parse of
 the file is kept by `load_default_table()` until its mtime or size changes, so the
@@ -905,7 +905,7 @@ show up only in a screenshot.
 ### Widget span authoring
 
 `PanelWidgetDef` (`include/panel_widget_registry.h`, table in
-`src/system/panel_widget_registry.cpp`) carries six span fields, **all in tracks** - so the
+`src/layout/panel_widget_registry.cpp`) carries six span fields, **all in tracks** - so the
 smallest whole-cell widget is `2`, not `1`:
 
 | Field | Meaning |
@@ -1182,7 +1182,7 @@ table as the final fallback. The home grid's resolver walks it to pick a table i
 entry before base:
 
 ```cpp
-// LayoutManager::variant_chain(), src/layout_manager.cpp
+// LayoutManager::variant_chain(), src/layout/layout_manager.cpp
 MICRO_PORTRAIT → {"micro_portrait", "portrait"}
 TINY_PORTRAIT  → {"tiny_portrait", "portrait"}
 PORTRAIT       → {"portrait"}

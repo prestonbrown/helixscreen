@@ -7,7 +7,7 @@ How the crash reporter works end-to-end: crash detection, report collection, del
 | File | Purpose |
 |------|---------|
 | `include/system/crash_reporter.h` | CrashReporter API |
-| `src/system/crash_reporter.cpp` | Core logic: parsing, formatting, sending |
+| `src/diagnostics/crash_reporter.cpp` | Core logic: parsing, formatting, sending |
 | `include/ui_crash_report_modal.h` | Modal dialog class |
 | `src/ui/notify/ui_crash_report_modal.cpp` | Modal UI logic and delivery flow |
 | `ui_xml/crash_report_modal.xml` | Modal layout (XML) |
