@@ -362,9 +362,10 @@ LIBHV_DRY_RUN = $(if $(findstring n,$(firstword -$(MAKEFLAGS))),-n)
 # sub-make twice: in MAKEFLAGS and as an exported environment variable. The
 # empty MAKEOVERRIDES drops the MAKEFLAGS copy while keeping the jobserver;
 # `env -u` on the native recipes drops the environment copy. A sanitizer flavour
-# then sets libhv's flags itself: libhv's own release default (-O2) plus
-# LIBHV_SANITIZE_FLAGS, compiled into that flavour's own archive.
-LIBHV_FLAVOUR_FLAGS := $(if $(LIBHV_SANITIZE_FLAGS),CFLAGS="-O2 $(LIBHV_SANITIZE_FLAGS)" CXXFLAGS="-O2 $(LIBHV_SANITIZE_FLAGS)")
+# then sets libhv's flags itself: libhv's own release default (-O2), -g so a
+# report names lines inside libhv, and LIBHV_SANITIZE_FLAGS, compiled into that
+# flavour's own archive. libhv's Makefile appends -fPIC, -std and -MMD to either.
+LIBHV_FLAVOUR_FLAGS := $(if $(LIBHV_SANITIZE_FLAGS),CFLAGS="-O2 -g $(LIBHV_SANITIZE_FLAGS)" CXXFLAGS="-O2 -g $(LIBHV_SANITIZE_FLAGS)")
 libhv-build: MAKEOVERRIDES :=
 libhv-build:
 	$(ECHO) "$(CYAN)Building libhv...$(RESET)"
