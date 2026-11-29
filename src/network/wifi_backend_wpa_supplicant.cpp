@@ -434,7 +434,7 @@ static std::vector<std::string> wpa_socket_dirs() {
 /// non-p2p control socket. Mirrors init_wpa()'s own socket search exactly (same
 /// order, same is_socket + "p2p" filter) so resolve_and_store_interface()
 /// probes candidates from the same directory init_wpa() just connected into.
-static std::string resolve_wpa_ctrl_directory() {
+std::string WifiBackendWpaSupplicant::control_directory() {
     for (const auto& base_path : wpa_socket_dirs()) {
         std::error_code ec;
         if (!fs::is_directory(base_path, ec) || ec)
@@ -1098,7 +1098,7 @@ void WifiBackendWpaSupplicant::resolve_and_store_interface() {
     helix::wifi::Roots roots;
     roots.sys = wpa_sys_root();
     roots.proc = wpa_proc_root();
-    roots.ctrl = resolve_wpa_ctrl_directory();
+    roots.ctrl = control_directory();
 
     if (roots.ctrl.empty()) {
         spdlog::warn(

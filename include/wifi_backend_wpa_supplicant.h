@@ -197,6 +197,16 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
     explicit WifiBackendWpaSupplicant(int scan_watchdog_ms = 15000);
 
     /**
+     * @brief The wpa_supplicant control-socket directory in use, "" when none.
+     *
+     * The first candidate directory ($HELIX_WPA_SOCKET_DIR, the running
+     * daemon's -O / ctrl_interface, then the standard locations) holding a
+     * non-p2p control socket. The same search start() connects through, so a
+     * non-empty answer means this backend has a supplicant to drive.
+     */
+    static std::string control_directory();
+
+    /**
      * @brief Destructor - ensures clean shutdown
      */
     ~WifiBackendWpaSupplicant();

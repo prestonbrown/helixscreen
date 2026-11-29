@@ -19,6 +19,7 @@
 
 #if !defined(__APPLE__) && !defined(__ANDROID__)
 #include "../../include/wifi_backend_netd.h"
+#include "../../include/wifi_backend_wpa_supplicant.h"
 #endif
 
 #include "hv/base64.h"
@@ -27,11 +28,14 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <cstring>
 #include <functional>
 #include <map>
 #include <mutex>
 #include <string>
+#include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/un.h>
 #include <thread>
 #include <unistd.h>
 #include <vector>
@@ -61,6 +65,12 @@ class NetdBackendFixture {
 
         sock_env_.set(dir_ + "/netd.sock");
         bin_env_.unset();
+        // The wpa_supplicant fallback consults the host's control sockets and
+        // process table: point both at empty directories a case fills itself.
+        REQUIRE(::mkdir(wpa_ctrl_dir().c_str(), 0700) == 0);
+        REQUIRE(::mkdir((dir_ + "/proc").c_str(), 0700) == 0);
+        wpa_dir_env_.set(wpa_ctrl_dir());
+        wpa_proc_env_.set(dir_ + "/proc");
 
         server_ = std::make_unique<helix_test::NetdFakeServer>();
         REQUIRE(server_->start(dir_ + "/netd.sock"));
@@ -78,6 +88,8 @@ class NetdBackendFixture {
             backend_->stop();
         backend_.reset(); // full teardown incl. event-loop join
         server_.reset();  // closes clients, unlinks the socket
+        ::rmdir(wpa_ctrl_dir().c_str());
+        ::rmdir((dir_ + "/proc").c_str());
         ::rmdir(dir_.c_str());
     }
 
@@ -180,6 +192,27 @@ class NetdBackendFixture {
         return dir_ + "/netd.sock";
     }
 
+    /// The control-socket directory the wpa_supplicant locator is pinned to.
+    std::string wpa_ctrl_dir() const {
+        return dir_ + "/wpa";
+    }
+
+    /// Bind (and never answer on) an AF_UNIX socket at @p path, so the path
+    /// stats as a socket. The caller closes the fd and unlinks the path.
+    static int bind_socket_file(const std::string& path, int type) {
+        const int fd = ::socket(AF_UNIX, type, 0);
+        if (fd < 0)
+            return -1;
+        sockaddr_un addr{};
+        addr.sun_family = AF_UNIX;
+        std::strncpy(addr.sun_path, path.c_str(), sizeof(addr.sun_path) - 1);
+        if (::bind(fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) != 0) {
+            ::close(fd);
+            return -1;
+        }
+        return fd;
+    }
+
     /// Replace the backend with one whose scan watchdog cannot fire inside a
     /// case. For cases whose outcome depends on the daemon's reply being the
     /// scan's completion: a 300 ms timer outrun by a loaded host completes the
@@ -190,6 +223,8 @@ class NetdBackendFixture {
 
     helix_test::EnvVarGuard sock_env_{"HELIX_NETD_SOCKET"};
     helix_test::EnvVarGuard bin_env_{"HELIX_NETD_BIN"};
+    helix_test::EnvVarGuard wpa_dir_env_{"HELIX_WPA_SOCKET_DIR"};
+    helix_test::EnvVarGuard wpa_proc_env_{"HELIX_WPA_PROC_ROOT"};
     std::unique_ptr<helix_test::NetdFakeServer> server_;
     std::unique_ptr<WifiBackend> backend_;
 
@@ -1448,6 +1483,52 @@ TEST_CASE_METHOD(NetdBackendFixture,
     REQUIRE(server_->start(path));
     REQUIRE(start_and_settle());
     REQUIRE(backend_->is_running());
+    REQUIRE_FALSE(backend_->supports_wpa_supplicant_fallback());
+}
+
+// A firmware can ship the daemon's binary and boot its own network stack
+// instead: a board the binary cannot run on, or a recovery boot onto the stock
+// stack. There a supplicant already runs the radio, and with no daemon to
+// reconnect to, refusing the fallback leaves WiFi reading unavailable on a
+// printer whose WiFi works.
+TEST_CASE_METHOD(NetdBackendFixture,
+                 "netd binary without a daemon yields to a supplicant already running the radio",
+                 "[netd][wifi]") {
+    bin_env_.set("/bin/sh");
+    server_.reset();
+    REQUIRE_FALSE(backend_->start().success());
+
+    const std::string ctrl = wpa_ctrl_dir() + "/wlan0";
+    const int ctrl_fd = bind_socket_file(ctrl, SOCK_DGRAM);
+    REQUIRE(ctrl_fd >= 0);
+    CHECK(backend_->supports_wpa_supplicant_fallback());
+
+    // A netd socket that is still there is a daemon that is wedged, not gone,
+    // and it may be the one driving that supplicant.
+    const int netd_fd = bind_socket_file(socket_path(), SOCK_STREAM);
+    REQUIRE(netd_fd >= 0);
+    CHECK_FALSE(backend_->supports_wpa_supplicant_fallback());
+
+    ::close(netd_fd);
+    ::unlink(socket_path().c_str());
+    ::close(ctrl_fd);
+    ::unlink(ctrl.c_str());
+}
+
+TEST_CASE_METHOD(NetdBackendFixture,
+                 "netd binary without a daemon or a supplicant keeps the fallback refused",
+                 "[netd][wifi]") {
+    // The locator also searches the standard directories, which the fixture
+    // cannot pin; a host with a live supplicant there cannot run this case.
+    if (!WifiBackendWpaSupplicant::control_directory().empty())
+        SKIP("this host runs wpa_supplicant with a control socket in a standard directory");
+
+    bin_env_.set("/bin/sh");
+    server_.reset();
+    REQUIRE_FALSE(backend_->start().success());
+
+    // Nothing runs the radio: the installed daemon is what would load the
+    // driver, so the netd backend keeps waiting for it.
     REQUIRE_FALSE(backend_->supports_wpa_supplicant_fallback());
 }
 

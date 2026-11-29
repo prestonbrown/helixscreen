@@ -238,12 +238,13 @@ bool binary_present() {
     return ::access(binary_path().c_str(), X_OK) == 0;
 }
 
-bool available() {
+bool socket_present() {
     struct stat st {};
-    if (::stat(socket_path().c_str(), &st) == 0 && (st.st_mode & S_IFMT) == S_IFSOCK) {
-        return true;
-    }
-    return binary_present();
+    return ::stat(socket_path().c_str(), &st) == 0 && (st.st_mode & S_IFMT) == S_IFSOCK;
+}
+
+bool available() {
+    return socket_present() || binary_present();
 }
 
 bool set_nonblocking(int fd, bool on) {

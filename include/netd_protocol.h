@@ -175,10 +175,14 @@ std::string socket_path();
 /// "/opt/config/mod/.bin/exec/netd". Read PER CALL, never cached.
 std::string binary_path();
 
+/// True iff socket_path() stats as a socket (S_IFSOCK): the daemon is up, or
+/// left its socket behind.
+bool socket_present();
+
 /**
  * @brief Cheap filesystem probe: is netd present on this machine?
  *
- * True iff socket_path() stats as a socket (S_IFSOCK) OR binary_path() is
+ * True iff socket_present() OR binary_path() is
  * executable (access X_OK). Never reads any version file — version strings
  * are untrustworthy on this platform.
  */
