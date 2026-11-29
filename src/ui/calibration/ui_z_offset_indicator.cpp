@@ -38,7 +38,8 @@ struct ZOffsetIndicatorData {
 
     // Tape mode: the nozzle stays put and the ruler scrolls past it.
     bool tape = false;
-    bool tape_bed = true; ///< bed="none" draws the ruler and nozzle without bed or paper
+    bool tape_bed = true;   ///< bed="none" draws the ruler and nozzle without bed or paper
+    bool tape_range = true; ///< bind_range_shown at 0 leaves the range note out
     int step_microns = helix::ztape::step_microns(helix::ztape::kDefaultStepIndex);
     int estimate_microns = helix::ztape::kNoEstimate;
 
@@ -285,9 +286,11 @@ void tape_draw(lv_layer_t* layer, const ZOffsetIndicatorData& d, const lv_area_t
                          LV_TEXT_FLAG_NONE);
         widest = std::max<int32_t>(widest, sz.x);
     }
-    const int32_t shift = std::max<int32_t>(0, widest - L.label_right);
+    // Labels end a pixel short of the marker, so the one at the tip stays legible.
+    const int32_t label_col = std::min(L.label_right, L.ruler_x - L.marker_w - 1);
+    const int32_t shift = std::max<int32_t>(0, widest - label_col);
     const int32_t ruler_x = L.ruler_x + shift;
-    const int32_t label_right = L.label_right + shift;
+    const int32_t label_right = label_col + shift;
     // A note at the box's foot needs room under the bed: a box shorter than its
     // reference lifts the static paper, bed and break by what is missing.
     const int32_t lift = L.note_bottom
@@ -405,7 +408,8 @@ void tape_draw(lv_layer_t* layer, const ZOffsetIndicatorData& d, const lv_area_t
     // the block clears the note's text. The 800x480 and portrait nozzles rise
     // past the box top beside their pill, as the canvas draws them.
     int nozzle_pct = static_cast<int>(L.nozzle_scale_pct * std::min<int32_t>(h, L.ref_h) / L.ref_h);
-    if (L.compact && x0 + nozzle_cx + kNozzleHalfWidth * nozzle_pct / 100 >= range_left) {
+    if (d.tape_range && L.compact &&
+        x0 + nozzle_cx + kNozzleHalfWidth * nozzle_pct / 100 >= range_left) {
         nozzle_pct = nozzle_pct_below(nozzle_pct, tip, range_bottom - y0);
     }
     draw_nozzle(layer, d, x0 + nozzle_cx, y0 + tip, nozzle_pct);
@@ -423,7 +427,9 @@ void tape_draw(lv_layer_t* layer, const ZOffsetIndicatorData& d, const lv_area_t
     lv_draw_triangle(layer, &m);
 
     // The range note last, so nothing covers it.
-    if (L.compact) {
+    if (!d.tape_range) {
+        // Left out: the box is the ruler's.
+    } else if (L.compact) {
         draw_text(layer, range.c_str(), note_font, d.color_text_subtle, LV_TEXT_ALIGN_RIGHT, x0,
                   y0 + 3, c.x2 - 5);
     } else {
@@ -730,6 +736,11 @@ int helix::ui::z_offset_indicator_value(lv_obj_t* obj) {
     return data ? data->target_pos / 10 : 0;
 }
 
+bool helix::ui::z_offset_indicator_range_shown(lv_obj_t* obj) {
+    auto* data = obj ? static_cast<ZOffsetIndicatorData*>(lv_obj_get_user_data(obj)) : nullptr;
+    return data && data->tape && data->tape_range;
+}
+
 int helix::ui::z_offset_indicator_tape_span(lv_obj_t* obj) {
     auto* data = obj ? static_cast<ZOffsetIndicatorData*>(lv_obj_get_user_data(obj)) : nullptr;
     return data && data->tape ? helix::ztape::zoom_for_step(data->step_microns).span_microns : 0;
@@ -834,6 +845,15 @@ static void step_observer_cb(lv_observer_t* observer, lv_subject_t* subject) {
     lv_obj_invalidate(obj);
 }
 
+static void range_shown_observer_cb(lv_observer_t* observer, lv_subject_t* subject) {
+    auto* obj = static_cast<lv_obj_t*>(lv_observer_get_target(observer));
+    auto* data = static_cast<ZOffsetIndicatorData*>(lv_obj_get_user_data(obj));
+    if (!data)
+        return;
+    data->tape_range = lv_subject_get_int(subject) != 0;
+    lv_obj_invalidate(obj);
+}
+
 static void estimate_observer_cb(lv_observer_t* observer, lv_subject_t* subject) {
     auto* obj = static_cast<lv_obj_t*>(lv_observer_get_target(observer));
     auto* data = static_cast<ZOffsetIndicatorData*>(lv_obj_get_user_data(obj));
@@ -869,6 +889,8 @@ static void z_offset_indicator_xml_apply(lv_xml_parser_state_t* state, const cha
             cb = step_observer_cb;
         } else if (strcmp(name, "bind_estimate") == 0) {
             cb = estimate_observer_cb;
+        } else if (strcmp(name, "bind_range_shown") == 0) {
+            cb = range_shown_observer_cb;
         } else {
             continue;
         }

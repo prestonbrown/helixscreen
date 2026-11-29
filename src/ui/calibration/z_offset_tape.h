@@ -47,8 +47,10 @@ struct Tick {
 [[nodiscard]] std::vector<Tick> ticks(int value_microns, Zoom zoom, int tip_y, int ruler_top,
                                       int ruler_bottom);
 
-/// A tick's label: one decimal where that is exact ("1.5", "0.8" never stands
-/// for 0.75), otherwise two ("1.25"); whole millimeters at the 1 mm zoom ("2").
+/// A tick's label. Every label on one ruler takes the decimals its tick spacing
+/// needs, so none is rounded ("0.8" never stands for 0.75) and all line up:
+/// whole millimeters at the 1 mm zoom ("2"), one decimal at 0.1 mm ticks ("0.3"),
+/// two at quarter and 0.05 mm ticks ("1.25", "1.50", "0.05", "0.00").
 [[nodiscard]] std::string tick_label(int microns, Zoom zoom);
 
 /// The range note: "±2 mm", "±0.5 mm", "±0.2 mm", "±0.1 mm".

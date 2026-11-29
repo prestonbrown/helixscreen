@@ -48,6 +48,7 @@ helix::Subject s_rung_subject{};
 helix::Subject s_show_save_subject{};
 helix::Subject s_show_steppers_subject{};
 helix::Subject s_show_tool_label_subject{};
+helix::Subject s_show_tape_range_subject{};
 helix::Subject s_status_subject{};
 helix::Subject s_value_text_subject{};
 helix::Subject s_caption_text_subject{};
@@ -71,6 +72,8 @@ void z_offset_init_subjects() {
         UI_MANAGED_SUBJECT_INT(s_show_save_subject, 0, "z_offset_show_save", s_subjects);
         UI_MANAGED_SUBJECT_INT(s_show_steppers_subject, 0, "z_offset_show_steppers", s_subjects);
         UI_MANAGED_SUBJECT_INT(s_show_tool_label_subject, 0, "z_offset_show_tool_label",
+                               s_subjects);
+        UI_MANAGED_SUBJECT_INT(s_show_tape_range_subject, 0, "z_offset_show_tape_range",
                                s_subjects);
         UI_MANAGED_SUBJECT_INT(s_status_subject, 0, "z_offset_status", s_subjects);
         UI_MANAGED_SUBJECT_STRING(s_value_text_subject, s_value_text_buf, "", "z_offset_value_text",
@@ -329,6 +332,7 @@ void ZOffsetWidget::on_size_changed(int /*colspan*/, int /*rowspan*/, int width_
     lv_subject_set_int(&s_show_save_subject, verdict_.show_save_row ? 1 : 0);
     lv_subject_set_int(&s_show_steppers_subject, verdict_.show_steppers ? 1 : 0);
     lv_subject_set_int(&s_show_tool_label_subject, verdict_.show_tool_label ? 1 : 0);
+    lv_subject_set_int(&s_show_tape_range_subject, verdict_.show_tape_range ? 1 : 0);
     publish(live);
 
     spdlog::debug("[ZOffsetWidget] on_size_changed {}x{} rung={} decimals={} save={} steppers={} "

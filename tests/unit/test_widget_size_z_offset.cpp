@@ -501,6 +501,20 @@ TEST_CASE_METHOD(ZOffsetFixture, "z_offset: the indicator is a tape zoomed by th
     CHECK(ui::z_offset_indicator_tape_span(tape) == 400);
 }
 
+TEST_CASE_METHOD(ZOffsetFixture, "z_offset: the tape's range note shows at Full, not at Wide",
+                 "[widget_size][z_offset][tape]") {
+    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), state());
+    h.resize(1, 1, kWide.w, kWide.h);
+    lv_obj_t* tape = part(h, "z_offset_indicator");
+    REQUIRE(tape != nullptr);
+    REQUIRE(shown(tape));
+    CHECK_FALSE(ui::z_offset_indicator_range_shown(tape));
+    h.resize(1, 1, kFull.w, kFull.h);
+    tape = part(h, "z_offset_indicator");
+    REQUIRE(shown(tape));
+    CHECK(ui::z_offset_indicator_range_shown(tape));
+}
+
 TEST_CASE_METHOD(ZOffsetFixture, "z_offset: the step chip cycles the shared step table and wraps",
                  "[widget_size][z_offset][actions]") {
     PanelWidgetHarness<ZOffsetWidget> h(test_screen(), state());

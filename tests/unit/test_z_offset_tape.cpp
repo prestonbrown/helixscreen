@@ -76,16 +76,21 @@ TEST_CASE("z offset tape: ticks below zero keep their spacing", "[zoffset][tape]
     }
 }
 
-TEST_CASE("z offset tape: labels never round a quarter", "[zoffset][tape]") {
+TEST_CASE("z offset tape: labels never round a quarter and share one ruler's decimals",
+          "[zoffset][tape]") {
     const Zoom z = zoom_for_step(100);
-    CHECK(tick_label(1500, z) == "1.5");
     CHECK(tick_label(1250, z) == "1.25");
+    CHECK(tick_label(1500, z) == "1.50");
     CHECK(tick_label(750, z) == "0.75");
-    CHECK(tick_label(0, z) == "0.0");
+    CHECK(tick_label(0, z) == "0.00");
     CHECK(tick_label(-250, z) == "-0.25");
+    CHECK(tick_label(300, zoom_for_step(50)) == "0.3");
+    CHECK(tick_label(0, zoom_for_step(50)) == "0.0");
     CHECK(tick_label(2000, zoom_for_step(1000)) == "2");
     CHECK(tick_label(-1000, zoom_for_step(1000)) == "-1");
     CHECK(tick_label(50, zoom_for_step(10)) == "0.05");
+    CHECK(tick_label(0, zoom_for_step(10)) == "0.00");
+    CHECK(tick_label(-100, zoom_for_step(10)) == "-0.10");
 }
 
 TEST_CASE("z offset tape: the estimated bed rises to the nozzle", "[zoffset][tape]") {

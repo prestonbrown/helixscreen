@@ -77,10 +77,10 @@ std::vector<Tick> ticks(int value_microns, Zoom zoom, int tip_y, int ruler_top, 
 
 std::string tick_label(int microns, Zoom zoom) {
     const double mm = microns / 1000.0;
-    if (zoom.every_microns >= 1000 && microns % 1000 == 0) {
+    if (zoom.every_microns % 1000 == 0) {
         return fmt::format("{}", microns / 1000);
     }
-    if (microns % 100 == 0) {
+    if (zoom.every_microns % 100 == 0) {
         return fmt::format("{:.1f}", mm);
     }
     return fmt::format("{:.2f}", mm);
