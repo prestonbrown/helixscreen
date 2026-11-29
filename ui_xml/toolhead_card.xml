@@ -32,8 +32,8 @@
                         clickable="false" description_min_bp="0" hidden_if_prop_not_eq="$flow_mode|readonly"/>
     <!-- The most this hotend melts, whatever the material; ToolheadSettingsOverlay
          opens the keypad. -->
-    <setting_value_row name="max_flow_row"
-                       label="Max flow" description="The most this hotend melts, any material" value="$max_flow_value"
-                       callback="on_toolhead_max_flow_clicked"/>
+    <setting_action_row name="max_flow_row"
+                        label="Max flow" icon="speed" description="The most this hotend melts, any material"
+                        value="$max_flow_value" description_min_bp="0" callback="on_toolhead_max_flow_clicked"/>
   </view>
 </component>
