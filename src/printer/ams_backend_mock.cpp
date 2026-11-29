@@ -2233,210 +2233,6 @@ bool AmsBackendMock::is_realistic_mode() const {
     return realistic_mode_;
 }
 
-void AmsBackendMock::set_afc_mode(bool enabled) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    afc_mode_ = enabled;
-
-    if (enabled) {
-        // Respect gate count from constructor (via HELIX_AMS_GATES)
-        int lane_count = system_info_.total_slots;
-        if (lane_count <= 0)
-            lane_count = 4;
-
-        // Configure system info for AFC Box Turtle. The name is the one AFC itself gives, so the
-        // panel's header reads as it does on a printer.
-        system_info_.type = AmsType::AFC;
-        system_info_.type_name = "AFC";
-        system_info_.version = "1.0.32-mock";
-        system_info_.total_slots = lane_count;
-
-        auto afc_caps = helix::printer::afc_default_capabilities();
-        system_info_.endless_spool_enabled = afc_caps.supports_endless_spool;
-        // An AFC scenario has AFC's per-slot edits, whatever ran on this instance before.
-        endless_spool_supported_ = afc_caps.supports_endless_spool;
-        endless_spool_editable_ = afc_caps.supports_endless_spool;
-        system_info_.supports_bypass = afc_caps.supports_bypass;
-        system_info_.supports_purge = afc_caps.supports_purge;
-        system_info_.tip_method = afc_caps.tip_method;
-        system_info_.has_hardware_bypass_sensor = false;
-
-        // AFC doesn't have encoder-based clog detection — use buffer fault detection instead
-        system_info_.encoder_info = {};
-        system_info_.clog_detection = 0;
-        system_info_.encoder_flow_rate = -1;
-
-        // HUB topology, single unit
-        topology_ = PathTopology::HUB;
-
-        slots_.clear();
-        std::vector<std::string> slot_names;
-        slot_names.reserve(lane_count);
-        for (int i = 0; i < lane_count; ++i) {
-            slot_names.push_back(std::to_string(i));
-        }
-        slots_.initialize("Box Turtle (Mock)", slot_names);
-
-        // Populate slot data (cycles through sample data for any lane count)
-        struct SlotData {
-            const char* material;
-            const char* brand;
-            uint32_t color;
-            const char* color_name;
-            SlotStatus status;
-            int spoolman_id;
-            float remaining;
-        };
-        // Mirrors MockSpoolmanServer::init_mock_spools() spools 1-7 so a
-        // lane's spoolman_id cross-references consistently (spec §9).
-        // Lane index 3 is deliberately UNLINKED (spoolman_id=0, Generic PETG)
-        // to exercise the untracked-filament path in mock mode. It also carries
-        // no known weight (remaining=-1 sentinel below), so it's the one mock
-        // lane that exercises the weightless "—"/no-bar display path.
-        const SlotData sample_data[] = {
-            {"PLA", "Polymaker", 0x1A1A2E, "Jet Black", SlotStatus::LOADED, 1, 850.0f},
-            {"Silk PLA", "eSUN", 0x26DCD9, "Silk Blue", SlotStatus::AVAILABLE, 2, 750.0f},
-            {"ASA", "Elegoo", 0x00AEFF, "Pop Blue", SlotStatus::AVAILABLE, 3, 500.0f},
-            {"PETG", "Generic", 0xFF6600, "Orange", SlotStatus::AVAILABLE, 0, -1.0f},
-            {"ABS", "Flashforge", 0xD20000, "Fire Engine Red", SlotStatus::AVAILABLE, 4, 100.0f},
-            {"PETG", "Kingroon", 0xF4E111, "Signal Yellow", SlotStatus::AVAILABLE, 5, 1000.0f},
-            {"TPU", "Overture", 0xE8E8E8, "Clear", SlotStatus::AVAILABLE, 6, 600.0f},
-            {"ASA", "Bambu Lab", 0x8A949E, "Gray ASA", SlotStatus::AVAILABLE, 7, 1000.0f},
-        };
-        constexpr int sample_count = sizeof(sample_data) / sizeof(sample_data[0]);
-
-        for (int i = 0; i < lane_count; ++i) {
-            auto* entry = slots_.get_mut(i);
-            if (!entry)
-                continue;
-            const auto& d = sample_data[i % sample_count];
-            entry->info.slot_index = i;
-            entry->info.global_index = i;
-            entry->info.material = d.material;
-            // No brand: the simulated AFC reports no spool_vendor. The vendor in
-            // sample_data is what Spoolman supplies for the linked lanes, not
-            // what firmware reports (#1264).
-            entry->info.color_rgb = d.color;
-            entry->info.color_name = d.color_name;
-            entry->info.status = (i == 0) ? SlotStatus::LOADED : d.status;
-            entry->info.spoolman_id = d.spoolman_id;
-            // Only a Spoolman-linked lane carries a spool name, and it is the
-            // filament name apply_spool_to_slot() would have written — never a
-            // synthesized "vendor material". Lane 3 stays unlinked and unnamed.
-            entry->info.spool_name = (d.spoolman_id > 0) ? d.color_name : "";
-            // Sample data's -1 sentinel (lane 3) means "no known weight" — keep
-            // total unknown too rather than fabricating a 1000g spool (matches
-            // the "unknown weight data renders '—'" contract in AmsEditOverlay).
-            entry->info.total_weight_g = (d.remaining >= 0.0f) ? 1000.0f : -1.0f;
-            entry->info.remaining_weight_g = d.remaining;
-            auto mat_info = filament::find_material(d.material);
-            if (mat_info) {
-                entry->info.nozzle_temp_min = mat_info->nozzle_min;
-                entry->info.nozzle_temp_max = mat_info->nozzle_max;
-                entry->info.bed_temp = mat_info->bed_temp;
-            }
-        }
-
-        // Lane 1 carries a TD-1 scan whose colour differs from the lane's own, so the
-        // slot editor's scan row shows under --test.
-        if (auto* scanned = slots_.get_mut(1)) {
-            scanned->info.scanned_color_rgb = 0xE0301E;
-            scanned->info.scanned_td = 1.4f;
-            scanned->info.scanned_time = "2026-10-08T09:30:00";
-        }
-
-        std::vector<int> tool_map(lane_count);
-        for (int i = 0; i < lane_count; ++i) {
-            tool_map[i] = i;
-        }
-        slots_.set_tool_map(tool_map);
-
-        system_info_.units.clear();
-        AmsUnit unit_meta;
-        unit_meta.unit_index = 0;
-        unit_meta.name = "Box Turtle (Mock)";
-        unit_meta.slot_count = lane_count;
-        unit_meta.first_slot_global_index = 0;
-        unit_meta.connected = true;
-        unit_meta.firmware_version = "1.0.32-mock";
-        unit_meta.has_encoder = false;
-        unit_meta.has_toolhead_sensor = true;
-        unit_meta.has_slot_sensors = true;
-
-        // TurtleNeck buffer — cycle state via HELIX_MOCK_BUFFER_STATE env var
-        // Values: "neutral" (default), "advancing", "trailing", "fault"
-        BufferHealth buf_health;
-        buf_health.fault_detection_enabled = true;
-        buf_health.error_sensitivity = 7.0f; // threshold = (11-7)*10 = 40mm
-        std::string buf_env;
-        if (const char* env = std::getenv("HELIX_MOCK_BUFFER_STATE")) {
-            buf_env = env;
-        }
-        if (buf_env == "advancing") {
-            buf_health.state = "Advancing";
-            buf_health.motion = BufferMotion::Expanded;
-            buf_health.distance_to_fault = -100.0f; // fault timer stopped, stale — safe
-        } else if (buf_env == "trailing") {
-            buf_health.state = "Trailing";
-            buf_health.motion = BufferMotion::Compressed;
-            buf_health.distance_to_fault = 25.0f; // within 40mm threshold — 37.5% danger
-        } else if (buf_env == "fault") {
-            buf_health.state = "Trailing";
-            buf_health.motion = BufferMotion::Compressed;
-            buf_health.distance_to_fault = 5.0f; // within 40mm threshold — 87.5% danger
-        } else {
-            buf_health.state = "Neutral";
-            buf_health.distance_to_fault = 40.0f; // at threshold — 0% danger
-        }
-        unit_meta.buffer_health = buf_health;
-
-        system_info_.units.push_back(unit_meta);
-
-        system_info_.current_slot = 0;
-        system_info_.current_tool = 0;
-        system_info_.filament_loaded = true;
-        filament_segment_ = PathSegment::NOZZLE;
-
-        // Simulate mid-print tool change progress
-        system_info_.current_toolchange = 2;
-        system_info_.number_of_toolchanges = lane_count + 1;
-
-        mock_device_sections_ = helix::printer::afc_default_sections();
-        mock_device_actions_ = helix::printer::afc_default_actions();
-        helix::printer::afc_add_toolhead_calibration_action(mock_device_actions_);
-
-        // Disable save_restart in mock mode (no real Klipper to restart)
-        for (auto& action : mock_device_actions_) {
-            if (action.id == "save_restart") {
-                action.enabled = false;
-                action.disable_reason = "Not available in mock mode";
-            }
-        }
-
-        spdlog::info("[AmsBackendMock] AFC mode enabled ({}-lane Box Turtle)", lane_count);
-    } else {
-        afc_mode_ = false;
-        system_info_.type = AmsType::HAPPY_HARE;
-        system_info_.type_name = "Happy Hare (Mock)";
-        system_info_.version = "2.7.0-mock";
-        system_info_.supports_bypass = true;
-        topology_ = PathTopology::LINEAR;
-
-        if (!system_info_.units.empty()) {
-            system_info_.units[0].name = "Mock MMU";
-        }
-
-        mock_device_sections_ = helix::printer::hh_default_sections();
-        mock_device_actions_ = helix::printer::hh_default_actions();
-
-        spdlog::info("[AmsBackendMock] AFC mode disabled, reverting to Happy Hare");
-    }
-}
-
-bool AmsBackendMock::is_afc_mode() const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    return afc_mode_;
-}
-
 void AmsBackendMock::set_multi_unit_mode(bool enabled) {
     std::lock_guard<std::mutex> lock(mutex_);
     multi_unit_mode_ = enabled;
@@ -2497,7 +2293,7 @@ void AmsBackendMock::set_multi_unit_mode(bool enabled) {
             entry->info.slot_index = i;
             entry->info.global_index = i;
             entry->info.material = d.material;
-            // No brand -- these are AFC units too. See set_afc_mode().
+            // No brand: AFC reports no spool_vendor for these units either.
             entry->info.color_rgb = d.color;
             entry->info.color_name = d.color_name;
             entry->info.status = d.status;
@@ -2525,7 +2321,7 @@ void AmsBackendMock::set_multi_unit_mode(bool enabled) {
             entry->info.slot_index = i;
             entry->info.global_index = 4 + i;
             entry->info.material = d.material;
-            // No brand -- these are AFC units too. See set_afc_mode().
+            // No brand: AFC reports no spool_vendor for these units either.
             entry->info.color_rgb = d.color;
             entry->info.color_name = d.color_name;
             entry->info.status = d.status;
@@ -2838,7 +2634,7 @@ void AmsBackendMock::set_vivid_mixed_mode(bool enabled) {
             entry->info.slot_index = si;
             entry->info.global_index = gi;
             entry->info.material = material;
-            // No brand -- ViViD is mocked as AFC. See set_afc_mode().
+            // No brand: ViViD is mocked as AFC, which reports no spool_vendor.
             entry->info.color_rgb = color;
             entry->info.color_name = color_name;
             entry->info.status = status;

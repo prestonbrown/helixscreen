@@ -16,9 +16,9 @@
 
 #include "../lvgl_test_fixture.h"
 #include "../test_fixtures.h"
-#include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "src/ui/filament/ui_filament_path_internal.h"
+#include "test_helpers/afc_wire.h"
 
 #include <memory>
 
@@ -28,11 +28,8 @@ using namespace helix;
 
 TEST_CASE_METHOD(XMLTestFixture, "AmsPanel open paints the filament path once",
                  "[ui_integration][ams][filament_path][render_once]") {
-    auto owned = std::make_unique<AmsBackendMock>(4);
-    owned->set_afc_mode(true);
-    REQUIRE(owned->start().success());
-    AmsState::instance().set_backend(std::move(owned));
     AmsState::instance().init_subjects(true);
+    helix::test::RegisteredAfc<> afc;
     AmsState::instance().sync_from_backend();
 
     // Built hidden, the way get_global_ams_panel() builds it before the push.

@@ -14,6 +14,7 @@
 
 #include "../lvgl_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/afc_wire.h"
 #include "../test_helpers/ams_panel_test_access.h"
 #include "../test_helpers/config_test_access.h"
 #include "../ui_test_utils.h"
@@ -875,16 +876,16 @@ TEST_CASE_METHOD(UnitTypePanel, "unit colors: the unit page on screen redraws in
 
 TEST_CASE_METHOD(UnitTypePanel, "unit colors: the drawn tray on screen takes new colors",
                  "[ams][unit-colors][ui_integration]") {
-    // A one-lane Box Turtle: its drawing has no set for one lane, so the unit page draws the
-    // tray in its shell.
+    // A one-lane Box Turtle under Happy Hare: its drawing has no set for one lane, so the unit
+    // page draws the tray in its shell.
     auto mock = std::make_unique<AmsBackendMock>(1);
-    mock->set_afc_mode(true);
+    mock->set_unit_model("BoxTurtle", PathTopology::HUB);
     install(std::move(mock));
     open();
     using helix::ui::ams_tray::s_tray;
     REQUIRE(s_tray.valid);
     REQUIRE(s_tray.shell != nullptr);
-    // The mock unit reports a climate, so it stands enclosed.
+    // The unit reports a climate, as Happy Hare publishes one, so it stands enclosed.
     REQUIRE(std::string(s_tray.shell->id) == "box_turtle_enclosed");
     REQUIRE_FALSE(s_tray.art);
     CHECK(s_tray.colors.empty());
@@ -902,4 +903,18 @@ TEST_CASE_METHOD(UnitTypePanel, "unit colors: the drawn tray on screen takes new
     settle();
     process_lvgl(80);
     CHECK(s_tray.colors.empty());
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "unit colors: an AFC Box Turtle stands open, with no climate",
+                 "[ams][unit-colors][afc]") {
+    // AFC publishes no temperature or humidity for a Box Turtle (only its OpenAMS and ACE
+    // units carry a sensor), so the drawing is the open box.
+    AmsState::instance().init_subjects(true);
+    helix::test::RegisteredAfc<> afc;
+    const AmsSystemInfo info = afc->get_system_info();
+    REQUIRE(info.units.size() == 1);
+    CHECK_FALSE(info.units[0].environment.has_value());
+    const auto* shell = helix::ui::tray::unit_shell_for(info, 0);
+    REQUIRE(shell != nullptr);
+    CHECK(std::string(shell->id) == "box_turtle");
 }

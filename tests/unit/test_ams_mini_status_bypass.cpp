@@ -15,6 +15,7 @@
 #include "ui_bypass_spool_widget.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/afc_wire.h"
 #include "../test_helpers/mock_bypass.h"
 #include "../ui_test_utils.h"
 #include "ams_backend_mock.h"
@@ -58,6 +59,20 @@ AmsBackendMock* install_mock(std::unique_ptr<AmsBackendMock> mock) {
     REQUIRE(mock->start().success());
     auto* raw = mock.get();
     ams.set_backend(std::move(mock));
+    ams.sync_from_backend();
+    return raw;
+}
+
+using AfcWire = helix::test::WiredBackend<helix::AmsBackendAfc>;
+
+/// The --test printer's Box Turtle on the production AFC backend, whose bypass is virtual.
+AfcWire* install_afc() {
+    auto& ams = AmsState::instance();
+    ams.init_subjects(false);
+    auto afc = std::make_unique<AfcWire>();
+    auto* raw = afc.get();
+    ams.set_backend(std::move(afc));
+    helix::test::bring_up_afc(*raw, helix::test::afc_boxturtle());
     ams.sync_from_backend();
     return raw;
 }
@@ -121,6 +136,17 @@ void engage_bypass(AmsBackendMock* raw) {
     settle();
 }
 
+/// AFC reports its bypass engaged: no lane in the toolhead, the bypass selected.
+void engage_bypass(AfcWire* afc) {
+    afc->fire_status(
+        {{"AFC", {{"bypass_state", true}, {"current_load", nullptr}}},
+         {"AFC_extruder extruder", {{"lane_loaded", nullptr}}},
+         {"AFC_stepper lane1",
+          {{"tool_loaded", false}, {"status", "Loaded"}, {"filament_status", "Ready"}}}});
+    AmsState::instance().sync_from_backend();
+    settle();
+}
+
 bool shown(lv_obj_t* obj) {
     return obj != nullptr && !lv_obj_is_hidden(obj);
 }
@@ -153,9 +179,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "ams_mini bypass: a disengaged virtual bypass stays off the strip",
                  "[ams][mini_status][mini-bypass]") {
     AlwaysShowSetting setting(false);
-    auto mock = std::make_unique<AmsBackendMock>(4);
-    mock->set_afc_mode(true);
-    install_mock(std::move(mock));
+    install_afc();
 
     lv_obj_t* w = make_strip(test_screen(), 130);
     REQUIRE(shown(lane_bar(w, 0)));
@@ -235,9 +259,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "ams_mini bypass: a virtual bypass with a spool follows the always-show setting",
                  "[ams][mini_status][mini-bypass]") {
     AlwaysShowSetting setting(false);
-    auto mock = std::make_unique<AmsBackendMock>(4);
-    mock->set_afc_mode(true);
-    install_mock(std::move(mock));
+    install_afc();
     BypassSpool bypass_spool;
 
     lv_obj_t* w = make_strip(test_screen(), 130);
@@ -259,9 +281,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "ams_mini bypass: engaged bypass takes the loaded outline from the lanes",
                  "[ams][mini_status][mini-bypass]") {
     AlwaysShowSetting setting(false);
-    auto mock = std::make_unique<AmsBackendMock>(4);
-    mock->set_afc_mode(true);
-    auto* raw = install_mock(std::move(mock));
+    auto* raw = install_afc();
 
     lv_obj_t* w = make_strip(test_screen(), 130);
     REQUIRE_FALSE(shown(bypass_column(w)));

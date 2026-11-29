@@ -19,6 +19,7 @@
 #include "ui_spool_canvas.h"
 
 #include "../test_fixtures.h"
+#include "../test_helpers/afc_wire.h"
 #include "../test_helpers/ams_state_test_access.h"
 #include "../test_helpers/backend_user_edit.h"
 #include "../test_helpers/scoped_geometry.h"
@@ -252,9 +253,13 @@ void check_action_labels(XMLTestFixture& fx, std::initializer_list<const char*> 
                 AmsState::instance().set_backend(std::move(u1));
                 REQUIRE(wired->start().success());
                 wired->fire_status(helix::test::u1_idle_frame());
+            } else if (std::strcmp(backend, "afc") == 0) {
+                auto afc = std::make_unique<helix::test::WiredBackend<AmsBackendAfc>>();
+                auto* wired = afc.get();
+                AmsState::instance().set_backend(std::move(afc));
+                helix::test::bring_up_afc(*wired, helix::test::afc_boxturtle());
             } else {
                 auto mock = std::make_unique<AmsBackendMock>(4);
-                mock->set_afc_mode(std::strcmp(backend, "afc") == 0);
                 REQUIRE(mock->start().success());
                 AmsState::instance().set_backend(std::move(mock));
             }
@@ -275,7 +280,8 @@ void check_action_labels(XMLTestFixture& fx, std::initializer_list<const char*> 
             lv_obj_get_coords(fx.test_screen(), &screen);
             int checked = 0;
             const auto* gates = AmsState::instance().get_backend()->as<IGateSelector>();
-            const std::string reset_key = gates ? gates->reset_button_label() : std::string();
+            const std::string reset_key =
+                gates ? gates->reset_button_label() : std::string("Reset");
             const std::pair<const char*, std::string> buttons[] = {
                 {"btn_unload", "Unload"},
                 {"btn_batch_unload", "Unload..."},
@@ -391,11 +397,11 @@ TEST_CASE_METHOD(XMLTestFixture,
     settings.set_ams_always_show_bypass_spool(false);
 
     // AFC publishes a virtual bypass, here disengaged.
-    auto mock = std::make_unique<AmsBackendMock>(4);
-    mock->set_afc_mode(true);
-    REQUIRE(mock->start().success());
-    AmsState::instance().set_backend(std::move(mock));
     AmsState::instance().init_subjects(true);
+    auto afc = std::make_unique<helix::test::WiredBackend<AmsBackendAfc>>();
+    auto* wired = afc.get();
+    AmsState::instance().set_backend(std::move(afc));
+    helix::test::bring_up_afc(*wired, helix::test::afc_boxturtle());
     AmsState::instance().sync_from_backend();
     register_ams_widgets_and_xml_once();
     AmsPanel panel(state(), &api());
