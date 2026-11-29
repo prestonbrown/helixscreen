@@ -1,10 +1,20 @@
 name: esp32-build
 # ESP32 is not a supported target on the 1.0 release line.
+#
+# A change that touches only documentation runs nothing here: the firmware build
+# reads no file under docs/ and no Markdown, and quality.yml runs the doc gates.
+# A skipped push leaves no run for its SHA at all, which every reader of main's
+# CI takes as "no verdict" and judges by the latest run that exists (ci-watch,
+# helix-claim's red-main check, latest-green-sha.sh, which requires only Build
+# and Code Quality). build.yml keeps no such filter, because its shell suite
+# reads real documents (docs/devel/INSTALLER.md, CHANGELOG.md).
 on:
   pull_request:
     branches-ignore: ["release/1.0"]
+    paths-ignore: ["docs/**", "**/*.md"]
   push:
     branches: [main, "release/**", "!release/1.0"]
+    paths-ignore: ["docs/**", "**/*.md"]
   # release.yml calls this to ship the firmware. A non-empty release_tag adds a
   # packaging step and uploads the zip as release-esp32-ktouch, which the
   # release and upload-r2 jobs pick up with every other release-* artifact.
