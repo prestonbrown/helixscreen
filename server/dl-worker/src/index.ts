@@ -8,6 +8,8 @@
 //   GET  /health      - Health check
 //   GET  /install.sh  - Install script
 //   GET  /{channel}/manifest.json                    - Release manifest
+//   GET  /{channel}/manifest.json.minisig            - The manifest's minisign signature
+//   GET  /verify/{platform}/{sha256}/helix-verify    - install.sh's pinned signature checker
 //   GET  /{channel}/helixscreen-*.tar.gz             - Release tarball (by channel)
 //   GET  /releases/{version}/helixscreen-*.tar.gz    - Release tarball (by version)
 //   GET  /releases/{version}/helixscreen-*.zip       - Release zip (by version)
@@ -15,6 +17,12 @@
 
 /** Valid release channels. */
 const VALID_CHANNELS = new Set(["stable", "beta", "dev"]);
+
+/** A release platform key, as in helixscreen-{platform}.zip. */
+const PLATFORM_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
+
+/** A lowercase hex SHA-256. */
+const SHA256_PATTERN = /^[0-9a-f]{64}$/;
 
 /** Pattern for allowed tarball filenames. */
 const TARBALL_PATTERN = /^helixscreen-[a-zA-Z0-9._-]+\.tar\.gz$/;
@@ -156,6 +164,17 @@ function resolvePath(path: string): ResolvedPath | null {
       };
     }
 
+    // {channel}/manifest.json.minisig: replaced with the manifest, so cached no longer than it.
+    // install.sh fetches it over the same transport as the manifest and refuses a manifest
+    // whose signature is present and wrong.
+    if (filename === "manifest.json.minisig") {
+      return {
+        r2Key: trimmed,
+        contentType: "text/plain",
+        cacheControl: "public, max-age=300",
+      };
+    }
+
     // {channel}/helixscreen-*.tar.gz
     if (TARBALL_PATTERN.test(filename)) {
       return {
@@ -196,6 +215,20 @@ function resolvePath(path: string): ResolvedPath | null {
     }
 
     return null;
+  }
+
+  // verify/{platform}/{sha256}/helix-verify: content-addressed, so immutable. install.sh pins
+  // the hash and refuses to run a binary that does not match, so the mirror only has to
+  // deliver the bytes.
+  if (parts.length === 4 && parts[0] === "verify" && parts[3] === "helix-verify") {
+    if (!PLATFORM_PATTERN.test(parts[1]) || !SHA256_PATTERN.test(parts[2])) {
+      return null;
+    }
+    return {
+      r2Key: trimmed,
+      contentType: "application/octet-stream",
+      cacheControl: "public, max-age=31536000, immutable",
+    };
   }
 
   return null;
