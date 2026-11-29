@@ -1,0 +1,155 @@
+// Copyright (C) 2025-2026 356C LLC
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Each dryer backend's public start_drying(), driven across the request classes
+// include/dryer_request.h judges: what it sends, or that it sends nothing and
+// refuses. One case per backend; the AFC case lives with its fixture in
+// test_afc_ace_unit.cpp.
+
+#include "../helix_test_fixture.h"
+#include "../test_helpers/ace_backend_test_helper.h"
+#include "../test_helpers/ams_backend_openams_fixtures.h"
+#include "../test_helpers/ams_backend_qidi_fixtures.h"
+#include "ams_backend_multiace.h"
+#include "core/update_queue.h"
+#include "test_helpers/backend_harness.h"
+
+#include <fstream>
+#include <limits>
+#include <string>
+#include <vector>
+
+#include "../catch_amalgamated.hpp"
+
+using namespace helix;
+using helix::test::OpenAmsHarness;
+using helix::test::RecordingQidiBackend;
+
+namespace {
+
+constexpr float kNaN = std::numeric_limits<float>::quiet_NaN();
+constexpr float kInf = std::numeric_limits<float>::infinity();
+
+/// One request and what the backend sends for it; an empty @p sent means refused
+/// with nothing sent.
+struct Request {
+    float temp_c;
+    int duration_min;
+    std::string sent;
+};
+
+/// The request classes every refusing ACE Pro backend judges alike: the inclusive
+/// ends, a fraction (truncated in the command), and each refusal class.
+std::vector<Request> ace_pro_requests(const std::string& prefix) {
+    return {
+        {35.0f, 1, prefix + "TEMP=35 DURATION=1"},
+        {55.0f, 720, prefix + "TEMP=55 DURATION=720"},
+        {45.9f, 240, prefix + "TEMP=45 DURATION=240"},
+        {34.9f, 60, ""},
+        {55.1f, 60, ""},
+        {kNaN, 60, ""},
+        {kInf, 60, ""},
+        {-kInf, 60, ""},
+        {45.0f, 0, ""},
+        {45.0f, -1, ""},
+        {45.0f, 721, ""},
+    };
+}
+
+template <typename Backend, typename Sent>
+void check_requests(Backend& backend, Sent& sent, int unit, const std::vector<Request>& rows) {
+    for (const Request& row : rows) {
+        INFO(row.temp_c << "C " << row.duration_min << "min");
+        sent.clear();
+        const AmsError err = backend.start_drying(row.temp_c, row.duration_min, -1, unit);
+        if (row.sent.empty()) {
+            CHECK((!err.success() && sent.empty()));
+        } else {
+            CHECK((err.success() && sent == std::vector<std::string>{row.sent}));
+        }
+    }
+}
+
+class CapturingMultiAce : public test::StartedBackend<AmsBackendMultiAce> {
+  public:
+    std::vector<std::string> sent;
+    AmsError execute_gcode(const std::string& gcode) override {
+        sent.push_back(gcode);
+        return AmsErrorHelper::success();
+    }
+};
+
+nlohmann::json multiace_frame(const std::string& name) {
+    std::string src = __FILE__;
+    const auto pos = src.rfind("/tests/unit/");
+    const std::string root = pos != std::string::npos ? src.substr(0, pos) + "/" : "";
+    std::ifstream f(root + "tests/fixtures/multiace/" + name);
+    REQUIRE(f.is_open());
+    nlohmann::json j;
+    f >> j;
+    return nlohmann::json{{"ace", j}};
+}
+
+} // namespace
+
+TEST_CASE_METHOD(HelixTestFixture, "ACE start_drying refuses outside the ACE Pro's range",
+                 "[dryer_request][ace]") {
+    AmsBackendAceTestHelper backend;
+    backend.set_running(true);
+    check_requests(backend, backend.captured_gcodes, 0, ace_pro_requests("ACE_START_DRYING "));
+
+    const AmsError cold = backend.start_drying(34.9f, 60);
+    CHECK(cold.user_msg == "Invalid temperature");
+    CHECK(cold.suggestion == "Set temperature between 35°C and 55°C");
+    const AmsError long_cycle = backend.start_drying(45.0f, 721);
+    CHECK(long_cycle.user_msg == "Invalid duration");
+    CHECK(long_cycle.suggestion == "Set duration between 1 and 720 minutes");
+}
+
+TEST_CASE_METHOD(HelixTestFixture, "MultiACE start_drying refuses outside the ACE Pro's range",
+                 "[dryer_request][multiace]") {
+    CapturingMultiAce backend;
+    backend.fire_status(multiace_frame("head_mode_4ace.json"));
+    // Unit 2 is the first ACE.
+    check_requests(backend, backend.sent, 2, ace_pro_requests("ACE_DRY ACE=1 "));
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+}
+
+TEST_CASE("QIDI Box start_drying refuses outside the box's range", "[dryer_request][qidi_box]") {
+    helix::test::StartedBackend<RecordingQidiBackend> backend;
+    QidiBoxTestAccess::set_drying_timer_supported(backend, true);
+    // The box's range is 35..90 C and 720 minutes; END_TIME is whole hours, at least one.
+    check_requests(backend, backend.sent, 0,
+                   {
+                       {35.0f, 1, "ENABLE_BOX_DRY BOX=1 TEMP=35 END_TIME=1"},
+                       {90.0f, 720, "ENABLE_BOX_DRY BOX=1 TEMP=90 END_TIME=12"},
+                       {55.9f, 150, "ENABLE_BOX_DRY BOX=1 TEMP=55 END_TIME=2"},
+                       {34.9f, 60, ""},
+                       {90.1f, 60, ""},
+                       {kInf, 60, ""},
+                       {-kInf, 60, ""},
+                       {55.0f, 0, ""},
+                       {55.0f, -1, ""},
+                       {55.0f, 721, ""},
+                   });
+}
+
+TEST_CASE_METHOD(HelixTestFixture, "OpenAMS start_drying clamps into the unit's range",
+                 "[dryer_request][openams]") {
+    OpenAmsHarness backend;
+    backend.feed(openams_json::dryer_manager());
+    // Unit 0 states 45..60 C; durations hold to one minute .. seven days.
+    check_requests(backend, backend.commands, 0,
+                   {
+                       {55.0f, 120, "OAMS_DRYER_START OAMS=1 TARGET=55 DURATION=7200"},
+                       {55.5f, 120, "OAMS_DRYER_START OAMS=1 TARGET=55.5 DURATION=7200"},
+                       {70.0f, 60, "OAMS_DRYER_START OAMS=1 TARGET=60 DURATION=3600"},
+                       {30.0f, 60, "OAMS_DRYER_START OAMS=1 TARGET=45 DURATION=3600"},
+                       {kInf, 60, "OAMS_DRYER_START OAMS=1 TARGET=60 DURATION=3600"},
+                       {-kInf, 60, "OAMS_DRYER_START OAMS=1 TARGET=45 DURATION=3600"},
+                       {kNaN, 60, "OAMS_DRYER_START OAMS=1 TARGET=nan DURATION=3600"},
+                       {55.0f, 0, "OAMS_DRYER_START OAMS=1 TARGET=55 DURATION=60"},
+                       {55.0f, -5, "OAMS_DRYER_START OAMS=1 TARGET=55 DURATION=60"},
+                       {55.0f, 999999, "OAMS_DRYER_START OAMS=1 TARGET=55 DURATION=604800"},
+                   });
+}
