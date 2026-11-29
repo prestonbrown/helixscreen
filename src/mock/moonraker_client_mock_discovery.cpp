@@ -934,6 +934,14 @@ void MoonrakerClientMock::populate_capabilities() {
         mock_objects.push_back("lane_status");
     }
 
+    // ACEPRO mock hardware (HELIX_MOCK_AMS=ace): the three objects the driver
+    // registers for one ACE Pro, as a Kobra X running it lists them.
+    if (is_mock_ace()) {
+        for (const char* obj : {"ace_state", "ace_instance_0", "ace"}) {
+            mock_objects.push_back(obj);
+        }
+    }
+
     append_skip_wrapper_objects(mock_objects);
     const std::vector<std::string> all_objects = first_listed(mock_objects);
 

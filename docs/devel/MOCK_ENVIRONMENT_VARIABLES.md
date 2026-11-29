@@ -853,7 +853,7 @@ Select the mock AMS topology/type.
 
 | Property | Value |
 |----------|-------|
-| **Values** | `none`, `happy_hare` / `hh`, `afc`, `afc_ace`, `afc_cfs`, `afc_bmcu`, `toolchanger` / `tc`, `mixed`, `multi`, `torture`, `stealth`, `afc_direct`, `vivid`, `ifs`, `htlf`, `snapmaker`, `medusahc` / `medusahc-ktc` / `medusahc-tn`, `ifs-module`, `cfs`, `openams`, `multiace`, `indx`, `lane_status` |
+| **Values** | `none`, `happy_hare` / `hh`, `ace`, `afc`, `afc_ace`, `afc_cfs`, `afc_bmcu`, `toolchanger` / `tc`, `mixed`, `multi`, `torture`, `stealth`, `afc_direct`, `vivid`, `ifs`, `htlf`, `snapmaker`, `medusahc` / `medusahc-ktc` / `medusahc-tn`, `ifs-module`, `cfs`, `openams`, `multiace`, `indx`, `lane_status` |
 | **Default** | The persona's own (`helix::mock::effective_mock_ams`): `toolchanger` on `creator5`, `ifs` on `ad5x`, `cfs` on `k2`, `snapmaker` on `snapmaker_u1`; Happy Hare mock hardware (production backend) on every other persona that publishes `mmu` |
 | **File** | `src/printer/ams_backend.cpp` |
 
@@ -862,7 +862,7 @@ Select the mock AMS topology/type.
 | *(unset)* | 1 | The persona's default AMS (see **Default**). Where that is Happy Hare it is **mock HARDWARE, real backend**: Happy Hare 4 on one ERCF (`HELIX_AMS_GATES` gates, spools 1-8 of the mock Spoolman in turn, gate 1 loaded, gate 4 empty), publishing `mmu`, `mmu_machine` and the v4 configfile sections and answering `MMU_LOAD` / `MMU_UNLOAD` / `MMU_EJECT` / `MMU_SELECT` / `MMU_SELECT_BYPASS` / `MMU_HOME` / `T<n>` with frame-by-frame `action` and `filament_pos`, plus `MMU_GATE_MAP`, `MMU_TTG_MAP`, `MMU_ENDLESS_SPOOL`, `MMU_PRELOAD`, `MMU_RECOVER`, `MMU_SYNC_FEEDBACK` and `MMU_FAN` (`src/mock/moonraker_client_mock_happy_hare.cpp`), so real discovery builds the production `AmsBackendHappyHare`. Setting any knob only `AmsBackendMock` serves (`helix::mock::kMockBackendKnobs`: `HELIX_MOCK_AMS_STATE` other than `idle`, the `HELIX_MOCK_DRYER*` / `HELIX_MOCK_DRYING` family, `HELIX_MOCK_AMS_ENV`, `HELIX_MOCK_NO_HUMIDITY`, `HELIX_MOCK_REMAP*`, `HELIX_MOCK_BUFFER_STATE`) keeps the default on `AmsBackendMock`'s Happy Hare simulation |
 | `happy_hare` / `hh` | 1 | The Happy Hare mock hardware above, whatever scenario knobs are set |
 | `none` | - | No mock AMS at all |
-| `ace` | 1 | Anycubic ACE identity on the mock backend, 4 slots whatever `HELIX_AMS_GATES` says |
+| `ace` | 1 | **One ACE Pro on the ACEPRO driver - mock HARDWARE, real backend.** Publishes the manager `ace` (and its `ace_state` twin) and `ace_instance_0` in the shape of a live Kobra S1 capture (fw `V1.3.856`, #1069) with no `mmu`, so real discovery builds the production `AmsBackendAce` on its object path. Four slots whatever `HELIX_AMS_GATES` says: a green PLA (seated, feed assist on), a white PETG, a red PETG and an empty bay; dryer off at the unit's 34 °C. `ACE_CHANGE_TOOL TOOL=` walks `target_index`, `toolhead_sensor`, `rdm_sensor` and `current_index` through the captured notify deltas, one every 600 ms (`TOOL=-1` unloads); `ACE_START_DRYING INSTANCE=0 TEMP= DURATION=` counts `dryer_status.remain_time` down with the unit warming toward the target, `ACE_STOP_DRYING` ends it; `ACE_ENABLE_FEED_ASSIST` / `ACE_DISABLE_FEED_ASSIST` and `ACE_SET_SLOT` rewrite the unit (`src/mock/moonraker_client_mock_ace.cpp`). The `HELIX_MOCK_DRYER*` and other `AmsBackendMock` knobs do not apply |
 | `afc` | 1 | **AFC on one Box Turtle - mock HARDWARE, real backend.** Publishes `AFC`, `AFC_BoxTurtle Turtle_1`, its hub, TurtleNeck buffer, `AFC_extruder extruder` and `AFC_stepper lane1`..`laneN` (`HELIX_AMS_GATES`, 2 to 8, the counts a Box Turtle is built in; lane 1 tooled, lane 4 unlinked and weightless) with no `mmu`, and answers `TOOL_LOAD` / `CHANGE_TOOL` / `T<n>` / `TOOL_UNLOAD`, `SET_COLOR` / `SET_MATERIAL` / `SET_WEIGHT` / `SET_SPOOL_ID` / `SET_MAP`, AFC DEV's `AFC_SET_SPOOL_TEMP` and `SET_FILAMENT_INFO` (both listed in `printer.gcode.help`) and `LANE_UNLOAD`, so real discovery builds the production `AmsBackendAfc`. Aliases: `box_turtle`, `boxturtle` |
 | `afc_ace` | 1 | **An ACE Pro run through AFC DEV - mock HARDWARE, real backend.** The `afc` mock with `AFC_ACE Ace_1` over `AFC_lane lane1`..`lane4` (an ACE Pro has four; `HELIX_AMS_GATES` is ignored) and no buffer. The unit object carries AFC_ACE.py's `ace_dryer` / `ace_dryer_target` / `ace_dryer_duration` / `ace_dryer_remain` / `ace_temp` / `ace_humidity`, mid cycle at start (50 °C, 205 of 240 minutes left), and `ace_slots` with an identified RFID tag for every loaded spool, and `AFC_ACE_DRY UNIT=Ace_1 TEMP= DURATION=` / `AFC_ACE_DRY_STOP UNIT=Ace_1` start and stop it. Alias: `afc-ace` |
 | `afc_cfs` | 1 | **A Creality CFS run through AFC DEV - mock HARDWARE, real backend.** The `afc` mock with `AFC_CFS cfs_1` over `AFC_lane lane1`..`lane4` (a CFS has four; `HELIX_AMS_GATES` is ignored) and no buffer; the unit object's `cfs.lanes.<lane>.tag` carries each loaded spool's decoded tag (material, color, 1000 g). Alias: `afc-cfs` |
@@ -1267,7 +1267,7 @@ Each lane's remaining weight on the mock backend, as a comma-separated list of p
 | **File** | `src/printer/ams_backend.cpp` |
 
 ```bash
-HELIX_MOCK_AMS=ace HELIX_MOCK_AMS_FILL=100,50,10,100 ./build/bin/helix-screen --test
+HELIX_MOCK_AMS=multi HELIX_MOCK_AMS_FILL=100,50,10,100 ./build/bin/helix-screen --test
 ```
 
 

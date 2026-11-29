@@ -1488,6 +1488,9 @@ int MoonrakerClientMock::gcode_script(const std::string& raw_gcode) {
     if (is_mock_lane_status() && (r = gcode_lane_status(g))) {
         return *r;
     }
+    if (is_mock_ace() && (r = gcode_ace(g))) {
+        return *r;
+    }
     if ((r = gcode_happy_hare(g))) {
         return *r;
     }

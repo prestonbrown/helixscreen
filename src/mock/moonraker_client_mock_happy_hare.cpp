@@ -589,7 +589,7 @@ HappyHareReply HappyHareSim::command(const std::string& gcode) {
 
 bool MoonrakerClientMock::is_mock_happy_hare() const {
     return mmu_enabled_ && !is_mock_medusahc() && !is_mock_ifs_module() && !is_mock_zmod_ifs() &&
-           !is_mock_openams() && !is_mock_indx() && !is_mock_lane_status() &&
+           !is_mock_openams() && !is_mock_indx() && !is_mock_lane_status() && !is_mock_ace() &&
            !mock_toolchanger_selected() && !is_mock_afc_boxturtle() && !is_mock_u1_snapswap() &&
            helix::mock::inherits_default(printer_type_, helix::mock::default_object::kHappyHareMmu);
 }
