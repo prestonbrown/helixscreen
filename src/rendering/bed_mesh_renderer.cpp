@@ -51,11 +51,11 @@ static void project_and_cache_quads(bed_mesh_renderer_t* renderer, int canvas_wi
 static void compute_projected_mesh_bounds(const bed_mesh_renderer_t* renderer, int* out_min_x,
                                           int* out_max_x, int* out_min_y, int* out_max_y);
 static void compute_centering_offset(int mesh_min_x, int mesh_max_x, int mesh_min_y, int mesh_max_y,
-                                     int layer_offset_x, int layer_offset_y, int canvas_width,
-                                     int canvas_height, int* out_offset_x, int* out_offset_y);
+                                     int canvas_width, int canvas_height, int* out_offset_x,
+                                     int* out_offset_y);
 static void calibrate_fov_scale(bed_mesh_renderer_t* renderer, int canvas_width, int canvas_height);
 static void compute_initial_centering(bed_mesh_renderer_t* renderer, int canvas_width,
-                                      int canvas_height, int layer_offset_x, int layer_offset_y);
+                                      int canvas_height);
 static void prepare_render_frame(bed_mesh_renderer_t* renderer, int canvas_width, int canvas_height,
                                  int layer_offset_x, int layer_offset_y);
 
@@ -698,7 +698,6 @@ static void compute_projected_mesh_bounds(const bed_mesh_renderer_t* renderer, i
  * @param[out] out_offset_y Vertical centering offset
  */
 static void compute_centering_offset(int mesh_min_x, int mesh_max_x, int mesh_min_y, int mesh_max_y,
-                                     int /*layer_offset_x*/, int /*layer_offset_y*/,
                                      int canvas_width, int canvas_height, int* out_offset_x,
                                      int* out_offset_y) {
     // Calculate centers in CANVAS space (not screen space)
@@ -807,17 +806,14 @@ static void calibrate_fov_scale(bed_mesh_renderer_t* renderer, int canvas_width,
  * @param renderer Renderer instance with mesh data
  * @param canvas_width Canvas width in pixels
  * @param canvas_height Canvas height in pixels
- * @param layer_offset_x Layer's screen position X (from clip area)
- * @param layer_offset_y Layer's screen position Y (from clip area)
  */
 static void compute_initial_centering(bed_mesh_renderer_t* renderer, int canvas_width,
-                                      int canvas_height, int layer_offset_x, int layer_offset_y) {
+                                      int canvas_height) {
     int inner_min_x, inner_max_x, inner_min_y, inner_max_y;
     compute_projected_mesh_bounds(renderer, &inner_min_x, &inner_max_x, &inner_min_y, &inner_max_y);
 
-    compute_centering_offset(inner_min_x, inner_max_x, inner_min_y, inner_max_y, layer_offset_x,
-                             layer_offset_y, canvas_width, canvas_height,
-                             &renderer->view_state.center_offset_x,
+    compute_centering_offset(inner_min_x, inner_max_x, inner_min_y, inner_max_y, canvas_width,
+                             canvas_height, &renderer->view_state.center_offset_x,
                              &renderer->view_state.center_offset_y);
 
     spdlog::debug("[Bed Mesh Renderer] [CENTER] Computed centering offset: ({}, {})",
@@ -883,8 +879,7 @@ static void prepare_render_frame(bed_mesh_renderer_t* renderer, int canvas_width
     // Use dedicated flag instead of checking offset==(0,0) since (0,0) can be a valid computed
     // offset
     if (!renderer->initial_centering_computed) {
-        compute_initial_centering(renderer, canvas_width, canvas_height, layer_offset_x,
-                                  layer_offset_y);
+        compute_initial_centering(renderer, canvas_width, canvas_height);
         renderer->initial_centering_computed = true;
     }
 
