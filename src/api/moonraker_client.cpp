@@ -751,6 +751,9 @@ void MoonrakerClient::on_ws_message(const std::string& msg) {
                 if (const json* bed_mesh = helix::json_util::find_object(params, "bed_mesh")) {
                     parse_bed_mesh(*bed_mesh);
                 }
+                // Before the callbacks queue the frame: a replay that reads the record
+                // after this frame is queued must already see its fields.
+                snapshot_freshness_.note_live(params);
             }
 
             // Invoke callbacks outside lock to prevent deadlock
@@ -1052,8 +1055,18 @@ void MoonrakerClient::emit_event(const MoonrakerEvent& evt) {
     }
 }
 
-void MoonrakerClient::dispatch_status_update(const json& status, bool from_cached_snapshot,
+void MoonrakerClient::dispatch_status_update(const json& raw_status, bool from_cached_snapshot,
                                              bool whole_objects) {
+    // A replayed snapshot keeps only the fields no live frame has written since it
+    // was captured; a live dispatch is one of those writes.
+    json fresh;
+    if (from_cached_snapshot) {
+        fresh = snapshot_freshness_.fresh_part(raw_status);
+    } else {
+        snapshot_freshness_.note_live(raw_status);
+    }
+    const json& status = from_cached_snapshot ? fresh : raw_status;
+
     // Parse bed mesh data before dispatching (mirrors WebSocket handler behavior)
     // This ensures bed mesh is populated on initial subscription response,
     // not just on subsequent notify_status_update messages

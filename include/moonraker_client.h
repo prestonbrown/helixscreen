@@ -52,6 +52,7 @@
 #include "printer_detector.h" // For BuildVolume struct
 #include "printer_discovery.h"
 #include "spdlog/spdlog.h"
+#include "status_snapshot_freshness.h"
 
 #include <atomic>
 #include <chrono>
@@ -692,6 +693,18 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
     void dispatch_status_update(const json& status, bool from_cached_snapshot = false,
                                 bool whole_objects = false) override;
 
+    /**
+     * @brief The subscription snapshot the discovery sequence carries was captured now
+     *
+     * Called on the WebSocket thread as the subscribe response lands. Fields live
+     * frames write from here on are stripped from the snapshot's later replay
+     * (dispatch_status_update with from_cached_snapshot), so the replay cannot walk
+     * them back.
+     */
+    void note_status_snapshot_taken() {
+        snapshot_freshness_.start();
+    }
+
     void set_subscription_extras_provider(std::function<json()> provider) override {
         discovery_.set_extras_provider(std::move(provider));
     }
@@ -757,6 +770,9 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
 
     // Discovery sequence (protected to allow mock access to hardware vectors)
     MoonrakerDiscoverySequence discovery_;
+
+    // Fields live frames wrote since the discovery snapshot was captured.
+    helix::StatusSnapshotFreshness snapshot_freshness_;
 
     /**
      * @brief Gate for outbound sends — true only when connection_state_ ==
