@@ -3301,6 +3301,14 @@ The dryer is the `IDryer` capability (`include/ams_dryer.h`), reached with `back
 | `update_drying(temp, minutes, fan, unit)` | NOT_SUPPORTED | Change temp/time mid-session |
 | `get_drying_presets()` | `get_default_drying_presets()` | Return material-preset list |
 
+### Shared Dryer Decisions
+
+`include/dryer_request.h` holds what the dryer backends decide the same way; each backend reads its own state, asks it, and emits its own command.
+
+- `classify_dryer_request(limits, temp, minutes, policy)` returns a verdict: accepted with the temperature and duration to send, or refused with a reason. Under `Refuse` the temperature must lie in the unit's range (a NaN fails) and the duration in 1..`max_duration_min`; `dryer_refusal_error()` turns a refusal into the error the overlay shows. Under `Clamp` nothing is refused: the temperature goes through `clamp_dryer_temp()`, the duration into 1..`max_duration_min`. ACE, MultiACE and AFC refuse; the QIDI box refuses through its own range check, which lets a NaN through; OpenAMS clamps against a seven-day ceiling; Happy Hare and the mock send what they are given.
+- `restart_drying(dryer, temp, minutes, fan, unit)` is a stop-and-restart adjustment over `restart_request()`: a negative temperature keeps the target, a negative duration keeps what is left. ACE, MultiACE and AFC use it for `update_drying()`.
+- `dryer_countdown(end_epoch, now)` is the time left of a cycle with a known end. The QIDI box and Happy Hare's HelixScreen-started cycles count down with it.
+
 ### Backend Support Matrix
 
 **Boxes** is what the backend reports to the environment-zone layer: heated (a sensor and a heater), passive (a sensor, nothing to drive), or none. A passive box still gets a card, a humidity verdict and storage advice; it just has no controls. Zone shapes are [FILAMENT_ENVIRONMENT_ZONES.md](FILAMENT_ENVIRONMENT_ZONES.md) § Backend matrix.

@@ -12,6 +12,7 @@
 #include "core/text_io.h"
 #include "core/update_queue.h"
 #include "display_numbering.h"
+#include "dryer_request.h"
 #include "filament_macro_profiles.h"
 #include "json_utils.h"
 #include "lane_apply.h"
@@ -1814,10 +1815,9 @@ DryerInfo AmsBackendQidi::get_dryer_info(int unit) const {
     DryerInfo out = dryer_info_[static_cast<size_t>(unit)];
     const std::time_t end = dry_end_epoch_[static_cast<size_t>(unit)];
     if (end > 0) {
-        const std::time_t now = now_fn_();
-        const int remaining = static_cast<int>((end - now) / 60);
-        out.remaining_min = remaining > 0 ? remaining : 0;
-        out.active = remaining > 0;
+        const DryerCountdown left = dryer_countdown(end, now_fn_());
+        out.remaining_min = left.remaining_min;
+        out.active = left.running;
     }
     return out;
 }

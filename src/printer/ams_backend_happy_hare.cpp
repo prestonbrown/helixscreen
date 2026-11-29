@@ -10,6 +10,7 @@
 #include "config.h"
 #include "core/text_io.h"
 #include "core/update_queue.h"
+#include "dryer_request.h"
 #include "fault_path_position.h"
 #include "happy_hare_status_parse.h"
 #include "hh_defaults.h"
@@ -3563,8 +3564,7 @@ DryerInfo AmsBackendHappyHare::get_dryer_info(int unit) const {
             }
         }
     } else if (dry_end_epoch_ > 0) {
-        const int remaining = static_cast<int>((dry_end_epoch_ - now_fn_()) / 60);
-        out.remaining_min = remaining > 0 ? remaining : 0;
+        out.remaining_min = dryer_countdown(dry_end_epoch_, now_fn_()).remaining_min;
     }
     return out;
 }
