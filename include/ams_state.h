@@ -2104,7 +2104,7 @@ class AmsState {
      *
      * Non-empty (spoolman_id > 0 OR material set) → S5 persist via
      * set_external_spool_info; empty → S5 erase via clear_external_spool_info
-     * (an empty assigned=true record is the bug the FilamentPanel arm avoided).
+     * (an empty assigned=true record is never persisted).
      * S1: set/clear the Spoolman server active spool to match.
      * S6: invalidate the replaced link's identity cache entry on a link change
      * (mirrors commit_slot_edit).

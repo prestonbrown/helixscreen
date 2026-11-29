@@ -938,9 +938,8 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     // material-confirmation popup.
     //
     // Sync policy (NOT clear — color change alone is NOT a physical-swap
-    // signal, and treating it as one wiped lane_data every time the user
-    // retitled a color via the printer LCD; bug surfaced via compulsivejohnny
-    // on Discord):
+    // signal, and treating it as one wipes lane_data every time the user
+    // retitles a color via the printer LCD):
     //   - Existing override: update color_rgb + material in place, fire save_async.
     //     brand/spool_name/spoolman_*/weights/color_name are PRESERVED.
     //   - No existing override: create a minimal one carrying just color +
