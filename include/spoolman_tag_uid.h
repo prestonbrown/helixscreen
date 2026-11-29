@@ -46,9 +46,14 @@ inline constexpr std::size_t kMaxUidDigits = 64;
     return out;
 }
 
-/// Whether a Spoolman reporting @p version has the tag table (0.27.0 and
-/// later). An unreadable version reads as older.
-[[nodiscard]] inline bool has_tag_links(std::string_view version) {
+/// What a Spoolman version says about the tag table.
+enum class TagTable {
+    Present, ///< 0.27.0 or later.
+    Absent,  ///< An earlier version.
+    Unknown, ///< Empty, or not a major.minor version number.
+};
+
+[[nodiscard]] inline TagTable tag_table_in(std::string_view version) {
     constexpr int kTagMajor = 0;
     constexpr int kTagMinor = 27;
     if (!version.empty() && (version[0] == 'v' || version[0] == 'V')) {
@@ -56,14 +61,20 @@ inline constexpr std::size_t kMaxUidDigits = 64;
     }
     const auto dot = version.find('.');
     if (dot == std::string_view::npos) {
-        return false;
+        return TagTable::Unknown;
     }
     const auto major = text_io::parse_leading<int>(version.substr(0, dot));
     const auto minor = text_io::parse_leading<int>(version.substr(dot + 1));
     if (!major || !minor) {
-        return false;
+        return TagTable::Unknown;
     }
-    return *major > kTagMajor || (*major == kTagMajor && *minor >= kTagMinor);
+    return *major > kTagMajor || (*major == kTagMajor && *minor >= kTagMinor) ? TagTable::Present
+                                                                              : TagTable::Absent;
+}
+
+/// Whether a Spoolman reporting @p version has the tag table.
+[[nodiscard]] inline bool has_tag_links(std::string_view version) {
+    return tag_table_in(version) == TagTable::Present;
 }
 
 } // namespace helix::spoolman_tags

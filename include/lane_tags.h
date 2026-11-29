@@ -44,9 +44,12 @@ struct LaneTag {
     bool present = false;
     /// The UID last read on the lane, empty when none was.
     std::string uid;
+    /// The lane's reader serves other lanes too, which all report what it sees
+    /// (SPEC.md §2.4), so the tag may sit on any of them. Set by Board::lane().
+    bool shared_reader = false;
 
     bool operator==(const LaneTag& o) const {
-        return present == o.present && uid == o.uid;
+        return present == o.present && uid == o.uid && shared_reader == o.shared_reader;
     }
 };
 
@@ -110,7 +113,8 @@ class Board {
 
     /// What the readers say of @p lane: the first source by name that has a tag
     /// present there, else the first source that reports the lane at all;
-    /// nullopt when no source reports it.
+    /// nullopt when no source reports it. shared_reader is set when that
+    /// source lists a reader serving @p lane and another lane.
     [[nodiscard]] std::optional<LaneTag> lane(std::string_view lane) const;
 
     /// Each source's pending tag, by source name.

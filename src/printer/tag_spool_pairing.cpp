@@ -35,36 +35,63 @@ void SpoolTagPairingTracker::finish_lookup(const std::string& uid, const TagPair
     entry.spool = lookup.spool_id.value_or(0);
 }
 
-std::optional<int> SpoolTagPairingTracker::observe(int slot_index,
-                                                   const TagPairingSighting& sighting) {
-    if (sighting.uid.empty()) {
+std::optional<int> SpoolTagPairingTracker::observe(int slot_index, const std::string& uid) {
+    if (uid.empty()) {
         lanes_.erase(slot_index);
         return std::nullopt;
     }
-    if (auto it = uids_.find(sighting.uid); it != uids_.end() && it->second.retry_wait > 0) {
+    if (auto it = uids_.find(uid); it != uids_.end() && it->second.retry_wait > 0) {
         --it->second.retry_wait;
     }
-    const auto lane = lanes_.find(slot_index);
-    if (lane == lanes_.end() || lane->second.uid != sighting.uid) {
-        // What the lane was linked to when the tag appeared is not a pick.
-        lanes_[slot_index] = Lane{sighting.uid, sighting.lane_spoolman_id};
-        return std::nullopt;
+    Lane& lane = lanes_[slot_index];
+    if (lane.uid != uid) {
+        lane = Lane{uid, std::nullopt, std::nullopt};
     }
-    const auto known = uids_.find(sighting.uid);
-    // A pick made before the answer is in waits for it.
+    const auto known = uids_.find(uid);
     if (known == uids_.end() || !known->second.spool) {
         return std::nullopt;
     }
-    if (sighting.lane_spoolman_id == lane->second.base_link) {
+    if (!lane.resolved) {
+        lane.resolved = *known->second.spool;
+    }
+    if (!lane.pending_pick) {
         return std::nullopt;
     }
-    lane->second.base_link = sighting.lane_spoolman_id;
-    // Unlinking the lane says nothing about which spool the tag is on, and a
-    // link to the spool it is paired with already agrees.
-    if (sighting.lane_spoolman_id <= 0 || *known->second.spool == sighting.lane_spoolman_id) {
+    const int pick = *lane.pending_pick;
+    lane.pending_pick.reset();
+    if (pick == *known->second.spool) {
         return std::nullopt;
     }
-    return sighting.lane_spoolman_id;
+    return pick;
+}
+
+std::optional<int> SpoolTagPairingTracker::lane_spool(int slot_index) const {
+    const auto it = lanes_.find(slot_index);
+    if (it == lanes_.end() || !it->second.resolved || *it->second.resolved <= 0) {
+        return std::nullopt;
+    }
+    return it->second.resolved;
+}
+
+std::string SpoolTagPairingTracker::lane_uid(int slot_index) const {
+    const auto it = lanes_.find(slot_index);
+    return it == lanes_.end() ? std::string{} : it->second.uid;
+}
+
+std::optional<int> SpoolTagPairingTracker::user_picked(int slot_index, int spool_id) {
+    const auto lane = lanes_.find(slot_index);
+    if (spool_id <= 0 || lane == lanes_.end()) {
+        return std::nullopt;
+    }
+    const auto known = uids_.find(lane->second.uid);
+    if (known == uids_.end() || !known->second.spool) {
+        lane->second.pending_pick = spool_id;
+        return std::nullopt;
+    }
+    if (*known->second.spool == spool_id) {
+        return std::nullopt;
+    }
+    return spool_id;
 }
 
 void SpoolTagPairingTracker::paired(const std::string& uid, int spool_id) {
@@ -78,6 +105,13 @@ void SpoolTagPairingTracker::pair_failed(const std::string& uid) {
     Uid& entry = uids_[uid];
     entry.spool.reset();
     entry.retry_wait = kLookupRetryFrames;
+}
+
+void SpoolTagPairingTracker::pair_conflict(const std::string& uid) {
+    Uid& entry = uids_[uid];
+    entry.in_flight = false;
+    entry.retry_wait = 0;
+    entry.spool = 0;
 }
 
 } // namespace helix::ams

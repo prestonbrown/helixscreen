@@ -35,11 +35,22 @@ struct TagPairingLookup {
     std::optional<int> spool_id;
 };
 
+/// How a pair or unpair ended.
+enum class PairResult {
+    Done,
+    /// The store refused because something else holds the UID that a pairing
+    /// cannot move, such as a Spoolman filament the tag is linked to. Retrying
+    /// gets the same answer.
+    Conflict,
+    /// Not written: the store was unreachable or failed.
+    Failed,
+};
+
 class ISpoolTagPairings {
   public:
     using LookupCallback = std::function<void(const TagPairingLookup&)>;
-    /// @p error is empty on success.
-    using DoneCallback = std::function<void(bool ok, const std::string& error)>;
+    /// @p error is empty for PairResult::Done.
+    using DoneCallback = std::function<void(PairResult result, const std::string& error)>;
 
     virtual ~ISpoolTagPairings() = default;
 
@@ -60,9 +71,15 @@ class ISpoolTagPairings {
 /// `{"spool_id": <id>}`.
 inline constexpr const char* kSpoolTagPairingNamespace = "helix-screen-spool-tags";
 
-/// The store the app uses over @p api (not owned; outlives the store): the
-/// tag table or the database namespace, chosen by the Spoolman version the
-/// first call reads. Callbacks run on whatever thread the API answers on.
+/// The store the app uses over @p api (not owned; outlives the store).
+///
+/// A call first needs Spoolman's version (GET /v1/info, one read shared by the
+/// calls waiting on it). 0.27.0 and later use the tag table; a lookup the
+/// table misses also reads the database namespace, and a pairing found there
+/// is moved into the table. An older version uses the database namespace. Both
+/// answers are kept for the session; a version that is empty or not a version
+/// number is read again on the next call, the database serving meanwhile.
+/// Callbacks run on whatever thread the API answers on.
 [[nodiscard]] std::shared_ptr<ISpoolTagPairings> make_spool_tag_pairings(helix::IMoonrakerAPI* api);
 
 } // namespace helix::ams

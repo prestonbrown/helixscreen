@@ -28,7 +28,8 @@ namespace {
 /// A reader object's first status: every key present (SPEC.md §2.2).
 json reader_status() {
     return {{"readers",
-             {{"front", {{"type", "pn532"}, {"alive", true}, {"lanes", {"E1", "E2"}}}},
+             {{"front", {{"type", "pn532"}, {"alive", true}, {"lanes", {"E1"}}}},
+              {"rear", {{"type", "pn532"}, {"alive", true}, {"lanes", {"E2"}}}},
               {"shared", {{"type", "rc522"}, {"alive", false}, {"lanes", json::array()}}}}},
             {"lanes",
              {{"E1", {{"present", true}, {"uid", "04A1B2C3D4E580"}}},
@@ -72,11 +73,11 @@ json lane_status_with_lanes(const std::vector<std::string>& lanes) {
 TEST_CASE("a tags object parses every key the spec defines", "[ams][lane_tags]") {
     const auto tags = parse_tags(reader_status());
 
-    REQUIRE(tags.readers.size() == 2);
+    REQUIRE(tags.readers.size() == 3);
     const auto& front = tags.readers.at("front");
     CHECK(front.type == "pn532");
     CHECK(front.alive);
-    CHECK(front.lanes == std::vector<std::string>{"E1", "E2"});
+    CHECK(front.lanes == std::vector<std::string>{"E1"});
     CHECK(tags.readers.at("shared").lanes.empty());
     CHECK_FALSE(tags.readers.at("shared").alive);
 
@@ -166,6 +167,19 @@ TEST_CASE("a lane reads the source that has a tag on it", "[ams][lane_tags]") {
     CHECK(board.lane("E1") == LaneTag{false, "OLD"});
 
     CHECK_FALSE(board.lane("E9").has_value());
+}
+
+TEST_CASE("a lane whose reader serves other lanes is marked shared", "[ams][lane_tags]") {
+    Board board;
+    board.apply({{"lane_tags desk",
+                  {{"readers", {{"r", {{"lanes", {"E1", "E2"}}}}, {"own", {{"lanes", {"E3"}}}}}},
+                   {"lanes",
+                    {{"E1", {{"present", true}, {"uid", "04AA"}}},
+                     {"E2", {{"present", true}, {"uid", "04AA"}}},
+                     {"E3", {{"present", true}, {"uid", "04BB"}}}}}}}});
+    CHECK(board.lane("E1")->shared_reader);
+    CHECK(board.lane("E2")->shared_reader);
+    CHECK_FALSE(board.lane("E3")->shared_reader);
 }
 
 TEST_CASE("lane_status tags arrive whole and null clears them", "[ams][lane_tags]") {

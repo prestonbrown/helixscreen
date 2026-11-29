@@ -5,6 +5,8 @@
 #include "json_utils.h"
 #include "lane_status_parse.h"
 
+#include <algorithm>
+
 #include "hv/json.hpp"
 
 namespace helix::lane_tags {
@@ -177,17 +179,30 @@ bool Board::apply(const json& status) {
 }
 
 std::optional<LaneTag> Board::lane(std::string_view lane) const {
+    const std::string name(lane);
+    const auto shared = [&name](const Tags& tags) {
+        for (const auto& [reader_name, reader] : tags.readers) {
+            if (reader.lanes.size() > 1 &&
+                std::find(reader.lanes.begin(), reader.lanes.end(), name) != reader.lanes.end()) {
+                return true;
+            }
+        }
+        return false;
+    };
     std::optional<LaneTag> reported;
     for (const auto& [source, tags] : parsed_) {
-        const auto it = tags.lanes.find(std::string(lane));
+        const auto it = tags.lanes.find(name);
         if (it == tags.lanes.end()) {
             continue;
         }
         if (it->second.present) {
-            return it->second;
+            LaneTag tag = it->second;
+            tag.shared_reader = shared(tags);
+            return tag;
         }
         if (!reported) {
             reported = it->second;
+            reported->shared_reader = shared(tags);
         }
     }
     return reported;

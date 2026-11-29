@@ -71,6 +71,11 @@ class MockSpoolmanServer {
     std::map<std::string, int>& spool_tags() {
         return spool_tags_;
     }
+    /// Tag UIDs linked to a filament rather than a spool: no spool search finds
+    /// them, and linking one to a spool answers 409.
+    std::set<std::string> filament_tags;
+    /// GET /v1/info requests answered so far.
+    int info_requests = 0;
 
     /// The inventory, for tests to inspect or reshape.
     std::vector<SpoolInfo>& get_mock_spools() {

@@ -329,8 +329,9 @@ std::optional<bool> MockSpoolmanServer::tag_route(const std::string& method,
     }
     const auto held = spool_tags_.find(uid);
     if (link) {
-        if (held != spool_tags_.end() && held->second != *spool_id) {
-            spdlog::debug("[MockSpoolman] 409: tag {} is linked to spool {}", uid, held->second);
+        if (filament_tags.count(uid) != 0 ||
+            (held != spool_tags_.end() && held->second != *spool_id)) {
+            spdlog::debug("[MockSpoolman] 409: tag {} is linked elsewhere", uid);
             err = spoolman_error(409);
             return false;
         }
@@ -343,8 +344,12 @@ std::optional<bool> MockSpoolmanServer::tag_route(const std::string& method,
         return false;
     }
     spool_tags_.erase(held);
-    result = json::object();
-    return true;
+    // Spoolman answers 204 with no body, which Moonraker's proxy cannot decode:
+    // the unlink is done, and the caller is told it failed.
+    err = MoonrakerError::from_json_rpc(
+        {{"code", 500}, {"message", "Expecting value: line 1 column 1 (char 0)"}},
+        "server.spoolman.proxy");
+    return false;
 }
 
 void MockSpoolmanServer::add_vendor(int id, std::string name) {
@@ -508,6 +513,7 @@ bool MockSpoolmanServer::proxy(const json& params, json& result, MoonrakerError&
     };
 
     if (method == "GET" && path == "/v1/info") {
+        ++info_requests;
         result = {{"version", version_}, {"debug_mode", false}};
         return true;
     }

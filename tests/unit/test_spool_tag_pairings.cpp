@@ -17,6 +17,7 @@
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
+using helix::ams::PairResult;
 using helix::ams::TagPairingLookup;
 
 namespace {
@@ -40,15 +41,18 @@ struct StoreRig {
         return out;
     }
 
+    PairResult pair_result(const std::string& uid, int spool) {
+        PairResult out = PairResult::Failed;
+        store->pair(uid, spool, [&out](PairResult r, const std::string&) { out = r; });
+        return out;
+    }
     bool pair(const std::string& uid, int spool) {
-        bool ok = false;
-        store->pair(uid, spool, [&ok](bool success, const std::string&) { ok = success; });
-        return ok;
+        return pair_result(uid, spool) == PairResult::Done;
     }
 
     bool unpair(const std::string& uid) {
         bool ok = false;
-        store->unpair(uid, [&ok](bool success, const std::string&) { ok = success; });
+        store->unpair(uid, [&ok](PairResult r, const std::string&) { ok = r == PairResult::Done; });
         return ok;
     }
 
@@ -78,6 +82,10 @@ TEST_CASE("a tag UID normalizes the way Spoolman stores it", "[tag_pairing][spoo
 }
 
 TEST_CASE("the tag table starts at Spoolman 0.27.0", "[tag_pairing][spoolman]") {
+    using helix::spoolman_tags::TagTable;
+    CHECK(helix::spoolman_tags::tag_table_in("0.26.1") == TagTable::Absent);
+    CHECK(helix::spoolman_tags::tag_table_in("") == TagTable::Unknown);
+    CHECK(helix::spoolman_tags::tag_table_in("nightly") == TagTable::Unknown);
     CHECK(helix::spoolman_tags::has_tag_links("0.27.0"));
     CHECK(helix::spoolman_tags::has_tag_links("v0.27.1"));
     CHECK(helix::spoolman_tags::has_tag_links("0.28.0-dev"));
@@ -98,7 +106,7 @@ TEST_CASE("on Spoolman 0.27.0 pairings live in its tag table", "[tag_pairing][sp
     CHECK(rig.lookup(kUid).spool_id == 1);
     CHECK(rig.db_spool(kUid) == 0);
 
-    SECTION("pairing it again moves the tag") {
+    SECTION("pairing it again moves the tag, though Moonraker reports the unlink failed") {
         REQUIRE(rig.pair(kUid, 2));
         CHECK(rig.client.spoolman_mock().spool_tags() == std::map<std::string, int>{{kUid, 2}});
         CHECK(rig.lookup(kUid).spool_id == 2);
@@ -138,4 +146,48 @@ TEST_CASE("a Spoolman whose version cannot be read answers nothing", "[tag_pairi
     CHECK_FALSE(rig.lookup(kUid).answered);
     CHECK_FALSE(rig.pair(kUid, 1));
     CHECK(rig.db_spool(kUid) == 0);
+}
+
+TEST_CASE("a tag Spoolman links to a filament is a conflict, not a failure",
+          "[tag_pairing][spoolman]") {
+    StoreRig rig("0.27.0");
+    rig.client.spoolman_mock().filament_tags.insert(kUid);
+    CHECK(rig.pair_result(kUid, 1) == PairResult::Conflict);
+    CHECK(rig.client.spoolman_mock().spool_tags().empty());
+}
+
+TEST_CASE("after an upgrade to 0.27.0 a database pairing still answers and moves to the table",
+          "[tag_pairing][spoolman]") {
+    StoreRig rig("0.27.0");
+    rig.client.mock_db()[helix::ams::kSpoolTagPairingNamespace][kUid] = {{"spool_id", 2}};
+    CHECK(rig.lookup(kUid).spool_id == 2);
+    CHECK(rig.client.spoolman_mock().spool_tags() == std::map<std::string, int>{{kUid, 2}});
+    CHECK(rig.db_spool(kUid) == 0);
+    CHECK(rig.lookup(kUid).spool_id == 2);
+}
+
+TEST_CASE("the Spoolman version is read once for every call waiting on it",
+          "[tag_pairing][spoolman]") {
+    StoreRig rig("0.27.0");
+    (void)rig.lookup(kUid);
+    (void)rig.lookup("04BB");
+    REQUIRE(rig.pair(kUid, 1));
+    CHECK(rig.client.spoolman_mock().info_requests == 1);
+}
+
+TEST_CASE("a version that is not a version number is read again on the next call",
+          "[tag_pairing][spoolman]") {
+    StoreRig rig("");
+    REQUIRE(rig.pair(kUid, 1));
+    // Meanwhile the database serves.
+    CHECK(rig.db_spool(kUid) == 1);
+    CHECK(rig.client.spoolman_mock().info_requests == 1);
+
+    rig.client.spoolman_mock().set_version("0.27.0");
+    CHECK(rig.lookup(kUid).spool_id == 1);
+    CHECK(rig.client.spoolman_mock().info_requests == 2);
+    // The table now holds it, moved from the database.
+    CHECK(rig.client.spoolman_mock().spool_tags() == std::map<std::string, int>{{kUid, 1}});
+    (void)rig.lookup(kUid);
+    CHECK(rig.client.spoolman_mock().info_requests == 2);
 }
