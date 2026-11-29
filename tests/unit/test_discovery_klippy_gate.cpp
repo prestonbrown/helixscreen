@@ -567,7 +567,7 @@ std::string discovered_toggle_command(ConfigfileSettingsClient& client) {
     std::string command;
     bool completed = false;
     client.set_on_discovery_complete(
-        [&command](const helix::PrinterDiscovery& hw, const json& /*initial_status*/) {
+        [&command](const helix::PrinterDiscovery& hw, const json& /*initial_status*/, uint64_t) {
             command = hw.sensor_toggle_command();
         });
     client.discover_printer_real([&completed]() { completed = true; },

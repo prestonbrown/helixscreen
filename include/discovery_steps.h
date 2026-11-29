@@ -60,6 +60,9 @@ struct DiscoveryContext {
     bool hardware_setup_deferred = false;
     /// Created by the validate step; the snapshot step closes it after the prompts.
     std::optional<HardwareValidator> validator;
+    /// The client's generation for `status`, read as the subscribe response landed;
+    /// the replay presents it (IMoonrakerClient::replay_status_snapshot).
+    uint64_t status_generation = 0;
 };
 
 struct DiscoveryStep {

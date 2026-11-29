@@ -63,11 +63,11 @@ struct Pass {
 
 Pass run_pass(RediscoveryClient& client) {
     Pass p;
-    client.set_on_discovery_complete(
-        [&p](const helix::PrinterDiscovery& hw, const nlohmann::json& /*initial_status*/) {
-            p.hw = hw;
-            p.fingerprint = helix::compute_hardware_fingerprint(hw);
-        });
+    client.set_on_discovery_complete([&p](const helix::PrinterDiscovery& hw,
+                                          const nlohmann::json& /*initial_status*/, uint64_t) {
+        p.hw = hw;
+        p.fingerprint = helix::compute_hardware_fingerprint(hw);
+    });
     client.discover_printer_real([&p]() { p.completed = true; },
                                  [&p](const std::string& reason) {
                                      p.errored = true;
