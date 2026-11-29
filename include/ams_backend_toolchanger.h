@@ -474,11 +474,6 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
 
   protected:
     AmsError do_cancel() override;
-    /// A live mount-to-feed run, whose stages can sit between publishes.
-    /// Main thread.
-    [[nodiscard]] bool runs_unpublished_operation() const override {
-        return feed_run_.has_value();
-    }
 
   public:
     /// Ends a live mount-to-feed run with its heaters off and no carriage move,

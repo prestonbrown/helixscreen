@@ -5398,6 +5398,9 @@ AmsError AmsBackendAfc::enqueue_lane_unload(const std::string& lane_name) {
         }
     }
     if (fire_now) {
+        // The queue sets no action, and AFC reports Idle between its
+        // LANE_UNLOADs: the queue is the operation cancel() and Abort reach.
+        set_eject_queue_running(true);
         dispatch_lane_unload(lane_name);
     }
     return AmsErrorHelper::success();
@@ -5444,16 +5447,33 @@ void AmsBackendAfc::dispatch_lane_unload(const std::string& lane_name) {
 
 void AmsBackendAfc::on_lane_unload_done() {
     std::string next_lane;
+    bool queue_done = false;
     {
         std::lock_guard<std::mutex> lock(eject_queue_mutex_);
         if (pending_eject_lanes_.empty()) {
             eject_in_flight_ = false;
-            return;
+            queue_done = true;
+        } else {
+            next_lane = std::move(pending_eject_lanes_.front());
+            pending_eject_lanes_.pop_front();
         }
-        next_lane = std::move(pending_eject_lanes_.front());
-        pending_eject_lanes_.pop_front();
+    }
+    if (queue_done) {
+        set_eject_queue_running(false);
+        return;
     }
     dispatch_lane_unload(next_lane);
+}
+
+void AmsBackendAfc::set_eject_queue_running(bool running) {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (system_info_.hidden_operation == running) {
+            return;
+        }
+        system_info_.hidden_operation = running;
+    }
+    emit_event(EVENT_STATE_CHANGED);
 }
 
 void AmsBackendAfc::on_klipper_restarted() {
@@ -5469,11 +5489,6 @@ void AmsBackendAfc::on_klipper_restarted() {
     if (target_dropped) {
         emit_event(EVENT_STATE_CHANGED);
     }
-}
-
-bool AmsBackendAfc::runs_unpublished_operation() const {
-    std::lock_guard<std::mutex> lock(eject_queue_mutex_);
-    return eject_in_flight_ || !pending_eject_lanes_.empty();
 }
 
 AmsError AmsBackendAfc::do_cancel() {

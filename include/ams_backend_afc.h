@@ -507,8 +507,6 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
 
   protected:
     AmsError do_cancel() override;
-    /// A LANE_UNLOAD in flight or queued: the eject queue sets no action.
-    [[nodiscard]] bool runs_unpublished_operation() const override;
 
   public:
     /// Also drops the optimistic dispatch, whose ack the restart ended, and
@@ -1732,7 +1730,7 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     // (Moonraker fires our success/error callback), we pop the next from the
     // queue and dispatch it.
     // ------------------------------------------------------------------
-    mutable std::mutex eject_queue_mutex_;
+    std::mutex eject_queue_mutex_;
     std::deque<std::string> pending_eject_lanes_;
     bool eject_in_flight_{false};
 
@@ -1740,6 +1738,10 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// success on enqueue — the caller does not need to re-issue if a previous
     /// eject is still running.
     AmsError enqueue_lane_unload(const std::string& lane_name);
+
+    /// Publish the eject queue as AmsSystemInfo::hidden_operation, and emit
+    /// a state change when it flips. Takes mutex_; call without it held.
+    void set_eject_queue_running(bool running);
 
   protected:
     /// Dispatch a LANE_UNLOAD via api_->execute_gcode with completion callbacks

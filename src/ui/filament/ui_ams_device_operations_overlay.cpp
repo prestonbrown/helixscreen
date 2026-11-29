@@ -341,6 +341,10 @@ lv_obj_t* AmsDeviceOperationsOverlay::create(lv_obj_t* parent) {
         AmsState::instance().get_ams_can_cancel_subject(), this,
         [](AmsDeviceOperationsOverlay* self, int) { self->update_abort_available(); },
         AmsState::instance().get_subjects_lifetime());
+    hidden_operation_observer_ = observe<int>(
+        AmsState::instance().get_ams_hidden_operation_subject(), this,
+        [](AmsDeviceOperationsOverlay* self, int) { self->update_abort_available(); },
+        AmsState::instance().get_subjects_lifetime());
 
     return overlay_root_;
 }
@@ -349,6 +353,7 @@ void AmsDeviceOperationsOverlay::on_ui_destroyed() {
     section_list_container_ = nullptr;
     action_observer_.reset();
     can_cancel_observer_.reset();
+    hidden_operation_observer_.reset();
     // The user was told the unload leads to bypass, so closing must say it no longer will.
     if (bypass_toggle_.pending_enable()) {
         NOTIFY_INFO("{}", lv_tr("Bypass canceled"));
@@ -599,10 +604,11 @@ void AmsDeviceOperationsOverlay::update_abort_available() {
         return;
     }
     AmsBackend* backend = AmsState::instance().get_backend();
-    const auto action =
-        static_cast<AmsAction>(lv_subject_get_int(AmsState::instance().get_ams_action_subject()));
-    const bool offered = ams_cancel_reach(action, backend && backend->can_cancel_operation()) !=
-                         AmsCancelReach::None;
+    auto& ams = AmsState::instance();
+    const auto action = static_cast<AmsAction>(lv_subject_get_int(ams.get_ams_action_subject()));
+    const bool hidden = lv_subject_get_int(ams.get_ams_hidden_operation_subject()) != 0;
+    const bool offered = ams_cancel_reach(action, backend && backend->can_cancel_operation(),
+                                          hidden) != AmsCancelReach::None;
     lv_subject_set_int(&can_abort_subject_, offered ? 1 : 0);
 }
 

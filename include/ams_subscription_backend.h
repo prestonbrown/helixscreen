@@ -434,12 +434,6 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// thread; take mutex_ for the state you need and not across the send.
     virtual AmsError do_cancel() = 0;
 
-    /// An operation this backend runs that system_info_.action does not show,
-    /// so cancel() still reaches it. Called WITHOUT mutex_ held.
-    [[nodiscard]] virtual bool runs_unpublished_operation() const {
-        return false;
-    }
-
     /// Does a slot SELECT move the toolhead on this backend?
     ///
     /// Load, unload and tool change are toolhead motion on every backend and are
@@ -808,8 +802,8 @@ class AmsSubscriptionBackend : public AmsBackend {
     [[nodiscard]] AmsError state_preconditions_unlocked() const;
 
     /// cancel()'s question: an action other than IDLE (ERROR and PAUSED
-    /// included: each is an operation left standing), a tracked device action,
-    /// a filament op holding its claim, or runs_unpublished_operation().
+    /// included: each is an operation left standing), system_info_.hidden_operation,
+    /// a tracked device action, or a filament op holding its claim.
     [[nodiscard]] bool operation_in_flight() const;
 
     /// Test-and-set the in-flight claim, in the SAME critical section as the
