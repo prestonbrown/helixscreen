@@ -248,11 +248,13 @@ void PrintingSettingsOverlay::populate_nozzle_offset_cal_row() {
     lv_obj_t* row = lv_obj_find_by_name(overlay_root_, "row_nozzle_offset_cal");
     lv_obj_t* dropdown = row ? lv_obj_find_by_name(row, "dropdown") : nullptr;
     if (!dropdown) {
+        spdlog::debug("[{}] nozzle offset macro row not found", get_name());
         return;
     }
-    populate_macro_dropdown(dropdown,
-                            StandardMacros::instance().get(StandardMacroSlot::NozzleOffsetCal),
-                            sorted_printer_macros());
+    const auto macros = sorted_printer_macros();
+    populate_macro_dropdown(
+        dropdown, StandardMacros::instance().get(StandardMacroSlot::NozzleOffsetCal), macros);
+    spdlog::debug("[{}] nozzle offset macro picker lists {} macros", get_name(), macros.size());
 }
 
 void PrintingSettingsOverlay::on_activate() {
