@@ -126,6 +126,7 @@ TEST_CASE("QIDI Box start_drying refuses outside the box's range", "[dryer_reque
                        {55.9f, 150, "ENABLE_BOX_DRY BOX=1 TEMP=55 END_TIME=2"},
                        {34.9f, 60, ""},
                        {90.1f, 60, ""},
+                       {kNaN, 60, ""},
                        {kInf, 60, ""},
                        {-kInf, 60, ""},
                        {55.0f, 0, ""},

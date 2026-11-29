@@ -8,7 +8,6 @@
 #include "ams_error.h"
 #include "app_globals.h"
 #include "color_utils.h"
-#include "core/temperature_units.h"
 #include "core/text_io.h"
 #include "core/update_queue.h"
 #include "display_numbering.h"
@@ -1828,31 +1827,18 @@ AmsError AmsBackendQidi::start_drying(float temp_c, int duration_min, int fan_pc
     spdlog::info("{} start_drying(temp={}C, dur={}min, box={})", backend_log_tag(), temp_c,
                  duration_min, box);
 
-    float min_temp, max_temp;
-    int max_duration;
+    DryerLimits limits;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (unit < 0 || unit >= static_cast<int>(dryer_info_.size())) {
             return AmsErrorHelper::not_supported("Dryer");
         }
-        const size_t u = static_cast<size_t>(unit);
-        min_temp = dryer_info_[u].min_temp_c;
-        max_temp = dryer_info_[u].max_temp_c;
-        max_duration = dryer_info_[u].max_duration_min;
+        limits = DryerLimits::of(dryer_info_[static_cast<size_t>(unit)]);
     }
-    if (temp_c < min_temp || temp_c > max_temp) {
-        return AmsError(AmsResult::COMMAND_FAILED,
-                        "Temperature out of range: " + std::to_string(temp_c),
-                        lv_tr("Invalid temperature"),
-                        fmt::format(lv_tr("Set temperature between {} and {}"),
-                                    units::format_display_temp(static_cast<int>(min_temp)),
-                                    units::format_display_temp(static_cast<int>(max_temp))));
-    }
-    if (duration_min <= 0 || duration_min > max_duration) {
-        return AmsError(AmsResult::COMMAND_FAILED,
-                        "Duration out of range: " + std::to_string(duration_min),
-                        lv_tr("Invalid duration"),
-                        fmt::format(lv_tr("Set duration between 1 and {} minutes"), max_duration));
+    const auto verdict =
+        classify_dryer_request(limits, temp_c, duration_min, DryerRequestPolicy::Refuse);
+    if (!verdict.accepted()) {
+        return dryer_refusal_error(verdict, limits);
     }
 
     const int temp_i = static_cast<int>(temp_c);
