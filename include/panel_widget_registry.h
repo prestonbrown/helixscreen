@@ -9,6 +9,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace helix {
@@ -146,6 +147,16 @@ const WidgetCategoryDef* find_widget_category(WidgetCategory id);
 
 const std::vector<PanelWidgetDef>& get_all_widget_defs();
 const PanelWidgetDef* find_widget_def(std::string_view id);
+
+/// Number of grid tracks that make up one authored cell. Authored spans (in the
+/// registry, in default_layout.json and in a saved layout) count cells; the grid
+/// lays out tracks.
+constexpr int kTracksPerCell = 2;
+
+/// Track step each axis of `widget_id` may land on: 1 where its registry entry
+/// allows half a cell, kTracksPerCell otherwise. An id with no registry entry
+/// gets the conservative whole-cell answer. Returns {col_step, row_step}.
+std::pair<int, int> widget_snap_steps(std::string_view widget_id);
 
 /// True when `widget_id` (a `base:N` instance id included) names a registered
 /// screen-scoped widget. Unknown ids, plugins among them, are not.

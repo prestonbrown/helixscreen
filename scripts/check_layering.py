@@ -118,6 +118,19 @@ CLEARED_PAIRS: tuple[tuple[str, str], ...] = (
     ("system", "screensaver_canvas.h"),
     ("rendering", "theme_manager.h"),
     ("rendering", "ui_fonts.h"),
+    ("system", "grid_layout.h"),
+    ("system", "layout_port.h"),
+    ("system", "theme_loader.h"),
+    ("system", "theme_manager.h"),
+    ("plugin", "theme_manager.h"),
+    ("plugin", "theme_manager_internal.h"),
+    ("plugin", "ui_plugin_items_menu.h"),
+    ("plugin", "ui_widget_ref.h"),
+    ("plugin", "plugin_dialog.h"),
+    ("plugin", "plugin_overlay_host.h"),
+    ("plugin", "plugin_presenter.h"),
+    ("plugin", "grid_layout.h"),
+    ("plugin", "plugin_host.h"),
 )
 
 # A header with no same-stem .cpp takes its owner from the first row whose prefix

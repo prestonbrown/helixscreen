@@ -6,6 +6,7 @@
 #include "ui_breakpoint.h"
 
 #include "lvgl/lvgl.h"
+#include "panel_widget_registry.h"
 
 #include <cstdint>
 #include <functional>
@@ -130,13 +131,12 @@ class GridLayout {
     /// clamps the top tier onto the one below and the grid stops growing.
     static constexpr int kNumBreakpoints = 7;
 
-    /// Number of grid tracks that make up one authored cell.
+    /// Number of grid tracks that make up one authored cell (kTracksPerCell).
     ///
-    /// Authored spans — in the registry, in default_layout.json and in a saved
-    /// layout — are expressed in cells. The grid lays out tracks. Every site
-    /// that converts between the two reads this, so a widget that is not
-    /// allowed to occupy half a cell can never be placed straddling one.
-    static constexpr int TRACKS_PER_CELL = 2;
+    /// Every site that converts between cells and tracks reads this, so a
+    /// widget that is not allowed to occupy half a cell can never be placed
+    /// straddling one.
+    static constexpr int TRACKS_PER_CELL = kTracksPerCell;
 
     /// Target track edge in px, per breakpoint tier, indexed by UiBreakpoint.
     ///

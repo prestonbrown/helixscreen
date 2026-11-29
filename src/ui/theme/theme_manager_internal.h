@@ -7,6 +7,7 @@
 // theme_manager.h. Nothing here is public API: callers outside those files go
 // through include/theme_manager.h.
 
+#include "active_theme.h"
 #include "core/subject.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "lvgl/lvgl.h"
@@ -51,13 +52,13 @@ bool has_dynamic_suffix(const std::string& name);
 /// fixed-size box and the scaled glyph inside it cannot disagree.
 std::string scale_px_token(const std::string& name, const std::string& value, double scale);
 
-/// Core theme state: which display, which mode, which theme, and what the
-/// repeat guard in theme_manager_init() last built. Main-thread only.
+/// Core theme state: which display, which mode, and what the repeat guard in
+/// theme_manager_init() last built; the applied theme is helix::active_theme().
+/// Main-thread only.
 struct ThemeRuntime {
     lv_theme_t* current_theme = nullptr;
     bool dark = true;
     lv_display_t* display = nullptr;
-    helix::ThemeData active_theme;
 
     // Repeat-guard state for theme_manager_init(): the display pointer, its
     // resolution and the mode of the last FULL rebuild, plus a count of

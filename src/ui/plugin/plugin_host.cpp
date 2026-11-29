@@ -39,8 +39,6 @@ namespace helix::plugin {
 
 namespace {
 
-PluginHost* g_live_host = nullptr;
-
 // Named for its one job: generic names like join() at file scope register as
 // shipped free functions and turn every test helper of the same name into a
 // mirror-gate finding.
@@ -89,8 +87,9 @@ void register_plugin_event_callback() {
         {"plugin_event",
          [](lv_event_t* e) {
              auto* user_data = static_cast<const char*>(lv_event_get_user_data(e));
-             if (g_live_host && user_data)
-                 g_live_host->dispatch_event(user_data);
+             PluginHost* host = PluginHost::live();
+             if (host && user_data)
+                 host->dispatch_event(user_data);
          }},
     });
     register_plugin_settings_callbacks();
@@ -144,7 +143,7 @@ const char* plugin_status_name(PluginStatus s) {
 }
 
 PluginHost::PluginHost(Deps deps) : deps_(std::move(deps)) {
-    g_live_host = this;
+    set_live(this);
     layout_hook_ = theme_manager_add_layout_refresh_hook(
         [this](lv_display_t* display) { refresh_layout_constants(display); });
 }
@@ -155,15 +154,16 @@ void PluginHost::refresh_layout_constants(lv_display_t* display) {
 }
 
 PluginHost* PluginHost::live() {
-    return g_live_host;
+    // PluginHost is the only class that registers itself as the live host.
+    return static_cast<PluginHost*>(PluginHostApi::live());
 }
 
 PluginHost::~PluginHost() {
     theme_manager_remove_layout_refresh_hook(layout_hook_);
     unload_all();
     guard_.invalidate();
-    if (g_live_host == this)
-        g_live_host = nullptr;
+    if (PluginHostApi::live() == this)
+        set_live(nullptr);
 }
 
 void PluginHost::load_from(const std::string& dir) {

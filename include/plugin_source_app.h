@@ -5,7 +5,7 @@
 
 #include "core/timer_guard.h"
 #include "i_moonraker_api.h"
-#include "plugin_host.h"
+#include "plugin_host_api.h"
 #include "plugin_source.h"
 
 #include <functional>
@@ -39,7 +39,7 @@ std::string plugin_cache_dir_for(const std::string& printer_id);
 /// `debounce_ms` after the last one. Main thread only.
 class PluginSyncDriver {
   public:
-    PluginSyncDriver(PluginHost& host, SourceDeps deps, std::string cache_dir,
+    PluginSyncDriver(PluginHostApi& host, SourceDeps deps, std::string cache_dir,
                      uint32_t debounce_ms = 1500);
     /// Cancels the debounce timer; a sync still in flight is dropped by the source's
     /// lifetime guard, so no reply ever reaches a dead driver.
@@ -59,7 +59,7 @@ class PluginSyncDriver {
   private:
     static void on_debounce(lv_timer_t* timer);
 
-    PluginHost& host_;
+    PluginHostApi& host_;
     std::unique_ptr<PluginSource> source_;
     lv_timer_t* timer_ =
         nullptr; ///< re-armed one-shot; spent and paused unless a debounced sync is pending
