@@ -128,3 +128,33 @@ TEST_CASE_METHOD(LVGLUITestFixture, "clock mode follows pixels on both axes, not
           theme_manager_get_font("font_heading"));
     CHECK_FALSE(lv_obj_is_hidden(uptime_label));
 }
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "a short clock two columns wide stacks the uptime under the date when "
+                 "it cannot sit beside it",
+                 "[widget_size][clock]") {
+    PanelWidgetHarness<ClockWidget> h(test_screen());
+
+    lv_obj_t* date_label = h.child("clock_date");
+    REQUIRE(date_label != nullptr);
+    lv_obj_t* uptime_label = h.child("clock_uptime");
+    REQUIRE(uptime_label != nullptr);
+
+    // A short box at the two-column width: too narrow for the date and uptime on one
+    // line, tall enough for the three lines stacked.
+    h.resize(2, 1, w_normal(), h_tall() - 1);
+    CHECK_FALSE(lv_obj_is_hidden(date_label));
+    REQUIRE_FALSE(lv_obj_is_hidden(uptime_label));
+    lv_area_t date_area;
+    lv_area_t uptime_area;
+    lv_area_t box_area;
+    lv_obj_get_coords(date_label, &date_area);
+    lv_obj_get_coords(uptime_label, &uptime_area);
+    lv_obj_get_coords(h.root(), &box_area);
+    CHECK(uptime_area.y1 > date_area.y1);
+    CHECK(uptime_area.y2 <= box_area.y2);
+
+    // One column narrower, the same height keeps the uptime off.
+    h.resize(1, 1, w_normal() - 1, h_tall() - 1);
+    CHECK(lv_obj_is_hidden(uptime_label));
+}
