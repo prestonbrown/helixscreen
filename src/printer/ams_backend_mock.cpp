@@ -8,9 +8,6 @@
 #if HELIX_HAS_SNAPMAKER
 #include "ams_backend_snapmaker.h"
 #endif
-#if HELIX_HAS_IFS
-#include "ams_backend_ad5x_ifs.h"
-#endif
 #include "ams_backend_afc.h"
 #include "ams_backend_happy_hare.h"
 #include "ams_backend_toolchanger.h"
@@ -922,11 +919,6 @@ BackendTraits AmsBackendMock::traits_locked() const {
     case AmsType::TOOL_CHANGER:
         t = AmsBackendToolChanger::kTraits;
         break;
-#if HELIX_HAS_IFS
-    case AmsType::AD5X_IFS:
-        t = AmsBackendAd5xIfs::kTraits;
-        break;
-#endif
 #if HELIX_HAS_SNAPMAKER
     case AmsType::SNAPMAKER:
         t = AmsBackendSnapmaker::kTraits;
@@ -2417,7 +2409,7 @@ void AmsBackendMock::set_afc_mode(bool enabled) {
 
         auto afc_caps = helix::printer::afc_default_capabilities();
         system_info_.endless_spool_enabled = afc_caps.supports_endless_spool;
-        // Restore the capability flags: an earlier IFS/Snapmaker scenario on the
+        // Restore the capability flags: an earlier Snapmaker scenario on the
         // same instance clears them, and an AFC scenario has AFC's per-slot edits.
         endless_spool_supported_ = afc_caps.supports_endless_spool;
         endless_spool_editable_ = afc_caps.supports_endless_spool;
@@ -2789,7 +2781,7 @@ void AmsBackendMock::set_mixed_topology_mode(bool enabled) {
 
         auto afc_caps = helix::printer::afc_default_capabilities();
         system_info_.endless_spool_enabled = afc_caps.supports_endless_spool;
-        // Restore the capability flags: an earlier IFS/Snapmaker scenario on the
+        // Restore the capability flags: an earlier Snapmaker scenario on the
         // same instance clears them, and an AFC scenario has AFC's per-slot edits.
         endless_spool_supported_ = afc_caps.supports_endless_spool;
         endless_spool_editable_ = afc_caps.supports_endless_spool;
@@ -2976,7 +2968,7 @@ void AmsBackendMock::set_vivid_mixed_mode(bool enabled) {
 
         auto afc_caps = helix::printer::afc_default_capabilities();
         system_info_.endless_spool_enabled = afc_caps.supports_endless_spool;
-        // Restore the capability flags: an earlier IFS/Snapmaker scenario on the
+        // Restore the capability flags: an earlier Snapmaker scenario on the
         // same instance clears them, and an AFC scenario has AFC's per-slot edits.
         endless_spool_supported_ = afc_caps.supports_endless_spool;
         endless_spool_editable_ = afc_caps.supports_endless_spool;
@@ -3145,71 +3137,6 @@ bool AmsBackendMock::is_vivid_mixed_mode() const {
     return vivid_mixed_mode_;
 }
 
-void AmsBackendMock::set_ifs_mode(bool enabled) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    ifs_mode_ = enabled;
-    if (enabled) {
-        // IFS: 4 slots, LINEAR topology, AD5X_IFS type
-        topology_ = PathTopology::LINEAR;
-        system_info_.type = AmsType::AD5X_IFS;
-        system_info_.type_name = "AD5X IFS";
-        system_info_.total_slots = 4;
-        system_info_.supports_bypass = true;
-        system_info_.endless_spool_enabled = false;
-        // Must clear the CAPABILITY flag too, not just this bit: the flag is what
-        // get_endless_spool_capabilities() reads, and leaving it at its default
-        // true gives the mock AD5X an editable backup dropdown and endless-spool
-        // arrows that the real AD5X IFS backend does not have.
-        endless_spool_supported_ = false;
-        endless_spool_editable_ = false;
-        system_info_.supports_purge = false;
-
-        slots_.clear();
-        slots_.initialize("IFS", {"1", "2", "3", "4"});
-
-        auto populate_slot = [this](int gi, const char* material, uint32_t color,
-                                    const char* color_name, SlotStatus status) {
-            auto* entry = slots_.get_mut(gi);
-            if (!entry)
-                return;
-            entry->info.slot_index = gi;
-            entry->info.global_index = gi;
-            entry->info.material = material;
-            entry->info.color_rgb = color;
-            entry->info.color_name = color_name;
-            entry->info.status = status;
-            auto mat_info = filament::find_material(material);
-            if (mat_info) {
-                entry->info.nozzle_temp_min = mat_info->nozzle_min;
-                entry->info.nozzle_temp_max = mat_info->nozzle_max;
-                entry->info.bed_temp = mat_info->bed_temp;
-            }
-        };
-        populate_slot(0, "PLA", 0x000000, "Black", SlotStatus::LOADED);
-        populate_slot(1, "PETG", 0xFFFFFF, "White", SlotStatus::AVAILABLE);
-        populate_slot(2, "PLA", 0x8000FF, "Purple", SlotStatus::AVAILABLE);
-        populate_slot(3, "ABS", 0x804000, "Brown", SlotStatus::AVAILABLE);
-
-        // IFS tool mapping: T0→port1, T1→port2, T2→port3, T3→port4, T4..T15
-        // unmapped — the 16-wide shape the real AmsBackendAd5xIfs publishes.
-        //
-        // set_tool_map() writes BOTH directions from this one vector. Stamping
-        // mapped_tool inside populate_slot() (and the forward map onto
-        // system_info_, which get_system_info() does not read) leaves the mock
-        // shipping a reverse map with no forward map at all — the exact
-        // asymmetry a test using this mode exists to catch.
-        std::vector<int> ifs_tool_map(16, -1);
-        for (int i = 0; i < 4; ++i) {
-            ifs_tool_map[static_cast<size_t>(i)] = i;
-        }
-        slots_.set_tool_map(ifs_tool_map);
-
-        system_info_.current_tool = 0;
-        system_info_.current_slot = 0;
-        system_info_.filament_loaded = true;
-    }
-}
-
 void AmsBackendMock::set_snapmaker_mode(bool enabled) {
     std::lock_guard<std::mutex> lock(mutex_);
 #if !HELIX_HAS_SNAPMAKER
@@ -3235,7 +3162,6 @@ void AmsBackendMock::set_snapmaker_mode(bool enabled) {
     multi_unit_mode_ = false;
     mixed_topology_mode_ = false;
     vivid_mixed_mode_ = false;
-    ifs_mode_ = false;
     htlf_toolchanger_mode_ = false;
     torture_mode_ = false;
 
@@ -3392,7 +3318,7 @@ void AmsBackendMock::set_htlf_toolchanger_mode(bool enabled) {
 
         auto afc_caps = helix::printer::afc_default_capabilities();
         system_info_.endless_spool_enabled = afc_caps.supports_endless_spool;
-        // Restore the capability flags: an earlier IFS/Snapmaker scenario on the
+        // Restore the capability flags: an earlier Snapmaker scenario on the
         // same instance clears them, and an AFC scenario has AFC's per-slot edits.
         endless_spool_supported_ = afc_caps.supports_endless_spool;
         endless_spool_editable_ = afc_caps.supports_endless_spool;
@@ -3724,7 +3650,6 @@ void AmsBackendMock::apply_afc_profile_locked(const AfcMockLane* lanes, int lane
     multi_unit_mode_ = false;
     mixed_topology_mode_ = false;
     vivid_mixed_mode_ = false;
-    ifs_mode_ = false;
     htlf_toolchanger_mode_ = false;
     snapmaker_mode_ = false;
 

@@ -5,7 +5,7 @@
  * @file test_ams_tool_map_symmetry_backends.cpp
  * @brief Every backend must state its tool map the same both ways.
  *
- * QIDI Box, CFS, ToolChanger and Mock each publish the mapping twice:
+ * QIDI Box, CFS, ToolChanger, AD5X IFS and Mock each publish the mapping twice:
  *
  *   - SlotInfo::mapped_tool           (slot -> tool) — the AMS panel's lane badge
  *   - AmsSystemInfo::tool_to_slot_map (tool -> slot) — helix::ui::resolve_op_button_slot,
@@ -35,6 +35,9 @@
 #include "../test_helpers/backend_user_edit.h"
 #include "../test_helpers/qidi_box_test_access.h"
 #include "ams_backend_ace.h"
+#if HELIX_HAS_IFS
+#include "ams_backend_ad5x_ifs.h"
+#endif
 #include "ams_backend_cfs.h"
 #include "ams_backend_mock.h"
 #include "ams_backend_qidi.h"
@@ -598,19 +601,27 @@ TEST_CASE("ToolChanger identity mapping still reads tool_number as the lane",
     CHECK_FALSE(backend.slot_is_actively_loaded(0));
 }
 
-// Mock — the test double must not model an impossible state
+#if HELIX_HAS_IFS
+// AD5X IFS — the standalone module's own macros map T0..T3 to its four ports
 
-TEST_CASE("Mock IFS mode publishes both directions", "[ams][mock]") {
-    // set_ifs_mode wrote mapped_tool onto the registry entries and the forward
-    // map onto system_info_ — which get_system_info() does not read. The mode
-    // therefore shipped a reverse map with no forward map at all.
-    helix::AmsBackendMock backend(4);
-    backend.set_operation_delay(0);
-    backend.set_ifs_mode(true);
+TEST_CASE("AD5X IFS module identity map publishes both directions", "[ams][ad5x_ifs][tool_map]") {
+    helix::test::StartedBackend<helix::AmsBackendAd5xIfs> backend;
+    backend.fire_status(json{{"ifs",
+                              {{"connected", true},
+                               {"error", nullptr},
+                               {"channel_count", 4},
+                               {"state", 5},
+                               {"activity", "ready"},
+                               {"activity_channel", 0},
+                               {"active_channel", 0},
+                               {"loaded_channels", json::array()},
+                               {"moving_channels", json::array()},
+                               {"pending_insert_channels", json::array()},
+                               {"params", json::object()}}}});
 
     auto info = backend.get_system_info();
     REQUIRE(info.total_slots == 4);
-    // 16-wide with -1 padding, matching what the real AmsBackendAd5xIfs publishes.
+    // Tool-indexed and 16 wide, -1 past the four ports.
     REQUIRE(info.tool_to_slot_map.size() == 16);
     for (int i = 0; i < 4; ++i) {
         CHECK(mapped_tool_of(info, i) == i);
@@ -619,9 +630,11 @@ TEST_CASE("Mock IFS mode publishes both directions", "[ams][mock]") {
     for (int t = 4; t < 16; ++t) {
         CHECK(slot_of_tool(info, t) == -1);
     }
-    CHECK(backend.get_tool_mapping() == info.tool_to_slot_map);
     require_symmetric(info);
 }
+#endif // HELIX_HAS_IFS
+
+// Mock — the test double must not model an impossible state
 
 TEST_CASE("Mock Snapmaker mode publishes both directions", "[ams][mock]") {
     helix::AmsBackendMock backend(4);
