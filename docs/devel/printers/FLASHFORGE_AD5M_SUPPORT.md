@@ -73,7 +73,7 @@ role the user declined in the Fans wizard, which is stored as an empty value, st
 
 The boot migration reads the preset the printer was installed with when that preset belongs
 to the saved type's variant family, and the base preset otherwise, so a Z-Mod 5M Pro migrates
-against `ad5m_pro_zmod` and gains no stock-only object names in `hardware/expected`. The same
+against `ad5m_pro_zmod` and gains no stock-only fan roles. The same
 rule covers every printer whose firmware variant has its own preset (`_zmod`, `_opencreator`,
 `_forgex`) ([#2064](https://github.com/prestonbrown/helixscreen/issues/2064)).
 

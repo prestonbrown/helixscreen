@@ -110,6 +110,11 @@ Recent steps of the ladder (the doc comment on each `migrate_vN_to_vM` in
   of merging the preset over the user's choices again. With no `preset` name saved the mark is
   `@type:<type>`: the preset that type resolves to, or one of its firmware variants, until a
   merge records the real name. Nothing is merged.
+- **v36 -> v37** folds each printer's `hardware/optional`, `hardware/expected`,
+  `hardware/last_snapshot`, `hardware/seen_fans` and `hardware/seen_heaters` into one
+  `hardware/inventory` map: optional names read `ignored`, an expected filament system
+  `acknowledged`, any other expected name `seen`, and names only the snapshot or the seen
+  lists held `acknowledged`.
 
 Steps from v21 on have a dedicated test each, `tests/unit/test_config_migration_v<N>.cpp`
 (v23 is covered in `tests/unit/test_config.cpp`).

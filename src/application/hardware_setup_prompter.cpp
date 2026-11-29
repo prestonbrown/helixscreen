@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * @file hardware_setup_prompter.cpp
- * @brief The prompts a discovery pass can raise about hardware: reconfig wizard,
- *        deferred-setup offer, printer-type mismatch warning.
+ * @brief The prompts a discovery pass can raise about hardware: the deferred-setup
+ *        offer and the printer-type mismatch warning.
  */
 
 #include "hardware_setup_prompter.h"
@@ -159,11 +159,8 @@ HardwarePrompt choose_prompt(const HardwarePromptGates& g,
     if (!g.hw_changed || g.print_active || g.wizard_blocked) {
         return HardwarePrompt::None;
     }
-    // The three reasons are mutually exclusive, in this precedence, so one pass never
+    // The two reasons are mutually exclusive, in this precedence, so one pass never
     // stacks two dialogs.
-    if (g.reconfig_steps_pending) {
-        return g.reconfig_shown ? HardwarePrompt::None : HardwarePrompt::Reconfig;
-    }
     if (g.hardware_setup_deferred) {
         if (g.deferred_prompt_shown) {
             return HardwarePrompt::None;
@@ -212,7 +209,6 @@ void HardwareSetupPrompter::launch_after_modal_exit(void (HardwareSetupPrompter:
 }
 
 void HardwareSetupPrompter::reset_for_new_connection() {
-    guards.reconfig_shown = false;
     guards.deferred_prompt_shown = false;
     guards.type_mismatch_shown = false;
     pending_steps_.clear();
@@ -231,21 +227,7 @@ HardwarePrompt HardwareSetupPrompter::run_discovery_prompts(const PrinterDiscove
     gates.print_active = print_active;
     gates.wizard_blocked = Config::get_instance()->is_wizard_required() || is_wizard_active();
 
-    // Route unresolved GUIDED hardware roles (a saved fan/heater role whose hardware
-    // went away, with no confident live substitute) into the targeted reconfig
-    // wizard, only the affected step(s). Skipped while the first-run wizard is
-    // required/active. Unresolved steps are purely a function of (saved config,
-    // current hardware, the hardware this printer has reported before), so an
-    // unchanged shape would only harass the user again.
-    std::vector<wizard::StepId> reconfig_steps;
-    if (!gates.wizard_blocked) {
-        reconfig_steps = helix::guided_reconfig_steps(
-            Config::get_instance(), hw,
-            HardwareValidator::load_seen_hardware(Config::get_instance()));
-    }
-    gates.reconfig_steps_pending = !reconfig_steps.empty();
     gates.hardware_setup_deferred = hardware_setup_deferred;
-    gates.reconfig_shown = guards.reconfig_shown;
     gates.deferred_prompt_shown = guards.deferred_prompt_shown;
     gates.type_mismatch_shown = guards.type_mismatch_shown;
 
@@ -257,10 +239,6 @@ HardwarePrompt HardwareSetupPrompter::run_discovery_prompts(const PrinterDiscove
 
     switch (prompt) {
     case HardwarePrompt::None:
-        break;
-    case HardwarePrompt::Reconfig:
-        guards.reconfig_shown = true;
-        launch_reconfig_wizard(std::move(reconfig_steps));
         break;
     case HardwarePrompt::DeferredOffer:
         guards.deferred_prompt_shown = true;
@@ -282,37 +260,6 @@ HardwarePrompt HardwareSetupPrompter::run_discovery_prompts(const PrinterDiscove
         break;
     }
     return prompt;
-}
-
-void HardwareSetupPrompter::launch_reconfig_wizard(std::vector<wizard::StepId> steps) {
-    IMoonrakerAPI* api = api_();
-    if (!api) {
-        return;
-    }
-    ui_wizard_register_event_callbacks();
-    ui_wizard_init_subjects();
-    // Ending the session — Cancel here, Finish in the on_complete callback
-    // below — settles every guided role the session's steps could not
-    // resolve: a step only offers controls for the roles it shows (the fan
-    // step has no aux dropdown), so a preset-saved role with no live match
-    // can never be satisfied inside the session and would relaunch the
-    // wizard on every boot. settle_targeted_reconfig() writes "" (declined)
-    // for each such role, read against the CURRENT discovered hardware.
-    set_wizard_cancel_callback([api]() {
-        // reapply_hardware_roles() is intentionally NOT called here:
-        // ui_wizard_complete_targeted() fires the on_complete callback
-        // (registered in ui_wizard_create_targeted below), which already
-        // reapplies the roles. Calling it here too would be a redundant
-        // double reapply.
-        helix::settle_targeted_reconfig(Config::get_instance(), api->hardware());
-        ui_wizard_complete_targeted();
-        set_wizard_cancel_callback(nullptr);
-    });
-    ui_wizard_create_targeted(screen_(), std::move(steps), [this, api]() {
-        set_wizard_cancel_callback(nullptr);
-        helix::settle_targeted_reconfig(Config::get_instance(), api->hardware());
-        reapply_hardware_roles();
-    });
 }
 
 void HardwareSetupPrompter::reapply_hardware_roles() {
@@ -357,8 +304,8 @@ void HardwareSetupPrompter::launch_deferred_hardware_setup() {
 
     ui_wizard_register_event_callbacks();
     ui_wizard_init_subjects();
-    // Back on the first targeted step has nothing to retreat to, so give it the
-    // same dismiss semantics as the reconfig wizard.
+    // Back on the first targeted step has nothing to retreat to, so it
+    // dismisses the session.
     set_wizard_cancel_callback([]() {
         ui_wizard_complete_targeted();
         set_wizard_cancel_callback(nullptr);
@@ -366,9 +313,9 @@ void HardwareSetupPrompter::launch_deferred_hardware_setup() {
     HardwareSetupPrompter* app = this;
     ui_wizard_create_targeted(screen_(), std::move(steps), [app]() {
         set_wizard_cancel_callback(nullptr);
-        // ui_wizard_complete_targeted() deliberately skips the expected-hardware
-        // population, so record the user's fresh picks here.
-        ui_wizard_record_expected_hardware(Config::get_instance());
+        // ui_wizard_complete_targeted() records no hardware of its own, so
+        // record the user's fresh picks here.
+        ui_wizard_record_hardware(Config::get_instance());
         app->reapply_hardware_roles();
     });
 }
@@ -388,11 +335,10 @@ void HardwareSetupPrompter::prompt_deferred_hardware_setup(
         pending_steps_.clear();
         // Declining is final for this printer. The offer is for optional
         // role assignments the app already has working defaults for, the
-        // snapshot was written regardless so nothing is flagged either way,
-        // and re-asking on every boot is the exact nag the surrounding
-        // reconfig-wizard code records declines to avoid. `--wizard` still
-        // re-runs setup, and a saved role that later breaks still routes to
-        // the targeted reconfig wizard on its own.
+        // inventory was written regardless so nothing is flagged either way,
+        // and re-asking on every boot is a nag. `--wizard` still re-runs setup,
+        // and a saved role whose hardware later goes away is reported in
+        // Hardware Health.
         settle_deferred_hardware_setup();
         spdlog::info("[HardwareSetup] Deferred hardware setup declined");
     };

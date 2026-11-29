@@ -1570,6 +1570,76 @@ static void migrate_v35_to_v36(json& config, const std::string& /*config_path*/)
     }
 }
 
+/// Migration v36->v37: each printer's hardware/optional, hardware/expected,
+/// hardware/last_snapshot, hardware/seen_fans and hardware/seen_heaters become one
+/// hardware/inventory map (#2184). Optional names read ignored. An expected filament
+/// system reads acknowledged, since it always warned when absent; any other expected
+/// name reads seen, which warns only while a role still names it. Names only the
+/// snapshot or the seen lists held read acknowledged: the user has lived with them,
+/// so none is new. An entry the map already holds is kept.
+static void migrate_v36_to_v37(json& config, const std::string& /*config_path*/) {
+    // The filament systems' entry names as they stood at this step.
+    static constexpr const char* kSystemNames[] = {"mmu",     "AFC",  "ace",        "toolchanger",
+                                                   "ifs",     "cfs",  "snapmaker",  "qidi_box",
+                                                   "openams", "indx", "lane_status"};
+    auto is_system = [](const std::string& name) {
+        return std::any_of(std::begin(kSystemNames), std::end(kSystemNames),
+                           [&name](const char* s) { return name == s; });
+    };
+    json* printers = helix::json_util::find_object(config, "printers");
+    if (printers == nullptr) {
+        return;
+    }
+    for (auto it = printers->begin(); it != printers->end(); ++it) {
+        json& printer = it.value();
+        json* hardware =
+            printer.is_object() ? helix::json_util::find_object(printer, "hardware") : nullptr;
+        if (hardware == nullptr) {
+            continue;
+        }
+        json inventory = json::object();
+        if (const json* existing = helix::json_util::find_object(*hardware, "inventory")) {
+            inventory = *existing;
+        }
+        size_t added = 0;
+        auto put = [&inventory, &added](const json& name, const char* state) {
+            if (name.is_string() && !name.get<std::string>().empty() &&
+                !inventory.contains(name.get<std::string>())) {
+                inventory[name.get<std::string>()] = state;
+                ++added;
+            }
+        };
+        auto put_all = [&put](const json* list, const char* state) {
+            if (list != nullptr) {
+                for (const auto& name : *list) {
+                    put(name, state);
+                }
+            }
+        };
+        put_all(helix::json_util::find_array(*hardware, "optional"), "ignored");
+        if (const json* expected = helix::json_util::find_array(*hardware, "expected")) {
+            for (const auto& name : *expected) {
+                const bool system = name.is_string() && is_system(name.get<std::string>());
+                put(name, system ? "acknowledged" : "seen");
+            }
+        }
+        if (const json* snapshot = helix::json_util::find_object(*hardware, "last_snapshot")) {
+            for (const char* list : {"heaters", "sensors", "fans", "leds", "filament_sensors"}) {
+                put_all(helix::json_util::find_array(*snapshot, list), "acknowledged");
+            }
+        }
+        put_all(helix::json_util::find_array(*hardware, "seen_fans"), "acknowledged");
+        put_all(helix::json_util::find_array(*hardware, "seen_heaters"), "acknowledged");
+        for (const char* key :
+             {"optional", "expected", "last_snapshot", "seen_fans", "seen_heaters"}) {
+            hardware->erase(key);
+        }
+        (*hardware)["inventory"] = std::move(inventory);
+        spdlog::info("[Config] Migration v37: printer '{}' hardware inventory ({} entries added)",
+                     it.key(), added);
+    }
+}
+
 using MigrationFn = void (*)(json& config, const std::string& config_path);
 
 /// The ladder, oldest first. A row runs when the document's stamp is below
@@ -1587,6 +1657,7 @@ constexpr struct {
     {28, migrate_v27_to_v28}, {29, migrate_v28_to_v29}, {30, migrate_v29_to_v30},
     {31, migrate_v30_to_v31}, {32, migrate_v31_to_v32}, {33, migrate_v32_to_v33},
     {34, migrate_v33_to_v34}, {35, migrate_v34_to_v35}, {36, migrate_v35_to_v36},
+    {37, migrate_v36_to_v37},
 };
 
 static_assert(kMigrations[std::size(kMigrations) - 1].to_version == kCurrentConfigVersion,

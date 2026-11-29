@@ -79,10 +79,10 @@ TEST_CASE_METHOD(RussianFixture, "Discovered fan names re-translate; a user's ow
 TEST_CASE_METHOD(RussianFixture, "Hardware-health texts re-translate from the stored result",
                  "[i18n][hardware]") {
     HardwareValidationResult result;
-    result.newly_discovered.push_back(
-        HardwareIssue::info("fan_generic a", HardwareType::FAN, "Fan available"));
-    result.newly_discovered.push_back(
-        HardwareIssue::info("fan_generic b", HardwareType::FAN, "Fan available"));
+    result.expected_missing.push_back(
+        HardwareIssue::warning("fan_generic a", HardwareType::FAN, "Not found"));
+    result.expected_missing.push_back(
+        HardwareIssue::warning("fan_generic b", HardwareType::FAN, "Not found"));
     state().hardware_validation_state().set_hardware_validation_result(result);
     REQUIRE(subject_text(state().hardware_validation_state().get_hardware_issues_label_subject()) ==
             "2 Hardware Issues");

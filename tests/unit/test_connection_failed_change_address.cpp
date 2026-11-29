@@ -96,6 +96,7 @@ class ReconnectCountingClient : public helix::IMoonrakerClient {
     }
     void parse_objects(const json&) override {}
     void clear_discovery_cache() override {}
+    void set_non_tool_extruders(std::vector<std::string>) override {}
     void set_on_hardware_discovered(std::function<void(const helix::PrinterDiscovery&)>) override {}
     void set_on_discovery_complete(helix::DiscoveryCompleteCallback) override {}
     void set_bed_mesh_callback(helix::SharedCallback<void(const json&)>) override {}

@@ -1628,16 +1628,16 @@ bench CC1 capture (`tests/fixtures/printers/elegoo_centauri_carbon.json`): hostn
 `load_cell_probe`), the chassis switch `filament_switch_sensor filament_sensor`,
 LEDs `led case` / `led hotend`, and the COSMOS macros that name the machine.
 
-`ad5x`: hostname `ad5x-mock`, a 220x220x220 CoreXY volume, the hardware in
-`assets/config/presets/ad5x.json` `hardware/expected`, the Flashforge `loadcell`
+`ad5x`: hostname `ad5x-mock`, a 220x220x220 CoreXY volume, the fans and heaters
+`assets/config/presets/ad5x.json` maps, the Flashforge `loadcell`
 probe, and `gcode_macro SET_EXTRUDER_SLOT`, which names the machine. Its default
 `HELIX_MOCK_AMS` is `ifs`: native Z-Mod's `zmod_ifs` / `zmod_color` for the stock
 four-port IFS, which the production `AmsBackendAd5xIfs` drives. The standalone IFS
 module's objects (`ifs`, `ifs_materials`) come only with `HELIX_MOCK_AMS=ifs-module`.
 
 `k2`: the Creality **K2 Plus**. Hostname `K2Plus-50C1`, the capture's 352.5x400x360
-CoreXY volume, and the hardware in `tests/fixtures/printers/creality_k2_plus.json` and
-`assets/config/presets/k2.json` `hardware/expected`: `motor_control`, `fan_feedback`,
+CoreXY volume, and the hardware in `tests/fixtures/printers/creality_k2_plus.json`:
+`motor_control`, `fan_feedback`,
 `load_ai`, `filament_rack`, the belt tensioners `belt_mdl mdlx` / `belt_mdl mdly` with
 the stock `BELT_TENSION` and `CALIBRATE_CUT_POS` macros, the chamber heater `heater_generic chamber_heater` with
 `temperature_sensor chamber_temp`, and fans `fan` / `heater_fan chamber_fan`. It reports the

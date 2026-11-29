@@ -20,6 +20,7 @@
 #include "ams_error.h"
 #include "core/error_reporting.h"
 #include "core/update_queue.h"
+#include "hardware_inventory.h"
 #include "hardware_validator.h"
 #include "notice.h"
 #include "print_completion.h"
@@ -151,8 +152,10 @@ TEST_CASE_METHOD(LVGLUITestFixture, "A notice's action becomes the toast's butto
 TEST_CASE_METHOD(LVGLTestFixture, "Hardware validation publishes its notice with a View action",
                  "[toast][hardware][validator]") {
     helix::test::ScopedNoticeCapture notices;
+    helix::inventory::MissingNoticeGate::instance().reset();
     HardwareValidator validator;
     HardwareValidationResult result;
+    result.printer_key = "/printers/notice-router/";
 
     SECTION("missing critical hardware is an error") {
         result.critical_missing.push_back(
@@ -165,10 +168,11 @@ TEST_CASE_METHOD(LVGLTestFixture, "Hardware validation publishes its notice with
     SECTION("new hardware is information") {
         result.newly_discovered.push_back(
             HardwareIssue::info("neopixel chamber", HardwareType::LED, "New LED found"));
+        result.fresh_new_count = 1;
         validator.notify_user(result);
         REQUIRE(notices.all().size() == 1);
         CHECK(notices.all()[0].severity == NoticeSeverity::INFO);
-        CHECK(notices.all()[0].message == "LED strip available for lighting control");
+        CHECK(notices.all()[0].message == "1 new item found");
     }
 
     // A section that failed above leaves nothing captured: say so, not crash.

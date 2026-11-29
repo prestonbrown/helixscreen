@@ -12,7 +12,6 @@
 #else
 #define CONFIG_RECORD_ERROR(...) ((void)0)
 #endif
-#include "ams_types.h"
 #include "app_constants.h"
 #include "config_backup.h"
 #include "config_migrations.h"
@@ -205,10 +204,7 @@ json get_default_printer_config(const std::string& moonraker_host) {
         {"leds",
          {{"strip", ""}, {"selected", json::array()}}}, // Empty default - wizard will auto-detect
         {"extra_sensors", json::object()},
-        {"hardware",
-         {{"optional", json::array()},
-          {"expected", json::array()},
-          {"last_snapshot", json::object()}}},
+        {"hardware", {{"inventory", json::object()}}},
         {"default_macros", get_default_macros()}};
 }
 
@@ -1083,9 +1079,7 @@ void Config::init(const std::string& config_path) {
             }
 
             ensure("extra_sensors", json::object());
-            ensure("hardware", {{"optional", json::array()},
-                                {"expected", json::array()},
-                                {"last_snapshot", json::object()}});
+            ensure("hardware", {{"inventory", json::object()}});
             ensure("default_macros", get_default_macros());
         }
     }
@@ -1696,9 +1690,9 @@ bool Config::apply_preset_file(const std::string& preset_name) {
     // not completed and this preset was never merged into it. A provisioned printer
     // still gets narrow migrations:
     // filament_sensors, default_macros, role keys the stored config never held
-    // (fans/*, heaters/*, temp_sensors/*, seeded only when absent), and a
-    // hardware/expected union. Without this, fixing a preset only helps fresh
-    // installs: existing users stay broken even after an update.
+    // (fans/*, heaters/*, temp_sensors/*, seeded only when absent). Without this,
+    // fixing a preset only helps fresh installs: existing users stay broken even
+    // after an update.
     const bool wizard_done = get<bool>(df() + "wizard_completed", false);
     const bool provisioned = wizard_done || preset_already_applied(preset_name);
     if (provisioned) {
@@ -1860,42 +1854,6 @@ bool Config::apply_preset_file(const std::string& preset_name) {
                         printer_node[group][key] = val;
                         changed = true;
                         spdlog::info("[Config] Seeded '{}' from preset '{}'", rel, preset_name);
-                    }
-                }
-            }
-        }
-
-        // Migration 4: hardware/expected union. A filament system's entry
-        // (ams_type_for_expected_hardware) is the only kind that can raise an
-        // expected_missing warning ("AMS/MMU system not detected"), so unioning one
-        // could invent that warning; every other name only ever suppresses a false
-        // "new hardware" report.
-        const json* preset_expected =
-            helix::json_util::find_path(preset_printer, "hardware", "expected");
-        if (preset_expected && preset_expected->is_array()) {
-            const char* why = nullptr;
-            json* expected = node_for_write(data, df() + "hardware/expected", &why);
-            if (expected == nullptr) {
-                spdlog::warn("[Config] hardware/expected not merged from preset '{}': {}",
-                             preset_name, why);
-            } else {
-                if (!expected->is_array()) {
-                    *expected = json::array();
-                }
-                json& stored = *expected;
-                for (const auto& entry : *preset_expected) {
-                    if (!entry.is_string()) {
-                        continue;
-                    }
-                    const std::string name = entry.get<std::string>();
-                    if (name.empty() || ams_type_for_expected_hardware(name) != AmsType::NONE) {
-                        continue;
-                    }
-                    if (std::find(stored.begin(), stored.end(), entry) == stored.end()) {
-                        stored.push_back(entry);
-                        changed = true;
-                        spdlog::info("[Config] Added '{}' to hardware/expected from preset '{}'",
-                                     name, preset_name);
                     }
                 }
             }
