@@ -140,7 +140,7 @@ The `helixscreen.env` does NOT set `HELIX_CONFIG_DIR`, and both
 out** (`config/helixscreen.env`) — there is no default `HELIX_LOG_LEVEL=info`;
 unset means the normal precedence applies (`settings.json` `/log_level`, else
 `warn`). The `log_collector` cascade includes both ZMOD filenames under both
-path spellings (`src/system/log_collector.cpp`).
+path spellings (`src/diagnostics/log_collector.cpp`).
 
 ## ZMOD Display Lifecycle (CRITICAL — affects helix stability)
 

@@ -58,7 +58,7 @@ inline const char* helix_version() {
  * Out of line, and deliberately not a macro: the hash changes on every commit,
  * so exposing it as a -D on the global compiler flags made every translation
  * unit miss ccache's direct mode on every push. It now reaches exactly one
- * object, src/system/helix_version.cpp. See scripts/gen-git-hash.sh.
+ * object, src/core/helix_version.cpp. See scripts/gen-git-hash.sh.
  */
 const char* helix_git_hash();
 

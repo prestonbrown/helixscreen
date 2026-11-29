@@ -42,11 +42,11 @@ USB mice, keyboards and touchscreens go through `input_device_scanner` and the d
 | `src/ui/printers/ui_overlay_printer_image.cpp` | Image import from the first mounted drive |
 | `include/single_flight_walk.h` | `SingleFlightWalk`: one stick walk at a time on `HttpExecutor::fast()`, newest request wins |
 | `src/print/print_file_data.cpp` | `PrintFileData::from_usb_file` (keeps the stick path in `local_path`) |
-| `include/usb_printer_detector.h` / `src/system/usb_printer_detector.cpp` | libusb scan for known label printer VID:PIDs |
-| `src/system/phomemo_printer.cpp` | Phomemo USB transport (`/dev/usb/lpN` write) |
-| `src/system/label_printer_utils.cpp` | Transport dispatch for spool labels, including the USB fallback |
+| `include/usb_printer_detector.h` / `src/label_printer/usb_printer_detector.cpp` | libusb scan for known label printer VID:PIDs |
+| `src/label_printer/phomemo_printer.cpp` | Phomemo USB transport (`/dev/usb/lpN` write) |
+| `src/label_printer/label_printer_utils.cpp` | Transport dispatch for spool labels, including the USB fallback |
 | `src/ui/settings/ui_settings_label_printer.cpp` | USB printer dropdown and polling in label printer settings |
-| `include/usb_scanner_monitor.h` / `src/system/usb_scanner_monitor.cpp` | evdev reader for HID barcode scanners |
+| `include/usb_scanner_monitor.h` / `src/camera/usb_scanner_monitor.cpp` | evdev reader for HID barcode scanners |
 
 ---
 
@@ -277,7 +277,7 @@ The successful mount logs at info with the filesystem and options, which is the 
 | macOS (dev only) | None (`create()` returns `nullptr`) | Not compiled | When Homebrew libusb is found by pkg-config | No `/dev/usb/lp*`, so nothing prints |
 | Any, `--test` | `UsbBackendMock` | n/a | Unchanged | Unchanged |
 
-The libusb gating lives in the `Makefile` platform blocks; `-DHELIX_HAS_LIBUSB=1` is what `src/system/usb_printer_detector.cpp` keys on.
+The libusb gating lives in the `Makefile` platform blocks; `-DHELIX_HAS_LIBUSB=1` is what `src/label_printer/usb_printer_detector.cpp` keys on.
 
 When `UsbManager::start()` fails, `SubjectInitializer` still keeps the manager and its callback, but no consumer receives the pointer, so the USB tab and the image-import section stay hidden.
 
@@ -287,7 +287,7 @@ When `UsbManager::start()` fails, `SubjectInitializer` still keeps the manager a
 
 The protocol side is in [LABEL_PRINTER_SYSTEM.md](LABEL_PRINTER_SYSTEM.md). The USB-specific parts:
 
-**Detection** is libusb bus enumeration filtered by a VID:PID table (`src/system/usb_printer_detector.cpp#"static const std::vector<KnownUsbPrinter> s_known_printers"`):
+**Detection** is libusb bus enumeration filtered by a VID:PID table (`src/label_printer/usb_printer_detector.cpp#"static const std::vector<KnownUsbPrinter> s_known_printers"`):
 
 ```cpp
 static const std::vector<KnownUsbPrinter> s_known_printers = {
@@ -302,9 +302,9 @@ The table lists only devices the `usblp` transport can drive. `0483:5740` is ST'
 
 **Settings** are `/label_printer/usb_vid`, `/label_printer/usb_pid`, `/label_printer/usb_serial`, with `printer_type` = `"usb"` (subject value 1). A USB printer counts as configured when VID and PID are both non-zero.
 
-**Transport.** Despite the libusb detection, printing does not use libusb. `PhomemoPrinter::print` spawns a detached thread that maps the VID:PID to a kernel `usblp` node by reading `/sys/class/usbmisc/lp{0..7}/device/../idVendor` and `idProduct`, then writes the raster with an `std::ofstream` (`src/system/phomemo_printer.cpp#find_usblp_device`). The sysfs ids go through `PhomemoPrinter::read_sysfs_usb_id`, which returns 0 for a missing, empty or malformed value rather than throwing on the detached thread. The result comes back through `helix::ui::queue_update()`. The thread spawn is wrapped in `try`/`catch` because `pthread_create` can fail with `EAGAIN` on small ARM boards.
+**Transport.** Despite the libusb detection, printing does not use libusb. `PhomemoPrinter::print` spawns a detached thread that maps the VID:PID to a kernel `usblp` node by reading `/sys/class/usbmisc/lp{0..7}/device/../idVendor` and `idProduct`, then writes the raster with an `std::ofstream` (`src/label_printer/phomemo_printer.cpp#find_usblp_device`). The sysfs ids go through `PhomemoPrinter::read_sysfs_usb_id`, which returns 0 for a missing, empty or malformed value rather than throwing on the detached thread. The result comes back through `helix::ui::queue_update()`. The thread spawn is wrapped in `try`/`catch` because `pthread_create` can fail with `EAGAIN` on small ARM boards.
 
-**Dispatch.** `print_spool_label()` rescans the bus off the UI thread before each USB print. If the configured VID:PID is missing but another known printer is present, it prints to that one instead (`src/system/label_printer_utils.cpp#print_spool_label`). `friendly_label_printer_error()` maps `/dev/usb` open failures to "USB printer access denied".
+**Dispatch.** `print_spool_label()` rescans the bus off the UI thread before each USB print. If the configured VID:PID is missing but another known printer is present, it prints to that one instead (`src/label_printer/label_printer_utils.cpp#print_spool_label`). `friendly_label_printer_error()` maps `/dev/usb` open failures to "USB printer access denied".
 
 ---
 
@@ -312,7 +312,7 @@ The table lists only devices the `usblp` transport can drive. `0483:5740` is ST'
 
 [architecture/13-peripherals.md](architecture/13-peripherals.md) covers the scanner model, keymaps and the QR overlay race. USB-specific points:
 
-- Device choice is in `UsbScannerMonitor::find_scanner_devices` (`src/system/usb_scanner_monitor.cpp#"Prefer a paired Bluetooth HID scanner"`). A paired Bluetooth scanner wins; otherwise `input::find_hid_keyboard_devices()` picks the first HID keyboard matching the saved `/scanner/usb_vendor_product` (display name in `/scanner/usb_device_name`), skipping anything in the `input/device_blacklist`.
+- Device choice is in `UsbScannerMonitor::find_scanner_devices` (`src/camera/usb_scanner_monitor.cpp#"Prefer a paired Bluetooth HID scanner"`). A paired Bluetooth scanner wins; otherwise `input::find_hid_keyboard_devices()` picks the first HID keyboard matching the saved `/scanner/usb_vendor_product` (display name in `/scanner/usb_device_name`), skipping anything in the `input/device_blacklist`.
 - USB scanners are read passively, never `EVIOCGRAB`bed, because some stall waiting for the kernel to acknowledge their Caps Lock LED toggle. Their keystrokes can therefore also reach a focused text widget.
 - Hotplug is polling: with no device open, the thread re-runs discovery every 5s; a read error closes everything and re-runs discovery immediately.
 

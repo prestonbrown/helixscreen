@@ -22,13 +22,13 @@ int other_thing;
 """.splitlines(keepends=True)
 
 LINE_TABLE = """\
-/b/src/system/config.cpp:
+/b/src/settings/config.cpp:
 config.cpp      10   0x1000   x
 /b/shim/nlohmann/json.hpp:
 json.hpp         3   0x1010   x
 json.hpp         6   0x1030   x
 json.hpp         9   0x1038   x
-/b/src/system/config.cpp:
+/b/src/settings/config.cpp:
 config.cpp      11   0x1040   x
 /b/shim/nlohmann/json.hpp:
 json.hpp       500   0x2000   x
@@ -56,7 +56,7 @@ def test_inlined_json_bytes_split_by_construct_and_charged_to_the_cpp():
     assert by["building"]["bytes"] == 0x20
     assert by["iteration"]["bytes"] == 0x8
     assert by["other"]["bytes"] == 0x8
-    assert r["inlined_by_tu"] == [("/b/src/system/config.cpp", 0x30)]
+    assert r["inlined_by_tu"] == [("/b/src/settings/config.cpp", 0x30)]
 
 
 def test_named_template_code_is_out_of_line_and_the_callback_parser_is_counted():

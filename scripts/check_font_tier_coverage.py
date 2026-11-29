@@ -33,7 +33,7 @@ REPO = Path(__file__).resolve().parent.parent
 FONTS_MK = REPO / "mk" / "fonts.mk"
 CROSS_MK = REPO / "mk" / "cross.mk"
 ASSET_MGR = REPO / "src" / "application" / "asset_manager.cpp"
-CJK_MGR = REPO / "src" / "system" / "cjk_font_manager.cpp"
+CJK_MGR = REPO / "src" / "content" / "cjk_font_manager.cpp"
 
 TIER_ORDER = ["micro", "tiny", "small", "medium", "large", "xlarge", "xxlarge"]
 TIER_INDEX = {name: i for i, name in enumerate(TIER_ORDER)}

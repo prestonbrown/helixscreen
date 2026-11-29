@@ -24,7 +24,7 @@
  * No network I/O happens in this file. CameraWidget::start_stream() builds a
  * CameraStream and calls CameraStream::configure_from_printer(), which reads
  * PrinterState's webcam stream/snapshot URLs and returns false when both are
- * empty (src/system/camera_stream.cpp:86-107) — start_stream() then resets
+ * empty (src/camera/camera_stream.cpp:86-107) — start_stream() then resets
  * stream_ and returns *before* CameraStream::start() (the call that opens a
  * socket) is ever reached. This test actively zeroes the global PrinterState
  * singleton's webcam config at the top (get_printer_state() is process-wide

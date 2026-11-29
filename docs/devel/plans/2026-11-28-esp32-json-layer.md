@@ -104,26 +104,26 @@ out-of-line pool above belongs to no TU.
 
 | # | Translation unit | Inlined | json-signature |
 |---|---|---|---|
-| 1 | `src/system/config.cpp` | 8,211 | 3,753 |
+| 1 | `src/settings/config.cpp` | 8,211 | 3,753 |
 | 2 | `components/helixnet/esp_moonraker_client.cpp` (not LTO) | 6,333 | 8,073 |
 | 3 | `src/printer/ams_backend_ad5x_ifs.cpp` | 2,385 | 15,485 |
-| 4 | `src/system/config_migrations.cpp` | 2,364 | 14,220 |
+| 4 | `src/settings/config_migrations.cpp` | 2,364 | 14,220 |
 | 5 | `src/printer/ams_backend_afc.cpp` | 2,146 | 4,550 |
 | 6 | `src/ui/panel_widgets/temp_graph_widget.cpp` | 1,827 | 589 |
 | 7 | `src/api/moonraker_advanced_api.cpp` | 1,714 | 12,957 |
-| 8 | `src/system/default_layout_resolver.cpp` | 1,604 | 9,338 |
+| 8 | `src/layout/default_layout_resolver.cpp` | 1,604 | 9,338 |
 | 9 | `src/printer/ams_backend_cfs.cpp` | 1,510 | 21,163 |
 | 10 | `src/printer/filament_variants.cpp` | 1,500 | 63 |
 | 11 | `src/printer/ams_backend_happy_hare.cpp` | 1,469 | 7,615 |
 | 12 | `src/printer/ams_backend_snapmaker.cpp` | 1,444 | 15,044 |
 | 13 | `src/print/print_start_collector.cpp` | 1,393 | 9,686 |
-| 14 | `src/system/klipper_config_editor.cpp` | 1,345 | 4,993 |
+| 14 | `src/klipper/klipper_config_editor.cpp` | 1,345 | 4,993 |
 | 15 | `src/api/moonraker_file_api.cpp` | 1,115 | 4,903 |
 | 16 | `src/printer/plr_profile.cpp` | 982 | 242 |
 | 17 | `src/application/printer_retarget.cpp` | 958 | 0 |
 | 18 | `src/printer/afc_status_parse.cpp` | 878 | 17,025 |
 | 19 | `src/printer/filament_accounting.cpp` | 822 | 1,358 |
-| 20 | `src/system/panel_widget_config.cpp` | 817 | 4,028 |
+| 20 | `src/layout/panel_widget_config.cpp` | 817 | 4,028 |
 
 The top 20 hold 41 KB of the 71 KB inlined; the rest is spread thin (the next twelve are 650 to
 800 B each). The json-signature column is mostly the parsers' own logic, which no JSON layer

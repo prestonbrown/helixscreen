@@ -19,7 +19,7 @@ under include/) it collects:
 Each name must appear as name="..." in one of those components, or in a
 component it instantiates (transitively), under every layout the app can
 resolve: the base files and each LayoutManager variant chain, parsed from
-src/layout_manager.cpp#variant_chain itself, where a variant file shadows the base
+src/layout/layout_manager.cpp#variant_chain itself, where a variant file shadows the base
 file of the same relative path.
 
 When the component is chosen at runtime (a row whose component depends on the
@@ -53,9 +53,9 @@ from source_strip import blank_cxx
 
 def variant_chains(root: Path) -> dict[str, list[str]]:
     """Layout name -> variant directory chain, read from
-    src/layout_manager.cpp#variant_chain so the gate cannot drift from the app.
+    src/layout/layout_manager.cpp#variant_chain so the gate cannot drift from the app.
     The empty chain is the base (standard) layout."""
-    text = (root / "src" / "layout_manager.cpp").read_text()
+    text = (root / "src" / "layout" / "layout_manager.cpp").read_text()
     m = re.search(r"LayoutManager::variant_chain\(\)\s*const\s*\{(.*?)\n\}", text, re.S)
     if not m:
         sys.exit("check_required_names: cannot find LayoutManager::variant_chain()")

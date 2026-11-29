@@ -941,7 +941,7 @@ data.
 
 **The preset's macro mark and the picker's row.** A preset whose material names a macro
 (`MaterialOverride::names_a_macro`) shows the `script_text` glyph, bound to
-`preset_material_<slot>_has_macro` from `src/system/preset_materials.cpp#refresh_subjects`; the spool
+`preset_material_<slot>_has_macro` from `src/settings/preset_materials.cpp#refresh_subjects`; the spool
 preset's is bound to `filament_spool_preset_has_macro`. The glyph sits before the name while the
 name fits beside it, and before the temperature line in a narrower button (480x320 and 480x272):
 `src/ui/filament/ui_panel_filament.cpp#preset_fit_temps` measures both with
@@ -3784,7 +3784,7 @@ of the primary backend. Ask it, not `get_backend() != nullptr` or
 | Too many tools | `current_fit_machine()` passes `is_available()` |
 | First-run wizard and expected hardware | `WizardAmsIdentifyStep::should_skip()` |
 | Tour | `tour::hardware_has_ams()` |
-| Printer image variant | `src/system/printer_image_manager.cpp#detected_hardware_facts` |
+| Printer image variant | `src/content/printer_image_manager.cpp#detected_hardware_facts` |
 | Printer manager chips | `src/ui/printers/printer_manager_chips.cpp#gather_capability_chip_facts` |
 
 A sensor a backend claims by name is the printer's own once that backend reports its

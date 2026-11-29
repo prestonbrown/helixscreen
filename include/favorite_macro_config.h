@@ -23,7 +23,7 @@ struct FavoriteMacroConfig {
     ///
     /// Stored as "require_confirmation". Configs written before that key existed
     /// carry the inverse "skip_param_prompt", which favorite_macro_config_from_json()
-    /// still reads; see also migrate_v22_to_v23() in src/system/config.cpp.
+    /// still reads; see also migrate_v22_to_v23() in src/settings/config.cpp.
     bool require_confirmation = true;
 };
 

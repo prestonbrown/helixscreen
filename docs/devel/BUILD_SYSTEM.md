@@ -2060,7 +2060,6 @@ These get their own deep section above — see **[Cross-Compilation](#cross-comp
 
 | Target | What it does |
 |--------|--------------|
-| `make demo` | Build LVGL demo widgets (LVGL API testing) |
 | `make symbols` | Extract `.sym` + `.debug` (crash-backtrace resolution) |
 | `make strip` | Strip the binary for release |
 | `make doc-screenshots [ONLY=<glob>]` | Regenerate every doc image from `docs/images/doc-screenshots.yml`, headless (`make screenshots` is an alias) |
@@ -2350,7 +2349,7 @@ project's cache on every push (measured: 86% direct hits on a sha matching the
 restored cache, 43.7% on any other, and a 12-minute build became two hours).
 `scripts/gen-git-hash.sh` writes it to `build/generated/helix_git_hash.h`
 instead, rewriting only when the hash changes, and only
-`src/system/helix_version.cpp` includes it. Read it through `helix_git_hash()`
+`src/core/helix_version.cpp` includes it. Read it through `helix_git_hash()`
 from `helix_version.h`; the macro is not visible anywhere else.
 
 ### Build directories
@@ -2450,7 +2449,7 @@ macOS Objective-C++ WiFi code. `src/tools/*.cpp` and `src/bluetooth/*.cpp` build
 rules.
 
 Excluded from the main binary: `test_*.cpp`, `src/helix_splash.cpp` and
-`src/helix_watchdog.cpp` (separate binaries), and `src/lvgl-demo/main.cpp`.
+`src/helix_watchdog.cpp` (separate binaries).
 
 Bundled libraries: `lib/lvgl/` (XML and expat sources excluded — those live in
 `lib/helix-xml/`), `lib/helix-xml/`, `lib/lv_markdown/`, `lib/quirc/`, `lib/cpp-terminal/`.
