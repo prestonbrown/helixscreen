@@ -171,6 +171,8 @@ struct ThemeCache {
     int32_t border_radius = 6;
     int32_t extruder_scale = 10; // Scale unit for extruder (based on space_md)
     int32_t tool_tag_h = 0;      // a head's tool tag, which hangs half below the head
+    int32_t tool_tag_w = 0;      // the widest tool tag, which overhangs a head's lower right
+    int32_t tool_tag_inset = 0;  // how far a tool tag stays from its head's center column
 
     const lv_font_t* label_font = nullptr;
 
