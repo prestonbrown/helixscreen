@@ -104,6 +104,7 @@ LIBHV_PATCHED_FILES := \
 	base/dns_resolv.c \
 	base/dns_resolv.h \
 	cpputil/hthreadpool.h \
+	event/hevent.h \
 	event/hloop.c \
 	evpp/EventLoop.h \
 	evpp/EventLoopThread.h \
