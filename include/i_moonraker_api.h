@@ -254,8 +254,9 @@ class IMoonrakerAPI {
     ///        Pair with quoted_gcode_param_value().
     static bool is_safe_text_param(const std::string& str);
 
-    /// @brief Render a value is_safe_text_param() accepts inside double quotes, always:
-    ///        an apostrophe left unquoted opens a quote of its own for Klipper's tokenizer.
+    /// @brief Render a value inside double quotes, always: an apostrophe left unquoted
+    ///        opens a quote of its own for Klipper's tokenizer. `"` and `\` are
+    ///        backslash-escaped; every other byte, UTF-8 included, passes as written.
     static std::string quoted_gcode_param_value(const std::string& value);
 
     /// @brief Exclude an object from the current print

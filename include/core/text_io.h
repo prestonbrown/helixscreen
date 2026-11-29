@@ -2,17 +2,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
-// File and text helpers with no iostreams and no std::locale. On ESP32 a single
+// Text helpers with no iostreams and no std::locale. On ESP32 a single
 // std::locale reference links every libstdc++ facet (~184K), so code in the
-// ESP32 cut reads, writes, splits and parses through these instead.
+// ESP32 cut splits and parses through these instead. Files are core/file_io.h.
 
 #include <cerrno>
 #include <charconv>
 #include <cstdint>
-#include <cstdio>
 #include <cstdlib>
+#include <iterator>
 #include <limits>
-#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -21,104 +20,6 @@
 #include <vector>
 
 namespace helix::text_io {
-
-// Whole files
-
-/// The whole file, byte for byte (embedded NULs and CRLF kept), or its first
-/// @p max_bytes when it is longer. nullopt when the file cannot be opened or a
-/// read fails; an empty file is "".
-std::optional<std::string>
-read_file(const std::string& path, std::size_t max_bytes = std::numeric_limits<std::size_t>::max());
-
-/// The first line, as one std::getline would read it: the '\n' is removed, a
-/// '\r' before it is kept. "" for an empty file; nullopt only when the file
-/// cannot be opened.
-std::optional<std::string> read_first_line(const std::string& path);
-
-/// Size in bytes from stat(). nullopt when stat fails.
-std::optional<std::uint64_t> file_size(const std::string& path);
-
-/// Create or truncate `path` and write `data`. false on any open, write or
-/// close failure, with errno from the failing call.
-bool write_file(const std::string& path, std::string_view data);
-
-enum class Durability {
-    None,  ///< tmp + rename: readers see the old file or the new one, never a torn one
-    Fsync, ///< additionally fsync the tmp before rename and the directory after it
-};
-
-/// Replace `path` atomically: write a staging file unique to this call
-/// (`path.<pid>.<n>.tmp`), close, rename over `path`. Concurrent writers of one
-/// path each land whole; the last rename wins.
-/// On failure the tmp is removed, `path` is untouched, and errno holds the
-/// failing call's error. A symlink at `path` is written through, not replaced:
-/// the save goes to helix::paths::write_target(path), so the link survives.
-bool write_file_atomic(const std::string& path, std::string_view data,
-                       Durability durability = Durability::None);
-
-// Streaming files, for inputs too big to hold (G-code) and incremental writes
-
-struct FileCloser {
-    void operator()(std::FILE* f) const noexcept {
-        if (f) {
-            std::fclose(f);
-        }
-    }
-};
-using File = std::unique_ptr<std::FILE, FileCloser>;
-
-/// fopen with ownership. `mode` is fopen's ("rb", "wb", "ab"). Empty on failure,
-/// errno set. Opens files past 2GB on 32-bit targets too.
-File open_file(const std::string& path, const char* mode);
-
-/// fseek with a 64-bit offset on every target. `whence` is SEEK_SET/CUR/END.
-bool seek(std::FILE* f, std::int64_t offset, int whence);
-
-/// The current position as a 64-bit offset. nullopt on failure.
-std::optional<std::int64_t> tell(std::FILE* f);
-
-/// fwrite all of `data`. false on a short write.
-bool write_all(std::FILE* f, std::string_view data);
-
-/// Flush and close, reporting what ofstream's good() would have: false if any
-/// buffered write or the close itself failed. `f` is empty afterwards.
-bool close(File& f);
-
-/// Reads a file one delimited record at a time with std::getline's contract:
-/// the delimiter is removed, a final record with no delimiter is still
-/// returned, and nothing is returned for an empty file. Reads the file in
-/// chunks and finds delimiters with memchr: a multi-megabyte G-code parse
-/// otherwise spends most of its time in per-character getc.
-class LineReader {
-  public:
-    explicit LineReader(const std::string& path, char delim = '\n');
-
-    /// False when the file could not be opened.
-    explicit operator bool() const {
-        return file_ != nullptr;
-    }
-
-    /// Next record into `line`. False at end of file or on a read error.
-    bool next(std::string& line);
-
-    /// Whether the record `next()` last returned ended with the delimiter,
-    /// i.e. false only for a final record the file did not terminate.
-    bool last_had_delimiter() const {
-        return last_had_delimiter_;
-    }
-
-  private:
-    /// Refills buf_ from the file. False at end of file or on a read error.
-    bool fill();
-
-    File file_;
-    char delim_;
-    bool last_had_delimiter_ = false;
-    bool at_end_ = false;
-    std::vector<char> buf_;
-    std::size_t pos_ = 0;
-    std::size_t len_ = 0;
-};
 
 // Splitting text already in memory
 
@@ -262,26 +163,6 @@ inline std::string to_lower(std::string_view s) {
         }
     }
     return out;
-}
-
-/// @p value as one quoted G-code parameter value (`"..."`), which Klipper's
-/// extended-command parser splits like a shell word: quotes and backslashes are
-/// escaped, and a line break, which would end the command, becomes a space.
-inline std::string quote_gcode_param(std::string_view value) {
-    std::string quoted;
-    quoted.reserve(value.size() + 2);
-    quoted += '"';
-    for (char c : value) {
-        if (c == '\n' || c == '\r') {
-            quoted += ' ';
-        } else {
-            if (c == '\\' || c == '"')
-                quoted += '\\';
-            quoted += c;
-        }
-    }
-    quoted += '"';
-    return quoted;
 }
 
 namespace detail {

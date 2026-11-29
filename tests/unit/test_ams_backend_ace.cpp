@@ -1079,7 +1079,9 @@ TEST_CASE("ACE unload refused at the send unwinds UNLOADING", "[ams][ace][1720]"
     helper.set_running(true);
     helper.dispatch_via_base = true;
 
-    auto err = helper.unload_filament(0);
+    // The active-head sentinel: this helper has no slots, and a slot index
+    // would be refused before the dispatch this case is about.
+    auto err = helper.unload_active_filament();
     REQUIRE_FALSE(err.success());
 
     // The refusal came from the dispatch itself, not the capture seam.
@@ -3862,7 +3864,7 @@ TEST_CASE("ACE on the ACEPRO driver refuses an edit the inventory cannot hold",
 // The driver saves its inventory through SAVE_VARIABLE, which shuts Klipper
 // down on a '%'. Other text, UTF-8 included, goes out quoted.
 TEST_CASE("ACE on the ACEPRO driver refuses a material name the inventory cannot save",
-          "[ams][ace][kobra][filament_slot_override]") {
+          "[ams][ace][kobra][filament_slot_override][gcode_param]") {
     helix::test::RegisteredBackend<AmsBackendAceTestHelper> harness;
     AmsBackendAceTestHelper& b = *harness;
     b.test_handle_status_update(

@@ -471,7 +471,11 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     /// (tool_commands_.initialize_available on a machine driving its own swap).
     [[nodiscard]] bool reset_available() const override;
     [[nodiscard]] bool recover_available() const override;
-    AmsError cancel() override;
+
+  protected:
+    AmsError do_cancel() override;
+
+  public:
     /// Ends a live mount-to-feed run with its heaters off and no carriage move,
     /// while the client can still carry it.
     void before_disconnect() override;

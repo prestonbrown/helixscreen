@@ -61,6 +61,18 @@ bool helix::IMoonrakerAPI::is_safe_text_param(const std::string& str) {
 
 // Every value is quoted, unlike gcode_param_value(): an apostrophe in an unquoted value
 // opens a single-quoted string for `shlex`, which then fails with "No closing quotation".
+// Inside the quotes `shlex` takes a backslash before `"` or `\` as an escape, so those two
+// are escaped and every other byte goes through as written.
 std::string helix::IMoonrakerAPI::quoted_gcode_param_value(const std::string& value) {
-    return "\"" + value + "\"";
+    std::string quoted;
+    quoted.reserve(value.size() + 2);
+    quoted += '"';
+    for (const char c : value) {
+        if (c == '"' || c == '\\') {
+            quoted += '\\';
+        }
+        quoted += c;
+    }
+    quoted += '"';
+    return quoted;
 }

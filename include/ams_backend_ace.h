@@ -134,7 +134,18 @@ class AmsBackendAce : public AmsSubscriptionBackend, public helix::IDryer {
 
     AmsError recover() override;
     AmsError reset() override;
-    AmsError cancel() override;
+    /// ACE_RESET and ACE_RECOVER belong to the community drivers; native
+    /// GoKlipper (`filament_hub`) has neither, so reset() and recover() refuse
+    /// there.
+    [[nodiscard]] bool reset_available() const override;
+    [[nodiscard]] bool recover_available() const override {
+        return reset_available();
+    }
+
+  protected:
+    AmsError do_cancel() override;
+
+  public:
     /// Also forgets the toolchange target the driver last stated, so the next
     /// frame cannot re-raise the toolchange the restart already ended.
     void on_klipper_restarted() override;
@@ -301,7 +312,8 @@ class AmsBackendAce : public AmsSubscriptionBackend, public helix::IDryer {
     /// The ACE_SET_SLOT command writing @p info to @p slot_index's ACEPRO
     /// inventory entry (EMPTY=1 for an edit naming no material and no colour),
     /// or "" when the edit lacks the material or nozzle temperature the
-    /// command requires. Takes mutex_ (slot_command()); call without it.
+    /// command requires, or names a material IMoonrakerAPI::is_safe_material_param()
+    /// refuses. Takes mutex_ (slot_command()); call without it.
     [[nodiscard]] std::string set_slot_gcode(int slot_index, const SlotInfo& info) const;
 
     /// Lay the hub's temperatures (temp_min / temp_max, or the ACEPRO
@@ -568,6 +580,10 @@ class AmsBackendAce : public AmsSubscriptionBackend, public helix::IDryer {
     // Set once the driver publishes per-unit `ace_instance_N` objects (the
     // ACEPRO driver), whose commands name a unit or a tool. Guarded by mutex_.
     bool instance_objects_ = false;
+
+    // Discovery listed native GoKlipper's `filament_hub`, which registers no
+    // ACE_RESET or ACE_RECOVER. Guarded by mutex_.
+    bool native_hub_ = false;
 
     // Info tracking
     std::atomic<bool> info_fetched_{false};

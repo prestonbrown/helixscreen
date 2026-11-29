@@ -2,7 +2,7 @@
 
 #include "system/helix_paths.h"
 
-#include "core/text_io.h"
+#include "core/file_io.h"
 #include "helix_fs.h"
 
 #include <atomic>

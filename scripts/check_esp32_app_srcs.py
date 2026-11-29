@@ -120,8 +120,8 @@ DEFAULT_FILE_REASON = "not in the v1 Core+AMS cut"
 
 # Each of these in a compiled file links libstdc++'s std::locale machinery (~150K of
 # facets, built all at once on first use) into the image: iostreams and <regex>
-# directly, <filesystem> through path's wide codecvt. core/text_io.h, helix_regex.h and
-# helix_fs.h replace them. Headers reached indirectly are caught by the map check
+# directly, <filesystem> through path's wide codecvt. core/file_io.h (file streams),
+# core/text_io.h (string streams), helix_regex.h and helix_fs.h replace them. Headers reached indirectly are caught by the map check
 # in scripts/check_esp32_size.py.
 LOCALE_INCLUDE = re.compile(
     r"^\s*#\s*include\s*<(sstream|fstream|iostream|istream|ostream|iomanip|regex|filesystem|locale)>",
@@ -1037,8 +1037,8 @@ def report(f: Findings) -> None:
               file=sys.stderr)
         for path, lineno, header in f.locale_includes:
             print(f"        {path}:{lineno}: <{header}>", file=sys.stderr)
-        print("\n      Use core/text_io.h (streams), helix_regex.h (<regex>) or helix_fs.h "
-              "(<filesystem>).", file=sys.stderr)
+        print("\n      Use core/file_io.h (file streams), core/text_io.h (string streams), "
+              "helix_regex.h (<regex>) or helix_fs.h (<filesystem>).", file=sys.stderr)
     if f.aborting_calls:
         print(f"FAIL: {len(f.aborting_calls)} call(s) in firmware-compiled files that abort the "
               "ESP32 image,\n      which is built without exceptions:", file=sys.stderr)

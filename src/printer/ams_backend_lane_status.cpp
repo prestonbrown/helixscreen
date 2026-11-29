@@ -34,7 +34,8 @@ json AmsBackendLaneStatus::required_status_objects(const PrinterDiscovery& hw) {
     if (hw.mmu_type() == AmsType::LANE_STATUS) {
         objects[lane_status::kObject] =
             json::array({"spec_version", "producer", "kind", "wraps", "capabilities", "automap",
-                         "compat_profiles", "units", "lanes", "current_lane", "state", "error"});
+                         "compat_profiles", "units", "lanes", "current_lane", "state", "error",
+                         lane_tags::kLaneStatusKey});
     }
     return objects;
 }
@@ -334,7 +335,7 @@ AmsError AmsBackendLaneStatus::reset() {
     return AmsErrorHelper::not_supported("Reset through lane_status");
 }
 
-AmsError AmsBackendLaneStatus::cancel() {
+AmsError AmsBackendLaneStatus::do_cancel() {
     return AmsErrorHelper::not_supported("Cancel through lane_status");
 }
 

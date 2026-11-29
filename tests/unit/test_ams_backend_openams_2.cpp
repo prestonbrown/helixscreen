@@ -485,7 +485,7 @@ TEST_CASE_METHOD(HelixTestFixture, "OpenAMS publishes no environment or dryer wi
     CHECK(backend.commands.empty());
 }
 
-TEST_CASE_METHOD(HelixTestFixture, "OpenAMS starts and stops a unit's dryer, clamped to its range",
+TEST_CASE_METHOD(HelixTestFixture, "OpenAMS starts and stops a unit's dryer within its range",
                  "[ams][openams][dryer]") {
     OpenAmsHarness backend;
     backend.feed(dryer_manager());
@@ -495,18 +495,24 @@ TEST_CASE_METHOD(HelixTestFixture, "OpenAMS starts and stops a unit's dryer, cla
     CHECK(backend.commands.back() == "OAMS_DRYER_START OAMS=1 TARGET=55 DURATION=7200");
 
     SECTION("the AMS 2 Pro addresses its own index and ceiling") {
-        REQUIRE(backend.start_drying(70.0f, 30, -1, 1).success());
+        REQUIRE(backend.start_drying(65.0f, 30, -1, 1).success());
         CHECK(backend.commands.back() == "OAMS_DRYER_START OAMS=2 TARGET=65 DURATION=1800");
+        const auto before = backend.commands.size();
+        CHECK_FALSE(backend.start_drying(70.0f, 30, -1, 1).success());
+        CHECK(backend.commands.size() == before);
     }
-    SECTION("a target below the floor rises to it") {
-        REQUIRE(backend.start_drying(30.0f, 60, -1, 0).success());
-        CHECK(backend.commands.back() == "OAMS_DRYER_START OAMS=1 TARGET=45 DURATION=3600");
+    SECTION("a target below the floor is refused and nothing is sent") {
+        const auto before = backend.commands.size();
+        CHECK_FALSE(backend.start_drying(30.0f, 60, -1, 0).success());
+        CHECK(backend.commands.size() == before);
     }
-    SECTION("a duration is held to 1 s .. 7 days") {
-        REQUIRE(backend.start_drying(55.0f, 999999, -1, 0).success());
+    SECTION("a duration must lie in 1 minute .. 7 days") {
+        REQUIRE(backend.start_drying(55.0f, 10080, -1, 0).success());
         CHECK(backend.commands.back() == "OAMS_DRYER_START OAMS=1 TARGET=55 DURATION=604800");
-        REQUIRE(backend.start_drying(55.0f, 0, -1, 0).success());
-        CHECK(backend.commands.back() == "OAMS_DRYER_START OAMS=1 TARGET=55 DURATION=60");
+        const auto before = backend.commands.size();
+        CHECK_FALSE(backend.start_drying(55.0f, 999999, -1, 0).success());
+        CHECK_FALSE(backend.start_drying(55.0f, 0, -1, 0).success());
+        CHECK(backend.commands.size() == before);
     }
     SECTION("stop names the unit") {
         REQUIRE(backend.stop_drying(1).success());

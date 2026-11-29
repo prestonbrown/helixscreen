@@ -285,16 +285,8 @@ CrashReporter::CrashReport CrashReporter::collect_report() {
         }
     }
 
-    // Extra registers (reg_r0, reg_r1, ..., reg_fp, reg_ip, etc.)
-    static const std::vector<std::string> extra_reg_names = {
-        "reg_r0", "reg_r1", "reg_r2", "reg_r3",  "reg_r4", "reg_r5", "reg_r6",
-        "reg_r7", "reg_r8", "reg_r9", "reg_r10", "reg_fp", "reg_ip", "reg_ra",
-    };
-    for (const auto& reg : extra_reg_names) {
-        if (const json* v = helix::json_util::find_member(crash_data, reg.c_str())) {
-            report.extra_registers.emplace_back(reg.substr(4), v->get<std::string>());
-        }
-    }
+    // Every register the file records beyond pc/sp/lr/bp (ARM32 r0-r10, aarch64 x0-x28, ...)
+    report.extra_registers = crash_handler::extra_registers(crash_data);
 
     // Collect additional system context. This runs on the normal startup path
     // (the signal handler only wrote crash.txt), so the diagnostics snapshot —
@@ -525,7 +517,7 @@ nlohmann::json CrashReporter::report_to_json(const CrashReport& report) {
         j["stack_dump"] = report.stack_dump;
     }
 
-    // Extra registers (ARM32: r0-r12, fp, ip)
+    // Extra registers (ARM32 r0-r10, aarch64 x0-x28, x86_64 and MIPS general registers)
     if (!report.extra_registers.empty()) {
         json extra_regs = json::object();
         for (const auto& [name, value] : report.extra_registers) {

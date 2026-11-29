@@ -1963,6 +1963,9 @@
         },
         "bind_estimate": {
           "type": "string"
+        },
+        "bind_range_shown": {
+          "type": "string"
         }
       },
       "inherits": "lv_obj"

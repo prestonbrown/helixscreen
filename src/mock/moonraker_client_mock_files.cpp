@@ -1,6 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "core/file_io.h"
 #include "core/gcode_filename.h"
 #include "core/text_io.h"
 #include "env_knobs.h"

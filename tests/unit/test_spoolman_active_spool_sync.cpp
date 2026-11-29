@@ -111,6 +111,14 @@ class RecordingSpoolman : public helix::ISpoolmanAPI {
     void search_spoolman_external_filaments(const std::string&, int,
                                             helix::ExternalFilamentListCallback,
                                             ErrorCallback) override {}
+    void get_spoolman_version(std::function<void(const std::string&)>, ErrorCallback) override {}
+    void find_spoolman_spool_by_tag(const std::string&, bool,
+                                    std::function<void(std::optional<int>)>,
+                                    ErrorCallback) override {}
+    void link_spoolman_spool_tag(int, const std::string&, SuccessCallback, ErrorCallback) override {
+    }
+    void unlink_spoolman_spool_tag(int, const std::string&, SuccessCallback,
+                                   ErrorCallback) override {}
 };
 
 struct SyncFixture : LVGLTestFixture {

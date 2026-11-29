@@ -38,7 +38,8 @@ struct ZOffsetIndicatorData {
 
     // Tape mode: the nozzle stays put and the ruler scrolls past it.
     bool tape = false;
-    bool tape_bed = true; ///< bed="none" draws the ruler and nozzle without bed or paper
+    bool tape_bed = true;   ///< bed="none" draws the ruler and nozzle without bed or paper
+    bool tape_range = true; ///< bind_range_shown at 0 leaves the range note out
     int step_microns = helix::ztape::step_microns(helix::ztape::kDefaultStepIndex);
     int estimate_microns = helix::ztape::kNoEstimate;
 
@@ -230,7 +231,8 @@ void draw_text(lv_layer_t* layer, const char* text, const lv_font_t* font, lv_co
 void draw_nozzle(lv_layer_t* layer, const ZOffsetIndicatorData& d, int32_t cx, int32_t tip,
                  int pct) {
     auto s = [pct](int v) { return static_cast<int32_t>(v * pct / 100); };
-    fill_rect(layer, d.color_elevated, LV_OPA_COVER, s(8), cx - s(42), tip - s(114), cx + s(42),
+    fill_rect(layer, d.color_elevated, LV_OPA_COVER, s(8), cx - s(helix::ztape::kNozzleHalfWidth),
+              tip - s(helix::ztape::kNozzleHeight), cx + s(helix::ztape::kNozzleHalfWidth),
               tip - s(56));
     fill_rect(layer, d.color_text_subtle, LV_OPA_COVER, 0, cx - s(18), tip - s(56), cx + s(18),
               tip - s(34));
@@ -269,11 +271,21 @@ void tape_draw(lv_layer_t* layer, const ZOffsetIndicatorData& d, const lv_area_t
 
     const int value = d.current_pos / 10;
     const Zoom zoom = zoom_for_step(d.step_microns);
-    const int tip = ry(L.tip_y), tick_top = ry(L.tick_top), tick_bottom = ry(L.tick_bottom);
     const bool long_notes = !L.compact;
 
     const lv_font_t* tick_font = tape_font("cal_font_badge");
     const lv_font_t* note_font = tick_font;
+    // With neither bed nor range note, the ruler takes the whole box, inset by
+    // half a label at each end and a gap on the left from whatever sits beside it,
+    // with the tip centered.
+    const bool fill = !d.tape_bed && !d.tape_range;
+    const int32_t inset = fill ? theme_manager_get_spacing("space_sm") : 0;
+    const RulerRows fill_rows = rows_filling(h, lv_font_get_line_height(tick_font) / 2 + 1);
+    const int tip = fill ? fill_rows.tip : ry(L.tip_y);
+    const int tick_top = fill ? fill_rows.top : ry(L.tick_top);
+    const int tick_bottom = fill ? fill_rows.bottom : ry(L.tick_bottom);
+    const int32_t line_top = fill ? fill_rows.top : ry(L.line_top);
+    const int32_t line_bottom = fill ? fill_rows.bottom : ry(L.line_bottom);
     const std::vector<Tick> marks = ticks(value, zoom, tip, tick_top, tick_bottom);
     // Labels wider than the layout's column (a signed offset, a Z of 10 mm or
     // more) move the ruler right by what they need, so none runs off the left.
@@ -284,9 +296,11 @@ void tape_draw(lv_layer_t* layer, const ZOffsetIndicatorData& d, const lv_area_t
                          LV_TEXT_FLAG_NONE);
         widest = std::max<int32_t>(widest, sz.x);
     }
-    const int32_t shift = std::max<int32_t>(0, widest - L.label_right);
+    // Labels end a pixel short of the marker, so the one at the tip stays legible.
+    const int32_t label_col = std::min(L.label_right, L.ruler_x - L.marker_w - 1);
+    const int32_t shift = std::max<int32_t>(0, widest - label_col) + inset;
     const int32_t ruler_x = L.ruler_x + shift;
-    const int32_t label_right = L.label_right + shift;
+    const int32_t label_right = label_col + shift;
     // A note at the box's foot needs room under the bed: a box shorter than its
     // reference lifts the static paper, bed and break by what is missing.
     const int32_t lift = L.note_bottom
@@ -297,8 +311,8 @@ void tape_draw(lv_layer_t* layer, const ZOffsetIndicatorData& d, const lv_area_t
     const int32_t static_paper_top = ry(L.static_paper_top) - lift;
 
     // The ruler and its ticks.
-    fill_rect(layer, d.color_elevated, LV_OPA_COVER, 0, x0 + ruler_x, y0 + ry(L.line_top),
-              x0 + ruler_x + 2, y0 + ry(L.line_bottom));
+    fill_rect(layer, d.color_elevated, LV_OPA_COVER, 0, x0 + ruler_x, y0 + line_top,
+              x0 + ruler_x + 2, y0 + line_bottom);
     const int32_t font_h = lv_font_get_line_height(tick_font);
     for (const Tick& t : marks) {
         fill_rect(layer, d.color_text_subtle, LV_OPA_COVER, 0, x0 + ruler_x + 1 - L.tick_half,
@@ -387,10 +401,31 @@ void tape_draw(lv_layer_t* layer, const ZOffsetIndicatorData& d, const lv_area_t
                   x0 + nx2);
     }
 
-    // The fixed nozzle, then the marker at its tip.
-    // A box shorter than the reference shrinks the nozzle with its rows.
-    const int nozzle_pct =
-        static_cast<int>(L.nozzle_scale_pct * std::min<int32_t>(h, L.ref_h) / L.ref_h);
+    // The range note: a pill top right, or a plain note on the micro column.
+    const std::string range =
+        L.compact ? range_text(zoom) : fmt::format("Z \xC2\xB7 {}", range_text(zoom));
+    lv_point_t range_sz;
+    lv_text_get_size(&range_sz, range.c_str(), note_font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    const int32_t pill_w = range_sz.x + 16, pill_h = range_sz.y + 4;
+    const int32_t range_left = L.compact ? c.x2 - 5 - range_sz.x : c.x2 + 1 - pill_w;
+    // The plain note's glyphs end at its baseline; the pill ends at its edge.
+    const int32_t range_bottom =
+        L.compact ? y0 + 3 + range_sz.y - note_font->base_line : y0 + 2 + pill_h;
+
+    // The fixed nozzle, then the marker at its tip. A box shorter than the
+    // reference shrinks the nozzle with its rows. The micro column's plain note
+    // sits over the nozzle's block, so there the nozzle shrinks further until
+    // the block clears the note's text. The 800x480 and portrait nozzles rise
+    // past the box top beside their pill, as the canvas draws them.
+    int nozzle_pct =
+        fill ? static_cast<int>(L.nozzle_scale_pct *
+                                std::min(tick_bottom - tick_top, L.tick_bottom - L.tick_top) /
+                                (L.tick_bottom - L.tick_top))
+             : static_cast<int>(L.nozzle_scale_pct * std::min<int32_t>(h, L.ref_h) / L.ref_h);
+    if (d.tape_range && L.compact &&
+        x0 + nozzle_cx + kNozzleHalfWidth * nozzle_pct / 100 >= range_left) {
+        nozzle_pct = nozzle_pct_below(nozzle_pct, tip, range_bottom - y0);
+    }
     draw_nozzle(layer, d, x0 + nozzle_cx, y0 + tip, nozzle_pct);
     dashed_segment(layer, d.color_warning, LV_OPA_COVER, 2,
                    {(float)(x0 + ruler_x + 2), (float)(y0 + tip)},
@@ -405,23 +440,17 @@ void tape_draw(lv_layer_t* layer, const ZOffsetIndicatorData& d, const lv_area_t
     m.p[2] = {(float)(mx + L.marker_w), (float)(y0 + tip)};
     lv_draw_triangle(layer, &m);
 
-    // Range, last so the nozzle never covers it: a pill top right, or a
-    // plain note on the micro column.
-    {
-        const std::string range =
-            L.compact ? range_text(zoom) : fmt::format("Z \xC2\xB7 {}", range_text(zoom));
-        lv_point_t sz;
-        lv_text_get_size(&sz, range.c_str(), note_font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-        if (L.compact) {
-            draw_text(layer, range.c_str(), note_font, d.color_text_subtle, LV_TEXT_ALIGN_RIGHT, x0,
-                      y0 + 3, c.x2 - 5);
-        } else {
-            const int32_t pw = sz.x + 16, ph = sz.y + 4;
-            fill_rect(layer, d.color_overlay, LV_OPA_COVER, ph / 2, c.x2 + 1 - pw, y0 + 2, c.x2 + 1,
-                      y0 + 2 + ph);
-            draw_text(layer, range.c_str(), note_font, d.color_text_muted, LV_TEXT_ALIGN_CENTER,
-                      c.x2 + 1 - pw, y0 + 4, c.x2);
-        }
+    // The range note last, so nothing covers it.
+    if (!d.tape_range) {
+        // Left out: the box is the ruler's.
+    } else if (L.compact) {
+        draw_text(layer, range.c_str(), note_font, d.color_text_subtle, LV_TEXT_ALIGN_RIGHT, x0,
+                  y0 + 3, c.x2 - 5);
+    } else {
+        fill_rect(layer, d.color_overlay, LV_OPA_COVER, pill_h / 2, c.x2 + 1 - pill_w, y0 + 2,
+                  c.x2 + 1, y0 + 2 + pill_h);
+        draw_text(layer, range.c_str(), note_font, d.color_text_muted, LV_TEXT_ALIGN_CENTER,
+                  c.x2 + 1 - pill_w, y0 + 4, c.x2);
     }
 }
 
@@ -721,6 +750,16 @@ int helix::ui::z_offset_indicator_value(lv_obj_t* obj) {
     return data ? data->target_pos / 10 : 0;
 }
 
+bool helix::ui::z_offset_indicator_range_shown(lv_obj_t* obj) {
+    auto* data = obj ? static_cast<ZOffsetIndicatorData*>(lv_obj_get_user_data(obj)) : nullptr;
+    return data && data->tape && data->tape_range;
+}
+
+int helix::ui::z_offset_indicator_tape_span(lv_obj_t* obj) {
+    auto* data = obj ? static_cast<ZOffsetIndicatorData*>(lv_obj_get_user_data(obj)) : nullptr;
+    return data && data->tape ? helix::ztape::zoom_for_step(data->step_microns).span_microns : 0;
+}
+
 void ui_z_offset_indicator_flash_direction(lv_obj_t* obj, int direction) {
     if (!obj)
         return;
@@ -820,6 +859,15 @@ static void step_observer_cb(lv_observer_t* observer, lv_subject_t* subject) {
     lv_obj_invalidate(obj);
 }
 
+static void range_shown_observer_cb(lv_observer_t* observer, lv_subject_t* subject) {
+    auto* obj = static_cast<lv_obj_t*>(lv_observer_get_target(observer));
+    auto* data = static_cast<ZOffsetIndicatorData*>(lv_obj_get_user_data(obj));
+    if (!data)
+        return;
+    data->tape_range = lv_subject_get_int(subject) != 0;
+    lv_obj_invalidate(obj);
+}
+
 static void estimate_observer_cb(lv_observer_t* observer, lv_subject_t* subject) {
     auto* obj = static_cast<lv_obj_t*>(lv_observer_get_target(observer));
     auto* data = static_cast<ZOffsetIndicatorData*>(lv_obj_get_user_data(obj));
@@ -855,6 +903,8 @@ static void z_offset_indicator_xml_apply(lv_xml_parser_state_t* state, const cha
             cb = step_observer_cb;
         } else if (strcmp(name, "bind_estimate") == 0) {
             cb = estimate_observer_cb;
+        } else if (strcmp(name, "bind_range_shown") == 0) {
+            cb = range_shown_observer_cb;
         } else {
             continue;
         }

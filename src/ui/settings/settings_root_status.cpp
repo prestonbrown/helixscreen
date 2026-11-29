@@ -48,6 +48,8 @@ std::string devices(int hardware_status_level) {
         return lv_tr("Needs attention");
     case 2:
         return lv_tr("Problem found");
+    case 3:
+        return lv_tr("New hardware found");
     default:
         return lv_tr("All healthy");
     }

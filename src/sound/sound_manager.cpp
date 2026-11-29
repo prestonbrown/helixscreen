@@ -4,6 +4,7 @@
 #include "sound_manager.h"
 
 #include "audio_settings_manager.h"
+#include "board_identity.h"
 #include "config.h"
 #include "core/data_root_resolver.h"
 #include "i_moonraker_client.h"
@@ -412,7 +413,7 @@ std::shared_ptr<SoundBackend> SoundManager::create_backend() {
     // 1. SDL audio available (desktop build) -> SDLBackend
     // 2. ALSA PCM available (Linux with audio) -> ALSABackend
     // 3. /dev/jz_pwm and fx-pwm exist -> JzPwmBackend
-    // 4. AD5M family only: /sys/class/pwm/pwmchip0 exists -> PWMBackend (auto-export)
+    // 4. A board whose row names a sysfs PWM buzzer (the AD5M): PWMBackend (auto-export)
     // 5. An executable aplay and a playback node in /dev/snd -> PcmPipeBackend
     // 6. None -> wait for M300 gate, or sounds disabled
     //
@@ -472,22 +473,25 @@ std::shared_ptr<SoundBackend> SoundManager::create_backend() {
     spdlog::debug("[SoundManager] JzPwm DMA not available, falling back");
 #endif
 
-#ifdef HELIX_PWM_AUTO_EXPORT
-    // PWM sysfs buzzer. Gated per-platform, NOT probed everywhere: the probe is
+#ifdef HELIX_HAS_PWM_SOUND
+    // PWM sysfs buzzer. Gated per board, NOT probed everywhere: the probe is
     // "does /sys/class/pwm/pwmchip0 exist", which is true on boards that have a
     // PWM controller and no buzzer on it. A CC1 has 8 channels there and no
     // beeper wired to any of them, so an ungated probe means exporting and
     // driving a channel that belongs to something else -- its backlight is a
-    // platform device on the same controller. Only enable this where the buzzer
-    // is known to exist (AD5M); everywhere else it takes a named channel.
-    auto pwm_backend = std::make_shared<PWMSoundBackend>();
-    // The stock AD5M kernel ships the beeper channel (pwm6) unexported.
-    pwm_backend->set_auto_export(true);
-    if (pwm_backend->initialize()) {
-        spdlog::info("[SoundManager] Using PWM sysfs backend ({})", pwm_backend->channel_path());
-        return pwm_backend;
+    // platform device on the same controller. Only boards whose row names the
+    // buzzer probe it; everywhere else it takes a named channel.
+    if (helix::board::current_info().sysfs_pwm_buzzer) {
+        auto pwm_backend = std::make_shared<PWMSoundBackend>();
+        // The stock AD5M kernel ships the beeper channel (pwm6) unexported.
+        pwm_backend->set_auto_export(true);
+        if (pwm_backend->initialize()) {
+            spdlog::info("[SoundManager] Using PWM sysfs backend ({})",
+                         pwm_backend->channel_path());
+            return pwm_backend;
+        }
+        spdlog::debug("[SoundManager] PWM sysfs not available, falling back");
     }
-    spdlog::debug("[SoundManager] PWM sysfs not available, falling back");
 #endif
 
 #ifdef HELIX_HAS_PCM_PIPE

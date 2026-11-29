@@ -170,6 +170,12 @@ class IMoonrakerClient {
     /// @brief Clear all cached discovery data
     virtual void clear_discovery_cache() = 0;
 
+    /// @brief Extruders every later discovery leaves out of the tools (the user marked
+    ///        them Not a tool). Main thread, before connect; discovery's parse on the
+    ///        WebSocket thread reads it under the discovery lock. Survives
+    ///        clear_discovery_cache(), so a reconnect honors it.
+    virtual void set_non_tool_extruders(std::vector<std::string> names) = 0;
+
     /// @brief Set callback for hardware discovery (early phase, before full subscription)
     virtual void
     set_on_hardware_discovered(std::function<void(const helix::PrinterDiscovery&)> cb) = 0;

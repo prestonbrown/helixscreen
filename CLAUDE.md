@@ -116,7 +116,7 @@ Doc index: `docs/devel/CLAUDE.md` (loads in `docs/devel/`). Start with `docs/dev
 |---------|-----------|----------|
 | Subject init order | Register components → init subjects → create XML | `src/application/subject_initializer.cpp` |
 | Widget lookup | `lv_obj_find_by_name()` not `lv_obj_get_child()` | any panel |
-| Overlays | `NavigationManager::instance().push_overlay(root)` / `.go_back()`; pair every push with `register_overlay_instance(root, this)` or `on_deactivate()` never fires | `src/ui/settings/ui_settings_safety.cpp` |
+| Overlays | Subclass `OverlayBase` and call `show()`: it creates, registers and pushes. Only a raw `NavigationManager::instance().push_overlay(root)` needs `helix::nav::register_overlay(root, this)` (or `NavigationManager::register_overlay_instance`) first, or `on_deactivate()` never fires; `.go_back()` pops | `src/ui/settings/ui_settings_safety.cpp` |
 | Modals (simple) | `helix::ui::ComponentModal::show_owned("component_name")` / `Modal::hide(dialog)`; the bare `Modal::show("name")` factory is lint-refused | `src/ui/settings/ui_settings_fans.cpp` |
 | Modals (subclass) | Extend `Modal`, implement `get_name()` + `component_name()`, override `on_ok()`/`on_cancel()` | `include/ui_info_qr_modal.h` + `src/ui/components/ui_info_qr_modal.cpp` |
 | Confirmation dialog | `helix::ui::modal_confirm(title, msg, severity, btn_text, on_confirm, ConfirmOptions)`. **Pass `on_dismiss` whenever the caller holds a guard/flag/pending entry the buttons were meant to clear**: backdrop tap, ESC and hot-reload dismiss without a button. `owner_token` gates all three callbacks | `src/ui/printers/ui_change_host_modal.cpp#show_connection_failed_modal` |

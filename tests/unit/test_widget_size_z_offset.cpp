@@ -15,6 +15,7 @@
 
 #include "ui_modal.h"
 #include "ui_print_tune_overlay.h"
+#include "ui_z_offset_indicator.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/panel_widget_size_harness.h"
@@ -64,6 +65,8 @@ struct ZOffsetFixture : public LVGLUITestFixture {
         ToolState::instance().init_tools(hw);
         zoffset::deinit_save_available_subject();
         zoffset::init_save_available_subject(true);
+        zoffset::deinit_step_index_subject();
+        zoffset::init_step_index_subject();
 
         PanelWidgetManager::instance().init_widget_subjects();
         zoffset::set_persisted_step_index(zoffset::kZStepDefaultIndex);
@@ -484,6 +487,50 @@ TEST_CASE_METHOD(ZOffsetFixture,
     CHECK(subject_text("z_offset_value_text") == "-0.010");
     CHECK(subject_text("z_offset_caption_text") == "-0.010 unsaved");
     CHECK(subject_int("z_offset_status") == 1);
+}
+
+TEST_CASE_METHOD(ZOffsetFixture, "z_offset: the indicator is a tape zoomed by the baby step",
+                 "[widget_size][z_offset][tape]") {
+    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), state());
+    h.resize(1, 1, kFull.w, kFull.h);
+    lv_obj_t* tape = part(h, "z_offset_indicator");
+    REQUIRE(tape != nullptr);
+    // 0.01 mm shows ±0.1 mm; a 0.05 mm step widens it to ±0.2 mm.
+    CHECK(ui::z_offset_indicator_tape_span(tape) == 200);
+    tap(part(h, "z_offset_step_chip")); // 0.005
+    tap(part(h, "z_offset_step_chip")); // 0.05
+    REQUIRE(zoffset::persisted_step_index() == 0);
+    CHECK(ui::z_offset_indicator_tape_span(tape) == 400);
+}
+
+TEST_CASE_METHOD(ZOffsetFixture, "z_offset: the tape's range note shows at Full, not at Wide",
+                 "[widget_size][z_offset][tape]") {
+    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), state());
+    h.resize(1, 1, kWide.w, kWide.h);
+    lv_obj_t* tape = part(h, "z_offset_indicator");
+    REQUIRE(tape != nullptr);
+    REQUIRE(shown(tape));
+    CHECK_FALSE(ui::z_offset_indicator_range_shown(tape));
+    h.resize(1, 1, kFull.w, kFull.h);
+    tape = part(h, "z_offset_indicator");
+    REQUIRE(shown(tape));
+    CHECK(ui::z_offset_indicator_range_shown(tape));
+}
+
+TEST_CASE_METHOD(ZOffsetFixture, "z_offset: a step picked elsewhere reaches the chip and the tape",
+                 "[widget_size][z_offset][tape]") {
+    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), state());
+    h.resize(1, 1, kFull.w, kFull.h);
+    lv_obj_t* tape = part(h, "z_offset_indicator");
+    REQUIRE(tape != nullptr);
+    drain(); // the resize's own republish lands first, so it cannot stand in for the observer
+    REQUIRE(subject_text("z_offset_step_text") == "0.01");
+
+    // Print Tune persists its pick; the tile has no button press of its own to publish on.
+    zoffset::set_persisted_step_index(0);
+    drain();
+    CHECK(subject_text("z_offset_step_text") == "0.05");
+    CHECK(ui::z_offset_indicator_tape_span(tape) == 400);
 }
 
 TEST_CASE_METHOD(ZOffsetFixture, "z_offset: the step chip cycles the shared step table and wraps",

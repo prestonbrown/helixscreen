@@ -15,7 +15,7 @@
 
 #include "../../include/belt_capture.h"
 #include "../../include/belt_tension_types.h"
-#include "core/text_io.h"
+#include "core/file_io.h"
 
 #include <chrono>
 #include <filesystem>

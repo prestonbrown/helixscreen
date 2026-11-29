@@ -2094,6 +2094,8 @@ AmsError AmsBackendToolChanger::start_mount_feed(const std::vector<int>& heads, 
     {
         std::lock_guard<std::mutex> lock(mutex_);
         feed_active_ = true;
+        // The run is in flight from here, before its first stage publishes.
+        system_info_.hidden_operation = true;
         feed_action_ = load ? AmsAction::LOADING : AmsAction::UNLOADING;
         // A fault flagged with no run to stop (another path applies readings
         // too) must not stop this one on its first frame.
@@ -2639,6 +2641,7 @@ void AmsBackendToolChanger::reset_feed_run() {
     {
         std::lock_guard<std::mutex> lock(mutex_);
         feed_active_ = false;
+        system_info_.hidden_operation = false;
         feed_swap_in_flight_ = false;
         feed_prompt_up_ = false;
         feed_sensor_fault_ = false;
@@ -2991,7 +2994,7 @@ void AmsBackendToolChanger::on_connection_lost() {
     stop_feed_run_unreachable();
 }
 
-AmsError AmsBackendToolChanger::cancel() {
+AmsError AmsBackendToolChanger::do_cancel() {
     if (feed_run_ && feed_cancel_after_swap_) {
         // Already asked: the run ends once the swap settles.
         return AmsErrorHelper::success();

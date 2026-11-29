@@ -69,6 +69,15 @@ namespace helix {
 class IMoonrakerClient;
 class IMoonrakerAPI;
 
+namespace update::detail {
+/// Install root the self-restart sentinel is placed beside. Empty means
+/// app_get_install_root(); tests set it, because the test binary resolves none.
+inline std::string& sentinel_install_root_ref() {
+    static std::string root;
+    return root;
+}
+} // namespace update::detail
+
 /// Ask Moonraker's update manager to re-read one of its entries
 /// (machine.update.refresh), so a client like Mainsail sees the repository as
 /// it is now rather than as of Moonraker's last scheduled refresh. @p name is the
@@ -454,7 +463,8 @@ class UpdateChecker {
     /// manager resolves via release_info.json's asset_name. Static so
     /// repair_release_info() compares against the same expression rather than a
     /// copy of it — #993 was caused by exactly that name drifting between
-    /// duplicates.
+    /// duplicates. A build packaged per board answers its board's package
+    /// (helix::platform::package_asset_key), and empty on a board with none.
     static std::string platform_asset_name();
 
     /**
@@ -602,11 +612,24 @@ class UpdateChecker {
                                                       const std::string& extract_dir);
 
     /**
-     * @brief Write the self-restart sentinel into the fallback backup dir
+     * @brief The directories the self-restart sentinel is written to and settled from
+     *
+     * `.helixscreen` beside @p install_root, where helixscreen-update.service and
+     * the launcher's rollback look (`<install parent>/.helixscreen`) and which
+     * the service unit's ReadWritePaths= keeps writable; then
+     * backup_fallback_dir() when it differs. @p install_root is the resolved
+     * path while the unit names the one the installer was given, so a
+     * symlinked install under $HOME meets the unit only through the second.
+     * Without a resolved install root, backup_fallback_dir() alone.
+     */
+    static std::vector<std::string> self_restart_sentinel_dirs(const std::string& install_root);
+
+    /**
+     * @brief Write the self-restart sentinel into self_restart_sentinel_dir()
      *
      * Tells helixscreen-update.service that the app is handling its own restart.
      * Creates the dir first: a box updated only through Moonraker may never have
-     * had ~/.helixscreen created. Exposed as public static for unit testing.
+     * had it created. Exposed as public static for unit testing.
      * @param installer_pid install.sh's pid while it runs, so the sentinel
      *        outlives a reconnect or restart meanwhile; 0 when none runs.
      * @return true when the sentinel was written

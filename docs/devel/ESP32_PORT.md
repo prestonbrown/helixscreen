@@ -71,8 +71,8 @@ cut, it removes:
 | `HELIX_HAS_SIDE_BAND=0` | The ultrawide side band (`src/ui/ui_side_band.cpp`): Motion beside Controls and the AMS view beside Filament. The K-Touch panel is never ultrawide, so nothing visible goes | None. `excluded_subsystems_stub.cpp` links no-op `SideBand` definitions: the band never shows, `SideBand::take_open_request()` is false so Motion and the AMS views open as overlays, and `controls_side_band`, `filament_side_band`, `motion_in_side_band` and `ams_in_side_band` still register at 0 for the XML that binds them |
 
 Measured with the app-component LTO build (#1916): with the console and Snake gates at 0 the app image went from 6,197,264 to 6,164,992 bytes, saving
-32,272 bytes, nearly all of it in `.flash.text` (29 KB) and `.flash.rodata` (3 KB). That leaves 445,952 bytes under
-`app_max_bytes`. To cut another feature, gate it the same way and record the measured saving in this table.
+32,272 bytes, nearly all of it in `.flash.text` (29 KB) and `.flash.rodata` (3 KB). The ceiling is `app_max_bytes` in
+`firmware/helixscreen-esp32/size_budget.json` (currently 6,662,144), and `scripts/check_esp32_size.py` fails a CI build whose image exceeds it. To cut another feature, gate it the same way and record the measured saving in this table.
 
 ## Building
 
