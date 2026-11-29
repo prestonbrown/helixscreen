@@ -1728,9 +1728,9 @@ bool Config::apply_preset_file(const std::string& preset_name) {
         //  B) Block exists but the preset has been updated to assign RUNOUT
         //     to sensors that the user's stored copy still has at "none" —
         //     stale role=none from a prior preset version. Upgrade those
-        //     specific sensors. User-edited role=runout entries are never
-        //     downgraded; role=none entries the preset also wants at none
-        //     are left alone.
+        //     specific sensors. A role the user chose (kSensorRoleUserSet),
+        //     "none" included, is never changed; role=none entries the preset
+        //     also wants at none are left alone.
         if (const json* preset_fs_ptr =
                 helix::json_util::find_member(preset_printer, "filament_sensors")) {
             const auto& preset_fs = *preset_fs_ptr;
@@ -1770,9 +1770,12 @@ bool Config::apply_preset_file(const std::string& preset_name) {
                         found = true;
                         std::string user_role =
                             helix::json_util::safe_string(user_sensor, "role", "none");
-                        // Only upgrade when user has role=none — never overwrite an
-                        // explicit user assignment (runout/toolhead/entry/z_probe).
-                        if (user_role == "none") {
+                        // Only upgrade a role=none the user did not choose: never
+                        // overwrite an explicit user assignment, "none" included.
+                        if (user_role == "none" &&
+                            !helix::json_util::read_field<bool>(user_sensor,
+                                                                helix::wizard::kSensorRoleUserSet)
+                                 .value_or(false)) {
                             user_sensor["role"] = preset_role;
                             changed = true;
                             spdlog::info(
