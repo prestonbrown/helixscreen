@@ -74,6 +74,8 @@ translations:
   "Y belt": "Cinghia Y"
   "'{}' already exists. Replace the stored mesh?": "'{}' esiste già. Sostituire la mesh salvata?"
   "'{}' and '{}' already exist. Replace the stored meshes?": "'{}' e '{}' esistono già. Sostituire le mesh salvate?"
+  '(Auto: {})': '(Auto: {})'
+  (Empty): (Vuoto)
   (different grade): (grado diverso)
   (incompatible): (incompatibile)
   (multi-tool): (multi-utensile)

@@ -118,6 +118,8 @@ translations:
   "Y belt": "Ремень Y"
   "'{}' already exists. Replace the stored mesh?": "'{}' уже существует. Заменить сохранённую сетку?"
   "'{}' and '{}' already exist. Replace the stored meshes?": "'{}' и '{}' уже существуют. Заменить сохранённые сетки?"
+  '(Auto: {})': '(Авто: {})'
+  (Empty): (Пусто)
   (different grade): (другая марка)
   (incompatible): (несовместимо)
   (multi-tool): (мультиинструмент)

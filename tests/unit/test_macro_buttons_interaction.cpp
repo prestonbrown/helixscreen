@@ -6,6 +6,7 @@
 #include "ui_settings_macro_buttons.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/scoped_language.h"
 #include "app_globals.h"
 #include "config.h"
 #include "core/static_panel_registry.h"
@@ -173,4 +174,37 @@ TEST_CASE_METHOD(MacroButtonsInteractionFixture,
 
     pick("row_quick_button_1", 0);
     CHECK(stored(kQuickButtonKeys[0]).empty());
+}
+
+TEST_CASE_METHOD(MacroButtonsInteractionFixture,
+                 "Macro Buttons: the automatic and empty entries take their brackets from the "
+                 "language",
+                 "[macro_buttons][i18n]") {
+    // Japanese writes a note in full-width brackets. An entry assembled from a
+    // translated word between English brackets would keep the English ones.
+    const helix::ScopedLanguage japanese("ja");
+    REQUIRE(std::string(lv_tr("Empty")) != "Empty");
+    // A slot whose automatic entry names something: the printer carries the
+    // macro the unload slot falls back to.
+    api->hardware().parse_objects(nlohmann::json{"extruder", "gcode_macro HELIX_UNLOAD_FILAMENT"});
+    StandardMacros::instance().reset();
+    StandardMacros::instance().init(api->hardware());
+    close();
+    open();
+
+    char buf[96];
+    lv_obj_t* quick = dropdown_in("row_quick_button_1");
+    lv_dropdown_set_selected(quick, 0);
+    lv_dropdown_get_selected_str(quick, buf, sizeof(buf));
+    CHECK(std::string(buf) == "（空）");
+
+    lv_obj_t* unload = dropdown_in("row_unload_filament");
+    lv_dropdown_set_selected(unload, 0);
+    lv_dropdown_get_selected_str(unload, buf, sizeof(buf));
+    const std::string automatic(buf);
+    INFO("automatic entry: " << automatic);
+    // The setup reached the entry: it is the automatic one, in Japanese brackets.
+    REQUIRE(automatic.size() >= 6);
+    CHECK(automatic.substr(0, 9) == "（自動");
+    CHECK(automatic.substr(automatic.size() - 3) == "）");
 }

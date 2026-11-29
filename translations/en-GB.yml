@@ -77,6 +77,8 @@ translations:
   Y belt: ''
   "'{}' already exists. Replace the stored mesh?": ""
   "'{}' and '{}' already exist. Replace the stored meshes?": ""
+  '(Auto: {})': ''
+  (Empty): ''
   (different grade): ''
   (incompatible): ''
   (multi-tool): ''

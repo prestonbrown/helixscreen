@@ -118,6 +118,8 @@ translations:
   Y belt: Pasek Y
   '''{}'' already exists. Replace the stored mesh?': „{}” już istnieje. Zastąpić zapisaną siatkę?
   '''{}'' and ''{}'' already exist. Replace the stored meshes?': „{}” i „{}” już istnieją. Zastąpić zapisane siatki?
+  '(Auto: {})': '(Auto: {})'
+  (Empty): (Pusty)
   (different grade): (inny gatunek)
   (incompatible): (niezgodny)
   (multi-tool): (wielonarzędziowy)

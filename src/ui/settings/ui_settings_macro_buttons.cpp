@@ -13,6 +13,7 @@
 #include "standard_macros.h"
 #include "ui/ui_widget_helpers.h"
 
+#include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
@@ -98,7 +99,7 @@ void MacroButtonsOverlay::populate_dropdowns() {
 
     // === Populate Quick Button Dropdowns ===
     // Options: "(Empty)", then slot display names
-    std::string quick_button_options = std::string("(") + lv_tr("Empty") + ")";
+    std::string quick_button_options = lv_tr("(Empty)");
     for (const auto& slot : StandardMacros::instance().all()) {
         quick_button_options += "\n" + slot.display_name;
     }
@@ -181,24 +182,34 @@ std::vector<std::string> sorted_printer_macros() {
     return macros;
 }
 
+namespace {
+
+// The automatic entry of a macro dropdown: what "no override" resolves to. The
+// brackets and the colon are part of the translated string, so a language writes
+// them its own way.
+std::string automatic_entry(const std::string& name) {
+    return fmt::format(fmt::runtime(lv_tr("(Auto: {})")), name);
+}
+
+} // namespace
+
 void populate_macro_dropdown(lv_obj_t* dropdown, const StandardMacroInfo& info,
                              const std::vector<std::string>& printer_macros) {
     // The first option shows what "no override" resolves to. It follows
     // StandardMacroInfo's own priority, or the row claims one thing while
     // dispatch runs another. The entry is rebuilt on every populate, so it
     // reads in the current language.
-    const std::string auto_prefix = std::string("(") + lv_tr("Auto") + ": ";
     std::string options;
     if (!info.shipped_macro.empty()) {
         // A shipped sequence is multi-line gcode, not a name; printing it raw
         // would fill the dropdown with a script.
-        options = auto_prefix + lv_tr("printer default") + ")";
+        options = automatic_entry(lv_tr("printer default"));
     } else if (!info.detected_macro.empty()) {
-        options = auto_prefix + info.detected_macro + ")";
+        options = automatic_entry(info.detected_macro);
     } else if (!info.fallback_macro.empty()) {
-        options = auto_prefix + info.fallback_macro + ")";
+        options = automatic_entry(info.fallback_macro);
     } else {
-        options = std::string("(") + lv_tr("Empty") + ")";
+        options = lv_tr("(Empty)");
     }
 
     for (const auto& macro : printer_macros) {

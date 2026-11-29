@@ -86,6 +86,8 @@ translations:
   "Y belt": "Courroie Y"
   "'{}' already exists. Replace the stored mesh?": "'{}' existe déjà. Remplacer le maillage enregistré ?"
   "'{}' and '{}' already exist. Replace the stored meshes?": "'{}' et '{}' existent déjà. Remplacer les maillages enregistrés ?"
+  '(Auto: {})': '(Auto : {})'
+  (Empty): (Vide)
   (different grade): (grade différent)
   (incompatible): (incompatible)
   (multi-tool): (multi-outils)
