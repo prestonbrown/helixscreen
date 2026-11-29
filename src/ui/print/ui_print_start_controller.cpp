@@ -73,8 +73,8 @@ PrintStartController::~PrintStartController() {
     if (owns_restore_observers()) {
         const auto& saved = AmsState::instance().pending_tool_map_restore();
         spdlog::warn("[PrintStartController] Destroyed with pending remap restore "
-                     "({} tools on backend {}) — this controller will not restore it",
-                     saved.mapping.size(), saved.backend_index);
+                     "({} tools) — this controller will not restore it",
+                     saved.mapping.size());
     }
 
     // Clear observers before modal cleanup. All four must be reset here, not
@@ -1054,22 +1054,17 @@ helix::PrintStartContext PrintStartController::gather_print_start_context() cons
     ctx.filament_diameter_mm = printer_state_.get_discovery().filament_diameter_mm();
     ctx.has_active_backend = ams.get_backend() != nullptr;
     ctx.multiple_toolheads = helix::ToolState::instance().has_multiple_toolheads();
-    for (int i = 0; i < ams.backend_count(); ++i) {
-        if (auto* backend = ams.get_backend(i)) {
-            // One presenting no filament system feeds the external spool alone,
-            // so the printer's own sensors answer for it, not its lanes.
-            if (backend->get_system_info().presents_filament_system()) {
-                ctx.ams_manages_filament = true;
-            }
-            if (backend->auto_unloads_after_print()) {
-                ctx.any_auto_unload_backend = true;
-            }
-            ctx.toolhead_unaccounted.push_back(backend->toolhead_filament_unaccounted());
-            ctx.toolhead_clearable.push_back(backend->can_clear_unaccounted_toolhead());
-        } else {
-            ctx.toolhead_unaccounted.push_back(std::nullopt);
-            ctx.toolhead_clearable.push_back(false);
+    if (auto* backend = ams.get_backend()) {
+        // One presenting no filament system feeds the external spool alone,
+        // so the printer's own sensors answer for it, not its lanes.
+        if (backend->get_system_info().presents_filament_system()) {
+            ctx.ams_manages_filament = true;
         }
+        if (backend->auto_unloads_after_print()) {
+            ctx.any_auto_unload_backend = true;
+        }
+        ctx.toolhead_unaccounted.push_back(backend->toolhead_filament_unaccounted());
+        ctx.toolhead_clearable.push_back(backend->can_clear_unaccounted_toolhead());
     }
 
     if (reprint_gates_) {
@@ -1333,12 +1328,11 @@ bool restore_landed(const std::vector<int>& saved, const std::vector<int>& live)
 
 helix::PrintStartParams PrintStartController::print_start_params() const {
     const auto ctx = gather_print_start_context();
-    const int backend_idx = helix::print_start::mapped_backend(ctx.mappings);
-    auto* backend = AmsState::instance().get_backend(backend_idx);
+    auto* backend = AmsState::instance().get_backend();
     if (!backend) {
         return {};
     }
-    const auto tool_slots = helix::print_start::full_tool_slots(ctx.mappings, backend_idx);
+    const auto tool_slots = helix::print_start::full_tool_slots(ctx.mappings);
     if (tool_slots.empty()) {
         return {};
     }
@@ -1367,9 +1361,8 @@ bool PrintStartController::apply_filament_remaps() {
         if (sends_remap(m)) {
             return m.mapped_slot;
         }
-        if (!pending.empty() && !m.is_auto && m.mapped_slot >= 0 &&
-            m.mapped_backend == pending.backend_index && m.tool_index >= 0 &&
-            m.tool_index < static_cast<int>(pending.mapping.size()) &&
+        if (!pending.empty() && !m.is_auto && m.mapped_slot >= 0 && m.mapped_backend == 0 &&
+            m.tool_index >= 0 && m.tool_index < static_cast<int>(pending.mapping.size()) &&
             pending.mapping[static_cast<size_t>(m.tool_index)] == m.mapped_slot) {
             return m.mapped_slot;
         }
@@ -1391,28 +1384,9 @@ bool PrintStartController::apply_filament_remaps() {
         return false;
     }
 
-    // Use the backend of the first mapping that asks for a lane; with none,
-    // the pending record's, so a print that remaps nothing never drops it.
-    // Multi-backend remap is not yet supported — warn if mappings span backends.
-    int backend_idx = pending.empty() ? 0 : pending.backend_index;
-    bool backend_set = false;
-    for (const auto& m : mappings) {
-        if (m.mapped_backend >= 0 && lane_for(m) >= 0) {
-            if (!backend_set) {
-                backend_idx = m.mapped_backend;
-                backend_set = true;
-            } else if (m.mapped_backend != backend_idx) {
-                spdlog::warn("[PrintStartController] Mappings span multiple backends "
-                             "({} and {}) — only backend {} will be remapped",
-                             backend_idx, m.mapped_backend, backend_idx);
-                break;
-            }
-        }
-    }
-
-    auto* backend = ams.get_backend(backend_idx);
+    auto* backend = ams.get_backend();
     if (!backend) {
-        spdlog::warn("[PrintStartController] Backend {} not found", backend_idx);
+        spdlog::warn("[PrintStartController] No filament backend to remap");
         return false;
     }
 
@@ -1426,27 +1400,25 @@ bool PrintStartController::apply_filament_remaps() {
     // Only warn when the backend can do NONE of the three.
     if (!helix::printer::can_write_mapping_table(*backend)) {
         if (should_warn_remap_unsupported(*backend)) {
-            spdlog::warn("[PrintStartController] Backend (idx={}) does not support editable tool "
+            spdlog::warn("[PrintStartController] Backend does not support editable tool "
                          "mapping — {} explicit remap(s) will be ignored",
-                         backend_idx, mappings.size());
+                         mappings.size());
             NOTIFY_WARNING("{}",
                            lv_tr("Filament Mapping isn't supported on this printer, so the print "
                                  "uses the tools assigned on the printer"));
         } else {
-            spdlog::debug("[PrintStartController] Backend (idx={}) applies remap via its "
-                          "pre-print path — skipping generic remap send (no warning)",
-                          backend_idx);
+            spdlog::debug("[PrintStartController] Backend applies remap via its "
+                          "pre-print path — skipping generic remap send (no warning)");
         }
         return false;
     }
 
-    // A record for another backend, or one this backend's type no longer
-    // matches, does not describe the table about to be written.
-    if (!pending.empty() &&
-        (pending.backend_index != backend_idx || !pending.matches_type(backend->get_type()))) {
-        spdlog::warn("[PrintStartController] Dropping the pending restore for backend {} ({}): "
-                     "this print remaps backend {} ({})",
-                     pending.backend_index, ams_type_to_string(pending.backend_type), backend_idx,
+    // A record this backend's type no longer matches does not describe the
+    // table about to be written.
+    if (!pending.empty() && !pending.matches_type(backend->get_type())) {
+        spdlog::warn("[PrintStartController] Dropping the pending restore taken from a {}: "
+                     "this print remaps a {}",
+                     ams_type_to_string(pending.backend_type),
                      ams_type_to_string(backend->get_type()));
         ams.clear_pending_tool_map_restore();
         clear_persisted_remap_state();
@@ -1466,12 +1438,11 @@ bool PrintStartController::apply_filament_remaps() {
     if (kept_pending) {
         ams.claim_pending_tool_map_restore();
         spdlog::info("[PrintStartController] Keeping the unrestored firmware mapping ({} tools) "
-                     "from backend {} as this print's snapshot",
-                     ams.pending_tool_map_restore().mapping.size(), backend_idx);
+                     "as this print's snapshot",
+                     ams.pending_tool_map_restore().mapping.size());
     } else {
-        ams.set_pending_tool_map_restore(backend_idx, backend->get_type(), current);
-        spdlog::info("[PrintStartController] Saved firmware mapping ({} tools) from backend {}",
-                     current.size(), backend_idx);
+        ams.set_pending_tool_map_restore(backend->get_type(), current);
+        spdlog::info("[PrintStartController] Saved firmware mapping ({} tools)", current.size());
     }
 
     // Send remap commands for changed mappings only.
@@ -1485,11 +1456,11 @@ bool PrintStartController::apply_filament_remaps() {
         if (lane < 0) {
             continue;
         }
-        // A slot number names a lane only within its own backend.
-        if ((m.mapped_backend < 0 ? 0 : m.mapped_backend) != backend_idx) {
-            spdlog::warn("[PrintStartController] T{} is mapped to backend {}, not the remapped "
-                         "backend {}: not sent",
-                         m.tool_index, m.mapped_backend, backend_idx);
+        // A slot number names a lane of the filament system, backend 0.
+        if (m.mapped_backend > 0) {
+            spdlog::warn("[PrintStartController] T{} is mapped to backend {}, not the filament "
+                         "system: not sent",
+                         m.tool_index, m.mapped_backend);
             continue;
         }
 
@@ -1747,17 +1718,16 @@ void PrintStartController::restore_filament_mapping() {
         return; // NOT delivered: keep the record and the persisted file
     }
 
-    auto* backend = ams.get_backend(saved.backend_index);
+    auto* backend = ams.get_backend();
     if (!backend) {
-        spdlog::warn("[PrintStartController] Backend {} gone — cannot restore mapping",
-                     saved.backend_index);
+        spdlog::warn("[PrintStartController] Backend gone — cannot restore mapping");
         ams.clear_pending_tool_map_restore();
         return;
     }
     if (!saved.matches_type(backend->get_type())) {
-        spdlog::warn("[PrintStartController] Backend {} is now {}, not the {} its mapping was "
+        spdlog::warn("[PrintStartController] Backend is now {}, not the {} its mapping was "
                      "saved from — dropping the restore",
-                     saved.backend_index, ams_type_to_string(backend->get_type()),
+                     ams_type_to_string(backend->get_type()),
                      ams_type_to_string(saved.backend_type));
         finish_restore();
         return;
@@ -1765,9 +1735,8 @@ void PrintStartController::restore_filament_mapping() {
     // Only a table-writing route can take a record back. Without one every
     // entry is refused before it is sent, and the record would retry for good.
     if (backend->get_remap_strategy() != AmsBackend::RemapStrategy::Native) {
-        spdlog::info("[PrintStartController] Backend {} has no mapping table to restore into — "
-                     "dropping the restore",
-                     saved.backend_index);
+        spdlog::info("[PrintStartController] Backend has no mapping table to restore into — "
+                     "dropping the restore");
         finish_restore();
         return;
     }
@@ -1856,7 +1825,7 @@ bool PrintStartController::retained_restore_sendable() const {
     if (saved.empty()) {
         return false;
     }
-    auto* backend = AmsState::instance().get_backend(saved.backend_index);
+    auto* backend = AmsState::instance().get_backend();
     if (!backend) {
         return false;
     }
@@ -1957,13 +1926,12 @@ void PrintStartController::check_restore_confirmed() {
         return;
     }
 
-    auto* backend = AmsState::instance().get_backend(saved.backend_index);
+    auto* backend = AmsState::instance().get_backend();
     if (!backend) {
         // Backend disappeared mid-wait. Nothing can confirm now, and holding the
         // record would block every future restore, so give up on THIS one but
         // leave the persisted file for the next startup to replay.
-        spdlog::warn("[PrintStartController] Backend {} gone while awaiting restore confirmation",
-                     saved.backend_index);
+        spdlog::warn("[PrintStartController] Backend gone while awaiting restore confirmation");
         awaiting_restore_confirmation_ = false;
         ams_data_observer_.reset();
         return;
@@ -2157,7 +2125,8 @@ void PrintStartController::recover_pending_remap(ReportedPrintActivity activity)
         return;
     }
 
-    if (backend_idx < 0 || mapping.empty()) {
+    // The record names backend 0, the printer's filament system.
+    if (backend_idx != 0 || mapping.empty()) {
         spdlog::debug("[PrintStartController] Invalid pending remap entry — removing");
         clear_persisted_remap_state();
         return;
@@ -2172,8 +2141,7 @@ void PrintStartController::recover_pending_remap(ReportedPrintActivity activity)
 
     // Load saved state and decide between immediate vs deferred restore.
     const int type_val = helix::json_util::safe_int(j, "backend_type", 0);
-    ams.set_pending_tool_map_restore(backend_idx, static_cast<AmsType>(type_val),
-                                     std::move(mapping));
+    ams.set_pending_tool_map_restore(static_cast<AmsType>(type_val), std::move(mapping));
     const auto& saved = ams.pending_tool_map_restore();
 
     // If a print is still active, the user's remap is still LOAD-BEARING —
@@ -2185,28 +2153,28 @@ void PrintStartController::recover_pending_remap(ReportedPrintActivity activity)
     // default here, which only means the observer arms when the status lands.
     if (activity == ReportedPrintActivity::Active) {
         spdlog::info("[PrintStartController] Crash recovery: found pending remap "
-                     "({} tools, backend {}) — print still active, "
+                     "({} tools) — print still active, "
                      "deferring restore until print ends",
-                     saved.mapping.size(), saved.backend_index);
+                     saved.mapping.size());
         observe_lifecycle_for_restore();
     } else if (activity == ReportedPrintActivity::Unknown) {
         spdlog::info("[PrintStartController] Crash recovery: found pending remap "
-                     "({} tools, backend {}) — the printer has not reported its print state, "
+                     "({} tools) — the printer has not reported its print state, "
                      "waiting for its first report",
-                     saved.mapping.size(), saved.backend_index);
+                     saved.mapping.size());
         observe_print_report_for_restore();
     } else {
         spdlog::info("[PrintStartController] Crash recovery: found pending remap "
-                     "({} tools, backend {}) — restoring",
-                     saved.mapping.size(), saved.backend_index);
+                     "({} tools) — restoring",
+                     saved.mapping.size());
         restore_filament_mapping();
     }
 }
 
-void adopt_hand_tool_mapping(int backend_index, int tool, int slot) {
+void adopt_hand_tool_mapping(int tool, int slot) {
     auto& ams = AmsState::instance();
     const auto& saved = ams.pending_tool_map_restore();
-    if (saved.empty() || saved.backend_index != backend_index ||
+    if (saved.empty() ||
         job_holds_machine(get_printer_state().print_state().get_print_lifecycle())) {
         return;
     }
@@ -2217,7 +2185,7 @@ void adopt_hand_tool_mapping(int backend_index, int tool, int slot) {
                  "keeps it there",
                  tool, slot);
 
-    auto* backend = ams.get_backend(backend_index);
+    auto* backend = ams.get_backend();
     // On a lane-keyed table the edit took the lane from whichever tool held
     // it, so a saved entry naming that lane would take it back from @p tool.
     if (backend) {

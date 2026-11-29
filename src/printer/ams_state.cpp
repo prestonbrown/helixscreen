@@ -111,16 +111,6 @@ using ams_state_detail::assert_main_thread;
 using ams_state_detail::set_int_if_changed;
 using ams_state_detail::slot_error_state;
 
-namespace {
-
-struct AsyncSyncData {
-    int backend_index;
-    bool full_sync;
-    int slot_index; // Only used if full_sync == false
-};
-
-} // namespace
-
 AmsState& AmsState::instance() {
     // ~9.5KB singleton: relocate to PSRAM on ESP to reclaim internal DRAM (it's
     // app-state, first touched at runtime, never DMA/ISR). No-op elsewhere.
@@ -260,11 +250,6 @@ AmsState::~AmsState() {
 
 void AmsState::init_backend_from_hardware(const helix::PrinterDiscovery& hardware,
                                           IMoonrakerAPI* api, IMoonrakerClient* client) {
-    init_backends_from_hardware(hardware, api, client);
-}
-
-void AmsState::init_backends_from_hardware(const helix::PrinterDiscovery& hardware,
-                                           IMoonrakerAPI* api, IMoonrakerClient* client) {
     const auto& systems = hardware.detected_ams_systems();
     if (systems.empty()) {
         spdlog::debug("[AMS State] No AMS systems detected, skipping");
@@ -284,32 +269,26 @@ void AmsState::init_backends_from_hardware(const helix::PrinterDiscovery& hardwa
         return;
     }
 
-    for (const auto& system : systems) {
-        spdlog::info("[AMS State] Creating backend for: {} ({})", system.name,
-                     ams_type_to_string(system.type));
+    // Discovery names at most one system: a printer has one filament system.
+    const auto& system = systems.front();
+    spdlog::info("[AMS State] Creating backend for: {} ({})", system.name,
+                 ams_type_to_string(system.type));
 
-        auto backend = AmsBackend::create(system.type, api, client, &hardware);
-        if (!backend) {
-            spdlog::warn("[AMS State] Failed to create {} backend", system.name);
-            continue;
-        }
-
-        backend->set_discovery(hardware);
-
-        int index = add_backend(std::move(backend));
-
-        auto* b = get_backend(index);
-        if (b) {
-            auto result = b->start();
-            spdlog::debug("[AMS State] Backend {} started, result={}", index,
-                          static_cast<bool>(result));
-        }
+    auto backend = AmsBackend::create(system.type, api, client, &hardware);
+    if (!backend) {
+        spdlog::warn("[AMS State] Failed to create {} backend", system.name);
+        return;
     }
 
-    spdlog::info("[AMS State] Initialized {} backends", backend_count());
+    backend->set_discovery(hardware);
+    AmsBackend* const started = backend.get();
+    add_backend(std::move(backend));
+    const auto result = started->start();
+    spdlog::debug("[AMS State] Backend {} started, result={}", system.name,
+                  static_cast<bool>(result));
 
     // Sync immediately to propagate static system_info (total_slots, type, etc.)
-    // from the newly created backends to UI subjects. Without this, the
+    // from the newly created backend to UI subjects. Without this, the
     // ams_slot_count gate stays at 0 until the first async event arrives — which
     // may never happen if the backend's initial query returns no matching objects
     // (e.g. native ZMOD IFS without lessWaste per-port sensors).
@@ -338,7 +317,11 @@ int AmsState::add_backend(std::unique_ptr<AmsBackend> backend) {
     }
     const int index = registry_.add(
         std::move(backend), [this](int i, const std::string& event, const std::string& data) {
-            on_backend_event(i, event, data);
+            // The printer's filament system is the first backend registered;
+            // a later one's events are dropped (see add_backend()).
+            if (i == 0) {
+                on_backend_event(event, data);
+            }
         });
     ++backend_generation_;
     invalidate_system_info();
@@ -349,10 +332,6 @@ int AmsState::add_backend(std::unique_ptr<AmsBackend> backend) {
         restart_unclaimed_toolhead_grace();
     }
     return index;
-}
-
-AmsBackend* AmsState::get_backend(int index) const {
-    return registry_.get(index);
 }
 
 std::optional<AmsType> AmsState::primary_type() const {
@@ -367,10 +346,6 @@ double AmsState::printable_y_shrink_mm() const {
 
 std::optional<BackendTraits> AmsState::primary_traits() const {
     return registry_.primary_traits();
-}
-
-int AmsState::backend_count() const {
-    return registry_.count();
 }
 
 bool AmsState::any_filament_batch_in_flight() const {
@@ -394,7 +369,7 @@ void AmsState::clear_backends() {
     registry_.clear();
     ++backend_generation_;
     invalidate_system_info();
-    system_info_snapshots_.clear();
+    system_info_snapshot_ = {};
 
     // Registration stamps indices from 0 again, so the next set of backends
     // takes these blocks of lane ids. A declaration left behind would be
@@ -554,18 +529,18 @@ bool AmsState::active_spool_describes_bypass() const {
 }
 
 AmsBackend* AmsState::get_backend() const {
-    return get_backend(0);
+    return registry_.get(0);
 }
 
 bool AmsState::is_available() const {
     assert_main_thread();
-    const auto primary = system_info(0);
+    const auto primary = system_info();
     return primary && primary->presents_filament_system();
 }
 
 bool AmsState::filament_hardware_absent() const {
     assert_main_thread();
-    const auto primary = system_info(0);
+    const auto primary = system_info();
     return primary && primary->external_spool_only;
 }
 
@@ -582,29 +557,15 @@ void AmsState::set_gcode_response_callback(std::function<void(const std::string&
     registry_.set_gcode_response_callback(std::move(callback));
 }
 
-void AmsState::sync_backend(int backend_index) {
-    assert_main_thread();
-    if (backend_index == 0) {
-        sync_from_backend();
-    }
-}
-
-void AmsState::update_slot_for_backend(int backend_index, int slot_index) {
-    assert_main_thread();
-    if (backend_index == 0) {
-        update_slot(slot_index);
-    }
-}
-
 void AmsState::sync_from_backend() {
     assert_main_thread();
 
-    auto* backend = get_backend(0);
+    auto* backend = get_backend();
     if (!backend) {
         return;
     }
 
-    const auto snapshot = read_system_info(0);
+    const auto snapshot = read_system_info();
     const AmsSystemInfo& info = *snapshot;
 
     registry_.ensure_sinks(0, info.total_slots);
@@ -804,7 +765,7 @@ void AmsState::sync_system_subjects(const AmsSystemInfo& info) {
 
 std::string AmsState::nozzle_heat_blocked_reason() const {
     assert_main_thread();
-    const AmsBackend* backend = get_backend(0);
+    const AmsBackend* backend = get_backend();
     return backend ? backend->nozzle_heat_blocked_reason() : std::string();
 }
 
@@ -822,10 +783,8 @@ bool AmsState::lane_records_ready() const {
     if (connection_lost_) {
         return false;
     }
-    for (int i = 0; i < backend_count(); ++i) {
-        if (const AmsBackend* backend = get_backend(i); backend && !backend->lane_records_ready()) {
-            return false;
-        }
+    if (const AmsBackend* backend = get_backend(); backend && !backend->lane_records_ready()) {
+        return false;
     }
     // With no backend holding it, the bypass record is ours to read first.
     return bypass_record_holder() != nullptr || bypass_store_ == nullptr || bypass_store_read_;
@@ -861,7 +820,7 @@ void AmsState::sync_tool_topology(AmsBackend* backend, const AmsSystemInfo& info
     // Push tool topology to ToolState when the active backend multiplexes tools.
     // Otherwise leave ToolState in its extruder-enumerated state.
     auto& tool_state = helix::ToolState::instance();
-    if (auto topo = helix::build_ams_topology(backend, 0, info)) {
+    if (auto topo = helix::build_ams_topology(backend, info)) {
         tool_state.clear_backend_active_tool();
         tool_state.set_ams_topology(*topo);
         return;
@@ -1059,14 +1018,14 @@ std::optional<AmsState::ToolLane> AmsState::lane_feeding_tool(int tool) const {
     const auto& tools = ToolState::instance().tools();
     if (tool < static_cast<int>(tools.size())) {
         const ToolInfo& wired = tools[static_cast<size_t>(tool)];
-        if (wired.backend_index >= 0 && wired.backend_slot >= 0) {
-            if (AmsBackend* backend = get_backend(wired.backend_index)) {
-                return ToolLane{wired.backend_index, wired.backend_slot,
-                                backend->get_slot_info(wired.backend_slot)};
+        // backend_index is 0 for a tool the filament system feeds, -1 for direct drive.
+        if (wired.backend_index == 0 && wired.backend_slot >= 0) {
+            if (AmsBackend* backend = get_backend()) {
+                return ToolLane{wired.backend_slot, backend->get_slot_info(wired.backend_slot)};
             }
         }
     }
-    AmsBackend* backend = get_backend(0);
+    AmsBackend* backend = get_backend();
     if (!backend) {
         return std::nullopt;
     }
@@ -1082,7 +1041,7 @@ std::optional<AmsState::ToolLane> AmsState::lane_feeding_tool(int tool) const {
     if (!fed) {
         return std::nullopt;
     }
-    return ToolLane{0, slot, *fed};
+    return ToolLane{slot, *fed};
 }
 
 void AmsState::set_viewed_unit(int unit_index) {
@@ -1092,7 +1051,7 @@ void AmsState::set_viewed_unit(int unit_index) {
     if (viewed_unit_ == unit_index)
         return;
     viewed_unit_ = unit_index;
-    if (auto* backend = get_backend(0)) {
+    if (auto* backend = get_backend()) {
         const AmsSystemInfo info = backend->get_system_info();
         publish_viewed_unit_disconnected(&info);
     } else {
@@ -1393,7 +1352,7 @@ bool AmsState::write_slot_name(lv_subject_t* subject, size_t buf_size, const Slo
 void AmsState::refresh_slot_names() {
     assert_main_thread();
     bool changed = false;
-    if (auto* backend = get_backend(0)) {
+    if (auto* backend = get_backend()) {
         const AmsSystemInfo info = backend->get_system_info();
         for (int i = 0; i < std::min(info.total_slots, kMaxSlots); ++i) {
             const SlotInfo* slot = info.get_slot_global(i);
@@ -1512,7 +1471,7 @@ bool AmsState::write_slot_subjects(AmsBackend& backend, int slot_index, const Sl
 void AmsState::update_slot(int slot_index) {
     assert_main_thread();
 
-    auto* backend = get_backend(0);
+    auto* backend = get_backend();
     if (!backend || slot_index < 0) {
         return;
     }
@@ -1531,7 +1490,7 @@ void AmsState::update_slot(int slot_index) {
             sync_current_loaded_from_backend();
         }
 
-        if (const auto info = read_system_info(0); info && !info->slot_absent(slot_index)) {
+        if (const auto info = read_system_info(); info && !info->slot_absent(slot_index)) {
             sync_tag_spool_link(*backend, slot_index, slot);
         }
 
@@ -1540,39 +1499,39 @@ void AmsState::update_slot(int slot_index) {
     }
 }
 
-void AmsState::on_backend_event(int backend_index, const std::string& event,
-                                const std::string& data) {
-    spdlog::trace("[AMS State] Received event '{}' data='{}' from backend {}", event, data,
-                  backend_index);
+void AmsState::on_backend_event(const std::string& event, const std::string& data) {
+    spdlog::trace("[AMS State] Received event '{}' data='{}'", event, data);
 
     // The backend's data has moved; readers between here and the queued sync
     // read it again rather than serve the reading from before the event.
     invalidate_system_info();
 
-    auto queue_sync = [backend_index](bool full_sync, int slot_index, bool ends_operation = false) {
-        helix::ui::queue_update(
-            "AmsState::on_backend_event", [backend_index, full_sync, slot_index, ends_operation]() {
-                // Skip if shutdown is in progress - AmsState singleton may be destroyed
-                if (ams_state_detail::shutting_down()) {
-                    return;
-                }
+    auto queue_sync = [](bool full_sync, int slot_index, bool ends_operation = false) {
+        helix::ui::queue_update("AmsState::on_backend_event",
+                                [full_sync, slot_index, ends_operation]() {
+                                    // Skip if shutdown is in progress - AmsState singleton may be
+                                    // destroyed
+                                    if (ams_state_detail::shutting_down()) {
+                                        return;
+                                    }
 
-                if (ends_operation && backend_index == 0) {
-                    AmsState::instance().release_optimistic_action();
-                }
+                                    if (ends_operation) {
+                                        AmsState::instance().release_optimistic_action();
+                                    }
 
-                if (full_sync) {
-                    AmsState::instance().sync_backend(backend_index);
-                } else {
-                    AmsState::instance().update_slot_for_backend(backend_index, slot_index);
-                }
+                                    if (full_sync) {
+                                        AmsState::instance().sync_from_backend();
+                                    } else {
+                                        AmsState::instance().update_slot(slot_index);
+                                    }
 
-                // Wake anything watching for backend data to land. Bumped AFTER
-                // the sync so an observer that re-reads backend state sees the
-                // synced values, not the previous ones. Main thread already (we
-                // are inside the queue_update body), so the subject write is safe.
-                AmsState::instance().bump_data_revision();
-            });
+                                    // Wake anything watching for backend data to land. Bumped AFTER
+                                    // the sync so an observer that re-reads backend state sees the
+                                    // synced values, not the previous ones. Main thread already (we
+                                    // are inside the queue_update body), so the subject write is
+                                    // safe.
+                                    AmsState::instance().bump_data_revision();
+                                });
     };
 
     if (event == AmsBackend::EVENT_STATE_CHANGED) {
@@ -1668,9 +1627,9 @@ void AmsState::bump_slots_version_from_sync() {
     lv_subject_set_int(&slots_version_, current + 1);
 }
 
-std::shared_ptr<const AmsSystemInfo> AmsState::read_system_info(int backend_index) const {
+std::shared_ptr<const AmsSystemInfo> AmsState::read_system_info() const {
     assert_main_thread();
-    auto* backend = get_backend(backend_index);
+    auto* backend = get_backend();
     if (!backend) {
         return nullptr;
     }
@@ -1678,33 +1637,23 @@ std::shared_ptr<const AmsSystemInfo> AmsState::read_system_info(int backend_inde
     // advances the generation, and the next system_info() reads again.
     const uint64_t generation = system_info_generation_.load(std::memory_order_acquire);
     auto info = std::make_shared<const AmsSystemInfo>(backend->get_system_info());
-    if (system_info_snapshots_.size() <= static_cast<size_t>(backend_index)) {
-        system_info_snapshots_.resize(static_cast<size_t>(backend_index) + 1);
-    }
-    system_info_snapshots_[static_cast<size_t>(backend_index)] = {info, generation};
+    system_info_snapshot_ = {info, generation};
     return info;
 }
 
-std::shared_ptr<const AmsSystemInfo> AmsState::system_info(int backend_index) const {
+std::shared_ptr<const AmsSystemInfo> AmsState::system_info() const {
     assert_main_thread();
-    if (backend_index < 0) {
-        return nullptr;
+    if (system_info_snapshot_.info && system_info_snapshot_.generation ==
+                                          system_info_generation_.load(std::memory_order_acquire)) {
+        return system_info_snapshot_.info;
     }
-    const size_t i = static_cast<size_t>(backend_index);
-    if (i < system_info_snapshots_.size()) {
-        const auto& snapshot = system_info_snapshots_[i];
-        if (snapshot.info &&
-            snapshot.generation == system_info_generation_.load(std::memory_order_acquire)) {
-            return snapshot.info;
-        }
-    }
-    return read_system_info(backend_index);
+    return read_system_info();
 }
 
 void AmsState::set_detail_env_unit(int unit) {
     assert_main_thread();
     detail_env_unit_ = unit;
-    if (auto* backend = get_backend(0)) {
+    if (auto* backend = get_backend()) {
         const AmsSystemInfo info = backend->get_system_info();
         mirror_detail_env_subjects(backend, &info);
     } else {
@@ -2128,7 +2077,7 @@ void AmsState::sync_current_loaded_from_backend() {
         return;
     }
 
-    if (const auto snapshot = read_system_info(0)) {
+    if (const auto snapshot = read_system_info()) {
         sync_current_loaded_from_backend(*snapshot);
     }
 }
@@ -2172,70 +2121,21 @@ void AmsState::sync_current_loaded_from_backend(const AmsSystemInfo& primary_inf
         return;
     }
 
-    // Search ALL backends to find the one with filament loaded.
-    // In multi-backend setups (e.g., AMS_1 + AMS_2), only one backend
-    // will have filament actively loaded at a time.
-    // primary_info stands for backend 0; the others are read through system_info(),
-    // and the *_hold pointers keep a secondary reading alive while *_info points at it.
-    AmsBackend* loaded_backend = nullptr;
-    const AmsSystemInfo* loaded_info = &primary_info;
-    std::shared_ptr<const AmsSystemInfo> loaded_hold;
-    int slot_index = -1;
-    bool filament_loaded = false;
     // While a load/unload works a head, the header names THAT head. Only the
     // header: the card, filament_loaded and the Spoolman active spool describe
     // the carriage, so they read the loaded lane below. The backend owns the
     // classification (operation_working_slot); this side only formats it.
+    AmsBackend* const backend = get_backend();
     AmsBackend* working_backend = nullptr;
-    const AmsSystemInfo* working_info = nullptr;
-    std::shared_ptr<const AmsSystemInfo> working_hold;
     int working_slot = -1;
-
-    const auto& backends = registry_.backends();
-    for (size_t idx = 0; idx < backends.size(); ++idx) {
-        auto& b = backends[idx];
-        if (!b)
-            continue;
-        std::shared_ptr<const AmsSystemInfo> secondary;
-        if (idx != 0) {
-            secondary = system_info(static_cast<int>(idx));
-            if (!secondary)
-                continue;
-        }
-        const AmsSystemInfo& info = (idx == 0) ? primary_info : *secondary;
-        if (!working_backend && info.operation_working_slot >= 0) {
-            working_backend = b.get();
-            working_info = &info;
-            working_hold = secondary;
-            working_slot = info.operation_working_slot;
-        }
-        if (loaded_backend) {
-            continue;
-        }
-        if (info.filament_loaded) {
-            loaded_backend = b.get();
-            loaded_info = &info;
-            loaded_hold = secondary;
-            slot_index = info.current_slot;
-            filament_loaded = true;
-            continue;
-        }
-        if (info.current_slot == -2 && b->is_bypass_active()) {
-            loaded_backend = b.get();
-            loaded_info = &info;
-            loaded_hold = secondary;
-            slot_index = -2;
-        }
+    if (backend && primary_info.operation_working_slot >= 0) {
+        working_backend = backend;
+        working_slot = primary_info.operation_working_slot;
     }
 
-    // Fallback to primary backend for bypass check if no loaded backend found
-    if (!loaded_backend) {
-        loaded_backend = backends[0].get();
-        if (loaded_backend) {
-            slot_index = primary_info.current_slot;
-            filament_loaded = primary_info.filament_loaded;
-        }
-    }
+    AmsBackend* const loaded_backend = backend;
+    const int slot_index = primary_info.current_slot;
+    const bool filament_loaded = primary_info.filament_loaded;
 
     if (!loaded_backend) {
         set_current_loaded_defaults();
@@ -2357,7 +2257,7 @@ void AmsState::sync_current_loaded_from_backend(const AmsSystemInfo& primary_inf
         // The header is written once per sync: an operation's working head
         // below takes it, so the carriage slot does not flash in first.
         if (!working_backend) {
-            set_current_slot_header(*loaded_backend, *loaded_info, slot_index);
+            set_current_slot_header(*loaded_backend, primary_info, slot_index);
         }
 
         // Remaining weight (Spoolman or backend) and measured length, either or both
@@ -2378,7 +2278,7 @@ void AmsState::sync_current_loaded_from_backend(const AmsSystemInfo& primary_inf
     }
 
     if (working_backend) {
-        set_current_slot_header(*working_backend, *working_info, working_slot);
+        set_current_slot_header(*working_backend, primary_info, working_slot);
     }
 
     spdlog::trace("[AMS State] Synced current loaded - slot={}, has_weight={}", slot_index,
@@ -2421,23 +2321,11 @@ void AmsState::clear_active_spool_if(int spool_id) {
 }
 
 bool AmsState::external_spool_feeds() const {
-    const AmsBackend* primary = get_backend();
-    if (primary == nullptr) {
+    const AmsBackend* backend = get_backend();
+    if (backend == nullptr || backend->is_bypass_active()) {
         return true;
     }
-    for (int i = 0; i < backend_count(); ++i) {
-        const AmsBackend* b = get_backend(i);
-        if (b == nullptr) {
-            continue;
-        }
-        if (b->is_bypass_active()) {
-            return true;
-        }
-        if (b->is_filament_loaded() && b->get_current_slot() >= 0) {
-            return false;
-        }
-    }
-    return true;
+    return !(backend->is_filament_loaded() && backend->get_current_slot() >= 0);
 }
 
 AmsError AmsState::commit_slot_edit(int slot_index, const SlotInfo& original, const SlotInfo& info,

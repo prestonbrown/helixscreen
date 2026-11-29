@@ -238,16 +238,11 @@ void RecoveryModalPresenter::present(const helix::ErrorEvent& e) {
             helix::ActionPromptManager::dismiss_active();
             return;
         }
-        AmsState& ams = AmsState::instance();
-        for (int i = 0; i < ams.backend_count(); ++i) {
-            const AmsBackend* backend = ams.get_backend(i);
-            const auto* dedup = backend ? backend->as<helix::IFirmwarePromptDedup>() : nullptr;
-            if (dedup && dedup->duplicates_firmware_prompt(title) &&
-                prompt_buttons_all_own(*dedup)) {
-                spdlog::debug("[RecoveryModal] closing duplicate firmware prompt: {}", title);
-                helix::ActionPromptManager::dismiss_active();
-                break;
-            }
+        const AmsBackend* backend = AmsState::instance().get_backend();
+        const auto* dedup = backend ? backend->as<helix::IFirmwarePromptDedup>() : nullptr;
+        if (dedup && dedup->duplicates_firmware_prompt(title) && prompt_buttons_all_own(*dedup)) {
+            spdlog::debug("[RecoveryModal] closing duplicate firmware prompt: {}", title);
+            helix::ActionPromptManager::dismiss_active();
         }
     }
 }

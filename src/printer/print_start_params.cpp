@@ -61,21 +61,11 @@ bool plugin_drops_tool_map(const PrintStartParams& params, PluginFeatureState pl
     return params.count("tools") > 0 && plugin_start_tools != PluginFeatureState::Ready;
 }
 
-int mapped_backend(const std::vector<ToolMapping>& mappings) {
-    for (const auto& m : mappings) {
-        if (!m.is_auto && m.mapped_slot >= 0 && m.tool_index >= 0) {
-            return m.mapped_backend < 0 ? 0 : m.mapped_backend;
-        }
-    }
-    return 0;
-}
-
-std::map<int, int> full_tool_slots(const std::vector<ToolMapping>& mappings, int backend_idx) {
+std::map<int, int> full_tool_slots(const std::vector<ToolMapping>& mappings) {
     std::map<int, int> slots;
     for (const auto& m : mappings) {
         // A slot number names a lane only within its own backend.
-        if (m.is_auto || m.mapped_slot < 0 || m.tool_index < 0 ||
-            (m.mapped_backend < 0 ? 0 : m.mapped_backend) != backend_idx) {
+        if (m.is_auto || m.mapped_slot < 0 || m.tool_index < 0 || m.mapped_backend > 0) {
             continue;
         }
         slots[m.tool_index] = m.mapped_slot;

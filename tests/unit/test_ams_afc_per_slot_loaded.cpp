@@ -273,7 +273,7 @@ TEST_CASE("AFC topology marks the lane seated in each head, mounted or parked",
     afc.feed_stepper("lane3", on(tooled_lane(), "extruder1"));
     afc.feed_stepper("lane4", on(hub_loaded_lane(), "extruder1"));
 
-    auto topo = helix::build_ams_topology(&afc, 0);
+    auto topo = helix::build_ams_topology(&afc);
     REQUIRE(topo.has_value());
     REQUIRE(topo->tool_extruder ==
             std::vector<std::string>{"extruder", "extruder1", "extruder1", "extruder1"});
@@ -281,7 +281,7 @@ TEST_CASE("AFC topology marks the lane seated in each head, mounted or parked",
 
     SECTION("a lane leaving its head leaves the head holding nothing") {
         afc.feed_stepper("lane3", on(idle_lane(), "extruder1"));
-        topo = helix::build_ams_topology(&afc, 0);
+        topo = helix::build_ams_topology(&afc);
         REQUIRE(topo.has_value());
         CHECK(topo->tool_seated == std::vector<bool>{true, false, false, false});
     }

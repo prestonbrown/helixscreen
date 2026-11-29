@@ -235,7 +235,7 @@ TEST_CASE("remap restore: halted Klipper does not consume the saved mapping",
     h.set_klippy(state);
 
     // Print ended with T0->slot 2, T1->slot 1 needing to go back.
-    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1}, 0);
+    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1});
 
     PrintStartControllerTestAccess::restore(h.controller);
 
@@ -276,7 +276,7 @@ TEST_CASE("remap restore: refused sends retain the record for replay", "[remap-r
     // it — the file recover_pending_remap() replays on the next startup.
     const auto record = write_pending_record();
 
-    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1}, 0);
+    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1});
     PrintStartControllerTestAccess::restore(h.controller);
 
     REQUIRE(be.backend->calls.size() == 2); // both differing entries attempted
@@ -298,7 +298,7 @@ TEST_CASE("remap restore: a refused record retries once the backend accepts it",
     Harness h;
     h.set_klippy(KlippyState::READY);
 
-    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1}, 0);
+    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1});
     PrintStartControllerTestAccess::restore(h.controller);
     helix::ui::UpdateQueue::instance().drain();
     REQUIRE(be.backend->calls.size() == 2); // T0->2 refused, T1->1 sent
@@ -343,7 +343,7 @@ TEST_CASE("remap restore: a new print keeps the retained snapshot and disarms it
     h.set_klippy(KlippyState::READY);
 
     // Print A's restore is refused, and its retry is armed.
-    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1}, 0);
+    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1});
     PrintStartControllerTestAccess::restore(h.controller);
     helix::ui::UpdateQueue::instance().drain();
     REQUIRE(be.backend->calls.size() == 2);
@@ -402,7 +402,7 @@ TEST_CASE("remap restore: a deferred restore is the next print's snapshot and se
     be.backend->firmware_reports({1, 2});
     Harness h;
     h.set_klippy(KlippyState::SHUTDOWN);
-    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1}, 0);
+    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1});
     PrintStartControllerTestAccess::restore(h.controller);
     REQUIRE(be.backend->calls.empty());
 
@@ -437,7 +437,7 @@ TEST_CASE("remap restore: another controller's print start stands down a deferre
     ScopedCountingBackend be{{1, 2}};
     Harness h; // controller A, whose restore is waiting on Klipper
     h.set_klippy(KlippyState::SHUTDOWN);
-    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1}, 0);
+    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1});
     PrintStartControllerTestAccess::restore(h.controller);
     REQUIRE(be.backend->calls.empty());
 
@@ -464,7 +464,7 @@ TEST_CASE("remap restore: a print that sends nothing keeps the pending record",
     be.backend->reported_slots = 2; // T0's own lane 2 is on a detached unit
     Harness h;
     h.set_klippy(KlippyState::READY);
-    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1}, 0);
+    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1});
     PrintStartControllerTestAccess::restore(h.controller);
     REQUIRE(be.backend->calls.size() == 2); // T0 refused, T1 sent
 
@@ -512,7 +512,7 @@ TEST_CASE("remap restore: two controllers armed on one print restore it once",
     be.backend->echoes_firmware = true; // the record outlives the first send
     Harness h;
     h.set_klippy(KlippyState::READY);
-    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1}, 0);
+    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1});
 
     helix::ui::PrintSelectDetailView view_a;
     h.controller.set_detail_view(&view_a);
@@ -543,11 +543,11 @@ TEST_CASE("remap restore: a tool mapped by hand outside a print is not reverted"
     be.backend->reported_slots = 2;
     Harness h;
     h.set_klippy(KlippyState::READY);
-    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1}, 0);
+    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1});
 
     SECTION("the edit becomes the tool's entry") {
         be.backend->locally_assume({3, 2}); // the user put T0 on lane 3
-        helix::ui::adopt_hand_tool_mapping(0, 0, 3);
+        helix::ui::adopt_hand_tool_mapping(0, 3);
         CHECK(pending_mapping() == std::vector<int>{3, 1});
         be.backend->reported_slots = 4;
         PrintStartControllerTestAccess::restore(h.controller);
@@ -557,13 +557,8 @@ TEST_CASE("remap restore: a tool mapped by hand outside a print is not reverted"
 
     SECTION("an edit that leaves nothing to restore ends the record") {
         be.backend->locally_assume({2, 1});
-        helix::ui::adopt_hand_tool_mapping(0, 1, 1);
+        helix::ui::adopt_hand_tool_mapping(1, 1);
         CHECK(pending_mapping().empty());
-    }
-
-    SECTION("an edit on another backend leaves the record alone") {
-        helix::ui::adopt_hand_tool_mapping(1, 0, 3);
-        CHECK(pending_mapping() == std::vector<int>{2, 1});
     }
 }
 
@@ -583,7 +578,7 @@ TEST_CASE("remap restore: each printer keeps its own pending record on disk",
     h.controller.set_detail_view(&view);
 
     // Printer A: a print remapped T1, and its restore is still pending.
-    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1}, 0);
+    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1});
     view.set_filament_mappings({row(1, 3, true)});
     REQUIRE(PrintStartControllerTestAccess::apply_remaps(h.controller));
 
@@ -624,7 +619,7 @@ TEST_CASE("remap restore: a refused restore carried through a print clears once 
     be.backend->reported_slots = 2;
     Harness h;
     h.set_klippy(KlippyState::READY);
-    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1}, 0);
+    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1});
     PrintStartControllerTestAccess::restore(h.controller);
     REQUIRE(be.backend->calls.size() == 2);
     be.backend->firmware_reports({1, 1}); // T1's restore landed, T0's was refused
@@ -664,7 +659,7 @@ TEST_CASE("remap restore: a record from another filament system is not reused",
     be.backend->firmware_reports({1, 2});
     Harness h;
     h.set_klippy(KlippyState::READY);
-    AmsState::instance().set_pending_tool_map_restore(0, AmsType::HAPPY_HARE, {2, 1});
+    AmsState::instance().set_pending_tool_map_restore(AmsType::HAPPY_HARE, {2, 1});
 
     SECTION("print start snapshots the live table instead") {
         CHECK(AmsState::instance().collect_firmware_routing().head(0) == 1);
@@ -700,7 +695,7 @@ TEST_CASE("remap restore: a backend with no mapping table drops the record unsen
     h.set_klippy(KlippyState::READY);
 
     const auto record = write_pending_record();
-    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1}, 0);
+    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1});
 
     PrintStartControllerTestAccess::restore(h.controller);
 
@@ -786,7 +781,7 @@ TEST_CASE("remap restore: a printer switch drops the record", "[remap-restore][1
     ScopedCountingBackend be{{1, 2}};
     Harness h;
     h.set_klippy(KlippyState::READY);
-    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1}, 0);
+    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1});
 
     helix::PrinterCacheRegistry::instance().invalidate_all();
     CHECK(pending_mapping().empty());
@@ -809,7 +804,7 @@ TEST_CASE("remap restore: an unparsable record file is moved aside", "[remap-res
     };
 
     // A print start with a remap persists over an empty file, the torn bytes kept aside.
-    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1}, 0);
+    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1});
     helix::ui::PrintSelectDetailView view;
     h.controller.set_detail_view(&view);
     view.set_filament_mappings({row(1, 3, true)});
@@ -829,7 +824,7 @@ TEST_CASE("remap restore: a tool unmapped before the print does not hold the rec
     be.backend->echoes_firmware = true;
     Harness h;
     h.set_klippy(KlippyState::READY);
-    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, -1}, 0);
+    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, -1});
 
     SECTION("the firmware confirming T0 ends it") {
         PrintStartControllerTestAccess::restore(h.controller);
@@ -857,11 +852,32 @@ TEST_CASE("remap restore: assigning a tool in lane settings updates the pending 
     ScopedCountingBackend be{{1, 2}};
     Harness h;
     h.set_klippy(KlippyState::READY);
-    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1}, 0);
+    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1});
 
     REQUIRE(helix::ui::lane_settings::commit_assigned_tool(*be.backend, 3, 0));
     REQUIRE(be.backend->calls.size() == 1);
     CHECK(pending_mapping() == std::vector<int>{3, 1});
+}
+
+TEST_CASE("remap restore: a lane settings edit on a backend AmsState does not hold leaves the "
+          "record alone",
+          "[remap-restore][1859]") {
+    LVGLTestFixture fx;
+    ConfigDirGuard config_dir{"remap_lane_settings_other"};
+    ScopedCountingBackend be{{1, 2}};
+    auto second_owned = std::make_unique<CountingAfcBackend>();
+    second_owned->current = {1, 2};
+    CountingAfcBackend* const second = second_owned.get();
+    REQUIRE(AmsState::instance().add_backend(std::move(second_owned)) == 1);
+    Harness h;
+    h.set_klippy(KlippyState::READY);
+    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1});
+
+    // The edit lands on that backend's table; the record is backend 0's.
+    REQUIRE(helix::ui::lane_settings::commit_assigned_tool(*second, 3, 0));
+    REQUIRE(second->calls.size() == 1);
+    CHECK(be.backend->calls.empty());
+    CHECK(pending_mapping() == std::vector<int>{2, 1});
 }
 
 TEST_CASE("remap restore: a hand edit that takes a saved lane releases it",
@@ -872,11 +888,11 @@ TEST_CASE("remap restore: a hand edit that takes a saved lane releases it",
     Harness h;
     h.set_klippy(KlippyState::READY);
     // The printer's own map had T1 on lane 2 and T2 on lane 1.
-    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {0, 2, 1}, 0);
+    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {0, 2, 1});
 
     // The user puts T0 on lane 2 by hand; a lane-keyed table unmaps T1 there.
     be.backend->locally_assume({2, -1, 0});
-    helix::ui::adopt_hand_tool_mapping(0, 0, 2);
+    helix::ui::adopt_hand_tool_mapping(0, 2);
     CHECK(pending_mapping() == std::vector<int>{2, -1, 1});
 
     PrintStartControllerTestAccess::restore(h.controller);
@@ -885,14 +901,14 @@ TEST_CASE("remap restore: a hand edit that takes a saved lane releases it",
     CHECK(be.backend->calls[0].slot == 1);
 }
 
-TEST_CASE("remap restore: a print that names no backend keeps another backend's record",
+TEST_CASE("remap restore: a print with only Auto rows keeps the held record",
           "[remap-restore][1859]") {
     LVGLTestFixture fx;
-    ConfigDirGuard config_dir{"remap_other_backend"};
+    ConfigDirGuard config_dir{"remap_all_auto"};
     ScopedCountingBackend be{{1, 2}};
     Harness h;
     h.set_klippy(KlippyState::READY);
-    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1}, 1);
+    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1});
 
     helix::ToolMapping auto_row;
     auto_row.tool_index = 0;
@@ -902,7 +918,7 @@ TEST_CASE("remap restore: a print that names no backend keeps another backend's 
     view.set_filament_mappings({auto_row});
     PrintStartControllerTestAccess::apply_remaps(h.controller);
     CHECK(pending_mapping() == std::vector<int>{2, 1});
-    CHECK(AmsState::instance().pending_tool_map_restore().backend_index == 1);
+    CHECK(AmsState::instance().pending_tool_map_restore().backend_index == 0);
     h.controller.set_detail_view(nullptr);
 }
 
@@ -1107,7 +1123,7 @@ TEST_CASE("remap restore: a refusal past the backend's checks is not retried per
     Harness h;
     h.set_klippy(KlippyState::READY);
 
-    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 2}, 0);
+    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 2});
     PrintStartControllerTestAccess::restore(h.controller);
     helix::ui::UpdateQueue::instance().drain();
     REQUIRE(be.backend->calls.size() == 1);
@@ -1130,7 +1146,7 @@ TEST_CASE("remap restore: a tool unmapped before the print is left unmapped",
     h.set_klippy(KlippyState::READY);
 
     // T0 had no lane before the print; T1's lane is on the detached unit.
-    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {-1, 3}, 0);
+    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {-1, 3});
     PrintStartControllerTestAccess::restore(h.controller);
     helix::ui::UpdateQueue::instance().drain();
     REQUIRE(be.backend->calls.size() == 1);
@@ -1199,7 +1215,7 @@ TEST_CASE("remap restore: CFS retries when the box reports the refused bay's uni
     REQUIRE(cfs->get_system_info().total_slots == 4);
     REQUIRE_FALSE(cfs->can_set_tool_mapping(0, 5).success());
 
-    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {5}, 0);
+    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {5});
     PrintStartControllerTestAccess::restore(h.controller);
     helix::ui::UpdateQueue::instance().drain();
     REQUIRE(cfs->sent.empty());
@@ -1256,7 +1272,7 @@ TEST_CASE("remap restore: ready Klipper consumes the snapshot, sending only what
     Harness h;
     h.set_klippy(KlippyState::READY);
 
-    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1}, 0);
+    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1});
     PrintStartControllerTestAccess::restore(h.controller);
 
     if (already_matches) {
@@ -1283,7 +1299,7 @@ TEST_CASE("remap restore: deferred restore fires when Klipper becomes ready",
     ScopedCountingBackend be{{1, 2}};
     Harness h;
     h.set_klippy(KlippyState::SHUTDOWN);
-    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1}, 0);
+    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1});
 
     PrintStartControllerTestAccess::restore(h.controller);
     REQUIRE(be.backend->calls.empty());
@@ -1321,7 +1337,7 @@ TEST_CASE("remap restore: previous job's terminal state does not revert fresh re
     REQUIRE(lv_subject_get_int(h.ps.print_state().get_print_lifecycle_subject()) ==
             static_cast<int>(PrintState::Complete));
 
-    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1}, 0);
+    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1});
     PrintStartControllerTestAccess::observe_for_restore(h.controller);
     helix::ui::UpdateQueue::instance().drain();
 
@@ -1339,7 +1355,7 @@ TEST_CASE("remap restore: latch arms when this job goes live, fires at its end",
 
     // Same stale-terminal registration as above: nothing may fire yet.
     h.report("complete", "previous.gcode");
-    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1}, 0);
+    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1});
     PrintStartControllerTestAccess::observe_for_restore(h.controller);
     helix::ui::UpdateQueue::instance().drain();
     REQUIRE(be.backend->calls.empty());
@@ -1383,7 +1399,7 @@ TEST_CASE(
     be.backend->echoes_firmware = true;
     Harness h;
     h.set_klippy(KlippyState::READY);
-    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1}, 0);
+    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1});
     PrintStartControllerTestAccess::restore(h.controller);
 
     // Commands went out to a ready Klipper, but a send is not proof, so the record stays.
@@ -1407,7 +1423,7 @@ TEST_CASE("remap restore: firmware confirms only the mapping that matches the sn
     be.backend->echoes_firmware = true;
     Harness h;
     h.set_klippy(KlippyState::READY);
-    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1}, 0);
+    PrintStartControllerTestAccess::seed_saved_mapping(h.controller, {2, 1});
     PrintStartControllerTestAccess::restore(h.controller);
     REQUIRE_FALSE(pending_mapping().empty());
 

@@ -187,14 +187,9 @@ namespace {
 printer_images::HardwareFacts detected_hardware_facts() {
     printer_images::HardwareFacts facts;
     AmsState& ams = AmsState::instance();
-    for (int i = 0; i < ams.backend_count(); ++i) {
-        const AmsBackend* backend = ams.get_backend(i);
-        if (!backend) {
-            continue;
-        }
-        if (backend->get_system_info().presents_filament_system()) {
-            facts.filament_systems.push_back(backend->get_type());
-        }
+    if (const AmsBackend* backend = ams.get_backend();
+        backend && backend->get_system_info().presents_filament_system()) {
+        facts.filament_systems.push_back(backend->get_type());
     }
     const auto& caps = get_printer_state().capabilities_state();
     facts.enclosure_top = caps.enclosure_top_fitted();

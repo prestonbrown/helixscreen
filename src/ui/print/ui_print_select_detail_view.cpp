@@ -2709,8 +2709,9 @@ void PrintSelectDetailView::refresh_print_cost() {
             if (m.tool_index != tool || m.mapped_slot < 0) {
                 continue;
             }
+            // A slot number names a lane of the filament system, backend 0.
             const AmsBackend* backend =
-                AmsState::instance().get_backend(m.mapped_backend < 0 ? 0 : m.mapped_backend);
+                m.mapped_backend > 0 ? nullptr : AmsState::instance().get_backend();
             if (backend == nullptr) {
                 return std::nullopt;
             }

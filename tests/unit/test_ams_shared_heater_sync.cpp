@@ -115,7 +115,7 @@ TEST_CASE("Shared heater: the backend's answer reaches the tool topology",
     IndxHelper backend;
     backend.set_discovery(indx_discovery());
     backend.feed(mounted(1));
-    auto topo = helix::build_ams_topology(&backend, 0);
+    auto topo = helix::build_ams_topology(&backend);
     REQUIRE(topo.has_value());
     CHECK(topo->heads_share_heater);
 }

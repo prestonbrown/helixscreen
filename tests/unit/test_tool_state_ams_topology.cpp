@@ -721,7 +721,7 @@ TEST_CASE("A tool changer's topology allows an empty carriage",
           "[tool-state][ams-topology][empty-carriage]") {
     helix::AmsBackendToolChanger tc(nullptr, nullptr);
     tc.set_discovered_tools({"T0", "T1"});
-    auto topo = helix::build_ams_topology(&tc, 0);
+    auto topo = helix::build_ams_topology(&tc);
     REQUIRE(topo.has_value());
     CHECK(topo->allows_empty_carriage);
     CHECK(topo->active_tool == -1);
@@ -891,7 +891,7 @@ TEST_CASE("A lane backend's topology does not allow an empty carriage",
           "[tool-state][ams-topology][tool_switcher][1784]") {
     helix::AmsBackendAfc afc(nullptr, nullptr);
     REQUIRE(afc.owns_tool_mapping_table());
-    auto topo = helix::build_ams_topology(&afc, 0);
+    auto topo = helix::build_ams_topology(&afc);
     REQUIRE(topo.has_value());
     CHECK_FALSE(topo->allows_empty_carriage);
 }
@@ -905,7 +905,7 @@ TEST_CASE_METHOD(ToolStateFixture,
     UpdateQueue::instance().drain();
     const auto feed = [&afc](const nlohmann::json& frame) { afc.fire_status(frame); };
     const auto publish = [&afc] {
-        auto topo = helix::build_ams_topology(&afc, 0);
+        auto topo = helix::build_ams_topology(&afc);
         REQUIRE(topo.has_value());
         ToolState::instance().set_ams_topology(*topo);
         UpdateQueue::instance().drain();
@@ -1085,7 +1085,7 @@ TEST_CASE("build_ams_topology carries each lane's extruder",
           "[tool-state][ams-topology][physical-heads]") {
     helix::AmsBackendMock mock(4);
     mock.set_stealth_mode(true);
-    auto topo = helix::build_ams_topology(&mock, 0);
+    auto topo = helix::build_ams_topology(&mock);
     REQUIRE(topo.has_value());
     REQUIRE(topo->tool_count == 20);
     REQUIRE(topo->tool_extruder.size() == 20);
@@ -1211,7 +1211,7 @@ TEST_CASE("build_ams_topology's 1:1 fallback counts the slots in the snapshot it
     info.units.push_back(unit);
     info.total_slots = 3;
 
-    auto topo = helix::build_ams_topology(&afc, 0, info);
+    auto topo = helix::build_ams_topology(&afc, info);
     REQUIRE(topo.has_value());
     CHECK(topo->tool_count == 3);
     CHECK(topo->tool_to_slot == std::vector<int>{0, 1, 2});

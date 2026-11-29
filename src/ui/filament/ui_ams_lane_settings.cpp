@@ -153,7 +153,10 @@ bool commit_assigned_tool(AmsBackend& backend, int slot, int tool) {
         helix::ui::notify_ams_error(result, lv_tr("Couldn't assign the tool"));
         return false;
     }
-    helix::ui::adopt_hand_tool_mapping(backend.backend_index(), tool, slot);
+    // Only the registered backend's map can be the pending restore's.
+    if (&backend == helix::AmsState::instance().get_backend()) {
+        helix::ui::adopt_hand_tool_mapping(tool, slot);
+    }
     return true;
 }
 

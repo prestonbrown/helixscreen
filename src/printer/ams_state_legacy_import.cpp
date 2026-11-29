@@ -95,7 +95,7 @@ void AmsState::start_legacy_spool_import(const std::string& tool_spools_path) {
 
 void AmsState::run_legacy_spool_import() {
     assert_main_thread();
-    AmsBackend* backend = get_backend(0);
+    AmsBackend* backend = get_backend();
     const uint64_t generation = legacy_import_.generation;
     auto token = async_lifetime_.token();
 
@@ -112,7 +112,7 @@ void AmsState::run_legacy_spool_import() {
         if (backend->supports_per_tool_spool_assignment()) {
             for (const auto& [tool, spool_id] : links) {
                 const auto lane = lane_feeding_tool(tool);
-                if (!lane || lane->backend_index != 0) {
+                if (!lane) {
                     spdlog::info("{} tool {} spool {}: no lane feeds it, kept", kTag, tool,
                                  spool_id);
                     legacy_import_.owed[tool] = spool_id;

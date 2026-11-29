@@ -176,7 +176,7 @@ FilamentAccountingController::fallback_sender(PluginFeatureState accounting, Act
 
 FeedEntry FilamentAccountingController::feed_for_tool(int tool_index) {
     if (const auto lane = AmsState::instance().lane_feeding_tool(tool_index)) {
-        if (const AmsBackend* backend = AmsState::instance().get_backend(lane->backend_index)) {
+        if (const AmsBackend* backend = AmsState::instance().get_backend()) {
             FeedEntry feed = feed_for_slot(*backend, lane->slot);
             feed.tool = tool_index;
             return feed;
@@ -190,11 +190,7 @@ FeedEntry FilamentAccountingController::feed_for_tool(int tool_index) {
 std::vector<FeedSignal> FilamentAccountingController::signals_now() {
     std::vector<FeedSignal> signals;
     auto& ams = AmsState::instance();
-    for (int i = 0; i < ams.backend_count(); ++i) {
-        const AmsBackend* backend = ams.get_backend(i);
-        if (backend == nullptr) {
-            continue;
-        }
+    if (const AmsBackend* backend = ams.get_backend()) {
         for (const AmsBackend::FeedSlotSignal& source : backend->feed_slot_signals()) {
             FeedSignal sig{source.object, source.path, {}};
             for (const auto& [value, slot] : source.value_slots) {
@@ -222,14 +218,8 @@ std::vector<FeedSignal> FilamentAccountingController::signals_now() {
 }
 
 bool FilamentAccountingController::backends_manage_active_spool() {
-    auto& ams = AmsState::instance();
-    for (int i = 0; i < ams.backend_count(); ++i) {
-        const AmsBackend* backend = ams.get_backend(i);
-        if (backend != nullptr && backend->manages_active_spool()) {
-            return true;
-        }
-    }
-    return false;
+    const AmsBackend* backend = AmsState::instance().get_backend();
+    return backend != nullptr && backend->manages_active_spool();
 }
 
 bool FilamentAccountingController::macros_set_active_spool() {

@@ -91,7 +91,7 @@ const tray::UnitShell* view_shell(const helix::AmsSystemInfo& info, int unit_ind
 }
 
 const tray::UnitShell* view_shell(int unit_index, bool has_dryer) {
-    auto* backend = helix::AmsState::instance().get_backend(0);
+    auto* backend = helix::AmsState::instance().get_backend();
     return backend ? view_shell(backend->get_system_info(), unit_index, has_dryer) : nullptr;
 }
 
@@ -101,7 +101,7 @@ int s_view_unit = -1;
 } // namespace
 
 bool unit_has_physical_tray(int unit_index) {
-    auto* backend = helix::AmsState::instance().get_backend(0);
+    auto* backend = helix::AmsState::instance().get_backend();
     if (!backend || backend->has_physical_tray())
         return true;
     // A backend whose own feeders have no housing can still carry a unit that does (an ACE
@@ -116,7 +116,7 @@ bool unit_has_physical_tray() {
 /// The lid the unit's climate data calls for: any reading gets glass. Asked
 /// in flat style too, where per-lane readings show without the box.
 tray::LidMode unit_lid_mode(int unit_index) {
-    auto* backend = helix::AmsState::instance().get_backend(0);
+    auto* backend = helix::AmsState::instance().get_backend();
     helix::AmsUnit unit;
     bool dryer = false;
     if (backend) {
@@ -1530,7 +1530,7 @@ bool clear_slot_spool(int slot) {
         NOTIFY_INFO(lv_tr("External spool cleared"));
         return true;
     }
-    auto* backend = helix::AmsState::instance().get_backend(0);
+    auto* backend = helix::AmsState::instance().get_backend();
     if (!backend) {
         NOTIFY_WARNING(lv_tr("Multi-Filament System not available"));
         return false;
@@ -1629,7 +1629,7 @@ bool ams_dispatch_backend_action(AmsContextMenu::MenuAction action, int slot,
         return true;
     }
 
-    auto* backend = helix::AmsState::instance().get_backend(0);
+    auto* backend = helix::AmsState::instance().get_backend();
     if (!backend) {
         NOTIFY_WARNING(lv_tr("Multi-Filament System not available"));
         return true;
@@ -1772,7 +1772,7 @@ void clear_if_lane_unchanged(int slot) {
     }
     const InsertOfferSnapshot shown = it->second.shown;
     offers.erase(it);
-    auto* backend = helix::AmsState::instance().get_backend(0);
+    auto* backend = helix::AmsState::instance().get_backend();
     if (!backend || !(InsertOfferSnapshot::of(backend->get_slot_info(slot)) == shown)) {
         spdlog::debug("[AMS] Slot {} changed since the same-spool notice; Clear ignored", slot);
         return;
@@ -1809,7 +1809,7 @@ void offer_clear_after_unverified_insert(int slot) {
                       slot);
         return;
     }
-    auto* backend = helix::AmsState::instance().get_backend(0);
+    auto* backend = helix::AmsState::instance().get_backend();
     if (!backend ||
         clear_spool_blocked_by_print(get_printer_state().print_state().get_print_lifecycle(),
                                      backend->slot_is_actively_loaded(slot)) ||

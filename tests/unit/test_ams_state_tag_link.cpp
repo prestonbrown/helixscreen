@@ -373,7 +373,7 @@ TEST_CASE_METHOD(TagLinkFixture, "a tag arriving in a single-slot update links i
     frame();
     backend->tag_ids[0] = kTaggedSpool;
     backend->force_slot_status(0, SlotStatus::AVAILABLE);
-    AmsState::instance().update_slot_for_backend(0, 0);
+    AmsState::instance().update_slot(0);
     ui::UpdateQueue::instance().drain();
     CHECK(linked() == kTaggedSpool);
 }
@@ -391,7 +391,7 @@ TEST_CASE_METHOD(TagLinkFixture, "a single-slot update from a box off the bus is
     backend->unit_absent = true;
     backend->force_slot_status(0, SlotStatus::EMPTY);
     frame();
-    AmsState::instance().update_slot_for_backend(0, 0);
+    AmsState::instance().update_slot(0);
     ui::UpdateQueue::instance().drain();
 
     backend->unit_absent = false;

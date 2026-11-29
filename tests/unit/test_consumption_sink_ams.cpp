@@ -291,12 +291,12 @@ TEST_CASE_METHOD(LVGLTestFixture, "AmsState: slots a backend reports after add g
     mock->set_multi_unit_mode(true);
     const int grown = mock->get_system_info().total_slots;
     REQUIRE(grown > 4);
-    ams.sync_backend(0);
+    ams.sync_from_backend();
     CHECK(FilamentConsumptionTrackerTestAccess::ams_sink_count() ==
           static_cast<std::size_t>(grown));
 
     // A second sync with no new slots registers nothing more.
-    ams.sync_backend(0);
+    ams.sync_from_backend();
     CHECK(FilamentConsumptionTrackerTestAccess::ams_sink_count() ==
           static_cast<std::size_t>(grown));
 
@@ -385,13 +385,13 @@ class TeardownOrderBackend : public helix::AmsBackendMock {
     TeardownOrderBackend(int slots, std::vector<std::string>& log)
         : helix::AmsBackendMock(slots), log_(log) {}
     void persist_slot_weight(int slot_index, float, float) override {
-        const bool registered = helix::AmsState::instance().get_backend(0) == this;
+        const bool registered = helix::AmsState::instance().get_backend() == this;
         log_.push_back("flush slot " + std::to_string(slot_index) +
                        (registered ? " registered" : " unregistered"));
     }
     void stop() override {
-        log_.push_back(helix::AmsState::instance().get_backend(0) == this ? "stop registered"
-                                                                          : "stop unregistered");
+        log_.push_back(helix::AmsState::instance().get_backend() == this ? "stop registered"
+                                                                         : "stop unregistered");
         helix::AmsBackendMock::stop();
     }
 
@@ -461,7 +461,7 @@ TEST_CASE_METHOD(
     helix::AmsState::instance().clear_backends();
 
     CHECK(log == std::vector<std::string>{"flush slot 0 registered", "stop unregistered"});
-    CHECK(helix::AmsState::instance().get_backend(0) == nullptr);
+    CHECK(helix::AmsState::instance().get_backend() == nullptr);
 }
 
 // Teardown runs before_disconnect() while the client still reaches the printer

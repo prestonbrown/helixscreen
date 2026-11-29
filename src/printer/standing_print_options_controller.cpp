@@ -60,12 +60,7 @@ StandingPrintOptionsController::StandingPrintOptionsController(IMoonrakerAPI* ap
 }
 
 std::string StandingPrintOptionsController::render_now() {
-    auto& ams = AmsState::instance();
-    std::vector<const AmsBackend*> backends;
-    for (int i = 0; i < ams.backend_count(); ++i) {
-        backends.push_back(ams.get_backend(i));
-    }
-    return render_standing_gcode(backends);
+    return render_standing_gcode(AmsState::instance().get_backend());
 }
 
 void StandingPrintOptionsController::on_plugin_probed() {

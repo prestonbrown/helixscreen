@@ -24,13 +24,13 @@ namespace helix {
 using ams_state_detail::assert_main_thread;
 
 // Declared in ams_tool_topology.h; see there for what nullopt means to callers.
-std::optional<helix::ToolTopology> build_ams_topology(AmsBackend* backend, int backend_index) {
+std::optional<helix::ToolTopology> build_ams_topology(AmsBackend* backend) {
     if (!backend || !backend->owns_tool_mapping_table())
         return std::nullopt;
-    return build_ams_topology(backend, backend_index, backend->get_system_info());
+    return build_ams_topology(backend, backend->get_system_info());
 }
 
-std::optional<helix::ToolTopology> build_ams_topology(AmsBackend* backend, int backend_index,
+std::optional<helix::ToolTopology> build_ams_topology(AmsBackend* backend,
                                                       const AmsSystemInfo& info) {
     if (!backend)
         return std::nullopt;
@@ -63,7 +63,6 @@ std::optional<helix::ToolTopology> build_ams_topology(AmsBackend* backend, int b
     topo.tool_to_slot = std::move(mapping);
     topo.active_tool = backend->get_current_tool();
     topo.allows_empty_carriage = backend->carriage_can_be_empty();
-    topo.backend_index = backend_index;
     topo.heads_share_heater = backend->heads_share_heater();
     topo.tools_are_lanes = backend->tool_numbers_name_lanes();
     return topo;
@@ -101,55 +100,45 @@ std::vector<helix::AvailableSlot> AmsState::collect_available_slots() const {
     std::vector<helix::AvailableSlot> slots;
     assert_main_thread();
 
-    const auto& backends = registry_.backends();
-    for (size_t bi = 0; bi < backends.size(); ++bi) {
-        const auto& backend = backends[bi];
-        if (!backend) {
+    AmsBackend* const backend = get_backend();
+    const auto snapshot = system_info();
+    if (!backend || !snapshot) {
+        return slots;
+    }
+    const AmsSystemInfo& info = *snapshot;
+    bool multi_unit = info.units.size() > 1;
+
+    for (size_t pos = 0; pos < info.units.size(); ++pos) {
+        const AmsUnit& unit = info.units[pos];
+        if (unit.absent) {
             continue;
         }
-
-        const auto snapshot = system_info(static_cast<int>(bi));
-        if (!snapshot) {
-            continue;
-        }
-        const AmsSystemInfo& info = *snapshot;
-        bool multi_unit = info.units.size() > 1;
-
-        for (size_t pos = 0; pos < info.units.size(); ++pos) {
-            const AmsUnit& unit = info.units[pos];
-            if (unit.absent) {
-                continue;
+        for (const auto& slot_info : unit.slots) {
+            helix::AvailableSlot as;
+            as.slot_index = slot_info.global_index;
+            as.local_slot_index = slot_info.slot_index;
+            as.backend_index = 0;
+            as.color_rgb = slot_info.color_rgb;
+            as.multi_color_hexes = slot_info.multi_color_hexes;
+            as.finish = slot_info.finish();
+            as.translucent = slot_info.translucent;
+            as.material = slot_info.material;
+            as.material_required = slot_info.material_required;
+            as.is_empty =
+                (slot_info.status == SlotStatus::EMPTY || slot_info.status == SlotStatus::UNKNOWN);
+            as.ghost = helix::ui::classify_lane(slot_info) == helix::ui::LaneState::Ghosted;
+            as.remaining_weight_g = slot_info.remaining_weight_g;
+            as.current_tool_mapping = slot_info.mapped_tool;
+            as.unit_index = unit.unit_index;
+            as.noun = backend->lane_noun();
+            if (multi_unit) {
+                // The name the overview's unit card shows, so both surfaces agree.
+                as.unit_display_name = helix::ui::unit_display_name(unit, static_cast<int>(pos));
             }
-            for (const auto& slot_info : unit.slots) {
-                helix::AvailableSlot as;
-                as.slot_index = slot_info.global_index;
-                as.local_slot_index = slot_info.slot_index;
-                as.backend_index = static_cast<int>(bi);
-                as.color_rgb = slot_info.color_rgb;
-                as.multi_color_hexes = slot_info.multi_color_hexes;
-                as.finish = slot_info.finish();
-                as.translucent = slot_info.translucent;
-                as.material = slot_info.material;
-                as.material_required = slot_info.material_required;
-                as.is_empty = (slot_info.status == SlotStatus::EMPTY ||
-                               slot_info.status == SlotStatus::UNKNOWN);
-                as.ghost = helix::ui::classify_lane(slot_info) == helix::ui::LaneState::Ghosted;
-                as.remaining_weight_g = slot_info.remaining_weight_g;
-                as.current_tool_mapping = slot_info.mapped_tool;
-                as.unit_index = unit.unit_index;
-                as.noun = backend->lane_noun();
-                if (multi_unit) {
-                    // The name the overview's unit card shows, so both surfaces agree.
-                    as.unit_display_name =
-                        helix::ui::unit_display_name(unit, static_cast<int>(pos));
-                }
-                slots.push_back(std::move(as));
-            }
+            slots.push_back(std::move(as));
         }
     }
-
-    spdlog::debug("[AmsState] Collected {} available slots from {} backends", slots.size(),
-                  backends.size());
+    spdlog::debug("[AmsState] Collected {} available slots", slots.size());
     return slots;
 }
 
@@ -160,7 +149,7 @@ AmsState::seed_tool_mappings(const std::vector<helix::GcodeToolInfo>& tools,
     // head the firmware routes it to, so the seed every gate reads says exactly
     // that. A colour match or a free-lane guess there would name a lane Print
     // never uses.
-    auto* backend = get_backend(0);
+    auto* backend = get_backend();
     if (backend && !helix::printer::print_carries_out_stored_pick(backend->get_remap_strategy())) {
         return helix::FilamentMapper::effective_mappings(tools, slots, /*auto_color_map=*/false,
                                                          collect_firmware_routing(),
@@ -173,7 +162,7 @@ std::vector<helix::ToolMapping>
 AmsState::seed_tool_mappings(const std::vector<helix::GcodeToolInfo>& tools,
                              const std::vector<helix::AvailableSlot>& slots,
                              bool auto_color_map) const {
-    auto* backend = get_backend(0);
+    auto* backend = get_backend();
     const auto guess =
         backend && helix::printer::remap_carries_out_seed(backend->get_remap_strategy())
             ? helix::FreeLaneGuess::Allowed
@@ -184,7 +173,7 @@ AmsState::seed_tool_mappings(const std::vector<helix::GcodeToolInfo>& tools,
 
 helix::FirmwareRouting AmsState::collect_firmware_routing() const {
     assert_main_thread();
-    auto* backend = get_backend(0);
+    auto* backend = get_backend();
     if (!backend) {
         return helix::FirmwareRouting::identity();
     }
@@ -207,10 +196,9 @@ const helix::PendingToolMapRestore& AmsState::pending_tool_map_restore() const {
     return pending_tool_map_restore_;
 }
 
-void AmsState::set_pending_tool_map_restore(int backend_index, AmsType backend_type,
-                                            std::vector<int> mapping) {
+void AmsState::set_pending_tool_map_restore(AmsType backend_type, std::vector<int> mapping) {
     assert_main_thread();
-    pending_tool_map_restore_.backend_index = backend_index;
+    pending_tool_map_restore_.backend_index = 0;
     pending_tool_map_restore_.backend_type = backend_type;
     pending_tool_map_restore_.mapping = std::move(mapping);
     pending_tool_map_restore_.outlived_a_print = false;
@@ -251,7 +239,7 @@ bool AmsState::effective_auto_match() const {
     // auto-match there leaves color proximity rewriting the print's routing with
     // no way for the user to decline it.
     bool user_choice_honored = false;
-    if (auto* backend = get_backend(0)) {
+    if (auto* backend = get_backend()) {
         user_choice_honored = helix::printer::can_remap(*backend);
 
         // HOLD: kPreprintSeedFollowsUserSetting (ams_state.h) carries the full

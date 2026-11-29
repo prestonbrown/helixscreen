@@ -437,7 +437,7 @@ void mock_seed_ready() {
 // app_boot_ui() below: test_mode would route MoonrakerManager through the
 // unlinkable app-layer mock arms). So this constructs AmsBackendMock directly,
 // bypassing the factory, and installs it as AmsState's active backend the same
-// way a real backend would install via AmsState::init_backends_from_hardware().
+// way a real backend would install via AmsState::init_backend_from_hardware().
 // set_multi_unit_mode(true) alone (no HELIX_MOCK_AMS_STATE scenario) never
 // spawns AmsBackendMock's internal scenario_thread_ — only "loading"/"bypass"
 // initial-state scenarios do that — so this stays thread-free, matching R1's

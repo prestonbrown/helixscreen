@@ -369,7 +369,7 @@ void ToolState::set_ams_topology(const ToolTopology& topo) {
             t.name = helix::ui::tool_label(i);
             // A lane is no physical tool: its head's label is head_identity()'s.
             t.display_label = topo.tools_are_lanes ? std::string() : noun_tool_label(t.name, i);
-            t.backend_index = topo.backend_index;
+            t.backend_index = 0; // fed by the filament system
             t.backend_slot =
                 (i < static_cast<int>(topo.tool_to_slot.size())) ? topo.tool_to_slot[i] : -1;
             // Seated before the version bump below, so nothing that reads the
