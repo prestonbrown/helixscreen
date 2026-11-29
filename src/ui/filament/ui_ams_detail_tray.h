@@ -50,6 +50,7 @@ struct TrayState {
     TrayColors color{};
     TrayOpacities opa = kDarkOpa;
     const tray::UnitShell* shell = nullptr; // nullptr draws the generic box
+    helix::UnitColors colors;               // the user's colors for the unit the shell draws
     float spool_size = 0;
     bool art = false;        // the unit's baked art stands in for the tray, which draws nothing
     int32_t art_drawn_h = 0; // the art's drawn height, while it is shown

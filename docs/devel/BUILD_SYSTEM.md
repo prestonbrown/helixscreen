@@ -17,11 +17,9 @@ make pi-docker
 # Build for Raspberry Pi 32-bit (armhf/armv7l)
 make pi32-docker
 
-# Build for Flashforge Adventurer 5M (armv7-a/ARM32)
-make ad5m-docker
-
-# Build for Elegoo Centauri Carbon 1 (armv7-a/ARM32)
-make cc1-docker
+# Build the unified armv7 binary (armv7-a/ARM32, static glibc): the Flashforge
+# Adventurer 5M and the Elegoo Centauri Carbon 1 both run this one binary
+make armv7-docker         # Aliases: ad5m-docker, cc1-docker
 
 # Build the unified MIPS binary (MIPS32r2, static/musl): Creality K1 series,
 # FlashForge AD5X and FlashForge Creator 5 Pro all run this one binary
@@ -33,8 +31,7 @@ make k2-docker
 # Verify the binaries
 file build/pi/bin/helix-screen     # ELF 64-bit LSB, ARM aarch64
 file build/pi32/bin/helix-screen   # ELF 32-bit LSB, ARM, EABI5
-file build/ad5m/bin/helix-screen   # ELF 32-bit LSB, ARM, EABI5
-file build/cc1/bin/helix-screen    # ELF 32-bit LSB, ARM, EABI5
+file build/armv7/bin/helix-screen  # ELF 32-bit LSB, ARM, EABI5 (static)
 file build/mips/bin/helix-screen   # ELF 32-bit LSB, MIPS32 rel2 (static)
 file build/k2/bin/helix-screen     # ELF 32-bit LSB, ARM, EABI5
 ```
@@ -47,8 +44,7 @@ Docker images are **automatically built** on first use - no manual setup require
 |--------|---------|--------------|---------|------------------|
 | **Raspberry Pi (64-bit)** | `make pi-docker` | aarch64 (ARM64) | DRM/fbdev | `build/pi/` |
 | **Raspberry Pi (32-bit)** | `make pi32-docker` | armv7-a (armhf) | DRM/fbdev | `build/pi32/` |
-| **Adventurer 5M** | `make ad5m-docker` | armv7-a (hard-float) | fbdev | `build/ad5m/` |
-| **Centauri Carbon 1** | `make cc1-docker` | armv7-a (hard-float) | fbdev | `build/cc1/` |
+| **Adventurer 5M, Centauri Carbon 1** | `make armv7-docker` (aliases `ad5m-docker`, `cc1-docker`) | armv7-a (hard-float, static glibc) | fbdev | `build/armv7/` |
 | **Creality K1 series, FlashForge AD5X, FlashForge Creator 5 Pro** | `make mips-docker` (aliases `k1-docker`, `ad5x-docker`, `creator5-docker`) | MIPS32r2, nan2008 (static musl) | fbdev | `build/mips/` |
 | **Creality K2** | `make k2-docker` | armv7-a (musl) | fbdev | `build/k2/` |
 | **x86_64 SBC / mini PC (kiosk)** | `make x86-all-docker` | x86_64 (glibc 2.31) | DRM/fbdev | `build/x86/`, `build/x86-fbdev/` |
@@ -57,9 +53,9 @@ Docker images are **automatically built** on first use - no manual setup require
 
 ### How It Works
 
-1. **Docker Toolchains**: Each target has a Dockerfile (`docker/Dockerfile.pi`, `docker/Dockerfile.pi32`, `docker/Dockerfile.ad5m`, etc.) that contains the cross-compiler, sysroot libraries, and build tools.
+1. **Docker Toolchains**: Each target has a Dockerfile (`docker/Dockerfile.pi`, `docker/Dockerfile.pi32`, `docker/Dockerfile.armv7`, etc.) that contains the cross-compiler, sysroot libraries, and build tools.
 
-2. **Auto-Build Images**: When you run `make pi-docker`, `make pi32-docker`, or `make ad5m-docker`, the build system automatically:
+2. **Auto-Build Images**: When you run `make pi-docker`, `make pi32-docker`, or `make armv7-docker`, the build system automatically:
    - Checks if the Docker image exists
    - Builds the image if missing (takes 2-5 minutes first time)
    - Runs the cross-compilation inside the container
@@ -127,8 +123,7 @@ make pi-docker           # Raspberry Pi 64-bit via Docker (DRM only)
 make pi-all-docker       # Raspberry Pi 64-bit — both DRM + fbdev (single pass)
 make pi32-docker         # Raspberry Pi 32-bit via Docker (DRM only)
 make pi32-all-docker     # Raspberry Pi 32-bit — both DRM + fbdev (single pass)
-make ad5m-docker         # Adventurer 5M via Docker
-make cc1-docker          # Centauri Carbon 1 via Docker
+make armv7-docker        # Adventurer 5M + Centauri Carbon 1 via Docker (one binary)
 make k1-docker           # Creality K1 series via Docker (static/musl)
 make k2-docker           # Creality K2 series via Docker (tested on K2 Plus)
 make x86-all-docker      # x86_64 kiosk — both DRM + fbdev (single pass)
@@ -138,8 +133,8 @@ make docker-toolchains   # Pre-build all Docker images
 # Direct cross-compilation (requires toolchain installed on host)
 make pi                  # Raspberry Pi 64-bit (needs aarch64-linux-gnu-gcc)
 make pi32                # Raspberry Pi 32-bit (needs arm-linux-gnueabihf-gcc)
-make ad5m                # Adventurer 5M (needs arm-linux-gnueabihf-gcc)
-make cc1                 # Centauri Carbon 1 (needs arm-linux-gnueabihf-gcc)
+make armv7               # Adventurer 5M + Centauri Carbon 1 (needs arm-none-linux-gnueabihf-gcc;
+                         # ad5m and cc1 are spellings of it)
 make mips                # Unified MIPS: K1, AD5X, Creator 5 Pro (needs the ct-ng mipsel-k1-linux-musl toolchain; aliases k1, ad5x, creator5)
 make k2                  # Creality K2 (needs Bootlin armv7-eabihf-musl toolchain)
 
@@ -164,23 +159,44 @@ make cross-info          # Show cross-compilation help
 - **Docker Image**: `helixscreen/toolchain-pi32` (Debian Bullseye)
 - **Coverage**: Pi 2, 3, 4, 5 running 32-bit Raspberry Pi OS / MainsailOS
 
-#### Flashforge Adventurer 5M
-- **CPU**: Cortex-A7 (32-bit ARM, hard-float)
-- **Toolchain**: `arm-linux-gnueabihf-gcc` (GCC 8.3)
-- **Display**: 800×480 framebuffer (`/dev/fb0`)
-- **Input**: evdev for touch (`/dev/input/event4`)
-- **C Library**: glibc 2.25 (requires older toolchain for compatibility)
-- **RAM**: 110MB total (~36MB available with Klipper running)
-- **Docker Image**: `helixscreen/toolchain-ad5m` (Debian Buster)
+#### Unified armv7: Flashforge Adventurer 5M and Elegoo Centauri Carbon 1
+One binary, `make armv7` / `make armv7-docker` (`ad5m` and `cc1` are spellings of
+the same target), built into `build/armv7/` with `-DHELIX_PLATFORM_ARMV7`. Both boards
+are Cortex-A7, armv7-a hard-float, so the build is ARM GCC 10.3
+(`arm-none-linux-gnueabihf-gcc`), `-Os`, LTO and section GC, linked fully `-static`
+against glibc: the boards' own glibc 2.25 and 2.23 never matter. It reports the platform
+key `armv7`, and `helix::board::resolve` tells the boards apart at runtime: a host with
+an executable `/usr/bin/update-cosmos` (OpenCentauri COSMOS) is the Centauri Carbon,
+every other host the AD5M, the same rule the installer's `detect_platform()` applies.
+Anything that differs per board asks `helix::board::current_info()`: the panel, touch
+calibration, cache paths, and whether the sysfs PWM controller carries a buzzer (the
+AD5M's does; the Centauri Carbon's drives its backlight and is never probed).
 
-#### Elegoo Centauri Carbon 1
-- **SoC**: Allwinner R528 / sun8iw20 (Cortex-A7 dual-core, armv7-a hard-float)
-- **Toolchain**: ARM GCC 10.3 (`arm-none-linux-gnueabihf-gcc`)
-- **Display**: 480×272 framebuffer (`/dev/fb0`), 32bpp ARGB8888
-- **Input**: evdev for touch (Goodix gt9xxnew_ts on `/dev/input/event1`)
-- **C Library**: glibc 2.23 (static linking avoids version conflicts)
-- **RAM**: 112MB total (~34MB available with Klipper running)
-- **Docker Image**: `helixscreen/toolchain-cc1` (Debian Bookworm)
+The build links all four font tiers (`micro tiny medium large`), the label printer and
+gesture recognition. The AD5M's own two tiers already link the same font objects, so
+the CC1's tiers cost it nothing: measured at 16,793,512 bytes stripped either way, and
+16,949,160 with the label printer (+152 KiB). A release publishes the binary as two
+packages, `helixscreen-ad5m.zip` and `helixscreen-cc1.zip` (`make release-armv7`), each
+pruned to its own board's splash classes and printer renders and carrying its own
+preset. There is no `helixscreen-armv7.zip`: a deployed binary asks for its platform
+key's asset first and its board's second (`helix::platform::release_asset_keys`), so it
+lands on its own board's package. Docker image: `helixscreen/toolchain-armv7`
+(`docker/Dockerfile.armv7`, Debian Bookworm).
+
+- **Adventurer 5M**: 800×480 framebuffer (`/dev/fb0`), evdev touch (`/dev/input/event4`),
+  110MB RAM (~36MB available with Klipper running)
+- **Centauri Carbon 1**: Allwinner R528 / sun8iw20 (dual-core), 480×272 framebuffer
+  (`/dev/fb0`, 32bpp ARGB8888), Goodix gt9xxnew_ts touch on `/dev/input/event1`, 112MB
+  RAM (~34MB available with Klipper running)
+- **ad5m-br** (Klipper Mod's buildroot) stays its own target: buildroot's toolchain,
+  dynamic linking, the AD5M's tiers only. It defines `-DHELIX_PLATFORM_AD5M` and keeps the
+  compile-time `ad5m` key and board, with no runtime probe: Klipper Mod runs it in a chroot
+  whose view need not show the probe's markers.
+- An `armv7` host that shows neither board's evidence takes the board its package is for
+  (the install's release_info.json `asset_name`, `helixscreen-ad5m.zip` or `helixscreen-cc1.zip`),
+  with a warning; a package never overrides a board's own markers. With no package either,
+  it runs as `Generic` (no buzzer probe, no board panel table, no rollback, no update
+  package) and logs a warning naming the probes it tried.
 
 #### Creality K1 Series — Static (K1C, K1 Max)
 - **CPU**: Ingenic X2000E (MIPS32r2 dual-core @ 1.2 GHz)
@@ -237,8 +253,7 @@ make cross-info          # Show cross-compilation help
 docker/
 ├── Dockerfile.pi          # Pi 64-bit toolchain (Debian Bullseye, GCC 10)
 ├── Dockerfile.pi32        # Pi 32-bit toolchain (Debian Bullseye, GCC 10)
-├── Dockerfile.ad5m        # AD5M toolchain (Debian Buster, GCC 8)
-├── Dockerfile.cc1         # CC1 toolchain (Debian Bookworm, ARM GCC 10.3)
+├── Dockerfile.armv7       # Unified armv7 toolchain: AD5M, CC1 (Debian Bookworm, ARM GCC 10.3)
 ├── Dockerfile.mips        # Unified MIPS toolchain: K1, AD5X, Creator 5 Pro (ct-ng musl, GCC 13.2)
 ├── Dockerfile.k2          # K2 toolchain (Bootlin armv7-eabihf-musl, GCC 12)
 ├── Dockerfile.snapmaker-u1 # Snapmaker U1 toolchain
@@ -256,7 +271,7 @@ The Dockerfiles handle:
 Cross-compilation is handled by `mk/cross.mk`, which defines:
 
 ```makefile
-# Set target platform (native, pi, pi32, ad5m, cc1, mips, k1, ad5x, k2, ...)
+# Set target platform (native, pi, pi32, armv7, ad5m, cc1, mips, k1, ad5x, k2, ...)
 PLATFORM_TARGET ?= native
 
 # Cross-compiler configuration
@@ -299,14 +314,14 @@ colima status                   # Check if running
 **Docker image build fails:**
 ```bash
 # Rebuild with no cache
-docker build --no-cache -t helixscreen/toolchain-ad5m -f docker/Dockerfile.ad5m docker/
+docker build --no-cache -t helixscreen/toolchain-armv7 -f docker/Dockerfile.armv7 docker/
 ```
 
 **"file format not recognized" linker error:**
 This means a library was built for the wrong architecture. Clean and rebuild:
 ```bash
-rm -rf build/ad5m lib/wpa_supplicant/wpa_supplicant/*.a
-make ad5m-docker
+rm -rf build/armv7 lib/wpa_supplicant/wpa_supplicant/*.a
+make armv7-docker
 ```
 
 **std::filesystem undefined references (AD5M only):**
@@ -371,7 +386,7 @@ Details: `docs/devel/printers/CREALITY_K2_SUPPORT.md` § "Stock firmware and Jac
 scp build/pi/bin/helix-screen pi@mainsailos.local:~/
 
 # Adventurer 5M (via SSH or SD card)
-scp build/ad5m/bin/helix-screen root@192.168.1.x:/usr/data/
+scp build/armv7/bin/helix-screen root@192.168.1.x:/usr/data/
 ```
 
 ### Logging on Target
@@ -542,7 +557,7 @@ The script optimizes for **fast builds** by sharing artifacts from the main tree
 2. **Adopts the main tree's mtimes** for every byte-identical file — without this, nothing below actually saves you anything (see next section)
 3. **Clones compiled libraries** — `libhv.a`, `libwpa_client.a` from main tree
 4. **Symlinks tools** — `node_modules/`, `.venv/`
-5. **Clones build objects** — copies `build/obj/` and `build/generated/` from the main tree (APFS clonefile on macOS; plain copy on Linux)
+5. **Clones build objects** — copies `build/obj/` and `build/generated/` from the main tree (APFS clonefile on macOS costs no disk; on ext4 and other filesystems without reflinks it is a full copy of `build/obj/`, which takes real disk and time per worktree)
 6. **Configures ccache for cross-worktree reuse** — so the worktree builds against the *same* ccache the main tree populated, when ccache is installed (see below)
 7. **Validates architecture** — wrong-arch `.o`/`.a` files (left by a prior cross-compile) are detected and cleared so `make` rebuilds them correctly
 8. **Configures git** — `.git/info/exclude` + `--skip-worktree` keep `git status` clean despite the symlinks. `--skip-worktree` covers the symlinked submodules only: on a private checkout it would hide a real change of pinned revision from `git status`, `git add` and the revision check.
@@ -554,7 +569,7 @@ The script optimizes for **fast builds** by sharing artifacts from the main tree
 > rewrites it, and `cp` (the tail of `make libhv-build`) follows a symlink, writing straight into
 > the main tree. A worktree build that moves the main tree's `libhv.a` mtime forward puts every
 > main-tree object back on its next build. On APFS `cp -c` is a clonefile, so a private copy
-> costs nothing.
+> costs nothing there; on ext4 it is a full copy.
 
 ### Why worktree builds are fast
 
@@ -822,6 +837,19 @@ make -j
 make -j V=1
 ```
 
+**Debug info** (`DBGLEVEL`, default 2; `TEST_DBGLEVEL`, default 1)
+```bash
+make test-build               # app objects at -g2, the test binary's own objects at -g1
+make test-build DBGLEVEL=2    # every object at -g2, for a gdb session on a test
+DBGLEVEL=0 make test-build    # every object at -g0 (CI)
+```
+The test binary's own objects (`tests/`, its mocks and fixtures, Catch2) are about 70% of
+its link's bytes, and two thirds of those are DWARF. `-g1` keeps function names and line
+tables (clang reads it as `-gline-tables-only`), so a crash or a failed assertion still
+resolves to file and line; locals and types are gone. The app objects it links are the
+app's own and keep `DBGLEVEL`. A `DBGLEVEL` given on the command line or in the environment
+sets every object's level. Both are in the flags stamp, so a change rebuilds the objects once.
+
 ## Dependency Management
 
 The build system includes comprehensive dependency checking and automatic installation.
@@ -881,7 +909,7 @@ make libs-clean     # Clean all library artifacts at once
 
 **Thread stacks on musl targets**: musl gives every thread a 128 KiB stack unless the binary's `PT_GNU_STACK` header asks for more (musl 1.1.21 and later). The Moonraker callbacks run on such a thread, so recursion that is harmless on glibc overflows there and dies with no crash file. The unified `mips` target (K1, AD5X, Creator 5 Pro) and `k2` link with `MUSL_THREAD_STACK_LDFLAGS` (`-Wl,-z,stack-size=1048576`, defined in `mk/cross.mk`), which raises the default to 1 MiB of address space; a thread commits only the pages it touches. glibc targets size thread stacks from `RLIMIT_STACK` and ignore the flag, so they do not carry it. Check a build with `readelf -lW build/k2/bin/helix-screen | grep GNU_STACK` (the memsz reads `0x100000`). `std::regex` is kept out of app code for the same reason: libstdc++'s matcher recurses once per input character.
 
-**Cross-Compilation Note**: When cross-compiling (e.g., `make ad5m-docker`), libhv is **automatically cleaned** before each build to prevent architecture mixing. This adds ~5 seconds but ensures correct builds.
+**Cross-Compilation Note**: When cross-compiling (e.g., `make armv7-docker`), libhv is **automatically cleaned** before each build to prevent architecture mixing. This adds ~5 seconds but ensures correct builds.
 
 ### Test Binary Link
 
@@ -1132,8 +1160,8 @@ or at the gate and need no grant line; the last two warn through `qc_ratchet_ver
 (`scripts/qc/_lib.sh`, exit 3 = `ratchet.WARN_EXIT`).
 
 **Design:** namespace, layering, vendor branches, hand-rolled swatches, imperative UI,
-orphan subjects, overlay boilerplate, raw widget pointers, LVGL 9.6 names, work markers and
-comment SHAs. `qc_design_ratchets` runs `scripts/design_ratchets.py` at commit (the staged
+orphan subjects, overlay boilerplate, raw widget pointers, LVGL 9.6 names, work markers,
+comment SHAs and the AmsBackend virtual count. `qc_design_ratchets` runs `scripts/design_ratchets.py` at commit (the staged
 lines) and at every full sweep (the fork point onward). For each rule a change grows it
 prints a block naming the rule, why it exists, its doc and each new `file:line`, and the
 driver repeats the blocks beside the final verdict. A site counts only when it sits on a
@@ -1442,6 +1470,12 @@ Where it is installed:
   `make test-shell` stops with the install line rather than run the files one
   after another, which takes most of an hour; `BATS_ALLOW_SERIAL=1` runs them
   serially anyway, except under `BATS_REQUIRED=1` (land-gate and CI).
+  `make test-python` runs `tests/python` as that many pytest-xdist workers
+  (`hold -n 8 --fallback 4`; `--fallback` is `JOBPOOL_SLOTS` with no pool or
+  under `JOBPOOL=0`). Inside a recipe a hold never blocks: the recipe's own
+  slot is the first and the rest are what is free. A grant of one slot runs the
+  suite in one process; `PYTEST_JOBS=N` fixes the count and `PYTEST_JOBS=1`
+  runs it serially.
 - Container builds go through `scripts/pool-docker.sh`: a container's make
   joins the pool (state dir mounted, FIFO opened inside, `-j` dropped, kept as
   the fallback when the container cannot open the FIFO). An idf.py or ninja
@@ -2019,7 +2053,7 @@ Usually invoked after editing icons/images. See **[Font Generation](#font-genera
 
 These get their own deep section above — see **[Cross-Compilation](#cross-compilation-embedded-targets)**. Shape of it:
 
-- **Build:** `make <target>-docker` (recommended, no local toolchain) or `make <target>` (needs host toolchain). Targets: `pi`, `pi32`, `ad5m`, `ad5x`, `cc1`, `k1`, `k2`, `snapmaker-u1`, `x86`, `x86-desktop`.
+- **Build:** `make <target>-docker` (recommended, no local toolchain) or `make <target>` (needs host toolchain). Targets: `pi`, `pi32`, `armv7` (spelled `ad5m` or `cc1` too), `mips` (spelled `ad5x` or `k1` too), `k2`, `snapmaker-u1`, `x86`, `x86-desktop`.
 - **Deploy + run on device:** `make <target>-test` (build + deploy + run fg), `make deploy-<target>` (background), `deploy-<target>-fg` (foreground), `deploy-<target>-bin` (binaries only, fast iteration), `<target>-ssh`.
 - **Host override:** `make deploy-pi PI_HOST=192.168.1.50`. Defaults live in `mk/cross.mk` — note `PI_HOST` actually defaults to `192.168.1.113` (the `make help-cross` text saying `helixpi.local` is stale, and `helixpi.local` does not resolve). `K2_HOST` has **no** default and must be supplied.
 - **Remote build:** two transports, and the choice matters on a slow link.
@@ -2257,7 +2291,7 @@ DOCKER_CCACHE_BASE ?= $(HOME)/.cache/helixscreen-ccache
 docker-ccache-args = -v "$(DOCKER_CCACHE_BASE)/$(1)":/ccache -e CCACHE_DIR=/ccache
 ```
 
-So `make pi-docker` caches into `~/.cache/helixscreen-ccache/pi/`, `make ad5m-docker` into `.../ad5m/`, etc. — one cache per architecture (they must stay separate; a Pi aarch64 object is meaningless to an AD5M armv7-a build). First cross-build of a target is cold; subsequent ones hit ~98%. Override the base location with `DOCKER_CCACHE_BASE=/path make pi-docker`. To wipe a single target's cache, `rm -rf ~/.cache/helixscreen-ccache/<target>`.
+So `make pi-docker` caches into `~/.cache/helixscreen-ccache/pi/`, `make armv7-docker` into `.../armv7/`, etc. — one cache per architecture (they must stay separate; a Pi aarch64 object is meaningless to an AD5M armv7-a build). First cross-build of a target is cold; subsequent ones hit ~98%. Override the base location with `DOCKER_CCACHE_BASE=/path make pi-docker`. To wipe a single target's cache, `rm -rf ~/.cache/helixscreen-ccache/<target>`.
 
 Every Docker cross-build runs through `scripts/pool-docker.sh`. With jobpool installed, the container's make joins the machine pool (its `-j` is dropped) and any other in-container build holds pool tokens through `helix-claim hold`; without jobpool the command runs exactly as written.
 
@@ -2340,7 +2374,7 @@ from `helix_version.h`; the macro is not visible anywhere else.
 | `BUILD_DIR` | `build` | `mk/cross.mk` sets per platform |
 | `BIN_DIR` | `build/bin` | e.g. `build/pi/bin` |
 | `OBJ_DIR` | `build/obj` | e.g. `build/pi/obj` |
-| `BUILD_SUBDIR` | (none) | Platform name: `pi`, `ad5m`, `k1` |
+| `BUILD_SUBDIR` | (none) | Platform name: `pi`, `armv7`, `mips` |
 
 ### Cross-compile variables
 
@@ -2362,11 +2396,12 @@ target in `mk/cross.mk`:
 |-------------------|-------|
 | `pi`, `pi-fbdev`, `pi-both`, `pi32`, `pi32-fbdev`, `pi32-both` | `all` |
 | `x86`, `x86-fbdev`, `x86-both`, `x86-desktop`, `native` | `all` |
-| `ad5m`, `ad5m-br` | `medium large` |
+| `armv7` / `ad5m` / `cc1` | `micro tiny medium large` |
+| `ad5m-br` | `medium large` |
 | `mips` / `k1` / `ad5x` | `small medium large` |
 | `k2` | `large xlarge` |
 | `snapmaker-u1` | `tiny small` |
-| `cc1`, `yocto` | `micro tiny` |
+| `yocto` | `micro tiny` |
 
 `HELIX_MAX_FONT_TIER` is derived from this (`mk/cross.mk`; `micro=0` …
 `xxlarge=6`). Two consumers read it: `theme_manager` uses it to distinguish an
@@ -2395,7 +2430,7 @@ does not build through this Makefile at all: `android/app/jni/CMakeLists.txt` gl
 | `ENABLE_OPENGLES` | no (all targets) | Requests LVGL's DRM EGL path; the #error in display_backend_drm.cpp fails the build if set without LV_USE_OPENGLES |
 | `ENABLE_GLES_3D` | yes (Linux) | 3D gcode rendering. DRM builds link `-lGLESv2`; SDL builds resolve GLES2 at runtime and link nothing |
 | `ENABLE_SCREENSAVER` | yes (desktop/Pi) | Flying toasters |
-| `ENABLE_MOCKS` | yes (no on `cc1`/`ad5m`/`ad5m-br`) | Mock backends for development |
+| `ENABLE_MOCKS` | yes (no on `armv7`/`ad5m-br`) | Mock backends for development |
 | `ENABLE_SSL` | per target | OpenSSL for HTTPS/WSS |
 | `HELIX_BACKLIGHT_FLOOR_PERCENT` | 0 | Lowest visible raw backlight level, percent of the raw range. 20 on `k2`, applied only by the sysfs and Sonic Pad CLI backends (the sysfs panel on community K2 firmware renders lower levels as off, #1709); the Allwinner `/dev/disp` backend ignores it. `/display/backlight_floor_percent` in settings.json overrides it on every backend |
 

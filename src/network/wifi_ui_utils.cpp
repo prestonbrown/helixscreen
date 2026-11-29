@@ -3,8 +3,8 @@
 
 #include "wifi_ui_utils.h"
 
+#include "core/file_io.h"
 #include "core/log_redact.h"
-#include "core/text_io.h"
 #include "helix_fs.h"
 
 #include <spdlog/spdlog.h>

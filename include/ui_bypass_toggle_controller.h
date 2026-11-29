@@ -19,8 +19,9 @@ namespace helix::ui {
 /// chaining, #1229 discipline) and the print-active refusal.
 ///
 /// The pending unload->enable chain completes on the backend's TERMINAL STATE,
-/// not on an observed action edge. The chain asks should_unload_before_bypass()
-/// to arm and re-asks the same question to settle, so arming and completing
+/// not on an observed action edge. The chain asks should_unload_before_bypass(),
+/// or the backend's own load_unloads_toolhead_now() reading of the head, to arm
+/// and re-asks the same question to settle, so arming and completing
 /// cannot drift, and the answer does not depend on which edges a status sync
 /// happened to sample: AmsState publishes ams_action from the backend's current
 /// state, so an unload that finishes between two syncs publishes IDLE->IDLE and

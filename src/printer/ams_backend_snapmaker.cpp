@@ -1068,7 +1068,7 @@ void AmsBackendSnapmaker::on_klipper_restarted() {
     AmsSubscriptionBackend::on_klipper_restarted();
 }
 
-AmsError AmsBackendSnapmaker::cancel() {
+AmsError AmsBackendSnapmaker::do_cancel() {
     return AmsErrorHelper::not_supported("Cancel not supported on Snapmaker");
 }
 

@@ -104,9 +104,9 @@ struct AmsTypeTraits {
     /// The type's name in the telemetry hardware profile (`ams.type`). A
     /// published schema the telemetry dashboard groups by: never rename one.
     const char* telemetry_slug;
-    /// The entry setup records in hardware/expected so the hardware validator
-    /// can warn when the system disappears. Persisted in users' settings:
-    /// never rename one. Empty for no entry.
+    /// The system's name in the hardware inventory (hardware/inventory), so the
+    /// hardware validator can warn when the system disappears. Persisted in
+    /// users' settings: never rename one. Empty for no entry.
     const char* expected_hardware;
     AmsBufferRows buffer_rows;
     /// The clog meter's name for this system's buffer fault counter; nullptr
@@ -175,9 +175,9 @@ inline const char* ams_type_telemetry_slug(AmsType type) {
 }
 
 /**
- * @brief The filament system a hardware/expected entry stands for
+ * @brief The filament system a hardware inventory entry stands for
  *
- * Expected-hardware entries naming a filament system are must-be-present: the
+ * Inventory entries naming a filament system are must-be-present: the
  * validator warns when that system is not detected, and a preset merge must
  * never add one.
  *
@@ -412,6 +412,31 @@ inline bool ams_action_is_busy(AmsAction action) {
     default:
         return false;
     }
+}
+
+/**
+ * @brief What a cancel offered now would reach, for the surfaces that offer one.
+ *
+ * Running: an operation is under way (ams_action_is_busy()); the sidebar shows
+ * Cancel in place of its action buttons. Standing: an operation is left
+ * standing (ERROR, PAUSED, RESETTING, CHECKING) or runs where the action does
+ * not show it (AmsSystemInfo::hidden_operation), which cancel() still acts on;
+ * Device Operations' Abort stays offered for it. None: nothing is in flight,
+ * where cancel() sends nothing, or the backend's cancel cannot reach what runs
+ * (AmsBackend::can_cancel_operation()).
+ */
+enum class AmsCancelReach { None, Running, Standing };
+
+inline AmsCancelReach ams_cancel_reach(AmsAction action, bool backend_can_cancel,
+                                       bool hidden_operation) {
+    if (!backend_can_cancel) {
+        return AmsCancelReach::None;
+    }
+    if (ams_action_is_busy(action)) {
+        return AmsCancelReach::Running;
+    }
+    return action != AmsAction::IDLE || hidden_operation ? AmsCancelReach::Standing
+                                                         : AmsCancelReach::None;
 }
 
 /**
@@ -1732,6 +1757,10 @@ struct AmsSystemInfo {
     bool filament_runout =
         false; ///< CFS: active path empty (box.filament_useup); UI gates display on paused state
     AmsAction action = AmsAction::IDLE; ///< Current operation
+    /// An operation in flight that `action` may not show: AFC's eject queue
+    /// between LANE_UNLOADs, a tool changer's mount-to-feed run between
+    /// publishes. cancel() acts on it, so a surface offering Abort counts it.
+    bool hidden_operation = false;
     /// The status line. A fixed phrase is stored as its untranslated catalog
     /// key (TR_NOOP) and AmsState translates it at display time, so it follows
     /// a language switch; firmware or composed text is shown as it is.

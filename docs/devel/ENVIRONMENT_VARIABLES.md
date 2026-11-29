@@ -2590,6 +2590,13 @@ These are set at compile time to enable/disable features:
 
 ---
 
+## Build Make Variables
+
+| Variable | Purpose | Default |
+|----------|---------|---------|
+| `DBGLEVEL` | Debug info level (`-g<N>`) of every object; given on the command line or in the environment, it also sets the test binary's own objects | `2` |
+| `TEST_DBGLEVEL` | Debug info level of the test binary's own objects (`tests/`, mocks, fixtures, Catch2) when `DBGLEVEL` is not given | `1` |
+
 ## Shell Script Variables
 
 ### Screenshot Script (`scripts/screenshot.sh`)

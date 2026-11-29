@@ -92,10 +92,6 @@ TEMPLATE_TEST_CASE("Every subscription backend bounds slot indices through the b
         constexpr bool eject_validates = is_ad5x || is_qidi ||
                                          std::is_same_v<TestType, AmsBackendAfc> ||
                                          std::is_same_v<TestType, AmsBackendHappyHare>;
-        // A tool changer refuses every unload before it reads the slot: no
-        // feed reverses there.
-        constexpr bool unload_validates =
-            is_ad5x || is_qidi || std::is_same_v<TestType, AmsBackendSnapmaker>;
         constexpr bool mapping_validates = is_qidi || is_cfs;
 
         for (int bad : {-2, 3}) {
@@ -108,8 +104,10 @@ TEMPLATE_TEST_CASE("Every subscription backend bounds slot indices through the b
                 refused_as_bad_slot(fresh()->set_tool_mapping(0, bad), mapping_validates);
             }
         }
-        // A negative unload index means "the loaded slot", so only past-the-end is bad.
-        refused_as_bad_slot(fresh()->unload_filament(3), unload_validates);
+        // -1, -2 and -3 are unload sentinels, so a bad unload index is past
+        // the end or below them; the base refuses both on every backend.
+        refused_as_bad_slot(fresh()->unload_filament(3), true);
+        refused_as_bad_slot(fresh()->unload_filament(-4), true);
     }
 
     SECTION("an edit to an index outside the range is refused as a bad slot") {

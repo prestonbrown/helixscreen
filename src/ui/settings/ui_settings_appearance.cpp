@@ -305,6 +305,8 @@ void AppearanceSettingsOverlay::handle_theme_settings_clicked() {
             if (!theme_is_showing(original_theme_, original_is_dark_)) {
                 theme_manager_apply_theme(original_theme_, original_is_dark_);
             }
+            // The original is on screen again, re-picked or restored: no preview is left.
+            helix::theme_end_preview();
             if (theme_explorer_overlay_) {
                 helix::ui::defocus_tree(theme_explorer_overlay_);
                 lv_obj_set_hidden(theme_explorer_overlay_, true);
@@ -373,6 +375,7 @@ void AppearanceSettingsOverlay::handle_apply_theme_clicked() {
     original_theme_index_ = selected_index;
     original_theme_ = theme_manager_get_active_theme();
     original_is_dark_ = theme_manager_is_dark_mode();
+    helix::theme_end_preview();
 
     spdlog::info("[{}] Theme '{}' applied (index {})", get_name(), theme_name, selected_index);
 

@@ -22,18 +22,16 @@
  * Usage:
  * @code
  * // From any thread (WebSocket callback, async operation, etc.):
- * helix::ui::queue_update([](void*) {
+ * helix::ui::queue_update([] {
  *     lv_subject_set_int(&my_subject, new_value);
  *     lv_label_set_text(label, new_text);
  * });
  *
- * // With captured data:
- * auto* data = new MyData{value, text};
- * helix::ui::queue_update([](void* user_data) {
- *     auto* d = static_cast<MyData*>(user_data);
+ * // With a payload the queue owns (freed even if the update is dropped unrun):
+ * auto data = std::make_unique<MyData>(MyData{value, text});
+ * helix::ui::queue_update(std::move(data), [](MyData* d) {
  *     lv_subject_set_int(&my_subject, d->value);
- *     delete d;
- * }, data);
+ * });
  * @endcode
  */
 
@@ -41,9 +39,9 @@
 
 #include "ui_widget_ref.h"
 
+#include "core/crash_handler_hooks.h"
 #include "helix_callback.h"
 #include "lvgl/lvgl.h"
-#include "system/crash_handler.h"
 
 #include <spdlog/spdlog.h>
 

@@ -48,8 +48,8 @@ TEST_CASE_METHOD(LVGLTestFixture, "AmsState reports a loaded slot on change, not
     REQUIRE(backend->is_filament_loaded());
     REQUIRE(backend->get_current_slot() == 0);
 
-    // Exclusive: the mock runs its operations on real threads, and pushing a
-    // sink onto the shared logger races their sink_it_ iteration.
+    // The mock runs its operations on real threads, which log while this is
+    // alive; the capture joins the default logger through the hub.
     ExclusiveLogCapture log(1024);
 
     ams.sync_current_loaded_from_backend();

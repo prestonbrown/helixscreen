@@ -13,8 +13,8 @@
 #include "audio_settings_manager.h"
 #include "board_identity.h"
 #include "config.h"
+#include "core/file_io.h"
 #include "core/gcode_filename.h"
-#include "core/text_io.h"
 #include "core/update_queue.h"
 #include "display_backend.h"
 #include "display_manager.h"
@@ -31,6 +31,7 @@
 #include "klipper_extruder_naming.h"
 #include "klippy_state.h"
 #include "load_cell_manager.h"
+#include "memory_utils.h"
 #include "moonraker_types.h"
 #include "panel_widget_config.h"
 #include "platform_capabilities.h"
@@ -76,17 +77,10 @@
 #include <unistd.h>
 #include <utility>
 
-// glibc ptmalloc introspection for heap-fragmentation telemetry (#758 class).
-// mallinfo2() (glibc 2.33+) returns size_t fields — preferred.
-// mallinfo() (older glibc) returns ints that wrap above 2 GB, which is fine on
-// the small-RAM devices we're actually chasing.
+// The memory snapshot's heap fields read mallinfo; which form exists is
+// HELIX_HAS_MALLINFO2 / HELIX_HAS_MALLINFO in memory_utils.h.
 #if defined(__GLIBC__)
 #include <malloc.h>
-#if defined(__GLIBC_PREREQ) && __GLIBC_PREREQ(2, 33)
-#define HELIX_HAS_MALLINFO2 1
-#else
-#define HELIX_HAS_MALLINFO 1
-#endif
 #endif
 
 using json = nlohmann::json;
@@ -1405,6 +1399,22 @@ void TelemetryManager::check_previous_crash() {
     // and removes it after the user interacts with the crash report modal.
 }
 
+namespace {
+
+/// A /proc/self/maps line with its path cut to the file name. The install
+/// directory can name the account HelixScreen runs under, and symbolizing a
+/// crash needs only the file name, the address range and the file offset.
+std::string strip_map_directory(const std::string& line) {
+    const size_t path_start = line.find('/');
+    const size_t last_slash = line.rfind('/');
+    if (path_start == std::string::npos) {
+        return line;
+    }
+    return line.substr(0, path_start) + line.substr(last_slash + 1);
+}
+
+} // namespace
+
 nlohmann::json TelemetryManager::build_crash_event(const nlohmann::json& crash_data) const {
     // Build a crash event following the telemetry schema
     json event;
@@ -1436,19 +1446,35 @@ nlohmann::json TelemetryManager::build_crash_event(const nlohmann::json& crash_d
         }
     }
 
+    // The callee-saved registers, so one holding a wrong value reaches the
+    // crash event. Argument and scratch registers stay in the local report:
+    // at a crash they can hold a piece of user data.
+    const auto extra =
+        crash_handler::extra_registers(crash_data, crash_handler::RegisterSet::CalleeSaved);
+    if (!extra.empty()) {
+        json regs = json::object();
+        for (const auto& [name, value] : extra) {
+            regs[name] = value;
+        }
+        event["extra_registers"] = std::move(regs);
+    }
+
     // Filter memory map to executable mappings (.so files, main binary) to keep
     // telemetry payload small while retaining the data needed to identify which
     // library a crash PC belongs to.
     if (const json* memory_map = helix::json_util::find_array(crash_data, "memory_map")) {
         json filtered_maps = json::array();
         for (const auto& line : *memory_map) {
+            if (!line.is_string()) {
+                continue;
+            }
             const auto& s = line.get_ref<const std::string&>();
             // Only include executable mappings (r-xp) that map a file
             if (s.find("r-xp") != std::string::npos &&
                 (s.find(".so") != std::string::npos ||
                  s.find("helix-screen") != std::string::npos ||
                  s.find("helix_screen") != std::string::npos)) {
-                filtered_maps.push_back(line);
+                filtered_maps.push_back(strip_map_directory(s));
             }
         }
         if (!filtered_maps.empty()) {
@@ -1955,6 +1981,11 @@ nlohmann::json TelemetryManager::build_memory_snapshot_event(const std::string& 
     }
 #endif
 
+    // What the printer was doing, so a snapshot's memory reads against the
+    // print. The PrintJobState value as an int, as memory_warning sends it.
+    event["print_state"] =
+        helix::telemetry_context::print_state_int.load(std::memory_order_relaxed);
+
     return event;
 }
 
@@ -2126,13 +2157,11 @@ nlohmann::json TelemetryManager::build_hw_macros_section(const helix::PrinterDis
     macros["total_count"] = static_cast<int>(hw.macros().size());
     macros["has_helix_macros"] = !hw.helix_macros().empty();
     macros["has_print_start"] = hw.has_macro("PRINT_START");
-    // Third hand-rolled copy of the nozzle-clean name list, now folded into the
-    // one discovery already scanned for (include/macro_patterns.h).
+    // Each flag reports what PrinterDiscovery's macro scan matched (name tables in
+    // include/macro_patterns.h and the scan itself), so telemetry never spells names.
     macros["has_nozzle_clean"] = hw.has_nozzle_clean_macro();
-    macros["has_heat_soak"] = hw.has_macro("HEAT_SOAK") || hw.has_macro("CHAMBER_SOAK") ||
-                              hw.has_macro("SOAK") || hw.has_macro("BED_SOAK");
-    macros["has_purge_line"] = hw.has_macro("PURGE_LINE") || hw.has_macro("PRIME_LINE") ||
-                               hw.has_macro("INTRO_LINE") || hw.has_macro("LINE_PURGE");
+    macros["has_heat_soak"] = hw.has_heat_soak_macro();
+    macros["has_purge_line"] = hw.has_purge_line_macro();
     macros["led_macro_count"] = static_cast<int>(hw.led_macros().size());
 
     // Name-level data for printer detection analysis. Sorted, so the report and
@@ -3287,7 +3316,7 @@ bool s_telemetry_first_update = false;
 int s_telemetry_max_phase = 0;
 
 /// Cached filament metadata from file metadata fetch at print start.
-/// Written via ui_queue_update (main thread), read on main thread at print end.
+/// Written via queue_update (main thread), read on main thread at print end.
 std::string s_telemetry_filament_type;
 float s_telemetry_filament_used_mm = 0.0f;
 
@@ -3464,7 +3493,7 @@ void on_print_state_changed_for_telemetry(lv_observer_t* observer, lv_subject_t*
                     fname,
                     [](const FileMetadata& metadata) {
                         // Callback runs on background WebSocket thread —
-                        // marshal cache write to main thread via ui_queue_update
+                        // marshal cache write to main thread via queue_update
                         std::string ftype = metadata.filament_type;
                         float ftotal = static_cast<float>(metadata.filament_total);
                         bool has_thumb = !metadata.thumbnails.empty();

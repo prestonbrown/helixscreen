@@ -70,7 +70,7 @@ bool wizard_apply_hardware_snapshot_decision(Config* config, bool discovery_succ
 
     if (wizard_hardware_snapshot_is_deferred(discovery_succeeded, snapshot_has_entries)) {
         config->set<bool>(key, true);
-        spdlog::warn("[Wizard] Finished without Klipper — deferring the expected-hardware "
+        spdlog::warn("[Wizard] Finished without Klipper — deferring the hardware inventory "
                      "snapshot until discovery succeeds");
         return true;
     }

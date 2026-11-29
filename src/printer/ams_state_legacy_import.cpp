@@ -10,7 +10,7 @@
 #include "ams_state.h"
 #include "ams_state_internal.h"
 #include "config.h"
-#include "core/text_io.h"
+#include "core/file_io.h"
 #include "core/update_queue.h"
 #include "helix_fs.h"
 #include "i_moonraker_api.h"
@@ -223,8 +223,13 @@ void AmsState::finish_legacy_tool_import() {
         }
     }
     if (owed.empty() && !legacy_import_.file_unreadable) {
-        if (Config* config = Config::get_instance()) {
-            config->set<bool>(config->df() + legacy::kLegacyToolImportDonePath, true);
+        // Every connect reaches here, and a settings write costs a flash erase on
+        // the K-Touch, so a mark already recorded is not written again.
+        Config* config = Config::get_instance();
+        const std::string done_path =
+            config ? config->df() + legacy::kLegacyToolImportDonePath : std::string();
+        if (config && !config->get<bool>(done_path, false)) {
+            config->set<bool>(done_path, true);
             config->save();
         }
     }

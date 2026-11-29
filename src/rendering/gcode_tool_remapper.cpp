@@ -27,6 +27,7 @@
 
 #include "gcode_tool_remapper.h"
 
+#include "core/file_io.h"
 #include "core/text_io.h"
 #include "gcode_parser.h"
 

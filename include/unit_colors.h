@@ -85,6 +85,17 @@ int unit_color_option(const UnitColors& colors);
 /// for Custom, which saves nothing until a swatch changes, and past the menu.
 std::optional<UnitColors> unit_colors_for_option(int option);
 
+/// What a part baked in @p baked shows when the user picks @p picked for its region, whose
+/// drawing color is @p region_color: the pick at the part's lightness against the region's
+/// color. The bake shades a region's masks by the same rule (scripts/unit_art/kit.py#region_gray).
+uint32_t unit_color_shade(uint32_t baked, uint32_t region_color, uint32_t picked);
+
+/// What a part baked in @p baked shows, printed in region @p region (a UnitColorRegion, -1 for
+/// none), for the user's @p colors, given the drawing's color for each region
+/// (UnitShell::color_defaults): its region's pick shaded to the part, else @p baked.
+uint32_t unit_color_part(uint32_t baked, int region, const uint32_t (&region_colors)[3],
+                         const UnitColors& colors);
+
 /// The colors as saved: {"main": "#RRGGBB", ...}, an unset region left out.
 nlohmann::json unit_colors_to_json(const UnitColors& colors);
 

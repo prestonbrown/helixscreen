@@ -425,7 +425,9 @@ static void reapply_xml_token_colors(lv_display_t* disp) {
     }
 }
 
-void theme_manager_apply_theme(const helix::ThemeData& theme, bool dark_mode) {
+namespace {
+
+void apply_theme_as(const helix::ThemeData& theme, bool dark_mode, bool preview) {
     if (!runtime().display) {
         spdlog::error("[Theme] Cannot apply theme: theme not initialized");
         return;
@@ -505,9 +507,29 @@ void theme_manager_apply_theme(const helix::ThemeData& theme, bool dark_mode) {
     ui_gradient_canvas_theme_update(lv_screen_active());
 
     lv_obj_invalidate(lv_screen_active());
+    runtime().previewing = preview;
+    runtime().apply_count++;
     theme_manager_notify_change();
 
     spdlog::info("[Theme] Theme apply complete (generation={})", subjects().generation);
+}
+
+} // namespace
+
+void theme_manager_apply_theme(const helix::ThemeData& theme, bool dark_mode) {
+    apply_theme_as(theme, dark_mode, /*preview=*/false);
+}
+
+bool helix::theme_preview_active() {
+    return runtime().previewing;
+}
+
+void helix::theme_end_preview() {
+    if (!runtime().previewing) {
+        return;
+    }
+    runtime().previewing = false;
+    theme_manager_notify_change();
 }
 
 void theme_manager_toggle_dark_mode() {
@@ -551,11 +573,11 @@ void theme_manager_notify_change() {
 }
 
 void theme_manager_preview(const helix::ThemeData& theme) {
-    theme_manager_apply_theme(theme, runtime().dark);
+    apply_theme_as(theme, runtime().dark, /*preview=*/true);
 }
 
 void theme_manager_preview(const helix::ThemeData& theme, bool is_dark) {
-    theme_manager_apply_theme(theme, is_dark);
+    apply_theme_as(theme, is_dark, /*preview=*/true);
 }
 
 void theme_apply_current_palette_to_tree(lv_obj_t* root) {

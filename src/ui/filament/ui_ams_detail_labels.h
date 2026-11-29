@@ -42,6 +42,9 @@ const tray::UnitArtGeom* unit_view_art_geom(const helix::AmsSystemInfo& info, in
 /// Whether the unit view stands @p unit_index's own drawing over its @p lanes, open or enclosed:
 /// the drawing then stands its environment pill at its foot, out of the spools' row.
 bool unit_view_draws_art(const helix::AmsSystemInfo& info, int unit_index, int lanes);
+/// Takes the user's colors for the unit the drawn tray shows, and repaints the tray when they
+/// change.
+void refresh_tray_colors();
 
 // Defined in ui_ams_detail_labels.cpp.
 

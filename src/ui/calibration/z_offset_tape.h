@@ -47,12 +47,35 @@ struct Tick {
 [[nodiscard]] std::vector<Tick> ticks(int value_microns, Zoom zoom, int tip_y, int ruler_top,
                                       int ruler_bottom);
 
-/// A tick's label: one decimal where that is exact ("1.5", "0.8" never stands
-/// for 0.75), otherwise two ("1.25"); whole millimeters at the 1 mm zoom ("2").
+/// A tick's label. Every label on one ruler takes the decimals its tick spacing
+/// needs, so none is rounded ("0.8" never stands for 0.75) and all line up:
+/// whole millimeters at the 1 mm zoom ("2"), one decimal at 0.1 mm ticks ("0.3"),
+/// two at quarter and 0.05 mm ticks ("1.25", "1.50", "0.05", "0.00").
 [[nodiscard]] std::string tick_label(int microns, Zoom zoom);
 
 /// The range note: "±2 mm", "±0.5 mm", "±0.2 mm", "±0.1 mm".
 [[nodiscard]] std::string range_text(Zoom zoom);
+
+/// The drawn nozzle at 100%: its block's half width and its height above the tip.
+inline constexpr int kNozzleHalfWidth = 42;
+inline constexpr int kNozzleHeight = 114;
+
+/// The nozzle's scale, at most @p pct, at which its top stays at or below row
+/// @p clear_row with its tip on row @p tip_y; never under a fifth of @p pct, so
+/// a box too short for both still shows a nozzle.
+[[nodiscard]] int nozzle_pct_below(int pct, int tip_y, int clear_row);
+
+/// The ruler's rows: its top and bottom ticks and the nozzle tip between them.
+struct RulerRows {
+    int top = 0;
+    int tip = 0;
+    int bottom = 0;
+};
+
+/// Rows for a ruler with neither bed nor note under or over it: it takes the box
+/// of height @p box_h less @p margin at each end, with the tip centered, so the
+/// ruler reads as far above the value as below it.
+[[nodiscard]] RulerRows rows_filling(int box_h, int margin);
 
 /// Where the bed is drawn.
 enum class BedView {

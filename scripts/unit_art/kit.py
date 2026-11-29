@@ -91,45 +91,60 @@ def fillet(pts, radii, closed=False, steps=10):
 
 # A front part: (anchor, x0, x1, y0, y1, colour, radius). x is in pixels from its anchor at
 # the 110 px reference spool, y in pixels below the front wall's top (negative rises above it).
-def span(inset_left, inset_right, y0, y1, color, radius=0):
+def span(inset_left, inset_right, y0, y1, color, radius=0, region=None):
     """Across the row, inset from each end."""
-    return ("Span", inset_left, inset_right, y0, y1, color, radius)
+    return ("Span", inset_left, inset_right, y0, y1, color, radius, region)
 
 
-def lane(x0, x1, y0, y1, color, radius=0):
+def lane(x0, x1, y0, y1, color, radius=0, region=None):
     """Repeated at every lane, offset from its centre."""
-    return ("Lane", x0, x1, y0, y1, color, radius)
+    return ("Lane", x0, x1, y0, y1, color, radius, region)
 
 
-def center(x0, x1, y0, y1, color, radius=0):
+def center(x0, x1, y0, y1, color, radius=0, region=None):
     """Once, offset from the middle of the row."""
-    return ("Center", x0, x1, y0, y1, color, radius)
+    return ("Center", x0, x1, y0, y1, color, radius, region)
 
 
-def left(x0, x1, y0, y1, color, radius=0):
+def left(x0, x1, y0, y1, color, radius=0, region=None):
     """Once, measured in from the left end."""
-    return ("Left", x0, x1, y0, y1, color, radius)
+    return ("Left", x0, x1, y0, y1, color, radius, region)
 
 
-def right(x0, x1, y0, y1, color, radius=0):
+def right(x0, x1, y0, y1, color, radius=0, region=None):
     """Once, measured in from the right end."""
-    return ("Right", x0, x1, y0, y1, color, radius)
+    return ("Right", x0, x1, y0, y1, color, radius, region)
 
 
 def classic_front(t):
     """A panel under a rail, with a tab and tick per lane: the default until a unit sets its own."""
     wall, rail = t.front_wall_px, t.rail_px
+    region = tray_region(t)
     parts = [
-        span(3, 3, rail + 2, wall - 3, t.panel, 3),
-        span(4, 4, 0, rail, t.rail, 2),
-        lane(-7, 7, -3, 0, t.accent),
+        span(3, 3, rail + 2, wall - 3, t.panel, 3, region("panel")),
+        span(4, 4, 0, rail, t.rail, 2, region("rail")),
+        lane(-7, 7, -3, 0, t.accent, region=region("accent")),
         lane(-1, 1, rail * 0.35, rail * 0.85, 0xf7f7f2),
     ]
     if t.has_latch:
         parts.append(center(-15, 15, rail - 3, rail + 5, 0xd8dade, 4))
     if t.corner:
-        parts += [left(0, 8, -1, wall, t.corner), right(0, 8, -1, wall, t.corner)]
+        corner = region("corner")
+        parts += [left(0, 8, -1, wall, t.corner, region=corner), right(0, 8, -1, wall, t.corner, region=corner)]
     return parts
+
+
+# The TrayShellDef colors a printed unit may tag with a color region (TrayShellDef.regions).
+TRAY_REGION_FIELDS = ("body", "panel", "rail", "accent", "corner")
+
+
+def tray_region(t):
+    """The region each of t's colors is printed in, by field name; None for a field untagged."""
+    regions = t.regions or {}
+    unknown = set(regions) - set(TRAY_REGION_FIELDS)
+    if unknown:
+        raise ValueError(f"tray regions name {sorted(unknown)}; a tray tags only {TRAY_REGION_FIELDS}")
+    return regions.get
 
 
 CAP_POINTS = 17  # kCapPoints in ui_ams_detail.cpp
@@ -308,6 +323,9 @@ class TrayShellDef:
     lid_color: int = 0  # a box per lane: each box's solid top around its glass; 0 for all glass
     spool_lift_px: float = 0.0  # how far the unit's base reaches below its spools
     plain_tray: bool = False  # in front of loose spools: the tray under them is the plain one
+    # A printed unit's tray colors by the region they are printed in, as its art paints them
+    # (Scene.painted): {"body": "main", "panel": "panels", ...}. A color left out keeps its own.
+    regions: Optional[dict] = None
 
 
 @dataclass

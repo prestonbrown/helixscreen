@@ -438,6 +438,58 @@ record states. The multi-colour is the one tag field no lane observation carries
 so a backend lays it onto the slot only while the lane has no colour of its own,
 and `SlotInfo::assign_filament_fields` carries it through an edit.
 
+### Lane Status Surface tag readers
+
+A tag reader on a Lane Status Surface printer reports only a tag's identity, per
+lane: `lane_status.tags` from the producer, or a `lane_tags <name>` object from a
+reader that is not the producer (lane-status-spec SPEC.md §2.4). Every filament
+system subscribes each `lane_tags <name>` object on the object list
+(`AmsBackend::required_status_objects`), and `AmsSubscriptionBackend` folds every
+frame into a `helix::lane_tags::Board` (`include/lane_tags.h`) before the
+backend's own parse. `AmsBackend::lane_tag(slot)` answers with the lane's
+`LaneTag` (`present`, `uid`), looked up by the name the backend's
+`tag_lane_name()` gives the lane: `lane_name()` by default, AFC's config name on
+AFC. A backend whose lanes have no name answers nullopt. Where several sources
+report one lane, the first by name with a tag present answers, else the first
+that reports it.
+
+### Tag pairings
+
+A tag whose contents name no spool can still be paired with one (#1861). The
+store is `helix::ams::ISpoolTagPairings` (`include/spool_tag_pairings.h`);
+`AmsState::set_moonraker_api()` sets the app's, from
+`helix::ams::make_spool_tag_pairings()`. It reads Spoolman's version
+(`GET /v1/info`, one read shared by every call waiting on it) to pick where
+pairings live:
+
+| Spoolman | Pairings live in | Pair | Look up |
+|---|---|---|---|
+| 0.27.0 and later | Spoolman's tag table, shared by every printer and tool on that Spoolman | unlink the UID from any spool holding it, then `POST /v1/spool/{id}/tag` | `GET /v1/spool?tag=<uid>`, then the database below; a pairing found there moves into the table |
+| older | Moonraker's database, namespace `helix-screen-spool-tags`, key the UID, value `{"spool_id": <id>}` | `server.database.post_item` | `server.database.get_item` |
+| empty, or not a version number | the database, for this call; the next call reads the version again | | |
+
+A UID is normalized the way Spoolman stores it
+(`helix::spoolman_tags::normalize_uid()`, `include/spoolman_tag_uid.h`: no
+separators, no `0x`, upper case, hex only), so a database key moves to the tag
+table unchanged. Spoolman answers an unlink with 204 and no body, which
+Moonraker's proxy reports as an error, so an unlink error is checked against
+the table. A link Spoolman refuses with 409 (the tag belongs to a filament) is
+`PairResult::Conflict`: the pick stays and the UID reads as unpaired.
+
+The policy is `helix::ams::SpoolTagPairingTracker`
+(`include/tag_spool_pairing.h`), driven from `AmsState::sync_tag_pairing` on every
+frame `sync_tag_spool_link` reads, while Spoolman is available:
+
+| Event | Effect |
+|---|---|
+| a tag present on an occupied lane, UID not looked up | look it up once; an unanswered lookup is retried after `kLookupRetryFrames` frames |
+| the UID's first answer on this insert | the lane's resolved spool until the UID changes or the lane empties; AmsState hands it to `TagSpoolLinkTracker` as the tag's spool id, so a paired tag links on an insert under the rules above |
+| the user links the lane to a spool in HelixScreen (`SlotEditOrigin::User`) while the tag is seated | pair the UID with that spool, replacing its pairing; the lane's resolved spool does not move, so the pick stands |
+| the pairing write fails | the pick stays; the UID is looked up again later |
+| a link from anywhere else (Spoolman's active spool, an import, a tag, the firmware, another client) | never a pairing |
+| the lane's reader serves several lanes (`LaneTag::shared_reader`) | no UID is read: nothing is linked or paired |
+| the tag names its spool itself (`TagReading::spoolman_id`) | no UID is read and nothing is paired |
+
 ### Tag-declared Spoolman links
 
 Some tags name a Spoolman spool. `TagReading::spoolman_id` carries it, and only a

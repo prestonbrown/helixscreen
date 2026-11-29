@@ -212,9 +212,13 @@ jobs:
     # warm start: the `ccache-ubuntu-22.04-` prefix above resolves to the default
     # branch's generation, which is readable from every ref.
     # A hit refreshes an entry's mtime, so everything older than this job is
-    # an entry no compile of this commit used.
+    # an entry no compile of this commit used. Only a passing build trims: a
+    # build that stopped early touched only part of the tree, and trimming to
+    # that part would save a generation smaller than the one restored, which
+    # every later run would then start from. Untrimmed, a failed run's save is
+    # the restored generation plus whatever it compiled, never less.
     - name: Trim ccache
-      if: always()
+      if: success()
       run: |
         ccache --evict-older-than "$(( $(date +%s) - CCACHE_RUN_START + 60 ))s"
         ccache -s | grep -i 'cache size'
@@ -446,11 +450,11 @@ jobs:
         restore-keys: |
           deps-macos-15-
 
-    # Restore and save are split so the save can be limited to one ref. macOS is
-    # a development platform, never a deployment target, so this job is a
-    # portability check rather than something a release depends on - it does not
-    # earn a slice of the shared 10 GB cache on every long-lived branch. A
-    # release/** run still restores the default branch's generation.
+    # Restore and save are split so the save can be limited to the refs that
+    # restore it: main and release/**, as in compile-ubuntu. A release line's
+    # tree differs from main's, so main's generation hits only the handful of
+    # objects the two still share; each line has to keep its own. Trimmed to
+    # this run's entries, a generation is about 0.1 GB.
     - name: Restore ccache
       uses: actions/cache/restore@v5
       with:
@@ -487,14 +491,15 @@ jobs:
         echo "HelixScreen built successfully"
         ccache -s
 
+    # Trimmed after a passing build only, saved either way (see compile-ubuntu).
     - name: Trim ccache
-      if: always()
+      if: success()
       run: |
         ccache --evict-older-than "$(( $(date +%s) - CCACHE_RUN_START + 60 ))s"
         ccache -s | grep -i 'cache size'
 
     - name: Save ccache
-      if: always() && github.ref == 'refs/heads/main'
+      if: always() && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/'))
       uses: actions/cache/save@v5
       with:
         path: ~/Library/Caches/ccache
@@ -550,8 +555,13 @@ jobs:
       run: |
         yes | sudo ${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager --install "ndk;29.0.14206865" || true
 
-    - name: Cache Gradle
-      uses: actions/cache@v5
+    # Gradle's cache is downloaded dependencies, about 0.4 GB, and a release
+    # line needs nearly the same ones as main, so only main saves; every other
+    # ref restores main's newest and fetches the difference. A combined
+    # actions/cache would save a copy per ref whenever the gradle files differ.
+    - name: Restore Gradle cache
+      id: gradle-cache
+      uses: actions/cache/restore@v5
       with:
         path: |
           ~/.gradle/caches
@@ -565,9 +575,11 @@ jobs:
 
     # The two ABIs compile one after the other, 17-20 minutes each with no
     # cache. Restored from main's newest generation on every ref, saved from
-    # main only (see the ccache note in compile-ubuntu), and trimmed to the
-    # entries this job used. The key is not release.yml's: that cache holds
-    # release objects, which share nothing with a debug build.
+    # main only, and trimmed to the entries this job used. A release line's
+    # tree and ABI list differ from main's, so main's generation hits nothing
+    # there, but a generation is about 1.1 GB and the shared 10 GB budget has
+    # no room for a second one per line. The key is not release.yml's: that
+    # cache holds release objects, which share nothing with a debug build.
     # The ccache action runs `apt-get install` without an update, so the mirrors are
     # set and the index refreshed against them first: the runner image's cached index
     # names the sources apt-prepare just replaced, and the install fails with exit 100.
@@ -577,17 +589,50 @@ jobs:
     - name: Refresh the apt index
       run: sudo apt-get update
 
+    # The action restores ccache-android-debug-ubuntu-22.04-* and never saves:
+    # its save is a post step, which trims after a failed build too (see
+    # compile-ubuntu for why that shrinks the cache). The steps after the build
+    # trim on success only and save from main either way.
     - name: Set up ccache
       uses: hendrikmuhs/ccache-action@v1.2.22
       with:
         key: android-debug-ubuntu-22.04
         max-size: 3G
-        evict-old-files: job
-        save: ${{ github.ref == 'refs/heads/main' }}
+        save: "false"
+
+    - name: Note the build's start for the trim
+      run: echo "CCACHE_RUN_START=$(date +%s)" >> "$GITHUB_ENV"
 
     - name: Build Android APK (debug)
       working-directory: android
       run: ./gradlew assembleDebug -PhelixAbis=arm64-v8a,armeabi-v7a -PuseCcache -PhelixNoDebugInfo
+
+    - name: Trim ccache
+      if: success() && github.ref == 'refs/heads/main'
+      run: |
+        ccache --evict-older-than "$(( $(date +%s) - CCACHE_RUN_START + 60 ))s"
+        ccache -s
+
+    # The path is the action's cache_dir, the one its restore reads, and the
+    # key carries the prefix that restore and cache-prune.yml match on.
+    - name: Save ccache
+      if: always() && github.ref == 'refs/heads/main'
+      uses: actions/cache/save@v5
+      with:
+        path: ${{ github.workspace }}/.ccache
+        key: ccache-android-debug-ubuntu-22.04-${{ github.run_id }}-${{ github.run_attempt }}
+
+    # Saved only after a passing build, so a Gradle killed mid-download never
+    # becomes the entry every ref restores. A primary-key hit means the entry
+    # already exists, and a second save of the same key fails.
+    - name: Save Gradle cache
+      if: success() && github.ref == 'refs/heads/main' && steps.gradle-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: |
+          ~/.gradle/caches
+          ~/.gradle/wrapper
+        key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
 
     - name: Upload APK
       uses: actions/upload-artifact@v7

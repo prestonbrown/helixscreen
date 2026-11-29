@@ -531,7 +531,7 @@ void BeltStreamClient::stop() {
     }
 
     loop_thread_->stop();
-    if (loop && loop->isInLoopThread()) {
+    if (loop_thread_->is_loop_thread()) {
         // stop() was called from on_batch/on_error. Joining the loop thread
         // from itself would throw; the socket is already closed and the loop is
         // stopping, so leave the join to the destructor (or the next start()).

@@ -19,7 +19,9 @@
 // panel, and a changer firmware's macro that only opens a printer-side
 // action:prompt, which the entry sends without opening the panel. Callers ask
 // that one question and never name the firmware. There is no per-tool entry
-// point: every procedure is all-or-nothing.
+// point. A procedure whose macro takes a per-head flag (subset_heads) can leave
+// heads out of a run, through subset_gcode(); every other procedure measures
+// every head.
 //
 // VRTX (Slimohan/VRTX) has the same shape under the name VRTX_CALIBRATE: the panel runs
 // it, and VRTX keeps the results in save_variables itself.
@@ -39,6 +41,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace helix {
 class PrinterDiscovery;
@@ -76,7 +79,17 @@ struct Procedure {
     /// The firmware keeps the offsets itself (its own save file, reapplied at
     /// startup), so a finished run leaves nothing for SAVE_CONFIG.
     bool persists_itself = false;
+    /// The macro takes a `T<n>=0|1` flag, defaulting to 1, for each of heads
+    /// 0..subset_heads-1, and leaves a head flagged 0 out of the run. Heads from
+    /// subset_heads on are always measured. 0 when the macro takes no such flag.
+    int subset_heads = 0;
 };
+
+/// The gcode that runs @p procedure on only @p heads (0-based head numbers;
+/// duplicates and numbers past subset_heads are ignored). The bare gcode when
+/// every flagged head is chosen or the procedure takes no subset, and empty when
+/// a subset-capable procedure is left with no head to measure.
+std::string subset_gcode(const Procedure& procedure, const std::vector<int>& heads);
 
 /// Why this procedure cannot start now, untranslated (pass it through lv_tr()), or
 /// nullptr when it can. @p homed is x, y and z; @p job_holds_machine a print running

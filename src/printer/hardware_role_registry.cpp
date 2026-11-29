@@ -239,7 +239,7 @@ void for_each_unresolved_guided_role(Config* config, const PrinterDiscovery& hw,
         // Read with an EMPTY default (NOT the canonical default): an absent config
         // key means this role is not configured for THIS printer (e.g. a bed-less
         // printer has no heaters/bed key, a part-fan-less printer has no fans/part
-        // key). Absent must NOT be treated as a problem to reconfigure.
+        // key). Absent is not a stale role.
         const std::string saved = config->get<std::string>(key, "");
         if (saved.empty()) {
             continue;
@@ -251,70 +251,29 @@ void for_each_unresolved_guided_role(Config* config, const PrinterDiscovery& hw,
 }
 } // namespace
 
-std::vector<helix::wizard::StepId> unresolved_guided_steps(Config* config,
-                                                           const PrinterDiscovery& hw) {
-    std::vector<helix::wizard::StepId> out;
-    if (!config) {
-        return out;
-    }
-    for_each_unresolved_guided_role(
-        config, hw,
-        [&out](const HardwareRoleDescriptor& desc, const std::string&, const std::string&) {
-            if (std::find(out.begin(), out.end(), desc.wizard_step) == out.end()) {
-                out.push_back(desc.wizard_step);
-            }
-        });
-    return out;
-}
-
-bool decline_unresolved_guided_roles(Config* config, const PrinterDiscovery& hw) {
+bool settle_unreported_roles(Config* config, const PrinterDiscovery& hw, const SeenHardware& seen) {
     if (!config) {
         return false;
     }
     bool changed = false;
-    // No confident substitute exists against current hardware. Record the user's
-    // cancel as "declined/unconfigured" ("") so this role is skipped on the next
-    // connection instead of re-launching the wizard forever.
     for_each_unresolved_guided_role(
-        config, hw, [&](const HardwareRoleDescriptor&, const std::string& key, const std::string&) {
+        config, hw,
+        [&](const HardwareRoleDescriptor& desc, const std::string& key, const std::string& saved) {
+            const std::vector<std::string>& known =
+                desc.category == HardwareCategory::Fan ? seen.fans : seen.heaters;
+            if (known.empty() || std::find(known.begin(), known.end(), saved) != known.end()) {
+                return;
+            }
+            spdlog::info("[HardwareRole] Role '{}' (saved '{}') names hardware this printer never "
+                         "reported; leaving it unconfigured",
+                         desc.config_key, saved);
             config->set<std::string>(key, std::string(""));
             changed = true;
         });
     if (changed && !config->save()) {
-        spdlog::warn("[HardwareRole] Failed to persist declined role(s)");
+        spdlog::warn("[HardwareRole] Failed to persist settled role(s)");
     }
     return changed;
-}
-
-std::vector<helix::wizard::StepId> guided_reconfig_steps(Config* config, const PrinterDiscovery& hw,
-                                                         const SeenHardware& seen) {
-    if (config) {
-        bool changed = false;
-        for_each_unresolved_guided_role(
-            config, hw,
-            [&](const HardwareRoleDescriptor& desc, const std::string& key,
-                const std::string& saved) {
-                const std::vector<std::string>& known =
-                    desc.category == HardwareCategory::Fan ? seen.fans : seen.heaters;
-                if (known.empty() || std::find(known.begin(), known.end(), saved) != known.end()) {
-                    return;
-                }
-                spdlog::info(
-                    "[HardwareRole] Role '{}' (saved '{}') names hardware this printer never "
-                    "reported; leaving it unconfigured",
-                    desc.config_key, saved);
-                config->set<std::string>(key, std::string(""));
-                changed = true;
-            });
-        if (changed && !config->save()) {
-            spdlog::warn("[HardwareRole] Failed to persist settled role(s)");
-        }
-    }
-    return unresolved_guided_steps(config, hw);
-}
-
-bool settle_targeted_reconfig(Config* config, const PrinterDiscovery& hw) {
-    return decline_unresolved_guided_roles(config, hw);
 }
 
 } // namespace helix

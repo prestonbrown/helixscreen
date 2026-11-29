@@ -47,6 +47,7 @@ are in `docs/devel/SCRIPTS_REFERENCE.md`, and the script's own header carries th
 | Script | Purpose |
 |--------|---------|
 | `screensaver-perf/` | Screensaver cost on real boards (CPU, presented frames, load gate); see its README |
+| `esp32_json_cost.py` | What nlohmann/json costs in a firmware ELF: out-of-line, inlined by construct, per translation unit (#1918) |
 
 ### Asset Generation (`make regen-*`)
 | Script | Purpose |
@@ -58,9 +59,7 @@ are in `docs/devel/SCRIPTS_REFERENCE.md`, and the script's own header carries th
 | `regen_printer_images.sh` | Process printer model images for the printer database |
 | `trim_printer_images.py` | Crop printer images to visible content and remap `regions.json`; `--check` in quality-checks |
 | `gen_splash_3d.py` | Composite 3D logo onto full-screen splash canvases |
-| `generate_gradient_bg.py` | Pre-render gradient backgrounds for print file cards (perf optimization) |
 | `LVGLImage.py` | Python library for LVGL binary image format conversion |
-| `download_printer_images_headless.py` | Scrape printer images from web sources |
 
 ### Icon Pipeline
 | Script | Purpose |
@@ -114,7 +113,7 @@ elsewhere. Rows carry what a gate fails on and its opt-out marker.
 | `path_scope.py` | Whether a gate skips a file by directory name, judged on its repo-relative path so a worktree is scanned |
 | `ratchet.py` | The shared ratchet verdicts: under the baseline passes at every stage; `WARN_EXIT` for a warning |
 | `ratchet_report.py` | Weekly trend of every count ratchet, and each new design-ratchet site with its commit and stated reason; `.github/workflows/ratchet-report.yml` |
-| `design_ratchets.py` | The architecture ratchets (namespace, layering, vendor, declarative UI, swatches, LVGL 9.6, markers, comment SHAs): a warning naming each new site, never a failure |
+| `design_ratchets.py` | The architecture ratchets (namespace, layering, vendor, declarative UI, swatches, LVGL 9.6, markers, comment SHAs, AmsBackend virtual count): a warning naming each new site, never a failure |
 | `bats_select.py` | Which `tests/shell/*.bats` files a run needs; `--gate` narrows the product files to what a change reaches |
 | `gate_select.py` | What `land-gate` runs for a change: each step's plan, and the C++ cases the build's `.d` files reach |
 | `run_suite_report.sh` | The shared `--success` Catch2 report the vacuous-test and order-dependence gates read, staged in memory while the suite runs |
@@ -234,7 +233,6 @@ each screen maps to a navigation recipe in `screenshot-recipes.sh`, the single s
 | `land-gate.sh` | `make land-gate`: the pre-landing gate, the steps and tests a change reaches (`HELIX_GATE_FULL=1`: all) |
 | `../.githooks/lib/land-gate-stamp.sh` | Writes and reads the land-gate pass stamp |
 | `lib/sweep_location.sh` | Local or test host for a gate's C++ sweep |
-| `git-stats.sh` | Comprehensive repo statistics with effort estimation |
 | `benchmark_hosts.sh` | Benchmark host performance for build optimization |
 | `benchmark_neon.sh` | NEON SIMD performance benchmarks |
 | `add-spdx-headers.sh` | Add SPDX license headers to source files |

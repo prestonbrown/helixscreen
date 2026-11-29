@@ -712,6 +712,28 @@ class ISpoolmanAPI {
     virtual void search_spoolman_external_filaments(const std::string& query, int limit,
                                                     helix::ExternalFilamentListCallback on_success,
                                                     ErrorCallback on_error) = 0;
+
+    /// Spoolman's own version string (GET /v1/info `version`), empty when it
+    /// states none.
+    virtual void get_spoolman_version(std::function<void(const std::string& version)> on_success,
+                                      ErrorCallback on_error) = 0;
+
+    /// The spool the tag with @p uid is linked to (GET /v1/spool?tag=), archived
+    /// spools included when @p allow_archived; nullopt when none is. Spoolman
+    /// 0.27.0 and later only: an older server ignores the filter.
+    virtual void find_spoolman_spool_by_tag(const std::string& uid, bool allow_archived,
+                                            std::function<void(std::optional<int>)> on_success,
+                                            ErrorCallback on_error) = 0;
+
+    /// Link the tag @p uid to @p spool_id (POST /v1/spool/{id}/tag). Spoolman
+    /// refuses a UID another spool holds. 0.27.0 and later only.
+    virtual void link_spoolman_spool_tag(int spool_id, const std::string& uid,
+                                         SuccessCallback on_success, ErrorCallback on_error) = 0;
+
+    /// Unlink the tag @p uid from @p spool_id (DELETE /v1/spool/{id}/tag/{uid}).
+    /// 0.27.0 and later only.
+    virtual void unlink_spoolman_spool_tag(int spool_id, const std::string& uid,
+                                           SuccessCallback on_success, ErrorCallback on_error) = 0;
 };
 
 /**

@@ -355,7 +355,7 @@ void PrinterCapabilitiesState::set_sound_backend_available(bool available) {
 }
 
 void PrinterCapabilitiesState::set_spoolman_available(bool available) {
-    // Thread-safe: Use ui_queue_update to update LVGL subject from any thread
+    // Thread-safe: Use queue_update to update LVGL subject from any thread
     async_lifetime_.defer("PrinterCapabilitiesState::set_spoolman_available", [this, available]() {
         set_capability(Capability::HasSpoolman, available ? 1 : 0);
         spdlog::debug("[PrinterCapabilitiesState] Spoolman availability set: {}", available);
@@ -406,7 +406,7 @@ void PrinterCapabilitiesState::set_webcam_available(bool available, const std::s
 }
 
 void PrinterCapabilitiesState::set_timelapse_available(bool available) {
-    // Thread-safe: Use ui_queue_update to update LVGL subject from any thread
+    // Thread-safe: Use queue_update to update LVGL subject from any thread
     async_lifetime_.defer("PrinterCapabilitiesState::set_timelapse_available", [this, available]() {
         set_capability(Capability::HasTimelapse, available ? 1 : 0);
         spdlog::debug("[PrinterCapabilitiesState] Timelapse availability set: {}", available);
@@ -414,7 +414,7 @@ void PrinterCapabilitiesState::set_timelapse_available(bool available) {
 }
 
 void PrinterCapabilitiesState::set_job_queue_available(bool available) {
-    // Thread-safe: Use ui_queue_update to update LVGL subject from any thread
+    // Thread-safe: Use queue_update to update LVGL subject from any thread
     async_lifetime_.defer("PrinterCapabilitiesState::set_job_queue_available", [this, available]() {
         set_capability(Capability::HasJobQueue, available ? 1 : 0);
         spdlog::debug("[PrinterCapabilitiesState] Job queue availability "
@@ -519,7 +519,7 @@ void PrinterCapabilitiesState::update_has_chamber() {
 }
 
 void PrinterCapabilitiesState::set_power_device_count(int count) {
-    // Thread-safe: Use ui_queue_update to update LVGL subject from any thread
+    // Thread-safe: Use queue_update to update LVGL subject from any thread
     async_lifetime_.defer("PrinterCapabilitiesState::set_power_device_count", [this, count]() {
         set_capability(Capability::PowerDeviceCount, count);
         spdlog::debug("[PrinterCapabilitiesState] Power device count set: {}", count);
@@ -527,7 +527,7 @@ void PrinterCapabilitiesState::set_power_device_count(int count) {
 }
 
 void PrinterCapabilitiesState::set_sensor_count(int count) {
-    // Thread-safe: Use ui_queue_update to update LVGL subject from any thread
+    // Thread-safe: Use queue_update to update LVGL subject from any thread
     async_lifetime_.defer("PrinterCapabilitiesState::set_sensor_count", [this, count]() {
         set_capability(Capability::SensorCount, count);
         spdlog::debug("[PrinterCapabilitiesState] Sensor count set: {}", count);

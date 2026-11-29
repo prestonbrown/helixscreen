@@ -9,7 +9,7 @@
 // Threading model: esp_websocket_client owns a FreeRTOS task ("websocket_task").
 // All WEBSOCKET_EVENT_* callbacks, and therefore message dispatch and every user
 // callback we invoke, run ON that task. This IS the "background thread" contract
-// desktop consumers expect: they hop to the LVGL main thread via ui_queue_update
+// desktop consumers expect: they hop to the LVGL main thread via queue_update
 // exactly as they do behind libhv. The request tracker and callback maps are
 // therefore mutex-guarded with two-phase locking (copy the callback out under the
 // lock, invoke it outside).
@@ -109,6 +109,7 @@ class EspMoonrakerClient final : public IMoonrakerClient {
     PrinterDiscovery hardware() const override;
     void parse_objects(const json& objects) override;
     void clear_discovery_cache() override;
+    void set_non_tool_extruders(std::vector<std::string> names) override;
     void
     set_on_hardware_discovered(std::function<void(const helix::PrinterDiscovery&)> cb) override;
     void set_on_discovery_complete(helix::DiscoveryCompleteCallback cb) override;
@@ -492,6 +493,9 @@ class EspMoonrakerClient final : public IMoonrakerClient {
     std::atomic<bool> discovery_completed_{false};
 
     PrinterDiscovery hardware_; // populated via discovery (guarded by hardware_mutex_)
+    // Extruders the user marked "Not a tool"; survives clear_discovery_cache()
+    // (guarded by hardware_mutex_).
+    std::vector<std::string> non_tool_extruders_;
 };
 
 } // namespace helix

@@ -5,7 +5,7 @@
 // and <string> constants, plus the validator for responsive constant sets.
 
 #include "core/data_root_resolver.h"
-#include "core/text_io.h"
+#include "core/file_io.h"
 #include "helix-xml/src/libs/expat/expat.h"
 #include "theme_manager.h"
 #include "theme_manager_internal.h"

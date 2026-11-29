@@ -12,13 +12,13 @@
 #else
 #define CONFIG_RECORD_ERROR(...) ((void)0)
 #endif
-#include "ams_types.h"
 #include "app_constants.h"
 #include "config_backup.h"
 #include "config_migrations.h"
 #include "config_testing.h"
 #include "core/data_root_resolver.h"
 #include "core/error_reporting.h"
+#include "core/file_io.h"
 #include "core/text_io.h"
 #include "helix_fs.h"
 #include "host_identity.h"
@@ -204,10 +204,7 @@ json get_default_printer_config(const std::string& moonraker_host) {
         {"leds",
          {{"strip", ""}, {"selected", json::array()}}}, // Empty default - wizard will auto-detect
         {"extra_sensors", json::object()},
-        {"hardware",
-         {{"optional", json::array()},
-          {"expected", json::array()},
-          {"last_snapshot", json::object()}}},
+        {"hardware", {{"inventory", json::object()}}},
         {"default_macros", get_default_macros()}};
 }
 
@@ -1082,9 +1079,7 @@ void Config::init(const std::string& config_path) {
             }
 
             ensure("extra_sensors", json::object());
-            ensure("hardware", {{"optional", json::array()},
-                                {"expected", json::array()},
-                                {"last_snapshot", json::object()}});
+            ensure("hardware", {{"inventory", json::object()}});
             ensure("default_macros", get_default_macros());
         }
     }
@@ -1597,6 +1592,11 @@ void Config::clear_preset() {
         if (printer != nullptr && printer->erase("preset") > 0) {
             cleared = true;
         }
+        // A wizard re-run blanks the preset's roles, so the next pick has to merge it
+        // whole again rather than take the provisioned path.
+        if (printer != nullptr && printer->erase(helix::wizard::kPresetApplied) > 0) {
+            cleared = true;
+        }
     }
     // Drop any legacy root-level marker too. Leaving it would let lift_root_preset()
     // put the preset straight back on the next boot, silently undoing the wizard
@@ -1667,31 +1667,60 @@ bool Config::preset_file_exists(const std::string& preset_name) {
     return !preset_name.empty() && hfs::exists(preset_file_path(preset_name));
 }
 
+bool Config::preset_already_applied(const std::string& preset_name) const {
+    const std::string applied = get<std::string>(df() + helix::wizard::kPresetApplied, "");
+    if (applied == preset_name) {
+        return true;
+    }
+#if !defined(HELIX_SPLASH_ONLY) && !defined(HELIX_WATCHDOG)
+    // The type recorded with the mark, not the current one: a type picked since then
+    // is a different printer, and its preset merges whole.
+    const std::string prefix = helix::wizard::kPresetAppliedForType;
+    if (applied.compare(0, prefix.size(), prefix) == 0) {
+        const std::string type = applied.substr(prefix.size());
+        return !type.empty() && PrinterDetector::is_preset_or_variant(
+                                    preset_name, PrinterDetector::get_preset_for_name(type));
+    }
+#endif
+    return false;
+}
+
 bool Config::apply_preset_file(const std::string& preset_name) {
-    // Guard: only full-apply if wizard hasn't been completed for this printer.
-    // Post-wizard, still allow narrow migrations for an already-provisioned printer:
+    // Guard: only full-apply to a printer not yet provisioned, meaning its wizard has
+    // not completed and this preset was never merged into it. A provisioned printer
+    // still gets narrow migrations:
     // filament_sensors, default_macros, role keys the stored config never held
-    // (fans/*, heaters/*, temp_sensors/*, seeded only when absent), and a
-    // hardware/expected union. Without this, fixing a preset only helps fresh
-    // installs: existing users stay broken even after an update.
+    // (fans/*, heaters/*, temp_sensors/*, seeded only when absent). Without this,
+    // fixing a preset only helps fresh installs: existing users stay broken even
+    // after an update.
     const bool wizard_done = get<bool>(df() + "wizard_completed", false);
-    if (wizard_done) {
+    const bool provisioned = wizard_done || preset_already_applied(preset_name);
+    if (provisioned) {
         // The merge addresses the printer both through df() pointers and as
         // /printers/<id>, so both have to be usable.
         if (active_printer_id_.empty() || !pointer_tokens(df()) ||
             (data.contains("printers") && !data["printers"].is_object())) {
-            spdlog::info("[Config] Wizard completed, skipping preset '{}' merge", preset_name);
+            spdlog::info("[Config] Printer provisioned, skipping preset '{}' merge", preset_name);
             return false;
         }
         const std::optional<json> preset_json = load_preset(preset_name, false);
         const json* preset_printer_ptr =
             preset_json ? helix::json_util::find_object(*preset_json, "printer") : nullptr;
         if (!preset_printer_ptr) {
-            spdlog::info("[Config] Wizard completed, skipping preset '{}' merge", preset_name);
+            spdlog::info("[Config] Printer provisioned, skipping preset '{}' merge", preset_name);
             return false;
         }
         const auto& preset_printer = *preset_printer_ptr;
         bool changed = false;
+        // A mark that matched through the recorded type takes the real name, so a later
+        // type change compares against it.
+        const std::string marker_path = df() + helix::wizard::kPresetApplied;
+        const std::string type_prefix = helix::wizard::kPresetAppliedForType;
+        if (!wizard_done &&
+            get<std::string>(marker_path, "").compare(0, type_prefix.size(), type_prefix) == 0) {
+            set<std::string>(marker_path, preset_name);
+            changed = true;
+        }
 
         // Migration 1: filament_sensors. Two cases:
         //  A) filament_sensors.sensors is empty/missing → seed from preset
@@ -1699,9 +1728,9 @@ bool Config::apply_preset_file(const std::string& preset_name) {
         //  B) Block exists but the preset has been updated to assign RUNOUT
         //     to sensors that the user's stored copy still has at "none" —
         //     stale role=none from a prior preset version. Upgrade those
-        //     specific sensors. User-edited role=runout entries are never
-        //     downgraded; role=none entries the preset also wants at none
-        //     are left alone.
+        //     specific sensors. A role the user chose (kSensorRoleUserSet),
+        //     "none" included, is never changed; role=none entries the preset
+        //     also wants at none are left alone.
         if (const json* preset_fs_ptr =
                 helix::json_util::find_member(preset_printer, "filament_sensors")) {
             const auto& preset_fs = *preset_fs_ptr;
@@ -1741,9 +1770,12 @@ bool Config::apply_preset_file(const std::string& preset_name) {
                         found = true;
                         std::string user_role =
                             helix::json_util::safe_string(user_sensor, "role", "none");
-                        // Only upgrade when user has role=none — never overwrite an
-                        // explicit user assignment (runout/toolhead/entry/z_probe).
-                        if (user_role == "none") {
+                        // Only upgrade a role=none the user did not choose: never
+                        // overwrite an explicit user assignment, "none" included.
+                        if (user_role == "none" &&
+                            !helix::json_util::read_field<bool>(user_sensor,
+                                                                helix::wizard::kSensorRoleUserSet)
+                                 .value_or(false)) {
                             user_sensor["role"] = preset_role;
                             changed = true;
                             spdlog::info(
@@ -1830,47 +1862,11 @@ bool Config::apply_preset_file(const std::string& preset_name) {
             }
         }
 
-        // Migration 4: hardware/expected union. A filament system's entry
-        // (ams_type_for_expected_hardware) is the only kind that can raise an
-        // expected_missing warning ("AMS/MMU system not detected"), so unioning one
-        // could invent that warning; every other name only ever suppresses a false
-        // "new hardware" report.
-        const json* preset_expected =
-            helix::json_util::find_path(preset_printer, "hardware", "expected");
-        if (preset_expected && preset_expected->is_array()) {
-            const char* why = nullptr;
-            json* expected = node_for_write(data, df() + "hardware/expected", &why);
-            if (expected == nullptr) {
-                spdlog::warn("[Config] hardware/expected not merged from preset '{}': {}",
-                             preset_name, why);
-            } else {
-                if (!expected->is_array()) {
-                    *expected = json::array();
-                }
-                json& stored = *expected;
-                for (const auto& entry : *preset_expected) {
-                    if (!entry.is_string()) {
-                        continue;
-                    }
-                    const std::string name = entry.get<std::string>();
-                    if (name.empty() || ams_type_for_expected_hardware(name) != AmsType::NONE) {
-                        continue;
-                    }
-                    if (std::find(stored.begin(), stored.end(), entry) == stored.end()) {
-                        stored.push_back(entry);
-                        changed = true;
-                        spdlog::info("[Config] Added '{}' to hardware/expected from preset '{}'",
-                                     name, preset_name);
-                    }
-                }
-            }
-        }
-
         if (changed) {
             save();
             return true;
         }
-        spdlog::info("[Config] Wizard completed, preset '{}' already applied (no upgrades)",
+        spdlog::info("[Config] Printer provisioned, preset '{}' already applied (no upgrades)",
                      preset_name);
         return false;
     }
@@ -1985,6 +1981,7 @@ bool Config::apply_preset_file(const std::string& preset_name) {
     }
 #endif
 
+    set<std::string>(df() + helix::wizard::kPresetApplied, preset_name);
     spdlog::info("[Config] Applied preset '{}' to active printer", preset_name);
     save();
     return true;

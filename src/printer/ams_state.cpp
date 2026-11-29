@@ -53,6 +53,7 @@
 #include "runtime_config.h"
 #include "settings_manager.h"
 #include "spoolman_manager.h"
+#include "spoolman_tag_uid.h"
 #include "spoolman_types.h"
 #include "tool_state.h"
 
@@ -428,6 +429,7 @@ void AmsState::clear_backends() {
     runout_grace_.reset();
     // What each lane's tag last named belongs to the departing backend's lanes.
     tag_link_tracker_.clear();
+    tag_pairing_tracker_.clear();
     // A hold describes an operation on the departing backend.
     optimistic_action_until_.reset();
     // Every trace describes the departing backend's buffers.
@@ -571,6 +573,7 @@ void AmsState::set_moonraker_api(IMoonrakerAPI* api) {
     assert_main_thread();
     api_ = api;
     last_synced_spoolman_id_ = 0; // Reset tracking on API change
+    set_spool_tag_pairings(helix::ams::make_spool_tag_pairings(api));
     restart_bypass_reads();
     spdlog::debug("[AMS State] Moonraker API {} for Spoolman integration", api ? "set" : "cleared");
 }
@@ -836,6 +839,10 @@ void AmsState::sync_shared_heater(AmsBackend* backend, const AmsSystemInfo& info
     const int can_cancel = backend && backend->can_cancel_operation() ? 1 : 0;
     if (lv_subject_get_int(&ams_can_cancel_) != can_cancel) {
         lv_subject_set_int(&ams_can_cancel_, can_cancel);
+    }
+    const int hidden_operation = info.hidden_operation ? 1 : 0;
+    if (lv_subject_get_int(&ams_hidden_operation_) != hidden_operation) {
+        lv_subject_set_int(&ams_hidden_operation_, hidden_operation);
     }
     if (!backend || !backend->heads_share_heater()) {
         shared_heater_tool_ = -2;
@@ -2433,10 +2440,18 @@ bool AmsState::external_spool_feeds() const {
     return true;
 }
 
-AmsError AmsState::commit_slot_edit(int slot_index, const SlotInfo& original,
-                                    const SlotInfo& info) {
+AmsError AmsState::commit_slot_edit(int slot_index, const SlotInfo& original, const SlotInfo& info,
+                                    SlotEditOrigin origin) {
     AmsError err = commit_slot_edit_unrecorded(slot_index, original, info);
     last_slot_edit_ = std::make_pair(slot_index, err);
+    // A spool the user links while a tag is seated says which spool carries it.
+    if (origin == SlotEditOrigin::User && tag_pairings_ && info.spoolman_id > 0 &&
+        info.spoolman_id != original.spoolman_id && (err.success() || err.partially_applied)) {
+        const std::string uid = tag_pairing_tracker_.lane_uid(slot_index);
+        if (const auto pick = tag_pairing_tracker_.user_picked(slot_index, info.spoolman_id)) {
+            store_tag_pairing(slot_index, uid, *pick);
+        }
+    }
     return err;
 }
 
@@ -2508,7 +2523,8 @@ AmsError AmsState::commit_slot_edit_unrecorded(int slot_index, const SlotInfo& o
     return err;
 }
 
-AmsState::SpoolLink AmsState::link_spool_to_slot(int slot_index, const SpoolInfo& spool) {
+AmsState::SpoolLink AmsState::link_spool_to_slot(int slot_index, const SpoolInfo& spool,
+                                                 SlotEditOrigin origin) {
     assert_main_thread();
     SpoolLink link;
     if (AmsBackend* backend = get_backend()) {
@@ -2516,7 +2532,7 @@ AmsState::SpoolLink AmsState::link_spool_to_slot(int slot_index, const SpoolInfo
     }
     link.linked = link.original;
     apply_spool_to_slot(link.linked, spool);
-    link.error = commit_slot_edit(slot_index, link.original, link.linked);
+    link.error = commit_slot_edit(slot_index, link.original, link.linked, origin);
     return link;
 }
 
@@ -2534,6 +2550,12 @@ void AmsState::sync_tag_spool_link(AmsBackend& backend, int slot_index, const Sl
     helix::ams::TagSpoolSighting sighting;
     sighting.occupied = *occupied;
     sighting.tag_spool_id = tag ? tag->spoolman_id : std::nullopt;
+    // A tag that names no spool may still be one the user paired with a spool.
+    const std::optional<int> paired =
+        sync_tag_pairing(backend, slot_index, *occupied && !sighting.tag_spool_id.has_value());
+    if (!sighting.tag_spool_id) {
+        sighting.tag_spool_id = paired;
+    }
     sighting.lane_spoolman_id = slot.spoolman_id;
     const std::optional<int> want = tag_link_tracker_.observe(slot_index, sighting);
     if (!want) {
@@ -2568,6 +2590,85 @@ void AmsState::sync_tag_spool_link(AmsBackend& backend, int slot_index, const Sl
             });
         },
         /*silent=*/true);
+}
+
+void AmsState::set_spool_tag_pairings(std::shared_ptr<helix::ams::ISpoolTagPairings> pairings) {
+    assert_main_thread();
+    tag_pairings_ = std::move(pairings);
+    ++tag_pairings_generation_;
+    tag_pairing_tracker_.clear();
+}
+
+std::optional<int> AmsState::sync_tag_pairing(AmsBackend& backend, int slot_index, bool reads_uid) {
+    // Pairings name Spoolman spools; with Spoolman away there is nothing to link.
+    if (!tag_pairings_ || !get_printer_state().is_spoolman_available()) {
+        return std::nullopt;
+    }
+    std::string uid;
+    if (reads_uid) {
+        // A reader shared by several lanes reports its tag on all of them, so
+        // no one lane can claim it.
+        if (const auto lane_tag = backend.lane_tag(slot_index);
+            lane_tag && lane_tag->present && !lane_tag->shared_reader) {
+            uid = helix::spoolman_tags::normalize_uid(lane_tag->uid);
+        }
+    }
+    if (tag_pairing_tracker_.needs_lookup(uid)) {
+        tag_pairing_tracker_.begin_lookup(uid);
+        auto tok = async_lifetime_.token();
+        const unsigned generation = tag_pairings_generation_;
+        tag_pairings_->lookup(
+            uid, [tok, uid, generation](const helix::ams::TagPairingLookup& lookup) {
+                tok.defer("AmsState::tag_pairing_lookup", [uid, lookup, generation]() {
+                    auto& ams = AmsState::instance();
+                    if (generation != ams.tag_pairings_generation_) {
+                        return;
+                    }
+                    ams.tag_pairing_tracker_.finish_lookup(uid, lookup);
+                    if (!lookup.answered) {
+                        spdlog::warn("[AMS State] Pairing of tag {} could not be read", uid);
+                        return;
+                    }
+                    // The answer is for a lane that may not report another frame
+                    // soon, so the lanes read it now.
+                    ams.sync_from_backend();
+                });
+            });
+    }
+    if (const std::optional<int> pick = tag_pairing_tracker_.observe(slot_index, uid)) {
+        store_tag_pairing(slot_index, uid, *pick);
+    }
+    return tag_pairing_tracker_.lane_spool(slot_index);
+}
+
+void AmsState::store_tag_pairing(int slot_index, const std::string& uid, int spool_id) {
+    tag_pairing_tracker_.paired(uid, spool_id);
+    spdlog::info("[AMS State] Slot {} tag {} paired with Spoolman spool {}", slot_index, uid,
+                 spool_id);
+    auto tok = async_lifetime_.token();
+    const unsigned generation = tag_pairings_generation_;
+    tag_pairings_->pair(
+        uid, spool_id,
+        [tok, uid, spool_id, generation](helix::ams::PairResult result, const std::string& err) {
+            if (result == helix::ams::PairResult::Done) {
+                return;
+            }
+            const bool conflict = result == helix::ams::PairResult::Conflict;
+            // The lane keeps the pick either way; only the pairing is not kept.
+            spdlog::warn("[AMS State] Tag {} not paired with Spoolman spool {}{}: {}", uid,
+                         spool_id, conflict ? " (Spoolman links the tag elsewhere)" : "", err);
+            tok.defer("AmsState::tag_pairing_not_stored", [uid, conflict, generation]() {
+                if (generation != AmsState::instance().tag_pairings_generation_) {
+                    return;
+                }
+                auto& tracker = AmsState::instance().tag_pairing_tracker_;
+                if (conflict) {
+                    tracker.pair_conflict(uid);
+                } else {
+                    tracker.pair_failed(uid);
+                }
+            });
+        });
 }
 
 void AmsState::finish_tag_spool_link(int slot_index, int spool_id,

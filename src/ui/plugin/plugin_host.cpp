@@ -11,7 +11,7 @@
 #include "ui_toast_manager.h"
 #include "ui_utils.h"
 
-#include "core/text_io.h"
+#include "core/file_io.h"
 #include "grid_layout.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "helix-xml/src/xml/lv_xml_component.h"

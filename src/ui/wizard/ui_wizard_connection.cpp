@@ -19,6 +19,7 @@
 #include "core/timer_guard.h"
 #include "core/update_queue.h"
 #include "filament_sensor_manager.h"
+#include "hardware_inventory.h"
 #include "i18n_plural.h"
 #include "i_moonraker_api.h"
 #include "i_moonraker_client.h"
@@ -411,6 +412,7 @@ void WizardConnectionStep::on_connection_success(const helix::LifetimeToken& tok
         // and Next forever (#1161). Bound the wait from here.
         start_discovery_watchdog();
 
+        helix::inventory::push_non_tool_extruders(*client, *Config::get_instance());
         client->discover_printer(
             // Success callback (fires on background thread)
             [this, tok]() {
@@ -678,6 +680,7 @@ void WizardConnectionStep::on_auto_probe_success(const helix::LifetimeToken& tok
         // Same unbounded-spinner hazard as the manual test path (#1161).
         start_discovery_watchdog();
 
+        helix::inventory::push_non_tool_extruders(*client, *Config::get_instance());
         client->discover_printer(
             // Success callback (fires on background thread)
             [this, tok]() {
@@ -993,7 +996,7 @@ void WizardConnectionStep::cleanup() {
 // ============================================================================
 
 void WizardConnectionStep::on_printers_discovered(const std::vector<DiscoveredPrinter>& printers) {
-    // NOTE: This callback comes from the mDNS discovery thread via ui_queue_update()
+    // NOTE: This callback comes from the mDNS discovery thread via queue_update()
     // but MdnsDiscovery already handles thread marshaling, so we're on main thread here
 
     discovered_printers_ = printers;

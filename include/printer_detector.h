@@ -277,6 +277,10 @@ class PrinterDetector {
      */
     static std::string get_preset_for_name(const std::string& printer_name);
 
+    /// True when @p candidate is @p base or a firmware variant of it that
+    /// apply_preset_with_variants() can pick (`<base>_zmod`, `<base>_opencreator`).
+    static bool is_preset_or_variant(const std::string& candidate, const std::string& base);
+
     /**
      * @brief Apply a preset to the active printer with firmware-variant detection
      *

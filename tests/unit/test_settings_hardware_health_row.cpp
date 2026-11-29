@@ -143,8 +143,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "hardware health row: create() performs the 
     REQUIRE(label != nullptr);
 
     HardwareValidationResult result;
-    result.newly_discovered.push_back(
-        HardwareIssue::info("neopixel chamber", HardwareType::LED, "Detected"));
+    result.expected_missing.push_back(
+        HardwareIssue::warning("neopixel chamber", HardwareType::LED, "Not found"));
     get_printer_state().hardware_validation_state().set_hardware_validation_result(result);
     process_lvgl(5);
 

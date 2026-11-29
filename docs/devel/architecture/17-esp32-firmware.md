@@ -29,7 +29,7 @@ flowchart TB
     U3 -->|last step| NET["app_net pthread, 24KB<br/>WiFi bring-up, portal, exits"]
     NET -->|WiFi up + thread gone| CONN["connect on UI thread"]
     CONN --> WS["websocket_task, 10KB internal<br/>frames, discovery, callbacks"]
-    WS -->|ui_queue_update| U5
+    WS -->|queue_update| U5
     U5 -.->|flush_cb stages chunks| SH[("PSRAM shadow FB")]
     PR["present task, prio 10<br/>vsync-aligned blit"] -->|only writer| FB[("scan-out FB, PSRAM")]
     SH --> PR
@@ -188,7 +188,7 @@ main thread id, so code that must know it is on the LVGL thread asks `helix_on_u
 (`src/xml_registration.cpp#on_lvgl_thread`). LVGL runs with `LV_OS_NONE`: there is one LVGL thread and no locking.
 
 `EspMoonrakerClient` keeps the contract consumers expect from the libhv client: callbacks arrive on a background
-task (the websocket task), and consumers hop to the UI through `ui_queue_update()` / `tok.defer()`. Inside the
+task (the websocket task), and consumers hop to the UI through `helix::ui::queue_update()` / `tok.defer()`. Inside the
 client, the rule is that no websocket task ever stops itself and the UI thread never waits on one. A disconnect on
 the websocket task only records reconnect intent; the stop/start runs as a job on the `ws_transport` worker
 (`TransportLifecycle`), and sends from the UI thread are bounded at 3s

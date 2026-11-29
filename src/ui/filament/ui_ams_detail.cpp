@@ -187,6 +187,23 @@ void place_env_pill_beside_spools(lv_obj_t* pill, lv_obj_t* container,
 int view_unit(const helix::AmsSystemInfo& info, int unit_index) {
     return unit_index < 0 && info.units.size() == 1 ? 0 : unit_index;
 }
+
+void refresh_tray_colors() {
+    const auto info = helix::AmsState::instance().system_info();
+    // The tray draws nothing while the unit's art stands in for it.
+    const int u = info && s_tray.shell && !s_tray.art ? view_unit(*info, s_tray.unit_index) : -1;
+    const helix::UnitColors colors =
+        u >= 0 && u < static_cast<int>(info->units.size())
+            ? helix::ui::unit_art_colors(info->units[static_cast<size_t>(u)])
+            : helix::UnitColors{};
+    if (colors == s_tray.colors)
+        return;
+    s_tray.colors = colors;
+    if (lv_obj_t* grid = s_tray.slot_grid.get())
+        lv_obj_invalidate(grid);
+    if (lv_obj_t* front = s_tray.slot_tray.get())
+        lv_obj_invalidate(front);
+}
 const tray::UnitArtGeom* unit_view_art_geom(const helix::AmsSystemInfo& info, int unit_index,
                                             int lanes, bool dryer) {
     const int u = view_unit(info, unit_index);
@@ -405,8 +422,10 @@ void helix::ui::ams_detail_sync_slot_states(helix::ui::WidgetRef slot_widgets[],
             lv_obj_remove_state(slot, LV_STATE_DISABLED);
         }
     }
-    // The unit's colors can change with no lane changing: the art follows every refresh.
+    // The unit's colors can change with no lane changing: the art and the tray follow every
+    // refresh.
     refresh_unit_view_art();
+    refresh_tray_colors();
     refresh_unit_view_marks();
 }
 
@@ -1101,6 +1120,7 @@ void lay_out_tray(AmsDetailWidgets& w, const helix::ui::WidgetRef slot_widgets[]
     for (int i = 0; i < n; ++i)
         s_tray.slot[i] = slot_widgets[i].get();
     s_tray.art = place_unit_view_art(container, slot_widgets, n, unit_index, cx, cy_mean, drawn);
+    refresh_tray_colors();
     const UnitViewArt* art = s_tray.art ? &drawn : nullptr;
     if (art) {
         // The path's lanes start at the drawing's foot.

@@ -105,21 +105,21 @@ void ui_wizard_set_title(const char* title);
 void ui_wizard_refresh_header_translations();
 
 /**
- * Record the hardware the current selections imply into hardware/expected
+ * Record the hardware the current selections imply into the hardware inventory
  *
- * Reads the heater/fan/LED role keys, the runout sensor chosen in the filament
- * step, and the live AMS backend's Klipper object, and adds each to this
- * printer's hardware/expected list. Also enables the home panel's AMS widget
- * when an AMS is present.
+ * Records the heater/fan/LED role keys, the runout sensor chosen in the filament
+ * step and the live AMS backend's entry in this printer's hardware inventory,
+ * and accepts everything else discovery reported, so none of it reads as new.
+ * Also enables the home panel's AMS widget when an AMS is present.
  *
  * Called by ui_wizard_complete() and again when a deferred hardware setup is
- * re-run as a targeted session (#1160) — ui_wizard_complete_targeted()
- * deliberately does no expected-hardware population of its own.
+ * re-run as a targeted session (#1160); ui_wizard_complete_targeted() records
+ * no hardware of its own.
  *
- * @param config Config to read selections from and write the snapshot to
- * @return Number of hardware names recorded (0 = nothing was selected)
+ * @param config Config to read selections from and write the inventory to
+ * @return Number of hardware names seen (0 = nothing selected or discovered)
  */
-size_t ui_wizard_record_expected_hardware(helix::Config* config);
+size_t ui_wizard_record_hardware(helix::Config* config);
 
 /**
  * Hardware steps to re-run for a deferred setup (#1160)
@@ -195,7 +195,7 @@ const std::vector<helix::wizard::StepId>& ui_wizard_active_step_subset();
  * Complete a targeted (subset) wizard session
  *
  * Finishes targeted mode WITHOUT writing the wizard_completed flag and without
- * the expected-hardware population done by ui_wizard_complete(). Tears down the
+ * the hardware inventory recording done by ui_wizard_complete(). Tears down the
  * wizard container (shared with ui_wizard_complete()), clears the active subset,
  * and fires the on_complete callback registered by ui_wizard_create_targeted().
  */

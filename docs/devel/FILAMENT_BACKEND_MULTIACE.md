@@ -136,8 +136,9 @@ unloaded-lane grace and the batch cursor alike. A feeder head still waits for
 `unload_finish`.
 
 The dryer is per unit: unit 0 (the heads) has none, each ACE unit has the ACE Pro's
-(35-55 C, 12 h), with the range check and the stop-and-restart rule shared with the ACE
-backend (`helix::ace::check_dryer_request`, `helix::ace::restart_request`).
+(35-55 C, 12 h), refused outside it, with the range check and the stop-and-restart rule
+every dryer backend shares (`helix::classify_dryer_request`,
+`helix::restart_drying`, `include/dryer_request.h`).
 
 ## Errors
 

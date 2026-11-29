@@ -10,9 +10,10 @@
 // fails. Vendor the same single-header (nlohmann/json 3.12.0, MIT) alongside the
 // shim and reference it directly. It is NOT byte-identical to libhv's copy:
 // libhv's committed cpputil/json.hpp renames constants (PRECISION -> kPrecision
-// and others), and this copy carries one block marked HELIX LOCAL CHANGE (the
-// std::string input adapter). When libhv is bumped, re-vendor from upstream
-// nlohmann/json and carry that block across.
+// and others), and this copy carries two blocks marked HELIX LOCAL CHANGE (the
+// std::string input adapter, and parser::parse() without the callback parser on
+// ESP-IDF). When libhv is bumped, re-vendor from upstream nlohmann/json and carry
+// both blocks across.
 
 #pragma once
 
