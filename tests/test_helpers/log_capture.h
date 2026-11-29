@@ -4,17 +4,28 @@
 
 /// RAII spdlog captures, for tests that assert on what the log actually said.
 ///
-/// Three types rather than one with a mode, because how a capture installs
-/// itself is a behavioural choice the assertions depend on, and naming it at
-/// the declaration is what keeps it from being made by accident:
+/// No test replaces the process default logger while another thread can log.
+/// `spdlog::default_logger_raw()` reads the registry pointer without the
+/// registry mutex (its documented fast path), so `set_default_logger()` races
+/// every worker that logs: the HttpExecutor lanes, the thumbnail pool, a
+/// libhv loop. A capture therefore joins the logger that is already installed,
+/// through the capture hub below. The production `logging::init()` and
+/// `init_early()`, whose contract is to replace the default logger, run only
+/// inside a forked child (`run_in_forked_child`), where no other thread
+/// exists.
+///
+/// Three types rather than one with a mode, because how a capture treats the
+/// default logger's other sinks is a behavioural choice the assertions depend
+/// on, and naming it at the declaration is what keeps it from being made by
+/// accident:
 ///
 ///   LogCapture           adds a ring-buffer sink to the default logger and
-///                        raises it to trace. Every other sink still receives
-///                        records, so the console keeps printing.
-///   ExclusiveLogCapture  swaps a private ring-buffer logger into the default
-///                        slot. Nothing else logs anywhere while it is alive.
-///   TextLogCapture       swaps in a logger that writes message text only
-///                        ("%v" -- no timestamp, level or logger name) into one
+///                        holds it at a floor (trace unless the case names a
+///                        lower one). Every other sink still receives records.
+///   ExclusiveLogCapture  routes the default logger's records to one private
+///                        ring and nowhere else while it is alive.
+///   TextLogCapture       adds a sink that writes message text only ("%v" --
+///                        no timestamp, level or logger name) into one
 ///                        unbounded string, for assertions on exact text and
 ///                        for proving a string appears in NO line at all.
 ///
@@ -28,10 +39,20 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <cerrno>
+#include <chrono>
 #include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <map>
 #include <memory>
+#include <poll.h>
+#include <signal.h>
 #include <sstream>
 #include <string>
+#include <sys/wait.h>
+#include <unistd.h>
 #include <vector>
 
 namespace helix {
@@ -44,28 +65,34 @@ inline const std::shared_ptr<spdlog::sinks::dist_sink_mt>& log_capture_hub() {
     return hub;
 }
 
+/// Whether @p logger writes through the capture hub. Only the test thread
+/// ever changes a logger's sink list, so reading it here races nothing.
+inline bool writes_through_hub(spdlog::logger& logger) {
+    const auto& hub = log_capture_hub();
+    const auto& sinks = logger.sinks();
+    return std::find(sinks.begin(), sinks.end(), hub) != sinks.end();
+}
+
 /// Adds @p sink to what @p logger writes to: into the capture hub when the
 /// logger carries it, else onto the logger itself (a test-local logger no
 /// other thread can reach). The hub reopens to trace, since
 /// logging::set_runtime_level() sets every sink on the default logger.
 inline void attach_log_sink(spdlog::logger& logger, const spdlog::sink_ptr& sink) {
-    const auto& hub = log_capture_hub();
-    auto& sinks = logger.sinks();
-    if (std::find(sinks.begin(), sinks.end(), hub) != sinks.end()) {
+    if (writes_through_hub(logger)) {
+        const auto& hub = log_capture_hub();
         hub->set_level(spdlog::level::trace);
         hub->add_sink(sink);
     } else {
-        sinks.push_back(sink);
+        logger.sinks().push_back(sink);
     }
 }
 
 /// Undoes attach_log_sink(logger, sink).
 inline void detach_log_sink(spdlog::logger& logger, const spdlog::sink_ptr& sink) {
-    const auto& hub = log_capture_hub();
-    auto& sinks = logger.sinks();
-    if (std::find(sinks.begin(), sinks.end(), hub) != sinks.end()) {
-        hub->remove_sink(sink);
+    if (writes_through_hub(logger)) {
+        log_capture_hub()->remove_sink(sink);
     } else {
+        auto& sinks = logger.sinks();
         sinks.erase(std::remove(sinks.begin(), sinks.end(), sink), sinks.end());
     }
 }
@@ -101,6 +128,22 @@ class LogRing {
     /// The captured lines still in the ring, oldest first.
     [[nodiscard]] std::vector<std::string> lines() const {
         return sink_->last_formatted(capacity_);
+    }
+
+    /// The captured lines joined by newlines, oldest first: the shape of
+    /// logging::tail_ring_buffer(), for assertions written against one blob.
+    [[nodiscard]] std::string text() const {
+        std::string out;
+        for (auto line : lines()) {
+            if (!line.empty() && line.back() == '\n') {
+                line.pop_back();
+            }
+            if (!out.empty()) {
+                out += '\n';
+            }
+            out += line;
+        }
+        return out;
     }
 
     /// How many captured lines contain @p needle.
@@ -162,16 +205,21 @@ class LogRing {
 
 } // namespace detail
 
-/// Adds a ring-buffer sink to the default logger and raises the logger to
-/// trace, restoring its level and removing the sink on scope exit. The logger's
-/// other sinks keep receiving records.
+/// Adds a ring-buffer sink to the default logger and holds the logger at
+/// @p level while this lives, restoring its level and removing the sink on
+/// scope exit. The logger's other sinks keep receiving records. Trace sees
+/// every record; debug is the floor the production ring has
+/// (logging_init.cpp), so it is what a case asserting on the debug bundle's
+/// log_tail reads.
 class LogCapture : public detail::LogRing {
   public:
-    explicit LogCapture(size_t capacity = 256) : LogRing(capacity) {
+    explicit LogCapture(size_t capacity = 256,
+                        spdlog::level::level_enum level = spdlog::level::trace)
+        : LogRing(capacity) {
         logger_ = spdlog::default_logger();
         prev_level_ = logger_->level();
         attach_log_sink(*logger_, sink_);
-        logger_->set_level(spdlog::level::trace);
+        logger_->set_level(level);
     }
 
     ~LogCapture() {
@@ -184,44 +232,61 @@ class LogCapture : public detail::LogRing {
     spdlog::level::level_enum prev_level_;
 };
 
-/// Swaps a private ring-buffer logger into the default slot, restoring the
-/// previous default logger on scope exit. No other sink sees anything while it
-/// is alive.
+/// The default logger's records reach one private ring and no other sink
+/// while this is alive: the hub's sinks come off for its lifetime and go back
+/// when it dies, each change under the hub's mutex. The logger is raised to
+/// trace and its level restored on scope exit.
 class ExclusiveLogCapture : public detail::LogRing {
   public:
     explicit ExclusiveLogCapture(size_t capacity = 256) : LogRing(capacity) {
-        logger_ = std::make_shared<spdlog::logger>("log_capture", sink_);
+        logger_ = spdlog::default_logger();
+        prev_level_ = logger_->level();
+        if (writes_through_hub(*logger_)) {
+            const auto& hub = log_capture_hub();
+            muted_ = hub->sinks();
+            for (const auto& sink : muted_) {
+                hub->remove_sink(sink);
+            }
+        }
+        attach_log_sink(*logger_, sink_);
         logger_->set_level(spdlog::level::trace);
-        original_ = spdlog::default_logger();
-        spdlog::set_default_logger(logger_);
     }
 
     ~ExclusiveLogCapture() {
-        spdlog::set_default_logger(original_);
+        detach_log_sink(*logger_, sink_);
+        const auto& hub = log_capture_hub();
+        for (const auto& sink : muted_) {
+            hub->add_sink(sink);
+        }
+        logger_->set_level(prev_level_);
     }
 
   private:
     std::shared_ptr<spdlog::logger> logger_;
-    std::shared_ptr<spdlog::logger> original_;
+    spdlog::level::level_enum prev_level_;
+    std::vector<spdlog::sink_ptr> muted_;
 };
 
-/// Swaps in a logger that writes message text only into one unbounded string,
-/// restoring the previous default logger on scope exit. It runs at trace, the
-/// most permissive level a real build could ever use, so "this string reaches
-/// no log line" is an assertion about every level at once.
+/// Adds to the default logger a sink that writes message text only into one
+/// unbounded string, and removes it on scope exit. The logger runs at trace
+/// while this is alive, the most permissive level a real build could ever use,
+/// so "this string reaches no log line" is an assertion about every level at
+/// once.
 class TextLogCapture {
   public:
     TextLogCapture() {
         auto sink = std::make_shared<spdlog::sinks::ostream_sink_mt>(captured_);
         sink->set_pattern("%v");
-        logger_ = std::make_shared<spdlog::logger>("log_capture", sink);
+        sink_ = std::move(sink);
+        logger_ = spdlog::default_logger();
+        prev_level_ = logger_->level();
+        attach_log_sink(*logger_, sink_);
         logger_->set_level(spdlog::level::trace);
-        original_ = spdlog::default_logger();
-        spdlog::set_default_logger(logger_);
     }
 
     ~TextLogCapture() {
-        spdlog::set_default_logger(original_);
+        detach_log_sink(*logger_, sink_);
+        logger_->set_level(prev_level_);
     }
 
     TextLogCapture(const TextLogCapture&) = delete;
@@ -239,8 +304,194 @@ class TextLogCapture {
 
   private:
     std::ostringstream captured_;
+    spdlog::sink_ptr sink_;
     std::shared_ptr<spdlog::logger> logger_;
-    std::shared_ptr<spdlog::logger> original_;
+    spdlog::level::level_enum prev_level_;
 };
+
+/// Named text values a forked body hands back to the parent.
+using ForkedValues = std::map<std::string, std::string>;
+
+/// What came back from a forked body.
+struct ForkedResult {
+    /// The body returned normally and the child exited 0. Otherwise no values
+    /// came back and `note` says how the child ended.
+    bool ok = false;
+    std::string note;
+    ForkedValues values;
+
+    /// The value stored under @p key, or empty when the body stored none.
+    [[nodiscard]] std::string value(const std::string& key) const {
+        const auto it = values.find(key);
+        return it == values.end() ? std::string() : it->second;
+    }
+};
+
+namespace detail {
+
+/// One entry: a 4-byte little-endian key length, the key, a 4-byte
+/// little-endian value length, the value.
+inline void encode_forked_values(const ForkedValues& values, std::string& out) {
+    const auto put_length = [&out](std::uint32_t n) {
+        for (int shift = 0; shift < 32; shift += 8) {
+            out.push_back(static_cast<char>((n >> shift) & 0xff));
+        }
+    };
+    for (const auto& [key, value] : values) {
+        put_length(static_cast<std::uint32_t>(key.size()));
+        out += key;
+        put_length(static_cast<std::uint32_t>(value.size()));
+        out += value;
+    }
+}
+
+inline bool decode_forked_values(const std::string& in, ForkedValues& out) {
+    const auto get_length = [&in](std::size_t& pos, std::uint32_t& n) {
+        if (in.size() - pos < 4) {
+            return false;
+        }
+        n = 0;
+        for (int shift = 0; shift < 32; shift += 8) {
+            n |= static_cast<std::uint32_t>(static_cast<unsigned char>(in[pos])) << shift;
+            ++pos;
+        }
+        return true;
+    };
+    std::size_t pos = 0;
+    while (pos < in.size()) {
+        std::uint32_t key_length = 0;
+        std::uint32_t value_length = 0;
+        if (!get_length(pos, key_length) || in.size() - pos < key_length) {
+            return false;
+        }
+        std::string key(in, pos, key_length);
+        pos += key_length;
+        if (!get_length(pos, value_length) || in.size() - pos < value_length) {
+            return false;
+        }
+        out[key].assign(in, pos, value_length);
+        pos += value_length;
+    }
+    return true;
+}
+
+inline void write_all(int fd, const char* data, std::size_t size) {
+    while (size > 0) {
+        const ssize_t written = ::write(fd, data, size);
+        if (written < 0) {
+            if (errno == EINTR) {
+                continue;
+            }
+            return;
+        }
+        data += written;
+        size -= static_cast<std::size_t>(written);
+    }
+}
+
+} // namespace detail
+
+/// Runs @p body in a forked child of the test process and returns what it
+/// returned. The child of a fork has one thread, the caller (POSIX), so a body
+/// that replaces the process default logger races no logging thread: this is
+/// the one place `logging::init()` and `init_early()` may run in a test. The
+/// body returns the values the parent asserts on, and no Catch2 macro may run
+/// in it, because one evaluated in the child is reported by the child
+/// (tests/CLAUDE.md). A mutex another thread held at the fork stays locked in
+/// the child, so a body that hangs is killed at @p deadline and the result
+/// says so instead of the shard waiting forever.
+template <class Body>
+ForkedResult run_in_forked_child(Body&& body,
+                                 std::chrono::milliseconds deadline = std::chrono::seconds(30)) {
+    int fds[2];
+    if (::pipe(fds) != 0) {
+        return {false, std::string("pipe() failed: ") + std::strerror(errno), {}};
+    }
+    // A child that writes to stdout flushes whatever the parent still holds in
+    // its stdio buffers, so the parent's pending output would print twice.
+    std::fflush(nullptr);
+    const pid_t pid = ::fork();
+    if (pid < 0) {
+        ::close(fds[0]);
+        ::close(fds[1]);
+        return {false, std::string("fork() failed: ") + std::strerror(errno), {}};
+    }
+    if (pid == 0) {
+        ::close(fds[0]);
+        const ForkedValues values = body();
+        std::string payload;
+        detail::encode_forked_values(values, payload);
+        detail::write_all(fds[1], payload.data(), payload.size());
+        ::close(fds[1]);
+        ::_exit(0);
+    }
+    ::close(fds[1]);
+
+    // Set when the child has to be killed: it ran past the deadline, or the
+    // pipe failed under the parent. Either way waitpid() must not follow a
+    // body that can never finish.
+    std::string failure;
+    std::string payload;
+    const auto ends = std::chrono::steady_clock::now() + deadline;
+    for (;;) {
+        const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(
+                              ends - std::chrono::steady_clock::now())
+                              .count();
+        if (left <= 0) {
+            failure = "the child was still running at the deadline and was killed";
+            break;
+        }
+        struct pollfd pfd {};
+        pfd.fd = fds[0];
+        pfd.events = POLLIN;
+        const int ready = ::poll(&pfd, 1, static_cast<int>(left));
+        if (ready < 0) {
+            if (errno == EINTR) {
+                continue;
+            }
+            failure = std::string("poll() on the child's pipe failed: ") + std::strerror(errno);
+            break;
+        }
+        if (ready == 0) {
+            failure = "the child was still running at the deadline and was killed";
+            break;
+        }
+        char buf[65536];
+        const ssize_t got = ::read(fds[0], buf, sizeof(buf));
+        if (got < 0) {
+            if (errno == EINTR) {
+                continue;
+            }
+            failure = std::string("read() on the child's pipe failed: ") + std::strerror(errno);
+            break;
+        }
+        if (got == 0) {
+            break;
+        }
+        payload.append(buf, static_cast<std::size_t>(got));
+    }
+    ::close(fds[0]);
+
+    if (!failure.empty()) {
+        ::kill(pid, SIGKILL);
+    }
+    int status = 0;
+    while (::waitpid(pid, &status, 0) < 0 && errno == EINTR) {
+    }
+    if (!failure.empty()) {
+        return {false, failure, {}};
+    }
+    if (!WIFEXITED(status)) {
+        return {false, "the child died on signal " + std::to_string(WTERMSIG(status)), {}};
+    }
+    if (WEXITSTATUS(status) != 0) {
+        return {false, "the child exited with status " + std::to_string(WEXITSTATUS(status)), {}};
+    }
+    ForkedValues values;
+    if (!detail::decode_forked_values(payload, values)) {
+        return {false, "the child's reply was cut short", {}};
+    }
+    return {true, std::string(), std::move(values)};
+}
 
 } // namespace helix

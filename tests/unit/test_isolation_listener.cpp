@@ -188,15 +188,13 @@ class IsolationListener : public Catch::EventListenerBase {
     using Catch::EventListenerBase::EventListenerBase;
 
     void testRunStarting(Catch::TestRunInfo const& /*info*/) override {
-        // Route the default spdlog logger to a null sink BEFORE any worker
-        // thread starts. spdlog's default-logger API (spdlog::debug/info/...)
-        // reads the registry pointer WITHOUT a lock, so set_default_logger()
-        // may never race a logging thread — including the process-lifetime
-        // HttpExecutor/ThumbnailProcessor workers started just below
-        // (nightly TSAN: swapping the default logger per test races on
-        // registry::s_instance). Installed exactly once here, single-threaded.
-        // Capture-style tests still swap in their own logger and restore this
-        // one — those swaps stay, but this baseline removes the per-test one.
+        // Install the process default logger BEFORE any worker thread starts.
+        // It is the one replacement the test process makes in its own thread:
+        // spdlog's default-logger API (spdlog::debug/info/...) reads the
+        // registry pointer WITHOUT a lock, so set_default_logger() may never
+        // race a logging thread, and none exists yet. Every later replacement
+        // (logging::init(), init_early()) runs in a forked child
+        // (helix::run_in_forked_child), which has no other thread.
         //
         // Its one sink is the capture hub, which drops records until a capture
         // joins it. A capture that pushed onto this logger's sinks() instead
