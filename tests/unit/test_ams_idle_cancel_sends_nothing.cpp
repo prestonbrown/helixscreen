@@ -6,9 +6,10 @@
  * @brief A cancel with no operation in flight sends nothing, on every backend.
  *
  * Each backend's cancel command is a machine command: CANCEL_PRINT on a CFS,
- * an unload on an ACE, a driver unlock on an AD5X IFS. Device Operations'
- * Abort is offered while nothing runs, so a cancel then must reach none of
- * them. With an operation in flight each backend sends what it always has.
+ * an unload on an ACE, a driver unlock on an AD5X IFS. A cancel that arrives
+ * with nothing in flight (an Abort tapped as the operation ends, a caller
+ * that does not check) must reach none of them. With an operation in flight
+ * each backend sends what it always has.
  */
 
 #include "../lvgl_test_fixture.h"
