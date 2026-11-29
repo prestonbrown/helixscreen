@@ -88,6 +88,21 @@ setup() {
     }
 }
 
+@test "ad5m-br keeps the compile-time AD5M platform, never the armv7 runtime probe" {
+    run make -n PLATFORM_TARGET=ad5m-br CROSS_COMPILE= CC=gcc CXX=g++ print-target-cflags
+    [ "$status" -eq 0 ]
+    echo "$output" | grep -q 'DHELIX_PLATFORM_AD5M' || {
+        echo "Expected -DHELIX_PLATFORM_AD5M in ad5m-br TARGET_CFLAGS (Klipper Mod's chroot need not show the probe's markers):"
+        echo "$output"
+        return 1
+    }
+    ! echo "$output" | grep -q 'DHELIX_PLATFORM_ARMV7' || {
+        echo "Unexpected -DHELIX_PLATFORM_ARMV7 in ad5m-br TARGET_CFLAGS:"
+        echo "$output"
+        return 1
+    }
+}
+
 @test "ad5m and cc1 spell the one armv7 build" {
     local armv7 spelled
     # print-cxxflags heads its output with the spelling it was given; the flags are

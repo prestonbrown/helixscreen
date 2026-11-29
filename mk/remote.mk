@@ -245,7 +245,7 @@ remote-status:
 	@echo "Docker status:"
 	@ssh $(REMOTE_SSH_TARGET) "docker info >/dev/null 2>&1 && echo '  ✓ Docker is running' || echo '  $(YELLOW)⚠ Docker not available$(RESET)'"
 	@ssh $(REMOTE_SSH_TARGET) "docker image inspect helixscreen/toolchain-pi >/dev/null 2>&1 && echo '  ✓ Pi toolchain image exists' || echo '  ○ Pi toolchain not built yet'"
-	@ssh $(REMOTE_SSH_TARGET) "docker image inspect helixscreen/toolchain-ad5m >/dev/null 2>&1 && echo '  ✓ AD5M toolchain image exists' || echo '  ○ AD5M toolchain not built yet'"
+	@ssh $(REMOTE_SSH_TARGET) "docker image inspect helixscreen/toolchain-armv7 >/dev/null 2>&1 && echo '  ✓ armv7 (AD5M + CC1) toolchain image exists' || echo '  ○ armv7 toolchain not built yet'"
 	@echo ""
 	@echo "Project directory:"
 	@ssh $(REMOTE_SSH_TARGET) "test -d $(REMOTE_DIR) && echo '  ✓ $(REMOTE_DIR) exists' || echo '  ○ $(REMOTE_DIR) not created yet'"

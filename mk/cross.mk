@@ -317,8 +317,11 @@ else ifneq ($(filter armv7 ad5m cc1,$(PLATFORM_TARGET)),)
 else ifeq ($(PLATFORM_TARGET),ad5m-br)
     # -------------------------------------------------------------------------
     # Flashforge Adventurer 5M - buildroot-compat variant for AD5M Klipper Mod
-    # integration. Parallels `armv7` (and reports its platform key, so the board
-    # resolves at runtime the same way) but:
+    # integration. Parallels `armv7` but:
+    #   - Builds for the AD5M alone, so it keeps the compile-time "ad5m" platform
+    #     key and board: Klipper Mod runs it in a chroot where the runtime probe's
+    #     markers need not be visible, and a miss would cost the AD5M's touch fit,
+    #     state paths, updates and rollback
     #   - Expects CROSS_COMPILE from caller (buildroot's arm-buildroot-linux-gnueabihf-)
     #   - No -static (buildroot links dynamically against its sysroot)
     #   - No strip (buildroot strips target binaries itself)
@@ -337,7 +340,7 @@ else ifeq ($(PLATFORM_TARGET),ad5m-br)
     TARGET_TRIPLE := arm-buildroot-linux-gnueabihf
     TARGET_CFLAGS := -march=armv7-a -mfpu=neon-vfpv4 -mfloat-abi=hard -mtune=cortex-a7 \
         -Os -flto -ffunction-sections -fdata-sections -funwind-tables \
-        -Wno-error=conversion -Wno-error=sign-conversion -DHELIX_RELEASE_BUILD -DHELIX_PLATFORM_ARMV7
+        -Wno-error=conversion -Wno-error=sign-conversion -DHELIX_RELEASE_BUILD -DHELIX_PLATFORM_AD5M
     HELIX_HAS_LABEL_PRINTER := 0
     HELIX_HAS_CFS := 0
     HELIX_HAS_IFS := 0

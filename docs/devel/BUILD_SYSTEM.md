@@ -189,8 +189,12 @@ lands on its own board's package. Docker image: `helixscreen/toolchain-armv7`
   (`/dev/fb0`, 32bpp ARGB8888), Goodix gt9xxnew_ts touch on `/dev/input/event1`, 112MB
   RAM (~34MB available with Klipper running)
 - **ad5m-br** (Klipper Mod's buildroot) stays its own target: buildroot's toolchain,
-  dynamic linking, the AD5M's tiers only. It reports the `armv7` key too, so the board
-  resolves the same way.
+  dynamic linking, the AD5M's tiers only. It defines `-DHELIX_PLATFORM_AD5M` and keeps the
+  compile-time `ad5m` key and board, with no runtime probe: Klipper Mod runs it in a chroot
+  whose view need not show the probe's markers.
+- An `armv7` host that shows neither board's evidence runs as `Generic` (no buzzer probe,
+  no board panel table, no rollback, no update package) and logs a warning naming the
+  probes it tried.
 
 #### Creality K1 Series — Static (K1C, K1 Max)
 - **CPU**: Ingenic X2000E (MIPS32r2 dual-core @ 1.2 GHz)

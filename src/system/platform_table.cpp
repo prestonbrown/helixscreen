@@ -97,7 +97,10 @@ bool elf_header_matches(const Info& platform, const uint8_t (&header)[20]) {
 }
 
 std::string current_key() {
-#ifdef HELIX_PLATFORM_ARMV7
+#ifdef HELIX_PLATFORM_AD5M
+    // The Klipper Mod buildroot build (ad5m-br) serves the AD5M alone.
+    return "ad5m";
+#elif defined(HELIX_PLATFORM_ARMV7)
     // One binary serves the AD5M and the Centauri Carbon; helix::board::current()
     // tells them apart at runtime, as it does for the MIPS boards below.
     return "armv7";

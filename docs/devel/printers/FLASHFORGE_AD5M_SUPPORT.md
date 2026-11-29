@@ -84,9 +84,11 @@ rule covers every printer whose firmware variant has its own preset (`_zmod`, `_
 | `armv7` (spelled `ad5m` too) | ARM GCC 10.3 in Docker (`make armv7-docker`) | fully static | The release package `helixscreen-ad5m.zip`, sideload onto Forge-X / Klipper Mod / ZMOD. The same binary ships to the Centauri Carbon 1 |
 | `ad5m-br` | caller-provided (buildroot) | dynamic | Packaged by an outer build system such as Klipper Mod's buildroot |
 
-Both build an armv7-a binary with `-DHELIX_PLATFORM_ARMV7` and `-Os -flto`, and both report the
-`armv7` platform key; the board is told apart at runtime (`helix::board::resolve`: a host without
-OpenCentauri COSMOS's `/usr/bin/update-cosmos` is the AD5M). `armv7` links all four font tiers and
+Both build an armv7-a binary with `-Os -flto`. `armv7` defines `-DHELIX_PLATFORM_ARMV7` and reports
+the `armv7` platform key, and the board is told apart at runtime (`helix::board::resolve`: an AD5M
+firmware's tree names the AD5M, OpenCentauri COSMOS's `/usr/bin/update-cosmos` the Centauri Carbon,
+neither a generic host with a warning in the log). `ad5m-br` defines `-DHELIX_PLATFORM_AD5M` and
+keeps the compile-time `ad5m` key and board, since Klipper Mod's chroot need not show the markers. `armv7` links all four font tiers and
 the label printer, since it also serves the Centauri Carbon's 480x272 panel; the AD5M's own
 `medium` and `large` tiers already link the same font objects, so that costs the AD5M nothing, and
 the label printer adds 152 KiB. `ad5m-br` keeps `medium` and `large` and compiles the label printer

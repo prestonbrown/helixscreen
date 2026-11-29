@@ -6,6 +6,8 @@
 #include "platform_info.h"
 #include "platform_table.h"
 
+#include <spdlog/spdlog.h>
+
 #include <array>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -96,7 +98,13 @@ Board resolve(const std::string& platform_key, const std::string& probe_root) {
         // update package, rather than one board's hardware handling on the other.
         if (elegoo_cosmos_host(probe_root))
             return Board::Cc1;
-        return ad5m_firmware_present(probe_root) ? Board::Ad5m : Board::Generic;
+        if (ad5m_firmware_present(probe_root))
+            return Board::Ad5m;
+        spdlog::warn("[board] armv7 host under '{}' shows neither board: no executable "
+                     "/usr/bin/update-cosmos (Centauri Carbon), no FlashForge, ZMOD, Forge-X "
+                     "or Klipper Mod tree (AD5M); running as a generic host",
+                     probe_root);
+        return Board::Generic;
     }
     if (platform_key != "mips")
         return Board::Generic;
