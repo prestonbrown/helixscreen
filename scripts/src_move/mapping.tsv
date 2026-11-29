@@ -131,7 +131,7 @@ src/system/maintenance_meters.cpp	src/printer/maintenance_meters.cpp	L3 printer 
 src/system/post_op_cooldown_manager.cpp	src/printer/post_op_cooldown_manager.cpp	L3 printer state (existing)	app_srcs	printer includes it 4x
 src/system/printer_name_sync.cpp	src/printer/printer_name_sync.cpp	L3 printer state (existing)	app_srcs	printer name sync
 src/system/tools_used_cache.cpp	src/printer/tools_used_cache.cpp	L3 printer state (existing)	app_srcs	tools-used cache; printer includes it
-src/system/jpeg_encode.cpp	src/remote/jpeg_encode.cpp	L6 remote screen (existing)	excluded	the screen server's encoder
+src/system/jpeg_encode.cpp	src/rendering/jpeg_encode.cpp	rendering: image encoding for the remote screen and the gcode bench	excluded	the screen server's encoder
 src/system/async_lifetime_guard.cpp	src/settings/async_lifetime_guard.cpp	L3 SettingsManager family, Config and runtime_config, the persisted user preferences	app_srcs	includes helix_lvgl_anomaly.h (diagnostics), so not core yet
 src/system/capability_overrides.cpp	src/settings/capability_overrides.cpp	L3 SettingsManager family, Config and runtime_config, the persisted user preferences	app_srcs	settings
 src/system/chamber_air_settings.cpp	src/settings/chamber_air_settings.cpp	L3 SettingsManager family, Config and runtime_config, the persisted user preferences	app_srcs	settings

@@ -3,8 +3,6 @@
 
 #include "jpeg_encode.h"
 
-#include "remote_screen_blit.h"
-
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #define STBI_WRITE_NO_STDIO
 #include "stb_image_write.h"
