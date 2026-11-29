@@ -198,6 +198,7 @@ src/printer/ams_runout_grace.cpp
 src/printer/ams_tag_reading.cpp
 src/printer/legacy_spool_import.cpp
 src/printer/tag_spool_link.cpp
+src/printer/tag_spool_pairing.cpp
 src/printer/ams_state.cpp
 src/printer/ams_state_buffer.cpp
 src/printer/ams_state_clog.cpp
@@ -215,6 +216,7 @@ src/printer/lane_resolver.cpp
 src/printer/lane_apply.cpp
 src/printer/lane_source_store.cpp
 src/printer/lane_status_parse.cpp
+src/printer/lane_tags.cpp
 src/printer/lane_translation.cpp
 src/printer/lane_binding.cpp
 src/printer/bed_dimensions.cpp
@@ -829,6 +831,7 @@ src/ui/filament/ui_spool_canvas.cpp
 src/ui/filament/ui_spool_drawing.cpp
 src/ui/filament/ui_spool_wizard.cpp
 src/spoolman/spoolman_catalog_search.cpp
+src/spoolman/spool_tag_pairings.cpp
 src/spoolman/spoolman_types.cpp
 src/ui/components/ui_step_progress.cpp
 src/api/subscription_guard.cpp

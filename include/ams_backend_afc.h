@@ -724,6 +724,8 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     }
     SlotInfo* cached_slot_locked(int slot_index) override;
     void prepare_lane_repaint_locked(int slot_index, SlotInfo& slot) override;
+    /// The lane's AFC config name (`lane1`), which a tag reader names it by.
+    [[nodiscard]] std::string tag_lane_name(int slot_index) const override;
 
   private:
     /// Whether AFC has Spoolman configured, from its status `spoolman` (a URL,

@@ -1465,6 +1465,23 @@ spool wizard's search drop superseded answers and parse off the UI thread
 HELIX_MOCK_SPOOLMAN_DB_SEARCH_LATENCY_MS=150 ./build/bin/helix-screen --test -vv
 ```
 
+### `HELIX_MOCK_SPOOLMAN_VERSION`
+
+The version the mock Spoolman reports on `GET /v1/info`. From `0.27.0` it serves the tag
+table routes (`GET /v1/spool?tag=`, `POST /v1/spool/{id}/tag`,
+`DELETE /v1/spool/{id}/tag/{uid}`); below it the tag filter is ignored and the routes
+answer 404, so tag pairings go to Moonraker's database instead.
+
+| Property | Value |
+|----------|-------|
+| **Values** | a Spoolman version string, such as `0.26.1` |
+| **Default** | `0.27.0` |
+| **File** | `src/mock/moonraker_client_mock_spoolman.cpp` (`MockSpoolmanServer`) |
+
+```bash
+HELIX_MOCK_SPOOLMAN_VERSION=0.26.1 HELIX_MOCK_AMS=lane_status ./build/bin/helix-screen --test -vv
+```
+
 ### `HELIX_MOCK_FILAMENT_SENSORS`
 
 Configure custom filament sensor configurations for testing.

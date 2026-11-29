@@ -2129,7 +2129,7 @@ void AmsEditOverlay::show_assigned_toast(const SlotInfo& before, const SlotInfo&
                     return;
                 }
                 const AmsError err = AmsState::instance().commit_slot_edit(
-                    undo->slot_index, undo->after, undo->before);
+                    undo->slot_index, undo->after, undo->before, SlotEditOrigin::User);
                 if (!err.success() && !err.partially_applied) {
                     ToastManager::instance().show(
                         ToastSeverity::WARNING,
