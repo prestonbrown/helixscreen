@@ -140,7 +140,7 @@ bool is_default_cooldown_gcode(const std::string& gcode);
  * ```
  */
 /// Current config schema version — bump when adding new migrations
-static constexpr int kCurrentConfigVersion = 35;
+static constexpr int kCurrentConfigVersion = 36;
 /// Oldest config_version still migrated. Config::init() sets a document stamped
 /// 1 .. kMinMigratableConfigVersion-1 aside and starts from defaults; version 0
 /// is a shipped preset and is still migrated.
@@ -488,6 +488,9 @@ class Config {
      * @return true if preset was loaded and merged, false if skipped or error
      */
     bool apply_preset_file(const std::string& preset_name);
+
+    /// True when @p preset_name is the preset recorded as merged into the active printer.
+    bool preset_already_applied(const std::string& preset_name) const;
 
     /**
      * @brief Check if first-run wizard is required

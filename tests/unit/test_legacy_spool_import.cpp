@@ -9,6 +9,7 @@
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/backend_user_edit.h"
 #include "../test_helpers/mock_printer.h"
+#include "../test_helpers/scoped_config_write_counter.h"
 #include "../test_helpers/toolchanger_test_access.h"
 #include "../test_helpers/unique_temp_dir.h"
 #include "ams_backend_mock.h"
@@ -417,4 +418,32 @@ TEST_CASE_METHOD(LVGLTestFixture, "an unreadable 1.0 tool_spools.json is not mar
     CHECK_FALSE(config->get<bool>(config->df() + legacy::kLegacyToolImportDonePath, false));
     CHECK(std::filesystem::exists(path));
     std::filesystem::remove(path);
+}
+
+// Every connect, a printer switch included, runs the import, and each settings
+// write erases flash on the K-Touch (prestonbrown/helixscreen#1888). Once the
+// tool links are marked imported, a later connect has nothing to record.
+TEST_CASE_METHOD(LVGLTestFixture, "a connect after the tool links were imported writes no settings",
+                 "[legacy_import][1888]") {
+    MockPrinter printer;
+    AmsOnPrinter scope(printer);
+    auto& ams = AmsState::instance();
+    auto mock = std::make_unique<AmsBackendMock>(4);
+    mock->set_operation_delay(0);
+    ams.set_backend(std::move(mock));
+    ScopedConfigWriteCounter counter;
+    auto connect = [&ams] {
+        ams.start_legacy_spool_import("/nonexistent/tool_spools.json");
+        settle();
+        ams.sync_from_backend();
+        settle();
+    };
+
+    connect();
+    Config* config = Config::get_instance();
+    REQUIRE(config->get<bool>(config->df() + legacy::kLegacyToolImportDonePath, false));
+    REQUIRE(counter.writes() == 1);
+
+    connect();
+    CHECK(counter.writes() == 1);
 }
