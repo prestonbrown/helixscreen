@@ -69,17 +69,12 @@ inline constexpr int kPluginStartToolsMinVersion = 1;
 [[nodiscard]] bool plugin_drops_tool_map(const PrintStartParams& params,
                                          PluginFeatureState plugin_start_tools);
 
-/// The backend a print's map belongs to: the first non-Auto row's (-1 on a
-/// row is the primary, 0), else 0.
-[[nodiscard]] int mapped_backend(const std::vector<ToolMapping>& mappings);
-
-/// A print's full tool map on @p backend_idx, G-code tool -> 0-based slot:
-/// every row the card holds for that backend, picked or seeded, since a map
-/// taken at the start decides the whole print. An Auto row, and a tool with no
-/// row, stay out: the firmware's own default answers for them, never a lane
-/// guessed here.
-[[nodiscard]] std::map<int, int> full_tool_slots(const std::vector<ToolMapping>& mappings,
-                                                 int backend_idx);
+/// A print's full tool map, G-code tool -> 0-based slot: every row the card
+/// holds for the filament system (backend 0; -1 on a row means it too), picked
+/// or seeded, since a map taken at the start decides the whole print. An Auto
+/// row, and a tool with no row, stay out: the firmware's own default answers
+/// for them, never a lane guessed here.
+[[nodiscard]] std::map<int, int> full_tool_slots(const std::vector<ToolMapping>& mappings);
 
 } // namespace print_start
 } // namespace helix

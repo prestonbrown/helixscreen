@@ -196,10 +196,9 @@ const helix::PendingToolMapRestore& AmsState::pending_tool_map_restore() const {
     return pending_tool_map_restore_;
 }
 
-void AmsState::set_pending_tool_map_restore(int backend_index, AmsType backend_type,
-                                            std::vector<int> mapping) {
+void AmsState::set_pending_tool_map_restore(AmsType backend_type, std::vector<int> mapping) {
     assert_main_thread();
-    pending_tool_map_restore_.backend_index = backend_index;
+    pending_tool_map_restore_.backend_index = 0;
     pending_tool_map_restore_.backend_type = backend_type;
     pending_tool_map_restore_.mapping = std::move(mapping);
     pending_tool_map_restore_.outlived_a_print = false;

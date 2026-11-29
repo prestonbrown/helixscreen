@@ -140,6 +140,8 @@ inline constexpr bool kPreprintSeedFollowsUserSetting = false;
  * (prestonbrown/helixscreen#1859).
  */
 struct PendingToolMapRestore {
+    /// 0 (the filament system) while a record is held, -1 when none is.
+    /// pending_remap.json stores it, and an entry without 0 there is no record.
     int backend_index = -1;
     AmsType backend_type = AmsType::NONE;
     std::vector<int> mapping; ///< tool -> slot before the remap; -1 = tool was unmapped
@@ -562,10 +564,9 @@ class AmsState {
     /// Empty when the backend's table is the printer's own. Main thread only.
     [[nodiscard]] const helix::PendingToolMapRestore& pending_tool_map_restore() const;
 
-    /// Record @p mapping as backend @p backend_index's own map, displaced by a
-    /// print's remap. Keeps the epoch counting up across records.
-    void set_pending_tool_map_restore(int backend_index, AmsType backend_type,
-                                      std::vector<int> mapping);
+    /// Record @p mapping as the backend's own map, displaced by a print's
+    /// remap. Keeps the epoch counting up across records.
+    void set_pending_tool_map_restore(AmsType backend_type, std::vector<int> mapping);
 
     /// Advance the record's epoch: a new print now owns it. Returns the new epoch.
     uint64_t claim_pending_tool_map_restore();

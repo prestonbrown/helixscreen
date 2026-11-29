@@ -573,7 +573,7 @@ class PrintStartController {
     /// Delete the active printer's persisted record; other printers' stay.
     static void clear_persisted_remap_state();
 
-    friend void adopt_hand_tool_mapping(int backend_index, int tool, int slot);
+    friend void adopt_hand_tool_mapping(int tool, int slot);
 
   public:
     /// Replay the active printer's persisted record left by an earlier session.
@@ -586,13 +586,13 @@ class PrintStartController {
 };
 
 /**
- * @brief The user mapped @p tool to @p slot by hand on backend @p backend_index.
+ * @brief The user mapped @p tool to @p slot by hand.
  *
  * Outside a print that is the printer's own map now: a pending restore takes it
  * as the tool's entry, so no replay reverts it, and ends once nothing is left
  * to restore. During a print the edit re-routes that print only, and the
  * restore at its end still puts the printer's map back.
  */
-void adopt_hand_tool_mapping(int backend_index, int tool, int slot);
+void adopt_hand_tool_mapping(int tool, int slot);
 
 } // namespace helix::ui
