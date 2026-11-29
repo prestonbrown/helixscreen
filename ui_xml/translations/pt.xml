@@ -2849,6 +2849,7 @@
   <translation tag="Macro may still be running — response timed out" pt="A macro pode ainda estar em execução — tempo esgotado"/>
   <translation tag="Macro skipped while a job holds the printer" pt="Macro ignorado enquanto um trabalho de impressão ocupa a impressora"/>
   <translation tag="Macro stopped: printer has no &apos;{}&apos; command" pt="Macro parada: a impressora não tem o comando &apos;{}&apos;"/>
+  <translation tag="Macro the Controls panel&apos;s Nozzle Offset button runs. The button stays hidden until one is set" pt="Macro executada pelo botão Offset do bico do painel Controles. O botão fica oculto até que uma seja escolhida"/>
   <translation tag="Macro to cancel an active print" pt="Macro para cancelar uma impressão ativa"/>
   <translation tag="Macro to clean/wipe the nozzle" pt="Macro para limpar o bico"/>
   <translation tag="Macro to load filament into extruder" pt="Macro para carregar filamento no extrusor"/>
@@ -3315,6 +3316,7 @@
   <translation tag="Nozzle Max" pt="Bocal Máx"/>
   <translation tag="Nozzle Min" pt="Bocal Mín"/>
   <translation tag="Nozzle Moves" pt="Bocal se move"/>
+  <translation tag="Nozzle Offset" pt="Offset do bico"/>
   <translation tag="Nozzle Temp" pt="Temp. Bico"/>
   <translation tag="Nozzle Temperature" pt="Temperatura do Bico"/>
   <translation tag="Nozzle Temperatures" pt="Temperaturas dos bicos"/>
@@ -3331,6 +3333,12 @@
   <translation tag="Nozzle not changed: the printer did not confirm it" pt="Bico não alterado: a impressora não confirmou"/>
   <translation tag="Nozzle not changed: {}" pt="Bico não alterado: {}"/>
   <translation tag="Nozzle not reported" pt="Bico não informado"/>
+  <translation tag="Nozzle offset calibration" pt="Calibração do offset do bico"/>
+  <translation tag="Nozzle offset calibration complete" pt="Calibração do offset do bico concluída"/>
+  <translation tag="Nozzle offset calibration failed: {}" pt="Falha na calibração do offset do bico: {}"/>
+  <translation tag="Nozzle offset calibration may still be running — response timed out" pt="A calibração do offset do bico pode ainda estar em andamento — tempo esgotado"/>
+  <translation tag="Nozzle offset calibration started..." pt="Calibração do offset do bico iniciada..."/>
+  <translation tag="Nozzle offset calibration timed out" pt="Calibração do offset do bico — tempo esgotado"/>
   <translation tag="Nozzle size" pt="Tamanho do bico"/>
   <translation tag="Nozzle size and flow type per head" pt="Tamanho e tipo de fluxo do bico por cabeçote"/>
   <translation tag="Nozzle target set to {}" pt="Bico configurado para {}"/>

@@ -83,6 +83,9 @@ class HappyHareSim {
     /// The print's starting tool, selected and loaded in one go, the way a print's
     /// first T<n> leaves the MMU before the status reaches the screen.
     void load_tool_now(int tool);
+    /// @p gate ran out at its entry sensor mid print with no alternative gate: the print
+    /// pauses locked with Happy Hare 4.2's reason, the gate selected and reading empty.
+    void prep_runout(int gate);
 
     [[nodiscard]] int gate() const {
         return gate_;

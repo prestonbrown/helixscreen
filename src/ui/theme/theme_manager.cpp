@@ -229,7 +229,7 @@ static void publish_layout_subjects(lv_display_t* display) {
         int32_t resp_res = responsive_dimension(display);
         UiBreakpoint bp = breakpoint_for(resp_res);
 
-        publish_int_subject(subjects().breakpoint, to_int(bp), "ui_breakpoint");
+        publish_int_subject(subjects().breakpoint, to_int(bp), helix::kBreakpointSubjectName);
         spdlog::debug("[Theme] Registered ui_breakpoint subject: {} (min_dim={})", to_int(bp),
                       resp_res);
     }
@@ -322,16 +322,16 @@ void theme_manager_init(lv_display_t* display, bool use_dark_mode_param) {
         std::exit(EXIT_FAILURE);
     }
 
-    runtime().active_theme = theme_manager_load_active_theme();
+    helix::set_active_theme(theme_manager_load_active_theme());
 
     // Register semantic colors from dual-palette system (includes _light/_dark variants and base
     // names). The legacy palette registration is left out: it collides with tokens
     // (text_light).
-    register_semantic_colors(scope, runtime().active_theme, runtime().dark);
+    register_semantic_colors(scope, helix::active_theme(), runtime().dark);
 
     // Register theme properties (border_radius, etc.) - must be before static constants
     // so theme values override globals.xml defaults (first registration wins in LVGL)
-    register_theme_properties(scope, runtime().active_theme, runtime().dark);
+    register_theme_properties(scope, helix::active_theme(), runtime().dark);
 
     // Register static constants (colors, px, strings without dynamic suffixes)
     register_static_constants(scope);
@@ -441,10 +441,10 @@ void theme_manager_apply_theme(const helix::ThemeData& theme, bool dark_mode) {
 
     // Capture old palette colors before overwriting, for swap map (copy, not ref!)
     const helix::ModePalette old_mp =
-        runtime().dark ? runtime().active_theme.dark : runtime().active_theme.light;
+        runtime().dark ? helix::active_theme().dark : helix::active_theme().light;
     bool have_old = !old_mp.screen_bg.empty();
 
-    runtime().active_theme = theme;
+    helix::set_active_theme(theme);
     runtime().dark = effective_dark;
 
     // The repeat guard keys on the display, its resolution and the mode, none of
@@ -464,8 +464,8 @@ void theme_manager_apply_theme(const helix::ThemeData& theme, bool dark_mode) {
 
     theme_update_colors(effective_dark);
 
-    register_semantic_colors(nullptr, runtime().active_theme, effective_dark);
-    register_theme_properties(nullptr, runtime().active_theme, effective_dark);
+    register_semantic_colors(nullptr, helix::active_theme(), effective_dark);
+    register_theme_properties(nullptr, helix::active_theme(), effective_dark);
 
     // Update border_radius constant for live preview (register_const is first-wins,
     // so we need update_const for subsequent changes)
@@ -473,7 +473,7 @@ void theme_manager_apply_theme(const helix::ThemeData& theme, bool dark_mode) {
         const char* bp_suffix =
             theme_manager_get_breakpoint_suffix(responsive_dimension(runtime().display));
         int radius_px = helix::BorderRadiusSizes::pixels(
-            runtime().active_theme.properties.border_radius_size, bp_suffix);
+            helix::active_theme().properties.border_radius_size, bp_suffix);
         char radius_buf[16];
         snprintf(radius_buf, sizeof(radius_buf), "%d", radius_px);
         lv_xml_update_const(nullptr, "border_radius", radius_buf);
@@ -511,7 +511,7 @@ void theme_manager_apply_theme(const helix::ThemeData& theme, bool dark_mode) {
 }
 
 void theme_manager_toggle_dark_mode() {
-    theme_manager_apply_theme(runtime().active_theme, !runtime().dark);
+    theme_manager_apply_theme(helix::active_theme(), !runtime().dark);
 }
 
 bool theme_manager_is_dark_mode() {
@@ -519,19 +519,19 @@ bool theme_manager_is_dark_mode() {
 }
 
 const helix::ThemeData& theme_manager_get_active_theme() {
-    return runtime().active_theme;
+    return helix::active_theme();
 }
 
 helix::ThemeModeSupport theme_manager_get_mode_support() {
-    return runtime().active_theme.get_mode_support();
+    return helix::active_theme().get_mode_support();
 }
 
 bool theme_manager_supports_dark_mode() {
-    return runtime().active_theme.supports_dark();
+    return helix::active_theme().supports_dark();
 }
 
 bool theme_manager_supports_light_mode() {
-    return runtime().active_theme.supports_light();
+    return helix::active_theme().supports_light();
 }
 
 lv_subject_t* theme_manager_get_changed_subject() {
@@ -563,7 +563,7 @@ void theme_apply_current_palette_to_tree(lv_obj_t* root) {
         return;
 
     const helix::ModePalette& palette =
-        runtime().dark ? runtime().active_theme.dark : runtime().active_theme.light;
+        runtime().dark ? helix::active_theme().dark : helix::active_theme().light;
 
     const char* root_name = lv_obj_get_name(root);
     spdlog::debug("[Theme] Applying current palette to tree root={}",

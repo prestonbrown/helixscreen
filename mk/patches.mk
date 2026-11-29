@@ -105,6 +105,8 @@ LIBHV_PATCHED_FILES := \
 	base/dns_resolv.h \
 	cpputil/hthreadpool.h \
 	event/hloop.c \
+	evpp/EventLoop.h \
+	evpp/EventLoopThread.h \
 	evpp/TcpClient.h \
 	http/HttpMessage.h \
 	http/client/WebSocketClient.h \
@@ -652,7 +654,7 @@ $(PATCHES_STAMP): $(PATCH_FILES) $(LVGL_HEAD) $(LIBHV_HEAD) $(LUA_HEAD) $(APPLIE
 	@# libhv headers are -isystem, so a silently missing patch changes nothing
 	@# the build itself notices.
 	$(Q)$(APPLY_PATCH) $(LIBHV_DIR) $(PATCH_DIR)/libhv-dns-resolver-fallback.patch "libhv DNS resolver fallback patch" "Without it embedded DNS resolution is broken."
-	$(Q)$(APPLY_PATCH) $(LIBHV_DIR) $(PATCH_DIR)/libhv-tcpclient-reconnect-resilience.patch "libhv TcpClient reconnect resilience patch" "Without it a pending auto-reconnect can fault in createsocket() during teardown (#1212)."
+	$(Q)$(APPLY_PATCH) $(LIBHV_DIR) $(PATCH_DIR)/libhv-tcpclient-reconnect-resilience.patch "libhv TcpClient reconnect resilience patch" "Without it a pending auto-reconnect re-dials a client that is tearing down, and a connect() on a stopped loop faults in createsocket() (#1212)."
 	$(Q)$(APPLY_PATCH) $(LIBHV_DIR) $(PATCH_DIR)/libhv-websocket-backoff-on-upgrade.patch "libhv WebSocket backoff patch" "Without it a failed WS upgrade reconnects at 5Hz."
 	$(Q)$(APPLY_PATCH) $(LIBHV_DIR) $(PATCH_DIR)/libhv-hthreadpool-wait-lock.patch "libhv HThreadPool locking patch" "Without it wait() races a worker's pop_front() (nightly TSAN via ThumbnailProcessor::wait_for_completion), and stop() can lose its wakeup and stall 60s joining an idle worker."
 	$(Q)$(APPLY_PATCH) $(LIBHV_DIR) $(PATCH_DIR)/libhv-hlog-thread-safe-localtime.patch "libhv hlog localtime_r patch" "Without it every logging thread races on localtime()'s shared struct tm and tzset's TZ string (nightly TSAN, logger_print)."
@@ -661,9 +663,11 @@ $(PATCHES_STAMP): $(PATCH_FILES) $(LVGL_HEAD) $(LIBHV_HEAD) $(LUA_HEAD) $(APPLIE
 	$(Q)$(APPLY_PATCH) $(LIBHV_DIR) $(PATCH_DIR)/libhv-websocket-open-install-once.patch "libhv WebSocketClient install-once patch" "Without it a reconnect from another thread overwrites onConnection while the loop thread is running it, and a redirect reassigns onMessage from inside onMessage."
 	$(Q)$(APPLY_PATCH) $(LIBHV_DIR) $(PATCH_DIR)/libhv-outbound-socket-hook.patch "libhv outbound socket hook patch" "Without it the Android app cannot route LAN printer sockets over a Wi-Fi that has no internet."
 	$(Q)$(APPLY_PATCH) $(LIBHV_DIR) $(PATCH_DIR)/libhv-http-request-hook.patch "libhv HTTP request hook patch" "Without it no HTTP request carries the Moonraker API key, so a printer with force_logins rejects every one."
+	$(Q)$(APPLY_PATCH) $(LIBHV_DIR) $(PATCH_DIR)/libhv-eventloop-stop-race.patch "libhv EventLoop stop race patch" "Without it EventLoop::stop() clears the loop while the loop thread still reads it: a callback's post hands the NULL to hloop_post_event(), which does not check for one, and the loop thread takes a SIGSEGV (nightly TSAN data race in test_live_sweep_preview; tests/unit/test_event_loop_stop_race.cpp forces the crash on an unpatched tree)."
+	$(Q)$(APPLY_PATCH) $(LIBHV_DIR) $(PATCH_DIR)/libhv-eventloopthread-join.patch "libhv EventLoopThread join patch" "Without it EventLoopThread::stop(true) returns without joining once EventLoop::run() has cleared the loop, or when a stop was already asked: the owner then destroys what the loop thread's close callbacks still use (tests/unit/test_event_loop_stop_race.cpp forces both)."
 	$(Q)$(APPLY_PATCH) $(LIBHV_DIR) $(PATCH_DIR)/libhv-websocket-dial-on-loop-thread.patch "libhv WebSocketClient dial-on-loop patch" "Without it open() creates the socket on the caller's thread while the loop runs: the loop's epoll_ctl on that descriptor races its socket() (nightly TSAN, force_reconnect), and the deferred close kills the retry chain connect() just armed."
 	$(Q)if [ -d "$(LIBHV_DIR)/include/hv" ]; then \
-		for h in evpp/TcpClient.h http/client/WebSocketClient.h cpputil/hthreadpool.h http/HttpMessage.h base/hsocket.h http/client/HttpClient.h; do \
+		for h in evpp/EventLoop.h evpp/EventLoopThread.h evpp/TcpClient.h http/client/WebSocketClient.h cpputil/hthreadpool.h http/HttpMessage.h base/hsocket.h http/client/HttpClient.h; do \
 			base=$$(basename $$h); \
 			if ! diff -q "$(LIBHV_DIR)/$$h" "$(LIBHV_DIR)/include/hv/$$base" >/dev/null 2>&1; then \
 				echo "$(YELLOW)→ Syncing patched $$base to include/hv/$(RESET)"; \

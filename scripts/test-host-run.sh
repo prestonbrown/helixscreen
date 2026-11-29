@@ -30,12 +30,14 @@
 # script exits only once nothing of the job is left running in the container:
 # every process of a job carries HELIX_TEST_JOB=<its id> in its environment,
 # and the stop sends each one TERM, then KILL after HELIX_TEST_KILL_GRACE_SECS
-# (15). docker exec never stops what it started when its own client dies, so
-# killing the ssh, the docker client or the host-side wrapper alone leaves the
-# build running in the container. A pooled build that outlives its wrapper is
-# also invisible to jobpool, whose leak repair then refills the pool every few
-# seconds while the orphan keeps taking tokens, so it runs many times the
-# pool's size at once.
+# (15). A make gets its TERM only once nothing of the job is its child any
+# more: a second TERM kills make before it returns its pool tokens
+# (job_kill_snippet). docker exec never stops what it started when its own
+# client dies, so killing the ssh, the docker client or the host-side wrapper
+# alone leaves the build running in the container. A pooled build that
+# outlives its wrapper is also invisible to jobpool, whose leak repair then
+# refills the pool every few seconds while the orphan keeps taking tokens, so
+# it runs many times the pool's size at once.
 #
 # A run killed outright (SIGKILL) cannot stop its job, so a watchdog on the test
 # host does: the run pings its job's log follow every few seconds, and when the
@@ -111,8 +113,12 @@
 # before it starts, and refuses after an hour over it. The ceiling is four
 # fifths of the host's logical CPUs (57 on a 72-thread host), which leaves the
 # rest for whoever else uses it; at the full count a run starts on a host that
-# is already saturated. HELIX_TEST_MAX_LOAD names another ceiling, or 0 for no
-# wait. A host whose load cannot be read does not hold a run back.
+# is already saturated. A host whose jobpool daemon is running shares its CPUs
+# among the builds itself, so there a full pool reads as a high load, and the
+# default ceiling would hold back whichever run arrived last until the others
+# had drained it: with no ceiling named, such a run does not wait.
+# HELIX_TEST_MAX_LOAD names another ceiling, which holds beside a pool too, or
+# 0 for no wait. A host whose load cannot be read does not hold a run back.
 #
 # The patched submodules are mirrored as they are on disk, patches applied,
 # not pristine: `make reapply-patches` resets them with git, which a mirror
@@ -642,6 +648,21 @@ clone_mutate_checkout() {
 # fails after <grace> + 10 seconds naming the survivors. A zombie has no
 # environment and no cwd, so it never counts. No single quote: the container
 # half is itself single-quoted.
+#
+# A make gets its TERM only while no process of the job is its child. TERM'd,
+# make kills its children itself and then waits for them, returning each one's
+# jobserver token as it reaps it; and make 4.3 resets SIGTERM to its default
+# at the top of that handler and unblocks the fatal signals after every reap,
+# so a second TERM reaching it meanwhile kills it at once, with the tokens of
+# the children not reaped yet. A second TERM always can: a parent make forwards
+# its own to a sub-make in the same pass as this loop's TERM to it. A make
+# that gets no TERM leaves through die(2) once its children have died, which
+# returns every token; a make with no children holds none, so its TERM is safe.
+# A make whose only children are ones this cannot see (no tag, another cwd)
+# reads as childless, is TERM'd, and forwards the TERM to them itself.
+# No make here runs with -k: one that did would start new jobs after its
+# children died, and every round would only TERM those, so it would run
+# until the grace KILL and lose its tokens that way.
 job_kill_snippet() {
     cat <<'SNIPPET'
 # An empty <dir> matches by tag alone.
@@ -653,11 +674,27 @@ pids() {
       [ -z "$dir" ] || find /proc/[0-9]*/cwd -maxdepth 0 \( -lname "$dir" -o -lname "$dir/*" -o -lname "$w*" \) 2>/dev/null | cut -d/ -f3
     } | sort -un
 }
+# comm and ppid of $1: /proc/<pid>/stat reads "pid (comm) state ppid ...".
+stat_of() {
+    s=$(cat "/proc/$1/stat" 2>/dev/null) || return 1
+    comm=${s#*(}; comm=${comm%%)*}
+    rest=${s##*) }; set -- $rest; ppid=$2
+}
+# $1 gets its TERM this round unless it is a make with a child still to be killed.
+term_ok() {
+    stat_of "$1" || return 1
+    case "$comm" in make | gmake) ;; *) return 0 ;; esac
+    case "$parents" in *" $1 "*) return 1 ;; esac
+    return 0
+}
 sent=" " t=0 n=0
 while p=$(pids) && [ -n "$p" ]; do
+    parents=" "
+    for i in $p; do stat_of "$i" && parents="$parents$ppid "; done
     for i in $p; do
         if [ "$t" -ge "$grace" ]; then kill -KILL "$i" 2>/dev/null
-        else case "$sent" in *" $i "*) ;; *) kill -TERM "$i" 2>/dev/null; sent="$sent$i "; n=$((n + 1)) ;; esac
+        else case "$sent" in *" $i "*) ;; *) term_ok "$i" || continue
+                kill -TERM "$i" 2>/dev/null; sent="$sent$i "; n=$((n + 1)) ;; esac
         fi
     done
     if [ "$t" -ge $((grace + 10)) ]; then echo "✗ still running in the container after ${t}s:" $p >&2; exit 1; fi
@@ -997,6 +1034,19 @@ default_load_ceiling() { # <cpus>
     echo $(( c > 0 ? c : 1 ))
 }
 
+# Prints the target of the host's jobpool when its daemon is running, nothing
+# when there is none to join. The heredoc runs on the host, so JOBPOOL_BIN
+# expands there.
+host_pool_target() {
+    local out
+    # shellcheck disable=SC2087 # JOBPOOL_BIN is a local setting, expanded on the host.
+    out=$(ssh "${SSH_OPTS[@]}" "$HOST" bash -se 2>/dev/null <<REMOTE
+[ -x "$JOBPOOL_BIN" ] && "$JOBPOOL_BIN" status --json 2>/dev/null | sed -n 's/.*"running":true.*"target":\([0-9]*\).*/\1/p'
+REMOTE
+    ) || return 0
+    if [ -n "$out" ]; then echo "$out"; fi
+}
+
 # Prints "<one-minute load, whole part> <ceiling>" for the test host, or nothing
 # when either cannot be read.
 host_load() {
@@ -1023,7 +1073,14 @@ REMOTE
 # the start and every ten polls so a long wait still shows in the log.
 wait_for_load() {
     [ "$MAX_LOAD" = 0 ] && return 0
-    local reading load ceiling waited=0 polls=0
+    local reading load ceiling waited=0 polls=0 pool_target
+    if [ -z "$MAX_LOAD" ]; then
+        pool_target=$(host_pool_target)
+        if [ -n "$pool_target" ]; then
+            echo "→ jobpool running on $HOST (target $pool_target): it shares the CPUs among the builds, so this run does not wait for the load"
+            return 0
+        fi
+    fi
     while :; do
         reading=$(host_load)
         [ -n "$reading" ] || return 0

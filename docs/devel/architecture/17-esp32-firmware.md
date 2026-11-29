@@ -103,6 +103,7 @@ banned from the subset because each one links libstdc++'s locale machinery; `hel
 | `helixapp` | The app core from `app_srcs.txt`, plus the firmware's own boot (`app_boot.cpp`), WiFi backend, provisioning portal, wall clock, font aliases and the stubs above |
 | `helixnet` | `EspMoonrakerClient`, `EspHttpLane`, `esp_rest_api.cpp`, and the spdlog / `hv/json.hpp` shims the app includes. The pure decision logic (`reconnect_backoff.h`, `http_lane_queue.h`, `transport_lifecycle.h`, `link_liveness.h`) has no IDF includes, so the desktop suite tests it (`tests/unit/test_esp32_*.cpp`) |
 | `esp_websocket_client` | Espressif's client, vendored at 1.8.0 so the firmware can carry fixes to it (`VENDORED.md`). Its `wss` branch compiles only with `HELIX_WS_TLS=1` |
+| `esp_littlefs` | joltwallet's LittleFS component, vendored at 1.23.1 (`VENDORED.md`). It skips the erase of a block that already reads erased, and `esp_littlefs_erase_ahead()` erases free blocks ahead of time: `helixapp/cfg_erase_ahead.cpp` runs it on `cfg` while the display sleeps, so a settings save erases nothing while the screen shows (#1866) |
 | `plain_tcp_transport` | The TCP transport under the websocket and HTTP clients. IDF's own builds TCP on esp-tls, which links the TLS stack (about 68 KB); the firmware speaks no TLS, so this one uses plain sockets |
 | `main` | Board bring-up, LVGL glue, touch, storage mount, OTA confirm, serial console, font registration |
 

@@ -116,6 +116,10 @@ class ClockWidget : public PanelWidget {
     // widget's own padding
     bool time_and_date_fit(int width_px, int height_px) const;
 
+    // Whether the date and the uptime fit on one line at their widest, inside the
+    // widget's own padding
+    bool date_and_uptime_fit(int width_px) const;
+
     // Static timer callback
     static void clock_timer_cb(lv_timer_t* timer);
 };

@@ -67,9 +67,9 @@ WebcamInfo parse_webcam_entry(const nlohmann::json& entry) {
     cam.flip_horizontal = json_util::safe_bool(entry, "flip_horizontal", false);
     cam.flip_vertical = json_util::safe_bool(entry, "flip_vertical", false);
     cam.target_fps = json_util::safe_int(entry, "target_fps", 15);
-    const auto extra = entry.find("extra_data");
-    cam.screen_server = extra != entry.end() && extra->is_object() &&
-                        json_util::safe_bool(*extra, kRemoteScreenWebcamMarker, false);
+    const auto* extra = json_util::find_object(entry, "extra_data");
+    cam.screen_server =
+        extra != nullptr && json_util::safe_bool(*extra, kRemoteScreenWebcamMarker, false);
     return cam;
 }
 

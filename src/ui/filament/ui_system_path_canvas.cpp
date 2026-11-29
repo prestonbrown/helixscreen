@@ -249,7 +249,7 @@ static void draw_mini_hubs(lv_layer_t* layer, const SystemPathData* data,
 
 // Tool nozzles along the bottom row, then each one's corner badge.
 static void draw_tool_row(lv_layer_t* layer, SystemPathData* data, const SysLayout& L) {
-    const int32_t small_scale = small_tool_scale(*data);
+    const int32_t small_scale = L.tool_scale;
     const lv_color_t active = lv_color_hex(data->active_color);
     const int tools = LV_MIN(data->total_tools, SystemPathData::kMaxTools);
     for (int t = 0; t < tools; ++t) {
@@ -280,18 +280,17 @@ static void draw_single_nozzle(lv_layer_t* layer, SystemPathData* data, const Sy
     const lv_color_t noz_color =
         bp_active ? lv_color_hex(data->bypass_color) : lv_color_hex(data->active_color);
     const int32_t head_x =
-        L.center_x +
-        helix::ui::toolhead_inlet(data->toolhead_style, L.nozzle_y, data->extruder_scale).dx;
+        L.center_x + helix::ui::toolhead_inlet(data->toolhead_style, L.nozzle_y, L.head_scale).dx;
     draw_nozzle_for_style(layer, head_x, L.nozzle_y,
                           (unit_active || bp_active) ? std::optional(noz_color) : std::nullopt,
-                          data->extruder_scale);
+                          L.head_scale);
 
     // Only when multiple slots feed one toolhead
     if (data->total_tools <= 1 && data->current_tool >= 0) {
-        helix::ui::draw_toolhead_badge(layer, helix::ui::tool_badge_look(),
-                                       helix::ui::toolhead_bounds(data->toolhead_style, head_x,
-                                                                  L.nozzle_y, data->extruder_scale),
-                                       data->current_tool_label);
+        helix::ui::draw_toolhead_badge(
+            layer, helix::ui::tool_badge_look(),
+            helix::ui::toolhead_bounds(data->toolhead_style, head_x, L.nozzle_y, L.head_scale),
+            data->current_tool_label);
     }
 }
 

@@ -817,7 +817,8 @@ create_mock_with_features(int gate_count, IMoonrakerClient* mock_client = nullpt
     }
 
     // HELIX_MOCK_AMS_FILL=<pct>,<pct>,...: each lane's remaining weight as a share of its spool;
-    // "empty" clears that lane to a bare bay, "ghost" takes its spool out and keeps its name.
+    // "empty" clears that lane to a bare bay, "ghost" takes its spool out and keeps its name,
+    // "prepfault" faults it at its prep sensor.
     if (const char* fill_env = std::getenv("HELIX_MOCK_AMS_FILL")) {
         std::string_view rest(fill_env);
         for (int slot = 0; !rest.empty(); ++slot) {
@@ -831,6 +832,11 @@ create_mock_with_features(int gate_count, IMoonrakerClient* mock_client = nullpt
             // A lane whose spool was taken out but whose identity is kept: a ghost.
             if (item == "ghost") {
                 mock->force_slot_status(slot, SlotStatus::EMPTY);
+                continue;
+            }
+            if (item == "prepfault") {
+                mock->set_slot_error(slot, SlotError{"Runout at the prep sensor", SlotError::ERROR,
+                                                     LaneSensor::PREP});
                 continue;
             }
             const auto pct = helix::text_io::parse_leading<float>(std::string(item));

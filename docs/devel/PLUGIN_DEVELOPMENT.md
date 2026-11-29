@@ -243,11 +243,11 @@ led-effects plugin anchors and bounds its effect name before building a command 
 ## 7. XML
 
 Each `ui/<id>__<name>.xml` file defines one component and is registered under its file
-stem. The whole file passes `src/plugin/plugin_xml_policy.cpp#check_plugin_xml` before
+stem. The whole file passes `src/ui/plugin/plugin_xml_policy.cpp#check_plugin_xml` before
 anything is registered; a rejection fails the load and Settings > Plugins shows the
 reason with the file name.
 
-Allowed elements (`src/plugin/plugin_xml_policy.cpp#is_allowed_element`):
+Allowed elements (`src/ui/plugin/plugin_xml_policy.cpp#is_allowed_element`):
 
 - `lv_*` widgets (`lv_label`, `lv_bar`, `lv_obj`, and so on)
 - the structural `component`, `view`, `api`, `prop`
@@ -274,7 +274,7 @@ A `view` may `extends` only another allowed name. `screen_load_event` and
 outright: they hold a raw subject pointer with no observer, and `plugin_event` plus
 `s:set()` in Lua reaches the same effect by name.
 
-Attribute rules (`src/plugin/plugin_xml_policy.cpp#check_plugin_attr`):
+Attribute rules (`src/ui/plugin/plugin_xml_policy.cpp#check_plugin_attr`):
 
 - The only callback is `plugin_event`: any `callback`, `event_cb`, `*_callback` or `*_cb`
   attribute must read `plugin_event`.
@@ -363,7 +363,7 @@ A plugin component sizes itself the way an app component does.
 ### plugin_canvas
 
 `<plugin_canvas name="<id>__<name>" .../>` is the plugin drawing surface
-(`src/plugin/plugin_canvas.cpp#canvas_xml_create`): an empty object that replays whatever
+(`src/ui/plugin/plugin_canvas.cpp#canvas_xml_create`): an empty object that replays whatever
 display list Lua last committed under that name (§8). Its `name=` follows the owned-name
 rule and is the registry key the drawing publishes under. It defaults to 100% width and
 100% height of its parent, is not scrollable, and is not clickable, so a canvas inside a
@@ -373,7 +373,7 @@ any other child. A canvas with no committed list draws nothing.
 ### plugin_table
 
 `<plugin_table name="<id>__<name>" .../>` is a scrollable data table
-(`src/plugin/plugin_table.cpp#table_xml_create`) whose columns and rows come from
+(`src/ui/plugin/plugin_table.cpp#table_xml_create`) whose columns and rows come from
 `helix.ui.table` (§8). Its `name=` follows the owned-name rule and is the key its data
 publishes under: every live `plugin_table` with that name shows the same data, and one
 created later shows it at once. It defaults to 100% width and height of its parent; set
@@ -719,7 +719,7 @@ optional:
 | `on_size(cols, rows, w, h)` | `cols`/`rows` in cells (a `half_cells` tile can get `1.5`), `w`/`h` in pixels |
 | `on_activate()` / `on_deactivate()` | the page holding the tile is shown / hidden |
 
-### helix.canvas (`src/plugin/lua_bind_canvas.cpp`)
+### helix.canvas (`src/ui/plugin/lua_bind_canvas.cpp`)
 
 `helix.canvas(name)` returns a handle for one drawing surface. `name` is the short name
 after `<id>__` (like a subject name) and must match a `plugin_canvas` element's `name=` in
@@ -1001,12 +1001,12 @@ approval* instead of loading; enabling it again approves only the new lines.
 | Errors | the third within 60 s faults the plugin | `src/plugin/lua_runtime.cpp#report_error` |
 | Finalizers | `__gc` is not available to plugins: `setmetatable` raises on a metatable carrying it, since a finalizer runs outside every time budget | `src/plugin/lua_runtime.cpp#install_sandbox` |
 | Async results | a body that would cross the memory cap arrives as an error, not a fault | `include/lua_bindings.h#push_rpc_capped_body` |
-| Canvases per plugin | no fixed number: each canvas's entry, name and lists count against `memory_mb` with the Lua heap | `src/plugin/lua_bind_canvas.cpp#charge` |
+| Canvases per plugin | no fixed number: each canvas's entry, name and lists count against `memory_mb` with the Lua heap | `src/ui/plugin/lua_bind_canvas.cpp#charge` |
 | Canvas list units | 4096 per list; a polyline counts each point, its area fill none | `include/plugin_canvas.h#kMaxCanvasUnits` |
 | Canvas tokens | 32 distinct color and font tokens per list | `include/plugin_canvas.h#kMaxCanvasTokens` |
 | Canvas coordinates | finite, within +-16384; stroke and border widths 0 to 64 | `include/plugin_canvas.h#kMaxCanvasCoord` |
-| Canvas opa | 0 to 100 percent on line/polyline/arc/rect/circle, and fill_opa on polyline | `src/plugin/lua_bind_canvas.cpp` |
-| Canvas text | at most 256 bytes per string | `src/plugin/lua_bind_canvas.cpp` |
+| Canvas opa | 0 to 100 percent on line/polyline/arc/rect/circle, and fill_opa on polyline | `src/ui/plugin/lua_bind_canvas.cpp` |
+| Canvas text | at most 256 bytes per string | `src/ui/plugin/lua_bind_canvas.cpp` |
 | Measured text | at most 1024 bytes per `helix.ui.text_width` string | `src/ui/plugin/lua_bind_ui.cpp` |
 | Dialogs | one `helix.ui.dialog` shown or waiting per plugin | `src/ui/plugin/lua_bind_ui.cpp#kMaxDialogs` |
 | Confirms | one `helix.ui.confirm` shown or waiting per plugin | `src/ui/plugin/lua_bind_ui.cpp#kMaxOpenConfirms` |

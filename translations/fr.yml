@@ -2986,6 +2986,7 @@ translations:
   Macro may still be running — response timed out: La macro est peut-être encore en cours — délai dépassé
   Macro skipped while a job holds the printer: 'Macro ignorée : un travail d''impression occupe l''imprimante'
   "Macro stopped: printer has no '{}' command": "Macro arrêtée : l'imprimante n'a pas la commande '{}'"
+  Macro the Controls panel's Nozzle Offset button runs. The button stays hidden until one is set: 'Macro lancée par le bouton Offset de buse du panneau Contrôle. Le bouton reste masqué tant qu''aucune n''est choisie'
   Macro to cancel an active print: Macro pour annuler une impression active
   Macro to clean/wipe the nozzle: Macro pour nettoyer/essuyer la buse
   Macro to load filament into extruder: Macro pour charger le filament dans l'extrudeur
@@ -3461,6 +3462,7 @@ translations:
   Nozzle Max: Buse max
   Nozzle Min: Buse min
   Nozzle Moves: La buse bouge
+  Nozzle Offset: Offset de buse
   Nozzle Temp: Temp. de la buse
   Nozzle Temperature: Température de la buse
   Nozzle Temperatures: 'Températures des buses'
@@ -3477,6 +3479,12 @@ translations:
   'Nozzle not changed: the printer did not confirm it': "Buse non modifiée : l'imprimante ne l'a pas confirmé"
   'Nozzle not changed: {}': "Buse non modifiée : {}"
   Nozzle not reported: 'Buse non signalée'
+  Nozzle offset calibration: 'Calibration de l''offset de buse'
+  Nozzle offset calibration complete: 'Calibration de l''offset de buse terminée'
+  'Nozzle offset calibration failed: {}': 'Échec de la calibration de l''offset de buse : {}'
+  Nozzle offset calibration may still be running — response timed out: 'La calibration de l''offset de buse est peut-être encore en cours — délai dépassé'
+  Nozzle offset calibration started...: 'Calibration de l''offset de buse démarrée...'
+  Nozzle offset calibration timed out: 'Calibration de l''offset de buse : délai dépassé'
   Nozzle size: "Taille de la buse"
   Nozzle size and flow type per head: "Taille et type de débit de buse par tête d'outil"
   Nozzle target set to {}: Cible buse réglée à {}

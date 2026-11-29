@@ -49,7 +49,7 @@ flowchart TB
 | [`src/ui/panel_widgets/full_page_host.h`](../../../src/ui/panel_widgets/full_page_host.h), [`include/full_page_content.h`](../../../include/full_page_content.h) | `FullPageHost` and the `FullPageContent` interface behind full-page widgets |
 | [`src/ui/panel_widgets/fan_stack_widget.cpp`](../../../src/ui/panel_widgets/fan_stack_widget.cpp) | Version-observer rebinding, two XML components, edit-mode configure picker |
 | [`src/ui/panel_widgets/camera_widget.cpp`](../../../src/ui/panel_widgets/camera_widget.cpp) | The reuse rationale: MJPEG stream that must survive LVGL tree rebuilds |
-| [`src/plugin/lua_panel_widget.cpp`](../../../src/plugin/lua_panel_widget.cpp) | `LuaPanelWidget`: forwards the lifecycle to a plugin's `helix.widget` hooks ([`../PLUGIN_DEVELOPMENT.md`](../PLUGIN_DEVELOPMENT.md)) |
+| [`src/ui/plugin/lua_panel_widget.cpp`](../../../src/ui/plugin/lua_panel_widget.cpp) | `LuaPanelWidget`: forwards the lifecycle to a plugin's `helix.widget` hooks ([`../PLUGIN_DEVELOPMENT.md`](../PLUGIN_DEVELOPMENT.md)) |
 | [`include/grid_edit_mode.h`](../../../include/grid_edit_mode.h) | Drag-to-rearrange edit mode; identifies tiles by `lv_obj_set_name` and commits through relayout or rebuild callbacks |
 | [`src/ui/home/page_scroll_auto_inject.cpp`](../../../src/ui/home/page_scroll_auto_inject.cpp) | Consumer of `kPanelWidgetTileFlag`: page-level tree walks stop at a tile |
 

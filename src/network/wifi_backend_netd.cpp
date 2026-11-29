@@ -584,8 +584,16 @@ bool WifiBackendNetd::handle_line(const std::string& line) {
 
     {
         std::lock_guard<std::mutex> lock(snapshot_mutex_);
-        if (helix::netd::parse_snapshot_line(line, snapshot_))
+        const std::string state_before = snapshot_.state;
+        if (helix::netd::parse_snapshot_line(line, snapshot_)) {
+            // PROGRESS names a phase of the current STATE, and the daemon may
+            // send the two in separate reads: a new state never inherits the
+            // last one's phase.
+            if (snapshot_.state != state_before) {
+                snapshot_.progress.clear();
+            }
             return true;
+        }
     }
     // Anything else is a newer daemon's addition: ignored (forward compat).
     return false;
@@ -620,10 +628,15 @@ void WifiBackendNetd::handle_ack(const helix::netd::Ack& ack) {
 }
 
 void WifiBackendNetd::handle_snapshot_diff(const helix::netd::NetdSnapshot& after) {
+    const ConnectionStatus link = status_from_snapshot(after);
+    // CONNECTED is the daemon's own verdict (CONNECTED/ONLINE), so a join
+    // whose DHCP times out still ends as a failed join. Never fire CONNECTED
+    // for mode==ETHERNET.
     const bool now_connected = after.connected_state() && after.mode == "WIFI";
-    if (now_connected && !was_connected_) {
-        // Association counts even before an address arrives (wpa COMPLETED
-        // parity). Never fire CONNECTED for mode==ETHERNET.
+    // A join in flight ends at the daemon's next connected verdict, even when
+    // the old link stayed joined while the daemon moved to the new one.
+    const bool join_landed = now_connected && !last_connected_state_ && connect_in_flight_.load();
+    if (now_connected && (!was_connected_ || join_landed)) {
         auth_failure_latched_.store(false);
         connect_in_flight_.store(false);
         // Reaching WIFI means the transport flipped and wlan0 exists now; on a
@@ -632,21 +645,31 @@ void WifiBackendNetd::handle_snapshot_diff(const helix::netd::NetdSnapshot& afte
         read_mac_address_if_empty();
         dispatch_event("CONNECTED", after.state);
         flush_deferred_scan();
-    } else if (!now_connected && was_connected_) {
-        // ANY loss of the connected state is a disconnect — including drops
-        // that pass through an intermediate state first (RETRYING on beacon
-        // loss, DHCP_WAIT, or the MODE flipping to ETHERNET). Gating on
-        // terminal states only would consume was_connected_ on the
-        // intermediate push and swallow the drop entirely: CONNECTED ->
-        // RETRYING -> DISCONNECTED must still surface as one DISCONNECTED.
-        // A join that ends via this transition (no CONNECTED edge, no ERR
-        // ack) is over too — leaving connect_in_flight_ latched here would
-        // block every subsequent trigger_scan() (the single-flight gate).
+        was_connected_ = true;
+    } else if (!link.connected && was_connected_) {
+        // ANY loss of the joined link is a disconnect, including drops that
+        // pass through an intermediate state first (RETRYING on beacon loss,
+        // or the MODE flipping to ETHERNET): CONNECTED -> RETRYING ->
+        // DISCONNECTED surfaces as one DISCONNECTED. A join that ends via
+        // this transition (no CONNECTED edge, no ERR ack) is over too, and a
+        // latched connect_in_flight_ would block every later trigger_scan()
+        // (the single-flight gate).
         connect_in_flight_.store(false);
         dispatch_event("DISCONNECTED", after.state);
         flush_deferred_scan();
+        was_connected_ = false;
+    } else if (link.connected != last_link_.connected ||
+               link.awaiting_ipv4 != last_link_.awaiting_ipv4 ||
+               link.ip_address != last_link_.ip_address) {
+        // No connection edge announces a join entering DHCP, a connected link
+        // falling back to it (NetworkManager's 100 -> 70) or DHCP finishing,
+        // so a change in what get_status() reports is said here.
+        spdlog::debug("[WifiBackendNetd] Link changed (state={} progress={} awaiting_ipv4={})",
+                      after.state, after.progress, link.awaiting_ipv4);
+        dispatch_event("ADDRESS_CHANGED", after.state);
     }
-    was_connected_ = now_connected;
+    last_connected_state_ = now_connected;
+    last_link_ = link;
 }
 
 void WifiBackendNetd::finish_scan(helix::netd::Ack::Kind completing) {
@@ -1015,11 +1038,25 @@ WifiBackend::ConnectionStatus WifiBackendNetd::get_status() {
         snapshot = snapshot_;
         status.mac_address = mac_address_;
     }
-    // Association counts even with an empty IP (wpa COMPLETED parity), and
-    // ethernet mode is not "connected wifi". Reads never touch the socket.
-    status.connected = snapshot.connected_state() && snapshot.mode == "WIFI";
+    // Reads never touch the socket.
+    ConnectionStatus mapped = status_from_snapshot(snapshot);
+    mapped.mac_address = status.mac_address;
+    return mapped;
+}
+
+WifiBackend::ConnectionStatus
+WifiBackendNetd::status_from_snapshot(const helix::netd::NetdSnapshot& snapshot) {
+    ConnectionStatus status;
+    // Joined counts before an address arrives (wpa COMPLETED and NM state 70
+    // parity), and ethernet mode is not "connected wifi".
+    status.connected = snapshot.joined_state() && snapshot.mode == "WIFI";
+    status.awaiting_ipv4 = status.connected && snapshot.awaiting_address();
     status.ssid = snapshot.ssid;
-    status.ip_address = snapshot.ip;
+    // The IP field is merged across pushes, so outside a joined link with its
+    // address it can still hold the previous link's.
+    if (status.connected && !status.awaiting_ipv4) {
+        status.ip_address = snapshot.ip;
+    }
     status.signal_strength = parse_signal_percent(snapshot.signal);
     status.frequency_mhz = 0; // the protocol carries no association frequency
     return status;

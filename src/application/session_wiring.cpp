@@ -88,14 +88,15 @@ void wire_discovery(IMoonrakerAPI& api, IMoonrakerClient& client, DiscoveryHooks
     });
 
     client.set_on_discovery_complete([a, c, shared](const PrinterDiscovery& hardware,
-                                                    const nlohmann::json& initial_status) {
+                                                    const nlohmann::json& initial_status,
+                                                    uint64_t status_generation) {
         spdlog::debug("[Discovery] complete, WebSocket-thread entry (status keys: {})",
                       initial_status.is_object() ? initial_status.size() : 0);
         auto snapshot = std::make_shared<PrinterDiscovery>(hardware);
         auto status = std::make_shared<const nlohmann::json>(initial_status);
         const uint64_t epoch = http_epoch::current();
         ui::queue_update("wire_discovery::discovery_complete", [a, c, shared, snapshot, status,
-                                                                epoch]() {
+                                                                epoch, status_generation]() {
             if (!still_current(*shared, epoch)) {
                 spdlog::info("[Discovery] dropping a pass queued for a previous printer or a "
                              "closed session");
@@ -141,6 +142,7 @@ void wire_discovery(IMoonrakerAPI& api, IMoonrakerClient& client, DiscoveryHooks
                     lv_subject_get_int(
                         get_printer_state().print_state().get_print_active_subject()) != 0,
                     *status)};
+            ctx.status_generation = status_generation;
             run_discovery_steps(discovery_core_steps(), ctx);
             laps.lap("core steps");
 

@@ -327,6 +327,10 @@ lv_area_t hub_box_drawn_area(const FilamentPathData& data, const BaseGeometry& g
 
 /// The LINEAR/HUB nozzle row: the configured toolhead's glyph stands on
 /// kToolheadGlyphBottomRatio of the canvas height; under a view scale head_foot() above its bottom.
+/// The head scale @p g's canvas draws: the theme's, shrunk (to kMinHeadScale at the least)
+/// until the head stands no taller than the share of the canvas above the line its topology
+/// stands the glyph on. A view scale sizes its own head and is returned untouched.
+int32_t canvas_head_scale(const FilamentPathData& data, const BaseGeometry& g);
 int32_t linear_hub_nozzle_y(const FilamentPathData& data, const BaseGeometry& g);
 int32_t linear_hub_nozzle_y(const FilamentPathData& data, const BaseGeometry& g, int32_t scale);
 
@@ -410,6 +414,8 @@ inline constexpr float kHeadUnits = 6.5f;
 /// @p scale, shrunk (to kMinHeadScale at the least) until the head stands no taller than
 /// @p max_h.
 int32_t head_scale_within_height(int32_t scale, float max_h);
+/// The same for @p style's glyph drawn at its raw scale (the overview's heads).
+int32_t head_scale_within_height(helix::ToolheadStyle style, int32_t scale, float max_h);
 
 /// A hub with one lane entering on this page gathers nothing: no hub box is drawn, only the
 /// buffer's meter where the hub carries one, and the lane's tube runs on through.
@@ -427,7 +433,8 @@ ParallelRows parallel_rows(const FilamentPathData& data, const BaseGeometry& g);
 int32_t per_lane_required_height(const FilamentPathData& data, BaseGeometry g);
 /// Where lane @p i's own head stands in a PARALLEL view: under its lane, or, where the lanes
 /// stand closer than a head's width, spread evenly at a head's width apart, centered under the
-/// lanes and kept inside the canvas; its tube bends out to it.
+/// lanes; its tube bends out to it. The drawn head, inlet offset included, stays inside the
+/// canvas.
 int32_t parallel_head_x(const FilamentPathData& data, const BaseGeometry& g,
                         const ParallelRows& rows, int i);
 

@@ -5,6 +5,7 @@
 
 #include "accel_sensor_manager.h"
 #include "active_material_provider.h"
+#include "active_theme.h"
 #include "ams_backend_row.h"
 #include "ams_state.h"
 #include "ams_types.h"
@@ -54,7 +55,6 @@
 #include "temperature_rules.h"
 #include "temperature_sensor_manager.h"
 #include "theme_loader.h"
-#include "theme_manager.h"
 #include "tool_state.h"
 #include "version.h"
 
@@ -2303,7 +2303,7 @@ nlohmann::json TelemetryManager::build_settings_snapshot_event() const {
     event["device_id"] = get_hashed_device_id();
     event["timestamp"] = get_timestamp();
 
-    const auto& active_theme = theme_manager_get_active_theme();
+    const auto& active_theme = helix::active_theme();
     bool dark_mode = DisplaySettingsManager::instance().get_dark_mode();
     // theme_name: full theme identifier e.g. "Nord (Dark)", "Catppuccin (Light)"
     event["theme_name"] = active_theme.name + (dark_mode ? " (Dark)" : " (Light)");
@@ -3224,8 +3224,8 @@ void TelemetryManager::recover_accumulator() {
 
     int recovered = 0;
     for (const char* kind : kDeltaKinds) {
-        auto payload = state.find(kind);
-        if (payload == state.end() || !payload->is_object() || !delta_has_activity(*payload)) {
+        const auto* payload = helix::json_util::find_object(state, kind);
+        if (payload == nullptr || !delta_has_activity(*payload)) {
             continue;
         }
 

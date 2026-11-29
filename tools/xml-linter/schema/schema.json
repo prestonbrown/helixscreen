@@ -2132,6 +2132,22 @@
       },
       "inherits": "lv_obj"
     },
+    "plugin_canvas": {
+      "attributes": {
+        "name": {
+          "type": "string"
+        }
+      },
+      "inherits": "lv_obj"
+    },
+    "plugin_table": {
+      "attributes": {
+        "name": {
+          "type": "string"
+        }
+      },
+      "inherits": "lv_obj"
+    },
     "setting_group": {
       "attributes": {},
       "inherits": "lv_obj"
@@ -3112,6 +3128,8 @@
     "toolhead_view",
     "unit_art",
     "lv_obj-bind_tile_rung",
+    "plugin_canvas",
+    "plugin_table",
     "setting_group"
   ],
   "runtime_constants": [

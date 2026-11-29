@@ -486,12 +486,12 @@ void BeltStreamClient::stop() {
         });
 
         // Waited in slices rather than as one blocking wait_for. This runs on
-        // the LVGL thread, and EventLoop::postEvent() drops the lambda on the
-        // floor once EventLoop::stop() has nulled its hloop_t (EventLoop.h:59-70,
-        // :170-186) - which is what libhv does when the attach() pre-functor
-        // returns non-zero (EventLoopThread.h:87-92). The promise is then never
-        // satisfied, and a single wait_for would freeze the UI for the whole
-        // budget on a loop that had already exited.
+        // the LVGL thread, and EventLoop::stop() is what libhv calls when the
+        // attach() pre-functor returns non-zero: the loop then exits without
+        // running what was posted to it, so the promise is never satisfied, and
+        // EventLoop::run() clears the loop on its way out. A single wait_for
+        // would freeze the UI for the whole budget on a loop that had already
+        // exited.
         bool closed = false;
         const auto deadline = std::chrono::steady_clock::now() + kTeardownTimeout;
         while (std::chrono::steady_clock::now() < deadline) {
@@ -509,10 +509,9 @@ void BeltStreamClient::stop() {
                          "leaving the descriptor to libhv");
             if (io_open_.load()) {
                 // Do NOT ::close() here. The hio_t is registered on a loop
-                // created with HLOOP_FLAG_AUTO_FREE, so hloop_run()'s return
-                // path frees it and closes the descriptor for us:
-                // hloop.c:489 (AUTO_FREE) -> :435 hloop_free -> :368 hio_free
-                // -> hevent.c:188-191 -> nio.c:626-630 closesocket(io->fd).
+                // that EventLoop::run() frees once hloop_run() returns, and
+                // that free closes the descriptor for us: hloop_free ->
+                // hio_free -> closesocket(io->fd).
                 // Clearing fd_ is what stops a later stop() - from
                 // ~LoopJoiner, the destructor, or a retry - taking the
                 // !loop_thread_ branch and closing a number that has since

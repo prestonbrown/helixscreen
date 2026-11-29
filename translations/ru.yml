@@ -3038,6 +3038,7 @@ translations:
   Macro may still be running — response timed out: Макрос может ещё выполняться — время ожидания истекло
   Macro skipped while a job holds the printer: 'Макрос пропущен: задание печати занимает принтер'
   "Macro stopped: printer has no '{}' command": 'Макрос остановлен: у принтера нет команды «{}»'
+  Macro the Controls panel's Nozzle Offset button runs. The button stays hidden until one is set: 'Макрос, который запускает кнопка «Смещение сопла» на панели управления. Кнопка скрыта, пока макрос не выбран'
   Macro to cancel an active print: Макрос для отмены текущей печати
   Macro to clean/wipe the nozzle: Макрос для очистки/протирки сопла
   Macro to load filament into extruder: Макрос для загрузки филамента в экструдер
@@ -3513,6 +3514,7 @@ translations:
   Nozzle Max: Макс. сопло
   Nozzle Min: Мин. сопло
   Nozzle Moves: Сопло движется
+  Nozzle Offset: Смещение сопла
   Nozzle Temp: Темп. сопла
   Nozzle Temperature: Температура сопла
   Nozzle Temperatures: 'Температуры сопел'
@@ -3529,6 +3531,12 @@ translations:
   'Nozzle not changed: the printer did not confirm it': "Сопло не изменено: принтер не подтвердил"
   'Nozzle not changed: {}': "Сопло не изменено: {}"
   Nozzle not reported: 'Сопло не сообщено'
+  Nozzle offset calibration: Калибровка смещения сопла
+  Nozzle offset calibration complete: Калибровка смещения сопла завершена
+  'Nozzle offset calibration failed: {}': 'Ошибка калибровки смещения сопла: {}'
+  Nozzle offset calibration may still be running — response timed out: 'Калибровка смещения сопла, возможно, ещё выполняется — время ожидания ответа истекло'
+  Nozzle offset calibration started...: Калибровка смещения сопла запущена...
+  Nozzle offset calibration timed out: Калибровка смещения сопла — время ожидания истекло
   Nozzle size: "Размер сопла"
   Nozzle size and flow type per head: "Размер сопла и тип потока для каждой печатающей головки"
   Nozzle target set to {}: Целевая температура сопла {}

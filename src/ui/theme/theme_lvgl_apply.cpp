@@ -13,6 +13,7 @@
 #if !defined(HELIX_PLATFORM_ESP32)
 #include "glass_gate.h"
 #endif
+#include "active_theme.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "lvgl/lvgl.h"
 #include "lvgl/src/themes/lv_theme_private.h"
@@ -90,14 +91,14 @@ theme_palette_t build_palette_from_mode(const helix::ModePalette& mode_palette) 
  * Falls back to the available palette if the requested mode is not supported.
  */
 const helix::ModePalette& get_current_mode_palette() {
-    if (runtime().dark && runtime().active_theme.supports_dark()) {
-        return runtime().active_theme.dark;
-    } else if (!runtime().dark && runtime().active_theme.supports_light()) {
-        return runtime().active_theme.light;
-    } else if (runtime().active_theme.supports_dark()) {
-        return runtime().active_theme.dark;
+    if (runtime().dark && helix::active_theme().supports_dark()) {
+        return helix::active_theme().dark;
+    } else if (!runtime().dark && helix::active_theme().supports_light()) {
+        return helix::active_theme().light;
+    } else if (helix::active_theme().supports_dark()) {
+        return helix::active_theme().dark;
     } else {
-        return runtime().active_theme.light;
+        return helix::active_theme().light;
     }
 }
 
@@ -112,11 +113,11 @@ const helix::ModePalette& get_current_mode_palette() {
  * and handle_color from the active theme. Switch knobs always stay round.
  */
 static void update_handle_styles(const theme_palette_t* palette, int border_radius, bool is_dark) {
-    bool bar_knob = (runtime().active_theme.properties.handle_style == "bar");
+    bool bar_knob = (helix::active_theme().properties.handle_style == "bar");
     int32_t slider_knob_radius = bar_knob ? 2 : LV_RADIUS_CIRCLE;
 
     lv_color_t knob_color = palette->primary;
-    const auto& hc = runtime().active_theme.properties.handle_color;
+    const auto& hc = helix::active_theme().properties.handle_color;
     if (hc == "text")
         knob_color = palette->text;
     else if (hc == "secondary")
@@ -158,11 +159,11 @@ static void update_handle_styles(const theme_palette_t* palette, int border_radi
     }
 
     // Slider knob shadow: functional depth cue
-    int knob_shadow_w = runtime().active_theme.properties.shadow_intensity > 0
-                            ? runtime().active_theme.properties.shadow_intensity
+    int knob_shadow_w = helix::active_theme().properties.shadow_intensity > 0
+                            ? helix::active_theme().properties.shadow_intensity
                             : 4;
-    int knob_shadow_opa = runtime().active_theme.properties.shadow_opa > 0
-                              ? runtime().active_theme.properties.shadow_opa
+    int knob_shadow_opa = helix::active_theme().properties.shadow_opa > 0
+                              ? helix::active_theme().properties.shadow_opa
                               : LV_OPA_30;
     lv_style_set_shadow_width(&slider_knob_style, knob_shadow_w);
     lv_style_set_shadow_color(&slider_knob_style, lv_color_black());
@@ -441,7 +442,7 @@ struct PalettePair {
 };
 
 PalettePair build_palette_pair() {
-    const helix::ThemeData& theme = runtime().active_theme;
+    const helix::ThemeData& theme = helix::active_theme();
     const bool has_dark = theme.supports_dark();
     const bool has_light = theme.supports_light();
     const auto& dark_src = has_dark ? theme.dark : theme.light;
@@ -498,7 +499,7 @@ lv_theme_t* theme_init_lvgl(lv_display_t* display, const theme_palette_t* palett
                             const lv_font_t* base_font) {
     resync_palette_manager(is_dark);
 
-    const auto& props = runtime().active_theme.properties;
+    const auto& props = helix::active_theme().properties;
     init_extra_styles(palette);
     // Theme- and mode-dependent handle styles refresh on every init, not only the first.
     update_handle_styles(palette, resolve_border_radius(props), is_dark);
@@ -548,7 +549,7 @@ void theme_update_colors(bool is_dark) {
     tm.set_dark_mode(is_dark);
 
     update_handle_styles(&pair.raw_for(is_dark),
-                         resolve_border_radius(runtime().active_theme.properties), is_dark);
+                         resolve_border_radius(helix::active_theme().properties), is_dark);
     // The handle styles change after the palette reports above, and sliders and switches
     // wearing them can sit on lv_layer_top or a screen that is not active.
     lv_obj_report_style_change(nullptr);

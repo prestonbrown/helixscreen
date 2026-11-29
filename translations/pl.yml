@@ -3073,6 +3073,7 @@ translations:
   Macro may still be running — response timed out: Makro może nadal działać — przekroczono czas odpowiedzi
   Macro skipped while a job holds the printer: 'Pominięto makro: zadanie druku zajmuje drukarkę'
   'Macro stopped: printer has no ''{}'' command': 'Makro zatrzymane: drukarka nie ma polecenia „{}”'
+  Macro the Controls panel's Nozzle Offset button runs. The button stays hidden until one is set: 'Makro uruchamiane przyciskiem Offset dyszy w panelu Sterowanie. Przycisk pozostaje ukryty, dopóki nie zostanie wybrane'
   Macro to cancel an active print: Makro anulowania trwającego druku
   Macro to clean/wipe the nozzle: Makro czyszczenia/wycierania dyszy
   Macro to load filament into extruder: Makro ładowania filamentu do ekstrudera
@@ -3592,6 +3593,7 @@ translations:
   Nozzle Max: Dysza maks.
   Nozzle Min: Dysza min.
   Nozzle Moves: Ruchy dyszy
+  Nozzle Offset: Offset dyszy
   Nozzle Temp: Temp. dyszy
   Nozzle Temperature: Temperatura dyszy
   Nozzle Temperatures: Temperatury dyszy
@@ -3608,6 +3610,12 @@ translations:
   'Nozzle not changed: the printer did not confirm it': 'Dysza niezmieniona: drukarka tego nie potwierdziła'
   'Nozzle not changed: {}': 'Dysza niezmieniona: {}'
   Nozzle not reported: Drukarka nie zgłosiła dyszy
+  Nozzle offset calibration: Kalibracja offsetu dyszy
+  Nozzle offset calibration complete: Kalibracja offsetu dyszy zakończona
+  'Nozzle offset calibration failed: {}': 'Kalibracja offsetu dyszy nie powiodła się: {}'
+  Nozzle offset calibration may still be running — response timed out: Kalibracja offsetu dyszy może nadal trwać — przekroczono czas odpowiedzi
+  Nozzle offset calibration started...: Kalibracja offsetu dyszy rozpoczęta...
+  Nozzle offset calibration timed out: Przekroczono czas kalibracji offsetu dyszy
   Nozzle size: "Rozmiar dyszy"
   Nozzle size and flow type per head: Rozmiar i typ przepływu dyszy dla każdej głowicy
   Nozzle target set to {}: Cel dyszy ustawiony na {}

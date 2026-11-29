@@ -571,16 +571,17 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
      */
     void dispatch_method_callback(const std::string& method, const json& msg);
 
+  protected:
     /**
-     * @brief Dispatch printer status to notify AND method-callback registrants
+     * @brief Hand each delivered status to method-callback registrants too
      *
      * The live WebSocket path delivers notify_status_update to method-callback
      * registrants too (plugin subscriptions among them), so the mock's
      * synthetic status updates must reach those listeners as well.
      */
-    void dispatch_status_update(const json& status, bool from_cached_snapshot = false,
-                                bool whole_objects = false) override;
+    void on_status_delivered(const json& notification) override;
 
+  public:
     /**
      * @brief Set heaters list for testing
      * @param heaters List of heater names (e.g., "extruder", "heater_bed")
@@ -2954,7 +2955,8 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
         std::string vendor;    ///< spool_vendor, from SET_FILAMENT_INFO
         int extruder_temp = 0; ///< 0 = none, from AFC_SET_SPOOL_TEMP
         int bed_temp = 0;      ///< 0 = none
-        int fault = 0;         ///< 2 = short of its load sensor, 3 = of the toolhead's post-gear
+        int fault = 0; ///< 1 = ran out at its prep sensor, 2 = short of its load sensor, 3 = of
+                       ///< the toolhead's post-gear
     };
     mutable std::mutex afc_mutex_;
     std::vector<AfcLane> afc_lanes_;

@@ -30,6 +30,11 @@ struct ControlsPanelTestAccess {
         p.register_observers();
     }
 
+    /// Run the nozzle offset calibration dispatch, past the bed-clear confirm.
+    static void run_nozzle_offset_cal(ControlsPanel& p) {
+        p.run_nozzle_offset_cal();
+    }
+
     static std::vector<SecondaryFanRow>& rows(ControlsPanel& p) {
         return p.secondary_fan_rows_;
     }

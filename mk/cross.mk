@@ -413,8 +413,8 @@ else ifeq ($(PLATFORM_TARGET),cc1)
 else ifneq ($(filter mips k1 ad5x,$(PLATFORM_TARGET)),)
     # -------------------------------------------------------------------------
     # Unified MIPS32 build - ONE binary for the Creality K1 series, the
-    # FlashForge AD5X and the FlashForge Creator 5 Pro (all Ingenic
-    # XBurst2/X2600, 800x480-effective, fbdev, evdev touch). `mips`, `k1`
+    # FlashForge AD5X and the FlashForge Creator 5 Pro (Ingenic XBurst2: X2000E
+    # on the K1 series, X2600 on the AD5X and Creator 5 Pro; fbdev, evdev touch). `mips`, `k1`
     # and `ad5x` are three spellings of this one target, and `make creator5`
     # recurses into it; the board is told apart at runtime, never at compile
     # time.
@@ -424,8 +424,7 @@ else ifneq ($(filter mips k1 ad5x,$(PLATFORM_TARGET)),)
     # accept a nan2008 ELF (a static mips32r2/nan2008/fp64 probe ran on both,
     # 2026-09-17), so nan2008 - required by the AD5X - is the shared encoding,
     # and -march=mips32r2 is the shared ISA floor: the K1 advertises only
-    # mips32r2, so r5-only instructions are the one thing this build gives up
-    # relative to a dedicated AD5X target.
+    # mips32r2, so r5-only instructions are the one thing this build gives up.
     #
     # FULLY STATIC BUILD with the ct-ng musl toolchain (helixscreen/toolchain-mips:
     # GCC 13.2, musl 1.2.4, everything -mnan=2008 -mfp64). Static makes the target's

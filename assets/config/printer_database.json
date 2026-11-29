@@ -3294,6 +3294,11 @@
       "id": "creality_ender_3_v3_ke",
       "toolhead_style": "ender3",
       "name": "Creality Ender-3 V3 KE",
+      "aliases": [
+        "Ender 3 V3 KE",
+        "Ender-3 V3 KE",
+        "creality_ender_3_v3_ke"
+      ],
       "manufacturer": "Creality",
       "image": "creality-ender-3-v3-ke.png",
       "display": {
@@ -7940,6 +7945,9 @@
     {
       "id": "zerog_mercury_one_hydra",
       "name": "Zero G Mercury One.1 Hydra",
+      "aliases": [
+        "ZeroG Mercury Hydra 255"
+      ],
       "manufacturer": "Zero G",
       "image": "zerog-hydra-255.png",
       "heuristics": [

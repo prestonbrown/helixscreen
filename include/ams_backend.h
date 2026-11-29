@@ -181,9 +181,7 @@ class AmsBackend : public AmsCapabilityHost {
   public:
     virtual ~AmsBackend() = default;
 
-    // ========================================================================
     // Event Types
-    // ========================================================================
 
     /**
      * @brief Standard AMS event types
@@ -204,9 +202,7 @@ class AmsBackend : public AmsCapabilityHost {
     static constexpr const char* kEventAttentionRequired =
         "ATTENTION"; ///< User intervention needed
 
-    // ========================================================================
     // Lifecycle Management
-    // ========================================================================
 
     /**
      * @brief Initialize and start the AMS backend
@@ -306,9 +302,7 @@ class AmsBackend : public AmsCapabilityHost {
     int backend_index_ = -1;
 
   public:
-    // ========================================================================
     // Event System
-    // ========================================================================
 
     /**
      * @brief Callback type for AMS events
@@ -329,9 +323,7 @@ class AmsBackend : public AmsCapabilityHost {
      */
     virtual void set_event_callback(EventCallback callback) = 0;
 
-    // ========================================================================
     // State Queries
-    // ========================================================================
 
     /**
      * @brief Get current AMS system information
@@ -806,9 +798,7 @@ class AmsBackend : public AmsCapabilityHost {
         return {};
     }
 
-    // ========================================================================
     // Filament Path Visualization
-    // ========================================================================
 
     /**
      * @brief Get the path topology for this AMS system
@@ -1024,9 +1014,7 @@ class AmsBackend : public AmsCapabilityHost {
         return false;
     }
 
-    // ========================================================================
     // Filament Operations
-    // ========================================================================
 
     /**
      * @brief Does this backend's load/unload/tool-change macro home the toolhead
@@ -1234,7 +1222,6 @@ class AmsBackend : public AmsCapabilityHost {
         return !unit.lane_is_hub_routed[static_cast<size_t>(lane)];
     }
 
-    // ========================================================================
     // Filament Operations
     //
     // Every real backend derives from AmsSubscriptionBackend, which implements
@@ -1243,7 +1230,6 @@ class AmsBackend : public AmsCapabilityHost {
     // writes instead. So a subscription backend does not implement these
     // directly and cannot skip the gate. Only AmsBackendMock, which has no
     // IMoonrakerAPI and therefore no print state to consult, overrides them here.
-    // ========================================================================
 
     /**
      * @brief Load filament from specified slot (async)
@@ -1283,17 +1269,13 @@ class AmsBackend : public AmsCapabilityHost {
      */
     virtual AmsError unload_filament(int slot_index) = 0;
 
-    // ========================================================================
     // Batch Filament Operations (parallel-toolhead printers)
-    // ========================================================================
 
-    // ========================================================================
     // Heads (backend-neutral filament questions)
     //
     // A head is a nozzle filament is fed into. None of these read the current
     // tool or slot: which head is mounted or active is never an input to a
     // filament op.
-    // ========================================================================
 
     /// How many heads filament can be fed into. One on a shared toolhead.
     [[nodiscard]] virtual int filament_head_count() const {
@@ -1418,15 +1400,13 @@ class AmsBackend : public AmsCapabilityHost {
      *
      * Convenience that resolves the active slot from system_info_.current_slot
      * ONCE in the base class and forwards to unload_filament(int). Single
-     * source of truth for the "unload active" semantic — eliminates the
-     * per-backend "if (slot_index < 0) slot = current_slot" fallback that
-     * previously lived in each unload_filament override.
+     * source of truth for the "unload active" semantic, so no unload_filament
+     * override carries its own "if (slot_index < 0) slot = current_slot" fallback.
      *
-     * That fallback let a callsite's snapshot of current_slot (read for a
-     * "is anything loaded?" guard) diverge from the backend's re-read inside
-     * unload_filament — causing the U1 Filament-panel-unload wrong-tool bug
-     * (Helix sent EXTRUDER=0 because the backend's stale read won over the
-     * UI's fresh one).
+     * A per-backend fallback lets a callsite's snapshot of current_slot (read
+     * for a "is anything loaded?" guard) diverge from the backend's re-read
+     * inside unload_filament, and the stale read can win over the UI's fresh
+     * one (the U1 Filament panel would send EXTRUDER=0, the wrong tool).
      *
      * If current_slot is -1 (no active slot known), -1 is forwarded to the
      * backend override, which keeps its own per-backend "trust the firmware"
@@ -1469,9 +1449,7 @@ class AmsBackend : public AmsCapabilityHost {
         return tool < 0 ? std::string() : "T" + std::to_string(tool); // DISPLAY_NUMBERING_OK: gcode
     }
 
-    // ========================================================================
     // Recovery Operations
-    // ========================================================================
 
     /**
      * @brief Attempt recovery from error state
@@ -1743,8 +1721,8 @@ class AmsBackend : public AmsCapabilityHost {
      *        unload (true) versus a cold per-lane eject (false).
      *
      * The context menu uses this to label the action "Unload" vs "Eject" and to
-     * dispatch the matching request. The default mirrors the legacy rule — a
-     * toolhead unload only when the menu already considers the slot loaded.
+     * dispatch the matching request. The default is a toolhead unload only when
+     * the menu already considers the slot loaded.
      * AD5X IFS overrides it with seated-channel (IFS_STATUS Chan) authority so a
      * NON-seated lane reads "Eject" even when the firmware has dropped its
      * active-slot pointer and the recovery-broadened loaded_hint says otherwise.
@@ -1840,9 +1818,7 @@ class AmsBackend : public AmsCapabilityHost {
         return true;
     }
 
-    // ========================================================================
     // Resume Preparation
-    // ========================================================================
 
     /**
      * @brief Completion callback for prepare_for_resume()
@@ -1882,9 +1858,7 @@ class AmsBackend : public AmsCapabilityHost {
         }
     }
 
-    // ========================================================================
     // Configuration Operations
-    // ========================================================================
 
     /**
      * @brief Apply a person's edit to a slot's filament information.
@@ -2159,9 +2133,7 @@ class AmsBackend : public AmsCapabilityHost {
         (void)record;
     }
 
-    // ========================================================================
     // Bypass Mode Operations
-    // ========================================================================
 
     /**
      * @brief Enable bypass mode
@@ -2190,9 +2162,7 @@ class AmsBackend : public AmsCapabilityHost {
      */
     [[nodiscard]] virtual bool is_bypass_active() const = 0;
 
-    // ========================================================================
     // Environment zones
-    // ========================================================================
 
     /**
      * @brief The environment zones this system exposes.
@@ -2214,9 +2184,7 @@ class AmsBackend : public AmsCapabilityHost {
     [[nodiscard]] virtual std::vector<helix::printer::EnvironmentZone>
     get_environment_zones(int unit = -1) const;
 
-    // ========================================================================
     // Endless Spool Control
-    // ========================================================================
 
     /**
      * @brief What this backend can do about endless spool.
@@ -2245,7 +2213,7 @@ class AmsBackend : public AmsCapabilityHost {
      * `endless_spool_config_from_edges(slots_.backup_edges())`. The registry and
      * the mutex are declared in the derived classes (`slots_` per backend,
      * `mutex_` on AmsSubscriptionBackend), so the base cannot lock on their
-     * behalf; what the base owns is the loop that used to be copy-pasted.
+     * behalf; what the base owns is the shared loop.
      *
      * @note Overrides take the backend's own `mutex_`; callers must NOT hold it.
      * @return Default: an empty relation.
@@ -2273,8 +2241,7 @@ class AmsBackend : public AmsCapabilityHost {
      * @brief Set (or clear, with -1) one slot's endless-spool backup.
      *
      * **Deliberately NOT virtual.** Every rejection lives here so the wording
-     * cannot drift: three backends previously wrote the same four guards with
-     * three different phrasings of the self-backup error. Backends implement
+     * cannot drift between backends. Backends implement
      * apply_endless_spool_backup() and supply transport only.
      *
      * Rejects, in order: feature unavailable; feature read-only (with the
@@ -2336,8 +2303,7 @@ class AmsBackend : public AmsCapabilityHost {
      *
      * The base walks set_endless_spool_backup(slot, -1) over every slot,
      * continuing past failures so it clears as many as it can, and returns the
-     * first error. That generic loop was AFC's private implementation; every
-     * editable backend gets it for free now. Happy Hare overrides because its
+     * first error. Every editable backend gets this generic loop. Happy Hare overrides because its
      * firmware has a real primitive (`MMU_ENDLESS_SPOOL RESET=1`).
      *
      * @note Holds no lock.
@@ -2351,8 +2317,8 @@ class AmsBackend : public AmsCapabilityHost {
      * Reached ONLY after the base accepted the write, so implementations must
      * not re-check availability, editability, ranges or self-backup - and must
      * not mutate any local mirror of the mapping before their transport has
-     * accepted it (AFC used to update its SlotRegistry first, leaving the
-     * registry desynced from the printer whenever the G-code was rejected).
+     * accepted it (a rejected G-code would leave the mirror desynced from the
+     * printer).
      *
      * @note Called with NO backend lock held. Take `mutex_` yourself for state.
      */
@@ -2388,9 +2354,7 @@ class AmsBackend : public AmsCapabilityHost {
     [[nodiscard]] int endless_spool_slot_count() const;
 
   public:
-    // ========================================================================
     // Tool Mapping Control
-    // ========================================================================
 
     /**
      * @brief Get current tool-to-slot mapping
@@ -2405,7 +2369,7 @@ class AmsBackend : public AmsCapabilityHost {
      * backend whose frames fill that map overrides nothing here.
      */
     [[nodiscard]] virtual std::vector<int> get_tool_mapping() const {
-        return {}; // Default: empty
+        return {};
     }
 
     /**
@@ -2463,9 +2427,7 @@ class AmsBackend : public AmsCapabilityHost {
      */
     [[nodiscard]] bool firmware_reported_tool_mapping() const;
 
-    // ========================================================================
     // Device-Specific Actions
-    // ========================================================================
 
     /**
      * @brief Get available device sections for this backend
@@ -2549,9 +2511,7 @@ class AmsBackend : public AmsCapabilityHost {
         return false;
     }
 
-    // ========================================================================
     // Capability Queries
-    // ========================================================================
 
     /**
      * @brief How this backend maps tool numbers to filament slots.
@@ -2869,8 +2829,8 @@ class AmsBackend : public AmsCapabilityHost {
      *
      * The mock-to-mock wiring in MoonrakerManager needs the mock's simulator
      * hook, which is not part of the AmsBackend contract. This is the RTTI-free
-     * stand-in for the `dynamic_cast<AmsBackendMock*>` it used to do — the
-     * firmware builds -fno-rtti, and the desktop build must not diverge.
+     * substitute for a `dynamic_cast<AmsBackendMock*>`: the firmware builds
+     * -fno-rtti, and the desktop build must not diverge.
      * Compiled out entirely when mocks are disabled.
      *
      * @return `this` on AmsBackendMock, nullptr on every production backend
@@ -2891,7 +2851,7 @@ class AmsBackend : public AmsCapabilityHost {
      * firmware errors if SET_PRINT_USED_EXTRUDERS / SET_PRINT_EXTRUDER_MAP arrive
      * mid-print, and the pre-send is always-on (even with no remap) to suppress a
      * spurious-feed runout. This is a backend capability, not a remap-strategy
-     * proxy — the controller no longer compares get_remap_strategy().
+     * proxy: the controller does not compare get_remap_strategy().
      *
      * @return true if a pre-print send is required
      */
@@ -3126,9 +3086,7 @@ class AmsBackend : public AmsCapabilityHost {
      */
     [[nodiscard]] virtual std::string normalize_material(const std::string& material) const;
 
-    // ========================================================================
     // Discovery Configuration (Optional - default implementations are no-ops)
-    // ========================================================================
 
     /**
      * @brief Hand the backend the discovery snapshot its printer reported
@@ -3145,9 +3103,7 @@ class AmsBackend : public AmsCapabilityHost {
         (void)discovery;
     }
 
-    // ========================================================================
     // Mock Support
-    // ========================================================================
 
     /**
      * @brief Set callback for gcode response injection
@@ -3159,9 +3115,7 @@ class AmsBackend : public AmsCapabilityHost {
      */
     virtual void set_gcode_response_callback(std::function<void(const std::string&)>) {}
 
-    // ========================================================================
     // Sensor Ownership
-    // ========================================================================
 
     /**
      * @brief Whether the backend of @p type owns the filament sensor @p bare_name.
@@ -3224,9 +3178,7 @@ class AmsBackend : public AmsCapabilityHost {
      */
     [[nodiscard]] static nlohmann::json required_status_objects(const helix::PrinterDiscovery& hw);
 
-    // ========================================================================
     // Factory Method
-    // ========================================================================
 
     /**
      * @brief Create appropriate backend for detected AMS type with dependencies

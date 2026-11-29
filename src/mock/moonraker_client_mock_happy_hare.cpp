@@ -19,6 +19,7 @@
 #include <cstdlib>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "hv/json.hpp"
@@ -96,6 +97,19 @@ HappyHareSim::HappyHareSim(int gates, std::string environment_sensor, bool devel
     if (n > 3) {
         gates_[3].status = 0;
     }
+}
+
+void HappyHareSim::prep_runout(int gate) {
+    if (gate < 0 || gate >= static_cast<int>(gates_.size()))
+        return;
+    gates_[static_cast<size_t>(gate)].status = 0;
+    gate_ = gate;
+    tool_ = tool_for_gate(gate);
+    filament_pos_ = 3;
+    print_state_ = "pause_locked";
+    reason_for_pause_ = fmt::format("Runout detected on T{} (gate {}) by mmu_entry_{}\nNo "
+                                    "alternative gates available",
+                                    tool_, gate, gate);
 }
 
 int HappyHareSim::gate_for_tool(int tool) const {
@@ -595,6 +609,16 @@ void MoonrakerClientMock::init_happy_hare(int gates) {
         real, dryer_sensor ? "temperature_sensor dryer" : "",
         development != nullptr && std::string(development) == "1",
         unit ? *unit : helix::mock::kHappyHareErcf);
+    // HELIX_MOCK_AMS_FILL's "prepfault" gate: the print paused on its entry sensor's runout.
+    if (const char* fill = std::getenv("HELIX_MOCK_AMS_FILL")) {
+        std::string_view rest(fill);
+        for (int gate = 0; !rest.empty(); ++gate) {
+            const size_t comma = rest.find(',');
+            if (rest.substr(0, comma) == "prepfault")
+                hh_sim_->prep_runout(gate);
+            rest = comma == std::string_view::npos ? std::string_view{} : rest.substr(comma + 1);
+        }
+    }
 }
 
 json MoonrakerClientMock::happy_hare_mmu_status() const {

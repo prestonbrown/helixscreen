@@ -277,9 +277,8 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
         if (segments.size() > 1) {
             parent = find_db_value(db, ns, key.substr(0, key.rfind('.')));
         } else {
-            auto ns_it = db.find(ns);
-            if (ns_it != db.end() && ns_it->is_object()) {
-                parent = &ns_it.value();
+            if (auto* ns_obj = helix::json_util::find_object(db, ns)) {
+                parent = ns_obj;
             }
         }
         if (parent == nullptr || parent->find(segments.back()) == parent->end()) {

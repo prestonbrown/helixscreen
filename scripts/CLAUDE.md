@@ -125,6 +125,7 @@ elsewhere. Rows carry what a gate fails on and its opt-out marker.
 | `check_translation_format_specifiers.py` | Fail on translated format strings whose placeholders differ from English |
 | `check_translation_packs_fresh.py` | Fail if the packs in the index are not what the index's `translations/*.yml` generates (`make translations`); also run by `pre-merge-commit` |
 | `check_translation_files.py` | Locale files in Weblate's shape (`--fix`), `locale:` matching the file name, no plural mapping collapsed. Also `tests/python/test_check_translation_files.py` |
+| `check_weblate_component.py` | `translations/weblate/component.json` matches the locale files and TRANSLATION_SYSTEM.md; `--live` lists where the hosted component differs. Tests in `tests/python/test_check_weblate_component.py` |
 | `check_cjk_font_staleness.sh` + `check_cjk_font_coverage.py` | Fail if the runtime CJK fonts miss a codepoint translations or filenames need |
 | `check_update_queue_leaks.py` | Ratchet on cross-test UpdateQueue leaks vs a baseline |
 | `check_asan_leaks.py` | Ratchet on LeakSanitizer at-exit leaks vs a baseline |
@@ -183,6 +184,7 @@ elsewhere. Rows carry what a gate fails on and its opt-out marker.
 | `check_old_toolchain.py` | Syntax-check `src/` against the older cross toolchains' compiler (g++-10) |
 | `perf-farm-check.sh` | Pre-release CPU budget check across the physical test farm |
 | `perf-farm-scheduled.sh` | `perf-farm-check.sh` unattended: locked, logs kept, trend report |
+| `lab-smoke.sh` | Read-only `helix-screen ctl` walk of one running instance: every main panel and key overlay, an assertion set and a PNG each; refuses any ctl verb off its allowlist. Tests: `tests/shell/test_lab_smoke.bats` |
 | `format-xml.py` | XML formatter: 2-space indent, attribute wrapping at ~120 chars |
 | `verify_mdi_codepoints.py` | Verify each icon's claimed name (from `mdi_icon_codepoints.py --table`) against MDI's own metadata cache |
 

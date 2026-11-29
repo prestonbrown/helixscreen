@@ -58,9 +58,7 @@ std::optional<int> fault_head(int index, const std::string& message) {
 AmsBackendMultiAce::AmsBackendMultiAce(IMoonrakerAPI* api, helix::IMoonrakerClient* client)
     : AmsBackendSnapmaker(api, client) {}
 
-// ============================================================================
 // Engine state
-// ============================================================================
 
 bool AmsBackendMultiAce::active_locked() const {
     return api_version_ == multiace::kApiVersion &&
@@ -329,9 +327,7 @@ void AmsBackendMultiAce::rebuild_units_locked() {
     system_info_.total_slots = total;
 }
 
-// ============================================================================
 // Base hooks
-// ============================================================================
 
 bool AmsBackendMultiAce::head_is_upstream_fed_locked(int head) const {
     return ace_fed_locked(head);
@@ -351,9 +347,7 @@ bool AmsBackendMultiAce::preload_finish_ends_unload_locked(int head) const {
     return ace_fed_locked(head);
 }
 
-// ============================================================================
 // Slot identity
-// ============================================================================
 
 AmsError AmsBackendMultiAce::apply_user_edit(int slot_index, const SlotInfo& info) {
     if (!multiace::bay_of(slot_index)) {
@@ -386,9 +380,7 @@ void AmsBackendMultiAce::after_override_cleared_locked(int slot_index, SlotInfo&
     }
 }
 
-// ============================================================================
 // Queries
-// ============================================================================
 
 PathTopology AmsBackendMultiAce::get_unit_topology(int unit_index) const {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -558,9 +550,7 @@ bool AmsBackendMultiAce::slot_is_actively_loaded(int slot_index) const {
     return slot && slot->status == SlotStatus::LOADED;
 }
 
-// ============================================================================
 // Filament operations
-// ============================================================================
 
 std::optional<AmsError> AmsBackendMultiAce::head_load_refusal(int head, bool ace_head) const {
     if (AmsBackendSnapmaker::slot_has_filament_at_toolhead(head)) {
@@ -987,9 +977,7 @@ AmsError AmsBackendMultiAce::do_filament_batch(const std::vector<int>& slots, bo
     return err;
 }
 
-// ============================================================================
 // Dryer
-// ============================================================================
 
 DryerInfo AmsBackendMultiAce::get_dryer_info(int unit) const {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -1055,9 +1043,7 @@ std::vector<DryingPreset> AmsBackendMultiAce::get_drying_presets() const {
     return get_default_drying_presets();
 }
 
-// ============================================================================
 // Errors
-// ============================================================================
 
 std::optional<helix::ErrorEvent>
 AmsBackendMultiAce::classify_error(const std::string& raw_line,

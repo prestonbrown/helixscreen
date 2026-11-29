@@ -30,7 +30,7 @@ These docs are **end-user facing**. They must be written for people who are NOT 
 | `guide/home-panel.md` | Home dashboard, printer manager, custom images |
 | `guide/home-widgets.md` | Widget catalog: every Home Panel widget by group, sizes and hardware needs |
 | `guide/home-widgets-print.md` | Print widgets: Job Queue, Speed / Flow, Z-Offset, Exclude Objects, Camera |
-| `guide/home-widgets-filament.md` | Filament widgets: Clog Detection, Filament Buffer, Filament Dryer |
+| `guide/home-widgets-filament.md` | Filament widgets: Multi-Filament System Status strip, Clog Detection, Filament Buffer, Filament Dryer |
 | `guide/home-widgets-controls.md` | Control and system widgets: Toolhead, Bed Mesh, Tool Switcher, GCode Console, power, LEDs |
 | `guide/home-edit-mode.md` | Edit Mode: adding, moving and resizing widgets, pages |
 | `guide/printer-manager.md` | Printer Manager: name, model, custom printer image, capability chips |
@@ -58,13 +58,13 @@ These docs are **end-user facing**. They must be written for people who are NOT 
 | `guide/settings/appearance.md` | Dark mode, themes and the theme editor, Glass Effects, animations, widget labels, printer visuals (toolhead style, G-code preview, bed mesh render) |
 | `guide/settings/touch-input.md` | Touch calibration, debug viz, scroll engage distance, long press, home screen editing, scroll guard, scroll buttons, Android keyboard and navigation bar |
 | `guide/settings/sound.md` | Sounds, volume, UI sounds, sound themes, output device, custom themes, supported hardware, troubleshooting |
-| `guide/settings/printing.md` | Machine limits, motion, retraction, enclosure, multi-filament systems, Spoolman (with switching spools at each tool change), material temperatures, Z offset by material, cold load/unload, post-filament cooldown, tool-change confirmation, timelapse, macro buttons |
+| `guide/settings/printing.md` | Machine limits, motion, toolhead nozzle size and flow type, retraction, enclosure, multi-filament systems, Spoolman (with switching spools at each tool change), material temperatures, print cost, Z offset by material, cold load/unload, post-filament cooldown, tool-change confirmation, timelapse, macro buttons |
 | `guide/settings/devices.md` | Hardware health, camera, print photos, fans, sensors, LEDs, power devices |
 | `guide/settings/led-settings.md` | LED strip selection, auto-state, macro devices, setup guides |
 | `guide/settings/safety.md` | Safety & Alerts: E-Stop confirmation, cancel escalation, macro confirmation, spaghetti detection, holding slicer prints that do not fit, print completion alert, on-screen alerts |
 | `guide/settings/connection.md` | Network settings, printers, Moonraker host, screen sharing rows (details in guide/screen-sharing.md) |
 | `guide/settings/language-time.md` | Language, timezone, time format |
-| `guide/settings/system.md` | Security, storage (usage by kind, cleanup, automatic cleanup), performance, telemetry, log level, restart, factory reset |
+| `guide/settings/system.md` | Security, storage (usage by kind, cleanup, automatic cleanup), firmware update, performance, telemetry, log level, restart, factory reset |
 | `guide/settings/updates.md` | Update channel (and its sync with moonraker.conf), check and install, firmware-managed and can't-update notices |
 | `guide/settings/help-about.md` | Welcome tour, debug bundles, Discord, docs, About (version, system info, print hours, beta features) |
 | `guide/fans.md` | Discovered fans grouped by controllable vs. automatic, live speed dials, RPM readouts, chamber air modes, per-fan renaming |
@@ -74,7 +74,7 @@ These docs are **end-user facing**. They must be written for people who are NOT 
 | `guide/screen-sharing.md` | Screen sharing and remote control: enabling, pairing, opening it from a browser or Mainsail/Fluidd |
 | `guide/camera.md` | Webcam viewing via the home widget and fullscreen viewer, rotation/flip, stream status, performance throttling |
 | `guide/print-history.md` | History dashboard with time-range statistics and trend charts, searchable job list, per-job details (spools used, camera photos), reprinting |
-| `guide/advanced.md` | Console, macros, power, history, timelapse |
+| `guide/advanced.md` | Console, Host Terminal, macros, power, history, timelapse |
 | `guide/timelapse.md` | Timelapse recording modes (Layer vs Hyperlapse), the TIMELAPSE_TAKE_FRAME slicer line per slicer, parking, the No Timelapse Frames warning and its choices, on/off controls, gotchas |
 | `guide/helixprint-plugin.md` | The HelixPrint plugin: installing it, what each feature does with and without it, what its "Requires…" labels mean |
 | `guide/beta-features.md` | Beta activation, feature list, update channels |

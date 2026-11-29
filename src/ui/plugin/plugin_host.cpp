@@ -39,8 +39,6 @@ namespace helix::plugin {
 
 namespace {
 
-PluginHost* g_live_host = nullptr;
-
 // Named for its one job: generic names like join() at file scope register as
 // shipped free functions and turn every test helper of the same name into a
 // mirror-gate finding.
@@ -89,8 +87,9 @@ void register_plugin_event_callback() {
         {"plugin_event",
          [](lv_event_t* e) {
              auto* user_data = static_cast<const char*>(lv_event_get_user_data(e));
-             if (g_live_host && user_data)
-                 g_live_host->dispatch_event(user_data);
+             PluginHost* host = PluginHost::live();
+             if (host && user_data)
+                 host->dispatch_event(user_data);
          }},
     });
     register_plugin_settings_callbacks();
@@ -144,7 +143,7 @@ const char* plugin_status_name(PluginStatus s) {
 }
 
 PluginHost::PluginHost(Deps deps) : deps_(std::move(deps)) {
-    g_live_host = this;
+    set_live(this);
     layout_hook_ = theme_manager_add_layout_refresh_hook(
         [this](lv_display_t* display) { refresh_layout_constants(display); });
 }
@@ -155,15 +154,16 @@ void PluginHost::refresh_layout_constants(lv_display_t* display) {
 }
 
 PluginHost* PluginHost::live() {
-    return g_live_host;
+    // PluginHost is the only class that registers itself as the live host.
+    return static_cast<PluginHost*>(PluginHostApi::live());
 }
 
 PluginHost::~PluginHost() {
     theme_manager_remove_layout_refresh_hook(layout_hook_);
     unload_all();
     guard_.invalidate();
-    if (g_live_host == this)
-        g_live_host = nullptr;
+    if (PluginHostApi::live() == this)
+        set_live(nullptr);
 }
 
 void PluginHost::load_from(const std::string& dir) {
@@ -209,8 +209,8 @@ json PluginHost::enabled_entry(const std::string& id) const {
     json block = deps_.read_block();
     if (!block.is_object())
         return json();
-    auto en = block.find("enabled");
-    if (en == block.end() || !en->is_object())
+    const auto* en = helix::json_util::find_object(block, "enabled");
+    if (!en)
         return json();
     auto it = en->find(id);
     return it == en->end() ? json() : *it;
@@ -440,7 +440,7 @@ bool PluginHost::load(PluginInfo& info) {
     json block = deps_.read_block();
     if (block.is_object()) {
         if (auto* s = helix::json_util::find_object(block, "settings")) {
-            if (auto e = s->find(id); e != s->end() && e->is_object())
+            if (const auto* e = helix::json_util::find_object(*s, id))
                 l.settings = *e;
         }
     }
@@ -707,8 +707,8 @@ PermissionSet PluginHost::granted(const std::string& id) const {
     json entry = enabled_entry(id);
     if (!entry.is_object())
         return out;
-    auto p = entry.find("permissions");
-    if (p == entry.end() || !p->is_array())
+    const auto* p = helix::json_util::find_array(entry, "permissions");
+    if (!p)
         return out;
     for (const auto& n : *p) {
         if (!n.is_string())

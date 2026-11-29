@@ -22,7 +22,6 @@
 #include "mock_persona.h"
 #include "mock_planted_gcodes.h"
 #include "moonraker_client_mock_internal.h"
-#include "moonraker_status_notification.h"
 #include "print_cost.h"
 #include "printer_state.h"
 #include "runtime_config.h"
@@ -2843,13 +2842,8 @@ void MoonrakerClientMock::dispatch_method_callback(const std::string& method, co
     }
 }
 
-void MoonrakerClientMock::dispatch_status_update(const json& status, bool from_cached_snapshot,
-                                                 bool whole_objects) {
-    MoonrakerClient::dispatch_status_update(status, from_cached_snapshot, whole_objects);
-
-    dispatch_method_callback(
-        "notify_status_update",
-        helix::make_status_notification(status, from_cached_snapshot, whole_objects));
+void MoonrakerClientMock::on_status_delivered(const json& notification) {
+    dispatch_method_callback("notify_status_update", notification);
 }
 
 bool MoonrakerClientMock::led_effect_enabled(const std::string& object_name) const {

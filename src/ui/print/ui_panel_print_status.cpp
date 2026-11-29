@@ -699,7 +699,7 @@ void PrintStatusPanel::init_subjects() {
     // A new tier brings new fonts and tokens, so the arrangement and every
     // chip width change with it.
     {
-        lv_subject_t* bp = lv_xml_get_subject(nullptr, "ui_breakpoint");
+        lv_subject_t* bp = lv_xml_get_subject(nullptr, helix::kBreakpointSubjectName);
         if (bp) {
             auto token = lifetime_.token();
             breakpoint_observer_ = observe<int>(

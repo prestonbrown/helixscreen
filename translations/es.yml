@@ -2974,6 +2974,7 @@ translations:
   Macro may still be running — response timed out: El macro puede seguir en curso — tiempo de espera agotado
   Macro skipped while a job holds the printer: Macro omitido mientras un trabajo de impresión ocupa la impresora
   "Macro stopped: printer has no '{}' command": "Macro detenido: la impresora no tiene el comando '{}'"
+  Macro the Controls panel's Nozzle Offset button runs. The button stays hidden until one is set: Macro que ejecuta el botón Offset de boquilla del panel Control. El botón permanece oculto hasta que se elige una
   Macro to cancel an active print: Macro para cancelar una impresión activa
   Macro to clean/wipe the nozzle: Macro para limpiar la boquilla
   Macro to load filament into extruder: Macro para cargar filamento en el extrusor
@@ -3449,6 +3450,7 @@ translations:
   Nozzle Max: Boquilla máx.
   Nozzle Min: Boquilla mín.
   Nozzle Moves: Boquilla se mueve
+  Nozzle Offset: Offset de boquilla
   Nozzle Temp: Temp. Boquilla
   Nozzle Temperature: Temperatura de Boquilla
   Nozzle Temperatures: 'Temperaturas de boquilla'
@@ -3465,6 +3467,12 @@ translations:
   'Nozzle not changed: the printer did not confirm it': "Boquilla no cambiada: la impresora no lo confirmó"
   'Nozzle not changed: {}': "Boquilla no cambiada: {}"
   Nozzle not reported: 'Boquilla no informada'
+  Nozzle offset calibration: Calibración del offset de boquilla
+  Nozzle offset calibration complete: Calibración del offset de boquilla completada
+  'Nozzle offset calibration failed: {}': 'Error en la calibración del offset de boquilla: {}'
+  Nozzle offset calibration may still be running — response timed out: La calibración del offset de boquilla puede seguir en curso — tiempo de espera agotado
+  Nozzle offset calibration started...: Calibración del offset de boquilla iniciada...
+  Nozzle offset calibration timed out: 'Calibración del offset de boquilla: tiempo de espera agotado'
   Nozzle size: "Tamaño de boquilla"
   Nozzle size and flow type per head: "Tamaño y tipo de flujo de boquilla por cabezal"
   Nozzle target set to {}: Boquilla configurada a {}

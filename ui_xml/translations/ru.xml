@@ -2897,6 +2897,7 @@
   <translation tag="Macro may still be running — response timed out" ru="Макрос может ещё выполняться — время ожидания истекло"/>
   <translation tag="Macro skipped while a job holds the printer" ru="Макрос пропущен: задание печати занимает принтер"/>
   <translation tag="Macro stopped: printer has no &apos;{}&apos; command" ru="Макрос остановлен: у принтера нет команды «{}»"/>
+  <translation tag="Macro the Controls panel&apos;s Nozzle Offset button runs. The button stays hidden until one is set" ru="Макрос, который запускает кнопка «Смещение сопла» на панели управления. Кнопка скрыта, пока макрос не выбран"/>
   <translation tag="Macro to cancel an active print" ru="Макрос для отмены текущей печати"/>
   <translation tag="Macro to clean/wipe the nozzle" ru="Макрос для очистки/протирки сопла"/>
   <translation tag="Macro to load filament into extruder" ru="Макрос для загрузки филамента в экструдер"/>
@@ -3363,6 +3364,7 @@
   <translation tag="Nozzle Max" ru="Макс. сопло"/>
   <translation tag="Nozzle Min" ru="Мин. сопло"/>
   <translation tag="Nozzle Moves" ru="Сопло движется"/>
+  <translation tag="Nozzle Offset" ru="Смещение сопла"/>
   <translation tag="Nozzle Temp" ru="Темп. сопла"/>
   <translation tag="Nozzle Temperature" ru="Температура сопла"/>
   <translation tag="Nozzle Temperatures" ru="Температуры сопел"/>
@@ -3379,6 +3381,12 @@
   <translation tag="Nozzle not changed: the printer did not confirm it" ru="Сопло не изменено: принтер не подтвердил"/>
   <translation tag="Nozzle not changed: {}" ru="Сопло не изменено: {}"/>
   <translation tag="Nozzle not reported" ru="Сопло не сообщено"/>
+  <translation tag="Nozzle offset calibration" ru="Калибровка смещения сопла"/>
+  <translation tag="Nozzle offset calibration complete" ru="Калибровка смещения сопла завершена"/>
+  <translation tag="Nozzle offset calibration failed: {}" ru="Ошибка калибровки смещения сопла: {}"/>
+  <translation tag="Nozzle offset calibration may still be running — response timed out" ru="Калибровка смещения сопла, возможно, ещё выполняется — время ожидания ответа истекло"/>
+  <translation tag="Nozzle offset calibration started..." ru="Калибровка смещения сопла запущена..."/>
+  <translation tag="Nozzle offset calibration timed out" ru="Калибровка смещения сопла — время ожидания истекло"/>
   <translation tag="Nozzle size" ru="Размер сопла"/>
   <translation tag="Nozzle size and flow type per head" ru="Размер сопла и тип потока для каждой печатающей головки"/>
   <translation tag="Nozzle target set to {}" ru="Целевая температура сопла {}"/>
