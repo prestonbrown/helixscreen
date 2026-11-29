@@ -334,6 +334,10 @@ class WifiBackendNetd : public WifiBackend, private hv::EventLoopThread {
     bool was_connected_ = false;
     /// The last diff's snapshot was in a connected state. Loop thread only.
     bool last_connected_state_ = false;
+    /// The link the last diff saw, so a change no CONNECTED/DISCONNECTED edge
+    /// announces (DHCP running, an address arriving) still wakes the screens.
+    /// Loop thread only.
+    ConnectionStatus last_link_;
 
     // Timers and liveness bookkeeping. Loop thread only.
     static constexpr hv::TimerID kNoTimer{0};

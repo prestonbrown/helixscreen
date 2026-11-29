@@ -666,8 +666,16 @@ void WifiBackendNetd::handle_snapshot_diff(const helix::netd::NetdSnapshot& afte
         dispatch_event("DISCONNECTED", after.state);
         flush_deferred_scan();
         was_connected_ = false;
+    } else if (link.connected != last_link_.connected || link.ip_address != last_link_.ip_address) {
+        // No connection edge announces a join entering DHCP, a connected link
+        // renewing it or DHCP finishing, so a change in what get_status()
+        // reports is said here.
+        spdlog::debug("[WifiBackendNetd] Link changed (state={} progress={} ip={})", after.state,
+                      after.progress, link.ip_address.empty() ? "none" : "set");
+        dispatch_event("ADDRESS_CHANGED", after.state);
     }
     last_connected_state_ = now_connected;
+    last_link_ = link;
 }
 
 void WifiBackendNetd::finish_scan(helix::netd::Ack::Kind completing) {
