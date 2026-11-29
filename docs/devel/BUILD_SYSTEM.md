@@ -1132,8 +1132,8 @@ or at the gate and need no grant line; the last two warn through `qc_ratchet_ver
 (`scripts/qc/_lib.sh`, exit 3 = `ratchet.WARN_EXIT`).
 
 **Design:** namespace, layering, vendor branches, hand-rolled swatches, imperative UI,
-orphan subjects, overlay boilerplate, raw widget pointers, LVGL 9.6 names, work markers and
-comment SHAs. `qc_design_ratchets` runs `scripts/design_ratchets.py` at commit (the staged
+orphan subjects, overlay boilerplate, raw widget pointers, LVGL 9.6 names, work markers,
+comment SHAs and the AmsBackend virtual count. `qc_design_ratchets` runs `scripts/design_ratchets.py` at commit (the staged
 lines) and at every full sweep (the fork point onward). For each rule a change grows it
 prints a block naming the rule, why it exists, its doc and each new `file:line`, and the
 driver repeats the blocks beside the final verdict. A site counts only when it sits on a
