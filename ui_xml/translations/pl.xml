@@ -6337,6 +6337,7 @@
   <translation tag="target {}%" pl="cel {}%"/>
   <translation tag="target {}°" pl="cel {}°"/>
   <translation tag="the ACE can&apos;t store &apos;%&apos; in a material name" pl="ACE nie może zapisać znaku &apos;%&apos; w nazwie materiału"/>
+  <translation tag="the ACE can&apos;t store an apostrophe in a material name" pl="ACE nie może zapisać apostrofu w nazwie materiału"/>
   <translation tag="the ACE can&apos;t store control characters in a material name" pl="ACE nie może zapisać znaków sterujących w nazwie materiału"/>
   <translation tag="the ACE needs a material and its nozzle temperature" pl="ACE wymaga materiału i temperatury dyszy"/>
   <translation tag="the CFS can&apos;t change a slot while a print is running" pl="CFS nie może zmienić slotu podczas druku"/>

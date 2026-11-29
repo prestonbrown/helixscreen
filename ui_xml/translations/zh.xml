@@ -6268,6 +6268,7 @@
   <translation tag="target {}%" zh="目标 {}%"/>
   <translation tag="target {}°" zh="目标 {}°"/>
   <translation tag="the ACE can&apos;t store &apos;%&apos; in a material name" zh="ACE 无法在材料名称中保存“%”"/>
+  <translation tag="the ACE can&apos;t store an apostrophe in a material name" zh="ACE 无法在材料名称中保存 &apos; 字符"/>
   <translation tag="the ACE can&apos;t store control characters in a material name" zh="ACE 无法在材料名称中保存控制字符"/>
   <translation tag="the ACE needs a material and its nozzle temperature" zh="ACE 需要材料及其喷嘴温度"/>
   <translation tag="the CFS can&apos;t change a slot while a print is running" zh="打印期间 CFS 无法更改槽位"/>

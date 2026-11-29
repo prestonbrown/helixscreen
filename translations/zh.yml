@@ -6498,6 +6498,7 @@ translations:
   target {}%: '目标 {}%'
   target {}°: '目标 {}°'
   the ACE can't store '%' in a material name: "ACE 无法在材料名称中保存“%”"
+  the ACE can't store an apostrophe in a material name: "ACE 无法在材料名称中保存 ' 字符"
   the ACE can't store control characters in a material name: "ACE 无法在材料名称中保存控制字符"
   the ACE needs a material and its nozzle temperature: "ACE 需要材料及其喷嘴温度"
   "the CFS can't change a slot while a print is running": "打印期间 CFS 无法更改槽位"
