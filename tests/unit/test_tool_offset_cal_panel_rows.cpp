@@ -10,14 +10,19 @@
  * alone.
  */
 
+#include "ui_modal.h"
 #include "ui_panel_calibration_tool_offset.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../toolchanger_panel_fixture.h"
+#include "ams_state.h"
 #include "core/update_queue.h"
+#include "test_helpers/registered_backend.h"
 #include "test_helpers/tool_topologies.h"
+#include "test_helpers/toolchanger_test_helper.h"
 #include "tool_state.h"
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -40,7 +45,92 @@ struct ToolCalRowsFixture : helix::test::ToolchangerPanelFixture<LVGLUITestFixtu
     }
 };
 
+/// A Creator 5 on Z-Mod (zmod_color with the carriage's dock and grab
+/// buttons) with its CALIBRATE_EXTRUDERS prompt macro, or OpenCreator's
+/// C5_CALIBRATE_OFFSETS wizard on an AFC toolchanger in its place.
+helix::PrinterDiscovery creator5(bool opencreator) {
+    nlohmann::json objects = nlohmann::json::array(
+        {"gcode_move", "toolhead", "extruder", "extruder1", "extruder2", "extruder3"});
+    for (int i = 1; i <= 4; ++i) {
+        objects.push_back("gcode_button extruder_pos" + std::to_string(i));
+        objects.push_back("gcode_button extruder_grab" + std::to_string(i));
+    }
+    if (opencreator) {
+        for (const char* o : {"creator5_toolchanger", "AFC", "AFC_Toolchanger Tools",
+                              "gcode_macro C5_CALIBRATE_OFFSETS"}) {
+            objects.push_back(o);
+        }
+    } else {
+        for (const char* o : {"zmod", "zmod_color", "gcode_macro CALIBRATE_EXTRUDERS"}) {
+            objects.push_back(o);
+        }
+    }
+    helix::PrinterDiscovery hw;
+    hw.parse_objects(objects);
+    return hw;
+}
+
+bool sent(const std::vector<std::string>& history, const std::string& gcode) {
+    return std::find(history.begin(), history.end(), gcode) != history.end();
+}
+
+void click(lv_obj_t* dialog, const char* name) {
+    lv_obj_t* obj = lv_obj_find_by_name(dialog, name);
+    REQUIRE(obj != nullptr);
+    lv_obj_send_event(obj, LV_EVENT_CLICKED, nullptr);
+}
+
 } // namespace
+
+TEST_CASE_METHOD(ToolCalRowsFixture,
+                 "tool offset entry: Z-Mod asks which heads, then sends only those",
+                 "[ui_integration][toolchanger][tool_offset_cal]") {
+    helix::AmsState::instance().init_subjects(true);
+    helix::test::RegisteredBackend<helix::test::ToolChangerHelper> tc(4);
+    get_printer_state().set_hardware(creator5(/*opencreator=*/false));
+    helix::ui::UpdateQueue::instance().drain();
+    client->clear_gcode_script_history();
+
+    helix::ui::open_tool_offset_cal_panel(lv_screen_active());
+    lv_obj_t* dialog = Modal::get_top();
+    REQUIRE(dialog != nullptr);
+    // Nothing is sent until the user confirms the heads.
+    CHECK(client->gcode_script_history().empty());
+    for (int head = 0; head < 4; ++head) {
+        CAPTURE(head);
+        lv_obj_t* row = lv_obj_find_by_name(dialog, ("item_" + std::to_string(head)).c_str());
+        REQUIRE(row != nullptr);
+        lv_obj_t* check = lv_obj_find_by_name(row, "check");
+        REQUIRE(check != nullptr);
+        CHECK(lv_obj_has_state(check, LV_STATE_CHECKED));
+    }
+    CHECK(lv_obj_find_by_name(dialog, "item_all") != nullptr);
+
+    click(dialog, "item_1");
+    click(dialog, "item_3");
+    click(dialog, "btn_primary");
+    process_lvgl(200);
+    helix::ui::UpdateQueue::instance().drain();
+
+    CHECK(sent(client->gcode_script_history(), "CALIBRATE_EXTRUDERS T0=1 T1=0 T2=1 T3=0"));
+}
+
+TEST_CASE_METHOD(ToolCalRowsFixture,
+                 "tool offset entry: OpenCreator's wizard is sent at once, with no head picker",
+                 "[ui_integration][toolchanger][tool_offset_cal]") {
+    helix::AmsState::instance().init_subjects(true);
+    helix::test::RegisteredBackend<helix::test::ToolChangerHelper> tc(4);
+    get_printer_state().set_hardware(creator5(/*opencreator=*/true));
+    helix::ui::UpdateQueue::instance().drain();
+    client->clear_gcode_script_history();
+
+    helix::ui::open_tool_offset_cal_panel(lv_screen_active());
+    process_lvgl(50);
+    helix::ui::UpdateQueue::instance().drain();
+
+    CHECK(Modal::get_top() == nullptr);
+    CHECK(sent(client->gcode_script_history(), "C5_CALIBRATE_OFFSETS"));
+}
 
 TEST_CASE_METHOD(ToolCalRowsFixture, "tool offset panel: the repeat builds one row per tool",
                  "[ui_integration][toolchanger][tool_offset_cal]") {

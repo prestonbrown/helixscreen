@@ -754,6 +754,7 @@
   <translation tag="Calibrate part fan" es="Calibrar ventilador de pieza"/>
   <translation tag="Calibrate this printer, step by step" es="Calibra esta impresora paso a paso"/>
   <translation tag="Calibrate tool offsets?" es="¿Calibrar los offsets de herramienta?"/>
+  <translation tag="Calibrate which tools?" es="¿Qué herramientas calibrar?"/>
   <translation tag="Calibrate with this tool?" es="¿Calibrar con esta herramienta?"/>
   <translation tag="Calibrate your printer" es="Calibra tu impresora"/>
   <translation tag="Calibrate your touchscreen for accurate input" es="Calibrar la pantalla táctil para una entrada precisa"/>

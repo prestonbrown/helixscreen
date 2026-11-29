@@ -796,6 +796,7 @@
   <translation tag="Calibrate part fan" ru="Калибровать обдув модели"/>
   <translation tag="Calibrate this printer, step by step" ru="Пошаговая калибровка принтера"/>
   <translation tag="Calibrate tool offsets?" ru="Калибровать смещения инструментов?"/>
+  <translation tag="Calibrate which tools?" ru="Какие инструменты калибровать?"/>
   <translation tag="Calibrate with this tool?" ru="Калибровать с этим инструментом?"/>
   <translation tag="Calibrate your printer" ru="Откалибруйте принтер"/>
   <translation tag="Calibrate your touchscreen for accurate input" ru="Калибровка сенсорного экрана для точного ввода"/>

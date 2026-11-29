@@ -754,6 +754,7 @@
   <translation tag="Calibrate part fan" zh="校准模型风扇"/>
   <translation tag="Calibrate this printer, step by step" zh="分步校准此打印机"/>
   <translation tag="Calibrate tool offsets?" zh="校准工具偏移？"/>
+  <translation tag="Calibrate which tools?" zh="校准哪些工具？"/>
   <translation tag="Calibrate with this tool?" zh="用这个工具校准？"/>
   <translation tag="Calibrate your printer" zh="校准您的打印机"/>
   <translation tag="Calibrate your touchscreen for accurate input" zh="校准触摸屏以确保输入准确"/>

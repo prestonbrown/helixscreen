@@ -754,6 +754,7 @@
   <translation tag="Calibrate part fan" ja="パーツファンを校正"/>
   <translation tag="Calibrate this printer, step by step" ja="このプリンターを順番にキャリブレーション"/>
   <translation tag="Calibrate tool offsets?" ja="ツールオフセットをキャリブレートしますか？"/>
+  <translation tag="Calibrate which tools?" ja="どのツールをキャリブレートしますか？"/>
   <translation tag="Calibrate with this tool?" ja="このツールで校正しますか？"/>
   <translation tag="Calibrate your printer" ja="プリンターをキャリブレーション"/>
   <translation tag="Calibrate your touchscreen for accurate input" ja="タッチスクリーンの入力精度をキャリブレートします"/>
