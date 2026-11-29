@@ -24,13 +24,13 @@ namespace helix {
 using ams_state_detail::assert_main_thread;
 
 // Declared in ams_tool_topology.h; see there for what nullopt means to callers.
-std::optional<helix::ToolTopology> build_ams_topology(AmsBackend* backend, int backend_index) {
+std::optional<helix::ToolTopology> build_ams_topology(AmsBackend* backend) {
     if (!backend || !backend->owns_tool_mapping_table())
         return std::nullopt;
-    return build_ams_topology(backend, backend_index, backend->get_system_info());
+    return build_ams_topology(backend, backend->get_system_info());
 }
 
-std::optional<helix::ToolTopology> build_ams_topology(AmsBackend* backend, int backend_index,
+std::optional<helix::ToolTopology> build_ams_topology(AmsBackend* backend,
                                                       const AmsSystemInfo& info) {
     if (!backend)
         return std::nullopt;
@@ -63,7 +63,6 @@ std::optional<helix::ToolTopology> build_ams_topology(AmsBackend* backend, int b
     topo.tool_to_slot = std::move(mapping);
     topo.active_tool = backend->get_current_tool();
     topo.allows_empty_carriage = backend->carriage_can_be_empty();
-    topo.backend_index = backend_index;
     topo.heads_share_heater = backend->heads_share_heater();
     topo.tools_are_lanes = backend->tool_numbers_name_lanes();
     return topo;

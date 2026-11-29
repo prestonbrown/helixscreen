@@ -1255,7 +1255,7 @@ TEST_CASE("AFC toolchanger with every head parked mounts no tool",
     REQUIRE(helper.get_system_info().current_tool == 1);
     CHECK(helper.carriage_can_be_empty());
     {
-        auto topo = helix::build_ams_topology(&helper, 0);
+        auto topo = helix::build_ams_topology(&helper);
         REQUIRE(topo.has_value());
         CHECK(topo->active_tool == 1);
     }
@@ -1270,7 +1270,7 @@ TEST_CASE("AFC toolchanger with every head parked mounts no tool",
     CHECK(helper.get_system_info().current_tool == -1);
     CHECK(helper.get_system_info().current_slot == -1);
 
-    auto topo = helix::build_ams_topology(&helper, 0);
+    auto topo = helix::build_ams_topology(&helper);
     REQUIRE(topo.has_value());
     CHECK(topo->allows_empty_carriage);
     CHECK(topo->active_tool == -1);
@@ -1303,7 +1303,7 @@ TEST_CASE("Single-toolhead AFC keeps a carriage that cannot be empty",
 
     helper.feed_afc_state({{"current_load", nullptr}});
     CHECK_FALSE(helper.carriage_can_be_empty());
-    auto topo = helix::build_ams_topology(&helper, 0);
+    auto topo = helix::build_ams_topology(&helper);
     REQUIRE(topo.has_value());
     CHECK_FALSE(topo->allows_empty_carriage);
 }

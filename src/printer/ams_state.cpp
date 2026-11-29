@@ -844,7 +844,7 @@ void AmsState::sync_tool_topology(AmsBackend* backend, const AmsSystemInfo& info
     // Push tool topology to ToolState when the active backend multiplexes tools.
     // Otherwise leave ToolState in its extruder-enumerated state.
     auto& tool_state = helix::ToolState::instance();
-    if (auto topo = helix::build_ams_topology(backend, 0, info)) {
+    if (auto topo = helix::build_ams_topology(backend, info)) {
         tool_state.clear_backend_active_tool();
         tool_state.set_ams_topology(*topo);
         return;

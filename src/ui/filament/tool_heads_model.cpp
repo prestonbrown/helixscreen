@@ -103,9 +103,9 @@ int resolve_px_token(const char* name, int fallback) {
 /// neither counts as known: the band is omitted rather than drawn gray.
 HeadFilament read_filament(const ToolInfo& tool) {
     HeadFilament out;
-    if (tool.backend_index < 0 || tool.backend_slot < 0)
+    if (tool.backend_index != 0 || tool.backend_slot < 0)
         return out;
-    const AmsBackend* backend = AmsState::instance().get_backend(tool.backend_index);
+    const AmsBackend* backend = AmsState::instance().get_backend();
     if (!backend)
         return out;
     const SlotInfo slot = backend->get_slot_info(tool.backend_slot);
