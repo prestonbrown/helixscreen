@@ -1543,9 +1543,8 @@ static void migrate_v34_to_v35(json& config, const std::string& /*config_path*/)
 /// hardware/inventory map (#2184). Optional names read ignored. An expected filament
 /// system reads acknowledged, since it always warned when absent; any other expected
 /// name reads seen, which warns only while a role still names it. Names only the
-/// snapshot or the seen lists held read new: listed in Hardware Health as unanswered,
-/// never announced, since the user has seen them before. An entry the map already
-/// holds is kept.
+/// snapshot or the seen lists held read acknowledged: the user has lived with them,
+/// so none is new. An entry the map already holds is kept.
 static void migrate_v35_to_v36(json& config, const std::string& /*config_path*/) {
     // The filament systems' entry names as they stood at this step.
     static constexpr const char* kSystemNames[] = {"mmu",     "AFC",  "ace",        "toolchanger",
@@ -1594,11 +1593,11 @@ static void migrate_v35_to_v36(json& config, const std::string& /*config_path*/)
         }
         if (const json* snapshot = helix::json_util::find_object(*hardware, "last_snapshot")) {
             for (const char* list : {"heaters", "sensors", "fans", "leds", "filament_sensors"}) {
-                put_all(helix::json_util::find_array(*snapshot, list), "new");
+                put_all(helix::json_util::find_array(*snapshot, list), "acknowledged");
             }
         }
-        put_all(helix::json_util::find_array(*hardware, "seen_fans"), "new");
-        put_all(helix::json_util::find_array(*hardware, "seen_heaters"), "new");
+        put_all(helix::json_util::find_array(*hardware, "seen_fans"), "acknowledged");
+        put_all(helix::json_util::find_array(*hardware, "seen_heaters"), "acknowledged");
         for (const char* key :
              {"optional", "expected", "last_snapshot", "seen_fans", "seen_heaters"}) {
             hardware->erase(key);

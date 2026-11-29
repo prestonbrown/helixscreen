@@ -40,11 +40,11 @@ TEST_CASE("v36 folds the hardware lists into one inventory", "[config][migration
     // while a role names it.
     CHECK(inv["AFC"] == "acknowledged");
     CHECK(inv["heater_fan hotend_fan"] == "seen");
-    // Seen before, never answered.
-    CHECK(inv["fan_generic bed_fans"] == "new");
-    CHECK(inv["temperature_sensor chamber"] == "new");
-    CHECK(inv["controller_fan board"] == "new");
-    CHECK(inv["extruder1"] == "new");
+    // Hardware the user has lived with is never new after the upgrade.
+    CHECK(inv["fan_generic bed_fans"] == "acknowledged");
+    CHECK(inv["temperature_sensor chamber"] == "acknowledged");
+    CHECK(inv["controller_fan board"] == "acknowledged");
+    CHECK(inv["extruder1"] == "acknowledged");
 
     for (const char* key : {"optional", "expected", "last_snapshot", "seen_fans", "seen_heaters"}) {
         CAPTURE(key);
