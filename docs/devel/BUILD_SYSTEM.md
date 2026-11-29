@@ -1522,6 +1522,10 @@ Two kinds of remote machine help here, and both are optional:
   image matches CI's. `test-host-run.sh test` with no arguments runs the
   suite in one process, where cross-test contamination fails cases no branch
   touched, so it is not a gate.
+  An `asan` or `tsan` run writes its report to a file named for its job
+  (`/tmp/tsan_output-<job tag>.txt` in the container) and brings it back beside
+  the run's log as `<log>.reports.txt`. One file per job is what lets two
+  sanitizer runs at once, one per tree, read their own verdict.
 - a **remote build host** builds natively or for the cross targets:
   `make remote-native`, `make remote-test`, `make remote-pi` and siblings
   (`mk/remote.mk`, `scripts/remote-build.sh`).

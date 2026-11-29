@@ -1222,6 +1222,12 @@ refuse_file_tag() {
 # $HELIX_J is resolved on the test host from the memory that is free when the job starts.
 # $HELIX_JFLAG is -j$HELIX_J, or empty when the container joins the host's jobpool:
 # make leaves an inherited jobserver when its command line has any -j.
+# The job's name on the test host: the directory holding its script, log and
+# status, and the HELIX_TEST_JOB every process of the job carries. It is known
+# before the command is built, because a sanitizer job's report file is named
+# after it.
+JOB_TAG="$LOCK_PREFIX.job-$LABEL.$$"
+
 # shellcheck disable=SC2016  # $HELIX_J must reach the host unexpanded
 case "$WHAT" in
     # The mutate checkout is a standalone clone on a reflink filesystem, which
@@ -1239,20 +1245,25 @@ case "$WHAT" in
             # tuned per run (quarantine_size_mb keeps freed blocks poisoned, which
             # turns a recycled-memory SEGV into a heap-use-after-free report).
             # No tag is the nightly's own sharded run, leak ratchet included.
+            # The job writes its report to a file of its own: two sanitizer jobs
+            # at once in the container, one per tree, would read each other's
+            # verdict from one shared file.
+            SANITIZER_REPORT_FILE="/tmp/asan_output-$JOB_TAG.txt"
             if [ -z "$_tag" ]; then
-                CMD='make test-asan $HELIX_JFLAG '"$*"
+                CMD='make test-asan $HELIX_JFLAG ASAN_REPORT_FILE='"$SANITIZER_REPORT_FILE"' '"$*"
             else
-                CMD='make test-asan-one TEST="'"$_tag"'" $HELIX_JFLAG '"$*"
+                CMD='make test-asan-one TEST="'"$_tag"'" $HELIX_JFLAG ASAN_REPORT_FILE='"$SANITIZER_REPORT_FILE"' '"$*"
             fi
             GB_PER_JOB=1.5 ;;
     tsan)   _tag="${1:-}"; [ $# -gt 0 ] && shift
             refuse_file_tag tsan "$_tag"
-            # Same shape as asan: trailing args become make overrides, and no
-            # tag is the sharded full-suite run.
+            # Same shape as asan: trailing args become make overrides, no tag is
+            # the sharded full-suite run, and the report file is the job's own.
+            SANITIZER_REPORT_FILE="/tmp/tsan_output-$JOB_TAG.txt"
             if [ -z "$_tag" ]; then
-                CMD='make test-tsan $HELIX_JFLAG '"$*"
+                CMD='make test-tsan $HELIX_JFLAG TSAN_REPORT_FILE='"$SANITIZER_REPORT_FILE"' '"$*"
             else
-                CMD='make test-tsan-one TEST="'"$_tag"'" $HELIX_JFLAG '"$*"
+                CMD='make test-tsan-one TEST="'"$_tag"'" $HELIX_JFLAG TSAN_REPORT_FILE='"$SANITIZER_REPORT_FILE"' '"$*"
             fi
             TSAN_TAG="$_tag"
             GB_PER_JOB=1.5 ;;
@@ -1309,8 +1320,7 @@ case "$WHAT" in
 esac
 
 LOG="${TMPDIR:-/tmp}/test-host-$WHAT-$LABEL.log"
-JOB_DIR="$LOCK_DIR/$LOCK_PREFIX.job-$LABEL.$$"           # on the test host: the detached job's script, log and status
-JOB_TAG=${JOB_DIR##*/}                                   # HELIX_TEST_JOB in every process of the job
+JOB_DIR="$LOCK_DIR/$JOB_TAG"                             # on the test host: the detached job's script, log and status
 
 # The remote shell reads CMD inside single quotes; each ' in it (from a %q-quoted
 # argument) closes and reopens them around an escaped quote.
@@ -1533,6 +1543,25 @@ else
     D '$CMD_SQ 2>&1'
 fi
 REMOTE
+
+# A sanitizer job writes its report to a file of its own in the container, the
+# one its make command names: with one file for every job, two jobs at once
+# there read each other's verdict. Bring the report beside the job's log, and
+# drop the container's copy so reports do not pile up in its /tmp. A job that
+# never reached its run leaves none, and that is left to the checks below.
+if [ -n "${SANITIZER_REPORT_FILE:-}" ]; then
+    REPORT_LOCAL="${LOG%.log}.reports.txt"
+    # shellcheck disable=SC2087  # the container and the report path resolve here
+    ssh "${SSH_OPTS[@]}" "$HOST" bash -s > "$REPORT_LOCAL" 2>/dev/null <<REMOTE || true
+sudo -n docker exec $CONTAINER cat $SANITIZER_REPORT_FILE 2>/dev/null
+sudo -n docker exec $CONTAINER rm -f $SANITIZER_REPORT_FILE
+REMOTE
+    if [ -s "$REPORT_LOCAL" ]; then
+        echo "→ sanitizer report: $REPORT_LOCAL"
+    else
+        rm -f "$REPORT_LOCAL"
+    fi
+fi
 
 # A sanitizer run that produced no Catch2 summary ran nothing, whatever its exit
 # code said. Refusing to call that a pass is the whole point of checking.

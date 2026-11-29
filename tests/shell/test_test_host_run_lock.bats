@@ -554,6 +554,89 @@ exit 0'
     contains "not a clean TSAN result" "$output"
 }
 
+# A docker stub for the sanitizer cases: the job's make prints a Catch2 summary,
+# and reading the job's report back (cat) answers with the report's own text.
+fake_sanitizer_host() {
+    mock_command_script docker '
+case "$1" in
+    ps) echo helix-test ;;
+    exec)
+        case "$*" in
+            *pgrep*) exit 1 ;;
+            *" cat /tmp/"*) echo "WARNING: ThreadSanitizer: data race (pid=1)" ;;
+            *test-tsan-one*) echo "[docker-exec] $*" >> "$MOCK_DOCKER_LOG"; echo "All tests passed (1 assertion in 1 test case)" ;;
+            *) echo "[docker-exec] $*" >> "$MOCK_DOCKER_LOG" ;;
+        esac ;;
+esac
+exit 0'
+}
+
+@test "a sanitizer job writes its report to a file named for the job, and the run brings it home" {
+    fake_sanitizer_host
+    run "$SCRIPT" --commit tsan '[ams]'
+    [ "$status" -eq 0 ]
+    # make is told where to write: a file carrying this job's tag, never the
+    # one file every job used to share.
+    grep -qE 'TSAN_REPORT_FILE=/tmp/tsan_output-helix-test-host-run\.job-[0-9A-Za-z.-]+\.[0-9]+\.txt' "$MOCK_DOCKER_LOG"
+    refute_grep 'TSAN_REPORT_FILE=/tmp/tsan_output\.txt' "$MOCK_DOCKER_LOG"
+    # The report sits beside the job's log and the run names it ...
+    report=$(ls "$TMPDIR"/test-host-tsan-*.reports.txt)
+    [ "$(cat "$report")" = "WARNING: ThreadSanitizer: data race (pid=1)" ]
+    contains "→ sanitizer report: $report" "$output"
+    # ... and the container's copy is dropped once it is read.
+    grep -qE 'rm -f /tmp/tsan_output-helix-test-host-run\.job-[0-9A-Za-z.-]+\.[0-9]+\.txt' "$MOCK_DOCKER_LOG"
+}
+
+@test "two sanitizer runs name two report files, so neither reads the other's verdict" {
+    run "$SCRIPT" --commit tsan '[ams]'
+    first=$(grep -oE 'TSAN_REPORT_FILE=[^ ]+' "$MOCK_DOCKER_LOG" | head -1)
+    : > "$MOCK_DOCKER_LOG"
+    run "$SCRIPT" --commit tsan '[ams]'
+    second=$(grep -oE 'TSAN_REPORT_FILE=[^ ]+' "$MOCK_DOCKER_LOG" | head -1)
+    [ -n "$first" ]
+    [ -n "$second" ]
+    [ "$first" != "$second" ]
+}
+
+@test "an asan job names its report file for the job as the tsan job does" {
+    run "$SCRIPT" --commit asan '[ams]'
+    grep -qE 'ASAN_REPORT_FILE=/tmp/asan_output-helix-test-host-run\.job-[0-9A-Za-z.-]+\.[0-9]+\.txt' "$MOCK_DOCKER_LOG"
+    refute_grep 'ASAN_REPORT_FILE=/tmp/asan_output\.txt' "$MOCK_DOCKER_LOG"
+}
+
+@test "test-tsan-one writes the report file it is given and reads its verdict from it" {
+    # The real recipe and the real verdict macro, run on a stand-in binary.
+    local mk="$WORKTREE_ROOT/mk/tests.mk" dir="$BATS_TEST_TMPDIR/recipe"
+    local fake="$BATS_TEST_TMPDIR/fake-tsan" report="$BATS_TEST_TMPDIR/report.txt"
+    mkdir -p "$dir"
+    { printf 'SHELL := /bin/bash\nECHO := @echo\nQ := @\ntest-tsan-build: ;\n'
+      sed -n '/^define report_sanitizer_result/,/^endef/p' "$mk"
+      mk_fragment "$mk" '^# Run specific test with TSAN' test-tsan-one; } > "$dir/Makefile"
+    grep -q '^test-tsan-one:' "$dir/Makefile" || fail "no test-tsan-one recipe in the fragment"
+    cat > "$fake" <<'FAKE'
+#!/bin/sh
+echo "All tests passed (1 assertion in 1 test case)"
+printf '%s\n' "$FAKE_REPORT_LINE"
+FAKE
+    chmod +x "$fake"
+
+    # A clean binary: the run is its output in the file it was given.
+    run make -C "$dir" --no-print-directory test-tsan-one TEST=x \
+        TSAN_REPORT_FILE="$report" TEST_TSAN_BIN="$fake" TSAN_RUN_OPTIONS= SEED= \
+        TSAN_REPORT_RE='WARNING: ThreadSanitizer' RED= BOLD= GREEN= RESET=
+    [ "$status" -eq 0 ]
+    contains "✓ TSAN clean — no sanitizer reports" "$output"
+    [ "$(cat "$report")" = "All tests passed (1 assertion in 1 test case)" ]
+
+    # A reporting binary: the verdict comes from that file.
+    FAKE_REPORT_LINE="WARNING: ThreadSanitizer: data race" \
+    run make -C "$dir" --no-print-directory test-tsan-one TEST=x \
+        TSAN_REPORT_FILE="$report" TEST_TSAN_BIN="$fake" TSAN_RUN_OPTIONS= SEED= \
+        TSAN_REPORT_RE='WARNING: ThreadSanitizer' RED= BOLD= GREEN= RESET=
+    [ "$status" -ne 0 ]
+    contains "✗ TSAN FAILED — 1 sanitizer report(s) in $report" "$output"
+}
+
 # The jobpool execs the job made, without the watchdog's consumer (sh).
 job_pool_execs() {
     grep -vx "jobpool exec sh" "$MOCK_JOBPOOL_LOG"
