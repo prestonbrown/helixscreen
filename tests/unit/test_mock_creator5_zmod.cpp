@@ -208,17 +208,10 @@ TEST_CASE("The mock persona and HELIX_MOCK_AMS pick the mock AMS's type",
     config->use_real_ams = false;
     REQUIRE(config->should_mock_ams());
 
-    // The ACE identity is still simulated by the mock backend.
-    {
-        helix::ScopedEnv env{"HELIX_MOCK_AMS", "ace"};
-        auto backend = helix::AmsBackend::create(helix::AmsType::NONE, nullptr, nullptr);
-        REQUIRE(backend != nullptr);
-        CHECK(backend->get_system_info().type == helix::AmsType::ACE);
-    }
-    // Every AFC unit is mock hardware: the mock backend declines it.
-    const char* afc_mode = GENERATE("afc", "quattro_box", "quattrobox", "afc_bmcu");
-    CAPTURE(afc_mode);
-    helix::ScopedEnv env{"HELIX_MOCK_AMS", afc_mode};
+    // Every AFC unit and the ACE Pro are mock hardware: the mock backend declines them.
+    const char* mode = GENERATE("afc", "quattro_box", "quattrobox", "afc_bmcu", "ace");
+    CAPTURE(mode);
+    helix::ScopedEnv env{"HELIX_MOCK_AMS", mode};
     CHECK(helix::AmsBackend::create(helix::AmsType::NONE, nullptr, nullptr) == nullptr);
 }
 

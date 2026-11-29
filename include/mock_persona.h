@@ -551,6 +551,7 @@ inline constexpr std::array<const char*, 11> kMockBackendKnobs = {
         {"cfs", "CFS"},
         {"cfs-k1", "CFS"},
         {"openams", "OpenAMS"},
+        {"ace", "ACE"},
         {"multiace", "multiACE-on-U1"},
         {"indx", "INDX"},
         {"lane_status", "lane_status"},

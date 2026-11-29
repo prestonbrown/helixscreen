@@ -291,6 +291,9 @@ MoonrakerClientMock::MoonrakerClientMock(PrinterType type, double speedup_factor
     }
 
     init_ifs_jacker_from_env();
+    if (is_mock_ace()) {
+        init_ace();
+    }
 
     // OpenAMS reads no identity off its spools: color and material come from the
     // override store, which reads the shared lane_data namespace (laneN keys,
