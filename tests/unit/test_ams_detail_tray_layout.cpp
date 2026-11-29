@@ -21,6 +21,7 @@
 #include "../test_helpers/ams_panel_test_access.h"
 #include "../test_helpers/backend_user_edit.h"
 #include "../test_helpers/scoped_geometry.h"
+#include "../test_helpers/toolchanger_test_helper.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "ams_tray_projection.h"
@@ -86,11 +87,24 @@ class AmsTrayPanelFixture : public XMLTestFixture {
     void build(const char* env_mode, int gates = 4, bool tool_changer = false, bool ace = false,
                bool openams = false, bool buffer = false, int empty_lane = -1) {
         helix::Config::get_instance()->set<std::string>("/ams/spool_style", flat_ ? "flat" : "3d");
+        if (tool_changer) {
+            auto tc = std::make_unique<helix::test::ToolChangerHelper>(gates);
+            tc->feed_status("ready", 0);
+            AmsState::instance().set_backend(std::move(tc));
+        } else {
+            build_mock(env_mode, gates, ace, openams, buffer, empty_lane);
+        }
+        AmsState::instance().init_subjects(true);
+        AmsState::instance().sync_from_backend();
+        register_ams_xml_once();
+        build_panel(tool_changer);
+    }
+
+    /// An AFC-shaped mock with @p gates lanes, installed on AmsState.
+    void build_mock(const char* env_mode, int gates, bool ace, bool openams, bool buffer,
+                    int empty_lane) {
         auto mock = std::make_unique<AmsBackendMock>(gates);
-        if (tool_changer)
-            mock->set_tool_changer_mode(true);
-        else
-            mock->set_afc_mode(true);
+        mock->set_afc_mode(true);
         mock->set_environment_mode(env_mode);
         // These cases cover the generic box, which a unit with its own drawing does not use.
         mock->rename_unit(0, unit_name_);
@@ -107,10 +121,9 @@ class AmsTrayPanelFixture : public XMLTestFixture {
                 mock->force_slot_cleared(i);
         }
         AmsState::instance().set_backend(std::move(mock));
-        AmsState::instance().init_subjects(true);
-        AmsState::instance().sync_from_backend();
-        register_ams_xml_once();
+    }
 
+    void build_panel(bool tool_changer) {
         panel_ = std::make_unique<AmsPanel>(state(), &api());
         panel_->init_subjects();
         lv_obj_t* parent = host_ ? host_ : test_screen();

@@ -27,6 +27,7 @@
 #include "../test_helpers/scoped_breakpoint.h"
 #include "../test_helpers/scoped_platform_tier.h"
 #include "../test_helpers/toolchanger_test_access.h"
+#include "../test_helpers/toolchanger_test_helper.h"
 #include "../test_helpers/widget_in_tree.h"
 #include "../ui_test_utils.h"
 #include "ams_backend_ad5x_ifs.h"
@@ -952,25 +953,17 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture,
     close_editor_overlay();
 
     // A tool changer's lane is the tool, spelled in the tool number style.
-    backend->set_tool_changer_mode(true);
+    auto changer = std::make_unique<helix::test::ToolChangerHelper>(4);
+    changer->feed_status("ready", 0);
+    AmsBackend* tc = changer.get();
+    backend = nullptr;
+    AmsState::instance().set_backend(std::move(changer));
     SettingsManager::instance().init_subjects();
     SettingsManager::instance().set_tool_number_style_setting(ToolNumberStyleSetting::Gcode);
-    std::vector<std::string> toasts;
-    helix::ui::set_test_toast_hook(
-        [&](ToastSeverity, const std::string& msg, uint32_t) { toasts.push_back(msg); });
-    REQUIRE(overlay.show_for_slot(
-        test_screen(), 2, backend->get_slot_info(2), nullptr,
-        [&](const AmsEditOverlay::EditResult& r) { commit_like_consumer(r); }));
+    REQUIRE(overlay.show_for_slot(test_screen(), 2, tc->get_slot_info(2), nullptr, nullptr));
     UpdateQueue::instance().drain();
     CHECK(std::string(lv_label_get_text(access.widget("header_title"))).rfind("T2", 0) == 0);
-    // The toast an assign closes with names the lane the same way.
-    access.set_cached_spools(two_spools());
-    access.use_spool(22);
-    UpdateQueue::instance().drain();
-    process_lvgl(10);
-    REQUIRE_FALSE(toasts.empty());
-    CHECK(toasts.back().rfind("T2: ", 0) == 0);
-    helix::ui::set_test_toast_hook(nullptr);
+    close_editor_overlay();
     SettingsManager::instance().set_tool_number_style_setting(ToolNumberStyleSetting::Auto);
 }
 

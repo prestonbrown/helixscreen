@@ -28,6 +28,7 @@
 #include "../test_helpers/tool_switcher_rig.h"
 #include "../test_helpers/tool_topologies.h"
 #include "../test_helpers/u1_wire.h"
+#include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "app_globals.h"
 #include "bed_occupancy_state.h"
@@ -1274,13 +1275,9 @@ TEST_CASE_METHOD(PresetFixture, "toolhead plate: the Move-here chip fits the pla
 
 namespace {
 
-/// A toolchanger persona backend, started and instant.
+/// A tool changer with head 0 mounted.
 std::unique_ptr<GateBackend> make_dock_backend() {
-    auto owned = std::make_unique<GateBackend>(3);
-    owned->set_tool_changer_mode(true);
-    owned->set_operation_delay(0);
-    REQUIRE(owned->start());
-    return owned;
+    return std::make_unique<GateBackend>(3);
 }
 
 } // namespace
@@ -1401,31 +1398,24 @@ TEST_CASE_METHOD(PresetFixture,
     CHECK(all_scripts().empty());
 }
 
-TEST_CASE_METHOD(PresetFixture, "toolhead presets: Dock tool reaches the mock toolchanger",
+TEST_CASE_METHOD(PresetFixture, "toolhead presets: Dock tool unmounts a tool changer's tool",
                  "[widget_size][toolhead][presets][dock]") {
     ToolChangerRig rig(4);
     rig.backend = nullptr;
-    AmsState::instance().clear_backends();
-    auto persona = std::make_unique<AmsBackendMock>(4);
-    persona->set_tool_changer_mode(true);
-    persona->set_operation_delay(0);
-    REQUIRE(persona->start());
-    AmsBackendMock* mock_backend = persona.get();
-    AmsState::instance().set_backend(std::move(persona));
+    helix::test::RegisteredBackend<helix::test::ToolChangerHelper> tc(4);
+    (*tc).feed_status("ready", 0);
     ToolState::instance().update_from_status({{"toolchanger", {{"tool_number", 0}}}});
     drain();
 
     PanelWidgetHarness<ToolheadWidget> h(test_screen(), state());
     build_tall(h);
     REQUIRE(h.widget().preset_slots()[2].kind == ToolheadPresetSlot::Kind::DockTool);
-    REQUIRE(ToolState::instance().active_tool_index() >= 0);
-    REQUIRE(mock_backend->get_current_slot() >= 0);
+    REQUIRE((*tc).get_current_slot() == 0);
 
     tap_slot(h, 2);
-    mock_backend->wait_for_operation_thread();
-    CHECK(mock_backend->get_current_slot() == -1);
+    const auto& sent = (*tc).sent();
+    CHECK(std::count(sent.begin(), sent.end(), "UNSELECT_TOOL") == 1);
     CHECK(all_scripts().empty());
-    AmsState::instance().clear_backends();
 }
 
 TEST_CASE_METHOD(PresetFixture, "toolhead presets: Dock tool parks a U1's mounted head",

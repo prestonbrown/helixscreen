@@ -1132,7 +1132,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     const auto [docked_heads, changer_error] =
         GENERATE(std::pair{true, true}, std::pair{false, false}, std::pair{true, false});
     CAPTURE(docked_heads, changer_error);
-    rig.backend->set_tool_changer_mode(docked_heads);
+    rig.backend->heads_dock = docked_heads;
     rig.backend->carriage_fault = changer_error;
     REQUIRE(rig.backend->carriage_can_be_empty() == docked_heads);
     PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
@@ -1391,7 +1391,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "tool_switcher: the feeder state follows the
     rig.backend->feeder_is_open = true;
     AmsState::instance().sync_from_backend();
     REQUIRE(lv_subject_get_int(open) == 1);
-    rig.backend->wait_for_operation_thread();
     rig.backend->stop();
     rig.backend = nullptr;
     AmsState::instance().clear_backends();

@@ -189,9 +189,6 @@ TEST_CASE("a Creator 5, a MedusaHC and a U1 keep their 1-based heads",
     CHECK(helix::AmsBackendSnapmaker::kTraits.tool_number_style == ToolNumberStyle::Physical);
     helix::AmsBackendSnapmaker u1(nullptr, nullptr);
     CHECK(u1.tool_number_style() == ToolNumberStyle::Physical);
-    helix::AmsBackendMock changer(4);
-    changer.set_tool_changer_mode(true);
-    CHECK(changer.tool_number_style() == ToolNumberStyle::Physical);
 }
 
 TEST_CASE_METHOD(ToolStyleFixture, "the nozzle badge follows the tool number style",

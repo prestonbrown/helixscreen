@@ -75,8 +75,9 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Buffer Status modal follows the backend whi
                  "[modals][buffer_status][live]") {
     AmsState::instance().init_subjects(true);
     test::RegisteredBackend<AmsBackendMock> mock(4);
-    // Neither Happy Hare nor AFC: the modal's own filament-pressure view.
-    mock->set_tool_changer_mode(true);
+    // A type with no buffer rows of its own, neither Happy Hare nor AFC: the
+    // modal's own filament-pressure view.
+    mock->set_ace_identity();
     set_pressure(*mock, 0.32f);
     land_backend_update();
 
@@ -127,7 +128,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Buffer Status modal trace keeps scrolling w
                  "[modals][buffer_status][live]") {
     AmsState::instance().init_subjects(true);
     test::RegisteredBackend<AmsBackendMock> mock(4);
-    mock->set_tool_changer_mode(true);
+    mock->set_ace_identity();
     set_pressure(*mock, 0.32f);
     land_backend_update();
 
@@ -151,7 +152,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "[modals][buffer_status][live][fill]") {
     AmsState::instance().init_subjects(true);
     test::RegisteredBackend<AmsBackendMock> mock(4);
-    mock->set_tool_changer_mode(true);
+    mock->set_ace_identity();
     set_compression_only(*mock, 0.32f);
     land_backend_update();
 
@@ -205,7 +206,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "[modals][buffer_status][live][fill]") {
     AmsState::instance().init_subjects(true);
     test::RegisteredBackend<AmsBackendMock> mock(4);
-    mock->set_tool_changer_mode(true);
+    mock->set_ace_identity();
     set_pressure(*mock, 0.32f);
     land_backend_update();
 

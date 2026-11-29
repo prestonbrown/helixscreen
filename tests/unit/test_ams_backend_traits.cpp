@@ -62,9 +62,6 @@ TEST_CASE("Mock personas answer their real backend's traits",
     SECTION("AFC") {
         check_persona<AmsBackendAfc>(&AmsBackendMock::set_afc_mode);
     }
-    SECTION("Tool changer") {
-        check_persona<AmsBackendToolChanger>(&AmsBackendMock::set_tool_changer_mode);
-    }
 }
 
 TEST_CASE("Mock environment sensors follow the configured environment mode",

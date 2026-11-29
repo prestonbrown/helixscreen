@@ -366,10 +366,6 @@ TEST_CASE("Mock neither requires a pre-send nor emits gcode", "[ams][strategy][p
     AmsBackendMock mock(4);
     REQUIRE_FALSE(mock.requires_preprint_send());
     REQUIRE(mock.build_preprint_gcode({0, 1, 2}, {{0, 1}}).empty());
-
-    mock.set_tool_changer_mode(true);
-    REQUIRE_FALSE(mock.requires_preprint_send());
-    REQUIRE(mock.build_preprint_gcode({0, 1, 2}, {{0, 1}}).empty());
 }
 
 TEST_CASE("remap_block answers the backend's half before anything else", "[ams][strategy][block]") {

@@ -678,13 +678,13 @@ TEST_CASE_METHOD(TunerFixture,
 namespace {
 
 /// Two heads on a changer: T0 holding PLA at 205, T1 holding PETG at 240, with
-/// @p active_tool selected. Hands back the mock backend's registration.
+/// @p active_tool selected. Hands back the tool changer's registration.
 struct TwoHeads {
-    helix::test::RegisteredBackend<AmsBackendMock> harness{2};
+    helix::test::RegisteredBackend<helix::test::ToolChangerHelper> harness{2};
 
     explicit TwoHeads(int active_tool) {
         get_printer_state().temperature_state().init_extruders({"extruder", "extruder1"});
-        harness->set_tool_changer_mode(true);
+        harness->feed_status("ready", active_tool);
         const auto load = [this](int slot, const char* material, int temp) {
             SlotInfo info = harness->get_slot_info(slot);
             info.material = material;

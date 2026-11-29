@@ -141,28 +141,6 @@ TEST_CASE("Mock backend tool mapping - filament system mode", "[ams][tool_mappin
     backend.stop();
 }
 
-// Mock Backend Tests - Tool Changer Mode
-
-TEST_CASE("Mock backend tool mapping - tool changer mode",
-          "[ams][tool_mapping][mock][toolchanger]") {
-    AmsBackendMock backend(4);
-    backend.set_operation_delay(0);
-    backend.set_tool_changer_mode(true);
-    REQUIRE(backend.start());
-
-    SECTION("tool changer mode declares what the real tool changer declares") {
-        // Not RemapStrategy::None and "not supported": AmsBackendToolChanger
-        // declares Native and remaps via ASSIGN_TOOL. Its table is identity (tools
-        // ARE slots), but identity is
-        // still a real table the firmware owns and rewrites.
-        CHECK(backend.get_remap_strategy() == AmsBackend::RemapStrategy::Native);
-        CHECK(helix::printer::can_remap(backend));
-        CHECK(backend.owns_tool_mapping_table());
-    }
-
-    backend.stop();
-}
-
 // Note: AFC and Happy Hare backend tests are covered in their respective
 // test files (test_ams_backend_afc.cpp, test_ams_backend_happy_hare.cpp)
 // which have proper test helper classes with friend access.
@@ -206,21 +184,6 @@ TEST_CASE("Tool mapping with system_info integration", "[ams][tool_mapping][inte
         // from system_info is the table itself.
         REQUIRE(backend.owns_tool_mapping_table());
         CHECK_FALSE(backend.get_system_info().tool_to_slot_map.empty());
-    }
-
-    SECTION("tool changer mode publishes an identity table") {
-        // owns_tool_mapping_table() is true in every mock mode, so asserting it
-        // alone would pass with or without the line above. What the mode
-        // actually changes is the table's SHAPE: tools ARE slots, so it is
-        // identity, and that is what a consumer reads.
-        backend.set_tool_changer_mode(true);
-        REQUIRE(backend.start());
-
-        const auto& map = backend.get_system_info().tool_to_slot_map;
-        REQUIRE(map.size() == 4);
-        for (size_t i = 0; i < map.size(); ++i) {
-            CHECK(map[i] == static_cast<int>(i));
-        }
     }
 
     backend.stop();

@@ -23,6 +23,7 @@
 #include "../test_helpers/config_test_access.h"
 #include "../test_helpers/printer_manager_overlay_test_access.h"
 #include "../test_helpers/printer_state_test_access.h"
+#include "../test_helpers/toolchanger_test_helper.h"
 #include "accel_sensor_manager.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
@@ -598,10 +599,9 @@ TEST_CASE_METHOD(CapabilityChipsFixture,
         CHECK(int_of("pm_has_tool_changer") == 0);
     }
     SECTION("a tool changer backend alone is no multi-filament system") {
-        auto mock = std::make_unique<helix::AmsBackendMock>(4);
-        mock->set_operation_delay(0);
-        mock->set_tool_changer_mode(true);
-        ams.set_backend(std::move(mock));
+        auto tc = std::make_unique<helix::test::ToolChangerHelper>(4);
+        tc->feed_status("ready", 0);
+        ams.set_backend(std::move(tc));
         REQUIRE(show() != nullptr);
         CHECK(int_of("pm_has_tool_changer") == 1);
         CHECK(text_of("pm_chip_text_filament_system").empty());

@@ -107,22 +107,6 @@ class AmsBackendMock : public AmsBackend,
     [[nodiscard]] int get_current_slot() const override;
     [[nodiscard]] bool is_filament_loaded() const override;
 
-    /**
-     * @brief Only the carriage tool is an unmount target, matching the real backend.
-     *
-     * Mirrors AmsBackendToolChanger::can_unload_from_toolhead(). Without this the
-     * mock inherits AmsBackend's PARALLEL rule (slot.is_present()), which holds for
-     * every toolhead forever — so the context menu would offer Unload on tools
-     * parked in their docks and, through decide_can_load()'s inverted
-     * `!toolhead_unload` factor, disable Load on all of them
-     * (prestonbrown/helixscreen#1199). Mirroring the real backend keeps that fix
-     * guarded in every mock-driven check.
-     *
-     * Scoped to tool-changer mode: the mock also stands in for lane-based systems,
-     * where the inherited LOADED-status rule is the correct one.
-     */
-    [[nodiscard]] bool can_unload_from_toolhead(int slot_index) const override;
-
     /// The traits of the backend the current persona stands in for. Three
     /// fields answer from the mock itself instead (see the .cpp).
     [[nodiscard]] BackendTraits traits() const override;
@@ -181,8 +165,8 @@ class AmsBackendMock : public AmsBackend,
     AmsError unload_filament(int slot_index) override;
     AmsError select_slot(int slot_index) override;
     AmsError change_tool(int tool_number) override;
-    /// Docks the mounted tool on the personas whose hardware can (tool
-    /// changer, AFC with a Toolchanger unit): the unload simulation, ending with no
+    /// Docks the mounted tool on the personas whose hardware can (AFC with a
+    /// Toolchanger unit): the unload simulation, ending with no
     /// tool. Every persona publishes IToolPark; supports_tool_park() answers per persona.
     AmsError park_active_tool() override;
     [[nodiscard]] bool supports_tool_park() const override;
@@ -296,12 +280,11 @@ class AmsBackendMock : public AmsBackend,
     [[nodiscard]] helix::printer::EndlessSpoolConfig get_endless_spool_config() const override;
 
     // Tool mapping
-    /// The applied routing: the slot table's forward map, empty in tool changer
-    /// mode, whose tools are its slots.
+    /// The applied routing: the slot table's forward map.
     [[nodiscard]] std::vector<int> get_tool_mapping() const override;
     /// Whatever set_remap_strategy() was given: Native by default, because
     /// every mode stands in for a backend that owns its tool->slot table and
-    /// writes it directly (AFC, CFS, Happy Hare, QIDI, the tool changer).
+    /// writes it directly (AFC, CFS, Happy Hare, QIDI).
     ///
     /// Answering None for those modes would leave every `can this backend remap`
     /// gate dead under --test, so the remap picker those five backends reach
@@ -309,18 +292,6 @@ class AmsBackendMock : public AmsBackend,
     [[nodiscard]] RemapStrategy get_remap_strategy() const override;
     [[nodiscard]] bool remap_ready() const override;
     [[nodiscard]] bool owns_tool_mapping_table() const override;
-    /// False in tool changer mode, whose tools are its heads.
-    [[nodiscard]] bool tool_numbers_name_lanes() const override;
-
-    /// One head per slot where the persona's backend has one per tool (tool
-    /// changer), one shared head otherwise.
-    /// A tool-changer persona answers as AmsBackendToolChanger does with no feed.
-    [[nodiscard]] HeadFilamentOps head_filament_ops(int head) const override;
-    [[nodiscard]] int filament_head_count() const override;
-    [[nodiscard]] std::optional<int> head_for_slot(int slot) const override;
-    [[nodiscard]] std::optional<int> head_source_slot(int head,
-                                                      const AmsSystemInfo& info) const override;
-    [[nodiscard]] std::optional<bool> head_has_filament(int head) const override;
 
     /// Emulate a backend that declares a different route. The shape worth
     /// reaching for is RemapStrategy::None — ACE, or a single-extruder printer
@@ -565,26 +536,6 @@ class AmsBackendMock : public AmsBackend,
      * @return true if multi-phase operations are simulated
      */
     [[nodiscard]] bool is_realistic_mode() const;
-
-    /**
-     * @brief Enable tool changer simulation mode
-     * @param enabled true to simulate a tool changer, false for filament system
-     *
-     * When enabled, the mock will:
-     * - Report type as TOOL_CHANGER instead of HAPPY_HARE
-     * - Use PARALLEL path topology (each slot → own toolhead)
-     * - Disable bypass mode (not applicable for tool changers)
-     * - Label slots as "T0", "T1", etc.
-     *
-     * Can also be set via HELIX_MOCK_AMS=toolchanger environment variable.
-     */
-    void set_tool_changer_mode(bool enabled);
-
-    /**
-     * @brief Check if tool changer mode is enabled
-     * @return true if simulating a tool changer
-     */
-    [[nodiscard]] bool is_tool_changer_mode() const;
 
     /**
      * @brief Enable AFC simulation mode
@@ -1044,9 +995,7 @@ class AmsBackendMock : public AmsBackend,
     /// other gate Idle. Caller holds mutex_.
     void begin_gate_cycle_locked(const std::vector<int>& gates);
 
-    // Tool changer mode (alternative to filament system simulation)
-    bool tool_changer_mode_ = false; ///< Simulate tool changer instead of filament system
-    int slot_at_feeder_ = -1;        ///< Lane whose filament only its entry sensor sees
+    int slot_at_feeder_ = -1; ///< Lane whose filament only its entry sensor sees
 
     // AFC mode (alternative to Happy Hare simulation)
     bool afc_mode_ = false;              ///< Simulate AFC Box Turtle instead of Happy Hare

@@ -6,7 +6,6 @@
 #include "afc_defaults.h"
 #include "ams_backend_afc.h"
 #include "ams_backend_happy_hare.h"
-#include "ams_backend_toolchanger.h"
 #include "ams_bypass_policy.h"
 #include "display_numbering.h"
 #include "filament_database.h"
@@ -689,28 +688,6 @@ bool AmsBackendMock::is_filament_loaded() const {
     return system_info_.filament_loaded;
 }
 
-bool AmsBackendMock::can_unload_from_toolhead(int slot_index) const {
-    bool tool_changer = false;
-    int carriage = -1;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        tool_changer = tool_changer_mode_;
-        carriage = system_info_.current_slot;
-        if (tool_changer && (slot_index < 0 || slot_index >= system_info_.total_slots)) {
-            return false;
-        }
-    }
-
-    // Lane-based modes keep the inherited status rule; only a changer narrows to
-    // the carriage. Called outside the lock because the base walks get_slot_info()
-    // and get_topology(), both of which take it.
-    if (!tool_changer) {
-        return AmsBackend::can_unload_from_toolhead(slot_index);
-    }
-
-    return carriage >= 0 && slot_index == carriage;
-}
-
 std::optional<bool> AmsBackendMock::toolhead_filament_unaccounted() const {
     std::lock_guard<std::mutex> lock(mutex_);
     if (!mock_toolhead_unaccounted_) {
@@ -754,16 +731,10 @@ PathSegment AmsBackendMock::get_slot_filament_segment(int slot_index) const {
     }
 
     // Determine filament position based on the slot's unit topology.
-    // PARALLEL (tool changer): each lane has its own toolhead, filament loaded to nozzle.
+    // PARALLEL: each lane has its own toolhead, filament loaded to nozzle.
     // HUB/LINEAR: non-active slots have filament sitting at prep sensor.
-    bool is_parallel = tool_changer_mode_;
-    if (!is_parallel) {
-        const auto* unit = system_info_.get_unit_for_slot(slot_index);
-        if (unit && unit->topology == PathTopology::PARALLEL) {
-            is_parallel = true;
-        }
-    }
-
+    const auto* unit = system_info_.get_unit_for_slot(slot_index);
+    const bool is_parallel = unit && unit->topology == PathTopology::PARALLEL;
     return is_parallel ? PathSegment::NOZZLE : PathSegment::PREP;
 }
 
@@ -775,8 +746,7 @@ PathSegment AmsBackendMock::infer_error_segment() const {
 AmsError AmsBackendMock::load_filament(int slot_index) {
     if (const HeadFilamentOps ops = head_filament_ops(std::max(slot_index, 0));
         ops.load != FilamentOpSupport::Automatic) {
-        // The backend this persona stands in for refuses the same way.
-        return AmsError(AmsResult::NOT_SUPPORTED, "No filament feed for this tool", ops.load_reason,
+        return AmsError(AmsResult::NOT_SUPPORTED, "No automatic filament load", ops.load_reason,
                         "");
     }
     {
@@ -828,8 +798,8 @@ AmsError AmsBackendMock::load_filament(int slot_index) {
 AmsError AmsBackendMock::unload_filament(int slot_index) {
     if (const HeadFilamentOps ops = head_filament_ops(std::max(slot_index, 0));
         ops.unload != FilamentOpSupport::Automatic) {
-        return AmsError(AmsResult::NOT_SUPPORTED, "No filament unload on this tool changer",
-                        ops.unload_reason, "");
+        return AmsError(AmsResult::NOT_SUPPORTED, "No automatic filament unload", ops.unload_reason,
+                        "");
     }
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -862,8 +832,6 @@ AmsError AmsBackendMock::unload_filament(int slot_index) {
 
 bool AmsBackendMock::supports_tool_park() const {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (system_info_.type == AmsType::TOOL_CHANGER)
-        return true;
     // An AFC persona parks as the real backend does: only with a Toolchanger unit.
     return system_info_.type == AmsType::AFC &&
            std::any_of(system_info_.units.begin(), system_info_.units.end(),
@@ -912,9 +880,6 @@ BackendTraits AmsBackendMock::traits_locked() const {
         break;
     case AmsType::AFC:
         t = AmsBackendAfc::kTraits;
-        break;
-    case AmsType::TOOL_CHANGER:
-        t = AmsBackendToolChanger::kTraits;
         break;
     default:
         break;
@@ -2268,64 +2233,11 @@ bool AmsBackendMock::is_realistic_mode() const {
     return realistic_mode_;
 }
 
-void AmsBackendMock::set_tool_changer_mode(bool enabled) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    tool_changer_mode_ = enabled;
-
-    if (enabled) {
-        system_info_.type = AmsType::TOOL_CHANGER;
-        system_info_.type_name = "Tool Changer (Mock)";
-        system_info_.supports_bypass = false; // Not applicable for tool changers
-
-        // Use parallel topology (each slot → own toolhead)
-        topology_ = PathTopology::PARALLEL;
-
-        if (!system_info_.units.empty()) {
-            // klipper-toolchanger publishes no per-tool filament sensor.
-            system_info_.units[0].has_toolhead_sensor = false;
-            system_info_.units[0].name = "Mock Tool Changer";
-        }
-
-        // Tool changers have no AMS-style device settings
-        mock_device_sections_.clear();
-        mock_device_actions_.clear();
-
-        if (const char* env = std::getenv("HELIX_MOCK_TOOLCHANGER_TOOL")) {
-            const int mounted = helix::mock::toolchanger_start_tool(env, slots_.slot_count());
-            system_info_.current_tool = mounted;
-            system_info_.current_slot = mounted;
-        }
-
-        spdlog::info("[AmsBackendMock] Tool changer mode enabled ({} tools)", slots_.slot_count());
-    } else {
-        system_info_.type = AmsType::HAPPY_HARE;
-        system_info_.type_name = "Happy Hare (Mock)";
-        system_info_.supports_bypass = true;
-        topology_ = PathTopology::LINEAR;
-
-        if (!system_info_.units.empty()) {
-            system_info_.units[0].name = "Mock MMU";
-        }
-
-        mock_device_sections_ = helix::printer::hh_default_sections();
-        mock_device_actions_ = helix::printer::hh_default_actions();
-
-        spdlog::info("[AmsBackendMock] Tool changer mode disabled, reverting to filament system");
-    }
-}
-
-bool AmsBackendMock::is_tool_changer_mode() const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    return tool_changer_mode_;
-}
-
 void AmsBackendMock::set_afc_mode(bool enabled) {
     std::lock_guard<std::mutex> lock(mutex_);
     afc_mode_ = enabled;
 
     if (enabled) {
-        tool_changer_mode_ = false;
-
         // Respect gate count from constructor (via HELIX_AMS_GATES)
         int lane_count = system_info_.total_slots;
         if (lane_count <= 0)
@@ -2530,7 +2442,6 @@ void AmsBackendMock::set_multi_unit_mode(bool enabled) {
     multi_unit_mode_ = enabled;
 
     if (enabled) {
-        tool_changer_mode_ = false;
         torture_mode_ = false;
 
         system_info_.type = AmsType::AFC;
@@ -2700,7 +2611,6 @@ void AmsBackendMock::set_mixed_topology_mode(bool enabled) {
     mixed_topology_mode_ = enabled;
 
     if (enabled) {
-        tool_changer_mode_ = false;
         multi_unit_mode_ = false;
         torture_mode_ = false;
 
@@ -2885,7 +2795,6 @@ void AmsBackendMock::set_vivid_mixed_mode(bool enabled) {
     vivid_mixed_mode_ = enabled;
 
     if (enabled) {
-        tool_changer_mode_ = false;
         multi_unit_mode_ = false;
         mixed_topology_mode_ = false;
         torture_mode_ = false;
@@ -3128,7 +3037,6 @@ void AmsBackendMock::set_htlf_toolchanger_mode(bool enabled) {
     htlf_toolchanger_mode_ = enabled;
 
     if (enabled) {
-        tool_changer_mode_ = false;
         multi_unit_mode_ = false;
         mixed_topology_mode_ = false;
         vivid_mixed_mode_ = false;
@@ -3468,7 +3376,6 @@ void AmsBackendMock::apply_afc_profile_locked(const AfcMockLane* lanes, int lane
     // Disable conflicting modes. afc_mode_ stays ON: this profile IS an AFC rig,
     // and the AFC capability overrides read that flag (see the header note).
     afc_mode_ = true;
-    tool_changer_mode_ = false;
     multi_unit_mode_ = false;
     mixed_topology_mode_ = false;
     vivid_mixed_mode_ = false;
@@ -3589,8 +3496,8 @@ PathTopology AmsBackendMock::get_unit_topology(int unit_index) const {
 
 bool AmsBackendMock::slot_has_prep_sensor(int slot_index) const {
     std::lock_guard<std::mutex> lock(mutex_);
-    // Every persona's lanes carry an entry sensor except a tool changer's.
-    return system_info_.type != AmsType::TOOL_CHANGER && slots_.is_valid_index(slot_index);
+    // Every persona's lanes carry an entry sensor.
+    return slots_.is_valid_index(slot_index);
 }
 
 void AmsBackendMock::set_slot_at_feeder(int slot_index) {
@@ -3986,69 +3893,8 @@ bool AmsBackendMock::remap_ready() const {
 }
 
 bool AmsBackendMock::owns_tool_mapping_table() const {
-    // Every mode stands in for a backend that owns one, including the tool
-    // changer, whose table is identity but real and rewritten by ASSIGN_TOOL.
+    // Every mode stands in for a lane-multiplexing backend, which owns one.
     return true;
-}
-
-bool AmsBackendMock::tool_numbers_name_lanes() const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    return !tool_changer_mode_;
-}
-
-HeadFilamentOps AmsBackendMock::head_filament_ops(int head) const {
-    bool changer = false;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        changer = system_info_.type == AmsType::TOOL_CHANGER;
-    }
-    // The mock tool changer has no firmware feed, so it answers as
-    // AmsBackendToolChanger does without one.
-    if (changer) {
-        return AmsBackendToolChanger::head_ops_for(/*feeds_head=*/false, /*cut_to_unload=*/false);
-    }
-    return AmsBackend::head_filament_ops(head);
-}
-
-int AmsBackendMock::filament_head_count() const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    return is_tool_changer(system_info_.type) ? system_info_.total_slots : 1;
-}
-
-std::optional<int> AmsBackendMock::head_for_slot(int slot) const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    if (slot < 0 || slot >= system_info_.total_slots) {
-        return std::nullopt;
-    }
-    return is_tool_changer(system_info_.type) ? slot : 0;
-}
-
-std::optional<int> AmsBackendMock::head_source_slot(int head, const AmsSystemInfo& info) const {
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (is_tool_changer(system_info_.type)) {
-            if (head < 0 || head >= system_info_.total_slots) {
-                return std::nullopt;
-            }
-            return head;
-        }
-    }
-    return AmsBackend::head_source_slot(head, info);
-}
-
-std::optional<bool> AmsBackendMock::head_has_filament(int head) const {
-    bool per_tool = false;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        per_tool = is_tool_changer(system_info_.type);
-        if (per_tool && (head < 0 || head >= system_info_.total_slots)) {
-            return std::nullopt;
-        }
-    }
-    if (per_tool) {
-        return can_unload_from_toolhead(head);
-    }
-    return AmsBackend::head_has_filament(head);
 }
 
 void AmsBackendMock::set_remap_strategy(RemapStrategy strategy) {
@@ -4073,12 +3919,6 @@ void AmsBackendMock::set_remap_ready(bool ready) {
 
 std::vector<int> AmsBackendMock::get_tool_mapping() const {
     std::lock_guard<std::mutex> lock(mutex_);
-
-    // Tool changers don't support tool mapping (tools ARE slots)
-    if (tool_changer_mode_) {
-        return {};
-    }
-
     return slots_.build_system_info().tool_to_slot_map;
 }
 
