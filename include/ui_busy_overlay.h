@@ -19,7 +19,7 @@
  *   // Start operation - overlay appears after 300ms if still running
  *   BusyOverlay::show("Preparing...");
  *
- *   // Update progress during operation (call from main thread or via ui_queue_update)
+ *   // Update progress during operation (call from main thread or via queue_update)
  *   BusyOverlay::set_progress("Downloading", 45.0f);  // "Downloading... 45%"
  *
  *   // Operation complete

@@ -373,7 +373,7 @@ event linked list → SIGSEGV in `lv_event_mark_deleted` (#776, #190, #80).
 **What counts as "inside a queued callback"** - everything that runs through
 `process_pending()`:
 
-- `helix::ui::queue_update(...)` / `ui_queue_update(...)` lambdas
+- `helix::ui::queue_update(...)` lambdas
 - `register_overlay_close_callback(...)` lambdas
 - `AsyncLifetimeGuard::defer(...)` / `lifetime_.defer(...)` lambdas
 - `LifetimeToken::defer(...)` / `tok.defer(...)` lambdas

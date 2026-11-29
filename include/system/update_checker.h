@@ -162,7 +162,7 @@ class UpdateChecker {
      * @param status Final status of the check
      * @param info Release info if update is available, nullopt otherwise
      *
-     * Callback is invoked on the LVGL thread (via ui_queue_update).
+     * Callback is invoked on the LVGL thread (via queue_update).
      */
     using Callback = std::function<void(Status, std::optional<ReleaseInfo>)>;
 

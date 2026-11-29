@@ -1132,8 +1132,8 @@ or at the gate and need no grant line; the last two warn through `qc_ratchet_ver
 (`scripts/qc/_lib.sh`, exit 3 = `ratchet.WARN_EXIT`).
 
 **Design:** namespace, layering, vendor branches, hand-rolled swatches, imperative UI,
-orphan subjects, overlay boilerplate, raw widget pointers, LVGL 9.6 names, work markers and
-comment SHAs. `qc_design_ratchets` runs `scripts/design_ratchets.py` at commit (the staged
+orphan subjects, overlay boilerplate, raw widget pointers, LVGL 9.6 names, work markers,
+comment SHAs and the AmsBackend virtual count. `qc_design_ratchets` runs `scripts/design_ratchets.py` at commit (the staged
 lines) and at every full sweep (the fork point onward). For each rule a change grows it
 prints a block naming the rule, why it exists, its doc and each new `file:line`, and the
 driver repeats the blocks beside the final verdict. A site counts only when it sits on a
@@ -1442,6 +1442,12 @@ Where it is installed:
   `make test-shell` stops with the install line rather than run the files one
   after another, which takes most of an hour; `BATS_ALLOW_SERIAL=1` runs them
   serially anyway, except under `BATS_REQUIRED=1` (land-gate and CI).
+  `make test-python` runs `tests/python` as that many pytest-xdist workers
+  (`hold -n 8 --fallback 4`; `--fallback` is `JOBPOOL_SLOTS` with no pool or
+  under `JOBPOOL=0`). Inside a recipe a hold never blocks: the recipe's own
+  slot is the first and the rest are what is free. A grant of one slot runs the
+  suite in one process; `PYTEST_JOBS=N` fixes the count and `PYTEST_JOBS=1`
+  runs it serially.
 - Container builds go through `scripts/pool-docker.sh`: a container's make
   joins the pool (state dir mounted, FIFO opened inside, `-j` dropped, kept as
   the fallback when the container cannot open the FIFO). An idf.py or ninja

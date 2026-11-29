@@ -628,7 +628,7 @@ Timeouts are deliberately reluctant: active mesh probing suppresses every one bu
 - The collector is a `shared_ptr` owned by `MoonrakerManager`, recreated on every printer switch. Every background-thread entry point holds it via `weak_ptr` (`s_collector`) and drops out if the collector was replaced.
 - `profile_` is a `shared_ptr` that is read-only after `start()`. No mutex needed for reads.
 - `state_mutex_` protects `detected_phases_`, `current_phase_`, `print_start_detected_`, and `printing_state_start_`. Console lines, probe lines, and the bed-mesh flap fire on the WS thread; the collector serializes everything through `state_mutex_`. `lv_tr` at that call site is the documented #1219 debt family - follow the existing `note_bed_mesh_presence` shape if you add a sibling.
-- `update_phase()` calls `state_.set_print_start_state()` **outside** the lock (it posts to the UI thread via `ui_queue_update()`).
+- `update_phase()` calls `state_.set_print_start_state()` **outside** the lock (it posts to the UI thread via `helix::ui::queue_update()`).
 - WebSocket callbacks run on a background thread - both `on_gcode_response` and the status-frame handlers (`handle_phase_object_status()`, `handle_status_signals()`) - so a profile match never touches LVGL directly. `check_fallback_completion()` runs on the main thread from the ETA timer.
 - Position and fallback observers fire on the main thread via queued subject sets. Their guards are permanent for the manager's lifetime and early-out on `!active_` before locking - the same shape as the heater-target fallback observers.
 - `MoonrakerManager::shutdown()` RELEASES (not resets) every observer guard: subjects may already be deinitialized at that point (#579 family). Any new guard must be added there.

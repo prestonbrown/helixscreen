@@ -39,7 +39,7 @@ std::optional<VideoInfo> probe_video(const std::string& path, const std::atomic<
  * before stop() returns.
  *
  * Every Events callback runs on the worker thread: marshal to the UI with
- * ui_queue_update() or a LifetimeToken's defer().
+ * queue_update() or a LifetimeToken's defer().
  */
 class PlayerDecoder {
   public:
