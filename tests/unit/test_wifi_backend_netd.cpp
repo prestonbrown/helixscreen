@@ -1769,4 +1769,46 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd bare CONNECTING with no phase ends th
     REQUIRE(wait_for_event("DISCONNECTED", 1));
 }
 
+// A daemon verdict that lands while the grace is running is reported at once:
+// the grace only covers a bare CONNECTING.
+TEST_CASE_METHOD(NetdBackendFixture, "netd DISCONNECTED during the phase grace reports at once",
+                 "[netd][wifi][wifi_dhcp_pending]") {
+    register_standard_events();
+    REQUIRE(start_and_settle());
+
+    server_->push_line("MODE=WIFI");
+    server_->push_line("STATE=ONLINE");
+    server_->push_line("IP=10.0.0.4");
+    REQUIRE(wait_for_event("CONNECTED", 1));
+    REQUIRE(drain_wire());
+
+    server_->push_line("STATE=CONNECTING");
+    REQUIRE(wait_until([&] { return !backend_->get_status().connected; }));
+    CHECK(event_count("DISCONNECTED") == 0);
+
+    // The fixture's grace is 60 s: an event within the wait's own timeout
+    // cannot have come from the grace timer.
+    server_->push_line("STATE=DISCONNECTED");
+    REQUIRE(wait_for_event("DISCONNECTED", 1));
+}
+
+// A phase on the CONNECTING line is the daemon's answer: ASSOCIATING is a
+// real drop and reports without waiting for the grace.
+TEST_CASE_METHOD(NetdBackendFixture,
+                 "netd CONNECTING with a phase on a joined link reports at once",
+                 "[netd][wifi][wifi_dhcp_pending]") {
+    register_standard_events();
+    REQUIRE(start_and_settle());
+
+    server_->push_line("MODE=WIFI");
+    server_->push_line("STATE=ONLINE");
+    server_->push_line("IP=10.0.0.4");
+    REQUIRE(wait_for_event("CONNECTED", 1));
+    REQUIRE(drain_wire());
+
+    server_->push_line("STATE=CONNECTING");
+    server_->push_line("PROGRESS=ASSOCIATING");
+    REQUIRE(wait_for_event("DISCONNECTED", 1));
+}
+
 #endif // !__APPLE__ && !__ANDROID__
