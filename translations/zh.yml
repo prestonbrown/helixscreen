@@ -74,6 +74,8 @@ translations:
   "Y belt": "Y 皮带"
   "'{}' already exists. Replace the stored mesh?": "'{}' 已存在。替换已保存的网格？"
   "'{}' and '{}' already exist. Replace the stored meshes?": "'{}' 和 '{}' 已存在。替换已保存的网格？"
+  '(Auto: {})': '（自动：{}）'
+  (Empty): （空）
   (different grade): （等级不同）
   (incompatible): (不兼容)
   (multi-tool): (多工具)

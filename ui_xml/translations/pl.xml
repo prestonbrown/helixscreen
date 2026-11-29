@@ -91,6 +91,8 @@
   <translation tag="%zu plugins failed to load" pl="Nie udało się wczytać %zu wtyczek"/>
   <translation tag="&apos;{}&apos; already exists. Replace the stored mesh?" pl="„{}” już istnieje. Zastąpić zapisaną siatkę?"/>
   <translation tag="&apos;{}&apos; and &apos;{}&apos; already exist. Replace the stored meshes?" pl="„{}” i „{}” już istnieją. Zastąpić zapisane siatki?"/>
+  <translation tag="(Auto: {})" pl="(Auto: {})"/>
+  <translation tag="(Empty)" pl="(Pusty)"/>
   <translation tag="(different grade)" pl="(inny gatunek)"/>
   <translation tag="(incompatible)" pl="(niezgodny)"/>
   <translation tag="(multi-tool)" pl="(wielonarzędziowy)"/>
