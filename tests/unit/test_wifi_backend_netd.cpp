@@ -67,7 +67,10 @@ class NetdBackendFixture {
 
         // Through the base interface everywhere: the drift test drives every
         // pure virtual through std::unique_ptr<WifiBackend>.
-        backend_ = std::make_unique<WifiBackendNetd>(kReconnectMs, kWatchdogMs);
+        // The phase grace outlasts any loaded host: a case that splits a
+        // STATE from its PROGRESS must never see the grace run out between.
+        backend_ = std::make_unique<WifiBackendNetd>(
+            kReconnectMs, kWatchdogMs, WifiBackendNetd::MacReader{}, 20000, 5000, 60000);
     }
 
     ~NetdBackendFixture() {
@@ -1713,6 +1716,57 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd join to another network through DHCP 
     server_->push_line("IP=10.0.0.9");
     REQUIRE(wait_for_event("CONNECTED", 2));
     CHECK(event_count("DISCONNECTED") == 0);
+}
+
+// The daemon's STATE and the PROGRESS naming its phase can arrive in two
+// reads. A joined link whose STATE alone reads CONNECTING is not yet a
+// verdict: the phase that follows (DHCP_WAIT) keeps the link joined, so the
+// screens hear no disconnect.
+TEST_CASE_METHOD(NetdBackendFixture, "netd phase arriving in a later read keeps the link joined",
+                 "[netd][wifi][wifi_dhcp_pending]") {
+    register_standard_events();
+    REQUIRE(start_and_settle());
+
+    server_->push_line("MODE=WIFI");
+    server_->push_line("STATE=ONLINE");
+    server_->push_line("IP=10.0.0.4");
+    REQUIRE(wait_for_event("CONNECTED", 1));
+    REQUIRE(drain_wire());
+
+    // get_status() reads the merged snapshot without diffing, so the wait
+    // proves the STATE line was processed alone, before its PROGRESS is sent.
+    server_->push_line("STATE=CONNECTING");
+    REQUIRE(wait_until([&] { return !backend_->get_status().connected; }));
+    server_->push_line("PROGRESS=DHCP_WAIT");
+    REQUIRE(wait_until([&] { return backend_->get_status().awaiting_ipv4; }));
+    REQUIRE(drain_wire());
+    CHECK(event_count("DISCONNECTED") == 0);
+
+    server_->push_line("STATE=ONLINE");
+    server_->push_line("IP=10.0.0.9");
+    REQUIRE(wait_until([&] { return backend_->get_status().ip_address == "10.0.0.9"; }));
+    REQUIRE(drain_wire());
+    CHECK(event_count("DISCONNECTED") == 0);
+    CHECK(event_count("CONNECTED") == 1);
+}
+
+// A joined link that drops to a bare CONNECTING and gets no phase is a
+// disconnect once the grace for the phase line runs out.
+TEST_CASE_METHOD(NetdBackendFixture, "netd bare CONNECTING with no phase ends the join",
+                 "[netd][wifi][wifi_dhcp_pending]") {
+    backend_ = std::make_unique<WifiBackendNetd>(kReconnectMs, kWatchdogMs,
+                                                 WifiBackendNetd::MacReader{}, 20000, 5000, 50);
+    register_standard_events();
+    REQUIRE(start_and_settle());
+
+    server_->push_line("MODE=WIFI");
+    server_->push_line("STATE=ONLINE");
+    server_->push_line("IP=10.0.0.4");
+    REQUIRE(wait_for_event("CONNECTED", 1));
+    REQUIRE(drain_wire());
+
+    server_->push_line("STATE=CONNECTING");
+    REQUIRE(wait_for_event("DISCONNECTED", 1));
 }
 
 #endif // !__APPLE__ && !__ANDROID__
