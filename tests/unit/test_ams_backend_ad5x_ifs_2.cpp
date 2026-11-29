@@ -1166,6 +1166,33 @@ TEST_CASE_METHOD(RegisteredAd5xIfs,
     REQUIRE(backend.get_slot_info(2).is_present());
 }
 
+// The tail of a spool has cleared the lane's port sensor but still sits in the
+// toolhead. The lane is the firmware's seated lane (FFMInfo.channel and Chan both
+// name it) and the head switch reads filament, so it prints: it must stay seated
+// and LOADED, not drop to EMPTY and block the pre-print check.
+TEST_CASE_METHOD(RegisteredAd5xIfs,
+                 "AD5X IFS seated lane with filament at the head stays loaded when its port "
+                 "reads empty",
+                 "[ams][ad5x_ifs][insert_presence]") {
+    Ad5xIfsTestAccess::set_head_filament(backend, true);
+    Ad5xIfsTestAccess::set_head_switch(backend, true, true);
+    Ad5xIfsTestAccess::set_ffm_channel(backend, 2);
+    {
+        AmsBackendAd5xIfs::ZColorSilentResult r;
+        r.saw_valid_response = true;
+        r.ifs_active = true;
+        r.ifs_chan = 2;
+        r.ifs_ports = std::vector<bool>{true, false, true, true}; // lane 2's port is past the tail
+        r.slots[0] = AmsBackendAd5xIfs::ZColorSlot{"PLA", "111111"};
+        r.slots[1] = AmsBackendAd5xIfs::ZColorSlot{"PETG", "222222"};
+        Ad5xIfsTestAccess::apply_zcolor_result(backend, r);
+    }
+
+    CHECK(Ad5xIfsTestAccess::seated_chan(backend) == 2);
+    CHECK(backend.get_current_slot() == 1);
+    CHECK(backend.get_slot_info(1).status == SlotStatus::LOADED);
+}
+
 // #1071: AD5X must match the AFC / Happy Hare backends, which never clear the
 // lane->Spoolman link when a lane goes empty (runout / unload / eject). The
 // emptied lane renders as removed (presence=false, status != LOADED) but
