@@ -249,7 +249,8 @@ class IMoonrakerAPI {
 
     /// @brief Check if free text (a filament vendor or name) can go out as one quoted
     ///        G-code parameter value. Wider again than is_safe_material_param(): any
-    ///        printable ASCII but the characters Klipper's parser acts on inside quotes.
+    ///        printable ASCII but `"` and `\`, which end or escape the quoting, and
+    ///        `#`, `;` and `*`, which a macro can hand on unquoted.
     ///        Pair with quoted_gcode_param_value().
     static bool is_safe_text_param(const std::string& str);
 

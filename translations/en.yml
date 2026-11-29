@@ -6433,8 +6433,11 @@ translations:
   tall: tall
   target {}%: target {}%
   target {}°: target {}°
+  the ACE can't store '%' in a material name: the ACE can't store '%' in a material name
+  the ACE can't store control characters in a material name: the ACE can't store control characters in a material name
   the ACE needs a material and its nozzle temperature: the ACE needs a material and its nozzle temperature
   "the CFS can't change a slot while a print is running": "the CFS can't change a slot while a print is running"
+  the CFS material name can't use accented or non-Latin letters: the CFS material name can't use accented or non-Latin letters
   the QIDI Box filament list has not loaded: the QIDI Box filament list has not loaded
   the QIDI Box has no {} in its filament list: the QIDI Box has no {} in its filament list
   the extruder: the extruder

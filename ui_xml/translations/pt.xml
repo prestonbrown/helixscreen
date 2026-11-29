@@ -6242,8 +6242,11 @@
   <translation tag="tall" pt="de altura"/>
   <translation tag="target {}%" pt="alvo {}%"/>
   <translation tag="target {}°" pt="alvo {}°"/>
+  <translation tag="the ACE can&apos;t store &apos;%&apos; in a material name" pt="o ACE não pode guardar &apos;%&apos; num nome de material"/>
+  <translation tag="the ACE can&apos;t store control characters in a material name" pt="o ACE não pode guardar caracteres de controlo num nome de material"/>
   <translation tag="the ACE needs a material and its nozzle temperature" pt="o ACE precisa de um material e da sua temperatura do bico"/>
   <translation tag="the CFS can&apos;t change a slot while a print is running" pt="o CFS não pode alterar um slot durante uma impressão"/>
+  <translation tag="the CFS material name can&apos;t use accented or non-Latin letters" pt="o nome do material do CFS não pode ter letras acentuadas nem não latinas"/>
   <translation tag="the QIDI Box filament list has not loaded" pt="a lista de filamentos da QIDI Box não foi carregada"/>
   <translation tag="the QIDI Box has no {} in its filament list" pt="a QIDI Box não tem {} na sua lista de filamentos"/>
   <translation tag="the extruder" pt="o extrusor"/>
