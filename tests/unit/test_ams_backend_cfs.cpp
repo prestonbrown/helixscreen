@@ -7023,6 +7023,30 @@ TEST_CASE("CFS fork: commands name the firmware slot, not the bay position",
         REQUIRE(backend.captured.size() == 1);
         CHECK(backend.captured[0].find(R"( NAME="Shelf 3 red" )") != std::string::npos);
     }
+    // box.py uppercases MATERIAL with Unicode rules the readback match cannot
+    // follow past ASCII; BRAND and NAME are stored as sent.
+    SECTION("a non-ASCII material is refused with nothing sent") {
+        SlotInfo info;
+        info.material = "pla-\xC3\xBC"; // "pla-ü"
+        info.color_rgb = 0xD74242;
+        const auto err = backend.push_info(6, info);
+        CHECK_FALSE(err.success());
+        CHECK_FALSE(err.user_msg.empty());
+        CHECK(backend.captured.empty());
+    }
+    SECTION("a UTF-8 brand and name go out quoted as written") {
+        SlotInfo info;
+        info.material = "PLA+";
+        info.brand = "Sunlu \xE9\xAB\x98\xE9\x80\x9F";     // "Sunlu 高速"
+        info.spool_name = "PolyTerra\xE2\x84\xA2 #2; 50%"; // "PolyTerra™ #2; 50%"
+        info.color_rgb = 0xD74242;
+        REQUIRE(backend.push_info(6, info).success());
+        REQUIRE(backend.captured.size() == 1);
+        CHECK(backend.captured[0].find(" BRAND=\"Sunlu \xE9\xAB\x98\xE9\x80\x9F\" ") !=
+              std::string::npos);
+        CHECK(backend.captured[0].find(" NAME=\"PolyTerra\xE2\x84\xA2 #2; 50%\" ") !=
+              std::string::npos);
+    }
 }
 
 // Firmware with print mapping registers BOX_SELECT_SLOT, which always names a

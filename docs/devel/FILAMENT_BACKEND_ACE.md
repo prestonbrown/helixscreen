@@ -383,6 +383,10 @@ Where an edit goes depends on the driver:
   temperature, so an edit that does not move it re-sends what the hub holds. The hub's colour
   and material outrank the lane record. Parameters read from the driver source
   (Kobra-S1/ACEPRO, `cmd_ACE_SET_SLOT` in its ace commands module, commit 92ecc1ca); not run on hardware.
+  A material holding `%`, an apostrophe or a control character is refused with nothing sent:
+  the driver saves its inventory through Klipper's `SAVE_VARIABLE`, whose ConfigParser raises
+  on `%` and shuts Klipper down, and releases before d9b927b1 single-quote that value
+  unescaped (`src/printer/ams_backend_ace.cpp#ace_material_refusal`).
 - **Every other driver** (GoKlipper's `filament_hub`, ValgACE/BunnyACE `ace`, the REST bridge
   without `ace_manager`): nothing writes a slot, so the lane record is the edit. The colour,
   material and brand the record states stand over the hub's memory

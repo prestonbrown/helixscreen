@@ -5154,8 +5154,12 @@ translations:
   tall: de haut
   target {}%: 'cible {}%'
   target {}°: 'cible {}°'
+  the ACE can't store '%' in a material name: "l'ACE ne peut pas enregistrer « % » dans un nom de matériau"
+  the ACE can't store an apostrophe in a material name: "l'ACE ne peut pas enregistrer d'apostrophe dans un nom de matériau"
+  the ACE can't store control characters in a material name: "l'ACE ne peut pas enregistrer de caractères de contrôle dans un nom de matériau"
   the ACE needs a material and its nozzle temperature: "l'ACE a besoin d'un matériau et de sa température de buse"
   "the CFS can't change a slot while a print is running": "le CFS ne peut pas modifier un emplacement pendant une impression"
+  the CFS material name can't use accented or non-Latin letters: "le nom du matériau du CFS ne peut pas contenir de lettres accentuées ou non latines"
   the QIDI Box filament list has not loaded: "la liste de filaments de la QIDI Box n'est pas chargée"
   the QIDI Box has no {} in its filament list: "la QIDI Box n'a pas de {} dans sa liste de filaments"
   the extruder: l'extrudeur
