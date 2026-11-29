@@ -63,12 +63,18 @@ MemoryThresholds MemoryThresholds::for_device(const MemoryInfo& info) {
     // std::max means this only ever RAISES a threshold relative to the old flat
     // values, so it cannot introduce a warning on any device that was quiet.
     if (info.is_constrained_device()) {
-        // <256MB (AD5M ~110MB, K1/K1C ~209-214MB): tight budgets
+        // <256MB (AD5M ~110MB, K1/K1C ~209-214MB): tight budgets. The growth
+        // budget is a share of RAM too: print-start cache warm-up adds 1-4MB
+        // inside one window here (a thumbnail decode alone is a few percent of
+        // an AD5M), and steady-state RSS sits above warn_rss/2 on these boards,
+        // so nothing else gates that check. 3% keeps a warm-up quiet while
+        // growth that would spend an AD5M's free memory inside the hour still
+        // escalates.
         t.warn_rss_kb = std::max<size_t>(30 * 1024, info.total_kb * 30 / 100);
         t.critical_rss_kb = std::max<size_t>(40 * 1024, info.total_kb * 50 / 100);
         t.warn_available_kb = 15 * 1024;
         t.critical_available_kb = 8 * 1024;
-        t.growth_5min_kb = 1 * 1024;
+        t.growth_5min_kb = std::max<size_t>(1 * 1024, info.total_kb * 3 / 100);
     } else if (info.is_normal_device()) {
         // 256-448MB. Warn at 40%: a ~415MB Pi driving a printer holds ~130MB
         // RSS mid-print with ~165MB still free, which 30% (124MB) called a
