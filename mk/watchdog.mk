@@ -237,7 +237,8 @@ $(BUILD_DIR)/watchdog/platform_info.o: src/platform/platform_info.cpp $(ABI_STAM
 
 # platform_info.cpp answers board questions through board_identity, which keys on the
 # platform table, so both are link dependencies of every binary that links it.
-$(BUILD_DIR)/watchdog/board_identity.o: src/platform/board_identity.cpp $(ABI_STAMP) | $(BUILD_DIR)/watchdog
+# It parses release_info.json with hv/json.hpp, which the libhv build installs.
+$(BUILD_DIR)/watchdog/board_identity.o: src/platform/board_identity.cpp $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(ABI_STAMP) | $(BUILD_DIR)/watchdog
 	@echo "[CXX] $< (watchdog)"
 	$(Q)$(CXX) $(WATCHDOG_CXXFLAGS) $(DEPFLAGS) -c $< -o $@
 

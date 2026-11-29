@@ -193,7 +193,8 @@ $(BUILD_DIR)/splash/platform_info.o: src/platform/platform_info.cpp $(ABI_STAMP)
 
 # platform_info.cpp answers board questions through board_identity, which keys on the
 # platform table, so both are link dependencies of every binary that links it.
-$(BUILD_DIR)/splash/board_identity.o: src/platform/board_identity.cpp $(ABI_STAMP) | $(BUILD_DIR)/splash
+# It parses release_info.json with hv/json.hpp, which the libhv build installs.
+$(BUILD_DIR)/splash/board_identity.o: src/platform/board_identity.cpp $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(ABI_STAMP) | $(BUILD_DIR)/splash
 	@echo "[CXX] $< (splash)"
 	$(Q)$(CXX) $(SPLASH_CXXFLAGS) $(DEPFLAGS) -c $< -o $@
 
