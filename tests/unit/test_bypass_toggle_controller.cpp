@@ -89,12 +89,12 @@ class ActionRecorder {
 /// back the raw pointer — the controller resolves its backend through
 /// AmsState::instance().get_backend(), so the mock must live there, not beside
 /// the fixture. Same idiom as test_ams_bypass_preflight_wiring.cpp.
-class BypassToggleFixture : public LVGLTestFixture {
+template <class Backend> class BypassToggleFixtureOf : public LVGLTestFixture {
   public:
-    helix::test::ChainingMockBackend* backend = nullptr;
+    Backend* backend = nullptr;
     BypassToggleController controller;
 
-    BypassToggleFixture() {
+    BypassToggleFixtureOf() {
         // PrinterState's subjects first — AmsState's init_subjects() observers
         // the print_state_enum subject, and the controller reads it raw. Same
         // order as test_abort_manager.cpp.
@@ -102,14 +102,14 @@ class BypassToggleFixture : public LVGLTestFixture {
         auto& ams = AmsState::instance();
         ams.init_subjects(false);
 
-        auto owned = std::make_unique<helix::test::ChainingMockBackend>(4);
+        auto owned = std::make_unique<Backend>(4);
         backend = owned.get();
         backend->set_operation_delay(0);
         ams.set_backend(std::move(owned));
         REQUIRE(backend->start());
     }
 
-    ~BypassToggleFixture() override {
+    ~BypassToggleFixtureOf() override {
         controller.cancel_pending();
         // Join any in-flight simulated op BEFORE detaching: the mock's threads
         // must not outlive the backend AmsState owns.
@@ -122,6 +122,39 @@ class BypassToggleFixture : public LVGLTestFixture {
         AmsState::instance().set_backend(nullptr);
     }
 };
+using BypassToggleFixture = BypassToggleFixtureOf<helix::test::ChainingMockBackend>;
+
+/// A backend whose head sensor can still read loaded after its unload is acked,
+/// and whose enable_bypass() refuses on that reading, as AD5X IFS's does until
+/// the next head switch frame.
+class HeadSensorMockBackend : public helix::test::ChainingMockBackend {
+  public:
+    using ChainingMockBackend::ChainingMockBackend;
+    bool head_reads_loaded = false;
+    int enable_calls = 0;
+    int enable_refusals = 0;
+
+    [[nodiscard]] bool load_unloads_toolhead_now() const override {
+        return head_reads_loaded;
+    }
+    AmsError enable_bypass() override {
+        ++enable_calls;
+        if (head_reads_loaded) {
+            ++enable_refusals;
+            return AmsError(AmsResult::WRONG_STATE, "Unload filament first", "", "");
+        }
+        return ChainingMockBackend::enable_bypass();
+    }
+};
+
+/// What a sensor frame does in production: the backend's event syncs AmsState,
+/// which bumps the revision the controller wakes on.
+void deliver_sensor_frame() {
+    AmsState::instance().sync_from_backend();
+    lv_subject_t* revision = AmsState::instance().get_ams_data_revision_subject();
+    lv_subject_set_int(revision, lv_subject_get_int(revision) + 1);
+    settle_backend_events();
+}
 
 } // namespace
 
@@ -206,6 +239,47 @@ TEST_CASE("bypass toggle chain: unload completes -> enable fires", "[ams][bypass
 
     CHECK(fx.backend->is_bypass_active());
     CHECK_FALSE(fx.controller.pending_enable());
+}
+
+TEST_CASE("bypass toggle chain: waits for the head sensor after the unload's ack",
+          "[ams][bypass-home][bypass_guard]") {
+    BypassToggleFixtureOf<HeadSensorMockBackend> fx;
+    seed_print_state(PrintJobState::STANDBY);
+    REQUIRE(fx.backend->load_filament(0).result == AmsResult::SUCCESS);
+    fx.backend->wait_for_operation_thread();
+    settle_backend_events();
+
+    // The unload is acked and the lane reads empty, but the head switch has
+    // not reported yet.
+    fx.backend->head_reads_loaded = true;
+    fx.controller.toggle();
+    REQUIRE(fx.controller.pending_enable());
+    fx.backend->wait_for_operation_thread();
+    settle_backend_events();
+    REQUIRE_FALSE(fx.backend->get_system_info().filament_loaded);
+    CHECK(fx.controller.pending_enable());
+    CHECK(fx.backend->enable_calls == 0);
+
+    fx.backend->head_reads_loaded = false;
+    deliver_sensor_frame();
+
+    CHECK(fx.backend->is_bypass_active());
+    CHECK_FALSE(fx.controller.pending_enable());
+    CHECK(fx.backend->enable_calls == 1);
+    CHECK(fx.backend->enable_refusals == 0);
+}
+
+TEST_CASE("bypass toggle chain: a head that reads loaded with no lane loaded unloads first",
+          "[ams][bypass-home][bypass_guard]") {
+    BypassToggleFixtureOf<HeadSensorMockBackend> fx;
+    seed_print_state(PrintJobState::STANDBY);
+    REQUIRE_FALSE(fx.backend->get_system_info().filament_loaded);
+    fx.backend->head_reads_loaded = true;
+
+    fx.controller.toggle();
+
+    // Never the enable the backend would refuse.
+    CHECK(fx.backend->enable_calls == 0);
 }
 
 TEST_CASE("bypass toggle chain: an unload publishing no action edge still enables bypass",

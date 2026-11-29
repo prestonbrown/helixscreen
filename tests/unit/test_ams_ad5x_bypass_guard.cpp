@@ -40,6 +40,8 @@ TEST_CASE_METHOD(HelixTestFixture, "AD5X IFS refuses bypass while the head holds
 
     SECTION("filament at the head switch") {
         backend.fire_status(head_switch(true));
+        // The reading the bypass chain asks before it enables.
+        REQUIRE(backend.load_unloads_toolhead_now());
         const auto err = backend.enable_bypass();
         CHECK(err.result == AmsResult::WRONG_STATE);
         CHECK(err.technical_msg == "Unload filament first");
@@ -48,6 +50,7 @@ TEST_CASE_METHOD(HelixTestFixture, "AD5X IFS refuses bypass while the head holds
     }
     SECTION("an empty head still enables bypass") {
         backend.fire_status(head_switch(false));
+        REQUIRE_FALSE(backend.load_unloads_toolhead_now());
         REQUIRE(backend.enable_bypass().success());
         CHECK(backend.is_bypass_active());
     }
