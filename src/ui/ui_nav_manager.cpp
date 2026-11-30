@@ -182,11 +182,16 @@ void NavigationManager::retire_overlay(lv_obj_t* overlay) {
 }
 
 void NavigationManager::request_heap_trim() {
-    idle_xml_release_pending_ = true;
+    idle_xml_release_pending_ = helix::kReleaseClosedUi;
+    schedule_heap_trim();
+}
+
+void NavigationManager::schedule_heap_trim() {
     // Trailing debounce: a burst of closes releases once, after the last one.
     heap_trim_timer_.schedule([this]() {
         // The closed overlays' component definitions go before the trim, so the
-        // trim returns their pages too; the next open registers them again.
+        // trim returns their pages too; the next open registers them again. Once
+        // per settle: a trim retried below does not walk them again.
         if (idle_xml_release_pending_) {
             idle_xml_release_pending_ = false;
             helix::unregister_idle_xml_components();
@@ -195,7 +200,7 @@ void NavigationManager::request_heap_trim() {
             return;
         const uint32_t now = lv_tick_get();
         if (!helix::heap_trim_due(now, last_heap_trim_ms_)) {
-            request_heap_trim();
+            schedule_heap_trim();
             return;
         }
         last_heap_trim_ms_ = now;

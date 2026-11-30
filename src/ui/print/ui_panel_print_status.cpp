@@ -218,6 +218,13 @@ static void try_reclaim_cached_print_status() {
 }
 
 namespace {
+
+// Whether a close keeps the print status tree: keeps_closed_ui_trees(), and never
+// while memory is low, which gives the tree back on every platform.
+bool keep_trees_at_close(const helix::MemoryInfo& mem) {
+    return mem.keeps_closed_ui_trees() && !mem.is_low_memory();
+}
+
 // Both stand in for a lower layer: print start navigation asks for the screen, and
 // the completion alert asks whether the user is already watching it.
 const helix::UiRequestRegistration s_open_print_status_registration{
@@ -1517,7 +1524,7 @@ void PrintStatusPanel::on_overlay_closed() {
 
     const PrintState lifecycle = panel.printer_state_.print_state().get_print_lifecycle();
     const helix::MemoryInfo mem = memory_info_source_();
-    if (helix::ui::print_status_destroy_on_close(mem.keeps_closed_ui_trees(), lifecycle)) {
+    if (helix::ui::print_status_destroy_on_close(keep_trees_at_close(mem), lifecycle)) {
         destroy_cached_overlay(PrintStatusTreeDestroyCause::OverlayClose);
         return;
     }
@@ -1564,7 +1571,7 @@ void PrintStatusPanel::release_kept_tree_after_job() {
             return;
         }
         if (!helix::ui::print_status_destroy_on_close(
-                memory_info_source_().keeps_closed_ui_trees(),
+                keep_trees_at_close(memory_info_source_()),
                 panel.printer_state_.print_state().get_print_lifecycle())) {
             return;
         }

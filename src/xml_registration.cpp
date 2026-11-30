@@ -284,7 +284,6 @@ static bool scope_holds_cpp_state(const char* name, lv_xml_component_scope_t* sc
 /// Drop the loaded components a copy from their file can replace; with
 /// @p keep_live, also keep any a live widget is built from.
 static void unregister_loaded_xml_components(bool keep_live) {
-    s_no_file.clear();
     for (auto it = s_loaded.begin(); it != s_loaded.end();) {
         lv_xml_component_scope_t* scope = lv_xml_component_find_scope(it->c_str());
         if (scope &&
@@ -303,6 +302,9 @@ void unregister_idle_xml_components() {
 }
 
 void reregister_xml_components_for_rebuild() {
+    // Names with no file are probed again only here: a rebuild is where a file
+    // the hot reloader added can come into use.
+    s_no_file.clear();
     unregister_loaded_xml_components(false);
     // Its styles resolve theme tokens at registration. The old registration lent
     // them to live widgets, so it is held until they are gone.

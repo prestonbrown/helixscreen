@@ -683,10 +683,12 @@ class NavigationManager {
     void retire_overlay(lv_obj_t* overlay);
     /// Release what closed overlays leave behind once closes settle,
     /// kHeapTrimSettleMs after the last close: the XML component definitions no
-    /// live widget uses (unregister_idle_xml_components()), then the freed heap,
-    /// returned to the OS on a worker at most once per kHeapTrimMinIntervalMs
-    /// where the libc has malloc_trim().
+    /// live widget uses (unregister_idle_xml_components(), where
+    /// kReleaseClosedUi), then the freed heap, returned to the OS on a worker at
+    /// most once per kHeapTrimMinIntervalMs where the libc has malloc_trim().
     void request_heap_trim();
+    /// Arm the settle timer; a trim not yet due re-arms it without a new release.
+    void schedule_heap_trim();
 
     // Run @p callback on the next tick, unless @p overlay's owner unregistered
     // in the meantime.

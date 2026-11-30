@@ -35,6 +35,16 @@
 
 namespace helix {
 
+/// Whether closed screens give back what they built: idle XML component
+/// definitions and, below the good RAM tier, the AMS and print status trees.
+/// Off on the ESP32, where registering a component again is a flash
+/// decompress and parse on every reopen, and the UI's RAM is budgeted apart.
+#if defined(HELIX_PLATFORM_ESP32)
+inline constexpr bool kReleaseClosedUi = false;
+#else
+inline constexpr bool kReleaseClosedUi = true;
+#endif
+
 /// Quiet time after the last overlay close before the heap is trimmed: long
 /// enough for the closed overlay's deferred deletes to have run.
 constexpr uint32_t kHeapTrimSettleMs = 3000;
@@ -313,8 +323,9 @@ struct MemoryInfo {
     /// Whether a closed screen may keep its built widget tree so the next open
     /// skips the build: only on the good tier, and only while memory is not
     /// low. Smaller boards give the tree back on close and rebuild it on open.
+    /// Always true where kReleaseClosedUi is off.
     bool keeps_closed_ui_trees() const {
-        return is_good_device() && !is_low_memory();
+        return !kReleaseClosedUi || (is_good_device() && !is_low_memory());
     }
 
     /// Low-RAM tier (total RAM <= 2GB): these boards usually co-host Klipper
