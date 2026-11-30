@@ -1650,6 +1650,20 @@ TEST_CASE("UpdateChecker required_download_space_bytes asks for what the install
     REQUIRE(UC::required_download_space_bytes(0) == 340 * kMiB);
 }
 
+TEST_CASE("UpdateChecker suppression reason names the cause that fired", "[update_checker]") {
+    using UC = UpdateChecker;
+    CHECK(
+        std::string(UC::suppression_reason(true, true)).find("HELIX_DISABLE_AUTO_UPDATES is set") !=
+        std::string::npos);
+    // A platform whose default is firmware-managed, with the flag unset: the
+    // report must not send support looking for a flag nobody set.
+    const std::string platform_default = UC::suppression_reason(false, true);
+    CHECK(platform_default.find("HELIX_DISABLE_AUTO_UPDATES is set") == std::string::npos);
+    CHECK(platform_default.find("platform") != std::string::npos);
+    CHECK(std::string(UC::suppression_reason(false, false)) ==
+          "install tree not writable and root not obtainable");
+}
+
 TEST_CASE("statvfs result wider than 32-bit doesn't truncate", "[update_checker]") {
     // Regression: bundle D6LPLAYP reported "178.3 MB free" across a 60 GiB
     // rootfs with 46 GB actually free, because get_available_space() computed

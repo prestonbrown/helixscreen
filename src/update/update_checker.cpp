@@ -25,6 +25,7 @@
 #include "core/observer_factory.h"
 #include "core/timer_guard.h"
 #include "core/update_queue.h"
+#include "env_knobs.h"
 #include "firmware_update_check.h"
 #include "helix_install_roots.h"
 #include "helix_thread.h"
@@ -395,16 +396,13 @@ void populate_release_urls_from_manifest(const json& platform_asset,
     }
 }
 
-/// Which half of update_install_suppressed() actually fired. The two causes need
-/// completely different follow-up — one is a deliberate firmware opt-out, the
-/// other is a machine that cannot apply the swap — and a support report often has
-/// nothing but this log line to go on. Only call when installing is suppressed;
-/// the check gate has one cause and names it inline.
-const char* suppression_reason() {
-    if (updates_externally_managed()) {
-        return "firmware-managed (HELIX_DISABLE_AUTO_UPDATES is set)";
-    }
-    return "install tree not writable and root not obtainable";
+// The checker's answer for this process: the flag from the environment, the
+// platform default through the cached predicate. Asked only when installing is
+// suppressed.
+const char* install_suppression_reason() {
+    const char* flag = std::getenv("HELIX_DISABLE_AUTO_UPDATES");
+    return UpdateChecker::suppression_reason(flag != nullptr && helix::env_truthy(flag),
+                                             updates_externally_managed());
 }
 
 /**
@@ -512,6 +510,17 @@ int safe_exec(const std::vector<std::string>& args, bool capture_stderr = false)
 }
 
 } // namespace
+
+const char* UpdateChecker::suppression_reason(bool disable_flag_truthy, bool externally_managed) {
+    if (disable_flag_truthy) {
+        return "firmware-managed (HELIX_DISABLE_AUTO_UPDATES is set)";
+    }
+    if (externally_managed) {
+        return "firmware-managed (this platform's default; "
+               "HELIX_DISABLE_AUTO_UPDATES=0 turns self-update back on)";
+    }
+    return "install tree not writable and root not obtainable";
+}
 
 /**
  * Clean up a stale .old backup directory left by a previous update.
@@ -1620,14 +1629,14 @@ void UpdateChecker::start_download(InstallOrigin origin) {
     // or fail the atomic directory rename.
     if (update_install_suppressed()) {
         spdlog::info("[UpdateChecker] Download skipped: installing is suppressed - {}",
-                     suppression_reason());
+                     install_suppression_reason());
         // Must leave a non-Idle status behind. update_download_modal.xml binds
         // every container AND every button row to a NON-ZERO download_status,
         // so returning at Idle leaves the user staring at an empty dialog with
         // no buttons — which reads as "the update prompt froze".
         report_download_status(DownloadStatus::Error, 0,
                                lv_tr("Error: This install can't update itself"),
-                               suppression_reason());
+                               install_suppression_reason());
         return;
     }
 
@@ -4202,7 +4211,7 @@ void UpdateChecker::start_auto_check() {
                         root_escalation_available() ? 1 : 0));
         spdlog::warn("[UpdateChecker] Install is not self-updatable ({}); checking anyway so the "
                      "user can be told to re-run the installer",
-                     suppression_reason());
+                     install_suppression_reason());
     }
 
     spdlog::info("[UpdateChecker] Starting auto-check (15s initial delay, 24h periodic)");

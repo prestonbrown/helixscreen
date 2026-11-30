@@ -314,6 +314,18 @@ class UpdateChecker {
      */
     bool download_in_flight() const;
 
+    /**
+     * @brief Why installing is suppressed, for the log and the error detail.
+     *
+     * The two causes need different follow-up: one is a deliberate firmware
+     * opt-out, the other is a machine that cannot apply the swap. A support
+     * report often has nothing but this text. @p disable_flag_truthy is a
+     * truthy HELIX_DISABLE_AUTO_UPDATES; @p externally_managed is
+     * updates_externally_managed(). Only asked when update_install_suppressed()
+     * is true; the check gate has one cause and names it inline.
+     */
+    static const char* suppression_reason(bool disable_flag_truthy, bool externally_managed);
+
     DownloadStatus get_download_status() const;
     int get_download_progress() const;
     std::string get_download_error() const;
