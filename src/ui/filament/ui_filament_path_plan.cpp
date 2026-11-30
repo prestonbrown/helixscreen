@@ -1692,7 +1692,8 @@ TipRun tip_run(const Route& r, const PathPlan& plan, float head_y) {
             continue;
         if (at > run.fill_end + 1.0f && at < run.next) {
             run.next = at;
-            run.next_is_head = std::fabs(b.at.y - head_y) < 2.5f;
+            // The toolhead sensor: a band on the toolhead row, or the head's inlet dot.
+            run.next_is_head = b.dot || std::fabs(b.at.y - head_y) < 2.5f;
         } else if (at < run.fill_end - 1.0f && at > run.prev) {
             run.prev = at;
         }

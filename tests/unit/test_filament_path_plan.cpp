@@ -1253,6 +1253,21 @@ TEST_CASE("FilamentPath: the operation's tip eases toward the next sensor and ne
     }
 }
 
+TEST_CASE("FilamentPath: the bowden run ends at the toolhead sensor in either head view",
+          "[filament-path][plan][tip]") {
+    auto d = make_data(helix::PathTopology::HUB);
+    load_active(*d, 1, PathSegment::OUTPUT);
+    SECTION("the sensor drawn as a band on the tube") {
+        const PathPlan& plan = plan_for(*d);
+        CHECK(tip_run(plan.routes[plan.active_route], plan, 272.0f).next_is_head);
+    }
+    SECTION("the sensor drawn as the head's inlet dot") {
+        d->view_hub_h = 24;
+        const PathPlan& plan = plan_for(*d);
+        CHECK(tip_run(plan.routes[plan.active_route], plan, 272.0f).next_is_head);
+    }
+}
+
 TEST_CASE("FilamentPath: the operation's tip runs between the sensors that bound it",
           "[filament-path][plan][tip]") {
     auto d = make_data(helix::PathTopology::HUB);
