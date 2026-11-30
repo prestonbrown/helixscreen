@@ -5118,15 +5118,10 @@ bool AmsBackendAfc::can_recover_lane_position(int slot_index) const {
 bool AmsBackendAfc::toolhead_is_free_unlocked() const {
     // Callers hold mutex_.
     //
-    // Deliberately does NOT read system_info_.filament_loaded. On every AFC
-    // build shipped so far the AFC object carries no "filament_loaded" key, so
-    // apply_afc_state() derives it from `loaded_lane` — which prefers
-    // current_lane (AFC.current_loading). That makes filament_loaded true for
-    // the entire duration of a toolchange, including a TOOL_LOAD that has not
-    // put anything in the extruder yet. Gating on it therefore reads "toolhead
-    // busy" across exactly the window where a lane can be stranded past the hub
-    // with the toolhead empty, which is the only window this predicate exists
-    // to serve. Three narrower signals say what filament_loaded only approximates.
+    // Deliberately does NOT read system_info_.filament_loaded. AFC publishes no
+    // "filament_loaded" key; apply_afc_state() derives it from current_load, and a
+    // tool changer's carriage can set it too (apply_mount_state()). Three narrower
+    // signals answer "is anything claiming or blocking the toolhead" directly.
     //
     // 1. The physical toolhead sensors. Strongest evidence and independent of
     //    any AFC bookkeeping a restart or a desync could lose.
