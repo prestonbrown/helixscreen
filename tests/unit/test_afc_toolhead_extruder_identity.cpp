@@ -221,7 +221,7 @@ std::vector<std::string> legacy_head_badges(const ams_draw::SystemToolLayout& la
     }
     std::vector<std::string> out;
     for (const int tool : tools)
-        out.push_back(helix::ui::active_head_label_for_tool(tool, helix::ui::ToolLabelForm::Short));
+        out.push_back(helix::ui::active_toolhead_badge_label_for_tool(tool));
     return out;
 }
 
@@ -274,6 +274,8 @@ TEST_CASE("AFC toolchanger: the extruder5 toolhead is E5, never the lane's T0 al
 
     INFO("toolhead " << node_e5 << " drives extruder5 but its lane is mapped T" << *alias_e5);
     CHECK(badges.labels[node_e5] == helix::ui::active_extruder_head_badge_label("extruder5"));
+    // A lane rig's toolhead keeps its extruder letter: the tray numbers lanes 1..N.
+    CHECK(badges.labels[node_e5] == helix::ui::extruder_label(5));
     CHECK(badges.labels[node_e5] != helix::ui::tool_label(*alias_e5)); // THE defect
     CHECK(badges.labels[node_e4] == helix::ui::active_extruder_head_badge_label("extruder4"));
     CHECK(badges.labels[node_e4] != helix::ui::tool_label(*alias_e4));

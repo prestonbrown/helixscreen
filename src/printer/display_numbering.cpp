@@ -136,6 +136,12 @@ std::string head_label_in_form(LaneNoun noun, ToolNumberStyle style, const HeadI
     return fmt::format(lv_tr("{} ({})"), lane_label(noun, head.index), code);
 }
 
+std::string head_toolhead_badge_label(ToolNumberStyle style, const HeadIdentity& head) {
+    if (head.name.empty())
+        return extruder_label(head.index);
+    return head_label_in_form(LaneNoun::Tool, style, head, ToolLabelForm::Short);
+}
+
 std::string fed_lane_tool_label(std::string_view lane, int tool, ToolLabelForm form) {
     if (lane.empty() || tool < 0)
         return {};
@@ -417,7 +423,15 @@ std::string active_extruder_head_badge_label(std::string_view extruder) {
             return {};
         identity = HeadIdentity{{}, *number, {}};
     }
-    return active_head_label(identity, ToolLabelForm::Short);
+    return head_toolhead_badge_label(active_tool_number_style(), identity);
+}
+
+std::string active_toolhead_badge_label_for_tool(int tool) {
+    if (tool < 0)
+        return {};
+    const HeadIdentity head = ToolState::instance().head_identity_for_tool(tool);
+    return head.index < 0 ? active_tool_label(tool_label(tool), tool, ToolLabelForm::Short)
+                          : head_toolhead_badge_label(active_tool_number_style(), head);
 }
 
 std::string active_slot_head_badge_label(const AmsBackend& backend, const AmsSystemInfo& info,
@@ -428,11 +442,11 @@ std::string active_slot_head_badge_label(const AmsBackend& backend, const AmsSys
         const HeadIdentity identity =
             head_for_extruder(backend_head_extruder(backend, info, *head));
         if (identity.index >= 0)
-            return active_head_label(identity, ToolLabelForm::Short);
+            return head_toolhead_badge_label(active_tool_number_style(), identity);
     }
     const SlotInfo* s = info.get_slot_global(slot);
     const int mapped = s ? s->mapped_tool : -1;
-    return active_head_label_for_tool(mapped >= 0 ? mapped : slot, ToolLabelForm::Short);
+    return active_toolhead_badge_label_for_tool(mapped >= 0 ? mapped : slot);
 }
 
 std::string active_slot_head_name_label(const AmsBackend& backend, int slot) {
