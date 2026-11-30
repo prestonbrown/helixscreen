@@ -171,12 +171,10 @@ float merge_bus_leg(float fillet_r);
 float merge_bus_y_at(const MergeLaneIn* lanes, int n, float x, float fillet_r,
                      float min_drop = 0.0f);
 
-/// The highest a hub's top stands under the bus at @p hub_cx: a fillet leg below it, and on the
-/// bus's downhill side a leg clear of the hub's top as far out from its center as @p clear_left
-/// or @p clear_right reaches on that side (half the hub's width, or more where other boxes
-/// stand on the hub's rows).
+/// The highest a hub's top stands under the bus at @p hub_cx, its lanes dropping into its top:
+/// a fillet leg below the bus.
 float merge_bus_hub_top(const MergeLaneIn* lanes, int n, float hub_cx, float fillet_r,
-                        float min_drop = 0.0f, float clear_left = 0.0f, float clear_right = 0.0f);
+                        float min_drop = 0.0f);
 
 /**
  * @brief The lanes' routes into a hub over one shared bus.
@@ -200,6 +198,38 @@ float merge_bus_hub_top(const MergeLaneIn* lanes, int n, float hub_cx, float fil
  */
 void build_merge_bus(const MergeLaneIn* lanes, int n, float hub_cx, float hub_top, float fillet_r,
                      MergeLaneOut* out, float min_drop = 0.0f);
+
+/// A hub standing on its lanes' bus where the bus crosses its center: a box @p half_w either
+/// side of (cx, cy) and @p half_h above and below it, its top and bottom edges at the bus's
+/// slope (merge_bus_slope()).
+struct MergeHub {
+    float cx = 0.0f;
+    float cy = 0.0f;
+    float half_w = 0.0f;
+    float half_h = 0.0f;
+};
+
+/// The y of @p hub's top edge (@p side -1) or bottom edge (+1) at @p x, sheared by @p slope.
+inline float merge_hub_edge_y(const MergeHub& hub, float slope, float x, int side) {
+    return hub.cy + (float)side * hub.half_h + slope * (x - hub.cx);
+}
+
+/**
+ * @brief The lanes' routes onto one bus that runs through @p hub's center.
+ *
+ * The bus is the line merge_bus_slope() through the hub's center. Every lane drops below its
+ * own start onto it (all the same length where their starts lie on the line through the first
+ * and last; one below that line lowers the whole bus) and runs along it to the hub's near side
+ * face: a lane left of the hub ends at its left face, one right of it at its right face, both on
+ * the bus at the face's middle. A lane over the hub drops straight into its top edge. A hub
+ * standing higher than the lanes' starts allow pulls the bus up no further than their own row,
+ * so no route climbs back.
+ *
+ * Per lane: pts[0] its start, pts[1] its corner onto the bus (for a lane over the hub, a point
+ * on its drop), pts[2] where it meets the hub, pts[3] the hub's center. The visible route is
+ * pts[0..2]; pts[2] -> pts[3] runs inside the hub.
+ */
+void build_merge_junction(const MergeLaneIn* lanes, int n, const MergeHub& hub, MergeLaneOut* out);
 
 /// One straight piece of a dash. A dash that crosses a bend of the polyline is two or more
 /// pieces sharing @p dash, each ending where the next begins.

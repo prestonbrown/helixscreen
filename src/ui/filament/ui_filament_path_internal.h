@@ -577,13 +577,19 @@ struct RenderCtx {
 
 /// What a hub box carries beyond its label and gear, and where it put them.
 struct HubBoxExtras {
-    bool gear_outside = false; ///< the gear stands just outside the box's right edge
-    int32_t slot_w = 0;        ///< a slot this wide at the box's right end, inside it
+    /// The box holds its label and slot with room to spare, and the gear stands just outside
+    /// its right edge, unless gear_inside keeps it in the box's right end.
+    bool gear_outside = false;
+    bool gear_inside = false;
+    int32_t slot_w = 0; ///< a slot this wide at the box's right end, inside it
     /// The gear stays left of this x: an outside gear that would cross it stands inside the
     /// box's right end instead.
     int32_t max_right = INT32_MAX;
-    lv_area_t slot{};       ///< out: the slot's area
-    lv_area_t box{};        ///< out: the box drawn, without an outside gear
+    /// The box's top and bottom edges run at this slope about its center (a parallelogram in
+    /// the unit's perspective); 0 draws the plain rounded box. The label stays upright.
+    float slope = 0.0f;
+    lv_area_t slot{}; ///< out: the slot's area
+    lv_area_t box{};  ///< out: the box drawn (its bounds when sheared), without an outside gear
     int32_t gear_right = 0; ///< out: the right edge of what was drawn, the gear included
 };
 

@@ -195,31 +195,39 @@ void route_polyline_filleted(FilamentPath& out, const PathPoint* pts,
                              int n, float fillet_r);
 
 // Merge bus: n lanes into a hub over one shared run. Each lane drops the same
-// short way below its start onto the bus, runs along it to the hub's center and
-// drops in; the runs overlap on the bus. Emits a 4-point polyline per lane
-// (feed each to route_polyline_filleted).
+// short way below its start onto the bus and runs along it; the runs overlap on the
+// bus. Emits a 4-point polyline per lane (feed each to route_polyline_filleted).
 struct MergeLaneIn  { float slot_x; float start_y; };
 struct MergeLaneOut { PathPoint pts[4]; };
 float merge_bus_slope(const MergeLaneIn* lanes, int n);
+float merge_bus_y_at(const MergeLaneIn* lanes, int n, float x, float fillet_r,
+                     float min_drop = 0);
+// A hub below the bus: each lane runs to the hub's center and drops into its top.
 float merge_bus_hub_top(const MergeLaneIn* lanes, int n, float hub_cx,
-                        float fillet_r, float min_drop = 0,
-                        float clear_left = 0, float clear_right = 0);
+                        float fillet_r, float min_drop = 0);
 void build_merge_bus(const MergeLaneIn* lanes, int n, float hub_cx,
                      float hub_top, float fillet_r, MergeLaneOut* out,
                      float min_drop = 0);
+// A hub on the bus: the bus runs through its center, each lane to its near side face.
+struct MergeHub { float cx, cy, half_w, half_h; };
+void build_merge_junction(const MergeLaneIn* lanes, int n, const MergeHub& hub,
+                          MergeLaneOut* out);
 ```
 
-`build_merge_bus()` is the heart of HUB/MIXED routing, and of the overview's lines into its
-combiner. The bus runs at `merge_bus_slope()`, the line through the first and last lanes'
+`build_merge_junction()` lays out a HUB under its unit, `build_merge_bus()` MIXED, a hub on
+the head, and the overview's lines into its combiner. The bus runs at `merge_bus_slope()`, the line through the first and last lanes'
 starts: a unit drawn in perspective has outlets stepping down its slanted bottom edge, and the
 bus runs parallel to that edge. Lanes whose outlets lie on that line drop the same length (a
 fillet leg and a half, or `min_drop` where a load sensor band stands midway down it); an outlet
 below the line lowers the whole bus so that lane still drops the full length. The hub is only as
-wide as its label: every lane enters it at its center. `merge_bus_hub_top()` is the highest its
-top stands: a fillet leg under the bus, and on a sloped bus's downhill side a leg clear of the
-hub box and of anything else on the hub's rows (`clear_left` / `clear_right`). Every layout
-places its hub at or below that; one that cannot (a canvas too short for it) gets a bus pulled
-up whole, its drops shortened to none at worst, so no route ever climbs back to reach the hub.
+wide as its label. On a junction the hub stands where the bus crosses its center, drawn in the
+unit's perspective (its top and bottom edges at the bus's slope): a lane left of it ends at its
+left face, one right of it at its right face, both on the bus, and a lane over it drops into its
+top edge. Below the bus (`merge_bus_hub_top()`, a fillet leg under it) every lane enters the
+hub's top at its center. Every layout places its hub at or below the highest the bus allows; a
+hub on a junction standing lower lowers the whole bus with it, and one standing higher (a canvas
+too short for it) pulls the bus up whole, its drops shortened to none at worst, so no route ever
+climbs back to reach the hub.
 Lanes overlap on the bus by design; `paint_tubes()` paints the plan's `top_route` last and
 whole: the lane whose strand reached past the hub (the loaded lane first), else the active one,
 so that strand's tube shows unbroken over the others.
@@ -349,13 +357,18 @@ same badge.
 ### The route plan
 
 The LINEAR/HUB frame (`compute_linear_hub_frame(data, g, glyph_top)`) draws the
-HUB box at the theme's hub width, only as wide as its label, and lays the lanes
-into it over one bus (`pathgeo::build_merge_bus()`), each lane's drop starting at
-the foot of its band under the unit's edge. The hub stands no higher than
-`hub_bus_top()`: the bus clears the hub box as drawn (`hub_box_drawn_area()`), and
-on a side with an off-page chip it clears that side all the way out
-(`hub_bus_clearance()`); a ratio layout lowers its hub to there, and a canvas too
-short for it asks `linear_hub_required_height()` for more (`hub_bus_fits()`). With the bypass hidden,
+HUB box at the theme's hub width, only as wide as its label, stands it on the lanes' bus and
+lays the lanes into its side faces (`pathgeo::build_merge_junction()`, `LinearHubFrame::hub_on_bus`),
+each lane's drop starting at the foot of its band under the unit's edge. The box is a
+parallelogram at the bus's slope (`LinearHubFrame::hub_slope`, `HubBoxExtras::slope`), its
+label upright and its gear inside its right end, where the lanes come in; at slope 0 it is the
+plain rounded box. `hub_box_drawn_area()` and the hub's tap target are its bounds, the sheared
+corners included (`hub_shear_reach()`). The hub's center stands no higher than
+`hub_bus_top()`: on the bus, every lane dropping its full length and the hub's top edge a
+sensor radius under the lanes' starts (`hub_junction_drop()`); every bound on its top (the lane
+numbers, the lanes' tap rows) holds for its sheared corners. A ratio layout lowers its hub to
+there, and a canvas too short for it asks `linear_hub_required_height()` for more
+(`hub_bus_fits()`). A hub on the head keeps `build_merge_bus()`. With the bypass hidden,
 the hub and buffer stack above the toolhead glyph (`glyph_top` is
 `toolhead_top_y()`), and the toolhead band sits in the gap above the glyph.
 
@@ -630,7 +643,7 @@ Under a unit's drawing (the AMS panel's column, or the overview's unit page) the
 
 - The head keeps its size at every height; the path asks for the least height that holds it (`linear_hub_required_height`), and the drawing above takes the rest.
 - PARALLEL and MIXED paths (lanes to heads of their own) are sized the same way (`per_lane_required_height()`): every head at the hub layout's size until the row of heads would take more than half the width, where they shrink together (`per_lane_tool_scale`), standing on the canvas foot with room only for their tool tags; a run, measured in view units since a compact view's hub is as tall as its label and spends more of its column on text, shorter there from each outlet to its head long enough to read, and a pass-through unit's drawing its room. Every head, its tool tag included, stays inside the canvas's side edges: a head under an outer lane moves in from the edge. Where the lanes then stand closer than a head is wide, the heads spread a head's width apart and each tube bends out to its own; a gap a pixel short of that is a flex layout's rounding and spreads nothing. PARALLEL (`parallel_head_x()`) and MIXED's row, its shared head included, both place their heads through `place_head_row()`.
-- The hub stands just below the lanes' bus (and below the rows a lane takes its taps on), centered on the lanes it gathers and only as wide as its label: each lane drops a short way below its outlet onto the bus, which runs parallel to the unit's slanted bottom edge, and runs along it into the hub's center. The path takes the least height that holds the bus, the hub, a trunk at least `kHubTrunkHubs` (1.75) hub heights long and the head, drawn `kHeadGrow` (1.18) times the size fitted to its height on a HUB path only (`canvas_head_scale()`; other topologies keep the fitted size); the unit above takes the rest. A MIXED hub's lanes merge the same way: its hub drops toward its shared head no higher than its level bus allows (with or without a view scale), and a pass-through unit drawn above them ends higher to make that room; leaving such a unit's outlets they meet halfway over to the shared head, clear of the direct lanes, and the trunk leans on to it, the heads standing in the lanes' order (`compute_mixed_frame`); the hub carries a gear only when a tap on it has actions (`ui_filament_path_canvas_set_hub_actions`, a selector's). The tube router (`include/tube_router.h`) still lays lanes out to per-lane heads, and MIXED's direct lanes, as a ribbon of parallel jogs, 45 degrees where the height allows and no flatter than 0.35 (`kLaneMinSlope`) otherwise (`route_lanes`).
+- The hub stands on the lanes' bus where it crosses the hub's center (and below the rows a lane takes its taps on, the bus lowered with it where those hold it lower), centered on the lanes it gathers, only as wide as its label and drawn in the unit's perspective: each lane drops a short way below its outlet onto the bus, which runs parallel to the unit's slanted bottom edge, and runs along it into the hub's near side face. The path takes the least height that holds the bus, the hub, a trunk at least `kHubTrunkHubs` (1.75) hub heights long and the head, drawn `kHeadGrow` (1.18) times the size fitted to its height on a HUB path only (`canvas_head_scale()`; other topologies keep the fitted size); the unit above takes the rest. A MIXED hub's lanes merge the same way: its hub drops toward its shared head no higher than its level bus allows (with or without a view scale), and a pass-through unit drawn above them ends higher to make that room; leaving such a unit's outlets they meet halfway over to the shared head, clear of the direct lanes, and the trunk leans on to it, the heads standing in the lanes' order (`compute_mixed_frame`); the hub carries a gear only when a tap on it has actions (`ui_filament_path_canvas_set_hub_actions`, a selector's). The tube router (`include/tube_router.h`) still lays lanes out to per-lane heads, and MIXED's direct lanes, as a ribbon of parallel jogs, 45 degrees where the height allows and no flatter than 0.35 (`kLaneMinSlope`) otherwise (`route_lanes`).
 - A small widget on the path (the hub, the buffer's meter, an off-page chip) takes a tap anywhere in its finger-sized target except where that target reaches past the widget as drawn into a lane's own tap zone: the lane keeps those.
 - The buffer rides in the hub: a small meter on its side, the slot card's turned clockwise (compressed to the right), filled in the state's color, red on a fault. A tap on it opens the buffer's detail. A selector drawn as its rail art carries the meter on the art, in a hub-colored plate over its lower right corner; no capsule stands on the trunk.
 - A sensor that sees filament takes the lane's filament color, an empty one stays neutral, and a faulted one turns red, on every unit, drawn or not. Leaving a drawn unit, a lane's load sensor is a short marker at its tube's start, along the unit's bottom edge (`ui_filament_path_canvas_set_art_sensors`); its prep sensor is drawn in the art where the art has one, and otherwise shows on the tube only when it faults. The hub sensor is a band on the hub's outlet edge; the toolhead sensor is a small round dot at the head's inlet with a faint light halo. A drawn prep region is tinted the lane's color while it sees filament (`draw_sensor_faults` in `ui_unit_art.cpp`).
@@ -647,8 +660,8 @@ drying_before, drying_after}`). `compute_linear_hub_frame()` marks each side tha
 draws a chip for each through `draw_offpage_chips()` just after the hub box.
 
 - **The chip.** A pill as tall as the hub, beside its left edge for earlier pages and its
-  right edge (past the gear) for later ones, centered on the hub's rows, where no lane or
-  trunk runs (`offpage_chip_rect()`). It reads `+1 unit`, `+N units`
+  right edge (past the gear) for later ones (`offpage_chip_rect()`), hung under the bus the lanes
+  run in on, clear of its tube across the chip's whole width, where no lane or trunk runs. It reads `+1 unit`, `+N units`
   (`offpage_label_text()`), or only `+N` where the full text would not fit beside the hub
   inside the canvas and the `edge_reserve` columns the paging arrows hold on the hub's rows. A
   drying unit puts the `heat_wave` glyph in the `warning` color before the text.

@@ -189,10 +189,15 @@ struct LinearHubFrame {
     PathSegment error_seg = PathSegment::NONE;
     PathSegment fil_seg = PathSegment::NONE;
 
-    // HUB merge bus: each lane's drop, its run along the bus and its drop into the hub, one
-    // 4-point polyline per lane.
+    // HUB merge bus, one polyline per lane. With the hub on the bus (hub_on_bus) each lane drops
+    // onto it and runs to the hub's near side face (pathgeo::build_merge_junction()); a hub on
+    // the head takes each lane's drop into its top (pathgeo::build_merge_bus()).
     pg::MergeLaneOut hub_bus[FilamentPathData::kMaxSlots];
     int32_t hub_box_w = 0; // the HUB box's drawn width
+    // The hub stands on its lanes' bus where the bus crosses its center, drawn in the unit's
+    // perspective: its top and bottom edges run at the bus's slope (hub_slope, 0 when level).
+    bool hub_on_bus = false;
+    float hub_slope = 0.0f;
     // HUB with the bypass hidden: hub and buffer stacked upward from the
     // toolhead glyph instead of at their ratio positions.
     bool hub_stacked = false;
@@ -325,21 +330,19 @@ HubBoxExtras hub_section_extras(const FilamentPathData& data, const BaseGeometry
 lv_area_t hub_box_drawn_area(const FilamentPathData& data, const BaseGeometry& g,
                              const LinearHubFrame& f);
 
-/// How far either side of a HUB's center its bus keeps its leg over what stands on the hub's
-/// rows: the hub box as drawn (its label, gear and buffer meter), and all the way out on a side
-/// with an off-page chip.
-struct HubBusClearance {
-    float left = 0.0f;
-    float right = 0.0f;
-};
-HubBusClearance hub_bus_clearance(const FilamentPathData& data, const BaseGeometry& g,
-                                  const LinearHubFrame& f);
-/// The highest a HUB's top stands under its lanes' bus (pathgeo::merge_bus_hub_top()), the bus
-/// a leg clear of @p clear on its downhill side.
-float hub_bus_top(const FilamentPathData& data, const pathgeo::MergeLaneIn* bus_in, int n,
-                  float hub_cx, const HubBusClearance& clear);
-/// Whether the frame's hub stands low enough for its lanes' bus: none of them climbs back, and
-/// a sloped bus clears the hub box and the chips beside it.
+/// The highest a HUB on its lanes' bus stands its top: its center on the bus, every lane
+/// dropping its full length (pathgeo::merge_bus_y_at() at hub_junction_drop()).
+float hub_bus_top(const FilamentPathData& data, const LinearHubFrame& f,
+                  const pathgeo::MergeLaneIn* bus_in, int n);
+/// How far a lane drops onto the bus a hub stands on: its usual drop, and at least far enough
+/// that the hub's top edge stands a sensor radius under the lanes' starts.
+float hub_junction_drop(const FilamentPathData& data, const LinearHubFrame& f);
+/// How far a hub sheared to @p f's bus slope reaches above (and below) its center column's top
+/// (bottom): the slope times half its drawn width.
+int32_t hub_shear_reach(const FilamentPathData& data, const BaseGeometry& g,
+                        const LinearHubFrame& f);
+/// Whether the frame's hub stands low enough for its lanes' bus: its center on the bus or below
+/// it, so none of them climbs back to reach it.
 bool hub_bus_fits(const FilamentPathData& data, const BaseGeometry& g, const LinearHubFrame& f);
 
 /// The LINEAR/HUB nozzle row: the configured toolhead's glyph stands on

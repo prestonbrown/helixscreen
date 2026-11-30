@@ -324,7 +324,7 @@ TEST_CASE_METHOD(HubStackFixture,
         CHECK(f.bypass_merge_y <= head_top - 2 * r);
         CHECK(f.bypass_merge_y > (buffer ? f.buffer_y + buf_h / 2 : hub_bottom));
     }
-    // The lanes still come down from the spool box into the hub's top.
+    // The lanes still come down from the spool box into the hub on their bus.
     static PathPlan plan;
     plan_linear_hub(f, d, g, plan);
     for (int i = 0; i < 4; i++) {
@@ -334,7 +334,7 @@ TEST_CASE_METHOD(HubStackFixture,
             CHECK(std::hypot(seg_start(lane.segs[k]).x - seg_end(lane.segs[k - 1]).x,
                              seg_start(lane.segs[k]).y - seg_end(lane.segs[k - 1]).y) < 0.01);
         const pg::PathPoint end = seg_end(lane.segs[lane.count - 1]);
-        CHECK(end.y == Catch::Approx(f.hub_y - f.hub_h / 2));
+        CHECK(std::hypot(end.x - f.hub_bus[i].pts[2].x, end.y - f.hub_bus[i].pts[2].y) < 0.01);
         CHECK(end.y >= (float)g.lane_entry_y);
     }
 }
@@ -582,19 +582,19 @@ TEST_CASE("Under a view scale the lanes merge over a bus into a hub only as wide
         d, g, toolhead_top_y(linear_hub_nozzle_y(d, g), canvas_head_scale(d, g)));
     CHECK(f.hub_box_w == d.theme.hub_width);
     CHECK(f.hub_box_w < g.slot_x[3] - g.slot_x[0]);
-    // Each lane drops straight down from its column onto the bus, runs along it and drops
-    // into the hub's center, a fillet's leg above the hub.
-    const int32_t hub_top = f.hub_y - f.hub_h / 2;
+    // Each lane drops straight down from its column onto the bus and runs along it to the
+    // hub's near face, the hub standing on the bus at its center.
+    REQUIRE(f.hub_on_bus);
+    const lv_area_t box = hub_box_drawn_area(d, g, f);
     for (int i = 0; i < 4; ++i) {
         CAPTURE(i);
         const auto& lane = f.hub_bus[i];
         CHECK(lane.pts[0].x == (float)g.slot_x[i]);
         CHECK(lane.pts[1].x == lane.pts[0].x);
         CHECK(lane.pts[1].y > lane.pts[0].y);
-        CHECK(lane.pts[2].x == (float)f.center_x);
-        CHECK(lane.pts[3].x == (float)f.center_x);
-        CHECK(lane.pts[3].y == (float)hub_top);
-        CHECK(lane.pts[3].y - lane.pts[2].y >= kScaledFillet);
+        CHECK(lane.pts[2].x == (float)(lane.pts[0].x < (float)f.center_x ? box.x1 : box.x2));
+        CHECK(lane.pts[2].y == Catch::Approx((float)f.hub_y));
+        CHECK(lane.pts[3].y == Catch::Approx((float)f.hub_y));
     }
 }
 
@@ -623,12 +623,12 @@ TEST_CASE("Under a view scale a hub path keeps its runs under the unit short at 
 
     g.height = linear_hub_required_height(d, g);
     const LinearHubFrame f = compute_linear_hub_frame(d, g);
-    // Every corner's fillet fits on its legs.
+    // Every corner's fillet fits on its legs: the drop, and the run along the bus to the hub.
     for (int i = 0; i < 4; ++i) {
         CAPTURE(i);
         const auto& lane = f.hub_bus[i];
         CHECK(lane.pts[1].y - lane.pts[0].y >= kScaledFillet);
-        CHECK(lane.pts[3].y - lane.pts[2].y >= kScaledFillet);
+        CHECK(std::fabs(lane.pts[2].x - lane.pts[1].x) >= kScaledFillet);
     }
     // The head stands a little off the canvas bottom, more on a larger view.
     const int32_t foot = toolhead_glyph_bounds(0, f.nozzle_y, f.tool_scale).bottom;
@@ -912,9 +912,7 @@ TEST_CASE_METHOD(HubStackFixture,
         const int n = c.data->slot_count;
         for (int i = 0; i < n; ++i)
             starts[i] = {f.hub_bus[i].pts[0].x, f.hub_bus[i].pts[0].y};
-        const BaseGeometry g = compute_base_geometry(c.obj, c.data);
-        return (int32_t)std::ceil(
-            hub_bus_top(*c.data, starts, n, (float)f.center_x, hub_bus_clearance(*c.data, g, f)));
+        return (int32_t)std::ceil(hub_bus_top(*c.data, f, starts, n));
     };
     // Too short to stack: the stack would set the hub above its ratio place.
     const auto unstackable = [&](int32_t height) {
@@ -935,14 +933,18 @@ TEST_CASE_METHOD(HubStackFixture,
     };
     // The canvas heights, too short to stack, where the bus fits under the canvas's own height
     // (@p fits) or asks for more: the theme sizes them, so they are found, not fixed.
-    const auto short_height = [&](bool fits) {
-        for (int32_t h = 60; h <= 240; h += 5) {
+    // @p wanted picks among them by the frame laid out there.
+    const auto short_height = [&](bool fits, auto&& wanted) {
+        for (int32_t h = 30; h <= 240; h += 2) {
             auto c = unstackable(h);
             const BaseGeometry g = compute_base_geometry(c.obj, c.data);
             const bool holds = linear_hub_required_height(*c.data, g) == h;
             const bool stacks = stackable(c, h);
+            LinearHubFrame f;
+            plan_of(c, &f);
+            const bool picked = wanted(c, f);
             lv_obj_delete(c.obj);
-            if (!stacks && holds == fits)
+            if (!stacks && holds == fits && picked)
                 return h;
         }
         return -1;
@@ -961,21 +963,24 @@ TEST_CASE_METHOD(HubStackFixture,
               Catch::Approx(ratio_y(shown, kHubYRatio)).margin(1));
         check_buffer_on_drop(sf, splan, toolhead_top_y(sf.nozzle_y, sf.tool_scale));
     }
-    SECTION("too short to stack, the bus needing it lower: the hub stands at the bus's limit") {
-        const int32_t h = short_height(true);
+    SECTION("too short to stack: the hub stands on its lanes' bus or under it") {
+        const int32_t h =
+            short_height(true, [](const HubCanvas&, const LinearHubFrame&) { return true; });
         REQUIRE(h > 0);
         auto c = unstackable(h);
         LinearHubFrame f;
         plan_of(c, &f);
         const int32_t top = f.hub_y - f.hub_h / 2;
         CAPTURE(bus_top(c, f), top);
-        REQUIRE(bus_top(c, f) > ratio_y(c, kHubYRatio) - f.hub_h / 2);
         CHECK_FALSE(f.hub_stacked);
-        CHECK(top == bus_top(c, f));
-        CHECK(c.data->hits.hub.y1 == top);
+        CHECK(top >= bus_top(c, f));
+        CHECK(c.data->hits.hub.y1 ==
+              top - hub_shear_reach(*c.data, compute_base_geometry(c.obj, c.data), f));
     }
     SECTION("too short even for the bus: the canvas asks for the height that holds it") {
-        const int32_t h = short_height(false);
+        const int32_t h = short_height(false, [&](const HubCanvas& at, const LinearHubFrame& f) {
+            return f.hub_y - f.hub_h / 2 < bus_top(at, f);
+        });
         REQUIRE(h > 0);
         auto c = unstackable(h);
         LinearHubFrame f;

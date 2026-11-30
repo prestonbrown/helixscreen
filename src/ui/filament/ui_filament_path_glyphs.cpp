@@ -97,7 +97,7 @@ HubBoxShape hub_box_shape(int32_t cx, int32_t width, int32_t label_w, int32_t ge
         const int32_t w = LV_MAX(width, label_w + 2 * kLabelPad + slot_w);
         if (gear_w == 0)
             return {held(cx, w), w, false};
-        if ((int64_t)cx + w / 2 + 2 * kGearPad + gear_w <= max_right)
+        if (!extras->gear_inside && (int64_t)cx + w / 2 + 2 * kGearPad + gear_w <= max_right)
             return {cx, w, true};
     }
     const int32_t gear_in = gear_w > 0 ? gear_w + 2 * kGearPad : 0;
@@ -128,6 +128,9 @@ HubBoxExtras hub_section_extras(const FilamentPathData& data, const BaseGeometry
                                 const LinearHubFrame& f) {
     HubBoxExtras extras;
     extras.gear_outside = data.view_hub_h > 0;
+    // A hub on the bus takes lanes into its right face, where an outside gear would stand.
+    extras.gear_inside = f.hub_on_bus;
+    extras.slope = f.hub_on_bus ? f.hub_slope : 0.0f;
     extras.max_right = hub_box_right_limit(data, g, f);
     extras.slot_w = f.buffer_in_hub ? hub_buffer_glyph_width(f.hub_h) : 0;
     return extras;
@@ -143,7 +146,10 @@ lv_area_t hub_box_drawn_area(const FilamentPathData& data, const BaseGeometry& g
     const HubBoxExtras extras = hub_section_extras(data, g, f);
     const HubBoxShape shape =
         hub_box_shape((box.x1 + box.x2) / 2, box.x2 - box.x1, label_w, gear_w, &extras);
-    return {shape.cx - shape.width / 2, box.y1, shape.cx + shape.width / 2, box.y2};
+    // Sheared to the bus's slope, its corners reach past its center column's top and bottom.
+    const int32_t reach =
+        f.hub_on_bus ? (int32_t)std::ceil(std::fabs(f.hub_slope) * (float)(shape.width / 2)) : 0;
+    return {shape.cx - shape.width / 2, box.y1 - reach, shape.cx + shape.width / 2, box.y2 + reach};
 }
 
 int32_t draw_hub_box(const RenderCtx& ctx, int32_t cx, int32_t cy, int32_t width, int32_t height,
@@ -167,30 +173,70 @@ int32_t draw_hub_box(const RenderCtx& ctx, int32_t cx, int32_t cy, int32_t width
     const bool gear_outside = shape.gear_outside;
     const int32_t gear_in = icon_font && !gear_outside ? gear_w + 2 * kGearPad : 0;
 
-    // Background
+    lv_area_t box_area = {cx - width / 2, cy - height / 2, cx + width / 2, cy + height / 2};
+    // Sheared to @p extras' slope, the box is a parallelogram about its center column: its
+    // right end this far lower than its middle, its left end as far higher.
+    const float slope = extras ? extras->slope : 0.0f;
+    const int32_t reach = (int32_t)std::ceil(std::fabs(slope) * (float)(width / 2));
+    const bool sheared = std::fabs(slope) * (float)(width / 2) >= 0.5f;
+    // How far the box's face stands lower at @p x than at its center column.
+    const auto drop_at = [&](int32_t x) {
+        return sheared ? (int32_t)std::lround(slope * (float)(x - cx)) : 0;
+    };
+    if (extras) {
+        extras->box = box_area;
+        if (sheared) {
+            extras->box.y1 -= reach;
+            extras->box.y2 += reach;
+        }
+    }
+
     lv_draw_fill_dsc_t fill_dsc;
     lv_draw_fill_dsc_init(&fill_dsc);
     fill_dsc.color = bg_color;
     fill_dsc.opa = bg_opa;
-    fill_dsc.radius = radius;
-
-    lv_area_t box_area = {cx - width / 2, cy - height / 2, cx + width / 2, cy + height / 2};
-    if (extras)
-        extras->box = box_area;
-    lv_draw_fill(layer, &fill_dsc, &box_area);
-
-    // Border
     lv_draw_border_dsc_t border_dsc;
     lv_draw_border_dsc_init(&border_dsc);
     border_dsc.color = border_color;
     border_dsc.width = 2;
-    border_dsc.radius = radius;
-    lv_draw_border(layer, &border_dsc, &box_area);
+    if (!sheared) {
+        fill_dsc.radius = radius;
+        lv_draw_fill(layer, &fill_dsc, &box_area);
+        border_dsc.radius = radius;
+        lv_draw_border(layer, &border_dsc, &box_area);
+    } else {
+        // The face a column at a time, then its outline over the columns' stepped ends.
+        for (int32_t x = box_area.x1; x <= box_area.x2; ++x) {
+            const int32_t dy = drop_at(x);
+            const lv_area_t column = {x, box_area.y1 + dy, x, box_area.y2 + dy};
+            lv_draw_fill(layer, &fill_dsc, &column);
+        }
+        const float half_h = (float)(height / 2) - 0.5f;
+        const float x1 = (float)box_area.x1 + 0.5f, x2 = (float)box_area.x2 - 0.5f;
+        const auto at = [&](float x, float side) -> lv_point_precise_t {
+            return {(lv_value_precise_t)x,
+                    (lv_value_precise_t)((float)cy + side * half_h + slope * (x - (float)cx))};
+        };
+        const lv_point_precise_t corners[4] = {at(x1, -1), at(x2, -1), at(x2, 1), at(x1, 1)};
+        lv_draw_line_dsc_t edge;
+        lv_draw_line_dsc_init(&edge);
+        edge.color = border_color;
+        edge.width = 2;
+        edge.round_start = 1;
+        edge.round_end = 1;
+        for (int i = 0; i < 4; ++i) {
+            edge.p1 = corners[i];
+            edge.p2 = corners[(i + 1) % 4];
+            lv_draw_line(layer, &edge);
+        }
+    }
 
-    // The slot stands at the box's right end, left of a gear inside it.
+    // The slot stands at the box's right end, left of a gear inside it, on the sheared face.
     const int32_t slot_right = box_area.x2 - gear_in;
-    if (extras)
-        extras->slot = {slot_right - slot_w, box_area.y1, slot_right, box_area.y2};
+    if (extras) {
+        const int32_t dy = drop_at(slot_right - slot_w / 2);
+        extras->slot = {slot_right - slot_w, box_area.y1 + dy, slot_right, box_area.y2 + dy};
+    }
 
     // Label: centered in what the slot and a gear inside the box leave on their left; with
     // neither, in the box.
@@ -220,8 +266,10 @@ int32_t draw_hub_box(const RenderCtx& ctx, int32_t cx, int32_t cy, int32_t width
         gear_dsc.align = LV_TEXT_ALIGN_RIGHT;
         if (gear_outside)
             gear_right = box_area.x2 + 2 * kGearPad + gear_w;
-        lv_area_t gear_area = {box_area.x1, cy - gear_h / 2,
-                               gear_outside ? gear_right : box_area.x2 - kGearPad, cy + gear_h / 2};
+        const int32_t gear_dy = gear_outside ? 0 : drop_at(box_area.x2 - kGearPad - gear_w / 2);
+        lv_area_t gear_area = {box_area.x1, cy - gear_h / 2 + gear_dy,
+                               gear_outside ? gear_right : box_area.x2 - kGearPad,
+                               cy + gear_h / 2 + gear_dy};
         lv_draw_label(layer, &gear_dsc, &gear_area);
     }
     if (extras)
@@ -293,7 +341,19 @@ void draw_offpage_chips(const RenderCtx& ctx, const LinearHubFrame& f) {
         if (!fit.shown)
             continue;
         const std::string& text = fit.long_text ? long_text : short_text;
-        const lv_area_t& chip = fit.rect;
+        lv_area_t chip = fit.rect;
+        if (f.hub_on_bus) {
+            // Beside a hub on the bus the lanes run in along the hub's rows: the chip hangs
+            // under the bus, clear of its tube along the chip's whole width.
+            const float bus_cx = (float)(hub.x1 + hub.x2) / 2.0f;
+            const auto bus_y = [&](int32_t x) {
+                return (float)f.hub_y + f.hub_slope * ((float)x - bus_cx);
+            };
+            const int32_t top = (int32_t)std::ceil(std::max(bus_y(chip.x1), bus_y(chip.x2))) +
+                                theme.tube_gauge / 2 + gap;
+            if (top > chip.y1)
+                lv_area_move(&chip, 0, top - chip.y1);
+        }
         const int32_t glyph_w = fit.glyph ? drying_w : 0;
         const int32_t extra = glyph_w > 0 ? glyph_w + pad / 2 : 0;
 

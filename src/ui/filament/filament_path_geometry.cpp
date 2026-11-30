@@ -458,22 +458,10 @@ float merge_bus_y_at(const MergeLaneIn* lanes, int n, float x, float fillet_r, f
 }
 
 float merge_bus_hub_top(const MergeLaneIn* lanes, int n, float hub_cx, float fillet_r,
-                        float min_drop, float clear_left, float clear_right) {
+                        float min_drop) {
     if (!lanes || n <= 0)
         return 0.0f;
-    const int count = std::min(n, FilamentPath::kMaxSegs);
-    // Downhill of the hub's center the bus runs lower: it keeps its leg over the hub's top (and
-    // whatever stands beside the hub on its rows) as far out as it runs over them.
-    const float k = merge_bus_slope(lanes, count);
-    float reach = 0.0f;
-    for (int i = 0; i < count; ++i) {
-        const float dx = lanes[i].slot_x - hub_cx;
-        if (dx * k > 0.0f)
-            reach = std::max(reach, std::fabs(dx));
-    }
-    const float clear = std::max(0.0f, k > 0.0f ? clear_right : clear_left);
-    return merge_bus_y_at(lanes, count, hub_cx, fillet_r, min_drop) + merge_bus_leg(fillet_r) +
-           std::fabs(k) * std::min(reach, clear);
+    return merge_bus_y_at(lanes, n, hub_cx, fillet_r, min_drop) + merge_bus_leg(fillet_r);
 }
 
 void build_merge_bus(const MergeLaneIn* lanes, int n, float hub_cx, float hub_top, float fillet_r,
@@ -496,6 +484,35 @@ void build_merge_bus(const MergeLaneIn* lanes, int n, float hub_cx, float hub_to
         out[i].pts[1] = {sx, bus_line_y(lanes, count, sx, offset)};
         out[i].pts[2] = {hub_cx, hub_bus_y};
         out[i].pts[3] = {hub_cx, std::max(hub_top, hub_bus_y)};
+    }
+}
+
+void build_merge_junction(const MergeLaneIn* lanes, int n, const MergeHub& hub, MergeLaneOut* out) {
+    if (!lanes || !out || n <= 0)
+        return;
+    const int count = std::min(n, FilamentPath::kMaxSegs);
+    const float k = merge_bus_slope(lanes, count);
+    // The bus runs through the hub's center, no higher than every lane's own start.
+    const float offset =
+        std::max(hub.cy - bus_line_y(lanes, count, hub.cx, 0.0f), bus_offset(lanes, count, 0.0f));
+    const PathPoint center{hub.cx, bus_line_y(lanes, count, hub.cx, offset)};
+    for (int i = 0; i < count; ++i) {
+        const float sx = lanes[i].slot_x;
+        const PathPoint start{sx, lanes[i].start_y};
+        MergeLaneOut& o = out[i];
+        o.pts[0] = start;
+        o.pts[3] = center;
+        if (std::fabs(sx - hub.cx) < hub.half_w) {
+            // Over the hub: straight down into its top edge.
+            const float top =
+                std::max(start.y, merge_hub_edge_y(hub, k, sx, -1) + (center.y - hub.cy));
+            o.pts[1] = {sx, (start.y + top) / 2.0f};
+            o.pts[2] = {sx, top};
+            continue;
+        }
+        const float face_x = sx < hub.cx ? hub.cx - hub.half_w : hub.cx + hub.half_w;
+        o.pts[1] = {sx, bus_line_y(lanes, count, sx, offset)};
+        o.pts[2] = {face_x, bus_line_y(lanes, count, face_x, offset)};
     }
 }
 
