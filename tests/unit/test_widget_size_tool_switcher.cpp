@@ -838,9 +838,9 @@ TEST_CASE_METHOD(ToolSwitcherFixture, "the AMS tray badges each toolhead as the 
         ams_detail_setup_path_canvas(canvas, nullptr, unit, &backend, info);
         for (int slot = 0; slot < 3; ++slot) {
             CAPTURE(slot);
-            CHECK(ui::active_slot_head_badge_label(backend, slot) == expected[slot]);
+            CHECK(ui::active_slot_head_badge_label(backend, info, slot) == expected[slot]);
             char drawn[16] = {};
-            ui_filament_path_canvas_get_head_badge(canvas, slot, drawn, sizeof(drawn));
+            ui::ui_filament_path_canvas_get_head_badge(canvas, slot, drawn, sizeof(drawn));
             CHECK(std::string(drawn) == expected[slot]);
         }
         lv_obj_delete(canvas);

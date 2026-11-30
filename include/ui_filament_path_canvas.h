@@ -561,9 +561,6 @@ void ui_filament_path_canvas_get_slot_upstream(lv_obj_t* obj, int slot, char* ou
  */
 void ui_filament_path_canvas_set_head_badges(lv_obj_t* obj, const char* const* badges, int count);
 
-/// The badge set for lane @p slot (empty when none), copied into @p out.
-void ui_filament_path_canvas_get_head_badge(lv_obj_t* obj, int slot, char* out, size_t out_size);
-
 /**
  * @brief Set whether a slot's lane routes through the hub (MIXED topology)
  *
@@ -622,6 +619,9 @@ void ui_filament_path_canvas_set_hub_callback(lv_obj_t* obj, hub_callback_t cb, 
 
 #ifdef __cplusplus
 namespace helix::ui {
+/// The badge set for lane @p slot (empty when none), copied into @p out.
+void ui_filament_path_canvas_get_head_badge(lv_obj_t* obj, int slot, char* out, size_t out_size);
+
 /// The state last given to ui_filament_path_canvas_set_buffer_fault_state()
 /// (-1 untinted, 0 healthy, 1 warning, 2 fault); 0 for a non-canvas object.
 int filament_path_canvas_buffer_fault_state(lv_obj_t* obj);

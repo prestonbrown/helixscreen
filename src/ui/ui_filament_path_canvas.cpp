@@ -886,15 +886,6 @@ void ui_filament_path_canvas_set_head_badges(lv_obj_t* obj, const char* const* b
     }
 }
 
-void ui_filament_path_canvas_get_head_badge(lv_obj_t* obj, int slot, char* out, size_t out_size) {
-    const auto* data = get_data(obj);
-    if (!out || out_size == 0)
-        return;
-    out[0] = '\0';
-    if (data && slot >= 0 && slot < FilamentPathData::kMaxSlots)
-        snprintf(out, out_size, "%s", data->head_badge[slot]);
-}
-
 void ui_filament_path_canvas_set_slot_hub_routed(lv_obj_t* obj, int slot, bool is_hub) {
     auto* data = get_data(obj);
     if (!data || slot < 0 || slot >= FilamentPathData::kMaxSlots)
@@ -1222,3 +1213,16 @@ bool ui_filament_path_canvas_get_bypass_merge_pos(lv_obj_t* obj, int32_t* cx_out
     }
     return true;
 }
+
+namespace helix::ui {
+
+void ui_filament_path_canvas_get_head_badge(lv_obj_t* obj, int slot, char* out, size_t out_size) {
+    const auto* data = get_data(obj);
+    if (!out || out_size == 0)
+        return;
+    out[0] = '\0';
+    if (data && slot >= 0 && slot < FilamentPathData::kMaxSlots)
+        snprintf(out, out_size, "%s", data->head_badge[slot]);
+}
+
+} // namespace helix::ui

@@ -10,6 +10,7 @@
 
 namespace helix {
 class AmsBackend;
+struct AmsSystemInfo;
 struct HeadIdentity;
 } // namespace helix
 
@@ -384,11 +385,13 @@ std::string active_slot_head_name_label(const AmsBackend& backend, int slot);
  *        Creator 5, a lane rig's extruder number).
  *
  * A slot whose head cannot be told is badged as its mapped tool's head, else
- * as tool @p slot's (active_head_label_for_tool()).
+ * as tool @p slot's (active_head_label_for_tool()). Reads the slots from
+ * @p info, the snapshot the caller already holds, never the backend again.
  *
  * @return empty when @p slot is negative
  */
-std::string active_slot_head_badge_label(const AmsBackend& backend, int slot);
+std::string active_slot_head_badge_label(const AmsBackend& backend, const AmsSystemInfo& info,
+                                         int slot);
 
 /**
  * @brief The badge on the toolhead that prints through @p extruder: its
