@@ -17,6 +17,7 @@
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
 #include "temp_graph_controller.h"
+#include "temp_graph_internal.h"
 #include "theme_manager.h"
 
 #include <array>
@@ -125,4 +126,45 @@ TEST_CASE_METHOD(TempGraphSwatchFixture,
     CHECK(lv_color_eq(helix::temp_graph_series_color(helix::kTempGraphPaletteSize),
                       helix::temp_graph_series_color(0)));
     CHECK(helix::temp_graph_series_index(lv_color_hex(0x010203)) == -1);
+}
+
+TEST_CASE_METHOD(TempGraphSwatchFixture,
+                 "Temp graph series keep their palette slot across a theme change",
+                 "[temp_graph][swatch][palette]") {
+    ui_temp_graph_t* graph = ui_temp_graph_create(test_screen());
+    REQUIRE(graph != nullptr);
+    // A palette color resolved under the other theme draws in this theme's set.
+    const bool dark = theme_manager_is_dark_mode();
+    const std::string other = std::string("temp_series_1") + (dark ? "_light" : "_dark");
+    const SeriesId bed =
+        ui_temp_graph_add_series(graph, "Bed", theme_manager_get_color(other.c_str()));
+    const lv_color_t custom = lv_color_hex(0x123456);
+    const SeriesId sensor = ui_temp_graph_add_series(graph, "Sensor", custom);
+    // Looked up before the theme flips: nothing between the two flips may stop
+    // the case, or the theme would stay flipped for every case after it.
+    const auto* bed_meta = helix::temp_graph_internal::find_meta_by_id(graph, bed);
+    const auto* sensor_meta = helix::temp_graph_internal::find_meta_by_id(graph, sensor);
+    REQUIRE(bed_meta != nullptr);
+    REQUIRE(sensor_meta != nullptr);
+    const auto color_of = [&](SeriesId id) { return (id == bed ? bed_meta : sensor_meta)->color; };
+    CHECK(lv_color_eq(color_of(bed), helix::temp_graph_series_color(1)));
+
+    // The theme flips: the palette series follows to the new set, a custom
+    // color stays.
+    const lv_color_t before = helix::temp_graph_series_color(1);
+    theme_manager_toggle_dark_mode();
+    settle();
+    const lv_color_t after = helix::temp_graph_series_color(1);
+    const bool flipped = !lv_color_eq(before, after);
+    const bool follows = lv_color_eq(color_of(bed), after);
+    const bool custom_kept = lv_color_eq(color_of(sensor), custom);
+    theme_manager_toggle_dark_mode();
+    settle();
+    CHECK(theme_manager_is_dark_mode() == dark);
+    CHECK(flipped);
+    CHECK(follows);
+    CHECK(custom_kept);
+
+    ui_temp_graph_destroy(graph);
+    settle();
 }

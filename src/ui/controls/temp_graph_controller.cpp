@@ -115,6 +115,11 @@ int temp_graph_series_index(lv_color_t color) {
     return -1;
 }
 
+lv_color_t temp_graph_series_color_for_theme(lv_color_t color) {
+    const int slot = temp_graph_series_index(color);
+    return slot >= 0 ? temp_graph_series_color(slot) : color;
+}
+
 uint32_t temp_graph_series_hex(int index) {
     return lv_color_to_u32(temp_graph_series_color(index)) & 0xFFFFFF;
 }
