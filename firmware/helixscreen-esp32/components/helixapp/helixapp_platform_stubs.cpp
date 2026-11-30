@@ -151,6 +151,9 @@ static helix::Subject g_wizard_active_subject;
 // detection and bed-check rows stay hidden; the toggle's callback is inert.
 static helix::Subject g_detection_subjects[5];
 static helix::Subject g_platform_tier_subject;
+// The navbar's update dot binds upgrade_settings_badge (UpgradeBanner on Linux). The firmware
+// updates over its own OTA path and has no UpgradeNudge, so the dot stays hidden.
+static helix::Subject g_upgrade_settings_badge_subject;
 helix::Subject& get_wizard_active_subject() {
     return g_wizard_active_subject;
 }
@@ -196,6 +199,8 @@ void app_globals_init_subjects() {
     // overlay_panel.xml binds square corners below STANDARD.
     g_platform_tier_subject.init_int(static_cast<int>(helix::PlatformCapabilities::detect().tier));
     lv_xml_register_subject(nullptr, "platform_tier", &g_platform_tier_subject);
+    g_upgrade_settings_badge_subject.init_int(0);
+    lv_xml_register_subject(nullptr, "upgrade_settings_badge", &g_upgrade_settings_badge_subject);
     for (helix::Subject& subject : g_detection_subjects) {
         subject.init_int(0);
     }
