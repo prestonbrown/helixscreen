@@ -15,6 +15,7 @@
 #include "ui_overlay_temp_graph.h"
 #include "ui_panel_ams.h"
 #include "ui_panel_ams_overview.h"
+#include "ui_preset_button_fit.h"
 #include "ui_settings_material_temps.h"
 #include "ui_spool_canvas.h"
 #include "ui_temperature_utils.h"
@@ -118,37 +119,8 @@ static constexpr const char* kPresetButtonNames[] = {"preset_pla", "preset_petg"
                                                      "preset_tpu"};
 static_assert(std::size(kPresetButtonNames) == kPresetCount);
 
-/// The first widget under @p parent that carries one of @p names, or nullptr.
-static lv_obj_t* first_named(lv_obj_t* parent, std::initializer_list<const char*> names) {
-    for (const char* name : names) {
-        if (lv_obj_t* found = lv_obj_find_by_name(parent, name)) {
-            return found;
-        }
-    }
-    return nullptr;
-}
-
-/// The preset button @p widget sits in: the one with the name's row for a direct child.
-static lv_obj_t* preset_button_of(lv_obj_t* widget) {
-    for (lv_obj_t* candidate = widget; candidate != nullptr;
-         candidate = lv_obj_get_parent(candidate)) {
-        const uint32_t count = lv_obj_get_child_count(candidate);
-        for (uint32_t i = 0; i < count; ++i) {
-            const char* child_name =
-                lv_obj_get_name(lv_obj_get_child(candidate, static_cast<int32_t>(i)));
-            if (child_name && std::strcmp(child_name, "preset_name_row") == 0) {
-                return candidate;
-            }
-        }
-    }
-    return nullptr;
-}
-
-/// Measure one preset button, @p button.
-/// The macro mark goes before the name while the name fits beside it, and
-/// before the temperature line in a button too narrow for both; the answer is
-/// published for the markup. The nozzle-and-bed line shows only when it fits
-/// what the mark leaves of the button.
+/// Measure one preset button, @p button, against its own slot's subjects: the
+/// mark's place and the temperature line that fits (helix::ui::fit_preset_button).
 static void preset_fit(lv_obj_t* button) {
     if (!button) {
         return;
@@ -156,18 +128,6 @@ static void preset_fit(lv_obj_t* button) {
     const char* button_name = lv_obj_get_name(button);
     if (!button_name) {
         return;
-    }
-    lv_obj_t* name_row = lv_obj_find_by_name(button, "preset_name_row");
-    lv_obj_t* name = first_named(button, {"preset_material_name", "spool_preset_label"});
-    lv_obj_t* mark = first_named(button, {"preset_macro_mark", "spool_preset_macro_mark"});
-    // DECLARATIVE_OK: measured layout; where the mark sits depends on drawn widths.
-    bool beside = true;
-    if (name_row && name && mark) {
-        const int32_t room = lv_obj_get_content_width(name_row);
-        beside = helix::ui::fits_beside(room,
-                                        helix::ui::label_width(mark) +
-                                            lv_obj_get_style_pad_column(name_row, LV_PART_MAIN),
-                                        helix::ui::label_width(name));
     }
     lv_subject_t* has_macro = nullptr;
     lv_subject_t* beside_subject = nullptr;
@@ -181,25 +141,13 @@ static void preset_fit(lv_obj_t* button) {
         has_macro = lv_xml_get_subject(nullptr, "filament_spool_preset_has_macro");
         beside_subject = lv_xml_get_subject(nullptr, "filament_spool_preset_mark_beside_name");
     }
-    if (!beside_subject) {
-        return;
-    }
-    lv_subject_set_int(beside_subject, beside ? 1 : 0);
-
-    const bool mark_before_temps = !beside && has_macro && lv_subject_get_int(has_macro) == 1;
-    lv_obj_t* temps_row = lv_obj_find_by_name(button, "preset_temps_row");
-    const int32_t reserved =
-        mark_before_temps && temps_row
-            ? helix::ui::label_width(mark) + lv_obj_get_style_pad_column(temps_row, LV_PART_MAIN)
-            : 0;
-    helix::ui::show_label_that_fits(lv_obj_find_by_name(button, "preset_temps"),
-                                    lv_obj_find_by_name(button, "preset_nozzle_temp"), reserved);
+    helix::ui::fit_preset_button(button, has_macro, beside_subject);
 }
 
 /// A preset button, or its name, its mark or a temperature line in it, resized.
 static void preset_fit_temps(lv_event_t* e) {
     auto* target = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
-    preset_fit(preset_button_of(target));
+    preset_fit(helix::ui::preset_button_of(target));
 }
 
 /// A hold on preset @p slot opens its material picker. The hold is still the active
