@@ -1996,11 +1996,7 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
         CHECK(same_area(was.canvas, now.canvas));
         // The path, its head included, stands inside what shows of its column.
         CHECK(now.canvas.y2 <= column.y2);
-        // At 480x272 the loaded card's colour bar, a share of the card's own height, can keep
-        // the card a pixel taller than its body after a lane changes: not pinned there.
-        const bool sidebar_pinned = size != 3;
-        for (int i = 0; sidebar_pinned && was.sidebar_shown && now.sidebar_shown &&
-                        i < UnitViewBoxes::kSidebarParts;
+        for (int i = 0; was.sidebar_shown && now.sidebar_shown && i < UnitViewBoxes::kSidebarParts;
              ++i) {
             CAPTURE(i, was.sidebar[i].y1, now.sidebar[i].y1);
             CHECK(same_area(was.sidebar[i], now.sidebar[i]));
