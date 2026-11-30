@@ -1679,16 +1679,9 @@ TipRun tip_run(const Route& r, const PathPlan& plan, float head_y) {
         const SensorBand& b = plan.bands[i];
         if (b.merge)
             continue;
-        float best = kOnRoute, at = -1.0f;
-        for (float d = 0.0f; d <= total; d += 1.0f) {
-            const pg::PathPoint p = pg::path_point_at(r.path, d);
-            const float dist = std::hypot(p.x - b.at.x, p.y - b.at.y);
-            if (dist < best) {
-                best = dist;
-                at = d;
-            }
-        }
-        if (at < 0.0f)
+        float dist = 0.0f;
+        const float at = pg::path_project(r.path, b.at, &dist);
+        if (dist >= kOnRoute)
             continue;
         if (at > run.fill_end + 1.0f && at < run.next) {
             run.next = at;
