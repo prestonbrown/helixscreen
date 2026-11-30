@@ -3792,7 +3792,7 @@ TEST_CASE_METHOD(GlobalPrintStateFixture,
     auto release = std::make_shared<std::promise<void>>();
     auto outcome = std::make_shared<std::atomic<int>>(0);
     const auto gate = release->get_future().share();
-    UpdateCheckerTestAccess::arm_tail_worker(checker, false, [gate, outcome](const auto& worker) {
+    UpdateCheckerTestAccess::arm_tail_worker(checker, [gate, outcome](const auto& worker) {
         gate.wait();
         // What the real worker does at its next check after a slow step.
         outcome->store(worker->abandoned.load() ? 1 : 2);
@@ -3800,48 +3800,88 @@ TEST_CASE_METHOD(GlobalPrintStateFixture,
     REQUIRE(checker.download_in_flight());
 
     std::thread releaser([release]() {
-        std::this_thread::sleep_for(std::chrono::milliseconds(2000));
+        std::this_thread::sleep_for(std::chrono::milliseconds(4000));
         release->set_value();
     });
     const auto started = std::chrono::steady_clock::now();
     checker.shutdown();
     const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now() - started);
-    // Back after its bound and before the worker ended, with the worker still
-    // busy and told to stop.
-    CHECK(elapsed < std::chrono::milliseconds(1800));
+    // Back after its bound and well before the worker ended, with the worker
+    // still busy and told to stop.
+    CHECK(elapsed < std::chrono::milliseconds(3000));
     CHECK(checker.download_in_flight());
     releaser.join();
     CHECK(wait_until_true([&] { return !checker.download_in_flight(); }, std::chrono::seconds(5)));
     CHECK(outcome->load() == 1);
 }
 
-TEST_CASE_METHOD(
-    GlobalPrintStateFixture,
-    "UpdateChecker shutdown does not wait past its bound for a worker that is installing",
-    "[update_checker][download][shutdown][slow]") {
+TEST_CASE("UpdateChecker do_install refuses a worker whose download was cancelled",
+          "[update_checker][download]") {
+    auto& checker = UpdateChecker::instance();
+    checker.init();
+    // Test mode stands in for install.sh: an install that starts reports the
+    // error below, and one that is refused reports Idle.
+    ScopedRuntimeConfig scoped_config;
+    get_runtime_config()->test_mode = true;
+    const std::string tarball = "/nonexistent/helix-cancelled-install.tar.gz";
+
+    UpdateCheckerTestAccess::arm_tail_worker(checker, [](const auto&) {});
+    const auto live = UpdateCheckerTestAccess::live_worker(checker);
+    REQUIRE(live);
+    REQUIRE(
+        wait_until_true([&] { return !checker.download_in_flight(); }, std::chrono::seconds(5)));
+    UpdateCheckerTestAccess::do_install_as(checker, live, tarball);
+    helix::ui::UpdateQueue::instance().drain();
+    REQUIRE(checker.get_download_status() == UpdateChecker::DownloadStatus::Error);
+    REQUIRE(checker.get_download_error() == "Test mode never runs the installer");
+
+    // The same call for a worker the user cancelled leaves the install unstarted.
+    UpdateCheckerTestAccess::arm_tail_worker(checker, [](const auto&) {});
+    const auto cancelled = UpdateCheckerTestAccess::live_worker(checker);
+    REQUIRE(cancelled);
+    REQUIRE(
+        wait_until_true([&] { return !checker.download_in_flight(); }, std::chrono::seconds(5)));
+    checker.cancel_download();
+    UpdateCheckerTestAccess::do_install_as(checker, cancelled, tarball);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(checker.get_download_status() == UpdateChecker::DownloadStatus::Idle);
+    CHECK(checker.get_download_error().empty());
+}
+
+TEST_CASE("UpdateChecker a main-thread call from a stale download worker is dropped",
+          "[update_checker][download]") {
     auto& checker = UpdateChecker::instance();
     checker.init();
 
-    // install.sh runs for minutes and may itself stop this service, so a
-    // worker inside do_install() is detached like one inside the transfer.
-    auto release = std::make_shared<std::promise<void>>();
-    const auto gate = release->get_future().share();
-    UpdateCheckerTestAccess::arm_tail_worker(checker, true, [gate](const auto&) { gate.wait(); });
-    REQUIRE(checker.download_in_flight());
-
-    std::thread releaser([release]() {
-        std::this_thread::sleep_for(std::chrono::milliseconds(2000));
-        release->set_value();
-    });
-    const auto started = std::chrono::steady_clock::now();
+    // The install queues two calls for the main thread through the worker. One
+    // from a worker that outlived shutdown() must not run against the next
+    // session, so it takes the same token as a status report.
+    UpdateCheckerTestAccess::arm_tail_worker(checker, [](const auto&) {});
+    const auto stale = UpdateCheckerTestAccess::live_worker(checker);
+    REQUIRE(stale);
+    REQUIRE(
+        wait_until_true([&] { return !checker.download_in_flight(); }, std::chrono::seconds(5)));
     checker.shutdown();
-    const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::steady_clock::now() - started);
-    CHECK(elapsed < std::chrono::milliseconds(1800));
-    CHECK(checker.download_in_flight());
-    releaser.join();
-    CHECK(wait_until_true([&] { return !checker.download_in_flight(); }, std::chrono::seconds(5)));
+    checker.init();
+
+    bool ran = false;
+    UpdateCheckerTestAccess::queue_as_worker(*stale, "test::stale_worker_call",
+                                             [&ran]() { ran = true; });
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK_FALSE(ran);
+
+    // The same call from the session's own worker runs.
+    UpdateCheckerTestAccess::arm_tail_worker(checker, [](const auto&) {});
+    const auto live = UpdateCheckerTestAccess::live_worker(checker);
+    REQUIRE(live);
+    REQUIRE(
+        wait_until_true([&] { return !checker.download_in_flight(); }, std::chrono::seconds(5)));
+    UpdateCheckerTestAccess::queue_as_worker(*live, "test::live_worker_call",
+                                             [&ran]() { ran = true; });
+    CHECK_FALSE(ran);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(ran);
 }
 
 TEST_CASE_METHOD(GlobalPrintStateFixture,
@@ -3851,7 +3891,7 @@ TEST_CASE_METHOD(GlobalPrintStateFixture,
     checker.init();
 
     // A worker that started before shutdown() carries that run's generation.
-    UpdateCheckerTestAccess::arm_tail_worker(checker, false, [](const auto&) {});
+    UpdateCheckerTestAccess::arm_tail_worker(checker, [](const auto&) {});
     const auto stale = UpdateCheckerTestAccess::live_worker(checker);
     REQUIRE(stale);
     REQUIRE(

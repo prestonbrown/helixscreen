@@ -136,7 +136,7 @@ English and the render sites translate it through the plugin's `i18n/` pack
 | `version` | string | required | single line, at most 32 bytes |
 | `author` | string | empty | single line, at most 64 bytes |
 | `description` | string | empty | parsed and kept, but no screen displays it; the Plugins screen shows `name` and the plugin's status |
-| `helix_version` | string | empty | a HelixScreen version constraint; a plugin whose constraint fails the running version shows as *incompatible* |
+| `helix_version` | string | empty | a HelixScreen version constraint: one operator and one version, as `>=1.1.0`, never `>=1.1 <2.0` or `>=1.1.x`; a plugin whose constraint fails the running version shows as *incompatible* |
 | `permissions` | array | `[]` | zero or more of `gcode`, `moonraker_write`, `http`, `storage` (§9) |
 | `memory_mb` | integer | `2` | 1 to 64; the plugin's share of the plugin memory budget |
 | `icons` | object | `{}` | up to 16 custom icons drawn from PNGs in the plugin folder (Custom icons, below) |

@@ -92,19 +92,19 @@ class UpdateCheckerTestAccess {
     // the Complete/Restarting frames reaching the screen BEFORE the process
     // leaves -- cannot be observed without standing in for the exit. These
     // three seams do exactly that and nothing else; production never sets
-    // restart_action_, so the shipped path is unchanged.
+    // the restart action, so the shipped path is unchanged.
     // ------------------------------------------------------------------
 
     /// Replace ::_exit(0) (and the fork+exec that precedes it on unsupervised
     /// installs) with @p action. Pass nullptr to restore the real behaviour.
     /// Set it before anything can reach the restart; it is not synchronised.
     static void set_restart_action(UpdateChecker& c, std::function<void()> action) {
-        c.restart_action_ = std::move(action);
+        c.install_state_->restart_action = std::move(action);
     }
 
     /// Mark an install as running (or not) without running install.sh.
     static void set_installing(UpdateChecker& c, bool installing) {
-        c.installing_ = installing;
+        c.install_state_->installing.store(installing);
     }
 
     /// True while a recheck of a fresh self-restart sentinel is scheduled.
@@ -124,15 +124,16 @@ class UpdateCheckerTestAccess {
 
     /// Run the install step as the automatic scheduler would.
     static void do_install_automatic(UpdateChecker& c, const std::string& tarball_path) {
-        c.do_install(tarball_path, UpdateChecker::InstallOrigin::Automatic);
+        UpdateChecker::do_install(&c, c.make_install_plan(), tarball_path,
+                                  UpdateChecker::InstallOrigin::Automatic);
     }
 
-    /// Answer machine_busy_from_worker() without the main thread; nullptr restores it.
+    /// Answer machine_busy() without the main thread; nullptr restores it.
     static void set_machine_busy_hook(UpdateChecker& c, std::function<bool()> hook) {
         c.machine_busy_hook_ = std::move(hook);
     }
 
-    /// The main-thread question machine_busy_from_worker() asks; call on the test thread.
+    /// The main-thread question machine_busy() asks; call on the test thread.
     static bool machine_busy_on_main() {
         return UpdateChecker::machine_busy_on_main();
     }
@@ -150,23 +151,36 @@ class UpdateCheckerTestAccess {
     /// Stand in for a download worker that is past its transfer and still busy
     /// in @p body, which receives the worker's state. The real worker reaches
     /// that state only after a download, which a test cannot park there.
-    /// @p in_install marks it as inside do_install(), as the handshake does.
     static void arm_tail_worker(
-        UpdateChecker& c, bool in_install,
+        UpdateChecker& c,
         std::function<void(const std::shared_ptr<UpdateChecker::DownloadWorker>&)> body) {
+        // Assigning over a joinable thread terminates the process, so a
+        // worker an earlier case left finished but unjoined is joined here.
+        if (c.download_thread_.joinable()) {
+            c.download_thread_.join();
+        }
         c.download_worker_ =
             std::make_shared<UpdateChecker::DownloadWorker>(c.async_lifetime_.token());
-        c.download_worker_->in_install.store(in_install);
         c.download_thread_ =
             helix::make_thread([worker = c.download_worker_, body = std::move(body)]() {
-                struct ActiveGuard {
-                    std::shared_ptr<UpdateChecker::DownloadWorker> worker;
-                    ~ActiveGuard() {
-                        worker->active.store(false);
-                    }
-                } guard{worker};
+                UpdateChecker::DownloadWorker::ActiveGuard guard{worker};
                 body(worker);
             });
+    }
+
+    /// Queue a main-thread call the way do_install() does for that worker.
+    static void queue_as_worker(const UpdateChecker::DownloadWorker& worker, const char* tag,
+                                helix::ui::UpdateCallback fn) {
+        UpdateChecker::queue_on_main(const_cast<UpdateChecker::DownloadWorker*>(&worker), tag,
+                                     std::move(fn));
+    }
+
+    /// Run do_install() the way the download worker reaches it, on @p worker's state.
+    static void do_install_as(UpdateChecker& c,
+                              const std::shared_ptr<UpdateChecker::DownloadWorker>& worker,
+                              const std::string& tarball_path) {
+        UpdateChecker::do_install(&c, c.make_install_plan(), tarball_path,
+                                  UpdateChecker::InstallOrigin::User, worker.get());
     }
 
     /// The state of the last download worker started, if one was.
@@ -191,20 +205,20 @@ class UpdateCheckerTestAccess {
     /// marshalled main-thread call). Reset it so a second test can run the
     /// sequence again.
     static void reset_restart_state(UpdateChecker& c) {
-        c.restart_initiated_.store(false);
+        c.install_state_->restart_initiated.store(false);
     }
 
     /// Run the install step on @p tarball_path. Outside test mode this runs
     /// the tarball's install.sh against the host, so a caller sets
     /// RuntimeConfig::test_mode first.
     static void do_install(UpdateChecker& c, const std::string& tarball_path) {
-        c.do_install(tarball_path);
+        UpdateChecker::do_install(&c, c.make_install_plan(), tarball_path);
     }
 
     /// The download worker's question to the main thread before an automatic
     /// install runs install.sh.
     static bool machine_busy_from_worker(UpdateChecker& c) {
-        return c.machine_busy_from_worker();
+        return UpdateChecker::machine_busy(c.machine_busy_hook_);
     }
 
     /// What do_install() records once an automatic install has succeeded.
@@ -221,7 +235,7 @@ class UpdateCheckerTestAccess {
     /// Drive the worker-thread half of the post-install sequence directly.
     static void finish_install_and_restart(UpdateChecker& c, const std::string& install_root,
                                            const std::string& version) {
-        c.finish_install_and_restart(install_root, version);
+        UpdateChecker::finish_install_and_restart(&c, c.make_install_plan(version), install_root);
     }
 
     /// Land a check result the way the worker does; its subject writes are
