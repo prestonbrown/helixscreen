@@ -155,6 +155,21 @@ std::vector<std::pair<int, int>> coalesce_target_runs(const int16_t* buf, int fi
     return out;
 }
 
+TargetDash target_dash_pattern(int32_t plot_width, int32_t plot_height) {
+    // The plot size whose pattern is the reference 6/4, and the bounds.
+    constexpr int32_t kReferenceSide = 300;
+    constexpr int32_t kReferenceDash = 6;
+    constexpr int32_t kMinDash = 2;
+    constexpr int32_t kMaxDash = 10;
+    const int32_t side = LV_MAX(0, LV_MIN(plot_width, plot_height));
+    // Rounded to the nearest whole pixel: a dash per 50px of the shorter side.
+    const int32_t step = kReferenceSide / kReferenceDash;
+    const int32_t dash = LV_CLAMP(kMinDash, (side + step / 2) / step, kMaxDash);
+    // Gaps two thirds of the dash, rounded, so on and off stay in proportion.
+    const int32_t gap = LV_MAX(kMinDash, (dash * 2 + 1) / 3);
+    return {dash, gap};
+}
+
 // How many base ticks to advance between drawn X-axis labels so the labels do
 // not run into each other. Each of the tick_count labels gets an equal share of
 // plot_width; if that share is narrower than label_width + min_gap, only every
@@ -1118,6 +1133,7 @@ static void draw_target_lines_cb(lv_event_t* e) {
         return;
 
     bool history_mode = (graph->features & TEMP_GRAPH_FEATURE_TARGET_HISTORY) != 0;
+    const auto dash = helix::temp_graph_internal::target_dash_pattern(chart_width, chart_height);
 
     for (int i = 0; i < UI_TEMP_GRAPH_MAX_SERIES; i++) {
         ui_temp_series_meta_t* meta = &graph->series_meta[i];
@@ -1145,8 +1161,8 @@ static void draw_target_lines_cb(lv_event_t* e) {
             line_dsc.base.layer = layer;
             line_dsc.color = muted;
             line_dsc.width = 1;
-            line_dsc.dash_width = 6;
-            line_dsc.dash_gap = 4;
+            line_dsc.dash_width = dash.dash;
+            line_dsc.dash_gap = dash.gap;
             line_dsc.p1.x = cx1;
             line_dsc.p1.y = abs_y;
             line_dsc.p2.x = cx2;
@@ -1188,8 +1204,8 @@ static void draw_target_lines_cb(lv_event_t* e) {
         seg_dsc.base.layer = layer;
         seg_dsc.color = muted;
         seg_dsc.width = 1;
-        seg_dsc.dash_width = 6;
-        seg_dsc.dash_gap = 4;
+        seg_dsc.dash_width = dash.dash;
+        seg_dsc.dash_gap = dash.gap;
 
         auto segments = helix::temp_graph_internal::segment_target_buf(meta->target_deci_buf,
                                                                        meta->target_head);
