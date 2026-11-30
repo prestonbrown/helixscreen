@@ -18,6 +18,9 @@ TEST_HOST_RUN="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)/scripts/test-host-run.sh"
 setup() {
     load helpers
     load test_host_run_drop
+    # A land-gate running this file marks its own test-host runs as a gate's;
+    # each case here decides that for itself.
+    unset HELIX_TEST_GATE HELIX_TEST_GATE_PRIORITY
     export HELIX_TEST_HOST=testhost.invalid
     export HELIX_TEST_LOCK_DIR="$BATS_TEST_TMPDIR/locks"
     export HELIX_TEST_TREES_HOST="$BATS_TEST_TMPDIR/host-trees"

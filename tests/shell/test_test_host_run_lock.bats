@@ -25,6 +25,9 @@ SCRIPT="$WORKTREE_ROOT/scripts/test-host-run.sh"
 setup() {
     load helpers
     load test_host_run_drop
+    # A land-gate running this file marks its own test-host runs as a gate's;
+    # each case here decides that for itself.
+    unset HELIX_TEST_GATE HELIX_TEST_GATE_PRIORITY
     export HELIX_TEST_HOST=testhost.invalid
     export HELIX_TEST_LOCK_DIR="$BATS_TEST_TMPDIR"
     export TMPDIR="$BATS_TEST_TMPDIR"
@@ -941,6 +944,14 @@ exit 0'
     [ "$status" -eq 0 ]
     printf '%s\n' "$output" | grep -qE '^\[[0-9]{2}:[0-9]{2}:[0-9]{2}\] test-host: running at nice 19 \(non-gate run'
     printf '%s\n' "$output" | grep -qE '^MAKE: unit-sweep .* NICE: 19$'
+}
+
+@test "the step-down cases hold when the gate that runs this file exports its own mark" {
+    [ -z "${HELIX_STEP_DOWN_NESTED:-}" ] || skip "the nested run itself"
+    HELIX_STEP_DOWN_NESTED=1 HELIX_TEST_GATE=1 HELIX_TEST_GATE_PRIORITY=0 \
+        run bats -f 'steps down to nice 19|keeps its priority' "$BATS_TEST_FILENAME"
+    [ "$status" -eq 0 ] || { printf '%s\n' "$output"; return 1; }
+    [ "$(printf '%s\n' "$output" | grep -c '^ok ')" -eq 2 ]
 }
 
 @test "a gate's run keeps its priority, and HELIX_TEST_GATE_PRIORITY=0 leaves every run at its own" {
