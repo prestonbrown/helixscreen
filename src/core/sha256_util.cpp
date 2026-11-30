@@ -193,7 +193,12 @@ std::string compute_file_sha256(const std::string& file_path) {
     while ((n = std::fread(buf, 1, sizeof(buf), f)) > 0) {
         sha256_update(ctx, buf, n);
     }
+    // A read that failed hashed a prefix of the file, which is no digest of it.
+    const bool read_failed = std::ferror(f) != 0;
     std::fclose(f);
+    if (read_failed) {
+        return {};
+    }
 
     unsigned char hash[32];
     sha256_final(ctx, hash);
