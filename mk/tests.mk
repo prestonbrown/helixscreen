@@ -192,6 +192,17 @@ define run_tests_parallel
 	fi
 endef
 
+# One process for [slow][serial] cases ($(1): the filter), bounded like a
+# `make t` run by TEST_TIMEOUT, so a hang fails the tier and says so instead of
+# outliving whatever runs it. Leaves the run's exit status in $$?.
+define run_serial_slow
+	serial_rc=0; $(call timeout_run,$(TEST_TIMEOUT)) $(TEST_BIN) $(1) --durations yes || serial_rc=$$?; \
+	if [ $$serial_rc -eq 124 ] || [ $$serial_rc -eq 137 ]; then \
+		echo "$(RED)$(BOLD)✗ the [slow][serial] run was killed after $(TEST_TIMEOUT)s: a hung test (TEST_TIMEOUT)$(RESET)"; \
+	fi; \
+	(exit $$serial_rc)
+endef
+
 # Test selection for a gate. TEST_SELECT_CHANGED is the change as a
 # comma-separated list of paths (land-gate passes it); scripts/gate_select.py
 # reads the test build's dependency files and writes the Catch2 input file of
@@ -965,17 +976,6 @@ define run_slow_tiers
 	$(call run_tests_parallel,"[slow] ~[serial]",$(SLOW_SHARDS),$(SLOW_ORDER)); \
 	echo "$(CYAN)$(BOLD)Running [slow][serial] tests sequentially...$(RESET)"; \
 	$(call run_serial_slow,"[slow][serial]" --allow-running-no-tests)
-endef
-
-# One process for [slow][serial] cases ($(1): the filter), bounded like a
-# `make t` run by TEST_TIMEOUT, so a hang fails the tier and says so instead of
-# outliving whatever runs it. Leaves the run's exit status in $$?.
-define run_serial_slow
-	serial_rc=0; $(call timeout_run,$(TEST_TIMEOUT)) $(TEST_BIN) $(1) --durations yes || serial_rc=$$?; \
-	if [ $$serial_rc -eq 124 ] || [ $$serial_rc -eq 137 ]; then \
-		echo "$(RED)$(BOLD)✗ the [slow][serial] run was killed after $(TEST_TIMEOUT)s: a hung test (TEST_TIMEOUT)$(RESET)"; \
-	fi; \
-	(exit $$serial_rc)
 endef
 
 # Run only slow tests - for thorough validation before commit. Under
