@@ -32,6 +32,7 @@
 #include <chrono>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -1030,10 +1031,28 @@ class UpdateChecker {
     std::string download_error_;
     std::thread download_thread_;
     std::atomic<bool> download_cancelled_{false};
-    /// True from just before the worker is spawned until its body returns.
-    /// The re-entry guard and the shutdown reap both key off this rather than
-    /// download_status_, which a cancel resets to Idle under a live worker.
-    std::atomic<bool> download_worker_active_{false};
+
+    /// State of one download worker, shared by the checker and that worker. The
+    /// worker holds its own counted copy, so a worker that outlives shutdown()
+    /// or the checker itself clears `active` and reads `abandoned` through it
+    /// and touches nothing else of the checker.
+    struct DownloadWorker {
+        /// True from just before the worker is spawned until its body returns.
+        /// The re-entry guard and the shutdown reap both key off this rather
+        /// than download_status_, which a cancel resets to Idle under a live
+        /// worker.
+        std::atomic<bool> active{true};
+        /// Set once the checker stops waiting for the worker, by a reap that
+        /// detached it. The worker then drops its download at its next check.
+        /// init() never clears it, unlike shutting_down_ and
+        /// download_cancelled_, so the worker stays abandoned across the next
+        /// session's init().
+        std::atomic<bool> abandoned{false};
+    };
+    /// The live worker's state. It is created before the worker's thread and
+    /// never while a worker is alive, so a joinable download_thread_ always has
+    /// one behind it.
+    std::shared_ptr<DownloadWorker> download_worker_;
     /// Latched by perform_update_restart() so the marshalled LVGL-thread call
     /// and the worker's backstop cannot both fork+exec.
     std::atomic<bool> restart_initiated_{false};
@@ -1062,7 +1081,9 @@ class UpdateChecker {
     char download_text_buf_[256]{};
 
     // Download internals
-    void do_download(InstallOrigin origin);
+    /// Runs on the download worker. @p worker is that worker's own state: once
+    /// it reads abandoned, the worker touches nothing of the checker.
+    void do_download(InstallOrigin origin, DownloadWorker& worker);
     void do_install(const std::string& tarball_path, InstallOrigin origin = InstallOrigin::User);
 
     /**

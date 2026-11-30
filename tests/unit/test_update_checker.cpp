@@ -3718,6 +3718,31 @@ TEST_CASE_METHOD(GlobalPrintStateFixture,
     helix::ui::UpdateQueue::instance().drain();
 }
 
+TEST_CASE_METHOD(GlobalPrintStateFixture,
+                 "UpdateChecker a download abandoned by shutdown stays abandoned across a re-init",
+                 "[update_checker][download][shutdown][slow]") {
+    auto& checker = UpdateChecker::instance();
+    StalledHttpServer server;
+    arm_stalled_download(checker, server);
+
+    // The worker is parked in the transfer, so the reap gives up and detaches it.
+    checker.shutdown();
+    REQUIRE(checker.download_in_flight());
+
+    // A new printer session starts in this process. init() clears the checker's
+    // own shutdown and cancel flags; that must not revive the abandoned worker.
+    checker.init();
+    server.release();
+    CHECK(wait_until_true([&] { return !checker.download_in_flight(); }, std::chrono::seconds(20)));
+    helix::ui::UpdateQueue::instance().drain();
+
+    // An abandoned worker reports nothing on the re-initialized checker: the status
+    // is the Idle that shutdown() left, not the failure of its dropped transfer.
+    CHECK(checker.get_download_status() == UpdateChecker::DownloadStatus::Idle);
+    checker.clear_cache();
+    checker.shutdown();
+}
+
 TEST_CASE_METHOD(HelixTestFixture,
                  "UpdateChecker paints the terminal status before the restart runs",
                  "[update_checker][download][restart][slow]") {

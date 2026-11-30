@@ -1087,7 +1087,7 @@ lv_subject_t* UpdateChecker::changelog_visible_subject() {
 // Download Getters
 
 bool UpdateChecker::download_in_flight() const {
-    return download_worker_active_.load();
+    return download_worker_ && download_worker_->active.load();
 }
 
 UpdateChecker::DownloadStatus UpdateChecker::get_download_status() const {
@@ -1720,9 +1720,9 @@ void UpdateChecker::start_download(InstallOrigin origin) {
     // before trusted_download() returns, while
     // UpdatesSettingsOverlay::hide_update_download_modal() resets the status to
     // Idle the instant the user taps Cancel. An Install, Cancel, Install
-    // sequence passes that enum guard, so only download_worker_active_ below
+    // sequence passes that enum guard, so only the worker's own `active` below
     // refuses it.
-    if (download_worker_active_.load()) {
+    if (download_in_flight()) {
         spdlog::warn("[UpdateChecker] Previous download worker still running — refusing re-entry "
                      "(cancel is deferred; libhv cannot be interrupted)");
         report_download_status(DownloadStatus::Error, 0,
@@ -1743,25 +1743,29 @@ void UpdateChecker::start_download(InstallOrigin origin) {
     // Wrap — pthread_create EAGAIN under thread exhaustion throws
     // std::system_error; if this is invoked from a UI event-cb frame the
     // throw aborts via std::terminate ([L083]).
-    // Set BEFORE construction: the flag is what every later caller uses to tell
-    // "a worker exists" from "the status enum says something", and setting it
-    // inside the thread body would leave a window where neither is true.
-    download_worker_active_.store(true);
+    // The worker's state exists before its thread, and `active` is true from
+    // the start: it is what every later caller uses to tell "a worker exists"
+    // from "the status enum says something", and setting it inside the thread
+    // body would leave a window where neither is true.
+    auto worker = std::make_shared<DownloadWorker>();
+    download_worker_ = worker;
     try {
-        download_thread_ = helix::make_thread([this, origin]() {
+        download_thread_ = helix::make_thread([this, worker, origin]() {
             // Clears on every exit path, including a throw out of do_download()
             // (which would terminate anyway, but leaving the flag set would
-            // wedge every future attempt behind the re-entry guard).
+            // wedge every future attempt behind the re-entry guard). It goes
+            // through the worker's own copy, never through the checker: by the
+            // time this runs, the checker may be gone.
             struct ActiveGuard {
-                UpdateChecker* self;
+                std::shared_ptr<DownloadWorker> worker;
                 ~ActiveGuard() {
-                    self->download_worker_active_.store(false);
+                    worker->active.store(false);
                 }
-            } guard{this};
-            do_download(origin);
+            } guard{worker};
+            do_download(origin, *worker);
         });
     } catch (const std::system_error& e) {
-        download_worker_active_.store(false);
+        worker->active.store(false);
         spdlog::error("[UpdateChecker] Failed to spawn download thread: {}", e.what());
         report_download_status(DownloadStatus::Error, 0, lv_tr("System busy — try again"));
     }
@@ -1775,7 +1779,7 @@ void UpdateChecker::cancel_download() {
     // download_in_flight() stays true until then and start_download() refuses
     // re-entry on it — the caller resets download_status_ to Idle long before
     // the worker is actually gone.
-    if (download_worker_active_.load()) {
+    if (download_in_flight()) {
         spdlog::info("[UpdateChecker] Download cancel requested — the worker stops when the "
                      "current transfer ends");
     }
@@ -1785,22 +1789,28 @@ void UpdateChecker::reap_download_thread(std::chrono::milliseconds wait) {
     if (!download_thread_.joinable()) {
         return;
     }
+    DownloadWorker& worker = *download_worker_;
     const auto deadline = std::chrono::steady_clock::now() + wait;
-    while (download_worker_active_.load()) {
+    while (worker.active.load()) {
         if (std::chrono::steady_clock::now() >= deadline) {
             // Give up and detach. The worker is inside the synchronous
             // trusted_download() (req->timeout = 3600s, no abort hook),
-            // so joining would hang shutdown — and on the destructor path,
-            // process exit — for up to an hour. This is the same escape hatch
+            // so joining would hang shutdown, and on the destructor path
+            // process exit, for up to an hour. This is the same escape hatch
             // HttpExecutor::stop() takes, for the same reason.
             //
-            // Safe because shutting_down_ and download_cancelled_ are set
-            // before this is called: do_download() bails at its next check
-            // without touching a subject, mutex_, or the UpdateQueue.
+            // Safe because the worker is marked abandoned here. do_download()
+            // bails at its next check without touching a subject, mutex_, or
+            // the UpdateQueue, and it reads that mark and clears `active`
+            // through its own counted copy of the worker's state, so both
+            // outlive the checker. shutting_down_ and download_cancelled_ are
+            // set before this is called as well, but a later init() clears
+            // them; nothing clears `abandoned`.
             //
             // Not a violation of the "no detach for one-shot work" rule: that
             // rule is about SPAWNING detached (pthread_create EAGAIN then
             // std::terminate, #724/#837). The thread already exists here.
+            worker.abandoned.store(true);
             download_thread_.detach();
             return;
         }
@@ -1809,7 +1819,11 @@ void UpdateChecker::reap_download_thread(std::chrono::milliseconds wait) {
     download_thread_.join();
 }
 
-void UpdateChecker::do_download(InstallOrigin origin) {
+void UpdateChecker::do_download(InstallOrigin origin, DownloadWorker& worker) {
+    // A worker the checker has stopped waiting for touches nothing of it.
+    if (worker.abandoned.load() || shutting_down_.load())
+        return;
+
     std::string url;
     std::string version;
     size_t download_bytes = 0;
@@ -1867,11 +1881,17 @@ void UpdateChecker::do_download(InstallOrigin origin) {
         download_path = dir + kDownloadFilenameZip;
     }
 
+    // Never start the transfer on a worker the checker has stopped waiting
+    // for: the transfer has no abort hook and can run for an hour.
+    if (worker.abandoned.load() || shutting_down_.load())
+        return;
+
     spdlog::info("[UpdateChecker] Downloading {} to {}", url, download_path);
 
-    // Progress callback -- dispatches to LVGL thread
-    auto progress_cb = [this](size_t received, size_t total) {
-        if (download_cancelled_.load())
+    // Progress callback -- dispatches to LVGL thread. An abandoned worker's
+    // callback returns before it reads a member of the checker.
+    auto progress_cb = [this, &worker](size_t received, size_t total) {
+        if (worker.abandoned.load() || download_cancelled_.load())
             return;
 
         int percent = 0;
@@ -1893,10 +1913,11 @@ void UpdateChecker::do_download(InstallOrigin origin) {
     helix::tls::TransferFailure transfer;
     size_t result = helix::tls::trusted_download(url, download_path, progress_cb, &transfer);
 
-    if (shutting_down_.load()) {
-        // reap_download_thread() may have detached this thread and shutdown()
-        // may already have torn the subjects down. Clean up the partial file
-        // and touch nothing that belongs to the checker.
+    if (worker.abandoned.load() || shutting_down_.load()) {
+        // reap_download_thread() may have detached this thread, shutdown() may
+        // already have torn the subjects down, and on the destructor path the
+        // checker itself is gone. Clean up the partial file and touch nothing
+        // that belongs to the checker.
         std::remove(download_path.c_str());
         return;
     }
