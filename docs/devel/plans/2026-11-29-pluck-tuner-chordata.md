@@ -1,0 +1,52 @@
+# Pluck tuner: Chordata-style engine (#2212)
+
+Port the ideas of [Chordata](https://github.com/HydrateFrequently/Chordata) (GPL-3.0-or-later,
+`chordata_belts.py` at `70c04a0`) into the pluck libraries, so a plucked belt reads to about
+0.25 Hz on a toolhead accelerometer that also hears its own ringing. The comparison and the
+fixture analysis behind each stage: the #2212 notes comment.
+
+The user plucks one belt at a time, so the engine never separates A from B in the signal.
+Each pluck answers one question: what is this decaying tone, and is it a belt?
+
+## Stages
+
+Each stage lands with tests that read the committed fixtures (`tests/fixtures/belt_plucks/`)
+and synthetic signals. Synthetic signals may only veto a change, never set a threshold.
+
+1. **Spectrum and F + 2F scoring** (`pluck_engine.h`). A fine spectrum (about 0.1 Hz steps,
+   the zero-padded DFT at arbitrary frequencies through `HannWindowedSignal`), a per-bin noise
+   spectrum (from a quiet recording, or the pluck's own running median when there is none),
+   and `pluck_freq`: the F in target × 0.55 to 1.5 where F and 2F together stand highest above
+   the noise, 12 dB for the stronger and 6 dB for the weaker, parabolic interpolation on the
+   log spectrum. Acceptance: every A fixture reads 85.5 to 87 Hz, every B fixture 80.5 to 83.5 Hz
+   (the hard case reads from 2F), the weak pluck reads nothing.
+2. **Background and steady lines.** A quiet recording before listening: per-bin noise as a
+   percentile over overlapping windows, steady fan and motor lines masked (core only, ±1 Hz),
+   a hum warning when one sits on F or 2F. Replaces `QuietSpectrum`'s single median.
+3. **Toolhead taps.** Three taps learn the toolhead's lines (frequency, ring time, width) and
+   guard them (2 to 8 Hz). Near a guarded line, F counts only with a clear 2F.
+4. **Ring time.** Per-line decay from the two halves of the window: knock rejection (a tone
+   dying within 0.2 s with no pull at 2F), octave choice (the tone rings at least 1.4× longer
+   than 2F), and the session-adaptive knock gap.
+5. **Onsets and live readings.** Onsets from the band level (6 dB attack), 30 ms skip, 0.6 s
+   window, 0.45 s dead time, readings from 0.12 s after the onset past the pitch glide. Replaces
+   the total-RMS gate (`kMinRmsRatio`) and the envelope-shape gate in `PluckDetector`.
+6. **Aggregation.** Each pluck shown live; the average of the last plucks that agree within
+   1 Hz (up to 5); a 1 Hz other-belt guard; a guided A-then-B flow instead of Reset history.
+7. **Fitting toolhead lines out** (`_refine`). Only when a long-ringing line sits within 4 Hz
+   of F or 2F. Measure its CPU cost on CB1 and K1 first.
+8. **UI and hardware.** A panel only after a Voron session that records background, taps and
+   plucks with the USB microphone as reference, run beside Chordata itself. The
+   `BELT_TUNER.md` matrix (fan on/off, knocks, a loose belt, a second machine) gates it.
+
+## Retired as each stage lands
+
+HPS over 4 harmonics (`estimate_pitch`), `harmonic_concentration`, `kMinRmsRatio` and the
+envelope-shape gate, the span-formula search window (target × 0.55 to 1.5 replaces it; the
+span stays for tension in N). `BELT_TUNER.md` is rewritten at stage 5.
+
+## CPU
+
+The fine spectrum is computed only where it is read: the F band and twice it, about 2 × 100 Hz
+at 0.1 Hz on a 110 Hz target, so about 2000 frequencies over 1500 to 1900 samples per window.
+`belt_dsp_probe` measures it on CB1 before stage 5 runs it live.
