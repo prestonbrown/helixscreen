@@ -253,31 +253,41 @@ static int art_lane_of(lv_obj_t* slot) {
     return -1;
 }
 
-static void slot_pressed_cb(lv_event_t* e) {
-    lv_obj_t* slot = lv_event_get_current_target_obj(e);
-    // Over a drawn unit the whole lane lights while the finger is down: what will open.
-    if (const int lane = art_lane_of(slot); lane >= 0) {
+// The pressed look a slot shows under a touch, and keeps while its menu is open.
+static void show_slot_pressed(lv_obj_t* slot, bool pressed) {
+    // Over a drawn unit the whole lane lights: what will open.
+    if (const int lane = art_lane_of(slot); lane >= 0 && pressed) {
         s_tray.pressed_lane = lane;
         refresh_unit_view_marks();
+    } else if (!pressed && s_tray.pressed_lane >= 0) {
+        s_tray.pressed_lane = -1;
+        refresh_unit_view_marks();
     }
-    lv_obj_t* spool = lv_obj_find_by_name(slot, "spool_container");
-    if (spool) {
+    if (lv_obj_t* spool = lv_obj_find_by_name(slot, "spool_container")) {
         // The press lands on whichever child was hit, so a pressed-state
         // selector on the spool would miss most taps.
-        lv_obj_set_style_opa(spool, 140, 0); // DECLARATIVE_OK: press on any child
+        lv_obj_set_style_opa(spool, pressed ? 140 : LV_OPA_COVER, 0); // DECLARATIVE_OK: any child
     }
+}
+
+static void slot_pressed_cb(lv_event_t* e) {
+    show_slot_pressed(lv_event_get_current_target_obj(e), true);
 }
 
 static void slot_released_cb(lv_event_t* e) {
     lv_obj_t* slot = lv_event_get_current_target_obj(e);
-    if (s_tray.pressed_lane >= 0) {
-        s_tray.pressed_lane = -1;
-        refresh_unit_view_marks();
-    }
-    lv_obj_t* spool = lv_obj_find_by_name(slot, "spool_container");
-    if (spool) {
-        lv_obj_set_style_opa(spool, LV_OPA_COVER, 0); // DECLARATIVE_OK: see slot_pressed_cb
-    }
+    if (!lv_obj_has_state(slot, LV_STATE_CHECKED)) // its menu holds the look
+        show_slot_pressed(slot, false);
+}
+
+void helix::ui::ams_detail_mark_slot_menu(lv_obj_t* slot, bool open) {
+    if (!slot)
+        return;
+    if (open)
+        lv_obj_add_state(slot, LV_STATE_CHECKED);
+    else
+        lv_obj_remove_state(slot, LV_STATE_CHECKED);
+    show_slot_pressed(slot, open);
 }
 
 AmsDetailSlotResult ams_detail_create_slots(AmsDetailWidgets& w,
@@ -467,7 +477,8 @@ void ams_detail_destroy_slots(AmsDetailWidgets& w, helix::ui::WidgetRef slot_wid
     helix::ui::safe_delete_deferred(condemned);
 }
 
-bool helix::ui::ams_detail_error_in_view(const helix::AmsSystemInfo& info, int unit_index) {
+bool helix::ui::ams_detail_error_in_view(const helix::AmsSystemInfo& info, int unit_index,
+                                         helix::PathSegment error) {
     if (unit_index < 0 || unit_index >= static_cast<int>(info.units.size()))
         return true;
     const auto& unit = info.units[unit_index];
@@ -479,7 +490,13 @@ bool helix::ui::ams_detail_error_in_view(const helix::AmsSystemInfo& info, int u
         return in_unit(info.current_slot);
     if (info.units.size() == 1)
         return true;
-    // No lane is loaded: the error is this unit's if one of its slots reports one.
+    // No lane is loaded. A hub fault is the unit's whose hub reads the strand; a toolhead fault
+    // shows wherever the toolhead is drawn.
+    if (error == helix::PathSegment::HUB && unit.has_hub_sensor && unit.hub_sensor_triggered)
+        return true;
+    if (error == helix::PathSegment::TOOLHEAD)
+        return true;
+    // Otherwise the error is this unit's if one of its slots reports one.
     for (int s = 0; s < unit.slot_count; ++s) {
         const helix::SlotInfo* slot = info.get_slot_global(unit.first_slot_global_index + s);
         if (slot && slot->error.has_value())
@@ -1279,14 +1296,19 @@ bool ams_detail_setup_path_canvas(lv_obj_t* canvas, lv_obj_t* slot_grid, int uni
 
     // A unit-scoped view asks its own unit; the all-units view asks whether any has one.
     bool has_toolhead_sensor = false;
+    bool toolhead_reads = false;
     if (unit_index >= 0 && unit_index < static_cast<int>(info.units.size())) {
         has_toolhead_sensor = info.units[unit_index].has_toolhead_sensor;
+        toolhead_reads = info.units[unit_index].toolhead_sensor_triggered;
     } else {
         has_toolhead_sensor =
             std::any_of(info.units.begin(), info.units.end(),
                         [](const helix::AmsUnit& u) { return u.has_toolhead_sensor; });
+        toolhead_reads =
+            std::any_of(info.units.begin(), info.units.end(),
+                        [](const helix::AmsUnit& u) { return u.toolhead_sensor_triggered; });
     }
-    ui_filament_path_canvas_set_toolhead_sensor(canvas, has_toolhead_sensor);
+    ui_filament_path_canvas_set_toolhead_sensor(canvas, has_toolhead_sensor, toolhead_reads);
 
     // Pass slot_grid reference so draw callback can read actual slot positions
     // at render time — avoids setup-vs-draw timing mismatches across breakpoints.
@@ -1321,6 +1343,12 @@ bool ams_detail_setup_path_canvas(lv_obj_t* canvas, lv_obj_t* slot_grid, int uni
         }
     }
     ui_filament_path_canvas_set_active_slot(canvas, active_slot);
+    // A lane an operation works without seating it (one being ejected) streams on its own run.
+    {
+        const int local = info.operation_working_slot - slot_offset;
+        const bool own = local >= 0 && local < slot_count && local != active_slot;
+        ui_filament_path_canvas_set_working_slot(canvas, own ? local : -1);
+    }
 
     int global_active = (unit_index >= 0) ? active_slot + slot_offset : active_slot;
     if (global_active >= 0) {
@@ -1334,6 +1362,8 @@ bool ams_detail_setup_path_canvas(lv_obj_t* canvas, lv_obj_t* slot_grid, int uni
     if (action == helix::AmsAction::IDLE) {
         ui_filament_path_canvas_set_eject_mode(canvas, false);
     }
+    // Before the segment: the slide it starts flows the operation's way.
+    ui_filament_path_canvas_set_action(canvas, static_cast<int>(action));
 
     ui_filament_path_canvas_set_filament_segment(canvas, static_cast<int>(segment));
 
@@ -1348,11 +1378,12 @@ bool ams_detail_setup_path_canvas(lv_obj_t* canvas, lv_obj_t* slot_grid, int uni
         else if (progress >= 0 && action == helix::AmsAction::UNLOADING)
             fill = 100 - progress;
         ui_filament_path_canvas_set_bowden_fill(canvas, fill);
+        ui_filament_path_canvas_set_bowden_move_ms(canvas, info.bowden_move_ms);
     }
 
     // The system's error, only when it belongs to this view's unit.
     helix::PathSegment error_seg = backend->infer_error_segment();
-    if (!helix::ui::ams_detail_error_in_view(info, unit_index))
+    if (!helix::ui::ams_detail_error_in_view(info, unit_index, error_seg))
         error_seg = helix::PathSegment::NONE;
     ui_filament_path_canvas_set_error_segment(canvas, static_cast<int>(error_seg));
 

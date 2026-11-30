@@ -420,6 +420,71 @@ TEST_CASE("has_real_runout: a toolhead sensor on a multi-extruder lane system fo
     AmsState::instance().set_backend(nullptr);
 }
 
+namespace {
+
+// A load half mid-print: nothing seated (current_slot -1), a load running toward lane 2.
+class LoadHalf : public AmsBackendMock {
+  public:
+    LoadHalf() : AmsBackendMock(4) {}
+    [[nodiscard]] SlotInfo get_slot_info(int slot) const override {
+        SlotInfo info;
+        if (slot >= 0 && slot < 4) {
+            info.slot_index = slot;
+            info.global_index = slot;
+            info.status = SlotStatus::AVAILABLE;
+        }
+        return info;
+    }
+    [[nodiscard]] int get_current_slot() const override {
+        return -1;
+    }
+    [[nodiscard]] int get_current_tool() const override {
+        return -1;
+    }
+    [[nodiscard]] AmsSystemInfo get_system_info() const override {
+        AmsSystemInfo info = AmsBackendMock::get_system_info();
+        info.current_slot = -1;
+        info.action = action;
+        info.pending_target_slot = 2;
+        return info;
+    }
+    AmsAction action = AmsAction::LOADING;
+};
+
+} // namespace
+
+TEST_CASE("has_real_runout: a mid-print load half does not read the loading lane as run out",
+          "[runout][scope]") {
+    HelixTestFixture fx;
+    auto owned = std::make_unique<LoadHalf>();
+    LoadHalf& backend = *owned;
+    AmsState::instance().set_backend(std::move(owned));
+    auto& fsm = FilamentSensorManager::instance();
+    setup_four_lane_sensors(fsm);
+    get_printer_state().init_subjects(false);
+    helix::test::set_wire_state(get_printer_state(), PrintJobState::PRINTING);
+
+    SECTION("the loading lane's sensor empty before its filament arrives: no runout") {
+        fsm.update_from_status(make_sensor_status(2, false));
+        drain();
+        REQUIRE(fsm.has_any_runout());
+        CHECK_FALSE(fsm.has_real_runout());
+    }
+    SECTION("another lane, not the one being fed: no runout") {
+        fsm.update_from_status(make_sensor_status(1, false));
+        drain();
+        CHECK_FALSE(fsm.has_real_runout());
+    }
+    SECTION("the load over with nothing seated: the empty lane counts again") {
+        backend.action = AmsAction::IDLE;
+        fsm.update_from_status(make_sensor_status(2, false));
+        drain();
+        CHECK(fsm.has_real_runout());
+    }
+    helix::test::set_wire_state(get_printer_state(), PrintJobState::STANDBY);
+    AmsState::instance().set_backend(nullptr);
+}
+
 TEST_CASE("has_real_runout: no AMS backend -> behaves like has_any_runout", "[runout][scope]") {
     HelixTestFixture fx;
     AmsState::instance().set_backend(nullptr);

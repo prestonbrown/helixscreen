@@ -157,7 +157,10 @@ void ui_system_path_canvas_set_unit_hub_sensor(lv_obj_t* obj, int unit_index, bo
  * @param obj The system_path_canvas widget
  * @param has_toolhead_sensor Whether the system has a toolhead entry sensor
  */
-void ui_system_path_canvas_set_toolhead_sensor(lv_obj_t* obj, bool has_toolhead_sensor);
+/// @p triggered: the sensor reads filament. With nothing on the trunk and the error at the
+/// toolhead, the run into the head fills in the error color (a strand no lane owns).
+void ui_system_path_canvas_set_toolhead_sensor(lv_obj_t* obj, bool has_toolhead_sensor,
+                                               bool triggered = false);
 
 /**
  * @brief Set how far the active filament has reached (a PathSegment value)
@@ -180,6 +183,18 @@ void ui_system_path_canvas_set_error_segment(lv_obj_t* obj, int segment);
  */
 void ui_system_path_canvas_set_unit_lane(lv_obj_t* obj, int unit_index, int segment,
                                          uint32_t color);
+
+/**
+ * @brief Set the lane a physical tool holds: how far it reached at that tool (a PathSegment
+ *        value) and its filament color (0xRRGGBB)
+ *
+ * A tool other than the active one draws its line in this color once that reading reaches
+ * its toolhead, so a parked, loaded tool still shows its filament.
+ */
+namespace helix::ui {
+void ui_system_path_canvas_set_tool_lane(lv_obj_t* obj, int tool_index, int segment,
+                                         uint32_t color);
+} // namespace helix::ui
 
 /**
  * @brief Set the buffer on the output line (single-toolhead layout)

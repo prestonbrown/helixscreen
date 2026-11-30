@@ -13,6 +13,7 @@
 #include "ams_subscription_backend.h"
 #include "ams_tool_park.h"
 #include "async_lifetime_guard.h"
+#include "core/observer_guard.h"
 #include "error_event.h"
 #include "filament_slot_override_store.h"
 #include "lane_observation.h"
@@ -1251,6 +1252,45 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     [[nodiscard]] PathSegment compute_filament_segment_unlocked() const;
 
     /**
+     * @brief A hub sensor reads filament that no loaded lane accounts for
+     *
+     * Only while AFC is idle with no eject queued and no bypass engaged: during
+     * an operation the strand is passing through. AFC refuses every load with
+     * "Hub not clear" until the hub is cleared. Must be called with mutex_ held.
+     */
+    [[nodiscard]] bool hub_holds_unowned_strand_locked() const;
+    /// The hub AFC would refuse a load through right now: its sensor reads filament, a lane
+    /// routed through it is not direct, and no lane through it is seated. AFC.py TOOL_LOAD
+    /// refuses with "Hub not clear" on `hub_obj.state and not is_direct_hub()`. Empty when
+    /// none, or when not idle_for_strand_fault_locked(). Must be called with mutex_ held.
+    [[nodiscard]] std::string stranded_hub_locked() const;
+    /// Start or end the hold on stranded_hub_locked(); true when a republish is due once the
+    /// hold elapses. Must be called with mutex_ held.
+    bool track_hub_strand_locked();
+    /// Republish state once the hub strand hold elapses. Main thread or any: marshals itself.
+    void arm_hub_strand_timer();
+    /// Watch the print lifecycle so a strand a print held back is weighed when it ends. Main
+    /// thread; a no-op without an API or LVGL.
+    void watch_print_lifecycle();
+    /// The print lifecycle moved: start the hub strand hold if a strand now counts.
+    void on_print_lifecycle_changed();
+    /// The toolhead sensor reads filament no lane owns (toolhead_filament_unaccounted()), under
+    /// the same idle conditions as the hub's. Must be called with mutex_ held.
+    [[nodiscard]] bool toolhead_holds_unowned_strand_locked() const;
+    /// AFC idle with no error, no eject queued and no bypass engaged: a strand a sensor reads
+    /// is not passing through. Must be called with mutex_ held.
+    [[nodiscard]] bool idle_for_strand_fault_locked() const;
+    /// Any toolhead sensor reads filament. Must be called with mutex_ held.
+    [[nodiscard]] bool toolhead_sensor_reads_locked() const;
+    /// toolhead_filament_unaccounted() with mutex_ already held.
+    [[nodiscard]] bool toolhead_filament_unaccounted_locked() const;
+
+    /// Set @p unit's hub sensor fields from hub_sensors_ through the hubs its unit
+    /// object lists, else a hub named after it. Leaves them alone when neither
+    /// names one. Must be called with mutex_ held.
+    void apply_unit_hub_sensor_locked(AmsUnit& unit) const;
+
+    /**
      * @brief Reduce the parsed unit roster to one system-wide topology (no locking)
      *
      * Internal helper called from locked contexts to avoid deadlock, since
@@ -1410,8 +1450,16 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// initialize_slots() together with the registry it mirrors.
     std::unordered_map<std::string, AfcLaneSensors> lane_sensors_;
     std::unordered_map<std::string, bool> hub_sensors_; ///< Per-hub sensor state, keyed by hub name
-    bool tool_start_sensor_{false};                     ///< Toolhead entry sensor
-    bool tool_end_sensor_{false};                       ///< Toolhead exit/nozzle sensor
+    /// When the hub reading a strand no lane owns (stranded_hub_locked()) began, and the one-shot
+    /// that republishes state once it has held kHubStrandHold.
+    std::optional<std::chrono::steady_clock::time_point> hub_strand_since_;
+    helix::ui::LvglTimerGuard hub_strand_timer_;
+    /// Re-weighs the strand faults when a print stops holding the machine, which no AFC frame
+    /// need follow. Main thread.
+    ::ObserverGuard print_lifecycle_observer_;
+    static constexpr std::chrono::milliseconds kHubStrandHold{2000};
+    bool tool_start_sensor_{false}; ///< Toolhead entry sensor
+    bool tool_end_sensor_{false};   ///< Toolhead exit/nozzle sensor
 
     /// Per-extruder toolhead sensors + the lane each names as loaded, keyed by
     /// AFC_extruder name. tool_start_sensor_ / tool_end_sensor_ above stay as
@@ -1716,6 +1764,17 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// Temporary: will be replaced by direct Moonraker status query when AFC
     /// exposes tool_cut/form_tip in get_status().
     void update_tip_method_from_config();
+    /// tip_method from tip_config_ and the hubs' own `cut` status. Must be called with mutex_ held.
+    void refresh_tip_method_locked();
+    /// What AFC.cfg says about the tip, once it has loaded.
+    struct TipConfig {
+        bool tool_cut = false;
+        bool hub_cut = false;
+        bool form_tip = false;
+    };
+    std::optional<TipConfig> tip_config_;
+    /// Each hub's `cut` from its AFC_hub status object.
+    std::unordered_map<std::string, bool> hub_cut_;
 
     /// Helper to get macro variable as float
     float get_macro_var_float(const std::string& key, float default_val) const;
@@ -1745,6 +1804,9 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// Publish the eject queue as AmsSystemInfo::hidden_operation, and emit
     /// a state change when it flips. Takes mutex_; call without it held.
     void set_eject_queue_running(bool running);
+    /// Publish the lane the eject queue is working as AmsSystemInfo::operation_working_slot
+    /// (empty: none), and emit EVENT_STATE_CHANGED when it moves.
+    void set_ejecting_lane(const std::string& lane_name);
 
   protected:
     /// Dispatch a LANE_UNLOAD via api_->execute_gcode with completion callbacks

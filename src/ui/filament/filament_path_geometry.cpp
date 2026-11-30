@@ -119,6 +119,48 @@ void split_path(const FilamentPath& p, float d, FilamentPath& head, FilamentPath
     }
 }
 
+float path_project(const FilamentPath& p, PathPoint q, float* dist_out) {
+    float best_d = 0.0f;
+    float best = INFINITY;
+    float accum = 0.0f;
+    for (int i = 0; i < p.count; ++i) {
+        const PathSeg& s = p.segs[i];
+        const float len = seg_length(s);
+        float into = 0.0f;
+        if (s.type == PathSeg::LINE) {
+            const float dx = s.p1.x - s.p0.x;
+            const float dy = s.p1.y - s.p0.y;
+            if (len > 0.0f)
+                into = std::clamp(((q.x - s.p0.x) * dx + (q.y - s.p0.y) * dy) / len, 0.0f, len);
+        } else if (s.radius > 0.0f) {
+            // Turn from the start angle to q, in the sweep's direction, in [0, 2pi).
+            const float sgn = (s.sweep >= 0.0f) ? 1.0f : -1.0f;
+            constexpr float two_pi = 6.28318530718f;
+            float turn = sgn * (std::atan2(q.y - s.center.y, q.x - s.center.x) - s.start_angle);
+            turn = std::fmod(turn, two_pi);
+            if (turn < 0.0f)
+                turn += two_pi;
+            const float span = std::fabs(s.sweep);
+            if (turn <= span) {
+                into = turn * s.radius;
+            } else {
+                // Past the arc: whichever end it wraps nearer to.
+                into = (turn - span < two_pi - turn) ? len : 0.0f;
+            }
+        }
+        const PathPoint at = path_point_at(p, accum + into);
+        const float dist = std::hypot(q.x - at.x, q.y - at.y);
+        if (dist < best) {
+            best = dist;
+            best_d = accum + into;
+        }
+        accum += len;
+    }
+    if (dist_out)
+        *dist_out = p.count > 0 ? best : 0.0f;
+    return best_d;
+}
+
 PathPoint path_point_at(const FilamentPath& p, float d, PathPoint* tangent_out) {
     if (p.count <= 0) {
         if (tangent_out)

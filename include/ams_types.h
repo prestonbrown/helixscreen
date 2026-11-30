@@ -1527,9 +1527,10 @@ struct AmsUnit {
     std::optional<EnvironmentData> environment; ///< Per-unit temp/humidity (nullopt = no sensors)
 
     // Sensors (Happy Hare)
-    bool has_encoder = false;         ///< Has filament encoder
-    bool has_toolhead_sensor = false; ///< Has toolhead filament sensor
-    bool has_slot_sensors = false;    ///< Has per-slot sensors
+    bool has_encoder = false;               ///< Has filament encoder
+    bool has_toolhead_sensor = false;       ///< Has toolhead filament sensor
+    bool toolhead_sensor_triggered = false; ///< That sensor reads filament now
+    bool has_slot_sensors = false;          ///< Has per-slot sensors
 
     // Hub/combiner sensor (AFC Box Turtle, Night Owl, etc.)
     bool has_hub_sensor = false;       ///< Unit has a hub/combiner sensor
@@ -1726,6 +1727,10 @@ struct AmsSystemInfo {
     /// which is what its other consumers read; only the loaded card's position
     /// header follows the work through this field.
     int operation_working_slot = -1;
+
+    /// How long the backend expects a load or unload to take across the bowden, in ms (-1:
+    /// unknown). Paces the path's simulated filament tip.
+    int bowden_move_ms = -1;
 
     /// Whether a toolhead is on the carriage. UNKNOWN on machines without one,
     /// which is every backend except the toolchanger-capable ones — they are
@@ -1970,15 +1975,34 @@ struct AmsSystemInfo {
     }
 
     /**
+     * @brief The lane an operation is feeding toward a toolhead it has not reached yet
+     *
+     * With nothing seated (current_slot < 0) and an operation running: the
+     * toolchange or load target, else the lane the operation works. -1 otherwise.
+     * A mid-print toolchange spends its load half here, and that lane's sensors
+     * read empty until its filament arrives.
+     */
+    [[nodiscard]] int loading_slot() const {
+        if (current_slot >= 0 || action == AmsAction::IDLE || action == AmsAction::ERROR) {
+            return -1;
+        }
+        return pending_target_slot >= 0 ? pending_target_slot : operation_working_slot;
+    }
+
+    /**
      * @brief The lane the filament path draws as active
      *
      * The destination of a toolchange under way, else the seated slot. An
      * unload is still retracting the seated strand, so it keeps the seated
-     * lane even while the toolchange already names its target.
+     * lane even while the toolchange already names its target. A load that
+     * names no target (a console or macro load) routes the lane it works.
      */
     [[nodiscard]] int path_active_slot() const {
         if (pending_target_slot >= 0 && action != AmsAction::UNLOADING) {
             return pending_target_slot;
+        }
+        if (current_slot < 0 && action == AmsAction::LOADING) {
+            return operation_working_slot;
         }
         return current_slot;
     }

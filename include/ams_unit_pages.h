@@ -40,8 +40,8 @@ std::vector<UnitPage> build_unit_pages(const AmsSystemInfo& info,
 /// Index of the page showing @p unit_index, or -1.
 int page_of_unit(const std::vector<UnitPage>& pages, int unit_index);
 
-/// The page to open on: the page of the unit holding info.path_active_slot(), else 0
-/// (-1 when there are no pages).
+/// The page to open on: the page of the unit holding info.path_active_slot(), else the one
+/// holding info.operation_working_slot, else 0 (-1 when there are no pages).
 int initial_unit_page(const std::vector<UnitPage>& pages, const AmsSystemInfo& info);
 
 } // namespace helix::ui

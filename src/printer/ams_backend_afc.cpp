@@ -12,6 +12,7 @@
 #include "ams_status_json.h"
 #include "config.h"
 #include "core/error_reporting.h"
+#include "core/observer_factory.h"
 #include "core/text_io.h"
 #include "core/update_queue.h"
 #include "dryer_request.h"
@@ -29,7 +30,9 @@
 #include "lane_translation.h"
 #include "lvgl.h"
 #include "notice.h"
+#include "print_lifecycle_state.h"
 #include "printer_discovery.h"
+#include "printer_state.h"
 #include "settings_manager.h"
 #include "system/afc_message_dedup.h"
 #include "toolchanger_addon.h"
@@ -137,6 +140,13 @@ std::string humanize_state(std::string_view raw) {
 // state returns its untranslated catalog key, which AmsState translates at
 // display time so the label follows a language switch. Unknown states fall back
 // to humanize_state(): untranslated, but readable.
+/// The status line while a hub holds a strand no loaded lane accounts for.
+constexpr const char* kHubStrandDetail =
+    TR_NOOP("Filament is in the hub with no lane loaded. Clear the hub to load.");
+/// The status line while the toolhead sensor reads filament no loaded lane owns.
+constexpr const char* kToolheadStrandDetail =
+    TR_NOOP("Filament is at the toolhead with no lane loaded.");
+
 std::string afc_state_detail(std::string_view raw) {
     struct StateLabel {
         const char* token;
@@ -179,7 +189,8 @@ AmsBackendAfc::AmsBackendAfc(IMoonrakerAPI* api, IMoonrakerClient* client)
     system_info_.endless_spool_enabled = caps.supports_endless_spool;
     system_info_.supports_bypass = caps.supports_bypass;
     system_info_.supports_purge = caps.supports_purge;
-    system_info_.tip_method = caps.tip_method;
+    // Unknown until AFC.cfg says: no tip step is shown rather than a cut the machine may lack.
+    system_info_.tip_method = TipMethod::NONE;
     // Default to hardware sensor. Actual detection happens in set_discovered_sensors()
     // which checks for "filament_switch_sensor virtual_bypass" in the Klipper objects list.
     system_info_.has_hardware_bypass_sensor = true;
@@ -261,6 +272,7 @@ void AmsBackendAfc::on_started() {
     // whole namespace on every boot), so HelixScreen keeps only what AFC
     // cannot hold in its own.
     open_lane_record_store("afc", kOverrideNamespace);
+    watch_print_lifecycle();
 
     detect_afc_version();
     detect_afc_commands();
@@ -379,7 +391,8 @@ nlohmann::json AmsBackendAfc::required_status_objects(const std::vector<std::str
                                                     "tool_loaded",
                                                     "vendor_name",
                                                     "weight"});
-    static const json hub_fields = json::array({"state", "afc_bowden_length"});
+    // Every key parse_hub() reads: "cut" is the hub's own cutter, which decides the tip method.
+    static const json hub_fields = json::array({"state", "afc_bowden_length", "cut"});
     static const json buffer_fields = json::array(
         {"state", "distance_to_fault", "error_sensitivity", "fault_detection_enabled", "lanes"});
     // Every key parse_afc_extruder() reads. on_shuttle is the only signal for
@@ -501,6 +514,33 @@ AmsSystemInfo AmsBackendAfc::get_system_info() const {
 
     auto info = slots_.build_system_info(system_info_);
 
+    // The status line names a strand no loaded lane owns. The hub's comes first: AFC refuses
+    // every load until the hub is clear.
+    if (info.operation_detail.empty() || info.operation_detail == afc_state_detail("Idle")) {
+        if (hub_holds_unowned_strand_locked())
+            info.operation_detail = kHubStrandDetail;
+        else if (toolhead_holds_unowned_strand_locked())
+            info.operation_detail = kToolheadStrandDetail;
+    }
+    // A load AFC runs on its own (TOOL_LOAD from the console or a macro) names its lane only in
+    // current_lane until the toolhead holds it: that is the lane the operation works.
+    if (info.operation_working_slot < 0 && toolhead_lane_.empty() && !active_load_lane_.empty() &&
+        ams_action_is_busy(info.action)) {
+        info.operation_working_slot = slots_.index_of(active_load_lane_);
+    }
+    // AFC moves the bowden at long_moves_speed (AFC.cfg, default 100 mm/s) over the hub's
+    // afc_bowden_length.
+    {
+        float speed = 100.0f;
+        if (afc_config_ && afc_config_->is_loaded())
+            speed = afc_config_->parser().get_float("AFC", "long_moves_speed", speed);
+        if (speed > 0.0f && bowden_length_ > 0.0f)
+            info.bowden_move_ms = static_cast<int>(bowden_length_ / speed * 1000.0f);
+    }
+    // Each unit with a toolhead sensor carries its reading, for the path to draw.
+    const bool head_reads = toolhead_sensor_reads_locked();
+    for (auto& unit : info.units)
+        unit.toolhead_sensor_triggered = unit.has_toolhead_sensor && head_reads;
     return info;
 }
 
@@ -741,7 +781,15 @@ PathSegment AmsBackendAfc::get_slot_filament_segment(int slot_index) const {
 
 PathSegment AmsBackendAfc::infer_error_segment() const {
     std::lock_guard<std::mutex> lock(mutex_);
-    return error_segment_;
+    if (error_segment_ != PathSegment::NONE)
+        return error_segment_;
+    // A strand at the toolhead is marked there; the path's hub band also shows a hub that
+    // reads the same strand.
+    if (toolhead_holds_unowned_strand_locked())
+        return PathSegment::TOOLHEAD;
+    if (hub_holds_unowned_strand_locked())
+        return PathSegment::HUB;
+    return PathSegment::NONE;
 }
 
 bool AmsBackendAfc::slot_has_prep_sensor(int slot_index) const {
@@ -932,14 +980,32 @@ AmsBackendAfc::toolchange_phase_template(StepOperationType op) const {
     // then forward again. The bar has no notion of a repeated step, so the
     // trailing wipe re-reports the brush phase; AmsState::set_narration_phase()
     // latches the high-water index and swallows it.
+    //
+    // The tip step follows AFC.cfg (update_tip_method_from_config()): a cut where a cutter is
+    // on, tip forming where form_tip is, and no step while neither is, or is not yet known.
+    TipMethod tip = TipMethod::NONE;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        tip = system_info_.tip_method;
+    }
+    const auto with_tip = [tip](std::vector<ToolchangePhase> phases) {
+        if (tip == TipMethod::CUT)
+            phases.insert(phases.begin() + 1, {"cut", "Cut tip", true});
+        else if (tip == TipMethod::TIP_FORM)
+            phases.insert(phases.begin() + 1, {"form_tip", "Form tip", true});
+        return phases;
+    };
     switch (op) {
     case StepOperationType::LOAD_SWAP:
-        return {
-            {"heat", "Heat nozzle", false},       {"cut", "Cut tip", true},
-            {"unload", "Unload filament", false}, {"feed", "Feed filament", false},
-            {"poop", "Purge to bucket", true},    {"brush", "Brush nozzle", true},
-            {"kick", "Kick away", true},          {"load", "Load complete", false},
-        };
+        return with_tip({
+            {"heat", "Heat nozzle", false},
+            {"unload", "Unload filament", false},
+            {"feed", "Feed filament", false},
+            {"poop", "Purge to bucket", true},
+            {"brush", "Brush nozzle", true},
+            {"kick", "Kick away", true},
+            {"load", "Load complete", false},
+        });
     case StepOperationType::LOAD_FRESH:
         return {
             {"heat", "Heat nozzle", false},    {"feed", "Feed filament", false},
@@ -947,11 +1013,10 @@ AmsBackendAfc::toolchange_phase_template(StepOperationType op) const {
             {"kick", "Kick away", true},       {"load", "Load complete", false},
         };
     case StepOperationType::UNLOAD:
-        return {
+        return with_tip({
             {"heat", "Heat nozzle", false},
-            {"cut", "Cut tip", true},
             {"unload", "Retract filament", false},
-        };
+        });
     }
     return {};
 }
@@ -1002,6 +1067,10 @@ AmsBackendAfc::match_narration_phase(const std::string& narration) const {
         return "poop";
     if (has("kick"))
         return "kick";
+    // AFC_form_tip.py prefixes every step "AFC-TIP-FORM:", its retraction step included, so
+    // this precedes the retract needle.
+    if (has("tip form"))
+        return "form_tip";
     // Before the retract needle: AFC_Cut says "Retract Filament for Cut", which
     // is part of the cut, not the old filament coming out of the toolhead.
     if (has("cut"))
@@ -1111,6 +1180,105 @@ bool AmsBackendAfc::is_narration_drift_candidate(const std::string& line) const 
     return true;
 }
 
+bool AmsBackendAfc::idle_for_strand_fault_locked() const {
+    // The same print check as the unclaimed-toolhead prompt: a job holding the machine owns
+    // the path, and its own faults speak for it.
+    const bool printing =
+        api_ && job_holds_machine(api_->printer_state().print_state().get_print_lifecycle());
+    return !printing && !error_state_ && !bypass_active_ &&
+           system_info_.action == AmsAction::IDLE && !system_info_.hidden_operation;
+}
+
+bool AmsBackendAfc::toolhead_holds_unowned_strand_locked() const {
+    return idle_for_strand_fault_locked() && toolhead_filament_unaccounted_locked();
+}
+
+std::string AmsBackendAfc::stranded_hub_locked() const {
+    if (!idle_for_strand_fault_locked()) {
+        return {};
+    }
+    auto seated = [this](const std::string& lane) {
+        if (lane == toolhead_lane_)
+            return true;
+        for (const auto& [ext_name, ext] : extruder_sensors_) {
+            if (ext.lane_loaded == lane)
+                return true;
+        }
+        return false;
+    };
+    for (const auto& [hub, triggered] : hub_sensors_) {
+        if (!triggered)
+            continue;
+        // Only a hub a lane loads through: a direct lane's routing names no hub.
+        bool routed = false;
+        bool owned = false;
+        for (const auto& [lane, lane_hub] : lane_hub_routing_) {
+            if (lane_hub != hub)
+                continue;
+            routed = true;
+            owned = owned || seated(lane);
+        }
+        if (routed && !owned)
+            return hub;
+    }
+    return {};
+}
+
+bool AmsBackendAfc::track_hub_strand_locked() {
+    if (stranded_hub_locked().empty()) {
+        hub_strand_since_.reset();
+        return false;
+    }
+    if (hub_strand_since_)
+        return false;
+    hub_strand_since_ = std::chrono::steady_clock::now();
+    return true;
+}
+
+void AmsBackendAfc::watch_print_lifecycle() {
+    if (!api_ || !lv_is_initialized())
+        return;
+    auto& print = api_->printer_state().print_state();
+    print_lifecycle_observer_ = helix::ui::observe_print_lifecycle(
+        print.get_print_lifecycle_subject(), this,
+        [](AmsBackendAfc* self, PrintState) { self->on_print_lifecycle_changed(); },
+        print.get_static_subjects_lifetime());
+}
+
+void AmsBackendAfc::on_print_lifecycle_changed() {
+    bool arm = false;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        arm = track_hub_strand_locked();
+    }
+    if (arm)
+        arm_hub_strand_timer();
+    emit_event(EVENT_STATE_CHANGED);
+}
+
+void AmsBackendAfc::arm_hub_strand_timer() {
+    auto tok = lifetime_.token();
+    tok.defer("AmsBackendAfc::arm_hub_strand_timer", [this]() {
+        if (!lv_is_initialized())
+            return;
+        // A touch past the hold, so the read that follows sees it elapsed.
+        hub_strand_timer_.reset(lv_timer_create(
+            [](lv_timer_t* timer) {
+                auto* self = static_cast<AmsBackendAfc*>(lv_timer_get_user_data(timer));
+                self->hub_strand_timer_.reset();
+                self->emit_event(EVENT_STATE_CHANGED);
+            },
+            static_cast<uint32_t>(kHubStrandHold.count() + 100), this));
+        lv_timer_set_repeat_count(hub_strand_timer_.get(), 1);
+    });
+}
+
+bool AmsBackendAfc::hub_holds_unowned_strand_locked() const {
+    // Held, not a flash: filament crossing the sensor on insertion or a settle must not raise it.
+    return !stranded_hub_locked().empty() && hub_strand_since_ &&
+           std::chrono::steady_clock::now() - *hub_strand_since_ >= kHubStrandHold;
+}
+
 PathSegment AmsBackendAfc::compute_filament_segment_unlocked() const {
     // Must be called with mutex_ held!
     // Returns the furthest point filament has reached based on sensor states.
@@ -1199,6 +1367,7 @@ PathSegment AmsBackendAfc::compute_filament_segment_unlocked() const {
 
 void AmsBackendAfc::handle_status(const nlohmann::json& params) {
     bool state_changed = false;
+    bool arm_strand_hold = false;
     std::string deferred_error_event; // Collect error event to emit outside lock
 
     // Read the whole frame before taking mutex_; only applying it needs the lock.
@@ -1460,6 +1629,7 @@ void AmsBackendAfc::handle_status(const nlohmann::json& params) {
         // (#1229). No-op on every backend without a toolchanger.
         apply_mount_state(extruder_set_active_slot, afc_stated_unloaded);
         refresh_carriage_can_be_empty_locked();
+        arm_strand_hold = track_hub_strand_locked();
 
         // Backstop for a frame that never terminates the operation. Runs with
         // mutex_ held; the emit happens below, outside it. A flip to ERROR is
@@ -1470,6 +1640,10 @@ void AmsBackendAfc::handle_status(const nlohmann::json& params) {
         if (system_info_.action != action_before_timeout) {
             state_changed = true;
         }
+    }
+
+    if (arm_strand_hold) {
+        arm_hub_strand_timer();
     }
 
     // Emit events OUTSIDE the lock to avoid deadlock with callbacks
@@ -1881,8 +2055,13 @@ void AmsBackendAfc::apply_afc_state(const afc::StateDelta& afc, std::string& def
         toolhead_lane_ = afc.current_load.value_or("");
     }
 
-    if (!loaded_lane.empty()) {
-        int slot_index = slots_.index_of(loaded_lane);
+    // What the toolhead holds is current_load's alone. current_lane names a lane
+    // AFC was working on, and a load that failed leaves it set with nothing
+    // loaded. A frame that does not mention current_load leaves this alone.
+    const std::string stated_load =
+        afc.mentions_load ? afc.current_load.value_or("") : std::string{};
+    if (!stated_load.empty()) {
+        int slot_index = slots_.index_of(stated_load);
         if (slot_index >= 0) {
             system_info_.current_slot = slot_index;
             current_slot_set_by_afc_state = true;
@@ -1892,12 +2071,12 @@ void AmsBackendAfc::apply_afc_state(const afc::StateDelta& afc, std::string& def
                 spdlog::trace("[AMS AFC] Derived current_tool T{} from slot {}", mapped,
                               slot_index);
             }
-            spdlog::debug("[AMS AFC] Current lane: '{}' (slot {})", loaded_lane,
+            spdlog::debug("[AMS AFC] Current load: '{}' (slot {})", stated_load,
                           system_info_.current_slot);
         } else {
-            spdlog::warn("[AMS AFC] Current lane '{}' not found in slot registry ({} slots) "
+            spdlog::warn("[AMS AFC] Current load '{}' not found in slot registry ({} slots) "
                          "— toolhead loaded state will not display correctly",
-                         loaded_lane, slots_.slot_count());
+                         stated_load, slots_.slot_count());
         }
     }
 
@@ -1905,14 +2084,10 @@ void AmsBackendAfc::apply_afc_state(const afc::StateDelta& afc, std::string& def
     // "filament_loaded" key, nor a "current_tool" one (AFC.py get_status(),
     // v1.2.0 and v1.1.0), so the tool number only ever comes from the
     // slot→tool mapping resolved above.
-    if (!loaded_lane.empty()) {
-        // current_load/current_lane being set to a lane name is treated as
-        // "loaded" — it may briefly read loaded during an in-progress load,
-        // but it is the best signal the object carries.
+    if (!stated_load.empty()) {
         system_info_.filament_loaded = true;
-        spdlog::debug("[AMS AFC] Filament loaded=true (derived from current_lane='{}')",
-                      loaded_lane);
-    } else if (afc.lane_stated_null) {
+        spdlog::debug("[AMS AFC] Filament loaded=true (current_load='{}')", stated_load);
+    } else if (afc.mentions_load) {
         system_info_.filament_loaded = false;
         system_info_.current_slot = -1;
         system_info_.current_tool = -1;
@@ -1921,7 +2096,7 @@ void AmsBackendAfc::apply_afc_state(const afc::StateDelta& afc, std::string& def
         // decides WHICH tool is current; it does not get to invent filament AFC
         // just told us is not there.
         afc_stated_unloaded = true;
-        spdlog::debug("[AMS AFC] Filament unloaded (current lane/load=null)");
+        spdlog::debug("[AMS AFC] Filament unloaded (current_load=null)");
     }
 
     // current_state is the only state key the AFC object publishes; "status"
@@ -2044,16 +2219,6 @@ void AmsBackendAfc::apply_afc_state(const afc::StateDelta& afc, std::string& def
         }
     }
 
-    // current_load overrides current_lane when present
-    if (afc.current_load) {
-        int load_slot = slots_.index_of(*afc.current_load);
-        if (load_slot >= 0) {
-            system_info_.current_slot = load_slot;
-            current_slot_set_by_afc_state = true;
-            spdlog::trace("[AMS AFC] Current load: {} (slot {})", *afc.current_load, load_slot);
-        }
-    }
-
     // Lanes object, on the AFC versions that provide one
     if (afc.lanes) {
         apply_lane_data(*afc.lanes);
@@ -2104,6 +2269,8 @@ void AmsBackendAfc::apply_afc_state(const afc::StateDelta& afc, std::string& def
     if (afc.hubs) {
         hub_names_ = *afc.hubs;
         hub_sensors_.clear();
+        hub_cut_.clear();
+        refresh_tip_method_locked();
         spdlog::debug("[AMS AFC] Discovered {} hubs", hub_names_.size());
     }
 
@@ -2762,55 +2929,49 @@ void AmsBackendAfc::forget_lane_spool_locked(int slot_index, const std::string& 
     helix::ams::reset_lane_to_machine_readings(lane_id(slot_index));
 }
 
+void AmsBackendAfc::apply_unit_hub_sensor_locked(AmsUnit& unit) const {
+    // The unit object's hub list names the hubs (an OpenAMS hub is not named
+    // after its unit). unit_infos_ is in AFC's order and system_info_.units
+    // sorted, so the unit is matched by name, never by index. A lone unit keeps
+    // the name the backend first gave it, and every hub is its own.
+    const bool lone_unit = system_info_.units.size() == 1 && unit_infos_.size() == 1;
+    for (const auto& uinfo : unit_infos_) {
+        if (uinfo.hubs.empty() ||
+            (!lone_unit && uinfo.type + " " + uinfo.name != unit.name && uinfo.name != unit.name)) {
+            continue;
+        }
+        unit.has_hub_sensor = true;
+        unit.hub_sensor_triggered =
+            std::any_of(uinfo.hubs.begin(), uinfo.hubs.end(), [this](const std::string& h) {
+                auto it = hub_sensors_.find(h);
+                return it != hub_sensors_.end() && it->second;
+            });
+        return;
+    }
+    // Before the unit object arrives: a hub named after the unit's instance.
+    for (const std::string& name : {unit.name, unit.display_name}) {
+        if (auto it = hub_sensors_.find(name); it != hub_sensors_.end()) {
+            unit.has_hub_sensor = true;
+            unit.hub_sensor_triggered = it->second;
+            return;
+        }
+    }
+}
+
 void AmsBackendAfc::apply_hub(const std::string& hub_name, const afc::HubDelta& data) {
     if (data.state) {
         const bool state = *data.state;
         hub_sensors_[hub_name] = state;
         spdlog::trace("[AMS AFC] Hub sensor {}: {}", hub_name, state);
 
-        // Update the parent AmsUnit's hub_sensor_triggered for real-time state.
-        // Two strategies:
-        // 1. If unit_infos_ has hub lists (from Klipper unit objects), use those
-        //    to find which unit owns this hub (handles OpenAMS per-lane hubs
-        //    where hub names differ from unit names).
-        // 2. Fallback: match hub name directly against unit.name (works when
-        //    hub names match unit names, e.g., standard Box Turtle "Turtle_1").
-        // unit_infos_ is in AFC JSON order, system_info_.units is alphabetically sorted.
-        // Must find the matching system_info_ unit by name, not by paired index.
-        bool found = false;
-        for (const auto& uinfo : unit_infos_) {
-            bool owns_hub =
-                std::find(uinfo.hubs.begin(), uinfo.hubs.end(), hub_name) != uinfo.hubs.end();
-            if (owns_hub) {
-                std::string display_name = uinfo.type + " " + uinfo.name;
-                for (auto& sys_unit : system_info_.units) {
-                    if (sys_unit.name == display_name) {
-                        sys_unit.has_hub_sensor = true;
-                        bool any_triggered = false;
-                        for (const auto& h : uinfo.hubs) {
-                            auto it = hub_sensors_.find(h);
-                            if (it != hub_sensors_.end() && it->second) {
-                                any_triggered = true;
-                                break;
-                            }
-                        }
-                        sys_unit.hub_sensor_triggered = any_triggered;
-                        break;
-                    }
-                }
-                found = true;
-                break;
-            }
+        for (auto& unit : system_info_.units) {
+            apply_unit_hub_sensor_locked(unit);
         }
-        if (!found) {
-            for (auto& unit : system_info_.units) {
-                if (unit.name == hub_name) {
-                    unit.has_hub_sensor = true;
-                    unit.hub_sensor_triggered = state;
-                    break;
-                }
-            }
-        }
+    }
+
+    if (data.cut) {
+        hub_cut_[hub_name] = *data.cut;
+        refresh_tip_method_locked();
     }
 
     // Store bowden length from hub — in multi-hub setups, all hubs share the same
@@ -3214,6 +3375,9 @@ void AmsBackendAfc::apply_unit_object(AfcUnitInfo& unit_info, const afc::UnitObj
     }
 
     refresh_unit_topology(unit_info);
+    for (auto& unit : system_info_.units) {
+        apply_unit_hub_sensor_locked(unit);
+    }
 
     spdlog::debug("[AMS AFC] Unit object '{}': {} lanes, {} extruders, {} hubs, {} buffers → {}",
                   unit_info.klipper_key, unit_info.lanes.size(), unit_info.extruders.size(),
@@ -4563,28 +4727,7 @@ void AmsBackendAfc::reorganize_slots() {
         // 2. Fallback: direct name match in hub_sensors_ (hub name == unit name)
         unit.has_hub_sensor = false;
         unit.hub_sensor_triggered = false;
-        bool found_via_uinfo = false;
-        for (const auto& uinfo : unit_infos_) {
-            if (uinfo.name == unit_name && !uinfo.hubs.empty()) {
-                unit.has_hub_sensor = true;
-                for (const auto& h : uinfo.hubs) {
-                    auto hub_it = hub_sensors_.find(h);
-                    if (hub_it != hub_sensors_.end() && hub_it->second) {
-                        unit.hub_sensor_triggered = true;
-                        break;
-                    }
-                }
-                found_via_uinfo = true;
-                break;
-            }
-        }
-        if (!found_via_uinfo) {
-            auto hub_it = hub_sensors_.find(unit_name);
-            if (hub_it != hub_sensors_.end()) {
-                unit.has_hub_sensor = true;
-                unit.hub_sensor_triggered = hub_it->second;
-            }
-        }
+        apply_unit_hub_sensor_locked(unit);
 
         // Populate slots from registry entries (preserves colors, materials, etc.)
         for (int i = 0; i < unit.slot_count; ++i) {
@@ -5017,15 +5160,10 @@ bool AmsBackendAfc::can_recover_lane_position(int slot_index) const {
 bool AmsBackendAfc::toolhead_is_free_unlocked() const {
     // Callers hold mutex_.
     //
-    // Deliberately does NOT read system_info_.filament_loaded. On every AFC
-    // build shipped so far the AFC object carries no "filament_loaded" key, so
-    // apply_afc_state() derives it from `loaded_lane` — which prefers
-    // current_lane (AFC.current_loading). That makes filament_loaded true for
-    // the entire duration of a toolchange, including a TOOL_LOAD that has not
-    // put anything in the extruder yet. Gating on it therefore reads "toolhead
-    // busy" across exactly the window where a lane can be stranded past the hub
-    // with the toolhead empty, which is the only window this predicate exists
-    // to serve. Three narrower signals say what filament_loaded only approximates.
+    // Deliberately does NOT read system_info_.filament_loaded. AFC publishes no
+    // "filament_loaded" key; apply_afc_state() derives it from current_load, and a
+    // tool changer's carriage can set it too (apply_mount_state()). Three narrower
+    // signals answer "is anything claiming or blocking the toolhead" directly.
     //
     // 1. The physical toolhead sensors. Strongest evidence and independent of
     //    any AFC bookkeeping a restart or a desync could lose.
@@ -5060,17 +5198,25 @@ bool AmsBackendAfc::toolhead_is_free_unlocked() const {
 
 std::optional<bool> AmsBackendAfc::toolhead_filament_unaccounted() const {
     std::lock_guard<std::mutex> lock(mutex_);
+    return toolhead_filament_unaccounted_locked();
+}
+
+bool AmsBackendAfc::toolhead_sensor_reads_locked() const {
+    bool reads = tool_start_sensor_ || tool_end_sensor_;
+    for (const auto& [name, s] : extruder_sensors_) {
+        if (s.tool_start || s.tool_end) {
+            reads = true;
+        }
+    }
+    return reads;
+}
+
+bool AmsBackendAfc::toolhead_filament_unaccounted_locked() const {
     // Mirror of toolhead_is_free_unlocked()'s three signals, split by
     // question: that predicate asks "is anything claiming or blocking the
     // toolhead"; this asks "is filament PRESENT while nothing claims it".
     // (1) physical sensors say present...
-    bool sensor_present = tool_start_sensor_ || tool_end_sensor_;
-    for (const auto& [name, s] : extruder_sensors_) {
-        if (s.tool_start || s.tool_end) {
-            sensor_present = true;
-        }
-    }
-    if (!sensor_present) {
+    if (!toolhead_sensor_reads_locked()) {
         return false; // hardware without sensors reports both false — no false positive
     }
     // Bypass on: the filament at the head is the bypass spool's.
@@ -5397,6 +5543,7 @@ AmsError AmsBackendAfc::enqueue_lane_unload(const std::string& lane_name) {
         // The queue sets no action, and AFC reports Idle between its
         // LANE_UNLOADs: the queue is the operation cancel() and Abort reach.
         set_eject_queue_running(true);
+        set_ejecting_lane(lane_name);
         dispatch_lane_unload(lane_name);
     }
     return AmsErrorHelper::success();
@@ -5455,10 +5602,24 @@ void AmsBackendAfc::on_lane_unload_done() {
         }
     }
     if (queue_done) {
+        set_ejecting_lane(std::string());
         set_eject_queue_running(false);
         return;
     }
+    set_ejecting_lane(next_lane);
     dispatch_lane_unload(next_lane);
+}
+
+void AmsBackendAfc::set_ejecting_lane(const std::string& lane_name) {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        const int slot = lane_name.empty() ? -1 : slots_.index_of(lane_name);
+        if (system_info_.operation_working_slot == slot) {
+            return;
+        }
+        system_info_.operation_working_slot = slot;
+    }
+    emit_event(EVENT_STATE_CHANGED);
 }
 
 void AmsBackendAfc::set_eject_queue_running(bool running) {
@@ -6272,40 +6433,43 @@ bool AmsBackendAfc::get_macro_var_bool(const std::string& key, bool default_val)
 }
 
 void AmsBackendAfc::update_tip_method_from_config() {
-    if (!afc_config_ || !afc_config_->is_loaded()) {
-        return;
-    }
-
-    const auto& parser = afc_config_->parser();
-
-    // Check toolhead cutting (pin-based cutter at nozzle) from [AFC] section
-    bool tool_cut = parser.get_bool("AFC", "tool_cut", false);
-
-    // Check hub cutting (servo-based cutter on hub) from any [AFC_hub *] section
-    bool hub_cut = false;
-    for (const auto& section : parser.get_sections_matching("AFC_hub")) {
-        if (parser.get_bool(section, "cut", false)) {
-            hub_cut = true;
-            break;
+    std::lock_guard<std::mutex> lock(mutex_);
+    tip_config_ = std::nullopt;
+    if (afc_config_ && afc_config_->is_loaded()) {
+        const auto& parser = afc_config_->parser();
+        TipConfig cfg;
+        // Toolhead cutting (pin-based cutter at the nozzle) from the [AFC] section.
+        cfg.tool_cut = parser.get_bool("AFC", "tool_cut", false);
+        // Hub cutting from [AFC_hub *] sections, where AFC.cfg carries them; the hub's own
+        // status names it wherever it is configured (apply_hub()).
+        for (const auto& section : parser.get_sections_matching("AFC_hub")) {
+            if (parser.get_bool(section, "cut", false)) {
+                cfg.hub_cut = true;
+                break;
+            }
         }
+        cfg.form_tip = parser.get_bool("AFC", "form_tip", false);
+        tip_config_ = cfg;
     }
+    refresh_tip_method_locked();
+}
 
-    bool form_tip = parser.get_bool("AFC", "form_tip", false);
-
+void AmsBackendAfc::refresh_tip_method_locked() {
+    const bool status_hub_cut =
+        std::any_of(hub_cut_.begin(), hub_cut_.end(), [](const auto& kv) { return kv.second; });
     TipMethod method = TipMethod::NONE;
-    if (tool_cut || hub_cut) {
+    if (status_hub_cut || (tip_config_ && (tip_config_->tool_cut || tip_config_->hub_cut))) {
         method = TipMethod::CUT;
-    } else if (form_tip) {
+    } else if (tip_config_ && tip_config_->form_tip) {
         method = TipMethod::TIP_FORM;
     }
-
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        system_info_.tip_method = method;
+    // Neither AFC.cfg nor a hub says: nothing is known, so no tip step is shown.
+    if (system_info_.tip_method != method) {
+        spdlog::info("[AMS AFC] Tip method: {} (AFC.cfg {}, a hub cutting: {})",
+                     tip_method_to_string(method), tip_config_ ? "read" : "not loaded",
+                     status_hub_cut);
     }
-
-    spdlog::info("[AMS AFC] Tip method from config: {} (tool_cut={}, hub_cut={}, form_tip={})",
-                 tip_method_to_string(method), tool_cut, hub_cut, form_tip);
+    system_info_.tip_method = method;
 }
 
 // ============================================================================

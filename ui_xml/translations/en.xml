@@ -1952,8 +1952,10 @@
   <translation tag="Filament fed into {} never reached the Box&apos;s feed sensor, or the sensor triggered unreliably." en="Filament fed into {} never reached the Box&apos;s feed sensor, or the sensor triggered unreliably."/>
   <translation tag="Filament feeder" en="Filament feeder"/>
   <translation tag="Filament in the toolhead" en="Filament in the toolhead"/>
+  <translation tag="Filament is at the toolhead with no lane loaded." en="Filament is at the toolhead with no lane loaded."/>
   <translation tag="Filament is clear of the toolhead. Pull it out the rest of the way." en="Filament is clear of the toolhead. Pull it out the rest of the way."/>
   <translation tag="Filament is dragging" en="Filament is dragging"/>
+  <translation tag="Filament is in the hub with no lane loaded. Clear the hub to load." en="Filament is in the hub with no lane loaded. Clear the hub to load."/>
   <translation tag="Filament is in the toolhead, but no lane is loaded." en="Filament is in the toolhead, but no lane is loaded."/>
   <translation tag="Filament is loaded" en="Filament is loaded"/>
   <translation tag="Filament is loaded at the toolhead. Unload it before enabling bypass." en="Filament is loaded at the toolhead. Unload it before enabling bypass."/>

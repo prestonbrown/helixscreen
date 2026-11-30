@@ -168,17 +168,17 @@ TEST_CASE("Overview plan: the trunk ends at each toolhead style's own inlet",
     REQUIRE(art_inlet_seen);
 }
 
-TEST_CASE("Overview plan: an inactive unit loaded to its hub fills its line in the lane color",
-          "[system_path][filament_path]") {
+TEST_CASE("Overview plan: an inactive unit loaded only to its hub leaves its line empty",
+          "[system_path][filament_path][sensor_bound]") {
     auto d = multi();
     d->unit_hub_triggered[1] = true;
     d->unit_lane_segment[1] = PathSegment::OUTPUT;
     d->unit_lane_color[1] = kOwl;
     const PathPlan& plan = plan_of(*d);
     const Route& r = plan.routes[1];
-    CHECK(r.style[0].filled);
+    // No sensor between the unit's hub and the head reads it.
+    CHECK(filled_prefix(r).count == 0);
     CHECK(r.style[0].wall == TubeWall::Plain);
-    CHECK(lv_color_eq(r.style[r.path.count - 1].bore, lv_color_hex(kOwl)));
 }
 
 TEST_CASE("Overview plan: an idle system keeps an idle trunk with its toolhead band",
@@ -339,9 +339,10 @@ TEST_CASE("Overview plan: toolchanger tubes end at each head style's filament in
     CHECK(below_glyph_top > 0);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "Overview canvas: the hub sensor setter fills a loaded unit's line",
-                 "[system_path][filament_path]") {
+TEST_CASE_METHOD(
+    LVGLTestFixture,
+    "Overview canvas: the hub sensor setter records the reading and fills nothing past it",
+    "[system_path][filament_path]") {
     lv_obj_t* canvas = ui_system_path_canvas_create(test_screen());
     REQUIRE(canvas != nullptr);
     ui_system_path_canvas_set_unit_count(canvas, 2);
@@ -356,12 +357,12 @@ TEST_CASE_METHOD(LVGLTestFixture,
     ui_system_path_canvas_set_unit_lane(canvas, 1, static_cast<int>(PathSegment::LANE), kOwl);
     const SystemPathData* data = system_path_data(canvas);
     REQUIRE(data != nullptr);
-    CHECK_FALSE(plan_of(*data).routes[1].style[0].filled);
+    REQUIRE_FALSE(data->unit_hub_triggered[1]);
 
     ui_system_path_canvas_set_unit_hub_sensor(canvas, 1, true, true);
-    const Route& owl = plan_of(*data).routes[1];
-    CHECK(owl.style[0].filled);
-    CHECK(lv_color_eq(owl.style[0].bore, lv_color_hex(kOwl)));
+    CHECK(data->unit_hub_triggered[1]);
+    // The hub reading alone fills nothing past it.
+    CHECK(filled_prefix(plan_of(*data).routes[1]).count == 0);
 
     lv_obj_delete(canvas);
 }
@@ -1540,5 +1541,82 @@ TEST_CASE("Overview plan: one toolhead's lines run straight from each unit to th
         }
         CHECK(std::fabs(dx) > 1.0f); // a diagonal, not a drop
         CHECK(a.y < hub_top);
+    }
+}
+
+TEST_CASE("Overview plan: the active unit's line fills only once the toolhead sensor reads",
+          "[system_path][filament_path][sensor_bound]") {
+    auto d = multi();
+    d->has_toolhead_sensor = true;
+    SECTION("the hub reads it, the toolhead does not: nothing filled") {
+        d->filament_segment = PathSegment::OUTPUT;
+        CHECK(filled_prefix(plan_of(*d).routes[0]).count == 0);
+    }
+    SECTION("the toolhead reads it: filled down to the toolhead band, not into the nozzle") {
+        d->filament_segment = PathSegment::TOOLHEAD;
+        const PathPlan& plan = plan_of(*d);
+        const Route& r = plan.routes[0];
+        const pg::FilamentPath filled = filled_prefix(r);
+        REQUIRE(filled.count > 0);
+        REQUIRE(filled.count < r.path.count);
+        REQUIRE(plan.band_count > 0);
+        const float toolhead_y = plan.bands[plan.band_count - 1].at.y;
+        CHECK(seg_end(filled.segs[filled.count - 1]).y == Catch::Approx(toolhead_y).margin(0.5));
+    }
+}
+
+TEST_CASE("Overview plan: a parked tool loaded to its nozzle shows its filament",
+          "[system_path][filament_path][sensor_bound]") {
+    auto d = two_toolheads(false);
+    d->active_unit = 0;
+    d->active_tool = 0;
+    d->filament_loaded = true;
+    d->filament_segment = PathSegment::NOZZLE;
+    SECTION("its tool reads nothing: an empty line") {
+        auto p = plan_boxes(*d);
+        const Route* r = route_from(*p, (float)d->unit_x_positions[2]);
+        REQUIRE(r != nullptr);
+        CHECK(filled_prefix(*r).count == 0);
+    }
+    SECTION("its lane is loaded at that tool: filled in that lane's color") {
+        d->tool_lane_segment[1] = PathSegment::NOZZLE;
+        d->tool_lane_color[1] = kOwl;
+        auto p = plan_boxes(*d);
+        const Route* r = route_from(*p, (float)d->unit_x_positions[2]);
+        REQUIRE(r != nullptr);
+        CHECK(filled_prefix(*r).count == r->path.count);
+        CHECK(lv_color_eq(r->style[0].bore, lv_color_hex(kOwl)));
+        CHECK(r->style[0].wall == TubeWall::Plain);
+    }
+}
+
+TEST_CASE("Overview plan: a strand faulted at the toolhead fills the run into the head",
+          "[system_path][filament_path][toolhead_strand]") {
+    auto d = multi();
+    d->active_unit = -1;
+    d->filament_loaded = false;
+    d->filament_segment = PathSegment::NONE;
+    d->unit_hub_triggered[0] = false;
+    d->has_toolhead_sensor = true;
+    d->toolhead_sensor_triggered = true;
+    d->error_segment = PathSegment::TOOLHEAD;
+    for (const bool bypass : {false, true}) {
+        CAPTURE(bypass);
+        d->has_bypass = bypass;
+        const PathPlan& plan = plan_of(*d);
+        REQUIRE(plan.trunk_route >= 0);
+        const Route& t = plan.routes[plan.trunk_route];
+        const SpanStyle& run = t.style[t.path.count - 1];
+        CHECK(run.filled);
+        CHECK(run.wall == TubeWall::Plain);
+        CHECK(lv_color_eq(run.bore, d->color_error));
+        bool above = false; // nothing above the run filled or error-walled
+        for (int i = 0; i + 1 < t.path.count; i++)
+            above |= t.style[i].filled || t.style[i].wall == TubeWall::Error;
+        CHECK_FALSE(above);
+        bool head_band = false;
+        for (int i = 0; i < plan.band_count; i++)
+            head_band |= plan.bands[i].state == BandState::Error;
+        CHECK_FALSE(head_band);
     }
 }

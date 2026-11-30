@@ -190,7 +190,6 @@ TEST_CASE("AFC state parse reads the lane, toolchange and message fields", "[afc
     // An empty current_lane falls through to current_load.
     CHECK(d.loaded_lane == "lane2");
     CHECK(d.mentions_lane);
-    CHECK_FALSE(d.lane_stated_null);
     // AFC's count is 1-based; the index is 0-based.
     CHECK(d.toolchange_index == 0);
     CHECK(d.number_of_toolchanges == 161);
@@ -204,7 +203,7 @@ TEST_CASE("AFC state parse reads the lane, toolchange and message fields", "[afc
 
     const auto unloaded =
         afc::parse_state(json{{"current_load", nullptr}, {"current_toolchange", 0}});
-    CHECK(unloaded.lane_stated_null);
+    CHECK(unloaded.mentions_load);
     CHECK(unloaded.loaded_lane.empty());
     CHECK(unloaded.toolchange_index == -1);
     CHECK_FALSE(afc::parse_state(json{{"current_toolchange", 2.0}}).toolchange_index);
