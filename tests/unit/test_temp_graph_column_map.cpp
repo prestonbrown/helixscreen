@@ -24,6 +24,10 @@
 
 #include "temp_graph_column_map.h"
 
+#include <algorithm>
+#include <cstdlib>
+#include <vector>
+
 #include "../catch_amalgamated.hpp"
 
 using helix::temp_graph::column_series_y;
@@ -152,4 +156,130 @@ TEST_CASE("Column-to-point mapping spans the data and clamps at the end",
         CHECK(frac <= 255);
         prev = idx;
     }
+}
+
+// ============================================================================
+// Series line (series_line_points, series_stroke_width)
+//
+// The series line is drawn from the same column mapping as the fill, through
+// the curve's row in every pixel column, so it is one continuous line that sits
+// on the fill's top edge. Collinear columns collapse into one segment.
+// ============================================================================
+
+namespace {
+
+using helix::temp_graph::LinePoint;
+using helix::temp_graph::series_line_points;
+
+/// The polyline's row at column @p x, interpolated along the segment that spans
+/// it; kColumnNotDrawn when no segment does.
+double line_row_at(const std::vector<LinePoint>& line, int32_t x) {
+    for (size_t i = 0; i + 1 < line.size(); ++i) {
+        const LinePoint a = line[i];
+        const LinePoint b = line[i + 1];
+        if (a.brk || b.brk)
+            continue;
+        if (x >= a.x && x <= b.x) {
+            if (a.x == b.x)
+                return a.y;
+            return a.y + static_cast<double>(b.y - a.y) * (x - a.x) / (b.x - a.x);
+        }
+    }
+    return kColumnNotDrawn;
+}
+
+/// The curve's row in column @p x as the fill computes it (top clamped, floor
+/// kept inside the plot), the row the line must pass through.
+int32_t curve_row(const std::vector<int32_t>& data, int32_t x, int32_t cw) {
+    const int32_t pc = static_cast<int32_t>(data.size());
+    int32_t idx = 0;
+    int32_t frac = 0;
+    column_to_point(x, cw, pc, idx, frac);
+    const int32_t y = helix::temp_graph::column_curve_y(
+        data[static_cast<size_t>(idx)], data[static_cast<size_t>(idx + 1)], frac, kYMin, kYMax, CH);
+    return y == kColumnNotDrawn ? y : std::min(y, CH - 1);
+}
+
+} // namespace
+
+TEST_CASE("Series line: a held temperature is one segment across the plot",
+          "[temp_graph][column_map][series_line]") {
+    const std::vector<int32_t> data(400, 2100);
+    const auto line = series_line_points(data.data(), 0, 400, 330, CH, kYMin, kYMax);
+    REQUIRE(line.size() == 2);
+    CHECK(line.front().x == 0);
+    CHECK(line.back().x == 329);
+    CHECK(line.front().y == line.back().y);
+    CHECK(line.front().y == at(2100));
+}
+
+TEST_CASE("Series line: passes every column's row and never breaks on real data",
+          "[temp_graph][column_map][series_line]") {
+    // A ramp, a jittery hold and a cool-down: 400 samples over 330 columns,
+    // more samples than columns as on a 480x272 screen.
+    std::vector<int32_t> data;
+    for (int i = 0; i < 100; ++i)
+        data.push_back(250 + i * 19);
+    for (int i = 0; i < 150; ++i)
+        data.push_back(2150 + ((i * 7) % 5) * 4 - 8);
+    for (int i = 0; i < 150; ++i)
+        data.push_back(2150 - i * 12);
+    const int32_t cw = 330;
+    const auto line = series_line_points(data.data(), 0, 400, cw, CH, kYMin, kYMax);
+    REQUIRE(line.size() >= 2);
+    for (const auto& p : line)
+        REQUIRE_FALSE(p.brk);
+    CHECK(line.front().x == 0);
+    CHECK(line.back().x == cw - 1);
+    // Vertices run left to right, so the line is one connected polyline.
+    for (size_t i = 0; i + 1 < line.size(); ++i)
+        CHECK(line[i].x < line[i + 1].x);
+    // Every column sits within the tolerance of the line: it meets the fill's
+    // top edge wherever the fill is drawn.
+    for (int32_t x = 0; x < cw; ++x) {
+        CAPTURE(x);
+        CHECK(std::abs(line_row_at(line, x) - curve_row(data, x, cw)) <=
+              helix::temp_graph::kLineTolerance + 1e-6);
+    }
+    // And it is far fewer segments than columns.
+    CHECK(line.size() < static_cast<size_t>(cw) / 4);
+}
+
+TEST_CASE("Series line: a gap in the data or a value over the axis breaks the line",
+          "[temp_graph][column_map][series_line]") {
+    std::vector<int32_t> data(100, 1000);
+    for (int i = 40; i < 50; ++i)
+        data[static_cast<size_t>(i)] = LV_CHART_POINT_NONE;
+    for (int i = 70; i < 80; ++i)
+        data[static_cast<size_t>(i)] = kYMax + 500;
+    const auto line = series_line_points(data.data(), 0, 100, 100, CH, kYMin, kYMax);
+    int breaks = 0;
+    for (const auto& p : line)
+        breaks += p.brk ? 1 : 0;
+    CHECK(breaks == 2);
+    // No vertex is clamped to the top row: an off-scale reading draws no bar.
+    for (const auto& p : line)
+        CHECK((p.brk || p.y > 0.5f));
+}
+
+TEST_CASE("Series line: the ring's start point is the left edge",
+          "[temp_graph][column_map][series_line]") {
+    // The chart's shift mode keeps the oldest sample at start, wrapping.
+    std::vector<int32_t> data(100, 500);
+    for (int i = 0; i < 10; ++i)
+        data[static_cast<size_t>(i)] = 2000; // newest samples, stored at the front
+    const auto line = series_line_points(data.data(), 10, 100, 100, CH, kYMin, kYMax);
+    REQUIRE(line.size() >= 2);
+    CHECK(line.front().y == at(500));
+    CHECK(line.back().y == at(2000));
+}
+
+TEST_CASE("Series stroke grows with the plot, 2 to 4 px", "[temp_graph][column_map][series_line]") {
+    using helix::temp_graph::series_stroke_width;
+    CHECK(series_stroke_width(100, 70) == 2);  // a home tile
+    CHECK(series_stroke_width(330, 140) == 2); // a 480x272 graph page
+    CHECK(series_stroke_width(600, 300) == 3); // 800x480
+    CHECK(series_stroke_width(800, 420) == 4); // 1024x600
+    CHECK(series_stroke_width(4000, 4000) == 4);
+    CHECK(series_stroke_width(0, 0) == 2);
 }

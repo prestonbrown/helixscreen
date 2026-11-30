@@ -19,7 +19,6 @@
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
-#include <map>
 #include <memory>
 #include <stdlib.h>
 #include <string.h>
@@ -361,66 +360,96 @@ static void update_max_visible_temp(ui_temp_graph_t* graph) {
     graph->max_visible_temp = max_temp;
 }
 
-// Over-range point masking: temporarily replace data points exceeding the Y-axis range
-// with LV_CHART_POINT_NONE so LVGL draws gaps instead of misleading clamped flat bars.
-// Original values are saved and restored after drawing completes.
-struct overrange_save_t {
-    int32_t* location; // Pointer into LVGL's y_points array
-    int32_t value;     // Original value
-};
-// Keyed by graph so concurrently-drawn charts (overlay + mini graph + widget) do
-// not clobber each other's saved points. A single file-static vector was a
-// correctness bug: chart B's DRAW_MAIN_BEGIN would clear chart A's saved
-// pointers before chart A's DRAW_MAIN_END could restore them, leaving chart A's
-// over-range points stuck at LV_CHART_POINT_NONE (line gaps / frozen segments)
-// until the next data write.
-static std::map<ui_temp_graph_t*, std::vector<overrange_save_t>> s_overrange_saved;
+namespace helix::temp_graph {
 
-// DRAW_MAIN_BEGIN: mask over-range points before LVGL draws chart lines
-static void mask_overrange_begin_cb(lv_event_t* e) {
-    auto* graph = static_cast<ui_temp_graph_t*>(lv_event_get_user_data(e));
-    if (!graph || !graph->chart)
-        return;
+std::vector<LinePoint> series_line_points(const int32_t* y_data, uint32_t start, int32_t pc,
+                                          int32_t cw, int32_t ch, int32_t y_min, int32_t y_max) {
+    std::vector<LinePoint> out;
+    if (!y_data || pc < 2 || cw < 2 || ch <= 0 || y_max <= y_min) {
+        return out;
+    }
+    const auto value = [&](int32_t idx) {
+        const int32_t v = y_data[(start + static_cast<uint32_t>(idx)) % static_cast<uint32_t>(pc)];
+        return v != LV_CHART_POINT_NONE && v > y_max ? LV_CHART_POINT_NONE : v;
+    };
 
-    std::vector<overrange_save_t>& saved = s_overrange_saved[graph];
-    saved.clear();
-
-    int32_t y_max = static_cast<int32_t>(graph->max_temp * kTempScale);
-    uint32_t pc = lv_chart_get_point_count(graph->chart);
-
-    for (int i = 0; i < UI_TEMP_GRAPH_MAX_SERIES; i++) {
-        ui_temp_series_meta_t* meta = &graph->series_meta[i];
-        if (!meta->chart_series || !meta->visible)
-            continue;
-
-        int32_t* y_data = lv_chart_get_y_array(graph->chart, meta->chart_series);
-        if (!y_data)
-            continue;
-
-        for (uint32_t j = 0; j < pc; j++) {
-            if (y_data[j] != LV_CHART_POINT_NONE && y_data[j] > y_max) {
-                saved.push_back({&y_data[j], y_data[j]});
-                y_data[j] = LV_CHART_POINT_NONE;
+    // The sleeve: from the segment's first vertex, the slopes that keep every
+    // column since within kLineTolerance of its own row. A column that empties
+    // it ends the segment at the column before, on the slope the sleeve still
+    // allows, and that vertex starts the next segment.
+    bool open = false;
+    LinePoint anchor{0, 0.0f};
+    int32_t last_x = 0;
+    float last_y = 0.0f;
+    float slope_lo = 0.0f;
+    float slope_hi = 0.0f;
+    const auto close_segment = [&]() {
+        const float dx = static_cast<float>(last_x - anchor.x);
+        const float exact = dx > 0.0f ? (last_y - anchor.y) / dx : 0.0f;
+        const float slope = LV_CLAMP(slope_lo, exact, slope_hi);
+        return LinePoint{last_x, anchor.y + slope * dx};
+    };
+    out.reserve(64);
+    for (int32_t x = 0; x < cw; x++) {
+        int32_t idx = 0;
+        int32_t frac = 0;
+        column_to_point(x, cw, pc, idx, frac);
+        int32_t row = column_curve_y(value(idx), value(idx + 1), frac, y_min, y_max, ch);
+        if (row == kColumnNotDrawn) {
+            if (open) {
+                if (last_x > anchor.x)
+                    out.push_back(close_segment());
+                out.push_back({x, 0.0f, true});
+                open = false;
             }
+            continue;
         }
+        const float y = static_cast<float>(row > ch - 1 ? ch - 1 : row);
+        if (!open) {
+            anchor = {x, y};
+            out.push_back(anchor);
+            open = true;
+            slope_lo = -1e9f;
+            slope_hi = 1e9f;
+            last_x = x;
+            last_y = y;
+            continue;
+        }
+        const auto bounds = [&](const LinePoint& from, float& lo, float& hi) {
+            const float dx = static_cast<float>(x - from.x);
+            lo = (y - from.y - kLineTolerance) / dx;
+            hi = (y - from.y + kLineTolerance) / dx;
+        };
+        float lo = 0.0f;
+        float hi = 0.0f;
+        bounds(anchor, lo, hi);
+        if (LV_MAX(slope_lo, lo) > LV_MIN(slope_hi, hi)) {
+            anchor = close_segment();
+            out.push_back(anchor);
+            bounds(anchor, slope_lo, slope_hi);
+        } else {
+            slope_lo = LV_MAX(slope_lo, lo);
+            slope_hi = LV_MIN(slope_hi, hi);
+        }
+        last_x = x;
+        last_y = y;
     }
+    if (open && last_x > anchor.x) {
+        out.push_back(close_segment());
+    }
+    return out;
 }
 
-// DRAW_MAIN_END: restore original values so gradient callback sees full data
-static void mask_overrange_end_cb(lv_event_t* e) {
-    auto* graph = static_cast<ui_temp_graph_t*>(lv_event_get_user_data(e));
-    if (!graph)
-        return;
-
-    auto it = s_overrange_saved.find(graph);
-    if (it == s_overrange_saved.end())
-        return;
-
-    for (auto& saved : it->second) {
-        *saved.location = saved.value;
-    }
-    it->second.clear();
+int32_t series_stroke_width(int32_t plot_width, int32_t plot_height) {
+    // A pixel of width per 120 px of the shorter side, rounded, within 2-4.
+    constexpr int32_t kPxPerStroke = 120;
+    constexpr int32_t kMinStroke = 2;
+    constexpr int32_t kMaxStroke = 4;
+    const int32_t side = LV_MAX(0, LV_MIN(plot_width, plot_height));
+    return LV_CLAMP(kMinStroke, (side + kPxPerStroke / 2) / kPxPerStroke, kMaxStroke);
 }
+
+} // namespace helix::temp_graph
 
 // See temp_graph_internal.h for the doc comment — shared with the hit test.
 namespace helix::temp_graph_internal {
@@ -1113,6 +1142,63 @@ temp_graph_time_axis_t temp_graph_time_axis(const ui_temp_graph_t* graph) {
 
 } // namespace helix::temp_graph_internal
 
+// Draw each visible series as one continuous line through the curve's row in
+// every pixel column (helix::temp_graph::series_line_points), on top of the
+// gradient so the line covers the fill's top edge. One polyline draw task per
+// series; collinear columns collapse, so a held temperature is one segment, and
+// round caps close the joins between segments.
+static void draw_series_lines_cb(lv_event_t* e) {
+    ui_temp_graph_t* graph = static_cast<ui_temp_graph_t*>(lv_event_get_user_data(e));
+    if (!graph || !graph->chart || graph->series_count == 0)
+        return;
+    lv_layer_t* layer = lv_event_get_layer(e);
+    if (!layer)
+        return;
+    temp_graph_geometry_t g;
+    if (!temp_graph_compute_geometry(graph, &g))
+        return;
+
+    lv_draw_line_dsc_t line_dsc;
+    lv_draw_line_dsc_init(&line_dsc);
+    line_dsc.base.layer = layer;
+    line_dsc.width = helix::temp_graph::series_stroke_width(g.cw, g.ch);
+    line_dsc.round_start = 1;
+    line_dsc.round_end = 1;
+    line_dsc.opa = LV_OPA_COVER;
+
+    std::vector<lv_point_precise_t> points;
+    for (int s = 0; s < UI_TEMP_GRAPH_MAX_SERIES; s++) {
+        ui_temp_series_meta_t* meta = &graph->series_meta[s];
+        if (!meta->chart_series || !meta->visible)
+            continue;
+        int32_t* y_data = lv_chart_get_y_array(graph->chart, meta->chart_series);
+        if (!y_data)
+            continue;
+        const auto line = helix::temp_graph::series_line_points(
+            y_data, lv_chart_get_x_start_point(graph->chart, meta->chart_series),
+            static_cast<int32_t>(g.point_count), g.cw, g.ch, g.y_min, g.y_max);
+        if (line.size() < 2)
+            continue;
+        points.clear();
+        points.reserve(line.size());
+        for (const auto& p : line) {
+            if (p.brk) {
+                points.push_back({LV_DRAW_LINE_POINT_NONE, LV_DRAW_LINE_POINT_NONE});
+            } else {
+                // The renderer draws whole pixels: round to the nearest row.
+                points.push_back(
+                    {static_cast<lv_value_precise_t>(g.cx1 + p.x),
+                     static_cast<lv_value_precise_t>(g.cy1 + static_cast<int32_t>(p.y + 0.5f))});
+            }
+        }
+        line_dsc.color = meta->color;
+        line_dsc.points = points.data();
+        line_dsc.point_cnt = static_cast<int32_t>(points.size());
+        // lv_draw_line copies the points into its task, so the buffer is reused.
+        lv_draw_line(layer, &line_dsc);
+    }
+}
+
 // Draw target lines: time-varying step trace (TARGET_HISTORY on, default) or
 // a single horizontal dashed line at the current setpoint (TARGET_HISTORY off).
 // Constrained to the content area — LVGL's built-in cursor drawing extends
@@ -1751,10 +1837,6 @@ ui_temp_graph_t* ui_temp_graph_create(lv_obj_t* parent) {
     lv_obj_set_style_line_width(graph->chart, 1, LV_PART_MAIN);
     lv_obj_set_style_line_opa(graph->chart, LV_OPA_30, LV_PART_MAIN); // Subtle - 30% opacity
 
-    // Style data series lines
-    lv_obj_set_style_line_width(graph->chart, 2, LV_PART_ITEMS);          // Series line thickness
-    lv_obj_set_style_line_opa(graph->chart, LV_OPA_COVER, LV_PART_ITEMS); // Full opacity for series
-
     // Hide point indicators (circles at each data point)
     lv_obj_set_style_width(graph->chart, 0, LV_PART_INDICATOR);
     lv_obj_set_style_height(graph->chart, 0, LV_PART_INDICATOR);
@@ -1765,18 +1847,14 @@ ui_temp_graph_t* ui_temp_graph_create(lv_obj_t* parent) {
     // Disable LVGL's built-in division lines - we draw custom ones constrained to content area
     lv_chart_set_div_line_count(graph->chart, 0, 0);
 
-    // Over-range masking: hide points exceeding Y-axis max during LVGL's line drawing
-    // to prevent misleading clamped flat bars. Points are masked in DRAW_MAIN_BEGIN and
-    // restored in DRAW_MAIN_END (before gradient callback) so gradients still fill to
-    // chart top for over-range data — indicating temperature was present but off-scale.
-    lv_obj_add_event_cb(graph->chart, mask_overrange_begin_cb, LV_EVENT_DRAW_MAIN_BEGIN, graph);
-    lv_obj_add_event_cb(graph->chart, mask_overrange_end_cb, LV_EVENT_DRAW_MAIN_END, graph);
-
-    // Gradient rendering: compute pixel positions from chart data in DRAW_MAIN_END.
-    // Registered AFTER mask_overrange_end_cb so original values are restored before
-    // gradient reads them — gradients will clamp to chart top (via lv_map) which is
-    // the desired visual: gradient fills to top indicating off-scale data.
+    // Gradient, target trace and series lines, in that order, all in
+    // DRAW_MAIN_END from the chart's data: the target sits on the fill and under
+    // the series line, which crosses the fill's top edge. A value over the axis
+    // maximum fills to the top, which says it was present but off-scale, and
+    // breaks the line rather than drawing a clamped bar.
     lv_obj_add_event_cb(graph->chart, draw_gradient_cb, LV_EVENT_DRAW_MAIN_END, graph);
+    lv_obj_add_event_cb(graph->chart, draw_target_lines_cb, LV_EVENT_DRAW_MAIN_END, graph);
+    lv_obj_add_event_cb(graph->chart, draw_series_lines_cb, LV_EVENT_DRAW_MAIN_END, graph);
     lv_display_add_event_cb(lv_obj_get_display(graph->chart), gradient_render_start_cb,
                             LV_EVENT_RENDER_START, graph);
 
@@ -1798,11 +1876,6 @@ ui_temp_graph_t* ui_temp_graph_create(lv_obj_t* parent) {
     // Register Y-axis label draw callback (renders temperature labels directly on canvas)
     lv_obj_add_event_cb(graph->chart, draw_y_axis_labels_cb, LV_EVENT_DRAW_POST, graph);
 
-    // Register custom target line draw callback (replaces LVGL's cursor rendering,
-    // constrained to content area so lines don't bleed into Y-axis labels)
-    lv_obj_add_event_cb(graph->chart, draw_target_lines_cb, LV_EVENT_DRAW_POST, graph);
-
-    // Register legend draw callback (renders color-coded series chips in upper-left)
     lv_obj_add_event_cb(graph->chart, draw_legend_cb, LV_EVENT_DRAW_POST, graph);
 
     // Register tap-to-caption draw callback. Registered unconditionally (like the
@@ -1844,10 +1917,6 @@ void ui_temp_graph_destroy(ui_temp_graph_t* graph) {
     // the timer as well; this is the explicit half, ahead of the teardown below.
     graph_ptr->gradient_refresh.cancel();
 
-    // Drop this graph's over-range save slot so the keyed map doesn't retain a
-    // stale key (the pointer is about to be freed).
-    s_overrange_saved.erase(graph);
-
     // Only clean up series and chart if chart widget still exists.
     // Chart may already be deleted by LVGL parent cascade (chart_delete_cb nulls graph->chart).
     if (graph_ptr->chart) {
@@ -1864,8 +1933,6 @@ void ui_temp_graph_destroy(ui_temp_graph_t* graph) {
         // Sever every callback that captured `graph` as user_data so the deferred
         // chart deletion below cannot dereference graph after unique_ptr frees it.
         // chart_resize_cb is registered with nullptr user_data so it is safe to leave.
-        lv_obj_remove_event_cb(chart, mask_overrange_begin_cb);
-        lv_obj_remove_event_cb(chart, mask_overrange_end_cb);
         lv_obj_remove_event_cb(chart, draw_gradient_cb);
         lv_obj_remove_event_cb(chart, chart_delete_cb);
         lv_display_remove_event_cb_with_user_data(lv_obj_get_display(chart),
@@ -1967,6 +2034,9 @@ SeriesId ui_temp_graph_add_series(ui_temp_graph_t* graph, const char* name, lv_c
         spdlog::error("[TempGraph] Failed to create chart series");
         return SeriesId::None;
     }
+    // The chart holds the series' data but never draws it: draw_series_lines_cb
+    // draws every visible series from the same column mapping as the fill.
+    lv_chart_hide_series(graph->chart, ser, true);
 
     // Initialize all points to POINT_NONE (no data) so empty chart doesn't show false history.
     // The gradient callback skips POINT_NONE values when iterating series data.
@@ -2059,9 +2129,6 @@ void ui_temp_graph_show_series(ui_temp_graph_t* graph, SeriesId series_id, bool 
     }
 
     meta->visible = visible;
-
-    // Use LVGL's public API to hide/show series
-    lv_chart_hide_series(graph->chart, meta->chart_series, !visible);
 
     // Visibility change adds/removes a series' gradient band.
     mark_gradient_cache_dirty(graph);
