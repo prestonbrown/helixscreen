@@ -309,6 +309,13 @@ struct MemoryInfo {
         return total_kb >= kTierNormalKb;
     }
 
+    /// Whether a closed screen may keep its built widget tree so the next open
+    /// skips the build: only on the good tier, and only while memory is not
+    /// low. Smaller boards give the tree back on close and rebuild it on open.
+    bool keeps_closed_ui_trees() const {
+        return is_good_device() && !is_low_memory();
+    }
+
     /// Low-RAM tier (total RAM <= 2GB): these boards usually co-host Klipper
     /// and Moonraker, so memory decisions take a smaller share of what is left.
     bool is_low_ram_device() const {

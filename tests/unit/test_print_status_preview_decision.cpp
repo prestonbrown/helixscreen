@@ -348,26 +348,26 @@ TEST_CASE("print_status_destroy_on_close - a job holding the machine keeps the t
           "[print_status][preview][destroy_on_close]") {
     for (PrintState state : {PrintState::Preparing, PrintState::Printing, PrintState::Paused}) {
         CAPTURE(helix::print_state_name(state));
-        CHECK_FALSE(helix::ui::print_status_destroy_on_close(/*low_memory*/ true, state));
+        CHECK_FALSE(helix::ui::print_status_destroy_on_close(/*keep_trees*/ false, state));
     }
 }
 
-TEST_CASE("print_status_destroy_on_close - low memory with no job destroys the tree",
+TEST_CASE("print_status_destroy_on_close - a host that gives trees back destroys it with no job",
           "[print_status][preview][destroy_on_close]") {
     for (PrintState state :
          {PrintState::Idle, PrintState::Complete, PrintState::Cancelled, PrintState::Error}) {
         CAPTURE(helix::print_state_name(state));
-        CHECK(helix::ui::print_status_destroy_on_close(/*low_memory*/ true, state));
+        CHECK(helix::ui::print_status_destroy_on_close(/*keep_trees*/ false, state));
     }
 }
 
-TEST_CASE("print_status_destroy_on_close - plenty of memory keeps the tree in every state",
+TEST_CASE("print_status_destroy_on_close - a host that keeps trees keeps it in every state",
           "[print_status][preview][destroy_on_close]") {
     for (PrintState state :
          {PrintState::Idle, PrintState::Preparing, PrintState::Printing, PrintState::Paused,
           PrintState::Complete, PrintState::Cancelled, PrintState::Error}) {
         CAPTURE(helix::print_state_name(state));
-        CHECK_FALSE(helix::ui::print_status_destroy_on_close(/*low_memory*/ false, state));
+        CHECK_FALSE(helix::ui::print_status_destroy_on_close(/*keep_trees*/ true, state));
     }
 }
 

@@ -1517,7 +1517,7 @@ void PrintStatusPanel::on_overlay_closed() {
 
     const PrintState lifecycle = panel.printer_state_.print_state().get_print_lifecycle();
     const helix::MemoryInfo mem = memory_info_source_();
-    if (helix::ui::print_status_destroy_on_close(mem.is_low_memory(), lifecycle)) {
+    if (helix::ui::print_status_destroy_on_close(mem.keeps_closed_ui_trees(), lifecycle)) {
         destroy_cached_overlay(PrintStatusTreeDestroyCause::OverlayClose);
         return;
     }
@@ -1564,7 +1564,7 @@ void PrintStatusPanel::release_kept_tree_after_job() {
             return;
         }
         if (!helix::ui::print_status_destroy_on_close(
-                memory_info_source_().is_low_memory(),
+                memory_info_source_().keeps_closed_ui_trees(),
                 panel.printer_state_.print_state().get_print_lifecycle())) {
             return;
         }
