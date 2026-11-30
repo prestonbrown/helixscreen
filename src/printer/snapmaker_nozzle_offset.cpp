@@ -141,7 +141,7 @@ std::string failure_text(const std::string& error_message) {
 nlohmann::json offsets_query_params() {
     nlohmann::json objects = nlohmann::json::object();
     for (int head = 0; head < kHeads; ++head) {
-        objects[extruder_object(head)] = nlohmann::json::array({"extruder_offset"});
+        objects[extruder_object(head)] = helix::json_util::string_array({"extruder_offset"});
     }
     return {{"objects", objects}};
 }
@@ -249,7 +249,7 @@ void reconcile_on_connect(helix::IMoonrakerClient& client, std::function<void()>
         s_printer = client.get_last_url();
     }
     nlohmann::json params = {
-        {"objects", {{"machine_state_manager", nlohmann::json::array({"main_state"})}}}};
+        {"objects", {{"machine_state_manager", helix::json_util::string_array({"main_state"})}}}};
     client.send_jsonrpc(
         "printer.objects.query", params,
         [&client, ask_user = std::move(ask_user)](const nlohmann::json& response) {

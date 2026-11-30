@@ -210,7 +210,7 @@ nlohmann::json AmsBackendQidi::required_status_objects(const helix::PrinterDisco
         // Each slot's firmware-resolved filament info, the only resolution
         // for a string product id. Only the "box" field: the rest of the
         // controller is load-state chatter.
-        objects["multi_color_controller"] = nlohmann::json::array({"box"});
+        objects["multi_color_controller"] = helix::json_util::string_array({"box"});
     }
     return objects;
 }
@@ -299,10 +299,10 @@ void AmsBackendQidi::on_started() {
     // objects. A machine may have 0..4 physical boxes; missing objects are
     // harmless in Moonraker's query response, and save_variables.box_count gates
     // which units are actually modeled.
-    auto objects =
-        nlohmann::json::object({{"save_variables", nullptr},
-                                {"box_extras", nullptr},
-                                {"multi_color_controller", nlohmann::json::array({"box"})}});
+    auto objects = nlohmann::json::object(
+        {{"save_variables", nullptr},
+         {"box_extras", nullptr},
+         {"multi_color_controller", helix::json_util::string_array({"box"})}});
     for (int box = 1; box <= kQidiMaxBoxes; ++box) {
         objects[fmt::format("heater_generic heater_box{}", box)] = nullptr;
         objects[fmt::format("aht20_f heater_box{}", box)] = nullptr;

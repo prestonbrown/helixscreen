@@ -262,20 +262,22 @@ nlohmann::json required_status_objects(const PrinterDiscovery& hw) {
     if (!present(hw)) {
         return objects;
     }
-    objects["save_variables"] = json::array({"variables"});
+    objects["save_variables"] = helix::json_util::string_array({"variables"});
     if (hw.has_macro(kToolPositions)) {
         objects[macro_object(hw, kToolPositions)] =
-            json::array({"tool_count", "no_heat_tools", "docks_calibrated"});
+            helix::json_util::string_array({"tool_count", "no_heat_tools", "docks_calibrated"});
     }
     if (hw.has_macro(kToolchangeVars)) {
-        objects[macro_object(hw, kToolchangeVars)] = json::array({"toolhead_state", "mode"});
+        objects[macro_object(hw, kToolchangeVars)] =
+            helix::json_util::string_array({"toolhead_state", "mode"});
     }
     if (hw.has_macro(kLoadFilament)) {
-        objects[macro_object(hw, kLoadFilament)] = json::array({"filament_presets"});
+        objects[macro_object(hw, kLoadFilament)] =
+            helix::json_util::string_array({"filament_presets"});
     }
     for (const auto& macro : hw.macros()) {
         if (tool_macro_index(macro)) {
-            objects[macro_object(hw, macro.c_str())] = json::array({"spool_id"});
+            objects[macro_object(hw, macro.c_str())] = helix::json_util::string_array({"spool_id"});
         }
     }
     return objects;
