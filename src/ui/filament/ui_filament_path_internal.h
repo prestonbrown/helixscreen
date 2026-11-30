@@ -415,6 +415,7 @@ struct FilamentPathData {
     bool feeds_toolhead = true;
     bool eject_mode = false;         // true = allow segment to drop below LANE (past slot sensor)
     bool has_toolhead_sensor = true; // the unit reports a toolhead filament sensor
+    bool toolhead_sensor_triggered = false; // and it reads filament now
 
     // The buffer's tension control on the trunk
     int buffer_fault_state = 0;       // -1=untinted, 0=healthy, 1=warning/approaching, 2=fault

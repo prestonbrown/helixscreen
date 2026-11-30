@@ -1258,6 +1258,16 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
      * "Hub not clear" until the hub is cleared. Must be called with mutex_ held.
      */
     [[nodiscard]] bool hub_holds_unowned_strand_locked() const;
+    /// The toolhead sensor reads filament no lane owns (toolhead_filament_unaccounted()), under
+    /// the same idle conditions as the hub's. Must be called with mutex_ held.
+    [[nodiscard]] bool toolhead_holds_unowned_strand_locked() const;
+    /// AFC idle with no error, no eject queued and no bypass engaged: a strand a sensor reads
+    /// is not passing through. Must be called with mutex_ held.
+    [[nodiscard]] bool idle_for_strand_fault_locked() const;
+    /// Any toolhead sensor reads filament. Must be called with mutex_ held.
+    [[nodiscard]] bool toolhead_sensor_reads_locked() const;
+    /// toolhead_filament_unaccounted() with mutex_ already held.
+    [[nodiscard]] bool toolhead_filament_unaccounted_locked() const;
 
     /// Set @p unit's hub sensor fields from hub_sensors_ through the hubs its unit
     /// object lists, else a hub named after it. Leaves them alone when neither

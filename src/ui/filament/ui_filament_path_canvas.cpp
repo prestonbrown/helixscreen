@@ -329,6 +329,21 @@ static void filament_path_click_cb(lv_event_t* e) {
         }
     }
 
+    // A head showing a strand no lane owns asks what that filament is: the toolhead callback
+    // with no slot.
+    if (data->toolhead_callback && helix::ui::fpath::toolhead_strand_fault(*data)) {
+        lv_area_t head;
+        if (ui_filament_path_canvas_get_toolhead_box(obj, &head)) {
+            // Measured this tap, so the box needs no shift for a moved widget.
+            if (helix::ui::recorded_box_hit(point, head, {x_off, y_off}, {x_off, y_off},
+                                            helix::ui::kToolheadTapMarginPx)) {
+                spdlog::debug("[FilamentPath] Faulted toolhead clicked");
+                data->toolhead_callback(-1, data->toolhead_user_data);
+                return;
+            }
+        }
+    }
+
     // Check if bypass spool box was clicked (right side) — check before entry area.
     // The renderer records the exact hit region in data->hits.bypass;
     // bypass_valid is set only when the bypass section was
@@ -1072,11 +1087,13 @@ void ui_filament_path_canvas_set_eject_mode(lv_obj_t* obj, bool eject) {
 }
 
 // NAMESPACE_OK: the widget's C setter API, beside its siblings
-void ui_filament_path_canvas_set_toolhead_sensor(lv_obj_t* obj, bool has_sensor) {
+void ui_filament_path_canvas_set_toolhead_sensor(lv_obj_t* obj, bool has_sensor, bool triggered) {
     auto* data = get_data(obj);
-    if (!data || data->has_toolhead_sensor == has_sensor)
+    if (!data ||
+        (data->has_toolhead_sensor == has_sensor && data->toolhead_sensor_triggered == triggered))
         return;
     data->has_toolhead_sensor = has_sensor;
+    data->toolhead_sensor_triggered = triggered;
     layered_mark_dirty(obj);
 }
 

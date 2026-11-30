@@ -1651,8 +1651,10 @@ void add_hub_output_band(PathPlan& plan, const Lane& lane, const LinearHubFrame&
     if (!sync && (data.hub_on_toolhead || !data.has_hub_sensor))
         return;
     BandState state = lane.band(PathSegment::OUTPUT);
-    // With no lane on the trunk, an error at the hub is its sensor reading a strand no lane owns.
-    if (!lane.on && lane.error == PathSegment::HUB)
+    // With no lane on the trunk, an error at the hub is its sensor reading a strand no lane owns,
+    // and so is a hub that reads the strand faulted at the toolhead.
+    if (!lane.on && (lane.error == PathSegment::HUB ||
+                     (toolhead_strand_fault(data) && data.hub_sensor_triggered)))
         state = BandState::Error;
     lv_color_t fill = lane.color;
     if (sync && state != BandState::Error && data.buffer_fault_state >= 0) {
@@ -1672,8 +1674,15 @@ void add_hub_output_band(PathPlan& plan, const Lane& lane, const LinearHubFrame&
 
 // Hub bottom → inlet, appended to the route that owns the trunk. Ends at the
 // merge when an active bypass (@p bypass_owner) owns everything below it.
-void append_trunk(PathPlan& plan, Route& r, const Lane& lane, const LinearHubFrame& f,
+void append_trunk(PathPlan& plan, Route& r, const Lane& owner, const LinearHubFrame& f,
                   const FilamentPathData& data, bool bypass_on_trunk, const Lane* bypass_owner) {
+    // A strand faulted at the toolhead marks the toolhead band and the run into the nozzle,
+    // filled or not, and nothing above the band.
+    const bool head_strand = !owner.on && toolhead_strand_fault(data);
+    Lane lane = owner;
+    if (head_strand)
+        lane.error = PathSegment::NONE;
+    const BandState head_band = head_strand ? BandState::Error : lane.band(PathSegment::TOOLHEAD);
     const float cx = (float)f.center_x;
     const float hub_bot = (float)f.output_y;
     add_hub_output_band(plan, lane, f, data);
@@ -1714,11 +1723,16 @@ void append_trunk(PathPlan& plan, Route& r, const Lane& lane, const LinearHubFra
     // filament inlet, plain unless it reports a fault.
     const bool on_head = data.view_hub_h > 0;
     if (data.has_toolhead_sensor && !on_head)
-        add_band_at_end(plan, BandKind::Trunk, r, lane.band(PathSegment::TOOLHEAD), lane.color);
-    append_line(r, cx, (float)f.toolhead_y, cx, (float)f.inlet_y, lane.style(PathSegment::NOZZLE));
+        add_band_at_end(plan, BandKind::Trunk, r, head_band, lane.color);
+    // The run into the nozzle lies below the band, unless the band is the head's inlet dot.
+    const SpanStyle into_nozzle = head_strand && !on_head
+                                      ? span_style(PathSegment::NOZZLE, lane.reached, false,
+                                                   PathSegment::NOZZLE, lane.color, lane.bg)
+                                      : lane.style(PathSegment::NOZZLE);
+    append_line(r, cx, (float)f.toolhead_y, cx, (float)f.inlet_y, into_nozzle);
     if (data.has_toolhead_sensor && on_head) {
         const int before = plan.band_count;
-        add_band_at_end(plan, BandKind::Trunk, r, lane.band(PathSegment::TOOLHEAD), lane.color);
+        add_band_at_end(plan, BandKind::Trunk, r, head_band, lane.color);
         if (plan.band_count > before)
             plan.bands[plan.band_count - 1].dot = true;
     }

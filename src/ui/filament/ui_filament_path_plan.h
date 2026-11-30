@@ -586,6 +586,14 @@ int32_t lane_band_y(const FilamentPathData& data, const LinearHubFrame& f, int l
 void plan_linear_hub(const LinearHubFrame& f, const FilamentPathData& data, const BaseGeometry& g,
                      PathPlan& out);
 /// One route per tool: entry → sensor band → nozzle top; the mounted tool is active.
+/// A strand at the toolhead no lane owns: nothing on the trunk, the toolhead sensor reads
+/// filament and the system's error stands at the toolhead. Its band and the run into the nozzle
+/// show the fault, and a tap on the head asks what the filament is.
+inline bool toolhead_strand_fault(const FilamentPathData& d) {
+    return d.active_slot < 0 && d.has_toolhead_sensor && d.toolhead_sensor_triggered &&
+           d.error_segment == static_cast<int>(PathSegment::TOOLHEAD);
+}
+
 /// A PARALLEL lane's run to its head ends at the head's sensor: it fills, and flows, only once
 /// that sensor reads filament.
 inline constexpr PathSegment kParallelRunUntil = PathSegment::TOOLHEAD;

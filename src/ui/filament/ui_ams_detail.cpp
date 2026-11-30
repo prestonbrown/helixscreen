@@ -1289,14 +1289,19 @@ bool ams_detail_setup_path_canvas(lv_obj_t* canvas, lv_obj_t* slot_grid, int uni
 
     // A unit-scoped view asks its own unit; the all-units view asks whether any has one.
     bool has_toolhead_sensor = false;
+    bool toolhead_reads = false;
     if (unit_index >= 0 && unit_index < static_cast<int>(info.units.size())) {
         has_toolhead_sensor = info.units[unit_index].has_toolhead_sensor;
+        toolhead_reads = info.units[unit_index].toolhead_sensor_triggered;
     } else {
         has_toolhead_sensor =
             std::any_of(info.units.begin(), info.units.end(),
                         [](const helix::AmsUnit& u) { return u.has_toolhead_sensor; });
+        toolhead_reads =
+            std::any_of(info.units.begin(), info.units.end(),
+                        [](const helix::AmsUnit& u) { return u.toolhead_sensor_triggered; });
     }
-    ui_filament_path_canvas_set_toolhead_sensor(canvas, has_toolhead_sensor);
+    ui_filament_path_canvas_set_toolhead_sensor(canvas, has_toolhead_sensor, toolhead_reads);
 
     // Pass slot_grid reference so draw callback can read actual slot positions
     // at render time — avoids setup-vs-draw timing mismatches across breakpoints.

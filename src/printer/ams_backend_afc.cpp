@@ -140,6 +140,9 @@ std::string humanize_state(std::string_view raw) {
 /// The status line while a hub holds a strand no loaded lane accounts for.
 constexpr const char* kHubStrandDetail =
     TR_NOOP("Filament is in the hub with no lane loaded. Clear the hub to load.");
+/// The status line while the toolhead sensor reads filament no loaded lane owns.
+constexpr const char* kToolheadStrandDetail =
+    TR_NOOP("Filament is at the toolhead with no lane loaded.");
 
 std::string afc_state_detail(std::string_view raw) {
     struct StateLabel {
@@ -505,11 +508,18 @@ AmsSystemInfo AmsBackendAfc::get_system_info() const {
 
     auto info = slots_.build_system_info(system_info_);
 
-    // The status line says why every load is about to be refused.
-    if (hub_holds_unowned_strand_locked() &&
-        (info.operation_detail.empty() || info.operation_detail == afc_state_detail("Idle"))) {
-        info.operation_detail = kHubStrandDetail;
+    // The status line names a strand no loaded lane owns. The hub's comes first: AFC refuses
+    // every load until the hub is clear.
+    if (info.operation_detail.empty() || info.operation_detail == afc_state_detail("Idle")) {
+        if (hub_holds_unowned_strand_locked())
+            info.operation_detail = kHubStrandDetail;
+        else if (toolhead_holds_unowned_strand_locked())
+            info.operation_detail = kToolheadStrandDetail;
     }
+    // Each unit with a toolhead sensor carries its reading, for the path to draw.
+    const bool head_reads = toolhead_sensor_reads_locked();
+    for (auto& unit : info.units)
+        unit.toolhead_sensor_triggered = unit.has_toolhead_sensor && head_reads;
     return info;
 }
 
@@ -750,9 +760,15 @@ PathSegment AmsBackendAfc::get_slot_filament_segment(int slot_index) const {
 
 PathSegment AmsBackendAfc::infer_error_segment() const {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (error_segment_ == PathSegment::NONE && hub_holds_unowned_strand_locked())
+    if (error_segment_ != PathSegment::NONE)
+        return error_segment_;
+    // A strand at the toolhead is marked there; the path's hub band also shows a hub that
+    // reads the same strand.
+    if (toolhead_holds_unowned_strand_locked())
+        return PathSegment::TOOLHEAD;
+    if (hub_holds_unowned_strand_locked())
         return PathSegment::HUB;
-    return error_segment_;
+    return PathSegment::NONE;
 }
 
 bool AmsBackendAfc::slot_has_prep_sensor(int slot_index) const {
@@ -1122,9 +1138,17 @@ bool AmsBackendAfc::is_narration_drift_candidate(const std::string& line) const 
     return true;
 }
 
+bool AmsBackendAfc::idle_for_strand_fault_locked() const {
+    return !error_state_ && !bypass_active_ && system_info_.action == AmsAction::IDLE &&
+           !system_info_.hidden_operation;
+}
+
+bool AmsBackendAfc::toolhead_holds_unowned_strand_locked() const {
+    return idle_for_strand_fault_locked() && toolhead_filament_unaccounted_locked();
+}
+
 bool AmsBackendAfc::hub_holds_unowned_strand_locked() const {
-    if (error_state_ || bypass_active_ || system_info_.action != AmsAction::IDLE ||
-        system_info_.hidden_operation) {
+    if (!idle_for_strand_fault_locked()) {
         return false;
     }
     auto seated = [this](const std::string& lane) {
@@ -5069,17 +5093,25 @@ bool AmsBackendAfc::toolhead_is_free_unlocked() const {
 
 std::optional<bool> AmsBackendAfc::toolhead_filament_unaccounted() const {
     std::lock_guard<std::mutex> lock(mutex_);
+    return toolhead_filament_unaccounted_locked();
+}
+
+bool AmsBackendAfc::toolhead_sensor_reads_locked() const {
+    bool reads = tool_start_sensor_ || tool_end_sensor_;
+    for (const auto& [name, s] : extruder_sensors_) {
+        if (s.tool_start || s.tool_end) {
+            reads = true;
+        }
+    }
+    return reads;
+}
+
+bool AmsBackendAfc::toolhead_filament_unaccounted_locked() const {
     // Mirror of toolhead_is_free_unlocked()'s three signals, split by
     // question: that predicate asks "is anything claiming or blocking the
     // toolhead"; this asks "is filament PRESENT while nothing claims it".
     // (1) physical sensors say present...
-    bool sensor_present = tool_start_sensor_ || tool_end_sensor_;
-    for (const auto& [name, s] : extruder_sensors_) {
-        if (s.tool_start || s.tool_end) {
-            sensor_present = true;
-        }
-    }
-    if (!sensor_present) {
+    if (!toolhead_sensor_reads_locked()) {
         return false; // hardware without sensors reports both false — no false positive
     }
     // Bypass on: the filament at the head is the bypass spool's.

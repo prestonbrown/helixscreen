@@ -1994,6 +1994,7 @@
   <translation tag="Filament fed into {} never reached the Box&apos;s feed sensor, or the sensor triggered unreliably." ru="Филамент, поданный в {}, не дошёл до датчика подачи Бокса, или датчик срабатывал ненадёжно."/>
   <translation tag="Filament feeder" ru="Фидер филамента"/>
   <translation tag="Filament in the toolhead" ru="Филамент в печатающей головке"/>
+  <translation tag="Filament is at the toolhead with no lane loaded." ru="В печатающей головке есть филамент, но ни один канал не загружен."/>
   <translation tag="Filament is clear of the toolhead. Pull it out the rest of the way." ru="Филамент вышел из печатающей головки. Вытяните его до конца."/>
   <translation tag="Filament is dragging" ru="Филамент идёт с натягом"/>
   <translation tag="Filament is in the hub with no lane loaded. Clear the hub to load." ru="В хабе есть филамент, но ни один канал не загружен. Освободите хаб для загрузки."/>

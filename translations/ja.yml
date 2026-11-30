@@ -2049,6 +2049,7 @@ translations:
   Filament fed into {} never reached the Box's feed sensor, or the sensor triggered unreliably.: '{} に送ったフィラメントがボックスの送りセンサーに届かなかったか、センサーの反応が不安定でした。'
   Filament feeder: フィラメントフィーダー
   Filament in the toolhead: "ツールヘッドにフィラメント"
+  Filament is at the toolhead with no lane loaded.: "ツールヘッドにフィラメントがありますが、レーンはロードされていません。"
   Filament is clear of the toolhead. Pull it out the rest of the way.: フィラメントはツールヘッドから出ました。残りを手で引き抜いてください。
   Filament is dragging: フィラメントに抵抗がかかっています
   Filament is in the hub with no lane loaded. Clear the hub to load.: "ハブにフィラメントがありますが、レーンはロードされていません。ロードするにはハブを空にしてください。"

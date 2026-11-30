@@ -2119,6 +2119,7 @@ translations:
   Filament fed into {} never reached the Box's feed sensor, or the sensor triggered unreliably.: Filament podany do {} nie dotarł do czujnika podawania Boxa albo czujnik reagował niestabilnie.
   Filament feeder: Podajnik filamentu
   Filament in the toolhead: Filament w głowicy
+  Filament is at the toolhead with no lane loaded.: "W głowicy jest filament, ale żaden tor nie jest załadowany."
   Filament is clear of the toolhead. Pull it out the rest of the way.: Filament wyszedł z głowicy. Wyciągnij go do końca.
   Filament is dragging: Filament stawia opór
   Filament is in the hub with no lane loaded. Clear the hub to load.: "W hubie jest filament, ale żaden tor nie jest załadowany. Opróżnij hub, aby załadować."

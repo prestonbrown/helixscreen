@@ -1949,6 +1949,7 @@
   <translation tag="Filament fed into {} never reached the Box&apos;s feed sensor, or the sensor triggered unreliably." zh="送入 {} 的耗材始终未到达料盒的进料传感器，或该传感器触发不稳定。"/>
   <translation tag="Filament feeder" zh="耗材送料器"/>
   <translation tag="Filament in the toolhead" zh="工具头中有耗材"/>
+  <translation tag="Filament is at the toolhead with no lane loaded." zh="工具头处有耗材，但没有加载任何耗材通道。"/>
   <translation tag="Filament is clear of the toolhead. Pull it out the rest of the way." zh="耗材已脱离工具头。请将剩余部分拉出。"/>
   <translation tag="Filament is dragging" zh="耗材阻力过大"/>
   <translation tag="Filament is in the hub with no lane loaded. Clear the hub to load." zh="集线器中有耗材，但没有加载任何耗材通道。请清空集线器后再加载。"/>

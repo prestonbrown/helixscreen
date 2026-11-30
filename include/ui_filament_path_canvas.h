@@ -691,8 +691,13 @@ void ui_filament_path_canvas_set_eject_mode(lv_obj_t* obj, bool eject);
  *
  * @param obj The filament_path_canvas widget
  * @param has_sensor true when the unit has a toolhead sensor
+ * @param triggered true when that sensor reads filament. With no lane on the
+ *        trunk and the system's error at the toolhead, the band and the run
+ *        into the nozzle show the fault, and a tap on the head reaches the
+ *        toolhead callback with slot -1.
  */
-void ui_filament_path_canvas_set_toolhead_sensor(lv_obj_t* obj, bool has_sensor);
+void ui_filament_path_canvas_set_toolhead_sensor(lv_obj_t* obj, bool has_sensor,
+                                                 bool triggered = false);
 
 /**
  * @brief Set click callback for the selector/hub box
@@ -771,6 +776,8 @@ bool recorded_box_hit(lv_point_t p, const lv_area_t& box, lv_point_t rendered_or
 /// "+N units" chip) takes as a tap target, however small it draws: a finger's width. The unit
 /// view's and the overview's paths both use it.
 inline constexpr int32_t kPathFingerPx = 44;
+/// How far past the drawn head a tap still reaches a faulted head: short of the hub box above.
+inline constexpr int32_t kToolheadTapMarginPx = 8;
 
 /// What a tap on a PARALLEL path landed on.
 enum class ParallelTapTarget : uint8_t {

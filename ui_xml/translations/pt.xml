@@ -1949,6 +1949,7 @@
   <translation tag="Filament fed into {} never reached the Box&apos;s feed sensor, or the sensor triggered unreliably." pt="O filamento alimentado em {} nunca chegou ao sensor de alimentação da Caixa, ou o sensor acionou de forma instável."/>
   <translation tag="Filament feeder" pt="Alimentador de Filamento"/>
   <translation tag="Filament in the toolhead" pt="Filamento no cabeçote"/>
+  <translation tag="Filament is at the toolhead with no lane loaded." pt="Há filamento no cabeçote, mas nenhuma lane está carregada."/>
   <translation tag="Filament is clear of the toolhead. Pull it out the rest of the way." pt="O filamento já saiu do cabeçote. Puxe o restante até o fim."/>
   <translation tag="Filament is dragging" pt="O filamento está com atrito"/>
   <translation tag="Filament is in the hub with no lane loaded. Clear the hub to load." pt="Há filamento no hub, mas nenhuma lane está carregada. Libere o hub para carregar."/>

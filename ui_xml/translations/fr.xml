@@ -1955,6 +1955,7 @@
   <translation tag="Filament fed into {} never reached the Box&apos;s feed sensor, or the sensor triggered unreliably." fr="Le filament inséré dans {} n&apos;a jamais atteint le capteur d&apos;alimentation de la Box, ou le capteur s&apos;est déclenché de façon irrégulière."/>
   <translation tag="Filament feeder" fr="Alimentateur de filament"/>
   <translation tag="Filament in the toolhead" fr="Filament dans la tête d&apos;outil"/>
+  <translation tag="Filament is at the toolhead with no lane loaded." fr="Du filament est à la tête d&apos;outil, mais aucune voie n&apos;est chargée."/>
   <translation tag="Filament is clear of the toolhead. Pull it out the rest of the way." fr="Le filament est dégagé de la tête d&apos;outil. Tirez-le jusqu&apos;au bout."/>
   <translation tag="Filament is dragging" fr="Le filament frotte"/>
   <translation tag="Filament is in the hub with no lane loaded. Clear the hub to load." fr="Du filament est dans le hub, mais aucune voie n&apos;est chargée. Dégagez le hub pour charger."/>

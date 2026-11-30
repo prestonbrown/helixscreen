@@ -1949,6 +1949,7 @@
   <translation tag="Filament fed into {} never reached the Box&apos;s feed sensor, or the sensor triggered unreliably." ja="{} に送ったフィラメントがボックスの送りセンサーに届かなかったか、センサーの反応が不安定でした。"/>
   <translation tag="Filament feeder" ja="フィラメントフィーダー"/>
   <translation tag="Filament in the toolhead" ja="ツールヘッドにフィラメント"/>
+  <translation tag="Filament is at the toolhead with no lane loaded." ja="ツールヘッドにフィラメントがありますが、レーンはロードされていません。"/>
   <translation tag="Filament is clear of the toolhead. Pull it out the rest of the way." ja="フィラメントはツールヘッドから出ました。残りを手で引き抜いてください。"/>
   <translation tag="Filament is dragging" ja="フィラメントに抵抗がかかっています"/>
   <translation tag="Filament is in the hub with no lane loaded. Clear the hub to load." ja="ハブにフィラメントがありますが、レーンはロードされていません。ロードするにはハブを空にしてください。"/>

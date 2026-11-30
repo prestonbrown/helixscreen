@@ -1343,3 +1343,54 @@ TEST_CASE("AFC hub filament no loaded lane owns is a hub fault while idle",
         CHECK(helper.get_system_info().operation_detail == idle_detail);
     }
 }
+
+TEST_CASE("AFC toolhead filament no lane owns is a toolhead fault while idle",
+          "[ams][afc][toolhead_strand]") {
+    AmsBackendAfcTestHelper helper;
+    helper.initialize_test_lanes_with_slots(4);
+    helper.set_running(true);
+    helper.feed_afc_state({{"current_state", "Idle"}, {"current_load", nullptr}});
+    helper.set_tool_start_sensor(true);
+    const std::string idle_detail = "Idle";
+
+    SECTION("idle: the toolhead is the fault and the status line names it") {
+        CHECK(helper.infer_error_segment() == PathSegment::TOOLHEAD);
+        const std::string detail = helper.get_system_info().operation_detail;
+        CHECK_FALSE(detail.empty());
+        CHECK(detail != idle_detail);
+    }
+    SECTION("the hub reading the same strand: the hub's line wins, the toolhead stays the fault") {
+        helper.set_lane_hub_routing("lane1", "Turtle_1");
+        helper.set_hub_sensor("Turtle_1", true);
+        const std::string head_detail = [&] {
+            helper.set_hub_sensor("Turtle_1", false);
+            std::string d = helper.get_system_info().operation_detail;
+            helper.set_hub_sensor("Turtle_1", true);
+            return d;
+        }();
+        CHECK(helper.infer_error_segment() == PathSegment::TOOLHEAD);
+        CHECK(helper.get_system_info().operation_detail != head_detail);
+    }
+    SECTION("a lane loaded owns it") {
+        helper.feed_afc_state({{"current_load", "lane1"}});
+        CHECK(helper.infer_error_segment() == PathSegment::NONE);
+        CHECK(helper.get_system_info().operation_detail == idle_detail);
+    }
+    SECTION("an engaged bypass owns it") {
+        helper.feed_afc_state({{"bypass_state", true}});
+        CHECK(helper.infer_error_segment() == PathSegment::NONE);
+    }
+    SECTION("a load running passes it") {
+        helper.feed_afc_state({{"current_state", "Loading"}});
+        CHECK(helper.infer_error_segment() == PathSegment::NONE);
+    }
+    SECTION("an unload running passes it") {
+        helper.feed_afc_state({{"current_state", "Unloading"}});
+        CHECK(helper.infer_error_segment() == PathSegment::NONE);
+    }
+    SECTION("an eject queued passes it, between its LANE_UNLOADs too") {
+        helper.defer_lane_unload_complete = true;
+        REQUIRE(helper.eject_lane(1).success());
+        CHECK(helper.infer_error_segment() == PathSegment::NONE);
+    }
+}

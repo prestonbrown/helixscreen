@@ -2040,6 +2040,7 @@ translations:
   Filament fed into {} never reached the Box's feed sensor, or the sensor triggered unreliably.: Filament fed into {} never reached the Box's feed sensor, or the sensor triggered unreliably.
   Filament feeder: Filament feeder
   Filament in the toolhead: Filament in the toolhead
+  Filament is at the toolhead with no lane loaded.: Filament is at the toolhead with no lane loaded.
   Filament is clear of the toolhead. Pull it out the rest of the way.: Filament is clear of the toolhead. Pull it out the rest of the way.
   Filament is dragging: Filament is dragging
   Filament is in the hub with no lane loaded. Clear the hub to load.: Filament is in the hub with no lane loaded. Clear the hub to load.

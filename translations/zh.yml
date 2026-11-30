@@ -2049,6 +2049,7 @@ translations:
   Filament fed into {} never reached the Box's feed sensor, or the sensor triggered unreliably.: 送入 {} 的耗材始终未到达料盒的进料传感器，或该传感器触发不稳定。
   Filament feeder: 耗材送料器
   Filament in the toolhead: "工具头中有耗材"
+  Filament is at the toolhead with no lane loaded.: "工具头处有耗材，但没有加载任何耗材通道。"
   Filament is clear of the toolhead. Pull it out the rest of the way.: 耗材已脱离工具头。请将剩余部分拉出。
   Filament is dragging: 耗材阻力过大
   Filament is in the hub with no lane loaded. Clear the hub to load.: "集线器中有耗材，但没有加载任何耗材通道。请清空集线器后再加载。"

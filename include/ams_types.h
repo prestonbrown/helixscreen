@@ -1527,9 +1527,10 @@ struct AmsUnit {
     std::optional<EnvironmentData> environment; ///< Per-unit temp/humidity (nullopt = no sensors)
 
     // Sensors (Happy Hare)
-    bool has_encoder = false;         ///< Has filament encoder
-    bool has_toolhead_sensor = false; ///< Has toolhead filament sensor
-    bool has_slot_sensors = false;    ///< Has per-slot sensors
+    bool has_encoder = false;               ///< Has filament encoder
+    bool has_toolhead_sensor = false;       ///< Has toolhead filament sensor
+    bool toolhead_sensor_triggered = false; ///< That sensor reads filament now
+    bool has_slot_sensors = false;          ///< Has per-slot sensors
 
     // Hub/combiner sensor (AFC Box Turtle, Night Owl, etc.)
     bool has_hub_sensor = false;       ///< Unit has a hub/combiner sensor

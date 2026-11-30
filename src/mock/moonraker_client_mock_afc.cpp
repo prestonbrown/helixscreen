@@ -181,7 +181,8 @@ void MoonrakerClientMock::init_afc_boxturtle(int lanes) {
     afc_loaded_ = tooled_fault >= 0 ? tooled_fault : (afc_lanes_.front().present ? 0 : -1);
     const char* ams_state = std::getenv("HELIX_MOCK_AMS_STATE");
     afc_hub_strand_ = ams_state && std::string_view(ams_state) == "hubstrand";
-    if (afc_hub_strand_)
+    afc_head_strand_ = ams_state && std::string_view(ams_state) == "headstrand";
+    if (afc_hub_strand_ || afc_head_strand_)
         afc_loaded_ = -1;
 }
 
@@ -195,6 +196,11 @@ void MoonrakerClientMock::append_afc_boxturtle_objects(nlohmann::json& objects) 
     objects.push_back("AFC_extruder extruder");
     objects.push_back(std::string("AFC_hub ") + unit.name);
     std::lock_guard<std::mutex> lock(afc_mutex_);
+    // The strand at the head is the question the unclaimed-toolhead prompt asks, and it offers
+    // the bypass only where AFC drives one: the virtual bypass AFC makes without a switch.
+    if (afc_head_strand_) {
+        objects.push_back("filament_switch_sensor virtual_bypass");
+    }
     for (size_t i = 0; i < afc_lanes_.size(); ++i) {
         objects.push_back(unit.lane_prefix + lane_name(static_cast<int>(i)));
     }
@@ -219,6 +225,7 @@ nlohmann::json MoonrakerClientMock::afc_boxturtle_status_json() const {
     std::vector<AfcLane> lanes;
     int loaded = -1;
     bool hub_strand = false;
+    bool head_strand = false;
     std::string state;
     AfcAceDryer dryer;
     {
@@ -226,6 +233,7 @@ nlohmann::json MoonrakerClientMock::afc_boxturtle_status_json() const {
         lanes = afc_lanes_;
         loaded = afc_loaded_;
         hub_strand = afc_hub_strand_;
+        head_strand = afc_head_strand_;
         state = afc_state_;
         dryer = afc_ace_dryer_;
     }
@@ -353,7 +361,7 @@ nlohmann::json MoonrakerClientMock::afc_boxturtle_status_json() const {
                                     {"lane_loaded", loaded_lane},
                                     {"lanes", names},
                                     {"tool_start", "EBBCan:gpio6"},
-                                    {"tool_start_status", loaded >= 0},
+                                    {"tool_start_status", loaded >= 0 || head_strand},
                                     {"tool_end", "EBBCan:gpio24"},
                                     {"tool_end_status", loaded >= 0 && !tool_fault},
                                     {"tool_stn", 42.0},

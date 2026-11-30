@@ -1994,6 +1994,7 @@
   <translation tag="Filament fed into {} never reached the Box&apos;s feed sensor, or the sensor triggered unreliably." pl="Filament podany do {} nie dotarł do czujnika podawania Boxa albo czujnik reagował niestabilnie."/>
   <translation tag="Filament feeder" pl="Podajnik filamentu"/>
   <translation tag="Filament in the toolhead" pl="Filament w głowicy"/>
+  <translation tag="Filament is at the toolhead with no lane loaded." pl="W głowicy jest filament, ale żaden tor nie jest załadowany."/>
   <translation tag="Filament is clear of the toolhead. Pull it out the rest of the way." pl="Filament wyszedł z głowicy. Wyciągnij go do końca."/>
   <translation tag="Filament is dragging" pl="Filament stawia opór"/>
   <translation tag="Filament is in the hub with no lane loaded. Clear the hub to load." pl="W hubie jest filament, ale żaden tor nie jest załadowany. Opróżnij hub, aby załadować."/>
