@@ -150,8 +150,12 @@ class Config {
   private:
     static Config* instance;
     std::string path;
-    std::string active_printer_id_;          ///< Currently active printer slug ID
-    bool read_only_mode_ = false;            ///< Config directory is on a read-only filesystem
+    std::string active_printer_id_; ///< Currently active printer slug ID
+    bool read_only_mode_ = false;   ///< Config directory is on a read-only filesystem
+    /// Set by a kReadOnly load: save() then writes only a document that was
+    /// already at kCurrentConfigVersion when init() loaded it.
+    bool reader_load_ = false;
+    bool loaded_document_is_current_ = false;
     std::unique_ptr<ConfigStorage> storage_; ///< Document-level persistence backend
     /// True when storage_ was auto-created from `path` rather than injected by
     /// set_storage(). Only an auto-created backend may be rebuilt when `path`
@@ -217,16 +221,33 @@ class Config {
     Config(Config& o) = delete;
     void operator=(const Config&) = delete;
 
+    /// How init() treats the document it loads. kMigrate runs the versioned
+    /// migrations and saves the result. kReadOnly leaves the file as it is: the
+    /// splash and the watchdog only read it, so a migration step compiled out
+    /// of such a binary is never stamped as done. After a kReadOnly load,
+    /// save() writes only a document that was already at kCurrentConfigVersion.
+    enum class LoadPolicy { kMigrate, kReadOnly };
+
+    /// This binary's policy: kReadOnly in the splash and watchdog builds.
+    static constexpr LoadPolicy kBuildLoadPolicy =
+#if defined(HELIX_SPLASH_ONLY) || defined(HELIX_WATCHDOG)
+        LoadPolicy::kReadOnly;
+#else
+        LoadPolicy::kMigrate;
+#endif
+
     /**
      * @brief Initialize configuration from file
      *
      * Loads JSON configuration file and sets up default printer path.
-     * Creates config file with defaults if it doesn't exist.
+     * Creates config file with defaults if it doesn't exist (a kReadOnly load
+     * does not).
      *
      * @param config_path Path to the JSON configuration file (the shipped
      *                    callers pass the relative "config/settings.json")
+     * @param policy      What to do with an outdated document
      */
-    void init(const std::string& config_path);
+    void init(const std::string& config_path, LoadPolicy policy = kBuildLoadPolicy);
 
     /**
      * @brief The settings path init() will actually use for @p config_path
