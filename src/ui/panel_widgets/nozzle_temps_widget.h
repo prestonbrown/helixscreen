@@ -95,7 +95,6 @@ class NozzleTempsWidget : public PanelWidget {
     ObserverGuard mounted_tool_observer_;
     ObserverGuard tools_version_observer_;
     int named_mounted_tool_ = -1;
-    int rebuild_gen_ = 0;     // Bumped by clear_rows(); nothing reads it
     bool rebuilding_ = false; // Re-entrancy guard: a rebuild_rows() that starts while one is
                               // already running returns at once (#723)
 

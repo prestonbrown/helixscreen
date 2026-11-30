@@ -415,15 +415,10 @@ void PrinterImageWidget::reload_from_config() {
     // Defer the image work to a later tick so it never runs inside the rebuild.
     schedule_image_refresh();
 
-    // Update printer info overlay
-    std::string host = config->get<std::string>(config->df() + helix::wizard::MOONRAKER_HOST, "");
-
-    // Show printer name if set, else printer type, then the Moonraker host, then " " for layout
-    std::string display_name = helix::get_printer_display_name(" ");
+    // Update printer info overlay: the display name, which is the printer name
+    // if set, else the printer type, then the Moonraker host, then " ".
+    const std::string display_name = helix::get_printer_display_name(" ");
     lv_subject_set_string(&s_printer_type_subject, display_name.c_str());
-
-    if (!host.empty() && host != "127.0.0.1" && host != "localhost") {
-    }
 
     // Always visible to maintain consistent flex layout (hidden flag removes from flex).
     lv_subject_set_int(&s_printer_info_visible, 1);

@@ -400,8 +400,6 @@ void NozzleTempsWidget::clear_rows() {
     lifetime_.invalidate();
     auto freeze = helix::ui::UpdateQueue::instance().scoped_freeze();
 
-    ++rebuild_gen_;
-
     // Drop each row's reading observers while its object is still alive: the
     // rows are cleaned asynchronously, and an observer that outlived a
     // detached widget would call back into it. A row whose tree was already
