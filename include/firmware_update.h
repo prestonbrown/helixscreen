@@ -79,7 +79,6 @@ const Provider* provider_for(const HostFacts& host);
 const char* provider_id(const Provider& p);
 /// Who owns the firmware, for display ("Snapmaker"). Never branched on.
 const char* provider_owner(const Provider& p);
-Mechanism provider_mechanism(const Provider& p);
 Readiness provider_readiness(const Provider& p);
 /// The docs page ("guide/install-u1/") that reinstalls HelixScreen after this row's
 /// update removed it; "" when the row has none.

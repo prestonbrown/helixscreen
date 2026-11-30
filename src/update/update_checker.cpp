@@ -25,6 +25,7 @@
 #include "core/observer_factory.h"
 #include "core/timer_guard.h"
 #include "core/update_queue.h"
+#include "env_knobs.h"
 #include "firmware_update_check.h"
 #include "helix_install_roots.h"
 #include "helix_thread.h"
@@ -201,10 +202,10 @@ bool select_github_asset(const json& assets, const std::string& platform_key,
     std::string tar_url;
     size_t tar_size = 0;
     for (const auto& asset : assets) {
-        std::string name = asset.value("name", "");
+        const std::string name = json_util::safe_string(asset, "name");
         if (name == zip_name) {
-            info.download_url = asset.value("browser_download_url", "");
-            info.download_bytes = asset.value("size", static_cast<size_t>(0));
+            info.download_url = json_util::safe_string(asset, "browser_download_url");
+            info.download_bytes = json_util::safe_size_t(asset, "size");
             spdlog::info("[UpdateChecker] Selected asset: {} ({} bytes)", name,
                          info.download_bytes);
             return true;
@@ -219,8 +220,8 @@ bool select_github_asset(const json& assets, const std::string& platform_key,
             name.compare(0, after_prefix, platform_prefix) == 0 &&
             name.find(".tar.gz") != std::string::npos) {
             tar_name = name;
-            tar_url = asset.value("browser_download_url", "");
-            tar_size = asset.value("size", static_cast<size_t>(0));
+            tar_url = json_util::safe_string(asset, "browser_download_url");
+            tar_size = json_util::safe_size_t(asset, "size");
         }
     }
     if (tar_url.empty()) {
@@ -387,24 +388,22 @@ void populate_release_urls_from_manifest(const json& platform_asset,
         info.download_url = zip_url;
         info.sha256 = json_string_or_empty(platform_asset, "zip_sha256");
         // A manifest from before zip_size existed carries only the tar.gz size.
-        info.download_bytes = platform_asset.value("zip_size", platform_asset.value("size", 0ULL));
+        info.download_bytes = json_util::safe_uint64(
+            platform_asset, "zip_size", json_util::safe_uint64(platform_asset, "size"));
     } else {
         info.download_url = json_string_or_empty(platform_asset, "url");
         info.sha256 = json_string_or_empty(platform_asset, "sha256");
-        info.download_bytes = platform_asset.value("size", 0ULL);
+        info.download_bytes = json_util::safe_uint64(platform_asset, "size");
     }
 }
 
-/// Which half of update_install_suppressed() actually fired. The two causes need
-/// completely different follow-up — one is a deliberate firmware opt-out, the
-/// other is a machine that cannot apply the swap — and a support report often has
-/// nothing but this log line to go on. Only call when installing is suppressed;
-/// the check gate has one cause and names it inline.
-const char* suppression_reason() {
-    if (updates_externally_managed()) {
-        return "firmware-managed (HELIX_DISABLE_AUTO_UPDATES is set)";
-    }
-    return "install tree not writable and root not obtainable";
+// The checker's answer for this process: the flag from the environment, the
+// platform default through the cached predicate. Asked only when installing is
+// suppressed.
+const char* install_suppression_reason() {
+    const char* flag = std::getenv("HELIX_DISABLE_AUTO_UPDATES");
+    return UpdateChecker::suppression_reason(flag != nullptr && helix::env_truthy(flag),
+                                             updates_externally_managed());
 }
 
 /**
@@ -512,6 +511,17 @@ int safe_exec(const std::vector<std::string>& args, bool capture_stderr = false)
 }
 
 } // namespace
+
+const char* UpdateChecker::suppression_reason(bool disable_flag_truthy, bool externally_managed) {
+    if (disable_flag_truthy) {
+        return "firmware-managed (HELIX_DISABLE_AUTO_UPDATES is set)";
+    }
+    if (externally_managed) {
+        return "firmware-managed (this platform's default; "
+               "HELIX_DISABLE_AUTO_UPDATES=0 turns self-update back on)";
+    }
+    return "install tree not writable and root not obtainable";
+}
 
 /**
  * Clean up a stale .old backup directory left by a previous update.
@@ -912,7 +922,9 @@ UpdateChecker::~UpdateChecker() {
 
     // Signal cancellation to any running threads
     cancelled_ = true;
-    download_cancelled_ = true;
+    if (download_worker_) {
+        download_worker_->cancelled.store(true);
+    }
     shutting_down_ = true;
 
     // Application shutdown calls stop_auto_check() explicitly, so this only
@@ -942,7 +954,6 @@ void UpdateChecker::init() {
     // Reset cancellation flags from any previous shutdown
     shutting_down_ = false;
     cancelled_ = false;
-    download_cancelled_ = false;
 
     init_subjects();
 
@@ -975,7 +986,9 @@ void UpdateChecker::shutdown() {
     stop_auto_check();
 
     cancelled_ = true;
-    download_cancelled_ = true;
+    if (download_worker_) {
+        download_worker_->cancelled.store(true);
+    }
     shutting_down_ = true;
 
     if (worker_thread_.joinable()) {
@@ -1087,7 +1100,7 @@ lv_subject_t* UpdateChecker::changelog_visible_subject() {
 // Download Getters
 
 bool UpdateChecker::download_in_flight() const {
-    return download_worker_active_.load();
+    return download_worker_ && download_worker_->active.load();
 }
 
 UpdateChecker::DownloadStatus UpdateChecker::get_download_status() const {
@@ -1108,11 +1121,23 @@ std::string UpdateChecker::get_download_error() const {
 // large enough that a near-full embedded device doesn't slip through.
 static constexpr uint64_t kDownloadSpaceFloorBytes = 50ULL * 1024 * 1024;
 
+// What install.sh's extract_release asks of the staging directory's
+// filesystem with the archive already on disk: the archive expands to this many
+// times itself, plus a margin (scripts/lib/installer/release.sh). The staging
+// directory sits beside the download, so both land on one filesystem.
+constexpr uint64_t kInstallerExtractFactor = 3;
+constexpr uint64_t kInstallerExtractMarginBytes = 20ULL * 1024 * 1024;
+// Room on top of that for the installer's whole-megabyte arithmetic, which
+// rounds the archive up and the free space down, and for the install.sh it
+// extracts beside the archive before its own check.
+constexpr uint64_t kInstallerSlackBytes = 8ULL * 1024 * 1024;
+// The largest archive a current release ships (x86, 79 MB in 1.1.1), rounded
+// up: what an unknown remote size is taken to be. Bump when archives grow.
+constexpr uint64_t kLargestReleaseArchiveBytes = 80ULL * 1024 * 1024;
 // Used when the caller doesn't know the remote size (a manifest asset that
-// lists neither size nor zip_size). Sized to cover the largest current
-// platform tarball (~75 MB on x86) with ~1.6× safety margin without
-// over-blocking users on tight rootfs. Bump in lockstep if archives grow.
-static constexpr uint64_t kDownloadSpaceDefaultBytes = 120ULL * 1024 * 1024;
+// lists neither size nor zip_size): the rule below for that largest archive.
+static constexpr uint64_t kDownloadSpaceDefaultBytes =
+    kLargestReleaseArchiveBytes * (1 + kInstallerExtractFactor) + kInstallerExtractMarginBytes;
 
 /// The device's host name and the login it runs under, for scrubbing text bound
 /// for telemetry. From the environment, not getpwuid(): a static glibc build
@@ -1151,15 +1176,13 @@ static const char* const kDownloadFilename = ".helixscreen-update.tar.gz";
 static const char* const kDownloadFilenameZip = ".helixscreen-update.zip";
 
 uint64_t UpdateChecker::required_download_space_bytes(uint64_t download_bytes) {
-    // 20% headroom over the wire size + a small fixed buffer for the .download
-    // partial and filesystem overhead. The installer's own checks are separate:
-    // check_disk_space asks 50 MB, and extract_release asks 3x the archive + 20
-    // MB on TMP_DIR's filesystem (scripts/lib/installer/release.sh).
-    constexpr uint64_t kFixedBuffer = 10ULL * 1024 * 1024;
     if (download_bytes == 0) {
-        return kDownloadSpaceDefaultBytes;
+        return kDownloadSpaceDefaultBytes + kInstallerSlackBytes;
     }
-    uint64_t need = (download_bytes * 6 / 5) + kFixedBuffer;
+    // The archive, then what the installer needs beside it to extract. Asking
+    // for less passes the download and fails the install afterwards.
+    const uint64_t need = download_bytes * (1 + kInstallerExtractFactor) +
+                          kInstallerExtractMarginBytes + kInstallerSlackBytes;
     return need < kDownloadSpaceFloorBytes ? kDownloadSpaceFloorBytes : need;
 }
 
@@ -1345,8 +1368,7 @@ std::string UpdateChecker::compute_update_staging_dir(const std::string& tarball
     return base + "/" + kStagingName;
 }
 
-std::string UpdateChecker::get_download_path(DownloadPathDiag* diag,
-                                             uint64_t threshold_bytes) const {
+std::string UpdateChecker::get_download_path(DownloadPathDiag* diag, uint64_t threshold_bytes) {
     if (threshold_bytes == 0) {
         threshold_bytes = kDownloadSpaceDefaultBytes;
     } else if (threshold_bytes < kDownloadSpaceFloorBytes) {
@@ -1614,14 +1636,14 @@ void UpdateChecker::start_download(InstallOrigin origin) {
     // or fail the atomic directory rename.
     if (update_install_suppressed()) {
         spdlog::info("[UpdateChecker] Download skipped: installing is suppressed - {}",
-                     suppression_reason());
+                     install_suppression_reason());
         // Must leave a non-Idle status behind. update_download_modal.xml binds
         // every container AND every button row to a NON-ZERO download_status,
         // so returning at Idle leaves the user staring at an empty dialog with
         // no buttons — which reads as "the update prompt froze".
         report_download_status(DownloadStatus::Error, 0,
                                lv_tr("Error: This install can't update itself"),
-                               suppression_reason());
+                               install_suppression_reason());
         return;
     }
 
@@ -1720,9 +1742,9 @@ void UpdateChecker::start_download(InstallOrigin origin) {
     // before trusted_download() returns, while
     // UpdatesSettingsOverlay::hide_update_download_modal() resets the status to
     // Idle the instant the user taps Cancel. An Install, Cancel, Install
-    // sequence passes that enum guard, so only download_worker_active_ below
+    // sequence passes that enum guard, so only the worker's own `active` below
     // refuses it.
-    if (download_worker_active_.load()) {
+    if (download_in_flight()) {
         spdlog::warn("[UpdateChecker] Previous download worker still running — refusing re-entry "
                      "(cancel is deferred; libhv cannot be interrupted)");
         report_download_status(DownloadStatus::Error, 0,
@@ -1737,45 +1759,61 @@ void UpdateChecker::start_download(InstallOrigin origin) {
         download_thread_.join();
     }
 
-    download_cancelled_ = false;
     report_download_status(DownloadStatus::Downloading, 0, lv_tr("Starting download..."));
 
     // Wrap — pthread_create EAGAIN under thread exhaustion throws
     // std::system_error; if this is invoked from a UI event-cb frame the
     // throw aborts via std::terminate ([L083]).
-    // Set BEFORE construction: the flag is what every later caller uses to tell
-    // "a worker exists" from "the status enum says something", and setting it
-    // inside the thread body would leave a window where neither is true.
-    download_worker_active_.store(true);
+    // The worker's state exists before its thread, and `active` is true from
+    // the start: it is what every later caller uses to tell "a worker exists"
+    // from "the status enum says something", and setting it inside the thread
+    // body would leave a window where neither is true. The worker takes the
+    // release and the lifetime token with it, on this thread, and from then on
+    // reads neither the cached release nor the lifetime guard.
+    auto worker = std::make_shared<DownloadWorker>(async_lifetime_.token());
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (cached_info_) {
+            worker->url = cached_info_->download_url;
+            worker->version = cached_info_->version;
+            worker->sha256 = cached_info_->sha256;
+            worker->download_bytes = cached_info_->download_bytes;
+        }
+    }
+    download_worker_ = worker;
     try {
-        download_thread_ = helix::make_thread([this, origin]() {
+        download_thread_ = helix::make_thread([this, worker, origin]() {
             // Clears on every exit path, including a throw out of do_download()
             // (which would terminate anyway, but leaving the flag set would
-            // wedge every future attempt behind the re-entry guard).
+            // wedge every future attempt behind the re-entry guard). It goes
+            // through the worker's own copy, never through the checker: by the
+            // time this runs, the checker may be gone.
             struct ActiveGuard {
-                UpdateChecker* self;
+                std::shared_ptr<DownloadWorker> worker;
                 ~ActiveGuard() {
-                    self->download_worker_active_.store(false);
+                    worker->active.store(false);
                 }
-            } guard{this};
-            do_download(origin);
+            } guard{worker};
+            do_download(*this, origin, *worker);
         });
     } catch (const std::system_error& e) {
-        download_worker_active_.store(false);
+        worker->active.store(false);
         spdlog::error("[UpdateChecker] Failed to spawn download thread: {}", e.what());
         report_download_status(DownloadStatus::Error, 0, lv_tr("System busy — try again"));
     }
 }
 
 void UpdateChecker::cancel_download() {
-    download_cancelled_ = true;
+    if (download_worker_) {
+        download_worker_->cancelled.store(true);
+    }
     // Deferred, not immediate. helix::tls::trusted_download() runs to
     // completion or timeout with no way to abort it, so the worker only
     // observes this flag once the transfer ends or the socket drops.
     // download_in_flight() stays true until then and start_download() refuses
     // re-entry on it — the caller resets download_status_ to Idle long before
     // the worker is actually gone.
-    if (download_worker_active_.load()) {
+    if (download_in_flight()) {
         spdlog::info("[UpdateChecker] Download cancel requested — the worker stops when the "
                      "current transfer ends");
     }
@@ -1785,22 +1823,32 @@ void UpdateChecker::reap_download_thread(std::chrono::milliseconds wait) {
     if (!download_thread_.joinable()) {
         return;
     }
+    DownloadWorker& worker = *download_worker_;
     const auto deadline = std::chrono::steady_clock::now() + wait;
-    while (download_worker_active_.load()) {
+    while (worker.active.load()) {
         if (std::chrono::steady_clock::now() >= deadline) {
             // Give up and detach. The worker is inside the synchronous
             // trusted_download() (req->timeout = 3600s, no abort hook),
-            // so joining would hang shutdown — and on the destructor path,
-            // process exit — for up to an hour. This is the same escape hatch
+            // so joining would hang shutdown, and on the destructor path
+            // process exit, for up to an hour. This is the same escape hatch
             // HttpExecutor::stop() takes, for the same reason.
             //
-            // Safe because shutting_down_ and download_cancelled_ are set
-            // before this is called: do_download() bails at its next check
-            // without touching a subject, mutex_, or the UpdateQueue.
+            // Safe before the install: from its next check the worker reads
+            // only its own state, and the queue drops the reports it queued,
+            // because shutdown() and the destructor move the generation its
+            // token carries before they return. A worker already inside
+            // do_install() goes on reading the checker; the header says why
+            // that is accepted.
             //
             // Not a violation of the "no detach for one-shot work" rule: that
             // rule is about SPAWNING detached (pthread_create EAGAIN then
             // std::terminate, #724/#837). The thread already exists here.
+            {
+                // Under the worker's handshake lock, so it is either told
+                // before it enters do_install(), or is already in it.
+                std::lock_guard<std::mutex> lock(worker.handshake);
+                worker.abandoned.store(true);
+            }
             download_thread_.detach();
             return;
         }
@@ -1809,18 +1857,58 @@ void UpdateChecker::reap_download_thread(std::chrono::milliseconds wait) {
     download_thread_.join();
 }
 
-void UpdateChecker::do_download(InstallOrigin origin) {
-    std::string url;
-    std::string version;
-    size_t download_bytes = 0;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (!cached_info_)
-            return;
-        url = cached_info_->download_url;
-        version = cached_info_->version;
-        download_bytes = cached_info_->download_bytes;
+void UpdateChecker::report_from_worker(UpdateChecker* checker, const DownloadWorker& worker,
+                                       DownloadStatus status, int progress, const std::string& text,
+                                       const std::string& error) {
+    // defer() drops the callback here, and again when the queue applies it,
+    // once the generation has moved on.
+    worker.lifetime.defer("UpdateChecker::worker_status",
+                          [checker, status, progress, text, error]() {
+                              checker->report_download_status(status, progress, text, error);
+                          });
+}
+
+void UpdateChecker::report_download_failure(UpdateChecker* checker, const DownloadWorker& worker,
+                                            const char* telemetry_kind, const std::string& text,
+                                            const std::string& error, int http_code,
+                                            int64_t file_size, int64_t exit_code,
+                                            const std::string& telemetry_error, int telemetry_code,
+                                            const std::string& telemetry_host) {
+    worker.lifetime.defer(
+        "UpdateChecker::download_failed",
+        [checker, kind = std::string(telemetry_kind), version = worker.version, text, error,
+         http_code, file_size, exit_code, telemetry_error, telemetry_code, telemetry_host]() {
+            checker->report_download_status(DownloadStatus::Error, 0, text, error);
+            TelemetryManager::UpdateFailureDetail detail;
+            detail.transfer_error = telemetry_error;
+            detail.transfer_code = telemetry_code;
+            detail.host = telemetry_host;
+            TelemetryManager::instance().record_update_failure(
+                kind, version, helix::platform::current_key(), http_code, file_size, exit_code,
+                detail);
+        });
+}
+
+void UpdateChecker::report_download(UpdateChecker* checker, DownloadWorker* worker,
+                                    DownloadStatus status, int progress, const std::string& text,
+                                    const std::string& error) {
+    if (worker) {
+        report_from_worker(checker, *worker, status, progress, text, error);
+    } else {
+        checker->report_download_status(status, progress, text, error);
     }
+}
+
+void UpdateChecker::do_download(UpdateChecker& checker, InstallOrigin origin,
+                                DownloadWorker& worker) {
+    // From here to do_install() the worker reads its own state and static
+    // functions only. Once a reap marks it abandoned it stops at its next
+    // check, and every report it makes is queued through its token, so neither
+    // needs the checker to exist.
+    if (worker.abandoned.load() || worker.url.empty()) {
+        return;
+    }
+    const std::string& url = worker.url;
 
     // Installing a zip release needs *some* way to read a zip. `unzip` is the
     // usual one, but the K2's OpenWrt firmware ships no unzip binary and no
@@ -1829,15 +1917,15 @@ void UpdateChecker::do_download(InstallOrigin origin) {
     if (path_is_zip(url) && available_zip_tool() == ZipTool::None) {
         spdlog::error("[UpdateChecker] Neither `unzip` nor a python3 with zipfile+zlib is "
                       "available — cannot install zip releases on this system");
-        report_download_status(DownloadStatus::Error, 0, lv_tr("Error: `unzip` not installed"),
-                               "Install unzip (or a python3 with zlib), then retry the update");
-        TelemetryManager::instance().record_update_failure("missing_unzip", version,
-                                                           helix::platform::current_key());
+        report_download_failure(&checker, worker, "missing_unzip",
+                                lv_tr("Error: `unzip` not installed"),
+                                "Install unzip (or a python3 with zlib), then retry the update");
         return;
     }
 
     DownloadPathDiag diag;
-    auto download_path = get_download_path(&diag, required_download_space_bytes(download_bytes));
+    auto download_path =
+        get_download_path(&diag, required_download_space_bytes(worker.download_bytes));
     if (download_path.empty()) {
         // Build an actionable subtitle that names the dir we tried and the
         // shortfall, so users can see *where* to free up space rather than
@@ -1851,10 +1939,8 @@ void UpdateChecker::do_download(InstallOrigin origin) {
             detail = fmt::format("Need {} MB free; {} has {:.0f} MB. Free up disk space and retry.",
                                  need_mb, diag.best_dir, have_mb);
         }
-        report_download_status(DownloadStatus::Error, 0, lv_tr("Error: Not enough disk space"),
-                               detail);
-        TelemetryManager::instance().record_update_failure("no_disk_space", version,
-                                                           helix::platform::current_key());
+        report_download_failure(&checker, worker, "no_disk_space",
+                                lv_tr("Error: Not enough disk space"), detail);
         return;
     }
 
@@ -1867,11 +1953,19 @@ void UpdateChecker::do_download(InstallOrigin origin) {
         download_path = dir + kDownloadFilenameZip;
     }
 
+    // Never start the transfer on a worker the checker has stopped waiting
+    // for: the transfer has no abort hook and can run for an hour.
+    if (worker.abandoned.load()) {
+        return;
+    }
+
     spdlog::info("[UpdateChecker] Downloading {} to {}", url, download_path);
 
-    // Progress callback -- dispatches to LVGL thread
-    auto progress_cb = [this](size_t received, size_t total) {
-        if (download_cancelled_.load())
+    // Progress callback, called on this thread by trusted_download(). It reads
+    // only the worker's throttle and queues each report through the token, so
+    // a worker that was abandoned or cancelled queues nothing.
+    auto progress_cb = [&checker, &worker](size_t received, size_t total) {
+        if (worker.abandoned.load() || worker.cancelled.load())
             return;
 
         int percent = 0;
@@ -1880,31 +1974,30 @@ void UpdateChecker::do_download(InstallOrigin origin) {
         }
 
         // Throttle UI updates to every 2%
-        int current = download_progress_.load();
-        if (percent - current >= 2 || percent == 100) {
+        if (percent - worker.progress_shown >= 2 || percent == 100) {
+            worker.progress_shown = percent;
             auto mb_received = static_cast<double>(received) / (1024.0 * 1024.0);
             auto mb_total = static_cast<double>(total) / (1024.0 * 1024.0);
             auto text =
                 fmt::format(lv_tr("Downloading... {:.1f}/{:.1f} MB"), mb_received, mb_total);
-            report_download_status(DownloadStatus::Downloading, percent, text);
+            report_from_worker(&checker, worker, DownloadStatus::Downloading, percent, text);
         }
     };
 
     helix::tls::TransferFailure transfer;
-    size_t result = helix::tls::trusted_download(url, download_path, progress_cb, &transfer);
+    const size_t result = helix::tls::trusted_download(url, download_path, progress_cb, &transfer);
 
-    if (shutting_down_.load()) {
-        // reap_download_thread() may have detached this thread and shutdown()
-        // may already have torn the subjects down. Clean up the partial file
-        // and touch nothing that belongs to the checker.
+    if (worker.abandoned.load()) {
+        // reap_download_thread() may have detached this thread and the
+        // checker may be gone. Clean up the file and touch nothing of it.
         std::remove(download_path.c_str());
         return;
     }
 
-    if (download_cancelled_.load()) {
+    if (worker.cancelled.load()) {
         spdlog::info("[UpdateChecker] Download cancelled");
         std::remove(download_path.c_str());
-        report_download_status(DownloadStatus::Idle, 0, "");
+        report_from_worker(&checker, worker, DownloadStatus::Idle, 0, "");
         return;
     }
 
@@ -1914,41 +2007,33 @@ void UpdateChecker::do_download(InstallOrigin origin) {
                       url, *kind ? kind : "unknown", transfer.code, transfer.http_status,
                       transfer.host);
         std::remove(download_path.c_str()); // Clean up partial download
-        report_download_status(DownloadStatus::Error, 0, lv_tr("Error: Download failed"),
-                               "Failed to download update file");
-        TelemetryManager::UpdateFailureDetail detail;
-        detail.transfer_error = kind;
-        detail.transfer_code = transfer.code;
-        detail.host = telemetry_release_host(transfer.host);
-        TelemetryManager::instance().record_update_failure("download_failed", version,
-                                                           helix::platform::current_key(),
-                                                           transfer.http_status, -1, -1, detail);
+        report_download_failure(&checker, worker, "download_failed",
+                                lv_tr("Error: Download failed"), "Failed to download update file",
+                                transfer.http_status, -1, -1, kind, transfer.code,
+                                telemetry_release_host(transfer.host));
         return;
     }
 
     if (result < 1024 * 1024) {
         spdlog::error("[UpdateChecker] Downloaded file too small: {} bytes", result);
         std::remove(download_path.c_str());
-        report_download_status(DownloadStatus::Error, 0, lv_tr("Error: Invalid download"),
-                               "Downloaded file is too small");
-        TelemetryManager::instance().record_update_failure("file_too_small", version,
-                                                           helix::platform::current_key(), -1,
-                                                           static_cast<int64_t>(result));
+        report_download_failure(&checker, worker, "file_too_small",
+                                lv_tr("Error: Invalid download"), "Downloaded file is too small",
+                                -1, static_cast<int64_t>(result));
         return;
     }
     if (result > 150 * 1024 * 1024) {
         spdlog::error("[UpdateChecker] Downloaded file too large: {} bytes", result);
         std::remove(download_path.c_str());
-        report_download_status(DownloadStatus::Error, 0, lv_tr("Error: Invalid download"),
-                               "Downloaded file is too large");
-        TelemetryManager::instance().record_update_failure("file_too_large", version,
-                                                           helix::platform::current_key(), -1,
-                                                           static_cast<int64_t>(result));
+        report_download_failure(&checker, worker, "file_too_large",
+                                lv_tr("Error: Invalid download"), "Downloaded file is too large",
+                                -1, static_cast<int64_t>(result));
         return;
     }
 
     spdlog::info("[UpdateChecker] Download complete: {} bytes", result);
-    report_download_status(DownloadStatus::Verifying, 100, lv_tr("Verifying download..."));
+    report_from_worker(&checker, worker, DownloadStatus::Verifying, 100,
+                       lv_tr("Verifying download..."));
 
     // Verify archive integrity (fork/exec to avoid shell injection)
     bool corrupt = false;
@@ -1973,75 +2058,84 @@ void UpdateChecker::do_download(InstallOrigin origin) {
     if (corrupt) {
         spdlog::error("[UpdateChecker] Archive verification failed");
         std::remove(download_path.c_str());
-        report_download_status(DownloadStatus::Error, 0, lv_tr("Error: Corrupt download"),
-                               "Downloaded file failed integrity check");
-        TelemetryManager::instance().record_update_failure("corrupt_download", version,
-                                                           helix::platform::current_key(), -1,
-                                                           static_cast<int64_t>(result));
+        report_download_failure(
+            &checker, worker, "corrupt_download", lv_tr("Error: Corrupt download"),
+            "Downloaded file failed integrity check", -1, static_cast<int64_t>(result));
         return;
     }
 
     spdlog::info("[UpdateChecker] Archive verified OK");
+    if (worker.abandoned.load()) {
+        std::remove(download_path.c_str());
+        return;
+    }
 
     if (!validate_elf_architecture(download_path)) {
         spdlog::error("[UpdateChecker] Downloaded update is for wrong architecture!");
         std::remove(download_path.c_str());
-        report_download_status(DownloadStatus::Error, 0, lv_tr("Error: Wrong architecture"),
-                               "Downloaded binary doesn't match this device's architecture");
-        TelemetryManager::instance().record_update_failure("wrong_architecture", version,
-                                                           helix::platform::current_key());
+        report_download_failure(&checker, worker, "wrong_architecture",
+                                lv_tr("Error: Wrong architecture"),
+                                "Downloaded binary doesn't match this device's architecture");
+        return;
+    }
+    if (worker.abandoned.load()) {
+        std::remove(download_path.c_str());
         return;
     }
 
     // Verify the SHA-256 the signed manifest gave for this download
-    {
-        std::string expected_sha256;
-        {
-            std::lock_guard<std::mutex> lock(mutex_);
-            if (cached_info_)
-                expected_sha256 = cached_info_->sha256;
-        }
-
-        if (expected_sha256.empty()) {
-            spdlog::error("[UpdateChecker] No SHA256 hash for {}, refusing to install",
-                          download_path);
-            std::remove(download_path.c_str());
-            report_download_status(DownloadStatus::Error, 0, lv_tr("Error: Verification failed"),
-                                   "No checksum to verify the download against");
-            TelemetryManager::instance().record_update_failure("sha256_missing", version,
-                                                               helix::platform::current_key());
-            return;
-        } else {
-            report_download_status(DownloadStatus::Verifying, 100,
-                                   lv_tr("Verifying SHA256 checksum..."));
-            auto actual_sha256 = helix::compute_file_sha256(download_path);
-            if (actual_sha256.empty()) {
-                spdlog::error("[UpdateChecker] Failed to compute SHA256 of {}", download_path);
-                std::remove(download_path.c_str());
-                report_download_status(DownloadStatus::Error, 0,
-                                       lv_tr("Error: Verification failed"),
-                                       "Could not compute checksum of downloaded file");
-                TelemetryManager::instance().record_update_failure("sha256_compute_failed", version,
-                                                                   helix::platform::current_key());
-                return;
-            }
-
-            if (actual_sha256 != expected_sha256) {
-                spdlog::error("[UpdateChecker] SHA256 mismatch! expected={} actual={}",
-                              expected_sha256, actual_sha256);
-                std::remove(download_path.c_str());
-                report_download_status(DownloadStatus::Error, 0, lv_tr("Error: Checksum mismatch"),
-                                       "Downloaded file does not match expected checksum");
-                TelemetryManager::instance().record_update_failure("sha256_mismatch", version,
-                                                                   helix::platform::current_key());
-                return;
-            }
-
-            spdlog::info("[UpdateChecker] SHA256 verified OK: {}", actual_sha256);
-        }
+    if (worker.sha256.empty()) {
+        spdlog::error("[UpdateChecker] No SHA256 hash for {}, refusing to install", download_path);
+        std::remove(download_path.c_str());
+        report_download_failure(&checker, worker, "sha256_missing",
+                                lv_tr("Error: Verification failed"),
+                                "No checksum to verify the download against");
+        return;
+    }
+    report_from_worker(&checker, worker, DownloadStatus::Verifying, 100,
+                       lv_tr("Verifying SHA256 checksum..."));
+    const auto actual_sha256 = helix::compute_file_sha256(download_path);
+    // Hashing takes seconds on a small board, so this is where a reap's wait
+    // most often runs out.
+    if (worker.abandoned.load()) {
+        std::remove(download_path.c_str());
+        return;
     }
 
-    do_install(download_path, origin);
+    if (actual_sha256.empty()) {
+        spdlog::error("[UpdateChecker] Failed to compute SHA256 of {}", download_path);
+        std::remove(download_path.c_str());
+        report_download_failure(&checker, worker, "sha256_compute_failed",
+                                lv_tr("Error: Verification failed"),
+                                "Could not compute checksum of downloaded file");
+        return;
+    }
+
+    if (actual_sha256 != worker.sha256) {
+        spdlog::error("[UpdateChecker] SHA256 mismatch! expected={} actual={}", worker.sha256,
+                      actual_sha256);
+        std::remove(download_path.c_str());
+        report_download_failure(&checker, worker, "sha256_mismatch",
+                                lv_tr("Error: Checksum mismatch"),
+                                "Downloaded file does not match expected checksum");
+        return;
+    }
+
+    spdlog::info("[UpdateChecker] SHA256 verified OK: {}", actual_sha256);
+
+    // do_install() reads the checker, so it starts only while no reap has
+    // stopped waiting for this worker. The lock puts that decision and the
+    // reap's one after the other: whichever runs second sees the first's flag.
+    {
+        std::lock_guard<std::mutex> lock(worker.handshake);
+        if (worker.abandoned.load() || worker.cancelled.load()) {
+            std::remove(download_path.c_str());
+            return;
+        }
+        worker.in_install.store(true);
+    }
+
+    checker.do_install(download_path, origin, &worker);
 }
 
 UpdateChecker::ZipTool UpdateChecker::available_zip_tool() {
@@ -2214,19 +2308,31 @@ bool UpdateChecker::validate_elf_architecture(const std::string& tarball_path) {
     return true;
 }
 
-void UpdateChecker::do_install(const std::string& tarball_path, InstallOrigin origin) {
+void UpdateChecker::do_install(const std::string& tarball_path, InstallOrigin origin,
+                               DownloadWorker* worker) {
     flog_info("[UpdateChecker] do_install() ENTER: tarball={}", tarball_path);
 
+    // On the download worker every report is queued for the main thread
+    // through the worker's token; on the main thread it is written at once.
+    const auto report = [this, worker](DownloadStatus status, int progress, const std::string& text,
+                                       const std::string& error = std::string()) {
+        report_download(this, worker, status, progress, text, error);
+    };
+
+    // The worker carries the release it downloaded; a caller on the main
+    // thread reads the cached one.
     std::string version;
-    {
+    if (worker) {
+        version = worker->version;
+    } else {
         std::lock_guard<std::mutex> lock(mutex_);
         version = cached_info_ ? cached_info_->version : "unknown";
     }
 
-    if (download_cancelled_.load()) {
+    if (worker && worker->cancelled.load()) {
         flog_info("[UpdateChecker] do_install() cancelled, aborting");
         std::remove(tarball_path.c_str());
-        report_download_status(DownloadStatus::Idle, 0, "");
+        report(DownloadStatus::Idle, 0, "");
         return;
     }
 
@@ -2236,13 +2342,12 @@ void UpdateChecker::do_install(const std::string& tarball_path, InstallOrigin or
         flog_warn("[UpdateChecker] TEST MODE: not running the installer for {} on this host",
                   version);
         std::remove(tarball_path.c_str());
-        report_download_status(DownloadStatus::Error, 0,
-                               lv_tr("Error: This install can't update itself"),
-                               "Test mode never runs the installer");
+        report(DownloadStatus::Error, 0, lv_tr("Error: This install can't update itself"),
+               "Test mode never runs the installer");
         return;
     }
 
-    report_download_status(DownloadStatus::Installing, 100, "");
+    report(DownloadStatus::Installing, 100, "");
 
     // Resolve install root BEFORE install.sh runs: the installer then replaces
     // the tree this binary was started from, and app_get_install_root() finds
@@ -2330,8 +2435,8 @@ void UpdateChecker::do_install(const std::string& tarball_path, InstallOrigin or
 
     if (install_script.empty()) {
         flog_error("[UpdateChecker] Cannot find install.sh");
-        report_download_status(DownloadStatus::Error, 0, lv_tr("Error: Installer not found"),
-                               "Cannot locate install.sh script");
+        report(DownloadStatus::Error, 0, lv_tr("Error: Installer not found"),
+               "Cannot locate install.sh script");
         TelemetryManager::instance().record_update_failure("installer_not_found", version,
                                                            helix::platform::current_key());
         return;
@@ -2431,7 +2536,7 @@ void UpdateChecker::do_install(const std::string& tarball_path, InstallOrigin or
         flog_info("[UpdateChecker] Automatic install of {} skipped: a job holds the machine",
                   version);
         std::remove(tarball_path.c_str());
-        report_download_status(DownloadStatus::Idle, 0, "");
+        report(DownloadStatus::Idle, 0, "");
         helix::ui::queue_update("UpdateChecker::auto_install_retry", [] {
             UpdateChecker::instance().auto_install_attempted_version_.clear();
         });
@@ -2538,8 +2643,8 @@ void UpdateChecker::do_install(const std::string& tarball_path, InstallOrigin or
                                   pid, last_reported, timeout_seconds);
                         if (last_reported >= 30) {
                             int idx = ((last_reported - 30) / 10) % num_messages;
-                            report_download_status(DownloadStatus::Installing, 100,
-                                                   lv_tr(install_message_keys[idx]));
+                            report(DownloadStatus::Installing, 100,
+                                   lv_tr(install_message_keys[idx]));
                         }
                     }
                     return true;
@@ -2641,8 +2746,8 @@ void UpdateChecker::do_install(const std::string& tarball_path, InstallOrigin or
         if (!detail.empty()) {
             ui_text += "\n" + detail;
         }
-        report_download_status(DownloadStatus::Error, 0, ui_text,
-                               "install.sh returned error code " + std::to_string(ret));
+        report(DownloadStatus::Error, 0, ui_text,
+               "install.sh returned error code " + std::to_string(ret));
         std::string reason = timed_out ? "install_timeout" : "install_failed";
         TelemetryManager::UpdateFailureDetail telemetry_detail;
         telemetry_detail.install_detail =
@@ -2743,24 +2848,27 @@ void UpdateChecker::remember_auto_installed(const std::string& version) {
 }
 
 void UpdateChecker::finish_install_and_restart(const std::string& install_root,
-                                               const std::string& version) {
+                                               const std::string& version, DownloadWorker* worker) {
     // Runs on the download worker.
     //
-    // report_download_status() only QUEUES its subject writes
-    // (async_lifetime_.defer -> UpdateQueue), so ::_exit(0) immediately after
-    // one of them means it never reaches the screen: the last frame the user
-    // ever saw was "Installing... Do not power off your printer." while the
-    // process was already gone. Hold between the writes so the LVGL thread can
-    // render each, then hand the exit to that thread, the same reason
-    // handle_update_response() queues handle_external_update_complete() instead
-    // of calling it from the WebSocket callback.
-    report_download_status(DownloadStatus::Complete, 100,
-                           fmt::format(lv_tr("v{} installed! Restarting..."), version));
+    // Each report is queued for the main thread, so ::_exit(0) immediately
+    // after one of them means it never reaches the screen: the last frame the
+    // user ever saw was "Installing... Do not power off your printer." while
+    // the process was already gone. Hold between the reports so the LVGL
+    // thread can render each, then hand the exit to that thread, the same
+    // reason handle_update_response() queues handle_external_update_complete()
+    // instead of calling it from the WebSocket callback.
+    const auto report = [this, worker](DownloadStatus status, int progress,
+                                       const std::string& text) {
+        report_download(this, worker, status, progress, text, "");
+    };
+    report(DownloadStatus::Complete, 100,
+           fmt::format(lv_tr("v{} installed! Restarting..."), version));
     std::this_thread::sleep_for(std::chrono::milliseconds(complete_hold_ms_));
 
     // Restarting (7): update_download_modal.xml renders this state and
     // documents the 2s/1s transition into it.
-    report_download_status(DownloadStatus::Restarting, 100, "");
+    report(DownloadStatus::Restarting, 100, "");
     std::this_thread::sleep_for(std::chrono::milliseconds(restart_hold_ms_));
 
     helix::ui::queue_update("UpdateChecker::restart_after_install", [install_root]() {
@@ -4175,7 +4283,7 @@ void UpdateChecker::start_auto_check() {
                         root_escalation_available() ? 1 : 0));
         spdlog::warn("[UpdateChecker] Install is not self-updatable ({}); checking anyway so the "
                      "user can be told to re-run the installer",
-                     suppression_reason());
+                     install_suppression_reason());
     }
 
     spdlog::info("[UpdateChecker] Starting auto-check (15s initial delay, 24h periodic)");
