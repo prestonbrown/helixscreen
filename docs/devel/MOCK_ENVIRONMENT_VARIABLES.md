@@ -1258,6 +1258,10 @@ HELIX_MOCK_AMS=mixed HELIX_MOCK_AMS_STATE=loading ./build/bin/helix-screen --tes
 ```
 
 
+### `HELIX_MOCK_AFC_SLOW_MOVES`
+
+With an AFC mock (`HELIX_MOCK_AMS=afc`, `afc_ace`, ...), any value slows the mock's loads and unloads to watch the path's moving filament tip: a load reaches the hub after 2 s and the toolhead after 10 s, an unload takes 10 s. Unset (the default), a move completes in 1.5 s.
+
 ### `HELIX_MOCK_AMS_FILL`
 
 Each lane's remaining weight on the mock backend, as a comma-separated list of percentages of its spool (`100,50,10,100`); `empty` clears that lane to a bare bay with nothing known about a spool; `ghost` takes the spool out but keeps what is known about it (a ghosted lane). `prepfault` faults that lane at its prep sensor, the pause a runout with no lane to switch to leaves: the mock backend marks it directly, the AFC mocks publish AFC's prep runout sentence, and the Happy Hare mocks (`hh_*`, `kms`, the default) pause locked on that gate with Happy Hare 4.2's `mmu_entry` runout reason, so a unit's drawn prep region lights through the production backend. The AFC Box Turtle mock (`HELIX_MOCK_AMS=afc`) reads `empty` and `ghost` too, and also `loadfault`: the lane stands in error with AFC's sentence for a lane that never reached its load sensor, one line per faulted lane. `toolfault` puts AFC in error with the loaded lane short of the toolhead's post-gear sensor. Lanes past the list keep their own. Shows how full each spool is drawn, on the drawn tray and on a unit's baked art.

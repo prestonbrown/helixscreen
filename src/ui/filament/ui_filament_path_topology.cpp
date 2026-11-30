@@ -762,10 +762,51 @@ void render_linear_hub(lv_obj_t* obj, lv_layer_t* layer, FilamentPathData* data)
     data->path_cache.work_color = work ? f.states[ws].color : lv_color_t{};
     for (int i = 0; i < pg::FilamentPath::kMaxSegs; ++i)
         data->path_cache.work_shown[i] = work && plan.routes[ws].style[i].painted;
+    // The run the operation's tip moves along, on the route that flows. A sensor reading moves
+    // its start, and the tip begins the next run from there.
+    const int tip_route = work ? ws : plan.active_route;
+    const TipRun run =
+        tip_route >= 0 ? tip_run(plan.routes[tip_route], plan, (float)f.toolhead_y) : TipRun{};
+    data->path_cache.tip_valid = run.valid;
+    data->path_cache.tip_path = run.path;
+    data->path_cache.tip_fill_end = run.fill_end;
+    data->path_cache.tip_prev = run.prev;
+    data->path_cache.tip_next = run.next;
+    data->path_cache.tip_next_is_head = run.next_is_head;
+    data->path_cache.tip_color =
+        work ? f.states[ws].color : (plan.active_route >= 0 ? f.active_color : lv_color_t{});
+    if (std::fabs(run.fill_end - data->anim.run_fill_end) > 0.5f) {
+        data->anim.run_fill_end = run.fill_end;
+        data->anim.run_start_tick = lv_tick_get();
+    }
     data->path_cache.valid = true;
 }
 
 // DRAW_POST animation overlays
+
+// The tip of the filament an operation moves, between the sensor it last passed and the next:
+// on a load the filament runs on from the static fill to the tip; on an unload it has left the
+// stretch from the tip back to the sensor still reading. Nothing while no operation runs, or
+// with animations off (nothing would move it).
+bool draw_operation_tip(lv_layer_t* layer, const FilamentPathData& data, int32_t dx, int32_t dy) {
+    const auto t = operation_tip(data, lv_tick_elaps(data.anim.run_start_tick));
+    if (!t)
+        return false;
+    const PathCache& pc = data.path_cache;
+    pg::FilamentPath path = pc.tip_path;
+    pg::translate_path(path, (float)dx, (float)dy);
+    pg::FilamentPath before, rest, moved, after;
+    pg::split_path(path, t->load ? t->lo : t->tip, before, rest);
+    pg::split_path(rest, t->load ? t->tip - t->lo : t->hi - t->tip, moved, after);
+    const TubePass bore{t->load ? pc.tip_color : data.theme.color_bg,
+                        LV_MAX(1, data.theme.tube_gauge - 2), LV_OPA_COVER};
+    if (moved.count > 0)
+        stroke_path(layer, moved, &bore, 1);
+    const pg::PathPoint at = pg::path_point_at(path, t->tip);
+    draw_filament_tip(layer, (int32_t)lroundf(at.x), (int32_t)lroundf(at.y), pc.tip_color,
+                      pc.sensor_r);
+    return true;
+}
 
 // Animation overlay for LINEAR/HUB — flow chevrons, heat glow, segment
 // transition filament tip. Reads the active path cached by the state-tied
@@ -821,8 +862,11 @@ void draw_animation_linear_hub(lv_obj_t* obj, lv_layer_t* layer, FilamentPathDat
         draw_heat_glow(layer, head_x, tip_y, sensor_r, data->anim.heat_pulse_opa);
     }
 
+    // The operation's tip, moving along its run between sensors.
+    const bool tip_drawn = draw_operation_tip(layer, *data, dx, dy);
+
     // Segment transition tip — interpolated along the path.
-    if (data->anim.segment_active && data->active_slot >= 0 && path.count > 0) {
+    if (!tip_drawn && data->anim.segment_active && data->active_slot >= 0 && path.count > 0) {
         PathSegment prev_seg = static_cast<PathSegment>(data->anim.prev_segment);
         PathSegment fil_seg = static_cast<PathSegment>(data->filament_segment);
         float progress_factor = data->anim.progress / 100.0f;

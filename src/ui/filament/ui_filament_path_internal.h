@@ -208,6 +208,10 @@ struct AnimState {
     // The filament operation the system runs (set_action): which way the
     // stream flows, and whether it outlives the segment slide that started it.
     AnimDirection operation = AnimDirection::NONE;
+    // When the operation's tip left its current sensor, and where that was (an arc length on
+    // the run): a sensor reading moves fill_end, and the tip starts its next run from there.
+    uint32_t run_start_tick = 0;
+    float run_fill_end = -1.0f;
     helix::FilamentMotion manual_motion = helix::FilamentMotion::Idle;
     int32_t flow_offset = 0; // 0 → flow_span, cycles continuously
     int32_t flow_span = 1;   // chevron spacing the running cycle covers
@@ -293,6 +297,14 @@ struct PathCache {
     pg::FilamentPath work_path = {};
     bool work_shown[pg::FilamentPath::kMaxSegs] = {};
     lv_color_t work_color = {};
+    // The run the operation's tip moves along (fpath::tip_run()), on the route that flows.
+    pg::FilamentPath tip_path = {};
+    float tip_fill_end = 0.0f;
+    float tip_prev = 0.0f;
+    float tip_next = 0.0f;
+    bool tip_next_is_head = false;
+    bool tip_valid = false;
+    lv_color_t tip_color = {};
     bool valid = false;
 };
 
@@ -344,6 +356,8 @@ struct FilamentPathData {
     // How much of the bowden (OUTPUT) tube a load or unload has filled, in
     // percent from the hub end; -1 when the backend reports no progress.
     int bowden_fill = -1;
+    // How long the backend expects a bowden move to take (ms), -1 unknown.
+    int bowden_move_ms = -1;
 
     // Per-slot tool mapping (actual AFC map values, not slot index)
     int mapped_tool[kMaxSlots];              // -1 = use slot index as fallback

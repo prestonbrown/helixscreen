@@ -1208,12 +1208,12 @@ TEST_CASE("FilamentPath geometry: split_path cuts a path where asked", "[filamen
     }
 }
 
-TEST_CASE("FilamentPath plan: bowden progress fills the output tube in proportion",
-          "[filament-path][plan][bowden]") {
+TEST_CASE("FilamentPath plan: a measured bowden position never moves the static fill",
+          "[filament-path][plan][bowden][sensor_bound]") {
     auto d = make_data(helix::PathTopology::HUB);
     load_active(*d, 1, PathSegment::OUTPUT);
 
-    // The hub bottom (200, 140) to the bypass merge (200, 232).
+    // The hub bottom (200, 140): the hub sensor is the furthest that reads.
     auto filled_end_y = [&](int fill) {
         d->bowden_fill = fill;
         const PathPlan& plan = plan_for(*d);
@@ -1223,18 +1223,87 @@ TEST_CASE("FilamentPath plan: bowden progress fills the output tube in proportio
         REQUIRE(f.count > 0);
         return seg_end(f.segs[f.count - 1]).y;
     };
-    // No progress reading: the hub sensor alone puts nothing in the bowden.
     CHECK(filled_end_y(-1) == Catch::Approx(140).margin(0.5));
-    CHECK(filled_end_y(100) == Catch::Approx(232).margin(0.5));
-    CHECK(filled_end_y(50) == Catch::Approx(186).margin(0.5));
-    CHECK(filled_end_y(25) == Catch::Approx(163).margin(0.5));
+    CHECK(filled_end_y(25) == Catch::Approx(140).margin(0.5));
+    CHECK(filled_end_y(100) == Catch::Approx(140).margin(0.5));
+    // A running operation and its moving tip leave it as it is too.
+    d->anim.operation = AnimDirection::LOADING;
+    d->anim.flow_active = true;
+    CHECK(filled_end_y(50) == Catch::Approx(140).margin(0.5));
+}
 
-    // Past the bowden the progress no longer applies.
-    load_active(*d, 1, PathSegment::NOZZLE);
-    d->bowden_fill = 10;
+TEST_CASE("FilamentPath: the operation's tip eases toward the next sensor and never reaches it",
+          "[filament-path][plan][tip]") {
+    SECTION("simulated: most of the run in the expected time, then a creep short of it") {
+        float last = 0.0f;
+        helix::test::SampleChecks samples;
+        for (uint32_t ms : {0u, 500u, 2000u, 4000u, 60000u, 3600000u}) {
+            const float p = tip_progress(ms, 4000, -1);
+            SAMPLE_CHECK(samples, (p >= last && p < 1.0f), ms);
+            last = p;
+        }
+        samples.done(6);
+        CHECK(tip_progress(4000, 4000, -1) == Catch::Approx(0.9f * kTipMaxFraction));
+        CHECK(tip_progress(3600000, 4000, -1) <= kTipMaxFraction);
+    }
+    SECTION("measured: follows the backend's position, still short of the sensor") {
+        CHECK(tip_progress(0, 4000, 40) == Catch::Approx(0.40f));
+        CHECK(tip_progress(60000, 4000, 40) == Catch::Approx(0.40f));
+        CHECK(tip_progress(0, 4000, 100) == Catch::Approx(kTipMaxFraction));
+    }
+}
+
+TEST_CASE("FilamentPath: the operation's tip runs between the sensors that bound it",
+          "[filament-path][plan][tip]") {
+    auto d = make_data(helix::PathTopology::HUB);
+    load_active(*d, 1, PathSegment::OUTPUT); // the hub sensor reads, the toolhead's does not
     const PathPlan& plan = plan_for(*d);
-    const pg::FilamentPath f = filled_prefix(plan.routes[plan.active_route]);
-    CHECK(seg_end(f.segs[f.count - 1]).y > 232);
+    const TipRun run = tip_run(plan.routes[plan.active_route], plan, 272.0f);
+    REQUIRE(run.valid);
+    REQUIRE(run.prev < run.fill_end);
+    REQUIRE(run.fill_end < run.next);
+    CHECK(run.next_is_head); // the bowden, up to the toolhead band
+    CHECK(pg::path_point_at(run.path, run.next).y == Catch::Approx(272).margin(1.5));
+
+    d->path_cache.tip_valid = true;
+    d->path_cache.tip_path = run.path;
+    d->path_cache.tip_fill_end = run.fill_end;
+    d->path_cache.tip_prev = run.prev;
+    d->path_cache.tip_next = run.next;
+    d->path_cache.tip_next_is_head = run.next_is_head;
+    d->anim.flow_active = true;
+
+    SECTION("a load: forward from the fill, short of the next sensor") {
+        d->anim.operation = AnimDirection::LOADING;
+        const auto early = operation_tip(*d, 100);
+        const auto late = operation_tip(*d, 600000);
+        REQUIRE(early);
+        REQUIRE(late);
+        CHECK(early->tip > run.fill_end);
+        CHECK(late->tip > early->tip);
+        CHECK(late->tip < run.next);
+    }
+    SECTION("a load with a measured bowden position: the tip stands there") {
+        d->anim.operation = AnimDirection::LOADING;
+        d->bowden_fill = 50;
+        const auto t = operation_tip(*d, 0);
+        REQUIRE(t);
+        CHECK(t->tip == Catch::Approx(run.fill_end + 0.5f * (run.next - run.fill_end)));
+    }
+    SECTION("an unload or eject: backward from the sensor still reading toward the one before") {
+        d->anim.operation = AnimDirection::UNLOADING;
+        const auto early = operation_tip(*d, 100);
+        const auto late = operation_tip(*d, 600000);
+        REQUIRE(early);
+        REQUIRE(late);
+        CHECK(early->tip < run.fill_end);
+        CHECK(late->tip < early->tip);
+        CHECK(late->tip > run.prev);
+    }
+    SECTION("the operation over or failed: no tip") {
+        d->anim.operation = AnimDirection::NONE;
+        CHECK_FALSE(operation_tip(*d, 100).has_value());
+    }
 }
 
 TEST_CASE("FilamentPath plan: a buffer fault tints the buffer box, not the hub",

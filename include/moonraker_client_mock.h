@@ -2970,6 +2970,9 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
     bool afc_hub_strand_ = false;
     /// HELIX_MOCK_AMS_STATE=headstrand: the toolhead sensor reads filament no lane owns.
     bool afc_head_strand_ = false;
+    /// HELIX_MOCK_AFC_SLOW_MOVES: a load reaches the hub after 2 s and the toolhead after 10 s,
+    /// an unload takes 10 s; off by default, so a move completes in 1.5 s.
+    bool afc_move_at_hub_ = false;
     std::string afc_state_ = "Idle";
     /// The ACE dryer under HELIX_MOCK_AMS=afc_ace, mid cycle at start.
     struct AfcAceDryer {

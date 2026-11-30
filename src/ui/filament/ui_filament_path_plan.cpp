@@ -1632,6 +1632,73 @@ SpanStyle unpainted(SpanStyle s) {
     return s;
 }
 
+float tip_progress(uint32_t elapsed_ms, uint32_t expected_ms, int measured_pct) {
+    if (measured_pct >= 0)
+        return std::clamp((float)measured_pct / 100.0f, 0.0f, kTipMaxFraction);
+    const float tau = (float)std::max<uint32_t>(expected_ms, 1) / std::log(10.0f);
+    return kTipMaxFraction * (1.0f - std::exp(-(float)elapsed_ms / tau));
+}
+
+std::optional<OperationTip> operation_tip(const FilamentPathData& data, uint32_t elapsed_ms) {
+    const PathCache& pc = data.path_cache;
+    const AnimDirection op = data.anim.operation;
+    if (op == AnimDirection::NONE || !pc.tip_valid || !data.anim.flow_active)
+        return std::nullopt;
+    OperationTip t;
+    t.load = op == AnimDirection::LOADING;
+    t.lo = t.load ? pc.tip_fill_end : pc.tip_prev;
+    t.hi = t.load ? pc.tip_next : pc.tip_fill_end;
+    if (t.hi - t.lo < 2.0f)
+        return std::nullopt;
+    const uint32_t expected = pc.tip_next_is_head && data.bowden_move_ms > 0
+                                  ? (uint32_t)data.bowden_move_ms
+                                  : kTipRunGenericMs;
+    // A backend's bowden position is how far the bowden is filled from the hub, either way.
+    int measured = -1;
+    if (data.bowden_fill >= 0 && (!t.load || pc.tip_next_is_head))
+        measured = t.load ? data.bowden_fill : 100 - data.bowden_fill;
+    const float p = tip_progress(elapsed_ms, expected, measured);
+    t.tip = t.load ? t.lo + p * (t.hi - t.lo) : t.hi - p * (t.hi - t.lo);
+    return t;
+}
+
+TipRun tip_run(const Route& r, const PathPlan& plan, float head_y) {
+    TipRun run;
+    if (r.path.count == 0)
+        return run;
+    run.path = r.path;
+    const float total = pg::path_length(r.path);
+    run.fill_end = pg::path_length(filled_prefix(r));
+    run.prev = 0.0f;
+    run.next = total;
+    // A band sits on this route where the route passes within a couple of pixels of it.
+    constexpr float kOnRoute = 3.0f;
+    for (int i = 0; i < plan.band_count; i++) {
+        const SensorBand& b = plan.bands[i];
+        if (b.merge)
+            continue;
+        float best = kOnRoute, at = -1.0f;
+        for (float d = 0.0f; d <= total; d += 1.0f) {
+            const pg::PathPoint p = pg::path_point_at(r.path, d);
+            const float dist = std::hypot(p.x - b.at.x, p.y - b.at.y);
+            if (dist < best) {
+                best = dist;
+                at = d;
+            }
+        }
+        if (at < 0.0f)
+            continue;
+        if (at > run.fill_end + 1.0f && at < run.next) {
+            run.next = at;
+            run.next_is_head = std::fabs(b.at.y - head_y) < 2.5f;
+        } else if (at < run.fill_end - 1.0f && at > run.prev) {
+            run.prev = at;
+        }
+    }
+    run.valid = true;
+    return run;
+}
+
 BandState merge_band(const Lane& lane) {
     const BandState state = lane.band(PathSegment::OUTPUT);
     if (state == BandState::Error || is_segment_active(PathSegment::TOOLHEAD, lane.reached))
@@ -1694,21 +1761,9 @@ void append_trunk(PathPlan& plan, Route& r, const Lane& owner, const LinearHubFr
     pg::route_orthogonal(piece, (float)f.output_x, hub_bot, cx, jog_end, kFilletRadius);
     if (jog_end < output_end)
         piece.add_line(cx, jog_end, cx, output_end);
-    // The bowden ends at the toolhead sensor: a hub sensor alone puts no filament in it.
-    const SpanStyle bowden = lane.style(PathSegment::OUTPUT, PathSegment::TOOLHEAD);
-    if (lane.on && lane.reached == PathSegment::OUTPUT && data.bowden_fill >= 0) {
-        // Mid-load or mid-unload: filament fills the bowden only as far as the
-        // backend's measured progress says.
-        Lane short_of = lane;
-        short_of.reached = PathSegment::HUB;
-        pg::FilamentPath filled, empty;
-        pg::split_path(piece, pg::path_length(piece) * (float)data.bowden_fill / 100.0f, filled,
-                       empty);
-        route_append(r, filled, lane.style(PathSegment::OUTPUT));
-        route_append(r, empty, short_of.style(PathSegment::OUTPUT, PathSegment::TOOLHEAD));
-    } else {
-        route_append(r, piece, bowden);
-    }
+    // The bowden ends at the toolhead sensor: a hub sensor alone puts no filament in it, and a
+    // measured bowden position moves the operation's tip (tip_run()), never the fill.
+    route_append(r, piece, lane.style(PathSegment::OUTPUT, PathSegment::TOOLHEAD));
 
     if (bypass_on_trunk) {
         if (bypass_owner) {
@@ -1716,7 +1771,12 @@ void append_trunk(PathPlan& plan, Route& r, const Lane& owner, const LinearHubFr
                             bypass_owner->color);
             return;
         }
-        add_band_at_end(plan, BandKind::Trunk, r, merge_band(lane), lane.color);
+        {
+            const int before = plan.band_count;
+            add_band_at_end(plan, BandKind::Trunk, r, merge_band(lane), lane.color);
+            if (plan.band_count > before)
+                plan.bands[plan.band_count - 1].merge = true;
+        }
         append_line(r, cx, output_end, cx, (float)f.toolhead_y, lane.style(PathSegment::TOOLHEAD));
     }
     if (head_strand) {

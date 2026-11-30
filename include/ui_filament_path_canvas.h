@@ -480,6 +480,10 @@ void ui_filament_path_canvas_set_hub_sensor(lv_obj_t* obj, bool has_sensor, bool
  */
 void ui_filament_path_canvas_set_bowden_fill(lv_obj_t* obj, int percent);
 
+/// How long the backend expects a bowden move to take, in ms (-1: unknown): paces the
+/// simulated tip of a load or unload across the bowden.
+void ui_filament_path_canvas_set_bowden_move_ms(lv_obj_t* obj, int ms);
+
 /**
  * @brief Set where the spool box's front edge sits, in pixels below the slot
  *        grid's top (INT32_MIN for no box): the lanes enter the path there and

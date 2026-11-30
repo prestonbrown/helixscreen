@@ -232,7 +232,7 @@ nlohmann::json MoonrakerClientMock::afc_boxturtle_status_json() const {
         std::lock_guard<std::mutex> lock(afc_mutex_);
         lanes = afc_lanes_;
         loaded = afc_loaded_;
-        hub_strand = afc_hub_strand_;
+        hub_strand = afc_hub_strand_ || afc_move_at_hub_;
         head_strand = afc_head_strand_;
         state = afc_state_;
         dryer = afc_ace_dryer_;
@@ -424,10 +424,27 @@ void MoonrakerClientMock::afc_move(int lane, const char* state) {
     }
     dispatch_status_update({{"AFC", {{"current_state", state}}}});
     std::vector<helix::SharedCallback<void()>> steps;
-    play_console_steps(std::move(steps), 1500, [this, lane] {
+    uint32_t interval = 1500;
+    if (std::getenv("HELIX_MOCK_AFC_SLOW_MOVES")) {
+        // Slow enough to watch: a load's filament reaches the hub, then spends the bowden.
+        interval = 2000;
+        steps.push_back([this, lane] {
+            if (lane < 0)
+                return;
+            {
+                std::lock_guard<std::mutex> lock(afc_mutex_);
+                afc_move_at_hub_ = true;
+            }
+            dispatch_status_update(afc_boxturtle_status_json());
+        });
+        for (int i = 0; i < 3; ++i)
+            steps.push_back([] {});
+    }
+    play_console_steps(std::move(steps), interval, [this, lane] {
         {
             std::lock_guard<std::mutex> lock(afc_mutex_);
             afc_loaded_ = lane;
+            afc_move_at_hub_ = false;
             afc_state_ = "Idle";
         }
         spdlog::info("[MoonrakerClientMock] AFC: {} in the toolhead",

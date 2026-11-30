@@ -1728,6 +1728,10 @@ struct AmsSystemInfo {
     /// header follows the work through this field.
     int operation_working_slot = -1;
 
+    /// How long the backend expects a load or unload to take across the bowden, in ms (-1:
+    /// unknown). Paces the path's simulated filament tip.
+    int bowden_move_ms = -1;
+
     /// Whether a toolhead is on the carriage. UNKNOWN on machines without one,
     /// which is every backend except the toolchanger-capable ones — they are
     /// unaffected by this field. See MountState (#1229).

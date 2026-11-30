@@ -525,6 +525,15 @@ AmsSystemInfo AmsBackendAfc::get_system_info() const {
         ams_action_is_busy(info.action)) {
         info.operation_working_slot = slots_.index_of(active_load_lane_);
     }
+    // AFC moves the bowden at long_moves_speed (AFC.cfg, default 100 mm/s) over the hub's
+    // afc_bowden_length.
+    {
+        float speed = 100.0f;
+        if (afc_config_ && afc_config_->is_loaded())
+            speed = afc_config_->parser().get_float("AFC", "long_moves_speed", speed);
+        if (speed > 0.0f && bowden_length_ > 0.0f)
+            info.bowden_move_ms = static_cast<int>(bowden_length_ / speed * 1000.0f);
+    }
     // Each unit with a toolhead sensor carries its reading, for the path to draw.
     const bool head_reads = toolhead_sensor_reads_locked();
     for (auto& unit : info.units)

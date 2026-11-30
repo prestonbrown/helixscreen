@@ -1101,7 +1101,12 @@ void append_trunk(PathPlan& plan, Route& r, const Lane& lane, const SystemPathDa
                             bypass_owner->color);
             return;
         }
-        add_band_at_end(plan, BandKind::Trunk, r, merge_band(lane), lane.color);
+        {
+            const int before = plan.band_count;
+            add_band_at_end(plan, BandKind::Trunk, r, merge_band(lane), lane.color);
+            if (plan.band_count > before)
+                plan.bands[plan.band_count - 1].merge = true;
+        }
         append_line(r, cx, (float)y.bypass_merge, cx, (float)y.toolhead,
                     lane.style(PathSegment::TOOLHEAD));
     } else {

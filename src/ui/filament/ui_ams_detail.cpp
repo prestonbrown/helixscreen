@@ -1378,6 +1378,7 @@ bool ams_detail_setup_path_canvas(lv_obj_t* canvas, lv_obj_t* slot_grid, int uni
         else if (progress >= 0 && action == helix::AmsAction::UNLOADING)
             fill = 100 - progress;
         ui_filament_path_canvas_set_bowden_fill(canvas, fill);
+        ui_filament_path_canvas_set_bowden_move_ms(canvas, info.bowden_move_ms);
     }
 
     // The system's error, only when it belongs to this view's unit.

@@ -404,8 +404,8 @@ which lanes show one (none for an empty lane) are the unit view's: FILAMENT_MANA
   furthest sensor that read it: `span_style(tag, until, ...)` takes that
   sensor as `until`. Spool → prep fills at `PREP`; prep → the load sensor
   drawn on the tube at `LANE`; on to the hub, and through it, at `OUTPUT`
-  when the hub has a sensor (else `HUB`); the bowden at `TOOLHEAD`, or as far
-  as a backend's measured bowden progress says. `span_style()` turns the tag,
+  when the hub has a sensor (else `HUB`); the bowden at `TOOLHEAD`. A measured
+  bowden position never moves this fill: it moves the operation's tip. `span_style()` turns the tag,
   that sensor, how far the lane's filament reached, whether it is the active
   route and the error segment into a `SpanStyle` (`Plain`/`Active`/`Error`
   walls, bore, filled, painted). The hub interior is `painted = false` under
@@ -586,6 +586,17 @@ canvas:
   widget has moved since; chevrons skip runs hidden in a box (`seg_shown`)
   and the hub and buffer boxes' hit rects. With animations off a manual move
   shows still chevrons; a load/unload shows none.
+- **Operation tip**: while a load or unload runs, the filament's tip moves along
+  its run (`tip_run()`, cached per render in `PathCache::tip_*`): on a load from
+  the static fill's end toward the next sensor, filling the bore behind it; on an
+  unload from the sensor still reading back toward the one before, emptying the
+  bore ahead of it. `tip_progress()` places it: a backend's measured bowden
+  position where there is one, else 90% of the run in the expected time (AFC:
+  `afc_bowden_length` / `long_moves_speed`, `AmsSystemInfo::bowden_move_ms`;
+  otherwise `kTipRunGenericMs`) and a creep after, never past
+  `kTipMaxFraction`, so it never reaches a sensor before that sensor reads. A
+  sensor reading moves the run's start (`AnimState::run_start_tick`). It rides
+  the flow tick, and is gone when the operation ends or fails.
 - **Heat glow**: a pulsing radial glow at the nozzle/sensor when heating.
 - **Segment-transition tip**: the moving leading edge of filament as it
   advances along the cached path between segments.

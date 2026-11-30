@@ -469,6 +469,7 @@ struct SensorBand {
     bool on_box_edge = false; // straddles a hub/selector edge: painted over the box
     bool dot = false;         // a round dot, ringed dark, instead of a band across the tube
     int32_t thickness = 0;    // the band's stroke along the tube; 0 for kBandThickness
+    bool merge = false;       // the bypass merge's clamp: no sensor stands there
 };
 
 inline constexpr int kMaxRoutes = FilamentPathData::kMaxSlots + 2; // lanes + trunk + bypass
@@ -602,6 +603,40 @@ inline float head_fault_run(int32_t tube_gauge) {
 inline float head_fault_run(const FilamentPathData& d) {
     return head_fault_run(d.theme.tube_gauge);
 }
+
+/// The stretch of a route an operation's filament tip moves along: from the furthest sensor
+/// the static fill reaches (fill_end) on toward the next sensor (next) on a load, back toward
+/// the one before (prev) on an unload. Arc lengths along @c path, the whole route.
+struct TipRun {
+    pg::FilamentPath path;
+    float fill_end = 0.0f;
+    float prev = 0.0f;
+    float next = 0.0f;
+    bool next_is_head = false; ///< next is the toolhead sensor: the run is the bowden
+    bool valid = false;
+};
+/// The run on @p r, the sensors being the plan's bands that sit on it; @p head_y is the
+/// toolhead sensor's row.
+TipRun tip_run(const Route& r, const PathPlan& plan, float head_y);
+/// The furthest a simulated or measured tip goes toward the next sensor before that sensor
+/// reads: it never reaches it.
+inline constexpr float kTipMaxFraction = 0.97f;
+/// How long a run is expected to take when the backend names no time.
+inline constexpr uint32_t kTipRunGenericMs = 2500;
+/// How far along a run the moving tip stands, 0 at its sensor to kTipMaxFraction: @p
+/// measured_pct (0-100) where a backend measures it, else 90% of the run in @p expected_ms and
+/// a creep after, easing toward the next sensor without reaching it.
+float tip_progress(uint32_t elapsed_ms, uint32_t expected_ms, int measured_pct);
+/// Where an operation's tip stands now on the cached run (PathCache::tip_*): @c tip between
+/// @c lo and @c hi, the stretch it moves over. Nothing while no load or unload runs or the
+/// stream is still (animations off).
+struct OperationTip {
+    float lo = 0.0f;
+    float hi = 0.0f;
+    float tip = 0.0f;
+    bool load = true;
+};
+std::optional<OperationTip> operation_tip(const FilamentPathData& data, uint32_t elapsed_ms);
 
 /// A PARALLEL lane's run to its head ends at the head's sensor: it fills, and flows, only once
 /// that sensor reads filament.
