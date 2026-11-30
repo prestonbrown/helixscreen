@@ -25,6 +25,7 @@ constexpr const char* kToolPositions = "TOOL_POSITIONS";
 constexpr const char* kToolchangeVars = "_TOOLCHANGE_VARS";
 constexpr const char* kChangeTool = "CHANGE_TOOL";
 constexpr const char* kParkTool = "PARK_TOOL";
+constexpr const char* kSuiteApi = "indx_api";
 constexpr const char* kLoadFilament = "LOAD_FILAMENT";
 constexpr const char* kCycleAll = "TC_CYCLE_ALL";
 constexpr const char* kManualRemove = "MANUAL_TOOL_REMOVE";
@@ -157,7 +158,7 @@ std::optional<Reading> read_status(const nlohmann::json& status) {
         if (!value.is_object()) {
             continue;
         }
-        if (key == "indx_api") {
+        if (key == kSuiteApi) {
             if (auto* screen = helix::json_util::find_object(value, "screen")) {
                 if (const auto dc =
                         helix::json_util::read_field<bool>(*screen, "docks_calibrated")) {
@@ -227,7 +228,13 @@ Contract check_contract(const PrinterDiscovery& hw) {
     if (!hw.has_save_variables()) {
         c.missing.emplace_back("save_variables");
     }
+    // The INDX Suite's indx_api registers CHANGE_TOOL as a command, not a macro.
+    const auto& objects = hw.printer_objects();
+    const bool suite = std::find(objects.begin(), objects.end(), kSuiteApi) != objects.end();
     for (const char* macro : {kToolPositions, kToolchangeVars, kChangeTool, kParkTool}) {
+        if (macro == kChangeTool && suite) {
+            continue;
+        }
         if (!hw.has_macro(macro)) {
             c.missing.push_back(std::string("gcode_macro ") + macro);
         }
@@ -271,7 +278,7 @@ nlohmann::json required_status_objects(const PrinterDiscovery& hw) {
     objects["save_variables"] = helix::json_util::string_array({"variables"});
     // Klipper answers only for objects that exist, so this costs nothing on
     // INDX Macros, which has no indx_api.
-    objects["indx_api"] = helix::json_util::string_array({"screen"});
+    objects[kSuiteApi] = helix::json_util::string_array({"screen"});
     if (hw.has_macro(kToolPositions)) {
         objects[macro_object(hw, kToolPositions)] =
             helix::json_util::string_array({"tool_count", "no_heat_tools"});

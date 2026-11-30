@@ -932,7 +932,7 @@ The Happy Hare unit modes (`ercf`, `tradrack`, `kms`, `hh_*`) run the production
 |----------|---------|--------|
 | `HELIX_MOCK_INDX_TOOLS` | `6` | Tools, 2-10. The last one is listed in `no_heat_tools` (a pen) |
 | `HELIX_MOCK_INDX_FAULT` | unset | `seat_suspect` (T1 may be half seated), `docks_uncalibrated`, `unrecognized` (no `CHANGE_TOOL`, the "macros not recognized" state), `refuse_unhomed` (a custom `CHANGE_TOOL` that refuses every change while XYZ is unhomed, with the macro's own error, instead of homing), or `kalico` (`[indx]` in configfile only, not in the object list) |
-| `HELIX_MOCK_INDX_API` | off | The INDX Suite: lists `indx_api` and publishes `indx_api.screen.docks_calibrated`, with `TOOL_POSITIONS.docks_calibrated` (the Suite's trust-the-config option) False. With `HELIX_MOCK_INDX_FAULT=docks_uncalibrated` the screen value is False too |
+| `HELIX_MOCK_INDX_API` | off | The INDX Suite: lists `indx_api` and no `gcode_macro CHANGE_TOOL` (the Suite registers that command in Python), publishes `indx_api.screen.docks_calibrated`, with `TOOL_POSITIONS.docks_calibrated` (the Suite's trust-the-config option) False. With `HELIX_MOCK_INDX_FAULT=docks_uncalibrated` the screen value is False too |
 | `HELIX_MOCK_INDX_SPOOL_MACROS` | off | The #1333 reporter's shape: each `T<n>` declares `spool_id` and its template calls `SET_ACTIVE_SPOOL` |
 
 ```bash

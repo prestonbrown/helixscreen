@@ -109,7 +109,8 @@ void MoonrakerClientMock::Impl::append_indx_objects(nlohmann::json& objects) con
           "MODE_SPORT", "TC_CYCLE_ALL"}) {
         objects.push_back(std::string("gcode_macro ") + macro);
     }
-    if (!indx_.unrecognized) {
+    // The Suite's CHANGE_TOOL is a command its indx_api registers, not a macro.
+    if (!indx_.unrecognized && !indx_.screen_api) {
         objects.push_back("gcode_macro CHANGE_TOOL");
     }
     for (int i = 0; i < indx_.tool_count; ++i) {
