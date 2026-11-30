@@ -4055,6 +4055,7 @@ translations:
   Push the filament into the head until the extruder grabs it, then try again.: 'Empurre o filamento no cabeçote até o extrusor prendê-lo e tente novamente.'
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : Empurre o filamento em {} até o alimentador pegá-lo, corte a ponta reta e verifique se o sensor do slot não está preso, e tente novamente.
+  Put the build plate back on the bed.: 'Recoloque a placa na mesa.'
   Put the build plate back on, aligned, then retry.: 'Recoloque a placa, alinhada, e tente novamente.'
   QGL: QGL
   'QGL failed: {}': 'Falha no QGL: {}'
@@ -5808,6 +5809,7 @@ translations:
   Tool Changer: Trocador de Ferramentas
   Tool Numbers: 'Números de ferramenta'
   Tool Offsets: Offsets de ferramenta
+  Tool Offsets Measured: 'Offsets de ferramenta medidos'
   Tool Switcher: 'Seletor de ferramentas'
   'Tool change failed: {}': 'Falha ao trocar ferramenta: {}'
   'Tool change ignored: the filament system is busy': 'Troca de ferramenta ignorada: o sistema de filamento está ocupado'
@@ -6500,6 +6502,7 @@ translations:
   preparing: preparando
   ? pressure_advance is set for this extruder somewhere the save did not reach, such as another included file. Comment it out there and save again.
   : "pressure_advance está definido para este extrusor num lugar que o salvamento não alcançou, como outro arquivo incluído. Comente-o lá e salve novamente."
+  previous measurement: 'medição anterior'
   printer default: padrão da impressora
   printer.cfg: printer.cfg
   printer.cfg loads more than {} config files; [{}] was not searched for in all of them: "printer.cfg carrega mais de {} arquivos de configuração; [{}] não foi procurado em todos"
@@ -6507,6 +6510,8 @@ translations:
   pulling...: 'tensionando...'
   range {:.3f} mm: faixa {:.3f} mm
   ready to load: 'pronto para carregar'
+  reference: 'referência'
+  reference, previous measurement: 'referência, medição anterior'
   remaining: restante
   remaining before clog detection triggers: restante antes da detecção de obstrução ser acionada
   rendering: renderizando

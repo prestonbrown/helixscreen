@@ -4055,6 +4055,7 @@ translations:
   Push the filament into the head until the extruder grabs it, then try again.: 'エクストルーダーがつかむまでフィラメントをヘッドに押し込んでから、もう一度お試しください。'
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : フィーダーがつかむまで {} にフィラメントを押し込み、先端をきれいにカットし、スロットのセンサーが固着していないことを確認してから、もう一度お試しください。
+  Put the build plate back on the bed.: 'ビルドプレートをベッドに戻してください。'
   Put the build plate back on, aligned, then retry.: 'ビルドプレートを位置を合わせて戻してから、再試行してください。'
   QGL: QGL
   'QGL failed: {}': 'QGL に失敗しました: {}'
@@ -5808,6 +5809,7 @@ translations:
   Tool Changer: ツールチェンジャー
   Tool Numbers: 'ツール番号'
   Tool Offsets: ツールオフセット
+  Tool Offsets Measured: 'ツールオフセットを測定しました'
   Tool Switcher: 'ツール切り替え'
   'Tool change failed: {}': 'ツール変更に失敗しました: {}'
   'Tool change ignored: the filament system is busy': 'ツール変更を無視しました: フィラメントシステムがビジー状態です'
@@ -6500,6 +6502,7 @@ translations:
   preparing: 準備中
   ? pressure_advance is set for this extruder somewhere the save did not reach, such as another included file. Comment it out there and save again.
   : "このエクストルーダーのpressure_advanceが、保存の届かない場所（別のインクルードファイルなど）で設定されています。そこでコメントアウトしてから再度保存してください。"
+  previous measurement: '前回の測定値'
   printer default: プリンター既定
   printer.cfg: printer.cfg
   printer.cfg loads more than {} config files; [{}] was not searched for in all of them: "printer.cfg は {} 個を超える設定ファイルを読み込んでいます。[{}] はすべてで検索されていません"
@@ -6507,6 +6510,8 @@ translations:
   pulling...: '引っ張り中...'
   range {:.3f} mm: 範囲 {:.3f} mm
   ready to load: '装填可能'
+  reference: '基準'
+  reference, previous measurement: '基準、前回の測定値'
   remaining: 残り
   remaining before clog detection triggers: 残りで詰まり検出が作動します
   rendering: レンダリング中

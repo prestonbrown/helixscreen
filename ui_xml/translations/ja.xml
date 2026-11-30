@@ -3913,6 +3913,7 @@
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." ja="フィラメントを止まるまでエクストルーダーに差し込んでください。自動的につかまれます。または「押し出し」をタップしてください。"/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." ja="エクストルーダーがつかむまでフィラメントをヘッドに押し込んでから、もう一度お試しください。"/>
   <translation tag="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again." ja="フィーダーがつかむまで {} にフィラメントを押し込み、先端をきれいにカットし、スロットのセンサーが固着していないことを確認してから、もう一度お試しください。"/>
+  <translation tag="Put the build plate back on the bed." ja="ビルドプレートをベッドに戻してください。"/>
   <translation tag="Put the build plate back on, aligned, then retry." ja="ビルドプレートを位置を合わせて戻してから、再試行してください。"/>
   <translation tag="QGL" ja="QGL"/>
   <translation tag="QGL failed: {}" ja="QGL に失敗しました: {}"/>
@@ -5572,6 +5573,7 @@
   <translation tag="Tool Changer" ja="ツールチェンジャー"/>
   <translation tag="Tool Numbers" ja="ツール番号"/>
   <translation tag="Tool Offsets" ja="ツールオフセット"/>
+  <translation tag="Tool Offsets Measured" ja="ツールオフセットを測定しました"/>
   <translation tag="Tool Switcher" ja="ツール切り替え"/>
   <translation tag="Tool change failed: {}" ja="ツール変更に失敗しました: {}"/>
   <translation tag="Tool change ignored: the filament system is busy" ja="ツール変更を無視しました: フィラメントシステムがビジー状態です"/>
@@ -6270,6 +6272,7 @@
   <translation tag="plate must be clear" ja="プレートを空にしてください"/>
   <translation tag="preparing" ja="準備中"/>
   <translation tag="pressure_advance is set for this extruder somewhere the save did not reach, such as another included file. Comment it out there and save again." ja="このエクストルーダーのpressure_advanceが、保存の届かない場所（別のインクルードファイルなど）で設定されています。そこでコメントアウトしてから再度保存してください。"/>
+  <translation tag="previous measurement" ja="前回の測定値"/>
   <translation tag="printer default" ja="プリンター既定"/>
   <translation tag="printer.cfg" ja="printer.cfg"/>
   <translation tag="printer.cfg loads more than {} config files; [{}] was not searched for in all of them" ja="printer.cfg は {} 個を超える設定ファイルを読み込んでいます。[{}] はすべてで検索されていません"/>
@@ -6277,6 +6280,8 @@
   <translation tag="pulling..." ja="引っ張り中..."/>
   <translation tag="range {:.3f} mm" ja="範囲 {:.3f} mm"/>
   <translation tag="ready to load" ja="装填可能"/>
+  <translation tag="reference" ja="基準"/>
+  <translation tag="reference, previous measurement" ja="基準、前回の測定値"/>
   <translation tag="remaining" ja="残り"/>
   <translation tag="remaining before clog detection triggers" ja="残りで詰まり検出が作動します"/>
   <translation tag="rendering" ja="レンダリング中"/>

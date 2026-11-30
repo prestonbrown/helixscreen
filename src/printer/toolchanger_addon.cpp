@@ -26,6 +26,65 @@ std::string zmod_skip_marker(int tool) {
     return "T" + std::to_string(tool) + "=0)"; // DISPLAY_NUMBERING_OK: Z-Mod console text
 }
 
+/// The heads _T_CALIBRATE_EXTRUDERS echoes after its completion sentence: T0..T3,
+/// always all four.
+constexpr int kCalibrationSummaryHeads = 4;
+
+/// One axis of a calibration line ("X=12.5"), in microns.
+std::optional<int> calibration_axis_microns(std::string_view body, std::string_view key) {
+    const std::size_t at = body.find(key);
+    if (at == std::string_view::npos) {
+        return std::nullopt;
+    }
+    const auto mm =
+        helix::text_io::parse_leading<double>(std::string(body.substr(at + key.size())));
+    if (!mm) {
+        return std::nullopt;
+    }
+    // A position is a few hundred mm at most; nan, inf or a runaway value is
+    // a garbled line, not a reading.
+    constexpr double kMaxPositionMm = 10000.0;
+    if (!std::isfinite(*mm) || std::fabs(*mm) > kMaxPositionMm) {
+        return std::nullopt;
+    }
+    return static_cast<int>(std::lround(*mm * 1000.0));
+}
+
+/// The summary's "// T<n>: X=.. Y=.. Z=.." line, or nullopt.
+std::optional<ZmodCalibrationStep> parse_calibration_summary_line(std::string_view line) {
+    constexpr std::string_view kFraming = "// ";
+    if (line.substr(0, kFraming.size()) == kFraming) {
+        line.remove_prefix(kFraming.size());
+    }
+    const std::size_t colon = line.find(':');
+    if (line.empty() || line.front() != 'T' || colon == std::string_view::npos || colon < 2) {
+        return std::nullopt;
+    }
+    const std::string_view digits = line.substr(1, colon - 1);
+    if (!std::all_of(digits.begin(), digits.end(),
+                     [](char c) { return std::isdigit(static_cast<unsigned char>(c)) != 0; })) {
+        return std::nullopt;
+    }
+    const auto index = helix::text_io::parse_leading<int>(std::string(digits));
+    if (!index || *index < 0 || *index >= kCalibrationSummaryHeads) {
+        return std::nullopt;
+    }
+    const std::string_view body = line.substr(colon + 1);
+    ZmodCalibrationStep step;
+    step.kind = ZmodCalibrationStep::Kind::Stored;
+    step.tool = *index;
+    if (body.find(" X=") == std::string_view::npos) {
+        return std::nullopt;
+    }
+    // A line shaped like the summary's whose numbers do not read is still one of
+    // its lines, with the unreadable axes left empty, so the summary can end on it.
+    step.x_um = calibration_axis_microns(body, " X=");
+    step.y_um = calibration_axis_microns(body, " Y=");
+    step.z_um = calibration_axis_microns(body, " Z=");
+    step.closes_summary = step.tool == kCalibrationSummaryHeads - 1;
+    return step;
+}
+
 constexpr const char* kMedusaObject = "medusahc";
 
 /// Sanity bound on a dock index parsed out of a status key, so a malformed
@@ -488,6 +547,30 @@ std::optional<ToolReading> parse_zmod_marker(const std::string& line) {
     return std::nullopt;
 }
 
+std::optional<std::vector<ZmodHeadOffset>>
+zmod_calibration_offsets(const std::vector<ZmodCalibrationStep>& stored) {
+    std::vector<const ZmodCalibrationStep*> by_head(kCalibrationSummaryHeads, nullptr);
+    for (const ZmodCalibrationStep& step : stored) {
+        if (step.kind != ZmodCalibrationStep::Kind::Stored || step.tool < 0 ||
+            step.tool >= kCalibrationSummaryHeads || !step.x_um || !step.y_um || !step.z_um ||
+            by_head[static_cast<size_t>(step.tool)] != nullptr) {
+            return std::nullopt;
+        }
+        by_head[static_cast<size_t>(step.tool)] = &step;
+    }
+    if (std::find(by_head.begin(), by_head.end(), nullptr) != by_head.end()) {
+        return std::nullopt;
+    }
+    const ZmodCalibrationStep& base = *by_head.front();
+    std::vector<ZmodHeadOffset> offsets;
+    offsets.reserve(by_head.size());
+    for (const ZmodCalibrationStep* head : by_head) {
+        offsets.push_back({head->tool, *head->x_um - *base.x_um, *head->y_um - *base.y_um,
+                           *head->z_um - *base.z_um, head == &base});
+    }
+    return offsets;
+}
+
 std::optional<ZmodCalibrationStep> parse_zmod_calibration_line(const std::string& line) {
     using Kind = ZmodCalibrationStep::Kind;
     constexpr std::string_view kTag = "[CALIB] ";
@@ -504,7 +587,7 @@ std::optional<ZmodCalibrationStep> parse_zmod_calibration_line(const std::string
             step.kind = Kind::Complete;
             return step;
         }
-        return std::nullopt;
+        return parse_calibration_summary_line(view);
     }
 
     const std::string_view rest = view.substr(tag + kTag.size());
@@ -525,27 +608,9 @@ std::optional<ZmodCalibrationStep> parse_zmod_calibration_line(const std::string
     }
 
     const std::string_view body = rest.substr(colon + 1);
-    const auto axis = [&body](std::string_view key) -> std::optional<int> {
-        const std::size_t at = body.find(key);
-        if (at == std::string_view::npos) {
-            return std::nullopt;
-        }
-        const auto mm =
-            helix::text_io::parse_leading<double>(std::string(body.substr(at + key.size())));
-        if (!mm) {
-            return std::nullopt;
-        }
-        // A position is a few hundred mm at most; nan, inf or a runaway value is
-        // a garbled line, not a reading.
-        constexpr double kMaxPositionMm = 10000.0;
-        if (!std::isfinite(*mm) || std::fabs(*mm) > kMaxPositionMm) {
-            return std::nullopt;
-        }
-        return static_cast<int>(std::lround(*mm * 1000.0));
-    };
-    step.x_um = axis("X=");
-    step.y_um = axis("Y=");
-    step.z_um = axis("Z=");
+    step.x_um = calibration_axis_microns(body, "X=");
+    step.y_um = calibration_axis_microns(body, "Y=");
+    step.z_um = calibration_axis_microns(body, "Z=");
     if (step.x_um && step.y_um && step.z_um) {
         step.kind = Kind::Measured;
     } else if (step.tool >= 0 && body.find(zmod_skip_marker(step.tool)) != std::string_view::npos) {

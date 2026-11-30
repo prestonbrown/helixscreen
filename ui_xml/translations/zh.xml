@@ -3913,6 +3913,7 @@
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." zh="将耗材推入挤出机直到推不动为止。挤出机会自动咬入，或点击“挤出”。"/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." zh="请将耗材推入工具头直到挤出机咬住，然后重试。"/>
   <translation tag="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again." zh="请将耗材推入 {} 直到送料器夹住它，将末端剪平，并检查槽位传感器没有卡住，然后重试。"/>
+  <translation tag="Put the build plate back on the bed." zh="请将打印板放回热床。"/>
   <translation tag="Put the build plate back on, aligned, then retry." zh="请将打印板对准放回，然后重试。"/>
   <translation tag="QGL" zh="QGL"/>
   <translation tag="QGL failed: {}" zh="QGL 失败: {}"/>
@@ -5572,6 +5573,7 @@
   <translation tag="Tool Changer" zh="换刀器"/>
   <translation tag="Tool Numbers" zh="工具编号"/>
   <translation tag="Tool Offsets" zh="工具偏移"/>
+  <translation tag="Tool Offsets Measured" zh="工具偏移已测量"/>
   <translation tag="Tool Switcher" zh="工具切换器"/>
   <translation tag="Tool change failed: {}" zh="工具切换失败: {}"/>
   <translation tag="Tool change ignored: the filament system is busy" zh="已忽略工具切换: 耗材系统正忙"/>
@@ -6270,6 +6272,7 @@
   <translation tag="plate must be clear" zh="打印板必须清空"/>
   <translation tag="preparing" zh="准备中"/>
   <translation tag="pressure_advance is set for this extruder somewhere the save did not reach, such as another included file. Comment it out there and save again." zh="此挤出机的 pressure_advance 设置在保存未覆盖的位置，例如另一个包含的文件。请在该文件中将其注释掉后重新保存。"/>
+  <translation tag="previous measurement" zh="上次测量值"/>
   <translation tag="printer default" zh="打印机默认"/>
   <translation tag="printer.cfg" zh="printer.cfg"/>
   <translation tag="printer.cfg loads more than {} config files; [{}] was not searched for in all of them" zh="printer.cfg 加载了超过 {} 个配置文件；未在全部文件中查找 [{}]"/>
@@ -6277,6 +6280,8 @@
   <translation tag="pulling..." zh="张紧中..."/>
   <translation tag="range {:.3f} mm" zh="范围 {:.3f} mm"/>
   <translation tag="ready to load" zh="可加载"/>
+  <translation tag="reference" zh="基准"/>
+  <translation tag="reference, previous measurement" zh="基准，上次测量值"/>
   <translation tag="remaining" zh="剩余"/>
   <translation tag="remaining before clog detection triggers" zh="剩余即触发堵料检测"/>
   <translation tag="rendering" zh="渲染中"/>

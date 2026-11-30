@@ -4029,6 +4029,7 @@ translations:
   Push the filament into the head until the extruder grabs it, then try again.: Push the filament into the head until the extruder grabs it, then try again.
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
+  Put the build plate back on the bed.: Put the build plate back on the bed.
   Put the build plate back on, aligned, then retry.: Put the build plate back on, aligned, then retry.
   QGL: QGL
   'QGL failed: {}': 'QGL failed: {}'
@@ -5768,6 +5769,7 @@ translations:
   Tool Changer: Tool Changer
   Tool Numbers: Tool Numbers
   Tool Offsets: Tool Offsets
+  Tool Offsets Measured: Tool Offsets Measured
   Tool Switcher: Tool Switcher
   'Tool change failed: {}': 'Tool change failed: {}'
   'Tool change ignored: the filament system is busy': 'Tool change ignored: the filament system is busy'
@@ -6461,6 +6463,7 @@ translations:
   preparing: preparing
   ? pressure_advance is set for this extruder somewhere the save did not reach, such as another included file. Comment it out there and save again.
   : pressure_advance is set for this extruder somewhere the save did not reach, such as another included file. Comment it out there and save again.
+  previous measurement: previous measurement
   printer default: printer default
   printer.cfg: printer.cfg
   printer.cfg loads more than {} config files; [{}] was not searched for in all of them: printer.cfg loads more than {} config files; [{}] was not searched for in all of them
@@ -6468,6 +6471,8 @@ translations:
   pulling...: pulling...
   range {:.3f} mm: range {:.3f} mm
   ready to load: ready to load
+  reference: reference
+  reference, previous measurement: reference, previous measurement
   remaining: remaining
   remaining before clog detection triggers: remaining before clog detection triggers
   rendering: rendering

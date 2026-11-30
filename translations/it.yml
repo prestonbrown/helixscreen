@@ -4055,6 +4055,7 @@ translations:
   Push the filament into the head until the extruder grabs it, then try again.: 'Spingi il filamento nella testina finché l''estrusore non lo afferra, poi riprova.'
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : Spingi il filamento in {} finché l'alimentatore non lo afferra, taglia la punta in modo netto e verifica che il sensore dello slot non sia bloccato, poi riprova.
+  Put the build plate back on the bed.: 'Rimetti il piano di stampa sul letto.'
   Put the build plate back on, aligned, then retry.: 'Rimetti il piano di stampa, allineato, poi riprova.'
   QGL: QGL
   'QGL failed: {}': 'QGL fallito: {}'
@@ -5808,6 +5809,7 @@ translations:
   Tool Changer: Cambia utensile
   Tool Numbers: 'Numeri strumento'
   Tool Offsets: Offset strumenti
+  Tool Offsets Measured: 'Offset strumenti misurati'
   Tool Switcher: 'Selettore utensile'
   'Tool change failed: {}': 'Cambio utensile fallito: {}'
   'Tool change ignored: the filament system is busy': 'Cambio utensile ignorato: il sistema filamento è occupato'
@@ -6500,6 +6502,7 @@ translations:
   preparing: preparazione
   ? pressure_advance is set for this extruder somewhere the save did not reach, such as another included file. Comment it out there and save again.
   : "pressure_advance è impostato per questo estrusore in un punto che il salvataggio non ha raggiunto, ad esempio un altro file incluso. Commentalo lì e salva di nuovo."
+  previous measurement: 'misura precedente'
   printer default: predefinito stampante
   printer.cfg: printer.cfg
   printer.cfg loads more than {} config files; [{}] was not searched for in all of them: "printer.cfg carica più di {} file di configurazione; [{}] non è stato cercato in tutti"
@@ -6507,6 +6510,8 @@ translations:
   pulling...: 'in tensione...'
   range {:.3f} mm: intervallo {:.3f} mm
   ready to load: 'pronto al caricamento'
+  reference: 'riferimento'
+  reference, previous measurement: 'riferimento, misura precedente'
   remaining: rimanente
   remaining before clog detection triggers: rimanente prima che si attivi il rilevamento intasamento
   rendering: rendering

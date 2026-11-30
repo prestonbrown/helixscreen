@@ -4055,6 +4055,7 @@ translations:
   Push the filament into the head until the extruder grabs it, then try again.: '请将耗材推入工具头直到挤出机咬住，然后重试。'
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : 请将耗材推入 {} 直到送料器夹住它，将末端剪平，并检查槽位传感器没有卡住，然后重试。
+  Put the build plate back on the bed.: '请将打印板放回热床。'
   Put the build plate back on, aligned, then retry.: '请将打印板对准放回，然后重试。'
   QGL: QGL
   'QGL failed: {}': 'QGL 失败: {}'
@@ -5808,6 +5809,7 @@ translations:
   Tool Changer: 换刀器
   Tool Numbers: '工具编号'
   Tool Offsets: 工具偏移
+  Tool Offsets Measured: '工具偏移已测量'
   Tool Switcher: '工具切换器'
   'Tool change failed: {}': '工具切换失败: {}'
   'Tool change ignored: the filament system is busy': '已忽略工具切换: 耗材系统正忙'
@@ -6500,6 +6502,7 @@ translations:
   preparing: 准备中
   ? pressure_advance is set for this extruder somewhere the save did not reach, such as another included file. Comment it out there and save again.
   : "此挤出机的 pressure_advance 设置在保存未覆盖的位置，例如另一个包含的文件。请在该文件中将其注释掉后重新保存。"
+  previous measurement: '上次测量值'
   printer default: 打印机默认
   printer.cfg: printer.cfg
   printer.cfg loads more than {} config files; [{}] was not searched for in all of them: "printer.cfg 加载了超过 {} 个配置文件；未在全部文件中查找 [{}]"
@@ -6507,6 +6510,8 @@ translations:
   pulling...: '张紧中...'
   range {:.3f} mm: 范围 {:.3f} mm
   ready to load: '可加载'
+  reference: '基准'
+  reference, previous measurement: '基准，上次测量值'
   remaining: 剩余
   remaining before clog detection triggers: 剩余即触发堵料检测
   rendering: 渲染中

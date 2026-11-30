@@ -263,6 +263,8 @@ struct ZmodCalibrationStep {
         Skipped,  ///< "[CALIB] T1: Skipped (parameter T1=0)": left out by the T<n>=0 flag
         Measured, ///< "[CALIB] T1: X=.. Y=.. Z=..": the target's position, in microns
         Complete, ///< "Calibration complete.": offsets are written
+        Stored,   ///< "T1: X=.. Y=.. Z=..", untagged: the head's position as
+                  ///< extruder.json now holds it, measured this run or kept
     };
     Kind kind = Kind::Started;
     /// The head 0..3, or -1 for the calibration station ("TS") and for Complete.
@@ -271,15 +273,42 @@ struct ZmodCalibrationStep {
     std::optional<int> x_um;
     std::optional<int> y_um;
     std::optional<int> z_um;
+    /// Stored: this is the summary's last line, so every head's has arrived
+    bool closes_summary = false;
 };
 
 /// Classify one gcode-response line of Z-Mod's extruder calibration. The
 /// station is measured first, then each head in turn; a Measured head line
 /// carries the head's absolute position, which Z-Mod writes to extruder.json.
+/// After the completion sentence Z-Mod echoes every head's stored position,
+/// T0 through T3, skipped heads included, as untagged Stored lines: the only
+/// place a client can read extruder.json back, since Moonraker serves no root
+/// that holds it and the zmod_color object publishes none of it. A Stored line
+/// reads like any "T<n>: X=" text, so only a caller that has just seen the
+/// completion sentence may take it as one. A summary-shaped line whose numbers
+/// do not read is still Stored, with those axes empty.
 /// The Russian-language build words Skipped and Complete differently, so those
 /// two key on the parts that are the same in both: the `T<n>=0)` tail, and the
 /// English or Russian completion sentence. nullopt for every other console line.
 std::optional<ZmodCalibrationStep> parse_zmod_calibration_line(const std::string& line);
+
+/// One head's offset from Z-Mod's stored summary, relative to T0, in microns.
+struct ZmodHeadOffset {
+    int tool = -1;
+    int x_um = 0;
+    int y_um = 0;
+    int z_um = 0;
+    /// The head every offset is measured from, zero on every axis by definition
+    bool reference = false;
+};
+
+/// Each head's offset out of one run's Stored lines: its stored position minus
+/// T0's, the X/Y offset Z-Mod's tool change applies (zmod_color.py _T_IN), with
+/// Z on the same footing. T0 first. Nullopt unless every head the summary
+/// carries (T0..T3) is there exactly once: a summary with a garbled or missing
+/// line shows nothing rather than a partial or shifted table.
+std::optional<std::vector<ZmodHeadOffset>>
+zmod_calibration_offsets(const std::vector<ZmodCalibrationStep>& stored);
 
 /// What Z-Mod's afclite shim said in one status frame. The object is the
 /// firmware's own AFC compat surface; the fields read here are the ones whose

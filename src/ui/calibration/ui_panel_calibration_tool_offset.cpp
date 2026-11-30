@@ -16,6 +16,7 @@
 #include "bed_plate_context.h"
 #include "calibration_abort.h"
 #include "core/observer_factory.h"
+#include "core/run_after.h"
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
 #include "display_numbering.h"
@@ -621,19 +622,45 @@ void ToolOffsetCalibrationPanel::on_tools_changed() {
 
 namespace {
 
-/// The head's label as the panel rows spell it.
+/// The head's name as every other head surface shows it, or the tool's name
+/// for a tool the tool list does not hold yet.
 std::string head_label_for_tool(int tool) {
-    auto& tools = helix::ToolState::instance();
-    for (const helix::PhysicalHead& head : tools.physical_heads()) {
-        if (head.holds_tool(tool)) {
-            return helix::ui::active_head_label(tools.head_identity(head),
-                                                helix::ui::ToolLabelForm::Code);
-        }
-    }
-    return helix::ui::tool_label(tool);
+    const helix::HeadIdentity head = helix::ToolState::instance().head_identity_for_tool(tool);
+    return head.index < 0 ? helix::ui::active_tool_name_label(helix::ui::tool_label(tool), tool)
+                          : helix::ui::active_head_name_label(head);
 }
 
-/// A printer-prompt calibration has no panel; its steps surface as toasts.
+/// A finished printer-prompt run's offsets, one line per head, in the U1 flow's form.
+std::string results_text(const std::vector<cal::HeadOffset>& offsets) {
+    std::string text = lv_tr("Put the build plate back on the bed.");
+    for (const cal::HeadOffset& head : offsets) {
+        const std::string label = head_label_for_tool(head.tool);
+        text += fmt::format("\n{}:  X {:+.3f}  Y {:+.3f}  Z {:+.3f}", label, head.x_um / 1000.0,
+                            head.y_um / 1000.0, head.z_um / 1000.0);
+        if (head.reference && head.skipped) {
+            text += fmt::format("  ({})", lv_tr("reference, previous measurement"));
+        } else if (head.reference) {
+            text += fmt::format("  ({})", lv_tr("reference"));
+        } else if (head.skipped) {
+            text += fmt::format("  ({})", lv_tr("previous measurement"));
+        }
+    }
+    return text;
+}
+
+/// How long after a run's completion its results may still arrive. The printer
+/// echoes them in the same command, right behind the completion sentence.
+constexpr uint32_t kResultsGraceMs = 2000;
+
+/// Bumped by every completion. Results answer the latest completion, and a
+/// completion at or before the latest one that brought results stands its toast
+/// down: the alert already says the run finished.
+uint32_t s_completion = 0;
+uint32_t s_completion_with_results = 0;
+
+/// A printer-prompt calibration has no panel; its steps surface as toasts, and
+/// its results in one alert. The completion toast waits out kResultsGraceMs and
+/// shows only when no results came, since the alert says the same thing.
 void show_calibration_progress(const cal::ProgressEvent& event) {
     const std::string target =
         event.station ? std::string(lv_tr("Station")) : head_label_for_tool(event.tool);
@@ -649,10 +676,24 @@ void show_calibration_progress(const cal::ProgressEvent& event) {
                                   *event.z_um / 1000.0));
         }
         break;
-    case cal::ProgressEvent::Kind::Complete:
-        NOTIFY_SUCCESS("{}", lv_tr("Tool offset calibration complete"));
+    case cal::ProgressEvent::Kind::Complete: {
+        const uint32_t completion = ++s_completion;
+        helix::run_after_ms(kResultsGraceMs, [completion] {
+            if (s_completion_with_results < completion) {
+                NOTIFY_SUCCESS("{}", lv_tr("Tool offset calibration complete"));
+            }
+        });
         break;
+    }
     case cal::ProgressEvent::Kind::Skipped:
+        break;
+    case cal::ProgressEvent::Kind::Results:
+        s_completion_with_results = s_completion;
+        if (!event.offsets.empty()) {
+            helix::ui::modal_alert(lv_tr("Tool Offsets Measured"),
+                                   results_text(event.offsets).c_str(), ModalSeverity::Info,
+                                   lv_tr("Done"));
+        }
         break;
     case cal::ProgressEvent::Kind::Refused:
         if (ToolOffsetCalibrationPanel* run = running_panel()) {

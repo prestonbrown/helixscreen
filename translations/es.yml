@@ -4055,6 +4055,7 @@ translations:
   Push the filament into the head until the extruder grabs it, then try again.: 'Empuja el filamento en el cabezal hasta que el extrusor lo agarre e inténtalo de nuevo.'
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : Empuja el filamento en {} hasta que el alimentador lo agarre, corta su extremo limpio y comprueba que el sensor de la ranura no esté atascado, e inténtalo de nuevo.
+  Put the build plate back on the bed.: 'Vuelve a colocar la placa de impresión en la cama.'
   Put the build plate back on, aligned, then retry.: 'Vuelve a colocar la placa de impresión alineada y reintenta.'
   QGL: QGL
   'QGL failed: {}': 'Error en QGL: {}'
@@ -5808,6 +5809,7 @@ translations:
   Tool Changer: Cambiador de Herramientas
   Tool Numbers: 'Números de herramienta'
   Tool Offsets: Offsets de herramienta
+  Tool Offsets Measured: 'Offsets de herramienta medidos'
   Tool Switcher: 'Selector de herramientas'
   'Tool change failed: {}': 'Error al cambiar herramienta: {}'
   'Tool change ignored: the filament system is busy': 'Cambio de herramienta ignorado: el sistema de filamento está ocupado'
@@ -6500,6 +6502,7 @@ translations:
   preparing: preparando
   ? pressure_advance is set for this extruder somewhere the save did not reach, such as another included file. Comment it out there and save again.
   : "pressure_advance está definido para este extrusor en un lugar que el guardado no alcanzó, como otro archivo incluido. Coméntalo allí y guarda de nuevo."
+  previous measurement: 'medición anterior'
   printer default: valor por defecto de la impresora
   printer.cfg: printer.cfg
   printer.cfg loads more than {} config files; [{}] was not searched for in all of them: "printer.cfg carga más de {} archivos de configuración; [{}] no se buscó en todos"
@@ -6507,6 +6510,8 @@ translations:
   pulling...: 'tensando...'
   range {:.3f} mm: rango {:.3f} mm
   ready to load: 'listo para cargar'
+  reference: 'referencia'
+  reference, previous measurement: 'referencia, medición anterior'
   remaining: restante
   remaining before clog detection triggers: restante antes de que se active la detección de obstrucción
   rendering: renderizando

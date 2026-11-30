@@ -3913,6 +3913,7 @@
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." pt="Empurre o filamento no extrusor até parar. Ele é puxado automaticamente, ou toque em Extrudar."/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." pt="Empurre o filamento no cabeçote até o extrusor prendê-lo e tente novamente."/>
   <translation tag="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again." pt="Empurre o filamento em {} até o alimentador pegá-lo, corte a ponta reta e verifique se o sensor do slot não está preso, e tente novamente."/>
+  <translation tag="Put the build plate back on the bed." pt="Recoloque a placa na mesa."/>
   <translation tag="Put the build plate back on, aligned, then retry." pt="Recoloque a placa, alinhada, e tente novamente."/>
   <translation tag="QGL" pt="QGL"/>
   <translation tag="QGL failed: {}" pt="Falha no QGL: {}"/>
@@ -5572,6 +5573,7 @@
   <translation tag="Tool Changer" pt="Trocador de Ferramentas"/>
   <translation tag="Tool Numbers" pt="Números de ferramenta"/>
   <translation tag="Tool Offsets" pt="Offsets de ferramenta"/>
+  <translation tag="Tool Offsets Measured" pt="Offsets de ferramenta medidos"/>
   <translation tag="Tool Switcher" pt="Seletor de ferramentas"/>
   <translation tag="Tool change failed: {}" pt="Falha ao trocar ferramenta: {}"/>
   <translation tag="Tool change ignored: the filament system is busy" pt="Troca de ferramenta ignorada: o sistema de filamento está ocupado"/>
@@ -6270,6 +6272,7 @@
   <translation tag="plate must be clear" pt="a placa deve estar livre"/>
   <translation tag="preparing" pt="preparando"/>
   <translation tag="pressure_advance is set for this extruder somewhere the save did not reach, such as another included file. Comment it out there and save again." pt="pressure_advance está definido para este extrusor num lugar que o salvamento não alcançou, como outro arquivo incluído. Comente-o lá e salve novamente."/>
+  <translation tag="previous measurement" pt="medição anterior"/>
   <translation tag="printer default" pt="padrão da impressora"/>
   <translation tag="printer.cfg" pt="printer.cfg"/>
   <translation tag="printer.cfg loads more than {} config files; [{}] was not searched for in all of them" pt="printer.cfg carrega mais de {} arquivos de configuração; [{}] não foi procurado em todos"/>
@@ -6277,6 +6280,8 @@
   <translation tag="pulling..." pt="tensionando..."/>
   <translation tag="range {:.3f} mm" pt="faixa {:.3f} mm"/>
   <translation tag="ready to load" pt="pronto para carregar"/>
+  <translation tag="reference" pt="referência"/>
+  <translation tag="reference, previous measurement" pt="referência, medição anterior"/>
   <translation tag="remaining" pt="restante"/>
   <translation tag="remaining before clog detection triggers" pt="restante antes da detecção de obstrução ser acionada"/>
   <translation tag="rendering" pt="renderizando"/>
