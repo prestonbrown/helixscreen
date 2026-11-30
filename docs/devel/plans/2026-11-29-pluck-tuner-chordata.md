@@ -40,11 +40,13 @@ and synthetic signals. Synthetic signals may only veto a change, never set a thr
    tone is too faint to time in either half).
 5. **Onsets and live readings.** Onsets from the band level (6 dB attack), 30 ms skip, 0.6 s
    window (shorter when the next onset comes sooner), 0.45 s dead time, readings from 0.12 s
-   after the onset past the pitch glide. Its red test: `knock_4` of the 2026-11-30 session is
-   two knocks 0.3 s apart, read today as one clear 86 Hz window. Replaces
+   after the onset past the pitch glide. Replaces
    the total-RMS gate (`kMinRmsRatio`) and the envelope-shape gate in `PluckDetector`.
 6. **Aggregation.** Each pluck shown live; the average of the last plucks that agree within
    1 Hz (up to 5); a 1 Hz other-belt guard; a guided A-then-B flow instead of Reset history.
+   Its red test: `knock_4` of the 2026-11-30 session, two knocks 0.3 s apart (inside the
+   0.45 s dead time, so one window, as in Chordata), reads as a clear 86 Hz belt; only the
+   session's six plucks at 79 Hz show it is no reading of belt A.
 7. **Fitting toolhead lines out** (`_refine`). Only when a long-ringing line sits within 4 Hz
    of F or 2F. Measure its CPU cost on CB1 and K1 first.
 8. **UI and hardware.** A panel only after a Voron session that records background, taps and
