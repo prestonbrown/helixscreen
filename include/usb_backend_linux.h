@@ -3,7 +3,7 @@
 
 #pragma once
 
-#ifdef __linux__
+#if defined(__linux__) && !defined(__ANDROID__)
 
 #include "usb_automount.h"
 #include "usb_backend.h"
