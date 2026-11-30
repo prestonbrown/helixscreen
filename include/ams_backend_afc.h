@@ -1692,6 +1692,17 @@ class AmsBackendAfc : public AmsSubscriptionBackend {
     /// Temporary: will be replaced by direct Moonraker status query when AFC
     /// exposes tool_cut/form_tip in get_status().
     void update_tip_method_from_config();
+    /// tip_method from tip_config_ and the hubs' own `cut` status. Must be called with mutex_ held.
+    void refresh_tip_method_locked();
+    /// What AFC.cfg says about the tip, once it has loaded.
+    struct TipConfig {
+        bool tool_cut = false;
+        bool hub_cut = false;
+        bool form_tip = false;
+    };
+    std::optional<TipConfig> tip_config_;
+    /// Each hub's `cut` from its AFC_hub status object.
+    std::unordered_map<std::string, bool> hub_cut_;
 
     /// Helper to get macro variable as float
     float get_macro_var_float(const std::string& key, float default_val) const;

@@ -467,7 +467,7 @@ TEST_CASE("Subscription: AFC field lists are exactly the parsers' inputs",
     CHECK(subs["AFC"] == state);
     CHECK(subs["AFC_stepper lane1"] == stepper);
     CHECK(subs["AFC_lane lane2"] == stepper);
-    CHECK(subs["AFC_hub turtle1"] == json::array({"state", "afc_bowden_length"}));
+    CHECK(subs["AFC_hub turtle1"] == json::array({"cut", "state", "afc_bowden_length"}));
     CHECK(subs["AFC_buffer buffer1"] ==
           json::array({"state", "distance_to_fault", "error_sensitivity", "fault_detection_enabled",
                        "lanes"}));

@@ -9947,3 +9947,26 @@ TEST_CASE("AFC toolchanger: only the carriage's own fault marks the docked heads
     helper.feed_status_update(nlohmann::json{{"toolchanger", {{"status", "ready"}}}});
     CHECK_FALSE(helper.fault_concerns_carriage());
 }
+
+TEST_CASE("AFC tip method takes a hub's cut from its own status", "[ams][afc][hub][tip_method]") {
+    AmsBackendAfcTestHelper helper;
+    helper.initialize_test_lanes_with_slots(4);
+    helper.set_discovered_lanes({"lane1", "lane2", "lane3", "lane4"}, {"Turtle_1"});
+    // AFC.cfg not loaded: nothing known yet.
+    AfcTestAccess::update_tip_method_from_config(helper);
+    REQUIRE(helper.get_system_info().tip_method == TipMethod::NONE);
+
+    SECTION("the hub reports a cutter: a cut, whatever AFC.cfg carries") {
+        helper.feed_afc_hub("Turtle_1", {{"state", false}, {"cut", true}});
+        CHECK(helper.get_system_info().tip_method == TipMethod::CUT);
+    }
+    SECTION("the hub reports none (the V0's 'cut': False): AFC.cfg decides") {
+        helper.feed_afc_hub("Turtle_1", {{"state", false}, {"cut", false}});
+        CHECK(helper.get_system_info().tip_method == TipMethod::NONE);
+        AfcTestAccess::afc_config(helper) = std::make_unique<AfcConfigManager>(nullptr);
+        AfcTestAccess::afc_config(helper)->load_from_string("[AFC]\nform_tip: True\n",
+                                                            "AFC/AFC.cfg");
+        AfcTestAccess::update_tip_method_from_config(helper);
+        CHECK(helper.get_system_info().tip_method == TipMethod::TIP_FORM);
+    }
+}

@@ -414,7 +414,7 @@ nlohmann::json AmsBackendAfc::required_status_objects(const std::vector<std::str
                                                     "tool_loaded",
                                                     "vendor_name",
                                                     "weight"});
-    static const json hub_fields = json::array({"state", "afc_bowden_length"});
+    static const json hub_fields = json::array({"cut", "state", "afc_bowden_length"});
     static const json buffer_fields = json::array(
         {"state", "distance_to_fault", "error_sensitivity", "fault_detection_enabled", "lanes"});
     // Every key parse_afc_extruder() reads. on_shuttle is the only signal for
@@ -3273,6 +3273,11 @@ void AmsBackendAfc::parse_afc_hub(const std::string& hub_name, const nlohmann::j
         for (auto& unit : system_info_.units) {
             apply_unit_hub_sensor_locked(unit);
         }
+    }
+
+    if (data.contains("cut") && data["cut"].is_boolean()) {
+        hub_cut_[hub_name] = data["cut"].get<bool>();
+        refresh_tip_method_locked();
     }
 
     // Store bowden length from hub — in multi-hub setups, all hubs share the same
@@ -6861,45 +6866,43 @@ bool AmsBackendAfc::get_macro_var_bool(const std::string& key, bool default_val)
 }
 
 void AmsBackendAfc::update_tip_method_from_config() {
-    if (!afc_config_ || !afc_config_->is_loaded()) {
-        // AFC.cfg did not load: nothing says how the tip is handled.
-        std::lock_guard<std::mutex> lock(mutex_);
-        system_info_.tip_method = TipMethod::NONE;
-        spdlog::info("[AMS AFC] Tip method unknown (AFC.cfg not loaded): no tip step");
-        return;
-    }
-
-    const auto& parser = afc_config_->parser();
-
-    // Check toolhead cutting (pin-based cutter at nozzle) from [AFC] section
-    bool tool_cut = parser.get_bool("AFC", "tool_cut", false);
-
-    // Check hub cutting (servo-based cutter on hub) from any [AFC_hub *] section
-    bool hub_cut = false;
-    for (const auto& section : parser.get_sections_matching("AFC_hub")) {
-        if (parser.get_bool(section, "cut", false)) {
-            hub_cut = true;
-            break;
+    std::lock_guard<std::mutex> lock(mutex_);
+    tip_config_ = std::nullopt;
+    if (afc_config_ && afc_config_->is_loaded()) {
+        const auto& parser = afc_config_->parser();
+        TipConfig cfg;
+        // Toolhead cutting (pin-based cutter at the nozzle) from the [AFC] section.
+        cfg.tool_cut = parser.get_bool("AFC", "tool_cut", false);
+        // Hub cutting from [AFC_hub *] sections, where AFC.cfg carries them; the hub's own
+        // status names it wherever it is configured (parse_afc_hub()).
+        for (const auto& section : parser.get_sections_matching("AFC_hub")) {
+            if (parser.get_bool(section, "cut", false)) {
+                cfg.hub_cut = true;
+                break;
+            }
         }
+        cfg.form_tip = parser.get_bool("AFC", "form_tip", false);
+        tip_config_ = cfg;
     }
+    refresh_tip_method_locked();
+}
 
-    // Check tip forming from [AFC] section
-    bool form_tip = parser.get_bool("AFC", "form_tip", false);
-
+void AmsBackendAfc::refresh_tip_method_locked() {
+    const bool status_hub_cut =
+        std::any_of(hub_cut_.begin(), hub_cut_.end(), [](const auto& kv) { return kv.second; });
     TipMethod method = TipMethod::NONE;
-    if (tool_cut || hub_cut) {
+    if (status_hub_cut || (tip_config_ && (tip_config_->tool_cut || tip_config_->hub_cut))) {
         method = TipMethod::CUT;
-    } else if (form_tip) {
+    } else if (tip_config_ && tip_config_->form_tip) {
         method = TipMethod::TIP_FORM;
     }
-
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        system_info_.tip_method = method;
+    // Neither AFC.cfg nor a hub says: nothing is known, so no tip step is shown.
+    if (system_info_.tip_method != method) {
+        spdlog::info("[AMS AFC] Tip method: {} (AFC.cfg {}, a hub cutting: {})",
+                     tip_method_to_string(method), tip_config_ ? "read" : "not loaded",
+                     status_hub_cut);
     }
-
-    spdlog::info("[AMS AFC] Tip method from config: {} (tool_cut={}, hub_cut={}, form_tip={})",
-                 tip_method_to_string(method), tool_cut, hub_cut, form_tip);
+    system_info_.tip_method = method;
 }
 
 // ============================================================================
