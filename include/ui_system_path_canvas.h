@@ -275,29 +275,15 @@ void ui_system_path_canvas_set_active_tool(lv_obj_t* obj, int tool_index);
 void ui_system_path_canvas_set_current_tool(lv_obj_t* obj, int tool_index);
 
 /**
- * @brief Set virtual tool numbers for badge labels
+ * @brief Set each physical nozzle's toolhead badge
  *
- * Maps physical nozzle positions to AFC virtual tool numbers for display.
- * When set, tool badges show the virtual number (e.g., "T4") instead of
- * the physical position index (e.g., "T1").
- *
- * @param obj The system_path_canvas widget
- * @param numbers Array of virtual tool numbers (one per physical tool)
- * @param count Number of entries in the array
+ * @p badges[i] is nozzle i's, as ams_draw::compute_tool_badge_labels() spells
+ * it; a nozzle at or past @p count is badged as tool i's head.
  */
-void ui_system_path_canvas_set_tool_virtual_numbers(lv_obj_t* obj, const int* numbers, int count);
+void ui_system_path_canvas_set_tool_badges(lv_obj_t* obj, const char* const* badges, int count);
 
-/**
- * @brief Set the letter prefixed to every toolhead badge number
- *
- * 'T' (the default) means the numbers are AFC per-lane `map` aliases; 'E' means
- * they are Klipper extruder identities. The two disagree on tool changers
- * (#1229), so the letter is what tells the user which one is on screen.
- *
- * @param obj The system_path_canvas widget
- * @param prefix Badge letter; ignored when '\0'
- */
-void ui_system_path_canvas_set_tool_label_prefix(lv_obj_t* obj, char prefix);
+/// Nozzle @p tool's badge as it will be drawn, copied into @p out (empty past the end).
+void ui_system_path_canvas_get_tool_badge(lv_obj_t* obj, int tool, char* out, size_t out_size);
 
 /**
  * @brief Who pages the card row when a "+N units" chip is tapped

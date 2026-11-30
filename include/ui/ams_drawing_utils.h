@@ -291,24 +291,19 @@ struct SystemToolLayout {
  */
 [[nodiscard]] bool layout_has_extruder_identity(const SystemToolLayout& layout);
 
-/// Badge text for the overview's toolhead nodes: one number per physical nozzle
-/// plus the letter that says which numbering system those numbers belong to.
+/// Badge text for the overview's toolhead nodes, one per physical nozzle.
 struct ToolBadgeLabels {
-    std::vector<int> numbers; ///< Indexed by physical nozzle; empty = no badges
-    char prefix = 'T';        ///< 'T' = AFC lane alias, 'E' = Klipper extruder
+    std::vector<std::string> labels; ///< Indexed by physical nozzle; empty = no badges
 };
 
 /**
- * @brief Decide the toolhead badge numbers + prefix for a system layout
+ * @brief The toolhead badges for a system layout, one per physical nozzle
  *
- * With full extruder identity every toolhead is badged `E<n>` straight from its
- * extruder name. Otherwise the legacy `T<n>` lane-alias labels are used, with
- * the active slot's own alias substituted onto the active nozzle.
- *
- * That substitution is deliberately confined to the legacy path (#1229): a lane
- * alias written onto a toolhead is exactly the collision this exists to end, and
- * it stays only because removing it would change long-standing behaviour on the
- * backends that have no extruder names to offer.
+ * Every badge is the head-label family's: a nozzle with an extruder name is
+ * badged as that head (active_extruder_head_badge_label()); without the names,
+ * as the head its tool prints through (active_head_label_for_tool(), Short).
+ * A lone toolhead fed through a hub is badged with the loaded lane's G-code
+ * tool, the only number that tells anything there.
  *
  * @param layout               Layout from compute_system_tool_layout()
  * @param info                 System info, for the active slot's mapped_tool

@@ -19,6 +19,7 @@
 #include "ui_modal.h"
 #include "ui_runout_other_head_modal.h"
 #include "ui_stepper_resonance_cal_modal.h"
+#include "ui_system_path_canvas.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/backend_harness.h"
@@ -39,6 +40,7 @@
 #include "subject_managed_panel.h"
 #include "tool_state.h"
 #include "toolchanger_addon.h"
+#include "ui/ams_drawing_utils.h"
 
 #include <memory>
 #include <string>
@@ -415,6 +417,43 @@ TEST_CASE_METHOD(ToolStyleFixture, "the AMS tray badges each toolhead as the swi
     set_style(ToolNumberStyleSetting::Physical);
     const ReorderedHeads reordered(true);
     CHECK(helix::ui::active_slot_head_badge_label(reordered, 0) == "3");
+}
+
+TEST_CASE_METHOD(ToolStyleFixture, "the AMS overview badges each toolhead as the switcher does",
+                 "[tool_state][tool_style][2030]") {
+    // Three heads with extruder names, on a changer whose tools are its heads.
+    discover_changer(changer_named({"T0", "T1", "T2"}), 0);
+    ams_draw::SystemToolLayout layout;
+    layout.total_physical_tools = 3;
+    layout.physical_to_extruder_name = {"extruder", "extruder1", "extruder2"};
+    layout.physical_to_virtual_label = {0, 1, 2};
+    const helix::AmsSystemInfo info;
+
+    auto drawn = [&](const ams_draw::ToolBadgeLabels& badges) {
+        lv_obj_t* canvas = ui_system_path_canvas_create(test_screen());
+        REQUIRE(canvas != nullptr);
+        std::vector<const char*> text;
+        for (const std::string& b : badges.labels)
+            text.push_back(b.c_str());
+        ui_system_path_canvas_set_tool_badges(canvas, text.data(), static_cast<int>(text.size()));
+        std::vector<std::string> out;
+        for (int t = 0; t < 3; ++t) {
+            char buf[16] = {};
+            ui_system_path_canvas_get_tool_badge(canvas, t, buf, sizeof(buf));
+            out.emplace_back(buf);
+        }
+        lv_obj_delete(canvas);
+        return out;
+    };
+
+    // G-code style, as this rig is labeled: the heads' own G-code names, not E<n>.
+    REQUIRE(helix::ui::active_tool_number_style() == ToolNumberStyle::Gcode);
+    CHECK(drawn(ams_draw::compute_tool_badge_labels(layout, info, -1, -1)) ==
+          std::vector<std::string>{"T0", "T1", "T2"});
+    // Physical style: the numbers the switcher shows.
+    set_style(ToolNumberStyleSetting::Physical);
+    CHECK(drawn(ams_draw::compute_tool_badge_labels(layout, info, -1, -1)) ==
+          std::vector<std::string>{"1", "2", "3"});
 }
 
 TEST_CASE_METHOD(ToolStyleFixture, "a narrow cell counts a configured-name head by number",

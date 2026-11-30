@@ -746,10 +746,9 @@ ToolBadgeLabels compute_tool_badge_labels(const SystemToolLayout& layout,
     ToolBadgeLabels out;
 
     if (layout_has_extruder_identity(layout)) {
-        out.prefix = 'E';
-        out.numbers.reserve(layout.physical_to_extruder_name.size());
+        out.labels.reserve(layout.physical_to_extruder_name.size());
         for (const auto& name : layout.physical_to_extruder_name) {
-            out.numbers.push_back(helix::ui::lane_number(*helix::tool_number_for_extruder(name)));
+            out.labels.push_back(helix::ui::active_extruder_head_badge_label(name));
         }
         return out;
     }
@@ -758,28 +757,30 @@ ToolBadgeLabels compute_tool_badge_labels(const SystemToolLayout& layout,
         return out;
     }
 
-    out.prefix = 'T';
-    out.numbers = layout.physical_to_virtual_label;
-
-    // Legacy behaviour: for HUB units the static hub label is replaced by the
-    // loaded lane's own virtual tool number (show "T6" when AMS_1 lane 3 is
-    // loaded, not "T4").
-    if (active_physical_tool >= 0 && active_physical_tool < static_cast<int>(out.numbers.size()) &&
-        current_slot >= 0) {
-        const helix::SlotInfo* active_slot_info = info.get_slot_global(current_slot);
-        if (active_slot_info && active_slot_info->mapped_tool >= 0) {
-            out.numbers[active_physical_tool] = active_slot_info->mapped_tool;
-        }
-    }
-
+    std::vector<int> tools = layout.physical_to_virtual_label;
     // With several toolheads, a toolhead fed by a hub shared across units (identified
     // by its hub id) is badged by its position: the hub's filament groups are not toolheads.
     if (layout.total_physical_tools > 1) {
         for (const auto& group : layout.hub_groups) {
             if (!group.hub_id.empty() && group.physical_tool >= 0 &&
-                group.physical_tool < static_cast<int>(out.numbers.size())) {
-                out.numbers[group.physical_tool] = group.physical_tool;
+                group.physical_tool < static_cast<int>(tools.size())) {
+                tools[group.physical_tool] = group.physical_tool;
             }
+        }
+    }
+    out.labels.reserve(tools.size());
+    for (const int tool : tools) {
+        out.labels.push_back(
+            helix::ui::active_head_label_for_tool(tool, helix::ui::ToolLabelForm::Short));
+    }
+
+    // A lone toolhead behind a hub reads the loaded lane's G-code tool: with one
+    // head there is no other head to confuse it with.
+    if (layout.total_physical_tools == 1 && active_physical_tool == 0 && current_slot >= 0) {
+        const helix::SlotInfo* active_slot_info = info.get_slot_global(current_slot);
+        if (active_slot_info && active_slot_info->mapped_tool >= 0) {
+            // HEAD_LABEL_OK: a hub-fed tool is the slicer's name for the loaded lane
+            out.labels[0] = helix::ui::tool_label(active_slot_info->mapped_tool);
         }
     }
     return out;

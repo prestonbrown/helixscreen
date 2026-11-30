@@ -250,7 +250,13 @@ TEST_CASE("AFC shared extruders: merging needs no configfile",
     // to AFC lane aliases. That is the documented #1229 contract, not a defect.
     CHECK_FALSE(ams_draw::layout_has_extruder_identity(layout));
     const auto labels = ams_draw::compute_tool_badge_labels(layout, info, -1, -1);
-    CHECK(labels.prefix == 'T');
+    REQUIRE(labels.labels.size() == layout.physical_to_virtual_label.size());
+    for (size_t p = 0; p < labels.labels.size(); ++p) {
+        CAPTURE(p);
+        CHECK(labels.labels[p] ==
+              helix::ui::active_head_label_for_tool(layout.physical_to_virtual_label[p],
+                                                    helix::ui::ToolLabelForm::Short));
+    }
 }
 
 TEST_CASE("AFC shared extruders: configfile extruder_name gives toolheads E<n> identity",
@@ -276,10 +282,14 @@ TEST_CASE("AFC shared extruders: configfile extruder_name gives toolheads E<n> i
     CHECK(resolved == std::set<std::string>{"extruder", "extruder1", "extruder2", "extruder3"});
 
     const auto labels = ams_draw::compute_tool_badge_labels(layout, info, -1, -1);
-    CHECK(labels.prefix == 'E');
-    std::vector<int> numbers = labels.numbers;
-    std::sort(numbers.begin(), numbers.end());
-    CHECK(numbers == std::vector<int>{1, 2, 3, 4}); // 1-based extruder identity
+    std::vector<std::string> badges = labels.labels;
+    std::sort(badges.begin(), badges.end());
+    std::vector<std::string> expected;
+    for (const char* e : {"extruder", "extruder1", "extruder2", "extruder3"}) {
+        expected.push_back(helix::ui::active_extruder_head_badge_label(e));
+    }
+    std::sort(expected.begin(), expected.end());
+    CHECK(badges == expected);
 }
 
 // ============================================================================

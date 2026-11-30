@@ -409,6 +409,17 @@ std::string active_backend_head_name_label(const AmsBackend& backend, int head) 
                               : active_head_name_label(identity);
 }
 
+std::string active_extruder_head_badge_label(std::string_view extruder) {
+    HeadIdentity identity = head_for_extruder(std::string(extruder));
+    if (identity.index < 0) {
+        const auto number = helix::tool_number_for_extruder(extruder);
+        if (!number)
+            return {};
+        identity = HeadIdentity{{}, *number, {}};
+    }
+    return active_head_label(identity, ToolLabelForm::Short);
+}
+
 std::string active_slot_head_badge_label(const AmsBackend& backend, int slot) {
     if (slot < 0)
         return {};

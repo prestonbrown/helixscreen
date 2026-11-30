@@ -947,17 +947,18 @@ void AmsOverviewPanel::refresh_system_path(const AmsSystemInfo& info, int curren
     ui_system_path_canvas_set_active_tool(system_path_, active_tool);
     ui_system_path_canvas_set_current_tool(system_path_, info.current_tool);
 
-    // Toolhead badges. With extruder identity these read "E<n>" and name the
-    // physical extruder; without it they fall back to the legacy AFC lane-alias
-    // "T<n>" labels. compute_tool_badge_labels() owns that decision.
+    // Toolhead badges, as the head-label family names each head:
+    // compute_tool_badge_labels() owns that decision.
     {
         const auto badges =
             ams_draw::compute_tool_badge_labels(tool_layout, info, current_slot, active_tool);
-        if (!badges.numbers.empty()) {
-            ui_system_path_canvas_set_tool_label_prefix(system_path_, badges.prefix);
-            ui_system_path_canvas_set_tool_virtual_numbers(system_path_, badges.numbers.data(),
-                                                           static_cast<int>(badges.numbers.size()));
+        std::vector<const char*> badge_text;
+        badge_text.reserve(badges.labels.size());
+        for (const std::string& badge : badges.labels) {
+            badge_text.push_back(badge.c_str());
         }
+        ui_system_path_canvas_set_tool_badges(system_path_, badge_text.data(),
+                                              static_cast<int>(badge_text.size()));
     }
 
     // The buffer on the output line (single toolhead): the unit view's box for the
