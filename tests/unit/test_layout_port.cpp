@@ -410,3 +410,54 @@ TEST_CASE("port_legacy_layout: a 16-track layout ported onto 10 tracks leaves no
     const int gap = narrowest_side_gap(out, 10, 8);
     CHECK((gap == 0 || gap >= GridLayout::TRACKS_PER_CELL));
 }
+
+TEST_CASE("port_legacy_layout: a widget squeezed below its minimum with no room is unseated",
+          "[layout_port][grid]") {
+    // fan_stack sat two tracks wide between the picture and the graph. Sixteen
+    // tracks onto ten leaves it one track, and both neighbours hold the tracks
+    // beside it, so it goes to auto-placement rather than drawing one track wide.
+    const auto* fan = find_widget_def("fan_stack");
+    REQUIRE(fan != nullptr);
+    REQUIRE(fan->effective_min_colspan() == GridLayout::TRACKS_PER_CELL);
+
+    std::vector<LegacyPlacement> saved = {
+        {"printer_image", 0, 0, 6, 2},
+        {"fan_stack", 6, 0, 2, 2},
+        {"temp_graph", 8, 0, 8, 2},
+    };
+    auto out = port_legacy_layout(saved, 16, 2, 10, 2);
+
+    CHECK(by_id(out, "printer_image").seated);
+    CHECK(by_id(out, "temp_graph").seated);
+    const auto f = by_id(out, "fan_stack");
+    CHECK_FALSE(f.seated);
+    CHECK(f.col == -1);
+    CHECK_FALSE(any_overlap(out));
+}
+
+TEST_CASE(
+    "port_legacy_layout: a widget that cannot grow into a sliver gives back the rest of a cell",
+    "[layout_port][grid]") {
+    // The picture's edge lands at track 3 and fan_stack's at track 4. With the
+    // picture held to three tracks it cannot close the one-track strip, so it
+    // gives a track back and the strip becomes a whole cell.
+    auto* picture = const_cast<PanelWidgetDef*>(find_widget_def("printer_image"));
+    REQUIRE(picture != nullptr);
+    const PanelWidgetDef saved_def = *picture;
+    picture->max_colspan = 3;
+    REQUIRE(picture->effective_min_colspan() <= 2);
+
+    std::vector<LegacyPlacement> saved = {
+        {"printer_image", 0, 0, 4, 2},
+        {"fan_stack", 6, 0, 10, 2},
+    };
+    auto out = port_legacy_layout(saved, 16, 2, 10, 2);
+    *picture = saved_def;
+
+    const auto p = by_id(out, "printer_image");
+    const auto f = by_id(out, "fan_stack");
+    REQUIRE(p.seated);
+    REQUIRE(f.seated);
+    CHECK(p.colspan == 2);
+    CHECK(f.col - (p.col + p.colspan) == GridLayout::TRACKS_PER_CELL);
+}

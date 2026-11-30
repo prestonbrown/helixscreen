@@ -116,6 +116,16 @@ class FanStackWidget : public PanelWidget {
     std::string hotend_display_name_;
     std::string aux_display_name_;
 
+    /// The last size on_size_changed laid the stack out for, so a rebind that
+    /// changes the names or shows the aux row lays it out again. Zero width: none yet.
+    struct LastSize {
+        int colspan = 0;
+        int rowspan = 0;
+        int width_px = 0;
+        int height_px = 0;
+    };
+    LastSize last_size_;
+
     // Cached speeds for animation updates
     int part_speed_ = 0;
     int hotend_speed_ = 0;

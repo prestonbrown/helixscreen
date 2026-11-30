@@ -1344,8 +1344,9 @@ PanelWidgetManager::populate_widgets(const std::string& panel_id, lv_obj_t* cont
     // track empty beside it: a strip narrower than a cell, which no widget can
     // take and which reads as a hole (a picture three tracks wide beside a
     // two-track tile). It grows into the strip, as far as its maximum allows, and
-    // the grown span is the one persisted, so the layout keeps it. Saved
-    // positions are never touched.
+    // the grown span is the one persisted, so the layout keeps it, unless the
+    // widget was seated below its authored span for this grid. Saved positions
+    // are never touched.
     for (size_t i = anchored_slots; i < placed.size(); ++i) {
         auto& p = placed[i];
         const std::string& id = enabled_widgets[p.slot_index].widget_id;
@@ -1384,13 +1385,24 @@ PanelWidgetManager::populate_widgets(const std::string& panel_id, lv_obj_t* cont
                 if (gap <= 0 || gap >= GridLayout::TRACKS_PER_CELL || span + gap > max_span) {
                     continue;
                 }
+                // A span the minimum-first pass cut for this grid stays a property of
+                // this grid: the growth is drawn but never persisted over the
+                // authored span (#1216), and neither is the origin it shifted.
+                int& want_span = column_axis ? p.want_colspan : p.want_rowspan;
+                int& want_origin = column_axis ? p.want_col : p.want_row;
+                const bool unreduced = span == want_span;
+                if (!unreduced && want_origin < 0) {
+                    want_origin = origin;
+                }
                 grid.remove(id);
                 if (!far_side) {
                     origin -= gap;
                 }
                 span += gap;
                 grid.place({id, p.col, p.row, p.colspan, p.rowspan});
-                (column_axis ? p.want_colspan : p.want_rowspan) = span;
+                if (unreduced) {
+                    want_span = span;
+                }
             }
         }
     }
