@@ -295,6 +295,9 @@ bool helix::ui::teardown_overlay_ui(WidgetRef& root, const char* owner_name, Tea
     if (root != doomed) {
         return false;
     }
+    if (hooks.keep_after_drain && hooks.keep_after_drain()) {
+        return false;
+    }
 
     // Unregister from NavigationManager before deleting the widget. Doing it
     // first also prevents double-invocation when destroy is called manually
