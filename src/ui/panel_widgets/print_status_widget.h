@@ -333,6 +333,8 @@ class PrintStatusWidget : public PanelWidget {
     helix::ui::WidgetRef print_card_thumb_wrap_;     // Thumbnail wrapper
     helix::ui::WidgetRef print_card_info_;           // Info section (filename/progress)
     helix::ui::WidgetRef print_card_preparing_info_; // Preparing info section
+    helix::ui::WidgetRef wired_arc_; // The detailed arc bind_active_branch() last wired
+    helix::ui::WidgetRef wired_bar_; // The progress bar bind_active_branch() last wired
 
     // Library idle state widgets
     helix::ui::WidgetRef print_card_thumb_compact_; // Compact thumbnail
