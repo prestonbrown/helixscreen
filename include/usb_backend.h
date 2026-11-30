@@ -164,7 +164,8 @@ class UsbBackend {
     /**
      * @brief Scan a USB drive for G-code files
      *
-     * Recursively scans the mount point for files with .gcode extension.
+     * Recursively scans the mount point for files with a printable extension
+     * (helix::gcode::has_printable_extension()).
      *
      * @param mount_path Path to scan (should be a mounted USB drive)
      * @param[out] files Vector to populate with found G-code files

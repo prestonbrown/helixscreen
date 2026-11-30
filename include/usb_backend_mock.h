@@ -77,9 +77,9 @@ class UsbBackendMock : public UsbBackend {
     }
 
     /**
-     * @brief Add default demo drives with sample files
+     * @brief Add the demo drive with sample files
      *
-     * Adds a few demo drives with realistic G-code filenames for UI testing.
+     * Adds one drive, /media/usb0, with realistic G-code filenames for UI testing.
      */
     void add_demo_drives();
 

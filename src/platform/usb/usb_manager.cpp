@@ -36,11 +36,9 @@ bool UsbManager::start() {
         return false;
     }
 
-    // Set up event callback
     backend_->set_event_callback(
         [this](UsbEvent event, const UsbDrive& drive) { on_backend_event(event, drive); });
 
-    // Start backend
     UsbError result = backend_->start();
     if (!result.success()) {
         spdlog::error("[UsbManager] Failed to start backend: {}", result.technical_msg);
@@ -134,7 +132,6 @@ void UsbManager::on_backend_event(UsbEvent event, const UsbDrive& drive) {
         callback_copy = drive_callback_;
     }
 
-    // Log the event
     const char* event_name = (event == UsbEvent::DRIVE_INSERTED) ? "INSERTED" : "REMOVED";
     spdlog::debug("[UsbManager] Drive {}: {} ({})", event_name, drive.label, drive.mount_path);
 

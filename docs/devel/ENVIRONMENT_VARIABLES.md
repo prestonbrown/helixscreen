@@ -248,7 +248,7 @@ Override automatic USB mouse device detection. When set, skips sysfs capability 
 HELIX_MOUSE_DEVICE=/dev/input/event4 ./build/bin/helix-screen
 ```
 
-**Auto-detection:** When unset, HelixScreen scans `/sys/class/input/event*/device/capabilities/` for devices with relative axes (`REL_X`, `REL_Y`) and a left mouse button (`BTN_LEFT`). Devices with absolute axes (`ABS_X`, `ABS_Y`) are skipped — those are touchscreens. The first matching device is used.
+**Auto-detection:** When unset, HelixScreen scans `/sys/class/input/event*/device/capabilities/` for devices with relative axes (`REL_X`, `REL_Y`) and a left mouse button (`BTN_LEFT`). Devices classified as touch panels are skipped, and the device must sit on the USB or Bluetooth bus, which leaves out SoC-integrated IR receivers and HDMI CEC virtual mice. The first matching device is used.
 
 **Mouse cursor:** When a mouse is detected (manually or via auto-detection), a 12px white circular cursor is displayed. The mouse works alongside the touchscreen — both are active simultaneously.
 
