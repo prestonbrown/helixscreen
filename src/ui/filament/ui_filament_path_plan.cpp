@@ -1547,24 +1547,20 @@ lv_color_t band_color(const SensorBand& b, const TubePalette& pal) {
     return pal.idle_wall;
 }
 
-void draw_sensor_band(lv_layer_t* layer, const SensorBand& band, int32_t gauge, lv_color_t color,
-                      lv_color_t bg) {
+void draw_sensor_band(lv_layer_t* layer, const SensorBand& band, int32_t gauge, lv_color_t color) {
     pg::PathPoint p0, p1;
     band_segment(band, gauge, p0, p1);
     if (band.dot) {
         // A sensor drawn round, small enough to leave the art round it: a faint light halo keeps
-        // it legible on a head of its own color. A fault stands out on any head: larger, in a
-        // solid ring of the background.
-        const bool fault = band.state == BandState::Error;
-        const int32_t r = LV_MAX(3, gauge / 2 + 1) + (fault ? kFaultDotGrow : 0);
+        // it legible on a head of its own color.
+        const int32_t r = LV_MAX(3, gauge / 2 + 1);
         const int32_t x = (int32_t)std::lround(band.at.x), y = (int32_t)std::lround(band.at.y);
         lv_draw_fill_dsc_t fill;
         lv_draw_fill_dsc_init(&fill);
         fill.radius = LV_RADIUS_CIRCLE;
-        fill.color = fault ? bg : lv_color_white();
-        fill.opa = fault ? LV_OPA_COVER : LV_OPA_30;
-        const int32_t ring_w = fault ? 2 : 1;
-        const lv_area_t ring = {x - r - ring_w, y - r - ring_w, x + r + ring_w, y + r + ring_w};
+        fill.color = lv_color_white();
+        fill.opa = LV_OPA_30;
+        const lv_area_t ring = {x - r - 1, y - r - 1, x + r + 1, y + r + 1};
         lv_draw_fill(layer, &fill, &ring);
         fill.color = color;
         fill.opa = LV_OPA_COVER;
@@ -1680,13 +1676,13 @@ void add_hub_output_band(PathPlan& plan, const Lane& lane, const LinearHubFrame&
 // merge when an active bypass (@p bypass_owner) owns everything below it.
 void append_trunk(PathPlan& plan, Route& r, const Lane& owner, const LinearHubFrame& f,
                   const FilamentPathData& data, bool bypass_on_trunk, const Lane* bypass_owner) {
-    // A strand faulted at the toolhead marks the toolhead band and the run into the nozzle,
-    // filled or not, and nothing above the band.
+    // A strand faulted at the toolhead shows as filament in the error color filling the tube's
+    // last short run into the head, in place of the toolhead sensor's mark, and nothing above.
     const bool head_strand = !owner.on && toolhead_strand_fault(data);
     Lane lane = owner;
     if (head_strand)
         lane.error = PathSegment::NONE;
-    const BandState head_band = head_strand ? BandState::Error : lane.band(PathSegment::TOOLHEAD);
+    const BandState head_band = lane.band(PathSegment::TOOLHEAD);
     const float cx = (float)f.center_x;
     const float hub_bot = (float)f.output_y;
     add_hub_output_band(plan, lane, f, data);
@@ -1723,17 +1719,20 @@ void append_trunk(PathPlan& plan, Route& r, const Lane& owner, const LinearHubFr
         add_band_at_end(plan, BandKind::Trunk, r, merge_band(lane), lane.color);
         append_line(r, cx, output_end, cx, (float)f.toolhead_y, lane.style(PathSegment::TOOLHEAD));
     }
+    if (head_strand) {
+        const float start = LV_MAX((float)f.toolhead_y, (float)f.inlet_y - head_fault_run(data));
+        if (start > (float)f.toolhead_y)
+            append_line(r, cx, (float)f.toolhead_y, cx, start, lane.style(PathSegment::NOZZLE));
+        append_line(r, cx, start, cx, (float)f.inlet_y,
+                    SpanStyle{TubeWall::Plain, f.error_color, true, true});
+        return;
+    }
     // Under a view scale the toolhead sensor is part of the head: its mark stands at the head's
     // filament inlet, plain unless it reports a fault.
     const bool on_head = data.view_hub_h > 0;
     if (data.has_toolhead_sensor && !on_head)
         add_band_at_end(plan, BandKind::Trunk, r, head_band, lane.color);
-    // The run into the nozzle lies below the band, unless the band is the head's inlet dot.
-    const SpanStyle into_nozzle = head_strand && !on_head
-                                      ? span_style(PathSegment::NOZZLE, lane.reached, false,
-                                                   PathSegment::NOZZLE, lane.color, lane.bg)
-                                      : lane.style(PathSegment::NOZZLE);
-    append_line(r, cx, (float)f.toolhead_y, cx, (float)f.inlet_y, into_nozzle);
+    append_line(r, cx, (float)f.toolhead_y, cx, (float)f.inlet_y, lane.style(PathSegment::NOZZLE));
     if (data.has_toolhead_sensor && on_head) {
         const int before = plan.band_count;
         add_band_at_end(plan, BandKind::Trunk, r, head_band, lane.color);
@@ -2278,7 +2277,7 @@ void paint_bands(lv_layer_t* layer, const PathPlan& plan, const TubePalette& pal
     for (int i = 0; i < plan.band_count; i++) {
         const SensorBand& b = plan.bands[i];
         if (b.on_box_edge == on_box_edge)
-            draw_sensor_band(layer, b, pal.gauge, band_color(b, pal), pal.bg);
+            draw_sensor_band(layer, b, pal.gauge, band_color(b, pal));
     }
 }
 

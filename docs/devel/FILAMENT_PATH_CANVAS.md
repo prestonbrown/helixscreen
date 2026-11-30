@@ -420,7 +420,9 @@ which lanes show one (none for an empty lane) are the unit view's: FILAMENT_MANA
   sensor), hub entry (HUB), output (hub bottom, not on-toolhead; Error when an
   error at the hub has no lane on the trunk: a strand no lane owns), bypass merge
   (bypass shown) and toolhead (whenever the unit reports a toolhead sensor,
-  `FilamentPathData::has_toolhead_sensor`). MIXED lanes each get one band at
+  `FilamentPathData::has_toolhead_sensor`; none while a strand no lane owns is
+  faulted at the toolhead, when the tube's last `head_fault_run()` px into the
+  head fill in the error color instead, walls plain). MIXED lanes each get one band at
   their sensor, read as `TOOLHEAD`; PARALLEL lanes get it only when the unit
   publishes a toolhead sensor, so a tool changer's tubes run unbanded. A PARALLEL lane whose backend
   publishes an entry sensor (`slot_has_prep_sensor`) gets a second band three

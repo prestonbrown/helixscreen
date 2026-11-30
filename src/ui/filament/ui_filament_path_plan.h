@@ -587,11 +587,17 @@ void plan_linear_hub(const LinearHubFrame& f, const FilamentPathData& data, cons
                      PathPlan& out);
 /// One route per tool: entry → sensor band → nozzle top; the mounted tool is active.
 /// A strand at the toolhead no lane owns: nothing on the trunk, the toolhead sensor reads
-/// filament and the system's error stands at the toolhead. Its band and the run into the nozzle
-/// show the fault, and a tap on the head asks what the filament is.
+/// filament and the system's error stands at the toolhead. The run into the head fills in the
+/// error color (head_fault_run()), and a tap on the head asks what the filament is.
 inline bool toolhead_strand_fault(const FilamentPathData& d) {
     return d.active_slot < 0 && d.has_toolhead_sensor && d.toolhead_sensor_triggered &&
            d.error_segment == static_cast<int>(PathSegment::TOOLHEAD);
+}
+
+/// How long the run into the head a toolhead strand fault fills: the toolhead sensor mark's
+/// diameter.
+inline float head_fault_run(const FilamentPathData& d) {
+    return (float)(2 * LV_MAX(3, d.theme.tube_gauge / 2 + 1) + 1);
 }
 
 /// A PARALLEL lane's run to its head ends at the head's sensor: it fills, and flows, only once
@@ -632,10 +638,6 @@ inline constexpr int32_t kHubSensorThickness = 3;
 
 /// Centerline of the band bar: at ± normal * ((gauge + kBandExtra)/2 - kBandThickness/2).
 void band_segment(const SensorBand& band, int32_t gauge, pg::PathPoint& p0, pg::PathPoint& p1);
-/// A faulted dot draws kFaultDotGrow px larger, in a ring of @p bg, so it reads on a head of
-/// any color.
-inline constexpr int32_t kFaultDotGrow = 2;
-void draw_sensor_band(lv_layer_t* layer, const SensorBand& band, int32_t gauge, lv_color_t color,
-                      lv_color_t bg);
+void draw_sensor_band(lv_layer_t* layer, const SensorBand& band, int32_t gauge, lv_color_t color);
 
 } // namespace helix::ui::fpath

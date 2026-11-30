@@ -2528,47 +2528,51 @@ TEST_CASE("FilamentPath plan: the bypass route fills only while the bypass is en
     }
 }
 
-TEST_CASE("FilamentPath plan: a strand faulted at the toolhead marks only its band and nozzle run",
+TEST_CASE("FilamentPath plan: a strand faulted at the toolhead fills the run into the head",
           "[filament-path][plan][sensor_bound][toolhead_strand]") {
     auto d = make_data(helix::PathTopology::HUB);
     d->toolhead_sensor_triggered = true;
     d->error_segment = static_cast<int>(PathSegment::TOOLHEAD);
     REQUIRE(d->active_slot < 0);
-    SECTION("the toolhead band and the run below it show the fault; nothing fills") {
-        const PathPlan& plan = plan_for(*d);
+    // The run into the head: filled in the error color on the tube's own line, plain walls, no
+    // sensor mark; nothing above it filled or marked.
+    const auto check_fault_run = [&](const PathPlan& plan) {
         REQUIRE(plan.trunk_route >= 0);
         const Route& t = plan.routes[plan.trunk_route];
-        CHECK(filled_prefix(t).count == 0);
-        CHECK(t.style[t.path.count - 1].wall == TubeWall::Error);
-        bool above_marked = false; // nothing above the toolhead band
+        REQUIRE(t.path.count >= 2);
+        const pg::PathSeg& run = t.path.segs[t.path.count - 1];
+        const SpanStyle& st = t.style[t.path.count - 1];
+        CHECK(st.filled);
+        CHECK(st.wall == TubeWall::Plain);
+        CHECK(lv_color_eq(st.bore, d->theme.color_error));
+        CHECK(seg_start(run).x == Catch::Approx(200));
+        CHECK(seg_end(run).x == Catch::Approx(200));
+        CHECK(seg_end(run).y - seg_start(run).y == Catch::Approx(head_fault_run(*d)));
+        bool above = false;
         for (int i = 0; i + 1 < t.path.count; i++)
-            above_marked |= t.style[i].wall == TubeWall::Error;
-        CHECK_FALSE(above_marked);
-        CHECK(band_at(plan, 200, 272)->state == BandState::Error);
-        CHECK(band_at(plan, 200, kHubOutputBandY)->state == BandState::Empty);
+            above |= t.style[i].filled || t.style[i].wall == TubeWall::Error;
+        CHECK_FALSE(above);
+        bool head_mark = false;
+        for (int i = 0; i < plan.band_count; i++)
+            head_mark |= plan.bands[i].dot || near(plan.bands[i].at, 200, 272, 0.5f);
+        CHECK_FALSE(head_mark);
+    };
+    SECTION("the toolhead band drawn on the tube") {
+        check_fault_run(plan_for(*d));
+        CHECK(band_at(plan_for(*d), 200, kHubOutputBandY)->state == BandState::Empty);
+    }
+    SECTION("the toolhead sensor drawn as the head's inlet dot") {
+        d->view_hub_h = 24;
+        check_fault_run(plan_for(*d));
     }
     SECTION("a hub reading the same strand shows it at its band too") {
         d->hub_sensor_triggered = true;
-        const PathPlan& plan = plan_for(*d);
-        CHECK(band_at(plan, 200, kHubOutputBandY)->state == BandState::Error);
+        CHECK(band_at(plan_for(*d), 200, kHubOutputBandY)->state == BandState::Error);
     }
-    SECTION("a band drawn as the head's inlet dot: only the dot, the run above it plain") {
-        d->view_hub_h = 24;
-        const PathPlan& plan = plan_for(*d);
-        const Route& t = plan.routes[plan.trunk_route];
-        bool marked = false;
-        for (int i = 0; i < t.path.count; i++)
-            marked |= t.style[i].wall == TubeWall::Error;
-        CHECK_FALSE(marked);
-        bool dot_fault = false;
-        for (int i = 0; i < plan.band_count; i++)
-            dot_fault |= plan.bands[i].dot && plan.bands[i].state == BandState::Error;
-        CHECK(dot_fault);
-    }
-    SECTION("the sensor no longer reading: no fault on the run") {
+    SECTION("the sensor no longer reading: no fault in the tube") {
         d->toolhead_sensor_triggered = false;
         const PathPlan& plan = plan_for(*d);
         const Route& t = plan.routes[plan.trunk_route];
-        CHECK(t.style[t.path.count - 1].wall != TubeWall::Error);
+        CHECK_FALSE(t.style[t.path.count - 1].filled);
     }
 }
