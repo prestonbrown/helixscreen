@@ -35,7 +35,7 @@ static void network_widget_init_subjects() {
         HELIX_SUBJECT_DEBUG_REGISTER(&s_network_icon_state, "home_network_icon_state",
                                      LV_SUBJECT_TYPE_INT);
 
-        spdlog::debug("[NetworkWidget] Subjects initialized (icon_state + label)");
+        spdlog::debug("[NetworkWidget] Subjects initialized (icon_state)");
     });
 }
 
