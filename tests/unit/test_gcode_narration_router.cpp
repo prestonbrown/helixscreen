@@ -4,6 +4,7 @@
 #include "ui_update_queue.h"
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/afc_test_access.h"
 #include "../test_helpers/gcode_narration_router_test_access.h"
 #include "ams_backend_afc.h"
 #include "ams_state.h"
@@ -20,7 +21,10 @@ namespace {
 // toolchange_phase_template() + match_narration_phase(), which is exactly the
 // step-model the router needs to resolve a `//` line to an index.
 void install_afc_backend() {
-    AmsState::instance().set_backend(std::make_unique<AmsBackendAfc>(nullptr, nullptr));
+    auto afc = std::make_unique<AmsBackendAfc>(nullptr, nullptr);
+    // Stock AFC.cfg has tool_cut on: the swap's steps carry the cut.
+    AfcTestAccess::system_info(*afc).tip_method = TipMethod::CUT;
+    AmsState::instance().set_backend(std::move(afc));
 }
 
 // AmsState is a process-wide singleton shared across test cases; init_subjects

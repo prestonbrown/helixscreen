@@ -198,6 +198,45 @@ TEST_CASE("Overview plan: a dumb hub is a continuous tube with no band",
     CHECK(contiguous(plan.routes[1].path));
 }
 
+TEST_CASE("Overview plan: the trunk fills once the toolhead sensor reads, not the hub",
+          "[system_path][filament_path]") {
+    auto d = multi();
+    d->has_toolhead_sensor = true;
+    d->filament_loaded = false;
+    d->unit_hub_triggered[0] = true;
+
+    // Whether any painted segment on the shared trunk (x = 200, below the combiner) is filled.
+    auto trunk_filled = [](const PathPlan& plan) {
+        const Route& active = plan.routes[plan.active_route];
+        bool filled = false;
+        bool any = false;
+        for (int i = 0; i < active.path.count; i++) {
+            const pg::PathPoint a = seg_start(active.path.segs[i]);
+            const pg::PathPoint b = seg_end(active.path.segs[i]);
+            if (!active.style[i].painted || !near(a, 200, a.y, 0.5f) || !near(b, 200, b.y, 0.5f) ||
+                a.y < 213)
+                continue;
+            any = true;
+            filled = filled || active.style[i].filled;
+        }
+        REQUIRE(any);
+        return filled;
+    };
+
+    // Mid-load: the hub reads, the toolhead sensor is clear.
+    d->filament_segment = PathSegment::OUTPUT;
+    {
+        const PathPlan& plan = plan_of(*d);
+        REQUIRE(plan.active_route == 0);
+        CHECK(plan.routes[0].style[0].filled); // the lane's own stem
+        CHECK_FALSE(trunk_filled(plan));
+    }
+
+    // The toolhead sensor reads: the trunk is full.
+    d->filament_segment = PathSegment::TOOLHEAD;
+    CHECK(trunk_filled(plan_of(*d)));
+}
+
 TEST_CASE("Overview plan: an idle system keeps an idle trunk with its toolhead band",
           "[system_path][filament_path]") {
     auto d = multi();

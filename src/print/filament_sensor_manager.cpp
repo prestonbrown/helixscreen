@@ -622,6 +622,12 @@ std::optional<int> FilamentSensorManager::real_runout_lane() const {
     // its tools. Matching either index counts as being fed, so a sensor is set
     // aside only when it can be neither.
     const int current_tool = backend ? backend->get_current_tool() : -1;
+    // A load half (a toolchange mid-print, before the filament reaches the head) seats nothing:
+    // the lane being loaded stands for the lane being fed, and its own sensors are not yet
+    // meant to read filament.
+    const int loading =
+        backend && current_slot < 0 ? backend->get_system_info().loading_slot() : -1;
+    const int fed_slot = current_slot >= 0 ? current_slot : loading;
     // A running or paused job is drawing from the lane being fed, so that
     // lane's sensor going empty is a runout even once the backend reads the
     // lane EMPTY: a spool that ran dry leaves nothing in its lane.
@@ -649,8 +655,14 @@ std::optional<int> FilamentSensorManager::real_runout_lane() const {
                           sensor.sensor_name, lane);
             return lane;
         }
+        if (lane >= 0 && lane == loading) {
+            spdlog::debug("[FilamentSensorManager] has_real_runout: ignoring {} - lane {} is "
+                          "being loaded",
+                          sensor.sensor_name, lane);
+            continue;
+        }
         if (lane >= 0) {
-            const bool fed = lane == current_slot || lane == current_tool;
+            const bool fed = lane == fed_slot || lane == current_tool;
             // Only the current slot vouches for an empty lane: a lane that
             // merely shares the active tool's number may be one the job never
             // draws from.
@@ -666,10 +678,10 @@ std::optional<int> FilamentSensorManager::real_runout_lane() const {
             // is idle, whatever the backend says sits in that lane: a head
             // whose filament waits in its feeder, never loaded to the nozzle,
             // reads empty at its own switch without anything running out.
-            if (current_slot >= 0 && !fed) {
+            if (fed_slot >= 0 && !fed) {
                 spdlog::debug("[FilamentSensorManager] has_real_runout: ignoring {} - lane {} "
                               "is not the one being fed (slot {}, tool {})",
-                              sensor.sensor_name, lane, current_slot, current_tool);
+                              sensor.sensor_name, lane, fed_slot, current_tool);
                 continue;
             }
 

@@ -442,6 +442,8 @@ void AmsPanel::apply_action(int action_int, int prev_action) {
     if (path_canvas_) {
         bool heating = (action == AmsAction::HEATING);
         ui_filament_path_canvas_set_heat_active(path_canvas_, heating);
+        // An operation can end with no segment change to repaint the path.
+        ui_filament_path_canvas_set_action(path_canvas_, action_int);
     }
 
     // Error modal (panel-specific)

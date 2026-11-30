@@ -571,7 +571,7 @@ void draw_animation_linear_hub(lv_layer_t* layer, FilamentPathData* data) {
 
     // Flow particles along the active filament path.
     if (data->anim.flow_active && data->active_slot >= 0) {
-        bool reverse = (data->anim.direction == AnimDirection::UNLOADING);
+        bool reverse = flow_reversed(data->anim);
         draw_flow_dots_path(layer, path, active_color, data->anim.flow_offset, reverse);
     }
 
@@ -615,7 +615,7 @@ void draw_animation_parallel(lv_layer_t* layer, const BaseGeometry& g,
     int32_t entry_y = rows.entry_y;
     int32_t sensor_y = rows.sensor_y;
     int32_t sensor_r = data->theme.sensor_radius;
-    bool reverse = (data->anim.direction == AnimDirection::UNLOADING);
+    bool reverse = flow_reversed(data->anim);
     int count = LV_MIN(data->slot_count, FilamentPathData::kMaxSlots);
     for (int i = 0; i < count; i++) {
         const SlotRenderState& s = states[i];

@@ -1011,6 +1011,19 @@ void ui_filament_path_canvas_set_hub_sensor(lv_obj_t* obj, bool has_sensor, bool
     layered_mark_dirty(obj);
 }
 
+void ui_filament_path_canvas_set_action(lv_obj_t* obj, int action) {
+    auto* data = get_data(obj);
+    if (!data)
+        return;
+    set_operation(obj, data, static_cast<helix::AmsAction>(action));
+}
+
+// NAMESPACE_OK: the widget's C getter API, beside its siblings
+bool ui_filament_path_canvas_flow_reversed(lv_obj_t* obj) {
+    auto* data = get_data(obj);
+    return data && flow_reversed(data->anim);
+}
+
 void ui_filament_path_canvas_set_heat_active(lv_obj_t* obj, bool active) {
     auto* data = get_data(obj);
     if (!data)

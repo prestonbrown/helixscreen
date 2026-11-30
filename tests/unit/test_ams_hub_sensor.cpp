@@ -278,3 +278,42 @@ TEST_CASE("AFC initialize_slots sets has_hub_sensor on unit", "[ams][hub_sensor]
     // hub_sensor_triggered defaults to false until sensor data arrives
     REQUIRE(info.units[0].hub_sensor_triggered == false);
 }
+
+TEST_CASE(
+    "AFC single unit: a hub named apart from its unit shows triggered in either arrival order",
+    "[ams][hub_sensor][afc]") {
+    helix::HubSensorTestHelper helper;
+    helper.initialize_test_lanes_with_slots(4);
+    helper.set_discovered_hubs({"Hub_1"});
+    const std::vector<std::string> lanes = {"lane1", "lane2", "lane3", "lane4"};
+
+    // The unit object names the hub "Hub_1"; the unit itself is "Box_Turtle Turtle_1".
+    auto describe_unit = [&] {
+        helix::AfcUnitInfo info;
+        info.type = "Box_Turtle";
+        info.name = "Turtle_1";
+        info.lanes = lanes;
+        info.hubs = {"Hub_1"};
+        helix::AfcTestAccess::unit_infos(helper).push_back(info);
+        helper.setup_multi_unit({{"Box_Turtle Turtle_1", lanes}});
+    };
+
+    SECTION("the unit object arrives first") {
+        describe_unit();
+        helper.feed_afc_hub("Hub_1", {{"state", true}});
+        const auto info = helper.get_test_system_info();
+        REQUIRE(info.units.size() == 1);
+        REQUIRE(info.units[0].name == "Box_Turtle Turtle_1");
+        CHECK(info.units[0].has_hub_sensor);
+        CHECK(info.units[0].hub_sensor_triggered);
+    }
+    SECTION("the hub reading arrives before the unit object") {
+        helper.feed_afc_hub("Hub_1", {{"state", true}});
+        REQUIRE(helper.get_hub_sensor("Hub_1"));
+        describe_unit();
+        const auto info = helper.get_test_system_info();
+        REQUIRE(info.units.size() == 1);
+        CHECK(info.units[0].has_hub_sensor);
+        CHECK(info.units[0].hub_sensor_triggered);
+    }
+}
