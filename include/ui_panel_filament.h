@@ -596,11 +596,12 @@ class FilamentPanel : public PanelBase {
     // Action buttons (btn_load_, btn_unload_, btn_purge_) - disabled state managed by XML bindings
     lv_obj_t* safety_warning_ = nullptr;
     lv_obj_t* status_icon_ = nullptr;
-    lv_obj_t* preset_buttons_[4] = {nullptr};
 
-    // Dynamic spool preset button (shown when active material != standard preset)
-    lv_obj_t* spool_preset_row_ = nullptr;
-    lv_obj_t* spool_preset_button_ = nullptr;
+    // The preset buttons and the spool's own (shown when the active material
+    // matches no preset) live in <if>s that rebuild them, so they are found
+    // in the live tree on every use, never kept.
+    [[nodiscard]] lv_obj_t* preset_button(int slot) const;
+    [[nodiscard]] lv_obj_t* spool_preset_button() const;
     std::optional<helix::ActiveMaterial> cached_active_material_;
     // 1 while the spool's material is novel enough to earn its own preset
     // button; the button's two lines bind the name and the temperatures.

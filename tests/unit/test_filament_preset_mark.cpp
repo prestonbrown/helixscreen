@@ -13,6 +13,7 @@
 #include "../test_helpers/filament_panel_test_access.h"
 #include "../test_helpers/material_settings_scope.h"
 #include "../test_helpers/scoped_geometry.h"
+#include "../test_helpers/scoped_int_subject.h"
 #include "../test_helpers/scoped_moonraker_api.h"
 #include "../test_helpers/scoped_pointer_indev.h"
 #include "ams_state.h"
@@ -597,7 +598,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 }
 
 // A panel set up on a fresh tree after its old one is gone, as a rebuild does:
-// the preset data refreshed during setup measures the new buttons only.
+// the preset data refreshed during setup measures the new buttons only. A
+// preset changed in between makes that refresh notify every observer.
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "Setting the panel up on a new tree measures only the new presets",
                  "[filament][filament_preset_mark]") {
@@ -608,10 +610,36 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     REQUIRE(fresh != nullptr);
     lv_obj_delete(m.root);
     m.root = fresh;
+    MaterialSettingsManager::instance().set_preset_material(1, "ASA");
     m.panel.setup(fresh, test_screen());
     m.settle();
 
     m.panel.set_material(1);
     m.settle();
     CHECK(lv_obj_has_state(m.shown("preset_petg"), LV_STATE_CHECKED));
+}
+
+// A rotation builds the presets twice over: the panel's layout <if>, then the
+// Material card's own <if>s, new in that same notification. The selection
+// shows on the buttons left standing, and a preset changed afterwards is
+// measured and selected on them.
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "A preset changed after a rotation reaches the rotated layout's buttons",
+                 "[filament][filament_preset_mark]") {
+    MaterialSettingsScope settings;
+    helix::test::ScopedIntSubject landscape("ui_is_portrait", 0);
+    MarkHarness m(*this);
+    m.panel.set_material(2);
+    m.settle();
+
+    helix::test::ScopedIntSubject portrait("ui_is_portrait", 1);
+    m.settle();
+    CHECK(lv_obj_has_state(m.shown("preset_abs"), LV_STATE_CHECKED));
+
+    MaterialSettingsManager::instance().set_preset_material(2, "ASA");
+    helix::presets::refresh_subjects();
+    m.panel.set_material(1);
+    m.settle();
+    CHECK(lv_obj_has_state(m.shown("preset_petg"), LV_STATE_CHECKED));
+    CHECK_FALSE(lv_obj_has_state(m.shown("preset_abs"), LV_STATE_CHECKED));
 }
