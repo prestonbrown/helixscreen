@@ -613,7 +613,8 @@ void MoonrakerAPI::update_safety_limits_from_printer(SuccessCallback on_success,
     }
 
     // Query printer configuration for safety limits
-    json params = {{"objects", json::object({{"configfile", json::array({"settings"})}})}};
+    json params = {
+        {"objects", json::object({{"configfile", helix::json_util::string_array({"settings"})}})}};
 
     client_.send_jsonrpc(
         "printer.objects.query", params,

@@ -21,7 +21,8 @@ float ResonanceTesterConfig::sweep_seconds() const {
 
 void query_resonance_tester_config(IMoonrakerClient& client,
                                    std::function<void(ResonanceTesterConfig)> on_done) {
-    json params = {{"objects", json::object({{"configfile", json::array({"settings"})}})}};
+    json params = {
+        {"objects", json::object({{"configfile", helix::json_util::string_array({"settings"})}})}};
     client.send_jsonrpc(
         "printer.objects.query", params,
         [on_done](const json& response) {

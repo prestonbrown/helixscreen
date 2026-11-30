@@ -1198,41 +1198,46 @@ json build_subscription_objects(const PrinterDiscovery& hw) {
     json objs;
 
     // --- Core objects (always subscribed) ---
-    objs["print_stats"] = json::array({"state", "filename", "filament_used", "print_duration",
-                                       "total_duration", "estimated_time", "info", "message"});
-    objs["virtual_sdcard"] = json::array({"progress", "layer", "layer_count", "is_active"});
-    objs["toolhead"] = json::array({"position", "homed_axes", "kinematics", "extruder",
-                                    "max_velocity", "axis_minimum", "axis_maximum"});
-    objs["gcode_move"] =
-        json::array({"gcode_position", "speed", "speed_factor", "extrude_factor", "homing_origin"});
-    objs["motion_report"] = json::array({"live_extruder_velocity"});
-    objs["display_status"] = json::array({"message", "progress"});
-    objs["webhooks"] = json::array({"state", "state_message"});
-    objs["pause_resume"] = json::array({"is_paused"});
-    objs["bed_mesh"] = json::array(
+    objs["print_stats"] =
+        helix::json_util::string_array({"state", "filename", "filament_used", "print_duration",
+                                        "total_duration", "estimated_time", "info", "message"});
+    objs["virtual_sdcard"] =
+        helix::json_util::string_array({"progress", "layer", "layer_count", "is_active"});
+    objs["toolhead"] =
+        helix::json_util::string_array({"position", "homed_axes", "kinematics", "extruder",
+                                        "max_velocity", "axis_minimum", "axis_maximum"});
+    objs["gcode_move"] = helix::json_util::string_array(
+        {"gcode_position", "speed", "speed_factor", "extrude_factor", "homing_origin"});
+    objs["motion_report"] = helix::json_util::string_array({"live_extruder_velocity"});
+    objs["display_status"] = helix::json_util::string_array({"message", "progress"});
+    objs["webhooks"] = helix::json_util::string_array({"state", "state_message"});
+    objs["pause_resume"] = helix::json_util::string_array({"is_paused"});
+    objs["bed_mesh"] = helix::json_util::string_array(
         {"profile_name", "probed_matrix", "mesh_min", "mesh_max", "mesh_params", "profiles"});
-    objs["exclude_object"] = json::array({"objects", "excluded_objects", "current_object"});
-    objs["manual_probe"] = json::array({"is_active", "z_position"});
-    objs["stepper_enable"] = json::array({"steppers"});
-    objs["idle_timeout"] = json::array({"state"});
+    objs["exclude_object"] =
+        helix::json_util::string_array({"objects", "excluded_objects", "current_object"});
+    objs["manual_probe"] = helix::json_util::string_array({"is_active", "z_position"});
+    objs["stepper_enable"] = helix::json_util::string_array({"steppers"});
+    objs["idle_timeout"] = helix::json_util::string_array({"state"});
 
     // --- Heaters (extruders, heater_bed, heater_generic) ---
-    static const json heater_fields = json::array({"temperature", "target"});
+    static const json heater_fields = helix::json_util::string_array({"temperature", "target"});
     for (const auto& h : hw.heaters()) {
         objs[h] = heater_fields;
     }
 
     // --- Sensors (temperature_sensor, temperature_fan, tmc*). temperature_fan is
     // overwritten in the fans loop below with the union of its fields. ---
-    static const json sensor_fields = json::array({"temperature", "humidity"});
+    static const json sensor_fields = helix::json_util::string_array({"temperature", "humidity"});
     for (const auto& s : hw.sensors()) {
         objs[s] = sensor_fields;
     }
 
     // --- Fans. Field shape varies by object type. ---
-    static const json fan_speed_fields = json::array({"speed"});
-    static const json temp_fan_fields = json::array({"temperature", "target", "speed"});
-    static const json output_pin_value_fields = json::array({"value"});
+    static const json fan_speed_fields = helix::json_util::string_array({"speed"});
+    static const json temp_fan_fields =
+        helix::json_util::string_array({"temperature", "target", "speed"});
+    static const json output_pin_value_fields = helix::json_util::string_array({"value"});
     for (const auto& f : hw.fans()) {
         if (f.rfind("temperature_fan ", 0) == 0) {
             objs[f] = temp_fan_fields;
@@ -1243,13 +1248,13 @@ json build_subscription_objects(const PrinterDiscovery& hw) {
         }
     }
     if (hw.has_fan_feedback()) {
-        objs["fan_feedback"] =
-            json::array({"fan0_speed", "fan1_speed", "fan2_speed", "fan3_speed", "fan4_speed",
-                         "fan5_speed", "fan6_speed", "fan7_speed", "fan8_speed", "fan9_speed"});
+        objs["fan_feedback"] = helix::json_util::string_array(
+            {"fan0_speed", "fan1_speed", "fan2_speed", "fan3_speed", "fan4_speed", "fan5_speed",
+             "fan6_speed", "fan7_speed", "fan8_speed", "fan9_speed"});
     }
 
     // --- LEDs + led_effect ---
-    static const json led_color_fields = json::array({"color_data"});
+    static const json led_color_fields = helix::json_util::string_array({"color_data"});
     for (const auto& l : hw.leds()) {
         if (l.rfind("output_pin ", 0) == 0) {
             objs[l] = output_pin_value_fields;
@@ -1258,121 +1263,124 @@ json build_subscription_objects(const PrinterDiscovery& hw) {
         }
     }
     for (const auto& e : hw.led_effects()) {
-        objs[e] = json::array({"enabled"});
+        objs[e] = helix::json_util::string_array({"enabled"});
     }
 
     // --- Firmware retraction ---
     if (hw.has_firmware_retraction()) {
-        objs["firmware_retraction"] = json::array(
+        objs["firmware_retraction"] = helix::json_util::string_array(
             {"retract_length", "retract_speed", "unretract_extra_length", "unretract_speed"});
     }
 
     // --- Filament sensors ---
     static const json filament_sensor_fields =
-        json::array({"filament_detected", "enabled", "detection_count"});
+        helix::json_util::string_array({"filament_detected", "enabled", "detection_count"});
     for (const auto& s : hw.filament_sensor_names()) {
         objs[s] = filament_sensor_fields;
     }
 
     // --- Width sensors ---
     if (hw.has_width_sensors()) {
-        static const json width_fields = json::array({"Diameter", "Raw"});
+        static const json width_fields = helix::json_util::string_array({"Diameter", "Raw"});
         for (const auto& s : hw.width_sensor_objects()) {
             objs[s] = width_fields;
         }
     }
 
     // --- Print-start detection macros ---
-    objs["gcode_macro _START_PRINT"] = json::array({"print_started"});
-    objs["gcode_macro START_PRINT"] = json::array({"preparation_done"});
-    objs["gcode_macro _HELIX_STATE"] = json::array({"print_started"});
+    objs["gcode_macro _START_PRINT"] = helix::json_util::string_array({"print_started"});
+    objs["gcode_macro START_PRINT"] = helix::json_util::string_array({"preparation_done"});
+    objs["gcode_macro _HELIX_STATE"] = helix::json_util::string_array({"print_started"});
 
     // --- AMS / filament systems (v1 Core+AMS) ---
     if (hw.has_mmu()) {
         // Happy Hare mmu object — narrowed to the fields the AMS backends read
         // (nullptr would flood notifications, #388).
-        objs["mmu"] = json::array({"gate",
-                                   "tool",
-                                   "filament",
-                                   "action",
-                                   "reason_for_pause",
-                                   "filament_pos",
-                                   "gate_status",
-                                   "gate_color_rgb",
-                                   "gate_color",
-                                   "gate_material",
-                                   "gate_name",
-                                   "gate_filament_name",
-                                   "gate_spool_id",
-                                   "gate_temperature",
-                                   "has_bypass",
-                                   "num_units",
-                                   "num_gates",
-                                   "unit_gate_counts",
-                                   "unit",
-                                   "ttg_map",
-                                   "endless_spool_groups",
-                                   "sensors",
-                                   "bowden_progress",
-                                   "clog_detection_enabled",
-                                   "encoder",
-                                   "flowguard",
-                                   "drying_state",
-                                   "sync_feedback_state",
-                                   "sync_feedback_bias_modelled",
-                                   "sync_feedback_bias_raw",
-                                   "sync_feedback_flow_rate",
-                                   "sync_drive",
-                                   "spoolman_support",
-                                   "pending_spool_id",
-                                   "espooler_active",
-                                   "num_toolchanges",
-                                   "slicer_tool_map",
-                                   "toolchange_purge_volume",
-                                   "leds"});
+        objs["mmu"] = helix::json_util::string_array({"gate",
+                                                      "tool",
+                                                      "filament",
+                                                      "action",
+                                                      "reason_for_pause",
+                                                      "filament_pos",
+                                                      "gate_status",
+                                                      "gate_color_rgb",
+                                                      "gate_color",
+                                                      "gate_material",
+                                                      "gate_name",
+                                                      "gate_filament_name",
+                                                      "gate_spool_id",
+                                                      "gate_temperature",
+                                                      "has_bypass",
+                                                      "num_units",
+                                                      "num_gates",
+                                                      "unit_gate_counts",
+                                                      "unit",
+                                                      "ttg_map",
+                                                      "endless_spool_groups",
+                                                      "sensors",
+                                                      "bowden_progress",
+                                                      "clog_detection_enabled",
+                                                      "encoder",
+                                                      "flowguard",
+                                                      "drying_state",
+                                                      "sync_feedback_state",
+                                                      "sync_feedback_bias_modelled",
+                                                      "sync_feedback_bias_raw",
+                                                      "sync_feedback_flow_rate",
+                                                      "sync_drive",
+                                                      "spoolman_support",
+                                                      "pending_spool_id",
+                                                      "espooler_active",
+                                                      "num_toolchanges",
+                                                      "slicer_tool_map",
+                                                      "toolchange_purge_volume",
+                                                      "leds"});
     }
 
     // AFC objects come from the raw printer-object list — the typed PrinterDiscovery
     // accessors don't expose the full AFC_* set. parse_objects() populates
     // printer_objects() before this runs. Field lists mirror the desktop
     // AmsBackendAfc parsers.
-    static const json afc_state_fields = json::array({"connected",
-                                                      "bypass_state",
-                                                      "quiet_mode",
-                                                      "current_load",
-                                                      "current_lane",
-                                                      "current_state",
-                                                      "current_tool",
-                                                      "current_toolchange",
-                                                      "error_state",
-                                                      "filament_loaded",
-                                                      "lane_loaded",
-                                                      "led_state",
-                                                      "message",
-                                                      "name",
-                                                      "number_of_toolchanges",
-                                                      "num_extruders",
-                                                      "status",
-                                                      "system",
-                                                      "tool_sensor_after_extruder",
-                                                      "tool_stn",
-                                                      "tool_stn_unload",
-                                                      "type",
-                                                      "units",
-                                                      "lanes",
-                                                      "hubs",
-                                                      "extruders",
-                                                      "buffers"});
-    static const json afc_stepper_fields =
-        json::array({"buffer_status", "color", "dist_hub", "extruder", "filament_status", "hub",
-                     "load", "loaded_to_hub", "map", "material", "prep", "runout_lane", "spool_id",
-                     "status", "tool_loaded", "weight"});
-    static const json afc_hub_fields = json::array({"state", "afc_bowden_length"});
-    static const json afc_buffer_fields = json::array(
+    static const json afc_state_fields =
+        helix::json_util::string_array({"connected",
+                                        "bypass_state",
+                                        "quiet_mode",
+                                        "current_load",
+                                        "current_lane",
+                                        "current_state",
+                                        "current_tool",
+                                        "current_toolchange",
+                                        "error_state",
+                                        "filament_loaded",
+                                        "lane_loaded",
+                                        "led_state",
+                                        "message",
+                                        "name",
+                                        "number_of_toolchanges",
+                                        "num_extruders",
+                                        "status",
+                                        "system",
+                                        "tool_sensor_after_extruder",
+                                        "tool_stn",
+                                        "tool_stn_unload",
+                                        "type",
+                                        "units",
+                                        "lanes",
+                                        "hubs",
+                                        "extruders",
+                                        "buffers"});
+    static const json afc_stepper_fields = helix::json_util::string_array(
+        {"buffer_status", "color", "dist_hub", "extruder", "filament_status", "hub", "load",
+         "loaded_to_hub", "map", "material", "prep", "runout_lane", "spool_id", "status",
+         "tool_loaded", "weight"});
+    static const json afc_hub_fields =
+        helix::json_util::string_array({"state", "afc_bowden_length"});
+    static const json afc_buffer_fields = helix::json_util::string_array(
         {"state", "distance_to_fault", "error_sensitivity", "fault_detection_enabled", "lanes"});
     static const json afc_extruder_fields =
-        json::array({"lane_loaded", "tool_end_status", "tool_start_status"});
-    static const json afc_unit_fields = json::array({"lanes", "extruders", "hubs", "buffers"});
+        helix::json_util::string_array({"lane_loaded", "tool_end_status", "tool_start_status"});
+    static const json afc_unit_fields =
+        helix::json_util::string_array({"lanes", "extruders", "hubs", "buffers"});
     for (const auto& o : hw.printer_objects()) {
         if (o == "AFC" || o == "afc") {
             objs[o] = afc_state_fields;
@@ -1424,10 +1432,11 @@ json build_subscription_objects(const PrinterDiscovery& hw) {
 
     // --- Toolchanger + per-tool objects ---
     if (hw.has_tool_changer()) {
-        objs["toolchanger"] = json::array({"status", "tool_number", "tool_numbers"});
+        objs["toolchanger"] =
+            helix::json_util::string_array({"status", "tool_number", "tool_numbers"});
         static const json tool_fields =
-            json::array({"active", "mounted", "detect_state", "gcode_x_offset", "gcode_y_offset",
-                         "gcode_z_offset", "extruder", "fan"});
+            helix::json_util::string_array({"active", "mounted", "detect_state", "gcode_x_offset",
+                                            "gcode_y_offset", "gcode_z_offset", "extruder", "fan"});
         for (const auto& t : hw.tool_names()) {
             objs["tool " + t] = tool_fields;
         }

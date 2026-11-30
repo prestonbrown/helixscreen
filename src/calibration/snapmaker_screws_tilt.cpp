@@ -191,8 +191,8 @@ AutoScrewsTiltResults results_from_query(const nlohmann::json& response) {
 }
 
 void request_exit(IMoonrakerClient& client) {
-    json params = {
-        {"objects", json::object({{"machine_state_manager", json::array({"main_state"})}})}};
+    json params = {{"objects", json::object({{"machine_state_manager",
+                                              helix::json_util::string_array({"main_state"})}})}};
     client.send_jsonrpc("printer.objects.query", params, [&client](const json& response) {
         const json* status = query_status(response);
         const std::optional<int> state = status ? main_state_from_status(*status) : std::nullopt;
@@ -219,8 +219,10 @@ void reconcile_on_connect(IMoonrakerClient& client, const nlohmann::json& initia
     }
     // probe_step is not part of the discovery subscription, so read it (and a
     // fresh main_state) now, once, at connect time.
-    json params = {{"objects", json::object({{"machine_state_manager", json::array({"main_state"})},
-                                             {kModuleName, json::array({"probe_step"})}})}};
+    json params = {
+        {"objects",
+         json::object({{"machine_state_manager", helix::json_util::string_array({"main_state"})},
+                       {kModuleName, helix::json_util::string_array({"probe_step"})}})}};
     client.send_jsonrpc("printer.objects.query", params, [&client](const json& response) {
         const json* status = query_status(response);
         if (!status) {
@@ -354,7 +356,8 @@ class AutoScrewsTiltCollector : public std::enable_shared_from_this<AutoScrewsTi
     void collect_results() {
         auto self = shared_from_this();
         json params = {{"objects", json::object({{kModuleName, nullptr},
-                                                 {"configfile", json::array({"settings"})}})}};
+                                                 {"configfile",
+                                                  helix::json_util::string_array({"settings"})}})}};
         client_.send_jsonrpc(
             "printer.objects.query", params,
             [self](const json& response) {

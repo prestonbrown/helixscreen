@@ -435,7 +435,7 @@ void AmsBackendAd5xIfs::on_started() {
                        // Extruder temp/target — primary signal for the load/unload
                        // phase tracker (HEATING completion). Without this the IFS
                        // unload silently heats for ~2.5 min with no feedback.
-                       {"extruder", json::array({"target", "temperature"})},
+                       {"extruder", helix::json_util::string_array({"target", "temperature"})},
                        // Native ZMOD's own IFS objects, on firmware that publishes
                        // them (ghzserg/z_ad5x#12). Moonraker drops objects this
                        // printer does not have, which is how every other

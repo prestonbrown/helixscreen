@@ -25,8 +25,10 @@ set(SHIM ${CMAKE_CURRENT_LIST_DIR}/shim)
 # firmware error envelopes via src/printer/firmware_error_envelope.cpp; each needs
 # only hv/json.hpp, and both compile here for the same link-order reason.
 # EspMoonrakerClient asks src/api/moonraker_auth.cpp for the printer's API key,
-# also for the link-order reason.
+# and builds its subscription field lists with helix::json_util::string_array()
+# from src/core/json_utils.cpp, both for the link-order reason.
 set(REPO_SRCS ${REPO_ROOT}/src/core/format_utils.cpp
+              ${REPO_ROOT}/src/core/json_utils.cpp
               ${REPO_ROOT}/src/api/moonraker_auth.cpp
               ${REPO_ROOT}/src/api/moonraker_error_rpc.cpp
               ${REPO_ROOT}/src/printer/firmware_error_envelope.cpp
