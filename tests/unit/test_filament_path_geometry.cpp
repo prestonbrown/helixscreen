@@ -952,3 +952,38 @@ TEST_CASE("dash_polyline degenerate input gives nothing", "[filament-path][geome
     CHECK(dash_polyline(two, 2, 0.0f, 4.0f).empty());
     CHECK(dash_polyline(nullptr, 2, 6.0f, 4.0f).empty());
 }
+
+TEST_CASE("path_project finds the nearest point's distance along the path",
+          "[filament-path][geometry]") {
+    // Down 100, a clockwise quarter arc of radius 20 turning toward -x, then left 50.
+    FilamentPath p;
+    p.add_line(100.0f, 0.0f, 100.0f, 100.0f);
+    p.add_arc(80.0f, 100.0f, 20.0f, 0.0f, PI / 2.0f);
+    p.add_line(80.0f, 120.0f, 30.0f, 120.0f);
+    const float arc = 20.0f * PI / 2.0f;
+    float d = -1.0f;
+
+    SECTION("beside the first line") {
+        CHECK(path_project(p, {103.0f, 40.0f}, &d) == Catch::Approx(40.0f).margin(0.01f));
+        CHECK(d == Catch::Approx(3.0f).margin(0.01f));
+    }
+    SECTION("on the arc, half way round") {
+        const PathPoint mid{80.0f + 20.0f * std::cos(PI / 4.0f),
+                            100.0f + 20.0f * std::sin(PI / 4.0f)};
+        CHECK(path_project(p, mid, &d) == Catch::Approx(100.0f + arc / 2.0f).margin(0.01f));
+        CHECK(d == Catch::Approx(0.0f).margin(0.01f));
+    }
+    SECTION("beside the last line") {
+        CHECK(path_project(p, {50.0f, 118.0f}, &d) ==
+              Catch::Approx(100.0f + arc + 30.0f).margin(0.01f));
+        CHECK(d == Catch::Approx(2.0f).margin(0.01f));
+    }
+    SECTION("past the end clamps to it") {
+        CHECK(path_project(p, {10.0f, 120.0f}, &d) ==
+              Catch::Approx(100.0f + arc + 50.0f).margin(0.01f));
+        CHECK(d == Catch::Approx(20.0f).margin(0.01f));
+    }
+    SECTION("an empty path") {
+        CHECK(path_project(FilamentPath{}, {1.0f, 1.0f}, &d) == 0.0f);
+    }
+}

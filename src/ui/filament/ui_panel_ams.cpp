@@ -24,6 +24,7 @@
 #include "ui_panel_common.h"
 #include "ui_side_band.h"
 #include "ui_spool_canvas.h"
+#include "ui_unclaimed_toolhead_modal.h"
 #include "ui_unit_art.h"
 #include "ui_utils.h"
 #include "ui_widget_ref.h"
@@ -487,6 +488,8 @@ void AmsPanel::apply_action(int action_int, int prev_action) {
     if (path_canvas_) {
         bool heating = (action == AmsAction::HEATING);
         ui_filament_path_canvas_set_heat_active(path_canvas_, heating);
+        // An operation can end with no segment change to repaint the path.
+        ui_filament_path_canvas_set_action(path_canvas_, action_int);
     }
 
     // Error modal (panel-specific)
@@ -1147,6 +1150,15 @@ void AmsPanel::on_path_slot_clicked(int slot_index, void* user_data) {
 void AmsPanel::on_path_toolhead_clicked(int slot_index, void* user_data) {
     auto* self = static_cast<AmsPanel*>(user_data);
     if (!self) {
+        return;
+    }
+
+    // A head showing filament no lane owns asks what it is, the prompt AmsState
+    // raises on its own for that state.
+    if (slot_index < 0) {
+        if (AmsState::instance().unclaimed_toolhead_now()) {
+            helix::ui::UnclaimedToolheadModal::offer();
+        }
         return;
     }
 

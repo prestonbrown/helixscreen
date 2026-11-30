@@ -166,10 +166,10 @@ class SweepRun final : public pacal::Run, public std::enable_shared_from_this<Sw
             }
         }
         json objects = {
-            {"toolhead",
-             json::array({"homed_axes", "max_accel", "square_corner_velocity", "extruder"})},
-            {"gcode_move", json::array({"gcode_position"})},
-            {req_.extruder, json::array({"pressure_advance", "smooth_time"})},
+            {"toolhead", helix::json_util::string_array(
+                             {"homed_axes", "max_accel", "square_corner_velocity", "extruder"})},
+            {"gcode_move", helix::json_util::string_array({"gcode_position"})},
+            {req_.extruder, helix::json_util::string_array({"pressure_advance", "smooth_time"})},
             {std::string(kPinX), nullptr},
             {std::string(kPinY), nullptr},
         };
@@ -293,7 +293,8 @@ class SweepRun final : public pacal::Run, public std::enable_shared_from_this<Sw
     void locate() {
         auto self = shared_from_this();
         client_.send_jsonrpc(
-            "printer.objects.query", json{{"objects", {{"toolhead", json::array({"position"})}}}},
+            "printer.objects.query",
+            json{{"objects", {{"toolhead", helix::json_util::string_array({"position"})}}}},
             [self](const json& response) {
                 const json* toolhead = member(query_status(response), "toolhead");
                 const auto x = array_at(toolhead, "position", 0);
@@ -336,7 +337,7 @@ class SweepRun final : public pacal::Run, public std::enable_shared_from_this<Sw
 
     void read_z() {
         query_step(
-            {{"gcode_move", json::array({"gcode_position"})}},
+            {{"gcode_move", helix::json_util::string_array({"gcode_position"})}},
             [this](const json* status) {
                 sweep_->on_z(
                     array_at(member(status, "gcode_move"), "gcode_position", 2).value_or(0.f));
@@ -346,7 +347,7 @@ class SweepRun final : public pacal::Run, public std::enable_shared_from_this<Sw
 
     void check_homed() {
         query_step(
-            {{"toolhead", json::array({"homed_axes"})}},
+            {{"toolhead", helix::json_util::string_array({"homed_axes"})}},
             [this](const json* status) {
                 const json* toolhead = member(status, "toolhead");
                 const std::string homed =
@@ -579,9 +580,12 @@ std::shared_ptr<pacal::Run> start_run(IMoonrakerAPI& api, IMoonrakerClient& clie
 void check_interrupted_run(std::function<IMoonrakerAPI*()> api_now,
                            std::function<void()> on_recovered) {
     const json objects = {
-        {std::string(kPinX), nullptr},           {std::string(kPinY), nullptr},
-        {"toolhead", json::array({"position"})}, {"idle_timeout", json::array({"state"})},
-        {"print_stats", json::array({"state"})}, {"configfile", json::array({"settings"})},
+        {std::string(kPinX), nullptr},
+        {std::string(kPinY), nullptr},
+        {"toolhead", helix::json_util::string_array({"position"})},
+        {"idle_timeout", helix::json_util::string_array({"state"})},
+        {"print_stats", helix::json_util::string_array({"state"})},
+        {"configfile", helix::json_util::string_array({"settings"})},
     };
     IMoonrakerAPI* api = api_now();
     if (!api) {

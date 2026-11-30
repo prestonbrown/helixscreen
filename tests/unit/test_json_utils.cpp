@@ -622,3 +622,21 @@ TEST_CASE("read_field reads only the asked type", "[json_utils]") {
     CHECK_FALSE(ju::read_integer_field(j, "f").has_value());
     CHECK_FALSE(ju::read_integer_field(j, "b").has_value());
 }
+
+TEST_CASE("string_array builds the array json::array builds, in order", "[json_utils]") {
+    const json built = helix::json_util::string_array({"state", "filename", "", "state"});
+    CHECK(built == json::array({"state", "filename", "", "state"}));
+    CHECK(built.dump() == R"(["state","filename","","state"])");
+}
+
+TEST_CASE("string_array of one string is an array, not a string", "[json_utils]") {
+    const json built = helix::json_util::string_array({"settings"});
+    REQUIRE(built.is_array());
+    CHECK(built.dump() == R"(["settings"])");
+}
+
+TEST_CASE("string_array of nothing is an empty array, not null", "[json_utils]") {
+    const json built = helix::json_util::string_array({});
+    CHECK(built.is_array());
+    CHECK(built.empty());
+}

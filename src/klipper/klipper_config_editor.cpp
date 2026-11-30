@@ -1239,7 +1239,7 @@ std::optional<nlohmann::json> query_config_settings(IMoonrakerAPI& api) {
     auto future = answer->get_future();
     api.get_client().send_jsonrpc(
         "printer.objects.query",
-        nlohmann::json{{"objects", {{"configfile", nlohmann::json::array({"settings"})}}}},
+        nlohmann::json{{"objects", {{"configfile", helix::json_util::string_array({"settings"})}}}},
         [answer, answered](const nlohmann::json& response) {
             if (answered->exchange(true))
                 return;

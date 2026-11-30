@@ -71,7 +71,9 @@ int page_of_unit(const std::vector<UnitPage>& pages, int unit_index) {
 int initial_unit_page(const std::vector<UnitPage>& pages, const AmsSystemInfo& info) {
     if (pages.empty())
         return -1;
-    const int slot = info.path_active_slot();
+    // The lane the path routes, else one an operation works off it (an eject).
+    const int slot =
+        info.path_active_slot() >= 0 ? info.path_active_slot() : info.operation_working_slot;
     if (slot >= 0) {
         for (size_t i = 0; i < info.units.size(); ++i) {
             const AmsUnit& unit = info.units[i];

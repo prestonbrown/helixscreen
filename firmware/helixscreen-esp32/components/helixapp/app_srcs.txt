@@ -106,6 +106,7 @@ src/application/subject_initializer.cpp
 src/core/color_utils.cpp
 src/printer/device_display_name.cpp
 src/core/format_utils.cpp
+src/core/json_utils.cpp
 src/layout/layout_manager.cpp
 src/led/led_auto_state.cpp
 src/led/led_controller.cpp

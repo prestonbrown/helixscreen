@@ -4,6 +4,7 @@
 #pragma once
 
 #include "ui_context_menu.h"
+#include "ui_widget_ref.h"
 
 #include "ams_types.h"
 #include "core/subject.h"
@@ -163,8 +164,20 @@ class AmsContextMenu : public ContextMenu {
     /// A tap outside a single-select action menu chooses nothing, so it reports
     /// CANCELLED through this menu's own callback rather than the base's.
     void on_backdrop_clicked() override;
+    /// Releases the slot it holds marked (ams_detail_mark_slot_menu()).
+    void on_hide() override;
 
   private:
+    /// Mark @p slot as the one this menu is open for, releasing any other.
+    void mark_slot(lv_obj_t* slot);
+    /// The slot widget held in its pressed look while this menu is open.
+    WidgetRef marked_slot_;
+    /// Watch (or stop watching) this menu's backdrop for a delete that skips hide().
+    void watch_backdrop(bool watch);
+    static void backdrop_deleted_cb(lv_event_t* e);
+    /// The backdrop the delete watch is on, while it is.
+    WidgetRef watched_backdrop_;
+
     /// Around @p anchor, or hanging off @p tap when the anchor is a canvas.
     bool show_anchored(lv_obj_t* parent, int item_index, lv_obj_t* anchor,
                        std::optional<lv_point_t> tap);

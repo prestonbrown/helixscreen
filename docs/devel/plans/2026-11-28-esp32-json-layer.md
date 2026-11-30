@@ -1,6 +1,11 @@
 # ESP32 JSON layer: measured cost and plan (#1918)
 
-Status: design for review. Nothing here is built yet.
+Status: phase 1 landed (`f7dd59dd8a`). Phase 3's first slice is built: constant string lists
+(`json::array({"a", "b"})`) in every file the firmware compiles go through one out-of-line
+`helix::json_util::string_array()` (`src/core/json_utils.cpp`), 36 sites in the firmware's own
+`build_subscription_objects` and 53 in shared code. Its measured saving is recorded here
+once a firmware build reports it. Phase 2 (measurement only) and phase 3's object tables
+(`config.cpp` defaults) are still open.
 
 ## Summary
 

@@ -112,11 +112,11 @@ static const DeviceSection* find_section(const std::vector<DeviceSection>& secti
 // Device Sections Tests
 // =============================================================================
 
-TEST_CASE("Device sections with default tip method (CUT) hide tip_forming",
+TEST_CASE("Device sections with no tip method known hide tip_forming",
           "[ams][afc][device_actions][config]") {
     AmsBackendAfc backend(nullptr, nullptr);
 
-    // Default tip_method is CUT, so tip_forming should be filtered out
+    // No tip method is known before AFC.cfg loads, so tip_forming is filtered out
     auto sections = backend.get_device_sections();
 
     SECTION("toolhead section present") {
@@ -133,7 +133,7 @@ TEST_CASE("Device sections with default tip method (CUT) hide tip_forming",
         CHECK(hub->display_order == 4);
     }
 
-    SECTION("tip_forming section hidden when tip_method is CUT") {
+    SECTION("tip_forming section hidden while no tip method is known") {
         auto* tip = find_section(sections, "tip_forming");
         CHECK(tip == nullptr);
     }
@@ -579,4 +579,37 @@ TEST_CASE("Hub slider action modifies config", "[ams][afc][device_actions][confi
               Catch::Approx(800.0f));
         CHECK(cfg->has_unsaved_changes());
     }
+}
+
+TEST_CASE("AFC tip method follows AFC.cfg, and is none when it does not load",
+          "[ams][afc][device_actions][config][tip_method]") {
+    AmsBackendAfc backend(nullptr, nullptr);
+    CHECK(backend.get_system_info().tip_method == TipMethod::NONE); // before AFC.cfg
+
+    struct Case {
+        const char* name;
+        const char* cfg;
+        TipMethod want;
+    };
+    const Case cases[] = {
+        {"tool_cut", "[AFC]\ntool_cut: True\nform_tip: False\n", TipMethod::CUT},
+        {"hub cut", "[AFC]\ntool_cut: False\n[AFC_hub Turtle_1]\ncut: True\n", TipMethod::CUT},
+        {"form_tip", "[AFC]\ntool_cut: False\nform_tip: True\n", TipMethod::TIP_FORM},
+        {"cut wins over form_tip", "[AFC]\ntool_cut: True\nform_tip: True\n", TipMethod::CUT},
+        {"both off", "[AFC]\ntool_cut: False\nform_tip: False\n", TipMethod::NONE},
+    };
+    for (const Case& c : cases) {
+        AmsBackendAfcConfigHelper::set_tip_method(backend, TipMethod::CUT);
+        AmsBackendAfcConfigHelper::create_configs(backend);
+        AfcTestAccess::afc_config(backend)->load_from_string(c.cfg, "AFC/AFC.cfg");
+        AfcTestAccess::update_tip_method_from_config(backend);
+        CAPTURE(c.name);
+        CHECK(backend.get_system_info().tip_method == c.want);
+    }
+
+    // A failed load: the method is unknown again.
+    AmsBackendAfcConfigHelper::set_tip_method(backend, TipMethod::CUT);
+    AmsBackendAfcConfigHelper::create_configs(backend);
+    AfcTestAccess::update_tip_method_from_config(backend);
+    CHECK(backend.get_system_info().tip_method == TipMethod::NONE);
 }

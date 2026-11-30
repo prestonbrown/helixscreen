@@ -469,6 +469,7 @@ struct SensorBand {
     bool on_box_edge = false; // straddles a hub/selector edge: painted over the box
     bool dot = false;         // a round dot, ringed dark, instead of a band across the tube
     int32_t thickness = 0;    // the band's stroke along the tube; 0 for kBandThickness
+    bool merge = false;       // the bypass merge's clamp: no sensor stands there
 };
 
 inline constexpr int kMaxRoutes = FilamentPathData::kMaxSlots + 2; // lanes + trunk + bypass
@@ -501,8 +502,16 @@ int coalesce(const Route& r, Stroke* out, int max_out);
 /// segs[0..k], k = the last segment with filament, painted or not.
 pg::FilamentPath filled_prefix(const Route& r);
 
-SpanStyle span_style(PathSegment span, PathSegment reached, bool on_active_route,
+/// A span is filled once the filament has reached @p until, the sensor at the span's far end,
+/// so no tube shows filament past the furthest sensor that read it. @p span tags the span for
+/// errors.
+SpanStyle span_style(PathSegment span, PathSegment until, PathSegment reached, bool on_active_route,
                      PathSegment error_seg, lv_color_t filament, lv_color_t bg);
+/// A span whose far end is its own tag's sensor.
+inline SpanStyle span_style(PathSegment span, PathSegment reached, bool on_active_route,
+                            PathSegment error_seg, lv_color_t filament, lv_color_t bg) {
+    return span_style(span, span, reached, on_active_route, error_seg, filament, bg);
+}
 BandState band_state(PathSegment sensor, PathSegment reached, bool on_active_route,
                      PathSegment error_seg);
 /// The error a lane shows: the system's on the active route, else the lane's
@@ -520,6 +529,10 @@ struct Lane {
     lv_color_t bg;
     SpanStyle style(PathSegment tag) const {
         return span_style(tag, reached, on, error, color, bg);
+    }
+    /// A span tagged @p tag that ends at the sensor @p until.
+    SpanStyle style(PathSegment tag, PathSegment until) const {
+        return span_style(tag, until, reached, on, error, color, bg);
     }
     BandState band(PathSegment tag) const {
         return band_state(tag, reached, on, error);
@@ -545,6 +558,9 @@ void append_line(Route& r, float x0, float y0, float x1, float y1, SpanStyle s);
 /// down into the gap above its label, then along the merge line to @p merge_x.
 void append_bypass_feed(Route& r, float spool_x, float merge_y, float merge_x, SpanStyle s);
 SpanStyle unpainted(SpanStyle s);
+/// The bypass merge's clamp. The merge is no sensor: it reads filament once the toolhead
+/// sensor below it does, and shows an error at the output.
+BandState merge_band(const Lane& lane);
 void add_band(PathPlan& plan, BandKind kind, pg::PathPoint at, pg::PathPoint tangent,
               BandState state, lv_color_t fill, bool on_box_edge = false);
 /// A band where the route currently ends, across its last segment.
@@ -571,6 +587,61 @@ int32_t lane_band_y(const FilamentPathData& data, const LinearHubFrame& f, int l
 void plan_linear_hub(const LinearHubFrame& f, const FilamentPathData& data, const BaseGeometry& g,
                      PathPlan& out);
 /// One route per tool: entry → sensor band → nozzle top; the mounted tool is active.
+/// A strand at the toolhead no lane owns: nothing on the trunk, the toolhead sensor reads
+/// filament and the system's error stands at the toolhead. The run into the head fills in the
+/// error color (head_fault_run()), and a tap on the head asks what the filament is.
+inline bool toolhead_strand_fault(const FilamentPathData& d) {
+    return d.active_slot < 0 && d.has_toolhead_sensor && d.toolhead_sensor_triggered &&
+           d.error_segment == static_cast<int>(PathSegment::TOOLHEAD);
+}
+
+/// How long the run into the head a toolhead strand fault fills: the toolhead sensor mark's
+/// diameter.
+inline float head_fault_run(int32_t tube_gauge) {
+    return (float)(2 * LV_MAX(3, tube_gauge / 2 + 1) + 1);
+}
+inline float head_fault_run(const FilamentPathData& d) {
+    return head_fault_run(d.theme.tube_gauge);
+}
+
+/// The stretch of a route an operation's filament tip moves along, between the furthest sensor
+/// the static fill reaches (fill_end) and the next sensor (next): a load heads from fill_end
+/// for next, an unload retreats from next (the sensor that just cleared) toward fill_end. Arc
+/// lengths along @c path, the whole route; prev is the sensor before fill_end.
+struct TipRun {
+    pg::FilamentPath path;
+    float fill_end = 0.0f;
+    float prev = 0.0f;
+    float next = 0.0f;
+    bool next_is_head = false; ///< next is the toolhead sensor: the run is the bowden
+    bool valid = false;
+};
+/// The run on @p r, the sensors being the plan's bands that sit on it; @p head_y is the
+/// toolhead sensor's row.
+TipRun tip_run(const Route& r, const PathPlan& plan, float head_y);
+/// The furthest a simulated or measured tip goes toward the next sensor before that sensor
+/// reads: it never reaches it.
+inline constexpr float kTipMaxFraction = 0.97f;
+/// How long a run is expected to take when the backend names no time.
+inline constexpr uint32_t kTipRunGenericMs = 2500;
+/// How far along a run the moving tip stands, 0 at its sensor to kTipMaxFraction: @p
+/// measured_pct (0-100) where a backend measures it, else 90% of the run in @p expected_ms and
+/// a creep after, easing toward the next sensor without reaching it.
+float tip_progress(uint32_t elapsed_ms, uint32_t expected_ms, int measured_pct);
+/// Where an operation's tip stands now on the cached run (PathCache::tip_*): @c tip between
+/// @c lo and @c hi, the stretch it moves over. Nothing while no load or unload runs or the
+/// stream is still (animations off).
+struct OperationTip {
+    float lo = 0.0f;
+    float hi = 0.0f;
+    float tip = 0.0f;
+    bool load = true;
+};
+std::optional<OperationTip> operation_tip(const FilamentPathData& data, uint32_t elapsed_ms);
+
+/// A PARALLEL lane's run to its head ends at the head's sensor: it fills, and flows, only once
+/// that sensor reads filament.
+inline constexpr PathSegment kParallelRunUntil = PathSegment::TOOLHEAD;
 void plan_parallel(const FilamentPathData& data, const BaseGeometry& g, PathPlan& out);
 /// Hub lanes: entry → sensor band → fan → hub top. One shared trunk: hub bottom
 /// → nozzle top. Direct lanes: entry → sensor band → their own nozzle top.

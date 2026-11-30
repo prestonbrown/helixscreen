@@ -92,7 +92,8 @@ int event_number_for_device(const std::string& device_path);
 PointerKind pointer_kind_for_device(const std::string& device_path);
 PointerKind pointer_kind_for_device(const std::string& device_path, const std::string& sysfs_base);
 
-/// Scan /dev/input/event* for mouse devices (REL_X + REL_Y + BTN_LEFT, no ABS_X/ABS_Y).
+/// Scan /dev/input/event* for a mouse: a device classify_pointer_capabilities()
+/// calls Relative, with BTN_LEFT, on the USB or Bluetooth bus.
 std::optional<ScannedDevice> find_mouse_device();
 std::optional<ScannedDevice> find_mouse_device(const std::string& dev_base,
                                                const std::string& sysfs_base);

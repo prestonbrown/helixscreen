@@ -25,6 +25,9 @@ SCRIPT="$WORKTREE_ROOT/scripts/test-host-run.sh"
 setup() {
     load helpers
     load test_host_run_drop
+    # A land-gate running this file marks its own test-host runs as a gate's;
+    # each case here decides that for itself.
+    unset HELIX_TEST_GATE HELIX_TEST_GATE_PRIORITY
     export HELIX_TEST_HOST=testhost.invalid
     export HELIX_TEST_LOCK_DIR="$BATS_TEST_TMPDIR"
     export TMPDIR="$BATS_TEST_TMPDIR"
@@ -665,7 +668,7 @@ FAKE
     run "$SCRIPT" --commit test
     [ "$status" -eq 0 ]
     contains "using -j" "$output"
-    grep -qE 'HELIX_JFLAG=-j[0-9]+ helix-test bash -lc make test \$HELIX_JFLAG' "$MOCK_DOCKER_LOG"
+    grep -qE 'HELIX_JFLAG=-j[0-9]+ helix-test bash -lc (renice [^;]*; )?make test \$HELIX_JFLAG' "$MOCK_DOCKER_LOG"
 }
 
 @test "test hands its arguments to helix-tests, in a run with no mirror" {
@@ -921,14 +924,51 @@ exit 0'
     contains "NICE: 19" "$output"
 }
 
-@test "only mutate yields: a sweep beside the same pool joins it at its own priority" {
+@test "only mutate yields: a gate's sweep beside the same pool joins it at its own priority" {
     fake_jobpool
     export MOCK_MOUNTS="$BATS_TEST_TMPDIR/mnt /work"
-    run "$SCRIPT" --commit sweep
+    HELIX_TEST_GATE=1 run "$SCRIPT" --commit sweep
     [ "$status" -eq 0 ]
     lacks "background job" "$output"
     [ "$(job_pool_execs)" = "jobpool exec sudo" ]
     refute_grep "chrt" "$MOCK_DOCKER_LOG"
+}
+
+# --- gates outrank every other run ------------------------------------------
+
+@test "a run outside a gate steps down to nice 19 before its command starts" {
+    fake_jobpool
+    run_container_job
+    mock_command_script make 'echo "MAKE: $* NICE: $(nice)"'
+    run "$SCRIPT" --commit sweep
+    [ "$status" -eq 0 ]
+    printf '%s\n' "$output" | grep -qE '^\[[0-9]{2}:[0-9]{2}:[0-9]{2}\] test-host: running at nice 19 \(non-gate run'
+    printf '%s\n' "$output" | grep -qE '^MAKE: unit-sweep .* NICE: 19$'
+}
+
+@test "the step-down cases hold when the gate that runs this file exports its own mark" {
+    [ -z "${HELIX_STEP_DOWN_NESTED:-}" ] || skip "the nested run itself"
+    HELIX_STEP_DOWN_NESTED=1 HELIX_TEST_GATE=1 HELIX_TEST_GATE_PRIORITY=0 \
+        run bats -f 'steps down to nice 19|keeps its priority' "$BATS_TEST_FILENAME"
+    [ "$status" -eq 0 ] || { printf '%s\n' "$output"; return 1; }
+    [ "$(printf '%s\n' "$output" | grep -c '^ok ')" -eq 2 ]
+}
+
+@test "a gate's run keeps its priority, and HELIX_TEST_GATE_PRIORITY=0 leaves every run at its own" {
+    local own
+    own=$(nice)
+    [ "$own" -lt 19 ] || skip "this shell already runs at nice 19"
+    fake_jobpool
+    run_container_job
+    mock_command_script make 'echo "MAKE: $* NICE: $(nice)"'
+    HELIX_TEST_GATE=1 run "$SCRIPT" --commit sweep
+    [ "$status" -eq 0 ]
+    lacks "running at nice 19" "$output"
+    printf '%s\n' "$output" | grep -qE "^MAKE: unit-sweep .* NICE: $own\$"
+    HELIX_TEST_GATE_PRIORITY=0 run "$SCRIPT" --commit sweep
+    [ "$status" -eq 0 ]
+    lacks "running at nice 19" "$output"
+    printf '%s\n' "$output" | grep -qE "^MAKE: unit-sweep .* NICE: $own\$"
 }
 
 # --- ZFS: leftover cap marker, zfs_arc_sys_free check ----------------------

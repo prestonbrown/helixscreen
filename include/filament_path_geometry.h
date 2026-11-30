@@ -87,6 +87,10 @@ PathPoint path_point_at(const FilamentPath& p, float d, PathPoint* tangent_out =
 /// segment the cut falls inside becomes one piece on either side.
 void split_path(const FilamentPath& p, float d, FilamentPath& head, FilamentPath& tail);
 
+/// Arc-length distance along @p p of the path point nearest @p q (0 for an empty path). If
+/// @p dist_out is non-null it receives the distance from @p q to that point.
+float path_project(const FilamentPath& p, PathPoint q, float* dist_out = nullptr);
+
 /**
  * @brief Orthogonal lane routing from (x0,y0) DOWN to (x1,y1), y1 > y0.
  *

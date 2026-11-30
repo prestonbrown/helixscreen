@@ -22,7 +22,6 @@ void KeyboardShortcuts::process(KeyStateProvider is_key_pressed, int current_mod
     for (auto& binding : m_bindings) {
         bool key_pressed = is_key_pressed(binding.scancode);
 
-        // Check modifier requirement
         if (binding.modifiers != 0) {
             // Any matching modifier bit must be set (e.g., KMOD_GUI matches left OR right)
             if ((current_modifiers & binding.modifiers) == 0) {
@@ -38,7 +37,6 @@ void KeyboardShortcuts::process(KeyStateProvider is_key_pressed, int current_mod
 
         // Edge detection: fire on press, not on hold
         if (key_pressed && !binding.was_pressed) {
-            // Check condition if present
             if (!binding.condition || binding.condition()) {
                 binding.action();
             }

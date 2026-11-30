@@ -71,7 +71,12 @@ static const int kDimOptionsCount = sizeof(kDimOptions) / sizeof(kDimOptions[0])
 // Index: 0=Never, 1=1min, 2=5min, 3=10min, 4=20min, 5=30min, 6=60min
 using helix::app_constants::display::kDefaultSleepSec;
 
-static const int kSleepOptions[] = {0, 60, 300, 600, 1200, 1800, 3600};
+static constexpr int kSleepOptions[] = {0, 60, 300, 600, 1200, 1800, 3600};
+/// The option both sleep conversions fall back to: the default a stored value
+/// that matches no option is snapped to, so the dropdown shows what is stored.
+static constexpr int kDefaultSleepIndex = 6;
+static_assert(kSleepOptions[kDefaultSleepIndex] == kDefaultSleepSec,
+              "the fallback sleep option is the default one");
 static const int kSleepOptionsCount = sizeof(kSleepOptions) / sizeof(kSleepOptions[0]);
 
 // Timezone options: curated list of IANA timezones with friendly display names
@@ -1138,13 +1143,12 @@ int DisplaySettingsManager::sleep_seconds_to_index(int seconds) {
             return i;
         }
     }
-    // Default to "20 minutes" if not found
-    return 4;
+    return kDefaultSleepIndex;
 }
 
 int DisplaySettingsManager::index_to_sleep_seconds(int index) {
     if (index >= 0 && index < kSleepOptionsCount) {
         return kSleepOptions[index];
     }
-    return kDefaultSleepSec;
+    return kSleepOptions[kDefaultSleepIndex];
 }

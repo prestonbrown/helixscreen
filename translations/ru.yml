@@ -2112,8 +2112,10 @@ translations:
   Filament fed into {} never reached the Box's feed sensor, or the sensor triggered unreliably.: Филамент, поданный в {}, не дошёл до датчика подачи Бокса, или датчик срабатывал ненадёжно.
   Filament feeder: Фидер филамента
   Filament in the toolhead: "Филамент в печатающей головке"
+  Filament is at the toolhead with no lane loaded.: "В печатающей головке есть филамент, но ни один канал не загружен."
   Filament is clear of the toolhead. Pull it out the rest of the way.: Филамент вышел из печатающей головки. Вытяните его до конца.
   Filament is dragging: Филамент идёт с натягом
+  Filament is in the hub with no lane loaded. Clear the hub to load.: "В хабе есть филамент, но ни один канал не загружен. Освободите хаб для загрузки."
   Filament is in the toolhead, but no lane is loaded.: "В печатающей головке есть филамент, но ни один канал не загружен."
   Filament is loaded: 'Филамент загружен'
   Filament is loaded at the toolhead. Unload it before enabling bypass.: 'Филамент загружен в печатающую головку. Выгрузите его перед включением обхода.'

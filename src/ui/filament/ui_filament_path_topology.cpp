@@ -754,10 +754,59 @@ void render_linear_hub(lv_obj_t* obj, lv_layer_t* layer, FilamentPathData* data)
     for (int i = 0; i < pg::FilamentPath::kMaxSegs; ++i)
         data->path_cache.seg_shown[i] =
             plan.active_route >= 0 && plan.routes[plan.active_route].style[i].painted;
+    // Lanes plan in order, one route each: the working lane's is its own, without the trunk.
+    const int ws = data->working_slot;
+    const bool work = ws >= 0 && ws < plan.route_count && ws != plan.active_route &&
+                      ws < data->slot_count && ws < FilamentPathData::kMaxSlots;
+    data->path_cache.work_path = work ? filled_prefix(plan.routes[ws]) : pg::FilamentPath{};
+    data->path_cache.work_color = work ? f.states[ws].color : lv_color_t{};
+    for (int i = 0; i < pg::FilamentPath::kMaxSegs; ++i)
+        data->path_cache.work_shown[i] = work && plan.routes[ws].style[i].painted;
+    // The run the operation's tip moves along, on the route that flows. A sensor reading moves
+    // its start, and the tip begins the next run from there.
+    const int tip_route = work ? ws : plan.active_route;
+    const TipRun run =
+        tip_route >= 0 ? tip_run(plan.routes[tip_route], plan, (float)f.toolhead_y) : TipRun{};
+    data->path_cache.tip_valid = run.valid;
+    data->path_cache.tip_path = run.path;
+    data->path_cache.tip_fill_end = run.fill_end;
+    data->path_cache.tip_prev = run.prev;
+    data->path_cache.tip_next = run.next;
+    data->path_cache.tip_next_is_head = run.next_is_head;
+    data->path_cache.tip_color =
+        work ? f.states[ws].color : (plan.active_route >= 0 ? f.active_color : lv_color_t{});
+    if (std::fabs(run.fill_end - data->anim.run_fill_end) > 0.5f) {
+        data->anim.run_fill_end = run.fill_end;
+        data->anim.run_start_tick = lv_tick_get();
+    }
     data->path_cache.valid = true;
 }
 
 // DRAW_POST animation overlays
+
+// The tip of the filament an operation moves, between the sensor it last passed and the next:
+// on a load the filament runs on from the static fill to the tip; on an unload it has left the
+// stretch from the tip back to the sensor still reading. Nothing while no operation runs, or
+// with animations off (nothing would move it).
+bool draw_operation_tip(lv_layer_t* layer, const FilamentPathData& data, int32_t dx, int32_t dy) {
+    const auto t = operation_tip(data, lv_tick_elaps(data.anim.run_start_tick));
+    if (!t)
+        return false;
+    const PathCache& pc = data.path_cache;
+    pg::FilamentPath path = pc.tip_path;
+    pg::translate_path(path, (float)dx, (float)dy);
+    // The filament runs on from the furthest sensor reading to its tip.
+    pg::FilamentPath before, rest, moved, after;
+    pg::split_path(path, t->lo, before, rest);
+    pg::split_path(rest, t->tip - t->lo, moved, after);
+    const TubePass bore{pc.tip_color, LV_MAX(1, data.theme.tube_gauge - 2), LV_OPA_COVER};
+    if (moved.count > 0)
+        stroke_path(layer, moved, &bore, 1);
+    const pg::PathPoint at = pg::path_point_at(path, t->tip);
+    draw_filament_tip(layer, (int32_t)lroundf(at.x), (int32_t)lroundf(at.y), pc.tip_color,
+                      pc.sensor_r);
+    return true;
+}
 
 // Animation overlay for LINEAR/HUB — flow chevrons, heat glow, segment
 // transition filament tip. Reads the active path cached by the state-tied
@@ -778,8 +827,8 @@ void draw_animation_linear_hub(lv_obj_t* obj, lv_layer_t* layer, FilamentPathDat
     pg::FilamentPath path = data->path_cache.path;
     pg::translate_path(path, static_cast<float>(dx), static_cast<float>(dy));
 
-    // Flow chevrons along the active filament path.
-    if (flow_visible(*data) && data->active_slot >= 0) {
+    // Flow chevrons along the active filament path, unless the operation works another lane.
+    if (flow_visible(*data) && data->active_slot >= 0 && data->working_slot < 0) {
         // The route ends at the head's filament inlet, painted over the head like the tube.
         const pg::FilamentPath flow_path = path;
         // The hub and buffer boxes are drawn over the tube with their labels.
@@ -797,6 +846,13 @@ void draw_animation_linear_hub(lv_obj_t* obj, lv_layer_t* layer, FilamentPathDat
         draw_flow(layer, *data, flow_path, active_color, data->path_cache.seg_shown, avoid,
                   n_avoid);
     }
+    // A lane worked off the active route streams along its own filled run.
+    if (flow_visible(*data) && data->path_cache.work_path.count > 0) {
+        pg::FilamentPath work = data->path_cache.work_path;
+        pg::translate_path(work, static_cast<float>(dx), static_cast<float>(dy));
+        draw_flow(layer, *data, work, data->path_cache.work_color, data->path_cache.work_shown,
+                  nullptr, 0);
+    }
 
     // Heat glow halo around the nozzle tip.
     if (data->anim.heat_active && data->feeds_toolhead) {
@@ -806,8 +862,11 @@ void draw_animation_linear_hub(lv_obj_t* obj, lv_layer_t* layer, FilamentPathDat
         draw_heat_glow(layer, head_x, tip_y, sensor_r, data->anim.heat_pulse_opa);
     }
 
+    // The operation's tip, moving along its run between sensors.
+    const bool tip_drawn = draw_operation_tip(layer, *data, dx, dy);
+
     // Segment transition tip — interpolated along the path.
-    if (data->anim.segment_active && data->active_slot >= 0 && path.count > 0) {
+    if (!tip_drawn && data->anim.segment_active && data->active_slot >= 0 && path.count > 0) {
         PathSegment prev_seg = static_cast<PathSegment>(data->anim.prev_segment);
         PathSegment fil_seg = static_cast<PathSegment>(data->filament_segment);
         float progress_factor = data->anim.progress / 100.0f;
@@ -843,7 +902,7 @@ void draw_animation_parallel(lv_layer_t* layer, const BaseGeometry& g,
     int count = LV_MIN(data->slot_count, FilamentPathData::kMaxSlots);
     for (int i = 0; i < count; i++) {
         const SlotRenderState& s = states[i];
-        if (!s.is_mounted || !s.has_filament)
+        if (!s.is_mounted || !s.has_filament || !is_segment_active(kParallelRunUntil, s.segment))
             continue;
         pg::FilamentPath run;
         run.add_line(static_cast<float>(g.slot_x[i]), static_cast<float>(entry_y),

@@ -8,6 +8,7 @@
 #include "core/file_io.h"
 #include "helix_fs.h"
 #include "lvgl_image_writer.h"
+#include "lz4_bundled.h"
 #include "prerender_size_class.h"
 #include "stb_image.h"
 #include "stb_image_resize.h"
@@ -25,11 +26,6 @@
 #include <vector>
 
 namespace helix {
-
-// lz4 lives inside the LVGL submodule's private layout; declaring the one entry
-// point keeps this file from pinning that path. extern "C" keeps the C linkage
-// the symbol actually has, so the enclosing namespace costs nothing.
-extern "C" int LZ4_decompress_safe(const char* src, char* dst, int compressedSize, int dstCapacity);
 
 namespace {
 /// Follows the LVGL image header when LV_IMAGE_FLAGS_COMPRESSED is set.

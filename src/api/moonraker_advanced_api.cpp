@@ -2947,7 +2947,8 @@ void MoonrakerAdvancedAPI::get_input_shaper_config(InputShaperConfigCallback on_
 
     // Query configfile to get saved input_shaper settings from printer.cfg
     // (the input_shaper runtime object is empty — config lives in configfile)
-    json params = {{"objects", json::object({{"configfile", json::array({"config"})}})}};
+    json params = {
+        {"objects", json::object({{"configfile", helix::json_util::string_array({"config"})}})}};
 
     client_.send_jsonrpc(
         "printer.objects.query", params,
@@ -3136,8 +3137,8 @@ json MoonrakerAdvancedAPI::pending_items_from(const json& response) {
 
 void MoonrakerAdvancedAPI::get_save_config_pending_items(
     helix::SharedCallback<void(const json&)> on_items, ErrorCallback on_error) {
-    json params = {
-        {"objects", json::object({{"configfile", json::array({"save_config_pending_items"})}})}};
+    json params = {{"objects", json::object({{"configfile", helix::json_util::string_array(
+                                                                {"save_config_pending_items"})}})}};
     client_.send_jsonrpc(
         "printer.objects.query", params,
         [on_items](const json& response) {
@@ -3238,7 +3239,8 @@ std::vector<MacroInfo> MoonrakerAdvancedAPI::get_user_macros(bool /*include_syst
 void MoonrakerAdvancedAPI::get_heater_pid_values(
     const std::string& heater, MoonrakerAdvancedAPI::PIDCalibrateCallback on_complete,
     MoonrakerAdvancedAPI::ErrorCallback on_error) {
-    json params = {{"objects", json::object({{"configfile", json::array({"settings"})}})}};
+    json params = {
+        {"objects", json::object({{"configfile", helix::json_util::string_array({"settings"})}})}};
 
     client_.send_jsonrpc(
         "printer.objects.query", params,
@@ -3308,7 +3310,8 @@ void MoonrakerAdvancedAPI::get_heater_pid_values(
 void MoonrakerAdvancedAPI::get_heater_control_type(
     const std::string& heater, MoonrakerAdvancedAPI::HeaterControlTypeCallback on_complete,
     MoonrakerAdvancedAPI::ErrorCallback on_error) {
-    json params = {{"objects", json::object({{"configfile", json::array({"settings"})}})}};
+    json params = {
+        {"objects", json::object({{"configfile", helix::json_util::string_array({"settings"})}})}};
 
     client_.send_jsonrpc(
         "printer.objects.query", params,
@@ -3494,7 +3497,7 @@ void MoonrakerAdvancedAPI::detect_belt_hardware(BeltHardwareCallback on_complete
 
             // Step 2: Query kinematics type
             json query_params;
-            query_params["objects"]["configfile"] = json::array({"settings"});
+            query_params["objects"]["configfile"] = helix::json_util::string_array({"settings"});
             client_.send_jsonrpc(
                 "printer.objects.query", query_params,
                 [hw, on_complete, on_error](const json& config_response) mutable {

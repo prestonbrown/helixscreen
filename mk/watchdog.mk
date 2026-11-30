@@ -91,6 +91,7 @@ WATCHDOG_EXTRA_OBJS := $(BUILD_DIR)/watchdog/config.o \
                        $(BUILD_DIR)/watchdog/text_io.o \
                        $(BUILD_DIR)/watchdog/helix_fs.o \
                        $(BUILD_DIR)/watchdog/logging_init.o \
+                       $(BUILD_DIR)/watchdog/compressed_record_log.o \
                        $(BUILD_DIR)/watchdog/platform_capabilities.o \
                        $(BUILD_DIR)/watchdog/helix_regex.o \
                        $(BUILD_DIR)/watchdog/ui_notification_stub.o \
@@ -169,6 +170,12 @@ $(BUILD_DIR)/watchdog/helix_fs.o: src/core/helix_fs.cpp $(ABI_STAMP) | $(BUILD_D
 
 # Compile logging_init for watchdog
 $(BUILD_DIR)/watchdog/logging_init.o: src/diagnostics/logging_init.cpp $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(ABI_STAMP) | $(BUILD_DIR)/watchdog
+	@echo "[CXX] $< (watchdog)"
+	$(Q)$(CXX) $(WATCHDOG_CXXFLAGS) $(DEPFLAGS) -c $< -o $@
+
+# logging_init's debug ring stores its lines in a CompressedRecordLog. Its LZ4
+# calls resolve to the copy LVGL builds (LV_USE_LZ4_INTERNAL).
+$(BUILD_DIR)/watchdog/compressed_record_log.o: src/diagnostics/compressed_record_log.cpp $(ABI_STAMP) | $(BUILD_DIR)/watchdog
 	@echo "[CXX] $< (watchdog)"
 	$(Q)$(CXX) $(WATCHDOG_CXXFLAGS) $(DEPFLAGS) -c $< -o $@
 

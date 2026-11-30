@@ -729,11 +729,9 @@ void tilt_runs(const SystemPathData& data, GlobalRoute* routes, int n) {
 // only when it is the active tool's, and a MIXED unit's hub lanes also when its
 // hub sensor reads filament.
 Lane route_lane(const SystemPathData& data, const GlobalRoute& route) {
-    if (route.is_hub)
-        return unit_lane(data, route.unit_idx);
     const bool tool_on = route.unit_idx == data.active_unit && route.tool_idx == data.active_tool;
     Lane lane = unit_lane(data, route.unit_idx);
-    if (!tool_on) {
+    if (!route.is_hub && !tool_on) {
         const bool hub_reads = route.hub_lane && data.unit_has_hub_sensor[route.unit_idx] &&
                                data.unit_hub_triggered[route.unit_idx];
         lane = unit_lane(data, -1);
@@ -743,7 +741,15 @@ Lane route_lane(const SystemPathData& data, const GlobalRoute& route) {
                 lane.color = lv_color_hex(data.unit_lane_color[route.unit_idx]);
         }
     }
-    lane.on = tool_on;
+    // A parked tool's own lane, read at that tool: loaded there, its line shows it.
+    const int t = route.tool_idx;
+    if (!tool_on && t >= 0 && t < SystemPathData::kMaxTools &&
+        data.tool_lane_segment[t] >= PathSegment::TOOLHEAD) {
+        lane.reached = data.tool_lane_segment[t];
+        lane.color = lv_color_hex(data.tool_lane_color[t]);
+    }
+    if (!route.is_hub)
+        lane.on = tool_on;
     return lane;
 }
 
@@ -887,24 +893,25 @@ void append_junction_outlet(Route& r, const Lane& lane, const HubInfo& hub, floa
                             float nozzle_top) {
     const float top = (float)(hub.mini_hub_y - hub.mini_hub_h / 2);
     const float out_y = (float)(hub.mini_hub_y + hub.mini_hub_h / 2);
-    const fpath::SpanStyle inside = unpainted(lane.style(PathSegment::HUB));
+    const fpath::SpanStyle inside = unpainted(lane.style(PathSegment::HUB, PathSegment::TOOLHEAD));
     append_line(r, from_x, top, (float)hub.hub_x, (float)hub.mini_hub_y, inside);
     append_line(r, (float)hub.hub_x, (float)hub.mini_hub_y, (float)hub.hub_x, out_y, inside);
     if (hub.hub_x == hub.tool_x) {
         append_line(r, (float)hub.hub_x, out_y, (float)hub.tool_x, nozzle_top,
-                    lane.style(PathSegment::OUTPUT));
+                    lane.style(PathSegment::OUTPUT, PathSegment::TOOLHEAD));
         return;
     }
     pg::MergeLaneIn out_in{(float)hub.hub_x, out_y};
     pg::MergeLaneOut outlet;
     merge_fan(&out_in, 1, hub.tool_x, (int32_t)nozzle_top, 0, &outlet);
-    append_fan(r, outlet, lane.style(PathSegment::OUTPUT));
+    append_fan(r, outlet, lane.style(PathSegment::OUTPUT, PathSegment::TOOLHEAD));
 }
 
 // A lone route's last stretch from above its buffer box (@p from_y) to the
 // nozzle: the output tube, past the box drawn over it.
 void append_lone_outlet(Route& r, const Lane& lane, float x, float from_y, float nozzle_top) {
-    append_line(r, x, from_y, x, nozzle_top, lane.style(PathSegment::OUTPUT));
+    append_line(r, x, from_y, x, nozzle_top,
+                lane.style(PathSegment::OUTPUT, PathSegment::TOOLHEAD));
 }
 
 // The routes as the router takes them: sorted by start, one bus per PARALLEL or
@@ -1044,7 +1051,8 @@ void plan_multi_tool(const SystemPathData& data, const SysLayout& L, PathPlan& p
             break;
 
         // Down from the unit, across (leaning down) at its run height, down to its end.
-        const fpath::SpanStyle s = lane.style(PathSegment::LANE);
+        // No sensor between the unit and the head: the run fills once the head's sensor reads.
+        const fpath::SpanStyle s = lane.style(PathSegment::LANE, PathSegment::TOOLHEAD);
         if (route.routed) {
             pg::FilamentPath path;
             tuberoute::trace_to_path(route.trace, kFanFillet, path);
@@ -1082,22 +1090,39 @@ struct TrunkYs {
 // Combiner bottom → nozzle, appended to the route that owns the trunk. Ends at
 // the bypass merge when an active bypass (@p bypass_owner) owns the rest.
 void append_trunk(PathPlan& plan, Route& r, const Lane& lane, const SystemPathData& data,
-                  const SysLayout& L, const TrunkYs& y, const Lane* bypass_owner) {
+                  const SysLayout& L, const TrunkYs& y, const Lane* bypass_owner,
+                  bool head_strand = false) {
     const float cx = (float)L.center_x;
     if (data.has_bypass) {
         append_line(r, cx, (float)y.hub_bottom, cx, (float)y.bypass_merge,
-                    lane.style(PathSegment::OUTPUT));
+                    lane.style(PathSegment::OUTPUT, PathSegment::TOOLHEAD));
         if (bypass_owner) {
             add_band_at_end(plan, BandKind::Trunk, r, bypass_owner->band(PathSegment::OUTPUT),
                             bypass_owner->color);
             return;
         }
-        add_band_at_end(plan, BandKind::Trunk, r, lane.band(PathSegment::OUTPUT), lane.color);
+        {
+            const int before = plan.band_count;
+            add_band_at_end(plan, BandKind::Trunk, r, merge_band(lane), lane.color);
+            if (plan.band_count > before)
+                plan.bands[plan.band_count - 1].merge = true;
+        }
         append_line(r, cx, (float)y.bypass_merge, cx, (float)y.toolhead,
                     lane.style(PathSegment::TOOLHEAD));
     } else {
         append_line(r, cx, (float)y.hub_bottom, cx, (float)y.toolhead,
-                    lane.style(PathSegment::OUTPUT));
+                    lane.style(PathSegment::OUTPUT, PathSegment::TOOLHEAD));
+    }
+    if (head_strand) {
+        // A strand no lane owns, faulted at the toolhead: the run into the head fills in the
+        // error color, walls plain, with no sensor mark.
+        const float start =
+            LV_MAX((float)y.toolhead, (float)y.nozzle_top - fpath::head_fault_run(data.tube_gauge));
+        if (start > (float)y.toolhead)
+            append_line(r, cx, (float)y.toolhead, cx, start, lane.style(PathSegment::NOZZLE));
+        append_line(r, cx, start, cx, (float)y.nozzle_top,
+                    fpath::SpanStyle{fpath::TubeWall::Plain, data.color_error, true, true});
+        return;
     }
     if (data.has_toolhead_sensor)
         add_band_at_end(plan, BandKind::Trunk, r, lane.band(PathSegment::TOOLHEAD), lane.color);
@@ -1166,15 +1191,16 @@ void plan_single_tool(const SystemPathData& data, const SysLayout& L, PathPlan& 
         if (!r)
             break;
         // One straight line from under the unit to its entry on the hub's top, with no bend:
-        // the lines converge on the hub as diagonals. A unit's lanes and hub are its card, so
-        // the line carries the unit's hub output state from end to end.
+        // the lines converge on the hub as diagonals. No sensor stands between a unit's card and
+        // the toolhead, so the line fills once the toolhead sensor reads, never from the unit's
+        // hub reading alone.
         const float sx = (float)L.entry_y;
         const float ex = fan[k].pts[3].x;
         const float ey = (float)hub_top;
-        append_line(*r, x, sx, ex, ey, lane.style(PathSegment::OUTPUT));
+        append_line(*r, x, sx, ex, ey, lane.style(PathSegment::OUTPUT, PathSegment::TOOLHEAD));
         if (!feed.junction) {
             append_line(*r, fan[k].pts[3].x, (float)hub_top, cx, (float)y.hub_bottom,
-                        lane.style(PathSegment::HUB));
+                        lane.style(PathSegment::HUB, PathSegment::TOOLHEAD));
         }
         if (!lane.on)
             continue;
@@ -1182,18 +1208,22 @@ void plan_single_tool(const SystemPathData& data, const SysLayout& L, PathPlan& 
         trunk_owned = true;
         if (feed.junction) {
             append_line(*r, fan[k].pts[3].x, (float)hub_top, cx, (float)y.hub_bottom,
-                        unpainted(lane.style(PathSegment::HUB)));
+                        unpainted(lane.style(PathSegment::HUB, PathSegment::TOOLHEAD)));
         }
         append_trunk(plan, *r, lane, data, L, y, bypass_owner);
     }
 
     if (!trunk_owned) {
-        // Nothing loaded owns the trunk. It still shows an error at its sensors.
-        const Lane idle{PathSegment::NONE, true, data.error_segment, data.color_idle,
+        // Nothing loaded owns the trunk. It still shows an error at its sensors, except a strand
+        // at the toolhead no lane owns, which shows only as fill into the head.
+        const bool head_strand = data.error_segment == PathSegment::TOOLHEAD &&
+                                 data.has_toolhead_sensor && data.toolhead_sensor_triggered;
+        const Lane idle{PathSegment::NONE, true,
+                        head_strand ? PathSegment::NONE : data.error_segment, data.color_idle,
                         data.color_bg};
         if (Route* r = try_new_route(plan)) {
             plan.trunk_route = plan.route_count - 1;
-            append_trunk(plan, *r, idle, data, L, y, bypass_owner);
+            append_trunk(plan, *r, idle, data, L, y, bypass_owner, head_strand);
         }
     }
 

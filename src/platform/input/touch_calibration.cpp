@@ -17,7 +17,6 @@ namespace helix {
 
 bool compute_calibration(const Point screen_points[3], const Point touch_points[3],
                          TouchCalibration& out) {
-    // Initialize output to invalid state
     out.valid = false;
     out.a = 1.0f;
     out.b = 0.0f;
@@ -26,7 +25,6 @@ bool compute_calibration(const Point screen_points[3], const Point touch_points[
     out.e = 1.0f;
     out.f = 0.0f;
 
-    // Extract touch coordinates for readability
     float Xt1 = static_cast<float>(touch_points[0].x);
     float Yt1 = static_cast<float>(touch_points[0].y);
     float Xt2 = static_cast<float>(touch_points[1].x);
@@ -34,7 +32,6 @@ bool compute_calibration(const Point screen_points[3], const Point touch_points[
     float Xt3 = static_cast<float>(touch_points[2].x);
     float Yt3 = static_cast<float>(touch_points[2].y);
 
-    // Extract screen coordinates for readability
     float Xs1 = static_cast<float>(screen_points[0].x);
     float Ys1 = static_cast<float>(screen_points[0].y);
     float Xs2 = static_cast<float>(screen_points[1].x);
@@ -104,12 +101,10 @@ bool compute_calibration(const Point screen_points[3], const Point touch_points[
 }
 
 Point transform_point(const TouchCalibration& cal, Point raw, int max_x, int max_y) {
-    // If calibration is invalid, return input unchanged
     if (!cal.valid) {
         return raw;
     }
 
-    // Apply affine transformation with rounding
     float raw_x = static_cast<float>(raw.x);
     float raw_y = static_cast<float>(raw.y);
 
@@ -255,7 +250,6 @@ bool detect_axis_transposition(TouchCalibration& cal, const Point screen_points[
                  "a={:.3f} b={:.3f} d={:.3f} e={:.3f}), testing axis swap",
                  cross_coupling_ratio, cal.a, cal.b, cal.d, cal.e);
 
-    // Try swapping X/Y in touch points and recomputing
     Point swapped_points[3];
     for (int i = 0; i < 3; i++) {
         swapped_points[i] = {touch_points[i].y, touch_points[i].x};
@@ -407,7 +401,7 @@ constexpr int kMinRangeSpan = 8;
 
 /// ...and one spanning more than this is not hardware either. Also keeps
 /// lv_evdev's integer scale, which computes (v - min) * (out_max - out_min)
-/// before dividing, clear of 32-bit overflow: 1e6 * 4096 still fits.
+/// in a signed int before dividing, clear of overflow: 1e6 * 2147 still fits.
 constexpr int kMaxRangeSpan = 1000000;
 
 /// Below this the axis-aligned decomposition already reproduces the targets, so
@@ -425,7 +419,7 @@ constexpr float kResidualIdentityPx = 0.5f;
 /// worth making for the sub-degree skew a laminated panel actually has, and it is
 /// not worth making for a panel genuinely mounted at an angle - there the affine
 /// is doing real work, it handles the shape without any clamp in front of it, and
-/// leaving that case exactly as it was before is the safer answer.
+/// leaving that case to the affine stage alone is the safer answer.
 constexpr float kResidualDeclineFraction = 0.10f;
 constexpr float kResidualDeclineFloorPx = 12.0f;
 
@@ -562,9 +556,7 @@ TouchRangeFit compute_range_fit(const Point screen[3], const Point raw[3], int s
     return fit;
 }
 
-// ============================================================================
 // Touch pipeline diagnostics (prestonbrown/helixscreen#1259, #1276)
-// ============================================================================
 
 namespace {
 

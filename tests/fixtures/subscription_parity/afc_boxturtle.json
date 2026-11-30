@@ -61,7 +61,8 @@
   ],
   "AFC_hub Turtle_1": [
     "state",
-    "afc_bowden_length"
+    "afc_bowden_length",
+    "cut"
   ],
   "AFC_stepper lane1": [
     "bed_temp",

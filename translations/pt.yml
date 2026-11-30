@@ -2052,8 +2052,10 @@ translations:
   Filament fed into {} never reached the Box's feed sensor, or the sensor triggered unreliably.: O filamento alimentado em {} nunca chegou ao sensor de alimentação da Caixa, ou o sensor acionou de forma instável.
   Filament feeder: Alimentador de Filamento
   Filament in the toolhead: "Filamento no cabeçote"
+  Filament is at the toolhead with no lane loaded.: "Há filamento no cabeçote, mas nenhuma lane está carregada."
   Filament is clear of the toolhead. Pull it out the rest of the way.: O filamento já saiu do cabeçote. Puxe o restante até o fim.
   Filament is dragging: O filamento está com atrito
+  Filament is in the hub with no lane loaded. Clear the hub to load.: "Há filamento no hub, mas nenhuma lane está carregada. Libere o hub para carregar."
   Filament is in the toolhead, but no lane is loaded.: "Há filamento no cabeçote, mas nenhuma lane está carregada."
   Filament is loaded: 'O filamento está carregado'
   Filament is loaded at the toolhead. Unload it before enabling bypass.: 'Há filamento carregado no cabeçote. Descarregue-o antes de ativar o bypass.'
