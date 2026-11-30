@@ -795,11 +795,11 @@ bool draw_operation_tip(lv_layer_t* layer, const FilamentPathData& data, int32_t
     const PathCache& pc = data.path_cache;
     pg::FilamentPath path = pc.tip_path;
     pg::translate_path(path, (float)dx, (float)dy);
+    // The filament runs on from the furthest sensor reading to its tip.
     pg::FilamentPath before, rest, moved, after;
-    pg::split_path(path, t->load ? t->lo : t->tip, before, rest);
-    pg::split_path(rest, t->load ? t->tip - t->lo : t->hi - t->tip, moved, after);
-    const TubePass bore{t->load ? pc.tip_color : data.theme.color_bg,
-                        LV_MAX(1, data.theme.tube_gauge - 2), LV_OPA_COVER};
+    pg::split_path(path, t->lo, before, rest);
+    pg::split_path(rest, t->tip - t->lo, moved, after);
+    const TubePass bore{pc.tip_color, LV_MAX(1, data.theme.tube_gauge - 2), LV_OPA_COVER};
     if (moved.count > 0)
         stroke_path(layer, moved, &bore, 1);
     const pg::PathPoint at = pg::path_point_at(path, t->tip);

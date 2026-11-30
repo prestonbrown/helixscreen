@@ -604,9 +604,10 @@ inline float head_fault_run(const FilamentPathData& d) {
     return head_fault_run(d.theme.tube_gauge);
 }
 
-/// The stretch of a route an operation's filament tip moves along: from the furthest sensor
-/// the static fill reaches (fill_end) on toward the next sensor (next) on a load, back toward
-/// the one before (prev) on an unload. Arc lengths along @c path, the whole route.
+/// The stretch of a route an operation's filament tip moves along, between the furthest sensor
+/// the static fill reaches (fill_end) and the next sensor (next): a load heads from fill_end
+/// for next, an unload retreats from next (the sensor that just cleared) toward fill_end. Arc
+/// lengths along @c path, the whole route; prev is the sensor before fill_end.
 struct TipRun {
     pg::FilamentPath path;
     float fill_end = 0.0f;

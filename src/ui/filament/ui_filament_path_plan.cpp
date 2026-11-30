@@ -1644,10 +1644,12 @@ std::optional<OperationTip> operation_tip(const FilamentPathData& data, uint32_t
     const AnimDirection op = data.anim.operation;
     if (op == AnimDirection::NONE || !pc.tip_valid || !data.anim.flow_active)
         return std::nullopt;
+    // Both ways the filament stands between the furthest sensor still reading (fill_end) and
+    // the next one along: a load heads for it, an unload has just left it and retreats.
     OperationTip t;
     t.load = op == AnimDirection::LOADING;
-    t.lo = t.load ? pc.tip_fill_end : pc.tip_prev;
-    t.hi = t.load ? pc.tip_next : pc.tip_fill_end;
+    t.lo = pc.tip_fill_end;
+    t.hi = pc.tip_next;
     if (t.hi - t.lo < 2.0f)
         return std::nullopt;
     const uint32_t expected = pc.tip_next_is_head && data.bowden_move_ms > 0
@@ -1655,7 +1657,7 @@ std::optional<OperationTip> operation_tip(const FilamentPathData& data, uint32_t
                                   : kTipRunGenericMs;
     // A backend's bowden position is how far the bowden is filled from the hub, either way.
     int measured = -1;
-    if (data.bowden_fill >= 0 && (!t.load || pc.tip_next_is_head))
+    if (data.bowden_fill >= 0 && pc.tip_next_is_head)
         measured = t.load ? data.bowden_fill : 100 - data.bowden_fill;
     const float p = tip_progress(elapsed_ms, expected, measured);
     t.tip = t.load ? t.lo + p * (t.hi - t.lo) : t.hi - p * (t.hi - t.lo);

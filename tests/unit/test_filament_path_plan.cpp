@@ -1290,15 +1290,23 @@ TEST_CASE("FilamentPath: the operation's tip runs between the sensors that bound
         REQUIRE(t);
         CHECK(t->tip == Catch::Approx(run.fill_end + 0.5f * (run.next - run.fill_end)));
     }
-    SECTION("an unload or eject: backward from the sensor still reading toward the one before") {
+    SECTION("an unload or eject: back from the sensor that cleared toward the one still reading") {
+        // The toolhead sensor has cleared, the hub still reads: the strand leaves the bowden.
         d->anim.operation = AnimDirection::UNLOADING;
         const auto early = operation_tip(*d, 100);
         const auto late = operation_tip(*d, 600000);
         REQUIRE(early);
         REQUIRE(late);
-        CHECK(early->tip < run.fill_end);
+        CHECK(early->tip < run.next);
         CHECK(late->tip < early->tip);
-        CHECK(late->tip > run.prev);
+        CHECK(late->tip > run.fill_end);
+    }
+    SECTION("an unload with a measured bowden position: the tip stands there") {
+        d->anim.operation = AnimDirection::UNLOADING;
+        d->bowden_fill = 30; // 30% of the bowden still filled from the hub
+        const auto t = operation_tip(*d, 0);
+        REQUIRE(t);
+        CHECK(t->tip == Catch::Approx(run.fill_end + 0.3f * (run.next - run.fill_end)));
     }
     SECTION("the operation over or failed: no tip") {
         d->anim.operation = AnimDirection::NONE;

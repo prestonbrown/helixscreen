@@ -587,10 +587,11 @@ canvas:
   and the hub and buffer boxes' hit rects. With animations off a manual move
   shows still chevrons; a load/unload shows none.
 - **Operation tip**: while a load or unload runs, the filament's tip moves along
-  its run (`tip_run()`, cached per render in `PathCache::tip_*`): on a load from
-  the static fill's end toward the next sensor, filling the bore behind it; on an
-  unload from the sensor still reading back toward the one before, emptying the
-  bore ahead of it. `tip_progress()` places it: a backend's measured bowden
+  its run (`tip_run()`, cached per render in `PathCache::tip_*`), between the
+  furthest sensor still reading (the static fill's end) and the next sensor,
+  with filament drawn from the fill's end to the tip: a load heads for the next
+  sensor; an unload retreats from it (the sensor that just cleared) toward the
+  fill's end. `tip_progress()` places it: a backend's measured bowden
   position where there is one, else 90% of the run in the expected time (AFC:
   `afc_bowden_length` / `long_moves_speed`, `AmsSystemInfo::bowden_move_ms`;
   otherwise `kTipRunGenericMs`) and a creep after, never past
