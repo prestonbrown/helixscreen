@@ -2757,6 +2757,9 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
         int seat_suspect = -1;
         int toolhead_state = 0; ///< 0 locked, 2 open
         bool docks_calibrated = true;
+        /// The INDX Suite: publishes indx_api.screen, and TOOL_POSITIONS.docks_calibrated
+        /// is its trust-the-config option, left off.
+        bool screen_api = false;
         std::vector<int> no_heat_tools{5};
         bool spool_macros = false;   ///< T<n> declares spool_id and sets the active spool
         bool kalico = false;         ///< [indx] in configfile only, not in the objects list

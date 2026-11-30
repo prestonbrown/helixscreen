@@ -42,8 +42,7 @@
   ],
   "gcode_macro TOOL_POSITIONS": [
     "tool_count",
-    "no_heat_tools",
-    "docks_calibrated"
+    "no_heat_tools"
   ],
   "gcode_macro _HELIX_STATE": [
     "print_started"
@@ -69,6 +68,9 @@
   ],
   "idle_timeout": [
     "state"
+  ],
+  "indx_api": [
+    "screen"
   ],
   "manual_probe": [
     "is_active",

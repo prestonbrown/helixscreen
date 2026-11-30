@@ -60,7 +60,11 @@ struct Reading {
     std::optional<std::string> speed_mode; ///< _TOOLCHANGE_VARS.mode
     std::optional<int> tool_count;         ///< TOOL_POSITIONS.tool_count
     std::optional<std::set<int>> no_heat_tools; ///< TOOL_POSITIONS.no_heat_tools
-    std::optional<bool> docks_calibrated;       ///< TOOL_POSITIONS.docks_calibrated
+    /// indx_api.screen.docks_calibrated, INDX's own answer (the INDX Suite).
+    /// TOOL_POSITIONS.docks_calibrated is never read: on the Suite it only
+    /// says whether to trust indx.cfg's dock positions, and INDX Macros'
+    /// docking macros refuse on it themselves.
+    std::optional<bool> docks_calibrated;
     /// LOAD_FILAMENT.filament_presets, keyed as the printer writes them.
     std::optional<std::map<std::string, FilamentPreset>> presets;
     /// T<n>.spool_id, where the T<n> macro declares one (not upstream; the
