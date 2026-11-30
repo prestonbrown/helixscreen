@@ -166,7 +166,8 @@ void publish_subject(lv_subject_t* subject, const char* name, lv_subject_type_t 
                      const char* file, int line) {
     helix::xml::register_subject_in_current_scope(name, subject);
 #if HELIX_SUBJECT_DEBUG_REGISTRY_ENABLED
-    SubjectDebugRegistry::instance().register_subject(subject, name, type, file, line);
+    SubjectDebugRegistry::instance().register_subject(subject, name != nullptr ? name : "", type,
+                                                      file, line);
 #else
     (void)type;
     (void)file;
@@ -179,7 +180,8 @@ void publish_managed_subject(SubjectManager& manager, lv_subject_t* subject, con
     helix::xml::register_subject_in_current_scope(xml_name, subject);
     manager.register_subject(subject, xml_name);
 #if HELIX_SUBJECT_DEBUG_REGISTRY_ENABLED
-    SubjectDebugRegistry::instance().register_subject(subject, xml_name, type, file, line);
+    SubjectDebugRegistry::instance().register_subject(subject, xml_name != nullptr ? xml_name : "",
+                                                      type, file, line);
 #else
     (void)type;
     (void)file;

@@ -11,6 +11,7 @@
 #include "core/subject.h"
 #include "core/subject_name.h"
 #include "subject_debug_registry.h"
+#include "subject_managed_panel.h"
 
 #include <string>
 #include <utility>
@@ -86,4 +87,23 @@ TEST_CASE_METHOD(LVGLTestFixture,
     registry.unregister_subject(subject.get());
     CHECK(registry.lookup_by_name("subject_name_probe_dynamic") == nullptr);
     CHECK(SubjectName::pool_size() == before);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "The publish helpers record a null name as empty",
+                 "[subject_name][subject_debug][registry]") {
+    helix::Subject plain;
+    helix::Subject managed;
+    SubjectManager manager;
+    helix::subject_init_int(plain, 0);
+    helix::subject_init_int(managed, 0);
+    helix::publish_subject(plain.get(), nullptr, LV_SUBJECT_TYPE_INT, __FILE__, __LINE__);
+    helix::publish_managed_subject(manager, managed.get(), nullptr, LV_SUBJECT_TYPE_INT, __FILE__,
+                                   __LINE__);
+
+    for (lv_subject_t* s : {plain.get(), managed.get()}) {
+        const SubjectDebugInfo* info = SubjectDebugRegistry::instance().lookup(s);
+        REQUIRE(info != nullptr);
+        CHECK(info->name.empty());
+    }
+    SubjectDebugRegistry::instance().unregister_subject(plain.get());
 }
