@@ -7,6 +7,7 @@
 
 #include "ui_filament_motion_glyph.h"
 #include "ui_filament_path_canvas.h"
+#include "ui_toolhead_badge.h"
 
 #include "../test_fixtures.h"
 #include "ams_types.h"
@@ -14,6 +15,8 @@
 #include "display_settings_manager.h"
 #include "filament_motion.h"
 #include "helix-xml/src/xml/lv_xml.h"
+#include "settings_manager.h"
+#include "toolhead_art.h"
 
 #include <cstdlib>
 
@@ -64,7 +67,98 @@ ColumnShot shoot_column(lv_obj_t* glyph, uint32_t expected) {
     return shot;
 }
 
+/// The glyph's content box on the filament panel at 800x480 and at 480x272.
+constexpr lv_area_t kPanelBoxes[] = {{722, 246, 722 + 60 - 1, 246 + 216 - 1},
+                                     {437, 171, 437 + 32 - 1, 171 + 90 - 1}};
+
+struct StyleScope {
+    helix::ToolheadStyle was = helix::SettingsManager::instance().get_toolhead_style();
+    explicit StyleScope(helix::ToolheadStyle style) {
+        helix::SettingsManager::instance().set_toolhead_style(style);
+    }
+    ~StyleScope() {
+        helix::SettingsManager::instance().set_toolhead_style(was);
+    }
+};
+
 } // namespace
+
+TEST_CASE("filament_motion_glyph ends its column on every head's filament inlet",
+          "[filament-chevrons][filament-motion-glyph]") {
+    using helix::ToolheadStyle;
+    for (const lv_area_t& box : kPanelBoxes) {
+        for (int s = static_cast<int>(ToolheadStyle::DEFAULT);
+             s <= static_cast<int>(ToolheadStyle::MEDUSAHC); ++s) {
+            const auto style = static_cast<ToolheadStyle>(s);
+            CAPTURE(s, box.x1, lv_area_get_width(&box));
+            const helix::ui::MotionGlyphLayout L =
+                helix::ui::filament_motion_glyph_layout(style, box);
+            const helix::ui::GlyphBounds head =
+                helix::ui::toolhead_bounds(style, L.head_x, L.nozzle_y, L.scale);
+
+            if (const helix::ui::ToolheadArt* art = helix::ui::toolhead_art_for(style)) {
+                const helix::ui::ToolheadArtPoint entry =
+                    helix::ui::toolhead_art_entry(*art, L.head_x, L.nozzle_y, L.scale);
+                CHECK(L.column_x == entry.x);
+                CHECK(L.inlet_y == entry.y);
+            } else {
+                // A drawn head takes its filament at the middle of its top edge.
+                CHECK(L.column_x == L.head_x);
+                CHECK(L.inlet_y == head.top);
+            }
+            CHECK(L.column_top < L.inlet_y);
+            // The whole head is drawn inside the widget.
+            CHECK(head.left >= box.x1);
+            CHECK(head.right <= box.x2);
+            CHECK(head.bottom <= box.y2);
+        }
+    }
+}
+
+TEST_CASE_METHOD(XMLTestFixture, "filament_motion_glyph paints the tube over the head",
+                 "[filament-chevrons][filament-motion-glyph]") {
+    // Jabberwocky's inlet sits well inside its drawing, below the extruder's top.
+    StyleScope jabberwocky(helix::ToolheadStyle::JABBERWOCKY);
+    constexpr uint32_t kFilament = 0x12AB34;
+    const char* attrs[] = {"width", "60", "height", "216", nullptr};
+    auto* glyph =
+        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "filament_motion_glyph", attrs));
+    REQUIRE(glyph != nullptr);
+    lv_obj_set_style_border_color(glyph, lv_color_hex(0x000000), LV_PART_MAIN);
+    helix::ui::filament_motion_glyph_set_color(glyph, kFilament);
+    process_lvgl(20);
+    lv_obj_update_layout(glyph);
+
+    lv_area_t box;
+    lv_obj_get_content_coords(glyph, &box);
+    const helix::ui::MotionGlyphLayout L =
+        helix::ui::filament_motion_glyph_layout(helix::ToolheadStyle::JABBERWOCKY, box);
+    const int32_t head_top =
+        helix::ui::toolhead_bounds(helix::ToolheadStyle::JABBERWOCKY, L.head_x, L.nozzle_y, L.scale)
+            .top;
+    REQUIRE(L.inlet_y - head_top > 4);
+
+    lv_draw_buf_t* snap = lv_snapshot_take(glyph, LV_COLOR_FORMAT_ARGB8888);
+    REQUIRE(snap != nullptr);
+    lv_area_t coords;
+    lv_obj_get_coords(glyph, &coords);
+    // Down the column across the head's top, above the inlet, the filament shows.
+    int matching = 0;
+    int rows = 0;
+    for (int32_t y = head_top + 1; y < L.inlet_y - 1; ++y, ++rows) {
+        const uint8_t* p =
+            snap->data + (y - coords.y1) * snap->header.stride + (L.column_x - coords.x1) * 4;
+        const int dist = std::abs(int(p[2]) - int((kFilament >> 16) & 0xFF)) +
+                         std::abs(int(p[1]) - int((kFilament >> 8) & 0xFF)) +
+                         std::abs(int(p[0]) - int(kFilament & 0xFF));
+        if (p[3] >= 200 && dist < 30)
+            ++matching;
+    }
+    lv_draw_buf_destroy(snap);
+    CHECK(matching == rows);
+
+    lv_obj_delete(glyph);
+}
 
 TEST_CASE_METHOD(XMLTestFixture, "filament_motion_glyph draws the loaded filament's color",
                  "[filament-chevrons][widget]") {

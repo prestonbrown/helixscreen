@@ -81,9 +81,7 @@ void draw_cb(lv_event_t* e) {
 
     lv_area_t box;
     lv_obj_get_content_coords(obj, &box);
-    const int32_t w = lv_area_get_width(&box);
-    const int32_t h = lv_area_get_height(&box);
-    if (w <= 0 || h <= 0)
+    if (lv_area_get_width(&box) <= 0 || lv_area_get_height(&box) <= 0)
         return;
 
     const bool color_known = d->color != kNoFilamentPaint;
@@ -98,48 +96,34 @@ void draw_cb(lv_event_t* e) {
                     : lv_obj_get_style_line_color(obj, LV_PART_MAIN);
     const lv_opa_t opa = lv_obj_get_style_opa_recursive(obj, LV_PART_MAIN);
 
-    // Fit the configured toolhead into the lower part of the box.
     const ToolheadStyle style = SettingsManager::instance().get_effective_toolhead_style();
-    const GlyphBounds probe = toolhead_bounds(style, 0, 0, kProbeScale);
-    const float probe_w = static_cast<float>(probe.right - probe.left + 1);
-    const float probe_h = static_cast<float>(probe.bottom - probe.top + 1);
-    const float fit = std::min(static_cast<float>(w) / probe_w,
-                               static_cast<float>(h) * kToolheadHeightShare / probe_h);
-    const int32_t scale = std::max<int32_t>(2, static_cast<int32_t>(kProbeScale * fit));
-    const int32_t cx = box.x1 + w / 2;
-    const GlyphBounds at_zero = toolhead_bounds(style, cx, 0, scale);
-    const int32_t nozzle_y = box.y2 - at_zero.bottom;
-    const int32_t head_top = at_zero.top + nozzle_y;
+    const MotionGlyphLayout L = filament_motion_glyph_layout(style, box);
+    draw_nozzle_for_style(layer, L.head_x, L.nozzle_y, filament_color, L.scale, opa);
 
-    // The filament column runs from the top of the box into the toolhead.
-    const int32_t gauge = pg::centered_gauge(std::max<int32_t>(4, w / 5));
-    const float column_top = static_cast<float>(box.y1) + gauge * 0.5f;
+    // The column runs from the top of the box over the head, down to its inlet.
+    const auto x = static_cast<float>(L.column_x);
+    const auto top = static_cast<float>(L.column_top);
+    const auto inlet = static_cast<float>(L.inlet_y);
     pg::FilamentPath column;
-    column.add_line(static_cast<float>(cx), column_top, static_cast<float>(cx),
-                    static_cast<float>(head_top + gauge));
+    column.add_line(x, top, x, inlet);
     const LaneStyle lane =
-        lane_style(true, false, filament_color, wall_color, wall_color, filament_color, gauge);
+        lane_style(true, false, filament_color, wall_color, wall_color, filament_color, L.gauge);
     TubePass passes[4];
     const int n = lane_passes(lane, passes, /*simple=*/true);
     for (int i = 0; i < n; ++i)
         passes[i].opa = static_cast<lv_opa_t>(passes[i].opa * opa / LV_OPA_COVER);
     stroke_path(layer, column, passes, n);
 
-    draw_nozzle_for_style(layer, cx, nozzle_y, filament_color, scale, opa);
-
     if (d->motion == FilamentMotion::Idle)
         return;
 
-    // Chevrons ride the visible column only, packed tighter than on the AMS
-    // path so a short column still shows a stream.
-    pg::FilamentPath visible;
-    visible.add_line(static_cast<float>(cx), column_top, static_cast<float>(cx),
-                     static_cast<float>(head_top));
+    // Chevrons ride the column, packed tighter than on the AMS path so a short
+    // column still shows a stream.
     pg::ChevronSize size =
-        pg::pixel_centered(pg::chevron_size_for_gauge(static_cast<float>(gauge)));
+        pg::pixel_centered(pg::chevron_size_for_gauge(static_cast<float>(L.gauge)));
     size.spacing = size.depth * 2.5f;
     const float phase = size.spacing * static_cast<float>(d->phase) / kPhaseSteps;
-    draw_flow_chevrons(layer, visible, size, phase, d->motion == FilamentMotion::Retract,
+    draw_flow_chevrons(layer, column, size, phase, d->motion == FilamentMotion::Retract,
                        chevron_color, opa);
 }
 
@@ -202,6 +186,36 @@ void xml_apply(lv_xml_parser_state_t* state, const char** attrs) {
 }
 
 } // namespace
+
+MotionGlyphLayout filament_motion_glyph_layout(ToolheadStyle style, const lv_area_t& box) {
+    const int32_t w = lv_area_get_width(&box);
+    const int32_t h = lv_area_get_height(&box);
+    const GlyphBounds probe = toolhead_bounds(style, 0, 0, kProbeScale);
+    const float probe_w = static_cast<float>(probe.right - probe.left + 1);
+    const float probe_h = static_cast<float>(probe.bottom - probe.top + 1);
+    const float fit = std::min(static_cast<float>(w) / probe_w,
+                               static_cast<float>(h) * kToolheadHeightShare / probe_h);
+
+    MotionGlyphLayout L{};
+    L.scale = std::max<int32_t>(2, static_cast<int32_t>(kProbeScale * fit));
+    // Extents round per scale, so the probe's ratio can overshoot the width by a pixel.
+    GlyphBounds at_zero = toolhead_bounds(style, 0, 0, L.scale);
+    while (L.scale > 2 && at_zero.right - at_zero.left + 1 > w) {
+        --L.scale;
+        at_zero = toolhead_bounds(style, 0, 0, L.scale);
+    }
+    // The head's drawing, not its nozzle, is centered: art heads sit off their nozzle.
+    const int32_t head_w = at_zero.right - at_zero.left + 1;
+    L.head_x = box.x1 + (w - head_w) / 2 - at_zero.left;
+    L.nozzle_y = box.y2 - at_zero.bottom;
+
+    const ToolheadInlet inlet = toolhead_inlet(style, L.nozzle_y, L.scale);
+    L.column_x = L.head_x - inlet.dx;
+    L.inlet_y = inlet.y;
+    L.gauge = pg::centered_gauge(std::max<int32_t>(4, w / 5));
+    L.column_top = box.y1 + L.gauge / 2;
+    return L;
+}
 
 void register_filament_motion_glyph_widget() {
     lv_xml_register_widget("filament_motion_glyph", xml_create, xml_apply);
