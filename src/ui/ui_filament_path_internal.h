@@ -307,11 +307,11 @@ struct FilamentPathData {
     static constexpr int kUpstreamCaptionBytes = 24;
     char slot_upstream_caption[kMaxSlots][kUpstreamCaptionBytes] = {};
 
-    // Per-lane Klipper extruder identity, derived from the lane's extruder name
-    // (#1229). Toolhead badges read "E<n>" from this when every lane resolved;
-    // otherwise they fall back to the AFC lane aliases in mapped_tool.
-    int extruder_tool[kMaxSlots];       // -1 = this lane's extruder is unknown
-    bool use_extruder_identity = false; // true = badge toolheads "E<n>"
+    // The badge on the toolhead each lane feeds, as the head-label family
+    // spells it (active_slot_head_badge_label()). Empty = no badge handed in:
+    // the lane's mapped tool is drawn as its G-code name.
+    static constexpr int kHeadBadgeBytes = 16;
+    char head_badge[kMaxSlots][kHeadBadgeBytes] = {};
 
     // Bypass mode state
     bool bypass_active = false;       // External spool bypass mode
@@ -377,20 +377,18 @@ struct FilamentPathData {
 
     FilamentPathData() {
         std::fill(std::begin(mapped_tool), std::end(mapped_tool), -1);
-        std::fill(std::begin(extruder_tool), std::end(extruder_tool), -1);
     }
 };
 
 /**
- * @brief Write a toolhead badge string ("E5" or "T0") for one lane
+ * @brief Write the toolhead badge for one lane
  *
- * Prefers the lane's Klipper extruder identity; falls back to @p fallback_tool,
- * the AFC lane alias, when identity is unavailable. #1229: the two disagree on
- * tool changers, so the letter tells the user which number they are reading.
+ * The badge handed in for @p lane (ui_filament_path_canvas_set_head_badges());
+ * without one, @p fallback_tool's G-code name.
  *
  * @param data          Canvas data block
  * @param lane          Lane index owning the toolhead, or <0 when unknown
- * @param fallback_tool Legacy T-label number to use without extruder identity
+ * @param fallback_tool The lane's mapped tool, for a canvas handed no badges
  */
 void format_tool_badge_label(const FilamentPathData* data, int lane, int fallback_tool, char* out,
                              size_t out_size);

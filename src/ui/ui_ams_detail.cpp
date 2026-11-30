@@ -1042,24 +1042,33 @@ void ams_detail_setup_path_canvas(lv_obj_t* canvas, lv_obj_t* slot_grid, int uni
             canvas, i, err.has_value() && err->severity == helix::SlotError::ERROR);
     }
 
-    // Plumb per-slot metadata (mapped_tool, extruder identity, hub routing) to
-    // path canvas. The extruder name is what actually names a toolhead; the
-    // mapped_tool alias stays as the fallback for backends that publish neither.
+    // Plumb per-slot metadata (mapped_tool, hub routing) to the path canvas.
     if (unit_index >= 0 && unit_index < static_cast<int>(info.units.size())) {
         const auto& unit = info.units[unit_index];
-        std::vector<int> extruder_tools(static_cast<size_t>(slot_count), -1);
         for (int i = 0; i < slot_count; ++i) {
             int gi = slot_offset + i;
             helix::SlotInfo slot = backend->get_slot_info(gi);
             ui_filament_path_canvas_set_slot_mapped_tool(canvas, i, slot.mapped_tool);
-            if (const auto n = helix::tool_number_for_extruder(slot.extruder_name)) {
-                extruder_tools[static_cast<size_t>(i)] = *n;
-            }
             if (i < static_cast<int>(unit.lane_is_hub_routed.size())) {
                 ui_filament_path_canvas_set_slot_hub_routed(canvas, i, unit.lane_is_hub_routed[i]);
             }
         }
-        ui_filament_path_canvas_set_extruder_tools(canvas, extruder_tools.data(), slot_count);
+    }
+
+    // Each lane's toolhead badge names the head it feeds, as every other
+    // surface naming that head does: in a unit's view and the whole-system one.
+    {
+        std::vector<std::string> head_badges(static_cast<size_t>(slot_count));
+        for (int i = 0; i < slot_count; ++i) {
+            head_badges[static_cast<size_t>(i)] =
+                helix::ui::active_slot_head_badge_label(*backend, slot_offset + i);
+        }
+        std::vector<const char*> badge_text;
+        badge_text.reserve(head_badges.size());
+        for (const std::string& badge : head_badges) {
+            badge_text.push_back(badge.c_str());
+        }
+        ui_filament_path_canvas_set_head_badges(canvas, badge_text.data(), slot_count);
     }
 
     // Set per-slot filament states (using local indices for unit-scoped views).

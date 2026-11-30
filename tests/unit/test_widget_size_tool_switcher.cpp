@@ -18,8 +18,10 @@
  * real app.
  */
 
+#include "ui_ams_detail.h"
 #include "ui_ams_sidebar.h"
 #include "ui_batch_filament_modal.h"
+#include "ui_filament_path_canvas.h"
 #include "ui_head_picker.h"
 #include "ui_modal.h"
 #include "ui_stepper_resonance_cal_modal.h"
@@ -816,4 +818,43 @@ TEST_CASE_METHOD(ToolSwitcherFixture, "the AMS sidebar's mounted line names the 
     REQUIRE(left >= 0);
     CHECK(ui::mounted_tool_text(left) == fmt::format(fmt::runtime(lv_tr("Mounted: {}")), "Left"));
     CHECK(ui::mounted_tool_text(-1) == lv_tr("No tool mounted"));
+}
+
+TEST_CASE_METHOD(ToolSwitcherFixture, "the AMS tray badges each toolhead as the switcher does",
+                 "[widget_size][tool_switcher][2030]") {
+    configure_named_tools({"T0", "T1", "T2"});
+    const ReorderedHeads backend(true);
+    const helix::AmsSystemInfo info = backend.get_system_info();
+    REQUIRE_FALSE(info.units.empty());
+    // Slot 0 feeds the head on extruder2, slot 1 the one on extruder. A unit's
+    // own view and the whole-system view (unit -1) badge alike.
+    const char* expected[] = {"3", "1", "2"};
+    for (const int unit : {0, -1}) {
+        CAPTURE(unit);
+        lv_obj_t* canvas = ui_filament_path_canvas_create(test_screen());
+        REQUIRE(canvas != nullptr);
+        ams_detail_setup_path_canvas(canvas, nullptr, unit, &backend, info);
+        for (int slot = 0; slot < 3; ++slot) {
+            CAPTURE(slot);
+            CHECK(ui::active_slot_head_badge_label(backend, slot) == expected[slot]);
+            char drawn[16] = {};
+            ui_filament_path_canvas_get_head_badge(canvas, slot, drawn, sizeof(drawn));
+            CHECK(std::string(drawn) == expected[slot]);
+        }
+        lv_obj_delete(canvas);
+    }
+}
+
+TEST_CASE_METHOD(ToolSwitcherFixture, "a narrow cell counts a configured-name head by number",
+                 "[widget_size][tool_switcher][2030]") {
+    // A mixed rig: one head its owner named, the rest generated. Every narrow
+    // cell counts the same way; the name is for the wide label.
+    configure_named_tools({"T0", "Left", "T2"});
+    const auto heads = ToolState::instance().heated_heads();
+    REQUIRE(heads.size() == 3);
+    for (size_t i = 0; i < heads.size(); ++i) {
+        CAPTURE(i);
+        const HeadIdentity head = ToolState::instance().head_identity(heads[i]);
+        CHECK(ui::active_head_label(head, ui::ToolLabelForm::Short) == std::to_string(i + 1));
+    }
 }
