@@ -36,7 +36,7 @@
 #include "../catch_amalgamated.hpp"
 
 // Severity ints mirror the ToastSeverity enum ordering
-// (INFO=0, SUCCESS=1, WARNING=2, ERROR=3) - see ui_toast_manager.h.
+// (INFO=0, SUCCESS=1, WARNING=2, ERROR=3) - see core/toast_severity.h.
 namespace {
 constexpr int INFO = 0;
 constexpr int SUCCESS = 1;

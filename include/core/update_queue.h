@@ -131,7 +131,7 @@ class UpdateQueue {
             return;
 
         {
-            // queue_impl() reads this from worker threads under mutex_, and a
+            // enqueue_locked() reads this from worker threads under mutex_, and a
             // worker from an earlier init/shutdown cycle can still be posting.
             std::lock_guard<std::mutex> lock(mutex_);
             shut_down_ = false;
@@ -152,9 +152,9 @@ class UpdateQueue {
         // main-thread malloc) can pin which callback planted the corruption.
         // Ring is written on every callback exit; crash handler walks it
         // newest→oldest and emits queue_prev / queue_prev2 / ... lines.
-        // High-frequency repeats (e.g. TSM::update_subjects per WebSocket tick)
-        // coalesce into a single slot with a count, preserving runway for
-        // distinct callbacks above.
+        // High-frequency repeats (a producer that queues on every WebSocket
+        // status tick) coalesce into a single slot with a count, preserving
+        // runway for distinct callbacks above.
         crash_handler::register_previous_tag_ring(previous_tag_ring_, previous_tag_count_ring_,
                                                   kPreviousTagRingSize, &previous_tag_next_);
 
@@ -205,7 +205,7 @@ class UpdateQueue {
      * inside process_pending(), the crash handler writes the tag to crash.txt
      * so we know which callback was executing.
      *
-     * @param tag String literal identifying the caller (e.g., "ToastManager::dismiss")
+     * @param tag String literal identifying the caller (e.g., "ToastManager::action_cb")
      * @param callback Function to execute
      */
     // Enqueue work for the main thread.
@@ -218,9 +218,7 @@ class UpdateQueue {
     // freeze ends, by which time the drain has flushed and any destroy has
     // completed) — AsyncLifetimeGuard's generation check on the apply side
     // handles UAF if the owner died during the freeze window. shut_down_
-    // still drops (post-shutdown enqueues are unrecoverable). Replaces the
-    // older defer/defer_critical split: with buffer-not-drop the two were
-    // functionally identical, so there is now one path.
+    // still drops (post-shutdown enqueues are unrecoverable).
     void queue(const char* tag, UpdateCallback callback) {
         queue_impl(tag, std::move(callback), nullptr, 0);
     }
@@ -391,6 +389,13 @@ class UpdateQueue {
         return timer_;
     }
 
+    /// True after shutdown() until the next init(): queue() drops every callback and logs the
+    /// tagged ones.
+    bool is_shut_down() const {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return shut_down_;
+    }
+
     /**
      * @brief Number of callbacks waiting to run, including frozen ones.
      *
@@ -403,12 +408,6 @@ class UpdateQueue {
      * itself queues further work) can read 0 while callbacks from that same
      * batch are still running.
      */
-    /// True after shutdown() until the next init(): queue() drops (and logs) every callback.
-    bool is_shut_down() const {
-        std::lock_guard<std::mutex> lock(mutex_);
-        return shut_down_;
-    }
-
     size_t pending_count() const {
         std::lock_guard<std::mutex> lock(mutex_);
         return pending_.size() + frozen_buffer_.size();
@@ -481,13 +480,13 @@ class UpdateQueue {
             initialized_ = false;
             shut_down_ = true;
             std::queue<TaggedCallback>().swap(pending_); // Discard any stragglers
-            // ...including whatever a live ScopedFreeze diverted. Application
-            // holds a freeze across update_queue_shutdown() (shutdown step 5 vs
-            // step 6), so work enqueued in that window sits in the buffer and
-            // ~ScopedFreeze splices it back into pending_ afterwards. At process
-            // exit that is merely never drained, but the soft-restart path calls
-            // update_queue_init() next, which re-arms the timer and runs those
-            // callbacks against the objects teardown just destroyed.
+            // ...including whatever a live ScopedFreeze diverted. A printer
+            // switch holds a freeze across update_queue_shutdown()
+            // (src/application/printer_session.cpp#teardown_printer_scope), so
+            // work enqueued in that window sits in the buffer and ~ScopedFreeze
+            // splices it back into pending_ afterwards. The switch then calls
+            // update_queue_init(), which re-arms the timer and would run those
+            // callbacks against the objects the teardown just destroyed.
             std::queue<TaggedCallback>().swap(frozen_buffer_);
         }
         // Unlinked now, so a soft restart's init() leaves one drain timer, and
@@ -500,7 +499,6 @@ class UpdateQueue {
         timer_ = nullptr;
     }
 
-    // Non-copyable
     UpdateQueue(const UpdateQueue&) = delete;
     UpdateQueue& operator=(const UpdateQueue&) = delete;
 
@@ -578,8 +576,8 @@ class UpdateQueue {
             // matches the newest slot, bump that slot's count instead of
             // advancing. Tags are string literals so pointer-equality is
             // sufficient and signal-safe. This keeps high-frequency producers
-            // (e.g. TSM::update_subjects per WebSocket tick) from flooding the
-            // ring and burying genuinely distinct callbacks.
+            // (one that queues on every WebSocket status tick) from flooding
+            // the ring and burying genuinely distinct callbacks.
             if (current_tag_) {
                 unsigned int next = previous_tag_next_;
                 if (next > 0 &&
@@ -642,7 +640,7 @@ class UpdateQueue {
     /// few callbacks later. Slot `(previous_tag_next_ - 1) % N` is newest.
     /// `previous_tag_count_ring_[i]` records how many consecutive callbacks
     /// shared slot `i`'s tag — coalesce keeps the ring representative when
-    /// high-frequency producers (TSM, etc.) dominate the queue.
+    /// high-frequency producers dominate the queue.
     static constexpr unsigned int kPreviousTagRingSize = 4;
     static inline volatile const char* previous_tag_ring_[kPreviousTagRingSize] = {};
     static inline volatile uint32_t previous_tag_count_ring_[kPreviousTagRingSize] = {};
@@ -704,14 +702,14 @@ inline bool is_main_thread() {
  *
  * For code that can be reached from either side of a thread boundary and must
  * not care which. Running inline when already on the main thread preserves
- * synchronous semantics for callers that have them today (a cache hit that
+ * synchronous semantics for callers that rely on them (a cache hit that
  * applied in the same tick keeps applying in the same tick), while a background
  * caller is marshalled instead of touching LVGL directly.
  *
  * Use this at a subsystem's PUBLIC boundary, so the guarantee holds for every
- * internal path at once. Wrapping individual call sites is what let the
- * ThumbnailCache download-error and processor-shutdown paths keep delivering on
- * an HttpExecutor worker after the obvious ones were fixed (#960).
+ * internal path at once. Wrapping individual call sites leaves the rest
+ * unwrapped: in ThumbnailCache a download error and a processor shutdown
+ * answer on an HttpExecutor worker (#960).
  *
  * @param tag String literal for crash diagnostics (see queue()).
  * @param fn  Work to run on the main thread.
@@ -733,10 +731,11 @@ inline void run_on_main(const char* tag, UpdateCallback fn) {
  *
  * @param callback Function to execute on the main thread
  */
-// The trailing file/line parameters are never passed explicitly: their default
-// arguments are evaluated in the CALLER, so every untagged enqueue records its
-// own call site. Forwarding wrappers below thread the pair through so the
-// recorded site is the real producer rather than a line in this header.
+// Callers leave the trailing file/line parameters at their defaults, which are
+// evaluated in the CALLER, so every untagged enqueue records its own call site.
+// Only a forwarding wrapper passes them explicitly (the overloads below,
+// LifetimeToken::defer()), so the recorded site is the real producer rather
+// than a line inside the wrapper.
 inline void queue_update(UpdateCallback callback, const char* file = __builtin_FILE(),
                          int line = __builtin_LINE()) {
     UpdateQueue::instance().queue(std::move(callback), file, line);
@@ -747,7 +746,7 @@ inline void queue_update(UpdateCallback callback, const char* file = __builtin_F
  *
  * Same as queue_update() but with a debug tag for crash diagnostics.
  *
- * @param tag String literal identifying the caller (e.g., "PrinterState::set_temp")
+ * @param tag String literal identifying the caller (e.g., "AmsState::on_backend_event")
  * @param callback Function to execute on the main thread
  */
 inline void queue_update(const char* tag, UpdateCallback callback) {
