@@ -192,17 +192,8 @@ void GCodeGLESRenderer::set_tool_color_overrides(const std::vector<uint32_t>& am
         // Per-tool overrides replace palette entries baked into vertex data,
         // so clear any single-color override that would bypass vertex colors.
         palette_.has_override = false;
-        // Patch only the color bytes in the prepared buffers in place. Avoids
-        // discarding the ~100MB pack the background thread just produced and
-        // re-expanding it on the foreground thread — only the RGBA8 lanes
-        // need to change.
-        geometry_->patch_prepared_buffer_colors();
-        if (geometry_->moving_mesh) {
-            // No-op once the mesh's prepared buffers were freed after upload;
-            // the re-upload then expands from the live palette instead.
-            geometry_->moving_mesh->patch_prepared_buffer_colors();
-        }
-        // Force VBO re-upload to push the new colors to the GPU
+        // Force VBO re-upload to push the new colors to the GPU; the upload
+        // expands each layer from the live palette
         // (old VBOs freed by the worker's next upload step, inside the GL context)
         cancel_job();
         geometry_uploaded_ = false;
@@ -247,13 +238,8 @@ void GCodeGLESRenderer::clear_tool_color_overrides() {
         return;
     }
 
-    // Same repaint route as applying an override: patch only the RGBA8 lanes in
-    // the prepared buffers rather than re-expanding the whole pack, then force
-    // the VBOs back up so the GPU sees the restored colors.
-    geometry_->patch_prepared_buffer_colors();
-    if (geometry_->moving_mesh) {
-        geometry_->moving_mesh->patch_prepared_buffer_colors();
-    }
+    // Same repaint route as applying an override: force the VBOs back up so the
+    // GPU sees the restored colors.
     cancel_job();
     geometry_uploaded_ = false;
     upload_next_layer_ = 0;

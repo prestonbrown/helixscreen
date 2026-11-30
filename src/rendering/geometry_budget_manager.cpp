@@ -49,9 +49,9 @@ std::string GeometryBudgetManager::read_render_driver_name() const {
     return render_driver_name_at("/sys/class/drm");
 }
 
-GeometryBudgetManager::BudgetConfig GeometryBudgetManager::select_tier(size_t segment_count,
-                                                                       size_t budget_bytes,
-                                                                       size_t max_triangles) const {
+GeometryBudgetManager::BudgetConfig
+GeometryBudgetManager::select_tier(size_t segment_count, size_t budget_bytes, size_t max_triangles,
+                                   size_t moving_mesh_triangles) const {
     if (budget_bytes == 0) {
         spdlog::info("[GeometryBudget] Zero budget — thumbnail only (tier 5)");
         return {.tier = 5,
@@ -68,12 +68,16 @@ GeometryBudgetManager::BudgetConfig GeometryBudgetManager::select_tier(size_t se
                 .budget_bytes = budget_bytes};
     }
 
-    size_t est_n16 = segment_count * kBytesPerSegN16;
-    size_t est_n8 = segment_count * kBytesPerSegN8;
-    size_t est_n4 = segment_count * kBytesPerSegN4;
-    size_t tris_n16 = segment_count * kTrisPerSegN16;
-    size_t tris_n8 = segment_count * kTrisPerSegN8;
-    size_t tris_n4 = segment_count * kTrisPerSegN4;
+    size_t tris_n16 = saturating_mul(segment_count, kTrisPerSegN16);
+    size_t tris_n8 = saturating_mul(segment_count, kTrisPerSegN8);
+    size_t tris_n4 = saturating_mul(segment_count, kTrisPerSegN4);
+    auto build_bytes = [&](size_t tris_per_seg) {
+        return estimate_build_bytes(saturating_mul(segment_count, tris_per_seg),
+                                    moving_mesh_triangles);
+    };
+    size_t est_n16 = build_bytes(kMinTrisPerSegN16);
+    size_t est_n8 = build_bytes(kMinTrisPerSegN8);
+    size_t est_n4 = build_bytes(kMinTrisPerSegN4);
 
     // A tier qualifies only when both the byte estimate and (when a GPU
     // triangle budget is set) the triangle estimate fit; a tier the triangle
@@ -129,16 +133,6 @@ GeometryBudgetManager::BudgetConfig GeometryBudgetManager::select_tier(size_t se
                 .budget_bytes = budget_bytes,
                 .triangle_capped = tris_excluded_a_tier};
     }
-    if (est_n4 < budget_bytes * 2 && tris_fit(tris_n4)) {
-        spdlog::info("[GeometryBudget] Tier 3 (aggressive): est {}MB / {}MB budget{}",
-                     est_n4 / (1024 * 1024), budget_bytes / (1024 * 1024), tris_note(tris_n4));
-        return {.tier = 3,
-                .tube_sides = 4,
-                .simplification_tolerance = 2.0f,
-                .include_travels = false,
-                .budget_bytes = budget_bytes};
-    }
-
     spdlog::info("[GeometryBudget] Tier 4 (2D fallback): est {}MB exceeds {}MB budget{}",
                  est_n4 / (1024 * 1024), budget_bytes / (1024 * 1024), tris_note(tris_n4));
     // Capped here means the bytes fit tier 3 and only the triangle cap refused
@@ -149,6 +143,79 @@ GeometryBudgetManager::BudgetConfig GeometryBudgetManager::select_tier(size_t se
             .include_travels = false,
             .budget_bytes = budget_bytes,
             .triangle_capped = tris_excluded_a_tier && est_n4 < budget_bytes};
+}
+
+namespace {
+/// @p config's budget with no 3D build: the 2D fallback.
+GeometryBudgetManager::BudgetConfig no_3d(GeometryBudgetManager::BudgetConfig config) {
+    config.tier = 4;
+    config.tube_sides = 0;
+    config.simplification_tolerance = 0.0f;
+    config.include_travels = false;
+    config.triangle_capped = false;
+    return config;
+}
+} // namespace
+
+GeometryBudgetManager::BudgetConfig GeometryBudgetManager::next_tier(const BudgetConfig& config) {
+    BudgetConfig next = config;
+    switch (config.tier) {
+    case 1:
+        next.tier = 2;
+        next.tube_sides = 8;
+        next.simplification_tolerance = 0.2f;
+        return next;
+    case 2:
+        next.tier = 3;
+        next.tube_sides = 4;
+        next.simplification_tolerance = config.triangle_capped ? 0.01f : 1.0f;
+        next.include_travels = false;
+        return next;
+    case 3:
+        if (config.simplification_tolerance < kAggressiveToleranceMm) {
+            next.simplification_tolerance = kAggressiveToleranceMm;
+            next.triangle_capped = false;
+            return next;
+        }
+        break;
+    default:
+        break;
+    }
+    return no_3d(config);
+}
+
+bool GeometryBudgetManager::build_fits(size_t bytes, size_t triangles, size_t moving_mesh_triangles,
+                                       size_t budget_bytes) {
+    const size_t mesh = (moving_mesh_triangles > 0 && triangles > moving_mesh_triangles)
+                            ? bytes_for_triangles(moving_mesh_triangles)
+                            : 0;
+    return bytes <= budget_bytes && mesh <= budget_bytes - bytes;
+}
+
+GeometryBudgetManager::BudgetConfig GeometryBudgetManager::settle_tier(
+    BudgetConfig start, size_t moving_mesh_triangles,
+    const std::function<RungBuild(const BudgetConfig&)>& build) const {
+    BudgetConfig config = start;
+    while (config.tier <= 3) {
+        const RungBuild built = build(config);
+        if (built.cancelled) {
+            return no_3d(config);
+        }
+        if (!built.exceeded &&
+            build_fits(built.bytes, built.triangles, moving_mesh_triangles, config.budget_bytes)) {
+            spdlog::info("[GeometryBudget] Tier {} N{} at {:.2f}mm fits: {}MB / {}MB budget",
+                         config.tier, config.tube_sides, config.simplification_tolerance,
+                         built.bytes / (1024 * 1024), config.budget_bytes / (1024 * 1024));
+            return config;
+        }
+        spdlog::info("[GeometryBudget] Tier {} N{} at {:.2f}mm does not fit: {}MB{} / {}MB "
+                     "budget, trying the next tier",
+                     config.tier, config.tube_sides, config.simplification_tolerance,
+                     built.bytes / (1024 * 1024), built.exceeded ? " and over the build limit" : "",
+                     config.budget_bytes / (1024 * 1024));
+        config = next_tier(config);
+    }
+    return config;
 }
 
 GeometryBudgetManager::BudgetAction GeometryBudgetManager::check_budget(size_t current_usage_bytes,
