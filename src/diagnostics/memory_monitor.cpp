@@ -420,16 +420,6 @@ MemoryPressureAssessment assess_memory_pressure(const MemoryStats& stats,
     return result;
 }
 
-MemoryPressureLevel compute_pressure_level(const MemoryStats& stats,
-                                           const MemoryThresholds& thresholds,
-                                           MemoryPressureLevel current_level,
-                                           const MemoryInfo& sys_info, int64_t growth_kb,
-                                           uint32_t sustained_warning_secs) {
-    return assess_memory_pressure(stats, thresholds, current_level, sys_info, growth_kb,
-                                  sustained_warning_secs)
-        .level;
-}
-
 std::string describe_memory_pressure(const MemoryPressureAssessment& assessment,
                                      const MemoryStats& stats, const MemoryThresholds& thresholds,
                                      const MemoryInfo& sys_info, int64_t growth_kb) {

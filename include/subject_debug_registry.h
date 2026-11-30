@@ -129,13 +129,6 @@ class SubjectDebugRegistry {
     static std::string type_name(lv_subject_type_t type);
 
     /**
-     * @brief Log all registered subjects
-     *
-     * Dumps all registered subjects to the log at DEBUG level.
-     */
-    void dump_all_subjects();
-
-    /**
      * @brief Look up a subject by its registered name
      * @param name The human-readable name used during registration
      * @return Pointer to the subject, or nullptr if not found

@@ -63,13 +63,14 @@ class CrashReporterTestFixture {
 
     void write_crash_file(int signal = 11, const std::string& name = "SIGSEGV",
                           const std::string& version = "0.9.9",
-                          const std::vector<std::string>& bt = {"0x400abc", "0x400def"}) {
+                          const std::vector<std::string>& bt = {"0x400abc", "0x400def"},
+                          long timestamp = 1707350400) {
         std::string crash_path = (temp_dir_ / "crash.txt").string();
         std::ofstream ofs(crash_path);
         ofs << "signal:" << signal << "\n";
         ofs << "name:" << name << "\n";
         ofs << "version:" << version << "\n";
-        ofs << "timestamp:1707350400\n";
+        ofs << "timestamp:" << timestamp << "\n";
         ofs << "uptime:3600\n";
         for (const auto& addr : bt) {
             ofs << "bt:" << addr << "\n";
@@ -353,6 +354,43 @@ TEST_CASE_METHOD(CrashReporterTestFixture,
 
     REQUIRE(report.log_tail.find("only_post_crash_1") != std::string::npos);
     REQUIRE(report.log_tail.find("only_post_crash_2") != std::string::npos);
+}
+
+// A syslog line carries no year. Each line takes the year that puts it nearest
+// the crash. Every line below sits a day or more from the crash, so no timezone
+// moves one across it.
+TEST_CASE_METHOD(CrashReporterTestFixture,
+                 "CrashReporter: a January crash keeps the previous December's syslog lines",
+                 "[crash_reporter][log_tail]") {
+    // 2026-01-02T03:55:36Z
+    write_crash_file(11, "SIGSEGV", "0.9.9", {"0x400abc"}, 1767326136);
+    std::string content;
+    content += "Dec 31 23:59:59 printer helix-screen[100]: pre_crash_december\n";
+    content += "Jan  1 00:00:01 printer helix-screen[100]: pre_crash_january\n";
+    content += "Jan  3 00:00:00 printer helix-screen[100]: post_crash_after_restart\n";
+    write_log_file(content);
+
+    auto report = cr.collect_report();
+
+    REQUIRE(report.log_tail.find("pre_crash_december") != std::string::npos);
+    REQUIRE(report.log_tail.find("pre_crash_january") != std::string::npos);
+    REQUIRE(report.log_tail.find("post_crash_after_restart") == std::string::npos);
+}
+
+TEST_CASE_METHOD(CrashReporterTestFixture,
+                 "CrashReporter: a December crash drops the next January's syslog lines",
+                 "[crash_reporter][log_tail]") {
+    // 2025-12-30T12:00:00Z
+    write_crash_file(11, "SIGSEGV", "0.9.9", {"0x400abc"}, 1767096000);
+    std::string content;
+    content += "Dec 29 00:00:00 printer helix-screen[100]: pre_crash_december\n";
+    content += "Jan  2 00:00:00 printer helix-screen[100]: post_crash_after_restart\n";
+    write_log_file(content);
+
+    auto report = cr.collect_report();
+
+    REQUIRE(report.log_tail.find("pre_crash_december") != std::string::npos);
+    REQUIRE(report.log_tail.find("post_crash_after_restart") == std::string::npos);
 }
 
 // ============================================================================

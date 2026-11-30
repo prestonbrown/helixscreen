@@ -106,6 +106,40 @@ TEST_CASE("tail_ring_buffer captures DEBUG even when the logger level is WARN",
     REQUIRE(tail.find("ring-warn-detail-67890") != std::string::npos);
 }
 
+TEST_CASE("the Initialized line reports the console sink that was attached",
+          "[log_ring][subprocess]") {
+    // The Android target never gets a console sink, whatever stdout is, even
+    // with the console enabled in the config.
+    const auto without_console = helix::run_in_forked_child([] {
+        LogConfig cfg;
+        cfg.target = LogTarget::Android;
+        cfg.enable_console = true;
+        cfg.level = spdlog::level::debug;
+        init(cfg);
+        return helix::ForkedValues{{"tail", tail_ring_buffer(200)}};
+    });
+    INFO(without_console.note);
+    REQUIRE(without_console.ok);
+
+    const std::string no_console = without_console.value("tail");
+    REQUIRE(no_console.find("[Logging] Initialized: target=android") != std::string::npos);
+    REQUIRE(no_console.find("console=no") != std::string::npos);
+
+    // The Console target always gets one.
+    const auto with_console = helix::run_in_forked_child([] {
+        LogConfig cfg;
+        cfg.target = LogTarget::Console;
+        cfg.enable_console = true;
+        cfg.level = spdlog::level::debug;
+        init(cfg);
+        return helix::ForkedValues{{"tail", tail_ring_buffer(200)}};
+    });
+    INFO(with_console.note);
+    REQUIRE(with_console.ok);
+    REQUIRE(with_console.value("tail").find("[Logging] Initialized: target=console, console=yes") !=
+            std::string::npos);
+}
+
 TEST_CASE("tail_ring_buffer bounds output to num_lines", "[log_ring][subprocess]") {
     const auto child = helix::run_in_forked_child([] {
         init_console_logging(spdlog::level::info);

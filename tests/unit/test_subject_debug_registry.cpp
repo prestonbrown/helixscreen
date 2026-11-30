@@ -146,29 +146,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "SubjectDebugRegistry: multiple subjects can b
 }
 
 // ============================================================================
-// dump_all_subjects() Smoke Test
-// ============================================================================
-
-TEST_CASE_METHOD(LVGLTestFixture, "SubjectDebugRegistry: dump_all_subjects does not crash",
-                 "[subject_debug][registry][dump]") {
-    SubjectDebugRegistry& registry = SubjectDebugRegistry::instance();
-    registry.clear();
-
-    // Empty registry - should not crash
-    REQUIRE_NOTHROW(registry.dump_all_subjects());
-
-    // Add some subjects
-    helix::Subject subject1 = {};
-    helix::Subject subject2 = {};
-
-    registry.register_subject(&subject1, "dump_test_1", LV_SUBJECT_TYPE_INT, __FILE__, __LINE__);
-    registry.register_subject(&subject2, "dump_test_2", LV_SUBJECT_TYPE_STRING, __FILE__, __LINE__);
-
-    // With subjects - should not crash
-    REQUIRE_NOTHROW(registry.dump_all_subjects());
-}
-
-// ============================================================================
 // Singleton Tests
 // ============================================================================
 

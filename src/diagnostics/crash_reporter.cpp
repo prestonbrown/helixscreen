@@ -41,13 +41,42 @@ int64_t parse_iso_utc_epoch(const std::string& iso) {
     return static_cast<int64_t>(timegm(&tm));
 }
 
+/// The epoch of a parsed syslog date. Syslog lines carry no year, so the date
+/// takes whichever of the crash's year and its two neighbors puts it nearest
+/// the crash: last December's lines then stay before a January crash, and the
+/// reporting session's lines stay after a December one.
+/// Returns -1 when no candidate year converts.
+int64_t nearest_year_epoch(const std::tm& parsed, int crash_year, int64_t crash_epoch) {
+    int64_t best = -1;
+    int64_t best_distance = 0;
+    for (const int year : {crash_year, crash_year - 1, crash_year + 1}) {
+        // mktime() normalizes its struct in place, so each candidate year starts
+        // from the date as parsed.
+        std::tm tm = parsed;
+        tm.tm_year = year - 1900;
+        tm.tm_isdst = -1;
+        const auto t = static_cast<int64_t>(std::mktime(&tm));
+        if (t == -1) {
+            continue;
+        }
+        const int64_t delta = t - crash_epoch;
+        const int64_t distance = delta < 0 ? -delta : delta;
+        if (best == -1 || distance < best_distance) {
+            best = t;
+            best_distance = distance;
+        }
+    }
+    return best;
+}
+
 /// Try to extract a timestamp from a log line, returning epoch seconds.
 /// Supports two formats, both assumed to be in LOCAL time (matches spdlog's
 /// default and syslog/journalctl output):
 ///   - File-log / spdlog:  "[YYYY-MM-DD HH:MM:SS..."
-///   - Syslog / journalctl: "MMM DD HH:MM:SS ..." (year is inferred)
+///   - Syslog / journalctl: "MMM DD HH:MM:SS ..." (year is inferred from
+///     `crash_epoch`, the crash time)
 /// Returns -1 if the line does not start with a recognizable timestamp.
-int64_t parse_line_local_epoch(const std::string& line, int crash_year) {
+int64_t parse_line_local_epoch(const std::string& line, int crash_year, int64_t crash_epoch) {
     // File-log format: "[YYYY-MM-DD HH:MM:SS..."
     if (line.size() > 20 && line[0] == '[') {
         std::tm tm{};
@@ -66,15 +95,7 @@ int64_t parse_line_local_epoch(const std::string& line, int crash_year) {
         std::istringstream ss(line.substr(0, 15));
         ss >> std::get_time(&tm, "%b %d %H:%M:%S");
         if (!ss.fail()) {
-            tm.tm_year = crash_year - 1900;
-            tm.tm_isdst = -1;
-            auto t = std::mktime(&tm);
-            // The year is the crash's year. A syslog line from the previous
-            // December therefore reads as a date after a January crash, and
-            // filter_lines_before() drops it.
-            if (t != -1) {
-                return static_cast<int64_t>(t);
-            }
+            return nearest_year_epoch(tm, crash_year, crash_epoch);
         }
     }
     return -1;
@@ -93,7 +114,7 @@ std::string filter_lines_before(const std::string& content, int64_t cutoff_epoch
     bool first = true;
     int dropped = 0;
     while (std::getline(stream, line)) {
-        auto line_epoch = parse_line_local_epoch(line, crash_year);
+        auto line_epoch = parse_line_local_epoch(line, crash_year, cutoff_epoch);
         // Allow a small skew window: lines up to 2s after the cutoff are kept
         // (helps when the crash handler log entry has a slightly later stamp
         // than the crash timestamp itself).

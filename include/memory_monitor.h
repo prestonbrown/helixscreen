@@ -271,7 +271,7 @@ class MemoryMonitor {
     MemoryReportState report_state_{};
 
     /// When the level first reached `warning` and stayed there; reset whenever
-    /// it drops below warning. Feeds compute_pressure_level's escalation.
+    /// it drops below warning. Feeds assess_memory_pressure()'s escalation.
     std::chrono::steady_clock::time_point warning_since_{};
 };
 
@@ -340,14 +340,5 @@ struct HeapReleaseState {
 /// ends the episode so the next rise releases again.
 bool should_release_heap_on_pressure(HeapReleaseState& state, MemoryPressureLevel level,
                                      int64_t now_ms);
-
-/// Compute pressure level from stats — extracted for testability
-/// @param sustained_warning_secs How long the level has already been at
-///        `warning` without clearing. 0 for an instantaneous classification.
-MemoryPressureLevel compute_pressure_level(const MemoryStats& stats,
-                                           const MemoryThresholds& thresholds,
-                                           MemoryPressureLevel current_level,
-                                           const MemoryInfo& sys_info, int64_t growth_kb,
-                                           uint32_t sustained_warning_secs = 0);
 
 } // namespace helix
