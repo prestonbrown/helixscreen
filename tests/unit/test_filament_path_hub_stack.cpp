@@ -900,32 +900,91 @@ TEST_CASE_METHOD(HubStackFixture, "LINEAR never stacks its selector or buffer",
     check_buffer_on_drop(f, plan, toolhead_top_y(f.nozzle_y, f.tool_scale));
 }
 
+// A canvas too short to stack whose ratio hub place still stands under its lanes' bus.
+constexpr int32_t kShortRatioH = 130;
+
 TEST_CASE_METHOD(HubStackFixture,
                  "HUB keeps the ratio layout with the bypass shown or a canvas too short to stack",
                  "[filament-path][hub-stack]") {
-    auto shown = make(true, true);
-    load(shown, static_cast<int>(helix::PathSegment::NOZZLE));
-    render(shown);
-    REQUIRE((shown.data->hits.hub_valid && shown.data->hits.buffer_valid));
-    CHECK(center_y(shown.data->hits.hub) == Catch::Approx(ratio_y(shown, kHubYRatio)).margin(1));
-    LinearHubFrame sf;
-    const PathPlan& splan = plan_of(shown, &sf);
-    check_buffer_on_drop(sf, splan, toolhead_top_y(sf.nozzle_y, sf.tool_scale));
+    // The highest the frame's hub top may stand under its lanes' bus.
+    const auto bus_top = [](const HubCanvas& c, const LinearHubFrame& f) {
+        pg::MergeLaneIn starts[FilamentPathData::kMaxSlots];
+        const int n = c.data->slot_count;
+        for (int i = 0; i < n; ++i)
+            starts[i] = {f.hub_bus[i].pts[0].x, f.hub_bus[i].pts[0].y};
+        const BaseGeometry g = compute_base_geometry(c.obj, c.data);
+        return (int32_t)std::ceil(
+            hub_bus_top(*c.data, starts, n, (float)f.center_x, hub_bus_clearance(*c.data, g, f)));
+    };
+    // Too short to stack: the stack would set the hub above its ratio place.
+    const auto unstackable = [&](int32_t height) {
+        auto c = make(false, false);
+        lv_obj_set_size(c.obj, kCanvasW, height);
+        load(c, static_cast<int>(helix::PathSegment::NOZZLE));
+        render(c);
+        REQUIRE(c.data->hits.hub_valid);
+        return c;
+    };
+    const auto stackable = [&](const HubCanvas& c, int32_t height) {
+        const int32_t hub_h = (int32_t)(height * kHubHeightRatio);
+        const int32_t gap = hub_h / 2 + 2 * c.data->theme.sensor_radius;
+        const BaseGeometry g = compute_base_geometry(c.obj, c.data);
+        const int32_t glyph_top =
+            toolhead_top_y(linear_hub_nozzle_y(*c.data, g), canvas_head_scale(*c.data, g));
+        return glyph_top - 2 * gap - hub_h / 2 > ratio_y(c, kHubYRatio);
+    };
+    // The canvas heights, too short to stack, where the bus fits under the canvas's own height
+    // (@p fits) or asks for more: the theme sizes them, so they are found, not fixed.
+    const auto short_height = [&](bool fits) {
+        for (int32_t h = 60; h <= 240; h += 5) {
+            auto c = unstackable(h);
+            const BaseGeometry g = compute_base_geometry(c.obj, c.data);
+            const bool holds = linear_hub_required_height(*c.data, g) == h;
+            const bool stacks = stackable(c, h);
+            lv_obj_delete(c.obj);
+            if (!stacks && holds == fits)
+                return h;
+        }
+        return -1;
+    };
 
-    auto c = make(false, false);
-    lv_obj_set_size(c.obj, kCanvasW, 100);
-    load(c, static_cast<int>(helix::PathSegment::NOZZLE));
-    render(c);
-    REQUIRE(c.data->hits.hub_valid);
-
-    // Stacked, the hub would sit above its ratio position: the stack only moves it down.
-    const int32_t hub_h = (int32_t)(100 * kHubHeightRatio);
-    const int32_t gap = hub_h / 2 + 2 * c.data->theme.sensor_radius;
-    const int32_t glyph_top =
-        toolhead_top_y(linear_hub_nozzle_y(*c.data, compute_base_geometry(c.obj, c.data)),
-                       c.data->theme.extruder_scale);
-    REQUIRE(glyph_top - 2 * gap - hub_h / 2 <= ratio_y(c, kHubYRatio));
-    CHECK(center_y(c.data->hits.hub) == Catch::Approx(ratio_y(c, kHubYRatio)).margin(1));
+    SECTION("the bypass shown, the bus fitting over the ratio place: the hub stands there") {
+        auto shown = make(true, true);
+        load(shown, static_cast<int>(helix::PathSegment::NOZZLE));
+        render(shown);
+        REQUIRE((shown.data->hits.hub_valid && shown.data->hits.buffer_valid));
+        LinearHubFrame sf;
+        const PathPlan& splan = plan_of(shown, &sf);
+        REQUIRE(bus_top(shown, sf) <= ratio_y(shown, kHubYRatio) - sf.hub_h / 2);
+        CHECK_FALSE(sf.hub_stacked);
+        CHECK(center_y(shown.data->hits.hub) ==
+              Catch::Approx(ratio_y(shown, kHubYRatio)).margin(1));
+        check_buffer_on_drop(sf, splan, toolhead_top_y(sf.nozzle_y, sf.tool_scale));
+    }
+    SECTION("too short to stack, the bus needing it lower: the hub stands at the bus's limit") {
+        const int32_t h = short_height(true);
+        REQUIRE(h > 0);
+        auto c = unstackable(h);
+        LinearHubFrame f;
+        plan_of(c, &f);
+        const int32_t top = f.hub_y - f.hub_h / 2;
+        CAPTURE(bus_top(c, f), top);
+        REQUIRE(bus_top(c, f) > ratio_y(c, kHubYRatio) - f.hub_h / 2);
+        CHECK_FALSE(f.hub_stacked);
+        CHECK(top == bus_top(c, f));
+        CHECK(c.data->hits.hub.y1 == top);
+    }
+    SECTION("too short even for the bus: the canvas asks for the height that holds it") {
+        const int32_t h = short_height(false);
+        REQUIRE(h > 0);
+        auto c = unstackable(h);
+        LinearHubFrame f;
+        plan_of(c, &f);
+        CAPTURE(bus_top(c, f), f.hub_y - f.hub_h / 2);
+        REQUIRE(f.hub_y - f.hub_h / 2 < bus_top(c, f));
+        const BaseGeometry g = compute_base_geometry(c.obj, c.data);
+        CHECK(linear_hub_required_height(*c.data, g) > h);
+    }
 }
 
 // Each expected top restates its renderer's top edge in src/rendering/nozzle_renderer_*.cpp
