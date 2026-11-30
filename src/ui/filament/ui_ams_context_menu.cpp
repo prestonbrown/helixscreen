@@ -146,7 +146,6 @@ AmsContextMenu::AmsContextMenu() {
 AmsContextMenu::~AmsContextMenu() {
     // ~ContextMenu() hides after this class is gone, so on_hide() never runs from it.
     mark_slot(nullptr);
-    watch_backdrop(false);
     // The subjects are static and shared by every owner; see the header.
     spdlog::trace("[AmsContextMenu] Destroyed");
 }
