@@ -141,7 +141,8 @@ TEST_CASE("read_pluck reads the belt past a fan that hums at a tone and twice it
     const PluckBackground background = learn_background(quiet, kRate, 100.0f, kRingSamples);
     REQUIRE(background.valid());
 
-    CHECK(read_pluck(pluck, kRate, 100.0f).frequency_hz == Catch::Approx(95.0f).margin(0.2f));
+    const PluckReading blind = read_pluck(pluck, kRate, 100.0f);
+    CHECK_FALSE((blind.clear && std::fabs(blind.frequency_hz - 88.0f) < 0.5f));
     const PluckReading r = read_pluck(pluck, kRate, 100.0f, &background);
     REQUIRE(r.found);
     CHECK(r.clear);
@@ -185,29 +186,86 @@ TEST_CASE("hum_near_tone warns of a fan on the target or twice it",
 
 TEST_CASE("read_pluck reads belt A of the reference Voron at 86 Hz",
           "[belt_tension][pluck_engine]") {
-    for (const char* name : {"a_belt_86hz_1.csv", "a_belt_86hz_2.csv", "a_belt_86hz_3.csv"}) {
-        INFO("fixture " << name);
-        const auto s = load_fixture(name);
-        const PluckReading r = read_pluck(s, fixture_sample_rate(s), 100.0f);
-        REQUIRE(r.found);
-        CHECK(r.frequency_hz > 85.5f);
-        CHECK(r.frequency_hz < 87.0f);
+    // 110 Hz is the Voron's own target; 100 Hz puts the belt nearer the band's middle.
+    for (const float target : {100.0f, 110.0f}) {
+        for (const char* name : {"a_belt_86hz_1.csv", "a_belt_86hz_2.csv", "a_belt_86hz_3.csv"}) {
+            INFO("fixture " << name << " target " << target);
+            const auto s = load_fixture(name);
+            const PluckReading r = read_pluck(s, fixture_sample_rate(s), target);
+            REQUIRE(r.found);
+            CHECK(r.frequency_hz > 85.5f);
+            CHECK(r.frequency_hz < 87.0f);
+        }
     }
 }
 
 TEST_CASE("read_pluck reads belt B of the reference Voron at 82 Hz",
           "[belt_tension][pluck_engine]") {
     // Each has the 70 Hz toolhead line beside it; in two the tone barely stands
-    // out and twice the tone carries the reading.
-    for (const char* name : {"b_belt_82hz_1.csv", "b_belt_82hz_2.csv", "b_belt_82hz_3.csv",
-                             "b_belt_82hz_hard_case.csv"}) {
-        INFO("fixture " << name);
-        const auto s = load_fixture(name);
-        const PluckReading r = read_pluck(s, fixture_sample_rate(s), 100.0f);
-        REQUIRE(r.found);
-        CHECK(r.frequency_hz > 80.5f);
-        CHECK(r.frequency_hz < 83.5f);
+    // out and twice the tone carries the reading. Alone, b_belt_82hz_2 can't settle
+    // its octave at the 110 Hz target: its tone is too faint in each half of the
+    // window to time, and 164 and 328 Hz pair up like a tone and twice it.
+    for (const float target : {100.0f, 110.0f}) {
+        for (const char* name : {"b_belt_82hz_1.csv", "b_belt_82hz_2.csv", "b_belt_82hz_3.csv",
+                                 "b_belt_82hz_hard_case.csv"}) {
+            if (target == 110.0f && std::string(name) == "b_belt_82hz_2.csv") {
+                continue;
+            }
+            INFO("fixture " << name << " target " << target);
+            const auto s = load_fixture(name);
+            const PluckReading r = read_pluck(s, fixture_sample_rate(s), target);
+            REQUIRE(r.found);
+            CHECK(r.frequency_hz > 80.5f);
+            CHECK(r.frequency_hz < 83.5f);
+        }
     }
+}
+
+TEST_CASE("read_pluck refuses a knock that dies fast with only a click at twice it",
+          "[belt_tension][pluck_engine]") {
+    // A knock rings a line that dies fast, with its click at twice it clear of the
+    // noise but far under the tone: it would pass the strength rule. The same lines
+    // ringing on are a belt and its pull.
+    const auto knock = ringing({{90.0f, 40.0f, 0.06f}, {180.0f, 30.0f, 0.03f}});
+    const auto belt = ringing({{90.0f, 40.0f, 0.4f}, {180.0f, 30.0f, 0.2f}});
+    const PluckReading k = read_pluck(knock, kRate, 100.0f);
+    const PluckReading b = read_pluck(belt, kRate, 100.0f);
+    REQUIRE(k.found);
+    REQUIRE(b.found);
+    CHECK(k.twice_db >= kWeakDb);
+    CHECK(k.knock);
+    CHECK_FALSE(k.clear);
+    CHECK_FALSE(b.knock);
+    CHECK(b.clear);
+}
+
+TEST_CASE("read_pluck moves down an octave when half the pick rings longer",
+          "[belt_tension][pluck_engine]") {
+    // At a 110 Hz target 164 Hz is in the tone band, and a strong 2F with a line of its
+    // own at 328 outscores the faint tone. The tone at 82 rings far longer than 164:
+    // 164 is the belt's pull.
+    const auto s = ringing({{82.0f, 2.0f, 0.5f}, {164.0f, 40.0f, 0.15f}, {328.0f, 20.0f, 0.07f}});
+    const PluckReading r = read_pluck(s, kRate, 110.0f);
+    REQUIRE(r.found);
+    CHECK(r.frequency_hz == Catch::Approx(82.0f).margin(0.2f));
+}
+
+TEST_CASE("read_pluck moves up an octave from a frame line that dies faster than twice it",
+          "[belt_tension][pluck_engine]") {
+    // A frame line at 45 Hz with the belt at 90 outscores the belt with its faint 2F;
+    // the frame line dies fast and the belt rings on, so 45 is no tone of its own.
+    const auto s = ringing({{45.0f, 20.0f, 0.06f}, {90.0f, 40.0f, 0.4f}, {180.0f, 2.0f, 0.2f}});
+    const PluckReading r = read_pluck(s, kRate, 80.0f);
+    REQUIRE(r.found);
+    CHECK(r.frequency_hz == Catch::Approx(90.0f).margin(0.2f));
+}
+
+TEST_CASE("read_pluck gives no reading for a line that dies faster than twice it",
+          "[belt_tension][pluck_engine]") {
+    // A frame line at 45 Hz and a long line at 90 with nothing at twice it pair up like
+    // a tone and its pull, but a belt's tone outlasts its pull.
+    const auto s = ringing({{45.0f, 20.0f, 0.06f}, {90.0f, 5.0f, 0.4f}});
+    CHECK_FALSE(read_pluck(s, kRate, 80.0f).found);
 }
 
 namespace {

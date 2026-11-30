@@ -93,8 +93,12 @@ struct PluckReading {
     /// A tone was found in the band at all. A reading can be found and still fail
     /// the strength rule; frequency_hz then says where the best candidate was.
     bool found = false;
-    /// The stronger of F and 2F clears kStrongDb and the weaker kWeakDb.
+    /// The stronger of F and 2F clears kStrongDb and the weaker kWeakDb, and it is no
+    /// knock.
     bool clear = false;
+    /// A clear tone that dies within kKnockTauS with no belt's pull at twice it: a
+    /// knock on the toolhead or the frame, not a pluck.
+    bool knock = false;
 };
 
 /// A steady line stands this far over the floor around it (9 dB: a quiet recording
@@ -169,6 +173,10 @@ inline constexpr float kKnockTauS = 0.2f;
 /// A line at twice a fast-dying line this far under it (dB) is the knock's click, not
 /// a belt's pull.
 inline constexpr float kPullGapDb = 12.0f;
+/// A belt's tone rings at least this much longer than twice it: the pull goes with
+/// the swing squared, so it dies twice as fast. A pick whose half rings that much
+/// longer was the belt's 2F, and a pick that dies faster than twice it is no tone.
+inline constexpr float kHarmonicTauRatio = 1.4f;
 
 /// One line the toolhead rings at by itself.
 struct ToolheadLine {
@@ -238,6 +246,11 @@ ToolheadPrint learn_toolhead(const std::vector<std::vector<AccelSample>>& taps, 
  * @param toolhead The toolhead's fingerprint. Near one of its lines a tone counts
  *        only with a clear 2F, and a 2F on one of its lines counts no more than
  *        the tone.
+ *
+ * How long each line rings settles the octave: the pick moves down to half when that
+ * rings kHarmonicTauRatio longer than the pick, and up to twice when the pick dies
+ * faster than twice it; a pick that dies faster than twice it with nowhere to move is
+ * no belt's tone and gives no reading.
  */
 PluckReading read_pluck(const std::vector<AccelSample>& samples, float sample_rate, float target_hz,
                         const PluckBackground* background = nullptr,

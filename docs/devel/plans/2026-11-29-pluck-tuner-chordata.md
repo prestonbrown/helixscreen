@@ -30,13 +30,18 @@ and synthetic signals. Synthetic signals may only veto a change, never set a thr
    past the impact). Left for later: a tap line's rise at the onset (`_rises`, stage 5, which
    has the samples before the onset), a line on a belt's last reading (stage 6), and the
    narrow 0.3 Hz guard for long-ringing lines while the tone is picked (stage 7).
-4. **Ring time.** Per-line decay from the two halves of the window (`Halves::tau`, already
-   used by the taps): knock rejection (a tone dying within 0.2 s with no pull at 2F), octave
-   choice (the tone rings at least 1.4× longer than 2F), and the session-adaptive knock gap.
-   Its red tests: `knock_4` of the 2026-11-30 session reads as a clear 86 Hz belt today, and
-   `b_belt_82hz_2` takes its octave at a 110 Hz target.
+4. **Ring time.** Per-line decay from the two halves of the window (`Halves::tau`): knock
+   rejection (a clear tone dying within 0.2 s with no pull within 12 dB at 2F), octave choice
+   (down when half the pick rings 1.4× longer, up when the pick dies faster than twice it),
+   and no reading for a tone that dies faster than twice it. The reference Voron's belt tones
+   ring only about 0.15 s, under the knock limit; their pull at 2F keeps them from reading as
+   knocks. Left for stage 6, which has the session: the session-adaptive knock gap, and the
+   tie-break by the belt's last reading, which `b_belt_82hz_2` needs at a 110 Hz target (its
+   tone is too faint to time in either half).
 5. **Onsets and live readings.** Onsets from the band level (6 dB attack), 30 ms skip, 0.6 s
-   window, 0.45 s dead time, readings from 0.12 s after the onset past the pitch glide. Replaces
+   window (shorter when the next onset comes sooner), 0.45 s dead time, readings from 0.12 s
+   after the onset past the pitch glide. Its red test: `knock_4` of the 2026-11-30 session is
+   two knocks 0.3 s apart, read today as one clear 86 Hz window. Replaces
    the total-RMS gate (`kMinRmsRatio`) and the envelope-shape gate in `PluckDetector`.
 6. **Aggregation.** Each pluck shown live; the average of the last plucks that agree within
    1 Hz (up to 5); a 1 Hz other-belt guard; a guided A-then-B flow instead of Reset history.

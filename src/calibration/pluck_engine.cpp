@@ -364,6 +364,11 @@ struct Halves {
         }
         return 2.0f * half_s / std::log(ee / el); // power falls as e^(-2t/tau)
     }
+    /// The line at freq_hz is still there, kWeakDb clear, in the second half.
+    [[nodiscard]] bool late_line(float freq_hz) const {
+        const size_t k = near_step(late, freq_hz, 0.3f);
+        return late.power[k] / std::max(late_noise[k], 1e-30f) >= std::pow(10.0f, kWeakDb / 10.0f);
+    }
 };
 
 Halves halves_of(const std::vector<AccelSample>& samples, float sample_rate, float lo_hz,
@@ -682,18 +687,88 @@ PluckReading read_pluck(const std::vector<AccelSample>& samples, float sample_ra
         return out;
     }
 
+    // How long the lines ring settles the octave of the pick.
+    const Halves halves = halves_of(samples, sample_rate, lo, hi);
+    const bool timed =
+        halves.early.power.size() == s.power.size() && halves.late.power.size() == s.power.size();
+    const float weak = std::pow(10.0f, kWeakDb / 10.0f);
+    const auto climb_steps = static_cast<long>(kClimbHz / s.step_hz);
+    auto line_snr = [&](float freq_hz) {
+        if (freq_hz < s.lo_hz || freq_hz > s.freq(s.power.size() - 1)) {
+            return 0.0f;
+        }
+        return snr[near_step(s, freq_hz, 0.3f)];
+    };
+    // A line of its own, not the skirt of a strong line close by: the top within 1 Hz
+    // of it is the top within 3 Hz.
+    const auto own_reach = static_cast<long>(3.0f / s.step_hz);
+    auto own = [&](float freq_hz) {
+        const size_t j = near_step(s, freq_hz, 1.0f);
+        const auto a =
+            static_cast<std::ptrdiff_t>(j > static_cast<size_t>(own_reach) ? j - own_reach : 0);
+        const auto b = static_cast<std::ptrdiff_t>(std::min(s.power.size() - 1, j + own_reach));
+        return s.power[j] >= *std::max_element(s.power.begin() + a, s.power.begin() + b + 1);
+    };
+    // fl and 2fl ring like a belt's tone and twice it: the tone rings longer (1), dies
+    // faster (-1: not a belt's tone), or it can't be told (0).
+    auto harmonic = [&](float fl) {
+        if (!timed || guarded(2.0f * fl, true)) {
+            return 0; // twice it is the toolhead ringing: its own time, not the belt's
+        }
+        const float t1 = halves.tau(fl);
+        const float t2 = halves.tau(2.0f * fl);
+        if (t1 == 0.0f || t2 == 0.0f) {
+            return 0;
+        }
+        if (t1 < t2 && halves.late_line(2.0f * fl)) {
+            return -1;
+        }
+        return t1 >= kHarmonicTauRatio * t2 && halves.late_line(fl) ? 1 : 0;
+    };
+
+    float fk = interpolate_peak(s, climb(s.power, best, climb_steps));
+    float alt = 0.0f;
+    const float lh = fk / 2.0f;
+    if (lh >= band_lo + 2.0f * s.step_hz && line_snr(fk) >= strong && line_snr(lh) >= weak &&
+        !guarded(lh, false) && own(lh) && harmonic(lh) == 1) {
+        alt = lh; // the pick was the belt's 2F
+    }
+    if (alt == 0.0f && 2.0f * fk <= band_hi) {
+        // Up only on evidence at 4x the pick: the line at twice the pick has its own
+        // 2F, and the pick dies faster than it.
+        const float f2 = interpolate_peak(s, near_step(s, 2.0f * fk, 0.6f));
+        if (!guarded(f2, false) && line_snr(f2) >= std::max(strong, line_snr(fk)) &&
+            line_snr(2.0f * f2) >= weak && harmonic(fk) == -1) {
+            alt = f2;
+        }
+    }
+    if (alt == 0.0f && harmonic(fk) == -1) {
+        spdlog::debug("[PluckEngine] {:.2f} Hz dies faster than twice it: no belt's tone", fk);
+        return out;
+    }
+    if (alt != 0.0f) {
+        spdlog::debug("[PluckEngine] octave: {:.2f} Hz read as {:.2f} Hz", fk, alt);
+        best = climb(s.power, s.index(alt), climb_steps);
+    }
+
     const size_t k2 = s.index(2.0f * s.freq(best));
     float s1 = 0.0f, s2 = 0.0f;
     tone_and_twice(best, k2, &s1, &s2);
     out.found = true;
     out.tone_db = db(s1);
     out.twice_db = db(s2);
-    out.clear = std::max(out.tone_db, out.twice_db) >= kStrongDb &&
+
+    // A knock rings the toolhead or the frame at a line that dies fast, with only its
+    // click at twice it; a plucked belt's pull stands within kPullGapDb of its tone.
+    // Twice the tone on a toolhead line says nothing about a pull.
+    const bool pull = !guarded(s.freq(k2), true) && out.twice_db >= kWeakDb &&
+                      out.tone_db < out.twice_db + kPullGapDb;
+    out.knock = timed && out.tone_db >= kStrongDb && !pull && halves.tau(s.freq(best)) < kKnockTauS;
+    out.clear = !out.knock && std::max(out.tone_db, out.twice_db) >= kStrongDb &&
                 std::min(out.tone_db, out.twice_db) >= kWeakDb;
 
     // The stronger line places the reading: it stands furthest out of the noise, so
     // its peak is the least pulled by whatever rings beside it.
-    const auto climb_steps = static_cast<long>(kClimbHz / s.step_hz);
     if (s1 >= s2) {
         out.line = PluckLine::TONE;
         out.frequency_hz = interpolate_peak(s, climb(s.power, best, climb_steps));
@@ -704,7 +779,10 @@ PluckReading read_pluck(const std::vector<AccelSample>& samples, float sample_ra
 
     spdlog::debug("[PluckEngine] {:.2f} Hz from {} (F {:.1f} dB, 2F {:.1f} dB): {}",
                   out.frequency_hz, out.line == PluckLine::TONE ? "F" : "2F", out.tone_db,
-                  out.twice_db, out.clear ? "clear" : "not clear");
+                  out.twice_db,
+                  out.knock   ? "a knock"
+                  : out.clear ? "clear"
+                              : "not clear");
     return out;
 }
 
