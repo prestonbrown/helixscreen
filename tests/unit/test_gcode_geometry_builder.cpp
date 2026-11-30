@@ -645,6 +645,25 @@ TEST_CASE("GeometryBuilder: budget abort returns with flag set", "[gcode][budget
     REQUIRE(builder.was_budget_exceeded());
 }
 
+// The in-build check charges each strip's GPU copy too, as the tier estimate
+// does: a limit the compact geometry alone stays under still trips (#2227).
+TEST_CASE("GeometryBuilder: budget check counts the GPU copy of each strip",
+          "[gcode][budget][builder][2227]") {
+    const ParsedGCodeFile gcode = zigzag(10000, 0.5f);
+    SimplificationOptions opts;
+    opts.enable_merging = false;
+
+    GeometryBuilder unlimited;
+    unlimited.set_budget_tube_sides(4);
+    const size_t compact = unlimited.build(gcode, opts).memory_usage();
+
+    GeometryBuilder builder;
+    builder.set_budget_tube_sides(4);
+    builder.set_budget_limit(compact + compact / 5);
+    builder.build(gcode, opts);
+    REQUIRE(builder.was_budget_exceeded());
+}
+
 // ============================================================================
 // prepare_interleaved_buffers() Tests
 // ============================================================================

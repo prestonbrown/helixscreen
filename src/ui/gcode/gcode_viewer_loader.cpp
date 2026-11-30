@@ -130,7 +130,12 @@ build_3d_geometry_in_budget(const helix::gcode::ParsedGCodeFile& file, const cha
     // total_segments charged the budget for mass that never becomes geometry
     // and could downgrade tubes - or refuse 3D outright - on a tower-heavy
     // multi-color file.
-    auto budget_config = budget_mgr.select_tier(file.drawable_segments, budget, max_tris);
+    // The moving mesh is built beside the main geometry, so its budget is
+    // charged to every tier that will need one.
+    const size_t moving_budget =
+        helix::gcode::render_schedule::moving_budget_triangles(measured_rate);
+    auto budget_config =
+        budget_mgr.select_tier(file.drawable_segments, budget, max_tris, moving_budget);
 
     spdlog::info(
         "[GCode Viewer] {}: {}MB available, {}MB budget, driver '{}' tri cap {}, {} drawable of "
@@ -215,8 +220,6 @@ build_3d_geometry_in_budget(const helix::gcode::ParsedGCodeFile& file, const cha
     // faster GPU gets a denser mesh, and one that draws the whole model in a
     // moving frame gets none. Before any measurement the seed rate stands in:
     // the weakest GPU class the app plans for.
-    const size_t moving_budget =
-        helix::gcode::render_schedule::moving_budget_triangles(measured_rate);
     const size_t main_triangles =
         geometry->extrusion_triangle_count + geometry->travel_triangle_count;
     if (main_triangles > moving_budget) {

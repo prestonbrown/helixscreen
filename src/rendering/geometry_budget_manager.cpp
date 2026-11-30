@@ -49,9 +49,9 @@ std::string GeometryBudgetManager::read_render_driver_name() const {
     return render_driver_name_at("/sys/class/drm");
 }
 
-GeometryBudgetManager::BudgetConfig GeometryBudgetManager::select_tier(size_t segment_count,
-                                                                       size_t budget_bytes,
-                                                                       size_t max_triangles) const {
+GeometryBudgetManager::BudgetConfig
+GeometryBudgetManager::select_tier(size_t segment_count, size_t budget_bytes, size_t max_triangles,
+                                   size_t moving_mesh_triangles) const {
     if (budget_bytes == 0) {
         spdlog::info("[GeometryBudget] Zero budget — thumbnail only (tier 5)");
         return {.tier = 5,
@@ -68,12 +68,18 @@ GeometryBudgetManager::BudgetConfig GeometryBudgetManager::select_tier(size_t se
                 .budget_bytes = budget_bytes};
     }
 
-    size_t est_n16 = segment_count * kBytesPerSegN16;
-    size_t est_n8 = segment_count * kBytesPerSegN8;
-    size_t est_n4 = segment_count * kBytesPerSegN4;
-    size_t tris_n16 = segment_count * kTrisPerSegN16;
-    size_t tris_n8 = segment_count * kTrisPerSegN8;
-    size_t tris_n4 = segment_count * kTrisPerSegN4;
+    size_t tris_n16 = saturating_mul(segment_count, kTrisPerSegN16);
+    size_t tris_n8 = saturating_mul(segment_count, kTrisPerSegN8);
+    size_t tris_n4 = saturating_mul(segment_count, kTrisPerSegN4);
+    auto build_bytes = [&](size_t tris_per_seg) {
+        return estimate_build_bytes(saturating_mul(segment_count, tris_per_seg),
+                                    moving_mesh_triangles);
+    };
+    size_t est_n16 = build_bytes(kBuildTrisPerSegN16);
+    size_t est_n8 = build_bytes(kBuildTrisPerSegN8);
+    size_t est_n4 = build_bytes(kBuildTrisPerSegN4);
+    size_t est_n4_aggressive = build_bytes(kBuildTrisPerSegN4Aggressive);
+    size_t est_n4_fine = build_bytes(kBuildTrisPerSegN4Fine);
 
     // A tier qualifies only when both the byte estimate and (when a GPU
     // triangle budget is set) the triangle estimate fit; a tier the triangle
@@ -119,9 +125,11 @@ GeometryBudgetManager::BudgetConfig GeometryBudgetManager::select_tier(size_t se
                 .budget_bytes = budget_bytes,
                 .triangle_capped = tris_excluded_a_tier};
     }
-    if (est_n4 < budget_bytes && tris_fit(tris_n4)) {
+    // A capped tier 3 builds at the fine tolerance, so it is priced at it.
+    const size_t est_n4_low = tris_excluded_a_tier ? est_n4_fine : est_n4;
+    if (est_n4_low < budget_bytes && tris_fit(tris_n4)) {
         spdlog::info("[GeometryBudget] Tier 3 (low): est {}MB / {}MB budget{}",
-                     est_n4 / (1024 * 1024), budget_bytes / (1024 * 1024), tris_note(tris_n4));
+                     est_n4_low / (1024 * 1024), budget_bytes / (1024 * 1024), tris_note(tris_n4));
         return {.tier = 3,
                 .tube_sides = 4,
                 .simplification_tolerance = tris_excluded_a_tier ? 0.01f : 1.0f,
@@ -129,9 +137,10 @@ GeometryBudgetManager::BudgetConfig GeometryBudgetManager::select_tier(size_t se
                 .budget_bytes = budget_bytes,
                 .triangle_capped = tris_excluded_a_tier};
     }
-    if (est_n4 < budget_bytes * 2 && tris_fit(tris_n4)) {
+    if (est_n4_aggressive < budget_bytes * 2 && tris_fit(tris_n4)) {
         spdlog::info("[GeometryBudget] Tier 3 (aggressive): est {}MB / {}MB budget{}",
-                     est_n4 / (1024 * 1024), budget_bytes / (1024 * 1024), tris_note(tris_n4));
+                     est_n4_aggressive / (1024 * 1024), budget_bytes / (1024 * 1024),
+                     tris_note(tris_n4));
         return {.tier = 3,
                 .tube_sides = 4,
                 .simplification_tolerance = 2.0f,

@@ -22,6 +22,11 @@
 namespace helix {
 namespace gcode {
 
+// A strip expands to two triangles of PackedVertex (expand_strips), and the
+// budget charges exactly that for the GPU copy of each strip.
+static_assert(GeometryBudgetManager::kUploadBytesPerStrip == 6 * PackedVertex::stride(),
+              "the budget's GPU copy per strip must match the PackedVertex expansion");
+
 // PackedVertex Encoding Helpers
 
 void PackedVertex::encode_normal(const glm::vec3& n_in, int8_t out[2]) {
@@ -746,7 +751,11 @@ RibbonGeometry GeometryBuilder::build(const ParsedGCodeFile& gcode,
                     spdlog::info("[GCode::Builder] Build cancelled during emission");
                     return {};
                 }
-                size_t current_mem = geometry.memory_usage();
+                // The GPU copy of every strip so far is part of what this
+                // build will cost, the same as the tier estimate counts it.
+                size_t current_mem =
+                    geometry.memory_usage() +
+                    geometry.strips.size() * GeometryBudgetManager::kUploadBytesPerStrip;
                 float threshold = static_cast<float>(budget_limit_bytes_) *
                                   GeometryBudgetManager::kBudgetThreshold;
                 if (static_cast<float>(current_mem) > threshold) {
