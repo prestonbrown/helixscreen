@@ -119,6 +119,22 @@ TEST_CASE("parse_version() handles invalid version strings", "[version][parse]")
     }
 }
 
+TEST_CASE("parse_version() ignores whitespace at either end", "[version][parse]") {
+    // A version read from a file or a command's output carries its line end,
+    // and a JSON field can carry a blank.
+    auto plain = parse_version("\n 1.2.3\r\n");
+    REQUIRE(plain.has_value());
+    REQUIRE(plain->major == 1);
+    REQUIRE(plain->minor == 2);
+    REQUIRE(plain->patch == 3);
+
+    auto pre = parse_version("\t1.1.0-beta.1\n");
+    REQUIRE(pre.has_value());
+    REQUIRE(pre->prerelease == "beta.1");
+
+    REQUIRE(parse_version(" v1.2.3+sha.abc\n").has_value());
+}
+
 TEST_CASE("parse_version() rejects trailing garbage and a fourth number", "[version][parse]") {
     // After the numbers comes a prerelease, build metadata or nothing.
     CHECK_FALSE(parse_version("1abc").has_value());
