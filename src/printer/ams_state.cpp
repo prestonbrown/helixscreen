@@ -76,6 +76,45 @@ static_assert(RunoutGrace::kMaxSlots == AmsState::kMaxSlots, "one unload stamp p
 namespace ams_state_detail {
 
 namespace {
+
+/// @p slot without a spool name that only repeats the name of the tool it maps
+/// to, which a backend with nothing better fills the name with: it names the
+/// tool, which the sidebar's mounted line does, not the spool.
+helix::SlotInfo without_tool_name_as_spool_name(helix::SlotInfo slot) {
+    if (slot.mapped_tool < 0 || slot.spool_name.empty())
+        return slot;
+    for (const auto& tool : helix::ToolState::instance().tools()) {
+        if (tool.index == slot.mapped_tool && tool.name == slot.spool_name) {
+            slot.spool_name.clear();
+            break;
+        }
+    }
+    return slot;
+}
+
+/// Whether @p backend's positions are toolheads (a tool changer's tools).
+bool positions_are_heads(const helix::AmsBackend& backend) {
+    const helix::ui::LaneNoun noun = backend.lane_noun();
+    return noun == helix::ui::LaneNoun::Tool || noun == helix::ui::LaneNoun::Toolhead;
+}
+
+/// The loaded card's two lines where the position is a toolhead: the filament
+/// (its spool's name, else its material) over its colour. The head itself is
+/// named by the sidebar's mounted line above the card.
+std::pair<std::string, std::string> head_card_lines(const helix::SlotInfo& slot,
+                                                    const helix::SpoolIdentity* identity) {
+    const helix::FilamentLabelParts parts = helix::resolve_filament_label_parts(
+        without_tool_name_as_spool_name(slot), identity, /*color_fallback=*/{});
+    std::string colour = slot.color_name.empty()
+                             ? std::string(helix::ams::slot_color_name(slot.color_rgb))
+                             : slot.color_name;
+    // A name that is only the colour says nothing the second line does not.
+    const bool named = !parts.name.empty() && parts.name != slot.color_name;
+    std::string top = named ? parts.name : parts.material;
+    if (top.empty())
+        top = parts.name.empty() ? std::string(lv_tr("Filament")) : parts.name;
+    return {std::move(top), std::move(colour)};
+}
 // Shutdown flag to prevent async callbacks from accessing destroyed singleton
 std::atomic<bool> s_shutdown_flag{false};
 } // namespace
@@ -2086,10 +2125,9 @@ void AmsState::set_current_slot_header(AmsBackend& backend, const AmsSystemInfo&
                                        int slot_index) {
     char tmp[64];
     if (is_tool_changer(sys.type) && sys.units.empty()) {
-        // Pure tool changer with no AMS units: name the toolhead as its badge does
-        snprintf(
-            tmp, sizeof(tmp), "%s",
-            helix::ui::active_tool_lane_label(helix::ui::active_tool_noun(), slot_index).c_str());
+        // Pure tool changer with no AMS units: name the toolhead the slot is
+        snprintf(tmp, sizeof(tmp), "%s",
+                 helix::ui::active_slot_head_name_label(backend, slot_index).c_str());
     } else {
         std::string unit_display;
         for (const auto& unit : sys.units) {
@@ -2100,8 +2138,14 @@ void AmsState::set_current_slot_header(AmsBackend& backend, const AmsSystemInfo&
                 break;
             }
         }
+        // A position that is a toolhead names the head, with the G-code name it
+        // answers to where that is another number ("Tool 2 (T1)").
+        const helix::ui::LaneNoun noun = backend.lane_noun();
         const std::string slot_label =
-            helix::ui::active_tool_lane_label(backend.lane_noun(), slot_index);
+            ams_state_detail::positions_are_heads(backend)
+                ? helix::ui::active_slot_head_label(backend, sys, slot_index,
+                                                    helix::ui::ToolLabelForm::Full)
+                : helix::ui::active_tool_lane_label(noun, slot_index);
         if (!unit_display.empty() && sys.units.size() > 1) {
             snprintf(tmp, sizeof(tmp), "%s · %s", unit_display.c_str(), slot_label.c_str());
         } else {
@@ -2246,8 +2290,19 @@ void AmsState::sync_current_loaded_from_backend(const AmsSystemInfo& primary_inf
         // layer. AFC never populates color_name, so a guard on it alone falls
         // through to "Light Pink PLA" while the real name sits unread in
         // slot_info.spool_name.
-        {
-            auto identity = SpoolmanManager::find_identity(slot_info.spoolman_id);
+        // Where the position is a toolhead the sidebar's mounted line names it,
+        // so the card is the filament alone: its name over its colour.
+        const bool card_is_filament = ams_state_detail::positions_are_heads(*loaded_backend);
+        auto identity = SpoolmanManager::find_identity(slot_info.spoolman_id);
+        if (card_is_filament) {
+            const auto [top, colour] =
+                ams_state_detail::head_card_lines(slot_info, identity ? &*identity : nullptr);
+            set_current_material_text(colour.c_str());
+            if (!working_backend &&
+                strcmp(lv_subject_get_string(&current_slot_text_), top.c_str()) != 0) {
+                lv_subject_set_string(&current_slot_text_, top.c_str());
+            }
+        } else {
             std::string label =
                 helix::resolve_filament_label(slot_info, identity ? &*identity : nullptr,
                                               helix::ams::slot_color_name(slot_info.color_rgb));
@@ -2256,7 +2311,7 @@ void AmsState::sync_current_loaded_from_backend(const AmsSystemInfo& primary_inf
 
         // The header is written once per sync: an operation's working head
         // below takes it, so the carriage slot does not flash in first.
-        if (!working_backend) {
+        if (!working_backend && !card_is_filament) {
             set_current_slot_header(*loaded_backend, primary_info, slot_index);
         }
 

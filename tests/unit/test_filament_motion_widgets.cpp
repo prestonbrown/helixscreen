@@ -280,3 +280,99 @@ TEST_CASE_METHOD(XMLTestFixture, "filament_path_canvas streams chevrons for a ma
     process_lvgl(20);
     lv_obj_delete(canvas);
 }
+
+TEST_CASE_METHOD(XMLTestFixture,
+                 "filament_path_canvas streams with the operation, its way, until it ends",
+                 "[filament-chevrons][widget]") {
+    AnimationsOn on;
+    ui_filament_path_canvas_register();
+    auto* canvas =
+        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "filament_path_canvas", nullptr));
+    REQUIRE(canvas != nullptr);
+    ui_filament_path_canvas_set_active_slot(canvas, 0);
+    const auto action = [&](helix::AmsAction a) {
+        ui_filament_path_canvas_set_action(canvas, static_cast<int>(a));
+    };
+    const auto segment = [&](helix::PathSegment s) {
+        ui_filament_path_canvas_set_filament_segment(canvas, static_cast<int>(s));
+    };
+    segment(helix::PathSegment::LANE);
+    process_lvgl(500);
+    REQUIRE_FALSE(ui_filament_path_canvas_is_animating(canvas));
+
+    SECTION("a load streams toward the nozzle from its start and stops at the hub") {
+        action(helix::AmsAction::LOADING);
+        process_lvgl(20);
+        REQUIRE(ui_filament_path_canvas_is_animating(canvas)); // before any sensor moves
+        CHECK_FALSE(ui_filament_path_canvas_flow_reversed(canvas));
+        segment(helix::PathSegment::OUTPUT);
+        process_lvgl(500);
+        CHECK_FALSE(ui_filament_path_canvas_flow_reversed(canvas));
+        action(helix::AmsAction::IDLE); // the load ended at the hub, short of the nozzle
+        process_lvgl(20);
+        CHECK_FALSE(ui_filament_path_canvas_is_animating(canvas));
+    }
+    SECTION("an unload or an eject streams toward the spool and stops at the prep sensor") {
+        // AFC reports an eject as UNLOADING, the same as an unload.
+        action(helix::AmsAction::UNLOADING);
+        segment(helix::PathSegment::PREP);
+        process_lvgl(500); // past the segment slide: the stream outlives it
+        REQUIRE(ui_filament_path_canvas_is_animating(canvas));
+        CHECK(ui_filament_path_canvas_flow_reversed(canvas));
+        action(helix::AmsAction::IDLE);
+        process_lvgl(20);
+        CHECK_FALSE(ui_filament_path_canvas_is_animating(canvas));
+    }
+    SECTION("a load that fails partway stops with the error") {
+        action(helix::AmsAction::LOADING);
+        segment(helix::PathSegment::OUTPUT);
+        process_lvgl(500);
+        REQUIRE(ui_filament_path_canvas_is_animating(canvas));
+        action(helix::AmsAction::ERROR);
+        process_lvgl(20);
+        CHECK_FALSE(ui_filament_path_canvas_is_animating(canvas));
+    }
+    SECTION("with nothing running, a slide streams its own way for the slide alone") {
+        segment(helix::PathSegment::OUTPUT);
+        process_lvgl(20);
+        REQUIRE(ui_filament_path_canvas_is_animating(canvas));
+        CHECK_FALSE(ui_filament_path_canvas_flow_reversed(canvas));
+        process_lvgl(500);
+        CHECK_FALSE(ui_filament_path_canvas_is_animating(canvas));
+        segment(helix::PathSegment::LANE);
+        process_lvgl(20);
+        REQUIRE(ui_filament_path_canvas_is_animating(canvas));
+        CHECK(ui_filament_path_canvas_flow_reversed(canvas));
+        process_lvgl(500);
+        CHECK_FALSE(ui_filament_path_canvas_is_animating(canvas));
+    }
+    lv_obj_delete(canvas);
+}
+
+TEST_CASE_METHOD(
+    XMLTestFixture,
+    "filament_path_canvas restarts the stream when a queued eject moves to its next lane",
+    "[filament-chevrons][widget][eject]") {
+    AnimationsOn on;
+    ui_filament_path_canvas_register();
+    auto* canvas =
+        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "filament_path_canvas", nullptr));
+    REQUIRE(canvas != nullptr);
+    ui_filament_path_canvas_set_filament_segment(canvas,
+                                                 static_cast<int>(helix::PathSegment::PREP));
+    process_lvgl(500);
+    // Both ejects land in one status batch: the action reads UNLOADING throughout.
+    ui_filament_path_canvas_set_action(canvas, static_cast<int>(helix::AmsAction::UNLOADING));
+    ui_filament_path_canvas_set_working_slot(canvas, 1);
+    REQUIRE(ui_filament_path_canvas_is_animating(canvas));
+    // The first lane runs out to the spool: the stream ends at that end of the path.
+    ui_filament_path_canvas_set_filament_segment(canvas,
+                                                 static_cast<int>(helix::PathSegment::NONE));
+    process_lvgl(500);
+    REQUIRE_FALSE(ui_filament_path_canvas_is_animating(canvas));
+
+    ui_filament_path_canvas_set_working_slot(canvas, 2);
+    process_lvgl(20);
+    CHECK(ui_filament_path_canvas_is_animating(canvas));
+    lv_obj_delete(canvas);
+}

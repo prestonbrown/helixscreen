@@ -5,9 +5,9 @@
  * @brief Bg-thread detector helpers for LifetimeToken
  *
  * The token type itself is header-only (templated defer methods), so this TU
- * only owns the bg-thread anti-pattern detector — main-thread id capture +
- * per-callsite first-fire reporting. See header for the rule the detector
- * targets and `project_l081_recurrence_post_840.md` for cluster context.
+ * holds only the bg-thread anti-pattern detector (main-thread id capture and
+ * per-callsite first-fire reporting) and the skip-rate counters. See the header
+ * for the rule the detector targets.
  */
 
 #include "async_lifetime_guard.h"
@@ -44,16 +44,15 @@ pthread_t g_main_thread_id;
 ///
 /// Release builds (`HELIX_RELEASE_BUILD` defined by cross-compile targets in
 /// `mk/cross.mk`) ignore the env var AND compile out the abort branch so a
-/// stray env leak can never crash a user — the detector still emits the
+/// stray env leak can never crash a user: the detector still emits the
 /// telemetry anomaly + debug log. Native dev builds keep the abort so a real
-/// L081 anti-pattern fails loudly with the LR on stderr (snapmaker-u1 user
-/// 6d10417c hit this on 2026-05-14 with the env var somehow set; crash sig
-/// 307b6f48). `set_strict_bg_check(true)` still flips the flag in any build,
-/// but the release build has nothing to do with it.
+/// L081 anti-pattern fails loudly with the LR on stderr. `set_strict_bg_check(true)`
+/// still flips the flag in any build, but the release build has nothing to do
+/// with it.
 std::atomic<bool> g_strict_bg_check{false};
 
 /// Per-thread first-fire seen-set: TLS array of LRs already reported by
-/// THIS thread. 64 slots × sizeof(void*) = 512 bytes per thread, linear
+/// THIS thread. 64 slots, 512 bytes per thread on a 64-bit target, linear
 /// probe with cheap `>>4` hash. Each unique (thread, LR) pair fires at
 /// most one anomaly per session. Multiple bg threads hitting the same LR
 /// each get one report — interesting because each is a separate race vs.
@@ -181,13 +180,16 @@ bool on_main_thread() noexcept {
 //     first kMaxTrackedTags tags the process ever sees, and every producer
 //     that turns hot later is anonymised into "(other)" — losing exactly the
 //     tag this telemetry exists to surface.
-//   * All three skip paths fire on the LVGL main thread (they run inside
-//     UpdateQueue::process_pending's lambda dispatch). `take_snapshot` is
-//     also called from the main thread (TelemetryManager's periodic LVGL
-//     timer), so the increment-and-snapshot pair is single-threaded in
-//     practice. The atomics remain for documentation and for the rare case
-//     where a bg_cb's underlying queue_update fires outside the main thread
-//     (e.g. test fixtures driving process_pending manually).
+//   * Each of the three producers (both LifetimeToken::defer overloads and
+//     AsyncLifetimeGuard::bg_cb) checks the generation twice: before the
+//     enqueue on the calling thread (a background thread for bg_cb and for a
+//     defer from a background callback), and inside the queued body on the
+//     LVGL main thread (UpdateQueue::process_pending's lambda dispatch). A
+//     skipped callback is counted once, at whichever check fails; the
+//     pre-enqueue one returns before anything is queued. `take_snapshot` is
+//     called from the main thread (TelemetryManager's periodic LVGL timer,
+//     and once at shutdown), so the atomics exist for the pre-enqueue
+//     increments racing the drain.
 //   * Tag pointers are string literals per UpdateQueue::TaggedCallback's
 //     contract, so pointer-equality interning is sound and allocation-free.
 
@@ -268,9 +270,10 @@ SkipSnapshot take_snapshot() noexcept {
         // re-claims a slot on its next skip; skips are rare by construction, so
         // one cold-path scan per active tag per window costs nothing.
         //
-        // Both sides are main-thread-only. The worst a racing producer could do
-        // is land one increment in a slot mid-release, misattributing a single
-        // count to whichever tag claims that slot next. Negligible for a rate.
+        // The drain is main-thread-only, but a producer's pre-enqueue check can
+        // race it from a background thread. The worst that could do is land one
+        // increment in a slot mid-release, misattributing a single count to
+        // whichever tag claims that slot next. Negligible for a rate.
         g_counters[i].tag.store(nullptr, std::memory_order_release);
         if (c == 0)
             continue;

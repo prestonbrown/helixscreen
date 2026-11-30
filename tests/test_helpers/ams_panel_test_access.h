@@ -10,6 +10,12 @@ namespace helix {
 /// What a closed AMS panel keeps running, for the keep-alive tests.
 class AmsPanelTestAccess {
   public:
+    /// Stand in the memory reading a close samples. Pass
+    /// helix::get_system_memory_info to put the real one back.
+    static void set_memory_info_source(helix::MemoryInfo (*source)()) {
+        AmsPanel::memory_info_source_ = source;
+    }
+
     static bool is_open(const AmsPanel& p) {
         return p.open_;
     }

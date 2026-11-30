@@ -308,7 +308,7 @@ Key points for UI contributors:
 
 - **XML layouts load at runtime + hot reload by default** — edit `ui_xml/*.xml`, save, see changes immediately without rebuilding or restarting
 - **Design tokens are mandatory** — use `#space_md`, `#card_bg`, `<text_body>` instead of hardcoded values
-- **7 breakpoint tiers** based on screen height: micro (≤272px), tiny (≤390px), small (≤460px), medium (≤550px), large (≤700px), xlarge (701–1000px), xxlarge (>1000px)
+- **7 breakpoint tiers** based on the screen's narrow side, min(width, height): micro (≤272px), tiny (≤390px), small (≤460px), medium (≤550px), large (≤700px), xlarge (701–1000px), xxlarge (>1000px)
 - **Layout overrides** let you provide alternate XML for ultrawide, portrait, or tiny screens without touching the standard layouts
 - **Test at multiple sizes** with `-s WIDTHxHEIGHT`:
   ```bash

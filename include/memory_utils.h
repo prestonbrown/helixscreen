@@ -35,6 +35,16 @@
 
 namespace helix {
 
+/// Whether closed screens give back what they built: idle XML component
+/// definitions and, below the good RAM tier, the AMS and print status trees.
+/// Off on the ESP32, where registering a component again is a flash
+/// decompress and parse on every reopen, and the UI's RAM is budgeted apart.
+#if defined(HELIX_PLATFORM_ESP32)
+inline constexpr bool kReleaseClosedUi = false;
+#else
+inline constexpr bool kReleaseClosedUi = true;
+#endif
+
 /// Quiet time after the last overlay close before the heap is trimmed: long
 /// enough for the closed overlay's deferred deletes to have run.
 constexpr uint32_t kHeapTrimSettleMs = 3000;
@@ -56,6 +66,12 @@ constexpr uint32_t kHeapTrimMinIntervalMs = 30000;
 /// maxima of 47-117 MB: stranded, not a working pool. 16 MB would trim a fifth
 /// of all boots; 64 MB leaves 5% of boots holding 32-64 MB for hours.
 constexpr size_t kHeapTrimFreeThresholdBytes = 32u * 1024 * 1024;
+/// The same threshold on a constrained board (MemoryInfo::is_constrained_device).
+/// Its whole free arena stays under 4 MB at p99, so 32 MB never trims there.
+/// On a CC1 a trim takes 0.3-1.1 ms, and the first one (at the first deep
+/// sample after boot) returns 0.9-1.7 MB of pages the kernel would otherwise
+/// reclaim from Klipper and Moonraker.
+constexpr size_t kHeapTrimFreeThresholdConstrainedBytes = 1u * 1024 * 1024;
 /// Longest the periodic check goes without reading the allocator when the RSS
 /// gives it no reason to (see heap_read_due).
 constexpr uint32_t kHeapTrimReadBackstopMs = 5 * 60 * 1000;
@@ -97,7 +113,7 @@ struct HeapTrimState {
 /// Why heap_read_due() answered: whether the allocator is worth reading now.
 enum class HeapReadReason {
     kNotDue,   ///< the RSS has not risen and the backstop has not elapsed
-    kRssRose,  ///< the RSS rose by kHeapTrimFreeThresholdBytes above its low
+    kRssRose,  ///< the RSS rose by the trim threshold above its low
     kBackstop, ///< kHeapTrimReadBackstopMs elapsed (or nothing has been read yet)
 };
 
@@ -107,8 +123,10 @@ enum class HeapReadReason {
  * @param free_bytes allocator_free_bytes(); nothing to trim when unreadable.
  * @param now_ms Any millisecond counter that wraps at 2^32 (heap_trim_due).
  * @param reason What heap_read_due() answered for this read.
+ * @param threshold_bytes The device's trim threshold
+ *        (MemoryThresholds::heap_trim_free_bytes).
  *
- * Nothing to trim while unreadable or below kHeapTrimFreeThresholdBytes. A
+ * Nothing to trim while unreadable or below @p threshold_bytes. A
  * reading below the threshold also forgets the last trim and any pending RSS
  * rise: free space that fell that low was allocated again, and is a new rise
  * when it comes back. Otherwise a trim is due, once kHeapTrimMinIntervalMs
@@ -117,7 +135,7 @@ enum class HeapReadReason {
  *   chunks an earlier trim released faults their pages back in between two
  *   samples, so the RSS climbs while the free count reads as it did at that
  *   trim; or
- * - the free space stands kHeapTrimFreeThresholdBytes above its lowest reading
+ * - the free space stands @p threshold_bytes above its lowest reading
  *   since the last trim (free space that drops and returns to its old level
  *   is stranded again, its pages faulted back in on the way down).
  * A sample blocked by the floor is not consumed: the low, and an RSS rise,
@@ -125,7 +143,8 @@ enum class HeapReadReason {
  * when it answers true.
  */
 bool should_trim_heap_periodically(HeapTrimState& state, std::optional<size_t> free_bytes,
-                                   uint32_t now_ms, HeapReadReason reason);
+                                   uint32_t now_ms, HeapReadReason reason,
+                                   size_t threshold_bytes = kHeapTrimFreeThresholdBytes);
 
 /**
  * @brief What the periodic heap check keeps to decide when reading the
@@ -142,14 +161,15 @@ struct HeapReadGate {
  * @brief Whether the periodic heap check should read the allocator now.
  *
  * The RSS is already in hand at each sample, and no page can be stranded
- * before the RSS has risen by kHeapTrimFreeThresholdBytes above its lowest
+ * before the RSS has risen by @p threshold_bytes above its lowest
  * reading since the last read. So the allocator is read then, or once
  * kHeapTrimReadBackstopMs has passed without such a rise (memory released
  * elsewhere can hide stranded heap behind a flat RSS). Records the read in
  * @p gate unless it answers kNotDue. A rise wins over the backstop when both
  * hold, since a rise is what should_trim_heap_periodically() acts on.
  */
-HeapReadReason heap_read_due(HeapReadGate& gate, size_t rss_kb, uint32_t now_ms);
+HeapReadReason heap_read_due(HeapReadGate& gate, size_t rss_kb, uint32_t now_ms,
+                             size_t threshold_bytes = kHeapTrimFreeThresholdBytes);
 
 /**
  * @brief Return the allocator's free pages to the OS (glibc malloc_trim(0)).
@@ -308,6 +328,14 @@ struct MemoryInfo {
     /// Device tier: good (>= 448MB usable) - 512MB-class (AD5X), Desktop, Pi 4 2GB+
     bool is_good_device() const {
         return total_kb >= kTierNormalKb;
+    }
+
+    /// Whether a closed screen may keep its built widget tree so the next open
+    /// skips the build: only on the good tier, and only while memory is not
+    /// low. Smaller boards give the tree back on close and rebuild it on open.
+    /// Always true where kReleaseClosedUi is off.
+    bool keeps_closed_ui_trees() const {
+        return !kReleaseClosedUi || (is_good_device() && !is_low_memory());
     }
 
     /// Low-RAM tier (total RAM <= 2GB): these boards usually co-host Klipper

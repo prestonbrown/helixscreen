@@ -272,7 +272,8 @@ class GCodeFileModifier {
      * @brief Generate a temp file path for modified G-code
      *
      * @param original_path The original file path
-     * @return Unique temp path like /tmp/helixscreen_mod_XXXXXX.gcode
+     * @return <gcode_mod cache dir>/mod_XXXXXX_<filename>, or "" when no cache
+     *         directory is writable
      */
     [[nodiscard]] static std::string generate_temp_path(const std::string& original_path);
 

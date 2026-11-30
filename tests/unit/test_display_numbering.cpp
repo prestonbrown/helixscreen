@@ -11,6 +11,7 @@
 #include "lvgl.h"
 #include "lvgl/src/others/translation/lv_translation.h"
 #include "test_helpers/zero_lane_numbering.h"
+#include "tool_state.h"
 
 #include <optional>
 #include <vector>
@@ -327,6 +328,45 @@ TEST_CASE("the full tool label in Gcode style never doubles the G-code name",
                              ToolLabelForm::Full) == "Toolhead 3 (T2)");
 }
 
+TEST_CASE("the Short form counts in the printer's own style", "[numbering][tool_style][2030]") {
+    // Physical: the position, as the nozzle badge counts.
+    CHECK(tool_label_in_form(LaneNoun::Tool, ToolNumberStyle::Physical, "T0", 0,
+                             ToolLabelForm::Short) == "1");
+    // A configured name is counted as its neighbors are; the name belongs to
+    // the wide label.
+    CHECK(tool_label_in_form(LaneNoun::Tool, ToolNumberStyle::Physical, "Left", 3,
+                             ToolLabelForm::Short) == "4");
+    // Gcode: the G-code name the machine is labeled with.
+    CHECK(tool_label_in_form(LaneNoun::Tool, ToolNumberStyle::Gcode, "T0", 0,
+                             ToolLabelForm::Short) == "T0");
+    CHECK(tool_label_in_form(LaneNoun::Tool, ToolNumberStyle::Gcode, "T5", 2,
+                             ToolLabelForm::Short) == "T5");
+    CHECK(tool_label_in_form(LaneNoun::Tool, ToolNumberStyle::Gcode, "Left", 1,
+                             ToolLabelForm::Short) == "T1");
+    CHECK(tool_label_in_form(LaneNoun::Tool, ToolNumberStyle::Physical, "T0", -1,
+                             ToolLabelForm::Short)
+              .empty());
+
+    set_lane_numbering_from_zero(true);
+    CHECK(tool_label_in_form(LaneNoun::Tool, ToolNumberStyle::Physical, "T0", 0,
+                             ToolLabelForm::Short) == "0");
+    set_lane_numbering_from_zero(false);
+}
+
+TEST_CASE("a lane rig's toolhead badge keeps its extruder letter",
+          "[numbering][tool_style][2030]") {
+    // A head with no G-code name (tools name lanes): "E2" in either style.
+    const helix::HeadIdentity lane_head{{}, 1, {}};
+    for (const ToolNumberStyle style : {ToolNumberStyle::Physical, ToolNumberStyle::Gcode}) {
+        CHECK(head_toolhead_badge_label(style, lane_head) == extruder_label(1));
+    }
+    // A tool changer's head stays the narrow-cell number ("2"), or its T name.
+    const helix::HeadIdentity changer_head{"T1", 1, {}};
+    CHECK(head_toolhead_badge_label(ToolNumberStyle::Physical, changer_head) == "2");
+    CHECK(head_toolhead_badge_label(ToolNumberStyle::Gcode, changer_head) == "T1");
+    CHECK(head_toolhead_badge_label(ToolNumberStyle::Physical, helix::HeadIdentity{}).empty());
+}
+
 TEST_CASE("the Code form is the same in both styles", "[numbering][tool_style]") {
     for (ToolNumberStyle style : {ToolNumberStyle::Physical, ToolNumberStyle::Gcode}) {
         CHECK(tool_label_in_form(LaneNoun::Tool, style, "T0", 0, ToolLabelForm::Code) == "T0");
@@ -359,13 +399,13 @@ TEST_CASE("pick_tool_label_form takes the most informative form that fits", "[nu
     SECTION("room for the full label") {
         CHECK(pick_tool_label_form([](ToolLabelForm) { return true; }) == ToolLabelForm::Full);
     }
-    SECTION("only the G-code name fits") {
-        CHECK(pick_tool_label_form(fits_only(ToolLabelForm::Code)) == ToolLabelForm::Code);
-        // Full was tried first and refused; Code was then asked.
-        CHECK(asked == std::vector<ToolLabelForm>{ToolLabelForm::Full, ToolLabelForm::Code});
+    SECTION("only the number fits") {
+        CHECK(pick_tool_label_form(fits_only(ToolLabelForm::Short)) == ToolLabelForm::Short);
+        // Full was tried first and refused; Short was then asked, and Code never is.
+        CHECK(asked == std::vector<ToolLabelForm>{ToolLabelForm::Full, ToolLabelForm::Short});
     }
     SECTION("nothing fits: the shortest form, never nothing") {
-        CHECK(pick_tool_label_form(fits_only(std::nullopt)) == ToolLabelForm::Code);
+        CHECK(pick_tool_label_form(fits_only(std::nullopt)) == ToolLabelForm::Short);
     }
     SECTION("the first accepted form wins without asking the rest") {
         CHECK(pick_tool_label_form(fits_only(ToolLabelForm::Full)) == ToolLabelForm::Full);

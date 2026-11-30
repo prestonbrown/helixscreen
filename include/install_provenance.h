@@ -6,8 +6,10 @@
 /**
  * @brief Which channel installed this copy, and which firmware mod hosts it.
  *
- * Both answers go only into the opt-in telemetry and are always one word from
- * a fixed list, so a corrupted or hand-edited marker can never send free text.
+ * Both answers are always one word from a fixed list, so a corrupted or
+ * hand-edited marker can never send free text into the opt-in telemetry, which
+ * reads both. The host mod also chooses the firmware update provider
+ * (src/update/firmware_update.cpp#current_host_facts).
  */
 namespace helix::install_provenance {
 

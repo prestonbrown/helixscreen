@@ -92,6 +92,9 @@ class AmsBackendAfcTestHelper : public AmsBackendAfc {
     }
 
     AmsBackendAfcTestHelper() : AmsBackendAfc(nullptr, nullptr) {}
+    // With an API, for paths that read the print state.
+    AmsBackendAfcTestHelper(helix::IMoonrakerAPI* api, helix::IMoonrakerClient* client)
+        : AmsBackendAfc(api, client) {}
     // With a client, for paths that watch the console while a macro runs.
     explicit AmsBackendAfcTestHelper(helix::IMoonrakerClient* client)
         : AmsBackendAfc(nullptr, client) {}

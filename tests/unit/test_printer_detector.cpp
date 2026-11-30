@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../test_helpers/config_test_access.h"
+#include "../test_helpers/log_capture.h"
 #include "../test_helpers/printer_capture.h"
 #include "../test_helpers/scoped_env.h"
 #include "app_globals.h"
@@ -15,12 +16,14 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cctype>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <map>
 #include <set>
+#include <thread>
 #include <unistd.h>
 
 #include "../catch_amalgamated.hpp"
@@ -320,24 +323,20 @@ TEST_CASE("PrinterDetector: Subsequent calls use cached database", "[printer][da
 }
 
 TEST_CASE_METHOD(PrinterDetectorFixture,
-                 "PrinterDetector: detection works after database compaction (second printer add)",
+                 "PrinterDetector: detection matches while the resident database holds no "
+                 "heuristics",
                  "[printer][database][regression]") {
-    // Regression for the second-printer "Unknown" bug. Adding a second printer in
-    // the same process session failed to auto-detect because the first printer's
-    // detection (or startup auto-detect) ran compact_database(), which strips the
-    // heuristics arrays from the shared in-memory database to reclaim memory. A
-    // later detect() then found no heuristics on any printer and matched nothing,
-    // returning confidence 0 -> "Unknown".
-    //
-    // Real-world repro: Voron 2.4 + Creality K2 Plus on one Sonic Pad. The K2's
-    // Moonraker reported hostname "K2Plus-50C1", 141 objects (incl. box and
-    // motor_control), and corexy kinematics, yet detection returned confidence 0.
-
-    // Realistic Creality K2 Plus fingerprint (from on-device Moonraker discovery).
+    // Adding a second printer in one session runs detect() again after the
+    // first printer's detection and lookups have loaded the shared database.
+    // Real-world repro: Voron 2.4 + Creality K2 Plus on one Sonic Pad, where the
+    // K2 came back "Unknown".
     PrinterHardwareData k2_plus = printer_capture("creality_k2_plus");
 
-    // First detection (e.g. the first printer's auto-detect) succeeds. The
-    // K2Plus-50C1 hostname carries the model: the capture's own name-guard.
+    // A name lookup loads the resident database, which drops the heuristics.
+    REQUIRE_FALSE(PrinterDetector::get_preset_for_name("Creality K2 Plus").empty());
+    REQUIRE(PrinterDetector::get_load_status().loaded);
+    REQUIRE_FALSE(PrinterDetector::resident_holds_heuristics());
+
     auto first = PrinterDetector::detect(k2_plus);
     CAPTURE(first.type_name, first.confidence, first.runner_up_type_name,
             first.runner_up_confidence, first.margin(), first.tied_count);
@@ -345,21 +344,12 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
     REQUIRE(first.type_name == "Creality K2 Plus");
     REQUIRE(first.margin() >= PrinterDetector::kDetectMinMargin);
 
-    // Simulate what auto_detect_and_save() does after every detection: compact the
-    // shared database. This is the event that broke detection of the next printer.
-    PrinterDetector::compact_database();
-
-    // Adding a SECOND printer runs detect() again against the same global database.
-    // Before the fix this returned confidence 0 (heuristics stripped) -> "Unknown".
+    // Detection leaves nothing of its heuristics copy resident, and a second
+    // detection gives the same answer.
+    CHECK_FALSE(PrinterDetector::resident_holds_heuristics());
     auto second = PrinterDetector::detect(k2_plus);
-    REQUIRE(second.detected());
-    // The contract is equality with the pre-compaction answer, whatever that
-    // answer was - the specific winner is other tests' business.
     REQUIRE(second.type_name == first.type_name);
     REQUIRE(second.confidence == first.confidence);
-
-    // Restore the shared database so compaction does not leak into other tests.
-    PrinterDetector::reload();
 }
 
 // ============================================================================
@@ -2767,30 +2757,26 @@ TEST_CASE("Centauri Carbon preset buttons name only commands COSMOS defines",
 }
 
 // ============================================================================
-// Database Compact Tests
+// Resident Database Tests
 // ============================================================================
 
-TEST_CASE("PrinterDetector: compact_database strips heuristics, preserves lookups",
+TEST_CASE("PrinterDetector: resident database strips heuristics, preserves lookups",
           "[printer_detector][memory]") {
-    // Ensure database is loaded, then compact
     PrinterDetector::reload();
-    PrinterHardwareData hw;
-    hw.hostname = "some-random-printer-xyz";
-    PrinterDetector::detect(hw);
-    PrinterDetector::compact_database();
+    REQUIRE(PrinterDetector::get_load_status().loaded);
+    REQUIRE_FALSE(PrinterDetector::resident_holds_heuristics());
 
-    // After compact, image lookup and list building still work
-    SECTION("Image lookup works after compact") {
+    SECTION("Image lookup works") {
         std::string image = PrinterDetector::get_image_for_printer("FlashForge Adventurer 5M Pro");
         REQUIRE(!image.empty());
     }
 
-    SECTION("List building works after compact") {
+    SECTION("List building works") {
         const auto& names = PrinterDetector::get_list_names();
         REQUIRE(names.size() > 2); // More than just Custom/Other + Unknown
     }
 
-    SECTION("Filtered list (kinematics) works after compact") {
+    SECTION("Filtered list (kinematics) works") {
         const auto& delta_names = PrinterDetector::get_list_names("delta");
         const auto& all_names = PrinterDetector::get_list_names();
         // Delta-filtered list should be smaller than full list
@@ -2798,7 +2784,7 @@ TEST_CASE("PrinterDetector: compact_database strips heuristics, preserves lookup
         REQUIRE(delta_names.size() >= 2); // At least Custom/Other + Unknown
     }
 
-    SECTION("Pre-print options lookup works after compact") {
+    SECTION("Pre-print options lookup works") {
         auto set = PrinterDetector::get_pre_print_option_set("FlashForge Adventurer 5M Pro");
         // AD5M Pro has options in the database
         REQUIRE(!set.macro_name.empty());
@@ -3036,6 +3022,71 @@ TEST_CASE("PrinterDetector: loads printer_database.json from HELIX_DATA_DIR/asse
     // runs after this one in the same binary.
     PrinterDetector::reload();
 
+    fs::remove_all(temp_root);
+}
+
+TEST_CASE("PrinterDetector: lookups resolve names, ids and former names in database order",
+          "[printer][seed_resolution]") {
+    namespace fs = std::filesystem;
+    auto temp_root =
+        fs::temp_directory_path() / ("test_printer_detector_lookup_" + std::to_string(getpid()));
+
+    {
+        helix::ScopedEnv data_g("HELIX_DATA_DIR", nullptr);
+        helix::ScopedEnv config_g("HELIX_CONFIG_DIR", nullptr);
+        CwdGuard cwd_g;
+
+        fs::remove_all(temp_root);
+        fs::create_directories(temp_root / "assets" / "config");
+        fs::create_directories(temp_root / "config_dir");
+
+        // "shared" is entry 0's id and entry 1's name; "first" is entry 0's
+        // name and entry 2's id.
+        std::ofstream(temp_root / "assets" / "config" / "printer_database.json") << R"({
+                "printers": [
+                    { "id": "shared", "name": "First", "preset": "p0",
+                      "console_filter_patterns": ["zero"] },
+                    { "id": "one", "name": "Shared", "preset": "p1",
+                      "console_filter_patterns": ["one"], "aliases": ["Old One"] },
+                    { "id": "first", "name": "Two", "preset": "p2",
+                      "console_filter_patterns": ["two"] },
+                    { "id": "three", "name": "Three", "preset": "p3" },
+                    { "id": "four", "name": "Four", "preset": "p4" },
+                    { "id": "five", "name": "Five", "preset": "p5" }
+                ]
+            })";
+        setenv("HELIX_DATA_DIR", temp_root.c_str(), 1);
+        setenv("HELIX_CONFIG_DIR", (temp_root / "config_dir").c_str(), 1);
+        REQUIRE(chdir(temp_root.c_str()) == 0);
+        PrinterDetector::reload();
+        REQUIRE(PrinterDetector::get_load_status().total_printers == 6);
+
+        // Names match case-insensitively; an id never answers a name lookup.
+        CHECK(PrinterDetector::get_preset_for_name("SHARED") == "p1");
+        CHECK(PrinterDetector::get_preset_for_name("first") == "p0");
+        CHECK(PrinterDetector::get_preset_for_name("old one") == "p1");
+        CHECK(PrinterDetector::get_preset_for_name("five") == "p5");
+        CHECK(PrinterDetector::get_preset_for_name("one").empty());
+
+        // Where an id may answer, the earlier entry wins between id and name.
+        CHECK(PrinterDetector::get_console_filter_patterns("Shared") ==
+              std::vector<std::string>{"zero"});
+        CHECK(PrinterDetector::get_console_filter_patterns("First") ==
+              std::vector<std::string>{"zero"});
+        CHECK(PrinterDetector::get_console_filter_patterns("ONE") ==
+              std::vector<std::string>{"one"});
+
+        // More printers than lookups keep decoded, then the first again.
+        for (const char* name : {"Three", "Four", "Five", "Two", "Shared", "First"}) {
+            CHECK_FALSE(PrinterDetector::get_preset_for_name(name).empty());
+        }
+        CHECK(PrinterDetector::get_preset_for_name("Three") == "p3");
+
+        CHECK(PrinterDetector::get_name_for_preset("p2") == "Two");
+        CHECK(PrinterDetector::canonical_type_name("Old One") == "Shared");
+    }
+
+    PrinterDetector::reload();
     fs::remove_all(temp_root);
 }
 
@@ -3398,12 +3449,11 @@ TEST_CASE("PrinterDetector: wrong-typed entry fields read as absent", "[printer]
         setenv("HELIX_CONFIG_DIR", (temp_root / "config_dir").c_str(), 1);
         REQUIRE(chdir(temp_root.c_str()) == 0);
         REQUIRE_NOTHROW(PrinterDetector::reload());
-        REQUIRE_NOTHROW(PrinterDetector::compact_database());
 
         const std::string name = "Typed Printer";
         REQUIRE(PrinterDetector::get_print_start_profile(name).empty());
         REQUIRE(PrinterDetector::get_probe_type(name).empty());
-        REQUIRE(PrinterDetector::get_image_for_printer(name).empty());
+        REQUIRE(PrinterDetector::get_toolhead_style(name).empty());
         REQUIRE(PrinterDetector::get_toolhead_style(name).empty());
         REQUIRE(PrinterDetector::get_preset_for_name(name).empty());
         REQUIRE_FALSE(PrinterDetector::is_enclosed(name));
@@ -4967,4 +5017,80 @@ TEST_CASE("PrinterDetector: maintenance defaults come from the database row",
         for (const auto& d : PrinterDetector::get_maintenance_defaults("Not A Real Printer"))
             CHECK_FALSE(d.hours.has_value());
     }
+}
+
+TEST_CASE("PrinterDetector: a broken extension file is reported once, not once per detection",
+          "[printer][extensions]") {
+    namespace fs = std::filesystem;
+    auto temp_root =
+        fs::temp_directory_path() / ("test_printer_detector_once_" + std::to_string(getpid()));
+    {
+        helix::ScopedEnv data_g("HELIX_DATA_DIR", nullptr);
+        helix::ScopedEnv config_g("HELIX_CONFIG_DIR", nullptr);
+        CwdGuard cwd_g;
+
+        fs::remove_all(temp_root);
+        fs::create_directories(temp_root / "assets" / "config");
+        fs::create_directories(temp_root / "config_dir" / "printer_database.d");
+        std::ofstream(temp_root / "assets" / "config" / "printer_database.json") << R"({
+                "printers": [ { "id": "a", "name": "Alpha",
+                                "heuristics": [ { "type": "hostname_match", "field": "hostname",
+                                                  "pattern": "alpha", "confidence": 90,
+                                                  "reason": "host" } ] } ]
+            })";
+        std::ofstream(temp_root / "config_dir" / "printer_database.d" / "broken.json")
+            << "{ not json";
+        setenv("HELIX_DATA_DIR", temp_root.c_str(), 1);
+        setenv("HELIX_CONFIG_DIR", (temp_root / "config_dir").c_str(), 1);
+        REQUIRE(chdir(temp_root.c_str()) == 0);
+
+        LogCapture log;
+        PrinterDetector::reload();
+        PrinterHardwareData hw;
+        hw.hostname = "alpha-1";
+        REQUIRE(PrinterDetector::detect(hw).type_name == "Alpha");
+        REQUIRE(PrinterDetector::detect(hw).type_name == "Alpha");
+        CHECK(log.count_containing("broken.json: JSON parse error") == 1);
+
+        // An explicit reload is the user's retry, so it reports again.
+        PrinterDetector::reload();
+        CHECK(log.count_containing("broken.json: JSON parse error") == 2);
+    }
+    PrinterDetector::reload();
+    fs::remove_all(temp_root);
+}
+
+TEST_CASE("PrinterDetector: lookups from two threads at once agree with one thread",
+          "[printer][database]") {
+    PrinterDetector::reload();
+    // More names than the decoded-entry cache holds, so the threads evict
+    // each other's entries throughout.
+    const std::vector<std::string> names = {
+        "Voron 2.4",        "Creality K1", "FlashForge Adventurer 5M Pro",
+        "Creality K2 Plus", "Qidi Q2",     "Elegoo Centauri Carbon",
+        "Snapmaker U1",     "Prusa MK4"};
+    std::vector<std::string> want;
+    for (const auto& name : names) {
+        want.push_back(PrinterDetector::get_preset_for_name(name) + "|" +
+                       PrinterDetector::get_toolhead_style(name));
+    }
+    REQUIRE(std::count_if(want.begin(), want.end(),
+                          [](const std::string& w) { return w != "|"; }) >= 6);
+
+    std::atomic<int> mismatches{0};
+    auto hammer = [&](size_t offset) {
+        for (size_t i = 0; i < 2000; ++i) {
+            const size_t k = (i + offset) % names.size();
+            const std::string got = PrinterDetector::get_preset_for_name(names[k]) + "|" +
+                                    PrinterDetector::get_toolhead_style(names[k]);
+            if (got != want[k]) {
+                ++mismatches;
+            }
+        }
+    };
+    std::thread a(hammer, 0);
+    std::thread b(hammer, 3);
+    a.join();
+    b.join();
+    CHECK(mismatches == 0);
 }

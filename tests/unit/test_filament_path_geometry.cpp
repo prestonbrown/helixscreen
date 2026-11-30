@@ -587,262 +587,177 @@ TEST_CASE("route_polyline_filleted two-point degenerate is a single line",
     REQUIRE(p.segs[0].type == PathSeg::LINE);
 }
 
-// build_merge_fan — separation-by-construction hub merge
+// build_merge_bus: every lane drops onto one shared bus and runs along it into the hub
+
+// With an 8 px fillet a corner keeps a 12 px leg and a lane drops 18 px onto the bus.
 
 namespace {
-// Perpendicular distance between two PARALLEL line segments, measured as the
-// distance from segment b's start point to the infinite line through segment a.
-float parallel_sep(const PathPoint& a0, const PathPoint& a1, const PathPoint& b0) {
-    float dx = a1.x - a0.x, dy = a1.y - a0.y;
-    float len = std::sqrt(dx * dx + dy * dy);
-    if (len < 1e-6f)
-        return std::sqrt((b0.x - a0.x) * (b0.x - a0.x) + (b0.y - a0.y) * (b0.y - a0.y));
-    // |cross((b0 - a0), unit_dir)|
-    return std::fabs((b0.x - a0.x) * dy - (b0.y - a0.y) * dx) / len;
+// True when @p p lies on the line through (x0, y0) with slope @p k.
+bool on_line(const PathPoint& p, float x0, float y0, float k) {
+    return std::fabs(p.y - (y0 + k * (p.x - x0))) < 1e-3f;
 }
 } // namespace
 
-TEST_CASE("build_merge_fan single lane is a straight vertical", "[filament-path][geometry]") {
-    MergeLaneIn in[1] = {{100.0f, 0.0f}};
+TEST_CASE("build_merge_bus level outlets: a flat bus a drop below them into the hub's center",
+          "[filament-path][geometry][bus]") {
+    MergeLaneIn in[4] = {{20.0f, 0.0f}, {60.0f, 0.0f}, {140.0f, 0.0f}, {180.0f, 0.0f}};
+    CHECK(merge_bus_slope(in, 4) == 0.0f);
+    CHECK(merge_bus_y_at(in, 4, 100.0f, 8.0f) == Catch::Approx(18.0f));
+    CHECK(merge_bus_hub_top(in, 4, 100.0f, 8.0f) == Catch::Approx(30.0f));
+    MergeLaneOut out[4];
+    build_merge_bus(in, 4, /*hub_cx=*/100.0f, /*hub_top=*/30.0f, /*fillet_r=*/8.0f, out);
+    for (int i = 0; i < 4; ++i) {
+        CAPTURE(i);
+        CHECK(out[i].pts[0].x == in[i].slot_x);
+        CHECK(out[i].pts[0].y == 0.0f);
+        CHECK(out[i].pts[1].x == in[i].slot_x);
+        CHECK(out[i].pts[1].y == Catch::Approx(18.0f));
+        CHECK(out[i].pts[2].x == 100.0f);
+        CHECK(out[i].pts[2].y == Catch::Approx(18.0f));
+        CHECK(out[i].pts[3].x == 100.0f);
+        CHECK(out[i].pts[3].y == 30.0f);
+    }
+}
+
+TEST_CASE("build_merge_bus stepped outlets: the bus follows their slope, every drop equal",
+          "[filament-path][geometry][bus]") {
+    // Outlets stepping down a unit's slanted edge, 0.25 px per px.
+    MergeLaneIn in[4] = {{20.0f, 0.0f}, {60.0f, 10.0f}, {100.0f, 20.0f}, {140.0f, 30.0f}};
+    CHECK(merge_bus_slope(in, 4) == Catch::Approx(0.25f));
+    // Two lanes either side of the hub at x = 80.
+    MergeLaneOut out[4];
+    const float hub_top = merge_bus_hub_top(in, 4, 80.0f, 8.0f);
+    CHECK(hub_top == Catch::Approx(45.0f));
+    build_merge_bus(in, 4, 80.0f, hub_top, 8.0f, out);
+    for (int i = 0; i < 4; ++i) {
+        CAPTURE(i);
+        CHECK(out[i].pts[1].x == in[i].slot_x);
+        CHECK(out[i].pts[1].y - out[i].pts[0].y == Catch::Approx(18.0f));
+        CHECK(on_line(out[i].pts[1], 20.0f, 18.0f, 0.25f));
+        CHECK(on_line(out[i].pts[2], 20.0f, 18.0f, 0.25f));
+        CHECK(out[i].pts[2].x == 80.0f);
+        CHECK(out[i].pts[3].x == 80.0f);
+        CHECK(out[i].pts[3].y - out[i].pts[2].y == Catch::Approx(12.0f));
+    }
+    // Left of the hub a lane runs down the bus to it, right of it up the bus.
+    CHECK(out[0].pts[2].y > out[0].pts[1].y);
+    CHECK(out[3].pts[2].y < out[3].pts[1].y);
+}
+
+TEST_CASE("build_merge_bus one lane drops straight in over the hub, jogs over to one beside it",
+          "[filament-path][geometry][bus]") {
+    MergeLaneIn in[1] = {{50.0f, 5.0f}};
+    CHECK(merge_bus_slope(in, 1) == 0.0f);
     MergeLaneOut out[1];
-    build_merge_fan(in, 1, /*hub_cx=*/100.0f, /*hub_top=*/120.0f, /*hub_w=*/90.0f,
-                    /*entry_margin=*/8.0f, /*fillet_r=*/8.0f, /*max_slope=*/1.2f, out);
-    // Entry lands dead-center on the hub; every waypoint shares slot_x == hub_cx,
-    // so the polyline collapses to a plain vertical (dx == 0).
-    REQUIRE(out[0].pts[0].x == Catch::Approx(100.0f));
-    REQUIRE(out[0].pts[2].x == Catch::Approx(100.0f));
-    REQUIRE(out[0].pts[3].x == Catch::Approx(100.0f));
-    REQUIRE(out[0].pts[3].y == Catch::Approx(120.0f));
+    build_merge_bus(in, 1, 50.0f, 100.0f, 8.0f, out);
+    for (const PathPoint& p : out[0].pts)
+        CHECK(p.x == 50.0f);
+    CHECK(out[0].pts[3].y == 100.0f);
+
+    build_merge_bus(in, 1, 80.0f, 100.0f, 8.0f, out);
+    CHECK(out[0].pts[1].y == Catch::Approx(23.0f));
+    CHECK(out[0].pts[2].x == 80.0f);
+    CHECK(out[0].pts[2].y == Catch::Approx(23.0f));
 }
 
-TEST_CASE("build_merge_fan entries are strictly ordered (no crossings)",
-          "[filament-path][geometry]") {
-    // 4 lanes left-to-right; entries must come out left-to-right too.
-    MergeLaneIn in[4] = {{20.0f, 0.0f}, {60.0f, 0.0f}, {140.0f, 0.0f}, {180.0f, 0.0f}};
-    MergeLaneOut out[4];
-    build_merge_fan(in, 4, /*hub_cx=*/100.0f, /*hub_top=*/120.0f, /*hub_w=*/90.0f,
-                    /*entry_margin=*/8.0f, /*fillet_r=*/8.0f, /*max_slope=*/1.2f, out);
-    for (int i = 1; i < 4; ++i)
-        REQUIRE(out[i].pts[2].x > out[i - 1].pts[2].x);
-    // Outermost entries inset ~8px from each hub-top end (hub spans 55..145).
-    REQUIRE(out[0].pts[2].x == Catch::Approx(100.0f - (90.0f - 16.0f) / 2.0f).margin(0.5));
-    REQUIRE(out[3].pts[2].x == Catch::Approx(100.0f + (90.0f - 16.0f) / 2.0f).margin(0.5));
-}
-
-TEST_CASE("build_merge_fan same-side diagonals are parallel and separated",
-          "[filament-path][geometry]") {
-    // AFC-like: 4 lanes, sensor row at y=0, hub top well below. Two lanes land on
-    // each side of the hub center after the widened entry spread.
-    MergeLaneIn in[4] = {{20.0f, 0.0f}, {60.0f, 0.0f}, {140.0f, 0.0f}, {180.0f, 0.0f}};
-    MergeLaneOut out[4];
-    build_merge_fan(in, 4, /*hub_cx=*/100.0f, /*hub_top=*/120.0f, /*hub_w=*/90.0f,
-                    /*entry_margin=*/8.0f, /*fillet_r=*/8.0f, /*max_slope=*/1.2f, out);
-
-    auto slope = [](const MergeLaneOut& o) {
-        float dx = o.pts[2].x - o.pts[1].x;
-        float dy = o.pts[2].y - o.pts[1].y;
-        return (std::fabs(dx) > 1e-3f) ? dy / dx : 0.0f;
-    };
-
-    // Lanes 0,1 are on the left side; their diagonals must share one slope.
-    // Lanes 2,3 mirror on the right. (Slopes are signed; same side => same sign
-    // and equal magnitude shape, so compare directly within a side.)
-    REQUIRE(slope(out[0]) == Catch::Approx(slope(out[1])).margin(1e-3));
-    REQUIRE(slope(out[2]) == Catch::Approx(slope(out[3])).margin(1e-3));
-
-    // Parallel diagonals never converge: perpendicular separation between adjacent
-    // same-side diagonals must stay well above the tube gauge (~6-8px). The
-    // widened entries put it comfortably past 10px here.
-    float sep_left = parallel_sep(out[0].pts[1], out[0].pts[2], out[1].pts[1]);
-    float sep_right = parallel_sep(out[2].pts[1], out[2].pts[2], out[3].pts[1]);
-    REQUIRE(sep_left > 10.0f);
-    REQUIRE(sep_right > 10.0f);
-}
-
-namespace {
-// Length of leg pts[i]->pts[i+1] of a merge-lane polyline.
-float leg_len(const MergeLaneOut& o, int i) {
-    return dist(o.pts[i], o.pts[i + 1]);
-}
-} // namespace
-
-// The bug fix: every interior vertex of every generated lane must have BOTH
-// adjoining legs at least fillet_r long, so route_polyline_filleted's half-leg
-// trim clamp can sweep the corner at the full radius instead of collapsing to a
-// starved arc or a sharp mitered notch. The corners most at risk are the FIRST
-// (just below the sensor) and LAST (just above the hub) verticals.
-TEST_CASE("build_merge_fan reserves fillet room at every corner", "[filament-path][geometry]") {
-    const float kFilletR = 8.0f;
-
-    auto check_lane_legs = [&](const MergeLaneOut& o, const char* label) {
-        INFO(label);
-        // Interior vertices are pts[1] and pts[2]; each touches two legs.
-        // Leg 0 (first vertical, start_y -> y_bend) and leg 2 (last vertical,
-        // approach_y -> hub_top) are the ones at risk of starving. The middle
-        // diagonal (leg 1) may legitimately vanish for a lane directly above its
-        // entry (dx ~ 0) -> the polyline collapses to a plain vertical there, so a
-        // zero-length middle leg is allowed; when it is non-trivial it must also be
-        // long enough to host both adjoining fillets.
-        float l0 = leg_len(o, 0);
-        float l1 = leg_len(o, 1);
-        float l2 = leg_len(o, 2);
-        REQUIRE(l0 >= kFilletR);
-        REQUIRE(l2 >= kFilletR);
-        // Middle diagonal: either degenerate (collinear collapse) or long enough
-        // to seat both corner fillets.
-        bool degenerate = std::fabs(o.pts[1].x - o.pts[2].x) < 1e-2f;
-        if (!degenerate)
-            REQUIRE(l1 >= kFilletR);
-    };
-
-    // AFC-like fan: 4 lanes, sensors across the top, hub well below. The steepest
-    // outer lanes are the ones whose first/last legs are most likely to collapse.
-    {
-        MergeLaneIn in[4] = {{20.0f, 0.0f}, {60.0f, 0.0f}, {140.0f, 0.0f}, {180.0f, 0.0f}};
-        MergeLaneOut out[4];
-        build_merge_fan(in, 4, /*hub_cx=*/100.0f, /*hub_top=*/120.0f, /*hub_w=*/90.0f,
-                        /*entry_margin=*/8.0f, kFilletR, /*max_slope=*/1.2f, out);
-        for (int i = 0; i < 4; ++i)
-            check_lane_legs(out[i], "afc-4 lane");
-    }
-
-    // Tighter geometry: shallow hub (small vertical budget) stresses the reserve —
-    // approach_y and min_bend_y must still leave each vertical >= fillet_r.
-    {
-        MergeLaneIn in[3] = {{30.0f, 10.0f}, {100.0f, 10.0f}, {170.0f, 10.0f}};
-        MergeLaneOut out[3];
-        build_merge_fan(in, 3, /*hub_cx=*/100.0f, /*hub_top=*/70.0f, /*hub_w=*/120.0f,
-                        /*entry_margin=*/8.0f, kFilletR, /*max_slope=*/1.2f, out);
-        for (int i = 0; i < 3; ++i)
-            check_lane_legs(out[i], "shallow-hub lane");
-    }
-
-    // Staggered sensors (different start_y per lane): the per-lane first-leg floor
-    // must hold for each lane's own start_y, not just the deepest.
-    {
-        MergeLaneIn in[3] = {{30.0f, 0.0f}, {100.0f, 25.0f}, {170.0f, 50.0f}};
-        MergeLaneOut out[3];
-        build_merge_fan(in, 3, /*hub_cx=*/100.0f, /*hub_top=*/130.0f, /*hub_w=*/110.0f,
-                        /*entry_margin=*/8.0f, kFilletR, /*max_slope=*/1.2f, out);
-        for (int i = 0; i < 3; ++i) {
-            check_lane_legs(out[i], "staggered lane");
-            // First leg must clear THIS lane's own sensor by >= fillet_r.
-            REQUIRE(out[i].pts[1].y - out[i].pts[0].y >= kFilletR);
-        }
-    }
-}
-
-TEST_CASE("compact merge fans leave room for tube glow through rounded bends",
-          "[filament-path][geometry][fan-clearance]") {
-    const float separation = GENERATE(15.0f, 19.0f, 24.0f);
-    for (int count : {2, 3, 4, 8}) {
-        for (float height : {200.0f, 240.0f, 300.0f, 400.0f}) {
-            CAPTURE(count, height, separation);
-            MergeLaneIn in[8];
-            MergeLaneOut fan[8];
-            const float span = 360.0f;
-            for (int i = 0; i < count; ++i)
-                in[i] = {span * i / (count - 1), height * 0.1f};
-            // Cover compact tube/glow widths and larger high-resolution sensors.
-            const float tube_end = height * 0.25f - 4;
-            float width = merge_fan_width(in, count, span / 2, tube_end, 82, span + 16, 8, 8, 1.2f,
-                                          separation);
-            REQUIRE(width >= 82);
-            REQUIRE(width <= span + 16);
-            build_merge_fan(in, count, span / 2, tube_end, width, 8, 8, 1.2f, fan);
-            std::vector<PathPoint> previous;
-            for (int i = 0; i < count; ++i) {
-                FilamentPath path;
-                route_polyline_filleted(path, fan[i].pts, 4, 8);
-                float length = path_length(path);
-                std::vector<PathPoint> samples;
-                for (int s = 0; s <= 500; ++s)
-                    samples.push_back(path_point_at(path, length * s / 500));
-                float nearest = 10000;
-                for (auto a : previous)
-                    for (auto b : samples)
-                        nearest = std::min(nearest, dist(a, b));
-                if (!previous.empty()) {
-                    CAPTURE(width, nearest, i);
-                    REQUIRE(nearest >= separation - 0.1f);
-                }
-                previous = std::move(samples);
-            }
-        }
-    }
-}
-
-TEST_CASE("merge fan fitting preserves sufficient widths and respects bounds",
-          "[filament-path][geometry][fan-clearance]") {
-    MergeLaneIn in[4] = {{0, 0}, {40, 0}, {80, 0}, {120, 0}};
-    CHECK(merge_fan_width(in, 4, 60, 120, 90, 136, 8, 8, 1.2f, 15) == 90);
-    CHECK(merge_fan_width(in, 4, 60, 30, 50, 80, 8, 8, 1.2f, 15) == 80);
-    CHECK(merge_fan_width(in, 1, 0, 30, 50, 80, 8, 8, 1.2f, 15) == 50);
-    CHECK(merge_fan_width(nullptr, 0, 0, 30, 50, 80, 8, 8, 1.2f, 15) == 50);
-    MergeLaneIn pair[2] = {{0, 20}, {360, 20}};
-    CHECK(merge_fan_width(pair, 2, 180, 50, 82, 376, 8, 8, 1.2f, 15) == 82);
-}
-
-namespace {
-
-// Nearest distance between neighbouring lanes' centerlines, sampled 500 times per lane.
-float neighbour_clearance(const MergeLaneOut* fan, int count) {
-    float nearest = 10000;
-    std::vector<PathPoint> previous;
-    for (int i = 0; i < count; ++i) {
-        FilamentPath path;
-        route_polyline_filleted(path, fan[i].pts, 4, 8);
-        const float length = path_length(path);
-        std::vector<PathPoint> samples;
-        for (int s = 0; s <= 500; ++s)
-            samples.push_back(path_point_at(path, length * s / 500));
-        for (auto a : previous)
-            for (auto b : samples)
-                nearest = std::min(nearest, dist(a, b));
-        previous = std::move(samples);
-    }
-    return nearest;
-}
-
-} // namespace
-
-// The detail canvas as measured on the afc mock: 470x294 at 800x480 and 285x138
-// at micro (480x272). Separation is the tube gauge (5 at both) + halo (6) + 2 px
-// between halos; neighbouring hub-entry bands (gauge + 10 long) need 17 px.
-TEST_CASE("merge fans on the measured detail canvases clear tube, halo and bands",
-          "[filament-path][geometry][fan-clearance]") {
-    struct Canvas {
-        const char* name;
-        float w, h;
-    };
-    const Canvas canvas =
-        GENERATE(Canvas{"micro 285x138", 285, 138}, Canvas{"800x480 470x294", 470, 294});
-    const int count = GENERATE(8, 4, 2);
-    CAPTURE(canvas.name, count);
-
-    constexpr float kSensorR = 4, SEPARATION = 13, kMargin = 8, BAND_STEP = 17;
+TEST_CASE("build_merge_bus eight lanes share one bus end over the hub",
+          "[filament-path][geometry][bus]") {
     MergeLaneIn in[8];
-    for (int i = 0; i < count; ++i)
-        in[i] = {canvas.w * (i + 0.5f) / count, 0.10f * canvas.h + kSensorR};
-    const float slot_span = in[count - 1].slot_x - in[0].slot_x;
-    const float tube_end = 0.25f * canvas.h - kSensorR;
-    const float min_width = (count - 1) * 22.0f + 2 * kMargin;
-    const float max_width = slot_span + 2 * kMargin;
+    for (int i = 0; i < 8; ++i)
+        in[i] = {10.0f + 50.0f * (float)i, 5.0f * (float)i};
+    CHECK(merge_bus_slope(in, 8) == Catch::Approx(0.1f));
+    MergeLaneOut out[8];
+    build_merge_bus(in, 8, 185.0f, 60.0f, 8.0f, out);
+    for (int i = 0; i < 8; ++i) {
+        CAPTURE(i);
+        CHECK(out[i].pts[1].y - out[i].pts[0].y == Catch::Approx(18.0f));
+        CHECK(out[i].pts[2].x == out[0].pts[2].x);
+        CHECK(out[i].pts[2].y == out[0].pts[2].y);
+    }
+    CHECK(out[0].pts[2].y == Catch::Approx(18.0f + 0.1f * 175.0f));
+}
 
-    const float width = merge_fan_width(in, count, canvas.w / 2, tube_end, min_width, max_width,
-                                        kMargin, 8, 1.2f, SEPARATION);
-    MergeLaneOut fan[8];
-    build_merge_fan(in, count, canvas.w / 2, tube_end, width, kMargin, 8, 1.2f, fan);
-    const float clearance = neighbour_clearance(fan, count);
-    const float entry_step = (width - 2 * kMargin) / (count - 1);
-    CAPTURE(width, max_width, clearance, entry_step);
+namespace {
+// Each waypoint at or below the one before it: the route never climbs.
+bool descends(const MergeLaneOut& o) {
+    for (int k = 1; k < 4; ++k)
+        if (o.pts[k].y < o.pts[k - 1].y)
+            return false;
+    return true;
+}
+} // namespace
 
-    // The micro fan zone is shorter than the two fillet legs, so only vertical
-    // drops clear there: the hub widens to the slot row, at the clamp.
-    if (canvas.w > 285)
-        CHECK(width < max_width); // fitted, not clamped
-    CHECK(clearance >= SEPARATION - 0.1f);
-    CHECK(entry_step >= BAND_STEP);
+TEST_CASE("build_merge_bus never climbs back to a hub that stands too high",
+          "[filament-path][geometry][bus]") {
+    MergeLaneIn level[3] = {{0.0f, 0.0f}, {50.0f, 0.0f}, {100.0f, 0.0f}};
+    MergeLaneOut out[3];
+    SECTION("room for the hub's leg: the drops shorten, the bus stays a leg over the hub") {
+        build_merge_bus(level, 3, 50.0f, 24.0f, 8.0f, out);
+        for (int i = 0; i < 3; ++i) {
+            CAPTURE(i);
+            CHECK(descends(out[i]));
+            CHECK(out[i].pts[1].y == Catch::Approx(12.0f));
+            CHECK(out[i].pts[2].y == Catch::Approx(12.0f));
+            CHECK(out[i].pts[3].y == 24.0f);
+        }
+    }
+    SECTION("a hub over the lanes' own row: the bus runs along that row and ends there") {
+        build_merge_bus(level, 3, 50.0f, -5.0f, 8.0f, out);
+        for (int i = 0; i < 3; ++i) {
+            CAPTURE(i);
+            CHECK(descends(out[i]));
+            CHECK(out[i].pts[1].y == 0.0f);
+            CHECK(out[i].pts[2].y == 0.0f);
+        }
+    }
+    SECTION("a sloped bus is pulled up whole: its end over the hub stays on its line") {
+        MergeLaneIn stepped[2] = {{0.0f, 0.0f}, {100.0f, 20.0f}};
+        build_merge_bus(stepped, 2, 50.0f, 30.0f, 8.0f, out);
+        for (int i = 0; i < 2; ++i) {
+            CAPTURE(i);
+            CHECK(out[i].pts[1].y >= out[i].pts[0].y);
+            CHECK(on_line(out[i].pts[1], 0.0f, out[0].pts[1].y, 0.2f));
+            CHECK(on_line(out[i].pts[2], 0.0f, out[0].pts[1].y, 0.2f));
+            CHECK(out[i].pts[3].y - out[i].pts[2].y == Catch::Approx(12.0f));
+        }
+    }
+}
+
+TEST_CASE("build_merge_bus lowers the whole bus for a lane below the outer two",
+          "[filament-path][geometry][bus]") {
+    // Lane 1 starts 25 px below the line through lanes 0 and 2 (slope 0.1).
+    MergeLaneIn in[3] = {{0.0f, 0.0f}, {50.0f, 30.0f}, {100.0f, 10.0f}};
+    MergeLaneOut out[3];
+    build_merge_bus(in, 3, 50.0f, 100.0f, 8.0f, out);
+    // Every lane on one line, lane 1 dropping the full 18 px, the others more.
+    for (int i = 0; i < 3; ++i) {
+        CAPTURE(i);
+        CHECK(on_line(out[i].pts[1], 0.0f, 43.0f, 0.1f));
+        CHECK(out[i].pts[1].y - out[i].pts[0].y >= 18.0f - 1e-3f);
+    }
+    CHECK(out[1].pts[1].y - out[1].pts[0].y == Catch::Approx(18.0f));
+    // A load band's room holds for that lane too.
+    build_merge_bus(in, 3, 50.0f, 100.0f, 8.0f, out, /*min_drop=*/24.0f);
+    CHECK(out[1].pts[1].y - out[1].pts[0].y == Catch::Approx(24.0f));
+}
+
+TEST_CASE("merge_bus_hub_top keeps the sloped bus a leg clear of the hub's downhill corner",
+          "[filament-path][geometry][bus]") {
+    // Slope 0.25, down to the right; the hub at x = 80, half its width 20 px.
+    MergeLaneIn in[4] = {{20.0f, 0.0f}, {60.0f, 10.0f}, {100.0f, 20.0f}, {140.0f, 30.0f}};
+    CHECK(merge_bus_hub_top(in, 4, 80.0f, 8.0f) == Catch::Approx(45.0f));
+    CHECK(merge_bus_hub_top(in, 4, 80.0f, 8.0f, 0.0f, 20.0f, 20.0f) == Catch::Approx(50.0f));
+    // Uphill the bus stands higher over the hub's rows: nothing to clear there.
+    CHECK(merge_bus_hub_top(in, 4, 80.0f, 8.0f, 0.0f, 100.0f, 0.0f) == Catch::Approx(45.0f));
+    // The bus runs no further downhill than its outermost lane: 60 px here.
+    CHECK(merge_bus_hub_top(in, 4, 80.0f, 8.0f, 0.0f, 0.0f, 100.0f) == Catch::Approx(60.0f));
+}
+
+TEST_CASE("merge_bus_slope: lanes in one column, or none, lie flat",
+          "[filament-path][geometry][bus]") {
+    MergeLaneIn stacked[2] = {{40.0f, 0.0f}, {40.0f, 30.0f}};
+    CHECK(merge_bus_slope(stacked, 2) == 0.0f);
+    CHECK(merge_bus_slope(nullptr, 0) == 0.0f);
 }
 
 // dash_polyline: one dash phase along the whole path
@@ -951,4 +866,39 @@ TEST_CASE("dash_polyline degenerate input gives nothing", "[filament-path][geome
     CHECK(dash_polyline(same, 2, 6.0f, 4.0f).empty());
     CHECK(dash_polyline(two, 2, 0.0f, 4.0f).empty());
     CHECK(dash_polyline(nullptr, 2, 6.0f, 4.0f).empty());
+}
+
+TEST_CASE("path_project finds the nearest point's distance along the path",
+          "[filament-path][geometry]") {
+    // Down 100, a clockwise quarter arc of radius 20 turning toward -x, then left 50.
+    FilamentPath p;
+    p.add_line(100.0f, 0.0f, 100.0f, 100.0f);
+    p.add_arc(80.0f, 100.0f, 20.0f, 0.0f, PI / 2.0f);
+    p.add_line(80.0f, 120.0f, 30.0f, 120.0f);
+    const float arc = 20.0f * PI / 2.0f;
+    float d = -1.0f;
+
+    SECTION("beside the first line") {
+        CHECK(path_project(p, {103.0f, 40.0f}, &d) == Catch::Approx(40.0f).margin(0.01f));
+        CHECK(d == Catch::Approx(3.0f).margin(0.01f));
+    }
+    SECTION("on the arc, half way round") {
+        const PathPoint mid{80.0f + 20.0f * std::cos(PI / 4.0f),
+                            100.0f + 20.0f * std::sin(PI / 4.0f)};
+        CHECK(path_project(p, mid, &d) == Catch::Approx(100.0f + arc / 2.0f).margin(0.01f));
+        CHECK(d == Catch::Approx(0.0f).margin(0.01f));
+    }
+    SECTION("beside the last line") {
+        CHECK(path_project(p, {50.0f, 118.0f}, &d) ==
+              Catch::Approx(100.0f + arc + 30.0f).margin(0.01f));
+        CHECK(d == Catch::Approx(2.0f).margin(0.01f));
+    }
+    SECTION("past the end clamps to it") {
+        CHECK(path_project(p, {10.0f, 120.0f}, &d) ==
+              Catch::Approx(100.0f + arc + 50.0f).margin(0.01f));
+        CHECK(d == Catch::Approx(20.0f).margin(0.01f));
+    }
+    SECTION("an empty path") {
+        CHECK(path_project(FilamentPath{}, {1.0f, 1.0f}, &d) == 0.0f);
+    }
 }

@@ -15,14 +15,18 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../toolchanger_panel_fixture.h"
+#include "../ui_test_utils.h"
 #include "ams_state.h"
 #include "core/update_queue.h"
+#include "display_numbering.h"
 #include "test_helpers/registered_backend.h"
 #include "test_helpers/tool_topologies.h"
 #include "test_helpers/toolchanger_test_helper.h"
+#include "tool_offset_calibration.h"
 #include "tool_state.h"
 
 #include <algorithm>
+#include <cctype>
 #include <string>
 #include <vector>
 
@@ -78,6 +82,24 @@ void click(lv_obj_t* dialog, const char* name) {
     lv_obj_t* obj = lv_obj_find_by_name(dialog, name);
     REQUIRE(obj != nullptr);
     lv_obj_send_event(obj, LV_EVENT_CLICKED, nullptr);
+}
+
+/// The alert message's lines.
+std::vector<std::string> alert_rows(const std::string& text) {
+    std::vector<std::string> rows;
+    size_t start = 0;
+    for (size_t nl = text.find('\n'); nl != std::string::npos; nl = text.find('\n', start)) {
+        rows.push_back(text.substr(start, nl - start));
+        start = nl + 1;
+    }
+    rows.push_back(text.substr(start));
+    return rows;
+}
+
+/// The parenthesized mark at the end of a head row, or empty.
+std::string row_mark(const std::string& row) {
+    const size_t open = row.rfind('(');
+    return open == std::string::npos ? std::string{} : row.substr(open);
 }
 
 } // namespace
@@ -166,11 +188,13 @@ TEST_CASE_METHOD(ToolCalRowsFixture, "tool offset panel: the repeat builds one r
         CHECK(lv_obj_find_by_name(root, ("tool_cal_row_" + std::to_string(i)).c_str()) != nullptr);
     }
     CHECK(lv_obj_find_by_name(root, "tool_cal_row_4") == nullptr);
-    // Each row is labeled as the head it is: a tool changer's tools are its heads.
+    // Each row is badged as the head it is, counted as the switcher counts it:
+    // a tool changer's tools are its heads.
     std::vector<std::string> labels;
     collect_labels(lv_obj_find_by_name(root, "tool_cal_row_2"), labels);
     REQUIRE_FALSE(labels.empty());
-    CHECK(labels.front() == "T2");
+    CHECK(labels.front() ==
+          helix::ui::active_head_label_for_tool(2, helix::ui::ToolLabelForm::Short));
 
     panel.cleanup();
     helix::ui::UpdateQueue::instance().drain();
@@ -294,4 +318,142 @@ TEST_CASE_METHOD(ToolCalRowsFixture,
     panel.cleanup();
     ts.clear_ams_topology();
     helix::ui::UpdateQueue::instance().drain();
+}
+
+TEST_CASE_METHOD(ToolCalRowsFixture,
+                 "tool offset entry: a finished Z-Mod run shows every head's offset in one alert",
+                 "[ui_integration][toolchanger][tool_offset_cal]") {
+    namespace cal = helix::tool_offset_calibration;
+    helix::AmsState::instance().init_subjects(true);
+    helix::test::RegisteredBackend<helix::test::ToolChangerHelper> tc(4);
+    get_printer_state().set_hardware(creator5(/*opencreator=*/false));
+    helix::ui::UpdateQueue::instance().drain();
+    helix::ui::init_tool_offset_row_handler();
+    cal::end_progress_run();
+
+    for (const char* line :
+         {"// [CALIB] TS: ...", "// [CALIB] TS: X=27.4480 Y=213.5984 Z=-1.5990",
+          "// [CALIB] T0: X=14.816852 Y=213.866394 Z=1.751736",
+          "// [CALIB] T1: Skipped (parameter T1=0)",
+          "// [CALIB] T2: X=14.928038 Y=213.516876 Z=1.562153",
+          "// [CALIB] T3: X=15.059766 Y=213.420853 Z=1.753472", "// Calibration complete.",
+          "// T0: X=14.816852 Y=213.866394 Z=1.751736",
+          "// T1: X=14.890363 Y=213.422256 Z=1.594444",
+          "// T2: X=14.928038 Y=213.516876 Z=1.562153"}) {
+        cal::report_progress_line(line);
+    }
+    process_lvgl(50);
+    // The summary is still arriving: no alert yet.
+    CHECK(Modal::get_top() == nullptr);
+
+    cal::report_progress_line("// T3: X=15.059766 Y=213.420853 Z=1.753472");
+    process_lvgl(50);
+    lv_obj_t* dialog = Modal::get_top();
+    REQUIRE(dialog != nullptr);
+    lv_obj_t* message = lv_obj_find_by_name(dialog, "dialog_message");
+    REQUIRE(message != nullptr);
+    const std::string text = lv_label_get_text(message);
+    // One line per head after the plate reminder, each head named as every
+    // other head surface names it.
+    CHECK(std::count(text.begin(), text.end(), '\n') == 4);
+    const std::string head_name =
+        helix::ui::active_head_name_label(helix::ToolState::instance().head_identity_for_tool(1));
+    REQUIRE_FALSE(head_name.empty());
+    CHECK(text.find("\n" + head_name + ":") != std::string::npos);
+
+    // The reference head and the head left out carry a mark after their
+    // numbers; the measured heads end on their Z.
+    const auto rows = alert_rows(text);
+    REQUIRE(rows.size() == 5);
+    CHECK(rows[1].back() == ')'); // head 0, the reference
+    CHECK(rows[2].back() == ')'); // head 1, skipped
+    CHECK(std::isdigit(static_cast<unsigned char>(rows[3].back())));
+    CHECK(std::isdigit(static_cast<unsigned char>(rows[4].back())));
+    // The two marks say different things.
+    const std::string reference_mark = row_mark(rows[1]);
+    const std::string skipped_mark = row_mark(rows[2]);
+    CHECK(reference_mark != skipped_mark);
+    Modal::hide(dialog);
+    process_lvgl(50);
+
+    // A run that leaves the reference head out says both things about it.
+    for (const char* line :
+         {"// [CALIB] TS: ...", "// [CALIB] T0: Skipped (parameter T0=0)",
+          "// [CALIB] T1: X=14.890363 Y=213.422256 Z=1.594444", "// Calibration complete.",
+          "// T0: X=14.816852 Y=213.866394 Z=1.751736",
+          "// T1: X=14.890363 Y=213.422256 Z=1.594444",
+          "// T2: X=14.928038 Y=213.516876 Z=1.562153",
+          "// T3: X=15.059766 Y=213.420853 Z=1.753472"}) {
+        cal::report_progress_line(line);
+    }
+    process_lvgl(50);
+    dialog = Modal::get_top();
+    REQUIRE(dialog != nullptr);
+    message = lv_obj_find_by_name(dialog, "dialog_message");
+    REQUIRE(message != nullptr);
+    const auto both_rows = alert_rows(lv_label_get_text(message));
+    REQUIRE(both_rows.size() == 5);
+    const std::string both_mark = row_mark(both_rows[1]);
+    CHECK_FALSE(both_mark.empty());
+    CHECK(both_mark != reference_mark);
+    CHECK(both_mark != skipped_mark);
+
+    cal::set_progress_sink(nullptr);
+    Modal::hide(dialog);
+    process_lvgl(50);
+}
+
+TEST_CASE_METHOD(ToolCalRowsFixture,
+                 "tool offset entry: the results alert stands in for the completion toast",
+                 "[ui_integration][toolchanger][tool_offset_cal]") {
+    namespace cal = helix::tool_offset_calibration;
+    helix::AmsState::instance().init_subjects(true);
+    helix::test::RegisteredBackend<helix::test::ToolChangerHelper> tc(4);
+    get_printer_state().set_hardware(creator5(/*opencreator=*/false));
+    helix::ui::UpdateQueue::instance().drain();
+    helix::ui::init_tool_offset_row_handler();
+    int successes = 0;
+    helix::ui::set_test_notification_success_hook(
+        [&successes](const std::string&) { ++successes; });
+    struct Unhook {
+        ~Unhook() {
+            helix::ui::set_test_notification_success_hook(nullptr);
+            cal::set_progress_sink(nullptr);
+            cal::end_progress_run();
+        }
+    } unhook;
+    const auto run = [] {
+        cal::end_progress_run();
+        for (const char* line :
+             {"// [CALIB] TS: ...", "// [CALIB] T0: X=1.000000 Y=2.000000 Z=3.000000",
+              "// Calibration complete."}) {
+            cal::report_progress_line(line);
+        }
+    };
+
+    // A completion still waiting out its grace from an earlier run.
+    run();
+    cal::report_progress_line("// T0: X=1.000000 Y=2.000000 Z=3.000000");
+    cal::end_progress_run();
+
+    SECTION("a run whose summary arrives shows the alert and no toast") {
+        run();
+        for (int t = 0; t < 4; ++t) {
+            cal::report_progress_line("// T" + std::to_string(t) +
+                                      ": X=1.000000 Y=2.000000 Z=3.000000");
+        }
+        process_lvgl(3000);
+        lv_obj_t* dialog = Modal::get_top();
+        REQUIRE(dialog != nullptr);
+        CHECK(successes == 0);
+        Modal::hide(dialog);
+        process_lvgl(50);
+    }
+
+    SECTION("a run with no summary still says it finished") {
+        run();
+        process_lvgl(3000);
+        CHECK(Modal::get_top() == nullptr);
+        CHECK(successes == 2);
+    }
 }

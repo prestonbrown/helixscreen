@@ -338,6 +338,13 @@ OperationStepModel operation_step_model(const AmsBackend& backend, StepOperation
     if (const IStepOperation* const steps = backend.as<IStepOperation>()) {
         return steps->get_operation_step_model(op);
     }
+    // The coarse bar follows the action, so an operation the action does not
+    // show (AFC's lane eject) has nothing for it to step through.
+    if (backend.get_system_info().hidden_operation) {
+        OperationStepModel none;
+        none.suppressed = true;
+        return none;
+    }
     OperationStepModel model;
     for (const auto& p : backend.toolchange_phase_template(op)) {
         model.steps.push_back({p.label, -1, p.optional, false, std::nullopt});

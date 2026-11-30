@@ -136,6 +136,30 @@ TEST_CASE("initial unit page follows the active slot", "[ams][pages]") {
     CHECK(initial_unit_page({}, info) == -1);
 }
 
+TEST_CASE("initial unit page opens on the lane an operation works", "[ams][pages]") {
+    auto info = make_info({"a", "b", "a"});
+    auto pages = build_unit_pages(info, never);
+    REQUIRE(unit_order(pages) == std::vector<int>{0, 2, 1});
+    info.current_slot = -1;
+
+    SECTION("an eject with nothing seated") {
+        info.action = AmsAction::UNLOADING;
+        info.operation_working_slot = 9; // unit 2
+        CHECK(initial_unit_page(pages, info) == 1);
+    }
+    SECTION("a console load that names no target") {
+        info.action = AmsAction::LOADING;
+        info.operation_working_slot = 5; // unit 1
+        CHECK(initial_unit_page(pages, info) == 2);
+    }
+    SECTION("the seated lane wins over an eject of another") {
+        info.current_slot = 5; // unit 1
+        info.action = AmsAction::UNLOADING;
+        info.operation_working_slot = 9;
+        CHECK(initial_unit_page(pages, info) == 2);
+    }
+}
+
 TEST_CASE("page_of_unit finds a unit's page or -1", "[ams][pages]") {
     auto info = make_info({"a", "b", "a"});
     info.units[1].absent = true;

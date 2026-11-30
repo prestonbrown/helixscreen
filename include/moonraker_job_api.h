@@ -105,7 +105,8 @@ class MoonrakerJobAPI : public helix::IJobAPI {
      * - Starts the print via the symlink
      * - Patches history to record the original filename
      *
-     * Use PrinterState::service_has_helix_plugin() to check availability.
+     * Use get_printer_state().plugin_status_state().service_has_helix_plugin() to check
+     * availability.
      *
      * @param original_filename Path to the original G-code file (for history)
      * @param temp_file_path Path to already-uploaded modified file (e.g., ".helix_temp/foo.gcode")

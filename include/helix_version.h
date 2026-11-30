@@ -14,11 +14,10 @@
  * - MINOR: New features, backwards compatible
  * - PATCH: Bug fixes only
  *
- * The version is defined in the VERSION file at the project root
+ * The version is defined in the VERSION.txt file at the project root
  * and passed via -DHELIX_VERSION during compilation.
  */
 
-// Version is defined by Makefile from VERSION file
 // Fallback if not defined (e.g., IDE parsing)
 #ifndef HELIX_VERSION
 #define HELIX_VERSION "dev"
@@ -36,7 +35,9 @@
 #define HELIX_VERSION_PATCH 0
 #endif
 
-/// User-Agent for every HTTP request the app makes.
+/// User-Agent for the HTTP requests that name the app: Moonraker, update checks,
+/// diagnostics ingest, plugin backends and Android camera snapshots. Requests
+/// built elsewhere (REST GETs, range downloads, IPP posts) do not set it.
 #define HELIX_USER_AGENT "HelixScreen/" HELIX_VERSION
 
 // Build type
@@ -46,7 +47,8 @@
 
 /**
  * @brief Get full version string
- * @return Version string like "1.1.0" or "1.1.0-beta+abc1234"
+ * @return The contents of VERSION.txt, like "1.1.0" or "1.1.0-beta.1". The git
+ *         hash is not part of it; helix_version_full() appends it.
  */
 inline const char* helix_version() {
     return HELIX_VERSION;
@@ -56,9 +58,10 @@ inline const char* helix_version() {
  * @brief Get the short git commit hash, or "unknown" outside a git checkout
  *
  * Out of line, and deliberately not a macro: the hash changes on every commit,
- * so exposing it as a -D on the global compiler flags made every translation
- * unit miss ccache's direct mode on every push. It now reaches exactly one
- * object, src/core/helix_version.cpp. See scripts/gen-git-hash.sh.
+ * and a -D on the global compiler flags would put it on every translation
+ * unit's command line, where it makes each one miss ccache's direct mode. It
+ * reaches exactly one object, src/core/helix_version.cpp, through the generated
+ * header. See scripts/gen-git-hash.sh.
  */
 const char* helix_git_hash();
 

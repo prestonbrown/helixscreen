@@ -531,9 +531,9 @@ class DisplayBackend {
     /**
      * @brief Check if this backend is available on the current system
      *
-     * For SDL: checks if display can be opened
-     * For FBDEV: checks if /dev/fb0 exists and is accessible
-     * For DRM: checks if /dev/dri/card0 exists and is accessible
+     * For SDL: always true
+     * For FBDEV: checks that the framebuffer can be opened read/write
+     * For DRM: checks that the configured or auto-detected card is accessible
      *
      * @return true if backend can be used
      */
@@ -740,11 +740,12 @@ class DisplayBackend {
     }
 
     /**
-     * @brief Detect panel orientation from DRM connector properties
+     * @brief Detect how the panel is mounted
      *
-     * Queries the kernel's DRM connector "panel orientation" property to
-     * determine if the physical panel is mounted rotated. Works even on
-     * fbdev backends since DRM is still present in the kernel.
+     * Reads the kernel command line first (video=<device>:panel_orientation=<x>)
+     * and the DRM connector's "panel orientation" property second, in builds
+     * with HELIX_DISPLAY_DRM. The connector query works on an fbdev backend
+     * too, since DRM is still present in the kernel.
      *
      * @return Rotation in degrees (0, 90, 180, 270), or -1 if not detected
      */

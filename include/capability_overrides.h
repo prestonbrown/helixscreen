@@ -48,15 +48,22 @@ constexpr const char* LED = "led"; // NAMESPACE_OK: joins the capability:: name 
  *
  * ## Config Format (settings.json)
  *
+ * Under the active printer, `/printers/<id>/capability_overrides/<name>`, one
+ * entry per capability name:
+ *
  * ```json
  * {
- *   "capability_overrides": {
- *     "bed_leveling": "auto",
- *     "qgl": "auto",
- *     "z_tilt": "auto",
- *     "nozzle_clean": "enable",
- *     "heat_soak": "enable",
- *     "chamber": "disable"
+ *   "printers": {
+ *     "<id>": {
+ *       "capability_overrides": {
+ *         "bed_mesh": "auto",
+ *         "qgl": "auto",
+ *         "z_tilt": "auto",
+ *         "nozzle_clean": "enable",
+ *         "heat_soak": "enable",
+ *         "chamber": "disable"
+ *       }
+ *     }
  *   }
  * }
  * ```

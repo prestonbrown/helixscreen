@@ -12,6 +12,8 @@ setup() {
     ROOT="$BATS_TEST_TMPDIR/tree"
     mkdir -p "$ROOT/src/ui" "$ROOT/src/rendering" "$ROOT/include" "$ROOT/scripts"
     cp "$REPO/scripts/ratchet.py" "$ROOT/scripts/"
+    BASE=$(sed -n 's/^HEX_BASELINE=\([0-9]*\)$/\1/p' "$REPO/scripts/qc/design_tokens.sh")
+    [ -n "$BASE" ] || fail "no HEX_BASELINE in scripts/qc/design_tokens.sh"
 }
 
 # colors <n> <file>: n hardcoded lv_color_hex(0x...) lines.
@@ -25,18 +27,18 @@ tokens() {
 }
 
 @test "tokens: hardcoded colors above the baseline fail and list each site" {
-    colors 28 "$ROOT/src/ui/a.cpp"
+    colors $((BASE + 1)) "$ROOT/src/ui/a.cpp"
     tokens
     [ "$status" -eq 1 ]
-    contains "Hardcoded colors: 28 exceeds baseline (27)" "$output"
+    contains "Hardcoded colors: $((BASE + 1)) exceeds baseline ($BASE)" "$output"
     contains "src/ui/a.cpp:1:" "$output"
 }
 
 @test "tokens: colors at the baseline pass" {
-    colors 27 "$ROOT/src/ui/a.cpp"
+    colors "$BASE" "$ROOT/src/ui/a.cpp"
     tokens
     [ "$status" -eq 0 ]
-    contains "27 == baseline (27)" "$output"
+    contains "$BASE == baseline ($BASE)" "$output"
 }
 
 @test "tokens: colors under the baseline pass and ask for the baseline to come down" {

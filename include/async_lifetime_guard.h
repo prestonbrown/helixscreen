@@ -109,8 +109,7 @@ class LifetimeToken {
      * (`tok.expired()` check followed by inline LVGL mutation on a bg
      * thread). The correct pattern is `tok.defer([this]() { ... })`,
      * which marshals the body to the main thread before the check.
-     * See `feedback_token_defer_required.md` and the audit pending in
-     * `project_l081_recurrence_post_840.md`.
+     * `docs/devel/THREADING.md` section 2 states the rule.
      */
     [[gnu::always_inline]] inline bool expired() const {
         bool is_expired = gen_->load(std::memory_order_acquire) != snapshot_;

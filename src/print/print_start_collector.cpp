@@ -2201,8 +2201,10 @@ void PrintStartCollector::query_stored_plan() {
         return;
     }
     static const std::string kStateObject = "gcode_macro _HELIX_STATE";
-    json params = {{"objects", json::object({{kStateObject, json::array({"plan"})},
-                                             {"print_stats", json::array({"total_duration"})}})}};
+    json params = {
+        {"objects",
+         json::object({{kStateObject, helix::json_util::string_array({"plan"})},
+                       {"print_stats", helix::json_util::string_array({"total_duration"})}})}};
     auto self = shared_from_this();
     const uint64_t run = run_generation_.load();
     client_.send_jsonrpc(
@@ -3600,8 +3602,9 @@ void PrintStartCollector::query_mesh_probe_count() {
     // Query both bed_mesh (for probed_matrix from last run — authoritative point count,
     // handles adaptive meshing where probe_count config overstates actual probes)
     // and configfile settings (fallback when no prior mesh exists).
-    json params = {{"objects", json::object({{"bed_mesh", nullptr},
-                                             {"configfile", json::array({"settings"})}})}};
+    json params = {
+        {"objects", json::object({{"bed_mesh", nullptr},
+                                  {"configfile", helix::json_util::string_array({"settings"})}})}};
 
     client_.send_jsonrpc(
         "printer.objects.query", params,

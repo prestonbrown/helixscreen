@@ -18,12 +18,15 @@ constexpr float kHalfPi = PI / 2.0f;
 constexpr float kMinDx = 2.0f;
 // Minimum effective fillet radius before arcs are worthwhile.
 constexpr float kMinFillet = 2.0f;
-// Extra straight room (px) reserved on each leg adjoining a merge-fan corner,
+// Extra straight room (px) reserved on each leg adjoining a merge-bus corner,
 // on top of the fillet radius itself. route_polyline_filleted clamps the fillet
 // trim to half the shorter adjoining leg, so a leg of length >= fillet_r + slack
 // guarantees the corner can sweep at (close to) the full radius instead of
 // collapsing to a starved arc or a sharp miter.
 constexpr float kFilletSlack = 4.0f;
+// A lane drops this many fillet legs below its start onto the bus: a leg for the corner at
+// each end and half of one between them, so the drop still reads as a straight run.
+constexpr float kBusDropLegs = 1.5f;
 } // namespace
 
 void FilamentPath::add_line(float x0, float y0, float x1, float y1) {
@@ -117,6 +120,48 @@ void split_path(const FilamentPath& p, float d, FilamentPath& head, FilamentPath
         }
         accum += len;
     }
+}
+
+float path_project(const FilamentPath& p, PathPoint q, float* dist_out) {
+    float best_d = 0.0f;
+    float best = INFINITY;
+    float accum = 0.0f;
+    for (int i = 0; i < p.count; ++i) {
+        const PathSeg& s = p.segs[i];
+        const float len = seg_length(s);
+        float into = 0.0f;
+        if (s.type == PathSeg::LINE) {
+            const float dx = s.p1.x - s.p0.x;
+            const float dy = s.p1.y - s.p0.y;
+            if (len > 0.0f)
+                into = std::clamp(((q.x - s.p0.x) * dx + (q.y - s.p0.y) * dy) / len, 0.0f, len);
+        } else if (s.radius > 0.0f) {
+            // Turn from the start angle to q, in the sweep's direction, in [0, 2pi).
+            const float sgn = (s.sweep >= 0.0f) ? 1.0f : -1.0f;
+            constexpr float two_pi = 6.28318530718f;
+            float turn = sgn * (std::atan2(q.y - s.center.y, q.x - s.center.x) - s.start_angle);
+            turn = std::fmod(turn, two_pi);
+            if (turn < 0.0f)
+                turn += two_pi;
+            const float span = std::fabs(s.sweep);
+            if (turn <= span) {
+                into = turn * s.radius;
+            } else {
+                // Past the arc: whichever end it wraps nearer to.
+                into = (turn - span < two_pi - turn) ? len : 0.0f;
+            }
+        }
+        const PathPoint at = path_point_at(p, accum + into);
+        const float dist = std::hypot(q.x - at.x, q.y - at.y);
+        if (dist < best) {
+            best = dist;
+            best_d = accum + into;
+        }
+        accum += len;
+    }
+    if (dist_out)
+        *dist_out = p.count > 0 ? best : 0.0f;
+    return best_d;
 }
 
 PathPoint path_point_at(const FilamentPath& p, float d, PathPoint* tangent_out) {
@@ -370,159 +415,87 @@ void route_polyline_filleted(FilamentPath& out, const PathPoint* pts, int n, flo
     out.add_line(cursor.x, cursor.y, pts[n - 1].x, pts[n - 1].y);
 }
 
-float merge_fan_width(const MergeLaneIn* lanes, int n, float hub_cx, float hub_top, float min_width,
-                      float max_width, float entry_margin, float fillet_r, float max_slope,
-                      float min_separation, int reserve_each_side) {
-    max_width = std::max(min_width, max_width);
-    if (!lanes || n < 2 || min_separation <= 0)
-        return min_width;
-    const int count = std::min(n, FilamentPath::kMaxSegs);
-    const int reserve = std::max(0, reserve_each_side);
-    float deepest_start = lanes[0].start_y;
-    for (int i = 1; i < count; ++i)
-        deepest_start = std::max(deepest_start, lanes[i].start_y);
-    const float budget = std::max(0.0f, hub_top - deepest_start - 2.0f * (fillet_r + kFilletSlack));
-
-    auto clearance = [&](float width) {
-        float usable = std::max(0.0f, width - 2.0f * entry_margin);
-        float step = usable / (count - 1 + 2 * reserve);
-        float max_dx[2] = {0, 0};
-        int side_count[2] = {0, 0};
-        for (int i = 0; i < count; ++i) {
-            float entry = hub_cx - usable / 2 + step * (i + reserve);
-            int side = entry <= hub_cx ? 0 : 1;
-            ++side_count[side];
-            max_dx[side] = std::max(max_dx[side], std::fabs(entry - lanes[i].slot_x));
-        }
-        float separation = step;
-        for (int side = 0; side < 2; ++side) {
-            if (side_count[side] < 2 || max_dx[side] < 1e-3f)
-                continue; // no neighboring diagonals, or all vertical
-            float slope = std::min(max_slope, budget / max_dx[side]);
-            separation = std::min(separation, step * slope / std::sqrt(1.0f + slope * slope));
-        }
-        return separation;
-    };
-    if (clearance(min_width) >= min_separation)
-        return min_width;
-    if (clearance(max_width) < min_separation)
-        return max_width;
-    float lo = min_width, hi = max_width;
-    for (int iteration = 0; iteration < 16; ++iteration) {
-        float mid = (lo + hi) / 2;
-        if (clearance(mid) < min_separation)
-            lo = mid;
-        else
-            hi = mid;
-    }
-    return hi;
+float merge_bus_slope(const MergeLaneIn* lanes, int n) {
+    if (!lanes || n < 2)
+        return 0.0f;
+    const MergeLaneIn& first = lanes[0];
+    const MergeLaneIn& last = lanes[std::min(n, FilamentPath::kMaxSegs) - 1];
+    const float dx = last.slot_x - first.slot_x;
+    return std::fabs(dx) < 1.0f ? 0.0f : (last.start_y - first.start_y) / dx;
 }
 
-void build_merge_fan(const MergeLaneIn* lanes, int n, float hub_cx, float hub_top, float hub_w,
-                     float entry_margin, float fillet_r, float max_slope, MergeLaneOut* out,
-                     int reserve_each_side, MergeFanInfo* info) {
+float merge_bus_leg(float fillet_r) {
+    return fillet_r + kFilletSlack;
+}
+
+namespace {
+// How far below the line through the first and last lanes' starts the bus runs: every lane's
+// drop at least @p drop, the lanes below that line included.
+float bus_offset(const MergeLaneIn* lanes, int n, float drop) {
+    const float k = merge_bus_slope(lanes, n);
+    float below = 0.0f;
+    for (int i = 0; i < n; ++i)
+        below = std::max(below, lanes[i].start_y -
+                                    (lanes[0].start_y + k * (lanes[i].slot_x - lanes[0].slot_x)));
+    return below + drop;
+}
+
+float bus_drop(float fillet_r, float min_drop) {
+    return std::max(kBusDropLegs * merge_bus_leg(fillet_r), min_drop);
+}
+
+// The bus's y at @p x, @p offset below the line through the first and last lanes' starts.
+float bus_line_y(const MergeLaneIn* lanes, int n, float x, float offset) {
+    return lanes[0].start_y + offset + merge_bus_slope(lanes, n) * (x - lanes[0].slot_x);
+}
+} // namespace
+
+float merge_bus_y_at(const MergeLaneIn* lanes, int n, float x, float fillet_r, float min_drop) {
+    if (!lanes || n <= 0)
+        return 0.0f;
+    const int count = std::min(n, FilamentPath::kMaxSegs);
+    return bus_line_y(lanes, count, x, bus_offset(lanes, count, bus_drop(fillet_r, min_drop)));
+}
+
+float merge_bus_hub_top(const MergeLaneIn* lanes, int n, float hub_cx, float fillet_r,
+                        float min_drop, float clear_left, float clear_right) {
+    if (!lanes || n <= 0)
+        return 0.0f;
+    const int count = std::min(n, FilamentPath::kMaxSegs);
+    // Downhill of the hub's center the bus runs lower: it keeps its leg over the hub's top (and
+    // whatever stands beside the hub on its rows) as far out as it runs over them.
+    const float k = merge_bus_slope(lanes, count);
+    float reach = 0.0f;
+    for (int i = 0; i < count; ++i) {
+        const float dx = lanes[i].slot_x - hub_cx;
+        if (dx * k > 0.0f)
+            reach = std::max(reach, std::fabs(dx));
+    }
+    const float clear = std::max(0.0f, k > 0.0f ? clear_right : clear_left);
+    return merge_bus_y_at(lanes, count, hub_cx, fillet_r, min_drop) + merge_bus_leg(fillet_r) +
+           std::fabs(k) * std::min(reach, clear);
+}
+
+void build_merge_bus(const MergeLaneIn* lanes, int n, float hub_cx, float hub_top, float fillet_r,
+                     MergeLaneOut* out, float min_drop) {
     if (!lanes || !out || n <= 0)
         return;
-
-    // Reserve straight room for the fillet on both fan corners. The final
-    // vertical (approach_y -> hub_top) and the first vertical (start_y -> y_bend)
-    // must each be at least this long so route_polyline_filleted's half-leg trim
-    // clamp can't starve the corner down to a sharp miter (#... merge-fan notch).
-    const float leg_reserve = fillet_r + kFilletSlack;
-
-    // Common approach height above the hub top; every lane's short final vertical
-    // drops from here into its own entry_x at one clean level. Pushed up by the
-    // full reserve so the last leg is always >= leg_reserve.
-    float approach_y = hub_top - leg_reserve;
-
-    // Entry x positions spread evenly across the usable hub-top width (leaving
-    // entry_margin inside each end), ordered identically to lane order so no two
-    // lanes cross. Single lane lands dead-center on the hub.
-    float usable = hub_w - 2.0f * entry_margin;
-    if (usable < 0.0f)
-        usable = 0.0f;
-    float left_end = hub_cx - usable * 0.5f;
-    const int reserve = std::max(0, reserve_each_side);
-    const int positions = n + 2 * reserve;
-    float entry_step = (positions > 1) ? usable / (float)(positions - 1) : 0.0f;
-
-    float entry_x[FilamentPath::kMaxSegs];
-    int count = std::min(n, FilamentPath::kMaxSegs);
-    for (int i = 0; i < count; ++i)
-        entry_x[i] = (positions == 1) ? hub_cx : (left_end + entry_step * (float)(i + reserve));
-
-    // The bends must sit below every lane's sensor/clearance: take the lowest
-    // (largest-y) start_y as the ceiling so a bend never rises above its source.
-    float deepest_start_y = lanes[0].start_y;
-    for (int i = 1; i < count; ++i)
-        deepest_start_y = std::max(deepest_start_y, lanes[i].start_y);
-    // Reserve the full first-leg room (not just a token 2px): the bend can't rise
-    // closer than leg_reserve below the deepest sensor, so its incoming vertical
-    // always has enough straight run to host the fillet.
-    float min_bend_y = deepest_start_y + leg_reserve;
-
-    // Recompute the common slope from the REDUCED vertical budget (min_bend_y is
-    // now higher and approach_y lower than before), so the steepest lane still
-    // bends at or below min_bend_y and the reservation holds for every lane.
-    float vertical_budget = approach_y - min_bend_y;
-    if (vertical_budget < 0.0f)
-        vertical_budget = 0.0f;
-
-    // Per-side max horizontal travel (|entry_x - slot_x|). Left = entries that
-    // land left of (or at) the hub center; right = the rest. Each side gets ONE
-    // common slope so its diagonals stay parallel and never converge.
-    float max_dx_left = 0.0f;
-    float max_dx_right = 0.0f;
+    const int count = std::min(n, FilamentPath::kMaxSegs);
+    const float leg = merge_bus_leg(fillet_r);
+    // A hub standing higher than the bus wants pulls the whole bus up, shortening every drop
+    // (down to none), so the route never climbs back: the drop into the hub keeps its leg while
+    // the drops have room to give, and past that the bus ends at the hub's top.
+    const float want = bus_offset(lanes, count, bus_drop(fillet_r, min_drop));
+    const float least = bus_offset(lanes, count, 0.0f);
+    const float fits = hub_top - leg - bus_line_y(lanes, count, hub_cx, 0.0f);
+    const float offset = std::clamp(fits, least, want);
+    const float hub_bus_y = bus_line_y(lanes, count, hub_cx, offset);
     for (int i = 0; i < count; ++i) {
-        float dx = std::fabs(entry_x[i] - lanes[i].slot_x);
-        if (entry_x[i] <= hub_cx) {
-            if (dx > max_dx_left)
-                max_dx_left = dx;
-        } else {
-            if (dx > max_dx_right)
-                max_dx_right = dx;
-        }
-    }
-    float m_left =
-        (max_dx_left > 1e-3f) ? std::min(max_slope, vertical_budget / max_dx_left) : max_slope;
-    float m_right =
-        (max_dx_right > 1e-3f) ? std::min(max_slope, vertical_budget / max_dx_right) : max_slope;
-
-    for (int i = 0; i < count; ++i) {
-        float ex = entry_x[i];
-        float sx = lanes[i].slot_x;
-        float dx = std::fabs(ex - sx);
-        float m = (ex <= hub_cx) ? m_left : m_right;
-
-        // Bend height derived from this lane's own dx at the side's common slope.
-        // Lanes farther from their entry bend higher (longer diagonal); a lane
-        // directly above its entry (dx ~ 0) bends right at the approach -> a plain
-        // vertical (route_polyline_filleted collapses the collinear waypoint).
-        float y_bend = approach_y - m * dx;
-        // Reserve the first-leg room for THIS lane: its incoming vertical
-        // (start_y -> y_bend) must be at least leg_reserve long. min_bend_y already
-        // enforces this for the deepest sensor; this per-lane floor covers any lane
-        // whose own start_y sits below the common ceiling.
-        float lane_bend_floor = std::max(min_bend_y, lanes[i].start_y + leg_reserve);
-        if (y_bend < lane_bend_floor)
-            y_bend = lane_bend_floor;
-        if (y_bend > approach_y)
-            y_bend = approach_y;
-
+        const float sx = lanes[i].slot_x;
         out[i].pts[0] = {sx, lanes[i].start_y};
-        out[i].pts[1] = {sx, y_bend};
-        out[i].pts[2] = {ex, approach_y};
-        out[i].pts[3] = {ex, hub_top};
-    }
-
-    if (info) {
-        info->approach_y = approach_y;
-        info->min_bend_y = min_bend_y;
-        info->slope_left = m_left;
-        info->slope_right = m_right;
-        info->entry_step = entry_step;
-        info->entry_left = (positions > 1) ? left_end + entry_step * (float)(reserve - 1) : hub_cx;
-        info->entry_right = (positions > 1) ? left_end + entry_step * (float)(n + reserve) : hub_cx;
+        out[i].pts[1] = {sx, bus_line_y(lanes, count, sx, offset)};
+        out[i].pts[2] = {hub_cx, hub_bus_y};
+        out[i].pts[3] = {hub_cx, std::max(hub_top, hub_bus_y)};
     }
 }
 

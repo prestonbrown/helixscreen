@@ -616,7 +616,7 @@ bool PrinterSession::rebuild() {
 }
 
 // The one ordered teardown behind both soft restart (PrinterSwitch: the process and LVGL
-// stay alive, init_printer_state() rebuilds afterwards) and shutdown() (ProcessExit:
+// stay alive, rebuild() rebuilds afterwards) and shutdown() (ProcessExit:
 // lv_deinit() frees every widget and the process ends). Steps that differ are guarded by
 // `exiting` and say why; everything else runs identically in both scopes. Subjects stay
 // alive until StaticSubjectRegistry::deinit_all() so ObserverGuards can call
@@ -887,7 +887,7 @@ void PrinterSession::teardown_printer_scope(TeardownScope scope, DisplayManager*
     // event or callback may still be walking can corrupt LVGL's global event list
     // (#776/#190/#80); m_app_layout is also the Home widget grid, where a relayout racing
     // teardown could iterate a freed container (#983). safe_delete_subtree() detaches the
-    // tree off-screen synchronously (so the immediate init_printer_state() rebuild sees a
+    // tree off-screen synchronously (so the immediate rebuild() sees a
     // clean m_screen), forces LV_LAYOUT_NONE, and frees it asynchronously.
     if (m_app_layout) {
         helix::ui::safe_delete_subtree(m_app_layout);

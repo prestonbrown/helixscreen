@@ -16,6 +16,7 @@
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/afc_test_fixtures.h"
 #include "../test_helpers/filament_accounting_cases.h"
+#include "../test_helpers/print_state_test_drivers.h"
 #include "afc_defaults.h"
 #include "ams_backend_afc.h"
 #include "ams_remap.h"
@@ -1225,8 +1226,19 @@ TEST_CASE("AFC eject_lane sends LANE_UNLOAD for a valid lane", "[ams][afc][eject
 
     helper.set_running(true);
     SECTION("first lane") {
+        // An eject is one move: the step bar shows nothing while it runs.
+        helper.defer_lane_unload_complete = true;
+        REQUIRE_FALSE(operation_step_model(helper, StepOperationType::UNLOAD).suppressed);
         REQUIRE(helper.eject_lane(0).success());
         CHECK(helper.has_gcode("LANE_UNLOAD LANE=lane1"));
+        CHECK(operation_step_model(helper, StepOperationType::UNLOAD).suppressed);
+        CHECK(operation_step_model(helper, StepOperationType::LOAD_FRESH).suppressed);
+        // The lane being ejected is the working lane; the path's active lane stays the seated.
+        CHECK(helper.get_system_info().operation_working_slot == 0);
+        CHECK(helper.get_system_info().path_active_slot() == -1);
+        helper.complete_pending_unload();
+        CHECK_FALSE(operation_step_model(helper, StepOperationType::UNLOAD).suppressed);
+        CHECK(helper.get_system_info().operation_working_slot == -1);
     }
     SECTION("another lane while slot 0 is loaded") {
         helper.set_filament_loaded(true);
@@ -1291,4 +1303,232 @@ TEST_CASE("AFC eject_lane dispatches regardless of upstream refusal conditions",
         REQUIRE(helper.eject_lane(1).success());
         CHECK(helper.has_gcode("LANE_UNLOAD LANE=lane2"));
     }
+}
+
+namespace {
+// A frame lets the backend see the hub reading; the hold it starts is then backdated past
+// AFC's settle, as if the reading had stood that long.
+void hold_hub_strand(AmsBackendAfcTestHelper& helper) {
+    helper.feed_afc_state({{"current_state", "Idle"}});
+    auto& since = AfcTestAccess::hub_strand_since(helper);
+    REQUIRE(since.has_value());
+    since = *since - std::chrono::seconds(3);
+}
+} // namespace
+
+TEST_CASE("AFC hub filament no loaded lane owns is a hub fault while idle",
+          "[ams][afc][hub_strand]") {
+    AmsBackendAfcTestHelper helper;
+    helper.initialize_test_lanes_with_slots(4);
+    helper.set_running(true);
+    for (int i = 1; i <= 4; ++i)
+        helper.set_lane_hub_routing("lane" + std::to_string(i), "Turtle_1");
+    // A load that failed: AFC still names the lane it worked on.
+    helper.feed_afc_state(
+        {{"current_state", "Idle"}, {"current_load", nullptr}, {"current_lane", "lane2"}});
+    helper.set_hub_sensor("Turtle_1", true);
+    REQUIRE(helper.get_system_info().current_slot == -1);
+    const std::string idle_detail = "Idle";
+    hold_hub_strand(helper);
+
+    SECTION("idle: the hub is the fault and the status line names it") {
+        CHECK(helper.infer_error_segment() == PathSegment::HUB);
+        const std::string detail = helper.get_system_info().operation_detail;
+        CHECK_FALSE(detail.empty());
+        CHECK(detail != idle_detail);
+    }
+    SECTION("a lane loaded through the hub owns the strand") {
+        helper.feed_afc_state({{"current_load", "lane1"}});
+        CHECK(helper.infer_error_segment() == PathSegment::NONE);
+        CHECK(helper.get_system_info().operation_detail == idle_detail);
+    }
+    SECTION("an operation running passes the strand through") {
+        helper.feed_afc_state({{"current_state", "Loading"}});
+        CHECK(helper.infer_error_segment() == PathSegment::NONE);
+    }
+    SECTION("an engaged bypass owns it") {
+        helper.feed_afc_state({{"bypass_state", true}});
+        CHECK(helper.infer_error_segment() == PathSegment::NONE);
+    }
+    SECTION("the hub reads clear") {
+        helper.set_hub_sensor("Turtle_1", false);
+        CHECK(helper.infer_error_segment() == PathSegment::NONE);
+        CHECK(helper.get_system_info().operation_detail == idle_detail);
+    }
+}
+
+TEST_CASE("AFC toolhead filament no lane owns is a toolhead fault while idle",
+          "[ams][afc][toolhead_strand]") {
+    AmsBackendAfcTestHelper helper;
+    helper.initialize_test_lanes_with_slots(4);
+    helper.set_running(true);
+    helper.feed_afc_state({{"current_state", "Idle"}, {"current_load", nullptr}});
+    helper.set_tool_start_sensor(true);
+    const std::string idle_detail = "Idle";
+
+    SECTION("idle: the toolhead is the fault and the status line names it") {
+        CHECK(helper.infer_error_segment() == PathSegment::TOOLHEAD);
+        const std::string detail = helper.get_system_info().operation_detail;
+        CHECK_FALSE(detail.empty());
+        CHECK(detail != idle_detail);
+    }
+    SECTION("the hub reading the same strand: the hub's line wins, the toolhead stays the fault") {
+        helper.set_lane_hub_routing("lane1", "Turtle_1");
+        helper.set_hub_sensor("Turtle_1", true);
+        hold_hub_strand(helper);
+        const std::string head_detail = [&] {
+            helper.set_hub_sensor("Turtle_1", false);
+            std::string d = helper.get_system_info().operation_detail;
+            helper.set_hub_sensor("Turtle_1", true);
+            return d;
+        }();
+        CHECK(helper.infer_error_segment() == PathSegment::TOOLHEAD);
+        CHECK(helper.get_system_info().operation_detail != head_detail);
+    }
+    SECTION("a lane loaded owns it") {
+        helper.feed_afc_state({{"current_load", "lane1"}});
+        CHECK(helper.infer_error_segment() == PathSegment::NONE);
+        CHECK(helper.get_system_info().operation_detail == idle_detail);
+    }
+    SECTION("an engaged bypass owns it") {
+        helper.feed_afc_state({{"bypass_state", true}});
+        CHECK(helper.infer_error_segment() == PathSegment::NONE);
+    }
+    SECTION("a load running passes it") {
+        helper.feed_afc_state({{"current_state", "Loading"}});
+        CHECK(helper.infer_error_segment() == PathSegment::NONE);
+    }
+    SECTION("an unload running passes it") {
+        helper.feed_afc_state({{"current_state", "Unloading"}});
+        CHECK(helper.infer_error_segment() == PathSegment::NONE);
+    }
+    SECTION("an eject queued passes it, between its LANE_UNLOADs too") {
+        helper.defer_lane_unload_complete = true;
+        REQUIRE(helper.eject_lane(1).success());
+        CHECK(helper.infer_error_segment() == PathSegment::NONE);
+    }
+}
+
+TEST_CASE("AFC hub fault waits out a transient and mirrors AFC's hub-clear check",
+          "[ams][afc][hub_strand]") {
+    AmsBackendAfcTestHelper helper;
+    helper.initialize_test_lanes_with_slots(4);
+    helper.set_running(true);
+    helper.feed_afc_state({{"current_state", "Idle"}, {"current_load", nullptr}});
+
+    SECTION("the V0: a hub its lanes load through reads a strand, and holds it") {
+        for (int i = 1; i <= 4; ++i)
+            helper.set_lane_hub_routing("lane" + std::to_string(i), "Ace2_1");
+        helper.set_hub_sensor("Ace2_1", true);
+        helper.feed_afc_state({{"current_state", "Idle"}});
+        // A filament crossing the sensor, an insertion or a settle: not yet a fault.
+        CHECK(helper.infer_error_segment() == PathSegment::NONE);
+        hold_hub_strand(helper);
+        CHECK(helper.infer_error_segment() == PathSegment::HUB);
+    }
+    SECTION("the transient clears before the hold: never a fault") {
+        helper.set_lane_hub_routing("lane1", "Ace2_1");
+        helper.set_hub_sensor("Ace2_1", true);
+        helper.feed_afc_state({{"current_state", "Idle"}});
+        helper.set_hub_sensor("Ace2_1", false);
+        helper.feed_afc_state({{"current_state", "Idle"}});
+        CHECK_FALSE(AfcTestAccess::hub_strand_since(helper).has_value());
+        CHECK(helper.infer_error_segment() == PathSegment::NONE);
+    }
+    SECTION("OpenAMS: a bay staged at its own hub, which reads clear at rest") {
+        // AFC_OpenAMS: "0 at idle is correct: filament is staged clear of the junction".
+        for (int i = 1; i <= 4; ++i)
+            helper.set_lane_hub_routing("lane" + std::to_string(i), "Hub_" + std::to_string(i));
+        helper.set_lane_load_sensor(0, true);
+        helper.set_hub_sensor("Hub_1", false);
+        helper.feed_afc_state({{"current_state", "Idle"}});
+        CHECK(helper.infer_error_segment() == PathSegment::NONE);
+    }
+    SECTION("a hub no lane loads through refuses nothing") {
+        helper.set_hub_sensor("Spare_hub", true);
+        helper.feed_afc_state({{"current_state", "Idle"}});
+        CHECK(AfcTestAccess::hub_strand_since(helper) == std::nullopt);
+        CHECK(helper.infer_error_segment() == PathSegment::NONE);
+    }
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "AFC strand faults wait while a print holds the machine",
+                 "[ams][afc][hub_strand][toolhead_strand]") {
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+    PrinterState state;
+    state.init_subjects(false);
+    MoonrakerAPIMock api(client, state);
+    helix::test::set_wire_state(state, helix::PrintJobState::STANDBY);
+    AmsBackendAfcTestHelper helper(&api, nullptr);
+    helper.initialize_test_lanes_with_slots(4);
+    helper.set_running(true);
+    helper.feed_afc_state({{"current_state", "Idle"}, {"current_load", nullptr}});
+    helper.set_tool_start_sensor(true);
+    REQUIRE(helper.infer_error_segment() == PathSegment::TOOLHEAD);
+
+    helix::test::set_wire_state(state, helix::PrintJobState::PRINTING);
+    CHECK(helper.infer_error_segment() == PathSegment::NONE);
+    helix::test::set_wire_state(state, helix::PrintJobState::STANDBY);
+}
+
+namespace {
+// A hub routed to four lanes reads filament while nothing is loaded.
+void strand_the_hub(AmsBackendAfcTestHelper& helper) {
+    helper.initialize_test_lanes_with_slots(4);
+    helper.set_running(true);
+    for (int i = 1; i <= 4; ++i)
+        helper.set_lane_hub_routing("lane" + std::to_string(i), "Turtle_1");
+    helper.set_hub_sensor("Turtle_1", true);
+    helper.feed_afc_state({{"current_state", "Idle"}, {"current_load", nullptr}});
+}
+} // namespace
+
+TEST_CASE_METHOD(LVGLTestFixture, "AFC hub fault yields to a print and returns when it ends",
+                 "[ams][afc][hub_strand]") {
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+    PrinterState state;
+    state.init_subjects(false);
+    MoonrakerAPIMock api(client, state);
+    helix::test::set_wire_state(state, helix::PrintJobState::STANDBY);
+    AmsBackendAfcTestHelper helper(&api, nullptr);
+
+    SECTION("a held hub fault is no fault while a print holds the machine") {
+        strand_the_hub(helper);
+        hold_hub_strand(helper);
+        REQUIRE(helper.infer_error_segment() == PathSegment::HUB);
+        helix::test::set_wire_state(state, helix::PrintJobState::PRINTING);
+        CHECK(helper.infer_error_segment() == PathSegment::NONE);
+    }
+    SECTION("a print ending with no AFC frame after it starts the hold") {
+        AfcTestAccess::watch_print_lifecycle(helper);
+        helix::test::set_wire_state(state, helix::PrintJobState::PRINTING);
+        process_lvgl(10);
+        strand_the_hub(helper);
+        REQUIRE_FALSE(AfcTestAccess::hub_strand_since(helper).has_value());
+
+        helix::test::set_wire_state(state, helix::PrintJobState::STANDBY);
+        process_lvgl(10);
+        REQUIRE(AfcTestAccess::hub_strand_since(helper).has_value());
+        auto& since = AfcTestAccess::hub_strand_since(helper);
+        since = *since - std::chrono::seconds(3);
+        CHECK(helper.infer_error_segment() == PathSegment::HUB);
+    }
+    helix::test::set_wire_state(state, helix::PrintJobState::STANDBY);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "AFC hub fault raises itself once the strand has held",
+                 "[ams][afc][hub_strand][slow]") {
+    AmsBackendAfcTestHelper helper;
+    helper.install_event_tracker();
+    strand_the_hub(helper);
+    REQUIRE(AfcTestAccess::hub_strand_since(helper).has_value());
+    CHECK(helper.infer_error_segment() == PathSegment::NONE);
+    helper.emitted_events.clear();
+
+    // Real time: the hold is measured on the steady clock, and only the one-shot timer
+    // republishes state once it has passed. No AFC frame follows.
+    const bool republished =
+        wait_until([&] { return helper.has_event(AmsBackend::EVENT_STATE_CHANGED); }, 4000, 20);
+    REQUIRE(republished);
+    CHECK(helper.infer_error_segment() == PathSegment::HUB);
 }

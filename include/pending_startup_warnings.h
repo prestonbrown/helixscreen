@@ -27,12 +27,12 @@ class PendingStartupWarnings {
     /**
      * @brief Severity level for a deferred warning.
      *
-     * Mirrors ToastSeverity but is kept independent so this header does not
-     * require including ui_toast_manager.h in pre-UI code.
+     * Mirrors ToastSeverity (include/core/toast_severity.h) member for member but
+     * is a separate type: this header is included by pre-UI code and includes
+     * nothing outside the standard library.
      */
     enum class Severity { INFO, SUCCESS, WARNING, ERROR };
 
-    /** @brief Get the process-wide singleton instance. */
     static PendingStartupWarnings& instance();
 
     PendingStartupWarnings(const PendingStartupWarnings&) = delete;

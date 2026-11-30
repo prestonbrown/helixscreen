@@ -30,12 +30,12 @@
  * - Modern display pipeline
  *
  * Features:
- * - Direct DRM/KMS access via /dev/dri/card0
+ * - Direct DRM/KMS access to a /dev/dri/card* device
  * - Touch input via libinput (preferred) or evdev
  * - Automatic display mode detection
  *
  * Requirements:
- * - /dev/dri/card0 must exist and be accessible
+ * - A /dev/dri/card* device must exist and be accessible
  * - User must be in 'video' and 'input' groups
  * - libdrm and libinput libraries
  *
@@ -58,7 +58,8 @@ class DisplayBackendDRM : public DisplayBackend {
      * @brief Construct DRM backend with default settings
      *
      * Defaults:
-     * - DRM device: /dev/dri/card0
+     * - DRM device: HELIX_DRM_DEVICE, else /display/drm_device, else the first
+     *   /dev/dri/card* with dumb buffers and a connected display
      * - Connector: auto-detect first connected
      */
     DisplayBackendDRM();

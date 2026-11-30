@@ -20,12 +20,14 @@
 #include "../test_helpers/tool_switcher_rig.h"
 #include "../test_helpers/tool_switcher_test_access.h"
 #include "../test_helpers/tool_topologies.h"
+#include "display_numbering.h"
 #include "helix/ui/text_metrics.h"
 #include "panel_widget_registry.h"
 #include "printer_state.h"
 #include "settings_manager.h"
 #include "spool_latch_gate.h"
 #include "theme_manager.h"
+#include "tool_heads_model.h"
 #include "tool_state.h"
 
 #include <cstdlib>
@@ -580,7 +582,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(lv_obj_get_child_count(list) == static_cast<uint32_t>(kHeads));
     const std::string last = "tool_picker_cell_" + std::to_string(kHeads - 1);
     CHECK(lv_obj_find_by_name(list, last.c_str()) != nullptr);
-    // Its G-code name is on one of its two lines, whichever form they read in.
+    // Its number in the printer's numbering is on one of its two lines,
+    // whichever form they read in.
     const std::string seg = "tool_switcher_seg_" + std::to_string(kHeads - 1);
     lv_subject_t* label = lv_xml_get_subject(nullptr, (seg + "_pick").c_str());
     lv_subject_t* sub = lv_xml_get_subject(nullptr, (seg + "_pick_sub").c_str());
@@ -588,7 +591,10 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     REQUIRE(sub != nullptr);
     const std::string text =
         std::string(lv_subject_get_string(label)) + " " + lv_subject_get_string(sub);
-    CHECK(text.find(ToolState::instance().tools()[kHeads - 1].name) != std::string::npos);
+    const std::string number = ui::active_head_label(
+        ui::ToolHeadsModel::instance().head_identity(kHeads - 1), ui::ToolLabelForm::Short);
+    REQUIRE_FALSE(number.empty());
+    CHECK(text.find(number) != std::string::npos);
     ToolSwitcherTestAccess::hide_picker(h.widget());
     process_lvgl(30);
 }
@@ -831,7 +837,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     state().update_from_status(nlohmann::json{{"extruder1", {{"temperature", 150.0}}}});
     process_lvgl(30);
     CHECK(published("tool_switcher_seg_1_temp") == "150°C");
-    if (published_int("tool_switcher_label_form") == static_cast<int>(ui::ToolLabelForm::Code)) {
+    if (published_int("tool_switcher_label_form") == static_cast<int>(ui::ToolLabelForm::Short)) {
         CHECK(published("tool_switcher_seg_1_sub") == "150°C");
     }
     // Head 0 is mounted, so head 1 is the second detail row.

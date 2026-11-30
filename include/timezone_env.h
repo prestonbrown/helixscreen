@@ -11,8 +11,9 @@ namespace helix::timezone_env {
 // On first call, checks whether the host has a usable zoneinfo database at
 // /usr/share/zoneinfo/. If not (observed on Elegoo Centauri Carbon running
 // OpenCentauri COSMOS), points TZDIR at the bundled assets/zoneinfo/ under the
-// current working directory. Application::setup_data_root() ensures CWD is the
-// install root by the time this is called.
+// current working directory. Application::ensure_project_root_cwd()
+// (src/application/application_bootstrap.cpp) has already run: it makes the
+// install root the working directory when it finds one.
 //
 // An unresolved zone name reads as UTC, producing times offset by the user's
 // real timezone. musl does not read TZDIR, so with the bundled fallback active TZ

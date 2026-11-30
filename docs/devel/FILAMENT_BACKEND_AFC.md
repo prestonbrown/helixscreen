@@ -207,8 +207,8 @@ reader, `afc::read_lane_identity`, and apply it through one step,
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `current_lane` | string | Lane AFC is working (or null). Null after a crash-interrupted toolchange — see below. |
-| `current_load` | string | Lane being loaded (or null). Fallback when `current_lane` is null. |
+| `current_lane` | string | `AFC.current_loading`: the lane a load or unload is working (or null). Set at the top of TOOL_LOAD / TOOL_UNLOAD and cleared only on success, so a failed load leaves it set. Feeds recovery attribution only, never "loaded". Null after a crash-interrupted toolchange — see below. |
+| `current_load` | string | `AFC.current`: the lane seated in the toolhead (or null). The sole source of `current_slot`, `current_tool` and `filament_loaded`. |
 | `current_state` | string | "Idle", "Loading", "Unloading", "Error", etc. |
 | `error_state` | bool | **Not the error signal.** Measured `false` for an entire session while an error was queued. Use `message.type == "error"`. |
 | `message` | object | `{message, type}` — **the HEAD of a FIFO queue, not a scalar.** See below. |

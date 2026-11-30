@@ -39,7 +39,6 @@ std::string resolve_data_root_from_exe(const std::string& exe_path) {
         return {};
     }
 
-    // Strip the binary filename to get the directory
     auto last_slash = exe_path.rfind('/');
     if (last_slash == std::string::npos) {
         return {};

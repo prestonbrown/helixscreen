@@ -770,24 +770,8 @@ bool GCodeGLESRenderer::upload_layer(const RibbonGeometry& geom, size_t layer,
         return true;
     }
 
-    // Use pre-computed buffers if available (prepared on background thread)
-    if (!geom.prepared_buffers.empty() && layer < geom.prepared_buffers.size() &&
-        geom.prepared_buffers[layer].vertex_count > 0) {
-        const auto& prepared = geom.prepared_buffers[layer];
-        GLenum err = GL_NO_ERROR;
-        GLBufferHandle vbo = make_vbo(prepared.data.data(), prepared.vertex_count * kVertexStride,
-                                      "glBufferData (prepared)", err);
-        if (!vbo.id) {
-            spdlog::error("[GCode GLES] VBO creation failed for layer {} (prepared)", layer);
-            return !gl_draw_error_is_fatal(err);
-        }
-        out.vbo = std::move(vbo);
-        out.vertex_count = prepared.vertex_count;
-        return true;
-    }
-
-    // CPU fallback: expand strips inline. Each strip = 4 vertices -> 2 triangles -> 6 vertices
-    // (for GL_TRIANGLES).
+    // Expand this layer's strips into @p buf, reused across layers: each strip
+    // is 4 vertices -> 2 triangles -> 6 vertices (for GL_TRIANGLES).
     size_t total_verts = strip_count * 6;
     size_t buf_bytes = total_verts * kVertexStride;
     if (buf.size() < buf_bytes) {
@@ -843,10 +827,6 @@ void GCodeGLESRenderer::upload_moving_mesh() {
     for (const auto& vbo : moving_vbos_) {
         mesh_triangles_ += vbo.vertex_count / 3;
     }
-    // Same contract as the main path: everything is on the GPU now, and the
-    // CPU fallback expand re-reads the (live, possibly overridden) palette.
-    geometry_->moving_mesh->prepared_buffers.clear();
-    geometry_->moving_mesh->prepared_buffers.shrink_to_fit();
     spdlog::debug("[GCode GLES] Moving mesh uploaded: {} layers, {} triangles", moving_vbos_.size(),
                   mesh_triangles_);
 }
@@ -860,7 +840,7 @@ bool GCodeGLESRenderer::upload_geometry_chunk(const RibbonGeometry& geom,
     // Lock palette during read to prevent data races with set_tool_color_overrides
     std::lock_guard<std::mutex> lock(palette_mutex_);
 
-    // Reuse CPU buffer for layers that don't have prepared data
+    // One expansion buffer for the chunk, grown to its largest layer.
     std::vector<uint8_t> buf;
 
     while (next_layer < total_layers) {

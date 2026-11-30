@@ -39,9 +39,7 @@
  * ```
  */
 
-// ============================================================================
 // Internal Errors (Log Only)
-// ============================================================================
 
 /**
  * @brief Log internal error (not shown to user)
@@ -56,9 +54,7 @@
  */
 #define LOG_WARN_INTERNAL(msg, ...) spdlog::warn("[INTERNAL] " msg, ##__VA_ARGS__)
 
-// ============================================================================
 // User-Facing Errors (Log + Toast Notification)
-// ============================================================================
 
 /**
  * @brief Report error with toast notification
@@ -153,9 +149,7 @@
                                       title);                                                      \
     } while (0)
 
-// ============================================================================
 // Critical Errors (Log + Modal Dialog)
-// ============================================================================
 
 /**
  * @brief Report critical error with modal dialog
@@ -170,9 +164,7 @@
         ::helix::publish_alert(title, std::move(formatted_msg));                                   \
     } while (0)
 
-// ============================================================================
 // Context-Aware Error Reporting
-// ============================================================================
 
 /**
  * @brief RAII error context for operations that might fail

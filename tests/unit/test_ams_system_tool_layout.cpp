@@ -1161,13 +1161,16 @@ TEST_CASE("SystemToolLayout: absent and parallel units have no hub group",
 
 TEST_CASE("Toolhead badges: several toolheads are named by extruder, never by a filament group",
           "[ams][tool_layout][hub_groups]") {
-    SECTION("with the extruder identity each lane's toolhead is E<n>") {
+    SECTION("with the extruder identity each lane's toolhead is badged as that head") {
         const AmsSystemInfo info = two_lane_system();
         const auto layout = compute_system_tool_layout(info, nullptr);
         const auto badges = compute_tool_badge_labels(layout, info, -1, -1);
-        CHECK(badges.prefix == 'E');
-        CHECK(badges.numbers ==
-              std::vector<int>{helix::ui::lane_number(0), helix::ui::lane_number(1)});
+        REQUIRE(badges.labels.size() == layout.physical_to_extruder_name.size());
+        for (size_t p = 0; p < badges.labels.size(); ++p) {
+            CAPTURE(p);
+            CHECK(badges.labels[p] ==
+                  helix::ui::active_extruder_head_badge_label(layout.physical_to_extruder_name[p]));
+        }
     }
 
     SECTION("with none the toolhead is its position, not the lane's group") {
@@ -1176,8 +1179,9 @@ TEST_CASE("Toolhead badges: several toolheads are named by extruder, never by a 
         const auto layout = compute_system_tool_layout(info, nullptr);
         REQUIRE(layout.total_physical_tools == 2);
         const auto badges = compute_tool_badge_labels(layout, info, 5, 0);
-        CHECK(badges.prefix == 'T');
-        CHECK(badges.numbers == std::vector<int>{0, 1});
+        CHECK(badges.labels ==
+              std::vector<std::string>{helix::ui::active_toolhead_badge_label_for_tool(0),
+                                       helix::ui::active_toolhead_badge_label_for_tool(1)});
     }
 
     SECTION("one toolhead keeps the lane alias of the active slot") {
@@ -1187,9 +1191,8 @@ TEST_CASE("Toolhead badges: several toolheads are named by extruder, never by a 
         const auto layout = compute_system_tool_layout(info, nullptr);
         REQUIRE(layout.total_physical_tools == 1);
         const auto badges = compute_tool_badge_labels(layout, info, 2, 0);
-        CHECK(badges.prefix == 'T');
-        REQUIRE(badges.numbers.size() == 1);
-        CHECK(badges.numbers[0] == info.get_slot_global(2)->mapped_tool);
+        REQUIRE(badges.labels.size() == 1);
+        CHECK(badges.labels[0] == helix::ui::tool_label(info.get_slot_global(2)->mapped_tool));
     }
 }
 

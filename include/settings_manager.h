@@ -27,7 +27,6 @@ namespace helix {
 namespace print_cost {
 struct CostSettings;
 }
-class IMoonrakerClient;
 
 /// Jog step mode selector. The setting stores it; the motion panel offers it.
 enum class JogMode { Fine = 0, Coarse = 1, Turbo = 2 };
@@ -75,9 +74,7 @@ inline constexpr int kBedMapClearanceMaxMm = 50;
  * - SafetySettingsManager: e-stop confirmation, cancel escalation
  *
  * SettingsManager retains ownership of:
- * - LED control (depends on MoonrakerClient)
  * - Z movement style (depends on PrinterState)
- * - External spool info (depends on AMS types)
  *
  * Thread safety: Single-threaded, main LVGL thread only.
  */
@@ -116,16 +113,6 @@ class SettingsManager {
     [[nodiscard]] bool are_subjects_initialized() const {
         return subjects_initialized_;
     }
-
-    /**
-     * @brief Set Moonraker client reference for remote commands
-     *
-     * Required for LED control and other printer-dependent settings.
-     * Call after MoonrakerClient is initialized.
-     *
-     * @param client Pointer to active MoonrakerClient (can be nullptr to disable)
-     */
-    void set_moonraker_client(IMoonrakerClient* client);
 
     // =========================================================================
     // Z MOVEMENT STYLE (owned by SettingsManager — PrinterState dependency)
@@ -275,8 +262,7 @@ class SettingsManager {
     /** @brief Convert dropdown index to toolhead style enum value */
     static ToolheadStyle dropdown_index_to_toolhead_style(int index);
 
-    /** @brief Toolhead style subject (integer: 0=Auto, 1=Stealthburner, 2=A4T, 3=AntHead,
-     * 4=JabberWocky) */
+    /** @brief Toolhead style subject (holds a ToolheadStyle value, include/toolhead_style.h) */
     lv_subject_t* subject_toolhead_style() {
         return settings_.subject(Key::ToolheadStyle);
     }
@@ -1280,9 +1266,6 @@ class SettingsManager {
                                         std::memory_order_relaxed);
     }
     void load_jog_distances();
-
-    // External references
-    IMoonrakerClient* moonraker_client_ = nullptr;
 
     // Chamber assignment settings (plain strings, no LVGL subjects needed)
     std::string chamber_heater_assignment_{"auto"};

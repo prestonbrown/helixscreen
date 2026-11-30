@@ -32,9 +32,10 @@ bool is_writable_dir(const std::string& dir) {
 
 std::uint64_t available_space(const std::string& dir) {
 #if defined(HELIX_PLATFORM_ESP32)
-    // newlib has no statvfs; report a generous fixed budget so the portable
-    // path utilities (ensure_dir, probe_writable) behave. A later port swaps in
-    // esp_littlefs_info() for the real mount free space.
+    // newlib has no statvfs, so this answers a fixed budget: large enough
+    // that probe_writable()'s min_free_bytes check does not refuse every
+    // directory. The firmware's storage_mount.c reads a mount's real free
+    // space through esp_littlefs_info(); this helper does not.
     (void)dir;
     return 64ULL * 1024 * 1024;
 #else
@@ -151,8 +152,8 @@ std::string home() {
     if (h[0] != '/') {
         return ""; // not an absolute path
     }
-    // Reject control characters (heap-corruption guard inherited from
-    // app_constants.h sanitize_home, which observed single-char junk dirs).
+    // Reject control characters: a HOME holding one comes from a damaged
+    // environment block and is not a path to build under.
     for (const char* p = h; *p; ++p) {
         if (static_cast<unsigned char>(*p) < 0x20) {
             return "";

@@ -11,6 +11,8 @@
 #include "snapmaker_nozzle_offset.h"
 #endif
 
+#include <spdlog/spdlog.h>
+
 #include <algorithm>
 #include <chrono>
 #include <string_view>
@@ -119,12 +121,27 @@ ProgressSink& progress_sink() {
     return sink;
 }
 
+/// One line of a changer firmware's calibration narration, classified by the
+/// module that owns the dialect.
+using ChangerStep = toolchanger_addon::ZmodCalibrationStep;
+
+std::optional<ChangerStep> changer_step(const std::string& line) {
+    return toolchanger_addon::parse_zmod_calibration_line(line);
+}
+
 /// A run is in progress from its first tagged line until its completion line.
 /// The completion sentence carries no tag, so a macro that prints the same words
 /// outside a run must not read as one.
 struct RunState {
     bool active = false;
     std::chrono::steady_clock::time_point last_line;
+    /// Heads this run said it left out.
+    std::vector<int> skipped;
+    /// The run completed and its stored-position summary is still arriving.
+    bool collecting_summary = false;
+    std::chrono::steady_clock::time_point completed_at;
+    /// The summary's lines so far, as the changer firmware's module parsed them.
+    std::vector<ChangerStep> stored;
 };
 
 RunState& run_state() {
@@ -138,6 +155,78 @@ RunState& run_state() {
 /// An estimate, not a measured figure: a run quiet for longer is treated as
 /// aborted.
 constexpr std::chrono::minutes kRunIdleTimeout{15};
+
+/// How long after the completion sentence the stored-position summary may still
+/// arrive. The printer echoes it in the same command, right after the sentence;
+/// the bound only stops a later "T<n>: X=" line from reading as part of it.
+constexpr std::chrono::seconds kSummaryWindow{30};
+
+/// The Results event for a finished summary, or nullopt when the summary does
+/// not hold every head: wrong numbers are worse than none.
+std::optional<ProgressEvent> summary_results(const RunState& run) {
+    const auto offsets = toolchanger_addon::zmod_calibration_offsets(run.stored);
+    if (!offsets) {
+        return std::nullopt;
+    }
+    ProgressEvent event;
+    event.kind = ProgressEvent::Kind::Results;
+    for (const auto& head : *offsets) {
+        HeadOffset offset;
+        offset.tool = head.tool;
+        offset.x_um = head.x_um;
+        offset.y_um = head.y_um;
+        offset.z_um = head.z_um;
+        offset.reference = head.reference;
+        offset.skipped =
+            std::find(run.skipped.begin(), run.skipped.end(), head.tool) != run.skipped.end();
+        event.offsets.push_back(offset);
+    }
+    return event;
+}
+
+/// Stop waiting for a summary that will not complete, saying why.
+void abandon_summary(const char* why) {
+    RunState& run = run_state();
+    if (!run.collecting_summary) {
+        return;
+    }
+    run.collecting_summary = false;
+    spdlog::warn("[ToolOffsetCal] Stored-offset summary {} after {} of its lines; no results shown",
+                 why, run.stored.size());
+}
+
+/// Take one line of the stored-position summary. True when it belongs to one.
+/// The printer echoes the heads in order, T0 first, so a line out of that order
+/// or one whose numbers do not read ends the summary with nothing shown.
+bool collect_summary_line(const ChangerStep& step) {
+    RunState& run = run_state();
+    if (!run.collecting_summary) {
+        return false;
+    }
+    if (!step.x_um || !step.y_um || !step.z_um) {
+        abandon_summary("had an unreadable line");
+        return true;
+    }
+    if (step.tool != static_cast<int>(run.stored.size())) {
+        abandon_summary("went out of order");
+        return false;
+    }
+    run.stored.push_back(step);
+    if (!step.closes_summary) {
+        return true;
+    }
+    run.collecting_summary = false;
+    if (auto results = summary_results(run)) {
+        if (progress_sink()) {
+            progress_sink()(*results);
+        }
+    } else {
+        spdlog::warn(
+            "[ToolOffsetCal] Stored-offset summary incomplete ({} lines); no results shown",
+            run.stored.size());
+    }
+    return true;
+}
 
 } // namespace
 
@@ -168,20 +257,19 @@ std::optional<std::string> vrtx_refusal_text(const std::string& line) {
 
 bool is_progress_line(const std::string& line) {
     return line.find("[CALIB] ") != std::string::npos ||
-           line.find(kVrtxWarningPrefix) != std::string::npos ||
-           toolchanger_addon::parse_zmod_calibration_line(line).has_value();
+           line.find(kVrtxWarningPrefix) != std::string::npos || changer_step(line).has_value();
 }
 
 std::optional<ProgressEvent> parse_progress_line(const std::string& line) {
-    using Step = toolchanger_addon::ZmodCalibrationStep;
+    using Step = ChangerStep;
     if (auto refusal = vrtx_refusal_text(line)) {
         ProgressEvent event;
         event.kind = ProgressEvent::Kind::Refused;
         event.text = std::move(*refusal);
         return event;
     }
-    const auto step = toolchanger_addon::parse_zmod_calibration_line(line);
-    if (!step) {
+    const auto step = changer_step(line);
+    if (!step || step->kind == Step::Kind::Stored) {
         return std::nullopt;
     }
     ProgressEvent event;
@@ -198,6 +286,8 @@ std::optional<ProgressEvent> parse_progress_line(const std::string& line) {
     case Step::Kind::Complete:
         event.kind = ProgressEvent::Kind::Complete;
         break;
+    case Step::Kind::Stored:
+        return std::nullopt;
     }
     event.tool = step->tool;
     event.station = step->station;
@@ -212,6 +302,16 @@ void set_progress_sink(ProgressSink sink) {
 }
 
 bool report_progress_line(const std::string& line, std::chrono::steady_clock::time_point now) {
+    RunState& run = run_state();
+    if (run.collecting_summary && now - run.completed_at > kSummaryWindow) {
+        abandon_summary("expired");
+    }
+    if (const auto step = changer_step(line); step && step->kind == ChangerStep::Kind::Stored) {
+        return collect_summary_line(*step);
+    }
+    // The summary follows the completion sentence with nothing between and
+    // nothing inside it, so any other line ends it.
+    abandon_summary("was cut into by another line");
     const auto event = parse_progress_line(line);
     if (!event) {
         return false;
@@ -223,7 +323,6 @@ bool report_progress_line(const std::string& line, std::chrono::steady_clock::ti
         }
         return true;
     }
-    RunState& run = run_state();
     if (run.active && now - run.last_line > kRunIdleTimeout) {
         run.active = false;
     }
@@ -232,9 +331,18 @@ bool report_progress_line(const std::string& line, std::chrono::steady_clock::ti
             return false;
         }
         run.active = false;
+        run.collecting_summary = true;
+        run.completed_at = now;
+        run.stored.clear();
     } else {
+        if (!run.active) {
+            run.skipped.clear();
+        }
         run.active = true;
         run.last_line = now;
+        if (event->kind == ProgressEvent::Kind::Skipped && event->tool >= 0) {
+            run.skipped.push_back(event->tool);
+        }
     }
     if (progress_sink()) {
         progress_sink()(*event);
@@ -244,6 +352,7 @@ bool report_progress_line(const std::string& line, std::chrono::steady_clock::ti
 
 void end_progress_run() {
     run_state().active = false;
+    abandon_summary("ended with the run");
 }
 
 Procedure resolve_procedure(const PrinterDiscovery& hw) {

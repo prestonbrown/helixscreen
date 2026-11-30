@@ -13,6 +13,7 @@
 
 namespace helix {
 class AmsBackend;
+struct AmsSystemInfo;
 struct AmsUnit;
 struct HeadIdentity;
 } // namespace helix
@@ -89,15 +90,18 @@ std::string active_tool_name_label(std::string_view name, int index);
  * Klipper and every slicer count tools from T0, while the machine is labeled
  * from 1 unless the user numbers positions from zero. A generated name gets
  * both when there is room, so neither number reads as the other's mistake; a
- * narrow box gets the G-code name alone, the one a user can type.
+ * narrow box gets the number alone in the printer's own numbering, so a
+ * machine labeled from 1 never shows a lone "T0" beside "Tool 1" elsewhere.
  */
 enum class ToolLabelForm {
-    Full, ///< "Tool 1 (T0)": the physical label with the G-code name it answers to
-    Code, ///< "T0": the G-code name alone
+    Full,  ///< "Tool 1 (T0)": the physical label with the G-code name it answers to
+    Short, ///< "1", or "T0" in Gcode style: the number alone in the printer's numbering
+    Code,  ///< "T0": the G-code name alone, the second half of a two-part label
 };
 
-/// Every ToolLabelForm, most informative first: the order a caller tries them in.
-inline constexpr ToolLabelForm kToolLabelForms[] = {ToolLabelForm::Full, ToolLabelForm::Code};
+/// The forms a caller fitting one label tries, most informative first. Code is
+/// not among them: alone it is Short in Gcode style and the other numbering in Physical.
+inline constexpr ToolLabelForm kToolLabelForms[] = {ToolLabelForm::Full, ToolLabelForm::Short};
 
 /**
  * @brief The label for the tool at @p index in @p form.
@@ -106,8 +110,10 @@ inline constexpr ToolLabelForm kToolLabelForms[] = {ToolLabelForm::Full, ToolLab
  * generated name, "Left (T0)" for a configured one. Where the two halves are
  * the same text (a generated name in Gcode style) Full is the G-code name once,
  * "T0", and when positions count from zero a generated name's two numbers
- * agree, so Full is "Tool 0" alone. Code is the G-code name alone ("T0"),
- * configured name or not.
+ * agree, so Full is "Tool 0" alone. Short is tool_number_text() ("1", or "T0"
+ * in Gcode style), configured name or not: a narrow row of cells counts every
+ * head one way, and a configured name belongs to the wide label. Code is the
+ * G-code name alone ("T0"), configured name or not.
  *
  * @param noun what the printer calls a tool (active_tool_noun()): "Toolhead 1 (T0)" on a U1
  * @return empty when @p index is negative
@@ -129,8 +135,8 @@ std::string extruder_label(int index);
  * A head with a name is labeled as the tool of that name would be. A head
  * without one (tool numbers name lanes) has no G-code name, so it goes by its
  * extruder and never a T number: in Gcode style every form is extruder_label()
- * ("E5"); in Physical style the badge, number and Code are its number ("6"),
- * the name label "Tool 6", and Full "Tool 6 (E6)" as "Tool 1 (T0)" reads.
+ * ("E5"); in Physical style the badge, number, Short and Code are its number
+ * ("6"), the name label "Tool 6", and Full "Tool 6 (E6)" as "Tool 1 (T0)" reads.
  *
  * @return empty when the head's index is negative
  */
@@ -141,12 +147,25 @@ std::string head_label_in_form(LaneNoun noun, ToolNumberStyle style, const HeadI
                                ToolLabelForm form);
 
 /**
+ * @brief The badge on a toolhead glyph in the AMS tray and the overview.
+ *
+ * ToolLabelForm::Short, except a head with no G-code name (a lane rig's, known
+ * by its extruder): that one is its extruder_label() ("E2") in either style.
+ * The same tray numbers its lanes 1..N, so a bare number under a lane rig's
+ * toolhead would read as a lane.
+ *
+ * @return empty when the head's index is negative
+ */
+std::string head_toolhead_badge_label(ToolNumberStyle style, const HeadIdentity& head);
+
+/**
  * @brief A tool that draws from a lane into the one head every tool shares.
  *
  * Behind a hub (a CFS, an ACE, a Box Turtle feeding one extruder) a tool is
  * not a thing on the machine; it is the slicer's name for a lane. Full names
  * the lane beside the G-code name, "Slot 1 (T0)" or "1A (T0)", so a remapped
- * tool reads "Slot 3 (T0)". Code is the G-code name alone.
+ * tool reads "Slot 3 (T0)". Short and Code are the G-code name alone: the
+ * slicer's name is the only number such a tool has.
  *
  * @param lane what the lane is called (active_lane_label())
  * @param tool 0-based G-code tool
@@ -161,8 +180,8 @@ std::string fed_lane_tool_label(std::string_view lane, int tool, ToolLabelForm f
  * own fit test and this owns the preference order. Every caller labels all its
  * tools in one form, so a row of pills never mixes "Tool 1 (T0)" with "T1".
  *
- * @return the first form in kToolLabelForms that @p fits accepts, else Code:
- *         a label has to say something, and Code is the shortest
+ * @return the first form in kToolLabelForms that @p fits accepts, else Short:
+ *         a label has to say something, and Short is the shortest
  */
 ToolLabelForm pick_tool_label_form(const std::function<bool(ToolLabelForm)>& fits);
 
@@ -387,5 +406,77 @@ std::string active_tool_label(std::string_view name, int index, ToolLabelForm fo
 std::string active_head_name_label(const HeadIdentity& head);
 std::string active_head_label(const HeadIdentity& head, ToolLabelForm form);
 std::string active_head_badge_label(const HeadIdentity& head);
+
+/**
+ * @brief active_head_label() and active_head_name_label() of the head tool
+ *        @p tool prints through (ToolState::head_identity_for_tool()).
+ *
+ * For a surface that knows a head by its G-code tool. A tool the tool list
+ * does not hold yet is named as a tool (active_tool_label()).
+ *
+ * @return empty when @p tool is negative
+ */
+std::string active_head_label_for_tool(int tool, ToolLabelForm form);
+std::string active_head_name_label_for_tool(int tool);
+
+/**
+ * @brief active_head_name_label() of the head @p backend calls @p head, found
+ *        by that head's extruder (ToolState::head_identity_for_extruder()).
+ *
+ * A backend numbers heads its own way: a tool changer's head N is its
+ * physical tool N, which ASSIGN_TOOL can give another tool's number. The
+ * extruder is what the backend and the tool list agree on: a slot that feeds
+ * @p head and names its extruder (SlotInfo::extruder_name), else the extruder
+ * whose slot (AmsBackend::slot_for_extruder()) feeds it. A head with neither,
+ * or whose extruder several docked heads share, is named as tool @p head
+ * (active_head_name_label_for_tool()): those backends' heads are their tools.
+ *
+ * @return empty when @p head is negative
+ */
+std::string active_backend_head_name_label(const AmsBackend& backend, int head);
+
+/// active_backend_head_name_label() of the head @p slot feeds
+/// (AmsBackend::head_for_slot()); empty when it feeds none.
+std::string active_slot_head_name_label(const AmsBackend& backend, int slot);
+
+/**
+ * @brief active_head_label() in @p form of the head @p slot feeds, found as
+ *        active_slot_head_badge_label() finds it, from the @p info snapshot.
+ *
+ * In Full a head reads "Tool 2 (T1)", or "Tool 2" alone where its G-code name
+ * is the number it shows (tool_label_in_form()). A slot whose head cannot be
+ * told is labeled as its mapped tool's head, else as tool @p slot's.
+ *
+ * @return empty when @p slot is negative
+ */
+std::string active_slot_head_label(const AmsBackend& backend, const AmsSystemInfo& info, int slot,
+                                   ToolLabelForm form);
+
+/**
+ * @brief The badge on the toolhead @p slot feeds (head_toolhead_badge_label()),
+ *        found as active_backend_head_name_label() finds the head ("1" on a
+ *        Creator 5, "T0" in Gcode style, "E2" on a lane rig).
+ *
+ * A slot whose head cannot be told is badged as its mapped tool's head, else
+ * as tool @p slot's (active_toolhead_badge_label_for_tool()). Reads the slots from
+ * @p info, the snapshot the caller already holds, never the backend again.
+ *
+ * @return empty when @p slot is negative
+ */
+std::string active_slot_head_badge_label(const AmsBackend& backend, const AmsSystemInfo& info,
+                                         int slot);
+
+/**
+ * @brief The badge on the toolhead that prints through @p extruder
+ *        (head_toolhead_badge_label()): as the tool list names that head, else
+ *        as a head known only by its extruder ("E2").
+ *
+ * @return empty when @p extruder is not a Klipper extruder name
+ */
+std::string active_extruder_head_badge_label(std::string_view extruder);
+
+/// head_toolhead_badge_label() of the head tool @p tool prints through; a tool
+/// the tool list does not hold yet is badged as a tool (active_tool_label(), Short).
+std::string active_toolhead_badge_label_for_tool(int tool);
 
 } // namespace helix::ui

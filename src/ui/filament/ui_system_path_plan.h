@@ -56,9 +56,14 @@ struct SystemPathData {
     // Each unit's furthest-loaded lane: how far it reached and its color.
     PathSegment unit_lane_segment[kMaxUnits] = {};
     uint32_t unit_lane_color[kMaxUnits] = {};
+    // How far the lane a tool holds reached, read at that tool (a parked tool loaded to its
+    // nozzle reads NOZZLE), and that lane's color. Per physical tool.
+    PathSegment tool_lane_segment[kMaxTools] = {};
+    uint32_t tool_lane_color[kMaxTools] = {};
 
     // Toolhead sensor state
-    bool has_toolhead_sensor = false; // System has a toolhead entry sensor
+    bool has_toolhead_sensor = false;       // System has a toolhead entry sensor
+    bool toolhead_sensor_triggered = false; // and it reads filament now
 
     // The buffer between the hub and the nozzle (single-toolhead layout): the same
     // box the unit view draws for the system reading, so its label and severity
@@ -78,20 +83,15 @@ struct SystemPathData {
     float unit_buffer_position[kMaxUnits] = {};
 
     // Per-unit tool routing (mixed topology support)
-    int unit_tool_count[kMaxUnits] = {};     // Tools per unit (BT=4, OpenAMS=1)
-    int unit_first_tool[kMaxUnits] = {};     // First tool index for this unit
-    int unit_topology[kMaxUnits] = {};       // 0=LINEAR, 1=HUB, 2=PARALLEL, 3=MIXED
-    bool unit_absent[kMaxUnits] = {};        // Box not on the bus: column drawn empty
-    int total_tools = 0;                     // Total tool count across all units
-    int active_tool = -1;                    // Currently active tool (-1=none)
-    int current_tool = -1;                   // Virtual tool number (slot-based, for label)
-    int tool_virtual_number[kMaxTools] = {}; // Virtual tool labels per physical nozzle
-    bool has_virtual_numbers = false;        // When false, raw physical index is used for labels
-    // Letter in front of every toolhead badge number. 'T' = AFC lane alias (the
-    // legacy default), 'E' = Klipper extruder identity. See #1229: the two
-    // numbering systems disagree, so the letter says which one is on screen.
-    char tool_label_prefix = 'T';
-    char tool_labels[kMaxTools][8] = {}; // Pre-formatted "<P>n" strings for deferred draw
+    int unit_tool_count[kMaxUnits] = {}; // Tools per unit (BT=4, OpenAMS=1)
+    int unit_first_tool[kMaxUnits] = {}; // First tool index for this unit
+    int unit_topology[kMaxUnits] = {};   // 0=LINEAR, 1=HUB, 2=PARALLEL, 3=MIXED
+    bool unit_absent[kMaxUnits] = {};    // Box not on the bus: column drawn empty
+    int total_tools = 0;                 // Total tool count across all units
+    int active_tool = -1;                // Currently active tool (-1=none)
+    int current_tool = -1;               // Virtual tool number (slot-based, for label)
+    bool has_tool_badges = false;        // When false, each nozzle is badged as tool <index>'s head
+    char tool_labels[kMaxTools][8] = {}; // Badge text per nozzle, set ahead of the deferred draw
     char current_tool_label[8] = {};     // Pre-formatted label for single-nozzle mode
 
     // Theme-derived colors, read on every draw

@@ -602,6 +602,14 @@ class PrinterDetector {
     static LoadStatus get_load_status();
 
     /**
+     * @brief Whether the resident database carries detection heuristics
+     *
+     * Diagnostic: it drops them on load, and detect() parses its own copy.
+     * Decodes every entry, so it is for checks, not for a frame loop.
+     */
+    static bool resident_holds_heuristics();
+
+    /**
      * @brief Auto-detect printer type from discovery data
      *
      * Convenience wrapper that builds PrinterHardwareData from PrinterDiscovery
@@ -646,15 +654,6 @@ class PrinterDetector {
      */
     static std::string apply_type_choice(helix::Config* config, const std::string& type_name,
                                          const helix::PrinterDiscovery& discovery);
-
-    /**
-     * @brief Strip heuristics data from the database to reclaim memory
-     *
-     * Call after detection is complete. Removes heuristic arrays from all printer
-     * entries while preserving kinematics info needed for filtered list building.
-     * Safe to call multiple times (no-op after first). Use reload() to restore.
-     */
-    static void compact_database();
 
     /**
      * @brief Get the native toolhead style for a printer from the database

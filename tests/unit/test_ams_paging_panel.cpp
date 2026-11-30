@@ -939,7 +939,7 @@ TEST_CASE_METHOD(PagingFixture, "Overview: tile height given to the path goes wi
 
     SECTION("a torn-down panel reopens with full-height tiles") {
         AmsPanelTestAccess::set_path_room(panel(), 40, kStaleNeed);
-        destroy_ams_overview_panel_ui();
+        helix::ui::destroy_ams_overview_panel_ui();
         CHECK(path_room() == std::make_pair(int32_t{0}, int32_t{INT32_MIN}));
     }
     SECTION("a rebuilt card row fits its path afresh") {

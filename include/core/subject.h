@@ -73,7 +73,8 @@ class Subject {
     [[nodiscard]] static Subject* owner_of(const lv_subject_t* subject) noexcept;
 
     /// How many misuse anomalies Subject has reported in this process (re-init while live,
-    /// init before lv_init, init off the main thread, retype with observers).
+    /// init before lv_init, init off the main thread, retype with observers, reset of a
+    /// subject no Subject owns).
     [[nodiscard]] static uint32_t anomalies_reported() noexcept;
 
   private:

@@ -945,19 +945,43 @@ void AmsOverviewPanel::refresh_system_path(const AmsSystemInfo& info, int curren
 
     ui_system_path_canvas_set_total_tools(system_path_, tool_layout.total_physical_tools);
     ui_system_path_canvas_set_active_tool(system_path_, active_tool);
+
+    // Each tool's own lane as the backend reads it at that tool, so a parked, loaded tool shows
+    // its filament: the furthest of the lanes mapped to it.
+    {
+        std::vector<std::pair<PathSegment, uint32_t>> held(
+            static_cast<size_t>(std::max(tool_layout.total_physical_tools, 0)),
+            {PathSegment::NONE, 0});
+        for (int s = 0; backend && s < info.total_slots; ++s) {
+            const SlotInfo* slot = info.get_slot_global(s);
+            if (!slot || slot->mapped_tool < 0)
+                continue;
+            const auto it = tool_layout.virtual_to_physical.find(slot->mapped_tool);
+            if (it == tool_layout.virtual_to_physical.end() || it->second < 0 ||
+                it->second >= static_cast<int>(held.size()))
+                continue;
+            const PathSegment seg = backend->get_slot_filament_segment(s);
+            if (seg > held[static_cast<size_t>(it->second)].first)
+                held[static_cast<size_t>(it->second)] = {seg, slot->color_rgb};
+        }
+        for (size_t t = 0; t < held.size(); ++t)
+            helix::ui::ui_system_path_canvas_set_tool_lane(
+                system_path_, static_cast<int>(t), static_cast<int>(held[t].first), held[t].second);
+    }
     ui_system_path_canvas_set_current_tool(system_path_, info.current_tool);
 
-    // Toolhead badges. With extruder identity these read "E<n>" and name the
-    // physical extruder; without it they fall back to the legacy AFC lane-alias
-    // "T<n>" labels. compute_tool_badge_labels() owns that decision.
+    // Toolhead badges, as the head-label family names each head:
+    // compute_tool_badge_labels() owns that decision.
     {
         const auto badges =
             ams_draw::compute_tool_badge_labels(tool_layout, info, current_slot, active_tool);
-        if (!badges.numbers.empty()) {
-            ui_system_path_canvas_set_tool_label_prefix(system_path_, badges.prefix);
-            ui_system_path_canvas_set_tool_virtual_numbers(system_path_, badges.numbers.data(),
-                                                           static_cast<int>(badges.numbers.size()));
+        std::vector<const char*> badge_text;
+        badge_text.reserve(badges.labels.size());
+        for (const std::string& badge : badges.labels) {
+            badge_text.push_back(badge.c_str());
         }
+        ui_system_path_canvas_set_tool_badges(system_path_, badge_text.data(),
+                                              static_cast<int>(badge_text.size()));
     }
 
     // The buffer on the output line (single toolhead): the unit view's box for the
@@ -979,7 +1003,10 @@ void AmsOverviewPanel::refresh_system_path(const AmsSystemInfo& info, int curren
 
         bool has_toolhead = std::any_of(info.units.begin(), info.units.end(),
                                         [](const AmsUnit& u) { return u.has_toolhead_sensor; });
-        ui_system_path_canvas_set_toolhead_sensor(system_path_, has_toolhead);
+        const bool toolhead_reads =
+            std::any_of(info.units.begin(), info.units.end(),
+                        [](const AmsUnit& u) { return u.toolhead_sensor_triggered; });
+        ui_system_path_canvas_set_toolhead_sensor(system_path_, has_toolhead, toolhead_reads);
     }
 
     // Status text lives in the shared sidebar component (ams_sidebar.xml), not on the canvas.

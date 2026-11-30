@@ -121,8 +121,6 @@ lv_area_t hub_box_area(const FilamentPathData& data, const BaseGeometry& g,
 }
 
 namespace {
-// A slope no fan reaches: the diagonals take the whole height between the lanes and the hub.
-constexpr float kSmoothFanSlope = 1.0e4f;
 // Room above the rail art for the lanes to bend in from their slots, as a share of the height.
 constexpr float kRailFanRatio = 0.08f;
 constexpr float kRailMaxWidthRatio = 0.9f;
@@ -271,9 +269,14 @@ RailArtRect through_art_rect(const FilamentPathData& data, const BaseGeometry& g
 }
 
 int32_t canvas_head_scale(const FilamentPathData& data, const BaseGeometry& g) {
-    // A view scale sizes its own head.
-    if (view_unit(data) > 0.0f)
-        return data.theme.extruder_scale;
+    // A view scale sizes its own head; a hub's grows into the room its bus leaves over it.
+    if (const float unit = view_unit(data); unit > 0.0f) {
+        if (data.topology != static_cast<int>(PathTopology::HUB))
+            return data.theme.extruder_scale;
+        return head_scale_within_height(
+            (int32_t)std::lround((float)data.theme.extruder_scale * kHeadGrow),
+            kHeadUnits * kHeadGrow * unit);
+    }
     float bottom_ratio = kToolheadGlyphBottomRatio;
     if (data.topology == static_cast<int>(PathTopology::PARALLEL))
         bottom_ratio = kParallelGlyphBottomRatio;
@@ -322,6 +325,11 @@ int32_t linear_hub_required_height(const FilamentPathData& data, BaseGeometry g)
         const LinearHubFrame f = compute_linear_hub_frame(data, g, toolhead_top_y(nozzle, scale));
         if (f.tool_scale != scale || (wants_buffer && !f.has_buffer))
             return false;
+        // The hub stands low enough for its lanes' bus: none of them climbs back to reach it.
+        const bool bus =
+            data.topology == static_cast<int>(PathTopology::HUB) && !data.hub_on_toolhead;
+        if (bus && !hub_bus_fits(data, g, f))
+            return false;
         if (data.view_hub_h <= 0)
             return true;
         // A pass-through unit's own drawing needs its room between the lanes and the hub.
@@ -332,24 +340,13 @@ int32_t linear_hub_required_height(const FilamentPathData& data, BaseGeometry g)
         const int32_t head_top = toolhead_top_y(nozzle, scale);
         if (head_top - f.prep_band_y < 6 * f.sensor_r + kBandThickness)
             return false;
-        // Under a view scale the lanes keep room to converge smoothly into the hub (one and a
-        // half hub heights), the hub keeps the room over the head, and a buffer on the trunk
-        // its even gaps: as much room over it as the bypass merge and toolhead band take
-        // under it.
+        // Under a view scale the hub keeps the room over the head, the trunk from the hub to the
+        // head its least length, and a buffer on the trunk its even gaps: as much room over it
+        // as the bypass merge and toolhead band take under it.
         const int32_t r = f.sensor_r;
-        if (f.hub_y - f.hub_h / 2 - f.prep_band_y < f.hub_h * 3 / 4)
-            return false;
-        // No lane's diagonal leans flatter than kFanMinSlope, its fillets' straight legs
-        // aside: a flatter one reads as a step sideways just above the hub.
-        const bool fan =
-            data.topology == static_cast<int>(PathTopology::HUB) && !data.hub_on_toolhead;
-        for (int i = 0; fan && i < LV_MIN(data.slot_count, FilamentPathData::kMaxSlots); ++i) {
-            const pg::MergeLaneOut& lane = f.hub_fan[i];
-            const float drop = lane.pts[3].y - lane.pts[0].y;
-            if (fan_lean_drop(std::fabs(lane.pts[3].x - lane.pts[0].x), /*hub=*/true) > drop + 0.5f)
-                return false;
-        }
         if (f.output_y + 2 * r > toolhead_top_y(nozzle, scale))
+            return false;
+        if (bus && toolhead_top_y(nozzle, scale) - f.output_y < (int32_t)(kHubTrunkHubs * f.hub_h))
             return false;
 
         return !wants_buffer || f.buffer_y - f.cap_h / 2 - f.output_y >= 3 * r;
@@ -361,10 +358,10 @@ int32_t linear_hub_required_height(const FilamentPathData& data, BaseGeometry g)
     if (own <= 0 || (!least && fits(own)))
         return own;
     if (least) {
-        // The fan's room is not monotonic in the height (the hub's width follows it), so the
-        // least height is the first that fits, walked up. Above the head's top stand at least
-        // the lanes' converging room and the hub (two and a half hub heights together) and the
-        // room over the head, whatever the fan does; heights short of that lay out no frame.
+        // The layout's room is not monotonic in the height (the head's scale steps with it), so
+        // the least height is the first that fits, walked up. Above the head's top stand at
+        // least the lanes' bus room and the hub (two and a half hub heights together) and the
+        // room over the head; heights short of that lay out no frame.
         const auto head_room = [&](int32_t height) {
             BaseGeometry at = g;
             at.height = height;
@@ -396,19 +393,49 @@ int32_t linear_hub_required_height(const FilamentPathData& data, BaseGeometry g)
     return lo;
 }
 
+float hub_bus_min_drop(const FilamentPathData& data) {
+    if (data.art_sensors)
+        return 0.0f;
+    for (int i = 0; i < LV_MIN(data.slot_count, FilamentPathData::kMaxSlots); ++i)
+        if (data.slot_has_load_sensor[i])
+            return 4.0f * (float)data.theme.tube_gauge;
+    return 0.0f;
+}
+
+HubBusClearance hub_bus_clearance(const FilamentPathData& data, const BaseGeometry& g,
+                                  const LinearHubFrame& f) {
+    const lv_area_t box = hub_box_drawn_area(data, g, f);
+    HubBusClearance c{(float)(f.center_x - box.x1), (float)(box.x2 - f.center_x)};
+    // An off-page chip stands beside the hub on its rows, out toward the canvas's edge.
+    constexpr float kAllTheWay = 1e6f;
+    if (data.offpage_before > 0)
+        c.left = kAllTheWay;
+    if (data.offpage_after > 0)
+        c.right = kAllTheWay;
+    return c;
+}
+
+float hub_bus_top(const FilamentPathData& data, const pg::MergeLaneIn* bus_in, int n, float hub_cx,
+                  const HubBusClearance& clear) {
+    return pg::merge_bus_hub_top(bus_in, n, hub_cx, hub_bus_fillet(data), hub_bus_min_drop(data),
+                                 clear.left, clear.right);
+}
+
+bool hub_bus_fits(const FilamentPathData& data, const BaseGeometry& g, const LinearHubFrame& f) {
+    const int n = LV_MIN(data.slot_count, FilamentPathData::kMaxSlots);
+    pg::MergeLaneIn starts[FilamentPathData::kMaxSlots];
+    for (int i = 0; i < n; ++i)
+        starts[i] = {f.hub_bus[i].pts[0].x, f.hub_bus[i].pts[0].y};
+    return n <= 0 ||
+           (float)(f.hub_y - f.hub_h / 2) + 0.5f >=
+               hub_bus_top(data, starts, n, (float)f.center_x, hub_bus_clearance(data, g, f));
+}
+
 namespace {
 // The share of the canvas an on-head selector stands below the lanes' row, past half a hub.
 constexpr float kOnHeadSelectorDropRatio = 0.02f;
-// Without a view scale: a hub's entries stand this far apart, this far in from each end, and
-// its lanes' diagonals keep to this slope near the hub.
-constexpr int32_t kRatioEntrySpacing = 22;
-constexpr int32_t kRatioEntryMargin = 8;
-constexpr float kRatioFanFillet = 8.0f;
-constexpr float kRatioFanMaxSlope = 1.2f;
 // The least gap kept between the hub's sensor room and the bypass merge (or the buffer's room).
 constexpr int32_t kHubMergeGap = 8;
-// The run a lane keeps straight under its start before a hub that borrows the trunk's height.
-constexpr int32_t kBorrowedFanRun = 24;
 
 /// Sets the hub box's top at @p top, its center row and its outlet under it with it.
 void set_hub_top(LinearHubFrame& f, int32_t top) {
@@ -628,7 +655,7 @@ void place_buffer_under_unit(HubFrameCtx& c, int32_t top) {
 }
 
 /// HUB with no bypass lane and no buffer: the hub hangs above the toolhead glyph, giving the
-/// lane fan the height it would otherwise occupy. The stack only ever moves it down; a canvas
+/// lanes the height it would otherwise occupy. The stack only ever moves it down; a canvas
 /// too short for it keeps the ratio layout.
 void stack_hub_over_head(HubFrameCtx& c) {
     LinearHubFrame& f = c.f;
@@ -675,7 +702,7 @@ struct ThroughPlacement {
 };
 
 /// A pass-through unit stands between the lanes' sensors and the hub, as tall as the room
-/// above the hub's lowest place allows; the lanes fan into the hub from its outlets. With no
+/// above the hub's lowest place allows; the lanes run into the hub from its outlets. With no
 /// room above the hub's place the art takes the selector's slot and the hub hangs below it,
 /// clear of the bypass merge: the buffer keeps its place under the hub where the room is there,
 /// otherwise its sync reading moves to the hub's outlet band.
@@ -694,7 +721,7 @@ ThroughPlacement place_through_art(HubFrameCtx& c) {
         LV_MIN(lowest_hub_top - 2 * fan, top + (int32_t)(c.g.height * kThroughMaxHRatio));
     f.through = through_art_rect(data, c.g, top, bottom, f.center_x);
     if (f.through.w > 0) {
-        // Clear of the art's outlets by the lanes' fan room.
+        // Clear of the art's outlets by the lanes' room to turn.
         out.floor = f.through.y + f.through.h + 2 * fan;
         return out;
     }
@@ -716,13 +743,14 @@ ThroughPlacement place_through_art(HubFrameCtx& c) {
 }
 
 /// Where each lane starts its run to the hub: the on-toolhead selector's bottom edge, a
-/// pass-through unit's outlet, else its prep sensor. Returns the lane count.
-int gather_fan_starts(const HubFrameCtx& c, pg::MergeLaneIn* fan_in) {
+/// pass-through unit's outlet, else the foot of its band under the unit's edge. Returns the lane
+/// count.
+int gather_bus_starts(const HubFrameCtx& c, pg::MergeLaneIn* bus_in) {
     const FilamentPathData& data = c.data;
     const LinearHubFrame& f = c.f;
     const int n = LV_MIN(data.slot_count, FilamentPathData::kMaxSlots);
     for (int i = 0; i < n; i++) {
-        int32_t start_y = data.slot_has_prep_sensor[i] ? (f.prep_y + f.sensor_r) : f.prep_y;
+        int32_t start_y = lane_band_y(data, f, i);
         int32_t start_x = c.g.slot_x[i];
         if (data.hub_on_toolhead)
             start_y = f.selector_y + f.hub_h / 2;
@@ -730,77 +758,23 @@ int gather_fan_starts(const HubFrameCtx& c, pg::MergeLaneIn* fan_in) {
             start_x = rail_outlet_x(*data.rail_art, f.through, i);
             start_y = rail_outlet_y(*data.rail_art, f.through);
         }
-        fan_in[i] = {(float)start_x, (float)start_y};
+        bus_in[i] = {(float)start_x, (float)start_y};
     }
     return n;
-}
-
-/// How a hub's lanes fan into it, and the widths its box may take.
-struct HubFanShape {
-    int32_t separation = 0;   ///< centerline distance between neighbouring tubes
-    int32_t entry_margin = 0; ///< the outer entries' distance in from the box's ends
-    float fillet = 0.0f;
-    float max_slope = 0.0f;
-    int32_t min_width = 0;
-    int32_t max_width = 0;
-};
-
-/// Horizontal entry spacing alone does not keep shallow diagonals apart: the hub is widened
-/// until neighbouring tubes clear the tube, its halo and a gap. Under a view scale each lane
-/// runs one long diagonal from its outlet into the hub, all the height there is, so the fan
-/// converges without a step above the hub, and the hub keeps to the lanes it gathers (entries a
-/// tube's clearance apart, a sensor's room in from each end): it is only as wide as its
-/// entries, and the path takes the height the diagonals need rather than a wider hub.
-HubFanShape hub_fan_shape(const HubFrameCtx& c, const pg::MergeLaneIn* fan_in, int n) {
-    const FilamentPathData& data = c.data;
-    const int32_t hub_w = data.theme.hub_width;
-    const bool scaled = data.view_hub_h > 0;
-    HubFanShape s;
-    s.separation = (int32_t)lane_clearance(data);
-    s.max_slope = scaled ? kSmoothFanSlope : kRatioFanMaxSlope;
-    const int32_t entry_spacing = scaled ? s.separation + 2 : kRatioEntrySpacing;
-    s.entry_margin = scaled ? c.f.sensor_r + 2 : kRatioEntryMargin;
-    s.fillet = scaled ? kScaledFanFillet : kRatioFanFillet;
-    const int32_t want_w = n > 1 ? (n - 1) * entry_spacing + 2 * s.entry_margin : hub_w;
-    const int32_t slot_span = n > 1 ? (int32_t)(fan_in[n - 1].slot_x - fan_in[0].slot_x) : hub_w;
-    s.max_width = LV_MAX(hub_w, slot_span + 2 * s.entry_margin);
-    s.min_width = LV_CLAMP(hub_w, want_w, s.max_width);
-    if (scaled)
-        s.max_width = s.min_width;
-    return s;
-}
-
-/// Under a view scale the hub stands just below the lanes' fan: the highest top every lane
-/// reaches, each from its own start, on a diagonal no flatter than kFanMinSlope into its entry
-/// at the hub's least width.
-int32_t scaled_fan_hub_top(const HubFrameCtx& c, const pg::MergeLaneIn* fan_in, int n,
-                           const HubFanShape& s) {
-    const LinearHubFrame& f = c.f;
-    const float usable = (float)(s.min_width - 2 * s.entry_margin);
-    const float step = usable / (float)(n - 1);
-    float need = -1e9f;
-    for (int i = 0; i < n; ++i) {
-        const float offset = (float)i - (float)(n - 1) / 2.0f;
-        const float run = std::fabs((float)f.center_x + step * offset - fan_in[i].slot_x);
-        const float start = std::max(fan_in[i].start_y, (float)f.prep_band_y);
-        need = std::max(need, start + fan_drop_needed(run, f.hub_h, /*hub=*/true));
-    }
-    return (int32_t)std::ceil(need + (float)f.sensor_r);
 }
 
 /// The hub's top, every rule in the order it applies, each later one winning:
 /// 1. Under a pass-through unit's art, clear of its outlets (or right under it in the
 ///    selector's slot).
-/// 2. Three or more lanes borrow unused trunk height before the hub widens, keeping the
-///    buffer and bypass room clear (not on the head, not stacked over it).
-/// 3. Never over the lanes' numbers.
-/// 4. A hub whose place leaves too little room under it, and every hub under a view scale,
+/// 2. Never over the lanes' numbers, nor over their bus (hub_bus_top()).
+/// 3. A hub whose place leaves too little room under it, and every hub under a view scale,
 ///    rises toward the lanes (under the art and the lanes' starts still): the room under it is
-///    sized for the buffer the hub still carries. Under a view scale it stands just below the
-///    lanes' fan, and whatever the canvas has past that goes to the trunk down to the head.
-/// @p risen is set when rule 4 placed it.
+///    sized for the buffer the hub still carries. Under a view scale it stands just under the
+///    lanes' bus and below the rows a lane takes its taps on, and whatever the canvas has past
+///    that goes to the trunk down to the head.
+/// @p risen is set when rule 3 placed it.
 int32_t choose_hub_top(const HubFrameCtx& c, const ThroughPlacement& art,
-                       const pg::MergeLaneIn* fan_in, int n, const HubFanShape& s, bool& risen) {
+                       const pg::MergeLaneIn* bus_in, int n, bool& risen) {
     const FilamentPathData& data = c.data;
     const LinearHubFrame& f = c.f;
     risen = false;
@@ -809,52 +783,33 @@ int32_t choose_hub_top(const HubFrameCtx& c, const ThroughPlacement& art,
         top = art.floor;
     else if (f.through.w > 0)
         top = LV_MAX(top, art.floor);
-    if (n > 2 && !data.hub_on_toolhead && !f.hub_stacked) {
-        float deepest_start = fan_in[0].start_y;
-        for (int i = 1; i < n; ++i)
-            deepest_start = std::max(deepest_start, fan_in[i].start_y);
-        const int32_t wanted_top =
-            (int32_t)deepest_start + kBorrowedFanRun + 2 * s.separation + f.sensor_r;
-        top = LV_MAX(top, LV_MIN(wanted_top, lowest_free_hub_top(c)));
-    }
     if (data.hub_on_toolhead)
         return top;
     if (top < c.badges_bottom)
         top = c.badges_bottom;
     const int32_t roomy_top = c.glyph_top - room_under_hub(c, f.has_buffer) - f.hub_h;
+    const int32_t bus_top = n > 0
+                                ? (int32_t)std::ceil(hub_bus_top(data, bus_in, n, (float)f.center_x,
+                                                                 hub_bus_clearance(data, c.g, f)))
+                                : top;
     const bool scaled = data.view_hub_h > 0;
-    if (top <= roomy_top && !scaled)
-        return top;
+    if (!scaled) {
+        // Without a view scale the hub keeps its place, lowered under the lanes' bus where it
+        // stands higher.
+        top = LV_MAX(top, bus_top);
+        if (top <= roomy_top)
+            return top;
+    }
     int32_t rise_to = roomy_top;
-    if (scaled && n > 1)
-        rise_to = std::min(roomy_top, scaled_fan_hub_top(c, fan_in, n, s));
+    if (scaled && n > 0) {
+        // Just under the bus, the hub and the chips beside it stand below the lanes' own tap
+        // rows too.
+        const int32_t taps_bottom =
+            c.g.y_off + (int32_t)(c.g.height * kPrepYRatio) + kEntryHitMarginBottom + 1;
+        rise_to = std::min(roomy_top, LV_MAX(bus_top, taps_bottom));
+    }
     risen = true;
     return LV_MAX(LV_MAX(rise_to, c.lanes_top), art.floor);
-}
-
-/// The lanes' fan into the hub at @p hub_top: the hub as wide as a fan ending one sensor radius
-/// above it needs (so the final legs keep their clearance across the hub-entry bands), the
-/// fan's lanes, laid by the tube router under a view scale.
-void build_hub_fan(HubFrameCtx& c, const pg::MergeLaneIn* fan_in, int n, const HubFanShape& s,
-                   int32_t hub_top) {
-    LinearHubFrame& f = c.f;
-    const int32_t tube_end_y = hub_top - f.sensor_r;
-    f.hub_box_w = (int32_t)std::ceil(pg::merge_fan_width(
-        fan_in, n, (float)f.center_x, (float)tube_end_y, (float)s.min_width, (float)s.max_width,
-        (float)s.entry_margin, s.fillet, s.max_slope, (float)s.separation));
-    pg::build_merge_fan(fan_in, n, (float)f.center_x, (float)hub_top, (float)f.hub_box_w,
-                        (float)s.entry_margin, s.fillet, s.max_slope, f.hub_fan);
-    if (c.data.view_hub_h <= 0)
-        return;
-    route_fan(fan_in, f.hub_fan, n, (float)s.separation);
-    // A lane within a couple of pixels of its entry drops straight in: a sub-pixel offset drawn
-    // through two fillets reads as a step.
-    for (int i = 0; i < n; ++i) {
-        pg::MergeLaneOut& lane = f.hub_fan[i];
-        if (std::fabs(lane.pts[3].x - lane.pts[0].x) <= kStraightLaneSlack)
-            for (int k = 1; k < 4; ++k)
-                lane.pts[k].x = lane.pts[0].x;
-    }
 }
 } // namespace
 
@@ -874,7 +829,7 @@ LinearHubFrame compute_linear_hub_frame(const FilamentPathData& data, const Base
     c.selector_buffer = c.linear && !data.hub_on_toolhead && c.trunk_buffer;
     c.r = f.sensor_r;
     c.buf_box_h = f.cap_h;
-    // The lanes' fan needs a band's room between where they leave the spools and the hub top,
+    // The lanes' bus needs a band's room between where they leave the spools and the hub top,
     // clear of the lanes' numbers.
     c.badges_bottom = lane_numbers_bottom(data, f);
     c.lanes_top =
@@ -895,6 +850,7 @@ LinearHubFrame compute_linear_hub_frame(const FilamentPathData& data, const Base
     if (c.selector_buffer && f.has_buffer)
         place_buffer_under_unit(c, f.output_y + jog_room(c));
     resolve_frame_state(data, g, f);
+    // The hub is only as wide as its label: the lanes all enter it at its center.
     f.hub_box_w = data.theme.hub_width;
     if (c.linear) {
         hang_buffer_under_outlet(c);
@@ -902,24 +858,17 @@ LinearHubFrame compute_linear_hub_frame(const FilamentPathData& data, const Base
     }
 
     const ThroughPlacement art = place_through_art(c);
-    pg::MergeLaneIn fan_in[FilamentPathData::kMaxSlots];
-    const int fan_n = gather_fan_starts(c, fan_in);
-    const HubFanShape shape = hub_fan_shape(c, fan_in, fan_n);
+    pg::MergeLaneIn bus_in[FilamentPathData::kMaxSlots];
+    const int bus_n = gather_bus_starts(c, bus_in);
     bool risen = false;
-    const int32_t hub_top = choose_hub_top(c, art, fan_in, fan_n, shape, risen);
+    const int32_t hub_top = choose_hub_top(c, art, bus_in, bus_n, risen);
     set_hub_top(f, hub_top);
-    if (risen) {
-        // Under the risen hub the buffer sits centered with even gaps, and below it the bypass
-        // merges and the toolhead band sits in the clear room above the head. The lanes start
-        // their fan above it.
+    // Under the risen hub the buffer sits centered with even gaps, and below it the bypass
+    // merges and the toolhead band sits in the clear room above the head.
+    if (risen)
         place_buffer_under_unit(c, f.output_y);
-        const float fan_start = (float)LV_MAX(f.prep_band_y, hub_top - 2 * c.r);
-        if (f.prep_on_box_edge)
-            f.prep_y = LV_MAX(f.prep_band_y, LV_MIN(f.prep_y, hub_top - 2 * c.r));
-        for (int i = 0; i < fan_n; ++i)
-            fan_in[i].start_y = std::min(fan_in[i].start_y, fan_start);
-    }
-    build_hub_fan(c, fan_in, fan_n, shape, hub_top);
+    pg::build_merge_bus(bus_in, bus_n, (float)f.center_x, (float)hub_top, hub_bus_fillet(data),
+                        f.hub_bus, hub_bus_min_drop(data));
     // Units on the hub's other pages: a chip beside the hub, drawn with it.
     if (!data.hub_on_toolhead) {
         f.stubs[0] = {data.offpage_before > 0, data.offpage_before, data.offpage_before_drying};
@@ -944,14 +893,14 @@ namespace {
 namespace tr = helix::ui::tuberoute;
 
 /// The router's settings for lanes converging under a view scale: a tube's clearance between
-/// any two, short fillets, 45-degree jogs where the height allows and the flattest the fan
-/// takes (kFanMinSlope) where it does not, never a sideways run, the jogs low near the sinks.
+/// any two, short fillets, 45-degree jogs where the height allows and the flattest a lane
+/// takes (kLaneMinSlope) where it does not, never a sideways run, the jogs low near the sinks.
 tr::RouterConfig scaled_router(float clearance, float slope) {
     tr::RouterConfig cfg;
     cfg.clearance = clearance;
-    cfg.fillet_r = kScaledFanFillet;
+    cfg.fillet_r = kScaledFillet;
     cfg.slope = slope;
-    cfg.alt_slope = slope > kFanMinSlope ? kFanMinSlope : 0.0f;
+    cfg.alt_slope = slope > kLaneMinSlope ? kLaneMinSlope : 0.0f;
     cfg.allow_horizontal = false;
     cfg.align = 1.0f;
     return cfg;
@@ -992,15 +941,6 @@ bool route_lanes(const pg::PathPoint* sources, pg::MergeLaneOut* out, int n, flo
         }
     }
     return true;
-}
-
-void route_fan(const pg::MergeLaneIn* fan_in, pg::MergeLaneOut* fan, int n, float clearance) {
-    if (n <= 0)
-        return;
-    pg::PathPoint src[FilamentPathData::kMaxSlots];
-    for (int i = 0; i < n; ++i)
-        src[i] = {fan_in[i].slot_x, fan_in[i].start_y};
-    route_lanes(src, fan, n, clearance);
 }
 
 namespace {
@@ -1146,18 +1086,11 @@ static int32_t mixed_hub_lowest_top(const BaseGeometry& g, const MixedFrame& f) 
     return toolhead_glyph_bounds(0, f.toolhead_y, f.tool_scale).top - hub_stub_height(g) - f.hub_h;
 }
 
-/// The highest a MIXED hub's top stands for the lanes from a pass-through unit's outlets to
-/// reach it on diagonals no flatter than kFanMinSlope.
-static int32_t mixed_hub_fan_top(const FilamentPathData& data, const MixedFrame& f) {
-    // The hub's entries spread across its top, so a lane runs in only to its nearest one.
-    const float reach = std::max(0.0f, (float)f.hub_w / 2 - 8.0f);
-    float run = 0.0f;
-    for (int i = 0; i < LV_MIN(data.slot_count, FilamentPathData::kMaxSlots); i++) {
-        if (data.slot_is_hub_routed[i])
-            run = std::max(run, std::fabs((float)(f.head_x[i] - f.hub_cx)) - reach);
-    }
-    return f.sensor_y + data.theme.sensor_radius +
-           (int32_t)std::ceil(fan_drop_needed(run, f.hub_h));
+/// The highest a MIXED hub's top stands under its lanes' bus: the lanes leave their sensors on
+/// one row, so the bus runs level a drop below it.
+static int32_t mixed_hub_bus_top(const FilamentPathData& data, const MixedFrame& f) {
+    const pg::MergeLaneIn row{0.0f, (float)f.sensor_y};
+    return (int32_t)std::ceil(pg::merge_bus_hub_top(&row, 1, 0.0f, hub_bus_fillet(data)));
 }
 
 namespace {
@@ -1191,9 +1124,9 @@ int32_t per_lane_required_height(const FilamentPathData& data, BaseGeometry g) {
             const MixedFrame f = compute_mixed_frame(data, g);
             if (require_art && has_through_art(data) && f.through.w <= 0)
                 return false;
-            // The hub's lanes reach it on diagonals steep enough.
+            // The hub stands low enough for its lanes' bus over it.
             if (!data.hub_on_toolhead && f.hub_count > 0 &&
-                mixed_hub_fan_top(data, f) > mixed_hub_lowest_top(g, f))
+                mixed_hub_bus_top(data, f) > mixed_hub_lowest_top(g, f))
                 return false;
             const int32_t head_top = toolhead_glyph_bounds(0, f.toolhead_y, f.tool_scale).top;
             return head_top - f.entry_y >= run_need;
@@ -1206,7 +1139,7 @@ int32_t per_lane_required_height(const FilamentPathData& data, BaseGeometry g) {
         for (int i = 0; i < LV_MIN(g.slot_count, FilamentPathData::kMaxSlots); i++)
             spread =
                 std::max(spread, (float)std::abs(parallel_head_x(data, g, r, i) - g.slot_x[i]));
-        const float lean = spread > 1.0f ? fan_lean_drop(spread) : 0.0f;
+        const float lean = spread > 1.0f ? lane_lean_drop(spread) : 0.0f;
         return (float)(head_top - r.entry_y) >= std::max(run_units(6.0f, 9.2f), lean);
     };
     const int32_t ceiling = height_search_ceiling(g.height, data);
@@ -1370,11 +1303,11 @@ MixedFrame mixed_frame_with(const FilamentPathData& data, const BaseGeometry& g,
     f.shared_head_x = f.hub_cx;
     // ~60% of the full hub topology width, enough for the hub lanes
     f.hub_w = LV_MAX(40, data.theme.hub_width * 3 / 5);
-    // Under a view scale the hub's lanes converge on it as the hub layout's do: each diagonal no
-    // flatter than kFanMinSlope (per_lane_required_height asks the height for it). Leaving a
-    // pass-through unit's outlets they meet halfway over to the shared head, clear of the direct
-    // lanes' outlets either side, and the trunk leans on down to the head; otherwise the hub drops
-    // toward its head as far as the diagonals need.
+    // Under a view scale the hub's lanes merge into it over a bus as the hub layout's do
+    // (per_lane_required_height asks the height for it). Leaving a pass-through unit's outlets
+    // they meet halfway over to the shared head, clear of the direct lanes' outlets either side,
+    // and the trunk leans on down to the head; otherwise the hub drops toward its head, no
+    // higher than its bus allows.
     if (data.view_hub_h > 0 && !data.hub_on_toolhead && f.hub_count > 0) {
         const bool from_outlets = f.through.w > 0;
         if (from_outlets) {
@@ -1396,29 +1329,34 @@ MixedFrame mixed_frame_with(const FilamentPathData& data, const BaseGeometry& g,
             const int32_t mid = (meet + f.shared_head_x) / 2;
             f.hub_cx = lo <= hi ? std::clamp(mid, lo, hi) : mid;
         }
-        const int32_t fan_top = std::min(mixed_hub_fan_top(data, f), mixed_hub_lowest_top(g, f));
-        const int32_t hub_top = from_outlets ? fan_top : std::max(f.hub_cy - f.hub_h / 2, fan_top);
+        const int32_t bus_top = std::min(mixed_hub_bus_top(data, f), mixed_hub_lowest_top(g, f));
+        const int32_t hub_top = from_outlets ? bus_top : std::max(f.hub_cy - f.hub_h / 2, bus_top);
+        f.hub_cy = hub_top + f.hub_h / 2;
+        f.hub_bottom = hub_top + f.hub_h;
+    } else if (!data.hub_on_toolhead && f.hub_count > 0) {
+        // Without a view scale the hub keeps its place, lowered under its lanes' bus where it
+        // stands higher, never past the short stub over its head.
+        const int32_t hub_top =
+            std::max(f.hub_cy - f.hub_h / 2,
+                     std::min(mixed_hub_bus_top(data, f), mixed_hub_lowest_top(g, f)));
         f.hub_cy = hub_top + f.hub_h / 2;
         f.hub_bottom = hub_top + f.hub_h;
     }
 
     for (int i = 0; i < FilamentPathData::kMaxSlots; i++)
-        f.slot_to_fan[i] = -1;
+        f.slot_to_bus[i] = -1;
     const int32_t hub_top = f.hub_cy - f.hub_h / 2;
-    pg::MergeLaneIn fan_in[FilamentPathData::kMaxSlots];
-    int fan_n = 0;
+    pg::MergeLaneIn bus_in[FilamentPathData::kMaxSlots];
+    int bus_n = 0;
     for (int i = 0; i < n; i++) {
         if (!data.slot_is_hub_routed[i])
             continue;
         const float col = (float)mixed_lane_column(data, g, f.through, i);
-        fan_in[fan_n] = {col, (float)f.sensor_y};
-        f.slot_to_fan[i] = fan_n++;
+        bus_in[bus_n] = {col, (float)f.sensor_y};
+        f.slot_to_bus[i] = bus_n++;
     }
-    const float fillet = data.view_hub_h > 0 ? kScaledFanFillet : 8.0f;
-    pg::build_merge_fan(fan_in, fan_n, (float)f.hub_cx, (float)hub_top, (float)f.hub_w,
-                        /*entry_margin=*/8.0f, fillet, /*max_slope=*/1.2f, f.hub_fan);
-    if (data.view_hub_h > 0)
-        route_fan(fan_in, f.hub_fan, fan_n, lane_clearance(data));
+    pg::build_merge_bus(bus_in, bus_n, (float)f.hub_cx, (float)hub_top, hub_bus_fillet(data),
+                        f.hub_bus);
     return f;
 }
 } // namespace
@@ -1432,7 +1370,7 @@ MixedFrame compute_mixed_frame(const FilamentPathData& data, const BaseGeometry&
     for (int pass = 0; pass < 3; ++pass) {
         if (f.through.w <= 0 || data.view_hub_h <= 0 || data.hub_on_toolhead || f.hub_count <= 0)
             break;
-        const int32_t over = mixed_hub_fan_top(data, f) - mixed_hub_lowest_top(g, f);
+        const int32_t over = mixed_hub_bus_top(data, f) - mixed_hub_lowest_top(g, f);
         if (over <= 0)
             break;
         cut += over;
@@ -1496,10 +1434,10 @@ pg::FilamentPath filled_prefix(const Route& r) {
     return p;
 }
 
-SpanStyle span_style(PathSegment span, PathSegment reached, bool on_active_route,
+SpanStyle span_style(PathSegment span, PathSegment until, PathSegment reached, bool on_active_route,
                      PathSegment error_seg, lv_color_t filament, lv_color_t bg) {
     const bool error = span == error_seg;
-    if (!is_segment_active(span, reached))
+    if (!is_segment_active(until, reached))
         return {error ? TubeWall::Error : TubeWall::Plain, bg, false, true};
     const TubeWall wall =
         error ? TubeWall::Error : (on_active_route ? TubeWall::Active : TubeWall::Plain);
@@ -1632,6 +1570,77 @@ SpanStyle unpainted(SpanStyle s) {
     return s;
 }
 
+float tip_progress(uint32_t elapsed_ms, uint32_t expected_ms, int measured_pct) {
+    if (measured_pct >= 0)
+        return std::clamp((float)measured_pct / 100.0f, 0.0f, kTipMaxFraction);
+    const float tau = (float)std::max<uint32_t>(expected_ms, 1) / std::log(10.0f);
+    return kTipMaxFraction * (1.0f - std::exp(-(float)elapsed_ms / tau));
+}
+
+std::optional<OperationTip> operation_tip(const FilamentPathData& data, uint32_t elapsed_ms) {
+    const PathCache& pc = data.path_cache;
+    const AnimDirection op = data.anim.operation;
+    if (op == AnimDirection::NONE || !pc.tip_valid || !data.anim.flow_active)
+        return std::nullopt;
+    // Both ways the filament stands between the furthest sensor still reading (fill_end) and
+    // the next one along: a load heads for it, an unload has just left it and retreats.
+    OperationTip t;
+    t.load = op == AnimDirection::LOADING;
+    t.lo = pc.tip_fill_end;
+    t.hi = pc.tip_next;
+    if (t.hi - t.lo < 2.0f)
+        return std::nullopt;
+    const uint32_t expected = pc.tip_next_is_head && data.bowden_move_ms > 0
+                                  ? (uint32_t)data.bowden_move_ms
+                                  : kTipRunGenericMs;
+    // A backend's bowden position is how far the bowden is filled from the hub, either way.
+    int measured = -1;
+    if (data.bowden_fill >= 0 && pc.tip_next_is_head)
+        measured = t.load ? data.bowden_fill : 100 - data.bowden_fill;
+    const float p = tip_progress(elapsed_ms, expected, measured);
+    t.tip = t.load ? t.lo + p * (t.hi - t.lo) : t.hi - p * (t.hi - t.lo);
+    return t;
+}
+
+TipRun tip_run(const Route& r, const PathPlan& plan, float head_y) {
+    TipRun run;
+    if (r.path.count == 0)
+        return run;
+    run.path = r.path;
+    const float total = pg::path_length(r.path);
+    run.fill_end = pg::path_length(filled_prefix(r));
+    run.prev = 0.0f;
+    run.next = total;
+    // A band sits on this route where the route passes within a couple of pixels of it.
+    constexpr float kOnRoute = 3.0f;
+    for (int i = 0; i < plan.band_count; i++) {
+        const SensorBand& b = plan.bands[i];
+        if (b.merge)
+            continue;
+        float dist = 0.0f;
+        const float at = pg::path_project(r.path, b.at, &dist);
+        if (dist >= kOnRoute)
+            continue;
+        // A sensor at the route's very end (the head's inlet dot) still bounds the run.
+        if (at > run.fill_end + 1.0f && at <= run.next) {
+            run.next = at;
+            // The toolhead sensor: a band on the toolhead row, or the head's inlet dot.
+            run.next_is_head = b.dot || std::fabs(b.at.y - head_y) < 2.5f;
+        } else if (at < run.fill_end - 1.0f && at > run.prev) {
+            run.prev = at;
+        }
+    }
+    run.valid = true;
+    return run;
+}
+
+BandState merge_band(const Lane& lane) {
+    const BandState state = lane.band(PathSegment::OUTPUT);
+    if (state == BandState::Error || is_segment_active(PathSegment::TOOLHEAD, lane.reached))
+        return state;
+    return BandState::Empty;
+}
+
 namespace {
 
 // The hub's output sensor, on the hub box's bottom edge: inside a HUB's box, so the trunk below
@@ -1644,6 +1653,11 @@ void add_hub_output_band(PathPlan& plan, const Lane& lane, const LinearHubFrame&
     if (!sync && (data.hub_on_toolhead || !data.has_hub_sensor))
         return;
     BandState state = lane.band(PathSegment::OUTPUT);
+    // With no lane on the trunk, an error at the hub is its sensor reading a strand no lane owns,
+    // and so is a hub that reads the strand faulted at the toolhead.
+    if (!lane.on && (lane.error == PathSegment::HUB ||
+                     (toolhead_strand_fault(data) && data.hub_sensor_triggered)))
+        state = BandState::Error;
     lv_color_t fill = lane.color;
     if (sync && state != BandState::Error && data.buffer_fault_state >= 0) {
         state = BandState::Sync;
@@ -1662,8 +1676,15 @@ void add_hub_output_band(PathPlan& plan, const Lane& lane, const LinearHubFrame&
 
 // Hub bottom → inlet, appended to the route that owns the trunk. Ends at the
 // merge when an active bypass (@p bypass_owner) owns everything below it.
-void append_trunk(PathPlan& plan, Route& r, const Lane& lane, const LinearHubFrame& f,
+void append_trunk(PathPlan& plan, Route& r, const Lane& owner, const LinearHubFrame& f,
                   const FilamentPathData& data, bool bypass_on_trunk, const Lane* bypass_owner) {
+    // A strand faulted at the toolhead shows as filament in the error color filling the tube's
+    // last short run into the head, in place of the toolhead sensor's mark, and nothing above.
+    const bool head_strand = !owner.on && toolhead_strand_fault(data);
+    Lane lane = owner;
+    if (head_strand)
+        lane.error = PathSegment::NONE;
+    const BandState head_band = lane.band(PathSegment::TOOLHEAD);
     const float cx = (float)f.center_x;
     const float hub_bot = (float)f.output_y;
     add_hub_output_band(plan, lane, f, data);
@@ -1675,19 +1696,9 @@ void append_trunk(PathPlan& plan, Route& r, const Lane& lane, const LinearHubFra
     pg::route_orthogonal(piece, (float)f.output_x, hub_bot, cx, jog_end, kFilletRadius);
     if (jog_end < output_end)
         piece.add_line(cx, jog_end, cx, output_end);
-    if (lane.on && lane.reached == PathSegment::OUTPUT && data.bowden_fill >= 0) {
-        // Mid-load or mid-unload: filament fills the bowden only as far as the
-        // backend's progress says.
-        Lane short_of = lane;
-        short_of.reached = PathSegment::HUB;
-        pg::FilamentPath filled, empty;
-        pg::split_path(piece, pg::path_length(piece) * (float)data.bowden_fill / 100.0f, filled,
-                       empty);
-        route_append(r, filled, lane.style(PathSegment::OUTPUT));
-        route_append(r, empty, short_of.style(PathSegment::OUTPUT));
-    } else {
-        route_append(r, piece, lane.style(PathSegment::OUTPUT));
-    }
+    // The bowden ends at the toolhead sensor: a hub sensor alone puts no filament in it, and a
+    // measured bowden position moves the operation's tip (tip_run()), never the fill.
+    route_append(r, piece, lane.style(PathSegment::OUTPUT, PathSegment::TOOLHEAD));
 
     if (bypass_on_trunk) {
         if (bypass_owner) {
@@ -1695,18 +1706,31 @@ void append_trunk(PathPlan& plan, Route& r, const Lane& lane, const LinearHubFra
                             bypass_owner->color);
             return;
         }
-        add_band_at_end(plan, BandKind::Trunk, r, lane.band(PathSegment::OUTPUT), lane.color);
+        {
+            const int before = plan.band_count;
+            add_band_at_end(plan, BandKind::Trunk, r, merge_band(lane), lane.color);
+            if (plan.band_count > before)
+                plan.bands[plan.band_count - 1].merge = true;
+        }
         append_line(r, cx, output_end, cx, (float)f.toolhead_y, lane.style(PathSegment::TOOLHEAD));
+    }
+    if (head_strand) {
+        const float start = LV_MAX((float)f.toolhead_y, (float)f.inlet_y - head_fault_run(data));
+        if (start > (float)f.toolhead_y)
+            append_line(r, cx, (float)f.toolhead_y, cx, start, lane.style(PathSegment::NOZZLE));
+        append_line(r, cx, start, cx, (float)f.inlet_y,
+                    SpanStyle{TubeWall::Plain, f.error_color, true, true});
+        return;
     }
     // Under a view scale the toolhead sensor is part of the head: its mark stands at the head's
     // filament inlet, plain unless it reports a fault.
     const bool on_head = data.view_hub_h > 0;
     if (data.has_toolhead_sensor && !on_head)
-        add_band_at_end(plan, BandKind::Trunk, r, lane.band(PathSegment::TOOLHEAD), lane.color);
+        add_band_at_end(plan, BandKind::Trunk, r, head_band, lane.color);
     append_line(r, cx, (float)f.toolhead_y, cx, (float)f.inlet_y, lane.style(PathSegment::NOZZLE));
     if (data.has_toolhead_sensor && on_head) {
         const int before = plan.band_count;
-        add_band_at_end(plan, BandKind::Trunk, r, lane.band(PathSegment::TOOLHEAD), lane.color);
+        add_band_at_end(plan, BandKind::Trunk, r, head_band, lane.color);
         if (plan.band_count > before)
             plan.bands[plan.band_count - 1].dot = true;
     }
@@ -1727,6 +1751,7 @@ void reset_plan(PathPlan& out) {
     out.trunk_band_count = 0;
     out.dropped = 0;
     out.active_route = -1;
+    out.top_route = -1;
     out.trunk_route = -1;
     out.bypass_route = -1;
     out.buffer_has_filament = false;
@@ -1758,7 +1783,8 @@ Lane lane_of(const SlotRenderState& s, PathSegment error, lv_color_t bg) {
 Route& start_lane(PathPlan& out, const Lane& lane, float x, int32_t entry_y, int32_t sensor_y,
                   bool has_sensor = true) {
     Route& r = new_route(out);
-    append_line(r, x, (float)entry_y, x, (float)sensor_y, lane.style(PathSegment::SPOOL));
+    append_line(r, x, (float)entry_y, x, (float)sensor_y,
+                lane.style(PathSegment::SPOOL, PathSegment::TOOLHEAD));
     if (has_sensor)
         add_band_at_end(out, BandKind::Lane, r, lane.band(PathSegment::TOOLHEAD), lane.color);
     return r;
@@ -1778,9 +1804,9 @@ pg::PathPoint route_to_inlet(Route& r, const FilamentPathData& data, const RailA
     const float top = (float)art.y;
     const pg::PathPoint pts[4] = {
         {x, from_y}, {x, from_y + (top - from_y) / 3}, {in_x, top}, {in_x, in_y}};
-    pg::FilamentPath fan;
-    pg::route_polyline_filleted(fan, pts, 4, bend_radius(x - in_x));
-    route_append(r, fan, s);
+    pg::FilamentPath bend;
+    pg::route_polyline_filleted(bend, pts, 4, bend_radius(x - in_x));
+    route_append(r, bend, s);
     return pts[3];
 }
 
@@ -1801,7 +1827,7 @@ Route& start_lane_through_art(PathPlan& out, const Lane& lane, const FilamentPat
                               const RailArtRect& art, int i, float x, int32_t entry_y,
                               int32_t sensor_y) {
     Route& r = new_route(out);
-    const SpanStyle s = lane.style(PathSegment::SPOOL);
+    const SpanStyle s = lane.style(PathSegment::SPOOL, PathSegment::TOOLHEAD);
     const pg::PathPoint at = route_into_art(r, data, art, i, x, (float)entry_y, s);
     const float run = ((float)sensor_y - at.y) / 3;
     const pg::PathPoint pts[4] = {
@@ -1848,7 +1874,7 @@ void plan_parallel(const FilamentPathData& data, const BaseGeometry& g, PathPlan
             // Leaving a drawn unit, the tube starts where the unit's slanted edge crosses its
             // column, and the lane's one sensor mark lies along that edge, as on a hub's lanes.
             const float start = (float)(entry_y - std::max<int32_t>(0, data.lane_entry_rise[i]));
-            append_line(*r, x, start, x, top, lane.style(PathSegment::SPOOL));
+            append_line(*r, x, start, x, top, lane.style(PathSegment::SPOOL, kParallelRunUntil));
             const bool load = data.slot_has_load_sensor[i];
             if (load || (data.slot_has_prep_sensor[i] && !data.art_draws_prep)) {
                 const float k = data.art_edge_slope;
@@ -1862,18 +1888,19 @@ void plan_parallel(const FilamentPathData& data, const BaseGeometry& g, PathPlan
         } else if (data.slot_has_prep_sensor[i]) {
             // Filament the entry sensor alone sees fills the tube to its band.
             append_line(*r, x, (float)entry_y, x, (float)rows.prep_y,
-                        lane.style(PathSegment::SPOOL));
+                        lane.style(PathSegment::SPOOL, PathSegment::PREP));
             add_band_at_end(out, BandKind::Lane, *r, lane.band(PathSegment::PREP), lane.color);
             top = (float)rows.prep_y;
         }
         const SpanStyle run_style =
             lane.style(data.slot_has_prep_sensor[i] && !data.art_sensors ? PathSegment::LANE
-                                                                         : PathSegment::SPOOL);
+                                                                         : PathSegment::SPOOL,
+                       kParallelRunUntil);
         if (std::fabs(hx - x) < 0.5f) {
             append_line(*r, x, top, x, (float)sensor_y, run_style);
         } else if (use_router) {
             pg::FilamentPath bend;
-            pg::route_polyline_filleted(bend, routed[i].pts, 4, kScaledFanFillet);
+            pg::route_polyline_filleted(bend, routed[i].pts, 4, kScaledFillet);
             route_append(*r, bend, run_style);
         } else {
             // Out to its own head, spread wider than the lanes: down, one diagonal, down, all
@@ -1918,7 +1945,7 @@ void plan_mixed(const MixedFrame& f, const FilamentPathData& data, const BaseGeo
         int m = 0;
         for (int i = 0; i < n; i++) {
             route_of[i] = -1;
-            if (f.slot_to_fan[i] >= 0)
+            if (f.slot_to_bus[i] >= 0)
                 continue;
             const float x = (float)mixed_lane_column(data, g, f.through, i);
             src[m] = {x, (float)f.sensor_y};
@@ -1935,10 +1962,11 @@ void plan_mixed(const MixedFrame& f, const FilamentPathData& data, const BaseGeo
             // Under a view scale the tube leaves the unit's drawing straight down from its own
             // outlet, with no jog back to its lane's column.
             rp = &new_route(out);
-            const pg::PathPoint at = route_into_art(*rp, data, f.through, i, x, (float)f.entry_y,
-                                                    lane.style(PathSegment::SPOOL));
+            const SpanStyle to_sensor = lane.style(PathSegment::SPOOL, PathSegment::TOOLHEAD);
+            const pg::PathPoint at =
+                route_into_art(*rp, data, f.through, i, x, (float)f.entry_y, to_sensor);
             x = at.x;
-            append_line(*rp, x, at.y, x, (float)f.sensor_y, lane.style(PathSegment::SPOOL));
+            append_line(*rp, x, at.y, x, (float)f.sensor_y, to_sensor);
             add_band_at_end(out, BandKind::Lane, *rp, lane.band(PathSegment::TOOLHEAD), lane.color);
         } else {
             rp = f.through.w > 0 ? &start_lane_through_art(out, lane, data, f.through, i, x,
@@ -1946,17 +1974,17 @@ void plan_mixed(const MixedFrame& f, const FilamentPathData& data, const BaseGeo
                                  : &start_lane(out, lane, x, f.entry_y, f.sensor_y);
         }
         Route& r = *rp;
-        const int fi = f.slot_to_fan[i];
-        if (fi >= 0) {
-            pg::FilamentPath fan;
-            pg::route_polyline_filleted(fan, f.hub_fan[fi].pts, 4,
-                                        data.view_hub_h > 0 ? kScaledFanFillet : 8.0f);
-            route_append(r, fan, lane.style(PathSegment::SPOOL));
+        const int bi = f.slot_to_bus[i];
+        if (bi >= 0) {
+            pg::FilamentPath bus;
+            pg::route_polyline_filleted(bus, f.hub_bus[bi].pts, 4, hub_bus_fillet(data));
+            // No sensor at the merge: the bus fills once the lane reached the shared nozzle.
+            route_append(r, bus, lane.style(PathSegment::SPOOL, PathSegment::NOZZLE));
         } else if (const float hx = (float)f.head_x[i]; std::fabs(hx - x) < 0.5f) {
             append_line(r, x, (float)f.sensor_y, x, nozzle_top, lane.style(PathSegment::NOZZLE));
         } else if (use_router && route_of[i] >= 0) {
             pg::FilamentPath bend;
-            pg::route_polyline_filleted(bend, routed[route_of[i]].pts, 4, kScaledFanFillet);
+            pg::route_polyline_filleted(bend, routed[route_of[i]].pts, 4, kScaledFillet);
             route_append(r, bend, lane.style(PathSegment::NOZZLE));
         } else {
             // Out to its own head, spread from the others: down, one diagonal, down.
@@ -2036,8 +2064,9 @@ void plan_linear_hub(const LinearHubFrame& f, const FilamentPathData& data, cons
     const float hub_bot = (float)f.output_y;
     const float cx = (float)f.center_x;
 
+    // The buffer sits on the bowden, which fills only once the toolhead sensor reads.
     out.buffer_has_filament =
-        active >= 0 && !data.bypass_active && is_segment_active(PathSegment::OUTPUT, f.fil_seg);
+        active >= 0 && !data.bypass_active && is_segment_active(PathSegment::TOOLHEAD, f.fil_seg);
     out.buffer_fill = f.active_color;
 
     for (int i = 0; i < n; i++) {
@@ -2050,7 +2079,20 @@ void plan_linear_hub(const LinearHubFrame& f, const FilamentPathData& data, cons
         const bool straight = f.rail.w == 0 && f.through.w == 0;
         const float start_y = (float)lane_start_y(data, f, i);
         const float band_y = (float)lane_band_y(data, f, i);
-        append_line(r, x, start_y, x, band_y, lane.style(PathSegment::SPOOL));
+        // Each span fills only once the sensor at its far end reads filament: the prep sensor,
+        // the load sensor where the tube shows one, then the hub's output sensor.
+        const bool load_on_tube =
+            data.slot_has_load_sensor[i] && !data.art_sensors && !linear && f.through.w == 0;
+        const PathSegment to_hub = data.has_hub_sensor ? PathSegment::OUTPUT : PathSegment::HUB;
+        const PathSegment to_load = load_on_tube ? PathSegment::LANE : to_hub;
+        // The lane whose strand reached past the hub tops the shared bus, the loaded lane's
+        // first: a stuck strand shows over an empty lane that is merely selected.
+        if (is_segment_active(to_hub, lane.reached) && (out.top_route < 0 || i == active))
+            out.top_route = out.route_count - 1;
+        append_line(r, x, start_y, x, band_y,
+                    lane.style(PathSegment::SPOOL, data.slot_has_prep_sensor[i]
+                                                       ? PathSegment::PREP
+                                                       : PathSegment::SPOOL));
         // Leaving a drawn unit, a lane shows one sensor mark: a short marker where its tube
         // leaves the unit, lying along the unit's bottom edge as drawn. It stands for the load
         // sensor, or for the prep sensor where the lane has no load sensor and the art draws
@@ -2076,51 +2118,53 @@ void plan_linear_hub(const LinearHubFrame& f, const FilamentPathData& data, cons
             add_band(out, BandKind::Lane, {x, band_y}, {0, 1}, prep, s.color,
                      f.prep_on_box_edge && band_y == start_y);
         }
-        if (straight)
-            append_line(r, x, band_y, x, (float)f.prep_y, lane.style(PathSegment::LANE));
+        // A hub lane's bus starts at its band's foot; a selector's lanes run on to its row.
+        const bool bus_lane = straight && !linear && !on_head;
+        if (straight && !bus_lane)
+            append_line(r, x, band_y, x, (float)f.prep_y, lane.style(PathSegment::LANE, to_load));
 
         if (linear && f.rail.w > 0) {
             // Each lane bends in above the art to its gate and goes in behind the art's face.
             const pg::PathPoint in = route_to_inlet(r, data, f.rail, i, x, (float)f.prep_band_y,
-                                                    lane.style(PathSegment::LANE));
+                                                    lane.style(PathSegment::LANE, to_hub));
             if (!lane.on)
                 continue;
             append_line(r, in.x, in.y, (float)f.output_x, (float)f.output_y,
-                        unpainted(lane.style(PathSegment::HUB)));
+                        unpainted(lane.style(PathSegment::HUB, to_hub)));
         } else if (f.through.w > 0) {
-            // Into the unit's art and out of its own outlet, then down the fan to the hub.
+            // Into the unit's art and out of its own outlet, then down onto the bus to the hub.
             route_into_art(r, data, f.through, i, x, (float)f.prep_band_y,
-                           lane.style(PathSegment::LANE));
-            pg::FilamentPath fan;
-            pg::route_polyline_filleted(fan, f.hub_fan[i].pts, 4,
-                                        data.view_hub_h > 0 ? kScaledFanFillet : 8.0f);
-            route_append(r, fan, lane.style(PathSegment::LANE));
+                           lane.style(PathSegment::LANE, to_hub));
+            pg::FilamentPath bus;
+            pg::route_polyline_filleted(bus, f.hub_bus[i].pts, 4, hub_bus_fillet(data));
+            route_append(r, bus, lane.style(PathSegment::LANE, to_hub));
             if (bare)
-                append_line(r, f.hub_fan[i].pts[3].x, hub_top, cx, hub_bot,
-                            lane.style(PathSegment::HUB));
+                append_line(r, f.hub_bus[i].pts[3].x, hub_top, cx, hub_bot,
+                            lane.style(PathSegment::HUB, to_hub));
             if (!lane.on)
                 continue;
             if (!bare)
-                append_line(r, f.hub_fan[i].pts[3].x, hub_top, cx, hub_bot,
-                            unpainted(lane.style(PathSegment::HUB)));
+                append_line(r, f.hub_bus[i].pts[3].x, hub_top, cx, hub_bot,
+                            unpainted(lane.style(PathSegment::HUB, to_hub)));
         } else if (linear) {
-            append_line(r, x, (float)f.prep_y, x, hub_top, lane.style(PathSegment::LANE));
+            append_line(r, x, (float)f.prep_y, x, hub_top, lane.style(PathSegment::LANE, to_hub));
             if (!lane.on)
                 continue;
             // Hidden through the selector, as through a hub: drawn over it, the tube would cross
             // the bar's label.
             append_line(r, x, hub_top, (float)f.output_x, hub_bot,
-                        unpainted(lane.style(PathSegment::HUB)));
+                        unpainted(lane.style(PathSegment::HUB, to_hub)));
         } else {
-            pg::PathPoint pts[4] = {f.hub_fan[i].pts[0], f.hub_fan[i].pts[1], f.hub_fan[i].pts[2],
-                                    f.hub_fan[i].pts[3]};
+            pg::PathPoint pts[4] = {f.hub_bus[i].pts[0], f.hub_bus[i].pts[1], f.hub_bus[i].pts[2],
+                                    f.hub_bus[i].pts[3]};
             // The lane's load sensor sits midway down its straight run below
-            // the prep sensor (to the selector, or to the fan's first bend).
+            // the prep sensor (to the selector, or to its corner onto the bus).
             const bool load_band = data.slot_has_load_sensor[i] && !data.art_sensors;
             if (on_head && data.art_sensors) {
                 // The unit's drawing shows its own selector: each tube runs unbroken from its
                 // outlet down to the combiner on the head.
-                append_line(r, x, (float)f.prep_y, x, pts[0].y, lane.style(PathSegment::LANE));
+                append_line(r, x, (float)f.prep_y, x, pts[0].y,
+                            lane.style(PathSegment::LANE, to_hub));
             } else if (on_head) {
                 const int32_t sel_top_px = f.selector_y - f.hub_h / 2;
                 const float sel_top = (float)sel_top_px;
@@ -2128,31 +2172,36 @@ void plan_linear_hub(const LinearHubFrame& f, const FilamentPathData& data, cons
                     const float load_y = load_band_y(f, sel_top);
                     append_line(r, x, (float)f.prep_y, x, load_y, lane.style(PathSegment::LANE));
                     add_band_at_end(out, BandKind::Lane, r, lane.band(PathSegment::LANE), s.color);
-                    append_line(r, x, load_y, x, sel_top, lane.style(PathSegment::LANE));
+                    append_line(r, x, load_y, x, sel_top, lane.style(PathSegment::LANE, to_hub));
                 } else {
-                    append_line(r, x, (float)f.prep_y, x, sel_top, lane.style(PathSegment::LANE));
+                    append_line(r, x, (float)f.prep_y, x, sel_top,
+                                lane.style(PathSegment::LANE, to_hub));
                 }
-                append_line(r, x, sel_top, x, pts[0].y, unpainted(lane.style(PathSegment::LANE)));
+                append_line(r, x, sel_top, x, pts[0].y,
+                            unpainted(lane.style(PathSegment::LANE, to_hub)));
             } else {
-                pts[0].y = (float)f.prep_y;
+                if (!bus_lane)
+                    pts[0].y = (float)f.prep_y;
                 if (load_band) {
-                    const float load_y = load_band_y(f, pts[1].y);
+                    const float load_y =
+                        bus_lane ? (pts[0].y + pts[1].y) / 2 : load_band_y(f, pts[1].y);
                     append_line(r, x, pts[0].y, x, load_y, lane.style(PathSegment::LANE));
                     add_band_at_end(out, BandKind::Lane, r, lane.band(PathSegment::LANE), s.color);
                     pts[0].y = load_y;
                 }
             }
-            pg::FilamentPath fan;
-            pg::route_polyline_filleted(fan, pts, 4, data.view_hub_h > 0 ? kScaledFanFillet : 8.0f);
-            route_append(r, fan, lane.style(PathSegment::LANE));
+            pg::FilamentPath bus;
+            pg::route_polyline_filleted(bus, pts, 4, hub_bus_fillet(data));
+            route_append(r, bus, lane.style(PathSegment::LANE, to_hub));
             // A lone lane's tube runs on, drawn, where a hub box would stand.
-            const auto through = lane.style(PathSegment::HUB);
             if (bare)
-                append_line(r, pts[3].x, hub_top, cx, hub_bot, through);
+                append_line(r, pts[3].x, hub_top, cx, hub_bot,
+                            lane.style(PathSegment::HUB, to_hub));
             if (!lane.on)
                 continue;
             if (!bare)
-                append_line(r, pts[3].x, hub_top, cx, hub_bot, unpainted(through));
+                append_line(r, pts[3].x, hub_top, cx, hub_bot,
+                            unpainted(lane.style(PathSegment::HUB, to_hub)));
         }
 
         out.active_route = i;
@@ -2164,8 +2213,8 @@ void plan_linear_hub(const LinearHubFrame& f, const FilamentPathData& data, cons
 
     if (active < 0) {
         // Nothing loaded owns the trunk. It still shows an error at its
-        // sensors, and filament the hub sensor reads with no lane to own it
-        // (stuck after a failed unload) fills it as far as the hub output.
+        // sensors, and the hub sensor reading a strand no lane owns (stuck
+        // after a failed load or unload) shows at that sensor's band.
         const bool parked = data.has_hub_sensor && data.hub_sensor_triggered;
         const Lane idle{parked ? PathSegment::OUTPUT : PathSegment::NONE, false, f.error_seg,
                         f.idle_color, bg};
@@ -2247,14 +2296,18 @@ void paint_tubes(lv_layer_t* layer, const PathPlan& plan, const TubePalette& pal
         }
     };
 
-    each(TubeLayer::Halo, [](int, const Stroke& s) { return s.style.wall == TubeWall::Active; });
-    each(TubeLayer::Wall, [](int, const Stroke&) { return true; });
-    // The active route's bore goes last so at a T its fill wins over a neighbour's cap.
-    each(TubeLayer::Bore, [](int, const Stroke& s) { return !s.style.filled; });
-    each(TubeLayer::Bore,
-         [&](int ri, const Stroke& s) { return s.style.filled && ri != plan.active_route; });
-    each(TubeLayer::Bore,
-         [&](int ri, const Stroke& s) { return s.style.filled && ri == plan.active_route; });
+    // Lanes overlap on a hub's bus: every other route whole (halo, walls, then bores, the filled
+    // ones last so at a T their fill wins over a neighbour's cap), then the top route whole over
+    // them, so the strand past the hub shows unbroken all the way into it.
+    const int top = plan.top_route >= 0 ? plan.top_route : plan.active_route;
+    for (const bool last : {false, true}) {
+        const auto mine = [&](int ri) { return (ri == top) == last; };
+        each(TubeLayer::Halo,
+             [&](int ri, const Stroke& s) { return mine(ri) && s.style.wall == TubeWall::Active; });
+        each(TubeLayer::Wall, [&](int ri, const Stroke&) { return mine(ri); });
+        each(TubeLayer::Bore, [&](int ri, const Stroke& s) { return mine(ri) && !s.style.filled; });
+        each(TubeLayer::Bore, [&](int ri, const Stroke& s) { return mine(ri) && s.style.filled; });
+    }
 
     paint_bands(layer, plan, pal, /*on_box_edge=*/false);
 }

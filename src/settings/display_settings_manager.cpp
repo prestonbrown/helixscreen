@@ -71,7 +71,12 @@ static const int kDimOptionsCount = sizeof(kDimOptions) / sizeof(kDimOptions[0])
 // Index: 0=Never, 1=1min, 2=5min, 3=10min, 4=20min, 5=30min, 6=60min
 using helix::app_constants::display::kDefaultSleepSec;
 
-static const int kSleepOptions[] = {0, 60, 300, 600, 1200, 1800, 3600};
+static constexpr int kSleepOptions[] = {0, 60, 300, 600, 1200, 1800, 3600};
+/// The option both sleep conversions fall back to: the default a stored value
+/// that matches no option is snapped to, so the dropdown shows what is stored.
+static constexpr int kDefaultSleepIndex = 6;
+static_assert(kSleepOptions[kDefaultSleepIndex] == kDefaultSleepSec,
+              "the fallback sleep option is the default one");
 static const int kSleepOptionsCount = sizeof(kSleepOptions) / sizeof(kSleepOptions[0]);
 
 // Timezone options: curated list of IANA timezones with friendly display names
@@ -179,7 +184,7 @@ static int validate_timeout_option(int value, const int (&options)[N], int defau
                                    const char* setting_name) {
     for (size_t i = 0; i < N; ++i) {
         if (options[i] == value) {
-            return value; // Valid
+            return value;
         }
     }
 
@@ -482,7 +487,6 @@ bool DisplaySettingsManager::get_dark_mode() const {
 void DisplaySettingsManager::set_dark_mode(bool enabled) {
     spdlog::info("[DisplaySettingsManager] set_dark_mode({})", enabled);
 
-    // Guard: Check if requested mode is supported
     if (enabled && !helix::active_theme().supports_dark()) {
         spdlog::warn("[DisplaySettingsManager] Cannot enable dark mode - theme doesn't support it");
         return;
@@ -508,7 +512,6 @@ bool DisplaySettingsManager::is_dark_mode_available() const {
 }
 
 void DisplaySettingsManager::on_theme_changed() {
-    // Check what modes the current theme supports
     bool supports_dark = helix::active_theme().supports_dark();
     bool supports_light = helix::active_theme().supports_light();
 
@@ -582,7 +585,7 @@ int DisplaySettingsManager::get_theme_index() const {
             return static_cast<int>(i);
         }
     }
-    return 0; // Default to first theme
+    return 0;
 }
 
 void DisplaySettingsManager::set_theme_by_index(int index) {
@@ -591,7 +594,6 @@ void DisplaySettingsManager::set_theme_by_index(int index) {
     if (index >= 0 && index < static_cast<int>(themes.size())) {
         set_theme_name(themes[index].filename);
 
-        // Update subject so UI reflects the change
         lv_subject_set_int(&theme_preset_subject_, index);
     }
 }
@@ -1141,13 +1143,12 @@ int DisplaySettingsManager::sleep_seconds_to_index(int seconds) {
             return i;
         }
     }
-    // Default to "20 minutes" if not found
-    return 4;
+    return kDefaultSleepIndex;
 }
 
 int DisplaySettingsManager::index_to_sleep_seconds(int index) {
     if (index >= 0 && index < kSleepOptionsCount) {
         return kSleepOptions[index];
     }
-    return kDefaultSleepSec;
+    return kSleepOptions[kDefaultSleepIndex];
 }

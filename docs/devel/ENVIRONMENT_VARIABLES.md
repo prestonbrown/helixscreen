@@ -248,7 +248,7 @@ Override automatic USB mouse device detection. When set, skips sysfs capability 
 HELIX_MOUSE_DEVICE=/dev/input/event4 ./build/bin/helix-screen
 ```
 
-**Auto-detection:** When unset, HelixScreen scans `/sys/class/input/event*/device/capabilities/` for devices with relative axes (`REL_X`, `REL_Y`) and a left mouse button (`BTN_LEFT`). Devices with absolute axes (`ABS_X`, `ABS_Y`) are skipped — those are touchscreens. The first matching device is used.
+**Auto-detection:** When unset, HelixScreen scans `/sys/class/input/event*/device/capabilities/` for devices with relative axes (`REL_X`, `REL_Y`) and a left mouse button (`BTN_LEFT`). Devices classified as touch panels are skipped, and the device must sit on the USB or Bluetooth bus, which leaves out SoC-integrated IR receivers and HDMI CEC virtual mice. The first matching device is used.
 
 **Mouse cursor:** When a mouse is detected (manually or via auto-detection), a 12px white circular cursor is displayed. The mouse works alongside the touchscreen — both are active simultaneously.
 
@@ -2096,15 +2096,20 @@ HELIX_LOG_RING_LINES=500
 ```
 
 Capacity is derived from the machine rather than fixed, because the ring's useful
-size is "how far back can we see" and that should track the hardware. At roughly
-150 bytes per retained line the formula budgets ~0.24% of RAM:
+size is "how far back can we see" and that should track the hardware. The ring
+writes lines into an open 16 KB chunk and seals full chunks with LZ4 (about 3:1
+on device logs) into a pool of 56 bytes per line. Everything is allocated up
+front: the pool, the open chunk and the 16 KB LZ4 state, ~33 kB fixed plus 56
+bytes a line, so the formula budgets ~0.1% of RAM. Device logs seal at ~45
+bytes a line, so a full ring holds its line count. A line over 4 KB keeps its
+head and a ` [truncated]` marker.
 
 | Device | RAM | Lines | Ring RAM |
 |--------|-----|-------|----------|
-| AD5M | 107 MB | 2000 (floor) | ~300 KB |
-| CC1 | 128 MB | 2048 | ~300 KB |
-| AD5X | 473 MB | 7568 | ~1.1 MB |
-| Pi / CB1 | 2 GB+ | 20000 (cap) | ~2.9 MB |
+| AD5M | 107 MB | 2000 (floor) | ~150 KB |
+| CC1 | 128 MB | 2048 | ~150 KB |
+| AD5X | 473 MB | 7568 | ~470 KB |
+| Pi / CB1 | 2 GB+ | 20000 (cap) | ~1.2 MB |
 
 The 2000 floor is the historical fixed size, so no device regresses; it is also
 the fallback when RAM detection fails. Keyed on **total** RAM, not `MemAvailable`
@@ -2328,7 +2333,7 @@ Declare that the printer's firmware supervises HelixScreen (prestonbrown/helixsc
 
 Exported by the firmware's launch hook; it may also sit in `helixscreen.env`. While it holds, HelixScreen:
 
-- never runs an installer: the HelixPrint plugin's `install.sh` (install, uninstall, relink, Moonraker restart) and the timelapse clone, link and checkout repair all refuse (`src/update/helix_plugin_installer.cpp#run_install_script`, `src/update/local_plugin_installer.cpp#install_plugin_locally`);
+- never runs an installer: the HelixPrint plugin's `install.sh` (install, uninstall, relink, Moonraker restart) and the timelapse clone, link and checkout repair all refuse (`src/update/helix_plugin_installer.cpp#run_install_script`, `src/update/local_plugin_installer.cpp#install_plugin_locally`, `src/update/local_plugin_installer.cpp#attach_checkout_to_branch`);
 - never writes under Moonraker's `config` root: uploads, deletes, copies, moves and directory changes there fail with `PERMISSION_DENIED` (`src/api/moonraker_api_internal.h#reject_supervised_config_write`), which covers the helper macros, the timelapse and Spoolman setup and AFC/IFS saves; the config editor refuses every edit on both routes before it writes (`src/klipper/klipper_config_editor.cpp#refuse_while_supervised`), as does the PLR mesh include, and Lua plugins cannot call `machine.update.*` (other than status and refresh) or change files there;
 - never syncs the `[update_manager helixscreen]` stanza, never runs `restore-user-config.sh` at boot, and does not update itself (an explicit `HELIX_DISABLE_AUTO_UPDATES=0`, a developer's override, still turns self-update back on);
 - hides what would only fail (the `firmware_supervised` subject): Setup Timelapse, the Advanced panel's plugin Install and Uninstall rows, Install and Update Helper Macros there and on the Material Z-offset screen, Spoolman setup, Change and Remove, the PLR mesh-include rows, the timelapse macro card and Input Shaper's Save, which says to set the values in the firmware instead. The probe's configuration rows still show their values but take no edit, with the same note, and heater calibration tunes the control the heater already uses rather than offering a switch between PID and MPC. Other plugin install offers open the install dialog, which explains that the plugin comes from the firmware.
@@ -2361,7 +2366,7 @@ The platform default lives in `helix::platform_defaults_to_external_updates()` (
 
 The result is cached in a function-local static on first call, so changing the environment mid-process has no effect.
 
-In-app updates are suppressed when *either* this flag is truthy *or* self-update is physically impossible (`self_update_supported()` tests write permission on the install root's parent, since the update renames the root). The whitespace trim exists because `helixscreen.env` values routinely carry a stray trailing space.
+In-app updates are suppressed when *either* this flag is truthy *or* self-update is physically impossible (`self_update_supported()` tests write permission on the install root's parent, since the update renames the root, then on the root itself, then whether root is reachable). The whitespace trim exists because `helixscreen.env` values routinely carry a stray trailing space.
 
 ### `HELIX_FWUPDATE_UNVERIFIED_APPLY`
 
@@ -2522,11 +2527,11 @@ Standard temp-directory variables. All three are consulted, in that order, when 
 
 **The candidate with the most free space wins — not the first one.** The updater checks every candidate exhaustively so it does not fill a tiny tmpfs or crowd out gcode storage on an embedded device. Setting `TMPDIR` therefore *offers* a location rather than forcing one. Candidates, in the order they are collected:
 
-1. The install root and its parent (usually the largest dedicated partition on embedded devices — CC1 `/user-resource`, Snapmaker U1 `/opt/lava`, K1/K2 `/usr/data`)
+1. The install root and its parent (usually the largest dedicated partition on embedded devices: CC1 `/user-resource`, Snapmaker U1 `/userdata`, K1 `/usr/data`, K2 `/mnt/UDISK`)
 2. `TMPDIR`, `TMP`, `TEMP`
 3. `HOME`
 4. `/tmp`, `/var/tmp`, `/mnt/tmp`
-5. `/data`, `/mnt/data`
+5. `/data`, `/mnt/data`, `/usr/data`, `/root`, `/home/root`
 
 Not to be confused with `TMP_DIR` (underscore), the installer's staging variable — `update_checker.cpp` sets that one for `install.sh` and it is always a dot-prefixed subdirectory, never a bare mount point.
 

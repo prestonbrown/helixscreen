@@ -39,9 +39,7 @@ class FdGuard {
 };
 #endif
 
-// ============================================================================
 // Sonic Pad `brightness` CLI command builder (portable — testable on any host)
-// ============================================================================
 
 namespace helix::backlight_internal {
 
@@ -136,9 +134,7 @@ SysfsWrite write_sysfs_int(const std::string& path, int value, int& err) {
 
 } // namespace helix::backlight_internal
 
-// ============================================================================
 // BacklightBackendNone - No hardware control (or simulated for test mode)
-// ============================================================================
 
 /**
  * @brief No-op backlight backend for platforms without hardware control
@@ -182,9 +178,7 @@ class BacklightBackendNone : public BacklightBackend {
     int cached_brightness_;
 };
 
-// ============================================================================
 // BacklightBackendSysfs - Linux sysfs interface (/sys/class/backlight/*)
-// ============================================================================
 
 #ifdef __linux__
 /**
@@ -285,7 +279,6 @@ class BacklightBackendSysfs : public BacklightBackend {
 
         struct dirent* entry = nullptr;
         while ((entry = readdir(dir)) != nullptr) {
-            // Skip . and ..
             if (entry->d_name[0] == '.') {
                 continue;
             }
@@ -294,7 +287,6 @@ class BacklightBackendSysfs : public BacklightBackend {
             std::string brightness_path = path + "/brightness";
             std::string max_path = path + "/max_brightness";
 
-            // Check if brightness file exists
             struct stat st {};
             if (stat(brightness_path.c_str(), &st) != 0) {
                 continue;
@@ -309,7 +301,6 @@ class BacklightBackendSysfs : public BacklightBackend {
                 continue;
             }
 
-            // Read max brightness
             std::ifstream max_file(max_path);
             if (!max_file.is_open()) {
                 continue;
@@ -346,7 +337,8 @@ class BacklightBackendSysfs : public BacklightBackend {
     void set_bl_power(bool off) {
         std::string bl_power_path = device_path_ + "/bl_power";
         int err = 0;
-        // bl_power: 0 = FB_BLANK_UNBLANK (on), 1 = FB_BLANK_POWERDOWN (off)
+        // bl_power: 0 = FB_BLANK_UNBLANK (on); any other value blanks, and 1
+        // (FB_BLANK_NORMAL, not FB_BLANK_POWERDOWN) is what gets written
         switch (helix::backlight_internal::write_sysfs_int(bl_power_path, off ? 1 : 0, err)) {
         case helix::backlight_internal::SysfsWrite::OpenFailed:
             // Not all backlight drivers expose bl_power, and the udev rule may
@@ -370,9 +362,7 @@ class BacklightBackendSysfs : public BacklightBackend {
 };
 #endif // __linux__
 
-// ============================================================================
 // BacklightBackendAllwinner - Allwinner DISP2 ioctl (/dev/disp)
-// ============================================================================
 
 #ifdef __linux__
 /**
@@ -450,12 +440,10 @@ class BacklightBackendAllwinner : public BacklightBackend {
         // Brief delay for hardware to settle (10ms)
         usleep(10000);
 
-        // Re-enable backlight
         if (ioctl(fd.get(), kDispLcdBacklightEnable, args) == 0) {
             spdlog::info("[Backlight-Allwinner] Reset: ENABLE after state clear");
         }
 
-        // Set to max brightness initially
         args[1] = kMaxBrightness;
         if (ioctl(fd.get(), kDispLcdSetBrightness, args) == 0) {
             spdlog::info("[Backlight-Allwinner] Reset: brightness set to max");
@@ -522,7 +510,6 @@ class BacklightBackendAllwinner : public BacklightBackend {
                 }
             }
 
-            // Set brightness level
             args[1] = static_cast<unsigned long>(brightness);
             int ret = ioctl(fd.get(), kDispLcdSetBrightness, args);
             if (ret < 0) {
@@ -577,7 +564,6 @@ class BacklightBackendAllwinner : public BacklightBackend {
 
   private:
     void probe_device() {
-        // Check if /dev/disp exists
         struct stat st {};
         if (stat(kDispDevice, &st) != 0) {
             spdlog::debug("[Backlight-Allwinner] {} not found", kDispDevice);
@@ -611,9 +597,7 @@ class BacklightBackendAllwinner : public BacklightBackend {
     bool available_ = false;
     bool use_enable_ioctl_ = true;
 };
-// ============================================================================
 // BacklightBackendBrightnessCli - Creality Sonic Pad `brightness` helper tool
-// ============================================================================
 
 /**
  * @brief Backlight backend that shells out to the Sonic Pad `brightness` tool.
@@ -683,9 +667,7 @@ class BacklightBackendBrightnessCli : public BacklightBackend {
 };
 #endif // __linux__
 
-// ============================================================================
 // Factory
-// ============================================================================
 
 std::unique_ptr<BacklightBackend> BacklightBackend::create() {
 #if !defined(HELIX_SPLASH_ONLY) && !defined(HELIX_WATCHDOG)

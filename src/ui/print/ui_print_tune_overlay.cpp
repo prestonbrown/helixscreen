@@ -528,9 +528,7 @@ void PrintTuneOverlay::update_tool_z_displays() {
 
     // A per-tool Z offset belongs to a physical toolhead, so the label names
     // the head.
-    const std::string tool_display_label =
-        ts.active_tool() ? helix::ui::active_head_name_label(ts.head_identity_for_tool(tool_index))
-                         : helix::ui::lane_label(helix::ui::active_tool_noun(), tool_index);
+    const std::string tool_display_label = helix::ui::active_head_name_label_for_tool(tool_index);
     std::snprintf(tune_z_tool_label_buf_, sizeof(tune_z_tool_label_buf_), "%s",
                   tool_display_label.c_str());
     lv_subject_set_string(&tune_z_tool_label_subject_, tune_z_tool_label_buf_);

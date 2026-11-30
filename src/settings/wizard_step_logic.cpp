@@ -63,9 +63,9 @@ bool wizard_apply_hardware_snapshot_decision(Config* config, bool discovery_succ
     if (!config) {
         return false;
     }
-    // df() — per-printer, alongside `preset` and kWizardPresetProvisional. A
+    // df(): per-printer, alongside `preset` and kWizardPresetProvisional. A
     // root-level flag would let a second printer inherit or clear the first
-    // one's debt, which is exactly what #1162 fixed for the preset marker.
+    // one's debt, the leak #1162 closed for the preset marker.
     const std::string key = config->df() + kWizardHardwareSetupDeferred;
 
     if (wizard_hardware_snapshot_is_deferred(discovery_succeeded, snapshot_has_entries)) {

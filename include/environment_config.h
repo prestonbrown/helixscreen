@@ -37,7 +37,7 @@ class EnvironmentConfig {
      * Returns nullopt if:
      * - Variable doesn't exist
      * - Value is empty
-     * - Value contains non-numeric characters
+     * - Trailing characters follow the number, or there is no number
      * - Parsed value is outside [min, max] range
      */
     static std::optional<int> get_int(const char* name, int min, int max);
@@ -87,7 +87,7 @@ class EnvironmentConfig {
     /**
      * @brief Check if screenshot mode is enabled via HELIX_AUTO_SCREENSHOT
      *
-     * @return true if HELIX_AUTO_SCREENSHOT=1
+     * @return true if HELIX_AUTO_SCREENSHOT holds a truthy value (1, true, yes or on)
      */
     static bool get_screenshot_enabled();
 

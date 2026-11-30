@@ -35,11 +35,10 @@ void ensure_translation_loaded(const std::string& lang) {
 
     // en.xml maps every tag to itself, so registering it buys nothing:
     // lv_translation_get() already falls back to the tag when no pack matches
-    // the selected language. It was loaded anyway because the fallback path
-    // logged `language is not found` on EVERY lookup; LVGL now reports that
-    // once per language (patches/lvgl_translation_warn_once.patch), so the
-    // ~140 KB of heap has no remaining justification. Skipping it also drops
-    // English lookups from a linear scan of 2739 entries to an empty walk.
+    // the selected language, and reports that once per language
+    // (patches/lvgl_translation_warn_once.patch). Registering the pack would
+    // hold its thousands of entries on the heap and make every English lookup
+    // a linear scan of them.
     if (lang == kIdentityLocale)
         return;
 

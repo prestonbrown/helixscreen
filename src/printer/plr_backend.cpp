@@ -85,7 +85,8 @@ const std::array<PlrProvider, 5>& providers() {
         {PlrBackendType::SNAPMAKER, "snapmaker",
          [](const PrinterDiscovery& hw) {
              return hw.has_snapmaker()
-                        ? json{{"virtual_sdcard", json::array({"pl_env_valid", "file_path"})}}
+                        ? json{{"virtual_sdcard",
+                                helix::json_util::string_array({"pl_env_valid", "file_path"})}}
                         : json::object();
          },
          [](const PlrCapabilitySignals& caps) { return caps.snapshot_valid; },
@@ -111,7 +112,7 @@ const std::array<PlrProvider, 5>& providers() {
          [](const PrinterDiscovery& hw) {
              return plr_resume_macro_present(hw)
                         ? json{{"save_variables", nullptr},
-                               {"virtual_sdcard", json::array({"file_path"})}}
+                               {"virtual_sdcard", helix::json_util::string_array({"file_path"})}}
                         : json::object();
          },
          [](const PlrCapabilitySignals& caps) {
@@ -134,8 +135,8 @@ const std::array<PlrProvider, 5>& providers() {
         // sidecar names no file.
         {PlrBackendType::CREALITY, "creality",
          [](const PrinterDiscovery& /*hw*/) {
-             return json{{"print_stats", json::array({"power_loss"})},
-                         {"virtual_sdcard", json::array({"file_path"})}};
+             return json{{"print_stats", helix::json_util::string_array({"power_loss"})},
+                         {"virtual_sdcard", helix::json_util::string_array({"file_path"})}};
          },
          [](const PlrCapabilitySignals& caps) { return caps.probe_capable; },
          [](const PlrCapabilitySignals&, const PlrProbeSession& probe) {

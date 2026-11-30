@@ -657,11 +657,15 @@ void ui_system_path_canvas_set_unit_hub(lv_obj_t* obj, int unit_index, int hub_g
 }
 } // namespace helix::ui
 
-void ui_system_path_canvas_set_toolhead_sensor(lv_obj_t* obj, bool has_toolhead_sensor) {
+// NAMESPACE_OK: one of the overview canvas's C setters, beside its siblings
+void ui_system_path_canvas_set_toolhead_sensor(lv_obj_t* obj, bool has_toolhead_sensor,
+                                               bool triggered) {
     auto* data = get_data(obj);
-    if (!data || data->has_toolhead_sensor == has_toolhead_sensor)
+    if (!data || (data->has_toolhead_sensor == has_toolhead_sensor &&
+                  data->toolhead_sensor_triggered == triggered))
         return;
     data->has_toolhead_sensor = has_toolhead_sensor;
+    data->toolhead_sensor_triggered = triggered;
     lv_obj_invalidate(obj);
 }
 
@@ -710,6 +714,19 @@ void ui_system_path_canvas_set_unit_tools(lv_obj_t* obj, int unit_index, int too
 }
 
 namespace helix::ui {
+void ui_system_path_canvas_set_tool_lane(lv_obj_t* obj, int tool_index, int segment,
+                                         uint32_t color) {
+    auto* data = get_data(obj);
+    if (!data || tool_index < 0 || tool_index >= SystemPathData::kMaxTools)
+        return;
+    const auto seg = static_cast<helix::PathSegment>(segment);
+    if (data->tool_lane_segment[tool_index] == seg && data->tool_lane_color[tool_index] == color)
+        return;
+    data->tool_lane_segment[tool_index] = seg;
+    data->tool_lane_color[tool_index] = color;
+    lv_obj_invalidate(obj);
+}
+
 void ui_system_path_canvas_set_unit_absent(lv_obj_t* obj, int unit_index, bool absent) {
     auto* data = get_data(obj);
     if (!data || unit_index < 0 || unit_index >= SystemPathData::kMaxUnits)
@@ -739,10 +756,10 @@ void ui_system_path_canvas_set_total_tools(lv_obj_t* obj, int total_tools) {
     if (data->total_tools == clamped)
         return;
     data->total_tools = clamped;
-    if (!data->has_virtual_numbers) {
+    if (!data->has_tool_badges) {
         for (int i = 0; i < data->total_tools; ++i) {
-            snprintf(data->tool_labels[i], sizeof(data->tool_labels[i]), "%c%d",
-                     data->tool_label_prefix, helix::ui::lane_number(i));
+            snprintf(data->tool_labels[i], sizeof(data->tool_labels[i]), "%s",
+                     helix::ui::active_toolhead_badge_label_for_tool(i).c_str());
         }
     }
     lv_obj_invalidate(obj);
@@ -762,11 +779,9 @@ void ui_system_path_canvas_set_current_tool(lv_obj_t* obj, int tool_index) {
         return;
     data->current_tool = tool_index;
     if (tool_index >= 0) {
-        // Single-nozzle mode keeps the AFC lane alias on purpose, and so ignores
-        // tool_label_prefix. With one extruder the three numbering systems cannot
-        // disagree about *which* toolhead is meant (#1229), so the alias is the
-        // only informative number available — an extruder identity here would be
-        // a constant "E0". Multi-nozzle badges go through tool_labels[] instead.
+        // Single-nozzle mode shows the loaded lane's G-code tool: with one
+        // extruder no other head can be meant (#1229), so the lane's alias is the
+        // only informative number. Multi-nozzle badges go through tool_labels[].
         snprintf(data->current_tool_label, sizeof(data->current_tool_label), "%s",
                  helix::ui::tool_label(tool_index).c_str());
     } else {
@@ -775,47 +790,36 @@ void ui_system_path_canvas_set_current_tool(lv_obj_t* obj, int tool_index) {
     lv_obj_invalidate(obj);
 }
 
-void ui_system_path_canvas_set_tool_label_prefix(lv_obj_t* obj, char prefix) {
-    auto* data = get_data(obj);
-    if (!data || prefix == '\0' || data->tool_label_prefix == prefix)
-        return;
-    data->tool_label_prefix = prefix;
-    // Reformat in place: the numbers can be unchanged while the letter flips,
-    // and set_tool_virtual_numbers() short-circuits on unchanged numbers.
-    for (int i = 0; i < SystemPathData::kMaxTools; ++i) {
-        const int n =
-            data->has_virtual_numbers ? data->tool_virtual_number[i] : helix::ui::lane_number(i);
-        snprintf(data->tool_labels[i], sizeof(data->tool_labels[i]), "%c%d", prefix, n);
-    }
-    lv_obj_invalidate(obj);
-}
-
-void ui_system_path_canvas_set_tool_virtual_numbers(lv_obj_t* obj, const int* numbers, int count) {
+void ui_system_path_canvas_set_tool_badges(lv_obj_t* obj, const char* const* badges, int count) {
     auto* data = get_data(obj);
     if (!data)
         return;
-    int n = LV_MIN(count, SystemPathData::kMaxTools);
-    bool changed = (data->has_virtual_numbers != (n > 0));
-    if (!changed) {
-        for (int i = 0; i < n && !changed; ++i) {
-            if (data->tool_virtual_number[i] != numbers[i])
-                changed = true;
+    const int n = LV_MIN(count, SystemPathData::kMaxTools);
+    bool changed = (data->has_tool_badges != (n > 0));
+    for (int i = 0; i < SystemPathData::kMaxTools; ++i) {
+        char next[sizeof(data->tool_labels[0])] = {};
+        if (badges && i < n && badges[i])
+            snprintf(next, sizeof(next), "%s", badges[i]);
+        else
+            snprintf(next, sizeof(next), "%s",
+                     helix::ui::active_toolhead_badge_label_for_tool(i).c_str());
+        if (strcmp(next, data->tool_labels[i]) != 0) {
+            memcpy(data->tool_labels[i], next, sizeof(next));
+            changed = true;
         }
     }
-    if (!changed)
+    data->has_tool_badges = (n > 0);
+    if (changed)
+        lv_obj_invalidate(obj);
+}
+
+void ui_system_path_canvas_get_tool_badge(lv_obj_t* obj, int tool, char* out, size_t out_size) {
+    if (!out || out_size == 0)
         return;
-    const char prefix = data->tool_label_prefix;
-    for (int i = 0; i < n; ++i) {
-        data->tool_virtual_number[i] = numbers[i];
-        snprintf(data->tool_labels[i], sizeof(data->tool_labels[i]), "%c%d", prefix, numbers[i]);
-    }
-    for (int i = n; i < SystemPathData::kMaxTools; ++i) {
-        const int fallback_n = helix::ui::lane_number(i);
-        data->tool_virtual_number[i] = fallback_n;
-        snprintf(data->tool_labels[i], sizeof(data->tool_labels[i]), "%c%d", prefix, fallback_n);
-    }
-    data->has_virtual_numbers = (n > 0);
-    lv_obj_invalidate(obj);
+    out[0] = '\0';
+    const auto* data = get_data(obj);
+    if (data && tool >= 0 && tool < SystemPathData::kMaxTools)
+        snprintf(out, out_size, "%s", data->tool_labels[tool]);
 }
 
 void ui_system_path_canvas_set_bypass_has_spool(lv_obj_t* obj, bool has_spool) {

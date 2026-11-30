@@ -4103,7 +4103,7 @@ std::string AmsEditOverlay::save_wait_reason(const AmsBackend& backend, const Am
     std::string where;
     if (slot >= 0) {
         where = backend.get_topology() == PathTopology::PARALLEL
-                    ? helix::ui::active_tool_lane_label(backend.tool_noun(), slot)
+                    ? helix::ui::active_slot_head_name_label(backend, slot)
                     : helix::ui::backend_lane_label(backend, slot);
     }
     const bool loading = info.action == AmsAction::LOADING;

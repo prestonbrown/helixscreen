@@ -14,8 +14,10 @@ namespace helix::ui {
  *
  * Most machines are labeled from 1 ("Toolhead 1" on a U1, heads 1-4 on a
  * Creator 5), while a klipper-toolchanger rig is labeled with the G-code names
- * its owner wrote (`[tool T0]`, "T0" on the dock plate). The G-code name itself
- * (ToolLabelForm::Code, tool_label()) is the same in both styles.
+ * its owner wrote (`[tool T0]`, "T0" on the dock plate). Every label a printer
+ * shows counts in its style; the G-code name itself (ToolLabelForm::Code,
+ * tool_label()) is the same in both and appears beside a Physical label, never
+ * in its place.
  */
 enum class ToolNumberStyle : uint8_t {
     Physical, ///< 1-based position: "Tool 1", badge "1". The default.

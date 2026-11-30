@@ -73,9 +73,9 @@ void HttpExecutor::stop(std::chrono::milliseconds join_timeout) {
     }
 
     // Wait for each worker to finish its in-flight item, up to join_timeout.
-    // Poll a per-worker done flag set at the end of the thread lambda — lets
-    // us detach a worker that's stuck in a long HTTP call without blocking
-    // the others.
+    // One deadline covers every worker. Polling a per-worker done flag set at
+    // the end of the thread lambda lets stop() detach a worker still inside
+    // a long HTTP call instead of blocking on join() until it returns.
     constexpr auto kPollInterval = std::chrono::milliseconds(10);
     auto deadline = std::chrono::steady_clock::now() + join_timeout;
     for (auto& w : workers_) {
@@ -218,9 +218,7 @@ void HttpExecutor::loop(std::shared_ptr<SharedState> state, HttpExecutor* owner,
     spdlog::debug("[HttpExecutor:{}] worker {} exiting", name, worker_index);
 }
 
-// ---------------------------------------------------------------------------
 // Process-wide executors
-// ---------------------------------------------------------------------------
 
 HttpExecutor& HttpExecutor::fast() {
     // 4 workers: preserves burst parallelism for thumbnail loading and

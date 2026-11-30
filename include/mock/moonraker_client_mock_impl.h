@@ -2292,8 +2292,12 @@ class MoonrakerClientMock::Impl {
         bool kalico = false;         ///< [indx] in configfile only, not in the objects list
         bool unrecognized = false;   ///< CHANGE_TOOL missing
         bool refuse_unhomed = false; ///< A custom CHANGE_TOOL that refuses rather than homes
-        std::vector<int> spool_ids;  ///< Per tool, with spool_macros
-        std::string mode = "normal"; ///< _TOOLCHANGE_VARS.mode
+        /// The INDX Suite: publishes indx_api.screen, and TOOL_POSITIONS.docks_calibrated
+        /// is its trust-the-config option, left off.
+        bool screen_api = false;
+        std::vector<int> spool_ids;      ///< Per tool, with spool_macros
+        std::map<int, int> saved_spools; ///< save_variables t<n>_spool, from INDX_SET_SPOOL
+        std::string mode = "normal";     ///< _TOOLCHANGE_VARS.mode
         /// Per tool: the X, Y, Z offset its calibration measured.
         std::vector<std::array<double, 3>> offsets;
         double global_z = -0.05; ///< save_variables global_z_offset
@@ -2316,6 +2320,14 @@ class MoonrakerClientMock::Impl {
     mutable std::mutex afc_mutex_;
     std::vector<AfcLane> afc_lanes_;
     int afc_loaded_ = -1; ///< lane index in the toolhead, -1 = none
+    /// HELIX_MOCK_AMS_STATE=hubstrand: the hub sensor reads a strand no lane owns, and AFC
+    /// refuses every load until it is cleared.
+    bool afc_hub_strand_ = false;
+    /// HELIX_MOCK_AMS_STATE=headstrand: the toolhead sensor reads filament no lane owns.
+    bool afc_head_strand_ = false;
+    /// HELIX_MOCK_AFC_SLOW_MOVES: a load reaches the hub after 2 s and the toolhead after 10 s,
+    /// an unload takes 10 s; off by default, so a move completes in 1.5 s.
+    bool afc_move_at_hub_ = false;
     std::string afc_state_ = "Idle";
     /// The ACE dryer under HELIX_MOCK_AMS=afc_ace, mid cycle at start.
     struct AfcAceDryer {
@@ -2641,6 +2653,8 @@ class MoonrakerClientMock::Impl {
         return extruder_target_.load();
     }
     /// Every INDX status object, keyed as Klipper names them.
+    /// indx_api.screen for the Suite mode. Caller holds indx_mutex_.
+    nlohmann::json indx_screen_json() const;
     [[nodiscard]] nlohmann::json indx_status_json() const;
 
     /// display_status.message as the mock publishes it now: the last M117 once one was

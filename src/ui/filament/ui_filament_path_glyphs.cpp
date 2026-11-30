@@ -579,6 +579,8 @@ bool flow_visible(const FilamentPathData& data) {
 bool flow_reversed(const FilamentPathData& data) {
     if (data.anim.manual_motion != helix::FilamentMotion::Idle)
         return data.anim.manual_motion == helix::FilamentMotion::Retract;
+    if (data.anim.operation != AnimDirection::NONE)
+        return data.anim.operation == AnimDirection::UNLOADING;
     return data.anim.direction == AnimDirection::UNLOADING;
 }
 

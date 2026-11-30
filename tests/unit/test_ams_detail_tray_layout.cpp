@@ -2127,9 +2127,11 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     lv_obj_get_coords(lv_obj_find_by_name(panel_obj_, "path_canvas"), &canvas);
     const int32_t card = lv_area_get_width(&b);
     CAPTURE(size, lane, card, b.x1, b.y1, b.x2, b.y2, art.x1, art.y1, art.x2, art.y2);
-    // Never smaller than everywhere else, never larger than the unit's own spools.
+    // Never smaller than everywhere else, never larger than the unit's own spools where those
+    // draw larger than that.
     CHECK(card >= helix::ui::bypass_spool_box_size());
-    CHECK(card <= helix::ui::bypass_spool_box_size(lane));
+    CHECK(card <=
+          std::max(helix::ui::bypass_spool_box_size(), helix::ui::bypass_spool_box_size(lane)));
     CHECK(lv_area_get_height(&b) == card);
     CHECK(b.x2 <= canvas.x2);
     // Where it grew, nothing of the unit stands beside it: from its material label down, every

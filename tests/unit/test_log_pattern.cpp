@@ -19,9 +19,12 @@
 #include <spdlog/details/log_msg.h>
 #include <spdlog/pattern_formatter.h>
 
+#include <atomic>
 #include <chrono>
+#include <cstdlib>
 #include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -400,4 +403,82 @@ TEST_CASE("Ring dump is idempotent", "[logging][pattern][1218][ring]") {
     auto second = sink->last_formatted();
     REQUIRE(first == second);
     REQUIRE(join(first).find("CLOCK_STEP") == std::string::npos);
+}
+
+TEST_CASE("Ring keeps the head of an oversized line and collapses its repeats",
+          "[logging][pattern][ring]") {
+    // One dump of a large object must not flush the ring it lands in.
+    auto sink = std::make_shared<helix::logging::MonotonicRingSink>(128, [] { return 1.0; });
+    sink->set_formatter(helix::logging::make_formatter(helix::logging::SinkKind::File));
+    push(sink, 1000.0, "before");
+    const std::string big = "HEAD" + std::string(10000, 'x') + "TAIL";
+    push(sink, 1001.0, big.c_str());
+    push(sink, 1002.0, big.c_str());
+    // Same size, same head, different tail: still the kept text, so it repeats.
+    const std::string big_other_tail = "HEAD" + std::string(10000, 'x') + "LIAT";
+    push(sink, 1003.0, big_other_tail.c_str());
+
+    REQUIRE(sink->size() == 2);
+    auto lines = sink->last_formatted();
+    REQUIRE(lines.size() == 3);
+    REQUIRE(lines[0].find("before") != std::string::npos);
+    REQUIRE(lines[1].find("HEADxxx") != std::string::npos);
+    REQUIRE(lines[1].find("TAIL") == std::string::npos);
+    REQUIRE(lines[1].find("x [truncated]") != std::string::npos);
+    REQUIRE(lines[1].size() < 4096 + 200);
+    REQUIRE(lines[2].find("repeated 2 more times") != std::string::npos);
+
+    // A shorter line with the same head is a different line.
+    push(sink, 1004.0, (big.substr(0, 5000)).c_str());
+    REQUIRE(sink->size() == 3);
+}
+
+TEST_CASE("A ring of a few lines still marks a truncated line", "[logging][pattern][ring]") {
+    auto sink = std::make_shared<helix::logging::MonotonicRingSink>(4, [] { return 1.0; });
+    sink->set_formatter(helix::logging::make_formatter(helix::logging::SinkKind::File));
+    const std::string big(5000, 'x');
+    push(sink, 1000.0, big.c_str());
+    push(sink, 1001.0, big.c_str());
+
+    REQUIRE(sink->size() == 1);
+    auto lines = sink->last_formatted();
+    REQUIRE(lines.size() == 2);
+    REQUIRE(lines[0].find("x [truncated]") != std::string::npos);
+    REQUIRE(lines[1].find("repeated 1 more time") != std::string::npos);
+}
+
+TEST_CASE("Ring dumps stay whole while another thread logs and seals chunks",
+          "[logging][pattern][ring]") {
+    // Small enough that the writer seals and evicts chunks throughout.
+    auto sink = std::make_shared<helix::logging::MonotonicRingSink>(300, [] { return 1.0; });
+    sink->set_formatter(helix::logging::make_formatter(helix::logging::SinkKind::File));
+    constexpr int kLines = 20000;
+    std::atomic<bool> done{false};
+    std::thread writer([&] {
+        for (int i = 0; i < kLines; ++i) {
+            const std::string text = fmt::format("seq={} [Moonraker] status update", i);
+            push(sink, 1000.0 + i, text.c_str());
+        }
+        done = true;
+    });
+
+    int dumps = 0;
+    bool whole = true;
+    while (!done || dumps == 0) {
+        const auto lines = sink->last_formatted();
+        int prev = -1;
+        for (const auto& line : lines) {
+            const auto at = line.find("seq=");
+            const int seq = at == std::string::npos ? -2 : std::atoi(line.c_str() + at + 4);
+            whole = whole && (prev < 0 || seq == prev + 1);
+            prev = seq;
+        }
+        ++dumps;
+    }
+    writer.join();
+    CHECK(whole);
+
+    const auto lines = sink->last_formatted();
+    REQUIRE(lines.size() >= 300);
+    REQUIRE(lines.back().find("seq=19999 ") != std::string::npos);
 }

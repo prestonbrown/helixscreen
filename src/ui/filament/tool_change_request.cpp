@@ -135,13 +135,8 @@ void report_withheld(const ToolChangeDecision& decision, int tool_index) {
 }
 
 std::string full_tool_label(int tool_index) {
-    const auto& tools = ToolState::instance().tools();
-    if (tool_index < 0 || tool_index >= static_cast<int>(tools.size())) {
-        return tool_label(tool_index);
-    }
     // The head the change mounts, not the lane it sends.
-    return active_head_label(ToolState::instance().head_identity_for_tool(tool_index),
-                             ToolLabelForm::Full);
+    return active_head_label_for_tool(tool_index, ToolLabelForm::Full);
 }
 
 /// What an open confirmation owes its caller: the change on the primary

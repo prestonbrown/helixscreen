@@ -169,11 +169,6 @@ lv_obj_t* ui_filament_path_canvas_get_slot_grid(lv_obj_t* obj);
 void ui_filament_path_canvas_set_art_sensors(lv_obj_t* obj, bool on, bool draws_prep,
                                              float edge_slope, const bool* load_fault, int n);
 
-/// How much taller the path at its least height grows, in pixels, as the unit above it (and so
-/// its lanes' spread from the hub) grows by a fraction e: this times e. What the hub fan's
-/// flattest allowed slope asks of the lanes that run sideways into the hub; 0 when none do.
-float ui_filament_path_canvas_fan_growth(lv_obj_t* obj);
-
 /**
  * @brief Set the active slot (whose path is highlighted)
  *
@@ -181,6 +176,15 @@ float ui_filament_path_canvas_fan_growth(lv_obj_t* obj);
  * @param slot Slot index (0+), or -1 for none
  */
 void ui_filament_path_canvas_set_active_slot(lv_obj_t* obj, int slot);
+
+/**
+ * @brief Name a lane an operation works that is not the active one (a lane being ejected)
+ *
+ * While an operation runs, the flow chevrons also stream along that lane's own filled run,
+ * never the trunk or toolhead; the active route keeps its own. Naming a new lane mid-operation
+ * restarts the stream. -1: none.
+ */
+void ui_filament_path_canvas_set_working_slot(lv_obj_t* obj, int slot);
 
 /**
  * @brief Set the current filament segment position
@@ -471,6 +475,10 @@ void ui_filament_path_canvas_set_hub_sensor(lv_obj_t* obj, bool has_sensor, bool
  */
 void ui_filament_path_canvas_set_bowden_fill(lv_obj_t* obj, int percent);
 
+/// How long the backend expects a bowden move to take, in ms (-1: unknown): paces the
+/// simulated tip of a load or unload across the bowden.
+void ui_filament_path_canvas_set_bowden_move_ms(lv_obj_t* obj, int ms);
+
 /**
  * @brief Set where the spool box's front edge sits, in pixels below the slot
  *        grid's top (INT32_MIN for no box): the lanes enter the path there and
@@ -505,6 +513,16 @@ int ui_filament_path_canvas_get_manual_motion(lv_obj_t* obj);
 
 /// Whether the flow chevrons currently travel back toward the spool.
 bool ui_filament_path_canvas_flow_reversed(lv_obj_t* obj);
+
+/**
+ * @brief Name the filament operation the system is running
+ *
+ * @p action is a helix::AmsAction value. LOADING and UNLOADING start the flow
+ * chevrons, toward the nozzle and back toward the spool, for as long as the
+ * operation runs, along the filled part of the active path only; any other
+ * action ends the stream once the running segment slide finishes.
+ */
+void ui_filament_path_canvas_set_action(lv_obj_t* obj, int action);
 
 /**
  * @brief Set buffer fault state for hub tinting
@@ -629,22 +647,16 @@ void ui_filament_path_canvas_set_slot_upstream(lv_obj_t* obj, int slot, const ch
 void ui_filament_path_canvas_get_slot_upstream(lv_obj_t* obj, int slot, char* out, size_t out_size);
 
 /**
- * @brief Set per-lane Klipper extruder identity for toolhead badges
+ * @brief Set the badge on the toolhead each lane feeds
  *
- * Each entry is the tool number implied by that lane's extruder name
- * ("extruder" -> 0, "extruder5" -> 5), or -1 when unknown. When the array
- * covers every lane and no entry is -1, toolhead badges switch from the AFC
- * lane alias ("T0") to the extruder identity ("E5"). The two numbering systems
- * disagree on tool changers (#1229) and only the latter names a toolhead.
- *
- * Call after ui_filament_path_canvas_set_slot_count(); the completeness check
- * compares @p count against the canvas's current slot count.
- *
- * @param obj The filament_path_canvas widget
- * @param tools Array of extruder-derived tool numbers, -1 for unknown
- * @param count Number of entries in the array
+ * @p badges[i] is lane i's, as active_slot_head_badge_label() spells it; a
+ * lane at or past @p count, or with an empty string, is badged with its mapped
+ * tool's G-code name.
  */
-void ui_filament_path_canvas_set_extruder_tools(lv_obj_t* obj, const int* tools, int count);
+void ui_filament_path_canvas_set_head_badges(lv_obj_t* obj, const char* const* badges, int count);
+
+/// The badge set for lane @p slot (empty when none), copied into @p out.
+void ui_filament_path_canvas_get_head_badge(lv_obj_t* obj, int slot, char* out, size_t out_size);
 
 /**
  * @brief Set whether a slot's lane routes through the hub (MIXED topology)
@@ -681,8 +693,13 @@ void ui_filament_path_canvas_set_eject_mode(lv_obj_t* obj, bool eject);
  *
  * @param obj The filament_path_canvas widget
  * @param has_sensor true when the unit has a toolhead sensor
+ * @param triggered true when that sensor reads filament. With no lane on the
+ *        trunk and the system's error at the toolhead, the band and the run
+ *        into the nozzle show the fault, and a tap on the head reaches the
+ *        toolhead callback with slot -1.
  */
-void ui_filament_path_canvas_set_toolhead_sensor(lv_obj_t* obj, bool has_sensor);
+void ui_filament_path_canvas_set_toolhead_sensor(lv_obj_t* obj, bool has_sensor,
+                                                 bool triggered = false);
 
 /**
  * @brief Set click callback for the selector/hub box
@@ -761,6 +778,8 @@ bool recorded_box_hit(lv_point_t p, const lv_area_t& box, lv_point_t rendered_or
 /// "+N units" chip) takes as a tap target, however small it draws: a finger's width. The unit
 /// view's and the overview's paths both use it.
 inline constexpr int32_t kPathFingerPx = 44;
+/// How far past the drawn head a tap still reaches a faulted head: short of the hub box above.
+inline constexpr int32_t kToolheadTapMarginPx = 8;
 
 /// What a tap on a PARALLEL path landed on.
 enum class ParallelTapTarget : uint8_t {

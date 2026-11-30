@@ -199,14 +199,33 @@ TEST_CASE("AFC toolchanger: toolhead nodes carry extruder identity, not lane ali
     CHECK(ams_draw::layout_has_extruder_identity(layout));
 
     const auto badges = ams_draw::compute_tool_badge_labels(layout, info, -1, -1);
-    CHECK(badges.prefix == 'E');
-    REQUIRE(badges.numbers.size() == expected.size());
+    REQUIRE(badges.labels.size() == expected.size());
     for (size_t p = 0; p < expected.size(); ++p) {
         INFO("physical node " << p << " is " << expected[p]);
-        CHECK(badges.numbers[p] ==
-              helix::ui::lane_number(helix::tool_number_for_extruder(expected[p]).value()));
+        CHECK(badges.labels[p] == helix::ui::active_extruder_head_badge_label(expected[p]));
     }
 }
+
+namespace {
+
+/// The badges a layout without extruder identity gets: each nozzle as the head
+/// its tool prints through, a nozzle on a hub shared across units by position.
+std::vector<std::string> legacy_head_badges(const ams_draw::SystemToolLayout& layout) {
+    std::vector<int> tools = layout.physical_to_virtual_label;
+    if (layout.total_physical_tools > 1) {
+        for (const auto& group : layout.hub_groups) {
+            if (!group.hub_id.empty() && group.physical_tool >= 0 &&
+                group.physical_tool < static_cast<int>(tools.size()))
+                tools[static_cast<size_t>(group.physical_tool)] = group.physical_tool;
+        }
+    }
+    std::vector<std::string> out;
+    for (const int tool : tools)
+        out.push_back(helix::ui::active_toolhead_badge_label_for_tool(tool));
+    return out;
+}
+
+} // namespace
 
 TEST_CASE("AFC toolchanger: the extruder5 toolhead is E5, never the lane's T0 alias",
           "[ams][afc][1229][toolchanger][badges]") {
@@ -251,14 +270,15 @@ TEST_CASE("AFC toolchanger: the extruder5 toolhead is E5, never the lane's T0 al
     REQUIRE(layout.physical_to_virtual_label[node_e4] == *alias_e4);
 
     const auto badges = ams_draw::compute_tool_badge_labels(layout, info, -1, -1);
-    REQUIRE(badges.numbers.size() > static_cast<size_t>(node_e5));
+    REQUIRE(badges.labels.size() > static_cast<size_t>(node_e5));
 
     INFO("toolhead " << node_e5 << " drives extruder5 but its lane is mapped T" << *alias_e5);
-    CHECK(badges.numbers[node_e5] == 6);         // 1-based extruder5 (index 5)
-    CHECK(badges.numbers[node_e5] != *alias_e5); // THE defect: 6, never 0
-    CHECK(badges.numbers[node_e4] == 5);         // 1-based extruder4 (index 4)
-    CHECK(badges.numbers[node_e4] != *alias_e4);
-    CHECK(badges.prefix == 'E');
+    CHECK(badges.labels[node_e5] == helix::ui::active_extruder_head_badge_label("extruder5"));
+    // A lane rig's toolhead keeps its extruder letter: the tray numbers lanes 1..N.
+    CHECK(badges.labels[node_e5] == helix::ui::extruder_label(5));
+    CHECK(badges.labels[node_e5] != helix::ui::tool_label(*alias_e5)); // THE defect
+    CHECK(badges.labels[node_e4] == helix::ui::active_extruder_head_badge_label("extruder4"));
+    CHECK(badges.labels[node_e4] != helix::ui::tool_label(*alias_e4));
 }
 
 TEST_CASE("AFC toolchanger: an active lane's alias is never written onto a toolhead",
@@ -289,17 +309,15 @@ TEST_CASE("AFC toolchanger: an active lane's alias is never written onto a toolh
 
     const auto badges = ams_draw::compute_tool_badge_labels(layout, info, active_slot, active_node);
     INFO("active lane alias T" << slot->mapped_tool << " must not overwrite the E5 badge");
-    CHECK(badges.numbers[active_node] == 6); // 1-based extruder5 (index 5)
-    CHECK(badges.prefix == 'E');
+    CHECK(badges.labels[active_node] == helix::ui::active_extruder_head_badge_label("extruder5"));
 
-    // The legacy path keeps the substitution — it is long-standing behaviour on
-    // backends with no extruder names, and this pins that it is still applied.
+    // Without extruder names a toolhead of several is still badged as a head:
+    // the active lane's alias is a lane's number, so it never lands on a head.
     ams_draw::SystemToolLayout legacy = layout;
     legacy.physical_to_extruder_name.assign(legacy.physical_to_extruder_name.size(), std::string());
     const auto legacy_badges =
         ams_draw::compute_tool_badge_labels(legacy, info, active_slot, active_node);
-    CHECK(legacy_badges.prefix == 'T');
-    CHECK(legacy_badges.numbers[active_node] == slot->mapped_tool);
+    CHECK(legacy_badges.labels == legacy_head_badges(legacy));
 }
 
 TEST_CASE("AFC toolchanger: partial extruder identity falls back to T labels",
@@ -325,8 +343,7 @@ TEST_CASE("AFC toolchanger: partial extruder identity falls back to T labels",
             CHECK_FALSE(ams_draw::layout_has_extruder_identity(partial));
 
             const auto badges = ams_draw::compute_tool_badge_labels(partial, info, -1, -1);
-            CHECK(badges.prefix == 'T');
-            CHECK(badges.numbers == layout.physical_to_virtual_label);
+            CHECK(badges.labels == legacy_head_badges(partial));
         }
     }
 
@@ -334,19 +351,21 @@ TEST_CASE("AFC toolchanger: partial extruder identity falls back to T labels",
         ams_draw::SystemToolLayout bogus = layout;
         bogus.physical_to_extruder_name[0] = "extruderX";
         CHECK_FALSE(ams_draw::layout_has_extruder_identity(bogus));
-        CHECK(ams_draw::compute_tool_badge_labels(bogus, info, -1, -1).prefix == 'T');
+        CHECK(ams_draw::compute_tool_badge_labels(bogus, info, -1, -1).labels ==
+              legacy_head_badges(bogus));
     }
 
     SECTION("a short vector is not identity either") {
         ams_draw::SystemToolLayout truncated = layout;
         truncated.physical_to_extruder_name.pop_back();
         CHECK_FALSE(ams_draw::layout_has_extruder_identity(truncated));
-        CHECK(ams_draw::compute_tool_badge_labels(truncated, info, -1, -1).prefix == 'T');
+        CHECK(ams_draw::compute_tool_badge_labels(truncated, info, -1, -1).labels ==
+              legacy_head_badges(truncated));
     }
 
     SECTION("an empty layout has no identity") {
         ams_draw::SystemToolLayout empty;
         CHECK_FALSE(ams_draw::layout_has_extruder_identity(empty));
-        CHECK(ams_draw::compute_tool_badge_labels(empty, info, -1, -1).numbers.empty());
+        CHECK(ams_draw::compute_tool_badge_labels(empty, info, -1, -1).labels.empty());
     }
 }

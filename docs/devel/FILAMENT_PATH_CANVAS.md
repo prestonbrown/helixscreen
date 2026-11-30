@@ -81,7 +81,7 @@ AMS overview canvas.
 │ filament_path_geometry  │  helix::ui::pathgeo : pure float math:
 │ (pathgeo)               │  PathPoint / PathSeg / FilamentPath,
 └─────────────────────────┘  route_orthogonal, route_polyline_filleted,
-                             build_merge_fan, path_point_at
+                             build_merge_bus, path_point_at
 ```
 
 Per-widget state lives in one `FilamentPathData`, owned by a registry keyed on
@@ -194,21 +194,35 @@ void route_orthogonal(FilamentPath& out, float x0, float y0,
 void route_polyline_filleted(FilamentPath& out, const PathPoint* pts,
                              int n, float fillet_r);
 
-// Non-overlapping merge fan: n slots converging onto a hub. Uses a common slope
-// per side (left/right of hub) so diagonals stay parallel and never cross;
-// reserves fillet room so corners don't starve. Emits a 4-point polyline per
-// lane (feed each to route_polyline_filleted).
+// Merge bus: n lanes into a hub over one shared run. Each lane drops the same
+// short way below its start onto the bus, runs along it to the hub's center and
+// drops in; the runs overlap on the bus. Emits a 4-point polyline per lane
+// (feed each to route_polyline_filleted).
 struct MergeLaneIn  { float slot_x; float start_y; };
 struct MergeLaneOut { PathPoint pts[4]; };
-void build_merge_fan(const MergeLaneIn* lanes, int n,
-                     float hub_cx, float hub_top, float hub_w,
-                     float entry_margin, float fillet_r, float max_slope,
-                     MergeLaneOut* out);
+float merge_bus_slope(const MergeLaneIn* lanes, int n);
+float merge_bus_hub_top(const MergeLaneIn* lanes, int n, float hub_cx,
+                        float fillet_r, float min_drop = 0,
+                        float clear_left = 0, float clear_right = 0);
+void build_merge_bus(const MergeLaneIn* lanes, int n, float hub_cx,
+                     float hub_top, float fillet_r, MergeLaneOut* out,
+                     float min_drop = 0);
 ```
 
-`build_merge_fan()` is the heart of HUB/MIXED routing: rather than detecting and
-resolving lane overlaps after the fact, it constructs separation-by-design by
-giving every lane on a side the same diagonal slope.
+`build_merge_bus()` is the heart of HUB/MIXED routing, and of the overview's lines into its
+combiner. The bus runs at `merge_bus_slope()`, the line through the first and last lanes'
+starts: a unit drawn in perspective has outlets stepping down its slanted bottom edge, and the
+bus runs parallel to that edge. Lanes whose outlets lie on that line drop the same length (a
+fillet leg and a half, or `min_drop` where a load sensor band stands midway down it); an outlet
+below the line lowers the whole bus so that lane still drops the full length. The hub is only as
+wide as its label: every lane enters it at its center. `merge_bus_hub_top()` is the highest its
+top stands: a fillet leg under the bus, and on a sloped bus's downhill side a leg clear of the
+hub box and of anything else on the hub's rows (`clear_left` / `clear_right`). Every layout
+places its hub at or below that; one that cannot (a canvas too short for it) gets a bus pulled
+up whole, its drops shortened to none at worst, so no route ever climbs back to reach the hub.
+Lanes overlap on the bus by design; `paint_tubes()` paints the plan's `top_route` last and
+whole: the lane whose strand reached past the hub (the loaded lane first), else the active one,
+so that strand's tube shows unbroken over the others.
 
 ---
 
@@ -306,7 +320,7 @@ LINEAR/HUB is frame → plan → paint → boxes and glyphs
 ```cpp
 void render_linear_hub(lv_obj_t* obj, lv_layer_t* layer, FilamentPathData* data) {
     // hit valid flags reset, debug override, LINEAR output_x snap
-    const LinearHubFrame f = compute_linear_hub_frame(*data, ctx.geo); // pure layout + merge fan
+    const LinearHubFrame f = compute_linear_hub_frame(*data, ctx.geo); // pure layout + merge bus
     static PathPlan plan;                     // ~14 KB, off the (ESP32) LVGL task stack
     plan_linear_hub(f, *data, ctx.geo, plan); // routes + span styles + sensor bands
     paint_tubes(layer, plan, palette);        // halo -> walls -> bores -> bands
@@ -334,12 +348,14 @@ same badge.
 
 ### The route plan
 
-The LINEAR/HUB frame (`compute_linear_hub_frame(data, g, glyph_top)`) fits the
-HUB box width with `pathgeo::merge_fan_width()`: the hub widens until
-neighbouring fan tubes clear the tube gauge, its halo and 2 px, clamped to the
-slot row (where a fan zone shorter than its two fillet legs leaves only
-vertical drops, as at the micro breakpoint). With three or more lanes it first
-borrows unused output-run height by lowering the hub. With the bypass hidden,
+The LINEAR/HUB frame (`compute_linear_hub_frame(data, g, glyph_top)`) draws the
+HUB box at the theme's hub width, only as wide as its label, and lays the lanes
+into it over one bus (`pathgeo::build_merge_bus()`), each lane's drop starting at
+the foot of its band under the unit's edge. The hub stands no higher than
+`hub_bus_top()`: the bus clears the hub box as drawn (`hub_box_drawn_area()`), and
+on a side with an off-page chip it clears that side all the way out
+(`hub_bus_clearance()`); a ratio layout lowers its hub to there, and a canvas too
+short for it asks `linear_hub_required_height()` for more (`hub_bus_fits()`). With the bypass hidden,
 the hub and buffer stack above the toolhead glyph (`glyph_top` is
 `toolhead_top_y()`), and the toolhead band sits in the gap above the glyph.
 
@@ -351,7 +367,7 @@ holds the bypass merge and the toolhead band in the clear room over the head. A 
 exit stands under the active lane, so its filament jogs to the center first and the buffer
 stands below the jog. Where the room is short, the hub or selector rises toward the lanes
 (never over the lanes' numbers; the bar's prep sensors toward the box edge, the rail art toward
-the lanes' fan room); only a canvas too short for that draws a smaller head. Under a drawn
+the lanes' room to turn in); only a canvas too short for that draws a smaller head. Under a drawn
 unit the canvas reaches up into the unit and still ends at its container's bottom
 (`ams_detail_sync_lane_entry`), so the head stands near the bottom at every size. The control
 is `buffer_control_height(hub_h)` tall: the capsule (`buffer_capsule_height()`); its thumb
@@ -391,25 +407,38 @@ which lanes show one (none for an empty lane) are the unit view's: FILAMENT_MANA
   ends at the merge and is styled from AMS state alone), or a separate idle trunk
   when nothing is active. Inactive slots end at their hub-top entry (HUB) or the
   selector top (LINEAR). PARALLEL: one route per tool, entry → sensor → nozzle
-  top, the mounted tool active. MIXED: hub lanes run entry → sensor → fan → hub
+  top, the mounted tool active. MIXED: hub lanes run entry → sensor → bus → hub
   top, one trunk route runs hub bottom → nozzle top (styled from the first hub
   lane that reached the nozzle), direct lanes run entry → sensor → their own
   nozzle top.
-- **Span tags.** Each run is tagged with the `PathSegment` at which it fills:
-  spool entry → prep `SPOOL`; prep → hub entry / selector top `LANE`; hub or
+- **Span tags.** Each run is tagged with a `PathSegment` for errors: spool
+  entry → prep `SPOOL`; prep → hub entry / selector top `LANE`; hub or
   selector interior `HUB`; hub bottom → bypass merge (or the toolhead when the
   bypass is hidden) `OUTPUT`; merge → toolhead sensor `TOOLHEAD`; toolhead →
-  inlet `NOZZLE`. `span_style()` turns a tag, how far the lane's filament
-  reached, whether it is the active route and the error segment into a
-  `SpanStyle` (`Plain`/`Active`/`Error` walls, bore, filled, painted). The hub
-  interior is `painted = false` under the opaque HUB box; the LINEAR selector
-  passage is painted and shows through the 60% selector. PARALLEL and MIXED
-  lanes are `SPOOL` down to their sensor and through the hub fan, `NOZZLE` from
-  the sensor (or the hub bottom) to the nozzle top.
+  inlet `NOZZLE`. **A run fills only once the sensor at its far end reads
+  filament**, so no tube, and no flow chevron, shows filament past the
+  furthest sensor that read it: `span_style(tag, until, ...)` takes that
+  sensor as `until`. Spool → prep fills at `PREP`; prep → the load sensor
+  drawn on the tube at `LANE`; on to the hub, and through it, at `OUTPUT`
+  when the hub has a sensor (else `HUB`); the bowden at `TOOLHEAD`. A measured
+  bowden position never moves this fill: it moves the operation's tip. `span_style()` turns the tag,
+  that sensor, how far the lane's filament reached, whether it is the active
+  route and the error segment into a `SpanStyle` (`Plain`/`Active`/`Error`
+  walls, bore, filled, painted). The hub interior is `painted = false` under
+  the opaque HUB box; the LINEAR selector passage is painted and shows through
+  the 60% selector. PARALLEL lanes fill down to their head at `TOOLHEAD`
+  (`kParallelRunUntil`) and MIXED lanes down to their sensor at `TOOLHEAD`,
+  the hub bus at `NOZZLE`; `NOZZLE` from the sensor (or the hub bottom) to the
+  nozzle top. The system overview follows the same rule: no sensor stands
+  between a unit's card and the toolhead, so its unit lines, trunk and head
+  outlets fill at `TOOLHEAD`, never from a unit's hub reading alone.
 - **Bands.** Clamp bands replace the sensor dots: prep (per slot with a prep
-  sensor), hub entry (HUB), output (hub bottom, not on-toolhead), bypass merge
+  sensor), hub entry (HUB), output (hub bottom, not on-toolhead; Error when an
+  error at the hub has no lane on the trunk: a strand no lane owns), bypass merge
   (bypass shown) and toolhead (whenever the unit reports a toolhead sensor,
-  `FilamentPathData::has_toolhead_sensor`). MIXED lanes each get one band at
+  `FilamentPathData::has_toolhead_sensor`; none while a strand no lane owns is
+  faulted at the toolhead, when the tube's last `head_fault_run()` px into the
+  head fill in the error color instead, walls plain). MIXED lanes each get one band at
   their sensor, read as `TOOLHEAD`; PARALLEL lanes get it only when the unit
   publishes a toolhead sensor, so a tool changer's tubes run unbanded. A PARALLEL lane whose backend
   publishes an entry sensor (`slot_has_prep_sensor`) gets a second band three
@@ -447,7 +476,7 @@ NOZZLE`.
 
 | Topology | Renderer | Shape |
 |----------|----------|-------|
-| LINEAR / HUB | `render_linear_hub()` | Entry lanes converge through a merge fan into a hub/selector box, one output tube to a shared nozzle. LINEAR and HUB share the renderer; they differ in layout/labeling. |
+| LINEAR / HUB | `render_linear_hub()` | Entry lanes merge over a bus into a hub/selector box, one output tube to a shared nozzle. LINEAR and HUB share the renderer; they differ in layout/labeling. |
 | PARALLEL | `render_parallel()` | Each slot is an independent column with its own sensor and nozzle: `plan_parallel()`, then `draw_parallel_tool()` per slot. |
 | MIXED | `render_mixed()` | A subset of lanes route directly to their own nozzle; the rest merge through a hub to a shared toolhead. `compute_mixed_frame()` identifies which lanes are hub-routed. |
 
@@ -458,7 +487,7 @@ decides the layout, and `ams_detail_setup_path_canvas()` applies it:
 
 | Combiner | Drawn as |
 |----------|----------|
-| internal or external | HUB: each lane leaves the unit (through its head-on art when it has one) and the fan converges into the hub box below it |
+| internal or external | HUB: each lane leaves the unit (through its head-on art when it has one), drops onto the bus and runs along it into the hub box below it |
 | none, or a sliding selector (ERCF, Tradrack) | The topology as reported: the selector rail in LINEAR's bar |
 
 PARALLEL and MIXED keep their own drawings. The hub box carries an output sensor band
@@ -560,13 +589,31 @@ canvas:
 - **Flow chevrons**: `chevrons_along()` (`filament_path_geometry.h`) placing
   chevrons along the cached `path_cache`, sized from the tube gauge, pointing
   the way the filament travels, at an animated phase. They run during a
-  load/unload (`flow_active`) and during a manual Extrude / Retract
+  load/unload (`flow_active`): the operation the panel names with
+  `ui_filament_path_canvas_set_action()` starts them and sets their direction
+  for as long as it runs, and a segment change starts them for its slide;
+  they stop at either end of the path, when that operation ends, or with the
+  slide itself when none is running. They run only along the filled part of
+  the active route (`filled_prefix()`).
+  They also run during a manual Extrude / Retract
   (`manual_motion`, bound with `bind_motion="filament_manual_motion"`, the
   subject `FilamentPanel` publishes). The cache is in display coordinates
   recorded with the widget's origin, so the pass shifts it by however far the
   widget has moved since; chevrons skip runs hidden in a box (`seg_shown`)
   and the hub and buffer boxes' hit rects. With animations off a manual move
   shows still chevrons; a load/unload shows none.
+- **Operation tip**: while a load or unload runs, the filament's tip moves along
+  its run (`tip_run()`, cached per render in `PathCache::tip_*`), between the
+  furthest sensor still reading (the static fill's end) and the next sensor,
+  with filament drawn from the fill's end to the tip: a load heads for the next
+  sensor; an unload retreats from it (the sensor that just cleared) toward the
+  fill's end. `tip_progress()` places it: a backend's measured bowden
+  position where there is one, else 90% of the run in the expected time (AFC:
+  `afc_bowden_length` / `long_moves_speed`, `AmsSystemInfo::bowden_move_ms`;
+  otherwise `kTipRunGenericMs`) and a creep after, never past
+  `kTipMaxFraction`, so it never reaches a sensor before that sensor reads. A
+  sensor reading moves the run's start (`AnimState::run_start_tick`). It rides
+  the flow tick, and is gone when the operation ends or fails.
 - **Heat glow**: a pulsing radial glow at the nozzle/sensor when heating.
 - **Segment-transition tip**: the moving leading edge of filament as it
   advances along the cached path between segments.
@@ -583,7 +630,8 @@ Under a unit's drawing (the AMS panel's column, or the overview's unit page) the
 
 - The head keeps its size at every height; the path asks for the least height that holds it (`linear_hub_required_height`), and the drawing above takes the rest.
 - PARALLEL and MIXED paths (lanes to heads of their own) are sized the same way (`per_lane_required_height()`): every head at the hub layout's size until the row of heads would take more than half the width, where they shrink together (`per_lane_tool_scale`), standing on the canvas foot with room only for their tool tags; a run, measured in view units since a compact view's hub is as tall as its label and spends more of its column on text, shorter there from each outlet to its head long enough to read, and a pass-through unit's drawing its room. Every head, its tool tag included, stays inside the canvas's side edges: a head under an outer lane moves in from the edge. Where the lanes then stand closer than a head is wide, the heads spread a head's width apart and each tube bends out to its own; a gap a pixel short of that is a flex layout's rounding and spreads nothing. PARALLEL (`parallel_head_x()`) and MIXED's row, its shared head included, both place their heads through `place_head_row()`.
-- The hub stands just below the lanes' fan, centered on the lanes it gathers and only as wide as its entries need: the lanes converge into it. Under a view scale the tube router (`include/tube_router.h`) lays the lanes into the hub, out to per-lane heads, and MIXED's direct lanes as a ribbon of parallel jogs, 45 degrees where the height allows and the fan's flattest slope otherwise (`route_lanes`) within the height the fan's slope rule already sized, so it never costs the unit size; where it reports no room the fan's own routes stand. Each lane drops straight in or runs one diagonal no flatter than 0.35 (`kFanMinSlope`), bending late on short fillets, the path takes the height those diagonals need (the unit above gives it up), and any height past that goes to the trunk down to the head. A MIXED hub's lanes follow the same rule: its hub drops toward its shared head as far as their diagonals need, and a pass-through unit drawn above them ends higher to make that room; leaving such a unit's outlets they meet halfway over to the shared head, clear of the direct lanes, and the trunk leans on to it, the heads standing in the lanes' order (`compute_mixed_frame`); the hub carries a gear only when a tap on it has actions (`ui_filament_path_canvas_set_hub_actions`, a selector's).
+- The hub stands just below the lanes' bus (and below the rows a lane takes its taps on), centered on the lanes it gathers and only as wide as its label: each lane drops a short way below its outlet onto the bus, which runs parallel to the unit's slanted bottom edge, and runs along it into the hub's center. The path takes the least height that holds the bus, the hub, a trunk at least `kHubTrunkHubs` (1.75) hub heights long and the head, drawn `kHeadGrow` (1.18) times the size fitted to its height on a HUB path only (`canvas_head_scale()`; other topologies keep the fitted size); the unit above takes the rest. A MIXED hub's lanes merge the same way: its hub drops toward its shared head no higher than its level bus allows (with or without a view scale), and a pass-through unit drawn above them ends higher to make that room; leaving such a unit's outlets they meet halfway over to the shared head, clear of the direct lanes, and the trunk leans on to it, the heads standing in the lanes' order (`compute_mixed_frame`); the hub carries a gear only when a tap on it has actions (`ui_filament_path_canvas_set_hub_actions`, a selector's). The tube router (`include/tube_router.h`) still lays lanes out to per-lane heads, and MIXED's direct lanes, as a ribbon of parallel jogs, 45 degrees where the height allows and no flatter than 0.35 (`kLaneMinSlope`) otherwise (`route_lanes`).
+- A small widget on the path (the hub, the buffer's meter, an off-page chip) takes a tap anywhere in its finger-sized target except where that target reaches past the widget as drawn into a lane's own tap zone: the lane keeps those.
 - The buffer rides in the hub: a small meter on its side, the slot card's turned clockwise (compressed to the right), filled in the state's color, red on a fault. A tap on it opens the buffer's detail. A selector drawn as its rail art carries the meter on the art, in a hub-colored plate over its lower right corner; no capsule stands on the trunk.
 - A sensor that sees filament takes the lane's filament color, an empty one stays neutral, and a faulted one turns red, on every unit, drawn or not. Leaving a drawn unit, a lane's load sensor is a short marker at its tube's start, along the unit's bottom edge (`ui_filament_path_canvas_set_art_sensors`); its prep sensor is drawn in the art where the art has one, and otherwise shows on the tube only when it faults. The hub sensor is a band on the hub's outlet edge; the toolhead sensor is a small round dot at the head's inlet with a faint light halo. A drawn prep region is tinted the lane's color while it sees filament (`draw_sensor_faults` in `ui_unit_art.cpp`).
 
@@ -628,7 +676,7 @@ it's clickable, record its box into `data->hits` and add a `_valid` flag, then
 test it in `filament_path_click_cb()`.
 
 **Add a new lane route.** Build the centerline with `pathgeo`
-(`route_orthogonal` / `route_polyline_filleted` / `build_merge_fan`), append it
+(`route_orthogonal` / `route_polyline_filleted` / `build_merge_bus`), append it
 to a `Route` in the topology's plan with the span's `SpanStyle`, and let
 `paint_tubes()` stroke it. Keep all coordinate math in `pathgeo` so it stays
 unit-testable.
@@ -654,7 +702,7 @@ use the LVGL test fixture.
 
 | Test file | Tags | Covers |
 |-----------|------|--------|
-| `tests/unit/test_filament_path_geometry.cpp` | `[filament-path][geometry]` | `seg_length`, `path_length`, `path_point_at`, `route_orthogonal`, `route_polyline_filleted`, `build_merge_fan`; pure math, no LVGL |
+| `tests/unit/test_filament_path_geometry.cpp` | `[filament-path][geometry]` | `seg_length`, `path_length`, `path_point_at`, `route_orthogonal`, `route_polyline_filleted`, `build_merge_bus` (`[bus]`); pure math, no LVGL |
 | `tests/unit/test_filament_path_mixed_render.cpp` | `[filament-path][canvas][mixed]` | MIXED/PARALLEL produce opaque overlay pixels once laid out; `SIZE_CHANGED` reschedules the async refresh post-layout |
 | `tests/unit/test_filament_path_plan.cpp` | `[filament-path][plan]`, `[filament-path][plan][hits]`, `[filament-path][plan][offpage]` | LINEAR/HUB frame, route plan (contiguity, ownership, span styles, bands, coalesce), the hub/buffer/bypass hit rects of a rendered canvas, and the off-page chips' place and tap |
 | `tests/unit/test_toolhead_badge.cpp` | `[toolhead_badge]` | Glyph bounds against drawn pixels per style; the badge corner clears the tube |
@@ -677,7 +725,7 @@ run without a display and assert exact arc tangents and lane separation.
 
 | File | Contents |
 |------|----------|
-| `include/filament_path_geometry.h`, `src/ui/filament/filament_path_geometry.cpp` | `helix::ui::pathgeo`: pure path math, arc-fillet routing, merge fan |
+| `include/filament_path_geometry.h`, `src/ui/filament/filament_path_geometry.cpp` | `helix::ui::pathgeo`: pure path math, arc-fillet routing, merge bus |
 | `include/filament_tube_stroker.h`, `src/ui/filament/filament_tube_stroker.cpp` | Concentric tube stroking passes and color helpers |
 | `include/ui_filament_path_canvas.h` | Public widget API: create/register + the C state setters |
 | `src/ui/filament/ui_filament_path_internal.h` | `FilamentPathData`, `LayerState`, `PathCache`, `HitRects`, `RenderCtx`, `BaseGeometry`, `ThemeCache`, `AnimState` |

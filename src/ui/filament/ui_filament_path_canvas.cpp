@@ -294,11 +294,30 @@ static void filament_path_click_cb(lv_event_t* e) {
         }
     }
 
+    // The lane whose own tap zone the point is in, if any: its column at the lanes' rows.
+    int lane_tap = -1;
+    const int32_t entry_y = y_off + (int32_t)(height * kEntryYRatio);
+    const int32_t prep_y = y_off + (int32_t)(height * kPrepYRatio);
+    if (data->slot_callback && point.y >= entry_y - kEntryHitMarginTop &&
+        point.y <= prep_y + kEntryHitMarginBottom) {
+        for (int i = 0; i < data->slot_count && lane_tap < 0; i++)
+            if (abs(point.x - (x_off + get_slot_x(data, i, x_off))) < 20)
+                lane_tap = i;
+    }
+    // A small widget takes a tap anywhere in its finger-sized target, except where that target
+    // reaches past the widget as drawn into a lane's own tap zone: the lane keeps those.
+    const auto widget_takes = [&](const lv_area_t& box, int32_t margin) {
+        const lv_point_t now{x_off, y_off};
+        if (!helix::ui::recorded_box_hit(point, box, data->hits.origin, now, margin,
+                                         helix::ui::kPathFingerPx))
+            return false;
+        return lane_tap < 0 || helix::ui::recorded_box_hit(point, box, data->hits.origin, now, 0);
+    };
+
     // The buffer's tension control, or the outlet band standing in for it. The renderer
     // records the drawn area in data->hits.buffer, valid only when drawn this pass.
     if (data->buffer_present && data->buffer_callback && data->hits.buffer_valid) {
-        if (helix::ui::recorded_box_hit(point, data->hits.buffer, data->hits.origin, {x_off, y_off},
-                                        4, helix::ui::kPathFingerPx)) {
+        if (widget_takes(data->hits.buffer, 4)) {
             spdlog::debug("[FilamentPath] Buffer control clicked");
             data->buffer_callback(data->buffer_user_data);
             return;
@@ -307,9 +326,7 @@ static void filament_path_click_cb(lv_event_t* e) {
 
     // An off-page chip pages to the units it stands for.
     for (int side = 0; side < 2 && data->offpage_callback; ++side) {
-        if (data->hits.offpage_valid[side] &&
-            helix::ui::recorded_box_hit(point, data->hits.offpage[side], data->hits.origin,
-                                        {x_off, y_off}, 4, helix::ui::kPathFingerPx)) {
+        if (data->hits.offpage_valid[side] && widget_takes(data->hits.offpage[side], 4)) {
             data->offpage_callback(side, data->offpage_user_data);
             return;
         }
@@ -321,11 +338,25 @@ static void filament_path_click_cb(lv_event_t* e) {
     // screen. hub_valid is set only when a box was actually drawn this pass
     // (LINEAR selector / HUB), so PARALLEL is naturally excluded.
     if (data->hub_callback && data->hits.hub_valid) {
-        if (helix::ui::recorded_box_hit(point, data->hits.hub, data->hits.origin, {x_off, y_off}, 4,
-                                        helix::ui::kPathFingerPx)) {
+        if (widget_takes(data->hits.hub, 4)) {
             spdlog::debug("[FilamentPath] Selector/hub box clicked");
             data->hub_callback(point, data->hub_user_data);
             return;
+        }
+    }
+
+    // A head showing a strand no lane owns asks what that filament is: the toolhead callback
+    // with no slot.
+    if (data->toolhead_callback && helix::ui::fpath::toolhead_strand_fault(*data)) {
+        lv_area_t head;
+        if (ui_filament_path_canvas_get_toolhead_box(obj, &head)) {
+            // Measured this tap, so the box needs no shift for a moved widget.
+            if (helix::ui::recorded_box_hit(point, head, {x_off, y_off}, {x_off, y_off},
+                                            helix::ui::kToolheadTapMarginPx)) {
+                spdlog::debug("[FilamentPath] Faulted toolhead clicked");
+                data->toolhead_callback(-1, data->toolhead_user_data);
+                return;
+            }
         }
     }
 
@@ -344,22 +375,9 @@ static void filament_path_click_cb(lv_event_t* e) {
         }
     }
 
-    // Check if click is in the entry area (top portion)
-    int32_t entry_y = y_off + (int32_t)(height * kEntryYRatio);
-    int32_t prep_y = y_off + (int32_t)(height * kPrepYRatio);
-
-    if (point.y < entry_y - kEntryHitMarginTop || point.y > prep_y + kEntryHitMarginBottom)
-        return; // Click not in entry area
-
-    if (data->slot_callback) {
-        for (int i = 0; i < data->slot_count; i++) {
-            int32_t slot_x = x_off + get_slot_x(data, i, x_off);
-            if (abs(point.x - slot_x) < 20) {
-                spdlog::debug("[FilamentPath] Slot {} clicked", i);
-                data->slot_callback(i, data->slot_user_data);
-                return;
-            }
-        }
+    if (lane_tap >= 0) {
+        spdlog::debug("[FilamentPath] Slot {} clicked", lane_tap);
+        data->slot_callback(lane_tap, data->slot_user_data);
     }
 }
 
@@ -670,6 +688,18 @@ void ui_filament_path_canvas_set_active_slot(lv_obj_t* obj, int slot) {
     layered_mark_dirty(obj);
 }
 
+// NAMESPACE_OK: the widget's C setter API, beside its siblings
+void ui_filament_path_canvas_set_working_slot(lv_obj_t* obj, int slot) {
+    auto* data = get_data(obj);
+    if (!data || data->working_slot == slot)
+        return;
+    data->working_slot = slot;
+    // A queue of ejects moves on to the next lane without the action changing.
+    if (slot >= 0 && data->anim.operation != AnimDirection::NONE)
+        start_flow_animation(obj, data);
+    layered_mark_dirty(obj);
+}
+
 void ui_filament_path_canvas_set_filament_segment(lv_obj_t* obj, int segment) {
     auto* data = get_data(obj);
     if (!data)
@@ -850,6 +880,14 @@ int ui_filament_path_canvas_get_manual_motion(lv_obj_t* obj) {
 }
 
 // NAMESPACE_OK: beside this widget's global C API
+void ui_filament_path_canvas_set_action(lv_obj_t* obj, int action) {
+    auto* data = get_data(obj);
+    if (!data)
+        return;
+    set_operation(obj, data, static_cast<helix::AmsAction>(action));
+}
+
+// NAMESPACE_OK: beside this widget's global C API
 bool ui_filament_path_canvas_flow_reversed(lv_obj_t* obj) {
     auto* data = get_data(obj);
     return data && flow_reversed(*data);
@@ -1009,9 +1047,8 @@ int lane_badges(const FilamentPathData& data, lv_obj_t* out[FilamentPathData::kM
 
 void format_tool_badge_label(const FilamentPathData* data, int lane, int fallback_tool, char* out,
                              size_t out_size) {
-    if (data && data->use_extruder_identity && lane >= 0 && lane < FilamentPathData::kMaxSlots &&
-        data->extruder_tool[lane] >= 0) {
-        snprintf(out, out_size, "%s", helix::ui::extruder_label(data->extruder_tool[lane]).c_str());
+    if (data && lane >= 0 && lane < FilamentPathData::kMaxSlots && data->head_badge[lane][0]) {
+        snprintf(out, out_size, "%s", data->head_badge[lane]);
         return;
     }
     snprintf(out, out_size, "%s", helix::ui::tool_label(fallback_tool).c_str());
@@ -1019,31 +1056,33 @@ void format_tool_badge_label(const FilamentPathData* data, int lane, int fallbac
 
 } // namespace helix::ui::fpath
 
-void ui_filament_path_canvas_set_extruder_tools(lv_obj_t* obj, const int* tools, int count) {
+void ui_filament_path_canvas_set_head_badges(lv_obj_t* obj, const char* const* badges, int count) {
     auto* data = get_data(obj);
     if (!data)
         return;
 
-    const int n = LV_MIN(count, FilamentPathData::kMaxSlots);
-    // Identity is all-or-nothing per unit: badging some toolheads by extruder
-    // and the rest by lane alias would be worse than being uniformly legacy.
-    bool complete = (n > 0 && n >= data->slot_count);
-    for (int i = 0; i < n && complete; ++i) {
-        complete = (tools[i] >= 0);
-    }
-
-    bool changed = (data->use_extruder_identity != complete);
+    bool changed = false;
     for (int i = 0; i < FilamentPathData::kMaxSlots; ++i) {
-        const int v = (i < n) ? tools[i] : -1;
-        if (data->extruder_tool[i] != v) {
-            data->extruder_tool[i] = v;
+        char next[FilamentPathData::kHeadBadgeBytes] = {};
+        if (badges && i < count && badges[i])
+            snprintf(next, sizeof(next), "%s", badges[i]);
+        if (strcmp(next, data->head_badge[i]) != 0) {
+            memcpy(data->head_badge[i], next, sizeof(next));
             changed = true;
         }
     }
-    data->use_extruder_identity = complete;
     if (changed) {
         layered_mark_dirty(obj);
     }
+}
+
+void ui_filament_path_canvas_get_head_badge(lv_obj_t* obj, int slot, char* out, size_t out_size) {
+    const auto* data = get_data(obj);
+    if (!out || out_size == 0)
+        return;
+    out[0] = '\0';
+    if (data && slot >= 0 && slot < FilamentPathData::kMaxSlots)
+        snprintf(out, out_size, "%s", data->head_badge[slot]);
 }
 
 void ui_filament_path_canvas_set_slot_hub_routed(lv_obj_t* obj, int slot, bool is_hub) {
@@ -1064,11 +1103,13 @@ void ui_filament_path_canvas_set_eject_mode(lv_obj_t* obj, bool eject) {
 }
 
 // NAMESPACE_OK: the widget's C setter API, beside its siblings
-void ui_filament_path_canvas_set_toolhead_sensor(lv_obj_t* obj, bool has_sensor) {
+void ui_filament_path_canvas_set_toolhead_sensor(lv_obj_t* obj, bool has_sensor, bool triggered) {
     auto* data = get_data(obj);
-    if (!data || data->has_toolhead_sensor == has_sensor)
+    if (!data ||
+        (data->has_toolhead_sensor == has_sensor && data->toolhead_sensor_triggered == triggered))
         return;
     data->has_toolhead_sensor = has_sensor;
+    data->toolhead_sensor_triggered = triggered;
     layered_mark_dirty(obj);
 }
 
@@ -1141,6 +1182,12 @@ void ui_filament_path_canvas_set_lane_entry(lv_obj_t* obj, int32_t offset_from_s
         return;
     data->lane_entry_offset = offset_from_slot_grid;
     layered_mark_dirty(obj);
+}
+
+// NAMESPACE_OK: the widget's C setter API, beside its siblings
+void ui_filament_path_canvas_set_bowden_move_ms(lv_obj_t* obj, int ms) {
+    if (auto* data = get_data(obj))
+        data->bowden_move_ms = ms;
 }
 
 // NAMESPACE_OK: the widget's C setter API, beside its siblings
@@ -1351,29 +1398,6 @@ void ui_filament_path_canvas_set_art_sensors(lv_obj_t* obj, bool on, bool draws_
     }
     if (changed)
         layered_mark_dirty(obj);
-}
-
-// NAMESPACE_OK: the widget's C getter API, beside its siblings
-float ui_filament_path_canvas_fan_growth(lv_obj_t* obj) {
-    auto* data = get_data(obj);
-    if (!data || !is_linear_hub(*data) || !data->feeds_toolhead || data->view_hub_h <= 0)
-        return 0.0f;
-    BaseGeometry g = compute_base_geometry(obj, data);
-    g.height = linear_hub_required_height(*data, g);
-    if (g.height <= 0)
-        return 0.0f;
-    const LinearHubFrame f = compute_linear_hub_frame(*data, g);
-    // A lane's outlet moves out from the hub with the unit, its entry stays: a lane that runs
-    // sideways grows its run by its distance from the hub times e, and its drop by that times
-    // the flattest slope.
-    float growth = 0.0f;
-    for (int i = 0; i < LV_MIN(data->slot_count, FilamentPathData::kMaxSlots); ++i) {
-        const float from_hub = std::fabs(f.hub_fan[i].pts[0].x - (float)f.center_x);
-        const float run = std::fabs(f.hub_fan[i].pts[3].x - f.hub_fan[i].pts[0].x);
-        if (run > kStraightLaneSlack)
-            growth = std::max(growth, from_hub * kFanMinSlope);
-    }
-    return growth;
 }
 
 // NAMESPACE_OK: the widget's C getter API, beside its siblings

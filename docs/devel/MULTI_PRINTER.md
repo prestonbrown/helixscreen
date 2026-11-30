@@ -21,8 +21,8 @@ Key properties:
 | `include/config.h` | Config class: `df()`, CRUD methods, `slugify()`, `kCurrentConfigVersion` |
 | `src/settings/config.cpp` | Config v4 schema, multi-printer CRUD |
 | `src/settings/config_migrations.cpp` | `normalize_versionless_document()` |
-| `include/application.h` | `switch_printer()`, `add_printer_via_wizard()`, `cancel_add_printer_wizard()`, soft restart state |
-| `src/application/application.cpp` | Soft restart lifecycle: `tear_down_printer_state()`, `init_printer_state()` |
+| `include/printer_session.h` | `PrinterSession`: `switch_printer()`, `add_printer_via_wizard()`, `cancel_add_printer_wizard()`, soft restart state |
+| `src/application/printer_session.cpp` | Soft restart lifecycle: `PrinterSession::tear_down_printer_state()`, `PrinterSession::rebuild()` |
 | `include/ui_printer_switch_menu.h` | `PrinterSwitchMenu` context menu (extends `ContextMenu`) |
 | `src/ui/printers/ui_printer_switch_menu.cpp` | Navbar badge popup: printer list, checkmark active, add button |
 | `include/ui_printer_list_overlay.h` | `PrinterListOverlay` (extends `OverlayBase`) |
@@ -242,7 +242,7 @@ Switching printers performs a "soft restart" -- the LVGL display stays alive, bu
 20. Delete LVGL widget tree (lv_obj_delete on app_layout)
 ```
 
-### init_printer_state() (Steps 1-10)
+### PrinterSession::rebuild() (Steps 1-10)
 
 ```
  1. Reinitialize UpdateQueue (before moonraker - background threads need the queue)
@@ -280,7 +280,7 @@ User taps navbar printer badge
     1. Set re-entrancy guard
     2. Config::set_active_printer(printer_id) + save
     3. tear_down_printer_state()
-    4. init_printer_state()
+    4. PrinterSession::rebuild()
     5. Navigate to Home panel
     6. Show toast: "Connected to {printer_name}"
     7. Clear re-entrancy guard
@@ -308,7 +308,7 @@ User taps "+ Add Printer" (in PrinterSwitchMenu or PrinterListOverlay)
     5. Set as active printer, save config
     6. tear_down_printer_state()
     7. Register cancel callback (cancel_add_printer_wizard)
-    8. init_printer_state()
+    8. PrinterSession::rebuild()
        └── is_wizard_required() returns true → wizard launches
     9. Clear re-entrancy guard
 ```
@@ -332,7 +332,7 @@ cancel_add_printer_wizard()
   4. Defer via queue_update (inside click handler):
      a. Clear wizard state
      b. tear_down_printer_state()
-     c. init_printer_state()
+     c. PrinterSession::rebuild()
      d. Navigate to Home
 ```
 

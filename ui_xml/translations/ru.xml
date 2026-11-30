@@ -1997,8 +1997,10 @@
   <translation tag="Filament fed into {} never reached the Box&apos;s feed sensor, or the sensor triggered unreliably." ru="Филамент, поданный в {}, не дошёл до датчика подачи Бокса, или датчик срабатывал ненадёжно."/>
   <translation tag="Filament feeder" ru="Фидер филамента"/>
   <translation tag="Filament in the toolhead" ru="Филамент в печатающей головке"/>
+  <translation tag="Filament is at the toolhead with no lane loaded." ru="В печатающей головке есть филамент, но ни один канал не загружен."/>
   <translation tag="Filament is clear of the toolhead. Pull it out the rest of the way." ru="Филамент вышел из печатающей головки. Вытяните его до конца."/>
   <translation tag="Filament is dragging" ru="Филамент идёт с натягом"/>
+  <translation tag="Filament is in the hub with no lane loaded. Clear the hub to load." ru="В хабе есть филамент, но ни один канал не загружен. Освободите хаб для загрузки."/>
   <translation tag="Filament is in the toolhead, but no lane is loaded." ru="В печатающей головке есть филамент, но ни один канал не загружен."/>
   <translation tag="Filament is loaded" ru="Филамент загружен"/>
   <translation tag="Filament is loaded at the toolhead. Unload it before enabling bypass." ru="Филамент загружен в печатающую головку. Выгрузите его перед включением обхода."/>
@@ -3971,6 +3973,7 @@
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." ru="Вставьте филамент в экструдер до упора. Он будет захвачен автоматически, или нажмите «Экструзия»."/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." ru="Вставьте филамент в головку до захвата экструдером, затем попробуйте снова."/>
   <translation tag="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again." ru="Протолкните филамент в {}, пока фидер его не захватит, ровно обрежьте его конец и убедитесь, что датчик слота не залип, затем попробуйте снова."/>
+  <translation tag="Put the build plate back on the bed." ru="Установите печатную пластину обратно на стол."/>
   <translation tag="Put the build plate back on, aligned, then retry." ru="Установите печатную пластину на место ровно, затем повторите."/>
   <translation tag="QGL" ru="QGL"/>
   <translation tag="QGL failed: {}" ru="Ошибка QGL: {}"/>
@@ -5636,6 +5639,7 @@
   <translation tag="Tool Changer" ru="Сменщик инструментов"/>
   <translation tag="Tool Numbers" ru="Номера инструментов"/>
   <translation tag="Tool Offsets" ru="Смещения инструментов"/>
+  <translation tag="Tool Offsets Measured" ru="Смещения инструментов измерены"/>
   <translation tag="Tool Switcher" ru="Переключатель инструментов"/>
   <translation tag="Tool change failed: {}" ru="Ошибка смены инструмента: {}"/>
   <translation tag="Tool change ignored: the filament system is busy" ru="Смена инструмента пропущена: система подачи филамента занята"/>
@@ -6337,6 +6341,7 @@
   <translation tag="plate must be clear" ru="пластина должна быть пустой"/>
   <translation tag="preparing" ru="подготовка"/>
   <translation tag="pressure_advance is set for this extruder somewhere the save did not reach, such as another included file. Comment it out there and save again." ru="pressure_advance для этого экструдера задан там, куда сохранение не дошло, например в другом подключённом файле. Закомментируйте его там и сохраните снова."/>
+  <translation tag="previous measurement" ru="прежнее измерение"/>
   <translation tag="printer default" ru="по умолчанию для принтера"/>
   <translation tag="printer.cfg" ru="printer.cfg"/>
   <translation tag="printer.cfg loads more than {} config files; [{}] was not searched for in all of them" ru="printer.cfg загружает более {} файлов конфигурации; [{}] искали не во всех"/>
@@ -6344,6 +6349,8 @@
   <translation tag="pulling..." ru="натяжение..."/>
   <translation tag="range {:.3f} mm" ru="диапазон {:.3f} мм"/>
   <translation tag="ready to load" ru="готов к загрузке"/>
+  <translation tag="reference" ru="эталон"/>
+  <translation tag="reference, previous measurement" ru="эталон, прежнее измерение"/>
   <translation tag="remaining" ru="осталось"/>
   <translation tag="remaining before clog detection triggers" ru="осталось до срабатывания обнаружения засора"/>
   <translation tag="rendering" ru="рендеринг"/>

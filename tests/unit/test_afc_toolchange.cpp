@@ -697,3 +697,30 @@ TEST_CASE("AFC next_lane naming the lane in the toolhead lends a plain load no t
     REQUIRE(afc.info().next_slot == 0);
     CHECK(afc.info().pending_target_slot == -1);
 }
+
+TEST_CASE("AFC names the incoming lane from a later frame once next_lane is subscribed",
+          "[afc][toolchange][subscription]") {
+    AfcToolchangeTestHelper afc;
+    afc.initialize_test_lanes(4);
+
+    // Moonraker forwards only the keys the subscription names.
+    const nlohmann::json subscribed = AmsBackendAfc::required_status_objects({"AFC"})["AFC"];
+    const auto as_moonraker_sends = [&subscribed](const nlohmann::json& full) {
+        nlohmann::json out = nlohmann::json::object();
+        for (const auto& key : subscribed) {
+            if (full.contains(key.get<std::string>())) {
+                out[key.get<std::string>()] = full[key.get<std::string>()];
+            }
+        }
+        return out;
+    };
+
+    afc.feed_afc_state(as_moonraker_sends(
+        {{"current_state", "Idle"}, {"current_load", "lane1"}, {"next_lane", nullptr}}));
+    REQUIRE(afc.info().pending_target_slot == -1);
+
+    afc.feed_afc_state(as_moonraker_sends(
+        {{"current_state", "Unloading"}, {"current_load", "lane1"}, {"next_lane", "lane3"}}));
+    REQUIRE(afc.info().action == AmsAction::UNLOADING);
+    CHECK(afc.info().pending_target_slot == 2);
+}

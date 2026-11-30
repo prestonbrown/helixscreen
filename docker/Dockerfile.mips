@@ -84,16 +84,17 @@ RUN useradd -m builder && \
 USER builder
 WORKDIR /tmp/ct-ng-build
 COPY --chown=builder:builder mips-ct-ng.config .config
-# crosstool-NG's own musl download from musl.libc.org fails on GitHub's runners
-# often enough to fail a release, so the tarball is fetched here (retrying, then
-# from a mirror) into ct-ng's local tarball directory, ${HOME}/src, which ct-ng
-# checks before it downloads anything.
+# crosstool-NG aborts the build on the first download whose SHA-512 does not
+# match, without trying the package's other mirrors, and a cold release build
+# fetches every source tarball. ctng-prefetch downloads them first, each checked
+# against crosstool-NG's own SHA-512 for that version and retried across
+# mirrors, into ct-ng's local tarball directory, which ct-ng reads before it
+# downloads anything.
 COPY fetch.sh /usr/local/bin/fetch
-RUN mkdir -p "$HOME/src" && \
-    { fetch https://musl.libc.org/releases/musl-1.2.4.tar.gz "$HOME/src/musl-1.2.4.tar.gz" || \
-      fetch https://sources.buildroot.net/musl/musl-1.2.4.tar.gz "$HOME/src/musl-1.2.4.tar.gz"; }
+COPY ctng-prefetch.sh /usr/local/bin/ctng-prefetch
 RUN ct-ng olddefconfig && \
-    ct-ng build
+    ctng-prefetch .config
+RUN ct-ng build
 
 # Switch back to root for remaining stages
 USER root

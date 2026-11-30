@@ -81,9 +81,13 @@ setting of its own for it: renaming a tool means renaming its Klipper section.
 `display_label` is generated from the backend's noun (`active_tool_noun()`) and the
 printer's tool number style, keeping a configured name.
 UI text goes through `include/display_numbering.h` rather than either field directly:
-`tool_label_in_form()` renders a generated name as "Tool 1 (T0)" (`Full`) or "T0" (`Code`),
-and a configured one as "Left (T0)" or "T0"; `tool_name_label()` gives the friendly half
-alone ("Tool 1", "Left"), and `is_generated_tool_name()` tells the two kinds apart.
+`tool_label_in_form()` renders a generated name as "Tool 1 (T0)" (`Full`), "1" (`Short`,
+the number in the printer's tool number style below) or "T0" (`Code`), and a configured one
+as "Left (T0)", "T0" or "T0"; `tool_name_label()` gives the friendly half alone ("Tool 1",
+"Left"), and `is_generated_tool_name()` tells the two kinds apart. A surface that shrinks a
+label to fit (the Home tool switcher, the head chips, the tool offset rows) falls back to
+`Short`, never `Code`: on a machine labeled from 1 a lone "T0" would count the same head two
+ways across screens. `Code` is only ever the second half of a two-part label.
 
 **Tool number style.** Where a tool's number stands alone (the nozzle badge, the other-tools
 chip, "Nozzle 2", the extruder names, the nozzle temps number rung) it is spelled by
@@ -213,7 +217,7 @@ Updates `active_tool_index_` and the `active_tool` subject.
 
 Whether `-1` is a real active-tool value depends on the topology. When an AMS
 backend owns the tool list, `build_ams_topology()`
-(`src/printer/ams_state_tool_mapping.cpp#"build_ams_topology(AmsBackend* backend, int backend_index,"`) fills
+(`src/printer/ams_state_tool_mapping.cpp#"build_ams_topology(AmsBackend* backend,"`) fills
 `ToolTopology::allows_empty_carriage` from `AmsBackend::carriage_can_be_empty()`
 (`include/ams_backend.h#AmsBackend/carriage_can_be_empty`). It defaults to false; a
 backend whose heads dock answers true, so the carriage can also hold nothing, as on a tool
@@ -344,7 +348,7 @@ This allows a tool changer where T0 feeds from an AFC (backend 0) and T1 feeds f
 
 `ToolInfo.lane_seated` comes from `ToolTopology::tool_seated`, which `build_ams_topology()` fills from each lane's `slot_is_actively_loaded()` on every push. Where a hub feeds several lanes into one head, it names the lane the head holds, mounted or parked, and `PhysicalHead::representative_tool()` sends that lane when the head is selected rather than the head's lowest (prestonbrown/helixscreen#1811).
 
-**What a head is called.** Every surface that labels a head (the home tool switcher, the tool picker, the Filament and temperature graph target rows, the calibration head pickers, the preheat target and the print status chip for the other heads) asks `helix::head_identity()` (`include/tool_state.h`) and spells the answer with the `head_*_label()` family in `include/display_numbering.h`. Where every tool is a head (a tool changer, a U1, MedusaHC, INDX), the head is labeled as its representative tool, as before. Where the backend's tool numbers name lanes (`AmsBackend::tool_numbers_name_lanes()`, carried as `ToolTopology::tools_are_lanes`), `T<n>` loads the lane mapped `T<n>` wherever it feeds, even with one lane per head, so no head is called by a T number, not even one a klipper-toolchanger `tool T<n>` sits on. Those heads are ordered by extruder, as they stand on the machine, and each goes by its extruder: `E<n>` in the G-code style ("E0", or "E1" counting from one), its number in the Physical style ("1", "Tool 1", "Tool 1 (E1)"). The lane it holds is `HeadIdentity::lane_code`, which the switcher shows on a head's second line and detail row. The mounted-nozzle badge, `nozzle_label()`, the per-extruder labels (`display_label_for_extruder()`, `tool_name_for_extruder()`), the target tool and the tool-change confirmation name the head the same way (`ToolState::head_identity_for_tool()` / `head_identity_for_extruder()`).
+**What a head is called.** Every surface that labels a head (the home tool switcher, the tool picker, the Filament and temperature graph target rows, the calibration head pickers, the preheat target and the print status chip for the other heads) asks `helix::head_identity()` (`include/tool_state.h`) and spells the answer with the `head_*_label()` family in `include/display_numbering.h`. Where every tool is a head (a tool changer, a U1, MedusaHC, INDX), the head is labeled as its representative tool. Where the backend's tool numbers name lanes (`AmsBackend::tool_numbers_name_lanes()`, carried as `ToolTopology::tools_are_lanes`), `T<n>` loads the lane mapped `T<n>` wherever it feeds, even with one lane per head, so no head is called by a T number, not even one a klipper-toolchanger `tool T<n>` sits on. Those heads are ordered by extruder, as they stand on the machine, and each goes by its extruder: `E<n>` in the G-code style ("E0", or "E1" counting from one), its number in the Physical style ("1", "Tool 1", "Tool 1 (E1)"). The lane it holds is `HeadIdentity::lane_code`, which the switcher shows on a head's second line and detail row. A head label too wide for its cell (a switcher segment or face, a head chip, a tool offset row) takes `ToolLabelForm::Short`: the head's number in the printer's style ("1" on a Creator 5, "T0" on a T<n>-labeled klipper-toolchanger, "E1" on a lane rig in G-code style), never a G-code name on a machine counted from 1. The toolhead badges on the AMS tray and the overview (`head_toolhead_badge_label()`) take that form too, except a lane rig's head, which stays `E<n>` in either style: the same tray numbers its lanes from 1, so a bare number under a toolhead would read as a lane. A surface that knows a head by its G-code tool (the AMS sidebar's mounted line, the Z offset and toolhead tiles, tool offset progress) names it with `active_head_name_label_for_tool()` or `active_head_label_for_tool()`, which ask `ToolState::head_identity_for_tool()`. A surface that knows it by a backend's head or slot index (the head pickers, the runout-onto-another-head dialog, the tool changer's slot header) uses `active_backend_head_name_label()` or `active_slot_head_name_label()`, which find the head by its extruder, since an `ASSIGN_TOOL` remap gives a backend's head N another tool's number. The stepper resonance tool list has one row per physical head and sends the tool that head holds. The mounted-nozzle badge, `nozzle_label()`, the per-extruder labels (`display_label_for_extruder()`, `tool_name_for_extruder()`), the target tool and the tool-change confirmation name the head the same way (`ToolState::head_identity_for_tool()` / `head_identity_for_extruder()`).
 
 ---
 

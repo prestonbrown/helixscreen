@@ -141,7 +141,7 @@ void note_displayed_filename(std::string_view name);
  * When HelixScreen modifies a G-code file before printing (e.g., to add
  * filament change commands), it stores the modified file with patterns like:
  * - `.helix_print/full/dir/OriginalName.gcode` (HelixPrint plugin symlink)
- * - `.helix_print/OriginalName.gcode` (older plugin: bare filename)
+ * - `.helix_print/OriginalName.gcode` (bare filename: a link directly in the link directory)
  * - `.helix_temp/modified_123456789p_dir~sOriginalName.gcode` (full path kept)
  * - `.helix_temp/modified_123456789_OriginalName.gcode`
  * - `/tmp/helixscreen_mod_123456_OriginalName.gcode`
@@ -173,9 +173,10 @@ std::optional<std::string> trusted_original_path(const std::string& path);
  * @brief Is this path one of OUR rewritten temp copies of a user's G-code?
  *
  * True for the shapes resolve_gcode_filename() knows how to unwrap: a
- * `.helix_temp/modified_` prefix, the HelixPrint plugin's `.helix_print/`
- * symlink directory, a `/gcode_mod/mod_` path segment, or the legacy
- * `/tmp/helixscreen_mod_` prefix.
+ * `modified_` name under either staging directory (`.helix_temp`,
+ * `helix_staging`), the HelixPrint plugin's `.helix_print/` symlink
+ * directory, a `/gcode_mod/mod_` path segment, or a `/tmp/helixscreen_mod_`
+ * prefix.
  * Unlike resolve_gcode_filename(), this answers "is it a rewrite" rather than
  * "what was the original", so it is still true for a rewritten name whose
  * original cannot be recovered from the string. Only HelixScreen produces
@@ -223,9 +224,10 @@ void set_plugin_link_dir(const std::string& dir);
  * @brief Build the gcodes-root-relative path a rewritten copy is uploaded to.
  *
  * The ONE spelling of that name, and the reason it is a function rather than a
- * string each caller assembles: the post-print cleanup, the startup sweep and
- * resolve_gcode_filename() all recognise a staged copy BY THIS PREFIX. A path
- * built any other way is invisible to every one of them at once - its temp file
+ * string each caller assembles: the post-print cleanup and
+ * resolve_gcode_filename() recognize a staged copy BY THIS PREFIX, the startup
+ * sweep by the staging directory before it. A path built under any other
+ * directory is invisible to every one of them at once - its temp file
  * outlives the print and its name never resolves back to the original, so the
  * job the user started shows up under a name they have never seen.
  *
@@ -276,9 +278,11 @@ bool is_uploaded_rewrite_path(const std::string& path);
  *
  * A thumbnail source names the file whose media the current print should be
  * resolved from - the ORIGINAL, when what the printer reports is a rewritten
- * temp copy. Nothing retires it when a print ends, so both the media manager
- * and the print-status panel have to ask this of every incoming filename or
- * they resolve the next print through the previous print's name (#1339).
+ * temp copy. Nothing retires it when a print ends, so
+ * PrinterPrintState::recompute_effective_print_filename() asks this of every
+ * name the printer reports and drops the source when it answers false
+ * (#1339); kept, it would resolve the next print through the previous
+ * print's name.
  *
  * True when the source names the same file, when the reported path is one of
  * our own rewrites (which only ever belong to a print this app started), or

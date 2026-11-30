@@ -63,7 +63,7 @@ class SystemSettingsManager {
 
     /**
      * @brief Set language by dropdown index
-     * @param index Index in language options dropdown (0=English, 1=German, etc.)
+     * @param index Index in the language options dropdown, in kLanguageCodes order
      */
     void set_language_by_index(int index);
 

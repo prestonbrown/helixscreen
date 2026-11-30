@@ -221,7 +221,12 @@ jobs:
     - name: Set up Docker Buildx
       uses: docker/setup-buildx-action@v4
 
-    # The same toolchain image and buildx cache as build-platforms.
+    # The same toolchain image, buildx cache scope and retry as build-platforms,
+    # and it writes that cache too: this job is the first in a release to build
+    # each image, so build-platforms reads it back from the tag's own scope
+    # rather than building the toolchain a second time. A tag run can read only
+    # its own scope and the default branch's, and the default branch holds no
+    # warm image for most platforms, so this build is often the cold one.
     - name: Build ${{ matrix.docker_image || matrix.platform }} toolchain image
       uses: nick-fields/retry@v4
       with:
@@ -231,6 +236,7 @@ jobs:
         command: |
           docker buildx build \
             --cache-from type=gha,scope=toolchain-${{ matrix.docker_image || matrix.platform }} \
+            --cache-to type=gha,mode=max,scope=toolchain-${{ matrix.docker_image || matrix.platform }} \
             --load \
             -t helixscreen/toolchain-${{ matrix.docker_image || matrix.platform }} \
             -f docker/Dockerfile.${{ matrix.docker_image || matrix.platform }} \

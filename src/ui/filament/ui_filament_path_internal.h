@@ -205,6 +205,13 @@ struct AnimState {
     // manual_motion a manual Extrude / Retract (the filament_manual_motion
     // subject). Either one shows the stream; one lv_anim moves it for both.
     bool flow_active = false;
+    // The filament operation the system runs (set_action): which way the
+    // stream flows, and whether it outlives the segment slide that started it.
+    AnimDirection operation = AnimDirection::NONE;
+    // When the operation's tip left its current sensor, and where that was (an arc length on
+    // the run): a sensor reading moves fill_end, and the tip starts its next run from there.
+    uint32_t run_start_tick = 0;
+    float run_fill_end = -1.0f;
     helix::FilamentMotion manual_motion = helix::FilamentMotion::Idle;
     int32_t flow_offset = 0; // 0 → flow_span, cycles continuously
     int32_t flow_span = 1;   // chevron spacing the running cycle covers
@@ -286,6 +293,18 @@ struct PathCache {
     // Per segment of path: false where it runs hidden inside an opaque box
     // (hub, buffer), so no chevron is drawn over the box.
     bool seg_shown[pg::FilamentPath::kMaxSegs] = {};
+    // The working lane's own filled run (set_working_slot), and its shown segments.
+    pg::FilamentPath work_path = {};
+    bool work_shown[pg::FilamentPath::kMaxSegs] = {};
+    lv_color_t work_color = {};
+    // The run the operation's tip moves along (fpath::tip_run()), on the route that flows.
+    pg::FilamentPath tip_path = {};
+    float tip_fill_end = 0.0f;
+    float tip_prev = 0.0f;
+    float tip_next = 0.0f;
+    bool tip_next_is_head = false;
+    bool tip_valid = false;
+    lv_color_t tip_color = {};
     bool valid = false;
 };
 
@@ -337,6 +356,8 @@ struct FilamentPathData {
     // How much of the bowden (OUTPUT) tube a load or unload has filled, in
     // percent from the hub end; -1 when the backend reports no progress.
     int bowden_fill = -1;
+    // How long the backend expects a bowden move to take (ms), -1 unknown.
+    int bowden_move_ms = -1;
 
     // Per-slot tool mapping (actual AFC map values, not slot index)
     int mapped_tool[kMaxSlots];              // -1 = use slot index as fallback
@@ -348,11 +369,11 @@ struct FilamentPathData {
     static constexpr int kUpstreamCaptionBytes = 24;
     char slot_upstream_caption[kMaxSlots][kUpstreamCaptionBytes] = {};
 
-    // Per-lane Klipper extruder identity, derived from the lane's extruder name
-    // (#1229). Toolhead badges read "E<n>" from this when every lane resolved;
-    // otherwise they fall back to the AFC lane aliases in mapped_tool.
-    int extruder_tool[kMaxSlots];       // -1 = this lane's extruder is unknown
-    bool use_extruder_identity = false; // true = badge toolheads "E<n>"
+    // The badge on the toolhead each lane feeds, as the head-label family
+    // spells it (active_slot_head_badge_label()). Empty = no badge handed in:
+    // the lane's mapped tool is drawn as its G-code name.
+    static constexpr int kHeadBadgeBytes = 16;
+    char head_badge[kMaxSlots][kHeadBadgeBytes] = {};
 
     // Bypass mode state
     bool bypass_active = false;       // External spool bypass mode
@@ -412,6 +433,8 @@ struct FilamentPathData {
     bool feeds_toolhead = true;
     bool eject_mode = false;         // true = allow segment to drop below LANE (past slot sensor)
     bool has_toolhead_sensor = true; // the unit reports a toolhead filament sensor
+    bool toolhead_sensor_triggered = false; // and it reads filament now
+    int working_slot = -1; // a lane an operation works off the active route (set_working_slot)
 
     // The buffer's tension control on the trunk
     int buffer_fault_state = 0;       // -1=untinted, 0=healthy, 1=warning/approaching, 2=fault
@@ -445,20 +468,18 @@ struct FilamentPathData {
 
     FilamentPathData() {
         std::fill(std::begin(mapped_tool), std::end(mapped_tool), -1);
-        std::fill(std::begin(extruder_tool), std::end(extruder_tool), -1);
     }
 };
 
 /**
- * @brief Write a toolhead badge string ("E5" or "T0") for one lane
+ * @brief Write the toolhead badge for one lane
  *
- * Prefers the lane's Klipper extruder identity; falls back to @p fallback_tool,
- * the AFC lane alias, when identity is unavailable. #1229: the two disagree on
- * tool changers, so the letter tells the user which number they are reading.
+ * The badge handed in for @p lane (ui_filament_path_canvas_set_head_badges());
+ * without one, @p fallback_tool's G-code name.
  *
  * @param data          Canvas data block
  * @param lane          Lane index owning the toolhead, or <0 when unknown
- * @param fallback_tool Legacy T-label number to use without extruder identity
+ * @param fallback_tool The lane's mapped tool, for a canvas handed no badges
  */
 void format_tool_badge_label(const FilamentPathData* data, int lane, int fallback_tool, char* out,
                              size_t out_size);
@@ -683,6 +704,9 @@ void stop_flow_animation(lv_obj_t* obj, FilamentPathData* data);
 /// Show (or end) the flow for a manual Extrude / Retract. With animations off
 /// the chevrons stand still in the travel direction.
 void set_manual_motion(lv_obj_t* obj, FilamentPathData* data, helix::FilamentMotion motion);
+/// Record the system's filament operation. Ending it stops a stream that is no
+/// longer riding a segment slide.
+void set_operation(lv_obj_t* obj, FilamentPathData* data, helix::AmsAction action);
 void start_output_x_animation(lv_obj_t* obj, FilamentPathData* data, int32_t from_x, int32_t to_x);
 
 /// Delete every lv_anim this widget may have running (widget teardown).

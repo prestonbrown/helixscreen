@@ -394,11 +394,17 @@ std::function<void()> get_wizard_cancel_callback();
  * Determines best location for cache/temp files with priority:
  * 1. HELIX_CACHE_DIR env var + /<subdir>
  * 2. Config /cache/base_directory + /<subdir>
- * 3. Platform-specific (compile-time):
- *    - AD5M:  /data/.helixscreen/cache/<subdir>
- *    - K1:    /usr/data/helixscreen-state/cache/<subdir>
- *    - K2:    /mnt/UDISK/helixscreen-state/cache/<subdir>, then /usr/data
+ * 3. Platform-specific (compile-time): the board's state roots, each with
+ *    /cache/<subdir> appended (board_state_roots(),
+ *    `src/settings/helix_cache_dir.cpp#board_state_roots`):
+ *    - AD5M:  /data/.helixscreen
+ *    - CC1:   /user-resource/helixscreen-state
+ *    - K1:    /usr/data/helixscreen-state
+ *    - K2:    /mnt/UDISK/helixscreen-state, then /usr/data/helixscreen-state
  *             (/usr/data is the small root overlay on the K2, not user storage)
+ *    - AD5X, Creator 5, Creator 5 Pro: /srv/helixscreen-state, or
+ *             /opt/config/mod_data/helixscreen-state under Forge-X
+ *    - Snapmaker U1: /userdata/helixscreen-state
  * 4. XDG_CACHE_HOME/helix/<subdir>
  * 5. $HOME/.cache/helix/<subdir>
  * 6. /var/tmp/helix_<subdir>
@@ -586,7 +592,7 @@ bool root_escalation_available();
 void set_root_escalation_probe(bool (*probe)());
 
 // Pure predicate: can an in-app self-update PHYSICALLY be applied to this install
-// tree? It must recognise BOTH of the routes install.sh implements, since hiding
+// tree? It must recognize BOTH of the routes install.sh implements, since hiding
 // the updater is permanent — the fix for a false negative can only ship inside an
 // update the user is being prevented from installing:
 //
@@ -599,11 +605,11 @@ void set_root_escalation_probe(bool (*probe)());
 //                      parent is not writable.
 //   can_escalate     → neither is open, but the steps can run as root anyway.
 //
-// The root-writable term is what covers the standalone-display Pi: no local
-// Klipper, so the installer falls through to /opt/helixscreen, whose parent is
-// root-owned while the root itself is chowned to the service user. Escalation is
-// NOT a substitute there — the shipped unit sets NoNewPrivileges=true, so sudo
-// cannot succeed from the app or from the install.sh it forks.
+// The root-writable term is what covers an unprivileged install at
+// /opt/helixscreen, one that is already on disk: its parent is root-owned while
+// the root itself is chowned to the service user. Escalation is NOT a substitute
+// there: the shipped unit sets NoNewPrivileges=true, so sudo cannot succeed from
+// the app or from the install.sh it forks.
 //
 // An empty install_root (unresolvable/bind-mounted layout) or an empty parent
 // returns TRUE conservatively, deferring to the installer fallbacks and the

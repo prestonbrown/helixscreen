@@ -31,10 +31,10 @@ inline constexpr const char* kWizardPresetProvisional = "preset_provisional";
 /// A preset seeded before the wizard ever ran (install-time detection, factory
 /// image) is authoritative immediately — that fast path is the whole point of
 /// shipping presets. A preset written *by* the printer-identify step is only
-/// provisional until the run finishes: the marker alone made an interrupted
-/// wizard (crash, power cut, user quits) come back with identify, every
-/// hardware picker and the summary gone, locking the user to a pick they never
-/// confirmed and offering no in-app way back.
+/// provisional until the run finishes. The marker alone must not collapse the
+/// steps: an interrupted wizard (crash, power cut, user quits) would otherwise
+/// come back without identify, every hardware picker and the summary, locking
+/// the user to a pick they never confirmed, with no in-app way back.
 ///
 /// Within the same process the preset stays authoritative, so the existing
 /// in-run "preset applied during identify cleanup → collapse the rest"

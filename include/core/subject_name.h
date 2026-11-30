@@ -13,7 +13,8 @@
  * accumulate.
  *
  * Handles compare by identity: two handles to the same text share a node, so
- * equality and ordering never touch the characters. Safe on any thread (the
+ * handle-to-handle equality and ordering never touch the characters; the
+ * std::string_view overloads compare the text itself. Safe on any thread (the
  * pool takes a mutex), and during static destruction (the pool is never
  * destroyed).
  */

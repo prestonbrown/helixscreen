@@ -87,6 +87,10 @@ PathPoint path_point_at(const FilamentPath& p, float d, PathPoint* tangent_out =
 /// segment the cut falls inside becomes one piece on either side.
 void split_path(const FilamentPath& p, float d, FilamentPath& head, FilamentPath& tail);
 
+/// Arc-length distance along @p p of the path point nearest @p q (0 for an empty path). If
+/// @p dist_out is non-null it receives the distance from @p q to that point.
+float path_project(const FilamentPath& p, PathPoint q, float* dist_out = nullptr);
+
 /**
  * @brief Orthogonal lane routing from (x0,y0) DOWN to (x1,y1), y1 > y0.
  *
@@ -138,7 +142,7 @@ void route_polyline_filleted(FilamentPath& out, const PathPoint* pts, int n, flo
  * @brief Input descriptor for one lane feeding a hub merge.
  *
  * @p slot_x is the lane's source column (the x it drops from). @p start_y is the
- * y where the diagonal phase begins (just below the lane's sensor / clearance).
+ * y its drop to the bus begins at (its outlet, below the lane's sensor).
  */
 struct MergeLaneIn {
     float slot_x = 0.0f;
@@ -146,78 +150,56 @@ struct MergeLaneIn {
 };
 
 /// Output waypoints for one merge lane: the 4-point polyline
-/// (slot_x,start_y) -> (slot_x,y_bend) -> (entry_x,approach_y) -> (entry_x,hub_top)
+/// (slot_x,start_y) -> (slot_x,bus_y) -> (hub_cx,hub_bus_y) -> (hub_cx,hub_top)
 /// ready to feed route_polyline_filleted.
 struct MergeLaneOut {
     PathPoint pts[4];
 };
 
-/// Fit the hub width to the perpendicular spacing of its incoming tubes, not
-/// just the horizontal spacing of their entries. Sources are ordered left to
-/// right, as in a spool row. Returns a width in [min_width, max_width]; if the
-/// available bounds cannot provide min_separation, returns max_width.
-float merge_fan_width(const MergeLaneIn* lanes, int n, float hub_cx, float hub_top, float min_width,
-                      float max_width, float entry_margin, float fillet_r, float max_slope,
-                      float min_separation, int reserve_each_side = 0);
+/// The bus's slope, dy/dx: the line through the first and last lanes' starts, so the bus runs
+/// parallel to a unit drawn in perspective whose outlets step down its slanted edge. 0 for one
+/// lane, or for lanes stacked in one column.
+float merge_bus_slope(const MergeLaneIn* lanes, int n);
 
-/// What a fan build worked out beyond the lane routes: the numbers a route that
-/// joins the fan without being one of its lanes needs to stay parallel to it.
-struct MergeFanInfo {
-    float approach_y = 0.0f;  ///< Y every lane's last vertical drops from
-    float min_bend_y = 0.0f;  ///< highest Y a diagonal may start at
-    float slope_left = 0.0f;  ///< dy/dx common to the diagonals landing left of the center
-    float slope_right = 0.0f; ///< the same for the right side
-    float entry_left = 0.0f;  ///< X of the entry reserved left of lane 0 (reserve > 0)
-    float entry_right = 0.0f; ///< X of the entry reserved right of the last lane
-    float entry_step = 0.0f;  ///< distance between neighboring entries
-};
+/// The straight room a bus corner keeps on each of its legs: the fillet and its slack.
+float merge_bus_leg(float fillet_r);
+
+/// The bus's y at @p x: a line at merge_bus_slope(), a drop below the lanes' starts. The drop is
+/// a fillet leg and a half (room for the fillet at each end of it), or @p min_drop where that
+/// is more. Lanes whose starts lie on the line through the first and last drop the same length;
+/// one whose start lies below that line lowers the whole bus so it still drops the full length.
+float merge_bus_y_at(const MergeLaneIn* lanes, int n, float x, float fillet_r,
+                     float min_drop = 0.0f);
+
+/// The highest a hub's top stands under the bus at @p hub_cx: a fillet leg below it, and on the
+/// bus's downhill side a leg clear of the hub's top as far out from its center as @p clear_left
+/// or @p clear_right reaches on that side (half the hub's width, or more where other boxes
+/// stand on the hub's rows).
+float merge_bus_hub_top(const MergeLaneIn* lanes, int n, float hub_cx, float fillet_r,
+                        float min_drop = 0.0f, float clear_left = 0.0f, float clear_right = 0.0f);
 
 /**
- * @brief Hub merge fan with parallel diagonals per side.
+ * @brief The lanes' routes into a hub over one shared bus.
  *
- * Computes centerline routes for @p n lanes converging onto a
- * hub box. Lanes on each side of the hub center (left: slot_x < hub_cx, right:
- * mirrored) all run their long diagonal at ONE common slope, so parallel runs
- * cannot converge — perpendicular separation = entry_spacing * sin(atan(m_side)),
- * which can be much smaller than the entry spacing on a short canvas. Callers
- * must allow enough width/height for their stroke gauge (see merge_fan_width).
+ * Every lane drops below its own start onto the bus, a straight line at merge_bus_slope()
+ * (parallel to the unit's slanted bottom edge) a drop below the lanes (merge_bus_y_at()), runs
+ * along it to the hub's center and drops into the hub's top there. The lanes' runs overlap on
+ * the bus: the hub is only as wide as its own label, wherever the lanes sit.
  *
- * Construction:
- *   - Entry x positions spread evenly across the hub box top edge using most of
- *     its width (leaving ~@p entry_margin px inside each end), ordered identically
- *     to lane order (no crossings).
- *   - Per side, m_side = min(@p max_slope, vertical_budget / max_dx_side), where
- *     vertical_budget = approach_y - min_bend_y and max_dx_side is the largest
- *     |entry_x - slot_x| on that side.
- *   - Fillet room is reserved as a geometry constraint so corners can't starve:
- *     both the final vertical (approach_y -> hub_top) and every first vertical
- *     (start_y -> y_bend) are kept >= fillet_r + 4px. Concretely
- *     approach_y = hub_top - (fillet_r + 4) and min_bend_y = deepest start_y +
- *     (fillet_r + 4). The common slope is recomputed from this reduced budget so
- *     the reservation holds even for the steepest lane.
- *   - lane i: y_bend_i = approach_y - m_side * |entry_x_i - slot_x_i|, clamped to
- *     >= max(min_bend_y, start_y_i + fillet_r + 4). A lane directly above its
- *     entry (dx ~ 0) is a straight vertical (y_bend == approach_y;
- *     route_polyline_filleted handles collinear).
+ * A route never climbs back above the bus: a @p hub_top higher than merge_bus_hub_top() pulls
+ * the whole bus up, shortening every drop, so the drop into the hub keeps its fillet leg; with
+ * no drop left to give, the bus runs along the lanes' own row and ends at the hub's top. A hub
+ * lower than that makes the drop into the hub longer.
  *
- * @param lanes      lane sources (size @p n), ordered left-to-right by slot index.
- * @param n          lane count.
- * @param hub_cx     hub center x.
- * @param hub_top    y of the hub box top edge (the verticals' final destination).
- * @param hub_w      hub box width (entries spread across this minus margins).
- * @param entry_margin inset from each hub-top end for the outermost entries.
- * @param fillet_r   fillet radius the caller will route with (sets approach gap).
- * @param max_slope  per-side slope ceiling (1.2 keeps angles sane on tall hubs).
- * @param out        per-lane waypoints (size @p n).
- * @param reserve_each_side entry positions left empty at each end of the hub top: the entries
- *                   spread over n + 2 * reserve positions and the lanes take the middle n.
- *                   A route that wants its own entry beside the outermost lanes finds it in
- *                   @p info.
- * @param info       optional: the fan's shared numbers.
+ * @param lanes    lane sources (size @p n), ordered left to right.
+ * @param hub_cx   hub center x: where every lane enters the hub.
+ * @param hub_top  y of the hub box's top edge.
+ * @param fillet_r fillet radius the caller routes with (sets the drop and leg room).
+ * @param out      per-lane waypoints (size @p n).
+ * @param min_drop the least drop below each start: room for a sensor band midway down it.
  */
-void build_merge_fan(const MergeLaneIn* lanes, int n, float hub_cx, float hub_top, float hub_w,
-                     float entry_margin, float fillet_r, float max_slope, MergeLaneOut* out,
-                     int reserve_each_side = 0, MergeFanInfo* info = nullptr);
+void build_merge_bus(const MergeLaneIn* lanes, int n, float hub_cx, float hub_top, float fillet_r,
+                     MergeLaneOut* out, float min_drop = 0.0f);
 
 /// One straight piece of a dash. A dash that crosses a bend of the polyline is two or more
 /// pieces sharing @p dash, each ending where the next begins.

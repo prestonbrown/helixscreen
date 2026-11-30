@@ -3,7 +3,9 @@
 
 #include "display_numbering.h"
 
+#include "ams_backend.h"
 #include "ams_state.h"
+#include "klipper_extruder_naming.h"
 #include "lvgl.h"
 #include "settings_manager.h"
 #include "tool_state.h"
@@ -85,14 +87,18 @@ std::string tool_label_in_form(LaneNoun noun, ToolNumberStyle style, std::string
                                int index, ToolLabelForm form) {
     if (index < 0)
         return {};
-    const std::string code = is_generated_tool_name(name) ? std::string(name) : tool_label(index);
-    if (form == ToolLabelForm::Code)
+    const bool generated = is_generated_tool_name(name);
+    if (form == ToolLabelForm::Short)
+        return tool_number_text(style, name, index);
+    const std::string code = generated ? std::string(name) : tool_label(index);
+    if (form != ToolLabelForm::Full)
         return code;
     const std::string label = tool_name_label(noun, style, name, index);
     if (label == code)
         return code;
-    // Counting from zero, "Tool 0" already says T0; the pair would repeat it.
-    if (is_generated_tool_name(name) && code == tool_label(lane_number(index)))
+    // Where the G-code name is the number the label shows ("Tool 2" for a T2,
+    // or "Tool 0" counting from zero), the pair would only repeat it.
+    if (generated && code == tool_label(lane_number(index)))
         return label;
     return fmt::format(lv_tr("{} ({})"), label, code);
 }
@@ -124,18 +130,24 @@ std::string head_label_in_form(LaneNoun noun, ToolNumberStyle style, const HeadI
     const std::string code = extruder_label(head.index);
     if (style == ToolNumberStyle::Gcode || code.empty())
         return code;
-    if (form == ToolLabelForm::Code)
+    if (form != ToolLabelForm::Full)
         return lane_number_text(head.index);
     // Never shortened to the label alone, as a counted-from-zero "Tool 0 (T0)"
     // is: "Tool 5" there reads as T5, which on a lane rig loads some lane.
     return fmt::format(lv_tr("{} ({})"), lane_label(noun, head.index), code);
 }
 
+std::string head_toolhead_badge_label(ToolNumberStyle style, const HeadIdentity& head) {
+    if (head.name.empty())
+        return extruder_label(head.index);
+    return head_label_in_form(LaneNoun::Tool, style, head, ToolLabelForm::Short);
+}
+
 std::string fed_lane_tool_label(std::string_view lane, int tool, ToolLabelForm form) {
     if (lane.empty() || tool < 0)
         return {};
     const std::string code = tool_label(tool);
-    if (form == ToolLabelForm::Code)
+    if (form != ToolLabelForm::Full)
         return code;
     return fmt::format(lv_tr("{} ({})"), lane, code);
 }
@@ -145,7 +157,7 @@ ToolLabelForm pick_tool_label_form(const std::function<bool(ToolLabelForm)>& fit
         if (fits(form))
             return form;
     }
-    return ToolLabelForm::Code;
+    return ToolLabelForm::Short;
 }
 
 void set_lane_numbering_from_zero(bool from_zero) {
@@ -329,6 +341,133 @@ std::string active_head_name_label(const HeadIdentity& head) {
 
 std::string active_head_label(const HeadIdentity& head, ToolLabelForm form) {
     return head_label_in_form(active_tool_noun(), active_tool_number_style(), head, form);
+}
+
+namespace {
+
+/// The head ToolState holds for @p extruder, or an identity with index -1. An
+/// extruder several docked heads share (INDX's Smart Head) names none of them.
+HeadIdentity head_for_extruder(const std::string& extruder) {
+    if (extruder.empty())
+        return {};
+    const auto& ts = ToolState::instance();
+    const auto& heads = ts.physical_heads();
+    if (std::count_if(heads.begin(), heads.end(),
+                      [&](const PhysicalHead& h) { return h.extruder_name == extruder; }) != 1)
+        return {};
+    return ts.head_identity_for_extruder(extruder);
+}
+
+/// The extruder @p backend says its head @p head prints through, or empty.
+std::string extruder_of_head(const AmsBackend& backend, const AmsSystemInfo& info, int head) {
+    for (int slot = 0; slot < info.total_slots; ++slot) {
+        if (backend.head_for_slot(slot) != head)
+            continue;
+        if (const SlotInfo* s = info.get_slot_global(slot); s && !s->extruder_name.empty())
+            return s->extruder_name;
+    }
+    const int extruders = std::max(info.total_slots, backend.filament_head_count());
+    for (int e = 0; e < extruders; ++e) {
+        const auto slot = backend.slot_for_extruder(e);
+        if (slot && backend.head_for_slot(*slot) == head)
+            return helix::extruder_name_for_tool(e);
+    }
+    return {};
+}
+
+/// The extruder that tells @p backend's head @p head apart, or empty when it
+/// names none or another of the backend's heads names the same one (INDX's
+/// docked heads all print through its Smart Head's one extruder).
+std::string backend_head_extruder(const AmsBackend& backend, const AmsSystemInfo& info, int head) {
+    const std::string extruder = extruder_of_head(backend, info, head);
+    if (extruder.empty())
+        return {};
+    for (int other = 0; other < backend.filament_head_count(); ++other) {
+        if (other != head && extruder_of_head(backend, info, other) == extruder)
+            return {};
+    }
+    return extruder;
+}
+
+} // namespace
+
+std::string active_head_label_for_tool(int tool, ToolLabelForm form) {
+    if (tool < 0)
+        return {};
+    const HeadIdentity head = ToolState::instance().head_identity_for_tool(tool);
+    return head.index < 0 ? active_tool_label(tool_label(tool), tool, form)
+                          : active_head_label(head, form);
+}
+
+std::string active_head_name_label_for_tool(int tool) {
+    if (tool < 0)
+        return {};
+    const HeadIdentity head = ToolState::instance().head_identity_for_tool(tool);
+    return head.index < 0 ? active_tool_name_label(tool_label(tool), tool)
+                          : active_head_name_label(head);
+}
+
+std::string active_backend_head_name_label(const AmsBackend& backend, int head) {
+    if (head < 0)
+        return {};
+    const HeadIdentity identity =
+        head_for_extruder(backend_head_extruder(backend, backend.get_system_info(), head));
+    return identity.index < 0 ? active_head_name_label_for_tool(head)
+                              : active_head_name_label(identity);
+}
+
+std::string active_extruder_head_badge_label(std::string_view extruder) {
+    HeadIdentity identity = head_for_extruder(std::string(extruder));
+    if (identity.index < 0) {
+        const auto number = helix::tool_number_for_extruder(extruder);
+        if (!number)
+            return {};
+        identity = HeadIdentity{{}, *number, {}};
+    }
+    return head_toolhead_badge_label(active_tool_number_style(), identity);
+}
+
+std::string active_toolhead_badge_label_for_tool(int tool) {
+    if (tool < 0)
+        return {};
+    const HeadIdentity head = ToolState::instance().head_identity_for_tool(tool);
+    return head.index < 0 ? active_tool_label(tool_label(tool), tool, ToolLabelForm::Short)
+                          : head_toolhead_badge_label(active_tool_number_style(), head);
+}
+
+std::string active_slot_head_badge_label(const AmsBackend& backend, const AmsSystemInfo& info,
+                                         int slot) {
+    if (slot < 0)
+        return {};
+    if (const auto head = backend.head_for_slot(slot)) {
+        const HeadIdentity identity =
+            head_for_extruder(backend_head_extruder(backend, info, *head));
+        if (identity.index >= 0)
+            return head_toolhead_badge_label(active_tool_number_style(), identity);
+    }
+    const SlotInfo* s = info.get_slot_global(slot);
+    const int mapped = s ? s->mapped_tool : -1;
+    return active_toolhead_badge_label_for_tool(mapped >= 0 ? mapped : slot);
+}
+
+std::string active_slot_head_label(const AmsBackend& backend, const AmsSystemInfo& info, int slot,
+                                   ToolLabelForm form) {
+    if (slot < 0)
+        return {};
+    if (const auto head = backend.head_for_slot(slot)) {
+        const HeadIdentity identity =
+            head_for_extruder(backend_head_extruder(backend, info, *head));
+        if (identity.index >= 0)
+            return active_head_label(identity, form);
+    }
+    const SlotInfo* s = info.get_slot_global(slot);
+    const int mapped = s ? s->mapped_tool : -1;
+    return active_head_label_for_tool(mapped >= 0 ? mapped : slot, form);
+}
+
+std::string active_slot_head_name_label(const AmsBackend& backend, int slot) {
+    const auto head = backend.head_for_slot(slot);
+    return head ? active_backend_head_name_label(backend, *head) : std::string();
 }
 
 std::string active_head_badge_label(const HeadIdentity& head) {

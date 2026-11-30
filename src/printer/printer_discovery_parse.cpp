@@ -806,7 +806,7 @@ void PrinterDiscovery::rebuild_buckets() {
 nlohmann::json PrinterDiscovery::claim_status_query() const {
     nlohmann::json query = nlohmann::json::object();
     if (has_openams_manager_ && !has_mmu_) {
-        query[openams::kManagerObject] = nlohmann::json::array({"api_version", "schema"});
+        query[openams::kManagerObject] = helix::json_util::string_array({"api_version", "schema"});
     }
     return query;
 }

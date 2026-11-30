@@ -50,6 +50,15 @@ MemoryInfo low_memory_host() {
     return info;
 }
 
+/// A 128 MB board between pressure spikes: memory is not low, but the tier is small.
+MemoryInfo small_board_host() {
+    MemoryInfo info;
+    info.total_kb = 128 * 1024;
+    info.available_kb = 80 * 1024;
+    info.free_kb = 40 * 1024;
+    return info;
+}
+
 MemoryInfo roomy_host() {
     MemoryInfo info;
     info.total_kb = 4 * 1024 * 1024;
@@ -279,6 +288,28 @@ TEST_CASE_METHOD(PrintStatusCloseFixture, "Print status decides from available m
 }
 
 TEST_CASE_METHOD(PrintStatusCloseFixture,
+                 "A small board gives the print status tree back at close with memory to spare",
+                 "[print_status][destroy_on_close]") {
+    use_memory(small_board_host);
+
+    SECTION("no job: the tree goes") {
+        set_wire_state(PrintJobState::COMPLETE);
+        lv_obj_t* tree = open_print_status();
+        close_print_status(tree);
+
+        CHECK(PrintStatusPanel::get_cached_overlay() == nullptr);
+    }
+
+    SECTION("a job holding the machine keeps it") {
+        set_wire_state(PrintJobState::PRINTING);
+        lv_obj_t* tree = open_print_status();
+        close_print_status(tree);
+
+        CHECK(PrintStatusPanel::get_cached_overlay() == tree);
+    }
+}
+
+TEST_CASE_METHOD(PrintStatusCloseFixture,
                  "A navbar close deactivates the print status tree it keeps",
                  "[print_status][destroy_on_close][navigation]") {
     set_wire_state(PrintJobState::PRINTING);
@@ -403,20 +434,34 @@ TEST_CASE_METHOD(PrintStatusCloseFixture, "A job ending keeps a kept tree that i
     CHECK(helix::test::widget_in_tree(tree));
 }
 
+// The tree is cheap; its viewer geometry is not, and kept past the job it sits
+// beside the next file's detail preview: two models at once (#2227).
 TEST_CASE_METHOD(PrintStatusCloseFixture,
-                 "A job ending keeps a hidden kept tree on a host with memory to spare",
-                 "[print_status][destroy_on_close]") {
+                 "A job ending keeps a hidden kept tree on a host with memory to spare, "
+                 "without its geometry",
+                 "[print_status][destroy_on_close][2227]") {
     use_memory(roomy_host);
     set_wire_state(PrintJobState::PRINTING);
     lv_obj_t* tree = open_print_status();
     close_print_status(tree);
     REQUIRE(PrintStatusPanel::get_cached_overlay() == tree);
 
+    lv_obj_t* viewer = PrintStatusPanelTestAccess::gcode_viewer(panel());
+    REQUIRE(viewer != nullptr);
+    helix::ui::gcode_viewer_load_file(viewer, "assets/test_gcodes/pause_markers_demo.gcode");
+    REQUIRE(wait_until(
+        [&] {
+            drain();
+            return helix::ui::gcode_viewer_has_content(viewer);
+        },
+        10000));
+
     set_wire_state(PrintJobState::COMPLETE);
     settle();
 
     CHECK(PrintStatusPanel::get_cached_overlay() == tree);
     CHECK(helix::test::widget_in_tree(tree));
+    CHECK_FALSE(helix::ui::gcode_viewer_has_content(viewer));
 }
 
 TEST_CASE_METHOD(PrintStatusCloseFixture,
