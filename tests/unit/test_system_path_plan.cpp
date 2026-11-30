@@ -1589,3 +1589,34 @@ TEST_CASE("Overview plan: a parked tool loaded to its nozzle shows its filament"
         CHECK(r->style[0].wall == TubeWall::Plain);
     }
 }
+
+TEST_CASE("Overview plan: a strand faulted at the toolhead fills the run into the head",
+          "[system_path][filament_path][toolhead_strand]") {
+    auto d = multi();
+    d->active_unit = -1;
+    d->filament_loaded = false;
+    d->filament_segment = PathSegment::NONE;
+    d->unit_hub_triggered[0] = false;
+    d->has_toolhead_sensor = true;
+    d->toolhead_sensor_triggered = true;
+    d->error_segment = PathSegment::TOOLHEAD;
+    for (const bool bypass : {false, true}) {
+        CAPTURE(bypass);
+        d->has_bypass = bypass;
+        const PathPlan& plan = plan_of(*d);
+        REQUIRE(plan.trunk_route >= 0);
+        const Route& t = plan.routes[plan.trunk_route];
+        const SpanStyle& run = t.style[t.path.count - 1];
+        CHECK(run.filled);
+        CHECK(run.wall == TubeWall::Plain);
+        CHECK(lv_color_eq(run.bore, d->color_error));
+        bool above = false; // nothing above the run filled or error-walled
+        for (int i = 0; i + 1 < t.path.count; i++)
+            above |= t.style[i].filled || t.style[i].wall == TubeWall::Error;
+        CHECK_FALSE(above);
+        bool head_band = false;
+        for (int i = 0; i < plan.band_count; i++)
+            head_band |= plan.bands[i].state == BandState::Error;
+        CHECK_FALSE(head_band);
+    }
+}

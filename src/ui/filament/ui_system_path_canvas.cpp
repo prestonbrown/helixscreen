@@ -657,11 +657,15 @@ void ui_system_path_canvas_set_unit_hub(lv_obj_t* obj, int unit_index, int hub_g
 }
 } // namespace helix::ui
 
-void ui_system_path_canvas_set_toolhead_sensor(lv_obj_t* obj, bool has_toolhead_sensor) {
+// NAMESPACE_OK: one of the overview canvas's C setters, beside its siblings
+void ui_system_path_canvas_set_toolhead_sensor(lv_obj_t* obj, bool has_toolhead_sensor,
+                                               bool triggered) {
     auto* data = get_data(obj);
-    if (!data || data->has_toolhead_sensor == has_toolhead_sensor)
+    if (!data || (data->has_toolhead_sensor == has_toolhead_sensor &&
+                  data->toolhead_sensor_triggered == triggered))
         return;
     data->has_toolhead_sensor = has_toolhead_sensor;
+    data->toolhead_sensor_triggered = triggered;
     lv_obj_invalidate(obj);
 }
 

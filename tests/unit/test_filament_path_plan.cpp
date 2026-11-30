@@ -1148,6 +1148,24 @@ TEST_CASE("FilamentPath: the system error belongs to the unit that owns it",
     CHECK_FALSE(helix::ui::ams_detail_error_in_view(info, 1));
 }
 
+TEST_CASE(
+    "FilamentPath: a strand fault shows on the unit whose hub reads it, a toolhead one on all",
+    "[filament-path][plan][lane_error][hub_strand]") {
+    helix::AmsSystemInfo info;
+    info.units.resize(2);
+    for (int u = 0; u < 2; u++) {
+        info.units[u].slot_count = 4;
+        info.units[u].first_slot_global_index = 4 * u;
+        info.units[u].has_hub_sensor = true;
+    }
+    info.current_slot = -1;
+    info.units[1].hub_sensor_triggered = true; // unit 1's hub holds the strand
+    CHECK(helix::ui::ams_detail_error_in_view(info, 1, PathSegment::HUB));
+    CHECK_FALSE(helix::ui::ams_detail_error_in_view(info, 0, PathSegment::HUB));
+    CHECK(helix::ui::ams_detail_error_in_view(info, 0, PathSegment::TOOLHEAD));
+    CHECK(helix::ui::ams_detail_error_in_view(info, 1, PathSegment::TOOLHEAD));
+}
+
 TEST_CASE_METHOD(XMLTestFixture, "FilamentPath: a lane of unknown color still reads as loaded",
                  "[filament-path][plan][lane_error]") {
     // The tube is filled, and its band's gray stands apart from the empty wall

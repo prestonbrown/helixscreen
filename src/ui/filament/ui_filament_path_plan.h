@@ -596,8 +596,11 @@ inline bool toolhead_strand_fault(const FilamentPathData& d) {
 
 /// How long the run into the head a toolhead strand fault fills: the toolhead sensor mark's
 /// diameter.
+inline float head_fault_run(int32_t tube_gauge) {
+    return (float)(2 * LV_MAX(3, tube_gauge / 2 + 1) + 1);
+}
 inline float head_fault_run(const FilamentPathData& d) {
-    return (float)(2 * LV_MAX(3, d.theme.tube_gauge / 2 + 1) + 1);
+    return head_fault_run(d.theme.tube_gauge);
 }
 
 /// A PARALLEL lane's run to its head ends at the head's sensor: it fills, and flows, only once

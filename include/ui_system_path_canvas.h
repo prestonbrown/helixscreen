@@ -157,7 +157,10 @@ void ui_system_path_canvas_set_unit_hub_sensor(lv_obj_t* obj, int unit_index, bo
  * @param obj The system_path_canvas widget
  * @param has_toolhead_sensor Whether the system has a toolhead entry sensor
  */
-void ui_system_path_canvas_set_toolhead_sensor(lv_obj_t* obj, bool has_toolhead_sensor);
+/// @p triggered: the sensor reads filament. With nothing on the trunk and the error at the
+/// toolhead, the run into the head fills in the error color (a strand no lane owns).
+void ui_system_path_canvas_set_toolhead_sensor(lv_obj_t* obj, bool has_toolhead_sensor,
+                                               bool triggered = false);
 
 /**
  * @brief Set how far the active filament has reached (a PathSegment value)

@@ -477,7 +477,8 @@ void ams_detail_destroy_slots(AmsDetailWidgets& w, helix::ui::WidgetRef slot_wid
     helix::ui::safe_delete_deferred(condemned);
 }
 
-bool helix::ui::ams_detail_error_in_view(const helix::AmsSystemInfo& info, int unit_index) {
+bool helix::ui::ams_detail_error_in_view(const helix::AmsSystemInfo& info, int unit_index,
+                                         helix::PathSegment error) {
     if (unit_index < 0 || unit_index >= static_cast<int>(info.units.size()))
         return true;
     const auto& unit = info.units[unit_index];
@@ -489,7 +490,13 @@ bool helix::ui::ams_detail_error_in_view(const helix::AmsSystemInfo& info, int u
         return in_unit(info.current_slot);
     if (info.units.size() == 1)
         return true;
-    // No lane is loaded: the error is this unit's if one of its slots reports one.
+    // No lane is loaded. A hub fault is the unit's whose hub reads the strand; a toolhead fault
+    // shows wherever the toolhead is drawn.
+    if (error == helix::PathSegment::HUB && unit.has_hub_sensor && unit.hub_sensor_triggered)
+        return true;
+    if (error == helix::PathSegment::TOOLHEAD)
+        return true;
+    // Otherwise the error is this unit's if one of its slots reports one.
     for (int s = 0; s < unit.slot_count; ++s) {
         const helix::SlotInfo* slot = info.get_slot_global(unit.first_slot_global_index + s);
         if (slot && slot->error.has_value())
@@ -1375,7 +1382,7 @@ bool ams_detail_setup_path_canvas(lv_obj_t* canvas, lv_obj_t* slot_grid, int uni
 
     // The system's error, only when it belongs to this view's unit.
     helix::PathSegment error_seg = backend->infer_error_segment();
-    if (!helix::ui::ams_detail_error_in_view(info, unit_index))
+    if (!helix::ui::ams_detail_error_in_view(info, unit_index, error_seg))
         error_seg = helix::PathSegment::NONE;
     ui_filament_path_canvas_set_error_segment(canvas, static_cast<int>(error_seg));
 

@@ -180,10 +180,12 @@ void ams_detail_pre_show_env_indicator(AmsDetailWidgets& w, int unit_index);
 namespace helix {
 namespace ui {
 
-/// Whether the system's filament error belongs to the view of @p unit_index
+/// Whether the system's filament error (@p error) belongs to the view of @p unit_index
 /// (the all-units view is every unit's): the loaded lane is in the unit, or with
-/// none loaded, one of its slots reports an error.
-bool ams_detail_error_in_view(const AmsSystemInfo& info, int unit_index);
+/// none loaded, its hub reads the strand a hub error names, the error is at the toolhead
+/// (every view draws it), or one of its slots reports an error.
+bool ams_detail_error_in_view(const AmsSystemInfo& info, int unit_index,
+                              PathSegment error = PathSegment::NONE);
 
 /// Tell the path canvas where the spool box's front edge is, so its lanes enter
 /// there. Call after ams_detail_update_tray(); no box leaves the canvas's own

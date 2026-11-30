@@ -1002,7 +1002,10 @@ void AmsOverviewPanel::refresh_system_path(const AmsSystemInfo& info, int curren
 
         bool has_toolhead = std::any_of(info.units.begin(), info.units.end(),
                                         [](const AmsUnit& u) { return u.has_toolhead_sensor; });
-        ui_system_path_canvas_set_toolhead_sensor(system_path_, has_toolhead);
+        const bool toolhead_reads =
+            std::any_of(info.units.begin(), info.units.end(),
+                        [](const AmsUnit& u) { return u.toolhead_sensor_triggered; });
+        ui_system_path_canvas_set_toolhead_sensor(system_path_, has_toolhead, toolhead_reads);
     }
 
     // Status text lives in the shared sidebar component (ams_sidebar.xml), not on the canvas.

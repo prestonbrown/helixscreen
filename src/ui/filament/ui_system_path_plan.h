@@ -62,7 +62,8 @@ struct SystemPathData {
     uint32_t tool_lane_color[kMaxTools] = {};
 
     // Toolhead sensor state
-    bool has_toolhead_sensor = false; // System has a toolhead entry sensor
+    bool has_toolhead_sensor = false;       // System has a toolhead entry sensor
+    bool toolhead_sensor_triggered = false; // and it reads filament now
 
     // The buffer between the hub and the nozzle (single-toolhead layout): the same
     // box the unit view draws for the system reading, so its label and severity

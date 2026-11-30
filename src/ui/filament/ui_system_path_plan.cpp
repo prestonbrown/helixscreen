@@ -1090,7 +1090,8 @@ struct TrunkYs {
 // Combiner bottom → nozzle, appended to the route that owns the trunk. Ends at
 // the bypass merge when an active bypass (@p bypass_owner) owns the rest.
 void append_trunk(PathPlan& plan, Route& r, const Lane& lane, const SystemPathData& data,
-                  const SysLayout& L, const TrunkYs& y, const Lane* bypass_owner) {
+                  const SysLayout& L, const TrunkYs& y, const Lane* bypass_owner,
+                  bool head_strand = false) {
     const float cx = (float)L.center_x;
     if (data.has_bypass) {
         append_line(r, cx, (float)y.hub_bottom, cx, (float)y.bypass_merge,
@@ -1106,6 +1107,17 @@ void append_trunk(PathPlan& plan, Route& r, const Lane& lane, const SystemPathDa
     } else {
         append_line(r, cx, (float)y.hub_bottom, cx, (float)y.toolhead,
                     lane.style(PathSegment::OUTPUT, PathSegment::TOOLHEAD));
+    }
+    if (head_strand) {
+        // A strand no lane owns, faulted at the toolhead: the run into the head fills in the
+        // error color, walls plain, with no sensor mark.
+        const float start =
+            LV_MAX((float)y.toolhead, (float)y.nozzle_top - fpath::head_fault_run(data.tube_gauge));
+        if (start > (float)y.toolhead)
+            append_line(r, cx, (float)y.toolhead, cx, start, lane.style(PathSegment::NOZZLE));
+        append_line(r, cx, start, cx, (float)y.nozzle_top,
+                    fpath::SpanStyle{fpath::TubeWall::Plain, data.color_error, true, true});
+        return;
     }
     if (data.has_toolhead_sensor)
         add_band_at_end(plan, BandKind::Trunk, r, lane.band(PathSegment::TOOLHEAD), lane.color);
@@ -1197,12 +1209,16 @@ void plan_single_tool(const SystemPathData& data, const SysLayout& L, PathPlan& 
     }
 
     if (!trunk_owned) {
-        // Nothing loaded owns the trunk. It still shows an error at its sensors.
-        const Lane idle{PathSegment::NONE, true, data.error_segment, data.color_idle,
+        // Nothing loaded owns the trunk. It still shows an error at its sensors, except a strand
+        // at the toolhead no lane owns, which shows only as fill into the head.
+        const bool head_strand = data.error_segment == PathSegment::TOOLHEAD &&
+                                 data.has_toolhead_sensor && data.toolhead_sensor_triggered;
+        const Lane idle{PathSegment::NONE, true,
+                        head_strand ? PathSegment::NONE : data.error_segment, data.color_idle,
                         data.color_bg};
         if (Route* r = try_new_route(plan)) {
             plan.trunk_route = plan.route_count - 1;
-            append_trunk(plan, *r, idle, data, L, y, bypass_owner);
+            append_trunk(plan, *r, idle, data, L, y, bypass_owner, head_strand);
         }
     }
 
