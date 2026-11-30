@@ -9452,6 +9452,27 @@ TEST_CASE("AFC no-op load resolves on the macro ack", "[ams][afc][dispatch][1183
     REQUIRE(h.trace().back() == AmsAction::IDLE);
 }
 
+TEST_CASE("AFC console load routes the lane it works, an eject keeps none",
+          "[ams][afc][dispatch][toolchange]") {
+    AfcDispatchAckHelper h;
+    h.feed_afc({{"current_state", "Idle"}, {"current_load", nullptr}, {"current_lane", nullptr}});
+    REQUIRE(h.get_system_info().path_active_slot() == -1);
+
+    // TOOL_LOAD typed at the console: AFC names the lane only in current_lane, and no
+    // toolchange target comes with it.
+    h.feed_afc({{"current_state", "Loading"}, {"current_lane", "lane3"}});
+    REQUIRE(h.get_system_info().action == AmsAction::LOADING);
+    REQUIRE(h.get_system_info().pending_target_slot == -1);
+    REQUIRE(h.get_system_info().current_slot == -1);
+    REQUIRE(h.get_system_info().operation_working_slot == 2);
+    CHECK(h.get_system_info().path_active_slot() == 2);
+
+    // An eject with nothing seated has no lane to route.
+    h.feed_afc({{"current_state", "Ejecting"}});
+    REQUIRE(h.get_system_info().action == AmsAction::UNLOADING);
+    CHECK(h.get_system_info().path_active_slot() == -1);
+}
+
 namespace helix {
 /// AFC against a real MoonrakerAPI over the mock client, with no execute_gcode
 /// override, so the macro ack reaches dispatch_operation through the base

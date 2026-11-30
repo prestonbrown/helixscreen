@@ -2042,11 +2042,15 @@ struct AmsSystemInfo {
      *
      * The destination of a toolchange under way, else the seated slot. An
      * unload is still retracting the seated strand, so it keeps the seated
-     * lane even while the toolchange already names its target.
+     * lane even while the toolchange already names its target. A load that
+     * names no target (a console or macro load) routes the lane it works.
      */
     [[nodiscard]] int path_active_slot() const {
         if (pending_target_slot >= 0 && action != AmsAction::UNLOADING) {
             return pending_target_slot;
+        }
+        if (current_slot < 0 && action == AmsAction::LOADING) {
+            return operation_working_slot;
         }
         return current_slot;
     }
