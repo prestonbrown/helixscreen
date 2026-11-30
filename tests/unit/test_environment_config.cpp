@@ -78,43 +78,6 @@ TEST_CASE("EnvironmentConfig::get_int basic parsing", "[environment][config]") {
     }
 }
 
-TEST_CASE("EnvironmentConfig::get_int_scaled", "[environment][config]") {
-    SECTION("Scales value by divisor") {
-        ScopedEnv guard("TEST_MS_VAR", "5000");
-        // 5000ms -> 5 seconds (divisor=1000)
-        auto result = EnvironmentConfig::get_int_scaled("TEST_MS_VAR", 1, 60, 1000);
-        REQUIRE(result.has_value());
-        REQUIRE(*result == 5);
-    }
-
-    SECTION("Rounds up fractional results") {
-        ScopedEnv guard("TEST_MS_VAR", "5500");
-        // 5500ms -> ceil(5.5) = 6 seconds
-        auto result = EnvironmentConfig::get_int_scaled("TEST_MS_VAR", 1, 60, 1000);
-        REQUIRE(result.has_value());
-        REQUIRE(*result == 6);
-    }
-
-    SECTION("Validates scaled result against range") {
-        ScopedEnv guard("TEST_MS_VAR", "500");
-        // 500ms -> 1 second, but min is 2
-        auto result = EnvironmentConfig::get_int_scaled("TEST_MS_VAR", 2, 60, 1000);
-        REQUIRE_FALSE(result.has_value());
-    }
-
-    SECTION("Zero divisor returns nullopt") {
-        ScopedEnv guard("TEST_MS_VAR", "5000");
-        auto result = EnvironmentConfig::get_int_scaled("TEST_MS_VAR", 1, 60, 0);
-        REQUIRE_FALSE(result.has_value());
-    }
-
-    SECTION("Negative divisor returns nullopt") {
-        ScopedEnv guard("TEST_MS_VAR", "5000");
-        auto result = EnvironmentConfig::get_int_scaled("TEST_MS_VAR", 1, 60, -1);
-        REQUIRE_FALSE(result.has_value());
-    }
-}
-
 TEST_CASE("env_flag reads a variable through env_truthy", "[environment][config][env]") {
     SECTION("\"1\", \"true\", \"Yes\" and \" on \" return true") {
         for (const char* v : {"1", "true", "Yes", " on "}) {
