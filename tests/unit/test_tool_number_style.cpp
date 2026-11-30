@@ -485,9 +485,12 @@ TEST_CASE_METHOD(ToolStyleFixture, "the AMS sidebar's mounted line names the hea
                  "[tool_state][tool_style][2030]") {
     discover_changer(changer_named({"T0", "T1", "T2", "T3"}), 1);
     CHECK(helix::ui::mounted_tool_text(1) == fmt::format(fmt::runtime(lv_tr("Mounted: {}")), "T1"));
+    // Counted from 1, the head and the G-code name it answers to.
     discover_changer(zmod_c5(), 1);
     CHECK(helix::ui::mounted_tool_text(1) ==
-          fmt::format(fmt::runtime(lv_tr("Mounted: {}")), "Tool 2"));
+          fmt::format(fmt::runtime(lv_tr("Mounted: {}")),
+                      helix::ui::active_head_label_for_tool(1, helix::ui::ToolLabelForm::Full)));
+    CHECK(helix::ui::mounted_tool_text(1).find(helix::ui::tool_label(1)) != std::string::npos);
 }
 
 TEST_CASE_METHOD(ToolStyleFixture, "the runout dialog names each head through the label family",
@@ -532,6 +535,62 @@ TEST_CASE_METHOD(ToolStyleFixture, "the runout dialog names each head through th
         Modal::hide(dialog);
     process_lvgl(20);
     AmsState::instance().set_backend(nullptr);
+}
+
+TEST_CASE_METHOD(ToolStyleFixture,
+                 "the mounted line gives a head's G-code name only where it is another number",
+                 "[tool_state][tool_style][loaded_card]") {
+    // A Creator 5 with its second head mounted, as Z-Mod reports it.
+    auto mount_c5_head_1 = [this]() {
+        discover_changer(zmod_c5(), 1);
+        auto* c5 = static_cast<FedChanger*>(AmsState::instance().get_backend());
+        json slots = json::array();
+        for (int i = 1; i <= 4; ++i)
+            slots.push_back({{"ID", std::to_string(i)}, {"Material", "PETG"}, {"HEX", "19C819"}});
+        c5->feed({{"zmod_color", {{"active_tool_id", 1}, {"slots", slots}}}});
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        REQUIRE(c5->get_system_info().current_slot == 1);
+    };
+    auto card = [](const char* subject) {
+        AmsState::instance().sync_current_loaded_from_backend();
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        lv_subject_t* s = lv_xml_get_subject(nullptr, subject);
+        REQUIRE(s != nullptr);
+        return std::string(lv_subject_get_string(s));
+    };
+
+    SECTION("the second head of a Creator 5 answers to T1: the mounted line gives it") {
+        mount_c5_head_1();
+        const std::string mounted = helix::ui::mounted_tool_text(1);
+        CHECK(mounted.find(helix::ui::active_head_name_label_for_tool(1)) != std::string::npos);
+        CHECK(mounted.find(helix::ui::tool_label(1)) != std::string::npos);
+
+        // The card under it is the filament, never the tool.
+        const helix::SlotInfo slot = AmsState::instance().get_backend()->get_slot_info(1);
+        REQUIRE_FALSE(slot.material.empty());
+        const std::string top = card("ams_current_slot_text");
+        const std::string under = card("ams_current_material_text");
+        CAPTURE(top, under);
+        CHECK(top == slot.material);
+        CHECK_FALSE(under.empty());
+        for (const std::string& line : {top, under}) {
+            CHECK(line.find(helix::ui::tool_label(1)) == std::string::npos);
+            CHECK(line.find(helix::ui::active_head_name_label_for_tool(1)) == std::string::npos);
+        }
+    }
+    SECTION("a head that answers to the number it shows: the mounted line leaves it out") {
+        // Counting from zero the second head shows 1 and answers to T1.
+        helix::ui::set_lane_numbering_from_zero(true);
+        mount_c5_head_1();
+        const std::string mounted = helix::ui::mounted_tool_text(1);
+        const std::string name = helix::ui::active_head_name_label_for_tool(1);
+        const std::string top = card("ams_current_slot_text");
+        helix::ui::set_lane_numbering_from_zero(false);
+        CAPTURE(mounted);
+        CHECK(mounted.find(name) != std::string::npos);
+        CHECK(mounted.find(helix::ui::tool_label(1)) == std::string::npos);
+        CHECK(top.find(name) == std::string::npos);
+    }
 }
 
 TEST_CASE_METHOD(ToolStyleFixture, "the nozzle badge follows the tool number style",
@@ -615,7 +674,7 @@ TEST_CASE("a tool changer's lane is the tool, spelled in the tool number style",
     CHECK(tool_lane_label(LaneNoun::Tool, ToolNumberStyle::Gcode, -1).empty());
 }
 
-TEST_CASE_METHOD(ToolStyleFixture, "the AMS header names the mounted tool like the badge",
+TEST_CASE_METHOD(ToolStyleFixture, "the AMS mounted line names the mounted tool like the badge",
                  "[ams][tool_style]") {
     discover_changer(changer_named({"T0", "T1", "T2", "T3"}), 1);
     AmsState::instance().sync_from_backend();
@@ -625,10 +684,16 @@ TEST_CASE_METHOD(ToolStyleFixture, "the AMS header names the mounted tool like t
             lv_subject_get_string(AmsState::instance().get_current_slot_text_subject()));
     };
     REQUIRE(badge_text() == "T1");
-    CHECK(header() == "T1");
+    CHECK(helix::ui::mounted_tool_text(1).find("T1") != std::string::npos);
     set_style(ToolNumberStyleSetting::Physical);
     CHECK(badge_text() == "2");
-    CHECK(header() == "Tool 2");
+    // Counted from 1, the mounted line names the head and the G-code name it answers to.
+    CHECK(helix::ui::mounted_tool_text(1).find(helix::ui::active_head_name_label_for_tool(1)) !=
+          std::string::npos);
+    CHECK(helix::ui::mounted_tool_text(1).find(helix::ui::tool_label(1)) != std::string::npos);
+    // The card's header is the filament, so it never names the tool.
+    CHECK(header().find(helix::ui::active_head_name_label_for_tool(1)) == std::string::npos);
+    CHECK(header().find(helix::ui::tool_label(1)) == std::string::npos);
 }
 
 TEST_CASE_METHOD(ToolStyleFixture, "a tool changer's own messages follow the tool number setting",
