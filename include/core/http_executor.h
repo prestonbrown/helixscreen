@@ -105,16 +105,18 @@ class HttpExecutor {
     // destruction while any detached worker is still running. Without this,
     // a worker stuck in a long HTTP call (that stop() gave up on and detached)
     // would wake up and attempt to re-acquire `mu` on a destroyed mutex
-    // (EINVAL → std::system_error → terminate). See fix notes on the
-    // `HttpExecutor: stop with timeout detaches stuck worker` test.
+    // (EINVAL → std::system_error → terminate). The test `HttpExecutor: stop
+    // with timeout detaches stuck worker` (tests/unit/test_http_executor.cpp)
+    // exercises this path.
     struct SharedState {
         std::mutex mu;
         std::condition_variable cv;
         std::deque<std::pair<HttpWork, std::promise<void>>> queue;
         bool stopping = false; // guarded by mu
         // Items submitted but not yet finished — incremented in submit() at
-        // enqueue time, decremented by the worker once the item returns
-        // (including via exception, see InflightGuard in loop()).
+        // enqueue time, decremented when the worker destroys the dequeued item
+        // (its work and promise), after the work returned or threw
+        // (InflightGuard in loop()).
         std::atomic<std::size_t> inflight{0};
     };
 

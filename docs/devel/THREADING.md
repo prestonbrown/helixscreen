@@ -698,7 +698,7 @@ first, token second** - i.e. declare the token **before** the observer:
 - **Token first:** the `weak_ptr` expires, `reset()` *skips* `lv_observer_delete()`, and a live
   observer is left orphaned on a live subject while its `LambdaObserverContext` is freed - UAF on
   the next notify. Same failure family the `created_epoch_` machinery exists to prevent
-  (`include/core/observer_guard.h`, debug bundles 449TVQ82 / X3RA4252).
+  (`include/core/observer_guard.h`, #985).
 
 When the subject is already dead, both orders are safe: the owner set `*token = false` before
 freeing it, and that flag is visible regardless of who dropped their copy when.
@@ -1048,7 +1048,7 @@ behind an `lv_is_initialized()` guard.
 
 ```cpp
 #include "core/timer_guard.h"
-LvglTimerGuard update_timer_;   // deleted on destruction
+LvglTimerGuard update_timer_;   // cancelled on destruction
 ```
 
 ### A raw `lv_timer_t*` must also be cancelled in the destructor
