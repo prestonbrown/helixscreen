@@ -256,7 +256,6 @@ class DebugBundleCollector {
     /// desktop that has no evdev touch device at all.
     static nlohmann::json build_touch_info(const TouchRangeDiagnostics& diag);
 
-    static std::string collect_crash_txt();
     static nlohmann::json collect_sanitized_settings();
     /// Where a log tail came from, so the bundle can say how old it is.
     struct LogOrigin {
@@ -372,11 +371,12 @@ class DebugBundleCollector {
     /// Read crash_report.txt from config_dir (persists after crash.txt consumed)
     static std::string collect_crash_report_txt(const std::string& config_dir);
 
-    /// Read raw crash.txt from config_dir (active crash, before next-boot rotation)
-    static std::string collect_crash_txt(const std::string& config_dir);
-
     /// Read crash_history.json from config_dir (past crash submissions)
     static nlohmann::json collect_crash_history(const std::string& config_dir);
+
+    /// Read the newest raw crash record: crash.txt in config_dir, then in the
+    /// other config roots, then the rotated crash_1.txt to crash_3.txt
+    static std::string collect_crash_txt(const std::string& config_dir);
 
     /// Get double-hashed device ID from telemetry_device.json (for R2 cross-ref)
     static std::string collect_device_id(const std::string& device_file);
