@@ -197,7 +197,7 @@ spdlog::level::level_enum g_effective_log_level = spdlog::level::warn;
 
 // Floor ring capacity (messages), and the fallback when RAM detection fails.
 // Capacity otherwise scales with the device — see ring_capacity_for_ram(). This
-// is the floor the smallest boards (AD5M at ~107 MB) get: 2000 lines, ~370 kB
+// is the floor the smallest boards (AD5M at ~107 MB) get: 2000 lines, ~300 kB
 // on 32-bit (MonotonicRingSink preallocates its text and per-line slots).
 // Tunable in both directions via HELIX_LOG_RING_LINES.
 constexpr size_t kMinRingLines = 2000;
@@ -206,8 +206,8 @@ constexpr size_t kMinRingLines = 2000;
 /// diagnosing, and the memory stops paying for itself.
 constexpr size_t kMaxRingLines = 20000;
 
-/// ~185 bytes per retained line on 32-bit (MonotonicRingSink's 128-byte text
-/// budget plus a ~56-byte slot), so 16 lines/MB budgets ~0.3% of RAM.
+/// ~150 bytes per retained line on 32-bit (MonotonicRingSink's 96-byte text
+/// budget plus a 56-byte slot), so 16 lines/MB budgets ~0.24% of RAM.
 constexpr size_t kRingLinesPerMb = 16;
 
 size_t resolve_ring_capacity() {

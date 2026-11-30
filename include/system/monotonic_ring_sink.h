@@ -52,8 +52,9 @@ class MonotonicRingSink final : public spdlog::sinks::base_sink<std::mutex> {
     /// Clock source, injectable so tests need no sleeps. Seconds since start.
     using ClockFn = std::function<double()>;
 
-    /// Text budget per entry: the mean debug line runs ~80-120 bytes.
-    static constexpr size_t kTextBytesPerEntry = 128;
+    /// Text budget per entry. Device logs average ~80 bytes a line (logger
+    /// name included), p99 ~200, so a full ring still holds its entry count.
+    static constexpr size_t kTextBytesPerEntry = 96;
     /// One line's share of the text buffer, so a single dump cannot flush it.
     static constexpr size_t kMaxEntryBytes = 4096;
 
