@@ -67,7 +67,6 @@ bool write_bmp(const char* filename, const uint8_t* data, int width, int height)
                static_cast<size_t>(width), f.get());
     }
 
-    // File automatically closed by unique_ptr destructor
     return true;
 }
 

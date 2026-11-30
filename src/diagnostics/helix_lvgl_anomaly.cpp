@@ -72,9 +72,10 @@ extern "C" void helix_lvgl_anomaly(const char* code, const char* context) {
         (*logger)->warn("[LvglAnomaly] {}: {}", code ? code : "unknown_anomaly",
                         context ? context : "");
     }
-    // Use "display" category — it's on the TelemetryManager allow-list and
-    // semantically correct for LVGL/render-layer anomalies. Per-category rate
-    // limit (1/5min) applies, so we share the budget with other display errors.
+    // Use "display" category: it passes TelemetryManager's identifier check
+    // and is semantically correct for LVGL/render-layer anomalies. Per-category
+    // rate limit (1/5min) applies, so we share the budget with other display
+    // errors.
     std::string ctx;
     ctx.reserve(384);
     if (context && *context) {

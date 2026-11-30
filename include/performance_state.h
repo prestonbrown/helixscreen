@@ -27,10 +27,11 @@ class PerformanceState {
     static PerformanceState& instance();
 
     /// Register subjects and self-register cleanup. Idempotent.
-    /// Called from Application::init_subsystems() after IMoonrakerAPI is up.
+    /// Called from PrinterSession::init_panel_subjects() after IMoonrakerAPI is up.
     void init_subjects();
 
-    /// Tear down subjects. Called from StaticSubjectRegistry on shutdown.
+    /// Tear down subjects. StaticSubjectRegistry calls it on shutdown and on a
+    /// printer switch.
     void deinit_subjects();
 
     /// Install a data source and start it. Replaces any prior source.
@@ -56,7 +57,7 @@ class PerformanceState {
     /// so their ObserverGuard releases safely instead of calling
     /// lv_observer_delete() on a freed subject. These subjects are NOT a
     /// never-freed singleton: deinit_subjects()/init_subjects() destroy and
-    /// recreate them on reconnect, printer switch, and between tests. Live from
+    /// recreate them on a printer switch and between tests. Live from
     /// construction: the manager's token flips and renews on every teardown.
     [[nodiscard]] SubjectLifetime subjects_lifetime() const {
         return subjects_.get_subjects_lifetime();

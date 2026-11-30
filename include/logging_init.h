@@ -57,8 +57,8 @@ const char* pattern_for_sink(SinkKind kind);
  *
  * Immune to clock steps and timezone changes, which the wall-clock timestamp is
  * not. Anchored on first call; init_early() forces that to happen at the top of
- * main() so the offset really is since-start. Returns 0.0 where CLOCK_MONOTONIC
- * is unavailable.
+ * Application::run() so the offset really is since-start. Returns 0.0 where
+ * CLOCK_MONOTONIC is unavailable.
  */
 double monotonic_seconds();
 

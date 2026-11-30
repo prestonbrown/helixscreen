@@ -87,16 +87,17 @@ void PerformanceState::deinit_subjects() {
     // LATENT: the per-MCU subjects in mcu_subjects_ were registered into the
     // GLOBAL XML scope by update_mcu_subjects() (apply_sample runs with no active
     // scope override, so register_subject_in_current_scope() targets "globals").
-    // clear() frees them but there is no lv_xml_unregister_subject() primitive in
-    // this helix-xml build, so the global scope keeps dangling perf_mcu_* nodes.
-    // Benign TODAY: deinit_subjects() only runs at lv_deinit shutdown (no
-    // mid-session re-init path exists), reset() detaches observers from
-    // both sides, and the next lazy recreate re-points the stale node in place.
-    // It becomes a real UAF the moment a runtime re-init path (the "printer
-    // switch" the header anticipates) is wired: a name lookup between this clear()
-    // and the next sample would deref freed memory. Before adding such a path,
-    // add lv_xml_unregister_subject() to lib/helix-xml and unregister each
-    // perf_mcu_<safe>_{load_pct,retrans,present,text} name HERE, before clear().
+    // clear() frees them but nothing unregisters their names, so the global
+    // scope keeps dangling perf_mcu_* nodes. deinit_subjects() runs at
+    // lv_deinit shutdown and on a printer switch, where LVGL stays up
+    // (StaticSubjectRegistry::deinit_all(); this entry has the default
+    // Lifetime::Printer). reset() detaches observers from both sides, and the
+    // next lazy recreate re-points the stale node in place, but a name lookup
+    // between this clear() and the next sample would deref freed memory. To
+    // close the window, unregister each of the four
+    // perf_mcu_<safe>_{load_pct,retrans,present,text} names HERE, before
+    // clear(), with helix::xml::unregister_subject_in_current_scope(), which
+    // drops a name from the scope that is active when it runs.
     mcu_subjects_.clear();
     subjects_.deinit_all();
     initialized_ = false;
@@ -244,7 +245,6 @@ void PerformanceState::update_mcu_subjects(const std::vector<McuStat>& mcus) {
     std::sort(sorted.begin(), sorted.end(),
               [](const McuStat& a, const McuStat& b) { return a.name < b.name; });
 
-    // Add subjects for any new MCUs
     for (const auto& m : sorted) {
         const std::string safe = mcu_safe_name(m.name);
         if (mcu_subjects_.find(safe) == mcu_subjects_.end()) {
@@ -265,7 +265,6 @@ void PerformanceState::update_mcu_subjects(const std::vector<McuStat>& mcus) {
         }
     }
 
-    // Update values + present flags
     std::unordered_map<std::string, bool> seen;
     for (const auto& m : sorted) {
         const std::string safe = mcu_safe_name(m.name);
@@ -298,7 +297,6 @@ void PerformanceState::update_mcu_subjects(const std::vector<McuStat>& mcus) {
         }
     }
 
-    // Build comma-joined names string
     std::string joined;
     for (size_t i = 0; i < sorted.size(); ++i) {
         if (i)
