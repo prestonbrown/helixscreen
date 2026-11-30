@@ -782,18 +782,22 @@ TEST_CASE("AFC no-op load names no lane once the macro ack ends it", "[ams][afc]
 TEST_CASE("AFC lane change shows the incoming lane through the load half",
           "[ams][afc][dispatch][spool_spin][toolchange]") {
     AfcDispatchAckHelper h;
-    h.feed_afc({{"current_state", "Idle"}, {"current_lane", "lane1"}});
+    h.feed_afc({{"current_state", "Idle"}, {"current_load", "lane1"}, {"current_lane", nullptr}});
     REQUIRE(h.get_system_info().current_slot == 0);
 
     // CHANGE_TOOL unloads lane1, reports Idle between the halves, then loads lane3.
     auto change_to_lane3 = [&h]() {
         h.feed_afc({{"current_state", "Unloading"}, {"next_lane", "lane3"}});
-        h.feed_afc({{"current_state", "Idle"}, {"current_lane", nullptr}});
+        h.feed_afc(
+            {{"current_state", "Idle"}, {"current_load", nullptr}, {"current_lane", nullptr}});
         CHECK(h.get_system_info().action == AmsAction::UNLOADING);
         CHECK(h.get_system_info().pending_target_slot == 2);
         h.feed_afc({{"current_state", "Loading"}});
         CHECK(h.get_system_info().path_active_slot() == 2);
-        h.feed_afc({{"current_state", "Idle"}, {"current_lane", "lane3"}, {"next_lane", nullptr}});
+        h.feed_afc({{"current_state", "Idle"},
+                    {"current_load", "lane3"},
+                    {"current_lane", nullptr},
+                    {"next_lane", nullptr}});
         CHECK(h.get_system_info().pending_target_slot == -1);
         CHECK(h.get_system_info().path_active_slot() == 2);
     };

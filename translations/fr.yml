@@ -2063,6 +2063,7 @@ translations:
   Filament in the toolhead: "Filament dans la tête d'outil"
   Filament is clear of the toolhead. Pull it out the rest of the way.: Le filament est dégagé de la tête d'outil. Tirez-le jusqu'au bout.
   Filament is dragging: Le filament frotte
+  Filament is in the hub with no lane loaded. Clear the hub to load.: "Du filament est dans le hub, mais aucune voie n'est chargée. Dégagez le hub pour charger."
   Filament is in the toolhead, but no lane is loaded.: "Du filament est dans la tête d'outil, mais aucune voie n'est chargée."
   Filament is loaded: 'Du filament est chargé'
   Filament is loaded at the toolhead. Unload it before enabling bypass.: 'Du filament est chargé dans la tête d''outil. Déchargez-le avant d''activer le bypass.'

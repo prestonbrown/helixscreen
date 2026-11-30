@@ -1951,6 +1951,7 @@
   <translation tag="Filament in the toolhead" zh="工具头中有耗材"/>
   <translation tag="Filament is clear of the toolhead. Pull it out the rest of the way." zh="耗材已脱离工具头。请将剩余部分拉出。"/>
   <translation tag="Filament is dragging" zh="耗材阻力过大"/>
+  <translation tag="Filament is in the hub with no lane loaded. Clear the hub to load." zh="集线器中有耗材，但没有加载任何耗材通道。请清空集线器后再加载。"/>
   <translation tag="Filament is in the toolhead, but no lane is loaded." zh="工具头中有耗材，但没有加载任何耗材通道。"/>
   <translation tag="Filament is loaded" zh="已装入耗材"/>
   <translation tag="Filament is loaded at the toolhead. Unload it before enabling bypass." zh="工具头上已装载耗材。启用旁通前请先卸载。"/>

@@ -1951,6 +1951,7 @@
   <translation tag="Filament in the toolhead" it="Filamento nella testina"/>
   <translation tag="Filament is clear of the toolhead. Pull it out the rest of the way." it="Il filamento non è più nella testina. Estrailo del tutto."/>
   <translation tag="Filament is dragging" it="Il filamento oppone resistenza"/>
+  <translation tag="Filament is in the hub with no lane loaded. Clear the hub to load." it="C&apos;è filamento nell&apos;hub, ma nessuna corsia è caricata. Libera l&apos;hub per caricare."/>
   <translation tag="Filament is in the toolhead, but no lane is loaded." it="C&apos;è filamento nella testina, ma nessuna corsia è caricata."/>
   <translation tag="Filament is loaded" it="Il filamento è caricato"/>
   <translation tag="Filament is loaded at the toolhead. Unload it before enabling bypass." it="Il filamento è caricato nella testina. Scaricalo prima di attivare il bypass."/>

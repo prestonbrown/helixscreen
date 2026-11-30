@@ -192,8 +192,6 @@ struct StateDelta {
     bool mentions_lane = false; ///< current_lane present, any type
     bool mentions_load = false; ///< current_load present, any type
     std::optional<std::string> current_load;
-    /// current_load or current_lane is null: AFC states nothing is loaded.
-    bool lane_stated_null = false;
     std::optional<std::string> current_state;
     /// 0-based index of the change in progress, -1 before the first.
     std::optional<int> toolchange_index;

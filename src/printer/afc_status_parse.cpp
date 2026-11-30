@@ -449,8 +449,6 @@ StateDelta parse_state(const nlohmann::json& afc) {
     const auto* current_load = json_util::find_member(afc, "current_load");
     d.mentions_lane = current_lane != nullptr;
     d.mentions_load = current_load != nullptr;
-    d.lane_stated_null =
-        (current_load && current_load->is_null()) || (current_lane && current_lane->is_null());
 
     d.current_state = ams::read_field<std::string>(afc, "current_state");
 

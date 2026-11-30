@@ -2166,8 +2166,12 @@ void plan_linear_hub(const LinearHubFrame& f, const FilamentPathData& data, cons
         // Nothing loaded owns the trunk. It still shows an error at its
         // sensors, and filament the hub sensor reads with no lane to own it
         // (stuck after a failed unload) fills it as far as the hub output.
+        // An error at the hub then is that strand's: its run out of the hub
+        // carries it too.
         const bool parked = data.has_hub_sensor && data.hub_sensor_triggered;
-        const Lane idle{parked ? PathSegment::OUTPUT : PathSegment::NONE, false, f.error_seg,
+        const PathSegment trunk_error =
+            parked && f.error_seg == PathSegment::HUB ? PathSegment::OUTPUT : f.error_seg;
+        const Lane idle{parked ? PathSegment::OUTPUT : PathSegment::NONE, false, trunk_error,
                         f.idle_color, bg};
         if (feeds) {
             out.trunk_route = out.route_count;

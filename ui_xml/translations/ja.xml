@@ -1951,6 +1951,7 @@
   <translation tag="Filament in the toolhead" ja="ツールヘッドにフィラメント"/>
   <translation tag="Filament is clear of the toolhead. Pull it out the rest of the way." ja="フィラメントはツールヘッドから出ました。残りを手で引き抜いてください。"/>
   <translation tag="Filament is dragging" ja="フィラメントに抵抗がかかっています"/>
+  <translation tag="Filament is in the hub with no lane loaded. Clear the hub to load." ja="ハブにフィラメントがありますが、レーンはロードされていません。ロードするにはハブを空にしてください。"/>
   <translation tag="Filament is in the toolhead, but no lane is loaded." ja="ツールヘッドにフィラメントがありますが、レーンはロードされていません。"/>
   <translation tag="Filament is loaded" ja="フィラメントがロードされている"/>
   <translation tag="Filament is loaded at the toolhead. Unload it before enabling bypass." ja="ツールヘッドにフィラメントが装填されています。バイパスを有効にする前に取り出してください。"/>

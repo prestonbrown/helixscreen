@@ -2051,6 +2051,7 @@ translations:
   Filament in the toolhead: "Filamento en el cabezal"
   Filament is clear of the toolhead. Pull it out the rest of the way.: El filamento ya salió del cabezal. Tire de él hasta sacarlo por completo.
   Filament is dragging: El filamento arrastra
+  Filament is in the hub with no lane loaded. Clear the hub to load.: "Hay filamento en el hub, pero no hay ningún carril cargado. Despeje el hub para cargar."
   Filament is in the toolhead, but no lane is loaded.: "Hay filamento en el cabezal, pero no hay ningún carril cargado."
   Filament is loaded: 'Hay filamento cargado'
   Filament is loaded at the toolhead. Unload it before enabling bypass.: 'Hay filamento cargado en el cabezal. Descárguelo antes de activar el bypass.'

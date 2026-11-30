@@ -137,6 +137,10 @@ std::string humanize_state(std::string_view raw) {
 // state returns its untranslated catalog key, which AmsState translates at
 // display time so the label follows a language switch. Unknown states fall back
 // to humanize_state(): untranslated, but readable.
+/// The status line while a hub holds a strand no loaded lane accounts for.
+constexpr const char* kHubStrandDetail =
+    TR_NOOP("Filament is in the hub with no lane loaded. Clear the hub to load.");
+
 std::string afc_state_detail(std::string_view raw) {
     struct StateLabel {
         const char* token;
@@ -501,6 +505,11 @@ AmsSystemInfo AmsBackendAfc::get_system_info() const {
 
     auto info = slots_.build_system_info(system_info_);
 
+    // The status line says why every load is about to be refused.
+    if (hub_holds_unowned_strand_locked() &&
+        (info.operation_detail.empty() || info.operation_detail == afc_state_detail("Idle"))) {
+        info.operation_detail = kHubStrandDetail;
+    }
     return info;
 }
 
@@ -741,6 +750,8 @@ PathSegment AmsBackendAfc::get_slot_filament_segment(int slot_index) const {
 
 PathSegment AmsBackendAfc::infer_error_segment() const {
     std::lock_guard<std::mutex> lock(mutex_);
+    if (error_segment_ == PathSegment::NONE && hub_holds_unowned_strand_locked())
+        return PathSegment::HUB;
     return error_segment_;
 }
 
@@ -1109,6 +1120,42 @@ bool AmsBackendAfc::is_narration_drift_candidate(const std::string& line) const 
             return false;
     }
     return true;
+}
+
+bool AmsBackendAfc::hub_holds_unowned_strand_locked() const {
+    if (error_state_ || bypass_active_ || system_info_.action != AmsAction::IDLE ||
+        system_info_.hidden_operation) {
+        return false;
+    }
+    auto seated = [this](const std::string& lane) {
+        if (lane == toolhead_lane_)
+            return true;
+        for (const auto& [ext_name, ext] : extruder_sensors_) {
+            if (ext.lane_loaded == lane)
+                return true;
+        }
+        return false;
+    };
+    for (const auto& [hub, triggered] : hub_sensors_) {
+        if (!triggered)
+            continue;
+        bool routed = false;
+        bool owned = false;
+        for (const auto& [lane, lane_hub] : lane_hub_routing_) {
+            if (lane_hub != hub)
+                continue;
+            routed = true;
+            if (seated(lane)) {
+                owned = true;
+                break;
+            }
+        }
+        if (!routed)
+            owned = system_info_.filament_loaded;
+        if (!owned)
+            return true;
+    }
+    return false;
 }
 
 PathSegment AmsBackendAfc::compute_filament_segment_unlocked() const {
@@ -1881,8 +1928,13 @@ void AmsBackendAfc::apply_afc_state(const afc::StateDelta& afc, std::string& def
         toolhead_lane_ = afc.current_load.value_or("");
     }
 
-    if (!loaded_lane.empty()) {
-        int slot_index = slots_.index_of(loaded_lane);
+    // What the toolhead holds is current_load's alone. current_lane names a lane
+    // AFC was working on, and a load that failed leaves it set with nothing
+    // loaded. A frame that does not mention current_load leaves this alone.
+    const std::string stated_load =
+        afc.mentions_load ? afc.current_load.value_or("") : std::string{};
+    if (!stated_load.empty()) {
+        int slot_index = slots_.index_of(stated_load);
         if (slot_index >= 0) {
             system_info_.current_slot = slot_index;
             current_slot_set_by_afc_state = true;
@@ -1892,12 +1944,12 @@ void AmsBackendAfc::apply_afc_state(const afc::StateDelta& afc, std::string& def
                 spdlog::trace("[AMS AFC] Derived current_tool T{} from slot {}", mapped,
                               slot_index);
             }
-            spdlog::debug("[AMS AFC] Current lane: '{}' (slot {})", loaded_lane,
+            spdlog::debug("[AMS AFC] Current load: '{}' (slot {})", stated_load,
                           system_info_.current_slot);
         } else {
-            spdlog::warn("[AMS AFC] Current lane '{}' not found in slot registry ({} slots) "
+            spdlog::warn("[AMS AFC] Current load '{}' not found in slot registry ({} slots) "
                          "— toolhead loaded state will not display correctly",
-                         loaded_lane, slots_.slot_count());
+                         stated_load, slots_.slot_count());
         }
     }
 
@@ -1905,14 +1957,10 @@ void AmsBackendAfc::apply_afc_state(const afc::StateDelta& afc, std::string& def
     // "filament_loaded" key, nor a "current_tool" one (AFC.py get_status(),
     // v1.2.0 and v1.1.0), so the tool number only ever comes from the
     // slot→tool mapping resolved above.
-    if (!loaded_lane.empty()) {
-        // current_load/current_lane being set to a lane name is treated as
-        // "loaded" — it may briefly read loaded during an in-progress load,
-        // but it is the best signal the object carries.
+    if (!stated_load.empty()) {
         system_info_.filament_loaded = true;
-        spdlog::debug("[AMS AFC] Filament loaded=true (derived from current_lane='{}')",
-                      loaded_lane);
-    } else if (afc.lane_stated_null) {
+        spdlog::debug("[AMS AFC] Filament loaded=true (current_load='{}')", stated_load);
+    } else if (afc.mentions_load) {
         system_info_.filament_loaded = false;
         system_info_.current_slot = -1;
         system_info_.current_tool = -1;
@@ -1921,7 +1969,7 @@ void AmsBackendAfc::apply_afc_state(const afc::StateDelta& afc, std::string& def
         // decides WHICH tool is current; it does not get to invent filament AFC
         // just told us is not there.
         afc_stated_unloaded = true;
-        spdlog::debug("[AMS AFC] Filament unloaded (current lane/load=null)");
+        spdlog::debug("[AMS AFC] Filament unloaded (current_load=null)");
     }
 
     // current_state is the only state key the AFC object publishes; "status"
@@ -2041,16 +2089,6 @@ void AmsBackendAfc::apply_afc_state(const afc::StateDelta& afc, std::string& def
                         NOTIFY_INFO_T("AFC", "{}", msg_text);
                     }
                 });
-        }
-    }
-
-    // current_load overrides current_lane when present
-    if (afc.current_load) {
-        int load_slot = slots_.index_of(*afc.current_load);
-        if (load_slot >= 0) {
-            system_info_.current_slot = load_slot;
-            current_slot_set_by_afc_state = true;
-            spdlog::trace("[AMS AFC] Current load: {} (slot {})", *afc.current_load, load_slot);
         }
     }
 
@@ -2762,54 +2800,43 @@ void AmsBackendAfc::forget_lane_spool_locked(int slot_index, const std::string& 
     helix::ams::reset_lane_to_machine_readings(lane_id(slot_index));
 }
 
+void AmsBackendAfc::apply_unit_hub_sensor_locked(AmsUnit& unit) const {
+    // The unit object's hub list names the hubs (an OpenAMS hub is not named
+    // after its unit). unit_infos_ is in AFC's order and system_info_.units
+    // sorted, so the unit is matched by name, never by index. A lone unit keeps
+    // the name the backend first gave it, and every hub is its own.
+    const bool lone_unit = system_info_.units.size() == 1 && unit_infos_.size() == 1;
+    for (const auto& uinfo : unit_infos_) {
+        if (uinfo.hubs.empty() ||
+            (!lone_unit && uinfo.type + " " + uinfo.name != unit.name && uinfo.name != unit.name)) {
+            continue;
+        }
+        unit.has_hub_sensor = true;
+        unit.hub_sensor_triggered =
+            std::any_of(uinfo.hubs.begin(), uinfo.hubs.end(), [this](const std::string& h) {
+                auto it = hub_sensors_.find(h);
+                return it != hub_sensors_.end() && it->second;
+            });
+        return;
+    }
+    // Before the unit object arrives: a hub named after the unit's instance.
+    for (const std::string& name : {unit.name, unit.display_name}) {
+        if (auto it = hub_sensors_.find(name); it != hub_sensors_.end()) {
+            unit.has_hub_sensor = true;
+            unit.hub_sensor_triggered = it->second;
+            return;
+        }
+    }
+}
+
 void AmsBackendAfc::apply_hub(const std::string& hub_name, const afc::HubDelta& data) {
     if (data.state) {
         const bool state = *data.state;
         hub_sensors_[hub_name] = state;
         spdlog::trace("[AMS AFC] Hub sensor {}: {}", hub_name, state);
 
-        // Update the parent AmsUnit's hub_sensor_triggered for real-time state.
-        // Two strategies:
-        // 1. If unit_infos_ has hub lists (from Klipper unit objects), use those
-        //    to find which unit owns this hub (handles OpenAMS per-lane hubs
-        //    where hub names differ from unit names).
-        // 2. Fallback: match hub name directly against unit.name (works when
-        //    hub names match unit names, e.g., standard Box Turtle "Turtle_1").
-        // unit_infos_ is in AFC JSON order, system_info_.units is alphabetically sorted.
-        // Must find the matching system_info_ unit by name, not by paired index.
-        bool found = false;
-        for (const auto& uinfo : unit_infos_) {
-            bool owns_hub =
-                std::find(uinfo.hubs.begin(), uinfo.hubs.end(), hub_name) != uinfo.hubs.end();
-            if (owns_hub) {
-                std::string display_name = uinfo.type + " " + uinfo.name;
-                for (auto& sys_unit : system_info_.units) {
-                    if (sys_unit.name == display_name) {
-                        sys_unit.has_hub_sensor = true;
-                        bool any_triggered = false;
-                        for (const auto& h : uinfo.hubs) {
-                            auto it = hub_sensors_.find(h);
-                            if (it != hub_sensors_.end() && it->second) {
-                                any_triggered = true;
-                                break;
-                            }
-                        }
-                        sys_unit.hub_sensor_triggered = any_triggered;
-                        break;
-                    }
-                }
-                found = true;
-                break;
-            }
-        }
-        if (!found) {
-            for (auto& unit : system_info_.units) {
-                if (unit.name == hub_name) {
-                    unit.has_hub_sensor = true;
-                    unit.hub_sensor_triggered = state;
-                    break;
-                }
-            }
+        for (auto& unit : system_info_.units) {
+            apply_unit_hub_sensor_locked(unit);
         }
     }
 
@@ -3214,6 +3241,9 @@ void AmsBackendAfc::apply_unit_object(AfcUnitInfo& unit_info, const afc::UnitObj
     }
 
     refresh_unit_topology(unit_info);
+    for (auto& unit : system_info_.units) {
+        apply_unit_hub_sensor_locked(unit);
+    }
 
     spdlog::debug("[AMS AFC] Unit object '{}': {} lanes, {} extruders, {} hubs, {} buffers → {}",
                   unit_info.klipper_key, unit_info.lanes.size(), unit_info.extruders.size(),
@@ -4563,28 +4593,7 @@ void AmsBackendAfc::reorganize_slots() {
         // 2. Fallback: direct name match in hub_sensors_ (hub name == unit name)
         unit.has_hub_sensor = false;
         unit.hub_sensor_triggered = false;
-        bool found_via_uinfo = false;
-        for (const auto& uinfo : unit_infos_) {
-            if (uinfo.name == unit_name && !uinfo.hubs.empty()) {
-                unit.has_hub_sensor = true;
-                for (const auto& h : uinfo.hubs) {
-                    auto hub_it = hub_sensors_.find(h);
-                    if (hub_it != hub_sensors_.end() && hub_it->second) {
-                        unit.hub_sensor_triggered = true;
-                        break;
-                    }
-                }
-                found_via_uinfo = true;
-                break;
-            }
-        }
-        if (!found_via_uinfo) {
-            auto hub_it = hub_sensors_.find(unit_name);
-            if (hub_it != hub_sensors_.end()) {
-                unit.has_hub_sensor = true;
-                unit.hub_sensor_triggered = hub_it->second;
-            }
-        }
+        apply_unit_hub_sensor_locked(unit);
 
         // Populate slots from registry entries (preserves colors, materials, etc.)
         for (int i = 0; i < unit.slot_count; ++i) {

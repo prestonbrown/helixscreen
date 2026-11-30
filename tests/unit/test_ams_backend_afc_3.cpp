@@ -1226,8 +1226,15 @@ TEST_CASE("AFC eject_lane sends LANE_UNLOAD for a valid lane", "[ams][afc][eject
 
     helper.set_running(true);
     SECTION("first lane") {
+        // An eject is one move: the step bar shows nothing while it runs.
+        helper.defer_lane_unload_complete = true;
+        REQUIRE_FALSE(operation_step_model(helper, StepOperationType::UNLOAD).suppressed);
         REQUIRE(helper.eject_lane(0).success());
         CHECK(helper.has_gcode("LANE_UNLOAD LANE=lane1"));
+        CHECK(operation_step_model(helper, StepOperationType::UNLOAD).suppressed);
+        CHECK(operation_step_model(helper, StepOperationType::LOAD_FRESH).suppressed);
+        helper.complete_pending_unload();
+        CHECK_FALSE(operation_step_model(helper, StepOperationType::UNLOAD).suppressed);
     }
     SECTION("another lane while slot 0 is loaded") {
         helper.set_filament_loaded(true);
@@ -1291,5 +1298,45 @@ TEST_CASE("AFC eject_lane dispatches regardless of upstream refusal conditions",
 
         REQUIRE(helper.eject_lane(1).success());
         CHECK(helper.has_gcode("LANE_UNLOAD LANE=lane2"));
+    }
+}
+
+TEST_CASE("AFC hub filament no loaded lane owns is a hub fault while idle",
+          "[ams][afc][hub_strand]") {
+    AmsBackendAfcTestHelper helper;
+    helper.initialize_test_lanes_with_slots(4);
+    helper.set_running(true);
+    for (int i = 1; i <= 4; ++i)
+        helper.set_lane_hub_routing("lane" + std::to_string(i), "Turtle_1");
+    // A load that failed: AFC still names the lane it worked on.
+    helper.feed_afc_state(
+        {{"current_state", "Idle"}, {"current_load", nullptr}, {"current_lane", "lane2"}});
+    helper.set_hub_sensor("Turtle_1", true);
+    REQUIRE(helper.get_system_info().current_slot == -1);
+    const std::string idle_detail = "Idle";
+
+    SECTION("idle: the hub is the fault and the status line names it") {
+        CHECK(helper.infer_error_segment() == PathSegment::HUB);
+        const std::string detail = helper.get_system_info().operation_detail;
+        CHECK_FALSE(detail.empty());
+        CHECK(detail != idle_detail);
+    }
+    SECTION("a lane loaded through the hub owns the strand") {
+        helper.feed_afc_state({{"current_load", "lane1"}});
+        CHECK(helper.infer_error_segment() == PathSegment::NONE);
+        CHECK(helper.get_system_info().operation_detail == idle_detail);
+    }
+    SECTION("an operation running passes the strand through") {
+        helper.feed_afc_state({{"current_state", "Loading"}});
+        CHECK(helper.infer_error_segment() == PathSegment::NONE);
+    }
+    SECTION("an engaged bypass owns it") {
+        helper.feed_afc_state({{"bypass_state", true}});
+        CHECK(helper.infer_error_segment() == PathSegment::NONE);
+    }
+    SECTION("the hub reads clear") {
+        helper.set_hub_sensor("Turtle_1", false);
+        CHECK(helper.infer_error_segment() == PathSegment::NONE);
+        CHECK(helper.get_system_info().operation_detail == idle_detail);
     }
 }

@@ -179,6 +179,10 @@ void MoonrakerClientMock::init_afc_boxturtle(int lanes) {
     // A lane stopped short of the toolhead is the loaded one; otherwise lane 1, when it has a
     // spool.
     afc_loaded_ = tooled_fault >= 0 ? tooled_fault : (afc_lanes_.front().present ? 0 : -1);
+    const char* ams_state = std::getenv("HELIX_MOCK_AMS_STATE");
+    afc_hub_strand_ = ams_state && std::string_view(ams_state) == "hubstrand";
+    if (afc_hub_strand_)
+        afc_loaded_ = -1;
 }
 
 void MoonrakerClientMock::append_afc_boxturtle_objects(nlohmann::json& objects) const {
@@ -214,12 +218,14 @@ nlohmann::json MoonrakerClientMock::afc_boxturtle_status_json() const {
     const char* const kUnit = unit.name;
     std::vector<AfcLane> lanes;
     int loaded = -1;
+    bool hub_strand = false;
     std::string state;
     AfcAceDryer dryer;
     {
         std::lock_guard<std::mutex> lock(afc_mutex_);
         lanes = afc_lanes_;
         loaded = afc_loaded_;
+        hub_strand = afc_hub_strand_;
         state = afc_state_;
         dryer = afc_ace_dryer_;
     }
@@ -332,8 +338,10 @@ nlohmann::json MoonrakerClientMock::afc_boxturtle_status_json() const {
         unit_object["cfs"] = {{"online", true}, {"lanes", cfs_lanes}};
     }
     out[std::string(unit.object_prefix) + kUnit] = std::move(unit_object);
-    out[std::string("AFC_hub ") + kUnit] = {
-        {"state", loaded >= 0}, {"afc_bowden_length", 1285.0}, {"cut", false}, {"lanes", names}};
+    out[std::string("AFC_hub ") + kUnit] = {{"state", loaded >= 0 || hub_strand},
+                                            {"afc_bowden_length", 1285.0},
+                                            {"cut", false},
+                                            {"lanes", names}};
     if (unit.has_buffer) {
         out[std::string("AFC_buffer ") + kUnit] = {{"enabled", true},
                                                    {"fault_detection_enabled", false},
@@ -459,6 +467,9 @@ MoonrakerClientMock::gcode_afc_boxturtle(const std::string& gcode) {
         const int lane = lane_param();
         if (lane < 0) {
             return reject("AFC: " + gcode + " names no lane");
+        }
+        if (afc_hub_strand_) {
+            return reject(lane_name(lane) + " Hub not clear when trying to load.");
         }
         afc_move(lane, "Loading");
         return 0;

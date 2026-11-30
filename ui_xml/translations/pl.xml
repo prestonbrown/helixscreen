@@ -1996,6 +1996,7 @@
   <translation tag="Filament in the toolhead" pl="Filament w głowicy"/>
   <translation tag="Filament is clear of the toolhead. Pull it out the rest of the way." pl="Filament wyszedł z głowicy. Wyciągnij go do końca."/>
   <translation tag="Filament is dragging" pl="Filament stawia opór"/>
+  <translation tag="Filament is in the hub with no lane loaded. Clear the hub to load." pl="W hubie jest filament, ale żaden tor nie jest załadowany. Opróżnij hub, aby załadować."/>
   <translation tag="Filament is in the toolhead, but no lane is loaded." pl="Filament jest w głowicy, ale żaden tor nie jest załadowany."/>
   <translation tag="Filament is loaded" pl="Filament załadowany"/>
   <translation tag="Filament is loaded at the toolhead. Unload it before enabling bypass." pl="Filament jest załadowany w głowicy. Rozładuj go przed włączeniem obejścia."/>

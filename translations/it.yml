@@ -2051,6 +2051,7 @@ translations:
   Filament in the toolhead: "Filamento nella testina"
   Filament is clear of the toolhead. Pull it out the rest of the way.: Il filamento non è più nella testina. Estrailo del tutto.
   Filament is dragging: Il filamento oppone resistenza
+  Filament is in the hub with no lane loaded. Clear the hub to load.: "C'è filamento nell'hub, ma nessuna corsia è caricata. Libera l'hub per caricare."
   Filament is in the toolhead, but no lane is loaded.: "C'è filamento nella testina, ma nessuna corsia è caricata."
   Filament is loaded: 'Il filamento è caricato'
   Filament is loaded at the toolhead. Unload it before enabling bypass.: 'Il filamento è caricato nella testina. Scaricalo prima di attivare il bypass.'

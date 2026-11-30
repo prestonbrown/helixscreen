@@ -1251,6 +1251,20 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     [[nodiscard]] PathSegment compute_filament_segment_unlocked() const;
 
     /**
+     * @brief A hub sensor reads filament that no loaded lane accounts for
+     *
+     * Only while AFC is idle with no eject queued and no bypass engaged: during
+     * an operation the strand is passing through. AFC refuses every load with
+     * "Hub not clear" until the hub is cleared. Must be called with mutex_ held.
+     */
+    [[nodiscard]] bool hub_holds_unowned_strand_locked() const;
+
+    /// Set @p unit's hub sensor fields from hub_sensors_ through the hubs its unit
+    /// object lists, else a hub named after it. Leaves them alone when neither
+    /// names one. Must be called with mutex_ held.
+    void apply_unit_hub_sensor_locked(AmsUnit& unit) const;
+
+    /**
      * @brief Reduce the parsed unit roster to one system-wide topology (no locking)
      *
      * Internal helper called from locked contexts to avoid deadlock, since

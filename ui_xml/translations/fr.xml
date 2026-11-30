@@ -1957,6 +1957,7 @@
   <translation tag="Filament in the toolhead" fr="Filament dans la tête d&apos;outil"/>
   <translation tag="Filament is clear of the toolhead. Pull it out the rest of the way." fr="Le filament est dégagé de la tête d&apos;outil. Tirez-le jusqu&apos;au bout."/>
   <translation tag="Filament is dragging" fr="Le filament frotte"/>
+  <translation tag="Filament is in the hub with no lane loaded. Clear the hub to load." fr="Du filament est dans le hub, mais aucune voie n&apos;est chargée. Dégagez le hub pour charger."/>
   <translation tag="Filament is in the toolhead, but no lane is loaded." fr="Du filament est dans la tête d&apos;outil, mais aucune voie n&apos;est chargée."/>
   <translation tag="Filament is loaded" fr="Du filament est chargé"/>
   <translation tag="Filament is loaded at the toolhead. Unload it before enabling bypass." fr="Du filament est chargé dans la tête d&apos;outil. Déchargez-le avant d&apos;activer le bypass."/>

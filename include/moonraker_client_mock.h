@@ -2965,6 +2965,9 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
     mutable std::mutex afc_mutex_;
     std::vector<AfcLane> afc_lanes_;
     int afc_loaded_ = -1; ///< lane index in the toolhead, -1 = none
+    /// HELIX_MOCK_AMS_STATE=hubstrand: the hub sensor reads a strand no lane owns, and AFC
+    /// refuses every load until it is cleared.
+    bool afc_hub_strand_ = false;
     std::string afc_state_ = "Idle";
     /// The ACE dryer under HELIX_MOCK_AMS=afc_ace, mid cycle at start.
     struct AfcAceDryer {

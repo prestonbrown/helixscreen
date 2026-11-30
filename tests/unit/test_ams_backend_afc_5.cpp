@@ -1405,3 +1405,31 @@ TEST_CASE_METHOD(AfcFourLanes,
                         std::string(gcode)) != helper.captured_gcodes.end());
     }
 }
+
+TEST_CASE("AFC unit rebuild keeps the hub reading it took before the unit arrived",
+          "[ams][afc][mixed][hub_strand]") {
+    AmsBackendAfcTestHelper helper;
+    helper.initialize_test_lanes_zero_based(4);
+    helper.initialize_slots_from_discovery();
+    // The hub reads filament before AFC has described the unit that owns it.
+    helper.set_hub_sensor("Ace_1", true);
+
+    nlohmann::json afc_state;
+    afc_state["units"] = nlohmann::json::array({"ACE Ace_1"});
+    afc_state["lanes"] = nlohmann::json::array({"lane0", "lane1", "lane2", "lane3"});
+    afc_state["extruders"] = nlohmann::json::array({"extruder"});
+    helper.feed_afc_state(afc_state);
+
+    nlohmann::json params;
+    params["AFC_ACE Ace_1"] = {
+        {"lanes", nlohmann::json::array({"lane0", "lane1", "lane2", "lane3"})},
+        {"extruders", nlohmann::json::array({"extruder"})},
+        {"hubs", nlohmann::json::array({"Ace_1"})},
+        {"buffers", nlohmann::json::array()}};
+    helper.feed_status_update(params);
+
+    const auto info = helper.get_system_info();
+    REQUIRE(info.units.size() == 1);
+    CHECK(info.units[0].has_hub_sensor);
+    CHECK(info.units[0].hub_sensor_triggered);
+}

@@ -2121,6 +2121,7 @@ translations:
   Filament in the toolhead: Filament w głowicy
   Filament is clear of the toolhead. Pull it out the rest of the way.: Filament wyszedł z głowicy. Wyciągnij go do końca.
   Filament is dragging: Filament stawia opór
+  Filament is in the hub with no lane loaded. Clear the hub to load.: "W hubie jest filament, ale żaden tor nie jest załadowany. Opróżnij hub, aby załadować."
   Filament is in the toolhead, but no lane is loaded.: Filament jest w głowicy, ale żaden tor nie jest załadowany.
   Filament is loaded: Filament załadowany
   Filament is loaded at the toolhead. Unload it before enabling bypass.: Filament jest załadowany w głowicy. Rozładuj go przed włączeniem obejścia.

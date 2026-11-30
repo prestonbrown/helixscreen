@@ -2051,6 +2051,7 @@ translations:
   Filament in the toolhead: "工具头中有耗材"
   Filament is clear of the toolhead. Pull it out the rest of the way.: 耗材已脱离工具头。请将剩余部分拉出。
   Filament is dragging: 耗材阻力过大
+  Filament is in the hub with no lane loaded. Clear the hub to load.: "集线器中有耗材，但没有加载任何耗材通道。请清空集线器后再加载。"
   Filament is in the toolhead, but no lane is loaded.: "工具头中有耗材，但没有加载任何耗材通道。"
   Filament is loaded: '已装入耗材'
   Filament is loaded at the toolhead. Unload it before enabling bypass.: '工具头上已装载耗材。启用旁通前请先卸载。'

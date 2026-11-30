@@ -1062,6 +1062,15 @@ TEST_CASE("FilamentPath plan: filament stuck in the hub with no lane fills the i
         CHECK(out->state == BandState::Loaded);
         CHECK(band_at(plan, 200, 272)->state == BandState::Empty);
     }
+    SECTION("an error at the hub: the strand's run out of it shows the error") {
+        d->hub_sensor_triggered = true;
+        d->error_segment = static_cast<int>(PathSegment::HUB);
+        const PathPlan& plan = plan_for(*d);
+        REQUIRE(plan.trunk_route >= 0);
+        const Route& t = plan.routes[plan.trunk_route];
+        REQUIRE(t.style[0].filled);
+        CHECK(t.style[0].wall == TubeWall::Error);
+    }
     SECTION("nothing read: an empty trunk") {
         const PathPlan& plan = plan_for(*d);
         CHECK_FALSE(plan.routes[plan.trunk_route].style[0].filled);
