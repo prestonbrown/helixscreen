@@ -270,10 +270,12 @@
         <event_cb trigger="clicked" callback="ams_sidebar_check_gates_clicked"/>
       </ui_button>
     </lv_obj>
-    <!-- Why a filament action is unavailable (a manual unload, no assigned slot) -->
+    <!-- Why a filament action is unavailable (a manual unload, no assigned slot). Its line is
+         kept with no reason to show, so the buttons above never move as one comes and goes. -->
     <text_small name="action_reason"
                 width="100%" bind_text="ams_sidebar_action_reason" style_text_align="center" long_mode="wrap">
-      <bind_flag_if cond="ams_sidebar_action_reason_shown eq 0 or ams_action ne 0" flag="hidden"/>
+      <bind_flag_if_not_eq subject="ams_action" flag="hidden" ref_value="0"/>
+      <bind_style_if_eq name="styles.invisible" subject="ams_sidebar_action_reason_shown" ref_value="0"/>
     </text_small>
   </view>
 </component>

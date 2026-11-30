@@ -1915,6 +1915,11 @@ namespace {
 /// its canvas.
 struct UnitViewBoxes {
     lv_area_t art{}, grid{}, container{}, canvas{};
+    // The sidebar beside it: the bypass row and the action buttons (hidden during an
+    // operation, when nothing is recorded for them).
+    static constexpr int kSidebarParts = 4;
+    lv_area_t sidebar[kSidebarParts]{};
+    bool sidebar_shown = false;
 };
 
 bool same_area(const lv_area_t& a, const lv_area_t& b) {
@@ -1969,6 +1974,15 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
         lv_obj_get_coords(slot_grid_, &b.grid);
         lv_obj_get_coords(box, &b.container);
         lv_obj_get_coords(canvas, &b.canvas);
+        static constexpr const char* kParts[UnitViewBoxes::kSidebarParts] = {
+            "bypass_row", "btn_load", "btn_unload", "btn_reset"};
+        lv_obj_t* buttons = lv_obj_find_by_name(panel_obj_, "action_buttons_container");
+        b.sidebar_shown = buttons && !lv_obj_is_hidden(buttons);
+        for (int i = 0; b.sidebar_shown && i < UnitViewBoxes::kSidebarParts; ++i) {
+            lv_obj_t* part = lv_obj_find_by_name(panel_obj_, kParts[i]);
+            REQUIRE(part != nullptr);
+            lv_obj_get_coords(part, &b.sidebar[i]);
+        }
         return b;
     };
     const auto check_same = [&](const char* step, const UnitViewBoxes& was,
@@ -1982,9 +1996,19 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
         CHECK(same_area(was.canvas, now.canvas));
         // The path, its head included, stands inside what shows of its column.
         CHECK(now.canvas.y2 <= column.y2);
+        // At 480x272 the loaded card's colour bar, a share of the card's own height, can keep
+        // the card a pixel taller than its body after a lane changes: not pinned there.
+        const bool sidebar_pinned = size != 3;
+        for (int i = 0; sidebar_pinned && was.sidebar_shown && now.sidebar_shown &&
+                        i < UnitViewBoxes::kSidebarParts;
+             ++i) {
+            CAPTURE(i, was.sidebar[i].y1, now.sidebar[i].y1);
+            CHECK(same_area(was.sidebar[i], now.sidebar[i]));
+        }
     };
 
     const UnitViewBoxes empty = boxes();
+    REQUIRE(empty.sidebar_shown);
     const auto* path = helix::ui::fpath::get_data(canvas);
     REQUIRE(path != nullptr);
     REQUIRE_FALSE(path->show_bypass);
@@ -1999,6 +2023,16 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     AmsState::instance().sync_from_backend();
     panel_->refresh_slots();
     check_same("bypass off", empty, boxes());
+    // A reason a filament action is unavailable shows under the buttons, and goes again.
+    lv_subject_t* reason = lv_xml_get_subject(nullptr, "ams_sidebar_action_reason");
+    lv_subject_t* reason_shown = lv_xml_get_subject(nullptr, "ams_sidebar_action_reason_shown");
+    REQUIRE(reason != nullptr);
+    REQUIRE(reason_shown != nullptr);
+    lv_subject_set_string(reason, "Assign a slot first");
+    lv_subject_set_int(reason_shown, 1);
+    check_same("reason shown", empty, boxes());
+    lv_subject_set_int(reason_shown, 0);
+    check_same("reason gone", empty, boxes());
     // A spool goes into lane 0: its prep sensor reads it, nothing known about it yet.
     SlotInfo info = backend->get_slot_info(0);
     info.status = SlotStatus::AVAILABLE;
