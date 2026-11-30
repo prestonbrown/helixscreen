@@ -38,13 +38,16 @@ class JobQueueModal : public Modal {
     /// Show the modal, refreshing job list from current state
     bool show(lv_obj_t* parent);
 
+    /// Registers the XML event callbacks job_queue_row and the modal use. The home
+    /// Job Queue widget builds rows before any modal opens, so it calls this too.
+    static void register_callbacks();
+
   protected:
     void on_show() override;
     void on_hide() override;
     void on_ok() override;
 
   private:
-    static void register_callbacks();
     static bool callbacks_registered_;
     static JobQueueModal* s_active_instance_;
 

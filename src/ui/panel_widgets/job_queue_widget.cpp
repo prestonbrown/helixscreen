@@ -5,6 +5,7 @@
 
 #include "ui_event_safety.h"
 #include "ui_filename_utils.h"
+#include "ui_job_queue_modal.h"
 #include "ui_subject_registry.h"
 
 #include "app_globals.h"
@@ -72,6 +73,7 @@ helix::WidgetSubjects s_subjects{"JobQueueWidgetSubjects"};
 helix::LiveTileOwner<helix::JobQueueWidget> s_tile;
 
 void job_queue_init_subjects() {
+    helix::JobQueueModal::register_callbacks();
     s_subjects.ensure_init([] {
         UI_MANAGED_SUBJECT_INT(s_subj.state, static_cast<int>(helix::JobQueueTileState::NotLoaded),
                                "jq_tile_state", s_subjects);
