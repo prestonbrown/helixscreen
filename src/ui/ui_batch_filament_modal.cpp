@@ -106,7 +106,9 @@ bool BatchFilamentModal::show_owned(HeadPickOp op, Confirm on_confirm) {
     if (!modal->show(lv_screen_active())) {
         return false; // the unique_ptr frees the never-shown instance
     }
-    ModalStack::instance().assume_ownership(modal->backdrop(), std::move(modal));
+    // The by-value parameter is built before the other arguments on GCC.
+    lv_obj_t* backdrop = modal->backdrop();
+    ModalStack::instance().assume_ownership(backdrop, std::move(modal));
     return true;
 }
 
