@@ -240,6 +240,7 @@ void FanStackWidget::detach() {
     part_label_ = nullptr;
     hotend_label_ = nullptr;
     aux_label_ = nullptr;
+    last_size_ = {};
     part_icon_ = nullptr;
     hotend_icon_ = nullptr;
     aux_icon_ = nullptr;
@@ -250,6 +251,7 @@ void FanStackWidget::detach() {
 void FanStackWidget::on_size_changed(int colspan, int rowspan, int width_px, int height_px) {
     if (!widget_obj_ || is_carousel_mode())
         return;
+    last_size_ = {colspan, rowspan, width_px, height_px};
 
     static_assert(kIconAboveMinRowspan == GridLayout::TRACKS_PER_CELL + 1,
                   "The stacked layout starts one track above a whole authored cell");
@@ -663,6 +665,12 @@ void FanStackWidget::bind_fans() {
 
     spdlog::debug("[FanStackWidget] Bound fans: part='{}' hotend='{}' aux='{}'", part_fan_name_,
                   hotend_fan_name_, aux_fan_name_);
+
+    // The names and the visible rows are what the layout was measured against.
+    if (last_size_.width_px > 0) {
+        on_size_changed(last_size_.colspan, last_size_.rowspan, last_size_.width_px,
+                        last_size_.height_px);
+    }
 }
 
 void FanStackWidget::bind_carousel_fans() {

@@ -165,8 +165,14 @@ void enforce_min_spans(std::vector<PortedPlacement>& out, int cols, int rows) {
                 }
                 return shortest;
             };
-            const int far = run(true);
-            const int near = std::min(run(false), need - far);
+            // Each side grows by a whole number of the widget's steps, so a
+            // whole-cell widget never lands on an odd origin.
+            const auto [cs, rs] = steps_for(p.id);
+            const int step = column_axis ? cs : rs;
+            const int far_room = (run(true) / step) * step;
+            const int near_room = (run(false) / step) * step;
+            const int far = std::min(far_room, need);
+            const int near = std::min(near_room, ((need - far + step - 1) / step) * step);
             if (far + near < need) {
                 stamp(p, -1);
                 p = {p.id, -1, -1, p.colspan, p.rowspan, false};
@@ -174,7 +180,7 @@ void enforce_min_spans(std::vector<PortedPlacement>& out, int cols, int rows) {
             }
             stamp(p, -1);
             origin -= near;
-            span += need;
+            span += far + near;
             stamp(p, static_cast<int>(i));
         }
     }
