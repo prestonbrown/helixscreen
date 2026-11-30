@@ -392,18 +392,22 @@ TEST_CASE_METHOD(ToolStyleFixture, "the AMS tray badges each toolhead as the swi
         REQUIRE(info.total_slots == 4);
         REQUIRE_FALSE(info.units.empty());
 
-        lv_obj_t* canvas = ui_filament_path_canvas_create(test_screen());
-        REQUIRE(canvas != nullptr);
-        ams_detail_setup_path_canvas(canvas, nullptr, 0, backend, info);
-        for (int slot = 0; slot < 4; ++slot) {
-            CAPTURE(slot);
-            const std::string& badge = p.badges[static_cast<size_t>(slot)];
-            CHECK(helix::ui::active_slot_head_badge_label(*backend, slot) == badge);
-            char drawn[16] = {};
-            ui_filament_path_canvas_get_head_badge(canvas, slot, drawn, sizeof(drawn));
-            CHECK(std::string(drawn) == badge);
+        // A unit's own view and the whole-system view (unit -1) badge alike.
+        for (const int unit : {0, -1}) {
+            CAPTURE(unit);
+            lv_obj_t* canvas = ui_filament_path_canvas_create(test_screen());
+            REQUIRE(canvas != nullptr);
+            ams_detail_setup_path_canvas(canvas, nullptr, unit, backend, info);
+            for (int slot = 0; slot < 4; ++slot) {
+                CAPTURE(slot);
+                const std::string& badge = p.badges[static_cast<size_t>(slot)];
+                CHECK(helix::ui::active_slot_head_badge_label(*backend, slot) == badge);
+                char drawn[16] = {};
+                ui_filament_path_canvas_get_head_badge(canvas, slot, drawn, sizeof(drawn));
+                CHECK(std::string(drawn) == badge);
+            }
+            lv_obj_delete(canvas);
         }
-        lv_obj_delete(canvas);
     }
 
     // A backend numbering heads in another order: slot 0's head is on extruder2.

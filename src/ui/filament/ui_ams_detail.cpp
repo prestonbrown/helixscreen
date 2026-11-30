@@ -1367,21 +1367,26 @@ bool ams_detail_setup_path_canvas(lv_obj_t* canvas, lv_obj_t* slot_grid, int uni
             canvas, i, err.has_value() && err->severity == helix::SlotError::ERROR);
     }
 
-    // Plumb per-slot metadata (mapped_tool, toolhead badge, hub routing) to the
-    // path canvas. Each badge names the toolhead the lane feeds, as every other
-    // surface naming that head does.
+    // Plumb per-slot metadata (mapped_tool, hub routing) to the path canvas.
     if (unit_index >= 0 && unit_index < static_cast<int>(info.units.size())) {
         const auto& unit = info.units[unit_index];
-        std::vector<std::string> head_badges(static_cast<size_t>(slot_count));
         for (int i = 0; i < slot_count; ++i) {
             int gi = slot_offset + i;
             helix::SlotInfo slot = backend->get_slot_info(gi);
             ui_filament_path_canvas_set_slot_mapped_tool(canvas, i, slot.mapped_tool);
-            head_badges[static_cast<size_t>(i)] =
-                helix::ui::active_slot_head_badge_label(*backend, gi);
             if (i < static_cast<int>(unit.lane_is_hub_routed.size())) {
                 ui_filament_path_canvas_set_slot_hub_routed(canvas, i, unit.lane_is_hub_routed[i]);
             }
+        }
+    }
+
+    // Each lane's toolhead badge names the head it feeds, as every other
+    // surface naming that head does: in a unit's view and the whole-system one.
+    {
+        std::vector<std::string> head_badges(static_cast<size_t>(slot_count));
+        for (int i = 0; i < slot_count; ++i) {
+            head_badges[static_cast<size_t>(i)] =
+                helix::ui::active_slot_head_badge_label(*backend, slot_offset + i);
         }
         std::vector<const char*> badge_text;
         badge_text.reserve(head_badges.size());
