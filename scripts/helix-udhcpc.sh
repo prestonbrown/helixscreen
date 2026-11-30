@@ -53,12 +53,14 @@ replace_resolver() {
     mv -f "$tmp" "$target" || rm -f "$tmp"
 }
 
+RESOLV_LOCK="$STATE_DIR/helix-udhcpc.resolv.lock"
+
 write_resolver() {
     if command -v flock > /dev/null 2>&1; then
         (
             flock 9
             replace_resolver "$1"
-        ) 9> "$STATE_DIR/helix-udhcpc.resolv.lock"
+        ) 9> "$RESOLV_LOCK"
     else
         replace_resolver "$1"
     fi
@@ -136,6 +138,7 @@ case "$1" in
         drop_our_default_routes ""
         write_resolver ""
         restore_linkdown_settings
+        rm -f "$RESOLV_LOCK"
         ;;
 
     leasefail|nak)

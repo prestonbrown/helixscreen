@@ -133,6 +133,7 @@ nameserver 1.1.1.1 # wlan0" ]
     [ "$(cat "$ROUTES")" = "10.0.0.1 eth0 0" ]
     cmp "$HELIX_RESOLV_CONF" "$BATS_TEST_TMPDIR/before"
     grep -q "wlan0 0.0.0.0" "$IFCONFIG_LOG"
+    [ -z "$(ls -A "$HELIX_UDHCPC_STATE_DIR")" ] # no lock or state file left
 }
 
 @test "the resolver file is replaced by a rename beside a symlink's target" {
