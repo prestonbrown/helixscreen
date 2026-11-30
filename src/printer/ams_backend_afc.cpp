@@ -391,7 +391,8 @@ nlohmann::json AmsBackendAfc::required_status_objects(const std::vector<std::str
                                                     "tool_loaded",
                                                     "vendor_name",
                                                     "weight"});
-    static const json hub_fields = json::array({"state", "afc_bowden_length"});
+    // Every key parse_hub() reads: "cut" is the hub's own cutter, which decides the tip method.
+    static const json hub_fields = json::array({"state", "afc_bowden_length", "cut"});
     static const json buffer_fields = json::array(
         {"state", "distance_to_fault", "error_sensitivity", "fault_detection_enabled", "lanes"});
     // Every key parse_afc_extruder() reads. on_shuttle is the only signal for
