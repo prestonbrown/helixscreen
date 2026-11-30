@@ -63,6 +63,9 @@ struct MemoryThresholds {
     /// pressure, and holding it does not make it critical.
     uint32_t sustained_warning_secs_to_critical = 60;
 
+    /// Free arena growth the periodic heap trim answers (should_trim_heap_periodically).
+    size_t heap_trim_free_bytes = kHeapTrimFreeThresholdBytes;
+
     /// Build thresholds appropriate for the device tier
     static MemoryThresholds for_device(const MemoryInfo& info);
 };

@@ -75,6 +75,7 @@ MemoryThresholds MemoryThresholds::for_device(const MemoryInfo& info) {
         t.warn_available_kb = 15 * 1024;
         t.critical_available_kb = 8 * 1024;
         t.growth_5min_kb = std::max<size_t>(1 * 1024, info.total_kb * 3 / 100);
+        t.heap_trim_free_bytes = kHeapTrimFreeThresholdConstrainedBytes;
     } else if (info.is_normal_device()) {
         // 256-448MB. Warn at 40%: a ~415MB Pi driving a printer holds ~130MB
         // RSS mid-print with ~165MB still free, which 30% (124MB) called a
@@ -247,11 +248,13 @@ void MemoryMonitor::trim_stranded_heap(size_t rss_kb) {
     // The allocator read walks every free chunk under its lock, and LVGL
     // allocates through it, so the RSS (already read this tick) says when the
     // walk can find anything.
-    const HeapReadReason reason = heap_read_due(heap_read_gate_, rss_kb, now_ms);
+    const HeapReadReason reason =
+        heap_read_due(heap_read_gate_, rss_kb, now_ms, thresholds_.heap_trim_free_bytes);
     if (reason == HeapReadReason::kNotDue)
         return;
     const auto free_bytes = allocator_free_bytes();
-    if (!should_trim_heap_periodically(heap_trim_, free_bytes, now_ms, reason))
+    if (!should_trim_heap_periodically(heap_trim_, free_bytes, now_ms, reason,
+                                       thresholds_.heap_trim_free_bytes))
         return;
     spdlog::debug("[MemoryMonitor] Periodic heap trim: free arena at {} kB",
                   free_bytes.value() / 1024);

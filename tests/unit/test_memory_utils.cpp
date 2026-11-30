@@ -649,6 +649,34 @@ TEST_CASE("heap_read_due: the allocator is read once RSS rose by the threshold, 
     }
 }
 
+TEST_CASE("periodic heap trim: a device's own threshold replaces the default",
+          "[memory][heap-trim][2215]") {
+    constexpr size_t kThreshold = kHeapTrimFreeThresholdConstrainedBytes;
+    REQUIRE(kThreshold < kHeapTrimFreeThresholdBytes);
+
+    SECTION("the trim answers free space at the device threshold") {
+        HeapTrimState state;
+        CHECK_FALSE(
+            should_trim_heap_periodically(state, kThreshold - 1, 0, kNoRssRise, kThreshold));
+        CHECK(should_trim_heap_periodically(state, kThreshold, 1000, kNoRssRise, kThreshold));
+        // A later trim waits for a rise of the device threshold above the last one.
+        constexpr uint32_t kLater = 1000 + kHeapTrimMinIntervalMs;
+        CHECK_FALSE(should_trim_heap_periodically(state, 2 * kThreshold - 1, kLater, kNoRssRise,
+                                                  kThreshold));
+        CHECK(should_trim_heap_periodically(state, 2 * kThreshold, kLater, kNoRssRise, kThreshold));
+    }
+
+    SECTION("the allocator is read once the RSS rose by the device threshold") {
+        constexpr size_t kThresholdKb = kThreshold / 1024;
+        HeapReadGate gate;
+        REQUIRE(heap_read_due(gate, 20 * 1024, 1000, kThreshold) == HeapReadReason::kBackstop);
+        CHECK(heap_read_due(gate, 20 * 1024 + kThresholdKb - 1, 2000, kThreshold) ==
+              HeapReadReason::kNotDue);
+        CHECK(heap_read_due(gate, 20 * 1024 + kThresholdKb, 3000, kThreshold) ==
+              HeapReadReason::kRssRose);
+    }
+}
+
 // ============================================================================
 // Per-process memory for telemetry [memory][proc_stat]
 // ============================================================================
