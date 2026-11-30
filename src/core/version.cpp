@@ -130,7 +130,6 @@ std::optional<Version> parse_version(const std::string& version_str) {
         return std::nullopt;
     }
 
-    // Skip leading 'v' or 'V' if present (e.g., "v1.2.3")
     const char* start = version_str.c_str();
     if (*start == 'v' || *start == 'V') {
         start++;
@@ -170,7 +169,7 @@ std::optional<Version> parse_version(const std::string& version_str) {
         const char* ptr = parse_end;
 
         if (value < 0) {
-            return std::nullopt; // Negative versions not allowed
+            return std::nullopt;
         }
 
         *components[component_idx] = static_cast<int>(value);

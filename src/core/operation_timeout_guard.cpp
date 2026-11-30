@@ -16,7 +16,6 @@ void OperationTimeoutGuard::init_subject(const char* subject_name, SubjectManage
 }
 
 void OperationTimeoutGuard::begin(uint32_t timeout_ms, std::function<void()> on_timeout) {
-    // Cancel existing timer if re-entering
     cancel_timer();
 
     active_ = true;
@@ -64,7 +63,7 @@ void OperationTimeoutGuard::timer_callback(lv_timer_t* timer) {
     }
 
     // One-shot (repeat_count=1): LVGL deletes it once this callback returns, so
-    // forget it now or end()/begin()/the destructor below would delete it too.
+    // forget it now or end()/begin()/the destructor would delete it too.
     self->timer_ = nullptr;
     self->active_ = false;
 

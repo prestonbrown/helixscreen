@@ -22,10 +22,8 @@ void rgb_to_hsl(uint32_t rgb, float& h, float& s, float& l) {
     float cmax = std::max({r, g, b});
     float delta = cmax - cmin;
 
-    // Lightness
     l = (cmax + cmin) / 2.0f;
 
-    // Saturation and Hue
     if (delta < 0.00001f) {
         // Achromatic (gray)
         h = 0.0f;
@@ -38,7 +36,6 @@ void rgb_to_hsl(uint32_t rgb, float& h, float& s, float& l) {
             s = delta / (2.0f - cmax - cmin);
         }
 
-        // Hue calculation
         if (std::abs(cmax - r) < 0.00001f) {
             float segment = (g - b) / delta;
             float shift = (segment < 0) ? 6.0f : 0.0f;
@@ -52,7 +49,6 @@ void rgb_to_hsl(uint32_t rgb, float& h, float& s, float& l) {
         h /= 6.0f;
     }
 
-    // Convert to degrees and percentages
     h *= 360.0f;
     s *= 100.0f;
     l *= 100.0f;
@@ -101,7 +97,6 @@ std::string describe_color(uint32_t rgb) {
     float h, s, l;
     rgb_to_hsl(rgb, h, s, l);
 
-    // Determine hue name based on angle
     Hue hue = kPink;
     if (h < 15.0f || h >= 345.0f) {
         hue = kRed;
@@ -127,7 +122,6 @@ std::string describe_color(uint32_t rgb) {
         hue = kMagenta;
     }
 
-    // Determine saturation modifier
     std::string_view saturation_name;
     if (s < 10.0f) {
         saturation_name = kSaturationNames[kGrayish];
@@ -139,7 +133,6 @@ std::string describe_color(uint32_t rgb) {
         saturation_name = kSaturationNames[kVibrant];
     }
 
-    // Determine lightness modifier
     std::string_view lightness_name;
     if (l < 15.0f) {
         lightness_name = kLightnessNames[kDark];
@@ -153,7 +146,6 @@ std::string describe_color(uint32_t rgb) {
         lightness_name = kLightnessNames[kPale];
     }
 
-    // Build final color name
     std::string color_name;
 
     // Special cases: white, black, gray
@@ -167,7 +159,6 @@ std::string describe_color(uint32_t rgb) {
     } else if ((l < 8.0f) || (s < 25.0f && l < 18.0f)) {
         return std::string(kBlack);
     } else if (s < 10.0f) {
-        // Grayscale
         if (!lightness_name.empty()) {
             color_name = lightness_name;
             color_name += " ";
@@ -176,7 +167,6 @@ std::string describe_color(uint32_t rgb) {
         return color_name;
     }
 
-    // Chromatic color: combine modifiers
     if (!lightness_name.empty()) {
         color_name = lightness_name;
     }
@@ -227,7 +217,6 @@ bool parse_hex_color(const char* input, uint32_t& out_rgb) {
         return false;
     }
 
-    // Skip leading whitespace
     while (*input && std::isspace(static_cast<unsigned char>(*input))) {
         ++input;
     }
@@ -241,7 +230,6 @@ bool parse_hex_color(const char* input, uint32_t& out_rgb) {
         ++input;
     }
 
-    // Count hex digits
     size_t hex_len = 0;
     const char* hex_start = input;
     while (std::isxdigit(static_cast<unsigned char>(input[hex_len]))) {
@@ -253,18 +241,15 @@ bool parse_hex_color(const char* input, uint32_t& out_rgb) {
         return false;
     }
 
-    // Skip trailing whitespace
     const char* after_hex = input + hex_len;
     while (*after_hex && std::isspace(static_cast<unsigned char>(*after_hex))) {
         ++after_hex;
     }
 
-    // Must be end of string
     if (*after_hex != '\0') {
         return false;
     }
 
-    // Parse the hex value
     uint32_t value = 0;
     for (size_t i = 0; i < hex_len; ++i) {
         char c = hex_start[i];
@@ -355,13 +340,11 @@ static const struct {
 };
 
 std::string get_color_name_from_hex(uint32_t rgb) {
-    // Check for special preset names first
     for (const auto& entry : SPECIAL_COLOR_NAMES) {
         if (entry.hex == rgb) {
             return entry.name;
         }
     }
-    // Use algorithmic color description
     return helix::describe_color(rgb);
 }
 

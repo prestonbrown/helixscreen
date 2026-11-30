@@ -37,7 +37,7 @@ bool is_moonraker_on_same_host(std::string_view host);
 [[nodiscard]] std::vector<std::string> local_interface_ips();
 
 /// The address a LAN client most likely reaches this machine on: the first IPv4
-/// in @p ips that is neither loopback nor link-local. "" when there is none.
+/// in @p ips that is neither loopback, link-local nor 0.x.x.x. "" when there is none.
 [[nodiscard]] std::string select_lan_ipv4(const std::vector<std::string>& ips);
 
 /// Drop the detection cache. Call when moonraker_host changes at runtime.

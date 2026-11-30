@@ -25,7 +25,6 @@ std::optional<int> EnvironmentConfig::get_int(const char* name, int min, int max
         return std::nullopt;
     }
 
-    // Range validation
     if (parsed < min || parsed > max) {
         return std::nullopt;
     }
@@ -74,18 +73,15 @@ std::optional<std::string> EnvironmentConfig::get_string(const char* name) {
     return std::string(value);
 }
 
-// ============================================================================
 // Application-specific helpers
-// ============================================================================
 
 std::optional<int> EnvironmentConfig::get_auto_quit_seconds() {
     // HELIX_AUTO_QUIT_MS: 100ms - 3600000ms (1 hour)
-    // Validate raw ms range, then convert to seconds with ceiling
     auto ms = get_int("HELIX_AUTO_QUIT_MS", 100, 3600000);
     if (!ms) {
         return std::nullopt;
     }
-    // Convert to seconds with ceiling: (ms + 999) / 1000
+    // Ceiling division.
     return (*ms + 999) / 1000;
 }
 

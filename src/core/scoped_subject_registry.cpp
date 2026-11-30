@@ -139,7 +139,7 @@ lv_result_t unregister_subject_in_current_scope(const char* name) {
     // the *currently active* scope: an owner that registered under a scope
     // override must also deinit under it, or the name is looked up in the wrong
     // scope and survives. Everything registered at global scope (the common
-    // case, and every panel today) round-trips correctly.
+    // case) round-trips correctly.
     return lv_xml_unregister_subject(g_active_scope, name);
 }
 

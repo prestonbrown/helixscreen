@@ -256,12 +256,14 @@ std::string get_job_display_name(const std::string& path) {
     return strip_slicer_suffix(get_display_filename(path));
 }
 
-// Pattern: .helix_temp/modified_123456789_OriginalName.gcode (Moonraker plugin)
-// Also handles: */gcode_mod/mod_XXXXXX_filename.gcode (local temp files)
-// Legacy: /tmp/helixscreen_mod_XXXXXX_filename.gcode
+// The rewrite shapes handled below: .helix_temp/modified_<ts>_OriginalName.gcode
+// (a copy this app staged for upload through make_rewritten_gcode_path()),
+// <cache>/gcode_mod/mod_XXXXXX_filename.gcode (a scratch copy from
+// GCodeFileModifier::generate_temp_path()) and
+// /tmp/helixscreen_mod_XXXXXX_filename.gcode, which no code in this tree writes.
 // The staging directory on the printer and the prefix inside it. Named once:
 // producers build paths through make_rewritten_gcode_path() and consumers
-// recognise them through is_uploaded_rewrite_path(), so neither side can spell
+// recognize them through is_uploaded_rewrite_path(), so neither side can spell
 // it differently from the other.
 // A printer whose Klipper skips dot-directories when it resolves a print gets
 // the visible directory; every other printer, the hidden one.

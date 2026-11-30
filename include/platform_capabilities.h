@@ -19,8 +19,6 @@
  *       // Show table fallback
  *   }
  * @endcode
- *
- * @see docs/INPUT_SHAPING_IMPLEMENTATION.md for design rationale
  */
 
 #include <cstddef>
@@ -38,15 +36,15 @@ namespace helix {
 enum class PlatformTier {
     /**
      * EMBEDDED: Very constrained hardware
-     * - RAM < 512MB OR single core
-     * - No charts, table view only
+     * - RAM < 512MB OR single core (or none detected)
+     * - Charts capped at 50 points, no animations
      * - Examples: AD5M printer, older SBCs
      */
     EMBEDDED,
 
     /**
      * BASIC: Mid-range embedded hardware
-     * - RAM 512-767 MB OR 2-3 cores
+     * - Not EMBEDDED, and RAM 512-767 MB OR 2-3 cores
      * - Simplified charts (50 points), no animations
      * - Examples: 512 MB boards, 2-3 core boards
      */
@@ -125,7 +123,8 @@ struct PlatformCapabilities {
      * then classifies the platform tier.
      *
      * @return PlatformCapabilities with detected values
-     * @note On non-Linux systems, returns default (EMBEDDED tier)
+     * @note macOS reads the same metrics through sysctl. A system without /proc
+     *       reads zeros and classifies as EMBEDDED.
      */
     static PlatformCapabilities detect();
 
@@ -152,7 +151,7 @@ struct PlatformCapabilities {
     static PlatformCapabilities from_metrics(size_t ram_mb, int cores, float bogomips);
 };
 
-// Parsing functions (exposed for testing)
+// Parsing functions
 
 /**
  * @brief Parse total RAM from /proc/meminfo content
