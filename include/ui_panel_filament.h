@@ -602,6 +602,10 @@ class FilamentPanel : public PanelBase {
     // in the live tree on every use, never kept.
     [[nodiscard]] lv_obj_t* preset_button(int slot) const;
     [[nodiscard]] lv_obj_t* spool_preset_button() const;
+    /// The material the spool preset was tapped for while it shows; empty
+    /// when it is not the selection. Rebuilt buttons get their highlight from it.
+    std::string spool_preset_chosen_;
+    void apply_spool_preset_checked();
     std::optional<helix::ActiveMaterial> cached_active_material_;
     // 1 while the spool's material is novel enough to earn its own preset
     // button; the button's two lines bind the name and the temperatures.

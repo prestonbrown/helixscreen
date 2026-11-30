@@ -584,17 +584,48 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     helix::test::ScopedGeometry wide(800, 480);
     MarkHarness m(*this);
     REQUIRE(lv_obj_find_by_name(m.root, "preset_grid") != nullptr);
+    m.panel.set_material(2);
+    m.settle();
 
     helix::test::ScopedGeometry micro(480, 272);
     m.settle();
     REQUIRE(lv_obj_find_by_name(m.root, "preset_grid") == nullptr);
-
-    // Every preset is measured again, and the selection lands on the button shown.
-    helix::presets::refresh_subjects();
-    m.panel.set_material(2);
-    m.settle();
+    // The selection made before the rebuild shows on the new buttons.
     CHECK(lv_obj_has_state(m.shown("preset_abs"), LV_STATE_CHECKED));
-    CHECK_FALSE(lv_obj_has_state(m.shown("preset_pla"), LV_STATE_CHECKED));
+
+    // Every preset is measured again, and a new selection lands on the button shown.
+    helix::presets::refresh_subjects();
+    m.panel.set_material(0);
+    m.settle();
+    CHECK(lv_obj_has_state(m.shown("preset_pla"), LV_STATE_CHECKED));
+    CHECK_FALSE(lv_obj_has_state(m.shown("preset_abs"), LV_STATE_CHECKED));
+}
+
+// The spool's own preset keeps its highlight when a screen size rebuilds it,
+// and loses it once a fixed preset is chosen.
+TEST_CASE_METHOD(LVGLUITestFixture, "A chosen spool preset stays highlighted across a rebuild",
+                 "[filament][filament_preset_mark]") {
+    MaterialSettingsScope settings;
+    helix::test::ScopedGeometry wide(800, 480);
+    MarkHarness m(*this);
+    // Slot 2 gives ABS up, so a loaded ABS is a material with no button of its own.
+    MaterialSettingsManager::instance().set_preset_material(2, "ASA");
+    helix::SlotInfo spool;
+    spool.material = "ABS";
+    helix::AmsStateTestAccess::seed_external_spool(spool);
+    helix::ui::FilamentPanelTestAccess::update_spool_preset(m.panel);
+    helix::ui::FilamentPanelTestAccess::handle_spool_preset_button(m.panel);
+    m.settle();
+    REQUIRE(lv_obj_has_state(m.shown("preset_spool"), LV_STATE_CHECKED));
+
+    helix::test::ScopedGeometry micro(480, 272);
+    m.settle();
+    REQUIRE(lv_obj_find_by_name(m.root, "preset_grid") == nullptr);
+    CHECK(lv_obj_has_state(m.shown("preset_spool"), LV_STATE_CHECKED));
+
+    m.panel.set_material(0);
+    m.settle();
+    CHECK_FALSE(lv_obj_has_state(m.shown("preset_spool"), LV_STATE_CHECKED));
 }
 
 // A panel set up on a fresh tree after its old one is gone, as a rebuild does:

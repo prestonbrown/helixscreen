@@ -1118,9 +1118,23 @@ void FilamentPanel::update_preset_buttons_visual() {
             lv_obj_remove_state(button, LV_STATE_CHECKED);
         }
     }
-    // Deselect spool preset when a standard preset is selected
+    // A standard preset chosen deselects the spool preset.
+    if (selected_material_ >= 0) {
+        spool_preset_chosen_.clear();
+    }
+    apply_spool_preset_checked();
+}
+
+void FilamentPanel::apply_spool_preset_checked() {
     lv_obj_t* spool = spool_preset_button();
-    if (spool && selected_material_ >= 0) {
+    if (!spool) {
+        return;
+    }
+    const bool chosen = !spool_preset_chosen_.empty() && cached_active_material_.has_value() &&
+                        cached_active_material_->material_name == spool_preset_chosen_;
+    if (chosen) {
+        lv_obj_add_state(spool, LV_STATE_CHECKED);
+    } else {
         lv_obj_remove_state(spool, LV_STATE_CHECKED);
     }
 }
@@ -2450,9 +2464,8 @@ void FilamentPanel::handle_spool_preset_button() {
     update_preset_buttons_visual();
 
     // Highlight spool preset
-    if (lv_obj_t* spool = spool_preset_button()) {
-        lv_obj_add_state(spool, LV_STATE_CHECKED);
-    }
+    spool_preset_chosen_ = cached_active_material_->material_name;
+    apply_spool_preset_checked();
 
     update_temp_display();
     update_material_temp_display();
@@ -2504,6 +2517,7 @@ void FilamentPanel::update_spool_preset() {
     cached_active_material_ = helix::get_active_material();
 
     if (!cached_active_material_.has_value()) {
+        spool_preset_chosen_.clear();
         lv_subject_set_int(&spool_preset_shown_subject_, 0);
         return;
     }
@@ -2517,6 +2531,7 @@ void FilamentPanel::update_spool_preset() {
         preset_lower = helix::text_io::to_lower(preset_lower);
         mat_lower = helix::text_io::to_lower(mat_lower);
         if (preset_lower == mat_lower) {
+            spool_preset_chosen_.clear();
             lv_subject_set_int(&spool_preset_shown_subject_, 0);
             return;
         }
@@ -2528,10 +2543,12 @@ void FilamentPanel::update_spool_preset() {
     publish_spool_preset_has_macro();
     lv_subject_set_int(&spool_preset_shown_subject_, 1);
 
-    // Deselect spool button initially (user must tap)
-    if (lv_obj_t* spool = spool_preset_button()) {
-        lv_obj_remove_state(spool, LV_STATE_CHECKED);
+    // A new material is not chosen until tapped; the same one stays chosen
+    // through a rebuild.
+    if (spool_preset_chosen_ != active.material_name) {
+        spool_preset_chosen_.clear();
     }
+    apply_spool_preset_checked();
 
     spdlog::debug("[{}] Spool preset shown: {} ({}°C / {}°C)", get_name(), active.display_name,
                   active.material_info.nozzle_recommended(), active.material_info.bed_temp);
