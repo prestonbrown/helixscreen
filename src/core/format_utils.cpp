@@ -28,33 +28,15 @@ const char* format_fan_speed(int speed_pct, char* buf, size_t size) {
     return buf;
 }
 
-char* format_percent_or_unavailable(int percent, bool available, char* buf, size_t size) {
-    if (available) {
-        return format_percent(percent, buf, size);
-    }
-    std::snprintf(buf, size, "%s", UNAVAILABLE);
-    return buf;
-}
-
 char* format_percent_float(double percent, int decimals, char* buf, size_t size) {
     std::snprintf(buf, size, "%.*f%%", decimals, percent);
     return buf;
-}
-
-char* format_humidity(int humidity_x10, char* buf, size_t size) {
-    // Divide by 10 to get whole percent (truncate, don't round)
-    return format_percent(humidity_x10 / 10, buf, size);
 }
 
 // Distance/Length Formatting
 
 char* format_distance_mm(double mm, int precision, char* buf, size_t size) {
     std::snprintf(buf, size, "%.*f mm", precision, mm);
-    return buf;
-}
-
-char* format_diameter_mm(float mm, char* buf, size_t size) {
-    std::snprintf(buf, size, "%.2f mm", static_cast<double>(mm));
     return buf;
 }
 
@@ -69,11 +51,6 @@ char* format_speed_mm_s_float(double speed, int decimals, char* buf, size_t size
     if (decimals < 0)
         decimals = 0;
     std::snprintf(buf, size, "%.*f mm/s", decimals, speed);
-    return buf;
-}
-
-char* format_speed_mm_min(double speed, char* buf, size_t size) {
-    std::snprintf(buf, size, "%.0f mm/min", speed);
     return buf;
 }
 
