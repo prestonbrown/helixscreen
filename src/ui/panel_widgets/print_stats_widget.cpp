@@ -229,9 +229,8 @@ void PrintStatsWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
     s_tile.claim(this);
     install_delete_hook(widget_obj_);
 
-    // attach() runs inside a ScopedFreeze (rebuild_widget_grid), so queue_update()
-    // callbacks are silently dropped: nothing is fetched here. Data loading is
-    // deferred to on_activate().
+    // Nothing is fetched here; data loading waits for on_activate(), which runs
+    // when the tile's page becomes visible.
     if (auto* hm = get_print_history_manager()) {
         auto token = lifetime_.token();
         history_observer_ = [this, token]() {

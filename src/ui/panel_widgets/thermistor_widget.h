@@ -51,7 +51,6 @@ class ThermistorWidget : public TiledPanelWidget {
     /// Select a sensor by klipper_name, update display, save config
     void select_sensor(const std::string& klipper_name);
 
-    /// Select icon for this widget instance
     void select_icon(const std::string& name);
 
     /// Replace the unit text after this tile's readings, or restore the default
@@ -170,10 +169,6 @@ class ThermistorWidget : public TiledPanelWidget {
 
     std::string instance_id_;
 
-    /// Built with the widget so its subjects exist before the manager parses
-
-    /// this tile's component.
-
     std::string icon_name_;                    // Custom icon, empty = "thermometer" default
     std::optional<std::string> unit_override_; ///< nullopt = the default unit
 
@@ -227,7 +222,7 @@ class ThermistorWidget : public TiledPanelWidget {
     // destructs. Without this, queued observer callbacks captured via
     // tok.defer() see token.expired() == false after the observers are
     // already gone and dereference a half-destroyed widget. See temp_stack_widget.h
-    // (commit 45abc8c2a, bundle AX3CKAKB).
+    // (bundle AX3CKAKB).
     helix::AsyncLifetimeGuard lifetime_;
 
     bool binding_in_progress_ = false; // reentrancy guard for bind_carousel_sensors

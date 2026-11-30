@@ -74,7 +74,7 @@ class ToolSwitcherWidget : public PanelWidget {
     // observer destructs. Without this, queued observer callbacks captured
     // via tok.defer() see token.expired() == false after the observers are
     // already gone and dereference a half-destroyed widget. See temp_stack_widget.h
-    // (commit 45abc8c2a, bundle AX3CKAKB).
+    // (bundle AX3CKAKB).
     helix::AsyncLifetimeGuard lifetime_;
 
     /// The widget a segment belongs to: a rail cell's tile, or the open picker's owner.

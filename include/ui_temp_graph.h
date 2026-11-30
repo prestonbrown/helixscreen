@@ -449,7 +449,7 @@ void ui_temp_graph_set_temp_range(ui_temp_graph_t* graph, float min, float max);
  * Set the number of data points per series (capacity)
  *
  * @param graph Graph instance
- * @param count Number of points (e.g., 300 for 5 min @ 1s)
+ * @param count Number of points (e.g., 300 for 15 min at one point every 3 s)
  */
 void ui_temp_graph_set_point_count(ui_temp_graph_t* graph, int count);
 

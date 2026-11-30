@@ -26,8 +26,7 @@ struct ToolInfo;
                                                                bool tools_are_lanes = false);
 
 /// Panel widget showing per-extruder temperature rows.
-/// Gated on show_tool_badge (multi-tool printers only). Displays each
-/// extruder's current/target temperature, plus a bed temperature row
+/// Displays each extruder's current/target temperature, plus a bed temperature row
 /// at the bottom.
 ///
 /// Each row's value and color are bound in XML to subjects this widget
@@ -62,9 +61,9 @@ class NozzleTempsWidget : public PanelWidget {
     struct ExtruderRow {
         std::string name;
         std::string short_name; ///< Compact label (e.g. "T0") shown in narrow layouts
-        std::string long_name;  ///< Verbose label (e.g. "Nozzle 1") shown when colspan >= 2
+        std::string long_name;  ///< Verbose label (e.g. "Nozzle 1") shown when the fit picks it
         std::string
-            number_name; ///< Bare 1-based display number (e.g. "2"), the rung below both spellings
+            number_name; ///< The tool's number ("1" or "T0"), the lowest of the three label rungs
         lv_obj_t* row_obj = nullptr;
         lv_obj_t* label_long = nullptr;
         lv_obj_t* label_short = nullptr;
@@ -96,9 +95,9 @@ class NozzleTempsWidget : public PanelWidget {
     ObserverGuard mounted_tool_observer_;
     ObserverGuard tools_version_observer_;
     int named_mounted_tool_ = -1;
-    int rebuild_gen_ = 0;     // Generation counter to break infinite rebuild cycles (L074)
-    bool rebuilding_ = false; // Re-entrancy guard: drain() inside clear_rows() can fire
-                              // version_observer_ which calls rebuild_rows() again (#723)
+    int rebuild_gen_ = 0;     // Bumped by clear_rows(); nothing reads it
+    bool rebuilding_ = false; // Re-entrancy guard: a rebuild_rows() that starts while one is
+                              // already running returns at once (#723)
 
     // MUST stay declared LAST: reverse-declaration destruction makes this the
     // first member torn down, invalidating every captured token before any
@@ -106,7 +105,7 @@ class NozzleTempsWidget : public PanelWidget {
     // destructs. Without this, queued observer callbacks captured via
     // tok.defer() see token.expired() == false after the observers are
     // already gone and dereference a half-destroyed widget. See temp_stack_widget.h
-    // (commit 45abc8c2a, bundle AX3CKAKB).
+    // (bundle AX3CKAKB).
     helix::AsyncLifetimeGuard lifetime_;
 
     void rebuild_rows();

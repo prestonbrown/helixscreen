@@ -73,15 +73,15 @@ void FilamentSensorWidget::init_static_subjects() {
         // subject was found" warnings) despite the same-component label bindings
         // resolving it fine, since those short-circuit against the local scope
         // before ever needing the fallback. lv_xml_register_subject(nullptr, ...)
-        // routes to "globals" (lib/helix-xml/src/xml/lv_xml.c:689).
+        // routes to "globals" (lib/helix-xml/src/xml/lv_xml.c#register_subject_impl).
         s_static_subjects.publish("filament_tile_state", &tile_state_subject_);
 
         // Same reasoning, same fallback trap: the check icons that bind this live in
         // filament_source_row, a different component from filament_source_picker, and
         // lv_xml_get_subject() only falls back from a component scope to "globals" -
         // never into another component's private scope
-        // (lib/helix-xml/src/xml/lv_xml.c:689,757-778). Register globally or the
-        // check icons silently never resolve it.
+        // (lib/helix-xml/src/xml/lv_xml.c#lv_xml_find_subject). Register globally or
+        // the check icons silently never resolve it.
         s_static_subjects.publish("filament_tile_source", &source_subject_);
     });
 }
@@ -228,14 +228,15 @@ void FilamentSensorWidget::show_tap_modal(bool status_only) {
     // These go through lv_tr() here rather than being passed as raw tags for the
     // component's translation_tag="$title" to resolve, and that is deliberate.
     // The C++ extractor (scripts/translations/extractor.py,
-    // CPP_TRANSLATABLE_PATTERNS) only scans lv_tr(), lv_label_set_text() and
-    // `return "Xx…"` - a raw literal handed to an XML attribute is invisible to
-    // it, so dropping lv_tr() would delete all three strings from
+    // CPP_TRANSLATABLE_PATTERNS) only scans lv_tr(), TR_NOOP(), tr_context(),
+    // tr_plural(), lv_label_set_text() and `return "Xx…"` - a raw literal
+    // handed to an XML attribute is invisible to it, so dropping lv_tr() would
+    // delete all three strings from
     // translations/*.yml on the next regeneration. It also matches the two other
     // C++ callers that fill a modal's title/message prop
-    // (ui_print_exclude_object_manager.cpp, modal_show_confirmation()). The one
-    // cost is that translation_tag then stores an already-translated string, so a
-    // language switch while this dialog is open would not re-resolve it - and
+    // (ui_print_exclude_object_manager.cpp, and ui_modal.cpp's modal_confirm()).
+    // The one cost is that translation_tag then stores an already-translated string,
+    // so a language switch while this dialog is open would not re-resolve it - and
     // that is unreachable, since changing language means leaving the home screen
     // this modal sits on.
     const char* message = status_only ? lv_tr("Filament controls are unavailable while printing.")

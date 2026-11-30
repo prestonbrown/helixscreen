@@ -42,8 +42,9 @@ class PrintStatsWidget : public PanelWidget {
   private:
     /// Ask Moonraker for its server-computed lifetime totals.
     ///
-    /// The cached job list is capped (PrintHistoryManager::fetch(limit)), so it
-    /// cannot answer "all time" on a printer with a longer history.
+    /// The cached job list may hold only the newest jobs (the startup load is
+    /// HistoryScope::RECENT in PrintHistoryManager), so it is not a source for
+    /// "all time" on a printer with a longer history.
     void fetch_lifetime_totals();
 
     /// Recompute the content, verdict and texts, and publish them when this

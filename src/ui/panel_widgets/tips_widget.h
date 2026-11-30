@@ -44,7 +44,6 @@ class TipsWidget : public PanelWidget {
     // Cached label for fade animation (looked up by name in widget_obj_)
     helix::ui::WidgetRef tip_label_;
 
-    // Tip state
     PrintingTip current_tip_;
     PrintingTip pending_tip_;
     bool tip_animating_ = false;
@@ -63,7 +62,6 @@ class TipsWidget : public PanelWidget {
     int tile_w_ = 0;
     int tile_h_ = 0;
 
-    // Tip logic
     void update_tip_of_day();
     void show_tip(const PrintingTip& tip);
     /// Puts @p tip on the label now: text, the "Tip:" label, and its font.

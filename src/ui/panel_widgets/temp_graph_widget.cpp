@@ -58,9 +58,7 @@ void register_temp_graph_widget() {
 
 using namespace helix;
 
-// ============================================================================
 // Construction / Destruction
-// ============================================================================
 
 TempGraphWidget::TempGraphWidget(const std::string& instance_id) : instance_id_(instance_id) {
     spdlog::debug("[TempGraphWidget] Created instance '{}'", instance_id_);
@@ -75,9 +73,7 @@ TempGraphWidget::~TempGraphWidget() {
     }
 }
 
-// ============================================================================
 // PanelWidget interface
-// ============================================================================
 
 std::string TempGraphWidget::get_component_name() const {
     return "panel_widget_temp_graph";
@@ -93,7 +89,6 @@ void TempGraphWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
     widget_obj_ = widget_obj;
     parent_screen_ = parent_screen;
 
-    // Build default config if not yet configured
     if (config_.empty() || !config_.contains("sensors")) {
         build_default_config();
     }
@@ -117,13 +112,13 @@ void TempGraphWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
     // exact mask never reaches the screen: PanelWidgetManager
     // calls on_size_changed() with this instance's real pixel extents
     // immediately after attach() returns, in the same synchronous loop
-    // iteration and before any paint (panel_widget_manager.cpp:862-868), so
+    // iteration and before any paint (panel_widget_manager.cpp#announce_tile_size), so
     // this seed only lives for the width of that one function call.
     constexpr int kSeedWidthPx = 233;
     constexpr int kSeedHeightPx = 230;
 
     TempGraphControllerConfig ctrl_config;
-    ctrl_config.point_count = 300; // 5-minute window at 1Hz (matches mini graph)
+    ctrl_config.point_count = 300; // 15-minute window (one point per 3 s), matching the mini graph
     ctrl_config.axis_size = "xs";
     ctrl_config.initial_features = features_for_size(kSeedWidthPx, kSeedHeightPx);
     // Uses default TempGraphScaleParams (same as mini graph and overlay)
@@ -177,9 +172,9 @@ void TempGraphWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
 
     // The graph is `merges_into_card = false` — it reads as its own panel, not
     // as one tile in a fused run — so it supplies its own surface. Use the
-    // shared Card style rather than painting card_bg directly: the raw fill
-    // this used to set had no radius, so it drew square corners wherever it sat
-    // against the rounded cards around it.
+    // shared Card style rather than painting card_bg directly: a raw card_bg
+    // fill has no radius, so it draws square corners wherever it sits against
+    // the rounded cards around it.
     lv_obj_add_style(widget_obj_, ThemeManager::instance().get_style(StyleRole::Card),
                      LV_PART_MAIN);
 
@@ -307,9 +302,7 @@ bool TempGraphWidget::on_edit_configure() {
     return true;
 }
 
-// ============================================================================
 // Feature mapping
-// ============================================================================
 
 uint32_t TempGraphWidget::features_for_size(int width_px, int height_px) {
     return features_for_size(width_px, height_px, widget_size::current_breakpoint());
@@ -327,7 +320,7 @@ uint32_t TempGraphWidget::features_for_size(int width_px, int height_px, UiBreak
     if (height_px >= widget_size::h_tall(bp)) {
         // Tall: legend chips, Y-axis labels, and X-axis time labels — all
         // need vertical room (legend above/below curves, Y to the side,
-        // X below). The 5-min window only renders 1–3 time labels so
+        // X below). The 15-min window takes a time label every 5 min, so
         // width isn't the X-axis constraint.
         features |= TEMP_GRAPH_FEATURE_LEGEND;
         features |= TEMP_GRAPH_FEATURE_Y_AXIS;
@@ -342,9 +335,7 @@ uint32_t TempGraphWidget::features_for_size(int width_px, int height_px, UiBreak
     return features;
 }
 
-// ============================================================================
 // Series config builder
-// ============================================================================
 
 std::vector<TempGraphSeriesSpec> TempGraphWidget::build_series_from_config() const {
     std::vector<TempGraphSeriesSpec> specs;
@@ -415,9 +406,7 @@ std::string TempGraphWidget::current_visibility_signature() const {
     return sig;
 }
 
-// ============================================================================
 // Default config
-// ============================================================================
 
 void TempGraphWidget::build_default_config() {
     nlohmann::json sensors = nlohmann::json::array();
@@ -426,9 +415,8 @@ void TempGraphWidget::build_default_config() {
     // toolchangers) get all nozzles enabled by default rather than just the
     // legacy single "extruder" entry.
     // One running index across nozzles, bed, chamber and aux sensors, so no two
-    // series can land on the same palette slot. Bed and chamber used to carry
-    // literal copies of slots 1 and 2, which collided with the second nozzle's
-    // color on a multi-extruder machine.
+    // series can land on the same palette slot: the bed and chamber on fixed
+    // slots would take a later nozzle's slot on a multi-extruder machine.
     int color_idx = 0;
 
     const auto& exts = get_printer_state().temperature_state().extruders();
@@ -451,7 +439,6 @@ void TempGraphWidget::build_default_config() {
     sensors.push_back(
         {{"name", "heater_bed"}, {"enabled", true}, {"color", temp_graph_series_hex(color_idx++)}});
 
-    // Check for chamber
     lv_subject_t* chamber_gate = lv_xml_get_subject(nullptr, "printer_has_chamber");
     if (chamber_gate && lv_subject_get_int(chamber_gate) != 0) {
         sensors.push_back({{"name", "chamber"},
@@ -459,7 +446,6 @@ void TempGraphWidget::build_default_config() {
                            {"color", temp_graph_series_hex(color_idx++)}});
     }
 
-    // Add discovered auxiliary sensors (disabled by default)
     auto& sensor_mgr = sensors::TemperatureSensorManager::instance();
     auto discovered = sensor_mgr.get_sensors_sorted();
     for (const auto& sensor : discovered) {
@@ -509,9 +495,7 @@ bool TempGraphWidget::merge_discovered_extruders(nlohmann::json& config, bool en
     return added;
 }
 
-// ============================================================================
 // TempGraphConfigModal
-// ============================================================================
 
 namespace {
 
@@ -568,7 +552,6 @@ void TempGraphWidget::TempGraphConfigModal::on_show() {
 }
 
 void TempGraphWidget::TempGraphConfigModal::on_ok() {
-    // Collect current toggle/color states back into config
     nlohmann::json sensors = nlohmann::json::array();
     for (size_t i = 0; i < rows_.size(); ++i) {
         const auto& row = rows_[i];
@@ -622,12 +605,10 @@ TempGraphWidget::TempGraphConfigModal::sensor_display_name(const std::string& kl
     const auto cls = helix::hw::classify_object(klipper_name);
     std::string display = cls.instance.empty() ? klipper_name : cls.instance;
 
-    // Capitalize first letter
     if (!display.empty()) {
         display[0] = static_cast<char>(toupper(static_cast<unsigned char>(display[0])));
     }
 
-    // Replace underscores with spaces
     for (auto& ch : display) {
         if (ch == '_')
             ch = ' ';
@@ -677,7 +658,6 @@ void TempGraphWidget::TempGraphConfigModal::populate_sensor_list() {
         row.name = std::move(*name);
         row.display = sensor_display_name(row.name);
 
-        // Find the matching color index from the palette
         if (auto color = helix::json_util::read_integer_field(entry, "color")) {
             uint32_t cfg_hex = static_cast<uint32_t>(*color);
             lv_color_t cfg_color = lv_color_hex(cfg_hex);
@@ -752,9 +732,7 @@ void TempGraphWidget::config_follow_switch_cb(lv_event_t* e) {
         modal->set_follow(lv_obj_has_state(sw, LV_STATE_CHECKED));
 }
 
-// ============================================================================
 // Click callback
-// ============================================================================
 
 void TempGraphWidget::on_temp_graph_widget_clicked(lv_event_t* e) {
     auto* self = panel_widget_from_event<TempGraphWidget>(e);

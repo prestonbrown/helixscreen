@@ -16,18 +16,11 @@
 
 #include <lvgl.h>
 
-// ============================================================================
-// Module-level subject (no PIN state needed in widget — LockManager owns it)
-// ============================================================================
-
-// Forward declaration for callback
 static void lock_screen_clicked_cb(lv_event_t* e);
 
 namespace helix {
 
-// ============================================================================
 // Widget registration
-// ============================================================================
 
 void register_lock_widget() {
     // Register XML event callback before any XML is parsed
@@ -36,9 +29,7 @@ void register_lock_widget() {
 
 } // namespace helix
 
-// ============================================================================
 // Static XML event callback
-// ============================================================================
 
 static void lock_screen_clicked_cb(lv_event_t* e) {
     LVGL_SAFE_EVENT_CB_BEGIN("[LockWidget] lock_screen_clicked_cb");

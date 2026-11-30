@@ -19,8 +19,8 @@ namespace helix {
 /**
  * @brief Home tile showing filament sensor state, tappable for load/unload.
  *
- * The tile was XML-only and inert until this class existed. Tap routing lives
- * in filament_widget_tap_policy.h; this class only executes the decision.
+ * Tap routing lives in filament_widget_tap_policy.h; this class only executes
+ * the decision.
  *
  * The XML binds one subject (filament_tile_state) which this class mirrors from
  * whichever role subject the user picked. That is a runtime source mux, not a
@@ -84,7 +84,7 @@ class FilamentSensorWidget : public TiledPanelWidget {
     void handle_click();
     /// `status_only` selects the modal copy: mid-print the manual Load/Unload/Purge
     /// row is hidden by XML, so "Load or unload filament." would be nonsense there.
-    /// Task 4 gives this same flag a second job (whether to wire the action callbacks).
+    /// The same flag also decides whether the action callbacks are wired.
     void show_tap_modal(bool status_only);
     void open_sensor_settings();
     void rebind_source();

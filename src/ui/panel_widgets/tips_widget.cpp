@@ -37,13 +37,10 @@
 
 #include "hv/json.hpp"
 
-// Tip rotation interval (60 seconds)
 static constexpr uint32_t kTipRotationIntervalMs = 60000;
 
-// Fade animation duration
 static constexpr uint32_t kTipFadeDurationMs = 300;
 
-// How often an active widget checks Moonraker for a featured line
 static constexpr uint32_t kFeaturedPollIntervalMs = 15000;
 
 // The featured line last shown or passed over, shared by every instance so a
@@ -155,13 +152,11 @@ void TipsWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
         lv_obj_set_user_data(tip_container, this);
     }
 
-    // Cache tip label for fade animation
     tip_label_ = lv_obj_find_by_name(widget_obj_, "status_text_label");
     if (!tip_label_) {
         spdlog::warn("[TipsWidget] Could not find status_text_label for tip animation");
     }
 
-    // Set initial tip of the day
     update_tip_of_day();
 
     spdlog::debug("[TipsWidget] Attached");
@@ -239,7 +234,6 @@ void TipsWidget::on_size_changed(int /*colspan*/, int /*rowspan*/, int width_px,
     if (!widget_obj_)
         return;
 
-    // Below wide-tier width, use smaller text and icon
     bool compact = (width_px < widget_size::w_wide());
     const char* font_token = compact ? "font_body" : "font_heading";
     const lv_font_t* text_font = theme_manager_get_font(font_token);
@@ -250,7 +244,6 @@ void TipsWidget::on_size_changed(int /*colspan*/, int /*rowspan*/, int width_px,
     if (!icon_font)
         icon_font = &mdi_icons_32;
 
-    // Update text labels: "Tip:" prefix and bound tip text
     auto* tip_container = lv_obj_find_by_name(widget_obj_, "tip_container");
     if (!tip_container)
         return;
@@ -452,13 +445,11 @@ void TipsWidget::start_tip_fade_transition(const PrintingTip& new_tip) {
         return;
     }
 
-    // Store the pending tip to apply after fade-out
     pending_tip_ = new_tip;
     tip_animating_ = true;
 
     spdlog::debug("[TipsWidget] Starting tip fade transition to: {}", new_tip.title);
 
-    // Skip animation if disabled — apply text immediately
     if (!DisplaySettingsManager::instance().get_animations_enabled()) {
         set_displayed_tip(pending_tip_);
         // DECLARATIVE_OK: the tip fade animates this opacity frame by frame.
@@ -468,7 +459,6 @@ void TipsWidget::start_tip_fade_transition(const PrintingTip& new_tip) {
         return;
     }
 
-    // Fade out animation
     lv_anim_t anim;
     lv_anim_init(&anim);
     lv_anim_set_var(&anim, this);
@@ -476,7 +466,6 @@ void TipsWidget::start_tip_fade_transition(const PrintingTip& new_tip) {
     lv_anim_set_duration(&anim, kTipFadeDurationMs);
     lv_anim_set_path_cb(&anim, lv_anim_path_ease_in);
 
-    // Execute callback: update opacity on each frame
     lv_anim_set_exec_cb(&anim, [](void* var, int32_t value) {
         auto* self = static_cast<TipsWidget*>(var);
         if (self->tip_label_) {
@@ -485,7 +474,6 @@ void TipsWidget::start_tip_fade_transition(const PrintingTip& new_tip) {
         }
     });
 
-    // Completion callback: apply new text and start fade-in
     lv_anim_set_completed_cb(&anim, [](lv_anim_t* a) {
         auto* self = static_cast<TipsWidget*>(a->var);
         self->apply_pending_tip();
@@ -495,12 +483,10 @@ void TipsWidget::start_tip_fade_transition(const PrintingTip& new_tip) {
 }
 
 void TipsWidget::apply_pending_tip() {
-    // Apply the pending tip text
     set_displayed_tip(pending_tip_);
 
     spdlog::debug("[TipsWidget] Applied pending tip: {}", pending_tip_.title);
 
-    // Skip animation if disabled — show at full opacity immediately
     if (!DisplaySettingsManager::instance().get_animations_enabled()) {
         if (tip_label_) {
             // DECLARATIVE_OK: the tip fade animates this opacity frame by frame.
@@ -510,7 +496,6 @@ void TipsWidget::apply_pending_tip() {
         return;
     }
 
-    // Fade in animation
     lv_anim_t anim;
     lv_anim_init(&anim);
     lv_anim_set_var(&anim, this);
@@ -518,7 +503,6 @@ void TipsWidget::apply_pending_tip() {
     lv_anim_set_duration(&anim, kTipFadeDurationMs);
     lv_anim_set_path_cb(&anim, lv_anim_path_ease_out);
 
-    // Execute callback: update opacity on each frame
     lv_anim_set_exec_cb(&anim, [](void* var, int32_t value) {
         auto* self = static_cast<TipsWidget*>(var);
         if (self->tip_label_) {

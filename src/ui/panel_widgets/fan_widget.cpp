@@ -297,7 +297,6 @@ void FanWidget::FanPicker::on_created(lv_obj_t* menu_obj) {
     spdlog::debug("[FanWidget] Fan picker built with {} fans", fans.size());
 }
 
-// Static callbacks
 void FanWidget::fan_widget_clicked_cb(lv_event_t* e) {
     LVGL_SAFE_EVENT_CB_BEGIN("[FanWidget] fan_widget_clicked_cb");
     auto* widget = panel_widget_from_event<FanWidget>(e);

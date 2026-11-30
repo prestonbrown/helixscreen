@@ -9,7 +9,7 @@
 // Park and the feeder), a mounted-head face beside Park, or the face alone, and
 // how the rail's cells are arranged. It also sizes the picker's grid and the
 // filament-colour band every cell carries. Every cell it hands back is at least min_target on both
-// axes, so no mode ever draws a touch target smaller than the floor.
+// axes, except the face alone, which takes a box under the floor as it is.
 
 #include <algorithm>
 #include <vector>
@@ -34,7 +34,7 @@ struct ToolSwitcherLayout {
     ToolSwitcherMode mode = ToolSwitcherMode::Single;
     int cols = 1; ///< rail modes: grid columns; Pair: 2 along the long axis, else 1
     int rows = 1;
-    int cell_w = 0; ///< px; >= min_target in every mode
+    int cell_w = 0; ///< px; >= min_target in every mode, Single on a box under it excepted
     int cell_h = 0;
     int rail_h = 0; ///< px of the content box the rail or face occupies
     /// px the rail's columns span: whole cells and the gaps between them, so

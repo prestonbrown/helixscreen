@@ -723,9 +723,7 @@ void ToolSwitcherWidget::on_active_tool_changed(int tool_index) {
     spdlog::debug("[ToolSwitcher] Active tool changed to T{}", tool_index);
 }
 
-// ============================================================================
 // The sheet: every head and Park, raised from the face or the mounted segment
-// ============================================================================
 
 void ToolSwitcherWidget::show_tool_picker() {
     if (has_overlay_open() || !parent_screen_ || !widget_obj_) {
@@ -755,9 +753,7 @@ void ToolSwitcherWidget::show_tool_picker() {
                            });
 }
 
-// ============================================================================
 // Tool selection with safety gate
-// ============================================================================
 
 AmsError ToolSwitcherWidget::tool_change_refusal() const {
     // No backend means a plain Tn / macro path with no firmware macro that could
@@ -863,9 +859,7 @@ void ToolSwitcherWidget::handle_tool_selected(int head_index) {
     helix::ui::offer_tool_change(printer_state_, tool_index, std::move(hooks));
 }
 
-// ============================================================================
 // Static XML event callbacks (registered at startup, used in XML if needed)
-// ============================================================================
 
 ToolSwitcherWidget* ToolSwitcherWidget::from_event(lv_event_t* e) {
     if (auto* self = panel_widget_from_event<ToolSwitcherWidget>(e)) {
