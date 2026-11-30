@@ -380,6 +380,9 @@ struct FilamentPathData {
     uint32_t bypass_color = 0x888888; // Default gray for bypass filament
     bool bypass_has_spool = false;    // true when external spool is assigned
     bool show_bypass = true; // false = hide bypass path/spool entirely (e.g. tool changers)
+    // The path keeps the bypass's room whether or not it is drawn: a unit with a bypass that
+    // comes and goes (AFC's, drawn only while engaged) lays out the same either way.
+    bool bypass_room = false;
     // Where the bypass spool stands and how large, once a unit view has placed it beside a
     // drawn unit: its centre across the canvas (-1 = kBypassXRatio) and its edge (0 = the
     // lane spool token).
@@ -490,6 +493,11 @@ void format_tool_badge_label(const FilamentPathData* data, int lane, int fallbac
 
 /// Look up the widget's data block (nullptr when obj isn't a filament path canvas).
 FilamentPathData* get_data(lv_obj_t* obj);
+
+/// Whether the path lays itself out around a bypass: one drawn, or one whose room it keeps.
+inline bool lays_out_bypass(const FilamentPathData& data) {
+    return data.show_bypass || data.bypass_room;
+}
 
 /// Slot center X relative to the canvas left edge.
 /// Primary: uses cached spool_container pointers for pixel-perfect alignment.

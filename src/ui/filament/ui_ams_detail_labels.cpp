@@ -850,6 +850,22 @@ void env_pill_resized_cb(lv_event_t* /*e*/) {
     });
 }
 
+/// The top of the room kept over the unit for its labels, their nearest row's bottom at
+/// @p label_bottom: as many rows as a full set of names takes (two where the lanes alternate,
+/// held to the screen's most), or @p rows_shown where the labels shown take more. It is kept
+/// whichever lanes show a label, so a lane filling, emptying or loading never moves the unit.
+int32_t reserved_labels_top(int32_t label_bottom, int rows_shown) {
+    const int n = s_tray.lane_count;
+    lv_obj_t* slot = n > 0 ? s_tray.slot[0].get() : nullptr;
+    lv_obj_t* label = slot ? ui_ams_slot_get_material_label(slot) : nullptr;
+    if (!label)
+        return INT32_MAX;
+    const lv_font_t* font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
+    const int32_t line = font ? lv_font_get_line_height(font) : lv_obj_get_height(label);
+    const int rows = std::max(rows_shown, std::min(n > 1 ? 2 : 1, over_lane_label_max_rows()));
+    return label_bottom - rows * line - (rows - 1) * theme_manager_get_spacing("space_xxs") + 1;
+}
+
 /// Lays the labels over the unit out from s_tray: which lanes show one (an empty lane's "+"
 /// badge says it), each over its own spool, centered where the room allows, in the fewest rows
 /// (cycling label by label) that give every label its text or at least a few readable
@@ -952,8 +968,14 @@ int32_t place_unit_labels() {
             lv_area_get_height(&la) + reading_h + theme_manager_get_spacing("space_xxs");
         // Its middle over the spool, or slid toward the side with room.
         const float middle = shown_x[k] + (float)(span[k].right - span[k].left) / 2.0f;
-        lv_obj_set_style_translate_x(
-            label, origin.x + (int32_t)std::lround(middle) - (la.x1 + la.x2) / 2, LV_PART_MAIN);
+        int32_t dx = origin.x + (int32_t)std::lround(middle) - (la.x1 + la.x2) / 2;
+        // Rounded to whole pixels it still stands over its own tick.
+        const float tick = (float)origin.x + shown_x[k];
+        if ((float)(la.x1 + dx) > tick)
+            dx -= (int32_t)std::ceil((float)(la.x1 + dx) - tick);
+        else if ((float)(la.x2 + dx) < tick)
+            dx += (int32_t)std::ceil(tick - (float)(la.x2 + dx));
+        lv_obj_set_style_translate_x(label, dx, LV_PART_MAIN);
         // The nearest row stands space_md over the unit, each other a row above.
         lv_obj_set_style_translate_y(label, label_bottom - row_of[k] * row_step - la.y2,
                                      LV_PART_MAIN);
@@ -1070,7 +1092,7 @@ int32_t place_unit_labels() {
         leader[2] = {x, std::max(y, s_tray.tick_end_y[i])};
     }
     lv_obj_invalidate(layer);
-    return highest;
+    return std::min(highest, reserved_labels_top(label_bottom, rows));
 }
 
 /// Over the art each lane's tool badge stands just right of its label, off the drawing.

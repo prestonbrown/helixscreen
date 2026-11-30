@@ -140,6 +140,11 @@ class AmsBackendMock : public AmsBackend,
         firmware_owns_lane_identity_ = value;
     }
 
+    /// Test hook: report a virtual bypass, drawn only while engaged, as AFC's is.
+    void set_bypass_is_virtual_for_testing(bool value) {
+        bypass_is_virtual_ = value;
+    }
+
     /**
      * @brief Test hook: enable identity extruder->slot mapping so routing tests
      *        can exercise the per-extruder dispatch path. When true,
@@ -1016,6 +1021,7 @@ class AmsBackendMock : public AmsBackend,
     // flip this to exercise the FilamentConsumptionTracker gating path.
     bool tracks_consumption_natively_ = false;
     bool firmware_owns_lane_identity_ = false;
+    bool bypass_is_virtual_ = false;
 
     // Test override for tool->slot identity mapping. False in production;
     // routing tests set this true to simulate a tool-changer and exercise

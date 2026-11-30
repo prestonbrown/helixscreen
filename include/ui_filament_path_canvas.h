@@ -357,6 +357,14 @@ void ui_filament_path_canvas_clear_slot_filaments(lv_obj_t* obj);
 void ui_filament_path_canvas_set_show_bypass(lv_obj_t* obj, bool show);
 
 /**
+ * @brief Keep the bypass's room in the path whether or not it is drawn
+ *
+ * A unit with a bypass lays its path out around it always, so the bypass coming and going
+ * (AFC draws it only while engaged) moves nothing else and asks for no other height.
+ */
+void ui_filament_path_canvas_set_bypass_room(lv_obj_t* obj, bool keep);
+
+/**
  * @brief Set bypass mode active state
  *
  * When bypass is active, shows an alternate filament path from the bypass

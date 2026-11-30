@@ -1910,6 +1910,115 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     CHECK((after.x1 == pa.x1 && after.y1 == pa.y1));
 }
 
+namespace {
+/// Where the unit view's fixed parts stand: the drawn unit, the spools' row, the path's box and
+/// its canvas.
+struct UnitViewBoxes {
+    lv_area_t art{}, grid{}, container{}, canvas{};
+};
+
+bool same_area(const lv_area_t& a, const lv_area_t& b) {
+    return a.x1 == b.x1 && a.y1 == b.y1 && a.x2 == b.x2 && a.y2 == b.y2;
+}
+} // namespace
+
+TEST_CASE_METHOD(AmsTrayPanelFixture,
+                 "AMS unit with baked art: the unit view holds still as lanes fill, load and the "
+                 "bypass comes and goes",
+                 "[ams][tray][ui_integration][unit-art][no-jump]") {
+    // The landscape screens: a portrait column scrolls in its viewport as the sidebar under it
+    // grows.
+    const int size = GENERATE(1, 2, 3);
+    CAPTURE(size);
+    host_at(size);
+    unit_name_ = "ACE 1";
+    const bool buffer = GENERATE(false, true);
+    CAPTURE(buffer);
+    build("passive", 4, /*tool_changer=*/false, /*ace=*/true, false, buffer, kAllLanesEmpty);
+    auto* backend = static_cast<AmsBackendMock*>(AmsState::instance().get_backend());
+    REQUIRE(backend != nullptr);
+    // AFC's bypass: drawn only while engaged.
+    backend->set_bypass_is_virtual_for_testing(true);
+    AmsState::instance().sync_from_backend();
+    panel_->refresh_slots();
+    lv_obj_t* art = lv_obj_find_by_name(container_, "unit_view_art");
+    if (!art || lv_obj_is_hidden(art))
+        SKIP("no art for this unit here");
+    lv_obj_t* box = lv_obj_find_by_name(panel_obj_, "path_container");
+    lv_obj_t* canvas = lv_obj_find_by_name(panel_obj_, "path_canvas");
+    REQUIRE(box != nullptr);
+    REQUIRE(canvas != nullptr);
+    lv_obj_t* left_column = lv_obj_find_by_name(panel_obj_, "left_column");
+    REQUIRE(left_column != nullptr);
+    lv_area_t column;
+    lv_obj_get_coords(left_column, &column);
+    const auto settle = [&] {
+        for (int i = 0; i < 6; ++i) {
+            process_lvgl(30);
+            lv_obj_update_layout(test_screen());
+        }
+    };
+    const auto boxes = [&] {
+        settle();
+        UnitViewBoxes b;
+        lv_area_t drawn;
+        REQUIRE(helix::ui::unit_art_drawn_area(art, drawn));
+        lv_area_t a;
+        lv_obj_get_coords(art, &a);
+        b.art = {a.x1 + drawn.x1, a.y1 + drawn.y1, a.x1 + drawn.x2, a.y1 + drawn.y2};
+        lv_obj_get_coords(slot_grid_, &b.grid);
+        lv_obj_get_coords(box, &b.container);
+        lv_obj_get_coords(canvas, &b.canvas);
+        return b;
+    };
+    const auto check_same = [&](const char* step, const UnitViewBoxes& was,
+                                const UnitViewBoxes& now) {
+        CAPTURE(step, was.art.y1, now.art.y1, was.art.y2, now.art.y2, was.grid.y1, now.grid.y1,
+                was.grid.y2, now.grid.y2, was.container.y1, now.container.y1, was.container.y2,
+                now.container.y2, was.canvas.y1, now.canvas.y1, was.canvas.y2, now.canvas.y2);
+        CHECK(same_area(was.art, now.art));
+        CHECK(same_area(was.grid, now.grid));
+        CHECK(same_area(was.container, now.container));
+        CHECK(same_area(was.canvas, now.canvas));
+        // The path, its head included, stands inside what shows of its column.
+        CHECK(now.canvas.y2 <= column.y2);
+    };
+
+    const UnitViewBoxes empty = boxes();
+    const auto* path = helix::ui::fpath::get_data(canvas);
+    REQUIRE(path != nullptr);
+    REQUIRE_FALSE(path->show_bypass);
+    // The bypass comes and goes.
+    REQUIRE(backend->enable_bypass().success());
+    AmsState::instance().sync_from_backend();
+    panel_->refresh_slots();
+    const UnitViewBoxes bypassed = boxes();
+    REQUIRE(path->show_bypass);
+    check_same("bypass on", empty, bypassed);
+    REQUIRE(backend->disable_bypass().success());
+    AmsState::instance().sync_from_backend();
+    panel_->refresh_slots();
+    check_same("bypass off", empty, boxes());
+    // A spool goes into lane 0: its prep sensor reads it, nothing known about it yet.
+    SlotInfo info = backend->get_slot_info(0);
+    info.status = SlotStatus::AVAILABLE;
+    info.material = "";
+    info.color_rgb = 0x2E7D32;
+    REQUIRE(helix::test::apply_edit(*backend, 0, info).success());
+    backend->force_slot_status(0, SlotStatus::AVAILABLE);
+    AmsState::instance().sync_from_backend();
+    check_same("staged", empty, boxes());
+    // It loads: in flight, then loaded.
+    backend->hold_operations(true);
+    REQUIRE(backend->load_filament(0).success());
+    AmsState::instance().sync_from_backend();
+    check_same("loading", empty, boxes());
+    backend->hold_operations(false);
+    backend->wait_for_operation_thread();
+    AmsState::instance().sync_from_backend();
+    check_same("loaded", empty, boxes());
+}
+
 TEST_CASE_METHOD(
     AmsTrayPanelFixture,
     "AMS unit with baked art: an empty lane's badge carries its plus, a missing bay dims",

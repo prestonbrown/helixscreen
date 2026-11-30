@@ -90,7 +90,7 @@ int32_t hub_box_width(const FilamentPathData& data, const BaseGeometry& g,
 int32_t hub_box_right_limit(const FilamentPathData& data, const BaseGeometry& g,
                             const LinearHubFrame& f) {
     // A spool standing across the merge line stands right of the hub, which it never clips.
-    if (data.topology != static_cast<int>(PathTopology::LINEAR) || !data.show_bypass ||
+    if (data.topology != static_cast<int>(PathTopology::LINEAR) || !lays_out_bypass(data) ||
         !data.feeds_toolhead || data.hub_on_toolhead || data.slot_count < 1 ||
         data.bypass_side_entry)
         return INT32_MAX;
@@ -479,7 +479,7 @@ int32_t jog_room(const HubFrameCtx& c) {
 int32_t room_under_hub(const HubFrameCtx& c, bool buffer) {
     if (buffer)
         return 2 * (buffer_gap(c) + 2 * c.r) + c.buf_box_h;
-    return (c.data.show_bypass ? c.r : 0) + 2 * c.r;
+    return (lays_out_bypass(c.data) ? c.r : 0) + 2 * c.r;
 }
 
 /// The lowest a hub's top stands and still leaves its sensor room and a gap above the bypass
@@ -618,7 +618,8 @@ void hang_buffer_under_outlet(HubFrameCtx& c) {
         return;
     f.buffer_y = f.output_y + 2 * f.sensor_r + c.buf_box_h;
     f.buf_fil_top = f.buffer_y - c.buf_box_h;
-    const int32_t floor = LV_MIN(c.data.show_bypass ? f.bypass_merge_y : f.toolhead_y, c.glyph_top);
+    const int32_t floor =
+        LV_MIN(lays_out_bypass(c.data) ? f.bypass_merge_y : f.toolhead_y, c.glyph_top);
     if (f.buffer_y + c.buf_box_h / 2 + 2 * f.sensor_r > floor) {
         f.has_buffer = false;
         f.sync_on_output = true;
@@ -635,7 +636,7 @@ void place_buffer_under_unit(HubFrameCtx& c, int32_t top) {
     LinearHubFrame& f = c.f;
     c.buffer_placed = true;
     f.toolhead_y = c.glyph_top - c.r;
-    if (c.data.show_bypass)
+    if (lays_out_bypass(c.data))
         f.bypass_merge_y = c.glyph_top - 2 * c.r;
     if (!f.has_buffer)
         return;
@@ -657,7 +658,7 @@ void place_buffer_under_unit(HubFrameCtx& c, int32_t top) {
 /// too short for it keeps the ratio layout.
 void stack_hub_over_head(HubFrameCtx& c) {
     LinearHubFrame& f = c.f;
-    if (c.linear || c.data.hub_on_toolhead || c.data.show_bypass || f.has_buffer)
+    if (c.linear || c.data.hub_on_toolhead || lays_out_bypass(c.data) || f.has_buffer)
         return;
     const int32_t gap = f.hub_h / 2 + 2 * f.sensor_r;
     const int32_t hub_bottom = c.glyph_top - 2 * gap;
@@ -727,7 +728,7 @@ ThroughPlacement place_through_art(HubFrameCtx& c) {
         return out;
     const RailArtRect slot = selector_slot_rect(data, c.g);
     const int32_t below = slot.y + slot.h + fan;
-    const int32_t limit = (data.show_bypass ? f.bypass_merge_y : c.glyph_top) - 2 * f.sensor_r;
+    const int32_t limit = (lays_out_bypass(data) ? f.bypass_merge_y : c.glyph_top) - 2 * f.sensor_r;
     if (slot.w <= 0 || below + f.hub_h > limit)
         return out;
     f.through = slot;

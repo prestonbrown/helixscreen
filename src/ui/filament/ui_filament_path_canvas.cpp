@@ -1145,6 +1145,15 @@ void ui_filament_path_canvas_set_show_bypass(lv_obj_t* obj, bool show) {
     }
 }
 
+// NAMESPACE_OK: the widget's C setter API, beside its siblings
+void ui_filament_path_canvas_set_bypass_room(lv_obj_t* obj, bool keep) {
+    auto* data = get_data(obj);
+    if (!data || data->bypass_room == keep)
+        return;
+    data->bypass_room = keep;
+    layered_mark_dirty(obj);
+}
+
 void ui_filament_path_canvas_set_bypass_active(lv_obj_t* obj, bool active) {
     auto* data = get_data(obj);
     if (!data)

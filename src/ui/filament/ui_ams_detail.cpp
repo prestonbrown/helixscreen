@@ -1268,6 +1268,8 @@ bool ams_detail_setup_path_canvas(lv_obj_t* canvas, lv_obj_t* slot_grid, int uni
     // virtual bypass whether or not one is wired (#1229).
     ui_filament_path_canvas_set_show_bypass(canvas,
                                             helix::ui::bypass_node_visible_for(backend, info));
+    // A unit with a bypass keeps its room shown or not, so engaging it moves nothing.
+    ui_filament_path_canvas_set_bypass_room(canvas, helix::bypass_available_for(info));
     // Only a selector's hub has actions behind a tap; the others are a plain box.
     ui_filament_path_canvas_set_hub_actions(canvas, backend->supports_gate_select());
 

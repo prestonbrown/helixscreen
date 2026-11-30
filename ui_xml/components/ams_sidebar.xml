@@ -39,7 +39,10 @@
     <style name="gap_landscape" pad_row="#space_sm"/>
     <style name="gap_portrait" pad_row="#space_xxs"/>
     <style name="status_landscape" pad_all="#space_sm"/>
-    <style name="status_portrait" pad_left="#space_sm" pad_right="#space_sm" pad_top="0" pad_bottom="0"/>
+    <!-- In portrait the status line stands above the unit: it keeps the Cancel button's
+         height whether or not one shows, so an operation starting never moves the unit. -->
+    <style name="status_portrait"
+           pad_left="#space_sm" pad_right="#space_sm" pad_top="0" pad_bottom="0" min_height="#touch_target_min"/>
     <!-- The Bypass row is a button's height, except on a 480x320 column, which
          holds three rows of action buttons under it only when it is compact. -->
     <style name="bypass_row" height="#button_height"/>

@@ -32,6 +32,7 @@
 #include "theme_manager.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <memory>
 #include <optional>
@@ -2619,6 +2620,35 @@ float line_y(float x0, float y0, float k, float x) {
     return y0 + k * (x - x0);
 }
 } // namespace
+
+TEST_CASE("FilamentPath: a path keeping its bypass's room lays out the same drawn or not",
+          "[filament-path][plan][bus][no-jump]") {
+    const bool buffer = GENERATE(false, true);
+    const bool scaled = GENERATE(false, true);
+    CAPTURE(buffer, scaled);
+    auto d = make_data(helix::PathTopology::HUB);
+    d->buffer_present = buffer;
+    if (scaled) {
+        d->view_hub_h = 24;
+        d->view_unit = 10.0f;
+    }
+    BaseGeometry g = geometry();
+    const auto laid_out = [&](bool shown, bool room) {
+        d->show_bypass = shown;
+        d->bypass_room = room;
+        BaseGeometry at = g;
+        at.height = linear_hub_required_height(*d, g);
+        const LinearHubFrame f = compute_linear_hub_frame(*d, at);
+        return std::array<int32_t, 6>{at.height,    f.hub_y,    f.buffer_y,
+                                      f.toolhead_y, f.nozzle_y, f.bypass_merge_y};
+    };
+    const auto drawn = laid_out(true, true);
+    // Whether the bypass is drawn moves a ratio layout's path where it keeps no room for it.
+    if (!scaled)
+        REQUIRE(laid_out(false, false) != drawn);
+    CHECK(laid_out(false, true) == drawn);
+    CHECK(laid_out(true, false) == drawn);
+}
 
 TEST_CASE("FilamentPath: the hub stands on its lanes' bus, each lane ending at its near face",
           "[filament-path][plan][bus]") {
