@@ -887,7 +887,7 @@ void append_junction_outlet(Route& r, const Lane& lane, const HubInfo& hub, floa
                             float nozzle_top) {
     const float top = (float)(hub.mini_hub_y - hub.mini_hub_h / 2);
     const float out_y = (float)(hub.mini_hub_y + hub.mini_hub_h / 2);
-    const fpath::SpanStyle inside = unpainted(lane.style(PathSegment::HUB));
+    const fpath::SpanStyle inside = unpainted(lane.style(PathSegment::HUB, PathSegment::TOOLHEAD));
     append_line(r, from_x, top, (float)hub.hub_x, (float)hub.mini_hub_y, inside);
     append_line(r, (float)hub.hub_x, (float)hub.mini_hub_y, (float)hub.hub_x, out_y, inside);
     if (hub.hub_x == hub.tool_x) {
@@ -1045,7 +1045,8 @@ void plan_multi_tool(const SystemPathData& data, const SysLayout& L, PathPlan& p
             break;
 
         // Down from the unit, across (leaning down) at its run height, down to its end.
-        const fpath::SpanStyle s = lane.style(PathSegment::LANE);
+        // No sensor between the unit and the head: the run fills once the head's sensor reads.
+        const fpath::SpanStyle s = lane.style(PathSegment::LANE, PathSegment::TOOLHEAD);
         if (route.routed) {
             pg::FilamentPath path;
             tuberoute::trace_to_path(route.trace, kFanFillet, path);
@@ -1167,15 +1168,16 @@ void plan_single_tool(const SystemPathData& data, const SysLayout& L, PathPlan& 
         if (!r)
             break;
         // One straight line from under the unit to its entry on the hub's top, with no bend:
-        // the lines converge on the hub as diagonals. A unit's lanes and hub are its card, so
-        // the line carries the unit's hub output state from end to end.
+        // the lines converge on the hub as diagonals. No sensor stands between a unit's card and
+        // the toolhead, so the line fills once the toolhead sensor reads, never from the unit's
+        // hub reading alone.
         const float sx = (float)L.entry_y;
         const float ex = fan[k].pts[3].x;
         const float ey = (float)hub_top;
-        append_line(*r, x, sx, ex, ey, lane.style(PathSegment::OUTPUT));
+        append_line(*r, x, sx, ex, ey, lane.style(PathSegment::OUTPUT, PathSegment::TOOLHEAD));
         if (!feed.junction) {
             append_line(*r, fan[k].pts[3].x, (float)hub_top, cx, (float)y.hub_bottom,
-                        lane.style(PathSegment::HUB));
+                        lane.style(PathSegment::HUB, PathSegment::TOOLHEAD));
         }
         if (!lane.on)
             continue;
@@ -1183,7 +1185,7 @@ void plan_single_tool(const SystemPathData& data, const SysLayout& L, PathPlan& 
         trunk_owned = true;
         if (feed.junction) {
             append_line(*r, fan[k].pts[3].x, (float)hub_top, cx, (float)y.hub_bottom,
-                        unpainted(lane.style(PathSegment::HUB)));
+                        unpainted(lane.style(PathSegment::HUB, PathSegment::TOOLHEAD)));
         }
         append_trunk(plan, *r, lane, data, L, y, bypass_owner);
     }

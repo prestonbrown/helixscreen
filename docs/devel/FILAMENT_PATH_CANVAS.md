@@ -413,8 +413,9 @@ which lanes show one (none for an empty lane) are the unit view's: FILAMENT_MANA
   the 60% selector. PARALLEL lanes fill down to their head at `TOOLHEAD`
   (`kParallelRunUntil`) and MIXED lanes down to their sensor at `TOOLHEAD`,
   the hub fan at `NOZZLE`; `NOZZLE` from the sensor (or the hub bottom) to the
-  nozzle top. The system overview keeps its unit lines as the unit's own hub
-  state; its trunk and head outlets follow the bowden rule.
+  nozzle top. The system overview follows the same rule: no sensor stands
+  between a unit's card and the toolhead, so its unit lines, trunk and head
+  outlets fill at `TOOLHEAD`, never from a unit's hub reading alone.
 - **Bands.** Clamp bands replace the sensor dots: prep (per slot with a prep
   sensor), hub entry (HUB), output (hub bottom, not on-toolhead; Error when an
   error at the hub has no lane on the trunk: a strand no lane owns), bypass merge
