@@ -199,11 +199,11 @@ const char* evidence_name(Evidence evidence) {
     case Evidence::None:
         return "generic";
     case Evidence::FlashForgeMachineId:
-        return "FlashForge machine id";
+        return "FlashForge machine id"; // i18n: do not translate - log evidence name
     case Evidence::FlashForgeModTree:
-        return "FlashForge mod tree";
+        return "FlashForge mod tree"; // i18n: do not translate - log evidence name
     case Evidence::NoFlashForgeTree:
-        return "no FlashForge tree";
+        return "no FlashForge tree"; // i18n: do not translate - log evidence name
     }
     return "unknown";
 }
