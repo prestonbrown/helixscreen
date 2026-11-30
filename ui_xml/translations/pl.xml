@@ -1355,7 +1355,7 @@
   <translation tag="Couldn&apos;t save the printer&apos;s gate map" pl="Nie udało się zapisać mapy gate&apos;ów drukarki"/>
   <translation tag="Couldn&apos;t save to Spoolman. Nothing changed on this printer." pl="Nie udało się zapisać w Spoolman. Na tej drukarce nic się nie zmieniło."/>
   <translation tag="Couldn&apos;t set the backup" pl="Nie udało się ustawić zapasu"/>
-  <translation tag="Country" pl="Kraj"/>
+  <translation tag="Country: {}" pl="Kraj: {}"/>
   <translation tag="Cover open" pl="Pokrywa otwarta"/>
   <translation tag="Crash Report" pl="Raport awarii"/>
   <translation tag="Crash report sent — thank you!" pl="Raport awarii wysłany — dziękujemy!"/>

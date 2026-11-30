@@ -545,15 +545,16 @@ void NetworkSettingsOverlay::show_country_choice(int index, bool hint_5ghz) {
     if (!country_dropdown_) {
         return;
     }
-    // The closed dropdown shows the code alone, which fits the narrowest
-    // card; the open list carries the names. Unset on a 5 GHz radio, it says
-    // what that costs, where the card is wide enough to hold the longer text.
+    // The closed dropdown carries its own caption ("Country: DE"); the open
+    // list carries the names. Unset on a 5 GHz radio, it says what that
+    // costs, where the card is wide enough to hold the longer text.
     if (index == 0) {
         const bool roomy = helix::widget_size::current_breakpoint() >= helix::UiBreakpoint::Medium;
         country_button_text_ = (hint_5ghz && roomy) ? lv_tr("Not set (limited)") : lv_tr("Not set");
     } else {
         country_button_text_ = helix::wifi::country::code_at_dropdown_index(index);
     }
+    country_button_text_ = fmt::format(fmt::runtime(lv_tr("Country: {}")), country_button_text_);
     // lv_dropdown keeps the pointer, so the text lives in a member.
     lv_dropdown_set_text(country_dropdown_, country_button_text_.c_str());
 }

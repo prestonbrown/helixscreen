@@ -22,6 +22,8 @@
 #include "wifi_country.h"
 #include "wifi_manager.h"
 
+#include <spdlog/fmt/fmt.h>
+
 #include <atomic>
 #include <memory>
 #include <string>
@@ -114,6 +116,11 @@ class ScopedBreakpoint {
     int32_t saved_ = 0;
 };
 
+/// The closed dropdown's text for a selection: the caption plus the value.
+std::string country_label(const std::string& value) {
+    return fmt::format(fmt::runtime(lv_tr("Country: {}")), value);
+}
+
 constexpr int32_t kTinyTier = 1;
 constexpr int32_t kMediumTier = 3;
 constexpr int32_t kLargeTier = 4;
@@ -158,7 +165,7 @@ TEST_CASE_METHOD(CapabilityFixture,
         const char* text = lv_dropdown_get_text(dropdown);
         return std::string(text ? text : "");
     };
-    REQUIRE(wait_until([&] { return shown() == "Not set (limited)"; }));
+    REQUIRE(wait_until([&] { return shown() == country_label("Not set (limited)"); }));
     CHECK(lv_dropdown_get_selected(dropdown) == 0);
 }
 
@@ -179,7 +186,7 @@ TEST_CASE_METHOD(CapabilityFixture,
     CHECK(static_cast<int>(lv_dropdown_get_selected(dropdown)) == de);
     // Closed, it shows the code alone; the open list carries the name.
     REQUIRE(lv_dropdown_get_text(dropdown) != nullptr);
-    CHECK(std::string(lv_dropdown_get_text(dropdown)) == "DE");
+    CHECK(std::string(lv_dropdown_get_text(dropdown)) == country_label("DE"));
 }
 
 TEST_CASE_METHOD(CapabilityFixture,
@@ -196,13 +203,13 @@ TEST_CASE_METHOD(CapabilityFixture,
         const char* text = lv_dropdown_get_text(dropdown);
         return std::string(text ? text : "");
     };
-    REQUIRE(wait_until([&] { return shown() == "Not set (limited)"; }));
+    REQUIRE(wait_until([&] { return shown() == country_label("Not set (limited)"); }));
 
     settings.set_language("ru");
     helix::ui::UpdateQueue::instance().drain();
-    const std::string hint = lv_tr("Not set (limited)");
+    const std::string hint = country_label(lv_tr("Not set (limited)"));
     const std::string not_set = lv_tr("Not set");
-    REQUIRE(hint != "Not set (limited)");
+    REQUIRE(hint != "Country: Not set (limited)");
     CHECK(shown() == hint);
     CHECK(std::string(lv_dropdown_get_options(dropdown)).rfind(not_set + "\n", 0) == 0);
     settings.set_language("en");
@@ -227,7 +234,7 @@ TEST_CASE_METHOD(CapabilityFixture,
     helix::ui::UpdateQueue::instance().drain();
     CHECK(static_cast<int>(lv_dropdown_get_selected(dropdown)) == de);
     REQUIRE(lv_dropdown_get_text(dropdown) != nullptr);
-    CHECK(std::string(lv_dropdown_get_text(dropdown)) == "DE");
+    CHECK(std::string(lv_dropdown_get_text(dropdown)) == country_label("DE"));
     settings.set_language("en");
 }
 
@@ -375,12 +382,12 @@ TEST_CASE_METHOD(CapabilityFixture,
     };
     // A 2.4 GHz-only radio loses nothing in the world domain, so no hint.
     REQUIRE(wait_until([&] { return Access::radio_country_read(overlay); }));
-    REQUIRE(shown() == "Not set");
+    REQUIRE(shown() == country_label("Not set"));
 
     five_ghz->store(true);
     Access::populate_network_list(overlay, {WiFiNetwork("Fast", 80, true, "WPA2", 5180)});
 
-    CHECK(shown() == "Not set (limited)");
+    CHECK(shown() == country_label("Not set (limited)"));
 }
 
 TEST_CASE_METHOD(CapabilityFixture,
@@ -410,7 +417,7 @@ TEST_CASE_METHOD(CapabilityFixture,
     // Until the new radio's country is read, no hint may come from the old one.
     Access::populate_network_list(overlay, {WiFiNetwork("Fast", 80, true, "WPA2", 5180)});
     const char* text = lv_dropdown_get_text(dropdown);
-    CHECK(std::string(text ? text : "") == "Not set");
+    CHECK(std::string(text ? text : "") == country_label("Not set"));
 }
 
 TEST_CASE_METHOD(CapabilityFixture,
@@ -426,7 +433,7 @@ TEST_CASE_METHOD(CapabilityFixture,
     // on a narrow tier it reads the plain not-set label.
     REQUIRE(wait_until([&] { return Access::radio_country_read(overlay); }));
     REQUIRE(lv_dropdown_get_text(dropdown) != nullptr);
-    CHECK(std::string(lv_dropdown_get_text(dropdown)) == lv_tr("Not set"));
+    CHECK(std::string(lv_dropdown_get_text(dropdown)) == country_label(lv_tr("Not set")));
 }
 
 TEST_CASE_METHOD(CapabilityFixture, "Narrow tiers fold each IPv4 entry into the IP line",

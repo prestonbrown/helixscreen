@@ -1465,7 +1465,7 @@ translations:
   Couldn't save the printer's gate map: Nie udało się zapisać mapy gate'ów drukarki
   Couldn't save to Spoolman. Nothing changed on this printer.: Nie udało się zapisać w Spoolman. Na tej drukarce nic się nie zmieniło.
   Couldn't set the backup: Nie udało się ustawić zapasu
-  Country: Kraj
+  'Country: {}': 'Kraj: {}'
   Cover open: Pokrywa otwarta
   Crash Report: Raport awarii
   Crash report sent — thank you!: Raport awarii wysłany — dziękujemy!

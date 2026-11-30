@@ -1404,7 +1404,7 @@ translations:
   Couldn't save the printer's gate map: Impossibile salvare la mappa dei gate della stampante
   Couldn't save to Spoolman. Nothing changed on this printer.: Impossibile salvare su Spoolman. Nulla è stato modificato su questa stampante.
   Couldn't set the backup: Impossibile impostare la riserva
-  Country: Paese
+  'Country: {}': 'Paese: {}'
   Cover open: Coperchio aperto
   Crash Report: Rapporto di crash
   Crash report sent — thank you!: Report crash inviato — grazie!

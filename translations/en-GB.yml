@@ -1405,7 +1405,7 @@ translations:
   Couldn't save the printer's gate map: ''
   Couldn't save to Spoolman. Nothing changed on this printer.: ''
   Couldn't set the backup: ''
-  Country: ''
+  'Country: {}': ''
   Cover open: ''
   Crash Report: ''
   Crash report sent — thank you!: ''
