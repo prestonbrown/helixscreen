@@ -82,7 +82,8 @@ std::string tool_label_in_form(LaneNoun noun, std::string_view name, int index,
     const std::string code = generated ? std::string(name) : tool_label(index);
     if (form != ToolLabelForm::Full)
         return code;
-    // Counting from zero, "Tool 0" already says T0; the pair would repeat it.
+    // Where the G-code name is the number the label shows ("Tool 2" for a T2,
+    // or "Tool 0" counting from zero), the pair would only repeat it.
     if (generated && code == tool_label(lane_number(index)))
         return tool_name_label(noun, name, index);
     return fmt::format(lv_tr("{} ({})"), tool_name_label(noun, name, index), code);
@@ -391,6 +392,21 @@ std::string active_backend_head_name_label(const AmsBackend& backend, int head) 
         head_for_extruder(backend_head_extruder(backend, backend.get_system_info(), head));
     return identity.index < 0 ? active_head_name_label_for_tool(head)
                               : active_head_name_label(identity);
+}
+
+std::string active_slot_head_label(const AmsBackend& backend, const AmsSystemInfo& info, int slot,
+                                   ToolLabelForm form) {
+    if (slot < 0)
+        return {};
+    if (const auto head = backend.head_for_slot(slot)) {
+        const HeadIdentity identity =
+            head_for_extruder(backend_head_extruder(backend, info, *head));
+        if (identity.index >= 0)
+            return active_head_label(identity, form);
+    }
+    const SlotInfo* s = info.get_slot_global(slot);
+    const int mapped = s ? s->mapped_tool : -1;
+    return active_head_label_for_tool(mapped >= 0 ? mapped : slot, form);
 }
 
 std::string active_slot_head_name_label(const AmsBackend& backend, int slot) {

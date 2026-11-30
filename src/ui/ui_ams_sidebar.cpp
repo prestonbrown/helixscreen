@@ -1551,7 +1551,7 @@ std::string mounted_tool_text(int active_tool) {
         return lv_tr("No tool mounted");
     }
     return fmt::format(fmt::runtime(lv_tr("Mounted: {}")),
-                       active_head_name_label_for_tool(active_tool));
+                       active_head_label_for_tool(active_tool, ToolLabelForm::Full));
 }
 
 void AmsOperationSidebar::refresh_button_gating() {

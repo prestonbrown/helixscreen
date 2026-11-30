@@ -818,7 +818,9 @@ TEST_CASE_METHOD(ToolSwitcherFixture, "the AMS sidebar's mounted line names the 
             left = t.index;
     }
     REQUIRE(left >= 0);
-    CHECK(ui::mounted_tool_text(left) == fmt::format(fmt::runtime(lv_tr("Mounted: {}")), "Left"));
+    // A configured name, with the G-code name it answers to.
+    CHECK(ui::mounted_tool_text(left).find("Left") != std::string::npos);
+    CHECK(ui::mounted_tool_text(left).find(ui::tool_label(left)) != std::string::npos);
     CHECK(ui::mounted_tool_text(-1) == lv_tr("No tool mounted"));
 }
 
@@ -887,4 +889,49 @@ TEST_CASE_METHOD(ToolSwitcherFixture, "the AMS overview badges each toolhead as 
     lv_obj_delete(canvas);
     // The numbers the switcher shows, never E<n>.
     CHECK(drawn == std::vector<std::string>{"1", "2", "3"});
+}
+
+TEST_CASE_METHOD(ToolSwitcherFixture,
+                 "a loaded head gives its G-code name only where it is another number",
+                 "[widget_size][tool_switcher][loaded_card]") {
+    configure_named_tools({"T0", "T1", "T2"});
+    const ReorderedHeads backend(true);
+    const helix::AmsSystemInfo info = backend.get_system_info();
+    // Slot 1 feeds the head on extruder, which answers to T0.
+    const std::string name =
+        ui::active_head_name_label(ToolState::instance().head_identity_for_extruder("extruder"));
+
+    const std::string apart = ui::active_slot_head_label(backend, info, 1, ui::ToolLabelForm::Full);
+    CAPTURE(apart);
+    CHECK(apart.rfind(name, 0) == 0);
+    CHECK(apart.find("T0") != std::string::npos);
+
+    // Counting from zero that head shows 0 and answers to T0: the code would repeat it.
+    ui::set_lane_numbering_from_zero(true);
+    const std::string same = ui::active_slot_head_label(backend, info, 1, ui::ToolLabelForm::Full);
+    const std::string zero_name =
+        ui::active_head_name_label(ToolState::instance().head_identity_for_extruder("extruder"));
+    ui::set_lane_numbering_from_zero(false);
+    CAPTURE(same);
+    CHECK(same.rfind(zero_name, 0) == 0);
+    CHECK(same.find("T0") == std::string::npos);
+}
+
+TEST_CASE_METHOD(ToolSwitcherFixture,
+                 "the mounted line gives a head's G-code name only where it is another number",
+                 "[widget_size][tool_switcher][loaded_card]") {
+    configure_named_tools({"T0", "T1", "T2"});
+    // Counted from 1 the second head shows 2 and answers to T1.
+    const std::string apart = ui::mounted_tool_text(1);
+    CAPTURE(apart);
+    CHECK(apart.find(ui::active_head_name_label_for_tool(1)) != std::string::npos);
+    CHECK(apart.find("T1") != std::string::npos);
+    // Counting from zero it shows 1 and answers to T1: the code would repeat it.
+    ui::set_lane_numbering_from_zero(true);
+    const std::string same = ui::mounted_tool_text(1);
+    const std::string name = ui::active_head_name_label_for_tool(1);
+    ui::set_lane_numbering_from_zero(false);
+    CAPTURE(same);
+    CHECK(same.find(name) != std::string::npos);
+    CHECK(same.find("T1") == std::string::npos);
 }
