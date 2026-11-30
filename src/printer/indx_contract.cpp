@@ -109,11 +109,6 @@ bool read_tool_positions(const json& obj, Reading& r) {
         r.no_heat_tools = std::move(tools);
         saw = true;
     }
-    auto dc = obj.find("docks_calibrated");
-    if (dc != obj.end() && dc->is_boolean()) {
-        r.docks_calibrated = dc->get<bool>();
-        saw = true;
-    }
     return saw;
 }
 
@@ -167,7 +162,7 @@ std::optional<Reading> read_status(const nlohmann::json& status) {
             if (auto* screen = helix::json_util::find_object(value, "screen")) {
                 if (const auto dc =
                         helix::json_util::read_field<bool>(*screen, "docks_calibrated")) {
-                    r.screen_docks_calibrated = *dc;
+                    r.docks_calibrated = *dc;
                     saw = true;
                 }
             }
@@ -218,7 +213,6 @@ void merge(Reading& into, const Reading& update) {
     take(into.tool_count, update.tool_count);
     take(into.no_heat_tools, update.no_heat_tools);
     take(into.docks_calibrated, update.docks_calibrated);
-    take(into.screen_docks_calibrated, update.screen_docks_calibrated);
     take(into.presets, update.presets);
     for (const auto& [tool, id] : update.tool_spool_ids) {
         into.tool_spool_ids[tool] = id;
@@ -247,7 +241,6 @@ Contract check_contract(const PrinterDiscovery& hw) {
     c.has_manual_tool_seat = hw.has_macro(kManualSeat);
     c.has_manual_tool_recovery = c.has_manual_tool_seat && hw.has_macro(kManualRemove);
     c.has_set_tool_filament = hw.has_macro(kSetToolFilament);
-    c.has_screen_api = hw.has_indx_api();
     return c;
 }
 
@@ -277,13 +270,11 @@ nlohmann::json required_status_objects(const PrinterDiscovery& hw) {
         return objects;
     }
     objects["save_variables"] = json::array({"variables"});
-    if (hw.has_indx_api()) {
-        objects["indx_api"] = json::array({"screen"});
-    }
+    // Klipper answers only for objects that exist, so this costs nothing on
+    // INDX Macros, which has no indx_api.
+    objects["indx_api"] = json::array({"screen"});
     if (hw.has_macro(kToolPositions)) {
-        objects[macro_object(hw, kToolPositions)] =
-            hw.has_indx_api() ? json::array({"tool_count", "no_heat_tools"})
-                              : json::array({"tool_count", "no_heat_tools", "docks_calibrated"});
+        objects[macro_object(hw, kToolPositions)] = json::array({"tool_count", "no_heat_tools"});
     }
     if (hw.has_macro(kToolchangeVars)) {
         objects[macro_object(hw, kToolchangeVars)] = json::array({"toolhead_state", "mode"});
@@ -376,9 +367,7 @@ std::string motion_blocked_reason(const Contract& contract, const Reading& state
     if (auto reason = contract_or_seat_reason(contract, state); !reason.empty()) {
         return reason;
     }
-    const auto& docks =
-        contract.has_screen_api ? state.screen_docks_calibrated : state.docks_calibrated;
-    if (docks.has_value() && !*docks) {
+    if (state.docks_calibrated.has_value() && !*state.docks_calibrated) {
         return lv_tr("INDX dock positions are not calibrated");
     }
     return {};

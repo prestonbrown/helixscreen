@@ -204,20 +204,11 @@ TEST_CASE("INDX: subscriptions name the contract objects in their configured cas
               .empty());
 }
 
-TEST_CASE("INDX: indx_api replaces TOOL_POSITIONS.docks_calibrated in the subscription",
+TEST_CASE("INDX: docks_calibrated comes from indx_api.screen, never TOOL_POSITIONS",
           "[ams][indx][discovery][indx_api]") {
-    auto macros_only = discover(indx_objects(2));
-    CHECK_FALSE(indx::check_contract(macros_only).has_screen_api);
-    auto subs = indx::required_status_objects(macros_only);
-    CHECK_FALSE(subs.contains("indx_api"));
-    CHECK(subs["gcode_macro TOOL_POSITIONS"] ==
-          json::array({"tool_count", "no_heat_tools", "docks_calibrated"}));
-
-    json objects = indx_objects(2);
-    objects.push_back("indx_api");
-    auto suite = discover(objects);
-    CHECK(indx::check_contract(suite).has_screen_api);
-    subs = indx::required_status_objects(suite);
+    // indx_api is asked for whether or not it is listed: Klipper answers only
+    // for objects that exist.
+    auto subs = indx::required_status_objects(discover(indx_objects(2)));
     CHECK(subs["indx_api"] == json::array({"screen"}));
     CHECK(subs["gcode_macro TOOL_POSITIONS"] == json::array({"tool_count", "no_heat_tools"}));
 }
@@ -270,7 +261,8 @@ TEST_CASE("INDX: TOOL_POSITIONS fields, in any key case", "[ams][indx][status]")
     REQUIRE(r.has_value());
     CHECK(r->tool_count == 6);
     CHECK(r->no_heat_tools == std::set<int>{5});
-    CHECK(r->docks_calibrated == false);
+    // On the INDX Suite this is a trust-the-config option, not "docks measured".
+    CHECK_FALSE(r->docks_calibrated.has_value());
 }
 
 TEST_CASE("INDX: indx_api.screen.docks_calibrated is read and merged",
@@ -278,14 +270,13 @@ TEST_CASE("INDX: indx_api.screen.docks_calibrated is read and merged",
     auto r = indx::read_status(
         json{{"indx_api", {{"screen", {{"docks_calibrated", true}, {"seat_suspect", -1}}}}}});
     REQUIRE(r.has_value());
-    CHECK(r->screen_docks_calibrated == true);
-    CHECK_FALSE(r->docks_calibrated.has_value());
+    CHECK(r->docks_calibrated == true);
 
     indx::Reading held = *r;
     auto later = indx::read_status(json{{"indx_api", {{"screen", {{"docks_calibrated", false}}}}}});
     REQUIRE(later.has_value());
     indx::merge(held, *later);
-    CHECK(held.screen_docks_calibrated == false);
+    CHECK(held.docks_calibrated == false);
 
     // A screen object without the key, or with null, is no news.
     CHECK_FALSE(indx::read_status(json{{"indx_api", {{"screen", {{"docks_calibrated", nullptr}}}}}})
@@ -379,23 +370,14 @@ TEST_CASE("INDX: motion refused on an unrecognized contract, seat fault, uncalib
     CHECK_FALSE(indx::motion_blocked_reason(ok, state).empty());
 }
 
-TEST_CASE("INDX: with indx_api published, only screen.docks_calibrated gates motion",
+TEST_CASE("INDX: unknown dock calibration never refuses motion",
           "[ams][indx][commands][indx_api]") {
-    indx::Contract suite;
-    suite.recognized = true;
-    suite.has_screen_api = true;
-
-    // On the Suite TOOL_POSITIONS.docks_calibrated is a trust-the-config option.
+    indx::Contract ok;
+    ok.recognized = true;
     indx::Reading state;
-    state.docks_calibrated = false;
-    CHECK(indx::motion_blocked_reason(suite, state).empty());
-
-    state.screen_docks_calibrated = true;
-    CHECK(indx::motion_blocked_reason(suite, state).empty());
-
-    state.screen_docks_calibrated = false;
+    CHECK(indx::motion_blocked_reason(ok, state).empty());
     state.docks_calibrated = true;
-    CHECK_FALSE(indx::motion_blocked_reason(suite, state).empty());
+    CHECK(indx::motion_blocked_reason(ok, state).empty());
 }
 
 // ============================================================================

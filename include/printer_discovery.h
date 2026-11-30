@@ -292,11 +292,6 @@ class PrinterDiscovery {
         return has_indx_;
     }
 
-    /// INDX's own screen API, an `indx_api` object (the INDX Suite).
-    [[nodiscard]] bool has_indx_api() const {
-        return has_indx_api_;
-    }
-
     /// The `save_variables` object exists.
     [[nodiscard]] bool has_save_variables() const {
         return has_save_variables_;
@@ -539,8 +534,8 @@ class PrinterDiscovery {
     /// @brief Every filament-system presence flag and count, for the same
     /// purpose. A new flag or count joins here beside its member.
     [[nodiscard]] std::vector<int> filament_system_facts() const {
-        return {has_snapmaker_, has_afc_lite_, has_zmod_afclite_,    has_zmod_afc(),
-                has_indx_,      has_indx_api_, has_openams_manager_, qidi_box_slot_count_};
+        return {has_snapmaker_, has_afc_lite_,        has_zmod_afclite_,   has_zmod_afc(),
+                has_indx_,      has_openams_manager_, qidi_box_slot_count_};
     }
 
     /// @brief All detected AMS/filament systems (may include multiple backends)
@@ -1255,7 +1250,6 @@ class PrinterDiscovery {
     bool has_medusahc_ = false;
     std::string medusahc_object_name_;
     bool has_indx_ = false;
-    bool has_indx_api_ = false;
     bool has_save_variables_ = false;
     bool has_mod_params_ = false;
     bool has_spoollink_ = false;
