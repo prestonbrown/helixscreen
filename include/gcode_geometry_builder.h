@@ -389,6 +389,14 @@ struct RibbonGeometry {
         return total;
     }
 
+    /// What this geometry holds once drawn: memory_usage() plus the VBOs the
+    /// renderer expands its strips into (expand_strips: six PackedVertex each).
+    /// The moving mesh is not included; ask it separately.
+    size_t drawn_memory_usage() const {
+        size_t own = memory_usage() - (moving_mesh ? moving_mesh->memory_usage() : 0);
+        return own + strips.size() * 6 * PackedVertex::stride();
+    }
+
     /**
      * @brief Expand a run of triangle strips into packed GPU vertices.
      *

@@ -657,11 +657,9 @@ RibbonGeometry GeometryBuilder::build(const ParsedGCodeFile& gcode,
                     spdlog::info("[GCode::Builder] Build cancelled during emission");
                     return {};
                 }
-                // The GPU copy of every strip so far is part of what this
-                // build will cost, the same as the tier estimate counts it.
-                size_t current_mem =
-                    geometry.memory_usage() +
-                    geometry.strips.size() * GeometryBudgetManager::kUploadBytesPerStrip;
+                // The VBOs every strip so far expands into are part of what
+                // this build will cost.
+                size_t current_mem = geometry.drawn_memory_usage();
                 float threshold = static_cast<float>(budget_limit_bytes_) *
                                   GeometryBudgetManager::kBudgetThreshold;
                 if (static_cast<float>(current_mem) > threshold) {

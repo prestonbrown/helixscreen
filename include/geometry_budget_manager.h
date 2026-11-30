@@ -3,6 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <string>
 
 namespace helix {
@@ -36,17 +37,19 @@ class GeometryBudgetManager {
     static constexpr size_t kTrisPerSegN4 = 11;
 
     // Triangles per drawable segment a build makes at each tier's own
-    // simplification tolerance: the most any of the 18 files in
-    // assets/test_gcodes/ made (#2227). These price a tier's bytes; the
-    // kTrisPerSeg* figures above gate the GPU and are not the same question.
-    //   N16 at 0.01 mm: 39.8 to 59.6        N8 at 0.2 or 0.01 mm: 6.8 to 27.8
-    //   N4 at 1.0 mm:   1.7 to 6.6          N4 at 2.0 mm (aggressive): 1.5 to 6.0
-    //   N4 at 0.01 mm (triangle-capped): 5.6 to 11.9
-    static constexpr size_t kBuildTrisPerSegN16 = 60;
-    static constexpr size_t kBuildTrisPerSegN8 = 28;
-    static constexpr size_t kBuildTrisPerSegN4 = 7;
-    static constexpr size_t kBuildTrisPerSegN4Aggressive = 6;
-    static constexpr size_t kBuildTrisPerSegN4Fine = 12;
+    // simplification tolerance, over the 18 files in assets/test_gcodes/
+    // (#2227). How far a coarse tolerance simplifies depends on the file, so
+    // no per-segment rate predicts a build's cost: the fewest any file made
+    // picks the finest tier worth building, and the build's real size decides
+    // (settle_tier). The kTrisPerSeg* figures above gate the GPU instead.
+    //   N16 at 0.01 mm: 39.8 to 59.6        N8 at 0.2 mm: 6.8 to 23.4
+    //   N4 at 1.0 mm:   1.7 to 6.6          N4 at 2.0 mm: 1.5 to 6.0
+    static constexpr size_t kMinTrisPerSegN16 = 39;
+    static constexpr size_t kMinTrisPerSegN8 = 6;
+    static constexpr size_t kMinTrisPerSegN4 = 1;
+
+    /// The coarsest N4 rung's simplification tolerance.
+    static constexpr float kAggressiveToleranceMm = 2.0f;
 
     // What one strip (one tube face, two triangles) costs while a build is
     // alive. The compact geometry (shared vertices, strip indices, per-strip
@@ -91,13 +94,40 @@ class GeometryBudgetManager {
     static std::string render_driver_name_at(const std::string& drm_class_dir);
     std::string read_render_driver_name() const;
 
-    // Tier selection gates each tier's byte estimate against @p budget_bytes
-    // and, when @p max_triangles is nonzero, its triangle estimate against it
-    // too. A tier skipped for triangles falls through to the next; 0 disables
-    // the triangle check entirely. @p moving_mesh_triangles is the moving-mesh
-    // budget the viewer will build to (estimate_build_bytes); 0 for none.
+    // The finest tier worth building: each tier's lightest-file byte estimate
+    // gates against @p budget_bytes and, when @p max_triangles is nonzero, its
+    // triangle estimate against it too. A tier skipped for triangles falls
+    // through to the next; 0 disables the triangle check entirely.
+    // @p moving_mesh_triangles is the moving-mesh budget the viewer will build
+    // to (estimate_build_bytes); 0 for none. The tier a file draws at is
+    // settle_tier()'s answer, from real builds.
     BudgetConfig select_tier(size_t segment_count, size_t budget_bytes, size_t max_triangles = 0,
                              size_t moving_mesh_triangles = 0) const;
+
+    /// The next coarser rung of the ladder: N16, N8, N4 at 1.0 mm (0.01 mm
+    /// when triangle-capped), N4 at 2.0 mm, then tier 4 (no 3D).
+    static BudgetConfig next_tier(const BudgetConfig& config);
+
+    /// What one build at a rung really came to.
+    struct RungBuild {
+        size_t bytes = 0;      ///< Its compact geometry plus its GPU copy
+        size_t triangles = 0;  ///< Triangles the GPU will draw
+        bool exceeded = false; ///< The builder's in-build check stopped it
+        bool cancelled = false;
+    };
+
+    /// Whether a build of @p bytes and @p triangles fits @p budget_bytes with
+    /// the moving mesh it brings: one is built, at up to
+    /// @p moving_mesh_triangles, whenever the build has more triangles.
+    static bool build_fits(size_t bytes, size_t triangles, size_t moving_mesh_triangles,
+                           size_t budget_bytes);
+
+    /// Build rung by rung from @p start, through @p build, until one's real
+    /// cost fits its budget (build_fits). Returns that rung, or tier 4 when
+    /// none does or a build is cancelled. A tier is never kept on an estimate:
+    /// only a build that fits ends the walk.
+    BudgetConfig settle_tier(BudgetConfig start, size_t moving_mesh_triangles,
+                             const std::function<RungBuild(const BudgetConfig&)>& build) const;
 
     enum class BudgetAction { CONTINUE, DEGRADE, ABORT };
 

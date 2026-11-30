@@ -90,7 +90,7 @@ TEST_CASE("Budget: tier selection - small file gets Tier 1", "[gcode][budget]") 
 
 TEST_CASE("Budget: tier selection - medium file gets Tier 2", "[gcode][budget]") {
     GeometryBudgetManager mgr;
-    // 150K segs: N16 531MB > 300MB, N8 248MB < 300MB → Tier 2
+    // 150K segs at the lightest rates: N16 345MB > 300MB, N8 53MB < 300MB → Tier 2
     auto config = mgr.select_tier(150000, 300 * 1024 * 1024);
     REQUIRE(config.tier == 2);
     REQUIRE(config.tube_sides == 8);
@@ -101,11 +101,11 @@ TEST_CASE("Budget: dropped auxiliary mass must not cost a tier", "[gcode][budget
     // estimating from total_segments, which still counted them. A 4-color file
     // that is half tower was charged for the half that never becomes geometry.
     GeometryBudgetManager mgr;
-    const size_t budget = 300 * 1024 * 1024;
+    const size_t budget = 80 * 1024 * 1024;
 
     // 300K total segments, half of them prime tower.
-    // Charged in full:   N8 496MB > 300MB, N4 124MB < 300MB -> tier 3
-    // Charged drawable:  N8 248MB < 300MB                   -> tier 2
+    // Charged in full:   N8 106MB > 80MB, N4 18MB < 80MB -> tier 3
+    // Charged drawable:  N8 53MB < 80MB                 -> tier 2
     auto inflated = mgr.select_tier(300000, budget);
     auto drawable = mgr.select_tier(150000, budget);
 
@@ -123,16 +123,16 @@ TEST_CASE("Budget: dropped auxiliary mass must not cost 3D entirely", "[gcode][b
     GeometryBudgetManager mgr;
     const size_t budget = 100 * 1024 * 1024;
 
-    // Charged in full:  800K at aggressive N4 = 283MB, above 2x budget -> tier 4, no 3D
-    // Charged drawable: 300K at aggressive N4 = 106MB, within 2x budget -> tier 3, still 3D
-    REQUIRE(mgr.select_tier(800000, budget).tier == 4);
+    // Charged in full:  2M at N4 = 118MB, over budget -> tier 4, no 3D
+    // Charged drawable: 300K at N4 = 18MB              -> tier 3, still 3D
+    REQUIRE(mgr.select_tier(2'000'000, budget).tier == 4);
     REQUIRE(mgr.select_tier(300000, budget).tier == 3);
 }
 
 TEST_CASE("Budget: tier selection - large file gets Tier 3", "[gcode][budget]") {
     GeometryBudgetManager mgr;
-    // 300K segs: N8 496MB > 200MB, N4 124MB < 200MB → Tier 3
-    auto config = mgr.select_tier(300000, 200 * 1024 * 1024);
+    // 300K segs: N8 106MB > 100MB, N4 18MB < 100MB → Tier 3
+    auto config = mgr.select_tier(300000, 100 * 1024 * 1024);
     REQUIRE(config.tier == 3);
     REQUIRE(config.tube_sides == 4);
     REQUIRE(config.include_travels == false);
@@ -141,7 +141,7 @@ TEST_CASE("Budget: tier selection - large file gets Tier 3", "[gcode][budget]") 
 
 TEST_CASE("Budget: tier selection - massive file gets Tier 4", "[gcode][budget]") {
     GeometryBudgetManager mgr;
-    // 2M segs at aggressive N4 = 708MB >> 2 x 75MB → Tier 4
+    // 2M segs at N4 = 118MB > 75MB → Tier 4
     auto config = mgr.select_tier(2000000, 75 * 1024 * 1024);
     REQUIRE(config.tier == 4);
     REQUIRE(config.tube_sides == 0);
@@ -149,7 +149,7 @@ TEST_CASE("Budget: tier selection - massive file gets Tier 4", "[gcode][budget]"
 
 TEST_CASE("Budget: tier selection - tiny budget forces high tier", "[gcode][budget]") {
     GeometryBudgetManager mgr;
-    // 50K segs at N4 = 21MB > 10MB → aggressive Tier 3 or Tier 4
+    // 50K segs: N8 18MB > 10MB → Tier 3 or Tier 4
     auto config = mgr.select_tier(50000, 10 * 1024 * 1024);
     REQUIRE(config.tier >= 3);
 }
@@ -221,7 +221,7 @@ TEST_CASE("Budget: triangle-capped tiers keep the fine simplification tolerance"
     REQUIRE_FALSE(uncapped.triangle_capped);
 
     // Byte-limited tier 3 (small budget, no cap) keeps its coarse tolerance.
-    auto byte_limited = mgr.select_tier(300000, 200 * 1024 * 1024, 0);
+    auto byte_limited = mgr.select_tier(300000, 100 * 1024 * 1024, 0);
     REQUIRE(byte_limited.tier == 3);
     REQUIRE(byte_limited.simplification_tolerance == 1.0f);
     REQUIRE_FALSE(byte_limited.triangle_capped);
@@ -234,13 +234,13 @@ TEST_CASE("Budget: tier 4 marks a cap-bound fallback, not a memory-bound one", "
     const size_t big_bytes = 512 * 1024 * 1024;
     const size_t cap = 1'000'000;
 
-    // Eiffel on a Pi 3B: 325k segments are 134MB at N4 (fits), 3.58M tris (does not).
+    // Eiffel on a Pi 3B: 325k segments are 19MB at N4 (fits), 3.58M tris (does not).
     auto eiffel = mgr.select_tier(325589, big_bytes, cap);
     REQUIRE(eiffel.tier == 4);
     REQUIRE(eiffel.triangle_capped);
 
-    // 1.5M segments are 620MB at N4: over the byte budget too, so no 3D at all.
-    auto too_big = mgr.select_tier(1'500'000, big_bytes, cap);
+    // 10M segments are 590MB at N4: over the byte budget too, so no 3D at all.
+    auto too_big = mgr.select_tier(10'000'000, big_bytes, cap);
     REQUIRE(too_big.tier == 4);
     REQUIRE_FALSE(too_big.triangle_capped);
 
@@ -261,10 +261,10 @@ TEST_CASE("Budget: explicit zero triangle cap matches the two-argument form", "[
 // only without the mesh does not fit (#2227).
 TEST_CASE("Budget: a tier that needs a moving mesh is charged for it", "[gcode][budget][2227]") {
     GeometryBudgetManager mgr;
-    const size_t budget = 200 * 1024 * 1024;
+    const size_t budget = 150 * 1024 * 1024;
     const size_t pi5_moving = 1'360'000;
 
-    // 50K segments: N16 is 3M tris = 177MB alone, plus a 1.36M-tri mesh = 257MB.
+    // 50K segments: N16 is 1.95M tris = 115MB alone, plus a 1.36M-tri mesh = 195MB.
     REQUIRE(mgr.select_tier(50000, budget, 0, 0).tier == 1);
     REQUIRE(mgr.select_tier(50000, budget, 0, pi5_moving).tier == 2);
 
@@ -273,42 +273,118 @@ TEST_CASE("Budget: a tier that needs a moving mesh is charged for it", "[gcode][
             GeometryBudgetManager::estimate_build_bytes(1'000'000, 0));
 }
 
-// The estimate is checked against a real build: the geometry the builder makes
-// plus the VBOs the renderer expands it into (six PackedVertex per strip), the
-// two a viewer holds once it has drawn. kBuildTrisPerSeg* is the most any test file made,
-// so the estimate may run over, but never under (#2227).
-TEST_CASE("Budget: the tier estimate covers a real build and its upload buffers",
-          "[gcode][budget][2227]") {
+namespace {
+
+ParsedGCodeFile parse_test_file(const char* path) {
     GCodeParser parser;
-    helix::text_io::LineReader reader("assets/test_gcodes/3DBenchy.gcode");
+    helix::text_io::LineReader reader(path);
     REQUIRE(reader);
     std::string line;
     while (reader.next(line)) {
         parser.parse_line(line);
     }
-    const ParsedGCodeFile file = parser.finalize(/*whole_file=*/true);
-    REQUIRE(file.drawable_segments > 80000);
+    return parser.finalize(/*whole_file=*/true);
+}
 
-    // Tier 1's own options, as the viewer's initial load passes them.
+/// A rung built the way the viewer's initial load builds it.
+RibbonGeometry build_rung(const ParsedGCodeFile& file,
+                          const GeometryBudgetManager::BudgetConfig& config) {
     GeometryBuilder builder;
     builder.set_layer_height(file.layer_height_mm);
     if (file.extrusion_width_mm > 0.0f) {
         builder.set_extrusion_width(file.extrusion_width_mm);
     }
-    builder.set_budget_tube_sides(16);
-    const SimplificationOptions opts{
-        .tolerance_mm = 0.01f, .min_segment_length_mm = 0.05f, .max_direction_change_deg = 15.0f};
-    RibbonGeometry geometry = builder.build(file, opts);
-    REQUIRE_FALSE(geometry.strips.empty());
+    builder.set_budget_tube_sides(config.tube_sides);
+    const SimplificationOptions opts{.tolerance_mm = config.simplification_tolerance,
+                                     .min_segment_length_mm = 0.05f,
+                                     .max_direction_change_deg = config.tier >= 3   ? 45.0f
+                                                                 : config.tier == 2 ? 30.0f
+                                                                                    : 15.0f};
+    return builder.build(file, opts);
+}
 
-    const size_t actual =
-        geometry.memory_usage() + geometry.strips.size() * 6 * PackedVertex::stride();
+} // namespace
+
+// The start tier is priced at the lightest test file's rate, so it never skips
+// a tier a real build would have fit: a real N16 Benchy, drawn, is never
+// cheaper than that price (#2227).
+TEST_CASE("Budget: the lightest-file estimate never prices a real build above its cost",
+          "[gcode][budget][2227]") {
+    const ParsedGCodeFile file = parse_test_file("assets/test_gcodes/3DBenchy.gcode");
+    REQUIRE(file.drawable_segments > 80000);
+    GeometryBudgetManager mgr;
+    const auto n16 =
+        mgr.select_tier(file.drawable_segments, GeometryBudgetManager::kMaxBudgetBytes);
+    REQUIRE(n16.tube_sides == 16);
+
+    const RibbonGeometry geometry = build_rung(file, n16);
     const size_t estimate = GeometryBudgetManager::estimate_build_bytes(
-        file.drawable_segments * GeometryBudgetManager::kBuildTrisPerSegN16, 0);
-    INFO("actual " << actual / 1048576 << "MB, estimate " << estimate / 1048576 << "MB, "
-                   << geometry.strips.size() << " strips");
-    CHECK(estimate >= actual);
-    CHECK(estimate <= actual + actual / 2);
+        file.drawable_segments * GeometryBudgetManager::kMinTrisPerSegN16, 0);
+    INFO("drawn " << geometry.drawn_memory_usage() / 1048576 << "MB, estimate "
+                  << estimate / 1048576 << "MB");
+    CHECK(estimate <= geometry.drawn_memory_usage());
+}
+
+// A rung is kept only on a build whose real size, with the moving mesh it
+// brings, fits; one that does not is replaced by the next coarser rung.
+TEST_CASE("Budget: settle_tier keeps the first rung whose real build fits",
+          "[gcode][budget][2227]") {
+    GeometryBudgetManager mgr;
+    const size_t budget = 100 * 1024 * 1024;
+    const size_t moving = 1'000'000; // 56MB of mesh when a build needs one
+    const auto start = mgr.select_tier(1000, budget);
+    REQUIRE(start.tier == 1);
+
+    std::vector<int> built_sides;
+    auto settle = [&](size_t n8_bytes, size_t n8_tris) {
+        built_sides.clear();
+        return mgr.settle_tier(start, moving, [&](const GeometryBudgetManager::BudgetConfig& c) {
+            built_sides.push_back(c.tube_sides);
+            GeometryBudgetManager::RungBuild built;
+            built.bytes = c.tube_sides == 16  ? 120u << 20
+                          : c.tube_sides == 8 ? n8_bytes
+                                              : 10u << 20;
+            built.triangles = c.tube_sides == 8 ? n8_tris : 0;
+            return built;
+        });
+    };
+
+    // N16 is over the budget; N8 fits alone and needs no mesh.
+    CHECK(settle(60u << 20, 500'000).tube_sides == 8);
+    CHECK(built_sides == std::vector<int>{16, 8});
+    // N8 fits alone but not with the mesh its 2M triangles bring: N4.
+    CHECK(settle(60u << 20, 2'000'000).tube_sides == 4);
+
+    // Nothing fits: no 3D.
+    const auto none =
+        mgr.settle_tier(start, moving, [](const GeometryBudgetManager::BudgetConfig&) {
+            GeometryBudgetManager::RungBuild built;
+            built.exceeded = true;
+            return built;
+        });
+    CHECK(none.tier == 4);
+}
+
+// exclude_object_test on a Pi 5: priced at the worst file's N8 rate it fell to
+// N4, but its real N8 build is about 50MB with no moving mesh (#2227).
+TEST_CASE("Budget: a file whose real N8 build fits a Pi 5 budget gets N8",
+          "[gcode][budget][2227]") {
+    const ParsedGCodeFile file = parse_test_file("assets/test_gcodes/exclude_object_test.gcode");
+    GeometryBudgetManager mgr;
+    const size_t budget = GeometryBudgetManager::kMaxBudgetBytes;
+    const size_t pi5_cap = 13'596'452;
+    const size_t pi5_moving = 1'359'645;
+
+    const auto start = mgr.select_tier(file.drawable_segments, budget, pi5_cap, pi5_moving);
+    const auto settled =
+        mgr.settle_tier(start, pi5_moving, [&](const GeometryBudgetManager::BudgetConfig& c) {
+            const RibbonGeometry geometry = build_rung(file, c);
+            GeometryBudgetManager::RungBuild built;
+            built.bytes = geometry.drawn_memory_usage();
+            built.triangles = geometry.extrusion_triangle_count + geometry.travel_triangle_count;
+            return built;
+        });
+    CHECK(settled.tube_sides == 8);
 }
 
 // Render-driver resolution: the triangle cap keys off the kernel driver behind
