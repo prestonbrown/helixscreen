@@ -770,8 +770,7 @@ ToolBadgeLabels compute_tool_badge_labels(const SystemToolLayout& layout,
     }
     out.labels.reserve(tools.size());
     for (const int tool : tools) {
-        out.labels.push_back(
-            helix::ui::active_head_label_for_tool(tool, helix::ui::ToolLabelForm::Short));
+        out.labels.push_back(helix::ui::active_toolhead_badge_label_for_tool(tool));
     }
 
     // A lone toolhead behind a hub reads the loaded lane's G-code tool: with one

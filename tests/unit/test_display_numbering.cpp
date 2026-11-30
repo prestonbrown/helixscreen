@@ -11,6 +11,7 @@
 #include "lvgl.h"
 #include "lvgl/src/others/translation/lv_translation.h"
 #include "test_helpers/zero_lane_numbering.h"
+#include "tool_state.h"
 
 #include <optional>
 #include <vector>
@@ -350,6 +351,20 @@ TEST_CASE("the Short form counts in the printer's own style", "[numbering][tool_
     CHECK(tool_label_in_form(LaneNoun::Tool, ToolNumberStyle::Physical, "T0", 0,
                              ToolLabelForm::Short) == "0");
     set_lane_numbering_from_zero(false);
+}
+
+TEST_CASE("a lane rig's toolhead badge keeps its extruder letter",
+          "[numbering][tool_style][2030]") {
+    // A head with no G-code name (tools name lanes): "E2" in either style.
+    const helix::HeadIdentity lane_head{{}, 1, {}};
+    for (const ToolNumberStyle style : {ToolNumberStyle::Physical, ToolNumberStyle::Gcode}) {
+        CHECK(head_toolhead_badge_label(style, lane_head) == extruder_label(1));
+    }
+    // A tool changer's head stays the narrow-cell number ("2"), or its T name.
+    const helix::HeadIdentity changer_head{"T1", 1, {}};
+    CHECK(head_toolhead_badge_label(ToolNumberStyle::Physical, changer_head) == "2");
+    CHECK(head_toolhead_badge_label(ToolNumberStyle::Gcode, changer_head) == "T1");
+    CHECK(head_toolhead_badge_label(ToolNumberStyle::Physical, helix::HeadIdentity{}).empty());
 }
 
 TEST_CASE("the Code form is the same in both styles", "[numbering][tool_style]") {
