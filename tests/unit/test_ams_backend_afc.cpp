@@ -9473,6 +9473,23 @@ TEST_CASE("AFC console load routes the lane it works, an eject keeps none",
     CHECK(h.get_system_info().path_active_slot() == -1);
 }
 
+TEST_CASE("AFC frame without current_load leaves the loaded lane seated", "[ams][afc][dispatch]") {
+    AfcDispatchAckHelper h;
+    h.feed_afc({{"current_load", "lane1"}});
+    REQUIRE(h.get_system_info().filament_loaded);
+    REQUIRE(h.get_system_info().current_slot == 0);
+
+    // A frame that does not mention current_load says nothing about the toolhead.
+    h.feed_afc({{"current_lane", nullptr}});
+    CHECK(h.get_system_info().filament_loaded);
+    CHECK(h.get_system_info().current_slot == 0);
+
+    // An explicit null current_load is the unload.
+    h.feed_afc({{"current_load", nullptr}});
+    CHECK_FALSE(h.get_system_info().filament_loaded);
+    CHECK(h.get_system_info().current_slot == -1);
+}
+
 namespace helix {
 /// AFC against a real MoonrakerAPI over the mock client, with no execute_gcode
 /// override, so the macro ack reaches dispatch_operation through the base
