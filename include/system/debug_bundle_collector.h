@@ -31,7 +31,7 @@ namespace helix {
  */
 struct PrinterSnapshot {
     bool captured = false;       ///< false = default-constructed, never filled
-    std::string model;           ///< PrinterState::get_printer_type(), copied
+    std::string model;           ///< PrinterState::profile_state().printer_type(), copied
     std::string klipper_version; ///< klipper_version subject, "" if unset
     int connection_state = -1;   ///< printer_connection_state subject; -1 = unavailable
     int klippy_state = -1;       ///< klippy_state subject; -1 = unavailable
@@ -137,8 +137,8 @@ class DebugBundleCollector {
     /// Read PrinterState and its LVGL subjects into plain data.
     ///
     /// MAIN THREAD ONLY. lv_subject_get_string() hands back the subject's live
-    /// buffer, and PrinterState::get_printer_type() returns a reference to a
-    /// member with no mutex, so both must be copied where the writer cannot be
+    /// buffer, and the profile state's printer_type() returns a reference to
+    /// a member with no mutex, so both must be copied where the writer cannot be
     /// running concurrently.
     static PrinterSnapshot snapshot_printer_state();
 
@@ -606,14 +606,13 @@ class DebugBundleCollector {
     /// `max_repeats` occurrences, in place. The final `tail_lines` ship verbatim
     /// so the shutdown dump is never thinned.
     ///
-    /// Deliberately shape-based rather than a list of known-noisy prefixes. The
-    /// first version of this special-cased Klipper's per-second "Stats " line,
-    /// which was the only padding in the sample it was written against — on a
-    /// real ZMOD AD5X log the dominant noise turned out to be a 4-line
+    /// Deliberately shape-based rather than a list of known-noisy prefixes. A
+    /// list of Klipper's per-second "Stats " line alone would miss what
+    /// dominates a real ZMOD AD5X log: a 4-line
     /// `toolhead: max_velocity/max_accel/...` dump repeated 7916 times, which
-    /// sailed straight through and made the shipped payload reach *less* far
-    /// than the unfiltered tail it replaced. Shape-collapse catches both, and
-    /// whatever the next firmware invents.
+    /// made a shipped payload reach *less* far than the unfiltered tail it
+    /// replaced. Shape-collapse catches both, and whatever the next firmware
+    /// invents.
     ///
     /// Measured on two real AD5X logs: a 4 MiB (~85 min) window of the 11.7 MB
     /// crash log condenses 36142 lines to ~1300 (~340 KiB) while keeping the MCU

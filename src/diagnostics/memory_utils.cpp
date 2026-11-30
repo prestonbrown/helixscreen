@@ -257,7 +257,7 @@ const char* known_program(const std::string& comm) {
 
 /// Printer-host services an interpreter runs, by a lowercase substring of one
 /// of its arguments. First match wins, so a name that contains another
-/// (moonraker-obico, KlipperScreen) comes before it.
+/// (moonraker-obico) comes before it.
 struct InterpretedService {
     const char* needle;
     const char* label;
@@ -414,7 +414,7 @@ MemoryInfo get_system_memory_info() {
     info.free_kb = static_cast<size_t>(parse_meminfo_kb(meminfo, "MemFree"));
     info.swap_free_kb = static_cast<size_t>(parse_meminfo_kb(meminfo, "SwapFree"));
 
-    // Fallback: if MemAvailable not present (older kernels), estimate from free + buffers/cache
+    // Fallback: if MemAvailable not present (older kernels), estimate from free
     if (info.available_kb == 0 && info.free_kb > 0) {
         info.available_kb = info.free_kb; // Conservative estimate
     }
@@ -430,7 +430,6 @@ MemoryInfo get_system_memory_info() {
     info.available_kb = info.free_kb;
 
 #elif defined(__APPLE__)
-    // macOS: Get total physical memory via sysctl-style approach
     // For available, we use a rough heuristic based on VM stats
     mach_port_t host = mach_host_self();
     vm_size_t page_size;
@@ -472,12 +471,10 @@ bool is_gcode_3d_render_safe(size_t file_size_bytes) {
         return file_size_bytes < GCodeMemoryLimits::kMaxFileSizeConstrained;
     }
 
-    // Check minimum available RAM
     if (mem.available_kb < GCodeMemoryLimits::kMinAvailableKb) {
         return false;
     }
 
-    // Determine max file size based on whether available memory is low
     size_t max_file_size = mem.is_low_memory() ? GCodeMemoryLimits::kMaxFileSizeConstrained
                                                : GCodeMemoryLimits::kMaxFileSizeNormal;
 
@@ -485,7 +482,6 @@ bool is_gcode_3d_render_safe(size_t file_size_bytes) {
         return false;
     }
 
-    // Estimate memory needed: file size * expansion factor
     size_t estimated_memory_kb = (file_size_bytes * GCodeMemoryLimits::kExpansionFactor) / 1024;
 
     // Check if we have enough headroom (need at least 2x the estimated memory as buffer)
@@ -515,7 +511,7 @@ bool is_gcode_2d_streaming_safe_impl(size_t file_size_bytes, size_t available_kb
         gcode::GCodeLayerCache::budget_tier_for_total_ram_kb(total_kb).budget_bytes / 1024;
     const size_t ghost_buffer_kb =
         (static_cast<size_t>(display_width) * static_cast<size_t>(display_height) * 4) / 1024;
-    constexpr size_t safety_margin_kb = 3 * 1024; // 3MB
+    constexpr size_t safety_margin_kb = 3 * 1024;
     const size_t spill_kb = cache_dir_is_ram_backed ? file_size_bytes / 1024 : 0;
 
     const size_t total_needed_kb =
@@ -530,7 +526,6 @@ bool is_gcode_2d_streaming_safe_impl(size_t file_size_bytes, size_t available_kb
 }
 
 bool is_gcode_2d_streaming_safe(size_t file_size_bytes) {
-    // Environment variable to force memory failure for testing
     if (helix::env_flag("HELIX_FORCE_GCODE_MEMORY_FAIL")) {
         spdlog::debug(
             "[memory_utils] HELIX_FORCE_GCODE_MEMORY_FAIL=1 - forcing memory check failure");
@@ -544,7 +539,6 @@ bool is_gcode_2d_streaming_safe(size_t file_size_bytes) {
         return file_size_bytes < 50 * 1024 * 1024;
     }
 
-    // Get display dimensions from LVGL at runtime
     int display_width = 800;  // fallback
     int display_height = 480; // fallback
     lv_display_t* disp = lv_display_get_default();

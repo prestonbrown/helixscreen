@@ -87,7 +87,7 @@ The callee-saved ones (x19-x28, r4-r10, rbx/r12-r15, s0-s7) are the ones a stack
 
 ### Stack overflows
 
-A handler that runs on the faulting stack has no room when that stack is what overflowed. `install()` gives the installing (main) thread a 64 KiB alternate signal stack and registers the fatal signals with `SA_ONSTACK`, so a main-thread overflow still writes crash.txt. `sigaltstack` is per thread: an overflow on any other thread (the Moonraker callbacks, workers) dies with no crash file. On musl builds threads get a 1 MiB stack from the link flags ([BUILD_SYSTEM.md](BUILD_SYSTEM.md#target-specifications)), which makes that much less likely. A SIGSEGV that leaves no crash.txt on a device where `HELIX_CRASH_TEST=1` does write one points at a non-main-thread stack overflow.
+A handler that runs on the faulting stack has no room when that stack is what overflowed. `install()` gives the installing (main) thread a 64 KiB alternate signal stack and registers the fatal signals with `SA_ONSTACK`, so a main-thread overflow still writes crash.txt. `sigaltstack` is per thread: every app-owned thread installs its own alternate stack through `helix::make_thread`, and an overflow on a thread the app does not own (a library's internal thread) dies with no crash file. On musl builds threads get a 1 MiB stack from the link flags ([BUILD_SYSTEM.md](BUILD_SYSTEM.md#target-specifications)), which makes that much less likely. A SIGSEGV that leaves no crash.txt on a device where `HELIX_CRASH_TEST=1` does write one points at a stack overflow on a thread without an alternate stack.
 
 ### Deaths the app cannot record
 
