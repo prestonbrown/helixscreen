@@ -167,6 +167,24 @@ SHAPES
     lacks "helix::Regex" "$output"
 }
 
+@test "the move-order gate catches std::move(X) after a read through X and stays quiet on the split form and opt-outs" {
+    local f="${BATS_TEST_TMPDIR}/move_shapes.cpp"
+    cat > "$f" <<'SHAPES'
+ModalStack::instance().assume_ownership(modal->backdrop(), std::move(modal));
+stack.adopt(m.backdrop(), std::move(m));
+// stack.adopt(m.backdrop(), std::move(m));
+stack.adopt(m->backdrop(), std::move(m)); // MOVE_ORDER_OK: test fixture
+lv_obj_t* backdrop = modal->backdrop();
+stack.adopt(backdrop, std::move(modal));
+stack.adopt(other->backdrop(), std::move(modal));
+SHAPES
+    run move_arg_order_offenders "$f"
+    [ "$status" -eq 0 ]
+    [ "${#lines[@]}" -eq 2 ]
+    contains ":1:" "$output"
+    contains ":2:" "$output"
+}
+
 @test "the event-sweep gate catches removal by index and stays quiet on named removal and opt-outs" {
     local f="${BATS_TEST_TMPDIR}/sweep_shapes.cpp"
     cat > "$f" <<'SHAPES'
