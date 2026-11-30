@@ -12,6 +12,7 @@
 #include "ui_ams_zone_overview_overlay.h"
 #include "ui_callback_helpers.h"
 #include "ui_component_keypad.h"
+#include "ui_dryer_halo.h"
 #include "ui_dryer_presentation.h"
 #include "ui_error_reporting.h"
 #include "ui_keyboard_manager.h"
@@ -241,6 +242,8 @@ lv_obj_t* AmsEnvironmentOverlay::create(lv_obj_t* parent) {
     duration_input_ = helix::ui::find_required(overlay_root_, "duration_input", get_name());
     humidity_target_input_ =
         helix::ui::find_required(overlay_root_, "humidity_target_input", get_name());
+    dryer_halo_.attach(lv_obj_find_by_name(overlay_root_, "dryer_halo"),
+                       lv_obj_find_by_name(overlay_root_, "unit_art_picture"));
 
     // These fields are filled by the numeric keypad, so they opt out of the software
     // keyboard <text_input> gives every textarea by default. Without this a tap raises
@@ -635,16 +638,14 @@ void AmsEnvironmentOverlay::on_deactivating(DeactivateReason) {
     env_humidity_observer_.reset();
     dryer_active_observer_.reset();
     dryer_temp_observer_.reset();
-    if (overlay_root_) {
-        helix::ui::unit_art_set_glow(lv_obj_find_by_name(overlay_root_, "unit_art_picture"),
-                                     helix::ui::UnitArtGlow::Off);
-    }
+    dryer_halo_.update(DryerHalo::Phase::Off, false);
 
     spdlog::debug("[{}] Deactivated", get_name());
 }
 
 void AmsEnvironmentOverlay::on_ui_destroyed() {
     // select_zone() and a confirmed keypad still write the dryer inputs while closed.
+    dryer_halo_.detach();
     temp_input_ = nullptr;
     duration_input_ = nullptr;
     humidity_target_input_ = nullptr;
@@ -695,8 +696,7 @@ void AmsEnvironmentOverlay::publish_selected_zone() {
         lv_subject_set_int(&no_dryer_visible_subject_, 1);
         lv_subject_set_int(&humidity_target_visible_subject_, 0);
         lv_subject_set_int(&drying_active_subject_, 0);
-        helix::ui::unit_art_set_glow(lv_obj_find_by_name(overlay_root_, "unit_art_picture"),
-                                     helix::ui::UnitArtGlow::Off);
+        dryer_halo_.update(DryerHalo::Phase::Off, false);
         lv_subject_set_int(&unit_logo_visible_subject_, 0);
         lv_subject_set_int(&unit_art_visible_subject_, 0);
         lv_subject_set_int(&humidity_visible_subject_, 0);
@@ -858,13 +858,20 @@ void AmsEnvironmentOverlay::publish_selected_zone() {
     // Drying active state
     lv_subject_set_int(&drying_active_subject_, dryer.active ? 1 : 0);
 
-    // A closed overlay can still publish, and a queued zone is waiting for the heater.
-    const bool heating_now = is_visible() && has_art && dryer.active &&
-                             zone.state != helix::printer::ZoneDryingState::Queued;
-    helix::ui::unit_art_set_glow(
-        unit_art, helix::ui::unit_art_glow_for(
-                      heating_now, DisplaySettingsManager::instance().get_animations_enabled(),
-                      helix::ui::reduced_effects()));
+    // The halo breathes behind the unit while it dries: brighter while the dryer climbs to
+    // its target, dimmer while it holds there. A closed overlay can still publish, and a
+    // queued zone is waiting for the heater.
+    const bool drying_now = is_visible() && (has_art || has_logo) && dryer.active &&
+                            zone.state != helix::printer::ZoneDryingState::Queued;
+    const bool climbing = dryer.phase == DryingPhase::Heating ||
+                          (dryer.phase == DryingPhase::Unknown && !dryer.is_at_temp(3.0f));
+    dryer_halo_.set_picture(has_art ? unit_art
+                                    : lv_obj_find_by_name(overlay_root_, "unit_picture_image"));
+    dryer_halo_.update(!drying_now ? DryerHalo::Phase::Off
+                       : climbing  ? DryerHalo::Phase::Heating
+                                   : DryerHalo::Phase::Holding,
+                       DisplaySettingsManager::instance().get_animations_enabled() &&
+                           !helix::ui::reduced_effects());
 
     if (dryer.active) {
         snprintf(drying_text_buf_, sizeof(drying_text_buf_), "%s",

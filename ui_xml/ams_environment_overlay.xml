@@ -92,21 +92,29 @@
                   width="1" height="100%" flex_grow="1" style_pad_all="0" flex_flow="column"
                   style_flex_cross_place="center" style_pad_gap="#space_xs" scrollable="false">
 
-            <!-- The picture's stage. Its padding is the room a drying animation draws
-                 in around the unit; the picture is contained and centered inside. -->
-            <lv_obj name="dryer_art_stage"
-                    width="100%" height="1" flex_grow="1" style_pad_all="#space_md" scrollable="false">
-              <unit_art name="unit_art_picture" width="100%" height="100%" align="center" tier="full">
-                <bind_flag_if_eq subject="ams_env_overlay_unit_art_visible" flag="hidden" ref_value="0"/>
-              </unit_art>
-              <!-- A unit without a drawing shows its logo in the drawing's place. -->
-              <lv_image name="unit_picture_image"
-                        width="100%" height="100%" align="center" inner_align="contain"
-                        bind_src="ams_env_overlay_unit_logo">
-                <bind_flag_if cond="ams_env_overlay_unit_art_visible eq 1 or ams_env_overlay_unit_logo_visible eq 0"
-                              flag="hidden"/>
-                <bind_style_if_eq name="styles.ams_logo_mono" subject="ams_env_overlay_unit_logo_color" ref_value="0"/>
-              </lv_image>
+            <!-- The picture's stage. While the unit dries, a breathing halo (DryerHalo)
+                 glows behind the picture over the whole stage; the frame's padding is
+                 the room the halo fades out in, so the card edge never clips it. The
+                 picture is contained and centered inside the frame. -->
+            <lv_obj name="dryer_art_stage" width="100%" height="1" flex_grow="1" style_pad_all="0" scrollable="false">
+              <lv_obj name="dryer_halo"
+                      width="100%" height="100%" align="center" style_pad_all="0" style_bg_opa="0"
+                      style_border_width="0" clickable="false" scrollable="false"/>
+              <lv_obj name="dryer_art_frame"
+                      width="100%" height="100%" align="center" style_pad_all="#space_lg" style_bg_opa="0"
+                      style_border_width="0" clickable="false" scrollable="false">
+                <unit_art name="unit_art_picture" width="100%" height="100%" align="center" tier="full">
+                  <bind_flag_if_eq subject="ams_env_overlay_unit_art_visible" flag="hidden" ref_value="0"/>
+                </unit_art>
+                <!-- A unit without a drawing shows its logo in the drawing's place. -->
+                <lv_image name="unit_picture_image"
+                          width="100%" height="100%" align="center" inner_align="contain"
+                          bind_src="ams_env_overlay_unit_logo">
+                  <bind_flag_if cond="ams_env_overlay_unit_art_visible eq 1 or ams_env_overlay_unit_logo_visible eq 0"
+                                flag="hidden"/>
+                  <bind_style_if_eq name="styles.ams_logo_mono" subject="ams_env_overlay_unit_logo_color" ref_value="0"/>
+                </lv_image>
+              </lv_obj>
             </lv_obj>
 
             <!-- Which lanes are in this box, as a caption under its picture. The chips
@@ -283,43 +291,40 @@
           </lv_obj>
         </lv_obj>
 
-        <!-- Material Comfort: only with a humidity sensor, which the verdicts need.
-             At Micro the controls take the card's height; the humidity readout still
-             shows. -->
+        <!-- Material Comfort: only with a humidity sensor, which the verdicts need. A
+             heading over the loaded materials two to a row, in two equal columns across
+             the card. At Micro the controls take the card's height; the humidity
+             readout still shows. -->
         <lv_obj name="comfort_strip"
-                width="100%" height="content" style_pad_all="0" flex_flow="column" style_pad_gap="#space_sm"
+                width="100%" height="content" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xs"
                 scrollable="false" hidden="true">
           <bind_flag_if cond="ams_env_overlay_humidity_visible ne 1 or ui_breakpoint eq 0" flag="hidden"/>
           <divider_horizontal width="100%"/>
-          <lv_obj width="100%"
-                  height="content" style_pad_all="0" flex_flow="row" style_flex_main_place="center"
-                  style_flex_cross_place="center" style_pad_gap="#space_md" scrollable="false">
-            <text_body text="Material Comfort:"/>
-            <!-- Two to a row, so the strip costs the unit's picture as little height as
-                 it can. status: 0=OK (check_circle/success), 1=Marginal
-                 (alert_circle/warning), 2=Too humid (close_circle/error) -->
-            <lv_obj name="comfort_list"
-                    width="1" height="content" flex_grow="1" flex_flow="row_wrap" style_pad_all="0"
-                    style_flex_cross_place="start" style_pad_row="#space_xs" style_pad_column="#space_md"
-                    scrollable="false">
-              <repeat count="4">
-                <lv_obj name="comfort_row_${i}"
-                        width="content" height="content" style_pad_all="0" flex_flow="row"
-                        style_flex_cross_place="center" style_pad_gap="#space_xs" scrollable="false" hidden="true">
-                  <bind_flag_if_eq subject="ams_env_comfort_${i}_visible" flag="hidden" ref_value="0"/>
-                  <icon src="check_circle" size="xs" variant="success" hidden="true">
-                    <bind_flag_if_not_eq subject="ams_env_comfort_${i}_status" flag="hidden" ref_value="0"/>
-                  </icon>
-                  <icon src="alert_circle" size="xs" variant="warning" hidden="true">
-                    <bind_flag_if_not_eq subject="ams_env_comfort_${i}_status" flag="hidden" ref_value="1"/>
-                  </icon>
-                  <icon src="close_circle" size="xs" variant="danger" hidden="true">
-                    <bind_flag_if_not_eq subject="ams_env_comfort_${i}_status" flag="hidden" ref_value="2"/>
-                  </icon>
-                  <text_small bind_text="ams_env_comfort_${i}_text"/>
-                </lv_obj>
-              </repeat>
-            </lv_obj>
+          <text_small name="comfort_heading"
+                      text="Material Comfort" text_transform="uppercase" style_text_letter_space="1"
+                      style_text_color="#text_muted"/>
+          <!-- status: 0=OK (check_circle/success), 1=Marginal (alert_circle/warning),
+               2=Too humid (close_circle/error) -->
+          <lv_obj name="comfort_list"
+                  width="100%" height="content" flex_flow="row_wrap" style_pad_all="0" style_pad_row="#space_xs"
+                  style_pad_column="0" scrollable="false">
+            <repeat count="4">
+              <lv_obj name="comfort_row_${i}"
+                      width="50%" height="content" style_pad_all="0" flex_flow="row" style_flex_cross_place="center"
+                      style_pad_gap="#space_xs" scrollable="false" hidden="true">
+                <bind_flag_if_eq subject="ams_env_comfort_${i}_visible" flag="hidden" ref_value="0"/>
+                <icon src="check_circle" size="xs" variant="success" hidden="true">
+                  <bind_flag_if_not_eq subject="ams_env_comfort_${i}_status" flag="hidden" ref_value="0"/>
+                </icon>
+                <icon src="alert_circle" size="xs" variant="warning" hidden="true">
+                  <bind_flag_if_not_eq subject="ams_env_comfort_${i}_status" flag="hidden" ref_value="1"/>
+                </icon>
+                <icon src="close_circle" size="xs" variant="danger" hidden="true">
+                  <bind_flag_if_not_eq subject="ams_env_comfort_${i}_status" flag="hidden" ref_value="2"/>
+                </icon>
+                <text_small width="1" flex_grow="1" bind_text="ams_env_comfort_${i}_text" long_mode="dots"/>
+              </lv_obj>
+            </repeat>
           </lv_obj>
         </lv_obj>
 

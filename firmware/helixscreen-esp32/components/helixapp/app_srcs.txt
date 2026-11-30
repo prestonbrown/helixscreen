@@ -645,6 +645,7 @@ src/ui/filament/ams_unit_type_menu.cpp
 src/ui/filament/ui_unit_art.cpp
 src/ui/filament/unit_art_spin.cpp
 src/ui/filament/unit_art_geometry.cpp
+src/ui/filament/ui_dryer_halo.cpp
 src/ui/filament/ui_dryer_presentation.cpp
 src/ui/components/ui_color_picker_view.cpp
 src/ui/components/ui_color_picker_modal.cpp

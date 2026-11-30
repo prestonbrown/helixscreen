@@ -15,6 +15,8 @@
 
 #pragma once
 
+#include "ui_dryer_halo.h"
+
 #include "ams_environment_zone.h"
 #include "core/observer_guard.h"
 #include "core/static_panel_registry.h"
@@ -114,6 +116,11 @@ class AmsEnvironmentOverlay : public OverlayBase {
     void toggle_dry_gate(size_t index);
     /// Toggle spool rotation for the next start.
     void toggle_dry_rotate();
+
+    /// The breathing glow behind the unit's picture.
+    [[nodiscard]] const DryerHalo& dryer_halo() const {
+        return dryer_halo_;
+    }
 
     void refresh();
 
@@ -247,6 +254,9 @@ class AmsEnvironmentOverlay : public OverlayBase {
     lv_obj_t* temp_input_ = nullptr;
     lv_obj_t* duration_input_ = nullptr;
     lv_obj_t* humidity_target_input_ = nullptr; ///< Blank = the printer's default target
+
+    /// The breathing glow behind the unit's picture while it dries.
+    DryerHalo dryer_halo_;
 
     // === Subjects (managed by SubjectManager) ===
 
