@@ -249,6 +249,7 @@ gate_unit_fragment() {
     mkdir -p "$dir"
     {
         printf 'BUILD_DIR := build\nTEST_BIN := build/bin/helix-tests\n'
+        printf 'timeout_run = timeout -k 1 $(1)\n'
         mk_fragment "$REPO_ROOT/mk/tests.mk" '^GATE_UNIT_DIR =' gate-unit
         printf '\ntest-build:\n\t@echo "build" >> "$(CALLS)"\n'
     } >"$dir/Makefile"
@@ -260,7 +261,7 @@ case "$t" in
     test-slow)
         for _ in $(seq 50); do [ -e "$CALLS.sweep-started" ] && break; sleep 0.1; done
         [ -e "$CALLS.sweep-started" ] || { echo "slow ran alone"; exit 9; }
-        echo "slow output"; exit "${RC_slow:-0}" ;;
+        echo "slow output"; sleep "${SLOW_SECS:-0}"; exit "${RC_slow:-0}" ;;
 esac'
     (cd "$dir" && make --no-print-directory -f Makefile gate-unit MAKE=fake-sub-make CALLS="$CALLS" "$@")
 }
@@ -275,6 +276,36 @@ esac'
     contains "=== land-gate slow tier ===
 slow output
 === land-gate slow tier === exit 0 in " "$output"
+}
+
+@test "make gate-unit bounds the slow tier: a hang reports exit 124 for the slow row, and the sweep still passes" {
+    SLOW_SECS=30 run gate_unit_fragment GATE_SLOW_TIMEOUT=1
+    [ "$status" -eq 0 ]
+    contains "killed after 1s (GATE_SLOW_TIMEOUT)" "$output"
+    printf '%s\n' "$output" | tail -n 1 | grep -Eq "^=== land-gate slow tier === exit 124 in [0-9]+s$"
+}
+
+@test "a slow tier that timed out in the test-host job reads TIMEOUT in its own row" {
+    TEST_HOST=1 RC_host_slow=124 run "$GATE"
+    [ "$status" -eq 1 ]
+    row PASS ci-shards
+    row TIMEOUT slow
+}
+
+# run_serial_slow on its own, with a stand-in binary that hangs.
+@test "the [slow][serial] run is bounded by TEST_TIMEOUT and says it was killed" {
+    local dir="$BATS_TEST_TMPDIR/serial"
+    mkdir -p "$dir"
+    printf '#!/bin/sh\nsleep 30\n' >"$dir/hang"
+    chmod +x "$dir/hang"
+    {
+        printf 'TEST_BIN := ./hang\nTEST_TIMEOUT := 1\ntimeout_run = timeout -k 1 $(1)\n'
+        sed -n '/^define run_serial_slow/,/^endef/p' "$REPO_ROOT/mk/tests.mk"
+        printf 'serial:\n\t@$(call run_serial_slow,"[slow][serial]"); echo "rc=$$?"\n'
+    } >"$dir/Makefile"
+    run make --no-print-directory -C "$dir" serial
+    contains "the [slow][serial] run was killed after 1s" "$output"
+    contains "rc=124" "$output"
 }
 
 @test "make gate-unit exits with the sweep's status and reports the slow tier's on its last line" {
