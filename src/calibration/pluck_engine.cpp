@@ -153,8 +153,143 @@ void pluck_spectrum_band(float target_hz, float* lo_hz, float* hi_hz) {
     *hi_hz = 2.0f * tone_hi(target_hz, 0.0f) + kBandMarginHz;
 }
 
+namespace {
+
+/// Median power per step over windows of n samples, a quarter window apart.
+std::vector<float> median_over_windows(const std::vector<AccelSample>& samples, float sample_rate,
+                                       size_t n, float lo_hz, float hi_hz) {
+    std::vector<std::vector<float>> specs;
+    for (size_t k = 0; k + n <= samples.size(); k += std::max<size_t>(1, n / 4)) {
+        const std::vector<AccelSample> seg(samples.begin() + static_cast<std::ptrdiff_t>(k),
+                                           samples.begin() + static_cast<std::ptrdiff_t>(k + n));
+        specs.push_back(fine_spectrum(seg, sample_rate, lo_hz, hi_hz).power);
+    }
+    if (specs.empty() || specs.front().empty()) {
+        return {};
+    }
+    std::vector<float> out(specs.front().size());
+    std::vector<float> column(specs.size());
+    for (size_t i = 0; i < out.size(); ++i) {
+        for (size_t w = 0; w < specs.size(); ++w) {
+            column[w] = specs[w][i];
+        }
+        auto mid = column.begin() + static_cast<std::ptrdiff_t>(column.size() / 2);
+        std::nth_element(column.begin(), mid, column.end());
+        out[i] = *mid;
+    }
+    return out;
+}
+
+/// Steady lines in a quiet recording, after Chordata's steady_lines: tops well over
+/// the floor around them, the skirt of a far louder line beside them dropped, each
+/// line's core marked and widened for a fan's wandering speed.
+void find_steady_lines(const std::vector<AccelSample>& quiet, float sample_rate,
+                       PluckBackground& bg) {
+    const auto seg = static_cast<size_t>(
+        std::min(kSteadyWindowS * sample_rate, static_cast<float>(quiet.size()) / 1.5f));
+    if (seg < static_cast<size_t>(0.25f * sample_rate)) {
+        return;
+    }
+    FineSpectrum spec = bg.noise; // the same grid
+    spec.power = median_over_windows(quiet, sample_rate, seg, bg.noise.lo_hz,
+                                     bg.noise.freq(bg.noise.power.size() - 1));
+    if (spec.power.size() != bg.noise.power.size()) {
+        return;
+    }
+    const std::vector<float> floor = running_median_noise(spec, kSteadyFloorHalfWidthHz);
+    const auto& p = spec.power;
+    const size_t n = p.size();
+
+    std::vector<size_t> tops;
+    for (size_t k = 1; k + 1 < n; ++k) {
+        if (p[k] > kSteadyLineOverFloor * floor[k] && p[k] >= p[k - 1] && p[k] >= p[k + 1]) {
+            tops.push_back(k);
+        }
+    }
+    std::sort(tops.begin(), tops.end(), [&](size_t a, size_t b) { return p[a] > p[b]; });
+
+    // A fan's wandering speed leaves smaller tops close beside its line, and the
+    // window's sidelobes leave faint ones further out: both are that line's skirt.
+    // A real line that faint beside a loud one hides nothing anyway.
+    constexpr float kWanderReachHz = 4.0f;
+    constexpr float kWanderDrop = 30.0f; // 15 dB
+    constexpr float kSidelobeReachHz = 10.0f;
+    constexpr float kSidelobeDrop = 1000.0f; // 30 dB
+    const auto wander = static_cast<size_t>(kSteadyWanderHz / spec.step_hz);
+    std::vector<size_t> kept;
+    for (const size_t k : tops) {
+        const bool skirt = std::any_of(kept.begin(), kept.end(), [&](size_t m) {
+            const float apart = std::fabs(spec.freq(k) - spec.freq(m));
+            return (apart <= kWanderReachHz && p[k] * kWanderDrop < p[m]) ||
+                   (apart <= kSidelobeReachHz && p[k] * kSidelobeDrop < p[m]);
+        });
+        if (skirt) {
+            continue;
+        }
+        kept.push_back(k);
+        size_t i = k;
+        while (i > 0 && p[i - 1] >= p[k] / kSteadyCoreDrop) {
+            --i;
+        }
+        size_t j = k;
+        while (j + 1 < n && p[j + 1] >= p[k] / kSteadyCoreDrop) {
+            ++j;
+        }
+        const size_t a = i > wander ? i - wander : 0;
+        const size_t b = std::min(n - 1, j + wander);
+        for (size_t s = a; s <= b; ++s) {
+            bg.steady[s] = true;
+        }
+        bg.lines.push_back({spec.freq(k), db(p[k] / std::max(floor[k], 1e-30f))});
+    }
+    std::sort(bg.lines.begin(), bg.lines.end(),
+              [](const auto& a, const auto& b) { return a.freq_hz < b.freq_hz; });
+}
+
+} // namespace
+
+PluckBackground learn_background(const std::vector<AccelSample>& quiet, float sample_rate,
+                                 float target_hz, size_t window_samples) {
+    PluckBackground bg;
+    if (!(sample_rate > 0.0f) || !(target_hz > 0.0f) || window_samples < 4 ||
+        quiet.size() < window_samples) {
+        return bg;
+    }
+    float lo = 0.0f, hi = 0.0f;
+    pluck_spectrum_band(target_hz, &lo, &hi);
+    bg.noise.power = median_over_windows(quiet, sample_rate, window_samples, lo, hi);
+    if (bg.noise.power.empty()) {
+        return bg;
+    }
+    bg.noise.lo_hz = lo;
+    bg.noise.step_hz = kFineStepHz;
+    bg.window_s = static_cast<float>(window_samples) / sample_rate;
+    bg.steady.assign(bg.noise.power.size(), false);
+    find_steady_lines(quiet, sample_rate, bg);
+    spdlog::debug("[PluckEngine] background: {} steps, {} steady line(s)", bg.noise.power.size(),
+                  bg.lines.size());
+    return bg;
+}
+
+std::vector<float> hum_near_tone(const PluckBackground& background, float target_hz) {
+    std::vector<float> out;
+    if (!background.valid() || !(background.window_s > 0.0f)) {
+        return out;
+    }
+    // A Hann window of T seconds spreads a line about 1/T Hz either side.
+    const float reach = 1.0f / background.window_s + 1.0f;
+    for (const auto& line : background.lines) {
+        const bool near = std::fabs(line.freq_hz - target_hz) <= reach ||
+                          std::fabs(line.freq_hz - 2.0f * target_hz) <= reach;
+        if (near && line.over_floor_db >= kHumDb) {
+            out.push_back(line.freq_hz);
+        }
+    }
+    return out;
+}
+
 PluckReading read_pluck(const std::vector<AccelSample>& samples, float sample_rate, float target_hz,
-                        const std::vector<float>* noise) {
+                        const PluckBackground* background) {
     PluckReading out;
     if (samples.size() < 4 || !(sample_rate > 0.0f) || !(target_hz > 0.0f)) {
         return out;
@@ -166,15 +301,23 @@ PluckReading read_pluck(const std::vector<AccelSample>& samples, float sample_ra
         return out;
     }
 
+    // Power grows with the window's length, so only a background learned on windows
+    // of this length is this pluck's noise.
     std::vector<float> self_noise;
-    if (noise == nullptr) {
+    const std::vector<float>* noise = nullptr;
+    if (background == nullptr) {
         self_noise = running_median_noise(s, kSelfNoiseHalfWidthHz);
         noise = &self_noise;
-    } else if (noise->size() != s.power.size()) {
-        spdlog::warn("[PluckEngine] noise spectrum has {} steps, the pluck {}: not this "
-                     "spectrum's noise",
-                     noise->size(), s.power.size());
+    } else if (background->noise.power.size() != s.power.size() ||
+               std::fabs(background->window_s * sample_rate - static_cast<float>(samples.size())) >
+                   1.0f) {
+        spdlog::warn("[PluckEngine] background learned for {} steps over {:.3f} s, the pluck has "
+                     "{} steps over {:.3f} s: not this pluck's background",
+                     background->noise.power.size(), background->window_s, s.power.size(),
+                     static_cast<float>(samples.size()) / sample_rate);
         return out;
+    } else {
+        noise = &background->noise.power;
     }
 
     const auto n = static_cast<long>(s.power.size());

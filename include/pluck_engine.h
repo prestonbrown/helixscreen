@@ -97,22 +97,82 @@ struct PluckReading {
     bool clear = false;
 };
 
+/// A steady line stands this far over the floor around it (9 dB: a quiet recording
+/// gives few windows, so noise steps scatter).
+inline constexpr float kSteadyLineOverFloor = 8.0f;
+/// A steady line's core: the steps within this ratio (6 dB) of its top.
+inline constexpr float kSteadyCoreDrop = 4.0f;
+/// Masked either side of a steady line's core: a fan's speed wanders.
+inline constexpr float kSteadyWanderHz = 1.0f;
+/// Half-width of the floor a steady line is measured against.
+inline constexpr float kSteadyFloorHalfWidthHz = 20.0f;
+/// Longest window steady lines are found in: long windows keep a line narrow, so a
+/// belt a few Hz from a fan stays readable.
+inline constexpr float kSteadyWindowS = 1.0f;
+/// A steady line this far over the floor around it, on the tone or twice it, hides
+/// the belt: a hum to warn about.
+inline constexpr float kHumDb = 15.0f;
+
+/**
+ * @brief What the accelerometer hears with nobody touching the printer
+ *
+ * Learned from a quiet recording before the plucks, for one target and one pluck
+ * window length: every threshold is judged against it, step by step, so a sensor's
+ * mount and a fan's line count the same in the pluck as before it.
+ */
+struct PluckBackground {
+    /// Median power per step over the quiet recording's windows of the pluck
+    /// window's length, on the grid read_pluck uses for the same target.
+    FineSpectrum noise;
+    /// Steps on a steady line's core, widened by kSteadyWanderHz.
+    std::vector<bool> steady;
+    /// Each steady line's frequency and its height over the floor around it, in dB.
+    struct Line {
+        float freq_hz;
+        float over_floor_db;
+    };
+    std::vector<Line> lines;
+    float window_s = 0.0f;
+
+    [[nodiscard]] bool valid() const {
+        return !noise.empty();
+    }
+};
+
+/**
+ * @brief Learn the background from a quiet recording
+ *
+ * @param quiet At least one pluck window of samples, with nothing plucked
+ * @param window_samples The length of the windows read_pluck will be given
+ * @return an invalid background for a recording shorter than one window, or
+ *         degenerate rate or target
+ */
+PluckBackground learn_background(const std::vector<AccelSample>& quiet, float sample_rate,
+                                 float target_hz, size_t window_samples);
+
+/**
+ * @brief Steady lines close enough to the tone or twice it to hide the belt
+ *
+ * Within one window's resolution plus 1 Hz of the target or twice it, and
+ * kHumDb over the floor. The user turns that fan off, or measures anyway.
+ */
+std::vector<float> hum_near_tone(const PluckBackground& background, float target_hz);
+
 /**
  * @brief Read the belt tone from one pluck's ringing
  *
  * @param samples The ringing, onset already skipped
  * @param target_hz The tone the belt should ring at; the tone is looked for in
  *        target * [kToneBandLo, kToneBandHi]
- * @param noise Noise power per bin of the same spectrum (the same window length,
- *        lo, step and size), from a quiet recording. Null: the spectrum's own
- *        running median (running_median_noise) is used.
+ * @param background Learned for the same target and window length. Null: the
+ *        spectrum's own running median (running_median_noise) stands in for the
+ *        noise; a background of another grid gives no reading.
  */
 PluckReading read_pluck(const std::vector<AccelSample>& samples, float sample_rate, float target_hz,
-                        const std::vector<float>* noise = nullptr);
+                        const PluckBackground* background = nullptr);
 
 /// The band read_pluck computes for a target: the tone band and twice it, with a
-/// margin for the self-noise median. A noise spectrum handed to read_pluck must
-/// cover exactly this band.
+/// margin for the self-noise median.
 void pluck_spectrum_band(float target_hz, float* lo_hz, float* hi_hz);
 
 } // namespace helix::calibration

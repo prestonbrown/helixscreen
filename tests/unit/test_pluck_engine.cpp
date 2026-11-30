@@ -50,10 +50,14 @@ struct Line {
     float tau_s; ///< decay to 1/e
 };
 
+constexpr float kSteady = 1.0e6f;      ///< a tau that never decays: a fan
+constexpr size_t kQuietSamples = 3091; ///< 1 s with nothing plucked
+
 /// Hiss on all three axes plus decaying lines on Y, where the belt pulls.
-std::vector<AccelSample> ringing(const std::vector<Line>& lines, float hiss = 1.0f) {
+std::vector<AccelSample> ringing(const std::vector<Line>& lines, float hiss = 1.0f,
+                                 size_t count = kRingSamples) {
     test::Hiss rng;
-    auto out = test::hiss_bed(kRingSamples, hiss, kRate, rng);
+    auto out = test::hiss_bed(count, hiss, kRate, rng);
     for (size_t i = 0; i < out.size(); ++i) {
         const float t = static_cast<float>(i) / kRate;
         for (const auto& l : lines) {
@@ -114,14 +118,68 @@ TEST_CASE("read_pluck judges strength against a quiet recording when given one",
     // A faint pluck clears its own running median, but a quiet recording with a
     // line on F and 2F (a fan) shows it no louder than what was already there.
     const auto pluck = ringing({{95.0f, 2.0f, 0.4f}, {190.0f, 2.0f, 0.2f}});
-    const auto quiet = ringing({{95.0f, 2.0f, 100.0f}, {190.0f, 2.0f, 100.0f}});
-    float lo = 0.0f, hi = 0.0f;
-    pluck_spectrum_band(100.0f, &lo, &hi);
-    const FineSpectrum background = fine_spectrum(quiet, kRate, lo, hi);
-    REQUIRE_FALSE(background.empty());
+    const auto quiet =
+        ringing({{95.0f, 2.0f, kSteady}, {190.0f, 2.0f, kSteady}}, 1.0f, kQuietSamples);
+    const PluckBackground background = learn_background(quiet, kRate, 100.0f, kRingSamples);
+    REQUIRE(background.valid());
 
     CHECK(read_pluck(pluck, kRate, 100.0f).clear);
-    CHECK_FALSE(read_pluck(pluck, kRate, 100.0f, &background.power).clear);
+    CHECK_FALSE(read_pluck(pluck, kRate, 100.0f, &background).clear);
+}
+
+TEST_CASE("read_pluck reads the belt past a fan that hums at a tone and twice it",
+          "[belt_tension][pluck_engine]") {
+    // A fan's blade line and its harmonic look like a belt's F and 2F. Only the
+    // quiet recording shows they were there before the pluck.
+    const std::vector<Line> fan{{95.0f, 20.0f, kSteady}, {190.0f, 20.0f, kSteady}};
+    auto lines = fan;
+    lines.push_back({88.0f, 8.0f, 0.4f});
+    lines.push_back({176.0f, 8.0f, 0.2f});
+    const auto pluck = ringing(lines);
+    const auto quiet = ringing(fan, 1.0f, kQuietSamples);
+    const PluckBackground background = learn_background(quiet, kRate, 100.0f, kRingSamples);
+    REQUIRE(background.valid());
+
+    CHECK(read_pluck(pluck, kRate, 100.0f).frequency_hz == Catch::Approx(95.0f).margin(0.2f));
+    const PluckReading r = read_pluck(pluck, kRate, 100.0f, &background);
+    REQUIRE(r.found);
+    CHECK(r.clear);
+    CHECK(r.frequency_hz == Catch::Approx(88.0f).margin(0.1f));
+}
+
+TEST_CASE("learn_background finds a fan's lines and nothing in hiss",
+          "[belt_tension][pluck_engine]") {
+    const auto fan =
+        ringing({{95.0f, 20.0f, kSteady}, {190.0f, 10.0f, kSteady}}, 1.0f, kQuietSamples);
+    const PluckBackground bg = learn_background(fan, kRate, 100.0f, kRingSamples);
+    REQUIRE(bg.valid());
+    REQUIRE(bg.lines.size() == 2);
+    CHECK(bg.lines[0].freq_hz == Catch::Approx(95.0f).margin(0.3f));
+    CHECK(bg.lines[1].freq_hz == Catch::Approx(190.0f).margin(0.3f));
+    // The mask covers the line and a fan's wander, and stops well short of a belt
+    // a few Hz away.
+    CHECK(bg.steady[bg.noise.index(95.0f)]);
+    CHECK(bg.steady[bg.noise.index(95.9f)]);
+    CHECK_FALSE(bg.steady[bg.noise.index(99.0f)]);
+
+    const PluckBackground hiss =
+        learn_background(ringing({}, 1.0f, kQuietSamples), kRate, 100.0f, kRingSamples);
+    REQUIRE(hiss.valid());
+    CHECK(hiss.lines.empty());
+}
+
+TEST_CASE("hum_near_tone warns of a fan on the target or twice it",
+          "[belt_tension][pluck_engine]") {
+    const auto on_tone = ringing({{111.0f, 20.0f, kSteady}}, 1.0f, kQuietSamples);
+    const auto on_twice = ringing({{219.0f, 20.0f, kSteady}}, 1.0f, kQuietSamples);
+    const auto apart = ringing({{125.0f, 20.0f, kSteady}}, 1.0f, kQuietSamples);
+
+    const auto hum1 = hum_near_tone(learn_background(on_tone, kRate, 110.0f, kRingSamples), 110.0f);
+    REQUIRE(hum1.size() == 1);
+    CHECK(hum1[0] == Catch::Approx(111.0f).margin(0.3f));
+    CHECK(hum_near_tone(learn_background(on_twice, kRate, 110.0f, kRingSamples), 110.0f).size() ==
+          1);
+    CHECK(hum_near_tone(learn_background(apart, kRate, 110.0f, kRingSamples), 110.0f).empty());
 }
 
 TEST_CASE("read_pluck reads belt A of the reference Voron at 86 Hz",
@@ -166,7 +224,13 @@ TEST_CASE("read_pluck and fine_spectrum refuse degenerate input",
     CHECK(fine_spectrum(s, kRate, 50.0f, 40.0f).empty());
     CHECK(fine_spectrum(s, kRate, 50.0f, 60.0f, 0.0f).empty());
 
-    // A noise spectrum of another size is not this spectrum's: no reading.
-    const std::vector<float> wrong(7, 1.0f);
-    CHECK_FALSE(read_pluck(s, kRate, 100.0f, &wrong).found);
+    // A background for another target or window length is not this pluck's.
+    const auto quiet = ringing({}, 1.0f, kQuietSamples);
+    const PluckBackground other_target = learn_background(quiet, kRate, 120.0f, kRingSamples);
+    const PluckBackground other_window = learn_background(quiet, kRate, 100.0f, kRingSamples / 2);
+    REQUIRE(other_target.valid());
+    REQUIRE(other_window.valid());
+    CHECK_FALSE(read_pluck(s, kRate, 100.0f, &other_target).found);
+    CHECK_FALSE(read_pluck(s, kRate, 100.0f, &other_window).found);
+    CHECK_FALSE(learn_background(s, kRate, 100.0f, kQuietSamples).valid());
 }
