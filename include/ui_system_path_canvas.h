@@ -182,6 +182,18 @@ void ui_system_path_canvas_set_unit_lane(lv_obj_t* obj, int unit_index, int segm
                                          uint32_t color);
 
 /**
+ * @brief Set the lane a physical tool holds: how far it reached at that tool (a PathSegment
+ *        value) and its filament color (0xRRGGBB)
+ *
+ * A tool other than the active one draws its line in this color once that reading reaches
+ * its toolhead, so a parked, loaded tool still shows its filament.
+ */
+namespace helix::ui {
+void ui_system_path_canvas_set_tool_lane(lv_obj_t* obj, int tool_index, int segment,
+                                         uint32_t color);
+} // namespace helix::ui
+
+/**
  * @brief Set the buffer on the output line (single-toolhead layout)
  *
  * Drawn as the meter the unit view's hub carries, from ams_detail_buffer_box(info, -1).

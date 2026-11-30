@@ -710,6 +710,19 @@ void ui_system_path_canvas_set_unit_tools(lv_obj_t* obj, int unit_index, int too
 }
 
 namespace helix::ui {
+void ui_system_path_canvas_set_tool_lane(lv_obj_t* obj, int tool_index, int segment,
+                                         uint32_t color) {
+    auto* data = get_data(obj);
+    if (!data || tool_index < 0 || tool_index >= SystemPathData::kMaxTools)
+        return;
+    const auto seg = static_cast<helix::PathSegment>(segment);
+    if (data->tool_lane_segment[tool_index] == seg && data->tool_lane_color[tool_index] == color)
+        return;
+    data->tool_lane_segment[tool_index] = seg;
+    data->tool_lane_color[tool_index] = color;
+    lv_obj_invalidate(obj);
+}
+
 void ui_system_path_canvas_set_unit_absent(lv_obj_t* obj, int unit_index, bool absent) {
     auto* data = get_data(obj);
     if (!data || unit_index < 0 || unit_index >= SystemPathData::kMaxUnits)

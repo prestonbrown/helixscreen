@@ -729,11 +729,9 @@ void tilt_runs(const SystemPathData& data, GlobalRoute* routes, int n) {
 // only when it is the active tool's, and a MIXED unit's hub lanes also when its
 // hub sensor reads filament.
 Lane route_lane(const SystemPathData& data, const GlobalRoute& route) {
-    if (route.is_hub)
-        return unit_lane(data, route.unit_idx);
     const bool tool_on = route.unit_idx == data.active_unit && route.tool_idx == data.active_tool;
     Lane lane = unit_lane(data, route.unit_idx);
-    if (!tool_on) {
+    if (!route.is_hub && !tool_on) {
         const bool hub_reads = route.hub_lane && data.unit_has_hub_sensor[route.unit_idx] &&
                                data.unit_hub_triggered[route.unit_idx];
         lane = unit_lane(data, -1);
@@ -743,7 +741,15 @@ Lane route_lane(const SystemPathData& data, const GlobalRoute& route) {
                 lane.color = lv_color_hex(data.unit_lane_color[route.unit_idx]);
         }
     }
-    lane.on = tool_on;
+    // A parked tool's own lane, read at that tool: loaded there, its line shows it.
+    const int t = route.tool_idx;
+    if (!tool_on && t >= 0 && t < SystemPathData::kMaxTools &&
+        data.tool_lane_segment[t] >= PathSegment::TOOLHEAD) {
+        lane.reached = data.tool_lane_segment[t];
+        lane.color = lv_color_hex(data.tool_lane_color[t]);
+    }
+    if (!route.is_hub)
+        lane.on = tool_on;
     return lane;
 }
 

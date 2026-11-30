@@ -1564,3 +1564,28 @@ TEST_CASE("Overview plan: the active unit's line fills only once the toolhead se
         CHECK(seg_end(filled.segs[filled.count - 1]).y == Catch::Approx(toolhead_y).margin(0.5));
     }
 }
+
+TEST_CASE("Overview plan: a parked tool loaded to its nozzle shows its filament",
+          "[system_path][filament_path][sensor_bound]") {
+    auto d = two_toolheads(false);
+    d->active_unit = 0;
+    d->active_tool = 0;
+    d->filament_loaded = true;
+    d->filament_segment = PathSegment::NOZZLE;
+    SECTION("its tool reads nothing: an empty line") {
+        auto p = plan_boxes(*d);
+        const Route* r = route_from(*p, (float)d->unit_x_positions[2]);
+        REQUIRE(r != nullptr);
+        CHECK(filled_prefix(*r).count == 0);
+    }
+    SECTION("its lane is loaded at that tool: filled in that lane's color") {
+        d->tool_lane_segment[1] = PathSegment::NOZZLE;
+        d->tool_lane_color[1] = kOwl;
+        auto p = plan_boxes(*d);
+        const Route* r = route_from(*p, (float)d->unit_x_positions[2]);
+        REQUIRE(r != nullptr);
+        CHECK(filled_prefix(*r).count == r->path.count);
+        CHECK(lv_color_eq(r->style[0].bore, lv_color_hex(kOwl)));
+        CHECK(r->style[0].wall == TubeWall::Plain);
+    }
+}
