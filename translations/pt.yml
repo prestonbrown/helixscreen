@@ -45,7 +45,9 @@ translations:
   '%lu days ago': há %lu dias
   '%lu hours ago': há %lu horas
   '%lu min ago': há %lu min
+  '%s Dryer': 'Secador %s'
   '%s Filament': '%s: Filamento'
+  '%s Humidity': 'Umidade de %s'
   '%s has about %.0fg but %s needs about %.0fg. Start anyway?': '%s tem cerca de %.0fg, mas %s precisa de cerca de %.0fg. Iniciar mesmo assim?'
   '%s has no lane assigned. Pick one before printing.': '%s não tem nenhuma lane atribuída. Escolha uma antes de imprimir.'
   '%s needs filament in %s, which is empty — this print will run out.': '%s precisa de filamento e %s não o tem — esta impressão vai acabar.'
@@ -155,7 +157,6 @@ translations:
   2. Place paper between nozzle and bed: 2. Coloque papel entre o bico e a mesa
   2. Results show how much to turn each screw: 2. Os resultados mostram quanto girar cada parafuso
   2. Take the PEI sheet off the bed when asked: 2. Retire a folha PEI da mesa quando solicitado
-  2.4 GHz only: Só 2,4 GHz
   20 minutes: 20 minutos
   24 Hour: 24 horas
   24-hour: 24 horas
@@ -1405,7 +1406,7 @@ translations:
   Couldn't save the printer's gate map: Não foi possível salvar o mapa de gates da impressora
   Couldn't save to Spoolman. Nothing changed on this printer.: Não foi possível salvar no Spoolman. Nada foi alterado nesta impressora.
   Couldn't set the backup: Não foi possível definir a reserva
-  Country: País
+  'Country: {}': 'País: {}'
   Cover open: Tampa aberta
   Crash Report: Relatório de Falha
   Crash report sent — thank you!: Relatório de erro enviado — obrigado!
@@ -1624,9 +1625,11 @@ translations:
   Drying on the bed: Secando na mesa
 
   Drying progress and humidity for boxes, the chamber, and the bed: Progresso da secagem e umidade das caixas, da câmara e da mesa
+  Drying restarted: 'Secagem reiniciada'
   Drying settings are missing: Faltam as configurações de secagem
   Drying started: Secagem iniciada
   Drying stopped: Secagem interrompida
+  Drying updated: 'Secagem atualizada'
   Drying was started with no time or no temperature.: A secagem foi iniciada sem tempo ou sem temperatura.
   Duplicate: Duplicar
   Duplicate command in the configuration: 'Comando duplicado na configuração'
@@ -2235,6 +2238,7 @@ translations:
   Generic: Genérico
   Get help and share feedback: Obter ajuda e enviar feedback
   Getting address…: Obtendo endereço…
+  No address from the network: Nenhum endereço da rede
   Getting ready...: 'Preparando...'
   Getting worse as it climbs? Stop Tower and judge it.: Piora conforme sobe? Pare a torre e avalie.
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: Dê a cada recurso o seu próprio pino e confira a grafia com a configuração de exemplo da placa, e reinicie o Klipper.
@@ -2397,6 +2401,7 @@ translations:
   High Flow needs a 0.4 mm nozzle: "High Flow requer um bico de 0,4 mm"
   High Fly: 'Acima das nuvens'
   High Water Mark: Marca de Pico
+  High-temp: 'Alta temperatura'
   Hold anywhere to cancel: Segure em qualquer lugar para cancelar
   Hold slicer prints that do not fit: 'Reter impressões do fatiador que não cabem'
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: Segure {} totalmente no cabeçote. A trava se fecha nela e ela passa a ser a ferramenta montada.
@@ -2465,6 +2470,7 @@ translations:
   Hotend Fan: Ventoinha do Hotend
   Hotend Heater: Aquecedor do Hotend
   Hours: Horas
+  Hours left: 'Horas restantes'
   How Z-axis movement is displayed: Como o movimento do eixo Z é exibido
   How far and how fast a lane ejects: "Quanto e com que rapidez uma via ejeta"
   How far filament is pushed back into the box on eject: "Quanto o filamento é empurrado de volta para a caixa ao ejetar"
@@ -3062,6 +3068,7 @@ translations:
   Matching Spools: Carretéis correspondentes
   Matching printers: Impressoras correspondentes
   Material: Material
+  Material Comfort: 'Conforto do Material'
   'Material Comfort:': 'Conforto do Material:'
   Material Mismatch: Material Incompatível
   Material Temperatures: Temperaturas de Material
@@ -3787,6 +3794,7 @@ translations:
   'Power was lost during the print; the printer stopped and saved its progress': 'A energia caiu durante a impressão; a impressora parou e salvou o progresso'
   Power was lost less than a minute ago.: A energia caiu há menos de um minuto.
   Power-loss recovery: Recuperação após queda de energia
+  Not set (limited): Não definido (lim.)
   Not set up for this printer model yet.: "Ainda não configurado para este modelo de impressora."
   Power-loss recovery not available: 'Recuperação de queda de energia indisponível'
   Pre-heat the extruder first: Pré-aqueça o extrusor primeiro
@@ -4282,6 +4290,8 @@ translations:
   Restart Now: Reiniciar Agora
   Restart Required: Reinício Necessário
   Restart and try again. If it happens again, check the accelerometer cable.: 'Reinicie e tente novamente. Se acontecer de novo, verifique o cabo do acelerômetro.'
+  Restart drying?: 'Reiniciar a secagem?'
+  Restart failed: 'Falha ao reiniciar'
   'Restart failed: not connected': 'Reinício falhou: não conectado'
   'Restart failed: {}': 'Falha ao reiniciar: {}'
   Restart from the beginning to recover: Reinicie do início para recuperar a impressão
@@ -5096,6 +5106,7 @@ translations:
   'Tensioner: {}': "Tensor: {}"
   Tensioning belts...: "Tensionando correias..."
   Tertiary: Terciário
+  Test: Testar
   Test All Lanes: 'Testar todas as lanes'
   Test Connection: Testar Conexão
   Test Grip: 'Testar a preensão'
@@ -5608,6 +5619,7 @@ translations:
   ? This device has very little RAM. Resonance calibration is memory-intensive and may cause a "Timer Too Close" error. Continue anyway?
   : Este dispositivo tem muito pouca RAM. A calibração de ressonância consome muita memória e pode causar um erro "Timer Too Close". Continuar mesmo assim?
   This doesn't match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?: Isto não corresponde ao carretel do Spoolman vinculado. Adicionar como um novo carretel ou atualizar o vinculado para corresponder?
+  This dryer cannot change a running cycle. It stops, then starts again at {} for {} h.: 'Este secador não pode alterar um ciclo em andamento. Ele para e começa de novo a {} por {} h.'
   This dryer cannot run while filament from the unit is loaded: 'Este secador não pode funcionar enquanto houver filamento da unidade carregado'
   Failed to start. See the Moonraker log.: "Falha ao iniciar. Veja o log do Moonraker."
   This extruder runs the nonlinear model, so the tower sweeps its linear advance, not a classic K.: "Este extrusor usa o modelo não linear, então a torre varia o seu linear advance, não um K clássico."
@@ -6001,6 +6013,7 @@ translations:
   Update Rolled Back: Atualização revertida
   Update Success: Atualização Bem-sucedida
   Update complete: 'Atualização concluída'
+  Update failed: 'Falha ao atualizar'
   Update from a Terminal: Atualizar a partir de um terminal
   Update installed!: Atualização instalada!
   Update printer software and firmware: 'Atualize o software e o firmware da impressora'

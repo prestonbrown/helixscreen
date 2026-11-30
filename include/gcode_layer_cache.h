@@ -260,9 +260,11 @@ class GCodeLayerCache {
     /**
      * @brief Enable/disable adaptive memory management
      *
-     * When enabled, the cache periodically checks system memory pressure
-     * and adjusts its budget accordingly. This is crucial for embedded
-     * devices where memory availability can fluctuate.
+     * When enabled, the cache sizes its budget from the memory available at
+     * that moment, then keeps checking system memory pressure, no more often
+     * than every kPressureCheckIntervalMs, and adjusts its budget accordingly.
+     * This is crucial for embedded devices where memory availability can
+     * fluctuate.
      *
      * @param enabled true to enable adaptive mode
      * @param target_percent Target percentage of available RAM to use (1-50)

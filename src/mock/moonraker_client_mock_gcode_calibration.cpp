@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "env_knobs.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
 
 #include <spdlog/spdlog.h>
@@ -19,7 +20,8 @@ using namespace helix;
 // A heater calibration holds its heater at the calibration temperature, as
 // Klipper does, and turns it off when it ends. The mock skips the warm-up: the
 // heater starts at the temperature, so its readout and target line show at once.
-void MoonrakerClientMock::hold_heater_for_calibration(const std::string& heater, double target) {
+void MoonrakerClientMock::Impl::hold_heater_for_calibration(const std::string& heater,
+                                                            double target) {
     if (heater == "extruder") {
         set_extruder_target(target);
         if (target > 0.0) {
@@ -41,8 +43,8 @@ void MoonrakerClientMock::hold_heater_for_calibration(const std::string& heater,
 }
 
 // PID Calibration simulation
-MoonrakerClientMock::GcodeResult
-MoonrakerClientMock::gcode_pid_calibrate(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_pid_calibrate(const std::string& gcode) {
     // Parse HEATER= parameter
     std::string heater = "extruder";
     auto heater_pos = gcode.find("HEATER=");
@@ -134,8 +136,8 @@ MoonrakerClientMock::gcode_pid_calibrate(const std::string& gcode) {
 }
 
 // MPC Calibration simulation
-MoonrakerClientMock::GcodeResult
-MoonrakerClientMock::gcode_mpc_calibrate(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_mpc_calibrate(const std::string& gcode) {
     std::string heater = "extruder";
     auto heater_pos = gcode.find("HEATER=");
     if (heater_pos != std::string::npos) {
@@ -199,7 +201,8 @@ MoonrakerClientMock::gcode_mpc_calibrate(const std::string& gcode) {
 // Both halves are modelled: the failed rpc carries the "Klippy Disconnected"
 // message, and klippy actually restarts. No "ok" is dispatched, because real
 // Klipper never sends one for this command.
-MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_save_config(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_save_config(const std::string& gcode) {
     // Kalico's cmd_SAVE_CONFIG takes RESTART=0: it writes the file, answers the
     // command, and leaves Klipper up. Mainline has no such parameter.
     if (helix::env_flag("HELIX_MOCK_KALICO") && gcode.find("RESTART=0") != std::string::npos) {
@@ -224,7 +227,8 @@ MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_save_config(const st
     return std::nullopt;
 }
 
-MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_bed_mesh(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_bed_mesh(const std::string& gcode) {
     if (auto forced_profile = take_forced_mesh_calibration(gcode)) {
         calibrate_mock_mesh(*forced_profile);
     } else if (gcode.find("BED_MESH_CALIBRATE") != std::string::npos) {
@@ -311,8 +315,8 @@ MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_bed_mesh(const std::
 }
 
 // Z offset - SET_GCODE_OFFSET Z=0.2 or SET_GCODE_OFFSET Z_ADJUST=-0.05
-MoonrakerClientMock::GcodeResult
-MoonrakerClientMock::gcode_set_gcode_offset(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_set_gcode_offset(const std::string& gcode) {
     // Parse Z parameter (absolute offset)
     auto z_pos = gcode.find(" Z=");
     if (z_pos != std::string::npos) {
@@ -363,8 +367,8 @@ std::optional<std::string> unregistered_tool_parameter_error(MoonrakerClientMock
 
 } // namespace
 
-MoonrakerClientMock::GcodeResult
-MoonrakerClientMock::gcode_set_tool_parameter(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_set_tool_parameter(const std::string& gcode) {
     if (auto error = unregistered_tool_parameter_error(printer_type_, "SET_TOOL_PARAMETER")) {
         std::lock_guard<std::mutex> lock(gcode_error_mutex_);
         last_gcode_error_ = std::move(*error);
@@ -403,8 +407,8 @@ MoonrakerClientMock::gcode_set_tool_parameter(const std::string& gcode) {
 // name, self.params[name]): it persists whatever the tool ALREADY holds and
 // takes no VALUE=. So this stages the current runtime value and changes
 // nothing live - the change only lands when SAVE_CONFIG writes it out.
-MoonrakerClientMock::GcodeResult
-MoonrakerClientMock::gcode_save_tool_parameter(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_save_tool_parameter(const std::string& gcode) {
     if (auto error = unregistered_tool_parameter_error(printer_type_, "SAVE_TOOL_PARAMETER")) {
         std::lock_guard<std::mutex> lock(gcode_error_mutex_);
         last_gcode_error_ = std::move(*error);
@@ -435,8 +439,8 @@ MoonrakerClientMock::gcode_save_tool_parameter(const std::string& gcode) {
 }
 
 // Input shaper calibration - SHAPER_CALIBRATE AXIS=X or AXIS=Y
-MoonrakerClientMock::GcodeResult
-MoonrakerClientMock::gcode_shaper_calibrate(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_shaper_calibrate(const std::string& gcode) {
     char axis = 'X'; // Default to X
     if (gcode.find("AXIS=Y") != std::string::npos || gcode.find("AXIS=y") != std::string::npos) {
         axis = 'Y';
@@ -452,8 +456,8 @@ MoonrakerClientMock::gcode_shaper_calibrate(const std::string& gcode) {
 // Belt tension measurement - TEST_RESONANCES AXIS=<1,1|1,-1> OUTPUT=resonances
 // NAME=<name>. Its own block: no other substring check in this chain
 // matches TEST_RESONANCES, and vice versa.
-MoonrakerClientMock::GcodeResult
-MoonrakerClientMock::gcode_test_resonances(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_test_resonances(const std::string& gcode) {
     dispatch_test_resonances_response(gcode);
     return std::nullopt;
 }
@@ -464,8 +468,8 @@ MoonrakerClientMock::gcode_test_resonances(const std::string& gcode) {
 // - Z_ENDSTOP_CALIBRATE: For printers with only mechanical Z endstop
 // - CARTOGRAPHER_SCAN_CALIBRATE, BEACON_CALIBRATE, PROBE_EDDY_CURRENT_CALIBRATE
 // All enter manual probe mode, home if needed, and work identically
-MoonrakerClientMock::GcodeResult
-MoonrakerClientMock::gcode_probe_calibrate(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_probe_calibrate(const std::string& gcode) {
     // The calibration word itself, for the log: the script may lead with moves.
     const size_t at = gcode.rfind('\n', gcode.find("CALIBRATE"));
     const size_t from = at == std::string::npos ? 0 : at + 1;
@@ -506,7 +510,8 @@ MoonrakerClientMock::gcode_probe_calibrate(const std::string& gcode) {
 
 // TESTZ Z=<value> - Adjust Z position during manual probe calibration
 // Z can be absolute (Z=0.1) or relative (Z=+0.1 or Z=-0.05)
-MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_testz(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_testz(const std::string& gcode) {
     if (!manual_probe_active_.load()) {
         spdlog::warn("[MoonrakerClientMock] TESTZ: Not in manual probe mode (ignored)");
         return 0;
@@ -545,7 +550,7 @@ MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_testz(const std::str
 }
 
 // ACCEPT - Accept current Z position as the calibrated offset
-MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_accept(const std::string&) {
+MoonrakerClientMock::Impl::GcodeResult MoonrakerClientMock::Impl::gcode_accept(const std::string&) {
     if (manual_probe_active_.load()) {
         double final_z = manual_probe_z_.load();
         manual_probe_active_.store(false);
@@ -566,7 +571,7 @@ MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_accept(const std::st
 }
 
 // ABORT - Cancel manual probe calibration
-MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_abort(const std::string&) {
+MoonrakerClientMock::Impl::GcodeResult MoonrakerClientMock::Impl::gcode_abort(const std::string&) {
     if (manual_probe_active_.load()) {
         manual_probe_active_.store(false);
         spdlog::info("[MoonrakerClientMock] ABORT: Manual probe cancelled");

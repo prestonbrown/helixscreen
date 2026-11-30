@@ -102,8 +102,9 @@ bool open_standalone_camera_fullscreen(lv_obj_t* parent_screen);
 // Take the panel's LV_EVENT_DELETE hook off the tree @p root names and clear
 // the tracking pointer. The lv_is_initialized() guard is what makes this safe
 // from ~PrintStatusPanel(), which can run during static destruction after
-// lv_deinit(). Shared by all three uninstall paths (destructor, explicit
-// teardown, and the re-install in create()) so they cannot drift apart.
+// lv_deinit(). Shared by every uninstall path (the destructor, explicit
+// teardown, the re-install in create() and a half-built create()) so they
+// cannot drift apart.
 static void uninstall_root_delete_hook(lv_obj_t*& root, lv_event_cb_t cb, void* owner) {
     if (root != nullptr && lv_is_initialized()) {
         lv_obj_remove_event_cb_with_user_data(root, cb, owner);
@@ -177,12 +178,10 @@ static bool open_print_status_camera() {
 #endif
 }
 
-// Observer factory pattern
 using helix::ui::find_required;
 using helix::ui::observe;
 using helix::ui::observe_print_state;
 
-// Helper to get or create the global instance
 PrintStatusPanel& get_global_print_status_panel() {
     return helix::lazy_global_with_teardown<PrintStatusPanel>(
         "PrintStatusPanel",
@@ -283,14 +282,12 @@ PrintStatusPanel::PrintStatusPanel(PrinterState& printer_state, IMoonrakerAPI* a
     // Subjects owned by this panel or by other singletons take no token here.
     const SubjectLifetime ps_subjects = printer_state_.get_subjects_lifetime();
 
-    // Subscribe to temperature subjects using bundle (replaces 4 individual observers)
     temp_observers_.setup_sync(
         this, printer_state_, [](PrintStatusPanel* self, int) { self->on_temperature_changed(); },
         [](PrintStatusPanel* self, int) { self->on_temperature_changed(); },
         [](PrintStatusPanel* self, int) { self->on_temperature_changed(); },
         [](PrintStatusPanel* self, int) { self->on_temperature_changed(); });
 
-    // Subscribe to active tool changes (refreshes nozzle temp with tool name prefix)
     active_tool_observer_ = observe<int>(
         helix::ToolState::instance().get_active_tool_subject(), this,
         [](PrintStatusPanel* self, int) { self->on_temperature_changed(); },
@@ -309,7 +306,6 @@ PrintStatusPanel::PrintStatusPanel(PrinterState& printer_state, IMoonrakerAPI* a
         printer_state_.temperature_state().get_chamber_mode_subject(), this,
         [](PrintStatusPanel* self, int) { self->tiles_.request_heater_update(); }, ps_subjects);
 
-    // Subscribe to print progress and state
     print_progress_observer_ = observe<int>(
         printer_state_.print_state().get_print_progress_subject(), this,
         [](PrintStatusPanel* self, int progress) { self->on_print_progress_changed(progress); },
@@ -323,10 +319,9 @@ PrintStatusPanel::PrintStatusPanel(PrinterState& printer_state, IMoonrakerAPI* a
         ps_subjects);
     // The print's identity can change without the reported filename changing -
     // an override installed at commit, or released when a job is abandoned - so
-    // the filename observer below is not enough on its own. This is the same
-    // reconcile the old set_thumbnail_source() forced by calling set_filename()
-    // on itself, minus the coupling that let the panel and the media manager
-    // drift apart (prestonbrown/helixscreen#1339).
+    // the filename observer below is not enough on its own. ActivePrintMediaManager
+    // observes this same epoch on its own; nothing here drives it, so the panel
+    // and the manager cannot drift apart (prestonbrown/helixscreen#1339).
     print_identity_observer_ = observe<int>(
         printer_state_.print_state().get_print_identity_epoch_subject(), this,
         [](PrintStatusPanel* self, int /*epoch*/) {
@@ -346,7 +341,6 @@ PrintStatusPanel::PrintStatusPanel(PrinterState& printer_state, IMoonrakerAPI* a
         },
         ps_subjects);
 
-    // Subscribe to speed/flow factors
     speed_factor_observer_ = observe<int>(
         printer_state_.motion_state().get_speed_factor_subject(), this,
         [](PrintStatusPanel* self, int speed) { self->on_speed_factor_changed(speed); },
@@ -366,7 +360,6 @@ PrintStatusPanel::PrintStatusPanel(PrinterState& printer_state, IMoonrakerAPI* a
         [](PrintStatusPanel* self, int microns) { self->on_gcode_z_offset_changed(microns); },
         ps_subjects);
 
-    // Subscribe to layer tracking for G-code viewer ghost layer updates
     print_layer_observer_ = observe<int>(
         printer_state_.print_state().get_print_layer_current_subject(), this,
         [](PrintStatusPanel* self, int layer) { self->on_print_layer_changed(layer); },
@@ -392,7 +385,6 @@ PrintStatusPanel::PrintStatusPanel(PrinterState& printer_state, IMoonrakerAPI* a
         [](PrintStatusPanel* self, int seconds) { self->on_print_time_left_changed(seconds); },
         ps_subjects);
 
-    // Subscribe to print start preparation phase subjects
     print_start_phase_observer_ = observe<int>(
         printer_state_.print_state().get_print_start_phase_subject(), this,
         [](PrintStatusPanel* self, int phase) { self->on_print_start_phase_changed(phase); },
@@ -424,43 +416,28 @@ PrintStatusPanel::PrintStatusPanel(PrinterState& printer_state, IMoonrakerAPI* a
         printer_state_.capabilities_state().subject(helix::Capability::HasExcludeObject), this,
         refresh_available, ps_subjects);
 
-    // Subscribe to excluded objects changes (for "X of Y obj" count updates)
     excluded_objects_version_observer_ = observe<int>(
         printer_state_.excluded_objects_state().get_excluded_objects_version_subject(), this,
         [](PrintStatusPanel* self, int) { self->update_objects_text(); }, ps_subjects);
 
-    // Subscribe to AMS current filament color for gcode viewer color override
-    // When a known filament color is available (from Spoolman spool or AMS lane),
-    // use it instead of the gcode metadata color for the 2D/3D render
+    // The viewer's tool colors come from the filament colors (a Spoolman spool or
+    // an AMS lane): re-apply them when the current color changes.
     ams_color_observer_ = observe<int>(
         AmsState::instance().get_current_color_subject(), this,
         [](PrintStatusPanel* self, int /*color_rgb*/) { self->preview_.apply_tool_colors(); },
         AmsState::instance().get_subjects_lifetime());
 
-    // Also refresh gcode viewer colors when tool_to_slot_map changes (user remap)
     tool_map_version_observer_ = observe<int>(
         AmsState::instance().get_tool_map_version_subject(), this,
         [](PrintStatusPanel* self, int /*version*/) { self->preview_.apply_tool_colors(); },
         AmsState::instance().get_subjects_lifetime());
 
-    // Adopt the preparing job's identity the moment a job starts preparing,
-    // mirroring the observer ActivePrintMediaManager already has for the same
-    // purpose. Without it the panel's `desired` stays on the PREVIOUS print
-    // for the whole commit-to-confirmation window, so ensure_current()
-    // compares the viewer against the finished print, finds no mismatch, and
-    // clear_gcode never fires - leaving the previous print's model on screen
-    // exactly when it was meant to be dropped.
-    //
-    // Dispatch::Immediate for the manager's reason: the deferred default routes
-    // through queue_update, so the identity would land AFTER a synchronously dispatched
-    // filename update had already reconciled against the stale name. The
-    // handler only assigns identity fields and reconciles the preview - no
-    // observer lifecycle changes, no widget destruction.
     // Subscribe to the shared print thumbnail path. ActivePrintMediaManager is
     // its sole writer; this panel only reads it.
-    // Use Dispatch::Immediate: the handler only calls lv_image_set_src
-    // (no observer lifecycle changes), and set_print_thumbnail is always called
-    // from the UI thread via queue_update.
+    // Use Dispatch::Immediate: the handler only hands the path to the preview
+    // controller, which records it and sets the idle thumbnail (no observer
+    // lifecycle changes), and set_print_thumbnail is always called from the UI
+    // thread via queue_update.
     print_thumbnail_path_observer_ = ui::observe<const char*>(
         printer_state_.print_state().get_print_thumbnail_path_subject(), this,
         [](PrintStatusPanel* self, const char* path) {
@@ -469,8 +446,9 @@ PrintStatusPanel::PrintStatusPanel(PrinterState& printer_state, IMoonrakerAPI* a
         ps_subjects, ui::Dispatch::Immediate);
 
 #if defined(HELIX_PLATFORM_ESP32)
-    // ESP32 has no disk thumbnail cache, so print_thumbnail_path stays empty and
-    // the image arrives as a PSRAM buffer instead. Observe the generation counter
+    // ESP32 has no disk thumbnail cache, so print_thumbnail_path carries the
+    // no-thumbnail placeholder instead of a fetched file, and the image
+    // arrives as a PSRAM buffer. Observe the generation counter
     // ActivePrintMediaManager bumps when it installs one. observe<int>
     // for the same reason as the path observer above: the handler only does
     // lv_image_set_src plus a shared_ptr swap (no observer lifecycle changes, no
@@ -493,8 +471,6 @@ PrintStatusPanel::PrintStatusPanel(PrinterState& printer_state, IMoonrakerAPI* a
 
     spdlog::debug("[{}] Subscribed to PrinterState subjects", get_name());
 
-    // Subscribe to G-code render mode changes from settings panel
-    // This allows real-time updates to the viewer when the user changes the setting
     gcode_render_mode_observer_ = observe<int>(
         DisplaySettingsManager::instance().subject_gcode_render_mode(), this,
         [](PrintStatusPanel* self, int mode) {
@@ -516,7 +492,6 @@ PrintStatusPanel::PrintStatusPanel(PrinterState& printer_state, IMoonrakerAPI* a
             if (self->gcode_viewer_ && self->is_active_) {
                 // Apply the new render mode (skip "Thumbnail Only" mode = 3)
                 if (mode == 3) {
-                    // Thumbnail Only - hide the viewer
                     self->show_gcode_viewer(false);
                 } else {
                     auto render_mode = static_cast<GcodeViewerRenderMode>(mode);
@@ -590,7 +565,7 @@ PrintStatusPanel::~PrintStatusPanel() {
         if (exclude_manager_) {
             exclude_manager_->deinit();
         }
-        // Modal subclasses (runout_modal_, etc.) use RAII cleanup
+        // Modal subclasses (FilamentRunoutHandler's runout_modal_, etc.) use RAII cleanup
         // Their destructors will call hide() automatically
     }
 }
@@ -603,8 +578,7 @@ void PrintStatusPanel::init_subjects() {
         return;
     }
 
-    // Initialize all subjects with default values
-    // Note: Display filename is now handled by ActivePrintMediaManager via print_display_filename
+    // Display filename is handled by ActivePrintMediaManager via print_display_filename
     progress_text_.init_subjects(subjects_);
     UI_MANAGED_SUBJECT_STRING(objects_text_subject_, objects_text_buf_, "", "print_objects_text",
                               subjects_);
@@ -621,8 +595,6 @@ void PrintStatusPanel::init_subjects() {
 
     UI_MANAGED_SUBJECT_INT(preparing_visible_subject_, 0, "preparing_visible", subjects_);
     UI_MANAGED_SUBJECT_INT(preparing_progress_subject_, 0, "preparing_progress", subjects_);
-
-    // Progress bar subject (integer 0-100 for XML bind_value)
 
     // Viewer mode subject (0=thumbnail, 1=3D gcode viewer, 2=2D gcode viewer)
     UI_MANAGED_SUBJECT_INT(gcode_viewer_mode_subject_, 0, "gcode_viewer_mode", subjects_);
@@ -774,12 +746,12 @@ void PrintStatusPanel::init_subjects() {
         }
     }
 
-    // Print-scoped runout badge (FIX B): the badge VALUE is AMS lane truth
+    // Print-scoped runout badge: the badge VALUE is AMS lane truth
     // (filament_exist via is_present), so it must refresh on BOTH triggers:
     //   1. the motion-sensor runout subject (a sensor edge), and
     //   2. AMS lane-presence changes (slots_version, bumped whenever slot data
     //      mutates) — so a lane emptying mid-print without a motion-sensor edge
-    //      still refreshes the badge (issue 2).
+    //      still refreshes the badge.
     // The gcode-load / state-change paths also call recompute directly so a
     // newly-parsed file refreshes the badge even if neither subject moved.
     {
@@ -806,13 +778,14 @@ void PrintStatusPanel::init_subjects() {
                     if (token.expired())
                         return;
                     self->recompute_scoped_runout();
-                    // Slot data changed — a lane's color may have. The two
+                    // Slot data changed: a lane's color may have. The two
                     // observers above only cover the ACTIVE lane's color and an
-                    // explicit tool→slot remap, so editing a NON-active lane's
-                    // color never re-pushed anything to the live preview.
-                    // PrintSelectDetailView already refreshes its preview from
-                    // this subject, which is why the file browser updated and
-                    // print-status did not.
+                    // explicit tool→slot remap, so a NON-active lane's color
+                    // reaches the live preview only from here.
+                    // PrintSelectDetailView refreshes its preview from this
+                    // subject too; without this observer the file browser's
+                    // preview follows a lane's new color and the print-status
+                    // preview does not.
                     self->preview_.apply_tool_colors();
                 },
                 AmsState::instance().get_subjects_lifetime());
@@ -824,9 +797,10 @@ void PrintStatusPanel::init_subjects() {
         [](PrintStatusPanel* self, int) { self->recompute_end_overlay_visibility(); },
         get_subjects_lifetime());
 
-    // Derived show flags — computed in recompute_end_overlay_visibility() from
-    // print_outcome + end_overlay_dismissed. Replaces the racy pair of XML
-    // bind_flag observers per overlay (issue L042).
+    // Derived show flags, computed in recompute_end_overlay_visibility() from
+    // print_outcome + end_overlay_dismissed. Each overlay's hidden flag binds
+    // to one of them, never to a pair of XML bind_flag observers: those race
+    // (issue L042).
     UI_MANAGED_SUBJECT_INT(show_complete_overlay_subject_, 0, "show_complete_overlay", subjects_);
     UI_MANAGED_SUBJECT_INT(show_cancelled_overlay_subject_, 0, "show_cancelled_overlay", subjects_);
     UI_MANAGED_SUBJECT_INT(show_error_overlay_subject_, 0, "show_error_overlay", subjects_);
@@ -918,7 +892,8 @@ void PrintStatusPanel::init_subjects() {
          [](lv_event_t*) { get_global_print_status_panel().handle_camera_toggle(); }},
         {"on_print_status_dismiss_overlay",
          [](lv_event_t*) {
-             // XML binding on each overlay hides when end_overlay_dismissed == 1.
+             // recompute_end_overlay_visibility() then zeroes the show_* subjects
+             // that each end overlay's hidden flag binds to.
              lv_subject_set_int(&get_global_print_status_panel().end_overlay_dismissed_subject_, 1);
              spdlog::debug("[PrintStatusPanel] Dismissed print end overlay");
          }},
@@ -931,13 +906,15 @@ void PrintStatusPanel::init_subjects() {
     subjects_initialized_ = true;
     update_preview_camera();
 
-    // Initial sync of the paused overlay — observers only fire on CHANGE, so
-    // a mid-print attach where state is already PAUSED would leave the badge
-    // hidden without this explicit recompute.
+    // Initial sync of the paused overlay. The observers above fire on attach
+    // too, but deferred, so that lands after init_subjects() returns: a
+    // mid-print attach where the state is already PAUSED gets its badge now.
     recompute_paused_overlay_visibility();
 
-    // Sync initial state from PrinterState (in case app opens while print is in progress)
-    // This is necessary because observers only fire on VALUE CHANGE, not on subscribe.
+    // Sync initial state from PrinterState (in case app opens while print in progress).
+    // The constructor's progress, layer and state observers fire once on attach,
+    // deferred; a fire that lands before init_subjects() updates nothing past the
+    // handlers' subjects_initialized_ guard.
     int initial_progress =
         lv_subject_get_int(printer_state_.print_state().get_print_progress_subject());
     int initial_layer =
@@ -973,7 +950,7 @@ void PrintStatusPanel::init_subjects() {
             panel->deinit_subjects();
     });
 
-    spdlog::debug("[{}] Subjects initialized (20 subjects)", get_name());
+    spdlog::debug("[{}] Subjects initialized", get_name());
 }
 
 void PrintStatusPanel::deinit_subjects() {
@@ -1084,7 +1061,6 @@ lv_obj_t* PrintStatusPanel::create(lv_obj_t* parent) {
     spdlog::info("[heap:print-status-up] psram free={}KB", tree_mem.available_kb);
 #endif
 
-    // Find G-code viewer, thumbnail, and gradient background widgets
     gcode_viewer_ = lv_obj_find_by_name(thumbnail_section, "print_gcode_viewer");
     print_thumbnail_ = lv_obj_find_by_name(thumbnail_section, "print_thumbnail");
     gradient_background_ = lv_obj_find_by_name(thumbnail_section, "gradient_background");
@@ -1139,10 +1115,8 @@ lv_obj_t* PrintStatusPanel::create(lv_obj_t* parent) {
         spdlog::debug("[{}]   ✓ Gradient background widget found", get_name());
     }
 
-    // Force layout calculation
     lv_obj_update_layout(overlay_root_);
 
-    // Register resize callback
     if (auto* dm = DisplayManager::instance()) {
         dm->register_resize_callback(on_resize_static);
 
@@ -1166,19 +1140,16 @@ lv_obj_t* PrintStatusPanel::create(lv_obj_t* parent) {
     btn_tune_ = helix::ui::find_required(overlay_content, "btn_tune", get_name());
     btn_cancel_ = helix::ui::find_required(overlay_content, "btn_cancel", get_name());
 
-    // Print complete celebration badge (for animation)
     success_badge_ = helix::ui::find_required(overlay_content, "success_badge", get_name());
     if (success_badge_) {
         spdlog::debug("[{}]   ✓ Success badge", get_name());
     }
 
-    // Print cancelled badge (for animation)
     cancel_badge_ = helix::ui::find_required(overlay_content, "cancel_badge", get_name());
     if (cancel_badge_) {
         spdlog::debug("[{}]   ✓ Cancel badge", get_name());
     }
 
-    // Print error badge (for animation)
     error_badge_ = helix::ui::find_required(overlay_content, "error_badge", get_name());
     if (error_badge_) {
         spdlog::debug("[{}]   ✓ Error badge", get_name());
@@ -1198,7 +1169,6 @@ lv_obj_t* PrintStatusPanel::create(lv_obj_t* parent) {
         spdlog::debug("[{}]   ✓ Progress bar", get_name());
     }
 
-    // Preparing progress bar (shown during pre-print operations)
     preparing_progress_bar_ =
         helix::ui::find_required(overlay_content, "preparing_progress_bar", get_name());
     if (preparing_progress_bar_) {
@@ -1293,12 +1263,9 @@ void PrintStatusPanel::on_activate() {
         lv_subject_get_int(printer_state_.print_state().get_print_state_enum_subject());
     spdlog::debug("[{}] on_activate() print_state_enum={}", get_name(), state_enum);
 
-    // Reconcile the preview against the current print state. This single
-    // idempotent entry point replaces the former scatter of conditional reload
-    // blocks (deferred-gcode kick, want_viewer/!gcode_loaded re-feed, cached
-    // thumbnail re-apply). It reads the ACTUAL widget state, so a blank or
-    // recreated widget always reloads — re-entry after destroy-on-close or a
-    // memory-reclaim cycle is self-healing.
+    // Reconcile the preview against the current print state. It reads the ACTUAL
+    // widget state, so a blank or recreated widget always reloads: re-entry
+    // after destroy-on-close or a memory-reclaim cycle is self-healing.
     crash_handler::breadcrumb::note("pstat_act", "ensure_preview");
     preview_.ensure_current();
 
@@ -1369,7 +1336,6 @@ void PrintStatusPanel::on_deactivating(DeactivateReason reason) {
     // Overlays get no cleanup() until shutdown, so the camera stops here.
     stop_preview_camera();
 
-    // Pause G-code viewer rendering when panel is hidden (CPU optimization)
     if (gcode_viewer_) {
         helix::ui::gcode_viewer_set_paused(gcode_viewer_, true);
 
@@ -1680,11 +1646,10 @@ bool PrintStatusPanel::push_overlay_with_exclude_map(lv_obj_t* parent_screen) {
 void PrintStatusPanel::show_gcode_viewer(bool show) {
     // Update viewer mode subject - XML bindings handle visibility reactively
     // Mode 0 = thumbnail (gradient + thumbnail visible, gcode viewer hidden)
-    // Mode 1 = 3D gcode viewer (gcode visible, gradient + thumbnail hidden, rotate icon shown)
-    // Mode 2 = 2D gcode viewer (gcode visible, gradient shown, thumbnail + rotate icon hidden)
+    // Mode 1 = 3D gcode viewer (gcode over the gradient, thumbnail hidden, rotate icon shown)
+    // Mode 2 = 2D gcode viewer (gcode over the gradient, thumbnail + rotate icon hidden)
     int mode = 0; // Default: thumbnail
     if (show) {
-        // Check if the viewer is using 2D mode
         bool is_2d = gcode_viewer_ && helix::ui::gcode_viewer_is_using_2d_mode(gcode_viewer_);
         mode = is_2d ? 2 : 1;
     }
@@ -1697,13 +1662,11 @@ void PrintStatusPanel::show_gcode_viewer(bool show) {
         preview_.reapply_thumbnail_if_blank();
     }
 
-    // Pause/resume rendering based on visibility mode (CPU optimization)
     apply_gcode_viewer_pause();
 
     spdlog::trace("[{}] G-code viewer mode: {} ({})", get_name(), mode,
                   mode == 0 ? "thumbnail" : (mode == 1 ? "3D" : "2D"));
 
-    // Diagnostic: log visibility state of all viewer components
     if (print_thumbnail_) {
         bool thumb_hidden = lv_obj_is_hidden(print_thumbnail_);
         const void* img_src = lv_image_get_src(print_thumbnail_);
@@ -1873,12 +1836,9 @@ void PrintStatusPanel::open_pending_exclude_map() {
 }
 
 void PrintStatusPanel::update_all_displays() {
-    // Guard: don't update if subjects aren't initialized yet
     if (!subjects_initialized_) {
         return;
     }
-
-    // Progress text
 
     progress_text_.refresh_layer();
 
@@ -1895,7 +1855,7 @@ void PrintStatusPanel::update_all_displays() {
 
     update_speed_flow_text();
 
-    // Pause/Resume button icon + label are owned by PrintControlButtons now.
+    // Pause/Resume button icon + label are owned by PrintControlButtons.
 }
 
 // INSTANCE HANDLERS
@@ -1960,7 +1920,6 @@ void PrintStatusPanel::handle_reprint_button() {
         return;
     }
 
-    // Disable button immediately to prevent double-press
     ui_set_button_enabled(btn_cancel_, false);
 
     reprint_through(print_start_controller_for(printer_state_, api_), target);
@@ -1976,9 +1935,8 @@ void PrintStatusPanel::reprint_through(helix::ui::PrintStartController& controll
     {
         controller.initiate_reprint(
             target.file, /*path=*/"", get_tools_used(),
-            // on_started: nothing — the PrinterState observer flips the button to Cancel
-            // mode when Moonraker confirms Printing (same as the old success callback,
-            // which only logged).
+            // on_started: nothing. The PrinterState observer flips the button to Cancel
+            // mode when Moonraker confirms Printing.
             []() {},
             // on_error: re-enable THIS panel's button. Guard with this panel's lifetime
             // token because the controller guards ITSELF, not this status panel (which
@@ -2008,10 +1966,10 @@ std::set<int> PrintStatusPanel::get_tools_used() const {
     if (!gcode_viewer_) {
         return {};
     }
-    // Mode-independent: reading ParsedGCodeFile directly answered empty for every
-    // STREAMED file, which is every file on a memory-constrained printer. That
-    // silently disabled both consumers here — the print-scoped runout badge and
-    // the Snapmaker reprint's used-extruders preamble.
+    // Mode-independent: a direct read of ParsedGCodeFile answers empty for every
+    // STREAMED file, which is every file on a memory-constrained printer, and
+    // would silently disable both consumers here: the print-scoped runout badge
+    // and the Snapmaker reprint's used-extruders preamble.
     return helix::ui::gcode_viewer_get_tools_used(gcode_viewer_);
 }
 
@@ -2024,7 +1982,7 @@ void PrintStatusPanel::recompute_scoped_runout() {
     // Print-end / no-active-print: force the badge hidden. When a print ends and
     // the parsed file is dropped, get_tools_used() empties → compute returns -1;
     // but also clear explicitly here so a terminal transition reliably hides the
-    // badge even if tools_used hasn't cleared yet (issue 9).
+    // badge even if tools_used hasn't cleared yet.
     // RAW_PRINT_STATE_OK: the badge is scoped to the tools the RUNNING file
     // uses. During a preparing window get_tools_used() still describes the
     // previous job, so widening this would scope the badge to the wrong file
@@ -2038,7 +1996,7 @@ void PrintStatusPanel::recompute_scoped_runout() {
 
     // The viewer's parsed file can lag a print switch until ensure_current()
     // reloads it: a load's completion only advances the displayed G-code file to name
-    // the print it was actually for (load_gcode_file's callback), so a mismatch
+    // the print it was actually for (PrintPreviewController::on_viewer_loaded), so a mismatch
     // here means the geometry in the viewer belongs to a different print. Reading
     // get_tools_used() in that window would scope the badge to the wrong print's
     // tools, so treat it the same as no file loaded yet.
@@ -2071,9 +2029,7 @@ void PrintStatusPanel::recompute_scoped_runout() {
 void PrintStatusPanel::handle_resize() {
     spdlog::debug("[{}] Handling resize event", get_name());
 
-    // Reset gcode viewer camera to fit new dimensions
     if (gcode_viewer_ && !lv_obj_is_hidden(gcode_viewer_)) {
-        // Force layout recalculation so viewer gets correct dimensions
         lv_obj_update_layout(gcode_viewer_);
         helix::ui::gcode_viewer_reset_camera(gcode_viewer_);
         spdlog::debug("[{}] Reset gcode viewer camera after resize", get_name());
@@ -2142,7 +2098,6 @@ void PrintStatusPanel::on_resize_static() {
 // OBSERVER INSTANCE METHODS
 
 void PrintStatusPanel::on_temperature_changed() {
-    // Read all temperature values from PrinterState subjects and delegate to lifecycle
     int nz_cur =
         lv_subject_get_int(printer_state_.temperature_state().get_active_extruder_temp_subject());
     int nz_tgt =
@@ -2278,7 +2233,6 @@ void PrintStatusPanel::relayout() {
     tiles_.request_update();
 }
 
-// SIZE_CHANGED on overlay_content: the arrangement and chips follow the box.
 void PrintStatusPanel::on_printer_area_size_changed(lv_event_t* e) {
     LVGL_SAFE_EVENT_CB_BEGIN("[PrintStatusPanel] on_printer_area_size_changed");
     auto* self = static_cast<PrintStatusPanel*>(lv_event_get_user_data(e));
@@ -2290,6 +2244,7 @@ void PrintStatusPanel::on_printer_area_size_changed(lv_event_t* e) {
     LVGL_SAFE_EVENT_CB_END();
 }
 
+// SIZE_CHANGED on overlay_content: the arrangement and chips follow the box.
 void PrintStatusPanel::on_content_size_changed(lv_event_t* e) {
     LVGL_SAFE_EVENT_CB_BEGIN("[PrintStatusPanel] on_content_size_changed");
     auto* self = static_cast<PrintStatusPanel*>(lv_event_get_user_data(e));
@@ -2400,7 +2355,6 @@ void PrintStatusPanel::recompute_paused_overlay_visibility() {
 }
 
 void PrintStatusPanel::on_print_progress_changed(int progress) {
-    // Delegate state guard and clamping to lifecycle
     if (!lifecycle_.on_progress_changed(progress)) {
         spdlog::trace("[{}] Ignoring progress update ({}) - guarded by lifecycle", get_name(),
                       progress);
@@ -2412,9 +2366,7 @@ void PrintStatusPanel::on_print_progress_changed(int progress) {
         return;
     }
 
-    // Update progress text
-
-    // Update progress bar with smooth animation (300ms ease-out) if animations enabled
+    // Update progress bar with an animation if animations are enabled
     // This complements the subject binding with animated transitions
     if (progress_bar_) {
         lv_anim_enable_t anim_enable =
@@ -2422,7 +2374,6 @@ void PrintStatusPanel::on_print_progress_changed(int progress) {
         lv_bar_set_value(progress_bar_, lifecycle_.progress(), anim_enable);
     }
 
-    // Update filament used text (evolves during active printing)
     progress_text_.refresh_filament_used();
 
     spdlog::trace("[{}] Progress updated: {}%", get_name(), lifecycle_.progress());
@@ -2454,7 +2405,6 @@ void PrintStatusPanel::on_print_state_changed(PrintJobState job_state) {
     spdlog::debug("[{}] on_print_state_changed() job_state={} current_state={}", get_name(),
                   static_cast<int>(job_state), static_cast<int>(lifecycle_.state()));
 
-    // Get outcome from PrinterState for lifecycle decision-making
     auto outcome = static_cast<PrintOutcome>(
         lv_subject_get_int(printer_state_.print_state().get_print_outcome_subject()));
 
@@ -2469,14 +2419,14 @@ void PrintStatusPanel::on_print_state_changed(PrintJobState job_state) {
         return;
     }
 
-    // Refresh the print-scoped runout badge (FIX B) on every meaningful state
+    // Refresh the print-scoped runout badge on every meaningful state
     // transition. When a print ends and the viewer's parsed file is dropped,
     // get_tools_used() empties → scoped value -1 → badge hides.
     recompute_scoped_runout();
 
-    // Note: Badge/Reprint button visibility is now handled via the print_outcome subject,
+    // Note: Badge/Reprint button visibility is handled via the print_outcome subject,
     // which persists the terminal state (Complete/Cancelled/Error) until a new print starts.
-    // The print_state_enum subject now always reflects the true Moonraker state.
+    // The print_state_enum subject always reflects the true Moonraker state.
 
     // Terminal→Idle: Moonraker sends STANDBY after Complete/Cancelled/Error.
     // Clean up tracking data but keep the display frozen — the user should see
@@ -2485,7 +2435,6 @@ void PrintStatusPanel::on_print_state_changed(PrintJobState job_state) {
                                                         result.old_state == PrintState::Cancelled ||
                                                         result.old_state == PrintState::Error);
 
-    // Clear thumbnail and G-code tracking when print ends
     if (result.print_ended) {
         // Note: Shared subjects (print_thumbnail_path, print_display_filename)
         // are cleared by ActivePrintMediaManager when print_filename_ becomes empty
@@ -2497,7 +2446,7 @@ void PrintStatusPanel::on_print_state_changed(PrintJobState job_state) {
         // same batch as STANDBY. The XML subject bindings update widgets directly,
         // bypassing lifecycle guards. Re-freeze the display values to counteract this.
         if (subjects_initialized_) {
-            // Re-freeze progress bar (XML bind_value="print_progress" set it to 0)
+            // Re-freeze progress bar (XML bind_value="print_progress_display" set it to 0)
             if (progress_bar_) {
                 lv_bar_set_value(progress_bar_, lifecycle_.progress(), LV_ANIM_OFF);
             }
@@ -2526,7 +2475,6 @@ void PrintStatusPanel::on_print_state_changed(PrintJobState job_state) {
                       print_job_state_to_string(job_state), static_cast<int>(result.new_state));
     }
 
-    // Delegate runout guidance handling to the handler
     if (runout_handler_) {
         runout_handler_->on_print_state_changed(result.old_state, result.new_state);
     }
@@ -2577,7 +2525,6 @@ void PrintStatusPanel::on_print_state_changed(PrintJobState job_state) {
 }
 
 void PrintStatusPanel::on_print_filename_changed(const char* filename) {
-    // Check if this is a non-empty filename (new print starting)
     bool has_filename = filename && filename[0] != '\0';
 
     // Guard: preserve final values when in Complete state and filename is empty
@@ -2632,7 +2579,6 @@ void PrintStatusPanel::on_gcode_z_offset_changed(int /* microns */) {
 }
 
 void PrintStatusPanel::on_print_layer_changed(int current_layer) {
-    // Read total layers from PrinterState and delegate to lifecycle
     int total_layers =
         lv_subject_get_int(printer_state_.print_state().get_print_layer_total_subject());
     bool has_real_data = printer_state_.print_state().has_real_layer_data();
@@ -2649,7 +2595,6 @@ void PrintStatusPanel::on_print_layer_changed(int current_layer) {
 
     progress_text_.refresh_layer();
 
-    // Update G-code viewer ghost layer if panel is active and viewer is visible
     if (is_active_ && gcode_viewer_ && !lv_obj_is_hidden(gcode_viewer_) && !complete_view_mode_) {
         // Map from Moonraker layer count (e.g., 240) to viewer layer count (e.g., 2912)
         // The slicer metadata and parsed G-code often have different layer counts
@@ -2668,7 +2613,6 @@ void PrintStatusPanel::on_print_layer_changed(int current_layer) {
 }
 
 void PrintStatusPanel::on_print_duration_changed(int seconds) {
-    // Get outcome from PrinterState and delegate guard + state update to lifecycle
     auto outcome = static_cast<PrintOutcome>(
         lv_subject_get_int(printer_state_.print_state().get_print_outcome_subject()));
     if (!lifecycle_.on_duration_changed(seconds, outcome)) {
@@ -2688,7 +2632,6 @@ void PrintStatusPanel::on_print_duration_changed(int seconds) {
 }
 
 void PrintStatusPanel::on_print_time_left_changed(int seconds) {
-    // Get outcome from PrinterState and delegate guard + state update to lifecycle
     auto outcome = static_cast<PrintOutcome>(
         lv_subject_get_int(printer_state_.print_state().get_print_outcome_subject()));
     if (!lifecycle_.on_time_left_changed(seconds, outcome)) {
@@ -2830,7 +2773,6 @@ void PrintStatusPanel::on_print_start_progress_changed(int progress) {
     lv_subject_set_int(&preparing_progress_subject_, progress);
     tiles_.refresh_checklist();
 
-    // Animate bar for smooth visual feedback
     if (preparing_progress_bar_) {
         lv_anim_enable_t anim_enable =
             DisplaySettingsManager::instance().get_animations_enabled() ? LV_ANIM_ON : LV_ANIM_OFF;
@@ -2867,7 +2809,6 @@ void PrintStatusPanel::on_preprint_elapsed_changed(int seconds) {
         return;
     }
 
-    // Delegate to lifecycle (handles Preparing guard internally)
     lifecycle_.on_preprint_elapsed_changed(seconds);
 
     if (lifecycle_.state() != PrintState::Preparing) {
@@ -2915,7 +2856,7 @@ void PrintStatusPanel::update_button_states() {
     bool controls_enabled = PrintLifecycleState::is_active(state);
 
     // The pause/resume and stop button enable states are owned by
-    // PrintControlButtons now; this panel only drives the timelapse/tune gate.
+    // PrintControlButtons; this panel only drives the timelapse/tune gate.
     lv_subject_set_int(&print_controls_enabled_subject_, controls_enabled ? 1 : 0);
 
     // Cancel/Reprint visibility is driven entirely by the print_outcome subject
@@ -2932,7 +2873,6 @@ void PrintStatusPanel::animate_badge_pop_in(lv_obj_t* badge, const char* label) 
 
     constexpr int32_t kScaleFinal = 256; // 100% scale
 
-    // Skip animation if disabled - show badge in final state
     if (!DisplaySettingsManager::instance().get_animations_enabled()) {
         lv_obj_set_style_transform_scale(badge, kScaleFinal, LV_PART_MAIN);
         lv_obj_set_style_opa(badge, LV_OPA_COVER, LV_PART_MAIN);
@@ -2946,7 +2886,6 @@ void PrintStatusPanel::animate_badge_pop_in(lv_obj_t* badge, const char* label) 
     constexpr int32_t kScaleStart = 128;     // 50% scale (128/256)
     constexpr int32_t kScaleOvershoot = 282; // ~110% scale
 
-    // Start badge small and transparent
     lv_obj_set_style_transform_scale(badge, kScaleStart, LV_PART_MAIN);
     lv_obj_set_style_opa(badge, LV_OPA_TRANSP, LV_PART_MAIN);
 
@@ -3006,8 +2945,6 @@ void PrintStatusPanel::animate_print_error() {
 // See get_print_tune_overlay() and handle_*() methods in ui_print_tune_overlay.cpp
 // XML callbacks are registered by ui_print_tune_overlay.cpp when the overlay is
 // shown or Print Status builds its inline Tune section (prepare_inline())
-
-// FILAMENT COLOR OVERRIDE
 
 // PUBLIC API
 

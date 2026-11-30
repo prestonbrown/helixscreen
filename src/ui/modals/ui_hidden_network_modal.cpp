@@ -136,7 +136,7 @@ void HiddenNetworkModal::on_ok() {
                     }
                 } else {
                     spdlog::error("[HiddenNetworkModal] Joining hidden network failed: {}",
-                                  helix::redact::names_in_text(error));
+                                  helix::redact::names_in_text(error, ssid));
                     if (current) {
                         show_error(helix::connect_failure_message(
                             result, error, lv_tr("Connection failed. Check credentials.")));

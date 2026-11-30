@@ -14,6 +14,7 @@
 
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/scoped_env.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_error.h"
 
@@ -105,15 +106,15 @@ TEST_CASE_METHOD(ToolCalFixture, "mock: every measured tool's offsets land live 
 
     // T0 is the reference and keeps its seed; the others carry the measured
     // offset on all three axes, exactly as _SAVE_TOOL_OFFSET writes them.
-    CHECK(client->tool_offset(0, helix::Axis::X) == Catch::Approx(0.0));
-    CHECK(client->tool_offset(1, helix::Axis::X) == Catch::Approx(0.12));
-    CHECK(client->tool_offset(1, helix::Axis::Y) == Catch::Approx(-0.07));
-    CHECK(client->tool_offset(1, helix::Axis::Z) == Catch::Approx(-0.03));
-    CHECK(client->tool_offset(3, helix::Axis::X) == Catch::Approx(0.36));
+    CHECK(client->impl().tool_offset(0, helix::Axis::X) == Catch::Approx(0.0));
+    CHECK(client->impl().tool_offset(1, helix::Axis::X) == Catch::Approx(0.12));
+    CHECK(client->impl().tool_offset(1, helix::Axis::Y) == Catch::Approx(-0.07));
+    CHECK(client->impl().tool_offset(1, helix::Axis::Z) == Catch::Approx(-0.03));
+    CHECK(client->impl().tool_offset(3, helix::Axis::X) == Catch::Approx(0.36));
 
     // Staged, not persisted: SAVE_CONFIG is the panel's job.
-    CHECK(client->save_config_pending());
-    const json items = client->save_config_pending_items();
+    CHECK(client->impl().save_config_pending());
+    const json items = client->impl().save_config_pending_items();
     REQUIRE(items.contains("tool T2"));
     CHECK(items["tool T2"].contains("gcode_x_offset"));
     CHECK(items["tool T2"].contains("gcode_y_offset"));
@@ -125,7 +126,8 @@ TEST_CASE_METHOD(ToolCalFixture, "mock: every measured tool's offsets land live 
     // can fail - the shape this test exists to keep out of the simulator.
     for (helix::Axis axis : helix::kAllAxes) {
         CAPTURE(helix::axis_index(axis));
-        CHECK(client->tool_offset(2, axis) != Catch::Approx(client->tool_offset_seed(2, axis)));
+        CHECK(client->impl().tool_offset(2, axis) !=
+              Catch::Approx(client->impl().tool_offset_seed(2, axis)));
     }
 
     // And a restart without SAVE_CONFIG throws it all away, as on the printer.
@@ -134,7 +136,8 @@ TEST_CASE_METHOD(ToolCalFixture, "mock: every measured tool's offsets land live 
         [](const MoonrakerError&) {});
     for (helix::Axis axis : helix::kAllAxes) {
         CAPTURE(helix::axis_index(axis));
-        CHECK(client->tool_offset(1, axis) == Catch::Approx(client->tool_offset_seed(1, axis)));
+        CHECK(client->impl().tool_offset(1, axis) ==
+              Catch::Approx(client->impl().tool_offset_seed(1, axis)));
     }
 }
 
@@ -151,8 +154,8 @@ TEST_CASE_METHOD(ToolCalFixture, "mock: HELIX_MOCK_TOOL_CAL_FAIL fails the run o
     CHECK(failed);
     CHECK(error.find("samples_tolerance") != std::string::npos);
     // T1 was measured before the failure; T2 and T3 were not.
-    CHECK(client->tool_offset(1, helix::Axis::X) == Catch::Approx(0.12));
-    CHECK(client->tool_offset(2, helix::Axis::X) == Catch::Approx(0.200));
+    CHECK(client->impl().tool_offset(1, helix::Axis::X) == Catch::Approx(0.12));
+    CHECK(client->impl().tool_offset(2, helix::Axis::X) == Catch::Approx(0.200));
     CHECK(saw("!! Probe samples exceed samples_tolerance"));
     CHECK_FALSE(saw("Selected tool 3 (T3)"));
 }

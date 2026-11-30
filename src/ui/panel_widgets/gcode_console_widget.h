@@ -17,9 +17,10 @@
 
 namespace helix {
 
-/// Console tile. Below two cells tall it is the adaptive icon tile; at two
-/// cells or taller it shows a live tail of the G-code console output. Either
-/// face opens the full console overlay when tapped.
+/// Console tile. Below two cells tall, or narrower than one cell, it is the
+/// adaptive icon tile; at two cells or taller and a cell wide it shows a live
+/// tail of the G-code console output. Either face opens the full console
+/// overlay when tapped.
 class GCodeConsoleWidget : public TiledPanelWidget {
     friend class GCodeConsoleWidgetTestAccess;
 

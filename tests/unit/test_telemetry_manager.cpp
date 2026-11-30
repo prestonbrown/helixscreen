@@ -2529,6 +2529,54 @@ TEST_CASE_METHOD(TelemetryTestFixture,
 }
 
 TEST_CASE_METHOD(TelemetryTestFixture,
+                 "Snapshot deltas: a recovered window keeps the platform, board and version of "
+                 "the boot that produced it",
+                 "[telemetry][snapshot][delta]") {
+    auto& tm = TelemetryManager::instance();
+    TelemetryManagerTestAccess::disable_network(tm);
+    tm.set_enabled(true);
+    TelemetryManagerTestAccess::simulate_unclean_exit(tm);
+
+    const auto accumulator = [](const char* boot, bool with_identity) {
+        json state = {{"boot_id", boot},
+                      {"snapshot_seq", 3},
+                      {"app_version", "1.1.0"},
+                      {"persisted_at", "2026-11-01T00:00:00Z"},
+                      {"panel_usage", {{"session_duration_sec", 60}}}};
+        if (with_identity) {
+            state["app_platform"] = "ad5m";
+            state["app_board"] = "ad5m";
+        }
+        return state.dump();
+    };
+    const auto recovered_panel = [&](TelemetryManager& m, const char* boot) {
+        for (const auto& e : queued_events(m, "panel_usage")) {
+            if (e["boot_id"] == boot)
+                return e;
+        }
+        return json::object();
+    };
+
+    write_file(kAccumulatorFile, accumulator("oldboot0", true));
+    tm.init(temp_dir().string());
+    json event = recovered_panel(tm, "oldboot0");
+    REQUIRE(event.contains("event"));
+    CHECK(event["app_version"] == "1.1.0");
+    CHECK(event["app_platform"] == "ad5m");
+    CHECK(event["app_board"] == "ad5m");
+    CHECK(event["boot_id"] != TelemetryManagerTestAccess::boot_id(tm));
+
+    // A file from a build that recorded no platform is not stamped as the current binary.
+    TelemetryManagerTestAccess::simulate_unclean_exit(tm);
+    write_file(kAccumulatorFile, accumulator("oldboot1", false));
+    tm.init(temp_dir().string());
+    event = recovered_panel(tm, "oldboot1");
+    REQUIRE(event.contains("event"));
+    CHECK(event["app_platform"] == "unknown");
+    CHECK(event["app_board"] == "unknown");
+}
+
+TEST_CASE_METHOD(TelemetryTestFixture,
                  "Snapshot deltas: an unclean exit's persisted window is sent under its own boot",
                  "[telemetry][snapshot][delta]") {
     auto& tm = TelemetryManager::instance();
@@ -3726,8 +3774,13 @@ TEST_CASE("hardware_profile macro flags report what discovery matched", "[teleme
         CHECK(m["has_nozzle_clean"] == false);
     }
 
+    SECTION("an in-place purge counts as a purge") {
+        auto m = section_for({"gcode_macro PURGE_FILAMENT"});
+        CHECK(m["has_purge_line"] == true);
+    }
+
     SECTION("a macro discovery does not recognize is not reported") {
-        auto m = section_for({"gcode_macro PURGE_FILAMENT", "gcode_macro PRINT_START"});
+        auto m = section_for({"gcode_macro MY_CUSTOM_MACRO", "gcode_macro PRINT_START"});
         CHECK(m["has_heat_soak"] == false);
         CHECK(m["has_purge_line"] == false);
         CHECK(m["has_print_start"] == true);

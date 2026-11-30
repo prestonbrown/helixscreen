@@ -3,7 +3,6 @@
 #include "../../include/bed_dimensions.h"
 #include "../test_helpers/mock_printer.h"
 #include "moonraker_api_mock.h"
-#include "moonraker_client_mock.h"
 #include "printer_state.h"
 
 #include "../catch_amalgamated.hpp"

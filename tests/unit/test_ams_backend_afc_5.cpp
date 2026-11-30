@@ -37,7 +37,6 @@
 #include "lvgl_ui_test_fixture.h"
 #include "moonraker_api.h"
 #include "moonraker_api_mock.h"
-#include "moonraker_client_mock.h"
 #include "preflight_validator.h"
 #include "print_start_inputs.h"
 #include "printer_discovery.h"
@@ -1357,6 +1356,36 @@ TEST_CASE("AFC edit on a fresh unlinked lane settles once AFC echoes what it hol
         printer.client.mock_db_get(AmsBackendAfc::kOverrideNamespace, "lane1");
     REQUIRE(record.contains("total_weight_g"));
     CHECK(record["total_weight_g"].get<double>() == Catch::Approx(1000.0));
+}
+
+// AFC meters a lane's weight down in fractions of a gram while it prints, and a
+// step in the editor keeps the fraction. SET_WEIGHT stores whole grams, so the
+// edit settles on the weight AFC holds rather than on the fraction.
+TEST_CASE("AFC edit stepped from a metered weight settles on the whole grams AFC stores",
+          "[ams][afc][override][afc-edit-echo]") {
+    get_printer_state().set_klippy_state_sync(helix::KlippyState::READY);
+    MockPrinter printer;
+    helix::test::RegisteredBackend<helix::test::WiredBackend<AmsBackendAfc>> afc_reg(&printer.api);
+    auto& afc = *afc_reg;
+    afc.set_discovered_lanes({"lane1", "lane2"}, {});
+    REQUIRE(afc.start().success());
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    afc.fire_status(
+        {{"AFC_stepper lane1",
+          {{"status", "Loaded"}, {"material", "PLA"}, {"color", "#0097D2"}, {"weight", 919.7}}}});
+
+    const SlotInfo original = afc.get_slot_info(0);
+    SlotInfo edit = original;
+    edit.remaining_weight_g = original.remaining_weight_g + 10.0f;
+    REQUIRE(afc.commit_user_edit(0, original, edit).success());
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    REQUIRE(helix::ams::lane_sources(afc_reg.lane(0)).pending.has_value());
+
+    afc.fire_status({{"AFC_stepper lane1", {{"weight", 930.0}}}});
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+
+    CHECK_FALSE(helix::ams::lane_sources(afc_reg.lane(0)).pending.has_value());
+    CHECK(afc.get_slot_info(0).remaining_weight_g == Catch::Approx(930.0f));
 }
 
 TEST_CASE("AFC override survives an eject that clears firmware fields", "[ams][afc][override]") {

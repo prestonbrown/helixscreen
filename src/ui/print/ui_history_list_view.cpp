@@ -124,7 +124,6 @@ void HistoryListView::on_row_click_static(lv_event_t* e) {
         return;
     }
 
-    // Find which pool slot was clicked
     for (size_t i = 0; i < view->pool_.size(); i++) {
         if (view->pool_[i] == target) {
             ssize_t data_idx = view->pool_indices_[i];
@@ -138,7 +137,7 @@ void HistoryListView::on_row_click_static(lv_event_t* e) {
 
 // Row Configuration
 
-// Status color/text helpers (duplicated from HistoryListPanel to keep view self-contained)
+// Status color helper (duplicated from HistoryListPanel to keep view self-contained)
 static const char* get_status_color(PrintJobStatus status) {
     switch (status) {
     case PrintJobStatus::COMPLETED:
@@ -231,7 +230,6 @@ void HistoryListView::populate(const std::vector<PrintHistoryJob>& jobs, bool pr
 
     create_spacers(container_, leading_spacer_, trailing_spacer_);
 
-    // Cache row dimensions on first populate
     if (cached_row_height_ == 0 && !pool_.empty() && !jobs.empty()) {
         lv_obj_t* row = pool_[0];
         configure_row(row, 0, jobs[0]);
@@ -244,7 +242,6 @@ void HistoryListView::populate(const std::vector<PrintHistoryJob>& jobs, bool pr
                       cached_row_height_, cached_row_gap_);
     }
 
-    // Reset visible range, spacer caches
     visible_start_ = -1;
     visible_end_ = -1;
     last_leading_height_ = -1;
@@ -295,10 +292,8 @@ void HistoryListView::update_visible(const std::vector<PrintHistoryJob>& jobs) {
     const int first_visible = win.first;
     const int last_visible = win.last;
 
-    // Force re-render if total item count changed (e.g. filter applied)
     bool data_changed = (total_rows != total_items_);
 
-    // Skip if unchanged (unless data set size changed)
     if (!data_changed && first_visible == visible_start_ && last_visible == visible_end_) {
         return;
     }

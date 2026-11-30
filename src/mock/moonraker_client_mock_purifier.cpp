@@ -5,6 +5,7 @@
 
 #include "core/gcode_params.h"
 #include "core/text_io.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
 
 #include <spdlog/spdlog.h>
@@ -22,7 +23,7 @@ bool is_command(const std::string& gcode, const std::string& command) {
 
 } // namespace
 
-nlohmann::json MoonrakerClientMock::purifier_status() const {
+nlohmann::json MoonrakerClientMock::Impl::purifier_status() const {
     if (printer_type_ != PrinterType::SNAPMAKER_U1) {
         return nlohmann::json::object();
     }
@@ -42,11 +43,11 @@ nlohmann::json MoonrakerClientMock::purifier_status() const {
                           {"inner_fan", fan(p.inner, 0.6)}};
 }
 
-void MoonrakerClientMock::publish_purifier() {
+void MoonrakerClientMock::Impl::publish_purifier() {
     dispatch_status_update({{"purifier", purifier_status()}});
 }
 
-void MoonrakerClientMock::service_purifier(double dt) {
+void MoonrakerClientMock::Impl::service_purifier(double dt) {
     if (printer_type_ != PrinterType::SNAPMAKER_U1) {
         return;
     }
@@ -59,7 +60,8 @@ void MoonrakerClientMock::service_purifier(double dt) {
 // klippy/extras/purifier.py (2.x): with the top off every non-zero speed or mode
 // is refused and only logged; lifting it off forces both fans off and the mode
 // to idle. WORK= is accepted either way.
-MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_u1_purifier(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_u1_purifier(const std::string& gcode) {
     if (printer_type_ != PrinterType::SNAPMAKER_U1) {
         return std::nullopt;
     }

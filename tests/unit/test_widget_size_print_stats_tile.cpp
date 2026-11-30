@@ -25,7 +25,6 @@
 #include "locale_formats.h"
 #include "lvgl.h"
 #include "moonraker_api.h"
-#include "moonraker_client_mock.h"
 #include "moonraker_history_api.h"
 #include "panel_widget_manager.h"
 #include "print_activity.h"

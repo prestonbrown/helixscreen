@@ -19,6 +19,7 @@
 #include "label_outcome_hold.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
+#include "moonraker_client_mock_spoolman.h"
 #include "printer_state.h"
 #include "settings_manager.h"
 #include "spoolman_manager.h"

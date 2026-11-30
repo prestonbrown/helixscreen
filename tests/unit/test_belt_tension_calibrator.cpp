@@ -31,6 +31,7 @@
 #include "../ui_test_utils.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
+#include "mock/moonraker_client_mock_impl.h"
 
 #include <algorithm>
 #include <array>
@@ -377,7 +378,7 @@ class BeltCalibratorFixture : public LVGLTestFixture {
         // execute_gcode() halted gate would otherwise reject every command.
         state_.set_klippy_state_sync(helix::KlippyState::READY);
         api_ = std::make_unique<MoonrakerAPI>(mock_client_, state_);
-        mock_client_.set_belt_line_interval_ms(1);
+        mock_client_.impl().set_belt_line_interval_ms(1);
 
         PrinterStateTestAccess::reset(get_printer_state());
         get_printer_state().init_subjects(false);
@@ -484,7 +485,7 @@ TEST_CASE_METHOD(BeltCalibratorFixture, "measure_path reports both curves",
     REQUIRE_FALSE(got.xyz.empty());
     auto peak = find_peak_frequency(got.xyz, 20.0f, got.xyz.back().first);
     REQUIRE(peak.found);
-    CHECK(peak.frequency == Catch::Approx(mock_client_.belt_peak_hz('B')).margin(1.0f));
+    CHECK(peak.frequency == Catch::Approx(mock_client_.impl().belt_peak_hz('B')).margin(1.0f));
     REQUIRE(got.in_plane.size() == got.xyz.size());
     for (size_t i = 0; i < got.xyz.size(); ++i) {
         CHECK(got.in_plane[i].first == got.xyz[i].first);

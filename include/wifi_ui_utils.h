@@ -5,7 +5,9 @@
 
 #include "wifi_backend.h"
 
+#include <chrono>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -143,10 +145,44 @@ std::string iface_global_ipv4(const std::string& iface);
 enum class LinkPhase {
     Disconnected,
     GettingAddress, ///< Joined, DHCP still pending
+    NoAddress,      ///< Joined, and DHCP has given no address for kNoAddressAfter
     Online,
 };
 
 LinkPhase link_phase(const WifiBackend::ConnectionStatus& status);
+
+/// @p ssid for a label: control characters shown as `\n`, `\r`, `\t`, `\e` or
+/// `\xNN`, so one line stays one line; every other byte as is. Display only:
+/// a join uses the SSID itself.
+std::string display_ssid(const std::string& ssid);
+
+/**
+ * @brief How long a joined link has waited for an address
+ *
+ * Fed every status read in order. A link counts as waiting while it is joined
+ * with no address; the wait restarts each time the link drops or gets one.
+ */
+class AddressWait {
+  public:
+    using Clock = std::chrono::steady_clock;
+    static constexpr std::chrono::seconds kNoAddressAfter{30};
+
+    /// Records @p status read at @p now; true once the current wait has lasted
+    /// kNoAddressAfter.
+    bool observe(const WifiBackend::ConnectionStatus& status, Clock::time_point now);
+
+    /// How long until the current wait turns overdue (zero once it has), or
+    /// nullopt when the link is not waiting.
+    std::optional<Clock::duration> remaining(Clock::time_point now) const;
+
+    /// A join began or ended: the next waiting read starts a new wait.
+    void reset() {
+        since_.reset();
+    }
+
+  private:
+    std::optional<Clock::time_point> since_;
+};
 
 } // namespace wifi
 } // namespace ui

@@ -20,6 +20,7 @@
 #include "core/timer_guard.h"
 #include "ethernet_manager.h"
 #include "network_tester.h"
+#include "panel_widget_size.h"
 #include "settings_root_status.h"
 #include "sort_small.h"
 #include "system/subject_registry.h"
@@ -65,7 +66,8 @@ struct NetworkSettingsItemData {
 
     NetworkSettingsItemData(const std::string& ssid_, bool secured, const std::string& band)
         : ssid(ssid_), is_secured(secured) {
-        std::snprintf(ssid_buffer, sizeof(ssid_buffer), "%s", ssid_.c_str());
+        std::snprintf(ssid_buffer, sizeof(ssid_buffer), "%s",
+                      helix::ui::wifi::display_ssid(ssid_).c_str());
         ssid_text.init_string(ssid_buffer, nullptr, sizeof(ssid_buffer), ssid_buffer);
         std::snprintf(band_buffer, sizeof(band_buffer), "%s", band.c_str());
         band_text.init_string(band_buffer, nullptr, sizeof(band_buffer), band_buffer);
@@ -377,6 +379,8 @@ void NetworkSettingsOverlay::on_activate() {
                 populate_network_list(networks);
             });
         });
+    } else {
+        show_no_networks();
     }
 }
 
@@ -544,14 +548,16 @@ void NetworkSettingsOverlay::show_country_choice(int index, bool hint_5ghz) {
     if (!country_dropdown_) {
         return;
     }
-    // The closed dropdown shows the code alone, which fits the narrowest
-    // card; the open list carries the names. Unset on a 5 GHz radio, it says
-    // what that costs.
+    // The closed dropdown carries its own caption ("Country: DE"); the open
+    // list carries the names. Unset on a 5 GHz radio, it says what that
+    // costs, where the card is wide enough to hold the longer text.
     if (index == 0) {
-        country_button_text_ = hint_5ghz ? lv_tr("2.4 GHz only") : lv_tr("Not set");
+        const bool roomy = helix::widget_size::current_breakpoint() >= helix::UiBreakpoint::Medium;
+        country_button_text_ = (hint_5ghz && roomy) ? lv_tr("Not set (limited)") : lv_tr("Not set");
     } else {
         country_button_text_ = helix::wifi::country::code_at_dropdown_index(index);
     }
+    country_button_text_ = fmt::format(fmt::runtime(lv_tr("Country: {}")), country_button_text_);
     // lv_dropdown keeps the pointer, so the text lives in a member.
     lv_dropdown_set_text(country_dropdown_, country_button_text_.c_str());
 }
@@ -605,7 +611,8 @@ void NetworkSettingsOverlay::apply_wifi_status(const WifiBackend::ConnectionStat
         const std::string& ip = status.ip_address;
         const std::string& mac = status.mac_address;
 
-        strncpy(ssid_buffer_, ssid.c_str(), sizeof(ssid_buffer_) - 1);
+        strncpy(ssid_buffer_, helix::ui::wifi::display_ssid(ssid).c_str(),
+                sizeof(ssid_buffer_) - 1);
         ssid_buffer_[sizeof(ssid_buffer_) - 1] = '\0';
         lv_subject_notify(&connected_ssid_);
 
@@ -741,6 +748,10 @@ void NetworkSettingsOverlay::update_test_state(NetworkTester::TestState state,
 }
 
 void NetworkSettingsOverlay::populate_network_list(const std::vector<WiFiNetwork>& networks) {
+    // A scan that finishes after Wi-Fi was turned off lists nothing.
+    if (wifi_manager_ && !wifi_manager_->is_enabled()) {
+        return;
+    }
     cached_networks_ = networks;
     refresh_band_capability();
     if (!wifi_manager_) {
@@ -849,6 +860,13 @@ void NetworkSettingsOverlay::build_network_list(const std::vector<WiFiNetwork>& 
     lv_obj_scroll_to_y(networks_list_, scroll_y, LV_ANIM_OFF);
 
     spdlog::debug("[NetworkSettingsOverlay] Populated {} network items", sorted_networks.size());
+}
+
+void NetworkSettingsOverlay::show_no_networks() {
+    cached_networks_.clear();
+    clear_network_list();
+    snprintf(count_buffer_, sizeof(count_buffer_), "(0)");
+    lv_subject_notify(&network_count_);
 }
 
 void NetworkSettingsOverlay::clear_network_list() {
@@ -993,7 +1011,7 @@ void NetworkSettingsOverlay::apply_wlan_toggle(bool enabled) {
         // Off is immediate feedback: nothing here waits on the radio.
         wifi_manager_->stop_scan();
         lv_subject_set_int(&wifi_scanning_, 0);
-        clear_network_list();
+        show_no_networks();
     }
 
     arm_wlan_toggle_backstop();
@@ -1051,7 +1069,7 @@ void NetworkSettingsOverlay::finish_wlan_toggle(bool requested, bool success, bo
             wifi_manager_->stop_scan();
         }
         lv_subject_set_int(&wifi_scanning_, 0);
-        clear_network_list();
+        show_no_networks();
 
         lv_subject_set_int(&wifi_connected_, 0);
         ssid_buffer_[0] = '\0';
@@ -1334,13 +1352,16 @@ void NetworkSettingsOverlay::handle_network_item_clicked(lv_event_t* e) {
                         refresh_transport_status();
                     } else {
                         spdlog::error("[NetworkSettingsOverlay] Failed to connect: {}",
-                                      helix::redact::names_in_text(error));
+                                      helix::redact::names_in_text(error, current_ssid_));
                         // An open network opens no modal, so a toast is the
                         // only surface this branch has. Without it the user
                         // taps a network and nothing whatsoever happens.
-                        NOTIFY_ERROR("{}", helix::connect_failure_message(
-                                               result, error,
-                                               lv_tr("Connection failed. Check credentials.")));
+                        // NOTIFY_ERROR logs what it shows, so the toast carries the
+                        // scrubbed reason too.
+                        NOTIFY_ERROR("{}",
+                                     helix::connect_failure_message(
+                                         result, helix::redact::names_in_text(error, current_ssid_),
+                                         lv_tr("Connection failed. Check credentials.")));
                         // The join's start dropped any status answer in flight.
                         update_wifi_status();
                     }
@@ -1567,7 +1588,7 @@ void NetworkSettingsOverlay::handle_password_connect_clicked() {
                     }
                 } else {
                     spdlog::error("[NetworkSettingsOverlay] Connection failed: {}",
-                                  helix::redact::names_in_text(error));
+                                  helix::redact::names_in_text(error, ssid));
 
                     // Show what actually went wrong. Only a credential rejection
                     // gets the canned password text - everything else carries a

@@ -377,6 +377,8 @@ class NetworkSettingsOverlay : public OverlayBase {
     void apply_wifi_status(const WifiBackend::ConnectionStatus& status);
     void confirm_forget(const std::string& ssid);
     void clear_network_list();
+    /// Wi-Fi is off: no rows, a count of none, and no rows to show again.
+    void show_no_networks();
     void show_password_status(const std::string& text);
 
     void handle_network_test_close();

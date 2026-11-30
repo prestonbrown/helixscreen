@@ -9,6 +9,7 @@
 #include "ui_error_reporting.h"
 #include "ui_nav.h"
 #include "ui_next_tick.h"
+#include "ui_preset_button_fit.h"
 #include "ui_row_text.h"
 #include "ui_swatch.h"
 #include "ui_temperature_utils.h"
@@ -146,82 +147,122 @@ void TempGraphOverlay::init_subjects() {
         // XML create and the first lv_subject_set_int in open().
         UI_MANAGED_SUBJECT_INT(mode_subject_, static_cast<int>(mode_), "temp_graph_mode",
                                subjects_);
-        static const char* const kChamberPresetVisible[kMaxPresets] = {
-            "temp_graph_chamber_preset_0_visible", "temp_graph_chamber_preset_1_visible",
-            "temp_graph_chamber_preset_2_visible", "temp_graph_chamber_preset_3_visible"};
+        static const char* const kPresetVisible[kMaxPresets] = {
+            "temp_graph_preset_0_visible", "temp_graph_preset_1_visible",
+            "temp_graph_preset_2_visible", "temp_graph_preset_3_visible"};
+        static const char* const kPresetTarget[kMaxPresets] = {
+            "temp_graph_preset_0_target", "temp_graph_preset_1_target",
+            "temp_graph_preset_2_target", "temp_graph_preset_3_target"};
         for (int i = 0; i < kMaxPresets; ++i) {
-            UI_MANAGED_SUBJECT_INT(chamber_preset_visible_subjects_[i], 1, kChamberPresetVisible[i],
-                                   subjects_);
+            UI_MANAGED_SUBJECT_INT(preset_visible_subjects_[i], 1, kPresetVisible[i], subjects_);
+            UI_MANAGED_SUBJECT_INT(preset_target_subjects_[i], 0, kPresetTarget[i], subjects_);
         }
-        static const char* const kChamberPresetText[3] = {"temp_graph_chamber_preset_1_text",
-                                                          "temp_graph_chamber_preset_2_text",
-                                                          "temp_graph_chamber_preset_3_text"};
-        for (int i = 0; i < 3; ++i) {
-            UI_MANAGED_SUBJECT_STRING(chamber_preset_text_subjects_[i],
-                                      chamber_preset_text_bufs_[i], "", kChamberPresetText[i],
-                                      subjects_);
+        static const char* const kPresetTemp[kTempGraphVisiblePresets] = {
+            "temp_graph_preset_0_temp", "temp_graph_preset_1_temp", "temp_graph_preset_2_temp"};
+        static const char* const kPresetBeside[kTempGraphVisiblePresets] = {
+            "temp_graph_preset_0_mark_beside_name", "temp_graph_preset_1_mark_beside_name",
+            "temp_graph_preset_2_mark_beside_name"};
+        for (int i = 0; i < kTempGraphVisiblePresets; ++i) {
+            UI_MANAGED_SUBJECT_STRING(preset_temp_subjects_[i], preset_temp_bufs_[i], "",
+                                      kPresetTemp[i], subjects_);
+            // Wide enough for the mark beside the name until the strip measures.
+            UI_MANAGED_SUBJECT_INT(preset_beside_subjects_[i], 1, kPresetBeside[i], subjects_);
         }
+        UI_MANAGED_SUBJECT_STRING(title_subject_, title_buf_, lv_tr("Temperature"),
+                                  "temp_graph_title", subjects_);
     }
 }
-
-namespace {
-
-/// What a preset button's name and macro mark leave at each edge of the button
-/// when they fill it. The row is centered, so a group wider than the button's
-/// content box sits in its padding; ABS/ASA beside its mark fills the smallest
-/// twin's 72px button to this.
-constexpr int32_t kPresetEdgeRoom = 2;
-
-} // namespace
 
 int TempGraphOverlay::material_preset_slot(const char* widget_name) {
     if (!widget_name) {
         return -1;
     }
     for (size_t slot = 0; slot < kPresetButtons.size(); ++slot) {
-        if (std::strstr(widget_name, kPresetButtons[slot][0]) != nullptr) {
+        if (std::strstr(widget_name, kPresetButtons[slot]) != nullptr) {
             return static_cast<int>(slot);
         }
     }
     return -1;
 }
 
-void TempGraphOverlay::fit_preset_name(lv_obj_t* button) {
-    lv_obj_t* name = ui_button_get_label(button);
-    lv_obj_t* mark = ui_button_get_icon(button);
-    if (!name || !mark) {
+namespace {
+
+/// The heater strip's button-name prefix for a mode, or nullptr for the graph alone.
+const char* strip_prefix(TempGraphOverlay::Mode mode) {
+    switch (mode) {
+    case TempGraphOverlay::Mode::Nozzle:
+        return "nozzle_";
+    case TempGraphOverlay::Mode::Bed:
+        return "bed_";
+    case TempGraphOverlay::Mode::Chamber:
+        return "chamber_";
+    default:
+        return nullptr;
+    }
+}
+
+/// True when @p obj or any widget above it is hidden: a strip of another mode.
+bool hidden_in_tree(lv_obj_t* obj) {
+    for (; obj != nullptr; obj = lv_obj_get_parent(obj)) {
+        if (lv_obj_is_hidden(obj)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+} // namespace
+
+void TempGraphOverlay::fit_preset_button(lv_obj_t* button) {
+    // Every strip's buttons share the slot's subjects; the strip that shows
+    // measures them, so a hidden strip's stale size never moves the mark.
+    if (!button || hidden_in_tree(button)) {
         return;
     }
-    const int32_t reserved =
-        lv_obj_is_hidden(mark)
-            ? 0
-            : helix::ui::label_width(mark) + lv_obj_get_style_pad_column(button, LV_PART_MAIN);
-    const int32_t room = lv_obj_get_width(button) - 2 * kPresetEdgeRoom;
-    // DECLARATIVE_OK: measured layout; how wide the name may grow follows the
-    // button's and the mark's drawn widths. Under that width a name shows
-    // whole, and a longer one ends in dots.
-    lv_label_set_long_mode(name, LV_LABEL_LONG_MODE_DOTS);
-    lv_label_set_max_lines(name, 1);
-    // A maximum narrows a label where a width cannot: a label is never less
-    // than the width of what it shows.
-    lv_obj_set_style_max_width(name, LV_MAX(room - reserved, 1), LV_PART_MAIN);
+    const int slot = material_preset_slot(lv_obj_get_name(button));
+    if (slot < 0) {
+        return;
+    }
+    // Only a nozzle preset runs a macro, so only its mark takes room.
+    lv_subject_t* has_macro =
+        mode_ == Mode::Nozzle ? helix::presets::has_macro_subject(slot) : nullptr;
+    helix::ui::fit_preset_button(button, has_macro, &preset_beside_subjects_[slot]);
 }
 
 void TempGraphOverlay::fit_preset_names() {
-    if (!overlay_root_) {
+    const char* prefix = strip_prefix(mode_);
+    if (!overlay_root_ || !prefix) {
         return;
     }
-    // The buttons' sizes as they stand; then, once every name is fitted, the
-    // layout that gives a shortened name its dots.
     lv_obj_update_layout(overlay_root_);
-    for (const auto& names : kPresetButtons) {
-        for (const char* widget_name : names) {
-            if (lv_obj_t* button = lv_obj_find_by_name(overlay_root_, widget_name)) {
-                fit_preset_name(button);
-            }
+    for (const char* suffix : kPresetButtons) {
+        const std::string name = std::string(prefix) + suffix;
+        if (lv_obj_t* button = lv_obj_find_by_name(overlay_root_, name.c_str())) {
+            fit_preset_button(button);
         }
     }
     lv_obj_update_layout(overlay_root_);
+}
+
+void TempGraphOverlay::apply_title() {
+    if (!are_subjects_initialized()) {
+        return;
+    }
+    const char* title = lv_tr("Temperature");
+    switch (mode_) {
+    case Mode::Nozzle:
+        title = lv_tr("Nozzle");
+        break;
+    case Mode::Bed:
+        title = lv_tr("Bed");
+        break;
+    case Mode::Chamber:
+        title = lv_tr("Chamber");
+        break;
+    default:
+        break;
+    }
+    lv_subject_set_string(&title_subject_, title);
 }
 
 void TempGraphOverlay::register_callbacks() {
@@ -229,7 +270,8 @@ void TempGraphOverlay::register_callbacks() {
         {"on_temp_graph_preset_clicked", on_temp_graph_preset_clicked},
         {"temp_graph_preset_fit",
          [](lv_event_t* e) {
-             fit_preset_name(static_cast<lv_obj_t*>(lv_event_get_current_target(e)));
+             get_global_temp_graph_overlay().fit_preset_button(helix::ui::preset_button_of(
+                 static_cast<lv_obj_t*>(lv_event_get_current_target(e))));
          }},
         {"on_temp_graph_custom_clicked", on_temp_graph_custom_clicked},
         {"temp_graph_chip_cb",
@@ -337,6 +379,7 @@ void TempGraphOverlay::on_activate() {
                       s_visibility_override->per_series.size());
     }
     create_chips();
+    apply_title();
     configure_control_strip();
     // A preset's name and macro mark were fitted when the overlay was last up:
     // either may have changed since, and the buttons may have a new size.
@@ -356,6 +399,7 @@ void TempGraphOverlay::on_activate() {
     // a new language's fonts give a preset's name another width.
     language_observer_ = helix::ui::observe_language_change(this, [](TempGraphOverlay* self) {
         self->retranslate_series();
+        self->apply_title();
         self->fit_preset_names();
     });
 
@@ -517,7 +561,7 @@ void TempGraphOverlay::discover_series() {
         s.heater_name = "extruder";
         s.display_name = heater_series_name(s.heater_name);
         s.klipper_name = "extruder";
-        s.color = helix::kTempGraphSeriesColors[color_idx++ % helix::kTempGraphPaletteSize];
+        s.color = helix::temp_graph_series_color(color_idx++);
         s.has_target = true;
         s.is_dynamic = false;
         series_.push_back(std::move(s));
@@ -535,7 +579,7 @@ void TempGraphOverlay::discover_series() {
             s.heater_name = ext->name;
             s.display_name = heater_series_name(s.heater_name);
             s.klipper_name = ext->name;
-            s.color = helix::kTempGraphSeriesColors[color_idx++ % helix::kTempGraphPaletteSize];
+            s.color = helix::temp_graph_series_color(color_idx++);
             s.has_target = true;
             s.is_dynamic = (extruders.size() > 1);
             series_.push_back(std::move(s));
@@ -548,7 +592,7 @@ void TempGraphOverlay::discover_series() {
         s.heater_name = "heater_bed";
         s.display_name = heater_series_name(s.heater_name);
         s.klipper_name = "heater_bed";
-        s.color = helix::kTempGraphSeriesColors[color_idx++ % helix::kTempGraphPaletteSize];
+        s.color = helix::temp_graph_series_color(color_idx++);
         s.has_target = true;
         s.is_dynamic = false;
         series_.push_back(std::move(s));
@@ -567,7 +611,7 @@ void TempGraphOverlay::discover_series() {
                 s.heater_name = "chamber";
                 s.display_name = heater_series_name(s.heater_name);
                 s.klipper_name = klipper;
-                s.color = helix::kTempGraphSeriesColors[color_idx++ % helix::kTempGraphPaletteSize];
+                s.color = helix::temp_graph_series_color(color_idx++);
                 s.has_target = !heater.empty();
                 s.is_dynamic = false;
                 series_.push_back(std::move(s));
@@ -584,7 +628,7 @@ void TempGraphOverlay::discover_series() {
         s.display_name = sensor.display_name;
         s.heater_name = sensor.klipper_name; // May not have history
         s.klipper_name = sensor.klipper_name;
-        s.color = helix::kTempGraphSeriesColors[color_idx++ % helix::kTempGraphPaletteSize];
+        s.color = helix::temp_graph_series_color(color_idx++);
         s.has_target = helix::sensors::klipper_object_has_target(sensor.klipper_name);
         s.is_dynamic = true;
         s.is_sensor = true;
@@ -653,14 +697,47 @@ void TempGraphOverlay::create_chips() {
     chip_color_pool_.ensure_size(series_.size());
     chip_visible_pool_.ensure_size(series_.size());
     const auto labels = chip_labels();
+    // The chips' compact geometry, as the tokens resolve at this size: a prop
+    // handed to lv_xml_create is taken as written, never looked up.
+    const auto token = [](const char* name) {
+        const char* value = lv_xml_get_const(nullptr, name);
+        return value ? value : "";
+    };
+    const char* chip_height = token("button_height_sm");
+    const char* chip_pad = token("space_sm");
+    const char* chip_font = token("font_small");
     for (size_t i = 0; i < series_.size(); ++i) {
         auto& s = series_[i];
         chip_color_pool_.set_color(i, lv_color_to_u32(s.color) & 0xFFFFFF);
 
         const std::string index = std::to_string(i);
-        const char* attrs[] = {"index", index.c_str(), "name_prefix",
-                               s.is_sensor ? "temp_sensor_chip" : "temp_chip", nullptr};
-        auto* chip = static_cast<lv_obj_t*>(lv_xml_create(chip_row_, "temp_series_chip", attrs));
+        const std::string name = (s.is_sensor ? "temp_sensor_chip_" : "temp_chip_") + index;
+        const std::string visible = "temp_graph_chip_visible_" + index;
+        const std::string color = "temp_graph_chip_color_" + index;
+        const char* attrs[] = {"name",
+                               name.c_str(),
+                               "index",
+                               index.c_str(),
+                               "callback",
+                               "temp_graph_chip_cb",
+                               "selected_subject",
+                               visible.c_str(),
+                               "swatch",
+                               "1",
+                               "swatch_subject",
+                               color.c_str(),
+                               "height",
+                               chip_height,
+                               "radius",
+                               chip_height,
+                               "min_width",
+                               "0",
+                               "pad_hor",
+                               chip_pad,
+                               "font",
+                               chip_font,
+                               nullptr};
+        auto* chip = static_cast<lv_obj_t*>(lv_xml_create(chip_row_, "choice_chip", attrs));
         if (!chip)
             continue;
 
@@ -813,24 +890,29 @@ void TempGraphOverlay::configure_control_strip() {
         preset_data_[i] = {this, preset_values[i]};
     }
 
-    // Chamber: clamp the overlay's own presets to the configured max_temp so a
-    // preset above the ceiling (e.g. 60°C on a 50°C chamber) is hidden — the
-    // overlay has its own preset grid separate from the chamber panel's.
-    if (mode_ == Mode::Chamber) {
-        // The controller owns the chamber's configured ceiling. Trigger its async
-        // fetch (no-op once known), then clamp each preset against it.
-        helix::TemperatureController* c = temp_control_panel_->controller();
-        if (c)
-            c->ensure_limits(helix::HeaterType::Chamber);
-        for (int i = 0; i < kMaxPresets; ++i) {
-            // No controller → default to showing all presets.
-            const bool show = !c || c->preset_visible(heater_type, preset_values[i]);
-            lv_subject_set_int(&chamber_preset_visible_subjects_[i], show ? 1 : 0);
-            if (i >= 1 && i <= 3) {
-                lv_subject_set_string(&chamber_preset_text_subjects_[i - 1],
-                                      helix::units::format_display_temp(preset_values[i]).c_str());
-            }
-        }
+    // What the strip shows and lights: each button's target, and each
+    // preset's temperature line (the chamber's whole label).
+    for (int i = 0; i < kMaxPresets; ++i) {
+        lv_subject_set_int(&preset_target_subjects_[i],
+                           helix::temperature_rules::degrees_to_deci(preset_values[i]));
+    }
+    for (int i = 0; i < kTempGraphVisiblePresets; ++i) {
+        lv_subject_set_string(&preset_temp_subjects_[i],
+                              helix::units::format_display_temp(preset_values[i + 1]).c_str());
+    }
+
+    // Chamber: hide a preset above the configured max_temp (e.g. 60°C on a
+    // 50°C chamber). The controller owns the ceiling: trigger its async fetch
+    // (no-op once known), then clamp each preset against it. Nozzle and bed
+    // show every preset.
+    helix::TemperatureController* c =
+        mode_ == Mode::Chamber ? temp_control_panel_->controller() : nullptr;
+    if (c) {
+        c->ensure_limits(helix::HeaterType::Chamber);
+    }
+    for (int i = 0; i < kMaxPresets; ++i) {
+        const bool show = !c || c->preset_visible(heater_type, preset_values[i]);
+        lv_subject_set_int(&preset_visible_subjects_[i], show ? 1 : 0);
     }
 }
 

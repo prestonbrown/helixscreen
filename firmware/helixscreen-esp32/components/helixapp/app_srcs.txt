@@ -194,6 +194,7 @@ src/printer/ams_backend_toolchanger.cpp
 src/printer/ams_endless_spool.cpp
 src/printer/ams_environment_zone.cpp
 src/printer/dryer_request.cpp
+src/printer/dryer_text.cpp
 src/printer/ams_runout_grace.cpp
 src/printer/ams_tag_reading.cpp
 src/printer/legacy_spool_import.cpp
@@ -495,6 +496,7 @@ src/ui/modals/ui_hidden_network_modal.cpp
 src/ui/modals/macro_param_modal.cpp
 src/ui/modals/ui_preflight_check_modal.cpp
 src/ui/components/ui_qr_code.cpp
+src/ui/components/ui_preset_button_fit.cpp
 src/ui/modals/ui_runout_other_head_modal.cpp
 src/core/observer_factory.cpp
 src/core/operation_timeout_guard.cpp
@@ -644,6 +646,7 @@ src/ui/filament/ams_unit_type_menu.cpp
 src/ui/filament/ui_unit_art.cpp
 src/ui/filament/unit_art_spin.cpp
 src/ui/filament/unit_art_geometry.cpp
+src/ui/filament/ui_dryer_halo.cpp
 src/ui/filament/ui_dryer_presentation.cpp
 src/ui/components/ui_color_picker_view.cpp
 src/ui/components/ui_color_picker_modal.cpp
@@ -875,6 +878,7 @@ src/ui/wizard/wizard_step_registry.cpp
 src/ui/calibration/z_offset_utils.cpp
 src/core/indexed_subject_pool.cpp
 src/core/scoped_subject_registry.cpp
+src/core/subject_name.cpp
 src/core/version.cpp
 src/core/version_constraint.cpp
 src/core/network_validation.cpp

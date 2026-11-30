@@ -62,7 +62,9 @@ const std::vector<SlotPatterns> kDetectionPatterns = {
     // M603 configures a filament change rather than running one, so the tail
     // position also keeps that reading from ever winning a slot.
     {StandardMacroSlot::UnloadFilament, {"UNLOAD_FILAMENT", "UNLOAD_MATERIAL", "M702", "HELIX_UNLOAD_FILAMENT", "QUIT_MATERIAL", "M603"}},
-    {StandardMacroSlot::Purge,          {"PURGE", "PURGE_LINE", "PRIME_LINE", "PURGE_FILAMENT", "LINE_PURGE"}},
+    // Purge, HeatSoak, CleanNozzle and ParkToolhead share their names with
+    // PrinterDiscovery's capability scan; see include/macro_patterns.h.
+    {StandardMacroSlot::Purge,          helix::macro_patterns::purge()},
     {StandardMacroSlot::Pause,          {"PAUSE", "M601"}},
     {StandardMacroSlot::Resume,         {"RESUME", "M602"}},
     {StandardMacroSlot::Cancel,         {"CANCEL_PRINT"}},
@@ -75,9 +77,8 @@ const std::vector<SlotPatterns> kDetectionPatterns = {
     // supplies the tare already (see include/probe_preparation.h), so the wrapper
     // is an opt-in the user picks in Settings rather than a detection default.
     {StandardMacroSlot::ScrewsTilt,     {"SCREWS_TILT_CALCULATE", "BED_LEVEL_SCREWS_TUNE"}},
-    // Shared with PrinterDiscovery's nozzle_clean_macro_ scan — see include/macro_patterns.h.
     {StandardMacroSlot::CleanNozzle,    helix::macro_patterns::clean_nozzle()},
-    {StandardMacroSlot::HeatSoak,       {"HEAT_SOAK", "CHAMBER_SOAK", "SOAK"}},
+    {StandardMacroSlot::HeatSoak,       helix::macro_patterns::heat_soak()},
     {StandardMacroSlot::ParkToolhead,   helix::macro_patterns::park_toolhead()},
 };
 // clang-format on

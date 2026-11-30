@@ -10,6 +10,7 @@
 #include "../lvgl_test_fixture.h"
 #include "host_identity.h"
 #include "json_utils.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
 #include "printer_state.h"
@@ -256,7 +257,7 @@ struct WebcamReconcileHarness {
     }
     /// What Moonraker stored for the tracked entry, aspect_ratio included.
     json stored() {
-        auto& posted = client.posted_webcams();
+        auto& posted = client.impl().posted_webcams();
         std::lock_guard<std::mutex> lock(posted.mutex);
         for (const auto& e : posted.items) {
             if (json_util::safe_string(e, "uid", "") == uid) {

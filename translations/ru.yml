@@ -81,7 +81,9 @@ translations:
     other: '%lu дня назад'
   '%lu hours ago': '%lu ч. назад'
   '%lu min ago': '%lu мин. назад'
+  '%s Dryer': 'Сушилка %s'
   '%s Filament': '%s: Филамент'
+  '%s Humidity': 'Влажность %s'
   '%s has about %.0fg but %s needs about %.0fg. Start anyway?': '%s: осталось около %.0fг, но для %s нужно около %.0fг. Всё равно начать?'
   '%s has no lane assigned. Pick one before printing.': 'Для %s не назначен канал. Выберите его перед печатью.'
   '%s needs filament in %s, which is empty — this print will run out.': 'Для %s нужен филамент, но %s пуст — печати не хватит филамента.'
@@ -203,7 +205,6 @@ translations:
   2. Place paper between nozzle and bed: 2. Положите бумагу между соплом и столом
   2. Results show how much to turn each screw: 2. Результаты покажут, насколько повернуть каждый винт
   2. Take the PEI sheet off the bed when asked: 2. Снимите лист PEI со стола, когда появится запрос
-  2.4 GHz only: Только 2,4 ГГц
   20 minutes: 20 минут
   24 Hour: 24 часа
   24-hour: 24-часовой
@@ -1465,7 +1466,7 @@ translations:
   Couldn't save the printer's gate map: Не удалось сохранить карту шлюзов принтера
   Couldn't save to Spoolman. Nothing changed on this printer.: Не удалось сохранить в Spoolman. На этом принтере ничего не изменено.
   Couldn't set the backup: Не удалось задать резерв
-  Country: Страна
+  'Country: {}': 'Страна: {}'
   Cover open: Крышка открыта
   Crash Report: Отчёт о сбое
   Crash report sent — thank you!: Отчёт об ошибке отправлен — спасибо!
@@ -1684,9 +1685,11 @@ translations:
   Drying on the bed: Сушка на столе
 
   Drying progress and humidity for boxes, the chamber, and the bed: Ход сушки и влажность боксов, камеры и стола
+  Drying restarted: 'Сушка перезапущена'
   Drying settings are missing: Не заданы параметры сушки
   Drying started: Сушка запущена
   Drying stopped: Сушка остановлена
+  Drying updated: 'Сушка обновлена'
   Drying was started with no time or no temperature.: Сушка запущена без времени или без температуры.
   Duplicate: Дублировать
   Duplicate command in the configuration: 'Дублирующаяся команда в конфигурации'
@@ -2299,6 +2302,7 @@ translations:
   Generic: Общий
   Get help and share feedback: Получить помощь и поделиться отзывом
   Getting address…: Получение адреса…
+  No address from the network: Сеть не выдала адрес
   Getting ready...: 'Подготовка...'
   Getting worse as it climbs? Stop Tower and judge it.: Становится хуже по мере роста? Остановите башню и оцените.
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: Назначьте каждой функции свой пин и сверьте написание с примером конфигурации платы, затем перезапустите Klipper.
@@ -2461,6 +2465,7 @@ translations:
   High Flow needs a 0.4 mm nozzle: "Для High Flow нужно сопло 0,4 мм"
   High Fly: 'Над облаками'
   High Water Mark: Пиковое значение
+  High-temp: 'Высокотемп.'
   Hold anywhere to cancel: Удерживайте в любом месте для отмены
   Hold slicer prints that do not fit: 'Задерживать печать из слайсера, если файл не подходит'
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: Удерживайте {} плотно на головке. Защелка зафиксирует его, и он станет установленным инструментом.
@@ -2529,6 +2534,7 @@ translations:
   Hotend Fan: Вентилятор хотенда
   Hotend Heater: Нагреватель хотенда
   Hours: Часы
+  Hours left: 'Осталось часов'
   How Z-axis movement is displayed: Как отображается движение по оси Z
   How far and how fast a lane ejects: "Насколько далеко и быстро извлекает канал"
   How far filament is pushed back into the box on eject: "Насколько далеко филамент задвигается обратно в бокс при извлечении"
@@ -3126,6 +3132,7 @@ translations:
   Matching Spools: Подходящие катушки
   Matching printers: Подходящие принтеры
   Material: Материал
+  Material Comfort: 'Комфорт материала'
   'Material Comfort:': 'Комфорт материала:'
   Material Mismatch: Несоответствие материала
   Material Temperatures: Температуры материалов
@@ -3851,6 +3858,7 @@ translations:
   'Power was lost during the print; the printer stopped and saved its progress': 'Во время печати пропало питание; принтер остановился и сохранил прогресс'
   Power was lost less than a minute ago.: Питание пропало меньше минуты назад.
   Power-loss recovery: Восстановление после отключения питания
+  Not set (limited): Не задана (огран.)
   Not set up for this printer model yet.: "Для этой модели принтера пока не настроено."
   Power-loss recovery not available: 'Восстановление после сбоя питания недоступно'
   Pre-heat the extruder first: Сначала прогрейте экструдер
@@ -4362,6 +4370,8 @@ translations:
   Restart Now: Перезапустить сейчас
   Restart Required: Требуется перезапуск
   Restart and try again. If it happens again, check the accelerometer cable.: 'Перезапустите и попробуйте снова. Если повторится, проверьте кабель акселерометра.'
+  Restart drying?: 'Перезапустить сушку?'
+  Restart failed: 'Ошибка перезапуска'
   'Restart failed: not connected': 'Перезапуск не удался: нет подключения'
   'Restart failed: {}': 'Ошибка перезапуска: {}'
   Restart from the beginning to recover: Чтобы восстановить печать, запустите её с начала
@@ -5184,6 +5194,7 @@ translations:
   'Tensioner: {}': "Натяжитель: {}"
   Tensioning belts...: "Натяжение ремней..."
   Tertiary: Третичный
+  Test: Тест
   Test All Lanes: 'Проверить все каналы'
   Test Connection: Тест соединения
   Test Grip: 'Проверить захват'
@@ -5696,6 +5707,7 @@ translations:
   ? This device has very little RAM. Resonance calibration is memory-intensive and may cause a "Timer Too Close" error. Continue anyway?
   : На этом устройстве очень мало ОЗУ. Калибровка резонансов требует много памяти и может вызвать ошибку "Timer Too Close". Всё равно продолжить?
   This doesn't match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?: Это не совпадает с привязанной катушкой Spoolman. Добавить как новую катушку или обновить привязанную?
+  This dryer cannot change a running cycle. It stops, then starts again at {} for {} h.: 'Эта сушилка не может изменить идущий цикл. Она остановится и снова запустится при {} на {} ч.'
   This dryer cannot run while filament from the unit is loaded: 'Сушилка не может работать, пока загружен филамент из этого узла'
   Failed to start. See the Moonraker log.: "Не удалось запустить. См. журнал Moonraker."
   This extruder runs the nonlinear model, so the tower sweeps its linear advance, not a classic K.: "Этот экструдер работает на нелинейной модели, поэтому башня изменяет его Linear Advance, а не классический K."
@@ -6089,6 +6101,7 @@ translations:
   Update Rolled Back: Обновление отменено
   Update Success: Обновление успешно
   Update complete: 'Обновление завершено'
+  Update failed: 'Ошибка обновления'
   Update from a Terminal: Обновление через терминал
   Update installed!: Обновление установлено!
   Update printer software and firmware: 'Обновление программ и прошивки принтера'

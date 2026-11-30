@@ -42,7 +42,6 @@ class CameraWidget : public PanelWidget {
         return fullscreen_overlay_ != nullptr;
     }
 
-    /// Open/close fullscreen camera overlay
     void open_fullscreen();
     void close_fullscreen();
 
@@ -70,9 +69,9 @@ class CameraWidget : public PanelWidget {
     /// without running the NavigationManager close callback (#1430).
     static void on_fullscreen_overlay_deleted(lv_event_t* e);
 
-    /// Null the tile-tree pointers (root, screen, image, overlay, status
-    /// label) without touching the stream, the observers, or the fullscreen
-    /// overlay. Shared by detach() and the raw-delete hook.
+    /// Null the tile-tree pointers (root, screen, image) without touching
+    /// the stream, the observers, or the fullscreen overlay. Shared by
+    /// detach() and the raw-delete hook.
     void forget_tile_widgets();
 
     /// Drop the cached tile pointers when the tile tree dies without a

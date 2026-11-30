@@ -5,6 +5,7 @@
 // backend runs under --test. The bare "ifs" value is AmsBackendMock's simulation.
 
 #include "core/text_io.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_internal.h"
 #include "version.h"
@@ -21,7 +22,7 @@
 using namespace helix;
 using mock_internal::effective_mock_ams_env;
 
-bool MoonrakerClientMock::is_mock_ifs_module() const {
+bool MoonrakerClientMock::Impl::is_mock_ifs_module() const {
     // "ifs-module", not "ifs": the bare value (and "ad5x") selects the
     // AmsBackendMock simulation in try_create_mock(); this mode runs the real
     // backend, so the two must not collide.
@@ -29,7 +30,7 @@ bool MoonrakerClientMock::is_mock_ifs_module() const {
     return ams_type == "ifs-module" || ams_type == "ifs_module" || ams_type == "ad5x-module";
 }
 
-nlohmann::json MoonrakerClientMock::ifs_module_status_json() const {
+nlohmann::json MoonrakerClientMock::Impl::ifs_module_status_json() const {
     const int loaded = ifs_module_loaded_.load();
     const uint8_t presence = ifs_module_presence_.load();
     json loaded_channels = json::array();
@@ -54,7 +55,7 @@ nlohmann::json MoonrakerClientMock::ifs_module_status_json() const {
                 {"params", json::object()}};
 }
 
-nlohmann::json MoonrakerClientMock::ifs_module_materials_json() const {
+nlohmann::json MoonrakerClientMock::Impl::ifs_module_materials_json() const {
     static const std::map<std::string, double> handling_temps{
         {"PLA", 220.0}, {"PLA-CF", 220.0}, {"SILK", 230.0},   {"TPU", 230.0},
         {"ABS", 250.0}, {"PETG", 250.0},   {"PETG-CF", 250.0}};
@@ -100,17 +101,17 @@ nlohmann::json MoonrakerClientMock::ifs_module_materials_json() const {
                 {"temperatures", std::move(temps)}};
 }
 
-nlohmann::json MoonrakerClientMock::ifs_module_vars_json() const {
+nlohmann::json MoonrakerClientMock::Impl::ifs_module_vars_json() const {
     return json{{"variables", json{{"ifs_loaded", ifs_module_loaded_.load()},
                                    {"ifs_at_hub", ifs_module_at_hub_.load()}}}};
 }
 
-std::string MoonrakerClientMock::ifs_module_plugin_api() const {
+std::string MoonrakerClientMock::Impl::ifs_module_plugin_api() const {
     const char* api = std::getenv("HELIX_MOCK_IFS_PLUGIN_API");
     return api != nullptr ? std::string(api) : std::string();
 }
 
-bool MoonrakerClientMock::ifs_module_keeps_identity() const {
+bool MoonrakerClientMock::Impl::ifs_module_keeps_identity() const {
     const std::string api = ifs_module_plugin_api();
     return !api.empty() && helix::version::check_version_constraint(">=1.12", api);
 }
@@ -143,7 +144,7 @@ int int_or_zero(const std::optional<std::string>& v) {
 
 } // namespace
 
-void MoonrakerClientMock::write_ifs_module_lane_record(int slot, const std::string& gcode) {
+void MoonrakerClientMock::Impl::write_ifs_module_lane_record(int slot, const std::string& gcode) {
     if (!ifs_module_keeps_identity()) {
         return;
     }
@@ -188,7 +189,8 @@ void MoonrakerClientMock::write_ifs_module_lane_record(int slot, const std::stri
                      {"bed_temp", field("bed_temp")}});
 }
 
-bool MoonrakerClientMock::apply_ifs_module_gcode(const std::string& cmd, const std::string& gcode) {
+bool MoonrakerClientMock::Impl::apply_ifs_module_gcode(const std::string& cmd,
+                                                       const std::string& gcode) {
     auto slot_param = [&]() -> int {
         const size_t s = gcode.find("SLOT=");
         if (s == std::string::npos) {

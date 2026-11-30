@@ -8,6 +8,7 @@
 #include "moonraker_api.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
+#include "moonraker_client_mock_spoolman.h"
 #include "moonraker_spoolman_api.h"
 #include "printer_state.h"
 #include "spoolman_active_spool_sync.h"

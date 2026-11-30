@@ -7,6 +7,7 @@
 #include "../../include/printer_state.h"
 #include "../../include/tune_controller.h"
 #include "../lvgl_test_fixture.h"
+#include "mock/moonraker_client_mock_impl.h"
 
 #include <cmath>
 
@@ -169,9 +170,9 @@ TEST_CASE_METHOD(TuneFixture, "set_pressure_advance sends a clamped SET_PRESSURE
 TEST_CASE_METHOD(TuneFixture, "the mock applies SET_PRESSURE_ADVANCE per extruder",
                  "[tune_controller][pa_tune][mock]") {
     helix::tune::set_pressure_advance(api.get(), "extruder", 0.031f);
-    CHECK(mock_client.pressure_advance_for("extruder").advance == Catch::Approx(0.031));
+    CHECK(mock_client.impl().pressure_advance_for("extruder").advance == Catch::Approx(0.031));
     // Other extruders keep their own value.
-    CHECK(mock_client.pressure_advance_for("extruder1").advance == Catch::Approx(0.04));
+    CHECK(mock_client.impl().pressure_advance_for("extruder1").advance == Catch::Approx(0.04));
 }
 
 TEST_CASE("pressure advance readback text comes from the subject", "[tune_controller][pa_tune]") {

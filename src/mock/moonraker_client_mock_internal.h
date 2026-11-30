@@ -4,6 +4,7 @@
 #pragma once
 
 #include "helix_shared_callback.h"
+#include "mock_persona.h"
 #include "moonraker_client_mock.h"
 
 #include <algorithm>

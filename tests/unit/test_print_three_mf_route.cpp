@@ -20,6 +20,7 @@
 #include "core/gcode_filename.h"
 #include "core/update_queue.h"
 #include "moonraker_api_mock.h"
+#include "moonraker_client_mock.h"
 #include "print_start_checks.h"
 #include "printer_state.h"
 #include "test_helpers/registered_backend.h"

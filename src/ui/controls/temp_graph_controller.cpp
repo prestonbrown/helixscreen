@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace helix::temp_graph_internal {
@@ -87,23 +88,40 @@ using helix::ui::observe;
 
 // Shared color palette
 
-const lv_color_t kTempGraphSeriesColors[kTempGraphPaletteSize] = {
-    lv_color_hex(0xFF4444), // Nozzle (red)
-    lv_color_hex(0x88C0D0), // Bed (cyan / nord8)
-    lv_color_hex(0xA3BE8C), // Chamber (green / nord14)
-    lv_color_hex(0xEBCB8B), // Yellow / nord13
-    lv_color_hex(0xB48EAD), // Purple / nord15
-    lv_color_hex(0xD08770), // Orange / nord12
-    lv_color_hex(0x5E81AC), // Blue / nord10
-    lv_color_hex(0xBF616A), // Dark red / nord11
-};
+namespace {
 
-uint32_t temp_graph_series_hex(int index) {
+/// The token of palette slot @p index, wrapped, with @p variant ("" for the
+/// active theme's, "_dark" or "_light" for one set).
+std::string series_token(int index, const char* variant) {
     const int slot =
         ((index % kTempGraphPaletteSize) + kTempGraphPaletteSize) % kTempGraphPaletteSize;
-    const lv_color_t c = kTempGraphSeriesColors[slot];
-    return (static_cast<uint32_t>(c.red) << 16) | (static_cast<uint32_t>(c.green) << 8) |
-           static_cast<uint32_t>(c.blue);
+    return "temp_series_" + std::to_string(slot) + variant;
+}
+
+} // namespace
+
+lv_color_t temp_graph_series_color(int index) {
+    return theme_manager_get_color(series_token(index, "").c_str());
+}
+
+int temp_graph_series_index(lv_color_t color) {
+    for (int i = 0; i < kTempGraphPaletteSize; ++i) {
+        for (const char* variant : {"_dark", "_light"}) {
+            if (lv_color_eq(theme_manager_get_color(series_token(i, variant).c_str()), color)) {
+                return i;
+            }
+        }
+    }
+    return -1;
+}
+
+lv_color_t temp_graph_series_color_for_theme(lv_color_t color) {
+    const int slot = temp_graph_series_index(color);
+    return slot >= 0 ? temp_graph_series_color(slot) : color;
+}
+
+uint32_t temp_graph_series_hex(int index) {
+    return lv_color_to_u32(temp_graph_series_color(index)) & 0xFFFFFF;
 }
 
 // Construction / Destruction
@@ -372,6 +390,18 @@ void TempGraphController::set_series_name(const std::string& klipper_name,
     }
 }
 
+void TempGraphController::set_series_visible(const std::string& klipper_name, bool visible) {
+    for (auto& spec : config_.series) {
+        if (spec.klipper_name == klipper_name) {
+            spec.visible = visible;
+        }
+    }
+    const SeriesId id = series_id_for(klipper_name);
+    if (is_valid() && id != SeriesId::None) {
+        ui_temp_graph_show_series(graph_, id, visible);
+    }
+}
+
 SeriesId TempGraphController::series_id_for(const std::string& klipper_name) const {
     for (const auto& s : series_) {
         if (s.klipper_name == klipper_name) {
@@ -424,6 +454,10 @@ void TempGraphController::setup_series() {
         if (series_id == SeriesId::None) {
             spdlog::warn("[TempGraphController] Failed to add series '{}'", spec.klipper_name);
             continue;
+        }
+
+        if (!spec.visible) {
+            ui_temp_graph_show_series(graph_, series_id, false);
         }
 
         SeriesState state;
@@ -836,7 +870,8 @@ void TempGraphController::apply_auto_range() {
         if (s.show_target && s.series_id != SeriesId::None) {
             for (int j = 0; j < graph_->series_count; j++) {
                 auto& meta = graph_->series_meta[j];
-                if (meta.id == s.series_id && meta.show_target && meta.target_temp > max_temp) {
+                if (meta.id == s.series_id && meta.visible && meta.show_target &&
+                    meta.target_temp > max_temp) {
                     max_temp = meta.target_temp;
                 }
             }

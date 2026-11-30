@@ -37,7 +37,7 @@
 #endif
 
 // LVGL heap monitor, lv_obj_get_name() for delete crumbs, lv_is_initialized() guarding
-// the lv_mem_monitor read, and LVGL_VERSION_* for the crash record
+// the lv_mem_monitor read
 #include "lvgl.h"
 
 // AddressSanitizer opt-out for the raw stack readers further down. Both the
@@ -192,20 +192,31 @@ static volatile const unsigned int* s_error_log_next = nullptr;
 // lv_mem_monitor). Signal handler reads these fields directly — pure memory
 // load from static storage, async-signal-safe.
 
-struct HeapSnapshot {
-    uint32_t ts_ms;            // monotonic ms when captured (0 = never)
-    size_t rss_kb;             // /proc/self/statm resident pages * pagesize
-    size_t vsz_kb;             // virtual size
-    size_t arena_kb;           // glibc: total heap arena
-    size_t uordblks_kb;        // glibc: in-use bytes
-    size_t fordblks_kb;        // glibc: free bytes in arena
-    size_t hblkhd_kb;          // glibc: mmap'd bytes
-    uint8_t lv_used_pct;       // LVGL: internal heap usage %
-    uint8_t lv_frag_pct;       // LVGL: internal fragmentation %
-    size_t lv_total_kb;        // LVGL: total heap size
-    size_t lv_free_biggest_kb; // LVGL: largest free block
-};
-static HeapSnapshot s_heap_snapshot = {};
+using HeapSnapshot = crash_handler::detail::HeapSnapshot;
+// Two slots. A refresh fills the slot the crash record is not reading, and the
+// index names that slot only once the refresh is done. A signal that interrupts
+// the refresh therefore finds the last complete snapshot in the other slot.
+static HeapSnapshot s_heap_snapshots[2] = {};
+static unsigned s_heap_snapshot_active = 0;
+// Set once a crash starts reading a snapshot. After that refresh_heap_snapshot()
+// returns at once, so the slot the index names is never written again.
+static unsigned s_heap_snapshot_held = 0;
+
+HeapSnapshot& crash_handler::detail::open_heap_snapshot_update() noexcept {
+    HeapSnapshot& slot =
+        s_heap_snapshots[1 - __atomic_load_n(&s_heap_snapshot_active, __ATOMIC_RELAXED)];
+    slot = HeapSnapshot{};
+    return slot;
+}
+
+void crash_handler::detail::publish_heap_snapshot(const HeapSnapshot& slot) noexcept {
+    const unsigned index = static_cast<unsigned>(&slot == s_heap_snapshots ? 0 : 1);
+    __atomic_store_n(&s_heap_snapshot_active, index, __ATOMIC_SEQ_CST);
+}
+
+void crash_handler::detail::hold_heap_snapshot() noexcept {
+    __atomic_store_n(&s_heap_snapshot_held, 1, __ATOMIC_SEQ_CST);
+}
 
 /// Innermost LVGL event under dispatch, updated from a hook inside
 /// lv_obj_event.c::event_send_core. Fields are raw volatile for
@@ -695,29 +706,7 @@ static void write_exec_maps(int fd) {
     {
         int maps_fd = open("/proc/self/maps", O_RDONLY);
         if (maps_fd >= 0) {
-            // Read in chunks and write executable mappings as "map:" lines.
-            // /proc/self/maps is typically 2-8 KB. We use a static buffer to
-            // avoid any heap allocation in the signal handler.
-            static char maps_buf[8192];
-            ssize_t n;
-            while ((n = read(maps_fd, maps_buf, sizeof(maps_buf) - 1)) > 0) {
-                maps_buf[n] = '\0';
-                char* line_start = maps_buf;
-                for (ssize_t i = 0; i < n; ++i) {
-                    if (maps_buf[i] == '\n') {
-                        maps_buf[i] = '\0';
-                        safe_write(fd, "map:");
-                        safe_write(fd, line_start);
-                        safe_write(fd, "\n");
-                        line_start = maps_buf + i + 1;
-                    }
-                }
-                if (line_start < maps_buf + n) {
-                    safe_write(fd, "map:");
-                    safe_write(fd, line_start);
-                    safe_write(fd, "\n");
-                }
-            }
+            crash_handler::detail::copy_map_lines(maps_fd, fd);
             close(maps_fd);
         }
     }
@@ -762,7 +751,6 @@ static void crash_signal_handler(int sig, siginfo_t* info, void* ucontext) {
         _exit(128 + sig);
     }
 
-    // Open crash file (O_CREAT | O_WRONLY | O_TRUNC)
     // These are all async-signal-safe
     int fd = open(s_crash_path, O_CREAT | O_WRONLY | O_TRUNC, 0644);
     if (fd < 0) {
@@ -801,7 +789,6 @@ static void crash_signal_handler(int sig, siginfo_t* info, void* ucontext) {
 
     char hex_buf[32];
 
-    // Write fault address (from siginfo_t)
     if (info) {
         safe_write(fd, "fault_addr:");
         safe_write(
@@ -872,7 +859,6 @@ static void crash_signal_handler(int sig, siginfo_t* info, void* ucontext) {
         safe_write(fd, "\n");
     }
 
-    // Write register state from ucontext
     if (ucontext) {
         const auto* uctx = static_cast<const ucontext_t*>(ucontext);
 #if defined(__APPLE__) && defined(__aarch64__)
@@ -905,7 +891,6 @@ static void crash_signal_handler(int sig, siginfo_t* info, void* ucontext) {
         safe_write(fd, "reg_lr:");
         safe_write(fd, ptr_to_hex(hex_buf, sizeof(hex_buf), uctx->uc_mcontext.arm_lr));
         safe_write(fd, "\n");
-        // ARM32 general-purpose registers for crash analysis
         safe_write(fd, "reg_r0:");
         safe_write(fd, ptr_to_hex(hex_buf, sizeof(hex_buf), uctx->uc_mcontext.arm_r0));
         safe_write(fd, "\n");
@@ -1114,10 +1099,16 @@ static void crash_signal_handler(int sig, siginfo_t* info, void* ucontext) {
         }
     }
 
-    // Cached heap snapshot (refreshed from main loop; reads here are signal-safe).
-    // Acquire pairs with the release-store of ts_ms in refresh_heap_snapshot().
-    if (__atomic_load_n(&s_heap_snapshot.ts_ms, __ATOMIC_ACQUIRE) != 0) {
-        const HeapSnapshot& h = s_heap_snapshot;
+    // Cached heap snapshot (refreshed from the main loop; reads here are
+    // signal-safe). The crash holds the snapshot first: refresh_heap_snapshot()
+    // returns at once from then on, so the slot the index names here is not
+    // written again while the record is written, even with the refresh's thread
+    // still running.
+    crash_handler::detail::hold_heap_snapshot();
+    const HeapSnapshot heap =
+        s_heap_snapshots[__atomic_load_n(&s_heap_snapshot_active, __ATOMIC_SEQ_CST)];
+    const HeapSnapshot& h = heap;
+    if (h.ts_ms != 0) {
         // AGE, not the raw capture timestamp: ts_ms is a monotonic-since-boot
         // stamp, and every consumer (crash_reporter's `age_ms`, the issue body,
         // the text summary) renders this value as an age.
@@ -1446,22 +1437,7 @@ extern "C" void helix_crash_note_event(const void* target, const void* original_
 // the widget is destroyed. NULL args clear the slots.
 extern "C" void helix_crash_note_event_target_id(const char* class_name, const char* obj_name) {
     s_current_event_target_class = class_name;
-    if (obj_name == nullptr) {
-        s_current_event_target_name[0] = '\0';
-        return;
-    }
-    // Manual copy — strncpy could read past the source if shorter than buf;
-    // a hand-rolled loop bounds both source and destination.
-    size_t i = 0;
-    constexpr size_t BUF_SIZE = sizeof(s_current_event_target_name);
-    while (i < BUF_SIZE - 1) {
-        char c = obj_name[i];
-        if (c == '\0')
-            break;
-        s_current_event_target_name[i] = c;
-        ++i;
-    }
-    s_current_event_target_name[i] = '\0';
+    copy_truncated(s_current_event_target_name, sizeof(s_current_event_target_name), obj_name);
 }
 
 // C-ABI bridge: report the binary's text segment bounds, captured by
@@ -1536,6 +1512,38 @@ uint32_t crash_handler::detail::elapsed_ms(uint32_t start_ms, uint32_t now_ms) n
     return now_ms - start_ms;
 }
 
+void crash_handler::detail::copy_map_lines(int maps_fd, int out_fd) noexcept {
+    // Static buffers: the signal handler must not allocate. Bytes collect in
+    // line_buf until a newline, so a line that straddles the end of a read is
+    // written once. A maps line is about 80 bytes of fields and a PATH_MAX
+    // path; anything longer is cut at the end of line_buf.
+    static char read_buf[8192];
+    static char line_buf[8192];
+    const auto write_line = [out_fd](const char* line) {
+        safe_write(out_fd, "map:");
+        safe_write(out_fd, line);
+        safe_write(out_fd, "\n");
+    };
+    size_t line_len = 0;
+    ssize_t n;
+    while ((n = read(maps_fd, read_buf, sizeof(read_buf))) > 0) {
+        for (ssize_t i = 0; i < n; ++i) {
+            if (read_buf[i] == '\n') {
+                line_buf[line_len] = '\0';
+                write_line(line_buf);
+                line_len = 0;
+            } else if (line_len + 1 < sizeof(line_buf)) {
+                line_buf[line_len++] = read_buf[i];
+            }
+        }
+    }
+    // A file that does not end with a newline still has its last line.
+    if (line_len > 0) {
+        line_buf[line_len] = '\0';
+        write_line(line_buf);
+    }
+}
+
 size_t crash_handler::detail::format_register_line(char* out, size_t out_size, const char* name,
                                                    uintptr_t value) noexcept {
     if (out == nullptr || out_size == 0) {
@@ -1567,9 +1575,11 @@ size_t crash_handler::detail::format_register_line(char* out, size_t out_size, c
 }
 
 void crash_handler::refresh_heap_snapshot() noexcept {
-    // Timestamp first so a racing signal-handler reader either sees a stale
-    // complete snapshot or the prior one — never a mix of old/new fields.
-    HeapSnapshot snap = {};
+    // A crash is writing its record from the published snapshot. Leave it as it is.
+    if (__atomic_load_n(&s_heap_snapshot_held, __ATOMIC_SEQ_CST) != 0) {
+        return;
+    }
+    HeapSnapshot& snap = detail::open_heap_snapshot_update();
 
     // /proc/self/statm: "size resident shared text lib data dt" in pages
     int fd = open("/proc/self/statm", O_RDONLY);
@@ -1624,15 +1634,8 @@ void crash_handler::refresh_heap_snapshot() noexcept {
     if (publish_ts == 0)
         publish_ts = 1;
 
-    // Publish in two phases. The signal handler gates on ts_ms != 0, and
-    // ts_ms is the leading field of HeapSnapshot — a naive `s_heap_snapshot =
-    // snap` would copy the new ts_ms first, letting a signal interleaved
-    // mid-copy read a new timestamp alongside stale trailing fields. Store
-    // the body with ts_ms=0 first, then release-store the real ts_ms so
-    // readers either see "no snapshot" or a fully-populated one.
-    snap.ts_ms = 0;
-    s_heap_snapshot = snap;
-    __atomic_store_n(&s_heap_snapshot.ts_ms, publish_ts, __ATOMIC_RELEASE);
+    snap.ts_ms = publish_ts;
+    detail::publish_heap_snapshot(snap);
 }
 
 // Breadcrumb producers.
@@ -1734,7 +1737,7 @@ void crash_handler::breadcrumb::dump_to_fd(int fd) noexcept {
         safe_write(fd, "crumb:");
         safe_write(fd, int_to_str(num_buf, sizeof(num_buf), static_cast<long>(ts)));
         safe_write(fd, " ");
-        // An empty category is still written as an empty field between spaces
+        // An empty category or subject is still written, as "-", between spaces
         // so the parser can split on whitespace deterministically.
         safe_write(fd, category[0] ? category : "-");
         safe_write(fd, " ");
@@ -1758,7 +1761,6 @@ void crash_handler::install(const std::string& crash_file_path) {
     std::memcpy(s_crash_path, crash_file_path.c_str(), copy_len);
     s_crash_path[copy_len] = '\0';
 
-    // Record start time for uptime calculation (monotonic, not wall-clock)
     s_start_mono_ms = monotonic_ms_now();
 
     // Discover ELF load base for ASLR address resolution
@@ -1817,7 +1819,9 @@ void crash_handler::install(const std::string& crash_file_path) {
 
     // A stack overflow leaves no room to run the handler on the faulting stack,
     // so it runs on its own. sigaltstack is per thread: this covers the
-    // installing (main) thread, and helix::make_thread covers the rest.
+    // installing (main) thread, helix::make_thread covers the threads the app
+    // starts, and a library's thread is covered only where app code on it
+    // calls install_thread_altstack().
 #ifdef __linux__
     if (s_probe_pipe[0] < 0 && pipe2(s_probe_pipe, O_NONBLOCK | O_CLOEXEC) != 0) {
         s_probe_pipe[0] = s_probe_pipe[1] = -1;
@@ -1829,7 +1833,6 @@ void crash_handler::install(const std::string& crash_file_path) {
             "[CrashHandler] sigaltstack failed; a stack overflow will leave no crash file");
     }
 
-    // Install signal handlers via sigaction (not signal())
     struct sigaction sa;
     std::memset(&sa, 0, sizeof(sa));
     sa.sa_sigaction = crash_signal_handler;
@@ -1929,7 +1932,6 @@ void crash_handler::write_exception_record(const char* what) noexcept {
     }
 #endif
 
-    // Breadcrumbs: the same context the signal handler emits.
     crash_handler::breadcrumb::dump_to_fd(fd);
 
     // Frames. From std::terminate (a throw nothing caught, on any thread) the
@@ -2002,7 +2004,6 @@ nlohmann::json crash_handler::read_crash_file(const std::string& crash_file_path
                     std::strftime(buf, sizeof(buf), "%Y-%m-%dT%H:%M:%SZ", &utc_tm);
                     result["timestamp"] = std::string(buf);
                 } catch (...) {
-                    // Use raw value as fallback
                     result["timestamp"] = value;
                 }
             } else if (key == "uptime") {
@@ -2100,7 +2101,6 @@ nlohmann::json crash_handler::read_crash_file(const std::string& crash_file_path
                 }
                 result["breadcrumbs"].push_back(value);
             } else if (key.rfind("reg_", 0) == 0) {
-                // Generic register capture (reg_r0, reg_fp, etc.)
                 result[key] = value;
             }
         }

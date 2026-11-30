@@ -82,7 +82,6 @@ void ActiveSpoolWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
     // Observe spool changes from all sources
     auto token = lifetime_.token();
 
-    // External spool changes
     spool_color_observer_ = helix::ui::observe<int>(
         AmsState::instance().get_external_spool_color_subject(), this,
         [token](ActiveSpoolWidget* self, int /*color*/) {
@@ -92,7 +91,6 @@ void ActiveSpoolWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
         },
         AmsState::instance().get_subjects_lifetime());
 
-    // AMS backend active slot changes
     current_slot_observer_ = helix::ui::observe<int>(
         AmsState::instance().get_current_slot_subject(), this,
         [token](ActiveSpoolWidget* self, int /*slot*/) {
@@ -102,7 +100,6 @@ void ActiveSpoolWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
         },
         AmsState::instance().get_subjects_lifetime());
 
-    // AMS slot info changes (material/color edits)
     slots_version_observer_ = helix::ui::observe<int>(
         AmsState::instance().get_slots_version_subject(), this,
         [token](ActiveSpoolWidget* self, int /*version*/) {
@@ -115,7 +112,6 @@ void ActiveSpoolWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
     lv_subject_set_int(&wide_subject_, is_wide_ ? 1 : 0);
     resize_spool_canvases();
 
-    // Initial display update
     update_spool_display();
 
     spdlog::debug("[ActiveSpoolWidget] Attached");
@@ -183,13 +179,11 @@ void ActiveSpoolWidget::update_spool_display() {
     auto active = helix::get_active_material();
     bool has_spool = active.has_value();
 
-    // Also try to get weight and naming info from the source SlotInfo
     float remaining_weight = 0;
     float total_weight = 0;
     std::optional<SlotInfo> source_slot;
 
     if (has_spool) {
-        // Get the source slot (AMS or external)
         auto& ams = AmsState::instance();
         AmsBackend* backend = ams.get_backend();
         if (backend && backend->is_filament_loaded()) {
@@ -206,7 +200,6 @@ void ActiveSpoolWidget::update_spool_display() {
         }
     }
 
-    // Compute fill level and color
     lv_color_t spool_color = lv_color_hex(0x808080); // Gray for no-spool
     float fill_level = 0.0f;
 
@@ -220,10 +213,8 @@ void ActiveSpoolWidget::update_spool_display() {
         }
     }
 
-    // Determine which spool canvas is active based on current mode
     lv_obj_t* active_spool = is_wide_ ? spool_wide_ : spool_compact_;
 
-    // Update the active spool canvas
     if (active_spool) {
         if (has_spool && source_slot)
             helix::ui::spool_canvas_set_filament(
@@ -232,7 +223,6 @@ void ActiveSpoolWidget::update_spool_display() {
         else
             ui_spool_canvas_set_color(active_spool, spool_color);
         ui_spool_canvas_set_fill_level(active_spool, fill_level);
-        // Semi-transparent when no spool assigned
         lv_obj_set_style_opa(active_spool, has_spool ? LV_OPA_COVER : LV_OPA_40, 0);
     }
 
@@ -273,7 +263,6 @@ void ActiveSpoolWidget::handle_clicked() {
 
     auto& ams = AmsState::instance();
 
-    // Check if AMS backend has active material
     AmsBackend* backend = ams.get_backend();
     if (backend && backend->is_filament_loaded()) {
         int current = backend->get_current_slot();
@@ -304,7 +293,6 @@ void ActiveSpoolWidget::handle_clicked() {
         }
     }
 
-    // External spool or no spool -- open external spool edit modal
     open_external_spool_edit();
 }
 
@@ -320,8 +308,8 @@ void ActiveSpoolWidget::open_external_spool_edit() {
         parent_screen_, -2, initial_info, api_,
         [](const helix::ui::AmsEditOverlay::EditResult& result) {
             if (result.saved) {
-                // Owns S1 (server active-spool sync) + the S5 emptiness
-                // predicate + settings persist/erase.
+                // Owns the server active-spool sync, the emptiness predicate
+                // and the settings persist/erase.
                 AmsState::instance().commit_external_spool_edit(result.slot_info);
             }
         });

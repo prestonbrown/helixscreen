@@ -9,6 +9,7 @@
 #include "core/text_io.h"
 #include "env_knobs.h"
 #include "macro_param_cache.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "mock_persona.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_internal.h"
@@ -162,13 +163,13 @@ std::optional<std::map<std::string, std::string>> extruder_options(const std::st
 
 } // namespace
 
-void MoonrakerClientMock::simulate_config_file_written(const std::string& path,
-                                                       const std::string& content) {
+void MoonrakerClientMock::Impl::simulate_config_file_written_body(const std::string& path,
+                                                                  const std::string& content) {
     std::lock_guard<std::mutex> lock(written_config_mutex_);
     written_config_[path] = content;
 }
 
-void MoonrakerClientMock::apply_written_config() {
+void MoonrakerClientMock::Impl::apply_written_config() {
     std::map<std::string, std::string> written;
     {
         std::lock_guard<std::mutex> lock(written_config_mutex_);
@@ -191,7 +192,7 @@ void MoonrakerClientMock::apply_written_config() {
     }
 }
 
-std::map<std::string, std::string> MoonrakerClientMock::kalico_heater_config_files() {
+std::map<std::string, std::string> MoonrakerClientMock::Impl::kalico_heater_config_files() {
     const char* control = std::getenv("HELIX_MOCK_KALICO_CONTROL");
     if (!helix::env_flag("HELIX_MOCK_KALICO") || control == nullptr ||
         std::string(control) != "pid") {
@@ -204,7 +205,7 @@ std::map<std::string, std::string> MoonrakerClientMock::kalico_heater_config_fil
                             "pid_kd: 900.0\n"}};
 }
 
-std::string MoonrakerClientMock::kalico_extruder_control() const {
+std::string MoonrakerClientMock::Impl::kalico_extruder_control() const {
     if (!extruder_control_.empty()) {
         return extruder_control_;
     }
@@ -212,16 +213,16 @@ std::string MoonrakerClientMock::kalico_extruder_control() const {
     return (env && *env) ? std::string(env) : std::string("mpc");
 }
 
-bool MoonrakerClientMock::is_stepper_z_endstop_null() const {
+bool MoonrakerClientMock::Impl::is_stepper_z_endstop_null() const {
     return stepper_z_endstop_null_.value_or(mock_internal::mock_probe_type(printer_type_) !=
                                             "none");
 }
 
-json MoonrakerClientMock::stepper_z_position_endstop() const {
+json MoonrakerClientMock::Impl::stepper_z_position_endstop() const {
     return is_stepper_z_endstop_null() ? json(nullptr) : json(235.0);
 }
 
-void MoonrakerClientMock::update_cached_chamber_key() {
+void MoonrakerClientMock::Impl::update_cached_chamber_key() {
     cached_chamber_status_key_.clear();
     for (const auto& h : discovery_.heaters()) {
         if (h == "heater_bed" || h.rfind("extruder", 0) == 0) {
@@ -239,7 +240,7 @@ void MoonrakerClientMock::update_cached_chamber_key() {
 // PRECONDITION: caller holds discovery_mutex_. Reached only from
 // populate_capabilities() and rebuild_hardware_from_lists(), both of which take it.
 // Locking here instead would self-deadlock — discovery_mutex_ is not recursive.
-void MoonrakerClientMock::override_chamber_heater(const std::string& heater_obj) {
+void MoonrakerClientMock::Impl::override_chamber_heater(const std::string& heater_obj) {
     auto& heaters = discovery_.heaters();
     // Registry-matched erase: a later "heater_generic chamber" replaces a
     // dragonbreath heater and vice versa (find("chamber") would miss the
@@ -257,7 +258,7 @@ void MoonrakerClientMock::override_chamber_heater(const std::string& heater_obj)
     update_cached_chamber_key();
 }
 
-void MoonrakerClientMock::populate_capabilities() {
+void MoonrakerClientMock::Impl::populate_capabilities() {
     // Held for the whole body: the simulation thread may already be running (connect()
     // starts it before discover_printer() calls this) and iterates these same lists.
     std::lock_guard<std::mutex> discovery_lock(discovery_mutex_);
@@ -1046,7 +1047,7 @@ void MoonrakerClientMock::populate_capabilities() {
                   discovery_.hardware().macros().size(), discovery_.filament_sensors().size());
 }
 
-void MoonrakerClientMock::rebuild_hardware_from_lists() {
+void MoonrakerClientMock::Impl::rebuild_hardware_from_lists() {
     // See populate_capabilities(). The set_* helpers release their own lock before
     // calling this, so taking it here is a fresh acquisition, not a nested one.
     std::lock_guard<std::mutex> discovery_lock(discovery_mutex_);
@@ -1125,7 +1126,7 @@ void MoonrakerClientMock::rebuild_hardware_from_lists() {
     update_cached_chamber_key();
 }
 
-void MoonrakerClientMock::discover_printer(
+void MoonrakerClientMock::Impl::discover_printer_body(
     helix::SharedCallback<void()> on_complete,
     helix::SharedCallback<void(const std::string& reason)> on_error) {
     // The sequence finishes inside the locked call, but its outcome is
@@ -1141,7 +1142,7 @@ void MoonrakerClientMock::discover_printer(
     auto outcome = std::make_shared<Outcome>();
     {
         std::lock_guard<std::mutex> discovery_lock(discovery_mutex_);
-        MoonrakerClient::discover_printer(
+        hub_.MoonrakerClient::discover_printer(
             [outcome, on_complete]() {
                 if (outcome->deferring) {
                     outcome->completed = true;
@@ -1165,7 +1166,7 @@ void MoonrakerClientMock::discover_printer(
     }
 }
 
-void MoonrakerClientMock::populate_hardware() {
+void MoonrakerClientMock::Impl::populate_hardware() {
     // See populate_capabilities(). The clear()/assign below are exactly the writes
     // that freed string buffers out from under the simulation thread.
     std::lock_guard<std::mutex> discovery_lock(discovery_mutex_);

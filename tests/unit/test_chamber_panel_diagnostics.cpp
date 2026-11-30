@@ -989,11 +989,10 @@ TEST_CASE_METHOD(ChamberOverlayFixture,
             lv_obj_get_height(lv_obj_find_by_name(overlay_, "chamber_preset_1"))};
     };
 
-    // Healthy baseline: the chamber_preset_h token at tiny (43), above the
-    // generic #button_height (32) these rows would otherwise fall back to.
+    // Healthy baseline: the heater_preset_h token at tiny (48), a touch target.
     const auto healthy = button_heights();
     for (const int32_t height : healthy)
-        CHECK(height == 43);
+        CHECK(height == 48);
 
     // Tallest card content: banner with reason plus every readout row and
     // the External marker.
@@ -1004,15 +1003,21 @@ TEST_CASE_METHOD(ChamberOverlayFixture,
 
     CHECK(faulted == healthy);
 
-    // The taller card fits: the spacer kept at least #space_xs (2 at tiny)
-    // and the column's last child stays inside the strip. The strip is not
-    // scrollable, so an overflowing column never scrolls - it runs past the
-    // edge, and only this comparison sees it.
+    // The taller card fits: at least #space_xs (2 at tiny) between it and the
+    // first preset row, and the column's last child stays inside the strip.
+    // The strip is not scrollable, so an overflowing column never scrolls - it
+    // runs past the edge, and only this comparison sees it.
     lv_obj_t* strip = lv_obj_find_by_name(overlay_, "chamber_control_strip");
     REQUIRE(strip != nullptr);
-    lv_obj_t* spacer = lv_obj_find_by_name(overlay_, "chamber_strip_spacer");
-    REQUIRE(spacer != nullptr);
-    CHECK(lv_obj_get_height(spacer) >= 2);
+    lv_obj_t* card = lv_obj_find_by_name(overlay_, "chamber_display_card");
+    lv_obj_t* first_row = lv_obj_find_by_name(overlay_, "chamber_preset_row_1");
+    REQUIRE(card != nullptr);
+    REQUIRE(first_row != nullptr);
+    lv_area_t card_box{};
+    lv_area_t row_box{};
+    lv_obj_get_coords(card, &card_box);
+    lv_obj_get_coords(first_row, &row_box);
+    CHECK(row_box.y1 - card_box.y2 >= 2);
     lv_obj_t* custom = lv_obj_find_by_name(overlay_, "chamber_btn_custom");
     REQUIRE(custom != nullptr);
     CHECK(abs_y2(custom) <= abs_y2(strip));
@@ -1169,12 +1174,12 @@ TEST_CASE_METHOD(ChamberOverlayFixture, "chamber dryer row follows the cycle",
 
     SECTION("a running cycle shows its readout and Stop") {
         set_xml_int("chamber_dryer_active", 1);
-        set_xml_string("chamber_dryer_text", "41/55°C  3:12 left");
+        set_xml_string("chamber_dryer_text", "41/55°C \xC2\xB7 3:12 left");
         helix::ui::UpdateQueue::instance().drain();
         CHECK(hidden(start));
         CHECK_FALSE(hidden(stop));
         CHECK_FALSE(hidden(text));
-        CHECK(std::string(lv_label_get_text(text)) == "41/55°C  3:12 left");
+        CHECK(std::string(lv_label_get_text(text)) == "41/55°C \xC2\xB7 3:12 left");
     }
 
     SECTION("Start is disabled while the machine may not move or the appliance is offline") {
@@ -1219,7 +1224,7 @@ TEST_CASE_METHOD(ChamberOverlayFixture,
                 set_xml_int("chamber_dryer_active", 1);
                 // The widest readout a stock cycle produces: a 12-hour run.
                 set_xml_string("chamber_dryer_text",
-                               (std::string("59/60°C  12:00 ") + lv_tr("left")).c_str());
+                               (std::string("59/60°C \xC2\xB7 12:00 ") + lv_tr("left")).c_str());
                 helix::ui::UpdateQueue::instance().drain();
                 lv_obj_update_layout(overlay_);
 

@@ -4,12 +4,17 @@
 #include "../helix_test_fixture.h"
 #include "../lvgl_test_fixture.h"
 #include "config.h"
+#include "macro_patterns.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
 #include "standard_macros.h"
 #include "wizard_config_paths.h"
+
+#include <algorithm>
+#include <string>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -328,62 +333,6 @@ TEST_CASE("StandardMacros - auto-detection", "[standard_macros]") {
             REQUIRE(macros.get(StandardMacroSlot::CleanNozzle).detected_macro == "WIPE_NOZZLE");
         }
     }
-
-    SECTION("Detects purge variants") {
-        helix::PrinterDiscovery hardware;
-
-        SECTION("PURGE") {
-            json objects = {"gcode_macro PURGE"};
-            hardware.parse_objects(objects);
-            macros.reset();
-            macros.init(hardware);
-            REQUIRE(macros.get(StandardMacroSlot::Purge).detected_macro == "PURGE");
-        }
-
-        SECTION("PURGE_LINE") {
-            json objects = {"gcode_macro PURGE_LINE"};
-            hardware.parse_objects(objects);
-            macros.reset();
-            macros.init(hardware);
-            REQUIRE(macros.get(StandardMacroSlot::Purge).detected_macro == "PURGE_LINE");
-        }
-
-        SECTION("PRIME_LINE") {
-            json objects = {"gcode_macro PRIME_LINE"};
-            hardware.parse_objects(objects);
-            macros.reset();
-            macros.init(hardware);
-            REQUIRE(macros.get(StandardMacroSlot::Purge).detected_macro == "PRIME_LINE");
-        }
-    }
-
-    SECTION("Detects heat soak variants") {
-        helix::PrinterDiscovery hardware;
-
-        SECTION("HEAT_SOAK") {
-            json objects = {"gcode_macro HEAT_SOAK"};
-            hardware.parse_objects(objects);
-            macros.reset();
-            macros.init(hardware);
-            REQUIRE(macros.get(StandardMacroSlot::HeatSoak).detected_macro == "HEAT_SOAK");
-        }
-
-        SECTION("CHAMBER_SOAK") {
-            json objects = {"gcode_macro CHAMBER_SOAK"};
-            hardware.parse_objects(objects);
-            macros.reset();
-            macros.init(hardware);
-            REQUIRE(macros.get(StandardMacroSlot::HeatSoak).detected_macro == "CHAMBER_SOAK");
-        }
-
-        SECTION("SOAK") {
-            json objects = {"gcode_macro SOAK"};
-            hardware.parse_objects(objects);
-            macros.reset();
-            macros.init(hardware);
-            REQUIRE(macros.get(StandardMacroSlot::HeatSoak).detected_macro == "SOAK");
-        }
-    }
 }
 
 // ============================================================================
@@ -598,6 +547,55 @@ TEST_CASE("StandardMacros - ParkToolhead slot", "[standard_macros][park_toolhead
         REQUIRE(StandardMacros::slot_from_name("park_toolhead") == StandardMacroSlot::ParkToolhead);
         REQUIRE(StandardMacros::slot_to_name(StandardMacroSlot::ParkToolhead) == "park_toolhead");
     }
+}
+
+TEST_CASE_METHOD(HelixTestFixture,
+                 "Purge and HeatSoak slots agree with discovery's capability scan",
+                 "[standard_macros][printer_discovery][macro_patterns]") {
+    auto& macros = StandardMacros::instance();
+
+    // Every name either owner has ever recognised. Losing one from the shared
+    // table drops it from both the slot and the capability.
+    const std::vector<std::string> purge_names = {"PURGE",          "PURGE_LINE", "PRIME_LINE",
+                                                  "PURGE_FILAMENT", "LINE_PURGE", "INTRO_LINE"};
+    const std::vector<std::string> soak_names = {"HEAT_SOAK", "CHAMBER_SOAK", "SOAK", "BED_SOAK"};
+    for (const auto& name : purge_names) {
+        INFO("expected purge name: " << name);
+        const auto& table = helix::macro_patterns::purge();
+        REQUIRE(std::find(table.begin(), table.end(), name) != table.end());
+    }
+    for (const auto& name : soak_names) {
+        INFO("expected heat soak name: " << name);
+        const auto& table = helix::macro_patterns::heat_soak();
+        REQUIRE(std::find(table.begin(), table.end(), name) != table.end());
+    }
+
+    // A printer defining only that one macro: discovery must report the
+    // capability with it, and the slot must detect the same macro.
+    for (const auto& name : helix::macro_patterns::purge()) {
+        INFO("purge name: " << name);
+        helix::PrinterDiscovery hw;
+        hw.parse_objects(json::array({"extruder", "gcode_macro " + name}));
+        macros.reset();
+        macros.init(hw);
+
+        REQUIRE(hw.has_purge_line_macro());
+        REQUIRE(hw.purge_line_macro() == name);
+        REQUIRE(macros.get(StandardMacroSlot::Purge).detected_macro == name);
+    }
+    for (const auto& name : helix::macro_patterns::heat_soak()) {
+        INFO("heat soak name: " << name);
+        helix::PrinterDiscovery hw;
+        hw.parse_objects(json::array({"extruder", "gcode_macro " + name}));
+        macros.reset();
+        macros.init(hw);
+
+        REQUIRE(hw.has_heat_soak_macro());
+        REQUIRE(hw.heat_soak_macro() == name);
+        REQUIRE(macros.get(StandardMacroSlot::HeatSoak).detected_macro == name);
+    }
+
+    macros.reset();
 }
 
 TEST_CASE_METHOD(HelixTestFixture, "ParkToolhead user override round-trips through config",

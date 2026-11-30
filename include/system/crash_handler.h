@@ -133,8 +133,8 @@ void write_mock_crash_file(const std::string& crash_file_path);
  * dprintf, no backtrace, no dl_iterate_phdr). Intended to be called from
  * `std::terminate` handlers and top-level catch blocks where the program
  * is already in an unrecoverable state and any heap touch could re-crash
- * (this was observed on AD5M v0.99.38-0.99.41 — the prior heap-using
- * implementation in main.cpp showed up in its own crash backtrace).
+ * (on AD5M v0.99.38-0.99.41 a handler that touched the heap appeared in its
+ * own crash backtrace).
  *
  * Requires `crash_handler::install()` to have been called previously so the
  * destination path is known. If not installed, the call is a no-op.
@@ -227,6 +227,52 @@ void refresh_heap_snapshot() noexcept;
 namespace detail {
 
 /**
+ * @brief One heap snapshot, as the crash record reads it
+ *
+ * `ts_ms` is the low 32 bits of CLOCK_MONOTONIC at the refresh. It is 0 in
+ * storage that no refresh has published.
+ */
+struct HeapSnapshot {
+    uint32_t ts_ms = 0;            // monotonic ms when captured
+    size_t rss_kb = 0;             // /proc/self/statm resident pages * pagesize
+    size_t vsz_kb = 0;             // virtual size
+    size_t arena_kb = 0;           // glibc: total heap arena
+    size_t uordblks_kb = 0;        // glibc: in-use bytes
+    size_t fordblks_kb = 0;        // glibc: free bytes in arena
+    size_t hblkhd_kb = 0;          // glibc: mmap'd bytes
+    uint8_t lv_used_pct = 0;       // LVGL: internal heap usage %
+    uint8_t lv_frag_pct = 0;       // LVGL: internal heap fragmentation %
+    size_t lv_total_kb = 0;        // LVGL: total heap size
+    size_t lv_free_biggest_kb = 0; // LVGL: largest free block
+};
+
+/**
+ * @brief Start the next refresh of the cached heap snapshot
+ *
+ * Returns the storage to fill. The crash record keeps reading the previous
+ * snapshot until publish_heap_snapshot() is called on it. No allocation.
+ *
+ * @return Empty storage: every field 0
+ */
+HeapSnapshot& open_heap_snapshot_update() noexcept;
+
+/**
+ * @brief Make a filled snapshot the one the crash record reads
+ *
+ * @param slot What open_heap_snapshot_update() returned
+ */
+void publish_heap_snapshot(const HeapSnapshot& slot) noexcept;
+
+/**
+ * @brief Keep the published snapshot as it is for the rest of the process
+ *
+ * The crash record calls this before it reads the snapshot. From then on
+ * refresh_heap_snapshot() returns at once, so the slot that is published when
+ * the record reads it is not written again, on any thread.
+ */
+void hold_heap_snapshot() noexcept;
+
+/**
  * @brief Wrap-safe elapsed milliseconds between two 32-bit monotonic samples.
  *
  * All crash-record durations (process uptime, heap-snapshot age) are derived
@@ -256,6 +302,18 @@ uint32_t elapsed_ms(uint32_t start_ms, uint32_t now_ms) noexcept;
  *         has room for the NUL) when the line does not fit
  */
 size_t format_register_line(char* out, size_t out_size, const char* name, uintptr_t value) noexcept;
+
+/**
+ * @brief Write a `/proc/<pid>/maps` file into a crash record as `map:` lines
+ *
+ * One `map:` line per input line. A line that straddles the end of a read is
+ * still written once, whole. Async-signal-safe: read() and write() into static
+ * buffers, nothing else.
+ *
+ * @param maps_fd The maps file, open for reading
+ * @param out_fd  The crash record's descriptor
+ */
+void copy_map_lines(int maps_fd, int out_fd) noexcept;
 
 } // namespace detail
 
@@ -326,8 +384,8 @@ extern "C" void helix_crash_note_event(const void* target, const void* original_
 // name). Patched LVGL event_send_core extracts these from e->current_target
 // and hands them to us; we save copies (signal-safe, fixed buffers) so the
 // crash handler can dump them as event_target_class / event_target_name.
-// Bundle 3XNZQB2R: bare event_target=0x23042e0 wasn't enough to ID the click;
-// next bundle in this signature should name the widget. Both args may be NULL.
+// Bundle 3XNZQB2R: a bare event_target=0x23042e0 was not enough to identify
+// the click, so the class name is recorded as well. Both args may be NULL.
 extern "C" void helix_crash_note_event_target_id(const char* class_name, const char* obj_name);
 
 // C-ABI bridge: text segment bounds for the patched LVGL cb-bounds gate.

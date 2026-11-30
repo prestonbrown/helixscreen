@@ -8,6 +8,7 @@
 #include "../tests/mocks/mock_printer_state.h"
 #include "chamber_heater_backend.h"
 #include "helix_thread.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "mock_persona.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_internal.h"
@@ -26,7 +27,7 @@
 using namespace helix;
 using mock_internal::mock_heater_duty;
 
-void MoonrakerClientMock::append_aux_heater_status(json& status_obj, double dt) {
+void MoonrakerClientMock::Impl::append_aux_heater_status(json& status_obj, double dt) {
     constexpr double kAmbient = 25.0;
     constexpr double kRateCPerS = 1.0;
     // The parsed hardware, not the persona's heater list: HELIX_MOCK_OBJECTS
@@ -46,7 +47,7 @@ void MoonrakerClientMock::append_aux_heater_status(json& status_obj, double dt) 
     }
 }
 
-bool MoonrakerClientMock::set_aux_heater_target(const std::string& bare_name, double target) {
+bool MoonrakerClientMock::Impl::set_aux_heater_target(const std::string& bare_name, double target) {
     const std::string name = "heater_generic " + bare_name;
     // The parsed hardware, not the persona's heater list: HELIX_MOCK_OBJECTS
     // heaters reach only the former.
@@ -59,8 +60,8 @@ bool MoonrakerClientMock::set_aux_heater_target(const std::string& bare_name, do
     return true;
 }
 
-void MoonrakerClientMock::append_chamber_backend_status(json& status_obj, double sim_time,
-                                                        const json* requested) const {
+void MoonrakerClientMock::Impl::append_chamber_backend_status(json& status_obj, double sim_time,
+                                                              const json* requested) const {
     const auto hw = discovery_.hardware();
     const auto* backend = chamber::backend_by_id(hw.chamber_heater_backend_id());
     if (!backend) {
@@ -172,7 +173,7 @@ void MoonrakerClientMock::append_chamber_backend_status(json& status_obj, double
     }
 }
 
-double MoonrakerClientMock::secondary_extruder_temp(int index) const {
+double MoonrakerClientMock::Impl::secondary_extruder_temp(int index) const {
     std::lock_guard<std::mutex> lock(secondary_extruders_mutex_);
     if (index < 1 || index >= static_cast<int>(secondary_extruders_.size())) {
         return kRoomTemp;
@@ -180,7 +181,7 @@ double MoonrakerClientMock::secondary_extruder_temp(int index) const {
     return secondary_extruders_[static_cast<size_t>(index)].temperature;
 }
 
-json MoonrakerClientMock::toolchanger_fan_status(double part_speed) const {
+json MoonrakerClientMock::Impl::toolchanger_fan_status(double part_speed) const {
     json out = json::object();
     if (!has_toolchanger_tool_fans()) {
         return out;
@@ -197,7 +198,7 @@ json MoonrakerClientMock::toolchanger_fan_status(double part_speed) const {
     return out;
 }
 
-double MoonrakerClientMock::secondary_extruder_target(int index) const {
+double MoonrakerClientMock::Impl::secondary_extruder_target(int index) const {
     std::lock_guard<std::mutex> lock(secondary_extruders_mutex_);
     if (index < 1 || index >= static_cast<int>(secondary_extruders_.size())) {
         return 0.0;
@@ -205,7 +206,7 @@ double MoonrakerClientMock::secondary_extruder_target(int index) const {
     return secondary_extruders_[static_cast<size_t>(index)].target;
 }
 
-void MoonrakerClientMock::advance_secondary_extruders(double dt) {
+void MoonrakerClientMock::Impl::advance_secondary_extruders(double dt) {
     std::lock_guard<std::mutex> lock(secondary_extruders_mutex_);
     for (size_t i = 1; i < secondary_extruders_.size(); ++i) {
         SecondaryExtruder& e = secondary_extruders_[i];
@@ -218,19 +219,19 @@ void MoonrakerClientMock::advance_secondary_extruders(double dt) {
     }
 }
 
-void MoonrakerClientMock::set_extruder_target(double target) {
+void MoonrakerClientMock::Impl::set_extruder_target(double target) {
     extruder_target_.store(target);
 }
 
-void MoonrakerClientMock::set_bed_target(double target) {
+void MoonrakerClientMock::Impl::set_bed_target(double target) {
     bed_target_.store(target);
 }
 
-void MoonrakerClientMock::set_chamber_target(double target) {
+void MoonrakerClientMock::Impl::set_chamber_target(double target) {
     chamber_target_.store(target);
 }
 
-json MoonrakerClientMock::chamber_route_set_target(double target) {
+json MoonrakerClientMock::Impl::chamber_route_set_target(double target) {
     const std::string key = chamber_heater_status_key();
     if (!dragonbreath_reject_code_.empty()) {
         const int seq = ++dragonbreath_reject_seq_;
@@ -272,7 +273,7 @@ json MoonrakerClientMock::chamber_route_set_target(double target) {
             {"target", target}};
 }
 
-void MoonrakerClientMock::start_temperature_simulation() {
+void MoonrakerClientMock::Impl::start_temperature_simulation() {
     // Use exchange for atomic check-and-set - prevents race condition if called concurrently
     bool was_running = simulation_running_.exchange(true);
     spdlog::debug("[MoonrakerClientMock] start_temperature_simulation: was_running={}",
@@ -283,11 +284,11 @@ void MoonrakerClientMock::start_temperature_simulation() {
     }
 
     simulation_thread_ =
-        helix::make_thread(&MoonrakerClientMock::temperature_simulation_loop, this);
+        helix::make_thread(&MoonrakerClientMock::Impl::temperature_simulation_loop, this);
     spdlog::debug("[MoonrakerClientMock] Temperature simulation started");
 }
 
-void MoonrakerClientMock::stop_temperature_simulation(bool during_destruction) {
+void MoonrakerClientMock::Impl::stop_temperature_simulation(bool during_destruction) {
     // Use exchange for atomic check-and-clear - prevents double-join race condition
     // This ensures only one caller proceeds to join the thread
     if (!simulation_running_.exchange(false)) {
@@ -306,7 +307,7 @@ void MoonrakerClientMock::stop_temperature_simulation(bool during_destruction) {
     }
 }
 
-void MoonrakerClientMock::temperature_simulation_loop() {
+void MoonrakerClientMock::Impl::temperature_simulation_loop() {
     spdlog::debug("[MoonrakerClientMock] temperature_simulation_loop ENTERED");
     const double base_dt = kSimulationIntervalMs / 1000.0; // Base time step (0.5s)
 

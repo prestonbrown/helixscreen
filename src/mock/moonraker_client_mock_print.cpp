@@ -4,6 +4,7 @@
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "json_utils.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock_internal.h"
 #include "printer_state.h"
 #include "ripple_batch_source_mock.h"
@@ -33,25 +34,25 @@ void register_print_handlers(std::unordered_map<std::string, MethodHandler>& reg
         // The all-in-one tool offset calibration blocks until it is done, so
         // its rpc cannot be answered by the line loop below: the simulation
         // owns the callbacks and fires them when the run ends.
-        if (self->simulate_tool_offset_calibration(script, success_cb, error_cb)) {
+        if (self->impl().simulate_tool_offset_calibration(script, success_cb, error_cb)) {
             return true;
         }
 
         // Pressure advance completes asynchronously (a handful of candidate
         // probes) so the panel's phase list and attempt counter are observable
         // in mock mode rather than snapping straight to a number.
-        if (self->simulate_pa_calibration(script, success_cb, error_cb)) {
+        if (self->impl().simulate_pa_calibration(script, success_cb, error_cb)) {
             return true;
         }
 
         // The U1's offset calibration steps each block for a heat, a wipe or a
         // probe pass, and answer only when it ends.
-        if (self->simulate_nozzle_offset_calibration(script, success_cb, error_cb)) {
+        if (self->impl().simulate_nozzle_offset_calibration(script, success_cb, error_cb)) {
             return true;
         }
 
         // INDX's calibrations and tool cycle answer only when they end.
-        if (self->simulate_indx_blocking(script, success_cb, error_cb)) {
+        if (self->impl().simulate_indx_blocking(script, success_cb, error_cb)) {
             return true;
         }
 
@@ -61,13 +62,16 @@ void register_print_handlers(std::unordered_map<std::string, MethodHandler>& reg
 
         // A MedusaHC swap blocks its script until the docks confirm it, so a
         // run that starts one stops there and is answered when the swap ends.
-        MoonrakerClientMock::GcodeScriptRun run = self->run_gcode_script_lines(script, 0);
+        MoonrakerClientMock::Impl::GcodeScriptRun run =
+            self->impl().run_gcode_script_lines(script, 0);
         if (run.result == 0 && run.resume_at != std::string::npos) {
-            self->hold_medusa_reply(script, run.resume_at, self->current_send_intent(),
-                                    std::move(success_cb), std::move(error_cb));
+            self->impl().hold_medusa_reply(script, run.resume_at,
+                                           self->impl().current_send_intent(),
+                                           std::move(success_cb), std::move(error_cb));
             return true;
         }
-        self->answer_gcode_script(script, run, self->current_send_intent(), success_cb, error_cb);
+        self->impl().answer_gcode_script(script, run, self->impl().current_send_intent(),
+                                         success_cb, error_cb);
         return true;
     };
 
@@ -87,7 +91,7 @@ void register_print_handlers(std::unordered_map<std::string, MethodHandler>& reg
             spdlog::info("[MoonrakerClientMock] printer.print.start plateindex={}", plate->dump());
         }
         if (!filename.empty()) {
-            if (self->start_print_internal(filename)) {
+            if (self->impl().start_print_internal(filename)) {
                 if (success_cb) {
                     success_cb(json::object());
                 }
@@ -110,7 +114,7 @@ void register_print_handlers(std::unordered_map<std::string, MethodHandler>& reg
            helix::SharedCallback<void(const json&)> success_cb,
            helix::SharedCallback<void(const MoonrakerError&)> error_cb) -> bool {
         (void)params;
-        if (self->pause_print_internal()) {
+        if (self->impl().pause_print_internal()) {
             if (success_cb) {
                 success_cb(json::object());
             }
@@ -128,7 +132,7 @@ void register_print_handlers(std::unordered_map<std::string, MethodHandler>& reg
            helix::SharedCallback<void(const json&)> success_cb,
            helix::SharedCallback<void(const MoonrakerError&)> error_cb) -> bool {
         (void)params;
-        if (self->resume_print_internal()) {
+        if (self->impl().resume_print_internal()) {
             if (success_cb) {
                 success_cb(json::object());
             }
@@ -146,7 +150,7 @@ void register_print_handlers(std::unordered_map<std::string, MethodHandler>& reg
            helix::SharedCallback<void(const json&)> success_cb,
            helix::SharedCallback<void(const MoonrakerError&)> error_cb) -> bool {
         (void)params;
-        if (self->cancel_print_internal()) {
+        if (self->impl().cancel_print_internal()) {
             if (success_cb) {
                 success_cb(json::object());
             }
@@ -165,7 +169,7 @@ void register_print_handlers(std::unordered_map<std::string, MethodHandler>& reg
            helix::SharedCallback<void(const json&)> success_cb,
            [[maybe_unused]] helix::SharedCallback<void(const MoonrakerError&)> error_cb) -> bool {
         const double target = helix::json_util::read_field<double>(params, "target").value_or(0.0);
-        const json reply = self->chamber_route_set_target(target);
+        const json reply = self->impl().chamber_route_set_target(target);
         if (success_cb) {
             success_cb(reply);
         }
@@ -180,14 +184,14 @@ void register_print_handlers(std::unordered_map<std::string, MethodHandler>& reg
         [](MoonrakerClientMock* self, const json& params,
            helix::SharedCallback<void(const json&)> success_cb,
            helix::SharedCallback<void(const MoonrakerError&)> error_cb) -> bool {
-        if (self->get_printer_type() != MoonrakerClientMock::PrinterType::SNAPMAKER_U1) {
+        if (self->impl().get_printer_type() != MoonrakerClientMock::PrinterType::SNAPMAKER_U1) {
             if (error_cb) {
                 error_cb(MoonrakerError::json_rpc_error("printer.control.nozzle_properties",
                                                         "Method not found"));
             }
             return true;
         }
-        const json reply = self->set_nozzle_properties(params);
+        const json reply = self->impl().set_nozzle_properties(params);
         if (success_cb) {
             success_cb(json{{"result", reply}});
         }
@@ -199,7 +203,7 @@ void register_print_handlers(std::unordered_map<std::string, MethodHandler>& reg
         [](MoonrakerClientMock* self, [[maybe_unused]] const json& params,
            helix::SharedCallback<void(const json&)> success_cb,
            [[maybe_unused]] helix::SharedCallback<void(const MoonrakerError&)> error_cb) -> bool {
-        self->emergency_stop_internal();
+        self->impl().emergency_stop_internal();
 
         if (success_cb) {
             success_cb(json::object());
@@ -228,7 +232,7 @@ void register_print_handlers(std::unordered_map<std::string, MethodHandler>& reg
         [](MoonrakerClientMock* self, [[maybe_unused]] const json& params,
            helix::SharedCallback<void(const json&)> success_cb,
            [[maybe_unused]] helix::SharedCallback<void(const MoonrakerError&)> error_cb) -> bool {
-        self->trigger_restart(/*is_firmware=*/true);
+        self->impl().trigger_restart(/*is_firmware=*/true);
 
         if (success_cb) {
             success_cb(json::object());
@@ -242,7 +246,7 @@ void register_print_handlers(std::unordered_map<std::string, MethodHandler>& reg
         [](MoonrakerClientMock* self, [[maybe_unused]] const json& params,
            helix::SharedCallback<void(const json&)> success_cb,
            [[maybe_unused]] helix::SharedCallback<void(const MoonrakerError&)> error_cb) -> bool {
-        self->trigger_restart(/*is_firmware=*/false);
+        self->impl().trigger_restart(/*is_firmware=*/false);
 
         if (success_cb) {
             success_cb(json::object());
@@ -267,8 +271,8 @@ void register_print_handlers(std::unordered_map<std::string, MethodHandler>& reg
 // reading the latch after the loop would return whatever the trailing G90
 // left behind - empty - and the caller would render "An unknown error
 // occurred." instead of the real rejection.
-MoonrakerClientMock::GcodeScriptRun
-MoonrakerClientMock::run_gcode_script_lines(const std::string& script, size_t start) {
+MoonrakerClientMock::Impl::GcodeScriptRun
+MoonrakerClientMock::Impl::run_gcode_script_lines(const std::string& script, size_t start) {
     GcodeScriptRun run;
     size_t line_start = start;
     while (line_start <= script.size()) {
@@ -307,7 +311,7 @@ MoonrakerClientMock::run_gcode_script_lines(const std::string& script, size_t st
     return run;
 }
 
-void MoonrakerClientMock::answer_gcode_script(
+void MoonrakerClientMock::Impl::answer_gcode_script(
     const std::string& script, const GcodeScriptRun& run,
     const helix::rpc_error_policy::CallerIntent& intent,
     const helix::SharedCallback<void(const json&)>& success_cb,

@@ -20,6 +20,7 @@
 #include "core/temperature_units.h"
 #include "core/update_queue.h"
 #include "display_settings_manager.h"
+#include "dryer_text.h"
 #include "fit_check.h"
 #include "locale_formats.h"
 #include "preset_materials.h"
@@ -184,12 +185,8 @@ TEST_CASE("temperature units: notices and status text name °F", "[temp_units]")
     CHECK(helix::fit_finding_text(over) ==
           "Heats the bed to 248°F, above this printer's 230°F limit.");
 
-    helix::DryerInfo dryer;
-    dryer.active = true;
-    dryer.phase = helix::DryingPhase::Heating;
-    dryer.target_temp_c = 55;
-    dryer.remaining_min = 90;
-    CHECK(helix::ui::drying_status_text(dryer) == "Heating to 131°F: 1:30 left");
+    CHECK(helix::drying_cycle_text(50.0f, 55.0f, 90) == "122/131°F \xC2\xB7 1:30 left");
+    CHECK(helix::drying_preset_label("PLA", 55.0f, 240) == "PLA \xC2\xB7 131°F \xC2\xB7 4h");
 }
 
 TEST_CASE("temperature units: the keypad takes °F and hands back whole Celsius", "[temp_units]") {

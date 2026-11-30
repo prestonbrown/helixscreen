@@ -23,7 +23,6 @@
 #include "filament_slot_override_store.h"
 #include "lane_source_store.h"
 #include "moonraker_api_mock.h"
-#include "moonraker_client_mock.h"
 #include "notice.h"
 #include "printer_state.h"
 #include "settings_manager.h"

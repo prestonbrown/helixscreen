@@ -92,6 +92,11 @@ PII_PATTERNS = [
 # PII scan so that redact::ssid(status.ssid) does not flag on `status.ssid`.
 REDACT_CALL_RE = re.compile(r"(?:\bhelix::)?\bredact::(?:ssid|mac)\s*\(")
 
+# names_in_text(text, name) takes the network's name as its second argument in
+# order to scrub it, so only that argument is removed; its text, and the
+# one-argument form, which tokenizes no bare name, are still scanned.
+NAMES_IN_TEXT_RE = re.compile(r"(?:\bhelix::)?\bredact::names_in_text\s*\(")
+
 # Expressions that mention an identifier but yield its length or emptiness
 # rather than its value. `mac.size()` and `bt_mac.empty()` disclose nothing, and
 # both appear alongside a properly redacted value on the same log line.
@@ -136,8 +141,9 @@ def call_span(text: str, open_paren: int) -> int:
 def remove_redacted_args(body: str) -> str:
     """Drop already-safe sub-expressions from a log call's argument text.
 
-    Two kinds: redact::ssid(...) / redact::mac(...) wrappers, and accessors that
-    yield only a length or emptiness. Removing both first means the PII scan
+    Three kinds: redact::ssid(...) / redact::mac(...) wrappers, the name handed
+    to names_in_text(text, name), and accessors that yield only a length or
+    emptiness. Removing both first means the PII scan
     sees just the argument text that still carries a raw value.
     """
     while True:
@@ -146,7 +152,32 @@ def remove_redacted_args(body: str) -> str:
             break
         end = call_span(body, m.end() - 1)
         body = body[: m.start()] + " " + body[end:]
+    search_from = 0
+    while True:
+        m = NAMES_IN_TEXT_RE.search(body, search_from)
+        if not m:
+            break
+        open_paren = m.end() - 1
+        end = call_span(body, open_paren)
+        comma = top_level_comma(body, open_paren + 1, end - 1)
+        if comma is not None:
+            body = body[:comma] + body[end - 1 :]
+        search_from = m.end()
     return NON_VALUE_ACCESSOR_RE.sub(" ", body)
+
+
+def top_level_comma(text: str, start: int, stop: int):
+    """Index of the first comma between start and stop outside nested brackets."""
+    depth = 0
+    for i in range(start, stop):
+        c = text[i]
+        if c in "([{":
+            depth += 1
+        elif c in ")]}":
+            depth -= 1
+        elif c == "," and depth == 0:
+            return i
+    return None
 
 
 def check_file(path: Path) -> list[tuple[int, str, str]]:

@@ -23,8 +23,6 @@
 
 namespace helix {
 
-// Static callback registration
-
 // IppPrintModal
 
 IppPrintModal::IppPrintModal() = default;
@@ -33,7 +31,6 @@ void IppPrintModal::show_for_spool(const SpoolInfo& spool, PrintCallback callbac
     spool_ = spool;
     callback_ = std::move(callback);
 
-    // Determine max labels from current sheet template
     const auto& templates = helix::label::get_sheet_templates();
     auto& settings = LabelPrinterSettingsManager::instance();
     int tmpl_idx =
@@ -61,7 +58,6 @@ void IppPrintModal::init_dropdowns() {
         lv_label_set_text(name_label, tmpl.name.c_str());
     }
 
-    // Populate label count dropdown (1 through max_labels_)
     auto* count_dd = find_widget("dropdown_count");
     if (count_dd) {
         std::string options;
@@ -77,7 +73,6 @@ void IppPrintModal::init_dropdowns() {
         lv_dropdown_set_selected(count_dd, saved);
     }
 
-    // Populate start position dropdown (Position 1 through max)
     auto* start_dd = find_widget("dropdown_start");
     if (start_dd) {
         std::string options;
@@ -101,11 +96,9 @@ void IppPrintModal::on_ok() {
 
     spdlog::info("[IppPrintModal] Printing {} label(s) starting at position {}", count, start + 1);
 
-    // Save label count preference for next time
     auto& settings = LabelPrinterSettingsManager::instance();
     settings.set_label_count(count);
 
-    // Get label size and render
     auto sizes = IppPrinter::supported_sizes_static();
     int size_idx =
         std::clamp(settings.get_label_size_index(), 0, static_cast<int>(sizes.size()) - 1);
@@ -122,7 +115,6 @@ void IppPrintModal::on_ok() {
         return;
     }
 
-    // Configure and print via IPP
     static IppPrinter ipp_printer;
     apply_ipp_target(ipp_printer);
     ipp_printer.set_sheet_template(size_idx);

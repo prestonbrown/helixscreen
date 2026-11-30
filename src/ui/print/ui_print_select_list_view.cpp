@@ -79,7 +79,6 @@ void PrintSelectListView::clear_cached_state() {
     list_pool_.clear();
     list_pool_indices_.clear();
 
-    // Clear widget references
     leading_spacer_ = nullptr;
     trailing_spacer_ = nullptr;
     visible_start_ = -1;
@@ -116,7 +115,6 @@ void PrintSelectListView::init_pool() {
     list_pool_indices_.resize(kPoolSize, -1);
     list_data_pool_.reserve(kPoolSize);
 
-    // Create pool rows (initially hidden)
     for (int i = 0; i < kPoolSize; i++) {
         const char* attrs[] = {"filename", "",           "file_size", "",  "modified_date",
                                "",         "print_time", "",          NULL};
@@ -130,7 +128,6 @@ void PrintSelectListView::init_pool() {
             // Attach click handler ONCE at pool creation
             lv_obj_add_event_cb(row, on_row_clicked, LV_EVENT_CLICKED, this);
 
-            // Create per-row data with subjects
             auto data = std::make_unique<ListRowWidgetData>();
 
             data->filename_subject.init_string(data->filename_buf, nullptr,
@@ -253,10 +250,8 @@ void PrintSelectListView::populate(const std::vector<PrintFileData>& file_list,
     spdlog::debug("[PrintSelectListView] Populating with {} files (preserve_scroll={})",
                   file_list.size(), preserve_scroll);
 
-    // Save scroll position before any changes if preserving
     int32_t saved_scroll = preserve_scroll ? lv_obj_get_scroll_y(container_) : 0;
 
-    // Initialize pool on first call
     if (list_pool_.empty()) {
         init_pool();
     }
@@ -287,7 +282,6 @@ void PrintSelectListView::populate(const std::vector<PrintFileData>& file_list,
     // Update visible rows (this also updates spacer heights)
     update_visible(file_list);
 
-    // Restore or reset scroll position
     if (preserve_scroll && saved_scroll > 0) {
         lv_obj_update_layout(container_);
         int32_t max_scroll = lv_obj_get_scroll_bottom(container_);
@@ -321,8 +315,6 @@ void PrintSelectListView::update_visible(const std::vector<PrintFileData>& file_
 
     int total_rows = static_cast<int>(file_list.size());
 
-    // Use cached row dimensions (set in populate())
-    // Fall back to defaults if not yet cached
     int row_height = cached_row_height_ > 0 ? cached_row_height_ : 44;
     int row_stride = row_height + cached_row_gap_;
 
@@ -331,10 +323,8 @@ void PrintSelectListView::update_visible(const std::vector<PrintFileData>& file_
     const int first_visible = win.first;
     const int last_visible = win.last;
 
-    // Force re-render if total item count changed (e.g. directory change)
     bool data_changed = (total_rows != total_items_);
 
-    // Skip update if visible range hasn't changed
     if (!data_changed && first_visible == visible_start_ && last_visible == visible_end_) {
         return;
     }
@@ -359,7 +349,6 @@ void PrintSelectListView::update_visible(const std::vector<PrintFileData>& file_
     visible_start_ = first_visible;
     visible_end_ = last_visible;
 
-    // Trigger metadata fetch for newly visible range
     if (on_metadata_fetch_) {
         on_metadata_fetch_(static_cast<size_t>(first_visible), static_cast<size_t>(last_visible));
     }
@@ -370,7 +359,6 @@ void PrintSelectListView::refresh_content(const std::vector<PrintFileData>& file
         return;
     }
 
-    // Re-configure each visible pool row with latest data
     for (size_t i = 0; i < list_pool_.size(); i++) {
         ssize_t file_idx = list_pool_indices_[i];
         if (file_idx >= 0 && static_cast<size_t>(file_idx) < file_list.size()) {
@@ -386,7 +374,6 @@ void PrintSelectListView::animate_entrance() {
         return;
     }
 
-    // Skip animation if disabled
     if (!DisplaySettingsManager::instance().get_animations_enabled()) {
         for (lv_obj_t* row : list_pool_) {
             if (!lv_obj_is_hidden(row)) {
@@ -406,13 +393,11 @@ void PrintSelectListView::animate_entrance() {
             continue;
         }
 
-        // Start row below final position and transparent
         lv_obj_set_style_translate_y(row, kSlideOffsetY, LV_PART_MAIN);
         lv_obj_set_style_opa(row, LV_OPA_TRANSP, LV_PART_MAIN);
 
         int32_t delay = static_cast<int32_t>(animated_count) * kStaggerDelayMs;
 
-        // Slide up animation
         lv_anim_t slide_anim;
         lv_anim_init(&slide_anim);
         lv_anim_set_var(&slide_anim, row);
@@ -425,7 +410,6 @@ void PrintSelectListView::animate_entrance() {
         });
         lv_anim_start(&slide_anim);
 
-        // Fade in animation
         lv_anim_t fade_anim;
         lv_anim_init(&fade_anim);
         lv_anim_set_var(&fade_anim, row);

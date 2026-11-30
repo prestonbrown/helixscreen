@@ -8,6 +8,7 @@
 
 #include "core/text_io.h"
 #include "json_utils.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_internal.h"
 
@@ -45,12 +46,12 @@ std::string extruder_name(int head) {
 
 } // namespace
 
-bool MoonrakerClientMock::is_mock_u1_snapswap() const {
+bool MoonrakerClientMock::Impl::is_mock_u1_snapswap() const {
     const std::string mode = effective_mock_ams_env();
     return mode == "snapmaker" || mode == "snapswap" || mode == "u1";
 }
 
-nlohmann::json MoonrakerClientMock::u1_snapswap_status_json() const {
+nlohmann::json MoonrakerClientMock::Impl::u1_snapswap_status_json() const {
     std::array<U1Spool, kU1Channels> spools;
     int head = 0;
     {
@@ -127,7 +128,7 @@ nlohmann::json MoonrakerClientMock::u1_snapswap_status_json() const {
     return out;
 }
 
-nlohmann::json MoonrakerClientMock::mock_ams_hardware_status() const {
+nlohmann::json MoonrakerClientMock::Impl::mock_ams_hardware_status() const {
     nlohmann::json out = afc_status_json();
     out.update(happy_hare_status_json());
     out.update(ace_status_json());
@@ -137,8 +138,8 @@ nlohmann::json MoonrakerClientMock::mock_ams_hardware_status() const {
     return out;
 }
 
-void MoonrakerClientMock::merge_mock_ams_hardware_status(nlohmann::json& into,
-                                                         const nlohmann::json* only) const {
+void MoonrakerClientMock::Impl::merge_mock_ams_hardware_status(nlohmann::json& into,
+                                                               const nlohmann::json* only) const {
     const nlohmann::json from = mock_ams_hardware_status();
     for (const auto& [name, value] : from.items()) {
         if (only && !only->contains(name)) {
@@ -154,7 +155,8 @@ void MoonrakerClientMock::merge_mock_ams_hardware_status(nlohmann::json& into,
     }
 }
 
-MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_u1_snapswap(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_u1_snapswap(const std::string& gcode) {
     if (gcode.find('\n') == std::string::npos) {
         return u1_snapswap_line(gcode);
     }
@@ -172,7 +174,7 @@ MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_u1_snapswap(const st
     return handled ? GcodeResult{0} : std::nullopt;
 }
 
-std::optional<int> MoonrakerClientMock::u1_snapswap_line(const std::string& gcode) {
+std::optional<int> MoonrakerClientMock::Impl::u1_snapswap_line(const std::string& gcode) {
     const std::string cmd = gcode.substr(0, gcode.find_first_of(" \t\r\n"));
 
     if (cmd.size() == 2 && cmd[0] == 'T' && cmd[1] >= '0' && cmd[1] < '0' + kU1Channels) {
@@ -263,7 +265,7 @@ std::optional<int> MoonrakerClientMock::u1_snapswap_line(const std::string& gcod
     return std::nullopt;
 }
 
-void MoonrakerClientMock::u1_auto_replenish(int empty_head) {
+void MoonrakerClientMock::Impl::u1_auto_replenish(int empty_head) {
     // The firmware's search (print_task_config.py cmd_INNER_AUTO_REPLENISH_FILAMENT):
     // the first other head whose vendor, type, subtype and colour record equal
     // the empty head's and whose feeder can supply it. Nozzles are all alike here.

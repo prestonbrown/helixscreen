@@ -258,6 +258,11 @@ class FilamentPanel : public PanelBase {
     /// XML <if> rebuild. Registration order is load-bearing — see the .cpp.
     void setup_orientation_rewire_observer();
 
+    /// Owns the ui_breakpoint observer that calls bind_widgets() after the
+    /// Material and Operations cards' <if> rebuilds. Re-registered after every
+    /// orientation flip, which re-creates those <if>s; see the .cpp.
+    void observe_breakpoint_rebuilds();
+
     /// Creates the mini combined graph and the open-overlay click wiring in
     /// the current tree's temp_graph_container. Idempotent per container.
     void setup_temp_graph();
@@ -591,11 +596,16 @@ class FilamentPanel : public PanelBase {
     // Action buttons (btn_load_, btn_unload_, btn_purge_) - disabled state managed by XML bindings
     lv_obj_t* safety_warning_ = nullptr;
     lv_obj_t* status_icon_ = nullptr;
-    lv_obj_t* preset_buttons_[4] = {nullptr};
 
-    // Dynamic spool preset button (shown when active material != standard preset)
-    lv_obj_t* spool_preset_row_ = nullptr;
-    lv_obj_t* spool_preset_button_ = nullptr;
+    // The preset buttons and the spool's own (shown when the active material
+    // matches no preset) live in <if>s that rebuild them, so they are found
+    // in the live tree on every use, never kept.
+    [[nodiscard]] lv_obj_t* preset_button(int slot) const;
+    [[nodiscard]] lv_obj_t* spool_preset_button() const;
+    /// The material the spool preset was tapped for while it shows; empty
+    /// when it is not the selection. Rebuilt buttons get their highlight from it.
+    std::string spool_preset_chosen_;
+    void apply_spool_preset_checked();
     std::optional<helix::ActiveMaterial> cached_active_material_;
     // 1 while the spool's material is novel enough to earn its own preset
     // button; the button's two lines bind the name and the temperatures.
@@ -694,6 +704,7 @@ class FilamentPanel : public PanelBase {
     ObserverGuard ams_action_observer_; ///< Ends operation guard when AMS action returns to idle
     ObserverGuard
         orientation_observer_; ///< Rebinds widgets after the portrait/landscape <if> rebuild
+    ObserverGuard breakpoint_observer_; ///< Rebinds widgets after the ui_breakpoint <if> rebuilds
 
     //
     // === Private Helpers ===

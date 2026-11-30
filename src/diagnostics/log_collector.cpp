@@ -159,7 +159,7 @@ std::vector<std::string> default_file_paths(const std::string& probe_root) {
     // Both are worth collecting; tail_file() picks whichever is freshest. Gated
     // on the layout so a plain host's cascade carries only paths a helix
     // install could ever have written — on hosts without the mod tree these
-    // were dead stat probes.
+    // would be dead stat probes.
     if (helix::flashforge_mod_tree(probe_root) != helix::FlashForgeModTree::None) {
         paths.emplace_back("/opt/config/mod_data/log/helix.log");
         paths.emplace_back("/usr/data/config/mod_data/log/helix.log");
@@ -305,10 +305,10 @@ std::string tail_best(int num_lines, const std::vector<std::string>& paths) {
     // carries DEBUG even when the file/syslog sinks ran at WARN. On syslog-
     // target devices (AD5X/AD5M) the file cascade below otherwise falls back to
     // a stale leftover file and only WARN-filtered /var/log/messages lines —
-    // the live debug context needed to diagnose an in-progress incident was
-    // being lost entirely. The file/syslog/journal cascade is kept intact as a
-    // fallback for the crash-reporter-next-boot case, where this process is gone
-    // and only on-disk logs survive (the ring is empty in a fresh process).
+    // the live debug context needed to diagnose an in-progress incident is lost
+    // entirely. The file/syslog/journal cascade remains as a fallback for the
+    // crash-reporter-next-boot case, where this process is gone and only on-disk
+    // logs survive (the ring is empty in a fresh process).
     //
     // Only consulted for the default cascade; an explicit `paths` list from the
     // caller (the path-resolution test seam) is honored as-is and skips both the

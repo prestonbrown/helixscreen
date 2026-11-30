@@ -8,6 +8,7 @@
 // HELIX_MOCK_LANE_STATUS_KIND=status_only makes it a status-only producer, which
 // lists no capabilities: the panel then offers no Load or Unload.
 
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_internal.h"
 
@@ -62,11 +63,11 @@ nlohmann::json positive_or_null(int v) {
 
 } // namespace
 
-bool MoonrakerClientMock::is_mock_lane_status() const {
+bool MoonrakerClientMock::Impl::is_mock_lane_status() const {
     return effective_mock_ams_env() == "lane_status";
 }
 
-nlohmann::json MoonrakerClientMock::lane_status_json() const {
+nlohmann::json MoonrakerClientMock::Impl::lane_status_json() const {
     const bool passive = status_only();
     nlohmann::json lanes = nlohmann::json::array();
     for (const auto& lane : kLanes) {
@@ -93,7 +94,7 @@ nlohmann::json MoonrakerClientMock::lane_status_json() const {
     };
 }
 
-nlohmann::json MoonrakerClientMock::lane_tags_json() const {
+nlohmann::json MoonrakerClientMock::Impl::lane_tags_json() const {
     // Every key from the first status (SPEC.md §2.2): a reader per fed lane, a
     // tag seated on lane1, lane2's spool taken out after its tag was read.
     return {
@@ -109,7 +110,7 @@ nlohmann::json MoonrakerClientMock::lane_tags_json() const {
     };
 }
 
-void MoonrakerClientMock::seed_lane_status_records() {
+void MoonrakerClientMock::Impl::seed_lane_status_records() {
     for (std::size_t i = 0; i < kLanes.size(); ++i) {
         const MockLane& lane = kLanes[i];
         // An empty lane keeps its keys, with null values (SPEC.md §5).
@@ -134,7 +135,8 @@ void MoonrakerClientMock::seed_lane_status_records() {
                  status_only() ? "status_only" : "controller");
 }
 
-MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_lane_status(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_lane_status(const std::string& gcode) {
     const size_t token_end = gcode.find_first_of(" \t");
     const std::string cmd = gcode.substr(0, token_end);
     if (status_only() || (cmd != "CHANGE_TOOL" && cmd != "TOOL_UNLOAD")) {

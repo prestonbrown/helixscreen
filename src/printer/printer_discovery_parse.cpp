@@ -517,17 +517,13 @@ void PrinterDiscovery::parse_objects(const nlohmann::json& objects) {
             }
 
             if (purge_line_macro_.empty()) {
-                static const std::vector<std::string> purge_patterns = {"PURGE_LINE", "PRIME_LINE",
-                                                                        "INTRO_LINE", "LINE_PURGE"};
-                if (matches_any(upper_macro, purge_patterns)) {
+                if (matches_any(upper_macro, macro_patterns::purge())) {
                     purge_line_macro_ = macro_name;
                 }
             }
 
             if (heat_soak_macro_.empty()) {
-                static const std::vector<std::string> soak_patterns = {"HEAT_SOAK", "CHAMBER_SOAK",
-                                                                       "SOAK", "BED_SOAK"};
-                if (matches_any(upper_macro, soak_patterns)) {
+                if (matches_any(upper_macro, macro_patterns::heat_soak())) {
                     heat_soak_macro_ = macro_name;
                 }
             }

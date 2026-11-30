@@ -113,8 +113,7 @@ void PrintTuneOverlay::init_subjects() {
                            "tune_z_step_microns", subjects_);
 
     // Which z-offset the direction buttons drive. Always starts machine-wide:
-    // that is the only target every printer has, and it is what the panel meant
-    // before a tool changer was in the picture.
+    // that is the only target every printer has.
     UI_MANAGED_SUBJECT_INT(z_tune_target_subject_, 0, "z_tune_target", subjects_);
     UI_MANAGED_SUBJECT_STRING(tune_z_other_subject_, tune_z_other_buf_, "", "tune_z_other_display",
                               subjects_);
@@ -304,7 +303,6 @@ void PrintTuneOverlay::sync_to_state() {
     int speed = lv_subject_get_int(printer_state_->motion_state().get_speed_factor_subject());
     int flow = lv_subject_get_int(printer_state_->motion_state().get_flow_factor_subject());
 
-    // Update our cached values and displays
     speed_percent_ = speed;
     flow_percent_ = flow;
     update_display();

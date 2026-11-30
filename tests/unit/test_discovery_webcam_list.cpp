@@ -17,6 +17,7 @@
 #include "../lvgl_test_fixture.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
 #include "printer_state.h"
 #include "webcam_selection.h"
@@ -154,7 +155,7 @@ TEST_CASE("webcam discovery skips HelixScreen's own screen entry",
 }
 
 TEST_CASE("Mock webcam spec parses into a Moonraker-shaped list", "[mock][webcam][camera]") {
-    auto cams = MoonrakerClientMock::parse_mock_webcams("Nozzle,Bed,Chamber:webrtc-go2rtc");
+    auto cams = MoonrakerClientMock::Impl::parse_mock_webcams("Nozzle,Bed,Chamber:webrtc-go2rtc");
     REQUIRE(cams.size() == 3);
     CHECK(cams[0].name == "Nozzle");
     CHECK(cams[0].service == "mjpegstreamer");
@@ -163,8 +164,8 @@ TEST_CASE("Mock webcam spec parses into a Moonraker-shaped list", "[mock][webcam
     CHECK(cams[2].name == "Chamber");
     CHECK(cams[2].service == "webrtc-go2rtc");
     CHECK(cams[2].snapshot_url == "/webcam3/?action=snapshot");
-    CHECK(MoonrakerClientMock::parse_mock_webcams(nullptr).empty());
-    CHECK(MoonrakerClientMock::parse_mock_webcams("").empty());
+    CHECK(MoonrakerClientMock::Impl::parse_mock_webcams(nullptr).empty());
+    CHECK(MoonrakerClientMock::Impl::parse_mock_webcams("").empty());
 }
 
 TEST_CASE("Discovery marks an unreachable absolute snapshot URL and moves on",

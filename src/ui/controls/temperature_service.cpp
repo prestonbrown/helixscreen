@@ -78,7 +78,7 @@ TemperatureService::TemperatureService(PrinterState& printer_state, IMoonrakerAP
     auto& nozzle = heaters_[idx(HeaterType::Nozzle)];
     nozzle.config = {.type = HeaterType::Nozzle,
                      .name = "Nozzle",
-                     .color = helix::kTempGraphSeriesColors[0], // nozzle
+                     .color = helix::temp_graph_series_color(0), // nozzle
                      .temp_range_max = 320.0f,
                      .y_axis_increment = 80,
                      .presets = nozzle_presets,
@@ -92,7 +92,7 @@ TemperatureService::TemperatureService(PrinterState& printer_state, IMoonrakerAP
     auto& bed = heaters_[idx(HeaterType::Bed)];
     bed.config = {.type = HeaterType::Bed,
                   .name = "Bed",
-                  .color = helix::kTempGraphSeriesColors[1], // bed
+                  .color = helix::temp_graph_series_color(1), // bed
                   .temp_range_max = 140.0f,
                   .y_axis_increment = 35,
                   .presets = bed_presets,
@@ -106,7 +106,7 @@ TemperatureService::TemperatureService(PrinterState& printer_state, IMoonrakerAP
     auto& chamber = heaters_[idx(HeaterType::Chamber)];
     chamber.config = {.type = HeaterType::Chamber,
                       .name = "Chamber",
-                      .color = helix::kTempGraphSeriesColors[2], // chamber
+                      .color = helix::temp_graph_series_color(2), // chamber
                       .temp_range_max = 80.0f,
                       .y_axis_increment = 20,
                       .presets = chamber_presets,

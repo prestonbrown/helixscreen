@@ -180,10 +180,10 @@ void JobQueueState::fetch() {
         },
         [this, token](const MoonrakerError& err) {
             is_fetching_.store(false);
-            // spdlog is thread-safe; expired() guard would have suppressed the
-            // log on a destroyed manager but the log is informational and
-            // harmless either way. Dropping the bare expired() check silences
-            // the bg_tok_expired_check detector for this site (3XNZQB2R audit).
+            // No expired() guard here: spdlog is thread-safe and this log is
+            // informational, harmless whether or not the manager still lives.
+            // A bare expired() check on a background thread is what the
+            // bg_tok_expired_check detector fires on (3XNZQB2R).
             spdlog::warn("[JobQueueState] Fetch failed: {}", err.message);
         });
 }

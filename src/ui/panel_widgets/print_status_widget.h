@@ -123,7 +123,6 @@ class PrintStatusWidget : public PanelWidget {
         return kWidgetId;
     }
 
-    // Configuration
     void set_config(const nlohmann::json& config) override;
     bool has_edit_configure() const override {
         return true;
@@ -136,7 +135,6 @@ class PrintStatusWidget : public PanelWidget {
     /// XML event callback — opens print status panel or file browser
     static void print_card_clicked_cb(lv_event_t* e);
 
-    /// Library row callbacks
     static void library_files_cb(lv_event_t* e);
     static void library_last_cb(lv_event_t* e);
     static void library_recent_cb(lv_event_t* e);
@@ -159,8 +157,8 @@ class PrintStatusWidget : public PanelWidget {
     }
 
     /// Arc thickness tier (0..4 → 4/6/8/10/12 px). Driven by C++ when the arc
-    /// resizes; consumed by XML bind_style entries in print_status_detailed_active.
-    /// Public so the static helper in the .cpp can publish to it without a friend.
+    /// resizes; consumed by the bind_styles attach_progress_arc() puts on the
+    /// shared helix_progress_arc styles.
     static inline helix::Subject arc_thickness_tier_subject_{};
     // 1 while the open Layout picker shows Detailed, which hides its Show
     // Sections group. Process-wide: ContextMenu keeps one picker open at a
@@ -335,6 +333,8 @@ class PrintStatusWidget : public PanelWidget {
     helix::ui::WidgetRef print_card_thumb_wrap_;     // Thumbnail wrapper
     helix::ui::WidgetRef print_card_info_;           // Info section (filename/progress)
     helix::ui::WidgetRef print_card_preparing_info_; // Preparing info section
+    helix::ui::WidgetRef wired_arc_; // The detailed arc bind_active_branch() last wired
+    helix::ui::WidgetRef wired_bar_; // The progress bar bind_active_branch() last wired
 
     // Library idle state widgets
     helix::ui::WidgetRef print_card_thumb_compact_; // Compact thumbnail
@@ -355,7 +355,7 @@ class PrintStatusWidget : public PanelWidget {
     // Per-element visibility subjects — 1 = hidden, 0 = visible. XML binds via
     // <bind_flag_if_eq ... ref_value="1"/>. apply_visibility_config() computes
     // each value from show_* config + breakpoint + job queue count and writes
-    // these subjects; C++ no longer toggles LV_OBJ_FLAG_HIDDEN directly.
+    // these subjects; C++ does not toggle LV_OBJ_FLAG_HIDDEN directly.
     // Initial values (0 visible, 1 hidden for queue) are safe defaults for the
     // first XML parse; apply_visibility_config() re-derives them on attach().
     static inline helix::Subject title_hidden_subject_;
@@ -392,7 +392,7 @@ class PrintStatusWidget : public PanelWidget {
     // 1 when the filament row has room for the flow after the length used.
     static inline helix::Subject flow_fits_subject_{};
     // Resolved thumbnail path for the detailed-idle hero; written by
-    // reset_print_card_to_idle alongside the lv_image_set_src calls on the
+    // set_thumb_on_widgets() alongside the lv_image_set_src calls on the
     // Library-mode thumbs, so all three idle thumbnails share the same source.
     // The initializer here is never observed — init_static_subjects()
     // overwrites the buffer with the asset-root-resolved benchy path before
@@ -409,21 +409,18 @@ class PrintStatusWidget : public PanelWidget {
     // C++ sets this; XML binds with bind_flag_if_not_eq per sibling.
     static inline helix::Subject view_subject_{};
 
-    // Compact mode and state tracking
     bool is_active_ = false; // job_holds_machine() (drives view_subject_)
     bool is_compact_ = false;
     bool is_column_ = false;
     bool last_print_available_ = false;
     // Cached granted pixel size, for picker-dismiss re-gating (regate_after_configure
     // re-runs on_size_changed after a layout_style change, and needs the widget's last
-    // known real size — colspan/rowspan are no longer read).
+    // known real size: on_size_changed reads neither colspan nor rowspan).
     int last_width_px_ = 0;
     int last_height_px_ = 0;
 
-    // PrinterState reference for subject access
     PrinterState& printer_state_;
 
-    // Observers (RAII cleanup via ObserverGuard)
     ObserverGuard print_state_observer_;
     ObserverGuard print_thumbnail_path_observer_;
 #if defined(HELIX_PLATFORM_ESP32)
@@ -491,7 +488,6 @@ class PrintStatusWidget : public PanelWidget {
     // History observer for updating idle thumbnail when history loads
     helix::HistoryChangedCallback history_changed_cb_;
 
-    // Filament runout modal
     RunoutGuidanceModal runout_modal_;
     bool runout_modal_shown_ = false;
 
@@ -500,7 +496,6 @@ class PrintStatusWidget : public PanelWidget {
     /// this widget watched happen, and a state it found on arrival.
     bool saw_filament_present_ = false;
 
-    // Job queue
     helix::JobQueueModal job_queue_modal_;
 
     // Shared formatter: owns the observers and formatted subjects of the Detailed layout.
@@ -522,14 +517,10 @@ class PrintStatusWidget : public PanelWidget {
         // their cached override / persisted config to match.
         bool set_nozzle_tool_override(const std::string& override_name);
 
-        /// Called by widget attach() to hand the arc widget to the formatter
+        /// Wires a card's arc: auto-resize and the shared thickness tier. Once per arc widget.
         void attach_arc(lv_obj_t* arc);
 
-        /// Re-fit the arc to a square sized from its parent column (call from on_size_changed)
-        void resize_arc();
-
       private:
-        helix::ui::WidgetRef arc_widget_;
         std::string current_nozzle_override_ = "auto";
 
         SubjectManager subjects_;
@@ -610,7 +601,6 @@ class PrintStatusWidget : public PanelWidget {
 
     static inline std::unique_ptr<DetailedFormatter> s_formatter_;
 
-    // Print card update methods
     [[nodiscard]] std::string get_last_print_thumbnail_path() const;
     /// Source gcode mtime for the history entry get_last_print_thumbnail_path()
     /// resolved from, or 0 when history is unavailable or Moonraker omitted it.
@@ -623,8 +613,9 @@ class PrintStatusWidget : public PanelWidget {
     /// Pull the current PSRAM thumbnail from PrinterState, hold a reference,
     /// and point print_card_active_thumb_ at its descriptor. Main thread only;
     /// no-op when the widget is unattached or nothing has been fetched yet.
-    /// Called from the generation observer AND from attach(), because widget
-    /// instances are recycled and a fresh attach must re-apply the image.
+    /// Called from apply_active_thumbnail() and show_finished_print_image(). A
+    /// fresh attach reaches the first through the deferred apply, because widget
+    /// instances are recycled and must re-apply the image.
     void apply_esp_psram_thumbnail();
     /// Point every thumb still showing @p dsc back at the placeholder, so the
     /// buffer behind it can be released. lv_image stores a variable source as
@@ -660,31 +651,27 @@ class PrintStatusWidget : public PanelWidget {
     // fires, and a captured value would overwrite it.
     void defer_apply_active_thumbnail();
     void apply_active_thumbnail();
-    void update_idle_compact_mode();
-    void update_active_layout_mode();
     // Apply the imperative print-card row/column flex layout for is_column_.
     // Called from on_size_changed and attach() (recycled-instance re-sync, #1109).
     void apply_card_layout();
     void update_last_print_availability();
 
-    // Library action handlers
     void handle_library_files();
     void handle_library_last();
     void handle_library_recent();
     void handle_library_queue();
     void update_job_queue_row_visibility();
 
-    // Filament runout handling
     void check_and_show_idle_runout_modal();
     void show_idle_runout_modal();
 
     /**
      * @brief Dispatch the idle runout dialog's "Load filament" action.
      *
-     * The fourth surface on the shared plan_load() ladder — AMS backend, then
-     * the configured LOAD_FILAMENT macro, then raw gcode. It used to
-     * set_active(PanelId::Filament) instead, which navigated out from under the
-     * dialog and left the user to find the Load button themselves.
+     * Goes through the shared plan_load() ladder: AMS backend, then
+     * the configured LOAD_FILAMENT macro, then raw gcode. It does not
+     * set_active(PanelId::Filament): that navigates out from under the
+     * dialog and leaves the user to find the Load button themselves.
      *
      * Same two constraints as FilamentRunoutHandler, and for the same reasons:
      * ParamPolicy::Suppress (a parameter modal would stack on top of this live
@@ -694,7 +681,6 @@ class PrintStatusWidget : public PanelWidget {
      */
     void dispatch_load();
 
-    // Configuration state
     nlohmann::json config_;
     std::string layout_style_ = "library";      // "library" | "detailed"
     std::string nozzle_tool_override_ = "auto"; // "auto" | extruder name
@@ -732,7 +718,6 @@ class PrintStatusWidget : public PanelWidget {
     void fit_row(const char* row_name, lv_subject_t* fits);
     void fit_speed_row();
 
-    // The two context menus this widget raises
     ConfigurePicker configure_picker_{*this};
     NozzleToolPicker nozzle_picker_{*this};
 };

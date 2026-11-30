@@ -4,7 +4,7 @@
 /**
  * @file test_print_status_lazy_active_branch.cpp
  * @brief The print_status card builds its active views only while a print holds the
- *        machine, and the widget rebinds them each time they are built.
+ *        machine, and the widget binds them each time they are built, once.
  */
 
 #include "../lvgl_ui_test_fixture.h"
@@ -79,7 +79,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
-                 "print_status rebinds a rebuilt active view when its layout changes mid-print",
+                 "print_status keeps its active view bound when its layout changes mid-print",
                  "[print_status][panel_widget][lazy_branch]") {
     {
         PrintStatusWidget widget;
@@ -94,7 +94,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         lv_obj_t* first = lv_obj_find_by_name(comp, "print_card_active_thumb");
         REQUIRE(first != nullptr);
 
-        // Library to detailed while printing rebuilds the active views.
+        // Library to detailed while printing: views 3 and 4 share the active branch.
         widget.set_config({{"layout_style", "detailed"}});
         widget.on_size_changed(2, 2, 401, 400);
         process_lvgl(30);
@@ -110,10 +110,11 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     PrintStatusWidget::destroy_formatter_for_test();
 }
 
-// The view subject is shared, so one card's layout change rebuilds every card's active
-// views; a card asked again for the view it already shows must bind the rebuilt ones.
+// Library and detailed share the active branch, and the view subject is shared by
+// every card: switching either card's layout mid-print keeps both cards' widgets,
+// and each card's arc and bar keep the one set of hooks they were given.
 TEST_CASE_METHOD(LVGLUITestFixture,
-                 "print_status rebinds active views another card's change rebuilt",
+                 "print_status cards keep their active views wired once across layout switches",
                  "[print_status][panel_widget][lazy_branch]") {
     {
         PrintStatusWidget a;
@@ -131,23 +132,71 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         get_printer_state().print_state().set_print_thumbnail("a.gcode", kThumbA);
         set_print(PrintJobState::PRINTING);
         process_lvgl(30);
-        REQUIRE(Access::active_thumb(a) != nullptr);
+        lv_obj_t* arc = lv_obj_find_by_name(comp_a, "detailed_progress_arc");
+        lv_obj_t* bar = lv_obj_find_by_name(comp_a, "print_progress_bar");
+        lv_obj_t* thumb = lv_obj_find_by_name(comp_a, "print_card_active_thumb");
+        REQUIRE(arc != nullptr);
+        REQUIRE(bar != nullptr);
+        REQUIRE(thumb != nullptr);
+        const uint32_t arc_hooks = lv_obj_get_event_count(arc);
+        const uint32_t bar_hooks = lv_obj_get_event_count(bar);
 
-        // b goes to detailed and back: a's active views are built twice over.
-        b.set_config({{"layout_style", "detailed"}});
-        b.on_size_changed(2, 2, 401, 400);
-        process_lvgl(30);
-        b.set_config({{"layout_style", "library"}});
-        b.on_size_changed(2, 2, 400, 400);
-        process_lvgl(30);
+        for (PrintStatusWidget* card : {&a, &b, &a}) {
+            card->set_config({{"layout_style", "detailed"}});
+            card->on_size_changed(2, 2, 401, 400);
+            process_lvgl(30);
+            card->set_config({{"layout_style", "library"}});
+            card->on_size_changed(2, 2, 400, 400);
+            process_lvgl(30);
+        }
         REQUIRE(lv_subject_get_int(PrintStatusWidget::view_subject_for_test()) == 3);
+        CHECK(lv_obj_find_by_name(comp_a, "detailed_progress_arc") == arc);
+        CHECK(lv_obj_get_event_count(arc) == arc_hooks);
+        CHECK(lv_obj_get_event_count(bar) == bar_hooks);
+        CHECK(Access::active_thumb(a) == thumb);
+        CHECK(image_src(thumb) == kThumbA);
 
-        a.on_size_changed(2, 2, 401, 400);
+        set_print(PrintJobState::STANDBY);
         process_lvgl(30);
-        lv_obj_t* current = lv_obj_find_by_name(comp_a, "print_card_active_thumb");
-        REQUIRE(current != nullptr);
-        CHECK(Access::active_thumb(a) == current);
-        CHECK(image_src(current) == kThumbA);
+    }
+    PrintStatusWidget::destroy_formatter_for_test();
+}
+
+// Each card fits its own progress arc to its column, whatever other cards come
+// and go: one attached later and then removed leaves this card's arc fitted.
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "print_status fits its own progress arc after another card is gone",
+                 "[print_status][panel_widget][lazy_branch]") {
+    {
+        PrintStatusWidget a;
+        a.set_config({{"layout_style", "detailed"}});
+        lv_obj_t* comp_a = make_print_status(test_screen());
+        REQUIRE(comp_a != nullptr);
+        a.attach(comp_a, test_screen());
+        a.on_size_changed(2, 2, 400, 400);
+        set_print(PrintJobState::PRINTING);
+        process_lvgl(30);
+        {
+            PrintStatusWidget b;
+            b.set_config({{"layout_style", "detailed"}});
+            lv_obj_t* comp_b = make_print_status(test_screen());
+            REQUIRE(comp_b != nullptr);
+            b.attach(comp_b, test_screen());
+            b.on_size_changed(2, 2, 400, 400);
+            process_lvgl(30);
+            b.detach();
+            lv_obj_delete(comp_b);
+        }
+        process_lvgl(30);
+
+        lv_obj_t* arc = lv_obj_find_by_name(comp_a, "detailed_progress_arc");
+        REQUIRE(arc != nullptr);
+        lv_obj_set_size(arc, 10, 10);
+        lv_obj_update_layout(comp_a);
+        REQUIRE(lv_obj_get_width(arc) == 10);
+        Access::apply_card_layout(a);
+        lv_obj_update_layout(comp_a);
+        CHECK(lv_obj_get_width(arc) > 10);
 
         set_print(PrintJobState::STANDBY);
         process_lvgl(30);

@@ -1340,6 +1340,71 @@ PanelWidgetManager::populate_widgets(const std::string& panel_id, lv_obj_t* cont
         }
     }
 
+    // A half-cell widget auto-placed in a run one track wider than it leaves that
+    // track empty beside it: a strip narrower than a cell, which no widget can
+    // take and which reads as a hole (a picture three tracks wide beside a
+    // two-track tile). It grows into the strip, as far as its maximum allows, and
+    // the grown span is the one persisted, so the layout keeps it, unless the
+    // widget was seated below its authored span for this grid. Saved positions
+    // are never touched.
+    for (size_t i = anchored_slots; i < placed.size(); ++i) {
+        auto& p = placed[i];
+        const std::string& id = enabled_widgets[p.slot_index].widget_id;
+        const auto* def = find_widget_def(id);
+        if (!def) {
+            continue;
+        }
+        const auto [col_step, row_step] = GridEditMode::snap_step_for(id);
+        for (bool column_axis : {true, false}) {
+            if ((column_axis ? col_step : row_step) != 1) {
+                continue;
+            }
+            int& origin = column_axis ? p.col : p.row;
+            int& span = column_axis ? p.colspan : p.rowspan;
+            const int max_span =
+                column_axis ? def->effective_max_colspan() : def->effective_max_rowspan();
+            const int axis_n = column_axis ? grid.cols() : grid.rows();
+            // The free run beside one side, across every track the widget spans.
+            auto run = [&](bool far_side) {
+                int n = 0;
+                for (;;) {
+                    const int a = far_side ? origin + span + n : origin - 1 - n;
+                    if (a < 0 || a >= axis_n) {
+                        return n;
+                    }
+                    const bool free = column_axis ? grid.can_place(a, p.row, 1, p.rowspan)
+                                                  : grid.can_place(p.col, a, p.colspan, 1);
+                    if (!free) {
+                        return n;
+                    }
+                    ++n;
+                }
+            };
+            for (bool far_side : {false, true}) {
+                const int gap = run(far_side);
+                if (gap <= 0 || gap >= GridLayout::TRACKS_PER_CELL || span + gap > max_span) {
+                    continue;
+                }
+                // A span cut for this grid is drawn grown but never persisted (#1216).
+                int& want_span = column_axis ? p.want_colspan : p.want_rowspan;
+                int& want_origin = column_axis ? p.want_col : p.want_row;
+                const bool unreduced = span == want_span;
+                if (!unreduced && want_origin < 0) {
+                    want_origin = origin;
+                }
+                grid.remove(id);
+                if (!far_side) {
+                    origin -= gap;
+                }
+                span += gap;
+                grid.place({id, p.col, p.row, p.colspan, p.rowspan});
+                if (unreduced) {
+                    want_span = span;
+                }
+            }
+        }
+    }
+
     for (const auto& p : placed) {
         if (p.colspan != p.want_colspan || p.rowspan != p.want_rowspan) {
             spdlog::debug("[PanelWidgetManager] Widget '{}' placed at span {}x{} "

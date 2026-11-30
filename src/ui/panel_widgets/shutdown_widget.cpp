@@ -97,7 +97,7 @@ ShutdownModal* find_shutdown_modal(lv_event_t* e) {
     return nullptr;
 }
 
-// ---- Action helpers -------------------------------------------------------
+// Action helpers
 //
 // Free functions so any caller of show_shutdown_dialog() (home-panel widget,
 // AdvancedPanel power rows) gets the same printer/screen/both behavior —
@@ -272,8 +272,6 @@ void execute_both_reboot(IMoonrakerAPI* api, AsyncLifetimeGuard& lifetime) {
         });
 }
 
-// Split-button dispatchers (dual-scope mode). The split button's selected
-// dropdown index encodes the scope (ShutdownScope).
 // Fire the dual-scope action for @p scope, as the split buttons and a
 // confirmation-free request both do.
 void fire_scoped(ShutdownModal& m, ShutdownScope scope, bool is_reboot) {
@@ -290,6 +288,8 @@ void fire_scoped(ShutdownModal& m, ShutdownScope scope, bool is_reboot) {
     }
 }
 
+// Split-button dispatchers (dual-scope mode). The split button's selected
+// dropdown index encodes the scope (ShutdownScope).
 void on_split_clicked(lv_event_t* e, bool is_reboot) {
     auto* m = find_shutdown_modal(e);
     lv_obj_t* sb = lv_event_get_current_target_obj(e);

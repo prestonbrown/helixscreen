@@ -41,6 +41,7 @@
 #include "ams_state.h"
 #include "core/update_queue.h"
 #include "error_event.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
 #include "printer_discovery.h"
 #include "toolchanger_addon.h"
@@ -1248,7 +1249,7 @@ namespace {
 std::vector<std::string> run_medusa_to_rest(MoonrakerClientMock& mock) {
     std::vector<std::string> ops;
     for (int i = 0; i < 40; ++i) {
-        const std::string op = mock.medusa_status_json()["operation"].get<std::string>();
+        const std::string op = mock.impl().medusa_status_json()["operation"].get<std::string>();
         if (ops.empty() || ops.back() != op) {
             ops.push_back(op);
         }
@@ -1271,13 +1272,13 @@ TEST_CASE_METHOD(LVGLTestFixture,
     ScopedEnv fault_env("HELIX_MOCK_MEDUSA_SENSOR_ERROR", fault ? "1" : nullptr);
 
     MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
-    REQUIRE(mock.is_mock_medusahc());
+    REQUIRE(mock.impl().is_mock_medusahc());
 
     // -2 is pin_watch's "the docks cannot tell", distinct from -1, nothing
     // mounted, and [medusahc] republishes pin_watch's reading.
-    const json status = mock.medusa_status_json();
+    const json status = mock.impl().medusa_status_json();
     CHECK(status["current_tool"].get<int>() == (fault ? -2 : 0));
-    CHECK(mock.pin_watch_status_json()["current_tool"].get<int>() == (fault ? -2 : 0));
+    CHECK(mock.impl().pin_watch_status_json()["current_tool"].get<int>() == (fault ? -2 : 0));
     CHECK(status["sensor_error"].get<bool>() == fault);
     CHECK(status["last_error"].get<std::string>().empty() == !fault);
 }
@@ -1289,17 +1290,17 @@ TEST_CASE_METHOD(LVGLTestFixture,
     ScopedEnv printer_env("HELIX_MOCK_PRINTER", nullptr);
     ScopedEnv fail_env("HELIX_MOCK_MEDUSA_SWAP_FAIL", "2");
     MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
-    REQUIRE(mock.medusa_status_json()["current_tool"].get<int>() == 0);
+    REQUIRE(mock.impl().medusa_status_json()["current_tool"].get<int>() == 0);
 
     REQUIRE(mock.gcode_script("T2") == 0);
     CHECK(run_medusa_to_rest(mock) ==
           std::vector<std::string>{"changing", "dropping", "picking", "idle"});
 
-    json status = mock.medusa_status_json();
+    json status = mock.impl().medusa_status_json();
     CHECK(status["sensor_error"].get<bool>());
     CHECK(status["last_error"].get<std::string>() == "MHC_SET: sensors did not confirm T2");
     CHECK(status["current_tool"].get<int>() == -2);
-    CHECK(mock.pin_watch_status_json()["current_tool"].get<int>() == -2);
+    CHECK(mock.impl().pin_watch_status_json()["current_tool"].get<int>() == -2);
     CHECK(status["target_tool"].get<int>() == 2);
     // _fail() runs before the pick's _close().
     CHECK(status["feeder_open"].get<bool>());
@@ -1310,21 +1311,21 @@ TEST_CASE_METHOD(LVGLTestFixture,
     tc.feed(json{{"medusahc", status}});
     REQUIRE(tc.get_system_info().action == AmsAction::ERROR);
 
-    mock.medusa_place_tools_by_hand(-1);
-    status = mock.medusa_status_json();
+    mock.impl().medusa_place_tools_by_hand(-1);
+    status = mock.impl().medusa_status_json();
     CHECK(status["current_tool"].get<int>() == -1);
-    CHECK(mock.pin_watch_status_json()["current_tool"].get<int>() == -1);
+    CHECK(mock.impl().pin_watch_status_json()["current_tool"].get<int>() == -1);
     CHECK(status["sensor_error"].get<bool>()); // only the next operation clears it
     tc.feed(json{{"medusahc", {{"current_tool", status["current_tool"]}}}});
     CHECK(tc.get_system_info().action == AmsAction::IDLE);
 
     // The next operation's _begin() clears the latch before anything moves.
     REQUIRE(mock.gcode_script("MHC_SET T=1") == 0);
-    status = mock.medusa_status_json();
+    status = mock.impl().medusa_status_json();
     CHECK_FALSE(status["sensor_error"].get<bool>());
     CHECK(status["last_error"].get<std::string>().empty());
     CHECK(run_medusa_to_rest(mock) == std::vector<std::string>{"changing", "picking", "idle"});
-    status = mock.medusa_status_json();
+    status = mock.impl().medusa_status_json();
     CHECK(status["current_tool"].get<int>() == 1);
     CHECK_FALSE(status["feeder_open"].get<bool>());
 }
@@ -1338,7 +1339,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "The MedusaHC mock refuses to move when the do
 
     REQUIRE(mock.gcode_script("SET T=1") == 0);
     CHECK(run_medusa_to_rest(mock) == std::vector<std::string>{"changing", "idle"});
-    const json status = mock.medusa_status_json();
+    const json status = mock.impl().medusa_status_json();
     CHECK(status["last_error"].get<std::string>() == "MHC_SET: ambiguous sensor state");
     CHECK(status["sensor_error"].get<bool>());
     CHECK(status["current_tool"].get<int>() == -2);
@@ -1355,9 +1356,9 @@ TEST_CASE_METHOD(LVGLTestFixture, "HELIX_MOCK_MEDUSA_REDOCK_S docks the stuck ho
     MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
 
     helix::MoonrakerClientMockTestAccess::advance_medusa(mock);
-    REQUIRE(mock.medusa_status_json()["current_tool"].get<int>() == -2);
+    REQUIRE(mock.impl().medusa_status_json()["current_tool"].get<int>() == -2);
     helix::MoonrakerClientMockTestAccess::advance_medusa(mock);
-    const json status = mock.medusa_status_json();
+    const json status = mock.impl().medusa_status_json();
     CHECK(status["current_tool"].get<int>() == -1);
     CHECK(status["sensor_error"].get<bool>());
 }
@@ -1405,7 +1406,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "A MedusaHC swap answers its gcode script only
         REQUIRE(reply.errors == 1);
         CHECK(reply.message == "MHC_SET: sensors did not confirm T2");
         CHECK_FALSE(history_has(mock, "M104 T0 S200"));
-        CHECK(mock.medusa_status_json()["sensor_error"].get<bool>());
+        CHECK(mock.impl().medusa_status_json()["sensor_error"].get<bool>());
     }
     SECTION("a pick the docks confirm succeeds, then runs the rest of the script") {
         ScriptReply reply;
@@ -1436,7 +1437,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "A MedusaHC swap answers its gcode script only
         run_medusa_to_rest(mock);
         ui::UpdateQueue::instance().drain();
         CHECK(reply.successes == 1);
-        CHECK(mock.medusa_status_json()["current_tool"].get<int>() == -1);
+        CHECK(mock.impl().medusa_status_json()["current_tool"].get<int>() == -1);
     }
     SECTION("a disconnect fails the held reply, and the swap ending answers nothing more") {
         ScriptReply reply;
@@ -1472,11 +1473,11 @@ TEST_CASE_METHOD(LVGLTestFixture, "Beside klipper-toolchanger, tool_number follo
     ScopedEnv printer_env("HELIX_MOCK_PRINTER", nullptr);
     ScopedEnv fail_env("HELIX_MOCK_MEDUSA_SWAP_FAIL", "3");
     MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
-    REQUIRE(mock.sync_medusa_toolchanger_tool() == 0);
+    REQUIRE(mock.impl().sync_medusa_toolchanger_tool() == 0);
 
     REQUIRE(mock.gcode_script("SELECT_TOOL TOOL=\"tool T2\"") == 0);
     run_medusa_to_rest(mock);
-    CHECK(mock.sync_medusa_toolchanger_tool() == 2);
+    CHECK(mock.impl().sync_medusa_toolchanger_tool() == 2);
     json response;
     mock.send_jsonrpc("printer.objects.subscribe",
                       json{{"objects", json::object({{"toolchanger", nullptr}})}},
@@ -1486,15 +1487,15 @@ TEST_CASE_METHOD(LVGLTestFixture, "Beside klipper-toolchanger, tool_number follo
     SECTION("a reading the docks cannot name unselects outside a print") {
         REQUIRE(mock.gcode_script("T3") == 0);
         run_medusa_to_rest(mock);
-        REQUIRE(mock.medusa_status_json()["current_tool"].get<int>() == -2);
-        CHECK(mock.sync_medusa_toolchanger_tool() == -1);
+        REQUIRE(mock.impl().medusa_status_json()["current_tool"].get<int>() == -2);
+        CHECK(mock.impl().sync_medusa_toolchanger_tool() == -1);
     }
     SECTION("and is left alone during a print") {
         REQUIRE(mock.start_print_internal("3DBenchy.gcode"));
         REQUIRE(mock.gcode_script("T3") == 0);
         run_medusa_to_rest(mock);
-        REQUIRE(mock.medusa_status_json()["current_tool"].get<int>() == -2);
-        CHECK(mock.sync_medusa_toolchanger_tool() == 2);
+        REQUIRE(mock.impl().medusa_status_json()["current_tool"].get<int>() == -2);
+        CHECK(mock.impl().sync_medusa_toolchanger_tool() == 2);
     }
 }
 
@@ -1518,13 +1519,13 @@ TEST_CASE_METHOD(LVGLTestFixture, "The T<n>-macro MedusaHC mock carries six tool
                       [&response](const json& r) { response = r; });
     CHECK(response["result"]["status"]["extruder5"]["temperature"].get<double>() == 25.0);
 
-    json status = mock.medusa_status_json();
+    json status = mock.impl().medusa_status_json();
     CHECK(status["tool_count"].get<int>() == 6);
     CHECK(status["sensors"].contains("t5"));
 
     REQUIRE(mock.gcode_script("T5") == 0);
     run_medusa_to_rest(mock);
-    CHECK(mock.medusa_status_json()["current_tool"].get<int>() == 5);
+    CHECK(mock.impl().medusa_status_json()["current_tool"].get<int>() == 5);
     CHECK(mock.gcode_script("SET T=6") != 0);
     CHECK(mock.get_last_gcode_error() == "Tool T6 is outside configured range T0..T5");
 }
@@ -1593,7 +1594,8 @@ TEST_CASE("Each MedusaHC mock variant lists its configuration's objects",
     SECTION("the stock controller: no klipper-toolchanger, four tools") {
         ScopedEnv ams_env("HELIX_MOCK_AMS", "medusahc");
         MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
-        REQUIRE(mock.mock_medusa_variant() == MoonrakerClientMock::MedusaVariant::CONTROLLER);
+        REQUIRE(mock.impl().mock_medusa_variant() ==
+                MoonrakerClientMock::Impl::MedusaVariant::CONTROLLER);
         const auto hw = mock.hardware();
         CHECK(has(hw, "pin_watch io"));
         CHECK(has(hw, "medusahc"));
@@ -1616,12 +1618,13 @@ TEST_CASE("Each MedusaHC mock variant lists its configuration's objects",
         CHECK(cmds.select_prefix == "T");
         CHECK(cmds.unselect == "DROP_TOOL");
         CHECK_FALSE(cmds.initialize_available);
-        CHECK(mock.medusa_status_json()["tool_count"].get<int>() == 4);
+        CHECK(mock.impl().medusa_status_json()["tool_count"].get<int>() == 4);
     }
     SECTION("controller with klipper-toolchanger") {
         ScopedEnv ams_env("HELIX_MOCK_AMS", "medusahc-ktc");
         MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
-        REQUIRE(mock.mock_medusa_variant() == MoonrakerClientMock::MedusaVariant::CONTROLLER_KTC);
+        REQUIRE(mock.impl().mock_medusa_variant() ==
+                MoonrakerClientMock::Impl::MedusaVariant::CONTROLLER_KTC);
         const auto hw = mock.hardware();
         CHECK(has(hw, "pin_watch io"));
         CHECK(has(hw, "toolchanger"));
@@ -1634,7 +1637,8 @@ TEST_CASE("Each MedusaHC mock variant lists its configuration's objects",
     SECTION("controller alone, T<n> macros") {
         ScopedEnv ams_env("HELIX_MOCK_AMS", "medusahc-tn");
         MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
-        REQUIRE(mock.mock_medusa_variant() == MoonrakerClientMock::MedusaVariant::CONTROLLER_TN);
+        REQUIRE(mock.impl().mock_medusa_variant() ==
+                MoonrakerClientMock::Impl::MedusaVariant::CONTROLLER_TN);
         const auto hw = mock.hardware();
         CHECK(has(hw, "pin_watch io"));
         CHECK_FALSE(has(hw, "toolchanger"));
@@ -1645,7 +1649,7 @@ TEST_CASE("Each MedusaHC mock variant lists its configuration's objects",
         const auto cmds = toolchanger_addon::resolve_tool_commands(hw);
         CHECK(cmds.select_prefix == "T");
         CHECK(cmds.unselect == "DROP_TOOL");
-        CHECK(mock.medusa_status_json().contains("operation"));
+        CHECK(mock.impl().medusa_status_json().contains("operation"));
     }
 }
 

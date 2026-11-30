@@ -8,6 +8,7 @@
  */
 
 #include "../test_helpers/scoped_env.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
 
 #include <string>
@@ -83,7 +84,7 @@ TEST_CASE("Mock PA tower: refuses a mismatched target, sweeps OFFSET and complet
     CHECK(mock.get_print_phase() == Phase::PRINTING);
 
     for (int i = 0; i < 1000 && mock.get_print_phase() == Phase::PRINTING; ++i) {
-        mock.step_printing(1.0);
+        mock.impl().step_printing(1.0);
     }
     CHECK(mock.get_print_phase() == Phase::COMPLETE);
 
@@ -101,9 +102,9 @@ TEST_CASE("Mock PA tower: refuses a mismatched target, sweeps OFFSET and complet
     CHECK(offsets.back() > offsets.front());
 
     // The sweep outlives the tower until another TUNING_TOWER replaces it.
-    CHECK(mock.pa_sweep_armed());
+    CHECK(mock.impl().pa_sweep_armed());
     REQUIRE(mock.gcode_script("TUNING_TOWER COMMAND=G4 PARAMETER=P START=0 FACTOR=0") == 0);
-    CHECK_FALSE(mock.pa_sweep_armed());
+    CHECK_FALSE(mock.impl().pa_sweep_armed());
 }
 
 TEST_CASE("Mock PA tower: unknown without HELIX_MOCK_PA_TEST", "[pa_mock]") {

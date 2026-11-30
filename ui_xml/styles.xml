@@ -59,6 +59,10 @@
          the head). Dimmed, not disabled: the tap still reaches the handler,
          which says why. -->
     <style name="heat_blocked" opa="45%"/>
+    <!-- A control that turns heaters off (the Filament panel's Cool Down, a
+         heater page's Off): the cold end of the temperature gradient, with
+         the cooldown icon on the button. -->
+    <style name="heater_off" bg_color="#temp_gradient_cold" bg_opa="255"/>
     <!-- Widget catalog on a portrait screen, over its inline 70% width: a narrow
          panel takes the whole screen, a wider one keeps at least the
          #catalog_min_width an 800x480 landscape panel gets. -->

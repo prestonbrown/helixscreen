@@ -11,7 +11,7 @@ load helpers
 REPO_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 GATE="$REPO_ROOT/scripts/land-gate.sh"
 
-ALL_STEPS="app-build ci-shards slow bats ui plugin python theme-tokens xml-schema lint-xml lvgl-event-codes no-mocks splash-link quality"
+ALL_STEPS="app-build ci-shards slow bats ui plugin python theme-tokens xml-schema lint-xml lvgl-event-codes no-mocks splash-link packaging-link quality"
 
 # Every make here is a stub, and a stub must never reach the real make or the
 # jobpool shim: JOBPOOL=0 keeps the shim out of any make that does run, and the
@@ -180,10 +180,23 @@ row() { # <status> <step>: the table row for step has that status
     row BLOCKED plugin
     row BLOCKED no-mocks
     row BLOCKED splash-link
+    row BLOCKED packaging-link
     row BLOCKED quality
     refute_grep "make test-ui-ci" "$CALLS"
     refute_grep "^no-mocks " "$CALLS"
     row PASS bats
+}
+
+@test "packaging-link builds the release configuration in its own build dir; a failed link fails the gate" {
+    run "$GATE"
+    [ "$status" -eq 0 ]
+    row PASS packaging-link
+    grep -qx "make app HELIX_PACKAGING=1 BUILD_DIR=build/packaging-link" "$CALLS"
+
+    HOOK_app='case "$*" in *HELIX_PACKAGING=1*) exit 3 ;; esac' run "$GATE"
+    [ "$status" -eq 1 ]
+    row FAIL packaging-link
+    row PASS app-build
 }
 
 @test "splash-link builds CI's splash and watchdog targets and needs both binaries" {
@@ -531,14 +544,14 @@ gate_in_tree() { run bash -c 'cd "$1" && shift && "$@"' _ "$T" "$GATE" "$@"; }
     [ "$status" -eq 1 ]
     row PASS bats
     : >"$CALLS"
-    RC_test_shell=1 gate_in_tree --rerun app-build,plugin,no-mocks,splash-link
+    RC_test_shell=1 gate_in_tree --rerun app-build,plugin,no-mocks,splash-link,packaging-link
     [ "$status" -eq 1 ]
     grep -qx "make test-shell BATS_REQUIRED=1 BATS_APP=without BATS_ALL=1" "$CALLS"
     grep -qx "make test-shell BATS_REQUIRED=1 BATS_APP=needs BATS_ALL=1" "$CALLS"
     row PASS app-build
     row FAIL bats
     [ ! -e "$HELIX_LAND_GATE_STAMP_DIR/$SHA" ]
-    gate_in_tree --rerun app-build,plugin,no-mocks,splash-link
+    gate_in_tree --rerun app-build,plugin,no-mocks,splash-link,packaging-link
     [ "$status" -eq 0 ]
     [ -f "$HELIX_LAND_GATE_STAMP_DIR/$SHA" ]
 }
@@ -886,7 +899,7 @@ teardown() {
     [ "$(echo "$line" | awk '{print $6}')" = "$(git rev-parse HEAD)" ]
     contains " lint-xml=FAIL:" "$line"
     contains " app-build=PASS:" "$line"
-    [ "$(echo "$line" | grep -o ' [a-z0-9-]*=[A-Z]*:' | wc -l)" -eq 14 ]
+    [ "$(echo "$line" | grep -o ' [a-z0-9-]*=[A-Z]*:' | wc -l)" -eq 15 ]
 }
 
 @test "app-build records what it recompiled, which shared stamps moved, and the ccache delta" {

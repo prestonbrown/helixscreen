@@ -100,11 +100,11 @@ class AmsTrayPanelFixture : public XMLTestFixture {
         build_panel(tool_changer);
     }
 
-    /// An AFC-shaped mock with @p gates lanes, installed on AmsState.
+    /// A mock hub unit with @p gates lanes, installed on AmsState.
     void build_mock(const char* env_mode, int gates, bool ace, bool openams, bool buffer,
                     int empty_lane) {
         auto mock = std::make_unique<AmsBackendMock>(gates);
-        mock->set_afc_mode(true);
+        mock->set_unit_model("", helix::PathTopology::HUB);
         mock->set_environment_mode(env_mode);
         // These cases cover the generic box, which a unit with its own drawing does not use.
         mock->rename_unit(0, unit_name_);
@@ -1210,7 +1210,7 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     const bool art = GENERATE(false, true);
     CAPTURE(art);
     if (art)
-        unit_name_ = "Box Turtle 1";
+        unit_name_ = "BoxTurtle 1";
     build("passive", 4, /*tool_changer=*/false, /*ace=*/false, /*openams=*/false,
           /*buffer=*/false, /*empty_lane=*/1);
     for (int lane : {0, 2, 3})
@@ -1271,7 +1271,7 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     // top on screen, not only the path's foot.
     const int size = GENERATE(range(0, kHostSizes));
     host_at(size);
-    unit_name_ = "Box Turtle 1";
+    unit_name_ = "BoxTurtle 1";
     build("passive", 4, /*tool_changer=*/false, /*ace=*/false, /*openams=*/false,
           /*buffer=*/false, /*empty_lane=*/kAllLanesEmpty);
     lv_obj_update_layout(test_screen());
@@ -1296,7 +1296,7 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
                  "[ams][tray][ui_integration][unit-art][lane-badges]") {
     const int size = GENERATE(range(0, kHostSizes));
     host_at(size);
-    unit_name_ = "Box Turtle 1";
+    unit_name_ = "BoxTurtle 1";
     build("passive", 4);
     lv_obj_update_layout(test_screen());
     lv_obj_t* drawing = lv_obj_find_by_name(container_, "unit_view_art");
@@ -1340,7 +1340,7 @@ TEST_CASE_METHOD(AmsTrayPanelFixture, "AMS unit art: no two lane numbers overlap
     const int size = GENERATE(range(0, kHostSizes));
     CAPTURE(unit);
     host_at(size);
-    unit_name_ = unit == 0 ? "Box Turtle 1" : unit == 1 ? "ACE 1" : "AMS2";
+    unit_name_ = unit == 0 ? "BoxTurtle 1" : unit == 1 ? "ACE 1" : "AMS2";
     // One lane empty: its number carries the "+", and it shows no label.
     build("passive", 4, /*tool_changer=*/false, /*ace=*/unit == 1, /*openams=*/unit == 2,
           /*buffer=*/unit == 2, /*empty_lane=*/1);
@@ -1390,7 +1390,6 @@ class TraylessBackend : public AmsBackendMock {
 TEST_CASE_METHOD(LVGLTestFixture, "AMS unit view: a unit a shell knows has its tray on any backend",
                  "[ams][tray][unit-art]") {
     auto mock = std::make_unique<TraylessBackend>(4);
-    mock->set_afc_mode(true);
     mock->set_ace_identity();
     REQUIRE(mock->start().success());
     REQUIRE_FALSE(mock->has_physical_tray());
@@ -1490,7 +1489,7 @@ TEST_CASE_METHOD(AmsTrayPanelFixture, "AMS unit art: a press ends with the slots
                  "[ams][tray][ui_integration][unit-art][lane-picker]") {
     namespace at = helix::ui::ams_tray;
     host_at(0);
-    unit_name_ = "Box Turtle 1";
+    unit_name_ = "BoxTurtle 1";
     build("passive", 4);
     lv_obj_update_layout(test_screen());
     lv_obj_t* drawing = lv_obj_find_by_name(container_, "unit_view_art");
@@ -1514,7 +1513,7 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     const int size = GENERATE(range(0, kHostSizes));
     CAPTURE(unit);
     host_at(size);
-    unit_name_ = unit == 0 ? "Box Turtle 1" : "AMS2";
+    unit_name_ = unit == 0 ? "BoxTurtle 1" : "AMS2";
     build("passive", 4, /*tool_changer=*/false, /*ace=*/false, /*openams=*/unit == 2,
           /*buffer=*/unit == 2);
     lv_obj_update_layout(test_screen());
@@ -1960,7 +1959,7 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     const bool art = GENERATE(false, true);
     CAPTURE(art);
     if (art)
-        unit_name_ = "Box Turtle 1";
+        unit_name_ = "BoxTurtle 1";
     build("passive", 4);
     for (int i = 0; i < 4; ++i)
         set_lane_live(i, "PLA");

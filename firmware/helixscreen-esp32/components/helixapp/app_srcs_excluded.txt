@@ -68,6 +68,7 @@ src/api/moonraker_auth_http.cpp  # libhv request hook; the firmware sends the ke
 src/api/moonraker_client.cpp  # not in the v1 Core+AMS cut
 src/api/status_snapshot_freshness.cpp  # serves only the concrete libhv client
 src/mock/moonraker_client_mock.cpp  # not in the v1 Core+AMS cut
+src/mock/moonraker_client_mock_hub.cpp  # not in the v1 Core+AMS cut
 src/mock/moonraker_client_mock_ace.cpp  # not in the v1 Core+AMS cut
 src/mock/moonraker_client_mock_afc.cpp  # not in the v1 Core+AMS cut
 src/mock/moonraker_client_mock_gcode.cpp  # not in the v1 Core+AMS cut
@@ -119,6 +120,7 @@ src/network/wifi_backend_mock.cpp  # not in the v1 Core+AMS cut
 src/network/wifi_backend_netd.cpp  # not in the v1 Core+AMS cut
 src/network/wifi_backend_networkmanager.cpp  # not in the v1 Core+AMS cut
 src/network/wifi_backend_wpa_supplicant.cpp  # not in the v1 Core+AMS cut
+src/network/wifi_dhcp_client.cpp  # the wpa_supplicant backend's DHCP client; ESP-IDF runs its own
 src/network/wifi_regdomain.cpp  # not in the v1 Core+AMS cut
 src/network/wifi_saved_config.cpp  # not in the v1 Core+AMS cut
 src/app_globals.cpp  # not in the v1 Core+AMS cut

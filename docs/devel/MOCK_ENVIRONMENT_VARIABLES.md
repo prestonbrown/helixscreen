@@ -59,7 +59,7 @@ HELIX_MOCK_WIFI_COUNTRY=DE ./build/bin/helix-screen --test
 
 ### `HELIX_MOCK_WIFI_DHCP_PENDING`
 
-Makes a Wi-Fi join on the mock radio complete without an address, so the link stays joined with DHCP pending: Network Settings shows "Getting address…" on its IP row and the Settings root shows "Connected, getting address…".
+Makes a Wi-Fi join on the mock radio complete without an address, so the link stays joined with DHCP pending: Network Settings shows "Getting address…" on its IP row and the Settings root shows "Connected, getting address…". After 30 seconds both read "No address from the network".
 
 | Property | Value |
 |----------|-------|

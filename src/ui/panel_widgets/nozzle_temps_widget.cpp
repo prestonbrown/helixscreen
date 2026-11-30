@@ -187,7 +187,7 @@ void NozzleTempsWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
         printer_state_.temperature_state().get_extruder_version_subject(), this,
         [initial_version](NozzleTempsWidget* self, int version) {
             if (version == initial_version)
-                return; // Skip initial callback — rows already built in attach()
+                return;
             self->rebuild_rows();
         },
         printer_state_.get_subjects_lifetime());
@@ -392,14 +392,13 @@ void NozzleTempsWidget::forget_row_widgets() {
 
 void NozzleTempsWidget::clear_rows() {
     // Invalidate lifetime to expire all pending deferred observer callbacks.
-    // This replaces drain() which caused re-entrant process_pending() crashes
-    // when SensorState::set_sensors() → drain() → rebuild_rows() → clear_rows()
-    // → drain() ran while subjects were in a half-torn-down state (#732).
+    // Do not drain the queue here: a drain() runs process_pending() again, and
+    // on the path SensorState::set_sensors() → drain() → rebuild_rows() →
+    // clear_rows() → drain() it runs with subjects in a half-torn-down state,
+    // which crashed (#732).
     // Freeze prevents new callbacks from being queued during cleanup.
     lifetime_.invalidate();
     auto freeze = helix::ui::UpdateQueue::instance().scoped_freeze();
-
-    ++rebuild_gen_;
 
     // Drop each row's reading observers while its object is still alive: the
     // rows are cleaned asynchronously, and an observer that outlived a
@@ -486,7 +485,6 @@ void NozzleTempsWidget::rebuild_rows() {
         observe_row_sources(built);
     }
 
-    // Bed row at the end
     cached_bed_temp_ = reading_or_zero(temps.get_bed_temp_subject());
     cached_bed_target_ = reading_or_zero(temps.get_bed_target_subject());
     publish_bed(cached_bed_temp_, cached_bed_target_);

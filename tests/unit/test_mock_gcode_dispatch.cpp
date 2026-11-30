@@ -20,6 +20,7 @@
 #include "../helix_test_fixture.h"
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/scoped_env.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
 
 #include <sstream>
@@ -1517,8 +1518,8 @@ TEST_CASE_METHOD(LVGLTestFixture,
     }
     CHECK(mock.extruder_target() == 0.0);
     // Klipper stages the new gains for the next SAVE_CONFIG as it reports them.
-    CHECK(mock.save_config_pending());
-    const auto staged = mock.save_config_pending_items();
+    CHECK(mock.impl().save_config_pending());
+    const auto staged = mock.impl().save_config_pending_items();
     REQUIRE(staged.contains("extruder"));
     CHECK(staged["extruder"]["control"] == "pid");
     CHECK(staged["extruder"].contains("pid_kp"));

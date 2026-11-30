@@ -40,6 +40,7 @@
 #include "filament_accounting_controller.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
+#include "moonraker_client_mock_spoolman.h"
 #include "print_lifecycle_state.h"
 #include "printer_state.h"
 
@@ -76,10 +77,9 @@ class AmsErrorModalFixture : public XMLTestFixture {
         process_lvgl(ms);
     }
 
-    /// Install an AFC-flavoured mock backend and bring AmsState up.
+    /// Install the mock backend and bring AmsState up.
     FaultCountingBackend* install_backend() {
         auto mock = std::make_unique<FaultCountingBackend>(4);
-        mock->set_afc_mode(true);
         REQUIRE(mock->start().success());
         auto* raw = mock.get();
         AmsState::instance().set_backend(std::move(mock));

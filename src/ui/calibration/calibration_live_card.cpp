@@ -370,7 +370,7 @@ void CalibrationLiveCard::show_heat(lv_obj_t* root, const StepLive& live) {
     cfg.time_grid = false;
     cfg.scale_params.floor =
         std::max(step * 2.0f, (std::floor(static_cast<float>(live.target_c) / step) + 1.0f) * step);
-    cfg.series.push_back({live.heater, kTempGraphSeriesColors[bed ? 1 : 0], true,
+    cfg.series.push_back({live.heater, temp_graph_series_color(bed ? 1 : 0), true,
                           bed ? lv_tr("Bed") : lv_tr("Nozzle")});
     heat_graph_ = std::make_unique<TempGraphController>(host, cfg);
     heat_heater_ = live.heater;

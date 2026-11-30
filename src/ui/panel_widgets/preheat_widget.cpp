@@ -232,7 +232,7 @@ void PreheatWidget::sync_tool_target() {
 
 void PreheatWidget::update_tool_target_label() {
     // Holds a head's name, a translated noun plus a number:
-    // Russian renders LaneNoun::Toolhead as "Печатающая головка 16" at 40 bytes.
+    // Russian renders LaneNoun::Toolhead as "Печатающая головка 16" at 38 bytes.
     char label[64];
     if (tool_target_ == -1) {
         // The number of nozzles "All" will heat, which is what
@@ -257,7 +257,6 @@ void PreheatWidget::handle_selection_changed() {
         selected_material_ = static_cast<int>(idx);
         update_button_label();
 
-        // Persist selection
         nlohmann::json new_config = config_;
         new_config["material_index"] = selected_material_;
         save_widget_config(new_config);
@@ -375,9 +374,7 @@ void PreheatWidget::handle_bed_tap() {
     get_global_temp_graph_overlay().open(TempGraphOverlay::Mode::Bed, parent_screen_);
 }
 
-// ============================================================================
 // Multi-tool preheat logic
-// ============================================================================
 
 std::vector<std::string> PreheatWidget::collect_preheat_heaters(const std::vector<ToolInfo>& tools,
                                                                 int tool_target) {
@@ -392,7 +389,7 @@ std::vector<std::string> PreheatWidget::collect_preheat_heaters(const std::vecto
         std::set<std::string> seen;
         for (const auto& tool : tools) {
             if (!tool.extruder_name && !tool.heater_name) {
-                continue; // Skip tools with no valid heater
+                continue;
             }
             std::string heater = tool.effective_heater();
             if (seen.insert(heater).second) {
@@ -512,7 +509,6 @@ void PreheatWidget::tool_target_cb(lv_event_t* e) {
     LVGL_SAFE_EVENT_CB_END();
 }
 
-// Static callbacks
 void PreheatWidget::preheat_apply_cb(lv_event_t* e) {
     LVGL_SAFE_EVENT_CB_BEGIN("[PreheatWidget] preheat_apply_cb");
     if (auto* self = panel_widget_from_event<PreheatWidget>(e)) {

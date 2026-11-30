@@ -100,8 +100,9 @@ double raw_monotonic_seconds() {
 }
 
 /// The anchor monotonic_seconds() subtracts. A function-local static so it is
-/// immune to static-init order; init_early() touches it at the top of main() so
-/// the anchor really is process start and not first-log-line.
+/// immune to static-init order; init_early() touches it at the top of
+/// Application::run() so the anchor really is process start and not the first
+/// log line.
 double process_start_monotonic() {
     static const double t = raw_monotonic_seconds();
     return t;
@@ -186,9 +187,9 @@ std::shared_ptr<MonotonicRingSink> g_ring_sink;
 bool g_early_ring_unadopted = false;
 
 // Level of the console sink init_early() installs, and the level the early ring
-// falls back to when HELIX_BUNDLE_LOG_DEBUG=0 declines debug capture. Also the
-// production default log level, so an early line that clears this floor would
-// have been kept by the full logger too.
+// falls back to when HELIX_BUNDLE_LOG_DEBUG=0 declines debug capture. It
+// matches the fallback for an unrecognized configured level (resolve_log_level).
+// The production default is info, so early info lines never reach this console.
 constexpr spdlog::level::level_enum kEarlyConsoleLevel = spdlog::level::warn;
 
 // The user-configured level the persistent sinks run at (the logger floor may
@@ -196,10 +197,10 @@ constexpr spdlog::level::level_enum kEarlyConsoleLevel = spdlog::level::warn;
 spdlog::level::level_enum g_effective_log_level = spdlog::level::warn;
 
 // Floor ring capacity (messages), and the fallback when RAM detection fails.
-// Capacity otherwise scales with the device — see ring_capacity_for_ram(). This
-// is the historical fixed size, kept as the floor so the smallest boards (AD5M
-// at ~107 MB) keep exactly what they had: ~2000 lines ≈ 300 KB at typical line
-// lengths. Tunable in both directions via HELIX_LOG_RING_LINES.
+// Capacity otherwise scales with the device (see ring_capacity_for_ram()). The
+// floor is what the smallest boards (AD5M at ~107 MB) get, because the scaled
+// figure falls below it: ~2000 lines ≈ 300 KB at typical line lengths. Tunable
+// in both directions via HELIX_LOG_RING_LINES.
 constexpr size_t kMinRingLines = 2000;
 
 /// Upper bound: past a few thousand lines a bundle reader is scrolling, not
@@ -278,7 +279,6 @@ std::string resolve_log_file_path(const std::string& override_path) {
         return var_log;
     }
 
-    // Fallback to user directory
     std::string user_dir = get_xdg_data_home() + "/helix-screen";
     std::error_code ec;
     std::filesystem::create_directories(user_dir, ec);
@@ -293,7 +293,6 @@ LogTarget detect_best_target() {
     return LogTarget::Android;
 #elif defined(__linux__)
 #ifdef HELIX_HAS_SYSTEMD
-    // Check for systemd journal socket
     std::error_code ec;
     if (std::filesystem::exists("/run/systemd/journal/socket", ec)) {
         return LogTarget::Journal;
@@ -422,7 +421,6 @@ void lvgl_assert_spdlog_callback(const char* file, int line, const char* func) {
     // single-producer contract.
     crash_handler::breadcrumb::note("assert", func);
 #endif
-    // Log via spdlog for consistent logging across all outputs
     spdlog::critical("╔═══════════════════════════════════════════════════════════╗");
     spdlog::critical("║              LVGL ASSERTION FAILED                        ║");
     spdlog::critical("╠═══════════════════════════════════════════════════════════╣");
@@ -431,7 +429,6 @@ void lvgl_assert_spdlog_callback(const char* file, int line, const char* func) {
     spdlog::critical("║ Func: {}()", func);
     spdlog::critical("╚═══════════════════════════════════════════════════════════╝");
 
-    // Dump recent log messages that led up to this assertion
     spdlog::critical("=== Recent log messages (backtrace) ===");
     spdlog::dump_backtrace();
 }
@@ -492,7 +489,7 @@ void init_early() {
     {
         auto console = std::make_shared<spdlog::sinks::stdout_color_sink_mt>();
         console->set_formatter(make_formatter(SinkKind::Console));
-        // Pinned explicitly, because the logger floor below now drops to debug
+        // Pinned explicitly, because the logger floor below drops to debug
         // for the ring's sake and a sink's own default level is trace. Without
         // this the early console would start echoing debug to stdout — which a
         // daemonized launch redirects straight into the journal or log file.
@@ -627,8 +624,9 @@ void init(const LogConfig& config) {
 
     // The console/system sinks emit only at the user-configured level so
     // persistent logs (/var/log/messages, the journal, the console) keep their
-    // normal volume — no spam, no tmpfs blowout. The logger floor is raised
-    // below (to debug) so the ring buffer alone gets the extra detail.
+    // normal volume, so no spam and no tmpfs blowout. The logger floor is lowered
+    // below (to debug, when the ring captures it) so the ring buffer alone gets
+    // the extra detail.
     g_effective_log_level = config.level;
     for (auto& s : sinks) {
         s->set_level(config.level);
@@ -715,12 +713,12 @@ void init(const LogConfig& config) {
 
     // Log what we configured (at debug level so it's not noisy)
     spdlog::debug("[Logging] Initialized: target={}, console={}, backtrace=32 messages",
-                  log_target_name(effective_target), config.enable_console ? "yes" : "no");
+                  log_target_name(effective_target), add_console ? "yes" : "no");
 }
 
 size_t ring_capacity_for_ram(size_t total_ram_mb) {
     // total_ram_mb == 0 means detection failed (non-Linux, unreadable
-    // /proc/meminfo); fall back to the historical size rather than guessing.
+    // /proc/meminfo); fall back to kMinRingLines rather than guessing.
     if (total_ram_mb == 0) {
         return kMinRingLines;
     }
@@ -977,26 +975,24 @@ void route_libhv_to_spdlog() {
 void set_runtime_level(spdlog::level::level_enum level) {
     // Mirror init()'s split: the logger floor must stay at least as verbose as
     // the ring buffer so debug keeps reaching it, while each persistent sink
-    // (and libhv) moves to the user-requested level. A plain spdlog::set_level()
-    // would set the logger floor to `level` and starve the ring of debug when
-    // the user picks WARN — defeating the always-on debug-capture fix.
+    // (and libhv, floored at warn by libhv_level_for()) moves to the
+    // user-requested level. A plain spdlog::set_level() would set the logger
+    // floor to `level` and starve the ring of debug when the user picks WARN,
+    // defeating the ring's always-on debug capture.
     const spdlog::level::level_enum ring_level =
         ring_captures_debug() ? spdlog::level::debug : level;
     g_effective_log_level = level;
 
     // The crash error-log sink must keep capturing ERROR regardless of the
     // user's level choice (#987), so it is excluded from the per-sink retune.
-    spdlog::sink_ptr crash_sink;
-#ifndef HELIX_WATCHDOG
-    crash_sink = crash_error_log_sink();
-#endif
+    spdlog::sink_ptr crash_sink = crash_error_log_sink();
 
     if (auto logger = spdlog::default_logger()) {
         for (auto& s : logger->sinks()) {
             if (s == g_ring_sink) {
                 // Leave the ring at its debug floor so bundles keep debug detail.
                 s->set_level(ring_level);
-            } else if (crash_sink && s.get() == crash_sink.get()) {
+            } else if (s.get() == crash_sink.get()) {
                 // Crash breadcrumb sink: never raise above error (#987).
                 s->set_level(std::min(s->level(), spdlog::level::err));
             } else {

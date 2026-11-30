@@ -30,6 +30,7 @@
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "gcode_ops_detector.h"
+#include "moonraker_client_mock.h"
 #include "printer_state.h"
 #include "queued_job_start.h"
 

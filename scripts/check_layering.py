@@ -299,6 +299,7 @@ HEADER_ONLY_OWNERS: tuple[tuple[str, str], ...] = (
     ("include/system/process_runner.h", "core"),
     ("include/system/subject_registry.h", "diagnostics"),
     ("include/state/", "printer"),
+    ("include/mock/", "mock"),
 )
 
 SOURCES = (":(glob)src/**/*.cpp", ":(glob)src/**/*.h", ":(glob)include/**/*.h")

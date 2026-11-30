@@ -45,7 +45,9 @@ translations:
   '%lu days ago': '%lu日前'
   '%lu hours ago': '%lu時間前'
   '%lu min ago': '%lu分前'
+  '%s Dryer': '%s ドライヤー'
   '%s Filament': '%s のフィラメント'
+  '%s Humidity': '%s 湿度'
   '%s has about %.0fg but %s needs about %.0fg. Start anyway?': '%s の残量は約 %.0fg ですが、%s には約 %.0fg 必要です。それでも開始しますか？'
   '%s has no lane assigned. Pick one before printing.': '%s にレーンが割り当てられていません。印刷前に選択してください。'
   '%s needs filament in %s, which is empty — this print will run out.': '%s は %s のフィラメントを必要としますが、空です — この印刷は途中で切れます。'
@@ -155,7 +157,6 @@ translations:
   2. Place paper between nozzle and bed: 2. ノズルとベッドの間に紙を置いてください
   2. Results show how much to turn each screw: 2. 各ネジをどれだけ回すか結果が表示されます
   2. Take the PEI sheet off the bed when asked: 2. 指示が出たらPEIシートをベッドから取り外します
-  2.4 GHz only: 2.4 GHz のみ
   20 minutes: 20分
   24 Hour: 24時間
   24-hour: 24時間制
@@ -1405,7 +1406,7 @@ translations:
   Couldn't save the printer's gate map: プリンターのゲートマップを保存できませんでした
   Couldn't save to Spoolman. Nothing changed on this printer.: Spoolman に保存できませんでした。このプリンターでは何も変更されていません。
   Couldn't set the backup: 予備を設定できませんでした
-  Country: 地域
+  'Country: {}': '地域：{}'
   Cover open: カバーが開いています
   Crash Report: クラッシュレポート
   Crash report sent — thank you!: クラッシュレポートを送信しました — ありがとうございます！
@@ -1624,9 +1625,11 @@ translations:
   Drying on the bed: ベッドで乾燥中
 
   Drying progress and humidity for boxes, the chamber, and the bed: ボックス、チャンバー、ベッドの乾燥の進捗と湿度
+  Drying restarted: '乾燥を再開しました'
   Drying settings are missing: 乾燥の設定がありません
   Drying started: 乾燥を開始しました
   Drying stopped: 乾燥を停止しました
+  Drying updated: '乾燥を更新しました'
   Drying was started with no time or no temperature.: 時間または温度が未設定のまま乾燥が開始されました。
   Duplicate: 複製
   Duplicate command in the configuration: '設定内でコマンドが重複しています'
@@ -2235,6 +2238,7 @@ translations:
   Generic: 汎用
   Get help and share feedback: ヘルプとフィードバック
   Getting address…: アドレス取得中…
+  No address from the network: ネットワークからアドレスなし
   Getting ready...: '準備中...'
   Getting worse as it climbs? Stop Tower and judge it.: 上に行くほど悪化しますか？ タワーを停止して判断してください。
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: 機能ごとに別のピンを割り当て、ボードのサンプル設定と綴りを照らし合わせてから、Klipper を再起動してください。
@@ -2397,6 +2401,7 @@ translations:
   High Flow needs a 0.4 mm nozzle: "High Flowには0.4 mmノズルが必要です"
   High Fly: '雲の上'
   High Water Mark: 最大値
+  High-temp: '高温'
   Hold anywhere to cancel: どこかを長押ししてキャンセル
   Hold slicer prints that do not fit: '合わないスライサーの印刷を保留'
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: '{}をヘッドにしっかり押し当ててください。ラッチがロックし、装着中のツールになります。'
@@ -2465,6 +2470,7 @@ translations:
   Hotend Fan: ホットエンドファン
   Hotend Heater: ホットエンドヒーター
   Hours: 時間
+  Hours left: '残り時間'
   How Z-axis movement is displayed: Z軸の移動表示方法
   How far and how fast a lane ejects: "レーンの取り出し距離と速度"
   How far filament is pushed back into the box on eject: "取り出し時にフィラメントをボックスへ押し戻す距離"
@@ -3062,6 +3068,7 @@ translations:
   Matching Spools: 一致するスプール
   Matching printers: 一致するプリンター
   Material: 素材
+  Material Comfort: '素材の適合度'
   'Material Comfort:': '素材の適合度:'
   Material Mismatch: 素材の不一致
   Material Temperatures: 素材温度
@@ -3787,6 +3794,7 @@ translations:
   'Power was lost during the print; the printer stopped and saved its progress': '印刷中に電源が失われました。プリンターは停止し、進行状況を保存しました'
   Power was lost less than a minute ago.: 1分以内に停電しました。
   Power-loss recovery: 停電からの復帰
+  Not set (limited): 未設定（制限あり）
   Not set up for this printer model yet.: "このプリンターモデルにはまだ対応していません。"
   Power-loss recovery not available: '停電復帰は利用できません'
   Pre-heat the extruder first: 先にエクストルーダーを予熱してください
@@ -4282,6 +4290,8 @@ translations:
   Restart Now: 今すぐ再起動
   Restart Required: 再起動が必要です
   Restart and try again. If it happens again, check the accelerometer cable.: '再起動してもう一度お試しください。再発する場合は加速度センサーのケーブルを確認してください。'
+  Restart drying?: '乾燥を再開しますか？'
+  Restart failed: '再開に失敗'
   'Restart failed: not connected': '再起動に失敗: 未接続'
   'Restart failed: {}': '再起動に失敗しました: {}'
   Restart from the beginning to recover: 復旧するには最初からやり直してください
@@ -5096,6 +5106,7 @@ translations:
   'Tensioner: {}': "テンショナー: {}"
   Tensioning belts...: "ベルトを調整中..."
   Tertiary: ターシャリ
+  Test: テスト
   Test All Lanes: '全レーンをテスト'
   Test Connection: 接続テスト
   Test Grip: 'グリップをテスト'
@@ -5608,6 +5619,7 @@ translations:
   ? This device has very little RAM. Resonance calibration is memory-intensive and may cause a "Timer Too Close" error. Continue anyway?
   : このデバイスの RAM は非常に少ないです。共振キャリブレーションはメモリを大量に消費し、"Timer Too Close" エラーを引き起こす可能性があります。それでも続行しますか？
   This doesn't match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?: リンクされた Spoolman のスプールと一致しません。新しいスプールとして追加しますか、それともリンク先を一致するよう更新しますか？
+  This dryer cannot change a running cycle. It stops, then starts again at {} for {} h.: 'このドライヤーは実行中のサイクルを変更できません。停止してから {} で {} 時間、再び開始します。'
   This dryer cannot run while filament from the unit is loaded: 'このユニットのフィラメントが装填されている間は乾燥機を動作できません'
   Failed to start. See the Moonraker log.: "起動に失敗しました。Moonrakerのログを確認してください。"
   This extruder runs the nonlinear model, so the tower sweeps its linear advance, not a classic K.: "このエクストルーダーは非線形モデルを使用しているため、タワーは従来のKではなくLinear Advanceを変化させます。"
@@ -6001,6 +6013,7 @@ translations:
   Update Rolled Back: 更新を元に戻しました
   Update Success: 更新成功
   Update complete: '更新が完了しました'
+  Update failed: '更新に失敗'
   Update from a Terminal: ターミナルから更新
   Update installed!: アップデートをインストールしました！
   Update printer software and firmware: 'プリンターのソフトウェアとファームウェアを更新'

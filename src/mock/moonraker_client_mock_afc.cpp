@@ -14,6 +14,7 @@
 // `[AFC_lane laneN]`, with the TurtleNeck buffer.
 
 #include "core/text_io.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "mock_persona.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_internal.h"
@@ -114,14 +115,14 @@ std::string param(const std::string& gcode, const char* key) {
 
 } // namespace
 
-bool MoonrakerClientMock::is_mock_afc_boxturtle() const {
+bool MoonrakerClientMock::Impl::is_mock_afc_boxturtle() const {
     if (is_mock_reforge_afc()) {
         return false;
     }
     return unit_shape_for(effective_mock_ams_env()) != nullptr;
 }
 
-bool MoonrakerClientMock::is_mock_afc_ace() const {
+bool MoonrakerClientMock::Impl::is_mock_afc_ace() const {
     const std::string mode = effective_mock_ams_env();
     return mode == "afc_ace" || mode == "afc-ace";
 }
@@ -138,7 +139,7 @@ bool afc_cfs_mode() {
 }
 } // namespace
 
-void MoonrakerClientMock::init_afc_boxturtle(int lanes) {
+void MoonrakerClientMock::Impl::init_afc_boxturtle(int lanes) {
     const std::string mode = effective_mock_ams_env();
     const int real = helix::mock::mock_real_lane_count(mode, lanes);
     if (real != lanes) {
@@ -186,7 +187,7 @@ void MoonrakerClientMock::init_afc_boxturtle(int lanes) {
         afc_loaded_ = -1;
 }
 
-void MoonrakerClientMock::append_afc_boxturtle_objects(nlohmann::json& objects) const {
+void MoonrakerClientMock::Impl::append_afc_boxturtle_objects(nlohmann::json& objects) const {
     const UnitShape& unit = unit_shape();
     objects.push_back("AFC");
     objects.push_back(std::string(unit.object_prefix) + unit.name);
@@ -219,7 +220,7 @@ const char* mock_turtleneck_state() {
 }
 } // namespace
 
-nlohmann::json MoonrakerClientMock::afc_boxturtle_status_json() const {
+nlohmann::json MoonrakerClientMock::Impl::afc_boxturtle_status_json() const {
     const UnitShape& unit = unit_shape();
     const char* const kUnit = unit.name;
     std::vector<AfcLane> lanes;
@@ -406,7 +407,7 @@ nlohmann::json MoonrakerClientMock::afc_boxturtle_status_json() const {
     return out;
 }
 
-nlohmann::json MoonrakerClientMock::afc_status_json() const {
+nlohmann::json MoonrakerClientMock::Impl::afc_status_json() const {
     if (is_mock_reforge_afc()) {
         return reforge_afc_status_json();
     }
@@ -416,7 +417,7 @@ nlohmann::json MoonrakerClientMock::afc_status_json() const {
     return nlohmann::json::object();
 }
 
-void MoonrakerClientMock::afc_move(int lane, const char* state) {
+void MoonrakerClientMock::Impl::afc_move(int lane, const char* state) {
     // AFC reports the operation, then the lane at rest in the toolhead.
     {
         std::lock_guard<std::mutex> lock(afc_mutex_);
@@ -453,8 +454,8 @@ void MoonrakerClientMock::afc_move(int lane, const char* state) {
     });
 }
 
-MoonrakerClientMock::GcodeResult
-MoonrakerClientMock::gcode_afc_boxturtle(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_afc_boxturtle(const std::string& gcode) {
     const std::string cmd = gcode.substr(0, gcode.find_first_of(" \t\r\n"));
 
     // The lane a LANE= parameter names, -1 when it names none.

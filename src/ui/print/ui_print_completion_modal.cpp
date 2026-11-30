@@ -142,7 +142,6 @@ static void show_rich_completion_modal(PrintJobState state, const char* filename
     spdlog::info("[PrintComplete] Stats: duration={}s, estimated={}s, layers={}, filament={}mm",
                  duration_secs, estimated_secs, total_layers, filament_mm);
 
-    // Determine icon and title based on state
     const char* icon_src = "check_circle";
     const char* icon_variant = "success";
     const char* title = "Print Complete";

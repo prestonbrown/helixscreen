@@ -7,6 +7,7 @@
 
 #include <atomic>
 #include <condition_variable>
+#include <functional>
 #include <mutex>
 #include <optional>
 #include <random>
@@ -142,6 +143,12 @@ class WifiBackendMock : public WifiBackend {
         return join_displaces_wired_link_;
     }
 
+    /// Test hook run just before clear_connection() takes the status lock, so a
+    /// test can land a connect on another network at that point.
+    void set_before_connection_clear_for_test(std::function<void()> hook) {
+        before_connection_clear_for_test_ = std::move(hook);
+    }
+
     /// Test helpers for callers that must never block on a status read: the
     /// threads get_status() ran on since the last clear, and a gate that makes
     /// the next get_status() take its answer, then wait for release.
@@ -157,11 +164,19 @@ class WifiBackendMock : public WifiBackend {
 
     /// The connection as a disconnect or a forget on the control lane needs it,
     /// read under status_mutex_: the radio toggle clears it on its caller's thread.
-    [[nodiscard]] std::pair<bool, std::string> connection();
+    /// Clears the connection if there is one (and, when only_ssid is set, it is
+    /// to that network), checking and clearing under one hold of status_mutex_
+    /// so a connect completing onto another network between the two cannot
+    /// lose its connection. Returns whether it cleared; cleared_ssid receives
+    /// the network that was dropped.
+    bool clear_connection(const std::string* only_ssid, std::string* cleared_ssid = nullptr);
+    void set_connected_state_locked(bool connected, const std::string& ssid, const std::string& ip,
+                                    int signal);
 
+    std::function<void()> before_connection_clear_for_test_;
     bool running_;
     /// Guards the connection: get_status() reads it on workers and the control
-    /// lane reads it through connection(), while the radio toggle, a connect
+    /// lane reads it through clear_connection(), while the radio toggle, a connect
     /// that completes and tests write it.
     std::mutex status_mutex_;
     std::condition_variable status_cv_;

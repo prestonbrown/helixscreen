@@ -4,7 +4,7 @@
 
 The nozzle and bed strips are not scrollable, so every preset button and the
 Custom button must sit fully inside both the screen and the overlay content
-area. The Snapmaker U1 persona (four heads) is the tallest nozzle strip: the
+area, at least a touch target tall. The Snapmaker U1 persona (four heads) is the tallest nozzle strip: the
 tool row sits between the heater card and the preset buttons.
 """
 
@@ -21,18 +21,13 @@ _BINARY = Path(os.environ.get(
     "HELIX_UI_BINARY",
     str(Path(__file__).resolve().parents[2] / "build" / "bin" / "helix-screen")))
 
-_SIZES = [
-    # (size, uses the fixed-row "_tiny" preset twin)
-    ("480x272", True),
-    ("480x320", True),
-    ("800x480", False),
-    ("1024x600", False),
-]
+_SIZES = ["480x272", "480x320", "800x480", "1024x600"]
 
-_NOZZLE = ("btn_nozzle_temp", "", ["preset_off", "preset_1", "preset_2", "preset_3",
-                                   "nozzle_btn_custom"], "nozzle_control_strip")
-_BED = ("btn_bed_temp", "bed_", ["bed_preset_off", "bed_preset_1", "bed_preset_2",
-                                 "bed_preset_3", "bed_btn_custom"], "bed_control_strip")
+_NOZZLE = ("btn_nozzle_temp", ["nozzle_preset_off", "nozzle_preset_1", "nozzle_preset_2",
+                               "nozzle_preset_3", "nozzle_btn_custom"], "nozzle_control_strip")
+_BED = ("btn_bed_temp", ["bed_preset_off", "bed_preset_1", "bed_preset_2", "bed_preset_3",
+                         "bed_btn_custom"], "bed_control_strip")
+_TOUCH_TARGET_MIN = 48
 
 
 def _geom(app: HelixApp, target: str) -> dict:
@@ -42,11 +37,10 @@ def _geom(app: HelixApp, target: str) -> dict:
     return widgets[0]
 
 
-@pytest.mark.parametrize("opener,_prefix,buttons,strip_name", [_NOZZLE, _BED],
-                         ids=["nozzle", "bed"])
-@pytest.mark.parametrize("size,tiny", _SIZES, ids=[s for s, _ in _SIZES])
-def test_control_buttons_fit_inside_screen_and_panel(size, tiny, opener, _prefix,
-                                                     buttons, strip_name, tmp_path):
+@pytest.mark.parametrize("opener,buttons,strip_name", [_NOZZLE, _BED], ids=["nozzle", "bed"])
+@pytest.mark.parametrize("size", _SIZES)
+def test_control_buttons_fit_inside_screen_and_panel(size, opener, buttons, strip_name,
+                                                     tmp_path):
     if not _BINARY.exists():
         pytest.skip(f"{_BINARY} not built - run `make`")
     saved = {k: os.environ.get(k) for k in ("HELIX_SCREEN_SIZE", "HELIX_MOCK_PRINTER")}
@@ -69,7 +63,9 @@ def test_control_buttons_fit_inside_screen_and_panel(size, tiny, opener, _prefix
             bottom_limit = min(height, content["y"] + content["h"],
                                strip["y"] + strip["h"])
             for name in buttons:
-                geo = _geom(app, name + "_tiny" if tiny else name)
+                geo = _geom(app, name)
+                assert geo["h"] >= _TOUCH_TARGET_MIN, (
+                    f"{size} {name}: {geo['h']} px is under a touch target")
                 assert geo["x"] >= 0 and geo["x"] + geo["w"] <= width, (
                     f"{size} {name}: x {geo['x']}..{geo['x'] + geo['w']} leaves the screen")
                 assert geo["y"] >= content["y"] and geo["y"] + geo["h"] <= bottom_limit, (

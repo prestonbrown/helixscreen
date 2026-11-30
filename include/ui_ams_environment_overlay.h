@@ -15,6 +15,8 @@
 
 #pragma once
 
+#include "ui_dryer_halo.h"
+
 #include "ams_environment_zone.h"
 #include "core/observer_guard.h"
 #include "core/static_panel_registry.h"
@@ -32,6 +34,7 @@
 namespace helix {
 class AmsBackend;
 struct DryingPreset;
+struct DryingRequest;
 } // namespace helix
 
 namespace helix::ui {
@@ -114,6 +117,11 @@ class AmsEnvironmentOverlay : public OverlayBase {
     /// Toggle spool rotation for the next start.
     void toggle_dry_rotate();
 
+    /// The breathing glow behind the unit's picture.
+    [[nodiscard]] const DryerHalo& dryer_halo() const {
+        return dryer_halo_;
+    }
+
     void refresh();
 
     /// Materials shown in the comfort table when no AMS slot is loaded.
@@ -145,6 +153,25 @@ class AmsEnvironmentOverlay : public OverlayBase {
     /// Start or stop drying on the shown zone's unit.
     void handle_start_stop();
 
+    /// Apply the edited fields to the running cycle: in place where the dryer can change
+    /// what was edited while it runs, otherwise after a confirmation, by stopping the
+    /// cycle and starting it again with the new values.
+    void handle_apply();
+
+    /// Stop the running cycle and start @p request in its place.
+    void restart_cycle(const DryingRequest& request);
+
+    /// The start the fields describe, clamped to @p dryer's limits, for @p unit.
+    [[nodiscard]] DryingRequest request_from_inputs(const DryerInfo& dryer, int unit) const;
+
+    /// Show @p dryer's running cycle in the fields and the preset list: its target, the
+    /// time it has left and the preset that runs those values. Remembers what it showed,
+    /// so a change the user makes afterward is told apart from a refresh.
+    void show_cycle_in_inputs(const DryerInfo& dryer);
+
+    /// Publish whether the fields differ from the running cycle they were filled from.
+    void publish_cycle_edited();
+
     /// Which dryer input a keypad session is filling.
     enum class DryerField { Temperature, Duration, HumidityTarget };
 
@@ -161,6 +188,13 @@ class AmsEnvironmentOverlay : public OverlayBase {
     /// Field the open keypad is filling. Read by the confirm callback, which the
     /// keypad hands only a value and this overlay.
     DryerField keypad_field_ = DryerField::Temperature;
+
+    /// The temperature and duration text the fields were filled with from the running
+    /// cycle, and whether a cycle was running at the last publish. A cycle that starts
+    /// fills the fields; one that is running refills them until the user edits one.
+    std::string cycle_temp_text_;
+    std::string cycle_duration_text_;
+    bool cycle_was_active_ = false;
 
     /// Set once the user types a dryer value, cleared when the overlay is shown again
     /// or a preset is picked by hand. Presets are a starting point, so the
@@ -217,10 +251,12 @@ class AmsEnvironmentOverlay : public OverlayBase {
     ObserverGuard dryer_temp_observer_;
 
     /// Widget pointers (found after create)
-    lv_obj_t* preset_dropdown_ = nullptr;
     lv_obj_t* temp_input_ = nullptr;
     lv_obj_t* duration_input_ = nullptr;
     lv_obj_t* humidity_target_input_ = nullptr; ///< Blank = the printer's default target
+
+    /// The breathing glow behind the unit's picture while it dries.
+    DryerHalo dryer_halo_;
 
     // === Subjects (managed by SubjectManager) ===
 
@@ -270,11 +306,17 @@ class AmsEnvironmentOverlay : public OverlayBase {
     helix::Subject comfort_text_[kMaxComfortRows] = {};
     char comfort_text_buf_[kMaxComfortRows][96] = {};
 
-    helix::Subject start_stop_text_subject_{};
-    char start_stop_text_buf_[32] = {};
+    /// The preset list's options (one label per line) and the selected index.
+    helix::Subject preset_options_subject_{};
+    char preset_options_buf_[1024] = {};
+    helix::Subject preset_selected_subject_{};
 
-    helix::Subject preset_text_subject_{};
-    char preset_text_buf_[64] = {};
+    /// 1 while a cycle runs and the fields differ from it: Apply shows.
+    helix::Subject cycle_edited_subject_{};
+
+    /// "Hours" before a start, "Hours left" while a cycle runs.
+    helix::Subject hours_label_subject_{};
+    char hours_label_buf_[32] = {};
 
     /// Zone selector + per-zone ceiling. "env_zone_" prefix; the pools are
     /// distinct from AmsZoneOverviewOverlay's, which use "zone_ov_".

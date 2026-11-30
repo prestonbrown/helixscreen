@@ -335,3 +335,72 @@ TEST_CASE_METHOD(HalfCellPlacementFixture,
 
     mgr.clear_panel_config(panel_id);
 }
+
+TEST_CASE_METHOD(HalfCellPlacementFixture,
+                 "Auto-place leaves no half-cell strip beside a half-cell widget",
+                 "[panel_widget][manager][half_cell][regression]") {
+    // A printer picture three tracks wide (a span its half-cell support allows)
+    // and a graph from track 6 leave a three-track run between them. A two-track
+    // fan_stack seated in that run, flush right as the search scans, leaves one
+    // track empty beside the picture: a hole no widget can fill.
+    ScopedWidgetFactory picture("printer_image", stub_factory());
+    ScopedWidgetFactory graph("temp_graph", stub_factory());
+    ScopedWidgetFactory status("print_status", stub_factory());
+    ScopedWidgetFactory fans("fan_stack", stub_factory());
+
+    const auto* fan = find_widget_def("fan_stack");
+    REQUIRE(fan != nullptr);
+    REQUIRE(fan->supports_half_col);
+    REQUIRE(fan->colspan == kCell);
+    REQUIRE(fan->effective_max_colspan() >= 3);
+
+    lv_obj_t* container = lv_obj_create(test_screen());
+    lv_obj_set_size(container, 800, 480);
+    lv_obj_update_layout(container);
+    const GridDimensions grid = GridLayout::get_dimensions(
+        as_breakpoint(lv_subject_get_int(theme_manager_get_breakpoint_subject())),
+        lv_obj_get_content_width(container), lv_obj_get_content_height(container));
+    REQUIRE(grid.cols >= 10);
+    REQUIRE(grid.rows >= 6);
+
+    nlohmann::json widgets = nlohmann::json::array();
+    widgets.push_back(entry("printer_image", 0, 0, 3, 4));
+    widgets.push_back(entry("temp_graph", 6, 0, grid.cols - 6, 4));
+    widgets.push_back(entry("print_status", 0, 4, grid.cols, grid.rows - 4));
+    widgets.push_back(entry("fan_stack", -1, -1, fan->colspan, fan->rowspan)); // auto-placed
+    // Every other widget off, so fan_stack is the only one auto-placed.
+    for (const auto& def : get_all_widget_defs()) {
+        const std::string id = def.id;
+        if (id != "printer_image" && id != "temp_graph" && id != "print_status" &&
+            id != "fan_stack") {
+            widgets.push_back({{"id", id}, {"enabled", false}});
+        }
+    }
+
+    const std::string panel_id = "test_half_cell_strip";
+    auto* cfg = Config::get_instance();
+    cfg->set<nlohmann::json>(
+        cfg->df() + "panel_widgets/" + panel_id,
+        nlohmann::json{{"main_page_index", 0},
+                       {"next_page_id", 1},
+                       {"pages", {{{"id", "main"}, {"widgets", std::move(widgets)}}}}});
+
+    auto& mgr = PanelWidgetManager::instance();
+    mgr.get_widget_config(panel_id).mark_dirty();
+    mgr.clear_panel_config(panel_id);
+    process_lvgl(10);
+
+    auto built = mgr.populate_widgets(panel_id, container, /*page_index=*/0);
+
+    const auto& entries = mgr.get_widget_config(panel_id).page_entries(0);
+    auto it = std::find_if(entries.begin(), entries.end(),
+                           [](const PanelWidgetEntry& e) { return e.id == "fan_stack"; });
+    REQUIRE(it != entries.end());
+    REQUIRE(it->col >= 0);
+    INFO("fan_stack at col " << it->col << " span " << it->colspan);
+    // Seated in the run, it fills it: flush with the picture and with the graph.
+    CHECK(it->col == 3);
+    CHECK(it->col + it->colspan == 6);
+
+    mgr.clear_panel_config(panel_id);
+}

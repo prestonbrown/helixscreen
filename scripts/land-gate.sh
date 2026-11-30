@@ -54,6 +54,18 @@
 #                     libhv build rewrites headers they compile against. Runs
 #                     when a changed path is a source either compiles or a
 #                     header one reaches (gate_select.py)
+#   packaging-link    the release build's link, natively: make HELIX_PACKAGING=1
+#                     BUILD_DIR=build/packaging-link, whose defaults turn
+#                     ENABLE_REMOTE_CONTROL off and so drop src/remote/*.cpp from
+#                     the link. No other step links without them, so a source the
+#                     firmware needs that sits under src/remote/ (or a use of one
+#                     of its symbols outside a HELIX_ENABLE_REMOTE_CONTROL guard)
+#                     is invisible until a device build. Its own build dir keeps
+#                     the app build's flags stamp, so a gate after the first
+#                     recompiles only what changed. After splash-link (the first
+#                     run builds libhv into that dir and rewrites its headers).
+#                     Runs when a source or build-system path changed
+#                     (gate_select.py)
 #   quality           make quality: the full quality-checks.sh sweep pre-push runs,
 #                     after app-build, since its clang gate reads the build's
 #                     compile commands, and after a local ci-shards, since it
@@ -157,7 +169,7 @@ PLAN="$LAND_GATE_LOGDIR/plan.tsv"
 CHANGED_LIST="$LAND_GATE_LOGDIR/changed.txt"
 RESULTS_DIR="$LAND_GATE_LOGDIR/results"
 
-STEPS="app-build ci-shards slow bats ui plugin python theme-tokens xml-schema lint-xml lvgl-event-codes no-mocks splash-link quality"
+STEPS="app-build ci-shards slow bats ui plugin python theme-tokens xml-schema lint-xml lvgl-event-codes no-mocks splash-link packaging-link quality"
 
 TIMEOUT_BIN=$(command -v timeout || command -v gtimeout || true)
 
@@ -263,6 +275,15 @@ splash_link() {
         fi
     done
     return $rc
+}
+
+# The release build's link: remote control off, mocks off, its own build dir.
+# make's exit status is the verdict; a missing symbol fails the link. The binary
+# goes first: make relinks only when a listed object is newer, never when one
+# left the list (a source moved into src/remote/), so a kept binary would pass.
+packaging_link() {
+    rm -f build/packaging-link/bin/helix-screen
+    "$MAKE" --no-print-directory HELIX_PACKAGING=1 BUILD_DIR=build/packaging-link
 }
 
 # The stamps every compiled object depends on: one that moves rebuilds all of them.
@@ -421,6 +442,7 @@ run_step() {
         lvgl-event-codes) step lvgl-event-codes "${mk[@]}" check-lvgl-event-codes ;;
         no-mocks) step no-mocks bash "$SELF" --no-mocks-check ;;
         splash-link) step splash-link bash "$SELF" --splash-link ;;
+        packaging-link) step packaging-link bash "$SELF" --packaging-link ;;
         quality)
             # A docs-only change: the gates whose triggers its paths match.
             # Any other selected change: the path-scoped gates read only it.
@@ -468,12 +490,14 @@ lane() {
                 # unit lane (a local sweep), once that has its row.
                 wait_for_local_quality
                 run_step splash-link
+                run_step packaging-link
             else
                 head -n 1 "$LAND_GATE_LOGDIR/app-build.why.log" 2>/dev/null | sed "s/^/[$(date +%H:%M:%S)] /"
                 blocked ui "app-build failed"
                 blocked plugin "app-build failed"
                 blocked no-mocks "app-build failed"
                 blocked splash-link "app-build failed"
+                blocked packaging-link "app-build failed"
                 [ "$SWEEP_WHERE" = local ] || blocked quality "app-build failed"
             fi ;;
         bats) run_step bats ;;
@@ -495,6 +519,10 @@ fi
 # A step runs under timeout, which can only start a program, not a function.
 if [ "${1:-}" = --no-mocks-check ]; then
     no_mocks_check
+    exit $?
+fi
+if [ "${1:-}" = --packaging-link ]; then
+    packaging_link
     exit $?
 fi
 if [ "${1:-}" = --splash-link ]; then

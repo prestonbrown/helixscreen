@@ -71,10 +71,10 @@ class FanStackWidget : public PanelWidget {
     helix::ui::WidgetRef hotend_icon_;
     helix::ui::WidgetRef aux_icon_;
 
-    // Per-fan observers. lifetime_ is declared LAST below so reverse-
-    // declaration destruction tears it down first, expiring captured tokens
-    // before any observer destructs (including carousel_observers_ further
-    // down). Mirrors AX3CKAKB sweep — see 40dd27a9c / 45abc8c2a.
+    // Per-fan observers. lifetime_ is declared below, after every observer, so
+    // reverse-declaration destruction tears it down before any of them, expiring
+    // captured tokens before any observer destructs (including carousel_observers_
+    // further down).
     ObserverGuard part_observer_;
     ObserverGuard hotend_observer_;
     ObserverGuard aux_observer_;
@@ -82,7 +82,6 @@ class FanStackWidget : public PanelWidget {
     // Version observer to detect fan discovery
     ObserverGuard version_observer_;
 
-    // Animation settings observer
     ObserverGuard anim_settings_observer_;
     ObserverGuard language_observer_;
 
@@ -117,6 +116,16 @@ class FanStackWidget : public PanelWidget {
     std::string hotend_display_name_;
     std::string aux_display_name_;
 
+    /// The last size on_size_changed laid the stack out for, so a rebind that
+    /// changes the names or shows the aux row lays it out again. Zero width: none yet.
+    struct LastSize {
+        int colspan = 0;
+        int rowspan = 0;
+        int width_px = 0;
+        int height_px = 0;
+    };
+    LastSize last_size_;
+
     // Cached speeds for animation updates
     int part_speed_ = 0;
     int hotend_speed_ = 0;
@@ -150,9 +159,10 @@ class FanStackWidget : public PanelWidget {
     /// Static dispatch for arc VALUE_CHANGED events on controllable carousel pages.
     static void on_carousel_arc_value_changed(lv_event_t* e);
 
-    // MUST stay declared LAST: reverse-declaration destruction makes this the
-    // first member torn down, invalidating every captured token before any
-    // observer (including carousel_observers_ above) destructs.
+    // MUST stay declared after every ObserverGuard: reverse-declaration destruction
+    // makes this the first of them torn down, invalidating every captured token
+    // before any observer (including carousel_observers_ above) destructs. picker_,
+    // declared below, holds no observers.
     helix::AsyncLifetimeGuard lifetime_;
 
     bool is_carousel_mode() const;

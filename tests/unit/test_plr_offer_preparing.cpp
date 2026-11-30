@@ -30,6 +30,7 @@
 #include "app_globals.h"
 #include "connection_state.h"
 #include "core/update_queue.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "plr_offer_controller.h"
@@ -732,7 +733,7 @@ TEST_CASE_METHOD(PluginPlrOfferFixture, "Plugin PLR asks the plugin once its plr
     client.mock_db_set(helix::kPlrDbNamespace, helix::kPlrUserKey, helix::plr_user_json(false));
     client.send_jsonrpc(
         helix::kPlrDiscardRpc, json::object(), [](const json&) {}, [](const MoonrakerError&) {});
-    REQUIRE_FALSE(client.mock_plr_interrupted());
+    REQUIRE_FALSE(client.impl().mock_plr_interrupted());
     set_plr_feature(true, false);
     set_link(ps, ConnectionState::CONNECTED, helix::KlippyState::READY);
     PlrOfferController controller;
@@ -812,7 +813,7 @@ TEST_CASE_METHOD(PluginPlrOfferFixture,
     MoonrakerAPIMock api{client, ps};
     set_moonraker_api(&api);
     client.mock_db_set(helix::kPlrDbNamespace, helix::kPlrUserKey, helix::plr_user_json(false));
-    REQUIRE(client.mock_plr_interrupted());
+    REQUIRE(client.impl().mock_plr_interrupted());
     // The features answer the plugin gives in that state.
     helix::plr_rpc::refresh_features(api);
     settle();

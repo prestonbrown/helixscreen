@@ -44,7 +44,7 @@
           <bind_tile_rung ladder="icon" subject="home_dryer_drop_rung"/>
         </humidity_drop>
         <!-- Drying, in a Column: the heater over the time and temperature. -->
-        <icon name="dryer_icon" src="heat_wave" size="xs" variant="muted" clickable="false" event_bubble="true">
+        <icon name="dryer_icon" src="heat_wave" size="xs" variant="warning" clickable="false" event_bubble="true">
           <bind_flag_if_eq subject="home_dryer_show_icon" flag="hidden" ref_value="0"/>
         </icon>
         <!-- The time left inside a ring of the cycle's progress. -->

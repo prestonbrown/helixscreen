@@ -75,9 +75,8 @@ void ExcludeObjectSideList::create(lv_obj_t* parent, PrinterExcludedObjectsState
 
     lv_obj_set_width(root_, lv_pct(geom.width_pct));
     // Bottom-anchored means portrait, which is supposed to arrive measured. The
-    // percentage fallback is a guess that cannot track the control stack — the
-    // exact failure this sizing replaced — so say so rather than silently
-    // shipping a list that eats the object map.
+    // percentage fallback is a guess that cannot track the control stack, so
+    // say so rather than silently shipping a list that eats the object map.
     if (geom.anchor_bottom && geom.height_px <= 0) {
         spdlog::warn("[ExcludeObjectSideList] Portrait list created without measurements; "
                      "falling back to {}% of the column",

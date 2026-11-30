@@ -102,9 +102,7 @@ using helix::display_format::format_print_height;
 using helix::display_format::format_print_time;
 using helix::gcode::strip_gcode_extension;
 
-// ============================================================================
 // Global Instance
-// ============================================================================
 
 // Slurp a file into memory. Used to hand an on-disk thumbnail to the prescaler,
 // which takes PNG bytes rather than a path. Returns empty on any failure — every
@@ -187,9 +185,7 @@ std::vector<std::string> PrintSelectPanel::printer_thumbnail_keys() const {
     return keys;
 }
 
-// ============================================================================
 // Constructor / Destructor
-// ============================================================================
 
 PrintSelectPanel::PrintSelectPanel(PrinterState& printer_state, IMoonrakerAPI* api)
     : PanelBase(printer_state, api) {
@@ -248,7 +244,6 @@ PrintSelectPanel::~PrintSelectPanel() {
 
     // print_controller_ cleanup happens automatically via unique_ptr destructor
 
-    // Cleanup extracted view modules (handles observer removal internally)
     if (card_view_) {
         card_view_->cleanup();
     }
@@ -259,7 +254,6 @@ PrintSelectPanel::~PrintSelectPanel() {
         detail_view_->cleanup();
     }
 
-    // Reset widget references - the LVGL widget tree handles widget cleanup.
     card_view_container_ = nullptr;
     list_view_container_ = nullptr;
     list_rows_container_ = nullptr;
@@ -273,16 +267,13 @@ PrintSelectPanel::~PrintSelectPanel() {
     }
 }
 
-// ============================================================================
 // PanelBase Implementation
-// ============================================================================
 
 void PrintSelectPanel::init_subjects() {
     if (subjects_initialized_) {
         return;
     }
 
-    // Initialize selected file subjects
     UI_MANAGED_SUBJECT_STRING(selected_filename_subject_, selected_filename_buffer_, "",
                               "selected_filename", subjects_);
     UI_MANAGED_SUBJECT_STRING(selected_display_filename_subject_, selected_display_filename_buffer_,
@@ -296,7 +287,8 @@ void PrintSelectPanel::init_subjects() {
     UI_MANAGED_SUBJECT_POINTER(selected_thumbnail_subject_, selected_thumbnail_buffer_,
                                "selected_thumbnail", subjects_);
 
-    // Detail view thumbnail - uses cached PNG for better upscaling quality
+    // Detail view thumbnail: the card's pre-scaled .bin once a file is selected
+    // (set_selected_file()); the default image until then.
     strncpy(selected_detail_thumbnail_buffer_, default_thumb.c_str(),
             sizeof(selected_detail_thumbnail_buffer_) - 1);
     UI_MANAGED_SUBJECT_POINTER(selected_detail_thumbnail_subject_,
@@ -457,7 +449,6 @@ void PrintSelectPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
     lv_obj_add_event_cb(card_view_container_, on_card_container_resized_static,
                         LV_EVENT_SIZE_CHANGED, this);
 
-    // Create and setup virtualized view modules
     auto* self = this;
 
     card_view_ = std::make_unique<helix::ui::PrintSelectCardView>();
@@ -473,7 +464,8 @@ void PrintSelectPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
 #endif
         });
 
-    // Long-press on a file card → delete confirmation (card view only; list view unchanged).
+    // Long-press on a file card → delete confirmation (card view only; the list
+    // view wires no long-press).
     card_view_->set_on_file_long_press(
         [self](size_t file_index) { self->on_file_long_pressed(file_index); });
 
@@ -485,7 +477,7 @@ void PrintSelectPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
         // Metadata fetch callback
         [self](size_t start, size_t end) { self->fetch_metadata_range(start, end); });
 
-    // Note: view_toggle_btn, source buttons, and header click handlers are now in XML via
+    // Note: view_toggle_btn, source buttons, and header click handlers are wired in XML via
     // <event_cb>
 
     usb_source_ = std::make_unique<helix::ui::PrintSelectUsbSource>();
@@ -595,7 +587,7 @@ void PrintSelectPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
             panel->apply_sort();
 
 #if defined(HELIX_PLATFORM_ESP32)
-            // Task 11 R1: cap the browsable list to the newest N files. No
+            // Cap the browsable list to the newest N files. No
             // local disk/pagination UI on this platform — an unbounded list
             // from a printer with years of prints would be an unusable
             // scroll and a PSRAM/RAM cost for card recycling metadata.
@@ -606,7 +598,7 @@ void PrintSelectPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
             // below whether the list actually changed — this poll fires
             // every 5s and frequently returns identical data, and
             // ToastManager has no dedup, so toasting here unconditionally
-            // would spam the same message on every poll (review finding).
+            // would spam the same message on every poll.
             constexpr size_t kEsp32MaxFileCount = 50;
             bool esp32_list_capped =
                 cap_print_file_list_to_newest(panel->file_list_, kEsp32MaxFileCount);
@@ -658,7 +650,6 @@ void PrintSelectPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
 
             panel->update_empty_state();
 
-            // Check for pending file selection
             std::string pending;
             if (!panel->pending_file_selection_.empty()) {
                 pending = panel->pending_file_selection_;
@@ -686,7 +677,6 @@ void PrintSelectPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
                 panel->try_open_pending_queued_job();
             }
 
-            // Fetch metadata for visible items
             int visible_start = 0, visible_end = 0;
             if (panel->current_view_mode_ == PrintSelectViewMode::CARD && panel->card_view_) {
                 panel->card_view_->get_visible_range(visible_start, visible_end);
@@ -775,15 +765,14 @@ void PrintSelectPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
 
     // Check CLI flag for initial list view mode (--print-select-list)
     if (get_runtime_config()->print_select_list_mode) {
-        // Start in list mode instead of default card mode
         current_view_mode_ = PrintSelectViewMode::LIST;
         lv_subject_set_int(&view_mode_subject_, 1);
         helix::ui::icon::set_source(view_toggle_icon_, "grid_view");
         spdlog::debug("[{}] Starting in list view mode (CLI flag)", get_name());
     }
 
-    // Refresh from Moonraker when API becomes available (via set_api)
-    // Don't populate anything here - wait for API connection
+    // With an API, ask for the listing now (refresh_files() itself waits for
+    // the first activation); without one the listing loads from on_activate().
     if (api_) {
         refresh_files();
     } else {
@@ -813,8 +802,8 @@ void PrintSelectPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
                         self->refresh_files(/*force=*/true);
                     }
 
-                    // Check USB symlink now that connection is established
-                    // (moved from set_api() which runs before connection)
+                    // Check USB symlink once connected: set_api() runs before
+                    // the connection exists.
                     if (self->usb_source_) {
                         self->check_moonraker_usb_symlink();
                     }
@@ -823,8 +812,8 @@ void PrintSelectPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
                     if (self->api_) {
                         self->plugin_installer_.set_websocket_url(self->api_->get_websocket_url());
                     }
-                    // Note: Plugin detection now happens automatically in discovery flow
-                    // (application.cpp). Install prompt is triggered by helix_plugin_observer_.
+                    // Plugin detection happens in the discovery flow (application.cpp);
+                    // the install prompt is triggered by helix_plugin_observer_.
                 }
             },
             printer_state_.get_subjects_lifetime());
@@ -925,9 +914,7 @@ void PrintSelectPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
     spdlog::trace("[{}] Setup complete", get_name());
 }
 
-// ============================================================================
 // Public API
-// ============================================================================
 
 void PrintSelectPanel::toggle_view() {
     if (current_view_mode_ == PrintSelectViewMode::CARD) {
@@ -943,10 +930,8 @@ void PrintSelectPanel::toggle_view() {
         helix::ui::icon::set_source(view_toggle_icon_, "grid_view");
         spdlog::debug("[{}] Switched to list view", get_name());
 
-        // Populate list view (initializes pool if needed)
         populate_list_view();
 
-        // Animate list container entrance with crossfade
         animate_view_entrance(list_view_container_);
 
         // Animate list rows with staggered entrance (runs in parallel with container fade)
@@ -965,7 +950,6 @@ void PrintSelectPanel::toggle_view() {
 
         populate_card_view();
 
-        // Animate card container entrance with crossfade
         animate_view_entrance(card_view_container_);
     }
 
@@ -978,7 +962,6 @@ void PrintSelectPanel::sort_by(PrintSelectSortColumn column) {
 
     file_sorter_.sort_by(sorter_column);
 
-    // Update local state from file_sorter_ (for UI code that uses these members)
     current_sort_column_ =
         static_cast<PrintSelectSortColumn>(static_cast<int>(file_sorter_.current_column()));
     current_sort_direction_ =
@@ -1073,7 +1056,6 @@ void PrintSelectPanel::fetch_metadata_range(size_t start, size_t end) {
         return;
     }
 
-    // Clamp range to file list bounds
     start = std::min(start, file_list_.size());
     end = std::min(end, file_list_.size());
 
@@ -1090,7 +1072,7 @@ void PrintSelectPanel::fetch_metadata_range(size_t start, size_t end) {
     // Fetch metadata for files in range only (not directories, not already fetched)
     for (size_t i = start; i < end; i++) {
         if (file_list_[i].is_dir)
-            continue; // Skip directories
+            continue;
 
         if (file_list_[i].metadata_fetched)
             continue; // Already fetched or in flight
@@ -1100,7 +1082,6 @@ void PrintSelectPanel::fetch_metadata_range(size_t start, size_t end) {
         fetch_count++;
 
         const std::string filename = file_list_[i].filename;
-        // Build full path for metadata request (e.g., "usb/flowrate_0.gcode")
         const std::string file_path = helix::gcode::join_gcode_path(current_path_, filename);
 
         api_->files().get_file_metadata(
@@ -1265,7 +1246,7 @@ bool PrintSelectPanel::refetch_after_connection_loss(size_t i, const std::string
 /**
  * @brief Process metadata result and update file list
  *
- * Extracted from fetch_metadata_range to allow reuse from metascan fallback.
+ * The metadata request and the metascan fallback both end here.
  * Handles thumbnail fetching, UI updates, and detail view synchronization.
  *
  * @param i Index in file_list_
@@ -1329,7 +1310,6 @@ void PrintSelectPanel::process_metadata_result(size_t i, const std::string& file
     std::string print_height_str = format_print_height(object_height, /*tall_suffix=*/true);
     std::string layer_height_str = format_layer_height(layer_height);
 
-    // Check if thumbnail is a local file
     bool thumb_is_local = !thumb_path.empty() && hfs::exists(thumb_path);
 
     // Everything the apply step writes into file_list_ and the thumbnail fetch it chains.
@@ -1413,7 +1393,6 @@ void PrintSelectPanel::process_metadata_result(size_t i, const std::string& file
             const char* panel_name = self->get_name();
             auto* panel_api = self->api_;
 
-            // Update metadata fields (now on main thread - safe!)
             self->file_list_[d->index].print_time_minutes = d->print_time_minutes;
             self->file_list_[d->index].filament_grams = d->filament_grams;
             self->file_list_[d->index].filament_type = d->filament_type;
@@ -1438,7 +1417,6 @@ void PrintSelectPanel::process_metadata_result(size_t i, const std::string& file
                 d->layer_count, self->file_list_[d->index].filament_types.size(),
                 self->file_list_[d->index].filament_colors.size());
 
-            // Handle thumbnail with pre-scaling optimization
             if (!d->thumb_path.empty() && self->api_) {
                 // Store original URL for detail view PNG lookup
                 self->file_list_[d->index].original_thumbnail_url = d->thumb_path;
@@ -1625,7 +1603,6 @@ void PrintSelectPanel::process_metadata_result(size_t i, const std::string& file
                     size_t file_idx = d->index;
                     std::string filename_copy = d->filename;
 
-                    // Build the full gcode path for download
                     std::string gcode_path =
                         helix::gcode::join_gcode_path(self->current_path_, filename_copy);
 
@@ -1700,7 +1677,6 @@ void PrintSelectPanel::process_metadata_result(size_t i, const std::string& file
             if (strcmp(self->selected_filename_buffer_, d->filename.c_str()) == 0) {
                 spdlog::debug("[{}] Updating detail view for selected file: {}", self->get_name(),
                               d->filename);
-                // Use filament_name if available, otherwise filament_type
                 const std::string& filament_display =
                     !d->filament_name.empty() ? d->filament_name : d->filament_type;
                 self->set_selected_file(d->filename.c_str(),
@@ -1753,15 +1729,13 @@ void PrintSelectPanel::set_api(IMoonrakerAPI* api) {
         detail_view_->set_analysis_dependencies(api_, &printer_state_);
     }
 
-    // Update print controller's API reference
     if (print_controller_) {
         print_controller_->set_api(api_);
     }
 
-    // Note: Don't auto-refresh here - WebSocket may not be connected yet.
-    // refresh_files() has a connection check that will silently return if not connected.
-    // Files will be loaded lazily via on_activate() when user navigates to this panel.
-    // helix_print plugin check happens in connection observer (after connection established)
+    // refresh_files() asks for nothing until the panel is connected and first
+    // activated, so the listing loads lazily from on_activate(). The helix_print
+    // plugin check happens in the connection observer.
     if (api_ && panel_initialized_) {
         spdlog::debug("[{}] API set, files will load on first view", get_name());
         refresh_files(); // Will early-return if not connected
@@ -1944,7 +1918,6 @@ void PrintSelectPanel::on_activate() {
         bool pending = !pending_file_selection_.empty();
 
         if ((detail_open || pending) && ++return_home_activation_count_ <= 3) {
-            // Hide panel content to prevent flash while detail view is pending/open
             if (panel_) {
                 lv_obj_set_style_opa(panel_, LV_OPA_0, 0);
             }
@@ -1977,8 +1950,6 @@ void PrintSelectPanel::on_activate() {
         history_manager->ensure_loaded(HistoryScope::COMPLETE);
     }
 
-    // On first activation: skip refresh if files already loaded (connection observer did it)
-    // On subsequent activations: refresh to pick up external changes
     bool is_usb_active = usb_source_ && usb_source_->is_usb_active();
 
     spdlog::debug(
@@ -2005,7 +1976,6 @@ void PrintSelectPanel::on_activate() {
         return;
     }
 
-    // Reset flags after checking
     files_changed_while_detail_open_ = false;
     was_deactivated_ = false;
 
@@ -2098,7 +2068,6 @@ void PrintSelectPanel::on_deactivating(DeactivateReason) {
     // Mark that the panel was fully deactivated so on_activate() knows to refresh
     was_deactivated_ = true;
 
-    // Pause file list polling while panel is hidden — no point polling when not visible
     if (file_poll_timer_) {
         lv_timer_pause(file_poll_timer_);
         spdlog::trace("[{}] File list polling paused", get_name());
@@ -2148,7 +2117,6 @@ void PrintSelectPanel::set_selected_file(const char* filename, const char* thumb
     lv_subject_set_string(&selected_filename_subject_, filename);
     update_plate_stepper();
 
-    // Display filename strips .gcode extension for cleaner UI
     std::string display_name = strip_gcode_extension(filename);
     lv_subject_set_string(&selected_display_filename_subject_, display_name.c_str());
 
@@ -2295,7 +2263,6 @@ void PrintSelectPanel::show_detail_view() {
                            selected_filament_colors_, selected_filament_materials_,
                            selected_file_size_bytes_, selected_modified_timestamp_,
                            selected_gcode_end_byte_, selected_local_path_);
-        // Update history status display in detail view
         detail_view_->update_history_status(selected_history_status_, selected_success_count_);
     }
 }
@@ -2324,14 +2291,14 @@ void PrintSelectPanel::discard_pending_queued_start_on_back_out() {
 }
 
 void PrintSelectPanel::hide_detail_view() {
-    // Clear detail view open flag (on_activate will check files_changed_while_detail_open_)
     detail_view_open_ = false;
 
     discard_pending_queued_start_on_back_out();
 
     if (detail_view_) {
         // hide() pops the overlay via go_back(), and its only guard is
-        // overlay_root_ existing — which setup() creates eagerly. Calling it
+        // overlay_root_ existing, which create_detail_view() builds on the first
+        // selection, show or delete confirmation without pushing it. Calling it
         // when the overlay was never pushed (a long-press delete never opens
         // the detail view) pops panel_stack_.back() instead: for a main-panel
         // stack that is this panel itself, and go_back()'s empty-stack
@@ -2369,9 +2336,7 @@ void PrintSelectPanel::set_print_status_panel(lv_obj_t* panel) {
     spdlog::trace("[{}] Print status panel reference set", get_name());
 }
 
-// ============================================================================
 // Internal Methods
-// ============================================================================
 
 CardDimensions PrintSelectPanel::calculate_card_dimensions() {
     // Card thumbnails are pre-scaled to a fixed .bin size, so the processor has to know
@@ -2402,7 +2367,6 @@ CardDimensions PrintSelectPanel::calculate_card_dimensions() {
 
     CardDimensions dims;
 
-    // Determine optimal number of rows based on available height
     dims.num_rows = (available_height >= kRowCount3MinHeight) ? 3 : 2;
 
     // Calculate card height based on rows
@@ -2450,13 +2414,11 @@ void PrintSelectPanel::schedule_view_refresh() {
             return;
         }
 
-        // If a timer is already pending, reset it (debounce)
         if (self->refresh_timer_) {
             lv_timer_reset(self->refresh_timer_);
             return;
         }
 
-        // Create a one-shot timer to refresh views after debounce period
         self->refresh_timer_ = lv_timer_create(
             [](lv_timer_t* timer) {
                 auto* panel = static_cast<PrintSelectPanel*>(lv_timer_get_user_data(timer));
@@ -2482,8 +2444,8 @@ void PrintSelectPanel::schedule_view_refresh() {
 }
 
 void PrintSelectPanel::refresh_visible_content() {
-    // Refresh content of currently visible cards without resetting positions
-    // Delegates to extracted view modules
+    // Delegates to the card and list view modules, which refresh in place
+    // rather than resetting positions.
     if (card_view_ && card_view_->is_initialized()) {
         CardDimensions dims = calculate_card_dimensions();
         card_view_->refresh_content(file_list_, dims);
@@ -2495,7 +2457,7 @@ void PrintSelectPanel::refresh_visible_content() {
 }
 
 void PrintSelectPanel::handle_scroll(lv_obj_t* container) {
-    // Delegate to extracted view modules (they trigger metadata fetch via callback)
+    // Delegate to the view modules (they trigger metadata fetch via callback)
     if (container == card_view_container_ && card_view_) {
         CardDimensions dims = calculate_card_dimensions();
         card_view_->update_visible(file_list_, dims);
@@ -2511,7 +2473,6 @@ void PrintSelectPanel::populate_card_view(bool preserve_scroll) {
     spdlog::trace("[{}] populate_card_view() with {} files (virtualized, preserve_scroll={})",
                   get_name(), file_list_.size(), preserve_scroll);
 
-    // Delegate to extracted card view module
     CardDimensions dims = calculate_card_dimensions();
     card_view_->populate(file_list_, dims, preserve_scroll);
 
@@ -2522,20 +2483,16 @@ void PrintSelectPanel::animate_view_entrance(lv_obj_t* container) {
     if (!container)
         return;
 
-    // Skip animation if disabled - show container in final state
     if (!DisplaySettingsManager::instance().get_animations_enabled()) {
         lv_obj_set_style_opa(container, LV_OPA_COVER, LV_PART_MAIN);
         spdlog::debug("[{}] Animations disabled - showing view instantly", get_name());
         return;
     }
 
-    // Animation constants for view transition
     constexpr int32_t kFadeDurationMs = 150;
 
-    // Start container transparent
     lv_obj_set_style_opa(container, LV_OPA_TRANSP, LV_PART_MAIN);
 
-    // Fade in animation
     lv_anim_t fade_anim;
     lv_anim_init(&fade_anim);
     lv_anim_set_var(&fade_anim, container);
@@ -2558,10 +2515,8 @@ void PrintSelectPanel::populate_list_view(bool preserve_scroll) {
     spdlog::debug("[{}] populate_list_view() with {} files (virtualized, preserve_scroll={})",
                   get_name(), file_list_.size(), preserve_scroll);
 
-    // Delegate to extracted list view module
     list_view_->populate(file_list_, preserve_scroll);
 
-    // Trigger entrance animation for newly visible rows (skip if preserving scroll)
     if (!preserve_scroll) {
         list_view_->animate_entrance();
     }
@@ -2589,13 +2544,12 @@ void PrintSelectPanel::merge_history_into_file_list() {
     }
 
     // No load is triggered here. This runs from the file-list refresh, which
-    // fires at startup and every five seconds whether or not the panel is on
-    // screen, and the whole-history load these badges need is the most
+    // fires on every activation and then every five seconds while the panel is
+    // on screen, and the whole-history load these badges need is the most
     // expensive request the app makes. on_activate() asks for it; until it
     // lands the merge simply finds no stats, and the history observer
     // re-merges when it does.
 
-    // Get currently printing filename (if any)
     std::string current_print_filename;
     // RAW_PRINT_STATE_OK: gates on print_filename's VALIDITY, not on ownership:
     // reset_for_new_print() deliberately does NOT clear that field, so during a
@@ -2674,12 +2628,10 @@ void PrintSelectPanel::update_sort_indicators() {
                                        PrintSelectSortColumn::MODIFIED,
                                        PrintSelectSortColumn::PRINT_TIME};
 
-    // Animation constants for sort indicator transition
     constexpr int32_t kFadeDurationMs = 200;
 
     bool animations_enabled = DisplaySettingsManager::instance().get_animations_enabled();
 
-    // Helper lambda for animated show/hide with crossfade
     auto animate_icon_visibility = [animations_enabled](lv_obj_t* icon, bool show) {
         if (!icon)
             return;
@@ -2688,12 +2640,10 @@ void PrintSelectPanel::update_sort_indicators() {
             lv_obj_set_hidden(icon, false);
 
             if (!animations_enabled) {
-                // Instant show
                 lv_obj_set_style_opa(icon, LV_OPA_COVER, LV_PART_MAIN);
                 return;
             }
 
-            // Show with fade in
             lv_obj_set_style_opa(icon, LV_OPA_TRANSP, LV_PART_MAIN);
 
             lv_anim_t fade_in;
@@ -2708,9 +2658,7 @@ void PrintSelectPanel::update_sort_indicators() {
             });
             lv_anim_start(&fade_in);
         } else {
-            // Hide icon
             if (!animations_enabled) {
-                // Instant hide
                 lv_obj_set_hidden(icon, true);
                 return;
             }
@@ -2733,7 +2681,6 @@ void PrintSelectPanel::update_sort_indicators() {
                 });
                 lv_anim_start(&fade_out);
             } else {
-                // Already hidden, just ensure it stays hidden
                 lv_obj_set_hidden(icon, true);
             }
         }
@@ -2769,7 +2716,6 @@ void PrintSelectPanel::create_print_controller() {
     if (print_controller_) {
         return;
     }
-    // Create and wire up print start controller
     print_controller_ = std::make_unique<helix::ui::PrintStartController>(printer_state_, api_);
     print_controller_->set_can_print_subject(&can_print_subject_);
     print_controller_->set_update_print_button([this]() { update_print_button_state(); });
@@ -2832,7 +2778,7 @@ void PrintSelectPanel::create_detail_view() {
     }
     ensure_detail_view_model();
 
-    // create() now returns lv_obj_t* per OverlayBase interface
+    // create() returns lv_obj_t* per the OverlayBase interface; null means the tree failed.
     if (!detail_view_->create(parent_screen_)) {
         spdlog::error("[{}] Failed to create detail view", get_name());
         detail_view_.reset();
@@ -2883,7 +2829,6 @@ void PrintSelectPanel::handle_resize() {
 }
 
 void PrintSelectPanel::attach_card_click_handler(lv_obj_t* card, size_t file_index) {
-    // Store file index in widget user_data
     lv_obj_set_user_data(card, reinterpret_cast<void*>(file_index));
     lv_obj_add_event_cb(card, on_file_clicked_static, LV_EVENT_CLICKED, this);
 }
@@ -2894,8 +2839,6 @@ void PrintSelectPanel::attach_row_click_handler(lv_obj_t* row, size_t file_index
 }
 
 void PrintSelectPanel::apply_file_selection(const PrintFileData& file) {
-    // For filament display, prefer filament_name if available (e.g., "PolyMaker PolyLite ABS")
-    // Fallback to short filament_type (e.g., "ABS") if no name provided
     std::string filament_display =
         file.filament_name.empty() ? file.filament_type : file.filament_name;
     set_selected_file(file.filename.c_str(), file.thumbnail_path.c_str(),
@@ -2930,14 +2873,11 @@ void PrintSelectPanel::handle_file_click(size_t file_index) {
         }
 
         if (file.filename == "..") {
-            // Parent directory - navigate up
             navigate_up();
         } else {
-            // Directory clicked - navigate into it
             navigate_to_directory(file.filename);
         }
     } else {
-        // File clicked - apply selection state and open the detail view
         apply_file_selection(file);
         show_detail_view();
 
@@ -2975,13 +2915,12 @@ void PrintSelectPanel::on_file_long_pressed(size_t file_index) {
 
     spdlog::info("[{}] Long-press delete requested: {}", get_name(), file.filename);
 
-    // Apply the same selection state a normal tap would, so the existing
-    // delete_file() path (which reads selected_filename_buffer_ and friends)
-    // works unchanged.
+    // Apply the same selection state a normal tap would: delete_file() reads
+    // selected_filename_buffer_ and friends.
     apply_file_selection(file);
 
-    // Reuse the existing confirmation modal. The detail view's
-    // show_delete_confirmation() does not require the detail view to be visible.
+    // The detail view's show_delete_confirmation() does not require the detail
+    // view to be visible.
     show_delete_confirmation();
 }
 
@@ -3023,9 +2962,10 @@ void PrintSelectPanel::start_print(bool force) {
     }
 
     // Pre-flight check: hard-confirm before printing when the cached
-    // PreflightResult reports a definitively-empty required filament slot
-    // (has_block(): any tool the gcode references maps to an empty slot).
-    // Backend-agnostic — computed for ALL backends in try_extract_gcode_colors().
+    // PreflightResult reports a block (has_block(): any tool the gcode
+    // references maps to an empty slot, or to a slot with no material set
+    // when an option needs one). Computed for ALL backends in the detail
+    // view's recompute_preflight().
     // Material mismatch is advisory only (surfaced via the warning icon) and does
     // NOT block here. Bypassed when force=true (user pressed "Print Anyway").
     if (!force && detail_view_) {
@@ -3122,7 +3062,6 @@ void PrintSelectPanel::dispatch_print(const std::string& filename, const std::st
         pending_queued_start_->start_attempted = true;
     }
 
-    // Delegate to the print start controller
     print_controller_->initiate();
 }
 
@@ -3516,23 +3455,6 @@ void PrintSelectPanel::on_preflight_remap() {
     open_remap_modal();
 }
 
-// ============================================================================
-// Unified filament remap
-// ============================================================================
-//
-// ONE opener for every backend. The picker inputs are built UNIFORMLY:
-//   - tool_info  from the cached pre-flight checks (each ToolCheck carries the
-//                tool index + the gcode's intended color/material), so the modal
-//                shows exactly the tools this print uses.
-//   - slots      from AmsState::collect_available_slots() (canonical accessor).
-//   - mappings   the current effective mappings if the card already holds any
-//                (preserves in-progress AFC/CFS edits), else FilamentMapper
-//                defaults.
-//
-// The per-backend difference is ONLY in how the chosen mapping is applied — see
-// apply_remap(), dispatched on RemapStrategy. Print-start is likewise already
-// strategy-dispatched (PrintStartController), so Native and PrePrintSend both
-// read the same shared card store and need no special opener.
 void PrintSelectPanel::maybe_prompt_plugin_install() {
     using helix::PluginTurnStep;
     helix::PluginScreenState screen = plugin_screen_state();
@@ -3616,6 +3538,22 @@ void PrintSelectPanel::show_remap_help() {
     }
 }
 
+// Unified filament remap
+//
+// ONE opener for every backend. The picker inputs are built UNIFORMLY:
+//   - tool_info  from the slicer palette, through the detail view's
+//                get_used_tool_info() (the tool index + the gcode's intended
+//                color/material per tool), so the modal shows exactly the tools
+//                this print uses.
+//   - slots      from AmsState::collect_available_slots() (canonical accessor).
+//   - mappings   the current effective mappings if the card already holds any
+//                (preserves in-progress AFC/CFS edits), else FilamentMapper
+//                defaults.
+//
+// The per-backend difference is ONLY in how the chosen mapping is applied: see
+// apply_remap(), dispatched on RemapStrategy. Print-start is likewise already
+// strategy-dispatched (PrintStartController), so Native and PrePrintSend both
+// read the same shared card store and need no special opener.
 void PrintSelectPanel::open_remap_modal() {
     if (!detail_view_) {
         spdlog::warn("[{}] Remap requested with no detail view", get_name());
@@ -3648,7 +3586,7 @@ void PrintSelectPanel::open_remap_modal() {
     // remap_block() already refused an empty job as NothingToRemap, so reaching
     // here with none means the tool set changed between publish and tap.
     if (tool_info.empty()) {
-        spdlog::warn("[{}] Remap: no tools in pre-flight result", get_name());
+        spdlog::warn("[{}] Remap: no tools in the used-tool set", get_name());
         return;
     }
 
@@ -3764,7 +3702,7 @@ void PrintSelectPanel::apply_remap(const std::vector<helix::ToolMapping>& update
 
     case AmsBackend::RemapStrategy::PrePrintSend: {
         // Log each non-identity choice for on-device confirmation,
-        // then push the full vector into the shared card store. The backend send
+        // then store the picks over the card's current mappings. The backend send
         // (build_preprint_gcode) happens at print-start
         // through PrintStartController, which reads get_effective_remap() — that
         // identity-filters, so only changed tools emit a line.
@@ -3814,12 +3752,6 @@ void PrintSelectPanel::delete_file() {
 
         spdlog::info("[{}] Deleting file: {}", get_name(), full_path);
 
-        // Context struct for async callbacks
-        struct DeleteFileContext {
-            PrintSelectPanel* panel;
-            helix::LifetimeToken token;
-        };
-
         api_->files().delete_file(
             full_path,
             // Success callback - dispatch to main thread for LVGL safety
@@ -3868,9 +3800,7 @@ void PrintSelectPanel::delete_file() {
     }
 }
 
-// ============================================================================
 // Static Callbacks (trampolines)
-// ============================================================================
 
 void PrintSelectPanel::on_scroll_static(lv_event_t* e) {
     auto* self = static_cast<PrintSelectPanel*>(lv_event_get_user_data(e));
@@ -3923,7 +3853,6 @@ bool PrintSelectPanel::select_file_by_name(const std::string& filename, int arch
         return true;
     }
 
-    // Search for the file in the current file list
     for (size_t i = 0; i < file_list_.size(); ++i) {
         auto& file = file_list_[i];
         if (!file.is_dir && file.filename == filename) {
@@ -3932,7 +3861,6 @@ bool PrintSelectPanel::select_file_by_name(const std::string& filename, int arch
             if (archive_plate > 0) {
                 file.archive_plate = archive_plate;
             }
-            // Found it - simulate a file click
             spdlog::info("[{}] Programmatically selecting file: {}", get_name(), filename);
             handle_file_click(i);
             if (archive_plate > 0 && i < file_list_.size() && file_list_[i].archive) {
@@ -3951,9 +3879,7 @@ void PrintSelectPanel::set_pending_file_selection(const std::string& filename) {
     spdlog::info("[{}] Set pending file selection: '{}'", get_name(), filename);
 }
 
-// ============================================================================
 // USB Source Methods (delegate to usb_source_ module)
-// ============================================================================
 
 void PrintSelectPanel::on_source_printer_clicked() {
     if (!usb_source_) {

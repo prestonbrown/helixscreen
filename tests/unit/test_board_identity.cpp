@@ -23,8 +23,10 @@
 
 namespace fs = std::filesystem;
 using helix::board::Board;
+using helix::board::Evidence;
 using helix::board::info;
 using helix::board::resolve;
+using helix::board::resolve_with_evidence;
 using helix::test::make_flashforge_layout;
 
 TEST_CASE("only FlashForge firmware re-asserts brightness after boot", "[board]") {
@@ -253,6 +255,12 @@ TEST_CASE("board rows carry the spec's values", "[board]") {
                     Board::K2, Board::Cc1, Board::SnapmakerU1})
         CHECK_FALSE(info(b).sysfs_pwm_buzzer);
 
+    // Only the AD5M's firmware leaves DHCP on a Wi-Fi join it did not make to nobody.
+    CHECK(info(Board::Ad5m).app_starts_wifi_dhcp);
+    for (Board b : {Board::Generic, Board::Ad5x, Board::Creator5, Board::Creator5Pro, Board::K1,
+                    Board::K2, Board::Cc1, Board::SnapmakerU1})
+        CHECK_FALSE(info(b).app_starts_wifi_dhcp);
+
     CHECK(std::string(info(Board::Generic).display_name).empty());
     CHECK(std::string(info(Board::Creator5Pro).display_name) == "FlashForge Creator 5 Pro");
     CHECK(std::string(info(Board::Cc1).display_name) == "Elegoo Centauri Carbon");
@@ -417,4 +425,36 @@ TEST_CASE("chdir_to_install_root changes nothing when no install tree is found",
     const fs::path before = fs::current_path();
     CHECK(helix::board::chdir_to_install_root("/nonexistent/bin/helix-screen").empty());
     CHECK(fs::current_path() == before);
+}
+
+TEST_CASE("board::resolve_with_evidence names the signal that decided the board", "[board]") {
+    TempDirGuard tmp;
+    const auto exec = fs::perms::owner_all | fs::perms::group_read | fs::perms::others_read;
+    const auto at = [](const std::string& key, const std::string& root,
+                       const std::string& package = "") {
+        return resolve_with_evidence(key, root, package).evidence;
+    };
+
+    CHECK(at("ad5m", tmp.path.string()) == Evidence::PlatformKey);
+    CHECK(at("armv7", make_cosmos_root(tmp.path / "cosmos", exec)) == Evidence::CosmosHost);
+    CHECK(at("armv7", make_flashforge_layout(tmp.path / "ff", "zmod-prog").string()) ==
+          Evidence::Ad5mFirmware);
+    const fs::path partition = tmp.path / "user-resource";
+    fs::create_directories(partition / "user-resource");
+    CHECK(at("armv7", partition.string()) == Evidence::UserResourcePartition);
+    const std::string bare = (tmp.path / "bare").string();
+    CHECK(at("armv7", bare, "helixscreen-ad5m.zip") == Evidence::Package);
+    CHECK(at("armv7", bare) == Evidence::None);
+    CHECK(at("mips", make_flashforge_layout(tmp.path / "x", "zmod-prog", "AD5X").string()) ==
+          Evidence::FlashForgeMachineId);
+    CHECK(at("mips", make_flashforge_layout(tmp.path / "fx", "forgex").string()) ==
+          Evidence::FlashForgeModTree);
+    CHECK(at("mips", make_flashforge_layout(tmp.path / "k1", "plain").string()) ==
+          Evidence::NoFlashForgeTree);
+
+    // The decision and its evidence travel together.
+    const auto r = resolve_with_evidence("armv7", bare, "helixscreen-cc1.zip");
+    CHECK(r.board == helix::board::Board::Cc1);
+    CHECK(r.evidence == Evidence::Package);
+    CHECK(std::string(helix::board::evidence_name(Evidence::CosmosHost)) == "update-cosmos");
 }

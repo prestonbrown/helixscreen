@@ -488,13 +488,6 @@ class PrintSelectDetailView : public OverlayBase {
     }
 
     /**
-     * @brief Get the print button (for enable/disable state)
-     */
-    [[nodiscard]] lv_obj_t* get_print_button() const {
-        return print_button_;
-    }
-
-    /**
      * @brief Get the print preparation manager
      */
     [[nodiscard]] PrintPreparationManager* get_prep_manager() const {
@@ -690,24 +683,6 @@ class PrintSelectDetailView : public OverlayBase {
     /// of its operations scan and of its ToolsUsedCache entry.
     [[nodiscard]] std::string current_file_key() const;
 
-    // === Checkbox Access (for prep manager setup) ===
-
-    [[nodiscard]] lv_obj_t* get_bed_mesh_checkbox() const {
-        return bed_mesh_checkbox_;
-    }
-    [[nodiscard]] lv_obj_t* get_qgl_checkbox() const {
-        return qgl_checkbox_;
-    }
-    [[nodiscard]] lv_obj_t* get_z_tilt_checkbox() const {
-        return z_tilt_checkbox_;
-    }
-    [[nodiscard]] lv_obj_t* get_nozzle_clean_checkbox() const {
-        return nozzle_clean_checkbox_;
-    }
-    [[nodiscard]] lv_obj_t* get_timelapse_checkbox() const {
-        return timelapse_checkbox_;
-    }
-
     // === Resize Handling ===
 
     /**
@@ -812,16 +787,7 @@ class PrintSelectDetailView : public OverlayBase {
     // Note: overlay_root_ inherited from OverlayBase holds the main widget
     lv_obj_t* parent_screen_ = nullptr;
     helix::ui::WidgetRef confirmation_dialog_widget_;
-    lv_obj_t* print_button_ = nullptr;
     lv_obj_t* gcode_viewer_ = nullptr;
-
-    // Pre-print option checkboxes
-    lv_obj_t* bed_mesh_checkbox_ = nullptr;
-    lv_obj_t* qgl_checkbox_ = nullptr;
-    lv_obj_t* z_tilt_checkbox_ = nullptr;
-    lv_obj_t* nozzle_clean_checkbox_ = nullptr;
-    lv_obj_t* purge_line_checkbox_ = nullptr;
-    lv_obj_t* timelapse_checkbox_ = nullptr;
 
     // History status display: the FileHistoryStatus value picks the row's icon in XML
     helix::Subject detail_history_status_{};
@@ -878,11 +844,11 @@ class PrintSelectDetailView : public OverlayBase {
     // scroll/size/layout events and after the option rows are populated.
     helix::Subject detail_options_more_below_{};
     // 0 = mapping/swatch chips not authoritative yet (XML shows skeletons),
-    // 1 = authoritative chip state rendered. Mirrors is_preflight_ready() —
-    // the same readiness the print-start gate waits on. Flips 0→1 at show()
-    // on a tools-used cache hit, else when the headless scan or the viewer
-    // parse completes; back to 0 in on_deactivate(). Published ONLY via
-    // publish_mapping_ready().
+    // 1 = authoritative chip state rendered: is_preflight_ready(), the tools
+    // question the print-start gate waits on, AND palette_settled_. 1 at show()
+    // when the palette is already known, else when the tools scan, the viewer
+    // parse or the footer read settles its question; back to 0 in
+    // on_deactivate(). Published ONLY via publish_mapping_ready().
     helix::Subject detail_mapping_ready_{};
     /// The file's objects with the pending picks as its excluded set. Private
     /// to this view: init_subjects(false) keeps it off the XML registry.
@@ -959,7 +925,7 @@ class PrintSelectDetailView : public OverlayBase {
     // while a download/scan may still be in flight. Gates oversize-reject
     // removal of the canonical gcode file — removing it under a still-running
     // scan would make the scanner see "no file" ≡ "no tools" and persist an
-    // authoritative-empty tools set (the Finding-1 poison).
+    // authoritative-empty tools set (the poison apply_scan_result() guards against).
     bool headless_scan_settled_ = false;
     /// The wait for the file scan's printer-stopping command answer timed out.
     bool printer_stop_wait_timed_out_ = false;

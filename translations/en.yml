@@ -45,7 +45,9 @@ translations:
   '%lu days ago': '%lu days ago'
   '%lu hours ago': '%lu hours ago'
   '%lu min ago': '%lu min ago'
+  '%s Dryer': '%s Dryer'
   '%s Filament': '%s Filament'
+  '%s Humidity': '%s Humidity'
   '%s has about %.0fg but %s needs about %.0fg. Start anyway?': '%s has about %.0fg but %s needs about %.0fg. Start anyway?'
   '%s has no lane assigned. Pick one before printing.': '%s has no lane assigned. Pick one before printing.'
   '%s needs filament in %s, which is empty — this print will run out.': '%s needs filament in %s, which is empty — this print will run out.'
@@ -154,7 +156,6 @@ translations:
   2. Place paper between nozzle and bed: 2. Place paper between nozzle and bed
   2. Results show how much to turn each screw: 2. Results show how much to turn each screw
   2. Take the PEI sheet off the bed when asked: 2. Take the PEI sheet off the bed when asked
-  2.4 GHz only: 2.4 GHz only
   20 minutes: 20 minutes
   24 Hour: 24 Hour
   24-hour: 24-hour
@@ -1403,7 +1404,7 @@ translations:
   Couldn't save the printer's gate map: Couldn't save the printer's gate map
   Couldn't save to Spoolman. Nothing changed on this printer.: Couldn't save to Spoolman. Nothing changed on this printer.
   Couldn't set the backup: Couldn't set the backup
-  Country: Country
+  'Country: {}': 'Country: {}'
   Cover open: Cover open
   Crash Report: Crash Report
   Crash report sent — thank you!: Crash report sent — thank you!
@@ -1617,9 +1618,11 @@ translations:
   Drying is already running: Drying is already running
   Drying on the bed: Drying on the bed
   Drying progress and humidity for boxes, the chamber, and the bed: Drying progress and humidity for boxes, the chamber, and the bed
+  Drying restarted: Drying restarted
   Drying settings are missing: Drying settings are missing
   Drying started: Drying started
   Drying stopped: Drying stopped
+  Drying updated: Drying updated
   Drying was started with no time or no temperature.: Drying was started with no time or no temperature.
   Duplicate: Duplicate
   Duplicate command in the configuration: Duplicate command in the configuration
@@ -2224,6 +2227,7 @@ translations:
   Generic: Generic
   Get help and share feedback: Get help and share feedback
   Getting address…: Getting address…
+  No address from the network: No address from the network
   Getting ready...: Getting ready...
   Getting worse as it climbs? Stop Tower and judge it.: Getting worse as it climbs? Stop Tower and judge it.
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.
@@ -2385,6 +2389,7 @@ translations:
   High Flow needs a 0.4 mm nozzle: High Flow needs a 0.4 mm nozzle
   High Fly: High Fly
   High Water Mark: High Water Mark
+  High-temp: High-temp
   Hold anywhere to cancel: Hold anywhere to cancel
   Hold slicer prints that do not fit: Hold slicer prints that do not fit
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.
@@ -2453,6 +2458,7 @@ translations:
   Hotend Fan: Hotend Fan
   Hotend Heater: Hotend Heater
   Hours: Hours
+  Hours left: Hours left
   How Z-axis movement is displayed: How Z-axis movement is displayed
   How far and how fast a lane ejects: How far and how fast a lane ejects
   How far filament is pushed back into the box on eject: How far filament is pushed back into the box on eject
@@ -3035,6 +3041,7 @@ translations:
   Matching Spools: Matching Spools
   Matching printers: Matching printers
   Material: Material
+  Material Comfort: Material Comfort
   'Material Comfort:': 'Material Comfort:'
   Material Mismatch: Material Mismatch
   Material Temperatures: Material Temperatures
@@ -3760,6 +3767,7 @@ translations:
   'Power was lost during the print; the printer stopped and saved its progress': 'Power was lost during the print; the printer stopped and saved its progress'
   Power was lost less than a minute ago.: Power was lost less than a minute ago.
   Power-loss recovery: Power-loss recovery
+  Not set (limited): Not set (limited)
   Not set up for this printer model yet.: "Not set up for this printer model yet."
   Power-loss recovery not available: Power-loss recovery not available
   Pre-heat the extruder first: Pre-heat the extruder first
@@ -4255,6 +4263,8 @@ translations:
   Restart Now: Restart Now
   Restart Required: Restart Required
   Restart and try again. If it happens again, check the accelerometer cable.: Restart and try again. If it happens again, check the accelerometer cable.
+  Restart drying?: Restart drying?
+  Restart failed: Restart failed
   'Restart failed: not connected': 'Restart failed: not connected'
   'Restart failed: {}': 'Restart failed: {}'
   Restart from the beginning to recover: Restart from the beginning to recover
@@ -5064,6 +5074,7 @@ translations:
   'Tensioner: {}': 'Tensioner: {}'
   Tensioning belts...: Tensioning belts...
   Tertiary: Tertiary
+  Test: Test
   Test All Lanes: Test All Lanes
   Test Connection: Test Connection
   Test Grip: Test Grip
@@ -5572,6 +5583,7 @@ translations:
   : This device has very little RAM. Resonance calibration is memory-intensive and may cause a "Timer Too Close" error. Continue anyway?
   This doesn't match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?: This doesn't match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?
   This doesn't match the linked Spoolman spool. Update it in Spoolman, or unlink and keep it on this slot?: This doesn't match the linked Spoolman spool. Update it in Spoolman, or unlink and keep it on this slot?
+  This dryer cannot change a running cycle. It stops, then starts again at {} for {} h.: This dryer cannot change a running cycle. It stops, then starts again at {} for {} h.
   This dryer cannot run while filament from the unit is loaded: This dryer cannot run while filament from the unit is loaded
   Failed to start. See the Moonraker log.: "Failed to start. See the Moonraker log."
   This extruder runs the nonlinear model, so the tower sweeps its linear advance, not a classic K.: This extruder runs the nonlinear model, so the tower sweeps its linear advance, not a classic K.
@@ -5964,6 +5976,7 @@ translations:
   Update Rolled Back: Update Rolled Back
   Update Success: Update Success
   Update complete: Update complete
+  Update failed: Update failed
   Update from a Terminal: Update from a Terminal
   Update heater model?: Update heater model?
   Update in Spoolman: Update in Spoolman

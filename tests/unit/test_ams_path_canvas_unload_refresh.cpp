@@ -15,7 +15,7 @@
  * slots that now report PathSegment::NONE).
  *
  * This test builds a REAL AmsPanel (the exact production wiring), draws an
- * idle-lane tube, forces that lane EMPTY in the backend, calls the same public
+ * idle-lane tube, has AFC report that lane empty, calls the same public
  * refresh_slots() the slots_version observer calls, and asserts the canvas tube
  * is cleared. Without update_path_canvas_from_backend() in refresh_slots(),
  * step 6 fails (tube stays PREP).
@@ -29,11 +29,9 @@
 #include "ui_spool_canvas.h"
 
 #include "../test_fixtures.h"
-#include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "ams_types.h"
-
-#include <memory>
+#include "test_helpers/afc_wire.h"
 
 #include "../catch_amalgamated.hpp"
 
@@ -42,22 +40,17 @@ using namespace helix;
 TEST_CASE_METHOD(XMLTestFixture,
                  "AmsPanel::refresh_slots clears stale path tube after idle-lane unload",
                  "[ui_integration][ams][regression]") {
-    // 1. Install a started AFC mock backend BEFORE building the panel.
-    //    AFC mode = single HUB unit, 4 slots: slot 0 LOADED (active),
-    //    slots 1-3 AVAILABLE. Slot 1 is our idle, non-active, AVAILABLE
-    //    lane → get_slot_filament_segment(1) returns PREP (tube drawn).
+    // 1. Install the --test printer's Box Turtle on the production AFC backend BEFORE
+    //    building the panel: lane 1 in the toolhead, lanes 2-4 loaded and idle. Lane 2
+    //    is our idle lane, so get_slot_filament_segment(1) is not NONE (tube drawn).
     constexpr int kIdleSlot = 1;
 
-    auto mock = std::make_unique<AmsBackendMock>(4);
-    mock->set_afc_mode(true);
-    REQUIRE(mock->start().success()); // AmsError::success() == SUCCESS result
-    AmsState::instance().set_backend(std::move(mock));
     AmsState::instance().init_subjects(true); // before XML creation so bindings resolve
+    helix::test::RegisteredAfc<> afc;
     AmsState::instance().sync_from_backend();
 
     // Sanity: the backend reports a tube for the idle lane before any UI.
-    auto* backend = static_cast<AmsBackendMock*>(AmsState::instance().get_backend());
-    REQUIRE(backend != nullptr);
+    auto* backend = &*afc;
     REQUIRE(backend->get_slot_filament_segment(kIdleSlot) != PathSegment::NONE);
 
     // 2. Build the real AmsPanel exactly as production does:
@@ -92,8 +85,12 @@ TEST_CASE_METHOD(XMLTestFixture,
     REQUIRE(ui_filament_path_canvas_get_slot_filament(canvas, kIdleSlot) !=
             static_cast<int>(PathSegment::NONE));
 
-    // 4. Simulate the idle-lane unload: the lane goes EMPTY in the backend.
-    backend->force_slot_status(kIdleSlot, SlotStatus::EMPTY);
+    // 4. The idle-lane unload: AFC reports the lane's sensors clear and the lane empty.
+    backend->fire_status({{"AFC_stepper lane2",
+                           {{"load", false},
+                            {"prep", false},
+                            {"status", "None"},
+                            {"filament_status", "Not Ready"}}}});
     AmsState::instance().sync_from_backend();
     AmsState::instance().bump_slots_version();
 
@@ -115,5 +112,4 @@ TEST_CASE_METHOD(XMLTestFixture,
     panel.clear_panel_reference();
     lv_obj_delete(panel_obj);
     process_lvgl(10);
-    AmsState::instance().set_backend(nullptr);
 }

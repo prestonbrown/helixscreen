@@ -163,8 +163,7 @@ void PrintControlButtons::recompute() {
 
 // PrintControlButtons is an app-lifetime singleton, so the stateless callbacks
 // below reach back via PrintControlButtons::instance() rather than capturing
-// `this` — the established safe pattern (mirrors PrintStatusPanel's old
-// get_global_print_status_panel() usage). No use-after-free is possible.
+// `this`. No use-after-free is possible.
 void PrintControlButtons::handle_primary_button() {
     if (!api_) {
         spdlog::warn("[PrintControl] No API - cannot dispatch primary action");

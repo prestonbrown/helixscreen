@@ -124,14 +124,11 @@ const CalloutTextSubject kCalloutTexts[] = {
 
 static void printer_image_widget_init_subjects() {
     s_subjects.ensure_init([] {
-        // String subject for printer model name
         s_printer_type_subject.init_string(s_printer_type_buffer, nullptr,
                                            sizeof(s_printer_type_buffer), "");
         s_subjects.publish("printer_type_text", &s_printer_type_subject);
         HELIX_SUBJECT_DEBUG_REGISTER(&s_printer_type_subject, "printer_type_text",
                                      LV_SUBJECT_TYPE_STRING);
-
-        // String subject for hostname/IP
 
         // Integer subject: 0=hidden, 1=visible
         s_printer_info_visible.init_int(0);
@@ -191,8 +188,7 @@ static void printer_image_widget_init_subjects() {
             HELIX_SUBJECT_DEBUG_REGISTER(s.subject->get(), s.name, LV_SUBJECT_TYPE_STRING);
         }
 
-        spdlog::debug(
-            "[PrinterImageWidget] Subjects initialized (type + host + info_visible + callouts)");
+        spdlog::debug("[PrinterImageWidget] Subjects initialized (type + info_visible + callouts)");
     });
 }
 
@@ -234,7 +230,6 @@ void register_printer_image_widget() {
     lv_xml_register_event_cb(nullptr, "printer_callout_light_hold_cb",
                              PrinterImageWidget::printer_callout_light_hold_cb);
 
-    // Prune old cached printer images on startup
     prune_printer_image_cache();
 }
 } // namespace helix
@@ -263,7 +258,6 @@ void PrinterImageWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
         lv_obj_set_user_data(container, this);
     }
 
-    // Load printer image and info from config
     reload_from_config();
 
     // attach() runs on every rebuild of a recycled instance, so re-arming here
@@ -420,17 +414,12 @@ void PrinterImageWidget::reload_from_config() {
     // Defer the image work to a later tick so it never runs inside the rebuild.
     schedule_image_refresh();
 
-    // Update printer info overlay
-    // Always visible to maintain consistent flex layout (hidden flag removes from flex).
-    std::string host = config->get<std::string>(config->df() + helix::wizard::MOONRAKER_HOST, "");
-
-    // Show printer name if set, otherwise fall back to printer type, then " " for layout
-    std::string display_name = helix::get_printer_display_name(" ");
+    // Update printer info overlay: the display name, which is the printer name
+    // if set, else the printer type, then the Moonraker host, then " ".
+    const std::string display_name = helix::get_printer_display_name(" ");
     lv_subject_set_string(&s_printer_type_subject, display_name.c_str());
 
-    if (!host.empty() && host != "127.0.0.1" && host != "localhost") {
-    }
-
+    // Always visible to maintain consistent flex layout (hidden flag removes from flex).
     lv_subject_set_int(&s_printer_info_visible, 1);
 }
 
@@ -499,7 +488,6 @@ void PrinterImageWidget::apply_printer_image(bool force) {
         exact_image_.show_scaled(source_path);
     }
 
-    // Schedule cache check after layout resolves
     schedule_cache_check();
 }
 
@@ -710,9 +698,7 @@ void PrinterImageWidget::handle_callout_clicked(CalloutKind kind) {
     }
 }
 
-// ---------------------------------------------------------------------------
 // Live callouts
-// ---------------------------------------------------------------------------
 
 namespace {
 

@@ -52,7 +52,6 @@ void PrintExcludeObjectManager::init() {
         return;
     }
 
-    // Subscribe to excluded objects changes from PrinterState
     excluded_objects_observer_ = helix::ui::observe<int>(
         printer_state_.excluded_objects_state().get_excluded_objects_version_subject(), this,
         [](PrintExcludeObjectManager* self, int) { self->on_excluded_objects_changed(); },
@@ -61,8 +60,8 @@ void PrintExcludeObjectManager::init() {
     // Watchdog: if the print ends (cancel, complete, error, standby) while we still
     // hold optimistic visuals for unconfirmed exclusions, drop them. Guards against
     // the stuck-visual edge case where both the status push and the RPC return fail
-    // to arrive (Klipper crash, network drop, etc). Done silently per UX review —
-    // cancels are usually deliberate and a toast would just be noise.
+    // to arrive (Klipper crash, network drop, etc). Done silently: cancels are
+    // usually deliberate and a toast would just be noise.
     // RAW_PRINT_STATE_OK: subscribes to the WIRE deliberately - asks whether a live gcode
     // queue exists; see on_print_state_changed().
     print_state_observer_ = helix::ui::observe_print_state<PrintExcludeObjectManager>(
@@ -72,7 +71,6 @@ void PrintExcludeObjectManager::init() {
         },
         printer_state_.get_subjects_lifetime());
 
-    // Register long-press callback on gcode viewer
     if (gcode_viewer_) {
         helix::ui::gcode_viewer_set_object_long_press_callback(gcode_viewer_,
                                                                on_object_long_pressed, this);
@@ -154,7 +152,6 @@ void PrintExcludeObjectManager::handle_object_long_press(const char* object_name
         return;
     }
 
-    // Check if there's already a pending exclusion
     if (!pending_exclude_object_.empty()) {
         spdlog::warn(
             "[PrintExcludeObjectManager] Already have pending exclusion for '{}' - ignoring new",
@@ -165,10 +162,8 @@ void PrintExcludeObjectManager::handle_object_long_press(const char* object_name
     spdlog::info("[PrintExcludeObjectManager] Long-press on object: '{}' - showing confirmation",
                  object_name);
 
-    // Store the object name for when confirmation happens
     pending_exclude_object_ = object_name;
 
-    // Configure and show the modal
     exclude_modal_.set_object_name(object_name);
     auto token = lifetime_.token();
     exclude_modal_.set_on_confirm([this, token]() {
@@ -224,7 +219,6 @@ void PrintExcludeObjectManager::handle_exclude_confirmed() {
     exclude_undo_timer_ = lv_timer_create(exclude_undo_timer_cb, kExcludeUndoWindowMs, this);
     lv_timer_set_repeat_count(exclude_undo_timer_, 1);
 
-    // Show toast with "Undo" action button
     const std::string toast_msg = fmt::format(
         fmt::runtime(lv_tr("Excluding \"{}\"...")),
         object_message_name(printer_state_.excluded_objects_state().get_defined_objects(),
@@ -277,7 +271,6 @@ void PrintExcludeObjectManager::handle_exclude_undo() {
 
     pending_exclude_object_.clear();
 
-    // Show confirmation that undo succeeded
     ToastManager::instance().show(ToastSeverity::SUCCESS, lv_tr("Exclusion canceled"), 2000);
 }
 
@@ -303,7 +296,6 @@ void PrintExcludeObjectManager::exclude_undo_timer_cb(lv_timer_t* timer) {
         "[PrintExcludeObjectManager] Undo window expired - sending EXCLUDE_OBJECT for '{}'",
         object_name);
 
-    // Capture token for async callback safety
     auto token = self->lifetime_.token();
 
     // Actually send the command to Klipper via IMoonrakerAPI.
@@ -343,7 +335,6 @@ void PrintExcludeObjectManager::exclude_undo_timer_cb(lv_timer_t* timer) {
 // Observer Callback
 
 void PrintExcludeObjectManager::on_excluded_objects_changed() {
-    // Sync excluded objects from PrinterState (Klipper/Moonraker)
     const auto& klipper_excluded = printer_state_.excluded_objects_state().get_excluded_objects();
 
     // Mirror Klipper's excluded set into our local set. Klipper's `exclude_object.excluded_objects`
@@ -374,7 +365,6 @@ void PrintExcludeObjectManager::on_excluded_objects_changed() {
         awaiting_confirmation_.erase(obj);
     }
 
-    // Update the G-code viewer visual state
     if (gcode_viewer_) {
         // Combine confirmed excluded with any pending exclusion for visual display
         std::unordered_set<std::string> visual_excluded = excluded_objects_;

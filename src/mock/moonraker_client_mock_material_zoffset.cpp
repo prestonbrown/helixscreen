@@ -13,6 +13,7 @@
 //   the material the screen passed in _HELIX_MATERIAL.next, and records it.
 
 #include "core/text_io.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
 
 #include <spdlog/spdlog.h>
@@ -72,7 +73,7 @@ std::string param(const std::string& gcode, const char* name) {
 
 } // namespace
 
-MoonrakerClientMock::MaterialZOffsetMock MoonrakerClientMock::material_zoffset_mock() {
+MoonrakerClientMock::Impl::MaterialZOffsetMock MoonrakerClientMock::Impl::material_zoffset_mock() {
     const char* env = std::getenv("HELIX_MOCK_MATERIAL_ZOFFSET");
     const std::string mode = env ? env : "";
     if (mode == "start_print_vars") {
@@ -84,7 +85,7 @@ MoonrakerClientMock::MaterialZOffsetMock MoonrakerClientMock::material_zoffset_m
     return MaterialZOffsetMock::None;
 }
 
-void MoonrakerClientMock::append_material_zoffset_objects(json& objects) const {
+void MoonrakerClientMock::Impl::append_material_zoffset_objects(json& objects) const {
     auto add = [&objects](const std::string& name) {
         for (const auto& o : objects) {
             if (o.is_string() && o.get<std::string>() == name) {
@@ -109,7 +110,7 @@ void MoonrakerClientMock::append_material_zoffset_objects(json& objects) const {
     }
 }
 
-std::map<std::string, double> MoonrakerClientMock::initial_material_zoffset_values() {
+std::map<std::string, double> MoonrakerClientMock::Impl::initial_material_zoffset_values() {
     // A tuned-looking table, so the Settings rows have something to show.
     switch (material_zoffset_mock()) {
     case MaterialZOffsetMock::StartPrintVars:
@@ -125,7 +126,7 @@ std::map<std::string, double> MoonrakerClientMock::initial_material_zoffset_valu
     return {};
 }
 
-std::map<std::string, std::string> MoonrakerClientMock::material_zoffset_config_files() {
+std::map<std::string, std::string> MoonrakerClientMock::Impl::material_zoffset_config_files() {
     if (material_zoffset_mock() != MaterialZOffsetMock::StartPrintVars) {
         return {};
     }
@@ -143,7 +144,7 @@ std::map<std::string, std::string> MoonrakerClientMock::material_zoffset_config_
                               "gcode:\n"}};
 }
 
-json MoonrakerClientMock::material_zoffset_status_json() const {
+json MoonrakerClientMock::Impl::material_zoffset_status_json() const {
     std::lock_guard<std::mutex> lock(material_zoffset_mutex_);
     json status = json::object();
     switch (material_zoffset_mock()) {
@@ -173,8 +174,8 @@ json MoonrakerClientMock::material_zoffset_status_json() const {
     return status;
 }
 
-MoonrakerClientMock::GcodeResult
-MoonrakerClientMock::gcode_material_zoffset(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_material_zoffset(const std::string& gcode) {
     const MaterialZOffsetMock mode = material_zoffset_mock();
     const std::string cmd = gcode.substr(0, gcode.find_first_of(" \t\n"));
     if (cmd == "SET_GCODE_VARIABLE") {
@@ -234,8 +235,8 @@ MoonrakerClientMock::gcode_material_zoffset(const std::string& gcode) {
     return std::nullopt;
 }
 
-void MoonrakerClientMock::apply_material_zoffset_at_start(const std::string& filament_type,
-                                                          const std::string& filename) {
+void MoonrakerClientMock::Impl::apply_material_zoffset_at_start(const std::string& filament_type,
+                                                                const std::string& filename) {
     const MaterialZOffsetMock mode = material_zoffset_mock();
     if (mode == MaterialZOffsetMock::None) {
         return;

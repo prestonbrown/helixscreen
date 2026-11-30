@@ -8,6 +8,7 @@
 #include "cfs_status_parse.h"
 #include "core/update_queue.h"
 #include "fan_tachometers.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
 #include "printer_state.h"
 #include "test_helpers/backend_harness.h"
@@ -136,7 +137,7 @@ TEST_CASE("The k2 persona's motor_control and fan_feedback frames parse",
     state.init_subjects(false);
     state.fan_state().init_fans({"fan", "heater_fan chamber_fan", "output_pin fan2"});
     state.fan_state().set_tachometers(
-        helix::fan_tach::map_from_config(mock.extra_config_settings()));
+        helix::fan_tach::map_from_config(mock.impl().extra_config_settings()));
     // The bare [fan] carries its own mock rpm; drop it so only the tachometer feeds it.
     frame.erase("fan");
     state.update_from_status(frame);

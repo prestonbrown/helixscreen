@@ -31,7 +31,6 @@
 #include <optional>
 #include <string>
 
-// Clock update interval (1 second)
 static constexpr uint32_t kClockUpdateIntervalMs = 1000;
 
 // Subjects owned by ClockWidget module — created before XML bindings resolve
@@ -117,7 +116,6 @@ void ClockWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
     widget_obj_ = widget_obj;
     parent_screen_ = parent_screen;
 
-    // Populate clock values immediately for initial display
     update_clock();
     // A recycled instance gets a new tree: its face goes back on at the size it last had.
     apply_face();
@@ -296,7 +294,6 @@ void ClockWidget::on_size_changed(int colspan, int rowspan, int width_px, int he
     const lv_font_t* date_font = nullptr;
 
     if (mode == 3) {
-        // Large mode: use responsive XL font for time display
         time_font = theme_manager_get_font("font_xl");
         date_font = theme_manager_get_font("font_heading");
     } else if (mode == 0) {
@@ -409,12 +406,10 @@ void ClockWidget::update_clock() {
         std::string time_str = helix::display_format::format_time(tm_info);
         lv_subject_set_string(&s_time_subject, time_str.c_str());
 
-        // Date — locale-aware formatting
         std::string date_str = helix::locale::format_localized_date(tm_info);
         lv_subject_set_string(&s_date_subject, date_str.c_str());
     }
 
-    // Uptime from /proc/uptime
     char uptime_buf[64];
     format_uptime(uptime_buf, sizeof(uptime_buf));
     lv_subject_set_string(&s_uptime_subject, uptime_buf);

@@ -156,10 +156,8 @@ void TimelapseSettingsOverlay::refresh_macro_card() {
 void TimelapseSettingsOverlay::fetch_settings() {
     if (!api_) {
         spdlog::debug("[{}] No API available, using defaults", get_name());
-        // Use defaults for test mode
         current_settings_ = TimelapseSettings{};
         settings_loaded_ = true;
-        // Update UI with defaults
         if (enable_switch_) {
             lv_obj_remove_state(enable_switch_, LV_STATE_CHECKED);
         }

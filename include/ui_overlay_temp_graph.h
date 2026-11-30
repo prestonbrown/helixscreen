@@ -99,12 +99,13 @@ class TempGraphOverlay : public OverlayBase {
   private:
     static void on_temp_graph_preset_clicked(lv_event_t* e);
     static void on_temp_graph_custom_clicked(lv_event_t* e);
-    /// The material slot of a preset button, named preset_1 to preset_3 in any
-    /// strip (bed_preset_2, chamber_preset_3_tiny), or -1.
+    /// The material slot of a preset button, named <heater>_preset_1 to
+    /// _preset_3 (heater_preset_strip.xml), or -1.
     static int material_preset_slot(const char* widget_name);
-    /// Caps the name of preset button @p button at what the button holds
-    /// beside its macro mark, so a longer name ends in dots inside the button.
-    static void fit_preset_name(lv_obj_t* button);
+    /// Measure material preset button @p button (filament_preset_button.xml) in
+    /// the strip that shows: where its macro mark sits, and which temperature
+    /// line fits.
+    void fit_preset_button(lv_obj_t* button);
 
     friend class TempGraphOverlayTestAccess;
 
@@ -151,8 +152,12 @@ class TempGraphOverlay : public OverlayBase {
 
     // Control strip
     void configure_control_strip();
-    /// Fit the name of every preset button, from the layout as it stands.
+    /// Fit every material preset button of the strip that shows, from the
+    /// layout as it stands.
     void fit_preset_names();
+    /// The page title for the mode, in the UI language: the heater's name, or
+    /// "Temperature" for the graph alone.
+    void apply_title();
 
     // Keypad callback
     static void keypad_value_cb(float value, void* user_data);
@@ -185,17 +190,10 @@ class TempGraphOverlay : public OverlayBase {
     static_assert(kTempGraphVisiblePresets <= helix::presets::kPresetCount,
                   "cannot surface more preset slots than exist");
 
-    /// The nozzle preset buttons of the grid, which the portrait strip repeats
-    /// under the same names, and of the small twin, by slot: the grid's, then
-    /// the twin's. Every strip's preset button has the grid name in its own.
-    static constexpr std::array<std::array<const char*, 2>, kTempGraphVisiblePresets>
-        kPresetButtons{{
-            {{"preset_1", "preset_1_tiny"}},
-            {{"preset_2", "preset_2_tiny"}},
-            {{"preset_3", "preset_3_tiny"}},
-        }};
-    static_assert(kPresetButtons.back()[0] != nullptr,
-                  "a visible preset slot needs its button names");
+    /// The material preset buttons by slot, as each strip's names end:
+    /// nozzle_preset_1, bed_preset_2, chamber_preset_3.
+    static constexpr std::array<const char*, kTempGraphVisiblePresets> kPresetButtons{
+        {"preset_1", "preset_2", "preset_3"}};
 
     /// "Off" + the visible material presets.
     static constexpr int kMaxPresets = 1 + kTempGraphVisiblePresets;
@@ -216,8 +214,8 @@ class TempGraphOverlay : public OverlayBase {
     lv_obj_t* bed_strip_ = nullptr;
     lv_obj_t* chamber_strip_ = nullptr;
     std::vector<SeriesInfo> series_;
-    /// Each series' chip (temp_series_chip.xml): its dot colour and whether the
-    /// series shows (1) or is dimmed (0), by series index.
+    /// Each series' chip (choice_chip.xml): its dot colour and whether the
+    /// series shows (1, the chip lit) or not (0), by series index.
     helix::xml::IndexedSubjectPool chip_color_pool_{"temp_graph_chip_color",
                                                     helix::xml::IndexedSubjectPool::Type::Color};
     helix::xml::IndexedSubjectPool chip_visible_pool_{"temp_graph_chip_visible",
@@ -237,11 +235,19 @@ class TempGraphOverlay : public OverlayBase {
     helix::PrinterState* printer_state_ = nullptr;
     TemperatureService* temp_control_panel_ = nullptr;
 
-    /// Per chamber preset (Off, 1-3): 1 while the configured ceiling allows it.
-    helix::Subject chamber_preset_visible_subjects_[4]{};
-    /// Per chamber preset 1-3: its temperature as the user reads it ("40°C").
-    helix::Subject chamber_preset_text_subjects_[3]{};
-    char chamber_preset_text_bufs_[3][16]{};
+    /// Per preset button (0 Off, 1-3 the material slots), for the strip that
+    /// shows (heater_preset_strip.xml): 1 while it shows (a chamber preset over
+    /// the configured ceiling hides), and the target it sends, deci-degrees.
+    helix::Subject preset_visible_subjects_[kMaxPresets]{};
+    helix::Subject preset_target_subjects_[kMaxPresets]{};
+    /// Per material slot: this heater's temperature for it as the user reads it
+    /// ("205°C"), and 1 while its name fits beside its macro mark.
+    helix::Subject preset_temp_subjects_[kTempGraphVisiblePresets]{};
+    char preset_temp_bufs_[kTempGraphVisiblePresets][16]{};
+    helix::Subject preset_beside_subjects_[kTempGraphVisiblePresets]{};
+    /// The overlay's title (apply_title()).
+    helix::Subject title_subject_{};
+    char title_buf_[64]{};
 
     /// Bound while active: re-words the heater chips on a language switch.
     ObserverGuard language_observer_;
@@ -252,8 +258,6 @@ class TempGraphOverlay : public OverlayBase {
 
     // Subject management
     SubjectManager subjects_;
-
-    // Color palette — uses shared kTempGraphSeriesColors from temp_graph_controller.h
 };
 
 namespace helix::ui {

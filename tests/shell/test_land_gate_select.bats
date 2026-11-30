@@ -69,7 +69,7 @@ row() { # <status> <step>: the table row for step has that status
     run "$GATE"
     [ "$status" -eq 0 ]
     for s in app-build ci-shards slow ui plugin python theme-tokens xml-schema lint-xml \
-        lvgl-event-codes no-mocks splash-link; do
+        lvgl-event-codes no-mocks splash-link packaging-link; do
         row SKIP "$s"
     done
     row PASS quality
@@ -193,6 +193,12 @@ plan_in() { # <root> <changed path>...: "<verdict> <why>" for the ui step in tha
     [[ "$(plan_of quality tests/unit/test_version.cpp)" == run* ]] || fail "verdict differs"
     [[ "$(plan_of no-mocks tests/unit/test_version.cpp)" == skip* ]] || fail "verdict differs"
     python3 "$SELECT" --root "$REPO_ROOT" plan --changed tests/unit/test_version.cpp | grep -q "^# mode	tests"
+}
+
+@test "plan: packaging-link runs for a source or build change and skips a test-only change" {
+    [[ "$(plan_of packaging-link src/remote/jpeg_encode.cpp)" == run* ]] || fail "source did not run it"
+    [[ "$(plan_of packaging-link mk/rules.mk)" == run* ]] || fail "build change did not run it"
+    [[ "$(plan_of packaging-link tests/unit/test_version.cpp)" == skip* ]] || fail "test-only ran it"
 }
 
 @test "plan: python runs whole for scripts/, the C++ readers for src/, nothing for tests/unit or a doc" {

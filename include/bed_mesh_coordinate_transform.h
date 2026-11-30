@@ -78,18 +78,6 @@ double world_z_to_mesh_z(double world_z, double z_center, double z_scale);
  */
 double compute_mesh_z_center(double mesh_min_z, double mesh_max_z);
 
-/**
- * @brief Compute grid plane Z coordinate in world space
- *
- * Calculates the Z coordinate for the base grid plane used in axis rendering.
- * The grid sits at the base of the mesh after centering and scaling.
- *
- * @param z_center Mesh Z center value (from compute_mesh_z_center)
- * @param z_scale Vertical amplification factor
- * @return Grid plane Z coordinate in world space
- */
-double compute_grid_z(double z_center, double z_scale);
-
 // Printer coordinate transforms (Mainsail-style: separate bed grid from mesh)
 // Works with any printer origin (corner at 0,0 or center at origin)
 

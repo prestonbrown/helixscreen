@@ -2123,7 +2123,7 @@ Per-slot error indicators and per-unit error badges, driven by `SlotInfo.error` 
 **Backend integration**:
 - AFC: per-lane error from `status` field + buffer health from `AFC_buffer` objects, attributed to units by `apply_buffer_health_to_units()` (see the AFC section)
 - Happy Hare: system-level error mapped to `current_slot` via `reason_for_pause`
-- Mock: `set_slot_error()` / `set_unit_buffer_health()` + pre-populated errors in AFC mode
+- Mock: `set_slot_error()` / `set_unit_buffer_health()` + pre-populated errors on the AFC rig profiles
 
 ### Clog / flow meter
 

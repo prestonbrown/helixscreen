@@ -45,7 +45,6 @@ enum class ThumbnailOrigin { None, PreSet, Fetched };
  *
  * Thread Safety:
  * - set_api() must be called from main thread only
- * - set_thumbnail_source() must be called from main thread only
  * - Observer callbacks from PrinterState trigger on main thread (LVGL observer)
  * - All lv_subject updates are deferred to main thread via helix::ui::queue_update()
  *
@@ -85,25 +84,6 @@ class ActivePrintMediaManager {
     void set_api(IMoonrakerAPI* api);
 
     /**
-     * @brief Set the original filename for thumbnail lookup
-     *
-     * Call this when starting a print with a modified temp file to override
-     * the filename used for metadata/thumbnail lookup. This handles the case
-     * where Moonraker reports .helix_temp/modified_* but thumbnails are stored
-     * under the original filename.
-     *
-     * @param original_filename The original filename before modification
-     */
-    void set_thumbnail_source(const std::string& original_filename);
-
-    /**
-     * @brief Clear the thumbnail source override
-     *
-     * Called when print ends to reset state for next print.
-     */
-    void clear_thumbnail_source();
-
-    /**
      * @brief Set the thumbnail path directly (bypasses Moonraker API lookup)
      *
      * Call this when starting a print with a pre-extracted thumbnail
@@ -113,7 +93,7 @@ class ActivePrintMediaManager {
      * The caller must supply the identity: this runs at print-start-confirmed
      * time, which can precede the Moonraker print_stats update, so the manager
      * has no reliable filename of its own to attribute the path to. Pass the
-     * same full path handed to set_thumbnail_source() for this print.
+     * print's full path, the original name when a rewritten temp file is printed.
      *
      * @param for_file Gcode filename this thumbnail is for (e.g., "usb/model.gcode")
      * @param path Path to the thumbnail file (e.g., "/tmp/helix/thumbnails/extracted.png")

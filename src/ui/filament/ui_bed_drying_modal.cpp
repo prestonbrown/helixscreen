@@ -11,6 +11,7 @@
 #include "bed_drying_controller.h"
 #include "core/temperature_units.h"
 #include "display_manager.h"
+#include "dryer_text.h"
 #include "filament_op_execute.h"
 #include "i_moonraker_api.h"
 #include "printer_state.h"
@@ -27,7 +28,7 @@ namespace helix::ui {
 using namespace bed_drying;
 
 std::string BedDryingModal::material_label(const Material& m, int bed_c) {
-    return fmt::format("{}  {}  {}h", m.name, helix::units::format_display_temp(bed_c), m.hours);
+    return drying_preset_label(m.name, static_cast<float>(bed_c), m.hours * 60);
 }
 
 bool BedDryingModal::show_owned() {

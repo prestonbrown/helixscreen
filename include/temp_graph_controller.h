@@ -23,6 +23,7 @@
 
 #include "async_lifetime_guard.h"
 #include "core/observer_guard.h"
+#include "temp_graph_palette.h"
 
 #include <chrono>
 #include <cstdint>
@@ -33,31 +34,6 @@
 namespace helix {
 
 class IMoonrakerClient;
-
-// ============================================================================
-// Color palette — shared across all temp graph consumers
-// ============================================================================
-
-static constexpr int kTempGraphPaletteSize = 8;
-
-/// Nord-inspired palette: nozzle red, bed cyan, chamber green, then 5 more.
-///
-/// Deliberately theme-invariant, like the object_color_* palette. These encode
-/// *which sensor a line belongs to*, so they have to stay mutually
-/// distinguishable; semantic theme slots cannot promise that, and on Nord's
-/// light palette primary, info and focus are all #5E81AC, which would draw
-/// three series in one color. Theme-following belongs to the surfaces behind
-/// the data (the graph background reads screen_bg), not to the series.
-///
-/// This array is the only definition. Anything needing a series color indexes
-/// it rather than repeating a literal.
-extern const lv_color_t kTempGraphSeriesColors[kTempGraphPaletteSize];
-
-/// Series color at @p index as 0xRRGGBB, wrapping the palette.
-///
-/// Sensor config is persisted as JSON ints, so the lv_color_t -> hex
-/// conversion lives here instead of being re-inlined at each call site.
-uint32_t temp_graph_series_hex(int index);
 
 // ============================================================================
 // Configuration types
@@ -80,6 +56,9 @@ struct TempGraphSeriesSpec {
     bool show_target = false; ///< Whether this heater has a controllable target
     std::string
         display_name; ///< Label shown in the graph legend; falls back to klipper_name when empty
+    /// Drawn (true) or kept with its history but hidden (false); set_series_visible()
+    /// changes it.
+    bool visible = true;
 };
 
 /**
@@ -254,6 +233,10 @@ class TempGraphController {
 
     /// Rename the series for @p klipper_name in the legend; no-op when absent.
     void set_series_name(const std::string& klipper_name, const std::string& display_name);
+
+    /// Draw series @p klipper_name, or keep it hidden while it goes on recording.
+    /// Survives a rebuild of the graph.
+    void set_series_visible(const std::string& klipper_name, bool visible);
 
   private:
     /// Per-series runtime state (extends the spec with observer handles)

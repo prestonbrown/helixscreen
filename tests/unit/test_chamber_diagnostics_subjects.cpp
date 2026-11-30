@@ -701,26 +701,29 @@ TEST_CASE_METHOD(ChamberTemps, "stock drying status drives the dryer subjects",
                          "filament_temp": 55, "filament_timer": 4, "remaining_seconds": 0}})"));
     CHECK(lv_subject_get_int(ts.get_chamber_dryer_active_subject()) == 1);
     CHECK(text() == "24/55°C");
+    // The heater target stays 0; the chamber's setpoint is the cycle's.
+    CHECK(lv_subject_get_int(ts.get_chamber_effective_target_subject()) == 550);
 
     // 3h 12m left, rounded up to the minute the way the countdown reads.
     ts.update_from_status(nlohmann::json{{"panda_breath", {{"remaining_seconds", 11481}}}});
     CHECK(lv_subject_get_int(ts.get_chamber_dryer_active_subject()) == 1);
-    CHECK(text() == "24/55°C  3:12 " + left);
+    CHECK(text() == "24/55°C \xC2\xB7 3:12 " + left);
 
     // A plateau below target is just a number: the chamber moving updates the
     // readout and nothing else changes.
     ts.update_from_status(nlohmann::json{{"heater_generic panda_breath", {{"temperature", 41.4}}}});
     CHECK(lv_subject_get_int(ts.get_chamber_dryer_active_subject()) == 1);
-    CHECK(text() == "41/55°C  3:12 " + left);
+    CHECK(text() == "41/55°C \xC2\xB7 3:12 " + left);
     helix::units::set_display_temp_unit(helix::units::TempUnit::Fahrenheit);
     helix::units::publish_temp_unit();
     helix::ui::UpdateQueue::instance().drain();
-    CHECK(text() == "106/131°F  3:12 " + left);
+    CHECK(text() == "106/131°F \xC2\xB7 3:12 " + left);
 
     ts.update_from_status(nlohmann::json::parse(R"({"panda_breath": {
         "work_on": false, "filament_drying_active": false, "remaining_seconds": 0}})"));
     CHECK(lv_subject_get_int(ts.get_chamber_dryer_active_subject()) == 0);
     CHECK(text().empty());
+    CHECK(lv_subject_get_int(ts.get_chamber_effective_target_subject()) == 0);
 }
 
 // The dryer capability follows the backend the resolved heater matched, like

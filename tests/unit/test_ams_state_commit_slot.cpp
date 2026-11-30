@@ -23,6 +23,7 @@
 #include "macro_param_cache.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
+#include "moonraker_client_mock_spoolman.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
 #include "settings_manager.h"
@@ -49,7 +50,7 @@ using namespace helix;
 
 namespace {
 
-/// AFC-shaped mock: reports manages_active_spool()==true the way the real AFC
+/// A mock that reports manages_active_spool()==true the way the real AFC
 /// backend does. AmsBackendMock itself never does (it has no firmware behind
 /// it), so the F2LNLQCC regression has to stage the capability here.
 class ManagesActiveSpoolMock : public AmsBackendMock {
@@ -158,9 +159,7 @@ struct CommitFixture : LVGLTestFixture {
 
     /// Same, but with a backend whose manages_active_spool() reports true.
     MoonrakerAPIMock* setup_manages_active_spool(int spoolman_id) {
-        auto owned = std::make_unique<ManagesActiveSpoolMock>(4);
-        owned->set_afc_mode(true);
-        return install(std::move(owned), spoolman_id);
+        return install(std::make_unique<ManagesActiveSpoolMock>(4), spoolman_id);
     }
 
     /// Same, with a backend that switches the spool only on a load.
@@ -620,7 +619,7 @@ TEST_CASE("a fresh load re-sends its spool after the server's active spool was c
 
 TEST_CASE("the bypass feeding asserts the spool linked to it",
           "[ams][commit][spoolman_sync][bypass]") {
-    // AFC-shaped: the backend switches lane spools itself, and has no lane for
+    // The backend switches lane spools itself, as AFC does, and has no lane for
     // the bypass spool.
     CommitFixture f;
     f.setup_manages_active_spool(9);
