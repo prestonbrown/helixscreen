@@ -11,6 +11,7 @@
  */
 
 #include "../../include/belt_tension_types.h"
+#include "../../include/hann_windowed_signal.h"
 #include "../../include/pluck_engine.h"
 #include "belt_test_signals.h"
 
@@ -70,6 +71,39 @@ std::vector<AccelSample> ringing(const std::vector<Line>& lines, float hiss = 1.
 }
 
 } // namespace
+
+TEST_CASE("fine_spectrum is the windowed signal's power at each bin, all three axes",
+          "[belt_tension][pluck_engine]") {
+    // Different lines on each axis, so a mixed-up axis or bin shows.
+    auto s = ringing({{97.37f, 20.0f, 0.4f}});
+    for (size_t i = 0; i < s.size(); ++i) {
+        const float t = static_cast<float>(i) / kRate;
+        s[i].x += 15.0f * std::sin(2.0f * static_cast<float>(M_PI) * 61.3f * t);
+        s[i].z += 9.0f * std::sin(2.0f * static_cast<float>(M_PI) * 143.9f * t);
+    }
+    const FineSpectrum spec = fine_spectrum(s, kRate, 50.0f, 200.0f);
+    REQUIRE(spec.power.size() > 100);
+    CHECK(spec.step_hz <= kFineStepHz);
+
+    std::vector<float> axis(s.size());
+    auto windowed = [&](float AccelSample::*field) {
+        for (size_t i = 0; i < s.size(); ++i) {
+            axis[i] = s[i].*field;
+        }
+        return HannWindowedSignal(axis.data(), axis.size());
+    };
+    const HannWindowedSignal x = windowed(&AccelSample::x);
+    const HannWindowedSignal y = windowed(&AccelSample::y);
+    const HannWindowedSignal z = windowed(&AccelSample::z);
+    double worst = 0.0;
+    for (const float hz : {61.3f, 97.37f, 143.9f, 120.0f, 50.0f + 37.0f * spec.step_hz}) {
+        const size_t k = spec.index(hz);
+        const double omega = 2.0 * M_PI * spec.freq(k) / kRate;
+        const double direct = x.power(omega) + y.power(omega) + z.power(omega);
+        worst = std::max(worst, std::fabs(spec.power[k] - direct) / direct);
+    }
+    CHECK(worst < 1e-4);
+}
 
 TEST_CASE("read_pluck places a belt tone between spectrum steps", "[belt_tension][pluck_engine]") {
     // 97.37 Hz sits 0.03 Hz off the 0.1 Hz grid and between two 2 Hz bins.
@@ -273,19 +307,28 @@ namespace {
 constexpr const char* kSession = "voron_2026_11_30/";
 constexpr float kSessionTarget = 100.0f;
 
+/// The session's sample rate, from its longest recording: one sensor, one rate, so
+/// every window shares the background's spectrum grid.
+float session_rate() {
+    static const float rate =
+        fixture_sample_rate(load_fixture(std::string(kSession) + "quiet.csv"));
+    return rate;
+}
+
 /// The ringing read_pluck is given for a session clip: from the onset (0.25 s into
 /// each clip) plus the strike, for half a second.
-std::vector<AccelSample> session_ring(const std::string& name, float* rate) {
+std::vector<AccelSample> session_ring(const std::string& name) {
     const auto s = load_fixture(std::string(kSession) + name);
-    *rate = fixture_sample_rate(s);
-    const auto first = static_cast<size_t>((0.25f + 0.03f) * *rate);
-    const auto count = static_cast<size_t>(0.5f * *rate);
+    const float rate = session_rate();
+    const auto first = static_cast<size_t>((0.25f + 0.03f) * rate);
+    const auto count = static_cast<size_t>(0.5f * rate);
     REQUIRE(s.size() >= first + count);
     return {s.begin() + static_cast<std::ptrdiff_t>(first),
             s.begin() + static_cast<std::ptrdiff_t>(first + count)};
 }
 
-PluckBackground session_background(float rate) {
+PluckBackground session_background() {
+    const float rate = session_rate();
     return learn_background(load_fixture(std::string(kSession) + "quiet.csv"), rate, kSessionTarget,
                             static_cast<size_t>(0.5f * rate));
 }
@@ -297,9 +340,8 @@ TEST_CASE("read_pluck reads both belts of the 2026-11-30 Voron session",
     // A microphone heard belt A ring at 78 Hz. B was not checked by microphone; the
     // case pins that it reads above A, as it did by ear and by app. b_pluck_6 is the
     // deliberately weak pluck.
-    float rate = 0.0f;
-    session_ring("a_pluck_1.csv", &rate);
-    const PluckBackground background = session_background(rate);
+    const float rate = session_rate();
+    const PluckBackground background = session_background();
     REQUIRE(background.valid());
 
     const auto read_all = [&](const char* belt, float lo, float hi) {
@@ -307,9 +349,8 @@ TEST_CASE("read_pluck reads both belts of the 2026-11-30 Voron session",
         for (int i = 1; i <= 6; ++i) {
             const std::string name = std::string(belt) + "_pluck_" + std::to_string(i) + ".csv";
             INFO("fixture " << name);
-            float r = 0.0f;
             const PluckReading reading =
-                read_pluck(session_ring(name, &r), r, kSessionTarget, &background);
+                read_pluck(session_ring(name), rate, kSessionTarget, &background);
             CHECK(reading.clear);
             CHECK(reading.frequency_hz > lo);
             CHECK(reading.frequency_hz < hi);
@@ -325,15 +366,13 @@ TEST_CASE("read_pluck reads both belts of the 2026-11-30 Voron session",
 
 TEST_CASE("read_pluck finds no belt in a toolhead tap or a frame knock",
           "[belt_tension][pluck_engine]") {
-    float rate = 0.0f;
-    session_ring("tap_1.csv", &rate);
-    const PluckBackground background = session_background(rate);
+    const float rate = session_rate();
+    const PluckBackground background = session_background();
     REQUIRE(background.valid());
     for (const char* name : {"tap_1.csv", "tap_2.csv", "tap_3.csv", "tap_4.csv", "knock_1.csv",
                              "knock_2.csv", "knock_3.csv"}) {
         INFO("fixture " << name);
-        float r = 0.0f;
-        CHECK_FALSE(read_pluck(session_ring(name, &r), r, kSessionTarget, &background).clear);
+        CHECK_FALSE(read_pluck(session_ring(name), rate, kSessionTarget, &background).clear);
     }
 }
 
@@ -412,12 +451,12 @@ TEST_CASE("learn_toolhead finds the 2026-11-30 Voron's toolhead too damped to ri
           "[belt_tension][pluck_engine]") {
     // Past the impact itself, none of the four taps rings a line clear of the quiet
     // recording: there is nothing to guard, and the plucks read as they do without it.
-    float rate = 0.0f;
+    const float rate = session_rate();
     std::vector<std::vector<AccelSample>> taps;
     for (const char* name : {"tap_1.csv", "tap_2.csv", "tap_3.csv", "tap_4.csv"}) {
-        taps.push_back(session_ring(name, &rate));
+        taps.push_back(session_ring(name));
     }
-    const PluckBackground background = session_background(rate);
+    const PluckBackground background = session_background();
     const ToolheadPrint print = learn_toolhead(taps, rate, kSessionTarget, &background);
     CHECK_FALSE(print.valid());
     CHECK(print.stiff());

@@ -21,15 +21,15 @@
  * chordata_belts.py, pluck_freq; GPL-3.0-or-later), where its values were set
  * on real recordings checked against a microphone.
  *
- * The spectrum is read in kFineStepHz steps (the DFT evaluated between the FFT
- * bins, the same as zero padding), and the peak is placed by parabolic
+ * The spectrum is read in steps of at most kFineStepHz (an FFT zero-padded to a
+ * power of two, 0.095 Hz at 3105 samples/s), and the peak is placed by parabolic
  * interpolation on the log spectrum: the two belts of a printer are often a few Hz
  * apart and are matched to a fraction of a Hz, which a 2 Hz bin cannot show.
  */
 
 namespace helix::calibration {
 
-/// Spectrum step. Chordata pads its FFT to about 0.1 Hz bins.
+/// Largest spectrum step. Chordata pads its FFT to about 0.1 Hz bins.
 inline constexpr float kFineStepHz = 0.1f;
 
 /// Where the tone is looked for, as a share of the target frequency.
@@ -46,7 +46,8 @@ inline constexpr float kWeakDb = 6.0f;
 /// on the noise between them.
 inline constexpr float kSelfNoiseHalfWidthHz = 40.0f;
 
-/// Power at evenly spaced frequencies: power[i] is at lo_hz + i * step_hz.
+/// Power at evenly spaced frequencies: power[i] is at lo_hz + i * step_hz. Two
+/// spectra of one sample rate share a grid.
 struct FineSpectrum {
     float lo_hz = 0.0f;
     float step_hz = 0.0f;
@@ -64,6 +65,11 @@ struct FineSpectrum {
 
 /**
  * @brief Power summed over the three axes, each less its mean and Hann-windowed
+ *
+ * The bins of an FFT zero-padded to the smallest power of two that holds the samples
+ * and steps no wider than step_hz, from the first at or above lo_hz to the last at or
+ * below hi_hz.
+ *
  * @return empty for fewer than 4 samples, a non-positive rate or step, or an empty
  *         band; the band is clamped to Nyquist
  */

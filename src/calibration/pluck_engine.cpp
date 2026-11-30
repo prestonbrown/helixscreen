@@ -2,13 +2,12 @@
 
 #include "pluck_engine.h"
 
-#include "hann_windowed_signal.h"
-
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <complex>
 #include <limits>
 
 namespace helix::calibration {
@@ -84,6 +83,56 @@ size_t FineSpectrum::index(float freq_hz) const {
     return std::min(static_cast<size_t>(pos), power.size() - 1);
 }
 
+namespace {
+
+/// In-place radix-2 FFT; size a power of two.
+void fft(std::vector<std::complex<double>>& a) {
+    const size_t n = a.size();
+    for (size_t i = 1, j = 0; i < n; ++i) {
+        size_t bit = n >> 1;
+        for (; j & bit; bit >>= 1) {
+            j ^= bit;
+        }
+        j ^= bit;
+        if (i < j) {
+            std::swap(a[i], a[j]);
+        }
+    }
+    for (size_t len = 2; len <= n; len <<= 1) {
+        const double angle = -2.0 * M_PI / static_cast<double>(len);
+        const std::complex<double> step(std::cos(angle), std::sin(angle));
+        for (size_t i = 0; i < n; i += len) {
+            std::complex<double> w(1.0, 0.0);
+            for (size_t k = 0; k < len / 2; ++k) {
+                const std::complex<double> u = a[i + k];
+                const std::complex<double> v = a[i + k + len / 2] * w;
+                a[i + k] = u + v;
+                a[i + k + len / 2] = u - v;
+                w *= step;
+            }
+        }
+    }
+}
+
+/// One axis less its mean, times the Hann window HannWindowedSignal uses.
+void hann_axis(const std::vector<AccelSample>& samples, float AccelSample::*field,
+               std::vector<double>& out) {
+    const size_t n = samples.size();
+    double mean = 0.0;
+    for (const auto& s : samples) {
+        mean += s.*field;
+    }
+    mean /= static_cast<double>(n);
+    out.resize(n);
+    for (size_t i = 0; i < n; ++i) {
+        const double w =
+            0.5 - 0.5 * std::cos(2.0 * M_PI * static_cast<double>(i) / static_cast<double>(n - 1));
+        out[i] = (static_cast<double>(samples[i].*field) - mean) * w;
+    }
+}
+
+} // namespace
+
 FineSpectrum fine_spectrum(const std::vector<AccelSample>& samples, float sample_rate, float lo_hz,
                            float hi_hz, float step_hz) {
     FineSpectrum out;
@@ -94,33 +143,42 @@ FineSpectrum fine_spectrum(const std::vector<AccelSample>& samples, float sample
     if (!(hi_hz > lo_hz)) {
         return out;
     }
-    const auto count = static_cast<size_t>((hi_hz - lo_hz) / step_hz) + 1;
-
-    // HannWindowedSignal takes each axis less its mean, so gravity on one axis
-    // leaves no line at 0 Hz to leak into the band.
-    const size_t n = samples.size();
-    std::vector<float> signal(n);
-    auto windowed_axis = [&](float AccelSample::*field) {
-        for (size_t i = 0; i < n; ++i) {
-            signal[i] = samples[i].*field;
-        }
-        return HannWindowedSignal(signal.data(), n);
-    };
-    const std::array<HannWindowedSignal, 3> axes{windowed_axis(&AccelSample::x),
-                                                 windowed_axis(&AccelSample::y),
-                                                 windowed_axis(&AccelSample::z)};
-
-    out.lo_hz = lo_hz;
-    out.step_hz = step_hz;
-    std::vector<double> omegas(count);
-    for (size_t i = 0; i < count; ++i) {
-        omegas[i] = 2.0 * M_PI * static_cast<double>(out.freq(i)) / sample_rate;
+    // Zero padding to N points puts the DFT's bins rate / N apart: the power at each
+    // bin is the windowed signal's power at that frequency, the same as the direct sum.
+    size_t n = 1;
+    while (static_cast<float>(n) < sample_rate / step_hz || n < samples.size()) {
+        n <<= 1;
     }
-    std::vector<std::array<double, 3>> power(count);
-    HannWindowedSignal::power(axes, omegas.data(), count, power.data());
-    out.power.resize(count);
-    for (size_t i = 0; i < count; ++i) {
-        out.power[i] = static_cast<float>(power[i][0] + power[i][1] + power[i][2]);
+    const double bin_hz = static_cast<double>(sample_rate) / static_cast<double>(n);
+    const auto k0 = static_cast<size_t>(std::ceil(lo_hz / bin_hz - 1e-6));
+    const auto k1 = std::min(n / 2, static_cast<size_t>(std::floor(hi_hz / bin_hz + 1e-6)));
+    if (k1 < k0) {
+        return out;
+    }
+
+    // Two real axes share one complex transform (x + iy), split by the symmetry of a
+    // real signal's spectrum; z takes a second.
+    std::vector<double> x, y, z;
+    hann_axis(samples, &AccelSample::x, x);
+    hann_axis(samples, &AccelSample::y, y);
+    hann_axis(samples, &AccelSample::z, z);
+    std::vector<std::complex<double>> xy(n), zz(n);
+    for (size_t i = 0; i < samples.size(); ++i) {
+        xy[i] = {x[i], y[i]};
+        zz[i] = {z[i], 0.0};
+    }
+    fft(xy);
+    fft(zz);
+
+    out.lo_hz = static_cast<float>(static_cast<double>(k0) * bin_hz);
+    out.step_hz = static_cast<float>(bin_hz);
+    out.power.resize(k1 - k0 + 1);
+    for (size_t k = k0; k <= k1; ++k) {
+        const std::complex<double> a = xy[k];
+        const std::complex<double> b = std::conj(xy[(n - k) % n]);
+        const double px = std::norm(a + b) / 4.0;
+        const double py = std::norm(a - b) / 4.0;
+        out.power[k - k0] = static_cast<float>(px + py + std::norm(zz[k]));
     }
     return out;
 }
@@ -134,14 +192,30 @@ std::vector<float> running_median_noise(const FineSpectrum& spectrum, float half
     const auto half = static_cast<size_t>(std::max(1.0f, half_width_hz / spectrum.step_hz));
     std::vector<float> window;
     window.reserve(2 * half + 1);
-    for (size_t i = 0; i < n; ++i) {
+    auto median_at = [&](size_t i) {
         const size_t a = i > half ? i - half : 0;
         const size_t b = std::min(n, i + half + 1);
         window.assign(spectrum.power.begin() + static_cast<std::ptrdiff_t>(a),
                       spectrum.power.begin() + static_cast<std::ptrdiff_t>(b));
         auto mid = window.begin() + static_cast<std::ptrdiff_t>(window.size() / 2);
         std::nth_element(window.begin(), mid, window.end());
-        out[i] = *mid;
+        return *mid;
+    };
+    // The median over a window this wide moves little from one step to the next:
+    // it is taken every stride steps and drawn straight between.
+    const size_t stride = std::max<size_t>(1, half / 40);
+    size_t prev = 0;
+    float prev_value = median_at(0);
+    out[0] = prev_value;
+    while (prev + 1 < n) {
+        const size_t next = std::min(n - 1, prev + stride);
+        const float next_value = median_at(next);
+        for (size_t i = prev + 1; i <= next; ++i) {
+            const float t = static_cast<float>(i - prev) / static_cast<float>(next - prev);
+            out[i] = prev_value + t * (next_value - prev_value);
+        }
+        prev = next;
+        prev_value = next_value;
     }
     return out;
 }
@@ -157,18 +231,25 @@ void pluck_spectrum_band(float target_hz, float* lo_hz, float* hi_hz) {
 namespace {
 
 /// Median power per step over windows of n samples, a quarter window apart.
-std::vector<float> median_over_windows(const std::vector<AccelSample>& samples, float sample_rate,
-                                       size_t n, float lo_hz, float hi_hz) {
+FineSpectrum median_over_windows(const std::vector<AccelSample>& samples, float sample_rate,
+                                 size_t n, float lo_hz, float hi_hz) {
+    FineSpectrum grid;
     std::vector<std::vector<float>> specs;
     for (size_t k = 0; k + n <= samples.size(); k += std::max<size_t>(1, n / 4)) {
         const std::vector<AccelSample> seg(samples.begin() + static_cast<std::ptrdiff_t>(k),
                                            samples.begin() + static_cast<std::ptrdiff_t>(k + n));
-        specs.push_back(fine_spectrum(seg, sample_rate, lo_hz, hi_hz).power);
+        FineSpectrum spec = fine_spectrum(seg, sample_rate, lo_hz, hi_hz);
+        if (specs.empty()) {
+            grid.lo_hz = spec.lo_hz;
+            grid.step_hz = spec.step_hz;
+        }
+        specs.push_back(std::move(spec.power));
     }
     if (specs.empty() || specs.front().empty()) {
         return {};
     }
-    std::vector<float> out(specs.front().size());
+    std::vector<float>& out = grid.power;
+    out.resize(specs.front().size());
     std::vector<float> column(specs.size());
     for (size_t i = 0; i < out.size(); ++i) {
         for (size_t w = 0; w < specs.size(); ++w) {
@@ -178,24 +259,22 @@ std::vector<float> median_over_windows(const std::vector<AccelSample>& samples, 
         std::nth_element(column.begin(), mid, column.end());
         out[i] = *mid;
     }
-    return out;
+    return grid;
 }
 
 /// Steady lines in a quiet recording, after Chordata's steady_lines: tops well over
 /// the floor around them, the skirt of a far louder line beside them dropped, each
 /// line's core marked and widened for a fan's wandering speed.
-void find_steady_lines(const std::vector<AccelSample>& quiet, float sample_rate,
-                       PluckBackground& bg) {
+void find_steady_lines(const std::vector<AccelSample>& quiet, float sample_rate, float lo_hz,
+                       float hi_hz, PluckBackground& bg) {
     const auto seg = static_cast<size_t>(
         std::min(kSteadyWindowS * sample_rate, static_cast<float>(quiet.size()) / 1.5f));
     if (seg < static_cast<size_t>(0.25f * sample_rate)) {
         return;
     }
-    FineSpectrum spec = bg.noise; // the same grid
-    spec.power = median_over_windows(quiet, sample_rate, seg, bg.noise.lo_hz,
-                                     bg.noise.freq(bg.noise.power.size() - 1));
-    if (spec.power.size() != bg.noise.power.size()) {
-        return;
+    const FineSpectrum spec = median_over_windows(quiet, sample_rate, seg, lo_hz, hi_hz);
+    if (spec.power.size() != bg.noise.power.size() || spec.lo_hz != bg.noise.lo_hz) {
+        return; // not the noise's grid
     }
     const std::vector<float> floor = running_median_noise(spec, kSteadyFloorHalfWidthHz);
     const auto& p = spec.power;
@@ -258,15 +337,13 @@ PluckBackground learn_background(const std::vector<AccelSample>& quiet, float sa
     }
     float lo = 0.0f, hi = 0.0f;
     pluck_spectrum_band(target_hz, &lo, &hi);
-    bg.noise.power = median_over_windows(quiet, sample_rate, window_samples, lo, hi);
+    bg.noise = median_over_windows(quiet, sample_rate, window_samples, lo, hi);
     if (bg.noise.power.empty()) {
         return bg;
     }
-    bg.noise.lo_hz = lo;
-    bg.noise.step_hz = kFineStepHz;
     bg.window_s = static_cast<float>(window_samples) / sample_rate;
     bg.steady.assign(bg.noise.power.size(), false);
-    find_steady_lines(quiet, sample_rate, bg);
+    find_steady_lines(quiet, sample_rate, lo, hi, bg);
     spdlog::debug("[PluckEngine] background: {} steps, {} steady line(s)", bg.noise.power.size(),
                   bg.lines.size());
     return bg;
@@ -303,7 +380,7 @@ const std::vector<float>* window_noise(const FineSpectrum& s, size_t samples, fl
     }
     // Power grows with the window's length, so only a background learned on windows
     // of this length is this window's noise.
-    if (background->noise.power.size() != s.power.size() ||
+    if (background->noise.power.size() != s.power.size() || background->noise.lo_hz != s.lo_hz ||
         std::fabs(background->window_s * sample_rate - static_cast<float>(samples)) > 1.0f) {
         spdlog::warn("[PluckEngine] background learned for {} steps over {:.3f} s, the window has "
                      "{} steps over {:.3f} s: not this window's background",

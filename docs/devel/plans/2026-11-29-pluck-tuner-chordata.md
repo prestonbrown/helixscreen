@@ -63,6 +63,9 @@ span stays for tension in N). `BELT_TUNER.md` is rewritten at stage 5.
 
 ## CPU
 
-The fine spectrum is computed only where it is read: the F band and twice it, about 2 × 100 Hz
-at 0.1 Hz on a 110 Hz target, so about 2000 frequencies over 1500 to 1900 samples per window.
-`belt_dsp_probe` measures it on CB1 before stage 5 runs it live.
+Measured on the reference CB1 (Allwinner H616), 2026-11-30, 0.5 s windows at 3105 samples/s
+and a 110 Hz target: one `read_pluck` 93 ms, `learn_background` over 3 s of quiet 0.85 s,
+`learn_toolhead` from three taps 0.28 s. The spectrum is a zero-padded FFT (32768 points, 29 ms
+of it); the direct DFT it replaced took 575 ms per pluck and 10 s per background. Each runs once
+per event on a worker thread, never per frame. The K1's MIPS core still needs its own number
+before stage 5 enables it there.
