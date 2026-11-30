@@ -516,7 +516,9 @@ transition, error pulse, heat pulse, flow, output-X slide). Each ticks
 canvas:
 
 - **Flow dots** — `path_point_at()` placing dots along the cached `path_cache`
-  at an animated offset.
+  at an animated offset. The direction and lifetime follow the running operation
+  (`ui_filament_path_canvas_set_action`); with none running, the flow ends with
+  the segment slide.
 - **Heat glow** — a pulsing radial glow at the nozzle/sensor when heating.
 - **Segment-transition tip** — the moving leading edge of filament as it
   advances along the cached path between segments.

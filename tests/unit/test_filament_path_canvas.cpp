@@ -3,6 +3,10 @@
 
 #include "ui_filament_path_canvas.h"
 
+#include "../lvgl_test_fixture.h"
+#include "ams_types.h"
+#include "display_settings_manager.h"
+
 #include "../catch_amalgamated.hpp"
 
 // ============================================================================
@@ -165,4 +169,47 @@ TEST_CASE("recorded box: unmoved widget reads the box as recorded", "[canvas][hi
     REQUIRE(helix::ui::recorded_box_hit({200, 80}, box, origin, origin, 0));
     REQUIRE_FALSE(helix::ui::recorded_box_hit({201, 65}, box, origin, origin, 0));
     REQUIRE(helix::ui::recorded_box_hit({203, 65}, box, origin, origin, 4));
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "FilamentPath: an unload flows toward the spool until the action ends",
+                 "[filament_path][flow]") {
+    struct AnimationsOn {
+        bool was = helix::DisplaySettingsManager::instance().get_animations_enabled();
+        AnimationsOn() {
+            helix::DisplaySettingsManager::instance().set_animations_enabled(true);
+        }
+        ~AnimationsOn() {
+            helix::DisplaySettingsManager::instance().set_animations_enabled(was);
+        }
+    } animations_on;
+
+    lv_obj_t* canvas = ui_filament_path_canvas_create(test_screen());
+    REQUIRE(canvas != nullptr);
+    ui_filament_path_canvas_set_active_slot(canvas, 0);
+    ui_filament_path_canvas_set_filament_segment(canvas,
+                                                 static_cast<int>(helix::PathSegment::LANE));
+    process_lvgl(500);
+
+    // An eject pulls the filament back one sensor and stops short of the spool.
+    ui_filament_path_canvas_set_action(canvas, static_cast<int>(helix::AmsAction::UNLOADING));
+    ui_filament_path_canvas_set_filament_segment(canvas,
+                                                 static_cast<int>(helix::PathSegment::PREP));
+    process_lvgl(500); // past the 300 ms segment slide: the flow outlives it
+    REQUIRE(ui_filament_path_canvas_is_animating(canvas));
+    CHECK(ui_filament_path_canvas_flow_reversed(canvas));
+
+    // The operation ends at a segment that is neither end of the path.
+    ui_filament_path_canvas_set_action(canvas, static_cast<int>(helix::AmsAction::IDLE));
+    process_lvgl(20);
+    CHECK_FALSE(ui_filament_path_canvas_is_animating(canvas));
+
+    // A sensor change with nothing running flows only for its own slide.
+    ui_filament_path_canvas_set_filament_segment(canvas,
+                                                 static_cast<int>(helix::PathSegment::LANE));
+    process_lvgl(20);
+    REQUIRE(ui_filament_path_canvas_is_animating(canvas));
+    process_lvgl(500);
+    CHECK_FALSE(ui_filament_path_canvas_is_animating(canvas));
+    lv_obj_delete(canvas);
 }
