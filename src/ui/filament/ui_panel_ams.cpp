@@ -624,6 +624,7 @@ void AmsPanel::run_close() {
     if (auto* p = get_existing_ams_panel()) {
         p->on_closed();
     }
+    helix::ui::release_closed_ams_trees();
 }
 
 void AmsPanel::hand_off_if_multi_unit(const helix::AmsSystemInfo& info) {
@@ -1421,19 +1422,41 @@ static int s_ams_panel_theme_gen = 0;
 //   2. clear_panel_reference() as the before-delete hook — it destroys the
 //      sidebar/context-menu/modal sub-objects that own widgets in this
 //      subtree, so it must run while the tree is still attached.
+namespace {
+void teardown_ams_panel_ui(bool keep_if_showing);
+} // namespace
+
 void destroy_ams_panel_ui() {
+    teardown_ams_panel_ui(false);
+}
+
+namespace {
+
+void teardown_ams_panel_ui(bool keep_if_showing) {
+    auto hooks = helix::ui::TeardownHooks::before([]() {
+        if (auto* panel = helix::lazy_global_if_exists<AmsPanel>()) {
+            panel->clear_panel_reference();
+        }
+    });
+    if (keep_if_showing) {
+        hooks.keep_after_drain = []() { return helix::nav::is_showing(s_ams_panel_obj); };
+    }
     helix::ui::teardown_overlay_ui(s_ams_panel_obj, "AmsPanel",
                                    helix::ui::TeardownDelete::DetachSubtree, nullptr,
-                                   helix::ui::TeardownHooks::before([]() {
-                                       if (auto* panel = helix::lazy_global_if_exists<AmsPanel>()) {
-                                           panel->clear_panel_reference();
-                                       }
-                                   }));
+                                   std::move(hooks));
 
     helix::ui::SideBand::notify_released(helix::ui::SideBandContent::Ams);
 
     // Note: Widget registrations remain (LVGL doesn't support unregistration)
     // Note: the AmsPanel instance stays for state preservation
+}
+
+} // namespace
+
+void helix::ui::drop_hidden_ams_panel_ui() {
+    if (s_ams_panel_obj && !helix::nav::is_showing(s_ams_panel_obj)) {
+        teardown_ams_panel_ui(true);
+    }
 }
 
 AmsPanel& get_global_ams_panel() {

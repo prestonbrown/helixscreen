@@ -419,6 +419,16 @@ AmsPanel* get_existing_ams_panel();
 void destroy_ams_panel_ui();
 
 namespace helix::ui {
+/**
+ * @brief Destroy the AMS panel UI unless it is showing
+ *
+ * Asked before the teardown and again after its UpdateQueue drain, which can run
+ * a queued open that shows the tree again.
+ */
+void drop_hidden_ams_panel_ui();
+} // namespace helix::ui
+
+namespace helix::ui {
 
 /**
  * @brief Show the filament-error dialog: @p message with AFC's position diagram

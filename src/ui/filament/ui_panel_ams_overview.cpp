@@ -323,6 +323,7 @@ void AmsOverviewPanel::run_close() {
     if (auto* p = helix::lazy_global_if_exists<AmsOverviewPanel>()) {
         p->on_closed();
     }
+    helix::ui::release_closed_ams_trees();
 }
 
 void AmsOverviewPanel::on_closed() {
@@ -1045,15 +1046,37 @@ static void ensure_overview_registered() {
 //   2. clear_panel_reference() as the before-delete hook — it destroys the
 //      sidebar and context-menu sub-objects that own widgets in this subtree,
 //      so it must run while the tree is still attached.
+namespace {
+void teardown_ams_overview_panel_ui(bool keep_if_showing);
+} // namespace
+
 void destroy_ams_overview_panel_ui() {
-    helix::ui::teardown_overlay_ui(
-        s_ams_overview_panel_obj, "AmsOverviewPanel", helix::ui::TeardownDelete::DetachSubtree,
-        nullptr, helix::ui::TeardownHooks::before([]() {
-            if (auto* panel = helix::lazy_global_if_exists<AmsOverviewPanel>()) {
-                panel->clear_panel_reference();
-            }
-        }));
+    teardown_ams_overview_panel_ui(false);
+}
+
+namespace {
+
+void teardown_ams_overview_panel_ui(bool keep_if_showing) {
+    auto hooks = helix::ui::TeardownHooks::before([]() {
+        if (auto* panel = helix::lazy_global_if_exists<AmsOverviewPanel>()) {
+            panel->clear_panel_reference();
+        }
+    });
+    if (keep_if_showing) {
+        hooks.keep_after_drain = []() { return helix::nav::is_showing(s_ams_overview_panel_obj); };
+    }
+    helix::ui::teardown_overlay_ui(s_ams_overview_panel_obj, "AmsOverviewPanel",
+                                   helix::ui::TeardownDelete::DetachSubtree, nullptr,
+                                   std::move(hooks));
     helix::ui::SideBand::notify_released(helix::ui::SideBandContent::Ams);
+}
+
+} // namespace
+
+void helix::ui::drop_hidden_overview_ui() {
+    if (s_ams_overview_panel_obj && !helix::nav::is_showing(s_ams_overview_panel_obj)) {
+        teardown_ams_overview_panel_ui(true);
+    }
 }
 
 AmsOverviewPanel& get_global_ams_overview_panel() {
@@ -1307,19 +1330,6 @@ void AmsOverviewPanel::update_page_bypass_widgets_position() {
 
 namespace {
 
-void drop_hidden_ams_panel_ui() {
-    const AmsPanel* detail = get_existing_ams_panel();
-    if (detail && detail->get_panel() && !helix::nav::is_showing(detail->get_panel())) {
-        destroy_ams_panel_ui();
-    }
-}
-
-void drop_hidden_overview_ui() {
-    if (s_ams_overview_panel_obj && !helix::nav::is_showing(s_ams_overview_panel_obj)) {
-        destroy_ams_overview_panel_ui();
-    }
-}
-
 // Critical memory pressure drops the hidden cached AMS trees, which the small-RAM
 // printers (AD5M/AD5X) need back. Linux only in practice: the monitor is never
 // started on the ESP32.
@@ -1334,8 +1344,8 @@ void ensure_ams_pressure_responder() {
             return;
         }
         helix::ui::queue_update("AMS::drop_hidden_ui", []() {
-            drop_hidden_ams_panel_ui();
-            drop_hidden_overview_ui();
+            helix::ui::drop_hidden_ams_panel_ui();
+            helix::ui::drop_hidden_overview_ui();
         });
     });
 }
@@ -1351,36 +1361,16 @@ void open_ams_overlay(bool built, const std::function<void()>& open) {
     }
 }
 
-// A close that ams_close_drops_trees() allows drops both AMS trees once the
-// closing one is off screen, and the spool renders they filled the cache with; the
-// next open rebuilds under the loading pill. A tree the side band shows, or a
-// reopen already on its way, is left alone (is_showing).
-void release_closed_ams_trees() {
-    lv_subject_t* action = AmsState::instance().get_ams_action_subject();
-    if (!helix::ui::ams_close_drops_trees(
-            AmsPanel::keeps_closed_trees(),
-            action ? static_cast<AmsAction>(lv_subject_get_int(action)) : AmsAction::IDLE,
-            !ModalStack::instance().empty())) {
-        return;
-    }
-    drop_hidden_ams_panel_ui();
-    drop_hidden_overview_ui();
-    helix::ui::spool_render_cache_clear();
-}
-
 // Close callbacks fire once, so every open registers its own.
 void push_ams_overlay(lv_obj_t* root, IPanelLifecycle* lifecycle,
                       helix::OverlayCloseCallback on_closed) {
     helix::nav::register_overlay(root, lifecycle);
-    helix::nav::on_close(root, [on_closed = std::move(on_closed)]() {
-        on_closed();
-        release_closed_ams_trees();
-    });
+    helix::nav::on_close(root, std::move(on_closed));
     helix::nav::push_overlay(root);
 }
 
 void open_ams_overview_panel(int units) {
-    drop_hidden_ams_panel_ui();
+    helix::ui::drop_hidden_ams_panel_ui();
     open_ams_overlay(s_ams_overview_panel_obj != nullptr, [units]() {
         spdlog::info("[AMS] Multi-unit setup ({} units) - showing overview", units);
         auto& overview = get_global_ams_overview_panel();
@@ -1392,11 +1382,28 @@ void open_ams_overview_panel(int units) {
 
 } // namespace
 
+void helix::ui::release_closed_ams_trees() {
+    lv_subject_t* action = AmsState::instance().get_ams_action_subject();
+    if (!ams_close_drops_trees(AmsPanel::keeps_closed_trees(),
+                               action ? static_cast<AmsAction>(lv_subject_get_int(action))
+                                      : AmsAction::IDLE,
+                               !ModalStack::instance().empty())) {
+        return;
+    }
+    // A side band about to take the released tree would build it again at once.
+    if (SideBand::takes_released(SideBandContent::Ams)) {
+        return;
+    }
+    helix::ui::drop_hidden_ams_panel_ui();
+    helix::ui::drop_hidden_overview_ui();
+    spool_render_cache_clear();
+}
+
 void helix::ui::open_ams_detail_panel() {
     if (SideBand::take_open_request(SideBandContent::Ams)) {
         return; // the Filament panel on screen already shows it
     }
-    drop_hidden_overview_ui();
+    helix::ui::drop_hidden_overview_ui();
     const AmsPanel* existing = get_existing_ams_panel();
     open_ams_overlay(existing && existing->get_panel(), []() {
         spdlog::info("[AMS] Single-unit setup - showing detail panel directly");

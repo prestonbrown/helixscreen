@@ -429,6 +429,25 @@ AmsOverviewPanel& get_global_ams_overview_panel();
 void destroy_ams_overview_panel_ui();
 
 namespace helix::ui {
+/**
+ * @brief Destroy the AMS overview UI unless it is showing
+ *
+ * Asked before the teardown and again after its UpdateQueue drain, which can run
+ * a queued open that shows the tree again.
+ */
+void drop_hidden_overview_ui();
+} // namespace helix::ui
+
+namespace helix::ui {
+/**
+ * @brief After an AMS view closes, drop the hidden AMS trees where
+ *        ams_close_drops_trees() allows
+ *
+ * Also empties the spool render cache. Skipped while a side band is about to
+ * take the released tree, and for a tree that is showing again.
+ */
+void release_closed_ams_trees();
+
 /// Which AMS view serves a filament system: one view per unit count.
 enum class AmsView {
     Detail,   ///< A single unit: the AMS panel itself

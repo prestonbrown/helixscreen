@@ -527,3 +527,39 @@ TEST_CASE_METHOD(AmsKeepAliveFixture, "AmsPanel: a stale close callback re-arms 
     close();
     CHECK_FALSE(AmsPanelTestAccess::is_open(*panel));
 }
+
+TEST_CASE_METHOD(AmsKeepAliveFixture,
+                 "AmsPanel: on a small board a re-armed close still drops the panel",
+                 "[ams][keep_alive]") {
+    AmsPanelTestAccess::set_memory_info_source(small_board_host);
+    open();
+    lv_obj_t* root = panel_obj();
+    REQUIRE(root != nullptr);
+
+    // A stale close callback runs while the panel shows: the tree stays, and the
+    // close it re-arms is the one that releases it.
+    helix::nav::clear_on_close(root);
+    AmsPanel::run_close();
+    REQUIRE(panel_obj() == root);
+
+    close();
+    CHECK(panel_obj() == nullptr);
+}
+
+TEST_CASE_METHOD(AmsKeepAliveFixture, "AMS: a drop whose drain runs a queued open keeps the tree",
+                 "[ams][keep_alive]") {
+    open();
+    close();
+    lv_obj_t* root = panel_obj();
+    REQUIRE(root != nullptr);
+    REQUIRE_FALSE(helix::nav::is_showing(root));
+
+    // The open is queued behind nothing and runs inside the drop's drain.
+    helix::ui::queue_update("test::reopen", []() { navigate_to_ams_panel(); });
+    helix::ui::drop_hidden_ams_panel_ui();
+    drain();
+    process_lvgl(50);
+
+    CHECK(panel_obj() == root);
+    CHECK(helix::nav::is_showing(root));
+}
