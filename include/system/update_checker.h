@@ -336,15 +336,15 @@ class UpdateChecker {
         uint64_t threshold_bytes = 0; // threshold required
     };
     /// @param diag Optional diagnostic out-param (for error reporting)
-    /// @param threshold_bytes Required free bytes; 0 → use a 120 MB default
-    ///        for callers without a known download size.
+    /// @param threshold_bytes Required free bytes; 0 → the threshold for an
+    ///        unknown download size (required_download_space_bytes(0)).
     std::string get_download_path(DownloadPathDiag* diag = nullptr,
                                   uint64_t threshold_bytes = 0) const;
 
-    /// Compute the disk-space threshold for an in-app download.
-    /// Returns 1.2x download_bytes + a small buffer when known, else a fixed
-    /// default sized for current release archives. Always honors a 50 MB
-    /// safety floor.
+    /// Free space an in-app download needs before it starts: the archive, plus
+    /// what install.sh then needs beside it to extract (three times the archive
+    /// plus 20 MB, in scripts/lib/installer/release.sh). An unknown size takes
+    /// the largest archive a release ships. Never under 50 MB.
     static uint64_t required_download_space_bytes(uint64_t download_bytes);
 
     /**

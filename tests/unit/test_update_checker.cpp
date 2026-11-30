@@ -1632,28 +1632,22 @@ TEST_CASE("UpdateChecker compute_update_staging_dir derives a safe subdir", "[up
     }
 }
 
-TEST_CASE("UpdateChecker required_download_space_bytes scales with download size",
+TEST_CASE("UpdateChecker required_download_space_bytes asks for what the installer needs",
           "[update_checker]") {
     using UC = UpdateChecker;
+    constexpr uint64_t kMiB = 1024ULL * 1024ULL;
 
-    // Unknown size → fixed default. Bounded both ways so the constant
-    // can't silently drift back up and over-block tight-rootfs devices.
-    auto unknown = UC::required_download_space_bytes(0);
-    REQUIRE(unknown >= 120ULL * 1024 * 1024);
-    REQUIRE(unknown <= 130ULL * 1024 * 1024);
+    // install.sh's extract_release refuses unless TMP_DIR's filesystem holds
+    // three times the archive plus 20 MB, measured with the archive already on
+    // disk beside it: 70 + 3 x 70 + 20, and 500 + 3 x 500 + 20.
+    REQUIRE(UC::required_download_space_bytes(70 * kMiB) == 300 * kMiB);
+    REQUIRE(UC::required_download_space_bytes(500 * kMiB) == 2020 * kMiB);
 
-    // Tiny download → safety floor
-    auto tiny = UC::required_download_space_bytes(1024);
-    REQUIRE(tiny >= 50ULL * 1024 * 1024);
+    // A small archive stays at the safety floor.
+    REQUIRE(UC::required_download_space_bytes(1024) == 50 * kMiB);
 
-    // Realistic 70 MB download → 1.2x + buffer ≈ 94 MB
-    auto realistic = UC::required_download_space_bytes(70ULL * 1024 * 1024);
-    REQUIRE(realistic > 70ULL * 1024 * 1024);
-    REQUIRE(realistic < 110ULL * 1024 * 1024);
-
-    // Large download → scales up
-    auto large = UC::required_download_space_bytes(500ULL * 1024 * 1024);
-    REQUIRE(large > 500ULL * 1024 * 1024);
+    // Unknown size: the same rule for the largest archive a release ships, 80 MB.
+    REQUIRE(UC::required_download_space_bytes(0) == 340 * kMiB);
 }
 
 TEST_CASE("statvfs result wider than 32-bit doesn't truncate", "[update_checker]") {
