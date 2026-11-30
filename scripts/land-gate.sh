@@ -478,9 +478,10 @@ GATE_UNIT_SLOW_MARK="=== land-gate slow tier ==="
 
 # gate_unit <ci selection> <slow selection> <log>: the test-host job that runs
 # ci-shards and slow together (make gate-unit). Its output goes to stdout, the
-# ci-shards log; once it ends, the slow tier's section of <log> is copied to
-# slow.log and its exit status and seconds to slow.result. A signal is passed
-# on to test-host-run.sh, which stops the job on the host.
+# ci-shards log; once it ends, the slow tier's section moves out of <log> into
+# slow.log, so each log holds only its own step and a red row's tail is its
+# own, and the slow tier's exit status and seconds go to slow.result. A signal
+# is passed on to test-host-run.sh, which stops the job on the host.
 gate_unit() {
     local log=$3 pid rc=0
     "$TEST_HOST_RUN" gate-unit "GATE_CI_NPROCS=$CI_SHARDS" "GATE_CI_SHARD_TIMEOUT=$CI_SHARD_TIMEOUT" \
@@ -493,7 +494,8 @@ gate_unit() {
     done
     trap - TERM INT HUP
     awk -v mark="$GATE_UNIT_SLOW_MARK" -v slow="$LAND_GATE_LOGDIR/slow.log" \
-        -v result="$LAND_GATE_LOGDIR/slow.result" '
+        -v result="$LAND_GATE_LOGDIR/slow.result" -v own="$log.own" '
+        BEGIN { printf "" > own }
         $0 == mark { inslow = 1; printf "" > slow; next }
         inslow && index($0, mark " exit ") == 1 {
             split(substr($0, length(mark) + 7), f, " ")
@@ -501,7 +503,8 @@ gate_unit() {
             print f[1], f[3] > result
             inslow = 0; next
         }
-        inslow { print > slow }' "$log"
+        inslow { print > slow; next }
+        { print > own }' "$log" && mv -f "$log.own" "$log"
     return "$rc"
 }
 

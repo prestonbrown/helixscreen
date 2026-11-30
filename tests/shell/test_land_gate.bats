@@ -61,6 +61,7 @@ case "$1" in
         mark=""
         for a in "$@"; do case "$a" in GATE_UNIT_SLOW_MARK=*) mark=${a#*=} ;; esac; done
         echo "host ci-shards output"
+        [ "${RC_host_ci:-0}" = 0 ] || echo "x Shard 3 had test failures"
         [ -z "${HOST_GATE_UNIT_DIES:-}" ] || exit 1
         echo "$mark"
         echo "host slow output"
@@ -203,6 +204,18 @@ row() { # <status> <step>: the table row for step has that status
     [ "$status" -eq 0 ]
     [ -s "$CALLS.env" ]
     [ "$(grep -cvx "host-run gate 1" "$CALLS.env")" -eq 0 ]
+}
+
+@test "a red CI-layout run's log ends with the shard failure, not the slow tier's output" {
+    TEST_HOST=1 RC_host_ci=1 run "$GATE"
+    [ "$status" -eq 1 ]
+    row FAIL ci-shards
+    grep -qx "x Shard 3 had test failures" "$LAND_GATE_LOGDIR/ci-shards.log"
+    refute_grep "host slow output" "$LAND_GATE_LOGDIR/ci-shards.log"
+    refute_grep "$MARK" "$LAND_GATE_LOGDIR/ci-shards.log"
+    [ "$(cat "$LAND_GATE_LOGDIR/slow.log")" = "host slow output" ]
+    contains "x Shard 3 had test failures" "$output"
+    lacks "host slow output" "$output"
 }
 
 @test "a red slow tier on the test host fails its own row and the gate, not ci-shards" {
