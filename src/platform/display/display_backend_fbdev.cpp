@@ -11,6 +11,7 @@
 #include "env_knobs.h"
 #include "fbdev_signal_clear.h"
 #include "fbdev_size_helper.h"
+#include "fbdev_unblank.h"
 #include "framebuffer_fill.h"
 #include "input_device_scanner.h"
 #include "pending_startup_warnings.h"
@@ -869,32 +870,7 @@ bool DisplayBackendFbdev::unblank_display() {
         return false;
     }
 
-    // 1. Unblank the display via framebuffer ioctl
-    if (ioctl(fd, FBIOBLANK, FB_BLANK_UNBLANK) != 0) {
-        spdlog::warn("[Fbdev Backend] FBIOBLANK unblank failed: {}", strerror(errno));
-        // Continue anyway - some drivers don't support this but pan may still work
-    } else {
-        spdlog::info("[Fbdev Backend] Display unblanked via FBIOBLANK");
-    }
-
-    // 2. Get screen info and reset pan position to (0,0)
-    // This ensures we're drawing to the visible portion of the framebuffer
-    struct fb_var_screeninfo var_info;
-    if (ioctl(fd, FBIOGET_VSCREENINFO, &var_info) != 0) {
-        spdlog::warn("[Fbdev Backend] FBIOGET_VSCREENINFO failed: {}", strerror(errno));
-        close(fd);
-        // The unblank above stands and the function still reports true; only the
-        // pan reset is lost.
-    } else {
-        var_info.yoffset = 0;
-        if (ioctl(fd, FBIOPAN_DISPLAY, &var_info) != 0) {
-            spdlog::debug("[Fbdev Backend] FBIOPAN_DISPLAY failed: {} (may be unsupported)",
-                          strerror(errno));
-        } else {
-            spdlog::info("[Fbdev Backend] Display pan reset to yoffset=0");
-        }
-    }
-
+    helix::fbdev::unblank(fd);
     close(fd);
 
     // NOTE: Allwinner backlight control is NOT done here!
