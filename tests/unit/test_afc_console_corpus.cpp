@@ -38,6 +38,7 @@
 #include "ui_update_queue.h"
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/afc_test_access.h"
 #include "../test_helpers/gcode_narration_router_test_access.h"
 #include "ams_backend_afc.h"
 #include "ams_state.h"
@@ -89,11 +90,18 @@ constexpr int kStepFeed = 3;
 constexpr int kStepPoop = 4;
 constexpr int kStepLoad = 7;
 
+/// AFC as stock AFC.cfg configures it, tool_cut on: its steps carry the cut.
+std::unique_ptr<AmsBackendAfc> stock_afc() {
+    auto afc = std::make_unique<AmsBackendAfc>(nullptr, nullptr);
+    AfcTestAccess::system_info(*afc).tip_method = TipMethod::CUT;
+    return afc;
+}
+
 void reset_step_baseline() {
     AmsState::instance().init_subjects(true);
     AmsState::instance().set_active_step_operation(StepOperationType::LOAD_SWAP);
     AmsState::instance().set_narration_phase(-1, "");
-    AmsState::instance().set_backend(std::make_unique<AmsBackendAfc>(nullptr, nullptr));
+    AmsState::instance().set_backend(stock_afc());
 }
 
 int step_after(GcodeNarrationRouter& router, const std::string& line) {

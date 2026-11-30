@@ -2781,9 +2781,8 @@ TEST_CASE("AFC hub cutter info parsed", "[ams][afc][hub][phase2]") {
 
     // System info should reflect cutter availability
     auto sys_info = helper.get_system_info();
-    // AFC always advertises TipMethod::CUT - but we should parse cut field
-    // to know if cutter is actually present/configured
-    REQUIRE(sys_info.tip_method == TipMethod::CUT);
+    // The hub reports no cutter and AFC.cfg has not said otherwise: no tip step.
+    REQUIRE(sys_info.tip_method == TipMethod::NONE);
 }
 
 TEST_CASE("AFC extruder speeds parsed", "[ams][afc][extruder][phase2]") {
@@ -3477,19 +3476,12 @@ TEST_CASE("AFC lane reset is refused while the toolhead holds filament", "[ams][
     }
 }
 
-TEST_CASE("AFC attribution survives the filament_loaded derivation", "[ams][afc][recovery]") {
-    // The bug this pins: parse_afc_state() derives filament_loaded from
-    // `loaded_lane`, which PREFERS current_lane (= AFC.current_loading). No
-    // shipped AFC build publishes an explicit filament_loaded key, so naming a
-    // lane in current_lane sets filament_loaded true as a side effect.
+TEST_CASE("AFC failed load attributes its lane and loads nothing", "[ams][afc][recovery]") {
+    // A failed TOOL_LOAD leaves AFC.current_lane naming the lane it worked on
+    // while current_load stays null. The lane is attributed for recovery, and
+    // nothing reads as loaded at the toolhead.
     //
-    // A toolhead guard reading filament_loaded is therefore mutually exclusive
-    // with attribution: the attributed arm could never fire, and recovery was
-    // only ever reachable through the unattributed all-lanes fallback #1182
-    // removes. Removing that fallback while the guard still read filament_loaded
-    // would have deleted per-lane recovery outright rather than narrowing it.
-    //
-    // Driven through feed_afc_state() on purpose — with set_active_load_lane()
+    // Driven through feed_afc_state() on purpose: with set_active_load_lane()
     // the derivation never runs and this test cannot fail.
     AmsBackendAfcTestHelper helper;
     helper.initialize_test_lanes_with_slots(4);
@@ -3498,14 +3490,50 @@ TEST_CASE("AFC attribution survives the filament_loaded derivation", "[ams][afc]
     helper.set_hub_sensor("Turtle_1", true);
     helper.set_lane_load_sensor(0, true);
 
-    // A failed TOOL_LOAD: AFC names the lane it was working, the toolhead never
-    // received anything, so current_load stays null.
     helper.feed_afc_state({{"current_lane", "lane1"}, {"current_load", nullptr}});
 
     REQUIRE(helper.get_active_load_lane() == "lane1");
     REQUIRE(helper.get_toolhead_lane().empty());
-    REQUIRE(helper.get_system_info().filament_loaded); // the derivation, unchanged
-    REQUIRE(helper.can_recover_lane_position(0));      // and recovery still offered
+    CHECK_FALSE(helper.get_system_info().filament_loaded);
+    CHECK(helper.get_system_info().current_slot == -1);
+    REQUIRE(helper.can_recover_lane_position(0)); // recovery still offered
+}
+
+TEST_CASE("AFC enable_bypass is allowed after a failed load left current_lane set",
+          "[ams][afc][bypass]") {
+    AmsBackendAfcTestHelper helper;
+    helper.set_running(true);
+    helper.initialize_test_lanes(4);
+    helper.set_supports_bypass(true);
+    // A failed load: AFC still names the lane it worked, nothing reached the toolhead.
+    helper.feed_afc_state(
+        {{"current_state", "Idle"}, {"current_lane", "lane2"}, {"current_load", nullptr}});
+    helper.set_tool_start_sensor(false);
+    helper.clear_captured_gcodes();
+
+    AmsError err = helper.enable_bypass();
+
+    CHECK(err.result == AmsResult::SUCCESS);
+    CHECK(helper.has_gcode_starting_with("SET_FILAMENT_SENSOR"));
+}
+
+TEST_CASE("AFC names the lane its own load works until the toolhead holds it",
+          "[ams][afc][loading_slot]") {
+    AmsBackendAfcTestHelper helper;
+    helper.initialize_test_lanes_with_slots(4);
+    helper.set_running(true);
+
+    // TOOL_LOAD from the console: current_lane names the lane, current_load is still null.
+    helper.feed_afc_state(
+        {{"current_state", "Loading"}, {"current_lane", "lane3"}, {"current_load", nullptr}});
+    REQUIRE(helper.get_system_info().current_slot == -1);
+    CHECK(helper.get_system_info().operation_working_slot == 2);
+    CHECK(helper.get_system_info().loading_slot() == 2);
+
+    // The toolhead holds it: the lane is seated, no longer a loading lane.
+    helper.feed_afc_state({{"current_state", "Idle"}, {"current_load", "lane3"}});
+    CHECK(helper.get_system_info().current_slot == 2);
+    CHECK(helper.get_system_info().loading_slot() == -1);
 }
 
 TEST_CASE("AFC lane reset is refused for a lane routed direct (no hub)", "[ams][afc][recovery]") {
@@ -5570,6 +5598,27 @@ TEST_CASE("AFC's eject queue is an operation the action does not show",
 
     helper.complete_pending_unload(); // the queue is empty
     CHECK_FALSE(helper.get_system_info().hidden_operation);
+}
+
+TEST_CASE("AFC's eject queue shows no step bar until it completes",
+          "[ams][afc][eject][stepmodel]") {
+    AmsBackendAfcTestHelper helper;
+    helper.initialize_test_lanes_with_slots(4);
+    helper.set_running(true);
+    helper.defer_lane_unload_complete = true;
+    AfcTestAccess::system_info(helper).tip_method = TipMethod::CUT;
+    REQUIRE_FALSE(helper.get_operation_step_model(StepOperationType::UNLOAD).steps.empty());
+
+    REQUIRE(helper.eject_lane(0).success());
+    REQUIRE(helper.get_system_info().hidden_operation);
+    CHECK(helper.get_operation_step_model(StepOperationType::UNLOAD).suppressed);
+    CHECK(helper.get_operation_step_model(StepOperationType::LOAD_FRESH).suppressed);
+
+    helper.complete_pending_unload();
+    REQUIRE_FALSE(helper.get_system_info().hidden_operation);
+    const auto model = helper.get_operation_step_model(StepOperationType::UNLOAD);
+    CHECK_FALSE(model.suppressed);
+    CHECK_FALSE(model.steps.empty());
 }
 
 TEST_CASE("AFC eject_lane drains queue in order on each completion",
@@ -7843,6 +7892,7 @@ TEST_CASE("AFC narration ignores unrelated lines", "[unit][ams][afc][narration]"
 TEST_CASE("AFC LOAD_SWAP template mirrors AFC's real CHANGE_TOOL order",
           "[unit][ams][afc][narration]") {
     AmsBackendAfcTestHelper afc;
+    AfcTestAccess::system_info(afc).tip_method = TipMethod::CUT; // AFC.cfg: tool_cut on
     auto tmpl = afc.toolchange_phase_template(StepOperationType::LOAD_SWAP);
     REQUIRE_FALSE(tmpl.empty());
     auto idx = [&](const std::string& id) {
@@ -7898,8 +7948,33 @@ TEST_CASE("AFC LOAD_FRESH and UNLOAD templates match the real sequences",
     // body, so the same first-occurrence order as LOAD_SWAP.
     REQUIRE(ids(StepOperationType::LOAD_FRESH) ==
             std::vector<std::string>{"heat", "feed", "poop", "brush", "kick", "load"});
-    // TOOL_UNLOAD alone: heat, cut/form tip, then pull back to the lane.
+    // TOOL_UNLOAD alone: heat, the tip step AFC.cfg configures, then pull back to the lane.
+    AfcTestAccess::system_info(afc).tip_method = TipMethod::CUT;
     REQUIRE(ids(StepOperationType::UNLOAD) == std::vector<std::string>{"heat", "cut", "unload"});
+}
+
+TEST_CASE("AFC unload and swap steps carry the tip step AFC.cfg configures",
+          "[unit][ams][afc][narration][tip_method]") {
+    AmsBackendAfcTestHelper afc;
+    auto ids = [&](StepOperationType op) {
+        std::vector<std::string> out;
+        for (const auto& p : afc.toolchange_phase_template(op))
+            out.push_back(p.id);
+        return out;
+    };
+    SECTION("form_tip on, no cutter: a tip-forming step") {
+        AfcTestAccess::system_info(afc).tip_method = TipMethod::TIP_FORM;
+        CHECK(ids(StepOperationType::UNLOAD) ==
+              std::vector<std::string>{"heat", "form_tip", "unload"});
+        CHECK(ids(StepOperationType::LOAD_SWAP)[1] == "form_tip");
+        CHECK(afc.match_narration_phase("AFC-TIP-FORM: Step 2: Retraction & Nozzle Separation") ==
+              std::optional<std::string>("form_tip"));
+    }
+    SECTION("neither, or not known yet: no tip step") {
+        AfcTestAccess::system_info(afc).tip_method = TipMethod::NONE;
+        CHECK(ids(StepOperationType::UNLOAD) == std::vector<std::string>{"heat", "unload"});
+        CHECK(ids(StepOperationType::LOAD_SWAP)[1] == "unload");
+    }
 }
 
 TEST_CASE("AFC get_operation_step_model mirrors the narration phase template",
@@ -9377,6 +9452,44 @@ TEST_CASE("AFC no-op load resolves on the macro ack", "[ams][afc][dispatch][1183
     REQUIRE(h.trace().back() == AmsAction::IDLE);
 }
 
+TEST_CASE("AFC console load routes the lane it works, an eject keeps none",
+          "[ams][afc][dispatch][toolchange]") {
+    AfcDispatchAckHelper h;
+    h.feed_afc({{"current_state", "Idle"}, {"current_load", nullptr}, {"current_lane", nullptr}});
+    REQUIRE(h.get_system_info().path_active_slot() == -1);
+
+    // TOOL_LOAD typed at the console: AFC names the lane only in current_lane, and no
+    // toolchange target comes with it.
+    h.feed_afc({{"current_state", "Loading"}, {"current_lane", "lane3"}});
+    REQUIRE(h.get_system_info().action == AmsAction::LOADING);
+    REQUIRE(h.get_system_info().pending_target_slot == -1);
+    REQUIRE(h.get_system_info().current_slot == -1);
+    REQUIRE(h.get_system_info().operation_working_slot == 2);
+    CHECK(h.get_system_info().path_active_slot() == 2);
+
+    // An eject with nothing seated has no lane to route.
+    h.feed_afc({{"current_state", "Ejecting"}});
+    REQUIRE(h.get_system_info().action == AmsAction::UNLOADING);
+    CHECK(h.get_system_info().path_active_slot() == -1);
+}
+
+TEST_CASE("AFC frame without current_load leaves the loaded lane seated", "[ams][afc][dispatch]") {
+    AfcDispatchAckHelper h;
+    h.feed_afc({{"current_load", "lane1"}});
+    REQUIRE(h.get_system_info().filament_loaded);
+    REQUIRE(h.get_system_info().current_slot == 0);
+
+    // A frame that does not mention current_load says nothing about the toolhead.
+    h.feed_afc({{"current_lane", nullptr}});
+    CHECK(h.get_system_info().filament_loaded);
+    CHECK(h.get_system_info().current_slot == 0);
+
+    // An explicit null current_load is the unload.
+    h.feed_afc({{"current_load", nullptr}});
+    CHECK_FALSE(h.get_system_info().filament_loaded);
+    CHECK(h.get_system_info().current_slot == -1);
+}
+
 namespace helix {
 /// AFC against a real MoonrakerAPI over the mock client, with no execute_gcode
 /// override, so the macro ack reaches dispatch_operation through the base
@@ -9921,4 +10034,33 @@ TEST_CASE("AFC toolchanger: only the carriage's own fault marks the docked heads
 
     helper.feed_status_update(nlohmann::json{{"toolchanger", {{"status", "ready"}}}});
     CHECK_FALSE(helper.fault_concerns_carriage());
+}
+
+TEST_CASE("AFC tip method takes a hub's cut from its own status", "[ams][afc][hub][tip_method]") {
+    AmsBackendAfcTestHelper helper;
+    helper.initialize_test_lanes_with_slots(4);
+    helper.set_discovered_lanes({"lane1", "lane2", "lane3", "lane4"}, {"Turtle_1"});
+    // AFC.cfg not loaded: nothing known yet.
+    AfcTestAccess::update_tip_method_from_config(helper);
+    REQUIRE(helper.get_system_info().tip_method == TipMethod::NONE);
+
+    SECTION("the hub reports a cutter: a cut, whatever AFC.cfg carries") {
+        helper.feed_afc_hub("Turtle_1", {{"state", false}, {"cut", true}});
+        CHECK(helper.get_system_info().tip_method == TipMethod::CUT);
+    }
+    SECTION("the hub reports none (the V0's 'cut': False): AFC.cfg decides") {
+        helper.feed_afc_hub("Turtle_1", {{"state", false}, {"cut", false}});
+        CHECK(helper.get_system_info().tip_method == TipMethod::NONE);
+        AfcTestAccess::afc_config(helper) = std::make_unique<AfcConfigManager>(nullptr);
+        AfcTestAccess::afc_config(helper)->load_from_string("[AFC]\nform_tip: True\n",
+                                                            "AFC/AFC.cfg");
+        AfcTestAccess::update_tip_method_from_config(helper);
+        CHECK(helper.get_system_info().tip_method == TipMethod::TIP_FORM);
+    }
+    SECTION("the hubs are rediscovered: a hub no longer listed keeps no cutter") {
+        helper.feed_afc_hub("Turtle_1", {{"state", false}, {"cut", true}});
+        REQUIRE(helper.get_system_info().tip_method == TipMethod::CUT);
+        helper.feed_afc_state({{"hubs", {"Turtle_2"}}});
+        CHECK(helper.get_system_info().tip_method == TipMethod::NONE);
+    }
 }

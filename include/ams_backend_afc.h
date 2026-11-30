@@ -414,6 +414,9 @@ class AmsBackendAfc : public AmsSubscriptionBackend {
     /// correctly (S1) and to surface brush/clean/cut/poop/kick steps (S2).
     [[nodiscard]] std::vector<ToolchangePhase>
     toolchange_phase_template(StepOperationType op) const override;
+    /// The step bar follows the action, so an eject queue (hidden_operation), which the action
+    /// does not show, has no steps to bar.
+    [[nodiscard]] OperationStepModel get_operation_step_model(StepOperationType op) const override;
     [[nodiscard]] std::optional<std::string>
     match_narration_phase(const std::string& narration) const override;
 
@@ -1076,6 +1079,11 @@ class AmsBackendAfc : public AmsSubscriptionBackend {
      */
     void parse_afc_hub(const std::string& hub_name, const nlohmann::json& data);
 
+    /// Set @p unit's hub sensor fields from hub_sensors_ through the hubs its unit
+    /// object lists, else a hub named after it. Leaves them alone when neither
+    /// names one. Must be called with mutex_ held.
+    void apply_unit_hub_sensor_locked(AmsUnit& unit) const;
+
     /**
      * @brief Parse AFC_buffer object for buffer health and fault data
      *
@@ -1687,6 +1695,17 @@ class AmsBackendAfc : public AmsSubscriptionBackend {
     /// Temporary: will be replaced by direct Moonraker status query when AFC
     /// exposes tool_cut/form_tip in get_status().
     void update_tip_method_from_config();
+    /// tip_method from tip_config_ and the hubs' own `cut` status. Must be called with mutex_ held.
+    void refresh_tip_method_locked();
+    /// What AFC.cfg says about the tip, once it has loaded.
+    struct TipConfig {
+        bool tool_cut = false;
+        bool hub_cut = false;
+        bool form_tip = false;
+    };
+    std::optional<TipConfig> tip_config_;
+    /// Each hub's `cut` from its AFC_hub status object.
+    std::unordered_map<std::string, bool> hub_cut_;
 
     /// Helper to get macro variable as float
     float get_macro_var_float(const std::string& key, float default_val) const;

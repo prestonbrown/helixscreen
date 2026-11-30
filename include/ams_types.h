@@ -2023,15 +2023,34 @@ struct AmsSystemInfo {
     }
 
     /**
+     * @brief The lane an operation is feeding toward a toolhead it has not reached yet
+     *
+     * With nothing seated (current_slot < 0) and an operation running: the
+     * toolchange or load target, else the lane the operation works. -1 otherwise.
+     * A mid-print toolchange spends its load half here, and that lane's sensors
+     * read empty until its filament arrives.
+     */
+    [[nodiscard]] int loading_slot() const {
+        if (current_slot >= 0 || action == AmsAction::IDLE || action == AmsAction::ERROR) {
+            return -1;
+        }
+        return pending_target_slot >= 0 ? pending_target_slot : operation_working_slot;
+    }
+
+    /**
      * @brief The lane the filament path draws as active
      *
      * The destination of a toolchange under way, else the seated slot. An
      * unload is still retracting the seated strand, so it keeps the seated
-     * lane even while the toolchange already names its target.
+     * lane even while the toolchange already names its target. A load that
+     * names no target (a console or macro load) routes the lane it works.
      */
     [[nodiscard]] int path_active_slot() const {
         if (pending_target_slot >= 0 && action != AmsAction::UNLOADING) {
             return pending_target_slot;
+        }
+        if (current_slot < 0 && action == AmsAction::LOADING) {
+            return operation_working_slot;
         }
         return current_slot;
     }
