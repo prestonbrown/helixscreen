@@ -519,6 +519,12 @@ AmsSystemInfo AmsBackendAfc::get_system_info() const {
         else if (toolhead_holds_unowned_strand_locked())
             info.operation_detail = kToolheadStrandDetail;
     }
+    // A load AFC runs on its own (TOOL_LOAD from the console or a macro) names its lane only in
+    // current_lane until the toolhead holds it: that is the lane the operation works.
+    if (info.operation_working_slot < 0 && toolhead_lane_.empty() && !active_load_lane_.empty() &&
+        ams_action_is_busy(info.action)) {
+        info.operation_working_slot = slots_.index_of(active_load_lane_);
+    }
     // Each unit with a toolhead sensor carries its reading, for the path to draw.
     const bool head_reads = toolhead_sensor_reads_locked();
     for (auto& unit : info.units)
