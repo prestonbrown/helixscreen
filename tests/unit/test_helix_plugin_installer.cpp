@@ -67,11 +67,6 @@ TEST_CASE("HelixPluginInstaller reads its URL source at decision time", "[plugin
 
     live = "ws://203.0.113.7:7125/websocket";
     CHECK_FALSE(installer.is_local_moonraker());
-
-    SECTION("a pinned URL wins over the source") {
-        installer.set_websocket_url("ws://localhost:7125/websocket");
-        CHECK(installer.is_local_moonraker());
-    }
 }
 
 TEST_CASE("HelixPluginInstaller is_local_moonraker WSS handling", "[plugin_installer]") {
@@ -81,11 +76,11 @@ TEST_CASE("HelixPluginInstaller is_local_moonraker WSS handling", "[plugin_insta
         // own URL and refuses to claim locality when it cannot.
         helix::HelixPluginInstaller installer;
 
-        installer.set_websocket_url("ws://localhost:7125/websocket");
+        installer.set_url_source([] { return std::string("ws://localhost:7125/websocket"); });
         REQUIRE(installer.is_local_moonraker());
-        installer.set_websocket_url("ws://127.0.0.1:7125/websocket");
+        installer.set_url_source([] { return std::string("ws://127.0.0.1:7125/websocket"); });
         REQUIRE(installer.is_local_moonraker());
-        installer.set_websocket_url("ws://[::1]:7125/websocket");
+        installer.set_url_source([] { return std::string("ws://[::1]:7125/websocket"); });
         REQUIRE(installer.is_local_moonraker());
 
         // 203.0.113.0/24 is TEST-NET-3 (RFC 5737) — reserved for documentation
@@ -93,11 +88,11 @@ TEST_CASE("HelixPluginInstaller is_local_moonraker WSS handling", "[plugin_insta
         // machine. An RFC1918 literal would not: is_moonraker_on_same_host()
         // scans local interfaces, and a dev box or CI runner can legitimately
         // hold 192.168.x.x.
-        installer.set_websocket_url("ws://203.0.113.7:7125/websocket");
+        installer.set_url_source([] { return std::string("ws://203.0.113.7:7125/websocket"); });
         REQUIRE_FALSE(installer.is_local_moonraker());
 
         // No URL at all is not evidence of locality — auto-install must not fire.
-        installer.set_websocket_url("");
+        installer.set_url_source([] { return std::string(""); });
         REQUIRE_FALSE(installer.is_local_moonraker());
     }
 
@@ -105,14 +100,14 @@ TEST_CASE("HelixPluginInstaller is_local_moonraker WSS handling", "[plugin_insta
         helix::HelixPluginInstaller installer;
 
         // WSS localhost should be detected as local
-        installer.set_websocket_url("wss://localhost:7125/websocket");
+        installer.set_url_source([] { return std::string("wss://localhost:7125/websocket"); });
         REQUIRE(installer.is_local_moonraker() == true);
 
-        installer.set_websocket_url("wss://127.0.0.1:7125/websocket");
+        installer.set_url_source([] { return std::string("wss://127.0.0.1:7125/websocket"); });
         REQUIRE(installer.is_local_moonraker() == true);
 
         // WSS remote should not be detected as local
-        installer.set_websocket_url("wss://192.168.1.100:7125/websocket");
+        installer.set_url_source([] { return std::string("wss://192.168.1.100:7125/websocket"); });
         REQUIRE(installer.is_local_moonraker() == false);
     }
 }
@@ -132,20 +127,20 @@ TEST_CASE("HelixPluginInstaller", "[plugin_installer]") {
         REQUIRE(installer.is_local_moonraker() == false);
 
         // When set to localhost, should return true
-        installer.set_websocket_url("ws://localhost:7125/websocket");
+        installer.set_url_source([] { return std::string("ws://localhost:7125/websocket"); });
         REQUIRE(installer.is_local_moonraker() == true);
 
-        installer.set_websocket_url("ws://127.0.0.1:7125/websocket");
+        installer.set_url_source([] { return std::string("ws://127.0.0.1:7125/websocket"); });
         REQUIRE(installer.is_local_moonraker() == true);
 
-        installer.set_websocket_url("ws://[::1]:7125/websocket");
+        installer.set_url_source([] { return std::string("ws://[::1]:7125/websocket"); });
         REQUIRE(installer.is_local_moonraker() == true);
 
         // When set to remote, should return false
-        installer.set_websocket_url("ws://192.168.1.100:7125/websocket");
+        installer.set_url_source([] { return std::string("ws://192.168.1.100:7125/websocket"); });
         REQUIRE(installer.is_local_moonraker() == false);
 
-        installer.set_websocket_url("ws://printer.local:7125/websocket");
+        installer.set_url_source([] { return std::string("ws://printer.local:7125/websocket"); });
         REQUIRE(installer.is_local_moonraker() == false);
     }
 
@@ -554,7 +549,7 @@ TEST_CASE("HelixPluginInstaller local install error handling", "[plugin_installe
         helix::HelixPluginInstaller installer;
 
         // Set to remote URL
-        installer.set_websocket_url("ws://192.168.1.100:7125/websocket");
+        installer.set_url_source([] { return std::string("ws://192.168.1.100:7125/websocket"); });
 
         const auto result = install_to_completion(installer);
 
@@ -710,7 +705,7 @@ TEST_CASE("HelixPluginInstaller uninstall_local error handling", "[plugin_instal
         helix::HelixPluginInstaller installer;
 
         // Set to remote URL
-        installer.set_websocket_url("ws://192.168.1.100:7125/websocket");
+        installer.set_url_source([] { return std::string("ws://192.168.1.100:7125/websocket"); });
 
         bool callback_called = false;
         Outcome callback_outcome = Outcome::SUCCESS;
@@ -747,7 +742,7 @@ TEST_CASE("HelixPluginInstaller uninstall_local error handling", "[plugin_instal
 
     SECTION("uninstall_local handles nullptr callback safely") {
         helix::HelixPluginInstaller installer;
-        installer.set_websocket_url("ws://192.168.1.100:7125/websocket");
+        installer.set_url_source([] { return std::string("ws://192.168.1.100:7125/websocket"); });
 
         // Should not crash with nullptr callback
         installer.uninstall_local(nullptr);

@@ -3454,6 +3454,11 @@ void PrintSelectPanel::on_preflight_remap() {
 }
 
 void PrintSelectPanel::arm_plugin_prompt_recheck() {
+    // A sleeping display runs no timer; its wake runs the recheck.
+    if (DisplayManager* dm = DisplayManager::instance(); dm && dm->is_display_sleeping()) {
+        plugin_prompt_timer_.reset();
+        return;
+    }
     if (plugin_prompt_timer_) {
         return;
     }
@@ -3491,10 +3496,6 @@ void PrintSelectPanel::maybe_prompt_plugin_install() {
         return;
     case PluginTurnStep::WaitForScreen:
         plugin_prompt_wait_ = step;
-        if (DisplayManager* dm = DisplayManager::instance(); dm && dm->is_display_sleeping()) {
-            plugin_prompt_timer_.reset();
-            return;
-        }
         arm_plugin_prompt_recheck();
         return;
     case PluginTurnStep::Go:

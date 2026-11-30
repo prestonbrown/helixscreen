@@ -92,16 +92,10 @@ class HelixPluginInstaller {
      * @brief Where the installer reads the Moonraker WebSocket URL, each time it decides
      *
      * The owning panel hands it a reader of its API's live URL, so the answer never
-     * waits on an observer to have copied the URL over first. Without a source (or
-     * while it returns an empty string), the URL from set_websocket_url() is used.
+     * waits on an observer to have copied the URL over first. Without a source there
+     * is no URL, and a caller that must tell local from remote waits for one.
      */
     void set_url_source(std::function<std::string()> source);
-    /**
-     * @brief Pin the WebSocket URL, for a caller with no API to read it from
-     *
-     * A non-empty pinned URL wins over the url source.
-     */
-    void set_websocket_url(const std::string& url);
     /**
      * @brief Whether a Moonraker URL is known yet
      *
@@ -321,9 +315,8 @@ class HelixPluginInstaller {
     /// again clears them itself.
     friend struct HelixPluginInstallerTestAccess;
 
-    std::string websocket_url_;
     std::function<std::string()> url_source_;
-    /// The pinned URL if there is one, else the source's.
+    /// The source's URL now; empty without a source.
     [[nodiscard]] std::string current_websocket_url() const;
     std::atomic<PluginInstallState> state_{PluginInstallState::IDLE};
 
