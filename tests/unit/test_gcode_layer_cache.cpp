@@ -318,6 +318,19 @@ TEST_CASE("GCodeLayerCache adaptive mode", "[gcode][cache]") {
     }
 }
 
+TEST_CASE("GCodeLayerCache sizes its budget as soon as adaptive mode is enabled",
+          "[gcode][cache]") {
+    GCodeLayerCache cache(64u * 1024 * 1024);
+    REQUIRE(cache.memory_budget_bytes() == 64u * 1024 * 1024);
+
+    // Bounds one value wide: whatever memory the host reports, the adaptive
+    // budget is that value.
+    const size_t kForcedBudget = 200u * 1024 * 1024;
+    cache.set_adaptive_mode(true, 15, kForcedBudget, kForcedBudget);
+
+    CHECK(cache.memory_budget_bytes() == kForcedBudget);
+}
+
 TEST_CASE("GCodeLayerCache adapts below 1GB-class total RAM", "[gcode][cache]") {
     struct Case {
         size_t total_mb;

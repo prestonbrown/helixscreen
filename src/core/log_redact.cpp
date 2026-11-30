@@ -703,7 +703,10 @@ std::string ips_in_text(std::string_view text) {
 namespace {
 
 // nmcli names a network as `SSID 'name'` ("No network with SSID 'x' found").
-std::string single_quoted_after(std::string_view text, std::string_view key) {
+/// Apply ssid() to the text between each @p key, which ends in its opening
+/// quote, and the matching @p quote. A quote preceded by a backslash is part
+/// of the name when @p escaped (wpa_supplicant writes \" inside one).
+std::string quoted_after(std::string_view text, std::string_view key, char quote, bool escaped) {
     std::string out;
     out.reserve(text.size());
     size_t i = 0;
@@ -714,7 +717,11 @@ std::string single_quoted_after(std::string_view text, std::string_view key) {
             break;
         }
         const size_t begin = hit + key.size();
-        const size_t close = text.find('\'', begin);
+        size_t close = text.find(quote, begin);
+        while (escaped && close != std::string_view::npos && close > begin &&
+               text[close - 1] == '\\') {
+            close = text.find(quote, close + 1);
+        }
         const size_t end = close == std::string_view::npos ? text.size() : close;
         out.append(text.substr(i, begin - i));
         if (end > begin) {
@@ -772,7 +779,44 @@ std::string names_in_text(std::string_view text) {
             out.push_back('"');
         i = quoted && end < text.size() ? end + 1 : end;
     }
-    return single_quoted_after(out, "SSID '");
+    // " ssid \"" with its leading space leaves `bssid "` and `scan_ssid "` alone.
+    return quoted_after(quoted_after(out, "SSID '", '\'', false), " ssid \"", '"', true);
+}
+
+std::string names_in_text(std::string_view text, std::string_view known_name) {
+    // The shapes first, so a name they hold is tokenized once, the same way.
+    const std::string shaped = names_in_text(text);
+    if (known_name.empty()) {
+        return shaped;
+    }
+    // The name counts only where it stands alone: inside a longer word ("a" in
+    // "password") it is that word's text, and next to a '#' it is part of a
+    // net# token the shape pass wrote.
+    const auto separates = [](char c) { return !is_word_char(c) && c != '#'; };
+    const std::string token = ssid(known_name);
+    std::string out;
+    out.reserve(shaped.size());
+    size_t i = 0;
+    size_t from = 0;
+    while (true) {
+        const size_t hit = shaped.find(known_name, from);
+        if (hit == std::string::npos) {
+            break;
+        }
+        const size_t end = hit + known_name.size();
+        const bool alone = (hit == 0 || separates(shaped[hit - 1])) &&
+                           (end == shaped.size() || separates(shaped[end]));
+        if (!alone) {
+            from = hit + 1;
+            continue;
+        }
+        out.append(shaped, i, hit - i);
+        out.append(token);
+        i = end;
+        from = end;
+    }
+    out.append(shaped, i, std::string::npos);
+    return out;
 }
 
 } // namespace helix::redact

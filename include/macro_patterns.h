@@ -41,6 +41,36 @@ inline const std::vector<std::string>& clean_nozzle() {
 }
 
 /**
+ * @brief Macro names that mean "purge or prime the nozzle"
+ *
+ * Read by PrinterDiscovery's macro scan (purge_line_macro_, the backing store
+ * for has_purge_line_macro()) and by StandardMacros' Purge slot detection.
+ * Bed purge lines (PURGE_LINE, PRIME_LINE, LINE_PURGE, and INTRO_LINE on
+ * Prusa-style configs) and in-place purges (PURGE, PURGE_FILAMENT) both answer
+ * "this printer can purge on command". INTRO_LINE ranks last so a printer that
+ * also defines a conventional name keeps it.
+ */
+inline const std::vector<std::string>& purge() {
+    static const std::vector<std::string> kPatterns = {
+        "PURGE", "PURGE_LINE", "PRIME_LINE", "PURGE_FILAMENT", "LINE_PURGE", "INTRO_LINE"};
+    return kPatterns;
+}
+
+/**
+ * @brief Macro names that mean "heat soak the chamber or bed"
+ *
+ * Read by PrinterDiscovery's macro scan (heat_soak_macro_, which backs the
+ * heat-soak capability and pre-print option) and by StandardMacros' HeatSoak
+ * slot detection. BED_SOAK ranks last: a bed-only soak is the weaker reading
+ * of the slot, taken only when nothing chamber-wide is defined.
+ */
+inline const std::vector<std::string>& heat_soak() {
+    static const std::vector<std::string> kPatterns = {"HEAT_SOAK", "CHAMBER_SOAK", "SOAK",
+                                                       "BED_SOAK"};
+    return kPatterns;
+}
+
+/**
  * @brief Macro names that mean "park the toolhead"
  *
  * Read by StandardMacros' ParkToolhead slot detection. Matching is exact-name

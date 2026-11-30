@@ -1328,7 +1328,8 @@ static std::string sanitize_command_for_log(const std::string& cmd) {
         size_t psk_pos = cmd.find(" psk ");
         return cmd.substr(0, psk_pos + 5) + "\"[REDACTED]\"";
     }
-    return cmd;
+    // SET_NETWORK <id> ssid "<name>" carries the network name.
+    return helix::redact::names_in_text(cmd);
 }
 
 void WifiBackendWpaSupplicant::reopen_ctrl_locked() {

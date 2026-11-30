@@ -222,19 +222,6 @@ constexpr float kFullGradientHeight = 50.0f; ///< Objects shorter than this get 
 
 } // namespace depth_shading
 
-/// Compute depth-based brightness factor for fake-3D shading in FRONT view.
-///
-/// Combines Z-height gradient (bottom=40%, top=100%) with subtle Y-depth fade
-/// (front=100%, back=85%). Used by both the full-scene layer renderer and
-/// per-object thumbnail renderer.
-///
-/// @param avg_z  Average Z of the segment
-/// @param z_min  Minimum Z of the model/object bounding box
-/// @param z_max  Maximum Z of the bounding box
-/// @param avg_y  Average Y of the segment
-/// @param y_min  Minimum Y of the model/object bounding box
-/// @param y_max  Maximum Y of the bounding box
-/// @return Brightness multiplier in [~0.34, 1.0]
 namespace depth_shading {
 /// How much headroom-proportional light apply_shading() adds on top of the
 /// multiply. Chosen so a black filament gains real form without a light one
@@ -301,6 +288,19 @@ inline uint8_t apply_shading(uint8_t c, float brightness) {
     return static_cast<uint8_t>(out + 0.5f);
 }
 
+/// Compute depth-based brightness factor for fake-3D shading in FRONT view.
+///
+/// Combines Z-height gradient (bottom=40%, top=100%) with subtle Y-depth fade
+/// (front=100%, back=85%). Used by both the full-scene layer renderer and
+/// per-object thumbnail renderer.
+///
+/// @param avg_z  Average Z of the segment
+/// @param z_min  Minimum Z of the model/object bounding box
+/// @param z_max  Maximum Z of the bounding box
+/// @param avg_y  Average Y of the segment
+/// @param y_min  Minimum Y of the model/object bounding box
+/// @param y_max  Maximum Y of the bounding box
+/// @return Brightness multiplier in [~0.34, 1.0]
 inline float compute_depth_brightness(float avg_z, float z_min, float z_max, float avg_y,
                                       float y_min, float y_max) {
     constexpr float EPSILON = 0.001f;

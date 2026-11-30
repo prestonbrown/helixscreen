@@ -44,24 +44,12 @@ BackendTraits comparable(const AmsBackendMock& mock, const BackendTraits& real) 
     return t;
 }
 
-template <class Real> void check_persona(void (AmsBackendMock::*set_persona)(bool)) {
-    AmsBackendMock mock(4);
-    if (set_persona) {
-        (mock.*set_persona)(true);
-    }
-    CHECK(comparable(mock, Real::kTraits) == Real::kTraits);
-}
-
 } // namespace
 
-TEST_CASE("Mock personas answer their real backend's traits",
+TEST_CASE("The mock's default persona answers Happy Hare's traits",
           "[ams][mock][traits][tool_switcher][1784]") {
-    SECTION("Happy Hare (default persona)") {
-        check_persona<AmsBackendHappyHare>(nullptr);
-    }
-    SECTION("AFC") {
-        check_persona<AmsBackendAfc>(&AmsBackendMock::set_afc_mode);
-    }
+    const AmsBackendMock mock(4);
+    CHECK(comparable(mock, AmsBackendHappyHare::kTraits) == AmsBackendHappyHare::kTraits);
 }
 
 TEST_CASE("Mock environment sensors follow the configured environment mode",
@@ -280,34 +268,6 @@ TEST_CASE("A backend with no dryer interface reports no dryer", "[ams][traits][d
         CHECK_FALSE(dryer.supported);
         CHECK_FALSE(dryer.active);
     }
-}
-
-TEST_CASE("Mock AFC load leaves only the new lane loaded", "[ams][mock][traits]") {
-    AmsBackendMock mock(4);
-    mock.set_afc_mode(true);
-    mock.set_operation_delay(0);
-    REQUIRE(mock.start());
-    REQUIRE(mock.has_per_slot_loaded_authority());
-
-    const int prior = mock.get_current_slot();
-    REQUIRE(prior >= 0);
-    REQUIRE(mock.slot_is_actively_loaded(prior));
-
-    int target = -1;
-    for (int i = 0; i < mock.get_system_info().total_slots; ++i) {
-        if (i != prior && mock.get_slot_info(i).status == SlotStatus::AVAILABLE) {
-            target = i;
-            break;
-        }
-    }
-    REQUIRE(target >= 0);
-
-    REQUIRE(mock.load_filament(target).success());
-    mock.wait_for_operation_thread();
-
-    CHECK(mock.slot_is_actively_loaded(target));
-    CHECK_FALSE(mock.slot_is_actively_loaded(prior));
-    mock.stop();
 }
 
 // Runout ownership

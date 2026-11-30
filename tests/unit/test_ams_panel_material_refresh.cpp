@@ -16,10 +16,9 @@
  * each slot's material from the backend. With that line removed, the final
  * assertion below fails: the label stays "PLA".
  *
- * The test builds a real AmsPanel, renders slot 0 = PLA, edits ONLY the
- * material to PETG in the backend (color unchanged, no slots_version bump, so
- * only on_activate() can refresh it), calls on_activate(), and asserts the
- * label updated.
+ * The test builds a real AmsPanel over the production AFC backend, renders
+ * slot 0 = PLA, has AFC report ONLY a new material, PETG, for the lane (color
+ * unchanged), calls on_activate(), and asserts the label updated.
  */
 
 #include "ui_ams_sidebar.h"
@@ -30,12 +29,10 @@
 #include "ui_spool_canvas.h"
 
 #include "../test_fixtures.h"
-#include "../test_helpers/backend_user_edit.h"
-#include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "ams_types.h"
+#include "test_helpers/afc_wire.h"
 
-#include <memory>
 #include <string>
 
 #include "../catch_amalgamated.hpp"
@@ -76,25 +73,20 @@ std::string slot0_material_text(AmsPanel& panel) {
     return std::string(lv_label_get_text(material_label));
 }
 
+/// AFC reports a new material for lane 1, its color unchanged.
+template <typename Afc> void report_lane1_material(Afc& afc, const char* material) {
+    afc.fire_status({{"AFC_stepper lane1", {{"material", material}}}});
+}
+
 } // namespace
 
 TEST_CASE_METHOD(XMLTestFixture, "AmsPanel slot material stays correct across nav-away/back (#981)",
                  "[ui_integration][ams][regression][981]") {
-    // 1. AFC mock backend (single HUB unit, 4 slots, slot 0 LOADED/present).
-    //    Pin slot 0's material to PLA, leaving its color at the mock default.
-    auto mock = std::make_unique<AmsBackendMock>(4);
-    mock->set_afc_mode(true);
-    REQUIRE(mock->start().success());
-
-    {
-        SlotInfo info = mock->get_slot_info(0);
-        info.material = "PLA";
-        REQUIRE(helix::test::apply_edit(*mock, 0, info).success());
-    }
-
-    auto* backend = mock.get();
-    AmsState::instance().set_backend(std::move(mock));
+    // 1. The --test printer's Box Turtle on the production AFC backend: lane 1 is
+    //    in the toolhead and holds PLA.
     AmsState::instance().init_subjects(true); // before XML creation so bindings resolve
+    helix::test::RegisteredAfc<> afc;
+    auto* backend = &*afc;
     AmsState::instance().sync_from_backend();
 
     // 2. Build the real AmsPanel exactly as production does.
@@ -125,11 +117,7 @@ TEST_CASE_METHOD(XMLTestFixture, "AmsPanel slot material stays correct across na
     //    reflect the new material, driven by the reactive subject rather than an
     //    on_activate() imperative re-read.
     panel.on_deactivate(DeactivateReason::NavigateAway);
-    {
-        SlotInfo info = backend->get_slot_info(0);
-        info.material = "PETG"; // color_rgb left untouched — the #981 case
-        REQUIRE(helix::test::apply_edit(*backend, 0, info).success());
-    }
+    report_lane1_material(*backend, "PETG"); // color left untouched — the #981 case
     AmsState::instance().sync_from_backend();
     process_lvgl(20);
 
@@ -145,7 +133,6 @@ TEST_CASE_METHOD(XMLTestFixture, "AmsPanel slot material stays correct across na
     panel.clear_panel_reference();
     lv_obj_delete(panel_obj);
     process_lvgl(10);
-    AmsState::instance().set_backend(nullptr);
 }
 
 TEST_CASE_METHOD(XMLTestFixture,
@@ -159,19 +146,9 @@ TEST_CASE_METHOD(XMLTestFixture,
     // never re-read the label. Fix: sync_from_backend()/update_slot() now treat
     // a material delta like a color/status delta and bump slots_version, so the
     // label refreshes on the SAME sync frame — no nav-away/on_activate needed.
-    auto mock = std::make_unique<AmsBackendMock>(4);
-    mock->set_afc_mode(true);
-    REQUIRE(mock->start().success());
-
-    {
-        SlotInfo info = mock->get_slot_info(0);
-        info.material = "PLA";
-        REQUIRE(helix::test::apply_edit(*mock, 0, info).success());
-    }
-
-    auto* backend = mock.get();
-    AmsState::instance().set_backend(std::move(mock));
     AmsState::instance().init_subjects(true);
+    helix::test::RegisteredAfc<> afc;
+    auto* backend = &*afc;
     AmsState::instance().sync_from_backend();
 
     register_ams_widgets_and_xml_once();
@@ -194,11 +171,7 @@ TEST_CASE_METHOD(XMLTestFixture,
 
     // Change ONLY the material (color untouched), then sync. No on_activate,
     // no unrelated slot change — the material delta itself must drive the label.
-    {
-        SlotInfo info = backend->get_slot_info(0);
-        info.material = "PETG"; // color_rgb left untouched
-        REQUIRE(helix::test::apply_edit(*backend, 0, info).success());
-    }
+    report_lane1_material(*backend, "PETG"); // color left untouched
     AmsState::instance().sync_from_backend();
     process_lvgl(20);
 
@@ -209,16 +182,12 @@ TEST_CASE_METHOD(XMLTestFixture,
     panel.clear_panel_reference();
     lv_obj_delete(panel_obj);
     process_lvgl(10);
-    AmsState::instance().set_backend(nullptr);
 }
 
 TEST_CASE_METHOD(XMLTestFixture, "AmsPanel activation builds its slots once",
                  "[ui_integration][ams]") {
-    auto mock = std::make_unique<AmsBackendMock>(4);
-    mock->set_afc_mode(true);
-    REQUIRE(mock->start().success());
-    AmsState::instance().set_backend(std::move(mock));
     AmsState::instance().init_subjects(true);
+    helix::test::RegisteredAfc<> afc;
     AmsState::instance().sync_from_backend();
 
     register_ams_widgets_and_xml_once();
@@ -256,5 +225,4 @@ TEST_CASE_METHOD(XMLTestFixture, "AmsPanel activation builds its slots once",
     panel.clear_panel_reference();
     lv_obj_delete(panel_obj);
     process_lvgl(10);
-    AmsState::instance().set_backend(nullptr);
 }

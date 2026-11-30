@@ -23,6 +23,7 @@
 
 #include "../test_fixtures.h"
 #include "ams_backend_mock.h"
+#include "test_helpers/afc_wire.h"
 
 #include <string>
 
@@ -123,8 +124,7 @@ TEST_CASE_METHOD(XMLTestFixture, "selector menu: the servo row shows only on a l
                  "[xml][context-menu][ams]") {
     REQUIRE(register_component("ams_selector_menu"));
     AmsBackendMock linear(4); // a Happy Hare style selector
-    AmsBackendMock hub(4);
-    hub.set_afc_mode(true);
+    helix::test::StartedAfc<> hub;
     REQUIRE(linear.get_topology() == PathTopology::LINEAR);
     REQUIRE(hub.get_topology() == PathTopology::HUB);
     // The row's subject outlives each show, so each menu must set its own.
