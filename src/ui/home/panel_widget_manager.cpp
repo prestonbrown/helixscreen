@@ -1385,9 +1385,7 @@ PanelWidgetManager::populate_widgets(const std::string& panel_id, lv_obj_t* cont
                 if (gap <= 0 || gap >= GridLayout::TRACKS_PER_CELL || span + gap > max_span) {
                     continue;
                 }
-                // A span the minimum-first pass cut for this grid stays a property of
-                // this grid: the growth is drawn but never persisted over the
-                // authored span (#1216), and neither is the origin it shifted.
+                // A span cut for this grid is drawn grown but never persisted (#1216).
                 int& want_span = column_axis ? p.want_colspan : p.want_rowspan;
                 int& want_origin = column_axis ? p.want_col : p.want_row;
                 const bool unreduced = span == want_span;
