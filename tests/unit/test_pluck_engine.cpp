@@ -14,6 +14,7 @@
 #include "../../include/pluck_engine.h"
 #include "belt_test_signals.h"
 
+#include <algorithm>
 #include <cmath>
 #include <fstream>
 #include <sstream>
@@ -206,6 +207,75 @@ TEST_CASE("read_pluck reads belt B of the reference Voron at 82 Hz",
         REQUIRE(r.found);
         CHECK(r.frequency_hz > 80.5f);
         CHECK(r.frequency_hz < 83.5f);
+    }
+}
+
+namespace {
+
+constexpr const char* kSession = "voron_2026_11_30/";
+constexpr float kSessionTarget = 100.0f;
+
+/// The ringing read_pluck is given for a session clip: from the onset (0.25 s into
+/// each clip) plus the strike, for half a second.
+std::vector<AccelSample> session_ring(const std::string& name, float* rate) {
+    const auto s = load_fixture(std::string(kSession) + name);
+    *rate = fixture_sample_rate(s);
+    const auto first = static_cast<size_t>((0.25f + 0.03f) * *rate);
+    const auto count = static_cast<size_t>(0.5f * *rate);
+    REQUIRE(s.size() >= first + count);
+    return {s.begin() + static_cast<std::ptrdiff_t>(first),
+            s.begin() + static_cast<std::ptrdiff_t>(first + count)};
+}
+
+PluckBackground session_background(float rate) {
+    return learn_background(load_fixture(std::string(kSession) + "quiet.csv"), rate, kSessionTarget,
+                            static_cast<size_t>(0.5f * rate));
+}
+
+} // namespace
+
+TEST_CASE("read_pluck reads both belts of the 2026-11-30 Voron session",
+          "[belt_tension][pluck_engine]") {
+    // A microphone heard belt A ring at 78 Hz. B was not checked by microphone; the
+    // case pins that it reads above A, as it did by ear and by app. b_pluck_6 is the
+    // deliberately weak pluck.
+    float rate = 0.0f;
+    session_ring("a_pluck_1.csv", &rate);
+    const PluckBackground background = session_background(rate);
+    REQUIRE(background.valid());
+
+    const auto read_all = [&](const char* belt, float lo, float hi) {
+        std::vector<float> hz;
+        for (int i = 1; i <= 6; ++i) {
+            const std::string name = std::string(belt) + "_pluck_" + std::to_string(i) + ".csv";
+            INFO("fixture " << name);
+            float r = 0.0f;
+            const PluckReading reading =
+                read_pluck(session_ring(name, &r), r, kSessionTarget, &background);
+            CHECK(reading.clear);
+            CHECK(reading.frequency_hz > lo);
+            CHECK(reading.frequency_hz < hi);
+            hz.push_back(reading.frequency_hz);
+        }
+        std::sort(hz.begin(), hz.end());
+        return (hz[2] + hz[3]) / 2.0f;
+    };
+    const float a = read_all("a", 78.0f, 80.0f);
+    const float b = read_all("b", 79.5f, 82.5f);
+    CHECK(b - a > 1.0f);
+}
+
+TEST_CASE("read_pluck finds no belt in a toolhead tap or a frame knock",
+          "[belt_tension][pluck_engine]") {
+    float rate = 0.0f;
+    session_ring("tap_1.csv", &rate);
+    const PluckBackground background = session_background(rate);
+    REQUIRE(background.valid());
+    for (const char* name : {"tap_1.csv", "tap_2.csv", "tap_3.csv", "tap_4.csv", "knock_1.csv",
+                             "knock_2.csv", "knock_3.csv"}) {
+        INFO("fixture " << name);
+        float r = 0.0f;
+        CHECK_FALSE(read_pluck(session_ring(name, &r), r, kSessionTarget, &background).clear);
     }
 }
 
