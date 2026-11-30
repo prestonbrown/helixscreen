@@ -342,6 +342,21 @@ TEST_CASE("a failed clone stops the install and names git's last line",
     CHECK(fake.calls == std::vector<std::string>{clone_cmd(plan)});
 }
 
+TEST_CASE("a clone stopped by its cancel flag is reported as cancelled rather than timed out",
+          "[timelapse][local_install]") {
+    TempHome home;
+    FakeRunner fake;
+    const auto plan = home.plan();
+    CommandResult stopped;
+    stopped.started = true;
+    stopped.cancelled = true;
+    fake.answers[clone_cmd(plan)] = stopped;
+    const auto result = install_plugin_locally(timelapse_plugin_recipe(), plan, fake.runner());
+
+    CHECK(result.outcome == LocalPluginOutcome::Failed);
+    CHECK(result.detail == "cancelled");
+}
+
 TEST_CASE("a clone stopped part way leaves nothing that blocks the retry",
           "[timelapse][local_install]") {
     TempHome home;
