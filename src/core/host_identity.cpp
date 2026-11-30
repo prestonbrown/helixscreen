@@ -137,7 +137,6 @@ std::string extract_host_for_schemes(const std::string& url,
     if (remainder[0] == '[') {
         auto close_bracket = remainder.find(']');
         if (close_bracket != std::string::npos) {
-            // Return content between brackets (the IPv6 address)
             return remainder.substr(1, close_bracket - 1);
         }
         return ""; // Malformed IPv6

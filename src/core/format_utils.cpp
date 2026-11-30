@@ -13,9 +13,7 @@
 
 namespace helix::format {
 
-// =============================================================================
 // Percentage Formatting
-// =============================================================================
 
 char* format_percent(int percent, char* buf, size_t size) {
     std::snprintf(buf, size, "%d%%", percent);
@@ -48,9 +46,7 @@ char* format_humidity(int humidity_x10, char* buf, size_t size) {
     return format_percent(humidity_x10 / 10, buf, size);
 }
 
-// =============================================================================
 // Distance/Length Formatting
-// =============================================================================
 
 char* format_distance_mm(double mm, int precision, char* buf, size_t size) {
     std::snprintf(buf, size, "%.*f mm", precision, mm);
@@ -62,9 +58,7 @@ char* format_diameter_mm(float mm, char* buf, size_t size) {
     return buf;
 }
 
-// =============================================================================
 // Speed Formatting
-// =============================================================================
 
 char* format_speed_mm_s(double speed, char* buf, size_t size) {
     std::snprintf(buf, size, "%.0f mm/s", speed);
@@ -83,27 +77,21 @@ char* format_speed_mm_min(double speed, char* buf, size_t size) {
     return buf;
 }
 
-// =============================================================================
 // Acceleration Formatting
-// =============================================================================
 
 char* format_accel_mm_s2(double accel, char* buf, size_t size) {
     std::snprintf(buf, size, "%.0f mm/s²", accel);
     return buf;
 }
 
-// =============================================================================
 // Frequency Formatting
-// =============================================================================
 
 char* format_frequency_hz(double hz, char* buf, size_t size) {
     std::snprintf(buf, size, "%.1f Hz", hz);
     return buf;
 }
 
-// =============================================================================
 // Duration Formatting
-// =============================================================================
 
 namespace {
 
@@ -219,9 +207,7 @@ std::string format_filament_length(double mm) {
     return std::string(buf);
 }
 
-// =============================================================================
 // Clock Time Formatting
-// =============================================================================
 
 bool parse_http_date(const char* value, std::time_t& epoch_s) {
     static const char* const kMonths[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",

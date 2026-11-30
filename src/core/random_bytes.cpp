@@ -22,7 +22,7 @@ void fill_random_bytes(unsigned char* out, size_t count) {
     if (filled == count) {
         return;
     }
-    // A short read leaves the tail uninitialised, so the whole buffer is
+    // A short read leaves the tail uninitialized, so the whole buffer is
     // refilled rather than mixing urandom bytes with stack contents.
     spdlog::warn("[Random] /dev/urandom unavailable, using std::random_device");
     std::random_device rd;

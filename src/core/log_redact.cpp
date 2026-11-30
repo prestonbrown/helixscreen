@@ -73,22 +73,20 @@ std::string token(std::string_view value, const char* prefix, uint64_t domain, u
     }
     // 24 bits distinguishes the handful of APs in one scan with a collision
     // chance around 1 in 400,000, while keeping the ring compact on a 473MB
-    // device. 16 bits was small enough that a token could incidentally contain
-    // a two-hex-digit fragment of its own input.
+    // device. 16 bits would be short enough that a token could incidentally
+    // contain a two-hex-digit fragment of its own input.
     const auto digest = static_cast<unsigned>(hash_with(value, domain, salt) & 0xFF'FFFFULL);
     char buf[16];
     std::snprintf(buf, sizeof(buf), "%06x", digest);
     return std::string(prefix) + buf;
 }
 
-// =============================================================================
 // IP address classification
 //
 // Hand-rolled rather than inet_pton() so the same translation unit still builds
 // for the splash and watchdog binaries without dragging in a socket header, and
 // hand-rolled rather than std::regex because the debug bundle runs this over
 // every line of a multi-megabyte log tail.
-// =============================================================================
 
 int hex_value(char c) {
     if (c >= '0' && c <= '9')
