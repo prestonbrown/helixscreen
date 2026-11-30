@@ -202,10 +202,10 @@ bool select_github_asset(const json& assets, const std::string& platform_key,
     std::string tar_url;
     size_t tar_size = 0;
     for (const auto& asset : assets) {
-        std::string name = asset.value("name", "");
+        const std::string name = json_util::safe_string(asset, "name");
         if (name == zip_name) {
-            info.download_url = asset.value("browser_download_url", "");
-            info.download_bytes = asset.value("size", static_cast<size_t>(0));
+            info.download_url = json_util::safe_string(asset, "browser_download_url");
+            info.download_bytes = json_util::safe_size_t(asset, "size");
             spdlog::info("[UpdateChecker] Selected asset: {} ({} bytes)", name,
                          info.download_bytes);
             return true;
@@ -220,8 +220,8 @@ bool select_github_asset(const json& assets, const std::string& platform_key,
             name.compare(0, after_prefix, platform_prefix) == 0 &&
             name.find(".tar.gz") != std::string::npos) {
             tar_name = name;
-            tar_url = asset.value("browser_download_url", "");
-            tar_size = asset.value("size", static_cast<size_t>(0));
+            tar_url = json_util::safe_string(asset, "browser_download_url");
+            tar_size = json_util::safe_size_t(asset, "size");
         }
     }
     if (tar_url.empty()) {
@@ -388,11 +388,12 @@ void populate_release_urls_from_manifest(const json& platform_asset,
         info.download_url = zip_url;
         info.sha256 = json_string_or_empty(platform_asset, "zip_sha256");
         // A manifest from before zip_size existed carries only the tar.gz size.
-        info.download_bytes = platform_asset.value("zip_size", platform_asset.value("size", 0ULL));
+        info.download_bytes = json_util::safe_uint64(
+            platform_asset, "zip_size", json_util::safe_uint64(platform_asset, "size"));
     } else {
         info.download_url = json_string_or_empty(platform_asset, "url");
         info.sha256 = json_string_or_empty(platform_asset, "sha256");
-        info.download_bytes = platform_asset.value("size", 0ULL);
+        info.download_bytes = json_util::safe_uint64(platform_asset, "size");
     }
 }
 

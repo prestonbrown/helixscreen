@@ -472,6 +472,27 @@ TEST_CASE("GitHub release JSON parsing", "[update_checker][json]") {
         REQUIRE(release.release_notes.empty());
     }
 
+    SECTION("an asset with a wrong-typed field is skipped or read as unknown") {
+        // A number where the name belongs, and a string where the size belongs:
+        // each reads as absent. Nothing here may throw.
+        const std::string zip = "helixscreen-" + helix::platform::current_key() + ".zip";
+        const std::string json_str = R"({
+            "tag_name": "v1.2.3",
+            "body": "Release",
+            "published_at": "2025-03-01T00:00:00Z",
+            "assets": [
+                {"name": 404, "browser_download_url": "https://x/not-an-asset", "size": 10},
+                {"name": ")" + zip + R"(", "browser_download_url": "https://x/)" +
+                                     zip +
+                                     R"(", "size": "big"}
+            ]
+        })";
+
+        REQUIRE(helix::parse_github_release(json_str, release, error));
+        CHECK(release.download_url == "https://x/" + zip);
+        CHECK(release.download_bytes == 0);
+    }
+
     SECTION("rejects malformed JSON") {
         const char* invalid_json = R"({
             "tag_name": "v1.0.0"
@@ -575,6 +596,19 @@ TEST_CASE("The Android app has no release asset and is never refused for lacking
     CHECK_FALSE(helix::release_has_build_for(info, {"pi32"}));
     CHECK(helix::decide_check_outcome("1.0.5", info, {"pi32"}).status ==
           UpdateChecker::Status::Error);
+}
+
+TEST_CASE("A release asset with a wrong-typed field reads as if the field were absent",
+          "[update_checker][platform][json]") {
+    UpdateChecker::ReleaseInfo info;
+    std::string error;
+    // A zip_size that is not a number is no size: unknown, never a throw.
+    const std::string manifest = R"({"version": "1.0.5", "tag": "v1.0.5", "assets": {
+        "k1": {"zip_url": "https://r/k1.zip", "zip_sha256": "kk", "zip_size": "big"}}})";
+
+    REQUIRE(helix::parse_release_manifest(manifest, info, error, {"k1"}));
+    CHECK(info.download_url == "https://r/k1.zip");
+    CHECK(info.download_bytes == 0);
 }
 
 TEST_CASE("A release with no asset for this board is refused, never given another board's build",
