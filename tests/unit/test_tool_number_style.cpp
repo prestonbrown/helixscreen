@@ -534,6 +534,47 @@ TEST_CASE_METHOD(ToolStyleFixture, "the runout dialog names each head through th
     AmsState::instance().set_backend(nullptr);
 }
 
+TEST_CASE_METHOD(ToolStyleFixture,
+                 "the loaded card gives a head's G-code name only where it is another number",
+                 "[tool_state][tool_style][loaded_card]") {
+    // A Creator 5 with its second head mounted, as Z-Mod reports it.
+    auto mount_c5_head_1 = [this]() {
+        discover_changer(zmod_c5(), 1);
+        auto* c5 = static_cast<FedChanger*>(AmsState::instance().get_backend());
+        c5->feed({{"zmod_color", {{"active_tool_id", 1}}}});
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        REQUIRE(c5->get_system_info().current_slot == 1);
+    };
+    auto card = [](const char* subject) {
+        AmsState::instance().sync_current_loaded_from_backend();
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        lv_subject_t* s = lv_xml_get_subject(nullptr, subject);
+        REQUIRE(s != nullptr);
+        return std::string(lv_subject_get_string(s));
+    };
+
+    SECTION("the second head of a Creator 5 answers to T1: the header gives it") {
+        mount_c5_head_1();
+        const std::string header = card("ams_current_slot_text");
+        CHECK(header.rfind(helix::ui::active_head_name_label_for_tool(1), 0) == 0);
+        CHECK(header.find(helix::ui::tool_label(1)) != std::string::npos);
+        // The tool's name is the header's; the line under it is the filament.
+        CHECK(card("ams_current_material_text").find(helix::ui::tool_label(1)) ==
+              std::string::npos);
+    }
+    SECTION("a head that answers to the number it shows: the header leaves it out") {
+        // Counting from zero the second head shows 1 and answers to T1.
+        helix::ui::set_lane_numbering_from_zero(true);
+        mount_c5_head_1();
+        const std::string header = card("ams_current_slot_text");
+        const std::string name = helix::ui::active_head_name_label_for_tool(1);
+        helix::ui::set_lane_numbering_from_zero(false);
+        CAPTURE(header);
+        CHECK(header.rfind(name, 0) == 0);
+        CHECK(header.find(helix::ui::tool_label(1)) == std::string::npos);
+    }
+}
+
 TEST_CASE_METHOD(ToolStyleFixture, "the nozzle badge follows the tool number style",
                  "[tool_state][tool_style]") {
     discover_changer(changer_named({"T0", "T1", "T2", "T3"}), 1);
@@ -628,7 +669,9 @@ TEST_CASE_METHOD(ToolStyleFixture, "the AMS header names the mounted tool like t
     CHECK(header() == "T1");
     set_style(ToolNumberStyleSetting::Physical);
     CHECK(badge_text() == "2");
-    CHECK(header() == "Tool 2");
+    // Counted from 1, the header names the head and the G-code name it answers to.
+    CHECK(header().rfind(helix::ui::active_head_name_label_for_tool(1), 0) == 0);
+    CHECK(header().find(helix::ui::tool_label(1)) != std::string::npos);
 }
 
 TEST_CASE_METHOD(ToolStyleFixture, "a tool changer's own messages follow the tool number setting",

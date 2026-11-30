@@ -440,6 +440,19 @@ std::string active_backend_head_name_label(const AmsBackend& backend, int head);
 std::string active_slot_head_name_label(const AmsBackend& backend, int slot);
 
 /**
+ * @brief active_head_label() in @p form of the head @p slot feeds, found as
+ *        active_slot_head_badge_label() finds it, from the @p info snapshot.
+ *
+ * In Full a head reads "Tool 2 (T1)", or "Tool 2" alone where its G-code name
+ * is the number it shows (tool_label_in_form()). A slot whose head cannot be
+ * told is labeled as its mapped tool's head, else as tool @p slot's.
+ *
+ * @return empty when @p slot is negative
+ */
+std::string active_slot_head_label(const AmsBackend& backend, const AmsSystemInfo& info, int slot,
+                                   ToolLabelForm form);
+
+/**
  * @brief The badge on the toolhead @p slot feeds (head_toolhead_badge_label()),
  *        found as active_backend_head_name_label() finds the head ("1" on a
  *        Creator 5, "T0" in Gcode style, "E2" on a lane rig).
