@@ -1931,17 +1931,12 @@ void ui_temp_graph_destroy(ui_temp_graph_t* graph) {
         }
 
         // Sever every callback that captured `graph` as user_data so the deferred
-        // chart deletion below cannot dereference graph after unique_ptr frees it.
-        // chart_resize_cb is registered with nullptr user_data so it is safe to leave.
-        lv_obj_remove_event_cb(chart, draw_gradient_cb);
-        lv_obj_remove_event_cb(chart, chart_delete_cb);
+        // chart deletion below cannot dereference graph after unique_ptr frees it:
+        // every chart callback carrying `graph`, whichever draw hook registered it,
+        // and the display's render-start hook. chart_resize_cb carries nullptr.
+        lv_obj_remove_event_cb_with_user_data(chart, nullptr, graph);
         lv_display_remove_event_cb_with_user_data(lv_obj_get_display(chart),
                                                   gradient_render_start_cb, graph);
-        lv_obj_remove_event_cb(chart, draw_grid_lines_cb);
-        lv_obj_remove_event_cb(chart, draw_x_axis_labels_cb);
-        lv_obj_remove_event_cb(chart, draw_y_axis_labels_cb);
-        lv_obj_remove_event_cb(chart, draw_target_lines_cb);
-        lv_obj_remove_event_cb(chart, draw_legend_cb);
         // temp_graph_tooltip_draw_cb and tooltip_press_cb are severed by
         // temp_graph_tooltip_destroy(), called unconditionally above — before this
         // block runs — so both are already gone here.
