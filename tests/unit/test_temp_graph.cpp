@@ -1728,3 +1728,47 @@ TEST_CASE_METHOD(TempGraphTestFixture,
 
     ui_temp_graph_destroy(graph);
 }
+
+// ============================================================================
+// Target line dashes (target_dash_pattern)
+//
+// The dashed target trace scales with the plot: the reference 6/4 on a 300px
+// plot, finer on a small one so a home tile or a 480x272 screen does not draw
+// a few coarse blotches, within 2/2 and 10/7.
+// ============================================================================
+
+TEST_CASE("target_dash_pattern: the reference plot keeps 6 on, 4 off", "[temp_graph][dash]") {
+    using helix::temp_graph_internal::target_dash_pattern;
+    const auto d = target_dash_pattern(380, 300);
+    CHECK(d.dash == 6);
+    CHECK(d.gap == 4);
+}
+
+TEST_CASE("target_dash_pattern: follows the plot's shorter side", "[temp_graph][dash]") {
+    using helix::temp_graph_internal::target_dash_pattern;
+    // A 480x272 overlay's plot and a home tile's: fine dashes.
+    CHECK(target_dash_pattern(200, 105).dash == 2);
+    CHECK(target_dash_pattern(200, 105).gap == 2);
+    CHECK(target_dash_pattern(100, 160).dash == 2);
+    // A 1024x600 overlay's plot: longer dashes, still in proportion.
+    const auto big = target_dash_pattern(560, 400);
+    CHECK(big.dash == 8);
+    CHECK(big.gap == 5);
+    // Monotone: a bigger plot never draws shorter dashes.
+    int last = 0;
+    for (int32_t side = 0; side <= 1200; side += 10) {
+        const auto d = target_dash_pattern(side, side);
+        CHECK(d.dash >= last);
+        last = d.dash;
+    }
+}
+
+TEST_CASE("target_dash_pattern: stays within 2/2 and 10/7", "[temp_graph][dash]") {
+    using helix::temp_graph_internal::target_dash_pattern;
+    CHECK(target_dash_pattern(0, 0).dash == 2);
+    CHECK(target_dash_pattern(0, 0).gap == 2);
+    CHECK(target_dash_pattern(-5, 40).dash == 2);
+    const auto huge = target_dash_pattern(4000, 4000);
+    CHECK(huge.dash == 10);
+    CHECK(huge.gap == 7);
+}
