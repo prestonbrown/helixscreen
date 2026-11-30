@@ -128,7 +128,8 @@ bool Version::operator<(const Version& other) const {
 
 std::optional<Version> parse_version(const std::string& version_str) {
     // Whitespace at either end is not part of the version: a string read from
-    // a file or a command's output carries its line end.
+    // a file or a command's output carries its line end. Inside, every
+    // character counts.
     const char* begin = version_str.c_str();
     const char* end = begin + version_str.length();
     while (begin < end && std::isspace(static_cast<unsigned char>(*begin))) {
@@ -156,6 +157,12 @@ std::optional<Version> parse_version(const std::string& version_str) {
             break;
         }
 
+        // Only a digit starts a number. strtol() would also skip whitespace
+        // and read a sign, and neither belongs inside a version.
+        if (*start < '0' || *start > '9') {
+            break;
+        }
+
         // Parse the number (strtol instead of from_chars for GCC 7 compat)
         char* parse_end = nullptr;
         long value = std::strtol(start, &parse_end, 10);
@@ -178,8 +185,12 @@ std::optional<Version> parse_version(const std::string& version_str) {
         start = ptr;
 
         if (start < end && *start == '.') {
+            // A dot separates two numbers.
             start++;
-        } else if (start < end && *start != '-' && *start != '+' && *start != '\0') {
+            if (start == end || *start < '0' || *start > '9') {
+                return std::nullopt;
+            }
+        } else if (start < end && *start != '-' && *start != '+') {
             // Invalid character
             break;
         }

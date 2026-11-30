@@ -90,9 +90,11 @@ struct Version {
  * - "1.2.3-beta.1+sha.abc" -> 1.2.3 with prerelease "beta.1"
  *
  * A leading "v" or "V" is skipped, and whitespace at either end of the
- * string is ignored. A prerelease must be dot-separated identifiers of
- * [0-9A-Za-z-]; an empty identifier or a leading zero on a numeric
- * identifier is rejected, as is a negative component.
+ * string is ignored. Inside the string every character counts: a dot is
+ * followed by a digit, and what follows the numbers is a prerelease or build
+ * metadata. A prerelease must be dot-separated identifiers of [0-9A-Za-z-];
+ * an empty identifier or a leading zero on a numeric identifier is rejected,
+ * as is a negative component.
  *
  * @param version_str Version string to parse
  * @return Parsed version, or nullopt if invalid

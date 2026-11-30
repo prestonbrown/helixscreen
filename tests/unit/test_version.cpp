@@ -26,6 +26,16 @@ TEST_CASE("parse_version() handles valid version strings", "[version][parse]") {
         REQUIRE(v->patch == 3);
     }
 
+    SECTION("prerelease identifiers may be words") {
+        auto v = parse_version("1.0.0-alpha.beta");
+        REQUIRE(v.has_value());
+        REQUIRE(v->prerelease == "alpha.beta");
+
+        auto rc = parse_version("1.2.0-rc.x");
+        REQUIRE(rc.has_value());
+        REQUIRE(rc->prerelease == "rc.x");
+    }
+
     SECTION("major only") {
         auto v = parse_version("2");
         REQUIRE(v.has_value());
@@ -116,6 +126,21 @@ TEST_CASE("parse_version() handles invalid version strings", "[version][parse]")
     SECTION("just v") {
         auto v = parse_version("v");
         REQUIRE_FALSE(v.has_value());
+    }
+
+    SECTION("only whitespace") {
+        REQUIRE_FALSE(parse_version("  \n").has_value());
+    }
+
+    SECTION("a dot with no number after it") {
+        REQUIRE_FALSE(parse_version("1.").has_value());
+        REQUIRE_FALSE(parse_version("1.2.").has_value());
+        REQUIRE_FALSE(parse_version("1.2.3.").has_value());
+    }
+
+    SECTION("whitespace inside the version") {
+        REQUIRE_FALSE(parse_version("1.2.3 -beta").has_value());
+        REQUIRE_FALSE(parse_version("1. 2.3").has_value());
     }
 }
 
