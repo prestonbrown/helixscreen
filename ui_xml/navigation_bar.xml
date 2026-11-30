@@ -231,6 +231,14 @@
         <style name="nav_icon_fade_on" selector="checked"/>
         <bind_state_if_not_eq subject="active_panel" state="checked" ref_value="4"/>
       </icon>
+      <!-- Update-available dot: the same 8px dot as nav_printer_dot, red. Shown while
+           UpgradeNudge::should_show_settings_badge() holds (intensity Normal or above) and no
+           job holds the machine (estop_visible), which the subject alone only learns on an update event. -->
+      <lv_obj name="nav_settings_update_dot"
+              width="8" height="8" style_radius="4" style_bg_opa="255" style_bg_color="#danger" style_border_width="0"
+              floating="true" align="center" x="12" y="-12" clickable="false" event_bubble="true" hidden="true">
+        <bind_flag_if cond="upgrade_settings_badge eq 0 or estop_visible eq 1" flag="hidden"/>
+      </lv_obj>
     </ui_button>
     <!-- Advanced Button (Panel 5) -->
     <ui_button name="nav_btn_advanced"

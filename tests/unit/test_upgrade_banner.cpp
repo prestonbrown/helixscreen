@@ -74,3 +74,51 @@ TEST_CASE_METHOD(UpgradeBannerFixture, "upgrade banner: dismiss hides the banner
 
     CHECK(lv_obj_is_hidden(root));
 }
+
+namespace {
+
+int badge_value() {
+    auto* subject = lv_xml_get_subject(nullptr, "upgrade_settings_badge");
+    REQUIRE(subject != nullptr);
+    return lv_subject_get_int(subject);
+}
+
+} // namespace
+
+TEST_CASE_METHOD(UpgradeBannerFixture,
+                 "upgrade banner: settings badge is 1 for an update at Normal",
+                 "[upgrade-banner][updates]") {
+    set_nudge("normal", "");
+    banner.init();
+    CHECK(badge_value() == 1);
+}
+
+TEST_CASE_METHOD(UpgradeBannerFixture, "upgrade banner: settings badge is 0 at Off",
+                 "[upgrade-banner][updates]") {
+    set_nudge("off", "");
+    banner.init();
+    CHECK(badge_value() == 0);
+}
+
+TEST_CASE_METHOD(UpgradeBannerFixture, "upgrade banner: settings badge is 0 with no update",
+                 "[upgrade-banner][updates]") {
+    set_nudge("normal", "");
+    UpdateChecker::instance().clear_cache();
+    banner.init();
+    CHECK(badge_value() == 0);
+}
+
+TEST_CASE_METHOD(UpgradeBannerFixture, "upgrade banner: settings badge follows intensity changes",
+                 "[upgrade-banner][updates]") {
+    set_nudge("off", "");
+    banner.init();
+    REQUIRE(badge_value() == 0);
+
+    set_nudge("normal", "");
+    banner.refresh();
+    CHECK(badge_value() == 1);
+
+    set_nudge("off", "");
+    banner.refresh();
+    CHECK(badge_value() == 0);
+}

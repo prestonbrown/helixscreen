@@ -16,11 +16,13 @@
  * to `AGGRESSIVE` turns it on with no code change.
  *
  * Gating:
- * - `Intensity::OFF`              — this class effectively no-ops. The Settings
- *                                   > About entry still shows the update.
+ * - `Intensity::OFF`              — this class effectively no-ops. Settings
+ *                                   > Updates still shows the update.
  * - `Intensity::NORMAL`           — red dot on the Settings icon when an
  *                                   update is available and the printer is idle.
- *                                   UI layer observes `should_show_settings_badge()`.
+ *                                   UpgradeBanner publishes it as the
+ *                                   `upgrade_settings_badge` subject, which the
+ *                                   navbar's Settings dot binds.
  * - `Intensity::AGGRESSIVE`       — persistent dismissible top-banner on every
  *                                   panel, plus the red dot. Dismissal is
  *                                   per-version (banner reappears on next

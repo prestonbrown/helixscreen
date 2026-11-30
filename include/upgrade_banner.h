@@ -21,6 +21,9 @@
  * NORMAL intensity, so the widget is created but stays hidden until the
  * intensity setting is flipped to AGGRESSIVE for the 1.0 rollout.
  *
+ * It also publishes `upgrade_settings_badge` (1 while UpgradeNudge wants the red dot on the
+ * navbar's Settings icon), refreshed with the banner.
+ *
  * Observers:
  * - UpdateChecker::status_subject() — re-evaluates visibility when an
  *   update becomes available or the cached update changes.
@@ -61,6 +64,8 @@ class UpgradeBanner {
     lv_obj_t* banner_ = nullptr;
     SubjectManager subjects_;
     helix::Subject message_subject_{};
+    /// 1 while UpgradeNudge wants the red dot on the navbar's Settings icon.
+    helix::Subject badge_subject_{};
     bool message_subject_initialized_ = false;
 
     ObserverGuard status_observer_;
