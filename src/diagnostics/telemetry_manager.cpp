@@ -303,9 +303,7 @@ const char* gcode_render_mode_name(int mode) {
 }
 } // namespace helix
 
-// =============================================================================
 // Singleton
-// =============================================================================
 
 TelemetryManager& TelemetryManager::instance() {
     static TelemetryManager inst;
@@ -332,9 +330,7 @@ TelemetryManager::~TelemetryManager() {
     }
 }
 
-// =============================================================================
 // Lifecycle
-// =============================================================================
 
 void TelemetryManager::init(const std::string& config_dir, const std::string& identity_dir) {
     if (initialized_.load()) {
@@ -416,11 +412,11 @@ void TelemetryManager::init(const std::string& config_dir, const std::string& id
 
     // Load enabled state from settings.json via Config singleton (the single
     // source of truth shared with SystemSettingsManager). A telemetry_config.json
-    // left by older installs is folded in by config.cpp's migrate_v13_to_v14(),
-    // which runs before Config finishes loading, so by now /telemetry_enabled is
-    // already authoritative. Nothing else may sync this value at startup: a
-    // second writer would disable telemetry for anyone whose settings.json lacks
-    // the key.
+    // left by older installs is folded in by migrate_v13_to_v14() in
+    // config_migrations.cpp, which runs before Config finishes loading, so by
+    // now /telemetry_enabled is already authoritative. Nothing else may sync
+    // this value at startup: a second writer would disable telemetry for
+    // anyone whose settings.json lacks the key.
     {
         Config* cfg = Config::get_instance();
         const bool user_enabled = cfg->get<bool>("/telemetry_enabled", false);
@@ -452,10 +448,8 @@ void TelemetryManager::shutdown() {
 
     spdlog::info("[TelemetryManager] Shutting down...");
 
-    // Mark events recorded during shutdown as shutdown snapshots
     is_shutdown_snapshot_ = true;
 
-    // Flush any pending settings changes before shutdown
     flush_settings_changes();
 
     // Record session-summary events before shutting down
@@ -496,9 +490,7 @@ void TelemetryManager::shutdown() {
     spdlog::info("[TelemetryManager] Shutdown complete");
 }
 
-// =============================================================================
 // Enable / Disable
-// =============================================================================
 
 void TelemetryManager::set_enabled(bool enabled) {
     const bool active = enabled && !mock_printer_in_use();
@@ -536,9 +528,7 @@ bool TelemetryManager::is_enabled() const {
     return enabled_.load();
 }
 
-// =============================================================================
 // Event Recording
-// =============================================================================
 
 void TelemetryManager::record_session() {
     if (shutting_down_.load() || !initialized_.load() || !enabled_.load()) {
@@ -941,9 +931,7 @@ void TelemetryManager::check_previous_update() {
     }
 }
 
-// =============================================================================
 // Queue Management
-// =============================================================================
 
 size_t TelemetryManager::queue_size() const {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -967,9 +955,7 @@ void TelemetryManager::clear_queue() {
     spdlog::info("[TelemetryManager] Queue cleared");
 }
 
-// =============================================================================
 // Transmission
-// =============================================================================
 
 nlohmann::json TelemetryManager::build_batch() const {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -1036,7 +1022,8 @@ void TelemetryManager::try_send(bool force) {
         return;
     }
 
-    // Join previous send thread if it completed (prevents std::terminate on reassignment)
+    // Join the previous send thread if one was started. Reassigning a thread
+    // that is still joinable is std::terminate, so this waits for its POST.
     if (send_thread_.joinable()) {
         send_thread_.join();
     }
@@ -1077,8 +1064,9 @@ void TelemetryManager::do_send(const nlohmann::json& batch) {
     } in_flight_release{this};
 
     try {
-        // Verify the transport can reach our servers before an HTTPS request.
-        // On devices without a CA cert bundle (e.g., AD5M stock firmware),
+        // transport_available() makes no request of its own: off Android it
+        // only asks whether a CA bundle exists. It is checked before any HTTPS
+        // request because on devices without one (e.g., AD5M stock firmware),
         // glibc's NSS resolver can crash with SIGSEGV during SSL handshake.
         if (!ssl_verified_) {
             if (!helix::ingest::transport_available()) {
@@ -1141,9 +1129,7 @@ void TelemetryManager::do_send(const nlohmann::json& batch) {
     }
 }
 
-// =============================================================================
 // Auto-send Scheduler
-// =============================================================================
 
 void TelemetryManager::start_auto_send() {
     discovery_complete_ = true;
@@ -1210,9 +1196,7 @@ void TelemetryManager::stop_auto_send() {
     stop_settings_debounce_timer();
 }
 
-// =============================================================================
 // Device ID Utilities
-// =============================================================================
 
 std::string TelemetryManager::generate_boot_id() {
     unsigned char bytes[8];
@@ -1258,9 +1242,7 @@ std::string TelemetryManager::hash_device_id(const std::string& uuid, const std:
     return helix::sha256_hex(combined);
 }
 
-// =============================================================================
 // Persistence
-// =============================================================================
 
 void TelemetryManager::save_queue() const {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -1288,7 +1270,8 @@ void TelemetryManager::load_queue() {
             return;
         }
 
-        // Guard against empty file left by interrupted save_queue()
+        // An empty file is not a corrupt queue: start fresh rather than let
+        // json::parse() report it as one.
         if (file.peek() == std::ifstream::traits_type::eof()) {
             spdlog::debug("[TelemetryManager] Queue file is empty, starting fresh");
             return;
@@ -1322,9 +1305,7 @@ void TelemetryManager::load_queue() {
     }
 }
 
-// =============================================================================
 // Crash Reporting
-// =============================================================================
 
 void TelemetryManager::check_previous_crash() {
     std::string crash_path = config_dir_ + "/crash.txt";
@@ -1336,9 +1317,9 @@ void TelemetryManager::check_previous_crash() {
 
     // If update_success.json exists alongside crash.txt, this crash was from
     // the expected post-update restart (old binary dying after install.sh swap).
-    // Don't enqueue a crash telemetry event. Don't delete crash.txt here —
-    // Application::run() calls CrashReporter::consume_crash_file() which
-    // rotates it to crash_1.txt for offline analysis.
+    // Don't enqueue a crash telemetry event. Don't delete crash.txt here:
+    // CrashReporter::consume_crash_file() rotates it to crash_1.txt for
+    // offline analysis once the report is handled.
     std::string update_flag = config_dir_ + "/update_success.json";
     std::error_code ec;
     if (fs::exists(update_flag, ec) && !ec) {
@@ -1355,7 +1336,9 @@ void TelemetryManager::check_previous_crash() {
         return;
     }
 
-    // Client-side dedup: skip if we already sent a report with the same fingerprint
+    // Client-side dedup: skip if this fingerprint is already in the crash
+    // history, where it lands when a telemetry event is queued or the
+    // reporter's own send succeeds.
     std::string bt0;
     const json* backtrace = helix::json_util::find_array(crash_data, "backtrace");
     if (backtrace && !backtrace->empty()) {
@@ -1395,8 +1378,9 @@ void TelemetryManager::check_previous_crash() {
         spdlog::debug("[TelemetryManager] Crash event discarded (telemetry disabled)");
     }
 
-    // Note: crash file is NOT removed here — CrashReporter owns the lifecycle
-    // and removes it after the user interacts with the crash report modal.
+    // crash.txt is not removed here: CrashReporter owns its lifecycle. Once the
+    // report is sent, saved locally, dismissed or suppressed, consume_crash_file()
+    // rotates it to crash_1.txt.
 }
 
 namespace {
@@ -1416,7 +1400,6 @@ std::string strip_map_directory(const std::string& line) {
 } // namespace
 
 nlohmann::json TelemetryManager::build_crash_event(const nlohmann::json& crash_data) const {
-    // Build a crash event following the telemetry schema
     json event;
     stamp_envelope(event);
     // The crash belongs to whichever binary wrote crash.txt, which after an
@@ -1537,9 +1520,7 @@ bool TelemetryManager::enqueue_crash_event_unconditional() {
     return true;
 }
 
-// =============================================================================
 // Internal Helpers
-// =============================================================================
 
 void TelemetryManager::enqueue_event(nlohmann::json event) {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -2051,9 +2032,7 @@ TelemetryManager::build_memory_warning_event(const helix::MemoryWarningEvent& wa
     return event;
 }
 
-// ---------------------------------------------------------------------------
 // Hardware profile helper methods
-// ---------------------------------------------------------------------------
 
 nlohmann::json TelemetryManager::build_hw_fans_section(const helix::PrinterDiscovery& hw) {
     json fans;
@@ -2175,8 +2154,6 @@ nlohmann::json TelemetryManager::build_hw_macros_section(const helix::PrinterDis
 
     return macros;
 }
-
-// ---------------------------------------------------------------------------
 
 nlohmann::json TelemetryManager::build_hardware_profile_event() const {
     json event;
@@ -2398,9 +2375,7 @@ nlohmann::json TelemetryManager::build_delta_event(const char* kind,
     return event;
 }
 
-// =============================================================================
 // Print Start Context + Error Tracking
-// =============================================================================
 
 void TelemetryManager::record_print_start_context(const std::string& source, bool has_thumbnail,
                                                   int64_t file_size_bytes,
@@ -2485,7 +2460,7 @@ void TelemetryManager::add_gl_renderer(nlohmann::json& section) {
 bool TelemetryManager::admit_error(const std::string& category) {
     // Check shutdown/initialized BEFORE touching the mutex — background threads
     // (libhv health timer) can call this after shutdown() has run, and locking a
-    // destroyed mutex causes SIGBUS on ARM ([884f9172]).
+    // destroyed mutex causes SIGBUS on ARM.
     if (shutting_down_.load() || !initialized_.load() || !enabled_.load()) {
         return false;
     }
@@ -2605,9 +2580,7 @@ std::string TelemetryManager::bucket_short_duration(int sec) {
     return "1hr+";
 }
 
-// =============================================================================
 // Filament operations
-// =============================================================================
 
 void TelemetryManager::record_filament_op(const std::string& backend,
                                           helix::telemetry::FilamentOp op,
@@ -2836,9 +2809,7 @@ void TelemetryManager::ensure_device_id() {
     }
 }
 
-// =============================================================================
 // Persistence Paths
-// =============================================================================
 
 std::string TelemetryManager::get_queue_path() const {
     return config_dir_ + "/telemetry_queue.json";
@@ -2848,9 +2819,7 @@ std::string TelemetryManager::get_device_id_path() const {
     return identity_dir_ + "/" + helix::telemetry::kDeviceIdentityFile;
 }
 
-// =============================================================================
 // Frame Time Sampling
-// =============================================================================
 
 void TelemetryManager::record_frame_time(uint32_t frame_time_us) {
     // Skip idle frames where LVGL did no rendering work.
@@ -2991,9 +2960,7 @@ void TelemetryManager::record_performance_snapshot() {
     frame_ring_idx_ = 0;
 }
 
-// =============================================================================
 // Settings Changes Event
-// =============================================================================
 
 void TelemetryManager::notify_setting_changed(const std::string& setting_name,
                                               const std::string& old_value,
@@ -3060,7 +3027,6 @@ void TelemetryManager::stop_settings_debounce_timer() {
     }
 }
 
-// =============================================================================
 // AsyncLifetimeGuard skip-rate telemetry
 //
 // `helix::async_lifetime::note_skipped` is called from the three skip paths in
@@ -3069,7 +3035,6 @@ void TelemetryManager::stop_settings_debounce_timer() {
 // event represents the delta window since the previous flush. A hot producer
 // in this event is the early signal that an owner is repeatedly dying with
 // pending work — the shape of bug 5KNWUEKY before it crashed (#1165).
-// =============================================================================
 
 void TelemetryManager::record_async_lifetime_snapshot() {
     // Drain first, unconditionally. The counters are global and always
@@ -3126,9 +3091,7 @@ nlohmann::json TelemetryManager::build_async_lifetime_snapshot_event(
     return event;
 }
 
-// =============================================================================
 // Periodic Snapshot
-// =============================================================================
 
 void TelemetryManager::fire_periodic_snapshot() {
     if (shutting_down_.load() || !initialized_.load() || !enabled_.load())
@@ -3300,9 +3263,7 @@ void TelemetryManager::recover_accumulator() {
                  seq);
 }
 
-// =============================================================================
 // Print Outcome Observer
-// =============================================================================
 
 namespace {
 
@@ -3428,7 +3389,6 @@ std::string print_failure_class(PrintJobState outcome) {
         helix::telemetry::classify_failure(evidence, api ? &api->hardware() : nullptr));
 }
 
-/// Observer callback for print state transitions (telemetry recording)
 void on_print_state_changed_for_telemetry(lv_observer_t* observer, lv_subject_t* subject) {
     (void)observer;
     // PRINT_STATE_CAST_OK: `subject` IS print_state_enum. Telemetry's terminal
@@ -3536,7 +3496,7 @@ void on_print_state_changed_for_telemetry(lv_observer_t* observer, lv_subject_t*
                             "[Telemetry] Failed to fetch file metadata for filament info: {}",
                             error.message);
                     },
-                    true // silent — don't log 404s for missing metadata
+                    true // silent: no RPC_ERROR event for a file with no metadata
                 );
             }
         }
