@@ -53,6 +53,27 @@ HelixPluginInstaller::SyncInstallResult install_to_completion(HelixPluginInstall
 
 } // namespace
 
+TEST_CASE("HelixPluginInstaller reads its URL source at decision time", "[plugin_installer]") {
+    HelixPluginInstaller installer;
+    std::string live;
+    installer.set_url_source([&live]() { return live; });
+
+    CHECK_FALSE(installer.has_moonraker_url());
+    CHECK_FALSE(installer.is_local_moonraker());
+
+    live = "ws://127.0.0.1:7125/websocket";
+    CHECK(installer.has_moonraker_url());
+    CHECK(installer.is_local_moonraker());
+
+    live = "ws://203.0.113.7:7125/websocket";
+    CHECK_FALSE(installer.is_local_moonraker());
+
+    SECTION("a pinned URL wins over the source") {
+        installer.set_websocket_url("ws://localhost:7125/websocket");
+        CHECK(installer.is_local_moonraker());
+    }
+}
+
 TEST_CASE("HelixPluginInstaller is_local_moonraker WSS handling", "[plugin_installer]") {
     SECTION("is_local_moonraker answers from the URL the installer was given") {
         // The predicate itself is tested once, in test_host_identity.cpp. What
