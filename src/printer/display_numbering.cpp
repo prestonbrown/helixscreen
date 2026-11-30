@@ -371,8 +371,7 @@ std::string extruder_of_head(const AmsBackend& backend, const AmsSystemInfo& inf
 /// The extruder that tells @p backend's head @p head apart, or empty when it
 /// names none or another of the backend's heads names the same one (INDX's
 /// docked heads all print through its Smart Head's one extruder).
-std::string backend_head_extruder(const AmsBackend& backend, int head) {
-    const AmsSystemInfo info = backend.get_system_info();
+std::string backend_head_extruder(const AmsBackend& backend, const AmsSystemInfo& info, int head) {
     const std::string extruder = extruder_of_head(backend, info, head);
     if (extruder.empty())
         return {};
@@ -404,7 +403,8 @@ std::string active_head_name_label_for_tool(int tool) {
 std::string active_backend_head_name_label(const AmsBackend& backend, int head) {
     if (head < 0)
         return {};
-    const HeadIdentity identity = head_for_extruder(backend_head_extruder(backend, head));
+    const HeadIdentity identity =
+        head_for_extruder(backend_head_extruder(backend, backend.get_system_info(), head));
     return identity.index < 0 ? active_head_name_label_for_tool(head)
                               : active_head_name_label(identity);
 }
@@ -420,15 +420,18 @@ std::string active_extruder_head_badge_label(std::string_view extruder) {
     return active_head_label(identity, ToolLabelForm::Short);
 }
 
-std::string active_slot_head_badge_label(const AmsBackend& backend, int slot) {
+std::string active_slot_head_badge_label(const AmsBackend& backend, const AmsSystemInfo& info,
+                                         int slot) {
     if (slot < 0)
         return {};
     if (const auto head = backend.head_for_slot(slot)) {
-        const HeadIdentity identity = head_for_extruder(backend_head_extruder(backend, *head));
+        const HeadIdentity identity =
+            head_for_extruder(backend_head_extruder(backend, info, *head));
         if (identity.index >= 0)
             return active_head_label(identity, ToolLabelForm::Short);
     }
-    const int mapped = backend.get_slot_info(slot).mapped_tool;
+    const SlotInfo* s = info.get_slot_global(slot);
+    const int mapped = s ? s->mapped_tool : -1;
     return active_head_label_for_tool(mapped >= 0 ? mapped : slot, ToolLabelForm::Short);
 }
 

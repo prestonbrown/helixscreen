@@ -1417,7 +1417,7 @@ bool ams_detail_setup_path_canvas(lv_obj_t* canvas, lv_obj_t* slot_grid, int uni
         std::vector<std::string> head_badges(static_cast<size_t>(slot_count));
         for (int i = 0; i < slot_count; ++i) {
             head_badges[static_cast<size_t>(i)] =
-                helix::ui::active_slot_head_badge_label(*backend, slot_offset + i);
+                helix::ui::active_slot_head_badge_label(*backend, info, slot_offset + i);
         }
         std::vector<const char*> badge_text;
         badge_text.reserve(head_badges.size());

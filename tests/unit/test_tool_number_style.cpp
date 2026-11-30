@@ -403,7 +403,7 @@ TEST_CASE_METHOD(ToolStyleFixture, "the AMS tray badges each toolhead as the swi
             for (int slot = 0; slot < 4; ++slot) {
                 CAPTURE(slot);
                 const std::string& badge = p.badges[static_cast<size_t>(slot)];
-                CHECK(helix::ui::active_slot_head_badge_label(*backend, slot) == badge);
+                CHECK(helix::ui::active_slot_head_badge_label(*backend, info, slot) == badge);
                 char drawn[16] = {};
                 ui_filament_path_canvas_get_head_badge(canvas, slot, drawn, sizeof(drawn));
                 CHECK(std::string(drawn) == badge);
@@ -416,7 +416,8 @@ TEST_CASE_METHOD(ToolStyleFixture, "the AMS tray badges each toolhead as the swi
     discover_changer(changer_named({"T0", "T1", "T2"}), 0);
     set_style(ToolNumberStyleSetting::Physical);
     const ReorderedHeads reordered(true);
-    CHECK(helix::ui::active_slot_head_badge_label(reordered, 0) == "3");
+    CHECK(helix::ui::active_slot_head_badge_label(reordered, reordered.get_system_info(), 0) ==
+          "3");
 }
 
 TEST_CASE_METHOD(ToolStyleFixture, "the AMS overview badges each toolhead as the switcher does",
