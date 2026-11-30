@@ -1910,6 +1910,81 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     CHECK((after.x1 == pa.x1 && after.y1 == pa.y1));
 }
 
+TEST_CASE_METHOD(
+    AmsTrayPanelFixture,
+    "AMS sidebar: in portrait the status line keeps its height as Cancel comes and goes",
+    "[ams][tray][ui_integration][no-jump]") {
+    host_at(0); // 320x480, portrait
+    unit_name_ = "ACE 1";
+    build("passive", 4, /*tool_changer=*/false, /*ace=*/true);
+    lv_obj_t* status = lv_obj_find_by_name(panel_obj_, "status_section");
+    REQUIRE(status != nullptr);
+    lv_subject_t* cancel = lv_xml_get_subject(nullptr, "ams_sidebar_cancel_shown");
+    REQUIRE(cancel != nullptr);
+    REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "ui_is_portrait")) == 1);
+    lv_subject_t* action = lv_xml_get_subject(nullptr, "ams_action");
+    REQUIRE(action != nullptr);
+    // An operation running shows Cancel on the status line, the Bypass toggle gone from it.
+    const auto height = [&](int shown) {
+        lv_subject_set_int(action, shown ? static_cast<int>(helix::AmsAction::LOADING) : 0);
+        lv_subject_set_int(cancel, shown);
+        process_lvgl(20);
+        lv_obj_update_layout(test_screen());
+        return lv_obj_get_height(status);
+    };
+    const int32_t without = height(0);
+    const int32_t with = height(1);
+    CAPTURE(without, with);
+    CHECK(with == without);
+    lv_subject_set_int(cancel, 0);
+    lv_subject_set_int(action, 0);
+}
+
+TEST_CASE_METHOD(
+    AmsTrayPanelFixture,
+    "AMS unit art: a pill at the drawing's foot rises clear of the bypass spool and its "
+    "label",
+    "[ams][tray][ui_integration][unit-art][bypass]") {
+    const int size = GENERATE(range(0, kHostSizes));
+    CAPTURE(size);
+    host_at(size);
+    unit_name_ = "ACE 1";
+    build("passive", 4, /*tool_changer=*/false, /*ace=*/true);
+    REQUIRE(AmsState::instance().get_backend()->enable_bypass().success());
+    AmsState::instance().sync_from_backend();
+    process_lvgl(50);
+    panel_->refresh_slots();
+    process_lvgl(20);
+    lv_obj_update_layout(test_screen());
+    lv_obj_t* pill = lv_obj_find_by_name(panel_obj_, "env_indicator");
+    lv_obj_t* canvas = lv_obj_find_by_name(panel_obj_, "path_canvas");
+    REQUIRE(pill != nullptr);
+    REQUIRE(canvas != nullptr);
+    const int32_t gap = theme_manager_get_spacing("space_xs");
+    lv_obj_t* material = lv_obj_find_by_name(lv_obj_get_parent(canvas), "bypass_material_label");
+    REQUIRE(material != nullptr);
+    for (const bool labelled : {false, true}) {
+        CAPTURE(labelled);
+        lv_label_set_text(material, "PLA");
+        lv_obj_set_hidden(material, !labelled);
+        helix::ui::ams_detail_keep_env_pill_clear(canvas);
+        lv_obj_update_layout(test_screen());
+        lv_area_t pa, spool;
+        lv_obj_get_coords(pill, &pa);
+        if (lv_obj_is_hidden(pill) ||
+            !helix::ui::bypass_spool_drawn_area(lv_obj_get_parent(canvas), &spool))
+            continue;
+        CAPTURE(pa.x1, pa.y1, pa.x2, pa.y2, spool.x1, spool.y1, spool.x2, spool.y2);
+        const bool beside = pa.x2 + gap < spool.x1 || spool.x2 + gap < pa.x1;
+        const bool above = pa.y2 < spool.y1;
+        // Over the spool's columns it stands a gap above it, label and all, or wholly below.
+        if (!beside && above)
+            CHECK(pa.y2 + gap <= spool.y1);
+        CHECK((beside || above || pa.y1 > spool.y2));
+    }
+    lv_obj_set_hidden(material, true);
+}
+
 namespace {
 /// Where the unit view's fixed parts stand: the drawn unit, the spools' row, the path's box and
 /// its canvas.

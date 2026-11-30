@@ -33,6 +33,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -844,10 +845,10 @@ void env_pill_resized_cb(lv_event_t* /*e*/) {
     if (s_env_pill_queued)
         return;
     s_env_pill_queued = true;
-    helix::ui::queue_update("AmsDetail::env_pill", [] {
-        s_env_pill_queued = false;
-        settle_env_pill();
-    });
+    // The request ends with the queued callback, run or dropped (a queue shut down drops it):
+    // the next size change asks again either way.
+    const std::shared_ptr<void> pending(nullptr, [](void*) { s_env_pill_queued = false; });
+    helix::ui::queue_update("AmsDetail::env_pill", [pending] { settle_env_pill(); });
 }
 
 /// The top of the room kept over the unit for its labels, their nearest row's bottom at
