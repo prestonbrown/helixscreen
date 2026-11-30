@@ -778,6 +778,25 @@ TEST_CASE("AFC no-op load names no lane once the macro ack ends it", "[ams][afc]
     CHECK(h.get_system_info().path_active_slot() == -1);
 }
 
+TEST_CASE("AFC console load routes the lane it works to the toolhead",
+          "[ams][afc][dispatch][toolchange]") {
+    AfcDispatchAckHelper h;
+    h.feed_afc({{"current_state", "Idle"}, {"current_load", nullptr}, {"current_lane", nullptr}});
+    REQUIRE(h.get_system_info().path_active_slot() == -1);
+
+    // TOOL_LOAD typed at the console: AFC names the lane only in current_lane, and no
+    // toolchange target comes with it.
+    h.feed_afc({{"current_state", "Loading"}, {"current_lane", "lane3"}});
+    REQUIRE(h.get_system_info().action == AmsAction::LOADING);
+    REQUIRE(h.get_system_info().pending_target_slot == -1);
+    REQUIRE(h.get_system_info().current_slot == -1);
+    CHECK(h.get_system_info().path_active_slot() == 2);
+
+    // Seated: the loaded lane is the route from here.
+    h.feed_afc({{"current_state", "Idle"}, {"current_load", "lane3"}});
+    CHECK(h.get_system_info().path_active_slot() == 2);
+}
+
 TEST_CASE("AFC lane change shows the incoming lane through the load half",
           "[ams][afc][dispatch][spool_spin][toolchange]") {
     AfcDispatchAckHelper h;
