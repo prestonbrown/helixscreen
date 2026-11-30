@@ -51,6 +51,33 @@ struct Info {
     bool app_starts_wifi_dhcp;
 };
 
+/// What decided a resolve(): the strongest signal that named the board.
+enum class Evidence {
+    PlatformKey,           ///< the key alone names the board (or no board: Generic)
+    CosmosHost,            ///< an OpenCentauri COSMOS host
+    Ad5mFirmware,          ///< an AD5M firmware's tree
+    UserResourcePartition, ///< the Centauri Carbon's /user-resource partition
+    Package,               ///< no board marker; the installed package names the board
+    None,                  ///< armv7 with no marker and no package: Generic
+    FlashForgeMachineId,   ///< mips: the FlashForge machine id
+    FlashForgeModTree,     ///< mips: a mod tree with no machine id (Forge-X chroot)
+    NoFlashForgeTree,      ///< mips: no FlashForge tree at all, so a K1
+};
+
+struct Resolution {
+    Board board;
+    Evidence evidence;
+};
+
+/// Short stable name of @p evidence for logs and bundles ("update-cosmos", "AD5M markers",
+/// "/user-resource", "package", "generic", ...).
+const char* evidence_name(Evidence evidence);
+
+/// resolve() with the evidence that decided it; same arguments and rules.
+Resolution resolve_with_evidence(const std::string& platform_key,
+                                 const std::string& probe_root = "/",
+                                 const std::string& package_asset = "");
+
 /// The board a build with platform key @p platform_key is on. "ad5m", "ad5x", "k1", "k2",
 /// "cc1" and "snapmaker-u1" map to their board with no filesystem access, and every other
 /// key except "mips" and "armv7" is Generic. For "mips" the FlashForge machine id names
@@ -76,7 +103,7 @@ std::optional<Board> board_for_package_asset(const std::string& platform_key,
 std::string installed_package_asset(const std::string& install_root);
 
 /// resolve(platform::current_key(), "/", the running install's package asset), computed
-/// once. The cached value never changes
+/// once and logged once at INFO with the evidence that decided it. The cached value never changes
 /// after the first call; the override below is the only thing that can shadow it.
 Board current();
 
