@@ -2781,9 +2781,8 @@ TEST_CASE("AFC hub cutter info parsed", "[ams][afc][hub][phase2]") {
 
     // System info should reflect cutter availability
     auto sys_info = helper.get_system_info();
-    // AFC always advertises TipMethod::CUT - but we should parse cut field
-    // to know if cutter is actually present/configured
-    REQUIRE(sys_info.tip_method == TipMethod::CUT);
+    // The hub reports no cutter and AFC.cfg has not said otherwise: no tip step.
+    REQUIRE(sys_info.tip_method == TipMethod::NONE);
 }
 
 TEST_CASE("AFC extruder speeds parsed", "[ams][afc][extruder][phase2]") {
@@ -7843,6 +7842,7 @@ TEST_CASE("AFC narration ignores unrelated lines", "[unit][ams][afc][narration]"
 TEST_CASE("AFC LOAD_SWAP template mirrors AFC's real CHANGE_TOOL order",
           "[unit][ams][afc][narration]") {
     AmsBackendAfcTestHelper afc;
+    AfcTestAccess::system_info(afc).tip_method = TipMethod::CUT; // AFC.cfg: tool_cut on
     auto tmpl = afc.toolchange_phase_template(StepOperationType::LOAD_SWAP);
     REQUIRE_FALSE(tmpl.empty());
     auto idx = [&](const std::string& id) {
@@ -7898,8 +7898,33 @@ TEST_CASE("AFC LOAD_FRESH and UNLOAD templates match the real sequences",
     // body, so the same first-occurrence order as LOAD_SWAP.
     REQUIRE(ids(StepOperationType::LOAD_FRESH) ==
             std::vector<std::string>{"heat", "feed", "poop", "brush", "kick", "load"});
-    // TOOL_UNLOAD alone: heat, cut/form tip, then pull back to the lane.
+    // TOOL_UNLOAD alone: heat, the tip step AFC.cfg configures, then pull back to the lane.
+    AfcTestAccess::system_info(afc).tip_method = TipMethod::CUT;
     REQUIRE(ids(StepOperationType::UNLOAD) == std::vector<std::string>{"heat", "cut", "unload"});
+}
+
+TEST_CASE("AFC unload and swap steps carry the tip step AFC.cfg configures",
+          "[unit][ams][afc][narration][tip_method]") {
+    AmsBackendAfcTestHelper afc;
+    auto ids = [&](StepOperationType op) {
+        std::vector<std::string> out;
+        for (const auto& p : afc.toolchange_phase_template(op))
+            out.push_back(p.id);
+        return out;
+    };
+    SECTION("form_tip on, no cutter: a tip-forming step") {
+        AfcTestAccess::system_info(afc).tip_method = TipMethod::TIP_FORM;
+        CHECK(ids(StepOperationType::UNLOAD) ==
+              std::vector<std::string>{"heat", "form_tip", "unload"});
+        CHECK(ids(StepOperationType::LOAD_SWAP)[1] == "form_tip");
+        CHECK(afc.match_narration_phase("AFC-TIP-FORM: Step 2: Retraction & Nozzle Separation") ==
+              std::optional<std::string>("form_tip"));
+    }
+    SECTION("neither, or not known yet: no tip step") {
+        AfcTestAccess::system_info(afc).tip_method = TipMethod::NONE;
+        CHECK(ids(StepOperationType::UNLOAD) == std::vector<std::string>{"heat", "unload"});
+        CHECK(ids(StepOperationType::LOAD_SWAP)[1] == "unload");
+    }
 }
 
 TEST_CASE("AFC get_operation_step_model mirrors the narration phase template",
