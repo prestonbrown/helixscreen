@@ -870,7 +870,8 @@ void TempGraphController::apply_auto_range() {
         if (s.show_target && s.series_id != SeriesId::None) {
             for (int j = 0; j < graph_->series_count; j++) {
                 auto& meta = graph_->series_meta[j];
-                if (meta.id == s.series_id && meta.show_target && meta.target_temp > max_temp) {
+                if (meta.id == s.series_id && meta.visible && meta.show_target &&
+                    meta.target_temp > max_temp) {
                     max_temp = meta.target_temp;
                 }
             }

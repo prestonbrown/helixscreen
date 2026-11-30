@@ -100,6 +100,22 @@ void TempGraphWidget::set_config(const nlohmann::json& config) {
     follow_overlay_ =
         config.is_object() && helix::json_util::safe_bool(config, "follow_overlay", false);
     follow_active_tool_ = config_follows_active_tool(config);
+    // A config from outside (saved, or the dialog's) keeps its own choices.
+    default_config_built_ = false;
+}
+
+bool TempGraphWidget::follows_active_tool() const {
+    return follow_active_tool_ && get_printer_state().temperature_state().extruder_count() > 1;
+}
+
+bool TempGraphWidget::adopt_follow_default() {
+    if (!default_config_built_ || config_.contains(kNozzleToolKey) ||
+        get_printer_state().temperature_state().extruder_count() <= 1) {
+        return false;
+    }
+    config_[kNozzleToolKey] = kFollowActiveTool;
+    follow_active_tool_ = true;
+    return true;
 }
 
 void TempGraphWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
@@ -116,7 +132,8 @@ void TempGraphWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
     // nozzle even after a multi-tool printer is discovered. New entries are
     // enabled=true so users actually see their nozzles; existing rows are
     // never modified so an explicit disable choice is preserved.
-    if (merge_discovered_extruders(config_, true)) {
+    const bool merged = merge_discovered_extruders(config_, true);
+    if (adopt_follow_default() || merged) {
         save_widget_config(config_);
         spdlog::info("[TempGraphWidget] '{}' auto-upgraded config with discovered extruders",
                      instance_id_);
@@ -185,7 +202,11 @@ void TempGraphWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
     if (ToolState::instance().subjects_initialized()) {
         tools_version_observer_ = helix::ui::observe<int>(
             ToolState::instance().get_tools_version_subject(), this,
-            [](TempGraphWidget* self, int) { self->refresh_series_names(); },
+            [](TempGraphWidget* self, int) {
+                self->refresh_series_names();
+                // A rebuilt tool list can map the active tool to another extruder.
+                self->apply_followed_tool();
+            },
             ToolState::instance().get_subjects_lifetime());
         active_tool_observer_ = helix::ui::observe<int>(
             ToolState::instance().get_active_tool_subject(), this,
@@ -280,7 +301,7 @@ void TempGraphWidget::rebuild_in_place() {
 }
 
 void TempGraphWidget::apply_config_save(const nlohmann::json& new_config) {
-    config_ = new_config;
+    set_config(new_config);
     save_widget_config(config_);
     rebuild_in_place();
 }
@@ -313,6 +334,7 @@ void TempGraphWidget::run_discovery_rebuild() {
     if (!merge_discovered_extruders(config_, true)) {
         return;
     }
+    adopt_follow_default();
 
     save_widget_config(config_);
     spdlog::info("[TempGraphWidget] '{}' rebuilding: discovery added extruders", instance_id_);
@@ -381,7 +403,7 @@ std::vector<TempGraphSeriesSpec> TempGraphWidget::build_series_from_config() con
         const std::string klipper_name = std::move(*name);
         // Following the active tool, every nozzle records its own history and
         // only the followed one draws.
-        const bool followed_nozzle = follow_active_tool_ && is_extruder_name(klipper_name);
+        const bool followed_nozzle = follows_active_tool() && is_extruder_name(klipper_name);
         bool enabled;
         if (followed_nozzle) {
             enabled = true;
@@ -458,7 +480,7 @@ std::string TempGraphWidget::followed_extruder() const {
 }
 
 void TempGraphWidget::apply_followed_tool() {
-    if (!follow_active_tool_ || !controller_) {
+    if (!follows_active_tool() || !controller_) {
         return;
     }
     const std::string followed = followed_extruder();
@@ -533,11 +555,11 @@ void TempGraphWidget::build_default_config() {
     }
 
     config_["sensors"] = sensors;
-    // A fresh graph follows the active tool: on a printer with several nozzles
-    // it draws the mounted one, and with one nozzle that is the only one. A
-    // config saved without the key keeps its own nozzle choices.
-    config_[kNozzleToolKey] = kFollowActiveTool;
-    follow_active_tool_ = true;
+    // A fresh graph follows the active tool once the printer has several
+    // nozzles, now or when discovery finds them. A config saved without the
+    // key keeps its own nozzle choices.
+    default_config_built_ = true;
+    adopt_follow_default();
     spdlog::debug("[TempGraphWidget] Built default config with {} sensors for '{}'", sensors.size(),
                   instance_id_);
 }
@@ -588,6 +610,8 @@ HELIX_PSRAM_BSS helix::Subject s_cfg_follow_subject{};
 // between (1 shows that row).
 HELIX_PSRAM_BSS helix::Subject s_cfg_follow_tool_subject{};
 HELIX_PSRAM_BSS helix::Subject s_cfg_multi_tool_subject{};
+// Per row, 1 for a nozzle: following the active tool overrides its switch.
+IndexedSubjectPool s_cfg_nozzle{"temp_graph_cfg", IndexedSubjectPool::Type::Int, 0, "_nozzle"};
 helix::WidgetSubjects s_cfg_subjects{"TempGraphConfigSubjects"};
 
 void temp_graph_config_init_subjects() {
@@ -606,6 +630,7 @@ void temp_graph_config_init_subjects() {
             s_cfg_name.reclaim();
             s_cfg_color.reclaim();
             s_cfg_on.reclaim();
+            s_cfg_nozzle.reclaim();
         });
 }
 
@@ -626,9 +651,10 @@ TempGraphWidget::TempGraphConfigModal::TempGraphConfigModal(const nlohmann::json
         &s_cfg_follow_subject,
         config_.is_object() && helix::json_util::safe_bool(config_, "follow_overlay", false) ? 1
                                                                                              : 0);
-    lv_subject_set_int(&s_cfg_follow_tool_subject, config_follows_active_tool(config_) ? 1 : 0);
-    lv_subject_set_int(&s_cfg_multi_tool_subject,
-                       get_printer_state().temperature_state().extruder_count() > 1 ? 1 : 0);
+    const bool multi_tool = get_printer_state().temperature_state().extruder_count() > 1;
+    lv_subject_set_int(&s_cfg_follow_tool_subject,
+                       multi_tool && config_follows_active_tool(config_) ? 1 : 0);
+    lv_subject_set_int(&s_cfg_multi_tool_subject, multi_tool ? 1 : 0);
 }
 
 void TempGraphWidget::TempGraphConfigModal::on_show() {
@@ -767,7 +793,9 @@ void TempGraphWidget::TempGraphConfigModal::populate_sensor_list() {
     s_cfg_name.ensure_size(rows_.size());
     s_cfg_color.ensure_size(rows_.size());
     s_cfg_on.ensure_size(rows_.size());
+    s_cfg_nozzle.ensure_size(rows_.size());
     for (size_t i = 0; i < rows_.size(); ++i) {
+        s_cfg_nozzle.set_int(i, is_extruder_name(rows_[i].name) ? 1 : 0);
         s_cfg_name.set_string(i, rows_[i].display);
         s_cfg_color.set_color(i, series_rgb(rows_[i].color_idx));
         s_cfg_on.set_int(i, enabled[i] ? 1 : 0);

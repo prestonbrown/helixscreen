@@ -38,8 +38,8 @@
           </lv_switch>
         </lv_obj>
         <!-- Of the nozzles, draw only the active tool's (each keeps its own
-             history). Shown on a printer with nozzles to choose between; off,
-             the nozzles' own switches below decide. -->
+             history). Shown on a printer with nozzles to choose between; on,
+             the nozzles' own switches below are disabled, and off, they decide. -->
         <lv_obj name="follow_tool_row"
                 width="100%" height="content" flex_flow="row" style_flex_main_place="start"
                 style_flex_cross_place="center" style_flex_track_place="center" style_pad_ver="#space_xs"

@@ -98,6 +98,11 @@ class TempGraphWidget : public PanelWidget {
     /// Draw the followed nozzle's series and hide the other nozzles'; each
     /// keeps recording its own history.
     void apply_followed_tool();
+    /// Following the active tool takes effect only with several nozzles.
+    bool follows_active_tool() const;
+    /// A config this widget built follows the active tool once the printer has
+    /// several nozzles; returns true when it just started to.
+    bool adopt_follow_default();
 
     /// Tear down and rebuild the controller against the current config_,
     /// snapshotting the container pointers first (detach() nulls them).
@@ -138,6 +143,8 @@ class TempGraphWidget : public PanelWidget {
     /// sensor list's own on/off choices decide.
     bool follow_active_tool_ = false;
     std::string followed_extruder_;
+    /// config_ is the default this widget built, not one saved or chosen.
+    bool default_config_built_ = false;
     ObserverGuard active_tool_observer_;
 
     /// Signature applied during the most recent attach(); compared in
