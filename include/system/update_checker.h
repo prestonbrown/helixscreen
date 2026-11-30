@@ -356,8 +356,9 @@ class UpdateChecker {
 
     /// Free space an in-app download needs before it starts: the archive, plus
     /// what install.sh then needs beside it to extract (three times the archive
-    /// plus 20 MB, in scripts/lib/installer/release.sh). An unknown size takes
-    /// the largest archive a release ships. Never under 50 MB.
+    /// plus 20 MB, in scripts/lib/installer/release.sh) and 8 MB more for the
+    /// installer's rounding and the script it extracts first. An unknown size
+    /// takes the largest archive a release ships. Never under 50 MB.
     static uint64_t required_download_space_bytes(uint64_t download_bytes);
 
     /**

@@ -1674,15 +1674,17 @@ TEST_CASE("UpdateChecker required_download_space_bytes asks for what the install
 
     // install.sh's extract_release refuses unless TMP_DIR's filesystem holds
     // three times the archive plus 20 MB, measured with the archive already on
-    // disk beside it: 70 + 3 x 70 + 20, and 500 + 3 x 500 + 20.
-    REQUIRE(UC::required_download_space_bytes(70 * kMiB) == 300 * kMiB);
-    REQUIRE(UC::required_download_space_bytes(500 * kMiB) == 2020 * kMiB);
+    // disk beside it. The installer rounds the archive up to whole megabytes
+    // and the free space down, and the installer script is extracted beside the
+    // archive first: 70 + 3 x 70 + 20 + 8, and 500 + 3 x 500 + 20 + 8.
+    REQUIRE(UC::required_download_space_bytes(70 * kMiB) == 308 * kMiB);
+    REQUIRE(UC::required_download_space_bytes(500 * kMiB) == 2028 * kMiB);
 
     // A small archive stays at the safety floor.
     REQUIRE(UC::required_download_space_bytes(1024) == 50 * kMiB);
 
     // Unknown size: the same rule for the largest archive a release ships, 80 MB.
-    REQUIRE(UC::required_download_space_bytes(0) == 340 * kMiB);
+    REQUIRE(UC::required_download_space_bytes(0) == 348 * kMiB);
 }
 
 TEST_CASE("UpdateChecker suppression reason names the cause that fired", "[update_checker]") {
