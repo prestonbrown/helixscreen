@@ -15,7 +15,12 @@ SELECT="$REPO_ROOT/scripts/gate_select.py"
 
 setup() {
     export JOBPOOL=0
-    unset FAKE_MAKE_DEPTH LAND_GATE_ACTIVE STAGES HELIX_GATE_FULL
+    unset FAKE_MAKE_DEPTH LAND_GATE_ACTIVE STAGES HELIX_GATE_FULL HELIX_TEST_HOST
+    # A gate running this file exports its own plan state; the script under test
+    # derives all of it again, so none may arrive from the caller.
+    unset SWEEP_WHERE MAKE TEST_HOST_RUN CI_SHARDS CI_SHARD_TIMEOUT LAND_GATE_LOGDIR \
+        LAND_GATE_STEP_TIMEOUT LAND_GATE_BATS_HALF_TIMEOUT ROWS_DIR APP_LANE_PID \
+        PLAN CHANGED_LIST GATE_SELECT GATE_BASE
     export TMPDIR="$BATS_TEST_TMPDIR"
     export CALLS="$BATS_TEST_TMPDIR/calls"
     export LAND_GATE_LOGDIR="$BATS_TEST_TMPDIR/logs"
