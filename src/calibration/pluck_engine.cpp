@@ -682,7 +682,8 @@ ToolheadPrint learn_toolhead(const std::vector<std::vector<AccelSample>>& taps, 
 }
 
 PluckReading read_pluck(const std::vector<AccelSample>& samples, float sample_rate, float target_hz,
-                        const PluckBackground* background, const ToolheadPrint* toolhead) {
+                        const PluckBackground* background, const ToolheadPrint* toolhead,
+                        const PluckHints& hints) {
     PluckReading out;
     if (samples.size() < 4 || !(sample_rate > 0.0f) || !(target_hz > 0.0f)) {
         return out;
@@ -823,6 +824,26 @@ PluckReading read_pluck(const std::vector<AccelSample>& samples, float sample_ra
         spdlog::debug("[PluckEngine] {:.2f} Hz dies faster than twice it: no belt's tone", fk);
         return out;
     }
+    if (alt == 0.0f && hints.prev_hz > 0.0f) {
+        // The ring times can't tell, or nearly: the octave nearer the belt's last reading.
+        auto score = [&](float f) {
+            return std::log1p(line_snr(f)) + std::log1p(line_snr(2.0f * f));
+        };
+        const float edge = 2.0f * s.step_hz;
+        for (const float at : {fk / 2.0f, 2.0f * fk}) {
+            if (at < band_lo + edge || at > band_hi - edge) {
+                continue;
+            }
+            const float c = interpolate_peak(s, near_step(s, at, 0.6f));
+            const bool fits = c < fk ? harmonic(c) != -1 : harmonic(fk) != 1;
+            if (fits && !guarded(c, false) && line_snr(c) >= weak && line_snr(2.0f * c) >= weak &&
+                score(c) >= score(fk) - kOctaveTie &&
+                std::fabs(std::log(c / hints.prev_hz)) < std::fabs(std::log(fk / hints.prev_hz))) {
+                alt = c;
+                break;
+            }
+        }
+    }
     if (alt != 0.0f) {
         spdlog::debug("[PluckEngine] octave: {:.2f} Hz read as {:.2f} Hz", fk, alt);
         best = climb(s.power, s.index(alt), climb_steps);
@@ -836,10 +857,11 @@ PluckReading read_pluck(const std::vector<AccelSample>& samples, float sample_ra
     out.twice_db = db(s2);
 
     // A knock rings the toolhead or the frame at a line that dies fast, with only its
-    // click at twice it; a plucked belt's pull stands within kPullGapDb of its tone.
+    // click at twice it; a plucked belt's pull stands within the knock gap of its tone
+    // (hints.pull_gap_db: kPullGapDb, or wider where the session's own plucks pull weakly).
     // Twice the tone on a toolhead line says nothing about a pull.
     const bool pull = !guarded(s.freq(k2), true) && out.twice_db >= kWeakDb &&
-                      out.tone_db < out.twice_db + kPullGapDb;
+                      out.tone_db < out.twice_db + hints.pull_gap_db;
     // A tau of 0 is no ring time read, not a fast one.
     const float tau = timed ? halves.tau(s.freq(best)) : 0.0f;
     out.knock = tau > 0.0f && out.tone_db >= kStrongDb && !pull && tau < kKnockTauS;

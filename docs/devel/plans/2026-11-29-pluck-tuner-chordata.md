@@ -45,11 +45,12 @@ and synthetic signals. Synthetic signals may only veto a change, never set a thr
    `pitch_estimator` are gone. Left: readings from 0.12 s past the pitch glide (`SETTLED`,
    off in Chordata too), and a shorter window for a pluck cut short. Replaces
    the total-RMS gate (`kMinRmsRatio`) and the envelope-shape gate in `PluckDetector`.
-6. **Aggregation.** Each pluck shown live; the average of the last plucks that agree within
-   1 Hz (up to 5); a 1 Hz other-belt guard; a guided A-then-B flow instead of Reset history.
-   Its red test: `knock_4` of the 2026-11-30 session, two knocks 0.3 s apart (inside the
-   0.45 s dead time, so one window, as in Chordata), reads as a clear 86 Hz belt; only the
-   session's six plucks at 79 Hz show it is no reading of belt A.
+6. **Aggregation.** Done: `PluckAggregator` is Chordata's series rule (3 to 5 agreeing
+   plucks, SPAN, SPREAD, the other-belt guard); `knock_4` is left out of belt A's reading.
+   The session-adaptive knock gap and the tie-break by the belt's last reading
+   (`b_belt_82hz_2` at 110 Hz) are in the session and the engine. Left for the UI stage: the
+   guided A-then-B flow, which hands each belt's session the other's reading
+   (`set_other_belt`) and its own last one (`set_last_reading`).
 7. **Fitting toolhead lines out** (`_refine`). Only when a long-ringing line sits within 4 Hz
    of F or 2F. Measure its CPU cost on CB1 and K1 first.
 8. **UI and hardware.** A panel only after a Voron session that records background, taps and

@@ -237,8 +237,7 @@ TEST_CASE("read_pluck reads belt B of the reference Voron at 82 Hz",
           "[belt_tension][pluck_engine]") {
     // Each has the 70 Hz toolhead line beside it; in two the tone barely stands
     // out and twice the tone carries the reading. Alone, b_belt_82hz_2 can't settle
-    // its octave at the 110 Hz target: its tone is too faint in each half of the
-    // window to time, and 164 and 328 Hz pair up like a tone and twice it.
+    // its octave at the 110 Hz target (the next case).
     for (const float target : {100.0f, 110.0f}) {
         for (const char* name : {"b_belt_82hz_1.csv", "b_belt_82hz_2.csv", "b_belt_82hz_3.csv",
                                  "b_belt_82hz_hard_case.csv"}) {
@@ -253,6 +252,43 @@ TEST_CASE("read_pluck reads belt B of the reference Voron at 82 Hz",
             CHECK(r.frequency_hz < 83.5f);
         }
     }
+}
+
+TEST_CASE("read_pluck settles a tie between a tone and its octave by the belt's last reading",
+          "[belt_tension][pluck_engine]") {
+    // At the 110 Hz target, b_belt_82hz_2's tone is too faint in each half of the window
+    // to time, and 164 and 328 Hz pair up like a tone and twice it.
+    const auto s = load_fixture("b_belt_82hz_2.csv");
+    const float rate = fixture_sample_rate(s);
+    const PluckReading alone = read_pluck(s, rate, 110.0f);
+    REQUIRE(alone.found);
+    CHECK(alone.frequency_hz > 160.0f);
+    PluckHints hints;
+    hints.prev_hz = 81.5f;
+    const PluckReading near = read_pluck(s, rate, 110.0f, nullptr, nullptr, hints);
+    REQUIRE(near.found);
+    CHECK(near.frequency_hz > 80.5f);
+    CHECK(near.frequency_hz < 83.5f);
+    hints.prev_hz = 160.0f;
+    CHECK(read_pluck(s, rate, 110.0f, nullptr, nullptr, hints).frequency_hz > 160.0f);
+}
+
+TEST_CASE("read_pluck takes a fast-dying tone for a pluck when its pull is within the gap given",
+          "[belt_tension][pluck_engine]") {
+    // A tone dying within kKnockTauS with its pull 12 to 20 dB under it: a knock's
+    // click by default, a pluck where the session's plucks pull that weakly.
+    const auto s = ringing({{90.0f, 40.0f, 0.12f}, {180.0f, 20.0f, 0.06f}});
+    const PluckReading strict = read_pluck(s, kRate, 100.0f);
+    REQUIRE(strict.found);
+    INFO("tone " << strict.tone_db << " dB, twice " << strict.twice_db << " dB");
+    REQUIRE(strict.tone_db - strict.twice_db > kPullGapDb);
+    REQUIRE(strict.tone_db - strict.twice_db < 20.0f);
+    CHECK(strict.knock);
+    PluckHints hints;
+    hints.pull_gap_db = 20.0f;
+    const PluckReading wide = read_pluck(s, kRate, 100.0f, nullptr, nullptr, hints);
+    CHECK_FALSE(wide.knock);
+    CHECK(wide.clear);
 }
 
 TEST_CASE("read_pluck refuses a knock that dies fast with only a click at twice it",

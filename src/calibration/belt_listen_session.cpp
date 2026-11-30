@@ -36,12 +36,18 @@ size_t BeltListenSession::rejected_count() const {
     return rejected_;
 }
 
-float BeltListenSession::median_hz() const {
-    return aggregator_.median();
-}
-
-bool BeltListenSession::committed() const {
-    return aggregator_.committed();
+float BeltListenSession::pull_gap_db() const {
+    if (gaps_.size() < kGapMinPlucks) {
+        return kPullGapDb;
+    }
+    std::vector<float> g(gaps_);
+    const auto mid = g.begin() + static_cast<std::ptrdiff_t>(g.size() / 2);
+    std::nth_element(g.begin(), mid, g.end());
+    float med = *mid;
+    if (g.size() % 2 == 0) {
+        med = 0.5f * (med + *std::max_element(g.begin(), mid));
+    }
+    return std::max(kPullGapDb, med + kGapOverMedianDb);
 }
 
 PluckEvent BeltListenSession::resolve(uint64_t onset, bool cut_short) {
@@ -73,9 +79,13 @@ PluckEvent BeltListenSession::resolve(uint64_t onset, bool cut_short) {
     }
 
     const std::vector<AccelSample> ring = slice(a0, a1);
+    const SeriesReading series = aggregator_.reading();
+    PluckHints hints;
+    hints.prev_hz = series.verdict == SeriesVerdict::GOOD ? series.frequency_hz : last_reading_hz_;
+    hints.pull_gap_db = pull_gap_db();
     const PluckReading r =
         read_pluck(ring, sample_rate_hz_, target_hz_, background_.valid() ? &background_ : nullptr,
-                   toolhead_.valid() ? &toolhead_ : nullptr);
+                   toolhead_.valid() ? &toolhead_ : nullptr, hints);
     out.frequency_hz = r.frequency_hz;
     out.tone_db = r.tone_db;
     out.twice_db = r.twice_db;
@@ -88,6 +98,9 @@ PluckEvent BeltListenSession::resolve(uint64_t onset, bool cut_short) {
     } else {
         out.accepted = true;
         aggregator_.add(r.frequency_hz);
+        if (r.tone_db - r.twice_db <= kPullGapDb) {
+            gaps_.push_back(r.tone_db - r.twice_db);
+        }
     }
     if (!out.accepted) {
         ++rejected_;
@@ -163,6 +176,7 @@ void BeltListenSession::reset() {
     pending_.clear();
     ready_.clear();
     aggregator_.reset();
+    gaps_.clear();
     rejected_ = 0;
 }
 

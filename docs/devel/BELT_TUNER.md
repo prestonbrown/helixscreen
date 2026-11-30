@@ -31,7 +31,8 @@ CB1, ADXL345 on the toolhead), in two sessions. Its fixtures are
 What the 2026-11-30 session shows, end to end through `BeltListenSession`:
 
 - every pluck of both belts accepted, belt A at 78.8 to 79.7 Hz and B at 79.9 to 81.9;
-- the taps and three of the knocks refused;
+- the taps and three of the knocks refused, and the fourth, a double knock that reads as a
+  clear 86 Hz tone, left out of belt A's reading by the series;
 - nothing heard with the part fan (a CPAP blower) and bed fans at full: their lines sit at
   649 Hz and above, outside the band belts are read in.
 
@@ -39,8 +40,6 @@ What the 2026-11-30 session shows, end to end through `BeltListenSession`:
 
 - A run beside Chordata itself, on the same plucks.
 - A second machine, a belt far from 79 to 86 Hz, and a fan with a line inside the belt band.
-- A double knock (`knock_4`, two knocks 0.3 s apart) reads as a clear 86 Hz belt. Only
-  aggregation over the session can refuse it.
 - The K1's MIPS core has no timing yet (see CPU).
 
 ## Architecture
@@ -73,7 +72,9 @@ BeltStreamClient (accelerometer batches)
         |     its octave and knocks settled by how long each line rings.
         |
         +-> PluckAggregator         pluck_aggregator.h
-              Running median across accepted plucks.
+              The belt's reading: the mean of the latest plucks that agree within
+              1 Hz (3 at least, 5 at most). A pluck 5% from the group most agree
+              in, one stray, or one on the other belt's reading is left out.
 ```
 
 Supporting units: `BeltCaptureWriter` (`belt_capture.h`, gated on
@@ -99,8 +100,11 @@ telemetry).
   only with a clear 2F. A toolhead whose taps ring nothing is stiff, and is read without a
   fingerprint: the reference Voron's is.
 - **Ring time.** Each line is timed from the window's two halves. A clear tone dying within
-  0.2 s with no pull within 12 dB at 2F is a knock. The pick moves down an octave when half
-  of it rings 1.4x longer, up when it dies faster than twice it.
+  0.2 s with no pull within 12 dB at 2F is a knock; once five plucks have pulled weakly, the
+  gap follows them (their median plus 8 dB). The pick moves down an octave when half of it
+  rings 1.4x longer, up when it dies faster than twice it; when neither can be timed, a
+  near tie goes to the octave nearer the belt's last reading (the caller's, or the session's
+  own once it has one).
 - **Fine spectrum.** A zero-padded FFT (0.095 Hz steps at 3105 samples/s), the peak placed
   by parabolic interpolation on the log spectrum: two belts a few Hz apart are matched to a
   fraction of a Hz.

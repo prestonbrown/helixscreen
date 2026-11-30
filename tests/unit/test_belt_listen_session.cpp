@@ -15,6 +15,7 @@
 #include "../../include/pluck_onsets.h"
 #include "belt_test_signals.h"
 
+#include <algorithm>
 #include <cmath>
 #include <fstream>
 #include <sstream>
@@ -86,6 +87,7 @@ BeltListenSession voron_session() {
 struct Pluck {
     float at_s;
     float freq_hz;
+    float twice_amplitude = 40.0f;
 };
 std::vector<AccelSample> synthetic(float seconds, const std::vector<Pluck>& plucks, float rate) {
     test::Hiss rng;
@@ -99,7 +101,7 @@ std::vector<AccelSample> synthetic(float seconds, const std::vector<Pluck>& pluc
             const float u = t - p.at_s;
             const float w = 2.0f * static_cast<float>(M_PI) * p.freq_hz * u;
             out[i].y += 60.0f * std::exp(-u / 0.4f) * std::sin(w) +
-                        40.0f * std::exp(-u / 0.2f) * std::sin(2.0f * w);
+                        p.twice_amplitude * std::exp(-u / 0.2f) * std::sin(2.0f * w);
         }
     }
     return out;
@@ -163,7 +165,53 @@ TEST_CASE("BeltListenSession reads each pluck of both belts once, at its tone",
     }
     CHECK(s.accepted_count() == 6);
     CHECK(s.may_advance());
-    CHECK(s.median_hz() == Catch::Approx(belt.median_hz).margin(0.5f));
+    CHECK(s.reading().frequency_hz == Catch::Approx(belt.median_hz).margin(0.5f));
+}
+
+TEST_CASE("BeltListenSession leaves a double knock out of belt A's reading",
+          "[belt_tension][belt_listen]") {
+    // knock_4 is two knocks 0.3 s apart, inside the dead time: one window, and the
+    // engine reads it as a clear tone. Only the series shows it is no reading of A.
+    auto s = voron_session();
+    const auto events =
+        play(s, stream_of({"a_pluck_1.csv", "a_pluck_2.csv", "a_pluck_3.csv", "knock_4.csv",
+                           "a_pluck_4.csv", "a_pluck_5.csv", "a_pluck_6.csv", "quiet.csv"}));
+    REQUIRE(events.size() == 7);
+    REQUIRE(events[3].accepted);
+    CHECK(events[3].frequency_hz > 84.0f);
+    const SeriesReading r = s.reading();
+    REQUIRE(r.verdict == SeriesVerdict::GOOD);
+    REQUIRE(r.drops.size() == 7);
+    CHECK(r.drops[3] == SeriesDrop::APART);
+    CHECK(r.frequency_hz > 78.0f);
+    CHECK(r.frequency_hz < 80.0f);
+}
+
+TEST_CASE("BeltListenSession widens the knock gap for plucks that pull weakly",
+          "[belt_tension][belt_listen]") {
+    const float rate = 3105.0f;
+    BeltListenSession s(100.0f, rate);
+    REQUIRE(s.learn_background(synthetic(2.0f, {}, rate)));
+    std::vector<Pluck> plucks;
+    for (int i = 0; i < 6; ++i) {
+        plucks.push_back({1.0f + static_cast<float>(i), 88.0f, 60.0f});
+    }
+    const auto events = play(s, synthetic(8.0f, plucks, rate));
+    REQUIRE(events.size() == 6);
+    std::vector<float> gaps;
+    for (const auto& e : events) {
+        REQUIRE(e.accepted);
+        gaps.push_back(e.tone_db - e.twice_db);
+        INFO("gap " << gaps.back() << " dB");
+    }
+    REQUIRE(gaps.size() >= BeltListenSession::kGapMinPlucks);
+    std::sort(gaps.begin(), gaps.end());
+    const float median = 0.5f * (gaps[2] + gaps[3]);
+    REQUIRE(median + BeltListenSession::kGapOverMedianDb > kPullGapDb);
+    REQUIRE(gaps.back() <= kPullGapDb);
+    CHECK(s.pull_gap_db() == Catch::Approx(median + BeltListenSession::kGapOverMedianDb));
+    s.reset();
+    CHECK(s.pull_gap_db() == kPullGapDb);
 }
 
 TEST_CASE("BeltListenSession refuses toolhead taps and frame knocks",
@@ -250,5 +298,5 @@ TEST_CASE("BeltListenSession reset forgets the plucks", "[belt_tension][belt_lis
     s.reset();
     CHECK(s.accepted_count() == 0);
     CHECK(s.rejected_count() == 0);
-    CHECK(s.median_hz() == 0.0f);
+    CHECK(s.reading().verdict == SeriesVerdict::AGAIN);
 }
