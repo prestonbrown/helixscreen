@@ -388,20 +388,34 @@ TEST_CASE_METHOD(PrintStatusCloseFixture, "A job ending keeps a kept tree that i
     CHECK(lv_obj_is_valid(tree));
 }
 
+// The tree is cheap; its viewer geometry is not, and kept past the job it sits
+// beside the next file's detail preview: two models at once (#2227).
 TEST_CASE_METHOD(PrintStatusCloseFixture,
-                 "A job ending keeps a hidden kept tree on a host with memory to spare",
-                 "[print_status][destroy_on_close]") {
+                 "A job ending keeps a hidden kept tree on a host with memory to spare, "
+                 "without its geometry",
+                 "[print_status][destroy_on_close][2227]") {
     use_memory(roomy_host);
     set_wire_state(PrintJobState::PRINTING);
     lv_obj_t* tree = open_print_status();
     close_print_status(tree);
     REQUIRE(PrintStatusPanel::get_cached_overlay() == tree);
 
+    lv_obj_t* viewer = PrintStatusPanelTestAccess::gcode_viewer(panel());
+    REQUIRE(viewer != nullptr);
+    helix::ui::gcode_viewer_load_file(viewer, "assets/test_gcodes/pause_markers_demo.gcode");
+    REQUIRE(wait_until(
+        [&] {
+            drain();
+            return helix::ui::gcode_viewer_has_content(viewer);
+        },
+        10000));
+
     set_wire_state(PrintJobState::COMPLETE);
     settle();
 
     CHECK(PrintStatusPanel::get_cached_overlay() == tree);
     CHECK(lv_obj_is_valid(tree));
+    CHECK_FALSE(helix::ui::gcode_viewer_has_content(viewer));
 }
 
 TEST_CASE_METHOD(PrintStatusCloseFixture,

@@ -1374,9 +1374,7 @@ void PrintStatusPanel::on_deactivating(DeactivateReason reason) {
         auto state = lifecycle_.state();
         if (state != PrintState::Printing && state != PrintState::Paused &&
             state != PrintState::Preparing) {
-            helix::ui::gcode_viewer_clear(gcode_viewer_);
-            lifecycle_.set_gcode_loaded(false);
-            preview_.forget_gcode();
+            release_viewer_geometry();
             spdlog::debug("[{}] Cleared gcode viewer on deactivate (terminal state)", get_name());
         }
     }
@@ -1586,13 +1584,30 @@ void PrintStatusPanel::release_kept_tree_after_job() {
         if (helix::nav::is_in_stack(s_cached_panel)) {
             return;
         }
-        if (!helix::ui::print_status_destroy_on_close(
-                memory_info_source_().is_low_memory(),
-                panel.printer_state_.print_state().get_print_lifecycle())) {
+        const PrintState lifecycle = panel.printer_state_.print_state().get_print_lifecycle();
+        if (job_holds_machine(lifecycle)) {
             return;
         }
-        destroy_cached_overlay(PrintStatusTreeDestroyCause::JobEndedWhileHidden);
+        if (helix::ui::print_status_destroy_on_close(memory_info_source_().is_low_memory(),
+                                                     lifecycle)) {
+            destroy_cached_overlay(PrintStatusTreeDestroyCause::JobEndedWhileHidden);
+            return;
+        }
+        if (panel.gcode_viewer_ && helix::ui::gcode_viewer_has_content(panel.gcode_viewer_)) {
+            spdlog::info("[PrintStatusPanel] Job ended while hidden: releasing the kept tree's "
+                         "G-code geometry");
+            panel.release_viewer_geometry();
+        }
     });
+}
+
+void PrintStatusPanel::release_viewer_geometry() {
+    if (!gcode_viewer_) {
+        return;
+    }
+    helix::ui::gcode_viewer_clear(gcode_viewer_);
+    lifecycle_.set_gcode_loaded(false);
+    preview_.forget_gcode();
 }
 
 bool PrintStatusPanel::push_overlay(lv_obj_t* parent_screen) {

@@ -1128,9 +1128,9 @@ TEST_CASE("GeometryBuilder: respects tube_sides from BudgetConfig", "[gcode][bud
     REQUIRE(verts_4 <= verts_default);
 }
 
-TEST_CASE("GeometryBuilder: budget abort returns with flag set", "[gcode][budget][builder]") {
-    // Create gcode with enough non-collinear segments to exceed a tiny budget.
-    // Zig-zag pattern prevents simplification from merging segments.
+/// 10,000 non-collinear segments on one layer: the zig-zag keeps simplification
+/// from merging any of them.
+static ParsedGCodeFile zigzag_10k() {
     ParsedGCodeFile gcode;
     Layer layer;
     layer.z_height = 0.2f;
@@ -1148,6 +1148,11 @@ TEST_CASE("GeometryBuilder: budget abort returns with flag set", "[gcode][budget
     gcode.total_segments = 10000;
     gcode.global_bounding_box.expand({0, 0, 0});
     gcode.global_bounding_box.expand({5001, 2, 1});
+    return gcode;
+}
+
+TEST_CASE("GeometryBuilder: budget abort returns with flag set", "[gcode][budget][builder]") {
+    const ParsedGCodeFile gcode = zigzag_10k();
 
     GeometryBuilder builder;
     builder.set_budget_tube_sides(4);
@@ -1161,71 +1166,30 @@ TEST_CASE("GeometryBuilder: budget abort returns with flag set", "[gcode][budget
     REQUIRE(builder.was_budget_exceeded());
 }
 
-// ============================================================================
-// prepare_interleaved_buffers() Tests
-// ============================================================================
-
-TEST_CASE("prepare_interleaved_buffers produces correct buffer count and vertex counts",
-          "[gcode][geometry][prepared_buffers]") {
-    // Build geometry from a 2-layer gcode
-    ParsedGCodeFile gcode;
-
-    // Layer 0
-    Layer layer0;
-    layer0.z_height = 0.2f;
-    for (int i = 0; i < 3; ++i) {
-        ToolpathSegment seg;
-        float x = static_cast<float>(i) * 5.0f;
-        seg.start = {x, 0.0f, 0.2f};
-        seg.end = {x + 4.0f, 0.0f, 0.2f};
-        seg.is_extrusion = true;
-        seg.width = 0.4f;
-        layer0.segments.push_back(seg);
-    }
-    gcode.layers.push_back(std::move(layer0));
-
-    // Layer 1
-    Layer layer1;
-    layer1.z_height = 0.4f;
-    for (int i = 0; i < 2; ++i) {
-        ToolpathSegment seg;
-        float x = static_cast<float>(i) * 5.0f;
-        seg.start = {x, 0.0f, 0.4f};
-        seg.end = {x + 4.0f, 0.0f, 0.4f};
-        seg.is_extrusion = true;
-        seg.width = 0.4f;
-        layer1.segments.push_back(seg);
-    }
-    gcode.layers.push_back(std::move(layer1));
-
-    gcode.total_segments = 5;
-    gcode.global_bounding_box.expand({0, 0, 0.2f});
-    gcode.global_bounding_box.expand({15, 1, 0.4f});
-
-    GeometryBuilder builder;
+// The in-build check charges each strip's GPU copy too, as the tier estimate
+// does: a limit the compact geometry alone stays under still trips (#2227).
+TEST_CASE("GeometryBuilder: budget check counts the GPU copy of each strip",
+          "[gcode][budget][builder][2227]") {
+    const ParsedGCodeFile gcode = zigzag_10k();
     SimplificationOptions opts;
     opts.enable_merging = false;
-    auto geom = builder.build(gcode, opts);
 
-    REQUIRE(!geom.layer_strip_ranges.empty());
+    GeometryBuilder unlimited;
+    unlimited.set_budget_tube_sides(4);
+    const size_t compact = unlimited.build(gcode, opts).memory_usage();
 
-    geom.prepare_interleaved_buffers();
-
-    // Buffer count matches number of layers
-    REQUIRE(geom.prepared_buffers.size() == geom.layer_strip_ranges.size());
-
-    // Each buffer's vertex_count == strip_count * 6 (2 triangles = 6 verts per strip)
-    for (size_t i = 0; i < geom.layer_strip_ranges.size(); ++i) {
-        size_t strip_count = geom.layer_strip_ranges[i].second;
-        REQUIRE(geom.prepared_buffers[i].vertex_count == strip_count * 6);
-        // Data is raw bytes — one PackedVertex (20B) per vertex.
-        REQUIRE(geom.prepared_buffers[i].data.size() ==
-                geom.prepared_buffers[i].vertex_count * PackedVertex::stride());
-    }
+    GeometryBuilder builder;
+    builder.set_budget_tube_sides(4);
+    builder.set_budget_limit(compact + compact / 5);
+    builder.build(gcode, opts);
+    REQUIRE(builder.was_budget_exceeded());
 }
 
-TEST_CASE("prepare_interleaved_buffers data matches manual expansion",
-          "[gcode][geometry][prepared_buffers]") {
+// ============================================================================
+// expand_strips() Tests
+// ============================================================================
+
+TEST_CASE("expand_strips data matches manual expansion", "[gcode][geometry][expand_strips]") {
     // Minimal geometry: 1 layer, 1 segment
     ParsedGCodeFile gcode;
     Layer layer;
@@ -1253,17 +1217,12 @@ TEST_CASE("prepare_interleaved_buffers data matches manual expansion",
     REQUIRE(!geom.vertices.empty());
     REQUIRE(geom.strip_is_outer_wall(0) == outer_wall);
 
-    geom.prepare_interleaved_buffers();
-
-    REQUIRE(geom.prepared_buffers.size() >= 1);
-    auto& buf = geom.prepared_buffers[0];
-    REQUIRE(buf.vertex_count > 0);
-    REQUIRE(buf.data.size() == buf.vertex_count * PackedVertex::stride());
+    std::vector<PackedVertex> packed(6);
+    geom.expand_strips(0, 1, packed.data());
 
     // Manually expand the first strip and compare against the packed layout.
     const auto& strip = geom.strips[0];
     static constexpr int kTriIndices[6] = {0, 1, 2, 1, 3, 2};
-    const auto* packed = reinterpret_cast<const PackedVertex*>(buf.data.data());
 
     for (int ti = 0; ti < 6; ++ti) {
         const auto& vert = geom.vertices[strip[static_cast<size_t>(kTriIndices[ti])]];
@@ -1301,43 +1260,6 @@ TEST_CASE("prepare_interleaved_buffers data matches manual expansion",
         REQUIRE(pv.normal[0] == expected_normal[0]);
         REQUIRE(pv.normal[1] == expected_normal[1]);
     }
-}
-
-TEST_CASE("prepare_interleaved_buffers on empty geometry is no-op",
-          "[gcode][geometry][prepared_buffers]") {
-    RibbonGeometry geom;
-    geom.prepare_interleaved_buffers();
-    REQUIRE(geom.prepared_buffers.empty());
-}
-
-TEST_CASE("prepare_interleaved_buffers cleared by clearing prepared_buffers",
-          "[gcode][geometry][prepared_buffers]") {
-    // Build real geometry
-    ParsedGCodeFile gcode;
-    Layer layer;
-    layer.z_height = 0.2f;
-    ToolpathSegment seg;
-    seg.start = {5.0f, 5.0f, 0.2f};
-    seg.end = {15.0f, 5.0f, 0.2f};
-    seg.is_extrusion = true;
-    seg.width = 0.4f;
-    layer.segments.push_back(seg);
-    gcode.layers.push_back(std::move(layer));
-    gcode.total_segments = 1;
-    gcode.global_bounding_box.expand({5, 5, 0.2f});
-    gcode.global_bounding_box.expand({15, 5, 0.2f});
-
-    GeometryBuilder builder;
-    SimplificationOptions opts;
-    opts.enable_merging = false;
-    auto geom = builder.build(gcode, opts);
-
-    geom.prepare_interleaved_buffers();
-    REQUIRE(!geom.prepared_buffers.empty());
-
-    // Simulate color-override invalidation path
-    geom.prepared_buffers.clear();
-    REQUIRE(geom.prepared_buffers.empty());
 }
 
 // ============================================================================
@@ -1408,9 +1330,6 @@ TEST_CASE("Geometry Builder: moving RibbonGeometry preserves every member",
     src.max_layer_index = 7;
     src.quantization.scale_factor = 123.5f;
     src.quantization.min_bounds = {1.0f, 2.0f, 3.0f};
-    src.prepared_buffers.resize(3);
-    src.prepared_buffers[1].vertex_count = 42;
-    src.prepared_buffers[1].data.assign(42 * PackedVertex::stride(), uint8_t{7});
     src.strips.push_back({0, 1, 2, 3});
     src.strips.push_back({4, 5, 6, 7});
     src.strip_color_index = {3, 9};
@@ -1431,9 +1350,6 @@ TEST_CASE("Geometry Builder: moving RibbonGeometry preserves every member",
         // moving view even though the mesh was built.
         REQUIRE(dst.moving_mesh != nullptr);
         CHECK(dst.moving_mesh->max_layer_index == 4);
-        REQUIRE(dst.prepared_buffers.size() == 3);
-        CHECK(dst.prepared_buffers[1].vertex_count == 42);
-        CHECK(dst.prepared_buffers[1].data.size() == 42 * PackedVertex::stride());
         // Dropping strip_color_index on a move would recolor the whole model to
         // the default teal, since strip_color() falls back when the index is missing.
         REQUIRE(dst.strip_color_index.size() == dst.strips.size());
@@ -1457,8 +1373,6 @@ TEST_CASE("Geometry Builder: moving RibbonGeometry preserves every member",
         CHECK(dst.quantization.scale_factor == Approx(123.5f));
         REQUIRE(dst.moving_mesh != nullptr);
         CHECK(dst.moving_mesh->max_layer_index == 4);
-        REQUIRE(dst.prepared_buffers.size() == 3);
-        CHECK(dst.prepared_buffers[1].vertex_count == 42);
         REQUIRE(dst.strip_color_index.size() == dst.strips.size());
         CHECK(dst.strip_color_index[0] == 3);
         CHECK(dst.strip_color_index[1] == 9);

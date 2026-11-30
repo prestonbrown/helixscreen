@@ -130,7 +130,12 @@ build_3d_geometry_in_budget(const helix::gcode::ParsedGCodeFile& file, const cha
     // total_segments charged the budget for mass that never becomes geometry
     // and could downgrade tubes - or refuse 3D outright - on a tower-heavy
     // multi-color file.
-    auto budget_config = budget_mgr.select_tier(file.drawable_segments, budget, max_tris);
+    // The moving mesh is built beside the main geometry, so its budget is
+    // charged to every tier that will need one.
+    const size_t moving_budget =
+        helix::gcode::render_schedule::moving_budget_triangles(measured_rate);
+    auto budget_config =
+        budget_mgr.select_tier(file.drawable_segments, budget, max_tris, moving_budget);
 
     spdlog::info(
         "[GCode Viewer] {}: {}MB available, {}MB budget, driver '{}' tri cap {}, {} drawable of "
@@ -164,7 +169,6 @@ build_3d_geometry_in_budget(const helix::gcode::ParsedGCodeFile& file, const cha
         return nullptr;
     }
 
-    helix::gcode::GeometryBuilder builder;
     // Palette, width and layer height describe the file, so the moving mesh
     // builds with the same values as the main geometry.
     auto configure = [&file, default_rgb](helix::gcode::GeometryBuilder& b) {
@@ -179,28 +183,43 @@ build_3d_geometry_in_budget(const helix::gcode::ParsedGCodeFile& file, const cha
         }
         b.set_layer_height(file.layer_height_mm);
     };
-    configure(builder);
-    builder.set_budget_tube_sides(budget_config.tube_sides);
-    builder.set_budget_limit(budget_config.budget_bytes);
-    builder.set_band_layers(still_bands.band_layers, still_bands.surfaces_every_layer);
 
-    helix::gcode::SimplificationOptions opts{.tolerance_mm = budget_config.simplification_tolerance,
-                                             .min_segment_length_mm = 0.05f,
-                                             .max_direction_change_deg =
-                                                 budget_config.triangle_capped ? 15.0f
-                                                 : budget_config.tier >= 3     ? 45.0f
-                                                 : budget_config.tier == 2     ? 30.0f
-                                                                               : 15.0f};
-
-    auto geometry =
-        std::make_unique<helix::gcode::RibbonGeometry>(builder.build(file, opts, should_cancel));
+    // How far a file simplifies is only known by building it, so each rung is
+    // built and kept only when its real size, with the moving mesh it brings,
+    // fits the budget; otherwise the next coarser rung is tried.
+    std::unique_ptr<helix::gcode::RibbonGeometry> geometry;
+    auto build_rung = [&](const helix::gcode::GeometryBudgetManager::BudgetConfig& config) {
+        geometry.reset();
+        helix::gcode::GeometryBuilder builder;
+        configure(builder);
+        builder.set_budget_tube_sides(config.tube_sides);
+        builder.set_budget_limit(config.budget_bytes);
+        builder.set_band_layers(still_bands.band_layers, still_bands.surfaces_every_layer);
+        helix::gcode::SimplificationOptions opts{.tolerance_mm = config.simplification_tolerance,
+                                                 .min_segment_length_mm = 0.05f,
+                                                 .max_direction_change_deg =
+                                                     config.triangle_capped ? 15.0f
+                                                     : config.tier >= 3     ? 45.0f
+                                                     : config.tier == 2     ? 30.0f
+                                                                            : 15.0f};
+        geometry = std::make_unique<helix::gcode::RibbonGeometry>(
+            builder.build(file, opts, should_cancel));
+        helix::gcode::GeometryBudgetManager::RungBuild built;
+        built.cancelled = should_cancel && should_cancel();
+        built.exceeded = builder.was_budget_exceeded();
+        built.triangles = geometry->extrusion_triangle_count + geometry->travel_triangle_count;
+        built.bytes = geometry->drawn_memory_usage();
+        return built;
+    };
+    budget_config = budget_mgr.settle_tier(budget_config, moving_budget, build_rung);
 
     if (should_cancel && should_cancel()) {
         spdlog::info("[GCode Viewer] {}: build cancelled - discarding geometry", context_tag);
         return nullptr;
     }
-    if (builder.was_budget_exceeded()) {
-        spdlog::warn("[GCode Viewer] {}: budget exceeded — falling back to 2D", context_tag);
+    if (budget_config.tier > 3) {
+        spdlog::warn("[GCode Viewer] {}: no tier fits the memory budget — falling back to 2D",
+                     context_tag);
         return nullptr;
     }
 
@@ -214,8 +233,6 @@ build_3d_geometry_in_budget(const helix::gcode::ParsedGCodeFile& file, const cha
     // faster GPU gets a denser mesh, and one that draws the whole model in a
     // moving frame gets none. Before any measurement the seed rate stands in:
     // the weakest GPU class the app plans for.
-    const size_t moving_budget =
-        helix::gcode::render_schedule::moving_budget_triangles(measured_rate);
     const size_t main_triangles =
         geometry->extrusion_triangle_count + geometry->travel_triangle_count;
     if (main_triangles > moving_budget) {
@@ -240,8 +257,12 @@ build_3d_geometry_in_budget(const helix::gcode::ParsedGCodeFile& file, const cha
             } else if (mesh->strips.empty() || mesh_triangles == 0) {
                 spdlog::info("[GCode Viewer] {}: moving mesh built empty, keeping stride fallback",
                              context_tag);
+            } else if (geometry->drawn_memory_usage() + mesh->drawn_memory_usage() >
+                       budget_config.budget_bytes) {
+                spdlog::info("[GCode Viewer] {}: moving mesh of {}MB would take the build over "
+                             "its budget, keeping stride fallback",
+                             context_tag, mesh->drawn_memory_usage() / (1024 * 1024));
             } else {
-                mesh->prepare_interleaved_buffers();
                 geometry->moving_mesh = std::move(mesh);
                 spdlog::info("[GCode Viewer] Moving mesh: {}-layer bands, skins on {} layer, {} "
                              "triangles",
@@ -254,7 +275,8 @@ build_3d_geometry_in_budget(const helix::gcode::ParsedGCodeFile& file, const cha
         }
     }
 
-    geometry->prepare_interleaved_buffers();
+    // No GPU-format copy here: the renderer's worker expands each layer into
+    // one reused buffer as it uploads, so the expanded mesh exists once, as VBOs.
     return geometry;
 }
 #endif

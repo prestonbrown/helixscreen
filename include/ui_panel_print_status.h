@@ -344,8 +344,14 @@ class PrintStatusPanel : public OverlayBase {
     static void on_overlay_closed();
 
     /// Queue the release of a tree a close kept, once its job has let go of the
-    /// machine. Every condition is checked again when the release lands.
+    /// machine. Every condition is checked again when the release lands. A tree
+    /// a roomy host keeps still gives up its viewer geometry, which is most of
+    /// its memory and would otherwise sit beside the next file's preview.
     static void release_kept_tree_after_job();
+
+    /// Drop the viewer's parsed file and geometry once no print needs them;
+    /// the next open reloads what it shows.
+    void release_viewer_geometry();
 
     /// Where the close-time decision and the creation log read system memory.
     /// A function pointer so a test can stand in a low-memory host.

@@ -984,24 +984,8 @@ bool GCodeGLESRenderer::upload_layer(const RibbonGeometry& geom, size_t layer,
         return true;
     }
 
-    // Use pre-computed buffers if available (prepared on background thread)
-    if (!geom.prepared_buffers.empty() && layer < geom.prepared_buffers.size() &&
-        geom.prepared_buffers[layer].vertex_count > 0) {
-        const auto& prepared = geom.prepared_buffers[layer];
-        GLenum err = GL_NO_ERROR;
-        GLBufferHandle vbo = make_vbo(prepared.data.data(), prepared.vertex_count * kVertexStride,
-                                      "glBufferData (prepared)", err);
-        if (!vbo.id) {
-            spdlog::error("[GCode GLES] VBO creation failed for layer {} (prepared)", layer);
-            return !gl_draw_error_is_fatal(err);
-        }
-        out.vbo = std::move(vbo);
-        out.vertex_count = prepared.vertex_count;
-        return true;
-    }
-
-    // CPU fallback: expand strips inline. Each strip = 4 vertices -> 2 triangles -> 6 vertices
-    // (for GL_TRIANGLES).
+    // Expand this layer's strips into @p buf, reused across layers: each strip
+    // is 4 vertices -> 2 triangles -> 6 vertices (for GL_TRIANGLES).
     size_t total_verts = strip_count * 6;
     size_t buf_bytes = total_verts * kVertexStride;
     if (buf.size() < buf_bytes) {
@@ -1057,10 +1041,6 @@ void GCodeGLESRenderer::upload_moving_mesh() {
     for (const auto& vbo : moving_vbos_) {
         mesh_triangles_ += vbo.vertex_count / 3;
     }
-    // Same contract as the main path: everything is on the GPU now, and the
-    // CPU fallback expand re-reads the (live, possibly overridden) palette.
-    geometry_->moving_mesh->prepared_buffers.clear();
-    geometry_->moving_mesh->prepared_buffers.shrink_to_fit();
     spdlog::debug("[GCode GLES] Moving mesh uploaded: {} layers, {} triangles", moving_vbos_.size(),
                   mesh_triangles_);
 }
@@ -1075,7 +1055,7 @@ bool GCodeGLESRenderer::upload_geometry_chunk(const RibbonGeometry& geom,
     // Lock palette during read to prevent data races with set_tool_color_overrides
     std::lock_guard<std::mutex> lock(palette_mutex_);
 
-    // Reuse CPU buffer for layers that don't have prepared data
+    // One expansion buffer for the chunk, grown to its largest layer.
     std::vector<uint8_t> buf;
 
     while (next_layer < total_layers) {
@@ -1354,21 +1334,6 @@ GCodeRenderWorker::StepOutcome GCodeGLESRenderer::step_locked(const RenderReques
         uploaded_triangles_ = 0;
         for (const auto& vbo : layer_vbos_) {
             uploaded_triangles_ += vbo.vertex_count / 3;
-        }
-        // Free pre-computed interleaved buffers — all data is now in GPU VBOs.
-        // The CPU fallback path (for tool color re-upload) re-expands from
-        // the compact vertices/strips directly, so these aren't needed.
-        size_t freed = 0;
-        for (auto& pb : geometry_->prepared_buffers) {
-            freed += pb.data.capacity(); // data is std::vector<uint8_t> — capacity is bytes
-            pb.data.clear();
-            pb.data.shrink_to_fit();
-        }
-        geometry_->prepared_buffers.clear();
-        geometry_->prepared_buffers.shrink_to_fit();
-        if (freed > 0) {
-            spdlog::info("[GCode GLES] Freed {} MB of upload buffers after VBO upload",
-                         freed / (1024 * 1024));
         }
         // The moving mesh rides along here rather than in set_prebuilt_
         // geometry: a tool-color override rewinds geometry_uploaded_ and
@@ -2178,17 +2143,8 @@ void GCodeGLESRenderer::set_tool_color_overrides(const std::vector<uint32_t>& am
         // Per-tool overrides replace palette entries baked into vertex data,
         // so clear any single-color override that would bypass vertex colors.
         palette_.has_override = false;
-        // Patch only the color bytes in the prepared buffers in place. Avoids
-        // discarding the ~100MB pack the background thread just produced and
-        // re-expanding it on the foreground thread — only the RGBA8 lanes
-        // need to change.
-        geometry_->patch_prepared_buffer_colors();
-        if (geometry_->moving_mesh) {
-            // No-op once the mesh's prepared buffers were freed after upload;
-            // the re-upload then expands from the live palette instead.
-            geometry_->moving_mesh->patch_prepared_buffer_colors();
-        }
-        // Force VBO re-upload to push the new colors to the GPU
+        // Force VBO re-upload to push the new colors to the GPU; the upload
+        // expands each layer from the live palette
         // (old VBOs freed inside render() where GL context is active)
         cancel_job();
         geometry_uploaded_ = false;
@@ -2233,13 +2189,8 @@ void GCodeGLESRenderer::clear_tool_color_overrides() {
         return;
     }
 
-    // Same repaint route as applying an override: patch only the RGBA8 lanes in
-    // the prepared buffers rather than re-expanding the whole pack, then force
-    // the VBOs back up so the GPU sees the restored colors.
-    geometry_->patch_prepared_buffer_colors();
-    if (geometry_->moving_mesh) {
-        geometry_->moving_mesh->patch_prepared_buffer_colors();
-    }
+    // Same repaint route as applying an override: force the VBOs back up so the
+    // GPU sees the restored colors.
     cancel_job();
     geometry_uploaded_ = false;
     upload_next_layer_ = 0;
