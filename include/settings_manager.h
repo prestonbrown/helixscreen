@@ -27,7 +27,6 @@ namespace helix {
 namespace print_cost {
 struct CostSettings;
 }
-class IMoonrakerClient;
 
 /// Jog step mode selector. The setting stores it; the motion panel offers it.
 enum class JogMode { Fine = 0, Coarse = 1, Turbo = 2 };
@@ -114,15 +113,6 @@ class SettingsManager {
     [[nodiscard]] bool are_subjects_initialized() const {
         return subjects_initialized_;
     }
-
-    /**
-     * @brief Set Moonraker client reference for remote commands
-     *
-     * Call after MoonrakerClient is initialized.
-     *
-     * @param client Pointer to active MoonrakerClient (can be nullptr to disable)
-     */
-    void set_moonraker_client(IMoonrakerClient* client);
 
     // =========================================================================
     // Z MOVEMENT STYLE (owned by SettingsManager — PrinterState dependency)
@@ -1278,7 +1268,6 @@ class SettingsManager {
     void load_jog_distances();
 
     // External references
-    IMoonrakerClient* moonraker_client_ = nullptr;
 
     // Chamber assignment settings (plain strings, no LVGL subjects needed)
     std::string chamber_heater_assignment_{"auto"};
