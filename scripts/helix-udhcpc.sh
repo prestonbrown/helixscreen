@@ -66,6 +66,17 @@ write_resolver() {
     fi
 }
 
+# Remove the lock file, unless another run of this script holds it now.
+remove_resolver_lock() {
+    [ -e "$RESOLV_LOCK" ] || return 0
+    if command -v flock > /dev/null 2>&1; then
+        # shellcheck disable=SC2094 # fd 9 only holds the lock; nothing reads the file
+        (flock -n 9 && rm -f "$RESOLV_LOCK") 9>> "$RESOLV_LOCK"
+    else
+        rm -f "$RESOLV_LOCK"
+    fi
+}
+
 # The interfaces whose ignore_routes_with_linkdown this script set, with the
 # value each had before, one "interface value" per line.
 LINKDOWN_STATE="$STATE_DIR/helix-udhcpc.$interface.linkdown"
@@ -138,7 +149,7 @@ case "$1" in
         drop_our_default_routes ""
         write_resolver ""
         restore_linkdown_settings
-        rm -f "$RESOLV_LOCK"
+        remove_resolver_lock
         ;;
 
     leasefail|nak)
