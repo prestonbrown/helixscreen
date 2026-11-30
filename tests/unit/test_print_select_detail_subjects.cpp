@@ -2243,6 +2243,30 @@ TEST_CASE_METHOD(LVGLUITestFixture, "A scan answering after cleanup never reache
     CHECK(d.view.exclude_objects().get_defined_objects().size() == 3);
 }
 
+// cleanup() disconnects the prep manager's callbacks, which reach subjects it
+// deinitializes. Wiring dependencies again after that, as a reopened view
+// does, reconnects them: the next scan answer reaches the view again.
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "Dependencies wired again after cleanup reconnect the prep manager",
+                 "[print_select][detail_view][pre_start_exclude]") {
+    OpenDetail d(test_screen(), "parts.gcode", kThreeParts);
+    d.view.cleanup();
+    REQUIRE(d.view.get_prep_manager() != nullptr);
+
+    // What a reopen does: subjects back, dependencies wired.
+    d.view.init_subjects();
+    d.view.set_dependencies(nullptr, &get_printer_state());
+    int readiness_notifications = 0;
+    d.view.set_on_print_readiness_changed(
+        [&readiness_notifications]() { ++readiness_notifications; });
+
+    // With no printer connection the scan answers at once, with no result.
+    d.view.get_prep_manager()->scan_file_for_operations("other.gcode", "", "");
+    OpenDetail::settle();
+
+    CHECK(readiness_notifications >= 1);
+}
+
 // A tree deleted by anything but destroy_overlay_ui() must not leave queued
 // observers or cleanup() reaching a freed viewer.
 TEST_CASE_METHOD(LVGLUITestFixture, "cleanup after the tree is deleted forgets the dead viewer",

@@ -468,28 +468,29 @@ void PrintSelectDetailView::set_analysis_dependencies(IMoonrakerAPI* api,
 
     // Not tied to the widget tree: the panel wires dependencies at setup, before
     // any file opens, so the PRINT_START analysis starts on connect, and the
-    // manager survives destroy-on-close with the callbacks set just below.
+    // manager survives destroy-on-close. cleanup() disconnects the callbacks
+    // set here, because they reach subjects it deinitializes; wiring
+    // dependencies again reconnects them, so they are set on every call.
     if (!prep_manager_) {
         prep_manager_ = std::make_unique<PrintPreparationManager>();
-        // A scan answer can be what a deferred Print tap is waiting on.
-        prep_manager_->set_on_scan_answered([this]() {
-            refresh_exclude_objects();
-            refresh_fit_check();
-            notify_print_readiness_changed();
-            fire_on_preflight_ready();
-        });
-        // Macro rows come and go with the analysis, so an open view rebuilds
-        // them now; a hidden one rebuilds in on_activate().
-        prep_manager_->set_macro_analysis_callback(
-            [this](const helix::PrintStartAnalysis& analysis) {
-                if (is_visible()) {
-                    populate_option_rows();
-                }
-                if (on_macro_analysis_cb_) {
-                    on_macro_analysis_cb_(analysis);
-                }
-            });
     }
+    // A scan answer can be what a deferred Print tap is waiting on.
+    prep_manager_->set_on_scan_answered([this]() {
+        refresh_exclude_objects();
+        refresh_fit_check();
+        notify_print_readiness_changed();
+        fire_on_preflight_ready();
+    });
+    // Macro rows come and go with the analysis, so an open view rebuilds
+    // them now; a hidden one rebuilds in on_activate().
+    prep_manager_->set_macro_analysis_callback([this](const helix::PrintStartAnalysis& analysis) {
+        if (is_visible()) {
+            populate_option_rows();
+        }
+        if (on_macro_analysis_cb_) {
+            on_macro_analysis_cb_(analysis);
+        }
+    });
     // Per-option toggle state flows through the OptionStateProvider that
     // populate_option_rows() registers with the prep manager.
     prep_manager_->set_dependencies(api_, printer_state_);
