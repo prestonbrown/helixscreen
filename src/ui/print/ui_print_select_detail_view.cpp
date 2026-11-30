@@ -302,7 +302,8 @@ lv_obj_t* PrintSelectDetailView::create(lv_obj_t* parent_screen) {
         lv_obj_set_style_pad_all(content_container, padding, 0);
     }
 
-    print_button_ = find_required(overlay_root_, "print_button", get_name());
+    // Checked for presence only: nothing here holds the print button.
+    find_required(overlay_root_, "print_button", get_name());
 
     gcode_viewer_ = lv_obj_find_by_name(overlay_root_, "detail_gcode_viewer");
     if (gcode_viewer_) {
@@ -347,15 +348,7 @@ lv_obj_t* PrintSelectDetailView::create(lv_obj_t* parent_screen) {
     }
 
     // The pre-print option rows are populated dynamically from the active
-    // printer's PrePrintOptionSet — see populate_option_rows(). The XML has
-    // no fixed checkbox widgets; these pointers are inert nullptr fields with
-    // no external callers.
-    bed_mesh_checkbox_ = nullptr;
-    qgl_checkbox_ = nullptr;
-    z_tilt_checkbox_ = nullptr;
-    nozzle_clean_checkbox_ = nullptr;
-    purge_line_checkbox_ = nullptr;
-    timelapse_checkbox_ = nullptr;
+    // printer's PrePrintOptionSet; the XML has no fixed checkbox widgets.
     pre_print_options_container_ =
         find_required(overlay_root_, "pre_print_options_container", get_name());
 
@@ -1124,16 +1117,7 @@ void PrintSelectDetailView::reclaim_deleted_tree() {
 }
 
 void PrintSelectDetailView::forget_cached_widgets() {
-    print_button_ = nullptr;
     gcode_viewer_ = nullptr;
-
-    // Pre-print option checkboxes (kept as inert fields; see create()).
-    bed_mesh_checkbox_ = nullptr;
-    qgl_checkbox_ = nullptr;
-    z_tilt_checkbox_ = nullptr;
-    nozzle_clean_checkbox_ = nullptr;
-    purge_line_checkbox_ = nullptr;
-    timelapse_checkbox_ = nullptr;
 
     pre_print_options_container_ = nullptr;
     // The scroll area, the preview card and the content container (whose

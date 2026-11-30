@@ -3752,11 +3752,6 @@ void PrintSelectPanel::delete_file() {
 
         spdlog::info("[{}] Deleting file: {}", get_name(), full_path);
 
-        struct DeleteFileContext {
-            PrintSelectPanel* panel;
-            helix::LifetimeToken token;
-        };
-
         api_->files().delete_file(
             full_path,
             // Success callback - dispatch to main thread for LVGL safety
