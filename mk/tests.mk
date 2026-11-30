@@ -192,6 +192,17 @@ define run_tests_parallel
 	fi
 endef
 
+# One process for [slow][serial] cases ($(1): the filter), bounded like a
+# `make t` run by TEST_TIMEOUT, so a hang fails the tier and says so instead of
+# outliving whatever runs it. Leaves the run's exit status in $$?.
+define run_serial_slow
+	serial_rc=0; $(call timeout_run,$(TEST_TIMEOUT)) $(TEST_BIN) $(1) --durations yes || serial_rc=$$?; \
+	if [ $$serial_rc -eq 124 ] || [ $$serial_rc -eq 137 ]; then \
+		echo "$(RED)$(BOLD)✗ the [slow][serial] run was killed after $(TEST_TIMEOUT)s: a hung test (TEST_TIMEOUT)$(RESET)"; \
+	fi; \
+	(exit $$serial_rc)
+endef
+
 # Test selection for a gate. TEST_SELECT_CHANGED is the change as a
 # comma-separated list of paths (land-gate passes it); scripts/gate_select.py
 # reads the test build's dependency files and writes the Catch2 input file of
@@ -503,6 +514,50 @@ unit-sweep: test-build
 	END_TIME=$$(date +%s); \
 	DURATION=$$((END_TIME - START_TIME)); \
 	echo "$(GREEN)$(BOLD)✓ Unit tests passed in $${DURATION}s$(RESET)"
+
+# gate-unit: land-gate's C++ lane on the test host, as one job. It builds the
+# test binary once, then runs the CI-layout sweep (unit-sweep, GATE_CI_NPROCS
+# shards) and the [slow] tier (test-slow) side by side, each a make of its own
+# over that binary. -o keeps either one from relinking or pruning it under the
+# other, and SKIP_COMPILE_COMMANDS keeps them from merging compile_commands.json
+# at once. Each gets the selection land-gate planned for it (GATE_CI_SELECT,
+# GATE_SLOW_SELECT: TEST_SELECT_CHANGED's comma list, empty for every case).
+#
+# The slow tier runs under GATE_SLOW_TIMEOUT, so a hang there ends as a slow
+# row of its own. The sweep's output is this target's own and its exit status
+# is the target's.
+# The slow tier's output follows it, after a line holding GATE_UNIT_SLOW_MARK,
+# and its last line is "<mark> exit <status> in <seconds>s", from which
+# land-gate writes the slow row.
+GATE_UNIT_DIR = $(BUILD_DIR)/gate-unit
+GATE_UNIT_SLOW_MARK := === land-gate slow tier ===
+GATE_CI_NPROCS ?= 8
+GATE_CI_SHARD_TIMEOUT ?= 600
+GATE_CI_SELECT ?=
+GATE_SLOW_SELECT ?=
+# The slow tier's bound inside the job, under land-gate's step timeout (3600 s)
+# so a hang ends as a slow row of its own, never as a ci-shards TIMEOUT.
+GATE_SLOW_TIMEOUT ?= 2400
+.PHONY: gate-unit
+gate-unit: test-build
+	@mkdir -p "$(GATE_UNIT_DIR)"; \
+	rm -f "$(GATE_UNIT_DIR)/slow.log" "$(GATE_UNIT_DIR)/slow.status"; \
+	sub="$(MAKE) --no-print-directory -o $(TEST_BIN) SKIP_COMPILE_COMMANDS=1 SHARD_CRASH_FAILS=1"; \
+	( t0=$$(date +%s); rc=0; \
+	  $(call timeout_run,$(GATE_SLOW_TIMEOUT)) $$sub test-slow TEST_SELECT_CHANGED="$(GATE_SLOW_SELECT)" \
+		>"$(GATE_UNIT_DIR)/slow.log" 2>&1 || rc=$$?; \
+	  case $$rc in 124 | 137) echo "killed after $(GATE_SLOW_TIMEOUT)s (GATE_SLOW_TIMEOUT)" >>"$(GATE_UNIT_DIR)/slow.log" ;; esac; \
+	  echo "$$rc $$(( $$(date +%s) - t0 ))" >"$(GATE_UNIT_DIR)/slow.status" ) & \
+	slow_pid=$$!; \
+	rc=0; \
+	$$sub unit-sweep NPROCS=$(GATE_CI_NPROCS) SHARD_TIMEOUT=$(GATE_CI_SHARD_TIMEOUT) \
+		TEST_SELECT_CHANGED="$(GATE_CI_SELECT)" || rc=$$?; \
+	wait $$slow_pid; \
+	echo "$(GATE_UNIT_SLOW_MARK)"; \
+	cat "$(GATE_UNIT_DIR)/slow.log"; \
+	read -r slow_rc slow_secs <"$(GATE_UNIT_DIR)/slow.status" || { slow_rc=1; slow_secs=0; }; \
+	echo "$(GATE_UNIT_SLOW_MARK) exit $$slow_rc in $${slow_secs}s"; \
+	exit $$rc
 
 # full-test-run: the completion gate - the C++ unit sweep and the bats shell
 # suite. TEST_HOST=1 sends the sweep to the configured test host while bats
@@ -920,7 +975,7 @@ define run_slow_tiers
 	echo "$(CYAN)$(BOLD)Running [slow] tests in $(SLOW_SHARDS) shards...$(RESET)"; \
 	$(call run_tests_parallel,"[slow] ~[serial]",$(SLOW_SHARDS),$(SLOW_ORDER)); \
 	echo "$(CYAN)$(BOLD)Running [slow][serial] tests sequentially...$(RESET)"; \
-	$(TEST_BIN) "[slow][serial]" --allow-running-no-tests --durations yes
+	$(call run_serial_slow,"[slow][serial]" --allow-running-no-tests)
 endef
 
 # Run only slow tests - for thorough validation before commit. Under
@@ -941,7 +996,7 @@ test-slow: test-build
 		       $(call check_selected_ran); \
 		   fi; \
 		   if [ "$$sel_verdict" = SELECT ]; then \
-		       $(TEST_BIN) -f "$$sel_file" --durations yes; \
+		       $(call run_serial_slow,-f "$$sel_file"); \
 		   else true; fi ;; \
 	esac; \
 	$(call report_test_result,Slow tests)

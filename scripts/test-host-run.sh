@@ -13,6 +13,7 @@
 #   scripts/test-host-run.sh exec -- bash ./x.sh          # any command in the synced mirror
 #   scripts/test-host-run.sh exec --build -- ./build/bin/helix-tests --list-tags  # after make test
 #   scripts/test-host-run.sh sweep                       # make unit-sweep, sharded
+#   scripts/test-host-run.sh gate-unit GATE_CI_NPROCS=8   # land-gate's C++ lane: make gate-unit
 #   scripts/test-host-run.sh asan-app help-qr --repeat 50  # the APP under ASAN
 #   scripts/test-host-run.sh tsan-app help-qr --repeat 50  # the APP under TSan
 #   scripts/test-host-run.sh plugin-host --layouts plain   # HelixPrint plugin matrix
@@ -246,6 +247,18 @@ JOBPOOL_BIN="${HELIX_TEST_JOBPOOL:-\$HOME/.local/bin/jobpool}"   # the host's $H
 YIELD_PRIORITY='_unlowered=""; chrt -i -p 0 $$ >/dev/null 2>&1 || _unlowered="$_unlowered chrt"; renice -n 19 -p $$ >/dev/null 2>&1 || _unlowered="$_unlowered renice"; ionice -c 3 -p $$ >/dev/null 2>&1 || _unlowered="$_unlowered ionice"; [ -z "$_unlowered" ] || echo "→ could not lower this background job with:$_unlowered; it competes with gates more than it should"; '
 YIELD=0
 
+# Gates outrank every other run on the test host. A run that is not part of a
+# gate (a tag run, an exec, a sweep or sanitizer run by hand) lowers its
+# container shell to nice 19 before its command starts, and its compilers and
+# tests inherit that, so a gate's build and shards get the CPU when both want
+# it. land-gate.sh marks its own runs with HELIX_TEST_GATE=1. This is the one
+# switch: HELIX_TEST_GATE_PRIORITY=0 leaves every run at the container's own
+# priority. Raising a priority needs CAP_SYS_NICE, which the container lacks,
+# so the others step down rather than the gate stepping up. No single quote:
+# it is spliced into a single-quoted remote command.
+GATE_PRIORITY="${HELIX_TEST_GATE_PRIORITY:-1}"
+DEFER_TO_GATES='renice -n 19 -p $$ >/dev/null 2>&1 || echo "[$(date +%H:%M:%S)] test-host: renice refused, so this run competes with gates at its own priority"; '
+
 usage() { awk 'NR > 1 && /^set -euo/ { exit } NR > 1' "$0" | sed 's/^# \?//'; exit 2; }
 
 # A tree name is spliced into scripts that run on the test host, so it is held to a
@@ -476,15 +489,29 @@ seed_copy() { # <src> <dst> <src in the container> <dst in the container>
     # The copy's age is now, not the source's last run, for a prune that
     # meets it mid-copy or once it is in place.
     touch -c -- "$tmp/.helix-mirror-files" "$tmp/.git/index"
-    re=$(printf '%s' "$3" | sed 's/[][\.*^$#]/\\&/g')
+    # One python3 process rewrites every file that names the source's path
+    # (a mirror has about 10,000), so the cost is reading them, not starting
+    # a process per file. Each keeps its modification time to the nanosecond.
     {
         [ ! -d "$tmp/build" ] || grep -rIlZF -- "$3" "$tmp/build" || true
         [ ! -f "$tmp/compile_commands.json" ] || printf '%s\0' "$tmp/compile_commands.json"
-    } | while IFS= read -r -d '' f; do
-        t=$(stat -c %y -- "$f")
-        sed -i "s#$re\([^A-Za-z0-9._+-]\|\$\)#$4\1#g" -- "$f"
-        touch -d "$t" -- "$f"
-    done
+    } | python3 -c '
+import os, re, sys
+src, dst = (os.fsencode(a) for a in sys.argv[1:3])
+path_end = re.compile(re.escape(src) + rb"(?=[^A-Za-z0-9._+-]|$)", re.M)
+for p in sys.stdin.buffer.read().split(b"\0"):
+    if not p:
+        continue
+    st = os.stat(p)
+    with open(p, "rb") as f:
+        old = f.read()
+    new = path_end.sub(lambda m: dst, old)
+    if new != old:
+        with open(p, "r+b") as f:
+            f.write(new)
+            f.truncate()
+    os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns))
+' "$3" "$4"
     mv -T -- "$tmp" "$2"
 }
 SNIPPET
@@ -1285,6 +1312,11 @@ case "$WHAT" in
     # Failing shards' logs land in the mirror's build/, which outlives the
     # container's /tmp, so fetch_shard_artifacts can bring them back.
     sweep)  CMD="rm -rf $SHARD_ARTIFACTS && SHARD_ARTIFACT_ROOT=$SHARD_ARTIFACTS make unit-sweep NPROCS=$SWEEP_NPROCS"' $HELIX_JFLAG '"$*" ;;
+    # land-gate's C++ lane: the CI-layout sweep and the [slow] tier side by side
+    # over one build (mk/tests.mk gate-unit). Trailing args are make overrides,
+    # each one argument however many spaces it holds.
+    gate-unit)
+            CMD="rm -rf $SHARD_ARTIFACTS && SHARD_ARTIFACT_ROOT=$SHARD_ARTIFACTS make --no-print-directory gate-unit"' $HELIX_JFLAG '"$(printf '%q ' "$@")" ;;
     asan-app|tsan-app)
         # RECIPE is the positional argument; --repeat N (default 25 in the
         # make target) widens the drive. Both map onto the make target's
@@ -1316,8 +1348,14 @@ case "$WHAT" in
         [ "$MODE" = mirror ] || { echo "✗ plugin-host runs the working tree; it takes no --commit" >&2; exit 2; }
         CMD="bash scripts/plugin-host-matrix.sh"
         [ $# -eq 0 ] || CMD="$CMD $(printf '%q ' "$@")" ;;
-    *)      echo "✗ unknown job '$WHAT' (mutate | asan | tsan | test | exec | sweep | asan-app | tsan-app | plugin-host)" >&2; exit 2 ;;
+    *)      echo "✗ unknown job '$WHAT' (mutate | asan | tsan | test | exec | sweep | gate-unit | asan-app | tsan-app | plugin-host)" >&2; exit 2 ;;
 esac
+
+# plugin-host runs on the host itself, and a yielding job is lowered further.
+if [ "$GATE_PRIORITY" = 1 ] && [ "${HELIX_TEST_GATE:-0}" != 1 ] && [ "$YIELD" = 0 ] && [ "$WHAT" != plugin-host ]; then
+    CMD="$DEFER_TO_GATES$CMD"
+    echo "[$(date +%H:%M:%S)] test-host: running at nice 19 (non-gate run, so gates go first; HELIX_TEST_GATE_PRIORITY=0 to disable)"
+fi
 
 LOG="${TMPDIR:-/tmp}/test-host-$WHAT-$LABEL.log"
 JOB_DIR="$LOCK_DIR/$JOB_TAG"                             # on the test host: the detached job's script, log and status
@@ -1330,7 +1368,8 @@ CMD_SQ=${CMD//\'/\'\\\'\'}
 # its timeout output) on the test host; copy them here, where whoever reads
 # the failure is. A hung shard otherwise names no test.
 fetch_shard_artifacts() {
-    [ "$WHAT" = sweep ] && [ "$MODE" = mirror ] || return 0
+    case "$WHAT" in sweep | gate-unit) ;; *) return 0 ;; esac
+    [ "$MODE" = mirror ] || return 0
     mkdir -p "$SHARD_ARTIFACTS" || return 0
     rsync -a -e "ssh ${SSH_OPTS[*]}" --rsync-path="$RSYNC_PATH" \
         "$HOST:$TREES_HOST/$TREE/$SHARD_ARTIFACTS/" "$SHARD_ARTIFACTS/" 2>/dev/null || return 0

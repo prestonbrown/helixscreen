@@ -23,10 +23,14 @@
 #                     of the suite runs past the sweep's 300s SHARD_TIMEOUT on a
 #                     slower host without hanging. SHARD_CRASH_FAILS=1 fails a shard that
 #                     crashes after its assertions passed, as CI's step does.
-#   slow              make test-slow, right after ci-shards and where it ran: the
-#                     [slow] tier, which CI runs only nightly. Nothing ties a [slow]
-#                     test to the file a change touches, so this runs all of it
-#                     (about 4 minutes in one process on zeus, less sharded).
+#   slow              make test-slow, where ci-shards ran: the [slow] tier, which
+#                     CI runs only nightly. Nothing ties a [slow] test to the
+#                     file a change touches, so this runs all of it (about 4
+#                     minutes in one process on zeus, less sharded). On the
+#                     test host both run in one job (make gate-unit): one sync
+#                     and one build, then the slow tier beside the CI-layout
+#                     shards, each with its own row and log. Here, and in a
+#                     rerun, slow runs after ci-shards.
 #   bats              make test-shell BATS_REQUIRED=1 (a missing bats fails the row)
 #                     in two halves (BATS_APP, scripts/bats_select.py --app): the
 #                     files that do not drive the built app start with the gate,
@@ -147,6 +151,9 @@ TEST_HOST_RUN=${TEST_HOST_RUN:-$(dirname "$SELF")/test-host-run.sh}
 # A gate step has its own time limit and is the work the host is there for, so it
 # does not wait behind whatever else is loading the host.
 export HELIX_TEST_MAX_LOAD=${HELIX_TEST_MAX_LOAD:-0}
+# Its test-host runs are a gate's, which every other run there steps down for
+# (test-host-run.sh, HELIX_TEST_GATE_PRIORITY).
+export HELIX_TEST_GATE=1
 HELIX_CLAIM=${HELIX_CLAIM:-$(dirname "$SELF")/helix-claim}
 NO_MOCKS_CHECK=${NO_MOCKS_CHECK:-$(dirname "$SELF")/check_no_mocks.py}
 GATE_SELECT=${GATE_SELECT:-$(dirname "$SELF")/gate_select.py}
@@ -175,7 +182,7 @@ TIMEOUT_BIN=$(command -v timeout || command -v gtimeout || true)
 
 # step <name> <command...>: run it under the step timeout, log it, record its row.
 step() {
-    local name=$1 log t0 status rc=0
+    local name=$1 log t0 rc=0
     shift
     log="$LAND_GATE_LOGDIR/$name.log"
     t0=$SECONDS
@@ -185,6 +192,13 @@ step() {
     else
         "$@" >"$log" 2>&1 || rc=$?
     fi
+    record_row "$name" "$rc" $((SECONDS - t0)) "$log"
+}
+
+# record_row <name> <exit status> <seconds> <log>: a step's row from how its
+# command ended. Returns 0 only for a PASS.
+record_row() {
+    local name=$1 rc=$2 secs=$3 log=$4 status
     case "$rc" in
         0) status=PASS ;;
         124 | 137) status=TIMEOUT
@@ -193,9 +207,9 @@ step() {
                        || echo "killed after ${LAND_GATE_STEP_TIMEOUT}s (LAND_GATE_STEP_TIMEOUT)" >>"$log" ;;
         *) status=FAIL ;;
     esac
-    printf '%s %s %s\n' "$status" $((SECONDS - t0)) "$log" >"$ROWS_DIR/$name"
+    printf '%s %s %s\n' "$status" "$secs" "$log" >"$ROWS_DIR/$name"
     plan_record "$name"
-    echo "[$(date +%H:%M:%S)] $name: $status in $((SECONDS - t0))s"
+    echo "[$(date +%H:%M:%S)] $name: $status in ${secs}s"
     [ "$status" = PASS ]
 }
 
@@ -458,11 +472,73 @@ run_step() {
     esac
 }
 
+# The line mk/tests.mk's gate-unit prints between the sweep's output and the
+# slow tier's, and ends the slow tier's with "<mark> exit <status> in <secs>s".
+GATE_UNIT_SLOW_MARK="=== land-gate slow tier ==="
+
+# gate_unit <ci selection> <slow selection> <log>: the test-host job that runs
+# ci-shards and slow together (make gate-unit). Its output goes to stdout, the
+# ci-shards log; once it ends, the slow tier's section moves out of <log> into
+# slow.log, so each log holds only its own step and a red row's tail is its
+# own, and the slow tier's exit status and seconds go to slow.result. A signal
+# is passed on to test-host-run.sh, which stops the job on the host.
+gate_unit() {
+    local log=$3 pid rc=0
+    "$TEST_HOST_RUN" gate-unit "GATE_CI_NPROCS=$CI_SHARDS" "GATE_CI_SHARD_TIMEOUT=$CI_SHARD_TIMEOUT" \
+        "GATE_CI_SELECT=$1" "GATE_SLOW_SELECT=$2" "GATE_UNIT_SLOW_MARK=$GATE_UNIT_SLOW_MARK" 2>&1 &
+    pid=$!
+    trap 'kill -TERM "$pid" 2>/dev/null' TERM INT HUP
+    while :; do
+        wait "$pid" && rc=0 || rc=$?
+        kill -0 "$pid" 2>/dev/null || break
+    done
+    trap - TERM INT HUP
+    awk -v mark="$GATE_UNIT_SLOW_MARK" -v slow="$LAND_GATE_LOGDIR/slow.log" \
+        -v result="$LAND_GATE_LOGDIR/slow.result" -v own="$log.own" '
+        BEGIN { printf "" > own }
+        $0 == mark { inslow = 1; printf "" > slow; next }
+        inslow && index($0, mark " exit ") == 1 {
+            split(substr($0, length(mark) + 7), f, " ")
+            sub(/s$/, "", f[3])
+            print f[1], f[3] > result
+            inslow = 0; next
+        }
+        inslow { print > slow; next }
+        { print > own }' "$log" && mv -f "$log.own" "$log"
+    return "$rc"
+}
+
+# unit_on_test_host: ci-shards and slow as one test-host job: one sync and one
+# build, then both runs side by side, the same shards over the same binary as
+# two jobs would run. Each keeps its own row and log.
+unit_on_test_host() {
+    local ci slow result="$LAND_GATE_LOGDIR/slow.result" rc secs
+    ci=$(test_select_args ci-shards)
+    slow=$(test_select_args slow)
+    rm -f "$result" "$LAND_GATE_LOGDIR/slow.log"
+    echo "[$(date +%H:%M:%S)] slow: started beside ci-shards, in its test-host job"
+    step ci-shards bash "$SELF" --gate-unit "${ci#TEST_SELECT_CHANGED=}" "${slow#TEST_SELECT_CHANGED=}" \
+        "$LAND_GATE_LOGDIR/ci-shards.log"
+    if read -r rc secs <"$result" 2>/dev/null; then
+        record_row slow "$rc" "$secs" "$LAND_GATE_LOGDIR/slow.log"
+    else
+        rc=1
+        grep -q '^TIMEOUT ' "$ROWS_DIR/ci-shards" 2>/dev/null && rc=124
+        echo "[$(date +%H:%M:%S)] no result: the test-host job ended before the slow tier reported; see ci-shards.log" \
+            >>"$LAND_GATE_LOGDIR/slow.log"
+        record_row slow "$rc" 0 "$LAND_GATE_LOGDIR/slow.log"
+    fi
+}
+
 lane() {
     case "$1" in
         unit)
-            run_step ci-shards
-            run_step slow
+            if [ "$SWEEP_WHERE" = remote ] && [ "$(planned ci-shards)" != skip ] && [ "$(planned slow)" != skip ]; then
+                unit_on_test_host
+            else
+                run_step ci-shards
+                run_step slow
+            fi
             if [ "$SWEEP_WHERE" = local ]; then
                 # quality starts makes of its own in this tree (an incremental app
                 # build, the XML tools), so it waits for the local sweep to link
@@ -517,6 +593,10 @@ if [ "${1:-}" = --lane ]; then
     exit $?
 fi
 # A step runs under timeout, which can only start a program, not a function.
+if [ "${1:-}" = --gate-unit ]; then
+    gate_unit "$2" "$3" "$4"
+    exit $?
+fi
 if [ "${1:-}" = --no-mocks-check ]; then
     no_mocks_check
     exit $?

@@ -43,7 +43,12 @@ eval "rc=\${RC_$(echo "$t" | tr - _):-0}"
 exit "$rc"'
     mock_command_script fake-test-host-run '
 echo "host-run $*" >> "$CALLS"
-case "$1" in --probe) exit 1 ;; esac'
+case "$1" in
+    --probe) exit 1 ;;
+    gate-unit)
+        for a in "$@"; do case "$a" in GATE_UNIT_SLOW_MARK=*) mark=${a#*=} ;; esac; done
+        printf "%s\n%s exit 0 in 1s\n" "$mark" "$mark" ;;
+esac'
     mock_command_script fake-claim '
 echo "claim $*" >> "$CALLS"
 exit 0'
@@ -104,8 +109,8 @@ row() { # <status> <step>: the table row for step has that status
     change src/ui/tour/tour_steps.cpp tests/unit/test_first_run_tour.cpp
     TEST_HOST=1 run "$GATE"
     [ "$status" -eq 0 ]
-    grep -qx "host-run sweep NPROCS=8 SHARD_TIMEOUT=600 SHARD_CRASH_FAILS=1 TEST_SELECT_CHANGED=src/ui/tour/tour_steps.cpp,tests/unit/test_first_run_tour.cpp" "$CALLS"
-    grep -qx "host-run exec -- make --no-print-directory test-slow SHARD_CRASH_FAILS=1 TEST_SELECT_CHANGED=src/ui/tour/tour_steps.cpp,tests/unit/test_first_run_tour.cpp" "$CALLS"
+    local c=src/ui/tour/tour_steps.cpp,tests/unit/test_first_run_tour.cpp
+    grep -qx "host-run gate-unit GATE_CI_NPROCS=8 GATE_CI_SHARD_TIMEOUT=600 GATE_CI_SELECT=$c GATE_SLOW_SELECT=$c GATE_UNIT_SLOW_MARK==== land-gate slow tier ===" "$CALLS"
 }
 
 @test "a change no C++ test can reach skips the sweep and the slow tier" {
