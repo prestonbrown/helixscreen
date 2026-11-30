@@ -258,6 +258,11 @@ class FilamentPanel : public PanelBase {
     /// XML <if> rebuild. Registration order is load-bearing — see the .cpp.
     void setup_orientation_rewire_observer();
 
+    /// Owns the ui_breakpoint observer that calls bind_widgets() after the
+    /// Material and Operations cards' <if> rebuilds. Re-registered after every
+    /// orientation flip, which re-creates those <if>s; see the .cpp.
+    void observe_breakpoint_rebuilds();
+
     /// Creates the mini combined graph and the open-overlay click wiring in
     /// the current tree's temp_graph_container. Idempotent per container.
     void setup_temp_graph();
@@ -694,6 +699,7 @@ class FilamentPanel : public PanelBase {
     ObserverGuard ams_action_observer_; ///< Ends operation guard when AMS action returns to idle
     ObserverGuard
         orientation_observer_; ///< Rebinds widgets after the portrait/landscape <if> rebuild
+    ObserverGuard breakpoint_observer_; ///< Rebinds widgets after the ui_breakpoint <if> rebuilds
 
     //
     // === Private Helpers ===

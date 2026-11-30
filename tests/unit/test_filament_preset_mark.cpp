@@ -572,3 +572,46 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     REQUIRE(heats != nullptr);
     CHECK(lv_subject_get_int(heats) == 1);
 }
+
+// Crossing into the one-row layout rebuilds the presets in place, freeing the
+// grid's buttons; the panel goes on with the new ones. Under ASan a panel that
+// kept the freed buttons reads freed memory here.
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "A screen size that rebuilds the presets leaves the panel on the new buttons",
+                 "[filament][filament_preset_mark]") {
+    MaterialSettingsScope settings;
+    helix::test::ScopedGeometry wide(800, 480);
+    MarkHarness m(*this);
+    REQUIRE(lv_obj_find_by_name(m.root, "preset_grid") != nullptr);
+
+    helix::test::ScopedGeometry micro(480, 272);
+    m.settle();
+    REQUIRE(lv_obj_find_by_name(m.root, "preset_grid") == nullptr);
+
+    // Every preset is measured again, and the selection lands on the button shown.
+    helix::presets::refresh_subjects();
+    m.panel.set_material(2);
+    m.settle();
+    CHECK(lv_obj_has_state(m.shown("preset_abs"), LV_STATE_CHECKED));
+    CHECK_FALSE(lv_obj_has_state(m.shown("preset_pla"), LV_STATE_CHECKED));
+}
+
+// A panel set up on a fresh tree after its old one is gone, as a rebuild does:
+// the preset data refreshed during setup measures the new buttons only.
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "Setting the panel up on a new tree measures only the new presets",
+                 "[filament][filament_preset_mark]") {
+    MaterialSettingsScope settings;
+    MarkHarness m(*this);
+    lv_obj_t* fresh =
+        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "filament_panel", nullptr));
+    REQUIRE(fresh != nullptr);
+    lv_obj_delete(m.root);
+    m.root = fresh;
+    m.panel.setup(fresh, test_screen());
+    m.settle();
+
+    m.panel.set_material(1);
+    m.settle();
+    CHECK(lv_obj_has_state(m.shown("preset_petg"), LV_STATE_CHECKED));
+}

@@ -578,6 +578,7 @@ void FilamentPanel::deinit_subjects() {
 
     external_spool_observer_.reset();
     orientation_observer_.reset();
+    breakpoint_observer_.reset();
     speed_dropdown_rewire_observer_.reset();
     for (auto& preset : preset_fit_observers_) {
         for (ObserverGuard& guard : preset) {
@@ -617,6 +618,11 @@ void FilamentPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
     external_spool_container_wired_ = nullptr;
     temp_graph_container_wired_ = nullptr;
     portrait_column_wired_ = nullptr;
+    // The preset observers outlive the tree, and refresh_subjects() below
+    // fires them before bind_widgets() finds the new buttons: until then
+    // there are no buttons to measure.
+    std::fill(std::begin(preset_buttons_), std::end(preset_buttons_), nullptr);
+    spool_preset_button_ = nullptr;
 
     // Klipper restarts and config changes re-run discovery, which re-resolves
     // the CleanNozzle slot.
@@ -878,10 +884,39 @@ void FilamentPanel::setup_orientation_rewire_observer() {
     // queued against the panel had already dereferenced the condemned branch.
     // The immediate registration fire is harmless: bind_widgets() is
     // idempotent (creation steps compare their container), so re-running it
-    // against the tree setup() just bound creates nothing twice.
+    // against the tree setup() just bound creates nothing twice. The flip
+    // re-created the cards' ui_breakpoint <if>s, so the breakpoint observer
+    // registers again behind them.
     orientation_observer_ = helix::ui::observe<int>(
         portrait_subject, this,
-        [](FilamentPanel* self, int /*is_portrait*/) { self->bind_widgets(); },
+        [](FilamentPanel* self, int /*is_portrait*/) {
+            self->bind_widgets();
+            self->observe_breakpoint_rebuilds();
+        },
+        subject_never_freed(), helix::ui::Dispatch::Immediate);
+}
+
+void FilamentPanel::observe_breakpoint_rebuilds() {
+    // filament_material_group.xml and filament_operations_group.xml rebuild
+    // widgets this panel holds (the presets, the spool preset and its row)
+    // in <if>s on ui_breakpoint, freeing the old ones synchronously inside
+    // lv_subject_set_int(). Same contract as the orientation observer:
+    // Immediate, and registered after those <if>s, which an orientation flip
+    // re-creates; so the orientation observer registers this one again after
+    // each flip. Only a change rebinds, so the registration fire is a no-op.
+    lv_subject_t* breakpoint = theme_manager_get_breakpoint_subject();
+    if (!helix::subject_is_live(breakpoint)) {
+        return;
+    }
+    breakpoint_observer_ = helix::ui::observe<int>(
+        breakpoint, this,
+        [bound = lv_subject_get_int(breakpoint)](FilamentPanel* self, int value) mutable {
+            if (value == bound) {
+                return;
+            }
+            bound = value;
+            self->bind_widgets();
+        },
         subject_never_freed(), helix::ui::Dispatch::Immediate);
 }
 
