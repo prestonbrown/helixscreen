@@ -650,8 +650,9 @@ std::string results_text(const std::vector<cal::HeadOffset>& offsets) {
 /// echoes them in the same command, right behind the completion sentence.
 constexpr uint32_t kResultsGraceMs = 2000;
 
-/// Bumped by every completion; a completion whose results arrived is marked so
-/// its toast stands down for the alert.
+/// Bumped by every completion. Results answer the latest completion, and a
+/// completion at or before the latest one that brought results stands its toast
+/// down: the alert already says the run finished.
 uint32_t s_completion = 0;
 uint32_t s_completion_with_results = 0;
 
@@ -676,7 +677,7 @@ void show_calibration_progress(const cal::ProgressEvent& event) {
     case cal::ProgressEvent::Kind::Complete: {
         const uint32_t completion = ++s_completion;
         helix::run_after_ms(kResultsGraceMs, [completion] {
-            if (s_completion_with_results != completion) {
+            if (s_completion_with_results < completion) {
                 NOTIFY_SUCCESS("{}", lv_tr("Tool offset calibration complete"));
             }
         });

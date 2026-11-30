@@ -389,6 +389,11 @@ TEST_CASE_METHOD(ToolCalRowsFixture,
         }
     };
 
+    // A completion still waiting out its grace from an earlier run.
+    run();
+    cal::report_progress_line("// T0: X=1.000000 Y=2.000000 Z=3.000000");
+    cal::end_progress_run();
+
     SECTION("a run whose summary arrives shows the alert and no toast") {
         run();
         for (int t = 0; t < 4; ++t) {
@@ -407,6 +412,6 @@ TEST_CASE_METHOD(ToolCalRowsFixture,
         run();
         process_lvgl(3000);
         CHECK(Modal::get_top() == nullptr);
-        CHECK(successes == 1);
+        CHECK(successes == 2);
     }
 }
