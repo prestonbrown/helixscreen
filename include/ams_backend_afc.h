@@ -13,6 +13,7 @@
 #include "ams_subscription_backend.h"
 #include "ams_tool_park.h"
 #include "async_lifetime_guard.h"
+#include "core/observer_guard.h"
 #include "error_event.h"
 #include "filament_slot_override_store.h"
 #include "lane_observation.h"
@@ -1268,6 +1269,11 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     bool track_hub_strand_locked();
     /// Republish state once the hub strand hold elapses. Main thread or any: marshals itself.
     void arm_hub_strand_timer();
+    /// Watch the print lifecycle so a strand a print held back is weighed when it ends. Main
+    /// thread; a no-op without an API or LVGL.
+    void watch_print_lifecycle();
+    /// The print lifecycle moved: start the hub strand hold if a strand now counts.
+    void on_print_lifecycle_changed();
     /// The toolhead sensor reads filament no lane owns (toolhead_filament_unaccounted()), under
     /// the same idle conditions as the hub's. Must be called with mutex_ held.
     [[nodiscard]] bool toolhead_holds_unowned_strand_locked() const;
@@ -1448,6 +1454,9 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// that republishes state once it has held kHubStrandHold.
     std::optional<std::chrono::steady_clock::time_point> hub_strand_since_;
     helix::ui::LvglTimerGuard hub_strand_timer_;
+    /// Re-weighs the strand faults when a print stops holding the machine, which no AFC frame
+    /// need follow. Main thread.
+    ::ObserverGuard print_lifecycle_observer_;
     static constexpr std::chrono::milliseconds kHubStrandHold{2000};
     bool tool_start_sensor_{false}; ///< Toolhead entry sensor
     bool tool_end_sensor_{false};   ///< Toolhead exit/nozzle sensor

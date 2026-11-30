@@ -12,6 +12,7 @@
 #include "ams_status_json.h"
 #include "config.h"
 #include "core/error_reporting.h"
+#include "core/observer_factory.h"
 #include "core/text_io.h"
 #include "core/update_queue.h"
 #include "dryer_request.h"
@@ -271,6 +272,7 @@ void AmsBackendAfc::on_started() {
     // whole namespace on every boot), so HelixScreen keeps only what AFC
     // cannot hold in its own.
     open_lane_record_store("afc", kOverrideNamespace);
+    watch_print_lifecycle();
 
     detect_afc_version();
     detect_afc_commands();
@@ -1230,6 +1232,27 @@ bool AmsBackendAfc::track_hub_strand_locked() {
         return false;
     hub_strand_since_ = std::chrono::steady_clock::now();
     return true;
+}
+
+void AmsBackendAfc::watch_print_lifecycle() {
+    if (!api_ || !lv_is_initialized())
+        return;
+    auto& print = api_->printer_state().print_state();
+    print_lifecycle_observer_ = helix::ui::observe_print_lifecycle(
+        print.get_print_lifecycle_subject(), this,
+        [](AmsBackendAfc* self, PrintState) { self->on_print_lifecycle_changed(); },
+        print.get_static_subjects_lifetime());
+}
+
+void AmsBackendAfc::on_print_lifecycle_changed() {
+    bool arm = false;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        arm = track_hub_strand_locked();
+    }
+    if (arm)
+        arm_hub_strand_timer();
+    emit_event(EVENT_STATE_CHANGED);
 }
 
 void AmsBackendAfc::arm_hub_strand_timer() {

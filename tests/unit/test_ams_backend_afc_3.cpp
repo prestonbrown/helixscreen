@@ -1470,3 +1470,48 @@ TEST_CASE_METHOD(LVGLTestFixture, "AFC strand faults wait while a print holds th
     CHECK(helper.infer_error_segment() == PathSegment::NONE);
     helix::test::set_wire_state(state, helix::PrintJobState::STANDBY);
 }
+
+namespace {
+// A hub routed to four lanes reads filament while nothing is loaded.
+void strand_the_hub(AmsBackendAfcTestHelper& helper) {
+    helper.initialize_test_lanes_with_slots(4);
+    helper.set_running(true);
+    for (int i = 1; i <= 4; ++i)
+        helper.set_lane_hub_routing("lane" + std::to_string(i), "Turtle_1");
+    helper.set_hub_sensor("Turtle_1", true);
+    helper.feed_afc_state({{"current_state", "Idle"}, {"current_load", nullptr}});
+}
+} // namespace
+
+TEST_CASE_METHOD(LVGLTestFixture, "AFC hub fault yields to a print and returns when it ends",
+                 "[ams][afc][hub_strand]") {
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+    PrinterState state;
+    state.init_subjects(false);
+    MoonrakerAPIMock api(client, state);
+    helix::test::set_wire_state(state, helix::PrintJobState::STANDBY);
+    AmsBackendAfcTestHelper helper(&api, nullptr);
+
+    SECTION("a held hub fault is no fault while a print holds the machine") {
+        strand_the_hub(helper);
+        hold_hub_strand(helper);
+        REQUIRE(helper.infer_error_segment() == PathSegment::HUB);
+        helix::test::set_wire_state(state, helix::PrintJobState::PRINTING);
+        CHECK(helper.infer_error_segment() == PathSegment::NONE);
+    }
+    SECTION("a print ending with no AFC frame after it starts the hold") {
+        AfcTestAccess::watch_print_lifecycle(helper);
+        helix::test::set_wire_state(state, helix::PrintJobState::PRINTING);
+        process_lvgl(10);
+        strand_the_hub(helper);
+        REQUIRE_FALSE(AfcTestAccess::hub_strand_since(helper).has_value());
+
+        helix::test::set_wire_state(state, helix::PrintJobState::STANDBY);
+        process_lvgl(10);
+        REQUIRE(AfcTestAccess::hub_strand_since(helper).has_value());
+        auto& since = AfcTestAccess::hub_strand_since(helper);
+        since = *since - std::chrono::seconds(3);
+        CHECK(helper.infer_error_segment() == PathSegment::HUB);
+    }
+    helix::test::set_wire_state(state, helix::PrintJobState::STANDBY);
+}

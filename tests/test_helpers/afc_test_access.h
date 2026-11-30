@@ -56,6 +56,9 @@ class AfcTestAccess {
     template <class B> static auto& afc_config(B& b) {
         return b.afc_config_;
     }
+    template <class B> static void watch_print_lifecycle(B& b) {
+        b.watch_print_lifecycle();
+    }
     template <class B> static auto& hub_strand_since(B& b) {
         return b.hub_strand_since_;
     }
