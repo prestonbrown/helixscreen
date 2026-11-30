@@ -554,6 +554,25 @@ TEST_CASE("The mock backend reads its connection under the status lock",
     CHECK_FALSE(mock.is_radio_enabled());
 }
 
+// A connect completing onto network Y while a forget of the connected network X
+// is between its decision and its clear must leave Y connected.
+TEST_CASE("Forgetting a network never drops a connection to a different one",
+          "[network][backend][mock][race]") {
+    WifiBackendMock mock;
+    REQUIRE(mock.start().success());
+    REQUIRE(mock.connect_network("HomeNetwork-5G", "12345678", false).success());
+    mock.set_connected_state(true, "HomeNetwork-5G", "192.168.1.5", 80);
+
+    mock.set_before_connection_clear_for_test(
+        [&mock] { mock.set_connected_state(true, "OtherNetwork", "192.168.1.6", 70); });
+    mock.forget_network("HomeNetwork-5G");
+    mock.set_before_connection_clear_for_test(nullptr);
+
+    const auto status = mock.get_status();
+    CHECK(status.connected);
+    CHECK(status.ssid == "OtherNetwork");
+}
+
 // Timer Cleanup Tests
 
 TEST_CASE_METHOD(WiFiBackendTestFixture, "Backend timer cleanup",
