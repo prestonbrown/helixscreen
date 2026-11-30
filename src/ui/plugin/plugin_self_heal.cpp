@@ -27,6 +27,8 @@ constexpr int kRestartTimeoutSeconds = 180;
 constexpr uint32_t kRestartToastMs = 4000;
 // How often a restart waiting for the screen looks again.
 constexpr uint32_t kRestartRecheckMs = 1000;
+// How often a check waiting for Moonraker's URL looks again.
+constexpr uint32_t kUrlRecheckMs = 500;
 // PluginSelfHealMemory, kept across starts.
 constexpr const char* kPrefRestartedForBundled = "/plugin_self_heal/restarted_for_bundled";
 constexpr const char* kPrefRestartedForReported = "/plugin_self_heal/restarted_for_reported";
@@ -41,8 +43,24 @@ PluginSelfHeal::PluginSelfHeal(PrinterState& printer_state, HelixPluginInstaller
 
 void PluginSelfHeal::on_plugin_reported() {
     if (ran_this_start_ || printer_state_.plugin_status_state().helix_plugin_state() < 0) {
+        url_timer_.reset();
         return;
     }
+    // Local or remote cannot be told before the first connection attempt names a
+    // URL; reading no URL as remote would record the plugin as not ours for the whole
+    // start.
+    if (!installer_.has_moonraker_url()) {
+        if (!url_timer_) {
+            url_timer_.reset(lv_timer_create(
+                [](lv_timer_t* timer) {
+                    static_cast<PluginSelfHeal*>(lv_timer_get_user_data(timer))
+                        ->on_plugin_reported();
+                },
+                kUrlRecheckMs, this));
+        }
+        return;
+    }
+    url_timer_.reset();
     ran_this_start_ = true;
 
     // Switched off by the user, it reads as not installed: the install prompt

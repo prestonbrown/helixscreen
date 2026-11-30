@@ -280,12 +280,12 @@ TEST_CASE_METHOD(PromptFixture, "the install prompt is not offered where the plu
     HelixPluginInstaller& installer = PrintSelectPanelTestAccess::plugin_installer(*panel_);
 
     SECTION("on this machine: closed") {
-        installer.set_websocket_url("ws://127.0.0.1:7125/websocket");
+        installer.set_url_source([] { return std::string("ws://127.0.0.1:7125/websocket"); });
         set_plugin_installed(false);
         CHECK(prompt() == nullptr);
     }
     SECTION("a remote Moonraker's processes say nothing: offered") {
-        installer.set_websocket_url("ws://203.0.113.9:7125/websocket");
+        installer.set_url_source([] { return std::string("ws://203.0.113.9:7125/websocket"); });
         set_plugin_installed(false);
         CHECK(prompt() != nullptr);
     }
@@ -295,9 +295,9 @@ TEST_CASE_METHOD(PromptFixture,
                  "the install prompt reads the live connection, not a URL an observer copied",
                  "[plugin_installer][print_select]") {
     HelixPluginInstaller& installer = PrintSelectPanelTestAccess::plugin_installer(*panel_);
-    // Nothing pinned: the API's own URL is all the installer has, and no
-    // connection observer has handed it over.
-    installer.set_websocket_url("");
+    // The API's own URL is all the installer has: no connection observer hands
+    // it one.
+    installer.set_url_source([this] { return api_->get_websocket_url(); });
 
     SECTION("a printer that is this machine gets the local prompt") {
         mock_client_.connect("ws://127.0.0.1:7125/websocket", []() {}, []() {});
@@ -310,7 +310,8 @@ TEST_CASE_METHOD(PromptFixture,
     SECTION("before any URL is known the prompt waits instead of guessing remote") {
         mock_client_.connect("", []() {}, []() {});
         set_plugin_installed(false);
-        CHECK(prompt() == nullptr);
+        // No dialog of either mode, not merely no install button.
+        CHECK(ModalStack::instance().empty());
 
         mock_client_.connect("ws://127.0.0.1:7125/websocket", []() {}, []() {});
         PrintSelectPanelTestAccess::recheck_plugin_prompt(*panel_);
@@ -1202,11 +1203,30 @@ TEST_CASE_METHOD(SelfHealFixture,
     CHECK(restarts() == restarts_before);
 }
 
+TEST_CASE_METHOD(SelfHealFixture, "the plugin link is not judged before Moonraker's URL is known",
+                 "[plugin_installer][print_select][self_heal]") {
+    ship("1.0.1", 3);
+    HelixPluginInstaller& installer = PrintSelectPanelTestAccess::plugin_installer(*panel_);
+    std::string url;
+    installer.set_url_source([&url] { return url; });
+    ScopedEnv plugin("HELIX_MOCK_HELIX_PLUGIN", nullptr);
+
+    run_plugin_probe();
+    settle();
+    // Nothing ran and the start's one check is still to come.
+    CHECK(calls().empty());
+
+    url = "ws://127.0.0.1:7125/websocket";
+    PrintSelectPanelTestAccess::plugin_self_heal(*panel_).on_plugin_reported();
+    settle();
+    CHECK(calls() == "--no-restart --relink\n--restart-moonraker\n");
+}
+
 TEST_CASE_METHOD(SelfHealFixture, "a remote Moonraker's plugin is only reported, never relinked",
                  "[plugin_installer][print_select][self_heal]") {
     ship("1.2.0", 3);
-    PrintSelectPanelTestAccess::plugin_installer(*panel_).set_websocket_url(
-        "ws://203.0.113.5:7125/websocket");
+    PrintSelectPanelTestAccess::plugin_installer(*panel_).set_url_source(
+        [] { return std::string("ws://203.0.113.5:7125/websocket"); });
     const int restarts_before = restarts();
     ScopedEnv plugin("HELIX_MOCK_HELIX_PLUGIN", "1");
 
