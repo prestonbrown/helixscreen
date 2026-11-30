@@ -314,11 +314,11 @@ target_include_directories(main PRIVATE
 # Read version from VERSION.txt
 file(READ "${PROJECT_ROOT}/VERSION.txt" HELIX_VERSION)
 string(STRIP "${HELIX_VERSION}" HELIX_VERSION)
-# The numeric fields come from the version's core triple only. A prerelease or
-# build suffix has to be cut off first: splitting the full string on "." puts
-# "0-beta" in the patch field, which reaches every translation unit as
-# -DHELIX_VERSION_PATCH=0-beta, where any comparison of it as an integer
-# fails to compile. Mirrors the HELIX_VERSION_CORE rule in the top-level Makefile.
+# The numeric fields come from the version's core triple only, with a prerelease
+# or build suffix cut off first, so each reaches its translation unit as a plain
+# number. docs_url() in helix_version.h builds the versioned documentation path
+# from HELIX_VERSION_MAJOR and HELIX_VERSION_MINOR. Mirrors the
+# HELIX_VERSION_CORE rule in the top-level Makefile.
 string(REGEX MATCH "^([0-9]+)\\.([0-9]+)\\.([0-9]+)" _helix_version_core "${HELIX_VERSION}")
 if(NOT _helix_version_core)
     message(FATAL_ERROR "VERSION.txt does not start with a MAJOR.MINOR.PATCH triple: '${HELIX_VERSION}'")
