@@ -238,7 +238,7 @@ void ToolOffsetCalibrationPanel::refresh_row_values(int head_index) {
     const helix::PhysicalHead& head = heads[static_cast<size_t>(head_index)];
     const auto slot = static_cast<size_t>(head_index);
     row_label_.set_string(slot, helix::ui::active_head_label(tools.head_identity(head),
-                                                             helix::ui::ToolLabelForm::Code));
+                                                             helix::ui::ToolLabelForm::Short));
     row_mounted_.set_int(
         slot, head.holds_tool(lv_subject_get_int(tools.get_active_tool_subject())) ? 1 : 0);
     const int tool = tools.offset_tool_for(head.tool_indices.front());
@@ -621,16 +621,16 @@ void ToolOffsetCalibrationPanel::on_tools_changed() {
 
 namespace {
 
-/// The head's label as the panel rows spell it.
+/// The head holding @p tool by name ("Tool 1", or "T0" in Gcode style), as a
+/// sentence names it.
 std::string head_label_for_tool(int tool) {
     auto& tools = helix::ToolState::instance();
     for (const helix::PhysicalHead& head : tools.physical_heads()) {
         if (head.holds_tool(tool)) {
-            return helix::ui::active_head_label(tools.head_identity(head),
-                                                helix::ui::ToolLabelForm::Code);
+            return helix::ui::active_head_name_label(tools.head_identity(head));
         }
     }
-    return helix::ui::tool_label(tool);
+    return helix::ui::active_tool_name_label(helix::ui::tool_label(tool), tool);
 }
 
 /// A printer-prompt calibration has no panel; its steps surface as toasts.

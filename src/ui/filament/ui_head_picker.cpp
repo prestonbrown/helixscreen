@@ -36,7 +36,7 @@ void HeadPicker::refresh() {
         std::string label;
         if (i < static_cast<int>(heads.size())) {
             label = active_head_label(tools.head_identity(heads[static_cast<size_t>(i)]),
-                                      ToolLabelForm::Code);
+                                      ToolLabelForm::Short);
         }
         lv_subject_set_string(&tool_label_[i], label.c_str());
     }

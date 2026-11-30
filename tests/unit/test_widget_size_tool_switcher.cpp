@@ -268,15 +268,15 @@ TEST_CASE_METHOD(ToolSwitcherFixture,
     CHECK(subject_string(seg(3, "label")) == "Tool 4");
     CHECK(subject_string(seg(3, "sub")) == "T3");
 
-    // Four 52 px segments: "Tool 1" does not fit, so every segment reads the
-    // G-code name.
+    // Four 52 px segments: "Tool 1" does not fit, so every segment reads its
+    // number, counted as "Tool 1" counts.
     resize_content(h, 214, 93);
     process_lvgl(30);
     REQUIRE(mode() == static_cast<int>(ToolSwitcherMode::Rail));
     REQUIRE(ui::text_width("Tool 1", body) > subject_int("tool_switcher_cell_w") - pad);
-    CHECK(subject_int("tool_switcher_label_form") == static_cast<int>(ui::ToolLabelForm::Code));
-    CHECK(subject_string(seg(0, "label")) == "T0");
-    CHECK(subject_string(seg(3, "label")) == "T3");
+    CHECK(subject_int("tool_switcher_label_form") == static_cast<int>(ui::ToolLabelForm::Short));
+    CHECK(subject_string(seg(0, "label")) == "1");
+    CHECK(subject_string(seg(3, "label")) == "4");
     CHECK(subject_string(seg(0, "sub")) != "T0");
 }
 
@@ -301,7 +301,7 @@ TEST_CASE_METHOD(ToolSwitcherFixture,
     const int pad = 2 * resolve_px("space_xs", 4);
     int room = subject_int("tool_switcher_cell_w") - pad;
     REQUIRE(ui::text_width("Left Extruder", body) > room);
-    CHECK(subject_int("tool_switcher_label_form") == static_cast<int>(ui::ToolLabelForm::Code));
+    CHECK(subject_int("tool_switcher_label_form") == static_cast<int>(ui::ToolLabelForm::Short));
     CHECK(subject_string(seg(0, "label")) == "T0");
     CHECK(subject_string(seg(1, "label")) == "T1");
     CHECK(ui::text_width(subject_string(seg(0, "label")).c_str(), body) <= room);
@@ -315,7 +315,7 @@ TEST_CASE_METHOD(ToolSwitcherFixture,
     room = subject_int("tool_switcher_cell_w") - pad;
     REQUIRE(ui::text_width("Tool 1", body) <= room);
     REQUIRE(ui::text_width("Right Extruder", body) > room);
-    CHECK(subject_int("tool_switcher_label_form") == static_cast<int>(ui::ToolLabelForm::Code));
+    CHECK(subject_int("tool_switcher_label_form") == static_cast<int>(ui::ToolLabelForm::Short));
     CHECK(subject_string(seg(1, "label")) == "T1");
 
     // Where the name fits, the segment reads it over its G-code name.

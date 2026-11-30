@@ -10,6 +10,8 @@
  */
 
 #include "ui_ams_tool_text.h"
+#include "ui_batch_filament_modal.h"
+#include "ui_head_picker.h"
 #include "ui_language_refresh.h"
 
 #include "../lvgl_ui_test_fixture.h"
@@ -27,6 +29,7 @@
 #include "indx_contract.h"
 #include "printer_discovery.h"
 #include "settings_manager.h"
+#include "subject_managed_panel.h"
 #include "tool_state.h"
 #include "toolchanger_addon.h"
 
@@ -189,6 +192,66 @@ TEST_CASE("a Creator 5, a MedusaHC and a U1 keep their 1-based heads",
     CHECK(helix::AmsBackendSnapmaker::kTraits.tool_number_style == ToolNumberStyle::Physical);
     helix::AmsBackendSnapmaker u1(nullptr, nullptr);
     CHECK(u1.tool_number_style() == ToolNumberStyle::Physical);
+}
+
+TEST_CASE_METHOD(ToolStyleFixture, "a printer names its heads in one numbering on every surface",
+                 "[tool_state][tool_style][2030]") {
+    // A Creator 5 is labeled 1-4 like its stock screen; a T<n> klipper-toolchanger
+    // rig is labeled T0-T3. The head picker's rows, the PID/PA head chips and
+    // the narrow switcher's Short label must all count the same way.
+    struct Printer {
+        const char* what;
+        PrinterDiscovery hw;
+        std::vector<std::string> numbers;
+        bool gcode;
+    };
+    const Printer printers[] = {
+        {"Creator 5 on Z-Mod", zmod_c5(), {"1", "2", "3", "4"}, false},
+        {"klipper-toolchanger T0..T3",
+         changer_named({"T0", "T1", "T2", "T3"}),
+         {"T0", "T1", "T2", "T3"},
+         true},
+    };
+    for (const Printer& p : printers) {
+        CAPTURE(p.what);
+        discover_changer(p.hw, 0);
+        auto& ts = ToolState::instance();
+        const auto heads = ts.heated_heads();
+        REQUIRE(heads.size() == 4);
+
+        helix::ui::HeadPicker chips;
+        SubjectManager subjects;
+        chips.init_subjects("numbering_test", subjects);
+        chips.refresh();
+
+        const helix::AmsBackend* backend = AmsState::instance().get_backend();
+        REQUIRE(backend != nullptr);
+        for (size_t i = 0; i < heads.size(); ++i) {
+            CAPTURE(i);
+            const std::string& number = p.numbers[i];
+            const helix::HeadIdentity head = ts.head_identity(heads[i]);
+            CHECK(helix::ui::active_head_label(head, helix::ui::ToolLabelForm::Short) == number);
+
+            const std::string chip_name = "numbering_test_tool_label_" + std::to_string(i);
+            lv_subject_t* chip = lv_xml_get_subject(nullptr, chip_name.c_str());
+            REQUIRE(chip != nullptr);
+            CHECK(std::string(lv_subject_get_string(chip)) == number);
+
+            helix::ui::BatchFilamentModal::HeadRowText row;
+            row.head_noun = backend->tool_noun();
+            row.slot_noun = backend->lane_noun();
+            row.head = static_cast<int>(i);
+            const std::string picker_row = helix::ui::BatchFilamentModal::head_row_label(row);
+            CHECK(picker_row == helix::ui::active_head_name_label(head));
+            // The picker row names the head by the same number, and a 1-based
+            // printer's row never names it by a G-code number.
+            CHECK(picker_row.size() >= number.size());
+            CHECK(picker_row.compare(picker_row.size() - number.size(), number.size(), number) ==
+                  0);
+            CHECK((picker_row.find(helix::ui::tool_label(static_cast<int>(i))) !=
+                   std::string::npos) == p.gcode);
+        }
+    }
 }
 
 TEST_CASE_METHOD(ToolStyleFixture, "the nozzle badge follows the tool number style",

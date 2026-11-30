@@ -81,9 +81,13 @@ setting of its own for it: renaming a tool means renaming its Klipper section.
 `display_label` is generated from the backend's noun (`active_tool_noun()`) and the
 printer's tool number style, keeping a configured name.
 UI text goes through `include/display_numbering.h` rather than either field directly:
-`tool_label_in_form()` renders a generated name as "Tool 1 (T0)" (`Full`) or "T0" (`Code`),
-and a configured one as "Left (T0)" or "T0"; `tool_name_label()` gives the friendly half
-alone ("Tool 1", "Left"), and `is_generated_tool_name()` tells the two kinds apart.
+`tool_label_in_form()` renders a generated name as "Tool 1 (T0)" (`Full`), "1" (`Short`,
+the number in the printer's tool number style below) or "T0" (`Code`), and a configured one
+as "Left (T0)", "T0" or "T0"; `tool_name_label()` gives the friendly half alone ("Tool 1",
+"Left"), and `is_generated_tool_name()` tells the two kinds apart. A surface that shrinks a
+label to fit (the Home tool switcher, the head chips, the tool offset rows) falls back to
+`Short`, never `Code`: on a machine labeled from 1 a lone "T0" would count the same head two
+ways across screens. `Code` is only ever the second half of a two-part label.
 
 **Tool number style.** Where a tool's number stands alone (the nozzle badge, the other-tools
 chip, "Nozzle 2", the extruder names, the nozzle temps number rung) it is spelled by
@@ -213,7 +217,7 @@ Updates `active_tool_index_` and the `active_tool` subject.
 
 Whether `-1` is a real active-tool value depends on the topology. When an AMS
 backend owns the tool list, `build_ams_topology()`
-(`src/printer/ams_state_tool_mapping.cpp#"build_ams_topology(AmsBackend* backend, int backend_index,"`) fills
+(`src/printer/ams_state_tool_mapping.cpp#"build_ams_topology(AmsBackend* backend,"`) fills
 `ToolTopology::allows_empty_carriage` from `AmsBackend::carriage_can_be_empty()`
 (`include/ams_backend.h#AmsBackend/carriage_can_be_empty`). It defaults to false; a
 backend whose heads dock answers true, so the carriage can also hold nothing, as on a tool

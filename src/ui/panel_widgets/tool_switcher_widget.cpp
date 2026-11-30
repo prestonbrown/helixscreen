@@ -285,13 +285,17 @@ std::string ToolSwitcherWidget::name_text(const HeadIdentity& head) {
 }
 
 std::string ToolSwitcherWidget::short_text(const HeadIdentity& head) {
+    return tool_text(head, ui::ToolLabelForm::Short);
+}
+
+std::string ToolSwitcherWidget::code_text(const HeadIdentity& head) {
     return tool_text(head, ui::ToolLabelForm::Code);
 }
 
 std::string ToolSwitcherWidget::segment_sub_text(const HeadIdentity& head,
                                                  const std::string& temp) const {
     if (label_form_ == ui::ToolLabelForm::Full)
-        return head.lane_code.empty() ? short_text(head) : head.lane_code;
+        return head.lane_code.empty() ? code_text(head) : head.lane_code;
     return with_lane(head, temp);
 }
 
@@ -464,20 +468,19 @@ void ToolSwitcherWidget::publish_layout() {
 
     // A segment's label has its cell less space_xs on each side. Rail
     // segments read "Tool 1" (or the configured name) over "T0" where every
-    // head's two lines fit, else "T0"; the face reads "Tool 1 (T0)" where
-    // every head's fits, else "T0".
+    // head's two lines fit, else the Short "1"; the face reads "Tool 1 (T0)"
+    // where every head's fits, else "1". Gcode-style printers read "T0" alone.
     const int label_room = layout_.cell_w - 2 * resolve_px_token("space_xs", 4);
     const auto& model = ui::ToolHeadsModel::instance();
     label_form_ = ui::pick_tool_label_form([&](ui::ToolLabelForm form) {
         for (int i = 0; i < count; ++i) {
             const HeadIdentity head = model.head_identity(i);
-            const std::string code = short_text(head);
             int widest = 0;
-            if (form == ui::ToolLabelForm::Code) {
-                widest = ui::text_width(code.c_str(), body);
+            if (form == ui::ToolLabelForm::Short) {
+                widest = ui::text_width(short_text(head).c_str(), body);
             } else if (rail) {
                 widest = std::max(ui::text_width(name_text(head).c_str(), body),
-                                  ui::text_width(code.c_str(), body));
+                                  ui::text_width(code_text(head).c_str(), body));
             } else {
                 widest = ui::text_width(tool_text(head, form).c_str(), body);
             }
@@ -530,7 +533,8 @@ bool ToolSwitcherWidget::head_hot(int i) const {
 std::string ToolSwitcherWidget::detail_head_text(int i, const HeadIdentity& head, bool main) const {
     // The mounted head's line is in the body font and reads
     // "Tool 2 (T1) · PLA · 215°C" where the content box is wide enough, else
-    // "T1 · ..."; the rest are small and always read "T0 · ...".
+    // "2 · ..."; the rest are small and always read the Short "1 · ..."
+    // ("T0 · ..." on a printer labeled by G-code name).
     const std::string& material = ui::ToolHeadsModel::instance().filament(i).material;
     const std::string temp = head_temp_text(i);
     if (main) {
@@ -561,8 +565,8 @@ void ToolSwitcherWidget::publish_heads() {
     for (int i = 0; i < heads; ++i) {
         const HeadIdentity head = model.head_identity(i);
         // Full: the configured name or "Tool 1", over "T0", or over the lane
-        // a head of several holds. Code: "T0" over the temperature, shown
-        // where the segment is tall enough.
+        // a head of several holds. Short: "1" (or "T0" in Gcode style) over
+        // the temperature, shown where the segment is tall enough.
         std::string label = short_text(head);
         std::string sub = segment_sub_text(head, head_temp_text(i));
         // A generated name in G-code style is its code already: one line says it.
@@ -618,7 +622,7 @@ void ToolSwitcherWidget::publish_heads() {
     set_int_if_changed(&s_detail_rows_subject, fit);
 
     // The face: the mounted head by its full name where the cell has room,
-    // else the G-code name. With no tools there is no head to name, and an
+    // else its Short number. With no tools there is no head to name, and an
     // out-of-range active index names none the list holds; "?" keeps the face
     // visibly occupied.
     const int room = layout_.cell_w - 2 * resolve_px_token("space_xs", 4);
@@ -669,7 +673,7 @@ void ToolSwitcherWidget::publish_head_temp(int i) {
 
     const std::string temp = head_temp_text(i);
     const HeadIdentity head = model.head_identity(i);
-    if (label_form_ == ui::ToolLabelForm::Code) {
+    if (label_form_ == ui::ToolLabelForm::Short) {
         ui::copy_string_if_changed(model.sub_pool().at(i), segment_sub_text(head, temp).c_str());
     }
 

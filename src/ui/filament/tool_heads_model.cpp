@@ -292,13 +292,17 @@ std::pair<std::string, std::string> ToolHeadsModel::picker_lines(int i, ToolLabe
     const std::string temp = head_temp_text(i);
     std::string code = active_head_label(head, ToolLabelForm::Code);
     std::string name = active_head_name_label(head);
+    const bool full = form == ToolLabelForm::Full;
     if (!head.lane_code.empty()) {
         std::string sub =
             temp.empty() ? head.lane_code : fmt::format(lv_tr("{} · {}"), head.lane_code, temp);
-        return {form == ToolLabelForm::Code ? std::move(code) : std::move(name), std::move(sub)};
+        return {full ? std::move(name) : active_head_label(head, ToolLabelForm::Short),
+                std::move(sub)};
     }
+    if (!full)
+        return {active_head_label(head, ToolLabelForm::Short), temp};
     // A generated name in G-code style is its code already: one line says it.
-    if (form == ToolLabelForm::Code || name == code)
+    if (name == code)
         return {std::move(code), temp};
     if (!temp.empty())
         code = fmt::format(lv_tr("{} · {}"), code, temp);

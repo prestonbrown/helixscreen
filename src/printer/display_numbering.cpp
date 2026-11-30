@@ -85,14 +85,17 @@ std::string tool_label_in_form(LaneNoun noun, ToolNumberStyle style, std::string
                                int index, ToolLabelForm form) {
     if (index < 0)
         return {};
-    const std::string code = is_generated_tool_name(name) ? std::string(name) : tool_label(index);
-    if (form == ToolLabelForm::Code)
+    const bool generated = is_generated_tool_name(name);
+    if (form == ToolLabelForm::Short && generated)
+        return tool_number_text(style, name, index);
+    const std::string code = generated ? std::string(name) : tool_label(index);
+    if (form != ToolLabelForm::Full)
         return code;
     const std::string label = tool_name_label(noun, style, name, index);
     if (label == code)
         return code;
     // Counting from zero, "Tool 0" already says T0; the pair would repeat it.
-    if (is_generated_tool_name(name) && code == tool_label(lane_number(index)))
+    if (generated && code == tool_label(lane_number(index)))
         return label;
     return fmt::format(lv_tr("{} ({})"), label, code);
 }
@@ -124,7 +127,7 @@ std::string head_label_in_form(LaneNoun noun, ToolNumberStyle style, const HeadI
     const std::string code = extruder_label(head.index);
     if (style == ToolNumberStyle::Gcode || code.empty())
         return code;
-    if (form == ToolLabelForm::Code)
+    if (form != ToolLabelForm::Full)
         return lane_number_text(head.index);
     // Never shortened to the label alone, as a counted-from-zero "Tool 0 (T0)"
     // is: "Tool 5" there reads as T5, which on a lane rig loads some lane.
@@ -135,7 +138,7 @@ std::string fed_lane_tool_label(std::string_view lane, int tool, ToolLabelForm f
     if (lane.empty() || tool < 0)
         return {};
     const std::string code = tool_label(tool);
-    if (form == ToolLabelForm::Code)
+    if (form != ToolLabelForm::Full)
         return code;
     return fmt::format(lv_tr("{} ({})"), lane, code);
 }
@@ -145,7 +148,7 @@ ToolLabelForm pick_tool_label_form(const std::function<bool(ToolLabelForm)>& fit
         if (fits(form))
             return form;
     }
-    return ToolLabelForm::Code;
+    return ToolLabelForm::Short;
 }
 
 void set_lane_numbering_from_zero(bool from_zero) {

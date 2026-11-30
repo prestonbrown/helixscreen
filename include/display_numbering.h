@@ -89,15 +89,18 @@ std::string active_tool_name_label(std::string_view name, int index);
  * Klipper and every slicer count tools from T0, while the machine is labeled
  * from 1 unless the user numbers positions from zero. A generated name gets
  * both when there is room, so neither number reads as the other's mistake; a
- * narrow box gets the G-code name alone, the one a user can type.
+ * narrow box gets the number alone in the printer's own numbering, so a
+ * machine labeled from 1 never shows a lone "T0" beside "Tool 1" elsewhere.
  */
 enum class ToolLabelForm {
-    Full, ///< "Tool 1 (T0)": the physical label with the G-code name it answers to
-    Code, ///< "T0": the G-code name alone
+    Full,  ///< "Tool 1 (T0)": the physical label with the G-code name it answers to
+    Short, ///< "1", or "T0" in Gcode style: the number alone in the printer's numbering
+    Code,  ///< "T0": the G-code name alone, the second half of a two-part label
 };
 
-/// Every ToolLabelForm, most informative first: the order a caller tries them in.
-inline constexpr ToolLabelForm kToolLabelForms[] = {ToolLabelForm::Full, ToolLabelForm::Code};
+/// The forms a caller fitting one label tries, most informative first. Code is
+/// not among them: alone it is Short in Gcode style and the other numbering in Physical.
+inline constexpr ToolLabelForm kToolLabelForms[] = {ToolLabelForm::Full, ToolLabelForm::Short};
 
 /**
  * @brief The label for the tool at @p index in @p form.
@@ -106,8 +109,11 @@ inline constexpr ToolLabelForm kToolLabelForms[] = {ToolLabelForm::Full, ToolLab
  * generated name, "Left (T0)" for a configured one. Where the two halves are
  * the same text (a generated name in Gcode style) Full is the G-code name once,
  * "T0", and when positions count from zero a generated name's two numbers
- * agree, so Full is "Tool 0" alone. Code is the G-code name alone ("T0"),
- * configured name or not.
+ * agree, so Full is "Tool 0" alone. Short is a generated name's
+ * tool_number_text() ("1", or "T0" in Gcode style) and a configured name's
+ * G-code name, the half of "Left (T0)" that fits where "Left" does not, since
+ * nothing on such a machine counts it by position. Code is the G-code name
+ * alone ("T0"), configured name or not.
  *
  * @param noun what the printer calls a tool (active_tool_noun()): "Toolhead 1 (T0)" on a U1
  * @return empty when @p index is negative
@@ -129,8 +135,8 @@ std::string extruder_label(int index);
  * A head with a name is labeled as the tool of that name would be. A head
  * without one (tool numbers name lanes) has no G-code name, so it goes by its
  * extruder and never a T number: in Gcode style every form is extruder_label()
- * ("E5"); in Physical style the badge, number and Code are its number ("6"),
- * the name label "Tool 6", and Full "Tool 6 (E6)" as "Tool 1 (T0)" reads.
+ * ("E5"); in Physical style the badge, number, Short and Code are its number
+ * ("6"), the name label "Tool 6", and Full "Tool 6 (E6)" as "Tool 1 (T0)" reads.
  *
  * @return empty when the head's index is negative
  */
@@ -146,7 +152,8 @@ std::string head_label_in_form(LaneNoun noun, ToolNumberStyle style, const HeadI
  * Behind a hub (a CFS, an ACE, a Box Turtle feeding one extruder) a tool is
  * not a thing on the machine; it is the slicer's name for a lane. Full names
  * the lane beside the G-code name, "Slot 1 (T0)" or "1A (T0)", so a remapped
- * tool reads "Slot 3 (T0)". Code is the G-code name alone.
+ * tool reads "Slot 3 (T0)". Short and Code are the G-code name alone: the
+ * slicer's name is the only number such a tool has.
  *
  * @param lane what the lane is called (active_lane_label())
  * @param tool 0-based G-code tool
@@ -161,8 +168,8 @@ std::string fed_lane_tool_label(std::string_view lane, int tool, ToolLabelForm f
  * own fit test and this owns the preference order. Every caller labels all its
  * tools in one form, so a row of pills never mixes "Tool 1 (T0)" with "T1".
  *
- * @return the first form in kToolLabelForms that @p fits accepts, else Code:
- *         a label has to say something, and Code is the shortest
+ * @return the first form in kToolLabelForms that @p fits accepts, else Short:
+ *         a label has to say something, and Short is the shortest
  */
 ToolLabelForm pick_tool_label_form(const std::function<bool(ToolLabelForm)>& fits);
 

@@ -831,7 +831,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     state().update_from_status(nlohmann::json{{"extruder1", {{"temperature", 150.0}}}});
     process_lvgl(30);
     CHECK(published("tool_switcher_seg_1_temp") == "150°C");
-    if (published_int("tool_switcher_label_form") == static_cast<int>(ui::ToolLabelForm::Code)) {
+    if (published_int("tool_switcher_label_form") == static_cast<int>(ui::ToolLabelForm::Short)) {
         CHECK(published("tool_switcher_seg_1_sub") == "150°C");
     }
     // Head 0 is mounted, so head 1 is the second detail row.
