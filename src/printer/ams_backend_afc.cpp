@@ -186,7 +186,8 @@ AmsBackendAfc::AmsBackendAfc(IMoonrakerAPI* api, IMoonrakerClient* client)
     system_info_.endless_spool_enabled = caps.supports_endless_spool;
     system_info_.supports_bypass = caps.supports_bypass;
     system_info_.supports_purge = caps.supports_purge;
-    system_info_.tip_method = caps.tip_method;
+    // Unknown until AFC.cfg says: no tip step is shown rather than a cut the machine may lack.
+    system_info_.tip_method = TipMethod::NONE;
     // Default to hardware sensor. Actual detection happens in set_discovered_sensors()
     // which checks for "filament_switch_sensor virtual_bypass" in the Klipper objects list.
     system_info_.has_hardware_bypass_sensor = true;
@@ -6281,6 +6282,10 @@ bool AmsBackendAfc::get_macro_var_bool(const std::string& key, bool default_val)
 
 void AmsBackendAfc::update_tip_method_from_config() {
     if (!afc_config_ || !afc_config_->is_loaded()) {
+        // AFC.cfg did not load: nothing says how the tip is handled.
+        std::lock_guard<std::mutex> lock(mutex_);
+        system_info_.tip_method = TipMethod::NONE;
+        spdlog::info("[AMS AFC] Tip method unknown (AFC.cfg not loaded): no tip step");
         return;
     }
 
