@@ -1290,6 +1290,13 @@
       "enclosed": true,
       "name": "Creality K1",
       "manufacturer": "Creality",
+      "heater_power": {
+        "extruder": {
+          "watts": 60,
+          "source": "https://ca.robotshop.com/products/3d-printing-canada-usa-creality-official-k1c-ceramic-heating-block-hotend-kit",
+          "confidence": "medium"
+        }
+      },
       "toolhead_style": "creality_k1",
       "image": "creality-k1.png",
       "probe_type": "prtouch_v2",
@@ -1428,6 +1435,13 @@
       "enclosed": true,
       "name": "Creality K1 (with CFS)",
       "manufacturer": "Creality",
+      "heater_power": {
+        "extruder": {
+          "watts": 60,
+          "source": "https://ca.robotshop.com/products/3d-printing-canada-usa-creality-official-k1c-ceramic-heating-block-hotend-kit",
+          "confidence": "medium"
+        }
+      },
       "toolhead_style": "creality_k1",
       "image": "creality-k1.png",
       "probe_type": "prtouch_v2",
@@ -1577,6 +1591,13 @@
       "enclosed": true,
       "name": "Creality K1 Max",
       "manufacturer": "Creality",
+      "heater_power": {
+        "extruder": {
+          "watts": 60,
+          "source": "https://www.3djake.com/creality-3d-printers-spare-parts/ceramic-hotend?sai=34145",
+          "confidence": "medium"
+        }
+      },
       "toolhead_style": "creality_k1",
       "image": "creality-k1-max.png",
       "probe_type": "prtouch_v2",
@@ -1685,6 +1706,13 @@
       "enclosed": true,
       "name": "Creality K1 Max (with CFS)",
       "manufacturer": "Creality",
+      "heater_power": {
+        "extruder": {
+          "watts": 60,
+          "source": "https://www.3djake.com/creality-3d-printers-spare-parts/ceramic-hotend?sai=34145",
+          "confidence": "medium"
+        }
+      },
       "toolhead_style": "creality_k1",
       "image": "creality-k1-max.png",
       "probe_type": "prtouch_v2",
@@ -1806,6 +1834,13 @@
       "enclosed": true,
       "name": "Creality K2 Plus",
       "manufacturer": "Creality",
+      "heater_power": {
+        "extruder": {
+          "watts": 100,
+          "source": "https://www.creality.com/products/k2-series-3d-printer",
+          "confidence": "high"
+        }
+      },
       "toolhead_style": "creality_k2",
       "image": "creality-k2-plus.png",
       "image_variants": [
@@ -1976,6 +2011,13 @@
       "enclosed": true,
       "name": "Creality K2 Plus (k2-improvements)",
       "manufacturer": "Creality",
+      "heater_power": {
+        "extruder": {
+          "watts": 100,
+          "source": "https://www.creality.com/products/k2-series-3d-printer",
+          "confidence": "high"
+        }
+      },
       "toolhead_style": "creality_k2",
       "image": "creality-k2-plus.png",
       "image_variants": [
@@ -2161,6 +2203,13 @@
       "enclosed": true,
       "name": "Creality K2 Plus (Jacobean firmware)",
       "manufacturer": "Creality",
+      "heater_power": {
+        "extruder": {
+          "watts": 100,
+          "source": "https://www.creality.com/products/k2-series-3d-printer",
+          "confidence": "high"
+        }
+      },
       "toolhead_style": "creality_k2",
       "image": "creality-k2-plus.png",
       "image_variants": [
@@ -2720,6 +2769,13 @@
       "enclosed": true,
       "name": "Creality K2",
       "manufacturer": "Creality",
+      "heater_power": {
+        "extruder": {
+          "watts": 70,
+          "source": "https://www.creality.com/products/k2-series-3d-printer",
+          "confidence": "medium"
+        }
+      },
       "toolhead_style": "creality_k2",
       "image": "creality-k2.png",
       "_image_comment": "creality-k2.png is a byte copy of creality-k2-plus.png until a photo of the base K2 exists. It keeps its own filename because detection tells machines apart by image: a shared file would make the base K2 and the K2 Plus one machine to the tie rules",
@@ -2878,6 +2934,13 @@
       "enclosed": true,
       "name": "Creality K1C",
       "manufacturer": "Creality",
+      "heater_power": {
+        "extruder": {
+          "watts": 60,
+          "source": "https://ca.robotshop.com/products/3d-printing-canada-usa-creality-official-k1c-ceramic-heating-block-hotend-kit",
+          "confidence": "medium"
+        }
+      },
       "toolhead_style": "creality_k1",
       "image": "creality-k1c.png",
       "probe_type": "prtouch_v2",
@@ -2967,6 +3030,13 @@
       "enclosed": true,
       "name": "Creality K1C (with CFS)",
       "manufacturer": "Creality",
+      "heater_power": {
+        "extruder": {
+          "watts": 60,
+          "source": "https://ca.robotshop.com/products/3d-printing-canada-usa-creality-official-k1c-ceramic-heating-block-hotend-kit",
+          "confidence": "medium"
+        }
+      },
       "toolhead_style": "creality_k1",
       "image": "creality-k1c.png",
       "probe_type": "prtouch_v2",
@@ -3066,6 +3136,13 @@
       "id": "creality_k1_se",
       "name": "Creality K1 SE",
       "manufacturer": "Creality",
+      "heater_power": {
+        "extruder": {
+          "watts": 60,
+          "source": "https://www.3djake.com/creality-3d-printers-spare-parts/ceramic-hotend?sai=34145",
+          "confidence": "medium"
+        }
+      },
       "toolhead_style": "creality_k1",
       "image": "creality-k1-se.png",
       "probe_type": "prtouch_v2",
@@ -3146,6 +3223,13 @@
       "id": "creality_hi",
       "name": "Creality Hi",
       "manufacturer": "Creality",
+      "heater_power": {
+        "extruder": {
+          "watts": 50,
+          "source": "https://www.3djake.com/creality-3d-printers-spare-parts/ceramic-hotend?sai=34145",
+          "confidence": "medium"
+        }
+      },
       "toolhead_style": "creality_k1",
       "image": "creality-hi.png",
       "probe_type": "prtouch_v3",
@@ -3221,6 +3305,13 @@
       "toolhead_style": "ender3",
       "name": "Creality Ender-3 V3",
       "manufacturer": "Creality",
+      "heater_power": {
+        "extruder": {
+          "watts": 60,
+          "source": "https://www.3djake.com/creality/ender-3-v3",
+          "confidence": "medium"
+        }
+      },
       "image": "creality-ender-3.png",
       "display": {
         "resolution": "800x480",
@@ -3300,6 +3391,13 @@
         "creality_ender_3_v3_ke"
       ],
       "manufacturer": "Creality",
+      "heater_power": {
+        "extruder": {
+          "watts": 60,
+          "source": "https://www.creality.com/br/products/creality-ender-3-v3-ke",
+          "confidence": "high"
+        }
+      },
       "image": "creality-ender-3-v3-ke.png",
       "display": {
         "resolution": "480x272",
@@ -3393,6 +3491,13 @@
       "toolhead_style": "ender3",
       "name": "Creality Ender-3 S1",
       "manufacturer": "Creality",
+      "heater_power": {
+        "extruder": {
+          "watts": 40,
+          "source": "https://ca.robotshop.com/products/3d-printing-canada-usa-creality-ender-3-s1-hotend-heater-cartridge-40w-24v",
+          "confidence": "medium"
+        }
+      },
       "image": "creality-ender-3.png",
       "heuristics": [
         {
@@ -3437,6 +3542,13 @@
       "toolhead_style": "ender3",
       "name": "Creality Ender 3",
       "manufacturer": "Creality",
+      "heater_power": {
+        "extruder": {
+          "watts": 40,
+          "source": "https://www.3djake.com/creality-3d-printers-spare-parts/cartridge-heater-kit",
+          "confidence": "medium"
+        }
+      },
       "image": "creality-ender-3.png",
       "heuristics": [
         {
@@ -3522,6 +3634,13 @@
       "toolhead_style": "ender3",
       "name": "Creality Ender 5",
       "manufacturer": "Creality",
+      "heater_power": {
+        "extruder": {
+          "watts": 40,
+          "source": "https://www.3djake.com/creality-3d-printers-spare-parts/cartridge-heater-kit",
+          "confidence": "medium"
+        }
+      },
       "image": "creality-ender-5.png",
       "heuristics": [
         {
@@ -3576,6 +3695,13 @@
       "toolhead_style": "ender3",
       "name": "Creality Ender 5 Max",
       "manufacturer": "Creality",
+      "heater_power": {
+        "extruder": {
+          "watts": 70,
+          "source": "https://www.3djake.com/creality-3d-printers-spare-parts/ceramic-hotend?sai=34145",
+          "confidence": "medium"
+        }
+      },
       "image": "creality-ender-5-max.png",
       "heuristics": [
         {
@@ -3691,6 +3817,13 @@
       "enclosed": true,
       "name": "Elegoo Centauri Carbon",
       "manufacturer": "Elegoo",
+      "heater_power": {
+        "extruder": {
+          "watts": 60,
+          "source": "https://github.com/OpenCentauri/OpenCentauri/blob/main/docs/hardware/CC1/toolhead.md",
+          "confidence": "high"
+        }
+      },
       "image": "elegoo-centauri-carbon.png",
       "preset": "cc1",
       "z_offset_calibration_strategy": "endstop",
@@ -3805,6 +3938,13 @@
       "enclosed": true,
       "name": "Elegoo Centauri Carbon 2",
       "manufacturer": "Elegoo",
+      "heater_power": {
+        "extruder": {
+          "watts": 60,
+          "source": "https://github.com/OpenCentauri/OpenCentauri/blob/main/docs/hardware/CC2/toolhead.md",
+          "confidence": "high"
+        }
+      },
       "image": "elegoo-centauri-carbon-2.png",
       "_heuristics_comment": "No Klipper capture of a CC2 exists yet, so only a hostname that spells the model out identifies one. The COSMOS macros are what a Klipper Centauri Carbon reports, so a machine carrying them stays on the elegoo_centauri_carbon entry whatever its hostname says.",
       "heuristics": [
@@ -4106,6 +4246,13 @@
       "id": "prusa_mk4",
       "name": "Prusa MK4",
       "manufacturer": "Prusa Research",
+      "heater_power": {
+        "extruder": {
+          "watts": 40,
+          "source": "https://www.prusa3d.com/product/mk4-heater-40-w-120-mm",
+          "confidence": "high"
+        }
+      },
       "image": "prusa-mk4.png",
       "heuristics": [
         {
@@ -4336,6 +4483,13 @@
       "enclosed": true,
       "name": "Qidi Plus 4",
       "manufacturer": "Qidi",
+      "heater_power": {
+        "extruder": {
+          "watts": 80,
+          "source": "https://www.igorslab.de/qidi-tech-plus4-3d-printer-test/7/",
+          "confidence": "medium"
+        }
+      },
       "image": "qidi-plus-4.png",
       "print_start_profile": "qidi",
       "ams_type": "qidi_box",
@@ -4442,6 +4596,13 @@
       "enclosed": true,
       "name": "Qidi X-Plus 3",
       "manufacturer": "Qidi",
+      "heater_power": {
+        "extruder": {
+          "watts": 60,
+          "source": "https://qidi3d.com/en-br/pages/x-plus3-learn-more",
+          "confidence": "high"
+        }
+      },
       "image": "qidi-x-plus-3.png",
       "print_start_profile": "qidi",
       "notes": "Stock display is a TJC HMI on serial bus. Not supported without screen replacement (HDMI/DSI touchscreen required).",
@@ -5058,6 +5219,13 @@
       "id": "flsun_v400",
       "name": "FLSUN V400",
       "manufacturer": "FLSUN",
+      "heater_power": {
+        "extruder": {
+          "watts": 60,
+          "source": "https://wiki.flsun3d.com/en/home/FAQ/FLSUNV400",
+          "confidence": "high"
+        }
+      },
       "image": "flsun-delta.png",
       "plr": {
         "tier": 0,
@@ -5119,6 +5287,13 @@
       "id": "flsun_sr",
       "name": "FLSUN Super Racer",
       "manufacturer": "FLSUN",
+      "heater_power": {
+        "extruder": {
+          "watts": 40,
+          "source": "https://wiki.flsun3d.com/en/home/FAQ/FLSUNSR",
+          "confidence": "high"
+        }
+      },
       "image": "flsun-delta.png",
       "plr": {
         "tier": 0,
@@ -5242,6 +5417,13 @@
       "enclosed": true,
       "name": "FLSUN S1 / S1 Pro",
       "manufacturer": "FLSUN",
+      "heater_power": {
+        "extruder": {
+          "watts": 80,
+          "source": "https://www.3djake.com/flsun/s1",
+          "confidence": "medium"
+        }
+      },
       "image": "flsun-s1.png",
       "z_offset_calibration_strategy": "endstop",
       "plr": {
@@ -5935,6 +6117,13 @@
       "toolhead_style": "sovol_sv08",
       "name": "Sovol SV08 Max",
       "manufacturer": "Sovol",
+      "heater_power": {
+        "extruder": {
+          "watts": 85,
+          "source": "https://www.sovol3d.com/products/extruder-hotend-kit-for-sovol-sv08-max",
+          "confidence": "medium"
+        }
+      },
       "image": "sovol-sv08-max.png",
       "plr": {
         "tier": 1,
@@ -6061,6 +6250,13 @@
       "id": "sovol_sv06",
       "name": "Sovol SV06",
       "manufacturer": "Sovol",
+      "heater_power": {
+        "extruder": {
+          "watts": 50,
+          "source": "https://github.com/Sovol3d/SV06-Fully-Open-Source/blob/main/SV06%20Mechanical%20PDF/Nozzle%20high%20temperature%20heating%20tube.pdf",
+          "confidence": "high"
+        }
+      },
       "image": "sovol-sv06.png",
       "heuristics": [
         {
@@ -6417,6 +6613,13 @@
       "id": "anycubic_kobra_2",
       "name": "Anycubic Kobra 2",
       "manufacturer": "Anycubic",
+      "heater_power": {
+        "extruder": {
+          "watts": 60,
+          "source": "https://1coderookie.github.io/Kobra2Insights/hardware/printhead/",
+          "confidence": "medium"
+        }
+      },
       "image": "anycubic-kobra-2.png",
       "heuristics": [
         {
@@ -6467,6 +6670,13 @@
       "id": "anycubic_kobra_2_max",
       "name": "Anycubic Kobra 2 Max",
       "manufacturer": "Anycubic",
+      "heater_power": {
+        "extruder": {
+          "watts": 60,
+          "source": "https://1coderookie.github.io/Kobra2MaxInsights/hardware/printhead/",
+          "confidence": "medium"
+        }
+      },
       "image": "anycubic-kobra-2-max.png",
       "heuristics": [
         {
@@ -6520,6 +6730,13 @@
       "id": "anycubic_kobra_2_pro",
       "name": "Anycubic Kobra 2 Pro",
       "manufacturer": "Anycubic",
+      "heater_power": {
+        "extruder": {
+          "watts": 60,
+          "source": "https://1coderookie.github.io/Kobra2ProInsights/hardware/printhead/",
+          "confidence": "medium"
+        }
+      },
       "image": "anycubic-kobra-2-pro.png",
       "preset": "anycubic_kobra_2_pro",
       "print_start_profile": "anycubic_kobra",
@@ -7236,6 +7453,13 @@
       "toolhead_style": "artillery_m1",
       "name": "Artillery M1 Pro",
       "manufacturer": "Artillery",
+      "heater_power": {
+        "extruder": {
+          "watts": 80,
+          "source": "https://www.geekbuying.com/item/Artillery-M1-Pro-3D-Printer-528271.html",
+          "confidence": "medium"
+        }
+      },
       "image": "artillery-m1-pro.png",
       "preset": "artillery-m1-pro",
       "print_start_profile": "artillery_m1",
