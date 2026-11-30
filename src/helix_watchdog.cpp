@@ -1002,8 +1002,10 @@ static DialogChoice run_crash_dialog(int width, int height, int rotation, const 
 
     spdlog::info("[Watchdog] Showing crash dialog (auto_restart={}s)", auto_restart_sec);
 
-    // Initialize config so touch calibration data is available
-    helix::Config::get_instance()->init(helix::writable_path("settings.json"));
+    // Load the config for the touch calibration, to read only: the app owns
+    // the migrations and the saves.
+    helix::Config::get_instance()->init(helix::writable_path("settings.json"),
+                                        helix::Config::LoadPolicy::kReadOnly);
 
     // Initialize LVGL
     lv_init();

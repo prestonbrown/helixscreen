@@ -368,11 +368,6 @@ void SettingsManager::deinit_subjects() {
     spdlog::trace("[SettingsManager] Subjects deinitialized");
 }
 
-void SettingsManager::set_moonraker_client(IMoonrakerClient* client) {
-    moonraker_client_ = client;
-    spdlog::debug("[SettingsManager] Moonraker client set: {}", client ? "connected" : "nullptr");
-}
-
 // Z MOVEMENT STYLE
 
 void SettingsManager::set_z_movement_style(ZMovementStyle style) {

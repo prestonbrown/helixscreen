@@ -90,9 +90,6 @@ static void move_single_printer_under_printers(json& config) {
         printer_name = *n2;
     }
     std::string slug = printer_name.empty() ? "default" : Config::slugify(printer_name);
-    if (slug.empty()) {
-        slug = "default";
-    }
 
     // Move root-level per-printer sections into the printer entry
     if (const json* filament = helix::json_util::find_object(config, "filament")) {
@@ -393,9 +390,8 @@ static void migrate_v15_to_v16(json& config, const std::string& /*config_path*/)
     // Neither binary renders the screensaver, and the tier lookup is compiled
     // out of both (current_tier_for_migration()). The splash never loads the
     // config through Config. The watchdog does, in the child that shows the
-    // crash dialog, and that init() saves the stamped version: the step is
-    // spent when that child opens a config older than this step before
-    // helix-screen does.
+    // crash dialog, but as a read-only load: it runs no versioned migration,
+    // so this step waits for helix-screen.
     (void)config;
 #else
     using helix::PlatformTier;
@@ -1658,7 +1654,7 @@ constexpr struct {
 };
 
 static_assert(kMigrations[std::size(kMigrations) - 1].to_version == kCurrentConfigVersion,
-              "the last migration must reach CURRENT_CONFIG_VERSION");
+              "the last migration must reach kCurrentConfigVersion");
 
 } // namespace
 

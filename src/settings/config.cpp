@@ -667,9 +667,12 @@ static std::vector<std::string> env_backup_search_paths() {
 /// usable is found. Callers are expected to have already logged the
 /// specific cause (parse error vs. read error) before calling this, since
 /// that distinction matters for telemetry but not for the recovery itself.
-static void recover_config_from_backup_or_defaults(json& data, ConfigStorage& storage) {
+static void recover_config_from_backup_or_defaults(json& data, ConfigStorage& storage,
+                                                   bool set_aside) {
     // Preserve the corrupt document for diagnosis
-    storage.preserve_corrupt();
+    if (set_aside) {
+        storage.preserve_corrupt();
+    }
 
     // Try restoring from backup before falling back to defaults
     std::string backup_src = find_backup(config_backup_search_paths());
@@ -753,7 +756,12 @@ static void carry_across_migration_floor(const json& old_doc, json& fresh) {
     }
 }
 
-void Config::init(const std::string& config_path) {
+void Config::init(const std::string& config_path, LoadPolicy policy) {
+    // A read-only load runs no versioned migration and saves nothing, so a
+    // step compiled out of a binary that only reads is never stamped as done.
+    const bool read_only_load = policy == LoadPolicy::kReadOnly;
+    reader_load_ = read_only_load;
+    loaded_document_is_current_ = false;
     std::string resolved_path = resolve_path(config_path);
     // Keyed off the env var, not off resolved_path != config_path: pointing
     // HELIX_CONFIG_DIR at the default "config" resolves to the same string and
@@ -831,7 +839,7 @@ void Config::init(const std::string& config_path) {
             spdlog::error("[Config] Failed to read {}: {}", path, load_read_error);
             CONFIG_RECORD_ERROR("file_io", "config_read_failed",
                                 fmt::format("read error: {}", load_read_error));
-            recover_config_from_backup_or_defaults(data, *storage_);
+            recover_config_from_backup_or_defaults(data, *storage_, !read_only_load);
             config_modified = true;
         } else if (json parsed = json::parse(*loaded_doc, nullptr, false); !parsed.is_object()) {
             // Everything downstream indexes the document by key, so a
@@ -841,11 +849,14 @@ void Config::init(const std::string& config_path) {
             CONFIG_RECORD_ERROR("file_io", "config_read_failed",
                                 fmt::format("parse error: {}", problem));
             data_is_on_disk_doc = false;
-            recover_config_from_backup_or_defaults(data, *storage_);
+            recover_config_from_backup_or_defaults(data, *storage_, !read_only_load);
             config_modified = true;
         } else {
             data = std::move(parsed);
             data_is_on_disk_doc = true;
+            // save() of a read-only load writes only a document that was current.
+            loaded_document_is_current_ =
+                helix::json_util::safe_int(data, "config_version", 0) == kCurrentConfigVersion;
 
             // Detect tarball default that replaced user config during a Moonraker
             // web update.  Moonraker type:web does rmtree() on the install dir and
@@ -874,7 +885,10 @@ void Config::init(const std::string& config_path) {
                     spdlog::info("[Config] Packaged config kept - installer marked a fresh "
                                  "install ({})",
                                  fresh_marker);
-                    hfs::remove(fresh_marker);
+                    // A read-only load leaves the marker for the app.
+                    if (!read_only_load) {
+                        hfs::remove(fresh_marker);
+                    }
                 }
 
                 std::string backup_src =
@@ -932,81 +946,86 @@ void Config::init(const std::string& config_path) {
                 config_modified = true;
             }
 
-            // Run versioned migrations.
-            // Pass path so v13→v14 can find the legacy telemetry_config.json sidecar.
-            int version_before = helix::json_util::safe_int(data, "config_version", 0);
-            // The save() after migrating also refreshes the rolling backup, so
-            // without this copy nothing keeps the pre-upgrade document. It is a
-            // fixed sibling of settings.json that no restore path searches, and
-            // a file copy, so it applies only when the storage is that file.
-            // A snapshot already at version_before is kept: the file on disk
-            // may be a partly migrated document that still carries that
-            // version, and the first copy is the original.
-            // One generation only - the next migrating boot from a
-            // different version overwrites it; keep a versioned name per
-            // migration if older ones are wanted.
-            //
-            // A document below the migration floor is replaced by defaults, and
-            // it may have come from a rolling backup rather than from path (a
-            // corrupt settings.json, or a tarball default after a Moonraker web
-            // update). The snapshot is then its only copy, so it is written
-            // from memory whatever the source.
-            const std::string snapshot = path + ".pre-migration";
-            const bool below_floor =
-                version_before > 0 && version_before < kMinMigratableConfigVersion;
-            const bool copy_from_file = data_is_on_disk_doc && storage_->describe() == path;
-            // A small partition cannot spare a second copy of settings.json for
-            // a manual recovery nobody can perform there. A below-floor document
-            // still gets one: it is about to be replaced and has no other copy.
-            const bool small = storage_->small_footprint();
-            if (small && !below_floor) {
-                std::remove(snapshot.c_str());
-            }
-            bool snapshot_kept = false;
-            if (version_before > 0 && version_before < kCurrentConfigVersion &&
-                ((copy_from_file && !small) || below_floor) && !read_only_mode_) {
-                // Absent or unreadable parses as discarded, which reads as 0:
-                // nothing worth keeping.
-                const int snapshot_version = helix::json_util::safe_int(
-                    json::parse(tio::read_file(snapshot).value_or(""), nullptr, false),
-                    "config_version", 0);
-                if (snapshot_version == version_before) {
-                    spdlog::debug("[Config] Keeping existing v{} pre-migration copy: {}",
-                                  version_before, snapshot);
-                    snapshot_kept = true;
-                } else if (copy_from_file
-                               ? write_backup_file(path, snapshot)
-                               : tio::write_file_atomic(
-                                     snapshot, helix::json_util::safe_dump(data, small ? -1 : 2))) {
-                    spdlog::info("[Config] Saved v{} config before migrating: {}", version_before,
-                                 snapshot);
-                    snapshot_kept = true;
-                } else {
-                    spdlog::warn("[Config] Could not save pre-migration copy to {}", snapshot);
+            // A read-only load runs no versioned migration: the pre-migration
+            // copy, the ladder and the stamp are the app's to do.
+            if (!read_only_load) {
+                // Run versioned migrations.
+                // Pass path so v13→v14 can find the legacy telemetry_config.json sidecar.
+                int version_before = helix::json_util::safe_int(data, "config_version", 0);
+                // The save() after migrating also refreshes the rolling backup, so
+                // without this copy nothing keeps the pre-upgrade document. It is a
+                // fixed sibling of settings.json that no restore path searches, and
+                // a file copy, so it applies only when the storage is that file.
+                // A snapshot already at version_before is kept: the file on disk
+                // may be a partly migrated document that still carries that
+                // version, and the first copy is the original.
+                // One generation only - the next migrating boot from a
+                // different version overwrites it; keep a versioned name per
+                // migration if older ones are wanted.
+                //
+                // A document below the migration floor is replaced by defaults, and
+                // it may have come from a rolling backup rather than from path (a
+                // corrupt settings.json, or a tarball default after a Moonraker web
+                // update). The snapshot is then its only copy, so it is written
+                // from memory whatever the source.
+                const std::string snapshot = path + ".pre-migration";
+                const bool below_floor =
+                    version_before > 0 && version_before < kMinMigratableConfigVersion;
+                const bool copy_from_file = data_is_on_disk_doc && storage_->describe() == path;
+                // A small partition cannot spare a second copy of settings.json for
+                // a manual recovery nobody can perform there. A below-floor document
+                // still gets one: it is about to be replaced and has no other copy.
+                const bool small = storage_->small_footprint();
+                if (small && !below_floor) {
+                    std::remove(snapshot.c_str());
                 }
-            }
-            if (below_floor && !snapshot_kept && !read_only_mode_) {
-                // Replacing it now would leave no copy anywhere. Left unmigrated
-                // and unstamped, it is retried on the next boot.
-                spdlog::error("[Config] config_version {} is older than this build migrates "
-                              "(oldest: {}) and could not be copied to {}; leaving it unmigrated",
-                              version_before, kMinMigratableConfigVersion, snapshot);
-            } else if (below_floor) {
-                spdlog::warn("[Config] config_version {} is older than this build migrates "
-                             "(oldest: {}); starting from defaults, previous config kept at {}",
-                             version_before, kMinMigratableConfigVersion, snapshot);
-                json fresh = get_default_config("127.0.0.1", false);
-                carry_across_migration_floor(data, fresh);
-                data = std::move(fresh);
-                config_modified = true;
-            } else {
-                helix::config_detail::run_versioned_migrations(data, path);
-            }
-            // safe_int, not data["config_version"] — operator[] on the non-const
-            // `data` VIVIFIES a null if a migration failed to stamp the version,
-            // and .get<int>() then throws on it (#1129 is the same hazard).
-            if (helix::json_util::safe_int(data, "config_version", 0) != version_before) {
-                config_modified = true;
+                bool snapshot_kept = false;
+                if (version_before > 0 && version_before < kCurrentConfigVersion &&
+                    ((copy_from_file && !small) || below_floor) && !read_only_mode_) {
+                    // Absent or unreadable parses as discarded, which reads as 0:
+                    // nothing worth keeping.
+                    const int snapshot_version = helix::json_util::safe_int(
+                        json::parse(tio::read_file(snapshot).value_or(""), nullptr, false),
+                        "config_version", 0);
+                    if (snapshot_version == version_before) {
+                        spdlog::debug("[Config] Keeping existing v{} pre-migration copy: {}",
+                                      version_before, snapshot);
+                        snapshot_kept = true;
+                    } else if (copy_from_file
+                                   ? write_backup_file(path, snapshot)
+                                   : tio::write_file_atomic(snapshot, helix::json_util::safe_dump(
+                                                                          data, small ? -1 : 2))) {
+                        spdlog::info("[Config] Saved v{} config before migrating: {}",
+                                     version_before, snapshot);
+                        snapshot_kept = true;
+                    } else {
+                        spdlog::warn("[Config] Could not save pre-migration copy to {}", snapshot);
+                    }
+                }
+                if (below_floor && !snapshot_kept && !read_only_mode_) {
+                    // Replacing it now would leave no copy anywhere. Left unmigrated
+                    // and unstamped, it is retried on the next boot.
+                    spdlog::error(
+                        "[Config] config_version {} is older than this build migrates "
+                        "(oldest: {}) and could not be copied to {}; leaving it unmigrated",
+                        version_before, kMinMigratableConfigVersion, snapshot);
+                } else if (below_floor) {
+                    spdlog::warn("[Config] config_version {} is older than this build migrates "
+                                 "(oldest: {}); starting from defaults, previous config kept at {}",
+                                 version_before, kMinMigratableConfigVersion, snapshot);
+                    json fresh = get_default_config("127.0.0.1", false);
+                    carry_across_migration_floor(data, fresh);
+                    data = std::move(fresh);
+                    config_modified = true;
+                } else {
+                    helix::config_detail::run_versioned_migrations(data, path);
+                }
+                // safe_int, not data["config_version"] — operator[] on the non-const
+                // `data` VIVIFIES a null if a migration failed to stamp the version,
+                // and .get<int>() then throws on it (#1129 is the same hazard).
+                if (helix::json_util::safe_int(data, "config_version", 0) != version_before) {
+                    config_modified = true;
+                }
             }
 #if defined(__cpp_exceptions)
         } catch (const std::exception& e) {
@@ -1120,7 +1139,7 @@ void Config::init(const std::string& config_path) {
     // Goes through save() for the temp-file + fsync + rename path: this runs on
     // first boot and on the first boot after any upgrade that adds a migration,
     // so a power cut here would otherwise truncate the live settings.json.
-    if (config_modified && !read_only_mode_) {
+    if (config_modified && !read_only_mode_ && !read_only_load) {
         if (save()) {
             spdlog::debug("[Config] Saved updated config to {}", path);
         } else {
@@ -1132,12 +1151,12 @@ void Config::init(const std::string& config_path) {
     // the user never explicitly saves settings.  Skip when the loaded config is
     // a tarball default (wizard not yet completed, no real user data) to avoid
     // poisoning the backup with preset defaults that would break future recovery.
-    if (backups_enabled() && !is_wizard_required()) {
+    if (backups_enabled() && !is_wizard_required() && !read_only_load) {
         write_rolling_backup(path, config_backup_primary(), config_backup_fallback());
     }
 
     // Back up helixscreen.env outside install dir (env only changes at startup via launcher)
-    if (backups_enabled()) {
+    if (backups_enabled() && !read_only_load) {
         std::string env_path = hfs::join_path(hfs::parent_path(path), "helixscreen.env");
         write_rolling_backup(env_path, env_backup_primary(), env_backup_fallback());
     }
@@ -1502,6 +1521,13 @@ bool Config::save() {
 
     if (read_only_mode_) {
         spdlog::warn("[Config] Skipping save — filesystem is read-only");
+        return false;
+    }
+
+    if (reader_load_ && !loaded_document_is_current_) {
+        spdlog::warn("[Config] Skipping save: the config was loaded to be read and is not "
+                     "at version {}; the app migrates and saves it",
+                     kCurrentConfigVersion);
         return false;
     }
 

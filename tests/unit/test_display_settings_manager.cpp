@@ -330,8 +330,12 @@ TEST_CASE_METHOD(LVGLTestFixture, "DisplaySettingsManager sleep seconds to index
     REQUIRE(DisplaySettingsManager::sleep_seconds_to_index(1800) == 5);
     REQUIRE(DisplaySettingsManager::sleep_seconds_to_index(3600) == 6);
 
-    // Unknown value defaults to index 4 (20 minutes)
-    REQUIRE(DisplaySettingsManager::sleep_seconds_to_index(999) == 4);
+    // An unknown value and an out-of-range index land on the same option, the
+    // default an hour.
+    REQUIRE(DisplaySettingsManager::sleep_seconds_to_index(999) == 6);
+    REQUIRE(DisplaySettingsManager::index_to_sleep_seconds(
+                DisplaySettingsManager::sleep_seconds_to_index(999)) ==
+            DisplaySettingsManager::index_to_sleep_seconds(99));
 
     // index_to_sleep_seconds round-trip
     REQUIRE(DisplaySettingsManager::index_to_sleep_seconds(0) == 0);
