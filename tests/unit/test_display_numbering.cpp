@@ -331,10 +331,10 @@ TEST_CASE("the Short form counts in the printer's own style", "[numbering][tool_
     // Physical: the position, as the nozzle badge counts.
     CHECK(tool_label_in_form(LaneNoun::Tool, ToolNumberStyle::Physical, "T0", 0,
                              ToolLabelForm::Short) == "1");
-    // A configured name is the badge; where it does not fit, the G-code name
-    // that Full pairs it with ("Left (T3)").
+    // A configured name is counted as its neighbors are; the name belongs to
+    // the wide label.
     CHECK(tool_label_in_form(LaneNoun::Tool, ToolNumberStyle::Physical, "Left", 3,
-                             ToolLabelForm::Short) == "T3");
+                             ToolLabelForm::Short) == "4");
     // Gcode: the G-code name the machine is labeled with.
     CHECK(tool_label_in_form(LaneNoun::Tool, ToolNumberStyle::Gcode, "T0", 0,
                              ToolLabelForm::Short) == "T0");

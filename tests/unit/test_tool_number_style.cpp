@@ -9,14 +9,17 @@
  * per-printer setting overrides either.
  */
 
+#include "ui_ams_sidebar.h"
 #include "ui_ams_tool_text.h"
 #include "ui_batch_filament_modal.h"
 #include "ui_head_picker.h"
 #include "ui_language_refresh.h"
 #include "ui_modal.h"
+#include "ui_runout_other_head_modal.h"
 #include "ui_stepper_resonance_cal_modal.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/backend_harness.h"
 #include "../test_helpers/toolchanger_test_helper.h"
 #include "ams_backend_ace.h"
 #include "ams_backend_mock.h"
@@ -242,7 +245,8 @@ TEST_CASE_METHOD(ToolStyleFixture, "a printer names its heads in one numbering o
             helix::ui::BatchFilamentModal::HeadRowText row;
             row.slot_noun = backend->lane_noun();
             row.head = static_cast<int>(i);
-            const std::string picker_row = helix::ui::BatchFilamentModal::head_row_label(row);
+            const std::string picker_row =
+                helix::ui::BatchFilamentModal::head_row_label(*backend, row);
             CHECK(picker_row == helix::ui::active_head_name_label(head));
             // The picker row names the head by the same number, and a 1-based
             // printer's row never names it by a G-code number.
@@ -281,7 +285,8 @@ TEST_CASE_METHOD(ToolStyleFixture, "a head known by its tool is named by its hea
     helix::ui::BatchFilamentModal::HeadRowText row;
     row.slot_noun = helix::ui::LaneNoun::Slot;
     row.head = left;
-    CHECK(helix::ui::BatchFilamentModal::head_row_label(row) == "Left");
+    CHECK(helix::ui::BatchFilamentModal::head_row_label(*AmsState::instance().get_backend(), row) ==
+          "Left");
 
     discover_changer(changer_named({"T0", "T1", "T2", "T3"}), 0);
     CHECK(active_head_name_label_for_tool(2) == "T2");
@@ -306,6 +311,114 @@ TEST_CASE_METHOD(ToolStyleFixture, "the stepper resonance tool list names each h
     CHECK(options_shown(4) == "Tool 1\nTool 2\nTool 3\nTool 4");
     discover_changer(changer_named({"T0", "T1"}), 0);
     CHECK(options_shown(2) == "T0\nT1");
+}
+
+namespace {
+
+/// A three-head backend that numbers its heads in another order than the tool
+/// list: its head 0 feeds extruder2, as an ASSIGN_TOOL remap leaves a changer.
+/// With @p names_extruders its slots say so; without, slot_for_extruder() does.
+struct ReorderedHeads : helix::AmsBackendMock {
+    explicit ReorderedHeads(bool names_extruders)
+        : helix::AmsBackendMock(3), names_extruders_(names_extruders) {}
+    int filament_head_count() const override {
+        return 3;
+    }
+    std::optional<int> head_for_slot(int slot) const override {
+        return slot >= 0 && slot < 3 ? std::optional<int>(slot) : std::nullopt;
+    }
+    std::optional<int> slot_for_extruder(int extruder) const override {
+        static constexpr int kSlotOf[] = {1, 2, 0};
+        if (names_extruders_ || extruder < 0 || extruder > 2)
+            return std::nullopt;
+        return kSlotOf[extruder];
+    }
+    helix::AmsSystemInfo get_system_info() const override {
+        helix::AmsSystemInfo info = helix::AmsBackendMock::get_system_info();
+        static const char* kExtruderOf[] = {"extruder2", "extruder", "extruder1"};
+        for (int slot = 0; slot < 3; ++slot) {
+            if (helix::SlotInfo* s = info.get_slot_global(slot))
+                s->extruder_name = names_extruders_ ? kExtruderOf[slot] : "";
+        }
+        return info;
+    }
+
+  private:
+    bool names_extruders_;
+};
+
+} // namespace
+
+TEST_CASE_METHOD(ToolStyleFixture, "a backend's head is named by its extruder, not its index",
+                 "[tool_state][tool_style][2030]") {
+    discover_changer(changer_named({"T0", "T1", "T2"}), 0);
+    set_style(ToolNumberStyleSetting::Physical);
+    for (const bool names_extruders : {true, false}) {
+        CAPTURE(names_extruders);
+        const ReorderedHeads backend(names_extruders);
+        // Backend head 0 is the head on extruder2: the switcher's "Tool 3".
+        const std::string extruder2 = helix::ui::active_head_name_label(
+            ToolState::instance().head_identity_for_extruder("extruder2"));
+        REQUIRE(extruder2 == "Tool 3");
+        CHECK(helix::ui::active_backend_head_name_label(backend, 0) == extruder2);
+        CHECK(helix::ui::active_slot_head_name_label(backend, 0) == extruder2);
+        helix::ui::BatchFilamentModal::HeadRowText row;
+        row.head = 0;
+        CHECK(helix::ui::BatchFilamentModal::head_row_label(backend, row) == extruder2);
+    }
+}
+
+TEST_CASE_METHOD(ToolStyleFixture, "the AMS sidebar's mounted line names the head",
+                 "[tool_state][tool_style][2030]") {
+    discover_changer(changer_named({"T0", "T1", "T2", "T3"}), 1);
+    CHECK(helix::ui::mounted_tool_text(1) == fmt::format(fmt::runtime(lv_tr("Mounted: {}")), "T1"));
+    discover_changer(zmod_c5(), 1);
+    CHECK(helix::ui::mounted_tool_text(1) ==
+          fmt::format(fmt::runtime(lv_tr("Mounted: {}")), "Tool 2"));
+}
+
+TEST_CASE_METHOD(ToolStyleFixture, "the runout dialog names each head through the label family",
+                 "[tool_state][tool_style][runout_other_head][2030]") {
+    auto owned = std::make_unique<helix::test::WiredBackend<helix::AmsBackendSnapmaker>>();
+    auto* u1 = owned.get();
+    REQUIRE(u1->start().success());
+    AmsState::instance().set_backend(std::move(owned));
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    const json one_red = {{"nums", 1}, {"alpha", 255}, {"mode", 0}, {"colors", {"FF0000"}}};
+    json params = json::object();
+    params["print_task_config"] = {{"auto_replenish_filament", false},
+                                   {"filament_vendor", {"Generic", "Generic", "NONE", "Generic"}},
+                                   {"filament_type", {"PLA", "PLA", "NONE", "PLA"}},
+                                   {"filament_sub_type", {"Basic", "Basic", "NONE", "Basic"}},
+                                   {"filament_color_multi", {one_red, one_red, one_red, one_red}}};
+    params["print_stats"] = {{"state", "paused"}};
+    params["toolhead"] = {{"extruder", "extruder"}};
+    params["filament_feed left"] = {
+        {"extruder1", {{"channel_state", "load_finish"}, {"filament_detected", true}}}};
+    u1->fire_status(params);
+
+    helix::ui::RunoutOtherHeadModal::init_subjects();
+    REQUIRE(helix::ui::RunoutOtherHeadModal::show_owned(0));
+    process_lvgl(20);
+    auto text = [](const std::string& name) {
+        lv_subject_t* s = lv_xml_get_subject(nullptr, name.c_str());
+        REQUIRE(s != nullptr);
+        return std::string(lv_subject_get_string(s));
+    };
+    const std::string runout = helix::ui::active_backend_head_name_label(*u1, 0);
+    const std::string other = helix::ui::active_backend_head_name_label(*u1, 1);
+    // The U1 counts from 1 and calls its heads toolheads; never the G-code name.
+    CHECK(other == helix::ui::tool_label_in_form(helix::ui::LaneNoun::Toolhead,
+                                                 ToolNumberStyle::Physical, "T1", 1,
+                                                 helix::ui::ToolLabelForm::Full)
+                       .substr(0, other.size()));
+    CHECK(text("runout_other_head_message").rfind(runout, 0) == 0);
+    CHECK(text("runout_other_head_row_title_1").rfind(other, 0) == 0);
+    CHECK(text("runout_other_head_row_title_1").rfind("T1", 0) != 0);
+    if (lv_obj_t* dialog = ModalStack::instance().top_dialog())
+        Modal::hide(dialog);
+    process_lvgl(20);
+    AmsState::instance().set_backend(nullptr);
 }
 
 TEST_CASE_METHOD(ToolStyleFixture, "the nozzle badge follows the tool number style",

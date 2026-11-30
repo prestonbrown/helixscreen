@@ -174,8 +174,8 @@ bool BatchFilamentModal::row_at_toolhead(const AmsBackend& backend, int head, in
             backend.head_has_filament(head).value_or(false));
 }
 
-std::string BatchFilamentModal::head_row_label(const HeadRowText& text) {
-    std::string label = active_head_name_label_for_tool(text.head);
+std::string BatchFilamentModal::head_row_label(const AmsBackend& backend, const HeadRowText& text) {
+    std::string label = active_backend_head_name_label(backend, text.head);
     if (text.show_slot && text.slot >= 0) {
         label += " \u00b7 " + active_tool_lane_label(text.slot_noun, text.slot);
     }
@@ -242,8 +242,8 @@ void BatchFilamentModal::on_show() {
         text.info = row.slot >= 0 ? backend->get_slot_info(row.slot) : SlotInfo{};
         text.present = row.slot >= 0 ? slot_presence(text.info) : std::nullopt;
         text.at_toolhead = row_at_toolhead(*backend, row.head, row.slot);
-        items.push_back(
-            {std::to_string(row.head), head_row_label(text), row.preselected, row.enabled});
+        items.push_back({std::to_string(row.head), head_row_label(*backend, text), row.preselected,
+                         row.enabled});
     }
     const auto enabled_rows = static_cast<size_t>(std::count_if(
         rows_.begin(), rows_.end(), [](const HeadPickRow& row) { return row.enabled; }));

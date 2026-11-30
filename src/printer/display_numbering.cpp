@@ -3,7 +3,9 @@
 
 #include "display_numbering.h"
 
+#include "ams_backend.h"
 #include "ams_state.h"
+#include "klipper_extruder_naming.h"
 #include "lvgl.h"
 #include "settings_manager.h"
 #include "tool_state.h"
@@ -86,7 +88,7 @@ std::string tool_label_in_form(LaneNoun noun, ToolNumberStyle style, std::string
     if (index < 0)
         return {};
     const bool generated = is_generated_tool_name(name);
-    if (form == ToolLabelForm::Short && generated)
+    if (form == ToolLabelForm::Short)
         return tool_number_text(style, name, index);
     const std::string code = generated ? std::string(name) : tool_label(index);
     if (form != ToolLabelForm::Full)
@@ -334,12 +336,82 @@ std::string active_head_label(const HeadIdentity& head, ToolLabelForm form) {
     return head_label_in_form(active_tool_noun(), active_tool_number_style(), head, form);
 }
 
+namespace {
+
+/// The head ToolState holds for @p extruder, or an identity with index -1. An
+/// extruder several docked heads share (INDX's Smart Head) names none of them.
+HeadIdentity head_for_extruder(const std::string& extruder) {
+    if (extruder.empty())
+        return {};
+    const auto& ts = ToolState::instance();
+    const auto& heads = ts.physical_heads();
+    if (std::count_if(heads.begin(), heads.end(),
+                      [&](const PhysicalHead& h) { return h.extruder_name == extruder; }) != 1)
+        return {};
+    return ts.head_identity_for_extruder(extruder);
+}
+
+/// The extruder @p backend says its head @p head prints through, or empty.
+std::string extruder_of_head(const AmsBackend& backend, const AmsSystemInfo& info, int head) {
+    for (int slot = 0; slot < info.total_slots; ++slot) {
+        if (backend.head_for_slot(slot) != head)
+            continue;
+        if (const SlotInfo* s = info.get_slot_global(slot); s && !s->extruder_name.empty())
+            return s->extruder_name;
+    }
+    const int extruders = std::max(info.total_slots, backend.filament_head_count());
+    for (int e = 0; e < extruders; ++e) {
+        const auto slot = backend.slot_for_extruder(e);
+        if (slot && backend.head_for_slot(*slot) == head)
+            return helix::extruder_name_for_tool(e);
+    }
+    return {};
+}
+
+/// The extruder that tells @p backend's head @p head apart, or empty when it
+/// names none or another of the backend's heads names the same one (INDX's
+/// docked heads all print through its Smart Head's one extruder).
+std::string backend_head_extruder(const AmsBackend& backend, int head) {
+    const AmsSystemInfo info = backend.get_system_info();
+    const std::string extruder = extruder_of_head(backend, info, head);
+    if (extruder.empty())
+        return {};
+    for (int other = 0; other < backend.filament_head_count(); ++other) {
+        if (other != head && extruder_of_head(backend, info, other) == extruder)
+            return {};
+    }
+    return extruder;
+}
+
+} // namespace
+
+std::string active_head_label_for_tool(int tool, ToolLabelForm form) {
+    if (tool < 0)
+        return {};
+    const HeadIdentity head = ToolState::instance().head_identity_for_tool(tool);
+    return head.index < 0 ? active_tool_label(tool_label(tool), tool, form)
+                          : active_head_label(head, form);
+}
+
 std::string active_head_name_label_for_tool(int tool) {
     if (tool < 0)
         return {};
     const HeadIdentity head = ToolState::instance().head_identity_for_tool(tool);
     return head.index < 0 ? active_tool_name_label(tool_label(tool), tool)
                           : active_head_name_label(head);
+}
+
+std::string active_backend_head_name_label(const AmsBackend& backend, int head) {
+    if (head < 0)
+        return {};
+    const HeadIdentity identity = head_for_extruder(backend_head_extruder(backend, head));
+    return identity.index < 0 ? active_head_name_label_for_tool(head)
+                              : active_head_name_label(identity);
+}
+
+std::string active_slot_head_name_label(const AmsBackend& backend, int slot) {
+    const auto head = backend.head_for_slot(slot);
+    return head ? active_backend_head_name_label(backend, *head) : std::string();
 }
 
 std::string active_head_badge_label(const HeadIdentity& head) {

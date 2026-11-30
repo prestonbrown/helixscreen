@@ -621,22 +621,11 @@ void ToolOffsetCalibrationPanel::on_tools_changed() {
 
 namespace {
 
-/// The head holding @p tool by name ("Tool 1", or "T0" in Gcode style), as a
-/// sentence names it.
-std::string head_label_for_tool(int tool) {
-    auto& tools = helix::ToolState::instance();
-    for (const helix::PhysicalHead& head : tools.physical_heads()) {
-        if (head.holds_tool(tool)) {
-            return helix::ui::active_head_name_label(tools.head_identity(head));
-        }
-    }
-    return helix::ui::active_tool_name_label(helix::ui::tool_label(tool), tool);
-}
-
 /// A printer-prompt calibration has no panel; its steps surface as toasts.
 void show_calibration_progress(const cal::ProgressEvent& event) {
-    const std::string target =
-        event.station ? std::string(lv_tr("Station")) : head_label_for_tool(event.tool);
+    const std::string target = event.station
+                                   ? std::string(lv_tr("Station"))
+                                   : helix::ui::active_head_name_label_for_tool(event.tool);
     switch (event.kind) {
     case cal::ProgressEvent::Kind::Started:
         NOTIFY_INFO("{}", fmt::format(fmt::runtime(lv_tr("Measuring {}")), target));

@@ -72,7 +72,8 @@ class BatchFilamentModal : public Modal {
         bool at_toolhead = false;
         std::string reason;
     };
-    static std::string head_row_label(const HeadRowText& text);
+    /// @p text's row, its head named as @p backend numbers it (active_backend_head_name_label()).
+    static std::string head_row_label(const AmsBackend& backend, const HeadRowText& text);
 
     /// Whether @p head's row reads its @p slot as loaded rather than ready to
     /// load: the slot is at the toolhead, or, where each head has one slot, the

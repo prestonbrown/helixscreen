@@ -1068,7 +1068,7 @@ TEST_CASE_METHOD(IndxFixture, "INDX batch: a no-hotend row reads like the other 
     text.head = 5;
     text.slot = 5;
     text.reason = ops.load_reason;
-    CHECK(helix::ui::BatchFilamentModal::head_row_label(text) == "Tool 6 (No hotend)");
+    CHECK(helix::ui::BatchFilamentModal::head_row_label(b, text) == "Tool 6 (No hotend)");
 }
 
 TEST_CASE_METHOD(IndxFixture, "INDX device: a new offset beside an unchanged reading is news",

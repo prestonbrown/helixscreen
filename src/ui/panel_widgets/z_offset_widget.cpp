@@ -219,9 +219,7 @@ ZOffsetWidget::LiveState ZOffsetWidget::read_live() const {
             s.readings.microns =
                 static_cast<int>(std::lround(tools.tool_offset_mm(offset_tool, Axis::Z) * 1000.0));
         }
-        s.tool_label = tools.active_tool()
-                           ? ui::active_head_name_label(tools.head_identity_for_tool(s.tool_index))
-                           : ui::lane_label(ui::active_tool_noun(), s.tool_index);
+        s.tool_label = ui::active_head_name_label_for_tool(s.tool_index);
     } else {
         s.readings.microns = zoffset::displayed_z_offset_microns(printer_state_);
     }

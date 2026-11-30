@@ -281,7 +281,7 @@ TEST_CASE_METHOD(ToolSwitcherFixture,
 }
 
 TEST_CASE_METHOD(ToolSwitcherFixture,
-                 "tool_switcher: configured names read the G-code name where they do not fit",
+                 "tool_switcher: configured names read their number where they do not fit",
                  "[widget_size][tool_switcher][1784][1769]") {
     // A backend that can dock a head, so the Park modes are open.
     ParkingBackend parking(/*tool_changer=*/true);
@@ -295,20 +295,20 @@ TEST_CASE_METHOD(ToolSwitcherFixture,
     REQUIRE(mode() == static_cast<int>(ToolSwitcherMode::RailWithActions));
     REQUIRE(subject_int("tool_switcher_cell_w") == 48);
 
-    // "Left Extruder" does not fit, so every segment reads the G-code name its
-    // head answers to, and that name fits the segment.
+    // "Left Extruder" does not fit, so every segment reads its head's number,
+    // counted as every other head is, and that number fits the segment.
     const lv_font_t* body = theme_manager_get_font("font_body");
     const int pad = 2 * resolve_px("space_xs", 4);
     int room = subject_int("tool_switcher_cell_w") - pad;
     REQUIRE(ui::text_width("Left Extruder", body) > room);
     CHECK(subject_int("tool_switcher_label_form") == static_cast<int>(ui::ToolLabelForm::Short));
-    CHECK(subject_string(seg(0, "label")) == "T0");
-    CHECK(subject_string(seg(1, "label")) == "T1");
+    CHECK(subject_string(seg(0, "label")) == "1");
+    CHECK(subject_string(seg(1, "label")) == "2");
     CHECK(ui::text_width(subject_string(seg(0, "label")).c_str(), body) <= room);
     CHECK(ui::text_width(subject_string(seg(1, "label")).c_str(), body) <= room);
 
     // Room for "Tool 1" is not room for the name the head is labeled with: the
-    // widget measures the configured name, so the segments stay on the code.
+    // widget measures the configured name, so the segments stay on the number.
     resize_content(h, 3 * 80 + 2 * 2, 60);
     process_lvgl(30);
     REQUIRE(mode() == static_cast<int>(ToolSwitcherMode::RailWithActions));
@@ -316,7 +316,7 @@ TEST_CASE_METHOD(ToolSwitcherFixture,
     REQUIRE(ui::text_width("Tool 1", body) <= room);
     REQUIRE(ui::text_width("Right Extruder", body) > room);
     CHECK(subject_int("tool_switcher_label_form") == static_cast<int>(ui::ToolLabelForm::Short));
-    CHECK(subject_string(seg(1, "label")) == "T1");
+    CHECK(subject_string(seg(1, "label")) == "2");
 
     // Where the name fits, the segment reads it over its G-code name.
     resize_content(h, 600, 60);
@@ -610,11 +610,11 @@ TEST_CASE_METHOD(ToolSwitcherFixture, "tool_switcher: a configured tool name is 
     REQUIRE(ui::text_width("Left (T0)", body) <= subject_int("tool_switcher_cell_w") - pad);
     CHECK(subject_string("tool_switcher_face_label") == "Left (T0)");
 
-    // A face too narrow for "Left (T0)" reads the G-code name.
+    // A face too narrow for "Left (T0)" reads the head's number.
     h.resize(2, 2, 60, 60);
     process_lvgl(30);
     REQUIRE(ui::text_width("Left (T0)", body) > subject_int("tool_switcher_cell_w") - pad);
-    CHECK(subject_string("tool_switcher_face_label") == "T0");
+    CHECK(subject_string("tool_switcher_face_label") == "1");
 }
 
 TEST_CASE_METHOD(ToolSwitcherFixture,
@@ -645,13 +645,13 @@ TEST_CASE_METHOD(ToolSwitcherFixture,
               std::vector<std::pair<std::string, std::string>>{
                   {"Tool 1", "T0"}, {"Tool 2", "T1"}, {"Tool 3", "T2"}});
     }
-    SECTION("one name too long for its cell: every cell reads the G-code name") {
+    SECTION("one name too long for its cell: every cell reads its number") {
         configure_named_tools({"Left Extruder", "Right Extruder"});
         PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
         process_lvgl(30);
         const auto lines = cells_after_opening(h, 2);
-        CHECK(lines[0].first == "T0");
-        CHECK(lines[1].first == "T1");
+        CHECK(lines[0].first == "1");
+        CHECK(lines[1].first == "2");
     }
 }
 
