@@ -1243,16 +1243,31 @@ struct Box {
 
 // Where routes meet on purpose: inside a hub box, and at a nozzle.
 std::vector<Box> meeting_places(const SystemPathData& d, const SysLayout& L,
-                                const OverviewBoxes& boxes) {
+                                const OverviewBoxes& boxes, const PathPlan& plan) {
     std::vector<Box> out;
     for (const HubInfo& h : boxes.hubs)
         if (h.valid)
             out.push_back(
                 {(float)(h.hub_x - h.mini_hub_w / 2), (float)(h.mini_hub_y - h.mini_hub_h / 2),
                  (float)(h.hub_x + h.mini_hub_w / 2), (float)(h.mini_hub_y + h.mini_hub_h / 2)});
-    if (boxes.combiner)
+    if (boxes.combiner) {
         out.push_back({(float)(L.center_x - d.hub_width / 2), (float)(L.hub_y - L.hub_h / 2),
                        (float)(L.center_x + d.hub_width / 2), (float)(L.hub_y + L.hub_h / 2)});
+        // The units' lines share one bus into the combiner: from the row they merge at down to
+        // the combiner, between the outermost lines leaving the units.
+        float lo = 1e9f, hi = -1e9f;
+        for (int i = 0; i < plan.route_count; i++) {
+            if (plan.routes[i].path.count == 0)
+                continue;
+            const pg::PathPoint a = seg_start(plan.routes[i].path.segs[0]);
+            if (std::fabs(a.y - (float)L.entry_y) > 0.5f)
+                continue;
+            lo = std::min(lo, a.x);
+            hi = std::max(hi, a.x);
+        }
+        if (lo <= hi)
+            out.push_back({lo, (float)L.merge_y, hi, (float)(L.hub_y - L.hub_h / 2)});
+    }
     return out;
 }
 
@@ -1307,7 +1322,7 @@ TEST_CASE("Overview plan: routes on the mock rigs keep apart outside their boxes
         plan_overview(d, L, plan, boxes);
         REQUIRE(plan.dropped == 0);
         const float min_gap = (float)(d.tube_gauge + helix::ui::kHaloWidthExtra);
-        for (const Clash& c : route_clashes(plan, meeting_places(d, L, boxes), min_gap)) {
+        for (const Clash& c : route_clashes(plan, meeting_places(d, L, boxes, plan), min_gap)) {
             const pg::PathPoint sa = seg_start(plan.routes[c.a].path.segs[0]);
             const pg::PathPoint sb = seg_start(plan.routes[c.b].path.segs[0]);
             UNSCOPED_INFO(rig.name << ": routes from x=" << sa.x << " and x=" << sb.x << " come "
@@ -1399,7 +1414,7 @@ TEST_CASE("Overview plan: sensor bands on the mock rigs clear boxes and other li
         PathPlan plan;
         OverviewBoxes boxes;
         plan_overview(d, L, plan, boxes);
-        const std::vector<Box> meet = meeting_places(d, L, boxes);
+        const std::vector<Box> meet = meeting_places(d, L, boxes, plan);
         // A tube keeps half its haloed width plus half the box gap from a box;
         // a band keeps the same from its drawn end.
         const float box_gap = (float)LV_MAX(4, d.tube_gauge) / 2.0f;
@@ -1441,7 +1456,7 @@ TEST_CASE("Overview plan: every visible bend on the mock rigs is rounded",
         PathPlan plan;
         OverviewBoxes boxes;
         plan_overview(d, L, plan, boxes);
-        const std::vector<Box> meet = meeting_places(d, L, boxes);
+        const std::vector<Box> meet = meeting_places(d, L, boxes, plan);
         for (int i = 0; i < plan.route_count; i++) {
             const Route& r = plan.routes[i];
             for (int k = 0; k + 1 < r.path.count; k++) {
@@ -1515,32 +1530,75 @@ TEST_CASE("Overview plan: each tube on the full-size rigs leans down in at most 
     }
 }
 
-TEST_CASE("Overview plan: one toolhead's lines run straight from each unit to the hub",
-          "[system_path][filament_path]") {
-    // No elbow and no flat run: each line leaves its unit on the diagonal it keeps to the hub.
+TEST_CASE("Overview plan: one toolhead's lines drop from each unit onto one bus into the hub",
+          "[system_path][filament_path][bus]") {
     auto d = multi();
     const SysLayout L = compute_sys_layout(*d, AREA);
     const PathPlan& plan = plan_of(*d);
     const float hub_top = (float)(L.hub_y - L.hub_h / 2);
+    float bus_y[2] = {};
     for (int u = 0; u < 2; u++) {
         CAPTURE(u);
         const Route& r = plan.routes[u];
         const pg::PathPoint a = seg_start(r.path.segs[0]);
-        float dx = 0, dy = 0;
+        REQUIRE(a.y < hub_top);
+        // Straight down from under the unit first.
+        const pg::PathSeg& drop = r.path.segs[0];
+        REQUIRE(drop.type == pg::PathSeg::LINE);
+        CHECK(drop.p1.x == Catch::Approx(a.x));
+        CHECK(drop.p1.y > a.y);
+        // Then level along the bus, then straight down into the hub's top at its center.
+        const pg::PathSeg* run = nullptr;
+        const pg::PathSeg* in = nullptr;
         for (int k = 0; k < r.path.count; k++) {
             const pg::PathSeg& s = r.path.segs[k];
-            if (s.p0.y >= hub_top - 0.5f)
-                break;
-            REQUIRE(s.type == pg::PathSeg::LINE);
-            const float sx = s.p1.x - s.p0.x, sy = s.p1.y - s.p0.y;
-            if (dx == 0 && dy == 0) {
-                dx = sx;
-                dy = sy;
-            }
-            CHECK(std::fabs(dx * sy - dy * sx) / (std::hypot(dx, dy) * std::hypot(sx, sy)) < 0.01f);
+            if (s.type != pg::PathSeg::LINE)
+                continue;
+            if (std::fabs(s.p1.y - s.p0.y) < 0.01f && std::fabs(s.p1.x - s.p0.x) > 1.0f)
+                run = &s;
+            if (std::fabs(s.p1.y - hub_top) < 0.5f)
+                in = &s;
         }
-        CHECK(std::fabs(dx) > 1.0f); // a diagonal, not a drop
-        CHECK(a.y < hub_top);
+        REQUIRE(run != nullptr);
+        REQUIRE(in != nullptr);
+        bus_y[u] = run->p0.y;
+        CHECK(in->p0.x == Catch::Approx((float)L.center_x));
+        CHECK(in->p1.x == Catch::Approx((float)L.center_x));
+    }
+    CHECK(bus_y[0] == Catch::Approx(bus_y[1]));
+}
+
+TEST_CASE("Overview plan: a short overview lowers its combiner under the units' bus",
+          "[system_path][filament_path][bus]") {
+    auto d = multi();
+    // Short enough that the combiner's place (0.44 of the run down) stands over the bus.
+    const int32_t h = GENERATE(110, 130, 150, 170);
+    CAPTURE(h);
+    const lv_area_t area = {0, 0, 399, h - 1};
+    const SysLayout L = compute_sys_layout(*d, area);
+    // The bus runs a drop (19.5 px) under the row the lines merge at, the combiner a leg (13 px)
+    // under the bus: 9 px fillets, 4 px of slack. Where the head stands too close for that,
+    // the combiner stands as low as it can, a fillet over the head.
+    const int32_t head_top =
+        L.tools_y + helix::ui::toolhead_bounds(d->toolhead_style, 0, 0, L.head_scale).top;
+    CAPTURE(L.merge_y, L.hub_y, L.hub_h, head_top);
+    CHECK((L.hub_y - L.hub_h / 2 >= L.merge_y + 32 || L.hub_y + L.hub_h / 2 >= head_top - 10));
+    PathPlan plan;
+    OverviewBoxes boxes;
+    plan_overview(*d, L, plan, boxes);
+    // No unit's line climbs on its way into the combiner.
+    for (int u = 0; u < 2; u++) {
+        CAPTURE(u);
+        const pg::FilamentPath& p = plan.routes[u].path;
+        const float len = pg::path_length(p);
+        float last = -1e9f;
+        bool climbs = false;
+        for (int k = 0; k <= 400; ++k) {
+            const float y = pg::path_point_at(p, len * (float)k / 400.0f).y;
+            climbs = climbs || y < last - 0.05f;
+            last = std::max(last, y);
+        }
+        CHECK_FALSE(climbs);
     }
 }
 

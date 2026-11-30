@@ -38,11 +38,10 @@ namespace {
 // segment instead of cramming the spool right next to the hub.
 constexpr float kBypassXRatio = 0.85f;
 
-// Merge fans: the outermost entries sit this far in from the hub-top ends, and
-// the per-side slope is capped so tall hubs don't run near-vertical.
-constexpr float kFanEntryMargin = 8.0f;
-constexpr float kFanMaxSlope = 1.2f;
-constexpr float kFanFillet = 9.0f;
+// A hub's outermost entries sit this far in from its top's ends.
+constexpr float kHubEntryMargin = 8.0f;
+// The radius every bend of a tube in the overview turns on.
+constexpr float kTubeFillet = 9.0f;
 
 constexpr int kTopoParallel = 2;
 constexpr int kTopoMixed = 3;
@@ -112,17 +111,16 @@ int32_t unit_stem_x(const SystemPathData& data, const SysLayout& L, int i) {
     return parked_stem_x(data, L, side, farther);
 }
 
-// The fan of one or more lanes into a hub top at (hub_cx, hub_top).
-void merge_fan(const pg::MergeLaneIn* in, int n, int32_t hub_cx, int32_t hub_top, int32_t hub_w,
+// One or more lines into a hub top at (hub_cx, hub_top) over a bus.
+void merge_bus(const pg::MergeLaneIn* in, int n, int32_t hub_cx, int32_t hub_top,
                pg::MergeLaneOut* out) {
-    pg::build_merge_fan(in, n, (float)hub_cx, (float)hub_top, (float)hub_w, kFanEntryMargin,
-                        kFanFillet, kFanMaxSlope, out);
+    pg::build_merge_bus(in, n, (float)hub_cx, (float)hub_top, kTubeFillet, out);
 }
 
-void append_fan(Route& r, const pg::MergeLaneOut& lane, fpath::SpanStyle s) {
-    pg::FilamentPath fan;
-    pg::route_polyline_filleted(fan, lane.pts, 4, kFanFillet);
-    route_append(r, fan, s);
+void append_bus_lane(Route& r, const pg::MergeLaneOut& lane, fpath::SpanStyle s) {
+    pg::FilamentPath path;
+    pg::route_polyline_filleted(path, lane.pts, 4, kTubeFillet);
+    route_append(r, path, s);
 }
 
 // X where the route currently ends.
@@ -195,7 +193,7 @@ HubRowYs hub_row_ys(const SystemPathData& data, const SysLayout& L) {
     const int32_t bottom = nozzle_top - outlet;
     bool labeled = true;
     const int32_t h = labeled_box_h(data, L.hub_h * 2 / 3,
-                                    bottom - L.entry_y - 2 * (int32_t)kFanFillet, &labeled);
+                                    bottom - L.entry_y - 2 * (int32_t)kTubeFillet, &labeled);
     const int32_t y = bottom - h / 2;
     return {y, h, y - h / 2, y + h / 2, labeled};
 }
@@ -253,7 +251,7 @@ int32_t hub_box_gap(const SystemPathData& data) {
 
 // The width that fits @p lanes tubes entering a box top side by side.
 int32_t junction_lanes_w(const SystemPathData& data, int lanes) {
-    return 2 * (int32_t)kFanEntryMargin + lanes * lane_pitch(data);
+    return 2 * (int32_t)kHubEntryMargin + lanes * lane_pitch(data);
 }
 
 // The box at each junction, centered on its nozzle, and the buffer box on each
@@ -478,7 +476,7 @@ int32_t route_gap(const SystemPathData& data) {
 }
 
 // Cable-harness route: down from (sx, sy), across at run_y, down into
-// (ex, ey). Both bends are arcs of one radius, kFanFillet or as large as the
+// (ex, ey). Both bends are arcs of one radius, kTubeFillet or as large as the
 // jog and the two drops leave room for, so a short jog reads as a smooth S
 // rather than a corner. A drop too short for any bend runs straight across.
 void append_harness(Route& r, int32_t sx, int32_t sy, int32_t ex, int32_t ey, int32_t run_y,
@@ -493,7 +491,7 @@ void append_harness(Route& r, int32_t sx, int32_t sy, int32_t ex, int32_t ey, in
     run_y = clamp_span(sy + 2, run_y, ey - 2);
     const float dir = dx > 0 ? 1.0f : -1.0f;
     const float rad =
-        std::min({kFanFillet, std::fabs(dx) / 2.0f, (float)(run_y - sy), (float)(ey - run_y)});
+        std::min({kTubeFillet, std::fabs(dx) / 2.0f, (float)(run_y - sy), (float)(ey - run_y)});
     constexpr float kQuarter = 1.5707963f;
     const float y = (float)run_y;
     path.add_line((float)sx, (float)sy, (float)sx, y - rad);
@@ -522,7 +520,7 @@ void append_tilted(Route& r, const GlobalRoute& g, fpath::SpanStyle s) {
                                   {(float)g.end_x, (float)g.run_to_y},
                                   {(float)g.end_x, (float)g.end_y}};
     pg::FilamentPath path;
-    pg::route_polyline_filleted(path, pts, 4, kFanFillet);
+    pg::route_polyline_filleted(path, pts, 4, kTubeFillet);
     route_append(r, path, s);
 }
 
@@ -542,7 +540,7 @@ void assign_run_heights(const SystemPathData& data, const SysLayout& L, const Ov
                         GlobalRoute* routes, int n) {
     constexpr int kN = SystemPathData::kMaxTools;
     const int32_t gap = route_gap(data);
-    const int32_t bend = (int32_t)kFanFillet;
+    const int32_t bend = (int32_t)kTubeFillet;
     bool above[kN][kN] = {}; // above[i][j]: i's run must be higher than j's
     auto in_span = [&](int32_t lo, int32_t hi, const GlobalRoute& r) {
         return runs_across(data, r) && hi > LV_MIN(r.start_x, r.end_x) - gap &&
@@ -671,7 +669,7 @@ void set_tilt(const SystemPathData& data, GlobalRoute* routes, int n, float slop
         // The run keeps its end at run_y, the lowest its layout allows, and rises toward its
         // start, kept clear of the first drop's bend.
         const int32_t rise = (int32_t)(slope * (float)LV_ABS(g.end_x - g.start_x));
-        const int32_t room_up = g.run_y - g.start_y - 2 * (int32_t)kFanFillet;
+        const int32_t room_up = g.run_y - g.start_y - 2 * (int32_t)kTubeFillet;
         g.run_from_y = g.run_y - LV_MAX(0, LV_MIN(rise, room_up));
     }
 }
@@ -849,7 +847,7 @@ void slot_into_junctions(const SystemPathData& data, const OverviewBoxes& boxes,
             continue;
         std::sort(members, members + count,
                   [&](int a, int b) { return routes[a].start_x < routes[b].start_x; });
-        const int32_t inner = LV_MAX(0, hub.mini_hub_w - 2 * (int32_t)kFanEntryMargin);
+        const int32_t inner = LV_MAX(0, hub.mini_hub_w - 2 * (int32_t)kHubEntryMargin);
         const int32_t pitch = count > 1 ? LV_MIN(lane_pitch(data), inner / (count - 1)) : 0;
         const int32_t span = pitch * (count - 1);
         const int32_t lo = hub.hub_x - inner / 2 + span / 2;
@@ -903,8 +901,8 @@ void append_junction_outlet(Route& r, const Lane& lane, const HubInfo& hub, floa
     }
     pg::MergeLaneIn out_in{(float)hub.hub_x, out_y};
     pg::MergeLaneOut outlet;
-    merge_fan(&out_in, 1, hub.tool_x, (int32_t)nozzle_top, 0, &outlet);
-    append_fan(r, outlet, lane.style(PathSegment::OUTPUT, PathSegment::TOOLHEAD));
+    merge_bus(&out_in, 1, hub.tool_x, (int32_t)nozzle_top, &outlet);
+    append_bus_lane(r, outlet, lane.style(PathSegment::OUTPUT, PathSegment::TOOLHEAD));
 }
 
 // A lone route's last stretch from above its buffer box (@p from_y) to the
@@ -943,7 +941,7 @@ void router_input(const SystemPathData& data, GlobalRoute* routes, int n, Router
     in.cfg.clearance = (float)route_gap(data);
     in.cfg.bus_pitch = (float)lane_pitch(data);
     in.cfg.group_gap = (float)(2 * lane_pitch(data));
-    in.cfg.fillet_r = kFanFillet;
+    in.cfg.fillet_r = kTubeFillet;
     in.cfg.allow_horizontal = false;
 }
 
@@ -1055,7 +1053,7 @@ void plan_multi_tool(const SystemPathData& data, const SysLayout& L, PathPlan& p
         const fpath::SpanStyle s = lane.style(PathSegment::LANE, PathSegment::TOOLHEAD);
         if (route.routed) {
             pg::FilamentPath path;
-            tuberoute::trace_to_path(route.trace, kFanFillet, path);
+            tuberoute::trace_to_path(route.trace, kTubeFillet, path);
             route_append(*r, path, s);
         } else if (!runs_across(data, route)) {
             append_line(*r, (float)route.start_x, (float)route.start_y, (float)route.start_x,
@@ -1172,8 +1170,8 @@ void plan_single_tool(const SystemPathData& data, const SysLayout& L, PathPlan& 
         units[count] = i;
         in[count++] = {(float)unit_stem_x(data, L, i), (float)L.merge_y};
     }
-    pg::MergeLaneOut fan[SystemPathData::kMaxUnits];
-    merge_fan(in, count, L.center_x, hub_top, data.hub_width, fan);
+    pg::MergeLaneOut bus[SystemPathData::kMaxUnits];
+    merge_bus(in, count, L.center_x, hub_top, bus);
 
     // Two or more units meet in the combiner; one unit's line runs on through
     // where the combiner would stand.
@@ -1190,16 +1188,14 @@ void plan_single_tool(const SystemPathData& data, const SysLayout& L, PathPlan& 
         Route* r = try_new_route(plan);
         if (!r)
             break;
-        // One straight line from under the unit to its entry on the hub's top, with no bend:
-        // the lines converge on the hub as diagonals. No sensor stands between a unit's card and
-        // the toolhead, so the line fills once the toolhead sensor reads, never from the unit's
-        // hub reading alone.
-        const float sx = (float)L.entry_y;
-        const float ex = fan[k].pts[3].x;
-        const float ey = (float)hub_top;
-        append_line(*r, x, sx, ex, ey, lane.style(PathSegment::OUTPUT, PathSegment::TOOLHEAD));
+        // From under the unit down onto the bus, along it and down into the hub's top. No
+        // sensor stands between a unit's card and the toolhead, so the line fills once the
+        // toolhead sensor reads, never from the unit's hub reading alone.
+        pg::MergeLaneOut line = bus[k];
+        line.pts[0] = {x, (float)L.entry_y};
+        append_bus_lane(*r, line, lane.style(PathSegment::OUTPUT, PathSegment::TOOLHEAD));
         if (!feed.junction) {
-            append_line(*r, fan[k].pts[3].x, (float)hub_top, cx, (float)y.hub_bottom,
+            append_line(*r, bus[k].pts[3].x, (float)hub_top, cx, (float)y.hub_bottom,
                         lane.style(PathSegment::HUB, PathSegment::TOOLHEAD));
         }
         if (!lane.on)
@@ -1207,7 +1203,7 @@ void plan_single_tool(const SystemPathData& data, const SysLayout& L, PathPlan& 
         plan.active_route = plan.route_count - 1;
         trunk_owned = true;
         if (feed.junction) {
-            append_line(*r, fan[k].pts[3].x, (float)hub_top, cx, (float)y.hub_bottom,
+            append_line(*r, bus[k].pts[3].x, (float)hub_top, cx, (float)y.hub_bottom,
                         unpainted(lane.style(PathSegment::HUB, PathSegment::TOOLHEAD)));
         }
         append_trunk(plan, *r, lane, data, L, y, bypass_owner);
@@ -1391,10 +1387,19 @@ SysLayout compute_sys_layout(const SystemPathData& data, const lv_area_t& obj_co
     L.hub_y = L.entry_y + (int32_t)(run * hub);
     L.hub_h = (int32_t)(run * hub_h);
     if (!L.multi_tool) {
-        // The combiner grows to fit its label while the fan still has room to
-        // bend into its top.
-        L.hub_h = labeled_box_h(data, L.hub_h, 2 * (L.hub_y - L.merge_y - (int32_t)kFanFillet),
-                                &L.hub_labeled);
+        // The combiner stands under the units' bus, lowered toward the head where the run is
+        // short (never closer than a fillet over it), and grows down to fit its label where
+        // that room holds it.
+        const pg::MergeLaneIn row{0.0f, (float)L.merge_y};
+        const int32_t bus_top =
+            (int32_t)std::ceil(pg::merge_bus_hub_top(&row, 1, 0.0f, kTubeFillet));
+        const int32_t head_top =
+            toolhead_y + helix::ui::toolhead_bounds(data.toolhead_style, 0, 0, scale).top;
+        const int32_t floor_y = head_top - (int32_t)kTubeFillet;
+        int32_t top = LV_MAX(L.hub_y - L.hub_h / 2, bus_top);
+        L.hub_h = labeled_box_h(data, L.hub_h, floor_y - top, &L.hub_labeled);
+        top = LV_MIN(top, floor_y - L.hub_h);
+        L.hub_y = top + L.hub_h / 2;
     }
     L.tools_y = toolhead_y;
     L.nozzle_y = toolhead_y;

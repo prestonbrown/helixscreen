@@ -103,12 +103,10 @@ class UnitSizer {
     /// path @p overflow px past the column's foot. True when it must be laid out again smaller.
     bool fit_unscaled(float now, int32_t art_h, int32_t overflow, const SpoolHeightCap& layout);
 
-    /// Under a view scale: as fit_unscaled(), the path growing @p fan_growth px taller as the
-    /// unit grows by its own size (ui_filament_path_canvas_fan_growth()), @p overflow negative
-    /// where the path leaves room. Solves for the size whose overflow is zero in one step,
-    /// growing as well as shrinking. True when the unit must be laid out again at a new size.
-    bool fit_scaled(int32_t now, int32_t art_h, int32_t overflow, float fan_growth,
-                    const SpoolHeightCap& layout);
+    /// Under a view scale: as fit_unscaled(), @p overflow negative where the path leaves room.
+    /// Solves for the size whose overflow is zero in one step, growing as well as shrinking.
+    /// True when the unit must be laid out again at a new size.
+    bool fit_scaled(int32_t now, int32_t art_h, int32_t overflow, const SpoolHeightCap& layout);
 
   private:
     void cap_at(const SpoolHeightCap& layout, int32_t spool) {
@@ -485,7 +483,7 @@ int32_t on_screen_bottom(lv_obj_t* obj) {
     return a.y2 - below;
 }
 
-bool UnitSizer::fit_scaled(int32_t now, int32_t art_h, int32_t overflow, float fan_growth,
+bool UnitSizer::fit_scaled(int32_t now, int32_t art_h, int32_t overflow,
                            const SpoolHeightCap& layout) {
     // A path a pixel or two past the foot still shows whole.
     constexpr int32_t kOverflowSlack = 2;
@@ -501,9 +499,9 @@ bool UnitSizer::fit_scaled(int32_t now, int32_t art_h, int32_t overflow, float f
         return false;
     }
     // Growing the unit by a fraction moves the path's foot down by its own height times that
-    // fraction and by what its lanes' wider spread asks of the fan: the size whose overflow is
-    // zero.
-    const float growth_fraction = -(float)overflow / ((float)art_h + fan_growth);
+    // fraction: the size whose overflow is zero. The bus under it follows the unit's own edge,
+    // so it asks no more height as the unit grows.
+    const float growth_fraction = -(float)overflow / (float)art_h;
     // The drawing scales with its spools only roughly: a size seen too tall for this row is
     // never grown back to, so the size settles instead of trading a pixel back and forth.
     if (!same_key(too_big_, layout)) {
@@ -541,9 +539,8 @@ bool UnitSizer::fit_scaled(int32_t now, int32_t art_h, int32_t overflow, float f
     }
     settled_ = {};
     cap_at(layout, spool);
-    spdlog::debug("[AmsDetail] Unit {} drawn at {} for a path {} px {} (fan {:.0f}): spools at {}",
-                  layout.unit, now, std::abs(overflow), overflow > 0 ? "over" : "under", fan_growth,
-                  spool);
+    spdlog::debug("[AmsDetail] Unit {} drawn at {} for a path {} px {}: spools at {}", layout.unit,
+                  now, std::abs(overflow), overflow > 0 ? "over" : "under", spool);
     return true;
 }
 
@@ -629,9 +626,9 @@ bool ams_detail_fit_unit_to_path(lv_obj_t* canvas, int32_t reach, const SpoolHei
         }
         int32_t over = std::max(cc.y1 + need - 1 - limit, over_top);
         // A row that moved lays out again even where the unit's size holds.
-        const bool refit = ui_filament_path_canvas_get_slot_grid(canvas) == s_tray.slot_grid &&
-                           s_sizer.fit_scaled((int32_t)s_tray.spool_size, s_tray.art_drawn_h, over,
-                                              ui_filament_path_canvas_fan_growth(canvas), layout);
+        const bool refit =
+            ui_filament_path_canvas_get_slot_grid(canvas) == s_tray.slot_grid &&
+            s_sizer.fit_scaled((int32_t)s_tray.spool_size, s_tray.art_drawn_h, over, layout);
         return refit || moved;
     }
     return s_sizer.fit_unscaled(s_tray.spool_size, s_tray.art_drawn_h, overflow, layout);
