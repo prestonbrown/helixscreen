@@ -1407,4 +1407,10 @@ TEST_CASE("AFC tip method takes a hub's cut from its own status", "[ams][afc][hu
         AfcTestAccess::update_tip_method_from_config(helper);
         CHECK(helper.get_system_info().tip_method == TipMethod::TIP_FORM);
     }
+    SECTION("the hubs are rediscovered: a hub no longer listed keeps no cutter") {
+        helper.feed_afc_hub("Turtle_1", {{"state", false}, {"cut", true}});
+        REQUIRE(helper.get_system_info().tip_method == TipMethod::CUT);
+        helper.feed_afc_state({{"hubs", {"Turtle_2"}}});
+        CHECK(helper.get_system_info().tip_method == TipMethod::NONE);
+    }
 }

@@ -2268,6 +2268,8 @@ void AmsBackendAfc::apply_afc_state(const afc::StateDelta& afc, std::string& def
     if (afc.hubs) {
         hub_names_ = *afc.hubs;
         hub_sensors_.clear();
+        hub_cut_.clear();
+        refresh_tip_method_locked();
         spdlog::debug("[AMS AFC] Discovered {} hubs", hub_names_.size());
     }
 
