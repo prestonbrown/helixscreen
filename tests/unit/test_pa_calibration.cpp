@@ -27,6 +27,7 @@
 #include "../../lvgl/lvgl.h"
 #include "../lvgl_test_fixture.h"
 #include "../ui_test_utils.h"
+#include "mock/moonraker_client_mock_impl.h"
 
 #include <atomic>
 #include <chrono>
@@ -402,7 +403,7 @@ class PaSweepRunFixture : public LVGLTestFixture {
         state_.set_klippy_state_sync(helix::KlippyState::READY);
         api_ = std::make_unique<MoonrakerAPI>(mock_client_, state_);
         hw_ = stock_creator5();
-        mock_client_.set_pa_verdicts({0, 9, 0, 9, 0, 0, 0}); // 0.020 wins every sweep
+        mock_client_.impl().set_pa_verdicts({0, 9, 0, 9, 0, 0, 0}); // 0.020 wins every sweep
     }
     ~PaSweepRunFixture() override {
         run_.reset();
@@ -443,7 +444,7 @@ class PaSweepRunFixture : public LVGLTestFixture {
     }
 
     float pin(const char* object) const {
-        return mock_client_.pa_latch_pin_status(object).value("value", -1.f);
+        return mock_client_.impl().pa_latch_pin_status(object).value("value", -1.f);
     }
 
     MoonrakerClientMock mock_client_;
@@ -513,7 +514,7 @@ TEST_CASE_METHOD(PaSweepRunFixture, "PA sweep run sends the restore at once on d
 
 TEST_CASE_METHOD(PaSweepRunFixture, "PA sweep run refuses a tool that is not mounted",
                  "[pa_sweep]") {
-    mock_client_.set_zmod_active_tool(2); // T2 on the carriage, T0 asked for
+    mock_client_.impl().set_zmod_active_tool(2); // T2 on the carriage, T0 asked for
     start();
     REQUIRE(wait_until([this]() { return done_.load(); }));
     INFO("error: " << error_);
@@ -534,7 +535,7 @@ TEST_CASE_METHOD(PaSweepRunFixture,
 
 TEST_CASE_METHOD(PaSweepRunFixture, "PA sweep run ends when a line never gets a verdict",
                  "[pa_sweep]") {
-    mock_client_.set_pa_verdicts({0, -1}); // the second line's PA_GET is never answered
+    mock_client_.impl().set_pa_verdicts({0, -1}); // the second line's PA_GET is never answered
     start();
     REQUIRE(wait_until([this]() { return done_.load(); }, 15000));
     INFO("error: " << error_);

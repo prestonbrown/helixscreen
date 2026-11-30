@@ -13,6 +13,7 @@
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "macro_manager.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_api.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
@@ -647,7 +648,7 @@ TEST_CASE_METHOD(MacroCardFixture,
         CHECK(card() == MacroCard::None);
         // Moonraker re-reads the entry, so clients stop reporting it detached.
         helix::ui::UpdateQueue::instance().drain();
-        CHECK(client_.last_update_refresh_name() == "timelapse");
+        CHECK(client_.impl().last_update_refresh_name() == "timelapse");
     }
     SECTION("already on a branch: one look, nothing changed") {
         git_.head_exit = 0;
@@ -656,7 +657,7 @@ TEST_CASE_METHOD(MacroCardFixture,
         REQUIRE(settle_until(repaired));
         CHECK(git_.recorded() == std::vector<std::string>{git + "symbolic-ref -q HEAD"});
         helix::ui::UpdateQueue::instance().drain();
-        CHECK(client_.last_update_refresh_name().empty());
+        CHECK(client_.impl().last_update_refresh_name().empty());
 
         card_ui.refresh(&api_, klipper, true);
         REQUIRE(settle_until([this] { return git_.recorded().size() == 2; }));
@@ -686,7 +687,7 @@ TEST_CASE_METHOD(MacroCardFixture,
         REQUIRE(settle_until(repaired));
         helix::ui::UpdateQueue::instance().drain();
         CHECK(git_.recorded().back() == git + "merge-base --is-ancestor HEAD refs/heads/main");
-        CHECK(client_.last_update_refresh_name().empty());
+        CHECK(client_.impl().last_update_refresh_name().empty());
     }
     SECTION("Moonraker on another host: no git at all") {
         git_.head_exit = 1;

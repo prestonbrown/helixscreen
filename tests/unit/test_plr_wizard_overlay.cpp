@@ -32,6 +32,7 @@
 #include "first_run_tour.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "helix_plugin_features.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "plr_backend.h"
@@ -211,7 +212,7 @@ TEST_CASE_METHOD(PlrWizardFixture, "PLR wizard: tier 2 resumes through prepare a
 
     REQUIRE(run_past(PlrWizardStep::Committing));
     CHECK(wizard_step() == PlrWizardStep::Done);
-    CHECK_FALSE(client.mock_plr_interrupted());
+    CHECK_FALSE(client.impl().mock_plr_interrupted());
     CHECK(client.count(helix::kPlrAbortRpc) == 0);
 }
 
@@ -321,7 +322,7 @@ TEST_CASE_METHOD(PlrWizardFixture, "PLR wizard: cancel mid-prepare aborts the pl
     REQUIRE(abort != nullptr);
     CHECK(abort->at("plan_id") == client.last(helix::kPlrPrepareRpc)->at("plan_id"));
     // The snapshot survives a cancel.
-    CHECK(client.mock_plr_interrupted());
+    CHECK(client.impl().mock_plr_interrupted());
 }
 
 TEST_CASE_METHOD(PlrWizardFixture, "PLR wizard: cancel before anything moved sends nothing",
@@ -818,11 +819,11 @@ TEST_CASE_METHOD(PlrWizardFixture,
                  "[plr][wizard_overlay][prompt]") {
     const helix::PlrRecoveryPlan plan =
         helix::plr_build_plan(helix::PlrBackendType::GENERIC, "part.gcode", {});
-    REQUIRE(client.mock_plr_interrupted());
+    REQUIRE(client.impl().mock_plr_interrupted());
     helix::ui::run_plr_discard(&api, plan);
     settle();
     CHECK(client.count(helix::kPlrDiscardRpc) == 1);
-    CHECK_FALSE(client.mock_plr_interrupted());
+    CHECK_FALSE(client.impl().mock_plr_interrupted());
 }
 
 TEST_CASE_METHOD(PlrWizardFixture, "PLR: the first-run tour waits for the resume offer and wizard",
@@ -910,7 +911,7 @@ TEST_CASE_METHOD(PlrWizardFixture, "PLR offer: a pushed plugin status that offer
     // The plugin has nothing to offer when the controller first asks.
     client.send_jsonrpc(
         helix::kPlrDiscardRpc, json::object(), [](const json&) {}, [](const MoonrakerError&) {});
-    REQUIRE_FALSE(client.mock_plr_interrupted());
+    REQUIRE_FALSE(client.impl().mock_plr_interrupted());
     helix::ui::PlrOfferController controller;
     settle();
     REQUIRE(client.count(helix::kPlrStatusRpc) >= 1);

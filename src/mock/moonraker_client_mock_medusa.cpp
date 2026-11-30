@@ -20,7 +20,7 @@
 using namespace helix;
 using mock_internal::effective_mock_ams_env;
 
-MoonrakerClientMock::MedusaVariant MoonrakerClientMock::Impl::mock_medusa_variant() {
+MoonrakerClientMock::Impl::MedusaVariant MoonrakerClientMock::Impl::mock_medusa_variant() {
     return helix::mock::medusa_variant(effective_mock_ams_env());
 }
 
@@ -56,9 +56,9 @@ constexpr int kMedusaChangingNotifications = 1;
 /// pin_watch.py's _compute_current_tool(): -1 when the toolhead switch is
 /// released and every dock is seated, the one vacant dock's index when the
 /// toolhead switch is pressed, and -2 for anything else.
-int pin_watch_current_tool(bool head,
-                           const std::array<bool, MoonrakerClientMock::kMedusaMaxTools>& docks,
-                           int count) {
+int pin_watch_current_tool(
+    bool head, const std::array<bool, MoonrakerClientMock::Impl::kMedusaMaxTools>& docks,
+    int count) {
     int seated = 0;
     int vacant = -1;
     for (int i = 0; i < count; ++i) {

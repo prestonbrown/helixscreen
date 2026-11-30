@@ -23,6 +23,7 @@
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/log_capture.h"
 #include "../ui_test_utils.h"
+#include "mock/moonraker_client_mock_impl.h"
 
 #include <algorithm>
 #include <atomic>
@@ -194,7 +195,7 @@ TEST_CASE_METHOD(InputShaperTestFixture,
                  "[calibration][input_shaper]") {
     // Simulate Klipper reporting a CSV path whose file the client cannot read
     // (e.g. systemd PrivateTmp isolating HelixScreen from Klipper's /tmp).
-    mock_client_.set_shaper_csv_writable(false);
+    mock_client_.impl().set_shaper_csv_writable(false);
 
     std::atomic<bool> complete_called{false};
     InputShaperResult captured_result;
@@ -1113,7 +1114,7 @@ TEST_CASE_METHOD(InputShaperTestFixture,
                  "sweep progress scales to the printer's configured max_freq",
                  "[calibration][input_shaper][sweep_range]") {
     // Kalico's default range, and the one the reporting Voron actually uses.
-    mock_client_.set_resonance_sweep_range(5.0, 135.0);
+    mock_client_.impl().set_resonance_sweep_range(5.0, 135.0);
 
     ProgressRecorder progress;
     api_->advanced().start_resonance_test(
@@ -1143,7 +1144,7 @@ TEST_CASE_METHOD(InputShaperTestFixture, "sweep reports its end exactly at the c
                  "[calibration][input_shaper][sweep_range]") {
     // A printer that genuinely stops at 60 Hz should reach the top of the
     // bar there — proving the range was read, not defaulted.
-    mock_client_.set_resonance_sweep_range(5.0, 60.0);
+    mock_client_.impl().set_resonance_sweep_range(5.0, 60.0);
 
     ProgressRecorder progress;
     api_->advanced().start_resonance_test(
@@ -1165,7 +1166,7 @@ TEST_CASE_METHOD(InputShaperTestFixture, "sweep reports its end exactly at the c
 TEST_CASE_METHOD(InputShaperTestFixture,
                  "overshooting sweep lines are dropped rather than flipping the phase back",
                  "[calibration][input_shaper][sweep_range]") {
-    mock_client_.set_resonance_sweep_range(5.0, 100.0);
+    mock_client_.impl().set_resonance_sweep_range(5.0, 100.0);
 
     ProgressRecorder progress;
     api_->advanced().start_resonance_test(
@@ -1309,7 +1310,7 @@ TEST_CASE_METHOD(InputShaperTestFixture,
                  "an implausible configured range falls back to the defaults",
                  "[calibration][input_shaper][sweep_range]") {
     // max_freq below min_freq would divide by a negative range.
-    mock_client_.set_resonance_sweep_range(120.0, 20.0);
+    mock_client_.impl().set_resonance_sweep_range(120.0, 20.0);
 
     ProgressRecorder progress;
     api_->advanced().start_resonance_test(
@@ -1328,7 +1329,7 @@ TEST_CASE_METHOD(InputShaperTestFixture,
 TEST_CASE_METHOD(InputShaperTestFixture,
                  "reaching the configured ceiling ends the sweep without a marker line",
                  "[calibration][input_shaper][sweep_range]") {
-    mock_client_.set_resonance_sweep_range(5.0, 135.0);
+    mock_client_.impl().set_resonance_sweep_range(5.0, 135.0);
 
     ProgressRecorder progress;
     api_->advanced().start_resonance_test(
@@ -1352,7 +1353,7 @@ TEST_CASE_METHOD(InputShaperTestFixture,
     // An inverted range is rejected, so the collector keeps its 5-135 defaults
     // and must NOT trust them as a ceiling — a printer sweeping past a guessed
     // ceiling would otherwise claim to be analyzing mid-sweep.
-    mock_client_.set_resonance_sweep_range(120.0, 20.0);
+    mock_client_.impl().set_resonance_sweep_range(120.0, 20.0);
 
     ProgressRecorder progress;
     api_->advanced().start_resonance_test(

@@ -12,6 +12,7 @@
  */
 
 #include "../test_helpers/scoped_env.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_error.h"
 #include "plr_backend.h"
@@ -69,7 +70,7 @@ TEST_CASE_METHOD(MockPlrFixture, "Mock PLR: the plugin reports the plr feature a
     CHECK(parsed.offer_available);
     REQUIRE(parsed.snapshot);
     CHECK_FALSE(parsed.snapshot->filename.empty());
-    CHECK(client.mock_plr_interrupted());
+    CHECK(client.impl().mock_plr_interrupted());
 }
 
 TEST_CASE_METHOD(MockPlrFixture, "Mock PLR: off unless both knobs say so", "[plr][mock]") {
@@ -81,7 +82,7 @@ TEST_CASE_METHOD(MockPlrFixture, "Mock PLR: off unless both knobs say so", "[plr
     SECTION("plugin disabled") {
         helix::ScopedEnv disabled{"HELIX_MOCK_HELIX_PLUGIN", "disabled"};
         CHECK_FALSE(call(client, "server.helix.status").result->at("features").contains("plr"));
-        CHECK_FALSE(client.mock_plr_interrupted());
+        CHECK_FALSE(client.impl().mock_plr_interrupted());
     }
     SECTION("an unknown backend") {
         helix::ScopedEnv bogus{"HELIX_MOCK_PLR", "bogus"};
@@ -178,7 +179,7 @@ TEST_CASE_METHOD(MockPlrFixture, "Mock PLR: stale plans, missing confirmations, 
     CHECK(commit.error->message.find("plr_missing_confirmation") != std::string::npos);
 
     REQUIRE(call(client, helix::kPlrDiscardRpc).result);
-    CHECK_FALSE(client.mock_plr_interrupted());
+    CHECK_FALSE(client.impl().mock_plr_interrupted());
     auto after = helix::plr_parse_plugin_status(*call(client, helix::kPlrStatusRpc).result);
     CHECK_FALSE(after.offer_available);
     CHECK(after.blocked_by == std::vector<std::string>{"no_snapshot"});

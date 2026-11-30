@@ -9,6 +9,7 @@
 #include "ams_dryer.h"
 #include "ams_types.h"
 #include "happy_hare_status_parse.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "mock_persona.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
@@ -80,7 +81,7 @@ struct AfcMock : MockHardware {
     AfcMock() : MockHardware("afc") {}
 
     json lane(int n) {
-        return mock->afc_boxturtle_status_json()["AFC_stepper lane" + std::to_string(n)];
+        return mock->impl().afc_boxturtle_status_json()["AFC_stepper lane" + std::to_string(n)];
     }
 };
 
@@ -128,7 +129,7 @@ struct HappyHareMock : MockHardware {
     HappyHareMock() : MockHardware(nullptr) {}
 
     json mmu() {
-        return mock->happy_hare_mmu_status();
+        return mock->impl().happy_hare_mmu_status();
     }
     std::vector<json> actions() {
         return frames.values("mmu", "action");
@@ -141,7 +142,7 @@ TEST_CASE_METHOD(HappyHareMock,
                  "[ams][mock][happy_hare]") {
     const helix::PrinterDiscovery hw = mock->hardware();
     CHECK(hw.mmu_type() == helix::AmsType::HAPPY_HARE);
-    const json status = mock->happy_hare_status_json();
+    const json status = mock->impl().happy_hare_status_json();
     CHECK(status["mmu_machine"]["happy_hare_version"] == "4.2.0");
     CHECK(status["mmu_machine"]["unit_0"]["environment_sensor"] == "temperature_sensor dryer");
 
@@ -163,7 +164,7 @@ TEST_CASE_METHOD(HappyHareMock,
     CHECK((*d.identity.vendor)[2] == "Elegoo");
     CHECK((*d.identity.spool_id)[3] == 4);
     CHECK(d.topology.ttg_map == std::vector<int>{0, 1, 2, 3});
-    CHECK(mock->happy_hare_config_sections()["mmu_parameters"]["form_tip_macro"] ==
+    CHECK(mock->impl().happy_hare_config_sections()["mmu_parameters"]["form_tip_macro"] ==
           "_MMU_FORM_TIP");
     // 4.2 gate weights; gate 4 (index 3) is empty but keeps its spool's weights.
     REQUIRE(d.identity.remaining_weight);
@@ -172,8 +173,8 @@ TEST_CASE_METHOD(HappyHareMock,
     CHECK((*d.identity.initial_weight)[2] == 1000);
     // Development-only fields stay off by default.
     CHECK_FALSE(d.drying_cycles);
-    CHECK_FALSE(
-        mock->happy_hare_config_sections()["mmu_parameters"].contains("endless_spool_auto_groups"));
+    CHECK_FALSE(mock->impl().happy_hare_config_sections()["mmu_parameters"].contains(
+        "endless_spool_auto_groups"));
 }
 
 TEST_CASE("Happy Hare mock: HELIX_MOCK_HH_DEVELOPMENT publishes development-only fields",
@@ -184,8 +185,8 @@ TEST_CASE("Happy Hare mock: HELIX_MOCK_HH_DEVELOPMENT publishes development-only
     REQUIRE(d.drying_cycles);
     REQUIRE(d.drying_cycles->size() == 1);
     CHECK_FALSE((*d.drying_cycles)[0]);
-    CHECK(hh.mock->happy_hare_config_sections()["mmu_parameters"]["endless_spool_auto_groups"] ==
-          1);
+    CHECK(hh.mock->impl()
+              .happy_hare_config_sections()["mmu_parameters"]["endless_spool_auto_groups"] == 1);
 }
 
 TEST_CASE_METHOD(HappyHareMock, "Happy Hare mock: unload, load and T<n> step through the path",
@@ -314,7 +315,7 @@ TEST_CASE_METHOD(AfcMock, "AFC mock: discovery claims AFC on one Box Turtle, lan
                  "[ams][mock][afc]") {
     const helix::PrinterDiscovery hw = mock->hardware();
     CHECK(hw.mmu_type() == helix::AmsType::AFC);
-    const json status = mock->afc_boxturtle_status_json();
+    const json status = mock->impl().afc_boxturtle_status_json();
     CHECK(status["AFC_BoxTurtle Turtle_1"]["lanes"].size() == 4);
     CHECK(status["AFC"]["current_load"] == "lane1");
     CHECK(lane(1)["status"] == "Tooled");
@@ -331,7 +332,7 @@ TEST_CASE("AFC mock: a first lane with no spool is not the loaded one", "[ams][m
     CAPTURE(fill);
     helix::ScopedEnv fill_env{"HELIX_MOCK_AMS_FILL", fill};
     AfcMock afc;
-    const json status = afc.mock->afc_boxturtle_status_json();
+    const json status = afc.mock->impl().afc_boxturtle_status_json();
     CHECK(status["AFC"]["current_load"].is_null());
     CHECK(afc.lane(1)["status"] != "Tooled");
     CHECK(status["AFC_extruder extruder"]["lane_loaded"].is_null());
@@ -342,7 +343,7 @@ TEST_CASE_METHOD(AfcMock, "AFC mock: load, T<n> and unload move the toolhead lan
     REQUIRE(mock->gcode_script("CHANGE_TOOL LANE=lane3") == 0);
     CHECK(frames.values("AFC", "current_state").back() == "Loading");
     process_lvgl(2000);
-    CHECK(mock->afc_boxturtle_status_json()["AFC"]["current_load"] == "lane3");
+    CHECK(mock->impl().afc_boxturtle_status_json()["AFC"]["current_load"] == "lane3");
     CHECK(lane(3)["tool_loaded"] == true);
     CHECK(lane(1)["tool_loaded"] == false);
     CHECK(frames.values("AFC", "current_state").back() == "Idle");
@@ -350,11 +351,12 @@ TEST_CASE_METHOD(AfcMock, "AFC mock: load, T<n> and unload move the toolhead lan
     // T1 resolves through the lane map: lane2 carries T1.
     REQUIRE(mock->gcode_script("T1") == 0);
     process_lvgl(2000);
-    CHECK(mock->afc_boxturtle_status_json()["AFC_extruder extruder"]["lane_loaded"] == "lane2");
+    CHECK(mock->impl().afc_boxturtle_status_json()["AFC_extruder extruder"]["lane_loaded"] ==
+          "lane2");
 
     REQUIRE(mock->gcode_script("TOOL_UNLOAD") == 0);
     process_lvgl(2000);
-    CHECK(mock->afc_boxturtle_status_json()["AFC"]["current_load"].is_null());
+    CHECK(mock->impl().afc_boxturtle_status_json()["AFC"]["current_load"].is_null());
 
     CHECK(mock->gcode_script("CHANGE_TOOL LANE=lane9") != 0);
     CHECK(mock->gcode_script("T7") != 0);
@@ -381,21 +383,21 @@ TEST_CASE("IFS mock: the stock AD5X is native Z-Mod's four-port IFS, port 1 in t
     MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::FLASHFORGE_AD5X);
     CHECK(mock.hardware().mmu_type() == helix::AmsType::AD5X_IFS);
 
-    const json color = mock.zmod_color_status();
+    const json color = mock.impl().zmod_color_status();
     REQUIRE(color["slots"].size() == 4);
     CHECK(color["slots"][0]["HEX"] == "000000");
     CHECK(color["slots"][2]["HEX"] == "8000FF");
     CHECK(color["active_tool_id"] == 0);
-    const json ifs = mock.zmod_ifs_status();
+    const json ifs = mock.impl().zmod_ifs_status();
     CHECK(ifs["color_limit"] == 4);
     CHECK(ifs["Chan"] == 1);
     CHECK(ifs["Ports"] == json::array({true, true, true, true}));
 
     REQUIRE(mock.gcode_script("_IFS_REMOVE_CURRENT_PRUTOK") == 0);
-    CHECK(mock.zmod_color_status()["active_tool_id"] == -1);
+    CHECK(mock.impl().zmod_color_status()["active_tool_id"] == -1);
     REQUIRE(mock.gcode_script("INSERT_PRUTOK_IFS PRUTOK=3") == 0);
-    CHECK(mock.zmod_ifs_status()["Chan"] == 3);
-    CHECK(mock.zmod_color_status()["extruder_sensor"] == true);
+    CHECK(mock.impl().zmod_ifs_status()["Chan"] == 3);
+    CHECK(mock.impl().zmod_color_status()["extruder_sensor"] == true);
 }
 
 TEST_CASE("SnapSwap mock: a stock U1's four heads, swap, unload and re-tag",
@@ -406,23 +408,24 @@ TEST_CASE("SnapSwap mock: a stock U1's four heads, swap, unload and re-tag",
     MoonrakerClientMock u1_mock(MoonrakerClientMock::PrinterType::SNAPMAKER_U1, 100.0);
     CHECK(u1_mock.hardware().mmu_type() == helix::AmsType::SNAPMAKER);
 
-    json status = u1_mock.u1_snapswap_status_json();
+    json status = u1_mock.impl().u1_snapswap_status_json();
     CHECK(status["print_task_config"]["filament_color_rgba"][0] == "1E9E4AFF");
     CHECK(status["filament_detect"]["info"][3]["ARGB_COLOR"] == 0xFFF08000u);
     CHECK(status["extruder"]["active_pin"] == true);
     CHECK(status["extruder2"]["park_pin"] == true);
 
     u1_mock.gcode_script("T2");
-    status = u1_mock.u1_snapswap_status_json();
+    status = u1_mock.impl().u1_snapswap_status_json();
     CHECK(status["extruder2"]["active_pin"] == true);
     CHECK(status["extruder"]["park_pin"] == true);
 
     REQUIRE(u1_mock.gcode_script("AUTO_FEEDING EXTRUDER=3 UNLOAD=1") == 0);
-    CHECK(u1_mock.u1_snapswap_status_json()["print_task_config"]["filament_exist"][3] == false);
+    CHECK(u1_mock.impl().u1_snapswap_status_json()["print_task_config"]["filament_exist"][3] ==
+          false);
 
     REQUIRE(u1_mock.gcode_script("SET_PRINT_FILAMENT_CONFIG CONFIG_EXTRUDER=1 VENDOR=Generic "
                                  "FILAMENT_TYPE=PETG FILAMENT_COLOR_RGBA=112233FF") == 0);
-    const json ptc = u1_mock.u1_snapswap_status_json()["print_task_config"];
+    const json ptc = u1_mock.impl().u1_snapswap_status_json()["print_task_config"];
     CHECK(ptc["filament_type"][1] == "PETG");
     CHECK(ptc["filament_vendor"][1] == "Generic");
     CHECK(ptc["filament_color_rgba"][1] == "112233FF");
@@ -434,7 +437,7 @@ TEST_CASE("SnapSwap mock: an empty port reads as the real U1 reports it",
     helix::ScopedEnv u1{"HELIX_MOCK_PRINTER", "snapmaker_u1"};
     helix::ScopedEnv empty{"HELIX_MOCK_U1_EMPTY_PORTS", "2"};
     MoonrakerClientMock u1_mock(MoonrakerClientMock::PrinterType::SNAPMAKER_U1, 100.0);
-    const json status = u1_mock.u1_snapswap_status_json();
+    const json status = u1_mock.impl().u1_snapswap_status_json();
     // The feeder: no filament at the port, waiting for an insert.
     CHECK(status["filament_feed right"]["extruder2"]["filament_detected"] == false);
     CHECK(status["filament_feed right"]["extruder2"]["channel_state"] == "wait_insert");
@@ -474,7 +477,7 @@ TEST_CASE("SnapSwap mock: a runout continues on the head the empty one is labell
     }
     REQUIRE(u1_mock.gcode_script(script) == 0);
 
-    const json status = u1_mock.u1_snapswap_status_json();
+    const json status = u1_mock.impl().u1_snapswap_status_json();
     CHECK(u1_mock.get_print_phase() == MoonrakerClientMock::MockPrintPhase::PRINTING);
     if (!spool_empty) {
         // Filament still at the runout head's port: the firmware resumes on
@@ -498,10 +501,10 @@ TEST_CASE("Happy Hare mock: a named unit publishes its vendor and selector",
     CAPTURE(mode);
     MockHardware hh(mode);
     CHECK(hh.mock->hardware().mmu_type() == helix::AmsType::HAPPY_HARE);
-    const json unit = hh.mock->happy_hare_status_json()["mmu_machine"]["unit_0"];
+    const json unit = hh.mock->impl().happy_hare_status_json()["mmu_machine"]["unit_0"];
     CHECK(unit["vendor"] == vendor);
     CHECK((unit["selector_type"] == "VirtualSelector") == type_b);
-    CHECK(hh.mock->happy_hare_config_sections()["mmu_unit unit0"]["encoder"] == !type_b);
+    CHECK(hh.mock->impl().happy_hare_config_sections()["mmu_unit unit0"]["encoder"] == !type_b);
 }
 
 TEST_CASE("AFC mock: a Quattro Box and a BMCU publish their own unit objects", "[ams][mock][afc]") {
@@ -511,7 +514,7 @@ TEST_CASE("AFC mock: a Quattro Box and a BMCU publish their own unit objects", "
     CAPTURE(mode);
     MockHardware afc(mode);
     CHECK(afc.mock->hardware().mmu_type() == helix::AmsType::AFC);
-    const json status = afc.mock->afc_boxturtle_status_json();
+    const json status = afc.mock->impl().afc_boxturtle_status_json();
     CHECK(status["AFC"]["units"] == json::array({unit_entry}));
     REQUIRE(status.contains(unit_object));
     CHECK(status[unit_object]["lanes"].size() == 4);
@@ -566,7 +569,7 @@ TEST_CASE_METHOD(ProductionOverMock,
     helix::ScopedEnv ams{"HELIX_MOCK_AMS", mode};
     helix::ScopedEnv printer{"HELIX_MOCK_PRINTER", nullptr};
     build(helix::AmsType::HAPPY_HARE);
-    mock->dispatch_status_update(mock->happy_hare_status_json());
+    mock->dispatch_status_update(mock->impl().happy_hare_status_json());
     settle(500);
 
     helix::AmsSystemInfo info = backend->get_system_info();
@@ -579,14 +582,14 @@ TEST_CASE_METHOD(ProductionOverMock,
     settle(3500);
     info = backend->get_system_info();
     CHECK_FALSE(info.filament_loaded);
-    CHECK(mock->happy_hare_mmu_status()["filament_pos"] == 0);
+    CHECK(mock->impl().happy_hare_mmu_status()["filament_pos"] == 0);
 
     REQUIRE(backend->load_filament(2).success());
     settle(3500);
     info = backend->get_system_info();
     CHECK(info.current_slot == 2);
     CHECK(info.filament_loaded);
-    CHECK(mock->happy_hare_mmu_status()["gate"] == 2);
+    CHECK(mock->impl().happy_hare_mmu_status()["gate"] == 2);
 }
 
 TEST_CASE_METHOD(ProductionOverMock,
@@ -598,7 +601,7 @@ TEST_CASE_METHOD(ProductionOverMock,
     helix::ScopedEnv ams{"HELIX_MOCK_AMS", mode};
     helix::ScopedEnv printer{"HELIX_MOCK_PRINTER", nullptr};
     build(helix::AmsType::AFC);
-    mock->dispatch_status_update(mock->afc_boxturtle_status_json());
+    mock->dispatch_status_update(mock->impl().afc_boxturtle_status_json());
     settle(500);
 
     helix::AmsSystemInfo info = backend->get_system_info();
@@ -610,12 +613,12 @@ TEST_CASE_METHOD(ProductionOverMock,
 
     REQUIRE(backend->unload_filament(-1).success());
     settle(2500);
-    CHECK(mock->afc_boxturtle_status_json()["AFC"]["current_load"].is_null());
+    CHECK(mock->impl().afc_boxturtle_status_json()["AFC"]["current_load"].is_null());
     CHECK(backend->get_system_info().current_slot == -1);
 
     REQUIRE(backend->load_filament(2).success());
     settle(2500);
-    CHECK(mock->afc_boxturtle_status_json()["AFC"]["current_load"] == "lane3");
+    CHECK(mock->impl().afc_boxturtle_status_json()["AFC"]["current_load"] == "lane3");
     CHECK(backend->get_system_info().current_slot == 2);
 }
 
@@ -629,8 +632,9 @@ TEST_CASE_METHOD(ProductionOverMock,
     helix::ScopedEnv printer{"HELIX_MOCK_PRINTER", nullptr};
     helix::ScopedEnv fill{"HELIX_MOCK_AMS_FILL", "100,prepfault"};
     build(type);
-    mock->dispatch_status_update(type == helix::AmsType::AFC ? mock->afc_boxturtle_status_json()
-                                                             : mock->happy_hare_status_json());
+    mock->dispatch_status_update(type == helix::AmsType::AFC
+                                     ? mock->impl().afc_boxturtle_status_json()
+                                     : mock->impl().happy_hare_status_json());
     settle(500);
 
     const helix::SlotInfo faulted = backend->get_slot_info(1);
@@ -655,7 +659,7 @@ TEST_CASE_METHOD(AceMock, "ACE mock: discovery claims ACE from the ACEPRO driver
     CHECK(std::find(names.begin(), names.end(), "ace") != names.end());
     CHECK(std::find(names.begin(), names.end(), "ace_instance_0") != names.end());
 
-    const json status = mock->ace_status_json();
+    const json status = mock->impl().ace_status_json();
     CHECK_FALSE(status.contains("mmu"));
     // The manager carries the seat and no slots; the unit carries an ACE Pro's four.
     CHECK_FALSE(status["ace"].contains("slots"));
@@ -689,12 +693,12 @@ TEST_CASE_METHOD(ProductionOverMock,
     info = backend->get_system_info();
     CHECK(info.current_slot == 2);
     CHECK(info.action == helix::AmsAction::IDLE);
-    CHECK(mock->ace_status_json()["ace"]["current_index"] == 2);
+    CHECK(mock->impl().ace_status_json()["ace"]["current_index"] == 2);
 
     REQUIRE(backend->unload_filament(-1).success());
     settle(6000);
     CHECK(backend->get_system_info().current_slot == -1);
-    CHECK(mock->ace_status_json()["ace"]["current_index"] == -1);
+    CHECK(mock->impl().ace_status_json()["ace"]["current_index"] == -1);
 
     auto* dryer = backend->as<helix::IDryer>();
     REQUIRE(dryer != nullptr);

@@ -670,9 +670,9 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
             if (objects.contains("lane_status") && self->impl().is_mock_lane_status()) {
                 status_obj["lane_status"] = self->impl().lane_status_json();
             }
-            if (objects.contains(MoonrakerClientMock::kMockLaneTagsObject) &&
+            if (objects.contains(MoonrakerClientMock::Impl::kMockLaneTagsObject) &&
                 self->impl().is_mock_lane_status()) {
-                status_obj[MoonrakerClientMock::kMockLaneTagsObject] =
+                status_obj[MoonrakerClientMock::Impl::kMockLaneTagsObject] =
                     self->impl().lane_tags_json();
             }
             self->impl().merge_mock_ams_hardware_status(status_obj, &objects);
@@ -1025,9 +1025,9 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
             if (objects.contains("lane_status") && self->impl().is_mock_lane_status()) {
                 status_obj["lane_status"] = self->impl().lane_status_json();
             }
-            if (objects.contains(MoonrakerClientMock::kMockLaneTagsObject) &&
+            if (objects.contains(MoonrakerClientMock::Impl::kMockLaneTagsObject) &&
                 self->impl().is_mock_lane_status()) {
-                status_obj[MoonrakerClientMock::kMockLaneTagsObject] =
+                status_obj[MoonrakerClientMock::Impl::kMockLaneTagsObject] =
                     self->impl().lane_tags_json();
             }
             self->impl().merge_mock_ams_hardware_status(status_obj, &objects);

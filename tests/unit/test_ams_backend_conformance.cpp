@@ -35,6 +35,7 @@
 #include "ams_error.h"
 #include "ams_types.h"
 #include "core/update_queue.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "print_lifecycle_state.h"
@@ -452,7 +453,7 @@ struct PersonaConformance : public LVGLTestFixture {
         p->backend->set_discovery(hw);
         REQUIRE(p->backend->start().success());
 
-        const nlohmann::json frame = p->mock->mock_ams_hardware_status();
+        const nlohmann::json frame = p->mock->impl().mock_ams_hardware_status();
         if (!frame.empty()) {
             p->mock->dispatch_status_update(frame);
         }

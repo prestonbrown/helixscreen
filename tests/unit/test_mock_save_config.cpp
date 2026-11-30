@@ -24,6 +24,7 @@
  */
 
 #include "../helix_test_fixture.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_error.h"
 
@@ -58,15 +59,15 @@ struct SaveConfigFixture : public HelixTestFixture {
 
 TEST_CASE_METHOD(SaveConfigFixture, "mock: SET_TOOL_PARAMETER is runtime-only",
                  "[mock][toolchanger]") {
-    REQUIRE_FALSE(client.save_config_pending());
+    REQUIRE_FALSE(client.impl().save_config_pending());
 
     gcode("SET_TOOL_PARAMETER T=1 PARAMETER=gcode_z_offset VALUE=-0.075");
 
     // Live immediately...
-    CHECK(client.tool_offset(1, helix::Axis::Z) == Catch::Approx(-0.075));
+    CHECK(client.impl().tool_offset(1, helix::Axis::Z) == Catch::Approx(-0.075));
     // ...and nothing is owed to printer.cfg yet. A mock that marked the config
     // dirty here would hide a UI that never sends the persist half at all.
-    CHECK_FALSE(client.save_config_pending());
+    CHECK_FALSE(client.impl().save_config_pending());
 }
 
 TEST_CASE_METHOD(SaveConfigFixture,
@@ -75,16 +76,16 @@ TEST_CASE_METHOD(SaveConfigFixture,
     gcode("SET_TOOL_PARAMETER T=1 PARAMETER=gcode_z_offset VALUE=-0.075");
     gcode("SAVE_TOOL_PARAMETER T=1 PARAMETER=gcode_z_offset");
 
-    CHECK(client.save_config_pending());
+    CHECK(client.impl().save_config_pending());
     // Section keyed exactly as Klipper's config section, values stringified -
     // configfile.set() stores str(value).
-    const json items = client.save_config_pending_items();
+    const json items = client.impl().save_config_pending_items();
     REQUIRE(items.contains("tool T1"));
     CHECK(items["tool T1"]["gcode_z_offset"].get<std::string>() == "-0.075");
 
     // klipper-toolchanger's save_parameter() takes no VALUE=: it persists what
     // the tool already holds, so the runtime value is untouched.
-    CHECK(client.tool_offset(1, helix::Axis::Z) == Catch::Approx(-0.075));
+    CHECK(client.impl().tool_offset(1, helix::Axis::Z) == Catch::Approx(-0.075));
 }
 
 TEST_CASE_METHOD(SaveConfigFixture, "mock: an unsaved offset does not survive a restart",
@@ -92,12 +93,12 @@ TEST_CASE_METHOD(SaveConfigFixture, "mock: an unsaved offset does not survive a 
     // The case the old mock could not express. Without a durable store separate
     // from the runtime one, this reverting and NOT reverting look identical.
     gcode("SET_TOOL_PARAMETER T=1 PARAMETER=gcode_z_offset VALUE=-0.075");
-    REQUIRE(client.tool_offset(1, helix::Axis::Z) == Catch::Approx(-0.075));
+    REQUIRE(client.impl().tool_offset(1, helix::Axis::Z) == Catch::Approx(-0.075));
 
     gcode("RESTART");
 
     // Back to the distinct per-tool seed, i.e. whatever printer.cfg still says.
-    CHECK(client.tool_offset(1, helix::Axis::Z) == Catch::Approx(-0.025));
+    CHECK(client.impl().tool_offset(1, helix::Axis::Z) == Catch::Approx(-0.025));
 }
 
 TEST_CASE_METHOD(SaveConfigFixture,
@@ -110,13 +111,13 @@ TEST_CASE_METHOD(SaveConfigFixture,
     // SAVE_CONFIG writes the file and restarts. Ordering is load-bearing:
     // committing after the restart would reload the pre-save value and throw
     // the save away.
-    CHECK(client.tool_offset(1, helix::Axis::Z) == Catch::Approx(-0.075));
-    CHECK_FALSE(client.save_config_pending());
-    CHECK(client.save_config_pending_items().empty());
+    CHECK(client.impl().tool_offset(1, helix::Axis::Z) == Catch::Approx(-0.075));
+    CHECK_FALSE(client.impl().save_config_pending());
+    CHECK(client.impl().save_config_pending_items().empty());
 
     // And it is durable, not merely still-in-RAM.
     gcode("RESTART");
-    CHECK(client.tool_offset(1, helix::Axis::Z) == Catch::Approx(-0.075));
+    CHECK(client.impl().tool_offset(1, helix::Axis::Z) == Catch::Approx(-0.075));
 }
 
 TEST_CASE_METHOD(SaveConfigFixture, "mock: staging one tool leaves the others alone",
@@ -128,8 +129,8 @@ TEST_CASE_METHOD(SaveConfigFixture, "mock: staging one tool leaves the others al
 
     // T1 was staged, T0 was not - a per-tool save that quietly persisted every
     // tool would look correct in any single-tool test.
-    CHECK(client.tool_offset(1, helix::Axis::Z) == Catch::Approx(-0.200));
-    CHECK(client.tool_offset(0, helix::Axis::Z) == Catch::Approx(0.0));
+    CHECK(client.impl().tool_offset(1, helix::Axis::Z) == Catch::Approx(-0.200));
+    CHECK(client.impl().tool_offset(0, helix::Axis::Z) == Catch::Approx(0.0));
 }
 
 TEST_CASE_METHOD(SaveConfigFixture, "mock: printer.restart reverts an unsaved offset too",
@@ -142,7 +143,7 @@ TEST_CASE_METHOD(SaveConfigFixture, "mock: printer.restart reverts an unsaved of
     // This fixture never pumps LVGL, so the restart must return to READY
     // without an lv_timer, which would never fire here.
     gcode("SET_TOOL_PARAMETER T=1 PARAMETER=gcode_z_offset VALUE=-0.075");
-    REQUIRE(client.tool_offset(1, helix::Axis::Z) == Catch::Approx(-0.075));
+    REQUIRE(client.impl().tool_offset(1, helix::Axis::Z) == Catch::Approx(-0.075));
 
     bool acked = false;
     client.send_jsonrpc(
@@ -152,7 +153,7 @@ TEST_CASE_METHOD(SaveConfigFixture, "mock: printer.restart reverts an unsaved of
     // Moonraker's do_restart() catches "Klippy Disconnected" and returns "ok",
     // so unlike SAVE_CONFIG this one really does ack (klippy_apis.py).
     CHECK(acked);
-    CHECK(client.tool_offset(1, helix::Axis::Z) == Catch::Approx(-0.025));
+    CHECK(client.impl().tool_offset(1, helix::Axis::Z) == Catch::Approx(-0.025));
 }
 
 TEST_CASE_METHOD(SaveConfigFixture, "mock: a committed offset survives printer.restart",
@@ -164,7 +165,7 @@ TEST_CASE_METHOD(SaveConfigFixture, "mock: a committed offset survives printer.r
     client.send_jsonrpc(
         "printer.restart", json::object(), [](const json&) {}, [](const MoonrakerError&) {});
 
-    CHECK(client.tool_offset(1, helix::Axis::Z) == Catch::Approx(-0.075));
+    CHECK(client.impl().tool_offset(1, helix::Axis::Z) == Catch::Approx(-0.075));
 }
 
 TEST_CASE_METHOD(SaveConfigFixture, "mock: a restart clears the print, as Klipper's does",
@@ -218,7 +219,7 @@ TEST_CASE_METHOD(SaveConfigFixture, "mock: SAVE_CONFIG's own rpc still fails, as
     gcode("SAVE_TOOL_PARAMETER T=1 PARAMETER=gcode_z_offset");
 
     CHECK_FALSE(gcode("SAVE_CONFIG"));
-    CHECK(client.tool_offset(1, helix::Axis::Z) == Catch::Approx(-0.075));
+    CHECK(client.impl().tool_offset(1, helix::Axis::Z) == Catch::Approx(-0.075));
 }
 
 // ============================================================================
@@ -229,12 +230,12 @@ TEST_CASE_METHOD(SaveConfigFixture, "mock: SET_TOOL_PARAMETER on X moves only X"
                  "[mock][toolchanger]") {
     gcode("SET_TOOL_PARAMETER T=1 PARAMETER=gcode_x_offset VALUE=0.125");
 
-    CHECK(client.tool_offset(1, helix::Axis::X) == Catch::Approx(0.125));
+    CHECK(client.impl().tool_offset(1, helix::Axis::X) == Catch::Approx(0.125));
     // Y and Z keep their seeds: a mock that stored "the tool's offset" as one
     // number would let an X write show up as a Z change on screen.
-    CHECK(client.tool_offset(1, helix::Axis::Y) == Catch::Approx(-0.050));
-    CHECK(client.tool_offset(1, helix::Axis::Z) == Catch::Approx(-0.025));
-    CHECK_FALSE(client.save_config_pending());
+    CHECK(client.impl().tool_offset(1, helix::Axis::Y) == Catch::Approx(-0.050));
+    CHECK(client.impl().tool_offset(1, helix::Axis::Z) == Catch::Approx(-0.025));
+    CHECK_FALSE(client.impl().save_config_pending());
 }
 
 TEST_CASE_METHOD(SaveConfigFixture, "mock: SAVE_TOOL_PARAMETER on X stages only X",
@@ -242,7 +243,7 @@ TEST_CASE_METHOD(SaveConfigFixture, "mock: SAVE_TOOL_PARAMETER on X stages only 
     gcode("SET_TOOL_PARAMETER T=1 PARAMETER=gcode_x_offset VALUE=0.125");
     gcode("SAVE_TOOL_PARAMETER T=1 PARAMETER=gcode_x_offset");
 
-    const json items = client.save_config_pending_items();
+    const json items = client.impl().save_config_pending_items();
     REQUIRE(items.contains("tool T1"));
     CHECK(items["tool T1"]["gcode_x_offset"].get<std::string>() == "0.125");
     // The parameter names what it persists; Z was neither set nor staged.
@@ -252,11 +253,11 @@ TEST_CASE_METHOD(SaveConfigFixture, "mock: SAVE_TOOL_PARAMETER on X stages only 
 TEST_CASE_METHOD(SaveConfigFixture, "mock: an unsaved X does not survive a restart",
                  "[mock][toolchanger]") {
     gcode("SET_TOOL_PARAMETER T=1 PARAMETER=gcode_x_offset VALUE=0.125");
-    REQUIRE(client.tool_offset(1, helix::Axis::X) == Catch::Approx(0.125));
+    REQUIRE(client.impl().tool_offset(1, helix::Axis::X) == Catch::Approx(0.125));
 
     gcode("RESTART");
 
-    CHECK(client.tool_offset(1, helix::Axis::X) == Catch::Approx(0.100));
+    CHECK(client.impl().tool_offset(1, helix::Axis::X) == Catch::Approx(0.100));
 }
 
 TEST_CASE_METHOD(SaveConfigFixture, "mock: X and Z staged together commit in one SAVE_CONFIG",
@@ -268,7 +269,7 @@ TEST_CASE_METHOD(SaveConfigFixture, "mock: X and Z staged together commit in one
     gcode("SET_TOOL_PARAMETER T=2 PARAMETER=gcode_z_offset VALUE=-0.075");
     gcode("SAVE_TOOL_PARAMETER T=2 PARAMETER=gcode_z_offset");
 
-    const json items = client.save_config_pending_items();
+    const json items = client.impl().save_config_pending_items();
     REQUIRE(items.contains("tool T2"));
     CHECK(items["tool T2"]["gcode_x_offset"].get<std::string>() == "0.25");
     CHECK(items["tool T2"]["gcode_z_offset"].get<std::string>() == "-0.075");
@@ -276,10 +277,10 @@ TEST_CASE_METHOD(SaveConfigFixture, "mock: X and Z staged together commit in one
     gcode("SAVE_CONFIG");
     gcode("RESTART");
 
-    CHECK(client.tool_offset(2, helix::Axis::X) == Catch::Approx(0.250));
-    CHECK(client.tool_offset(2, helix::Axis::Z) == Catch::Approx(-0.075));
+    CHECK(client.impl().tool_offset(2, helix::Axis::X) == Catch::Approx(0.250));
+    CHECK(client.impl().tool_offset(2, helix::Axis::Z) == Catch::Approx(-0.075));
     // Y was never touched and comes back as its seed.
-    CHECK(client.tool_offset(2, helix::Axis::Y) == Catch::Approx(-0.100));
+    CHECK(client.impl().tool_offset(2, helix::Axis::Y) == Catch::Approx(-0.100));
 }
 
 TEST_CASE_METHOD(SaveConfigFixture, "mock: printer.objects.query serves live X/Y/Z per tool",
@@ -307,16 +308,16 @@ TEST_CASE_METHOD(SaveConfigFixture, "mock: the seeds are distinct per tool and p
     // display: every tool showing the same number, and X showing Z's.
     for (int tool = 1; tool < 4; ++tool) {
         CAPTURE(tool);
-        const double x = client.tool_offset(tool, helix::Axis::X);
-        const double y = client.tool_offset(tool, helix::Axis::Y);
-        const double z = client.tool_offset(tool, helix::Axis::Z);
+        const double x = client.impl().tool_offset(tool, helix::Axis::X);
+        const double y = client.impl().tool_offset(tool, helix::Axis::Y);
+        const double z = client.impl().tool_offset(tool, helix::Axis::Z);
         CHECK(x != y);
         CHECK(y != z);
         CHECK(x != z);
-        CHECK(x != client.tool_offset(tool - 1, helix::Axis::X));
+        CHECK(x != client.impl().tool_offset(tool - 1, helix::Axis::X));
     }
     // T0 is the reference tool: zero on every axis.
     for (helix::Axis axis : helix::kAllAxes) {
-        CHECK(client.tool_offset(0, axis) == Catch::Approx(0.0));
+        CHECK(client.impl().tool_offset(0, axis) == Catch::Approx(0.0));
     }
 }

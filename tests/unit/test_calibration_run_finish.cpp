@@ -14,6 +14,7 @@
 #include "calibration_run.h"
 #include "calibration_run_steps.h"
 #include "core/update_queue.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_error.h"
@@ -135,12 +136,12 @@ TEST_CASE_METHOD(FinishFixture, "discard all restarts Klipper, dropping what was
     client.send_jsonrpc(
         "printer.gcode.script", nlohmann::json{{"script", "Z_OFFSET_APPLY_PROBE"}},
         [](const nlohmann::json&) {}, [](const MoonrakerError&) {});
-    REQUIRE(client.save_config_pending());
+    REQUIRE(client.impl().save_config_pending());
 
     run->discard_all(*finisher);
     REQUIRE(wait_until([&] { return run->phase() == RunPhase::Discarded; }, 3000));
 
-    CHECK_FALSE(client.save_config_pending());
+    CHECK_FALSE(client.impl().save_config_pending());
     CHECK(sent("SAVE_CONFIG") == 0);
     CHECK(CalibrationHistory::instance().entry("heaters") == nullptr);
 }

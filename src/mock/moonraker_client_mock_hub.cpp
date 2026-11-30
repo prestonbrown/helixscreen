@@ -46,34 +46,6 @@ auto MoonrakerClientMock::set_klippy_error_message(std::string message) -> void 
     return impl_->set_klippy_error_message(std::move(message));
 }
 
-auto MoonrakerClientMock::klippy_error_message() const -> const std::string& {
-    return impl_->klippy_error_message();
-}
-
-auto MoonrakerClientMock::are_motors_enabled() const -> bool {
-    return impl_->are_motors_enabled();
-}
-
-auto MoonrakerClientMock::get_homed_axes() const -> std::string {
-    return impl_->get_homed_axes();
-}
-
-auto MoonrakerClientMock::set_idle_timeout_seconds(uint32_t seconds) -> void {
-    return impl_->set_idle_timeout_seconds(seconds);
-}
-
-auto MoonrakerClientMock::get_idle_timeout_seconds() const -> uint32_t {
-    return impl_->get_idle_timeout_seconds();
-}
-
-auto MoonrakerClientMock::is_idle_timeout_triggered() const -> bool {
-    return impl_->is_idle_timeout_triggered();
-}
-
-auto MoonrakerClientMock::reset_idle_timeout() -> void {
-    return impl_->reset_idle_timeout();
-}
-
 auto MoonrakerClientMock::get_current_layer() const -> int {
     return impl_->get_current_layer();
 }
@@ -138,18 +110,6 @@ auto MoonrakerClientMock::kinematics() const -> std::string {
     return impl_->kinematics();
 }
 
-auto MoonrakerClientMock::mock_toolchanger_selected() -> bool {
-    return Impl::mock_toolchanger_selected();
-}
-
-auto MoonrakerClientMock::mock_vrtx_selected() -> bool {
-    return Impl::mock_vrtx_selected();
-}
-
-auto MoonrakerClientMock::toolchanger_tool_count() -> int {
-    return Impl::toolchanger_tool_count();
-}
-
 auto MoonrakerClientMock::start_temperature_simulation() -> void {
     return impl_->start_temperature_simulation();
 }
@@ -168,10 +128,6 @@ auto MoonrakerClientMock::set_bed_target(double target) -> void {
 
 auto MoonrakerClientMock::set_chamber_target(double target) -> void {
     return impl_->set_chamber_target(target);
-}
-
-auto MoonrakerClientMock::chamber_route_set_target(double target) -> json {
-    return impl_->chamber_route_set_target(target);
 }
 
 auto MoonrakerClientMock::set_heaters(std::vector<std::string> heaters) -> void {
@@ -210,80 +166,8 @@ auto MoonrakerClientMock::set_input_shaper_configured(bool configured) -> void {
     return impl_->set_input_shaper_configured(configured);
 }
 
-auto MoonrakerClientMock::set_input_shaper_values(const std::string& type_x, double freq_x,
-                                                  const std::string& type_y,
-                                                  double freq_y) -> void {
-    return impl_->set_input_shaper_values(type_x, freq_x, type_y, freq_y);
-}
-
-auto MoonrakerClientMock::build_input_shaper_config() const -> json {
-    return impl_->build_input_shaper_config();
-}
-
-auto MoonrakerClientMock::set_shaper_csv_writable(bool writable) -> void {
-    return impl_->set_shaper_csv_writable(writable);
-}
-
-auto MoonrakerClientMock::set_resonance_sweep_range(double min_freq, double max_freq) -> void {
-    return impl_->set_resonance_sweep_range(min_freq, max_freq);
-}
-
-auto MoonrakerClientMock::set_resonance_sweep_range(double min_freq, double max_freq,
-                                                    double hz_per_sec) -> void {
-    return impl_->set_resonance_sweep_range(min_freq, max_freq, hz_per_sec);
-}
-
-auto MoonrakerClientMock::get_resonance_min_freq() const -> double {
-    return impl_->get_resonance_min_freq();
-}
-
-auto MoonrakerClientMock::get_resonance_max_freq() const -> double {
-    return impl_->get_resonance_max_freq();
-}
-
-auto MoonrakerClientMock::get_resonance_hz_per_sec() const -> double {
-    return impl_->get_resonance_hz_per_sec();
-}
-
-auto MoonrakerClientMock::set_resonance_probe_points(bool reported) -> void {
-    return impl_->set_resonance_probe_points(reported);
-}
-
-auto MoonrakerClientMock::resonance_tester_settings() const -> json {
-    return impl_->resonance_tester_settings();
-}
-
-auto MoonrakerClientMock::belt_peak_hz(char path) const -> float {
-    return impl_->belt_peak_hz(path);
-}
-
-auto MoonrakerClientMock::set_belt_peaks_hz(float a_hz, float b_hz) -> void {
-    return impl_->set_belt_peaks_hz(a_hz, b_hz);
-}
-
-auto MoonrakerClientMock::set_belt_tune_script(char path_letter,
-                                               std::vector<float> peaks_hz) -> void {
-    return impl_->set_belt_tune_script(path_letter, std::move(peaks_hz));
-}
-
-auto MoonrakerClientMock::apply_belt_tune_script(const std::string& spec) -> void {
-    return impl_->apply_belt_tune_script(spec);
-}
-
-auto MoonrakerClientMock::set_belt_failure(BeltMockFailure f) -> void {
-    return impl_->set_belt_failure(f);
-}
-
-auto MoonrakerClientMock::set_belt_line_interval_ms(uint32_t ms) -> void {
-    return impl_->set_belt_line_interval_ms(ms);
-}
-
 auto MoonrakerClientMock::set_shaper_sweep_realtime(bool realtime) -> void {
     return impl_->set_shaper_sweep_realtime(realtime);
-}
-
-auto MoonrakerClientMock::active_sweep_response() const -> helix::calibration::MockSweepResponse {
-    return impl_->active_sweep_response();
 }
 
 auto MoonrakerClientMock::make_accel_batch_source(const helix::calibration::SweepPlan& plan) const
@@ -295,60 +179,28 @@ auto MoonrakerClientMock::set_gcode_command_unregistered(const std::string& comm
     return impl_->set_gcode_command_unregistered(command);
 }
 
-auto MoonrakerClientMock::is_gcode_command_unregistered(const std::string& command) const -> bool {
-    return impl_->is_gcode_command_unregistered(command);
-}
-
 auto MoonrakerClientMock::set_stepper_z_endstop_null(bool null_endstop) -> void {
     return impl_->set_stepper_z_endstop_null(null_endstop);
-}
-
-auto MoonrakerClientMock::is_stepper_z_endstop_null() const -> bool {
-    return impl_->is_stepper_z_endstop_null();
-}
-
-auto MoonrakerClientMock::stepper_z_position_endstop() const -> nlohmann::json {
-    return impl_->stepper_z_position_endstop();
 }
 
 auto MoonrakerClientMock::set_extruder_cooling_fan(std::string fan) -> void {
     return impl_->set_extruder_cooling_fan(std::move(fan));
 }
 
-auto MoonrakerClientMock::extruder_cooling_fan() const -> const std::string& {
-    return impl_->extruder_cooling_fan();
-}
-
 auto MoonrakerClientMock::set_extruder_control(std::string control) -> void {
     return impl_->set_extruder_control(std::move(control));
-}
-
-auto MoonrakerClientMock::kalico_extruder_control() const -> std::string {
-    return impl_->kalico_extruder_control();
 }
 
 auto MoonrakerClientMock::set_extruder_max_temp(double max_temp) -> void {
     return impl_->set_extruder_max_temp(max_temp);
 }
 
-auto MoonrakerClientMock::get_extruder_max_temp() const -> double {
-    return impl_->get_extruder_max_temp();
-}
-
 auto MoonrakerClientMock::set_extruder_min_temp(double min_temp) -> void {
     return impl_->set_extruder_min_temp(min_temp);
 }
 
-auto MoonrakerClientMock::get_extruder_min_temp() const -> double {
-    return impl_->get_extruder_min_temp();
-}
-
 auto MoonrakerClientMock::set_extruder_min_extrude_temp(double min_extrude_temp) -> void {
     return impl_->set_extruder_min_extrude_temp(min_extrude_temp);
-}
-
-auto MoonrakerClientMock::get_extruder_min_extrude_temp() const -> double {
-    return impl_->get_extruder_min_extrude_temp();
 }
 
 auto MoonrakerClientMock::set_config_settings_section(const std::string& name,
@@ -356,135 +208,28 @@ auto MoonrakerClientMock::set_config_settings_section(const std::string& name,
     return impl_->set_config_settings_section(name, settings);
 }
 
-auto MoonrakerClientMock::extra_config_settings() const -> const json& {
-    return impl_->extra_config_settings();
-}
-
-auto MoonrakerClientMock::skip_wrappers_loaded() -> bool {
-    return Impl::skip_wrappers_loaded();
-}
-
-auto MoonrakerClientMock::skip_wrapper_sections() const -> json {
-    return impl_->skip_wrapper_sections();
-}
-
-auto MoonrakerClientMock::skip_wrapper_status() const -> json {
-    return impl_->skip_wrapper_status();
-}
-
-auto MoonrakerClientMock::layer_pause_macros_loaded() -> bool {
-    return Impl::layer_pause_macros_loaded();
-}
-
-auto MoonrakerClientMock::layer_pause_status() const -> json {
-    return impl_->layer_pause_status();
-}
-
-auto MoonrakerClientMock::append_layer_pause_objects(json& objects) -> void {
-    return Impl::append_layer_pause_objects(objects);
-}
-
-auto MoonrakerClientMock::layer_pause_on_layer(int previous_layer, int current_layer) -> void {
-    return impl_->layer_pause_on_layer(previous_layer, current_layer);
-}
-
-auto MoonrakerClientMock::reset_layer_pause() -> void {
-    return impl_->reset_layer_pause();
-}
-
-auto MoonrakerClientMock::mock_plr_feature_entry() -> json {
-    return impl_->mock_plr_feature_entry();
-}
-
-auto MoonrakerClientMock::mock_plr_interrupted() const -> bool {
-    return impl_->mock_plr_interrupted();
-}
-
-auto MoonrakerClientMock::mock_plr_saving() -> bool {
-    return impl_->mock_plr_saving();
-}
-
-auto MoonrakerClientMock::mock_plr_request(
-    const std::string& method, const json& params,
-    helix::SharedCallback<void(const json&)> success_cb,
-    helix::SharedCallback<void(const MoonrakerError&)> error_cb) -> void {
-    return impl_->mock_plr_request(method, params, success_cb, error_cb);
-}
-
-auto MoonrakerClientMock::consume_skip(helix::skip_wrappers::Op op) -> bool {
-    return impl_->consume_skip(op);
-}
-
-auto MoonrakerClientMock::append_skip_wrapper_objects(json& objects) -> void {
-    return Impl::append_skip_wrapper_objects(objects);
-}
-
 auto MoonrakerClientMock::set_object_status(const std::string& name, const json& status) -> void {
     return impl_->set_object_status(name, status);
-}
-
-auto MoonrakerClientMock::object_status_overrides() const -> const json& {
-    return impl_->object_status_overrides();
-}
-
-auto MoonrakerClientMock::is_accelerometer_available() const -> bool {
-    return impl_->is_accelerometer_available();
-}
-
-auto MoonrakerClientMock::is_input_shaper_configured() const -> bool {
-    return impl_->is_input_shaper_configured();
 }
 
 auto MoonrakerClientMock::set_mock_server_info_extra(nlohmann::json extra) -> void {
     return impl_->set_mock_server_info_extra(std::move(extra));
 }
 
-auto MoonrakerClientMock::mock_server_info_extra() const -> const nlohmann::json& {
-    return impl_->mock_server_info_extra();
-}
-
 auto MoonrakerClientMock::set_mock_spoolman_enabled(bool enabled) -> void {
     return impl_->set_mock_spoolman_enabled(enabled);
-}
-
-auto MoonrakerClientMock::is_mock_spoolman_enabled() const -> bool {
-    return impl_->is_mock_spoolman_enabled();
 }
 
 auto MoonrakerClientMock::spoolman_mock() -> MockSpoolmanServer& {
     return impl_->spoolman_mock();
 }
 
-auto MoonrakerClientMock::mock_webcams() const -> const std::vector<WebcamInfo>& {
-    return impl_->mock_webcams();
-}
-
-auto MoonrakerClientMock::parse_mock_webcams(const char* spec) -> std::vector<WebcamInfo> {
-    return Impl::parse_mock_webcams(spec);
-}
-
 auto MoonrakerClientMock::start_print_internal(const std::string& filename) -> bool {
     return impl_->start_print_internal(filename);
 }
 
-auto MoonrakerClientMock::pause_print_internal() -> bool {
-    return impl_->pause_print_internal();
-}
-
-auto MoonrakerClientMock::resume_print_internal() -> bool {
-    return impl_->resume_print_internal();
-}
-
 auto MoonrakerClientMock::cancel_print_internal() -> bool {
     return impl_->cancel_print_internal();
-}
-
-auto MoonrakerClientMock::emergency_stop_internal() -> void {
-    return impl_->emergency_stop_internal();
-}
-
-auto MoonrakerClientMock::toggle_filament_runout() -> bool {
-    return impl_->toggle_filament_runout();
 }
 
 auto MoonrakerClientMock::toggle_filament_runout_simulation() -> void {
@@ -508,331 +253,16 @@ auto MoonrakerClientMock::get_bed_mesh_profiles() const -> const std::vector<std
     return impl_->get_bed_mesh_profiles();
 }
 
-auto MoonrakerClientMock::bed_mesh_status() const -> json {
-    return impl_->bed_mesh_status();
-}
-
 auto MoonrakerClientMock::has_bed_mesh() const -> bool {
     return impl_->has_bed_mesh();
-}
-
-auto MoonrakerClientMock::has_motors_sync() const -> bool {
-    return impl_->has_motors_sync();
 }
 
 auto MoonrakerClientMock::set_config_bed_mesh_probe_count(int first, int second) -> void {
     return impl_->set_config_bed_mesh_probe_count(first, second);
 }
 
-auto MoonrakerClientMock::config_bed_mesh_probe_count() const -> const std::pair<int, int>* {
-    return impl_->config_bed_mesh_probe_count();
-}
-
 auto MoonrakerClientMock::dispatch_gcode_response(const std::string& line) -> void {
     return impl_->dispatch_gcode_response(line);
-}
-
-auto MoonrakerClientMock::append_chamber_backend_status(json& status_obj, double sim_time,
-                                                        const json* requested) const -> void {
-    return impl_->append_chamber_backend_status(status_obj, sim_time, requested);
-}
-
-auto MoonrakerClientMock::append_aux_heater_status(json& status_obj, double dt) -> void {
-    return impl_->append_aux_heater_status(status_obj, dt);
-}
-
-auto MoonrakerClientMock::set_aux_heater_target(const std::string& bare_name,
-                                                double target) -> bool {
-    return impl_->set_aux_heater_target(bare_name, target);
-}
-
-auto MoonrakerClientMock::chamber_heater_bare_name() const -> std::string {
-    return impl_->chamber_heater_bare_name();
-}
-
-auto MoonrakerClientMock::chamber_filter_pin_object() const -> std::string {
-    return impl_->chamber_filter_pin_object();
-}
-
-auto MoonrakerClientMock::led_effect_enabled(const std::string& object_name) const -> bool {
-    return impl_->led_effect_enabled(object_name);
-}
-
-auto MoonrakerClientMock::pressure_advance_for(const std::string& extruder) const
-    -> PressureAdvance {
-    return impl_->pressure_advance_for(extruder);
-}
-
-auto MoonrakerClientMock::pressure_advance_status(const PressureAdvance& pa) -> json {
-    return Impl::pressure_advance_status(pa);
-}
-
-auto MoonrakerClientMock::pa_test_enabled() -> bool {
-    return Impl::pa_test_enabled();
-}
-
-auto MoonrakerClientMock::step_printing(double dt_simulated) -> void {
-    return impl_->step_printing(dt_simulated);
-}
-
-auto MoonrakerClientMock::tool_offset(int tool, helix::Axis axis) const -> double {
-    return impl_->tool_offset(tool, axis);
-}
-
-auto MoonrakerClientMock::tool_offset_seed(int tool, helix::Axis axis) -> double {
-    return Impl::tool_offset_seed(tool, axis);
-}
-
-auto MoonrakerClientMock::tool_offset_param(helix::Axis axis) -> const char* {
-    return Impl::tool_offset_param(axis);
-}
-
-auto MoonrakerClientMock::simulate_tool_offset_calibration(
-    const std::string& script, helix::SharedCallback<void(const nlohmann::json&)> success_cb,
-    helix::SharedCallback<void(const MoonrakerError&)> error_cb) -> bool {
-    return impl_->simulate_tool_offset_calibration(script, success_cb, error_cb);
-}
-
-auto MoonrakerClientMock::simulate_pa_calibration(
-    const std::string& script, helix::SharedCallback<void(const nlohmann::json&)> success_cb,
-    helix::SharedCallback<void(const MoonrakerError&)> error_cb) -> bool {
-    return impl_->simulate_pa_calibration(script, success_cb, error_cb);
-}
-
-auto MoonrakerClientMock::simulate_nozzle_offset_calibration(
-    const std::string& script, helix::SharedCallback<void(const nlohmann::json&)> success_cb,
-    helix::SharedCallback<void(const MoonrakerError&)> error_cb) -> bool {
-    return impl_->simulate_nozzle_offset_calibration(script, success_cb, error_cb);
-}
-
-auto MoonrakerClientMock::simulate_indx_blocking(
-    const std::string& script, helix::SharedCallback<void(const nlohmann::json&)> success_cb,
-    helix::SharedCallback<void(const MoonrakerError&)> error_cb) -> bool {
-    return impl_->simulate_indx_blocking(script, success_cb, error_cb);
-}
-
-auto MoonrakerClientMock::run_gcode_script_lines(const std::string& script,
-                                                 size_t start) -> GcodeScriptRun {
-    return impl_->run_gcode_script_lines(script, start);
-}
-
-auto MoonrakerClientMock::answer_gcode_script(
-    const std::string& script, const GcodeScriptRun& run,
-    const helix::rpc_error_policy::CallerIntent& intent,
-    const helix::SharedCallback<void(const nlohmann::json&)>& success_cb,
-    const helix::SharedCallback<void(const MoonrakerError&)>& error_cb) -> void {
-    return impl_->answer_gcode_script(script, run, intent, success_cb, error_cb);
-}
-
-auto MoonrakerClientMock::hold_medusa_reply(
-    std::string script, size_t resume_at, helix::rpc_error_policy::CallerIntent intent,
-    helix::SharedCallback<void(const nlohmann::json&)> success_cb,
-    helix::SharedCallback<void(const MoonrakerError&)> error_cb) -> void {
-    return impl_->hold_medusa_reply(std::move(script), resume_at, intent, success_cb, error_cb);
-}
-
-auto MoonrakerClientMock::sync_medusa_toolchanger_tool() -> int {
-    return impl_->sync_medusa_toolchanger_tool();
-}
-
-auto MoonrakerClientMock::medusa_tool_count() -> int {
-    return Impl::medusa_tool_count();
-}
-
-auto MoonrakerClientMock::nozzle_offset(int head) const -> std::array<double, 3> {
-    return impl_->nozzle_offset(head);
-}
-
-auto MoonrakerClientMock::nozzle_calibration_active() const -> bool {
-    return impl_->nozzle_calibration_active();
-}
-
-auto MoonrakerClientMock::nozzle_properties(int head) const -> std::pair<double, std::string> {
-    return impl_->nozzle_properties(head);
-}
-
-auto MoonrakerClientMock::set_nozzle_properties(const nlohmann::json& params) -> nlohmann::json {
-    return impl_->set_nozzle_properties(params);
-}
-
-auto MoonrakerClientMock::tool_offset_axis(const std::string& param) -> std::optional<helix::Axis> {
-    return Impl::tool_offset_axis(param);
-}
-
-auto MoonrakerClientMock::save_config_pending() const -> bool {
-    return impl_->save_config_pending();
-}
-
-auto MoonrakerClientMock::save_config_pending_items() const -> nlohmann::json {
-    return impl_->save_config_pending_items();
-}
-
-auto MoonrakerClientMock::trigger_restart(bool is_firmware) -> void {
-    return impl_->trigger_restart(is_firmware);
-}
-
-auto MoonrakerClientMock::medusa_status_json() const -> nlohmann::json {
-    return impl_->medusa_status_json();
-}
-
-auto MoonrakerClientMock::is_mock_openams() const -> bool {
-    return impl_->is_mock_openams();
-}
-
-auto MoonrakerClientMock::openams_status_json() const -> nlohmann::json {
-    return impl_->openams_status_json();
-}
-
-auto MoonrakerClientMock::u1_feed_side_json(int ext) const -> nlohmann::json {
-    return impl_->u1_feed_side_json(ext);
-}
-
-auto MoonrakerClientMock::is_mock_lane_status() const -> bool {
-    return impl_->is_mock_lane_status();
-}
-
-auto MoonrakerClientMock::lane_status_json() const -> nlohmann::json {
-    return impl_->lane_status_json();
-}
-
-auto MoonrakerClientMock::is_mock_ace() const -> bool {
-    return impl_->is_mock_ace();
-}
-
-auto MoonrakerClientMock::ace_status_json() const -> nlohmann::json {
-    return impl_->ace_status_json();
-}
-
-auto MoonrakerClientMock::lane_tags_json() const -> nlohmann::json {
-    return impl_->lane_tags_json();
-}
-
-auto MoonrakerClientMock::is_mock_happy_hare() const -> bool {
-    return impl_->is_mock_happy_hare();
-}
-
-auto MoonrakerClientMock::happy_hare_mmu_status() const -> nlohmann::json {
-    return impl_->happy_hare_mmu_status();
-}
-
-auto MoonrakerClientMock::happy_hare_status_json() const -> nlohmann::json {
-    return impl_->happy_hare_status_json();
-}
-
-auto MoonrakerClientMock::happy_hare_config_sections() const -> nlohmann::json {
-    return impl_->happy_hare_config_sections();
-}
-
-auto MoonrakerClientMock::happy_hare_load_tool_now(int tool) -> void {
-    return impl_->happy_hare_load_tool_now(tool);
-}
-
-auto MoonrakerClientMock::openams_shared_lane_units() -> bool {
-    return Impl::openams_shared_lane_units();
-}
-
-auto MoonrakerClientMock::openams_two_lane_units() -> bool {
-    return Impl::openams_two_lane_units();
-}
-
-auto MoonrakerClientMock::openams_fleet_lane_units() -> bool {
-    return Impl::openams_fleet_lane_units();
-}
-
-auto MoonrakerClientMock::openams_plugin_units() -> bool {
-    return Impl::openams_plugin_units();
-}
-
-auto MoonrakerClientMock::openams_unit_count() -> int {
-    return Impl::openams_unit_count();
-}
-
-auto MoonrakerClientMock::openams_slot_count() -> int {
-    return Impl::openams_slot_count();
-}
-
-auto MoonrakerClientMock::zmod_color_status() const -> json {
-    return impl_->zmod_color_status();
-}
-
-auto MoonrakerClientMock::zmod_ifs_status() const -> json {
-    return impl_->zmod_ifs_status();
-}
-
-auto MoonrakerClientMock::pa_latch_pin_status(const std::string& object) const -> json {
-    return impl_->pa_latch_pin_status(object);
-}
-
-auto MoonrakerClientMock::toolhead_extruder() const -> std::string {
-    return impl_->toolhead_extruder();
-}
-
-auto MoonrakerClientMock::set_zmod_active_tool(int tool) -> void {
-    return impl_->set_zmod_active_tool(tool);
-}
-
-auto MoonrakerClientMock::set_pa_verdicts(std::vector<int> verdicts) -> void {
-    return impl_->set_pa_verdicts(std::move(verdicts));
-}
-
-auto MoonrakerClientMock::pin_watch_status_json() const -> nlohmann::json {
-    return impl_->pin_watch_status_json();
-}
-
-auto MoonrakerClientMock::medusa_macro_status_json() const -> nlohmann::json {
-    return impl_->medusa_macro_status_json();
-}
-
-auto MoonrakerClientMock::medusa_nozzle_temp(int tool) const -> double {
-    return impl_->medusa_nozzle_temp(tool);
-}
-
-auto MoonrakerClientMock::secondary_extruder_temp(int index) const -> double {
-    return impl_->secondary_extruder_temp(index);
-}
-
-auto MoonrakerClientMock::toolchanger_fan_status(double part_speed) const -> nlohmann::json {
-    return impl_->toolchanger_fan_status(part_speed);
-}
-
-auto MoonrakerClientMock::secondary_extruder_target(int index) const -> double {
-    return impl_->secondary_extruder_target(index);
-}
-
-auto MoonrakerClientMock::defect_detection_status() const -> nlohmann::json {
-    return impl_->defect_detection_status();
-}
-
-auto MoonrakerClientMock::purifier_status() const -> nlohmann::json {
-    return impl_->purifier_status();
-}
-
-auto MoonrakerClientMock::is_mock_toolchanger() const -> bool {
-    return impl_->is_mock_toolchanger();
-}
-
-auto MoonrakerClientMock::has_toolchanger_tool_fans() const -> bool {
-    return impl_->has_toolchanger_tool_fans();
-}
-
-auto MoonrakerClientMock::mock_medusa_variant() -> MedusaVariant {
-    return Impl::mock_medusa_variant();
-}
-
-auto MoonrakerClientMock::medusa_place_tools_by_hand(int tool) -> void {
-    return impl_->medusa_place_tools_by_hand(tool);
-}
-
-auto MoonrakerClientMock::is_mock_medusahc() const -> bool {
-    return impl_->is_mock_medusahc();
-}
-
-auto MoonrakerClientMock::medusa_config_sections() const -> json {
-    return impl_->medusa_config_sections();
-}
-
-auto MoonrakerClientMock::build_historical_temperature_store() const -> TemperatureStore {
-    return impl_->build_historical_temperature_store();
 }
 
 auto MoonrakerClientMock::last_send_timeout_ms() const -> uint32_t {
@@ -881,32 +311,8 @@ auto MoonrakerClientMock::set_openams_spoolman(bool present) -> void {
     return impl_->set_openams_spoolman(present);
 }
 
-auto MoonrakerClientMock::openams_spoolman() const -> bool {
-    return impl_->openams_spoolman();
-}
-
-auto MoonrakerClientMock::set_openams_spoolman_status(json status) -> void {
-    return impl_->set_openams_spoolman_status(std::move(status));
-}
-
-auto MoonrakerClientMock::openams_spoolman_status() const -> const json& {
-    return impl_->openams_spoolman_status();
-}
-
-auto MoonrakerClientMock::openams_spoolman_edits() const -> const std::vector<json>& {
-    return impl_->openams_spoolman_edits();
-}
-
-auto MoonrakerClientMock::record_openams_spoolman_edit(const json& params) -> void {
-    return impl_->record_openams_spoolman_edit(params);
-}
-
 auto MoonrakerClientMock::set_update_manager_busy(bool busy) -> void {
     return impl_->set_update_manager_busy(busy);
-}
-
-auto MoonrakerClientMock::update_manager_busy() const -> bool {
-    return impl_->update_manager_busy();
 }
 
 auto MoonrakerClientMock::set_update_manager_entries(
@@ -918,30 +324,9 @@ auto MoonrakerClientMock::seed_update_manager_demo() -> void {
     return impl_->seed_update_manager_demo();
 }
 
-auto MoonrakerClientMock::update_manager_entries() const -> std::map<std::string, MockUpdateEntry> {
-    return impl_->update_manager_entries();
-}
-
-auto MoonrakerClientMock::start_update_manager_job(
-    const std::string& name, helix::SharedCallback<void(const json&)> done) -> bool {
-    return impl_->start_update_manager_job(name, done);
-}
-
-auto MoonrakerClientMock::last_update_refresh_name() const -> const std::string& {
-    return impl_->last_update_refresh_name();
-}
-
-auto MoonrakerClientMock::record_update_refresh(std::string name) -> void {
-    return impl_->record_update_refresh(std::move(name));
-}
-
 auto MoonrakerClientMock::set_mock_file_analysis(const std::string& filename,
                                                  const json& result) -> void {
     return impl_->set_mock_file_analysis(filename, result);
-}
-
-auto MoonrakerClientMock::mock_file_analysis(const std::string& filename) const -> json {
-    return impl_->mock_file_analysis(filename);
 }
 
 auto MoonrakerClientMock::mock_db_set(const std::string& ns, const std::string& key,
@@ -968,18 +353,9 @@ auto MoonrakerClientMock::force_next_gcode_error_after_send(
     return impl_->force_next_gcode_error_after_send(type, message, script_substr);
 }
 
-auto MoonrakerClientMock::take_forced_gcode_error(const std::string& script, bool* after_send)
-    -> std::optional<MoonrakerError> {
-    return impl_->take_forced_gcode_error(script, after_send);
-}
-
 auto MoonrakerClientMock::force_next_gcode_dropped_response(const std::string& script_substr)
     -> void {
     return impl_->force_next_gcode_dropped_response(script_substr);
-}
-
-auto MoonrakerClientMock::take_forced_gcode_drop(const std::string& script) -> bool {
-    return impl_->take_forced_gcode_drop(script);
 }
 
 auto MoonrakerClientMock::force_next_gcode_console_reply(const std::string& script_substr,
@@ -987,35 +363,12 @@ auto MoonrakerClientMock::force_next_gcode_console_reply(const std::string& scri
     return impl_->force_next_gcode_console_reply(script_substr, line);
 }
 
-auto MoonrakerClientMock::force_next_mesh_calibration(const std::string& script_substr,
-                                                      const std::string& profile) -> void {
-    return impl_->force_next_mesh_calibration(script_substr, profile);
-}
-
-auto MoonrakerClientMock::take_forced_mesh_calibration(const std::string& line)
-    -> std::optional<std::string> {
-    return impl_->take_forced_mesh_calibration(line);
-}
-
-auto MoonrakerClientMock::take_forced_console_reply(const std::string& script)
-    -> std::optional<std::string> {
-    return impl_->take_forced_console_reply(script);
-}
-
 auto MoonrakerClientMock::gcode_script_history() const -> const std::vector<std::string>& {
     return impl_->gcode_script_history();
 }
 
-auto MoonrakerClientMock::pa_sweep_armed() const -> bool {
-    return impl_->pa_sweep_armed();
-}
-
 auto MoonrakerClientMock::clear_gcode_script_history() -> void {
     return impl_->clear_gcode_script_history();
-}
-
-auto MoonrakerClientMock::record_gcode_script(const std::string& script) -> void {
-    return impl_->record_gcode_script(script);
 }
 
 auto MoonrakerClientMock::add_active_gcode_tool_observer(std::function<void(int, uint32_t)> cb)
@@ -1031,99 +384,6 @@ auto MoonrakerClientMock::toolchanger_tool() const -> int {
     return impl_->toolchanger_tool();
 }
 
-auto MoonrakerClientMock::posted_webcams() -> PostedWebcams& {
-    return impl_->posted_webcams();
-}
-
-auto MoonrakerClientMock::cfs_toolhead_filament_detected() const -> bool {
-    return impl_->cfs_toolhead_filament_detected();
-}
-
-auto MoonrakerClientMock::is_mock_multiace() const -> bool {
-    return impl_->is_mock_multiace();
-}
-
-auto MoonrakerClientMock::multiace_status_json() const -> nlohmann::json {
-    return impl_->multiace_status_json();
-}
-
-auto MoonrakerClientMock::is_mock_reforge_afc() const -> bool {
-    return impl_->is_mock_reforge_afc();
-}
-
-auto MoonrakerClientMock::reforge_afc_status_json() const -> nlohmann::json {
-    return impl_->reforge_afc_status_json();
-}
-
-auto MoonrakerClientMock::reforge_afc_config_sections() const -> nlohmann::json {
-    return impl_->reforge_afc_config_sections();
-}
-
-auto MoonrakerClientMock::is_mock_u1_snapswap() const -> bool {
-    return impl_->is_mock_u1_snapswap();
-}
-
-auto MoonrakerClientMock::u1_snapswap_status_json() const -> nlohmann::json {
-    return impl_->u1_snapswap_status_json();
-}
-
-auto MoonrakerClientMock::mock_ams_hardware_status() const -> nlohmann::json {
-    return impl_->mock_ams_hardware_status();
-}
-
-auto MoonrakerClientMock::merge_mock_ams_hardware_status(nlohmann::json& into,
-                                                         const nlohmann::json* only) const -> void {
-    return impl_->merge_mock_ams_hardware_status(into, only);
-}
-
-auto MoonrakerClientMock::is_mock_afc_boxturtle() const -> bool {
-    return impl_->is_mock_afc_boxturtle();
-}
-
-auto MoonrakerClientMock::is_mock_afc_ace() const -> bool {
-    return impl_->is_mock_afc_ace();
-}
-
-auto MoonrakerClientMock::afc_boxturtle_status_json() const -> nlohmann::json {
-    return impl_->afc_boxturtle_status_json();
-}
-
-auto MoonrakerClientMock::afc_status_json() const -> nlohmann::json {
-    return impl_->afc_status_json();
-}
-
-auto MoonrakerClientMock::is_mock_indx() const -> bool {
-    return impl_->is_mock_indx();
-}
-
 auto MoonrakerClientMock::extruder_target() const -> double {
     return impl_->extruder_target();
-}
-
-auto MoonrakerClientMock::indx_status_json() const -> nlohmann::json {
-    return impl_->indx_status_json();
-}
-
-auto MoonrakerClientMock::current_display_message() const -> json {
-    return impl_->current_display_message();
-}
-
-auto MoonrakerClientMock::print_start_display_message(uint8_t simulated_phase) -> const char* {
-    return Impl::print_start_display_message(simulated_phase);
-}
-
-auto MoonrakerClientMock::material_zoffset_mock() -> MaterialZOffsetMock {
-    return Impl::material_zoffset_mock();
-}
-
-auto MoonrakerClientMock::material_zoffset_status_json() const -> json {
-    return impl_->material_zoffset_status_json();
-}
-
-auto MoonrakerClientMock::material_zoffset_config_files() -> std::map<std::string, std::string> {
-    return Impl::material_zoffset_config_files();
-}
-
-auto MoonrakerClientMock::kalico_heater_config_files() -> std::map<std::string, std::string> {
-    return Impl::kalico_heater_config_files();
 }

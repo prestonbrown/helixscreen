@@ -62,7 +62,8 @@ void register_print_handlers(std::unordered_map<std::string, MethodHandler>& reg
 
         // A MedusaHC swap blocks its script until the docks confirm it, so a
         // run that starts one stops there and is answered when the swap ends.
-        MoonrakerClientMock::GcodeScriptRun run = self->impl().run_gcode_script_lines(script, 0);
+        MoonrakerClientMock::Impl::GcodeScriptRun run =
+            self->impl().run_gcode_script_lines(script, 0);
         if (run.result == 0 && run.resume_at != std::string::npos) {
             self->impl().hold_medusa_reply(script, run.resume_at,
                                            self->impl().current_send_intent(),
@@ -270,7 +271,7 @@ void register_print_handlers(std::unordered_map<std::string, MethodHandler>& reg
 // reading the latch after the loop would return whatever the trailing G90
 // left behind - empty - and the caller would render "An unknown error
 // occurred." instead of the real rejection.
-MoonrakerClientMock::GcodeScriptRun
+MoonrakerClientMock::Impl::GcodeScriptRun
 MoonrakerClientMock::Impl::run_gcode_script_lines(const std::string& script, size_t start) {
     GcodeScriptRun run;
     size_t line_start = start;

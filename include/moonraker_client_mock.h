@@ -57,17 +57,6 @@ using MethodHandler =
                        helix::SharedCallback<void(const MoonrakerError&)>)>;
 } // namespace mock_internal
 
-/// Failure modes the TEST_RESONANCES simulation can be switched to.
-enum class BeltMockFailure { // NAMESPACE_OK: sits beside MoonrakerClientMock, this header's
-                             // global-scope mock API
-    NONE,                    ///< Normal sweep: console lines plus a written CSV
-    STALL,                   ///< Sweep dies at its midpoint; no file is ever reported
-    NO_FILE,                 ///< Terminal line names a path that was never written
-    MULTICHIP,               ///< CSV carries per-chip columns instead of a summed psd_xyz
-    ERROR,                   ///< Sweep dies after 3 lines with an adxl345 id mismatch
-    KALICO,                  ///< Kalico dialect: two-part axis names, extra accel_per_hz column
-};
-
 /**
  * @brief Mock Moonraker client for testing without real printer connection
  *
@@ -234,13 +223,6 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
     /// The state_message printer.info reports while Klippy is in ERROR. Empty
     /// keeps the generic text. Set before connecting: not synchronised.
     void set_klippy_error_message(std::string message);
-    const std::string& klippy_error_message() const;
-    bool are_motors_enabled() const;
-    std::string get_homed_axes() const;
-    void set_idle_timeout_seconds(uint32_t seconds);
-    uint32_t get_idle_timeout_seconds() const;
-    bool is_idle_timeout_triggered() const;
-    void reset_idle_timeout();
 
     /**
      * @brief Get current layer number in simulated print
@@ -424,10 +406,6 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
      * getenv() there races a test's setenv() on the main thread.
      */
     std::string kinematics() const;
-    static bool mock_toolchanger_selected();
-    static bool mock_vrtx_selected();
-    [[nodiscard]] static int toolchanger_tool_count();
-    static constexpr int kToolchangerMaxTools = 8;
 
     /**
      * @brief Start temperature simulation loop
@@ -474,7 +452,6 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
      * @param target Target temperature in Celsius
      */
     void set_chamber_target(double target);
-    json chamber_route_set_target(double target);
 
     // ========== Test Helpers ==========
 
@@ -570,10 +547,6 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
      * @param configured True if input shaper is configured (default: true)
      */
     void set_input_shaper_configured(bool configured);
-    void set_input_shaper_values(const std::string& type_x, double freq_x,
-                                 const std::string& type_y, double freq_y);
-    [[nodiscard]] json build_input_shaper_config() const;
-    void set_shaper_csv_writable(bool writable);
 
     /**
      * @brief Path the mock writes SHAPER_CALIBRATE data to, for @p axis_lower
@@ -597,26 +570,12 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
      * strand its files in /tmp, since each process writes its own path).
      */
     static void remove_shaper_csvs();
-    void set_resonance_sweep_range(double min_freq, double max_freq);
-    void set_resonance_sweep_range(double min_freq, double max_freq, double hz_per_sec);
-    [[nodiscard]] double get_resonance_min_freq() const;
-    [[nodiscard]] double get_resonance_max_freq() const;
-    [[nodiscard]] double get_resonance_hz_per_sec() const;
-    void set_resonance_probe_points(bool reported);
-    [[nodiscard]] json resonance_tester_settings() const;
-    [[nodiscard]] float belt_peak_hz(char path) const;
-    void set_belt_peaks_hz(float a_hz, float b_hz);
-    void set_belt_tune_script(char path_letter, std::vector<float> peaks_hz);
-    void apply_belt_tune_script(const std::string& spec);
-    void set_belt_failure(BeltMockFailure f);
-    void set_belt_line_interval_ms(uint32_t ms);
 
     /// SHAPER_CALIBRATE plays whole-Hz sweep lines at the cadence
     /// TEST_RESONANCES uses (hz_per_sec and the sim speed) instead of the
     /// compact 20-line transcript, so the live preview has a sweep to follow.
     /// MoonrakerManager turns it on for the app; unit tests keep the compact one.
     void set_shaper_sweep_realtime(bool realtime);
-    [[nodiscard]] helix::calibration::MockSweepResponse active_sweep_response() const;
 
     /// The live preview's stream for a sweep of this mock: MockAccelBatchSource
     /// over active_sweep_response() at this mock's sim speed.
@@ -646,7 +605,6 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
      * Z_OFFSET_APPLY_PROBE.
      */
     void set_gcode_command_unregistered(const std::string& command);
-    [[nodiscard]] bool is_gcode_command_unregistered(const std::string& command) const;
 
     /**
      * @brief Report stepper_z position_endstop as JSON null, or as a number
@@ -659,17 +617,13 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
      * @param null_endstop True to emit null, false to emit a number
      */
     void set_stepper_z_endstop_null(bool null_endstop);
-    [[nodiscard]] bool is_stepper_z_endstop_null() const;
-    [[nodiscard]] nlohmann::json stepper_z_position_endstop() const;
 
     /// Fan a Kalico-mode [extruder] names as `cooling_fan`; "" leaves the key out.
     void set_extruder_cooling_fan(std::string fan);
-    [[nodiscard]] const std::string& extruder_cooling_fan() const;
 
     /// The `control` a Kalico-mode [extruder] reports: "mpc" unless set here or
     /// by HELIX_MOCK_KALICO_CONTROL, so a Kalico printer still on PID can be mocked.
     void set_extruder_control(std::string control);
-    [[nodiscard]] std::string kalico_extruder_control() const;
 
     /**
      * @brief Override the extruder max_temp reported in configfile.settings
@@ -682,7 +636,6 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
      * @param max_temp Extruder max_temp in celsius (default: 300.0)
      */
     void set_extruder_max_temp(double max_temp);
-    [[nodiscard]] double get_extruder_max_temp() const;
 
     /**
      * @brief Override the extruder min_temp reported in configfile.settings
@@ -694,7 +647,6 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
      * @param min_temp Extruder min_temp in celsius (default: 0.0)
      */
     void set_extruder_min_temp(double min_temp);
-    [[nodiscard]] double get_extruder_min_temp() const;
 
     /**
      * @brief Override the extruder min_extrude_temp reported in configfile.settings
@@ -702,7 +654,6 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
      * @param min_extrude_temp Extruder min_extrude_temp in celsius (default: 170.0)
      */
     void set_extruder_min_extrude_temp(double min_extrude_temp);
-    [[nodiscard]] double get_extruder_min_extrude_temp() const;
 
     /**
      * @brief Report an extra section in configfile.settings, replacing any the mock
@@ -712,23 +663,6 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
      * @param settings Its parsed settings
      */
     void set_config_settings_section(const std::string& name, const json& settings);
-    [[nodiscard]] const json& extra_config_settings() const;
-    [[nodiscard]] static bool skip_wrappers_loaded();
-    [[nodiscard]] json skip_wrapper_sections() const;
-    [[nodiscard]] json skip_wrapper_status() const;
-    [[nodiscard]] static bool layer_pause_macros_loaded();
-    [[nodiscard]] json layer_pause_status() const;
-    static void append_layer_pause_objects(json& objects);
-    void layer_pause_on_layer(int previous_layer, int current_layer);
-    void reset_layer_pause();
-    [[nodiscard]] json mock_plr_feature_entry();
-    [[nodiscard]] bool mock_plr_interrupted() const;
-    [[nodiscard]] bool mock_plr_saving();
-    void mock_plr_request(const std::string& method, const json& params,
-                          helix::SharedCallback<void(const json&)> success_cb,
-                          helix::SharedCallback<void(const MoonrakerError&)> error_cb);
-    bool consume_skip(helix::skip_wrappers::Op op);
-    static void append_skip_wrapper_objects(json& objects);
 
     /**
      * @brief Report a status object from printer.objects.query, replacing any
@@ -738,24 +672,17 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
      * @param status Its status fields; served only when a query asks for the object
      */
     void set_object_status(const std::string& name, const json& status);
-    [[nodiscard]] const json& object_status_overrides() const;
-    [[nodiscard]] bool is_accelerometer_available() const;
-    [[nodiscard]] bool is_input_shaper_configured() const;
 
     /// Test seam: extra top-level members server.info's result carries, the way
     /// a firmware fork's Moonraker adds its own (Z-Mod's `zmod.features`).
     void set_mock_server_info_extra(nlohmann::json extra);
-    [[nodiscard]] const nlohmann::json& mock_server_info_extra() const;
 
     /// Test seam: drive the Spoolman component in and out of server.info so the
     /// REAL discovery sequence's spoolman branch can be exercised both ways.
     void set_mock_spoolman_enabled(bool enabled);
-    [[nodiscard]] bool is_mock_spoolman_enabled() const;
 
     /// The Spoolman server behind server.spoolman.*, for tests to seed and inspect
     MockSpoolmanServer& spoolman_mock();
-    [[nodiscard]] const std::vector<WebcamInfo>& mock_webcams() const;
-    [[nodiscard]] static std::vector<WebcamInfo> parse_mock_webcams(const char* spec);
 
     // ========== Internal API (for use by method handler modules) ==========
 
@@ -769,8 +696,6 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
      * @return true if print started successfully, false on error
      */
     bool start_print_internal(const std::string& filename);
-    bool pause_print_internal();
-    bool resume_print_internal();
 
     /**
      * @brief Cancel current print (internal implementation)
@@ -780,8 +705,6 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
      * @return true if print was cancelled, false if no active print
      */
     bool cancel_print_internal();
-    void emergency_stop_internal();
-    bool toggle_filament_runout();
 
     /**
      * @brief Override base class simulation method
@@ -817,14 +740,12 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
     [[nodiscard]] const BedMeshProfile& get_active_bed_mesh() const;
 
     [[nodiscard]] const std::vector<std::string>& get_bed_mesh_profiles() const;
-    [[nodiscard]] json bed_mesh_status() const;
 
     /**
      * @brief Check if bed mesh data is available
      * @return true if a valid bed mesh profile has been loaded
      */
     [[nodiscard]] bool has_bed_mesh() const;
-    [[nodiscard]] bool has_motors_sync() const;
 
     /**
      * @brief Serve configfile.settings.bed_mesh.probe_count from objects.query
@@ -835,7 +756,6 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
      * bed_mesh probe_count.
      */
     void set_config_bed_mesh_probe_count(int first, int second);
-    [[nodiscard]] const std::pair<int, int>* config_bed_mesh_probe_count() const;
 
     // ========================================================================
     // Test Helpers - Public dispatch for test injection
@@ -850,148 +770,6 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
      * @param line G-code response line to dispatch
      */
     void dispatch_gcode_response(const std::string& line);
-    void append_chamber_backend_status(json& status_obj, double sim_time,
-                                       const json* requested = nullptr) const;
-    void append_aux_heater_status(json& status_obj, double dt);
-    bool set_aux_heater_target(const std::string& bare_name, double target);
-    std::string chamber_heater_bare_name() const;
-    std::string chamber_filter_pin_object() const;
-    bool led_effect_enabled(const std::string& object_name) const;
-
-    /// An extruder's pressure advance K and smooth time, as SET_PRESSURE_ADVANCE
-    /// last left them. An extruder never set reads the config default.
-    ///
-    /// `model` is Classic unless HELIX_MOCK_PA_MODEL selects a model-aware
-    /// firmware; `advance` is K under Classic/Linear and linear_advance under a
-    /// nonlinear model, as SET_PRESSURE_ADVANCE ADVANCE= sets it.
-    /// The firmware being simulated: Classic has no selectable model.
-    enum class PaModelKind { Classic, Linear, Tanh, Recipr };
-    struct PressureAdvance {
-        double advance = 0.04;
-        double smooth_time = 0.04;
-        PaModelKind model = PaModelKind::Classic;
-        double offset = 0.0;
-        double velocity = 1.0;
-        double time_offset = 0.0;
-    };
-    PressureAdvance pressure_advance_for(const std::string& extruder) const;
-    static json pressure_advance_status(const PressureAdvance& pa);
-    static bool pa_test_enabled();
-    void step_printing(double dt_simulated);
-    double tool_offset(int tool, helix::Axis axis) const;
-    static double tool_offset_seed(int tool, helix::Axis axis);
-    static const char* tool_offset_param(helix::Axis axis);
-    bool
-    simulate_tool_offset_calibration(const std::string& script,
-                                     helix::SharedCallback<void(const nlohmann::json&)> success_cb,
-                                     helix::SharedCallback<void(const MoonrakerError&)> error_cb);
-    bool simulate_pa_calibration(const std::string& script,
-                                 helix::SharedCallback<void(const nlohmann::json&)> success_cb,
-                                 helix::SharedCallback<void(const MoonrakerError&)> error_cb);
-    bool simulate_nozzle_offset_calibration(
-        const std::string& script, helix::SharedCallback<void(const nlohmann::json&)> success_cb,
-        helix::SharedCallback<void(const MoonrakerError&)> error_cb);
-    bool simulate_indx_blocking(const std::string& script,
-                                helix::SharedCallback<void(const nlohmann::json&)> success_cb,
-                                helix::SharedCallback<void(const MoonrakerError&)> error_cb);
-
-    /// A printer.gcode.script run line by line, as Klipper runs it.
-    struct GcodeScriptRun {
-        int result = 0;
-        std::string error; ///< The first rejected line's message
-        /// Where the script resumes once the MedusaHC swap a line started has
-        /// ended; npos when every line ran.
-        size_t resume_at = std::string::npos;
-    };
-    GcodeScriptRun run_gcode_script_lines(const std::string& script, size_t start);
-    void answer_gcode_script(const std::string& script, const GcodeScriptRun& run,
-                             const helix::rpc_error_policy::CallerIntent& intent,
-                             const helix::SharedCallback<void(const nlohmann::json&)>& success_cb,
-                             const helix::SharedCallback<void(const MoonrakerError&)>& error_cb);
-    void hold_medusa_reply(std::string script, size_t resume_at,
-                           helix::rpc_error_policy::CallerIntent intent,
-                           helix::SharedCallback<void(const nlohmann::json&)> success_cb,
-                           helix::SharedCallback<void(const MoonrakerError&)> error_cb);
-    int sync_medusa_toolchanger_tool();
-    [[nodiscard]] static int medusa_tool_count();
-    static constexpr int kMedusaMaxTools = 6;
-    /// MHC_RESUME refuses to re-pick a tool whose nozzle is at or below this.
-    static constexpr int kMedusaResumeMinNozzleC = 190;
-    [[nodiscard]] std::array<double, 3> nozzle_offset(int head) const;
-    [[nodiscard]] bool nozzle_calibration_active() const;
-    [[nodiscard]] std::pair<double, std::string> nozzle_properties(int head) const;
-    nlohmann::json set_nozzle_properties(const nlohmann::json& params);
-    static std::optional<helix::Axis> tool_offset_axis(const std::string& param);
-    bool save_config_pending() const;
-    nlohmann::json save_config_pending_items() const;
-    void trigger_restart(bool is_firmware);
-    nlohmann::json medusa_status_json() const;
-    bool is_mock_openams() const;
-    [[nodiscard]] nlohmann::json openams_status_json() const;
-    [[nodiscard]] nlohmann::json u1_feed_side_json(int ext) const;
-    bool is_mock_lane_status() const;
-    [[nodiscard]] nlohmann::json lane_status_json() const;
-    bool is_mock_ace() const;
-    [[nodiscard]] nlohmann::json ace_status_json() const;
-    /// The tag reader beside the lane_status mock: a `lane_tags <name>` object
-    /// (SPEC.md §2.4) reporting a tag on lane1 and the UID last read on lane2.
-    static constexpr const char* kMockLaneTagsObject = "lane_tags mock_reader";
-    [[nodiscard]] nlohmann::json lane_tags_json() const;
-    bool is_mock_happy_hare() const;
-    [[nodiscard]] nlohmann::json happy_hare_mmu_status() const;
-    [[nodiscard]] nlohmann::json happy_hare_status_json() const;
-    [[nodiscard]] nlohmann::json happy_hare_config_sections() const;
-    void happy_hare_load_tool_now(int tool);
-    [[nodiscard]] static bool openams_shared_lane_units();
-    [[nodiscard]] static bool openams_two_lane_units();
-    [[nodiscard]] static bool openams_fleet_lane_units();
-    [[nodiscard]] static bool openams_plugin_units();
-    [[nodiscard]] static int openams_unit_count();
-    [[nodiscard]] static int openams_slot_count();
-    json zmod_color_status() const;
-    json zmod_ifs_status() const;
-    json pa_latch_pin_status(const std::string& object) const;
-    std::string toolhead_extruder() const;
-    void set_zmod_active_tool(int tool);
-    void set_pa_verdicts(std::vector<int> verdicts);
-    nlohmann::json pin_watch_status_json() const;
-    nlohmann::json medusa_macro_status_json() const;
-    [[nodiscard]] double medusa_nozzle_temp(int tool) const;
-    [[nodiscard]] double secondary_extruder_temp(int index) const;
-    [[nodiscard]] nlohmann::json toolchanger_fan_status(double part_speed) const;
-    [[nodiscard]] double secondary_extruder_target(int index) const;
-    nlohmann::json defect_detection_status() const;
-    nlohmann::json purifier_status() const;
-
-    /// The U1 top module's purifier as firmware 2.x keeps it: presence, mode and
-    /// the two fans' speeds, with the inner fan's work time accruing in the
-    /// recirculating modes (2 and 3).
-    struct MockPurifier {
-        bool present = true;
-        int mode = 0;
-        double exhaust = 0.0; ///< 0..1
-        double inner = 0.0;   ///< 0..1
-        double desired_c = 0.0;
-        double critical_c = 0.0;
-        double work_s = 0.0;
-    };
-    bool is_mock_toolchanger() const;
-    bool has_toolchanger_tool_fans() const;
-
-    /**
-     * @brief Which MedusaHC shipping configuration the mock emulates.
-     *
-     * Irbis3D's Python controller runs with or without klipper-toolchanger (see
-     * docs/devel/FILAMENT_BACKEND_MEDUSAHC.md). Each variant emits the object set
-     * its configuration has, so toolchanger_addon's detection and swap command
-     * routing run outside the unit tests too.
-     */
-    using MedusaVariant = helix::mock::MedusaVariant;
-    static MedusaVariant mock_medusa_variant();
-    void medusa_place_tools_by_hand(int tool);
-    bool is_mock_medusahc() const;
-    [[nodiscard]] json medusa_config_sections() const;
-    TemperatureStore build_historical_temperature_store() const;
 
     /// Test inspection: the most recent timeout_ms passed to the 5-arg send_jsonrpc().
     /// 0 means either "not yet called" or "caller relied on default".
@@ -1038,25 +816,9 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
     /// Test helper: whether the openams `[openams_spoolman]` Moonraker
     /// component is loaded. Absent, its methods answer "Method not found".
     void set_openams_spoolman(bool present);
-    [[nodiscard]] bool openams_spoolman() const;
-    void set_openams_spoolman_status(json status);
-    [[nodiscard]] const json& openams_spoolman_status() const;
-    [[nodiscard]] const std::vector<json>& openams_spoolman_edits() const;
-    void record_openams_spoolman_edit(const json& params);
 
     /// What machine.update.status reports as `busy` (an update_manager job running).
     void set_update_manager_busy(bool busy);
-    [[nodiscard]] bool update_manager_busy() const;
-    /// One update_manager entry as machine.update.status reports it. An empty type
-    /// reports the channel alone.
-    struct MockUpdateEntry {
-        std::string channel;
-        std::string type; ///< configured_type: "git_repo", "web"
-        std::string version;
-        std::string remote_version;
-        int commits_behind = 0;
-        int package_count = 0; ///< type "system": OS packages with updates
-    };
     /// The update_manager entries machine.update.status reports in `version_info`, each
     /// with only the `channel:` Moonraker loaded for it. Empty by default; replaces
     /// every entry.
@@ -1064,16 +826,10 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
     /// What a --test run lists: Klipper, Mainsail and the OS packages with updates,
     /// Moonraker and Fluidd current.
     void seed_update_manager_demo();
-    [[nodiscard]] std::map<std::string, MockUpdateEntry> update_manager_entries() const;
-    bool start_update_manager_job(const std::string& name,
-                                  helix::SharedCallback<void(const json&)> done);
-    [[nodiscard]] const std::string& last_update_refresh_name() const;
-    void record_update_refresh(std::string name);
 
     /// Test helper: what server.helix.analysis answers for @p filename (its
     /// `result`); a null @p result forgets it, and such a file answers pending.
     void set_mock_file_analysis(const std::string& filename, const json& result);
-    [[nodiscard]] json mock_file_analysis(const std::string& filename) const;
 
     /// Test helper: the Moonraker database the server.database.* handlers serve.
     /// Keys are dotted the way Moonraker's are ("a.b" is member b of record a).
@@ -1097,8 +853,6 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
     /// flight, which a caller must tell apart from a refusal before the send.
     void force_next_gcode_error_after_send(MoonrakerErrorType type, const std::string& message,
                                            const std::string& script_substr = "");
-    std::optional<MoonrakerError> take_forced_gcode_error(const std::string& script,
-                                                          bool* after_send = nullptr);
 
     /// Test helper: force the next matching printer.gcode.script RPC to invoke NEITHER
     /// callback — the request is sent, Klipper still runs the gcode, but the RPC
@@ -1108,25 +862,19 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
     /// fires. When @p script_substr is non-empty, only a gcode.script whose script
     /// contains that substring has its response dropped.
     void force_next_gcode_dropped_response(const std::string& script_substr = "");
-    bool take_forced_gcode_drop(const std::string& script);
 
     /// Test helper: when the next printer.gcode.script containing @p script_substr
     /// runs, emit @p line as a gcode response before its RPC answers, the way
     /// Klipper declines a command on the console and still answers `ok`. One-shot.
     void force_next_gcode_console_reply(const std::string& script_substr, const std::string& line);
-    void force_next_mesh_calibration(const std::string& script_substr, const std::string& profile);
-    std::optional<std::string> take_forced_mesh_calibration(const std::string& line);
-    std::optional<std::string> take_forced_console_reply(const std::string& script);
 
     /// Test inspection: every gcode script string passed through the
     /// printer.gcode.script handler, in order. Lets tests assert multi-step
     /// gcode sequences (e.g. the #991 split config-reassert + heat/feed chain).
     const std::vector<std::string>& gcode_script_history() const;
-    bool pa_sweep_armed() const;
 
     /// Test helper: clear the recorded gcode-script history.
     void clear_gcode_script_history();
-    void record_gcode_script(const std::string& script);
     /**
      * @brief Register a callback fired when the simulated print's active gcode
      * tool changes. Used by AmsBackendMock to follow tool state.
@@ -1145,40 +893,8 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
     /// klipper-toolchanger's tool_number as the mock last set it (-1 = none mounted);
     /// T0 at start unless HELIX_MOCK_TOOLCHANGER_TOOL names another.
     [[nodiscard]] int toolchanger_tool() const;
-    /// Entries added through server.webcams.post_item, listed after the HELIX_MOCK_WEBCAMS
-    /// ones. Keyed by uid, or by name, like Moonraker's own registry.
-    struct PostedWebcams {
-        std::mutex mutex;
-        std::vector<nlohmann::json> items;
-        int next_uid = 0;
-    };
-    PostedWebcams& posted_webcams();
-    [[nodiscard]] bool cfs_toolhead_filament_detected() const;
-    bool is_mock_multiace() const;
-    [[nodiscard]] nlohmann::json multiace_status_json() const;
-    bool is_mock_reforge_afc() const;
-    [[nodiscard]] nlohmann::json reforge_afc_status_json() const;
-    [[nodiscard]] nlohmann::json reforge_afc_config_sections() const;
-    bool is_mock_u1_snapswap() const;
-    [[nodiscard]] nlohmann::json u1_snapswap_status_json() const;
-    [[nodiscard]] nlohmann::json mock_ams_hardware_status() const;
-    void merge_mock_ams_hardware_status(nlohmann::json& into,
-                                        const nlohmann::json* only = nullptr) const;
-    bool is_mock_afc_boxturtle() const;
-    bool is_mock_afc_ace() const;
-    [[nodiscard]] nlohmann::json afc_boxturtle_status_json() const;
-    [[nodiscard]] nlohmann::json afc_status_json() const;
-    bool is_mock_indx() const;
     /// The simulated extruder target (0 = off).
     [[nodiscard]] double extruder_target() const;
-    [[nodiscard]] nlohmann::json indx_status_json() const;
-    [[nodiscard]] json current_display_message() const;
-    static const char* print_start_display_message(uint8_t simulated_phase);
-    enum class MaterialZOffsetMock { None, StartPrintVars, HelixMacro };
-    static MaterialZOffsetMock material_zoffset_mock();
-    json material_zoffset_status_json() const;
-    static std::map<std::string, std::string> material_zoffset_config_files();
-    static std::map<std::string, std::string> kalico_heater_config_files();
 
   private:
     friend class helix::MoonrakerClientMockTestAccess;

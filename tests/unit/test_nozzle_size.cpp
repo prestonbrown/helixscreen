@@ -8,6 +8,7 @@
 
 #include "../lvgl_test_fixture.h"
 #include "core/update_queue.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
 #include "nozzle_size.h"
 #include "print_lifecycle_state.h"
@@ -339,7 +340,7 @@ TEST_CASE("nozzle size: discovery finds the command on the K2 persona only", "[n
         CHECK(size_command_state() == CommandProbe::Present);
         helix::ui::UpdateQueue::instance().drain();
         k2.gcode_script("SET_NOZZLE_DIAMETER VALUE=0.6");
-        CHECK(k2.nozzle_properties(0).first == Catch::Approx(0.6));
+        CHECK(k2.impl().nozzle_properties(0).first == Catch::Approx(0.6));
     }
     set_size_command_state(CommandProbe::Unknown);
 }

@@ -21,7 +21,7 @@
 #include <cstdlib>
 #include <cstring>
 
-using ModelKind = MoonrakerClientMock::PaModelKind;
+using ModelKind = MoonrakerClientMock::Impl::PaModelKind;
 
 namespace {
 
@@ -93,7 +93,7 @@ bool MoonrakerClientMock::Impl::pa_test_enabled() {
     return helix::env_flag("HELIX_MOCK_PA_TEST");
 }
 
-MoonrakerClientMock::PressureAdvance
+MoonrakerClientMock::Impl::PressureAdvance
 MoonrakerClientMock::Impl::pressure_advance_for(const std::string& extruder) const {
     std::lock_guard<std::mutex> lock(pressure_advance_mutex_);
     auto it = pressure_advance_.find(extruder);

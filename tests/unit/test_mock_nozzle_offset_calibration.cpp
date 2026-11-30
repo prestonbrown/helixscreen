@@ -18,6 +18,7 @@
 #include "ams_backend_snapmaker.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_error.h"
@@ -89,7 +90,7 @@ struct NozzleCalFixture : public LVGLTestFixture {
             "printer.gcode.script", json{{"script", "EXTRUDER_OFFSET_ACTION_PRESTART"}},
             [](const json&) {}, [](const MoonrakerError&) {});
         process_lvgl(1300);
-        REQUIRE(client.nozzle_calibration_active());
+        REQUIRE(client.impl().nozzle_calibration_active());
     }
 
     void reconcile() {
@@ -134,11 +135,11 @@ TEST_CASE_METHOD(NozzleCalFixture, "mock: a step outside the calibration state i
 
 TEST_CASE_METHOD(NozzleCalFixture, "mock: a full run saves new offsets and leaves the state",
                  "[mock][snapmaker][nozzle_offset]") {
-    const auto before = client.nozzle_offset(2);
+    const auto before = client.impl().nozzle_offset(2);
     runner.start();
     run_to_end();
     REQUIRE(runner.phase() == Runner::Phase::Done);
-    CHECK(client.nozzle_offset(2)[0] != Catch::Approx(before[0]));
+    CHECK(client.impl().nozzle_offset(2)[0] != Catch::Approx(before[0]));
 
     json status;
     client.send_jsonrpc(
@@ -147,7 +148,7 @@ TEST_CASE_METHOD(NozzleCalFixture, "mock: a full run saves new offsets and leave
     process_lvgl(50);
     const auto offsets = offsets_from_query(status);
     REQUIRE(offsets.has_value());
-    CHECK((*offsets)[2][0] == Catch::Approx(client.nozzle_offset(2)[0]));
+    CHECK((*offsets)[2][0] == Catch::Approx(client.impl().nozzle_offset(2)[0]));
 
     // EXIT left the state: the next step is refused again.
     bool refused = false;
@@ -192,7 +193,7 @@ TEST_CASE_METHOD(NozzleCalFixture, "mock: reconcile ends a state a run here left
     mark_exit_pending();
 
     reconcile();
-    CHECK_FALSE(client.nozzle_calibration_active());
+    CHECK_FALSE(client.impl().nozzle_calibration_active());
     CHECK(asked == 0);
     CHECK_FALSE(exit_pending());
 }
@@ -203,28 +204,28 @@ TEST_CASE_METHOD(NozzleCalFixture, "mock: reconcile asks before ending a state n
 
     reconcile();
     CHECK(asked == 1);
-    CHECK(client.nozzle_calibration_active());
+    CHECK(client.impl().nozzle_calibration_active());
 
     // "End calibration".
     send_exit(client);
     process_lvgl(1300);
-    CHECK_FALSE(client.nozzle_calibration_active());
+    CHECK_FALSE(client.impl().nozzle_calibration_active());
 }
 
 TEST_CASE_METHOD(NozzleCalFixture, "mock: connect-time reconcile leaves a live run alone",
                  "[mock][snapmaker][nozzle_offset][reconcile]") {
     runner.start();
     process_lvgl(1300);
-    REQUIRE(client.nozzle_calibration_active());
+    REQUIRE(client.impl().nozzle_calibration_active());
     REQUIRE(run_live());
     mark_exit_pending();
 
     reconcile();
-    CHECK(client.nozzle_calibration_active());
+    CHECK(client.impl().nozzle_calibration_active());
     CHECK(asked == 0);
     runner.cancel();
     process_lvgl(1300);
-    CHECK_FALSE(client.nozzle_calibration_active());
+    CHECK_FALSE(client.impl().nozzle_calibration_active());
 }
 
 TEST_CASE_METHOD(NozzleCalFixture, "mock: leaving a live run before disconnect exits the state",
@@ -232,7 +233,7 @@ TEST_CASE_METHOD(NozzleCalFixture, "mock: leaving a live run before disconnect e
     client.connect("ws://mock/websocket", [] {}, [] {});
     runner.start();
     process_lvgl(1300);
-    REQUIRE(client.nozzle_calibration_active());
+    REQUIRE(client.impl().nozzle_calibration_active());
 
     SECTION("connected: EXIT goes out and the run ends") {
         leave_live_run(&client);
@@ -241,7 +242,7 @@ TEST_CASE_METHOD(NozzleCalFixture, "mock: leaving a live run before disconnect e
         CHECK(exit_unconfirmed());
         CHECK_FALSE(exit_pending());
         process_lvgl(1300);
-        CHECK_FALSE(client.nozzle_calibration_active());
+        CHECK_FALSE(client.impl().nozzle_calibration_active());
         CHECK_FALSE(client.sent(kProbeAbortMethod));
         CHECK_FALSE(exit_pending());
     }
@@ -256,13 +257,13 @@ TEST_CASE_METHOD(NozzleCalFixture, "mock: leaving a live run before disconnect e
         leave_live_run(&client);
         CHECK(client.sent(kProbeAbortMethod));
         process_lvgl(1300);
-        CHECK_FALSE(client.nozzle_calibration_active());
+        CHECK_FALSE(client.impl().nozzle_calibration_active());
     }
     SECTION("no client: the exit is left pending") {
         leave_live_run(nullptr);
         CHECK(exit_pending());
         CHECK(runner.phase() == Runner::Phase::Cancelled);
-        CHECK(client.nozzle_calibration_active());
+        CHECK(client.impl().nozzle_calibration_active());
     }
     SECTION("an ended run sends nothing") {
         runner.cancel();
@@ -287,7 +288,7 @@ TEST_CASE_METHOD(NozzleCalFixture, "mock: reconcile forgets a pending exit once 
     enter_state_elsewhere();
     reconcile();
     CHECK(asked == 1);
-    CHECK(client.nozzle_calibration_active());
+    CHECK(client.impl().nozzle_calibration_active());
 }
 
 TEST_CASE_METHOD(NozzleCalFixture, "mock: an exit sent but unconfirmed is asked about, not resent",
@@ -300,7 +301,7 @@ TEST_CASE_METHOD(NozzleCalFixture, "mock: an exit sent but unconfirmed is asked 
     enter_state_elsewhere();
     reconcile();
     CHECK(asked == 1);
-    CHECK(client.nozzle_calibration_active());
+    CHECK(client.impl().nozzle_calibration_active());
 }
 
 TEST_CASE_METHOD(NozzleCalFixture, "mock: a pending exit belongs to the printer it was left on",
@@ -317,17 +318,17 @@ TEST_CASE_METHOD(NozzleCalFixture, "mock: a pending exit belongs to the printer 
         "printer.gcode.script", json{{"script", "EXTRUDER_OFFSET_ACTION_PRESTART"}},
         [](const json&) {}, [](const MoonrakerError&) {});
     process_lvgl(1300);
-    REQUIRE(other.nozzle_calibration_active());
+    REQUIRE(other.impl().nozzle_calibration_active());
 
     reconcile_on_connect(other, [this] { ++asked; });
     process_lvgl(1300);
     CHECK(asked == 2);
-    CHECK(other.nozzle_calibration_active());
+    CHECK(other.impl().nozzle_calibration_active());
 
     // Back on the printer it was left on, it is ours again.
     reconcile();
     CHECK(asked == 2);
-    CHECK_FALSE(client.nozzle_calibration_active());
+    CHECK_FALSE(client.impl().nozzle_calibration_active());
 }
 
 TEST_CASE_METHOD(NozzleCalFixture, "mock: connect-time reconcile sends nothing when idle",
@@ -347,7 +348,7 @@ TEST_CASE_METHOD(NozzleCalFixture, "mock: connect-time reconcile sends nothing w
     for (const auto& line : console) {
         CHECK(line.find("0003-0530-0000-0009") == std::string::npos);
     }
-    CHECK_FALSE(client.nozzle_calibration_active());
+    CHECK_FALSE(client.impl().nozzle_calibration_active());
 }
 
 TEST_CASE_METHOD(NozzleCalFixture, "mock: teardown's before_disconnect ends the overlay's live run",
@@ -376,10 +377,10 @@ TEST_CASE_METHOD(NozzleCalFixture, "mock: teardown's before_disconnect ends the 
 
     auto& overlay = helix::ui::get_snapmaker_nozzle_offset_overlay();
     overlay.runner().start();
-    for (int guard = 0; guard < 20 && !client.nozzle_calibration_active(); ++guard) {
+    for (int guard = 0; guard < 20 && !client.impl().nozzle_calibration_active(); ++guard) {
         process_lvgl(200);
     }
-    REQUIRE(client.nozzle_calibration_active());
+    REQUIRE(client.impl().nozzle_calibration_active());
     REQUIRE(run_live());
 
     // PrinterSession::teardown_printer_scope reaches the backend through
@@ -388,7 +389,7 @@ TEST_CASE_METHOD(NozzleCalFixture, "mock: teardown's before_disconnect ends the 
     backend.before_disconnect();
     CHECK(overlay.runner().phase() == Runner::Phase::Cancelled);
     process_lvgl(1300);
-    CHECK_FALSE(client.nozzle_calibration_active());
+    CHECK_FALSE(client.impl().nozzle_calibration_active());
 
     helix::ui::UpdateQueue::instance().drain_until_empty();
     overlay.runner().reset();

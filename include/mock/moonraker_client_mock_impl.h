@@ -38,6 +38,17 @@
 
 #include "hv/json.hpp" // JSON_HPP_OK: json members held by value
 
+/// Failure modes the TEST_RESONANCES simulation can be switched to.
+enum class BeltMockFailure { // NAMESPACE_OK: sits beside MoonrakerClientMock, this header's
+                             // global-scope mock API
+    NONE,                    ///< Normal sweep: console lines plus a written CSV
+    STALL,                   ///< Sweep dies at its midpoint; no file is ever reported
+    NO_FILE,                 ///< Terminal line names a path that was never written
+    MULTICHIP,               ///< CSV carries per-chip columns instead of a summed psd_xyz
+    ERROR,                   ///< Sweep dies after 3 lines with an adxl345 id mismatch
+    KALICO,                  ///< Kalico dialect: two-part axis names, extra accel_per_hz column
+};
+
 class MoonrakerClientMock::Impl {
     friend class MoonrakerClientMock;
     friend class helix::MoonrakerClientMockTestAccess;
@@ -254,6 +265,7 @@ class MoonrakerClientMock::Impl {
     /// 1..kToolchangerMaxTools, else 8 for the VRTX persona and 4 otherwise. 4 when the
     /// toolchanger mock is not selected (Reforge's changer has four heads).
     [[nodiscard]] static int toolchanger_tool_count();
+    static constexpr int kToolchangerMaxTools = 8;
     void start_temperature_simulation();
     void stop_temperature_simulation(bool during_destruction = false);
     void set_extruder_target(double target);
@@ -729,6 +741,23 @@ class MoonrakerClientMock::Impl {
     /// Public because the object handlers are free-function lambdas taking a
     /// MoonrakerClientMock*, not members.
     bool led_effect_enabled(const std::string& object_name) const;
+
+    /// An extruder's pressure advance K and smooth time, as SET_PRESSURE_ADVANCE
+    /// last left them. An extruder never set reads the config default.
+    ///
+    /// `model` is Classic unless HELIX_MOCK_PA_MODEL selects a model-aware
+    /// firmware; `advance` is K under Classic/Linear and linear_advance under a
+    /// nonlinear model, as SET_PRESSURE_ADVANCE ADVANCE= sets it.
+    /// The firmware being simulated: Classic has no selectable model.
+    enum class PaModelKind { Classic, Linear, Tanh, Recipr };
+    struct PressureAdvance {
+        double advance = 0.04;
+        double smooth_time = 0.04;
+        PaModelKind model = PaModelKind::Classic;
+        double offset = 0.0;
+        double velocity = 1.0;
+        double time_offset = 0.0;
+    };
     PressureAdvance pressure_advance_for(const std::string& extruder) const;
 
     /// The extruder status keys an extruder in @p pa reports: the model decides
@@ -834,6 +863,15 @@ class MoonrakerClientMock::Impl {
     bool simulate_indx_blocking(const std::string& script,
                                 helix::SharedCallback<void(const nlohmann::json&)> success_cb,
                                 helix::SharedCallback<void(const MoonrakerError&)> error_cb);
+
+    /// A printer.gcode.script run line by line, as Klipper runs it.
+    struct GcodeScriptRun {
+        int result = 0;
+        std::string error; ///< The first rejected line's message
+        /// Where the script resumes once the MedusaHC swap a line started has
+        /// ended; npos when every line ran.
+        size_t resume_at = std::string::npos;
+    };
     /// Run @p script from byte @p start, stopping after a line that starts a
     /// MedusaHC swap.
     GcodeScriptRun run_gcode_script_lines(const std::string& script, size_t start);
@@ -861,6 +899,9 @@ class MoonrakerClientMock::Impl {
     int sync_medusa_toolchanger_tool();
     /// Tools the MedusaHC variant carries: six on medusahc-tn, four otherwise.
     [[nodiscard]] static int medusa_tool_count();
+    static constexpr int kMedusaMaxTools = 6;
+    /// MHC_RESUME refuses to re-pick a tool whose nozzle is at or below this.
+    static constexpr int kMedusaResumeMinNozzleC = 190;
 
     /// The U1 persona's extruder_offset for head @p head (0-3), as the
     /// objects query reports it.
@@ -941,6 +982,9 @@ class MoonrakerClientMock::Impl {
     /// printer.objects.query / subscribe handlers read it).
     bool is_mock_ace() const;
     [[nodiscard]] nlohmann::json ace_status_json() const;
+    /// The tag reader beside the lane_status mock: a `lane_tags <name>` object
+    /// (SPEC.md §2.4) reporting a tag on lane1 and the UID last read on lane2.
+    static constexpr const char* kMockLaneTagsObject = "lane_tags mock_reader";
     [[nodiscard]] nlohmann::json lane_tags_json() const;
     /// Happy Hare mock hardware: "mmu" is published (moonraker_client_mock_happy_hare.cpp).
     bool is_mock_happy_hare() const;
@@ -1047,6 +1091,19 @@ class MoonrakerClientMock::Impl {
      */
     nlohmann::json purifier_status() const;
 
+    /// The U1 top module's purifier as firmware 2.x keeps it: presence, mode and
+    /// the two fans' speeds, with the inner fan's work time accruing in the
+    /// recirculating modes (2 and 3).
+    struct MockPurifier {
+        bool present = true;
+        int mode = 0;
+        double exhaust = 0.0; ///< 0..1
+        double inner = 0.0;   ///< 0..1
+        double desired_c = 0.0;
+        double critical_c = 0.0;
+        double work_s = 0.0;
+    };
+
   private:
     /// One console line the pressure-advance simulation still owes, and when.
     struct PendingPaLine {
@@ -1112,6 +1169,16 @@ class MoonrakerClientMock::Impl {
     /// `heater_fan T<n>_hotend_fan`): is_mock_toolchanger() on a persona that does
     /// not omit kToolchangerToolFans. Otherwise the persona's own fans stand.
     bool has_toolchanger_tool_fans() const;
+
+    /**
+     * @brief Which MedusaHC shipping configuration the mock emulates.
+     *
+     * Irbis3D's Python controller runs with or without klipper-toolchanger (see
+     * docs/devel/FILAMENT_BACKEND_MEDUSAHC.md). Each variant emits the object set
+     * its configuration has, so toolchanger_addon's detection and swap command
+     * routing run outside the unit tests too.
+     */
+    using MedusaVariant = helix::mock::MedusaVariant;
 
     /**
      * @brief MedusaHC variant selected by HELIX_MOCK_AMS, or NONE.
@@ -1468,6 +1535,16 @@ class MoonrakerClientMock::Impl {
     [[nodiscard]] bool update_manager_busy() const {
         return update_manager_busy_;
     }
+    /// One update_manager entry as machine.update.status reports it. An empty type
+    /// reports the channel alone.
+    struct MockUpdateEntry {
+        std::string channel;
+        std::string type; ///< configured_type: "git_repo", "web"
+        std::string version;
+        std::string remote_version;
+        int commits_behind = 0;
+        int package_count = 0; ///< type "system": OS packages with updates
+    };
     void set_update_manager_entries(const std::map<std::string, std::string>& name_to_channel) {
         std::lock_guard<std::mutex> lock(update_manager_mutex_);
         update_manager_entries_.clear();
@@ -2021,6 +2098,13 @@ class MoonrakerClientMock::Impl {
     std::vector<WebcamInfo> mock_webcams_; ///< Published at discovery; HELIX_MOCK_WEBCAMS
 
   public:
+    /// Entries added through server.webcams.post_item, listed after the HELIX_MOCK_WEBCAMS
+    /// ones. Keyed by uid, or by name, like Moonraker's own registry.
+    struct PostedWebcams {
+        std::mutex mutex;
+        std::vector<nlohmann::json> items;
+        int next_uid = 0;
+    };
     PostedWebcams& posted_webcams() {
         return posted_webcams_;
     }
@@ -2611,6 +2695,7 @@ class MoonrakerClientMock::Impl {
     GcodeResult gcode_u1_purifier(const std::string& gcode);
 
   public:
+    enum class MaterialZOffsetMock { None, StartPrintVars, HelixMacro };
     static MaterialZOffsetMock material_zoffset_mock();
     json material_zoffset_status_json() const;
     /// The config files the start_print_vars mode serves; empty otherwise.

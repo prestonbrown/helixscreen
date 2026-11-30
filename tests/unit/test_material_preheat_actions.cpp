@@ -26,6 +26,7 @@
 #include "macro_executor.h"
 #include "macro_param_cache.h"
 #include "material_settings_manager.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "preheat_widget.h"
 #include "preset_materials.h"
 #include "print_lifecycle_state.h"
@@ -651,7 +652,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     helix::ui::UpdateQueue::instance().drain();
 
     // The send took the forced timeout.
-    CHECK_FALSE(h.client.take_forced_gcode_error("HEAT_ABS").has_value());
+    CHECK_FALSE(h.client.impl().take_forced_gcode_error("HEAT_ABS").has_value());
     CHECK(notices.count_errors_ending_with(" failed") == (printer_busy ? 0u : 1u));
 }
 

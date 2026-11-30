@@ -870,7 +870,7 @@ void MockSpoolmanServer::init_mock_spools() {
     // a MedusaHC mock it must be the spool lane T0 already names, or the
     // "Current" card and the T0 lane describe different filament.
     if (MoonrakerClientMock::Impl::mock_medusa_variant() !=
-        MoonrakerClientMock::MedusaVariant::NONE) {
+        MoonrakerClientMock::Impl::MedusaVariant::NONE) {
         active_spool_id_ = 2;
     }
 

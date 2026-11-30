@@ -73,7 +73,7 @@ std::string param(const std::string& gcode, const char* name) {
 
 } // namespace
 
-MoonrakerClientMock::MaterialZOffsetMock MoonrakerClientMock::Impl::material_zoffset_mock() {
+MoonrakerClientMock::Impl::MaterialZOffsetMock MoonrakerClientMock::Impl::material_zoffset_mock() {
     const char* env = std::getenv("HELIX_MOCK_MATERIAL_ZOFFSET");
     const std::string mode = env ? env : "";
     if (mode == "start_print_vars") {

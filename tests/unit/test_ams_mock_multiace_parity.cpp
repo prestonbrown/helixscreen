@@ -10,6 +10,7 @@
 #include "../test_helpers/log_capture.h"
 #include "../test_helpers/snapmaker_test_access.h"
 #include "ams_backend_multiace.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
 #include "multiace_status.h"
 #include "test_helpers/backend_harness.h"
@@ -69,7 +70,7 @@ class MultiaceMockEnv : public HelixTestFixture {
 
 TEST_CASE_METHOD(MultiaceMockEnv, "mock multiace frame parses as head mode", "[multiace][mock]") {
     MoonrakerClientMock client(MoonrakerClientMock::PrinterType::SNAPMAKER_U1);
-    const json ace = client.multiace_status_json();
+    const json ace = client.impl().multiace_status_json();
 
     const multiace::StatusDelta d = multiace::parse_ace_status(ace);
     REQUIRE(d.api_version == std::optional<int>{1});
@@ -114,7 +115,7 @@ struct MultiaceTwoUnitEnv : MultiaceMockEnv {
 
 TEST_CASE_METHOD(MultiaceTwoUnitEnv, "mock multiace knobs reach the frame", "[multiace][mock]") {
     MoonrakerClientMock client(MoonrakerClientMock::PrinterType::SNAPMAKER_U1);
-    const json ace = client.multiace_status_json();
+    const json ace = client.impl().multiace_status_json();
 
     const multiace::StatusDelta d = multiace::parse_ace_status(ace);
     REQUIRE(d.mode == std::optional<multiace::Mode>{multiace::Mode::MULTI});
@@ -131,7 +132,7 @@ TEST_CASE_METHOD(MultiaceMockEnv, "the real backend reads the mock's frame", "[m
     MoonrakerClientMock client(MoonrakerClientMock::PrinterType::SNAPMAKER_U1);
 
     helix::test::StartedBackend<AmsBackendMultiAce> backend;
-    backend.fire_status(json{{"ace", client.multiace_status_json()}});
+    backend.fire_status(json{{"ace", client.impl().multiace_status_json()}});
 
     const AmsSystemInfo info = backend.get_system_info();
     REQUIRE(info.units.size() == 2); // the heads plus ACE 1
@@ -154,7 +155,8 @@ TEST_CASE_METHOD(MultiaceMockEnv, "mock multiace clamps out-of-range ACE and SLO
     REQUIRE(client.gcode_script("ACE_UNLOAD_HEAD HEAD=0") == 0);
     REQUIRE(client.gcode_script("ACE_LOAD_HEAD HEAD=0 ACE=99 SLOT=99") == 0);
 
-    const multiace::StatusDelta d = multiace::parse_ace_status(client.multiace_status_json());
+    const multiace::StatusDelta d =
+        multiace::parse_ace_status(client.impl().multiace_status_json());
     REQUIRE(d.head_source.has_value());
     REQUIRE(d.head_source->at(0).has_value());
     CHECK(d.head_source->at(0)->ace == 0);
@@ -169,7 +171,7 @@ TEST_CASE_METHOD(MultiaceMockEnv, "mock multiace feeds a feeder head from its si
     // A feeder head loads and unloads through the engine like any head, but
     // no bay is routed to it and head_source stays null.
     REQUIRE(client.gcode_script("ACE_LOAD_HEAD HEAD=2") == 0);
-    multiace::StatusDelta d = multiace::parse_ace_status(client.multiace_status_json());
+    multiace::StatusDelta d = multiace::parse_ace_status(client.impl().multiace_status_json());
     REQUIRE(d.head_source.has_value());
     CHECK_FALSE(d.head_source->at(2).has_value());
 
@@ -194,6 +196,7 @@ TEST_CASE_METHOD(MultiaceBadModeEnv, "mock multiace rejects a mode word it does 
     // An unknown word falls back to the default with a line saying so, and the
     // frame still carries a real mode.
     CHECK(log.count_containing("HELIX_MOCK_MULTIACE_MODE") > 0);
-    const multiace::StatusDelta d = multiace::parse_ace_status(client.multiace_status_json());
+    const multiace::StatusDelta d =
+        multiace::parse_ace_status(client.impl().multiace_status_json());
     CHECK(d.mode == std::optional<multiace::Mode>{multiace::Mode::HEAD});
 }

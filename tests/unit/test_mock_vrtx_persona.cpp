@@ -11,6 +11,7 @@
 
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/scoped_env.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
 #include "printer_discovery.h"
 
@@ -120,7 +121,7 @@ TEST_CASE_METHOD(VrtxMockFixture, "mock vrtx: VRTX_CALIBRATE measures live and s
     process_lvgl(600 * 10);
     REQUIRE(acked);
 
-    CHECK(client->tool_offset(2, helix::Axis::X) == Catch::Approx(0.24));
+    CHECK(client->impl().tool_offset(2, helix::Axis::X) == Catch::Approx(0.24));
     // VRTX keeps the result in save_variables, never in a SAVE_CONFIG.
-    CHECK_FALSE(client->save_config_pending());
+    CHECK_FALSE(client->impl().save_config_pending());
 }

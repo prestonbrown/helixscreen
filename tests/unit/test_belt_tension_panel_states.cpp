@@ -46,6 +46,7 @@
 #include "core/subject.h"
 #include "core/update_queue.h"
 #include "lvgl/lvgl.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "mock_persona.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
@@ -84,7 +85,7 @@ class BeltPanelFixture : public XMLTestFixture {
         // A previous test's mock run in THIS process may have left the
         // per-PID belt CSVs behind; the terminal-line path must start absent.
         MoonrakerClientMock::remove_belt_csvs();
-        client_.set_belt_line_interval_ms(1);
+        client_.impl().set_belt_line_interval_ms(1);
 
         api_state_.init_subjects(false);
         api_state_.set_klippy_state_sync(KlippyState::READY);
@@ -480,7 +481,7 @@ TEST_CASE("belt tension panel binds only subjects that exist", "[belt][panel][xm
 
 TEST_CASE("Start settles, then runs A then B and lands on RESULTS", "[belt][panel]") {
     BeltPanelFixture fx;
-    fx.mock().set_belt_peaks_hz(104.0f, 98.0f);
+    fx.mock().impl().set_belt_peaks_hz(104.0f, 98.0f);
     REQUIRE(fx.wait_gate_open());
     fx.mock().clear_gcode_script_history();
 
@@ -585,7 +586,7 @@ TEST_CASE("each mock failure reaches ERROR", "[belt][panel]") {
     BeltPanelFixture fx;
     for (const BeltMockFailure failure :
          {BeltMockFailure::ERROR, BeltMockFailure::NO_FILE, BeltMockFailure::MULTICHIP}) {
-        fx.mock().set_belt_failure(failure);
+        fx.mock().impl().set_belt_failure(failure);
         REQUIRE(fx.wait_gate_open());
         fx.panel().handle_start_clicked();
         REQUIRE(fx.pump_until_state(static_cast<int>(BeltTensionPanel::ViewState::ERROR)));
@@ -599,10 +600,10 @@ TEST_CASE("each mock failure reaches ERROR", "[belt][panel]") {
 
 TEST_CASE("a stall trips the stall guard", "[belt][panel]") {
     BeltPanelFixture fx;
-    fx.mock().set_belt_failure(BeltMockFailure::STALL);
+    fx.mock().impl().set_belt_failure(BeltMockFailure::STALL);
     // 1ms lines: the sweep's quiet half arrives in the first moments of the
     // pump, so the whole budget is the silent STALL_TIMEOUT the guard waits.
-    fx.mock().set_belt_line_interval_ms(1);
+    fx.mock().impl().set_belt_line_interval_ms(1);
     REQUIRE(fx.wait_gate_open());
     fx.panel().handle_start_clicked();
     REQUIRE(fx.pump_until_state(static_cast<int>(BeltTensionPanel::ViewState::RUNNING)));
@@ -679,7 +680,7 @@ TEST_CASE("a sweep with too few frequency bins is an error", "[belt][panel]") {
     BeltPanelFixture fx;
     // A 5-6 Hz sweep writes only two bins; the comparison needs at least three
     // in-band bins per curve to say anything.
-    fx.mock().set_resonance_sweep_range(5.0, 6.0);
+    fx.mock().impl().set_resonance_sweep_range(5.0, 6.0);
     REQUIRE(fx.wait_gate_open());
     fx.panel().handle_start_clicked();
     REQUIRE(fx.pump_until_state(static_cast<int>(BeltTensionPanel::ViewState::ERROR)));
@@ -1098,7 +1099,7 @@ void replay_to_adjust(BeltPanelFixture& fx, ReplayBelts& belts) {
 TEST_CASE("the Tune button names the job by verdict", "[belt][panel][tune]") {
     const auto cta_for = [](float a_hz, float b_hz, bool matched) {
         BeltPanelFixture fx;
-        fx.mock().set_belt_peaks_hz(a_hz, b_hz);
+        fx.mock().impl().set_belt_peaks_hz(a_hz, b_hz);
         REQUIRE(fx.wait_gate_open());
         fx.panel().handle_start_clicked();
         REQUIRE(fx.pump_until_state(kResults));
@@ -1154,7 +1155,7 @@ TEST_CASE("Tune opens on the calibration turn", "[belt][panel][tune]") {
 TEST_CASE("matched belts open on Good Enough", "[belt][panel][tune]") {
     BeltPanelFixture fx;
     get_printer_state().set_printer_type_sync("Voron 2.4");
-    fx.mock().set_belt_peaks_hz(100.0f, 100.0f);
+    fx.mock().impl().set_belt_peaks_hz(100.0f, 100.0f);
     enter_tuning(fx);
 
     CHECK(fx.state_int("bt_tune_phase") == kPhaseAlreadyMatched);
@@ -1247,7 +1248,7 @@ TEST_CASE("the settle's range query enables Tune Belts", "[belt][panel][tune]") 
 
 TEST_CASE("a failed range query keeps the range the printer reported", "[belt][panel][tune]") {
     BeltPanelFixture fx;
-    fx.mock().set_resonance_sweep_range(10.0, 120.0);
+    fx.mock().impl().set_resonance_sweep_range(10.0, 120.0);
     fx.panel_query_hw_facts();
     REQUIRE(fx.wait_gate_open());
     fx.panel().handle_start_clicked();
@@ -1271,7 +1272,7 @@ TEST_CASE("a failed range query keeps the range the printer reported", "[belt][p
 TEST_CASE("a calibration turn that doesn't register asks for another", "[belt][panel][tune]") {
     BeltPanelFixture fx;
     get_printer_state().set_printer_type_sync("Voron 2.4");
-    fx.mock().set_belt_tune_script('B', {98.3f, 104.0f});
+    fx.mock().impl().set_belt_tune_script('B', {98.3f, 104.0f});
     enter_tuning(fx);
     const auto before_a = fx.panel_run(0).curve;
     const auto before_b = fx.panel_run(1).curve;
@@ -1293,7 +1294,7 @@ TEST_CASE("the second turn registers and chains a narrow baseline without settli
           "[belt][panel][tune]") {
     BeltPanelFixture fx;
     get_printer_state().set_printer_type_sync("Voron 2.4");
-    fx.mock().set_belt_tune_script('B', {98.3f, 104.0f});
+    fx.mock().impl().set_belt_tune_script('B', {98.3f, 104.0f});
     enter_tuning(fx);
     tune_round(fx);
     REQUIRE(fx.state_int("bt_tune_phase") == kPhaseCalibrate);
@@ -1334,8 +1335,8 @@ TEST_CASE("a calibration that gives up says to turn back", "[belt][panel][tune]"
     BeltPanelFixture fx;
     get_printer_state().set_printer_type_sync("Voron 2.4");
     // Paired tallest peaks: no shape warning of their own.
-    fx.mock().set_belt_peaks_hz(104.0f, 98.0f);
-    fx.mock().set_belt_tune_script('B', {98.2f, 98.4f});
+    fx.mock().impl().set_belt_peaks_hz(104.0f, 98.0f);
+    fx.mock().impl().set_belt_tune_script('B', {98.2f, 98.4f});
     enter_tuning(fx);
     tune_round(fx);
     REQUIRE(fx.state_int("bt_tune_phase") == kPhaseCalibrate);
@@ -1356,8 +1357,9 @@ TEST_CASE("three Re-measures walk CLOSER, CLOSER, MATCHED", "[belt][panel][tune]
     get_printer_state().set_printer_type_sync("Voron 2.4");
     // A wider start than the mock's default, so its broad curves leave room
     // for two closer rounds before the match.
-    fx.mock().set_belt_peaks_hz(120.0f, 96.0f);
-    fx.mock().set_belt_tune_script('B', {96.3f, 101.0f, 101.0f, 101.0f, 106.0f, 112.0f, 119.8f});
+    fx.mock().impl().set_belt_peaks_hz(120.0f, 96.0f);
+    fx.mock().impl().set_belt_tune_script('B',
+                                          {96.3f, 101.0f, 101.0f, 101.0f, 106.0f, 112.0f, 119.8f});
     enter_adjust(fx);
 
     const auto windowed_both = [&](const std::vector<std::string>& lines) {
@@ -1468,8 +1470,8 @@ TEST_CASE("the calibration belt can be swapped only before the first step", "[be
     BeltPanelFixture fx;
     get_printer_state().set_printer_type_sync("Voron 2.4");
     // Neither path moves: no step registers.
-    fx.mock().set_belt_tune_script('A', {110.0f});
-    fx.mock().set_belt_tune_script('B', {98.0f});
+    fx.mock().impl().set_belt_tune_script('A', {110.0f});
+    fx.mock().impl().set_belt_tune_script('B', {98.0f});
     enter_tuning(fx);
     CHECK(fx.state_int("bt_tune_can_swap") == 1);
     CHECK_FALSE(lv_hidden(named(fx, "btn_tune_swap")));
@@ -1589,8 +1591,9 @@ TEST_CASE("Good enough returns to RESULTS without sweeping", "[belt][panel][tune
 TEST_CASE("Confirm runs one full pair and reports the tuning", "[belt][panel][tune]") {
     BeltPanelFixture fx;
     get_printer_state().set_printer_type_sync("Voron 2.4");
-    fx.mock().set_belt_peaks_hz(120.0f, 96.0f);
-    fx.mock().set_belt_tune_script('B', {96.3f, 101.0f, 101.0f, 101.0f, 106.0f, 112.0f, 119.8f});
+    fx.mock().impl().set_belt_peaks_hz(120.0f, 96.0f);
+    fx.mock().impl().set_belt_tune_script('B',
+                                          {96.3f, 101.0f, 101.0f, 101.0f, 106.0f, 112.0f, 119.8f});
     enter_tuning(fx);
     const std::string round0 = fx.text("bt_similarity");
     calibrate(fx);
@@ -1672,7 +1675,7 @@ TEST_CASE("a zone matched at its baseline reports no round count", "[belt][panel
     BeltPanelFixture fx;
     get_printer_state().set_printer_type_sync("Voron 2.4");
     // The calibration sweep finds B at A's peak: its baseline matches.
-    fx.mock().set_belt_tune_script('B', {110.0f});
+    fx.mock().impl().set_belt_tune_script('B', {110.0f});
     enter_tuning(fx);
     tune_round(fx);
     REQUIRE(fx.state_int("bt_tune_phase") == kPhaseMatched);
@@ -2732,7 +2735,7 @@ TEST_CASE("Confirm drops its duration on compact layouts and beside Next zone",
           "[belt][panel][compact][tune]") {
     BeltPanelFixture fx;
     // The calibration sweep finds B at A's peak: its baseline matches.
-    fx.mock().set_belt_tune_script('B', {110.0f});
+    fx.mock().impl().set_belt_tune_script('B', {110.0f});
     ScopedLayoutSubject bp("ui_breakpoint", kBpMedium);
     ScopedLayoutSubject portrait("ui_is_portrait", 0);
     enter_tuning(fx);
@@ -2799,7 +2802,7 @@ TEST_CASE("destroying the UI drops every chart host and the tuning ghosts",
 
 TEST_CASE("leaving the panel or a fresh Start ends the tuning session", "[belt][panel][tune]") {
     BeltPanelFixture fx;
-    fx.mock().set_belt_tune_script('B', {110.0f});
+    fx.mock().impl().set_belt_tune_script('B', {110.0f});
     enter_tuning(fx);
     tune_round(fx);
     REQUIRE(fx.state_int("bt_tune_phase") == kPhaseMatched);
@@ -3143,8 +3146,8 @@ TEST_CASE("Re-test settles once before its single sweep", "[belt][panel][settle]
 TEST_CASE("Confirm settles once before its pair", "[belt][panel][settle][tune]") {
     BeltPanelFixture fx;
     get_printer_state().set_printer_type_sync("Voron 2.4");
-    fx.mock().set_belt_peaks_hz(120.0f, 96.0f);
-    fx.mock().set_belt_tune_script('B', {101.0f, 101.0f, 101.0f, 106.0f});
+    fx.mock().impl().set_belt_peaks_hz(120.0f, 96.0f);
+    fx.mock().impl().set_belt_tune_script('B', {101.0f, 101.0f, 101.0f, 106.0f});
     enter_adjust(fx);
 
     SECTION("a tuning round settles before both sweeps") {
@@ -3164,7 +3167,7 @@ TEST_CASE("Confirm settles once before its pair", "[belt][panel][settle][tune]")
 TEST_CASE("a settle that cannot run or is rejected lands on ERROR", "[belt][panel][settle]") {
     BeltPanelFixture fx;
     SECTION("no probe point: refused before anything is sent") {
-        fx.mock().set_resonance_probe_points(false);
+        fx.mock().impl().set_resonance_probe_points(false);
         REQUIRE(fx.wait_gate_open());
         fx.mock().clear_gcode_script_history();
         fx.panel().handle_start_clicked();
@@ -3653,7 +3656,7 @@ TEST_CASE("a calibration turn drops its previews once its sweeps are in",
           "[belt][panel][preview][tune]") {
     BeltPanelFixture fx;
     get_printer_state().set_printer_type_sync("Voron 2.4");
-    fx.mock().set_belt_tune_script('B', {98.3f, 104.0f});
+    fx.mock().impl().set_belt_tune_script('B', {98.3f, 104.0f});
     enter_tuning(fx);
     REQUIRE(fx.state_int("bt_tune_phase") == kPhaseCalibrate);
     auto& log = fx.source_log();
@@ -3685,7 +3688,7 @@ TEST_CASE("a tuning round keeps each preview until the round is in",
           "[belt][panel][preview][tune]") {
     BeltPanelFixture fx;
     get_printer_state().set_printer_type_sync("Voron 2.4");
-    fx.mock().set_belt_tune_script('B', {98.3f, 104.0f});
+    fx.mock().impl().set_belt_tune_script('B', {98.3f, 104.0f});
     enter_tuning(fx);
     calibrate(fx);
     auto& log = fx.source_log();
@@ -3791,7 +3794,7 @@ TEST_CASE("a Stop or a sweep that dies drops the preview and its stream",
     helix::ui::modal_init_subjects();
     REQUIRE(fx.register_component("modal_dialog"));
     if (dies) {
-        fx.mock().set_belt_failure(BeltMockFailure::STALL);
+        fx.mock().impl().set_belt_failure(BeltMockFailure::STALL);
     }
     REQUIRE(fx.wait_gate_open());
     auto& log = fx.source_log();
@@ -4126,7 +4129,7 @@ TEST_CASE("compact tuning's pencil opens the names dialog instead of swapping",
 
 TEST_CASE("the peak pairs read in header-slot order", "[belt][panel][names]") {
     BeltPanelFixture fx;
-    fx.mock().set_belt_peaks_hz(104.0f, 101.0f);
+    fx.mock().impl().set_belt_peaks_hz(104.0f, 101.0f);
     REQUIRE(fx.wait_gate_open());
     fx.panel().handle_start_clicked();
     REQUIRE(fx.pump_until_state(kResults));
