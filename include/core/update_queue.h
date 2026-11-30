@@ -427,14 +427,12 @@ class UpdateQueue {
     static inline std::atomic<bool> s_destroyed_{false};
     ~UpdateQueue() {
         s_destroyed_.store(true, std::memory_order_release);
-        // Discard without draining. This runs from __run_exit_handlers, and the
-        // singleton is constructed during static initialization — earlier than
-        // PrinterState and spdlog's registry, so it is destroyed after them.
-        // Executing a queued callback here writes through pointers into objects
-        // that were already freed: a pending set_webcam_available assigns to a
-        // PrinterCapabilitiesState std::string whose buffer is gone, corrupting
-        // the allocator's bin metadata. Explicit shutdown() still drains,
-        // because there the panels are all alive.
+        // Discard without draining. This runs in the atexit chain at process
+        // exit, where an object a queued callback reaches may already be
+        // destroyed: a pending set_webcam_available assigns to a
+        // PrinterCapabilitiesState std::string whose buffer is gone,
+        // corrupting the allocator's bin metadata. Explicit shutdown() still
+        // drains, because there the panels are all alive.
         shutdown_internal(/*drain_pending=*/false);
     }
 
