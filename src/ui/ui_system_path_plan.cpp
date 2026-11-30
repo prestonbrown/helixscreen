@@ -769,9 +769,14 @@ struct TrunkYs {
 void append_trunk(PathPlan& plan, Route& r, const Lane& lane, const SystemPathData& data,
                   const SysLayout& L, const TrunkYs& y, const Lane* bypass_owner) {
     const float cx = (float)L.center_x;
+    // The hub reading says nothing about the run below it: the trunk fills once the toolhead
+    // sensor reads, as the detail view's does.
+    Lane run = lane;
+    if (!fpath::is_segment_active(PathSegment::TOOLHEAD, lane.reached))
+        run.reached = LV_MIN(lane.reached, PathSegment::HUB);
     if (data.has_bypass) {
         append_line(r, cx, (float)y.hub_bottom, cx, (float)y.bypass_merge,
-                    lane.style(PathSegment::OUTPUT));
+                    run.style(PathSegment::OUTPUT));
         if (bypass_owner) {
             add_band_at_end(plan, BandKind::Trunk, r, bypass_owner->band(PathSegment::OUTPUT),
                             bypass_owner->color);
@@ -782,7 +787,7 @@ void append_trunk(PathPlan& plan, Route& r, const Lane& lane, const SystemPathDa
                     lane.style(PathSegment::TOOLHEAD));
     } else {
         append_line(r, cx, (float)y.hub_bottom, cx, (float)y.toolhead,
-                    lane.style(PathSegment::OUTPUT));
+                    run.style(PathSegment::OUTPUT));
     }
     if (data.has_toolhead_sensor)
         add_band_at_end(plan, BandKind::Trunk, r, lane.band(PathSegment::TOOLHEAD), lane.color);
