@@ -9,6 +9,7 @@
 #include "color_utils.h"
 #include "core/gcode_filename.h"
 #include "core/text_io.h"
+#include "core/timer_guard.h"
 #include "core/update_queue.h"
 #include "env_knobs.h"
 #include "featured_tip.h"
@@ -759,6 +760,15 @@ MoonrakerClientMock::~MoonrakerClientMock() {
     impl_->shutdown();
 }
 
+MoonrakerClientMock::Impl::~Impl() {
+    cancel_replay_timer();
+}
+
+void MoonrakerClientMock::Impl::cancel_replay_timer() {
+    helix::ui::lv_timer_cancel_safe(replay_timer_);
+    replay_timer_ = nullptr;
+}
+
 void MoonrakerClientMock::Impl::shutdown() {
     // Signal restart thread to stop and wait for it (under lock to prevent race)
     {
@@ -779,10 +789,7 @@ void MoonrakerClientMock::Impl::shutdown() {
     // The payload deleter runs either way when the timer is still armed: the
     // callback that would have freed it will never fire.
     if (lv_is_initialized()) {
-        if (replay_timer_ != nullptr) {
-            lv_timer_delete(replay_timer_);
-            replay_timer_ = nullptr;
-        }
+        cancel_replay_timer();
         for (auto& tracked : calibration_timers_) {
             bool still_alive = false;
             lv_timer_t* t = lv_timer_get_next(nullptr);

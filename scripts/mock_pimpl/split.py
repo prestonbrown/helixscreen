@@ -283,9 +283,14 @@ class {cls}::Impl {{
     /// Everything the hub constructor did once its members existed. Runs after
     /// impl_ is set, so it may call back into the hub.
     void init(PrinterType type, double speedup_factor);
+    /// Cancels the replay timer only. The threads and the other timers stop in
+    /// shutdown(), which the hub destructor runs while impl_ is still valid.
+    ~Impl();
     /// The hub destructor's teardown: joins the threads and deletes the timers
     /// while impl_ is still valid for any callback they are running.
     void shutdown();
+    /// Neuters the replay timer and forgets it; a second call does nothing.
+    void cancel_replay_timer();
 
   private:
     // Base-class members and the hub's virtuals, under the names the moved

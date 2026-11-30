@@ -115,6 +115,7 @@ def compute(root: pathlib.Path, stage: int, monolith: str) -> dict[str, str]:
         new = rewrite.self_impl(new, pl.impl_names, pl.hub_only)
         if rel == "src/mock/moonraker_client_mock.cpp":
             new = rewrite.ctor_dtor(new)
+            new = rewrite.add_include(new, "core/timer_guard.h")
         if new != text or f"{cfg.CLASS}::Impl" in new:
             new = rewrite.add_include(new)
         files[rel] = new
