@@ -1420,22 +1420,7 @@ extern "C" void helix_crash_note_event(const void* target, const void* original_
 // the widget is destroyed. NULL args clear the slots.
 extern "C" void helix_crash_note_event_target_id(const char* class_name, const char* obj_name) {
     s_current_event_target_class = class_name;
-    if (obj_name == nullptr) {
-        s_current_event_target_name[0] = '\0';
-        return;
-    }
-    // Manual copy — strncpy could read past the source if shorter than buf;
-    // a hand-rolled loop bounds both source and destination.
-    size_t i = 0;
-    constexpr size_t BUF_SIZE = sizeof(s_current_event_target_name);
-    while (i < BUF_SIZE - 1) {
-        char c = obj_name[i];
-        if (c == '\0')
-            break;
-        s_current_event_target_name[i] = c;
-        ++i;
-    }
-    s_current_event_target_name[i] = '\0';
+    copy_truncated(s_current_event_target_name, sizeof(s_current_event_target_name), obj_name);
 }
 
 // C-ABI bridge: report the binary's text segment bounds, captured by
