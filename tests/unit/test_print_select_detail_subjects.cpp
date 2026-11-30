@@ -2244,8 +2244,10 @@ TEST_CASE_METHOD(LVGLUITestFixture, "A scan answering after cleanup never reache
 }
 
 // cleanup() disconnects the prep manager's callbacks, which reach subjects it
-// deinitializes. Wiring dependencies again after that, as a reopened view
-// does, reconnects them: the next scan answer reaches the view again.
+// deinitializes. Nothing in production wires them again after that: the panel
+// destroys the view next, and a rebuilt tree keeps them. Wiring dependencies
+// again is a guard for an owner that does it: the next scan answer reaches the
+// view again.
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "Dependencies wired again after cleanup reconnect the prep manager",
                  "[print_select][detail_view][pre_start_exclude]") {
