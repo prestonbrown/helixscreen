@@ -985,17 +985,14 @@ void set_runtime_level(spdlog::level::level_enum level) {
 
     // The crash error-log sink must keep capturing ERROR regardless of the
     // user's level choice (#987), so it is excluded from the per-sink retune.
-    spdlog::sink_ptr crash_sink;
-#ifndef HELIX_WATCHDOG
-    crash_sink = crash_error_log_sink();
-#endif
+    spdlog::sink_ptr crash_sink = crash_error_log_sink();
 
     if (auto logger = spdlog::default_logger()) {
         for (auto& s : logger->sinks()) {
             if (s == g_ring_sink) {
                 // Leave the ring at its debug floor so bundles keep debug detail.
                 s->set_level(ring_level);
-            } else if (crash_sink && s.get() == crash_sink.get()) {
+            } else if (s.get() == crash_sink.get()) {
                 // Crash breadcrumb sink: never raise above error (#987).
                 s->set_level(std::min(s->level(), spdlog::level::err));
             } else {
