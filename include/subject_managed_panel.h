@@ -310,7 +310,7 @@ class SubjectManager {
                 // newer owner may have re-published the same name at a
                 // different address, and dropping that entry would strand its
                 // live bindings.
-                if (SubjectDebugRegistry::instance().lookup_by_name(info->name) == subject) {
+                if (SubjectDebugRegistry::instance().lookup_by_name(info->name.view()) == subject) {
                     helix::xml::unregister_subject_in_current_scope(info->name.c_str());
                 }
             }
