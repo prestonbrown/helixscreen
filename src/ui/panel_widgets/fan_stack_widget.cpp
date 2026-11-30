@@ -451,15 +451,42 @@ void FanStackWidget::on_size_changed(int colspan, int rowspan, int width_px, int
         }
     }
 
+    // Beside the glyph the band only says the font may be the larger one; the
+    // name still has to fit on the row beside the glyph and the widest speed, in
+    // the font it is drawn in and in whatever language is showing. The longest
+    // form every visible row can carry wins, as in the stacked rows.
+    NameForm beside_form = NameForm::Letter;
+    if (!icon_above && bigger) {
+        int content_w = lv_obj_get_content_width(widget_obj_);
+        if (content_w <= 0)
+            content_w = width_px;
+        // Two gaps on the row: glyph to the name+speed pair, and name to speed.
+        const int avail_px = content_w - static_cast<int>(icon_font->line_height) -
+                             measure_text_px(kWidestSpeedText, text_font) - 2 * row_gap_px;
+        for (NameForm f : {NameForm::Resolved, NameForm::Short}) {
+            bool fits = true;
+            for (const auto& m : name_map) {
+                lv_obj_t* row = lv_obj_find_by_name(widget_obj_, m.row_name);
+                if (row && !lv_obj_is_hidden(row) &&
+                    measure_text_px(name_text(m, f), text_font) > avail_px) {
+                    fits = false;
+                    break;
+                }
+            }
+            if (fits) {
+                beside_form = f;
+                break;
+            }
+        }
+    }
+
     for (const auto& m : name_map) {
         lv_obj_t* lbl = lv_obj_find_by_name(widget_obj_, m.obj_name);
         if (!lbl)
             continue;
         lv_obj_set_style_text_font(lbl, columns ? name_font : text_font, 0);
 
-        lv_subject_set_string(
-            m.text, name_text(m, icon_above ? stacked_form
-                                            : (bigger ? NameForm::Resolved : NameForm::Letter)));
+        lv_subject_set_string(m.text, name_text(m, icon_above ? stacked_form : beside_form));
     }
 
     // The component binds the widget's and each row's flow, and the equal

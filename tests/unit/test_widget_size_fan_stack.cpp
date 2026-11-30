@@ -60,6 +60,7 @@
 #include "display_settings_manager.h"
 #include "panel_widget_size.h"
 #include "src/ui/panel_widgets/fan_stack_widget.h"
+#include "system_settings_manager.h"
 #include "ui/fan_spin_animation.h"
 
 #include "../catch_amalgamated.hpp"
@@ -460,6 +461,56 @@ TEST_CASE_METHOD(LVGLUITestFixture, "fan_stack rows fit the cell they were grant
     }
 
     // Put the token table back where the rest of the suite expects it.
+    theme_manager_refresh_layout_constants(disp);
+}
+
+/**
+ * Beside the glyph, a resolved name is chosen only when it fits beside the glyph
+ * and the widest speed, measured in the font it is drawn in, in every language.
+ *
+ * A three-track tile on a 480x320 panel clears the width band, so the band alone
+ * picked "Part Cooling Fan" and the row pushed its "0%" past the tile's edge.
+ */
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "fan_stack names beside the glyph fit a three-track tile in every language",
+                 "[widget_size][fan_stack][i18n]") {
+    require_font_tokens_distinct();
+
+    lv_display_t* disp = lv_display_get_default();
+    REQUIRE(disp != nullptr);
+    state().fan_state().init_fans(
+        {"fan", "heater_fan hotend_fan", "fan_generic chamber_circulation"});
+    helix::ui::UpdateQueue::instance().drain();
+
+    ScopedResolution res(disp, 480, 320);
+    theme_manager_refresh_layout_constants(disp);
+
+    // The tile the U1's home page gives fan_stack: three tracks by one cell.
+    constexpr int kWidthPx = 120;
+    constexpr int kHeightPx = 76;
+    auto& settings = SystemSettingsManager::instance();
+    for (const char* lang : {"en", "de", "es", "fr", "it", "ja", "pl", "pt", "ru", "zh"}) {
+        settings.set_language(lang);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+
+        PanelWidgetHarness<FanStackWidget> h(test_screen(), "fan_stack", state());
+        h.resize(3, 2, kWidthPx, kHeightPx);
+        process_lvgl(30);
+
+        const int cell_w = lv_obj_get_content_width(h.root());
+        for (const char* rn : {"fan_stack_part_row", "fan_stack_hotend_row", "fan_stack_aux_row"}) {
+            lv_obj_t* row = h.child(rn);
+            REQUIRE(row != nullptr);
+            if (lv_obj_is_hidden(row))
+                continue;
+            INFO(lang << ": " << rn << " " << lv_obj_get_width(row) << "px in a " << cell_w
+                      << "px cell, part name '" << lv_label_get_text(h.child("fan_stack_part_name"))
+                      << "'");
+            CHECK(lv_obj_get_width(row) <= cell_w);
+        }
+    }
+    settings.set_language("en");
+    helix::ui::UpdateQueue::instance().drain_until_empty();
     theme_manager_refresh_layout_constants(disp);
 }
 
