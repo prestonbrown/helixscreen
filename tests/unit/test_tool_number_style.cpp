@@ -9,9 +9,11 @@
  * per-printer setting overrides either.
  */
 
+#include "ui_ams_detail.h"
 #include "ui_ams_sidebar.h"
 #include "ui_ams_tool_text.h"
 #include "ui_batch_filament_modal.h"
+#include "ui_filament_path_canvas.h"
 #include "ui_head_picker.h"
 #include "ui_language_refresh.h"
 #include "ui_modal.h"
@@ -365,6 +367,73 @@ TEST_CASE_METHOD(ToolStyleFixture, "a backend's head is named by its extruder, n
         helix::ui::BatchFilamentModal::HeadRowText row;
         row.head = 0;
         CHECK(helix::ui::BatchFilamentModal::head_row_label(backend, row) == extruder2);
+    }
+}
+
+TEST_CASE_METHOD(ToolStyleFixture, "the AMS tray badges each toolhead as the switcher does",
+                 "[tool_state][tool_style][2030]") {
+    struct Printer {
+        const char* what;
+        PrinterDiscovery hw;
+        std::vector<std::string> badges;
+    };
+    const Printer printers[] = {
+        {"Creator 5 on Z-Mod", zmod_c5(), {"1", "2", "3", "4"}},
+        {"klipper-toolchanger T0..T3",
+         changer_named({"T0", "T1", "T2", "T3"}),
+         {"T0", "T1", "T2", "T3"}},
+    };
+    for (const Printer& p : printers) {
+        CAPTURE(p.what);
+        discover_changer(p.hw, 0);
+        const helix::AmsBackend* backend = AmsState::instance().get_backend();
+        REQUIRE(backend != nullptr);
+        const helix::AmsSystemInfo info = backend->get_system_info();
+        REQUIRE(info.total_slots == 4);
+        REQUIRE_FALSE(info.units.empty());
+
+        lv_obj_t* canvas = ui_filament_path_canvas_create(test_screen());
+        REQUIRE(canvas != nullptr);
+        ams_detail_setup_path_canvas(canvas, nullptr, 0, backend, info);
+        for (int slot = 0; slot < 4; ++slot) {
+            CAPTURE(slot);
+            const std::string& badge = p.badges[static_cast<size_t>(slot)];
+            CHECK(helix::ui::active_slot_head_badge_label(*backend, slot) == badge);
+            char drawn[16] = {};
+            ui_filament_path_canvas_get_head_badge(canvas, slot, drawn, sizeof(drawn));
+            CHECK(std::string(drawn) == badge);
+        }
+        lv_obj_delete(canvas);
+    }
+
+    // A backend numbering heads in another order: slot 0's head is on extruder2.
+    discover_changer(changer_named({"T0", "T1", "T2"}), 0);
+    set_style(ToolNumberStyleSetting::Physical);
+    const ReorderedHeads reordered(true);
+    CHECK(helix::ui::active_slot_head_badge_label(reordered, 0) == "3");
+}
+
+TEST_CASE_METHOD(ToolStyleFixture, "a narrow cell counts a configured-name head by number",
+                 "[tool_state][tool_style][2030]") {
+    // A mixed rig: one head its owner named, the rest generated. Every narrow
+    // cell counts the same way; the name is for the wide label.
+    discover_changer(changer_named({"T0", "Left", "T2"}), 0);
+    REQUIRE(helix::ui::active_tool_number_style() == ToolNumberStyle::Physical);
+    const auto heads = ToolState::instance().heated_heads();
+    REQUIRE(heads.size() == 3);
+    for (size_t i = 0; i < heads.size(); ++i) {
+        CAPTURE(i);
+        const helix::HeadIdentity head = ToolState::instance().head_identity(heads[i]);
+        CHECK(helix::ui::active_head_label(head, helix::ui::ToolLabelForm::Short) ==
+              std::to_string(i + 1));
+    }
+    // In Gcode style every narrow cell is the G-code name.
+    set_style(ToolNumberStyleSetting::Gcode);
+    for (size_t i = 0; i < heads.size(); ++i) {
+        CAPTURE(i);
+        const helix::HeadIdentity head = ToolState::instance().head_identity(heads[i]);
+        const std::string code = helix::ui::active_head_label(head, helix::ui::ToolLabelForm::Code);
+        CHECK(helix::ui::active_head_label(head, helix::ui::ToolLabelForm::Short) == code);
     }
 }
 

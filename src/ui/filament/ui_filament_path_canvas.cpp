@@ -1009,9 +1009,8 @@ int lane_badges(const FilamentPathData& data, lv_obj_t* out[FilamentPathData::kM
 
 void format_tool_badge_label(const FilamentPathData* data, int lane, int fallback_tool, char* out,
                              size_t out_size) {
-    if (data && data->use_extruder_identity && lane >= 0 && lane < FilamentPathData::kMaxSlots &&
-        data->extruder_tool[lane] >= 0) {
-        snprintf(out, out_size, "%s", helix::ui::extruder_label(data->extruder_tool[lane]).c_str());
+    if (data && lane >= 0 && lane < FilamentPathData::kMaxSlots && data->head_badge[lane][0]) {
+        snprintf(out, out_size, "%s", data->head_badge[lane]);
         return;
     }
     snprintf(out, out_size, "%s", helix::ui::tool_label(fallback_tool).c_str());
@@ -1019,31 +1018,33 @@ void format_tool_badge_label(const FilamentPathData* data, int lane, int fallbac
 
 } // namespace helix::ui::fpath
 
-void ui_filament_path_canvas_set_extruder_tools(lv_obj_t* obj, const int* tools, int count) {
+void ui_filament_path_canvas_set_head_badges(lv_obj_t* obj, const char* const* badges, int count) {
     auto* data = get_data(obj);
     if (!data)
         return;
 
-    const int n = LV_MIN(count, FilamentPathData::kMaxSlots);
-    // Identity is all-or-nothing per unit: badging some toolheads by extruder
-    // and the rest by lane alias would be worse than being uniformly legacy.
-    bool complete = (n > 0 && n >= data->slot_count);
-    for (int i = 0; i < n && complete; ++i) {
-        complete = (tools[i] >= 0);
-    }
-
-    bool changed = (data->use_extruder_identity != complete);
+    bool changed = false;
     for (int i = 0; i < FilamentPathData::kMaxSlots; ++i) {
-        const int v = (i < n) ? tools[i] : -1;
-        if (data->extruder_tool[i] != v) {
-            data->extruder_tool[i] = v;
+        char next[FilamentPathData::kHeadBadgeBytes] = {};
+        if (badges && i < count && badges[i])
+            snprintf(next, sizeof(next), "%s", badges[i]);
+        if (strcmp(next, data->head_badge[i]) != 0) {
+            memcpy(data->head_badge[i], next, sizeof(next));
             changed = true;
         }
     }
-    data->use_extruder_identity = complete;
     if (changed) {
         layered_mark_dirty(obj);
     }
+}
+
+void ui_filament_path_canvas_get_head_badge(lv_obj_t* obj, int slot, char* out, size_t out_size) {
+    const auto* data = get_data(obj);
+    if (!out || out_size == 0)
+        return;
+    out[0] = '\0';
+    if (data && slot >= 0 && slot < FilamentPathData::kMaxSlots)
+        snprintf(out, out_size, "%s", data->head_badge[slot]);
 }
 
 void ui_filament_path_canvas_set_slot_hub_routed(lv_obj_t* obj, int slot, bool is_hub) {

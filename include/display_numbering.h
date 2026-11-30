@@ -426,4 +426,16 @@ std::string active_backend_head_name_label(const AmsBackend& backend, int head);
 /// (AmsBackend::head_for_slot()); empty when it feeds none.
 std::string active_slot_head_name_label(const AmsBackend& backend, int slot);
 
+/**
+ * @brief The badge on the toolhead @p slot feeds: its ToolLabelForm::Short,
+ *        found as active_backend_head_name_label() finds the head ("1" on a
+ *        Creator 5, "T0" in Gcode style, a lane rig's extruder number).
+ *
+ * A slot whose head cannot be told is badged as its mapped tool's head, else
+ * as tool @p slot's (active_head_label_for_tool()).
+ *
+ * @return empty when @p slot is negative
+ */
+std::string active_slot_head_badge_label(const AmsBackend& backend, int slot);
+
 } // namespace helix::ui

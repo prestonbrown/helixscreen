@@ -409,6 +409,18 @@ std::string active_backend_head_name_label(const AmsBackend& backend, int head) 
                               : active_head_name_label(identity);
 }
 
+std::string active_slot_head_badge_label(const AmsBackend& backend, int slot) {
+    if (slot < 0)
+        return {};
+    if (const auto head = backend.head_for_slot(slot)) {
+        const HeadIdentity identity = head_for_extruder(backend_head_extruder(backend, *head));
+        if (identity.index >= 0)
+            return active_head_label(identity, ToolLabelForm::Short);
+    }
+    const int mapped = backend.get_slot_info(slot).mapped_tool;
+    return active_head_label_for_tool(mapped >= 0 ? mapped : slot, ToolLabelForm::Short);
+}
+
 std::string active_slot_head_name_label(const AmsBackend& backend, int slot) {
     const auto head = backend.head_for_slot(slot);
     return head ? active_backend_head_name_label(backend, *head) : std::string();
