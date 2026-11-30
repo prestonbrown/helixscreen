@@ -939,7 +939,7 @@ exit 0'
     mock_command_script make 'echo "MAKE: $* NICE: $(nice)"'
     run "$SCRIPT" --commit sweep
     [ "$status" -eq 0 ]
-    contains "not a gate run: nice 19 on the test host" "$output"
+    printf '%s\n' "$output" | grep -qE '^\[[0-9]{2}:[0-9]{2}:[0-9]{2}\] test-host: running at nice 19 \(non-gate run'
     printf '%s\n' "$output" | grep -qE '^MAKE: unit-sweep .* NICE: 19$'
 }
 
@@ -952,11 +952,11 @@ exit 0'
     mock_command_script make 'echo "MAKE: $* NICE: $(nice)"'
     HELIX_TEST_GATE=1 run "$SCRIPT" --commit sweep
     [ "$status" -eq 0 ]
-    lacks "not a gate run" "$output"
+    lacks "running at nice 19" "$output"
     printf '%s\n' "$output" | grep -qE "^MAKE: unit-sweep .* NICE: $own\$"
     HELIX_TEST_GATE_PRIORITY=0 run "$SCRIPT" --commit sweep
     [ "$status" -eq 0 ]
-    lacks "not a gate run" "$output"
+    lacks "running at nice 19" "$output"
     printf '%s\n' "$output" | grep -qE "^MAKE: unit-sweep .* NICE: $own\$"
 }
 

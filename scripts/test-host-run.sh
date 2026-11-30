@@ -257,7 +257,7 @@ YIELD=0
 # so the others step down rather than the gate stepping up. No single quote:
 # it is spliced into a single-quoted remote command.
 GATE_PRIORITY="${HELIX_TEST_GATE_PRIORITY:-1}"
-DEFER_TO_GATES='renice -n 19 -p $$ >/dev/null 2>&1 || echo "→ could not lower this run below gates (renice refused)"; '
+DEFER_TO_GATES='renice -n 19 -p $$ >/dev/null 2>&1 || echo "[$(date +%H:%M:%S)] test-host: renice refused, so this run competes with gates at its own priority"; '
 
 usage() { awk 'NR > 1 && /^set -euo/ { exit } NR > 1' "$0" | sed 's/^# \?//'; exit 2; }
 
@@ -1354,7 +1354,7 @@ esac
 # plugin-host runs on the host itself, and a yielding job is lowered further.
 if [ "$GATE_PRIORITY" = 1 ] && [ "${HELIX_TEST_GATE:-0}" != 1 ] && [ "$YIELD" = 0 ] && [ "$WHAT" != plugin-host ]; then
     CMD="$DEFER_TO_GATES$CMD"
-    echo "→ not a gate run: nice 19 on the test host, so gates go first (HELIX_TEST_GATE_PRIORITY=0 turns this off)"
+    echo "[$(date +%H:%M:%S)] test-host: running at nice 19 (non-gate run, so gates go first; HELIX_TEST_GATE_PRIORITY=0 to disable)"
 fi
 
 LOG="${TMPDIR:-/tmp}/test-host-$WHAT-$LABEL.log"
