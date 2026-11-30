@@ -298,13 +298,22 @@ void stop_flow_animation(lv_obj_t* obj, FilamentPathData* data) {
 void set_operation(lv_obj_t* obj, FilamentPathData* data, helix::AmsAction action) {
     if (!obj || !data)
         return;
-    const AnimDirection op = action == helix::AmsAction::LOADING     ? AnimDirection::LOADING
-                             : action == helix::AmsAction::UNLOADING ? AnimDirection::UNLOADING
-                                                                     : AnimDirection::NONE;
+    // A load or unload names its direction. Any other running action (heating, cutting,
+    // purging) is a step inside that operation and keeps it; only IDLE and ERROR end it.
+    AnimDirection op = data->anim.operation;
+    if (action == helix::AmsAction::LOADING)
+        op = AnimDirection::LOADING;
+    else if (action == helix::AmsAction::UNLOADING)
+        op = AnimDirection::UNLOADING;
+    else if (!helix::ams_action_holds_system(action))
+        op = AnimDirection::NONE;
     if (data->anim.operation == op)
         return;
     data->anim.operation = op;
-    if (op == AnimDirection::NONE && data->anim.flow_active && !data->anim.segment_active)
+    // The stream runs for the operation, not only for a segment slide.
+    if (op != AnimDirection::NONE)
+        start_flow_animation(obj, data);
+    else if (data->anim.flow_active && !data->anim.segment_active)
         stop_flow_animation(obj, data);
     queue_invalidate(obj);
 }

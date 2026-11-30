@@ -213,3 +213,55 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK_FALSE(ui_filament_path_canvas_is_animating(canvas));
     lv_obj_delete(canvas);
 }
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "FilamentPath: a load streams from its start and through its heating step",
+                 "[filament_path][flow]") {
+    struct AnimationsOn {
+        bool was = helix::DisplaySettingsManager::instance().get_animations_enabled();
+        AnimationsOn() {
+            helix::DisplaySettingsManager::instance().set_animations_enabled(true);
+        }
+        ~AnimationsOn() {
+            helix::DisplaySettingsManager::instance().set_animations_enabled(was);
+        }
+    } animations_on;
+
+    lv_obj_t* canvas = ui_filament_path_canvas_create(test_screen());
+    REQUIRE(canvas != nullptr);
+    ui_filament_path_canvas_set_active_slot(canvas, 0);
+    process_lvgl(500);
+    REQUIRE_FALSE(ui_filament_path_canvas_is_animating(canvas));
+
+    // The load begins before any sensor moves the segment.
+    ui_filament_path_canvas_set_action(canvas, static_cast<int>(helix::AmsAction::LOADING));
+    process_lvgl(500);
+    CHECK(ui_filament_path_canvas_is_animating(canvas));
+
+    // The heating step inside the load does not end the stream.
+    ui_filament_path_canvas_set_action(canvas, static_cast<int>(helix::AmsAction::HEATING));
+    process_lvgl(500);
+    CHECK(ui_filament_path_canvas_is_animating(canvas));
+    CHECK_FALSE(ui_filament_path_canvas_flow_reversed(canvas));
+    ui_filament_path_canvas_set_action(canvas, static_cast<int>(helix::AmsAction::CUTTING));
+    process_lvgl(500);
+    CHECK(ui_filament_path_canvas_is_animating(canvas));
+    ui_filament_path_canvas_set_action(canvas, static_cast<int>(helix::AmsAction::LOADING));
+    process_lvgl(500);
+    CHECK(ui_filament_path_canvas_is_animating(canvas));
+
+    // Idle ends it.
+    ui_filament_path_canvas_set_action(canvas, static_cast<int>(helix::AmsAction::IDLE));
+    process_lvgl(20);
+    CHECK_FALSE(ui_filament_path_canvas_is_animating(canvas));
+
+    // An error ends an unload mid-step as well.
+    ui_filament_path_canvas_set_action(canvas, static_cast<int>(helix::AmsAction::UNLOADING));
+    ui_filament_path_canvas_set_action(canvas, static_cast<int>(helix::AmsAction::HEATING));
+    process_lvgl(500);
+    CHECK(ui_filament_path_canvas_flow_reversed(canvas));
+    ui_filament_path_canvas_set_action(canvas, static_cast<int>(helix::AmsAction::ERROR));
+    process_lvgl(20);
+    CHECK_FALSE(ui_filament_path_canvas_is_animating(canvas));
+    lv_obj_delete(canvas);
+}
