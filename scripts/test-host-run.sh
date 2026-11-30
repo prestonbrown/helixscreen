@@ -476,15 +476,29 @@ seed_copy() { # <src> <dst> <src in the container> <dst in the container>
     # The copy's age is now, not the source's last run, for a prune that
     # meets it mid-copy or once it is in place.
     touch -c -- "$tmp/.helix-mirror-files" "$tmp/.git/index"
-    re=$(printf '%s' "$3" | sed 's/[][\.*^$#]/\\&/g')
+    # One process rewrites every file: a mirror has about 10,000 of them, and
+    # a stat, sed and touch per file took over two minutes on a loaded host.
+    # Each file keeps its modification time to the nanosecond.
     {
         [ ! -d "$tmp/build" ] || grep -rIlZF -- "$3" "$tmp/build" || true
         [ ! -f "$tmp/compile_commands.json" ] || printf '%s\0' "$tmp/compile_commands.json"
-    } | while IFS= read -r -d '' f; do
-        t=$(stat -c %y -- "$f")
-        sed -i "s#$re\([^A-Za-z0-9._+-]\|\$\)#$4\1#g" -- "$f"
-        touch -d "$t" -- "$f"
-    done
+    } | python3 -c '
+import os, re, sys
+src, dst = (os.fsencode(a) for a in sys.argv[1:3])
+path_end = re.compile(re.escape(src) + rb"(?=[^A-Za-z0-9._+-]|$)", re.M)
+for p in sys.stdin.buffer.read().split(b"\0"):
+    if not p:
+        continue
+    st = os.stat(p)
+    with open(p, "rb") as f:
+        old = f.read()
+    new = path_end.sub(lambda m: dst, old)
+    if new != old:
+        with open(p, "r+b") as f:
+            f.write(new)
+            f.truncate()
+    os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns))
+' "$3" "$4"
     mv -T -- "$tmp" "$2"
 }
 SNIPPET

@@ -71,14 +71,17 @@ for p in "$CCACHE" "$WORKDIR"; do
 done
 
 # Everything a run does on the host: docker and rsync under sudo -n (mirrors
-# are root's), flock for the locks, comm and sort with -z for the stale-file pass.
-step "$HOST: docker, sudo -n for it and for rsync, flock, comm -z"
+# are root's), flock for the locks, comm and sort with -z for the stale-file pass,
+# python3 for the path rewrite that seeds a new mirror from a warm one.
+step "$HOST: docker, sudo -n for it and for rsync, flock, comm -z, python3"
 on_host 'sudo -n docker info >/dev/null' ||
     die "$HOST needs Docker and passwordless sudo for docker (sudo -n docker info failed)"
 on_host 'sudo -n rsync --version >/dev/null && sudo -n true' ||
     die "$HOST needs rsync and passwordless sudo for it, mv and rm (a run writes mirrors as root)"
 on_host 'command -v flock >/dev/null && printf "a\0" | sort -z | comm -z -23 - /dev/null >/dev/null' ||
     die "$HOST needs flock and GNU sort/comm with -z"
+on_host 'command -v python3 >/dev/null' ||
+    die "$HOST needs python3 (seeding a new mirror rewrites its build files' paths with it)"
 
 # The build context goes over the ssh connection as a tar, so the host builds
 # exactly this tree's Dockerfile. It is unpacked into a directory there first:
