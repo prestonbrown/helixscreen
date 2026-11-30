@@ -257,6 +257,18 @@ uint32_t elapsed_ms(uint32_t start_ms, uint32_t now_ms) noexcept;
  */
 size_t format_register_line(char* out, size_t out_size, const char* name, uintptr_t value) noexcept;
 
+/**
+ * @brief Write a `/proc/<pid>/maps` file into a crash record as `map:` lines
+ *
+ * One `map:` line per input line. A line that straddles the end of a read is
+ * still written once, whole. Async-signal-safe: read() and write() into static
+ * buffers, nothing else.
+ *
+ * @param maps_fd The maps file, open for reading
+ * @param out_fd  The crash record's descriptor
+ */
+void copy_map_lines(int maps_fd, int out_fd) noexcept;
+
 } // namespace detail
 
 /**

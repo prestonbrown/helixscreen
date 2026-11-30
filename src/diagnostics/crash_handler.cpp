@@ -695,29 +695,7 @@ static void write_exec_maps(int fd) {
     {
         int maps_fd = open("/proc/self/maps", O_RDONLY);
         if (maps_fd >= 0) {
-            // Read in chunks and write each mapping as a "map:" line.
-            // /proc/self/maps is typically 2-8 KB. We use a static buffer to
-            // avoid any heap allocation in the signal handler.
-            static char maps_buf[8192];
-            ssize_t n;
-            while ((n = read(maps_fd, maps_buf, sizeof(maps_buf) - 1)) > 0) {
-                maps_buf[n] = '\0';
-                char* line_start = maps_buf;
-                for (ssize_t i = 0; i < n; ++i) {
-                    if (maps_buf[i] == '\n') {
-                        maps_buf[i] = '\0';
-                        safe_write(fd, "map:");
-                        safe_write(fd, line_start);
-                        safe_write(fd, "\n");
-                        line_start = maps_buf + i + 1;
-                    }
-                }
-                if (line_start < maps_buf + n) {
-                    safe_write(fd, "map:");
-                    safe_write(fd, line_start);
-                    safe_write(fd, "\n");
-                }
-            }
+            crash_handler::detail::copy_map_lines(maps_fd, fd);
             close(maps_fd);
         }
     }
@@ -1530,6 +1508,38 @@ uint32_t crash_handler::detail::elapsed_ms(uint32_t start_ms, uint32_t now_ms) n
     // than the fold, which is exactly the class of long-uptime device whose
     // crash durations matter most.
     return now_ms - start_ms;
+}
+
+void crash_handler::detail::copy_map_lines(int maps_fd, int out_fd) noexcept {
+    // Static buffers: the signal handler must not allocate. Bytes collect in
+    // line_buf until a newline, so a line that straddles the end of a read is
+    // written once. A maps line is about 80 bytes of fields and a PATH_MAX
+    // path; anything longer is cut at the end of line_buf.
+    static char read_buf[8192];
+    static char line_buf[8192];
+    const auto write_line = [out_fd](const char* line) {
+        safe_write(out_fd, "map:");
+        safe_write(out_fd, line);
+        safe_write(out_fd, "\n");
+    };
+    size_t line_len = 0;
+    ssize_t n;
+    while ((n = read(maps_fd, read_buf, sizeof(read_buf))) > 0) {
+        for (ssize_t i = 0; i < n; ++i) {
+            if (read_buf[i] == '\n') {
+                line_buf[line_len] = '\0';
+                write_line(line_buf);
+                line_len = 0;
+            } else if (line_len + 1 < sizeof(line_buf)) {
+                line_buf[line_len++] = read_buf[i];
+            }
+        }
+    }
+    // A file that does not end with a newline still has its last line.
+    if (line_len > 0) {
+        line_buf[line_len] = '\0';
+        write_line(line_buf);
+    }
 }
 
 size_t crash_handler::detail::format_register_line(char* out, size_t out_size, const char* name,
