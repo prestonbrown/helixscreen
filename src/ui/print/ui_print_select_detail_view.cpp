@@ -302,7 +302,8 @@ lv_obj_t* PrintSelectDetailView::create(lv_obj_t* parent_screen) {
         lv_obj_set_style_pad_all(content_container, padding, 0);
     }
 
-    print_button_ = find_required(overlay_root_, "print_button", get_name());
+    // Checked for presence only: nothing here holds the print button.
+    find_required(overlay_root_, "print_button", get_name());
 
     gcode_viewer_ = lv_obj_find_by_name(overlay_root_, "detail_gcode_viewer");
     if (gcode_viewer_) {
@@ -347,15 +348,7 @@ lv_obj_t* PrintSelectDetailView::create(lv_obj_t* parent_screen) {
     }
 
     // The pre-print option rows are populated dynamically from the active
-    // printer's PrePrintOptionSet — see populate_option_rows(). The XML has
-    // no fixed checkbox widgets; these pointers are inert nullptr fields with
-    // no external callers.
-    bed_mesh_checkbox_ = nullptr;
-    qgl_checkbox_ = nullptr;
-    z_tilt_checkbox_ = nullptr;
-    nozzle_clean_checkbox_ = nullptr;
-    purge_line_checkbox_ = nullptr;
-    timelapse_checkbox_ = nullptr;
+    // printer's PrePrintOptionSet; the XML has no fixed checkbox widgets.
     pre_print_options_container_ =
         find_required(overlay_root_, "pre_print_options_container", get_name());
 
@@ -475,28 +468,29 @@ void PrintSelectDetailView::set_analysis_dependencies(IMoonrakerAPI* api,
 
     // Not tied to the widget tree: the panel wires dependencies at setup, before
     // any file opens, so the PRINT_START analysis starts on connect, and the
-    // manager survives destroy-on-close with the callbacks set just below.
+    // manager survives destroy-on-close. cleanup() disconnects the callbacks
+    // set here, because they reach subjects it deinitializes; wiring
+    // dependencies again reconnects them, so they are set on every call.
     if (!prep_manager_) {
         prep_manager_ = std::make_unique<PrintPreparationManager>();
-        // A scan answer can be what a deferred Print tap is waiting on.
-        prep_manager_->set_on_scan_answered([this]() {
-            refresh_exclude_objects();
-            refresh_fit_check();
-            notify_print_readiness_changed();
-            fire_on_preflight_ready();
-        });
-        // Macro rows come and go with the analysis, so an open view rebuilds
-        // them now; a hidden one rebuilds in on_activate().
-        prep_manager_->set_macro_analysis_callback(
-            [this](const helix::PrintStartAnalysis& analysis) {
-                if (is_visible()) {
-                    populate_option_rows();
-                }
-                if (on_macro_analysis_cb_) {
-                    on_macro_analysis_cb_(analysis);
-                }
-            });
     }
+    // A scan answer can be what a deferred Print tap is waiting on.
+    prep_manager_->set_on_scan_answered([this]() {
+        refresh_exclude_objects();
+        refresh_fit_check();
+        notify_print_readiness_changed();
+        fire_on_preflight_ready();
+    });
+    // Macro rows come and go with the analysis, so an open view rebuilds
+    // them now; a hidden one rebuilds in on_activate().
+    prep_manager_->set_macro_analysis_callback([this](const helix::PrintStartAnalysis& analysis) {
+        if (is_visible()) {
+            populate_option_rows();
+        }
+        if (on_macro_analysis_cb_) {
+            on_macro_analysis_cb_(analysis);
+        }
+    });
     // Per-option toggle state flows through the OptionStateProvider that
     // populate_option_rows() registers with the prep manager.
     prep_manager_->set_dependencies(api_, printer_state_);
@@ -1124,16 +1118,7 @@ void PrintSelectDetailView::reclaim_deleted_tree() {
 }
 
 void PrintSelectDetailView::forget_cached_widgets() {
-    print_button_ = nullptr;
     gcode_viewer_ = nullptr;
-
-    // Pre-print option checkboxes (kept as inert fields; see create()).
-    bed_mesh_checkbox_ = nullptr;
-    qgl_checkbox_ = nullptr;
-    z_tilt_checkbox_ = nullptr;
-    nozzle_clean_checkbox_ = nullptr;
-    purge_line_checkbox_ = nullptr;
-    timelapse_checkbox_ = nullptr;
 
     pre_print_options_container_ = nullptr;
     // The scroll area, the preview card and the content container (whose

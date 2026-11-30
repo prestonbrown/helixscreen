@@ -261,11 +261,11 @@ TEST_CASE_METHOD(ActivePrintMediaManagerTestFixture,
 TEST_CASE_METHOD(ActivePrintMediaManagerTestFixture,
                  "ActivePrintMediaManager: manual thumbnail source takes precedence",
                  "[ActivePrintMediaManager]") {
-    // When PrintPreparationManager starts a modified print, it knows the original filename
-    // and can provide it via set_thumbnail_source() for proper resolution
+    // A print started from a modified temp file is named by the original
+    // filename the print start controller hands PrinterPrintState.
 
     // Set the thumbnail source BEFORE the filename arrives
-    manager().set_thumbnail_source("original_model.gcode");
+    state().print_state().set_print_identity_override("original_model.gcode");
 
     // Now when a temp filename arrives, the source override should be used
     set_print_filename(".helix_temp/modified_12345_original_model.gcode");
@@ -275,17 +275,15 @@ TEST_CASE_METHOD(ActivePrintMediaManagerTestFixture,
 }
 
 TEST_CASE_METHOD(ActivePrintMediaManagerTestFixture,
-                 "ActivePrintMediaManager: clear_thumbnail_source resets state",
+                 "ActivePrintMediaManager: a cleared identity override stops naming the print",
                  "[ActivePrintMediaManager]") {
     // Set up initial state
     set_print_filename("first.gcode");
     REQUIRE(get_display_filename() == "first");
 
-    // Set an override
-    manager().set_thumbnail_source("override.gcode");
-
-    // Clear the override
-    manager().clear_thumbnail_source();
+    // Set an override, then clear it as a finished print does
+    state().print_state().set_print_identity_override("override.gcode");
+    state().print_state().clear_print_identity_override();
 
     // Next filename should be processed normally (no override)
     set_print_filename("second.gcode");

@@ -3586,7 +3586,7 @@ void PrintSelectPanel::open_remap_modal() {
     // remap_block() already refused an empty job as NothingToRemap, so reaching
     // here with none means the tool set changed between publish and tap.
     if (tool_info.empty()) {
-        spdlog::warn("[{}] Remap: no tools in pre-flight result", get_name());
+        spdlog::warn("[{}] Remap: no tools in the used-tool set", get_name());
         return;
     }
 
@@ -3751,11 +3751,6 @@ void PrintSelectPanel::delete_file() {
             "gcodes/" + helix::gcode::join_gcode_path(current_path_, filename_to_delete);
 
         spdlog::info("[{}] Deleting file: {}", get_name(), full_path);
-
-        struct DeleteFileContext {
-            PrintSelectPanel* panel;
-            helix::LifetimeToken token;
-        };
 
         api_->files().delete_file(
             full_path,

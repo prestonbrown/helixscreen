@@ -133,8 +133,9 @@ TEST_CASE_METHOD(PrintStatusThumbFixture,
 
 // Externally-started prints
 //
-// A print started from the app routes through PrintStartController, which calls
-// PrintStatusPanel::set_thumbnail_source() (ui_print_start_controller.cpp:241)
+// A print started from the app routes through PrintStartController, which sets
+// the print identity override
+// (`src/ui/print/ui_print_start_controller.cpp#PrintStartController::execute_print_start`)
 // before the printer ever reports the new name. A print started from Mainsail,
 // Fluidd, or the printer's own screen does NOT: the panel learns the change only
 // from the print_filename subject. That path clears stale geometry
@@ -152,7 +153,7 @@ TEST_CASE_METHOD(PrintStatusThumbFixture,
     helix::ui::UpdateQueue::instance().drain();
     REQUIRE(PrintStatusPanelTestAccess::displayed_file(panel()) == "printA.gcode");
 
-    // No set_thumbnail_source(): the printer simply starts reporting a new file.
+    // No identity override is set: the printer simply starts reporting a new file.
     report_filename("printB.gcode");
     helix::ui::UpdateQueue::instance().drain();
 
@@ -170,7 +171,7 @@ TEST_CASE_METHOD(PrintStatusThumbFixture,
 TEST_CASE_METHOD(PrintStatusThumbFixture,
                  "PrintStatusPanel: a thumbnail source that stops describing the print is retired",
                  "[print_status][thumbnail]") {
-    // set_thumbnail_source() overrides the effective filename for BOTH the display
+    // The identity override names the effective filename for BOTH the display
     // name and the thumbnail lookup, so an override left set across a print
     // boundary makes every later filename change compare against the OLD name.
     // The panel then never registers that a new print began - which stales the
@@ -211,7 +212,7 @@ TEST_CASE_METHOD(PrintStatusThumbFixture,
 // auto-resolve: with no override set it takes print_stats' path verbatim.
 //
 // Normally the override hides that gap, because a print started from the app
-// routes through PrintStartController -> set_thumbnail_source(). The gap is
+// routes through PrintStartController -> set_print_identity_override(). The gap is
 // exposed when this process never started the job: an app restart or a
 // reconnect while the rewritten copy is already printing. Both sides then name
 // the same print differently, so every publish fails the observer's identity
@@ -223,7 +224,7 @@ TEST_CASE_METHOD(PrintStatusThumbFixture,
                  "PrintStatusPanel: a rewritten temp path resolves to the manager's identity",
                  "[print_status][thumbnail][1339]") {
     // Restart mid-print: print_stats names the rewritten copy and nothing has
-    // called set_thumbnail_source(), because this process never committed the job.
+    // set the identity override, because this process never committed the job.
     report_filename(".helix_temp/modified_1748_Widget.gcode");
     helix::ui::UpdateQueue::instance().drain();
 

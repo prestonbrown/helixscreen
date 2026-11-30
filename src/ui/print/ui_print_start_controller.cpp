@@ -952,61 +952,52 @@ void PrintStartController::start_reprint(const std::string& filename, const std:
     // path. On native-send error the modal is shown and on_error runs.
     AmsBackend* backend = AmsState::instance().get_backend();
     if (backend && backend->requires_preprint_send()) {
-        auto preprint = [this, routing, start, on_error](const std::set<int>& tools_used) {
-            // Read again here, defensively: nothing runs between the outer
-            // read and this call, so the answer is the same.
-            AmsBackend* backend = AmsState::instance().get_backend();
-            if (!backend || !backend->requires_preprint_send()) {
-                start();
-                return;
-            }
-            // Where the reprint's routing comes from. The normal start path reads
-            // the detail view's colour/type match; a reprint has no detail view, no
-            // swatch card and no picker, so the only thing that knows how this job
-            // was routed is the printer, and only while its task was configured,
-            // which is what last_print_tool_mapping() snapshots. An empty remap is
-            // not "no routing": build_preprint_gcode resolves a tool it is not told
-            // about to that tool's firmware-default head.
-            auto remap = reprint_routing(*backend, routing, tools_used);
-            if (!remap) {
-                // Not known (no configured task observed, e.g. the app started after
-                // the print ended). Sending a map here means inventing a routing: an
-                // identity map is a confident wrong answer for exactly the files that
-                // need one, so none is written. A firmware whose routing returns to
-                // identity at each print end still runs the file's tools at their own
-                // slots, and can be told which those are; any other gets only the
-                // routing-free per-print preferences.
-                spdlog::warn("[PrintStartController] Reprint: no recorded print routing; sending "
-                             "no extruder map rather than writing a default one over it");
-            }
-
-            // The abort path has to retire the job this function armed above.
-            // execute_print_start() avoids the problem by arming INSIDE its
-            // success-only lambda; reprint arms before the pre-send because the
-            // pre-send is itself part of the window. Handing on_error straight
-            // through would leave the job armed on a rejected pre-send, and
-            // print_in_progress is published from it - so can_start_new_print()
-            // would refuse every later print until the watchdog fired.
-            auto abort = [this, on_error]() {
-                printer_state_.print_state().retire_preparing(helix::PreparingExit::Failed);
-                if (on_error) {
-                    on_error();
-                }
-            };
-            if (!remap && backend->print_routing_resets_to_identity()) {
-                send_backend_preprint_then(tools_used, {}, start, abort, /*routed=*/false);
-                return;
-            }
-            // With the routing unknown only the routing-free part goes out (an
-            // empty tool set): the backend's per-print preferences.
-            send_backend_preprint_then(remap ? tools_used : std::set<int>{},
-                                       remap ? *remap : std::map<int, int>{}, start, abort);
-        };
         // The pre-print step tells the firmware which heads to feed and unload;
         // a reprint with no tools in hand has the file's, read for the gates. A
         // file that answers nothing keeps the routing-free step.
-        preprint(tools_used);
-        return; // start fires from the send continuation — do NOT also start here
+
+        // Where the reprint's routing comes from. The normal start path reads
+        // the detail view's colour/type match; a reprint has no detail view, no
+        // swatch card and no picker, so the only thing that knows how this job
+        // was routed is the printer, and only while its task was configured,
+        // which is what last_print_tool_mapping() snapshots. An empty remap is
+        // not "no routing": build_preprint_gcode resolves a tool it is not told
+        // about to that tool's firmware-default head.
+        auto remap = reprint_routing(*backend, routing, tools_used);
+        if (!remap) {
+            // Not known (no configured task observed, e.g. the app started after
+            // the print ended). Sending a map here means inventing a routing: an
+            // identity map is a confident wrong answer for exactly the files that
+            // need one, so none is written. A firmware whose routing returns to
+            // identity at each print end still runs the file's tools at their own
+            // slots, and can be told which those are; any other gets only the
+            // routing-free per-print preferences.
+            spdlog::warn("[PrintStartController] Reprint: no recorded print routing; sending "
+                         "no extruder map rather than writing a default one over it");
+        }
+
+        // The abort path has to retire the job this function armed above.
+        // execute_print_start() avoids the problem by arming INSIDE its
+        // success-only lambda; reprint arms before the pre-send because the
+        // pre-send is itself part of the window. Handing on_error straight
+        // through would leave the job armed on a rejected pre-send, and
+        // print_in_progress is published from it - so can_start_new_print()
+        // would refuse every later print until the watchdog fired.
+        auto abort = [this, on_error]() {
+            printer_state_.print_state().retire_preparing(helix::PreparingExit::Failed);
+            if (on_error) {
+                on_error();
+            }
+        };
+        if (!remap && backend->print_routing_resets_to_identity()) {
+            send_backend_preprint_then(tools_used, {}, start, abort, /*routed=*/false);
+            return;
+        }
+        // With the routing unknown only the routing-free part goes out (an
+        // empty tool set): the backend's per-print preferences.
+        send_backend_preprint_then(remap ? tools_used : std::set<int>{},
+                                   remap ? *remap : std::map<int, int>{}, start, abort);
+        return; // start fires from the send continuation, so nothing starts here
     }
 
     // A reprint sends no per-print tool map (helix::print_start): it has no card,

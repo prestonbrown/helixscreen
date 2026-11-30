@@ -488,13 +488,6 @@ class PrintSelectDetailView : public OverlayBase {
     }
 
     /**
-     * @brief Get the print button (for enable/disable state)
-     */
-    [[nodiscard]] lv_obj_t* get_print_button() const {
-        return print_button_;
-    }
-
-    /**
      * @brief Get the print preparation manager
      */
     [[nodiscard]] PrintPreparationManager* get_prep_manager() const {
@@ -690,24 +683,6 @@ class PrintSelectDetailView : public OverlayBase {
     /// of its operations scan and of its ToolsUsedCache entry.
     [[nodiscard]] std::string current_file_key() const;
 
-    // === Checkbox Access (for prep manager setup) ===
-
-    [[nodiscard]] lv_obj_t* get_bed_mesh_checkbox() const {
-        return bed_mesh_checkbox_;
-    }
-    [[nodiscard]] lv_obj_t* get_qgl_checkbox() const {
-        return qgl_checkbox_;
-    }
-    [[nodiscard]] lv_obj_t* get_z_tilt_checkbox() const {
-        return z_tilt_checkbox_;
-    }
-    [[nodiscard]] lv_obj_t* get_nozzle_clean_checkbox() const {
-        return nozzle_clean_checkbox_;
-    }
-    [[nodiscard]] lv_obj_t* get_timelapse_checkbox() const {
-        return timelapse_checkbox_;
-    }
-
     // === Resize Handling ===
 
     /**
@@ -812,16 +787,7 @@ class PrintSelectDetailView : public OverlayBase {
     // Note: overlay_root_ inherited from OverlayBase holds the main widget
     lv_obj_t* parent_screen_ = nullptr;
     helix::ui::WidgetRef confirmation_dialog_widget_;
-    lv_obj_t* print_button_ = nullptr;
     lv_obj_t* gcode_viewer_ = nullptr;
-
-    // Pre-print option checkboxes
-    lv_obj_t* bed_mesh_checkbox_ = nullptr;
-    lv_obj_t* qgl_checkbox_ = nullptr;
-    lv_obj_t* z_tilt_checkbox_ = nullptr;
-    lv_obj_t* nozzle_clean_checkbox_ = nullptr;
-    lv_obj_t* purge_line_checkbox_ = nullptr;
-    lv_obj_t* timelapse_checkbox_ = nullptr;
 
     // History status display: the FileHistoryStatus value picks the row's icon in XML
     helix::Subject detail_history_status_{};
