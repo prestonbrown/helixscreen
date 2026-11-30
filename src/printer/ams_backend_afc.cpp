@@ -960,14 +960,32 @@ AmsBackendAfc::toolchange_phase_template(StepOperationType op) const {
     // then forward again. The bar has no notion of a repeated step, so the
     // trailing wipe re-reports the brush phase; AmsState::set_narration_phase()
     // latches the high-water index and swallows it.
+    //
+    // The tip step follows AFC.cfg (update_tip_method_from_config()): a cut where a cutter is
+    // on, tip forming where form_tip is, and no step while neither is, or is not yet known.
+    TipMethod tip = TipMethod::NONE;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        tip = system_info_.tip_method;
+    }
+    const auto with_tip = [tip](std::vector<ToolchangePhase> phases) {
+        if (tip == TipMethod::CUT)
+            phases.insert(phases.begin() + 1, {"cut", "Cut tip", true});
+        else if (tip == TipMethod::TIP_FORM)
+            phases.insert(phases.begin() + 1, {"form_tip", "Form tip", true});
+        return phases;
+    };
     switch (op) {
     case StepOperationType::LOAD_SWAP:
-        return {
-            {"heat", "Heat nozzle", false},       {"cut", "Cut tip", true},
-            {"unload", "Unload filament", false}, {"feed", "Feed filament", false},
-            {"poop", "Purge to bucket", true},    {"brush", "Brush nozzle", true},
-            {"kick", "Kick away", true},          {"load", "Load complete", false},
-        };
+        return with_tip({
+            {"heat", "Heat nozzle", false},
+            {"unload", "Unload filament", false},
+            {"feed", "Feed filament", false},
+            {"poop", "Purge to bucket", true},
+            {"brush", "Brush nozzle", true},
+            {"kick", "Kick away", true},
+            {"load", "Load complete", false},
+        });
     case StepOperationType::LOAD_FRESH:
         return {
             {"heat", "Heat nozzle", false},    {"feed", "Feed filament", false},
@@ -975,11 +993,10 @@ AmsBackendAfc::toolchange_phase_template(StepOperationType op) const {
             {"kick", "Kick away", true},       {"load", "Load complete", false},
         };
     case StepOperationType::UNLOAD:
-        return {
+        return with_tip({
             {"heat", "Heat nozzle", false},
-            {"cut", "Cut tip", true},
             {"unload", "Retract filament", false},
-        };
+        });
     }
     return {};
 }
@@ -1030,6 +1047,10 @@ AmsBackendAfc::match_narration_phase(const std::string& narration) const {
         return "poop";
     if (has("kick"))
         return "kick";
+    // AFC_form_tip.py prefixes every step "AFC-TIP-FORM:", its retraction step included, so
+    // this precedes the retract needle.
+    if (has("tip form"))
+        return "form_tip";
     // Before the retract needle: AFC_Cut says "Retract Filament for Cut", which
     // is part of the cut, not the old filament coming out of the toolhead.
     if (has("cut"))
