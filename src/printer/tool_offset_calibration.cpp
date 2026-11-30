@@ -11,6 +11,8 @@
 #include "snapmaker_nozzle_offset.h"
 #endif
 
+#include <spdlog/spdlog.h>
+
 #include <algorithm>
 #include <chrono>
 #include <string_view>
@@ -125,6 +127,13 @@ ProgressSink& progress_sink() {
 struct RunState {
     bool active = false;
     std::chrono::steady_clock::time_point last_line;
+    /// Heads this run measured; the rest kept their offsets.
+    std::vector<int> measured;
+    /// The run completed and its stored-position summary is still arriving.
+    bool collecting_summary = false;
+    std::chrono::steady_clock::time_point completed_at;
+    /// Stored positions so far, absolute, in summary order.
+    std::vector<HeadOffset> stored;
 };
 
 RunState& run_state() {
@@ -138,6 +147,74 @@ RunState& run_state() {
 /// An estimate, not a measured figure: a run quiet for longer is treated as
 /// aborted.
 constexpr std::chrono::minutes kRunIdleTimeout{15};
+
+/// One line of a changer firmware's calibration narration, classified by the
+/// module that owns the dialect.
+using ChangerStep = toolchanger_addon::ZmodCalibrationStep;
+
+std::optional<ChangerStep> changer_step(const std::string& line) {
+    return toolchanger_addon::parse_zmod_calibration_line(line);
+}
+
+/// How long after the completion sentence the stored-position summary may still
+/// arrive. The printer echoes it in the same command, right after the sentence;
+/// the bound only stops a later "T<n>: X=" line from reading as part of it.
+constexpr std::chrono::seconds kSummaryWindow{30};
+
+/// The Results event for a finished summary: each head's position minus head
+/// 0's, which is the offset the head prints with relative to head 0. Nullopt
+/// without a head 0 to measure against.
+std::optional<ProgressEvent> summary_results(const RunState& run) {
+    const auto base = std::find_if(run.stored.begin(), run.stored.end(),
+                                   [](const HeadOffset& h) { return h.tool == 0; });
+    if (base == run.stored.end()) {
+        return std::nullopt;
+    }
+    ProgressEvent event;
+    event.kind = ProgressEvent::Kind::Results;
+    for (const HeadOffset& head : run.stored) {
+        HeadOffset offset = head;
+        offset.x_um -= base->x_um;
+        offset.y_um -= base->y_um;
+        offset.z_um -= base->z_um;
+        offset.measured =
+            std::find(run.measured.begin(), run.measured.end(), head.tool) != run.measured.end();
+        event.offsets.push_back(offset);
+    }
+    std::sort(event.offsets.begin(), event.offsets.end(),
+              [](const HeadOffset& a, const HeadOffset& b) { return a.tool < b.tool; });
+    return event;
+}
+
+/// Take one line of the stored-position summary. True when it belongs to one.
+bool collect_summary_line(const ChangerStep& step, std::chrono::steady_clock::time_point now) {
+    RunState& run = run_state();
+    if (!run.collecting_summary || now - run.completed_at > kSummaryWindow) {
+        run.collecting_summary = false;
+        return false;
+    }
+    HeadOffset head;
+    head.tool = step.tool;
+    head.x_um = step.x_um.value_or(0);
+    head.y_um = step.y_um.value_or(0);
+    head.z_um = step.z_um.value_or(0);
+    run.stored.erase(std::remove_if(run.stored.begin(), run.stored.end(),
+                                    [&head](const HeadOffset& h) { return h.tool == head.tool; }),
+                     run.stored.end());
+    run.stored.push_back(head);
+    if (!step.closes_summary) {
+        return true;
+    }
+    run.collecting_summary = false;
+    if (auto results = summary_results(run)) {
+        if (progress_sink()) {
+            progress_sink()(*results);
+        }
+    } else {
+        spdlog::warn("[ToolOffsetCal] Stored-offset summary had no head 0; no results shown");
+    }
+    return true;
+}
 
 } // namespace
 
@@ -168,20 +245,19 @@ std::optional<std::string> vrtx_refusal_text(const std::string& line) {
 
 bool is_progress_line(const std::string& line) {
     return line.find("[CALIB] ") != std::string::npos ||
-           line.find(kVrtxWarningPrefix) != std::string::npos ||
-           toolchanger_addon::parse_zmod_calibration_line(line).has_value();
+           line.find(kVrtxWarningPrefix) != std::string::npos || changer_step(line).has_value();
 }
 
 std::optional<ProgressEvent> parse_progress_line(const std::string& line) {
-    using Step = toolchanger_addon::ZmodCalibrationStep;
+    using Step = ChangerStep;
     if (auto refusal = vrtx_refusal_text(line)) {
         ProgressEvent event;
         event.kind = ProgressEvent::Kind::Refused;
         event.text = std::move(*refusal);
         return event;
     }
-    const auto step = toolchanger_addon::parse_zmod_calibration_line(line);
-    if (!step) {
+    const auto step = changer_step(line);
+    if (!step || step->kind == Step::Kind::Stored) {
         return std::nullopt;
     }
     ProgressEvent event;
@@ -198,6 +274,8 @@ std::optional<ProgressEvent> parse_progress_line(const std::string& line) {
     case Step::Kind::Complete:
         event.kind = ProgressEvent::Kind::Complete;
         break;
+    case Step::Kind::Stored:
+        return std::nullopt;
     }
     event.tool = step->tool;
     event.station = step->station;
@@ -212,6 +290,9 @@ void set_progress_sink(ProgressSink sink) {
 }
 
 bool report_progress_line(const std::string& line, std::chrono::steady_clock::time_point now) {
+    if (const auto step = changer_step(line); step && step->kind == ChangerStep::Kind::Stored) {
+        return collect_summary_line(*step, now);
+    }
     const auto event = parse_progress_line(line);
     if (!event) {
         return false;
@@ -232,9 +313,19 @@ bool report_progress_line(const std::string& line, std::chrono::steady_clock::ti
             return false;
         }
         run.active = false;
+        run.collecting_summary = true;
+        run.completed_at = now;
+        run.stored.clear();
     } else {
+        if (!run.active) {
+            run.measured.clear();
+        }
         run.active = true;
+        run.collecting_summary = false;
         run.last_line = now;
+        if (event->kind == ProgressEvent::Kind::Measured && event->tool >= 0) {
+            run.measured.push_back(event->tool);
+        }
     }
     if (progress_sink()) {
         progress_sink()(*event);
@@ -244,6 +335,7 @@ bool report_progress_line(const std::string& line, std::chrono::steady_clock::ti
 
 void end_progress_run() {
     run_state().active = false;
+    run_state().collecting_summary = false;
 }
 
 Procedure resolve_procedure(const PrinterDiscovery& hw) {

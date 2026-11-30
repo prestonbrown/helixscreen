@@ -4053,6 +4053,7 @@ translations:
   Push the filament into the head until the extruder grabs it, then try again.: '请将耗材推入工具头直到挤出机咬住，然后重试。'
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : 请将耗材推入 {} 直到送料器夹住它，将末端剪平，并检查槽位传感器没有卡住，然后重试。
+  Put the build plate back on the bed.: '请将打印板放回热床。'
   Put the build plate back on, aligned, then retry.: '请将打印板对准放回，然后重试。'
   QGL: QGL
   'QGL failed: {}': 'QGL 失败: {}'
@@ -5806,6 +5807,7 @@ translations:
   Tool Changer: 换刀器
   Tool Numbers: '工具编号'
   Tool Offsets: 工具偏移
+  Tool Offsets Measured: '工具偏移已测量'
   Tool Switcher: '工具切换器'
   'Tool change failed: {}': '工具切换失败: {}'
   'Tool change ignored: the filament system is busy': '已忽略工具切换: 耗材系统正忙'
@@ -6472,6 +6474,7 @@ translations:
   none: 无
   not detected: 未检测到
   not loaded: '未加载'
+  not measured: '未测量'
   not set: 未设置
   nozzle: 喷嘴
   of: 的

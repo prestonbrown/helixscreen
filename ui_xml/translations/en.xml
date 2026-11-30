@@ -3911,6 +3911,7 @@
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." en="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude."/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." en="Push the filament into the head until the extruder grabs it, then try again."/>
   <translation tag="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again." en="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again."/>
+  <translation tag="Put the build plate back on the bed." en="Put the build plate back on the bed."/>
   <translation tag="Put the build plate back on, aligned, then retry." en="Put the build plate back on, aligned, then retry."/>
   <translation tag="QGL" en="QGL"/>
   <translation tag="QGL failed: {}" en="QGL failed: {}"/>
@@ -5570,6 +5571,7 @@
   <translation tag="Tool Changer" en="Tool Changer"/>
   <translation tag="Tool Numbers" en="Tool Numbers"/>
   <translation tag="Tool Offsets" en="Tool Offsets"/>
+  <translation tag="Tool Offsets Measured" en="Tool Offsets Measured"/>
   <translation tag="Tool Switcher" en="Tool Switcher"/>
   <translation tag="Tool change failed: {}" en="Tool change failed: {}"/>
   <translation tag="Tool change ignored: the filament system is busy" en="Tool change ignored: the filament system is busy"/>
@@ -6249,6 +6251,7 @@
   <translation tag="none" en="none"/>
   <translation tag="not detected" en="not detected"/>
   <translation tag="not loaded" en="not loaded"/>
+  <translation tag="not measured" en="not measured"/>
   <translation tag="not set" en="not set"/>
   <translation tag="nozzle" en="nozzle"/>
   <translation tag="of" en="of"/>

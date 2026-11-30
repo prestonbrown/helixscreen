@@ -3911,6 +3911,7 @@
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." es="Empuja el filamento dentro del extrusor hasta que se detenga. Se sujeta automáticamente, o pulsa Extruir."/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." es="Empuja el filamento en el cabezal hasta que el extrusor lo agarre e inténtalo de nuevo."/>
   <translation tag="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again." es="Empuja el filamento en {} hasta que el alimentador lo agarre, corta su extremo limpio y comprueba que el sensor de la ranura no esté atascado, e inténtalo de nuevo."/>
+  <translation tag="Put the build plate back on the bed." es="Vuelve a colocar la placa de impresión en la cama."/>
   <translation tag="Put the build plate back on, aligned, then retry." es="Vuelve a colocar la placa de impresión alineada y reintenta."/>
   <translation tag="QGL" es="QGL"/>
   <translation tag="QGL failed: {}" es="Error en QGL: {}"/>
@@ -5570,6 +5571,7 @@
   <translation tag="Tool Changer" es="Cambiador de Herramientas"/>
   <translation tag="Tool Numbers" es="Números de herramienta"/>
   <translation tag="Tool Offsets" es="Offsets de herramienta"/>
+  <translation tag="Tool Offsets Measured" es="Offsets de herramienta medidos"/>
   <translation tag="Tool Switcher" es="Selector de herramientas"/>
   <translation tag="Tool change failed: {}" es="Error al cambiar herramienta: {}"/>
   <translation tag="Tool change ignored: the filament system is busy" es="Cambio de herramienta ignorado: el sistema de filamento está ocupado"/>
@@ -6249,6 +6251,7 @@
   <translation tag="none" es="ninguna"/>
   <translation tag="not detected" es="no detectado"/>
   <translation tag="not loaded" es="no cargado"/>
+  <translation tag="not measured" es="no medido"/>
   <translation tag="not set" es="sin definir"/>
   <translation tag="nozzle" es="boquilla"/>
   <translation tag="of" es="de"/>

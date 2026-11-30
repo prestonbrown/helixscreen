@@ -20,6 +20,7 @@
 #include "test_helpers/registered_backend.h"
 #include "test_helpers/tool_topologies.h"
 #include "test_helpers/toolchanger_test_helper.h"
+#include "tool_offset_calibration.h"
 #include "tool_state.h"
 
 #include <algorithm>
@@ -294,4 +295,45 @@ TEST_CASE_METHOD(ToolCalRowsFixture,
     panel.cleanup();
     ts.clear_ams_topology();
     helix::ui::UpdateQueue::instance().drain();
+}
+
+TEST_CASE_METHOD(ToolCalRowsFixture,
+                 "tool offset entry: a finished Z-Mod run shows every head's offset in one alert",
+                 "[ui_integration][toolchanger][tool_offset_cal]") {
+    namespace cal = helix::tool_offset_calibration;
+    helix::AmsState::instance().init_subjects(true);
+    helix::test::RegisteredBackend<helix::test::ToolChangerHelper> tc(4);
+    get_printer_state().set_hardware(creator5(/*opencreator=*/false));
+    helix::ui::UpdateQueue::instance().drain();
+    helix::ui::init_tool_offset_row_handler();
+    cal::end_progress_run();
+
+    for (const char* line :
+         {"// [CALIB] TS: ...", "// [CALIB] TS: X=27.4480 Y=213.5984 Z=-1.5990",
+          "// [CALIB] T0: X=14.816852 Y=213.866394 Z=1.751736",
+          "// [CALIB] T1: Skipped (parameter T1=0)",
+          "// [CALIB] T2: X=14.928038 Y=213.516876 Z=1.562153",
+          "// [CALIB] T3: X=15.059766 Y=213.420853 Z=1.753472", "// Calibration complete.",
+          "// T0: X=14.816852 Y=213.866394 Z=1.751736",
+          "// T1: X=14.890363 Y=213.422256 Z=1.594444",
+          "// T2: X=14.928038 Y=213.516876 Z=1.562153"}) {
+        cal::report_progress_line(line);
+    }
+    process_lvgl(50);
+    // The summary is still arriving: no alert yet.
+    CHECK(Modal::get_top() == nullptr);
+
+    cal::report_progress_line("// T3: X=15.059766 Y=213.420853 Z=1.753472");
+    process_lvgl(50);
+    lv_obj_t* dialog = Modal::get_top();
+    REQUIRE(dialog != nullptr);
+    lv_obj_t* message = lv_obj_find_by_name(dialog, "dialog_message");
+    REQUIRE(message != nullptr);
+    const std::string text = lv_label_get_text(message);
+    // One line per head after the plate reminder.
+    CHECK(std::count(text.begin(), text.end(), '\n') == 4);
+
+    cal::set_progress_sink(nullptr);
+    Modal::hide(dialog);
+    process_lvgl(50);
 }

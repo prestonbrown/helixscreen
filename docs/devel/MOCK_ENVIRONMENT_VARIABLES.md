@@ -1781,7 +1781,8 @@ a print start that takes the tool map, so a mapped print logs
 
 It also publishes Z-Mod's calibration and chamber air macros. `CALIBRATE_EXTRUDERS`
 answers with the firmware's action:prompt (plate warning, OK/Cancel) and its OK
-(`_T_CALIBRATE_EXTRUDERS`) closes it; `CALIBRATE_VFA T=<n>` narrates a grab and a
+(`_T_CALIBRATE_EXTRUDERS`) closes it and narrates the run, ending with the stored-position
+summary the results alert reads; `CALIBRATE_VFA T=<n>` narrates a grab and a
 finish line but does not restart (the real macro ends in `SAVE_CONFIG`);
 `AIR_CIRCULATION_INTERNAL` / `_EXTERNAL` / `_STOP` set the four chamber fans to the
 firmware's speeds through the mock's own `SET_FAN_SPEED`.

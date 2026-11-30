@@ -3917,6 +3917,7 @@
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." fr="Poussez le filament dans l&apos;extrudeur jusqu&apos;en butée. Il est saisi automatiquement, ou appuyez sur Extruder."/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." fr="Poussez le filament dans la tête jusqu&apos;à ce que l&apos;extrudeur l&apos;entraîne, puis réessayez."/>
   <translation tag="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again." fr="Poussez le filament dans {} jusqu&apos;à ce que l&apos;alimentateur le saisisse, coupez son extrémité proprement et vérifiez que le capteur du slot n&apos;est pas bloqué, puis réessayez."/>
+  <translation tag="Put the build plate back on the bed." fr="Remettez la plaque d&apos;impression sur le plateau."/>
   <translation tag="Put the build plate back on, aligned, then retry." fr="Remettez la plaque d&apos;impression bien alignée, puis réessayez."/>
   <translation tag="QGL" fr="QGL"/>
   <translation tag="QGL failed: {}" fr="Échec du QGL : {}"/>
@@ -5576,6 +5577,7 @@
   <translation tag="Tool Changer" fr="Changeur d&apos;outils"/>
   <translation tag="Tool Numbers" fr="Numéros d&apos;outil"/>
   <translation tag="Tool Offsets" fr="Offsets d&apos;outil"/>
+  <translation tag="Tool Offsets Measured" fr="Offsets d&apos;outil mesurés"/>
   <translation tag="Tool Switcher" fr="Sélecteur d&apos;outil"/>
   <translation tag="Tool change failed: {}" fr="Échec du changement d&apos;outil : {}"/>
   <translation tag="Tool change ignored: the filament system is busy" fr="Changement d&apos;outil ignoré : le système de filament est occupé"/>
@@ -6255,6 +6257,7 @@
   <translation tag="none" fr="aucun"/>
   <translation tag="not detected" fr="non détecté"/>
   <translation tag="not loaded" fr="non chargé"/>
+  <translation tag="not measured" fr="non mesuré"/>
   <translation tag="not set" fr="non défini"/>
   <translation tag="nozzle" fr="buse"/>
   <translation tag="of" fr="de"/>

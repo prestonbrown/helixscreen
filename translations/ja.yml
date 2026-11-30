@@ -4053,6 +4053,7 @@ translations:
   Push the filament into the head until the extruder grabs it, then try again.: 'エクストルーダーがつかむまでフィラメントをヘッドに押し込んでから、もう一度お試しください。'
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : フィーダーがつかむまで {} にフィラメントを押し込み、先端をきれいにカットし、スロットのセンサーが固着していないことを確認してから、もう一度お試しください。
+  Put the build plate back on the bed.: 'ビルドプレートをベッドに戻してください。'
   Put the build plate back on, aligned, then retry.: 'ビルドプレートを位置を合わせて戻してから、再試行してください。'
   QGL: QGL
   'QGL failed: {}': 'QGL に失敗しました: {}'
@@ -5806,6 +5807,7 @@ translations:
   Tool Changer: ツールチェンジャー
   Tool Numbers: 'ツール番号'
   Tool Offsets: ツールオフセット
+  Tool Offsets Measured: 'ツールオフセットを測定しました'
   Tool Switcher: 'ツール切り替え'
   'Tool change failed: {}': 'ツール変更に失敗しました: {}'
   'Tool change ignored: the filament system is busy': 'ツール変更を無視しました: フィラメントシステムがビジー状態です'
@@ -6472,6 +6474,7 @@ translations:
   none: なし
   not detected: 未検出
   not loaded: '未装填'
+  not measured: '未測定'
   not set: 未設定
   nozzle: ノズル
   of: の

@@ -4214,6 +4214,7 @@ translations:
   Push the filament into the head until the extruder grabs it, then try again.: Wsuń filament do głowicy, aż ekstruder go chwyci, potem spróbuj ponownie.
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : Wsuń filament do {}, aż podajnik go chwyci, utnij koniec równo i sprawdź, czy czujnik slotu się nie zaciął, potem spróbuj ponownie.
+  Put the build plate back on the bed.: 'Załóż z powrotem płytę roboczą na stół.'
   Put the build plate back on, aligned, then retry.: Załóż z powrotem płytę roboczą, wyrównaną, potem ponów.
   QGL: QGL
   'QGL failed: {}': 'QGL nieudane: {}'
@@ -5992,6 +5993,7 @@ translations:
   Tool Changer: Zmieniacz narzędzi
   Tool Numbers: Numery narzędzi
   Tool Offsets: Offsety narzędzi
+  Tool Offsets Measured: 'Offsety narzędzi zmierzone'
   Tool Switcher: Przełącznik narzędzi
   'Tool change failed: {}': 'Zmiana narzędzia nieudana: {}'
   'Tool change ignored: the filament system is busy': 'Zmiana narzędzia zignorowana: system filamentu jest zajęty'
@@ -6677,6 +6679,7 @@ translations:
   none: brak
   not detected: nie wykryto
   not loaded: niezaładowany
+  not measured: 'nie zmierzono'
   not set: nie ustawiono
   nozzle: dysza
   of: z

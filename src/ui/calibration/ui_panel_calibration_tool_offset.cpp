@@ -633,7 +633,22 @@ std::string head_label_for_tool(int tool) {
     return helix::ui::tool_label(tool);
 }
 
-/// A printer-prompt calibration has no panel; its steps surface as toasts.
+/// A finished printer-prompt run's offsets, one line per head, in the U1 flow's form.
+std::string results_text(const std::vector<cal::HeadOffset>& offsets) {
+    std::string text = lv_tr("Put the build plate back on the bed.");
+    for (const cal::HeadOffset& head : offsets) {
+        const std::string label = head_label_for_tool(head.tool);
+        text += fmt::format("\n{}:  X {:+.3f}  Y {:+.3f}  Z {:+.3f}", label, head.x_um / 1000.0,
+                            head.y_um / 1000.0, head.z_um / 1000.0);
+        if (!head.measured) {
+            text += fmt::format("  ({})", lv_tr("not measured"));
+        }
+    }
+    return text;
+}
+
+/// A printer-prompt calibration has no panel; its steps surface as toasts, and
+/// its results in one alert.
 void show_calibration_progress(const cal::ProgressEvent& event) {
     const std::string target =
         event.station ? std::string(lv_tr("Station")) : head_label_for_tool(event.tool);
@@ -653,6 +668,13 @@ void show_calibration_progress(const cal::ProgressEvent& event) {
         NOTIFY_SUCCESS("{}", lv_tr("Tool offset calibration complete"));
         break;
     case cal::ProgressEvent::Kind::Skipped:
+        break;
+    case cal::ProgressEvent::Kind::Results:
+        if (!event.offsets.empty()) {
+            helix::ui::modal_alert(lv_tr("Tool Offsets Measured"),
+                                   results_text(event.offsets).c_str(), ModalSeverity::Info,
+                                   lv_tr("Done"));
+        }
         break;
     case cal::ProgressEvent::Kind::Refused:
         if (ToolOffsetCalibrationPanel* run = running_panel()) {

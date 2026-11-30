@@ -4027,6 +4027,7 @@ translations:
   Push the filament into the head until the extruder grabs it, then try again.: Push the filament into the head until the extruder grabs it, then try again.
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
+  Put the build plate back on the bed.: Put the build plate back on the bed.
   Put the build plate back on, aligned, then retry.: Put the build plate back on, aligned, then retry.
   QGL: QGL
   'QGL failed: {}': 'QGL failed: {}'
@@ -5766,6 +5767,7 @@ translations:
   Tool Changer: Tool Changer
   Tool Numbers: Tool Numbers
   Tool Offsets: Tool Offsets
+  Tool Offsets Measured: Tool Offsets Measured
   Tool Switcher: Tool Switcher
   'Tool change failed: {}': 'Tool change failed: {}'
   'Tool change ignored: the filament system is busy': 'Tool change ignored: the filament system is busy'
@@ -6439,6 +6441,7 @@ translations:
   none: none
   not detected: not detected
   not loaded: not loaded
+  not measured: not measured
   not set: not set
   nozzle: nozzle
   of: of

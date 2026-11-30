@@ -3911,6 +3911,7 @@
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." it="Spingi il filamento nell&apos;estrusore fino in fondo. Viene afferrato automaticamente, oppure tocca Estrusione."/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." it="Spingi il filamento nella testina finché l&apos;estrusore non lo afferra, poi riprova."/>
   <translation tag="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again." it="Spingi il filamento in {} finché l&apos;alimentatore non lo afferra, taglia la punta in modo netto e verifica che il sensore dello slot non sia bloccato, poi riprova."/>
+  <translation tag="Put the build plate back on the bed." it="Rimetti il piano di stampa sul letto."/>
   <translation tag="Put the build plate back on, aligned, then retry." it="Rimetti il piano di stampa, allineato, poi riprova."/>
   <translation tag="QGL" it="QGL"/>
   <translation tag="QGL failed: {}" it="QGL fallito: {}"/>
@@ -5570,6 +5571,7 @@
   <translation tag="Tool Changer" it="Cambia utensile"/>
   <translation tag="Tool Numbers" it="Numeri strumento"/>
   <translation tag="Tool Offsets" it="Offset strumenti"/>
+  <translation tag="Tool Offsets Measured" it="Offset strumenti misurati"/>
   <translation tag="Tool Switcher" it="Selettore utensile"/>
   <translation tag="Tool change failed: {}" it="Cambio utensile fallito: {}"/>
   <translation tag="Tool change ignored: the filament system is busy" it="Cambio utensile ignorato: il sistema filamento è occupato"/>
@@ -6249,6 +6251,7 @@
   <translation tag="none" it="nessuno"/>
   <translation tag="not detected" it="non rilevato"/>
   <translation tag="not loaded" it="non caricato"/>
+  <translation tag="not measured" it="non misurato"/>
   <translation tag="not set" it="non impostato"/>
   <translation tag="nozzle" it="ugello"/>
   <translation tag="of" it="di"/>

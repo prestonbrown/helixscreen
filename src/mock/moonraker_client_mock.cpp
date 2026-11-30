@@ -1174,22 +1174,36 @@ MoonrakerClientMock::Impl::gcode_zmod(const std::string& gcode) {
     }
     if (cmd == "_T_CALIBRATE_EXTRUDERS") {
         // zmod_color.py's narration, all at once: the station, then each head
-        // measured or skipped by its flag.
+        // measured or skipped by its flag, then every head's position as
+        // extruder.json now holds it. The positions are a Creator 5 Pro's.
+        struct Position {
+            double x, y, z;
+        };
+        static constexpr Position kStored[] = {{14.816852, 213.866394, 1.751736},
+                                               {14.890363, 213.422256, 1.594444},
+                                               {14.928038, 213.516876, 1.562153},
+                                               {15.059766, 213.420853, 1.753472}};
         dispatch_gcode_response("// action:prompt_end");
         dispatch_gcode_response("// Starting automatic extruder calibration...");
         dispatch_gcode_response("// [CALIB] TS: ...");
-        dispatch_gcode_response("// [CALIB] TS: X=28.5000 Y=214.5000 Z=-1.0780");
+        dispatch_gcode_response("// [CALIB] TS: X=27.4480 Y=213.5984 Z=-1.5990");
         for (int head = 0; head < 4; ++head) {
             if (head_flag(head) == 0) {
                 dispatch_gcode_response(
                     fmt::format("// [CALIB] T{}: Skipped (parameter T{}=0)", head, head));
                 continue;
             }
+            const Position& p = kStored[head];
             dispatch_gcode_response(fmt::format("// [CALIB] T{}: ...", head));
-            dispatch_gcode_response(fmt::format("// [CALIB] T{}: X={:.6f} Y={:.6f} Z={:.6f}", head,
-                                                0.05 * head, -0.025 * head, 0.01 * head));
+            dispatch_gcode_response(
+                fmt::format("// [CALIB] T{}: X={:.6f} Y={:.6f} Z={:.6f}", head, p.x, p.y, p.z));
         }
         dispatch_gcode_response("// Calibration complete.");
+        for (int head = 0; head < 4; ++head) {
+            const Position& p = kStored[head];
+            dispatch_gcode_response(
+                fmt::format("// T{}: X={:.6f} Y={:.6f} Z={:.6f}", head, p.x, p.y, p.z));
+        }
         return 0;
     }
     if (cmd == "AIR_CIRCULATION_INTERNAL" || cmd == "AIR_CIRCULATION_EXTERNAL" ||

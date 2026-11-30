@@ -4053,6 +4053,7 @@ translations:
   Push the filament into the head until the extruder grabs it, then try again.: 'Empurre o filamento no cabeçote até o extrusor prendê-lo e tente novamente.'
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : Empurre o filamento em {} até o alimentador pegá-lo, corte a ponta reta e verifique se o sensor do slot não está preso, e tente novamente.
+  Put the build plate back on the bed.: 'Recoloque a placa na mesa.'
   Put the build plate back on, aligned, then retry.: 'Recoloque a placa, alinhada, e tente novamente.'
   QGL: QGL
   'QGL failed: {}': 'Falha no QGL: {}'
@@ -5806,6 +5807,7 @@ translations:
   Tool Changer: Trocador de Ferramentas
   Tool Numbers: 'Números de ferramenta'
   Tool Offsets: Offsets de ferramenta
+  Tool Offsets Measured: 'Offsets de ferramenta medidos'
   Tool Switcher: 'Seletor de ferramentas'
   'Tool change failed: {}': 'Falha ao trocar ferramenta: {}'
   'Tool change ignored: the filament system is busy': 'Troca de ferramenta ignorada: o sistema de filamento está ocupado'
@@ -6472,6 +6474,7 @@ translations:
   none: nenhuma
   not detected: não detectado
   not loaded: 'não carregado'
+  not measured: 'não medido'
   not set: não definido
   nozzle: bico
   of: de

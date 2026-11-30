@@ -18,6 +18,7 @@
 #include "toolchanger_addon.h"
 
 #include <chrono>
+#include <fstream>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -1127,10 +1128,25 @@ TEST_CASE("Z-Mod's extruder calibration lines classify into steps",
     REQUIRE(done.has_value());
     CHECK(done->kind == Kind::Complete);
 
-    // The closing summary repeats the offsets as plain "// T0: X=" lines, and
-    // other console chatter says nothing about a step.
+    // The closing summary repeats every head's stored position as plain
+    // "// T<n>: X=" lines, T3 last; other console chatter says nothing about a step.
+    auto stored =
+        toolchanger_addon::parse_zmod_calibration_line("// T0: X=0.250000 Y=-0.125000 Z=0.040000");
+    REQUIRE(stored.has_value());
+    CHECK(stored->kind == Kind::Stored);
+    CHECK(stored->tool == 0);
+    CHECK(stored->x_um == 250);
+    CHECK(stored->y_um == -125);
+    CHECK(stored->z_um == 40);
+    CHECK_FALSE(stored->closes_summary);
+    auto last =
+        toolchanger_addon::parse_zmod_calibration_line("// T3: X=1.000000 Y=2.000000 Z=3.000000");
+    REQUIRE(last.has_value());
+    CHECK(last->closes_summary);
     CHECK_FALSE(
-        toolchanger_addon::parse_zmod_calibration_line("// T0: X=0.250000 Y=-0.125000 Z=0.040000"));
+        toolchanger_addon::parse_zmod_calibration_line("// T4: X=1.000000 Y=2.000000 Z=3.000000"));
+    CHECK_FALSE(toolchanger_addon::parse_zmod_calibration_line("// T1: HEAD"));
+    CHECK_FALSE(toolchanger_addon::parse_zmod_calibration_line("// T1: X=1.000000 Y=2.000000"));
     CHECK_FALSE(
         toolchanger_addon::parse_zmod_calibration_line("// Grab attempt for T0: 1 of 5..."));
     CHECK_FALSE(toolchanger_addon::parse_zmod_calibration_line("// [CALIB] garbage"));
@@ -1198,6 +1214,127 @@ TEST_CASE("A Z-Mod calibration run that went quiet or ended no longer owns the c
     CHECK(cal::report_progress_line("// [CALIB] T0: ...", start));
     cal::end_progress_run();
     CHECK_FALSE(cal::report_progress_line("// Calibration complete.", start));
+}
+
+namespace {
+
+/// Every console line of a checked-in Z-Mod transcript, comments and blanks left out.
+std::vector<std::string> zmod_console_fixture(const std::string& name) {
+    std::string dir = __FILE__;
+    const auto pos = dir.rfind("/tests/unit/");
+    dir = pos != std::string::npos ? dir.substr(0, pos) + "/tests/fixtures/" : "tests/fixtures/";
+    std::ifstream file(dir + name);
+    std::vector<std::string> lines;
+    std::string line;
+    while (std::getline(file, line)) {
+        if (!line.empty() && line.front() != '#') {
+            lines.push_back(line);
+        }
+    }
+    return lines;
+}
+
+} // namespace
+
+TEST_CASE("A finished Z-Mod calibration reports every head's offset from the stored summary",
+          "[toolchanger][zmod][calibration]") {
+    namespace cal = helix::tool_offset_calibration;
+    cal::end_progress_run();
+    std::vector<cal::ProgressEvent> results;
+    cal::set_progress_sink([&results](const cal::ProgressEvent& e) {
+        if (e.kind == cal::ProgressEvent::Kind::Results) {
+            results.push_back(e);
+        }
+    });
+    struct QuietAfter {
+        ~QuietAfter() {
+            cal::set_progress_sink(nullptr);
+            cal::end_progress_run();
+        }
+    } quiet_after;
+
+    const auto lines = zmod_console_fixture("c5_zmod_calibrate_extruders_console.txt");
+    REQUIRE(lines.size() > 4);
+    for (const std::string& line : lines) {
+        cal::report_progress_line(line);
+    }
+
+    // One alert's worth, from the last summary line: T2 was left out of the run
+    // and keeps the position extruder.json already held.
+    REQUIRE(results.size() == 1);
+    const auto& offsets = results[0].offsets;
+    REQUIRE(offsets.size() == 4);
+    struct Expected {
+        int tool, x, y, z;
+        bool measured;
+    };
+    const Expected expected[] = {
+        {0, 0, 0, 0, true},
+        {1, 73, -444, -158, true},
+        {2, 111, -349, -190, false},
+        {3, 243, -445, 1, true},
+    };
+    for (size_t i = 0; i < offsets.size(); ++i) {
+        INFO("head " << i);
+        CHECK(offsets[i].tool == expected[i].tool);
+        CHECK(offsets[i].x_um == expected[i].x);
+        CHECK(offsets[i].y_um == expected[i].y);
+        CHECK(offsets[i].z_um == expected[i].z);
+        CHECK(offsets[i].measured == expected[i].measured);
+    }
+}
+
+TEST_CASE("Z-Mod's stored summary counts only right after a completed run",
+          "[toolchanger][zmod][calibration]") {
+    namespace cal = helix::tool_offset_calibration;
+    using Clock = std::chrono::steady_clock;
+    cal::end_progress_run();
+    int results = 0;
+    cal::set_progress_sink([&results](const cal::ProgressEvent& e) {
+        if (e.kind == cal::ProgressEvent::Kind::Results) {
+            ++results;
+        }
+    });
+    struct QuietAfter {
+        ~QuietAfter() {
+            cal::set_progress_sink(nullptr);
+            cal::end_progress_run();
+        }
+    } quiet_after;
+    const Clock::time_point start{};
+    const auto summary = [](Clock::time_point at) {
+        bool all = true;
+        for (int t = 0; t < 4; ++t) {
+            all = cal::report_progress_line(
+                      "// T" + std::to_string(t) + ": X=1.000000 Y=2.000000 Z=3.000000", at) &&
+                  all;
+        }
+        return all;
+    };
+
+    // No run: the lines are someone else's.
+    CHECK(cal::is_progress_line("// T0: X=1.000000 Y=2.000000 Z=3.000000"));
+    CHECK_FALSE(summary(start));
+
+    // Long after the completion sentence: no longer this run's summary.
+    cal::report_progress_line("// [CALIB] T0: ...", start);
+    REQUIRE(cal::report_progress_line("// Calibration complete.", start));
+    CHECK_FALSE(summary(start + std::chrono::minutes(1)));
+
+    // A run that ended before its summary arrived reports nothing.
+    cal::report_progress_line("// [CALIB] T0: ...", start);
+    REQUIRE(cal::report_progress_line("// Calibration complete.", start));
+    cal::end_progress_run();
+    CHECK_FALSE(summary(start));
+    CHECK(results == 0);
+
+    // Right after completion it is, once.
+    cal::report_progress_line("// [CALIB] T0: ...", start);
+    REQUIRE(cal::report_progress_line("// Calibration complete.", start));
+    CHECK(summary(start + std::chrono::seconds(1)));
+    CHECK(results == 1);
+    CHECK_FALSE(summary(start + std::chrono::seconds(2)));
+    CHECK(results == 1);
 }
 
 TEST_CASE("A Z-Mod calibration line is progress for the run, never a swap marker",

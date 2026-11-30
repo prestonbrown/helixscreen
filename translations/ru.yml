@@ -4133,6 +4133,7 @@ translations:
   Push the filament into the head until the extruder grabs it, then try again.: 'Вставьте филамент в головку до захвата экструдером, затем попробуйте снова.'
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : Протолкните филамент в {}, пока фидер его не захватит, ровно обрежьте его конец и убедитесь, что датчик слота не залип, затем попробуйте снова.
+  Put the build plate back on the bed.: 'Установите печатную пластину обратно на стол.'
   Put the build plate back on, aligned, then retry.: 'Установите печатную пластину на место ровно, затем повторите.'
   QGL: QGL
   'QGL failed: {}': 'Ошибка QGL: {}'
@@ -5894,6 +5895,7 @@ translations:
   Tool Changer: Сменщик инструментов
   Tool Numbers: 'Номера инструментов'
   Tool Offsets: Смещения инструментов
+  Tool Offsets Measured: 'Смещения инструментов измерены'
   Tool Switcher: 'Переключатель инструментов'
   'Tool change failed: {}': 'Ошибка смены инструмента: {}'
   'Tool change ignored: the filament system is busy': 'Смена инструмента пропущена: система подачи филамента занята'
@@ -6564,6 +6566,7 @@ translations:
   none: нет
   not detected: не обнаружено
   not loaded: 'не загружен'
+  not measured: 'не измерено'
   not set: не задано
   nozzle: сопло
   of: из
