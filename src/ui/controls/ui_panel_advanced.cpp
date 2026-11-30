@@ -67,6 +67,8 @@ void init_global_advanced_panel(PrinterState& printer_state, IMoonrakerAPI* api)
 
 AdvancedPanel::AdvancedPanel(PrinterState& printer_state, IMoonrakerAPI* api)
     : PanelBase(printer_state, api) {
+    plugin_installer_.set_url_source(
+        [this]() { return api_ ? api_->get_websocket_url() : std::string(); });
     spdlog::trace("[{}] Constructor", get_name());
 }
 
@@ -574,11 +576,6 @@ void AdvancedPanel::handle_helix_plugin_install_clicked() {
         return;
     }
 
-    // Update installer's websocket URL for local/remote detection
-    if (api_) {
-        plugin_installer_.set_websocket_url(api_->get_websocket_url());
-    }
-
     plugin_install_modal_.set_installer(&plugin_installer_);
     plugin_install_modal_.set_moonraker_restarter(
         [this]() { return restart_moonraker_for_plugin(); });
@@ -620,11 +617,6 @@ void AdvancedPanel::run_helix_plugin_uninstall() {
     // A job can start while the confirmation is open.
     if (helix::ui::refuse_plugin_change_during_job(printer_state_)) {
         return;
-    }
-
-    // Update installer's websocket URL for local/remote detection
-    if (api_) {
-        plugin_installer_.set_websocket_url(api_->get_websocket_url());
     }
 
     auto on_done = [this](UninstallOutcome outcome, const std::string& message) {
