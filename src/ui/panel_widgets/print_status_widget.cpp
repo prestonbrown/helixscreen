@@ -668,10 +668,11 @@ void PrintStatusWidget::apply_card_layout() {
     apply_info_layout(print_card_preparing_info_);
     apply_info_layout(print_card_info_);
 
-    // Re-fit the Detailed-layout progress arc to a square sized from its
-    // (now-known) parent column dimensions.
-    if (s_formatter_) {
-        s_formatter_->resize_arc();
+    // Re-fit this card's Detailed-layout progress arc to a square sized from its
+    // (now-known) parent column dimensions. Outer grid relayouts may not
+    // propagate SIZE_CHANGED to the arc's direct parent immediately.
+    if (wired_arc_) {
+        helix::ui::refresh_progress_arc(wired_arc_);
     }
 }
 
@@ -691,8 +692,8 @@ void PrintStatusWidget::update_view_subject() {
             return;
         }
     } else {
-        // The XML rebuilds the active branch synchronously on every change of this
-        // subject, so its widgets are new once this returns.
+        // The XML builds the active branch synchronously when this change crosses
+        // view 3, so its widgets are current once this returns; 3 and 4 share one.
         lv_subject_set_int(&view_subject_, v);
     }
     bind_active_branch();
@@ -724,17 +725,25 @@ void PrintStatusWidget::bind_active_branch() {
     print_card_preparing_info_ = lv_obj_find_by_name(widget_obj_, "print_card_preparing_info");
     schedule_library_fit();
 
+    // A view change that keeps the active branch built keeps its widgets, so
+    // the arc and the bar are wired once per widget: each attach adds its own
+    // hooks and observers.
     lv_obj_t* detailed_arc = lv_obj_find_by_name(widget_obj_, "detailed_progress_arc");
-    if (s_formatter_) {
-        s_formatter_->attach_arc(detailed_arc);
+    if (detailed_arc != wired_arc_.get()) {
+        wired_arc_ = detailed_arc;
+        if (s_formatter_) {
+            s_formatter_->attach_arc(detailed_arc);
+        }
+        // Scheduled-pause ticks on both progress surfaces of this card: the arc in
+        // the detailed active view and the linear bar in the library active view.
+        // The fill itself stays on the XML bind_value to print_progress_display.
+        helix::ui::attach_arc_pause_markers(detailed_arc, printer_state_);
     }
-
-    // Scheduled-pause ticks on both progress surfaces of this card: the arc in
-    // the detailed active view and the linear bar in the library active view.
-    // The fill itself stays on the XML bind_value to print_progress_display.
-    helix::ui::attach_arc_pause_markers(detailed_arc, printer_state_);
-    helix::ui::attach_bar_pause_markers(lv_obj_find_by_name(widget_obj_, "print_progress_bar"),
-                                        printer_state_);
+    lv_obj_t* progress_bar = lv_obj_find_by_name(widget_obj_, "print_progress_bar");
+    if (progress_bar != wired_bar_.get()) {
+        wired_bar_ = progress_bar;
+        helix::ui::attach_bar_pause_markers(progress_bar, printer_state_);
+    }
 
     // Nozzle reads the tool-pin-aware proxy subjects rather than the raw
     // active-extruder ones, so the icon tracks whichever tool the card is
@@ -2495,7 +2504,6 @@ PrintStatusWidget::DetailedFormatter::~DetailedFormatter() {
 }
 
 void PrintStatusWidget::DetailedFormatter::attach_arc(lv_obj_t* arc) {
-    arc_widget_ = arc;
     if (arc) {
         // Range, angles, styling and the value binding all come from the XML
         // (helix_progress_arc + bind_value="print_progress_display"); this
@@ -2507,12 +2515,6 @@ void PrintStatusWidget::DetailedFormatter::attach_arc(lv_obj_t* arc) {
         helix::ui::attach_progress_arc(arc, lv_obj_get_parent(arc),
                                        &PrintStatusWidget::arc_thickness_tier_subject_);
     }
-}
-
-void PrintStatusWidget::DetailedFormatter::resize_arc() {
-    // Outer grid relayouts may not propagate SIZE_CHANGED to the arc's
-    // direct parent immediately. Force a refresh through the shared helper.
-    helix::ui::refresh_progress_arc(arc_widget_);
 }
 
 // Nozzle Chevron Callback
