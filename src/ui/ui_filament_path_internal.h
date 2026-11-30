@@ -195,6 +195,9 @@ struct AnimState {
 
     // Flow particles along the active path during load/unload
     bool flow_active = false;
+    // The filament operation the system runs (set_action): which way the dots
+    // flow, and whether they outlive the segment slide that started them.
+    AnimDirection operation = AnimDirection::NONE;
     int32_t flow_offset = 0; // 0 → kFlowDotSpacing, cycles continuously
 
     // Output-X slide (LINEAR: output exits beneath active slot)
@@ -529,6 +532,16 @@ void start_heat_pulse(lv_obj_t* obj, FilamentPathData* data);
 void stop_heat_pulse(lv_obj_t* obj, FilamentPathData* data);
 void start_flow_animation(lv_obj_t* obj, FilamentPathData* data);
 void stop_flow_animation(lv_obj_t* obj, FilamentPathData* data);
+/// Record the system's filament operation. Ending it stops a flow that is no
+/// longer riding a segment slide.
+void set_operation(lv_obj_t* obj, FilamentPathData* data, helix::AmsAction action);
+/// Whether the flow dots travel back toward the spool: the running operation
+/// decides, and the segment slide only while no operation is named.
+inline bool flow_reversed(const AnimState& anim) {
+    if (anim.operation != AnimDirection::NONE)
+        return anim.operation == AnimDirection::UNLOADING;
+    return anim.direction == AnimDirection::UNLOADING;
+}
 void start_output_x_animation(lv_obj_t* obj, FilamentPathData* data, int32_t from_x, int32_t to_x);
 
 /// Delete every lv_anim this widget may have running (widget teardown).

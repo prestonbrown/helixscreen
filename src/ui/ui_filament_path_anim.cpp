@@ -70,14 +70,13 @@ void segment_anim_cb(void* var, int32_t value) {
         data->anim.prev_segment = data->filament_segment;
         spdlog::info("[FilamentPath] Segment anim complete at segment {} (flow_active={})",
                      data->filament_segment, data->anim.flow_active);
-        // Stop flow at terminal positions (NONE=unload complete, NOZZLE=load complete)
-        // or when no further transitions are expected. Flow between intermediate steps
-        // is stopped here rather than relying solely on set_filament_segment, which
-        // may not fire again after the final step.
+        // The flow ends at either end of the path, and with the slide when no
+        // operation is running: an operation can end at any segment, and no
+        // further segment change need follow it.
         if (data->anim.flow_active) {
             int seg = data->filament_segment;
             bool is_terminal = (seg == 0 || seg == kPathSegmentCount - 1);
-            if (is_terminal) {
+            if (is_terminal || data->anim.operation == AnimDirection::NONE) {
                 stop_flow_animation(obj, data);
             }
         }
@@ -294,6 +293,29 @@ void stop_flow_animation(lv_obj_t* obj, FilamentPathData* data) {
     lv_anim_delete(obj, flow_anim_cb);
     data->anim.flow_active = false;
     data->anim.flow_offset = 0;
+}
+
+void set_operation(lv_obj_t* obj, FilamentPathData* data, helix::AmsAction action) {
+    if (!obj || !data)
+        return;
+    // A load or unload names its direction. Any other running action (heating, cutting,
+    // purging) is a step inside that operation and keeps it; only IDLE and ERROR end it.
+    AnimDirection op = data->anim.operation;
+    if (action == helix::AmsAction::LOADING)
+        op = AnimDirection::LOADING;
+    else if (action == helix::AmsAction::UNLOADING)
+        op = AnimDirection::UNLOADING;
+    else if (!helix::ams_action_holds_system(action))
+        op = AnimDirection::NONE;
+    if (data->anim.operation == op)
+        return;
+    data->anim.operation = op;
+    // The stream runs for the operation, not only for a segment slide.
+    if (op != AnimDirection::NONE)
+        start_flow_animation(obj, data);
+    else if (data->anim.flow_active && !data->anim.segment_active)
+        stop_flow_animation(obj, data);
+    queue_invalidate(obj);
 }
 
 // ============================================================================
