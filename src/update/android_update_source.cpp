@@ -22,9 +22,11 @@ std::string update_url(const std::string& installer_package, const OfferedReleas
 }
 
 std::optional<std::string> version_from_version_code(int64_t code) {
-    // Android's versionCode ceiling; scripts/android-version-code.sh refuses past it.
+    // Android's versionCode ceiling. scripts/android-version-code.sh keeps the
+    // major at or below 20, so 20.999.999 packs to 2099999999 and no version
+    // packs to the ceiling itself.
     constexpr int64_t kMaxVersionCode = 2100000000;
-    if (code <= 0 || code > kMaxVersionCode) {
+    if (code <= 0 || code >= kMaxVersionCode) {
         return std::nullopt;
     }
 
