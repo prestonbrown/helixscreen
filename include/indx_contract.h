@@ -49,6 +49,54 @@ struct FilamentPreset {
     }
 };
 
+/// Whether a screen action would run now, and why not: a hint from the
+/// INDX Suite's status. The command still decides and refuses in its own words.
+struct ActionHint {
+    bool allowed = true;
+    std::string why; ///< INDX's one English sentence; empty when allowed or unsaid
+
+    bool operator==(const ActionHint& o) const {
+        return allowed == o.allowed && why == o.why;
+    }
+    bool operator!=(const ActionHint& o) const {
+        return !(*this == o);
+    }
+};
+
+/// One entry of `indx_api.screen.actions` (the INDX Suite, API 1.2).
+struct ScreenAction {
+    std::string cmd;                         ///< the line to send, placeholders unfilled
+    std::optional<std::string> confirmed;    ///< the line for a screen that asked the user itself
+    ActionHint hint;                         ///< the action as a whole
+    std::map<int, ActionHint> tools;         ///< the tools that differ from `hint`
+    std::map<std::string, ActionHint> modes; ///< the speed modes that differ, lower-case
+
+    bool operator==(const ScreenAction& o) const {
+        return cmd == o.cmd && confirmed == o.confirmed && hint == o.hint && tools == o.tools &&
+               modes == o.modes;
+    }
+    bool operator!=(const ScreenAction& o) const {
+        return !(*this == o);
+    }
+};
+
+/// The screen actions this module sends, by INDX's names.
+enum class Op {
+    Change,        ///< "change"
+    Park,          ///< "park"
+    Load,          ///< "load"
+    Unload,        ///< "unload"
+    SeatByHand,    ///< "seat_by_hand"
+    ReleaseByHand, ///< "release_by_hand"
+    TestAllTools,  ///< "test_all_tools"
+    HeaterCal,     ///< "heater_cal"
+    FanCal,        ///< "fan_cal"
+    Speed,         ///< "speed"
+    Heat,          ///< "heat"
+};
+
+using Presets = std::map<std::string, FilamentPreset>;
+
 /// What one status frame said. Every field is nullopt (or empty) when the
 /// frame did not carry it: Moonraker republishes only what changed, so absence
 /// is no news, never a clearing.
@@ -67,9 +115,17 @@ struct Reading {
     std::optional<bool> docks_calibrated;
     /// LOAD_FILAMENT.filament_presets, keyed as the printer writes them.
     std::optional<std::map<std::string, FilamentPreset>> presets;
-    /// T<n>.spool_id, where the T<n> macro declares one (not upstream; the
-    /// variable exists only on macro sets that track a spool per tool). 0
-    /// when it names none (None, 0 or a negative id).
+    std::optional<int> api;       ///< indx_api.api: changes only when something changes meaning
+    std::optional<int> api_minor; ///< indx_api.api_minor: goes up when something is added
+    /// indx_api.screen.actions by INDX's name; screen is republished whole, so
+    /// a frame that carries it replaces every action.
+    std::optional<std::map<std::string, ScreenAction>> actions;
+    /// indx_api.screen.speed_modes, as INDX names them (lower-case).
+    std::optional<std::vector<std::string>> speed_modes;
+    /// The spool per tool: save_variables t<n>_spool (INDX_SET_SPOOL's
+    /// record), or T<n>.spool_id where the T<n> macro declares one (not
+    /// upstream; only macro sets that track a spool per tool). 0 when it names
+    /// none (None, 0 or a negative id).
     std::map<int, int> tool_spool_ids;
 
     bool operator==(const Reading& o) const {
@@ -77,12 +133,49 @@ struct Reading {
                toolchange_count == o.toolchange_count && toolhead_state == o.toolhead_state &&
                speed_mode == o.speed_mode && tool_count == o.tool_count &&
                no_heat_tools == o.no_heat_tools && docks_calibrated == o.docks_calibrated &&
-               presets == o.presets && tool_spool_ids == o.tool_spool_ids;
+               presets == o.presets && tool_spool_ids == o.tool_spool_ids && api == o.api &&
+               api_minor == o.api_minor && actions == o.actions && speed_modes == o.speed_modes;
     }
     bool operator!=(const Reading& o) const {
         return !(*this == o);
     }
 };
+
+/// The Suite's screen API is there and a version this module reads: `api` 1,
+/// `api_minor` 2 or later, with `screen.actions` seen.
+[[nodiscard]] bool screen_api(const Reading& state);
+
+/// The screen action for @p op; nullptr without the screen API, or when this
+/// install leaves the action out (it cannot run it).
+[[nodiscard]] const ScreenAction* screen_action(const Reading& state, Op op);
+
+/// Whether @p op exists on this printer: the screen action with the screen
+/// API, else the macro contract (@p macro_has).
+[[nodiscard]] bool offers(const Reading& state, Op op, bool macro_has);
+
+/// The hint for @p tool (a tool that differs, else the action's own).
+[[nodiscard]] ActionHint hint_for_tool(const ScreenAction& action, int tool);
+
+/// The hint for speed @p mode, in any case.
+[[nodiscard]] ActionHint hint_for_mode(const ScreenAction& action, std::string_view mode);
+
+/// A hint as a refusal: empty when allowed, else INDX's sentence or a generic one.
+[[nodiscard]] std::string hint_reason(const ActionHint& hint);
+
+/// Values for an action's placeholders.
+struct ActionParams {
+    std::optional<int> tool;
+    std::optional<std::string> type;
+    std::optional<int> temp;
+    std::optional<std::string> mode;
+};
+
+/// The line to send for @p action: `confirmed` when @p user_asked and INDX has
+/// one, else `cmd`, with its placeholders filled. nullopt when a placeholder is
+/// unknown, has no value, or its value is not safe on a G-code line: such a
+/// line is never sent.
+[[nodiscard]] std::optional<std::string> action_line(const ScreenAction& action,
+                                                     const ActionParams& params, bool user_asked);
 
 /// Pull a reading out of a status frame. nullopt when the frame held nothing
 /// this module reads.
@@ -116,6 +209,9 @@ struct Contract {
     bool has_manual_tool_seat = false;
     /// SET_TOOL_FILAMENT is there to update a tool's heater model.
     bool has_set_tool_filament = false;
+    /// INDX_SET_SPOOL is there: INDX records each tool's spool itself
+    /// (save_variables t<n>_spool).
+    bool has_set_spool = false;
 };
 
 /// The missing objects as one comma-separated line, for logs and the error.
@@ -156,8 +252,15 @@ struct Contract {
 /// SET_HEATER_TEMPERATURE would otherwise bypass.
 [[nodiscard]] std::string heat_blocked_reason(int active_tool, const std::set<int>& no_heat_tools);
 
-/// Why a tool change or park may not be sent now, or empty when it may.
-[[nodiscard]] std::string motion_blocked_reason(const Contract& contract, const Reading& state);
+/// Why @p op (a tool change by default) may not be sent now, or empty when it
+/// may. With the screen API, INDX's own hint for the action (for @p tool when
+/// given); without it, the macro contract's rules: a half-seated tool, then
+/// docks INDX says are not calibrated.
+[[nodiscard]] std::string motion_blocked_reason(const Contract& contract, const Reading& state,
+                                                Op op = Op::Change, int tool = -1);
+
+/// "Tool 3 (T2) may be half seated...", or empty with no seat fault.
+[[nodiscard]] std::string seat_fault_reason(const Reading& state);
 
 /// "Tool 4 (T3)": the app's full tool name, safe off the main thread.
 [[nodiscard]] std::string tool_text(int tool);
@@ -178,6 +281,9 @@ inline constexpr std::array<SpeedMode, 3> kSpeedModes = {SpeedMode::Stealth, Spe
 /// mode this module does not know.
 [[nodiscard]] std::optional<SpeedMode> parse_speed_mode(std::string_view text);
 
+/// A speed mode as INDX names it ("race"), as the dropdown shows it ("Race").
+[[nodiscard]] std::string speed_mode_display(std::string_view mode);
+
 /// `MODE_STEALTH`, `MODE_NORMAL` or `MODE_SPORT`.
 [[nodiscard]] std::string speed_mode_gcode(SpeedMode mode);
 
@@ -193,11 +299,15 @@ inline constexpr std::array<SpeedMode, 3> kSpeedModes = {SpeedMode::Stealth, Spe
 /// The two fits of the induction heater's safety model.
 enum class HeaterCalibration { Heater, Fan };
 
-/// `INDX_CALIBRATE` or `INDX_FAN_CALIBRATE`.
+/// The screen action for @p which.
+[[nodiscard]] Op calibration_op(HeaterCalibration which);
+
+/// `INDX_CALIBRATE` or `INDX_FAN_CALIBRATE`, the macro contract's fits.
 [[nodiscard]] std::string calibration_gcode(HeaterCalibration which);
 
-/// Why @p which may not start now, or empty when it may: the contract and a
-/// half-seated tool first (uncalibrated docks do not matter: nothing docks),
+/// Why @p which may not start now, or empty when it may. With the screen API,
+/// INDX's hint for its guided step. Otherwise the contract and a half-seated
+/// tool first (uncalibrated docks do not matter: nothing docks),
 /// then a mounted tool with a hotend, then for the heater fit a nozzle target
 /// of zero.
 [[nodiscard]] std::string calibration_blocked_reason(const Contract& contract, const Reading& state,
@@ -210,6 +320,9 @@ enum class HeaterCalibration { Heater, Fan };
 [[nodiscard]] std::optional<std::string>
 preset_for_material(const std::string& material,
                     const std::map<std::string, FilamentPreset>& presets);
+
+/// `INDX_SET_SPOOL TOOL=<n> ID=<id>`, 0 for no spool.
+[[nodiscard]] std::string set_spool_gcode(int tool, int spool_id);
 
 /// `SET_TOOL_FILAMENT TOOL=<n> DENSITY=<d> HEAT_CAPACITY=<hc>`.
 [[nodiscard]] std::string set_tool_filament_gcode(int tool, const FilamentPreset& preset);

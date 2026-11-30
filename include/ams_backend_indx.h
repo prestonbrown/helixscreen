@@ -82,9 +82,8 @@ class AmsBackendIndx : public AmsBackendToolChanger, public IEditFollowUp {
     }
 
     [[nodiscard]] HeadFilamentOps head_filament_ops(int head) const override;
-    [[nodiscard]] bool unload_is_manual() const override {
-        return true;
-    }
+    /// Manual, except where the INDX Suite offers its unload action.
+    [[nodiscard]] bool unload_is_manual() const override;
     /// Every tool in one Load: one LOAD_FILAMENT per tool, in order. Each
     /// leaves its tool mounted and hot, so the last one stays on the head.
     [[nodiscard]] int max_heads_per_filament_op() const override;
@@ -135,6 +134,9 @@ class AmsBackendIndx : public AmsBackendToolChanger, public IEditFollowUp {
     AmsError do_change_tool(int tool_number) override;
     AmsError do_park_active_tool() override;
     AmsError do_load_filament(int slot_index) override;
+    /// INDX_UNLOAD through the Suite's unload action; otherwise the base's
+    /// refusal (taking filament out is by hand).
+    AmsError do_unload_filament(int slot_index) override;
     /// Load only: unload is by hand. One ineligible tool refuses the batch.
     AmsError do_filament_batch(const std::vector<int>& slots, bool load) override;
     AmsError do_execute_device_action(const std::string& action_id, const std::any& value) override;
@@ -158,6 +160,19 @@ class AmsBackendIndx : public AmsBackendToolChanger, public IEditFollowUp {
     /// The nozzle heater's target in C; 0 without a printer. Virtual so tests
     /// can heat without one.
     [[nodiscard]] virtual double nozzle_target_c() const;
+
+    /// The line for @p op from INDX's screen action: nullopt when INDX
+    /// publishes no such action (send the macro command), an empty string
+    /// when its template could not be filled (send nothing). Caller holds mutex_.
+    [[nodiscard]] std::optional<std::string>
+    screen_line_locked(helix::indx::Op op, const helix::indx::ActionParams& params,
+                       bool user_asked) const;
+
+    /// The line a guided flow (`cycle_all`, `calibrate_heater`,
+    /// `calibrate_fan`) sends: INDX's confirmed line where the Suite has the
+    /// action, else the macro command. Empty when INDX's template could not
+    /// be filled. Takes mutex_.
+    [[nodiscard]] std::string flow_gcode(const std::string& action_id) const;
 
     /// head_filament_ops() with mutex_ held by the caller.
     [[nodiscard]] HeadFilamentOps head_filament_ops_locked(int head) const;
