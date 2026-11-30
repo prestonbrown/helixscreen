@@ -4,11 +4,11 @@
 #pragma once
 
 #include "logging_init.h"
+#include "system/record_ring.h"
 
-#include <spdlog/details/circular_q.h>
-#include <spdlog/details/log_msg_buffer.h>
 #include <spdlog/sinks/base_sink.h>
 
+#include <cstdint>
 #include <functional>
 #include <mutex>
 #include <string>
@@ -40,14 +40,25 @@ namespace logging {
  * poller logging the same line every few seconds would otherwise push the rest
  * of the session out of a small device's ring within hours. The dump prints the
  * first line of the run, then one summary line stamped with the last repeat.
+ *
+ * Storage is one preallocated RecordRing: a compact metadata slot per entry and
+ * the logger name and text in a shared byte buffer sized at
+ * kTextBytesPerEntry per entry, so the ring costs the same whether it is
+ * empty or full and a log call never allocates. A line longer than
+ * kMaxEntryBytes keeps its head and a truncation marker.
  */
 class MonotonicRingSink final : public spdlog::sinks::base_sink<std::mutex> {
   public:
     /// Clock source, injectable so tests need no sleeps. Seconds since start.
     using ClockFn = std::function<double()>;
 
+    /// Text budget per entry: the mean debug line runs ~80-120 bytes.
+    static constexpr size_t kTextBytesPerEntry = 128;
+    /// One line's share of the text buffer, so a single dump cannot flush it.
+    static constexpr size_t kMaxEntryBytes = 4096;
+
     explicit MonotonicRingSink(size_t n_items, ClockFn clock = &monotonic_seconds)
-        : q_{n_items}, clock_{std::move(clock)} {}
+        : q_{n_items, n_items * kTextBytesPerEntry}, clock_{std::move(clock)} {}
 
     /**
      * @brief Oldest-first formatted lines, each carrying its own log-time offset
@@ -80,7 +91,7 @@ class MonotonicRingSink final : public spdlog::sinks::base_sink<std::mutex> {
         size_t lines = 0;
         while (first > 0 && (max_lines == 0 || lines < max_lines)) {
             --first;
-            lines += q_.at(first).repeats > 0 ? 2 : 1;
+            lines += q_.meta(first).repeats > 0 ? 2 : 1;
         }
         auto out = format_range(first, available);
         if (max_lines > 0 && out.size() > max_lines) {
@@ -93,9 +104,7 @@ class MonotonicRingSink final : public spdlog::sinks::base_sink<std::mutex> {
     /// Drop every held entry.
     void clear() {
         std::lock_guard<std::mutex> lock(base_sink<std::mutex>::mutex_);
-        while (!q_.empty()) {
-            q_.pop_front();
-        }
+        q_.clear();
     }
 
     /// Entry count currently held.
@@ -109,35 +118,68 @@ class MonotonicRingSink final : public spdlog::sinks::base_sink<std::mutex> {
         // Stamp here, not in last_formatted(). This is the entire point of the
         // class; see the header comment.
         const double mono = clock_ ? clock_() : 0.0;
+        const std::string_view name(msg.logger_name.data(),
+                                    std::min(msg.logger_name.size(), kMaxNameBytes));
+        const std::string_view payload(msg.payload.data(), msg.payload.size());
         if (!q_.empty()) {
-            const Entry& newest = q_.at(q_.size() - 1);
-            if (repeats(newest.msg, msg)) {
+            Meta& newest = q_.meta(q_.size() - 1);
+            if (repeats(newest, q_.text(q_.size() - 1), msg.level, name, payload)) {
                 ++newest.repeats;
                 newest.last_time = msg.time;
                 newest.last_mono = mono;
                 return;
             }
         }
-        q_.push_back(Entry{spdlog::details::log_msg_buffer{msg}, mono});
+        Meta meta;
+        meta.time = msg.time;
+        meta.mono = mono;
+        meta.thread_id = msg.thread_id;
+        meta.payload_size = static_cast<uint32_t>(std::min<size_t>(payload.size(), UINT32_MAX));
+        meta.name_size = static_cast<uint16_t>(name.size());
+        meta.level = static_cast<uint8_t>(msg.level);
+        if (name.size() + payload.size() <= kMaxEntryBytes) {
+            q_.push_back(meta, {name, payload});
+        } else {
+            const size_t keep = kMaxEntryBytes - name.size() - kTruncated.size();
+            q_.push_back(meta, {name, payload.substr(0, keep), kTruncated});
+        }
     }
 
     void flush_() override {}
 
   private:
-    // The repeat fields are mutable because circular_q only hands out const
-    // references, and a repeat updates the newest entry in place.
-    struct Entry {
-        spdlog::details::log_msg_buffer msg;
+    static constexpr std::string_view kTruncated = " [truncated]";
+    static constexpr size_t kMaxNameBytes = 64;
+    static_assert(kMaxNameBytes + kTruncated.size() < kMaxEntryBytes);
+
+    struct Meta {
+        spdlog::log_clock::time_point time{};
+        spdlog::log_clock::time_point last_time{};
         double mono = 0.0;
-        mutable size_t repeats = 0;
-        mutable spdlog::log_clock::time_point last_time{};
-        mutable double last_mono = 0.0;
+        double last_mono = 0.0;
+        size_t thread_id = 0;
+        uint32_t repeats = 0;
+        /// The incoming payload's size before any truncation.
+        uint32_t payload_size = 0;
+        uint16_t name_size = 0;
+        uint8_t level = spdlog::level::off;
     };
 
-    static bool repeats(const spdlog::details::log_msg& held,
-                        const spdlog::details::log_msg& incoming) {
-        return held.level == incoming.level && held.logger_name == incoming.logger_name &&
-               held.payload == incoming.payload;
+    // A truncated entry repeats only a line of the same full size whose head
+    // matches what the entry kept.
+    static bool repeats(const Meta& held, std::string_view held_text,
+                        spdlog::level::level_enum level, std::string_view name,
+                        std::string_view payload) {
+        if (held.level != static_cast<uint8_t>(level) || held.name_size != name.size() ||
+            held.payload_size != payload.size() || held_text.substr(0, name.size()) != name) {
+            return false;
+        }
+        std::string_view held_payload = held_text.substr(name.size());
+        if (held_payload.size() != payload.size()) {
+            held_payload.remove_suffix(std::min(kTruncated.size(), held_payload.size()));
+            payload = payload.substr(0, held_payload.size());
+        }
+        return held_payload == payload;
     }
 
     // Caller holds the sink mutex.
@@ -146,17 +188,22 @@ class MonotonicRingSink final : public spdlog::sinks::base_sink<std::mutex> {
         std::vector<std::string> out;
         out.reserve(available - first);
         for (size_t i = first; i < available; ++i) {
-            const Entry& e = q_.at(i);
-            guard.set_value(e.mono);
-            append_formatted(e.msg, out);
-            if (e.repeats > 0) {
-                const std::string summary = fmt::format(
-                    "[repeated {} more time{}] {}", e.repeats, e.repeats == 1 ? "" : "s",
-                    std::string_view(e.msg.payload.data(), e.msg.payload.size()));
-                spdlog::details::log_msg last{e.last_time, e.msg.source, e.msg.logger_name,
-                                              e.msg.level, summary};
-                last.thread_id = e.msg.thread_id;
-                guard.set_value(e.last_mono);
+            const Meta& m = q_.meta(i);
+            const std::string_view text = q_.text(i);
+            const std::string_view name = text.substr(0, m.name_size);
+            const std::string_view payload = text.substr(m.name_size);
+            const auto level = static_cast<spdlog::level::level_enum>(m.level);
+            spdlog::details::log_msg msg{m.time, spdlog::source_loc{}, name, level, payload};
+            msg.thread_id = m.thread_id;
+            guard.set_value(m.mono);
+            append_formatted(msg, out);
+            if (m.repeats > 0) {
+                const std::string summary = fmt::format("[repeated {} more time{}] {}", m.repeats,
+                                                        m.repeats == 1 ? "" : "s", payload);
+                spdlog::details::log_msg last{m.last_time, spdlog::source_loc{}, name, level,
+                                              summary};
+                last.thread_id = m.thread_id;
+                guard.set_value(m.last_mono);
                 append_formatted(last, out);
             }
         }
@@ -190,7 +237,8 @@ class MonotonicRingSink final : public spdlog::sinks::base_sink<std::mutex> {
         ReplayGuard& operator=(const ReplayGuard&) = delete;
     };
 
-    spdlog::details::circular_q<Entry> q_;
+    // Source locations are not kept: no sink pattern renders them.
+    RecordRing<Meta> q_;
     ClockFn clock_;
 };
 

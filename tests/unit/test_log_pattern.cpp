@@ -401,3 +401,31 @@ TEST_CASE("Ring dump is idempotent", "[logging][pattern][1218][ring]") {
     REQUIRE(first == second);
     REQUIRE(join(first).find("CLOCK_STEP") == std::string::npos);
 }
+
+TEST_CASE("Ring keeps the head of an oversized line and collapses its repeats",
+          "[logging][pattern][ring]") {
+    // One dump of a large object must not flush the ring it lands in.
+    auto sink = std::make_shared<helix::logging::MonotonicRingSink>(128, [] { return 1.0; });
+    sink->set_formatter(helix::logging::make_formatter(helix::logging::SinkKind::File));
+    push(sink, 1000.0, "before");
+    const std::string big = "HEAD" + std::string(10000, 'x') + "TAIL";
+    push(sink, 1001.0, big.c_str());
+    push(sink, 1002.0, big.c_str());
+    // Same size, same head, different tail: still the kept text, so it repeats.
+    const std::string big_other_tail = "HEAD" + std::string(10000, 'x') + "LIAT";
+    push(sink, 1003.0, big_other_tail.c_str());
+
+    REQUIRE(sink->size() == 2);
+    auto lines = sink->last_formatted();
+    REQUIRE(lines.size() == 3);
+    REQUIRE(lines[0].find("before") != std::string::npos);
+    REQUIRE(lines[1].find("HEADxxx") != std::string::npos);
+    REQUIRE(lines[1].find("TAIL") == std::string::npos);
+    REQUIRE(lines[1].find("x [truncated]") != std::string::npos);
+    REQUIRE(lines[1].size() < 4096 + 200);
+    REQUIRE(lines[2].find("repeated 2 more times") != std::string::npos);
+
+    // A shorter line with the same head is a different line.
+    push(sink, 1004.0, (big.substr(0, 5000)).c_str());
+    REQUIRE(sink->size() == 3);
+}
