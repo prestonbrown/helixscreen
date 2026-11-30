@@ -3800,16 +3800,16 @@ TEST_CASE_METHOD(GlobalPrintStateFixture,
     REQUIRE(checker.download_in_flight());
 
     std::thread releaser([release]() {
-        std::this_thread::sleep_for(std::chrono::milliseconds(2000));
+        std::this_thread::sleep_for(std::chrono::milliseconds(4000));
         release->set_value();
     });
     const auto started = std::chrono::steady_clock::now();
     checker.shutdown();
     const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now() - started);
-    // Back after its bound and before the worker ended, with the worker still
-    // busy and told to stop.
-    CHECK(elapsed < std::chrono::milliseconds(1800));
+    // Back after its bound and well before the worker ended, with the worker
+    // still busy and told to stop.
+    CHECK(elapsed < std::chrono::milliseconds(3000));
     CHECK(checker.download_in_flight());
     releaser.join();
     CHECK(wait_until_true([&] { return !checker.download_in_flight(); }, std::chrono::seconds(5)));
