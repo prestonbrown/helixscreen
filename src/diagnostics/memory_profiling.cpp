@@ -20,8 +20,6 @@
 
 namespace helix {
 
-// Internal State
-
 namespace {
 
 /// Enable periodic memory reporting (30-second intervals)
@@ -33,16 +31,10 @@ std::atomic<bool> g_snapshot_requested{false};
 /// Baseline RSS captured at init time, for delta calculations
 int64_t g_baseline_rss_kb = 0;
 
-/// Track if already initialized
 bool g_initialized = false;
 
-/// Timer for periodic memory reporting
 lv_timer_t* g_report_timer = nullptr;
 
-/**
- * @brief Log current memory usage
- * @param label Label for the log entry
- */
 void log_memory_snapshot_impl(const char* label) {
     int64_t rss_kb = 0, hwm_kb = 0;
 
@@ -86,15 +78,12 @@ void memory_report_timer_cb(lv_timer_t* /*timer*/) {
         log_memory_snapshot_impl("signal");
     }
 
-    // Periodic report (if enabled)
     if (g_periodic_enabled.load(std::memory_order_acquire)) {
         log_memory_snapshot_impl("periodic");
     }
 }
 
 } // anonymous namespace
-
-// Public API
 
 void MemoryProfiler::init(bool enable_periodic) {
     if (g_initialized) {
@@ -103,14 +92,12 @@ void MemoryProfiler::init(bool enable_periodic) {
     }
     g_initialized = true;
 
-    // Capture baseline RSS
     int64_t rss_kb = 0, hwm_kb = 0;
     if (read_memory_stats(rss_kb, hwm_kb)) {
         g_baseline_rss_kb = rss_kb;
         spdlog::debug("[Memory Profiling] baseline RSS={}KB", rss_kb);
     }
 
-    // Install SIGUSR1 handler for on-demand snapshots
     struct sigaction sa {};
     sa.sa_handler = sigusr1_handler;
     sigemptyset(&sa.sa_mask);
@@ -122,7 +109,6 @@ void MemoryProfiler::init(bool enable_periodic) {
 
     g_periodic_enabled.store(enable_periodic, std::memory_order_release);
 
-    // Create LVGL timer for periodic reporting (30 seconds)
     g_report_timer = lv_timer_create(memory_report_timer_cb, 30000, nullptr);
 }
 

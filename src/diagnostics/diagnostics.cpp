@@ -116,7 +116,7 @@ std::string staging_dir_for(const std::string& install_root) {
 Diagnostics collect() {
     Diagnostics d;
 
-    // --- Paths -------------------------------------------------------------
+    // Paths
     d.paths.install_root = app_get_install_root();
     d.paths.config_dir = app_get_config_dir();
 
@@ -141,22 +141,22 @@ Diagnostics collect() {
 
     d.paths.updater_staging_dir = staging_dir_for(d.paths.install_root);
 
-    // --- Identity ----------------------------------------------------------
+    // Identity
     d.identity.platform_key = helix::platform::current_key();
     d.identity.board = board::current_info().key;
     d.identity.mod_flavor = flashforge_mod_tree_name(flashforge_mod_tree());
     d.identity.printer_model = get_saved_printer_type();
     d.identity.host_arch = host_arch_string();
 
-    // --- Machine -----------------------------------------------------------
+    // Machine
     d.machine = read_machine();
 
-    // --- Log ---------------------------------------------------------------
+    // Log
     d.log.destination = logging::effective_destination();
     d.log.level = spdlog::level::to_string_view(logging::effective_log_level()).data();
     d.log.file = d.paths.log_file;
 
-    // --- Moonraker ---------------------------------------------------------
+    // Moonraker
     if (IMoonrakerAPI* api = get_moonraker_api()) {
         d.moonraker_url = api->get_http_base_url();
     }

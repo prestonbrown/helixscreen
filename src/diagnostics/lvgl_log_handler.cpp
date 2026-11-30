@@ -95,7 +95,7 @@ bool is_high_frequency_retry(std::string_view msg) {
 /**
  * @brief Record a message body and report whether it has been seen before.
  *
- * @return true if the message is a repeat (caller should drop to debug),
+ * @return true if the message is a repeat (caller should drop to trace),
  *         false if it is the first occurrence (caller logs at original level).
  */
 bool seen_before(const std::string& msg) {
@@ -128,7 +128,6 @@ std::string demangle_symbol(const char* mangled) {
     // Find the mangled symbol (starts with _ and contains letters)
     const char* last_space = nullptr;
 
-    // Find the last occurrence of a space followed by an underscore
     for (const char* p = mangled; *p != '\0'; ++p) {
         if (*p == ' ' && *(p + 1) == '_') {
             last_space = p + 1;
@@ -147,7 +146,6 @@ std::string demangle_symbol(const char* mangled) {
         int status = 0;
         char* demangled = abi::__cxa_demangle(symbol.c_str(), nullptr, nullptr, &status);
         if (status == 0 && demangled != nullptr) {
-            // Replace the mangled symbol with demangled in the output
             size_t sym_pos = result.find(symbol);
             if (sym_pos != std::string::npos) {
                 result.replace(sym_pos, symbol.length(), demangled);
@@ -266,7 +264,6 @@ std::string extract_expected_type(const char* buf) {
 
     start += std::strlen(kSubjectTypeCheck);
 
-    // Find end of type name (next space, newline, or end)
     const char* end = start;
     while (*end != '\0' && *end != ' ' && *end != '\n' && *end != '\r' && *end != '(') {
         ++end;
@@ -433,7 +430,6 @@ void lvgl_log_callback(lv_log_level_t level, const char* buf) {
         break;
     }
 
-    // Enhanced subject debugging for type mismatch warnings
     if (is_subject_type_mismatch(buf)) {
         std::string expected_type = extract_expected_type(buf);
         if (!expected_type.empty()) {
@@ -444,7 +440,6 @@ void lvgl_log_callback(lv_log_level_t level, const char* buf) {
         log_subject_debug_info(ptr);
 
 #ifdef HAVE_STACK_TRACE
-        // Print stack trace to help identify the code path that triggered the mismatch
         if (RuntimeConfig::debug_subjects()) {
             print_stack_trace();
         }

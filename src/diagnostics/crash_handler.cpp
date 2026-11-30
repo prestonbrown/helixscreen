@@ -37,7 +37,7 @@
 #endif
 
 // LVGL heap monitor, lv_obj_get_name() for delete crumbs, lv_is_initialized() guarding
-// the lv_mem_monitor read, and LVGL_VERSION_* for the crash record
+// the lv_mem_monitor read
 #include "lvgl.h"
 
 // AddressSanitizer opt-out for the raw stack readers further down. Both the
@@ -695,7 +695,7 @@ static void write_exec_maps(int fd) {
     {
         int maps_fd = open("/proc/self/maps", O_RDONLY);
         if (maps_fd >= 0) {
-            // Read in chunks and write executable mappings as "map:" lines.
+            // Read in chunks and write each mapping as a "map:" line.
             // /proc/self/maps is typically 2-8 KB. We use a static buffer to
             // avoid any heap allocation in the signal handler.
             static char maps_buf[8192];
@@ -762,7 +762,6 @@ static void crash_signal_handler(int sig, siginfo_t* info, void* ucontext) {
         _exit(128 + sig);
     }
 
-    // Open crash file (O_CREAT | O_WRONLY | O_TRUNC)
     // These are all async-signal-safe
     int fd = open(s_crash_path, O_CREAT | O_WRONLY | O_TRUNC, 0644);
     if (fd < 0) {
@@ -801,7 +800,6 @@ static void crash_signal_handler(int sig, siginfo_t* info, void* ucontext) {
 
     char hex_buf[32];
 
-    // Write fault address (from siginfo_t)
     if (info) {
         safe_write(fd, "fault_addr:");
         safe_write(
@@ -872,7 +870,6 @@ static void crash_signal_handler(int sig, siginfo_t* info, void* ucontext) {
         safe_write(fd, "\n");
     }
 
-    // Write register state from ucontext
     if (ucontext) {
         const auto* uctx = static_cast<const ucontext_t*>(ucontext);
 #if defined(__APPLE__) && defined(__aarch64__)
@@ -905,7 +902,6 @@ static void crash_signal_handler(int sig, siginfo_t* info, void* ucontext) {
         safe_write(fd, "reg_lr:");
         safe_write(fd, ptr_to_hex(hex_buf, sizeof(hex_buf), uctx->uc_mcontext.arm_lr));
         safe_write(fd, "\n");
-        // ARM32 general-purpose registers for crash analysis
         safe_write(fd, "reg_r0:");
         safe_write(fd, ptr_to_hex(hex_buf, sizeof(hex_buf), uctx->uc_mcontext.arm_r0));
         safe_write(fd, "\n");
@@ -1567,8 +1563,8 @@ size_t crash_handler::detail::format_register_line(char* out, size_t out_size, c
 }
 
 void crash_handler::refresh_heap_snapshot() noexcept {
-    // Timestamp first so a racing signal-handler reader either sees a stale
-    // complete snapshot or the prior one — never a mix of old/new fields.
+    // Gathered into a local so a racing signal-handler reader never sees a mix
+    // of old/new fields; the publish at the end is two-phase.
     HeapSnapshot snap = {};
 
     // /proc/self/statm: "size resident shared text lib data dt" in pages
@@ -1734,7 +1730,7 @@ void crash_handler::breadcrumb::dump_to_fd(int fd) noexcept {
         safe_write(fd, "crumb:");
         safe_write(fd, int_to_str(num_buf, sizeof(num_buf), static_cast<long>(ts)));
         safe_write(fd, " ");
-        // An empty category is still written as an empty field between spaces
+        // An empty category or subject is still written, as "-", between spaces
         // so the parser can split on whitespace deterministically.
         safe_write(fd, category[0] ? category : "-");
         safe_write(fd, " ");
@@ -1758,7 +1754,6 @@ void crash_handler::install(const std::string& crash_file_path) {
     std::memcpy(s_crash_path, crash_file_path.c_str(), copy_len);
     s_crash_path[copy_len] = '\0';
 
-    // Record start time for uptime calculation (monotonic, not wall-clock)
     s_start_mono_ms = monotonic_ms_now();
 
     // Discover ELF load base for ASLR address resolution
@@ -1817,7 +1812,9 @@ void crash_handler::install(const std::string& crash_file_path) {
 
     // A stack overflow leaves no room to run the handler on the faulting stack,
     // so it runs on its own. sigaltstack is per thread: this covers the
-    // installing (main) thread, and helix::make_thread covers the rest.
+    // installing (main) thread, helix::make_thread covers the threads the app
+    // starts, and a library's thread is covered only where app code on it
+    // calls install_thread_altstack().
 #ifdef __linux__
     if (s_probe_pipe[0] < 0 && pipe2(s_probe_pipe, O_NONBLOCK | O_CLOEXEC) != 0) {
         s_probe_pipe[0] = s_probe_pipe[1] = -1;
@@ -1829,7 +1826,6 @@ void crash_handler::install(const std::string& crash_file_path) {
             "[CrashHandler] sigaltstack failed; a stack overflow will leave no crash file");
     }
 
-    // Install signal handlers via sigaction (not signal())
     struct sigaction sa;
     std::memset(&sa, 0, sizeof(sa));
     sa.sa_sigaction = crash_signal_handler;
@@ -1929,7 +1925,6 @@ void crash_handler::write_exception_record(const char* what) noexcept {
     }
 #endif
 
-    // Breadcrumbs: the same context the signal handler emits.
     crash_handler::breadcrumb::dump_to_fd(fd);
 
     // Frames. From std::terminate (a throw nothing caught, on any thread) the
@@ -2002,7 +1997,6 @@ nlohmann::json crash_handler::read_crash_file(const std::string& crash_file_path
                     std::strftime(buf, sizeof(buf), "%Y-%m-%dT%H:%M:%SZ", &utc_tm);
                     result["timestamp"] = std::string(buf);
                 } catch (...) {
-                    // Use raw value as fallback
                     result["timestamp"] = value;
                 }
             } else if (key == "uptime") {
@@ -2100,7 +2094,6 @@ nlohmann::json crash_handler::read_crash_file(const std::string& crash_file_path
                 }
                 result["breadcrumbs"].push_back(value);
             } else if (key.rfind("reg_", 0) == 0) {
-                // Generic register capture (reg_r0, reg_fp, etc.)
                 result[key] = value;
             }
         }

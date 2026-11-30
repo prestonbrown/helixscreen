@@ -52,16 +52,16 @@ MemoryThresholds MemoryThresholds::for_device(const MemoryInfo& info) {
     MemoryThresholds t;
 
     // RSS thresholds are a SHARE OF TOTAL RAM with a per-band floor, in every
-    // band. A flat number cannot serve a band 2x wide: the constrained band's
-    // 30MB was chosen for the AD5M (~110MB, so 27% of RAM), but the same band
-    // holds the 209MB Creality K1, where 30MB is 14% — and the app's own steady
-    // state there is 27-30MB. That put the trigger AT steady state and the 90%
-    // clear threshold BELOW it, so the warning latched on and could never clear:
-    // a memory warning every 5 minutes forever, on a box with 130MB free, each
-    // one dispatching the pressure responders for a measured +0kB.
+    // band. A flat number cannot serve a band 2x wide: 30MB is 27% of RAM on
+    // the ~110MB AD5M but 14% on the 209MB Creality K1 in the same band, where
+    // the app's own steady state is 27-30MB. A flat 30MB trigger sits AT that
+    // steady state with the 90% clear threshold BELOW it, so the warning
+    // latches on and never clears (seen in the field: a memory warning every 5
+    // minutes forever, on a box with 130MB free, each one dispatching the
+    // pressure responders for a measured +0kB).
     //
-    // std::max means this only ever RAISES a threshold relative to the old flat
-    // values, so it cannot introduce a warning on any device that was quiet.
+    // std::max means a threshold is never below its flat number, so a footprint
+    // under that number never trips the RSS warning.
     if (info.is_constrained_device()) {
         // <256MB (AD5M ~110MB, K1/K1C ~209-214MB): tight budgets. The growth
         // budget is a share of RAM too: print-start cache warm-up adds 1-4MB
@@ -77,7 +77,7 @@ MemoryThresholds MemoryThresholds::for_device(const MemoryInfo& info) {
         t.growth_5min_kb = std::max<size_t>(1 * 1024, info.total_kb * 3 / 100);
     } else if (info.is_normal_device()) {
         // 256-448MB. Warn at 40%: a ~415MB Pi driving a printer holds ~130MB
-        // RSS mid-print with ~165MB still free, which 30% (124MB) called a
+        // RSS mid-print with ~165MB still free, which 30% (124MB) would call a
         // warning. 40% of the band's top meets the next band's 180MB floor.
         t.warn_rss_kb = std::max<size_t>(120 * 1024, info.total_kb * 40 / 100);
         t.critical_rss_kb = std::max<size_t>(180 * 1024, info.total_kb * 50 / 100);
@@ -143,7 +143,6 @@ void MemoryMonitor::start(int interval_ms) {
     heap_trim_ = HeapTrimState{};
     heap_read_gate_ = HeapReadGate{};
 
-    // Compute thresholds based on device tier
     auto sys_info = get_system_memory_info();
     thresholds_ = MemoryThresholds::for_device(sys_info);
 
@@ -396,9 +395,9 @@ MemoryPressureAssessment assess_memory_pressure(const MemoryStats& stats,
     // start adds ~13MB over 5 minutes, which on a 512MB-class AD5X (RSS ~48MB,
     // hundreds of MB free) is well under every absolute band.
     //
-    // Genuinely tight devices (AD5M 128MB, RSS baseline ~20MB vs warn_rss 30MB)
-    // sit above warn_rss/2 essentially all the time, so growth still escalates
-    // there — exactly where rapid growth actually matters.
+    // Genuinely tight devices (AD5M 128MB, RSS baseline ~20MB, warn_rss of at
+    // least 30MB) sit above warn_rss/2 essentially all the time, so growth
+    // still escalates there, which is exactly where rapid growth matters.
     const bool near_rss_limit = stats.vm_rss_kb >= thresholds.warn_rss_kb / 2;
     const bool low_available =
         sys_info.available_kb > 0 && sys_info.available_kb <= thresholds.warn_available_kb * 2;
@@ -511,7 +510,6 @@ void MemoryMonitor::evaluate_thresholds(const MemoryStats& stats) {
 
     auto sys_info = get_system_memory_info();
 
-    // Compute smoothed growth from circular buffer
     int64_t growth_kb = 0;
     if (rss_history_count_ >= kRssHistorySize) {
         // Average of 3 oldest samples
@@ -735,13 +733,11 @@ void MemoryMonitor::monitor_loop() {
 
         MemoryStats stats = get_current_stats();
 
-        // Calculate deltas
         int64_t rss_delta =
             static_cast<int64_t>(stats.vm_rss_kb) - static_cast<int64_t>(prev_stats.vm_rss_kb);
         int64_t vm_delta =
             static_cast<int64_t>(stats.vm_size_kb) - static_cast<int64_t>(prev_stats.vm_size_kb);
 
-        // Log with delta if significant change (>100kB)
         if (std::abs(rss_delta) > 100 || std::abs(vm_delta) > 100) {
             spdlog::trace(
                 "[MemoryMonitor] RSS={}kB ({:+}kB) VmSize={}kB ({:+}kB) VmData={}kB Swap={}kB",
@@ -752,7 +748,6 @@ void MemoryMonitor::monitor_loop() {
                           stats.vm_rss_kb, stats.vm_size_kb, stats.vm_data_kb, stats.vm_swap_kb);
         }
 
-        // Evaluate pressure thresholds
         evaluate_thresholds(stats);
 
         // Liveness runs on the same cadence. It is checked here rather than from

@@ -133,8 +133,8 @@ void write_mock_crash_file(const std::string& crash_file_path);
  * dprintf, no backtrace, no dl_iterate_phdr). Intended to be called from
  * `std::terminate` handlers and top-level catch blocks where the program
  * is already in an unrecoverable state and any heap touch could re-crash
- * (this was observed on AD5M v0.99.38-0.99.41 — the prior heap-using
- * implementation in main.cpp showed up in its own crash backtrace).
+ * (on AD5M v0.99.38-0.99.41 a handler that touched the heap appeared in its
+ * own crash backtrace).
  *
  * Requires `crash_handler::install()` to have been called previously so the
  * destination path is known. If not installed, the call is a no-op.
@@ -326,8 +326,8 @@ extern "C" void helix_crash_note_event(const void* target, const void* original_
 // name). Patched LVGL event_send_core extracts these from e->current_target
 // and hands them to us; we save copies (signal-safe, fixed buffers) so the
 // crash handler can dump them as event_target_class / event_target_name.
-// Bundle 3XNZQB2R: bare event_target=0x23042e0 wasn't enough to ID the click;
-// next bundle in this signature should name the widget. Both args may be NULL.
+// Bundle 3XNZQB2R: a bare event_target=0x23042e0 was not enough to identify
+// the click, so the class name is recorded as well. Both args may be NULL.
 extern "C" void helix_crash_note_event_target_id(const char* class_name, const char* obj_name);
 
 // C-ABI bridge: text segment bounds for the patched LVGL cb-bounds gate.
