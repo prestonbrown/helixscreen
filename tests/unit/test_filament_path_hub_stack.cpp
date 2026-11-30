@@ -120,7 +120,7 @@ const PathPlan& plan_of(const HubCanvas& c, LinearHubFrame* frame_out) {
     static PathPlan plan;
     const BaseGeometry g = compute_base_geometry(c.obj, c.data);
     *frame_out = compute_linear_hub_frame(
-        *c.data, g, toolhead_top_y(linear_hub_nozzle_y(*c.data, g), c.data->theme.extruder_scale));
+        *c.data, g, toolhead_top_y(linear_hub_nozzle_y(*c.data, g), canvas_head_scale(*c.data, g)));
     plan_linear_hub(*frame_out, *c.data, g, plan);
     return plan;
 }
@@ -298,7 +298,7 @@ TEST_CASE_METHOD(HubStackFixture,
     g.lane_entry_y = 180;
 
     const LinearHubFrame f = compute_linear_hub_frame(
-        d, g, toolhead_top_y(linear_hub_nozzle_y(d, g), d.theme.extruder_scale));
+        d, g, toolhead_top_y(linear_hub_nozzle_y(d, g), canvas_head_scale(d, g)));
     const int32_t r = d.theme.sensor_radius;
     const int32_t head_top = toolhead_top_y(f.nozzle_y, f.tool_scale);
     const int32_t inlet = path_toolhead_inlet(f.nozzle_y, f.tool_scale).y;
@@ -379,7 +379,7 @@ TEST_CASE_METHOD(HubStackFixture, "HUB tube ends on the head's inlet, its band a
     g.center_x = 141;
 
     const LinearHubFrame f = compute_linear_hub_frame(
-        d, g, toolhead_top_y(linear_hub_nozzle_y(d, g), d.theme.extruder_scale));
+        d, g, toolhead_top_y(linear_hub_nozzle_y(d, g), canvas_head_scale(d, g)));
     const int32_t head_top = toolhead_top_y(f.nozzle_y, f.tool_scale);
     const helix::ui::ToolheadInlet inlet = path_toolhead_inlet(f.nozzle_y, f.tool_scale);
     CAPTURE(f.toolhead_y, f.nozzle_y, f.tool_scale, head_top, inlet.y);
@@ -525,12 +525,15 @@ void short_hub_canvas(FilamentPathData& d, BaseGeometry& g) {
     g.height = 66;
 }
 
-/// The path at @p height lays out its head at full size and, where asked, holds its buffer.
+/// The path at @p height lays out its head at full size, its hub under its lanes' bus and,
+/// where asked, holds its buffer.
 bool full_size_at(const FilamentPathData& d, BaseGeometry g, int32_t height, bool with_buffer) {
     g.height = height;
     const LinearHubFrame f = compute_linear_hub_frame(
-        d, g, toolhead_top_y(linear_hub_nozzle_y(d, g), d.theme.extruder_scale));
-    return f.tool_scale == d.theme.extruder_scale && (!with_buffer || f.has_buffer);
+        d, g, toolhead_top_y(linear_hub_nozzle_y(d, g), canvas_head_scale(d, g)));
+    // Under a view scale the head's full size is the scale's (grown on a hub), else the theme's.
+    const int32_t full = d.view_hub_h > 0 ? canvas_head_scale(d, g) : d.theme.extruder_scale;
+    return f.tool_scale == full && (!with_buffer || f.has_buffer) && hub_bus_fits(d, g, f);
 }
 } // namespace
 
@@ -576,7 +579,7 @@ TEST_CASE("Under a view scale the lanes merge over a bus into a hub only as wide
     d.buffer_in_hub = true;
     g.height = linear_hub_required_height(d, g);
     const LinearHubFrame f = compute_linear_hub_frame(
-        d, g, toolhead_top_y(linear_hub_nozzle_y(d, g), d.theme.extruder_scale));
+        d, g, toolhead_top_y(linear_hub_nozzle_y(d, g), canvas_head_scale(d, g)));
     CHECK(f.hub_box_w == d.theme.hub_width);
     CHECK(f.hub_box_w < g.slot_x[3] - g.slot_x[0]);
     // Each lane drops straight down from its column onto the bus, runs along it and drops

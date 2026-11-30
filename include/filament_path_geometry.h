@@ -164,26 +164,32 @@ float merge_bus_slope(const MergeLaneIn* lanes, int n);
 /// The straight room a bus corner keeps on each of its legs: the fillet and its slack.
 float merge_bus_leg(float fillet_r);
 
-/// The bus's y at @p x: one drop below the first lane's start, on merge_bus_slope(). The drop is
-/// a leg and a half (room for the fillet at each end of it), or @p min_drop where that is more.
+/// The bus's y at @p x: a line at merge_bus_slope(), a drop below the lanes' starts. The drop is
+/// a fillet leg and a half (room for the fillet at each end of it), or @p min_drop where that
+/// is more. Lanes whose starts lie on the line through the first and last drop the same length;
+/// one whose start lies below that line lowers the whole bus so it still drops the full length.
 float merge_bus_y_at(const MergeLaneIn* lanes, int n, float x, float fillet_r,
                      float min_drop = 0.0f);
 
-/// The highest a hub's top stands under the bus at @p hub_cx: a fillet leg below it.
+/// The highest a hub's top stands under the bus at @p hub_cx: a fillet leg below it, and on the
+/// bus's downhill side a leg clear of the hub's top as far out from its center as @p clear_left
+/// or @p clear_right reaches on that side (half the hub's width, or more where other boxes
+/// stand on the hub's rows).
 float merge_bus_hub_top(const MergeLaneIn* lanes, int n, float hub_cx, float fillet_r,
-                        float min_drop = 0.0f);
+                        float min_drop = 0.0f, float clear_left = 0.0f, float clear_right = 0.0f);
 
 /**
  * @brief The lanes' routes into a hub over one shared bus.
  *
- * Every lane drops the same short way below its own start onto the bus, a straight line at
- * merge_bus_slope() (parallel to the unit's slanted bottom edge), runs along it to the hub's
- * center and drops into the hub's top there. The lanes' runs overlap on the bus: the hub is
- * only as wide as its own label, wherever the lanes sit.
+ * Every lane drops below its own start onto the bus, a straight line at merge_bus_slope()
+ * (parallel to the unit's slanted bottom edge) a drop below the lanes (merge_bus_y_at()), runs
+ * along it to the hub's center and drops into the hub's top there. The lanes' runs overlap on
+ * the bus: the hub is only as wide as its own label, wherever the lanes sit.
  *
- * A lane whose start lies below the line through the outer two still drops a full fillet leg.
- * A @p hub_top higher than merge_bus_hub_top() pulls the bus's end over the hub up to a fillet
- * leg above it; one lower makes the drop into the hub longer.
+ * A route never climbs back above the bus: a @p hub_top higher than merge_bus_hub_top() pulls
+ * the whole bus up, shortening every drop, so the drop into the hub keeps its fillet leg; with
+ * no drop left to give, the bus runs along the lanes' own row and ends at the hub's top. A hub
+ * lower than that makes the drop into the hub longer.
  *
  * @param lanes    lane sources (size @p n), ordered left to right.
  * @param hub_cx   hub center x: where every lane enters the hub.

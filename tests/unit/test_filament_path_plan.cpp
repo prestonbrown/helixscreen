@@ -276,6 +276,8 @@ constexpr uint32_t kBypassColor = 0x8E24AA;
 const lv_color_t kBg = lv_color_hex(0x101010);
 // The default toolhead glyph's top for nozzle 358 at extruder scale 10.
 constexpr int32_t kGlyphTop = 327;
+// A HUB canvas too short for its lanes' bus over the hub at the fixture's width.
+constexpr int32_t kShortBusCanvas = 120;
 // Its filament inlet, where the tube ends: a drawn head takes filament at its top edge.
 constexpr int32_t kInletY = kGlyphTop;
 
@@ -814,6 +816,124 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CAPTURE(bus_y, accent, idle);
     CHECK(accent > 0);
     CHECK(idle == 0);
+    lv_obj_delete(canvas);
+    lv_draw_buf_destroy(buf);
+}
+
+namespace {
+
+// Every lane route's points, sampled along it, at or below the ones before: nothing climbs.
+// Only for level outlets, where no lane runs up a sloped bus.
+bool routes_descend(const PathPlan& plan, int lanes) {
+    for (int i = 0; i < lanes; ++i) {
+        const pg::FilamentPath& p = plan.routes[i].path;
+        const float len = pg::path_length(p);
+        float last = -1e9f;
+        for (int s = 0; s <= 400; ++s) {
+            const float y = pg::path_point_at(p, len * (float)s / 400.0f).y;
+            if (y < last - 0.05f)
+                return false;
+            last = std::max(last, y);
+        }
+    }
+    return true;
+}
+
+} // namespace
+
+TEST_CASE("FilamentPath plan: a short HUB canvas lowers its hub under the lanes' bus",
+          "[filament-path][plan][bus]") {
+    auto d = make_data(helix::PathTopology::HUB);
+    load_active(*d, 0, PathSegment::NOZZLE);
+    BaseGeometry g = geometry();
+    g.height = 160;
+    const int32_t glyph_top = toolhead_top_y(linear_hub_nozzle_y(*d, g), canvas_head_scale(*d, g));
+    const LinearHubFrame f = compute_linear_hub_frame(*d, g, glyph_top);
+    // Its ratio place (a quarter down, y 40) stands over the bus; the hub moves down under it.
+    CHECK(f.hub_y - f.hub_h / 2 > g.y_off + (int32_t)(g.height * 0.25f));
+    CHECK(hub_bus_fits(*d, g, f));
+    for (int i = 0; i < 4; ++i) {
+        CAPTURE(i);
+        CHECK(f.hub_bus[i].pts[1].y - f.hub_bus[i].pts[0].y >= hub_bus_min_drop(*d) - 0.5f);
+    }
+    static PathPlan plan;
+    plan_linear_hub(f, *d, g, plan);
+    CHECK(routes_descend(plan, 4));
+}
+
+TEST_CASE("FilamentPath plan: a HUB canvas too short for its bus asks for the height it needs",
+          "[filament-path][plan][bus]") {
+    auto d = make_data(helix::PathTopology::HUB);
+    BaseGeometry g = geometry();
+    g.height = kShortBusCanvas;
+    const auto frame_at = [&](int32_t h) {
+        BaseGeometry at = g;
+        at.height = h;
+        return compute_linear_hub_frame(
+            *d, at, toolhead_top_y(linear_hub_nozzle_y(*d, at), canvas_head_scale(*d, at)));
+    };
+    REQUIRE_FALSE(hub_bus_fits(*d, g, frame_at(g.height)));
+    const int32_t need = linear_hub_required_height(*d, g);
+    CAPTURE(need);
+    CHECK(need > g.height);
+    CHECK(hub_bus_fits(*d, g, frame_at(need)));
+}
+
+TEST_CASE("FilamentPath plan: a short MIXED canvas lowers its hub under the lanes' bus",
+          "[filament-path][plan][bus]") {
+    auto d = make_data(helix::PathTopology::MIXED);
+    d->slot_is_hub_routed[2] = true;
+    d->slot_is_hub_routed[3] = true;
+    BaseGeometry g = geometry();
+    // Short enough that the hub's ratio place (0.59 of the run down) stands over the bus.
+    g.height = 170;
+    const MixedFrame f = compute_mixed_frame(*d, g);
+    REQUIRE(f.hub_count == 2);
+    const int32_t run = f.toolhead_y - f.entry_y;
+    CAPTURE(run, f.sensor_y, f.hub_cy, f.hub_h);
+    for (int i = 2; i < 4; ++i) {
+        CAPTURE(i);
+        const pg::MergeLaneOut& lane = f.hub_bus[f.slot_to_bus[i]];
+        // The full drop onto the bus, and the bus a leg over the hub.
+        CHECK(lane.pts[1].y - lane.pts[0].y == Catch::Approx(18.0f));
+        CHECK(lane.pts[2].y >= lane.pts[1].y);
+        CHECK(lane.pts[3].y - lane.pts[2].y >= 12.0f - 0.5f);
+    }
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "FilamentPath paint: a strand stuck past the hub shows over the selected empty "
+                 "lane on the bus",
+                 "[filament-path][plan][bus]") {
+    auto d = make_data(helix::PathTopology::HUB);
+    // Lane 1 is selected and empty; lane 0's strand reached past the hub.
+    d->active_slot = 1;
+    d->filament_segment = static_cast<int>(PathSegment::NONE);
+    d->slot_filament_states[0].segment = PathSegment::OUTPUT;
+    d->slot_filament_states[0].color = kSlotColors[0];
+    const LinearHubFrame f = compute_linear_hub_frame(*d, geometry(), kGlyphTop);
+    const PathPlan& plan = plan_for(*d);
+    REQUIRE(plan.active_route == 1);
+    const float bus_y = f.hub_bus[0].pts[1].y;
+    REQUIRE(f.hub_bus[1].pts[1].y == bus_y);
+
+    lv_draw_buf_t* buf = lv_draw_buf_create(400, 400, LV_COLOR_FORMAT_ARGB8888, 0);
+    REQUIRE(buf != nullptr);
+    lv_obj_t* canvas = lv_canvas_create(test_screen());
+    lv_canvas_set_draw_buf(canvas, buf);
+    lv_canvas_fill_bg(canvas, kBg, LV_OPA_COVER);
+    lv_layer_t layer;
+    lv_canvas_init_layer(canvas, &layer);
+    paint_tubes(&layer, plan, tube_palette(*d));
+    lv_canvas_finish_layer(canvas, &layer);
+    const lv_color_t strand = lv_color_hex(kSlotColors[0]);
+    int shown = 0;
+    for (int32_t y = (int32_t)bus_y - 3; y <= (int32_t)bus_y + 3; y++) {
+        const lv_color32_t px = lv_canvas_get_px(canvas, 175, y);
+        shown += std::abs(px.red - strand.red) <= 6 && std::abs(px.green - strand.green) <= 6 &&
+                 std::abs(px.blue - strand.blue) <= 6;
+    }
+    CHECK(shown > 0);
     lv_obj_delete(canvas);
     lv_draw_buf_destroy(buf);
 }
@@ -2390,6 +2510,81 @@ TEST_CASE_METHOD(LVGLTestFixture,
     }
     if (d->hits.offpage_valid[0] && d->hits.offpage_valid[1])
         CHECK(d->hits.offpage[0].x2 < d->hits.offpage[1].x1);
+}
+
+TEST_CASE("FilamentPath plan: the bus clears the hub box as drawn, and a chip's side all the way",
+          "[filament-path][plan][offpage][bus]") {
+    auto d = make_data(helix::PathTopology::HUB);
+    d->view_hub_h = 24;
+    d->buffer_in_hub = true;
+    d->buffer_present = true;
+    const BaseGeometry g = geometry();
+    LinearHubFrame f = compute_linear_hub_frame(*d, g, kGlyphTop);
+    const lv_area_t box = hub_box_drawn_area(*d, g, f);
+    REQUIRE(box.x2 > box.x1);
+    HubBusClearance c = hub_bus_clearance(*d, g, f);
+    CHECK(c.left == (float)(f.center_x - box.x1));
+    CHECK(c.right == (float)(box.x2 - f.center_x));
+    d->offpage_after = 1;
+    c = hub_bus_clearance(*d, g, f);
+    CHECK(c.left == (float)(f.center_x - box.x1));
+    CHECK(c.right >= (float)g.width);
+}
+
+TEST_CASE("FilamentPath: a sloped bus runs clear of the hub box and an off-page chip on its "
+          "downhill side",
+          "[filament-path][plan][offpage][bus]") {
+    auto d = make_data(helix::PathTopology::HUB);
+    d->view_hub_h = 24;
+    d->view_unit = 10.0f;
+    d->buffer_in_hub = true;
+    d->buffer_present = true;
+    d->offpage_after = 2;
+    // The unit's edge steps down to the right, as a unit drawn in perspective.
+    const int32_t step = GENERATE(12, 25);
+    CAPTURE(step);
+    for (int i = 0; i < 4; i++) {
+        d->lane_entry_rise[i] = step * (3 - i);
+        d->lane_band_drop[i] = 12;
+    }
+    BaseGeometry g = geometry();
+    g.lane_entry_y = 60;
+    g.height = linear_hub_required_height(*d, g);
+    const LinearHubFrame f = compute_linear_hub_frame(*d, g);
+    REQUIRE(f.hub_bus[3].pts[1].y > f.hub_bus[0].pts[1].y);
+    // The hub stands as high as the bus lets it, so the clearance is what holds it down.
+    pg::MergeLaneIn starts[4];
+    for (int i = 0; i < 4; ++i)
+        starts[i] = {f.hub_bus[i].pts[0].x, f.hub_bus[i].pts[0].y};
+    const float highest =
+        hub_bus_top(*d, starts, 4, (float)f.center_x, hub_bus_clearance(*d, g, f));
+    REQUIRE((float)(f.hub_y - f.hub_h / 2) - highest < 1.0f);
+    static PathPlan plan;
+    plan_linear_hub(f, *d, g, plan);
+    // The chip as the renderer fits it beside the drawn box, its text as wide as "+2 units".
+    const lv_area_t box = hub_box_drawn_area(*d, g, f);
+    const OffpageChipFit fit = fit_offpage_chip(1, box, 70, 24, 0, LV_MAX(4, f.hub_h / 4), f.hub_h,
+                                                f.sensor_r + 2, g.x_off, g.x_off + g.width);
+    REQUIRE(fit.shown);
+    const float half = (float)d->theme.tube_gauge / 2.0f;
+    const auto hits = [&](const lv_area_t& a, pg::PathPoint p) {
+        return p.x >= (float)a.x1 - half && p.x <= (float)a.x2 + half &&
+               p.y >= (float)a.y1 - half && p.y <= (float)a.y2 + half;
+    };
+    for (int i = 0; i < 4; ++i) {
+        CAPTURE(i);
+        const pg::FilamentPath& p = plan.routes[i].path;
+        const float len = pg::path_length(p);
+        int on_chip = 0, on_box = 0;
+        for (int s = 0; s <= 600; ++s) {
+            const pg::PathPoint q = pg::path_point_at(p, len * (float)s / 600.0f);
+            on_chip += hits(fit.rect, q);
+            // The lane's own drop into the hub's center is meant to reach the box.
+            on_box += hits(box, q) && std::fabs(q.x - (float)f.center_x) > 1.0f;
+        }
+        CHECK(on_chip == 0);
+        CHECK(on_box == 0);
+    }
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,

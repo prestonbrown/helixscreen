@@ -1333,9 +1333,7 @@ void ui_filament_path_canvas_set_view_scale(lv_obj_t* obj, const helix::ui::Path
         ThemeCache& theme = data->theme;
         theme.tube_gauge = scale.tube_gauge;
         theme.sensor_radius = scale.sensor_r;
-        const int32_t fitted = head_scale_within_height(scale.head_scale, kHeadUnits * scale.unit);
-        theme.extruder_scale = head_scale_within_height(
-            (int32_t)std::lround((float)fitted * kHeadGrow), kHeadUnits * kHeadGrow * scale.unit);
+        theme.extruder_scale = head_scale_within_height(scale.head_scale, kHeadUnits * scale.unit);
         theme.hub_width = scale.hub_min_w;
         data->view_hub_h = scale.hub_h;
         data->view_cap_h = scale.cap_h;

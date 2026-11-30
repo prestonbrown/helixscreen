@@ -428,16 +428,52 @@ float merge_bus_leg(float fillet_r) {
     return fillet_r + kFilletSlack;
 }
 
+namespace {
+// How far below the line through the first and last lanes' starts the bus runs: every lane's
+// drop at least @p drop, the lanes below that line included.
+float bus_offset(const MergeLaneIn* lanes, int n, float drop) {
+    const float k = merge_bus_slope(lanes, n);
+    float below = 0.0f;
+    for (int i = 0; i < n; ++i)
+        below = std::max(below, lanes[i].start_y -
+                                    (lanes[0].start_y + k * (lanes[i].slot_x - lanes[0].slot_x)));
+    return below + drop;
+}
+
+float bus_drop(float fillet_r, float min_drop) {
+    return std::max(kBusDropLegs * merge_bus_leg(fillet_r), min_drop);
+}
+
+// The bus's y at @p x, @p offset below the line through the first and last lanes' starts.
+float bus_line_y(const MergeLaneIn* lanes, int n, float x, float offset) {
+    return lanes[0].start_y + offset + merge_bus_slope(lanes, n) * (x - lanes[0].slot_x);
+}
+} // namespace
+
 float merge_bus_y_at(const MergeLaneIn* lanes, int n, float x, float fillet_r, float min_drop) {
     if (!lanes || n <= 0)
         return 0.0f;
-    const float drop = std::max(kBusDropLegs * merge_bus_leg(fillet_r), min_drop);
-    return lanes[0].start_y + drop + merge_bus_slope(lanes, n) * (x - lanes[0].slot_x);
+    const int count = std::min(n, FilamentPath::kMaxSegs);
+    return bus_line_y(lanes, count, x, bus_offset(lanes, count, bus_drop(fillet_r, min_drop)));
 }
 
 float merge_bus_hub_top(const MergeLaneIn* lanes, int n, float hub_cx, float fillet_r,
-                        float min_drop) {
-    return merge_bus_y_at(lanes, n, hub_cx, fillet_r, min_drop) + merge_bus_leg(fillet_r);
+                        float min_drop, float clear_left, float clear_right) {
+    if (!lanes || n <= 0)
+        return 0.0f;
+    const int count = std::min(n, FilamentPath::kMaxSegs);
+    // Downhill of the hub's center the bus runs lower: it keeps its leg over the hub's top (and
+    // whatever stands beside the hub on its rows) as far out as it runs over them.
+    const float k = merge_bus_slope(lanes, count);
+    float reach = 0.0f;
+    for (int i = 0; i < count; ++i) {
+        const float dx = lanes[i].slot_x - hub_cx;
+        if (dx * k > 0.0f)
+            reach = std::max(reach, std::fabs(dx));
+    }
+    const float clear = std::max(0.0f, k > 0.0f ? clear_right : clear_left);
+    return merge_bus_y_at(lanes, count, hub_cx, fillet_r, min_drop) + merge_bus_leg(fillet_r) +
+           std::fabs(k) * std::min(reach, clear);
 }
 
 void build_merge_bus(const MergeLaneIn* lanes, int n, float hub_cx, float hub_top, float fillet_r,
@@ -446,19 +482,20 @@ void build_merge_bus(const MergeLaneIn* lanes, int n, float hub_cx, float hub_to
         return;
     const int count = std::min(n, FilamentPath::kMaxSegs);
     const float leg = merge_bus_leg(fillet_r);
-    // A hub standing higher than the bus allows pulls the bus's end over it up, so the drop
-    // into the hub keeps its fillet room.
-    const float hub_bus_y =
-        std::min(merge_bus_y_at(lanes, count, hub_cx, fillet_r, min_drop), hub_top - leg);
+    // A hub standing higher than the bus wants pulls the whole bus up, shortening every drop
+    // (down to none), so the route never climbs back: the drop into the hub keeps its leg while
+    // the drops have room to give, and past that the bus ends at the hub's top.
+    const float want = bus_offset(lanes, count, bus_drop(fillet_r, min_drop));
+    const float least = bus_offset(lanes, count, 0.0f);
+    const float fits = hub_top - leg - bus_line_y(lanes, count, hub_cx, 0.0f);
+    const float offset = std::clamp(fits, least, want);
+    const float hub_bus_y = bus_line_y(lanes, count, hub_cx, offset);
     for (int i = 0; i < count; ++i) {
         const float sx = lanes[i].slot_x;
-        // A lane whose start sits below the line through the outer two still drops its leg.
-        const float bus_y =
-            std::max(merge_bus_y_at(lanes, count, sx, fillet_r, min_drop), lanes[i].start_y + leg);
         out[i].pts[0] = {sx, lanes[i].start_y};
-        out[i].pts[1] = {sx, bus_y};
+        out[i].pts[1] = {sx, bus_line_y(lanes, count, sx, offset)};
         out[i].pts[2] = {hub_cx, hub_bus_y};
-        out[i].pts[3] = {hub_cx, hub_top};
+        out[i].pts[3] = {hub_cx, std::max(hub_top, hub_bus_y)};
     }
 }
 

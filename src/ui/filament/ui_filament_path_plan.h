@@ -325,6 +325,23 @@ HubBoxExtras hub_section_extras(const FilamentPathData& data, const BaseGeometry
 lv_area_t hub_box_drawn_area(const FilamentPathData& data, const BaseGeometry& g,
                              const LinearHubFrame& f);
 
+/// How far either side of a HUB's center its bus keeps its leg over what stands on the hub's
+/// rows: the hub box as drawn (its label, gear and buffer meter), and all the way out on a side
+/// with an off-page chip.
+struct HubBusClearance {
+    float left = 0.0f;
+    float right = 0.0f;
+};
+HubBusClearance hub_bus_clearance(const FilamentPathData& data, const BaseGeometry& g,
+                                  const LinearHubFrame& f);
+/// The highest a HUB's top stands under its lanes' bus (pathgeo::merge_bus_hub_top()), the bus
+/// a leg clear of @p clear on its downhill side.
+float hub_bus_top(const FilamentPathData& data, const pathgeo::MergeLaneIn* bus_in, int n,
+                  float hub_cx, const HubBusClearance& clear);
+/// Whether the frame's hub stands low enough for its lanes' bus: none of them climbs back, and
+/// a sloped bus clears the hub box and the chips beside it.
+bool hub_bus_fits(const FilamentPathData& data, const BaseGeometry& g, const LinearHubFrame& f);
+
 /// The LINEAR/HUB nozzle row: the configured toolhead's glyph stands on
 /// kToolheadGlyphBottomRatio of the canvas height; under a view scale head_foot() above its bottom.
 /// The head scale @p g's canvas draws: the theme's, shrunk (to kMinHeadScale at the least)
@@ -406,8 +423,8 @@ inline constexpr int32_t kMinHeadScale = 4;
 /// The tallest a head stands under a view scale, in view units, whatever its style's
 /// proportions: a tall head would take the unit's height on a compact view.
 inline constexpr float kHeadUnits = 6.5f;
-/// Under a view scale the head draws this much larger than the size fitted to its height, into
-/// the room the hub's bus leaves over it.
+/// Under a view scale a HUB path's head draws this much larger than the size fitted to its
+/// height, into the room its bus leaves over it; other topologies keep the fitted size.
 inline constexpr float kHeadGrow = 1.18f;
 /// @p scale, shrunk (to kMinHeadScale at the least) until the head stands no taller than
 /// @p max_h.
@@ -477,6 +494,9 @@ struct PathPlan {
     Route routes[kMaxRoutes];
     int route_count = 0;
     int active_route = -1;
+    // Painted last and whole over the others: the lane whose strand reached past the hub (the
+    // active one first), else active_route.
+    int top_route = -1;
     int trunk_route = -1;  // idle trunk, when no lane owns it
     int bypass_route = -1; // bypass horizontal (and the trunk below it when active)
     SensorBand bands[kMaxBands];

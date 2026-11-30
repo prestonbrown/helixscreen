@@ -104,7 +104,7 @@ class ViewScaleFixture : public LVGLTestFixture {
         FilamentPathData* data = get_data(obj);
         const BaseGeometry g = compute_base_geometry(obj, data);
         return compute_linear_hub_frame(
-            *data, g, toolhead_top_y(linear_hub_nozzle_y(*data, g), data->theme.extruder_scale));
+            *data, g, toolhead_top_y(linear_hub_nozzle_y(*data, g), canvas_head_scale(*data, g)));
     }
 };
 
@@ -127,6 +127,25 @@ TEST_CASE_METHOD(ViewScaleFixture, "View scale draws one head on canvases of eve
         CHECK(f.cap_h == s.cap_h);
         lv_obj_delete(obj);
     }
+}
+
+TEST_CASE_METHOD(ViewScaleFixture, "View scale grows only a hub path's head",
+                 "[filament-path][hub-stack]") {
+    const PathViewScale s = path_view_scale(417, {4, 8}, real_head_width, 22);
+    REQUIRE(s.head_scale == 10);
+    lv_obj_t* obj = make_hub(300, 4, false);
+    ui_filament_path_canvas_set_view_scale(obj, s);
+    lv_obj_update_layout(test_screen());
+    FilamentPathData* data = get_data(obj);
+    const BaseGeometry g = compute_base_geometry(obj, data);
+    CHECK(canvas_head_scale(*data, g) == 12);
+    for (const helix::PathTopology topo :
+         {helix::PathTopology::LINEAR, helix::PathTopology::PARALLEL, helix::PathTopology::MIXED}) {
+        CAPTURE(static_cast<int>(topo));
+        data->topology = static_cast<int>(topo);
+        CHECK(canvas_head_scale(*data, g) == 10);
+    }
+    lv_obj_delete(obj);
 }
 
 TEST_CASE_METHOD(ViewScaleFixture, "A buffer in the hub takes no room on the trunk",

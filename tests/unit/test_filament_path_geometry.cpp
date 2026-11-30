@@ -677,20 +677,80 @@ TEST_CASE("build_merge_bus eight lanes share one bus end over the hub",
     CHECK(out[0].pts[2].y == Catch::Approx(18.0f + 0.1f * 175.0f));
 }
 
-TEST_CASE("build_merge_bus keeps every corner's fillet room when the hub or a lane sits close",
+namespace {
+// Each waypoint at or below the one before it: the route never climbs.
+bool descends(const MergeLaneOut& o) {
+    for (int k = 1; k < 4; ++k)
+        if (o.pts[k].y < o.pts[k - 1].y)
+            return false;
+    return true;
+}
+} // namespace
+
+TEST_CASE("build_merge_bus never climbs back to a hub that stands too high",
           "[filament-path][geometry][bus]") {
-    // A middle outlet below the line through the outer two still drops a full leg.
+    MergeLaneIn level[3] = {{0.0f, 0.0f}, {50.0f, 0.0f}, {100.0f, 0.0f}};
+    MergeLaneOut out[3];
+    SECTION("room for the hub's leg: the drops shorten, the bus stays a leg over the hub") {
+        build_merge_bus(level, 3, 50.0f, 24.0f, 8.0f, out);
+        for (int i = 0; i < 3; ++i) {
+            CAPTURE(i);
+            CHECK(descends(out[i]));
+            CHECK(out[i].pts[1].y == Catch::Approx(12.0f));
+            CHECK(out[i].pts[2].y == Catch::Approx(12.0f));
+            CHECK(out[i].pts[3].y == 24.0f);
+        }
+    }
+    SECTION("a hub over the lanes' own row: the bus runs along that row and ends there") {
+        build_merge_bus(level, 3, 50.0f, -5.0f, 8.0f, out);
+        for (int i = 0; i < 3; ++i) {
+            CAPTURE(i);
+            CHECK(descends(out[i]));
+            CHECK(out[i].pts[1].y == 0.0f);
+            CHECK(out[i].pts[2].y == 0.0f);
+        }
+    }
+    SECTION("a sloped bus is pulled up whole: its end over the hub stays on its line") {
+        MergeLaneIn stepped[2] = {{0.0f, 0.0f}, {100.0f, 20.0f}};
+        build_merge_bus(stepped, 2, 50.0f, 30.0f, 8.0f, out);
+        for (int i = 0; i < 2; ++i) {
+            CAPTURE(i);
+            CHECK(out[i].pts[1].y >= out[i].pts[0].y);
+            CHECK(on_line(out[i].pts[1], 0.0f, out[0].pts[1].y, 0.2f));
+            CHECK(on_line(out[i].pts[2], 0.0f, out[0].pts[1].y, 0.2f));
+            CHECK(out[i].pts[3].y - out[i].pts[2].y == Catch::Approx(12.0f));
+        }
+    }
+}
+
+TEST_CASE("build_merge_bus lowers the whole bus for a lane below the outer two",
+          "[filament-path][geometry][bus]") {
+    // Lane 1 starts 25 px below the line through lanes 0 and 2 (slope 0.1).
     MergeLaneIn in[3] = {{0.0f, 0.0f}, {50.0f, 30.0f}, {100.0f, 10.0f}};
     MergeLaneOut out[3];
-    build_merge_bus(in, 3, 50.0f, 80.0f, 8.0f, out);
-    CHECK(out[1].pts[1].y == Catch::Approx(42.0f));
-    CHECK(out[0].pts[1].y == Catch::Approx(18.0f));
+    build_merge_bus(in, 3, 50.0f, 100.0f, 8.0f, out);
+    // Every lane on one line, lane 1 dropping the full 18 px, the others more.
+    for (int i = 0; i < 3; ++i) {
+        CAPTURE(i);
+        CHECK(on_line(out[i].pts[1], 0.0f, 43.0f, 0.1f));
+        CHECK(out[i].pts[1].y - out[i].pts[0].y >= 18.0f - 1e-3f);
+    }
+    CHECK(out[1].pts[1].y - out[1].pts[0].y == Catch::Approx(18.0f));
+    // A load band's room holds for that lane too.
+    build_merge_bus(in, 3, 50.0f, 100.0f, 8.0f, out, /*min_drop=*/24.0f);
+    CHECK(out[1].pts[1].y - out[1].pts[0].y == Catch::Approx(24.0f));
+}
 
-    // A hub higher than the bus allows pulls the bus's end up a leg over it.
-    MergeLaneIn level[2] = {{0.0f, 0.0f}, {100.0f, 0.0f}};
-    build_merge_bus(level, 2, 50.0f, 24.0f, 8.0f, out);
-    CHECK(out[0].pts[2].y == Catch::Approx(12.0f));
-    CHECK(out[0].pts[3].y - out[0].pts[2].y == Catch::Approx(12.0f));
+TEST_CASE("merge_bus_hub_top keeps the sloped bus a leg clear of the hub's downhill corner",
+          "[filament-path][geometry][bus]") {
+    // Slope 0.25, down to the right; the hub at x = 80, half its width 20 px.
+    MergeLaneIn in[4] = {{20.0f, 0.0f}, {60.0f, 10.0f}, {100.0f, 20.0f}, {140.0f, 30.0f}};
+    CHECK(merge_bus_hub_top(in, 4, 80.0f, 8.0f) == Catch::Approx(45.0f));
+    CHECK(merge_bus_hub_top(in, 4, 80.0f, 8.0f, 0.0f, 20.0f, 20.0f) == Catch::Approx(50.0f));
+    // Uphill the bus stands higher over the hub's rows: nothing to clear there.
+    CHECK(merge_bus_hub_top(in, 4, 80.0f, 8.0f, 0.0f, 100.0f, 0.0f) == Catch::Approx(45.0f));
+    // The bus runs no further downhill than its outermost lane: 60 px here.
+    CHECK(merge_bus_hub_top(in, 4, 80.0f, 8.0f, 0.0f, 0.0f, 100.0f) == Catch::Approx(60.0f));
 }
 
 TEST_CASE("merge_bus_slope: lanes in one column, or none, lie flat",
