@@ -121,9 +121,9 @@ ActivePrintMediaManager::ActivePrintMediaManager(PrinterState& printer_state)
             if (self->printer_state_.print_state().last_preparing_exit() !=
                 PreparingExit::Confirmed) {
                 // Release the identity, but do NOT blank the display subjects:
-                // clear_print_info() defers that blanking, which would land
-                // after the incoming filename had already been resolved and
-                // wipe it. Whatever the printer reports next repopulates them.
+                // a blanking deferred to the main thread would land after the
+                // incoming filename had already been resolved and wipe it.
+                // Whatever the printer reports next repopulates them.
                 self->release_identity();
                 return;
             }
@@ -1233,29 +1233,6 @@ void ActivePrintMediaManager::release_identity() {
     thumbnail_retry_count_ = 0;
     thumbnail_origin_ = ThumbnailOrigin::None;
     spdlog::debug("[ActivePrintMediaManager] Released print identity");
-}
-
-void ActivePrintMediaManager::clear_print_info() {
-    release_identity();
-
-    // Thread-safe clear of shared subjects. Deferred through the lifetime guard
-    // rather than a bare queue_update so the publish can route through
-    // publish_thumbnail() — the one enforcement point for the never-empty
-    // invariant — without a raw `this` outliving the manager.
-    lifetime_.defer("ActivePrintMediaManager::clear_print_info", [this]() {
-        // Everything for the previous print is being dropped, including the
-        // identity — there is no file this clear is "for".
-        publish_thumbnail("", no_thumbnail_placeholder());
-#if defined(HELIX_PLATFORM_ESP32)
-        // Releases the PSRAM buffer once the UI widgets have dropped their
-        // own references; this deferred body runs on the main thread, which
-        // the thumbnail's destructor requires.
-        printer_state_.print_state().set_print_psram_thumbnail(nullptr);
-#endif
-        printer_state_.print_state().set_print_display_filename("");
-        helix::print_cost::ActivePrintCost::instance().clear();
-        spdlog::debug("[ActivePrintMediaManager] Cleared print info subjects");
-    });
 }
 
 } // namespace helix

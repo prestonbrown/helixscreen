@@ -169,7 +169,7 @@ This is a significant undertaking - realistically 10–20 hours for a solo trans
 
 ### Step 4: Handle plural forms (if your language needs them)
 
-Most entries are flat `"key": "value"` pairs. But for entries that describe a count of something, some languages need plural variants. HelixScreen supports the [CLDR plural categories](https://cldr.unicode.org/index/cldr-spec/plural-rules) (`zero`, `one`, `two`, `few`, `many`, `other`).
+Most entries are flat `"key": "value"` pairs. But for entries that describe a count of something, some languages need plural variants. HelixScreen asks for four of the [CLDR plural categories](https://cldr.unicode.org/index/cldr-spec/plural-rules): `one`, `few`, `many` and `other`. A `zero:` or `two:` form a language file carries is generated but never shown.
 
 Count strings come as an English pair: a singular key (`"1 print"`) used for exactly one, and a plural key (`"{} prints"`) for every other count. Russian example from `translations/ru.yml`:
 

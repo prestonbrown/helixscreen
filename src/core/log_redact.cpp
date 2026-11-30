@@ -647,14 +647,6 @@ std::string mac(std::string_view mac) {
     return token(mac, "mac#", kMacDomain, boot_salt());
 }
 
-std::string ssid_with_salt(std::string_view ssid, uint64_t salt) {
-    return token(ssid, "net#", kSsidDomain, salt);
-}
-
-std::string mac_with_salt(std::string_view mac, uint64_t salt) {
-    return token(mac, "mac#", kMacDomain, salt);
-}
-
 IpClass ip_class(std::string_view addr) {
     if (addr.empty())
         return IpClass::NotAnIp;

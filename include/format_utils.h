@@ -50,17 +50,6 @@ char* format_percent(int percent, char* buf, size_t size);
 const char* format_fan_speed(int speed_pct, char* buf, size_t size);
 
 /**
- * @brief Format percentage or show UNAVAILABLE when data is missing
- *
- * @param percent Percentage value
- * @param available Whether the data is available
- * @param buf Output buffer
- * @param size Buffer size
- * @return Pointer to buffer for chaining
- */
-char* format_percent_or_unavailable(int percent, bool available, char* buf, size_t size);
-
-/**
  * @brief Format float percentage with configurable decimal places
  *
  * @param percent Percentage value (float)
@@ -70,19 +59,6 @@ char* format_percent_or_unavailable(int percent, bool available, char* buf, size
  * @return Pointer to buffer for chaining
  */
 char* format_percent_float(double percent, int decimals, char* buf, size_t size);
-
-/**
- * @brief Format humidity from x10 value (e.g., 455 → "45%")
- *
- * Sensors often report humidity as value×10 for 0.1% resolution.
- * This function divides by 10 and displays as whole percent.
- *
- * @param humidity_x10 Humidity × 10 (e.g., 455 for 45.5%)
- * @param buf Output buffer
- * @param size Buffer size (recommended: 8)
- * @return Pointer to buffer for chaining
- */
-char* format_humidity(int humidity_x10, char* buf, size_t size);
 
 // Distance/Length Formatting
 
@@ -97,18 +73,6 @@ char* format_humidity(int humidity_x10, char* buf, size_t size);
  */
 char* format_distance_mm(double mm, int precision, char* buf, size_t size);
 
-/**
- * @brief Format filament diameter (always 2 decimal places)
- *
- * Convenience function for common 1.75mm/2.85mm filament diameters.
- *
- * @param mm Diameter in millimeters
- * @param buf Output buffer
- * @param size Buffer size (recommended: 16)
- * @return Pointer to buffer for chaining
- */
-char* format_diameter_mm(float mm, char* buf, size_t size);
-
 // Speed Formatting
 
 /**
@@ -120,16 +84,6 @@ char* format_diameter_mm(float mm, char* buf, size_t size);
  * @return Pointer to buffer for chaining
  */
 char* format_speed_mm_s(double speed, char* buf, size_t size);
-
-/**
- * @brief Format speed in mm/min (whole number)
- *
- * @param speed Speed in mm/min
- * @param buf Output buffer
- * @param size Buffer size (recommended: 16)
- * @return Pointer to buffer for chaining
- */
-char* format_speed_mm_min(double speed, char* buf, size_t size);
 
 /**
  * @brief Format a speed in mm/s with a chosen number of decimals.

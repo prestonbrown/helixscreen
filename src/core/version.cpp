@@ -188,6 +188,16 @@ std::optional<Version> parse_version(const std::string& version_str) {
         return std::nullopt;
     }
 
+    // What stopped the numbers has to be a prerelease or build metadata, or
+    // nothing after the trailing blanks. Anything else is a typo or a fourth
+    // number, and the numbers read so far are not the version it names.
+    while (start < end && (*start == ' ' || *start == '\t')) {
+        start++;
+    }
+    if (start < end && *start != '-' && *start != '+') {
+        return std::nullopt;
+    }
+
     // Prerelease: everything from the '-' up to build metadata or end of input.
     // Anything else that stopped the component loop leaves the version bare.
     if (start < end && *start == '-') {

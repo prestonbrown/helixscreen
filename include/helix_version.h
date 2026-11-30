@@ -40,11 +40,6 @@
 /// built elsewhere (REST GETs, range downloads, IPP posts) do not set it.
 #define HELIX_USER_AGENT "HelixScreen/" HELIX_VERSION
 
-// Build type
-#ifndef HELIX_BUILD_TYPE
-#define HELIX_BUILD_TYPE "dev"
-#endif
-
 /**
  * @brief Get full version string
  * @return The contents of VERSION.txt, like "1.1.0" or "1.1.0-beta.1". The git
@@ -74,25 +69,6 @@ const char* helix_git_hash();
  * not, which is an ODR violation the linker resolves arbitrarily.
  */
 const char* helix_version_full();
-
-/**
- * @brief Check if version is at least the specified version
- * @param major Required major version
- * @param minor Required minor version (default 0)
- * @param patch Required patch version (default 0)
- * @return true if current version >= required version
- */
-inline bool helix_version_at_least(int major, int minor = 0, int patch = 0) {
-    if (HELIX_VERSION_MAJOR > major)
-        return true;
-    if (HELIX_VERSION_MAJOR < major)
-        return false;
-    if (HELIX_VERSION_MINOR > minor)
-        return true;
-    if (HELIX_VERSION_MINOR < minor)
-        return false;
-    return HELIX_VERSION_PATCH >= patch;
-}
 
 namespace helix {
 

@@ -353,31 +353,6 @@ class UpdateQueue {
     }
 
     /**
-     * @brief Pause the update queue timer
-     *
-     * Prevents the timer from firing during lv_timer_handler() calls.
-     * Used by test infrastructure to break the infinite restart chain
-     * where UpdateQueue callbacks trigger subject changes that create
-     * new period-0 timers.
-     */
-    void pause_timer() {
-        if (timer_) {
-            lv_timer_pause(timer_);
-        }
-    }
-
-    /**
-     * @brief Resume the update queue timer
-     *
-     * Re-enables the timer after it was paused.
-     */
-    void resume_timer() {
-        if (timer_) {
-            lv_timer_resume(timer_);
-        }
-    }
-
-    /**
      * @brief The processing timer itself, for callers that pause LVGL timers
      * en masse and must skip this one by identity.
      *
@@ -452,14 +427,12 @@ class UpdateQueue {
     static inline std::atomic<bool> s_destroyed_{false};
     ~UpdateQueue() {
         s_destroyed_.store(true, std::memory_order_release);
-        // Discard without draining. This runs from __run_exit_handlers, and the
-        // singleton is constructed during static initialization — earlier than
-        // PrinterState and spdlog's registry, so it is destroyed after them.
-        // Executing a queued callback here writes through pointers into objects
-        // that were already freed: a pending set_webcam_available assigns to a
-        // PrinterCapabilitiesState std::string whose buffer is gone, corrupting
-        // the allocator's bin metadata. Explicit shutdown() still drains,
-        // because there the panels are all alive.
+        // Discard without draining. This runs in the atexit chain at process
+        // exit, where an object a queued callback reaches may already be
+        // destroyed: a pending set_webcam_available assigns to a
+        // PrinterCapabilitiesState std::string whose buffer is gone,
+        // corrupting the allocator's bin metadata. Explicit shutdown() still
+        // drains, because there the panels are all alive.
         shutdown_internal(/*drain_pending=*/false);
     }
 
@@ -672,21 +645,6 @@ class UpdateQueue {
      */
     static const char* current_callback_tag() {
         return const_cast<const char*>(current_tag_);
-    }
-
-    /**
-     * @brief Get the tag of the most-recently-completed callback.
-     *
-     * Non-null once any callback has finished. Read by the crash handler
-     * when current_callback_tag() is null — helps pin crashes that detonate
-     * on the next main-thread malloc after a corruption-causing callback
-     * has already returned.
-     */
-    static const char* previous_callback_tag() {
-        if (previous_tag_next_ == 0)
-            return nullptr;
-        unsigned int idx = (previous_tag_next_ - 1) % kPreviousTagRingSize;
-        return const_cast<const char*>(previous_tag_ring_[idx]);
     }
 };
 

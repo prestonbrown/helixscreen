@@ -28,7 +28,7 @@ bool is_valid_ip_or_hostname(const std::string& host_raw) {
     bool has_underscore = false;
     int dot_count = 0;
     for (char c : host) {
-        if (std::isalpha(c)) {
+        if (std::isalpha(static_cast<unsigned char>(c))) {
             has_letter = true;
         } else if (c == '_') {
             has_underscore = true;
@@ -62,7 +62,7 @@ bool is_valid_ip_or_hostname(const std::string& host_raw) {
                 }
 
                 for (char c : segment) {
-                    if (!std::isdigit(c)) {
+                    if (!std::isdigit(static_cast<unsigned char>(c))) {
                         return false;
                     }
                 }
@@ -150,7 +150,7 @@ bool is_valid_port(const std::string& port_str_raw) {
     }
 
     for (char c : port_str) {
-        if (!std::isdigit(c)) {
+        if (!std::isdigit(static_cast<unsigned char>(c))) {
             return false;
         }
     }
