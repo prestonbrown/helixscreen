@@ -383,7 +383,8 @@ void PrintStatusWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
         },
         printer_state_.get_subjects_lifetime());
 
-    spdlog::debug("[PrintStatusWidget] Subscribed to print state/progress/time/thumbnail/runout");
+    spdlog::debug(
+        "[PrintStatusWidget] Subscribed to print state/thumbnail/runout/job_queue/connection");
 
     // Check initial print state. The active widgets exist only while a print holds the
     // machine, so the idle thumbnail is what proves the tree is this widget's.

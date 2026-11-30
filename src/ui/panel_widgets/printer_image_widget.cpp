@@ -188,8 +188,7 @@ static void printer_image_widget_init_subjects() {
             HELIX_SUBJECT_DEBUG_REGISTER(s.subject->get(), s.name, LV_SUBJECT_TYPE_STRING);
         }
 
-        spdlog::debug(
-            "[PrinterImageWidget] Subjects initialized (type + host + info_visible + callouts)");
+        spdlog::debug("[PrinterImageWidget] Subjects initialized (type + info_visible + callouts)");
     });
 }
 
