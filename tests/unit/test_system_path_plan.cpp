@@ -1571,12 +1571,18 @@ TEST_CASE("Overview plan: one toolhead's lines drop from each unit onto one bus 
 TEST_CASE("Overview plan: a short overview lowers its combiner under the units' bus",
           "[system_path][filament_path][bus]") {
     auto d = multi();
-    // So short that the combiner's place (0.44 of the run down) stands over the bus.
-    const lv_area_t area = {0, 0, 399, 119};
+    // Short enough that the combiner's place (0.44 of the run down) stands over the bus.
+    const int32_t h = GENERATE(110, 130, 150, 170);
+    CAPTURE(h);
+    const lv_area_t area = {0, 0, 399, h - 1};
     const SysLayout L = compute_sys_layout(*d, area);
     // The bus runs a drop (19.5 px) under the row the lines merge at, the combiner a leg (13 px)
-    // under the bus: 9 px fillets, 4 px of slack.
-    CHECK(L.hub_y - L.hub_h / 2 >= L.merge_y + 32);
+    // under the bus: 9 px fillets, 4 px of slack. Where the head stands too close for that,
+    // the combiner stands as low as it can, a fillet over the head.
+    const int32_t head_top =
+        L.tools_y + helix::ui::toolhead_bounds(d->toolhead_style, 0, 0, L.head_scale).top;
+    CAPTURE(L.merge_y, L.hub_y, L.hub_h, head_top);
+    CHECK((L.hub_y - L.hub_h / 2 >= L.merge_y + 32 || L.hub_y + L.hub_h / 2 >= head_top - 10));
     PathPlan plan;
     OverviewBoxes boxes;
     plan_overview(*d, L, plan, boxes);

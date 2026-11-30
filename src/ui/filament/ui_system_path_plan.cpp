@@ -1388,12 +1388,18 @@ SysLayout compute_sys_layout(const SystemPathData& data, const lv_area_t& obj_co
     L.hub_h = (int32_t)(run * hub_h);
     if (!L.multi_tool) {
         // The combiner stands under the units' bus, lowered toward the head where the run is
-        // short, and grows to fit its label while it still stands under the bus.
+        // short (never closer than a fillet over it), and grows down to fit its label where
+        // that room holds it.
         const pg::MergeLaneIn row{0.0f, (float)L.merge_y};
         const int32_t bus_top =
             (int32_t)std::ceil(pg::merge_bus_hub_top(&row, 1, 0.0f, kTubeFillet));
-        L.hub_y = LV_MAX(L.hub_y, LV_MIN(bus_top + L.hub_h / 2, toolhead_y - L.hub_h));
-        L.hub_h = labeled_box_h(data, L.hub_h, 2 * (L.hub_y - bus_top), &L.hub_labeled);
+        const int32_t head_top =
+            toolhead_y + helix::ui::toolhead_bounds(data.toolhead_style, 0, 0, scale).top;
+        const int32_t floor_y = head_top - (int32_t)kTubeFillet;
+        int32_t top = LV_MAX(L.hub_y - L.hub_h / 2, bus_top);
+        L.hub_h = labeled_box_h(data, L.hub_h, floor_y - top, &L.hub_labeled);
+        top = LV_MIN(top, floor_y - L.hub_h);
+        L.hub_y = top + L.hub_h / 2;
     }
     L.tools_y = toolhead_y;
     L.nozzle_y = toolhead_y;
