@@ -59,7 +59,6 @@ enum class UninstallOutcome {
  *       - uninstall_local(): blocks for as long as the script runs and invokes
  *         its callback inline, on the calling thread. The Advanced panel calls
  *         it on the main thread, where that callback may touch the UI.
- *       - install_local_sync(): Blocks during script execution.
  *       - run_local_install(): Any thread; touches no installer state.
  *       - get_state() / is_installing(): Thread-safe (atomic read).
  *       - All other methods: Main thread only.
@@ -174,16 +173,6 @@ class HelixPluginInstaller {
         bool installed = false;
         CommandResult failure; ///< the failing command, when not installed
     };
-
-    /**
-     * @brief Attempt local auto-installation, blocking the calling thread
-     *
-     * begin_local_install(), run_local_install() and finish_local_install()
-     * in a row, for callers that may block (up to the script timeout).
-     *
-     * @return Result with success flag and message
-     */
-    [[nodiscard]] SyncInstallResult install_local_sync();
 
     /**
      * @brief Find install.sh and mark the installer INSTALLING. Main thread only.

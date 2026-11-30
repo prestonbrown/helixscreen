@@ -377,11 +377,6 @@ LocalPluginRecipe helix_print_plugin_recipe(int install_timeout_seconds) {
     return recipe;
 }
 
-HelixPluginInstaller::SyncInstallResult HelixPluginInstaller::install_local_sync() {
-    const LocalInstallJob job = begin_local_install();
-    return finish_local_install(job, run_local_install(job));
-}
-
 HelixPluginInstaller::LocalInstallJob HelixPluginInstaller::begin_local_install() {
     LocalInstallJob job;
     if (firmware_owns_plugin()) {

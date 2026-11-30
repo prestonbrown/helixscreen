@@ -44,6 +44,13 @@ struct SandboxedInstaller : InstallerHolder, helix::test::PluginScriptSandbox {
     SandboxedInstaller() : PluginScriptSandbox(installer) {}
 };
 
+/// A local install run to its end on the calling thread: the three steps as a
+/// caller that may block chains them.
+HelixPluginInstaller::SyncInstallResult install_to_completion(HelixPluginInstaller& installer) {
+    const auto job = installer.begin_local_install();
+    return installer.finish_local_install(job, HelixPluginInstaller::run_local_install(job));
+}
+
 } // namespace
 
 TEST_CASE("HelixPluginInstaller is_local_moonraker WSS handling", "[plugin_installer]") {
@@ -477,7 +484,7 @@ TEST_CASE("HelixPluginInstaller finds install.sh in the install tree it runs fro
         // The firmware owns this install: Moonraker cannot read the package and its
         // components directory is reset at boot, so install.sh is never run (#2136).
         CHECK(installer.firmware_owns_plugin());
-        const auto result = installer.install_local_sync();
+        const auto result = install_to_completion(installer);
         CHECK_FALSE(result.success);
         CHECK(result.message.find("firmware") != std::string::npos);
     }
@@ -518,17 +525,17 @@ TEST_CASE("HelixPluginInstaller state", "[plugin_installer]") {
 }
 
 // ============================================================================
-// Test: install_local_sync() Error Paths
+// Test: Local Install Error Paths
 // ============================================================================
 
-TEST_CASE("HelixPluginInstaller install_local_sync error handling", "[plugin_installer]") {
-    SECTION("install_local_sync fails when not connected to local Moonraker") {
+TEST_CASE("HelixPluginInstaller local install error handling", "[plugin_installer]") {
+    SECTION("a local install fails when not connected to local Moonraker") {
         helix::HelixPluginInstaller installer;
 
         // Set to remote URL
         installer.set_websocket_url("ws://192.168.1.100:7125/websocket");
 
-        const auto result = installer.install_local_sync();
+        const auto result = install_to_completion(installer);
 
         REQUIRE(result.success == false);
         REQUIRE(result.message.find("local Moonraker") != std::string::npos);
@@ -536,23 +543,22 @@ TEST_CASE("HelixPluginInstaller install_local_sync error handling", "[plugin_ins
         REQUIRE(installer.get_state() == helix::PluginInstallState::IDLE);
     }
 
-    SECTION("install_local_sync fails when no URL is set") {
+    SECTION("a local install fails when no URL is set") {
         helix::HelixPluginInstaller installer;
         // No URL set - should fail with "local Moonraker" message
 
-        const auto result = installer.install_local_sync();
+        const auto result = install_to_completion(installer);
 
         REQUIRE(result.success == false);
     }
 }
 
-TEST_CASE("HelixPluginInstaller install_local_sync runs the script it finds",
-          "[plugin_installer]") {
+TEST_CASE("HelixPluginInstaller a local install runs the script it finds", "[plugin_installer]") {
     SandboxedInstaller sandbox;
     auto& installer = sandbox.installer;
 
     SECTION("no script: fails without starting") {
-        const auto result = installer.install_local_sync();
+        const auto result = install_to_completion(installer);
         CHECK_FALSE(result.success);
         CHECK(result.message.find("not found") != std::string::npos);
         CHECK(installer.get_state() == helix::PluginInstallState::IDLE);
@@ -561,7 +567,7 @@ TEST_CASE("HelixPluginInstaller install_local_sync runs the script it finds",
 
     SECTION("exit 0: succeeds, and the script was asked to install without restarting") {
         sandbox.write_script("exit 0");
-        const auto result = installer.install_local_sync();
+        const auto result = install_to_completion(installer);
         CHECK(result.success);
         CHECK(installer.get_state() == helix::PluginInstallState::SUCCESS);
         CHECK(sandbox.script_args() == "--no-restart --auto ");
@@ -571,7 +577,7 @@ TEST_CASE("HelixPluginInstaller install_local_sync runs the script it finds",
 
     SECTION("non-zero exit: fails") {
         sandbox.write_script("echo 'moonraker.conf not writable'\nexit 1");
-        const auto result = installer.install_local_sync();
+        const auto result = install_to_completion(installer);
         CHECK_FALSE(result.success);
         CHECK(result.message.find("failed") != std::string::npos);
         CHECK(installer.get_state() == helix::PluginInstallState::FAILED);
@@ -580,7 +586,7 @@ TEST_CASE("HelixPluginInstaller install_local_sync runs the script it finds",
     SECTION("a script that outlives the timeout is killed and reported as timed out") {
         sandbox.write_script_past_timeout();
         const auto started = std::chrono::steady_clock::now();
-        const auto result = installer.install_local_sync();
+        const auto result = install_to_completion(installer);
         const auto waited = std::chrono::steady_clock::now() - started;
         CHECK_FALSE(result.success);
         CHECK(result.message.find("timed out") != std::string::npos);
