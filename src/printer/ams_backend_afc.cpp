@@ -5527,16 +5527,22 @@ AmsError AmsBackendAfc::do_cancel() {
 
 namespace {
 
-/// Takes the material off @p lane's pending edit, as a cleared field does,
-/// leaving the rest of the edit waiting for its echo.
-void withdraw_pending_material(helix::ams::LaneId lane) {
+/// Takes the material, color and remaining weight off @p lane's pending edit,
+/// leaving the rest waiting for its echo. AFC's Spoolman fetch is their one
+/// writer, and the spool's record need not hold what the edit states: the edit
+/// may name the type more precisely, or carry a weight Spoolman never received.
+void release_fetched_fields(helix::ams::LaneId lane) {
     const auto pending = helix::ams::lane_sources(lane).pending;
-    if (!pending.has_value() || !pending->material.has_value()) {
+    if (!pending.has_value()) {
         return;
     }
-    helix::ams::Observation cleared(helix::ams::ObservationSource::Pending);
-    cleared.material = std::string();
-    helix::ams::file_pending(lane, cleared);
+    helix::ams::Observation fetched(helix::ams::ObservationSource::Firmware);
+    fetched.material = pending->material;
+    fetched.color_rgb = pending->color_rgb;
+    fetched.remaining_weight_g = pending->remaining_weight_g;
+    if (fetched.material || fetched.color_rgb || fetched.remaining_weight_g) {
+        helix::ams::echo_pending(lane, fetched);
+    }
 }
 
 /// True when an edit that keeps its spool names a different record of it: a
@@ -5737,10 +5743,8 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
             // `PA6-CF` and `Silk PLA` are all in our own filament database, and
             // gating this on is_safe_gcode_param() drops every one of them.
             if (fetch_spool) {
-                // The edit may name the material more precisely than the
-                // spool's filament records it, so its pending material would
-                // never echo: the lane shows what AFC takes from Spoolman.
-                withdraw_pending_material(lane_id(slot_index));
+                // The lane shows what AFC takes from Spoolman.
+                release_fetched_fields(lane_id(slot_index));
             } else if (!afc_material.empty() &&
                        IMoonrakerAPI::is_safe_material_param(afc_material)) {
                 execute_gcode(fmt::format("SET_MATERIAL LANE={} MATERIAL={}", lane_name,

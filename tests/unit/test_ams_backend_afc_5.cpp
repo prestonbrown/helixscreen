@@ -1362,14 +1362,21 @@ TEST_CASE("AFC edit stepped from a metered weight settles on the whole grams AFC
     CHECK(afc.get_slot_info(0).remaining_weight_g == Catch::Approx(930.0f));
 }
 
-// Binding a spool makes AFC fetch it from Spoolman and take its material and
-// remaining weight, so the edit sends neither and settles on what AFC reports:
-// Spoolman's fractional weight, and a material the edit may have named more
-// precisely ("ABS+" for a filament Spoolman records as "ABS").
-TEST_CASE("AFC spool link settles on the material and weight AFC takes from Spoolman",
+// Binding a spool makes AFC fetch it from Spoolman and take its material, color
+// and remaining weight, so the edit sends none of them and settles on what AFC
+// reports, whether or not the spool's record holds what the edit stated: the
+// edit may name the type more precisely ("ABS+" for a filament Spoolman
+// records as "ABS"), or carry a color or weight Spoolman never received.
+TEST_CASE("AFC spool link settles on the material, color and weight AFC takes from Spoolman",
           "[ams][afc][override][afc-edit-echo]") {
-    const char* const spoolman_material = GENERATE("ABS+", "ABS");
-    CAPTURE(spoolman_material);
+    struct Fetched {
+        const char* material;
+        const char* color;
+        double weight;
+    };
+    const Fetched fetched =
+        GENERATE(Fetched{"ABS+", "#E53935", 812.4}, Fetched{"ABS", "#C62828", 790.0});
+    CAPTURE(fetched.material, fetched.color, fetched.weight);
     helix::test::RegisteredBackend<AmsBackendAfcTestHelper> helper_reg;
     AmsBackendAfcTestHelper& helper = *helper_reg;
     helper.initialize_test_lanes(2);
@@ -1382,59 +1389,25 @@ TEST_CASE("AFC spool link settles on the material and weight AFC takes from Spoo
     SlotInfo edit = original;
     edit.spoolman_id = 42;
     edit.material = "ABS+";
+    edit.color_rgb = 0xE53935;
     edit.remaining_weight_g = 812.4f;
     helper.clear_captured_gcodes();
     REQUIRE(helper.commit_user_edit(0, original, edit).success());
     helix::ui::UpdateQueue::instance().drain_until_empty();
     REQUIRE(helix::ams::lane_sources(helper_reg.lane(0)).pending.has_value());
     CHECK(helper.has_gcode("SET_SPOOL_ID LANE=lane1 SPOOL_ID=42"));
+    CHECK_FALSE(helper.has_gcode_starting_with("SET_COLOR"));
     CHECK_FALSE(helper.has_gcode_starting_with("SET_MATERIAL"));
     CHECK_FALSE(helper.has_gcode_starting_with("SET_WEIGHT"));
 
-    helper.feed_afc_stepper("lane1",
-                            {{"spool_id", 42}, {"material", spoolman_material}, {"weight", 812.4}});
+    helper.feed_afc_stepper("lane1", {{"spool_id", 42},
+                                      {"material", fetched.material},
+                                      {"color", fetched.color},
+                                      {"weight", fetched.weight}});
     helix::ui::UpdateQueue::instance().drain_until_empty();
 
     CHECK_FALSE(helix::ams::lane_sources(helper_reg.lane(0)).pending.has_value());
-    CHECK(helper.get_slot_info(0).material == spoolman_material);
-}
-
-// An edit that keeps the lane's spool and names the same record of it leaves
-// AFC's link alone: a SET_SPOOL_ID would have AFC fetch the spool again, and
-// that fetch can land after the edit's own write and replace it.
-TEST_CASE("AFC edit that keeps its spool sends no SET_SPOOL_ID and settles on its own write",
-          "[ams][afc][override][afc-edit-echo]") {
-    helix::test::RegisteredBackend<AmsBackendAfcTestHelper> helper_reg;
-    AmsBackendAfcTestHelper& helper = *helper_reg;
-    helper.initialize_test_lanes(2);
-    helper.initialize_slots_from_discovery();
-    helper.feed_afc_stepper("lane1", {{"status", "Loaded"},
-                                      {"spool_id", 42},
-                                      {"material", "PLA"},
-                                      {"color", "#0097D2"},
-                                      {"weight", 919.7}});
-    const SlotInfo original = helper.get_slot_info(0);
-    REQUIRE(original.spoolman_id == 42);
-    SlotInfo edit = original;
-    nlohmann::json echo;
-    SECTION("recolor") {
-        edit.color_rgb = 0xE53935;
-        echo = {{"color", "#E53935"}};
-    }
-    SECTION("weight stepped from a metered one") {
-        edit.remaining_weight_g = original.remaining_weight_g + 10.0f;
-        echo = {{"weight", 930.0}};
-    }
-    helper.clear_captured_gcodes();
-    REQUIRE(helper.commit_user_edit(0, original, edit).success());
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    REQUIRE(helix::ams::lane_sources(helper_reg.lane(0)).pending.has_value());
-    CHECK_FALSE(helper.has_gcode_starting_with("SET_SPOOL_ID"));
-
-    helper.feed_afc_stepper("lane1", echo);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-
-    CHECK_FALSE(helix::ams::lane_sources(helper_reg.lane(0)).pending.has_value());
+    CHECK(helper.get_slot_info(0).material == fetched.material);
 }
 
 TEST_CASE("AFC override survives an eject that clears firmware fields", "[ams][afc][override]") {

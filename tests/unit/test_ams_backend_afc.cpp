@@ -534,6 +534,44 @@ TEST_CASE("AFC persistence: a spool refetch is the only write of the fields it o
     CHECK_FALSE(helper.has_gcode_starting_with("SET_WEIGHT"));
 }
 
+// An edit that keeps the lane's spool and names the same record of it leaves
+// AFC's link alone: a SET_SPOOL_ID would have AFC fetch the spool again, and
+// that fetch can land after the edit's own write and replace it.
+TEST_CASE("AFC edit that keeps its spool sends no SET_SPOOL_ID and settles on its own write",
+          "[ams][afc][override][afc-edit-echo]") {
+    helix::test::RegisteredBackend<AmsBackendAfcTestHelper> helper_reg;
+    AmsBackendAfcTestHelper& helper = *helper_reg;
+    helper.initialize_test_lanes(2);
+    helper.initialize_slots_from_discovery();
+    helper.feed_afc_stepper("lane1", {{"status", "Loaded"},
+                                      {"spool_id", 42},
+                                      {"material", "PLA"},
+                                      {"color", "#0097D2"},
+                                      {"weight", 919.7}});
+    const SlotInfo original = helper.get_slot_info(0);
+    REQUIRE(original.spoolman_id == 42);
+    SlotInfo edit = original;
+    nlohmann::json echo;
+    SECTION("recolor") {
+        edit.color_rgb = 0xE53935;
+        echo = {{"color", "#E53935"}};
+    }
+    SECTION("weight stepped from a metered one") {
+        edit.remaining_weight_g = original.remaining_weight_g + 10.0f;
+        echo = {{"weight", 930.0}};
+    }
+    helper.clear_captured_gcodes();
+    REQUIRE(helper.commit_user_edit(0, original, edit).success());
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    REQUIRE(helix::ams::lane_sources(helper_reg.lane(0)).pending.has_value());
+    CHECK_FALSE(helper.has_gcode_starting_with("SET_SPOOL_ID"));
+
+    helper.feed_afc_stepper("lane1", echo);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+
+    CHECK_FALSE(helix::ams::lane_sources(helper_reg.lane(0)).pending.has_value());
+}
+
 TEST_CASE("AFC persistence: SET_MAP fires when an edit changes mapped_tool",
           "[ams][afc][persistence]") {
     AmsBackendAfcTestHelper helper;
