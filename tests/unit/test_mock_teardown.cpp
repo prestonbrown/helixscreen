@@ -71,7 +71,13 @@ TEST_CASE_METHOD(LVGLTestFixture,
     // moving the origin to now lets the timer's first tick reach it.
     helix::MoonrakerClientMockTestAccess::set_replay_start(mock, std::chrono::steady_clock::now());
 
-    CHECK(wait_until([&replayed] { return replayed.load(); }, 3000));
+    // The replay timer repeats, and the fixture's pump only fires one-shot
+    // timers, so LVGL's own handler runs it here.
+    for (int i = 0; i < 50 && !replayed; ++i) {
+        lv_tick_inc(20);
+        lv_timer_handler();
+    }
+    CHECK(replayed);
     mock.stop_temperature_simulation();
     mock.disconnect();
 }
