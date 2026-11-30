@@ -12,6 +12,7 @@
 #include "system/crash_handler.h"
 #include "temp_graph_column_map.h"
 #include "temp_graph_internal.h"
+#include "temp_graph_palette.h"
 #include "temp_graph_tooltip.h"
 #include "theme_manager.h"
 
@@ -1723,6 +1724,16 @@ static void theme_change_cb(lv_observer_t* observer, lv_subject_t* subject) {
     graph->cached_grid_color = theme_manager_get_color("elevated_bg");
     graph->cached_graph_bg = theme_manager_get_color("screen_bg");
 
+    // A series in a palette color keeps its slot in the new theme's set; the
+    // line, fill, legend and caption all read meta->color.
+    for (int i = 0; i < UI_TEMP_GRAPH_MAX_SERIES; i++) {
+        ui_temp_series_meta_t* meta = &graph->series_meta[i];
+        if (!meta->chart_series)
+            continue;
+        meta->color = helix::temp_graph_series_color_for_theme(meta->color);
+        lv_chart_set_series_color(graph->chart, meta->chart_series, meta->color);
+    }
+
     // Series gradient colors derive from the theme — recompute the cached fill.
     mark_gradient_cache_dirty(graph);
 
@@ -1992,6 +2003,9 @@ SeriesId ui_temp_graph_add_series(ui_temp_graph_t* graph, const char* name, lv_c
         return SeriesId::None;
     }
 
+    // A palette color draws in the active theme's set, whichever set the
+    // caller resolved it from.
+    color = helix::temp_graph_series_color_for_theme(color);
     lv_chart_series_t* ser = lv_chart_add_series(graph->chart, color, LV_CHART_AXIS_PRIMARY_Y);
     if (!ser) {
         spdlog::error("[TempGraph] Failed to create chart series");

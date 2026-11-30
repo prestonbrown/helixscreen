@@ -380,9 +380,8 @@ std::vector<TempGraphSeriesSpec> TempGraphWidget::build_series_from_config() con
         if (auto hex = helix::json_util::read_integer_field(entry, "color")) {
             // A palette color saved under either theme draws as its slot does
             // under this one; any other color as saved.
-            const lv_color_t saved = lv_color_hex(static_cast<uint32_t>(*hex));
-            const int slot = temp_graph_series_index(saved);
-            spec.color = slot >= 0 ? temp_graph_series_color(slot) : saved;
+            spec.color =
+                temp_graph_series_color_for_theme(lv_color_hex(static_cast<uint32_t>(*hex)));
         } else {
             spec.color = temp_graph_series_color(color_idx);
         }

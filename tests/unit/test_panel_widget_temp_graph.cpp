@@ -413,7 +413,7 @@ TEST_CASE("TempGraphWidget: build_series tolerates malformed name/color JSON typ
              // A float is not a color either.
              {{"name", "chamber"}, {"enabled", true}, {"color", 1234.0}},
              // Well-formed sibling — must still render.
-             {{"name", "extruder"}, {"enabled", true}, {"color", 0x88C0D0}},
+             {{"name", "extruder"}, {"enabled", true}, {"color", 0x123456}},
          }}};
 
     widget.set_config(config);
@@ -430,7 +430,8 @@ TEST_CASE("TempGraphWidget: build_series tolerates malformed name/color JSON typ
     // Both well-formed-name entries survive (bad color just falls back to default).
     REQUIRE(std::find(names.begin(), names.end(), "heater_bed") != names.end());
     REQUIRE(std::find(names.begin(), names.end(), "extruder") != names.end());
-    // Only a JSON integer is a color; the others take their palette slot.
+    // Only a JSON integer is a color; the others take their palette slot. A
+    // color outside the palette draws as saved.
     auto color_of = [&](const char* name) {
         return std::find_if(specs.begin(), specs.end(),
                             [&](const auto& s) { return s.klipper_name == name; })
@@ -438,7 +439,7 @@ TEST_CASE("TempGraphWidget: build_series tolerates malformed name/color JSON typ
     };
     CHECK(lv_color_eq(color_of("heater_bed"), temp_graph_series_color(0)));
     CHECK(lv_color_eq(color_of("chamber"), temp_graph_series_color(1)));
-    CHECK(lv_color_eq(color_of("extruder"), lv_color_hex(0x88C0D0)));
+    CHECK(lv_color_eq(color_of("extruder"), lv_color_hex(0x123456)));
 }
 
 // ============================================================================
