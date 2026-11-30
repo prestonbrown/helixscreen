@@ -259,6 +259,18 @@ TEST_CASE("a tool with no position has no label in any form", "[numbering][1769]
     CHECK(tool_label_in_form(LaneNoun::Tool, "Left", -1, ToolLabelForm::Full).empty());
 }
 
+TEST_CASE("the Short form is the number as the screen counts it", "[numbering][2030]") {
+    CHECK(tool_label_in_form(LaneNoun::Tool, "T0", 0, ToolLabelForm::Short) == "1");
+    CHECK(tool_label_in_form(LaneNoun::Tool, "T3", 3, ToolLabelForm::Short) == "4");
+    // A configured name is the badge; where it does not fit, the G-code name
+    // that Full pairs it with ("Left (T3)").
+    CHECK(tool_label_in_form(LaneNoun::Tool, "Left", 3, ToolLabelForm::Short) == "T3");
+    CHECK(tool_label_in_form(LaneNoun::Tool, "T0", -1, ToolLabelForm::Short).empty());
+    set_lane_numbering_from_zero(true);
+    CHECK(tool_label_in_form(LaneNoun::Tool, "T0", 0, ToolLabelForm::Short) == "0");
+    set_lane_numbering_from_zero(false);
+}
+
 TEST_CASE("pick_tool_label_form takes the most informative form that fits", "[numbering][1769]") {
     std::vector<ToolLabelForm> asked;
     auto fits_only = [&asked](std::optional<ToolLabelForm> accepted) {
@@ -273,12 +285,12 @@ TEST_CASE("pick_tool_label_form takes the most informative form that fits", "[nu
         CHECK(pick_tool_label_form([](ToolLabelForm) { return true; }) == ToolLabelForm::Full);
     }
     SECTION("only the G-code name fits") {
-        CHECK(pick_tool_label_form(fits_only(ToolLabelForm::Code)) == ToolLabelForm::Code);
+        CHECK(pick_tool_label_form(fits_only(ToolLabelForm::Short)) == ToolLabelForm::Short);
         // Full was tried first and refused; Code was then asked.
-        CHECK(asked == std::vector<ToolLabelForm>{ToolLabelForm::Full, ToolLabelForm::Code});
+        CHECK(asked == std::vector<ToolLabelForm>{ToolLabelForm::Full, ToolLabelForm::Short});
     }
     SECTION("nothing fits: the shortest form, never nothing") {
-        CHECK(pick_tool_label_form(fits_only(std::nullopt)) == ToolLabelForm::Code);
+        CHECK(pick_tool_label_form(fits_only(std::nullopt)) == ToolLabelForm::Short);
     }
     SECTION("the first accepted form wins without asking the rest") {
         CHECK(pick_tool_label_form(fits_only(ToolLabelForm::Full)) == ToolLabelForm::Full);

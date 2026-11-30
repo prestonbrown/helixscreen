@@ -144,6 +144,8 @@ TEST_CASE("Every head label in each numbering, lane rig or tool changer", "[head
         const HeadIdentity head = helix::head_identity(tools, heads, 1, 0, r.lanes);
         CHECK(label(head, ToolLabelForm::Code) == r.code);
         CHECK(label(head, ToolLabelForm::Full) == r.full);
+        // A narrow box counts as the number does, never by the G-code name.
+        CHECK(label(head, ToolLabelForm::Short) == r.number);
         CHECK(helix::ui::head_name_label(LaneNoun::Tool, head) == r.name);
         CHECK(helix::ui::head_number_or_name(head) == r.number);
     }
@@ -188,8 +190,8 @@ TEST_CASE_METHOD(ToolStateFixture,
 
     // The tool chooser: the head over the lane it holds.
     const auto& model = helix::ui::ToolHeadsModel::instance();
-    CHECK(model.picker_lines(5, ToolLabelForm::Code).first == "6");
-    CHECK(model.picker_lines(5, ToolLabelForm::Code).second == "T9");
+    CHECK(model.picker_lines(5, ToolLabelForm::Short).first == "6");
+    CHECK(model.picker_lines(5, ToolLabelForm::Short).second == "T9");
     CHECK(model.picker_lines(5, ToolLabelForm::Full).first == "Tool 6");
     CHECK(model.picker_lines(5, ToolLabelForm::Full).second == "T9");
     CHECK(model.row_label(5, true) == "Tool 6");
@@ -241,8 +243,8 @@ TEST_CASE_METHOD(ToolStateFixture,
     }
 
     const auto& model = helix::ui::ToolHeadsModel::instance();
-    CHECK(model.picker_lines(2, ToolLabelForm::Code).first == "3");
-    CHECK(model.picker_lines(2, ToolLabelForm::Code).second == "T0");
+    CHECK(model.picker_lines(2, ToolLabelForm::Short).first == "3");
+    CHECK(model.picker_lines(2, ToolLabelForm::Short).second == "T0");
     CHECK(model.picker_lines(5, ToolLabelForm::Full).first == "Tool 6");
     CHECK(model.mounted_head() == 2);
 

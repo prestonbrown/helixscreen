@@ -73,11 +73,14 @@ std::string tool_label_in_form(LaneNoun noun, std::string_view name, int index,
                                ToolLabelForm form) {
     if (index < 0)
         return {};
-    const std::string code = is_generated_tool_name(name) ? std::string(name) : tool_label(index);
-    if (form == ToolLabelForm::Code)
+    const bool generated = is_generated_tool_name(name);
+    if (form == ToolLabelForm::Short && generated)
+        return lane_number_text(index);
+    const std::string code = generated ? std::string(name) : tool_label(index);
+    if (form != ToolLabelForm::Full)
         return code;
     // Counting from zero, "Tool 0" already says T0; the pair would repeat it.
-    if (is_generated_tool_name(name) && code == tool_label(lane_number(index)))
+    if (generated && code == tool_label(lane_number(index)))
         return tool_name_label(noun, name, index);
     return fmt::format(lv_tr("{} ({})"), tool_name_label(noun, name, index), code);
 }
@@ -99,7 +102,7 @@ std::string head_label_in_form(LaneNoun noun, const HeadIdentity& head, ToolLabe
     const std::string code = extruder_label(head.index);
     if (code.empty())
         return code;
-    if (form == ToolLabelForm::Code)
+    if (form != ToolLabelForm::Full)
         return lane_number_text(head.index);
     // Never shortened to the label alone, as a counted-from-zero "Tool 0 (T0)"
     // is: "Tool 5" there reads as T5, which on a lane rig loads some lane.
@@ -116,7 +119,7 @@ std::string fed_lane_tool_label(std::string_view lane, int tool, ToolLabelForm f
     if (lane.empty() || tool < 0)
         return {};
     const std::string code = tool_label(tool);
-    if (form == ToolLabelForm::Code)
+    if (form != ToolLabelForm::Full)
         return code;
     return fmt::format(lv_tr("{} ({})"), lane, code);
 }
@@ -126,7 +129,7 @@ ToolLabelForm pick_tool_label_form(const std::function<bool(ToolLabelForm)>& fit
         if (fits(form))
             return form;
     }
-    return ToolLabelForm::Code;
+    return ToolLabelForm::Short;
 }
 
 void set_lane_numbering_from_zero(bool from_zero) {
@@ -306,6 +309,14 @@ std::string active_head_name_label(const HeadIdentity& head) {
 
 std::string active_head_label(const HeadIdentity& head, ToolLabelForm form) {
     return head_label_in_form(active_tool_noun(), head, form);
+}
+
+std::string active_head_name_label_for_tool(int tool) {
+    if (tool < 0)
+        return {};
+    const HeadIdentity head = ToolState::instance().head_identity_for_tool(tool);
+    return head.index < 0 ? active_tool_name_label(tool_label(tool), tool)
+                          : active_head_name_label(head);
 }
 
 bool tool_badges_add_information(const std::vector<int>& tool_to_slot, int slot_count) {

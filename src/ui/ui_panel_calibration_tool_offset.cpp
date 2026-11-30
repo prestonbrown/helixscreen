@@ -227,7 +227,7 @@ void ToolOffsetCalibrationPanel::refresh_row_values(int head_index) {
     const helix::PhysicalHead& head = heads[static_cast<size_t>(head_index)];
     const auto slot = static_cast<size_t>(head_index);
     row_label_.set_string(slot, helix::ui::active_head_label(tools.head_identity(head),
-                                                             helix::ui::ToolLabelForm::Code));
+                                                             helix::ui::ToolLabelForm::Short));
     row_mounted_.set_int(
         slot, head.holds_tool(lv_subject_get_int(tools.get_active_tool_subject())) ? 1 : 0);
     const int tool = tools.offset_tool_for(head.tool_indices.front());

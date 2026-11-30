@@ -126,12 +126,14 @@ class ToolSwitcherWidget : public PanelWidget {
     static std::string tool_text(const HeadIdentity& head, ui::ToolLabelForm form);
     /// What a wide segment calls @p head: its configured name, else "Tool 1".
     static std::string name_text(const HeadIdentity& head);
-    /// What a narrow segment calls @p head: the name it answers to in G-code
-    /// and in the slicer, configured name or not, else its number. The sheet's
-    /// G-code form, so the rail and the sheet never name one head two ways.
+    /// What a narrow segment calls @p head: its number as the screen counts it
+    /// ("1"), or for a configured name the G-code name it answers to. The
+    /// sheet's Short form, so the rail and the sheet never name one head two ways.
     static std::string short_text(const HeadIdentity& head);
+    /// The G-code name @p head answers to ("T0"): a wide segment's second line.
+    static std::string code_text(const HeadIdentity& head);
     /// A segment's second line under @p head's own: in Full the lane it holds
-    /// or the G-code name, in Code the lane and @p temp.
+    /// or the G-code name, in Short the lane and @p temp.
     std::string segment_sub_text(const HeadIdentity& head, const std::string& temp) const;
     void on_active_tool_changed(int tool_index);
 

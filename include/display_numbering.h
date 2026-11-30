@@ -82,23 +82,28 @@ std::string tool_number_or_name(std::string_view name, int index);
  * Klipper and every slicer count tools from T0, while the machine is labeled
  * from 1 unless the user numbers positions from zero. A generated name gets
  * both when there is room, so neither number reads as the other's mistake; a
- * narrow box gets the G-code name alone, the one a user can type.
+ * narrow box gets the number alone as the screen counts it, so a head never
+ * reads "T0" in one place and "Tool 1" in another.
  */
 enum class ToolLabelForm {
-    Full, ///< "Tool 1 (T0)": the physical label with the G-code name it answers to
-    Code, ///< "T0": the G-code name alone
+    Full,  ///< "Tool 1 (T0)": the physical label with the G-code name it answers to
+    Short, ///< "1": the number alone, as the screen counts it
+    Code,  ///< "T0": the G-code name alone, the second half of a two-part label
 };
 
-/// Every ToolLabelForm, most informative first: the order a caller tries them in.
-inline constexpr ToolLabelForm kToolLabelForms[] = {ToolLabelForm::Full, ToolLabelForm::Code};
+/// The forms a caller fitting one label tries, most informative first. Code is
+/// not among them: alone it counts a head differently from every other label.
+inline constexpr ToolLabelForm kToolLabelForms[] = {ToolLabelForm::Full, ToolLabelForm::Short};
 
 /**
  * @brief The label for the tool at @p index in @p form.
  *
  * Full is tool_name_label() beside the G-code name: "Tool 1 (T0)" for a
  * generated name, "Left (T0)" for a configured one. When positions count from
- * zero a generated name's two numbers agree, so Full is "Tool 0" alone. Code
- * is the G-code name alone ("T0"), configured name or not.
+ * zero a generated name's two numbers agree, so Full is "Tool 0" alone. Short
+ * is a generated name's number ("1") and a configured name's G-code name, the
+ * half of "Left (T0)" that fits where "Left" does not. Code is the G-code name
+ * alone ("T0"), configured name or not.
  *
  * @param noun what the printer calls a tool (active_tool_noun()): "Toolhead 1 (T0)" on a U1
  * @return empty when @p index is negative
@@ -119,8 +124,8 @@ std::string extruder_label(int index);
  *
  * A head with a name is labeled as the tool of that name would be. A head
  * without one (tool numbers name lanes) has no G-code name, so it goes by its
- * extruder and never a T number: Code, the name label and the number are its
- * number ("6", "Tool 6"), and Full is "Tool 6 (E6)" as "Tool 1 (T0)" reads.
+ * extruder and never a T number: Short, Code, the name label and the number are
+ * its number ("6", "Tool 6"), and Full is "Tool 6 (E6)" as "Tool 1 (T0)" reads.
  *
  * @return empty when the head's index is negative
  */
@@ -134,7 +139,8 @@ std::string head_number_or_name(const HeadIdentity& head);
  * Behind a hub (a CFS, an ACE, a Box Turtle feeding one extruder) a tool is
  * not a thing on the machine; it is the slicer's name for a lane. Full names
  * the lane beside the G-code name, "Slot 1 (T0)" or "1A (T0)", so a remapped
- * tool reads "Slot 3 (T0)". Code is the G-code name alone.
+ * tool reads "Slot 3 (T0)". Short and Code are the G-code name alone: the
+ * slicer's name is the only number such a tool has.
  *
  * @param lane what the lane is called (active_lane_label())
  * @param tool 0-based G-code tool
@@ -149,8 +155,8 @@ std::string fed_lane_tool_label(std::string_view lane, int tool, ToolLabelForm f
  * own fit test and this owns the preference order. Every caller labels all its
  * tools in one form, so a row of pills never mixes "Tool 1 (T0)" with "T1".
  *
- * @return the first form in kToolLabelForms that @p fits accepts, else Code:
- *         a label has to say something, and Code is the shortest
+ * @return the first form in kToolLabelForms that @p fits accepts, else Short:
+ *         a label has to say something, and Short is the shortest
  */
 ToolLabelForm pick_tool_label_form(const std::function<bool(ToolLabelForm)>& fits);
 
@@ -338,5 +344,17 @@ std::string active_tool_label(std::string_view name, int index, ToolLabelForm fo
 /// every surface naming a head of the connected printer shows.
 std::string active_head_name_label(const HeadIdentity& head);
 std::string active_head_label(const HeadIdentity& head, ToolLabelForm form);
+
+/**
+ * @brief active_head_name_label() of the head tool @p tool prints through
+ *        (ToolState::head_identity_for_tool()).
+ *
+ * For a surface that knows a head by a backend's head index: on every backend
+ * with several heads (a tool changer, a U1) head N is tool N's head. A tool the
+ * tool list does not hold yet is named as a tool, active_tool_name_label().
+ *
+ * @return empty when @p tool is negative
+ */
+std::string active_head_name_label_for_tool(int tool);
 
 } // namespace helix::ui

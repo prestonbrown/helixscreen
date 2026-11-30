@@ -87,8 +87,9 @@ class ToolHeadsModel {
     [[nodiscard]] static bool changer_fault();
 
     /// Head @p i's two lines in a picker cell in @p form: the head over its
-    /// G-code name, or in Code over its temperature. A head of several lanes
-    /// shows its lane's G-code name in the second line, beside the temperature.
+    /// G-code name, or in Short (its number, as "Nozzle 2" counts it) over its
+    /// temperature. A head of several lanes shows its lane's G-code name in the
+    /// second line, beside the temperature.
     [[nodiscard]] std::pair<std::string, std::string> picker_lines(int i, ToolLabelForm form) const;
 
     /// Head @p i as a target surface names it: "Tool 2" (or a configured

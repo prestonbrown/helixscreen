@@ -278,10 +278,12 @@ std::pair<std::string, std::string> ToolHeadsModel::picker_lines(int i, ToolLabe
     if (!head.lane_code.empty()) {
         std::string sub =
             temp.empty() ? head.lane_code : fmt::format(lv_tr("{} · {}"), head.lane_code, temp);
-        return {form == ToolLabelForm::Code ? code : active_head_name_label(head), std::move(sub)};
+        return {form == ToolLabelForm::Full ? active_head_name_label(head)
+                                            : active_head_label(head, ToolLabelForm::Short),
+                std::move(sub)};
     }
-    if (form == ToolLabelForm::Code)
-        return {code, temp};
+    if (form != ToolLabelForm::Full)
+        return {active_head_label(head, ToolLabelForm::Short), temp};
     std::string sub = code;
     if (!temp.empty())
         sub = fmt::format(lv_tr("{} · {}"), sub, temp);
