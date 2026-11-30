@@ -247,6 +247,18 @@ JOBPOOL_BIN="${HELIX_TEST_JOBPOOL:-\$HOME/.local/bin/jobpool}"   # the host's $H
 YIELD_PRIORITY='_unlowered=""; chrt -i -p 0 $$ >/dev/null 2>&1 || _unlowered="$_unlowered chrt"; renice -n 19 -p $$ >/dev/null 2>&1 || _unlowered="$_unlowered renice"; ionice -c 3 -p $$ >/dev/null 2>&1 || _unlowered="$_unlowered ionice"; [ -z "$_unlowered" ] || echo "→ could not lower this background job with:$_unlowered; it competes with gates more than it should"; '
 YIELD=0
 
+# Gates outrank every other run on the test host. A run that is not part of a
+# gate (a tag run, an exec, a sweep or sanitizer run by hand) lowers its
+# container shell to nice 19 before its command starts, and its compilers and
+# tests inherit that, so a gate's build and shards get the CPU when both want
+# it. land-gate.sh marks its own runs with HELIX_TEST_GATE=1. This is the one
+# switch: HELIX_TEST_GATE_PRIORITY=0 leaves every run at the container's own
+# priority. Raising a priority needs CAP_SYS_NICE, which the container lacks,
+# so the others step down rather than the gate stepping up. No single quote:
+# it is spliced into a single-quoted remote command.
+GATE_PRIORITY="${HELIX_TEST_GATE_PRIORITY:-1}"
+DEFER_TO_GATES='renice -n 19 -p $$ >/dev/null 2>&1 || echo "→ could not lower this run below gates (renice refused)"; '
+
 usage() { awk 'NR > 1 && /^set -euo/ { exit } NR > 1' "$0" | sed 's/^# \?//'; exit 2; }
 
 # A tree name is spliced into scripts that run on the test host, so it is held to a
@@ -1338,6 +1350,12 @@ case "$WHAT" in
         [ $# -eq 0 ] || CMD="$CMD $(printf '%q ' "$@")" ;;
     *)      echo "✗ unknown job '$WHAT' (mutate | asan | tsan | test | exec | sweep | gate-unit | asan-app | tsan-app | plugin-host)" >&2; exit 2 ;;
 esac
+
+# plugin-host runs on the host itself, and a yielding job is lowered further.
+if [ "$GATE_PRIORITY" = 1 ] && [ "${HELIX_TEST_GATE:-0}" != 1 ] && [ "$YIELD" = 0 ] && [ "$WHAT" != plugin-host ]; then
+    CMD="$DEFER_TO_GATES$CMD"
+    echo "→ not a gate run: nice 19 on the test host, so gates go first (HELIX_TEST_GATE_PRIORITY=0 turns this off)"
+fi
 
 LOG="${TMPDIR:-/tmp}/test-host-$WHAT-$LABEL.log"
 JOB_DIR="$LOCK_DIR/$JOB_TAG"                             # on the test host: the detached job's script, log and status

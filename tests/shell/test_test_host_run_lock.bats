@@ -665,7 +665,7 @@ FAKE
     run "$SCRIPT" --commit test
     [ "$status" -eq 0 ]
     contains "using -j" "$output"
-    grep -qE 'HELIX_JFLAG=-j[0-9]+ helix-test bash -lc make test \$HELIX_JFLAG' "$MOCK_DOCKER_LOG"
+    grep -qE 'HELIX_JFLAG=-j[0-9]+ helix-test bash -lc (renice [^;]*; )?make test \$HELIX_JFLAG' "$MOCK_DOCKER_LOG"
 }
 
 @test "test hands its arguments to helix-tests, in a run with no mirror" {
@@ -921,14 +921,43 @@ exit 0'
     contains "NICE: 19" "$output"
 }
 
-@test "only mutate yields: a sweep beside the same pool joins it at its own priority" {
+@test "only mutate yields: a gate's sweep beside the same pool joins it at its own priority" {
     fake_jobpool
     export MOCK_MOUNTS="$BATS_TEST_TMPDIR/mnt /work"
-    run "$SCRIPT" --commit sweep
+    HELIX_TEST_GATE=1 run "$SCRIPT" --commit sweep
     [ "$status" -eq 0 ]
     lacks "background job" "$output"
     [ "$(job_pool_execs)" = "jobpool exec sudo" ]
     refute_grep "chrt" "$MOCK_DOCKER_LOG"
+}
+
+# --- gates outrank every other run ------------------------------------------
+
+@test "a run outside a gate steps down to nice 19 before its command starts" {
+    fake_jobpool
+    run_container_job
+    mock_command_script make 'echo "MAKE: $* NICE: $(nice)"'
+    run "$SCRIPT" --commit sweep
+    [ "$status" -eq 0 ]
+    contains "not a gate run: nice 19 on the test host" "$output"
+    printf '%s\n' "$output" | grep -qE '^MAKE: unit-sweep .* NICE: 19$'
+}
+
+@test "a gate's run keeps its priority, and HELIX_TEST_GATE_PRIORITY=0 leaves every run at its own" {
+    local own
+    own=$(nice)
+    [ "$own" -lt 19 ] || skip "this shell already runs at nice 19"
+    fake_jobpool
+    run_container_job
+    mock_command_script make 'echo "MAKE: $* NICE: $(nice)"'
+    HELIX_TEST_GATE=1 run "$SCRIPT" --commit sweep
+    [ "$status" -eq 0 ]
+    lacks "not a gate run" "$output"
+    printf '%s\n' "$output" | grep -qE "^MAKE: unit-sweep .* NICE: $own\$"
+    HELIX_TEST_GATE_PRIORITY=0 run "$SCRIPT" --commit sweep
+    [ "$status" -eq 0 ]
+    lacks "not a gate run" "$output"
+    printf '%s\n' "$output" | grep -qE "^MAKE: unit-sweep .* NICE: $own\$"
 }
 
 # --- ZFS: leftover cap marker, zfs_arc_sys_free check ----------------------

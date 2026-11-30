@@ -151,6 +151,9 @@ TEST_HOST_RUN=${TEST_HOST_RUN:-$(dirname "$SELF")/test-host-run.sh}
 # A gate step has its own time limit and is the work the host is there for, so it
 # does not wait behind whatever else is loading the host.
 export HELIX_TEST_MAX_LOAD=${HELIX_TEST_MAX_LOAD:-0}
+# Its test-host runs are a gate's, which every other run there steps down for
+# (test-host-run.sh, HELIX_TEST_GATE_PRIORITY).
+export HELIX_TEST_GATE=1
 HELIX_CLAIM=${HELIX_CLAIM:-$(dirname "$SELF")/helix-claim}
 NO_MOCKS_CHECK=${NO_MOCKS_CHECK:-$(dirname "$SELF")/check_no_mocks.py}
 GATE_SELECT=${GATE_SELECT:-$(dirname "$SELF")/gate_select.py}

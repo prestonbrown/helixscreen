@@ -52,6 +52,7 @@ eval "rc=\${RC_$(echo "$t" | tr - _):-0}"
 exit "$rc"'
     mock_command_script fake-test-host-run '
 echo "host-run $*" >> "$CALLS"
+echo "host-run gate ${HELIX_TEST_GATE:-unset}" >> "$CALLS.env"
 case "$1" in
     sweep) echo "host sweep $*"; exit "${RC_host_ci:-0}" ;;
     # make gate-unit: the sweep output, then the slow tier output after the mark,
@@ -194,6 +195,14 @@ row() { # <status> <step>: the table row for step has that status
     [ "$status" -eq 1 ]
     row FAIL ci-shards
     row PASS slow
+}
+
+@test "every test-host run the gate makes is marked as a gate's, so other runs there step down" {
+    unset HELIX_TEST_GATE
+    TEST_HOST=1 run "$GATE"
+    [ "$status" -eq 0 ]
+    [ -s "$CALLS.env" ]
+    [ "$(grep -cvx "host-run gate 1" "$CALLS.env")" -eq 0 ]
 }
 
 @test "a red slow tier on the test host fails its own row and the gate, not ci-shards" {
