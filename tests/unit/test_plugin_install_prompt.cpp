@@ -153,6 +153,35 @@ struct PromptFixture : PrintSelectGlobalStateReset, PrintSelectPanelFixture {
 
 } // namespace
 
+TEST_CASE_METHOD(PromptFixture,
+                 "the install prompt reads the live connection, not a URL an observer copied",
+                 "[plugin_installer][print_select]") {
+    HelixPluginInstaller& installer = PrintSelectPanelTestAccess::plugin_installer(*panel_);
+    // Nothing pinned: the API's own URL is all the installer has, and no
+    // connection observer has handed it over.
+    installer.set_websocket_url("");
+
+    SECTION("a printer that is this machine gets the local prompt") {
+        mock_client_.connect("ws://127.0.0.1:7125/websocket", []() {}, []() {});
+        set_plugin_installed(false);
+        lv_obj_t* dialog = prompt();
+        REQUIRE(dialog != nullptr);
+        CHECK(lv_obj_find_by_name(dialog, "btn_install") != nullptr);
+        CHECK(installer.is_local_moonraker());
+    }
+    SECTION("before any URL is known the prompt waits instead of guessing remote") {
+        mock_client_.connect("", []() {}, []() {});
+        set_plugin_installed(false);
+        CHECK(prompt() == nullptr);
+
+        mock_client_.connect("ws://127.0.0.1:7125/websocket", []() {}, []() {});
+        PrintSelectPanelTestAccess::recheck_plugin_prompt(*panel_);
+        drain();
+        CHECK(prompt() != nullptr);
+        CHECK(installer.is_local_moonraker());
+    }
+}
+
 TEST_CASE_METHOD(PromptFixture, "the install prompt opens only when the plugin is known absent",
                  "[plugin_installer][print_select]") {
     SECTION("installed: no prompt") {

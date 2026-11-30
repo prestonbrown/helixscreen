@@ -374,12 +374,28 @@ void HelixPluginInstaller::set_api(IMoonrakerAPI* api) {
     }
 }
 
+void HelixPluginInstaller::set_url_source(std::function<std::string()> source) {
+    url_source_ = std::move(source);
+}
+
 void HelixPluginInstaller::set_websocket_url(const std::string& url) {
     websocket_url_ = url;
 }
 
+std::string HelixPluginInstaller::current_websocket_url() const {
+    if (!websocket_url_.empty()) {
+        return websocket_url_;
+    }
+    return url_source_ ? url_source_() : std::string();
+}
+
+bool HelixPluginInstaller::has_moonraker_url() const {
+    return !current_websocket_url().empty();
+}
+
 bool HelixPluginInstaller::is_local_moonraker() const {
-    if (websocket_url_.empty()) {
+    const std::string url = current_websocket_url();
+    if (url.empty()) {
         return false;
     }
 
@@ -391,7 +407,7 @@ bool HelixPluginInstaller::is_local_moonraker() const {
     // reads empty as loopback — which would call a remote printer local. A parse
     // failure is not evidence of locality, so it is rejected here rather than in
     // the shared predicate, where an unset host does legitimately mean local.
-    const std::string host = extract_host_from_websocket_url(websocket_url_);
+    const std::string host = extract_host_from_websocket_url(url);
     if (host.empty()) {
         return false;
     }

@@ -103,11 +103,26 @@ class HelixPluginInstaller {
     void set_api(IMoonrakerAPI* api);
 
     /**
-     * @brief Set the WebSocket URL (for localhost detection)
+     * @brief Where the installer reads the Moonraker WebSocket URL, each time it decides
      *
-     * Normally derived from IMoonrakerAPI, but can be set directly for testing.
+     * The owning panel hands it a reader of its API's live URL, so the answer never
+     * waits on an observer to have copied the URL over first. Without a source (or
+     * while it returns an empty string), the URL from set_websocket_url() is used.
+     */
+    void set_url_source(std::function<std::string()> source);
+    /**
+     * @brief Pin the WebSocket URL, for a caller with no API to read it from
+     *
+     * A non-empty pinned URL wins over the url source.
      */
     void set_websocket_url(const std::string& url);
+    /**
+     * @brief Whether a Moonraker URL is known yet
+     *
+     * Before the first connection attempt there is no URL, and is_local_moonraker()
+     * has nothing to judge; a caller that must tell local from remote waits for this.
+     */
+    [[nodiscard]] bool has_moonraker_url() const;
 
     // === Detection ===
 
@@ -283,6 +298,9 @@ class HelixPluginInstaller {
 
     IMoonrakerAPI* api_ = nullptr;
     std::string websocket_url_;
+    std::function<std::string()> url_source_;
+    /// The pinned URL if there is one, else the source's.
+    [[nodiscard]] std::string current_websocket_url() const;
     std::atomic<PluginInstallState> state_{PluginInstallState::IDLE};
 
     // Where install.sh is looked for. Empty means beside the executable, plus the

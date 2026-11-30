@@ -1057,6 +1057,8 @@ class PrintSelectPanel : public PanelBase {
     /// job is resumed by the lifecycle observer, a wait for the screen by
     /// plugin_prompt_timer_.
     void maybe_prompt_plugin_install();
+    /// Re-run maybe_prompt_plugin_install() on a timer until its wait ends.
+    void arm_plugin_prompt_recheck();
     helix::PluginTurnStep plugin_prompt_wait_ = helix::PluginTurnStep::Stop;
     helix::ui::LvglTimerGuard plugin_prompt_timer_;
     /// How often a prompt waiting for the screen looks again.
