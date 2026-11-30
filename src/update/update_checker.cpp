@@ -1788,12 +1788,7 @@ void UpdateChecker::start_download(InstallOrigin origin) {
             // wedge every future attempt behind the re-entry guard). It goes
             // through the worker's own copy, never through the checker: by the
             // time this runs, the checker may be gone.
-            struct ActiveGuard {
-                std::shared_ptr<DownloadWorker> worker;
-                ~ActiveGuard() {
-                    worker->active.store(false);
-                }
-            } guard{worker};
+            DownloadWorker::ActiveGuard guard{worker};
             do_download(*this, origin, *worker);
         });
     } catch (const std::system_error& e) {

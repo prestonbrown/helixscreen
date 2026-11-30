@@ -164,12 +164,7 @@ class UpdateCheckerTestAccess {
         c.download_worker_->in_install.store(in_install);
         c.download_thread_ =
             helix::make_thread([worker = c.download_worker_, body = std::move(body)]() {
-                struct ActiveGuard {
-                    std::shared_ptr<UpdateChecker::DownloadWorker> worker;
-                    ~ActiveGuard() {
-                        worker->active.store(false);
-                    }
-                } guard{worker};
+                UpdateChecker::DownloadWorker::ActiveGuard guard{worker};
                 body(worker);
             });
     }

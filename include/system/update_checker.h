@@ -1051,6 +1051,14 @@ class UpdateChecker {
     struct DownloadWorker {
         DownloadWorker(helix::LifetimeToken start_lifetime) : lifetime(std::move(start_lifetime)) {}
 
+        /// Clears `active` when the worker's body returns, however it returns.
+        struct ActiveGuard {
+            std::shared_ptr<DownloadWorker> worker;
+            ~ActiveGuard() {
+                worker->active.store(false);
+            }
+        };
+
         /// True from just before the worker is spawned until its body returns.
         /// The re-entry guard and the shutdown reap both key off this rather
         /// than download_status_, which a cancel resets to Idle under a live
