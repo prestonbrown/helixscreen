@@ -3,6 +3,7 @@
 
 #include "app_globals.h"
 #include "core/temperature_units.h"
+#include "dryer_text.h"
 #include "exception_policy.h"
 #include "temperature_controller.h"
 
@@ -15,10 +16,8 @@
 namespace helix::ui {
 
 std::string ChamberDryerModal::preset_label(const DryingPreset& preset, const DryerInfo& dryer) {
-    const int hours = dryer.clamp_duration(preset.duration_min) / 60;
-    return fmt::format(
-        "{} {}/{}h", preset.name,
-        units::format_display_temp(static_cast<int>(dryer.clamp_temp(preset.temp_c))), hours);
+    return drying_preset_label(preset.name, dryer.clamp_temp(preset.temp_c),
+                               dryer.clamp_duration(preset.duration_min));
 }
 
 bool ChamberDryerModal::show_owned() {

@@ -15,6 +15,7 @@
 #include "core/temp_unit_subject.h"
 #include "core/temperature_units.h"
 #include "display_numbering.h"
+#include "dryer_text.h"
 #include "json_utils.h"
 #include "klipper_extruder_naming.h"
 #include "lvgl.h"
@@ -863,6 +864,12 @@ void PrinterTemperatureState::update_from_status(const nlohmann::json& status) {
     auto sp = helix::temperature_rules::chamber_effective_setpoint(
         lv_subject_get_int(&chamber_target_), lv_subject_get_int(&chamber_fan_target_),
         chamber_fan_resting_deci_);
+    // A drying cycle the appliance runs on its own leaves the heater target at 0, so
+    // the chamber's heading would read no target while the chamber climbs to the
+    // cycle's. The cycle's target is the chamber's setpoint while it runs.
+    if (sp.deci <= 0 && chamber_dryer_running_ && chamber_dryer_target_c_ > 0) {
+        sp = {chamber_dryer_target_c_ * 10, helix::ChamberMode::Heating};
+    }
     lv_subject_set_int(&chamber_effective_target_, sp.deci);
     lv_subject_set_int(&chamber_mode_, sp.mode);
 }
@@ -950,9 +957,9 @@ void PrinterTemperatureState::clear_chamber_rejection() {
 // The actual chamber temperature sits beside the cycle's target: an appliance
 // alone often plateaus below target, and the readout shows that as a number
 // rather than a stall. Nothing waits on the target; the appliance's own
-// countdown ends the cycle. The countdown uses the AMS dryer's "H:MM left",
-// minutes rounded up so the last minute reads 0:01, and is omitted until the
-// device reports one.
+// countdown ends the cycle. The line is drying_cycle_text(), the one every dryer
+// surface shows, with minutes rounded up so the last minute still reads as one,
+// and the countdown omitted until the device reports one.
 void PrinterTemperatureState::publish_chamber_heater_element_temp() {
     if (!chamber_heater_element_temp_c_.has_value()) {
         return;
@@ -976,18 +983,9 @@ void PrinterTemperatureState::publish_chamber_dryer() {
         lv_subject_set_string(&chamber_dryer_text_, "");
         return;
     }
-    const int current_c = static_cast<int>(std::lround(lv_subject_get_int(&chamber_temp_) / 10.0));
-    // The compact "41/55°C" is deliberate: the chamber card's dryer row is one
-    // line beside a Stop button, and its longest readout ("59/60°C  12:00 left")
-    // ellipsizes at 480x320 with the spaced pair format_temperature_pair() draws.
-    std::string text = chamber_dryer_target_c_ > 0
-                           ? fmt::format("{}/{}", units::to_display_temp_whole(current_c),
-                                         units::format_display_temp(chamber_dryer_target_c_))
-                           : units::format_display_temp(current_c);
+    const float current_c = static_cast<float>(lv_subject_get_int(&chamber_temp_)) / 10.0f;
     const int minutes = (chamber_dryer_remaining_s_ + 59) / 60;
-    if (minutes > 0) {
-        text += fmt::format("  {}:{:02d} {}", minutes / 60, minutes % 60, lv_tr("left"));
-    }
+    const std::string text = drying_cycle_text(current_c, chamber_dryer_target_c_, minutes);
     lv_subject_set_string(&chamber_dryer_text_, text.c_str());
 }
 
