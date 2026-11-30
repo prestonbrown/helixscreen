@@ -581,6 +581,9 @@ class PrinterDetector {
         int user_additions;                    ///< Number of new printers added by user
         std::vector<std::string> loaded_files; ///< Files loaded (bundled + extensions)
         std::vector<std::string> load_errors;  ///< Non-fatal errors encountered
+        /// Whether the resident database carries detection heuristics. It
+        /// drops them on load; detect() parses its own copy.
+        bool holds_heuristics = false;
     };
 
     /**
@@ -646,15 +649,6 @@ class PrinterDetector {
      */
     static std::string apply_type_choice(helix::Config* config, const std::string& type_name,
                                          const helix::PrinterDiscovery& discovery);
-
-    /**
-     * @brief Strip heuristics data from the database to reclaim memory
-     *
-     * Call after detection is complete. Removes heuristic arrays from all printer
-     * entries while preserving kinematics info needed for filtered list building.
-     * Safe to call multiple times (no-op after first). Use reload() to restore.
-     */
-    static void compact_database();
 
     /**
      * @brief Get the native toolhead style for a printer from the database

@@ -320,24 +320,20 @@ TEST_CASE("PrinterDetector: Subsequent calls use cached database", "[printer][da
 }
 
 TEST_CASE_METHOD(PrinterDetectorFixture,
-                 "PrinterDetector: detection works after database compaction (second printer add)",
+                 "PrinterDetector: detection matches while the resident database holds no "
+                 "heuristics",
                  "[printer][database][regression]") {
-    // Regression for the second-printer "Unknown" bug. Adding a second printer in
-    // the same process session failed to auto-detect because the first printer's
-    // detection (or startup auto-detect) ran compact_database(), which strips the
-    // heuristics arrays from the shared in-memory database to reclaim memory. A
-    // later detect() then found no heuristics on any printer and matched nothing,
-    // returning confidence 0 -> "Unknown".
-    //
-    // Real-world repro: Voron 2.4 + Creality K2 Plus on one Sonic Pad. The K2's
-    // Moonraker reported hostname "K2Plus-50C1", 141 objects (incl. box and
-    // motor_control), and corexy kinematics, yet detection returned confidence 0.
-
-    // Realistic Creality K2 Plus fingerprint (from on-device Moonraker discovery).
+    // Adding a second printer in one session runs detect() again after the
+    // first printer's detection and lookups have loaded the shared database.
+    // Real-world repro: Voron 2.4 + Creality K2 Plus on one Sonic Pad, where the
+    // K2 came back "Unknown".
     PrinterHardwareData k2_plus = printer_capture("creality_k2_plus");
 
-    // First detection (e.g. the first printer's auto-detect) succeeds. The
-    // K2Plus-50C1 hostname carries the model: the capture's own name-guard.
+    // A name lookup loads the resident database, which drops the heuristics.
+    REQUIRE_FALSE(PrinterDetector::get_preset_for_name("Creality K2 Plus").empty());
+    REQUIRE(PrinterDetector::get_load_status().loaded);
+    REQUIRE_FALSE(PrinterDetector::get_load_status().holds_heuristics);
+
     auto first = PrinterDetector::detect(k2_plus);
     CAPTURE(first.type_name, first.confidence, first.runner_up_type_name,
             first.runner_up_confidence, first.margin(), first.tied_count);
@@ -345,21 +341,12 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
     REQUIRE(first.type_name == "Creality K2 Plus");
     REQUIRE(first.margin() >= PrinterDetector::kDetectMinMargin);
 
-    // Simulate what auto_detect_and_save() does after every detection: compact the
-    // shared database. This is the event that broke detection of the next printer.
-    PrinterDetector::compact_database();
-
-    // Adding a SECOND printer runs detect() again against the same global database.
-    // Before the fix this returned confidence 0 (heuristics stripped) -> "Unknown".
+    // Detection leaves nothing of its heuristics copy resident, and a second
+    // detection gives the same answer.
+    CHECK_FALSE(PrinterDetector::get_load_status().holds_heuristics);
     auto second = PrinterDetector::detect(k2_plus);
-    REQUIRE(second.detected());
-    // The contract is equality with the pre-compaction answer, whatever that
-    // answer was - the specific winner is other tests' business.
     REQUIRE(second.type_name == first.type_name);
     REQUIRE(second.confidence == first.confidence);
-
-    // Restore the shared database so compaction does not leak into other tests.
-    PrinterDetector::reload();
 }
 
 // ============================================================================
@@ -2767,30 +2754,26 @@ TEST_CASE("Centauri Carbon preset buttons name only commands COSMOS defines",
 }
 
 // ============================================================================
-// Database Compact Tests
+// Resident Database Tests
 // ============================================================================
 
-TEST_CASE("PrinterDetector: compact_database strips heuristics, preserves lookups",
+TEST_CASE("PrinterDetector: resident database strips heuristics, preserves lookups",
           "[printer_detector][memory]") {
-    // Ensure database is loaded, then compact
     PrinterDetector::reload();
-    PrinterHardwareData hw;
-    hw.hostname = "some-random-printer-xyz";
-    PrinterDetector::detect(hw);
-    PrinterDetector::compact_database();
+    REQUIRE(PrinterDetector::get_load_status().loaded);
+    REQUIRE_FALSE(PrinterDetector::get_load_status().holds_heuristics);
 
-    // After compact, image lookup and list building still work
-    SECTION("Image lookup works after compact") {
+    SECTION("Image lookup works") {
         std::string image = PrinterDetector::get_image_for_printer("FlashForge Adventurer 5M Pro");
         REQUIRE(!image.empty());
     }
 
-    SECTION("List building works after compact") {
+    SECTION("List building works") {
         const auto& names = PrinterDetector::get_list_names();
         REQUIRE(names.size() > 2); // More than just Custom/Other + Unknown
     }
 
-    SECTION("Filtered list (kinematics) works after compact") {
+    SECTION("Filtered list (kinematics) works") {
         const auto& delta_names = PrinterDetector::get_list_names("delta");
         const auto& all_names = PrinterDetector::get_list_names();
         // Delta-filtered list should be smaller than full list
@@ -2798,7 +2781,7 @@ TEST_CASE("PrinterDetector: compact_database strips heuristics, preserves lookup
         REQUIRE(delta_names.size() >= 2); // At least Custom/Other + Unknown
     }
 
-    SECTION("Pre-print options lookup works after compact") {
+    SECTION("Pre-print options lookup works") {
         auto set = PrinterDetector::get_pre_print_option_set("FlashForge Adventurer 5M Pro");
         // AD5M Pro has options in the database
         REQUIRE(!set.macro_name.empty());
@@ -3398,7 +3381,6 @@ TEST_CASE("PrinterDetector: wrong-typed entry fields read as absent", "[printer]
         setenv("HELIX_CONFIG_DIR", (temp_root / "config_dir").c_str(), 1);
         REQUIRE(chdir(temp_root.c_str()) == 0);
         REQUIRE_NOTHROW(PrinterDetector::reload());
-        REQUIRE_NOTHROW(PrinterDetector::compact_database());
 
         const std::string name = "Typed Printer";
         REQUIRE(PrinterDetector::get_print_start_profile(name).empty());

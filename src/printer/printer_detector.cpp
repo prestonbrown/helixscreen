@@ -79,10 +79,18 @@ namespace {
  * - Override bundled printers (same ID replaces bundled)
  * - Disable bundled printers ("enabled": false)
  * The per-entry rules, id_aliases included: printer_database_merge.h.
+ *
+ * Detection heuristics are most of the parsed tree (~1 MB parsed on x86-64,
+ * ~640 kB on armv7, against ~280 / ~180 kB without them) and only detect()
+ * reads them. So the resident database drops them as it loads, and detect()
+ * matches against a transient copy that keeps them.
  */
 struct PrinterDatabase {
+    explicit PrinterDatabase(bool keep_heuristics = false) : keep_heuristics(keep_heuristics) {}
+
     json data;
     bool loaded = false;
+    const bool keep_heuristics;
     std::vector<std::string> loaded_files;
     std::vector<std::string> load_errors;
     int user_overrides = 0;
@@ -138,9 +146,23 @@ struct PrinterDatabase {
         // Phase 2: Merge user extensions from config/printer_database.d/
         merge_user_extensions();
 
+        if (!keep_heuristics) {
+            strip_heuristics();
+        }
         build_name_index();
         loaded = true;
         return true;
+    }
+
+    /// Whether any entry still carries a heuristics array.
+    bool holds_heuristics() const {
+        const json* printers = helix::json_util::find_member(data, "printers");
+        if (printers == nullptr || !printers->is_array()) {
+            return false;
+        }
+        return std::any_of(printers->begin(), printers->end(), [](const json& printer) {
+            return helix::json_util::find_member(printer, "heuristics") != nullptr;
+        });
     }
 
     void build_name_index() {
@@ -169,7 +191,6 @@ struct PrinterDatabase {
     void reload() {
         loaded = false;
         failed_file.reset();
-        compacted = false;
         loaded_files.clear();
         load_errors.clear();
         user_overrides = 0;
@@ -179,21 +200,21 @@ struct PrinterDatabase {
         load();
     }
 
-    // Strip heuristics arrays after detection to reclaim memory.
-    // Heuristics are the bulk of the database and only needed during detect().
-    // Preserves kinematics info needed for filtered list building.
-    void compact() {
-        if (compacted || !loaded)
-            return;
+  private:
+    // Keeps each entry's kinematics as "_kinematics" (the filtered printer list
+    // reads it) and drops the heuristics arrays.
+    void strip_heuristics() {
         for (auto& printer : data["printers"]) {
             // erase() throws on a non-object, and a stray entry is the user's typo.
             if (!printer.is_object()) {
                 continue;
             }
-            // Extract kinematics before stripping heuristics (needed for filtered lists)
-            if (!printer.contains("_kinematics") &&
-                helix::json_util::find_array(printer, "heuristics")) {
-                for (const auto& h : printer["heuristics"]) {
+            const json* heuristics = helix::json_util::find_array(printer, "heuristics");
+            if (heuristics == nullptr) {
+                continue;
+            }
+            if (!printer.contains("_kinematics")) {
+                for (const auto& h : *heuristics) {
                     if (helix::json_util::safe_string(h, "type") == "kinematics_match") {
                         printer["_kinematics"] = helix::json_util::safe_string(h, "pattern");
                         break;
@@ -202,27 +223,13 @@ struct PrinterDatabase {
             }
             printer.erase("heuristics");
         }
-        compacted = true;
 
-        // Erasing the heuristics only hands those nodes back to glibc's free
-        // lists — they are small scattered chunks that never reach the top of
-        // the arena, so brk() never moves and RSS is completely unchanged.
-        // Measured in-app: the free alone gives back 0 kB every time, and the
-        // trim is what actually returns pages to the OS. Without this line,
-        // compaction reclaims nothing at all.
-        //
-        // This runs once per boot, right after detection, so the cost of
-        // walking the arena is paid at the point where the boot transients are
-        // also free — which is why the trim gives back more than the
-        // heuristics themselves.
+        // Freeing the heuristics only hands scattered small chunks back to
+        // glibc's free lists, which never reach the top of the arena; the trim
+        // is what returns those pages to the OS.
         helix::release_free_heap();
-
-        spdlog::debug("[PrinterDetector] Database compacted (heuristics stripped)");
     }
 
-    bool compacted = false;
-
-  private:
     void merge_user_extensions() {
         const std::string extensions_dir = helix::writable_path("printer_database.d");
 
@@ -886,21 +893,24 @@ PrinterDetectionResult PrinterDetector::detect(const PrinterHardwareData& hardwa
     spdlog::info("[PrinterDetector]   printer_objects: {}, steppers: {}, kinematics: '{}'",
                  hardware.printer_objects.size(), hardware.steppers.size(), hardware.kinematics);
 
-    // A prior detection compacts the in-memory database to reclaim memory,
-    // stripping every printer's heuristics array. Detection needs those
-    // heuristics, so restore them from disk before matching. This is the path
-    // hit when a second printer is added in the same process session: the first
-    // printer's detection (or startup auto-detect) already compacted the shared
-    // database, which would otherwise leave detect() with nothing to match
-    // against and misclassify the new printer as "Unknown".
-    if (g_database.compacted) {
-        g_database.reload();
-    }
-    const json* printers = database_printers();
-    if (printers == nullptr) {
+    // The resident database holds no heuristics, so detection matches against
+    // a copy that keeps them and is freed on return. The resident load comes
+    // first: it reports a missing or broken file once, not on every detection.
+    if (database_printers() == nullptr) {
         LOG_ERROR_INTERNAL("[PrinterDetector] Cannot perform detection without database");
         return {"", 0, "Failed to load printer database"};
     }
+    struct ReleaseOnReturn {
+        ~ReleaseOnReturn() {
+            helix::release_free_heap();
+        }
+    } release_on_return;
+    PrinterDatabase with_heuristics(/*keep_heuristics=*/true);
+    if (!with_heuristics.load()) {
+        LOG_ERROR_INTERNAL("[PrinterDetector] Cannot perform detection without database");
+        return {"", 0, "Failed to load printer database"};
+    }
+    const json* printers = &with_heuristics.data["printers"];
 
     PrinterDetectionResult best_match{"", 0, "No distinctive hardware detected"};
 
@@ -1321,13 +1331,13 @@ std::string PrinterDetector::apply_preset_with_variants(helix::Config* config,
 
 namespace {
 
-// Extract kinematics type from a printer's heuristics array or compacted _kinematics field
+// Extract kinematics type from a printer's heuristics array or its stripped _kinematics field
 // Returns the pattern value from the first kinematics_match heuristic, or ""
 std::string extract_kinematics(const json& printer) {
-    // Check compacted field first (available after compact())
-    const std::string compacted = helix::json_util::safe_string(printer, "_kinematics");
-    if (!compacted.empty()) {
-        return helix::text_io::to_lower(compacted);
+    // The resident database carries only the stripped field.
+    const std::string stripped = helix::json_util::safe_string(printer, "_kinematics");
+    if (!stripped.empty()) {
+        return helix::text_io::to_lower(stripped);
     }
 
     const json* heuristics = helix::json_util::find_member(printer, "heuristics");
@@ -1813,14 +1823,6 @@ std::optional<helix::PlrDbBlock> PrinterDetector::get_plr_block(const std::strin
 }
 
 // ============================================================================
-// Memory Management
-// ============================================================================
-
-void PrinterDetector::compact_database() {
-    g_database.compact();
-}
-
-// ============================================================================
 // Reload and Status Functions
 // ============================================================================
 
@@ -1842,6 +1844,7 @@ PrinterDetector::LoadStatus PrinterDetector::get_load_status() {
     status.user_additions = g_database.user_additions;
     status.loaded_files = g_database.loaded_files;
     status.load_errors = g_database.load_errors;
+    status.holds_heuristics = g_database.holds_heuristics();
 
     // Count enabled printers
     if (printers != nullptr) {
@@ -1968,8 +1971,6 @@ bool PrinterDetector::auto_detect_and_save(const helix::PrinterDiscovery& discov
         // so a user who takes that tile off the home screen silently gets a
         // different calibration surface from one who keeps it.
         get_printer_state().set_printer_type_sync(saved_type);
-        // Still compact if database was loaded (e.g., by list building)
-        compact_database();
         return false;
     }
 
@@ -2018,10 +2019,6 @@ bool PrinterDetector::auto_detect_and_save(const helix::PrinterDiscovery& discov
             // Custom/Other default for the user to correct, and a later reconnect
             // with a fuller discovery snapshot gets another chance instead of
             // being locked out by a non-empty saved type.
-            //
-            // Deliberately NOT compacting: compact_database() strips the heuristics,
-            // and without them a later attempt could never match anything. Holding
-            // them is the cost of staying open to a better answer.
             spdlog::info("[PrinterDetector] Leaving printer type unset for the user to choose");
             return false;
         }
@@ -2048,9 +2045,6 @@ bool PrinterDetector::auto_detect_and_save(const helix::PrinterDiscovery& discov
 
     // Update PrinterState so home panel gets correct image and capabilities
     get_printer_state().set_printer_type_sync(result.type_name);
-
-    // Strip heuristics to reclaim memory — the type is settled now.
-    compact_database();
 
     return true;
 }
