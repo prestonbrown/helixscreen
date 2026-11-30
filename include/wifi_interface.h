@@ -64,6 +64,9 @@ namespace detail {
 /// Extract `wpa_state=` from a raw STATUS reply ("" when absent).
 std::string parse_wpa_state(const std::string& status_reply);
 
+/// The value of `@p key=` in a raw STATUS reply ("" when absent).
+std::string status_field(const std::string& status_reply, const std::string& key);
+
 /// One running wpa_supplicant process, as seen in /proc.
 struct DaemonInfo {
     pid_t pid;

@@ -65,7 +65,8 @@ struct NetworkSettingsItemData {
 
     NetworkSettingsItemData(const std::string& ssid_, bool secured, const std::string& band)
         : ssid(ssid_), is_secured(secured) {
-        std::snprintf(ssid_buffer, sizeof(ssid_buffer), "%s", ssid_.c_str());
+        std::snprintf(ssid_buffer, sizeof(ssid_buffer), "%s",
+                      helix::ui::wifi::display_ssid(ssid_).c_str());
         ssid_text.init_string(ssid_buffer, nullptr, sizeof(ssid_buffer), ssid_buffer);
         std::snprintf(band_buffer, sizeof(band_buffer), "%s", band.c_str());
         band_text.init_string(band_buffer, nullptr, sizeof(band_buffer), band_buffer);
@@ -377,6 +378,8 @@ void NetworkSettingsOverlay::on_activate() {
                 populate_network_list(networks);
             });
         });
+    } else {
+        show_no_networks();
     }
 }
 
@@ -605,7 +608,8 @@ void NetworkSettingsOverlay::apply_wifi_status(const WifiBackend::ConnectionStat
         const std::string& ip = status.ip_address;
         const std::string& mac = status.mac_address;
 
-        strncpy(ssid_buffer_, ssid.c_str(), sizeof(ssid_buffer_) - 1);
+        strncpy(ssid_buffer_, helix::ui::wifi::display_ssid(ssid).c_str(),
+                sizeof(ssid_buffer_) - 1);
         ssid_buffer_[sizeof(ssid_buffer_) - 1] = '\0';
         lv_subject_notify(&connected_ssid_);
 
@@ -741,6 +745,10 @@ void NetworkSettingsOverlay::update_test_state(NetworkTester::TestState state,
 }
 
 void NetworkSettingsOverlay::populate_network_list(const std::vector<WiFiNetwork>& networks) {
+    // A scan that finishes after Wi-Fi was turned off lists nothing.
+    if (wifi_manager_ && !wifi_manager_->is_enabled()) {
+        return;
+    }
     cached_networks_ = networks;
     refresh_band_capability();
     if (!wifi_manager_) {
@@ -849,6 +857,13 @@ void NetworkSettingsOverlay::build_network_list(const std::vector<WiFiNetwork>& 
     lv_obj_scroll_to_y(networks_list_, scroll_y, LV_ANIM_OFF);
 
     spdlog::debug("[NetworkSettingsOverlay] Populated {} network items", sorted_networks.size());
+}
+
+void NetworkSettingsOverlay::show_no_networks() {
+    cached_networks_.clear();
+    clear_network_list();
+    snprintf(count_buffer_, sizeof(count_buffer_), "(0)");
+    lv_subject_notify(&network_count_);
 }
 
 void NetworkSettingsOverlay::clear_network_list() {
@@ -993,7 +1008,7 @@ void NetworkSettingsOverlay::apply_wlan_toggle(bool enabled) {
         // Off is immediate feedback: nothing here waits on the radio.
         wifi_manager_->stop_scan();
         lv_subject_set_int(&wifi_scanning_, 0);
-        clear_network_list();
+        show_no_networks();
     }
 
     arm_wlan_toggle_backstop();
@@ -1051,7 +1066,7 @@ void NetworkSettingsOverlay::finish_wlan_toggle(bool requested, bool success, bo
             wifi_manager_->stop_scan();
         }
         lv_subject_set_int(&wifi_scanning_, 0);
-        clear_network_list();
+        show_no_networks();
 
         lv_subject_set_int(&wifi_connected_, 0);
         ssid_buffer_[0] = '\0';

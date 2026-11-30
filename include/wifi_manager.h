@@ -10,6 +10,7 @@
 #include "wifi_backend.h"
 #include "wifi_control_breaker.h"
 #include "wifi_scan_scheduler.h"
+#include "wifi_ui_utils.h"
 
 #include <chrono>
 #include <condition_variable>
@@ -738,6 +739,14 @@ class WiFiManager {
     static constexpr uint32_t kAddressWatchMaxMs = 60000;
     std::unique_ptr<helix::net::LinkEvents> address_events_;
     uint32_t address_watch_elapsed_ms_ = 0;
+    // How long the joined link has waited for an address, fed by every read that
+    // answered in time; it sets the status's ipv4_overdue. Guarded by
+    // status_waiters_mutex_.
+    helix::ui::wifi::AddressWait address_wait_;
+    // A wake-up is pending for the moment the current wait turns overdue, so the
+    // screens re-read and show it. LVGL thread only.
+    bool overdue_notify_armed_ = false;
+    void arm_address_overdue_notify();
     // Any thread: starts the watch when @p status awaits an address.
     void watch_address_if_awaiting(const WifiBackend::ConnectionStatus& status);
     void start_address_watch();

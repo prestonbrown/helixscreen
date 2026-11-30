@@ -4,6 +4,7 @@
 #pragma once
 
 #include "wifi_backend.h" // Base class
+#include "wifi_dhcp_client.h"
 #include "wifi_interface.h"
 
 #include <functional>
@@ -25,20 +26,36 @@ namespace helix::wifi::detail {
 /// after a reboot. Exposed for unit testing.
 std::string find_network_id(const std::string& list_networks_reply, const std::string& ssid);
 
-/// Character/length rules for a value that will be spliced into a
-/// wpa_supplicant SET_NETWORK command (SSID or PSK): no double quote,
-/// backslash, control character, and non-empty within 255 bytes. Pure
-/// predicate, no logging — this is the injection barrier between untrusted
-/// input and a command protocol, so it is the single rule set both
-/// validate_wpa_string() (below) and any PSK-only caller must share rather
-/// than reimplement. Exposed for unit testing.
+/// @p ssid as wpa_supplicant prints it in LIST_NETWORKS and STATUS: printable
+/// ASCII as is, `"`, `\` and control characters backslash-escaped, any other
+/// byte (a UTF-8 name's) as `\xNN`.
+std::string wpa_ssid_text(const std::string& ssid);
+
+/// The SSID bytes behind wpa_ssid_text()'s form, as SCAN_RESULTS and STATUS
+/// print them: `\xNN`, `\\`, `\"`, `\e`, `\n`, `\r` and `\t` decoded. A backslash
+/// starting no known escape is kept as is.
+std::string wpa_ssid_from_text(const std::string& text);
+
+/// An SSID as a SET_NETWORK value: quoted when every byte is printable ASCII
+/// other than `"` and `\`, otherwise hex, so any SSID's bytes reach the
+/// supplicant unchanged.
+std::string wpa_ssid_value(const std::string& ssid);
+
+/// @p ssid when it can be joined (1 to 32 bytes with no NUL, which the UI's C
+/// strings would cut short; any other byte, since wpa_ssid_value() carries it),
+/// "" otherwise (logged).
+std::string validate_ssid(const std::string& ssid);
+
+/// Character/length rules for a PSK spliced into a quoted wpa_supplicant
+/// SET_NETWORK value: no double quote, backslash or control character, and
+/// non-empty within 255 bytes. Pure predicate, no logging. SSIDs do not use it:
+/// validate_ssid() bounds them and wpa_ssid_value() quotes or hex-encodes them.
+/// Exposed for unit testing.
 bool wpa_string_is_valid(const std::string& input);
 
-/// Validate @p input against wpa_string_is_valid() and additionally log the
-/// specific violation on failure — so this must only be called with values
-/// safe to echo into a log line (an SSID, never a PSK or other secret).
-/// Returns @p input unchanged on success, "" on failure. Exposed for unit
-/// testing.
+/// wpa_string_is_valid() for the password a user just typed, logging which rule
+/// failed (by @p field_name, never the value). Returns @p input unchanged on
+/// success, "" on failure. Exposed for unit testing.
 std::string validate_wpa_string(const std::string& input, const std::string& field_name);
 
 /// Whether a SCAN_RESULTS ssid field names no network: empty, or only the
@@ -546,6 +563,11 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
         ipv4_lookup_ = std::move(lookup);
     }
 
+    /// Replace the DHCP keeper (and its system probes). Before start().
+    void set_dhcp_keeper_for_test(std::unique_ptr<helix::wifi::DhcpClientKeeper> keeper) {
+        dhcp_ = std::move(keeper);
+    }
+
     /// The resolved interface, or nullopt when resolution was inconclusive and
     /// callers must fall back to legacy first-match behaviour.
     std::optional<helix::wifi::WifiInterface> resolved_interface() const override;
@@ -557,6 +579,26 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
   private:
     /// Routable IPv4 the kernel holds on a netdev, "" when none.
     std::function<std::string(const std::string&)> ipv4_lookup_;
+
+    /// The joined interface's IPv4 address, through the test seam when set.
+    std::string lookup_ipv4(const std::string& netdev) const;
+
+    /// Starts a DHCP client for a join that nothing else serves, on boards whose
+    /// firmware leaves that to us (wifi_dhcp_client.h). Never null.
+    std::unique_ptr<helix::wifi::DhcpClientKeeper> dhcp_;
+    /// Between a CONNECTED event and the next DISCONNECTED or user teardown.
+    std::atomic<bool> link_joined_{false};
+    /// Loop thread: after a CONNECTED event, asks the keeper once the grace is over.
+    void check_dhcp_after_join();
+    /// Loop thread: while our DHCP client runs, reads the other interfaces'
+    /// carrier every kCarrierPollMs (a few sysfs reads) and hands it to the
+    /// keeper, which has the client renew when one changed. An unplugged cable
+    /// raises no event the client itself would see.
+    void watch_other_carriers();
+    static constexpr int kCarrierPollMs = 1000;
+    hv::TimerID carrier_timer_{kNoTimer}; ///< loop-thread only
+    /// The user ended the join: forget the link and stop our DHCP client.
+    void end_join_by_user();
 
     // Last state requested via set_radio_enabled(). Defaults to true (radio on).
     std::atomic<bool> radio_enabled_{true};

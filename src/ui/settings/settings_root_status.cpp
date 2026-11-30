@@ -66,6 +66,8 @@ std::string connection(bool ethernet_up, helix::ui::wifi::LinkPhase wifi, std::s
                             : fmt::format(fmt::runtime(lv_tr("Wi-Fi {}")), ssid);
     case LinkPhase::GettingAddress:
         return lv_tr("Connected, getting address…");
+    case LinkPhase::NoAddress:
+        return lv_tr("No address from the network");
     case LinkPhase::Disconnected:
         break;
     }
@@ -75,6 +77,9 @@ std::string connection(bool ethernet_up, helix::ui::wifi::LinkPhase wifi, std::s
 std::string wifi_address(helix::ui::wifi::LinkPhase wifi, std::string_view ip) {
     if (wifi == helix::ui::wifi::LinkPhase::GettingAddress) {
         return lv_tr("Getting address…");
+    }
+    if (wifi == helix::ui::wifi::LinkPhase::NoAddress) {
+        return lv_tr("No address from the network");
     }
     return std::string(ip);
 }

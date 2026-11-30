@@ -20,7 +20,11 @@ namespace helix::wifi {
 namespace detail {
 
 std::string parse_wpa_state(const std::string& status_reply) {
-    static const std::string prefix = "wpa_state=";
+    return status_field(status_reply, "wpa_state");
+}
+
+std::string status_field(const std::string& status_reply, const std::string& key) {
+    const std::string prefix = key + "=";
     for (std::string_view sv : tio::lines(status_reply)) {
         std::string line(sv);
         if (line.compare(0, prefix.size(), prefix) != 0)

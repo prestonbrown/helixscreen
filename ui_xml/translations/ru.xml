@@ -3198,6 +3198,7 @@
   <translation tag="No accelerometer" ru="Нет акселерометра"/>
   <translation tag="No actions right now" ru="Сейчас нет действий"/>
   <translation tag="No active Spoolman spool." ru="Нет активной катушки Spoolman."/>
+  <translation tag="No address from the network" ru="Сеть не выдала адрес"/>
   <translation tag="No answer from the printer; it may still be calibrating" ru="Принтер не отвечает; возможно, калибровка ещё идёт"/>
   <translation tag="No answer: check the IP address and that this device is on the printer&apos;s Wi-Fi, not mobile data." ru="Нет ответа: проверьте IP-адрес и что это устройство в Wi-Fi принтера, а не в мобильной сети."/>
   <translation tag="No answer: check the IP address and that this device is on the printer&apos;s network." ru="Нет ответа: проверьте IP-адрес и что это устройство в сети принтера."/>

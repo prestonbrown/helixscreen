@@ -2233,6 +2233,7 @@ translations:
   Generic: Generisch
   Get help and share feedback: Hilfe erhalten und Feedback teilen
   Getting address…: Adresse wird bezogen…
+  No address from the network: Keine Adresse vom Netzwerk
   Getting ready...: 'Wird vorbereitet...'
   Getting worse as it climbs? Stop Tower and judge it.: Wird es nach oben schlechter? Turm stoppen und beurteilen.
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: Jeder Funktion einen eigenen Pin geben und die Schreibweise mit der Beispielkonfiguration der Platine vergleichen, dann Klipper neu starten.

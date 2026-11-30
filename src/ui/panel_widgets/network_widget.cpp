@@ -317,7 +317,8 @@ int NetworkWidget::compute_network_icon_state() const {
         return 5;
     }
 
-    if (last_wifi_phase_ == helix::ui::wifi::LinkPhase::GettingAddress) {
+    if (last_wifi_phase_ == helix::ui::wifi::LinkPhase::GettingAddress ||
+        last_wifi_phase_ == helix::ui::wifi::LinkPhase::NoAddress) {
         spdlog::trace("[NetworkWidget] WiFi joined, awaiting address -> state 6");
         return 6;
     }

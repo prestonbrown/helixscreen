@@ -24,6 +24,7 @@
 // Subject TU is Linux-only (wifi_backend_wpa_supplicant.h guards __APPLE__ too).
 #if !defined(__APPLE__)
 
+#include "../test_helpers/config_dir_guard.h"
 #include "../test_helpers/wpa_fake_supplicant.h"
 #include "netd_test_server.h" // helix_test::EnvVarGuard
 #include "wifi_backend_wpa_supplicant.h"
@@ -35,6 +36,7 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <mutex>
 #include <optional>
 #include <sys/stat.h>
@@ -617,6 +619,183 @@ TEST_CASE("wpa status reads the kernel's address when STATUS carries none",
         CHECK(status.ip_address.empty());
         CHECK(asked.empty());
     }
+}
+
+TEST_CASE("wpa a join with no address starts a DHCP client; a disconnect stops it",
+          "[network][wpa][wifi_dhcp]") {
+    WpaFakeFixture fx;
+    helix::ConfigDirGuard config_dir("wpa_dhcp_forget");
+    fx.fake->set_reply("STATUS", "wpa_state=COMPLETED\nssid=Home\nfreq=2412\n");
+    WifiBackendWpaSupplicant backend(kWatchdogMs);
+    backend.set_ipv4_lookup_for_test([](const std::string&) { return std::string(); });
+
+    std::mutex m;
+    std::vector<std::string> started;
+    std::vector<pid_t> stopped;
+    std::vector<pid_t> renewed;
+    helix::wifi::DhcpClientKeeper::Probes probes;
+    probes.client_serves = [](const std::string&) { return false; };
+    probes.start = [&](const std::string& iface) {
+        std::lock_guard<std::mutex> lock(m);
+        started.push_back(iface);
+        return pid_t{777};
+    };
+    probes.exited = [](pid_t) { return false; };
+    probes.stop = [&](pid_t pid) {
+        std::lock_guard<std::mutex> lock(m);
+        stopped.push_back(pid);
+    };
+    probes.renew = [&](pid_t pid) {
+        std::lock_guard<std::mutex> lock(m);
+        renewed.push_back(pid);
+    };
+    const std::string eth_carrier = fx.dir + "/sys/class/net/eth0/carrier";
+    std::filesystem::create_directories(fx.dir + "/sys/class/net/eth0");
+    std::ofstream(eth_carrier) << "1\n";
+    backend.set_dhcp_keeper_for_test(std::make_unique<helix::wifi::DhcpClientKeeper>(
+        true, std::move(probes), std::chrono::milliseconds(0)));
+    REQUIRE(backend.start().success());
+
+    auto started_count = [&]() {
+        std::lock_guard<std::mutex> lock(m);
+        return started.size();
+    };
+    auto wait_started = [&](size_t n) {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+        while (started_count() < n && std::chrono::steady_clock::now() < deadline)
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        return started_count() >= n;
+    };
+
+    REQUIRE(backend.get_status().awaiting_ipv4);
+    REQUIRE(wait_started(1));
+    CHECK(started.front() == "wlan0");
+
+    SECTION("a link that drops on its own keeps the client") {
+        fx.fake->set_reply("STATUS", "wpa_state=SCANNING\n");
+        CHECK_FALSE(backend.get_status().connected);
+        std::lock_guard<std::mutex> lock(m);
+        CHECK(stopped.empty());
+    }
+
+    SECTION("pulling the Ethernet cable makes the client renew") {
+        // The watch's first reading is the baseline: give it time to take it.
+        std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        std::ofstream(eth_carrier) << "0\n";
+        // Two settled readings, a second apart.
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(6);
+        bool renewed_once = false;
+        while (!renewed_once && std::chrono::steady_clock::now() < deadline) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            std::lock_guard<std::mutex> lock(m);
+            renewed_once = renewed == std::vector<pid_t>{777};
+        }
+        CHECK(renewed_once);
+    }
+
+    SECTION("the user's disconnect stops the client we started") {
+        REQUIRE(backend.disconnect_network().success());
+        std::lock_guard<std::mutex> lock(m);
+        CHECK(stopped == std::vector<pid_t>{777});
+    }
+
+    SECTION("forgetting the joined network stops it, even by a name STATUS escapes") {
+        fx.fake->set_reply("STATUS", "wpa_state=COMPLETED\nid=1\nssid=Caf\\xc3\\xa9\n");
+        fx.fake->set_reply("LIST_NETWORKS", "network id / ssid / bssid / flags\n"
+                                            "0\tOther\tany\t\n"
+                                            "1\tCaf\\xc3\\xa9\tany\t[CURRENT]\n");
+        SECTION("another saved network leaves it running") {
+            REQUIRE(backend.forget_network("Other").success());
+            std::lock_guard<std::mutex> lock(m);
+            CHECK(stopped.empty());
+        }
+        SECTION("the joined one") {
+            REQUIRE(backend.forget_network("Caf\xc3\xa9").success());
+            std::lock_guard<std::mutex> lock(m);
+            CHECK(stopped == std::vector<pid_t>{777});
+        }
+    }
+
+    SECTION("turning Wi-Fi off stops it") {
+        REQUIRE(backend.set_radio_enabled(false).success());
+        std::lock_guard<std::mutex> lock(m);
+        CHECK(stopped == std::vector<pid_t>{777});
+    }
+
+    backend.stop();
+}
+
+TEST_CASE("wpa_ssid_text escapes an SSID the way wpa_supplicant prints it", "[network][wpa]") {
+    using helix::wifi::detail::wpa_ssid_text;
+    CHECK(wpa_ssid_text("Home Net") == "Home Net");
+    CHECK(wpa_ssid_text("Caf\xc3\xa9") == "Caf\\xc3\\xa9");
+    CHECK(wpa_ssid_text("a\"b\\c\td\x1b") == "a\\\"b\\\\c\\td\\e");
+    CHECK(helix::wifi::detail::find_network_id(
+              "network id / ssid / bssid / flags\n3\tCaf\\xc3\\xa9\tany\t\n", "Caf\xc3\xa9") ==
+          "3");
+}
+
+TEST_CASE("wpa shows a scanned name's real bytes and joins with them", "[network][wpa][2218]") {
+    WpaFakeFixture fx;
+    const std::string cfg_dir = fx.dir + "/cfg";
+    std::filesystem::create_directories(cfg_dir);
+    helix_test::EnvVarGuard config_dir("HELIX_CONFIG_DIR");
+    config_dir.set(cfg_dir);
+    // As wpa_supplicant prints them: UTF-8 bytes as \xNN, a quote and a
+    // backslash escaped.
+    fx.fake->set_reply("SCAN_RESULTS",
+                       scan_results({"aa:bb:cc:dd:ee:01\t2412\t-50\t[ESS]\tCaf\\xc3\\xa9",
+                                     "aa:bb:cc:dd:ee:02\t2437\t-60\t[ESS]\ta\\\"b\\\\c",
+                                     "aa:bb:cc:dd:ee:03\t2462\t-70\t[ESS]\tPlain",
+                                     // A NUL inside a name: C strings would cut it short.
+                                     "aa:bb:cc:dd:ee:04\t2412\t-55\t[ESS]\tab\\x00cd"}));
+    WifiBackendWpaSupplicant backend(kWatchdogMs);
+    REQUIRE(backend.start().success());
+
+    std::vector<WiFiNetwork> networks;
+    REQUIRE(backend.get_scan_results(networks).success());
+    std::vector<std::string> names;
+    for (const auto& n : networks)
+        names.push_back(n.ssid);
+    std::sort(names.begin(), names.end());
+    REQUIRE(names == std::vector<std::string>{"Caf\xc3\xa9", "Plain", "a\"b\\c"});
+
+    auto joined_with = [&](const std::string& ssid) {
+        const size_t before = fx.fake->commands().size();
+        REQUIRE(backend.connect_network(ssid, "", false).success());
+        const auto all = fx.fake->commands();
+        std::vector<std::string> cmds(all.begin() + static_cast<long>(before), all.end());
+        for (const auto& c : cmds)
+            if (c.rfind("SET_NETWORK 0 ssid ", 0) == 0)
+                return c;
+        return std::string();
+    };
+    CHECK(joined_with("Caf\xc3\xa9") == "SET_NETWORK 0 ssid 436166c3a9");
+    CHECK(joined_with("a\"b\\c") == "SET_NETWORK 0 ssid 6122625c63");
+    CHECK(joined_with("Plain") == "SET_NETWORK 0 ssid \"Plain\"");
+    CHECK(backend.connect_network(std::string("ab\0cd", 5), "", false).result ==
+          WiFiResult::INVALID_PARAMETERS);
+
+    std::error_code ec;
+    std::filesystem::remove_all(cfg_dir, ec);
+}
+
+TEST_CASE("wpa_ssid_from_text undoes wpa_supplicant's escapes", "[network][wpa][2218]") {
+    using helix::wifi::detail::wpa_ssid_from_text;
+    CHECK(wpa_ssid_from_text("Home") == "Home");
+    CHECK(wpa_ssid_from_text("Caf\\xc3\\xa9") == "Caf\xc3\xa9");
+    CHECK(wpa_ssid_from_text("a\\\"b\\\\c\\td\\e\\n\\r") == "a\"b\\c\td\x1b\n\r");
+    CHECK(wpa_ssid_from_text("tail\\") == "tail\\");     // nothing to escape
+    CHECK(wpa_ssid_from_text("bad\\xZZ") == "bad\\xZZ"); // not a hex byte
+    const std::string odd("q\"\\\x01\xff", 5);
+    CHECK(wpa_ssid_from_text(helix::wifi::detail::wpa_ssid_text(odd)) == odd);
+}
+
+TEST_CASE("wpa config check finds a name saved in hex", "[network][wpa][2218]") {
+    using helix::wifi::detail::wpa_config_has_network;
+    CHECK(wpa_config_has_network("network={\n\tssid=436166c3a9\n}\n", "Caf\xc3\xa9"));
+    CHECK_FALSE(wpa_config_has_network("network={\n\tssid=436166c3a9aa\n}\n", "Caf\xc3\xa9"));
+    CHECK(wpa_config_has_network("network={\n\tssid=\"Home\"\n}\n", "Home"));
 }
 
 #endif // !__APPLE__

@@ -45,6 +45,10 @@ struct Info {
     /// channel. Only where the buzzer is known to sit there: on other boards that
     /// controller can drive something else entirely (the Centauri Carbon's backlight).
     bool sysfs_pwm_buzzer;
+    /// No DHCP client follows a Wi-Fi join the firmware's own scripts did not make, so
+    /// when HelixScreen drives wpa_supplicant itself it also starts the board's DHCP
+    /// client for the interface it joined.
+    bool app_starts_wifi_dhcp;
 };
 
 /// The board a build with platform key @p platform_key is on. "ad5m", "ad5x", "k1", "k2",

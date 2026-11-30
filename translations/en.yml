@@ -2222,6 +2222,7 @@ translations:
   Generic: Generic
   Get help and share feedback: Get help and share feedback
   Getting address…: Getting address…
+  No address from the network: No address from the network
   Getting ready...: Getting ready...
   Getting worse as it climbs? Stop Tower and judge it.: Getting worse as it climbs? Stop Tower and judge it.
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.

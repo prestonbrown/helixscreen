@@ -11,6 +11,7 @@
 
 #include <chrono>
 #include <mutex>
+#include <optional>
 #include <vector>
 
 namespace helix {
@@ -23,8 +24,13 @@ void WiFiManager::get_status_async(
     }
     if (!helix::http::HttpExecutor::fast().running()) {
         if (!lane_pooled_) {
-            const WifiBackend::ConnectionStatus status =
+            WifiBackend::ConnectionStatus status =
                 backend_ ? backend_->get_status() : WifiBackend::ConnectionStatus{};
+            {
+                std::lock_guard<std::mutex> lock(status_waiters_mutex_);
+                status.ipv4_overdue =
+                    address_wait_.observe(status, std::chrono::steady_clock::now());
+            }
             watch_address_if_awaiting(status);
             on_done(status);
             return;
@@ -95,6 +101,8 @@ void WiFiManager::run_status_reads() {
                 // which gives up after kAddressWatchMaxMs until a read starts it again.
                 const bool address_arrived =
                     cached_status_.awaiting_ipv4 && status.connected && !status.awaiting_ipv4;
+                status.ipv4_overdue =
+                    address_wait_.observe(status, std::chrono::steady_clock::now());
                 cached_status_ = status;
                 watch_address_if_awaiting(status);
                 if (address_arrived) {
@@ -127,8 +135,31 @@ void WiFiManager::watch_address_if_awaiting(const WifiBackend::ConnectionStatus&
                                   [this]() { start_address_watch(); });
 }
 
+void WiFiManager::arm_address_overdue_notify() {
+    if (overdue_notify_armed_) {
+        return;
+    }
+    std::optional<std::chrono::steady_clock::duration> left;
+    {
+        std::lock_guard<std::mutex> lock(status_waiters_mutex_);
+        left = address_wait_.remaining(std::chrono::steady_clock::now());
+    }
+    // An overdue wait is already in the read that started this watch.
+    if (!left || *left <= std::chrono::steady_clock::duration::zero()) {
+        return;
+    }
+    overdue_notify_armed_ = true;
+    const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(*left).count() + 100;
+    after_ms(static_cast<uint32_t>(ms), [this]() {
+        overdue_notify_armed_ = false;
+        spdlog::debug("[WiFiManager] No address yet; refreshing status observers");
+        notify_state_observers();
+    });
+}
+
 void WiFiManager::start_address_watch() {
     address_watch_elapsed_ms_ = 0;
+    arm_address_overdue_notify();
     if (address_events_ || !backend_) {
         return;
     }

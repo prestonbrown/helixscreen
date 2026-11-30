@@ -2297,6 +2297,7 @@ translations:
   Generic: Общий
   Get help and share feedback: Получить помощь и поделиться отзывом
   Getting address…: Получение адреса…
+  No address from the network: Сеть не выдала адрес
   Getting ready...: 'Подготовка...'
   Getting worse as it climbs? Stop Tower and judge it.: Становится хуже по мере роста? Остановите башню и оцените.
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: Назначьте каждой функции свой пин и сверьте написание с примером конфигурации платы, затем перезапустите Klipper.

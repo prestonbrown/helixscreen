@@ -2313,6 +2313,7 @@ translations:
   Generic: Ogólny
   Get help and share feedback: Uzyskaj pomoc i podziel się opinią
   Getting address…: Pobieranie adresu…
+  No address from the network: Brak adresu z sieci
   Getting ready...: Przygotowywanie...
   Getting worse as it climbs? Stop Tower and judge it.: Pogarsza się w miarę wzrostu? Zatrzymaj wieżę i oceń ją.
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: Daj każdej funkcji własny pin i sprawdź pisownię z przykładową konfiguracją płyty, potem uruchom ponownie Klippera.

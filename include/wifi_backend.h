@@ -297,6 +297,10 @@ class WifiBackend : public helix::net::Ipv4Configurable {
         /// Joined, but no IPv4 address yet (DHCP still pending). Only with
         /// connected, and ip_address is empty while it is set.
         bool awaiting_ipv4{false};
+        /// Set by WiFiManager, never by a backend: awaiting_ipv4 has held for
+        /// helix::ui::wifi::AddressWait::kNoAddressAfter, so the network is not
+        /// handing out an address.
+        bool ipv4_overdue{false};
         /// Set by WiFiManager, never by a backend: the control interface has
         /// stopped answering, and the fields above are the last answer it gave.
         bool unresponsive{false};
