@@ -54,7 +54,7 @@ class BeltListenSession {
      * @param target_hz The tone the belt should ring at
      * @param sample_rate_hz Measured stream rate. Take it from
      *        BeltStreamClient::sample_rate_hz(), not from the configured rate -
-     *        the reference machine is configured for 3200 Hz and delivers 3053.
+     *        the reference machine is configured for 3200 Hz and delivers 3105.
      */
     BeltListenSession(float target_hz, float sample_rate_hz);
 

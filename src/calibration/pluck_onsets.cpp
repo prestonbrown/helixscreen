@@ -104,6 +104,10 @@ void PluckOnsets::learn_base(const std::vector<AccelSample>& quiet) {
     spdlog::debug("[PluckOnsets] quiet band level {:.2f}", base_);
 }
 
+uint64_t PluckOnsets::report_delay() const {
+    return 2 * static_cast<uint64_t>(std::max(1.0f, kOnsetBackS * rate_)) + 1;
+}
+
 std::vector<uint64_t> PluckOnsets::push(const std::vector<AccelSample>& samples) {
     std::vector<uint64_t> onsets;
     const auto back = static_cast<uint64_t>(std::max(1.0f, kOnsetBackS * rate_));

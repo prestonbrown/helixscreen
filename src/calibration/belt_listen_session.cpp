@@ -126,8 +126,10 @@ std::optional<PluckEvent> BeltListenSession::push(const AccelBatch& batch) {
             }
             pending_.push_back(onset);
         }
+        // A window is read once no onset can still be reported inside it.
         const uint64_t end = buffer_start_ + buffer_.size();
-        while (!pending_.empty() && pending_.front() + skip + window_samples() <= end) {
+        const uint64_t settled = skip + window_samples() + gap + onsets_.report_delay();
+        while (!pending_.empty() && pending_.front() + settled <= end) {
             ready_.push_back(resolve(pending_.front(), false));
             pending_.pop_front();
         }

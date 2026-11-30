@@ -62,6 +62,9 @@ class PluckOnsets {
     [[nodiscard]] float base() const {
         return base_;
     }
+    /// Most samples an onset is reported after it: the rise is judged kOnsetBackS on,
+    /// and the onset placed up to kOnsetBackS before that.
+    [[nodiscard]] uint64_t report_delay() const;
 
     /// Forget the stream (a gap in it), keeping the learned base. No onset is
     /// taken in the dead time after it.

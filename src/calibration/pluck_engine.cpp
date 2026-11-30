@@ -607,6 +607,7 @@ ToolheadPrint learn_toolhead(const std::vector<std::vector<AccelSample>>& taps, 
             out.soft += lines.empty() ? 1 : 0;
             continue;
         }
+        ++out.good;
         if (static_cast<int>(good.size()) < kTapsNeeded) {
             std::vector<ToolheadLine> g{*hit};
             for (auto it = lines.begin(); it != lines.end(); ++it) {
@@ -617,7 +618,6 @@ ToolheadPrint learn_toolhead(const std::vector<std::vector<AccelSample>>& taps, 
             good.push_back(std::move(g));
         }
     }
-    out.good = static_cast<int>(good.size());
     if (good.empty()) {
         spdlog::debug("[PluckEngine] toolhead: no good tap, {} rang nothing", out.soft);
         return out;
@@ -840,7 +840,9 @@ PluckReading read_pluck(const std::vector<AccelSample>& samples, float sample_ra
     // Twice the tone on a toolhead line says nothing about a pull.
     const bool pull = !guarded(s.freq(k2), true) && out.twice_db >= kWeakDb &&
                       out.tone_db < out.twice_db + kPullGapDb;
-    out.knock = timed && out.tone_db >= kStrongDb && !pull && halves.tau(s.freq(best)) < kKnockTauS;
+    // A tau of 0 is no ring time read, not a fast one.
+    const float tau = timed ? halves.tau(s.freq(best)) : 0.0f;
+    out.knock = tau > 0.0f && out.tone_db >= kStrongDb && !pull && tau < kKnockTauS;
     out.clear = !out.knock && std::max(out.tone_db, out.twice_db) >= kStrongDb &&
                 std::min(out.tone_db, out.twice_db) >= kWeakDb;
 

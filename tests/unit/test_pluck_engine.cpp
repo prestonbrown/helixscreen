@@ -273,6 +273,22 @@ TEST_CASE("read_pluck refuses a knock that dies fast with only a click at twice 
     CHECK(b.clear);
 }
 
+TEST_CASE("read_pluck calls no knock on a line the strike hides in the early half",
+          "[belt_tension][pluck_engine]") {
+    // The line rings only in the window's late half, with nothing at twice it: no
+    // ring time can be read, so nothing says it dies fast.
+    auto s = ringing({});
+    for (size_t i = kRingSamples / 2; i < s.size(); ++i) {
+        const float t = static_cast<float>(i) / kRate;
+        s[i].y += 20.0f * std::sin(2.0f * static_cast<float>(M_PI) * 90.0f * t);
+    }
+    const PluckReading r = read_pluck(s, kRate, 100.0f);
+    REQUIRE(r.found);
+    REQUIRE(r.tone_db >= kStrongDb);
+    CHECK_FALSE(r.knock);
+    CHECK_FALSE(r.clear);
+}
+
 TEST_CASE("read_pluck moves down an octave when half the pick rings longer",
           "[belt_tension][pluck_engine]") {
     // At a 110 Hz target 164 Hz is in the tone band, and a strong 2F with a line of its
@@ -420,9 +436,9 @@ TEST_CASE("learn_toolhead keeps the line most taps rang and counts the tap that 
           "[belt_tension][pluck_engine]") {
     const auto spot = ringing({{70.0f, 60.0f, 0.12f}, {150.0f, 30.0f, 0.1f}});
     const auto elsewhere = ringing({{120.0f, 60.0f, 0.12f}});
-    const auto print = learn_toolhead({spot, elsewhere, spot, spot}, kRate, 100.0f);
+    const auto print = learn_toolhead({spot, elsewhere, spot, spot, spot}, kRate, 100.0f);
     REQUIRE(print.valid());
-    CHECK(print.good == 3);
+    CHECK(print.good == 4);
     CHECK(print.bad == 1);
     CHECK(print.soft == 0);
     CHECK(print.lines.front().freq_hz == Catch::Approx(70.0f).margin(0.2f));

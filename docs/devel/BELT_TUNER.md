@@ -112,6 +112,11 @@ of quiet 0.85 s, `learn_toolhead` from three taps 0.28 s. Each runs once per eve
 per frame. `belt_dsp_probe` times one read on the board it runs on and gates the feature at
 `kMaxReadMs` (250 ms).
 
+The spectrum pads to the next power of two past 0.1 Hz steps: 32768 points up to 3277
+samples/s, 65536 above it, so a sensor delivering more than that costs about twice the
+probe's figure. `learn_background` reads one spectrum per quarter window and takes
+seconds over a long quiet recording: a UI runs it off the main thread.
+
 ## Things established as *not* problems
 
 Measured on the reference machine, so these do not need re-testing first:

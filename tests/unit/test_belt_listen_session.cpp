@@ -57,16 +57,21 @@ std::vector<AccelSample> stream_of(const std::vector<std::string>& clips) {
     return out;
 }
 
-std::vector<PluckEvent> play(BeltListenSession& session, const std::vector<AccelSample>& stream) {
+/// Streams in batches of `batch` samples, then empty batches until no event is left.
+std::vector<PluckEvent> play(BeltListenSession& session, const std::vector<AccelSample>& stream,
+                             size_t batch = kBatch) {
     std::vector<PluckEvent> events;
-    for (size_t i = 0; i < stream.size(); i += kBatch) {
+    for (size_t i = 0; i < stream.size(); i += batch) {
         AccelBatch b;
         b.samples.assign(stream.begin() + static_cast<std::ptrdiff_t>(i),
                          stream.begin() +
-                             static_cast<std::ptrdiff_t>(std::min(stream.size(), i + kBatch)));
+                             static_cast<std::ptrdiff_t>(std::min(stream.size(), i + batch)));
         if (auto e = session.push(b)) {
             events.push_back(*e);
         }
+    }
+    while (auto e = session.push(AccelBatch{})) {
+        events.push_back(*e);
     }
     return events;
 }
@@ -132,21 +137,33 @@ TEST_CASE("PluckOnsets finds each pluck where it starts, once", "[belt_tension][
     }
 }
 
-TEST_CASE("BeltListenSession reads each of belt A's plucks once, at its tone",
+TEST_CASE("BeltListenSession reads each pluck of both belts once, at its tone",
           "[belt_tension][belt_listen]") {
-    // A phone microphone heard belt A ring at 78 Hz.
+    // A phone microphone heard belt A ring at 78 Hz; B rings about 2 Hz above it.
+    struct Belt {
+        const char* prefix;
+        float lo_hz, hi_hz, median_hz;
+    };
+    const Belt belt =
+        GENERATE(Belt{"a_pluck_", 78.0f, 80.0f, 79.1f}, Belt{"b_pluck_", 79.5f, 82.5f, 81.5f});
+    INFO("belt " << belt.prefix);
+    std::vector<std::string> clips;
+    for (int i = 1; i <= 6; ++i) {
+        clips.push_back(std::string(belt.prefix) + std::to_string(i) + ".csv");
+    }
+    // The stream runs on past the last clip, as a live one does.
+    clips.push_back("quiet.csv");
     auto s = voron_session();
-    const auto events = play(s, stream_of({"a_pluck_1.csv", "a_pluck_2.csv", "a_pluck_3.csv",
-                                           "a_pluck_4.csv", "a_pluck_5.csv", "a_pluck_6.csv"}));
+    const auto events = play(s, stream_of(clips));
     REQUIRE(events.size() == 6);
     for (const auto& e : events) {
         CHECK(e.accepted);
-        CHECK(e.frequency_hz > 78.0f);
-        CHECK(e.frequency_hz < 80.0f);
+        CHECK(e.frequency_hz > belt.lo_hz);
+        CHECK(e.frequency_hz < belt.hi_hz);
     }
     CHECK(s.accepted_count() == 6);
     CHECK(s.may_advance());
-    CHECK(s.median_hz() == Catch::Approx(79.1f).margin(0.5f));
+    CHECK(s.median_hz() == Catch::Approx(belt.median_hz).margin(0.5f));
 }
 
 TEST_CASE("BeltListenSession refuses toolhead taps and frame knocks",
@@ -179,6 +196,21 @@ TEST_CASE("BeltListenSession refuses a pluck the next one cuts short, and reads 
     CHECK(events[0].reject == PluckReject::CUT_SHORT);
     CHECK(events[1].accepted);
     CHECK(events[1].frequency_hz == Catch::Approx(92.0f).margin(0.3f));
+}
+
+TEST_CASE("BeltListenSession refuses a pluck the next one strikes in its last moments",
+          "[belt_tension][belt_listen]") {
+    // The second pluck lands 20 ms before the first window ends. The onset finder
+    // reports it tens of milliseconds late, so with one sample per batch the first
+    // window is complete before the second onset is known.
+    const float rate = 3105.0f;
+    BeltListenSession s(100.0f, rate);
+    REQUIRE(s.learn_background(synthetic(2.0f, {}, rate)));
+    const float second = 1.0f + BeltListenSession::kSkipS + BeltListenSession::kWindowS - 0.02f;
+    const auto events = play(s, synthetic(3.0f, {{1.0f, 88.0f}, {second, 92.0f}}, rate), 1);
+    REQUIRE(events.size() == 2);
+    CHECK(events[0].reject == PluckReject::CUT_SHORT);
+    CHECK(events[1].accepted);
 }
 
 TEST_CASE("BeltListenSession never reads a window across dropped samples",
