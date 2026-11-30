@@ -154,6 +154,11 @@ class UpdateCheckerTestAccess {
     static void arm_tail_worker(
         UpdateChecker& c, bool in_install,
         std::function<void(const std::shared_ptr<UpdateChecker::DownloadWorker>&)> body) {
+        // Assigning over a joinable thread terminates the process, so a
+        // worker an earlier case left finished but unjoined is joined here.
+        if (c.download_thread_.joinable()) {
+            c.download_thread_.join();
+        }
         c.download_worker_ =
             std::make_shared<UpdateChecker::DownloadWorker>(c.async_lifetime_.token());
         c.download_worker_->in_install.store(in_install);
