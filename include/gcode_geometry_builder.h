@@ -127,7 +127,7 @@ struct QuantizationParams {
  *
  * Positions stay int16 because the source data in RibbonVertex already is;
  * dequantizing to float on the CPU just to upload would be larger and slower
- * (on a 28 MB gcode, 3.4 GB of upload buffers instead of 2.0 GB).
+ * (on a 28 MB gcode, 3.4 GB of vertex data instead of 2.0 GB).
  *
  * Centralizes the vertex attribute layout so upload code (geometry builder)
  * and draw code (renderer) stay in sync.
@@ -383,25 +383,11 @@ struct RibbonGeometry {
             layer_strip_ranges.size() * sizeof(std::pair<size_t, size_t>) +
             layer_bboxes.size() * sizeof(AABB) + object_runs.size() * sizeof(ObjectRun) +
             layer_object_run_ranges.size() * sizeof(std::pair<uint32_t, uint32_t>);
-        // prepared_buffers is empty during build() (it is filled afterwards on a background
-        // thread), so this term only affects post-build reporting, not the budget check.
-        for (const auto& pb : prepared_buffers) {
-            total += pb.data.capacity();
-        }
         if (moving_mesh) {
             total += moving_mesh->memory_usage();
         }
         return total;
     }
-
-    /// Pre-computed interleaved vertex buffers for GPU upload (packed 12-byte layout — see
-    /// PackedVertex). Prepared on background thread to avoid blocking UI during VBO upload.
-    struct PreparedLayerBuffer {
-        std::vector<uint8_t>
-            data; ///< Raw vertex bytes; `vertex_count * PackedVertex::stride()` bytes long.
-        size_t vertex_count{0};
-    };
-    std::vector<PreparedLayerBuffer> prepared_buffers;
 
     /**
      * @brief Expand a run of triangle strips into packed GPU vertices.
@@ -409,40 +395,13 @@ struct RibbonGeometry {
      * Each strip becomes 6 vertices (two triangles), so @p out must have room
      * for `strip_count * 6` PackedVertex entries.
      *
-     * Single definition of the strip→vertex expansion, shared by
-     * prepare_interleaved_buffers() and both of the renderer's upload paths.
-     * These had drifted as three hand-maintained copies of the same loop, so a
-     * change to the vertex layout meant finding every one of them.
+     * The one strip→vertex expansion: the renderer's upload calls it per layer
+     * into a reused buffer, so the expanded mesh exists only as VBOs.
      *
      * Normals come straight from the vertex (already octahedral-encoded); color
      * comes from strip_color_index[first_strip + s], one lookup per strip.
      */
     void expand_strips(size_t first_strip, size_t strip_count, PackedVertex* out) const;
-
-    /**
-     * @brief Pre-compute interleaved vertex buffers for GPU upload.
-     *
-     * Call from background thread after build(). Expands strips into the
-     * packed PackedVertex layout per layer. The renderer can then upload
-     * directly to VBOs without CPU work.
-     */
-    void prepare_interleaved_buffers();
-
-    /**
-     * @brief Patch only the color bytes inside existing prepared_buffers,
-     *        using the current color_palette.
-     *
-     * Cheap alternative to throwing away and re-building the prepared buffers
-     * when AMS / mapped tool colors arrive after the background prep has
-     * finished. Walks the same strip → expanded-vertex order as
-     * prepare_interleaved_buffers() but only writes the 4 RGBA8 bytes per
-     * vertex; positions and normals are untouched.
-     *
-     * No-op if prepared_buffers is empty. If layer/strip sizing no longer
-     * matches the prepared buffers (defensive), falls back to a full
-     * prepare_interleaved_buffers().
-     */
-    void patch_prepared_buffer_colors();
 
     /**
      * @brief Clear all geometry data

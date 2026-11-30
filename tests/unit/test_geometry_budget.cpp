@@ -274,8 +274,8 @@ TEST_CASE("Budget: a tier that needs a moving mesh is charged for it", "[gcode][
 }
 
 // The estimate is checked against a real build: the geometry the builder makes
-// plus the upload buffers prepared from it, the two the viewer holds together
-// until the GPU upload ends. kBuildTrisPerSeg* is the most any test file made,
+// plus the VBOs the renderer expands it into (six PackedVertex per strip), the
+// two a viewer holds once it has drawn. kBuildTrisPerSeg* is the most any test file made,
 // so the estimate may run over, but never under (#2227).
 TEST_CASE("Budget: the tier estimate covers a real build and its upload buffers",
           "[gcode][budget][2227]") {
@@ -299,10 +299,10 @@ TEST_CASE("Budget: the tier estimate covers a real build and its upload buffers"
     const SimplificationOptions opts{
         .tolerance_mm = 0.01f, .min_segment_length_mm = 0.05f, .max_direction_change_deg = 15.0f};
     RibbonGeometry geometry = builder.build(file, opts);
-    geometry.prepare_interleaved_buffers();
-    REQUIRE_FALSE(geometry.prepared_buffers.empty());
+    REQUIRE_FALSE(geometry.strips.empty());
 
-    const size_t actual = geometry.memory_usage();
+    const size_t actual =
+        geometry.memory_usage() + geometry.strips.size() * 6 * PackedVertex::stride();
     const size_t estimate = GeometryBudgetManager::estimate_build_bytes(
         file.drawable_segments * GeometryBudgetManager::kBuildTrisPerSegN16, 0);
     INFO("actual " << actual / 1048576 << "MB, estimate " << estimate / 1048576 << "MB, "

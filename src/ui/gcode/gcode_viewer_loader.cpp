@@ -246,7 +246,6 @@ build_3d_geometry_in_budget(const helix::gcode::ParsedGCodeFile& file, const cha
                 spdlog::info("[GCode Viewer] {}: moving mesh built empty, keeping stride fallback",
                              context_tag);
             } else {
-                mesh->prepare_interleaved_buffers();
                 geometry->moving_mesh = std::move(mesh);
                 spdlog::info("[GCode Viewer] Moving mesh: {}-layer bands, skins on {} layer, {} "
                              "triangles",
@@ -259,7 +258,8 @@ build_3d_geometry_in_budget(const helix::gcode::ParsedGCodeFile& file, const cha
         }
     }
 
-    geometry->prepare_interleaved_buffers();
+    // No GPU-format copy here: the renderer's worker expands each layer into
+    // one reused buffer as it uploads, so the expanded mesh exists once, as VBOs.
     return geometry;
 }
 #endif

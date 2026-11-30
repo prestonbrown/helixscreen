@@ -52,8 +52,8 @@ class GeometryBudgetManager {
     // alive. The compact geometry (shared vertices, strip indices, per-strip
     // color and layer) measured 39 to 46 bytes per strip across tube sides
     // and files. The GPU copy is the strip expanded to six 12-byte
-    // PackedVertex entries: the upload buffer the build prepares, then the VBO
-    // it becomes, which on the boards this runs on is system RAM too.
+    // PackedVertex entries in a VBO, which on the boards this runs on is
+    // system RAM too.
     // gcode_geometry_builder.cpp pins the GPU figure to PackedVertex.
     static constexpr size_t kGeometryBytesPerStrip = 46;
     static constexpr size_t kUploadBytesPerStrip = 72;

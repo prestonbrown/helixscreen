@@ -245,21 +245,6 @@ GCodeRenderWorker::StepOutcome GCodeGLESRenderer::step_locked(const RenderReques
         for (const auto& vbo : layer_vbos_) {
             uploaded_triangles_ += vbo.vertex_count / 3;
         }
-        // Free pre-computed interleaved buffers — all data is now in GPU VBOs.
-        // The CPU fallback path (for tool color re-upload) re-expands from
-        // the compact vertices/strips directly, so these aren't needed.
-        size_t freed = 0;
-        for (auto& pb : geometry_->prepared_buffers) {
-            freed += pb.data.capacity(); // data is std::vector<uint8_t> — capacity is bytes
-            pb.data.clear();
-            pb.data.shrink_to_fit();
-        }
-        geometry_->prepared_buffers.clear();
-        geometry_->prepared_buffers.shrink_to_fit();
-        if (freed > 0) {
-            spdlog::info("[GCode GLES] Freed {} MB of upload buffers after VBO upload",
-                         freed / (1024 * 1024));
-        }
         // The moving mesh rides along here rather than in set_prebuilt_
         // geometry: a tool-color override rewinds geometry_uploaded_ and
         // re-enters this branch, so the mesh re-uploads with whatever the
