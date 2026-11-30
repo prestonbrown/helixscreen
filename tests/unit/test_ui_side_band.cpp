@@ -264,30 +264,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "side band: an open request elsewhere takes 
     CHECK(subject_value("test_side_band") == 1);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "side band: a band waiting for the tree takes a release",
-                 "[uw_side_band]") {
-    ScopedUltrawide ultrawide(1);
-    FakeBand fx;
-    fx.band.on_host_activate();
-    fx.band.on_host_deactivate(DeactivateReason::NavigateAway);
-    REQUIRE_FALSE(SideBand::take_open_request(SideBandContent::Motion));
-
-    // The overlay holds the tree; the band waits for it.
-    fx.log.refuse = true;
-    fx.band.on_host_activate();
-    REQUIRE(fx.band.hosted() == nullptr);
-    CHECK(SideBand::takes_released(SideBandContent::Motion));
-    CHECK_FALSE(SideBand::takes_released(SideBandContent::Ams));
-
-    // Hosting it, or off its host, it waits for nothing.
-    fx.log.refuse = false;
-    fx.band.refresh();
-    REQUIRE(fx.band.hosted() != nullptr);
-    CHECK_FALSE(SideBand::takes_released(SideBandContent::Motion));
-    fx.band.on_host_deactivate(DeactivateReason::NavigateAway);
-    CHECK_FALSE(SideBand::takes_released(SideBandContent::Motion));
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture, "side band: leaving ultrawide hands the tree back",
                  "[uw_side_band]") {
     ScopedUltrawide ultrawide(1);

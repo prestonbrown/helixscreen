@@ -409,23 +409,24 @@ AmsPanel& get_global_ams_panel();
  */
 AmsPanel* get_existing_ams_panel();
 
+namespace helix::ui {
 /**
  * @brief Destroy the AMS panel UI to free memory
  *
  * Deletes the LVGL panel object and canvas buffers. The C++ AmsPanel
  * object and widget registrations remain for quick recreation.
- * Call this when the panel is closed to free memory on embedded systems.
  */
-namespace helix::ui {
 void destroy_ams_panel_ui();
 
 /**
- * @brief Destroy the AMS panel UI unless it is showing
+ * @brief Destroy the AMS panel UI unless it is showing or @p also_keep says to
+ *        keep it
  *
  * Asked before the teardown and again after its UpdateQueue drain, which can run
  * a queued open that shows the tree again.
+ * @return true when the tree was deleted
  */
-void drop_hidden_ams_panel_ui();
+bool drop_hidden_ams_panel_ui(const std::function<bool()>& also_keep = {});
 } // namespace helix::ui
 
 namespace helix::ui {
