@@ -57,9 +57,10 @@ constexpr uint32_t kHeapTrimMinIntervalMs = 30000;
 /// of all boots; 64 MB leaves 5% of boots holding 32-64 MB for hours.
 constexpr size_t kHeapTrimFreeThresholdBytes = 32u * 1024 * 1024;
 /// The same threshold on a constrained board (MemoryInfo::is_constrained_device).
-/// Its whole free arena stays under 4 MB at p99, so 32 MB never trims there,
-/// and a trim costs 0.2-0.7 ms on a CC1's Cortex-A7 while returning up to
-/// ~0.9 MB of pages the kernel would otherwise reclaim from Klipper.
+/// Its whole free arena stays under 4 MB at p99, so 32 MB never trims there.
+/// On a CC1 a trim takes 0.3-1.1 ms, and the first one (at the first deep
+/// sample after boot) returns 0.9-1.7 MB of pages the kernel would otherwise
+/// reclaim from Klipper and Moonraker.
 constexpr size_t kHeapTrimFreeThresholdConstrainedBytes = 1u * 1024 * 1024;
 /// Longest the periodic check goes without reading the allocator when the RSS
 /// gives it no reason to (see heap_read_due).
