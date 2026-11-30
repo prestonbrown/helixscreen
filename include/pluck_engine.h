@@ -158,6 +158,74 @@ PluckBackground learn_background(const std::vector<AccelSample>& quiet, float sa
  */
 std::vector<float> hum_near_tone(const PluckBackground& background, float target_hz);
 
+/// Least and most a toolhead line is guarded either side: a stiff toolhead rings in
+/// a sharp line, a damped one in a broad line guarded half its width.
+inline constexpr float kTapGuardHz = 2.0f;
+inline constexpr float kGuardMaxHz = 8.0f;
+/// Good taps that make a fingerprint.
+inline constexpr int kTapsNeeded = 3;
+/// A line dying faster than this (s to 1/e of its level) is a knock, not a belt.
+inline constexpr float kKnockTauS = 0.2f;
+/// A line at twice a fast-dying line this far under it (dB) is the knock's click, not
+/// a belt's pull.
+inline constexpr float kPullGapDb = 12.0f;
+
+/// One line the toolhead rings at by itself.
+struct ToolheadLine {
+    float freq_hz = 0.0f;
+    float tau_s = 0.0f;    ///< ring time, to 1/e of its level
+    float width_hz = 0.0f; ///< full width 6 dB down
+    float guard_hz = 0.0f; ///< read_pluck ignores a tone this close without a clear 2F
+};
+
+/**
+ * @brief How the toolhead rings when tapped: its fingerprint
+ *
+ * The tap is on the toolhead, with no belt plucked, so every line it rings is the
+ * toolhead's own. A belt tone on one of them could be the toolhead ringing along, so
+ * read_pluck counts a tone there only with a clear line at twice it.
+ */
+struct ToolheadPrint {
+    std::vector<ToolheadLine> lines; ///< the main line, the one every good tap rang, first
+    int good = 0;                    ///< taps that rang the main line
+    int bad = 0;                     ///< taps that rang nothing, or rang another spot
+    int soft = 0;                    ///< of the bad, taps that rang nothing
+
+    [[nodiscard]] bool valid() const {
+        return !lines.empty();
+    }
+    /// The toolhead rang nothing on kTapsNeeded taps: too stiff or too damped to ring
+    /// by itself, so there is nothing to guard and plucks are read without a fingerprint.
+    [[nodiscard]] bool stiff() const {
+        return good == 0 && soft >= kTapsNeeded;
+    }
+};
+
+/**
+ * @brief The toolhead's own lines in one tap's ringing, strongest first
+ *
+ * Lines kStrongDb over the noise, up to five. A line with its own line at twice or
+ * half it is a belt the tap set ringing, a line that does not die is a fan, and a
+ * line far wider than its ring time allows is the tap's impulse: none of them is
+ * learned.
+ *
+ * @param ringing The tap's ringing, onset already skipped, as read_pluck takes it
+ * @param background As read_pluck's: learned for the same target and window length
+ */
+std::vector<ToolheadLine> tap_lines(const std::vector<AccelSample>& ringing, float sample_rate,
+                                    float target_hz, const PluckBackground* background = nullptr);
+
+/**
+ * @brief The toolhead's fingerprint from several taps
+ *
+ * The main line is the one rung by the most taps; a tap that did not ring it was on
+ * another spot. The fingerprint keeps the first kTapsNeeded good taps' lines that
+ * two of them rang, each at its median frequency, its longest ring time, and its
+ * widest guard.
+ */
+ToolheadPrint learn_toolhead(const std::vector<std::vector<AccelSample>>& taps, float sample_rate,
+                             float target_hz, const PluckBackground* background = nullptr);
+
 /**
  * @brief Read the belt tone from one pluck's ringing
  *
@@ -167,9 +235,13 @@ std::vector<float> hum_near_tone(const PluckBackground& background, float target
  * @param background Learned for the same target and window length. Null: the
  *        spectrum's own running median (running_median_noise) stands in for the
  *        noise; a background of another grid gives no reading.
+ * @param toolhead The toolhead's fingerprint. Near one of its lines a tone counts
+ *        only with a clear 2F, and a 2F on one of its lines counts no more than
+ *        the tone.
  */
 PluckReading read_pluck(const std::vector<AccelSample>& samples, float sample_rate, float target_hz,
-                        const PluckBackground* background = nullptr);
+                        const PluckBackground* background = nullptr,
+                        const ToolheadPrint* toolhead = nullptr);
 
 /// The band read_pluck computes for a target: the tone band and twice it, with a
 /// margin for the self-noise median.

@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <limits>
 
 namespace helix::calibration {
 
@@ -288,8 +289,318 @@ std::vector<float> hum_near_tone(const PluckBackground& background, float target
     return out;
 }
 
+namespace {
+
+/// The noise a window is judged against: the background when it was learned for this
+/// window's grid and length, the spectrum's own running median without one, and null
+/// for a background of another grid.
+const std::vector<float>* window_noise(const FineSpectrum& s, size_t samples, float sample_rate,
+                                       const PluckBackground* background,
+                                       std::vector<float>& self_noise) {
+    if (background == nullptr) {
+        self_noise = running_median_noise(s, kSelfNoiseHalfWidthHz);
+        return &self_noise;
+    }
+    // Power grows with the window's length, so only a background learned on windows
+    // of this length is this window's noise.
+    if (background->noise.power.size() != s.power.size() ||
+        std::fabs(background->window_s * sample_rate - static_cast<float>(samples)) > 1.0f) {
+        spdlog::warn("[PluckEngine] background learned for {} steps over {:.3f} s, the window has "
+                     "{} steps over {:.3f} s: not this window's background",
+                     background->noise.power.size(), background->window_s, s.power.size(),
+                     static_cast<float>(samples) / sample_rate);
+        return nullptr;
+    }
+    return &background->noise.power;
+}
+
+/// The highest step within half_hz of freq_hz.
+size_t near_step(const FineSpectrum& s, float freq_hz, float half_hz) {
+    const auto reach = static_cast<long>(std::max(1.5f, half_hz / s.step_hz));
+    const auto c = static_cast<long>(s.index(freq_hz));
+    const auto n = static_cast<long>(s.power.size());
+    size_t best = static_cast<size_t>(c);
+    for (long j = std::max(0L, c - reach); j <= std::min(n - 1, c + reach); ++j) {
+        if (s.power[static_cast<size_t>(j)] > s.power[best]) {
+            best = static_cast<size_t>(j);
+        }
+    }
+    return best;
+}
+
+/// Full width of the line at step k where it is 6 dB down.
+float line_width(const FineSpectrum& s, size_t k) {
+    const float level = s.power[k] / 4.0f;
+    size_t i = k;
+    while (i > 0 && s.power[i] > level) {
+        --i;
+    }
+    size_t j = k;
+    while (j + 1 < s.power.size() && s.power[j] > level) {
+        ++j;
+    }
+    return static_cast<float>(j - i) * s.step_hz;
+}
+
+/// A window's first and second halves, each against its own running median: how long
+/// a line rings is read from how much of it is left in the second half.
+struct Halves {
+    FineSpectrum early, late;
+    std::vector<float> early_noise, late_noise;
+    float half_s = 0.0f;
+
+    /// Seconds for the line at freq_hz to fall to 1/e of its level; infinite for a line
+    /// as loud in the second half as in the first, 0 for no line there.
+    [[nodiscard]] float tau(float freq_hz) const {
+        const size_t ke = near_step(early, freq_hz, 0.3f);
+        const size_t kl = near_step(late, freq_hz, 0.3f);
+        const float ee = early.power[ke] / std::max(early_noise[ke], 1e-30f) - 1.0f;
+        const float el = std::max(late.power[kl] / std::max(late_noise[kl], 1e-30f) - 1.0f, 0.1f);
+        if (ee + 1.0f < std::pow(10.0f, kWeakDb / 10.0f)) {
+            return 0.0f;
+        }
+        if (ee <= el) {
+            return std::numeric_limits<float>::infinity();
+        }
+        return 2.0f * half_s / std::log(ee / el); // power falls as e^(-2t/tau)
+    }
+};
+
+Halves halves_of(const std::vector<AccelSample>& samples, float sample_rate, float lo_hz,
+                 float hi_hz) {
+    Halves h;
+    const size_t half = samples.size() / 2;
+    const auto mid = samples.begin() + static_cast<std::ptrdiff_t>(half);
+    h.early = fine_spectrum({samples.begin(), mid}, sample_rate, lo_hz, hi_hz);
+    h.late =
+        fine_spectrum({mid, mid + static_cast<std::ptrdiff_t>(half)}, sample_rate, lo_hz, hi_hz);
+    h.early_noise = running_median_noise(h.early, kSelfNoiseHalfWidthHz);
+    h.late_noise = running_median_noise(h.late, kSelfNoiseHalfWidthHz);
+    h.half_s = static_cast<float>(half) / sample_rate;
+    return h;
+}
+
+} // namespace
+
+std::vector<ToolheadLine> tap_lines(const std::vector<AccelSample>& ringing, float sample_rate,
+                                    float target_hz, const PluckBackground* background) {
+    std::vector<ToolheadLine> out;
+    if (ringing.size() < 8 || !(sample_rate > 0.0f) || !(target_hz > 0.0f)) {
+        return out;
+    }
+    float lo = 0.0f, hi = 0.0f;
+    pluck_spectrum_band(target_hz, &lo, &hi);
+    const FineSpectrum s = fine_spectrum(ringing, sample_rate, lo, hi);
+    if (s.empty()) {
+        return out;
+    }
+    std::vector<float> self_noise;
+    const std::vector<float>* noise =
+        window_noise(s, ringing.size(), sample_rate, background, self_noise);
+    if (noise == nullptr) {
+        return out;
+    }
+    const Halves halves = halves_of(ringing, sample_rate, lo, hi);
+    if (halves.early.power.size() != s.power.size() || halves.late.power.size() != s.power.size()) {
+        return out;
+    }
+    const auto& p = s.power;
+    const size_t n = p.size();
+    auto snr = [&](size_t k) { return p[k] / std::max((*noise)[k], 1e-30f); };
+    const float strong = std::pow(10.0f, kStrongDb / 10.0f);
+    const float weak = std::pow(10.0f, kWeakDb / 10.0f);
+
+    // Real lines only: a local maximum over +-3 Hz that clears the strength rule.
+    const auto w = static_cast<size_t>(3.0f / s.step_hz);
+    auto local_max = [&](size_t k) {
+        if (k < w || k + w >= n) {
+            return false;
+        }
+        return p[k] >= *std::max_element(p.begin() + static_cast<std::ptrdiff_t>(k - w),
+                                         p.begin() + static_cast<std::ptrdiff_t>(k + w + 1));
+    };
+    std::vector<size_t> cands;
+    for (size_t k = w; k + w < n; ++k) {
+        if (local_max(k) && snr(k) >= strong) {
+            cands.push_back(k);
+        }
+    }
+    std::sort(cands.begin(), cands.end(), [&](size_t a, size_t b) { return p[a] > p[b]; });
+
+    // A line of its own at freq_hz, clear of the noise: a belt's F or 2F.
+    auto own = [&](float freq_hz) {
+        if (freq_hz < s.lo_hz || freq_hz > s.freq(n - 1)) {
+            return false;
+        }
+        const size_t j = near_step(s, freq_hz, 0.6f);
+        return snr(j) >= weak && local_max(j);
+    };
+    const auto side = static_cast<size_t>(10.0f / s.step_hz);
+    std::vector<size_t> kept;
+    for (const size_t k : cands) {
+        if (out.size() >= 5) {
+            break;
+        }
+        const float fk = interpolate_peak(s, k);
+        if (std::any_of(out.begin(), out.end(), [&](const ToolheadLine& m) {
+                return std::fabs(fk - m.freq_hz) <= 3.0f * kTapGuardHz;
+            })) {
+            continue;
+        }
+        // Prominent: a dip of 6 dB between it and each stronger line, and 6 dB over
+        // the level 10 Hz away, so a strong line's skirt is not a second line.
+        const bool prominent = std::all_of(kept.begin(), kept.end(), [&](size_t m) {
+            const auto a = static_cast<std::ptrdiff_t>(std::min(k, m));
+            const auto b = static_cast<std::ptrdiff_t>(std::max(k, m));
+            return p[k] >= 4.0f * *std::min_element(p.begin() + a, p.begin() + b + 1);
+        });
+        const float beside = std::min(p[k > side ? k - side : 0], p[std::min(n - 1, k + side)]);
+        if (!prominent || p[k] < 4.0f * beside) {
+            continue;
+        }
+        if (background != nullptr && background->steady[k]) {
+            continue; // a fan
+        }
+        const float tau = halves.tau(fk);
+        // A belt the tap set ringing: a line at twice it, unless that is a knock's
+        // click well under a line that dies fast, or a line at half it.
+        if (own(2.0f * fk)) {
+            const size_t j2 = near_step(s, 2.0f * fk, 0.6f);
+            const bool click =
+                tau < kKnockTauS && snr(j2) * std::pow(10.0f, kPullGapDb / 10.0f) <= snr(k);
+            if (!click) {
+                continue;
+            }
+        }
+        if (fk / 2.0f >= lo && own(fk / 2.0f)) {
+            continue;
+        }
+        if (std::isinf(tau)) {
+            continue;
+        }
+        // Far wider than a mode ringing this long can be (6 dB down: sqrt(3)/(pi tau),
+        // plus the window's own spread): the tap's impulse, no mode.
+        const float width = line_width(s, k);
+        if (tau > 0.0f && width > 2.0f * (std::sqrt(3.0f) / (static_cast<float>(M_PI) * tau) +
+                                          1.0f / halves.half_s)) {
+            continue;
+        }
+        kept.push_back(k);
+        out.push_back({fk, tau, width, std::clamp(width / 2.0f, kTapGuardHz, kGuardMaxHz)});
+    }
+    return out;
+}
+
+ToolheadPrint learn_toolhead(const std::vector<std::vector<AccelSample>>& taps, float sample_rate,
+                             float target_hz, const PluckBackground* background) {
+    ToolheadPrint out;
+    std::vector<std::vector<ToolheadLine>> rung;
+    for (const auto& tap : taps) {
+        rung.push_back(tap_lines(tap, sample_rate, target_hz, background));
+    }
+    auto rings = [](const std::vector<ToolheadLine>& lines, const ToolheadLine& ref) {
+        return std::find_if(lines.begin(), lines.end(), [&](const ToolheadLine& z) {
+            return std::fabs(z.freq_hz - ref.freq_hz) <= ref.width_hz / 2.0f;
+        });
+    };
+    // The spot's line: the one rung by the most taps (ties: the louder, earlier tap's).
+    const ToolheadLine* ref = nullptr;
+    int ref_count = 0;
+    for (const auto& lines : rung) {
+        for (const auto& r : lines) {
+            const auto count = std::count_if(rung.begin(), rung.end(), [&](const auto& other) {
+                return rings(other, r) != other.end();
+            });
+            if (count > ref_count) {
+                ref = &r;
+                ref_count = static_cast<int>(count);
+            }
+        }
+    }
+    std::vector<std::vector<ToolheadLine>> good;
+    for (const auto& lines : rung) {
+        const auto hit = ref != nullptr ? rings(lines, *ref) : lines.end();
+        if (hit == lines.end()) {
+            ++out.bad;
+            out.soft += lines.empty() ? 1 : 0;
+            continue;
+        }
+        if (static_cast<int>(good.size()) < kTapsNeeded) {
+            std::vector<ToolheadLine> g{*hit};
+            for (auto it = lines.begin(); it != lines.end(); ++it) {
+                if (it != hit) {
+                    g.push_back(*it);
+                }
+            }
+            good.push_back(std::move(g));
+        }
+    }
+    out.good = static_cast<int>(good.size());
+    if (good.empty()) {
+        spdlog::debug("[PluckEngine] toolhead: no good tap, {} rang nothing", out.soft);
+        return out;
+    }
+
+    // Lines within twice the least guard across the good taps are one line; it is
+    // kept when two taps rang it, or it is the main line.
+    struct Rung {
+        ToolheadLine line;
+        size_t tap;
+        bool main;
+    };
+    std::vector<Rung> all;
+    for (size_t t = 0; t < good.size(); ++t) {
+        for (size_t i = 0; i < good[t].size(); ++i) {
+            all.push_back({good[t][i], t, i == 0});
+        }
+    }
+    std::sort(all.begin(), all.end(),
+              [](const Rung& a, const Rung& b) { return a.line.freq_hz < b.line.freq_hz; });
+    std::vector<float> mains;
+    for (const auto& g : good) {
+        mains.push_back(g.front().freq_hz);
+    }
+    std::sort(mains.begin(), mains.end());
+    const float main_hz = mains[mains.size() / 2];
+
+    for (size_t a = 0; a < all.size();) {
+        size_t b = a + 1;
+        while (b < all.size() &&
+               all[b].line.freq_hz - all[b - 1].line.freq_hz <= 2.0f * kTapGuardHz) {
+            ++b;
+        }
+        std::vector<size_t> taps_in;
+        std::vector<float> freqs;
+        ToolheadLine merged;
+        bool has_main = false;
+        for (size_t i = a; i < b; ++i) {
+            if (std::find(taps_in.begin(), taps_in.end(), all[i].tap) == taps_in.end()) {
+                taps_in.push_back(all[i].tap);
+            }
+            freqs.push_back(all[i].line.freq_hz);
+            merged.tau_s = std::max(merged.tau_s, all[i].line.tau_s);
+            merged.width_hz = std::max(merged.width_hz, all[i].line.width_hz);
+            merged.guard_hz = std::max(merged.guard_hz, all[i].line.guard_hz);
+            has_main = has_main || all[i].main;
+        }
+        if (taps_in.size() >= std::min<size_t>(2, good.size()) || has_main) {
+            merged.freq_hz = freqs[freqs.size() / 2];
+            out.lines.push_back(merged);
+        }
+        a = b;
+    }
+    const auto main =
+        std::min_element(out.lines.begin(), out.lines.end(), [&](const auto& x, const auto& y) {
+            return std::fabs(x.freq_hz - main_hz) < std::fabs(y.freq_hz - main_hz);
+        });
+    std::rotate(out.lines.begin(), main, main + 1);
+    spdlog::debug("[PluckEngine] toolhead: {} good tap(s), {} bad, main line {:.1f} Hz, {} line(s)",
+                  out.good, out.bad, out.lines.front().freq_hz, out.lines.size());
+    return out;
+}
+
 PluckReading read_pluck(const std::vector<AccelSample>& samples, float sample_rate, float target_hz,
-                        const PluckBackground* background) {
+                        const PluckBackground* background, const ToolheadPrint* toolhead) {
     PluckReading out;
     if (samples.size() < 4 || !(sample_rate > 0.0f) || !(target_hz > 0.0f)) {
         return out;
@@ -301,23 +612,11 @@ PluckReading read_pluck(const std::vector<AccelSample>& samples, float sample_ra
         return out;
     }
 
-    // Power grows with the window's length, so only a background learned on windows
-    // of this length is this pluck's noise.
     std::vector<float> self_noise;
-    const std::vector<float>* noise = nullptr;
-    if (background == nullptr) {
-        self_noise = running_median_noise(s, kSelfNoiseHalfWidthHz);
-        noise = &self_noise;
-    } else if (background->noise.power.size() != s.power.size() ||
-               std::fabs(background->window_s * sample_rate - static_cast<float>(samples.size())) >
-                   1.0f) {
-        spdlog::warn("[PluckEngine] background learned for {} steps over {:.3f} s, the pluck has "
-                     "{} steps over {:.3f} s: not this pluck's background",
-                     background->noise.power.size(), background->window_s, s.power.size(),
-                     static_cast<float>(samples.size()) / sample_rate);
+    const std::vector<float>* noise =
+        window_noise(s, samples.size(), sample_rate, background, self_noise);
+    if (noise == nullptr) {
         return out;
-    } else {
-        noise = &background->noise.power;
     }
 
     const auto n = static_cast<long>(s.power.size());
@@ -336,6 +635,29 @@ PluckReading read_pluck(const std::vector<AccelSample>& samples, float sample_ra
         return best;
     };
 
+    // The toolhead rings at its own lines with nothing at twice them: near one, a tone
+    // counts only with a clear 2F. A 2F on one of them says nothing about a belt, and
+    // there a toolhead line can't be told from its own skirt closer than the window
+    // resolves (a Hann window of T s spreads a line about 2/T Hz).
+    const float strong = std::pow(10.0f, kStrongDb / 10.0f);
+    const float resolve = 2.0f * sample_rate / static_cast<float>(samples.size());
+    auto guarded = [&](float freq_hz, bool twice) {
+        if (toolhead == nullptr) {
+            return false;
+        }
+        return std::any_of(toolhead->lines.begin(), toolhead->lines.end(), [&](const auto& m) {
+            const float g = twice ? std::max(m.guard_hz, resolve) : m.guard_hz;
+            return std::fabs(freq_hz - m.freq_hz) <= g;
+        });
+    };
+    auto tone_and_twice = [&](size_t i, size_t k2, float* s1, float* s2) {
+        *s2 = twice_snr(k2);
+        *s1 = guarded(s.freq(i), false) && *s2 < strong ? 0.0f : snr[i];
+        if (guarded(s.freq(k2), true)) {
+            *s2 = std::min(*s2, *s1);
+        }
+    };
+
     // The tone where F and 2F together stand highest above the noise. log1p keeps
     // one huge line from outscoring a pair that are both clearly there.
     const float band_lo = kToneBandLo * target_hz;
@@ -347,8 +669,10 @@ PluckReading read_pluck(const std::vector<AccelSample>& samples, float sample_ra
         if (2.0f * s.freq(i) > s.freq(s.power.size() - 1)) {
             break;
         }
-        const double score = std::log1p(static_cast<double>(snr[i])) +
-                             std::log1p(static_cast<double>(twice_snr(k2)));
+        float s1 = 0.0f, s2 = 0.0f;
+        tone_and_twice(i, k2, &s1, &s2);
+        const double score =
+            std::log1p(static_cast<double>(s1)) + std::log1p(static_cast<double>(s2));
         if (score > best_score) {
             best_score = score;
             best = i;
@@ -359,8 +683,8 @@ PluckReading read_pluck(const std::vector<AccelSample>& samples, float sample_ra
     }
 
     const size_t k2 = s.index(2.0f * s.freq(best));
-    const float s1 = snr[best];
-    const float s2 = twice_snr(k2);
+    float s1 = 0.0f, s2 = 0.0f;
+    tone_and_twice(best, k2, &s1, &s2);
     out.found = true;
     out.tone_db = db(s1);
     out.twice_db = db(s2);

@@ -24,10 +24,17 @@ and synthetic signals. Synthetic signals may only veto a change, never set a thr
    percentile over overlapping windows, steady fan and motor lines masked (core only, ±1 Hz),
    a hum warning when one sits on F or 2F. Replaces `QuietSpectrum`'s single median.
 3. **Toolhead taps.** Three taps learn the toolhead's lines (frequency, ring time, width) and
-   guard them (2 to 8 Hz). Near a guarded line, F counts only with a clear 2F.
-4. **Ring time.** Per-line decay from the two halves of the window: knock rejection (a tone
-   dying within 0.2 s with no pull at 2F), octave choice (the tone rings at least 1.4× longer
-   than 2F), and the session-adaptive knock gap.
+   guard them (2 to 8 Hz). Near a guarded line, F counts only with a clear 2F. Taps that
+   ring nothing mark the toolhead stiff, and plucks are read without a fingerprint: the
+   reference Voron's toolhead is one (its taps ring nothing 12 dB over the quiet recording
+   past the impact). Left for later: a tap line's rise at the onset (`_rises`, stage 5, which
+   has the samples before the onset), a line on a belt's last reading (stage 6), and the
+   narrow 0.3 Hz guard for long-ringing lines while the tone is picked (stage 7).
+4. **Ring time.** Per-line decay from the two halves of the window (`Halves::tau`, already
+   used by the taps): knock rejection (a tone dying within 0.2 s with no pull at 2F), octave
+   choice (the tone rings at least 1.4× longer than 2F), and the session-adaptive knock gap.
+   Its red tests: `knock_4` of the 2026-11-30 session reads as a clear 86 Hz belt today, and
+   `b_belt_82hz_2` takes its octave at a 110 Hz target.
 5. **Onsets and live readings.** Onsets from the band level (6 dB attack), 30 ms skip, 0.6 s
    window, 0.45 s dead time, readings from 0.12 s after the onset past the pitch glide. Replaces
    the total-RMS gate (`kMinRmsRatio`) and the envelope-shape gate in `PluckDetector`.
@@ -36,7 +43,9 @@ and synthetic signals. Synthetic signals may only veto a change, never set a thr
 7. **Fitting toolhead lines out** (`_refine`). Only when a long-ringing line sits within 4 Hz
    of F or 2F. Measure its CPU cost on CB1 and K1 first.
 8. **UI and hardware.** A panel only after a Voron session that records background, taps and
-   plucks with the USB microphone as reference, run beside Chordata itself. The
+   plucks with a microphone as reference, run beside Chordata itself. The 2026-11-30 session
+   (`tests/fixtures/belt_plucks/voron_2026_11_30/`) covers the recording half, with a phone
+   memo as the microphone; the run beside Chordata is still to do. The
    `BELT_TUNER.md` matrix (fan on/off, knocks, a loose belt, a second machine) gates it.
 
 ## Retired as each stage lands

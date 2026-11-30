@@ -304,3 +304,64 @@ TEST_CASE("read_pluck and fine_spectrum refuse degenerate input",
     CHECK_FALSE(read_pluck(s, kRate, 100.0f, &other_window).found);
     CHECK_FALSE(learn_background(s, kRate, 100.0f, kQuietSamples).valid());
 }
+
+TEST_CASE("tap_lines learns the toolhead's damped line, not a belt the tap set ringing",
+          "[belt_tension][pluck_engine]") {
+    // The toolhead rings briefly at 50 Hz; the tap also set a belt ringing at 88 Hz,
+    // which pulls at 176 Hz too and rings far longer.
+    const auto tap = ringing({{50.0f, 60.0f, 0.08f}, {88.0f, 15.0f, 0.4f}, {176.0f, 15.0f, 0.2f}});
+    const auto lines = tap_lines(tap, kRate, 100.0f);
+    REQUIRE(lines.size() == 1);
+    CHECK(lines[0].freq_hz == Catch::Approx(50.0f).margin(0.2f));
+    CHECK(lines[0].tau_s > 0.0f);
+    CHECK(lines[0].tau_s < kKnockTauS);
+    CHECK(lines[0].guard_hz >= kTapGuardHz);
+    CHECK(lines[0].guard_hz <= kGuardMaxHz);
+}
+
+TEST_CASE("learn_toolhead keeps the line most taps rang and counts the tap that missed it",
+          "[belt_tension][pluck_engine]") {
+    const auto spot = ringing({{70.0f, 60.0f, 0.12f}, {150.0f, 30.0f, 0.1f}});
+    const auto elsewhere = ringing({{120.0f, 60.0f, 0.12f}});
+    const auto print = learn_toolhead({spot, elsewhere, spot, spot}, kRate, 100.0f);
+    REQUIRE(print.valid());
+    CHECK(print.good == 3);
+    CHECK(print.bad == 1);
+    CHECK(print.soft == 0);
+    CHECK(print.lines.front().freq_hz == Catch::Approx(70.0f).margin(0.2f));
+    CHECK(print.lines.size() == 2);
+}
+
+TEST_CASE("read_pluck reads past a toolhead line the taps learned",
+          "[belt_tension][pluck_engine]") {
+    // The toolhead rings far louder than a gentle pluck. Its line has nothing at twice
+    // it, but stands so high that it alone outscores the belt's pair until the taps
+    // say it is the toolhead's.
+    const auto tap = ringing({{70.0f, 300.0f, 0.25f}});
+    const auto print = learn_toolhead({tap, tap, tap}, kRate, 100.0f);
+    REQUIRE(print.valid());
+    const auto pluck = ringing({{70.0f, 300.0f, 0.25f}, {82.0f, 6.0f, 0.4f}, {164.0f, 6.0f, 0.2f}});
+
+    CHECK(read_pluck(pluck, kRate, 100.0f).frequency_hz == Catch::Approx(70.0f).margin(0.3f));
+    const PluckReading r = read_pluck(pluck, kRate, 100.0f, nullptr, &print);
+    REQUIRE(r.found);
+    CHECK(r.clear);
+    // The toolhead line's skirt pulls the peak a few tenths toward it.
+    CHECK(r.frequency_hz == Catch::Approx(82.0f).margin(0.5f));
+}
+
+TEST_CASE("learn_toolhead finds the 2026-11-30 Voron's toolhead too damped to ring",
+          "[belt_tension][pluck_engine]") {
+    // Past the impact itself, none of the four taps rings a line clear of the quiet
+    // recording: there is nothing to guard, and the plucks read as they do without it.
+    float rate = 0.0f;
+    std::vector<std::vector<AccelSample>> taps;
+    for (const char* name : {"tap_1.csv", "tap_2.csv", "tap_3.csv", "tap_4.csv"}) {
+        taps.push_back(session_ring(name, &rate));
+    }
+    const PluckBackground background = session_background(rate);
+    const ToolheadPrint print = learn_toolhead(taps, rate, kSessionTarget, &background);
+    CHECK_FALSE(print.valid());
+    CHECK(print.stiff());
+    CHECK(print.soft == 4);
+}
