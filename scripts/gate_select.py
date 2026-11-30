@@ -138,6 +138,8 @@ STAGE_TRIGGERS = {
     # check_no_mocks.py compiles the branch's packaged units with mocks off.
     'no-mocks': ('src/', 'include/', 'Makefile', 'mk/', 'lv_conf.h',
                  'scripts/check_no_mocks.py'),
+    # The release link drops src/remote/ and the mocks, so any source or build change can break it.
+    'packaging-link': ('src/', 'include/', 'Makefile', 'mk/', 'lv_conf.h', 'lib/', 'patches/'),
 }
 
 # tests/python reads scripts/ and the repo data the scripts process. A change
@@ -158,7 +160,7 @@ PYTHON_CXX_READERS = (
 # Stages each step of the gate has, in the gate's order.
 STAGES = ('app-build', 'ci-shards', 'slow', 'bats', 'ui', 'plugin', 'python',
           'theme-tokens', 'xml-schema', 'lint-xml', 'lvgl-event-codes', 'no-mocks',
-          'splash-link', 'quality')
+          'splash-link', 'packaging-link', 'quality')
 
 # helix-splash and helix-watchdog: the makefiles naming their sources, the
 # dependency-file directories the app build leaves those sources' .d in, and
