@@ -992,3 +992,23 @@ TEST_CASE("should_release_heap_on_pressure: each rise releases once, a held leve
         CHECK(should_release_heap_on_pressure(state, L::warning, 2 * kHeapReleaseRearmMs + 1));
     }
 }
+
+TEST_CASE("keeps_closed_ui_trees: only a good-tier board with memory to spare",
+          "[memory_monitor]") {
+    MemoryInfo info;
+    info.available_kb = 300 * 1024;
+
+    info.total_kb = 128 * 1024; // CC1, AD5M
+    CHECK_FALSE(info.keeps_closed_ui_trees());
+    info.total_kb = 400 * 1024; // normal tier
+    CHECK_FALSE(info.keeps_closed_ui_trees());
+    info.total_kb = 470 * 1024; // 512 MB class
+    CHECK(info.keeps_closed_ui_trees());
+
+    info.available_kb = 40 * 1024; // the same board while memory is low
+    CHECK_FALSE(info.keeps_closed_ui_trees());
+
+    info.total_kb = 0; // unreadable
+    info.available_kb = 0;
+    CHECK_FALSE(info.keeps_closed_ui_trees());
+}

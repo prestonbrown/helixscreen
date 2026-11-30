@@ -617,10 +617,17 @@ void AmsPanel::on_deactivating(DeactivateReason) {
     spdlog::debug("[{}] Deactivated", get_name());
 }
 
+helix::MemoryInfo (*AmsPanel::memory_info_source_)() = helix::get_system_memory_info;
+
+bool AmsPanel::keeps_closed_trees() {
+    return memory_info_source_().keeps_closed_ui_trees();
+}
+
 void AmsPanel::run_close() {
     if (auto* p = get_existing_ams_panel()) {
         p->on_closed();
     }
+    helix::ui::release_closed_ams_trees();
 }
 
 void AmsPanel::hand_off_if_multi_unit(const helix::AmsSystemInfo& info) {
@@ -657,7 +664,7 @@ bool AmsPanel::rebuild() {
     if (!panel_ || helix::nav::is_showing(panel_)) {
         return false;
     }
-    destroy_ams_panel_ui();
+    helix::ui::destroy_ams_panel_ui();
     return true;
 }
 
@@ -1427,14 +1434,28 @@ static int s_ams_panel_theme_gen = 0;
 //   2. clear_panel_reference() as the before-delete hook — it destroys the
 //      sidebar/context-menu/modal sub-objects that own widgets in this
 //      subtree, so it must run while the tree is still attached.
-void destroy_ams_panel_ui() {
+namespace {
+void teardown_ams_panel_ui(bool keep_if_showing);
+} // namespace
+
+void helix::ui::destroy_ams_panel_ui() {
+    teardown_ams_panel_ui(false);
+}
+
+namespace {
+
+void teardown_ams_panel_ui(bool keep_if_showing) {
+    auto hooks = helix::ui::TeardownHooks::before([]() {
+        if (auto* panel = helix::lazy_global_if_exists<AmsPanel>()) {
+            panel->clear_panel_reference();
+        }
+    });
+    if (keep_if_showing) {
+        hooks.keep_after_drain = []() { return helix::nav::is_showing(s_ams_panel_obj); };
+    }
     helix::ui::teardown_overlay_ui(s_ams_panel_obj, "AmsPanel",
                                    helix::ui::TeardownDelete::DetachSubtree, nullptr,
-                                   helix::ui::TeardownHooks::before([]() {
-                                       if (auto* panel = helix::lazy_global_if_exists<AmsPanel>()) {
-                                           panel->clear_panel_reference();
-                                       }
-                                   }));
+                                   std::move(hooks));
 
     helix::ui::SideBand::notify_released(helix::ui::SideBandContent::Ams);
 
@@ -1442,14 +1463,22 @@ void destroy_ams_panel_ui() {
     // Note: the AmsPanel instance stays for state preservation
 }
 
+} // namespace
+
+void helix::ui::drop_hidden_ams_panel_ui() {
+    if (s_ams_panel_obj && !helix::nav::is_showing(s_ams_panel_obj)) {
+        teardown_ams_panel_ui(true);
+    }
+}
+
 AmsPanel& get_global_ams_panel() {
     AmsPanel& panel = helix::lazy_global_with_teardown<AmsPanel>(
-        "AmsPanel", destroy_ams_panel_ui, get_printer_state(), get_moonraker_api());
+        "AmsPanel", helix::ui::destroy_ams_panel_ui, get_printer_state(), get_moonraker_api());
 
     const int theme_gen = lv_subject_get_int(theme_manager_get_changed_subject());
     if (s_ams_panel_obj && s_ams_panel_theme_gen != theme_gen &&
         !helix::nav::is_showing(s_ams_panel_obj)) {
-        destroy_ams_panel_ui();
+        helix::ui::destroy_ams_panel_ui();
     }
 
     // Lazy create the panel UI if not yet created
@@ -1474,8 +1503,9 @@ AmsPanel& get_global_ams_panel() {
             panel.setup(s_ams_panel_obj, screen);
             lv_obj_set_hidden(s_ams_panel_obj, true); // Hidden by default
 
-            // Kept alive between opens: building it is most of an open's cost on
-            // slow hardware. Closing runs AmsPanel::on_closed(); memory pressure, a
+            // Kept alive between opens where keeps_closed_trees() holds: building
+            // it is most of an open's cost on slow hardware. Closing runs
+            // AmsPanel::on_closed(); a close on a smaller board, memory pressure, a
             // theme change, a hot reload, a printer switch and the unit-count flip
             // drop the tree. open_ams_detail_panel() registers the overlay and its
             // close callback on every open.

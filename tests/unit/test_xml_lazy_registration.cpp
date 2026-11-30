@@ -9,10 +9,12 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_fixtures.h"
+#include "../test_helpers/navigation_manager_test_access.h"
 #include "core/data_root_resolver.h"
 #include "core/static_subject_registry.h"
 #include "core/subject.h"
 #include "core/update_queue.h"
+#include "memory_utils.h"
 #include "xml_hot_reloader.h"
 #include "xml_registration.h"
 
@@ -215,6 +217,16 @@ TEST_CASE_METHOD(LazyXmlFixture, "a component file that does not parse is read o
     CHECK_FALSE(is_registered("lazy_probe_broken"));
 }
 
+TEST_CASE_METHOD(LazyXmlFixture, "an idle release does not probe a name with no file again",
+                 "[xml][lazy]") {
+    CHECK(lv_xml_component_get_scope("lazy_probe_absent") == nullptr);
+    // A file appearing now would register on a second probe.
+    write("lazy_probe_absent.xml", component_with_label("late"));
+    helix::unregister_idle_xml_components();
+    CHECK(lv_xml_component_get_scope("lazy_probe_absent") == nullptr);
+    CHECK_FALSE(is_registered("lazy_probe_absent"));
+}
+
 TEST_CASE_METHOD(LazyXmlFixture,
                  "after a layout change an idle component registers again from its file",
                  "[xml][lazy]") {
@@ -234,6 +246,44 @@ TEST_CASE_METHOD(LazyXmlFixture,
         static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "lazy_probe_resized", nullptr));
     REQUIRE(after != nullptr);
     CHECK(label_text(after) == "after");
+}
+
+TEST_CASE_METHOD(LazyXmlFixture, "a component no widget uses goes once overlay closes settle",
+                 "[xml][lazy]") {
+    write("lazy_probe_closed.xml", component_with_label("closed"));
+    auto* obj = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "lazy_probe_closed", nullptr));
+    REQUIRE(obj != nullptr);
+    lv_obj_delete(obj);
+    REQUIRE(is_registered("lazy_probe_closed"));
+
+    NavigationManagerTestAccess::request_heap_trim(NavigationManager::instance());
+    process_lvgl(static_cast<int>(helix::kHeapTrimSettleMs) - 500);
+    CHECK(is_registered("lazy_probe_closed"));
+    process_lvgl(1000);
+    CHECK_FALSE(is_registered("lazy_probe_closed"));
+}
+
+TEST_CASE_METHOD(LazyXmlFixture, "a heap trim waiting for its floor releases components once",
+                 "[xml][lazy]") {
+    if (!helix::heap_trim_supported()) {
+        SKIP("no malloc_trim: nothing retries");
+    }
+    auto& nav = NavigationManager::instance();
+    // Two settles inside kHeapTrimMinIntervalMs: the second trim is not due yet
+    // and retries every settle period.
+    NavigationManagerTestAccess::request_heap_trim(nav);
+    process_lvgl(static_cast<int>(helix::kHeapTrimSettleMs) + 100);
+    NavigationManagerTestAccess::request_heap_trim(nav);
+    process_lvgl(static_cast<int>(helix::kHeapTrimSettleMs) + 100);
+
+    write("lazy_probe_retry.xml", component_with_label("retry"));
+    auto* obj = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "lazy_probe_retry", nullptr));
+    REQUIRE(obj != nullptr);
+    lv_obj_delete(obj);
+
+    // A retry is not a close: what registered since stays until the next one.
+    process_lvgl(static_cast<int>(helix::kHeapTrimSettleMs) + 100);
+    CHECK(is_registered("lazy_probe_retry"));
 }
 
 TEST_CASE_METHOD(LazyXmlFixture, "a layout change keeps a component with a live instance",

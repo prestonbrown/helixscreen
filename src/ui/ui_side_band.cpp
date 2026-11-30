@@ -477,6 +477,16 @@ bool SideBand::take_open_request(SideBandContent content) {
     return false;
 }
 
+bool SideBand::takes_released(SideBandContent content) {
+    for (SideBand* band : live_bands()) {
+        if (band->content_ == content && band->host_active_ && band->shows_ &&
+            !band->live_hosted()) {
+            return true;
+        }
+    }
+    return false;
+}
+
 void SideBand::notify_released(SideBandContent content) {
     for (SideBand* band : live_bands()) {
         if (band->content_ != content) {

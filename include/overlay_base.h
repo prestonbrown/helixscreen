@@ -569,6 +569,10 @@ struct TeardownHooks {
     /// covers the heap-owned ones such as PluginSettingsOverlay, held by
     /// PluginHost.
     std::optional<helix::LifetimeToken> owner{};
+    /// Asked right after the step-1 drain: true stops the teardown and keeps the
+    /// tree. A drop of a hidden tree passes one, since the drained work can open
+    /// the tree again.
+    std::function<bool()> keep_after_drain{};
 
     static TeardownHooks before(std::function<void()> fn) {
         return {std::move(fn), nullptr};

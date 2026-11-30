@@ -7,7 +7,8 @@
  *
  * Building the panel is most of an open's cost on slow hardware, so a close keeps
  * the widget tree and frees only the path canvas buffer. A theme change, a slot
- * count change and a printer switch each still reach the cached tree.
+ * count change and a printer switch each still reach the cached tree. A board
+ * below the good RAM tier gives the tree back on close instead.
  */
 
 #include "ui_ams_sidebar.h"
@@ -33,6 +34,7 @@
 #include "display_settings_manager.h"
 #include "memory_monitor.h"
 #include "src/ui/filament/ui_filament_path_internal.h"
+#include "src/ui/filament/ui_spool_canvas_internal.h"
 #include "theme_manager.h"
 
 #include <algorithm>
@@ -43,6 +45,21 @@
 using namespace helix;
 
 namespace {
+
+MemoryInfo good_tier_host() {
+    MemoryInfo info;
+    info.total_kb = 4 * 1024 * 1024;
+    info.available_kb = 3 * 1024 * 1024;
+    return info;
+}
+
+/// A 128 MB board with memory to spare: below the tier that keeps closed trees.
+MemoryInfo small_board_host() {
+    MemoryInfo info;
+    info.total_kb = 128 * 1024;
+    info.available_kb = 80 * 1024;
+    return info;
+}
 
 /// NavigationManager seeded the way the app has it, animations off, an AFC mock
 /// backend, and the AMS panel opened and closed the way a user does.
@@ -58,6 +75,7 @@ class AmsKeepAliveFixture : public LVGLUITestFixture {
         panels[static_cast<int>(PanelId::Controls)] = lv_obj_create(test_screen());
         NavigationManager::instance().set_panels(panels);
 
+        AmsPanelTestAccess::set_memory_info_source(good_tier_host);
         backend_ = use_backend(4);
     }
 
@@ -65,6 +83,7 @@ class AmsKeepAliveFixture : public LVGLUITestFixture {
         helix::ui::destroy_static_panels();
         drain();
         AmsState::instance().set_backend(nullptr);
+        AmsPanelTestAccess::set_memory_info_source(get_system_memory_info);
         DisplaySettingsManager::instance().set_animations_enabled(animations_were_enabled_);
     }
 
@@ -344,6 +363,64 @@ TEST_CASE_METHOD(AmsKeepAliveFixture,
     CHECK(helix::nav::is_showing(overview->get_panel()));
 }
 
+TEST_CASE_METHOD(AmsKeepAliveFixture, "AmsPanel: a small board drops the panel on close",
+                 "[ams][keep_alive]") {
+    AmsPanelTestAccess::set_memory_info_source(small_board_host);
+    open();
+    lv_obj_t* root = panel_obj();
+    REQUIRE(root != nullptr);
+
+    REQUIRE(helix::ui::spool_render_cache_bytes() > 0);
+
+    close();
+    CHECK(panel_obj() == nullptr);
+    CHECK(helix::ui::spool_render_cache_bytes() == 0);
+
+    // The next open builds it again.
+    open();
+    REQUIRE(panel_obj() != nullptr);
+    CHECK(helix::nav::is_showing(panel_obj()));
+}
+
+TEST_CASE_METHOD(AmsKeepAliveFixture,
+                 "AmsPanel: a small board keeps the panel while an operation holds the system",
+                 "[ams][keep_alive]") {
+    AmsPanelTestAccess::set_memory_info_source(small_board_host);
+    open();
+    lv_obj_t* root = panel_obj();
+    REQUIRE(root != nullptr);
+    lv_subject_t* action = AmsState::instance().get_ams_action_subject();
+    REQUIRE(action != nullptr);
+    lv_subject_set_int(action, static_cast<int>(AmsAction::LOADING));
+
+    close();
+    CHECK(panel_obj() == root);
+    lv_subject_set_int(action, static_cast<int>(AmsAction::IDLE));
+}
+
+TEST_CASE("ams_close_drops_trees: only an idle small board with no modal", "[ams][keep_alive]") {
+    using helix::ui::ams_close_drops_trees;
+    CHECK(ams_close_drops_trees(/*keep_trees*/ false, AmsAction::IDLE, /*modal_open*/ false));
+    CHECK(ams_close_drops_trees(false, AmsAction::ERROR, false));
+    CHECK_FALSE(ams_close_drops_trees(/*keep_trees*/ true, AmsAction::IDLE, false));
+    CHECK_FALSE(ams_close_drops_trees(false, AmsAction::UNLOADING, false));
+    CHECK_FALSE(ams_close_drops_trees(false, AmsAction::PAUSED, false));
+    CHECK_FALSE(ams_close_drops_trees(false, AmsAction::IDLE, /*modal_open*/ true));
+}
+
+TEST_CASE_METHOD(AmsKeepAliveFixture, "AmsOverviewPanel: a small board drops the overview on close",
+                 "[ams][keep_alive]") {
+    AmsPanelTestAccess::set_memory_info_source(small_board_host);
+    backend_ = use_backend(4, /*multi_unit*/ true);
+    open();
+    auto* overview = helix::lazy_global_if_exists<AmsOverviewPanel>();
+    REQUIRE(overview != nullptr);
+    REQUIRE(overview->get_panel() != nullptr);
+
+    close();
+    CHECK(overview->get_panel() == nullptr);
+}
+
 TEST_CASE_METHOD(AmsKeepAliveFixture, "AMS: critical memory pressure drops the hidden panel",
                  "[ams][keep_alive]") {
     open();
@@ -449,4 +526,40 @@ TEST_CASE_METHOD(AmsKeepAliveFixture, "AmsPanel: a stale close callback re-arms 
 
     close();
     CHECK_FALSE(AmsPanelTestAccess::is_open(*panel));
+}
+
+TEST_CASE_METHOD(AmsKeepAliveFixture,
+                 "AmsPanel: on a small board a re-armed close still drops the panel",
+                 "[ams][keep_alive]") {
+    AmsPanelTestAccess::set_memory_info_source(small_board_host);
+    open();
+    lv_obj_t* root = panel_obj();
+    REQUIRE(root != nullptr);
+
+    // A stale close callback runs while the panel shows: the tree stays, and the
+    // close it re-arms is the one that releases it.
+    helix::nav::clear_on_close(root);
+    AmsPanel::run_close();
+    REQUIRE(panel_obj() == root);
+
+    close();
+    CHECK(panel_obj() == nullptr);
+}
+
+TEST_CASE_METHOD(AmsKeepAliveFixture, "AMS: a drop whose drain runs a queued open keeps the tree",
+                 "[ams][keep_alive]") {
+    open();
+    close();
+    lv_obj_t* root = panel_obj();
+    REQUIRE(root != nullptr);
+    REQUIRE_FALSE(helix::nav::is_showing(root));
+
+    // The open is queued behind nothing and runs inside the drop's drain.
+    helix::ui::queue_update("test::reopen", []() { navigate_to_ams_panel(); });
+    helix::ui::drop_hidden_ams_panel_ui();
+    drain();
+    process_lvgl(50);
+
+    CHECK(panel_obj() == root);
+    CHECK(helix::nav::is_showing(root));
 }

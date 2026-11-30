@@ -50,6 +50,15 @@ MemoryInfo low_memory_host() {
     return info;
 }
 
+/// A 128 MB board between pressure spikes: memory is not low, but the tier is small.
+MemoryInfo small_board_host() {
+    MemoryInfo info;
+    info.total_kb = 128 * 1024;
+    info.available_kb = 80 * 1024;
+    info.free_kb = 40 * 1024;
+    return info;
+}
+
 MemoryInfo roomy_host() {
     MemoryInfo info;
     info.total_kb = 4 * 1024 * 1024;
@@ -272,6 +281,28 @@ TEST_CASE_METHOD(PrintStatusCloseFixture, "Print status decides from available m
     SECTION("memory frees up after the tree was created") {
         lv_obj_t* tree = open_print_status();
         use_memory(roomy_host);
+        close_print_status(tree);
+
+        CHECK(PrintStatusPanel::get_cached_overlay() == tree);
+    }
+}
+
+TEST_CASE_METHOD(PrintStatusCloseFixture,
+                 "A small board gives the print status tree back at close with memory to spare",
+                 "[print_status][destroy_on_close]") {
+    use_memory(small_board_host);
+
+    SECTION("no job: the tree goes") {
+        set_wire_state(PrintJobState::COMPLETE);
+        lv_obj_t* tree = open_print_status();
+        close_print_status(tree);
+
+        CHECK(PrintStatusPanel::get_cached_overlay() == nullptr);
+    }
+
+    SECTION("a job holding the machine keeps it") {
+        set_wire_state(PrintJobState::PRINTING);
+        lv_obj_t* tree = open_print_status();
         close_print_status(tree);
 
         CHECK(PrintStatusPanel::get_cached_overlay() == tree);
