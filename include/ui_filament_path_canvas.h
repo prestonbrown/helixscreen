@@ -183,6 +183,15 @@ float ui_filament_path_canvas_fan_growth(lv_obj_t* obj);
 void ui_filament_path_canvas_set_active_slot(lv_obj_t* obj, int slot);
 
 /**
+ * @brief Name a lane an operation works that is not the active one (a lane being ejected)
+ *
+ * While an operation runs, the flow chevrons also stream along that lane's own filled run,
+ * never the trunk or toolhead; the active route keeps its own. Naming a new lane mid-operation
+ * restarts the stream. -1: none.
+ */
+void ui_filament_path_canvas_set_working_slot(lv_obj_t* obj, int slot);
+
+/**
  * @brief Set the current filament segment position
  *
  * @param obj The filament_path_canvas widget
@@ -471,6 +480,10 @@ void ui_filament_path_canvas_set_hub_sensor(lv_obj_t* obj, bool has_sensor, bool
  */
 void ui_filament_path_canvas_set_bowden_fill(lv_obj_t* obj, int percent);
 
+/// How long the backend expects a bowden move to take, in ms (-1: unknown): paces the
+/// simulated tip of a load or unload across the bowden.
+void ui_filament_path_canvas_set_bowden_move_ms(lv_obj_t* obj, int ms);
+
 /**
  * @brief Set where the spool box's front edge sits, in pixels below the slot
  *        grid's top (INT32_MIN for no box): the lanes enter the path there and
@@ -505,6 +518,16 @@ int ui_filament_path_canvas_get_manual_motion(lv_obj_t* obj);
 
 /// Whether the flow chevrons currently travel back toward the spool.
 bool ui_filament_path_canvas_flow_reversed(lv_obj_t* obj);
+
+/**
+ * @brief Name the filament operation the system is running
+ *
+ * @p action is a helix::AmsAction value. LOADING and UNLOADING start the flow
+ * chevrons, toward the nozzle and back toward the spool, for as long as the
+ * operation runs, along the filled part of the active path only; any other
+ * action ends the stream once the running segment slide finishes.
+ */
+void ui_filament_path_canvas_set_action(lv_obj_t* obj, int action);
 
 /**
  * @brief Set buffer fault state for hub tinting
@@ -675,8 +698,13 @@ void ui_filament_path_canvas_set_eject_mode(lv_obj_t* obj, bool eject);
  *
  * @param obj The filament_path_canvas widget
  * @param has_sensor true when the unit has a toolhead sensor
+ * @param triggered true when that sensor reads filament. With no lane on the
+ *        trunk and the system's error at the toolhead, the band and the run
+ *        into the nozzle show the fault, and a tap on the head reaches the
+ *        toolhead callback with slot -1.
  */
-void ui_filament_path_canvas_set_toolhead_sensor(lv_obj_t* obj, bool has_sensor);
+void ui_filament_path_canvas_set_toolhead_sensor(lv_obj_t* obj, bool has_sensor,
+                                                 bool triggered = false);
 
 /**
  * @brief Set click callback for the selector/hub box
@@ -755,6 +783,8 @@ bool recorded_box_hit(lv_point_t p, const lv_area_t& box, lv_point_t rendered_or
 /// "+N units" chip) takes as a tap target, however small it draws: a finger's width. The unit
 /// view's and the overview's paths both use it.
 inline constexpr int32_t kPathFingerPx = 44;
+/// How far past the drawn head a tap still reaches a faulted head: short of the hub box above.
+inline constexpr int32_t kToolheadTapMarginPx = 8;
 
 /// What a tap on a PARALLEL path landed on.
 enum class ParallelTapTarget : uint8_t {

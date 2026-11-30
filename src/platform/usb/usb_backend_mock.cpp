@@ -15,7 +15,6 @@ UsbBackendMock::UsbBackendMock() : running_(false) {
 }
 
 UsbBackendMock::~UsbBackendMock() {
-    // Signal demo thread to stop and wait for it
     demo_cancelled_.store(true);
     if (demo_thread_.joinable()) {
         demo_thread_.join();
@@ -36,7 +35,6 @@ UsbError UsbBackendMock::start() {
     spdlog::debug("[UsbBackendMock] Started - mock USB monitoring active");
 
     // Schedule demo drives to be added after UI is ready (1.5s delay)
-    // This matches the timing previously done in subject_initializer.cpp
     demo_cancelled_.store(false);
     demo_thread_ = helix::make_thread([this]() {
         // Sleep in small increments to allow cancellation
@@ -103,7 +101,6 @@ UsbError UsbBackendMock::scan_for_gcode(const std::string& mount_path,
                         "USB monitoring not active");
     }
 
-    // Check if drive exists
     auto drive_it = std::find_if(drives_.begin(), drives_.end(), [&mount_path](const UsbDrive& d) {
         return d.mount_path == mount_path;
     });
@@ -113,7 +110,6 @@ UsbError UsbBackendMock::scan_for_gcode(const std::string& mount_path,
                         "USB drive not connected");
     }
 
-    // Return mock files for this drive
     auto files_it = mock_files_.find(mount_path);
     if (files_it != mock_files_.end()) {
         files = files_it->second;
@@ -131,7 +127,6 @@ void UsbBackendMock::simulate_drive_insert(const UsbDrive& drive) {
     {
         std::lock_guard<std::mutex> lock(mutex_);
 
-        // Check if drive already exists
         auto it = std::find_if(drives_.begin(), drives_.end(), [&drive](const UsbDrive& d) {
             return d.mount_path == drive.mount_path;
         });
@@ -196,12 +191,10 @@ void UsbBackendMock::clear_all() {
 }
 
 void UsbBackendMock::add_demo_drives() {
-    // Add a demo USB drive with realistic G-code files
     UsbDrive demo_drive("/media/usb0", "/dev/sda1", "PRINT_FILES");
 
     simulate_drive_insert(demo_drive);
 
-    // Add demo G-code files
     int64_t now = std::time(nullptr);
     std::vector<UsbGcodeFile> demo_files = {
         {"/media/usb0/benchy.gcode", "benchy.gcode", 2ULL * 1024 * 1024, now - 86400},

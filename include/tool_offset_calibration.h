@@ -96,6 +96,20 @@ std::string subset_gcode(const Procedure& procedure, const std::vector<int>& hea
 /// or paused.
 const char* start_refusal(const Procedure& procedure, bool homed, bool job_holds_machine);
 
+/// One head's offset after a run, relative to head 0, in microns.
+struct HeadOffset {
+    int tool = -1;
+    int x_um = 0;
+    int y_um = 0;
+    int z_um = 0;
+    /// The head every offset is measured from, zero on every axis by definition
+    bool reference = false;
+    /// The run said it left this head out: it keeps the position it had and is
+    /// offset from the reference as that stands now. False for a head the run
+    /// measured, and for one whose line the screen missed.
+    bool skipped = false;
+};
+
 /// One step of a PrinterPrompt procedure's run that a printer narrates on the
 /// console, in firmware-neutral terms. Positions are microns.
 struct ProgressEvent {
@@ -105,6 +119,7 @@ struct ProgressEvent {
         Measured, ///< The target's position was measured
         Complete, ///< Every offset is written
         Refused,  ///< The macro declined to run ("Nothing was done"); `text` says why
+        Results,  ///< After Complete: every head's stored offset, in `offsets`
     };
     Kind kind = Kind::Started;
     int tool = -1;        ///< The head, or -1 for the station and for Complete
@@ -113,6 +128,9 @@ struct ProgressEvent {
     std::optional<int> y_um;
     std::optional<int> z_um;
     std::string text; ///< Refused: the firmware's own sentence
+    /// Results: every head, head 0 first, each relative to head 0 (so head 0
+    /// reads zero on every axis)
+    std::vector<HeadOffset> offsets;
 };
 
 /// Cheap check that a console line may be a progress line. Safe on any thread
@@ -128,7 +146,9 @@ void set_progress_sink(ProgressSink sink);
 
 /// Parse @p line and hand the step to the sink. True when the line was a step of
 /// a run; a completion sentence with no run in progress, or after the run has
-/// been silent too long to still be going, is not one. Main thread.
+/// been silent too long to still be going, is not one. The stored positions the
+/// printer echoes right after the completion sentence are collected, not handed
+/// on one by one: the last of them sends a single Results event. Main thread.
 bool report_progress_line(const std::string& line, std::chrono::steady_clock::time_point now =
                                                        std::chrono::steady_clock::now());
 

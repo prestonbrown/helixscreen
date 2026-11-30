@@ -4,6 +4,7 @@
 #include "system/terminal_screen.h"
 
 #include "helix_features.h"
+#include "terminal_utf8.h"
 
 #if HELIX_HAS_HOST_TERMINAL
 
@@ -45,41 +46,6 @@ void trim_trailing_blanks(std::string& s) {
 
 VTermModifier modifier(bool ctrl) {
     return ctrl ? VTERM_MOD_CTRL : VTERM_MOD_NONE;
-}
-
-/// Decode one UTF-8 sequence starting at @p i, advancing @p i past it. A malformed
-/// byte decodes as U+FFFD and advances by one.
-std::uint32_t next_codepoint(std::string_view s, std::size_t& i) {
-    const auto b0 = static_cast<unsigned char>(s[i]);
-    int len = 1;
-    std::uint32_t cp = b0;
-    if (b0 >= 0xF0 && b0 < 0xF8) {
-        len = 4;
-        cp = b0 & 0x07;
-    } else if (b0 >= 0xE0) {
-        len = 3;
-        cp = b0 & 0x0F;
-    } else if (b0 >= 0xC0) {
-        len = 2;
-        cp = b0 & 0x1F;
-    } else if (b0 >= 0x80) {
-        ++i;
-        return 0xFFFD;
-    }
-    if (i + static_cast<std::size_t>(len) > s.size()) {
-        ++i;
-        return 0xFFFD;
-    }
-    for (int k = 1; k < len; ++k) {
-        const auto b = static_cast<unsigned char>(s[i + static_cast<std::size_t>(k)]);
-        if ((b & 0xC0) != 0x80) {
-            ++i;
-            return 0xFFFD;
-        }
-        cp = (cp << 6) | (b & 0x3F);
-    }
-    i += static_cast<std::size_t>(len);
-    return cp;
 }
 
 } // namespace

@@ -56,9 +56,14 @@ struct SystemPathData {
     // Each unit's furthest-loaded lane: how far it reached and its color.
     PathSegment unit_lane_segment[kMaxUnits] = {};
     uint32_t unit_lane_color[kMaxUnits] = {};
+    // How far the lane a tool holds reached, read at that tool (a parked tool loaded to its
+    // nozzle reads NOZZLE), and that lane's color. Per physical tool.
+    PathSegment tool_lane_segment[kMaxTools] = {};
+    uint32_t tool_lane_color[kMaxTools] = {};
 
     // Toolhead sensor state
-    bool has_toolhead_sensor = false; // System has a toolhead entry sensor
+    bool has_toolhead_sensor = false;       // System has a toolhead entry sensor
+    bool toolhead_sensor_triggered = false; // and it reads filament now
 
     // The buffer between the hub and the nozzle (single-toolhead layout): the same
     // box the unit view draws for the system reading, so its label and severity

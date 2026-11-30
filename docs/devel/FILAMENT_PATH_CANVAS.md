@@ -395,21 +395,34 @@ which lanes show one (none for an empty lane) are the unit view's: FILAMENT_MANA
   top, one trunk route runs hub bottom → nozzle top (styled from the first hub
   lane that reached the nozzle), direct lanes run entry → sensor → their own
   nozzle top.
-- **Span tags.** Each run is tagged with the `PathSegment` at which it fills:
-  spool entry → prep `SPOOL`; prep → hub entry / selector top `LANE`; hub or
+- **Span tags.** Each run is tagged with a `PathSegment` for errors: spool
+  entry → prep `SPOOL`; prep → hub entry / selector top `LANE`; hub or
   selector interior `HUB`; hub bottom → bypass merge (or the toolhead when the
   bypass is hidden) `OUTPUT`; merge → toolhead sensor `TOOLHEAD`; toolhead →
-  inlet `NOZZLE`. `span_style()` turns a tag, how far the lane's filament
-  reached, whether it is the active route and the error segment into a
-  `SpanStyle` (`Plain`/`Active`/`Error` walls, bore, filled, painted). The hub
-  interior is `painted = false` under the opaque HUB box; the LINEAR selector
-  passage is painted and shows through the 60% selector. PARALLEL and MIXED
-  lanes are `SPOOL` down to their sensor and through the hub fan, `NOZZLE` from
-  the sensor (or the hub bottom) to the nozzle top.
+  inlet `NOZZLE`. **A run fills only once the sensor at its far end reads
+  filament**, so no tube, and no flow chevron, shows filament past the
+  furthest sensor that read it: `span_style(tag, until, ...)` takes that
+  sensor as `until`. Spool → prep fills at `PREP`; prep → the load sensor
+  drawn on the tube at `LANE`; on to the hub, and through it, at `OUTPUT`
+  when the hub has a sensor (else `HUB`); the bowden at `TOOLHEAD`. A measured
+  bowden position never moves this fill: it moves the operation's tip. `span_style()` turns the tag,
+  that sensor, how far the lane's filament reached, whether it is the active
+  route and the error segment into a `SpanStyle` (`Plain`/`Active`/`Error`
+  walls, bore, filled, painted). The hub interior is `painted = false` under
+  the opaque HUB box; the LINEAR selector passage is painted and shows through
+  the 60% selector. PARALLEL lanes fill down to their head at `TOOLHEAD`
+  (`kParallelRunUntil`) and MIXED lanes down to their sensor at `TOOLHEAD`,
+  the hub fan at `NOZZLE`; `NOZZLE` from the sensor (or the hub bottom) to the
+  nozzle top. The system overview follows the same rule: no sensor stands
+  between a unit's card and the toolhead, so its unit lines, trunk and head
+  outlets fill at `TOOLHEAD`, never from a unit's hub reading alone.
 - **Bands.** Clamp bands replace the sensor dots: prep (per slot with a prep
-  sensor), hub entry (HUB), output (hub bottom, not on-toolhead), bypass merge
+  sensor), hub entry (HUB), output (hub bottom, not on-toolhead; Error when an
+  error at the hub has no lane on the trunk: a strand no lane owns), bypass merge
   (bypass shown) and toolhead (whenever the unit reports a toolhead sensor,
-  `FilamentPathData::has_toolhead_sensor`). MIXED lanes each get one band at
+  `FilamentPathData::has_toolhead_sensor`; none while a strand no lane owns is
+  faulted at the toolhead, when the tube's last `head_fault_run()` px into the
+  head fill in the error color instead, walls plain). MIXED lanes each get one band at
   their sensor, read as `TOOLHEAD`; PARALLEL lanes get it only when the unit
   publishes a toolhead sensor, so a tool changer's tubes run unbanded. A PARALLEL lane whose backend
   publishes an entry sensor (`slot_has_prep_sensor`) gets a second band three
@@ -560,13 +573,31 @@ canvas:
 - **Flow chevrons**: `chevrons_along()` (`filament_path_geometry.h`) placing
   chevrons along the cached `path_cache`, sized from the tube gauge, pointing
   the way the filament travels, at an animated phase. They run during a
-  load/unload (`flow_active`) and during a manual Extrude / Retract
+  load/unload (`flow_active`): the operation the panel names with
+  `ui_filament_path_canvas_set_action()` starts them and sets their direction
+  for as long as it runs, and a segment change starts them for its slide;
+  they stop at either end of the path, when that operation ends, or with the
+  slide itself when none is running. They run only along the filled part of
+  the active route (`filled_prefix()`).
+  They also run during a manual Extrude / Retract
   (`manual_motion`, bound with `bind_motion="filament_manual_motion"`, the
   subject `FilamentPanel` publishes). The cache is in display coordinates
   recorded with the widget's origin, so the pass shifts it by however far the
   widget has moved since; chevrons skip runs hidden in a box (`seg_shown`)
   and the hub and buffer boxes' hit rects. With animations off a manual move
   shows still chevrons; a load/unload shows none.
+- **Operation tip**: while a load or unload runs, the filament's tip moves along
+  its run (`tip_run()`, cached per render in `PathCache::tip_*`), between the
+  furthest sensor still reading (the static fill's end) and the next sensor,
+  with filament drawn from the fill's end to the tip: a load heads for the next
+  sensor; an unload retreats from it (the sensor that just cleared) toward the
+  fill's end. `tip_progress()` places it: a backend's measured bowden
+  position where there is one, else 90% of the run in the expected time (AFC:
+  `afc_bowden_length` / `long_moves_speed`, `AmsSystemInfo::bowden_move_ms`;
+  otherwise `kTipRunGenericMs`) and a creep after, never past
+  `kTipMaxFraction`, so it never reaches a sensor before that sensor reads. A
+  sensor reading moves the run's start (`AnimState::run_start_tick`). It rides
+  the flow tick, and is gone when the operation ends or fails.
 - **Heat glow**: a pulsing radial glow at the nozzle/sensor when heating.
 - **Segment-transition tip**: the moving leading edge of filament as it
   advances along the cached path between segments.

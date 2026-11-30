@@ -37,7 +37,8 @@ namespace {
 /// Highest descriptor the child closes before exec. Anything the app opened without
 /// O_CLOEXEC (the display, sockets) must not reach the shell.
 constexpr int kMaxInheritedFd = 4096;
-/// How long a hung-up shell gets to exit before SIGKILL.
+/// How long a hung-up shell gets to exit after SIGHUP, and again after SIGTERM,
+/// before SIGKILL.
 constexpr auto kExitGrace = std::chrono::milliseconds(250);
 constexpr auto kReapPoll = std::chrono::milliseconds(10);
 constexpr std::size_t kReadChunk = 4096;

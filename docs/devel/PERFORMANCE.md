@@ -320,9 +320,14 @@ unit drawings of 122 K each, four lane fill masks of 30 K, about 56 K of spool c
 K of spool renders, and its tree. Both views free their largest buffers on close already:
 the 1.5 MB backdrop snapshot and the unit view's 480 K path canvas.
 
-The tree stays built on purpose: building it is about 690 of 1250 ms of a reopen on the
-K-Touch, and critical memory pressure drops it (`src/ui/filament/ui_panel_ams.cpp#get_global_ams_panel`).
-Its buffers go with it. The spool render cache was bounded at 128 entries, which at 96 px
+The tree stays built on purpose where memory allows: building it is about 690 of 1250 ms
+of a reopen on the K-Touch, and critical memory pressure drops it
+(`src/ui/filament/ui_panel_ams.cpp#get_global_ams_panel`). Its buffers go with it. Below
+the good RAM tier (`MemoryInfo::keeps_closed_ui_trees()`, under 448 MB usable: the AD5M,
+CC1 and K1) every close drops both AMS trees and empties the spool render cache
+(`src/ui/filament/ui_panel_ams_overview.cpp#release_closed_ams_trees`), and the next open
+builds under the loading pill. The print status tree follows the same rule while no job
+holds the machine (`print_status_destroy_on_close`). The spool render cache was bounded at 128 entries, which at 96 px
 is 4.7 MB. It is now bounded by bytes (`spool_render_cache_budget`): 2 MiB where spools
 turn, which holds the 24 vent phases of a turning 96 px spool (885 K) beside a screen of
 still ones, and 256 KiB where `reduced_effects()` holds (the AD5M, CC1 and K1 by memory,

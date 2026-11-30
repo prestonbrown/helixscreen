@@ -242,7 +242,10 @@ AmsState::ClogMeterSubjects AmsState::clog_meter_subjects() {
 }
 
 void AmsState::sync_clog_meter_from_info(const AmsSystemInfo& info) {
-    const int active_lane = info.current_slot >= 0 ? info.current_slot : info.current_tool;
+    // During a load half nothing is seated: the lane being loaded is the one moving.
+    const int active_lane = info.current_slot >= 0     ? info.current_slot
+                            : info.loading_slot() >= 0 ? info.loading_slot()
+                                                       : info.current_tool;
     const bool print_running =
         print_job_running(get_printer_state().print_state().get_print_lifecycle());
     ClogReading r = detector_reading(

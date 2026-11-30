@@ -329,6 +329,21 @@ static void filament_path_click_cb(lv_event_t* e) {
         }
     }
 
+    // A head showing a strand no lane owns asks what that filament is: the toolhead callback
+    // with no slot.
+    if (data->toolhead_callback && helix::ui::fpath::toolhead_strand_fault(*data)) {
+        lv_area_t head;
+        if (ui_filament_path_canvas_get_toolhead_box(obj, &head)) {
+            // Measured this tap, so the box needs no shift for a moved widget.
+            if (helix::ui::recorded_box_hit(point, head, {x_off, y_off}, {x_off, y_off},
+                                            helix::ui::kToolheadTapMarginPx)) {
+                spdlog::debug("[FilamentPath] Faulted toolhead clicked");
+                data->toolhead_callback(-1, data->toolhead_user_data);
+                return;
+            }
+        }
+    }
+
     // Check if bypass spool box was clicked (right side) — check before entry area.
     // The renderer records the exact hit region in data->hits.bypass;
     // bypass_valid is set only when the bypass section was
@@ -670,6 +685,18 @@ void ui_filament_path_canvas_set_active_slot(lv_obj_t* obj, int slot) {
     layered_mark_dirty(obj);
 }
 
+// NAMESPACE_OK: the widget's C setter API, beside its siblings
+void ui_filament_path_canvas_set_working_slot(lv_obj_t* obj, int slot) {
+    auto* data = get_data(obj);
+    if (!data || data->working_slot == slot)
+        return;
+    data->working_slot = slot;
+    // A queue of ejects moves on to the next lane without the action changing.
+    if (slot >= 0 && data->anim.operation != AnimDirection::NONE)
+        start_flow_animation(obj, data);
+    layered_mark_dirty(obj);
+}
+
 void ui_filament_path_canvas_set_filament_segment(lv_obj_t* obj, int segment) {
     auto* data = get_data(obj);
     if (!data)
@@ -847,6 +874,14 @@ void ui_filament_path_canvas_set_manual_motion(lv_obj_t* obj, int motion) {
 int ui_filament_path_canvas_get_manual_motion(lv_obj_t* obj) {
     auto* data = get_data(obj);
     return data ? static_cast<int>(data->anim.manual_motion) : 0;
+}
+
+// NAMESPACE_OK: beside this widget's global C API
+void ui_filament_path_canvas_set_action(lv_obj_t* obj, int action) {
+    auto* data = get_data(obj);
+    if (!data)
+        return;
+    set_operation(obj, data, static_cast<helix::AmsAction>(action));
 }
 
 // NAMESPACE_OK: beside this widget's global C API
@@ -1065,11 +1100,13 @@ void ui_filament_path_canvas_set_eject_mode(lv_obj_t* obj, bool eject) {
 }
 
 // NAMESPACE_OK: the widget's C setter API, beside its siblings
-void ui_filament_path_canvas_set_toolhead_sensor(lv_obj_t* obj, bool has_sensor) {
+void ui_filament_path_canvas_set_toolhead_sensor(lv_obj_t* obj, bool has_sensor, bool triggered) {
     auto* data = get_data(obj);
-    if (!data || data->has_toolhead_sensor == has_sensor)
+    if (!data ||
+        (data->has_toolhead_sensor == has_sensor && data->toolhead_sensor_triggered == triggered))
         return;
     data->has_toolhead_sensor = has_sensor;
+    data->toolhead_sensor_triggered = triggered;
     layered_mark_dirty(obj);
 }
 
@@ -1142,6 +1179,12 @@ void ui_filament_path_canvas_set_lane_entry(lv_obj_t* obj, int32_t offset_from_s
         return;
     data->lane_entry_offset = offset_from_slot_grid;
     layered_mark_dirty(obj);
+}
+
+// NAMESPACE_OK: the widget's C setter API, beside its siblings
+void ui_filament_path_canvas_set_bowden_move_ms(lv_obj_t* obj, int ms) {
+    if (auto* data = get_data(obj))
+        data->bowden_move_ms = ms;
 }
 
 // NAMESPACE_OK: the widget's C setter API, beside its siblings

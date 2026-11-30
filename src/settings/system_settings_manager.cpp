@@ -107,7 +107,6 @@ void SystemSettingsManager::init_subjects() {
     spdlog::debug("[SystemSettingsManager] Language initialized to {} (index {})", lang_code,
                   lang_index);
 
-    // Initialize locale formatting for the loaded language
     helix::locale::locale_set_language(lang_code);
 
     settings_.init(subjects_);
@@ -213,14 +212,13 @@ void SystemSettingsManager::set_language(const std::string& lang) {
     spdlog::info("[SystemSettingsManager] set_language({}) -> index {}", lang, index);
     crash_handler::breadcrumb::note("lang", lang.c_str(), static_cast<long>(index));
 
-    // 1. Update subject (UI reacts)
     lv_subject_set_int(&language_subject_, index);
 
-    // 2. Ensure the target locale's translation pack is loaded. Startup loads
+    // 1. Ensure the target locale's translation pack is loaded. Startup loads
     //    only the saved lang; subsequent switches pull in additional packs.
     helix::ui::ensure_translation_loaded(lang);
 
-    // 3. Call LVGL translation API for hot-reload
+    // 2. Call LVGL translation API for hot-reload
     // This sends LV_EVENT_TRANSLATION_LANGUAGE_CHANGED to all widgets
     crash_handler::breadcrumb::note("lang", "lv_translation_begin");
     lv_translation_set_language(lang.c_str());
@@ -236,7 +234,6 @@ void SystemSettingsManager::set_language(const std::string& lang) {
     // 3. Update locale formatting tables
     helix::locale::locale_set_language(lang);
 
-    // 4. Persist to config
     Config* config = Config::get_instance();
     config->set_language(lang);
     config->save();
@@ -277,7 +274,7 @@ std::string SystemSettingsManager::get_language_display_name() const {
 
 std::string SystemSettingsManager::language_index_to_code(int index) {
     if (index < 0 || index >= kLanguageCount) {
-        return "en"; // Default to English
+        return "en";
     }
     return kLanguageCodes[index];
 }
@@ -321,13 +318,11 @@ void SystemSettingsManager::set_log_level_by_index(int index) {
     spdlog::info("[SystemSettingsManager] set_log_level_by_index({}) -> {}", clamped,
                  kLogLevelStrings[clamped]);
 
-    // 1. Update subject (UI reacts)
     lv_subject_set_int(&log_level_subject_, clamped);
 
-    // 2. Apply immediately — no restart needed
+    // Applied immediately: no restart needed
     helix::logging::set_runtime_level(kLogLevelValues[clamped]);
 
-    // 3. Persist to config
     Config* config = Config::get_instance();
     config->set<std::string>("/log_level", kLogLevelStrings[clamped]);
     config->save();

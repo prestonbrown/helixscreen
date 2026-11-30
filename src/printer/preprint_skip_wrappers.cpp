@@ -267,9 +267,10 @@ nlohmann::json status_fields(const std::vector<Op>& active, bool has_z_tilt) {
     for (Op op : active) {
         flags.push_back(flag_for(op));
         if (op == Op::Qgl) {
-            fields["quad_gantry_level"] = nlohmann::json::array({"applied"});
+            fields["quad_gantry_level"] = helix::json_util::string_array({"applied"});
         } else if (op == Op::ZTilt) {
-            fields[has_z_tilt ? "z_tilt" : "z_tilt_ng"] = nlohmann::json::array({"applied"});
+            fields[has_z_tilt ? "z_tilt" : "z_tilt_ng"] =
+                helix::json_util::string_array({"applied"});
         }
     }
     fields[std::string("gcode_macro ") + kPrepMacro] = std::move(flags);

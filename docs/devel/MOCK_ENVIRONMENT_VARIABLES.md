@@ -1217,7 +1217,7 @@ Select the mock AMS visual scenario.
 
 | Property | Value |
 |----------|-------|
-| **Values** | `idle`, `loading`, `error`, `bypass`, `unaccounted`, `grade`, `blocked`, `disconnected`, `feeder`, `finishes`, `translucent` |
+| **Values** | `idle`, `loading`, `error`, `bypass`, `unaccounted`, `hubstrand`, `headstrand`, `grade`, `blocked`, `disconnected`, `feeder`, `finishes`, `translucent` |
 | **Default** | `idle` (slot 0 loaded, slot 3 empty, others available) |
 | **File** | `src/printer/ams_backend.cpp` |
 
@@ -1228,6 +1228,8 @@ Select the mock AMS visual scenario.
 | `error` | Slot errors visible; buffer fault also shown when combined with `afc` mode |
 | `bypass` | Bypass mode active |
 | `unaccounted` | Filament at the toolhead that no lane accounts for (drives the print-start gate warning) |
+| `headstrand` | With an AFC mock: no lane is loaded and the toolhead sensor still reads filament. The path marks the toolhead band and its run into the nozzle as a fault, the status line says so, and a tap on the head opens the "Filament in the toolhead" prompt. The mock publishes AFC's `virtual_bypass` sensor in this state, since the prompt offers the bypass only where AFC drives one |
+| `hubstrand` | With an AFC mock (`HELIX_MOCK_AMS=afc`, `afc_ace`, ...): no lane is loaded and the hub sensor still reads filament, the strand a failed load leaves behind. AFC refuses every load with "Hub not clear"; after the reading holds 2 s the path marks the hub box and its output sensor band as the fault (nothing below the hub fills), and the status line says to clear the hub |
 | `blocked` | Lane 2 reports BLOCKED (jammed) with no error object, the QIDI Box shape: error-red on the lane bar, spool glow and unit card badge |
 | `feeder` | Lane 3's filament waits at its feeder: its entry sensor reads it, its toolhead has not taken it (`PREP`). Shows the PARALLEL entry band with `HELIX_MOCK_AMS=snapmaker` |
 | `disconnected` | The last unit reports itself offline: its overview card ghosts with a "Disconnected" chip, and the detail header carries the chip. With one unit, the AMS panel header does |
@@ -1255,6 +1257,10 @@ HELIX_MOCK_AMS=afc HELIX_MOCK_AMS_STATE=error ./build/bin/helix-screen --test
 HELIX_MOCK_AMS=mixed HELIX_MOCK_AMS_STATE=loading ./build/bin/helix-screen --test
 ```
 
+
+### `HELIX_MOCK_AFC_SLOW_MOVES`
+
+With an AFC mock (`HELIX_MOCK_AMS=afc`, `afc_ace`, ...), any value slows the mock's loads and unloads to watch the path's moving filament tip: a load reaches the hub after 2 s and the toolhead after 10 s, an unload takes 10 s. Unset (the default), a move completes in 1.5 s.
 
 ### `HELIX_MOCK_AMS_FILL`
 
@@ -1781,7 +1787,8 @@ a print start that takes the tool map, so a mapped print logs
 
 It also publishes Z-Mod's calibration and chamber air macros. `CALIBRATE_EXTRUDERS`
 answers with the firmware's action:prompt (plate warning, OK/Cancel) and its OK
-(`_T_CALIBRATE_EXTRUDERS`) closes it; `CALIBRATE_VFA T=<n>` narrates a grab and a
+(`_T_CALIBRATE_EXTRUDERS`) closes it and narrates the run, ending with the stored-position
+summary the results alert reads; `CALIBRATE_VFA T=<n>` narrates a grab and a
 finish line but does not restart (the real macro ends in `SAVE_CONFIG`);
 `AIR_CIRCULATION_INTERNAL` / `_EXTERNAL` / `_STOP` set the four chamber fans to the
 firmware's speeds through the mock's own `SET_FAN_SPEED`.

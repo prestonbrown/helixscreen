@@ -486,7 +486,7 @@ void ColdPullRunner::settle_owed() {
     sync_heater_cleanup_pending();
     const uint32_t gen = ++owed_gen_;
     const std::string heater = owed_->heater;
-    const json params = {{"objects", {{heater, json::array({"target"})}}}};
+    const json params = {{"objects", {{heater, helix::json_util::string_array({"target"})}}}};
     client->send_jsonrpc(
         "printer.objects.query", params,
         lifetime_.bg_cb("ColdPullRunner::owed_target",

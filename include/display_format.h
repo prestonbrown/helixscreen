@@ -45,7 +45,8 @@ std::string format_filament_weight(float grams);
  * @brief Format layer count with "layers" suffix
  *
  * Converts layer count to readable format.
- * Examples: "234 layers", "1 layer", "--" (if zero/unknown)
+ * Examples: "234 layers", "1 layer"; zero returns the unavailable placeholder
+ * (helix::format::UNAVAILABLE)
  *
  * @param layer_count Total layer count
  * @return Formatted layer string

@@ -22,18 +22,19 @@ namespace {
 // The read callback is a plain C function pointer and only receives lv_indev_t*,
 // so it needs some way to reach the CalibrationContext. It deliberately does NOT
 // use the indev's user_data: that slot lives inside the heap-allocated lv_indev_t
-// struct, next to churny allocations (XML strings), and a corrupted/reused slot
-// returned a non-null garbage pointer that crashed the read/disable paths
-// (bundle LG9X482B, prestonbrown/helixscreen#1112). This handle lives in our own
-// static storage instead. There is only ever one calibrated touch indev per
-// process, and it is installed/torn down on the main (LVGL) thread, the same
-// thread the read callback runs on, so the read path needs no synchronization to
-// reach it. Writes are still taken under s_diag_mutex below, because a debug
-// bundle reads the handle from a worker thread.
+// struct, next to churny allocations (XML strings), and a corrupted or reused slot
+// hands the read and disable paths a non-null garbage pointer
+// (prestonbrown/helixscreen#1112). This handle lives in our own static storage
+// instead. There is only ever one calibrated touch indev per process, and it is
+// installed/torn down on the main (LVGL) thread, the same thread the read callback
+// runs on, so the read path needs no synchronization to reach it. Writes are still
+// taken under s_diag_mutex below, because a debug bundle reads the handle from a
+// worker thread.
 CalibrationContext* s_active_ctx = nullptr; // ACTIVE_INSTANCE_OK: indev callback context
 
 // Guards s_active_ctx and the diagnostics state behind it (pipeline, observed,
-// range_violation_reported) plus the span-check latch below.
+// range_violation_reported, capture_active, transposed_guess_votes). The span
+// check has its own mutex in touch_calibration.cpp.
 //
 // Everything that writes those runs on the LVGL main thread, but a debug bundle
 // snapshots them from the collect worker (DebugBundleCollector::collect() runs on
@@ -155,7 +156,6 @@ void calibrated_read_cb(lv_indev_t* indev, lv_indev_data_t* data) {
         return;
     }
 
-    // Call the original evdev read callback first
     if (ctx->original_read_cb) {
         ctx->original_read_cb(indev, data);
     }
@@ -311,8 +311,8 @@ TouchRangeSettings load_touch_range() {
     range.max_x = cfg->get<int>("/input/touch_range/max_x", 0);
     range.min_y = cfg->get<int>("/input/touch_range/min_y", 0);
     range.max_y = cfg->get<int>("/input/touch_range/max_y", 0);
-    // A range saved without its own stamp was saved by the same commit that
-    // stamped the calibration record.
+    // A range saved without its own stamp shares the calibration record's basis,
+    // so it takes that record's rotation.
     range.capture_rotation =
         cfg->get<int>("/input/touch_range/rotation",
                       cfg->get<int>("/input/calibration/rotation", range.capture_rotation));

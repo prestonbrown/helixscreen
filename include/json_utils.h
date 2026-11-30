@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <limits>
 #include <optional>
 #include <string>
@@ -474,5 +475,17 @@ inline bool filelist_change_affects_gcodes(const std::string& item_root,
                                            const std::string& source_root) {
     return item_root.empty() || item_root == "gcodes" || source_root == "gcodes";
 }
+
+/**
+ * A JSON array of the given strings, in order.
+ *
+ * `json::array({"a", "b"})` builds one `json_ref` per element at the call site,
+ * and the compiler inlines that construction into every caller. This builds the
+ * same array from a table of pointers in one out-of-line function, so a
+ * subscription field list or any other constant string list costs a call
+ * instead of a per-element constructor sequence. The result compares equal to
+ * the `json::array` form.
+ */
+nlohmann::json string_array(std::initializer_list<const char*> items);
 
 } // namespace helix::json_util

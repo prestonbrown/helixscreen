@@ -7,6 +7,7 @@
 #include "ui_ams_edit_follow_up.h"
 #include "ui_ams_edit_overlay.h"
 #include "ui_ams_sidebar.h"
+#include "ui_ams_slot.h"
 #include "ui_button.h"
 #include "ui_callback_helpers.h"
 #include "ui_error_reporting.h"
@@ -143,6 +144,8 @@ AmsContextMenu::AmsContextMenu() {
 }
 
 AmsContextMenu::~AmsContextMenu() {
+    // ~ContextMenu() hides after this class is gone, so on_hide() never runs from it.
+    mark_slot(nullptr);
     // The subjects are static and shared by every owner; see the header.
     spdlog::trace("[AmsContextMenu] Destroyed");
 }
@@ -152,6 +155,10 @@ AmsContextMenu::AmsContextMenu(AmsContextMenu&& other) noexcept
       backend_(other.backend_), pending_is_loaded_(other.pending_is_loaded_) {
     // Nothing to transfer for the subjects: they are static and shared.
     other.backend_ = nullptr;
+    marked_slot_.reset(other.marked_slot_.get());
+    other.marked_slot_.reset();
+    other.watch_backdrop(false);
+    watch_backdrop(marked_slot_.get() != nullptr);
 }
 
 AmsContextMenu& AmsContextMenu::operator=(AmsContextMenu&& other) noexcept {
@@ -166,6 +173,11 @@ AmsContextMenu& AmsContextMenu::operator=(AmsContextMenu&& other) noexcept {
         // Subjects are static and shared — nothing to transfer. See the move ctor.
 
         other.backend_ = nullptr;
+        mark_slot(nullptr);
+        marked_slot_.reset(other.marked_slot_.get());
+        other.marked_slot_.reset();
+        other.watch_backdrop(false);
+        watch_backdrop(marked_slot_.get() != nullptr);
     }
     return *this;
 }
@@ -189,6 +201,10 @@ bool AmsContextMenu::show_near_widget(lv_obj_t* parent, int slot_index, lv_obj_t
     // Base class handles: XML creation, on_created callback, positioning, and
     // claiming the active-menu slot the static callbacks resolve through.
     bool result = show_anchored(parent, slot_index, near_widget, tap);
+    // The slot the menu opened from keeps its pressed look until the menu closes. A tap on
+    // the path canvas names no slot widget.
+    if (result && !tap && ui_ams_slot_get_index(near_widget) >= 0)
+        mark_slot(near_widget);
 
     spdlog::debug("[AmsContextMenu] Shown for slot {}", slot_index);
     return result;
@@ -514,6 +530,38 @@ void AmsContextMenu::dispatch_ams_action(MenuAction action) {
     if (callback_copy) {
         callback_copy(action, slot);
     }
+}
+
+void AmsContextMenu::mark_slot(lv_obj_t* slot) {
+    if (marked_slot_.get() == slot)
+        return;
+    ams_detail_mark_slot_menu(marked_slot_.get(), false);
+    marked_slot_.reset(slot);
+    ams_detail_mark_slot_menu(slot, true);
+    // A menu deleted without hide() (a screen cleaned, a hot reload) still releases its slot.
+    watch_backdrop(slot != nullptr);
+}
+
+void AmsContextMenu::backdrop_deleted_cb(lv_event_t* e) {
+    auto* self = static_cast<AmsContextMenu*>(lv_event_get_user_data(e));
+    self->watched_backdrop_.reset();
+    self->mark_slot(nullptr);
+}
+
+void AmsContextMenu::watch_backdrop(bool watch) {
+    if (lv_obj_t* watched = watched_backdrop_.get()) {
+        lv_obj_remove_event_cb_with_user_data(watched, backdrop_deleted_cb, this);
+        watched_backdrop_.reset();
+    }
+    if (watch && menu()) {
+        watched_backdrop_.reset(menu());
+        // DECLARATIVE_OK: LV_EVENT_DELETE cleanup of a widget this class does not own
+        lv_obj_add_event_cb(menu(), backdrop_deleted_cb, LV_EVENT_DELETE, this);
+    }
+}
+
+void AmsContextMenu::on_hide() {
+    mark_slot(nullptr);
 }
 
 void AmsContextMenu::on_backdrop_clicked() {

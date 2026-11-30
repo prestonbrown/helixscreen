@@ -967,6 +967,7 @@ TEST_CASE("AFC narration ignores unrelated lines", "[unit][ams][afc][narration]"
 TEST_CASE("AFC LOAD_SWAP template mirrors AFC's real CHANGE_TOOL order",
           "[unit][ams][afc][narration]") {
     AmsBackendAfcTestHelper afc;
+    AfcTestAccess::system_info(afc).tip_method = TipMethod::CUT; // AFC.cfg: tool_cut on
     auto tmpl = afc.toolchange_phase_template(StepOperationType::LOAD_SWAP);
     REQUIRE_FALSE(tmpl.empty());
     auto idx = [&](const std::string& id) {
@@ -1022,8 +1023,33 @@ TEST_CASE("AFC LOAD_FRESH and UNLOAD templates match the real sequences",
     // body, so the same first-occurrence order as LOAD_SWAP.
     REQUIRE(ids(StepOperationType::LOAD_FRESH) ==
             std::vector<std::string>{"heat", "feed", "poop", "brush", "kick", "load"});
-    // TOOL_UNLOAD alone: heat, cut/form tip, then pull back to the lane.
+    // TOOL_UNLOAD alone: heat, the tip step AFC.cfg configures, then pull back to the lane.
+    AfcTestAccess::system_info(afc).tip_method = TipMethod::CUT;
     REQUIRE(ids(StepOperationType::UNLOAD) == std::vector<std::string>{"heat", "cut", "unload"});
+}
+
+TEST_CASE("AFC unload and swap steps carry the tip step AFC.cfg configures",
+          "[unit][ams][afc][narration][tip_method]") {
+    AmsBackendAfcTestHelper afc;
+    auto ids = [&](StepOperationType op) {
+        std::vector<std::string> out;
+        for (const auto& p : afc.toolchange_phase_template(op))
+            out.push_back(p.id);
+        return out;
+    };
+    SECTION("form_tip on, no cutter: a tip-forming step") {
+        AfcTestAccess::system_info(afc).tip_method = TipMethod::TIP_FORM;
+        CHECK(ids(StepOperationType::UNLOAD) ==
+              std::vector<std::string>{"heat", "form_tip", "unload"});
+        CHECK(ids(StepOperationType::LOAD_SWAP)[1] == "form_tip");
+        CHECK(afc.match_narration_phase("AFC-TIP-FORM: Step 2: Retraction & Nozzle Separation") ==
+              std::optional<std::string>("form_tip"));
+    }
+    SECTION("neither, or not known yet: no tip step") {
+        AfcTestAccess::system_info(afc).tip_method = TipMethod::NONE;
+        CHECK(ids(StepOperationType::UNLOAD) == std::vector<std::string>{"heat", "unload"});
+        CHECK(ids(StepOperationType::LOAD_SWAP)[1] == "unload");
+    }
 }
 
 TEST_CASE("AFC operation_step_model mirrors the narration phase template",
@@ -1362,6 +1388,54 @@ TEST_CASE("AFC edit stepped from a metered weight settles on the whole grams AFC
     CHECK(afc.get_slot_info(0).remaining_weight_g == Catch::Approx(930.0f));
 }
 
+// Binding a spool makes AFC fetch it from Spoolman and take its material, color
+// and remaining weight, so the edit sends none of them and settles on what AFC
+// reports, whether or not the spool's record holds what the edit stated: the
+// edit may name the type more precisely ("ABS+" for a filament Spoolman
+// records as "ABS"), or carry a color or weight Spoolman never received.
+TEST_CASE("AFC spool link settles on the material, color and weight AFC takes from Spoolman",
+          "[ams][afc][override][afc-edit-echo]") {
+    struct Fetched {
+        const char* material;
+        const char* color;
+        double weight;
+    };
+    const Fetched fetched =
+        GENERATE(Fetched{"ABS+", "#E53935", 812.4}, Fetched{"ABS", "#C62828", 790.0});
+    CAPTURE(fetched.material, fetched.color, fetched.weight);
+    helix::test::RegisteredBackend<AmsBackendAfcTestHelper> helper_reg;
+    AmsBackendAfcTestHelper& helper = *helper_reg;
+    helper.initialize_test_lanes(2);
+    helper.initialize_slots_from_discovery();
+    helper.feed_afc_stepper(
+        "lane1",
+        {{"status", "Loaded"}, {"material", "PLA"}, {"color", "#0097D2"}, {"weight", 500.0}});
+
+    const SlotInfo original = helper.get_slot_info(0);
+    SlotInfo edit = original;
+    edit.spoolman_id = 42;
+    edit.material = "ABS+";
+    edit.color_rgb = 0xE53935;
+    edit.remaining_weight_g = 812.4f;
+    helper.clear_captured_gcodes();
+    REQUIRE(helper.commit_user_edit(0, original, edit).success());
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    REQUIRE(helix::ams::lane_sources(helper_reg.lane(0)).pending.has_value());
+    CHECK(helper.has_gcode("SET_SPOOL_ID LANE=lane1 SPOOL_ID=42"));
+    CHECK_FALSE(helper.has_gcode_starting_with("SET_COLOR"));
+    CHECK_FALSE(helper.has_gcode_starting_with("SET_MATERIAL"));
+    CHECK_FALSE(helper.has_gcode_starting_with("SET_WEIGHT"));
+
+    helper.feed_afc_stepper("lane1", {{"spool_id", 42},
+                                      {"material", fetched.material},
+                                      {"color", fetched.color},
+                                      {"weight", fetched.weight}});
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+
+    CHECK_FALSE(helix::ams::lane_sources(helper_reg.lane(0)).pending.has_value());
+    CHECK(helper.get_slot_info(0).material == fetched.material);
+}
+
 TEST_CASE("AFC override survives an eject that clears firmware fields", "[ams][afc][override]") {
     helix::test::RegisteredBackend<AmsBackendAfcTestHelper> helper_reg;
     AmsBackendAfcTestHelper& helper = *helper_reg;
@@ -1433,4 +1507,32 @@ TEST_CASE_METHOD(AfcFourLanes,
         CHECK(std::find(helper.captured_gcodes.begin(), helper.captured_gcodes.end(),
                         std::string(gcode)) != helper.captured_gcodes.end());
     }
+}
+
+TEST_CASE("AFC unit rebuild keeps the hub reading it took before the unit arrived",
+          "[ams][afc][mixed][hub_strand]") {
+    AmsBackendAfcTestHelper helper;
+    helper.initialize_test_lanes_zero_based(4);
+    helper.initialize_slots_from_discovery();
+    // The hub reads filament before AFC has described the unit that owns it.
+    helper.set_hub_sensor("Ace_1", true);
+
+    nlohmann::json afc_state;
+    afc_state["units"] = nlohmann::json::array({"ACE Ace_1"});
+    afc_state["lanes"] = nlohmann::json::array({"lane0", "lane1", "lane2", "lane3"});
+    afc_state["extruders"] = nlohmann::json::array({"extruder"});
+    helper.feed_afc_state(afc_state);
+
+    nlohmann::json params;
+    params["AFC_ACE Ace_1"] = {
+        {"lanes", nlohmann::json::array({"lane0", "lane1", "lane2", "lane3"})},
+        {"extruders", nlohmann::json::array({"extruder"})},
+        {"hubs", nlohmann::json::array({"Ace_1"})},
+        {"buffers", nlohmann::json::array()}};
+    helper.feed_status_update(params);
+
+    const auto info = helper.get_system_info();
+    REQUIRE(info.units.size() == 1);
+    CHECK(info.units[0].has_hub_sensor);
+    CHECK(info.units[0].hub_sensor_triggered);
 }

@@ -138,7 +138,6 @@ static constexpr settings::PersistedSetting SETTINGS[] = {
     // Bit N = the user has said what extruder N's flow type is (unset until then).
     {"nozzle_flow_set_heads", "nozzle/flow_set_heads", Scope::PerPrinter, false, 0, 0, 255,
      "nozzle_flow_set_heads"},
-    // #1229
     {"ams_always_show_bypass_spool", "ams/always_show_bypass_spool", Scope::PerPrinter, true, 0, 0,
      1, "ams_always_show_bypass_spool"},
     // On: retention is the designed behavior
@@ -231,7 +230,6 @@ void SettingsManager::init_subjects() {
 
     Config* config = Config::get_instance();
 
-    // Delegate to domain-specific managers
     DisplaySettingsManager::instance().init_subjects();
     SystemSettingsManager::instance().init_subjects();
     InputSettingsManager::instance().init_subjects();
@@ -364,16 +362,10 @@ void SettingsManager::deinit_subjects() {
 
     spdlog::trace("[SettingsManager] Deinitializing subjects");
 
-    // Use SubjectManager for RAII cleanup of all registered subjects
     subjects_.deinit_all();
 
     subjects_initialized_ = false;
     spdlog::trace("[SettingsManager] Subjects deinitialized");
-}
-
-void SettingsManager::set_moonraker_client(IMoonrakerClient* client) {
-    moonraker_client_ = client;
-    spdlog::debug("[SettingsManager] Moonraker client set: {}", client ? "connected" : "nullptr");
 }
 
 // Z MOVEMENT STYLE
@@ -524,10 +516,9 @@ void SettingsManager::set_jog_distance(JogMode mode, bool outer, float mm) {
 
     auto old_val = std::to_string(jog_distances_[static_cast<int>(mode)][outer ? 1 : 0]);
 
-    // 1. Update the cache (jogs read it directly)
+    // Update the cache (jogs read it directly)
     jog_distances_[static_cast<int>(mode)][outer ? 1 : 0] = mm;
 
-    // 2. Persist to config
     Config* config = Config::get_instance();
     config->set<float>(config->df() + jog_distance_key(mode, outer), mm);
     config->save();
@@ -678,8 +669,6 @@ void SettingsManager::mark_detection_switch_adopted() {
     config->set<bool>("/detection/switch_adopted", true);
     config->save();
 }
-
-// Chamber Assignment
 
 std::string SettingsManager::get_feeder_open_macro() const {
     return feeder_open_macro_;
@@ -926,6 +915,8 @@ void SettingsManager::set_cost_price_per_kwh(double price) {
     save_cost_root(root);
 }
 
+// Chamber Assignment
+
 std::string SettingsManager::get_chamber_heater_assignment() const {
     return chamber_heater_assignment_;
 }
@@ -949,8 +940,6 @@ void SettingsManager::set_chamber_sensor_assignment(const std::string& value) {
     config->set<std::string>(config->df() + wizard::CHAMBER_SENSOR, value);
     config->save();
 }
-
-// Filament Settings
 
 // Barcode Scanner Settings
 

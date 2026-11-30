@@ -48,6 +48,9 @@ TEST_CASE("MemoryThresholds for constrained device", "[memory_monitor]") {
     REQUIRE(t.critical_available_kb == 8 * 1024);
     // Growth is a share of RAM too, over the 1MB floor: 110MB * 3% = 3379KB.
     REQUIRE(t.growth_5min_kb == 3379);
+    // A constrained board's free arena never reaches the large-host trim threshold.
+    REQUIRE(t.heap_trim_free_bytes == kHeapTrimFreeThresholdConstrainedBytes);
+    REQUIRE(t.heap_trim_free_bytes < kHeapTrimFreeThresholdBytes);
 
     // Hysteresis: clear at 90% for RSS, 110% for available
     REQUIRE(t.clear_warn_rss_kb == t.warn_rss_kb * 90 / 100);
@@ -69,6 +72,7 @@ TEST_CASE("MemoryThresholds for normal device", "[memory_monitor]") {
     REQUIRE(t.critical_rss_kb == info.total_kb * 50 / 100);
     REQUIRE(t.critical_rss_kb == 200u * 1024);
     REQUIRE(t.growth_5min_kb == 3u * 1024);
+    REQUIRE(t.heap_trim_free_bytes == kHeapTrimFreeThresholdBytes);
 }
 
 TEST_CASE("MemoryThresholds for good device", "[memory_monitor]") {
@@ -85,6 +89,7 @@ TEST_CASE("MemoryThresholds for good device", "[memory_monitor]") {
     REQUIRE(t.warn_rss_kb == info.total_kb * 30 / 100);
     REQUIRE(t.critical_rss_kb == info.total_kb * 50 / 100);
     REQUIRE(t.growth_5min_kb == 5u * 1024);
+    REQUIRE(t.heap_trim_free_bytes == kHeapTrimFreeThresholdBytes);
 }
 
 TEST_CASE("MemoryThresholds for good device honors RSS floor on small good devices",
@@ -986,4 +991,24 @@ TEST_CASE("should_release_heap_on_pressure: each rise releases once, a held leve
         CHECK_FALSE(should_release_heap_on_pressure(state, L::critical, kHeapReleaseRearmMs));
         CHECK(should_release_heap_on_pressure(state, L::warning, 2 * kHeapReleaseRearmMs + 1));
     }
+}
+
+TEST_CASE("keeps_closed_ui_trees: only a good-tier board with memory to spare",
+          "[memory_monitor]") {
+    MemoryInfo info;
+    info.available_kb = 300 * 1024;
+
+    info.total_kb = 128 * 1024; // CC1, AD5M
+    CHECK_FALSE(info.keeps_closed_ui_trees());
+    info.total_kb = 400 * 1024; // normal tier
+    CHECK_FALSE(info.keeps_closed_ui_trees());
+    info.total_kb = 470 * 1024; // 512 MB class
+    CHECK(info.keeps_closed_ui_trees());
+
+    info.available_kb = 40 * 1024; // the same board while memory is low
+    CHECK_FALSE(info.keeps_closed_ui_trees());
+
+    info.total_kb = 0; // unreadable
+    info.available_kb = 0;
+    CHECK_FALSE(info.keeps_closed_ui_trees());
 }

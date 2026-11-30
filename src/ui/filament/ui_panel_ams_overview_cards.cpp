@@ -945,6 +945,29 @@ void AmsOverviewPanel::refresh_system_path(const AmsSystemInfo& info, int curren
 
     ui_system_path_canvas_set_total_tools(system_path_, tool_layout.total_physical_tools);
     ui_system_path_canvas_set_active_tool(system_path_, active_tool);
+
+    // Each tool's own lane as the backend reads it at that tool, so a parked, loaded tool shows
+    // its filament: the furthest of the lanes mapped to it.
+    {
+        std::vector<std::pair<PathSegment, uint32_t>> held(
+            static_cast<size_t>(std::max(tool_layout.total_physical_tools, 0)),
+            {PathSegment::NONE, 0});
+        for (int s = 0; backend && s < info.total_slots; ++s) {
+            const SlotInfo* slot = info.get_slot_global(s);
+            if (!slot || slot->mapped_tool < 0)
+                continue;
+            const auto it = tool_layout.virtual_to_physical.find(slot->mapped_tool);
+            if (it == tool_layout.virtual_to_physical.end() || it->second < 0 ||
+                it->second >= static_cast<int>(held.size()))
+                continue;
+            const PathSegment seg = backend->get_slot_filament_segment(s);
+            if (seg > held[static_cast<size_t>(it->second)].first)
+                held[static_cast<size_t>(it->second)] = {seg, slot->color_rgb};
+        }
+        for (size_t t = 0; t < held.size(); ++t)
+            helix::ui::ui_system_path_canvas_set_tool_lane(
+                system_path_, static_cast<int>(t), static_cast<int>(held[t].first), held[t].second);
+    }
     ui_system_path_canvas_set_current_tool(system_path_, info.current_tool);
 
     // Toolhead badges, as the head-label family names each head:
@@ -980,7 +1003,10 @@ void AmsOverviewPanel::refresh_system_path(const AmsSystemInfo& info, int curren
 
         bool has_toolhead = std::any_of(info.units.begin(), info.units.end(),
                                         [](const AmsUnit& u) { return u.has_toolhead_sensor; });
-        ui_system_path_canvas_set_toolhead_sensor(system_path_, has_toolhead);
+        const bool toolhead_reads =
+            std::any_of(info.units.begin(), info.units.end(),
+                        [](const AmsUnit& u) { return u.toolhead_sensor_triggered; });
+        ui_system_path_canvas_set_toolhead_sensor(system_path_, has_toolhead, toolhead_reads);
     }
 
     // Status text lives in the shared sidebar component (ams_sidebar.xml), not on the canvas.

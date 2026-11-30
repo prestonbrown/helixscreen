@@ -44,7 +44,6 @@ void merge_extension_printers(json& printers, const json& extension_printers, Bu
         const std::string id = json_util::safe_string(printer, "id");
         if (id.empty()) {
             errors.push_back(fmt::format("{}: printer missing 'id' field", file_path));
-            spdlog::warn("[PrinterDetector] {}", errors.back());
             continue;
         }
 
@@ -78,7 +77,6 @@ void merge_extension_printers(json& printers, const json& extension_printers, Bu
         const std::string name = json_util::safe_string(printer, "name");
         if (name.empty()) {
             errors.push_back(fmt::format("{}: printer '{}' missing 'name' field", file_path, id));
-            spdlog::warn("[PrinterDetector] {}", errors.back());
             continue;
         }
         printers.push_back(printer);

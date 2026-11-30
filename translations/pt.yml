@@ -2052,8 +2052,10 @@ translations:
   Filament fed into {} never reached the Box's feed sensor, or the sensor triggered unreliably.: O filamento alimentado em {} nunca chegou ao sensor de alimentação da Caixa, ou o sensor acionou de forma instável.
   Filament feeder: Alimentador de Filamento
   Filament in the toolhead: "Filamento no cabeçote"
+  Filament is at the toolhead with no lane loaded.: "Há filamento no cabeçote, mas nenhuma lane está carregada."
   Filament is clear of the toolhead. Pull it out the rest of the way.: O filamento já saiu do cabeçote. Puxe o restante até o fim.
   Filament is dragging: O filamento está com atrito
+  Filament is in the hub with no lane loaded. Clear the hub to load.: "Há filamento no hub, mas nenhuma lane está carregada. Libere o hub para carregar."
   Filament is in the toolhead, but no lane is loaded.: "Há filamento no cabeçote, mas nenhuma lane está carregada."
   Filament is loaded: 'O filamento está carregado'
   Filament is loaded at the toolhead. Unload it before enabling bypass.: 'Há filamento carregado no cabeçote. Descarregue-o antes de ativar o bypass.'
@@ -4053,6 +4055,7 @@ translations:
   Push the filament into the head until the extruder grabs it, then try again.: 'Empurre o filamento no cabeçote até o extrusor prendê-lo e tente novamente.'
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : Empurre o filamento em {} até o alimentador pegá-lo, corte a ponta reta e verifique se o sensor do slot não está preso, e tente novamente.
+  Put the build plate back on the bed.: 'Recoloque a placa na mesa.'
   Put the build plate back on, aligned, then retry.: 'Recoloque a placa, alinhada, e tente novamente.'
   QGL: QGL
   'QGL failed: {}': 'Falha no QGL: {}'
@@ -5806,6 +5809,7 @@ translations:
   Tool Changer: Trocador de Ferramentas
   Tool Numbers: 'Números de ferramenta'
   Tool Offsets: Offsets de ferramenta
+  Tool Offsets Measured: 'Offsets de ferramenta medidos'
   Tool Switcher: 'Seletor de ferramentas'
   'Tool change failed: {}': 'Falha ao trocar ferramenta: {}'
   'Tool change ignored: the filament system is busy': 'Troca de ferramenta ignorada: o sistema de filamento está ocupado'
@@ -6498,6 +6502,7 @@ translations:
   preparing: preparando
   ? pressure_advance is set for this extruder somewhere the save did not reach, such as another included file. Comment it out there and save again.
   : "pressure_advance está definido para este extrusor num lugar que o salvamento não alcançou, como outro arquivo incluído. Comente-o lá e salve novamente."
+  previous measurement: 'medição anterior'
   printer default: padrão da impressora
   printer.cfg: printer.cfg
   printer.cfg loads more than {} config files; [{}] was not searched for in all of them: "printer.cfg carrega mais de {} arquivos de configuração; [{}] não foi procurado em todos"
@@ -6505,6 +6510,8 @@ translations:
   pulling...: 'tensionando...'
   range {:.3f} mm: faixa {:.3f} mm
   ready to load: 'pronto para carregar'
+  reference: 'referência'
+  reference, previous measurement: 'referência, medição anterior'
   remaining: restante
   remaining before clog detection triggers: restante antes da detecção de obstrução ser acionada
   rendering: renderizando

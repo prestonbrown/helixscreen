@@ -200,7 +200,7 @@ reconnect.
   the restart, PID values kept. The existing migration edits
   (`build_control_migration_edits`) do the work.
 - Heater power comes from a new printer-database field
-  `heater_power: {"extruder": W, "heater_bed": W, "source": "..."}`; unknown asks with
+  `heater_power: {"extruder": {"watts": W, "source": "<url>", "confidence": "high"|"medium"}}` (hotend only; see "Heater power data" below); unknown asks with
   guidance (cartridge label, 40–70 W typical). Research in progress (sourced table per
   printer, to be reviewed before any value lands).
 - Running view: `heater_icon` + `temp_display` (current / target) and the standard red

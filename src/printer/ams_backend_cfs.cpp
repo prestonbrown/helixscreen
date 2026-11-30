@@ -295,7 +295,7 @@ void AmsBackendCfs::query_box_state() {
     objects_to_query["motor_control"] = nullptr;
     objects_to_query["filament_switch_sensor filament_sensor"] = nullptr;
     // Phase synthesis needs target rises to detect purge phase
-    objects_to_query["extruder"] = nlohmann::json::array({"target", "temperature"});
+    objects_to_query["extruder"] = helix::json_util::string_array({"target", "temperature"});
 
     nlohmann::json params = {{"objects", objects_to_query}};
 
@@ -1639,7 +1639,8 @@ void AmsBackendCfs::begin_unit_settle() {
     // configfile has no sub-field selector in Moonraker: this is the whole
     // resolved config, once per settle window.
     const nlohmann::json params = {
-        {"objects", nlohmann::json::object({{"configfile", nlohmann::json::array({"settings"})}})}};
+        {"objects",
+         nlohmann::json::object({{"configfile", helix::json_util::string_array({"settings"})}})}};
     client_->send_jsonrpc(
         "printer.objects.query", params,
         [this, token = lifetime_.token()](const nlohmann::json& response) {

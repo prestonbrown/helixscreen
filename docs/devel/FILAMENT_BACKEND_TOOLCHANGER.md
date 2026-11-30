@@ -457,7 +457,24 @@ happened. The entry first opens the head picker (`BatchFilamentModal` with
 `HeadPickOp::CalibrateOffsets`: every head enabled and ticked) when the procedure has
 `subset_heads` and a filament backend supplies the heads, and sends the picked subset;
 otherwise it sends the bare macro. `ActionPromptManager` renders the printer's prompt, and
-the firmware keeps its own measurements; no result rows are shown.
+the firmware keeps its own measurements.
+
+**Reading the results back.** Z-Mod keeps each head's measured position in extruder.json, in the
+printer's firmwareRes/config directory, which no Moonraker root serves, and the
+`zmod_color` object publishes none of it. What a client can read is the console: after
+`Calibration complete.` `_T_CALIBRATE_EXTRUDERS` echoes `// T0: X= Y= Z=` through
+`// T3:`, every head's position as the file now holds it, a skipped head's included.
+`toolchanger_addon::parse_zmod_calibration_line` classifies those as `Stored`, and
+`report_progress_line` takes them only right after a completion that ended a run, in order
+from T0, within 30 seconds; on the last it sends one `ProgressEvent::Kind::Results`: each
+head's position minus head 0's (`toolchanger_addon::zmod_calibration_offsets`), head 0 marked
+as the reference and a head marked skipped only when the run's own `Skipped` line said so, so
+a line the screen missed marks nothing. A summary line out of order or unreadable, any other
+line inside the summary, or the window running out ends it with nothing shown and a warning.
+The Tool Offsets entry shows the results in one alert, which stands in for the completion
+toast; the toast shows only when no results follow within two seconds.
+`tests/fixtures/c5_zmod_calibrate_extruders_console.txt` is the run as the console prints it,
+with a Creator 5 Pro's positions.
 
 ### Reforge
 

@@ -161,6 +161,12 @@ size_t helix::ui::spool_render_cache_bytes() {
     return s_cache_bytes;
 }
 
+void helix::ui::spool_render_cache_clear() {
+    s_cache_index.clear();
+    s_cache_list.clear();
+    s_cache_bytes = 0;
+}
+
 static uint8_t compute_fill_bucket(float fill) {
     float clamped = fill < 0.0f ? 0.0f : (fill > 1.0f ? 1.0f : fill);
     if (clamped <= kEmptyFill)

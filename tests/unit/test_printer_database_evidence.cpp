@@ -148,6 +148,43 @@ TEST_CASE("every bundled printer entry is well-formed and uniquely named",
     }
 }
 
+// `heater_power` pre-fills the MPC wattage prompt, so a wrong shape or a wattage outside what a
+// printer heater cartridge can be is worse than no value. Only "high" confidence values pre-fill.
+TEST_CASE("every bundled heater_power entry is well-formed and sourced",
+          "[printer_database][heater_power]") {
+    const nlohmann::json db = load_database();
+    constexpr int kMinWatts = 20;
+    constexpr int kMaxWatts = 200;
+    const std::set<std::string> confidences = {"high", "medium"};
+
+    int with_power = 0;
+    for (const auto& printer : db["printers"]) {
+        if (!printer.contains("heater_power"))
+            continue;
+        ++with_power;
+        INFO("printer id: '" << printer.value("id", "") << "'");
+        const auto& hp = printer["heater_power"];
+        REQUIRE(hp.is_object());
+        REQUIRE_FALSE(hp.empty());
+        for (const auto& [heater, entry] : hp.items()) {
+            INFO("heater: " << heater);
+            CHECK((heater == "extruder" || heater == "heater_bed"));
+            REQUIRE(entry.is_object());
+            REQUIRE(entry.contains("watts"));
+            REQUIRE(entry["watts"].is_number_integer());
+            CHECK(entry["watts"].get<int>() >= kMinWatts);
+            CHECK(entry["watts"].get<int>() <= kMaxWatts);
+            REQUIRE(entry.contains("source"));
+            REQUIRE(entry["source"].is_string());
+            CHECK(entry["source"].get<std::string>().rfind("https://", 0) == 0);
+            REQUIRE(entry.contains("confidence"));
+            REQUIRE(entry["confidence"].is_string());
+            CHECK(confidences.count(entry["confidence"].get<std::string>()) == 1);
+        }
+    }
+    CHECK(with_power > 0);
+}
+
 // An image variant whose condition this build does not know never matches, so a
 // misspelt key would ship a variant that silently never shows. That its image
 // exists is scripts/check_printer_images.py's job.

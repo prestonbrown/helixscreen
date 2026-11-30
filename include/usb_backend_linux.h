@@ -3,7 +3,7 @@
 
 #pragma once
 
-#ifdef __linux__
+#if defined(__linux__) && !defined(__ANDROID__)
 
 #include "usb_automount.h"
 #include "usb_backend.h"
@@ -21,8 +21,8 @@
  *   change notification (procfs has no inotify support, but its mount files
  *   are pollable: POLLPRI fires on a mount table change once the file has been
  *   read to EOF and rewound)
- * - Parsing /proc/mounts to detect USB drives (looking for /dev/sd* on /media
- *   or /mnt)
+ * - Parsing /proc/mounts to detect USB drives: block devices with a USB
+ *   filesystem under /media, /mnt, /run/media or /tmp/udisk (is_usb_mount())
  *
  * Design notes:
  * - /proc/mounts changes whenever any filesystem is mounted/unmounted
@@ -39,9 +39,7 @@ class UsbBackendLinux : public UsbBackend {
     UsbBackendLinux();
     ~UsbBackendLinux() override;
 
-    // ========================================================================
     // UsbBackend Interface Implementation
-    // ========================================================================
 
     UsbError start() override;
     void stop() override;
@@ -58,9 +56,7 @@ class UsbBackendLinux : public UsbBackend {
     UsbError scan_for_gcode(const std::string& mount_path, std::vector<UsbGcodeFile>& files,
                             int max_depth = 3) override;
 
-    // ========================================================================
     // Testable surface (pure classification / filesystem walk, no thread state)
-    // ========================================================================
 
     /**
      * @brief Check if a mount entry looks like a USB drive

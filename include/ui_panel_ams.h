@@ -18,6 +18,7 @@
 #include "ams_types.h" // For SlotInfo
 #include "async_lifetime_guard.h"
 #include "core/observer_guard.h"
+#include "memory_utils.h"
 
 #include <chrono>
 #include <functional>
@@ -60,6 +61,21 @@
  * @see AmsState for subject definitions
  * @see AmsBackend for backend operations
  */
+namespace helix::ui {
+/**
+ * @brief Does closing the AMS view drop its hidden trees?
+ *
+ * Only on a board that gives closed trees back (@p keep_trees false), and only
+ * while nothing still works on them: no operation holding the system
+ * (ams_action_holds_system()) and no modal open, which may be one of the panel's
+ * own dialogs. A close that keeps them leaves them to the next close or to
+ * memory pressure.
+ */
+constexpr bool ams_close_drops_trees(bool keep_trees, AmsAction action, bool modal_open) {
+    return !keep_trees && !ams_action_holds_system(action) && !modal_open;
+}
+} // namespace helix::ui
+
 namespace helix {
 class AmsPanelTestAccess;
 }
@@ -149,18 +165,27 @@ class AmsPanel : public PanelBase {
      */
     void clear_panel_reference();
 
-    /// The overlay was closed. Stops and frees what only an open panel needs; the
-    /// widget tree stays, so the next open shows it without a rebuild.
+    /// The overlay was closed. Stops and frees what only an open panel needs; where
+    /// keeps_closed_trees() holds, the widget tree stays, so the next open shows it
+    /// without a rebuild.
     void on_closed();
 
     /// The close callback every open registers: runs on_closed() on the instance.
     static void run_close();
+
+    /// Whether a close leaves the hidden AMS trees built: this host's
+    /// MemoryInfo::keeps_closed_ui_trees(), read when asked.
+    static bool keeps_closed_trees();
 
     /// A hidden cached tree is dropped instead of rebuilt: the next open builds
     /// it from the re-registered component. A shown panel is left alone.
     bool rebuild() override;
 
   private:
+    /// Where keeps_closed_trees() reads system memory. A function pointer so a
+    /// test can stand in a small board.
+    static helix::MemoryInfo (*memory_info_source_)();
+
     /// Heat glow and the loading-error dialog for an AMS action.
     void apply_action(int action_int, int prev_action);
 
@@ -384,14 +409,25 @@ AmsPanel& get_global_ams_panel();
  */
 AmsPanel* get_existing_ams_panel();
 
+namespace helix::ui {
 /**
  * @brief Destroy the AMS panel UI to free memory
  *
  * Deletes the LVGL panel object and canvas buffers. The C++ AmsPanel
  * object and widget registrations remain for quick recreation.
- * Call this when the panel is closed to free memory on embedded systems.
  */
 void destroy_ams_panel_ui();
+
+/**
+ * @brief Destroy the AMS panel UI unless it is showing or @p also_keep says to
+ *        keep it
+ *
+ * Asked before the teardown and again after its UpdateQueue drain, which can run
+ * a queued open that shows the tree again.
+ * @return true when the tree was deleted
+ */
+bool drop_hidden_ams_panel_ui(const std::function<bool()>& also_keep = {});
+} // namespace helix::ui
 
 namespace helix::ui {
 

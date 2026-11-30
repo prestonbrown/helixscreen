@@ -24,6 +24,7 @@
 #include "ui_panel_common.h"
 #include "ui_side_band.h"
 #include "ui_spool_canvas.h"
+#include "ui_unclaimed_toolhead_modal.h"
 #include "ui_unit_art.h"
 #include "ui_utils.h"
 #include "ui_widget_ref.h"
@@ -487,6 +488,8 @@ void AmsPanel::apply_action(int action_int, int prev_action) {
     if (path_canvas_) {
         bool heating = (action == AmsAction::HEATING);
         ui_filament_path_canvas_set_heat_active(path_canvas_, heating);
+        // An operation can end with no segment change to repaint the path.
+        ui_filament_path_canvas_set_action(path_canvas_, action_int);
     }
 
     // Error modal (panel-specific)
@@ -614,10 +617,17 @@ void AmsPanel::on_deactivating(DeactivateReason) {
     spdlog::debug("[{}] Deactivated", get_name());
 }
 
+helix::MemoryInfo (*AmsPanel::memory_info_source_)() = helix::get_system_memory_info;
+
+bool AmsPanel::keeps_closed_trees() {
+    return memory_info_source_().keeps_closed_ui_trees();
+}
+
 void AmsPanel::run_close() {
     if (auto* p = get_existing_ams_panel()) {
         p->on_closed();
     }
+    helix::ui::release_closed_ams_trees();
 }
 
 void AmsPanel::hand_off_if_multi_unit(const helix::AmsSystemInfo& info) {
@@ -651,11 +661,8 @@ void AmsPanel::on_closed() {
 }
 
 bool AmsPanel::rebuild() {
-    if (!panel_ || helix::nav::is_showing(panel_)) {
-        return false;
-    }
-    destroy_ams_panel_ui();
-    return true;
+    // A queued open the teardown's drain runs shows the tree again: it stays.
+    return panel_ && helix::ui::drop_hidden_ams_panel_ui();
 }
 
 void AmsPanel::on_path_canvas_size_changed(lv_event_t* e) {
@@ -1146,6 +1153,15 @@ void AmsPanel::on_path_toolhead_clicked(int slot_index, void* user_data) {
         return;
     }
 
+    // A head showing filament no lane owns asks what it is, the prompt AmsState
+    // raises on its own for that state.
+    if (slot_index < 0) {
+        if (AmsState::instance().unclaimed_toolhead_now()) {
+            helix::ui::UnclaimedToolheadModal::offer();
+        }
+        return;
+    }
+
     // A head tap mounts that head's tool. Its own tube and spool open the slot
     // menu instead (on_path_slot_clicked), so a tap meant for the filament
     // never moves the carriage.
@@ -1415,29 +1431,59 @@ static int s_ams_panel_theme_gen = 0;
 //   2. clear_panel_reference() as the before-delete hook — it destroys the
 //      sidebar/context-menu/modal sub-objects that own widgets in this
 //      subtree, so it must run while the tree is still attached.
-void destroy_ams_panel_ui() {
-    helix::ui::teardown_overlay_ui(s_ams_panel_obj, "AmsPanel",
-                                   helix::ui::TeardownDelete::DetachSubtree, nullptr,
-                                   helix::ui::TeardownHooks::before([]() {
-                                       if (auto* panel = helix::lazy_global_if_exists<AmsPanel>()) {
-                                           panel->clear_panel_reference();
-                                       }
-                                   }));
+namespace {
+bool teardown_ams_panel_ui(std::function<bool()> keep_after_drain);
+} // namespace
+
+void helix::ui::destroy_ams_panel_ui() {
+    teardown_ams_panel_ui(nullptr);
+}
+
+namespace {
+
+// With @p keep_after_drain, a tree it keeps stays as it was, released to no one.
+bool teardown_ams_panel_ui(std::function<bool()> keep_after_drain) {
+    auto hooks = helix::ui::TeardownHooks::before([]() {
+        if (auto* panel = helix::lazy_global_if_exists<AmsPanel>()) {
+            panel->clear_panel_reference();
+        }
+    });
+    const bool conditional = static_cast<bool>(keep_after_drain);
+    hooks.keep_after_drain = std::move(keep_after_drain);
+    const bool deleted = helix::ui::teardown_overlay_ui(s_ams_panel_obj, "AmsPanel",
+                                                        helix::ui::TeardownDelete::DetachSubtree,
+                                                        nullptr, std::move(hooks));
+    if (conditional && !deleted) {
+        return false;
+    }
 
     helix::ui::SideBand::notify_released(helix::ui::SideBandContent::Ams);
 
     // Note: Widget registrations remain (LVGL doesn't support unregistration)
     // Note: the AmsPanel instance stays for state preservation
+    return deleted;
+}
+
+} // namespace
+
+bool helix::ui::drop_hidden_ams_panel_ui(const std::function<bool()>& also_keep) {
+    auto keep = [also_keep]() {
+        return helix::nav::is_showing(s_ams_panel_obj) || (also_keep && also_keep());
+    };
+    if (!s_ams_panel_obj || keep()) {
+        return false;
+    }
+    return teardown_ams_panel_ui(keep);
 }
 
 AmsPanel& get_global_ams_panel() {
     AmsPanel& panel = helix::lazy_global_with_teardown<AmsPanel>(
-        "AmsPanel", destroy_ams_panel_ui, get_printer_state(), get_moonraker_api());
+        "AmsPanel", helix::ui::destroy_ams_panel_ui, get_printer_state(), get_moonraker_api());
 
     const int theme_gen = lv_subject_get_int(theme_manager_get_changed_subject());
     if (s_ams_panel_obj && s_ams_panel_theme_gen != theme_gen &&
         !helix::nav::is_showing(s_ams_panel_obj)) {
-        destroy_ams_panel_ui();
+        helix::ui::destroy_ams_panel_ui();
     }
 
     // Lazy create the panel UI if not yet created
@@ -1462,8 +1508,9 @@ AmsPanel& get_global_ams_panel() {
             panel.setup(s_ams_panel_obj, screen);
             lv_obj_set_hidden(s_ams_panel_obj, true); // Hidden by default
 
-            // Kept alive between opens: building it is most of an open's cost on
-            // slow hardware. Closing runs AmsPanel::on_closed(); memory pressure, a
+            // Kept alive between opens where keeps_closed_trees() holds: building
+            // it is most of an open's cost on slow hardware. Closing runs
+            // AmsPanel::on_closed(); a close on a smaller board, memory pressure, a
             // theme change, a hot reload, a printer switch and the unit-count flip
             // drop the tree. open_ams_detail_panel() registers the overlay and its
             // close callback on every open.

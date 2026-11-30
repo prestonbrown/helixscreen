@@ -9,6 +9,11 @@
 
 class NavigationManagerTestAccess {
   public:
+    /// What retiring a closed overlay asks for: the settled release of what it left.
+    static void request_heap_trim(NavigationManager& nav) {
+        nav.request_heap_trim();
+    }
+
     /// Stand in for push_overlay() covering the main panel (or its activation
     /// clearing that again).
     static void set_main_panel_covered(NavigationManager& nav, bool covered) {

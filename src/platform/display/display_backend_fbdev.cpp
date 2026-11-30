@@ -11,6 +11,7 @@
 #include "env_knobs.h"
 #include "fbdev_signal_clear.h"
 #include "fbdev_size_helper.h"
+#include "fbdev_unblank.h"
 #include "framebuffer_fill.h"
 #include "input_device_scanner.h"
 #include "pending_startup_warnings.h"
@@ -73,7 +74,8 @@ bool DisplayBackendFbdev::is_available() const {
         return false;
     }
 
-    // Check if we can read it (need read access for display)
+    // Check if we can open it read/write (LVGL renders into the mmap, and the
+    // blank, clear and pan paths write to the node)
     if (access(fb_device_.c_str(), R_OK | W_OK) != 0) {
         spdlog::debug("[Fbdev Backend] Framebuffer device {} not accessible (need R/W permissions)",
                       fb_device_);
@@ -336,8 +338,8 @@ bool DisplayBackendFbdev::open_touch_device(const std::string& touch_path, bool 
 
     // Read and log ABS ranges for diagnostic purposes, and check for mismatch
     // on capacitive screens that may report coordinates for a different resolution.
-    // abs_x/abs_y/got_range are hoisted to this scope so the post-#943 legacy
-    // calibration recheck below can consult the (MT-fallback-resolved) range.
+    // abs_x/abs_y/got_range are hoisted to this scope so the legacy calibration
+    // recheck below can consult the (MT-fallback-resolved) range.
     struct input_absinfo abs_x = {};
     struct input_absinfo abs_y = {};
     bool got_range = false;
@@ -460,9 +462,8 @@ bool DisplayBackendFbdev::open_touch_device(const std::string& touch_path, bool 
 
     // Which ABS range wins, loudest first: an explicit environment override, then
     // the range a three-point calibration solved for, then whatever the kernel (or
-    // the MT fallback above) declared. Only the last of those existed before
-    // #1259/#1276, so a device that has never been calibrated takes exactly the
-    // path it always did.
+    // the MT fallback above) declared. A device that has never been calibrated has
+    // no stored range, so it runs on the declared one (#1259, #1276).
     const bool env_range_override = env_min_x && env_max_x && env_min_y && env_max_y;
     const bool env_swap_override = swap_axes != nullptr;
     const helix::TouchRangeSettings stored_range = helix::load_touch_range();
@@ -507,11 +508,11 @@ bool DisplayBackendFbdev::open_touch_device(const std::string& touch_path, bool 
         calibration_ = helix::load_touch_calibration();
     }
 
-    // Post-#943-fix upgrade: a stored affine on a non-resistive panel whose ABS range
-    // mismatches the display was computed in the wrong (unscaled) coordinate space —
-    // those panels now ride on evdev's linear scaling applied above. The v17→v18
-    // migration set recheck_pending; decide here, where the device's resistive nature
-    // and live ABS range are known.
+    // An affine solved while MT-only digitizers got no evdev linear scaling (#943)
+    // lives in unscaled coordinates. On a non-resistive panel whose ABS range
+    // mismatches the display it fights the scaling applied above, so it is dropped.
+    // The v17 to v18 config migration sets recheck_pending for that; decide it here,
+    // where the device's resistive nature and live ABS range are known.
     helix::Config* cfg = helix::Config::get_instance();
     bool recheck_pending = cfg->get<bool>("/input/calibration/recheck_pending", false);
     if (recheck_pending && first_device) {
@@ -535,7 +536,7 @@ bool DisplayBackendFbdev::open_touch_device(const std::string& touch_path, bool 
     // calibration" (true for resistive controllers). It must NOT be cleared just
     // because a valid calibration is already loaded — needs_touch_calibration()
     // also gates the manual Settings "Touch Calibration" button (visibility +
-    // click), so clearing it here left the button dead on any already-calibrated
+    // click), so clearing it here leaves the button dead on any already-calibrated
     // device (prestonbrown/helixscreen#943, prestonbrown/helixscreen#986). The
     // boot wizard does NOT re-fire on calibrated devices because its own gate
     // (WizardTouchCalibrationStep) independently skips when
@@ -816,7 +817,6 @@ void DisplayBackendFbdev::restore_console() {
 }
 
 bool DisplayBackendFbdev::clear_framebuffer(uint32_t color) {
-    // Open framebuffer to get info and clear it
     int fd = open(fb_device_.c_str(), O_RDWR);
     if (fd < 0) {
         spdlog::error("[Fbdev Backend] Cannot open {} for clearing: {}", fb_device_,
@@ -824,7 +824,6 @@ bool DisplayBackendFbdev::clear_framebuffer(uint32_t color) {
         return false;
     }
 
-    // Get variable screen info
     struct fb_var_screeninfo vinfo;
     if (ioctl(fd, FBIOGET_VSCREENINFO, &vinfo) < 0) {
         spdlog::error("[Fbdev Backend] Cannot get vscreeninfo: {}", strerror(errno));
@@ -832,7 +831,6 @@ bool DisplayBackendFbdev::clear_framebuffer(uint32_t color) {
         return false;
     }
 
-    // Get fixed screen info
     struct fb_fix_screeninfo finfo;
     if (ioctl(fd, FBIOGET_FSCREENINFO, &finfo) < 0) {
         spdlog::error("[Fbdev Backend] Cannot get fscreeninfo: {}", strerror(errno));
@@ -840,10 +838,8 @@ bool DisplayBackendFbdev::clear_framebuffer(uint32_t color) {
         return false;
     }
 
-    // Calculate framebuffer size
     size_t screensize = finfo.smem_len;
 
-    // Map framebuffer to memory
     void* fbp = mmap(nullptr, screensize, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
     if (fbp == MAP_FAILED) {
         spdlog::error("[Fbdev Backend] Cannot mmap framebuffer: {}", strerror(errno));
@@ -857,7 +853,6 @@ bool DisplayBackendFbdev::clear_framebuffer(uint32_t color) {
     spdlog::info("[Fbdev Backend] Cleared framebuffer to 0x{:08X} ({}x{}, {}bpp)", color,
                  vinfo.xres, vinfo.yres, bpp);
 
-    // Unmap and close
     munmap(fbp, screensize);
     close(fd);
 
@@ -875,31 +870,7 @@ bool DisplayBackendFbdev::unblank_display() {
         return false;
     }
 
-    // 1. Unblank the display via framebuffer ioctl
-    if (ioctl(fd, FBIOBLANK, FB_BLANK_UNBLANK) != 0) {
-        spdlog::warn("[Fbdev Backend] FBIOBLANK unblank failed: {}", strerror(errno));
-        // Continue anyway - some drivers don't support this but pan may still work
-    } else {
-        spdlog::info("[Fbdev Backend] Display unblanked via FBIOBLANK");
-    }
-
-    // 2. Get screen info and reset pan position to (0,0)
-    // This ensures we're drawing to the visible portion of the framebuffer
-    struct fb_var_screeninfo var_info;
-    if (ioctl(fd, FBIOGET_VSCREENINFO, &var_info) != 0) {
-        spdlog::warn("[Fbdev Backend] FBIOGET_VSCREENINFO failed: {}", strerror(errno));
-        close(fd);
-        // Don't return - try Allwinner backlight below
-    } else {
-        var_info.yoffset = 0;
-        if (ioctl(fd, FBIOPAN_DISPLAY, &var_info) != 0) {
-            spdlog::debug("[Fbdev Backend] FBIOPAN_DISPLAY failed: {} (may be unsupported)",
-                          strerror(errno));
-        } else {
-            spdlog::info("[Fbdev Backend] Display pan reset to yoffset=0");
-        }
-    }
-
+    helix::fbdev::unblank(fd);
     close(fd);
 
     // NOTE: Allwinner backlight control is NOT done here!
@@ -971,7 +942,7 @@ bool DisplayBackendFbdev::power_off() {
 bool DisplayBackendFbdev::power_on() {
     // Counterpart to power_off(): unblank and reset pan position so the next
     // render lands on the visible portion of the framebuffer. Mirrors
-    // unblank_display() so the #303 wake-race fix applies to this path too.
+    // unblank_display() so the #303 wake ordering holds on this path too.
     return unblank_display();
 }
 
@@ -985,8 +956,8 @@ bool DisplayBackendFbdev::set_calibration(const helix::TouchCalibration& cal) {
     calibration_ = cal;
     // Update the owned context directly — calibrated_read_cb reads this same
     // member. Never round-trip through lv_indev_get_user_data(touch_): that slot
-    // can be stale or corrupted (bundle LG9X482B held XML string bytes), and
-    // writing cal through a non-null garbage pointer faults.
+    // can be stale or corrupted (it has held XML string bytes), and writing cal
+    // through a non-null garbage pointer faults.
     calibration_context_.calibration = cal;
 
     if (touch_ && !calibration_wrapper_installed_) {
@@ -1015,7 +986,7 @@ bool DisplayBackendFbdev::set_calibration(const helix::TouchCalibration& cal) {
 void DisplayBackendFbdev::disable_affine_calibration() {
     // Operate on the owned member, not lv_indev_get_user_data(touch_): the
     // indev's user_data can be stale/corrupted and slip past an "if (ctx)" guard
-    // as a non-null garbage pointer, faulting on the write (bundle LG9X482B).
+    // as a non-null garbage pointer, faulting on the write.
     calibration_context_.calibration.valid = false;
     spdlog::debug("[Fbdev Backend] Affine calibration disabled for recalibration");
 }
