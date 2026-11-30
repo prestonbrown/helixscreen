@@ -1794,8 +1794,7 @@ nlohmann::json TelemetryManager::build_session_event() const {
 
         // Spoolman and HelixPlugin from PrinterState
         auto& ps = get_printer_state();
-        auto* spoolman_subj = lv_xml_get_subject(nullptr, "printer_has_spoolman");
-        if (spoolman_subj && lv_subject_get_int(spoolman_subj) > 0) {
+        if (ps.is_spoolman_available()) {
             features.push_back("spoolman");
         }
         if (ps.plugin_status_state().service_has_helix_plugin()) {
