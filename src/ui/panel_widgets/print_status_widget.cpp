@@ -669,10 +669,11 @@ void PrintStatusWidget::apply_card_layout() {
     apply_info_layout(print_card_preparing_info_);
     apply_info_layout(print_card_info_);
 
-    // Re-fit the Detailed-layout progress arc to a square sized from its
-    // (now-known) parent column dimensions.
-    if (s_formatter_) {
-        s_formatter_->resize_arc();
+    // Re-fit this card's Detailed-layout progress arc to a square sized from its
+    // (now-known) parent column dimensions. Outer grid relayouts may not
+    // propagate SIZE_CHANGED to the arc's direct parent immediately.
+    if (wired_arc_) {
+        helix::ui::refresh_progress_arc(wired_arc_);
     }
 }
 
@@ -2516,7 +2517,6 @@ PrintStatusWidget::DetailedFormatter::~DetailedFormatter() {
 }
 
 void PrintStatusWidget::DetailedFormatter::attach_arc(lv_obj_t* arc) {
-    arc_widget_ = arc;
     if (arc) {
         // Range, angles, styling and the value binding all come from the XML
         // (helix_progress_arc + bind_value="print_progress_display"); this
@@ -2528,12 +2528,6 @@ void PrintStatusWidget::DetailedFormatter::attach_arc(lv_obj_t* arc) {
         helix::ui::attach_progress_arc(arc, lv_obj_get_parent(arc),
                                        &PrintStatusWidget::arc_thickness_tier_subject_);
     }
-}
-
-void PrintStatusWidget::DetailedFormatter::resize_arc() {
-    // Outer grid relayouts may not propagate SIZE_CHANGED to the arc's
-    // direct parent immediately. Force a refresh through the shared helper.
-    helix::ui::refresh_progress_arc(arc_widget_);
 }
 
 // Nozzle Chevron Callback

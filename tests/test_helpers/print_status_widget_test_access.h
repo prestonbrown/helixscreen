@@ -59,6 +59,11 @@ class PrintStatusWidgetTestAccess {
         widget.dispatch_load();
     }
 
+    /// Re-applies the card layout, which re-fits the card's own progress arc.
+    static void apply_card_layout(PrintStatusWidget& widget) {
+        widget.apply_card_layout();
+    }
+
     static void reset_to_idle(PrintStatusWidget& widget) {
         widget.reset_print_card_to_idle();
     }

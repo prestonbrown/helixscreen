@@ -517,14 +517,10 @@ class PrintStatusWidget : public PanelWidget {
         // their cached override / persisted config to match.
         bool set_nozzle_tool_override(const std::string& override_name);
 
-        /// Called by widget attach() to hand the arc widget to the formatter
+        /// Wires a card's arc: auto-resize and the shared thickness tier. Once per arc widget.
         void attach_arc(lv_obj_t* arc);
 
-        /// Re-fit the arc to a square sized from its parent column (call from on_size_changed)
-        void resize_arc();
-
       private:
-        helix::ui::WidgetRef arc_widget_;
         std::string current_nozzle_override_ = "auto";
 
         SubjectManager subjects_;
