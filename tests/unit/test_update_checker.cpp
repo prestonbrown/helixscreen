@@ -3844,6 +3844,41 @@ TEST_CASE_METHOD(
     CHECK(wait_until_true([&] { return !checker.download_in_flight(); }, std::chrono::seconds(5)));
 }
 
+TEST_CASE("UpdateChecker a main-thread call from a stale download worker is dropped",
+          "[update_checker][download]") {
+    auto& checker = UpdateChecker::instance();
+    checker.init();
+
+    // The install queues two calls for the main thread through the worker. One
+    // from a worker that outlived shutdown() must not run against the next
+    // session, so it takes the same token as a status report.
+    UpdateCheckerTestAccess::arm_tail_worker(checker, false, [](const auto&) {});
+    const auto stale = UpdateCheckerTestAccess::live_worker(checker);
+    REQUIRE(stale);
+    REQUIRE(
+        wait_until_true([&] { return !checker.download_in_flight(); }, std::chrono::seconds(5)));
+    checker.shutdown();
+    checker.init();
+
+    bool ran = false;
+    UpdateCheckerTestAccess::queue_as_worker(*stale, "test::stale_worker_call",
+                                             [&ran]() { ran = true; });
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK_FALSE(ran);
+
+    // The same call from the session's own worker runs.
+    UpdateCheckerTestAccess::arm_tail_worker(checker, false, [](const auto&) {});
+    const auto live = UpdateCheckerTestAccess::live_worker(checker);
+    REQUIRE(live);
+    REQUIRE(
+        wait_until_true([&] { return !checker.download_in_flight(); }, std::chrono::seconds(5)));
+    UpdateCheckerTestAccess::queue_as_worker(*live, "test::live_worker_call",
+                                             [&ran]() { ran = true; });
+    CHECK_FALSE(ran);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(ran);
+}
+
 TEST_CASE_METHOD(GlobalPrintStateFixture,
                  "UpdateChecker a report queued by a stale download worker is dropped",
                  "[update_checker][download][shutdown]") {

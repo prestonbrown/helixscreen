@@ -1780,6 +1780,7 @@ void UpdateChecker::start_download(InstallOrigin origin) {
             worker->download_bytes = cached_info_->download_bytes;
         }
     }
+    worker->plan = make_install_plan(worker->version);
     download_worker_ = worker;
     try {
         download_thread_ = helix::make_thread([this, worker, origin]() {
@@ -1832,8 +1833,7 @@ void UpdateChecker::reap_download_thread(std::chrono::milliseconds wait) {
             // only its own state, and the queue drops the reports it queued,
             // because shutdown() and the destructor move the generation its
             // token carries before they return. A worker already inside
-            // do_install() goes on reading the checker; the header says why
-            // that is accepted.
+            // do_install() goes on from its own copy of the install plan.
             //
             // Not a violation of the "no detach for one-shot work" rule: that
             // rule is about SPAWNING detached (pthread_create EAGAIN then
@@ -1892,6 +1892,15 @@ void UpdateChecker::report_download(UpdateChecker* checker, DownloadWorker* work
     } else {
         checker->report_download_status(status, progress, text, error);
     }
+}
+
+void UpdateChecker::queue_on_main(DownloadWorker* worker, const char* tag,
+                                  helix::ui::UpdateCallback fn) {
+    if (worker) {
+        worker->lifetime.defer(tag, std::move(fn));
+        return;
+    }
+    helix::ui::queue_update(tag, std::move(fn)); // QUEUE_TAG_OK: callers pass literals
 }
 
 void UpdateChecker::do_download(UpdateChecker& checker, InstallOrigin origin,
@@ -2130,7 +2139,7 @@ void UpdateChecker::do_download(UpdateChecker& checker, InstallOrigin origin,
         worker.in_install.store(true);
     }
 
-    checker.do_install(download_path, origin, &worker);
+    do_install(&checker, worker.plan, download_path, origin, &worker);
 }
 
 UpdateChecker::ZipTool UpdateChecker::available_zip_tool() {
@@ -2303,26 +2312,46 @@ bool UpdateChecker::validate_elf_architecture(const std::string& tarball_path) {
     return true;
 }
 
-void UpdateChecker::do_install(const std::string& tarball_path, InstallOrigin origin,
+UpdateChecker::InstallPlan UpdateChecker::make_install_plan(const std::string& version) const {
+    // Every field here belongs to the main thread, which is the only caller.
+    InstallPlan plan;
+    plan.state = install_state_;
+    plan.version = version;
+    plan.install_root_override = install_root_override_;
+    plan.install_log_override = install_log_override_;
+    plan.timeout_seconds = install_timeout_seconds_;
+    plan.complete_hold_ms = complete_hold_ms_;
+    plan.restart_hold_ms = restart_hold_ms_;
+    plan.stop_after_arm_for_test = stop_after_arm_for_test_;
+    plan.machine_busy_hook = machine_busy_hook_;
+    return plan;
+}
+
+UpdateChecker::InstallPlan UpdateChecker::make_install_plan() const {
+    std::string version = "unknown";
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (cached_info_) {
+            version = cached_info_->version;
+        }
+    }
+    return make_install_plan(version);
+}
+
+void UpdateChecker::do_install(UpdateChecker* checker, const InstallPlan& plan,
+                               const std::string& tarball_path, InstallOrigin origin,
                                DownloadWorker* worker) {
     flog_info("[UpdateChecker] do_install() ENTER: tarball={}", tarball_path);
 
     // On the download worker every report is queued for the main thread
     // through the worker's token; on the main thread it is written at once.
-    const auto report = [this, worker](DownloadStatus status, int progress, const std::string& text,
-                                       const std::string& error = std::string()) {
-        report_download(this, worker, status, progress, text, error);
+    const auto report = [checker, worker](DownloadStatus status, int progress,
+                                          const std::string& text,
+                                          const std::string& error = std::string()) {
+        report_download(checker, worker, status, progress, text, error);
     };
 
-    // The worker carries the release it downloaded; a caller on the main
-    // thread reads the cached one.
-    std::string version;
-    if (worker) {
-        version = worker->version;
-    } else {
-        std::lock_guard<std::mutex> lock(mutex_);
-        version = cached_info_ ? cached_info_->version : "unknown";
-    }
+    const std::string& version = plan.version;
 
     if (worker && worker->cancelled.load()) {
         flog_info("[UpdateChecker] do_install() cancelled, aborting");
@@ -2349,7 +2378,7 @@ void UpdateChecker::do_install(const std::string& tarball_path, InstallOrigin or
     // the tree through that binary. The path is needed to chdir() after
     // install.sh finishes (see below).
     const std::string install_root =
-        install_root_override_.empty() ? app_get_install_root() : install_root_override_;
+        plan.install_root_override.empty() ? app_get_install_root() : plan.install_root_override;
 
     // Safety net: copy config to fallback dir BEFORE calling install.sh.
     // The installer keeps its own settings backup in its TMP_DIR, which it
@@ -2453,8 +2482,8 @@ void UpdateChecker::do_install(const std::string& tarball_path, InstallOrigin or
     // probe" means the FS is genuinely healthy, not marginal.
     constexpr uint64_t kMinInstallLogFreeBytes = 5 * 1024 * 1024; // 5 MB
 
-    std::string install_log =
-        install_log_override_.empty() ? "/var/log/helixscreen-install.log" : install_log_override_;
+    std::string install_log = plan.install_log_override.empty() ? "/var/log/helixscreen-install.log"
+                                                                : plan.install_log_override;
     {
         auto probe = helix::system::probe_log_path_writable(install_log, kMinInstallLogFreeBytes);
         if (!probe.ok) {
@@ -2527,14 +2556,13 @@ void UpdateChecker::do_install(const std::string& tarball_path, InstallOrigin or
         origin == InstallOrigin::Automatic, helix::update::auto_rollback_supported(),
         !rollback_guard_dir.empty());
     // A print started from a slicer while the download ran owns the machine now.
-    if (origin == InstallOrigin::Automatic && machine_busy_from_worker()) {
+    if (origin == InstallOrigin::Automatic && machine_busy(plan.machine_busy_hook)) {
         flog_info("[UpdateChecker] Automatic install of {} skipped: a job holds the machine",
                   version);
         std::remove(tarball_path.c_str());
         report(DownloadStatus::Idle, 0, "");
-        helix::ui::queue_update("UpdateChecker::auto_install_retry", [] {
-            UpdateChecker::instance().auto_install_attempted_version_.clear();
-        });
+        queue_on_main(worker, "UpdateChecker::auto_install_retry",
+                      [checker] { checker->auto_install_attempted_version_.clear(); });
         return;
     }
 
@@ -2559,7 +2587,7 @@ void UpdateChecker::do_install(const std::string& tarball_path, InstallOrigin or
     // install.sh's swap changes release_info.json, which helixscreen-update.path
     // watches; without the sentinel that unit restarts the service under a
     // running install.sh, before this process can finish the update.
-    installing_ = true;
+    plan.state->installing.store(true);
     write_self_restart_sentinel();
     {
         int log_fd = open(install_log.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0640);
@@ -2611,7 +2639,7 @@ void UpdateChecker::do_install(const std::string& tarball_path, InstallOrigin or
             if (log_fd >= 0)
                 close(log_fd);
 
-            const int timeout_seconds = install_timeout_seconds_;
+            const int timeout_seconds = plan.timeout_seconds;
             constexpr auto kPollInterval = std::chrono::milliseconds(200);
             constexpr auto kTermGrace = std::chrono::milliseconds(500);
 
@@ -2731,7 +2759,7 @@ void UpdateChecker::do_install(const std::string& tarball_path, InstallOrigin or
         helix::update::AfterInstall::RestartGuarded;
     settle_self_restart_sentinel(ret == 0 || installer_may_run || swapped_then_failed);
     if (ret != 0 && !swapped_then_failed) {
-        installing_ = false;
+        plan.state->installing.store(false);
     }
     if (ret != 0 && !swapped_then_failed) {
         flog_error("[UpdateChecker] Install script failed with code {}", ret);
@@ -2791,12 +2819,11 @@ void UpdateChecker::do_install(const std::string& tarball_path, InstallOrigin or
 
     // After the chdir: a relative config path must resolve in the new install.
     if (origin == InstallOrigin::Automatic) {
-        helix::ui::queue_update("UpdateChecker::remember_auto_installed", [version] {
-            UpdateChecker::instance().remember_auto_installed(version);
-        });
+        queue_on_main(worker, "UpdateChecker::remember_auto_installed",
+                      [checker, version] { checker->remember_auto_installed(version); });
     }
 
-    if (stop_after_arm_for_test_) {
+    if (plan.stop_after_arm_for_test) {
         return;
     }
 
@@ -2826,14 +2853,14 @@ void UpdateChecker::do_install(const std::string& tarball_path, InstallOrigin or
     // Written beside the install (survives PrivateTmp, read by update.service).
     // Also write legacy /tmp sentinel for backward compat with old service files.
     write_self_restart_sentinel();
-    // installing_ stays set: the process exits right after the status hold, and a
+    // The installing flag stays set: the process exits right after the status hold, and a
     // reconnect during the hold must keep this pid-less sentinel.
     {
         // Legacy location (may not work with PrivateTmp=true)
         std::ofstream ofs_legacy(app_constants::update::legacy_self_restart_sentinel());
     }
 
-    finish_install_and_restart(install_root, version);
+    finish_install_and_restart(checker, plan, install_root, worker);
 }
 
 void UpdateChecker::remember_auto_installed(const std::string& version) {
@@ -2842,8 +2869,9 @@ void UpdateChecker::remember_auto_installed(const std::string& version) {
     config->save();
 }
 
-void UpdateChecker::finish_install_and_restart(const std::string& install_root,
-                                               const std::string& version, DownloadWorker* worker) {
+void UpdateChecker::finish_install_and_restart(UpdateChecker* checker, const InstallPlan& plan,
+                                               const std::string& install_root,
+                                               DownloadWorker* worker) {
     // Runs on the download worker.
     //
     // Each report is queued for the main thread, so ::_exit(0) immediately
@@ -2853,21 +2881,25 @@ void UpdateChecker::finish_install_and_restart(const std::string& install_root,
     // thread can render each, then hand the exit to that thread, the same
     // reason handle_update_response() queues handle_external_update_complete()
     // instead of calling it from the WebSocket callback.
-    const auto report = [this, worker](DownloadStatus status, int progress,
-                                       const std::string& text) {
-        report_download(this, worker, status, progress, text, "");
+    const std::string& version = plan.version;
+    const auto report = [checker, worker](DownloadStatus status, int progress,
+                                          const std::string& text) {
+        report_download(checker, worker, status, progress, text, "");
     };
     report(DownloadStatus::Complete, 100,
            fmt::format(lv_tr("v{} installed! Restarting..."), version));
-    std::this_thread::sleep_for(std::chrono::milliseconds(complete_hold_ms_));
+    std::this_thread::sleep_for(std::chrono::milliseconds(plan.complete_hold_ms));
 
     // Restarting (7): update_download_modal.xml renders this state and
     // documents the 2s/1s transition into it.
     report(DownloadStatus::Restarting, 100, "");
-    std::this_thread::sleep_for(std::chrono::milliseconds(restart_hold_ms_));
+    std::this_thread::sleep_for(std::chrono::milliseconds(plan.restart_hold_ms));
 
-    helix::ui::queue_update("UpdateChecker::restart_after_install", [install_root]() {
-        UpdateChecker::instance().perform_update_restart(install_root);
+    // The latch is reached through the shared state, not the checker: at
+    // process exit the checker may be gone while this worker still runs.
+    const auto state = plan.state;
+    helix::ui::queue_update("UpdateChecker::restart_after_install", [state, install_root]() {
+        perform_update_restart(*state, install_root);
     });
 
     // Backstop: nothing may leave a half-installed process running just because
@@ -2876,18 +2908,18 @@ void UpdateChecker::finish_install_and_restart(const std::string& install_root,
     // perform_update_restart() is once-only, so at most one of the two forks.
     const auto deadline =
         std::chrono::steady_clock::now() + std::chrono::milliseconds(kRestartMarshalTimeoutMs);
-    while (!restart_initiated_.load() && std::chrono::steady_clock::now() < deadline) {
+    while (!state->restart_initiated.load() && std::chrono::steady_clock::now() < deadline) {
         std::this_thread::sleep_for(std::chrono::milliseconds(20));
     }
-    perform_update_restart(install_root);
+    perform_update_restart(*state, install_root);
 }
 
-void UpdateChecker::perform_update_restart(const std::string& install_root) {
-    if (restart_initiated_.exchange(true)) {
+void UpdateChecker::perform_update_restart(InstallState& state, const std::string& install_root) {
+    if (state.restart_initiated.exchange(true)) {
         return;
     }
-    if (restart_action_) {
-        restart_action_();
+    if (state.restart_action) {
+        state.restart_action();
         return;
     }
 
@@ -4099,9 +4131,9 @@ bool UpdateChecker::machine_busy_on_main() {
            print_state.is_plr_snapshot_valid() || !klippy_ready;
 }
 
-bool UpdateChecker::machine_busy_from_worker() {
-    if (machine_busy_hook_) {
-        return machine_busy_hook_();
+bool UpdateChecker::machine_busy(const std::function<bool()>& hook) {
+    if (hook) {
+        return hook();
     }
     auto answer = std::make_shared<std::promise<bool>>();
     std::future<bool> result = answer->get_future();
@@ -4155,7 +4187,7 @@ void helix::request_update_manager_refresh(helix::IMoonrakerClient& client,
 void UpdateChecker::settle_sentinel_after_connect(helix::IMoonrakerClient& client) {
     namespace fs = std::filesystem;
     const std::vector<std::string> sentinels = self_restart_sentinels();
-    if (installing_.load() || sentinel_installer_running()) {
+    if (install_state_->installing.load() || sentinel_installer_running()) {
         spdlog::info("[UpdateChecker] Keeping the self-restart sentinel: install.sh is running");
         return;
     }
