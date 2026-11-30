@@ -1328,6 +1328,15 @@ TEST_CASE("Z-Mod's stored summary counts only right after a completed run",
     CHECK_FALSE(summary(start));
     CHECK(results == 0);
 
+    // A garbled line leaves a head out: nothing is shown rather than a partial table.
+    cal::report_progress_line("// [CALIB] T0: ...", start);
+    REQUIRE(cal::report_progress_line("// Calibration complete.", start));
+    cal::report_progress_line("// T0: X=1.000000 Y=2.000000 Z=3.000000", start);
+    cal::report_progress_line("// T1: X=1.000000 Y=2.000000 Z=3.000000", start);
+    cal::report_progress_line("// T2: X=nan Y=2.000000 Z=3.000000", start);
+    CHECK(cal::report_progress_line("// T3: X=1.000000 Y=2.000000 Z=3.000000", start));
+    CHECK(results == 0);
+
     // Right after completion it is, once.
     cal::report_progress_line("// [CALIB] T0: ...", start);
     REQUIRE(cal::report_progress_line("// Calibration complete.", start));
@@ -1335,6 +1344,39 @@ TEST_CASE("Z-Mod's stored summary counts only right after a completed run",
     CHECK(results == 1);
     CHECK_FALSE(summary(start + std::chrono::seconds(2)));
     CHECK(results == 1);
+}
+
+TEST_CASE("Z-Mod's stored summary gives offsets only when every head is there once",
+          "[toolchanger][zmod][calibration]") {
+    using Step = toolchanger_addon::ZmodCalibrationStep;
+    const auto stored = [](int tool, int x, int y, int z) {
+        Step s;
+        s.kind = Step::Kind::Stored;
+        s.tool = tool;
+        s.x_um = x;
+        s.y_um = y;
+        s.z_um = z;
+        return s;
+    };
+    std::vector<Step> lines = {stored(1, 1100, 2200, 300), stored(0, 1000, 2000, 500),
+                               stored(2, 900, 2000, 500), stored(3, 1000, 1500, 450)};
+    const auto offsets = toolchanger_addon::zmod_calibration_offsets(lines);
+    REQUIRE(offsets.has_value());
+    REQUIRE(offsets->size() == 4);
+    CHECK((*offsets)[0].tool == 0);
+    CHECK((*offsets)[0].x_um == 0);
+    CHECK((*offsets)[1].tool == 1);
+    CHECK((*offsets)[1].x_um == 100);
+    CHECK((*offsets)[1].y_um == 200);
+    CHECK((*offsets)[1].z_um == -200);
+    CHECK((*offsets)[3].y_um == -500);
+
+    auto missing = lines;
+    missing.pop_back();
+    CHECK_FALSE(toolchanger_addon::zmod_calibration_offsets(missing).has_value());
+    auto twice = lines;
+    twice.push_back(stored(2, 0, 0, 0));
+    CHECK_FALSE(toolchanger_addon::zmod_calibration_offsets(twice).has_value());
 }
 
 TEST_CASE("A Z-Mod calibration line is progress for the run, never a swap marker",

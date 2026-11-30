@@ -545,6 +545,30 @@ std::optional<ToolReading> parse_zmod_marker(const std::string& line) {
     return std::nullopt;
 }
 
+std::optional<std::vector<ZmodHeadOffset>>
+zmod_calibration_offsets(const std::vector<ZmodCalibrationStep>& stored) {
+    std::vector<const ZmodCalibrationStep*> by_head(kCalibrationSummaryHeads, nullptr);
+    for (const ZmodCalibrationStep& step : stored) {
+        if (step.kind != ZmodCalibrationStep::Kind::Stored || step.tool < 0 ||
+            step.tool >= kCalibrationSummaryHeads || !step.x_um || !step.y_um || !step.z_um ||
+            by_head[static_cast<size_t>(step.tool)] != nullptr) {
+            return std::nullopt;
+        }
+        by_head[static_cast<size_t>(step.tool)] = &step;
+    }
+    if (std::find(by_head.begin(), by_head.end(), nullptr) != by_head.end()) {
+        return std::nullopt;
+    }
+    const ZmodCalibrationStep& base = *by_head.front();
+    std::vector<ZmodHeadOffset> offsets;
+    offsets.reserve(by_head.size());
+    for (const ZmodCalibrationStep* head : by_head) {
+        offsets.push_back({head->tool, *head->x_um - *base.x_um, *head->y_um - *base.y_um,
+                           *head->z_um - *base.z_um});
+    }
+    return offsets;
+}
+
 std::optional<ZmodCalibrationStep> parse_zmod_calibration_line(const std::string& line) {
     using Kind = ZmodCalibrationStep::Kind;
     constexpr std::string_view kTag = "[CALIB] ";

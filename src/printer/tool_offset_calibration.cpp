@@ -121,6 +121,14 @@ ProgressSink& progress_sink() {
     return sink;
 }
 
+/// One line of a changer firmware's calibration narration, classified by the
+/// module that owns the dialect.
+using ChangerStep = toolchanger_addon::ZmodCalibrationStep;
+
+std::optional<ChangerStep> changer_step(const std::string& line) {
+    return toolchanger_addon::parse_zmod_calibration_line(line);
+}
+
 /// A run is in progress from its first tagged line until its completion line.
 /// The completion sentence carries no tag, so a macro that prints the same words
 /// outside a run must not read as one.
@@ -132,8 +140,8 @@ struct RunState {
     /// The run completed and its stored-position summary is still arriving.
     bool collecting_summary = false;
     std::chrono::steady_clock::time_point completed_at;
-    /// Stored positions so far, absolute, in summary order.
-    std::vector<HeadOffset> stored;
+    /// The summary's lines so far, as the changer firmware's module parsed them.
+    std::vector<ChangerStep> stored;
 };
 
 RunState& run_state() {
@@ -148,41 +156,30 @@ RunState& run_state() {
 /// aborted.
 constexpr std::chrono::minutes kRunIdleTimeout{15};
 
-/// One line of a changer firmware's calibration narration, classified by the
-/// module that owns the dialect.
-using ChangerStep = toolchanger_addon::ZmodCalibrationStep;
-
-std::optional<ChangerStep> changer_step(const std::string& line) {
-    return toolchanger_addon::parse_zmod_calibration_line(line);
-}
-
 /// How long after the completion sentence the stored-position summary may still
 /// arrive. The printer echoes it in the same command, right after the sentence;
 /// the bound only stops a later "T<n>: X=" line from reading as part of it.
 constexpr std::chrono::seconds kSummaryWindow{30};
 
-/// The Results event for a finished summary: each head's position minus head
-/// 0's, which is the offset the head prints with relative to head 0. Nullopt
-/// without a head 0 to measure against.
+/// The Results event for a finished summary, or nullopt when the summary does
+/// not hold every head: wrong numbers are worse than none.
 std::optional<ProgressEvent> summary_results(const RunState& run) {
-    const auto base = std::find_if(run.stored.begin(), run.stored.end(),
-                                   [](const HeadOffset& h) { return h.tool == 0; });
-    if (base == run.stored.end()) {
+    const auto offsets = toolchanger_addon::zmod_calibration_offsets(run.stored);
+    if (!offsets) {
         return std::nullopt;
     }
     ProgressEvent event;
     event.kind = ProgressEvent::Kind::Results;
-    for (const HeadOffset& head : run.stored) {
-        HeadOffset offset = head;
-        offset.x_um -= base->x_um;
-        offset.y_um -= base->y_um;
-        offset.z_um -= base->z_um;
+    for (const auto& head : *offsets) {
+        HeadOffset offset;
+        offset.tool = head.tool;
+        offset.x_um = head.x_um;
+        offset.y_um = head.y_um;
+        offset.z_um = head.z_um;
         offset.measured =
             std::find(run.measured.begin(), run.measured.end(), head.tool) != run.measured.end();
         event.offsets.push_back(offset);
     }
-    std::sort(event.offsets.begin(), event.offsets.end(),
-              [](const HeadOffset& a, const HeadOffset& b) { return a.tool < b.tool; });
     return event;
 }
 
@@ -193,15 +190,7 @@ bool collect_summary_line(const ChangerStep& step, std::chrono::steady_clock::ti
         run.collecting_summary = false;
         return false;
     }
-    HeadOffset head;
-    head.tool = step.tool;
-    head.x_um = step.x_um.value_or(0);
-    head.y_um = step.y_um.value_or(0);
-    head.z_um = step.z_um.value_or(0);
-    run.stored.erase(std::remove_if(run.stored.begin(), run.stored.end(),
-                                    [&head](const HeadOffset& h) { return h.tool == head.tool; }),
-                     run.stored.end());
-    run.stored.push_back(head);
+    run.stored.push_back(step);
     if (!step.closes_summary) {
         return true;
     }
@@ -211,7 +200,9 @@ bool collect_summary_line(const ChangerStep& step, std::chrono::steady_clock::ti
             progress_sink()(*results);
         }
     } else {
-        spdlog::warn("[ToolOffsetCal] Stored-offset summary had no head 0; no results shown");
+        spdlog::warn(
+            "[ToolOffsetCal] Stored-offset summary incomplete ({} lines); no results shown",
+            run.stored.size());
     }
     return true;
 }

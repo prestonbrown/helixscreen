@@ -291,6 +291,22 @@ struct ZmodCalibrationStep {
 /// English or Russian completion sentence. nullopt for every other console line.
 std::optional<ZmodCalibrationStep> parse_zmod_calibration_line(const std::string& line);
 
+/// One head's offset from Z-Mod's stored summary, relative to T0, in microns.
+struct ZmodHeadOffset {
+    int tool = -1;
+    int x_um = 0;
+    int y_um = 0;
+    int z_um = 0;
+};
+
+/// Each head's offset out of one run's Stored lines: its stored position minus
+/// T0's, the X/Y offset Z-Mod's tool change applies (zmod_color.py _T_IN), with
+/// Z on the same footing. T0 first. Nullopt unless every head the summary
+/// carries (T0..T3) is there exactly once: a summary with a garbled or missing
+/// line shows nothing rather than a partial or shifted table.
+std::optional<std::vector<ZmodHeadOffset>>
+zmod_calibration_offsets(const std::vector<ZmodCalibrationStep>& stored);
+
 /// What Z-Mod's afclite shim said in one status frame. The object is the
 /// firmware's own AFC compat surface; the fields read here are the ones whose
 /// semantics a boolean or the bundle evidence fixes. `current_state` is
