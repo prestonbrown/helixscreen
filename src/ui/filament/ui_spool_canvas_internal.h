@@ -70,4 +70,8 @@ size_t spool_render_cache_budget(bool reduced_effects);
 /// Bytes of rendered pixels the render cache holds now.
 size_t spool_render_cache_bytes();
 
+/// Free every cached render. Canvases keep their own pixels, so nothing on
+/// screen changes; a spool that changes state later renders afresh.
+void spool_render_cache_clear();
+
 } // namespace helix::ui

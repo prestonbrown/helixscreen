@@ -614,6 +614,12 @@ void AmsPanel::on_deactivating(DeactivateReason) {
     spdlog::debug("[{}] Deactivated", get_name());
 }
 
+helix::MemoryInfo (*AmsPanel::memory_info_source_)() = helix::get_system_memory_info;
+
+bool AmsPanel::keeps_closed_trees() {
+    return memory_info_source_().keeps_closed_ui_trees();
+}
+
 void AmsPanel::run_close() {
     if (auto* p = get_existing_ams_panel()) {
         p->on_closed();
@@ -1462,8 +1468,9 @@ AmsPanel& get_global_ams_panel() {
             panel.setup(s_ams_panel_obj, screen);
             lv_obj_set_hidden(s_ams_panel_obj, true); // Hidden by default
 
-            // Kept alive between opens: building it is most of an open's cost on
-            // slow hardware. Closing runs AmsPanel::on_closed(); memory pressure, a
+            // Kept alive between opens where keeps_closed_trees() holds: building
+            // it is most of an open's cost on slow hardware. Closing runs
+            // AmsPanel::on_closed(); a close on a smaller board, memory pressure, a
             // theme change, a hot reload, a printer switch and the unit-count flip
             // drop the tree. open_ams_detail_panel() registers the overlay and its
             // close callback on every open.

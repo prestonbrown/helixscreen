@@ -21,6 +21,7 @@
 #include "ui_panel_common.h"
 #include "ui_side_band.h"
 #include "ui_spool_canvas.h"
+#include "ui_spool_canvas_internal.h"
 #include "ui_system_path_canvas.h"
 #include "ui_unit_art.h"
 #include "ui_utils.h"
@@ -1349,11 +1350,27 @@ void open_ams_overlay(bool built, const std::function<void()>& open) {
     }
 }
 
+// A board that gives closed trees back drops both AMS trees once the closing one
+// is off screen, and the spool renders they filled the cache with; the next open
+// rebuilds under the loading pill. A tree the side band shows, or a reopen already
+// on its way, is left alone (is_showing).
+void release_closed_ams_trees() {
+    if (AmsPanel::keeps_closed_trees()) {
+        return;
+    }
+    drop_hidden_ams_panel_ui();
+    drop_hidden_overview_ui();
+    helix::ui::spool_render_cache_clear();
+}
+
 // Close callbacks fire once, so every open registers its own.
 void push_ams_overlay(lv_obj_t* root, IPanelLifecycle* lifecycle,
                       helix::OverlayCloseCallback on_closed) {
     helix::nav::register_overlay(root, lifecycle);
-    helix::nav::on_close(root, std::move(on_closed));
+    helix::nav::on_close(root, [on_closed = std::move(on_closed)]() {
+        on_closed();
+        release_closed_ams_trees();
+    });
     helix::nav::push_overlay(root);
 }
 

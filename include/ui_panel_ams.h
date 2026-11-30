@@ -18,6 +18,7 @@
 #include "ams_types.h" // For SlotInfo
 #include "async_lifetime_guard.h"
 #include "core/observer_guard.h"
+#include "memory_utils.h"
 
 #include <chrono>
 #include <functional>
@@ -149,18 +150,27 @@ class AmsPanel : public PanelBase {
      */
     void clear_panel_reference();
 
-    /// The overlay was closed. Stops and frees what only an open panel needs; the
-    /// widget tree stays, so the next open shows it without a rebuild.
+    /// The overlay was closed. Stops and frees what only an open panel needs; where
+    /// keeps_closed_trees() holds, the widget tree stays, so the next open shows it
+    /// without a rebuild.
     void on_closed();
 
     /// The close callback every open registers: runs on_closed() on the instance.
     static void run_close();
+
+    /// Whether a close leaves the hidden AMS trees built: this host's
+    /// MemoryInfo::keeps_closed_ui_trees(), read when asked.
+    static bool keeps_closed_trees();
 
     /// A hidden cached tree is dropped instead of rebuilt: the next open builds
     /// it from the re-registered component. A shown panel is left alone.
     bool rebuild() override;
 
   private:
+    /// Where keeps_closed_trees() reads system memory. A function pointer so a
+    /// test can stand in a small board.
+    static helix::MemoryInfo (*memory_info_source_)();
+
     /// Heat glow and the loading-error dialog for an AMS action.
     void apply_action(int action_int, int prev_action);
 
