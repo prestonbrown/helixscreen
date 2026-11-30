@@ -70,6 +70,21 @@ static_assert(RunoutGrace::kMaxSlots == AmsState::kMaxSlots, "one unload stamp p
 namespace ams_state_detail {
 
 namespace {
+
+/// @p slot without a spool name that only repeats the name of the tool it maps
+/// to, which a backend with nothing better fills the name with. The card's
+/// header names that tool already; under it the name would read as the spool's.
+helix::SlotInfo without_tool_name_as_spool_name(helix::SlotInfo slot) {
+    if (slot.mapped_tool < 0 || slot.spool_name.empty())
+        return slot;
+    for (const auto& tool : helix::ToolState::instance().tools()) {
+        if (tool.index == slot.mapped_tool && tool.name == slot.spool_name) {
+            slot.spool_name.clear();
+            break;
+        }
+    }
+    return slot;
+}
 // Shutdown flag to prevent async callbacks from accessing destroyed singleton
 std::atomic<bool> s_shutdown_flag{false};
 } // namespace
@@ -2083,7 +2098,15 @@ void AmsState::set_current_slot_header(AmsBackend& backend, const AmsSystemInfo&
                 break;
             }
         }
-        const std::string slot_label = helix::ui::lane_label(backend.lane_noun(), slot_index);
+        // A position that is a toolhead names the head, with the G-code name it
+        // answers to where that is another number ("Tool 2 (T1)").
+        const helix::ui::LaneNoun noun = backend.lane_noun();
+        const bool position_is_head =
+            noun == helix::ui::LaneNoun::Tool || noun == helix::ui::LaneNoun::Toolhead;
+        const std::string slot_label =
+            position_is_head ? helix::ui::active_slot_head_label(backend, sys, slot_index,
+                                                                 helix::ui::ToolLabelForm::Full)
+                             : helix::ui::lane_label(noun, slot_index);
         if (!unit_display.empty() && sys.units.size() > 1) {
             // Multi-unit: show unit name + slot label on one line
             snprintf(tmp, sizeof(tmp), "%s · %s", unit_display.c_str(), slot_label.c_str());
@@ -2285,9 +2308,9 @@ void AmsState::sync_current_loaded_from_backend(const AmsSystemInfo& primary_inf
         // while the real name sat unread in slot_info.spool_name.
         {
             auto identity = SpoolmanManager::find_identity(slot_info.spoolman_id);
-            std::string label =
-                helix::resolve_filament_label(slot_info, identity ? &*identity : nullptr,
-                                              helix::ams::slot_color_name(slot_info.color_rgb));
+            std::string label = helix::resolve_filament_label(
+                ams_state_detail::without_tool_name_as_spool_name(slot_info),
+                identity ? &*identity : nullptr, helix::ams::slot_color_name(slot_info.color_rgb));
             set_current_material_text(label.c_str());
         }
 
