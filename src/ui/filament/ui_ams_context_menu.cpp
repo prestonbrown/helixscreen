@@ -146,6 +146,7 @@ AmsContextMenu::AmsContextMenu() {
 AmsContextMenu::~AmsContextMenu() {
     // ~ContextMenu() hides after this class is gone, so on_hide() never runs from it.
     mark_slot(nullptr);
+    watch_backdrop(false);
     // The subjects are static and shared by every owner; see the header.
     spdlog::trace("[AmsContextMenu] Destroyed");
 }
@@ -157,6 +158,8 @@ AmsContextMenu::AmsContextMenu(AmsContextMenu&& other) noexcept
     other.backend_ = nullptr;
     marked_slot_.reset(other.marked_slot_.get());
     other.marked_slot_.reset();
+    other.watch_backdrop(false);
+    watch_backdrop(marked_slot_.get() != nullptr);
 }
 
 AmsContextMenu& AmsContextMenu::operator=(AmsContextMenu&& other) noexcept {
@@ -174,6 +177,8 @@ AmsContextMenu& AmsContextMenu::operator=(AmsContextMenu&& other) noexcept {
         mark_slot(nullptr);
         marked_slot_.reset(other.marked_slot_.get());
         other.marked_slot_.reset();
+        other.watch_backdrop(false);
+        watch_backdrop(marked_slot_.get() != nullptr);
     }
     return *this;
 }
@@ -534,6 +539,26 @@ void AmsContextMenu::mark_slot(lv_obj_t* slot) {
     ams_detail_mark_slot_menu(marked_slot_.get(), false);
     marked_slot_.reset(slot);
     ams_detail_mark_slot_menu(slot, true);
+    // A menu deleted without hide() (a screen cleaned, a hot reload) still releases its slot.
+    watch_backdrop(slot != nullptr);
+}
+
+void AmsContextMenu::backdrop_deleted_cb(lv_event_t* e) {
+    auto* self = static_cast<AmsContextMenu*>(lv_event_get_user_data(e));
+    self->watched_backdrop_.reset();
+    self->mark_slot(nullptr);
+}
+
+void AmsContextMenu::watch_backdrop(bool watch) {
+    if (lv_obj_t* watched = watched_backdrop_.get()) {
+        lv_obj_remove_event_cb_with_user_data(watched, backdrop_deleted_cb, this);
+        watched_backdrop_.reset();
+    }
+    if (watch && menu()) {
+        watched_backdrop_.reset(menu());
+        // DECLARATIVE_OK: LV_EVENT_DELETE cleanup of a widget this class does not own
+        lv_obj_add_event_cb(menu(), backdrop_deleted_cb, LV_EVENT_DELETE, this);
+    }
 }
 
 void AmsContextMenu::on_hide() {

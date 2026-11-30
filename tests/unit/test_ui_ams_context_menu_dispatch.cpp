@@ -671,6 +671,12 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         helix::ui::UpdateQueue::instance().drain();
         CHECK_FALSE(marked(s0));
     }
+    SECTION("the menu deleted without hide(), as a screen clean or hot reload does, clears it") {
+        lv_obj_t* card = lv_obj_find_by_name(test_screen(), "context_menu");
+        REQUIRE(card != nullptr);
+        lv_obj_delete(lv_obj_get_parent(card));
+        CHECK_FALSE(marked(s0));
+    }
     SECTION("the panel dropping its menu, as leaving it does, clears it") {
         menu.reset();
         CHECK_FALSE(marked(s0));

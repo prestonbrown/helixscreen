@@ -172,6 +172,11 @@ class AmsContextMenu : public ContextMenu {
     void mark_slot(lv_obj_t* slot);
     /// The slot widget held in its pressed look while this menu is open.
     WidgetRef marked_slot_;
+    /// Watch (or stop watching) this menu's backdrop for a delete that skips hide().
+    void watch_backdrop(bool watch);
+    static void backdrop_deleted_cb(lv_event_t* e);
+    /// The backdrop the delete watch is on, while it is.
+    WidgetRef watched_backdrop_;
 
     /// Around @p anchor, or hanging off @p tap when the anchor is a canvas.
     bool show_anchored(lv_obj_t* parent, int item_index, lv_obj_t* anchor,
