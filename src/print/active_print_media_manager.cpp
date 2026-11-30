@@ -190,31 +190,6 @@ void ActivePrintMediaManager::set_api(IMoonrakerAPI* api) {
     }
 }
 
-void ActivePrintMediaManager::set_thumbnail_source(const std::string& original_filename) {
-    // The override itself lives on PrinterState, which is the single authority
-    // for which print this is; this stays as the manager-facing entry point.
-    // Resolve-on-store happens there, for the reason it always did: Reprint can
-    // hand over the rewritten name directly.
-    printer_state_.print_state().set_print_identity_override(original_filename);
-
-    // If we have a current print filename, re-process it with the new source
-    const char* current =
-        lv_subject_get_string(printer_state_.print_state().get_print_filename_subject());
-    if (current && current[0] != '\0' && !original_filename.empty()) {
-        spdlog::info("[ActivePrintMediaManager] Re-processing with source override: {}",
-                     original_filename);
-        process_filename(current);
-    }
-}
-
-void ActivePrintMediaManager::clear_thumbnail_source() {
-    printer_state_.print_state().clear_print_identity_override();
-    last_effective_filename_.clear();
-    last_loaded_thumbnail_filename_.clear();
-    cancel_thumbnail_retry();
-    spdlog::debug("[ActivePrintMediaManager] Thumbnail source cleared");
-}
-
 void ActivePrintMediaManager::publish_thumbnail(const std::string& for_file,
                                                 const std::string& path) {
     assert(!path.empty() &&
