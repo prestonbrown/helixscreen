@@ -572,6 +572,45 @@ TEST_CASE("AFC edit that keeps its spool sends no SET_SPOOL_ID and settles on it
     CHECK_FALSE(helix::ams::lane_sources(helper_reg.lane(0)).pending.has_value());
 }
 
+// A kept spool whose Spoolman record now names another vendor or filament name
+// (an edit made in Spoolman) is refetched: AFC learns those only from Spoolman,
+// and the edit carries the record's values in place of the lane's.
+TEST_CASE("AFC edit refetches a kept spool whose Spoolman vendor or name moved",
+          "[ams][afc][persistence][afc-edit-echo]") {
+    helix::test::RegisteredBackend<AmsBackendAfcTestHelper> helper_reg;
+    AmsBackendAfcTestHelper& helper = *helper_reg;
+    helper.initialize_test_lanes(2);
+    helper.initialize_slots_from_discovery();
+    helper.feed_afc_stepper("lane1", {{"status", "Loaded"},
+                                      {"spool_id", 42},
+                                      {"material", "PLA"},
+                                      {"color", "#0097D2"},
+                                      {"spool_vendor", "Polymaker"},
+                                      {"filament_name", "PolyLite PLA"}});
+    helix::ams::Observation spoolman(helix::ams::ObservationSource::Spoolman);
+    spoolman.spoolman_id = 42;
+    spoolman.brand = "Polymaker";
+    spoolman.spool_name = "PolyLite PLA";
+    SECTION("vendor") {
+        spoolman.brand = "Polymaker Inc";
+    }
+    SECTION("filament name") {
+        spoolman.spool_name = "PolyLite PLA Pro";
+    }
+    helix::ams::ingest(helper_reg.lane(0), spoolman);
+
+    const SlotInfo original = helper.get_slot_info(0);
+    REQUIRE(original.brand == "Polymaker");
+    REQUIRE(original.spool_name == "PolyLite PLA");
+    SlotInfo edit = original;
+    edit.color_rgb = 0xE53935;
+    helper.clear_captured_gcodes();
+    REQUIRE(helper.commit_user_edit(0, original, edit).success());
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+
+    CHECK(helper.has_gcode("SET_SPOOL_ID LANE=lane1 SPOOL_ID=42"));
+}
+
 TEST_CASE("AFC persistence: SET_MAP fires when an edit changes mapped_tool",
           "[ams][afc][persistence]") {
     AmsBackendAfcTestHelper helper;
