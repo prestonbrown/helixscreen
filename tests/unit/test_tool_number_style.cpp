@@ -13,6 +13,8 @@
 #include "ui_batch_filament_modal.h"
 #include "ui_head_picker.h"
 #include "ui_language_refresh.h"
+#include "ui_modal.h"
+#include "ui_stepper_resonance_cal_modal.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/toolchanger_test_helper.h"
@@ -238,7 +240,6 @@ TEST_CASE_METHOD(ToolStyleFixture, "a printer names its heads in one numbering o
             CHECK(std::string(lv_subject_get_string(chip)) == number);
 
             helix::ui::BatchFilamentModal::HeadRowText row;
-            row.head_noun = backend->tool_noun();
             row.slot_noun = backend->lane_noun();
             row.head = static_cast<int>(i);
             const std::string picker_row = helix::ui::BatchFilamentModal::head_row_label(row);
@@ -252,6 +253,59 @@ TEST_CASE_METHOD(ToolStyleFixture, "a printer names its heads in one numbering o
                    std::string::npos) == p.gcode);
         }
     }
+}
+
+TEST_CASE_METHOD(ToolStyleFixture, "a head known by its tool is named by its head identity",
+                 "[tool_state][tool_style][2030]") {
+    using helix::ui::active_head_name_label_for_tool;
+    // A configured name is the head's name, where a tool index alone reads "Tool 2".
+    discover_changer(changer_named({"T0", "Left", "T2"}), 0);
+    CHECK(helix::ui::active_tool_number_style() == ToolNumberStyle::Physical);
+    const auto& tools = ToolState::instance().tools();
+    int left = -1;
+    int t2 = -1;
+    for (const auto& t : tools) {
+        if (t.name == "Left")
+            left = t.index;
+        if (t.name == "T2")
+            t2 = t.index;
+    }
+    REQUIRE(left >= 0);
+    REQUIRE(t2 >= 0);
+    CHECK(active_head_name_label_for_tool(left) == "Left");
+    CHECK(active_head_name_label_for_tool(t2) == "Tool " + std::to_string(t2 + 1));
+    CHECK(active_head_name_label_for_tool(-1).empty());
+    // A tool the list does not hold is still named as a tool.
+    CHECK(active_head_name_label_for_tool(7) == "Tool 8");
+
+    helix::ui::BatchFilamentModal::HeadRowText row;
+    row.slot_noun = helix::ui::LaneNoun::Slot;
+    row.head = left;
+    CHECK(helix::ui::BatchFilamentModal::head_row_label(row) == "Left");
+
+    discover_changer(changer_named({"T0", "T1", "T2", "T3"}), 0);
+    CHECK(active_head_name_label_for_tool(2) == "T2");
+    set_style(ToolNumberStyleSetting::Physical);
+    CHECK(active_head_name_label_for_tool(2) == "Tool 3");
+}
+
+TEST_CASE_METHOD(ToolStyleFixture, "the stepper resonance tool list names each head",
+                 "[tool_state][tool_style][2030]") {
+    auto options_shown = [this](size_t tools) {
+        REQUIRE(helix::ui::StepperResonanceCalModal::show_owned(tools, "message"));
+        lv_obj_t* dialog = ModalStack::instance().top_dialog();
+        REQUIRE(dialog != nullptr);
+        lv_obj_t* dropdown = lv_obj_find_by_name(dialog, "tool_dropdown");
+        REQUIRE(dropdown != nullptr);
+        std::string options = lv_dropdown_get_options(dropdown);
+        Modal::hide(dialog);
+        process_lvgl(20);
+        return options;
+    };
+    discover_changer(zmod_c5(), 0);
+    CHECK(options_shown(4) == "Tool 1\nTool 2\nTool 3\nTool 4");
+    discover_changer(changer_named({"T0", "T1"}), 0);
+    CHECK(options_shown(2) == "T0\nT1");
 }
 
 TEST_CASE_METHOD(ToolStyleFixture, "the nozzle badge follows the tool number style",

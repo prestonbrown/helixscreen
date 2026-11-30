@@ -1064,7 +1064,6 @@ TEST_CASE_METHOD(IndxFixture, "INDX batch: a no-hotend row reads like the other 
     CHECK(ops.load_reason.find("Tool") == std::string::npos);
 
     helix::ui::BatchFilamentModal::HeadRowText text;
-    text.head_noun = helix::ui::LaneNoun::Tool;
     text.slot_noun = helix::ui::LaneNoun::Slot;
     text.head = 5;
     text.slot = 5;

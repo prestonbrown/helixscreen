@@ -395,4 +395,16 @@ std::string active_head_name_label(const HeadIdentity& head);
 std::string active_head_label(const HeadIdentity& head, ToolLabelForm form);
 std::string active_head_badge_label(const HeadIdentity& head);
 
+/**
+ * @brief active_head_name_label() of the head tool @p tool prints through
+ *        (ToolState::head_identity_for_tool()).
+ *
+ * For a surface that knows a head by a backend's head index: on every backend
+ * with several heads (a tool changer, a U1) head N is tool N's head. A tool the
+ * tool list does not hold yet is named as a tool, active_tool_name_label().
+ *
+ * @return empty when @p tool is negative
+ */
+std::string active_head_name_label_for_tool(int tool);
+
 } // namespace helix::ui

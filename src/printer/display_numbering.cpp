@@ -334,6 +334,14 @@ std::string active_head_label(const HeadIdentity& head, ToolLabelForm form) {
     return head_label_in_form(active_tool_noun(), active_tool_number_style(), head, form);
 }
 
+std::string active_head_name_label_for_tool(int tool) {
+    if (tool < 0)
+        return {};
+    const HeadIdentity head = ToolState::instance().head_identity_for_tool(tool);
+    return head.index < 0 ? active_tool_name_label(tool_label(tool), tool)
+                          : active_head_name_label(head);
+}
+
 std::string active_head_badge_label(const HeadIdentity& head) {
     return head_badge_label(active_tool_number_style(), head);
 }

@@ -175,7 +175,7 @@ bool BatchFilamentModal::row_at_toolhead(const AmsBackend& backend, int head, in
 }
 
 std::string BatchFilamentModal::head_row_label(const HeadRowText& text) {
-    std::string label = active_tool_lane_label(text.head_noun, text.head);
+    std::string label = active_head_name_label_for_tool(text.head);
     if (text.show_slot && text.slot >= 0) {
         label += " \u00b7 " + active_tool_lane_label(text.slot_noun, text.slot);
     }
@@ -229,7 +229,6 @@ void BatchFilamentModal::on_show() {
     rows_ = decide_head_picker_rows(view, op_);
 
     HeadRowText text;
-    text.head_noun = backend->tool_noun();
     text.slot_noun = backend->lane_noun();
     std::vector<MultiSelectItem> items;
     items.reserve(rows_.size());

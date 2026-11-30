@@ -95,7 +95,7 @@ void StepperResonanceCalModal::on_show() {
         if (i > 0) {
             options += "\n";
         }
-        options += tool_label(static_cast<int>(i));
+        options += active_head_name_label_for_tool(static_cast<int>(i));
     }
     lv_dropdown_set_options(dropdown, options.c_str());
     lv_dropdown_set_selected(dropdown, 0);

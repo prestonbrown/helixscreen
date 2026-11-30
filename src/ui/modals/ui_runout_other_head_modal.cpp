@@ -211,7 +211,7 @@ class SwitchWatch {
         case roh::SwitchStep::Diverted: {
             spdlog::warn("[RunoutOtherHead] the printer moved head {} to head {}, not {}",
                          job_.before.runout_head, onto, job_.target);
-            const std::string onto_name = active_tool_name_label(tool_label(onto), onto);
+            const std::string onto_name = active_head_name_label_for_tool(onto);
             const std::string text =
                 fmt::format(fmt::runtime(lv_tr("The printer moved the print to {}, not {}.")),
                             onto_name, job_.target_name);
@@ -412,7 +412,7 @@ bool RunoutOtherHeadModal::show_stranded(int onto) {
     if (resume.empty()) {
         return false;
     }
-    show_stranded_dialog(active_tool_name_label(tool_label(onto), onto), resume);
+    show_stranded_dialog(active_head_name_label_for_tool(onto), resume);
     return true;
 }
 
@@ -460,7 +460,7 @@ void RunoutOtherHeadModal::publish() {
     verdicts_ = facts && backend != nullptr ? roh::assess(backend->get_type(), *facts)
                                             : std::vector<roh::HeadVerdict>{};
 
-    const std::string runout_name = active_tool_name_label(tool_label(runout_head_), runout_head_);
+    const std::string runout_name = active_head_name_label_for_tool(runout_head_);
     const std::string message =
         facts && facts->original
             ? fmt::format(fmt::runtime(lv_tr("{} ran out of {}. Pick a loaded toolhead to finish "
@@ -484,7 +484,7 @@ void RunoutOtherHeadModal::publish() {
                 continue;
             }
             const roh::HeadFacts* h = head_facts(*facts, i);
-            title = active_tool_name_label(tool_label(i), i);
+            title = active_head_name_label_for_tool(i);
             if (h != nullptr && h->record) {
                 title += fmt::format(" {} {}", kUnitSeparator, filament_name(*h->record));
                 color = first_color(*h->record);
@@ -537,7 +537,7 @@ void RunoutOtherHeadModal::pick(int row) {
     std::string message =
         fmt::format(fmt::runtime(lv_tr("Continue the print on {}? The printer moves the rest of "
                                        "the print to it, heats it and resumes.")),
-                    active_tool_name_label(tool_label(row), row));
+                    active_head_name_label_for_tool(row));
     const roh::HeadFacts* chosen = head_facts(*facts, row);
     if (verdict.variant_differs && chosen != nullptr && chosen->record && facts->original) {
         message += " ";
@@ -552,7 +552,7 @@ void RunoutOtherHeadModal::pick(int row) {
         message += " ";
         message += fmt::format(
             fmt::runtime(lv_tr("{} holds the same filament, and the printer uses that one.")),
-            active_tool_name_label(tool_label(plan.continues_on), plan.continues_on));
+            active_head_name_label_for_tool(plan.continues_on));
     }
     if (plan.switches_auto_switch_on) {
         message += " ";
@@ -601,15 +601,14 @@ void RunoutOtherHeadModal::start(int head) {
     if (!plan.restore_gcode.empty()) {
         roh::write_pending_restore(plan.restore_gcode);
     }
-    const std::string target_name =
-        active_tool_name_label(tool_label(plan.continues_on), plan.continues_on);
+    const std::string target_name = active_head_name_label_for_tool(plan.continues_on);
     SwitchWatch& watch = SwitchWatch::watch();
     watch.start(SwitchJob{
         .before = *facts,
         .label = *head_facts(*facts, head)->record,
         .target = plan.continues_on,
         .plan = plan,
-        .runout_name = active_tool_name_label(tool_label(runout_head_), runout_head_),
+        .runout_name = active_head_name_label_for_tool(runout_head_),
         .target_name = target_name,
         .hooks = hooks_,
     });

@@ -128,7 +128,6 @@ TEST_CASE("Head picker row label names the head, its slot and why it is disabled
     using helix::SlotInfo;
     using helix::ui::LaneNoun;
     BatchFilamentModal::HeadRowText text;
-    text.head_noun = LaneNoun::Tool;
     text.slot_noun = LaneNoun::Slot;
     text.head = 1;
     text.slot = 4;

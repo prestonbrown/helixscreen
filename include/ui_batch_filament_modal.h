@@ -63,7 +63,6 @@ class BatchFilamentModal : public Modal {
     /// the head's own, then either why the row is disabled or the slot's
     /// contents (row_label()'s suffix).
     struct HeadRowText {
-        LaneNoun head_noun = LaneNoun::Tool;
         LaneNoun slot_noun = LaneNoun::Slot;
         int head = -1;
         int slot = -1;
