@@ -3022,6 +3022,71 @@ TEST_CASE("PrinterDetector: loads printer_database.json from HELIX_DATA_DIR/asse
     fs::remove_all(temp_root);
 }
 
+TEST_CASE("PrinterDetector: lookups resolve names, ids and former names in database order",
+          "[printer][seed_resolution]") {
+    namespace fs = std::filesystem;
+    auto temp_root =
+        fs::temp_directory_path() / ("test_printer_detector_lookup_" + std::to_string(getpid()));
+
+    {
+        helix::ScopedEnv data_g("HELIX_DATA_DIR", nullptr);
+        helix::ScopedEnv config_g("HELIX_CONFIG_DIR", nullptr);
+        CwdGuard cwd_g;
+
+        fs::remove_all(temp_root);
+        fs::create_directories(temp_root / "assets" / "config");
+        fs::create_directories(temp_root / "config_dir");
+
+        // "shared" is entry 0's id and entry 1's name; "first" is entry 0's
+        // name and entry 2's id.
+        std::ofstream(temp_root / "assets" / "config" / "printer_database.json") << R"({
+                "printers": [
+                    { "id": "shared", "name": "First", "preset": "p0",
+                      "console_filter_patterns": ["zero"] },
+                    { "id": "one", "name": "Shared", "preset": "p1",
+                      "console_filter_patterns": ["one"], "aliases": ["Old One"] },
+                    { "id": "first", "name": "Two", "preset": "p2",
+                      "console_filter_patterns": ["two"] },
+                    { "id": "three", "name": "Three", "preset": "p3" },
+                    { "id": "four", "name": "Four", "preset": "p4" },
+                    { "id": "five", "name": "Five", "preset": "p5" }
+                ]
+            })";
+        setenv("HELIX_DATA_DIR", temp_root.c_str(), 1);
+        setenv("HELIX_CONFIG_DIR", (temp_root / "config_dir").c_str(), 1);
+        REQUIRE(chdir(temp_root.c_str()) == 0);
+        PrinterDetector::reload();
+        REQUIRE(PrinterDetector::get_load_status().total_printers == 6);
+
+        // Names match case-insensitively; an id never answers a name lookup.
+        CHECK(PrinterDetector::get_preset_for_name("SHARED") == "p1");
+        CHECK(PrinterDetector::get_preset_for_name("first") == "p0");
+        CHECK(PrinterDetector::get_preset_for_name("old one") == "p1");
+        CHECK(PrinterDetector::get_preset_for_name("five") == "p5");
+        CHECK(PrinterDetector::get_preset_for_name("one").empty());
+
+        // Where an id may answer, the earlier entry wins between id and name.
+        CHECK(PrinterDetector::get_console_filter_patterns("Shared") ==
+              std::vector<std::string>{"zero"});
+        CHECK(PrinterDetector::get_console_filter_patterns("First") ==
+              std::vector<std::string>{"zero"});
+        CHECK(PrinterDetector::get_console_filter_patterns("ONE") ==
+              std::vector<std::string>{"one"});
+
+        // More printers than lookups keep decoded, then the first again.
+        for (const char* name : {"Three", "Four", "Five", "Two", "Shared", "First"}) {
+            CHECK_FALSE(PrinterDetector::get_preset_for_name(name).empty());
+        }
+        CHECK(PrinterDetector::get_preset_for_name("Three") == "p3");
+
+        CHECK(PrinterDetector::get_name_for_preset("p2") == "Two");
+        CHECK(PrinterDetector::canonical_type_name("Old One") == "Shared");
+    }
+
+    PrinterDetector::reload();
+    fs::remove_all(temp_root);
+}
+
 TEST_CASE("PrinterDetector: preset_default survives database array order, not just position",
           "[printer][seed_resolution][preset]") {
     namespace fs = std::filesystem;
