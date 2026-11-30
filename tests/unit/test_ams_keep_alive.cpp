@@ -668,13 +668,24 @@ TEST_CASE_METHOD(AmsKeepAliveFixture,
         }
 
         SECTION("the band's host stays and builds its own tree") {
+            static int root_deletes;
+            root_deletes = 0;
+            lv_obj_add_event_cb(
+                root, [](lv_event_t*) { ++root_deletes; }, LV_EVENT_DELETE, nullptr);
+
+            // The release's teardown drains the queue, which runs the band's
+            // refresh: attach destroys the cached tree and builds its own inside
+            // that drain, and the release must then delete nothing.
             NavigationManager::instance().go_back();
             helix::ui::UpdateQueue::instance().drain_until_empty();
             process_lvgl(50);
 
-            CHECK(root_deleted);
-            REQUIRE(band.hosted() != nullptr);
-            CHECK(panel_obj() == band.hosted());
+            CHECK(root_deletes == 1);
+            lv_obj_t* hosted = band.hosted();
+            REQUIRE(hosted != nullptr);
+            CHECK(hosted != root);
+            CHECK(helix::test::widget_in_tree(hosted));
+            CHECK(panel_obj() == hosted);
             band.on_host_deactivate(DeactivateReason::NavigateAway);
         }
         band.deinit_subjects();
