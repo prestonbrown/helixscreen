@@ -29,7 +29,9 @@
 #include "lane_translation.h"
 #include "lvgl.h"
 #include "notice.h"
+#include "print_lifecycle_state.h"
 #include "printer_discovery.h"
+#include "printer_state.h"
 #include "settings_manager.h"
 #include "system/afc_message_dedup.h"
 #include "toolchanger_addon.h"
@@ -1161,17 +1163,21 @@ bool AmsBackendAfc::is_narration_drift_candidate(const std::string& line) const 
 }
 
 bool AmsBackendAfc::idle_for_strand_fault_locked() const {
-    return !error_state_ && !bypass_active_ && system_info_.action == AmsAction::IDLE &&
-           !system_info_.hidden_operation;
+    // The same print check as the unclaimed-toolhead prompt: a job holding the machine owns
+    // the path, and its own faults speak for it.
+    const bool printing =
+        api_ && job_holds_machine(api_->printer_state().print_state().get_print_lifecycle());
+    return !printing && !error_state_ && !bypass_active_ &&
+           system_info_.action == AmsAction::IDLE && !system_info_.hidden_operation;
 }
 
 bool AmsBackendAfc::toolhead_holds_unowned_strand_locked() const {
     return idle_for_strand_fault_locked() && toolhead_filament_unaccounted_locked();
 }
 
-bool AmsBackendAfc::hub_holds_unowned_strand_locked() const {
+std::string AmsBackendAfc::stranded_hub_locked() const {
     if (!idle_for_strand_fault_locked()) {
-        return false;
+        return {};
     }
     auto seated = [this](const std::string& lane) {
         if (lane == toolhead_lane_)
@@ -1185,23 +1191,52 @@ bool AmsBackendAfc::hub_holds_unowned_strand_locked() const {
     for (const auto& [hub, triggered] : hub_sensors_) {
         if (!triggered)
             continue;
+        // Only a hub a lane loads through: a direct lane's routing names no hub.
         bool routed = false;
         bool owned = false;
         for (const auto& [lane, lane_hub] : lane_hub_routing_) {
             if (lane_hub != hub)
                 continue;
             routed = true;
-            if (seated(lane)) {
-                owned = true;
-                break;
-            }
+            owned = owned || seated(lane);
         }
-        if (!routed)
-            owned = system_info_.filament_loaded;
-        if (!owned)
-            return true;
+        if (routed && !owned)
+            return hub;
     }
-    return false;
+    return {};
+}
+
+bool AmsBackendAfc::track_hub_strand_locked() {
+    if (stranded_hub_locked().empty()) {
+        hub_strand_since_.reset();
+        return false;
+    }
+    if (hub_strand_since_)
+        return false;
+    hub_strand_since_ = std::chrono::steady_clock::now();
+    return true;
+}
+
+void AmsBackendAfc::arm_hub_strand_timer() {
+    auto tok = lifetime_.token();
+    tok.defer("AmsBackendAfc::arm_hub_strand_timer", [this]() {
+        if (!lv_is_initialized())
+            return;
+        // A touch past the hold, so the read that follows sees it elapsed.
+        hub_strand_timer_.reset(lv_timer_create(
+            [](lv_timer_t* timer) {
+                auto* self = static_cast<AmsBackendAfc*>(lv_timer_get_user_data(timer));
+                self->hub_strand_timer_.reset();
+                self->emit_event(EVENT_STATE_CHANGED);
+            },
+            static_cast<uint32_t>(kHubStrandHold.count() + 100), this));
+    });
+}
+
+bool AmsBackendAfc::hub_holds_unowned_strand_locked() const {
+    // Held, not a flash: filament crossing the sensor on insertion or a settle must not raise it.
+    return !stranded_hub_locked().empty() && hub_strand_since_ &&
+           std::chrono::steady_clock::now() - *hub_strand_since_ >= kHubStrandHold;
 }
 
 PathSegment AmsBackendAfc::compute_filament_segment_unlocked() const {
@@ -1292,6 +1327,7 @@ PathSegment AmsBackendAfc::compute_filament_segment_unlocked() const {
 
 void AmsBackendAfc::handle_status(const nlohmann::json& params) {
     bool state_changed = false;
+    bool arm_strand_hold = false;
     std::string deferred_error_event; // Collect error event to emit outside lock
 
     // Read the whole frame before taking mutex_; only applying it needs the lock.
@@ -1553,6 +1589,7 @@ void AmsBackendAfc::handle_status(const nlohmann::json& params) {
         // (#1229). No-op on every backend without a toolchanger.
         apply_mount_state(extruder_set_active_slot, afc_stated_unloaded);
         refresh_carriage_can_be_empty_locked();
+        arm_strand_hold = track_hub_strand_locked();
 
         // Backstop for a frame that never terminates the operation. Runs with
         // mutex_ held; the emit happens below, outside it. A flip to ERROR is
@@ -1563,6 +1600,10 @@ void AmsBackendAfc::handle_status(const nlohmann::json& params) {
         if (system_info_.action != action_before_timeout) {
             state_changed = true;
         }
+    }
+
+    if (arm_strand_hold) {
+        arm_hub_strand_timer();
     }
 
     // Emit events OUTSIDE the lock to avoid deadlock with callbacks

@@ -1258,6 +1258,16 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
      * "Hub not clear" until the hub is cleared. Must be called with mutex_ held.
      */
     [[nodiscard]] bool hub_holds_unowned_strand_locked() const;
+    /// The hub AFC would refuse a load through right now: its sensor reads filament, a lane
+    /// routed through it is not direct, and no lane through it is seated. AFC.py TOOL_LOAD
+    /// refuses with "Hub not clear" on `hub_obj.state and not is_direct_hub()`. Empty when
+    /// none, or when not idle_for_strand_fault_locked(). Must be called with mutex_ held.
+    [[nodiscard]] std::string stranded_hub_locked() const;
+    /// Start or end the hold on stranded_hub_locked(); true when a republish is due once the
+    /// hold elapses. Must be called with mutex_ held.
+    bool track_hub_strand_locked();
+    /// Republish state once the hub strand hold elapses. Main thread or any: marshals itself.
+    void arm_hub_strand_timer();
     /// The toolhead sensor reads filament no lane owns (toolhead_filament_unaccounted()), under
     /// the same idle conditions as the hub's. Must be called with mutex_ held.
     [[nodiscard]] bool toolhead_holds_unowned_strand_locked() const;
@@ -1434,8 +1444,13 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// initialize_slots() together with the registry it mirrors.
     std::unordered_map<std::string, AfcLaneSensors> lane_sensors_;
     std::unordered_map<std::string, bool> hub_sensors_; ///< Per-hub sensor state, keyed by hub name
-    bool tool_start_sensor_{false};                     ///< Toolhead entry sensor
-    bool tool_end_sensor_{false};                       ///< Toolhead exit/nozzle sensor
+    /// When the hub reading a strand no lane owns (stranded_hub_locked()) began, and the one-shot
+    /// that republishes state once it has held kHubStrandHold.
+    std::optional<std::chrono::steady_clock::time_point> hub_strand_since_;
+    helix::ui::LvglTimerGuard hub_strand_timer_;
+    static constexpr std::chrono::milliseconds kHubStrandHold{2000};
+    bool tool_start_sensor_{false}; ///< Toolhead entry sensor
+    bool tool_end_sensor_{false};   ///< Toolhead exit/nozzle sensor
 
     /// Per-extruder toolhead sensors + the lane each names as loaded, keyed by
     /// AFC_extruder name. tool_start_sensor_ / tool_end_sensor_ above stay as
