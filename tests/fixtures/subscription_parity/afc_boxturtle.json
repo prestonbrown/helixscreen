@@ -60,6 +60,7 @@
     "tool_start_status"
   ],
   "AFC_hub Turtle_1": [
+    "cut",
     "state",
     "afc_bowden_length"
   ],
