@@ -2321,6 +2321,8 @@ void AmsBackendAfc::parse_afc_state(const nlohmann::json& afc_data,
     if (afc_data.contains("hubs") && afc_data["hubs"].is_array()) {
         hub_names_.clear();
         hub_sensors_.clear();
+        hub_cut_.clear();
+        refresh_tip_method_locked();
         for (const auto& hub : afc_data["hubs"]) {
             if (hub.is_string()) {
                 hub_names_.push_back(hub.get<std::string>());
