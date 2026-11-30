@@ -179,7 +179,7 @@ class TempGraphWidget : public PanelWidget {
         struct SensorRow {
             std::string name;    ///< Klipper sensor key
             std::string display; ///< Human-readable name
-            int color_idx = 0;   ///< Index into kTempGraphSeriesColors palette
+            int color_idx = 0;   ///< Index into the series palette (temp_graph_series_color)
         };
 
         /// Publish one subject slot per series (name, colour, on/off) and the
