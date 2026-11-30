@@ -61,7 +61,6 @@ void CrashHistory::add_entry(const CrashHistoryEntry& entry) {
 
     entries_.push_back(entry);
 
-    // FIFO cap: drop oldest entry when over limit
     if (entries_.size() > MAX_ENTRIES) {
         entries_.erase(entries_.begin());
     }
@@ -100,8 +99,8 @@ std::string CrashHistory::history_file_path() const {
     return config_dir_ + "/crash_history.json";
 }
 
+// Caller must hold mutex_
 void CrashHistory::load() {
-    // Caller must hold mutex_
     std::string path = history_file_path();
     try {
         std::ifstream file(path);
@@ -139,8 +138,8 @@ void CrashHistory::load() {
     }
 }
 
+// Caller must hold mutex_
 void CrashHistory::save() const {
-    // Caller must hold mutex_
     std::string path = history_file_path();
     try {
         std::ofstream file(path);
@@ -155,8 +154,8 @@ void CrashHistory::save() const {
     }
 }
 
+// Caller must hold mutex_
 json CrashHistory::entries_to_json() const {
-    // Caller must hold mutex_
     json arr = json::array();
     for (const auto& entry : entries_) {
         arr.push_back(entry_to_json(entry));

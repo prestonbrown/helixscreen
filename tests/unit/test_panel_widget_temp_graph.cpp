@@ -4,6 +4,7 @@
 #include "ui_modal.h"
 #include "ui_swatch.h"
 
+#include "../../include/temp_graph_internal.h"
 #include "../../include/ui_overlay_temp_graph.h"
 #include "../../include/ui_temp_graph.h"
 #include "../../src/ui/panel_widgets/temp_graph_widget.h"
@@ -14,10 +15,13 @@
 #include "../ui_test_utils.h"
 #include "core/update_queue.h"
 #include "grid_layout.h"
+#include "json_utils.h"
 #include "lvgl/lvgl.h"
 #include "panel_widget_registry.h"
 #include "panel_widget_size.h"
+#include "printer_discovery.h"
 #include "temperature_sensor_manager.h"
+#include "tool_state.h"
 
 #include <algorithm>
 
@@ -1019,4 +1023,231 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(saved["sensors"][1]["name"] == "heater_bed");
     CHECK(saved["sensors"][1]["enabled"] == false);
     CHECK(saved["follow_overlay"] == true);
+}
+
+// ============================================================================
+// Follow active tool: a toolchanger's graph shows the mounted nozzle
+// ============================================================================
+
+namespace {
+
+/// A three-head toolchanger, each head its own extruder, with T0 mounted.
+/// Leaves no tools behind for later cases.
+struct ThreeHeadChanger {
+    ThreeHeadChanger() {
+        auto& ps = get_printer_state();
+        ps.init_subjects(false);
+        ps.temperature_state().init_extruders({"extruder", "extruder1", "extruder2"});
+        ToolState::instance().deinit_subjects();
+        ToolState::instance().init_subjects(false);
+        PrinterDiscovery hw;
+        hw.parse_objects(
+            nlohmann::json::array({"toolchanger", "tool T0", "tool T1", "tool T2", "extruder",
+                                   "extruder1", "extruder2", "heater_bed"}));
+        ToolState::instance().init_tools(hw);
+        REQUIRE(ToolState::instance().tool_count() == 3);
+        mount(0);
+    }
+    ~ThreeHeadChanger() {
+        ToolState::instance().deinit_subjects();
+        get_printer_state().temperature_state().init_extruders({});
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    }
+    /// The changer reports tool @p n on the carriage; -1 empties it.
+    void mount(int n) {
+        ToolState::instance().update_from_status({{"toolchanger", {{"tool_number", n}}}});
+        helix::ui::UpdateQueue::instance().drain();
+    }
+};
+
+/// Whether @p w's graph currently draws series @p klipper_name; false when the
+/// widget has no such series.
+bool series_visible(const TempGraphWidget& w, const std::string& klipper_name) {
+    const auto* controller = TempGraphWidgetTestAccess::controller(w);
+    REQUIRE(controller != nullptr);
+    const SeriesId id = controller->series_id_for(klipper_name);
+    if (id == SeriesId::None)
+        return false;
+    const auto* meta = helix::temp_graph_internal::find_meta_by_id(controller->graph(), id);
+    REQUIRE(meta != nullptr);
+    return meta->visible;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(TempGraphFeatureFixture,
+                 "TempGraphWidget follows the active tool on a toolchanger by default",
+                 "[temp_graph][panel_widget][follow_tool]") {
+    ThreeHeadChanger changer;
+    TempGraphWidget w("temp_graph:test_follow_tool");
+    lv_obj_t* container = lv_obj_create(screen);
+    w.attach(container, screen);
+
+    // A fresh config on a multi-tool printer follows the active tool.
+    CHECK(helix::json_util::read_field<std::string>(TempGraphWidgetTestAccess::get_config(w),
+                                                    "nozzle_tool_override") == "auto");
+
+    // Every nozzle keeps a series of its own; only the mounted one draws.
+    CHECK(series_visible(w, "extruder"));
+    CHECK_FALSE(series_visible(w, "extruder1"));
+    CHECK_FALSE(series_visible(w, "extruder2"));
+    CHECK(series_visible(w, "heater_bed"));
+
+    // A tool change swaps which nozzle draws.
+    changer.mount(2);
+    CHECK_FALSE(series_visible(w, "extruder"));
+    CHECK_FALSE(series_visible(w, "extruder1"));
+    CHECK(series_visible(w, "extruder2"));
+    CHECK(series_visible(w, "heater_bed"));
+
+    // An empty carriage keeps the last tool's line.
+    changer.mount(-1);
+    CHECK(series_visible(w, "extruder2"));
+    CHECK_FALSE(series_visible(w, "extruder"));
+
+    w.detach();
+}
+
+TEST_CASE_METHOD(TempGraphFeatureFixture,
+                 "TempGraphWidget keeps a saved config's nozzle choices on a toolchanger",
+                 "[temp_graph][panel_widget][follow_tool]") {
+    ThreeHeadChanger changer;
+    TempGraphWidget w("temp_graph:test_saved_nozzles");
+    // Saved before following the tool existed: every nozzle the user enabled shows.
+    nlohmann::json cfg;
+    cfg["sensors"] = nlohmann::json::array({{{"name", "extruder"}, {"enabled", true}},
+                                            {{"name", "extruder1"}, {"enabled", false}},
+                                            {{"name", "extruder2"}, {"enabled", true}},
+                                            {{"name", "heater_bed"}, {"enabled", true}}});
+    w.set_config(cfg);
+    lv_obj_t* container = lv_obj_create(screen);
+    w.attach(container, screen);
+
+    changer.mount(1);
+    CHECK(series_visible(w, "extruder"));
+    CHECK_FALSE(series_visible(w, "extruder1"));
+    CHECK(series_visible(w, "extruder2"));
+    CHECK_FALSE(TempGraphWidgetTestAccess::get_config(w).contains("nozzle_tool_override"));
+
+    w.detach();
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "TempGraphWidget config dialog switches following the active tool on and off",
+                 "[temp_graph][panel_widget][config][follow_tool]") {
+    init_widget_registrations();
+    ThreeHeadChanger changer;
+
+    TempGraphWidget widget("test_follow_tool_dialog");
+    widget.set_config({{"nozzle_tool_override", "auto"},
+                       {"sensors",
+                        {{{"name", "extruder"}, {"enabled", true}},
+                         {{"name", "extruder1"}, {"enabled", false}},
+                         {{"name", "extruder2"}, {"enabled", true}},
+                         {{"name", "heater_bed"}, {"enabled", true}}}}});
+    lv_obj_t* container = lv_obj_create(test_screen());
+    widget.attach(container, test_screen());
+    // Following: only the mounted T0 draws, though extruder2's switch is on.
+    REQUIRE(series_visible(widget, "extruder"));
+    REQUIRE_FALSE(series_visible(widget, "extruder2"));
+
+    const auto open_dialog = [&]() {
+        REQUIRE(widget.on_edit_configure());
+        helix::ui::UpdateQueue::instance().drain();
+        lv_obj_t* dialog = ModalStack::instance().top_dialog();
+        REQUIRE(dialog != nullptr);
+        return dialog;
+    };
+    const auto save = [&](lv_obj_t* dialog, bool follow) {
+        lv_obj_t* sw = lv_obj_find_by_name(dialog, "follow_tool_switch");
+        REQUIRE(sw != nullptr);
+        if (follow)
+            lv_obj_add_state(sw, LV_STATE_CHECKED);
+        else
+            lv_obj_remove_state(sw, LV_STATE_CHECKED);
+        lv_obj_send_event(sw, LV_EVENT_VALUE_CHANGED, nullptr);
+        lv_obj_send_event(lv_obj_find_by_name(dialog, "btn_primary"), LV_EVENT_CLICKED, nullptr);
+        helix::ui::UpdateQueue::instance().drain();
+    };
+
+    // Two or more nozzles: the row shows, on as the config has it, and the
+    // nozzles' own switches are overridden while it is; the bed's is not.
+    lv_obj_t* dialog = open_dialog();
+    lv_obj_t* row = lv_obj_find_by_name(dialog, "follow_tool_row");
+    REQUIRE(row != nullptr);
+    CHECK_FALSE(lv_obj_is_hidden(row));
+    CHECK(lv_obj_has_state(lv_obj_find_by_name(dialog, "follow_tool_switch"), LV_STATE_CHECKED));
+    CHECK(lv_obj_has_state(lv_obj_find_by_name(dialog, "sensor_switch_0"), LV_STATE_DISABLED));
+    CHECK_FALSE(
+        lv_obj_has_state(lv_obj_find_by_name(dialog, "sensor_switch_3"), LV_STATE_DISABLED));
+
+    // Off: the nozzles' switches decide, at once.
+    save(dialog, false);
+    CHECK(series_visible(widget, "extruder"));
+    CHECK_FALSE(series_visible(widget, "extruder1"));
+    CHECK(series_visible(widget, "extruder2"));
+
+    // Back on: the mounted tool alone again.
+    dialog = open_dialog();
+    CHECK_FALSE(
+        lv_obj_has_state(lv_obj_find_by_name(dialog, "sensor_switch_0"), LV_STATE_DISABLED));
+    save(dialog, true);
+    CHECK(series_visible(widget, "extruder"));
+    CHECK_FALSE(series_visible(widget, "extruder2"));
+
+    widget.detach();
+}
+
+TEST_CASE_METHOD(TempGraphFeatureFixture,
+                 "TempGraphWidget on one nozzle keeps the nozzle switch in charge",
+                 "[temp_graph][panel_widget][follow_tool]") {
+    auto& ps = get_printer_state();
+    ps.init_subjects(false);
+    ps.temperature_state().init_extruders({"extruder"});
+    helix::ui::UpdateQueue::instance().drain();
+
+    // A fresh config on one nozzle does not follow anything.
+    TempGraphWidget fresh("temp_graph:test_one_nozzle_fresh");
+    CHECK_FALSE(
+        TempGraphWidgetTestAccess::build_default_config(fresh).contains("nozzle_tool_override"));
+
+    // A config that says to follow, on one nozzle, still honours its switch.
+    TempGraphWidget w("temp_graph:test_one_nozzle");
+    w.set_config({{"nozzle_tool_override", "auto"},
+                  {"sensors",
+                   {{{"name", "extruder"}, {"enabled", false}},
+                    {{"name", "heater_bed"}, {"enabled", true}}}}});
+    std::vector<std::string> names;
+    for (const auto& spec : TempGraphWidgetTestAccess::build_series(w))
+        names.push_back(spec.klipper_name);
+    CHECK(std::find(names.begin(), names.end(), "extruder") == names.end());
+    CHECK(std::find(names.begin(), names.end(), "heater_bed") != names.end());
+
+    ps.temperature_state().init_extruders({});
+    helix::ui::UpdateQueue::instance().drain();
+}
+
+TEST_CASE_METHOD(TempGraphFeatureFixture,
+                 "TempGraphWidget built before discovery follows once several nozzles appear",
+                 "[temp_graph][panel_widget][follow_tool]") {
+    auto& ps = get_printer_state();
+    ps.init_subjects(false);
+    auto& queue = helix::ui::UpdateQueue::instance();
+    ps.temperature_state().init_extruders({});
+    queue.drain();
+
+    TempGraphWidget w("temp_graph:test_follow_after_discovery");
+    lv_obj_t* container = lv_obj_create(screen);
+    w.attach(container, screen);
+    CHECK_FALSE(TempGraphWidgetTestAccess::get_config(w).contains("nozzle_tool_override"));
+
+    ps.temperature_state().init_extruders({"extruder", "extruder1"});
+    queue.drain();
+    lv_timer_handler_safe();
+    CHECK(helix::json_util::read_field<std::string>(TempGraphWidgetTestAccess::get_config(w),
+                                                    "nozzle_tool_override") == "auto");
+
+    w.detach();
+    ps.temperature_state().init_extruders({});
+    queue.drain();
 }

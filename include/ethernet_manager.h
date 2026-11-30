@@ -86,19 +86,20 @@ class EthernetManager {
      * @brief Asynchronously retrieve Ethernet connection information
      *
      * Dispatches the backend probe (which may block on libhv ifconfig() +
-     * sysfs reads) to a worker thread. The callback is invoked on the main
-     * UI thread via helix::ui::UpdateQueue::queue_update() once the probe
-     * completes.
+     * sysfs reads) to an HttpExecutor worker thread. The callback runs on
+     * that worker thread once the probe completes, never on the caller's
+     * thread. A UI caller hops back to the main thread with its
+     * LifetimeToken's defer().
      *
      * Returns to the caller immediately (typically in well under 1 ms) so
      * this is safe to call from the UI thread.
      *
      * IMPORTANT: The callback must be guarded against owner destruction by
-     * the caller (e.g. capture a helix::LifetimeToken and check expired()
-     * before touching `this`). EthernetManager does not track callback
-     * lifetimes.
+     * the caller (capture a helix::LifetimeToken and defer() to the main
+     * thread before touching `this`). EthernetManager does not track
+     * callback lifetimes.
      *
-     * @param callback Invoked on the UI thread with the populated EthernetInfo
+     * @param callback Invoked on the worker thread with the populated EthernetInfo
      */
     void get_info_async(std::function<void(const EthernetInfo&)> callback);
 

@@ -878,6 +878,7 @@ src/ui/wizard/wizard_step_registry.cpp
 src/ui/calibration/z_offset_utils.cpp
 src/core/indexed_subject_pool.cpp
 src/core/scoped_subject_registry.cpp
+src/core/subject_name.cpp
 src/core/version.cpp
 src/core/version_constraint.cpp
 src/core/network_validation.cpp

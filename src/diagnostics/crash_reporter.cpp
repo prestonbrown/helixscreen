@@ -41,13 +41,42 @@ int64_t parse_iso_utc_epoch(const std::string& iso) {
     return static_cast<int64_t>(timegm(&tm));
 }
 
+/// The epoch of a parsed syslog date. Syslog lines carry no year, so the date
+/// takes whichever of the crash's year and its two neighbors puts it nearest
+/// the crash: last December's lines then stay before a January crash, and the
+/// reporting session's lines stay after a December one.
+/// Returns -1 when no candidate year converts.
+int64_t nearest_year_epoch(const std::tm& parsed, int crash_year, int64_t crash_epoch) {
+    int64_t best = -1;
+    int64_t best_distance = 0;
+    for (const int year : {crash_year, crash_year - 1, crash_year + 1}) {
+        // mktime() normalizes its struct in place, so each candidate year starts
+        // from the date as parsed.
+        std::tm tm = parsed;
+        tm.tm_year = year - 1900;
+        tm.tm_isdst = -1;
+        const auto t = static_cast<int64_t>(std::mktime(&tm));
+        if (t == -1) {
+            continue;
+        }
+        const int64_t delta = t - crash_epoch;
+        const int64_t distance = delta < 0 ? -delta : delta;
+        if (best == -1 || distance < best_distance) {
+            best = t;
+            best_distance = distance;
+        }
+    }
+    return best;
+}
+
 /// Try to extract a timestamp from a log line, returning epoch seconds.
 /// Supports two formats, both assumed to be in LOCAL time (matches spdlog's
 /// default and syslog/journalctl output):
 ///   - File-log / spdlog:  "[YYYY-MM-DD HH:MM:SS..."
-///   - Syslog / journalctl: "MMM DD HH:MM:SS ..." (year is inferred)
+///   - Syslog / journalctl: "MMM DD HH:MM:SS ..." (year is inferred from
+///     `crash_epoch`, the crash time)
 /// Returns -1 if the line does not start with a recognizable timestamp.
-int64_t parse_line_local_epoch(const std::string& line, int crash_year) {
+int64_t parse_line_local_epoch(const std::string& line, int crash_year, int64_t crash_epoch) {
     // File-log format: "[YYYY-MM-DD HH:MM:SS..."
     if (line.size() > 20 && line[0] == '[') {
         std::tm tm{};
@@ -66,15 +95,7 @@ int64_t parse_line_local_epoch(const std::string& line, int crash_year) {
         std::istringstream ss(line.substr(0, 15));
         ss >> std::get_time(&tm, "%b %d %H:%M:%S");
         if (!ss.fail()) {
-            tm.tm_year = crash_year - 1900;
-            tm.tm_isdst = -1;
-            auto t = std::mktime(&tm);
-            // Year-boundary fallback: if the parsed date is more than ~6 months
-            // after the crash, assume it's actually from the previous year
-            // (e.g., crash Jan 2, line "Dec 30"). Rare, but cheap to handle.
-            if (t != -1) {
-                return static_cast<int64_t>(t);
-            }
+            return nearest_year_epoch(tm, crash_year, crash_epoch);
         }
     }
     return -1;
@@ -93,7 +114,7 @@ std::string filter_lines_before(const std::string& content, int64_t cutoff_epoch
     bool first = true;
     int dropped = 0;
     while (std::getline(stream, line)) {
-        auto line_epoch = parse_line_local_epoch(line, crash_year);
+        auto line_epoch = parse_line_local_epoch(line, crash_year, cutoff_epoch);
         // Allow a small skew window: lines up to 2s after the cutoff are kept
         // (helps when the crash handler log entry has a slightly later stamp
         // than the crash timestamp itself).
@@ -113,8 +134,6 @@ std::string filter_lines_before(const std::string& content, int64_t cutoff_epoch
 }
 
 } // namespace
-
-// Singleton
 
 bool heap_snapshot_age_is_plausible(long age_ms, int uptime_sec) {
     if (age_ms < 0) {
@@ -167,7 +186,6 @@ std::string CrashReporter::report_file_path() const {
 CrashReporter::CrashReport CrashReporter::collect_report() {
     CrashReport report;
 
-    // Parse crash.txt via existing crash_handler
     auto crash_data = crash_handler::read_crash_file(crash_file_path());
     if (crash_data.is_null()) {
         spdlog::warn("[CrashReporter] Failed to parse crash file");
@@ -207,7 +225,6 @@ CrashReporter::CrashReport CrashReporter::collect_report() {
         }
     }
 
-    // Fault info
     copy_field("fault_addr", report.fault_addr);
     copy_field("fault_code", report.fault_code);
     copy_field("fault_code_name", report.fault_code_name);
@@ -219,7 +236,6 @@ CrashReporter::CrashReport CrashReporter::collect_report() {
         }
     }
 
-    // Register state
     copy_field("reg_pc", report.reg_pc);
     copy_field("reg_sp", report.reg_sp);
     if (!copy_field("reg_lr", report.reg_lr))
@@ -229,7 +245,6 @@ CrashReporter::CrashReport CrashReporter::collect_report() {
     // ASLR load base (for symbol resolution)
     copy_field("load_base", report.load_base);
 
-    // UpdateQueue callback tag
     copy_field("queue_callback", report.queue_callback);
 
     // Current LVGL event (from event_send_core hook)
@@ -272,7 +287,6 @@ CrashReporter::CrashReport CrashReporter::collect_report() {
         }
     }
 
-    // Stack-scanned backtrace metadata
     copy_field("bt_source", report.bt_source);
     copy_field("text_start", report.text_start);
     copy_field("text_end", report.text_end);
@@ -349,9 +363,9 @@ CrashReporter::CrashReport CrashReporter::collect_report() {
 std::string CrashReporter::get_log_tail(int num_lines) {
     // Build the file-log search list: defaults plus the test-visible config_dir
     // log (tests redirect config_dir_ to a tmp path and write helix.log there).
-    // Then cascade through syslog + journalctl via helix::logs::tail_best so
-    // embedded platforms (AD5M/AD5X via syslog, pi/pi32 via journald) stop
-    // returning empty when they have no file sink.
+    // Then cascade through syslog + journalctl via helix::logs::tail_best, so
+    // embedded platforms (AD5M/AD5X via syslog, pi/pi32 via journald) still get
+    // a tail when they have no file sink.
     //
     // Tests set isolated_log_paths_ via CrashReporterTestAccess to skip system
     // log sources entirely, otherwise journalctl/syslog from the dev host
@@ -404,7 +418,6 @@ nlohmann::json CrashReporter::report_to_json(const CrashReport& report) {
     // (prestonbrown/helixscreen#1410).
     j["diag_upload_marked"] = helix::diag::marked_build();
 
-    // Exception message (for EXCEPTION crashes)
     if (!report.exception_what.empty()) {
         j["exception"] = report.exception_what;
     }
@@ -426,14 +439,12 @@ nlohmann::json CrashReporter::report_to_json(const CrashReport& report) {
         j["recent_errors"] = report.recent_errors;
     }
 
-    // Fault info (only when present)
     if (!report.fault_addr.empty()) {
         j["fault_addr"] = report.fault_addr;
         j["fault_code"] = report.fault_code;
         j["fault_code_name"] = report.fault_code_name;
     }
 
-    // Register state (only when present)
     if (!report.reg_pc.empty()) {
         json regs;
         regs["pc"] = report.reg_pc;
@@ -450,12 +461,10 @@ nlohmann::json CrashReporter::report_to_json(const CrashReport& report) {
         j["load_base"] = report.load_base;
     }
 
-    // UpdateQueue callback tag (crash context)
     if (!report.queue_callback.empty()) {
         j["queue_callback"] = report.queue_callback;
     }
 
-    // Current LVGL event at crash time
     if (!report.event_target.empty()) {
         j["event_target"] = report.event_target;
         if (!report.event_original_target.empty())
@@ -465,7 +474,6 @@ nlohmann::json CrashReporter::report_to_json(const CrashReport& report) {
             j["lvgl_version"] = report.lvgl_version;
     }
 
-    // Cached heap snapshot
     if (report.heap.present) {
         json h;
         h["age_ms"] = report.heap.age_ms;
@@ -496,7 +504,6 @@ nlohmann::json CrashReporter::report_to_json(const CrashReport& report) {
         j["breadcrumbs"] = report.breadcrumbs;
     }
 
-    // Stack-scanned backtrace metadata
     if (!report.bt_source.empty())
         j["bt_source"] = report.bt_source;
     if (!report.text_start.empty()) {
@@ -828,7 +835,6 @@ std::string CrashReporter::generate_github_url(const CrashReport& report) {
                       "/issues/new?title=" + url_encode(title) + "&body=" + url_encode(body.str()) +
                       "&labels=crash,auto-reported";
 
-    // Truncate body if URL exceeds 2000 chars
     if (url.size() > 2000) {
         std::string minimal_body = "## Crash: " + report.signal_name + " in v" +
                                    report.app_version + " on " + report.platform;

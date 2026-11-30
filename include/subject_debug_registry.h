@@ -15,9 +15,12 @@
 
 #pragma once
 
+#include "core/subject_name.h"
+
 #include <lvgl.h>
 #include <mutex>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -70,10 +73,11 @@
  * @brief Debug information for a registered subject
  */
 struct SubjectDebugInfo {
-    std::string name;       ///< Human-readable name for the subject
-    lv_subject_type_t type; ///< LVGL subject type
-    std::string file;       ///< Source file where subject was registered
-    int line;               ///< Line number where subject was registered
+    helix::SubjectName name; ///< Human-readable name for the subject (interned)
+    lv_subject_type_t type;  ///< LVGL subject type
+    const char* file;        ///< Source file where subject was registered (__FILE__: static
+                             ///< storage, so held by pointer); "" when the site passed none
+    int line;                ///< Line number where subject was registered
 };
 
 /**
@@ -95,13 +99,14 @@ class SubjectDebugRegistry {
      * @param subject Pointer to the LVGL subject
      * @param name Human-readable name for the subject
      * @param type LVGL subject type
-     * @param file Source file (__FILE__)
+     * @param file Source file (__FILE__). Held by pointer, so it must have static
+     *             storage; null records "".
      * @param line Line number (__LINE__)
      *
      * Re-registering the same pointer updates the existing entry.
      */
-    void register_subject(lv_subject_t* subject, const std::string& name, lv_subject_type_t type,
-                          const std::string& file, int line);
+    void register_subject(lv_subject_t* subject, std::string_view name, lv_subject_type_t type,
+                          const char* file, int line);
 
     /**
      * @brief Drop a subject's debug entry before its storage is freed
@@ -129,18 +134,11 @@ class SubjectDebugRegistry {
     static std::string type_name(lv_subject_type_t type);
 
     /**
-     * @brief Log all registered subjects
-     *
-     * Dumps all registered subjects to the log at DEBUG level.
-     */
-    void dump_all_subjects();
-
-    /**
      * @brief Look up a subject by its registered name
      * @param name The human-readable name used during registration
      * @return Pointer to the subject, or nullptr if not found
      */
-    lv_subject_t* lookup_by_name(const std::string& name);
+    lv_subject_t* lookup_by_name(std::string_view name);
 
     /**
      * @brief List all registered subjects with their debug info
@@ -165,8 +163,10 @@ class SubjectDebugRegistry {
     SubjectDebugRegistry& operator=(const SubjectDebugRegistry&) = delete;
 
     std::unordered_map<lv_subject_t*, SubjectDebugInfo> subjects_;
-    std::unordered_map<std::string, lv_subject_t*> name_to_subject_; ///< Reverse lookup by name
-    mutable std::mutex mutex_;                                       ///< Protects both maps
+    /// Reverse lookup by name. The key is a handle on the same interned node as
+    /// the subjects_ entry's name, so it owns its text and costs no second copy.
+    std::unordered_map<helix::SubjectName, lv_subject_t*, helix::SubjectNameHash> name_to_subject_;
+    mutable std::mutex mutex_; ///< Protects both maps
 };
 
 namespace helix {

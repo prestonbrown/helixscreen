@@ -390,6 +390,18 @@ void TempGraphController::set_series_name(const std::string& klipper_name,
     }
 }
 
+void TempGraphController::set_series_visible(const std::string& klipper_name, bool visible) {
+    for (auto& spec : config_.series) {
+        if (spec.klipper_name == klipper_name) {
+            spec.visible = visible;
+        }
+    }
+    const SeriesId id = series_id_for(klipper_name);
+    if (is_valid() && id != SeriesId::None) {
+        ui_temp_graph_show_series(graph_, id, visible);
+    }
+}
+
 SeriesId TempGraphController::series_id_for(const std::string& klipper_name) const {
     for (const auto& s : series_) {
         if (s.klipper_name == klipper_name) {
@@ -442,6 +454,10 @@ void TempGraphController::setup_series() {
         if (series_id == SeriesId::None) {
             spdlog::warn("[TempGraphController] Failed to add series '{}'", spec.klipper_name);
             continue;
+        }
+
+        if (!spec.visible) {
+            ui_temp_graph_show_series(graph_, series_id, false);
         }
 
         SeriesState state;
@@ -854,7 +870,8 @@ void TempGraphController::apply_auto_range() {
         if (s.show_target && s.series_id != SeriesId::None) {
             for (int j = 0; j < graph_->series_count; j++) {
                 auto& meta = graph_->series_meta[j];
-                if (meta.id == s.series_id && meta.show_target && meta.target_temp > max_temp) {
+                if (meta.id == s.series_id && meta.visible && meta.show_target &&
+                    meta.target_temp > max_temp) {
                     max_temp = meta.target_temp;
                 }
             }

@@ -87,7 +87,7 @@ std::string refused_subject_label(const char* buf) {
     }
     auto* subject = reinterpret_cast<lv_subject_t*>(std::strtoull(p + 5, nullptr, 16));
     if (const auto* info = SubjectDebugRegistry::instance().lookup(subject)) {
-        return info->name;
+        return std::string(info->name.view());
     }
     auto* ps = reinterpret_cast<char*>(&get_printer_state());
     auto* at = reinterpret_cast<char*>(helix::Subject::owner_of(subject));

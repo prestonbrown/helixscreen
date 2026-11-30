@@ -270,7 +270,8 @@ std::optional<std::string> read_main_thread_wchan(const char* wchan_path = "/pro
  */
 struct MemoryInfo {
     size_t total_kb = 0;     ///< Total system memory in KB
-    size_t available_kb = 0; ///< Available memory in KB (free + buffers/cache)
+    size_t available_kb = 0; ///< Available memory in KB (MemFree alone where the
+                             ///< kernel has no MemAvailable)
     size_t free_kb = 0;      ///< Strictly free memory in KB
     size_t swap_free_kb = 0; ///< Unused swap in KB
 

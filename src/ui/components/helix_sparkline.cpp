@@ -34,8 +34,8 @@ lv_obj_t* HelixSparkline::create(lv_obj_t* parent, const std::string& source) {
     lv_obj_add_event_cb(impl->obj_, on_delete, LV_EVENT_DELETE, impl);
 
     // perf_history_tick is NOT a never-freed singleton: PerformanceState
-    // destroys and recreates its subjects on reconnect / printer switch (and
-    // between tests). Pass PerformanceState's subject lifetime so this observer
+    // destroys and recreates its subjects on a printer switch (and between
+    // tests). Pass PerformanceState's subject lifetime so this observer
     // releases safely when the subject is torn down — otherwise a sparkline that
     // outlives the subject (e.g. a row condemned via lv_obj_delete_async, then
     // deleted after deinit_subjects()) would call lv_observer_delete() on a

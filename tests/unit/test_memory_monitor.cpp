@@ -119,10 +119,10 @@ TEST_CASE("MemoryThresholds: 512MB-class AD5X classifies as good, not normal", "
 }
 
 // =============================================================================
-// compute_pressure_level() — pure function tests
+// assess_memory_pressure(): the level it lands on
 // =============================================================================
 
-TEST_CASE("compute_pressure_level: no pressure when under thresholds", "[memory_monitor]") {
+TEST_CASE("assess_memory_pressure level: no pressure when under thresholds", "[memory_monitor]") {
     MemoryStats stats;
     stats.vm_rss_kb = 10 * 1024; // 10MB — well under any threshold
 
@@ -132,11 +132,12 @@ TEST_CASE("compute_pressure_level: no pressure when under thresholds", "[memory_
 
     auto t = MemoryThresholds::for_device(sys);
 
-    auto level = compute_pressure_level(stats, t, MemoryPressureLevel::none, sys, 0);
+    auto level = assess_memory_pressure(stats, t, MemoryPressureLevel::none, sys, 0).level;
     REQUIRE(level == MemoryPressureLevel::none);
 }
 
-TEST_CASE("compute_pressure_level: warning when RSS exceeds warn threshold", "[memory_monitor]") {
+TEST_CASE("assess_memory_pressure level: warning when RSS exceeds warn threshold",
+          "[memory_monitor]") {
     MemoryInfo sys;
     sys.total_kb = 2048 * 1024;
     sys.available_kb = 1500 * 1024;
@@ -145,11 +146,11 @@ TEST_CASE("compute_pressure_level: warning when RSS exceeds warn threshold", "[m
     MemoryStats stats;
     stats.vm_rss_kb = t.warn_rss_kb + 1024; // Above warn
 
-    auto level = compute_pressure_level(stats, t, MemoryPressureLevel::none, sys, 0);
+    auto level = assess_memory_pressure(stats, t, MemoryPressureLevel::none, sys, 0).level;
     REQUIRE(level == MemoryPressureLevel::warning);
 }
 
-TEST_CASE("compute_pressure_level: critical when RSS exceeds critical threshold",
+TEST_CASE("assess_memory_pressure level: critical when RSS exceeds critical threshold",
           "[memory_monitor]") {
     MemoryInfo sys;
     sys.total_kb = 2048 * 1024;
@@ -159,11 +160,12 @@ TEST_CASE("compute_pressure_level: critical when RSS exceeds critical threshold"
     MemoryStats stats;
     stats.vm_rss_kb = t.critical_rss_kb + 1024;
 
-    auto level = compute_pressure_level(stats, t, MemoryPressureLevel::none, sys, 0);
+    auto level = assess_memory_pressure(stats, t, MemoryPressureLevel::none, sys, 0).level;
     REQUIRE(level == MemoryPressureLevel::critical);
 }
 
-TEST_CASE("compute_pressure_level: elevated from growth when near RSS limit", "[memory_monitor]") {
+TEST_CASE("assess_memory_pressure level: elevated from growth when near RSS limit",
+          "[memory_monitor]") {
     MemoryInfo sys;
     sys.total_kb = 2048 * 1024;
     sys.available_kb = 1500 * 1024;
@@ -175,11 +177,12 @@ TEST_CASE("compute_pressure_level: elevated from growth when near RSS limit", "[
 
     int64_t growth = static_cast<int64_t>(t.growth_5min_kb) + 1024;
 
-    auto level = compute_pressure_level(stats, t, MemoryPressureLevel::none, sys, growth);
+    auto level = assess_memory_pressure(stats, t, MemoryPressureLevel::none, sys, growth).level;
     REQUIRE(level == MemoryPressureLevel::elevated);
 }
 
-TEST_CASE("compute_pressure_level: growth ignored when device is healthy", "[memory_monitor]") {
+TEST_CASE("assess_memory_pressure level: growth ignored when device is healthy",
+          "[memory_monitor]") {
     // The AD5X print-start regression: 512MB-class device, RSS ~48MB, ~360MB
     // free, +13MB/5min from the 3D viewer load. RSS is far below warn_rss/2 and
     // available is far above 2x warn_available, so growth must NOT escalate.
@@ -194,11 +197,11 @@ TEST_CASE("compute_pressure_level: growth ignored when device is healthy", "[mem
     int64_t growth = 13 * 1024; // +13MB over 5min — exceeds the threshold
 
     REQUIRE(growth > static_cast<int64_t>(t.growth_5min_kb));
-    auto level = compute_pressure_level(stats, t, MemoryPressureLevel::none, sys, growth);
+    auto level = assess_memory_pressure(stats, t, MemoryPressureLevel::none, sys, growth).level;
     REQUIRE(level == MemoryPressureLevel::none);
 }
 
-TEST_CASE("compute_pressure_level: growth still warns constrained device under load",
+TEST_CASE("assess_memory_pressure level: growth still warns constrained device under load",
           "[memory_monitor]") {
     // AD5M 128MB: RSS climbing during a print sits above warn_rss/2 (15MB), so
     // rapid growth correctly escalates — this is where it actually matters.
@@ -212,7 +215,7 @@ TEST_CASE("compute_pressure_level: growth still warns constrained device under l
 
     int64_t growth = static_cast<int64_t>(t.growth_5min_kb) + 512;
 
-    auto level = compute_pressure_level(stats, t, MemoryPressureLevel::none, sys, growth);
+    auto level = assess_memory_pressure(stats, t, MemoryPressureLevel::none, sys, growth).level;
     REQUIRE(level == MemoryPressureLevel::elevated);
 }
 
@@ -238,7 +241,7 @@ MemoryInfo board_info(const ConstrainedBoard& board) {
 }
 } // namespace
 
-TEST_CASE("compute_pressure_level: a constrained board's print-start warm-up stays quiet",
+TEST_CASE("assess_memory_pressure level: a constrained board's print-start warm-up stays quiet",
           "[memory_monitor][2215]") {
     // Caches warming at print start add 1-4MB inside one window on these boards,
     // and their steady-state RSS keeps near_rss_limit true, so the growth budget
@@ -278,9 +281,10 @@ TEST_CASE("compute_pressure_level: a constrained board's print-start warm-up sta
     }
 }
 
-TEST_CASE("compute_pressure_level: growth that is a real share of a constrained board's RAM still "
-          "escalates",
-          "[memory_monitor][2215]") {
+TEST_CASE(
+    "assess_memory_pressure level: growth that is a real share of a constrained board's RAM still "
+    "escalates",
+    "[memory_monitor][2215]") {
     // 5% of RAM in five minutes is 68MB/h on an AD5M: it spends the board's
     // free memory inside half an hour, so it is a leak on any board.
     for (const ConstrainedBoard& board : kConstrainedBoards) {
@@ -325,20 +329,20 @@ TEST_CASE("MemoryThresholds: a 209MB K1 does not warn at its own steady-state RS
     stats.vm_rss_kb = 30 * 1024; // top of the observed 27-30MB steady range
 
     // Cold: no warning.
-    REQUIRE(compute_pressure_level(stats, t, MemoryPressureLevel::none, sys, 0) ==
+    REQUIRE(assess_memory_pressure(stats, t, MemoryPressureLevel::none, sys, 0).level ==
             MemoryPressureLevel::none);
 
     // And critically, it does not HOLD one either. Passing warning as the
     // current level is what the latch looked like in the field: every 5-minute
     // sample re-entered with warning and the hold arm handed it straight back.
-    REQUIRE(compute_pressure_level(stats, t, MemoryPressureLevel::warning, sys, 0) ==
+    REQUIRE(assess_memory_pressure(stats, t, MemoryPressureLevel::warning, sys, 0).level ==
             MemoryPressureLevel::none);
 
     // The growth gate must be shut too. near_rss_limit = RSS >= warn_rss/2 was
     // permanently true at 15MB, so any 1MB drift escalated to elevated.
     REQUIRE(stats.vm_rss_kb < t.warn_rss_kb / 2);
     const int64_t drift = static_cast<int64_t>(t.growth_5min_kb) + 512;
-    REQUIRE(compute_pressure_level(stats, t, MemoryPressureLevel::none, sys, drift) ==
+    REQUIRE(assess_memory_pressure(stats, t, MemoryPressureLevel::none, sys, drift).level ==
             MemoryPressureLevel::none);
 }
 
@@ -369,7 +373,7 @@ TEST_CASE("MemoryThresholds: scaling never lowers a threshold below its band flo
     }
 }
 
-TEST_CASE("compute_pressure_level: available memory triggers warning", "[memory_monitor]") {
+TEST_CASE("assess_memory_pressure level: available memory triggers warning", "[memory_monitor]") {
     MemoryInfo sys_init;
     sys_init.total_kb = 2048 * 1024;
     sys_init.available_kb = 1500 * 1024;
@@ -383,11 +387,11 @@ TEST_CASE("compute_pressure_level: available memory triggers warning", "[memory_
     MemoryStats stats;
     stats.vm_rss_kb = 50 * 1024; // Under RSS threshold
 
-    auto level = compute_pressure_level(stats, t, MemoryPressureLevel::none, sys, 0);
+    auto level = assess_memory_pressure(stats, t, MemoryPressureLevel::none, sys, 0).level;
     REQUIRE(level == MemoryPressureLevel::warning);
 }
 
-TEST_CASE("compute_pressure_level: available memory triggers critical", "[memory_monitor]") {
+TEST_CASE("assess_memory_pressure level: available memory triggers critical", "[memory_monitor]") {
     MemoryInfo sys;
     sys.total_kb = 2048 * 1024;
     sys.available_kb = 10 * 1024; // Below critical_available_kb (24MB for good tier)
@@ -396,7 +400,7 @@ TEST_CASE("compute_pressure_level: available memory triggers critical", "[memory
     MemoryStats stats;
     stats.vm_rss_kb = 50 * 1024;
 
-    auto level = compute_pressure_level(stats, t, MemoryPressureLevel::none, sys, 0);
+    auto level = assess_memory_pressure(stats, t, MemoryPressureLevel::none, sys, 0).level;
     REQUIRE(level == MemoryPressureLevel::critical);
 }
 
@@ -404,7 +408,7 @@ TEST_CASE("compute_pressure_level: available memory triggers critical", "[memory
 // Hysteresis tests
 // =============================================================================
 
-TEST_CASE("compute_pressure_level: RSS hysteresis holds a level until it falls below clear",
+TEST_CASE("assess_memory_pressure level: RSS hysteresis holds a level until it falls below clear",
           "[memory_monitor]") {
     MemoryInfo sys;
     sys.total_kb = 2048 * 1024;
@@ -431,11 +435,11 @@ TEST_CASE("compute_pressure_level: RSS hysteresis holds a level until it falls b
         CAPTURE(step.rss_kb);
         MemoryStats stats;
         stats.vm_rss_kb = step.rss_kb;
-        CHECK(compute_pressure_level(stats, t, step.current, sys, 0) == step.expected);
+        CHECK(assess_memory_pressure(stats, t, step.current, sys, 0).level == step.expected);
     }
 }
 
-TEST_CASE("compute_pressure_level: available memory hysteresis", "[memory_monitor]") {
+TEST_CASE("assess_memory_pressure level: available memory hysteresis", "[memory_monitor]") {
     MemoryInfo sys;
     sys.total_kb = 2048 * 1024;
     auto t = MemoryThresholds::for_device(sys);
@@ -447,14 +451,14 @@ TEST_CASE("compute_pressure_level: available memory hysteresis", "[memory_monito
         // Available above trigger (so wouldn't freshly trigger) but below clear
         sys.available_kb = (t.warn_available_kb + t.clear_warn_available_kb) / 2;
 
-        auto level = compute_pressure_level(stats, t, MemoryPressureLevel::warning, sys, 0);
+        auto level = assess_memory_pressure(stats, t, MemoryPressureLevel::warning, sys, 0).level;
         REQUIRE(level == MemoryPressureLevel::warning);
     }
 
     SECTION("clears warning when available rises above clear threshold") {
         sys.available_kb = t.clear_warn_available_kb + 1024;
 
-        auto level = compute_pressure_level(stats, t, MemoryPressureLevel::warning, sys, 0);
+        auto level = assess_memory_pressure(stats, t, MemoryPressureLevel::warning, sys, 0).level;
         REQUIRE(level == MemoryPressureLevel::none);
     }
 }
@@ -463,14 +467,14 @@ TEST_CASE("compute_pressure_level: available memory hysteresis", "[memory_monito
 // Zero-stats guard (non-Linux)
 // =============================================================================
 
-TEST_CASE("compute_pressure_level: zero stats produce no pressure", "[memory_monitor]") {
+TEST_CASE("assess_memory_pressure level: zero stats produce no pressure", "[memory_monitor]") {
     MemoryStats stats; // All zeros
     MemoryInfo sys;
     sys.total_kb = 0;
     sys.available_kb = 0;
     auto t = MemoryThresholds::for_device(sys);
 
-    auto level = compute_pressure_level(stats, t, MemoryPressureLevel::none, sys, 0);
+    auto level = assess_memory_pressure(stats, t, MemoryPressureLevel::none, sys, 0).level;
     REQUIRE(level == MemoryPressureLevel::none);
 }
 
@@ -519,7 +523,7 @@ TEST_CASE("pressure_level_to_string", "[memory_monitor]") {
 // Additional edge case tests
 // =============================================================================
 
-TEST_CASE("compute_pressure_level: critical drops directly to none", "[memory_monitor]") {
+TEST_CASE("assess_memory_pressure level: critical drops directly to none", "[memory_monitor]") {
     MemoryInfo sys;
     sys.total_kb = 2048 * 1024;
     sys.available_kb = 1500 * 1024;
@@ -529,11 +533,11 @@ TEST_CASE("compute_pressure_level: critical drops directly to none", "[memory_mo
     MemoryStats stats;
     stats.vm_rss_kb = t.clear_warn_rss_kb - 1024;
 
-    auto level = compute_pressure_level(stats, t, MemoryPressureLevel::critical, sys, 0);
+    auto level = assess_memory_pressure(stats, t, MemoryPressureLevel::critical, sys, 0).level;
     REQUIRE(level == MemoryPressureLevel::none);
 }
 
-TEST_CASE("compute_pressure_level: RSS warning + available critical escalates to critical",
+TEST_CASE("assess_memory_pressure level: RSS warning + available critical escalates to critical",
           "[memory_monitor]") {
     MemoryInfo sys;
     sys.total_kb = 2048 * 1024;
@@ -545,11 +549,11 @@ TEST_CASE("compute_pressure_level: RSS warning + available critical escalates to
     stats.vm_rss_kb = t.warn_rss_kb + 1024;
     sys.available_kb = t.critical_available_kb - 1024;
 
-    auto level = compute_pressure_level(stats, t, MemoryPressureLevel::none, sys, 0);
+    auto level = assess_memory_pressure(stats, t, MemoryPressureLevel::none, sys, 0).level;
     REQUIRE(level == MemoryPressureLevel::critical);
 }
 
-TEST_CASE("compute_pressure_level: a warning that never clears escalates to critical",
+TEST_CASE("assess_memory_pressure level: a warning that never clears escalates to critical",
           "[memory_monitor]") {
     // A 117MB box whose steady state sits between the two available-memory
     // bands: permanently in warning, never critical, so every responder gated
@@ -565,24 +569,26 @@ TEST_CASE("compute_pressure_level: a warning that never clears escalates to crit
     stats.vm_rss_kb = 12 * 1024; // below every RSS band
 
     SECTION("a fresh dip is only a warning") {
-        auto level = compute_pressure_level(stats, t, MemoryPressureLevel::none, sys, 0, 0);
+        auto level = assess_memory_pressure(stats, t, MemoryPressureLevel::none, sys, 0, 0).level;
         REQUIRE(level == MemoryPressureLevel::warning);
     }
 
     SECTION("still only a warning just before the escalation point") {
-        auto level = compute_pressure_level(stats, t, MemoryPressureLevel::warning, sys, 0,
-                                            t.sustained_warning_secs_to_critical - 1);
+        auto level = assess_memory_pressure(stats, t, MemoryPressureLevel::warning, sys, 0,
+                                            t.sustained_warning_secs_to_critical - 1)
+                         .level;
         REQUIRE(level == MemoryPressureLevel::warning);
     }
 
     SECTION("sustained at the floor becomes critical") {
-        auto level = compute_pressure_level(stats, t, MemoryPressureLevel::warning, sys, 0,
-                                            t.sustained_warning_secs_to_critical);
+        auto level = assess_memory_pressure(stats, t, MemoryPressureLevel::warning, sys, 0,
+                                            t.sustained_warning_secs_to_critical)
+                         .level;
         REQUIRE(level == MemoryPressureLevel::critical);
     }
 }
 
-TEST_CASE("compute_pressure_level: sustained time cannot invent pressure that is not there",
+TEST_CASE("assess_memory_pressure level: sustained time cannot invent pressure that is not there",
           "[memory_monitor]") {
     MemoryInfo sys;
     sys.total_kb = 2048 * 1024;
@@ -594,8 +600,9 @@ TEST_CASE("compute_pressure_level: sustained time cannot invent pressure that is
 
     // No band is breached, so a large sustained count must stay at none rather
     // than escalating a device that is simply healthy.
-    auto level = compute_pressure_level(stats, t, MemoryPressureLevel::none, sys, 0,
-                                        t.sustained_warning_secs_to_critical * 10);
+    auto level = assess_memory_pressure(stats, t, MemoryPressureLevel::none, sys, 0,
+                                        t.sustained_warning_secs_to_critical * 10)
+                     .level;
     REQUIRE(level == MemoryPressureLevel::none);
 }
 

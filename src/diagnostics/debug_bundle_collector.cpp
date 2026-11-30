@@ -77,7 +77,6 @@ json DebugBundleCollector::collect(const BundleOptions& options) {
         bundle["user_note"] = sanitize_value(options.user_note);
     }
 
-    // ISO 8601 timestamp
     auto now = std::chrono::system_clock::now();
     auto time_t_now = std::chrono::system_clock::to_time_t(now);
     char time_buf[64];
@@ -180,15 +179,6 @@ json DebugBundleCollector::collect(const BundleOptions& options) {
         spdlog::warn("[DebugBundle] Failed to collect launcher log: {}", e.what());
     }
 
-    try {
-        auto crash_txt = collect_crash_txt();
-        if (!crash_txt.empty()) {
-            bundle["crash_txt"] = crash_txt;
-        }
-    } catch (const std::exception& e) {
-        spdlog::warn("[DebugBundle] Failed to collect crash.txt: {}", e.what());
-    }
-
     // Crash data: report text, history, and device ID for R2 cross-referencing.
     // Use the canonical resolver so we look in the same directory CrashReporter
     // wrote to (honors $HELIX_CONFIG_DIR set by ZMOD/RatOS/etc.).
@@ -200,11 +190,9 @@ json DebugBundleCollector::collect(const BundleOptions& options) {
             bundle["crash_report"] = crash_report;
         }
 
-        // Fallback: include the raw active crash.txt if the reporter hasn't
-        // produced a human-readable crash_report.txt yet. This happens when the
-        // watchdog auto-restarts faster than the reporter can run on next boot,
-        // or when a fresh crash hasn't been processed at the time the user
-        // uploads the bundle.
+        // The raw crash record, while it still exists: the reporter rotates
+        // crash.txt after reporting it on the next boot, so a bundle uploaded
+        // before that still carries it.
         auto crash_txt = collect_crash_txt(config_dir);
         if (!crash_txt.empty()) {
             bundle["crash_txt"] = crash_txt;
@@ -626,8 +614,8 @@ PrinterSnapshot DebugBundleCollector::snapshot_printer_state() {
     try {
         auto& ps = get_printer_state();
 
-        // Copy, do not bind: get_printer_type() returns a reference to a member
-        // that a printer-type change reassigns without a mutex.
+        // Copy, do not bind: profile_state().printer_type() returns a reference to
+        // a member that a printer-type change reassigns without a mutex.
         snap.model = ps.profile_state().printer_type();
 
         // The raw string, not the display subject: the subject localizes
@@ -684,8 +672,8 @@ json DebugBundleCollector::collect_printer_info(const PrinterSnapshot& snap) {
         // ground truth; printer.model is whatever the user picked in the
         // wizard, which can disagree (the AD5X/AD5M-Pro pair is the typical
         // case — same Klipper config, different hardware). Dashboard title
-        // generation should prefer platform_model when it differs from model
-        // so AD5X devices stop showing as "5M Pro" in the bundle list.
+        // generation should prefer platform_model when it differs from model;
+        // otherwise an AD5X shows as "5M Pro" in the bundle list.
         const std::string platform_model = platform_model_for(
             helix::platform::find(helix::platform::current_key()), helix::board::current());
         if (!platform_model.empty()) {
@@ -703,14 +691,12 @@ json DebugBundleCollector::collect_printer_info(const PrinterSnapshot& snap) {
             printer["klipper_version"] = snap.klipper_version;
         }
 
-        // Connection state
         const char* state_names[] = {"disconnected", "connecting", "connected", "reconnecting",
                                      "failed"};
         if (snap.connection_state >= 0 && snap.connection_state < 5) {
             printer["connection_state"] = state_names[snap.connection_state];
         }
 
-        // Klippy state
         const char* klippy_names[] = {"ready", "startup", "shutdown", "error"};
         if (!snap.klippy_state_reported) {
             printer["klippy_state"] = "unreported";
@@ -728,9 +714,9 @@ json DebugBundleCollector::collect_printer_info(const PrinterSnapshot& snap) {
 // Log tail — cascades file → syslog → journal (see helix::logs for ordering)
 
 size_t DebugBundleCollector::resolve_log_tail_lines(int requested, size_t ring_capacity) {
-    // Historical fixed size, and logging_init's own floor (kMinRingLines). Used
-    // when there is no ring to measure, so the file/syslog cascade still gets a
-    // bound rather than an open-ended read.
+    // logging_init's own floor (kMinRingLines). Used when there is no ring to
+    // measure, so the file/syslog cascade still gets a bound rather than an
+    // open-ended read.
     constexpr size_t kFallbackLogTailLines = 2000;
 
     if (requested > 0) {
@@ -768,57 +754,9 @@ json DebugBundleCollector::collect_log_meta() {
     return meta;
 }
 
-// Crash file
-
-std::string DebugBundleCollector::collect_crash_txt() {
-    // Build list of config directories to search
-    std::vector<std::string> config_dirs = {"config"};
-
-    const char* home = std::getenv("HOME");
-    if (home && home[0] != '\0') {
-        config_dirs.push_back(std::string(home) + "/helixscreen/config");
-    }
-
-    // Every install root, not a subset: $HOME is /root on the Creality and
-    // Flashforge targets and on CC1, so the home-relative entry above covers
-    // none of them. A root missing here is a device whose crash.txt cannot be
-    // recovered from a bundle.
-    for (const char* root : helix::kInstallRoots) {
-        config_dirs.push_back(std::string(root) + "/config");
-    }
-
-    // Try crash.txt first, then rotated files (crash_1.txt, crash_2.txt, crash_3.txt).
-    // The crash reporter rotates crash.txt → crash_1.txt after consuming it,
-    // so the raw file is usually only available as a rotated copy.
-    static constexpr const char* suffixes[] = {"crash.txt", "crash_1.txt", "crash_2.txt",
-                                               "crash_3.txt"};
-
-    for (const auto& suffix : suffixes) {
-        for (const auto& dir : config_dirs) {
-            std::string path = dir + "/" + suffix;
-            std::ifstream file(path);
-            if (!file.good()) {
-                continue;
-            }
-
-            std::ostringstream content;
-            content << file.rdbuf();
-            std::string result = content.str();
-
-            if (!result.empty()) {
-                spdlog::debug("[DebugBundle] Read {} from {}", suffix, path);
-                return sanitize_text_block(result);
-            }
-        }
-    }
-
-    return {};
-}
-
 // Sanitized settings
 
 bool DebugBundleCollector::is_sensitive_key(const std::string& key) {
-    // Case-insensitive substring match for sensitive patterns
     std::string lower_key = key;
     lower_key = helix::text_io::to_lower(lower_key);
 
@@ -866,7 +804,8 @@ std::string DebugBundleCollector::sanitize_value(const std::string& value) {
     }
 
     try {
-        // Check for long token-like strings (40+ chars of hex/base64/alphanum with prefix)
+        // Check for long token-like strings (36+ chars of hex/base64/alphanum with an
+        // optional prefix)
         static const helix::Regex token_re(
             R"(^(?:ghp_|gho_|glpat-|xoxb-|xoxp-)?[A-Za-z0-9+/=_-]{36,}$)");
         // A lowercase 40-hex string is a git SHA-1 (update_manager hashes),
@@ -994,17 +933,14 @@ json DebugBundleCollector::sanitize_json(const json& input, int depth) {
         return result;
     }
 
-    // Sanitize string values for PII patterns
     if (input.is_string()) {
         return sanitize_value(input.get<std::string>());
     }
 
-    // Non-string primitives pass through unchanged
     return input;
 }
 
 json DebugBundleCollector::collect_sanitized_settings() {
-    // Try common config locations for settings.json
     std::vector<std::string> settings_paths = {
         helix::writable_path("settings.json"),
         helix::writable_path("helixconfig.json"),
@@ -1229,7 +1165,6 @@ json DebugBundleCollector::collect_moonraker_info(const PrinterSnapshot& snap,
         mr["update_status"] = json{{"error", e.what()}};
     }
 
-    // Full Moonraker config — heavily sanitized
     try {
         mr["config"] = sanitize_json(moonraker_get(base_url, "/server/config"));
     } catch (const std::exception& e) {
@@ -1698,7 +1633,6 @@ json DebugBundleCollector::collect_filament_system_info(const json& object_list)
 
     spdlog::info("[DebugBundle] Collecting filament system info from {}", base_url);
 
-    // Phase 1: Discover filament-related Klipper objects
     json discovered = json::array();
     json macro_names = json::array();
     size_t total_macros = 0;
@@ -1724,7 +1658,6 @@ json DebugBundleCollector::collect_filament_system_info(const json& object_list)
                      macro_names.size(), total_macros);
     }
 
-    // Phase 2: Batch query all discovered objects
     if (!discovered.empty()) {
         try {
             fs["object_state"] = query_objects_bounded(base_url, discovered);
@@ -1736,9 +1669,9 @@ json DebugBundleCollector::collect_filament_system_info(const json& object_list)
         fs["object_state"] = json::object();
     }
 
-    // Phase 3: Additional endpoints. Every section records its own failure: a
-    // missing endpoint is diagnostic data about the printer, not a reason to
-    // drop the rest of the bundle.
+    // Additional endpoints. Every section records its own failure: a missing
+    // endpoint is diagnostic data about the printer, not a reason to drop the
+    // rest of the bundle.
     const auto capture = [&](const char* key, const std::string& endpoint) {
         try {
             fs[key] = sanitize_json(moonraker_get(base_url, endpoint));
@@ -2031,9 +1964,6 @@ json DebugBundleCollector::collect_printer_config() {
 
 // Klipper / Moonraker log tails (via HTTP Range for memory safety)
 
-/// Collapse digit runs so lines that differ only by numbers share a shape:
-/// "Stats 14645.9: ... sysload=0.60" and "Stats 14646.9: ... sysload=0.58"
-/// both become "Stats N.N: ... sysload=N.N".
 static bool is_hex_digit(char c) {
     return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
 }
@@ -2054,7 +1984,10 @@ static size_t bytes_literal_end(const std::string& line, size_t i) {
     return std::string::npos;
 }
 
-/// A line's shape: every number folded to N, so repeats of one message collapse.
+/// A line's shape: every number folded to N, so repeats of one message collapse
+/// and lines that differ only by numbers share a shape. "Stats 14645.9: ...
+/// sysload=0.60" and "Stats 14646.9: ... sysload=0.58" both become "Stats N.N:
+/// ... sysload=N.N".
 /// A number runs on through hex digits (0x1a, 3f), and a Python bytes literal
 /// folds whole, because serial-bus logging (a Creality CFS polls over RS-485)
 /// prints a fresh payload on every line of otherwise identical chatter.
@@ -2099,11 +2032,10 @@ static constexpr const char* kKlipperConfigFooter = "=======================";
 static constexpr const char* kKlipperStatsPrefix = "Stats ";
 
 /// Positional backstop for a lone footer, used alongside the "no Stats yet"
-/// rule above. Deliberately generous: a real AD5X+ZMOD dump is 6668 lines, not
-/// the ~1300 this was first written against, so a tight bound silently skips
-/// the elision whenever the fetch cuts near the top of a dump. The Stats rule
-/// is what actually prevents over-reach; this only caps the damage in a window
-/// that somehow contains no runtime output at all.
+/// rule above. Deliberately generous: a real AD5X+ZMOD dump is 6668 lines, so a
+/// tight bound silently skips the elision whenever the fetch cuts near the top
+/// of a dump. The Stats rule is what actually prevents over-reach; this only
+/// caps the damage in a window that somehow contains no runtime output at all.
 static constexpr size_t kOrphanFooterMaxIndex = 25000;
 
 /// Drop Klipper's config dump(s) from a raw log window, in place.
@@ -2332,7 +2264,6 @@ std::string DebugBundleCollector::fetch_log_tail(const std::string& base_url,
 
         // 206 = partial content (range honored), 200 = full file (range not supported)
         if (status == 200) {
-            // Server returned the full file -- check size before processing
             if (resp->body.size() > 5 * 1024 * 1024) {
                 spdlog::warn("[DebugBundle] {} is too large ({} bytes), skipping", endpoint,
                              resp->body.size());
@@ -2411,7 +2342,7 @@ std::string DebugBundleCollector::collect_local_log_tail(const std::string& log_
         return {};
     spdlog::info("[DebugBundle] Read {} from local disk ({} candidate path(s))", log_name,
                  paths.size());
-    // Defaults, as at the HTTP call site: the second parameter is stats_context,
+    // Defaults, as at the HTTP call site: the second parameter is max_repeats,
     // not a line count.
     if (condense_max_repeats > 0)
         body = condense_klipper_log(body, condense_max_repeats);
@@ -2860,54 +2791,53 @@ std::string DebugBundleCollector::collect_crash_report_txt(const std::string& co
 }
 
 std::string DebugBundleCollector::collect_crash_txt(const std::string& config_dir) {
-    // Raw signal-handler dump (JSON written by crash_handler::install). Present
-    // when the user uploads a bundle after a crash but before next-boot
-    // reporting has had a chance to rotate it into crash_1.txt.
-    std::string path = config_dir + "/crash.txt";
+    // The raw crash record: the key-and-value text crash_handler writes, not
+    // JSON. The config dir this install uses comes first, so an active
+    // crash.txt there wins over an older rotated one elsewhere.
+    std::vector<std::string> config_dirs = {config_dir, "config"};
+
+    const char* home = std::getenv("HOME");
+    if (home && home[0] != '\0') {
+        config_dirs.push_back(std::string(home) + "/helixscreen/config");
+    }
+
+    // Every install root, not a subset: $HOME is /root on the Creality and
+    // Flashforge targets and on CC1, so the home-relative entry covers none of
+    // them. A root missing here is a device whose crash.txt cannot be
+    // recovered from a bundle.
+    for (const char* root : helix::kInstallRoots) {
+        config_dirs.push_back(std::string(root) + "/config");
+    }
+
+    // crash.txt first in every directory, then the rotated copies: the crash
+    // reporter rotates crash.txt to crash_1.txt after consuming it, so the raw
+    // file is usually only available as a rotated copy.
+    static constexpr const char* suffixes[] = {"crash.txt", "crash_1.txt", "crash_2.txt",
+                                               "crash_3.txt"};
+
     try {
-        std::ifstream file(path);
-        if (!file.good()) {
-            return {};
-        }
+        for (const auto& suffix : suffixes) {
+            for (const auto& dir : config_dirs) {
+                std::string path = dir + "/" + suffix;
+                std::ifstream file(path);
+                if (!file.good()) {
+                    continue;
+                }
 
-        std::ostringstream content;
-        content << file.rdbuf();
-        std::string result = content.str();
+                std::ostringstream content;
+                content << file.rdbuf();
+                std::string result = content.str();
 
-        if (!result.empty()) {
-            spdlog::debug("[DebugBundle] Read crash.txt from {}", path);
+                if (!result.empty()) {
+                    spdlog::debug("[DebugBundle] Read {} from {}", suffix, path);
+                    return sanitize_text_block(result);
+                }
+            }
         }
-        return sanitize_text_block(result);
+        return {};
     } catch (const std::exception& e) {
         spdlog::debug("[DebugBundle] Failed to read crash.txt: {}", e.what());
         return {};
-    }
-}
-
-// Crash history (past crash submissions from crash_history.json)
-
-json DebugBundleCollector::collect_crash_history(const std::string& config_dir) {
-    std::string path = config_dir + "/crash_history.json";
-    try {
-        std::ifstream file(path);
-        if (!file.good()) {
-            return json::array();
-        }
-
-        json arr = json::parse(file);
-        if (!arr.is_array()) {
-            spdlog::warn("[DebugBundle] crash_history.json is not an array");
-            return json::array();
-        }
-
-        spdlog::debug("[DebugBundle] Read {} crash history entries from {}", arr.size(), path);
-        return arr;
-    } catch (const json::parse_error& e) {
-        spdlog::warn("[DebugBundle] Failed to parse crash_history.json: {}", e.what());
-        return json::array();
-    } catch (const std::exception& e) {
-        spdlog::debug("[DebugBundle] Failed to read crash_history.json: {}", e.what());
-        return json::array();
     }
 }
 
@@ -3069,7 +2999,6 @@ void DebugBundleCollector::upload_async(const BundleOptions& options, ResultCall
                 30, "gzip");
 
             if (status >= 200 && status < 300) {
-                // Parse share_code from response
                 try {
                     json resp_json = json::parse(response_body);
                     if (const json* share_code =

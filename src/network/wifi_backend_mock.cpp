@@ -216,16 +216,14 @@ WiFiError WifiBackendMock::connect_network(const std::string& ssid, const std::s
 }
 
 WiFiError WifiBackendMock::disconnect_network() {
-    const auto [connected, ssid] = connection();
-    if (!connected) {
+    std::string ssid;
+    if (!clear_connection(nullptr, &ssid)) {
         spdlog::debug("[WifiBackend] Mock: disconnect_network called but not connected");
         return WiFiErrorHelper::success(); // Not an error - idempotent operation
     }
 
-    spdlog::info("[WifiBackend] Mock: Disconnecting from '{}'",
+    spdlog::info("[WifiBackend] Mock: Disconnected from '{}'",
                  ssid); // PII_OK: mock backend, fixture SSIDs
-
-    set_connected_state(false);
 
     dispatch_event("DISCONNECTED", "reason=user_request");
     return WiFiErrorHelper::success();
@@ -270,9 +268,7 @@ WiFiError WifiBackendMock::forget_network(const std::string& ssid) {
     if (had_store)
         helix::wifi::store::remove(ssid);
 
-    const auto [connected, connected_ssid] = connection();
-    if (connected && connected_ssid == ssid) {
-        set_connected_state(false);
+    if (clear_connection(&ssid)) {
         dispatch_event("DISCONNECTED", "reason=forgotten");
     }
 
@@ -406,6 +402,11 @@ void WifiBackendMock::release_held_status() {
 void WifiBackendMock::set_connected_state(bool connected, const std::string& ssid,
                                           const std::string& ip, int signal) {
     std::lock_guard<std::mutex> lock(status_mutex_);
+    set_connected_state_locked(connected, ssid, ip, signal);
+}
+
+void WifiBackendMock::set_connected_state_locked(bool connected, const std::string& ssid,
+                                                 const std::string& ip, int signal) {
     connected_ = connected;
     connected_ssid_ = ssid;
     if (connected_ip_ != ip) {
@@ -415,9 +416,17 @@ void WifiBackendMock::set_connected_state(bool connected, const std::string& ssi
     connected_signal_ = signal;
 }
 
-std::pair<bool, std::string> WifiBackendMock::connection() {
+bool WifiBackendMock::clear_connection(const std::string* only_ssid, std::string* cleared_ssid) {
+    if (before_connection_clear_for_test_)
+        before_connection_clear_for_test_();
+
     std::lock_guard<std::mutex> lock(status_mutex_);
-    return {connected_, connected_ssid_};
+    if (!connected_ || (only_ssid && connected_ssid_ != *only_ssid))
+        return false;
+    if (cleared_ssid)
+        *cleared_ssid = connected_ssid_;
+    set_connected_state_locked(false, "", "", 0);
+    return true;
 }
 
 std::unique_ptr<helix::net::LinkEvents> WifiBackendMock::open_address_events() {

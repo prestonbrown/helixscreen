@@ -19,7 +19,6 @@ namespace perf {
 
 using nlohmann::json;
 
-// Handler name used when registering/unregistering persistent method callbacks.
 static constexpr char kHandlerName[] = "MoonrakerPerformanceSource";
 
 MoonrakerPerformanceSource::MoonrakerPerformanceSource(IMoonrakerAPI* api) : api_(api) {}
@@ -27,8 +26,6 @@ MoonrakerPerformanceSource::MoonrakerPerformanceSource(IMoonrakerAPI* api) : api
 MoonrakerPerformanceSource::~MoonrakerPerformanceSource() {
     stop();
 }
-
-// start / stop
 
 void MoonrakerPerformanceSource::start() {
     if (running_)
@@ -71,9 +68,8 @@ void MoonrakerPerformanceSource::start() {
     status_sub_id_ = api_->subscribe_notifications(
         lifetime_.bg_cb("MoonrakerPerformanceSource::notify_status", [this](const json& j) {
             // Runs on main thread via bg_cb defer.
-            // notify_callbacks_ also receives notify_filelist_changed
-            // and other methods — filter by the key shape since the
-            // params[0] payload differs per method.
+            // notify_callbacks_ also receives notify_filelist_changed. Filter
+            // by the key shape: the params[0] payload differs per method.
             const json* payload = helix::json_util::notification_payload(j);
             if (!payload)
                 return;
@@ -201,12 +197,10 @@ void MoonrakerPerformanceSource::stop() {
     // Invalidate the lifetime guard — all in-flight bg_cb wrappers become no-ops.
     lifetime_.invalidate();
 
-    // Unregister persistent method callbacks + the on-connected observer.
     api_->unregister_method_callback("notify_proc_stat_update", kHandlerName);
     api_->unregister_method_callback("notify_klippy_ready", kHandlerName);
     api_->get_client().remove_connected_observer(kHandlerName);
 
-    // Drop the notify_status_update subscription registered for MCU live updates.
     if (status_sub_id_ != 0) {
         api_->unsubscribe_notifications(status_sub_id_);
         status_sub_id_ = 0;
@@ -280,8 +274,7 @@ void MoonrakerPerformanceSource::on_mcu_status_update(const std::string& name,
     bool updated = false;
 
     // mcu_awake: cumulative seconds the MCU spent executing work.
-    // Compute load = Δawake / Δwall; gate on minimum dt to avoid noise on
-    // the very first sample (where last_t is zero-initialised).
+    // Compute load = Δawake / Δwall; gate on minimum dt to avoid noise.
     if (const json* ls = helix::json_util::find_object(payload, "last_stats")) {
         if (auto mcu_awake = helix::json_util::read_field<double>(*ls, "mcu_awake")) {
             const double awake = *mcu_awake;
@@ -300,7 +293,6 @@ void MoonrakerPerformanceSource::on_mcu_status_update(const std::string& name,
             st.last_t = now;
             st.initialized = true;
 
-            // Upsert into latest_.mcus.
             bool found = false;
             for (auto& m : latest_.mcus) {
                 if (m.name == name) {

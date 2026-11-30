@@ -56,10 +56,12 @@ class NetworkWidget : public TiledPanelWidget {
 
     NetworkType current_network_ = NetworkType::Unknown;
     int last_wifi_signal_ = 0; // Last signal strength a status read returned
-    // Last link phase a status read returned; GettingAddress shows the alert icon.
+    // Last link phase a status read returned; GettingAddress or NoAddress shows
+    // the alert icon.
     helix::ui::wifi::LinkPhase last_wifi_phase_ = helix::ui::wifi::LinkPhase::Disconnected;
-    bool backend_ready_ = false; // True after WiFi backend fires READY event
-    bool active_ = false;        // Home is showing: between attach/on_activate and on_deactivate
+    // True once the WiFi backend has fired READY, CONNECTED or DISCONNECTED
+    bool backend_ready_ = false;
+    bool active_ = false; // Home is showing: between attach/on_activate and on_deactivate
     lv_timer_t* signal_poll_timer_ = nullptr;
     // Set by the constructor; kept across detach(), since tiles are recycled.
     std::shared_ptr<WiFiManager> injected_wifi_manager_;
@@ -67,8 +69,9 @@ class NetworkWidget : public TiledPanelWidget {
     std::shared_ptr<WiFiManager> wifi_manager_;
     std::unique_ptr<EthernetManager> ethernet_manager_;
 
-    // Async callback safety — expired on detach()/destruction so pending
-    // ethernet probes can't touch freed subjects.
+    // Async callback safety: every token expires on a raw tree delete, on
+    // detach() and on destruction, so a WiFi status read or ethernet probe that
+    // lands late cannot run against this widget.
     helix::AsyncLifetimeGuard lifetime_;
 
     void detect_network_type(bool force = false);
@@ -79,9 +82,9 @@ class NetworkWidget : public TiledPanelWidget {
     void update_network_icon_state();
     void set_network(NetworkType type);
     void handle_network_clicked();
-    /// Shared by detach(), on_deactivate() and the ethernet probe's defer body,
-    /// so no path can leave the timer armed on a freed `this` and none of them
-    /// unlinks a timer LVGL is currently walking.
+    /// Shared by on_hooked_root_deleted(), detach(), on_deactivate() and the
+    /// ethernet probe's defer body, so no path can leave the timer armed on a
+    /// freed `this` and none of them unlinks a timer LVGL is currently walking.
     void cancel_signal_poll_timer();
 
     static void signal_poll_timer_cb(lv_timer_t* timer);

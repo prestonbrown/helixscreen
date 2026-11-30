@@ -24,10 +24,11 @@
 namespace helix {
 
 bool write_bmp(const char* filename, const uint8_t* data, int width, int height) {
-    // RAII for file handle - automatically closes on all return paths
-    std::unique_ptr<FILE, decltype(&fclose)> f(fopen(filename, "wb"), fclose);
-    if (!f)
+    FILE* f = fopen(filename, "wb");
+    if (!f) {
+        spdlog::error("[Screenshot] Cannot open for writing: {}", filename);
         return false;
+    }
 
     // BMP header (54 bytes total)
     uint32_t file_size = 54U + (static_cast<uint32_t>(width) * static_cast<uint32_t>(height) * 4U);
@@ -39,36 +40,32 @@ bool write_bmp(const char* filename, const uint8_t* data, int width, int height)
     uint32_t compression = 0;
     uint32_t ppm = 2835; // pixels per meter
     uint32_t colors = 0;
-
-    // BMP file header (14 bytes)
-    fputc('B', f.get());
-    fputc('M', f.get());                  // Signature
-    fwrite(&file_size, 4, 1, f.get());    // File size
-    fwrite(&reserved, 4, 1, f.get());     // Reserved
-    fwrite(&pixel_offset, 4, 1, f.get()); // Pixel data offset
-
-    // DIB header (40 bytes)
-    fwrite(&dib_size, 4, 1, f.get());    // DIB header size
-    fwrite(&width, 4, 1, f.get());       // Width
-    fwrite(&height, 4, 1, f.get());      // Height
-    fwrite(&planes, 2, 1, f.get());      // Planes
-    fwrite(&bpp, 2, 1, f.get());         // Bits per pixel
-    fwrite(&compression, 4, 1, f.get()); // Compression (none)
     uint32_t image_size = static_cast<uint32_t>(width) * static_cast<uint32_t>(height) * 4U;
-    fwrite(&image_size, 4, 1, f.get()); // Image size
-    fwrite(&ppm, 4, 1, f.get());        // X pixels per meter
-    fwrite(&ppm, 4, 1, f.get());        // Y pixels per meter
-    fwrite(&colors, 4, 1, f.get());     // Colors in palette
-    fwrite(&colors, 4, 1, f.get());     // Important colors
 
-    // Write pixel data (BMP is bottom-up, so flip rows)
-    for (int y = height - 1; y >= 0; y--) {
-        fwrite(data + (static_cast<size_t>(y) * static_cast<size_t>(width) * 4), 4,
-               static_cast<size_t>(width), f.get());
+    // Every write is checked: a full disk must fail the capture, not leave a cut
+    // file that is reported as saved. The chain stops at the first failure.
+    const auto put = [f](const auto& field) { return fwrite(&field, sizeof(field), 1, f) == 1; };
+
+    // BMP file header (14 bytes), then the DIB header (40 bytes)
+    bool ok = fwrite("BM", 2, 1, f) == 1 && put(file_size) && put(reserved) && put(pixel_offset) &&
+              put(dib_size) && put(width) && put(height) && put(planes) && put(bpp) &&
+              put(compression) && put(image_size) && put(ppm) && put(ppm) && put(colors) &&
+              put(colors);
+
+    // Pixel data (BMP is bottom-up, so flip rows)
+    for (int y = height - 1; ok && y >= 0; y--) {
+        ok = fwrite(data + (static_cast<size_t>(y) * static_cast<size_t>(width) * 4), 4,
+                    static_cast<size_t>(width), f) == static_cast<size_t>(width);
     }
 
-    // File automatically closed by unique_ptr destructor
-    return true;
+    // fclose() flushes the last buffer, so its result counts too.
+    if (fclose(f) != 0) {
+        ok = false;
+    }
+    if (!ok) {
+        spdlog::error("[Screenshot] Failed to write BMP: {}", filename);
+    }
+    return ok;
 }
 
 std::vector<uint8_t> argb8888_to_rgba(const uint8_t* src, size_t pixel_count) {

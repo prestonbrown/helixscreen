@@ -183,3 +183,32 @@ TEST_CASE_METHOD(LVGLTestFixture, "write_png reports failure on an unwritable pa
     // rather than reporting a successful capture that wrote nothing.
     CHECK_FALSE(helix::write_png("/nonexistent-dir-helix/shot.png", argb.data(), 1, 1));
 }
+
+TEST_CASE_METHOD(LVGLTestFixture, "write_bmp reports a failed write", "[screenshot][bmp]") {
+    // /dev/full opens for writing and fails every write with ENOSPC. A host
+    // without it cannot stage the failure.
+    FILE* probe = fopen("/dev/full", "wb");
+    if (!probe) {
+        SKIP("no /dev/full on this host");
+    }
+    fclose(probe);
+
+    // 64 rows of 256 bytes: more than one stdio buffer, so fwrite() itself comes up short.
+    std::vector<uint8_t> argb(64 * 64 * 4, 0xff);
+    CHECK_FALSE(helix::write_bmp("/dev/full", argb.data(), 64, 64));
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "write_bmp writes the header and every row",
+                 "[screenshot][bmp]") {
+    const std::string path = "/tmp/helix-test-write-bmp.bmp";
+    std::remove(path.c_str());
+    std::vector<uint8_t> argb(3 * 2 * 4, 0x5a);
+
+    REQUIRE(helix::write_bmp(path.c_str(), argb.data(), 3, 2));
+
+    // 54 bytes of header, then 32 bits per pixel.
+    std::vector<uint8_t> written = read_file(path);
+    CHECK(written.size() == 54 + 3 * 2 * 4);
+    CHECK((written.size() >= 2 && written[0] == 'B' && written[1] == 'M'));
+    std::remove(path.c_str());
+}

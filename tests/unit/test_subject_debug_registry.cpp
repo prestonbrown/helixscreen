@@ -42,7 +42,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     REQUIRE(info != nullptr);
     REQUIRE(info->name == "test_subject");
     REQUIRE(info->type == LV_SUBJECT_TYPE_INT);
-    REQUIRE(info->file == __FILE__);
+    REQUIRE(std::string(info->file) == __FILE__);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
@@ -127,45 +127,22 @@ TEST_CASE_METHOD(LVGLTestFixture, "SubjectDebugRegistry: multiple subjects can b
     REQUIRE(info1 != nullptr);
     REQUIRE(info1->name == "subject_int");
     REQUIRE(info1->type == LV_SUBJECT_TYPE_INT);
-    REQUIRE(info1->file == "file1.cpp");
+    REQUIRE(std::string(info1->file) == "file1.cpp");
     REQUIRE(info1->line == 10);
 
     const SubjectDebugInfo* info2 = registry.lookup(&subject2);
     REQUIRE(info2 != nullptr);
     REQUIRE(info2->name == "subject_string");
     REQUIRE(info2->type == LV_SUBJECT_TYPE_STRING);
-    REQUIRE(info2->file == "file2.cpp");
+    REQUIRE(std::string(info2->file) == "file2.cpp");
     REQUIRE(info2->line == 20);
 
     const SubjectDebugInfo* info3 = registry.lookup(&subject3);
     REQUIRE(info3 != nullptr);
     REQUIRE(info3->name == "subject_pointer");
     REQUIRE(info3->type == LV_SUBJECT_TYPE_POINTER);
-    REQUIRE(info3->file == "file3.cpp");
+    REQUIRE(std::string(info3->file) == "file3.cpp");
     REQUIRE(info3->line == 30);
-}
-
-// ============================================================================
-// dump_all_subjects() Smoke Test
-// ============================================================================
-
-TEST_CASE_METHOD(LVGLTestFixture, "SubjectDebugRegistry: dump_all_subjects does not crash",
-                 "[subject_debug][registry][dump]") {
-    SubjectDebugRegistry& registry = SubjectDebugRegistry::instance();
-    registry.clear();
-
-    // Empty registry - should not crash
-    REQUIRE_NOTHROW(registry.dump_all_subjects());
-
-    // Add some subjects
-    helix::Subject subject1 = {};
-    helix::Subject subject2 = {};
-
-    registry.register_subject(&subject1, "dump_test_1", LV_SUBJECT_TYPE_INT, __FILE__, __LINE__);
-    registry.register_subject(&subject2, "dump_test_2", LV_SUBJECT_TYPE_STRING, __FILE__, __LINE__);
-
-    // With subjects - should not crash
-    REQUIRE_NOTHROW(registry.dump_all_subjects());
 }
 
 // ============================================================================
@@ -205,7 +182,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "SubjectDebugRegistry: re-registering same poi
     REQUIRE(info2 != nullptr);
     REQUIRE(info2->name == "updated_name");
     REQUIRE(info2->type == LV_SUBJECT_TYPE_STRING);
-    REQUIRE(info2->file == "updated.cpp");
+    REQUIRE(std::string(info2->file) == "updated.cpp");
     REQUIRE(info2->line == 200);
 }
 
@@ -235,7 +212,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "SubjectDebugRegistry: the subject macros reco
         const SubjectDebugInfo* info = registry.lookup(&subject);
         REQUIRE(info != nullptr);
         REQUIRE(info->type == LV_SUBJECT_TYPE_INT);
-        REQUIRE(info->file == __FILE__);
+        REQUIRE(std::string(info->file) == __FILE__);
         manager.deinit_all();
     }
 

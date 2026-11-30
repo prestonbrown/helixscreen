@@ -75,11 +75,12 @@ std::string tail_journal(int num_lines);
 std::string run_capture_tail(const std::string& cmd, int max_lines, std::string_view source_tag,
                              int* exit_status = nullptr);
 
-/// Cascade: the app's own resolved log file (logging::effective_log_file_path)
+/// The in-memory ring buffer first, when this process holds log lines. Then a
+/// cascade: the app's own resolved log file (logging::effective_log_file_path)
 /// first, then the default file search (freshest wins), then syslog, then
-/// journal. First source with content wins. The authoritative-file step is
-/// skipped when the caller pins an explicit `paths` vector; pass an empty vector
-/// to use the default cascade.
+/// journal. First source with content wins. The ring and the authoritative-file
+/// step are skipped when the caller pins an explicit `paths` vector; pass an
+/// empty vector to use the ring and the default cascade.
 std::string tail_best(int num_lines, const std::vector<std::string>& paths = {});
 
 } // namespace helix::logs
