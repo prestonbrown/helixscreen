@@ -10,6 +10,7 @@
 #include "../test_helpers/seeded_override.h"
 #include "../test_helpers/toolchanger_test_helper.h"
 #include "ams_backend_indx.h"
+#include "filament_op_dispatch.h"
 #include "macro_param_cache.h"
 #include "printer_discovery.h"
 
@@ -208,7 +209,7 @@ TEST_CASE_METHOD(IndxFixture, "INDX Suite: INDX's hints refuse, per tool and for
     CHECK(b.sent() == std::vector<std::string>{"_INDX_CHANGE_TOOL TOOL=1"});
 }
 
-TEST_CASE_METHOD(IndxFixture, "INDX Suite: unload is INDX_UNLOAD, asked by INDX",
+TEST_CASE_METHOD(IndxFixture, "INDX Suite: unload is INDX_UNLOAD's confirmed line, tracked",
                  "[ams][indx][suite]") {
     SuiteIndx b;
     b.set_discovery(discover(suite_objects()));
@@ -219,18 +220,25 @@ TEST_CASE_METHOD(IndxFixture, "INDX Suite: unload is INDX_UNLOAD, asked by INDX"
 
     CHECK_FALSE(b.unload_is_manual());
     CHECK(b.head_filament_ops(1).unload == FilamentOpSupport::Automatic);
-    REQUIRE(b.unload_filament(1).success());
-    CHECK(b.sent().back() == "INDX_UNLOAD TOOL=1");
+    // An external spool is not INDX's to unload.
+    CHECK_FALSE(b.unload_filament(helix::ui::kExternalSpoolSlot).success());
     CHECK_FALSE(b.unload_filament(3).success());
-    CHECK(b.sent().size() == 1);
+    CHECK(b.sent().empty());
+    // The user chose Unload: INDX's confirmed line, so the run is the tracked
+    // operation and the backend stays busy until INDX finishes.
+    REQUIRE(b.unload_filament(1).success());
+    CHECK(b.sent().back() == "INDX_UNLOAD TOOL=1 CONFIRM=1");
+    CHECK(b.get_current_action() == AmsAction::UNLOADING);
 
     // An install that can't unload leaves the action out: unload is by hand.
+    SuiteIndx c;
+    c.set_discovery(discover(suite_objects()));
     actions.erase("unload");
-    b.feed(screen_frame({{"actions", actions}}));
-    CHECK(b.unload_is_manual());
-    CHECK(b.head_filament_ops(1).unload == FilamentOpSupport::Manual);
-    CHECK_FALSE(b.unload_filament(1).success());
-    CHECK(b.sent().size() == 1);
+    c.feed(suite_frame(actions));
+    CHECK(c.unload_is_manual());
+    CHECK(c.head_filament_ops(1).unload == FilamentOpSupport::Manual);
+    CHECK_FALSE(c.unload_filament(1).success());
+    CHECK(c.sent().empty());
 }
 
 TEST_CASE_METHOD(IndxFixture, "INDX Suite: speed modes are INDX's, race included",
@@ -254,7 +262,7 @@ TEST_CASE_METHOD(IndxFixture, "INDX Suite: speed modes are INDX's, race included
     CHECK(b.sent().size() == 1);
 }
 
-TEST_CASE_METHOD(IndxFixture, "INDX Suite: guided steps send INDX's confirmed lines",
+TEST_CASE_METHOD(IndxFixture, "INDX Suite: calibrations are INDX's own guided steps",
                  "[ams][indx][suite][device]") {
     SuiteIndx b;
     b.set_discovery(discover(suite_objects()));
@@ -269,12 +277,15 @@ TEST_CASE_METHOD(IndxFixture, "INDX Suite: guided steps send INDX's confirmed li
         REQUIRE(a != nullptr);
         CHECK(a->enabled);
     }
+    // INDX's dialogs say what its step moves and run it, so the screen has
+    // no guided flow of its own and sends the line that asks.
+    CHECK(find_action(device, "calibrate_heater")->guided_flow.empty());
+    CHECK(find_action(device, "calibrate_fan")->guided_flow.empty());
+    CHECK(find_action(device, "cycle_all")->guided_flow == "indx_cycle_all");
     REQUIRE(b.execute_device_action("calibrate_heater", {}).success());
     REQUIRE(b.execute_device_action("calibrate_fan", {}).success());
-    REQUIRE(b.execute_device_action("cycle_all", {}).success());
     REQUIRE(b.execute_device_action("seat_by_hand", std::any(2)).success());
-    CHECK(b.sent() == std::vector<std::string>{"INDX_CAL_HEATER CONFIRM=1",
-                                               "INDX_CAL_FAN CONFIRM=1", "INDX_TEST_ALL_TOOLS",
+    CHECK(b.sent() == std::vector<std::string>{"INDX_CAL_HEATER", "INDX_CAL_FAN",
                                                "INDX_SEAT_TOOL_BY_HAND TOOL=2"});
 
     // An action this install can't run is left out, and so is its button.
@@ -307,18 +318,27 @@ TEST_CASE_METHOD(IndxFixture, "INDX Suite: the seat fault's buttons send INDX's 
     CHECK(err->recovery_actions[1].gcode == "INDX_RELEASE_TOOL_BY_HAND CONFIRM=1");
 }
 
-TEST_CASE_METHOD(IndxFixture, "INDX Suite: the heat gate is INDX's heat hint",
+TEST_CASE_METHOD(IndxFixture, "INDX Suite: the heat gate is INDX's hint, then the tool rule",
                  "[ams][indx][suite][heat]") {
     SuiteIndx b;
     b.set_discovery(discover(suite_objects()));
     json actions = suite_actions();
-    b.feed(suite_frame(actions, 2, -1));
-    // The heat action says it would run: no rule of ours overrides it.
+    b.feed(suite_frame(actions, 2, 1));
     CHECK(b.nozzle_heat_blocked_reason().empty());
+
     actions["heat"]["allowed"] = false;
-    actions["heat"]["why"] = "No tool on the head";
+    actions["heat"]["why"] = "A tool change is running";
     b.feed(screen_frame({{"actions", actions}}));
-    CHECK(b.nozzle_heat_blocked_reason() == "No tool on the head");
+    CHECK(b.nozzle_heat_blocked_reason() == "A tool change is running");
+
+    // INDX's hint is silent while it doesn't know what is on the head (a
+    // change a restart cut off), and HelixScreen's heating never meets INDX's
+    // own heat rules: a no-hotend tool still refuses.
+    actions["heat"]["allowed"] = true;
+    actions["heat"]["why"] = nullptr;
+    b.feed(screen_frame({{"actions", actions}}));
+    b.feed(json{{"gcode_macro TOOL_POSITIONS", {{"no_heat_tools", json::array({1})}}}});
+    CHECK_THAT(b.nozzle_heat_blocked_reason(), Catch::Matchers::ContainsSubstring("no hotend"));
 }
 
 TEST_CASE_METHOD(IndxFixture, "INDX Suite: an older api_minor keeps the macro contract",

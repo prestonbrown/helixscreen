@@ -113,6 +113,10 @@ void MoonrakerClientMock::Impl::append_indx_objects(nlohmann::json& objects) con
     if (!indx_.unrecognized && !indx_.screen_api) {
         objects.push_back("gcode_macro CHANGE_TOOL");
     }
+    if (indx_.screen_api) {
+        objects.push_back("gcode_macro MODE_RACE");
+        objects.push_back("gcode_macro INDX_SET_SPOOL");
+    }
     for (int i = 0; i < indx_.tool_count; ++i) {
         objects.push_back("gcode_macro T" + std::to_string(i));
     }

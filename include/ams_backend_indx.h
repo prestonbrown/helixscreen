@@ -134,8 +134,9 @@ class AmsBackendIndx : public AmsBackendToolChanger, public IEditFollowUp {
     AmsError do_change_tool(int tool_number) override;
     AmsError do_park_active_tool() override;
     AmsError do_load_filament(int slot_index) override;
-    /// INDX_UNLOAD through the Suite's unload action; otherwise the base's
-    /// refusal (taking filament out is by hand).
+    /// INDX_UNLOAD through the Suite's unload action, its confirmed line
+    /// since the user chose Unload; otherwise the base's refusal (taking
+    /// filament out is by hand).
     AmsError do_unload_filament(int slot_index) override;
     /// Load only: unload is by hand. One ineligible tool refuses the batch.
     AmsError do_filament_batch(const std::vector<int>& slots, bool load) override;
@@ -168,11 +169,11 @@ class AmsBackendIndx : public AmsBackendToolChanger, public IEditFollowUp {
     screen_line_locked(helix::indx::Op op, const helix::indx::ActionParams& params,
                        bool user_asked) const;
 
-    /// The line a guided flow (`cycle_all`, `calibrate_heater`,
-    /// `calibrate_fan`) sends: INDX's confirmed line where the Suite has the
-    /// action, else the macro command. Empty when INDX's template could not
-    /// be filled. Takes mutex_.
-    [[nodiscard]] std::string flow_gcode(const std::string& action_id) const;
+    /// The line `cycle_all`, `calibrate_heater` or `calibrate_fan` sends:
+    /// INDX's line where the Suite has the action (its confirmed one when
+    /// @p user_asked), else the macro command. Empty when INDX's template
+    /// could not be filled. Takes mutex_.
+    [[nodiscard]] std::string flow_gcode(const std::string& action_id, bool user_asked) const;
 
     /// head_filament_ops() with mutex_ held by the caller.
     [[nodiscard]] HeadFilamentOps head_filament_ops_locked(int head) const;

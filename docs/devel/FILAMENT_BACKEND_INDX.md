@@ -106,12 +106,13 @@ are all there is. `indx::screen_api()` is the switch, `indx::Op` names the actio
 | Change | `change` | `cmd`, per-tool hint |
 | Park | `park` | `cmd` |
 | Load | `load` | `confirmed` (the user chose Load), when the material names a preset; otherwise `LOAD_FILAMENT ... TEMP=` as above |
-| Unload | `unload` | `cmd`: INDX asks. With the action, Unload is Automatic and `unload_is_manual()` false |
+| Unload | `unload` | `confirmed` (the user chose Unload), as the tracked operation: INDX's `cmd` only asks and returns, so the screen would go idle before INDX moves. With the action, Unload is Automatic and `unload_is_manual()` false; an external-spool slot is not INDX's |
 | Seat by hand (device flow, seat fault button) | `seat_by_hand` | `confirmed`, else `cmd` (INDX has none: what it asks depends on the latch) |
 | Remove tool (seat fault button) | `release_by_hand` | `confirmed`: the button asked |
-| Cycle every tool, heater and fan calibration | `test_all_tools`, `heater_cal`, `fan_cal` | `confirmed`: the guided flow asked. INDX's guided steps fetch their own tool and settle the heater, so only the hint gates them |
+| Cycle every tool | `test_all_tools` | `confirmed`: the guided flow asked |
+| Heater and fan calibration | `heater_cal`, `fan_cal` | `cmd`, from a plain button with no guided flow of ours: INDX's step may fetch a tool or drive to the purge lane, and its own dialogs say so, run it and offer the save. Only the hint gates them |
 | Speed | `speed` | `cmd` with the mode as INDX names it; the dropdown lists `speed_modes` (race too), and race brings INDX's own question |
-| Heat gate | `heat` | Its hint is `nozzle_heat_blocked_reason()`. Heating itself still goes through `SET_HEATER_TEMPERATURE` |
+| Heat gate | `heat` | Its refusal first, then the macro contract's rule (no tool on the head, a no-hotend tool): the hint is silent while INDX does not know the mounted tool, and HelixScreen heats with `SET_HEATER_TEMPERATURE`, which INDX's heat rules never see (#2230) |
 | Spool edit | (macro) | `INDX_SET_SPOOL TOOL=<n> ID=<id>` where the macro exists, for any tool, since INDX holds the record |
 
 The hints replace the macro contract's own motion rules (half-seated tool, docks), and a

@@ -277,8 +277,13 @@ bool AmsBackendIndx::merge_offsets_locked(const nlohmann::json& status) {
 
 std::string AmsBackendIndx::nozzle_heat_blocked_reason() const {
     std::lock_guard<std::mutex> lock(mutex_);
+    // INDX's hint first, then the rule INDX's own M104 applies: HelixScreen
+    // heats with SET_HEATER_TEMPERATURE, which INDX's heat rules never see, and
+    // the hint is silent while INDX does not know what is on the head.
     if (const auto* heat = indx::screen_action(state_, indx::Op::Heat)) {
-        return indx::hint_reason(heat->hint);
+        if (auto reason = indx::hint_reason(heat->hint); !reason.empty()) {
+            return reason;
+        }
     }
     if (!state_.active_tool || *state_.active_tool >= sized_tool_count_) {
         // No usable reading: the macros have not said what is on the head, or
@@ -569,8 +574,11 @@ AmsError AmsBackendIndx::do_unload_filament(int slot_index) {
     int tool = slot_index;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        if (indx::screen_action(state_, indx::Op::Unload) != nullptr) {
-            if (tool < 0) {
+        // An external spool (or any other negative slot but "the mounted
+        // tool" and "clear the toolhead") is not INDX's: the base answers it.
+        const bool mounted = tool == -1 || tool == kClearToolheadSlot;
+        if (indx::screen_action(state_, indx::Op::Unload) != nullptr && (tool >= 0 || mounted)) {
+            if (mounted) {
                 tool = system_info_.current_slot;
             }
             if (tool < 0) {
@@ -590,8 +598,10 @@ AmsError AmsBackendIndx::do_unload_filament(int slot_index) {
                 return AmsError(AmsResult::WRONG_STATE, "INDX unload of a docked tool while paused",
                                 paused_swap_reason(), "");
             }
-            // INDX asks before it unloads: nothing here asked for it.
-            cmd = screen_line_locked(indx::Op::Unload, {tool, {}, {}, {}}, /*user_asked=*/false);
+            // The user chose Unload here, as with Load: INDX's confirmed line,
+            // so the run is the tracked operation rather than a question that
+            // returns at once and leaves INDX to move after the screen is idle.
+            cmd = screen_line_locked(indx::Op::Unload, {tool, {}, {}, {}}, /*user_asked=*/true);
         }
     }
     if (!cmd) {
@@ -673,14 +683,13 @@ std::optional<indx::HeaterCalibration> calibration_for(const std::string& action
 
 } // namespace
 
-std::string AmsBackendIndx::flow_gcode(const std::string& action_id) const {
+std::string AmsBackendIndx::flow_gcode(const std::string& action_id, bool user_asked) const {
     const auto which = calibration_for(action_id);
     const indx::Op op = which ? indx::calibration_op(*which) : indx::Op::TestAllTools;
     std::optional<std::string> screen_cmd;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        // Each guided flow asks first, so INDX's confirmed line skips its question.
-        screen_cmd = screen_line_locked(op, {}, /*user_asked=*/true);
+        screen_cmd = screen_line_locked(op, {}, user_asked);
     }
     if (screen_cmd) {
         return *screen_cmd;
@@ -775,8 +784,14 @@ std::vector<helix::printer::DeviceAction> AmsBackendIndx::get_device_actions() c
         if (!indx::offers(state_, indx::calibration_op(which), true)) {
             return;
         }
-        action.guided_flow = which == indx::HeaterCalibration::Heater ? "indx_heater_calibration"
-                                                                      : "indx_fan_calibration";
+        // On the Suite the calibration is INDX's guided step: it may fetch a
+        // tool or drive to the purge lane, and its own dialogs say so and run
+        // it. The screen sends the step and leaves the rest to them.
+        if (indx::screen_action(state_, indx::calibration_op(which)) == nullptr) {
+            action.guided_flow = which == indx::HeaterCalibration::Heater
+                                     ? "indx_heater_calibration"
+                                     : "indx_fan_calibration";
+        }
         gate(action, indx::calibration_blocked_reason(contract_, state_, which, target_c));
         actions.push_back(std::move(action));
     };
@@ -887,7 +902,8 @@ AmsError AmsBackendIndx::do_execute_device_action(const std::string& action_id,
         return execute_gcode(indx::speed_mode_gcode(*mode));
     }
     if (action_id == kCycleAllAction || calibration_for(action_id)) {
-        const std::string cmd = flow_gcode(action_id);
+        // Untracked: nothing here asked, so INDX's own question runs.
+        const std::string cmd = flow_gcode(action_id, /*user_asked=*/false);
         if (cmd.empty()) {
             return AmsErrorHelper::not_supported("INDX " + action_id);
         }
@@ -901,7 +917,8 @@ AmsError AmsBackendIndx::do_run_device_action(const std::string& action_id, cons
     if (action_id != kCycleAllAction && !calibration_for(action_id)) {
         return AmsBackendToolChanger::do_run_device_action(action_id, value, std::move(on_done));
     }
-    const std::string cmd = flow_gcode(action_id);
+    // The guided flow asked first.
+    const std::string cmd = flow_gcode(action_id, /*user_asked=*/true);
     if (cmd.empty()) {
         return AmsErrorHelper::not_supported("INDX " + action_id);
     }
