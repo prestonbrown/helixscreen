@@ -1250,9 +1250,13 @@ std::vector<Box> meeting_places(const SystemPathData& d, const SysLayout& L,
             out.push_back(
                 {(float)(h.hub_x - h.mini_hub_w / 2), (float)(h.mini_hub_y - h.mini_hub_h / 2),
                  (float)(h.hub_x + h.mini_hub_w / 2), (float)(h.mini_hub_y + h.mini_hub_h / 2)});
-    if (boxes.combiner)
+    if (boxes.combiner) {
         out.push_back({(float)(L.center_x - d.hub_width / 2), (float)(L.hub_y - L.hub_h / 2),
                        (float)(L.center_x + d.hub_width / 2), (float)(L.hub_y + L.hub_h / 2)});
+        // The units' lines share one bus into the combiner, below the row they merge at.
+        out.push_back({(float)L.x_off, (float)L.merge_y, (float)(L.x_off + L.width),
+                       (float)(L.hub_y - L.hub_h / 2)});
+    }
     return out;
 }
 
@@ -1515,33 +1519,42 @@ TEST_CASE("Overview plan: each tube on the full-size rigs leans down in at most 
     }
 }
 
-TEST_CASE("Overview plan: one toolhead's lines run straight from each unit to the hub",
-          "[system_path][filament_path]") {
-    // No elbow and no flat run: each line leaves its unit on the diagonal it keeps to the hub.
+TEST_CASE("Overview plan: one toolhead's lines drop from each unit onto one bus into the hub",
+          "[system_path][filament_path][bus]") {
     auto d = multi();
     const SysLayout L = compute_sys_layout(*d, AREA);
     const PathPlan& plan = plan_of(*d);
     const float hub_top = (float)(L.hub_y - L.hub_h / 2);
+    float bus_y[2] = {};
     for (int u = 0; u < 2; u++) {
         CAPTURE(u);
         const Route& r = plan.routes[u];
         const pg::PathPoint a = seg_start(r.path.segs[0]);
-        float dx = 0, dy = 0;
+        REQUIRE(a.y < hub_top);
+        // Straight down from under the unit first.
+        const pg::PathSeg& drop = r.path.segs[0];
+        REQUIRE(drop.type == pg::PathSeg::LINE);
+        CHECK(drop.p1.x == Catch::Approx(a.x));
+        CHECK(drop.p1.y > a.y);
+        // Then level along the bus, then straight down into the hub's top at its center.
+        const pg::PathSeg* run = nullptr;
+        const pg::PathSeg* in = nullptr;
         for (int k = 0; k < r.path.count; k++) {
             const pg::PathSeg& s = r.path.segs[k];
-            if (s.p0.y >= hub_top - 0.5f)
-                break;
-            REQUIRE(s.type == pg::PathSeg::LINE);
-            const float sx = s.p1.x - s.p0.x, sy = s.p1.y - s.p0.y;
-            if (dx == 0 && dy == 0) {
-                dx = sx;
-                dy = sy;
-            }
-            CHECK(std::fabs(dx * sy - dy * sx) / (std::hypot(dx, dy) * std::hypot(sx, sy)) < 0.01f);
+            if (s.type != pg::PathSeg::LINE)
+                continue;
+            if (std::fabs(s.p1.y - s.p0.y) < 0.01f && std::fabs(s.p1.x - s.p0.x) > 1.0f)
+                run = &s;
+            if (std::fabs(s.p1.y - hub_top) < 0.5f)
+                in = &s;
         }
-        CHECK(std::fabs(dx) > 1.0f); // a diagonal, not a drop
-        CHECK(a.y < hub_top);
+        REQUIRE(run != nullptr);
+        REQUIRE(in != nullptr);
+        bus_y[u] = run->p0.y;
+        CHECK(in->p0.x == Catch::Approx((float)L.center_x));
+        CHECK(in->p1.x == Catch::Approx((float)L.center_x));
     }
+    CHECK(bus_y[0] == Catch::Approx(bus_y[1]));
 }
 
 TEST_CASE("Overview plan: the active unit's line fills only once the toolhead sensor reads",

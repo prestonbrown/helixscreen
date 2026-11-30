@@ -169,11 +169,6 @@ lv_obj_t* ui_filament_path_canvas_get_slot_grid(lv_obj_t* obj);
 void ui_filament_path_canvas_set_art_sensors(lv_obj_t* obj, bool on, bool draws_prep,
                                              float edge_slope, const bool* load_fault, int n);
 
-/// How much taller the path at its least height grows, in pixels, as the unit above it (and so
-/// its lanes' spread from the hub) grows by a fraction e: this times e. What the hub fan's
-/// flattest allowed slope asks of the lanes that run sideways into the hub; 0 when none do.
-float ui_filament_path_canvas_fan_growth(lv_obj_t* obj);
-
 /**
  * @brief Set the active slot (whose path is highlighted)
  *

@@ -86,20 +86,25 @@ struct RailArtRect {
     int32_t x = 0, y = 0, w = 0, h = 0;
 };
 
-/// The flattest a hub fan's diagonal leans under a view scale, as its drop over its run.
-inline constexpr float kFanMinSlope = 0.35f;
-/// Under a view scale a fan's fillets are this round, so its diagonals bend late and short.
-inline constexpr float kScaledFanFillet = 4.0f;
-/// The straight leg a scaled fan's fillet keeps at each end of a diagonal (build_merge_fan's
-/// reserve: the fillet and its slack).
-inline constexpr float kFanLegRoom = kScaledFanFillet + 4.0f;
-/// Under a view scale a lane this close to its hub entry drops straight in: a sub-pixel offset
-/// drawn through two fillets reads as a step.
-inline constexpr float kStraightLaneSlack = 2.5f;
+/// The flattest a lane's diagonal out to its own head leans under a view scale, as its drop
+/// over its run.
+inline constexpr float kLaneMinSlope = 0.35f;
+/// Under a view scale a path's fillets are this round, so its bends turn late and short.
+inline constexpr float kScaledFillet = 4.0f;
+/// The straight leg a scaled fillet keeps at each end of a diagonal: the fillet and its slack.
+inline constexpr float kLaneLegRoom = kScaledFillet + 4.0f;
+/// Under a view scale the trunk from a hub down to its head is at least this many hub heights.
+inline constexpr float kHubTrunkHubs = 1.75f;
+/// Without a view scale a hub's bus turns its corners on this radius.
+inline constexpr float kRatioBusFillet = 8.0f;
+/// The radius a hub's bus turns its corners on.
+inline float hub_bus_fillet(const FilamentPathData& data) {
+    return data.view_hub_h > 0 ? kScaledFillet : kRatioBusFillet;
+}
+/// The least drop a HUB lane takes onto its bus: where a lane's load sensor stands on its tube,
+/// midway down the drop, room for that band two tube gauges clear of each end. 0 otherwise.
+float hub_bus_min_drop(const FilamentPathData& data);
 
-/// A hub's fan under a view scale keeps a shorter straight leg: the fillet and a pixel, so the
-/// unit's drawing above keeps the height.
-inline constexpr float kHubFanLegRoom = kScaledFanFillet + 1.0f;
 /// Under a view scale a hub path's head stands this share of a view unit above the canvas
 /// bottom, never under kMinHeadFoot px.
 inline constexpr float kHeadFootUnits = 0.25f;
@@ -109,16 +114,10 @@ inline int32_t head_foot(float view_unit) {
     return std::max<int32_t>(kMinHeadFoot, (int32_t)std::lround(view_unit * kHeadFootUnits));
 }
 
-/// The drop a lane's diagonal needs to run @p run sideways no flatter than kFanMinSlope, its
-/// fillets' straight legs included (a @p hub fan's shorter ones).
-inline float fan_lean_drop(float run, bool hub = false) {
-    return run * kFanMinSlope + 2.0f * (hub ? kHubFanLegRoom : kFanLegRoom);
-}
-
-/// The height lanes converging into a hub @p hub_h tall take above it, the farthest running
-/// @p run sideways: its lean, and never under three quarters of the hub.
-inline float fan_drop_needed(float run, int32_t hub_h, bool hub = false) {
-    return std::max(0.75f * (float)hub_h, fan_lean_drop(run, hub));
+/// The drop a lane's diagonal needs to run @p run sideways no flatter than kLaneMinSlope, its
+/// fillets' straight legs included.
+inline float lane_lean_drop(float run) {
+    return run * kLaneMinSlope + 2.0f * kLaneLegRoom;
 }
 
 /// The buffer capsule's height beside a hub chip @p hub_h tall: three quarters of it, never
@@ -149,7 +148,7 @@ BufferControlGeometry buffer_control_geometry(int32_t cap_h, int32_t max_w = 0);
 lv_area_t buffer_control_hit(int32_t cx, int32_t cy, int32_t cap_h, int32_t max_w = 0);
 
 // Everything the LINEAR/HUB plan needs for one draw: layout Ys, resolved
-// colors, filament/error state and the HUB merge-fan plan.
+// colors, filament/error state and the HUB merge-bus plan.
 struct LinearHubFrame {
     // Vertical layout (absolute display coords)
     int32_t entry_y = 0;
@@ -190,9 +189,10 @@ struct LinearHubFrame {
     PathSegment error_seg = PathSegment::NONE;
     PathSegment fil_seg = PathSegment::NONE;
 
-    // HUB merge fan: parallel diagonals per side, one 4-point polyline per lane.
-    pg::MergeLaneOut hub_fan[FilamentPathData::kMaxSlots];
-    int32_t hub_box_w = 0; // widened entry-spread width (HUB box drawn at this)
+    // HUB merge bus: each lane's drop, its run along the bus and its drop into the hub, one
+    // 4-point polyline per lane.
+    pg::MergeLaneOut hub_bus[FilamentPathData::kMaxSlots];
+    int32_t hub_box_w = 0; // the HUB box's drawn width
     // HUB with the bypass hidden: hub and buffer stacked upward from the
     // toolhead glyph instead of at their ratio positions.
     bool hub_stacked = false;
@@ -354,8 +354,8 @@ LinearHubFrame compute_linear_hub_frame(const FilamentPathData& data, const Base
 BoxColors resolve_hub_tint(const FilamentPathData& data, const LinearHubFrame& f,
                            bool has_filament);
 
-// MIXED (HTLF) layout: some lanes run direct to their own nozzle, the rest fan
-// into a shared hub feeding one nozzle.
+// MIXED (HTLF) layout: some lanes run direct to their own nozzle, the rest merge
+// over a bus into a shared hub feeding one nozzle.
 struct MixedFrame {
     int32_t entry_y = 0;
     int32_t sensor_y = 0;
@@ -370,10 +370,10 @@ struct MixedFrame {
     int32_t hub_cx = 0;      // hub box center X (mean of hub lane Xs)
     int32_t hub_w = 0;
 
-    // Merge fan for the hub lanes: parallel diagonals per side spread across
-    // distinct hub-top entries.
-    pg::MergeLaneOut hub_fan[FilamentPathData::kMaxSlots];
-    int slot_to_fan[FilamentPathData::kMaxSlots]; // slot index -> hub-lane order (-1 none)
+    // Merge bus for the hub lanes: each drops onto one shared bus and runs along it into the
+    // hub's center.
+    pg::MergeLaneOut hub_bus[FilamentPathData::kMaxSlots];
+    int slot_to_bus[FilamentPathData::kMaxSlots]; // slot index -> hub-lane order (-1 none)
     RailArtRect through; // a pass-through unit's art between the spools and the lane sensors
     // Each direct lane's own head; spread a head's width apart from the shared one where the
     // lanes stand closer than that. A hub lane's entry is its column (its outlet under a view
@@ -394,11 +394,6 @@ struct MixedFrame {
  */
 bool route_lanes(const pathgeo::PathPoint* sources, pathgeo::MergeLaneOut* out, int n,
                  float clearance);
-/// route_lanes() for a merge fan already built into @p fan from @p fan_in: each lane from its
-/// start to the entry the fan chose for it. Where the router finds no room the fan's own
-/// routes stand.
-void route_fan(const pathgeo::MergeLaneIn* fan_in, pathgeo::MergeLaneOut* fan, int n,
-               float clearance);
 /// The least centerline distance two routed tubes keep: a tube, its halo and a gap, or a
 /// sensor band's width where that is more.
 float lane_clearance(const FilamentPathData& data);
@@ -411,6 +406,9 @@ inline constexpr int32_t kMinHeadScale = 4;
 /// The tallest a head stands under a view scale, in view units, whatever its style's
 /// proportions: a tall head would take the unit's height on a compact view.
 inline constexpr float kHeadUnits = 6.5f;
+/// Under a view scale the head draws this much larger than the size fitted to its height, into
+/// the room the hub's bus leaves over it.
+inline constexpr float kHeadGrow = 1.18f;
 /// @p scale, shrunk (to kMinHeadScale at the least) until the head stands no taller than
 /// @p max_h.
 int32_t head_scale_within_height(int32_t scale, float max_h);
@@ -643,7 +641,7 @@ std::optional<OperationTip> operation_tip(const FilamentPathData& data, uint32_t
 /// that sensor reads filament.
 inline constexpr PathSegment kParallelRunUntil = PathSegment::TOOLHEAD;
 void plan_parallel(const FilamentPathData& data, const BaseGeometry& g, PathPlan& out);
-/// Hub lanes: entry → sensor band → fan → hub top. One shared trunk: hub bottom
+/// Hub lanes: entry → sensor band → bus → hub top. One shared trunk: hub bottom
 /// → nozzle top. Direct lanes: entry → sensor band → their own nozzle top.
 void plan_mixed(const MixedFrame& f, const FilamentPathData& data, const BaseGeometry& g,
                 PathPlan& out);

@@ -566,8 +566,8 @@ TEST_CASE("Under a view scale a squeezed canvas still learns the height its path
     CHECK(full_size_at(d, g, need, false));
 }
 
-TEST_CASE("Under a view scale the lanes converge into a hub as wide as its entries",
-          "[filament-path][hub-stack][art-fit]") {
+TEST_CASE("Under a view scale the lanes merge over a bus into a hub only as wide as its label",
+          "[filament-path][hub-stack][art-fit][bus]") {
     FilamentPathData d;
     BaseGeometry g;
     short_hub_canvas(d, g);
@@ -577,31 +577,22 @@ TEST_CASE("Under a view scale the lanes converge into a hub as wide as its entri
     g.height = linear_hub_required_height(d, g);
     const LinearHubFrame f = compute_linear_hub_frame(
         d, g, toolhead_top_y(linear_hub_nozzle_y(d, g), d.theme.extruder_scale));
-    // Narrower than the lanes' own span: they lean in.
+    CHECK(f.hub_box_w == d.theme.hub_width);
     CHECK(f.hub_box_w < g.slot_x[3] - g.slot_x[0]);
-    // And every lane leans no flatter than the fan allows: no sideways jog over the hub.
+    // Each lane drops straight down from its column onto the bus, runs along it and drops
+    // into the hub's center, a fillet's leg above the hub.
+    const int32_t hub_top = f.hub_y - f.hub_h / 2;
     for (int i = 0; i < 4; ++i) {
         CAPTURE(i);
-        const auto& lane = f.hub_fan[i];
-        const float drop = lane.pts[3].y - lane.pts[0].y - 2.0f * kHubFanLegRoom;
-        CHECK(kFanMinSlope * std::fabs(lane.pts[3].x - lane.pts[0].x) <= drop + 0.5f);
+        const auto& lane = f.hub_bus[i];
+        CHECK(lane.pts[0].x == (float)g.slot_x[i]);
+        CHECK(lane.pts[1].x == lane.pts[0].x);
+        CHECK(lane.pts[1].y > lane.pts[0].y);
+        CHECK(lane.pts[2].x == (float)f.center_x);
+        CHECK(lane.pts[3].x == (float)f.center_x);
+        CHECK(lane.pts[3].y == (float)hub_top);
+        CHECK(lane.pts[3].y - lane.pts[2].y >= kScaledFillet);
     }
-    // The tube router lays the lanes leaning one way as a ribbon: their diagonals parallel, at
-    // 45 degrees where the height allows, else the fan's flattest slope.
-    float slope = 0.0f;
-    for (int i = 0; i < 4; ++i) {
-        CAPTURE(i);
-        const auto& lane = f.hub_fan[i];
-        const float dx = lane.pts[2].x - lane.pts[1].x;
-        if (std::fabs(dx) < 0.5f)
-            continue;
-        const float k = std::fabs((lane.pts[2].y - lane.pts[1].y) / dx);
-        if (slope == 0.0f)
-            slope = k;
-        CHECK(k == Catch::Approx(slope).margin(0.01));
-    }
-    CHECK((slope == Catch::Approx(1.0f).margin(0.01) ||
-           slope == Catch::Approx(kFanMinSlope).margin(0.01)));
 }
 
 TEST_CASE("Under a view scale a hub path keeps its runs under the unit short at every size",
@@ -629,31 +620,21 @@ TEST_CASE("Under a view scale a hub path keeps its runs under the unit short at 
 
     g.height = linear_hub_required_height(d, g);
     const LinearHubFrame f = compute_linear_hub_frame(d, g);
-    // The least height leans the fan as steeply as its legs allow: a hub fan's short legs.
-    float tightest = 1e9f;
+    // Every corner's fillet fits on its legs.
     for (int i = 0; i < 4; ++i) {
         CAPTURE(i);
-        const auto& lane = f.hub_fan[i];
-        const float drop = lane.pts[3].y - lane.pts[0].y;
-        const float lean = kFanMinSlope * std::fabs(lane.pts[3].x - lane.pts[0].x) +
-                           2.0f * (kScaledFanFillet + 1.0f);
-        CHECK(lean <= drop + 0.5f);
-        tightest = std::min(tightest, drop - lean);
-        // Each bend's fillet fits on the straight leg the router keeps beside it: the lane bends
-        // round, with no step where a fillet would run past its leg.
-        if (std::fabs(lane.pts[3].x - lane.pts[0].x) > kStraightLaneSlack) {
-            CHECK(lane.pts[1].y - lane.pts[0].y >= kScaledFanFillet - 0.5f);
-            CHECK(lane.pts[3].y - lane.pts[2].y >= kScaledFanFillet - 0.5f);
-        }
+        const auto& lane = f.hub_bus[i];
+        CHECK(lane.pts[1].y - lane.pts[0].y >= kScaledFillet);
+        CHECK(lane.pts[3].y - lane.pts[2].y >= kScaledFillet);
     }
-    CHECK(tightest <= 2.5f);
     // The head stands a little off the canvas bottom, more on a larger view.
     const int32_t foot = toolhead_glyph_bounds(0, f.nozzle_y, f.tool_scale).bottom;
     CHECK(foot == g.y_off + g.height - want_foot);
 }
 
-TEST_CASE("The hub's output sensor stands on the hub box, and the trunk keeps no room for it",
-          "[filament-path][hub-stack]") {
+TEST_CASE(
+    "The hub's output sensor stands on the hub box, and the trunk under it keeps its least length",
+    "[filament-path][hub-stack]") {
     FilamentPathData d;
     BaseGeometry g;
     short_hub_canvas(d, g);
@@ -683,12 +664,13 @@ TEST_CASE("The hub's output sensor stands on the hub box, and the trunk keeps no
         CHECK(b.at.y + half <= (float)hub.y2 + 0.5f);
     }
     CHECK(found == 1);
-    // Below the hub the trunk keeps only the head's clear room, and a radius more where the
-    // bypass merges under the box.
-    const int32_t r = d.theme.sensor_radius;
+    // Below the hub the trunk runs its least length down to the head, with or without the
+    // bypass merging into it: the least height asks for no more.
     const int32_t head_top = toolhead_top_y(f.nozzle_y, f.tool_scale);
-    CAPTURE(hub.y2, head_top);
-    CHECK(head_top - f.output_y <= 2 * r + (bypass ? r : 0) + 1);
+    const int32_t least = (int32_t)(kHubTrunkHubs * (float)f.hub_h);
+    CAPTURE(hub.y2, head_top, least);
+    CHECK(head_top - f.output_y >= least);
+    CHECK(head_top - f.output_y <= least + 2);
 }
 
 TEST_CASE("An empty hub output sensor reads as a dark inset on the hub box's edge",
@@ -807,7 +789,8 @@ TEST_CASE_METHOD(HubStackFixture,
     ui_filament_path_canvas_set_selector_rail(c.obj, htlf->id, art, false);
     render(c);
 
-    // HUB: lanes bend in to their inlets, leave through their own outlets and fan into the hub.
+    // HUB: lanes bend in to their inlets, leave through their own outlets and run over a bus
+    // into the hub.
     LinearHubFrame f{};
     const PathPlan& plan = plan_of(c, &f);
     REQUIRE(f.through.w > 0);
@@ -818,7 +801,7 @@ TEST_CASE_METHOD(HubStackFixture,
     for (int i = 0; i < 4; ++i) {
         CAPTURE(i);
         const float out_x = (float)rail_outlet_x(*art, f.through, i);
-        CHECK((f.hub_fan[i].pts[0].x == out_x && f.hub_fan[i].pts[0].y == out_y));
+        CHECK((f.hub_bus[i].pts[0].x == out_x && f.hub_bus[i].pts[0].y == out_y));
         CHECK(passes(plan.routes[i].path, (float)rail_gate_x(*art, f.through, i), in_y));
     }
 
@@ -848,8 +831,8 @@ TEST_CASE_METHOD(HubStackFixture,
                unit_art_drawn(PathTopology::HUB, carriage) != carriage &&
                unit_art_drawn(PathTopology::MIXED, carriage) != carriage &&
                !unit_art_drawn(PathTopology::PARALLEL, carriage)));
-    // Beside a buffer and the bypass the face takes the selector's slot, its outlets fan into a
-    // hub below it, and the buffer stands on the drop under the hub.
+    // Beside a buffer and the bypass the face takes the selector's slot, its outlets run over a
+    // bus into a hub below it, and the buffer stands on the drop under the hub.
     ui_filament_path_canvas_set_topology(c.obj, static_cast<int>(PathTopology::HUB));
     ui_filament_path_canvas_set_buffer_info(c.obj, true, 0);
     ui_filament_path_canvas_set_show_bypass(c.obj, true);
@@ -859,7 +842,7 @@ TEST_CASE_METHOD(HubStackFixture,
     CHECK((!f.sync_on_output && f.through.y + f.through.h < f.hub_y - f.hub_h / 2 &&
            f.output_y < f.bypass_merge_y));
     check_buffer_on_drop(f, faced, toolhead_top_y(f.nozzle_y, f.tool_scale));
-    CHECK(f.hub_fan[0].pts[0].x == (float)rail_outlet_x(*art, f.through, 0));
+    CHECK(f.hub_bus[0].pts[0].x == (float)rail_outlet_x(*art, f.through, 0));
     // No room for the face: the hub alone.
     lv_obj_set_height(c.obj, 160);
     render(c);
@@ -1017,6 +1000,6 @@ TEST_CASE_METHOD(HubStackFixture,
     const float outlet_y = (float)rail_outlet_y(*art, f.through);
     for (int i = 0; i < 4; ++i) {
         CAPTURE(i);
-        CHECK(f.hub_fan[i].pts[0].y == outlet_y);
+        CHECK(f.hub_bus[i].pts[0].y == outlet_y);
     }
 }
