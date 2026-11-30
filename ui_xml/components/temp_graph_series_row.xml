@@ -3,7 +3,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- One series in the temp graph widget's settings dialog: a colour swatch
      (tap to cycle the palette), the sensor's name and an on/off switch. Bound
-     to the temp_graph_cfg_<index>_name, _color and _on subjects the dialog
+     to the temp_graph_cfg_<index>_name, _color, _on and _nozzle subjects the dialog
      publishes; the swatch and the switch report their row index to
      temp_graph_series_swatch_cb and temp_graph_series_switch_cb. -->
 <component>
@@ -20,6 +20,8 @@
     <!-- SIZE_OK: the switch keeps the 44x24 it always had, with no margin around it -->
     <lv_switch name="sensor_switch_${index}" width="44" height="24">
       <bind_state_if_eq subject="temp_graph_cfg_${index}_on" state="checked" ref_value="1"/>
+      <!-- Following the active tool decides which nozzle draws. -->
+      <bind_state_if cond="temp_graph_cfg_follow_tool eq 1 and temp_graph_cfg_${index}_nozzle eq 1" state="disabled"/>
       <event_cb trigger="value_changed" callback="temp_graph_series_switch_cb" user_data="$index"/>
     </lv_switch>
   </view>

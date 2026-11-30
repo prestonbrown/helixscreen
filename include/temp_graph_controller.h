@@ -56,6 +56,9 @@ struct TempGraphSeriesSpec {
     bool show_target = false; ///< Whether this heater has a controllable target
     std::string
         display_name; ///< Label shown in the graph legend; falls back to klipper_name when empty
+    /// Drawn (true) or kept with its history but hidden (false); set_series_visible()
+    /// changes it.
+    bool visible = true;
 };
 
 /**
@@ -230,6 +233,10 @@ class TempGraphController {
 
     /// Rename the series for @p klipper_name in the legend; no-op when absent.
     void set_series_name(const std::string& klipper_name, const std::string& display_name);
+
+    /// Draw series @p klipper_name, or keep it hidden while it goes on recording.
+    /// Survives a rebuild of the graph.
+    void set_series_visible(const std::string& klipper_name, bool visible);
 
   private:
     /// Per-series runtime state (extends the spec with observer handles)

@@ -721,3 +721,94 @@ TEST_CASE_METHOD(TempGraphControllerFixture,
 
     controller.reset();
 }
+
+// ============================================================================
+// Per-series visibility (TempGraphSeriesSpec::visible, set_series_visible)
+// ============================================================================
+
+namespace {
+
+bool controller_series_visible(TempGraphController& controller, const std::string& name) {
+    const auto* meta = helix::temp_graph_internal::find_meta_by_id(controller.graph(),
+                                                                   controller.series_id_for(name));
+    REQUIRE(meta != nullptr);
+    return meta->visible;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(TempGraphControllerFixture, "A hidden series keeps recording its readings",
+                 "[temp_graph_controller][series_visible]") {
+    auto& temps = get_printer_state().temperature_state();
+    auto& queue = helix::ui::UpdateQueue::instance();
+    TempGraphControllerConfig cfg;
+    TempGraphSeriesSpec nozzle{"extruder", lv_color_hex(0xFF4444), true};
+    nozzle.visible = false;
+    cfg.series = {nozzle};
+    constexpr int64_t slot = UI_TEMP_GRAPH_SAMPLE_INTERVAL_SEC * 1000;
+    int64_t now = 1'000'000 * slot;
+    cfg.now_ms = [&now] { return now; };
+    auto controller = std::make_unique<TempGraphController>(screen, cfg);
+    REQUIRE(controller->is_valid());
+    queue.drain();
+    REQUIRE_FALSE(controller_series_visible(*controller, "extruder"));
+
+    auto* g = controller->graph();
+    auto* ser =
+        helix::temp_graph_internal::find_meta_by_id(g, controller->series_id_for("extruder"))
+            ->chart_series;
+    const auto newest = [&] {
+        const uint32_t pc = lv_chart_get_point_count(g->chart);
+        const uint32_t sp = lv_chart_get_x_start_point(g->chart, ser);
+        return lv_chart_get_series_y_array(g->chart, ser)[(sp + pc - 1) % pc];
+    };
+    now += slot;
+    lv_subject_set_int(temps.get_extruder_temp_subject("extruder"), 2050);
+    queue.drain();
+    CHECK(newest() == 2050);
+
+    // Shown later, it draws the history it kept.
+    controller->set_series_visible("extruder", true);
+    CHECK(controller_series_visible(*controller, "extruder"));
+    CHECK(newest() == 2050);
+}
+
+TEST_CASE_METHOD(TempGraphControllerFixture, "Series visibility survives a graph rebuild",
+                 "[temp_graph_controller][series_visible]") {
+    TempGraphControllerConfig cfg;
+    cfg.series = {{"extruder", lv_color_hex(0xFF4444), true},
+                  {"heater_bed", lv_color_hex(0x88C0D0), true}};
+    auto controller = std::make_unique<TempGraphController>(screen, cfg);
+    REQUIRE(controller->is_valid());
+    controller->set_series_visible("extruder", false);
+    REQUIRE_FALSE(controller_series_visible(*controller, "extruder"));
+
+    controller->rebuild();
+    helix::ui::UpdateQueue::instance().drain();
+    REQUIRE(controller->is_valid());
+    CHECK_FALSE(controller_series_visible(*controller, "extruder"));
+    CHECK(controller_series_visible(*controller, "heater_bed"));
+}
+
+TEST_CASE_METHOD(TempGraphControllerFixture, "A hidden series' target does not stretch the Y axis",
+                 "[temp_graph_controller][series_visible]") {
+    auto& temps = get_printer_state().temperature_state();
+    auto& queue = helix::ui::UpdateQueue::instance();
+    TempGraphControllerConfig cfg;
+    TempGraphSeriesSpec nozzle{"extruder", lv_color_hex(0xFF4444), true};
+    nozzle.visible = false;
+    cfg.series = {nozzle, {"heater_bed", lv_color_hex(0x88C0D0), true}};
+    auto controller = std::make_unique<TempGraphController>(screen, cfg);
+    REQUIRE(controller->is_valid());
+    queue.drain();
+
+    lv_subject_set_int(temps.get_extruder_target_subject("extruder"), 2900);
+    queue.drain();
+    CHECK(controller->graph()->max_temp < 290.0f);
+
+    // Drawn, the same target sets the range.
+    controller->set_series_visible("extruder", true);
+    lv_subject_set_int(temps.get_extruder_target_subject("extruder"), 2950);
+    queue.drain();
+    CHECK(controller->graph()->max_temp >= 295.0f);
+}
