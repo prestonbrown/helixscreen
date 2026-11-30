@@ -81,7 +81,8 @@ AMS overview canvas.
 │ filament_path_geometry  │  helix::ui::pathgeo : pure float math:
 │ (pathgeo)               │  PathPoint / PathSeg / FilamentPath,
 └─────────────────────────┘  route_orthogonal, route_polyline_filleted,
-                             build_merge_bus, path_point_at
+                             build_merge_bus, build_merge_junction,
+                             path_point_at
 ```
 
 Per-widget state lives in one `FilamentPathData`, owned by a registry keyed on
@@ -209,7 +210,7 @@ void build_merge_bus(const MergeLaneIn* lanes, int n, float hub_cx,
                      float hub_top, float fillet_r, MergeLaneOut* out,
                      float min_drop = 0);
 // A hub on the bus: the bus runs through its center, each lane to its near side face.
-struct MergeHub { float cx, cy, half_w, half_h; };
+struct MergeHub { float cx, cy, half_w, half_h, slope; };
 void build_merge_junction(const MergeLaneIn* lanes, int n, const MergeHub& hub,
                           MergeLaneOut* out);
 ```
@@ -361,12 +362,17 @@ HUB box at the theme's hub width, only as wide as its label, stands it on the la
 lays the lanes into its side faces (`pathgeo::build_merge_junction()`, `LinearHubFrame::hub_on_bus`),
 each lane's drop starting at the foot of its band under the unit's edge. The box is a
 parallelogram at the bus's slope (`LinearHubFrame::hub_slope`, `HubBoxExtras::slope`), its
-label upright and its gear inside its right end, where the lanes come in; at slope 0 it is the
-plain rounded box. `hub_box_drawn_area()` and the hub's tap target are its bounds, the sheared
-corners included (`hub_shear_reach()`). The hub's center stands no higher than
+label upright and its gear inside its right end, where the lanes come in; a bus too steep for
+the upright label to stay inside it draws it flatter, never so flat that a lane misses its face
+(`hub_face_slope()`), and under half a pixel of shear (`hub_shear_reach_px()`) it is the plain
+rounded box. The face is two triangles under its outline; the label, gear and buffer meter ride
+it upright, the meter kept clear of its sloped edges. `hub_box_drawn_area()` and the hub's tap
+target are its bounds, the sheared corners included (`hub_shear_reach()`). The hub's center stands no higher than
 `hub_bus_top()`: on the bus, every lane dropping its full length and the hub's top edge a
-sensor radius under the lanes' starts (`hub_junction_drop()`); every bound on its top (the lane
-numbers, the lanes' tap rows) holds for its sheared corners. A ratio layout lowers its hub to
+sensor radius under the lanes' starts (`hub_junction_drop()`); every bound on it (the lane
+numbers and the lanes' tap rows above, the room under it for the bypass merge and the
+toolhead band) holds for its sheared corners. A lone lane, with no box drawn, drops to the bus's
+row, runs along it to the trunk and down, filleted at each corner. A ratio layout lowers its hub to
 there, and a canvas too short for it asks `linear_hub_required_height()` for more
 (`hub_bus_fits()`). A hub on the head keeps `build_merge_bus()`. With the bypass hidden,
 the hub and buffer stack above the toolhead glyph (`glyph_top` is
@@ -661,7 +667,9 @@ draws a chip for each through `draw_offpage_chips()` just after the hub box.
 
 - **The chip.** A pill as tall as the hub, beside its left edge for earlier pages and its
   right edge (past the gear) for later ones (`offpage_chip_rect()`), hung under the bus the lanes
-  run in on, clear of its tube across the chip's whole width, where no lane or trunk runs. It reads `+1 unit`, `+N units`
+  run in on, clear of its tube across the chip's whole width, where no lane or trunk runs; one
+  that would then reach the bypass merge, the head's band or the paging arrows' columns on their
+  rows is not shown. It reads `+1 unit`, `+N units`
   (`offpage_label_text()`), or only `+N` where the full text would not fit beside the hub
   inside the canvas and the `edge_reserve` columns the paging arrows hold on the hub's rows. A
   drying unit puts the `heat_wave` glyph in the `warning` color before the text.
@@ -715,7 +723,7 @@ use the LVGL test fixture.
 
 | Test file | Tags | Covers |
 |-----------|------|--------|
-| `tests/unit/test_filament_path_geometry.cpp` | `[filament-path][geometry]` | `seg_length`, `path_length`, `path_point_at`, `route_orthogonal`, `route_polyline_filleted`, `build_merge_bus` (`[bus]`); pure math, no LVGL |
+| `tests/unit/test_filament_path_geometry.cpp` | `[filament-path][geometry]` | `seg_length`, `path_length`, `path_point_at`, `route_orthogonal`, `route_polyline_filleted`, `build_merge_bus` and `build_merge_junction` (`[bus]`); pure math, no LVGL |
 | `tests/unit/test_filament_path_mixed_render.cpp` | `[filament-path][canvas][mixed]` | MIXED/PARALLEL produce opaque overlay pixels once laid out; `SIZE_CHANGED` reschedules the async refresh post-layout |
 | `tests/unit/test_filament_path_plan.cpp` | `[filament-path][plan]`, `[filament-path][plan][hits]`, `[filament-path][plan][offpage]` | LINEAR/HUB frame, route plan (contiguity, ownership, span styles, bands, coalesce), the hub/buffer/bypass hit rects of a rendered canvas, and the off-page chips' place and tap |
 | `tests/unit/test_toolhead_badge.cpp` | `[toolhead_badge]` | Glyph bounds against drawn pixels per style; the badge corner clears the tube |

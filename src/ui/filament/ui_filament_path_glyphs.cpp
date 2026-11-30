@@ -147,9 +147,27 @@ lv_area_t hub_box_drawn_area(const FilamentPathData& data, const BaseGeometry& g
     const HubBoxShape shape =
         hub_box_shape((box.x1 + box.x2) / 2, box.x2 - box.x1, label_w, gear_w, &extras);
     // Sheared to the bus's slope, its corners reach past its center column's top and bottom.
-    const int32_t reach =
-        f.hub_on_bus ? (int32_t)std::ceil(std::fabs(f.hub_slope) * (float)(shape.width / 2)) : 0;
+    const int32_t reach = f.hub_on_bus ? hub_shear_reach_px(f.hub_slope, shape.width) : 0;
     return {shape.cx - shape.width / 2, box.y1 - reach, shape.cx + shape.width / 2, box.y2 + reach};
+}
+
+float hub_face_slope(const FilamentPathData& data, const BaseGeometry& g, LinearHubFrame f,
+                     float bus_slope) {
+    f.hub_slope = 0.0f;
+    const lv_area_t box = hub_box_drawn_area(data, g, f);
+    const float half_w = (float)(box.x2 - box.x1) / 2.0f;
+    const lv_font_t* font = data.theme.label_font;
+    const int32_t label_w = font ? helix::ui::text_width(hub_section_label(data), font) : 0;
+    const int32_t font_h = font ? lv_font_get_line_height(font) : 0;
+    const float k = std::fabs(bus_slope);
+    // Steep enough to cross its upright label's corners it is drawn no steeper; never so much
+    // flatter that a lane on the bus misses its side face (a tube's width inside it).
+    float steepest = label_w > 0 ? (float)std::max(0, f.hub_h - font_h) / (float)label_w : k;
+    const float least =
+        half_w > 0.0f ? k - std::max(0.0f, (float)(f.hub_h / 2 - data.theme.tube_gauge)) / half_w
+                      : k;
+    const float drawn = std::max(least, std::min(k, steepest));
+    return bus_slope < 0.0f ? -drawn : drawn;
 }
 
 int32_t draw_hub_box(const RenderCtx& ctx, int32_t cx, int32_t cy, int32_t width, int32_t height,
@@ -177,8 +195,8 @@ int32_t draw_hub_box(const RenderCtx& ctx, int32_t cx, int32_t cy, int32_t width
     // Sheared to @p extras' slope, the box is a parallelogram about its center column: its
     // right end this far lower than its middle, its left end as far higher.
     const float slope = extras ? extras->slope : 0.0f;
-    const int32_t reach = (int32_t)std::ceil(std::fabs(slope) * (float)(width / 2));
-    const bool sheared = std::fabs(slope) * (float)(width / 2) >= 0.5f;
+    const int32_t reach = hub_shear_reach_px(slope, width);
+    const bool sheared = reach > 0;
     // How far the box's face stands lower at @p x than at its center column.
     const auto drop_at = [&](int32_t x) {
         return sheared ? (int32_t)std::lround(slope * (float)(x - cx)) : 0;
@@ -205,12 +223,7 @@ int32_t draw_hub_box(const RenderCtx& ctx, int32_t cx, int32_t cy, int32_t width
         border_dsc.radius = radius;
         lv_draw_border(layer, &border_dsc, &box_area);
     } else {
-        // The face a column at a time, then its outline over the columns' stepped ends.
-        for (int32_t x = box_area.x1; x <= box_area.x2; ++x) {
-            const int32_t dy = drop_at(x);
-            const lv_area_t column = {x, box_area.y1 + dy, x, box_area.y2 + dy};
-            lv_draw_fill(layer, &fill_dsc, &column);
-        }
+        // The face as two triangles, then its outline over their edges.
         const float half_h = (float)(height / 2) - 0.5f;
         const float x1 = (float)box_area.x1 + 0.5f, x2 = (float)box_area.x2 - 0.5f;
         const auto at = [&](float x, float side) -> lv_point_precise_t {
@@ -218,6 +231,16 @@ int32_t draw_hub_box(const RenderCtx& ctx, int32_t cx, int32_t cy, int32_t width
                     (lv_value_precise_t)((float)cy + side * half_h + slope * (x - (float)cx))};
         };
         const lv_point_precise_t corners[4] = {at(x1, -1), at(x2, -1), at(x2, 1), at(x1, 1)};
+        lv_draw_triangle_dsc_t face;
+        lv_draw_triangle_dsc_init(&face);
+        face.color = bg_color;
+        face.opa = bg_opa;
+        for (int t = 0; t < 2; ++t) {
+            face.p[0] = corners[0];
+            face.p[1] = corners[1 + t];
+            face.p[2] = corners[2 + t];
+            lv_draw_triangle(layer, &face);
+        }
         lv_draw_line_dsc_t edge;
         lv_draw_line_dsc_init(&edge);
         edge.color = border_color;
@@ -234,8 +257,11 @@ int32_t draw_hub_box(const RenderCtx& ctx, int32_t cx, int32_t cy, int32_t width
     // The slot stands at the box's right end, left of a gear inside it, on the sheared face.
     const int32_t slot_right = box_area.x2 - gear_in;
     if (extras) {
+        // Upright, it keeps clear of the sloped edges at both its sides.
         const int32_t dy = drop_at(slot_right - slot_w / 2);
-        extras->slot = {slot_right - slot_w, box_area.y1 + dy, slot_right, box_area.y2 + dy};
+        const int32_t inset = sheared ? hub_shear_reach_px(slope, slot_w) : 0;
+        extras->slot = {slot_right - slot_w, box_area.y1 + dy + inset, slot_right,
+                        box_area.y2 + dy - inset};
     }
 
     // Label: centered in what the slot and a gear inside the box leave on their left; with
@@ -251,7 +277,9 @@ int32_t draw_hub_box(const RenderCtx& ctx, int32_t cx, int32_t cy, int32_t width
         int32_t font_h = lv_font_get_line_height(font);
         const int32_t right = slot_w > 0 ? slot_right - slot_w : box_area.x2;
         const int32_t left = slot_w > 0 ? box_area.x1 + gear_in : box_area.x1;
-        lv_area_t label_area = {left, cy - font_h / 2, right, cy + font_h / 2};
+        // Upright, riding the sheared face at its middle.
+        const int32_t dy = drop_at((left + right) / 2);
+        lv_area_t label_area = {left, cy - font_h / 2 + dy, right, cy + font_h / 2 + dy};
         lv_draw_label(layer, &label_dsc, &label_area);
     }
 
@@ -347,12 +375,23 @@ void draw_offpage_chips(const RenderCtx& ctx, const LinearHubFrame& f) {
             // under the bus, clear of its tube along the chip's whole width.
             const float bus_cx = (float)(hub.x1 + hub.x2) / 2.0f;
             const auto bus_y = [&](int32_t x) {
-                return (float)f.hub_y + f.hub_slope * ((float)x - bus_cx);
+                return (float)f.hub_y + f.bus_slope * ((float)x - bus_cx);
             };
             const int32_t top = (int32_t)std::ceil(std::max(bus_y(chip.x1), bus_y(chip.x2))) +
                                 theme.tube_gauge / 2 + gap;
             if (top > chip.y1)
                 lv_area_move(&chip, 0, top - chip.y1);
+            // Hung there it still stands clear above the bypass merge and the head's band, and
+            // out of the paging arrows' columns on their rows; otherwise there is no chip.
+            int32_t floor = f.toolhead_y - f.sensor_r;
+            if (lays_out_bypass(*data))
+                floor = LV_MIN(floor, f.bypass_merge_y - theme.tube_gauge / 2);
+            const bool on_arrow_rows = data->keepout_y1 <= data->keepout_y0 ||
+                                       (chip.y2 >= data->keepout_y0 && chip.y1 <= data->keepout_y1);
+            const int32_t edge = on_arrow_rows ? data->edge_reserve : 0;
+            if (chip.y2 + gap > floor || chip.x1 < ctx.geo.x_off + edge ||
+                chip.x2 > ctx.geo.x_off + ctx.geo.width - edge)
+                continue;
         }
         const int32_t glyph_w = fit.glyph ? drying_w : 0;
         const int32_t extra = glyph_w > 0 ? glyph_w + pad / 2 : 0;

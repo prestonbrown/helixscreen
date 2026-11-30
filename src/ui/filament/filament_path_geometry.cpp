@@ -491,7 +491,6 @@ void build_merge_junction(const MergeLaneIn* lanes, int n, const MergeHub& hub, 
     if (!lanes || !out || n <= 0)
         return;
     const int count = std::min(n, FilamentPath::kMaxSegs);
-    const float k = merge_bus_slope(lanes, count);
     // The bus runs through the hub's center, no higher than every lane's own start.
     const float offset =
         std::max(hub.cy - bus_line_y(lanes, count, hub.cx, 0.0f), bus_offset(lanes, count, 0.0f));
@@ -505,7 +504,7 @@ void build_merge_junction(const MergeLaneIn* lanes, int n, const MergeHub& hub, 
         if (std::fabs(sx - hub.cx) < hub.half_w) {
             // Over the hub: straight down into its top edge.
             const float top =
-                std::max(start.y, merge_hub_edge_y(hub, k, sx, -1) + (center.y - hub.cy));
+                std::max(start.y, merge_hub_edge_y(hub, hub.slope, sx, -1) + (center.y - hub.cy));
             o.pts[1] = {sx, (start.y + top) / 2.0f};
             o.pts[2] = {sx, top};
             continue;

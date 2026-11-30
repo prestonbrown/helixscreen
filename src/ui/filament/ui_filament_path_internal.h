@@ -54,6 +54,7 @@
 #include "lvgl/lvgl.h"
 
 #include <array>
+#include <cmath>
 #include <optional>
 
 // The configured head is drawn by ui_toolhead_view; the path code names it unqualified.
@@ -600,6 +601,14 @@ struct HubBoxExtras {
     lv_area_t box{};  ///< out: the box drawn (its bounds when sheared), without an outside gear
     int32_t gear_right = 0; ///< out: the right edge of what was drawn, the gear included
 };
+
+/// How far a box @p width wide, sheared to @p slope about its center column, reaches past that
+/// column's top and bottom: 0 where the shear comes to under half a pixel, drawn as the plain
+/// box.
+inline int32_t hub_shear_reach_px(float slope, int32_t width) {
+    const float reach = std::fabs(slope) * (float)(width / 2);
+    return reach >= 0.5f ? (int32_t)std::ceil(reach) : 0;
+}
 
 /// Where a hub box stands once its label and gear fit it.
 struct HubBoxShape {

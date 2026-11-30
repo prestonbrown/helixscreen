@@ -789,7 +789,8 @@ int32_t choose_hub_top(const HubFrameCtx& c, const ThroughPlacement& art,
     const int32_t reach = hub_shear_reach(data, c.g, f);
     if (top - reach < c.badges_bottom)
         top = c.badges_bottom + reach;
-    const int32_t roomy_top = c.glyph_top - room_under_hub(c, f.has_buffer) - f.hub_h;
+    // Its sheared corners keep the room under it too: the bypass merge and the toolhead band.
+    const int32_t roomy_top = c.glyph_top - room_under_hub(c, f.has_buffer) - f.hub_h - reach;
     const int32_t bus_top = n > 0 ? (int32_t)std::ceil(hub_bus_top(data, f, bus_in, n)) : top;
     const bool scaled = data.view_hub_h > 0;
     if (!scaled) {
@@ -862,7 +863,8 @@ LinearHubFrame compute_linear_hub_frame(const FilamentPathData& data, const Base
     // A hub under the unit stands on its lanes' bus, drawn at the bus's slope; one on the head
     // takes its lanes' drops into its top.
     f.hub_on_bus = c.hub_unit;
-    f.hub_slope = c.hub_unit ? pg::merge_bus_slope(bus_in, bus_n) : 0.0f;
+    f.bus_slope = c.hub_unit ? pg::merge_bus_slope(bus_in, bus_n) : 0.0f;
+    f.hub_slope = c.hub_unit ? hub_face_slope(data, g, f, f.bus_slope) : 0.0f;
     bool risen = false;
     const int32_t hub_top = choose_hub_top(c, art, bus_in, bus_n, risen);
     set_hub_top(f, hub_top);
@@ -873,7 +875,7 @@ LinearHubFrame compute_linear_hub_frame(const FilamentPathData& data, const Base
     if (f.hub_on_bus) {
         const lv_area_t box = hub_box_drawn_area(data, g, f);
         const pg::MergeHub hub{(float)(box.x1 + box.x2) / 2.0f, (float)f.hub_y,
-                               (float)(box.x2 - box.x1) / 2.0f, (float)(f.hub_h / 2)};
+                               (float)(box.x2 - box.x1) / 2.0f, (float)(f.hub_h / 2), f.hub_slope};
         pg::build_merge_junction(bus_in, bus_n, hub, f.hub_bus);
     } else {
         pg::build_merge_bus(bus_in, bus_n, (float)f.center_x, (float)hub_top, hub_bus_fillet(data),
@@ -2086,6 +2088,19 @@ void plan_linear_hub(const LinearHubFrame& f, const FilamentPathData& data, cons
     // stand. False for a lane that ends at the hub: only the lane that goes on runs through it.
     const auto into_hub = [&](Route& r, const pg::PathPoint* pts, const Lane& lane,
                               PathSegment to_hub) {
+        if (bare && f.hub_on_bus) {
+            // No hub box stands here: the lone lane drops to the bus's row, turns along it to the
+            // trunk's column and down it, filleted at both corners, in the hub's style past the
+            // place the hub would stand.
+            const pg::PathPoint run[4] = {
+                pts[0], {pts[0].x, pts[3].y}, {cx, pts[3].y}, {cx, hub_bot}};
+            pg::FilamentPath whole, head, tail;
+            pg::route_polyline_filleted(whole, run, 4, hub_bus_fillet(data));
+            pg::split_path(whole, pg::path_project(whole, pts[3], nullptr), head, tail);
+            route_append(r, head, lane.style(PathSegment::LANE, to_hub));
+            route_append(r, tail, lane.style(PathSegment::HUB, to_hub));
+            return lane.on;
+        }
         const int shown = f.hub_on_bus ? 3 : 4;
         pg::FilamentPath bus;
         pg::route_polyline_filleted(bus, pts, shown, hub_bus_fillet(data));

@@ -963,17 +963,21 @@ TEST_CASE_METHOD(HubStackFixture,
               Catch::Approx(ratio_y(shown, kHubYRatio)).margin(1));
         check_buffer_on_drop(sf, splan, toolhead_top_y(sf.nozzle_y, sf.tool_scale));
     }
-    SECTION("too short to stack: the hub stands on its lanes' bus or under it") {
-        const int32_t h =
-            short_height(true, [](const HubCanvas&, const LinearHubFrame&) { return true; });
+    SECTION("too short to stack, its ratio place over the bus: the hub stands on the bus") {
+        // Heights this short ask for more (the head's room), and lay the hub out all the same.
+        const int32_t h = short_height(false, [&](const HubCanvas& at, const LinearHubFrame& f) {
+            return bus_top(at, f) > ratio_y(at, kHubYRatio) - f.hub_h / 2 &&
+                   f.hub_y - f.hub_h / 2 >= bus_top(at, f);
+        });
         REQUIRE(h > 0);
         auto c = unstackable(h);
         LinearHubFrame f;
         plan_of(c, &f);
         const int32_t top = f.hub_y - f.hub_h / 2;
         CAPTURE(bus_top(c, f), top);
+        REQUIRE(bus_top(c, f) > ratio_y(c, kHubYRatio) - f.hub_h / 2);
         CHECK_FALSE(f.hub_stacked);
-        CHECK(top >= bus_top(c, f));
+        CHECK(top == bus_top(c, f));
         CHECK(c.data->hits.hub.y1 ==
               top - hub_shear_reach(*c.data, compute_base_geometry(c.obj, c.data), f));
     }

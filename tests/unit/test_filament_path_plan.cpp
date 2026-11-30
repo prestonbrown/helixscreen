@@ -24,7 +24,9 @@
 #include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "ams_types.h"
+#include "core/noto_sans_fonts.h"
 #include "filament_path_test_helpers.h"
+#include "helix/ui/text_metrics.h"
 #include "lvgl/lvgl.h"
 #include "path_view_scale.h"
 #include "src/ui/filament/ui_filament_path_internal.h"
@@ -2535,6 +2537,21 @@ TEST_CASE_METHOD(LVGLTestFixture,
     const BaseGeometry g = compute_base_geometry(w, d);
     CHECK(area_eq(d->hits.hub, hub_box_drawn_area(*d, g, f)));
 
+    // The buffer's meter in the sheared box stays inside its sloped edges.
+    REQUIRE(f.buffer_in_hub);
+    REQUIRE(d->hits.buffer_valid);
+    {
+        const lv_area_t& m = d->hits.buffer;
+        const float cx = (float)(d->hits.hub.x1 + d->hits.hub.x2) / 2.0f;
+        for (const int32_t x : {m.x1, m.x2}) {
+            CAPTURE(x, m.y1, m.y2);
+            const float top = (float)(f.hub_y - f.hub_h / 2) + f.hub_slope * ((float)x - cx);
+            const float bottom = (float)(f.hub_y + f.hub_h / 2) + f.hub_slope * ((float)x - cx);
+            CHECK((float)m.y1 >= top - 1.0f);
+            CHECK((float)m.y2 <= bottom + 1.0f);
+        }
+    }
+
     static PathPlan plan;
     plan_linear_hub(f, *d, g, plan);
     const float half = (float)d->theme.tube_gauge / 2.0f;
@@ -2542,6 +2559,9 @@ TEST_CASE_METHOD(LVGLTestFixture,
         CAPTURE(side);
         REQUIRE(d->hits.offpage_valid[side]);
         const lv_area_t& chip = d->hits.offpage[side];
+        // Hung under the bus, it stands clear above the bypass merge and the head's band.
+        CHECK(chip.y2 < f.bypass_merge_y - d->theme.tube_gauge / 2);
+        CHECK(chip.y2 < f.toolhead_y - f.sensor_r);
         for (int i = 0; i < 4; ++i) {
             CAPTURE(i);
             const pg::FilamentPath& p = plan.routes[i].path;
@@ -2554,6 +2574,42 @@ TEST_CASE_METHOD(LVGLTestFixture,
             }
             CHECK(on_chip == 0);
         }
+    }
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "FilamentPath: a chip hung under a steep bus never reaches the head's band",
+                 "[filament-path][plan][offpage][bus]") {
+    const int32_t height = GENERATE(110, 130, 150, 170);
+    const int32_t step = GENERATE(20, 35);
+    CAPTURE(height, step);
+    lv_obj_t* w = make_canvas(test_screen(), static_cast<int>(helix::PathTopology::HUB));
+    lv_obj_set_size(w, W, height);
+    ui_filament_path_canvas_set_view_scale(
+        w, helix::ui::path_view_scale(height, helix::ui::kPathTubeLimits));
+    ui_filament_path_canvas_set_offpage_units(w, 2, false, 3, false);
+    lv_obj_t* grid = lv_obj_create(test_screen());
+    lv_obj_set_size(grid, W, 20);
+    lv_obj_set_style_pad_all(grid, 0, LV_PART_MAIN);
+    lv_obj_set_flex_flow(grid, LV_FLEX_FLOW_ROW);
+    for (int i = 0; i < 4; ++i)
+        lv_obj_set_size(lv_obj_create(grid), 100, 20);
+    ui_filament_path_canvas_set_slot_grid(w, grid);
+    ui_filament_path_canvas_set_lane_entry(w, 10);
+    for (int i = 0; i < 4; ++i)
+        ui_filament_path_canvas_set_lane_entry_rise(w, i, step * (3 - i));
+    render(*this, w);
+    const FilamentPathData* d = get_data(w);
+    const LinearHubFrame f = widget_frame(w);
+    for (int side = 0; side < 2; ++side) {
+        CAPTURE(side);
+        if (!d->hits.offpage_valid[side])
+            continue;
+        const lv_area_t& chip = d->hits.offpage[side];
+        CAPTURE(chip.y1, chip.y2, f.toolhead_y, f.bypass_merge_y);
+        CHECK(chip.y2 < f.toolhead_y - f.sensor_r);
+        if (d->show_bypass)
+            CHECK(chip.y2 < f.bypass_merge_y - d->theme.tube_gauge / 2);
     }
 }
 
@@ -2599,8 +2655,9 @@ struct SlopedHub {
     BaseGeometry g;
     LinearHubFrame f;
 };
-SlopedHub sloped_hub(int32_t step) {
+SlopedHub sloped_hub(int32_t step, const lv_font_t* label_font = nullptr) {
     SlopedHub s{make_data(helix::PathTopology::HUB), geometry(), {}};
+    s.d->theme.label_font = label_font;
     s.d->view_hub_h = 24;
     s.d->view_unit = 10.0f;
     s.d->buffer_in_hub = true;
@@ -2620,6 +2677,93 @@ float line_y(float x0, float y0, float k, float x) {
     return y0 + k * (x - x0);
 }
 } // namespace
+
+TEST_CASE("FilamentPath: a sloped hub's corners keep clear of the bypass merge under it",
+          "[filament-path][plan][bus]") {
+    const int32_t step = GENERATE(12, 25);
+    CAPTURE(step);
+    const SlopedHub s = sloped_hub(step);
+    REQUIRE(s.d->show_bypass);
+    REQUIRE(s.f.hub_slope > 0.0f);
+    const lv_area_t box = hub_box_drawn_area(*s.d, s.g, s.f);
+    CAPTURE(box.y2, s.f.bypass_merge_y, s.f.toolhead_y);
+    // Its downhill corner stands above the bypass merge's tube and the head's band.
+    CHECK(box.y2 < s.f.bypass_merge_y - s.d->theme.tube_gauge / 2);
+    CHECK(box.y2 < s.f.toolhead_y - s.f.sensor_r);
+}
+
+TEST_CASE("FilamentPath: a hub sheared under half a pixel is the plain box",
+          "[filament-path][plan][bus]") {
+    CHECK(hub_shear_reach_px(0.005f, 80) == 0);
+    CHECK(hub_shear_reach_px(0.0125f, 80) == 1);
+    CHECK(hub_shear_reach_px(-0.1f, 81) == 4);
+    SlopedHub s = sloped_hub(0);
+    s.f.hub_slope = 0.005f;
+    const lv_area_t box = hub_box_drawn_area(*s.d, s.g, s.f);
+    CHECK(box.y1 == s.f.hub_y - s.f.hub_h / 2);
+    CHECK(box.y2 == s.f.hub_y + s.f.hub_h / 2);
+}
+
+TEST_CASE("FilamentPath: a steep bus draws its hub no steeper than its upright label fits",
+          "[filament-path][plan][bus]") {
+    // Steeper than the label allows, not so steep that the lanes need it steeper to meet it.
+    const SlopedHub s = sloped_hub(30, &noto_sans_12);
+    const LinearHubFrame& f = s.f;
+    pg::MergeLaneIn starts[4];
+    for (int i = 0; i < 4; ++i)
+        starts[i] = {f.hub_bus[i].pts[0].x, f.hub_bus[i].pts[0].y};
+    const float bus = pg::merge_bus_slope(starts, 4);
+    const int32_t label_w = helix::ui::text_width("HUB", &noto_sans_12);
+    const int32_t font_h = lv_font_get_line_height(&noto_sans_12);
+    CAPTURE(bus, f.hub_slope, label_w, font_h, f.hub_h);
+    REQUIRE(bus * (float)label_w > (float)(f.hub_h - font_h));
+    // Flatter than the bus, and flat enough for the label's corners.
+    CHECK(f.hub_slope < bus);
+    CHECK(f.hub_slope * (float)label_w <= (float)(f.hub_h - font_h) + 1e-3f);
+    // Every lane still meets its side face, or the top edge it drops into, inside the box.
+    const lv_area_t box = hub_box_drawn_area(*s.d, s.g, f);
+    const float cx = (float)(box.x1 + box.x2) / 2.0f;
+    for (int i = 0; i < 4; ++i) {
+        CAPTURE(i);
+        const pg::PathPoint p = f.hub_bus[i].pts[2];
+        const float mid = (float)f.hub_y + f.hub_slope * (p.x - cx);
+        CHECK(std::fabs(p.y - mid) <= (float)(f.hub_h / 2) + 0.01f);
+    }
+}
+
+TEST_CASE("FilamentPath: a lone lane turns along the bus to the trunk, filleted, never kinked",
+          "[filament-path][plan][bus]") {
+    auto d = make_data(helix::PathTopology::HUB);
+    d->slot_count = 1;
+    d->view_hub_h = 24;
+    d->view_unit = 10.0f;
+    REQUIRE(hub_is_bare(*d));
+    load_active(*d, 0, PathSegment::NOZZLE);
+    BaseGeometry g = geometry();
+    // Beside the trunk, and over where its hub would stand.
+    const int32_t offset = GENERATE(-150, 10);
+    CAPTURE(offset);
+    g.slot_x[0] = g.center_x + offset;
+    const LinearHubFrame f = compute_linear_hub_frame(*d, g);
+    REQUIRE(f.hub_on_bus);
+    static PathPlan plan;
+    plan_linear_hub(f, *d, g, plan);
+    const pg::FilamentPath& p = plan.routes[0].path;
+    CHECK(contiguous(p));
+    int arcs = 0;
+    for (int k = 0; k < p.count; ++k) {
+        const pg::PathSeg& seg = p.segs[k];
+        CAPTURE(k, seg.p0.x, seg.p0.y, seg.p1.x, seg.p1.y);
+        if (seg.type == pg::PathSeg::ARC) {
+            ++arcs;
+            continue;
+        }
+        // Straight runs are level or plumb: no diagonal.
+        CHECK((std::fabs(seg.p1.x - seg.p0.x) < 0.01f || std::fabs(seg.p1.y - seg.p0.y) < 0.01f));
+    }
+    // Both corners, onto the bus's row and down the trunk, turn on a fillet.
+    CHECK(arcs >= 2);
+}
 
 TEST_CASE("FilamentPath: a path keeping its bypass's room lays out the same drawn or not",
           "[filament-path][plan][bus][no-jump]") {

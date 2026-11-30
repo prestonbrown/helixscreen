@@ -772,7 +772,7 @@ TEST_CASE("build_merge_junction: lanes end at the hub's near side face, on the b
 TEST_CASE("build_merge_junction: a lane over the hub drops into its sheared top edge",
           "[filament-path][geometry][bus]") {
     MergeLaneIn in[3] = {{20.0f, 0.0f}, {84.0f, 16.0f}, {140.0f, 30.0f}};
-    const MergeHub hub{80.0f, 60.0f, 20.0f, 10.0f};
+    const MergeHub hub{80.0f, 60.0f, 20.0f, 10.0f, 0.25f};
     MergeLaneOut out[3];
     build_merge_junction(in, 3, hub, out);
     CHECK(out[1].pts[1].x == 84.0f);

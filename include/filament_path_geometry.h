@@ -200,13 +200,14 @@ void build_merge_bus(const MergeLaneIn* lanes, int n, float hub_cx, float hub_to
                      MergeLaneOut* out, float min_drop = 0.0f);
 
 /// A hub standing on its lanes' bus where the bus crosses its center: a box @p half_w either
-/// side of (cx, cy) and @p half_h above and below it, its top and bottom edges at the bus's
-/// slope (merge_bus_slope()).
+/// side of (cx, cy) and @p half_h above and below it, its top and bottom edges at @p slope (the
+/// bus's, merge_bus_slope(), or flatter where the box is drawn flatter).
 struct MergeHub {
     float cx = 0.0f;
     float cy = 0.0f;
     float half_w = 0.0f;
     float half_h = 0.0f;
+    float slope = 0.0f;
 };
 
 /// The y of @p hub's top edge (@p side -1) or bottom edge (+1) at @p x, sheared by @p slope.
