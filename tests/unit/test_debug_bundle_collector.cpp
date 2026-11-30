@@ -1224,43 +1224,6 @@ TEST_CASE_METHOD(DebugBundleTestFixture,
 }
 
 // ============================================================================
-// collect_crash_history() tests [debug-bundle][crash]
-// ============================================================================
-
-TEST_CASE_METHOD(
-    DebugBundleTestFixture,
-    "DebugBundleCollector: collect_crash_history reads the history, else an empty array",
-    "[debug-bundle][crash]") {
-    SECTION("a history file") {
-        json history =
-            json::array({{{"timestamp", "2026-02-22T04:00:00Z"},
-                          {"signal", 11},
-                          {"signal_name", "SIGSEGV"},
-                          {"app_version", "0.10.12"},
-                          {"uptime_sec", 3600},
-                          {"github_issue", 142},
-                          {"github_url", "https://github.com/prestonbrown/helixscreen/issues/142"},
-                          {"sent_via", "crash_reporter"}}});
-        write_file("crash_history.json", history.dump(2));
-        auto result = helix::DebugBundleCollector::collect_crash_history(temp_dir_.string());
-        REQUIRE(result.size() == 1);
-        CHECK(result[0]["signal"] == 11);
-        CHECK(result[0]["github_issue"] == 142);
-    }
-    SECTION("no file") {
-        auto result = helix::DebugBundleCollector::collect_crash_history(temp_dir_.string());
-        CHECK(result.is_array());
-        CHECK(result.empty());
-    }
-    SECTION("a corrupt file") {
-        write_file("crash_history.json", "not valid json {{{{");
-        auto result = helix::DebugBundleCollector::collect_crash_history(temp_dir_.string());
-        CHECK(result.is_array());
-        CHECK(result.empty());
-    }
-}
-
-// ============================================================================
 // collect_device_id() tests [debug-bundle]
 // ============================================================================
 

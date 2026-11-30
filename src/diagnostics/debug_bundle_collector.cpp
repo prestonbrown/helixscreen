@@ -2841,33 +2841,6 @@ std::string DebugBundleCollector::collect_crash_txt(const std::string& config_di
     }
 }
 
-// Crash history (past crash submissions from crash_history.json)
-
-json DebugBundleCollector::collect_crash_history(const std::string& config_dir) {
-    std::string path = config_dir + "/crash_history.json";
-    try {
-        std::ifstream file(path);
-        if (!file.good()) {
-            return json::array();
-        }
-
-        json arr = json::parse(file);
-        if (!arr.is_array()) {
-            spdlog::warn("[DebugBundle] crash_history.json is not an array");
-            return json::array();
-        }
-
-        spdlog::debug("[DebugBundle] Read {} crash history entries from {}", arr.size(), path);
-        return arr;
-    } catch (const json::parse_error& e) {
-        spdlog::warn("[DebugBundle] Failed to parse crash_history.json: {}", e.what());
-        return json::array();
-    } catch (const std::exception& e) {
-        spdlog::debug("[DebugBundle] Failed to read crash_history.json: {}", e.what());
-        return json::array();
-    }
-}
-
 // Device ID (double-hashed for R2 cross-referencing)
 
 std::string DebugBundleCollector::collect_device_id(const std::string& path) {

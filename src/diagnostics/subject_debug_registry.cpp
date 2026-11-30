@@ -6,8 +6,6 @@
 #include "helix/xml/scoped_subject_registry.h"
 #include "subject_managed_panel.h"
 
-#include <spdlog/spdlog.h>
-
 #include <atomic>
 
 /// True between the singleton's construction and destruction.
@@ -137,16 +135,6 @@ std::vector<std::pair<std::string, SubjectDebugInfo>> SubjectDebugRegistry::list
         result.emplace_back(info.name, info);
     }
     return result;
-}
-
-void SubjectDebugRegistry::dump_all_subjects() {
-    std::lock_guard<std::mutex> lock(mutex_);
-    spdlog::debug("[SubjectDebugRegistry] Registered subjects: {}", subjects_.size());
-
-    for (const auto& [ptr, info] : subjects_) {
-        spdlog::debug("[SubjectDebugRegistry]   {} ({}): {} @ {}:{}", static_cast<void*>(ptr),
-                      type_name(info.type), info.name, info.file, info.line);
-    }
 }
 
 void SubjectDebugRegistry::clear() {

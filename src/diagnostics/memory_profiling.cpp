@@ -33,8 +33,6 @@ int64_t g_baseline_rss_kb = 0;
 
 bool g_initialized = false;
 
-lv_timer_t* g_report_timer = nullptr;
-
 void log_memory_snapshot_impl(const char* label) {
     int64_t rss_kb = 0, hwm_kb = 0;
 
@@ -109,35 +107,7 @@ void MemoryProfiler::init(bool enable_periodic) {
 
     g_periodic_enabled.store(enable_periodic, std::memory_order_release);
 
-    g_report_timer = lv_timer_create(memory_report_timer_cb, 30000, nullptr);
-}
-
-void MemoryProfiler::request_snapshot() {
-    g_snapshot_requested.store(true, std::memory_order_release);
-}
-
-void MemoryProfiler::log_snapshot(const char* label) {
-    log_memory_snapshot_impl(label);
-}
-
-void MemoryProfiler::set_periodic_enabled(bool enabled) {
-    g_periodic_enabled.store(enabled, std::memory_order_release);
-}
-
-bool MemoryProfiler::is_periodic_enabled() {
-    return g_periodic_enabled.load(std::memory_order_acquire);
-}
-
-void MemoryProfiler::shutdown() {
-    // Clean up timer - must be deleted explicitly before LVGL shutdown
-    // Check lv_is_initialized() to avoid crash during static destruction
-    if (lv_is_initialized()) {
-        if (g_report_timer) {
-            lv_timer_delete(g_report_timer);
-            g_report_timer = nullptr;
-        }
-    }
-    g_initialized = false;
+    lv_timer_create(memory_report_timer_cb, 30000, nullptr);
 }
 
 } // namespace helix

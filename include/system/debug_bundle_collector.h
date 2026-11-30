@@ -371,9 +371,6 @@ class DebugBundleCollector {
     /// Read crash_report.txt from config_dir (persists after crash.txt consumed)
     static std::string collect_crash_report_txt(const std::string& config_dir);
 
-    /// Read crash_history.json from config_dir (past crash submissions)
-    static nlohmann::json collect_crash_history(const std::string& config_dir);
-
     /// Read the newest raw crash record: crash.txt in config_dir, then in the
     /// other config roots, then the rotated crash_1.txt to crash_3.txt
     static std::string collect_crash_txt(const std::string& config_dir);
