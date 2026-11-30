@@ -42,10 +42,6 @@ template <typename Meta> class RecordRing {
     size_t capacity_bytes() const {
         return bytes_.size();
     }
-    /// Bytes the per-record slots take, allocated up front like the buffer.
-    size_t slot_bytes() const {
-        return slots_.size() * sizeof(Slot);
-    }
 
     /// Record @p i, oldest first.
     const Meta& meta(size_t i) const {

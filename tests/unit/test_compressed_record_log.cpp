@@ -70,26 +70,50 @@ TEST_CASE("CompressedRecordLog keeps its record count through many pool wraps", 
     }
 }
 
-TEST_CASE("CompressedRecordLog seals records that do not compress", "[record_log]") {
-    CompressedRecordLog log(10, 1024, 0);
+TEST_CASE("CompressedRecordLog seals a chunk that does not compress into half its size",
+          "[record_log]") {
+    // Chunks of five 200-byte random records barely compress (~1 KB each). With
+    // two sealed, the run left at the back of a 2850-byte pool is between the
+    // first try's half-size request and the chunk's compressed size, so only
+    // the retry at the full compression bound seals the third.
+    CompressedRecordLog log(1000, 1024, 2850);
     std::mt19937 rng(7);
-    std::vector<std::string> pushed;
-    for (int i = 0; i < 200; ++i) {
-        std::string noise(200, '\0');
-        for (char& c : noise) {
+    auto noise = [&rng] {
+        std::string text(200, '\0');
+        for (char& c : text) {
             c = static_cast<char>(rng());
         }
-        log.append({noise});
-        pushed.push_back(noise);
+        return text;
+    };
+    std::vector<std::string> pushed;
+    for (int i = 0; i < 16; ++i) {
+        pushed.push_back(noise());
+        log.append({pushed.back()});
     }
-    REQUIRE(log.sealed_chunks() > 0);
+    REQUIRE(log.sealed_chunks() == 1);
+
+    // The third chunk evicted the first two to fit: what is left is it and the
+    // open record.
     std::vector<std::string> storage;
     const auto all = log.tail(0, storage);
-    // At least the sealed chunk and the open one.
-    REQUIRE(all.size() > 5);
+    REQUIRE(all.size() == 6);
     for (size_t k = 0; k < all.size(); ++k) {
-        REQUIRE(all[k] == pushed[pushed.size() - all.size() + k]);
+        REQUIRE(all[k] == pushed[10 + k]);
     }
+}
+
+TEST_CASE("CompressedRecordLog evicts sealed chunks once the rest hold the record count",
+          "[record_log]") {
+    // Sixteen 60-byte records fill a 1 KB chunk. The pool could hold every
+    // record pushed, so only the record count evicts.
+    CompressedRecordLog log(100, 1024, 1 << 20);
+    for (size_t i = 0; i < 3000; ++i) {
+        std::string text = std::to_string(i);
+        text.resize(60, 'r');
+        log.append({text});
+    }
+    REQUIRE(log.size() >= 100);
+    REQUIRE(log.size() < 100 + 16);
 }
 
 TEST_CASE("CompressedRecordLog keeps an in-place edit of the newest record once sealed",

@@ -13,8 +13,10 @@ namespace helix {
 
 namespace {
 
-/// Sealed chunks a pool of @p pool_bytes can index. A chunk compressing past
-/// 512:1 is rare enough that losing the oldest chunks to a full index is fine.
+/// Sealed chunks a pool of @p pool_bytes can index. The index fills before the
+/// pool once sealed chunks average under 512 compressed bytes (32:1 for a
+/// 16 KB chunk); the oldest chunks then leave early, which is rare enough to
+/// accept.
 size_t chunk_slots_for(size_t pool_bytes) {
     return pool_bytes / 512 + 4;
 }
@@ -172,11 +174,6 @@ void CompressedRecordLog::clear() {
     open_records_ = 0;
     pool_.clear();
     sealed_records_ = 0;
-}
-
-size_t CompressedRecordLog::allocated_bytes() const {
-    return open_.size() + pool_.capacity_bytes() + pool_.slot_bytes() +
-           lz4_state_.size() * sizeof(uint64_t);
 }
 
 } // namespace helix

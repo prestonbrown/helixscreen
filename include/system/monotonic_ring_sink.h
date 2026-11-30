@@ -58,7 +58,8 @@ class MonotonicRingSink final : public spdlog::sinks::base_sink<std::mutex> {
 
     /// Compressed pool per entry. Device logs seal at ~43 bytes an entry
     /// (header, logger name and text), so the pool holds its entry count with
-    /// ~30% to spare.
+    /// ~30% to spare; a log that compresses worse (JSON or UUID-heavy lines)
+    /// runs out of pool first and keeps fewer entries.
     static constexpr size_t kPoolBytesPerEntry = 56;
     /// Uncompressed chunk size: large enough for LZ4 to find the repetition.
     static constexpr size_t kChunkBytes = 16384;
@@ -67,12 +68,6 @@ class MonotonicRingSink final : public spdlog::sinks::base_sink<std::mutex> {
 
     explicit MonotonicRingSink(size_t n_items, ClockFn clock = &monotonic_seconds)
         : q_{n_items, kChunkBytes, n_items * kPoolBytesPerEntry}, clock_{std::move(clock)} {}
-
-    /// Bytes the ring allocated up front.
-    size_t allocated_bytes() {
-        std::lock_guard<std::mutex> lock(base_sink<std::mutex>::mutex_);
-        return q_.allocated_bytes();
-    }
 
     /**
      * @brief Oldest-first formatted lines, each carrying its own log-time offset

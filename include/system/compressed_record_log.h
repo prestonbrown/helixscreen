@@ -58,8 +58,6 @@ class CompressedRecordLog {
     size_t max_record_bytes() const {
         return open_.size() - kLengthBytes;
     }
-    /// Bytes allocated up front: the open chunk, the pool and the LZ4 state.
-    size_t allocated_bytes() const;
     size_t sealed_chunks() const {
         return pool_.size();
     }
