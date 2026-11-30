@@ -192,20 +192,24 @@ static volatile const unsigned int* s_error_log_next = nullptr;
 // lv_mem_monitor). Signal handler reads these fields directly — pure memory
 // load from static storage, async-signal-safe.
 
-struct HeapSnapshot {
-    uint32_t ts_ms;            // monotonic ms when captured (0 = never)
-    size_t rss_kb;             // /proc/self/statm resident pages * pagesize
-    size_t vsz_kb;             // virtual size
-    size_t arena_kb;           // glibc: total heap arena
-    size_t uordblks_kb;        // glibc: in-use bytes
-    size_t fordblks_kb;        // glibc: free bytes in arena
-    size_t hblkhd_kb;          // glibc: mmap'd bytes
-    uint8_t lv_used_pct;       // LVGL: internal heap usage %
-    uint8_t lv_frag_pct;       // LVGL: internal fragmentation %
-    size_t lv_total_kb;        // LVGL: total heap size
-    size_t lv_free_biggest_kb; // LVGL: largest free block
-};
-static HeapSnapshot s_heap_snapshot = {};
+using HeapSnapshot = crash_handler::detail::HeapSnapshot;
+// Two slots. A refresh fills the slot the crash record is not reading, and the
+// index names that slot only once the refresh is done. A signal that interrupts
+// the refresh therefore finds the last complete snapshot in the other slot.
+static HeapSnapshot s_heap_snapshots[2] = {};
+static unsigned s_heap_snapshot_active = 0;
+
+HeapSnapshot& crash_handler::detail::open_heap_snapshot_update() noexcept {
+    HeapSnapshot& slot =
+        s_heap_snapshots[1 - __atomic_load_n(&s_heap_snapshot_active, __ATOMIC_RELAXED)];
+    slot = HeapSnapshot{};
+    return slot;
+}
+
+void crash_handler::detail::publish_heap_snapshot(const HeapSnapshot& slot) noexcept {
+    const unsigned index = static_cast<unsigned>(&slot == s_heap_snapshots ? 0 : 1);
+    __atomic_store_n(&s_heap_snapshot_active, index, __ATOMIC_RELEASE);
+}
 
 /// Innermost LVGL event under dispatch, updated from a hook inside
 /// lv_obj_event.c::event_send_core. Fields are raw volatile for
@@ -1088,10 +1092,12 @@ static void crash_signal_handler(int sig, siginfo_t* info, void* ucontext) {
         }
     }
 
-    // Cached heap snapshot (refreshed from main loop; reads here are signal-safe).
-    // Acquire pairs with the release-store of ts_ms in refresh_heap_snapshot().
-    if (__atomic_load_n(&s_heap_snapshot.ts_ms, __ATOMIC_ACQUIRE) != 0) {
-        const HeapSnapshot& h = s_heap_snapshot;
+    // Cached heap snapshot (refreshed from the main loop; reads here are
+    // signal-safe). The acquire load of the index pairs with the release store
+    // in publish_heap_snapshot(), so the slot it names is read whole.
+    const HeapSnapshot& h =
+        s_heap_snapshots[__atomic_load_n(&s_heap_snapshot_active, __ATOMIC_ACQUIRE)];
+    if (h.ts_ms != 0) {
         // AGE, not the raw capture timestamp: ts_ms is a monotonic-since-boot
         // stamp, and every consumer (crash_reporter's `age_ms`, the issue body,
         // the text summary) renders this value as an age.
@@ -1558,9 +1564,7 @@ size_t crash_handler::detail::format_register_line(char* out, size_t out_size, c
 }
 
 void crash_handler::refresh_heap_snapshot() noexcept {
-    // Gathered into a local so a racing signal-handler reader never sees a mix
-    // of old/new fields; the publish at the end is two-phase.
-    HeapSnapshot snap = {};
+    HeapSnapshot& snap = detail::open_heap_snapshot_update();
 
     // /proc/self/statm: "size resident shared text lib data dt" in pages
     int fd = open("/proc/self/statm", O_RDONLY);
@@ -1615,15 +1619,8 @@ void crash_handler::refresh_heap_snapshot() noexcept {
     if (publish_ts == 0)
         publish_ts = 1;
 
-    // Publish in two phases. The signal handler gates on ts_ms != 0, and
-    // ts_ms is the leading field of HeapSnapshot — a naive `s_heap_snapshot =
-    // snap` would copy the new ts_ms first, letting a signal interleaved
-    // mid-copy read a new timestamp alongside stale trailing fields. Store
-    // the body with ts_ms=0 first, then release-store the real ts_ms so
-    // readers either see "no snapshot" or a fully-populated one.
-    snap.ts_ms = 0;
-    s_heap_snapshot = snap;
-    __atomic_store_n(&s_heap_snapshot.ts_ms, publish_ts, __ATOMIC_RELEASE);
+    snap.ts_ms = publish_ts;
+    detail::publish_heap_snapshot(snap);
 }
 
 // Breadcrumb producers.
