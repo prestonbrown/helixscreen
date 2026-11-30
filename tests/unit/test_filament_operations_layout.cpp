@@ -35,7 +35,7 @@ constexpr OpsSize kSizes[] = {
     {"480x272", 480, 272, "250", "144", "26", false, false},
 };
 
-lv_obj_t* find(lv_obj_t* card, const char* name) {
+lv_obj_t* require_named(lv_obj_t* card, const char* name) {
     lv_obj_t* obj = lv_obj_find_by_name(card, name);
     REQUIRE(obj != nullptr);
     return obj;
@@ -43,7 +43,7 @@ lv_obj_t* find(lv_obj_t* card, const char* name) {
 
 /// Whether @p obj sits inside the card's row named @p row.
 bool in_row(lv_obj_t* obj, lv_obj_t* card, const char* row) {
-    lv_obj_t* r = find(card, row);
+    lv_obj_t* r = require_named(card, row);
     for (lv_obj_t* p = lv_obj_get_parent(obj); p != nullptr && p != card;
          p = lv_obj_get_parent(p)) {
         if (p == r) {
@@ -73,13 +73,13 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Operations controls fit the card at each la
         REQUIRE(card != nullptr);
         lv_obj_update_layout(test_screen());
 
-        lv_obj_t* purge = find(card, "btn_purge");
-        lv_obj_t* clean = find(card, "btn_clean_nozzle");
+        lv_obj_t* purge = require_named(card, "btn_purge");
+        lv_obj_t* clean = require_named(card, "btn_clean_nozzle");
         CHECK(in_row(purge, card, "purge_clean_row") == s.three_rows);
         CHECK(in_row(purge, card, "filament_change_row") == !s.three_rows);
         CHECK(in_row(clean, card, "purge_clean_row") == s.three_rows);
         CHECK(in_row(clean, card, "operations_heading_row") == !s.three_rows);
-        CHECK(lv_obj_is_hidden(find(card, "purge_clean_row")) == !s.three_rows);
+        CHECK(lv_obj_is_hidden(require_named(card, "purge_clean_row")) == !s.three_rows);
 
         const int min_h = std::stoi(s.row_height);
         lv_area_t c;
@@ -88,7 +88,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Operations controls fit the card at each la
                                  "extrude_length_0", "extrude_length_1", "extrude_length_2",
                                  "btn_extrude", "btn_retract", "extrude_speed_dropdown"}) {
             INFO(name);
-            lv_obj_t* obj = find(card, name);
+            lv_obj_t* obj = require_named(card, name);
             REQUIRE_FALSE(lv_obj_is_hidden(obj));
             lv_area_t a;
             lv_obj_get_coords(obj, &a);
@@ -101,7 +101,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Operations controls fit the card at each la
             CHECK(lv_area_get_height(&a) >= (in_heading ? 40 : min_h));
         }
         for (const char* name : {"btn_load", "btn_unload", "btn_purge", "btn_clean_nozzle"}) {
-            lv_obj_t* btn = find(card, name);
+            lv_obj_t* btn = require_named(card, name);
             helix::test::require_label_fits(ui_button_get_label(btn),
                                             std::string(s.what) + " " + name);
             if (std::string(name) != "btn_clean_nozzle" || s.three_rows) {
@@ -128,8 +128,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "filament_operations_group", attrs));
     REQUIRE(card != nullptr);
     lv_obj_update_layout(test_screen());
-    CHECK(in_row(find(card, "btn_clean_nozzle"), card, "filament_change_row"));
-    CHECK(in_row(find(card, "extrude_speed_dropdown"), card, "tool_card_row"));
+    CHECK(in_row(require_named(card, "btn_clean_nozzle"), card, "filament_change_row"));
+    CHECK(in_row(require_named(card, "extrude_speed_dropdown"), card, "tool_card_row"));
     lv_obj_delete(card);
 }
 
@@ -168,8 +168,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Operations Purge and Clean disable on every
         lv_obj_t* card = static_cast<lv_obj_t*>(
             lv_xml_create(test_screen(), "filament_operations_group", attrs));
         REQUIRE(card != nullptr);
-        lv_obj_t* purge = find(card, "btn_purge");
-        lv_obj_t* clean = find(card, "btn_clean_nozzle");
+        lv_obj_t* purge = require_named(card, "btn_purge");
+        lv_obj_t* clean = require_named(card, "btn_clean_nozzle");
         REQUIRE(in_row(purge, card, l.purge_row));
         REQUIRE(in_row(clean, card, l.clean_row));
 
@@ -192,7 +192,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Operations Purge and Clean disable on every
         // a tap on Clean still reaches it.
         lv_subject_set_int(lv_xml_get_subject(nullptr, "filament_safety_warning_visible"), 1);
         lv_obj_update_layout(test_screen());
-        REQUIRE_FALSE(lv_obj_is_hidden(find(card, "safety_warning")));
+        REQUIRE_FALSE(lv_obj_is_hidden(require_named(card, "safety_warning")));
         lv_area_t a;
         lv_obj_get_coords(clean, &a);
         lv_point_t center{(a.x1 + a.x2) / 2, (a.y1 + a.y2) / 2};
@@ -223,11 +223,11 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     REQUIRE(card != nullptr);
     process_lvgl(30);
     REQUIRE(lv_obj_find_by_name(card, "preset_grid") != nullptr);
-    lv_obj_t* abs = find(card, "preset_abs");
+    lv_obj_t* abs = require_named(card, "preset_abs");
 
     lv_subject_set_int(bp, 4);
     process_lvgl(30);
-    CHECK(find(card, "preset_abs") == abs);
+    CHECK(require_named(card, "preset_abs") == abs);
 
     lv_subject_set_int(bp, 1);
     process_lvgl(30);
