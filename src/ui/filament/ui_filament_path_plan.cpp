@@ -1683,7 +1683,8 @@ TipRun tip_run(const Route& r, const PathPlan& plan, float head_y) {
         const float at = pg::path_project(r.path, b.at, &dist);
         if (dist >= kOnRoute)
             continue;
-        if (at > run.fill_end + 1.0f && at < run.next) {
+        // A sensor at the route's very end (the head's inlet dot) still bounds the run.
+        if (at > run.fill_end + 1.0f && at <= run.next) {
             run.next = at;
             // The toolhead sensor: a band on the toolhead row, or the head's inlet dot.
             run.next_is_head = b.dot || std::fabs(b.at.y - head_y) < 2.5f;
