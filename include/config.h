@@ -222,19 +222,13 @@ class Config {
     void operator=(const Config&) = delete;
 
     /// How init() treats the document it loads. kMigrate runs the versioned
-    /// migrations and saves the result. kReadOnly leaves the file as it is: the
-    /// splash and the watchdog only read it, so a migration step compiled out
-    /// of such a binary is never stamped as done. After a kReadOnly load,
-    /// save() writes only a document that was already at kCurrentConfigVersion.
+    /// migrations and saves the result. kReadOnly runs no versioned migration
+    /// and saves nothing: the watchdog's crash dialog only reads the config, so
+    /// a migration step compiled out of the watchdog is never stamped as done.
+    /// The backup restores and the directory creation at the start of init()
+    /// still run. After a kReadOnly load, save() writes only a document that
+    /// was already at kCurrentConfigVersion.
     enum class LoadPolicy { kMigrate, kReadOnly };
-
-    /// This binary's policy: kReadOnly in the splash and watchdog builds.
-    static constexpr LoadPolicy kBuildLoadPolicy =
-#if defined(HELIX_SPLASH_ONLY) || defined(HELIX_WATCHDOG)
-        LoadPolicy::kReadOnly;
-#else
-        LoadPolicy::kMigrate;
-#endif
 
     /**
      * @brief Initialize configuration from file
@@ -245,9 +239,10 @@ class Config {
      *
      * @param config_path Path to the JSON configuration file (the shipped
      *                    callers pass the relative "config/settings.json")
-     * @param policy      What to do with an outdated document
+     * @param policy      What to do with an outdated document: the app and the
+     *                    firmware migrate; the watchdog passes kReadOnly
      */
-    void init(const std::string& config_path, LoadPolicy policy = kBuildLoadPolicy);
+    void init(const std::string& config_path, LoadPolicy policy = LoadPolicy::kMigrate);
 
     /**
      * @brief The settings path init() will actually use for @p config_path

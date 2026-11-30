@@ -390,9 +390,8 @@ static void migrate_v15_to_v16(json& config, const std::string& /*config_path*/)
     // Neither binary renders the screensaver, and the tier lookup is compiled
     // out of both (current_tier_for_migration()). The splash never loads the
     // config through Config. The watchdog does, in the child that shows the
-    // crash dialog, and that init() saves the stamped version: the step is
-    // spent when that child opens a config older than this step before
-    // helix-screen does.
+    // crash dialog, but as a read-only load: it runs no versioned migration,
+    // so this step waits for helix-screen.
     (void)config;
 #else
     using helix::PlatformTier;

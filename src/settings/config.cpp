@@ -757,7 +757,7 @@ static void carry_across_migration_floor(const json& old_doc, json& fresh) {
 }
 
 void Config::init(const std::string& config_path, LoadPolicy policy) {
-    // A read-only load writes nothing and runs no versioned migration, so a
+    // A read-only load runs no versioned migration and saves nothing, so a
     // step compiled out of a binary that only reads is never stamped as done.
     const bool read_only_load = policy == LoadPolicy::kReadOnly;
     reader_load_ = read_only_load;

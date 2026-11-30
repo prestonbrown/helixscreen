@@ -1267,8 +1267,6 @@ class SettingsManager {
     }
     void load_jog_distances();
 
-    // External references
-
     // Chamber assignment settings (plain strings, no LVGL subjects needed)
     std::string chamber_heater_assignment_{"auto"};
     std::string feeder_open_macro_{"auto"};
