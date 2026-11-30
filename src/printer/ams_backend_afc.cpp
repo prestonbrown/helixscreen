@@ -1268,6 +1268,7 @@ void AmsBackendAfc::arm_hub_strand_timer() {
                 self->emit_event(EVENT_STATE_CHANGED);
             },
             static_cast<uint32_t>(kHubStrandHold.count() + 100), this));
+        lv_timer_set_repeat_count(hub_strand_timer_.get(), 1);
     });
 }
 

@@ -1515,3 +1515,20 @@ TEST_CASE_METHOD(LVGLTestFixture, "AFC hub fault yields to a print and returns w
     }
     helix::test::set_wire_state(state, helix::PrintJobState::STANDBY);
 }
+
+TEST_CASE_METHOD(LVGLTestFixture, "AFC hub fault raises itself once the strand has held",
+                 "[ams][afc][hub_strand][slow]") {
+    AmsBackendAfcTestHelper helper;
+    helper.install_event_tracker();
+    strand_the_hub(helper);
+    REQUIRE(AfcTestAccess::hub_strand_since(helper).has_value());
+    CHECK(helper.infer_error_segment() == PathSegment::NONE);
+    helper.emitted_events.clear();
+
+    // Real time: the hold is measured on the steady clock, and only the one-shot timer
+    // republishes state once it has passed. No AFC frame follows.
+    const bool republished =
+        wait_until([&] { return helper.has_event(AmsBackend::EVENT_STATE_CHANGED); }, 4000, 20);
+    REQUIRE(republished);
+    CHECK(helper.infer_error_segment() == PathSegment::HUB);
+}
