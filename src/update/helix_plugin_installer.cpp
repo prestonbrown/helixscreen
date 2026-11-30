@@ -56,6 +56,8 @@ namespace helix {
  */
 struct WaitResult {
     bool timed_out = false;
+    /// The caller's cancel flag stopped it. Not a timeout: nothing was stuck.
+    bool cancelled = false;
     bool error = false;
     bool spawn_failed = false;
     int exit_code = -1;
@@ -138,8 +140,8 @@ static WaitResult wait_for_child_with_timeout(pid_t pid, int timeout_seconds,
         result.timed_out = true;
         break;
     case ChildWaitOutcome::Cancelled:
-        spdlog::warn("[PluginInstaller] {} stopped: the app is shutting down", operation_name);
-        result.timed_out = true;
+        spdlog::warn("[PluginInstaller] {} stopped by its cancel flag", operation_name);
+        result.cancelled = true;
         break;
     case ChildWaitOutcome::WaitFailed:
         result.error = true;
@@ -261,7 +263,8 @@ CommandResult run_process_until(const std::vector<std::string>& argv, int timeou
     const WaitResult result = run_sh(args, timeout_seconds, argv.front().c_str(), cancel);
     out.started = !result.spawn_failed;
     out.timed_out = result.timed_out;
-    out.exit_code = result.timed_out || result.error ? -1 : result.exit_code;
+    out.cancelled = result.cancelled;
+    out.exit_code = result.timed_out || result.cancelled || result.error ? -1 : result.exit_code;
     out.output = result.output;
     if (result.error) {
         out.error = result.error_message;
