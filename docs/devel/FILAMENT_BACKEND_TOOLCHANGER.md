@@ -465,10 +465,14 @@ printer's firmwareRes/config directory, which no Moonraker root serves, and the
 `Calibration complete.` `_T_CALIBRATE_EXTRUDERS` echoes `// T0: X= Y= Z=` through
 `// T3:`, every head's position as the file now holds it, a skipped head's included.
 `toolchanger_addon::parse_zmod_calibration_line` classifies those as `Stored`, and
-`report_progress_line` takes them only within 30 seconds of a completion that ended a run,
-then sends one `ProgressEvent::Kind::Results`: each head's position minus head 0's
-(`toolchanger_addon::zmod_calibration_offsets`), with the heads the run did not measure
-marked. A summary missing a head, or holding one twice, shows nothing and logs a warning. The Tool Offsets entry shows them in one alert.
+`report_progress_line` takes them only right after a completion that ended a run, in order
+from T0, within 30 seconds; on the last it sends one `ProgressEvent::Kind::Results`: each
+head's position minus head 0's (`toolchanger_addon::zmod_calibration_offsets`), head 0 marked
+as the reference and a head marked skipped only when the run's own `Skipped` line said so, so
+a line the screen missed marks nothing. A summary line out of order or unreadable, any other
+line inside the summary, or the window running out ends it with nothing shown and a warning.
+The Tool Offsets entry shows the results in one alert, which stands in for the completion
+toast; the toast shows only when no results follow within two seconds.
 `tests/fixtures/c5_zmod_calibrate_extruders_console.txt` is the run as the console prints it,
 with a Creator 5 Pro's positions.
 

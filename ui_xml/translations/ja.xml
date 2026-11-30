@@ -6279,6 +6279,7 @@
   <translation tag="range {:.3f} mm" ja="範囲 {:.3f} mm"/>
   <translation tag="ready to load" ja="装填可能"/>
   <translation tag="reference" ja="基準"/>
+  <translation tag="reference, previous measurement" ja="基準、前回の測定値"/>
   <translation tag="remaining" ja="残り"/>
   <translation tag="remaining before clog detection triggers" ja="残りで詰まり検出が作動します"/>
   <translation tag="rendering" ja="レンダリング中"/>

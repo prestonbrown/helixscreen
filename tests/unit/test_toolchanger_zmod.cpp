@@ -1146,7 +1146,12 @@ TEST_CASE("Z-Mod's extruder calibration lines classify into steps",
     CHECK_FALSE(
         toolchanger_addon::parse_zmod_calibration_line("// T4: X=1.000000 Y=2.000000 Z=3.000000"));
     CHECK_FALSE(toolchanger_addon::parse_zmod_calibration_line("// T1: HEAD"));
-    CHECK_FALSE(toolchanger_addon::parse_zmod_calibration_line("// T1: X=1.000000 Y=2.000000"));
+    // Shaped like a summary line but not readable: still one, with the axis left empty.
+    auto unreadable =
+        toolchanger_addon::parse_zmod_calibration_line("// T1: X=1.000000 Y=2.000000");
+    REQUIRE(unreadable.has_value());
+    CHECK(unreadable->kind == Kind::Stored);
+    CHECK_FALSE(unreadable->z_um.has_value());
     CHECK_FALSE(
         toolchanger_addon::parse_zmod_calibration_line("// Grab attempt for T0: 1 of 5..."));
     CHECK_FALSE(toolchanger_addon::parse_zmod_calibration_line("// [CALIB] garbage"));
@@ -1266,13 +1271,13 @@ TEST_CASE("A finished Z-Mod calibration reports every head's offset from the sto
     REQUIRE(offsets.size() == 4);
     struct Expected {
         int tool, x, y, z;
-        bool measured;
+        bool skipped;
     };
     const Expected expected[] = {
-        {0, 0, 0, 0, true},
-        {1, 73, -444, -158, true},
-        {2, 111, -349, -190, false},
-        {3, 243, -445, 1, true},
+        {0, 0, 0, 0, false},
+        {1, 73, -444, -158, false},
+        {2, 111, -349, -190, true},
+        {3, 243, -445, 1, false},
     };
     for (size_t i = 0; i < offsets.size(); ++i) {
         INFO("head " << i);
@@ -1280,7 +1285,7 @@ TEST_CASE("A finished Z-Mod calibration reports every head's offset from the sto
         CHECK(offsets[i].x_um == expected[i].x);
         CHECK(offsets[i].y_um == expected[i].y);
         CHECK(offsets[i].z_um == expected[i].z);
-        CHECK(offsets[i].measured == expected[i].measured);
+        CHECK(offsets[i].skipped == expected[i].skipped);
     }
 }
 
@@ -1333,8 +1338,8 @@ TEST_CASE("Z-Mod's stored summary counts only right after a completed run",
     REQUIRE(cal::report_progress_line("// Calibration complete.", start));
     cal::report_progress_line("// T0: X=1.000000 Y=2.000000 Z=3.000000", start);
     cal::report_progress_line("// T1: X=1.000000 Y=2.000000 Z=3.000000", start);
-    cal::report_progress_line("// T2: X=nan Y=2.000000 Z=3.000000", start);
-    CHECK(cal::report_progress_line("// T3: X=1.000000 Y=2.000000 Z=3.000000", start));
+    CHECK(cal::report_progress_line("// T2: X=nan Y=2.000000 Z=3.000000", start));
+    CHECK_FALSE(cal::report_progress_line("// T3: X=1.000000 Y=2.000000 Z=3.000000", start));
     CHECK(results == 0);
 
     // Right after completion it is, once.
@@ -1379,6 +1384,110 @@ TEST_CASE("Z-Mod's stored summary gives offsets only when every head is there on
     auto twice = lines;
     twice.push_back(stored(2, 0, 0, 0));
     CHECK_FALSE(toolchanger_addon::zmod_calibration_offsets(twice).has_value());
+}
+
+namespace {
+
+/// Every Results event a sink hears, until it goes out of scope.
+struct ResultsCapture {
+    std::vector<helix::tool_offset_calibration::ProgressEvent> results;
+    ResultsCapture() {
+        namespace cal = helix::tool_offset_calibration;
+        cal::end_progress_run();
+        cal::set_progress_sink([this](const cal::ProgressEvent& e) {
+            if (e.kind == cal::ProgressEvent::Kind::Results) {
+                results.push_back(e);
+            }
+        });
+    }
+    ~ResultsCapture() {
+        namespace cal = helix::tool_offset_calibration;
+        cal::set_progress_sink(nullptr);
+        cal::end_progress_run();
+    }
+    ResultsCapture(const ResultsCapture&) = delete;
+    ResultsCapture& operator=(const ResultsCapture&) = delete;
+};
+
+void report_lines(std::initializer_list<const char*> lines) {
+    for (const char* line : lines) {
+        helix::tool_offset_calibration::report_progress_line(line);
+    }
+}
+
+} // namespace
+
+TEST_CASE("A Z-Mod run seen only in part marks no head as kept from before",
+          "[toolchanger][zmod][calibration]") {
+    namespace cal = helix::tool_offset_calibration;
+    ResultsCapture capture;
+
+    // The connection drops after T0 and T1 report; the run carries on and the
+    // screen sees only its second half.
+    report_lines({"// [CALIB] TS: ...", "// [CALIB] T0: ...",
+                  "// [CALIB] T0: X=14.816852 Y=213.866394 Z=1.751736", "// [CALIB] T1: ...",
+                  "// [CALIB] T1: X=14.890363 Y=213.422256 Z=1.594444"});
+    cal::end_progress_run();
+    report_lines({"// [CALIB] T2: Skipped (parameter T2=0)", "// [CALIB] T3: ...",
+                  "// [CALIB] T3: X=15.059766 Y=213.420853 Z=1.753472", "// Calibration complete.",
+                  "// T0: X=14.816852 Y=213.866394 Z=1.751736",
+                  "// T1: X=14.890363 Y=213.422256 Z=1.594444",
+                  "// T2: X=14.928038 Y=213.516876 Z=1.562153",
+                  "// T3: X=15.059766 Y=213.420853 Z=1.753472"});
+
+    REQUIRE(capture.results.size() == 1);
+    const auto& offsets = capture.results[0].offsets;
+    REQUIRE(offsets.size() == 4);
+    // Only the head the run said it skipped is kept from before; T0 and T1,
+    // whose measurements the screen missed, carry no such mark.
+    CHECK_FALSE(offsets[0].skipped);
+    CHECK_FALSE(offsets[1].skipped);
+    CHECK(offsets[2].skipped);
+    CHECK_FALSE(offsets[3].skipped);
+}
+
+TEST_CASE("A skipped T0 is still the reference, and says it was skipped",
+          "[toolchanger][zmod][calibration]") {
+    ResultsCapture capture;
+    report_lines(
+        {"// [CALIB] TS: ...", "// [CALIB] T0: Skipped (parameter T0=0)",
+         "// [CALIB] T1: X=1.100000 Y=2.000000 Z=3.000000", "// Calibration complete.",
+         "// T0: X=1.000000 Y=2.000000 Z=3.000000", "// T1: X=1.100000 Y=2.000000 Z=3.000000",
+         "// T2: X=1.200000 Y=2.000000 Z=3.000000", "// T3: X=1.300000 Y=2.000000 Z=3.000000"});
+    REQUIRE(capture.results.size() == 1);
+    const auto& offsets = capture.results[0].offsets;
+    REQUIRE(offsets.size() == 4);
+    CHECK(offsets[0].reference);
+    CHECK(offsets[0].skipped);
+    CHECK_FALSE(offsets[1].skipped);
+}
+
+TEST_CASE("A Z-Mod summary with a garbled line is not completed by a later look-alike",
+          "[toolchanger][zmod][calibration]") {
+    ResultsCapture capture;
+    report_lines({"// [CALIB] TS: ...", "// [CALIB] T0: X=1.000000 Y=2.000000 Z=3.000000",
+                  "// Calibration complete.", "// T0: X=1.000000 Y=2.000000 Z=3.000000",
+                  "// T1: X=1.100000 Y=2.000000 Z=3.000000",
+                  "// T2: X=1.200000 Y=2.000000 Z=3.000000", "// T3: X=nan Y=2.000000 Z=3.000000",
+                  "// T3: X=9.000000 Y=9.000000 Z=9.000000"});
+    CHECK(capture.results.empty());
+}
+
+TEST_CASE("A Z-Mod summary out of order, or cut into by another line, shows nothing",
+          "[toolchanger][zmod][calibration]") {
+    ResultsCapture capture;
+    report_lines(
+        {"// [CALIB] TS: ...", "// Calibration complete.",
+         "// T0: X=1.000000 Y=2.000000 Z=3.000000", "// T2: X=1.000000 Y=2.000000 Z=3.000000",
+         "// T1: X=1.000000 Y=2.000000 Z=3.000000", "// T3: X=1.000000 Y=2.000000 Z=3.000000"});
+    CHECK(capture.results.empty());
+
+    report_lines({"// [CALIB] TS: ...", "// Calibration complete.",
+                  "// T0: X=1.000000 Y=2.000000 Z=3.000000",
+                  "// T1: X=1.000000 Y=2.000000 Z=3.000000", "// _T_IN T=1",
+                  "// T2: X=1.000000 Y=2.000000 Z=3.000000",
+                  "// T3: X=1.000000 Y=2.000000 Z=3.000000"});
+    CHECK(capture.results.empty());
 }
 
 TEST_CASE("A Z-Mod calibration line is progress for the run, never a swap marker",

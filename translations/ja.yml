@@ -6509,6 +6509,7 @@ translations:
   range {:.3f} mm: 範囲 {:.3f} mm
   ready to load: '装填可能'
   reference: '基準'
+  reference, previous measurement: '基準、前回の測定値'
   remaining: 残り
   remaining before clog detection triggers: 残りで詰まり検出が作動します
   rendering: レンダリング中

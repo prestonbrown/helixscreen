@@ -6348,6 +6348,7 @@
   <translation tag="range {:.3f} mm" ru="диапазон {:.3f} мм"/>
   <translation tag="ready to load" ru="готов к загрузке"/>
   <translation tag="reference" ru="эталон"/>
+  <translation tag="reference, previous measurement" ru="эталон, прежнее измерение"/>
   <translation tag="remaining" ru="осталось"/>
   <translation tag="remaining before clog detection triggers" ru="осталось до срабатывания обнаружения засора"/>
   <translation tag="rendering" ru="рендеринг"/>

@@ -6521,6 +6521,7 @@ translations:
   range {:.3f} mm: plage {:.3f} mm
   ready to load: 'prêt à charger'
   reference: 'référence'
+  reference, previous measurement: 'référence, mesure précédente'
   remaining: restant
   remaining before clog detection triggers: restant avant le déclenchement de la détection de bouchon
   rendering: rendu en cours

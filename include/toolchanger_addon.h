@@ -285,7 +285,8 @@ struct ZmodCalibrationStep {
 /// place a client can read extruder.json back, since Moonraker serves no root
 /// that holds it and the zmod_color object publishes none of it. A Stored line
 /// reads like any "T<n>: X=" text, so only a caller that has just seen the
-/// completion sentence may take it as one.
+/// completion sentence may take it as one. A summary-shaped line whose numbers
+/// do not read is still Stored, with those axes empty.
 /// The Russian-language build words Skipped and Complete differently, so those
 /// two key on the parts that are the same in both: the `T<n>=0)` tail, and the
 /// English or Russian completion sentence. nullopt for every other console line.

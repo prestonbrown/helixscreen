@@ -73,12 +73,14 @@ std::optional<ZmodCalibrationStep> parse_calibration_summary_line(std::string_vi
     ZmodCalibrationStep step;
     step.kind = ZmodCalibrationStep::Kind::Stored;
     step.tool = *index;
+    if (body.find(" X=") == std::string_view::npos) {
+        return std::nullopt;
+    }
+    // A line shaped like the summary's whose numbers do not read is still one of
+    // its lines, with the unreadable axes left empty, so the summary can end on it.
     step.x_um = calibration_axis_microns(body, " X=");
     step.y_um = calibration_axis_microns(body, " Y=");
     step.z_um = calibration_axis_microns(body, " Z=");
-    if (!step.x_um || !step.y_um || !step.z_um) {
-        return std::nullopt;
-    }
     step.closes_summary = step.tool == kCalibrationSummaryHeads - 1;
     return step;
 }

@@ -637,9 +637,11 @@ std::string results_text(const std::vector<cal::HeadOffset>& offsets) {
         const std::string label = head_label_for_tool(head.tool);
         text += fmt::format("\n{}:  X {:+.3f}  Y {:+.3f}  Z {:+.3f}", label, head.x_um / 1000.0,
                             head.y_um / 1000.0, head.z_um / 1000.0);
-        if (head.reference) {
+        if (head.reference && head.skipped) {
+            text += fmt::format("  ({})", lv_tr("reference, previous measurement"));
+        } else if (head.reference) {
             text += fmt::format("  ({})", lv_tr("reference"));
-        } else if (!head.measured) {
+        } else if (head.skipped) {
             text += fmt::format("  ({})", lv_tr("previous measurement"));
         }
     }

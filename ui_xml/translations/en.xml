@@ -6279,6 +6279,7 @@
   <translation tag="range {:.3f} mm" en="range {:.3f} mm"/>
   <translation tag="ready to load" en="ready to load"/>
   <translation tag="reference" en="reference"/>
+  <translation tag="reference, previous measurement" en="reference, previous measurement"/>
   <translation tag="remaining" en="remaining"/>
   <translation tag="remaining before clog detection triggers" en="remaining before clog detection triggers"/>
   <translation tag="rendering" en="rendering"/>

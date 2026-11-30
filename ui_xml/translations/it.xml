@@ -6279,6 +6279,7 @@
   <translation tag="range {:.3f} mm" it="intervallo {:.3f} mm"/>
   <translation tag="ready to load" it="pronto al caricamento"/>
   <translation tag="reference" it="riferimento"/>
+  <translation tag="reference, previous measurement" it="riferimento, misura precedente"/>
   <translation tag="remaining" it="rimanente"/>
   <translation tag="remaining before clog detection triggers" it="rimanente prima che si attivi il rilevamento intasamento"/>
   <translation tag="rendering" it="rendering"/>

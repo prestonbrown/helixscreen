@@ -84,6 +84,24 @@ void click(lv_obj_t* dialog, const char* name) {
     lv_obj_send_event(obj, LV_EVENT_CLICKED, nullptr);
 }
 
+/// The alert message's lines.
+std::vector<std::string> alert_rows(const std::string& text) {
+    std::vector<std::string> rows;
+    size_t start = 0;
+    for (size_t nl = text.find('\n'); nl != std::string::npos; nl = text.find('\n', start)) {
+        rows.push_back(text.substr(start, nl - start));
+        start = nl + 1;
+    }
+    rows.push_back(text.substr(start));
+    return rows;
+}
+
+/// The parenthesized mark at the end of a head row, or empty.
+std::string row_mark(const std::string& row) {
+    const size_t open = row.rfind('(');
+    return open == std::string::npos ? std::string{} : row.substr(open);
+}
+
 } // namespace
 
 TEST_CASE_METHOD(ToolCalRowsFixture,
@@ -343,18 +361,40 @@ TEST_CASE_METHOD(ToolCalRowsFixture,
 
     // The reference head and the head left out carry a mark after their
     // numbers; the measured heads end on their Z.
-    std::vector<std::string> rows;
-    size_t start = 0;
-    for (size_t nl = text.find('\n'); nl != std::string::npos; nl = text.find('\n', start)) {
-        rows.push_back(text.substr(start, nl - start));
-        start = nl + 1;
-    }
-    rows.push_back(text.substr(start));
+    const auto rows = alert_rows(text);
     REQUIRE(rows.size() == 5);
     CHECK(rows[1].back() == ')'); // head 0, the reference
     CHECK(rows[2].back() == ')'); // head 1, skipped
     CHECK(std::isdigit(static_cast<unsigned char>(rows[3].back())));
     CHECK(std::isdigit(static_cast<unsigned char>(rows[4].back())));
+    // The two marks say different things.
+    const std::string reference_mark = row_mark(rows[1]);
+    const std::string skipped_mark = row_mark(rows[2]);
+    CHECK(reference_mark != skipped_mark);
+    Modal::hide(dialog);
+    process_lvgl(50);
+
+    // A run that leaves the reference head out says both things about it.
+    for (const char* line :
+         {"// [CALIB] TS: ...", "// [CALIB] T0: Skipped (parameter T0=0)",
+          "// [CALIB] T1: X=14.890363 Y=213.422256 Z=1.594444", "// Calibration complete.",
+          "// T0: X=14.816852 Y=213.866394 Z=1.751736",
+          "// T1: X=14.890363 Y=213.422256 Z=1.594444",
+          "// T2: X=14.928038 Y=213.516876 Z=1.562153",
+          "// T3: X=15.059766 Y=213.420853 Z=1.753472"}) {
+        cal::report_progress_line(line);
+    }
+    process_lvgl(50);
+    dialog = Modal::get_top();
+    REQUIRE(dialog != nullptr);
+    message = lv_obj_find_by_name(dialog, "dialog_message");
+    REQUIRE(message != nullptr);
+    const auto both_rows = alert_rows(lv_label_get_text(message));
+    REQUIRE(both_rows.size() == 5);
+    const std::string both_mark = row_mark(both_rows[1]);
+    CHECK_FALSE(both_mark.empty());
+    CHECK(both_mark != reference_mark);
+    CHECK(both_mark != skipped_mark);
 
     cal::set_progress_sink(nullptr);
     Modal::hide(dialog);

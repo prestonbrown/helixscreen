@@ -6279,6 +6279,7 @@
   <translation tag="range {:.3f} mm" zh="范围 {:.3f} mm"/>
   <translation tag="ready to load" zh="可加载"/>
   <translation tag="reference" zh="基准"/>
+  <translation tag="reference, previous measurement" zh="基准，上次测量值"/>
   <translation tag="remaining" zh="剩余"/>
   <translation tag="remaining before clog detection triggers" zh="剩余即触发堵料检测"/>
   <translation tag="rendering" zh="渲染中"/>

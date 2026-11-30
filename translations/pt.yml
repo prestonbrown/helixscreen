@@ -6509,6 +6509,7 @@ translations:
   range {:.3f} mm: faixa {:.3f} mm
   ready to load: 'pronto para carregar'
   reference: 'referência'
+  reference, previous measurement: 'referência, medição anterior'
   remaining: restante
   remaining before clog detection triggers: restante antes da detecção de obstrução ser acionada
   rendering: renderizando

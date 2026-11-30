@@ -6509,6 +6509,7 @@ translations:
   range {:.3f} mm: 范围 {:.3f} mm
   ready to load: '可加载'
   reference: '基准'
+  reference, previous measurement: '基准，上次测量值'
   remaining: 剩余
   remaining before clog detection triggers: 剩余即触发堵料检测
   rendering: 渲染中

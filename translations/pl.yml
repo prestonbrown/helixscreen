@@ -6708,6 +6708,7 @@ translations:
   range {:.3f} mm: zakres {:.3f} mm
   ready to load: gotowy do załadowania
   reference: 'odniesienie'
+  reference, previous measurement: 'odniesienie, poprzedni pomiar'
   remaining: pozostało
   remaining before clog detection triggers: pozostało do zadziałania wykrywania zatoru
   rendering: renderowanie

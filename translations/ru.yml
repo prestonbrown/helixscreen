@@ -6601,6 +6601,7 @@ translations:
   range {:.3f} mm: диапазон {:.3f} мм
   ready to load: 'готов к загрузке'
   reference: 'эталон'
+  reference, previous measurement: 'эталон, прежнее измерение'
   remaining: осталось
   remaining before clog detection triggers: осталось до срабатывания обнаружения засора
   rendering: рендеринг

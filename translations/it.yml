@@ -6509,6 +6509,7 @@ translations:
   range {:.3f} mm: intervallo {:.3f} mm
   ready to load: 'pronto al caricamento'
   reference: 'riferimento'
+  reference, previous measurement: 'riferimento, misura precedente'
   remaining: rimanente
   remaining before clog detection triggers: rimanente prima che si attivi il rilevamento intasamento
   rendering: rendering

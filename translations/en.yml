@@ -6470,6 +6470,7 @@ translations:
   range {:.3f} mm: range {:.3f} mm
   ready to load: ready to load
   reference: reference
+  reference, previous measurement: reference, previous measurement
   remaining: remaining
   remaining before clog detection triggers: remaining before clog detection triggers
   rendering: rendering

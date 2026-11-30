@@ -135,8 +135,8 @@ std::optional<ChangerStep> changer_step(const std::string& line) {
 struct RunState {
     bool active = false;
     std::chrono::steady_clock::time_point last_line;
-    /// Heads this run measured; the rest kept their offsets.
-    std::vector<int> measured;
+    /// Heads this run said it left out.
+    std::vector<int> skipped;
     /// The run completed and its stored-position summary is still arriving.
     bool collecting_summary = false;
     std::chrono::steady_clock::time_point completed_at;
@@ -177,18 +177,38 @@ std::optional<ProgressEvent> summary_results(const RunState& run) {
         offset.y_um = head.y_um;
         offset.z_um = head.z_um;
         offset.reference = head.reference;
-        offset.measured =
-            std::find(run.measured.begin(), run.measured.end(), head.tool) != run.measured.end();
+        offset.skipped =
+            std::find(run.skipped.begin(), run.skipped.end(), head.tool) != run.skipped.end();
         event.offsets.push_back(offset);
     }
     return event;
 }
 
-/// Take one line of the stored-position summary. True when it belongs to one.
-bool collect_summary_line(const ChangerStep& step, std::chrono::steady_clock::time_point now) {
+/// Stop waiting for a summary that will not complete, saying why.
+void abandon_summary(const char* why) {
     RunState& run = run_state();
-    if (!run.collecting_summary || now - run.completed_at > kSummaryWindow) {
-        run.collecting_summary = false;
+    if (!run.collecting_summary) {
+        return;
+    }
+    run.collecting_summary = false;
+    spdlog::warn("[ToolOffsetCal] Stored-offset summary {} after {} of its lines; no results shown",
+                 why, run.stored.size());
+}
+
+/// Take one line of the stored-position summary. True when it belongs to one.
+/// The printer echoes the heads in order, T0 first, so a line out of that order
+/// or one whose numbers do not read ends the summary with nothing shown.
+bool collect_summary_line(const ChangerStep& step) {
+    RunState& run = run_state();
+    if (!run.collecting_summary) {
+        return false;
+    }
+    if (!step.x_um || !step.y_um || !step.z_um) {
+        abandon_summary("had an unreadable line");
+        return true;
+    }
+    if (step.tool != static_cast<int>(run.stored.size())) {
+        abandon_summary("went out of order");
         return false;
     }
     run.stored.push_back(step);
@@ -282,9 +302,16 @@ void set_progress_sink(ProgressSink sink) {
 }
 
 bool report_progress_line(const std::string& line, std::chrono::steady_clock::time_point now) {
-    if (const auto step = changer_step(line); step && step->kind == ChangerStep::Kind::Stored) {
-        return collect_summary_line(*step, now);
+    RunState& run = run_state();
+    if (run.collecting_summary && now - run.completed_at > kSummaryWindow) {
+        abandon_summary("expired");
     }
+    if (const auto step = changer_step(line); step && step->kind == ChangerStep::Kind::Stored) {
+        return collect_summary_line(*step);
+    }
+    // The summary follows the completion sentence with nothing between and
+    // nothing inside it, so any other line ends it.
+    abandon_summary("was cut into by another line");
     const auto event = parse_progress_line(line);
     if (!event) {
         return false;
@@ -296,7 +323,6 @@ bool report_progress_line(const std::string& line, std::chrono::steady_clock::ti
         }
         return true;
     }
-    RunState& run = run_state();
     if (run.active && now - run.last_line > kRunIdleTimeout) {
         run.active = false;
     }
@@ -310,13 +336,12 @@ bool report_progress_line(const std::string& line, std::chrono::steady_clock::ti
         run.stored.clear();
     } else {
         if (!run.active) {
-            run.measured.clear();
+            run.skipped.clear();
         }
         run.active = true;
-        run.collecting_summary = false;
         run.last_line = now;
-        if (event->kind == ProgressEvent::Kind::Measured && event->tool >= 0) {
-            run.measured.push_back(event->tool);
+        if (event->kind == ProgressEvent::Kind::Skipped && event->tool >= 0) {
+            run.skipped.push_back(event->tool);
         }
     }
     if (progress_sink()) {
@@ -327,7 +352,7 @@ bool report_progress_line(const std::string& line, std::chrono::steady_clock::ti
 
 void end_progress_run() {
     run_state().active = false;
-    run_state().collecting_summary = false;
+    abandon_summary("ended with the run");
 }
 
 Procedure resolve_procedure(const PrinterDiscovery& hw) {
