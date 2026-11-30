@@ -119,6 +119,23 @@ TEST_CASE("parse_version() handles invalid version strings", "[version][parse]")
     }
 }
 
+TEST_CASE("parse_version() rejects trailing garbage and a fourth number", "[version][parse]") {
+    // After the numbers comes a prerelease, build metadata or nothing.
+    CHECK_FALSE(parse_version("1abc").has_value());
+    CHECK_FALSE(parse_version("1.2abc").has_value());
+    CHECK_FALSE(parse_version("1.2.3abc").has_value());
+    CHECK_FALSE(parse_version("1..2").has_value());
+    // A fourth number is not a semantic version.
+    CHECK_FALSE(parse_version("1.2.3.4").has_value());
+    CHECK_FALSE(parse_version("1.2.3.4-beta").has_value());
+
+    // The forms the header lists still parse.
+    REQUIRE(parse_version("1").has_value());
+    REQUIRE(parse_version("1.2").has_value());
+    REQUIRE(parse_version("1.2.3-beta.1+sha.abc").has_value());
+    REQUIRE(parse_version("1.2.3  ").has_value());
+}
+
 // ============================================================================
 // Version comparison tests
 // ============================================================================
