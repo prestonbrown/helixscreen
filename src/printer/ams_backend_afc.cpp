@@ -375,7 +375,15 @@ nlohmann::json AmsBackendAfc::required_status_objects(const std::vector<std::str
                                                   "lanes",
                                                   "hubs",
                                                   "extruders",
-                                                  "buffers"});
+                                                  "buffers",
+                                                  "maps",
+                                                  "next_lane",
+                                                  "multiple_tool_mapping",
+                                                  "position_saved",
+                                                  "spoolman",
+                                                  "version"});
+    // next_lane names the incoming lane of a toolchange and changes only inside one,
+    // so it must be listed to reach pending_target_slot after the first snapshot.
     // "current_map" (AFC virtual tools) names which of a multi-tool lane's
     // T-commands is active. Older AFC does not publish it and Moonraker omits
     // what an object does not have, so asking for it is safe against every
@@ -416,8 +424,13 @@ nlohmann::json AmsBackendAfc::required_status_objects(const std::vector<std::str
                                                     "vendor_name",
                                                     "weight"});
     static const json hub_fields = json::array({"cut", "state", "afc_bowden_length"});
-    static const json buffer_fields = json::array(
-        {"state", "distance_to_fault", "error_sensitivity", "fault_detection_enabled", "lanes"});
+    // Every key parse_buffer() reads except fps_value: the buffer meter draws smoothed_fps
+    // against set_point, and the raw fps_value that feeds it changes as often with nothing
+    // showing it. The rest change only on a buffer switch or a fault-timer edge.
+    static const json buffer_fields =
+        json::array({"state", "distance_to_fault", "error_sensitivity", "fault_detection_enabled",
+                     "lanes", "active_lane", "fault_timer", "multiplier", "multiplier_high",
+                     "multiplier_low", "rotation_distance", "set_point", "smoothed_fps"});
     // Every key parse_afc_extruder() reads. on_shuttle is the only signal for
     // which head a toolchanger has mounted (#2191).
     static const json extruder_fields =

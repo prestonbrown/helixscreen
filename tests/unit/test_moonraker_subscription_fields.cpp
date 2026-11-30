@@ -336,6 +336,7 @@ TEST_CASE("Subscription: AFC objects narrow per type", "[moonraker][subscription
         REQUIRE(has_field(subs, "AFC", "lane_loaded"));
         REQUIRE(has_field(subs, "AFC", "system"));
         REQUIRE(has_field(subs, "AFC", "units"));
+        REQUIRE(has_field(subs, "AFC", "next_lane"));
     }
 
     SECTION("AFC_stepper / AFC_lane: parse_afc_stepper fields") {
@@ -430,7 +431,13 @@ TEST_CASE("Subscription: AFC field lists are exactly the parsers' inputs",
                                     "lanes",
                                     "hubs",
                                     "extruders",
-                                    "buffers"});
+                                    "buffers",
+                                    "maps",
+                                    "next_lane",
+                                    "multiple_tool_mapping",
+                                    "position_saved",
+                                    "spoolman",
+                                    "version"});
     const json stepper = json::array({"bed_temp",
                                       "buffer_status",
                                       "color",
@@ -470,7 +477,8 @@ TEST_CASE("Subscription: AFC field lists are exactly the parsers' inputs",
     CHECK(subs["AFC_hub turtle1"] == json::array({"cut", "state", "afc_bowden_length"}));
     CHECK(subs["AFC_buffer buffer1"] ==
           json::array({"state", "distance_to_fault", "error_sensitivity", "fault_detection_enabled",
-                       "lanes"}));
+                       "lanes", "active_lane", "fault_timer", "multiplier", "multiplier_high",
+                       "multiplier_low", "rotation_distance", "set_point", "smoothed_fps"}));
     CHECK(subs["AFC_extruder extruder"] ==
           json::array({"extruder_name", "is_standalone", "lane_loaded", "next_pickup", "on_shuttle",
                        "status", "tool_end_status", "tool_start_status"}));

@@ -26,7 +26,13 @@
     "lanes",
     "hubs",
     "extruders",
-    "buffers"
+    "buffers",
+    "maps",
+    "next_lane",
+    "multiple_tool_mapping",
+    "position_saved",
+    "spoolman",
+    "version"
   ],
   "AFC_BoxTurtle Turtle_1": [
     "lanes",
@@ -47,7 +53,15 @@
     "distance_to_fault",
     "error_sensitivity",
     "fault_detection_enabled",
-    "lanes"
+    "lanes",
+    "active_lane",
+    "fault_timer",
+    "multiplier",
+    "multiplier_high",
+    "multiplier_low",
+    "rotation_distance",
+    "set_point",
+    "smoothed_fps"
   ],
   "AFC_extruder extruder": [
     "extruder_name",
