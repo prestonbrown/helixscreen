@@ -317,8 +317,8 @@ string(STRIP "${HELIX_VERSION}" HELIX_VERSION)
 # The numeric fields come from the version's core triple only. A prerelease or
 # build suffix has to be cut off first: splitting the full string on "." puts
 # "0-beta" in the patch field, which reaches every translation unit as
-# -DHELIX_VERSION_PATCH=0-beta, and helix_version_at_least() compares that as an
-# integer. Mirrors the HELIX_VERSION_CORE rule in the top-level Makefile.
+# -DHELIX_VERSION_PATCH=0-beta, where any comparison of it as an integer
+# fails to compile. Mirrors the HELIX_VERSION_CORE rule in the top-level Makefile.
 string(REGEX MATCH "^([0-9]+)\\.([0-9]+)\\.([0-9]+)" _helix_version_core "${HELIX_VERSION}")
 if(NOT _helix_version_core)
     message(FATAL_ERROR "VERSION.txt does not start with a MAJOR.MINOR.PATCH triple: '${HELIX_VERSION}'")

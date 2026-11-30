@@ -217,8 +217,8 @@ HELIX_VERSION := $(shell cat VERSION.txt 2>/dev/null || echo "0.0.0")
 # The numeric fields come from the version's core triple, with any prerelease or
 # build suffix cut off first. Splitting the full string on "." puts "0-beta" in
 # the patch field, and that reaches every translation unit as
-# -DHELIX_VERSION_PATCH=0-beta, where helix_version_at_least() compares it as an
-# integer and nothing compiles.
+# -DHELIX_VERSION_PATCH=0-beta, where any comparison of it as an integer fails
+# to compile.
 HELIX_VERSION_CORE := $(firstword $(subst +, ,$(firstword $(subst -, ,$(HELIX_VERSION)))))
 HELIX_VERSION_MAJOR := $(word 1,$(subst ., ,$(HELIX_VERSION_CORE)))
 HELIX_VERSION_MINOR := $(word 2,$(subst ., ,$(HELIX_VERSION_CORE)))
