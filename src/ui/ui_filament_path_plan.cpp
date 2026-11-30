@@ -651,8 +651,14 @@ void append_trunk(PathPlan& plan, Route& r, const Lane& lane, const LinearHubFra
                        empty);
         route_append(r, filled, lane.style(PathSegment::OUTPUT));
         route_append(r, empty, short_of.style(PathSegment::OUTPUT));
-    } else {
+    } else if (is_segment_active(PathSegment::TOOLHEAD, lane.reached)) {
         route_append(r, piece, lane.style(PathSegment::OUTPUT));
+    } else {
+        // The hub reading says nothing about the run below it: the bowden fills
+        // once the toolhead sensor reads.
+        Lane short_of = lane;
+        short_of.reached = PathSegment::HUB;
+        route_append(r, piece, short_of.style(PathSegment::OUTPUT));
     }
 
     if (bypass_on_trunk) {
@@ -834,7 +840,7 @@ void plan_linear_hub(const LinearHubFrame& f, const FilamentPathData& data, cons
     const float cx = (float)f.center_x;
 
     out.buffer_has_filament =
-        active >= 0 && !data.bypass_active && is_segment_active(PathSegment::OUTPUT, f.fil_seg);
+        active >= 0 && !data.bypass_active && is_segment_active(PathSegment::TOOLHEAD, f.fil_seg);
     out.buffer_fill = f.active_color;
 
     for (int i = 0; i < n; i++) {

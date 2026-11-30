@@ -818,17 +818,17 @@ TEST_CASE("FilamentPath plan: sensor bands only where the unit reports the senso
     }
 }
 
-TEST_CASE("FilamentPath plan: filament stuck in the hub with no lane fills the idle trunk",
+TEST_CASE("FilamentPath plan: filament stuck in the hub with no lane marks only the hub output",
           "[filament-path][plan][stuck]") {
     auto d = make_data(helix::PathTopology::HUB);
     REQUIRE(d->active_slot < 0);
 
-    SECTION("the hub sensor reads filament: filled as far as the hub output, plain walls") {
+    SECTION("the hub sensor reads filament: only its band shows it, the bowden stays empty") {
         d->hub_sensor_triggered = true;
         const PathPlan& plan = plan_for(*d);
         REQUIRE(plan.trunk_route >= 0);
         const Route& t = plan.routes[plan.trunk_route];
-        CHECK(t.style[0].filled);
+        CHECK_FALSE(t.style[0].filled);
         CHECK(t.style[0].wall == TubeWall::Plain);
         CHECK_FALSE(t.style[t.path.count - 1].filled); // not into the toolhead
         const SensorBand* out = band_at(plan, 200, 140);
@@ -952,7 +952,7 @@ TEST_CASE("FilamentPath plan: bowden progress fills the output tube in proportio
         REQUIRE(f.count > 0);
         return seg_end(f.segs[f.count - 1]).y;
     };
-    CHECK(filled_end_y(-1) == Catch::Approx(232).margin(0.5));
+    CHECK(filled_end_y(-1) == Catch::Approx(140).margin(0.5)); // no progress: only the hub fills
     CHECK(filled_end_y(100) == Catch::Approx(232).margin(0.5));
     CHECK(filled_end_y(50) == Catch::Approx(186).margin(0.5));
     CHECK(filled_end_y(25) == Catch::Approx(163).margin(0.5));
@@ -963,6 +963,32 @@ TEST_CASE("FilamentPath plan: bowden progress fills the output tube in proportio
     const PathPlan& plan = plan_for(*d);
     const pg::FilamentPath f = filled_prefix(plan.routes[plan.active_route]);
     CHECK(seg_end(f.segs[f.count - 1]).y > 232);
+}
+
+TEST_CASE("FilamentPath plan: the bowden fills once the toolhead sensor reads, not the hub",
+          "[filament-path][plan][bowden]") {
+    auto d = make_data(helix::PathTopology::HUB);
+    d->bowden_fill = -1;
+
+    // The hub reads and the toolhead sensor is clear: the bowden holds no filament.
+    load_active(*d, 1, PathSegment::OUTPUT);
+    {
+        const PathPlan& plan = plan_for(*d);
+        const pg::FilamentPath f = filled_prefix(plan.routes[plan.active_route]);
+        REQUIRE(f.count > 0);
+        CHECK(seg_end(f.segs[f.count - 1]).y == Catch::Approx(140).margin(0.5));
+        CHECK_FALSE(plan.buffer_has_filament);
+    }
+
+    // The toolhead sensor reads: the bowden is full to the merge.
+    load_active(*d, 1, PathSegment::TOOLHEAD);
+    {
+        const PathPlan& plan = plan_for(*d);
+        const pg::FilamentPath f = filled_prefix(plan.routes[plan.active_route]);
+        REQUIRE(f.count > 0);
+        CHECK(seg_end(f.segs[f.count - 1]).y >= 232);
+        CHECK(plan.buffer_has_filament);
+    }
 }
 
 TEST_CASE("FilamentPath plan: a buffer fault tints the buffer box, not the hub",
