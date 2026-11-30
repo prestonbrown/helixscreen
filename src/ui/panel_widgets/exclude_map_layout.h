@@ -78,9 +78,9 @@ struct ExcludeMapVerdict {
     bool placeholder = false;
     /// The map draws: Column and up, with objects to draw.
     bool show_map = false;
-    /// Full: the "Skip objects..." button that opens the full map.
+    /// Full and Large: the "Skip objects..." button that opens the full map.
     bool show_skip_button = false;
-    /// Wide and Full name the object printing now.
+    /// Wide, Full and Large name the object printing now.
     bool show_name = false;
 };
 
