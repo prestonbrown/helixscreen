@@ -1863,52 +1863,51 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
         lowest_start = std::max(lowest_start, start);
     }
     CHECK(path->lane_entry_offset + g.y1 == lowest_start);
-    // The readout tucks low over the drawing's end, clear of the last number.
+    // The readout stands over the drawing where it has the room: right of the labels over the
+    // unit, above the unit in its own columns, whole inside what shows of the view.
     lv_obj_t* pill = lv_obj_find_by_name(panel_obj_, "env_indicator");
     REQUIRE(pill != nullptr);
     REQUIRE_FALSE(lv_obj_is_hidden(pill));
-    lv_area_t pa, last;
+    lv_area_t pa, view;
     lv_obj_get_coords(pill, &pa);
-    lv_obj_get_coords(lv_obj_get_child(badges, -1), &last);
-    const int32_t tuck = theme_manager_get_spacing("space_sm");
-    CHECK(pa.x1 > last.x2);
-    // At the drawing's foot, or the view's bottom where the foot stands lower.
-    lv_area_t view;
-    lv_obj_get_coords(lv_obj_get_parent(pill), &view);
-    // At the drawing's foot, or the view's bottom where the foot stands lower, risen clear of
-    // the bypass spool below it where it would stand on it.
-    const int32_t rest = std::min(aa.y1 + drawn.y2 + tuck, view.y2);
-    lv_area_t spool;
-    REQUIRE(helix::ui::bypass_spool_drawn_area(
-        lv_obj_get_parent(lv_obj_find_by_name(panel_obj_, "path_canvas")), &spool));
-    CAPTURE(rest, spool.x1, spool.y1, spool.x2, spool.y2);
-    const int32_t gap = theme_manager_get_spacing("space_xs");
-    const bool over_spool = pa.x2 + gap >= spool.x1 && spool.x2 + gap >= pa.x1;
-    REQUIRE(over_spool);
-    CHECK(pa.y2 == std::min(rest, spool.y1 - gap));
-    // The spool's label appearing above it lifts the pill clear of that too, and going away
-    // lets it back down; asking again changes nothing.
+    REQUIRE(helix::ui::ams_detail_layout::shown_area(lv_obj_get_parent(pill), view));
+    CAPTURE(pa.x1, pa.y1, pa.x2, pa.y2, view.x1, view.y1, view.x2, view.y2);
+    CHECK((pa.x1 >= view.x1 && pa.x2 <= view.x2 && pa.y1 >= view.y1 && pa.y2 <= view.y2));
+    std::vector<int32_t> tops;
+    REQUIRE(helix::ui::unit_art_column_tops(art, tops));
+    int32_t unit_top = INT32_MAX;
+    for (int32_t x = std::max(pa.x1, aa.x1);
+         x <= std::min<int32_t>(pa.x2, aa.x1 + (int32_t)tops.size() - 1); ++x)
+        if (tops[(size_t)(x - aa.x1)] >= 0)
+            unit_top = std::min(unit_top, aa.y1 + tops[(size_t)(x - aa.x1)]);
+    REQUIRE(unit_top != INT32_MAX);
+    CHECK(pa.y2 < unit_top);
+    int32_t labels_end = INT32_MIN;
+    lv_obj_t* labels = lv_obj_find_by_name(panel_obj_, "labels_layer");
+    REQUIRE(labels != nullptr);
+    for (uint32_t i = 0; i < lv_obj_get_child_count(labels); ++i) {
+        lv_obj_t* l = lv_obj_get_child(labels, (int32_t)i);
+        if (lv_obj_is_hidden(l) || !lv_obj_check_type(l, &lv_label_class))
+            continue;
+        lv_area_t la;
+        lv_obj_get_coords(l, &la);
+        const int32_t text = helix::ui::text_width(lv_label_get_text(l),
+                                                   lv_obj_get_style_text_font(l, LV_PART_MAIN));
+        labels_end = std::max(labels_end, (la.x1 + la.x2) / 2 + text / 2);
+    }
+    REQUIRE(labels_end != INT32_MIN);
+    CHECK(pa.x1 > labels_end);
+    // The bypass spool far below it, its label coming and going, leaves it where it is.
     lv_obj_t* canvas = lv_obj_find_by_name(panel_obj_, "path_canvas");
     lv_obj_t* material = lv_obj_find_by_name(lv_obj_get_parent(canvas), "bypass_material_label");
     REQUIRE(material != nullptr);
     lv_label_set_text(material, "PLA");
     lv_obj_set_hidden(material, false);
     helix::ui::ams_detail_keep_env_pill_clear(canvas);
-    helix::ui::ams_detail_keep_env_pill_clear(canvas);
     lv_obj_update_layout(test_screen());
-    lv_area_t with_label;
-    REQUIRE(helix::ui::bypass_spool_drawn_area(lv_obj_get_parent(canvas), &with_label));
-    lv_area_t lifted;
-    lv_obj_get_coords(pill, &lifted);
-    CAPTURE(with_label.y1, lifted.y2);
-    CHECK(lifted.y2 == std::min(rest, with_label.y1 - gap));
-    lv_obj_set_hidden(material, true);
-    helix::ui::ams_detail_keep_env_pill_clear(canvas);
-    lv_obj_update_layout(test_screen());
-    lv_area_t back;
-    lv_obj_get_coords(pill, &back);
-    CHECK(back.y2 == pa.y2);
-    CHECK(pa.x2 <= view.x2);
+    lv_area_t after;
+    lv_obj_get_coords(pill, &after);
+    CHECK((after.x1 == pa.x1 && after.y1 == pa.y1));
 }
 
 TEST_CASE_METHOD(
@@ -2068,6 +2067,52 @@ TEST_CASE("The environment pill rises clear of what stands below it, and only th
     CHECK(env_pill_lift(pill, {243, 138, 290, 170}, 4, kTop) == 6);
     // It rises no higher than the view's top.
     CHECK(env_pill_lift(pill, {220, 110, 270, 180}, 4, 95) == 5);
+}
+
+TEST_CASE("The environment pill stands over the unit right of its labels, whole, or not at all",
+          "[ams][tray]") {
+    using helix::ui::ams_detail_layout::env_pill_over_unit;
+    using helix::ui::ams_detail_layout::EnvPillRoom;
+    // The last label's text and its leader down to the spool, ending at x = 130.
+    lv_area_t keep[3] = {{100, 10, 130, 25}, {114, 27, 116, 80}, {0, 0, -1, -1}};
+    EnvPillRoom room{{0, 0, 300, 200}, 130, 4, keep, 2};
+    const auto at = [](int32_t top) { return [top](int32_t, int32_t) { return top; }; };
+    lv_area_t out{};
+    // A gap right of the labels, its foot a gap above the unit in its columns.
+    REQUIRE(env_pill_over_unit(40, 30, room, at(90), out));
+    CHECK(out.x1 == 135);
+    CHECK(out.x2 == 174);
+    CHECK(out.y2 == 85);
+    CHECK(out.y1 == 56);
+    // The unit's own outline in the pill's columns sets its foot.
+    int32_t asked_x1 = 0, asked_x2 = 0;
+    REQUIRE(env_pill_over_unit(
+        40, 30, room,
+        [&](int32_t x1, int32_t x2) {
+            asked_x1 = x1;
+            asked_x2 = x2;
+            return 60;
+        },
+        out));
+    CHECK(asked_x1 == 135);
+    CHECK(asked_x2 == 174);
+    CHECK(out.y2 == 55);
+    // Past the view's right edge, above its top, over a keep-out, or over nothing drawn: no
+    // room there.
+    lv_area_t before = out;
+    room.view.x2 = 170;
+    CHECK_FALSE(env_pill_over_unit(40, 30, room, at(90), out));
+    room.view.x2 = 300;
+    CHECK_FALSE(env_pill_over_unit(40, 30, room, at(30), out));
+    keep[2] = {176, 60, 190, 70};
+    room.keep_out_n = 3;
+    CHECK_FALSE(env_pill_over_unit(40, 30, room, at(90), out));
+    keep[2] = {179, 60, 190, 70};
+    CHECK(env_pill_over_unit(40, 30, room, at(90), out));
+    room.keep_out_n = 2;
+    before = out;
+    CHECK_FALSE(env_pill_over_unit(40, 30, room, at(INT32_MAX), out));
+    CHECK((out.x1 == before.x1 && out.y1 == before.y1));
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "The bypass spool's drawn area is its box and its shown label",

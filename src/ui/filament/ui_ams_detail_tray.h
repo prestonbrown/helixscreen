@@ -72,6 +72,12 @@ struct TrayState {
     helix::ui::WidgetRef slot_grid, slot_tray, badge_layer, env_indicator;
     // How far the environment pill stands raised over its place to clear the bypass spool.
     int32_t env_pill_lift = 0;
+    // Over a drawn unit, the environment pill's offset at its place by the unit's foot, where it
+    // stands when no room above the last lane holds it (ams_detail_layout::settle_env_pill()).
+    bool env_pill_home_valid = false;
+    int32_t env_pill_home_dx = 0;
+    int32_t env_pill_home_dy = 0;
+    int32_t env_pill_home_h = 0; // its height when that place was found: it grows from its foot
     float label_x[kAmsDetailMaxSlots] = {};
     float tick_end_y[kAmsDetailMaxSlots] = {};
     int32_t label_bottom = 0;

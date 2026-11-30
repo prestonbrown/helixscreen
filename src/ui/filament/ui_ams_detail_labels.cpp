@@ -688,6 +688,168 @@ bool areas_touch(const lv_area_t& a, const lv_area_t& b) {
 }
 } // namespace
 
+bool shown_area(lv_obj_t* obj, lv_area_t& out) {
+    bool any = false;
+    // Up to the view's column: past it the panel may still be sliding into the screen.
+    lv_obj_t* column = view_column(obj);
+    for (lv_obj_t* a = obj; a; a = a == column ? nullptr : lv_obj_get_parent(a)) {
+        if (a != obj && lv_obj_is_overflow_visible(a))
+            continue;
+        lv_area_t own;
+        lv_obj_get_coords(a, &own);
+        if (any)
+            out = {std::max(out.x1, own.x1), std::max(out.y1, own.y1), std::min(out.x2, own.x2),
+                   std::min(out.y2, own.y2)};
+        else
+            out = own;
+        any = true;
+        if (out.x1 > out.x2 || out.y1 > out.y2)
+            return false;
+    }
+    return any;
+}
+
+namespace {
+/// The topmost row the drawn unit covers in columns @p x1 to @p x2 (absolute), INT32_MAX where
+/// it covers none: read from its flattened image, else the box it is drawn in.
+class UnitTops {
+  public:
+    explicit UnitTops(lv_obj_t* art) {
+        lv_obj_get_coords(art, &art_);
+        lv_area_t drawn;
+        if (!helix::ui::unit_art_drawn_area(art, drawn))
+            drawn = {0, 0, -1, -1};
+        box_ = {art_.x1 + drawn.x1, art_.y1 + drawn.y1, art_.x1 + drawn.x2, art_.y1 + drawn.y2};
+        image_ = helix::ui::unit_art_column_tops(art, tops_);
+    }
+
+    bool from_image() const {
+        return image_;
+    }
+
+    int32_t top_in(int32_t x1, int32_t x2) const {
+        if (!image_)
+            return x1 <= box_.x2 && x2 >= box_.x1 ? box_.y1 : INT32_MAX;
+        int32_t top = INT32_MAX;
+        const int32_t from = std::max(x1, art_.x1);
+        const int32_t to = std::min<int32_t>(x2, art_.x1 + (int32_t)tops_.size() - 1);
+        for (int32_t x = from; x <= to; ++x) {
+            const int32_t y = tops_[static_cast<size_t>(x - art_.x1)];
+            if (y >= 0)
+                top = std::min(top, art_.y1 + y);
+        }
+        return top;
+    }
+
+  private:
+    lv_area_t art_{};
+    lv_area_t box_{};
+    std::vector<int32_t> tops_;
+    bool image_ = false;
+};
+} // namespace
+
+void settle_env_pill() {
+    lv_obj_t* pill = s_tray.env_indicator;
+    lv_obj_t* art = s_tray.art_obj;
+    lv_obj_t* container = s_tray.container;
+    if (!pill || lv_obj_is_hidden(pill) || !s_tray.art || !s_tray.env_pill_home_valid || !art ||
+        !container)
+        return;
+    // At its foot it keeps any lift clear of the bypass spool (keep_env_pill_clear_of_bypass()).
+    // DECLARATIVE_OK: measured layout; the pill's place depends on the drawn unit and labels
+    lv_obj_set_style_translate_x(pill, s_tray.env_pill_home_dx, LV_PART_MAIN);
+    lv_obj_set_style_translate_y(pill, s_tray.env_pill_home_dy - s_tray.env_pill_lift,
+                                 LV_PART_MAIN);
+    lv_obj_update_layout(pill);
+    lv_area_t home, view;
+    lv_obj_get_coords(pill, &home);
+    if (!shown_area(lv_obj_get_parent(pill), view))
+        return;
+    // Its foot stays where it was placed as it grows, and it stays whole inside the view.
+    int32_t dx = 0;
+    int32_t dy = s_tray.env_pill_home_h - lv_area_get_height(&home);
+    if (home.x2 > view.x2)
+        dx = view.x2 - home.x2;
+    if (home.x1 + dx < view.x1)
+        dx = view.x1 - home.x1;
+    if (home.y2 + dy > view.y2)
+        dy = view.y2 - home.y2;
+    if (home.y1 + dy < view.y1)
+        dy = view.y1 - home.y1;
+    if (dx != 0 || dy != 0) {
+        lv_obj_set_style_translate_x(pill, lv_obj_get_style_translate_x(pill, LV_PART_MAIN) + dx,
+                                     LV_PART_MAIN);
+        lv_obj_set_style_translate_y(pill, lv_obj_get_style_translate_y(pill, LV_PART_MAIN) + dy,
+                                     LV_PART_MAIN);
+        lv_area_move(&home, dx, dy);
+    }
+    lv_area_t c;
+    lv_obj_get_coords(container, &c);
+    // The labels' texts and their leaders: the pill stands right of them all.
+    lv_area_t keep[2 * kAmsDetailMaxSlots];
+    int kept = 0;
+    int32_t left = INT32_MIN;
+    for (int i = 0; i < s_tray.lane_count; ++i) {
+        lv_obj_t* slot = s_tray.slot[i];
+        lv_obj_t* label = slot ? ui_ams_slot_get_material_label(slot) : nullptr;
+        if (!label || lv_obj_is_hidden(label) || lv_obj_get_parent(label) != s_tray.labels_layer)
+            continue;
+        lv_area_t la;
+        lv_obj_get_coords(label, &la);
+        const int32_t half = shown_text_width(label) / 2;
+        const int32_t mid = (la.x1 + la.x2) / 2;
+        keep[kept] = {std::max(la.x1, mid - half), la.y1, std::min(la.x2, mid + half), la.y2};
+        left = std::max(left, keep[kept++].x2);
+    }
+    for (int j = 0; j < s_tray.leader_count; ++j) {
+        const tray::PointF* leader = s_tray.leader[j];
+        const int32_t x = c.x1 + (int32_t)std::lround(leader[0].x);
+        keep[kept++] = {x - 1, c.y1 + (int32_t)std::lround(leader[0].y), x + 1,
+                        c.y1 + (int32_t)std::lround(leader[2].y)};
+        left = std::max(left, x + 1);
+    }
+    if (left == INT32_MIN)
+        return;
+    const EnvPillRoom room{view, left, theme_manager_get_spacing("space_xs"), keep, kept};
+    const UnitTops unit(art);
+    lv_area_t spot;
+    const bool over = env_pill_over_unit(
+        lv_area_get_width(&home), lv_area_get_height(&home), room,
+        [&](int32_t x1, int32_t x2) { return unit.top_in(x1, x2); }, spot);
+    spdlog::debug("[AmsDetail] Env pill {}x{}: view x {}..{} y {}..{}, labels end {}, unit top "
+                  "{} ({}), {}",
+                  lv_area_get_width(&home), lv_area_get_height(&home), view.x1, view.x2, view.y1,
+                  view.y2, left,
+                  unit.top_in(left + room.gap + 1, left + room.gap + lv_area_get_width(&home)),
+                  unit.from_image() ? "drawn" : "box",
+                  over ? fmt::format("over the unit at ({}, {})..({}, {})", spot.x1, spot.y1,
+                                     spot.x2, spot.y2)
+                       : std::string("no room over the unit: at its foot"));
+    if (!over)
+        return;
+    // Over the unit it stands clear of the bypass spool below it: no lift.
+    lv_obj_set_style_translate_x(
+        pill, lv_obj_get_style_translate_x(pill, LV_PART_MAIN) + spot.x1 - home.x1, LV_PART_MAIN);
+    lv_obj_set_style_translate_y(
+        pill, lv_obj_get_style_translate_y(pill, LV_PART_MAIN) + spot.y1 - home.y1, LV_PART_MAIN);
+    s_tray.env_pill_lift = 0;
+}
+
+namespace {
+bool s_env_pill_queued = false;
+} // namespace
+
+void env_pill_resized_cb(lv_event_t* /*e*/) {
+    if (s_env_pill_queued)
+        return;
+    s_env_pill_queued = true;
+    helix::ui::queue_update("AmsDetail::env_pill", [] {
+        s_env_pill_queued = false;
+        settle_env_pill();
+    });
+}
+
 /// Lays the labels over the unit out from s_tray: which lanes show one (an empty lane's "+"
 /// badge says it), each over its own spool, centered where the room allows, in the fewest rows
 /// (cycling label by label) that give every label its text or at least a few readable
@@ -976,6 +1138,7 @@ void relabel_if_lanes_changed() {
     if (!changed)
         return;
     const int32_t highest = place_unit_labels();
+    settle_env_pill();
     lv_area_t c;
     lv_obj_get_coords(s_tray.container, &c);
     bool relayout = highest != INT32_MAX && highest < c.y1;
@@ -1054,7 +1217,8 @@ void keep_env_pill_clear_of_bypass(lv_obj_t* canvas) {
     lv_obj_update_layout(pill);
     lv_area_t a, view;
     lv_obj_get_coords(pill, &a);
-    lv_obj_get_coords(lv_obj_get_parent(pill), &view);
+    if (!shown_area(lv_obj_get_parent(pill), view))
+        lv_obj_get_coords(lv_obj_get_parent(pill), &view);
     const int32_t lift = env_pill_lift(a, spool, theme_manager_get_spacing("space_xs"), view.y1);
     if (lift <= 0)
         return;

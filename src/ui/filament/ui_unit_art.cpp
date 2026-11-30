@@ -1010,22 +1010,55 @@ namespace {
 constexpr uint8_t kArtBodyAlpha = 64;
 } // namespace
 
-bool unit_art_row_right_edges(lv_obj_t* art, std::vector<int32_t>& out) {
+namespace {
+/// @p art's flattened image at its current size, or null while it has none at that size.
+const lv_draw_buf_t* flat_image(lv_obj_t* art) {
     if (!unit_art_is_flattened(art))
-        return false;
+        return nullptr;
     const lv_draw_buf_t* buf = data_of(art)->flat_buf;
-    const int32_t w = buf->header.w;
-    const int32_t h = buf->header.h;
     // An image from before a resize would put its rows in the wrong place.
     lv_obj_update_layout(art);
-    if (w != lv_obj_get_width(art) || h != lv_obj_get_height(art))
+    if ((int32_t)buf->header.w != lv_obj_get_width(art) ||
+        (int32_t)buf->header.h != lv_obj_get_height(art))
+        return nullptr;
+    return buf;
+}
+
+bool is_body(const lv_draw_buf_t* buf, int32_t x, int32_t y) {
+    const auto* row = static_cast<const uint8_t*>(lv_draw_buf_goto_xy(buf, 0, y));
+    return row[x * 4 + 3] >= kArtBodyAlpha;
+}
+} // namespace
+
+bool unit_art_row_right_edges(lv_obj_t* art, std::vector<int32_t>& out) {
+    const lv_draw_buf_t* buf = flat_image(art);
+    if (!buf)
         return false;
+    const int32_t w = buf->header.w;
+    const int32_t h = buf->header.h;
     out.assign(static_cast<size_t>(h), -1);
     for (int32_t y = 0; y < h; ++y) {
-        const auto* row = static_cast<const uint8_t*>(lv_draw_buf_goto_xy(buf, 0, y));
         for (int32_t x = w - 1; x >= 0; --x) {
-            if (row[x * 4 + 3] >= kArtBodyAlpha) {
+            if (is_body(buf, x, y)) {
                 out[static_cast<size_t>(y)] = x;
+                break;
+            }
+        }
+    }
+    return true;
+}
+
+bool unit_art_column_tops(lv_obj_t* art, std::vector<int32_t>& out) {
+    const lv_draw_buf_t* buf = flat_image(art);
+    if (!buf)
+        return false;
+    const int32_t w = buf->header.w;
+    const int32_t h = buf->header.h;
+    out.assign(static_cast<size_t>(w), -1);
+    for (int32_t x = 0; x < w; ++x) {
+        for (int32_t y = 0; y < h; ++y) {
+            if (is_body(buf, x, y)) {
+                out[static_cast<size_t>(x)] = y;
                 break;
             }
         }

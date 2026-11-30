@@ -773,6 +773,11 @@ void attach_tray_draw_cbs(const AmsDetailWidgets& w) {
         lv_obj_remove_event_cb(w.labels_layer, leader_draw_cb);
         lv_obj_add_event_cb(w.labels_layer, leader_draw_cb, LV_EVENT_DRAW_MAIN, nullptr);
     }
+    // The pill's readings arrive after it is placed and change its size: it is placed again.
+    if (w.env_indicator) {
+        lv_obj_remove_event_cb(w.env_indicator, env_pill_resized_cb);
+        lv_obj_add_event_cb(w.env_indicator, env_pill_resized_cb, LV_EVENT_SIZE_CHANGED, nullptr);
+    }
 }
 
 /// The spools as laid out, measured from rest (the art view shifts each spool's holder onto its
@@ -1024,8 +1029,10 @@ void offset_env_pill(lv_obj_t* pill, int32_t dx, int32_t dy) {
     lv_obj_set_style_translate_y(pill, dy, LV_PART_MAIN);
 }
 
-/// Places the environment pill against the unit: on art at the drawing's right end level with
-/// its foot (over the end, whole, where the row has no room beside it); in a housing low and
+/// Places the environment pill against the unit: on art right of the labels over the unit and
+/// above its last lane where that holds it whole (settle_env_pill()), else at the drawing's
+/// right end level with its foot (over the end, whole, where the row has no room beside it),
+/// inside what shows of the view either way; in a housing low and
 /// tucked over the end of the body, where it covers neither a spool nor the lid's outline; in
 /// the generic box as tall as the box, right of the lanes' badges (@p badge_end).
 void place_env_pill(lv_obj_t* pill, lv_point_t origin, const UnitViewArt* art, bool shell,
@@ -1033,17 +1040,25 @@ void place_env_pill(lv_obj_t* pill, lv_point_t origin, const UnitViewArt* art, b
     if (!pill || lv_obj_is_hidden(pill))
         return;
     s_tray.env_pill_lift = 0;
+    s_tray.env_pill_home_valid = false;
     const int32_t tuck = theme_manager_get_spacing("space_sm");
     if (art) {
         const lv_area_t a = rest_env_pill(pill, LV_SIZE_CONTENT);
+        s_tray.env_pill_home_h = lv_area_get_height(&a);
         int32_t left = origin.x + std::max<int32_t>(art->drawn.x2 - tuck,
                                                     (int32_t)std::lround(badge_end) + tuck);
         int32_t bottom = origin.y + art->drawn.y2 + tuck;
+        // Held to what shows of the view, so no clipping ancestor cuts it.
         lv_area_t view;
-        lv_obj_get_coords(lv_obj_get_parent(pill), &view);
-        left = std::max(view.x1, std::min(left, view.x2 - lv_area_get_width(&a)));
-        bottom = std::min(bottom, view.y2);
-        offset_env_pill(pill, left - a.x1, bottom - a.y2);
+        if (!shown_area(lv_obj_get_parent(pill), view))
+            lv_obj_get_coords(lv_obj_get_parent(pill), &view);
+        left = std::max(view.x1, std::min(left, view.x2 - lv_area_get_width(&a) + 1));
+        bottom = std::max(view.y1 + lv_area_get_height(&a) - 1, std::min(bottom, view.y2));
+        s_tray.env_pill_home_dx = left - a.x1;
+        s_tray.env_pill_home_dy = bottom - a.y2;
+        s_tray.env_pill_home_valid = true;
+        offset_env_pill(pill, s_tray.env_pill_home_dx, s_tray.env_pill_home_dy);
+        settle_env_pill();
     } else if (shell) {
         const lv_area_t a = rest_env_pill(pill, LV_SIZE_CONTENT);
         const int32_t left =

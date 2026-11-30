@@ -12,6 +12,7 @@
 #include "ams_tray_projection.h"
 #include "lvgl/lvgl.h"
 
+#include <algorithm>
 #include <cstdint>
 
 namespace helix {
@@ -74,5 +75,55 @@ void unit_view_lane_changed(void* user);
 /// standing below it, where the two overlap, each side grown by @p gap: never past @p top, and
 /// 0 where they do not overlap or @p keep_out stands higher than the pill.
 int32_t env_pill_lift(const lv_area_t& pill, const lv_area_t& keep_out, int32_t gap, int32_t top);
+
+/// The room the environment pill takes over a drawn unit: right of the labels over it.
+struct EnvPillRoom {
+    lv_area_t view{}; ///< what shows of the unit view: the pill stands wholly inside it
+    int32_t left = 0; ///< the last label's text and its leader end here
+    int32_t gap = 0;  ///< the pill keeps this far from all of them
+    const lv_area_t* keep_out = nullptr; ///< labels' texts and leaders, @p keep_out_n of them
+    int keep_out_n = 0;
+};
+
+/// Where the environment pill @p w by @p h stands over a drawn unit: a gap right of
+/// @p room.left, its bottom a gap above the unit as drawn in its columns (@p unit_top(x1, x2),
+/// INT32_MAX where it draws nothing there), wholly inside @p room.view and a gap clear of every
+/// keep-out. False, @p out untouched, where it does not fit whole there or the unit draws
+/// nothing under it.
+template <typename UnitTop>
+bool env_pill_over_unit(int32_t w, int32_t h, const EnvPillRoom& room, UnitTop unit_top,
+                        lv_area_t& out) {
+    // A gap clear of something is @p room.gap pixels between the two.
+    const int32_t x1 = room.left + room.gap + 1;
+    const int32_t x2 = x1 + w - 1;
+    if (w <= 0 || h <= 0 || x1 < room.view.x1 || x2 > room.view.x2)
+        return false;
+    const int32_t under = unit_top(x1, x2);
+    if (under == INT32_MAX)
+        return false;
+    const int32_t y2 = std::min(room.view.y2, under - room.gap - 1);
+    const lv_area_t spot{x1, y2 - h + 1, x2, y2};
+    if (spot.y1 < room.view.y1)
+        return false;
+    for (int i = 0; i < room.keep_out_n; ++i) {
+        const lv_area_t& k = room.keep_out[i];
+        if (k.x1 - room.gap <= spot.x2 && k.x2 + room.gap >= spot.x1 &&
+            k.y1 - room.gap <= spot.y2 && k.y2 + room.gap >= spot.y1)
+            return false;
+    }
+    out = spot;
+    return true;
+}
+
+/// What shows of @p obj: its box cut to every clipping ancestor's (one without
+/// LV_OBJ_FLAG_OVERFLOW_VISIBLE) up to the view's column. False where nothing of it shows.
+bool shown_area(lv_obj_t* obj, lv_area_t& out);
+
+/// Stands the environment pill over a drawn unit where env_pill_over_unit() finds it room
+/// right of the labels and above the last lane, else at its place by the unit's foot. Run
+/// whenever the labels over the unit move.
+void settle_env_pill();
+/// LV_EVENT_SIZE_CHANGED on the environment pill: settles it again once the layout is done.
+void env_pill_resized_cb(lv_event_t* e);
 
 } // namespace helix::ui::ams_detail_layout
