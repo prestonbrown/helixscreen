@@ -9,7 +9,6 @@
 #include "helix_fs.h"
 #include "helix_version.h"
 #include "host_identity.h"
-#include "i_moonraker_api.h"
 #include "local_plugin_installer.h"
 #include "lvgl.h"
 #include "platform_info.h"
@@ -56,6 +55,8 @@ namespace helix {
  */
 struct WaitResult {
     bool timed_out = false;
+    /// The caller's cancel flag stopped it. Not a timeout: nothing was stuck.
+    bool cancelled = false;
     bool error = false;
     bool spawn_failed = false;
     int exit_code = -1;
@@ -138,8 +139,8 @@ static WaitResult wait_for_child_with_timeout(pid_t pid, int timeout_seconds,
         result.timed_out = true;
         break;
     case ChildWaitOutcome::Cancelled:
-        spdlog::warn("[PluginInstaller] {} stopped: the app is shutting down", operation_name);
-        result.timed_out = true;
+        spdlog::warn("[PluginInstaller] {} stopped by its cancel flag", operation_name);
+        result.cancelled = true;
         break;
     case ChildWaitOutcome::WaitFailed:
         result.error = true;
@@ -261,7 +262,8 @@ CommandResult run_process_until(const std::vector<std::string>& argv, int timeou
     const WaitResult result = run_sh(args, timeout_seconds, argv.front().c_str(), cancel);
     out.started = !result.spawn_failed;
     out.timed_out = result.timed_out;
-    out.exit_code = result.timed_out || result.error ? -1 : result.exit_code;
+    out.cancelled = result.cancelled;
+    out.exit_code = result.timed_out || result.cancelled || result.error ? -1 : result.exit_code;
     out.output = result.output;
     if (result.error) {
         out.error = result.error_message;
@@ -330,14 +332,6 @@ std::vector<std::string> script_output_lines(const std::string& output) {
 
 // HelixPluginInstaller Implementation
 
-void HelixPluginInstaller::set_api(IMoonrakerAPI* api) {
-    api_ = api;
-
-    if (api_ && api_->get_connection_state() == ConnectionState::CONNECTED) {
-        websocket_url_ = api_->get_websocket_url();
-    }
-}
-
 void HelixPluginInstaller::set_websocket_url(const std::string& url) {
     websocket_url_ = url;
 }
@@ -381,11 +375,6 @@ LocalPluginRecipe helix_print_plugin_recipe(int install_timeout_seconds) {
     recipe.install_args = {"--no-restart", "--auto"};
     recipe.install_timeout_seconds = install_timeout_seconds;
     return recipe;
-}
-
-HelixPluginInstaller::SyncInstallResult HelixPluginInstaller::install_local_sync() {
-    const LocalInstallJob job = begin_local_install();
-    return finish_local_install(job, run_local_install(job));
 }
 
 HelixPluginInstaller::LocalInstallJob HelixPluginInstaller::begin_local_install() {

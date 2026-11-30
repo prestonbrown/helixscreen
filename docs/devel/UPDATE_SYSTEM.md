@@ -545,7 +545,7 @@ itself to that thread via `queue_update()`, with a 5s backstop in case no main l
 
 1. **Safety check**: Refuses to download while a job holds the machine: a print preparing, active or paused.
 2. **Signature gate**: Refuses a release that did not come from a manifest whose signature verified, or has no SHA-256 (`helix::release_is_verified()`).
-3. **Directory selection**: Scans candidate directories (`$TMPDIR`, `/tmp`, `/data`, `$HOME`, etc.) and picks the one with the **most free space** (minimum 50 MB required).
+3. **Directory selection**: Scans candidate directories (`$TMPDIR`, `/tmp`, `/data`, `$HOME`, etc.) and picks the one with the **most free space** (at least 50 MB required, and for a known size four times the archive plus 28 MB: what `install.sh` needs beside the download to extract, and 8 MB for its rounding and the script it extracts first).
 4. **HTTP download**: Uses `helix::tls::trusted_download()` with progress callback. UI updates throttled to every 2%.
 5. **Size validation**: Rejects files < 1 MB or > 150 MB.
 6. **Archive verification**: Validates archive integrity (python's `zipfile.testzip()` when python3 can test, `unzip -l` when it cannot, `gunzip -t` for a tar.gz from an older release) via `safe_exec()` (fork/exec, no shell).
@@ -1131,7 +1131,7 @@ Run with:
 
 **Symptom**: "Error: No space for download"
 
-- The checker requires at least 50 MB free in any writable directory
+- The checker requires the archive plus three times the archive plus 28 MB free in the download directory (what `install.sh` needs beside the download to extract it, and 8 MB for its rounding and the installer script it extracts first; 50 MB at the minimum)
 - Check disk space: `df -h`
 - On embedded devices, `/tmp` may be a small tmpfs. The checker tries `/data`, `/mnt/data`, and other persistent storage paths.
 
