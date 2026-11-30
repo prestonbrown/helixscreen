@@ -52,9 +52,6 @@ class DryerHalo {
     /// otherwise. Phase::Off, or a hidden halo, stops the timer and draws nothing.
     void update(Phase phase, bool animate);
 
-    /// The picture @p update() glows behind changed: the next frame re-measures it.
-    void set_picture(lv_obj_t* picture);
-
     /// True while the breathing timer runs.
     [[nodiscard]] bool animating() const {
         return static_cast<bool>(timer_);

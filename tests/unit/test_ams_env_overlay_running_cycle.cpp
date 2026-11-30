@@ -21,6 +21,7 @@
 #include "ams_types.h"
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
+#include "display_settings_manager.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "input_settings_test_helpers.h"
 #include "settings_manager.h"
@@ -303,4 +304,21 @@ TEST_CASE_METHOD(RunningCycleFixture,
     REQUIRE(backend->starts.size() == 1);
     CHECK(backend->starts[0].temp_c == 45.0f);
     CHECK(backend->starts[0].duration_min == 180);
+}
+
+TEST_CASE_METHOD(RunningCycleFixture, "A unit shown by its logo dries without a halo",
+                 "[ams][dryer][overlay][dryer_halo]") {
+    auto& display = DisplaySettingsManager::instance();
+    const bool prev_animations = display.get_animations_enabled();
+    display.set_animations_enabled(true);
+    show(false, false, false);
+    // The mock unit has no drawing: the page shows its logo while a cycle runs.
+    REQUIRE(subject_int("ams_env_overlay_unit_art_visible") == 0);
+    REQUIRE(subject_int("ams_env_overlay_unit_logo_visible") == 1);
+    REQUIRE(subject_int("ams_env_overlay_drying_active") == 1);
+
+    CHECK_FALSE(get_ams_environment_overlay().dryer_halo().animating());
+    CHECK(get_ams_environment_overlay().dryer_halo().opacity() == LV_OPA_TRANSP);
+    CHECK(lv_obj_is_hidden(find_widget("dryer_halo")));
+    display.set_animations_enabled(prev_animations);
 }

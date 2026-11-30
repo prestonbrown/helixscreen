@@ -858,15 +858,14 @@ void AmsEnvironmentOverlay::publish_selected_zone() {
     // Drying active state
     lv_subject_set_int(&drying_active_subject_, dryer.active ? 1 : 0);
 
-    // The halo breathes behind the unit while it dries: brighter while the dryer climbs to
-    // its target, dimmer while it holds there. A closed overlay can still publish, and a
-    // queued zone is waiting for the heater.
-    const bool drying_now = is_visible() && (has_art || has_logo) && dryer.active &&
+    // The halo breathes behind the unit drawing while it dries: brighter while the dryer
+    // climbs to its target, dimmer while it holds there. A logo gets none: behind a mark
+    // it reads as a box. A closed overlay can still publish, and a queued zone is waiting
+    // for the heater.
+    const bool drying_now = is_visible() && has_art && dryer.active &&
                             zone.state != helix::printer::ZoneDryingState::Queued;
     const bool climbing = dryer.phase == DryingPhase::Heating ||
                           (dryer.phase == DryingPhase::Unknown && !dryer.is_at_temp(3.0f));
-    dryer_halo_.set_picture(has_art ? unit_art
-                                    : lv_obj_find_by_name(overlay_root_, "unit_picture_image"));
     dryer_halo_.update(!drying_now ? DryerHalo::Phase::Off
                        : climbing  ? DryerHalo::Phase::Heating
                                    : DryerHalo::Phase::Holding,

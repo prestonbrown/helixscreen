@@ -83,13 +83,6 @@ void DryerHalo::detach() {
     free_mask();
 }
 
-void DryerHalo::set_picture(lv_obj_t* picture) {
-    if (picture != picture_) {
-        picture_ = picture;
-        mask_w_ = 0; // re-measure at the next frame
-    }
-}
-
 void DryerHalo::stop_timer() {
     timer_.reset();
 }
@@ -167,8 +160,7 @@ void DryerHalo::rebuild_mask() {
     lv_area_t halo_coords;
     lv_obj_get_coords(halo_, &halo_coords);
 
-    // The picture's drawn box, halo-relative: the unit drawing's own drawn area, or the
-    // area a logo fills once contained in its box.
+    // The picture's drawn box, halo-relative: the unit drawing's own drawn area.
     lv_area_t box{w / 4, h / 4, w * 3 / 4, h * 3 / 4};
     if (picture_) {
         lv_area_t pic;
@@ -176,19 +168,7 @@ void DryerHalo::rebuild_mask() {
         const int32_t pw = lv_area_get_width(&pic);
         const int32_t ph = lv_area_get_height(&pic);
         lv_area_t drawn{0, 0, pw - 1, ph - 1};
-        if (lv_obj_has_class(picture_, &lv_image_class)) {
-            // A logo is contained and centered in its box.
-            const int32_t iw = lv_image_get_src_width(picture_);
-            const int32_t ih = lv_image_get_src_height(picture_);
-            if (iw > 0 && ih > 0) {
-                const float scale =
-                    std::min(static_cast<float>(pw) / iw, static_cast<float>(ph) / ih);
-                const int32_t dw = static_cast<int32_t>(iw * scale);
-                const int32_t dh = static_cast<int32_t>(ih * scale);
-                drawn = {(pw - dw) / 2, (ph - dh) / 2, (pw - dw) / 2 + dw - 1,
-                         (ph - dh) / 2 + dh - 1};
-            }
-        } else if (!unit_art_drawn_area(picture_, drawn)) {
+        if (!unit_art_drawn_area(picture_, drawn)) {
             drawn = {0, 0, pw - 1, ph - 1};
         }
         box = {pic.x1 + drawn.x1 - halo_coords.x1, pic.y1 + drawn.y1 - halo_coords.y1,

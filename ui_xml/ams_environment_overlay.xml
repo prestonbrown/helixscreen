@@ -66,8 +66,8 @@
             <repeat count="env_dry_gate_count">
               <choice_chip height="#touch_target_min"
                            index="${i}" callback="on_env_dry_gate_clicked" selected_subject="env_dry_gate_selected_${i}"
-                           label_subject="env_dry_gate_label_${i}" radius="#touch_target_min"
-                           min_width="#touch_target_min" pad_hor="#space_md"/>
+                           label_subject="env_dry_gate_label_${i}" radius="#border_radius" min_width="#touch_target_min"
+                           pad_hor="#space_md"/>
             </repeat>
           </lv_obj>
           <lv_obj name="dry_rotate_wrap"
@@ -76,7 +76,7 @@
             <choice_chip name="dry_rotate_chip"
                          height="#touch_target_min" callback="on_env_dry_rotate_clicked"
                          selected_subject="env_dry_rotate_on" label_subject="env_dry_rotate_label"
-                         radius="#touch_target_min" min_width="#touch_target_min" pad_hor="#space_md"/>
+                         radius="#border_radius" min_width="#touch_target_min" pad_hor="#space_md"/>
           </lv_obj>
         </lv_obj>
 
@@ -93,13 +93,16 @@
                   style_flex_cross_place="center" style_pad_gap="#space_xs" scrollable="false">
 
             <!-- The picture's stage. While the unit dries, a breathing halo (DryerHalo)
-                 glows behind the picture over the whole stage; the frame's padding is
+                 glows behind the unit drawing over the whole stage; the frame's padding is
                  the room the halo fades out in, so the card edge never clips it. The
                  picture is contained and centered inside the frame. -->
             <lv_obj name="dryer_art_stage" width="100%" height="1" flex_grow="1" style_pad_all="0" scrollable="false">
+              <!-- Behind a unit drawing only: behind a logo it reads as a box. -->
               <lv_obj name="dryer_halo"
                       width="100%" height="100%" align="center" style_pad_all="0" style_bg_opa="0"
-                      style_border_width="0" clickable="false" scrollable="false"/>
+                      style_border_width="0" clickable="false" scrollable="false">
+                <bind_flag_if_eq subject="ams_env_overlay_unit_art_visible" flag="hidden" ref_value="0"/>
+              </lv_obj>
               <lv_obj name="dryer_art_frame"
                       width="100%" height="100%" align="center" style_pad_all="#space_lg" style_bg_opa="0"
                       style_border_width="0" clickable="false" scrollable="false">
