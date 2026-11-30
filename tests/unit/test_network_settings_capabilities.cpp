@@ -436,25 +436,23 @@ TEST_CASE_METHOD(CapabilityFixture,
     CHECK(std::string(lv_dropdown_get_text(dropdown)) == country_label(lv_tr("Not set")));
 }
 
-TEST_CASE_METHOD(CapabilityFixture, "Narrow tiers fold each IPv4 entry into the IP line",
+TEST_CASE_METHOD(CapabilityFixture, "The header offers exactly one Test Network button per tier",
                  "[network_settings]") {
     NetworkSettingsOverlay overlay;
     lv_obj_t* root = open_overlay(overlay, std::make_unique<WifiBackendMock>());
-    lv_obj_t* row = lv_obj_find_by_name(root, "eth_ipv4_row");
-    lv_obj_t* inline_entry = lv_obj_find_by_name(root, "eth_ipv4_inline");
-    REQUIRE(row != nullptr);
-    REQUIRE(inline_entry != nullptr);
-    lv_obj_t* row_wrap = lv_obj_get_parent(row);
-    lv_obj_t* inline_wrap = lv_obj_get_parent(inline_entry);
+    lv_obj_t* full = lv_obj_find_by_name(root, "test_network_btn");
+    lv_obj_t* shortened = lv_obj_find_by_name(root, "test_network_btn_short");
+    REQUIRE(full != nullptr);
+    REQUIRE(shortened != nullptr);
     lv_subject_t* bp = lv_xml_get_subject(nullptr, "ui_breakpoint");
     REQUIRE(bp != nullptr);
     const int32_t saved = lv_subject_get_int(bp);
 
     lv_subject_set_int(bp, kTinyTier);
-    CHECK(lv_obj_is_hidden(row_wrap));
-    CHECK_FALSE(lv_obj_is_hidden(inline_wrap));
+    CHECK(lv_obj_is_hidden(full));
+    CHECK_FALSE(lv_obj_is_hidden(shortened));
     lv_subject_set_int(bp, kMediumTier);
-    CHECK_FALSE(lv_obj_is_hidden(row_wrap));
-    CHECK(lv_obj_is_hidden(inline_wrap));
+    CHECK_FALSE(lv_obj_is_hidden(full));
+    CHECK(lv_obj_is_hidden(shortened));
     lv_subject_set_int(bp, saved);
 }

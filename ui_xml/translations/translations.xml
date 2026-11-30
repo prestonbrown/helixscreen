@@ -5000,6 +5000,7 @@
   <translation tag="Tensioner: {}" de="Spanner: {}" en="Tensioner: {}" es="Tensor: {}" fr="Tendeur : {}" it="Tenditore: {}" ja="テンショナー: {}" pl="Napinacz: {}" pt="Tensor: {}" ru="Натяжитель: {}" zh="张紧器：{}"/>
   <translation tag="Tensioning belts..." de="Riemen werden gespannt..." en="Tensioning belts..." es="Tensando correas..." fr="Tension des courroies..." it="Tensionamento cinghie..." ja="ベルトを調整中..." pl="Napinanie pasów..." pt="Tensionando correias..." ru="Натяжение ремней..." zh="正在张紧皮带..."/>
   <translation tag="Tertiary" de="Tertiär" en="Tertiary" es="Terciario" fr="Tertiaire" it="Terziario" ja="ターシャリ" pl="Trzeciorzędny" pt="Terciário" ru="Третичный" zh="第三"/>
+  <translation tag="Test" de="Test" en="Test" es="Probar" fr="Tester" it="Test" ja="テスト" pl="Test" pt="Testar" ru="Тест" zh="测试"/>
   <translation tag="Test All Lanes" de="Alle Spuren testen" en="Test All Lanes" es="Probar todos los carriles" fr="Tester toutes les voies" it="Prova tutte le corsie" ja="全レーンをテスト" pl="Testuj wszystkie tory" pt="Testar todas as lanes" ru="Проверить все каналы" zh="测试所有耗材通道"/>
   <translation tag="Test Both" de="Beide" en="Test Both" es="Ambos" fr="Les deux" it="Entrambi" ja="両方テスト" pl="Testuj oba" pt="Ambos" ru="Тест обоих" zh="测试两者"/>
   <translation tag="Test Connection" de="Verbindung testen" en="Test Connection" es="Probar Conexión" fr="Tester la connexion" it="Test connessione" ja="接続テスト" pl="Testuj połączenie" pt="Testar Conexão" ru="Тест соединения" zh="测试连接"/>

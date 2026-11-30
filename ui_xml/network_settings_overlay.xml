@@ -16,6 +16,20 @@
   </styles>
   <view name="network_settings_overlay" extends="overlay_panel" title="Network Settings" bg_color="#screen_bg">
     <!-- Two-Column Content Area -->
+    <!-- Test Network lives in the header, which never collapses it to an icon:
+         the full label where the header has room, a short one below MEDIUM. -->
+    <overlay_panel-actions>
+      <header_action name="test_network_btn_short"
+                     icon="lan_check" text="Test" collapse="never" callback="on_test_network_clicked">
+        <bind_flag_if_ge subject="ui_breakpoint" flag="hidden" ref_value="3"/>
+        <bind_state_if_eq subject="any_network_connected" state="disabled" ref_value="0"/>
+      </header_action>
+      <header_action name="test_network_btn"
+                     icon="lan_check" text="Test Network" collapse="never" callback="on_test_network_clicked">
+        <bind_flag_if_lt subject="ui_breakpoint" flag="hidden" ref_value="3"/>
+        <bind_state_if_eq subject="any_network_connected" state="disabled" ref_value="0"/>
+      </header_action>
+    </overlay_panel-actions>
     <overlay_panel-overlay_content style_pad_all="#space_lg"
                                    style_pad_gap="#space_lg" scrollable="false" flex_flow="row"
                                    style_flex_main_place="start" style_flex_cross_place="start">
@@ -123,19 +137,6 @@
                         style_flex_cross_place="center" style_pad_gap="#space_sm">
                   <text_small text="IP:"/>
                   <text_small name="ip_label" bind_text="wifi_ip_display"/>
-                  <!-- Below SMALL the IPv4 row folds into this line -->
-                  <lv_obj height="1" flex_grow="1" scrollable="false"/>
-                  <lv_obj width="content" height="content" style_pad_all="0" scrollable="false" flex_flow="row">
-                    <bind_flag_if_ge subject="ui_breakpoint" flag="hidden" ref_value="2"/>
-                    <lv_obj name="wifi_ipv4_inline"
-                            width="content" height="content" style_pad_all="0" scrollable="false" flex_flow="row"
-                            style_flex_cross_place="center" style_pad_gap="#space_xs" clickable="true">
-                      <bind_flag_if_eq subject="wifi_ipv4_row_visible" flag="hidden" ref_value="0"/>
-                      <text_small bind_text="wifi_ipv4_summary" clickable="false" event_bubble="true"/>
-                      <icon src="chevron_right" size="sm" variant="secondary" clickable="false" event_bubble="true"/>
-                      <event_cb trigger="clicked" callback="on_network_settings_wifi_ipv4"/>
-                    </lv_obj>
-                  </lv_obj>
                 </lv_obj>
                 <!-- MAC Address: the line every screen below LARGE gives up so both status cards fit without a scrollbar -->
                 <lv_obj width="100%"
@@ -164,20 +165,16 @@
               </lv_obj>
             </lv_obj>
             <!-- IPv4: DHCP or a static address; hidden where the backend cannot keep one -->
-            <lv_obj name="wifi_ipv4_row_wrap"
-                    width="100%" height="content" style_pad_all="0" scrollable="false" flex_flow="column">
-              <bind_flag_if_lt subject="ui_breakpoint" flag="hidden" ref_value="2"/>
-              <lv_obj name="wifi_ipv4_row"
-                      width="100%" height="content" style_pad_all="0" style_pad_top="#space_xs" scrollable="false"
-                      flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_xs" clickable="true">
-                <bind_flag_if_eq subject="wifi_ipv4_row_visible" flag="hidden" ref_value="0"/>
-                <text_small text="IPv4" clickable="false" event_bubble="true"/>
-                <lv_obj height="1" flex_grow="1" scrollable="false" clickable="false" event_bubble="true"/>
-                <text_small name="wifi_ipv4_summary_label"
-                            bind_text="wifi_ipv4_summary" clickable="false" event_bubble="true"/>
-                <icon src="chevron_right" size="sm" variant="secondary" clickable="false" event_bubble="true"/>
-                <event_cb trigger="clicked" callback="on_network_settings_wifi_ipv4"/>
-              </lv_obj>
+            <lv_obj name="wifi_ipv4_row"
+                    width="100%" height="content" style_pad_all="0" style_pad_top="#space_xs" scrollable="false"
+                    flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_xs" clickable="true">
+              <bind_flag_if_eq subject="wifi_ipv4_row_visible" flag="hidden" ref_value="0"/>
+              <text_small text="IPv4" clickable="false" event_bubble="true"/>
+              <lv_obj height="1" flex_grow="1" scrollable="false" clickable="false" event_bubble="true"/>
+              <text_small name="wifi_ipv4_summary_label"
+                          bind_text="wifi_ipv4_summary" clickable="false" event_bubble="true"/>
+              <icon src="chevron_right" size="sm" variant="secondary" clickable="false" event_bubble="true"/>
+              <event_cb trigger="clicked" callback="on_network_settings_wifi_ipv4"/>
             </lv_obj>
           </lv_obj>
           <!-- ============================================================== -->
@@ -219,19 +216,6 @@
                         style_flex_cross_place="center" style_pad_gap="#space_sm">
                   <text_small text="IP:"/>
                   <text_small name="eth_ip_label" bind_text="eth_ip_address"/>
-                  <!-- Below SMALL the IPv4 row folds into this line -->
-                  <lv_obj height="1" flex_grow="1" scrollable="false"/>
-                  <lv_obj width="content" height="content" style_pad_all="0" scrollable="false" flex_flow="row">
-                    <bind_flag_if_ge subject="ui_breakpoint" flag="hidden" ref_value="2"/>
-                    <lv_obj name="eth_ipv4_inline"
-                            width="content" height="content" style_pad_all="0" scrollable="false" flex_flow="row"
-                            style_flex_cross_place="center" style_pad_gap="#space_xs" clickable="true">
-                      <bind_flag_if_eq subject="eth_ipv4_row_visible" flag="hidden" ref_value="0"/>
-                      <text_small bind_text="eth_ipv4_summary" clickable="false" event_bubble="true"/>
-                      <icon src="chevron_right" size="sm" variant="secondary" clickable="false" event_bubble="true"/>
-                      <event_cb trigger="clicked" callback="on_network_settings_eth_ipv4"/>
-                    </lv_obj>
-                  </lv_obj>
                 </lv_obj>
                 <!-- MAC Address: the line every screen below LARGE gives up so both status cards fit without a scrollbar -->
                 <lv_obj width="100%"
@@ -252,31 +236,19 @@
               </lv_obj>
             </lv_obj>
             <!-- IPv4: DHCP or a static address; hidden where the backend cannot keep one -->
-            <lv_obj name="eth_ipv4_row_wrap"
-                    width="100%" height="content" style_pad_all="0" scrollable="false" flex_flow="column">
-              <bind_flag_if_lt subject="ui_breakpoint" flag="hidden" ref_value="2"/>
-              <lv_obj name="eth_ipv4_row"
-                      width="100%" height="content" style_pad_all="0" style_pad_top="#space_xs" scrollable="false"
-                      flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_xs" clickable="true">
-                <bind_flag_if_eq subject="eth_ipv4_row_visible" flag="hidden" ref_value="0"/>
-                <text_small text="IPv4" clickable="false" event_bubble="true"/>
-                <lv_obj height="1" flex_grow="1" scrollable="false" clickable="false" event_bubble="true"/>
-                <text_small name="eth_ipv4_summary_label"
-                            bind_text="eth_ipv4_summary" clickable="false" event_bubble="true"/>
-                <icon src="chevron_right" size="sm" variant="secondary" clickable="false" event_bubble="true"/>
-                <event_cb trigger="clicked" callback="on_network_settings_eth_ipv4"/>
-              </lv_obj>
+            <lv_obj name="eth_ipv4_row"
+                    width="100%" height="content" style_pad_all="0" style_pad_top="#space_xs" scrollable="false"
+                    flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_xs" clickable="true">
+              <bind_flag_if_eq subject="eth_ipv4_row_visible" flag="hidden" ref_value="0"/>
+              <text_small text="IPv4" clickable="false" event_bubble="true"/>
+              <lv_obj height="1" flex_grow="1" scrollable="false" clickable="false" event_bubble="true"/>
+              <text_small name="eth_ipv4_summary_label"
+                          bind_text="eth_ipv4_summary" clickable="false" event_bubble="true"/>
+              <icon src="chevron_right" size="sm" variant="secondary" clickable="false" event_bubble="true"/>
+              <event_cb trigger="clicked" callback="on_network_settings_eth_ipv4"/>
             </lv_obj>
           </lv_obj>
         </lv_obj>
-        <!-- ============================================================== -->
-        <!-- Network Test Button (at bottom of left column) -->
-        <!-- ============================================================== -->
-        <ui_button name="test_network_btn" width="100%" height="content" icon="lan" text="Test Network">
-          <!-- Disable when no network connected -->
-          <bind_state_if_eq subject="any_network_connected" state="disabled" ref_value="0"/>
-          <event_cb trigger="clicked" callback="on_test_network_clicked"/>
-        </ui_button>
       </lv_obj>
       <!-- Vertical Divider -->
       <divider_vertical/>
