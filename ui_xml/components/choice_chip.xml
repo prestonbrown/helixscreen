@@ -7,7 +7,8 @@
        subject and the chip's own index as selected_value; a multi-select row
        passes the chip's own subject, which reads 1 while chosen. C++ creates
        one per option and sets chip_label (device and sensor names are user
-       text, and as a prop a leading '#' would read as a const); a tap calls
+       text, and as a prop a leading '#' would read as a const), or a <repeat>
+       binds it to a string subject through label_subject; a tap calls
        `callback` with `index` as its user data.
        The default look is the LEDs overlay's chip: a card-filled pill, primary
        tinted while chosen. A picker's wrap-flow chip row passes the outlined
@@ -18,6 +19,8 @@
     <prop name="callback" type="string" default=""/>
     <prop name="selected_subject" type="string" default=""/>
     <prop name="selected_value" type="string" default="1"/>
+    <!-- A string subject the label shows; empty leaves the label to C++. -->
+    <prop name="label_subject" type="string" default=""/>
     <!-- Style names resolve in this file's style table, or in styles.xml with
          the styles. prefix. -->
     <prop name="idle_style" type="string" default="styles.chip_idle"/>
@@ -45,7 +48,8 @@
     <style name="$selected_style" selector="checked"/>
     <style name="styles.press_wash" selector="pressed"/>
     <bind_state_if_eq subject="$selected_subject" state="checked" ref_value="$selected_value"/>
-    <text_body name="chip_label" text="" style_text_font="$font" clickable="false" event_bubble="true"/>
+    <text_body name="chip_label"
+               text="" bind_text="$label_subject" style_text_font="$font" clickable="false" event_bubble="true"/>
     <event_cb trigger="clicked" callback="$callback" user_data="$index"/>
   </view>
 </component>

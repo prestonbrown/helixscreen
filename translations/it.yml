@@ -45,7 +45,9 @@ translations:
   '%lu days ago': '%lu giorni fa'
   '%lu hours ago': '%lu ore fa'
   '%lu min ago': '%lu min fa'
+  '%s Dryer': 'Essiccatore %s'
   '%s Filament': '%s: Filamento'
+  '%s Humidity': 'Umidità %s'
   '%s has about %.0fg but %s needs about %.0fg. Start anyway?': '%s ha circa %.0fg ma %s ne richiede circa %.0fg. Avviare comunque?'
   '%s has no lane assigned. Pick one before printing.': '%s non ha nessuna corsia assegnata. Scegline una prima di stampare.'
   '%s needs filament in %s, which is empty — this print will run out.': '%s richiede filamento e %s non ne ha — questa stampa lo esaurirà.'
@@ -1624,9 +1626,11 @@ translations:
   Drying on the bed: Essiccazione sul piano
 
   Drying progress and humidity for boxes, the chamber, and the bed: 'Avanzamento dell''essiccazione e umidità di box, camera e piano'
+  Drying restarted: 'Essiccazione riavviata'
   Drying settings are missing: Mancano le impostazioni di essiccazione
   Drying started: Essiccazione avviata
   Drying stopped: Essiccazione interrotta
+  Drying updated: 'Essiccazione aggiornata'
   Drying was started with no time or no temperature.: L'essiccazione è stata avviata senza durata o senza temperatura.
   Duplicate: Duplica
   Duplicate command in the configuration: 'Comando duplicato nella configurazione'
@@ -2396,6 +2400,7 @@ translations:
   High Flow needs a 0.4 mm nozzle: "High Flow richiede un ugello da 0,4 mm"
   High Fly: 'Sopra le nuvole'
   High Water Mark: Picco massimo
+  High-temp: 'Alta temperatura'
   Hold anywhere to cancel: Tieni premuto ovunque per annullare
   Hold slicer prints that do not fit: 'Trattieni le stampe dello slicer non adatte'
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: Tieni {} completamente sulla testina. Il fermo si blocca e diventa lo strumento montato.
@@ -2464,6 +2469,7 @@ translations:
   Hotend Fan: Ventola hotend
   Hotend Heater: Riscaldatore hotend
   Hours: Ore
+  Hours left: 'Ore rimanenti'
   How Z-axis movement is displayed: Come viene visualizzato il movimento dell'asse Z
   How far and how fast a lane ejects: "Quanto e quanto velocemente espelle una corsia"
   How far filament is pushed back into the box on eject: "Quanto il filamento viene spinto nella scatola all'espulsione"
@@ -4281,6 +4287,8 @@ translations:
   Restart Now: Riavvia ora
   Restart Required: Riavvio richiesto
   Restart and try again. If it happens again, check the accelerometer cable.: 'Riavvia e riprova. Se si ripete, controlla il cavo dell''accelerometro.'
+  Restart drying?: 'Riavviare l''essiccazione?'
+  Restart failed: 'Riavvio fallito'
   'Restart failed: not connected': 'Riavvio fallito: non connesso'
   'Restart failed: {}': 'Riavvio fallito: {}'
   Restart from the beginning to recover: Riavvia dall'inizio per ripristinare la stampa
@@ -5607,6 +5615,7 @@ translations:
   ? This device has very little RAM. Resonance calibration is memory-intensive and may cause a "Timer Too Close" error. Continue anyway?
   : Questo dispositivo ha pochissima RAM. La calibrazione della risonanza usa molta memoria e può causare un errore "Timer Too Close". Continuare comunque?
   This doesn't match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?: Non corrisponde alla bobina Spoolman collegata. Aggiungerla come nuova bobina o aggiornare quella collegata?
+  This dryer cannot change a running cycle. It stops, then starts again at {} for {} h.: 'Questo essiccatore non può modificare un ciclo in corso. Si ferma, poi riparte a {} per {} h.'
   This dryer cannot run while filament from the unit is loaded: 'Questo essiccatore non può funzionare finché è caricato filamento dell''unità'
   Failed to start. See the Moonraker log.: "Avvio non riuscito. Vedi il log di Moonraker."
   This extruder runs the nonlinear model, so the tower sweeps its linear advance, not a classic K.: "Questo estrusore usa il modello non lineare, quindi la torre varia il suo linear advance, non un K classico."
@@ -6000,6 +6009,7 @@ translations:
   Update Rolled Back: Aggiornamento annullato
   Update Success: Aggiornamento riuscito
   Update complete: 'Aggiornamento completato'
+  Update failed: 'Aggiornamento fallito'
   Update from a Terminal: Aggiorna da un terminale
   Update installed!: Aggiornamento installato!
   Update printer software and firmware: 'Aggiorna software e firmware della stampante'

@@ -142,11 +142,12 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     overlay.refresh();
     helix::ui::UpdateQueue::instance().drain();
     REQUIRE(lv_dropdown_get_option_count(dropdown) > 1);
-    // "PLA 45°C/4h": the field holds the same temperature the label names.
+    // "PLA · 45°C · 4h": the field holds the same temperature the label names.
     CHECK(shown_preset().find(" " + temp_text()) != std::string::npos);
 
     // A refresh keeps the preset the user picked.
     lv_dropdown_set_selected(dropdown, 1);
+    lv_obj_send_event(dropdown, LV_EVENT_VALUE_CHANGED, nullptr);
     overlay.refresh();
     helix::ui::UpdateQueue::instance().drain();
     CHECK(lv_dropdown_get_selected(dropdown) == 1);

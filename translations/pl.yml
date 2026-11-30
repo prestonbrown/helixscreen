@@ -81,7 +81,9 @@ translations:
     other: '%lu dnia temu'
   '%lu hours ago': '%lu godz. temu'
   '%lu min ago': '%lu min temu'
+  '%s Dryer': 'Suszarka %s'
   '%s Filament': Filament %s
+  '%s Humidity': 'Wilgotność %s'
   '%s has about %.0fg but %s needs about %.0fg. Start anyway?': '%s ma ok. %.0fg, a %s potrzebuje ok. %.0fg. Uruchomić mimo to?'
   '%s has no lane assigned. Pick one before printing.': '%s nie ma przypisanego toru. Wybierz go przed drukiem.'
   '%s needs filament in %s, which is empty — this print will run out.': '%s potrzebuje filamentu w %s, który jest pusty — w trakcie druku zabraknie filamentu.'
@@ -1680,9 +1682,11 @@ translations:
   Drying is already running: Suszenie już trwa
   Drying on the bed: Suszenie na stole
   Drying progress and humidity for boxes, the chamber, and the bed: Postęp suszenia i wilgotność dla boxów, komory i stołu
+  Drying restarted: 'Suszenie uruchomione ponownie'
   Drying settings are missing: Brak ustawień suszenia
   Drying started: Suszenie rozpoczęte
   Drying stopped: Suszenie zatrzymane
+  Drying updated: 'Suszenie zaktualizowane'
   Drying was started with no time or no temperature.: Suszenie uruchomiono bez czasu albo bez temperatury.
   Duplicate: Duplikuj
   Duplicate command in the configuration: Zduplikowane polecenie w konfiguracji
@@ -2475,6 +2479,7 @@ translations:
   High Flow needs a 0.4 mm nozzle: High Flow wymaga dyszy 0,4 mm
   High Fly: High Fly
   High Water Mark: Najwyższy poziom
+  High-temp: 'Wysoka temperatura'
   Hold anywhere to cancel: Przytrzymaj gdziekolwiek, aby anulować
   Hold slicer prints that do not fit: Wstrzymuj wydruki ze slicera, które się nie mieszczą
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: Przytrzymaj {} dociśnięte do głowicy. Zatrzask je zablokuje i stanie się zamontowanym narzędziem.
@@ -2543,6 +2548,7 @@ translations:
   Hotend Fan: Wentylator hotendu
   Hotend Heater: Grzałka hotendu
   Hours: Godziny
+  Hours left: 'Pozostałe godziny'
   How Z-axis movement is displayed: Jak wyświetlany jest ruch osi Z
   How far and how fast a lane ejects: Jak daleko i jak szybko tor wysuwa filament
   How far filament is pushed back into the box on eject: Jak daleko filament jest cofany do boxa przy wysuwaniu
@@ -4447,6 +4453,8 @@ translations:
   Restart Now: Uruchom ponownie teraz
   Restart Required: Wymagany restart
   Restart and try again. If it happens again, check the accelerometer cable.: Uruchom ponownie i spróbuj jeszcze raz. Jeśli się powtórzy, sprawdź kabel akcelerometru.
+  Restart drying?: 'Uruchomić suszenie ponownie?'
+  Restart failed: 'Ponowne uruchomienie nieudane'
   'Restart failed: not connected': 'Restart nieudany: brak połączenia'
   'Restart failed: {}': 'Restart nieudany: {}'
   Restart from the beginning to recover: Zacznij od początku, aby odzyskać
@@ -5783,6 +5791,7 @@ translations:
   : To urządzenie ma bardzo mało RAM. Kalibracja rezonansu zużywa dużo pamięci i może spowodować błąd „Timer Too Close”. Kontynuować mimo to?
   This doesn't match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?: To nie zgadza się z powiązaną szpulą Spoolman. Dodać jako nową szpulę czy zaktualizować powiązaną?
   This doesn't match the linked Spoolman spool. Update it in Spoolman, or unlink and keep it on this slot?: To nie zgadza się z powiązaną szpulą Spoolman. Zaktualizować ją w Spoolman czy odłączyć i zostawić w tym slocie?
+  This dryer cannot change a running cycle. It stops, then starts again at {} for {} h.: 'Ta suszarka nie może zmienić trwającego cyklu. Zatrzyma się, a potem uruchomi ponownie w {} na {} h.'
   This dryer cannot run while filament from the unit is loaded: Ta suszarka nie może działać, gdy załadowany jest filament z jednostki
   Failed to start. See the Moonraker log.: Nie udało się uruchomić. Zobacz log Moonrakera.
   This extruder runs the nonlinear model, so the tower sweeps its linear advance, not a classic K.: Ten ekstruder używa modelu nieliniowego, więc wieża zmienia jego linear advance, a nie klasyczne K.
@@ -6189,6 +6198,7 @@ translations:
   Update Rolled Back: Wycofano aktualizację
   Update Success: Aktualizacja udana
   Update complete: Aktualizacja zakończona
+  Update failed: 'Aktualizacja nieudana'
   Update from a Terminal: Aktualizacja z terminala
   Update heater model?: Zaktualizować model grzałki?
   Update in Spoolman: Zaktualizuj w Spoolman

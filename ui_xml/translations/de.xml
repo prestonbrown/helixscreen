@@ -45,7 +45,9 @@
   <translation tag="%lu days ago" de="vor %lu Tagen"/>
   <translation tag="%lu hours ago" de="vor %lu Stunden"/>
   <translation tag="%lu min ago" de="vor %lu Min."/>
+  <translation tag="%s Dryer" de="%s Trockner"/>
   <translation tag="%s Filament" de="%s Filament"/>
+  <translation tag="%s Humidity" de="%s Feuchtigkeit"/>
   <translation tag="%s has about %.0fg but %s needs about %.0fg. Start anyway?" de="%s hat etwa %.0fg, aber %s benötigt etwa %.0fg. Trotzdem starten?"/>
   <translation tag="%s has no lane assigned. Pick one before printing." de="%s ist keine Spur zugewiesen. Vor dem Drucken eine auswählen."/>
   <translation tag="%s needs filament in %s, which is empty — this print will run out." de="%s benötigt Filament, aber %s ist leer — bei diesem Druck geht das Filament aus."/>
@@ -1526,9 +1528,11 @@
   <translation tag="Drying is already running" de="Trocknung läuft bereits"/>
   <translation tag="Drying on the bed" de="Trocknung auf dem Heizbett"/>
   <translation tag="Drying progress and humidity for boxes, the chamber, and the bed" de="Trocknungsfortschritt und Feuchtigkeit für Boxen, Kammer und Heizbett"/>
+  <translation tag="Drying restarted" de="Trocknung neu gestartet"/>
   <translation tag="Drying settings are missing" de="Trocknungseinstellungen fehlen"/>
   <translation tag="Drying started" de="Trocknung gestartet"/>
   <translation tag="Drying stopped" de="Trocknung gestoppt"/>
+  <translation tag="Drying updated" de="Trocknung aktualisiert"/>
   <translation tag="Drying was started with no time or no temperature." de="Das Trocknen wurde ohne Zeit oder ohne Temperatur gestartet."/>
   <translation tag="Duplicate" de="Duplizieren"/>
   <translation tag="Duplicate command in the configuration" de="Doppelter Befehl in der Konfiguration"/>
@@ -2287,6 +2291,7 @@
   <translation tag="High Flow needs a 0.4 mm nozzle" de="High Flow erfordert eine 0,4-mm-Düse"/>
   <translation tag="High Fly" de="Über den Wolken"/>
   <translation tag="High Water Mark" de="Höchststand"/>
+  <translation tag="High-temp" de="Hochtemperatur"/>
   <translation tag="Hold anywhere to cancel" de="Zum Abbrechen an beliebiger Stelle gedrückt halten"/>
   <translation tag="Hold slicer prints that do not fit" de="Slicer-Drucke zurückhalten, die nicht passen"/>
   <translation tag="Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool." de="Halten Sie {} vollständig an den Werkzeugkopf. Die Verriegelung rastet ein und es wird zum montierten Werkzeug."/>
@@ -2355,6 +2360,7 @@
   <translation tag="Hotend Fan" de="Hotend-Lüfter"/>
   <translation tag="Hotend Heater" de="Hotend-Heizung"/>
   <translation tag="Hours" de="Stunden"/>
+  <translation tag="Hours left" de="Stunden übrig"/>
   <translation tag="How Z-axis movement is displayed" de="Wie Z-Achsen-Bewegung angezeigt wird"/>
   <translation tag="How far and how fast a lane ejects" de="Wie weit und wie schnell eine Spur auswirft"/>
   <translation tag="How far filament is pushed back into the box on eject" de="Wie weit das Filament beim Auswerfen in die Box zurückgeschoben wird"/>
@@ -4137,6 +4143,8 @@
   <translation tag="Restart Now" de="Jetzt neu starten"/>
   <translation tag="Restart Required" de="Neustart erforderlich"/>
   <translation tag="Restart and try again. If it happens again, check the accelerometer cable." de="Neu starten und erneut versuchen. Tritt es wieder auf, das Kabel des Beschleunigungssensors prüfen."/>
+  <translation tag="Restart drying?" de="Trocknung neu starten?"/>
+  <translation tag="Restart failed" de="Neustart fehlgeschlagen"/>
   <translation tag="Restart failed: not connected" de="Neustart fehlgeschlagen: nicht verbunden"/>
   <translation tag="Restart failed: {}" de="Neustart fehlgeschlagen: {}"/>
   <translation tag="Restart from the beginning to recover" de="Starten Sie zum Wiederherstellen von vorne neu"/>
@@ -5393,6 +5401,7 @@
   <translation tag="This device has very little RAM. Resonance calibration is memory-intensive and may cause a &quot;Timer Too Close&quot; error. Continue anyway?" de="Dieses Gerät hat sehr wenig RAM. Die Resonanzkalibrierung ist speicherintensiv und kann einen &quot;Timer Too Close&quot;-Fehler verursachen. Trotzdem fortfahren?"/>
   <translation tag="This doesn&apos;t match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?" de="Dies passt nicht zur verknüpften Spoolman-Spule. Als neue Spule hinzufügen oder die verknüpfte entsprechend aktualisieren?"/>
   <translation tag="This doesn&apos;t match the linked Spoolman spool. Update it in Spoolman, or unlink and keep it on this slot?" de="Das passt nicht zur verknüpften Spoolman-Spule. In Spoolman aktualisieren oder Verknüpfung lösen und auf diesem Platz behalten?"/>
+  <translation tag="This dryer cannot change a running cycle. It stops, then starts again at {} for {} h." de="Dieser Trockner kann einen laufenden Zyklus nicht ändern. Er stoppt und startet dann neu mit {} für {} h."/>
   <translation tag="This dryer cannot run while filament from the unit is loaded" de="Der Trockner kann nicht laufen, solange Filament aus der Einheit geladen ist"/>
   <translation tag="This extruder runs the nonlinear model, so the tower sweeps its linear advance, not a classic K." de="Dieser Extruder nutzt das nichtlineare Modell, daher variiert der Turm sein Linear Advance, kein klassisches K."/>
   <translation tag="This extruder runs the nonlinear model. A classic K tower would overwrite part of it: use the Nonlinear tuner." de="Dieser Extruder nutzt das nichtlineare Modell. Ein klassischer K-Turm würde einen Teil davon überschreiben: Nutze den Nichtlinear-Tuner."/>
@@ -5768,6 +5777,7 @@
   <translation tag="Update Rolled Back" de="Update zurückgesetzt"/>
   <translation tag="Update Success" de="Update erfolgreich"/>
   <translation tag="Update complete" de="Update abgeschlossen"/>
+  <translation tag="Update failed" de="Aktualisierung fehlgeschlagen"/>
   <translation tag="Update from a Terminal" de="Update über ein Terminal"/>
   <translation tag="Update heater model?" de="Heizungsmodell aktualisieren?"/>
   <translation tag="Update in Spoolman" de="In Spoolman aktualisieren"/>

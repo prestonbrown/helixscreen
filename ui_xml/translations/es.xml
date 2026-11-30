@@ -45,7 +45,9 @@
   <translation tag="%lu days ago" es="hace %lu días"/>
   <translation tag="%lu hours ago" es="hace %lu horas"/>
   <translation tag="%lu min ago" es="hace %lu min"/>
+  <translation tag="%s Dryer" es="Secador %s"/>
   <translation tag="%s Filament" es="%s: Filamento"/>
+  <translation tag="%s Humidity" es="Humedad de %s"/>
   <translation tag="%s has about %.0fg but %s needs about %.0fg. Start anyway?" es="%s tiene aproximadamente %.0fg pero %s necesita aproximadamente %.0fg. ¿Iniciar de todos modos?"/>
   <translation tag="%s has no lane assigned. Pick one before printing." es="%s no tiene ningún carril asignado. Elige uno antes de imprimir."/>
   <translation tag="%s needs filament in %s, which is empty — this print will run out." es="%s necesita filamento y %s no lo tiene — esta impresión se quedará sin filamento."/>
@@ -1526,9 +1528,11 @@
   <translation tag="Drying is already running" es="El secado ya está en marcha"/>
   <translation tag="Drying on the bed" es="Secando en la cama"/>
   <translation tag="Drying progress and humidity for boxes, the chamber, and the bed" es="Progreso de secado y humedad de las cajas, la cámara y la cama"/>
+  <translation tag="Drying restarted" es="Secado reiniciado"/>
   <translation tag="Drying settings are missing" es="Faltan los ajustes de secado"/>
   <translation tag="Drying started" es="Secado iniciado"/>
   <translation tag="Drying stopped" es="Secado detenido"/>
+  <translation tag="Drying updated" es="Secado actualizado"/>
   <translation tag="Drying was started with no time or no temperature." es="El secado se inició sin tiempo o sin temperatura."/>
   <translation tag="Duplicate" es="Duplicar"/>
   <translation tag="Duplicate command in the configuration" es="Comando duplicado en la configuración"/>
@@ -2287,6 +2291,7 @@
   <translation tag="High Flow needs a 0.4 mm nozzle" es="High Flow requiere una boquilla de 0,4 mm"/>
   <translation tag="High Fly" es="Sobre las nubes"/>
   <translation tag="High Water Mark" es="Marca de máximo histórico"/>
+  <translation tag="High-temp" es="Alta temperatura"/>
   <translation tag="Hold anywhere to cancel" es="Mantén pulsado en cualquier lugar para cancelar"/>
   <translation tag="Hold slicer prints that do not fit" es="Retener impresiones del laminador que no caben"/>
   <translation tag="Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool." es="Sujete {} completamente en el cabezal. El cierre se bloquea y pasa a ser la herramienta montada."/>
@@ -2355,6 +2360,7 @@
   <translation tag="Hotend Fan" es="Ventilador de Hotend"/>
   <translation tag="Hotend Heater" es="Calentador de Hotend"/>
   <translation tag="Hours" es="Horas"/>
+  <translation tag="Hours left" es="Horas restantes"/>
   <translation tag="How Z-axis movement is displayed" es="Cómo se muestra el movimiento del eje Z"/>
   <translation tag="How far and how fast a lane ejects" es="Cuánto y qué tan rápido expulsa un carril"/>
   <translation tag="How far filament is pushed back into the box on eject" es="Cuánto se empuja el filamento de vuelta a la caja al expulsar"/>
@@ -4137,6 +4143,8 @@
   <translation tag="Restart Now" es="Reiniciar Ahora"/>
   <translation tag="Restart Required" es="Reinicio Requerido"/>
   <translation tag="Restart and try again. If it happens again, check the accelerometer cable." es="Reinicia e inténtalo de nuevo. Si se repite, revisa el cable del acelerómetro."/>
+  <translation tag="Restart drying?" es="¿Reiniciar el secado?"/>
+  <translation tag="Restart failed" es="Reinicio fallido"/>
   <translation tag="Restart failed: not connected" es="Reinicio fallido: no conectado"/>
   <translation tag="Restart failed: {}" es="Reinicio fallido: {}"/>
   <translation tag="Restart from the beginning to recover" es="Reinicie desde el principio para recuperar la impresión"/>
@@ -5393,6 +5401,7 @@
   <translation tag="This device has very little RAM. Resonance calibration is memory-intensive and may cause a &quot;Timer Too Close&quot; error. Continue anyway?" es="Este dispositivo tiene muy poca RAM. La calibración de resonancia consume mucha memoria y puede causar un error &quot;Timer Too Close&quot;. ¿Continuar de todos modos?"/>
   <translation tag="This doesn&apos;t match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?" es="Esto no coincide con la bobina de Spoolman vinculada. ¿Añadirla como bobina nueva o actualizar la vinculada para que coincida?"/>
   <translation tag="This doesn&apos;t match the linked Spoolman spool. Update it in Spoolman, or unlink and keep it on this slot?" es="No coincide con el carrete vinculado de Spoolman. ¿Actualizarlo en Spoolman o desvincularlo y mantenerlo en este carril?"/>
+  <translation tag="This dryer cannot change a running cycle. It stops, then starts again at {} for {} h." es="Este secador no puede cambiar un ciclo en curso. Se detiene y vuelve a empezar a {} durante {} h."/>
   <translation tag="This dryer cannot run while filament from the unit is loaded" es="Este secador no puede funcionar mientras haya filamento de la unidad cargado"/>
   <translation tag="This extruder runs the nonlinear model, so the tower sweeps its linear advance, not a classic K." es="Este extrusor usa el modelo no lineal, así que la torre barre su linear advance, no una K clásica."/>
   <translation tag="This extruder runs the nonlinear model. A classic K tower would overwrite part of it: use the Nonlinear tuner." es="Este extrusor usa el modelo no lineal. Una torre K clásica sobrescribiría parte de él: usa el ajuste No lineal."/>
@@ -5768,6 +5777,7 @@
   <translation tag="Update Rolled Back" es="Actualización revertida"/>
   <translation tag="Update Success" es="Actualización correcta"/>
   <translation tag="Update complete" es="Actualización completada"/>
+  <translation tag="Update failed" es="Actualización fallida"/>
   <translation tag="Update from a Terminal" es="Actualizar desde un terminal"/>
   <translation tag="Update heater model?" es="¿Actualizar modelo del calentador?"/>
   <translation tag="Update in Spoolman" es="Actualizar en Spoolman"/>
