@@ -8,17 +8,18 @@ name: Warm toolchain images
 #
 # ccache-warm.yml writes those scopes for pi, pi32 and x86 every day. This
 # workflow writes them for the four platforms it does not touch. GitHub evicts a
-# cache entry 7 days after its last access; a weekly build restores the scope
-# (an access) and saves it again, so it stays warm between releases. A warm run
+# cache entry 7 days after its last access; a build twice a week restores the
+# scope (an access) and saves it again, so it stays warm between releases with
+# days of margin. A warm run
 # is a cache hit on every layer and takes a couple of minutes per platform.
 #
 # x86-desktop builds the x86 image, which ccache-warm.yml already warms.
 
 on:
   schedule:
-    # Sunday 03:17 UTC: off-peak, away from the 04:00 nightly and the 06:00
-    # ccache-warm.
-    - cron: '17 3 * * 0'
+    # Sunday and Wednesday 03:17 UTC: off-peak, away from the nightly and the
+    # 06:00 ccache-warm.
+    - cron: '17 3 * * 0,3'
   workflow_dispatch:
 
 concurrency:
