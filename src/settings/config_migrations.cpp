@@ -317,22 +317,22 @@ static void restore_backlight_off_sleep(json& config, const char* log_tag) {
     }
 }
 
-/// Repair the AD5X display pair that the preset before #431 wrote (#235): a config
-/// provisioned from it carries sleep_backlight_off=false, so the backlight never
-/// turns off at sleep. #431 corrected the preset after hardware verification that
-/// backlight power-off does not block wake-on-touch.
+/// Repair the AD5X display pair that the preset shipped before #431 wrote (#235):
+/// a config provisioned from it carries sleep_backlight_off=false, so the
+/// backlight never turns off at sleep. The preset sets it true, since backlight
+/// power-off does not block wake-on-touch.
 static void migrate_v12_to_v13(json& config, const std::string& /*config_path*/) {
     // VENDOR_OK: a migration freezes the printers it repairs
     if (config_names_printer(config, "ad5x", "FlashForge Adventurer 5X"))
         restore_backlight_off_sleep(config, "Migration v13");
 }
 
-/// Fold legacy telemetry_config.json into settings.json. Until this version the
-/// telemetry choice had two homes: TelemetryManager's telemetry_config.json and
-/// settings.json's /telemetry_enabled, and a startup sync copied the latter over
-/// the former every time, so a settings.json that never held the key disabled
-/// telemetry. The sidecar is therefore the record to trust when the key is
-/// missing: this migration imports it and retires the file.
+/// Fold legacy telemetry_config.json into settings.json. A config below this
+/// version can carry the sidecar, from the builds where the telemetry choice had
+/// two homes: TelemetryManager's telemetry_config.json and settings.json's
+/// /telemetry_enabled, with a startup sync that copied the latter over the former.
+/// The sidecar is therefore the record to trust when the key is missing: this
+/// migration imports it and retires the file.
 static void migrate_v13_to_v14(json& config, const std::string& config_path) {
     // If /telemetry_enabled is already in settings.json, no migration needed —
     // but still delete the legacy file below if it exists.
@@ -371,12 +371,11 @@ static void migrate_v13_to_v14(json& config, const std::string& config_path) {
     }
 }
 
-/// v14→v15: Re-apply the v12→v13 AD5X sleep repair. A build at v13 still had a
-/// printer-identify wizard that wrote the pre-#431 display pair on every
-/// confirmation, so an AD5X config that ran it at that version carries the stale
-/// pair again (that wizard block is gone; this migration is what repairs the
-/// configs it left behind). Detection condition is identical to v12→v13, so the
-/// repair is idempotent if the wizard is re-run on an older build.
+/// v14→v15: Re-apply the v12→v13 AD5X sleep repair. A config at version 14 can
+/// carry the pre-#431 display pair again: the printer-identify wizard of the
+/// builds that wrote that version set it on every confirmation. Detection
+/// condition is identical to v12→v13, so the repair is idempotent, and a wizard
+/// run by such a build cannot leave the pair unrepaired.
 static void migrate_v14_to_v15(json& config, const std::string& /*config_path*/) {
     // VENDOR_OK: a migration freezes the printers it repairs
     if (config_names_printer(config, "ad5x", "FlashForge Adventurer 5X"))
@@ -392,8 +391,11 @@ static void migrate_v14_to_v15(json& config, const std::string& /*config_path*/)
 static void migrate_v15_to_v16(json& config, const std::string& /*config_path*/) {
 #if defined(HELIX_SPLASH_ONLY) || defined(HELIX_WATCHDOG)
     // Neither binary renders the screensaver, and the tier lookup is compiled
-    // out of both (current_tier_for_migration()). The version still advances,
-    // so this step is spent for a config one of them opens first.
+    // out of both (current_tier_for_migration()). The splash never loads the
+    // config through Config. The watchdog does, in the child that shows the
+    // crash dialog, and that init() saves the stamped version: the step is
+    // spent when that child opens a config older than this step before
+    // helix-screen does.
     (void)config;
 #else
     using helix::PlatformTier;
@@ -472,13 +474,13 @@ static bool records_finished_wizard(const json& config) {
 
 /// v17 → v18: The DRM/fbdev backends apply evdev linear scaling to MT-only
 /// digitizers (#943, #986; e.g. Qidi Q2: 800x480 controller on a 480x272 panel).
-/// Any affine calibration captured before that was computed in the wrong
-/// (unscaled) coordinate space and would re-break touch on upgrade. We cannot
-/// distinguish a stale capacitive affine from a legitimate resistive one in JSON
-/// alone (large coefficients are valid for resistive panels), so set a one-shot
-/// recheck_pending flag here; the display backend decides at boot, when it knows
-/// the device's resistive/capacitive nature and live ABS range, whether to
-/// invalidate.
+/// Any affine calibration captured by a build without that scaling was computed
+/// in the wrong (unscaled) coordinate space and would re-break touch on upgrade.
+/// We cannot distinguish a stale capacitive affine from a legitimate resistive one
+/// in JSON alone (large coefficients are valid for resistive panels), so set a
+/// one-shot recheck_pending flag here; the display backend decides at boot, when
+/// it knows the device's resistive/capacitive nature and live ABS range, whether
+/// to invalidate.
 ///
 /// A versionless document whose wizard never completed is a shipped preset or an
 /// installer seed: its calibration came from a known-good matrix solved for the

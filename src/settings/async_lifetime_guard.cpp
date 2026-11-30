@@ -181,13 +181,15 @@ bool on_main_thread() noexcept {
 //     that turns hot later is anonymised into "(other)" — losing exactly the
 //     tag this telemetry exists to surface.
 //   * Each of the three producers (both LifetimeToken::defer overloads and
-//     AsyncLifetimeGuard::bg_cb) skips twice: a pre-enqueue generation check
-//     on the calling thread, which for bg_cb and a defer from a background
-//     callback is a background thread, and a post-enqueue check inside the
-//     queued body on the LVGL main thread (UpdateQueue::process_pending's
-//     lambda dispatch). `take_snapshot` is called from the main thread
-//     (TelemetryManager's periodic LVGL timer, and once at shutdown), so the
-//     atomics exist for the pre-enqueue increments racing the drain.
+//     AsyncLifetimeGuard::bg_cb) checks the generation twice: before the
+//     enqueue on the calling thread (a background thread for bg_cb and for a
+//     defer from a background callback), and inside the queued body on the
+//     LVGL main thread (UpdateQueue::process_pending's lambda dispatch). A
+//     skipped callback is counted once, at whichever check fails; the
+//     pre-enqueue one returns before anything is queued. `take_snapshot` is
+//     called from the main thread (TelemetryManager's periodic LVGL timer,
+//     and once at shutdown), so the atomics exist for the pre-enqueue
+//     increments racing the drain.
 //   * Tag pointers are string literals per UpdateQueue::TaggedCallback's
 //     contract, so pointer-equality interning is sound and allocation-free.
 
