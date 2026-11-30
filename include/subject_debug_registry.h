@@ -72,7 +72,8 @@
 struct SubjectDebugInfo {
     std::string name;       ///< Human-readable name for the subject
     lv_subject_type_t type; ///< LVGL subject type
-    std::string file;       ///< Source file where subject was registered
+    const char* file;       ///< Source file where subject was registered (__FILE__: static
+                            ///< storage, so held by pointer); "" when the site passed none
     int line;               ///< Line number where subject was registered
 };
 
@@ -95,13 +96,14 @@ class SubjectDebugRegistry {
      * @param subject Pointer to the LVGL subject
      * @param name Human-readable name for the subject
      * @param type LVGL subject type
-     * @param file Source file (__FILE__)
+     * @param file Source file (__FILE__). Held by pointer, so it must have static
+     *             storage; null records "".
      * @param line Line number (__LINE__)
      *
      * Re-registering the same pointer updates the existing entry.
      */
     void register_subject(lv_subject_t* subject, const std::string& name, lv_subject_type_t type,
-                          const std::string& file, int line);
+                          const char* file, int line);
 
     /**
      * @brief Drop a subject's debug entry before its storage is freed

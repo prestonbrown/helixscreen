@@ -38,13 +38,12 @@ SubjectDebugRegistry& SubjectDebugRegistry::instance() {
 }
 
 void SubjectDebugRegistry::register_subject(lv_subject_t* subject, const std::string& name,
-                                            lv_subject_type_t type, const std::string& file,
-                                            int line) {
+                                            lv_subject_type_t type, const char* file, int line) {
     if (subject == nullptr) {
         return;
     }
     std::lock_guard<std::mutex> lock(mutex_);
-    subjects_[subject] = SubjectDebugInfo{name, type, file, line};
+    subjects_[subject] = SubjectDebugInfo{name, type, file != nullptr ? file : "", line};
     name_to_subject_[name] = subject;
 }
 
