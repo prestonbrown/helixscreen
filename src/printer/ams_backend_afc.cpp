@@ -549,6 +549,13 @@ AmsSystemInfo AmsBackendAfc::get_system_info() const {
 
     auto info = slots_.build_system_info(system_info_);
 
+    // A load AFC runs on its own (TOOL_LOAD from the console or a macro) names its lane only in
+    // current_lane until the toolhead holds it: that is the lane the operation works.
+    if (info.operation_working_slot < 0 && toolhead_lane_.empty() && !active_load_lane_.empty() &&
+        ams_action_is_busy(info.action)) {
+        info.operation_working_slot = slots_.index_of(active_load_lane_);
+    }
+
     return info;
 }
 
@@ -2017,8 +2024,14 @@ void AmsBackendAfc::parse_afc_state(const nlohmann::json& afc_data,
                              : std::string();
     }
 
-    if (!loaded_lane.empty()) {
-        int slot_index = slots_.index_of(loaded_lane);
+    // What the toolhead holds is current_load's alone. current_lane names a lane AFC was
+    // working on, and a load that failed leaves it set with nothing loaded. A frame that does
+    // not mention current_load leaves this alone.
+    const std::string stated_load = mentions_load && afc_data["current_load"].is_string()
+                                        ? afc_data["current_load"].get<std::string>()
+                                        : std::string{};
+    if (!stated_load.empty()) {
+        int slot_index = slots_.index_of(stated_load);
         if (slot_index >= 0) {
             system_info_.current_slot = slot_index;
             current_slot_set_by_afc_state = true;
@@ -2029,12 +2042,12 @@ void AmsBackendAfc::parse_afc_state(const nlohmann::json& afc_data,
                 spdlog::trace("[AMS AFC] Derived current_tool T{} from slot {}", mapped,
                               slot_index);
             }
-            spdlog::debug("[AMS AFC] Current lane: '{}' (slot {})", loaded_lane,
+            spdlog::debug("[AMS AFC] Current load: '{}' (slot {})", stated_load,
                           system_info_.current_slot);
         } else {
-            spdlog::warn("[AMS AFC] Current lane '{}' not found in slot registry ({} slots) "
+            spdlog::warn("[AMS AFC] Current load '{}' not found in slot registry ({} slots) "
                          "— toolhead loaded state will not display correctly",
-                         loaded_lane, slots_.slot_count());
+                         stated_load, slots_.slot_count());
         }
     }
 
@@ -2046,16 +2059,11 @@ void AmsBackendAfc::parse_afc_state(const nlohmann::json& afc_data,
     // error_state, bypass_state, quiet_mode, position_saved, units, lanes, maps,
     // extruders, hubs, buffers, message and led_state. The tool number therefore
     // only ever comes from the slot→tool mapping resolved above.
-    if (!loaded_lane.empty()) {
-        // current_load/current_lane being set to a lane name is treated as
-        // "loaded" — it may briefly read loaded during an in-progress load,
-        // but it is the best signal the object carries.
+    if (!stated_load.empty()) {
         system_info_.filament_loaded = true;
-        spdlog::debug("[AMS AFC] Filament loaded=true (derived from current_lane='{}')",
-                      loaded_lane);
-    } else if ((afc_data.contains("current_load") && afc_data["current_load"].is_null()) ||
-               (afc_data.contains("current_lane") && afc_data["current_lane"].is_null())) {
-        // current_load/current_lane went null (unloaded) — clear filament state.
+        spdlog::debug("[AMS AFC] Filament loaded=true (current_load='{}')", stated_load);
+    } else if (mentions_load && afc_data["current_load"].is_null()) {
+        // current_load went null (unloaded) — clear filament state.
         system_info_.filament_loaded = false;
         system_info_.current_slot = -1;
         system_info_.current_tool = -1;
@@ -2064,7 +2072,7 @@ void AmsBackendAfc::parse_afc_state(const nlohmann::json& afc_data,
         // decides WHICH tool is current; it does not get to invent filament AFC
         // just told us is not there.
         afc_stated_unloaded = true;
-        spdlog::debug("[AMS AFC] Filament unloaded (current lane/load=null)");
+        spdlog::debug("[AMS AFC] Filament unloaded (current_load=null)");
     }
 
     // Action comes from current_state, the only state key AFC publishes. (There
@@ -2210,17 +2218,6 @@ void AmsBackendAfc::parse_afc_state(const nlohmann::json& afc_data,
                         }
                     });
             }
-        }
-    }
-
-    // Parse current_load field (overrides current_lane when present)
-    if (afc_data.contains("current_load") && afc_data["current_load"].is_string()) {
-        std::string load_lane = afc_data["current_load"].get<std::string>();
-        int load_slot = slots_.index_of(load_lane);
-        if (load_slot >= 0) {
-            system_info_.current_slot = load_slot;
-            current_slot_set_by_afc_state = true;
-            spdlog::trace("[AMS AFC] Current load: {} (slot {})", load_lane, load_slot);
         }
     }
 

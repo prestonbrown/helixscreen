@@ -3476,19 +3476,12 @@ TEST_CASE("AFC lane reset is refused while the toolhead holds filament", "[ams][
     }
 }
 
-TEST_CASE("AFC attribution survives the filament_loaded derivation", "[ams][afc][recovery]") {
-    // The bug this pins: parse_afc_state() derives filament_loaded from
-    // `loaded_lane`, which PREFERS current_lane (= AFC.current_loading). No
-    // shipped AFC build publishes an explicit filament_loaded key, so naming a
-    // lane in current_lane sets filament_loaded true as a side effect.
+TEST_CASE("AFC failed load attributes its lane and loads nothing", "[ams][afc][recovery]") {
+    // A failed TOOL_LOAD leaves AFC.current_lane naming the lane it worked on
+    // while current_load stays null. The lane is attributed for recovery, and
+    // nothing reads as loaded at the toolhead.
     //
-    // A toolhead guard reading filament_loaded is therefore mutually exclusive
-    // with attribution: the attributed arm could never fire, and recovery was
-    // only ever reachable through the unattributed all-lanes fallback #1182
-    // removes. Removing that fallback while the guard still read filament_loaded
-    // would have deleted per-lane recovery outright rather than narrowing it.
-    //
-    // Driven through feed_afc_state() on purpose — with set_active_load_lane()
+    // Driven through feed_afc_state() on purpose: with set_active_load_lane()
     // the derivation never runs and this test cannot fail.
     AmsBackendAfcTestHelper helper;
     helper.initialize_test_lanes_with_slots(4);
@@ -3497,14 +3490,50 @@ TEST_CASE("AFC attribution survives the filament_loaded derivation", "[ams][afc]
     helper.set_hub_sensor("Turtle_1", true);
     helper.set_lane_load_sensor(0, true);
 
-    // A failed TOOL_LOAD: AFC names the lane it was working, the toolhead never
-    // received anything, so current_load stays null.
     helper.feed_afc_state({{"current_lane", "lane1"}, {"current_load", nullptr}});
 
     REQUIRE(helper.get_active_load_lane() == "lane1");
     REQUIRE(helper.get_toolhead_lane().empty());
-    REQUIRE(helper.get_system_info().filament_loaded); // the derivation, unchanged
-    REQUIRE(helper.can_recover_lane_position(0));      // and recovery still offered
+    CHECK_FALSE(helper.get_system_info().filament_loaded);
+    CHECK(helper.get_system_info().current_slot == -1);
+    REQUIRE(helper.can_recover_lane_position(0)); // recovery still offered
+}
+
+TEST_CASE("AFC enable_bypass is allowed after a failed load left current_lane set",
+          "[ams][afc][bypass]") {
+    AmsBackendAfcTestHelper helper;
+    helper.set_running(true);
+    helper.initialize_test_lanes(4);
+    helper.set_supports_bypass(true);
+    // A failed load: AFC still names the lane it worked, nothing reached the toolhead.
+    helper.feed_afc_state(
+        {{"current_state", "Idle"}, {"current_lane", "lane2"}, {"current_load", nullptr}});
+    helper.set_tool_start_sensor(false);
+    helper.clear_captured_gcodes();
+
+    AmsError err = helper.enable_bypass();
+
+    CHECK(err.result == AmsResult::SUCCESS);
+    CHECK(helper.has_gcode_starting_with("SET_FILAMENT_SENSOR"));
+}
+
+TEST_CASE("AFC names the lane its own load works until the toolhead holds it",
+          "[ams][afc][loading_slot]") {
+    AmsBackendAfcTestHelper helper;
+    helper.initialize_test_lanes_with_slots(4);
+    helper.set_running(true);
+
+    // TOOL_LOAD from the console: current_lane names the lane, current_load is still null.
+    helper.feed_afc_state(
+        {{"current_state", "Loading"}, {"current_lane", "lane3"}, {"current_load", nullptr}});
+    REQUIRE(helper.get_system_info().current_slot == -1);
+    CHECK(helper.get_system_info().operation_working_slot == 2);
+    CHECK(helper.get_system_info().loading_slot() == 2);
+
+    // The toolhead holds it: the lane is seated, no longer a loading lane.
+    helper.feed_afc_state({{"current_state", "Idle"}, {"current_load", "lane3"}});
+    CHECK(helper.get_system_info().current_slot == 2);
+    CHECK(helper.get_system_info().loading_slot() == -1);
 }
 
 TEST_CASE("AFC lane reset is refused for a lane routed direct (no hub)", "[ams][afc][recovery]") {
