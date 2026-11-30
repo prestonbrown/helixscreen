@@ -17,6 +17,7 @@
 #include "../toolchanger_panel_fixture.h"
 #include "ams_state.h"
 #include "core/update_queue.h"
+#include "display_numbering.h"
 #include "test_helpers/registered_backend.h"
 #include "test_helpers/tool_topologies.h"
 #include "test_helpers/toolchanger_test_helper.h"
@@ -330,8 +331,13 @@ TEST_CASE_METHOD(ToolCalRowsFixture,
     lv_obj_t* message = lv_obj_find_by_name(dialog, "dialog_message");
     REQUIRE(message != nullptr);
     const std::string text = lv_label_get_text(message);
-    // One line per head after the plate reminder.
+    // One line per head after the plate reminder, each head named as every
+    // other head surface names it.
     CHECK(std::count(text.begin(), text.end(), '\n') == 4);
+    const std::string head_name =
+        helix::ui::active_head_name_label(helix::ToolState::instance().head_identity_for_tool(1));
+    REQUIRE_FALSE(head_name.empty());
+    CHECK(text.find("\n" + head_name + ":") != std::string::npos);
 
     cal::set_progress_sink(nullptr);
     Modal::hide(dialog);

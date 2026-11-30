@@ -621,16 +621,12 @@ void ToolOffsetCalibrationPanel::on_tools_changed() {
 
 namespace {
 
-/// The head's label as the panel rows spell it.
+/// The head's name as every other head surface shows it, or the tool's name
+/// for a tool the tool list does not hold yet.
 std::string head_label_for_tool(int tool) {
-    auto& tools = helix::ToolState::instance();
-    for (const helix::PhysicalHead& head : tools.physical_heads()) {
-        if (head.holds_tool(tool)) {
-            return helix::ui::active_head_label(tools.head_identity(head),
-                                                helix::ui::ToolLabelForm::Code);
-        }
-    }
-    return helix::ui::tool_label(tool);
+    const helix::HeadIdentity head = helix::ToolState::instance().head_identity_for_tool(tool);
+    return head.index < 0 ? helix::ui::active_tool_name_label(helix::ui::tool_label(tool), tool)
+                          : helix::ui::active_head_name_label(head);
 }
 
 /// A finished printer-prompt run's offsets, one line per head, in the U1 flow's form.
