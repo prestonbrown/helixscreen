@@ -123,7 +123,7 @@ int subject_int(const char* name) {
     return lv_subject_get_int(subj);
 }
 
-std::string field(const char* name) {
+std::string input_text(const char* name) {
     return lv_textarea_get_text(find_widget(name));
 }
 
@@ -202,9 +202,9 @@ TEST_CASE_METHOD(RunningCycleFixture, "The dryer fields show the cycle that is r
                  "[ams][dryer][overlay][dryer_cycle]") {
     auto* backend = show(false, false, false);
 
-    CHECK(field("temp_input") == "45");
+    CHECK(input_text("temp_input") == "45");
     // The time the cycle has left, not the session it started with.
-    CHECK(field("duration_input") == "2.5");
+    CHECK(input_text("duration_input") == "2.5");
     lv_subject_t* hours = lv_xml_get_subject(nullptr, "ams_env_overlay_hours_label");
     REQUIRE(hours != nullptr);
     CHECK(std::string(lv_subject_get_string(hours)) == lv_tr("Hours left"));
@@ -235,21 +235,21 @@ TEST_CASE_METHOD(RunningCycleFixture, "A cycle that starts while the page is ope
     get_ams_environment_overlay().refresh();
     helix::ui::UpdateQueue::instance().drain();
 
-    CHECK(field("temp_input") == "50");
-    CHECK(field("duration_input") == "2.5");
+    CHECK(input_text("temp_input") == "50");
+    CHECK(input_text("duration_input") == "2.5");
 }
 
 TEST_CASE_METHOD(RunningCycleFixture, "Apply restarts the cycle with the edited values",
                  "[ams][dryer][overlay][dryer_cycle]") {
     auto* backend = show(false, false, false);
     type_temp_55();
-    REQUIRE(field("temp_input") == "55");
+    REQUIRE(input_text("temp_input") == "55");
     CHECK(subject_int("ams_env_overlay_cycle_edited") == 1);
 
     // A refresh while the user edits leaves the edit standing.
     get_ams_environment_overlay().refresh();
     helix::ui::UpdateQueue::instance().drain();
-    CHECK(field("temp_input") == "55");
+    CHECK(input_text("temp_input") == "55");
 
     press_apply();
     // This dryer cannot change a running cycle, so nothing is sent until the user
@@ -296,7 +296,7 @@ TEST_CASE_METHOD(RunningCycleFixture,
                  "[ams][dryer][overlay][dryer_cycle]") {
     auto* backend = show(true, false, true);
     type("duration_input", {"btn_3"});
-    REQUIRE(field("duration_input") == "3");
+    REQUIRE(input_text("duration_input") == "3");
     press_apply();
 
     CHECK(backend->updates.empty());
