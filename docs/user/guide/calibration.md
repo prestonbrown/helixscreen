@@ -382,7 +382,7 @@ On a Creator 5 Pro running Z-Mod, the printer runs its own tool offset calibrati
 3. The printer shows its own dialog, **CALIBRATE EXTRUDERS**, asking you to remove the build plate first. It lists each tool as `T0=1` (measured) or `T0=0` (skipped), counting from `T0`, so `T0` is Tool 1 and `T3` is Tool 4.
 4. Remove the build plate, then tap **OK** to start, or **Cancel** to back out.
 
-The printer measures the chosen tools and keeps the results itself; a tool left out keeps its previous offsets. HelixScreen shows each step of the run as a notification, and when the run finishes it shows every tool's offset from Tool 1 in X, Y and Z, marking any tool that was left out as *not measured*. The entry appears only when Z-Mod's `CALIBRATE_EXTRUDERS` macro is present, and it is refused while a print is running.
+The printer measures the chosen tools and keeps the results itself; a tool left out keeps its previous offsets. HelixScreen shows each step of the run as a notification, and when the run finishes it shows every tool's offset from the first tool in X, Y and Z, marking any tool that was left out as *not measured*. The entry appears only when Z-Mod's `CALIBRATE_EXTRUDERS` macro is present, and it is refused while a print is running.
 
 ### VRTX
 
