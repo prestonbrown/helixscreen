@@ -76,12 +76,20 @@ void StepperResonanceCalModal::on_show() {
     if (!dropdown) {
         return;
     }
+    // One row per physical head, so the label shown and the tool sent
+    // (on_ok()) come from the same head.
+    const auto& heads = helix::ToolState::instance().physical_heads();
     std::string options;
-    for (size_t i = 0; i < tool_count_; ++i) {
-        if (i > 0) {
+    for (const helix::PhysicalHead& head : heads) {
+        if (!options.empty()) {
             options += "\n";
         }
-        options += active_head_name_label_for_tool(static_cast<int>(i));
+        options += active_head_name_label(helix::ToolState::instance().head_identity(head));
+    }
+    if (options.empty()) {
+        for (size_t i = 0; i < tool_count_; ++i) {
+            options += (i > 0 ? "\n" : "") + active_head_name_label_for_tool(static_cast<int>(i));
+        }
     }
     lv_dropdown_set_options(dropdown, options.c_str());
     lv_dropdown_set_selected(dropdown, 0);
@@ -89,7 +97,13 @@ void StepperResonanceCalModal::on_show() {
 
 void StepperResonanceCalModal::on_ok() {
     lv_obj_t* dropdown = find_widget("tool_dropdown");
-    const int tool = dropdown ? static_cast<int>(lv_dropdown_get_selected(dropdown)) : 0;
+    const int row = dropdown ? static_cast<int>(lv_dropdown_get_selected(dropdown)) : 0;
+    const auto& heads = helix::ToolState::instance().physical_heads();
+    // The tool the chosen head holds: tool N on a changer, whose heads are its tools.
+    const int tool = row >= 0 && row < static_cast<int>(heads.size()) &&
+                             !heads[static_cast<size_t>(row)].tool_indices.empty()
+                         ? heads[static_cast<size_t>(row)].tool_indices.front()
+                         : row;
     hide();
     start_stepper_resonance_cal(tool);
 }

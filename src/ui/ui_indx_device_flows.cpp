@@ -227,9 +227,8 @@ void seat_by_hand() {
                               }
                               // Sent, not done: the tool reads as mounted once
                               // the printer reports it.
-                              NOTIFY_INFO(
-                                  lv_tr("Seating {}..."),
-                                  active_tool_label(tool_label(head), head, ToolLabelForm::Full));
+                              NOTIFY_INFO(lv_tr("Seating {}..."),
+                                          active_head_label_for_tool(head, ToolLabelForm::Full));
                           });
         });
 }

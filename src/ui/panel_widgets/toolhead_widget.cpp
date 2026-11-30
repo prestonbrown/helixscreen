@@ -555,9 +555,7 @@ ToolheadWidget::LiveState ToolheadWidget::read_live() const {
     // Several toolheads name the active one; AMS slots feeding one hotend need no label.
     if (tools.has_multiple_toolheads()) {
         const int active = lv_subject_get_int(tools.get_active_tool_subject());
-        s.tool_label = tools.active_tool()
-                           ? ui::active_head_name_label(tools.head_identity_for_tool(active))
-                           : ui::lane_label(ui::active_tool_noun(), active);
+        s.tool_label = ui::active_head_name_label_for_tool(active);
     }
     return s;
 }

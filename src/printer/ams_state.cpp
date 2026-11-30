@@ -2069,9 +2069,9 @@ void AmsState::set_current_slot_header(AmsBackend& backend, const AmsSystemInfo&
                                        int slot_index) {
     char tmp[64];
     if (is_tool_changer(sys.type) && sys.units.empty()) {
-        // Pure tool changer with no AMS units: show the physical toolhead position
+        // Pure tool changer with no AMS units: name the toolhead the slot is
         snprintf(tmp, sizeof(tmp), "%s",
-                 helix::ui::lane_label(helix::ui::active_tool_noun(), slot_index).c_str());
+                 helix::ui::active_slot_head_name_label(backend, slot_index).c_str());
     } else {
         std::string unit_display;
         for (const auto& unit : sys.units) {

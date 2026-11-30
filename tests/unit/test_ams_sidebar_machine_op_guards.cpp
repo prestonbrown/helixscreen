@@ -385,11 +385,10 @@ void seed_tools(const std::vector<std::string>& extruders, int active) {
 
 } // namespace
 
-TEST_CASE("mounted_tool_text names the tool on the carriage", "[ams][sidebar][mounted]") {
-    using helix::ui::LaneNoun;
-    CHECK(helix::ui::mounted_tool_text(LaneNoun::Tool, 2)
-              .find(helix::ui::lane_label(LaneNoun::Tool, 2)) != std::string::npos);
-    CHECK(helix::ui::mounted_tool_text(LaneNoun::Tool, -1) == lv_tr("No tool mounted"));
+TEST_CASE("mounted_tool_text names the head on the carriage", "[ams][sidebar][mounted]") {
+    CHECK(helix::ui::mounted_tool_text(2).find(helix::ui::active_head_name_label_for_tool(2)) !=
+          std::string::npos);
+    CHECK(helix::ui::mounted_tool_text(-1) == lv_tr("No tool mounted"));
 }
 
 TEST_CASE_METHOD(SidebarDirectionGateFixture,
@@ -407,9 +406,7 @@ TEST_CASE_METHOD(SidebarDirectionGateFixture,
         process_lvgl(10);
         const int active = helix::ToolState::instance().active_tool_index();
         REQUIRE(active >= 0);
-        CHECK(std::string(lv_subject_get_string(text)) ==
-              helix::ui::mounted_tool_text(helix::AmsState::instance().get_backend()->tool_noun(),
-                                           active));
+        CHECK(std::string(lv_subject_get_string(text)) == helix::ui::mounted_tool_text(active));
         CHECK(std::string(lv_subject_get_string(text)) != lv_tr("No tool mounted"));
         CHECK_FALSE(lv_obj_has_flag(button("mounted_line"), LV_OBJ_FLAG_HIDDEN));
     }

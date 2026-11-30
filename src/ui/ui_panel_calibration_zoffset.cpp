@@ -530,11 +530,9 @@ void ZOffsetCalibrationPanel::confirm_tool_then_start(int reference_tool, int ac
         helix::ui::active_head_name_label(tools.head_identity_for_offset_tool(reference_tool));
     const std::string message =
         active_tool >= 0
-            ? fmt::format(
-                  fmt::runtime(lv_tr("{0} is mounted. With one shared probe, calibrate "
-                                     "with {1}. Continue with {0}?")),
-                  helix::ui::active_head_name_label(tools.head_identity_for_tool(active_tool)),
-                  reference)
+            ? fmt::format(fmt::runtime(lv_tr("{0} is mounted. With one shared probe, calibrate "
+                                             "with {1}. Continue with {0}?")),
+                          helix::ui::active_head_name_label_for_tool(active_tool), reference)
             : fmt::format(fmt::runtime(lv_tr("No tool is known to be mounted. With one shared "
                                              "probe, calibrate with {}. Continue anyway?")),
                           reference);

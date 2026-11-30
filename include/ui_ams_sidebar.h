@@ -55,9 +55,10 @@ std::string preheat_status_text(bool step_list_shows_temp, int current_c, int ta
  * Uses user_data callback routing pattern (same as AmsDryerCard).
  * Static callbacks traverse parent chain to find the AmsOperationSidebar instance.
  */
-/// The sidebar's mounted line on a multi-head printer: "Mounted: <tool>" for
+/// The sidebar's mounted line on a multi-head printer: "Mounted: " and the
+/// head @p active_tool prints through (active_head_name_label_for_tool()) for
 /// @p active_tool >= 0, "No tool mounted" otherwise.
-[[nodiscard]] std::string mounted_tool_text(LaneNoun tool_noun, int active_tool);
+[[nodiscard]] std::string mounted_tool_text(int active_tool);
 
 class AmsOperationSidebar {
   public:

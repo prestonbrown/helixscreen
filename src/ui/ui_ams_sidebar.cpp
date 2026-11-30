@@ -1546,11 +1546,12 @@ helix::ui::MachineOpGating AmsOperationSidebar::read_machine_op_gating() const {
         /*reset_moves_filament=*/backend && backend->reset_moves_filament());
 }
 
-std::string mounted_tool_text(LaneNoun tool_noun, int active_tool) {
+std::string mounted_tool_text(int active_tool) {
     if (active_tool < 0) {
         return lv_tr("No tool mounted");
     }
-    return fmt::format(fmt::runtime(lv_tr("Mounted: {}")), lane_label(tool_noun, active_tool));
+    return fmt::format(fmt::runtime(lv_tr("Mounted: {}")),
+                       active_head_name_label_for_tool(active_tool));
 }
 
 void AmsOperationSidebar::refresh_button_gating() {
@@ -1599,8 +1600,7 @@ void AmsOperationSidebar::refresh_button_gating() {
     // thing the sidebar answers.
     const auto& tools = ToolState::instance();
     lv_subject_set_int(&s_mounted_shown, tools.has_multiple_toolheads() ? 1 : 0);
-    const std::string mounted = mounted_tool_text(backend ? backend->tool_noun() : LaneNoun::Tool,
-                                                  tools.active_tool_index());
+    const std::string mounted = mounted_tool_text(tools.active_tool_index());
     if (mounted != lv_subject_get_string(&s_mounted_text)) {
         lv_subject_copy_string(&s_mounted_text, mounted.c_str());
     }

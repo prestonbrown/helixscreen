@@ -262,9 +262,9 @@ TEST_CASE("a tool with no position has no label in any form", "[numbering][1769]
 TEST_CASE("the Short form is the number as the screen counts it", "[numbering][2030]") {
     CHECK(tool_label_in_form(LaneNoun::Tool, "T0", 0, ToolLabelForm::Short) == "1");
     CHECK(tool_label_in_form(LaneNoun::Tool, "T3", 3, ToolLabelForm::Short) == "4");
-    // A configured name is the badge; where it does not fit, the G-code name
-    // that Full pairs it with ("Left (T3)").
-    CHECK(tool_label_in_form(LaneNoun::Tool, "Left", 3, ToolLabelForm::Short) == "T3");
+    // A configured name is counted as its neighbors are; the name belongs to
+    // the wide label.
+    CHECK(tool_label_in_form(LaneNoun::Tool, "Left", 3, ToolLabelForm::Short) == "4");
     CHECK(tool_label_in_form(LaneNoun::Tool, "T0", -1, ToolLabelForm::Short).empty());
     set_lane_numbering_from_zero(true);
     CHECK(tool_label_in_form(LaneNoun::Tool, "T0", 0, ToolLabelForm::Short) == "0");

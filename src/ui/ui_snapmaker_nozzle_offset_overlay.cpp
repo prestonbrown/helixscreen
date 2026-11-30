@@ -48,7 +48,7 @@ static char s_results_buf[384];
 namespace {
 
 std::string head_label(int tool) {
-    return active_tool_label(tool_label(tool), tool, ToolLabelForm::Full);
+    return active_head_label_for_tool(tool, ToolLabelForm::Full);
 }
 
 /// What the Working screen says the printer is doing now.

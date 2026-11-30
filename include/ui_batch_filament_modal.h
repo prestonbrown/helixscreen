@@ -63,7 +63,6 @@ class BatchFilamentModal : public Modal {
     /// the head's own, then either why the row is disabled or the slot's
     /// contents (row_label()'s suffix).
     struct HeadRowText {
-        LaneNoun head_noun = LaneNoun::Tool;
         LaneNoun slot_noun = LaneNoun::Slot;
         int head = -1;
         int slot = -1;
@@ -73,7 +72,8 @@ class BatchFilamentModal : public Modal {
         bool at_toolhead = false;
         std::string reason;
     };
-    static std::string head_row_label(const HeadRowText& text);
+    /// @p text's row, its head named as @p backend numbers it (active_backend_head_name_label()).
+    static std::string head_row_label(const AmsBackend& backend, const HeadRowText& text);
 
     /// Whether @p head's row reads its @p slot as loaded rather than ready to
     /// load: the slot is at the toolhead, or, where each head has one slot, the

@@ -101,9 +101,9 @@ inline constexpr ToolLabelForm kToolLabelForms[] = {ToolLabelForm::Full, ToolLab
  * Full is tool_name_label() beside the G-code name: "Tool 1 (T0)" for a
  * generated name, "Left (T0)" for a configured one. When positions count from
  * zero a generated name's two numbers agree, so Full is "Tool 0" alone. Short
- * is a generated name's number ("1") and a configured name's G-code name, the
- * half of "Left (T0)" that fits where "Left" does not. Code is the G-code name
- * alone ("T0"), configured name or not.
+ * is the number ("1"), configured name or not: a narrow row of cells counts
+ * every head one way, and a configured name belongs to the wide label. Code is
+ * the G-code name alone ("T0"), configured name or not.
  *
  * @param noun what the printer calls a tool (active_tool_noun()): "Toolhead 1 (T0)" on a U1
  * @return empty when @p index is negative
@@ -346,15 +346,36 @@ std::string active_head_name_label(const HeadIdentity& head);
 std::string active_head_label(const HeadIdentity& head, ToolLabelForm form);
 
 /**
- * @brief active_head_name_label() of the head tool @p tool prints through
- *        (ToolState::head_identity_for_tool()).
+ * @brief active_head_name_label() and active_head_label() of the head tool
+ *        @p tool prints through (ToolState::head_identity_for_tool()).
  *
- * For a surface that knows a head by a backend's head index: on every backend
- * with several heads (a tool changer, a U1) head N is tool N's head. A tool the
- * tool list does not hold yet is named as a tool, active_tool_name_label().
+ * For a surface that knows a head by its G-code tool. A tool the tool list
+ * does not hold yet is named as a tool (active_tool_name_label(),
+ * active_tool_label()).
  *
  * @return empty when @p tool is negative
  */
 std::string active_head_name_label_for_tool(int tool);
+std::string active_head_label_for_tool(int tool, ToolLabelForm form);
+
+/**
+ * @brief active_head_name_label() of the head @p backend calls @p head, found
+ *        by that head's extruder (ToolState::head_identity_for_extruder()).
+ *
+ * A backend numbers heads its own way: a tool changer's head N is its
+ * physical tool N, which ASSIGN_TOOL can give another tool's number. The
+ * extruder is what the backend and the tool list agree on: a slot that feeds
+ * @p head and names its extruder (SlotInfo::extruder_name), else the extruder
+ * whose slot (AmsBackend::slot_for_extruder()) feeds it. A head with neither,
+ * or whose extruder several docked heads share, is named as tool @p head
+ * (active_head_name_label_for_tool()): those backends' heads are their tools.
+ *
+ * @return empty when @p head is negative
+ */
+std::string active_backend_head_name_label(const AmsBackend& backend, int head);
+
+/// active_backend_head_name_label() of the head @p slot feeds
+/// (AmsBackend::head_for_slot()); empty when it feeds none.
+std::string active_slot_head_name_label(const AmsBackend& backend, int slot);
 
 } // namespace helix::ui
