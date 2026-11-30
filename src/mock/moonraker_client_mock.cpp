@@ -572,8 +572,8 @@ void MoonrakerClientMock::Impl::start_replay_timer() {
                  get_simulation_speedup());
     replay_timer_ = lv_timer_create(
         [](lv_timer_t* t) {
-            auto* self = static_cast<MoonrakerClientMock*>(lv_timer_get_user_data(t));
-            self->impl().pump_replay();
+            auto* self = static_cast<Impl*>(lv_timer_get_user_data(t));
+            self->pump_replay();
         },
         20, this);
 }

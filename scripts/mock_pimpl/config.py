@@ -110,6 +110,12 @@ BASE_REFS = ["discovery_", "callbacks_mutex_", "notify_callbacks_", "method_call
 SPECIAL_EDITS = [
     # A registered handler takes the hub: it may call a virtual on it.
     ("src/mock/moonraker_client_mock.cpp", r"\bit->second\(this,", "it->second(&hub_,"),
+    # The replay timer's user data is the Impl that armed it (start_replay_timer passes
+    # `this`), so the callback casts back to Impl, not to the hub. The rename of
+    # `self->` above does not know this `self` came from a void*.
+    ("src/mock/moonraker_client_mock.cpp",
+     r"static_cast<(?:MoonrakerClientMock|Impl)\*>\(lv_timer_get_user_data\(t\)\);(\s*)self->impl\(\)\.pump_replay\(\);",
+     r"static_cast<Impl*>(lv_timer_get_user_data(t));\1self->pump_replay();"),
     # The console-step player's timer state points back at the Impl that owns the timers.
     ("src/mock/moonraker_client_mock.cpp", r"(struct PlaybackState \{\s*)MoonrakerClientMock\* mock;",
      r"\1Impl* mock;"),
