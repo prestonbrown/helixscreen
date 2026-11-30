@@ -957,7 +957,9 @@ the files. A new `tests/ui` file with screens of its own wants a `UI_TRIGGERS` r
 `scripts/gate_select.py`; without one it runs only when it changes, when the change names its
 components, or under a valve. build.yml runs the whole slice on every push to main.
 
-The other steps go by path: `no-mocks` runs when an app input changed, `plugin`
+The other steps go by path: `no-mocks` runs when an app input changed, `packaging-link` (the
+release configuration's link, `HELIX_PACKAGING=1` in `build/packaging-link`, which drops
+`src/remote/`) when a source or build-system path did, `plugin`
 when `moonraker-plugin/` did, `python` whole for `scripts/` and the data it reads and only
 its C++-reading files for a change to `src/` or `include/`. No step compiles the ESP32
 firmware: CI's `esp32-build` job (`.github/workflows/esp32-build.yml`) is the ESP32 check.
