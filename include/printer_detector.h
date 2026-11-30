@@ -581,9 +581,6 @@ class PrinterDetector {
         int user_additions;                    ///< Number of new printers added by user
         std::vector<std::string> loaded_files; ///< Files loaded (bundled + extensions)
         std::vector<std::string> load_errors;  ///< Non-fatal errors encountered
-        /// Whether the resident database carries detection heuristics. It
-        /// drops them on load; detect() parses its own copy.
-        bool holds_heuristics = false;
     };
 
     /**
@@ -603,6 +600,14 @@ class PrinterDetector {
      * @return LoadStatus with details about loaded files and errors
      */
     static LoadStatus get_load_status();
+
+    /**
+     * @brief Whether the resident database carries detection heuristics
+     *
+     * Diagnostic: it drops them on load, and detect() parses its own copy.
+     * Decodes every entry, so it is for checks, not for a frame loop.
+     */
+    static bool resident_holds_heuristics();
 
     /**
      * @brief Auto-detect printer type from discovery data

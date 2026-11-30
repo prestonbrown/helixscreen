@@ -138,10 +138,13 @@ class MonotonicRingSink final : public spdlog::sinks::base_sink<std::mutex> {
         meta.payload_size = static_cast<uint32_t>(std::min<size_t>(payload.size(), UINT32_MAX));
         meta.name_size = static_cast<uint16_t>(name.size());
         meta.level = static_cast<uint8_t>(msg.level);
-        if (name.size() + payload.size() <= kMaxEntryBytes) {
+        // A ring smaller than one maximal line still has room for the marker:
+        // the smallest ring's text buffer outsizes the longest name plus it.
+        const size_t max_entry = std::min(kMaxEntryBytes, q_.capacity_bytes());
+        if (name.size() + payload.size() <= max_entry) {
             q_.push_back(meta, {name, payload});
         } else {
-            const size_t keep = kMaxEntryBytes - name.size() - kTruncated.size();
+            const size_t keep = max_entry - name.size() - kTruncated.size();
             q_.push_back(meta, {name, payload.substr(0, keep), kTruncated});
         }
     }
@@ -152,6 +155,8 @@ class MonotonicRingSink final : public spdlog::sinks::base_sink<std::mutex> {
     static constexpr std::string_view kTruncated = " [truncated]";
     static constexpr size_t kMaxNameBytes = 64;
     static_assert(kMaxNameBytes + kTruncated.size() < kMaxEntryBytes);
+    static_assert(kMaxNameBytes + kTruncated.size() < kTextBytesPerEntry,
+                  "a one-line ring fits a maximal name and the marker");
 
     struct Meta {
         spdlog::log_clock::time_point time{};

@@ -429,3 +429,18 @@ TEST_CASE("Ring keeps the head of an oversized line and collapses its repeats",
     push(sink, 1004.0, (big.substr(0, 5000)).c_str());
     REQUIRE(sink->size() == 3);
 }
+
+TEST_CASE("A ring smaller than one maximal line still marks a truncated line",
+          "[logging][pattern][ring]") {
+    auto sink = std::make_shared<helix::logging::MonotonicRingSink>(4, [] { return 1.0; });
+    sink->set_formatter(helix::logging::make_formatter(helix::logging::SinkKind::File));
+    const std::string big(1000, 'x');
+    push(sink, 1000.0, big.c_str());
+    push(sink, 1001.0, big.c_str());
+
+    REQUIRE(sink->size() == 1);
+    auto lines = sink->last_formatted();
+    REQUIRE(lines.size() == 2);
+    REQUIRE(lines[0].find("x [truncated]") != std::string::npos);
+    REQUIRE(lines[1].find("repeated 1 more time") != std::string::npos);
+}

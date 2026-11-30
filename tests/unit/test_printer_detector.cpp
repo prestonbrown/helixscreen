@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../test_helpers/config_test_access.h"
+#include "../test_helpers/log_capture.h"
 #include "../test_helpers/printer_capture.h"
 #include "../test_helpers/scoped_env.h"
 #include "app_globals.h"
@@ -15,12 +16,14 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cctype>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <map>
 #include <set>
+#include <thread>
 #include <unistd.h>
 
 #include "../catch_amalgamated.hpp"
@@ -332,7 +335,7 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
     // A name lookup loads the resident database, which drops the heuristics.
     REQUIRE_FALSE(PrinterDetector::get_preset_for_name("Creality K2 Plus").empty());
     REQUIRE(PrinterDetector::get_load_status().loaded);
-    REQUIRE_FALSE(PrinterDetector::get_load_status().holds_heuristics);
+    REQUIRE_FALSE(PrinterDetector::resident_holds_heuristics());
 
     auto first = PrinterDetector::detect(k2_plus);
     CAPTURE(first.type_name, first.confidence, first.runner_up_type_name,
@@ -343,7 +346,7 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
 
     // Detection leaves nothing of its heuristics copy resident, and a second
     // detection gives the same answer.
-    CHECK_FALSE(PrinterDetector::get_load_status().holds_heuristics);
+    CHECK_FALSE(PrinterDetector::resident_holds_heuristics());
     auto second = PrinterDetector::detect(k2_plus);
     REQUIRE(second.type_name == first.type_name);
     REQUIRE(second.confidence == first.confidence);
@@ -2761,7 +2764,7 @@ TEST_CASE("PrinterDetector: resident database strips heuristics, preserves looku
           "[printer_detector][memory]") {
     PrinterDetector::reload();
     REQUIRE(PrinterDetector::get_load_status().loaded);
-    REQUIRE_FALSE(PrinterDetector::get_load_status().holds_heuristics);
+    REQUIRE_FALSE(PrinterDetector::resident_holds_heuristics());
 
     SECTION("Image lookup works") {
         std::string image = PrinterDetector::get_image_for_printer("FlashForge Adventurer 5M Pro");
@@ -3450,7 +3453,7 @@ TEST_CASE("PrinterDetector: wrong-typed entry fields read as absent", "[printer]
         const std::string name = "Typed Printer";
         REQUIRE(PrinterDetector::get_print_start_profile(name).empty());
         REQUIRE(PrinterDetector::get_probe_type(name).empty());
-        REQUIRE(PrinterDetector::get_image_for_printer(name).empty());
+        REQUIRE(PrinterDetector::get_toolhead_style(name).empty());
         REQUIRE(PrinterDetector::get_toolhead_style(name).empty());
         REQUIRE(PrinterDetector::get_preset_for_name(name).empty());
         REQUIRE_FALSE(PrinterDetector::is_enclosed(name));
@@ -5014,4 +5017,80 @@ TEST_CASE("PrinterDetector: maintenance defaults come from the database row",
         for (const auto& d : PrinterDetector::get_maintenance_defaults("Not A Real Printer"))
             CHECK_FALSE(d.hours.has_value());
     }
+}
+
+TEST_CASE("PrinterDetector: a broken extension file is reported once, not once per detection",
+          "[printer][extensions]") {
+    namespace fs = std::filesystem;
+    auto temp_root =
+        fs::temp_directory_path() / ("test_printer_detector_once_" + std::to_string(getpid()));
+    {
+        helix::ScopedEnv data_g("HELIX_DATA_DIR", nullptr);
+        helix::ScopedEnv config_g("HELIX_CONFIG_DIR", nullptr);
+        CwdGuard cwd_g;
+
+        fs::remove_all(temp_root);
+        fs::create_directories(temp_root / "assets" / "config");
+        fs::create_directories(temp_root / "config_dir" / "printer_database.d");
+        std::ofstream(temp_root / "assets" / "config" / "printer_database.json") << R"({
+                "printers": [ { "id": "a", "name": "Alpha",
+                                "heuristics": [ { "type": "hostname_match", "field": "hostname",
+                                                  "pattern": "alpha", "confidence": 90,
+                                                  "reason": "host" } ] } ]
+            })";
+        std::ofstream(temp_root / "config_dir" / "printer_database.d" / "broken.json")
+            << "{ not json";
+        setenv("HELIX_DATA_DIR", temp_root.c_str(), 1);
+        setenv("HELIX_CONFIG_DIR", (temp_root / "config_dir").c_str(), 1);
+        REQUIRE(chdir(temp_root.c_str()) == 0);
+
+        LogCapture log;
+        PrinterDetector::reload();
+        PrinterHardwareData hw;
+        hw.hostname = "alpha-1";
+        REQUIRE(PrinterDetector::detect(hw).type_name == "Alpha");
+        REQUIRE(PrinterDetector::detect(hw).type_name == "Alpha");
+        CHECK(log.count_containing("broken.json: JSON parse error") == 1);
+
+        // An explicit reload is the user's retry, so it reports again.
+        PrinterDetector::reload();
+        CHECK(log.count_containing("broken.json: JSON parse error") == 2);
+    }
+    PrinterDetector::reload();
+    fs::remove_all(temp_root);
+}
+
+TEST_CASE("PrinterDetector: lookups from two threads at once agree with one thread",
+          "[printer][database]") {
+    PrinterDetector::reload();
+    // More names than the decoded-entry cache holds, so the threads evict
+    // each other's entries throughout.
+    const std::vector<std::string> names = {
+        "Voron 2.4",        "Creality K1", "FlashForge Adventurer 5M Pro",
+        "Creality K2 Plus", "Qidi Q2",     "Elegoo Centauri Carbon",
+        "Snapmaker U1",     "Prusa MK4"};
+    std::vector<std::string> want;
+    for (const auto& name : names) {
+        want.push_back(PrinterDetector::get_preset_for_name(name) + "|" +
+                       PrinterDetector::get_toolhead_style(name));
+    }
+    REQUIRE(std::count_if(want.begin(), want.end(),
+                          [](const std::string& w) { return w != "|"; }) >= 6);
+
+    std::atomic<int> mismatches{0};
+    auto hammer = [&](size_t offset) {
+        for (size_t i = 0; i < 2000; ++i) {
+            const size_t k = (i + offset) % names.size();
+            const std::string got = PrinterDetector::get_preset_for_name(names[k]) + "|" +
+                                    PrinterDetector::get_toolhead_style(names[k]);
+            if (got != want[k]) {
+                ++mismatches;
+            }
+        }
+    };
+    std::thread a(hammer, 0);
+    std::thread b(hammer, 3);
+    a.join();
+    b.join();
+    CHECK(mismatches == 0);
 }

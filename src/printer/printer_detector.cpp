@@ -36,7 +36,9 @@
 #include <cstdint>
 #include <cstring>
 #include <memory>
+#include <mutex>
 #include <optional>
+#include <set>
 #include <tuple>
 #include <unordered_map>
 #include <unordered_set>
@@ -95,6 +97,24 @@ namespace {
  */
 using EntryPtr = std::shared_ptr<const json>;
 
+// Load problems already reported this session. detect() loads its own copy
+// of the same files, so a broken file would otherwise toast or warn once per
+// detection. PrinterDetector::reload(), the user's explicit retry, forgets
+// them.
+std::mutex g_reported_mutex;
+std::set<std::string> g_reported_load_problems;
+
+/// True the first time @p key is reported this session.
+bool first_report(const std::string& key) {
+    std::lock_guard<std::mutex> lock(g_reported_mutex);
+    return g_reported_load_problems.insert(key).second;
+}
+
+void forget_reported_load_problems() {
+    std::lock_guard<std::mutex> lock(g_reported_mutex);
+    g_reported_load_problems.clear();
+}
+
 struct PrinterDatabase {
     explicit PrinterDatabase(bool keep_heuristics = false) : keep_heuristics(keep_heuristics) {}
 
@@ -126,10 +146,13 @@ struct PrinterDatabase {
             return false;
         }
         const auto db_text = helix::text_io::read_file(db_path);
+        const std::string file_key = fmt::format("{}@{}", db_path, db_mtime.value_or(-1));
         if (!db_text) {
             failed_file.emplace(db_path, db_mtime);
-            NOTIFY_ERROR(lv_tr("Could not load printer database"));
-            LOG_ERROR_INTERNAL("[PrinterDetector] Failed to open {}", db_path);
+            if (first_report("open " + file_key)) {
+                NOTIFY_ERROR(lv_tr("Could not load printer database"));
+                LOG_ERROR_INTERNAL("[PrinterDetector] Failed to open {}", db_path);
+            }
             return false;
         }
 
@@ -141,10 +164,12 @@ struct PrinterDatabase {
         if (printers == nullptr || !printers->is_array()) {
             data = json();
             failed_file.emplace(db_path, db_mtime);
-            NOTIFY_ERROR(lv_tr("Printer database format error"));
-            LOG_ERROR_INTERNAL(
-                "[PrinterDetector] Printer database is not an object with a 'printers' array: {}",
-                db_path);
+            if (first_report("format " + file_key)) {
+                NOTIFY_ERROR(lv_tr("Printer database format error"));
+                LOG_ERROR_INTERNAL("[PrinterDetector] Printer database is not an object with a "
+                                   "'printers' array: {}",
+                                   db_path);
+            }
             return false;
         }
         failed_file.reset();
@@ -157,6 +182,11 @@ struct PrinterDatabase {
 
         // Phase 2: Merge user extensions from config/printer_database.d/
         merge_user_extensions();
+        for (const auto& problem : load_errors) {
+            if (first_report(problem)) {
+                spdlog::warn("[PrinterDetector] {}", problem);
+            }
+        }
 
         build_name_index();
         if (!keep_heuristics) {
@@ -188,6 +218,7 @@ struct PrinterDatabase {
     /// Entry @p index of a resident database, decoded. Shared so that a field
     /// a caller holds outlives the entry's eviction from the cache.
     EntryPtr entry(std::size_t index) const {
+        std::lock_guard<std::mutex> lock(decoded_mutex);
         for (std::size_t k = 0; k < decoded.size(); ++k) {
             if (decoded[k].second && decoded[k].first == index) {
                 std::rotate(decoded.begin(), decoded.begin() + static_cast<std::ptrdiff_t>(k),
@@ -257,7 +288,10 @@ struct PrinterDatabase {
         entries.clear();
         entries.shrink_to_fit();
         entry_offsets.clear();
-        decoded.fill({});
+        {
+            std::lock_guard<std::mutex> lock(decoded_mutex);
+            decoded.fill({});
+        }
         data = json();
         load();
     }
@@ -314,6 +348,8 @@ struct PrinterDatabase {
     std::vector<std::uint32_t> entry_offsets;
     // Most recently used first.
     mutable std::array<std::pair<std::size_t, EntryPtr>, kDecodedCacheSize> decoded{};
+    // Lookups may come from any thread; the cache is the state they share.
+    mutable std::mutex decoded_mutex;
 
     void merge_user_extensions() {
         const std::string extensions_dir = helix::writable_path("printer_database.d");
@@ -331,7 +367,6 @@ struct PrinterDatabase {
         if (!entries) {
             load_errors.push_back(
                 fmt::format("Failed to scan {}: {}", extensions_dir, std::strerror(errno)));
-            spdlog::warn("[PrinterDetector] {}", load_errors.back());
             return;
         }
         for (const auto& e : *entries) {
@@ -357,14 +392,12 @@ struct PrinterDatabase {
         const auto extension_text = helix::text_io::read_file(file_path);
         if (!extension_text) {
             load_errors.push_back(fmt::format("Could not open {}", file_path));
-            spdlog::warn("[PrinterDetector] {}", load_errors.back());
             return;
         }
 
         json extension_data = json::parse(*extension_text, nullptr, /*allow_exceptions=*/false);
         if (extension_data.is_discarded()) {
             load_errors.push_back(fmt::format("{}: JSON parse error", file_path));
-            spdlog::warn("[PrinterDetector] {}", load_errors.back());
             return;
         }
         loaded_files.push_back(file_path);
@@ -391,7 +424,6 @@ struct PrinterDatabase {
         if (!helix::json_util::find_array(extension_data, "printers")) {
             if (!merged_sets) {
                 load_errors.push_back(fmt::format("{}: missing 'printers' array", file_path));
-                spdlog::warn("[PrinterDetector] {}", load_errors.back());
             }
             return;
         }
@@ -1922,8 +1954,13 @@ std::optional<helix::PlrDbBlock> PrinterDetector::get_plr_block(const std::strin
 // Reload and Status Functions
 // ============================================================================
 
+bool PrinterDetector::resident_holds_heuristics() {
+    return resident_database() != nullptr && g_database.holds_heuristics();
+}
+
 void PrinterDetector::reload() {
     spdlog::info("[PrinterDetector] Reloading printer database and extensions");
+    forget_reported_load_problems();
     g_list_cache.reset();
     g_filtered_list_cache.reset();
     g_filtered_kinematics.clear();
@@ -1940,7 +1977,6 @@ PrinterDetector::LoadStatus PrinterDetector::get_load_status() {
     status.user_additions = g_database.user_additions;
     status.loaded_files = g_database.loaded_files;
     status.load_errors = g_database.load_errors;
-    status.holds_heuristics = g_database.holds_heuristics();
 
     // Count enabled printers
     if (db != nullptr) {
