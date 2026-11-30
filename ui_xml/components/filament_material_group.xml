@@ -20,8 +20,8 @@
                   flex_grow="1" text_transform="uppercase" style_translate_y="2" style_text_color="#text"/>
       <if cond="ui_is_portrait eq 1 or ui_breakpoint le 1">
         <ui_button name="btn_cooldown"
-                   width="content" height="#touch_target_min" style_pad_hor="#space_sm"
-                   style_bg_color="#temp_gradient_cold" icon="cooldown" text="Cool Down">
+                   width="content" height="#touch_target_min" style_pad_hor="#space_sm" icon="cooldown" text="Cool Down">
+          <style name="styles.heater_off"/>
           <bind_state_if_eq subject="filament_nozzle_heating" state="disabled" ref_value="0"/>
           <event_cb trigger="clicked" callback="on_filament_cooldown"/>
         </ui_button>
@@ -33,14 +33,18 @@
       <lv_obj name="spool_preset_row"
               width="100%" height="content" style_pad_all="0" scrollable="false" flex_flow="row"
               style_pad_gap="#space_xs">
-        <filament_preset_button name="preset_pla"
-                                slot="0" callback="on_filament_preset_pla" hold_callback="on_filament_preset_pla_hold"/>
-        <filament_preset_button name="preset_petg"
-                                slot="1" callback="on_filament_preset_petg" hold_callback="on_filament_preset_petg_hold"/>
-        <filament_preset_button name="preset_abs"
-                                slot="2" callback="on_filament_preset_abs" hold_callback="on_filament_preset_abs_hold"/>
-        <filament_preset_button name="preset_tpu"
-                                slot="3" callback="on_filament_preset_tpu" hold_callback="on_filament_preset_tpu_hold"/>
+        <filament_preset_button name="preset_pla" slot="0" callback="on_filament_preset_pla">
+          <event_cb trigger="long_pressed" callback="on_filament_preset_pla_hold"/>
+        </filament_preset_button>
+        <filament_preset_button name="preset_petg" slot="1" callback="on_filament_preset_petg">
+          <event_cb trigger="long_pressed" callback="on_filament_preset_petg_hold"/>
+        </filament_preset_button>
+        <filament_preset_button name="preset_abs" slot="2" callback="on_filament_preset_abs">
+          <event_cb trigger="long_pressed" callback="on_filament_preset_abs_hold"/>
+        </filament_preset_button>
+        <filament_preset_button name="preset_tpu" slot="3" callback="on_filament_preset_tpu">
+          <event_cb trigger="long_pressed" callback="on_filament_preset_tpu_hold"/>
+        </filament_preset_button>
         <filament_spool_preset_button/>
       </lv_obj>
       <else/>
@@ -52,21 +56,24 @@
         <lv_obj width="100%"
                 height="content" style_pad_all="0" scrollable="false" flex_flow="row" style_flex_cross_place="center"
                 style_pad_gap="#space_md">
-          <filament_preset_button name="preset_pla"
-                                  slot="0" callback="on_filament_preset_pla" hold_callback="on_filament_preset_pla_hold"/>
-          <filament_preset_button name="preset_petg"
-                                  slot="1" callback="on_filament_preset_petg"
-                                  hold_callback="on_filament_preset_petg_hold"/>
-          <filament_preset_button name="preset_abs"
-                                  slot="2" callback="on_filament_preset_abs" hold_callback="on_filament_preset_abs_hold"/>
+          <filament_preset_button name="preset_pla" slot="0" callback="on_filament_preset_pla">
+            <event_cb trigger="long_pressed" callback="on_filament_preset_pla_hold"/>
+          </filament_preset_button>
+          <filament_preset_button name="preset_petg" slot="1" callback="on_filament_preset_petg">
+            <event_cb trigger="long_pressed" callback="on_filament_preset_petg_hold"/>
+          </filament_preset_button>
+          <filament_preset_button name="preset_abs" slot="2" callback="on_filament_preset_abs">
+            <event_cb trigger="long_pressed" callback="on_filament_preset_abs_hold"/>
+          </filament_preset_button>
         </lv_obj>
         <!-- TPU, the spool's own preset, Cool Down. The spool button hides
              inside its cell, so its third of the row is never vacated. -->
         <lv_obj name="spool_preset_row"
                 width="100%" height="content" style_pad_all="0" scrollable="false" flex_flow="row"
                 style_flex_cross_place="center" style_pad_gap="#space_md">
-          <filament_preset_button name="preset_tpu"
-                                  slot="3" callback="on_filament_preset_tpu" hold_callback="on_filament_preset_tpu_hold"/>
+          <filament_preset_button name="preset_tpu" slot="3" callback="on_filament_preset_tpu">
+            <event_cb trigger="long_pressed" callback="on_filament_preset_tpu_hold"/>
+          </filament_preset_button>
           <lv_obj name="spool_preset_cell"
                   width="0" height="content" flex_grow="1" style_pad_all="0" scrollable="false" flex_flow="column">
             <filament_spool_preset_button width="100%"/>
@@ -78,8 +85,8 @@
           <!-- DUPLICATE_NAME_OK: the header's Cool Down is built only in the one-row layout (portrait, or tiny and micro screens), this one only in the grid -->
           <ui_button name="btn_cooldown"
                      width="0" height="100%" flex_grow="1" style_pad_ver="#space_xs" style_pad_hor="#space_xs"
-                     style_bg_color="#temp_gradient_cold" icon="cooldown" icon_position="top" text="Cool Down"
-                     long_mode="wrap">
+                     icon="cooldown" icon_position="top" text="Cool Down" long_mode="wrap">
+            <style name="styles.heater_off"/>
             <bind_state_if_eq subject="filament_nozzle_heating" state="disabled" ref_value="0"/>
             <event_cb trigger="clicked" callback="on_filament_cooldown"/>
           </ui_button>

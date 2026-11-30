@@ -16,6 +16,8 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
+#include "temp_graph_controller.h"
+#include "theme_manager.h"
 
 #include <array>
 #include <string>
@@ -76,7 +78,7 @@ TEST_CASE_METHOD(TempGraphSwatchFixture, "Temp graph series chips paint their do
     settle();
 }
 
-TEST_CASE_METHOD(TempGraphSwatchFixture, "Temp graph series chip dims while its series is hidden",
+TEST_CASE_METHOD(TempGraphSwatchFixture, "Temp graph series chip lights while its series shows",
                  "[temp_graph][swatch]") {
     auto& overlay = get_global_temp_graph_overlay();
     overlay.open(TempGraphOverlay::Mode::Nozzle, lv_screen_active());
@@ -85,25 +87,42 @@ TEST_CASE_METHOD(TempGraphSwatchFixture, "Temp graph series chip dims while its 
     REQUIRE(chip_row != nullptr);
     REQUIRE(lv_obj_get_child_count(chip_row) > 0);
     lv_obj_t* chip = lv_obj_get_child(chip_row, 0);
-    const lv_opa_t shown = lv_obj_get_style_opa(chip, LV_PART_MAIN);
-    // The chip's XML binds its dimming to this subject, which says whether the
-    // series is drawn.
+    // The chip's XML binds its checked state to this subject, which says
+    // whether the series is drawn.
     lv_subject_t* visible = lv_xml_get_subject(nullptr, "temp_graph_chip_visible_0");
     REQUIRE(visible != nullptr);
     const int32_t visible_before = lv_subject_get_int(visible);
+    CHECK(lv_obj_has_state(chip, LV_STATE_CHECKED) == (visible_before == 1));
 
     lv_obj_send_event(chip, LV_EVENT_CLICKED, nullptr);
     settle();
-    const lv_opa_t after_one = lv_obj_get_style_opa(chip, LV_PART_MAIN);
     CHECK(lv_subject_get_int(visible) == 1 - visible_before);
+    CHECK(lv_obj_has_state(chip, LV_STATE_CHECKED) == (visible_before == 0));
     lv_obj_send_event(chip, LV_EVENT_CLICKED, nullptr);
     settle();
-    const lv_opa_t after_two = lv_obj_get_style_opa(chip, LV_PART_MAIN);
-
-    // One tap flips the series; the dimmed chip is the 40% one either way round.
-    CHECK(after_one != shown);
-    CHECK(after_two == shown);
-    CHECK((shown == LV_OPA_40 || after_one == LV_OPA_40));
+    CHECK(lv_obj_has_state(chip, LV_STATE_CHECKED) == (visible_before == 1));
+    // A hidden series' chip stays fully opaque, so its name reads on any theme.
+    CHECK(lv_obj_get_style_opa(chip, LV_PART_MAIN) == LV_OPA_COVER);
     NavigationManager::instance().go_back();
     settle();
+}
+
+TEST_CASE_METHOD(TempGraphSwatchFixture,
+                 "Temp graph series colors come from the theme and map back from either set",
+                 "[temp_graph][swatch][palette]") {
+    for (int i = 0; i < helix::kTempGraphPaletteSize; ++i) {
+        CAPTURE(i);
+        const std::string token = "temp_series_" + std::to_string(i);
+        CHECK(
+            lv_color_eq(helix::temp_graph_series_color(i), theme_manager_get_color(token.c_str())));
+        // A color saved under either theme maps back to its slot.
+        CHECK(helix::temp_graph_series_index(theme_manager_get_color((token + "_dark").c_str())) ==
+              i);
+        CHECK(helix::temp_graph_series_index(theme_manager_get_color((token + "_light").c_str())) ==
+              i);
+    }
+    // The palette wraps, and a color it does not hold maps to no slot.
+    CHECK(lv_color_eq(helix::temp_graph_series_color(helix::kTempGraphPaletteSize),
+                      helix::temp_graph_series_color(0)));
+    CHECK(helix::temp_graph_series_index(lv_color_hex(0x010203)) == -1);
 }

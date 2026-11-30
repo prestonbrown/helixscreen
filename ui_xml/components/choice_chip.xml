@@ -12,7 +12,9 @@
        The default look is the LEDs overlay's chip: a card-filled pill, primary
        tinted while chosen. A picker's wrap-flow chip row passes the outlined
        pair (idle_style="outline_idle" selected_style="outline_selected") and
-       its compact geometry. -->
+       its compact geometry. A chip that stands for a colored series (the
+       temperature graph's) passes swatch="1" and the color subject its dot
+       shows before the label. -->
   <api>
     <prop name="index" type="string" default="0"/>
     <prop name="callback" type="string" default=""/>
@@ -29,7 +31,12 @@
     <prop name="pad_ver" type="string" default="0"/>
     <prop name="ext_click" type="string" default="#led_chip_gap_half"/>
     <prop name="font" type="string" default="#font_body"/>
+    <prop name="swatch" type="string" default="0"/>
+    <prop name="swatch_subject" type="string" default=""/>
   </api>
+  <consts>
+    <px name="swatch_size" value="8"/>
+  </consts>
   <styles>
     <!-- Outlined at rest, primary outlined and tinted while chosen. -->
     <style name="outline_idle" bg_opa="0" border_width="1" border_color="#border"/>
@@ -38,13 +45,18 @@
   <view extends="lv_obj"
         width="content" height="$height" style_radius="$radius" style_min_width="$min_width" style_pad_hor="$pad_hor"
         style_pad_ver="$pad_ver" flex_flow="row" style_flex_main_place="center" style_flex_cross_place="center"
-        style_flex_track_place="center" ext_click_area="$ext_click" scrollable="false" clickable="true">
+        style_flex_track_place="center" style_pad_gap="#space_xxs" ext_click_area="$ext_click" scrollable="false"
+        clickable="true">
     <!-- Chosen is the checked state, so the chip reads as checked to anything
          that inspects it; pressed outranks checked, so a chosen chip still washes. -->
     <style name="$idle_style"/>
     <style name="$selected_style" selector="checked"/>
     <style name="styles.press_wash" selector="pressed"/>
     <bind_state_if_eq subject="$selected_subject" state="checked" ref_value="$selected_value"/>
+    <if cond="$swatch eq 1">
+      <swatch_paint width="#swatch_size"
+                    height="#swatch_size" bind_color="$swatch_subject" clickable="false" event_bubble="true"/>
+    </if>
     <text_body name="chip_label" text="" style_text_font="$font" clickable="false" event_bubble="true"/>
     <event_cb trigger="clicked" callback="$callback" user_data="$index"/>
   </view>

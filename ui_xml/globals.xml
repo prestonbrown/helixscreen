@@ -681,23 +681,16 @@
     <px name="modal_button_height_xlarge" value="80"/>
     <px name="modal_button_height_xxlarge" value="96"/>
 
-    <!-- Chamber preset buttons (temp overlay, landscape column). The tallest
-         fixed height that fits the widest strip state - faulted with the
-         External marker shown and the fan device-driven - with the column's
-         last child inside the strip and at least #space_xs of spacer left
-         above the buttons. The strip is not scrollable, so "fits" is an edge
-         comparison, not a scroll reading. Measured spare above the buttons
-         in that state is 3/2/9/6 px for micro/tiny/medium/large, shared
-         across the three rows (medium is 54, one under its exact fit: 55
-         equals unrelated width literals elsewhere and would trip the
-         hardcoded-pixels ratchet). No shipped landscape panel renders small or
-         above; small keeps the ladder monotone and xlarge/xxlarge fall back
-         to _large. -->
-    <px name="chamber_preset_h_micro" value="26"/>
-    <px name="chamber_preset_h_tiny" value="43"/>
-    <px name="chamber_preset_h_small" value="52"/>
-    <px name="chamber_preset_h_medium" value="54"/>
-    <px name="chamber_preset_h_large" value="79"/>
+    <!-- Heater page preset buttons (heater_preset_strip.xml: every heater,
+         both orientations). At least #touch_target_min, and the tallest that
+         fits the fullest strip at each tier: the nozzle strip with four tool
+         cells and the chamber strip with its card faulted, with the column's
+         last button inside it. xlarge/xxlarge fall back to _large. -->
+    <px name="heater_preset_h_micro" value="48"/>
+    <px name="heater_preset_h_tiny" value="48"/>
+    <px name="heater_preset_h_small" value="52"/>
+    <px name="heater_preset_h_medium" value="60"/>
+    <px name="heater_preset_h_large" value="72"/>
 
     <!-- Chamber card header row gap: the space_xs ladder with tiny demoted
          to xxs, so the one-row header (xs icon + sm readout + status) fits
@@ -1170,6 +1163,26 @@
     <!-- Light icon colors (static - same in light/dark) -->
     <color name="light_icon_off" value="#808080"/>
     <color name="light_icon_on" value="#FFD700"/>
+    <!-- Temperature graph series colors, in palette order: nozzle, bed,
+         chamber, then the sensors (temp_graph_series_color()). The dark set is
+         the Nord accents over the nozzle red; the light set darkens each so a
+         line, a dot and a chip read on the light theme's pale cards. -->
+    <color name="temp_series_0_dark" value="#FF4444"/>
+    <color name="temp_series_0_light" value="#D32F2F"/>
+    <color name="temp_series_1_dark" value="#88C0D0"/>
+    <color name="temp_series_1_light" value="#2B7A99"/>
+    <color name="temp_series_2_dark" value="#A3BE8C"/>
+    <color name="temp_series_2_light" value="#5A8A3A"/>
+    <color name="temp_series_3_dark" value="#EBCB8B"/>
+    <color name="temp_series_3_light" value="#A87C12"/>
+    <color name="temp_series_4_dark" value="#B48EAD"/>
+    <color name="temp_series_4_light" value="#865A82"/>
+    <color name="temp_series_5_dark" value="#D08770"/>
+    <color name="temp_series_5_light" value="#B85A2E"/>
+    <color name="temp_series_6_dark" value="#5E81AC"/>
+    <color name="temp_series_6_light" value="#3B5E8C"/>
+    <color name="temp_series_7_dark" value="#BF616A"/>
+    <color name="temp_series_7_light" value="#9C3A44"/>
     <!-- Temperature gradient colors (for heating progress indicator) -->
     <color name="temp_gradient_cold" value="#88c0d0"/>
     <!-- nord8 - cold -->

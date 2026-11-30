@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace helix::temp_graph_internal {
@@ -87,23 +88,35 @@ using helix::ui::observe;
 
 // Shared color palette
 
-const lv_color_t kTempGraphSeriesColors[kTempGraphPaletteSize] = {
-    lv_color_hex(0xFF4444), // Nozzle (red)
-    lv_color_hex(0x88C0D0), // Bed (cyan / nord8)
-    lv_color_hex(0xA3BE8C), // Chamber (green / nord14)
-    lv_color_hex(0xEBCB8B), // Yellow / nord13
-    lv_color_hex(0xB48EAD), // Purple / nord15
-    lv_color_hex(0xD08770), // Orange / nord12
-    lv_color_hex(0x5E81AC), // Blue / nord10
-    lv_color_hex(0xBF616A), // Dark red / nord11
-};
+namespace {
 
-uint32_t temp_graph_series_hex(int index) {
+/// The token of palette slot @p index, wrapped, with @p variant ("" for the
+/// active theme's, "_dark" or "_light" for one set).
+std::string series_token(int index, const char* variant) {
     const int slot =
         ((index % kTempGraphPaletteSize) + kTempGraphPaletteSize) % kTempGraphPaletteSize;
-    const lv_color_t c = kTempGraphSeriesColors[slot];
-    return (static_cast<uint32_t>(c.red) << 16) | (static_cast<uint32_t>(c.green) << 8) |
-           static_cast<uint32_t>(c.blue);
+    return "temp_series_" + std::to_string(slot) + variant;
+}
+
+} // namespace
+
+lv_color_t temp_graph_series_color(int index) {
+    return theme_manager_get_color(series_token(index, "").c_str());
+}
+
+int temp_graph_series_index(lv_color_t color) {
+    for (int i = 0; i < kTempGraphPaletteSize; ++i) {
+        for (const char* variant : {"_dark", "_light"}) {
+            if (lv_color_eq(theme_manager_get_color(series_token(i, variant).c_str()), color)) {
+                return i;
+            }
+        }
+    }
+    return -1;
+}
+
+uint32_t temp_graph_series_hex(int index) {
+    return lv_color_to_u32(temp_graph_series_color(index)) & 0xFFFFFF;
 }
 
 // Construction / Destruction

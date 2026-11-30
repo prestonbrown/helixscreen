@@ -436,8 +436,8 @@ TEST_CASE("TempGraphWidget: build_series tolerates malformed name/color JSON typ
                             [&](const auto& s) { return s.klipper_name == name; })
             ->color;
     };
-    CHECK(lv_color_eq(color_of("heater_bed"), kTempGraphSeriesColors[0]));
-    CHECK(lv_color_eq(color_of("chamber"), kTempGraphSeriesColors[1]));
+    CHECK(lv_color_eq(color_of("heater_bed"), temp_graph_series_color(0)));
+    CHECK(lv_color_eq(color_of("chamber"), temp_graph_series_color(1)));
     CHECK(lv_color_eq(color_of("extruder"), lv_color_hex(0x88C0D0)));
 }
 
@@ -943,7 +943,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
          {
              {{"name", "extruder"},
               {"enabled", true},
-              {"color", lv_color_to_u32(kTempGraphSeriesColors[2]) & 0xFFFFFF}},
+              {"color", lv_color_to_u32(temp_graph_series_color(2)) & 0xFFFFFF}},
          }}};
     widget.set_config(config);
     REQUIRE(widget.on_edit_configure());
@@ -957,9 +957,9 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     REQUIRE(disc != nullptr);
     CHECK(helix::ui::has_swatch_paint(disc));
     CHECK(lv_obj_get_style_radius(disc, LV_PART_MAIN) == LV_RADIUS_CIRCLE);
-    CHECK(lv_color_eq(helix::ui::swatch_color_of(disc), kTempGraphSeriesColors[2]));
+    CHECK(lv_color_eq(helix::ui::swatch_color_of(disc), temp_graph_series_color(2)));
     lv_obj_send_event(swatch, LV_EVENT_CLICKED, nullptr);
-    CHECK(lv_color_eq(helix::ui::swatch_color_of(disc), kTempGraphSeriesColors[3]));
+    CHECK(lv_color_eq(helix::ui::swatch_color_of(disc), temp_graph_series_color(3)));
 }
 
 // ============================================================================

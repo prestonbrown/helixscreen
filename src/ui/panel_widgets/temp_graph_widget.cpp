@@ -369,9 +369,13 @@ std::vector<TempGraphSeriesSpec> TempGraphWidget::build_series_from_config() con
         spec.klipper_name = klipper_name;
         spec.display_name = TempGraphConfigModal::sensor_display_name(klipper_name);
         if (auto hex = helix::json_util::read_integer_field(entry, "color")) {
-            spec.color = lv_color_hex(static_cast<uint32_t>(*hex));
+            // A palette color saved under either theme draws as its slot does
+            // under this one; any other color as saved.
+            const lv_color_t saved = lv_color_hex(static_cast<uint32_t>(*hex));
+            const int slot = temp_graph_series_index(saved);
+            spec.color = slot >= 0 ? temp_graph_series_color(slot) : saved;
         } else {
-            spec.color = kTempGraphSeriesColors[color_idx % kTempGraphPaletteSize];
+            spec.color = temp_graph_series_color(color_idx);
         }
         color_idx++;
 
@@ -481,9 +485,7 @@ bool TempGraphWidget::merge_discovered_extruders(nlohmann::json& config, bool en
     for (const auto& [name, _] : exts) {
         if (existing.count(name))
             continue;
-        lv_color_t c = kTempGraphSeriesColors[color_idx % kTempGraphPaletteSize];
-        uint32_t color_hex = (static_cast<uint32_t>(c.red) << 16) |
-                             (static_cast<uint32_t>(c.green) << 8) | static_cast<uint32_t>(c.blue);
+        const uint32_t color_hex = temp_graph_series_hex(color_idx);
         nlohmann::json row;
         row["name"] = name;
         row["enabled"] = enabled;
@@ -526,7 +528,7 @@ void temp_graph_config_init_subjects() {
 }
 
 uint32_t series_rgb(int color_idx) {
-    return lv_color_to_u32(kTempGraphSeriesColors[color_idx % kTempGraphPaletteSize]) & 0xFFFFFF;
+    return temp_graph_series_hex(color_idx);
 }
 
 } // namespace
@@ -661,15 +663,8 @@ void TempGraphWidget::TempGraphConfigModal::populate_sensor_list() {
         if (auto color = helix::json_util::read_integer_field(entry, "color")) {
             uint32_t cfg_hex = static_cast<uint32_t>(*color);
             lv_color_t cfg_color = lv_color_hex(cfg_hex);
-            row.color_idx = static_cast<int>(i) % kTempGraphPaletteSize; // default
-            for (int ci = 0; ci < kTempGraphPaletteSize; ++ci) {
-                if (kTempGraphSeriesColors[ci].red == cfg_color.red &&
-                    kTempGraphSeriesColors[ci].green == cfg_color.green &&
-                    kTempGraphSeriesColors[ci].blue == cfg_color.blue) {
-                    row.color_idx = ci;
-                    break;
-                }
-            }
+            const int slot = temp_graph_series_index(cfg_color);
+            row.color_idx = slot >= 0 ? slot : static_cast<int>(i) % kTempGraphPaletteSize;
         } else {
             row.color_idx = static_cast<int>(i) % kTempGraphPaletteSize;
         }

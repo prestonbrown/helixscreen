@@ -17,30 +17,6 @@
     <px name="chamber_readout_h_large" value="28"/>
     <px name="chamber_readout_h_xlarge" value="34"/>
     <px name="chamber_readout_h_xxlarge" value="45"/>
-    <!-- Nozzle/bed preset height (landscape strip, bp < 2): the tallest fixed
-         height that fits the WIDEST strip state at each tier with #space_xs
-         of spacer left - nozzle with the extruder picker visible, bed with
-         the Dry Filament button shown. The strip is not scrollable, so the
-         picker state bounds it: at tiny the nozzle strip holds the card
-         without its caption + the 40px compact picker + three rows of these. Micro has no room to grow (26 = button_height; with the
-         picker visible the spacer is already only 3px). Small and up never
-         read this token (the fixed-row grid is hidden there and the row_wrap
-         grid's buttons keep the C++ button_height); their entries mirror the
-         button_height ladder because the resolver requires the full
-         small/medium/large triplet before it registers any tier. Measured
-         on the mock at 480x320 and 480x272. -->
-    <px name="tg_preset_h_micro" value="26"/>
-    <px name="tg_preset_h_tiny" value="37"/>
-    <px name="tg_preset_h_small" value="48"/>
-    <px name="tg_preset_h_medium" value="52"/>
-    <px name="tg_preset_h_large" value="72"/>
-    <!-- Portrait nozzle buttons: a 320x480 column gives the chart what these
-         leave, so they sit a little under a touch target there, as the
-         Filament panel's portrait rows do. -->
-    <px name="tg_portrait_btn_h_tiny" value="40"/>
-    <px name="tg_portrait_btn_h_small" value="48"/>
-    <px name="tg_portrait_btn_h_medium" value="48"/>
-    <px name="tg_portrait_btn_h_large" value="48"/>
   </consts>
 
   <!-- Three independent axes drive the layout:
@@ -70,11 +46,6 @@
        (mode-driven via inline cond=) and one container-axis pair
        (orientation-driven). -->
   <styles>
-    <!-- The series chips wrap in landscape; in portrait they stay on one line
-         and scroll sideways, so the chart keeps its height. Styles, not inline
-         attributes, so the bound one can outrank the static one. -->
-    <style name="tg_chips_wrap" flex_flow="row_wrap" layout="flex"/>
-    <style name="tg_chips_row" flex_flow="row" layout="flex"/>
     <style name="tg_content_row" layout="flex" flex_flow="row"/>
     <style name="tg_content_column" layout="flex" flex_flow="column"/>
     <!-- graph_outer width axis: full when GraphOnly OR portrait, else 66%. -->
@@ -105,19 +76,26 @@
            width="38%" height="100%" layout="flex" flex_flow="column" flex_main_place="start" flex_cross_place="center"/>
     <style name="tg_strip_portrait"
            width="100%" height="content" layout="flex" flex_flow="row" flex_main_place="start" flex_cross_place="center"/>
+    <!-- Nozzle and bed card body, landscape: the icon over the readout and
+         status, or beside them below the small breakpoint, where the column
+         is short. Styles, not inline attributes, so the bound pair can flip it. -->
+    <style name="tg_card_stack" layout="flex" flex_flow="column" flex_cross_place="start" flex_main_place="start"/>
+    <style name="tg_card_inline" layout="flex" flex_flow="row" flex_cross_place="center" flex_main_place="start"/>
     <!-- Chamber card danger frame: faulted, inhibited or offline heaters get
          the danger border while the reason banner carries the detail. -->
     <style name="tg_chamber_fault_border" border_color="#danger" border_width="#border_width"/>
     <!-- Chamber strip orientation axis. Landscape reuses tg_strip_landscape
          (the 33% column); portrait is its own COLUMN band under the chart:
-         card, one preset row, Custom stacked. It cannot share
+         card, then the preset block. It cannot share
          tg_strip_portrait, which is a row for the nozzle card-beside-controls
          layout. -->
     <style name="tg_chamber_strip_portrait"
            width="100%" height="content" layout="flex" flex_flow="column" flex_main_place="start"
            flex_cross_place="center"/>
   </styles>
-  <view name="temp_graph_overlay" extends="overlay_panel" title="Temperature">
+  <!-- The title names the heater the page controls ("Nozzle", "Bed", "Chamber"),
+       or "Temperature" for the graph alone: temp_graph_title, set per mode. -->
+  <view name="temp_graph_overlay" extends="overlay_panel" title="Temperature" title_subject="temp_graph_title">
     <!-- Content area: graph+chips left, controls right (side-by-side) -->
     <overlay_panel-overlay_content style_pad_all="#space_lg"
                                    style_pad_top="0" scrollable="false" style_border_opa="0"
@@ -143,15 +121,13 @@
                        cond="ui_is_portrait or temp_graph_mode eq 0 or ui_breakpoint ge 2" invert="true"/>
         <bind_style_if name="tg_graph_portrait" cond="ui_is_portrait"/>
         <bind_style_if name="tg_graph_landscape" cond="ui_is_portrait" invert="true"/>
-        <!-- Chip row: series toggle chips, wrapping in landscape, one
-             sideways-scrolling line in portrait -->
+        <!-- Chip row: series toggle chips (choice_chip, one per series,
+             lit while its series shows) on one line that scrolls sideways in
+             every orientation, so the chart keeps its height. -->
         <lv_obj name="chip_row"
                 width="100%" height="content" style_pad_all="0" style_pad_bottom="#space_xs" style_border_opa="0"
-                scrollable="false" scroll_dir="hor" scrollbar_mode="off" style_pad_gap="#space_xs"
+                scrollable="true" scroll_dir="hor" scrollbar_mode="off" flex_flow="row" style_pad_gap="#space_xs"
                 style_flex_cross_place="center">
-          <style name="tg_chips_wrap"/>
-          <bind_style_if_eq name="tg_chips_row" subject="ui_is_portrait" ref_value="1"/>
-          <bind_flag_if_eq subject="ui_is_portrait" flag="scrollable" ref_value="1"/>
           <!-- Chips populated programmatically in C++ -->
         </lv_obj>
         <!-- Graph fills remaining space. No min_height floor: flex_grow gives
@@ -183,34 +159,35 @@
              card; portrait is a row with a compact card on the left and a
              right-column controls wrapper. The card's internals differ enough
              (icon size is creation-time, not styleable) that <if> is cleaner
-             than restyle. Only the matching branch is built — runtime
+             than restyle. Only the matching branch is built; runtime
              portrait/landscape flipping isn't supported, so no rebuild cost.
              Names repeat across branches; check_duplicate_xml_names.py skips
              <if>/<else> branch pairs by design. temp_display carries
              event_cb="on_temp_graph_custom_clicked" so clicking the temp
              opens the keypad (works in both orientations). -->
         <if cond="ui_is_portrait eq 0">
-          <!-- LANDSCAPE: full-width centered xl-icon card, then the
-               tool row, spacer, preset grid (2×2), Custom. -->
+          <!-- LANDSCAPE: the card, then the tool row and the preset block at
+               the bottom; the card grows into what they leave, its readout
+               centered in it. -->
           <ui_card name="nozzle_display_card"
-                   width="100%" height="content" style_radius="0" flex_flow="column" style_flex_main_place="center"
+                   width="100%" height="content" flex_grow="1" flex_flow="column" style_flex_main_place="center"
                    style_pad_gap="#space_xs" style_pad_all="#space_sm" style_pad_ver="#space_xs">
             <lv_obj width="100%" flex_flow="row" style_pad_all="0" scrollable="false">
               <lv_obj height="1" flex_grow="1" style_pad_all="0" scrollable="false"/>
-              <lv_obj height="content"
-                      flex_flow="column" style_flex_cross_place="start" style_pad_all="0" style_pad_gap="#space_xs"
-                      scrollable="false">
+              <lv_obj height="content" style_pad_all="0" style_pad_gap="#space_xs" scrollable="false">
+                <bind_style_if name="tg_card_stack" cond="ui_breakpoint ge 2"/>
+                <bind_style_if name="tg_card_inline" cond="ui_breakpoint lt 2"/>
                 <nozzle_icon name="nozzle_heater_icon"
                              size="xl" badge_subject="target_tool_multi_head" badge_text_subject="target_tool_number"/>
-                <lv_obj style_pad_all="0"
-                        scrollable="false" flex_flow="column" style_flex_main_place="center"
-                        style_flex_cross_place="start" style_pad_gap="#space_xxs">
+                <lv_obj height="content"
+                        flex_flow="column" style_flex_cross_place="start" style_pad_all="0" style_pad_gap="#space_xxs"
+                        scrollable="false">
                   <temp_display name="nozzle_temp_display"
-                                size="lg" show_target="true" bind_current="target_nozzle_temp"
+                                size="lg" show_target="true" trailing_target="true" bind_current="target_nozzle_temp"
                                 bind_target="target_nozzle_target" event_cb="on_temp_graph_custom_clicked"/>
+                  <heater_status name="nozzle_status_msg"
+                                 state_subject="target_nozzle_status_state" duty_subject="target_nozzle_status"/>
                 </lv_obj>
-                <heater_status name="nozzle_status_msg"
-                               state_subject="target_nozzle_status_state" duty_subject="target_nozzle_status"/>
               </lv_obj>
               <lv_obj height="1" flex_grow="1" style_pad_all="0" scrollable="false"/>
             </lv_obj>
@@ -220,134 +197,32 @@
             <bind_flag_if_eq subject="target_tool_multi_head" flag="hidden" ref_value="0"/>
             <bind_flag_if cond="ui_breakpoint lt 2" flag="hidden"/>
           </tool_target_row>
-          <!-- Short-screen twin (bp < 2): the 40 px compact cell, with the
-               the landscape card's caption removed, keeps the Custom button inside
-               the strip at 480x272 and 480x320 with four heads. -->
+          <!-- Short-screen twin (bp < 2): the 40 px compact cell keeps the
+               preset block inside the strip at 480x272 and 480x320 with four
+               heads. -->
           <tool_target_row name="extruder_selector_row_compact"
                            labels="_row_graph" size="tool_row_compact_cell" hidden="true">
             <bind_flag_if cond="target_tool_multi_head eq 0 or ui_breakpoint gt 1" flag="hidden"/>
           </tool_target_row>
-          <!-- Spacer -->
-          <lv_obj width="1" flex_grow="1" style_pad_all="0" scrollable="false"/>
-          <!-- Preset buttons. Two shapes keyed on ui_breakpoint: small and up
-               keep this row_wrap grid (content-height buttons); bp < 2 hides
-               it for the fixed-row twin below, whose taller buttons consume
-               the dead band between the picker and the pinned bottom rows.
-               Names carry _tiny so on_temp_graph_preset_clicked's substring
-               lookup (preset_off/preset_1/...) still resolves.
-               A material preset runs its material's macro, so a preset button
-               carries the macro mark beside its name while its material names
-               one: here, in the portrait strip's own grid, and in the twin
-               below (the button's own icon, shown by preset_material_<slot>_has_macro).
-               temp_graph_preset_fit decides how wide the name may grow: its
-               own width while both fit the button, and the rest of the button
-               otherwise, shortening with dots. -->
-          <lv_obj name="nozzle_preset_grid"
-                  width="100%" height="content" style_pad_all="0" scrollable="false" flex_flow="row_wrap"
-                  style_flex_main_place="space_between" style_pad_gap="#space_xs">
-            <bind_flag_if cond="ui_breakpoint lt 2" flag="hidden"/>
-            <ui_button name="preset_off"
-                       width="48%" text="Off" variant="ghost" style_border_width="#border_width"
-                       style_border_color="#border" style_border_opa="255">
-              <event_cb trigger="clicked" callback="on_temp_graph_preset_clicked"/>
-            </ui_button>
-            <ui_button name="preset_1"
-                       width="48%" bind_text="preset_material_0_name" icon="script_text" icon_size="xs"
-                       icon_hidden_subject="preset_material_0_has_macro" icon_hidden_if_eq="0">
-              <event_cb trigger="size_changed" callback="temp_graph_preset_fit"/>
-              <bind_style name="styles.heat_blocked" subject="ams_nozzle_heat_blocked" ref_value="1"/>
-              <event_cb trigger="clicked" callback="on_temp_graph_preset_clicked"/>
-            </ui_button>
-            <ui_button name="preset_2"
-                       width="48%" bind_text="preset_material_1_name" icon="script_text" icon_size="xs"
-                       icon_hidden_subject="preset_material_1_has_macro" icon_hidden_if_eq="0">
-              <event_cb trigger="size_changed" callback="temp_graph_preset_fit"/>
-              <bind_style name="styles.heat_blocked" subject="ams_nozzle_heat_blocked" ref_value="1"/>
-              <event_cb trigger="clicked" callback="on_temp_graph_preset_clicked"/>
-            </ui_button>
-            <ui_button name="preset_3"
-                       width="48%" bind_text="preset_material_2_name" icon="script_text" icon_size="xs"
-                       icon_hidden_subject="preset_material_2_has_macro" icon_hidden_if_eq="0">
-              <event_cb trigger="size_changed" callback="temp_graph_preset_fit"/>
-              <bind_style name="styles.heat_blocked" subject="ams_nozzle_heat_blocked" ref_value="1"/>
-              <event_cb trigger="clicked" callback="on_temp_graph_preset_clicked"/>
-            </ui_button>
-          </lv_obj>
-          <!-- Tiny twin: two explicit rows at #tg_preset_h (a row_wrap track
-               sizes to its content, so buttons inside it cannot be told to
-               fill a fixed height - same reason the chamber strip uses
-               rows). -->
-          <lv_obj name="nozzle_preset_grid_tiny"
-                  width="100%" height="content" style_pad_all="0" scrollable="false" flex_flow="column"
-                  style_pad_gap="#space_xs">
-            <bind_flag_if cond="ui_breakpoint gt 1" flag="hidden"/>
-            <lv_obj name="nozzle_preset_row_1_tiny"
-                    width="100%" height="#tg_preset_h" style_pad_all="0" scrollable="false" flex_flow="row"
-                    style_flex_main_place="space_between" style_pad_gap="#space_xs">
-              <ui_button name="preset_off_tiny"
-                         width="48%" height="100%" text="Off" variant="ghost" style_border_width="#border_width"
-                         style_border_color="#border" style_border_opa="255">
-                <event_cb trigger="clicked" callback="on_temp_graph_preset_clicked"/>
-              </ui_button>
-              <ui_button name="preset_1_tiny"
-                         width="48%" height="100%" bind_text="preset_material_0_name" icon="script_text" icon_size="xs"
-                         icon_hidden_subject="preset_material_0_has_macro" icon_hidden_if_eq="0">
-                <event_cb trigger="size_changed" callback="temp_graph_preset_fit"/>
-                <bind_style name="styles.heat_blocked" subject="ams_nozzle_heat_blocked" ref_value="1"/>
-                <event_cb trigger="clicked" callback="on_temp_graph_preset_clicked"/>
-              </ui_button>
-            </lv_obj>
-            <lv_obj name="nozzle_preset_row_2_tiny"
-                    width="100%" height="#tg_preset_h" style_pad_all="0" scrollable="false" flex_flow="row"
-                    style_flex_main_place="space_between" style_pad_gap="#space_xs">
-              <ui_button name="preset_2_tiny"
-                         width="48%" height="100%" bind_text="preset_material_1_name" icon="script_text" icon_size="xs"
-                         icon_hidden_subject="preset_material_1_has_macro" icon_hidden_if_eq="0">
-                <event_cb trigger="size_changed" callback="temp_graph_preset_fit"/>
-                <bind_style name="styles.heat_blocked" subject="ams_nozzle_heat_blocked" ref_value="1"/>
-                <event_cb trigger="clicked" callback="on_temp_graph_preset_clicked"/>
-              </ui_button>
-              <ui_button name="preset_3_tiny"
-                         width="48%" height="100%" bind_text="preset_material_2_name" icon="script_text" icon_size="xs"
-                         icon_hidden_subject="preset_material_2_has_macro" icon_hidden_if_eq="0">
-                <event_cb trigger="size_changed" callback="temp_graph_preset_fit"/>
-                <bind_style name="styles.heat_blocked" subject="ams_nozzle_heat_blocked" ref_value="1"/>
-                <event_cb trigger="clicked" callback="on_temp_graph_preset_clicked"/>
-              </ui_button>
-            </lv_obj>
-          </lv_obj>
-          <ui_button name="nozzle_btn_custom" width="100%" text="Custom..." variant="secondary">
-            <bind_style name="styles.heat_blocked" subject="ams_nozzle_heat_blocked" ref_value="1"/>
-            <bind_flag_if cond="ui_breakpoint lt 2" flag="hidden"/>
-            <event_cb trigger="clicked" callback="on_temp_graph_custom_clicked"/>
-          </ui_button>
-          <ui_button name="nozzle_btn_custom_tiny"
-                     width="100%" height="#tg_preset_h" text="Custom..." variant="secondary">
-            <bind_style name="styles.heat_blocked" subject="ams_nozzle_heat_blocked" ref_value="1"/>
-            <bind_flag_if cond="ui_breakpoint gt 1" flag="hidden"/>
-            <event_cb trigger="clicked" callback="on_temp_graph_custom_clicked"/>
-          </ui_button>
+          <heater_preset_strip name="nozzle_presets" heater="nozzle" heats_nozzle="1"/>
           <else/>
           <!-- PORTRAIT: row with compact card on the left, controls column on
                the right. Compact card uses size="md" icon + size="md" temp +
-               status, sized to content width — drops the centered xl layout
-               that eats vertical space at the cost of a narrower display. The
-               card is wrapped in a full-height column container that vertically
-               centers it against the taller right column — LVGL flex's
-               cross_place on the strip style doesn't reliably center
-               content-height items, so we wrap explicitly. The right column
-               holds the tool row, preset grid (still 2×2 but at
-               narrower width), and Custom button. -->
+               status, sized to content width. The card is wrapped in a
+               full-height column container that vertically centers it against
+               the taller right column (LVGL flex's cross_place on the strip
+               style doesn't reliably center content-height items). The right
+               column holds the tool row and the preset block. -->
           <lv_obj width="content"
                   height="100%" flex_flow="column" style_flex_main_place="center" style_pad_all="0" scrollable="false"
                   style_border_opa="0">
             <ui_card name="nozzle_display_card"
-                     width="content" height="content" style_radius="0" flex_flow="column" style_flex_main_place="center"
+                     width="content" height="content" flex_flow="column" style_flex_main_place="center"
                      style_flex_cross_place="center" style_pad_gap="#space_xs" style_pad_all="#space_sm">
               <nozzle_icon name="nozzle_heater_icon"
                            size="md" badge_subject="target_tool_multi_head" badge_text_subject="target_tool_number"/>
               <temp_display name="nozzle_temp_display"
-                            size="md" show_target="true" bind_current="target_nozzle_temp"
+                            size="md" show_target="true" trailing_target="true" bind_current="target_nozzle_temp"
                             bind_target="target_nozzle_target" event_cb="on_temp_graph_custom_clicked"/>
               <heater_status name="nozzle_status_msg"
                              state_subject="target_nozzle_status_state" duty_subject="target_nozzle_status"/>
@@ -359,41 +234,7 @@
             <tool_target_row name="extruder_selector_row" labels="_row_graph" size="tool_row_compact_cell">
               <bind_flag_if_eq subject="target_tool_multi_head" flag="hidden" ref_value="0"/>
             </tool_target_row>
-            <lv_obj name="nozzle_preset_grid"
-                    width="100%" height="content" style_pad_all="0" scrollable="false" flex_flow="row_wrap"
-                    style_flex_main_place="space_between" style_pad_gap="#space_xs">
-              <ui_button name="preset_off"
-                         width="48%" height="#tg_portrait_btn_h" text="Off" variant="ghost"
-                         style_border_width="#border_width" style_border_color="#border" style_border_opa="255">
-                <event_cb trigger="clicked" callback="on_temp_graph_preset_clicked"/>
-              </ui_button>
-              <ui_button name="preset_1"
-                         width="48%" height="#tg_portrait_btn_h" bind_text="preset_material_0_name" icon="script_text"
-                         icon_size="xs" icon_hidden_subject="preset_material_0_has_macro" icon_hidden_if_eq="0">
-                <event_cb trigger="size_changed" callback="temp_graph_preset_fit"/>
-                <bind_style name="styles.heat_blocked" subject="ams_nozzle_heat_blocked" ref_value="1"/>
-                <event_cb trigger="clicked" callback="on_temp_graph_preset_clicked"/>
-              </ui_button>
-              <ui_button name="preset_2"
-                         width="48%" height="#tg_portrait_btn_h" bind_text="preset_material_1_name" icon="script_text"
-                         icon_size="xs" icon_hidden_subject="preset_material_1_has_macro" icon_hidden_if_eq="0">
-                <event_cb trigger="size_changed" callback="temp_graph_preset_fit"/>
-                <bind_style name="styles.heat_blocked" subject="ams_nozzle_heat_blocked" ref_value="1"/>
-                <event_cb trigger="clicked" callback="on_temp_graph_preset_clicked"/>
-              </ui_button>
-              <ui_button name="preset_3"
-                         width="48%" height="#tg_portrait_btn_h" bind_text="preset_material_2_name" icon="script_text"
-                         icon_size="xs" icon_hidden_subject="preset_material_2_has_macro" icon_hidden_if_eq="0">
-                <event_cb trigger="size_changed" callback="temp_graph_preset_fit"/>
-                <bind_style name="styles.heat_blocked" subject="ams_nozzle_heat_blocked" ref_value="1"/>
-                <event_cb trigger="clicked" callback="on_temp_graph_preset_clicked"/>
-              </ui_button>
-            </lv_obj>
-            <ui_button name="nozzle_btn_custom"
-                       width="100%" height="#tg_portrait_btn_h" text="Custom..." variant="secondary">
-              <bind_style name="styles.heat_blocked" subject="ams_nozzle_heat_blocked" ref_value="1"/>
-              <event_cb trigger="clicked" callback="on_temp_graph_custom_clicked"/>
-            </ui_button>
+            <heater_preset_strip name="nozzle_presets" heater="nozzle" heats_nozzle="1"/>
           </lv_obj>
         </if>
       </lv_obj>
@@ -409,25 +250,26 @@
         <bind_style_if name="tg_strip_landscape_tiny" cond="ui_is_portrait or ui_breakpoint ge 2" invert="true"/>
 
         <if cond="ui_is_portrait eq 0">
-          <!-- LANDSCAPE -->
+          <!-- LANDSCAPE: the nozzle strip's shape; the bed has no tool row,
+               and its card carries Dry Filament on a printer that can. -->
           <ui_card name="bed_display_card"
-                   width="100%" height="content" style_radius="0" flex_flow="column" style_flex_main_place="center"
+                   width="100%" height="content" flex_grow="1" flex_flow="column" style_flex_main_place="center"
                    style_flex_cross_place="center" style_pad_gap="#space_xs" style_pad_all="#space_sm"
                    style_pad_ver="#space_xs">
             <lv_obj width="100%" flex_flow="row" style_pad_all="0" scrollable="false">
               <lv_obj height="1" flex_grow="1" style_pad_all="0" scrollable="false"/>
-              <lv_obj height="content"
-                      flex_flow="column" style_flex_cross_place="start" style_pad_all="0" style_pad_gap="#space_xs"
-                      scrollable="false">
+              <lv_obj height="content" style_pad_all="0" style_pad_gap="#space_xs" scrollable="false">
+                <bind_style_if name="tg_card_stack" cond="ui_breakpoint ge 2"/>
+                <bind_style_if name="tg_card_inline" cond="ui_breakpoint lt 2"/>
                 <heater_icon src="radiator" glyph_name="bed_icon_glyph" size="xl"/>
-                <lv_obj style_pad_all="0"
-                        scrollable="false" flex_flow="column" style_flex_main_place="center"
-                        style_flex_cross_place="start" style_pad_gap="#space_xxs">
+                <lv_obj height="content"
+                        flex_flow="column" style_flex_cross_place="start" style_pad_all="0" style_pad_gap="#space_xxs"
+                        scrollable="false">
                   <temp_display name="bed_temp_display"
-                                size="lg" show_target="true" bind_current="bed_temp" bind_target="bed_target"
-                                event_cb="on_temp_graph_custom_clicked"/>
+                                size="lg" show_target="true" trailing_target="true" bind_current="bed_temp"
+                                bind_target="bed_target" event_cb="on_temp_graph_custom_clicked"/>
+                  <heater_status name="bed_status_msg" state_subject="bed_status_state" duty_subject="bed_status"/>
                 </lv_obj>
-                <heater_status name="bed_status_msg" state_subject="bed_status_state" duty_subject="bed_status"/>
               </lv_obj>
               <lv_obj height="1" flex_grow="1" style_pad_all="0" scrollable="false"/>
             </lv_obj>
@@ -438,65 +280,7 @@
               <event_cb trigger="clicked" callback="on_bed_drying_start_clicked"/>
             </ui_button>
           </ui_card>
-          <lv_obj width="1" flex_grow="1" style_pad_all="0" scrollable="false"/>
-          <!-- Preset buttons: row_wrap grid at small and up, fixed #tg_preset_h
-               rows at bp < 2 (see the nozzle strip's twin for the rationale;
-               the bed strip has no picker, so its widest state is the Dry
-               Filament button shown inside the card). -->
-          <lv_obj name="bed_preset_grid"
-                  width="100%" height="content" style_pad_all="0" scrollable="false" flex_flow="row_wrap"
-                  style_flex_main_place="space_between" style_pad_gap="#space_xs">
-            <bind_flag_if cond="ui_breakpoint lt 2" flag="hidden"/>
-            <ui_button name="bed_preset_off"
-                       width="48%" text="Off" variant="ghost" style_border_width="#border_width"
-                       style_border_color="#border" style_border_opa="255">
-              <event_cb trigger="clicked" callback="on_temp_graph_preset_clicked"/>
-            </ui_button>
-            <ui_button name="bed_preset_1" width="48%" bind_text="preset_material_0_name">
-              <event_cb trigger="clicked" callback="on_temp_graph_preset_clicked"/>
-            </ui_button>
-            <ui_button name="bed_preset_2" width="48%" bind_text="preset_material_1_name">
-              <event_cb trigger="clicked" callback="on_temp_graph_preset_clicked"/>
-            </ui_button>
-            <ui_button name="bed_preset_3" width="48%" bind_text="preset_material_2_name">
-              <event_cb trigger="clicked" callback="on_temp_graph_preset_clicked"/>
-            </ui_button>
-          </lv_obj>
-          <lv_obj name="bed_preset_grid_tiny"
-                  width="100%" height="content" style_pad_all="0" scrollable="false" flex_flow="column"
-                  style_pad_gap="#space_xs">
-            <bind_flag_if cond="ui_breakpoint gt 1" flag="hidden"/>
-            <lv_obj name="bed_preset_row_1_tiny"
-                    width="100%" height="#tg_preset_h" style_pad_all="0" scrollable="false" flex_flow="row"
-                    style_flex_main_place="space_between" style_pad_gap="#space_xs">
-              <ui_button name="bed_preset_off_tiny"
-                         width="48%" height="100%" text="Off" variant="ghost" style_border_width="#border_width"
-                         style_border_color="#border" style_border_opa="255">
-                <event_cb trigger="clicked" callback="on_temp_graph_preset_clicked"/>
-              </ui_button>
-              <ui_button name="bed_preset_1_tiny" width="48%" height="100%" bind_text="preset_material_0_name">
-                <event_cb trigger="clicked" callback="on_temp_graph_preset_clicked"/>
-              </ui_button>
-            </lv_obj>
-            <lv_obj name="bed_preset_row_2_tiny"
-                    width="100%" height="#tg_preset_h" style_pad_all="0" scrollable="false" flex_flow="row"
-                    style_flex_main_place="space_between" style_pad_gap="#space_xs">
-              <ui_button name="bed_preset_2_tiny" width="48%" height="100%" bind_text="preset_material_1_name">
-                <event_cb trigger="clicked" callback="on_temp_graph_preset_clicked"/>
-              </ui_button>
-              <ui_button name="bed_preset_3_tiny" width="48%" height="100%" bind_text="preset_material_2_name">
-                <event_cb trigger="clicked" callback="on_temp_graph_preset_clicked"/>
-              </ui_button>
-            </lv_obj>
-          </lv_obj>
-          <ui_button name="bed_btn_custom" width="100%" text="Custom..." variant="secondary">
-            <bind_flag_if cond="ui_breakpoint lt 2" flag="hidden"/>
-            <event_cb trigger="clicked" callback="on_temp_graph_custom_clicked"/>
-          </ui_button>
-          <ui_button name="bed_btn_custom_tiny" width="100%" height="#tg_preset_h" text="Custom..." variant="secondary">
-            <bind_flag_if cond="ui_breakpoint gt 1" flag="hidden"/>
-            <event_cb trigger="clicked" callback="on_temp_graph_custom_clicked"/>
-          </ui_button>
+          <heater_preset_strip name="bed_presets" heater="bed" target="bed_target"/>
           <else/>
           <!-- PORTRAIT: compact card | right column. Card is wrapped in a
                full-height column container that centers it vertically (see
@@ -505,12 +289,12 @@
                   height="100%" flex_flow="column" style_flex_main_place="center" style_pad_all="0" scrollable="false"
                   style_border_opa="0">
             <ui_card name="bed_display_card"
-                     width="content" height="content" style_radius="0" flex_flow="column" style_flex_main_place="center"
+                     width="content" height="content" flex_flow="column" style_flex_main_place="center"
                      style_flex_cross_place="center" style_pad_gap="#space_xs" style_pad_all="#space_sm">
               <heater_icon src="radiator" glyph_name="bed_icon_glyph" size="md"/>
               <temp_display name="bed_temp_display"
-                            size="md" show_target="true" bind_current="bed_temp" bind_target="bed_target"
-                            event_cb="on_temp_graph_custom_clicked"/>
+                            size="md" show_target="true" trailing_target="true" bind_current="bed_temp"
+                            bind_target="bed_target" event_cb="on_temp_graph_custom_clicked"/>
               <heater_status name="bed_status_msg" state_subject="bed_status_state" duty_subject="bed_status"/>
               <ui_button name="bed_dry_button"
                          height="#button_height_sm" text="Dry Filament" icon="heat_wave" variant="outline"
@@ -523,27 +307,7 @@
           <lv_obj height="content"
                   flex_grow="1" flex_flow="column" style_pad_all="0" style_pad_gap="#space_sm" scrollable="false"
                   style_border_opa="0">
-            <lv_obj name="bed_preset_grid"
-                    width="100%" height="content" style_pad_all="0" scrollable="false" flex_flow="row_wrap"
-                    style_flex_main_place="space_between" style_pad_gap="#space_xs">
-              <ui_button name="bed_preset_off"
-                         width="48%" text="Off" variant="ghost" style_border_width="#border_width"
-                         style_border_color="#border" style_border_opa="255">
-                <event_cb trigger="clicked" callback="on_temp_graph_preset_clicked"/>
-              </ui_button>
-              <ui_button name="bed_preset_1" width="48%" bind_text="preset_material_0_name">
-                <event_cb trigger="clicked" callback="on_temp_graph_preset_clicked"/>
-              </ui_button>
-              <ui_button name="bed_preset_2" width="48%" bind_text="preset_material_1_name">
-                <event_cb trigger="clicked" callback="on_temp_graph_preset_clicked"/>
-              </ui_button>
-              <ui_button name="bed_preset_3" width="48%" bind_text="preset_material_2_name">
-                <event_cb trigger="clicked" callback="on_temp_graph_preset_clicked"/>
-              </ui_button>
-            </lv_obj>
-            <ui_button name="bed_btn_custom" width="100%" text="Custom..." variant="secondary">
-              <event_cb trigger="clicked" callback="on_temp_graph_custom_clicked"/>
-            </ui_button>
+            <heater_preset_strip name="bed_presets" heater="bed" target="bed_target"/>
           </lv_obj>
         </if>
       </lv_obj>
@@ -571,7 +335,7 @@
                parent, so an <if> inside this branch would swallow the
                portrait <else> below). -->
           <ui_card name="chamber_display_card"
-                   width="100%" height="content" style_radius="0" flex_flow="column" style_flex_main_place="start"
+                   width="100%" height="content" flex_grow="1" flex_flow="column" style_flex_main_place="center"
                    style_pad_all="#space_sm" style_pad_gap="#space_xxs">
             <!-- Pads are inline, not bound: ui_card sets its own pads as local
                  styles at creation, and a bound style can never outrank those.
@@ -592,15 +356,10 @@
                       flex_flow="column" style_flex_cross_place="start" style_pad_all="0" style_pad_gap="#space_xs"
                       scrollable="false">
                 <heater_icon src="fridge_industrial" glyph_name="chamber_hero_icon_glyph" size="xl"/>
-                <lv_obj style_pad_all="0"
-                        scrollable="false" flex_flow="column" style_flex_main_place="center"
-                        style_flex_cross_place="start" style_pad_gap="#space_xxs">
-                  <text_small text="Current / Target"/>
-                  <temp_display name="chamber_hero_temp_display"
-                                size="lg" show_target="true" bind_current="chamber_temp"
-                                bind_target="chamber_effective_target" bind_mode="chamber_mode"
-                                event_cb="on_temp_graph_custom_clicked"/>
-                </lv_obj>
+                <temp_display name="chamber_hero_temp_display"
+                              size="lg" show_target="true" trailing_target="true" bind_current="chamber_temp"
+                              bind_target="chamber_effective_target" bind_mode="chamber_mode"
+                              event_cb="on_temp_graph_custom_clicked"/>
                 <heater_status name="chamber_hero_status_msg"
                                state_subject="chamber_status_state" duty_subject="chamber_status"/>
               </lv_obj>
@@ -625,13 +384,13 @@
                    and up carry the md variant; micro and tiny the sm one
                    (fonts are creation-time; hidden widgets skip layout). -->
               <temp_display name="chamber_temp_display"
-                            size="md" show_target="true" bind_current="chamber_temp"
+                            size="md" show_target="true" trailing_target="true" bind_current="chamber_temp"
                             bind_target="chamber_effective_target" bind_mode="chamber_mode"
                             event_cb="on_temp_graph_custom_clicked">
                 <bind_flag_if cond="ui_breakpoint lt 2" flag="hidden"/>
               </temp_display>
               <temp_display name="chamber_temp_display_compact"
-                            size="sm" show_target="true" bind_current="chamber_temp"
+                            size="sm" show_target="true" trailing_target="true" bind_current="chamber_temp"
                             bind_target="chamber_effective_target" bind_mode="chamber_mode"
                             event_cb="on_temp_graph_custom_clicked">
                 <bind_flag_if cond="ui_breakpoint gt 1" flag="hidden"/>
@@ -708,65 +467,25 @@
               <chamber_dryer_row name="dryer_row"/>
             </lv_obj>
           </ui_card>
-          <!-- The card grows downward from the top on a fault; this spacer
-               absorbs that growth so the button block below never moves or
-               changes height between healthy, faulted and offline. -->
-          <lv_obj name="chamber_strip_spacer" width="100%" flex_grow="1" style_pad_all="0" scrollable="false"/>
-          <!-- Preset buttons: hidden when chamber is sensor-only. Fixed at
-               the chamber_preset_h token per breakpoint (the tallest that
-               still fits the faulted strip with zero scroll and #space_xs
-               of spacer left), pinned to the bottom of the column. Two
-               explicit rows rather than one row_wrap grid: a row_wrap track
-               sizes to its content, so buttons inside it cannot be told to
-               fill a fixed height. -->
-          <lv_obj name="chamber_preset_row_1"
-                  width="100%" height="#chamber_preset_h" style_pad_all="0" scrollable="false" flex_flow="row"
-                  style_flex_main_place="space_between" style_pad_gap="#space_xs">
+          <!-- The card grows into what the preset block leaves, so a fault
+               that grows its content never moves the presets. Hidden when the
+               chamber is sensor-only. -->
+          <heater_preset_strip name="chamber_presets" heater="chamber" target="chamber_effective_target" material="0">
             <bind_flag_if_eq subject="printer_has_chamber_heater" flag="hidden" ref_value="0"/>
-            <ui_button name="chamber_preset_off"
-                       width="48%" height="100%" text="Off" variant="ghost" style_border_width="#border_width"
-                       style_border_color="#border" style_border_opa="255">
-              <bind_flag_if_eq subject="temp_graph_chamber_preset_0_visible" flag="hidden" ref_value="0"/>
-              <event_cb trigger="clicked" callback="on_temp_graph_preset_clicked"/>
-            </ui_button>
-            <ui_button name="chamber_preset_1" width="48%" height="100%" bind_text="temp_graph_chamber_preset_1_text">
-              <bind_flag_if_eq subject="temp_graph_chamber_preset_1_visible" flag="hidden" ref_value="0"/>
-              <event_cb trigger="clicked" callback="on_temp_graph_preset_clicked"/>
-            </ui_button>
-          </lv_obj>
-          <lv_obj name="chamber_preset_row_2"
-                  width="100%" height="#chamber_preset_h" style_pad_all="0" scrollable="false" flex_flow="row"
-                  style_flex_main_place="space_between" style_pad_gap="#space_xs">
-            <bind_flag_if_eq subject="printer_has_chamber_heater" flag="hidden" ref_value="0"/>
-            <ui_button name="chamber_preset_2" width="48%" height="100%" bind_text="temp_graph_chamber_preset_2_text">
-              <bind_flag_if_eq subject="temp_graph_chamber_preset_2_visible" flag="hidden" ref_value="0"/>
-              <event_cb trigger="clicked" callback="on_temp_graph_preset_clicked"/>
-            </ui_button>
-            <ui_button name="chamber_preset_3" width="48%" height="100%" bind_text="temp_graph_chamber_preset_3_text">
-              <bind_flag_if_eq subject="temp_graph_chamber_preset_3_visible" flag="hidden" ref_value="0"/>
-              <event_cb trigger="clicked" callback="on_temp_graph_preset_clicked"/>
-            </ui_button>
-          </lv_obj>
-          <ui_button name="chamber_btn_custom"
-                     width="100%" height="#chamber_preset_h" text="Custom..." variant="secondary">
-            <bind_flag_if_eq subject="printer_has_chamber_heater" flag="hidden" ref_value="0"/>
-            <event_cb trigger="clicked" callback="on_temp_graph_custom_clicked"/>
-          </ui_button>
+          </heater_preset_strip>
           <else/>
           <!-- PORTRAIT: the chamber card is a full-width band between the
                chart and the buttons. Row 1 carries the sm icon, the md temp
                readout, the External marker and the status right-aligned; the
                diagnostics block below swaps its readout row for the fault
                banner when the heater is faulted, inhibited or offline (bind
-               pairs, not a nested <if>: the capture is flat). Presets sit in
-               ONE row below the card at the standard button height, Custom
-               full-width under them, and every spare pixel goes to the chart:
-               graph_container already flex_grows, and nothing in this band
-               grows. The chamber_has_heater guard applies to the preset row
-               and Custom in both branches; a sensor-only chamber degrades to
-               the band alone. -->
+               pairs, not a nested <if>: the capture is flat). The preset block
+               sits below the card at a touch target per row, and every spare
+               pixel goes to the chart: graph_container already flex_grows, and
+               nothing in this band grows. A sensor-only chamber hides the
+               preset block in both branches and degrades to the card alone. -->
           <ui_card name="chamber_display_card"
-                   width="100%" height="content" style_radius="0" flex_flow="column" style_flex_main_place="start"
+                   width="100%" height="content" flex_flow="column" style_flex_main_place="start"
                    style_pad_gap="#space_xxs" style_pad_all="#space_sm">
             <bind_style_if name="tg_chamber_fault_border"
                            cond="chamber_heater_fault or chamber_heater_inhibited or chamber_heater_offline"/>
@@ -775,7 +494,7 @@
                     style_flex_cross_place="center" scrollable="false">
               <heater_icon src="fridge_industrial" glyph_name="chamber_icon_glyph" size="sm"/>
               <temp_display name="chamber_temp_display"
-                            size="md" show_target="true" bind_current="chamber_temp"
+                            size="md" show_target="true" trailing_target="true" bind_current="chamber_temp"
                             bind_target="chamber_effective_target" bind_mode="chamber_mode"
                             event_cb="on_temp_graph_custom_clicked"/>
               <lv_obj height="1" flex_grow="1" style_pad_all="0" scrollable="false"/>
@@ -846,36 +565,9 @@
               <chamber_fault_banner name="fault_banner"/>
             </lv_obj>
           </ui_card>
-          <lv_obj name="chamber_preset_grid"
-                  width="100%" height="content" style_pad_all="0" scrollable="false" flex_flow="row"
-                  style_pad_gap="#space_xs">
+          <heater_preset_strip name="chamber_presets" heater="chamber" target="chamber_effective_target" material="0">
             <bind_flag_if_eq subject="printer_has_chamber_heater" flag="hidden" ref_value="0"/>
-            <ui_button name="chamber_preset_off"
-                       height="#button_height" flex_grow="1" text="Off" variant="ghost"
-                       style_border_width="#border_width" style_border_color="#border" style_border_opa="255">
-              <bind_flag_if_eq subject="temp_graph_chamber_preset_0_visible" flag="hidden" ref_value="0"/>
-              <event_cb trigger="clicked" callback="on_temp_graph_preset_clicked"/>
-            </ui_button>
-            <ui_button name="chamber_preset_1"
-                       height="#button_height" flex_grow="1" bind_text="temp_graph_chamber_preset_1_text">
-              <bind_flag_if_eq subject="temp_graph_chamber_preset_1_visible" flag="hidden" ref_value="0"/>
-              <event_cb trigger="clicked" callback="on_temp_graph_preset_clicked"/>
-            </ui_button>
-            <ui_button name="chamber_preset_2"
-                       height="#button_height" flex_grow="1" bind_text="temp_graph_chamber_preset_2_text">
-              <bind_flag_if_eq subject="temp_graph_chamber_preset_2_visible" flag="hidden" ref_value="0"/>
-              <event_cb trigger="clicked" callback="on_temp_graph_preset_clicked"/>
-            </ui_button>
-            <ui_button name="chamber_preset_3"
-                       height="#button_height" flex_grow="1" bind_text="temp_graph_chamber_preset_3_text">
-              <bind_flag_if_eq subject="temp_graph_chamber_preset_3_visible" flag="hidden" ref_value="0"/>
-              <event_cb trigger="clicked" callback="on_temp_graph_preset_clicked"/>
-            </ui_button>
-          </lv_obj>
-          <ui_button name="chamber_btn_custom" width="100%" height="#button_height" text="Custom..." variant="secondary">
-            <bind_flag_if_eq subject="printer_has_chamber_heater" flag="hidden" ref_value="0"/>
-            <event_cb trigger="clicked" callback="on_temp_graph_custom_clicked"/>
-          </ui_button>
+          </heater_preset_strip>
         </if>
       </lv_obj>
 

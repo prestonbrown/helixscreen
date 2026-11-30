@@ -123,22 +123,31 @@ TEST_CASE_METHOD(
     "TempGraphOverlay: init_subjects publishes its subjects, destructor withdraws them",
     "[temp_graph_overlay]") {
     // init_subjects() publishes temp_graph_mode (strip visibility and
-    // graph_outer width, see temp_graph_overlay.xml's <subjects> block) and
-    // the chamber presets' visibility and text. The nozzle card binds the
-    // shared target tool's subjects (TargetTool), so it publishes none of its
-    // own. The SubjectManager destructor (deinit_all, run from
-    // ~TempGraphOverlay via the subjects_ member) must withdraw every name so
-    // none outlives the overlay. This pins both halves: the publish count AND
-    // the destructor cleanup. If another subject is ever added, add its name
-    // here so the withdrawal stays covered too.
+    // graph_outer width, see temp_graph_overlay.xml), the title, and what the
+    // preset block shows (heater_preset_strip.xml): each button's visibility
+    // and target, each preset's temperature and where its mark sits. The
+    // nozzle card binds the shared target tool's subjects (TargetTool), so it
+    // publishes none of its own. The SubjectManager destructor (deinit_all, run
+    // from ~TempGraphOverlay via the subjects_ member) must withdraw every name
+    // so none outlives the overlay. This pins both halves: the publish count
+    // AND the destructor cleanup. If another subject is ever added, add its
+    // name here so the withdrawal stays covered too.
     const std::vector<std::string> published = {"temp_graph_mode",
-                                                "temp_graph_chamber_preset_0_visible",
-                                                "temp_graph_chamber_preset_1_visible",
-                                                "temp_graph_chamber_preset_2_visible",
-                                                "temp_graph_chamber_preset_3_visible",
-                                                "temp_graph_chamber_preset_1_text",
-                                                "temp_graph_chamber_preset_2_text",
-                                                "temp_graph_chamber_preset_3_text"};
+                                                "temp_graph_title",
+                                                "temp_graph_preset_0_visible",
+                                                "temp_graph_preset_1_visible",
+                                                "temp_graph_preset_2_visible",
+                                                "temp_graph_preset_3_visible",
+                                                "temp_graph_preset_0_target",
+                                                "temp_graph_preset_1_target",
+                                                "temp_graph_preset_2_target",
+                                                "temp_graph_preset_3_target",
+                                                "temp_graph_preset_0_temp",
+                                                "temp_graph_preset_1_temp",
+                                                "temp_graph_preset_2_temp",
+                                                "temp_graph_preset_0_mark_beside_name",
+                                                "temp_graph_preset_1_mark_beside_name",
+                                                "temp_graph_preset_2_mark_beside_name"};
     // Entries under these names, counted per subject: the app's global overlay holds
     // its own set whenever an earlier case in the process has initialized it.
     auto present = [&published]() {

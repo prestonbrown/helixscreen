@@ -40,18 +40,24 @@ class IMoonrakerClient;
 
 static constexpr int kTempGraphPaletteSize = 8;
 
-/// Nord-inspired palette: nozzle red, bed cyan, chamber green, then 5 more.
+/// Series color at @p index, wrapping the palette: nozzle red, bed cyan,
+/// chamber green, then 5 more, as the theme draws them (temp_series_<n> in
+/// globals.xml, a dark and a light set).
 ///
-/// Deliberately theme-invariant, like the object_color_* palette. These encode
-/// *which sensor a line belongs to*, so they have to stay mutually
-/// distinguishable; semantic theme slots cannot promise that, and on Nord's
-/// light palette primary, info and focus are all #5E81AC, which would draw
-/// three series in one color. Theme-following belongs to the surfaces behind
-/// the data (the graph background reads screen_bg), not to the series.
+/// Series colors have tokens of their own rather than semantic theme slots.
+/// They encode *which sensor a line belongs to*, so they have to stay mutually
+/// distinguishable; semantic slots cannot promise that, and on Nord's light
+/// palette primary, info and focus are all #5E81AC, which would draw three
+/// series in one color. Each set is distinct within itself, and the light set
+/// is darker so it reads on the light theme's pale cards.
 ///
-/// This array is the only definition. Anything needing a series color indexes
-/// it rather than repeating a literal.
-extern const lv_color_t kTempGraphSeriesColors[kTempGraphPaletteSize];
+/// The tokens are the only definition. Anything needing a series color asks
+/// here rather than repeating a literal.
+lv_color_t temp_graph_series_color(int index);
+
+/// The palette index of @p color in either theme's set, or -1. A series color
+/// persisted under one theme maps back to its slot under the other.
+int temp_graph_series_index(lv_color_t color);
 
 /// Series color at @p index as 0xRRGGBB, wrapping the palette.
 ///
