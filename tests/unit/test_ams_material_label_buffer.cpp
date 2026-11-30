@@ -22,6 +22,7 @@
 #include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "ams_types.h"
+#include "display_numbering.h"
 
 #include <memory>
 #include <string>
@@ -92,4 +93,36 @@ TEST_CASE_METHOD(LVGLTestFixture, "AmsState current-material label carries a ful
 
     ams.clear_backends();
     ams.deinit_subjects();
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "a tool changer's loaded card is the filament, never the tool",
+                 "[ams][ams_state][label][loaded_card]") {
+    auto& ams = AmsState::instance();
+    ams.init_subjects(false);
+    auto mock = std::make_unique<AmsBackendMock>(4);
+    auto* backend = mock.get();
+    backend->set_tool_changer_mode(true);
+    ams.set_backend(std::move(mock));
+    REQUIRE(backend->lane_noun() == helix::ui::LaneNoun::Tool);
+    REQUIRE(backend->is_filament_loaded());
+    const int slot_index = backend->get_current_slot();
+    REQUIRE(slot_index >= 0);
+
+    SlotInfo slot = backend->get_slot_info(slot_index);
+    slot.spool_name.clear();
+    slot.spoolman_id = 0;
+    slot.brand.clear();
+    slot.material = "PETG";
+    helix::test::apply_edit(*backend, slot_index, slot);
+    ams.sync_current_loaded_from_backend();
+
+    const std::string top =
+        lv_subject_get_string(AmsState::instance().get_current_slot_text_subject());
+    CAPTURE(top, material_text());
+    // The bold line is the filament; the mounted line above the card names the tool.
+    CHECK(top == "PETG");
+    CHECK(top.find(helix::ui::tool_label(slot_index)) == std::string::npos);
+    CHECK(material_text().find(helix::ui::tool_label(slot_index)) == std::string::npos);
+    CHECK_FALSE(material_text().empty());
+    ams.set_backend(nullptr);
 }

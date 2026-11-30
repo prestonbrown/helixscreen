@@ -56,7 +56,8 @@ std::string preheat_status_text(bool step_list_shows_temp, int current_c, int ta
  * Static callbacks traverse parent chain to find the AmsOperationSidebar instance.
  */
 /// The sidebar's mounted line on a multi-head printer: "Mounted: " and the
-/// head @p active_tool prints through (active_head_name_label_for_tool()) for
+/// head @p active_tool prints through, with the G-code name it answers to where
+/// that is another number (active_head_label_for_tool(), Full), for
 /// @p active_tool >= 0, "No tool mounted" otherwise.
 [[nodiscard]] std::string mounted_tool_text(int active_tool);
 
