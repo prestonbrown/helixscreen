@@ -365,27 +365,11 @@ std::vector<std::string> script_output_lines(const std::string& output) {
 // HelixPluginInstaller Implementation
 // ============================================================================
 
-void HelixPluginInstaller::set_api(IMoonrakerAPI* api) {
-    api_ = api;
-
-    // Try to get WebSocket URL from API's client
-    if (api_ && api_->get_connection_state() == ConnectionState::CONNECTED) {
-        websocket_url_ = api_->get_websocket_url();
-    }
-}
-
 void HelixPluginInstaller::set_url_source(std::function<std::string()> source) {
     url_source_ = std::move(source);
 }
 
-void HelixPluginInstaller::set_websocket_url(const std::string& url) {
-    websocket_url_ = url;
-}
-
 std::string HelixPluginInstaller::current_websocket_url() const {
-    if (!websocket_url_.empty()) {
-        return websocket_url_;
-    }
     return url_source_ ? url_source_() : std::string();
 }
 

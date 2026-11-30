@@ -22,7 +22,7 @@ struct PluginScriptSandbox {
         : root(unique_temp_dir("helix_plugin_installer")) {
         std::filesystem::create_directories(root + "/moonraker-plugin");
         HelixPluginInstallerTestAccess::set_script_search_root(installer, root);
-        installer.set_websocket_url("ws://localhost:7125/websocket");
+        installer.set_url_source([] { return std::string("ws://localhost:7125/websocket"); });
     }
 
     ~PluginScriptSandbox() {

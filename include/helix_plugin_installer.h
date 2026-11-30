@@ -26,7 +26,6 @@
 // Forward declaration
 
 namespace helix {
-class IMoonrakerAPI;
 struct HelixPluginInstallerTestAccess; // test-only friend (tests/test_helpers/)
 
 // ============================================================================
@@ -74,8 +73,9 @@ enum class UninstallOutcome {
  *       - All other methods: Main thread only.
  *
  * Usage:
- *   1. Create installer and set API
- *   2. Check if plugin is missing: !PrinterState::service_has_helix_plugin()
+ *   1. Create installer and give it its URL source (set_url_source())
+ *   2. Check if plugin is missing:
+ *      !get_printer_state().plugin_status_state().service_has_helix_plugin()
  *   3. Check if should prompt: installer.should_prompt_install()
  *   4. For local: begin_local_install() on the main thread, run_local_install()
  *      on a worker, finish_local_install() back on the main thread
@@ -98,24 +98,13 @@ class HelixPluginInstaller {
     // === Configuration ===
 
     /**
-     * @brief Set the IMoonrakerAPI instance for plugin status checks
-     */
-    void set_api(IMoonrakerAPI* api);
-
-    /**
      * @brief Where the installer reads the Moonraker WebSocket URL, each time it decides
      *
      * The owning panel hands it a reader of its API's live URL, so the answer never
-     * waits on an observer to have copied the URL over first. Without a source (or
-     * while it returns an empty string), the URL from set_websocket_url() is used.
+     * waits on an observer to have copied the URL over first. Without a source there
+     * is no URL, and a caller that must tell local from remote waits for one.
      */
     void set_url_source(std::function<std::string()> source);
-    /**
-     * @brief Pin the WebSocket URL, for a caller with no API to read it from
-     *
-     * A non-empty pinned URL wins over the url source.
-     */
-    void set_websocket_url(const std::string& url);
     /**
      * @brief Whether a Moonraker URL is known yet
      *
@@ -132,7 +121,10 @@ class HelixPluginInstaller {
      * Uses the WebSocket URL to determine if we're connected locally.
      * Local connections can use auto-install via bundled install.sh.
      *
-     * @return true if connected to localhost/127.0.0.1/::1
+     * @return true when the URL's host is this machine: a loopback literal
+     *         (localhost, 127.0.0.1 or ::1), its own hostname or an address on
+     *         one of its interfaces (is_moonraker_on_same_host()); false when
+     *         no URL is known or it has no host
      */
     [[nodiscard]] bool is_local_moonraker() const;
 
@@ -296,10 +288,8 @@ class HelixPluginInstaller {
   private:
     friend struct HelixPluginInstallerTestAccess;
 
-    IMoonrakerAPI* api_ = nullptr;
-    std::string websocket_url_;
     std::function<std::string()> url_source_;
-    /// The pinned URL if there is one, else the source's.
+    /// The source's URL now; empty without a source.
     [[nodiscard]] std::string current_websocket_url() const;
     std::atomic<PluginInstallState> state_{PluginInstallState::IDLE};
 
