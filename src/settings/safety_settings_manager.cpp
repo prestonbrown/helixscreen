@@ -61,7 +61,8 @@ void SafetySettingsManager::init_subjects() {
 
     settings_.init(subjects_);
 
-    // Cancel escalation timeout (default: 30s, stored as dropdown index 0-3)
+    // Cancel escalation timeout (default: 30s). The config holds seconds; the
+    // subject holds the dropdown index 0-3.
     int cancel_escalation_timeout =
         config->get<int>("/safety/cancel_escalation_timeout_seconds", 30);
     // Convert seconds to dropdown index: 15->0, 30->1, 60->2, 120->3

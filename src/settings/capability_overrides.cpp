@@ -94,10 +94,10 @@ bool CapabilityOverrides::get_auto_value(const std::string& name) const {
         // Two ways a printer can have a nozzle-clean macro, and both count:
         // one of the conventional names (macro_patterns::clean_nozzle(), cached
         // by discovery), or the user pointing the CleanNozzle slot at whatever
-        // theirs is called. Detection alone left the capability false for every
-        // hand-assigned macro whose name we do not recognise, while the buttons
-        // driven off the slot worked (#1354). Same shape as SPEAKER below:
-        // hardware detection ORed with the module that owns the other source.
+        // theirs is called. Discovery knows only the conventional names, so a
+        // hand-assigned macro counts through the slot, the source the buttons
+        // use (#1354). Same shape as SPEAKER below: hardware detection ORed
+        // with the module that owns the other source.
         return hardware_.has_nozzle_clean_macro() ||
                StandardMacros::instance().has_configured_macro(StandardMacroSlot::CleanNozzle,
                                                                hardware_);
@@ -111,7 +111,6 @@ bool CapabilityOverrides::get_auto_value(const std::string& name) const {
         return hardware_.has_led();
     }
 
-    // Unknown capability, default to false
     spdlog::warn("[CapabilityOverrides] Unknown capability: {}", name);
     return false;
 }

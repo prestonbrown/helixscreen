@@ -104,8 +104,8 @@ std::string display_label(int slot) {
     const std::string material = name(slot);
     auto branded = MaterialSettingsManager::instance().get_preset_filament(slot);
     if (branded && branded->is_branded() && !branded->brand.empty()) {
-        // e.g. "Bambu PLA" — brand + generic type are kept in lockstep by
-        // MaterialSettingsManager::set_preset_filament()/reassign.
+        // e.g. "Bambu PLA". set_preset_filament() writes both halves and
+        // set_preset_material() drops the brand, so they never disagree.
         return branded->brand + " " + material;
     }
     const std::vector<std::string> stands_for = button_materials(material);

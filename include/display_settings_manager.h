@@ -642,7 +642,6 @@ class DisplaySettingsManager {
         return settings_.subject(Key::BedMeshRenderMode);
     }
 
-    /** @brief G-code render mode subject (integer: 0=auto, 1=3D, 2=2D, 3=thumbnail only) */
     /**
      * @brief Death signal for the subjects this singleton owns.
      *
@@ -655,6 +654,7 @@ class DisplaySettingsManager {
         return subjects_.get_subjects_lifetime();
     }
 
+    /** @brief G-code render mode subject (integer: 0=auto, 1=3D, 2=2D, 3=thumbnail only) */
     lv_subject_t* subject_gcode_render_mode() {
         return settings_.subject(Key::GcodeRenderMode);
     }

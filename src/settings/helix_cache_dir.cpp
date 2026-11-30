@@ -5,8 +5,8 @@
  * @brief Cache-directory resolution cascade.
  *
  * This translation unit has no global subjects and no app state - only Config,
- * helix::paths and spdlog. Tests isolate themselves through HELIX_CACHE_DIR,
- * rung 1 of the cascade. Declarations live in app_globals.h.
+ * helix::paths, the board identity and spdlog. Tests isolate themselves through
+ * HELIX_CACHE_DIR, rung 1 of the cascade. Declarations live in app_globals.h.
  */
 
 #include "app_constants.h"
@@ -116,7 +116,7 @@ std::vector<std::string> state_root_candidates(board::Board board, FlashForgeMod
 } // namespace helix::cache_internal
 
 /// The mod tree only decides the FlashForge MIPS boards' state root, so no
-/// other board stats for it.
+/// other board asks for it.
 static helix::FlashForgeModTree mod_tree_for(helix::board::Board board) {
     const bool flashforge_mips = board == helix::board::Board::Ad5x ||
                                  board == helix::board::Board::Creator5 ||

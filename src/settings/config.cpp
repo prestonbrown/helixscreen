@@ -163,11 +163,11 @@ json get_default_macros() {
             {"cooldown", kDefaultCooldownGcode}};
 }
 
-/// default_macros text a shipped preset used to persist in an earlier
-/// release, keyed by preset name then macro key. apply_preset_file()'s
-/// post-wizard migration replaces a stored macro with the preset's CURRENT
-/// text only when it byte-matches an entry here, so a user's own edit is
-/// never touched and an already-migrated printer is a no-op.
+/// default_macros text a shipped preset wrote in an earlier release, keyed by
+/// preset name then macro key. apply_preset_file()'s post-wizard migration
+/// replaces a stored macro with the preset's current text only when it
+/// byte-matches an entry here, so a user's own edit is never touched and an
+/// already-migrated printer is a no-op.
 const std::map<std::string, std::map<std::string, std::string>>& stale_default_macro_text() {
     static const std::map<std::string, std::map<std::string, std::string>> table = {
         {"k2",
@@ -232,7 +232,6 @@ bool migrate_display_config(json& data) {
 
     spdlog::info("[Config] Migrating display settings to /display/ section");
 
-    // Ensure display section exists
     if (!data.contains("display")) {
         data["display"] = json::object();
     } else if (!data["display"].is_object()) {
@@ -275,7 +274,6 @@ bool migrate_display_config(json& data) {
 
     // Migrate touch calibration settings (only if target keys don't already exist)
     if (data.contains("touch_calibrated") || data.contains("touch_calibration")) {
-        // Ensure calibration subsection exists
         if (!data["display"].contains("calibration")) {
             data["display"]["calibration"] = json::object();
         } else if (!data["display"]["calibration"].is_object()) {
@@ -366,7 +364,6 @@ bool migrate_config_keys(json& data,
         json::json_pointer from_ptr(from_path);
         json::json_pointer to_ptr(to_path);
 
-        // Skip if source doesn't exist
         if (!data.contains(from_ptr)) {
             continue;
         }
@@ -476,17 +473,19 @@ namespace {
 
 /// Lift a legacy root-level "preset" marker into the active printer's node.
 ///
-/// The marker predates multi-printer support and stayed at the config root while
-/// every other piece of printer configuration moved under /printers/<id>/. With
-/// two printers configured the second one's preset overwrote the first one's, and
-/// consumers of Config::get_preset() — the panel-widget seed loader, the wizard's
-/// step collapsing — then read a marker belonging to the wrong machine (#1162).
+/// The preset is a per-printer setting under /printers/<id>/; a marker at the
+/// root names one preset for the whole install, so with two printers configured
+/// the second one's marker overwrites the first one's, and consumers of
+/// Config::get_preset() (the panel-widget seed loader, the wizard's step
+/// collapsing) read a marker belonging to the wrong machine (#1162).
 ///
 /// Deliberately NOT part of the versioned chain. scripts/lib/installer/
-/// printer_seed.sh writes the root key with setdefault() on --update as well as
-/// on first install, i.e. into configs whose config_version is already stamped at
-/// kCurrentConfigVersion, so a `version < N` gate would never see those. This
-/// runs on every boot instead; the contains() checks make it a no-op once lifted.
+/// printer_seed.sh (seed_full_preset_for_printer) writes the root key with
+/// setdefault() on a fresh install, including one that first restored the user's
+/// settings.json from a rolling backup, i.e. into a config whose config_version
+/// is already stamped at kCurrentConfigVersion, so a `version < N` gate would
+/// never see it. This runs on every boot instead; the contains() checks make it
+/// a no-op once lifted.
 ///
 /// Ordering: init() calls this AFTER run_versioned_migrations(), so
 /// migrate_v12_to_v13() and migrate_v14_to_v15() still read the root key raw for
@@ -933,7 +932,7 @@ void Config::init(const std::string& config_path) {
                 config_modified = true;
             }
 
-            // Run versioned migrations (v0→v1: disable sounds for existing configs, etc.)
+            // Run versioned migrations.
             // Pass path so v13→v14 can find the legacy telemetry_config.json sidecar.
             int version_before = helix::json_util::safe_int(data, "config_version", 0);
             // The save() after migrating also refreshes the rolling backup, so
@@ -1095,7 +1094,6 @@ void Config::init(const std::string& config_path) {
 
     // Ensure display section exists with defaults
     if (json* display = helix::json_util::find_object(data, "display")) {
-        // Ensure all display subsections exist with defaults
         config_modified |= fill_missing_keys(*display, get_default_display_config());
     } else {
         data["display"] = get_default_display_config();
@@ -1393,12 +1391,10 @@ std::string Config::slugify(const std::string& name) {
         }
     }
 
-    // Strip trailing hyphens
     while (!result.empty() && result.back() == '-') {
         result.pop_back();
     }
 
-    // Strip leading hyphens
     size_t start = 0;
     while (start < result.size() && result[start] == '-') {
         ++start;
@@ -1516,18 +1512,17 @@ bool Config::save() {
     // safe_dump() replaces invalid UTF-8 rather than throwing on it, so a stray
     // byte in a printer name or SSID costs those bytes and not the user's whole
     // save. With exceptions, the try catches what serialization can still throw
-    // — bad_alloc on a RAM-constrained target — because save() has 133 call
-    // sites, many inside LVGL event callbacks, where an escaping exception
-    // unwinds through a C frame.
+    // (bad_alloc on a RAM-constrained target), because save() has well over a
+    // hundred call sites, many inside LVGL event callbacks, where an escaping
+    // exception unwinds through a C frame.
 #if defined(__cpp_exceptions)
     try {
 #endif
         if (!storage_->store(
                 helix::json_util::safe_dump(data, storage_->small_footprint() ? -1 : 2) + "\n")) {
-            // FileConfigStorage (the default backend) already reports the specific
-            // failure via NOTIFY_ERROR + CONFIG_RECORD_ERROR at the failing phase
-            // (open/write/rename/exception) — don't double-toast here. Non-file
-            // backends get at least this log line.
+            // FileConfigStorage (the default backend) already reports the failure
+            // via NOTIFY_ERROR + CONFIG_RECORD_ERROR with the errno text, so do
+            // not double-toast here. Non-file backends get at least this log line.
             spdlog::error("[Config] Failed to save via {}", storage_->describe());
             return false;
         }
@@ -1600,7 +1595,8 @@ void Config::clear_preset() {
     }
     // Drop any legacy root-level marker too. Leaving it would let lift_root_preset()
     // put the preset straight back on the next boot, silently undoing the wizard
-    // re-run path in application.cpp that calls this to restore the full wizard.
+    // re-run path in application_startup.cpp that calls this to restore the full
+    // wizard.
     if (data.contains("preset")) {
         data.erase("preset");
         cleared = true;
@@ -1878,16 +1874,16 @@ bool Config::apply_preset_file(const std::string& preset_name) {
     const json& preset_json = *loaded_preset;
 
     // Deep-merge the "printer" section (hardware, fans, heaters, input, etc.) into
-    // the active printer subtree. Guarded by wizard_completed above, so this only
-    // runs on fresh-install / pre-wizard state — safe to seed scaffolded hardware
-    // defaults from the preset without a hardcoded allowlist.
+    // the active printer subtree. Guarded by the provisioned check above, so this
+    // only runs on fresh-install / pre-wizard state, which makes it safe to seed
+    // scaffolded hardware defaults from the preset without a hardcoded allowlist.
     //
     // EXCEPTION: connection settings are deployment-specific and are owned by the
     // Connection wizard step, which runs BEFORE this preset is applied and saves the
-    // user's real Moonraker host/port. Model presets hardcode "moonraker_host":
-    // "127.0.0.1", so merging them here clobbered the user's entered IP and made
-    // HelixScreen connect to localhost on the next restart. Strip those keys so the
-    // preset can never overwrite them.
+    // user's real Moonraker host/port. No shipped preset carries them
+    // (assets/config/presets/README.md); stripping the keys here is what keeps a
+    // preset that did from overwriting the user's entered IP and pointing
+    // HelixScreen at localhost on the next restart.
     const json* preset_printer = helix::json_util::find_object(preset_json, "printer");
     if (preset_printer && !active_printer_id_.empty() &&
         (!data.contains("printers") || data["printers"].is_object())) {
@@ -1915,9 +1911,8 @@ bool Config::apply_preset_file(const std::string& preset_name) {
     // about the printer, which is equally true from across the network.
     //
     // Both call paths have the host by this point. The wizard persists it in the
-    // Connection step (3), which runs before PrinterIdentify (4) applies the
-    // preset; auto-detection can only run once a connection using that same key
-    // succeeded.
+    // Connection step, which runs before PrinterIdentify applies the preset;
+    // auto-detection can only run once a connection using that same key succeeded.
     const std::string moonraker_host = get<std::string>(df() + "moonraker_host", "");
     const bool on_this_device = preset_targets_this_device(moonraker_host);
 
@@ -1988,7 +1983,7 @@ bool Config::apply_preset_file(const std::string& preset_name) {
 }
 
 bool Config::is_wizard_required() {
-    // Check per-printer wizard_completed first (v3 config)
+    // Check per-printer wizard_completed first
     if (!active_printer_id_.empty()) {
         const json* wc = try_get_json(df() + "wizard_completed");
         if (wc != nullptr && wc->is_boolean()) {
