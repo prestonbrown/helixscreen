@@ -3586,7 +3586,7 @@ void PrintSelectPanel::open_remap_modal() {
     // remap_block() already refused an empty job as NothingToRemap, so reaching
     // here with none means the tool set changed between publish and tap.
     if (tool_info.empty()) {
-        spdlog::warn("[{}] Remap: no tools in pre-flight result", get_name());
+        spdlog::warn("[{}] Remap: no tools in the used-tool set", get_name());
         return;
     }
 

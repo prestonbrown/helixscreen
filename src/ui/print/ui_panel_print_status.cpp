@@ -949,7 +949,7 @@ void PrintStatusPanel::init_subjects() {
             panel->deinit_subjects();
     });
 
-    spdlog::debug("[{}] Subjects initialized (20 subjects)", get_name());
+    spdlog::debug("[{}] Subjects initialized", get_name());
 }
 
 void PrintStatusPanel::deinit_subjects() {
