@@ -15,6 +15,7 @@
 #include "ui_event_safety.h"
 #include "ui_external_spool_menu.h"
 #include "ui_filament_path_canvas.h"
+#include "ui_modal.h"
 #include "ui_nav.h"
 #include "ui_overlay_qr_scanner.h"
 #include "ui_panel_ams.h"
@@ -1350,12 +1351,16 @@ void open_ams_overlay(bool built, const std::function<void()>& open) {
     }
 }
 
-// A board that gives closed trees back drops both AMS trees once the closing one
-// is off screen, and the spool renders they filled the cache with; the next open
-// rebuilds under the loading pill. A tree the side band shows, or a reopen already
-// on its way, is left alone (is_showing).
+// A close that ams_close_drops_trees() allows drops both AMS trees once the
+// closing one is off screen, and the spool renders they filled the cache with; the
+// next open rebuilds under the loading pill. A tree the side band shows, or a
+// reopen already on its way, is left alone (is_showing).
 void release_closed_ams_trees() {
-    if (AmsPanel::keeps_closed_trees()) {
+    lv_subject_t* action = AmsState::instance().get_ams_action_subject();
+    if (!helix::ui::ams_close_drops_trees(
+            AmsPanel::keeps_closed_trees(),
+            action ? static_cast<AmsAction>(lv_subject_get_int(action)) : AmsAction::IDLE,
+            !ModalStack::instance().empty())) {
         return;
     }
     drop_hidden_ams_panel_ui();

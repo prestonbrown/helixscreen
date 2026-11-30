@@ -382,6 +382,32 @@ TEST_CASE_METHOD(AmsKeepAliveFixture, "AmsPanel: a small board drops the panel o
     CHECK(helix::nav::is_showing(panel_obj()));
 }
 
+TEST_CASE_METHOD(AmsKeepAliveFixture,
+                 "AmsPanel: a small board keeps the panel while an operation holds the system",
+                 "[ams][keep_alive]") {
+    AmsPanelTestAccess::set_memory_info_source(small_board_host);
+    open();
+    lv_obj_t* root = panel_obj();
+    REQUIRE(root != nullptr);
+    lv_subject_t* action = AmsState::instance().get_ams_action_subject();
+    REQUIRE(action != nullptr);
+    lv_subject_set_int(action, static_cast<int>(AmsAction::LOADING));
+
+    close();
+    CHECK(panel_obj() == root);
+    lv_subject_set_int(action, static_cast<int>(AmsAction::IDLE));
+}
+
+TEST_CASE("ams_close_drops_trees: only an idle small board with no modal", "[ams][keep_alive]") {
+    using helix::ui::ams_close_drops_trees;
+    CHECK(ams_close_drops_trees(/*keep_trees*/ false, AmsAction::IDLE, /*modal_open*/ false));
+    CHECK(ams_close_drops_trees(false, AmsAction::ERROR, false));
+    CHECK_FALSE(ams_close_drops_trees(/*keep_trees*/ true, AmsAction::IDLE, false));
+    CHECK_FALSE(ams_close_drops_trees(false, AmsAction::UNLOADING, false));
+    CHECK_FALSE(ams_close_drops_trees(false, AmsAction::PAUSED, false));
+    CHECK_FALSE(ams_close_drops_trees(false, AmsAction::IDLE, /*modal_open*/ true));
+}
+
 TEST_CASE_METHOD(AmsKeepAliveFixture, "AmsOverviewPanel: a small board drops the overview on close",
                  "[ams][keep_alive]") {
     AmsPanelTestAccess::set_memory_info_source(small_board_host);

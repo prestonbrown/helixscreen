@@ -61,6 +61,21 @@
  * @see AmsState for subject definitions
  * @see AmsBackend for backend operations
  */
+namespace helix::ui {
+/**
+ * @brief Does closing the AMS view drop its hidden trees?
+ *
+ * Only on a board that gives closed trees back (@p keep_trees false), and only
+ * while nothing still works on them: no operation holding the system
+ * (ams_action_holds_system()) and no modal open, which may be one of the panel's
+ * own dialogs. A close that keeps them leaves them to the next close or to
+ * memory pressure.
+ */
+constexpr bool ams_close_drops_trees(bool keep_trees, AmsAction action, bool modal_open) {
+    return !keep_trees && !ams_action_holds_system(action) && !modal_open;
+}
+} // namespace helix::ui
+
 namespace helix {
 class AmsPanelTestAccess;
 }
