@@ -96,7 +96,7 @@ case "$1" in
                    # The job tag reaches the job, as docker exec -e passes it.
                    for a in "$@"; do case "$a" in HELIX_TEST_JOB=*) export "$a" ;; esac; done
                    cd "$MOCK_EXEC_DIR" || exit 1
-                   exec bash -c "make() { echo \"make \$*\" >> \"\$MOCK_EXEC_LOG\"; }; $last"
+                   exec bash -c "make() { echo \"make \$*\" >> \"\$MOCK_EXEC_LOG\"; for a; do printf \"make-arg[%s]\\n\" \"\$a\" >> \"\$MOCK_EXEC_LOG\"; done; }; $last"
                fi
                # MOCK_SWEEP_FAILS=<mirror>: the sweep fails and leaves a
                # failing shard log in that mirror, as the real one does.
@@ -1048,6 +1048,26 @@ shared_checkout() {
     run "$TEST_HOST_RUN" sweep
     [ "$status" -eq 0 ]
     [ ! -e "$t/build/shard-artifacts" ]
+}
+
+@test "gate-unit runs make gate-unit in the mirror, each make override one argument" {
+    job_runner
+    run "$TEST_HOST_RUN" gate-unit GATE_CI_NPROCS=8 GATE_CI_SELECT=a.cpp,b.h "GATE_UNIT_SLOW_MARK==== a mark ==="
+    [ "$status" -eq 0 ]
+    grep -q "^make --no-print-directory gate-unit" "$MOCK_EXEC_LOG"
+    grep -qxF "make-arg[GATE_CI_SELECT=a.cpp,b.h]" "$MOCK_EXEC_LOG"
+    grep -qxF "make-arg[GATE_UNIT_SLOW_MARK==== a mark ===]" "$MOCK_EXEC_LOG"
+    grep -qF "SHARD_ARTIFACT_ROOT=build/shard-artifacts" "$MOCK_DOCKER_LOG"
+}
+
+@test "a failed gate-unit job brings its failing shards' logs back to the local tree" {
+    local t m
+    t=$(make_tree tree-g)
+    m=$(mirror_of tree-g)
+    cd "$t"
+    MOCK_SWEEP_FAILS="$m" run "$TEST_HOST_RUN" gate-unit GATE_CI_NPROCS=8
+    [ "$status" -ne 0 ]
+    [ "$(cat "$t/build/shard-artifacts/helix-shards-T1/92.log")" = "hung in: a teardown case" ]
 }
 
 # --- test and exec: arguments arrive word for word -----------------------------

@@ -13,6 +13,7 @@
 #   scripts/test-host-run.sh exec -- bash ./x.sh          # any command in the synced mirror
 #   scripts/test-host-run.sh exec --build -- ./build/bin/helix-tests --list-tags  # after make test
 #   scripts/test-host-run.sh sweep                       # make unit-sweep, sharded
+#   scripts/test-host-run.sh gate-unit GATE_CI_NPROCS=8   # land-gate's C++ lane: make gate-unit
 #   scripts/test-host-run.sh asan-app help-qr --repeat 50  # the APP under ASAN
 #   scripts/test-host-run.sh tsan-app help-qr --repeat 50  # the APP under TSan
 #   scripts/test-host-run.sh plugin-host --layouts plain   # HelixPrint plugin matrix
@@ -1299,6 +1300,11 @@ case "$WHAT" in
     # Failing shards' logs land in the mirror's build/, which outlives the
     # container's /tmp, so fetch_shard_artifacts can bring them back.
     sweep)  CMD="rm -rf $SHARD_ARTIFACTS && SHARD_ARTIFACT_ROOT=$SHARD_ARTIFACTS make unit-sweep NPROCS=$SWEEP_NPROCS"' $HELIX_JFLAG '"$*" ;;
+    # land-gate's C++ lane: the CI-layout sweep and the [slow] tier side by side
+    # over one build (mk/tests.mk gate-unit). Trailing args are make overrides,
+    # each one argument however many spaces it holds.
+    gate-unit)
+            CMD="rm -rf $SHARD_ARTIFACTS && SHARD_ARTIFACT_ROOT=$SHARD_ARTIFACTS make --no-print-directory gate-unit"' $HELIX_JFLAG '"$(printf '%q ' "$@")" ;;
     asan-app|tsan-app)
         # RECIPE is the positional argument; --repeat N (default 25 in the
         # make target) widens the drive. Both map onto the make target's
@@ -1330,7 +1336,7 @@ case "$WHAT" in
         [ "$MODE" = mirror ] || { echo "✗ plugin-host runs the working tree; it takes no --commit" >&2; exit 2; }
         CMD="bash scripts/plugin-host-matrix.sh"
         [ $# -eq 0 ] || CMD="$CMD $(printf '%q ' "$@")" ;;
-    *)      echo "✗ unknown job '$WHAT' (mutate | asan | tsan | test | exec | sweep | asan-app | tsan-app | plugin-host)" >&2; exit 2 ;;
+    *)      echo "✗ unknown job '$WHAT' (mutate | asan | tsan | test | exec | sweep | gate-unit | asan-app | tsan-app | plugin-host)" >&2; exit 2 ;;
 esac
 
 LOG="${TMPDIR:-/tmp}/test-host-$WHAT-$LABEL.log"
@@ -1344,7 +1350,8 @@ CMD_SQ=${CMD//\'/\'\\\'\'}
 # its timeout output) on the test host; copy them here, where whoever reads
 # the failure is. A hung shard otherwise names no test.
 fetch_shard_artifacts() {
-    [ "$WHAT" = sweep ] && [ "$MODE" = mirror ] || return 0
+    case "$WHAT" in sweep | gate-unit) ;; *) return 0 ;; esac
+    [ "$MODE" = mirror ] || return 0
     mkdir -p "$SHARD_ARTIFACTS" || return 0
     rsync -a -e "ssh ${SSH_OPTS[*]}" --rsync-path="$RSYNC_PATH" \
         "$HOST:$TREES_HOST/$TREE/$SHARD_ARTIFACTS/" "$SHARD_ARTIFACTS/" 2>/dev/null || return 0

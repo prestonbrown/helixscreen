@@ -504,6 +504,43 @@ unit-sweep: test-build
 	DURATION=$$((END_TIME - START_TIME)); \
 	echo "$(GREEN)$(BOLD)✓ Unit tests passed in $${DURATION}s$(RESET)"
 
+# gate-unit: land-gate's C++ lane on the test host, as one job. It builds the
+# test binary once, then runs the CI-layout sweep (unit-sweep, GATE_CI_NPROCS
+# shards) and the [slow] tier (test-slow) side by side, each a make of its own
+# over that binary. -o keeps either one from relinking or pruning it under the
+# other, and SKIP_COMPILE_COMMANDS keeps them from merging compile_commands.json
+# at once. Each gets the selection land-gate planned for it (GATE_CI_SELECT,
+# GATE_SLOW_SELECT: TEST_SELECT_CHANGED's comma list, empty for every case).
+#
+# The sweep's output is this target's own and its exit status is the target's.
+# The slow tier's output follows it, after a line holding GATE_UNIT_SLOW_MARK,
+# and its last line is "<mark> exit <status> in <seconds>s", from which
+# land-gate writes the slow row.
+GATE_UNIT_DIR = $(BUILD_DIR)/gate-unit
+GATE_UNIT_SLOW_MARK := === land-gate slow tier ===
+GATE_CI_NPROCS ?= 8
+GATE_CI_SHARD_TIMEOUT ?= 600
+GATE_CI_SELECT ?=
+GATE_SLOW_SELECT ?=
+.PHONY: gate-unit
+gate-unit: test-build
+	@mkdir -p "$(GATE_UNIT_DIR)"; \
+	rm -f "$(GATE_UNIT_DIR)/slow.log" "$(GATE_UNIT_DIR)/slow.status"; \
+	sub="$(MAKE) --no-print-directory -o $(TEST_BIN) SKIP_COMPILE_COMMANDS=1 SHARD_CRASH_FAILS=1"; \
+	( t0=$$(date +%s); rc=0; \
+	  $$sub test-slow TEST_SELECT_CHANGED="$(GATE_SLOW_SELECT)" >"$(GATE_UNIT_DIR)/slow.log" 2>&1 || rc=$$?; \
+	  echo "$$rc $$(( $$(date +%s) - t0 ))" >"$(GATE_UNIT_DIR)/slow.status" ) & \
+	slow_pid=$$!; \
+	rc=0; \
+	$$sub unit-sweep NPROCS=$(GATE_CI_NPROCS) SHARD_TIMEOUT=$(GATE_CI_SHARD_TIMEOUT) \
+		TEST_SELECT_CHANGED="$(GATE_CI_SELECT)" || rc=$$?; \
+	wait $$slow_pid; \
+	echo "$(GATE_UNIT_SLOW_MARK)"; \
+	cat "$(GATE_UNIT_DIR)/slow.log"; \
+	read -r slow_rc slow_secs <"$(GATE_UNIT_DIR)/slow.status" || { slow_rc=1; slow_secs=0; }; \
+	echo "$(GATE_UNIT_SLOW_MARK) exit $$slow_rc in $${slow_secs}s"; \
+	exit $$rc
+
 # full-test-run: the completion gate - the C++ unit sweep and the bats shell
 # suite. TEST_HOST=1 sends the sweep to the configured test host while bats
 # runs here, TEST_HOST=0 keeps both local; scripts/full-test-run.sh says what
