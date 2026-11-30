@@ -5539,6 +5539,16 @@ void withdraw_pending_material(helix::ams::LaneId lane) {
     helix::ams::file_pending(lane, cleared);
 }
 
+/// True when an edit that keeps its spool names a different record of it: a
+/// filament the save repointed it to, or a vendor or name Spoolman now states.
+/// Only a fetch carries those to AFC, with the temperatures and density the
+/// editor never sends a linked lane. The material is left out: SET_MATERIAL
+/// stores the slicer's spelling of it, which need not be Spoolman's.
+bool spool_record_moved(const SlotInfo& before, const SlotInfo& after) {
+    return after.spoolman_filament_id != before.spoolman_filament_id ||
+           after.brand != before.brand || after.spool_name != before.spool_name;
+}
+
 /// The weight SET_WEIGHT stores for @p grams: whole grams, a half to even.
 float set_weight_grams(float grams) {
     return std::nearbyint(grams);
@@ -5654,11 +5664,13 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
         // silently bypasses AFC for spool assignment (#644).
         std::string lane_name = slots_.name_of(slot_index);
         if (!lane_name.empty()) {
-            // Binding a spool makes AFC fetch it from Spoolman and take its
+            // SET_SPOOL_ID makes AFC fetch the spool from Spoolman and take its
             // material, color and remaining weight (AFC_spool.py set_spoolID),
-            // on some AFC versions after anything sent here. AFC is then their
-            // one writer, so this edit sends none of them.
-            const bool binding_spool = info.spoolman_id > 0 && info.spoolman_id != old_spoolman_id;
+            // on some AFC versions after anything sent here. It goes out when
+            // the edit binds a spool or the spool's record moved, and AFC is
+            // then those fields' one writer, so this edit sends none of them.
+            const bool fetch_spool = info.spoolman_id > 0 && (info.spoolman_id != old_spoolman_id ||
+                                                              spool_record_moved(before, info));
             // AFC copies the lane's material into lane_data, where the slicer
             // matches it verbatim. A linked lane's material is the Spoolman
             // filament's, which records the type the slicer knows ("ABS" for
@@ -5701,7 +5713,7 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
             // Emitting it last makes a single save set the data and then destroy it,
             // which is why an edit needs two passes to stick.
 
-            if (info.spoolman_id > 0) {
+            if (fetch_spool) {
                 execute_gcode(
                     fmt::format("SET_SPOOL_ID LANE={} SPOOL_ID={}", lane_name, info.spoolman_id));
             } else if (info.spoolman_id == 0 && old_spoolman_id > 0) {
@@ -5713,7 +5725,7 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
 
             // A deliberate pure black (#000000) dispatches to AFC; the
             // "no color reading" sentinel does not.
-            if (!binding_spool && ams::is_declarable_color(info.color_rgb)) {
+            if (!fetch_spool && ams::is_declarable_color(info.color_rgb)) {
                 char color_hex[8];
                 snprintf(color_hex, sizeof(color_hex), "%06X", info.color_rgb & 0xFFFFFF);
                 execute_gcode(fmt::format("SET_COLOR LANE={} COLOR={}", lane_name, color_hex),
@@ -5724,7 +5736,7 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
             // charset is deliberately wider than an identifier's: `PLA+`,
             // `PA6-CF` and `Silk PLA` are all in our own filament database, and
             // gating this on is_safe_gcode_param() drops every one of them.
-            if (binding_spool) {
+            if (fetch_spool) {
                 // The edit may name the material more precisely than the
                 // spool's filament records it, so its pending material would
                 // never echo: the lane shows what AFC takes from Spoolman.
@@ -5740,7 +5752,7 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
                 rejected_material = info.material;
             }
 
-            if (!binding_spool && info.remaining_weight_g > 0) {
+            if (!fetch_spool && info.remaining_weight_g > 0) {
                 execute_gcode(set_weight_command(lane_name, info.remaining_weight_g));
                 // A weight AFC metered down holds a fraction the write drops.
                 restate_pending_as_stored(slot_index, std::nullopt, std::string(),

@@ -119,7 +119,6 @@ TEST_CASE("AFC persistence is independent of the reported version", "[ams][afc][
         CHECK(helper.has_gcode("SET_COLOR LANE=lane1 COLOR=FF0000"));
         CHECK(helper.has_gcode("SET_MATERIAL LANE=lane1 MATERIAL=PLA"));
         CHECK(helper.has_gcode("SET_WEIGHT LANE=lane1 WEIGHT=850"));
-        CHECK(helper.has_gcode("SET_SPOOL_ID LANE=lane1 SPOOL_ID=42"));
     }
 }
 
@@ -432,6 +431,9 @@ TEST_CASE("AFC persistence writes each edited field in AFC's format", "[ams][afc
          "SET_WEIGHT"},
         {"spool link", 0, 0, [](SlotInfo& i) { i.spoolman_id = 42; },
          "SET_SPOOL_ID LANE=lane1 SPOOL_ID=42", nullptr},
+        {"spool relink", 0, 123, [](SlotInfo& i) { i.spoolman_id = 42; },
+         "SET_SPOOL_ID LANE=lane1 SPOOL_ID=42", nullptr},
+        {"spool kept", 0, 42, [](SlotInfo& i) { i.spoolman_id = 42; }, nullptr, "SET_SPOOL_ID"},
         {"spool link cleared", 0, 123, [](SlotInfo& i) { i.spoolman_id = 0; },
          "SET_SPOOL_ID LANE=lane1 SPOOL_ID=", nullptr},
         {"unlinked stays unlinked", 0, 0, [](SlotInfo& i) { i.spoolman_id = 0; }, nullptr,
@@ -505,37 +507,31 @@ TEST_CASE("AFC persistence: spool-link clear is emitted before the data writes",
 // The link branch is destructive in the opposite direction: AFC_spool.py's
 // set_spoolID() with a valid id fetches the spool from Spoolman and overwrites
 // material, color, weight, both temps, density, diameter and empty_spool_weight
-// from that record. An edit that keeps the lane's spool still names it, so it
-// must precede the edit's own writes.
-TEST_CASE("AFC persistence: spool-link set is emitted before the data writes",
+// from that record, on some AFC versions after anything sent beside it. An edit
+// that keeps its spool but repoints it to another filament refetches it, and
+// sends none of the fields the fetch owns.
+TEST_CASE("AFC persistence: a spool refetch is the only write of the fields it owns",
           "[ams][afc][persistence]") {
     AmsBackendAfcTestHelper helper;
 
     helper.set_afc_version("1.0.20");
     helper.initialize_test_lanes_with_slots(4);
     helper.get_mutable_slot(0)->spoolman_id = 86;
+    helper.get_mutable_slot(0)->spoolman_filament_id = 7;
 
     SlotInfo info;
     info.spoolman_id = 86;
+    info.spoolman_filament_id = 9;
     info.material = "PLA";
     info.color_rgb = 0xE53935;
     info.remaining_weight_g = 500.0f;
 
     helix::test::apply_edit(helper, 0, info);
 
-    const int link_idx = helper.gcode_index_of("SET_SPOOL_ID LANE=lane1 SPOOL_ID=86");
-    const int color_idx = helper.gcode_index_of("SET_COLOR LANE=lane1");
-    const int material_idx = helper.gcode_index_of("SET_MATERIAL LANE=lane1");
-    const int weight_idx = helper.gcode_index_of("SET_WEIGHT LANE=lane1");
-
-    REQUIRE(link_idx >= 0);
-    REQUIRE(color_idx >= 0);
-    REQUIRE(material_idx >= 0);
-    REQUIRE(weight_idx >= 0);
-
-    REQUIRE(link_idx < color_idx);
-    REQUIRE(link_idx < material_idx);
-    REQUIRE(link_idx < weight_idx);
+    CHECK(helper.has_gcode("SET_SPOOL_ID LANE=lane1 SPOOL_ID=86"));
+    CHECK_FALSE(helper.has_gcode_starting_with("SET_COLOR"));
+    CHECK_FALSE(helper.has_gcode_starting_with("SET_MATERIAL"));
+    CHECK_FALSE(helper.has_gcode_starting_with("SET_WEIGHT"));
 }
 
 TEST_CASE("AFC persistence: SET_MAP fires when an edit changes mapped_tool",
