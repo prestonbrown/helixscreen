@@ -449,8 +449,6 @@ void PrinterDiscovery::parse_objects(const nlohmann::json& objects) {
         // indx_klipper lists it; Kalico's may not, see parse_config_keys()).
         else if (name == "indx") {
             has_indx_ = true;
-        } else if (name == "indx_api") {
-            has_indx_api_ = true;
         } else if (name == "save_variables") {
             has_save_variables_ = true;
         } else if (name == "mod_params") {
@@ -1168,7 +1166,6 @@ void PrinterDiscovery::clear() {
     has_medusahc_ = false;
     medusahc_object_name_.clear();
     has_indx_ = false;
-    has_indx_api_ = false;
     has_lane_status_ = false;
     has_save_variables_ = false;
     has_mod_params_ = false;
