@@ -713,7 +713,7 @@ void init(const LogConfig& config) {
 
     // Log what we configured (at debug level so it's not noisy)
     spdlog::debug("[Logging] Initialized: target={}, console={}, backtrace=32 messages",
-                  log_target_name(effective_target), config.enable_console ? "yes" : "no");
+                  log_target_name(effective_target), add_console ? "yes" : "no");
 }
 
 size_t ring_capacity_for_ram(size_t total_ram_mb) {
