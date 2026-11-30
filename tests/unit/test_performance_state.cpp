@@ -216,6 +216,46 @@ TEST_CASE_METHOD(PerfStateFixture,
     REQUIRE(lv_subject_get_int(first) == 30);
 }
 
+// The per-MCU subjects live only until deinit_subjects(), so their names must
+// stop resolving with them: a lookup in between would hand out freed memory.
+TEST_CASE_METHOD(PerfStateFixture, "PerformanceState deinit unregisters the per-MCU subject names",
+                 "[performance]") {
+    using helix::perf::McuStat;
+    using helix::perf::PerfSample;
+    auto& ps = PerformanceState::instance();
+
+    PerfSample s;
+    McuStat a;
+    a.name = "toolhead";
+    a.load = 0.50f;
+    a.retransmits = 2;
+    s.mcus = {a};
+    PerformanceStateTestAccess::apply_sample(ps, s);
+    helix::ui::UpdateQueue::instance().drain();
+
+    REQUIRE(lv_xml_get_subject(nullptr, "perf_mcu_toolhead_load_pct") != nullptr);
+    REQUIRE(lv_xml_get_subject(nullptr, "perf_mcu_toolhead_retrans") != nullptr);
+    REQUIRE(lv_xml_get_subject(nullptr, "perf_mcu_toolhead_present") != nullptr);
+    REQUIRE(lv_xml_get_subject(nullptr, "perf_mcu_toolhead_text") != nullptr);
+
+    ps.deinit_subjects();
+
+    const bool gone = lv_xml_get_subject(nullptr, "perf_mcu_toolhead_load_pct") == nullptr &&
+                      lv_xml_get_subject(nullptr, "perf_mcu_toolhead_retrans") == nullptr &&
+                      lv_xml_get_subject(nullptr, "perf_mcu_toolhead_present") == nullptr &&
+                      lv_xml_get_subject(nullptr, "perf_mcu_toolhead_text") == nullptr;
+    CHECK(gone);
+
+    // The next sample after a printer switch registers them again.
+    ps.init_subjects();
+    PerformanceStateTestAccess::apply_sample(ps, s);
+    helix::ui::UpdateQueue::instance().drain();
+
+    lv_subject_t* again = lv_xml_get_subject(nullptr, "perf_mcu_toolhead_load_pct");
+    REQUIRE(again != nullptr);
+    REQUIRE(lv_subject_get_int(again) == 50);
+}
+
 TEST_CASE_METHOD(PerfStateFixture, "PerformanceState formats CPU and Mem text rows",
                  "[performance]") {
     using helix::perf::PerfSample;

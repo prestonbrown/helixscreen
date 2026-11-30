@@ -10,6 +10,7 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <array>
 #include <cstdio>
 
 namespace helix {
@@ -26,6 +27,13 @@ std::string format_disk_free_text(uint32_t free_mb) {
         snprintf(tmp, sizeof(tmp), "%u MB free", free_mb);
     }
     return tmp;
+}
+
+/// The XML names of one MCU's subjects: perf_mcu_<safe>_load_pct, _retrans,
+/// _present and _text, in McuSubjects member order.
+std::array<std::string, 4> mcu_subject_names(const std::string& safe) {
+    const std::string prefix = "perf_mcu_" + safe + "_";
+    return {prefix + "load_pct", prefix + "retrans", prefix + "present", prefix + "text"};
 }
 
 } // namespace
@@ -84,20 +92,20 @@ void PerformanceState::deinit_subjects() {
         std::lock_guard<std::mutex> lk(history_mu_);
         history_.clear();
     }
-    // LATENT: the per-MCU subjects in mcu_subjects_ were registered into the
-    // GLOBAL XML scope by update_mcu_subjects() (apply_sample runs with no active
-    // scope override, so register_subject_in_current_scope() targets "globals").
-    // clear() frees them but nothing unregisters their names, so the global
-    // scope keeps dangling perf_mcu_* nodes. deinit_subjects() runs at
-    // lv_deinit shutdown and on a printer switch, where LVGL stays up
-    // (StaticSubjectRegistry::deinit_all(); this entry has the default
-    // Lifetime::Printer). reset() detaches observers from both sides, and the
-    // next lazy recreate re-points the stale node in place, but a name lookup
-    // between this clear() and the next sample would deref freed memory. To
-    // close the window, unregister each of the four
-    // perf_mcu_<safe>_{load_pct,retrans,present,text} names HERE, before
-    // clear(), with helix::xml::unregister_subject_in_current_scope(), which
-    // drops a name from the scope that is active when it runs.
+    // The per-MCU subjects were registered into the global XML scope by
+    // update_mcu_subjects(). Their names are dropped here, before clear() frees
+    // them: the registry keeps resolving a name after its subject dies, so a
+    // lookup in between would hand out freed memory. Neither runs under a
+    // scope override, so the drop reaches the scope the registration did. The
+    // names and the subjects share an order.
+    for (auto& [safe, subs] : mcu_subjects_) {
+        const std::array<const lv_subject_t*, 4> subjects = {&subs->load_pct, &subs->retrans,
+                                                             &subs->present, &subs->text};
+        const auto names = mcu_subject_names(safe);
+        for (size_t i = 0; i < names.size(); ++i) {
+            helix::xml::unregister_subject_in_current_scope(names[i].c_str(), subjects[i]);
+        }
+    }
     mcu_subjects_.clear();
     subjects_.deinit_all();
     initialized_ = false;
@@ -249,18 +257,15 @@ void PerformanceState::update_mcu_subjects(const std::vector<McuStat>& mcus) {
         const std::string safe = mcu_safe_name(m.name);
         if (mcu_subjects_.find(safe) == mcu_subjects_.end()) {
             auto subs = std::make_unique<McuSubjects>();
-            const std::string load_name = "perf_mcu_" + safe + "_load_pct";
-            const std::string retr_name = "perf_mcu_" + safe + "_retrans";
-            const std::string pres_name = "perf_mcu_" + safe + "_present";
-            const std::string text_name = "perf_mcu_" + safe + "_text";
+            const auto names = mcu_subject_names(safe);
             subs->load_pct.init_int(0);
             subs->retrans.init_int(0);
             subs->present.init_int(0);
             subs->text.init_string(subs->buf_text, nullptr, sizeof(subs->buf_text), "\xe2\x80\x94");
-            helix::xml::register_subject_in_current_scope(load_name.c_str(), &subs->load_pct);
-            helix::xml::register_subject_in_current_scope(retr_name.c_str(), &subs->retrans);
-            helix::xml::register_subject_in_current_scope(pres_name.c_str(), &subs->present);
-            helix::xml::register_subject_in_current_scope(text_name.c_str(), &subs->text);
+            helix::xml::register_subject_in_current_scope(names[0].c_str(), &subs->load_pct);
+            helix::xml::register_subject_in_current_scope(names[1].c_str(), &subs->retrans);
+            helix::xml::register_subject_in_current_scope(names[2].c_str(), &subs->present);
+            helix::xml::register_subject_in_current_scope(names[3].c_str(), &subs->text);
             mcu_subjects_.emplace(safe, std::move(subs));
         }
     }
