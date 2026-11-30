@@ -3206,6 +3206,8 @@ void TelemetryManager::save_accumulator() const {
     state["boot_id"] = boot_id_;
     state["snapshot_seq"] = snapshot_seq_;
     state["app_version"] = HELIX_VERSION;
+    state["app_platform"] = helix::platform::current_key();
+    state["app_board"] = helix::board::current_info().key;
     state["persisted_at"] = get_timestamp();
     state["panel_usage"] = panel_usage_delta(now);
     state["connection_stability"] = connection_stability_delta(now);
@@ -3272,12 +3274,17 @@ void TelemetryManager::recover_accumulator() {
             continue;
         }
 
-        // Stamp, then restore the identity of the boot that accumulated it.
+        // Stamp, then restore the identity of the boot that accumulated it: its build,
+        // platform and board, not the running binary's.
         json event = build_delta_event(kind, *payload);
         event["boot_id"] = boot;
         event["snapshot_seq"] = seq;
         event["is_shutdown"] = false;
+        // A file written by a build that did not record its platform and board leaves
+        // them "unknown": the current binary may be a different build of the device.
         event["app_version"] = helix::json_util::safe_string(state, "app_version", "unknown");
+        event["app_platform"] = helix::json_util::safe_string(state, "app_platform", "unknown");
+        event["app_board"] = helix::json_util::safe_string(state, "app_board", "unknown");
         event["timestamp"] = helix::json_util::safe_string(state, "persisted_at", get_timestamp());
         enqueue_event(std::move(event));
         ++recovered;
