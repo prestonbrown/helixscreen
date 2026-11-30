@@ -183,6 +183,15 @@ float ui_filament_path_canvas_fan_growth(lv_obj_t* obj);
 void ui_filament_path_canvas_set_active_slot(lv_obj_t* obj, int slot);
 
 /**
+ * @brief Name a lane an operation works that is not the active one (a lane being ejected)
+ *
+ * While an operation runs, the flow chevrons also stream along that lane's own filled run,
+ * never the trunk or toolhead; the active route keeps its own. Naming a new lane mid-operation
+ * restarts the stream. -1: none.
+ */
+void ui_filament_path_canvas_set_working_slot(lv_obj_t* obj, int slot);
+
+/**
  * @brief Set the current filament segment position
  *
  * @param obj The filament_path_canvas widget

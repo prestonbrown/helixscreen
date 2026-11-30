@@ -754,6 +754,14 @@ void render_linear_hub(lv_obj_t* obj, lv_layer_t* layer, FilamentPathData* data)
     for (int i = 0; i < pg::FilamentPath::kMaxSegs; ++i)
         data->path_cache.seg_shown[i] =
             plan.active_route >= 0 && plan.routes[plan.active_route].style[i].painted;
+    // Lanes plan in order, one route each: the working lane's is its own, without the trunk.
+    const int ws = data->working_slot;
+    const bool work = ws >= 0 && ws < plan.route_count && ws != plan.active_route &&
+                      ws < data->slot_count && ws < FilamentPathData::kMaxSlots;
+    data->path_cache.work_path = work ? filled_prefix(plan.routes[ws]) : pg::FilamentPath{};
+    data->path_cache.work_color = work ? f.states[ws].color : lv_color_t{};
+    for (int i = 0; i < pg::FilamentPath::kMaxSegs; ++i)
+        data->path_cache.work_shown[i] = work && plan.routes[ws].style[i].painted;
     data->path_cache.valid = true;
 }
 
@@ -778,8 +786,8 @@ void draw_animation_linear_hub(lv_obj_t* obj, lv_layer_t* layer, FilamentPathDat
     pg::FilamentPath path = data->path_cache.path;
     pg::translate_path(path, static_cast<float>(dx), static_cast<float>(dy));
 
-    // Flow chevrons along the active filament path.
-    if (flow_visible(*data) && data->active_slot >= 0) {
+    // Flow chevrons along the active filament path, unless the operation works another lane.
+    if (flow_visible(*data) && data->active_slot >= 0 && data->working_slot < 0) {
         // The route ends at the head's filament inlet, painted over the head like the tube.
         const pg::FilamentPath flow_path = path;
         // The hub and buffer boxes are drawn over the tube with their labels.
@@ -796,6 +804,13 @@ void draw_animation_linear_hub(lv_obj_t* obj, lv_layer_t* layer, FilamentPathDat
         }
         draw_flow(layer, *data, flow_path, active_color, data->path_cache.seg_shown, avoid,
                   n_avoid);
+    }
+    // A lane worked off the active route streams along its own filled run.
+    if (flow_visible(*data) && data->path_cache.work_path.count > 0) {
+        pg::FilamentPath work = data->path_cache.work_path;
+        pg::translate_path(work, static_cast<float>(dx), static_cast<float>(dy));
+        draw_flow(layer, *data, work, data->path_cache.work_color, data->path_cache.work_shown,
+                  nullptr, 0);
     }
 
     // Heat glow halo around the nozzle tip.

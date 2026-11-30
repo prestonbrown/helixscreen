@@ -289,6 +289,10 @@ struct PathCache {
     // Per segment of path: false where it runs hidden inside an opaque box
     // (hub, buffer), so no chevron is drawn over the box.
     bool seg_shown[pg::FilamentPath::kMaxSegs] = {};
+    // The working lane's own filled run (set_working_slot), and its shown segments.
+    pg::FilamentPath work_path = {};
+    bool work_shown[pg::FilamentPath::kMaxSegs] = {};
+    lv_color_t work_color = {};
     bool valid = false;
 };
 
@@ -416,6 +420,7 @@ struct FilamentPathData {
     bool eject_mode = false;         // true = allow segment to drop below LANE (past slot sensor)
     bool has_toolhead_sensor = true; // the unit reports a toolhead filament sensor
     bool toolhead_sensor_triggered = false; // and it reads filament now
+    int working_slot = -1; // a lane an operation works off the active route (set_working_slot)
 
     // The buffer's tension control on the trunk
     int buffer_fault_state = 0;       // -1=untinted, 0=healthy, 1=warning/approaching, 2=fault

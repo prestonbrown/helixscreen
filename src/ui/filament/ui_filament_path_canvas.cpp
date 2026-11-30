@@ -685,6 +685,18 @@ void ui_filament_path_canvas_set_active_slot(lv_obj_t* obj, int slot) {
     layered_mark_dirty(obj);
 }
 
+// NAMESPACE_OK: the widget's C setter API, beside its siblings
+void ui_filament_path_canvas_set_working_slot(lv_obj_t* obj, int slot) {
+    auto* data = get_data(obj);
+    if (!data || data->working_slot == slot)
+        return;
+    data->working_slot = slot;
+    // A queue of ejects moves on to the next lane without the action changing.
+    if (slot >= 0 && data->anim.operation != AnimDirection::NONE)
+        start_flow_animation(obj, data);
+    layered_mark_dirty(obj);
+}
+
 void ui_filament_path_canvas_set_filament_segment(lv_obj_t* obj, int segment) {
     auto* data = get_data(obj);
     if (!data)

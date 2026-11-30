@@ -2576,3 +2576,42 @@ TEST_CASE("FilamentPath plan: a strand faulted at the toolhead fills the run int
         CHECK_FALSE(t.style[t.path.count - 1].filled);
     }
 }
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "FilamentPath: an eject streams on its own lane, the loaded lane keeps its route",
+                 "[filament-path][plan][eject]") {
+    lv_obj_t* w = make_canvas(test_screen(), static_cast<int>(helix::PathTopology::HUB));
+    ui_filament_path_canvas_set_active_slot(w, 0);
+    ui_filament_path_canvas_set_filament_segment(w, static_cast<int>(PathSegment::NOZZLE));
+    ui_filament_path_canvas_set_slot_filament(w, 0, static_cast<int>(PathSegment::NOZZLE),
+                                              kSlotColors[0]);
+    ui_filament_path_canvas_set_slot_filament(w, 2, static_cast<int>(PathSegment::LANE),
+                                              kSlotColors[2]);
+    render(*this, w);
+    const FilamentPathData* d = get_data(w);
+    const pg::FilamentPath loaded = d->path_cache.path;
+    REQUIRE(loaded.count > 0);
+    REQUIRE(d->path_cache.work_path.count == 0);
+
+    ui_filament_path_canvas_set_working_slot(w, 2);
+    render(*this, w);
+    // The loaded lane's route is untouched, down to the nozzle.
+    REQUIRE(d->path_cache.path.count == loaded.count);
+    CHECK(near(seg_end(d->path_cache.path.segs[loaded.count - 1]),
+               seg_end(loaded.segs[loaded.count - 1]).x, seg_end(loaded.segs[loaded.count - 1]).y));
+    // The ejected lane streams on its own run: from its spool, ending above the hub, not on
+    // the trunk.
+    const pg::FilamentPath& work = d->path_cache.work_path;
+    REQUIRE(work.count > 0);
+    CHECK(seg_start(work.segs[0]).x == Catch::Approx(250).margin(1));
+    CHECK(seg_end(work.segs[work.count - 1]).y < (float)widget_frame(w).hub_y);
+    lv_obj_delete(w);
+}
+
+TEST_CASE("AmsSystemInfo: the path draws the seated slot while another one is worked",
+          "[filament-path][eject]") {
+    helix::AmsSystemInfo info;
+    info.current_slot = 1;
+    info.operation_working_slot = 3; // a lane being ejected, or a Snapmaker head mid-op
+    CHECK(info.path_active_slot() == 1);
+}

@@ -254,3 +254,31 @@ TEST_CASE_METHOD(XMLTestFixture,
     }
     lv_obj_delete(canvas);
 }
+
+TEST_CASE_METHOD(
+    XMLTestFixture,
+    "filament_path_canvas restarts the stream when a queued eject moves to its next lane",
+    "[filament-chevrons][widget][eject]") {
+    AnimationsOn on;
+    ui_filament_path_canvas_register();
+    auto* canvas =
+        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "filament_path_canvas", nullptr));
+    REQUIRE(canvas != nullptr);
+    ui_filament_path_canvas_set_filament_segment(canvas,
+                                                 static_cast<int>(helix::PathSegment::PREP));
+    process_lvgl(500);
+    // Both ejects land in one status batch: the action reads UNLOADING throughout.
+    ui_filament_path_canvas_set_action(canvas, static_cast<int>(helix::AmsAction::UNLOADING));
+    ui_filament_path_canvas_set_working_slot(canvas, 1);
+    REQUIRE(ui_filament_path_canvas_is_animating(canvas));
+    // The first lane runs out to the spool: the stream ends at that end of the path.
+    ui_filament_path_canvas_set_filament_segment(canvas,
+                                                 static_cast<int>(helix::PathSegment::NONE));
+    process_lvgl(500);
+    REQUIRE_FALSE(ui_filament_path_canvas_is_animating(canvas));
+
+    ui_filament_path_canvas_set_working_slot(canvas, 2);
+    process_lvgl(20);
+    CHECK(ui_filament_path_canvas_is_animating(canvas));
+    lv_obj_delete(canvas);
+}
