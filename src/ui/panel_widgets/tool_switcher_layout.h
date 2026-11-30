@@ -79,7 +79,8 @@ struct ToolSwitcherGrid {
 /// @param tool_count  heads on the carriage's tool changer
 /// @param content_w   usable inner width of the tile
 /// @param content_h   usable inner height of the tile
-/// @param min_target  touch floor: no cell is drawn smaller on either axis
+/// @param min_target  touch floor: no cell is drawn smaller on either axis,
+///                    except the face alone on a tile already under it
 /// @param gap         px between adjacent cells
 /// @param body_px     line height of the breakpoint's body font
 /// @param small_px    line height of the breakpoint's small font

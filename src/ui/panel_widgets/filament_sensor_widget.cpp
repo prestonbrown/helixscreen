@@ -231,12 +231,12 @@ void FilamentSensorWidget::show_tap_modal(bool status_only) {
     // CPP_TRANSLATABLE_PATTERNS) only scans lv_tr(), TR_NOOP(), tr_context(),
     // tr_plural(), lv_label_set_text() and `return "Xx…"` - a raw literal
     // handed to an XML attribute is invisible to it, so dropping lv_tr() would
-    // delete all three strings from
-    // translations/*.yml on the next regeneration. It also matches the two other
-    // C++ callers that fill a modal's title/message prop
-    // (ui_print_exclude_object_manager.cpp, and ui_modal.cpp's modal_confirm()).
-    // The one cost is that translation_tag then stores an already-translated string,
-    // so a language switch while this dialog is open would not re-resolve it - and
+    // delete all three strings from translations/*.yml on the next regeneration.
+    // It also matches ui_print_exclude_object_manager.cpp, the other C++ code
+    // that fills this modal's title and message itself; modal_confirm() passes
+    // its title through untranslated, and its callers call lv_tr(). The one cost
+    // is that translation_tag then stores an already-translated string, so a
+    // language switch while this dialog is open would not re-resolve it - and
     // that is unreachable, since changing language means leaving the home screen
     // this modal sits on.
     const char* message = status_only ? lv_tr("Filament controls are unavailable while printing.")

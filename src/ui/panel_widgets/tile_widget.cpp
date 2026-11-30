@@ -13,7 +13,7 @@ namespace {
 /// cases, never a live reading, so a size accepted while a tile reads one thing
 /// still draws the widest thing it can ever show.
 ///
-/// Only tiles with no widget class of their own. Every other centred-icon tile
+/// Only tiles with no widget class of their own. Every other centered-icon tile
 /// owns a TileSizing on its own class, including the three heaters, which share
 /// HeaterTempWidget, power_device (PowerDeviceWidget, under src/ui/widgets) and
 /// filament (FilamentSensorWidget).

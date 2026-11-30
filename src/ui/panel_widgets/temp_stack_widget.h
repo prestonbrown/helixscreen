@@ -75,8 +75,7 @@ class TempStackWidget : public PanelWidget {
     // first member torn down, invalidating every captured token before any
     // observer destructs. The icon observers live inside the HeaterIconBinder
     // members above; no callback defers through this guard, which stays for
-    // deferred-callback use (e.g. long-press handling). Bundle
-    // AX3CKAKB (k1 v0.99.52).
+    // deferred-callback use (e.g. long-press handling).
     helix::AsyncLifetimeGuard lifetime_;
 
     bool is_carousel_mode() const;

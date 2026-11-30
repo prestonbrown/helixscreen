@@ -41,6 +41,7 @@ static constexpr uint32_t kTipRotationIntervalMs = 60000;
 
 static constexpr uint32_t kTipFadeDurationMs = 300;
 
+// How often an active widget asks Moonraker for a featured line
 static constexpr uint32_t kFeaturedPollIntervalMs = 15000;
 
 // The featured line last shown or passed over, shared by every instance so a

@@ -2255,7 +2255,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     d.view.cleanup();
     REQUIRE(d.view.get_prep_manager() != nullptr);
 
-    // What a reopen does: subjects back, dependencies wired.
+    // The guard this case pins: subjects back, dependencies wired.
     d.view.init_subjects();
     d.view.set_dependencies(nullptr, &get_printer_state());
     int readiness_notifications = 0;

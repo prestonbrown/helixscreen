@@ -104,8 +104,8 @@ class NozzleTempsWidget : public PanelWidget {
     // observer (per-row in extruder_rows_, bed observers, version_observer_)
     // destructs. Without this, queued observer callbacks captured via
     // tok.defer() see token.expired() == false after the observers are
-    // already gone and dereference a half-destroyed widget. See temp_stack_widget.h
-    // (bundle AX3CKAKB).
+    // already gone and dereference a half-destroyed widget. See
+    // temp_stack_widget.h.
     helix::AsyncLifetimeGuard lifetime_;
 
     void rebuild_rows();
