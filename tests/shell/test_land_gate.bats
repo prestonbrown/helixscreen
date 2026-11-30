@@ -231,7 +231,7 @@ row() { # <status> <step>: the table row for step has that status
     [ "$status" -eq 1 ]
     row FAIL ci-shards
     row FAIL slow
-    grep -q "^no result: the test-host job ended before the slow tier reported" "$LAND_GATE_LOGDIR/slow.log"
+    grep -Eq "^\[[0-9]{2}:[0-9]{2}:[0-9]{2}\] no result: the test-host job ended before the slow tier reported" "$LAND_GATE_LOGDIR/slow.log"
 }
 
 @test "the gate and make gate-unit print the same slow-tier mark" {

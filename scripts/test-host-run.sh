@@ -489,9 +489,9 @@ seed_copy() { # <src> <dst> <src in the container> <dst in the container>
     # The copy's age is now, not the source's last run, for a prune that
     # meets it mid-copy or once it is in place.
     touch -c -- "$tmp/.helix-mirror-files" "$tmp/.git/index"
-    # One process rewrites every file: a mirror has about 10,000 of them, and
-    # a stat, sed and touch per file took over two minutes on a loaded host.
-    # Each file keeps its modification time to the nanosecond.
+    # One python3 process rewrites every file that names the source's path
+    # (a mirror has about 10,000), so the cost is reading them, not starting
+    # a process per file. Each keeps its modification time to the nanosecond.
     {
         [ ! -d "$tmp/build" ] || grep -rIlZF -- "$3" "$tmp/build" || true
         [ ! -f "$tmp/compile_commands.json" ] || printf '%s\0' "$tmp/compile_commands.json"

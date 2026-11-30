@@ -30,7 +30,7 @@
 #                     test host both run in one job (make gate-unit): one sync
 #                     and one build, then the slow tier beside the CI-layout
 #                     shards, each with its own row and log. Here, and in a
-#                     rerun, slow runs after ci-shards
+#                     rerun, slow runs after ci-shards.
 #   bats              make test-shell BATS_REQUIRED=1 (a missing bats fails the row)
 #                     in two halves (BATS_APP, scripts/bats_select.py --app): the
 #                     files that do not drive the built app start with the gate,
@@ -524,7 +524,7 @@ unit_on_test_host() {
     else
         rc=1
         grep -q '^TIMEOUT ' "$ROWS_DIR/ci-shards" 2>/dev/null && rc=124
-        echo "no result: the test-host job ended before the slow tier reported; see ci-shards.log" \
+        echo "[$(date +%H:%M:%S)] no result: the test-host job ended before the slow tier reported; see ci-shards.log" \
             >>"$LAND_GATE_LOGDIR/slow.log"
         record_row slow "$rc" 0 "$LAND_GATE_LOGDIR/slow.log"
     fi

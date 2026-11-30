@@ -664,7 +664,7 @@ warm_build() { # <tree name>
     local m="$HELIX_TEST_TREES_HOST/$1"
     mkdir -p "$m/build/bin" "$m/build/obj"
     echo bin > "$m/build/bin/helix-tests"
-    printf '/work/trees/%s/build/obj/x.o: src/x.c /work/trees/%s-1.0/keep.h \\\n /work/trees/%s/include/y.h\n' "$1" "$1" "$1" > "$m/build/obj/x.d"
+    printf '/work/trees/%s/build/obj/x.o: src/x.c /work/trees/%s-1.0/keep.h \\\n /work/trees/%s/include/y.h\n# root /work/trees/%s' "$1" "$1" "$1" "$1" > "$m/build/obj/x.d"
     printf "{'d':'/work/trees/%s','i':\"-I/work/trees/%s:x\"}\n" "$1" "$1" > "$m/build/obj/x.ccj"
     touch -d '1 hour ago' "$m/build/bin/helix-tests" "$m/build/obj/x.d"
 }
@@ -735,7 +735,7 @@ warm_build() { # <tree name>
     [ -e "$mb/build/bin/helix-tests" ]
     # The seed's dependency file names this mirror's path; a sibling's path that
     # merely starts the same way is left alone, and its time is kept.
-    [ "$(cat "$mb/build/obj/x.d")" = "$(printf '%s\n' '/work/trees/tree-b/build/obj/x.o: src/x.c /work/trees/tree-a-1.0/keep.h \' ' /work/trees/tree-b/include/y.h')" ]
+    [ "$(cat "$mb/build/obj/x.d")" = "$(printf '%s\n' '/work/trees/tree-b/build/obj/x.o: src/x.c /work/trees/tree-a-1.0/keep.h \' ' /work/trees/tree-b/include/y.h' '# root /work/trees/tree-b')" ]
     [ "$(stat -c %.9Y "$mb/build/obj/x.d")" = "$(stat -c %.9Y "$ma/build/obj/x.d")" ]
     [ "$(cat "$mb/build/obj/x.ccj")" = "{'d':'/work/trees/tree-b','i':\"-I/work/trees/tree-b:x\"}" ]
     # The files are exact: b's edit, a's extra file gone, an unchanged file
@@ -746,7 +746,7 @@ warm_build() { # <tree name>
     [ "$(mtime_of "$mb/tracked.txt")" -gt "$(mtime_of "$mb/build/bin/helix-tests")" ]
     [ "$(cat "$mb/.helix-mirror-head")" = "$(git -C "$b" rev-parse HEAD)" ]
     # The seed itself is untouched, and nothing temporary is left behind.
-    [ "$(cat "$ma/build/obj/x.d")" = "$(printf '%s\n' '/work/trees/tree-a/build/obj/x.o: src/x.c /work/trees/tree-a-1.0/keep.h \' ' /work/trees/tree-a/include/y.h')" ]
+    [ "$(cat "$ma/build/obj/x.d")" = "$(printf '%s\n' '/work/trees/tree-a/build/obj/x.o: src/x.c /work/trees/tree-a-1.0/keep.h \' ' /work/trees/tree-a/include/y.h' '# root /work/trees/tree-a')" ]
     [ ! -e "$mb+seeding" ]
 
     # A mirror that has a build/ is never seeded again, nor looks for a seed.
