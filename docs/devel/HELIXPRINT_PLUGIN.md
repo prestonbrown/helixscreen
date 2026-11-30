@@ -48,8 +48,9 @@ most, because it is the one that is not always connected and cannot afford to re
   is written twice, once in C++ and once in Python. The one exception is power-loss recovery,
   whose resume script is built from a file scan that runs in the plugin, serves every client
   (the K-Touch cannot scan files) and duplicates no backend's G-code.
-- **A firmware that owns HelixScreen owns the plugin too.** When the app runs from a firmware's
-  own package (`board::firmware_manages_updates()`, the Snapmaker U1 under PAXX today),
+- **A firmware that owns HelixScreen owns the plugin too.** When `HELIX_FIRMWARE_MANAGED` says a
+  firmware supervises HelixScreen, or the app runs from a firmware's own package
+  (`board::firmware_manages_updates()`, the Snapmaker U1 under PAXX today),
   `HelixPluginInstaller::firmware_owns_plugin()` is true: the prompt never appears,
   `install_local*` and `uninstall_local` refuse, startup self-repair skips its check, and the
   install dialog says the plugin must come from the firmware

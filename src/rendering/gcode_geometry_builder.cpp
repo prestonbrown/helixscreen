@@ -22,6 +22,11 @@
 namespace helix {
 namespace gcode {
 
+// A strip expands to two triangles of PackedVertex (expand_strips), and the
+// budget charges exactly that for the GPU copy of each strip.
+static_assert(GeometryBudgetManager::kUploadBytesPerStrip == 6 * PackedVertex::stride(),
+              "the budget's GPU copy per strip must match the PackedVertex expansion");
+
 // PackedVertex Encoding Helpers
 
 void PackedVertex::encode_normal(const glm::vec3& n_in, int8_t out[2]) {
@@ -141,7 +146,6 @@ RibbonGeometry::RibbonGeometry(RibbonGeometry&& other) noexcept
       object_runs(std::move(other.object_runs)),
       layer_object_run_ranges(std::move(other.layer_object_run_ranges)),
       color_cache(std::move(other.color_cache)),
-      prepared_buffers(std::move(other.prepared_buffers)),
       extrusion_triangle_count(other.extrusion_triangle_count),
       travel_triangle_count(other.travel_triangle_count), quantization(other.quantization),
       layer_height_mm(other.layer_height_mm), moving_mesh(std::move(other.moving_mesh)) {}
@@ -161,7 +165,6 @@ RibbonGeometry& RibbonGeometry::operator=(RibbonGeometry&& other) noexcept {
         layer_object_run_ranges = std::move(other.layer_object_run_ranges);
         max_layer_index = other.max_layer_index;
         color_cache = std::move(other.color_cache);
-        prepared_buffers = std::move(other.prepared_buffers);
         extrusion_triangle_count = other.extrusion_triangle_count;
         travel_triangle_count = other.travel_triangle_count;
         quantization = other.quantization;
@@ -209,96 +212,6 @@ void RibbonGeometry::expand_strips(size_t first_strip, size_t strip_count,
     }
 }
 
-void RibbonGeometry::prepare_interleaved_buffers() {
-    if (strips.empty() || vertices.empty()) {
-        return;
-    }
-
-    size_t num_layers = layer_strip_ranges.empty() ? 1 : layer_strip_ranges.size();
-    prepared_buffers.resize(num_layers);
-
-    constexpr size_t kStride = PackedVertex::stride();
-
-    for (size_t layer = 0; layer < num_layers; ++layer) {
-        size_t first_strip = 0;
-        size_t strip_count = strips.size();
-
-        if (!layer_strip_ranges.empty()) {
-            auto [fs, sc] = layer_strip_ranges[layer];
-            first_strip = fs;
-            strip_count = sc;
-        }
-
-        auto& prepared = prepared_buffers[layer];
-        if (strip_count == 0) {
-            prepared.vertex_count = 0;
-            continue;
-        }
-
-        size_t total_verts = strip_count * 6; // 2 triangles per strip
-        prepared.vertex_count = total_verts;
-        prepared.data.resize(total_verts * kStride);
-
-        expand_strips(first_strip, strip_count,
-                      reinterpret_cast<PackedVertex*>(prepared.data.data()));
-    }
-
-    spdlog::debug("[GCode Geometry] Prepared {} layer buffers for GPU upload", num_layers);
-}
-
-void RibbonGeometry::patch_prepared_buffer_colors() {
-    if (prepared_buffers.empty() || strips.empty() || vertices.empty()) {
-        return;
-    }
-
-    size_t num_layers = layer_strip_ranges.empty() ? 1 : layer_strip_ranges.size();
-    if (num_layers != prepared_buffers.size()) {
-        // Sizing drift — rebuild from scratch rather than risk a bad patch.
-        prepare_interleaved_buffers();
-        return;
-    }
-
-    // Same traversal order as expand_strips(), but rewrites only the color bytes
-    // in place rather than re-emitting whole vertices — the point is to avoid
-    // regenerating megabytes of buffer for a recolor. Any change to the vertex
-    // ordering in expand_strips() must be mirrored here. Color is per-strip, so
-    // the within-strip vertex permutation is irrelevant here: all 6 expanded
-    // vertices of a strip get the same bytes.
-
-    for (size_t layer = 0; layer < num_layers; ++layer) {
-        size_t first_strip = 0;
-        size_t strip_count = strips.size();
-        if (!layer_strip_ranges.empty()) {
-            auto [fs, sc] = layer_strip_ranges[layer];
-            first_strip = fs;
-            strip_count = sc;
-        }
-
-        auto& prepared = prepared_buffers[layer];
-        if (prepared.vertex_count != strip_count * 6) {
-            // Sizing drift on this layer — rebuild everything to be safe.
-            prepare_interleaved_buffers();
-            return;
-        }
-
-        auto* out = reinterpret_cast<PackedVertex*>(prepared.data.data());
-        for (size_t s = 0; s < strip_count; ++s) {
-            uint8_t rgba[4];
-            PackedVertex::encode_color(strip_color(first_strip + s), rgba);
-            rgba[3] = strip_is_outer_wall(first_strip + s) ? 255 : 0;
-            for (int ti = 0; ti < 6; ++ti) {
-                out->color[0] = rgba[0];
-                out->color[1] = rgba[1];
-                out->color[2] = rgba[2];
-                out->color[3] = rgba[3];
-                ++out;
-            }
-        }
-    }
-
-    spdlog::debug("[GCode Geometry] Patched colors in {} prepared layer buffers", num_layers);
-}
-
 void RibbonGeometry::clear() {
     // shrink_to_fit on every buffer — clear() alone keeps the (multi-MB) allocations alive.
     vertices.clear();
@@ -322,8 +235,6 @@ void RibbonGeometry::clear() {
     object_runs.shrink_to_fit();
     layer_object_run_ranges.clear();
     layer_object_run_ranges.shrink_to_fit();
-    prepared_buffers.clear();
-    prepared_buffers.shrink_to_fit();
     max_layer_index = 0;
 
     if (color_cache) {
@@ -692,7 +603,10 @@ RibbonGeometry GeometryBuilder::build(const ParsedGCodeFile& gcode,
         const size_t projected_bytes = vertex_count * sizeof(RibbonVertex) +
                                        strip_count * sizeof(decltype(geometry.strips)::value_type) +
                                        strip_count * sizeof(uint16_t) + // strip_layer_index
-                                       strip_count * sizeof(uint8_t);   // strip_color_index
+                                       strip_count * sizeof(uint8_t) +  // strip_color_index
+                                       // The VBOs each strip expands into, as the in-build
+                                       // check counts them (drawn_memory_usage()).
+                                       strip_count * GeometryBudgetManager::kUploadBytesPerStrip;
 
         if (budget_limit_bytes_ == 0 || projected_bytes <= budget_limit_bytes_) {
             geometry.vertices.reserve(vertex_count);
@@ -746,7 +660,9 @@ RibbonGeometry GeometryBuilder::build(const ParsedGCodeFile& gcode,
                     spdlog::info("[GCode::Builder] Build cancelled during emission");
                     return {};
                 }
-                size_t current_mem = geometry.memory_usage();
+                // The VBOs every strip so far expands into are part of what
+                // this build will cost.
+                size_t current_mem = geometry.drawn_memory_usage();
                 float threshold = static_cast<float>(budget_limit_bytes_) *
                                   GeometryBudgetManager::kBudgetThreshold;
                 if (static_cast<float>(current_mem) > threshold) {

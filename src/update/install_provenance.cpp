@@ -21,9 +21,13 @@ struct HostModRow {
     const char* markers[8];
 };
 
-// Same evidence and precedence as detect_mod_flavor and detect_platform in
-// scripts/lib/installer/platform.sh. Forge-X comes first because its tree can
-// coexist with the markers below it.
+// The installer's firmware-mod markers, plus Rinkhals: those of
+// detect_mod_flavor, detect_platform and detect_k1_firmware
+// (scripts/lib/installer/platform.sh), the Forge-X chroot candidates of
+// host_profile_probe() (scripts/lib/installer/host_profile.sh) and the PAXX
+// hook and package of _refuse_if_firmware_managed()
+// (scripts/lib/installer/main.sh). The precedence is this table's own:
+// Forge-X comes first because its tree can coexist with the markers below it.
 constexpr HostModRow kHostMods[] = {
     // Besides helix::forgex_mod_tree_present(), which detect_host_mod() asks first;
     // its shell copies are host_profile.sh's HOST_MOD_ROOT probe and the

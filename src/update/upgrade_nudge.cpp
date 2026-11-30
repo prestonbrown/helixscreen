@@ -71,7 +71,6 @@ std::string UpgradeNudge::get_available_version() const {
 }
 
 bool UpgradeNudge::is_update_visible_now() const {
-    // Must have an update cached. No update → nothing to nudge about.
     if (!UpdateChecker::instance().has_update_available()) {
         return false;
     }

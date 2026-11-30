@@ -33,6 +33,7 @@ src switch_printer_clears_caches
 src rtti_shapes
 src any_type_rtti
 src std_regex
+src move_arg_order
 src bare_fmt_include
 src json_hpp_in_headers
 src raw_threads
@@ -516,6 +517,30 @@ lint_std_regex() {
     echo "std::regex in app code (its recursive backtracking overflows a thread stack):"
     printf '%s\n' "$offenders"
     echo "Use helix::Regex (include/helix_regex.h). Unavoidable? // STD_REGEX_OK: <reason>"
+    return 1
+}
+
+# Argument evaluation order is unspecified: GCC builds a by-value unique_ptr
+# parameter before the other arguments, so `f(x->get(), std::move(x))` reads a
+# moved-from pointer on GCC builds while clang evaluates left to right.
+# Print `file:line: text` for each line passing std::move(X) after an argument
+# that reads through X. Calls spanning lines are not seen.
+move_arg_order_offenders() {
+    perl -ne '
+        print "$ARGV:$.: $_" if !m{^\s*//} && index($_, "MOVE_ORDER_OK") < 0
+            && /\b(\w+)(?:->|\.)\w+\([^()]*\)\s*,\s*std::move\(\1\)/;
+        close ARGV if eof;
+    ' "$@"
+}
+
+lint_move_arg_order() {
+    local offenders
+    # shellcheck disable=SC2046
+    offenders=$(move_arg_order_offenders $(tracked src include | grep -E '\.(cpp|h)$'))
+    [ -z "$offenders" ] && return 0
+    echo "std::move(X) passed after an argument that reads through X (unspecified evaluation order):"
+    printf '%s\n' "$offenders"
+    echo "Read the value into a local on its own line first. Unavoidable? // MOVE_ORDER_OK: <reason>"
     return 1
 }
 

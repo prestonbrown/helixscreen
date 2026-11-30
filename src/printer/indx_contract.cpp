@@ -109,10 +109,6 @@ bool read_tool_positions(const json& obj, Reading& r) {
         r.no_heat_tools = std::move(tools);
         saw = true;
     }
-    if (const auto dc = helix::json_util::read_field<bool>(obj, "docks_calibrated")) {
-        r.docks_calibrated = *dc;
-        saw = true;
-    }
     return saw;
 }
 
@@ -159,6 +155,16 @@ std::optional<Reading> read_status(const nlohmann::json& status) {
     bool saw = false;
     for (const auto& [key, value] : status.items()) {
         if (!value.is_object()) {
+            continue;
+        }
+        if (key == "indx_api") {
+            if (auto* screen = helix::json_util::find_object(value, "screen")) {
+                if (const auto dc =
+                        helix::json_util::read_field<bool>(*screen, "docks_calibrated")) {
+                    r.docks_calibrated = *dc;
+                    saw = true;
+                }
+            }
             continue;
         }
         if (key == "save_variables") {
@@ -263,9 +269,12 @@ nlohmann::json required_status_objects(const PrinterDiscovery& hw) {
         return objects;
     }
     objects["save_variables"] = helix::json_util::string_array({"variables"});
+    // Klipper answers only for objects that exist, so this costs nothing on
+    // INDX Macros, which has no indx_api.
+    objects["indx_api"] = helix::json_util::string_array({"screen"});
     if (hw.has_macro(kToolPositions)) {
         objects[macro_object(hw, kToolPositions)] =
-            helix::json_util::string_array({"tool_count", "no_heat_tools", "docks_calibrated"});
+            helix::json_util::string_array({"tool_count", "no_heat_tools"});
     }
     if (hw.has_macro(kToolchangeVars)) {
         objects[macro_object(hw, kToolchangeVars)] =

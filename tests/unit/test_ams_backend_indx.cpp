@@ -177,7 +177,7 @@ TEST_CASE_METHOD(IndxFixture,
     CHECK(b.get_system_info().operation_detail.find("mal engagé") != std::string::npos);
 
     b.feed(json{{"save_variables", {{"variables", {{"seat_suspect", -1}}}}},
-                {"gcode_macro TOOL_POSITIONS", {{"docks_calibrated", false}}}});
+                {"indx_api", {{"screen", {{"docks_calibrated", false}}}}}});
     CHECK_FALSE(b.current_error().has_value());
     CHECK_FALSE(b.change_tool(1).success());
     CHECK(b.sent().empty());
@@ -496,7 +496,7 @@ TEST_CASE_METHOD(IndxFixture, "INDX device: seat a tool by hand", "[ams][indx][d
     HeatedIndx b;
     b.set_discovery(discover(indx_objects(6, kPhase3Macros), 6));
     b.feed(json{{"save_variables", {{"variables", {{"active_tool", -1}, {"seat_suspect", 2}}}}},
-                {"gcode_macro TOOL_POSITIONS", {{"docks_calibrated", false}}}});
+                {"indx_api", {{"screen", {{"docks_calibrated", false}}}}}});
     const auto actions = b.get_device_actions();
     const auto* seat = find_action(actions, "seat_by_hand");
     REQUIRE(seat != nullptr);

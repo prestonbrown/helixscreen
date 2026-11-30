@@ -89,9 +89,7 @@ class NoAmsBackend {
 
 #ifdef ENABLE_GLES_3D
 /// Geometry carrying nothing but a palette and its tool mapping — enough for
-/// every colour decision, and with no prepared_buffers so the repaint path
-/// patch_prepared_buffer_colors() takes is a no-op rather than needing real
-/// vertex data.
+/// every colour decision, with no vertex data to upload.
 std::unique_ptr<RibbonGeometry> make_palette_geometry(uint32_t t0, uint32_t t1) {
     auto geom = std::make_unique<RibbonGeometry>();
     geom->color_palette = {t0, t1};

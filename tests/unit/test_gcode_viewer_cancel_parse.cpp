@@ -140,6 +140,9 @@ TEST_CASE_METHOD(LVGLTestFixture, "gcode viewer cancels an in-flight parse promp
 
     g_loads_finished.store(0);
     helix::ui::gcode_viewer_set_load_callback(viewer, on_load_done, nullptr);
+    // 2D: the load is the parse alone, so full_ms below times exactly what the
+    // cancel interrupts, with no 3D build after it to pad the measurement.
+    helix::ui::gcode_viewer_set_render_mode(viewer, helix::GcodeViewerRenderMode::Layer2D);
 
     // --- Calibrate: how long does a FULL load of this file take? -------------
     // Derived, not hardcoded: the threshold below is a fraction of the measured
@@ -156,10 +159,13 @@ TEST_CASE_METHOD(LVGLTestFixture, "gcode viewer cancels an in-flight parse promp
 
     REQUIRE(g_loads_finished.load() >= 1);
 
-    // If the parse is too quick, a cancel cannot be distinguished from waiting
-    // it out, and the test would pass against the bug. Fail loudly instead.
+    // The interrupt lands a quarter of the way in, so a parse that ignored it
+    // would take three quarters of full_ms against a one-third limit below,
+    // whatever the host's speed. The floor only keeps that margin clear of
+    // scheduler noise; under it the test fails loudly rather than passing
+    // against the bug.
     INFO("full parse took " << full_ms << "ms (file: " << big.path.string() << ")");
-    REQUIRE(full_ms > 300);
+    REQUIRE(full_ms > 60);
 
     // --- Now start that same large parse and interrupt it -------------------
     helix::ui::gcode_viewer_clear(viewer);

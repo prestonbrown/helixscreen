@@ -511,11 +511,19 @@ TEST_CASE_METHOD(ConnectStormFixture,
         hv::WebSocketClient& ws = raw_client();
         const std::string refused = request("test.never.sent");
         const std::string accepted = request("test.sent");
+        // ws.isConnected() is the TCP channel's state, true before the client has
+        // read the server's 101. A send accepted that early goes out right behind
+        // the handshake request, and the mock server, which is libhv's, drops a connection
+        // whose first read holds the handshake and more: the frame is lost. Under CPU
+        // contention that read happens often enough to fail the section. onopen runs
+        // once the handshake is complete.
+        auto opened = std::make_shared<std::atomic<int>>(0);
+        ws.onopen = [opened]() { opened->fetch_add(1); };
 
         // No channel yet.
         CHECK(ws.send(refused) == -1);
         ws.open(server_->url().c_str());
-        REQUIRE(wait_until([&] { return on_loop([&] { return ws.isConnected(); }); }, 5000, 1));
+        REQUIRE(wait_until([&opened]() { return opened->load() == 1; }, 5000, 1));
         CHECK(ws.send(accepted) == static_cast<int>(accepted.size()));
         ws.close();
         REQUIRE(loop_drained());

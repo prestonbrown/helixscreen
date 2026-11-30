@@ -162,8 +162,8 @@ namespace {
 // First match wins. A row with no apply plan still answers what the printer has,
 // so the page can say why it offers nothing.
 const Provider kProviders[] = {
-    // PAXX Extended Firmware owns updates through its firmware-config API; HelixScreen
-    // calls it only under a contract agreed with its maintainer.
+    // PAXX Extended Firmware owns updates through its firmware-config API, so this
+    // row checks nothing and applies nothing.
     {"snapmaker_u1_paxx",
      "PAXX",
      is_snapmaker_u1_paxx,

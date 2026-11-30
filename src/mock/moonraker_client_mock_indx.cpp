@@ -80,6 +80,7 @@ void MoonrakerClientMock::Impl::read_indx_knobs() {
     indx_.refuse_unhomed = f == "refuse_unhomed";
     indx_.kalico = f == "kalico";
     indx_.spool_macros = helix::env_flag("HELIX_MOCK_INDX_SPOOL_MACROS");
+    indx_.screen_api = helix::env_flag("HELIX_MOCK_INDX_API");
     indx_.no_heat_tools = {indx_.tool_count - 1};
     indx_.spool_ids.clear();
     for (int i = 0; i < indx_.tool_count; ++i) {
@@ -87,14 +88,18 @@ void MoonrakerClientMock::Impl::read_indx_knobs() {
         // Tool 0 is the reference every other tool is measured against.
         indx_.offsets.push_back({0.1 * i, -0.05 * i, 0.02 * i});
     }
-    spdlog::info("[MoonrakerClientMock] INDX mock: {} tools, fault={}, spool macros={}",
-                 indx_.tool_count, f.empty() ? "none" : f, indx_.spool_macros);
+    spdlog::info("[MoonrakerClientMock] INDX mock: {} tools, fault={}, spool macros={}, "
+                 "indx_api={}",
+                 indx_.tool_count, f.empty() ? "none" : f, indx_.spool_macros, indx_.screen_api);
 }
 
 void MoonrakerClientMock::Impl::append_indx_objects(nlohmann::json& objects) const {
     std::lock_guard<std::mutex> lock(indx_mutex_);
     if (!indx_.kalico) {
         objects.push_back("indx");
+    }
+    if (indx_.screen_api) {
+        objects.push_back("indx_api");
     }
     objects.push_back("save_variables");
     objects.push_back("load_cell_probe");
@@ -151,10 +156,15 @@ nlohmann::json MoonrakerClientMock::Impl::indx_status_json() const {
     for (int i = 0; i < indx_.tool_count; ++i) {
         tools.push_back({{"x", 45.0 * i}, {"dock_y", -26.0}});
     }
-    status["gcode_macro TOOL_POSITIONS"] = {{"tool_count", indx_.tool_count},
-                                            {"tools", tools},
-                                            {"no_heat_tools", indx_.no_heat_tools},
-                                            {"docks_calibrated", indx_.docks_calibrated}};
+    status["gcode_macro TOOL_POSITIONS"] = {
+        {"tool_count", indx_.tool_count},
+        {"tools", tools},
+        {"no_heat_tools", indx_.no_heat_tools},
+        {"docks_calibrated", indx_.screen_api ? false : indx_.docks_calibrated}};
+    if (indx_.screen_api) {
+        status["indx_api"] = {{"api_minor", 2},
+                              {"screen", {{"docks_calibrated", indx_.docks_calibrated}}}};
+    }
     status["gcode_macro _TOOLCHANGE_VARS"] = {{"toolhead_state", indx_.toolhead_state},
                                               {"mode", indx_.mode}};
     status["gcode_macro LOAD_FILAMENT"] = {

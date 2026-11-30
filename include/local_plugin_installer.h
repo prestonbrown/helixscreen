@@ -15,12 +15,13 @@
  *
  *   1. Fetch: git clone the recipe's repository, unless the checkout is there
  *      or the plugin ships with this app. The clone lands in repo_dir only once
- *      it is whole; a failed one leaves nothing behind, and a directory already
- *      in repo_dir is never replaced or removed. A checkout already there that
- *      sits on a detached HEAD is switched to the recipe's repo_branch when its
- *      tree is clean and that branch exists locally and contains HEAD (so the
- *      switch never goes back or strands commits), since Moonraker's update
- *      manager refuses to track a detached checkout. Nothing is fetched for it.
+ *      it is whole; a failed one leaves nothing behind, and a non-empty
+ *      directory already in repo_dir is never replaced or removed. A checkout
+ *      already there that sits on a detached HEAD is switched to the recipe's
+ *      repo_branch when its tree is clean and that branch exists locally and
+ *      contains HEAD (so the switch never goes back or strands commits), since
+ *      Moonraker's update manager refuses to track a detached checkout. Nothing
+ *      is fetched for it.
  *   2. Install: install.sh in the recipe's mode. install.sh owns where Moonraker
  *      lives, the link pre-flights, and any config section it writes.
  *   3. Each dependency: probe for it, and report a missing one to the user.

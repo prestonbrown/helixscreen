@@ -2336,7 +2336,7 @@ Declare that the printer's firmware supervises HelixScreen (prestonbrown/helixsc
 
 Exported by the firmware's launch hook; it may also sit in `helixscreen.env`. While it holds, HelixScreen:
 
-- never runs an installer: the HelixPrint plugin's `install.sh` (install, uninstall, relink, Moonraker restart) and the timelapse clone, link and checkout repair all refuse (`src/update/helix_plugin_installer.cpp#run_install_script`, `src/update/local_plugin_installer.cpp#install_plugin_locally`);
+- never runs an installer: the HelixPrint plugin's `install.sh` (install, uninstall, relink, Moonraker restart) and the timelapse clone, link and checkout repair all refuse (`src/update/helix_plugin_installer.cpp#run_install_script`, `src/update/local_plugin_installer.cpp#install_plugin_locally`, `src/update/local_plugin_installer.cpp#attach_checkout_to_branch`);
 - never writes under Moonraker's `config` root: uploads, deletes, copies, moves and directory changes there fail with `PERMISSION_DENIED` (`src/api/moonraker_api_internal.h#reject_supervised_config_write`), which covers the helper macros, the timelapse and Spoolman setup and AFC/IFS saves; the config editor refuses every edit on both routes before it writes (`src/klipper/klipper_config_editor.cpp#refuse_while_supervised`), as does the PLR mesh include, and Lua plugins cannot call `machine.update.*` (other than status and refresh) or change files there;
 - never syncs the `[update_manager helixscreen]` stanza, never runs `restore-user-config.sh` at boot, and does not update itself (an explicit `HELIX_DISABLE_AUTO_UPDATES=0`, a developer's override, still turns self-update back on);
 - hides what would only fail (the `firmware_supervised` subject): Setup Timelapse, the Advanced panel's plugin Install and Uninstall rows, Install and Update Helper Macros there and on the Material Z-offset screen, Spoolman setup, Change and Remove, the PLR mesh-include rows, the timelapse macro card and Input Shaper's Save, which says to set the values in the firmware instead. The probe's configuration rows still show their values but take no edit, with the same note, and heater calibration tunes the control the heater already uses rather than offering a switch between PID and MPC. Other plugin install offers open the install dialog, which explains that the plugin comes from the firmware.
@@ -2369,7 +2369,7 @@ The platform default lives in `helix::platform_defaults_to_external_updates()` (
 
 The result is cached in a function-local static on first call, so changing the environment mid-process has no effect.
 
-In-app updates are suppressed when *either* this flag is truthy *or* self-update is physically impossible (`self_update_supported()` tests write permission on the install root's parent, since the update renames the root). The whitespace trim exists because `helixscreen.env` values routinely carry a stray trailing space.
+In-app updates are suppressed when *either* this flag is truthy *or* self-update is physically impossible (`self_update_supported()` tests write permission on the install root's parent, since the update renames the root, then on the root itself, then whether root is reachable). The whitespace trim exists because `helixscreen.env` values routinely carry a stray trailing space.
 
 ### `HELIX_FWUPDATE_UNVERIFIED_APPLY`
 
@@ -2530,11 +2530,11 @@ Standard temp-directory variables. All three are consulted, in that order, when 
 
 **The candidate with the most free space wins — not the first one.** The updater checks every candidate exhaustively so it does not fill a tiny tmpfs or crowd out gcode storage on an embedded device. Setting `TMPDIR` therefore *offers* a location rather than forcing one. Candidates, in the order they are collected:
 
-1. The install root and its parent (usually the largest dedicated partition on embedded devices — CC1 `/user-resource`, Snapmaker U1 `/opt/lava`, K1/K2 `/usr/data`)
+1. The install root and its parent (usually the largest dedicated partition on embedded devices: CC1 `/user-resource`, Snapmaker U1 `/userdata`, K1 `/usr/data`, K2 `/mnt/UDISK`)
 2. `TMPDIR`, `TMP`, `TEMP`
 3. `HOME`
 4. `/tmp`, `/var/tmp`, `/mnt/tmp`
-5. `/data`, `/mnt/data`
+5. `/data`, `/mnt/data`, `/usr/data`, `/root`, `/home/root`
 
 Not to be confused with `TMP_DIR` (underscore), the installer's staging variable — `update_checker.cpp` sets that one for `install.sh` and it is always a dot-prefixed subdirectory, never a bare mount point.
 

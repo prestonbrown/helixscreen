@@ -2292,6 +2292,9 @@ class MoonrakerClientMock::Impl {
         bool kalico = false;         ///< [indx] in configfile only, not in the objects list
         bool unrecognized = false;   ///< CHANGE_TOOL missing
         bool refuse_unhomed = false; ///< A custom CHANGE_TOOL that refuses rather than homes
+        /// The INDX Suite: publishes indx_api.screen, and TOOL_POSITIONS.docks_calibrated
+        /// is its trust-the-config option, left off.
+        bool screen_api = false;
         std::vector<int> spool_ids;  ///< Per tool, with spool_macros
         std::string mode = "normal"; ///< _TOOLCHANGE_VARS.mode
         /// Per tool: the X, Y, Z offset its calibration measured.

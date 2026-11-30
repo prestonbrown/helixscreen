@@ -592,7 +592,7 @@ bool root_escalation_available();
 void set_root_escalation_probe(bool (*probe)());
 
 // Pure predicate: can an in-app self-update PHYSICALLY be applied to this install
-// tree? It must recognise BOTH of the routes install.sh implements, since hiding
+// tree? It must recognize BOTH of the routes install.sh implements, since hiding
 // the updater is permanent — the fix for a false negative can only ship inside an
 // update the user is being prevented from installing:
 //
@@ -605,11 +605,11 @@ void set_root_escalation_probe(bool (*probe)());
 //                      parent is not writable.
 //   can_escalate     → neither is open, but the steps can run as root anyway.
 //
-// The root-writable term is what covers the standalone-display Pi: no local
-// Klipper, so the installer falls through to /opt/helixscreen, whose parent is
-// root-owned while the root itself is chowned to the service user. Escalation is
-// NOT a substitute there — the shipped unit sets NoNewPrivileges=true, so sudo
-// cannot succeed from the app or from the install.sh it forks.
+// The root-writable term is what covers an unprivileged install at
+// /opt/helixscreen, one that is already on disk: its parent is root-owned while
+// the root itself is chowned to the service user. Escalation is NOT a substitute
+// there: the shipped unit sets NoNewPrivileges=true, so sudo cannot succeed from
+// the app or from the install.sh it forks.
 //
 // An empty install_root (unresolvable/bind-mounted layout) or an empty parent
 // returns TRUE conservatively, deferring to the installer fallbacks and the

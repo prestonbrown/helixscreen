@@ -107,7 +107,7 @@ static void drain_output(int fd, std::string& out) {
  *
  * @param pid Child process ID to wait for
  * @param timeout_seconds Maximum time to wait
- * @param operation_name Name for logging ("Installation" or "Uninstallation")
+ * @param operation_name Name for the log lines
  * @param out_fd Non-blocking read end of the child's stdout/stderr, drained
  *               while waiting so a full pipe can never stall the child
  * @param cancel When set and it turns true, the child is ended as at a timeout
@@ -333,7 +333,6 @@ std::vector<std::string> script_output_lines(const std::string& output) {
 void HelixPluginInstaller::set_api(IMoonrakerAPI* api) {
     api_ = api;
 
-    // Try to get WebSocket URL from API's client
     if (api_ && api_->get_connection_state() == ConnectionState::CONNECTED) {
         websocket_url_ = api_->get_websocket_url();
     }

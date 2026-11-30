@@ -28,13 +28,8 @@ namespace helix {
 class IMoonrakerAPI;
 struct HelixPluginInstallerTestAccess; // test-only friend (tests/test_helpers/)
 
-// ============================================================================
 // Plugin Install State
-// ============================================================================
 
-/**
- * @brief State of the plugin installation process
- */
 enum class PluginInstallState {
     IDLE,            ///< No installation in progress
     INSTALLING,      ///< Installation is running
@@ -56,25 +51,24 @@ enum class UninstallOutcome {
     FAILED           ///< Uninstall failed; the plugin may still be present
 };
 
-// ============================================================================
 // HelixPluginInstaller Class
-// ============================================================================
 
 /**
  * @brief Manages helix_print plugin detection and installation
  *
  * @note Thread Safety:
- *       - uninstall_local(): MUST be called from main thread only. It blocks
- *         during script execution and invokes its callback inline. For
- *         non-blocking UI, wrap in std::thread or std::async.
+ *       - uninstall_local(): blocks for as long as the script runs and invokes
+ *         its callback inline, on the calling thread. The Advanced panel calls
+ *         it on the main thread, where that callback may touch the UI.
  *       - install_local_sync(): Blocks during script execution.
  *       - run_local_install(): Any thread; touches no installer state.
  *       - get_state() / is_installing(): Thread-safe (atomic read).
  *       - All other methods: Main thread only.
  *
  * Usage:
- *   1. Create installer and set API
- *   2. Check if plugin is missing: !PrinterState::service_has_helix_plugin()
+ *   1. Create installer and set its WebSocket URL (set_websocket_url())
+ *   2. Check if plugin is missing:
+ *      !get_printer_state().plugin_status_state().service_has_helix_plugin()
  *   3. Check if should prompt: installer.should_prompt_install()
  *   4. For local: begin_local_install() on the main thread, run_local_install()
  *      on a worker, finish_local_install() back on the main thread
@@ -104,7 +98,8 @@ class HelixPluginInstaller {
     /**
      * @brief Set the WebSocket URL (for localhost detection)
      *
-     * Normally derived from IMoonrakerAPI, but can be set directly for testing.
+     * The panels that own an installer set it from their API's URL
+     * (api->get_websocket_url()).
      */
     void set_websocket_url(const std::string& url);
     // Where install.sh is found and how long it may run. The running app leaves
@@ -143,14 +138,18 @@ class HelixPluginInstaller {
      * Uses the WebSocket URL to determine if we're connected locally.
      * Local connections can use auto-install via bundled install.sh.
      *
-     * @return true if connected to localhost/127.0.0.1/::1
+     * @return true when the URL's host is this machine: a loopback literal
+     *         (localhost, 127.0.0.1 or ::1), its own hostname or an address on
+     *         one of its interfaces (is_moonraker_on_same_host()); false when
+     *         the URL is empty or has no host
      */
     [[nodiscard]] bool is_local_moonraker() const;
 
     /**
      * @brief Whether the printer's firmware owns HelixScreen's software
      *
-     * True when this app runs from a firmware's own package
+     * True when firmware_supervised() says the firmware supervises HelixScreen,
+     * or when this app runs from a firmware's own package
      * (board::firmware_manages_updates()). The plugin then has to come from the
      * firmware: its package tree is unreadable to Moonraker's user, and the
      * Moonraker components directory is reset at every boot. Nothing here offers,
@@ -160,9 +159,6 @@ class HelixPluginInstaller {
 
     // === Installation ===
 
-    /**
-     * @brief Result of synchronous installation
-     */
     struct SyncInstallResult {
         bool success = false;
         std::string message;
@@ -198,8 +194,8 @@ class HelixPluginInstaller {
     /**
      * @brief Find install.sh and mark the installer INSTALLING. Main thread only.
      *
-     * Remote Moonraker or no bundled script: the job has no script, carries
-     * the refusal, and the state is left as it was.
+     * Firmware-owned plugin, remote Moonraker or no bundled script: the job has
+     * no script, carries the refusal, and the state is left as it was.
      */
     [[nodiscard]] LocalInstallJob begin_local_install();
 
@@ -226,7 +222,8 @@ class HelixPluginInstaller {
      * Runs the bundled install.sh script with --uninstall-auto. Only works
      * when connected to local Moonraker.
      *
-     * @param callback Called with the outcome once the script exits
+     * @param callback Called with the outcome once the script exits, or with
+     *                 FAILED when the uninstall is refused
      */
     void uninstall_local(UninstallCallback callback);
 
@@ -268,10 +265,11 @@ class HelixPluginInstaller {
      * @brief Check if we should prompt for plugin installation
      *
      * Returns false before the first-run wizard is done, once the user checked
-     * "don't ask again", once the prompt is settled for this session, on a
-     * Moonraker on this machine that cannot load the plugin, and while a snooze
-     * holds (decide_plugin_prompt_snooze()). A remote Moonraker's processes
-     * cannot be read from here, so it is always offered.
+     * "don't ask again", once the prompt is settled for this session, while the
+     * firmware owns the plugin (firmware_owns_plugin()), on a Moonraker on this
+     * machine that cannot load the plugin, and while a snooze holds
+     * (decide_plugin_prompt_snooze()). A remote Moonraker's processes cannot be
+     * read from here, so that check never refuses a remote one.
      *
      * @return true if we should show the install prompt
      */
@@ -292,7 +290,8 @@ class HelixPluginInstaller {
      *
      * Called when the user dismisses the install dialog with "don't ask
      * again", and when the plugin is uninstalled: removing it is a firmer no
-     * than Not Now. The Advanced Install row still works afterwards.
+     * than Not Now. The Advanced panel's plugin install row
+     * (row_helix_plugin_install) still works afterwards.
      */
     void set_install_declined();
 
@@ -315,14 +314,8 @@ class HelixPluginInstaller {
 
     // === State ===
 
-    /**
-     * @brief Get current installation state
-     */
     [[nodiscard]] PluginInstallState get_state() const;
 
-    /**
-     * @brief Check if installation is currently in progress
-     */
     [[nodiscard]] bool is_installing() const;
 
   private:

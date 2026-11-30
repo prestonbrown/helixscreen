@@ -6,7 +6,9 @@
  * @brief Async update checker implementation
  *
  * SAFETY:
- * - Downloads and installs require explicit user confirmation
+ * - A download started from the UI follows the user's confirmation; the
+ *   Automatic updates scheduler (auto_update_tick()) starts its own when that
+ *   setting is on
  * - Downloads are blocked while a print is in progress
  * - All errors are caught and logged, never thrown
  * - Network failures are gracefully handled
@@ -116,8 +118,8 @@ constexpr const char* kRollbackNoticeKey = "/update/rollback_notice";
 // The release the scheduler last installed successfully. It survives the restart the install
 // causes, so a build that reports a version other than its release's is not reinstalled.
 constexpr const char* kAutoInstalledVersionKey = "/update/auto_installed_version";
-/// A sentinel younger than this may still be answering helixscreen-update.path's
-/// check, ten seconds after the tree changed.
+/// A sentinel younger than this may still be answering helixscreen-update.service's
+/// sentinel check, ten seconds after the tree changed.
 constexpr int kFreshSentinelSeconds = 30;
 /// How long the notice must be on screen before it is forgotten.
 constexpr int kRollbackNoticeSeconds = 120;
@@ -129,7 +131,8 @@ constexpr int kRollbackNoticeSeconds = 120;
 /// helix::tls::trusted_request(), which verifies our servers' certificates.
 ///
 /// Returns {status_code, body}. A status_code of 0 means transport failure
-/// (DNS, connection, TLS, JNI) and body carries a short error message.
+/// (DNS, connection, TLS, JNI); the body is then empty everywhere but Android,
+/// where it carries a short error message.
 static std::pair<int, std::string> do_http_get(const std::string& url,
                                                const std::string& accept = "") {
     const std::string ua = HELIX_USER_AGENT;
@@ -157,9 +160,6 @@ static std::pair<int, std::string> do_http_get(const std::string& url,
 using app_constants::update::config_backup_fallback;
 using app_constants::update::env_backup_fallback;
 
-/**
- * @brief Safely get string value from JSON, handling null
- */
 std::string json_string_or_empty(const json& j, const std::string& key) {
     return helix::json_util::safe_string(j, key.c_str());
 }
@@ -233,9 +233,6 @@ bool select_github_asset(const json& assets, const std::string& platform_key,
     return true;
 }
 
-/**
- * @brief Parse ReleaseInfo from a GitHub release JSON object (already parsed)
- */
 bool parse_github_release(const json& j, UpdateChecker::ReleaseInfo& info, std::string& error,
                           const std::vector<std::string>& asset_keys) {
     info.tag_name = json_string_or_empty(j, "tag_name");
@@ -281,7 +278,6 @@ bool parse_github_release(const json& j, UpdateChecker::ReleaseInfo& info, std::
  * everything until the next "## [" header or end of content.
  */
 std::string extract_changelog_section(const std::string& changelog, const std::string& version) {
-    // Find "## [version]" (with or without 'v' prefix)
     std::string needle_bare = "## [" + version + "]";
     std::string needle_v = "## [v" + version + "]";
 
@@ -344,17 +340,6 @@ std::string fetch_changelog_for_version(const std::string& version) {
     return section;
 }
 
-/**
- * @brief Resolve a system tool to an absolute path, falling back to bare name.
- *
- * Searches well-known absolute locations before falling back to the bare name
- * (which relies on $PATH). This is critical for systemd services: they run
- * with a minimal PATH that may not include /usr/bin or /bin, so bare-name
- * execvp calls for tar/cp/gunzip silently fail with exit code 127.
- *
- * @param name Tool name (e.g., "tar", "cp", "gunzip")
- * @return Full absolute path if found, bare name as fallback (relies on $PATH)
- */
 constexpr const char* kToolSearchDirs[] = {"/usr/bin", "/bin",           "/usr/sbin",
                                            "/sbin",    "/usr/local/bin", nullptr};
 
@@ -370,6 +355,17 @@ std::string find_tool_path(const std::string& name) {
     return "";
 }
 
+/**
+ * @brief Resolve a system tool to an absolute path, falling back to bare name.
+ *
+ * Searches well-known absolute locations before falling back to the bare name
+ * (which relies on $PATH). This is critical for systemd services: they run
+ * with a minimal PATH that may not include /usr/bin or /bin, so bare-name
+ * execvp calls for tar/cp/gunzip silently fail with exit code 127.
+ *
+ * @param name Tool name (e.g., "tar", "cp", "gunzip")
+ * @return Full absolute path if found, bare name as fallback (relies on $PATH)
+ */
 std::string resolve_tool(const std::string& name) {
     auto path = find_tool_path(name);
     if (!path.empty()) {
@@ -415,18 +411,20 @@ const char* suppression_reason() {
  * @brief Execute a command safely via fork/exec (no shell interpretation)
  *
  * Avoids command injection by bypassing the shell entirely.
- * Stdout/stderr are redirected to /dev/null.
+ * Stdout goes to /dev/null, and so does stderr unless it is captured.
  *
- * @param program Full path to executable (or name for PATH lookup)
- * @param args Argument list (argv[0] should be the program name)
- * @return Exit code of the child process, or -1 on fork/exec failure
+ * @param args Argument list; args[0] is the program (a full path, or a name
+ *            for PATH lookup)
+ * @param capture_stderr Pipe the child's stderr and log it when the command
+ *                      fails
+ * @return The child's exit code, 127 when exec failed, or -1 when fork() or
+ *         waitpid() failed or the child died on a signal
  */
 int safe_exec(const std::vector<std::string>& args, bool capture_stderr = false) {
     if (args.empty()) {
         return -1;
     }
 
-    // Optionally capture stderr via pipe for error diagnostics
     int stderr_pipe[2] = {-1, -1};
     if (capture_stderr) {
         if (pipe(stderr_pipe) < 0) {
@@ -445,7 +443,6 @@ int safe_exec(const std::vector<std::string>& args, bool capture_stderr = false)
     }
 
     if (pid == 0) {
-        // Child process — redirect stdout to /dev/null, stderr to pipe or /dev/null
         int devnull = open("/dev/null", O_WRONLY);
         if (devnull >= 0) {
             dup2(devnull, STDOUT_FILENO);
@@ -481,7 +478,6 @@ int safe_exec(const std::vector<std::string>& args, bool capture_stderr = false)
         _exit(127);
     }
 
-    // Parent — read stderr if capturing, then wait for child
     std::string stderr_output;
     if (capture_stderr) {
         close(stderr_pipe[1]); // close write end in parent
@@ -665,9 +661,6 @@ std::string strip_ansi_codes(const std::string& s) {
 // Outside the anonymous namespace: declared in the header and exercised
 // directly by tests/unit/test_update_checker.cpp.
 namespace helix {
-/**
- * @brief Strip 'v' or 'V' prefix from version tag
- */
 std::string strip_version_prefix(const std::string& tag) {
     if (!tag.empty() && (tag[0] == 'v' || tag[0] == 'V')) {
         return tag.substr(1);
@@ -675,9 +668,6 @@ std::string strip_version_prefix(const std::string& tag) {
     return tag;
 }
 
-/**
- * @brief Parse ReleaseInfo from GitHub API JSON response string
- */
 bool parse_github_release(const std::string& json_str, UpdateChecker::ReleaseInfo& info,
                           std::string& error) {
     return parse_github_release(json_str, info, error, this_build_release_asset_keys());
@@ -993,8 +983,9 @@ void UpdateChecker::shutdown() {
         worker_thread_.join();
     }
 
-    // Bounded, then detach. An unconditional join here hung Quit/Restart for as
-    // long as libhv's 3600s download timeout.
+    // Bounded, then detach: the worker may still be inside trusted_download(),
+    // whose timeout is 3600 seconds, and a plain join would hold Quit/Restart
+    // that long.
     if (download_thread_.joinable()) {
         spdlog::debug("[UpdateChecker] Reaping download thread");
         reap_download_thread(std::chrono::seconds(1));
@@ -1117,9 +1108,9 @@ std::string UpdateChecker::get_download_error() const {
 // large enough that a near-full embedded device doesn't slip through.
 static constexpr uint64_t kDownloadSpaceFloorBytes = 50ULL * 1024 * 1024;
 
-// Used when the caller doesn't know the remote size (manifest schemas that
-// omit size/zip_size, or any parse failure). Sized to cover the largest
-// current platform tarball (~75 MB on x86) with ~1.6× safety margin without
+// Used when the caller doesn't know the remote size (a manifest asset that
+// lists neither size nor zip_size). Sized to cover the largest current
+// platform tarball (~75 MB on x86) with ~1.6× safety margin without
 // over-blocking users on tight rootfs. Bump in lockstep if archives grow.
 static constexpr uint64_t kDownloadSpaceDefaultBytes = 120ULL * 1024 * 1024;
 
@@ -1145,14 +1136,14 @@ static std::vector<std::string> device_identifiers() {
     return ids;
 }
 
-// The filename used to stage the downloaded archive in TMP_DIR. The name
-// matches whatever format the release URL points at: zips keep a .zip
-// extension so downstream extract_installer_from_tarball() can dispatch on
-// the path. get_download_path() always returns the legacy tar.gz name for
-// back-compat with external callers; do_download() rewrites the path when
-// the URL is a .zip (see below).
-// Dot-prefixed so the whole derived family — .zip twin, .validate and
-// .installer scratch dirs, .install.log fallback — lands hidden wherever the
+// The filename used to stage the downloaded archive, in whichever directory
+// get_download_path() picks. The name matches whatever format the release URL
+// points at: zips keep a .zip extension so downstream
+// extract_installer_from_tarball() can dispatch on the path. get_download_path()
+// always returns the tar.gz name; do_download() rewrites the path when the URL
+// is a .zip (see below).
+// Dot-prefixed so the whole derived family (the .zip twin, the .download
+// partial, the .validate and .installer scratch dirs) lands hidden wherever the
 // free-space search puts it. On boards whose gcodes root IS the data partition
 // (the AD5M symlinks /data whole into it) a plainly named archive shows up in
 // the user's print-file picker for the whole update.
@@ -1160,9 +1151,10 @@ static const char* const kDownloadFilename = ".helixscreen-update.tar.gz";
 static const char* const kDownloadFilenameZip = ".helixscreen-update.zip";
 
 uint64_t UpdateChecker::required_download_space_bytes(uint64_t download_bytes) {
-    // 20% headroom over the wire size + a small fixed buffer for the .partial
-    // tail and filesystem overhead. install.sh runs its own ≥100 MB check
-    // before extracting, so we don't need to oversize the staging here.
+    // 20% headroom over the wire size + a small fixed buffer for the .download
+    // partial and filesystem overhead. The installer's own checks are separate:
+    // check_disk_space asks 50 MB, and extract_release asks 3x the archive + 20
+    // MB on TMP_DIR's filesystem (scripts/lib/installer/release.sh).
     constexpr uint64_t kFixedBuffer = 10ULL * 1024 * 1024;
     if (download_bytes == 0) {
         return kDownloadSpaceDefaultBytes;
@@ -1246,8 +1238,8 @@ std::string UpdateChecker::service_dest_probe_error(const std::string& init_dir)
     }
     // A NEW file per attempt: an in-place overwrite of an existing file needs
     // no fresh blocks and succeeds on a full filesystem, which would read as
-    // "has room". Unique name so a crashed probe's leftover never satisfies a
-    // later existence check.
+    // "has room". The pid in the name keeps a crashed probe's leftover from
+    // being the file a later attempt truncates.
     const std::string probe = init_dir + "/.helixscreen-space-probe." + std::to_string(getpid());
     FILE* f = std::fopen(probe.c_str(), "wb");
     if (f == nullptr) {
@@ -1343,9 +1335,9 @@ std::string UpdateChecker::compute_update_staging_dir(const std::string& tarball
         }
     }
 
-    // ALWAYS a dot-prefixed subdir — never the bare dir. TMP_DIR is rm -rf'd on
-    // installer cleanup; handing it a bare mount/install dir would wipe live
-    // data (past incident wiped a device partition passed as TMP_DIR).
+    // ALWAYS a dot-prefixed subdir, never the bare dir. The installer removes
+    // TMP_DIR with rm -rf on cleanup, so the path handed to it must be a
+    // directory that holds nothing but this update's staging files.
     static constexpr const char* kStagingName = ".helix-update-staging";
     if (base == "/") {
         return std::string("/") + kStagingName;
@@ -1365,13 +1357,12 @@ std::string UpdateChecker::get_download_path(DownloadPathDiag* diag,
     // gcode storage on an embedded device.
     std::vector<std::string> candidates;
 
-    // Install root partition — by definition writable (the running binary
-    // lives there) and on most embedded devices it sits on the largest
-    // dedicated user partition, e.g. CC1 /user-resource (~6 GB),
-    // Snapmaker U1 /opt/lava, K1/K2 /usr/data. The standard temp/data
+    // Install root partition: on most embedded devices it sits on the largest
+    // dedicated user partition, e.g. CC1 /user-resource (~6 GB), Snapmaker U1
+    // /userdata, K1 /usr/data, K2 /mnt/UDISK. The standard temp/data
     // fallbacks below routinely miss this because they assume FHS layout.
-    // We add both the install dir and its parent — both yield the same
-    // f_bavail (same filesystem) but the parent helps when an installer
+    // We add both the install dir and its parent: both yield the same
+    // f_bavail (same filesystem), but the parent helps when an installer
     // tightens permissions on the install dir itself.
     const std::string install_root = app_get_writable_install_root();
     if (!install_root.empty()) {
@@ -1430,8 +1421,8 @@ std::string UpdateChecker::get_download_path(DownloadPathDiag* diag,
         }
 
         if (space < threshold_bytes) {
-            // Promoted to info — this is the only signal we have when an
-            // update fails for disk-space reasons. Worth the small log cost.
+            // Logged at info: this is the only signal left when an update
+            // fails for disk-space reasons, so it is worth the small log cost.
             spdlog::info("[UpdateChecker] Skipping {} ({:.1f} MB free, need {:.0f} MB)", dir,
                          static_cast<double>(space) / (1024.0 * 1024.0),
                          static_cast<double>(threshold_bytes) / (1024.0 * 1024.0));
@@ -1472,10 +1463,9 @@ std::string UpdateChecker::platform_asset_name() {
     // Unversioned zip matches the release.yml upload layout and the name
     // Moonraker Update Manager looks up via release_info.json's asset_name.
     //
-    // Static and single-sourced on purpose. #993 was caused by this name being
-    // encoded in three places that drifted; repair_release_info() must compare
-    // against the same expression the rest of the code means by "our asset",
-    // not a copy of it.
+    // Static and single-sourced on purpose (#993): repair_release_info() must
+    // compare against the same expression the rest of the code means by
+    // "our asset", not a copy of it.
     // A build packaged per board (armv7) was installed from its board's zip, so that is
     // the name; a board with no package of its own has none.
     const std::string key =
@@ -1679,7 +1669,6 @@ void UpdateChecker::start_download(InstallOrigin origin) {
         }
     }
 
-    // Must have a cached update to download
     std::unique_lock<std::mutex> lock(mutex_);
     if (!cached_info_ || cached_info_->download_url.empty()) {
         spdlog::error("[UpdateChecker] start_download() called without cached update info");
@@ -1722,15 +1711,17 @@ void UpdateChecker::start_download(InstallOrigin origin) {
     // NEVER join the previous worker here. This runs on the LVGL thread from a
     // button's event callback, and the worker can be parked inside the
     // SYNCHRONOUS helix::tls::trusted_download(), whose req->timeout is 3600 seconds
-    // and which offers no abort hook at all — its progress callback returns
+    // and which offers no abort hook at all: its progress callback returns
     // void. A join therefore freezes the touchscreen for up to an hour with no
-    // repaint, which is the reported "froze and needed a power cycle".
+    // repaint.
     //
     // The status enum checked above cannot answer "is a worker alive":
-    // cancel_download() only sets a flag the worker reads AFTER downloadFile()
-    // returns, while UpdatesSettingsOverlay::hide_update_download_modal() resets
-    // the status to Idle the instant the user taps Cancel. Install -> Cancel ->
-    // Install walked straight past that guard and into the join.
+    // cancel_download() only sets a flag, and the worker cannot act on it
+    // before trusted_download() returns, while
+    // UpdatesSettingsOverlay::hide_update_download_modal() resets the status to
+    // Idle the instant the user taps Cancel. An Install, Cancel, Install
+    // sequence passes that enum guard, so only download_worker_active_ below
+    // refuses it.
     if (download_worker_active_.load()) {
         spdlog::warn("[UpdateChecker] Previous download worker still running — refusing re-entry "
                      "(cancel is deferred; libhv cannot be interrupted)");
@@ -1935,7 +1926,6 @@ void UpdateChecker::do_download(InstallOrigin origin) {
         return;
     }
 
-    // Verify file size sanity (reject < 1MB or > 150MB)
     if (result < 1024 * 1024) {
         spdlog::error("[UpdateChecker] Downloaded file too small: {} bytes", result);
         std::remove(download_path.c_str());
@@ -2167,7 +2157,6 @@ bool UpdateChecker::validate_elf_architecture(const std::string& tarball_path) {
         return true;
     }
 
-    // Extract binary to temp location for inspection
     std::string temp_dir = tarball_path + ".validate";
     mkdir(temp_dir.c_str(), 0750);
 
@@ -2194,7 +2183,6 @@ bool UpdateChecker::validate_elf_architecture(const std::string& tarball_path) {
     const std::string binary_path =
         is_zip ? (temp_dir + "/bin/helix-screen") : (temp_dir + "/helixscreen/bin/helix-screen");
 
-    // Read ELF header (first 20 bytes)
     FILE* f = fopen(binary_path.c_str(), "rb");
     if (!f) {
         spdlog::warn("[UpdateChecker] Could not open extracted binary for validation");
@@ -2256,17 +2244,18 @@ void UpdateChecker::do_install(const std::string& tarball_path, InstallOrigin or
 
     report_download_status(DownloadStatus::Installing, 100, "");
 
-    // Resolve install root BEFORE install.sh runs.  After the installer swaps
-    // the directory, /proc/self/exe shows "(deleted)" and app_get_install_root()
-    // fails.  We need this path to chdir() after install.sh finishes (see below).
+    // Resolve install root BEFORE install.sh runs: the installer then replaces
+    // the tree this binary was started from, and app_get_install_root() finds
+    // the tree through that binary. The path is needed to chdir() after
+    // install.sh finishes (see below).
     const std::string install_root =
         install_root_override_.empty() ? app_get_install_root() : install_root_override_;
 
     // Safety net: copy config to fallback dir BEFORE calling install.sh.
-    // The installer backs up config to TMP_DIR, but under systemd's PrivateTmp=true
-    // that backup lives in a volatile mount that's cleaned up on service restart.
-    // These backups supplement the rolling backups in /var/lib/helixscreen/ maintained
-    // by Config::save(). Config::init() auto-restores from either location.
+    // The installer keeps its own settings backup in its TMP_DIR, which it
+    // removes when it finishes. These backups supplement the rolling backups in
+    // /var/lib/helixscreen/ maintained by Config::save(). Config::init()
+    // auto-restores from either location.
     //
     // Prefer HELIX_CONFIG_DIR when set (Yocto-packaged baselines, where settings
     // live outside the RO install tree) — otherwise fall back to install_root.
@@ -2350,11 +2339,11 @@ void UpdateChecker::do_install(const std::string& tarball_path, InstallOrigin or
 
     // Write installer output to a persistent log in /var/log/ so it survives
     // process restart and is available for post-update debugging.  Fall back
-    // to the tarball directory if /var/log/ isn't writable — read-only rootfs,
-    // wedged tmpfs, etc.  See system/log_path_probe.h for why a real-write
-    // probe is needed: open(O_CREAT|O_TRUNC) succeeds on a full tmpfs and
-    // install.sh's first printf then dies silently under `set -e` with a
-    // 0-byte log (the CC1 failure mode).
+    // to the backup directory beside the config backups if /var/log/ isn't
+    // writable: read-only rootfs, wedged tmpfs, etc.  See system/log_path_probe.h
+    // for why a real-write probe is needed: open(O_CREAT|O_TRUNC) succeeds on a
+    // full tmpfs and install.sh's first printf then dies silently under `set -e`
+    // with a 0-byte log (the CC1 failure mode).
     //
     // Sizing the headroom: install.sh emits ~20-50 KB on the happy path and
     // up to ~500 KB on a cascading-error path.  On top of that the same
@@ -2404,16 +2393,15 @@ void UpdateChecker::do_install(const std::string& tarball_path, InstallOrigin or
         }
     }
 
-    // Hand our already-probed staging dir to install.sh via TMP_DIR so it does
-    // NOT re-probe its own hardcoded candidate list (which omits the install
-    // dir and dies at mkdir on read-only-/tmp boxes like the OrangePi Zero3).
-    // compute_update_staging_dir() guarantees a dot-prefixed dir OUTSIDE the
-    // install root — never under INSTALL_DIR, which the installer's --update
-    // flow rm -rf's (dotfile loop) and mv's (atomic swap). Only hand it off
-    // when its parent is actually writable; otherwise leave TMP_DIR unset and
-    // let install.sh's own (hardened) detect_tmp_dir probe take over. Computed
-    // + logged on the parent side because logging may not flush from the child
-    // after fork().
+    // Hand our already-probed staging dir to install.sh via TMP_DIR, so it
+    // uses the directory this process picked instead of running its own
+    // detect_tmp_dir probe. compute_update_staging_dir() guarantees a
+    // dot-prefixed dir OUTSIDE the install root, never under INSTALL_DIR,
+    // which the installer's --update flow rm -rf's (dotfile loop) and mv's
+    // (atomic swap). Only hand it off when its parent is actually writable;
+    // otherwise leave TMP_DIR unset and let install.sh's own detect_tmp_dir
+    // probe take over. Computed and logged on the parent side because logging
+    // may not flush from the child after fork().
     const std::string staging_dir = compute_update_staging_dir(tarball_path, install_root);
     const std::string staging_parent = helix::paths::dirname(staging_dir);
     const bool staging_writable = helix::paths::is_writable_dir(staging_parent);
@@ -2488,7 +2476,6 @@ void UpdateChecker::do_install(const std::string& tarball_path, InstallOrigin or
             if (log_fd >= 0)
                 close(log_fd);
         } else if (pid == 0) {
-            // Child: redirect stdout+stderr to log file
             if (log_fd >= 0) {
                 dup2(log_fd, STDOUT_FILENO);
                 dup2(log_fd, STDERR_FILENO);
@@ -2496,11 +2483,10 @@ void UpdateChecker::do_install(const std::string& tarball_path, InstallOrigin or
             }
             // setsid() gives install.sh its own session so it isn't killed by
             // SIGTERM propagation via the process group.  Note: this does NOT
-            // escape the systemd cgroup — install.sh therefore must not rely on
-            // surviving a `systemctl stop helixscreen` mid-install.  The script
-            // handles this by deferring the service stop to a final
-            // `systemctl restart` that systemd completes even if install.sh is
-            // killed during the stop phase (see main() in scripts/lib/installer/main.sh).
+            // escape the systemd cgroup, so install.sh must not rely on
+            // surviving a `systemctl stop helixscreen` mid-install.  On a self-update
+            // the installer stops and starts nothing itself: the restart is this
+            // app's own _exit(0) (see HELIX_SELF_UPDATE below).
             setsid();
             // Tell install.sh this is an in-app self-update so it skips
             // stop_service/start_service on SysV — the watchdog handles restart.
@@ -2510,8 +2496,6 @@ void UpdateChecker::do_install(const std::string& tarball_path, InstallOrigin or
                 setenv("HELIX_UPDATE_PREVIOUS_FILE", previous_file.c_str(), 1);
                 setenv("HELIX_UPDATE_SWAPPED_FILE", swapped_file.c_str(), 1);
             }
-            // Pass the app-validated staging dir (computed on the parent above)
-            // only when its parent is writable; else let the installer probe.
             if (staging_writable) {
                 setenv("TMP_DIR", staging_dir.c_str(), 1);
             }
@@ -2523,7 +2507,6 @@ void UpdateChecker::do_install(const std::string& tarball_path, InstallOrigin or
             // Naming the installer keeps the sentinel through a Moonraker
             // reconnect or an app restart while install.sh still runs.
             write_self_restart_sentinel(static_cast<int>(pid));
-            // Parent: close our copy of the log fd and wait with timeout
             flog_info("[UpdateChecker] Forked install.sh as pid={}, waiting...", pid);
             if (log_fd >= 0)
                 close(log_fd);
@@ -2594,8 +2577,9 @@ void UpdateChecker::do_install(const std::string& tarball_path, InstallOrigin or
             }
         }
 
-        // Read install log: emit to spdlog, and capture the last error/warning
-        // line to show in the UI (the user can't see the log file from the touchscreen).
+        // Read install log: emit it to spdlog, and keep its lines so a failed
+        // install can show the cause in the UI (the user can't see the log file
+        // from the touchscreen).
         {
             struct stat log_stat {};
             if (stat(install_log.c_str(), &log_stat) == 0) {
@@ -2630,7 +2614,6 @@ void UpdateChecker::do_install(const std::string& tarball_path, InstallOrigin or
         // helixscreen-install.log, or logs/ under its state root.
     }
 
-    // Clean up tarball and extracted installer regardless of result
     flog_info("[UpdateChecker] Cleaning up: tarball={} extracted={} (from_tarball={})",
               tarball_path, extracted_dir, extracted_from_tarball);
     std::remove(tarball_path.c_str());
@@ -2652,7 +2635,6 @@ void UpdateChecker::do_install(const std::string& tarball_path, InstallOrigin or
     }
     if (ret != 0 && !swapped_then_failed) {
         flog_error("[UpdateChecker] Install script failed with code {}", ret);
-        // Build a user-visible error message with detail from the install log
         std::string ui_text =
             timed_out ? lv_tr("Installation timed out") : lv_tr("Installation failed");
         const std::string detail = install_failure_detail(install_lines);
@@ -2769,15 +2751,15 @@ void UpdateChecker::finish_install_and_restart(const std::string& install_root,
     // one of them means it never reaches the screen: the last frame the user
     // ever saw was "Installing... Do not power off your printer." while the
     // process was already gone. Hold between the writes so the LVGL thread can
-    // render each, then hand the exit to that thread — the same reason
-    // Application defers handle_external_update_complete() instead of calling
-    // it from the WebSocket callback.
+    // render each, then hand the exit to that thread, the same reason
+    // handle_update_response() queues handle_external_update_complete() instead
+    // of calling it from the WebSocket callback.
     report_download_status(DownloadStatus::Complete, 100,
                            fmt::format(lv_tr("v{} installed! Restarting..."), version));
     std::this_thread::sleep_for(std::chrono::milliseconds(complete_hold_ms_));
 
-    // Restarting (7). update_download_modal.xml has always rendered this state
-    // and documented the 2s/1s transition into it; nothing in C++ ever set it.
+    // Restarting (7): update_download_modal.xml renders this state and
+    // documents the 2s/1s transition into it.
     report_download_status(DownloadStatus::Restarting, 100, "");
     std::this_thread::sleep_for(std::chrono::milliseconds(restart_hold_ms_));
 
@@ -2836,7 +2818,6 @@ void UpdateChecker::perform_update_restart(const std::string& install_root) {
             // execv failed — nothing we can do
             ::_exit(127);
         }
-        // Parent: fall through to _exit(0)
     }
 
     spdlog::info("[UpdateChecker] Restarting to apply update (supervised={})", supervised);
@@ -2956,8 +2937,8 @@ void UpdateChecker::handle_external_update_complete() {
 
     if (!supervised) {
         // No watchdog/systemd — fork+exec the new binary before exiting.
-        // app_get_install_root() strips the " (deleted)" suffix from /proc/self/exe
-        // to get the filesystem path where Moonraker extracted the new binary.
+        // app_get_install_root() works from the executable path stored at
+        // startup, so the binary Moonraker replaced does not change its answer.
         char** argv = app_get_stored_argv();
         std::string install_root = app_get_install_root();
         std::string bin_path = install_root.empty() ? "" : install_root + "/bin/helix-screen";
@@ -3059,7 +3040,7 @@ void UpdateChecker::settle_self_restart_sentinel(bool installed) {
         return;
     }
     // Nothing was installed, so no restart follows: a sentinel left behind would
-    // make helixscreen-update.path skip the restart after a later Moonraker update.
+    // make helixscreen-update.service skip the restart after a later Moonraker update.
     for (const auto& sentinel : self_restart_sentinels()) {
         std::error_code ec;
         std::filesystem::remove(sentinel, ec);
@@ -3102,12 +3083,10 @@ UpdateChecker::find_local_installer(const std::vector<std::string>& extra_search
         search_paths.push_back(p);
     }
 
-    // Resolve the install root via the canonical accessor rather than
-    // re-parsing /proc/self/exe here. app_get_install_root() is the single
-    // source of truth used elsewhere in this file (do_install, get_download_path,
-    // the external-update restart) and additionally handles the /build/bin dev
-    // layout, the " (deleted)" suffix during self-update, and config overrides —
-    // all of which this local readlink block missed.
+    // Resolve the install root through the canonical accessor,
+    // app_get_install_root(): it accepts the /build/bin dev layout, and it
+    // works from the executable path stored at startup, so a self-update does
+    // not change its answer.
     const std::string install_root = app_get_install_root();
     if (!install_root.empty()) {
         search_paths.push_back(install_root + "/" + INSTALLER_FILENAME);
@@ -3193,9 +3172,9 @@ void UpdateChecker::check_for_updates(Callback callback) {
         return;
     }
 
-    // Use mutex for entire operation to prevent race conditions.
-    // This is safe because we join the previous thread before spawning a new one,
-    // so we won't deadlock with the worker thread.
+    // Hold the mutex while reading and changing the check state. It is
+    // released around the join below, because the worker thread's
+    // report_result() takes the same mutex.
     std::unique_lock<std::mutex> lock(mutex_);
 
     if (status_ == Status::Checking) {
@@ -3222,7 +3201,6 @@ void UpdateChecker::check_for_updates(Callback callback) {
             auto status = status_.load();
             // Release lock before dispatching (callback may call back into UpdateChecker)
             lock.unlock();
-            // Dispatch to LVGL thread
             helix::ui::queue_update("UpdateChecker::check_for_updates",
                                     [callback, status, cached]() { callback(status, cached); });
         }
@@ -3251,7 +3229,6 @@ void UpdateChecker::check_for_updates(Callback callback) {
         return;
     }
 
-    // Store callback and reset state - all under lock
     pending_callback_ = callback;
     error_message_.clear();
     status_ = Status::Checking;
@@ -3483,7 +3460,7 @@ bool UpdateChecker::report_play_verdict(ReleaseInfo manifest, const std::string&
 }
 #endif
 
-// Channel-specific fetch methods
+// Channel setting and Moonraker's update entry
 
 bool UpdateChecker::stanza_file_editable(const std::string& file, bool mod_host) {
     if (!mod_host)
@@ -3824,7 +3801,7 @@ void UpdateChecker::restart_moonraker_for_channel(IMoonrakerAPI& api, uint64_t g
 
 UpdateChecker::UpdateChannel UpdateChecker::effective_channel(int stored, bool beta_features) {
     // /update/channel persists independently of /beta_features. Stable and Beta
-    // are both offered on a stock install (settings_updates_overlay.xml), so only
+    // are both offered on a stock install (ui_xml/update_channel_rows.xml), so only
     // Dev is gated here: it fetches from the arbitrary dev_url in the
     // root-owned update_urls.json rather than a published channel, and its
     // picker appears only with beta unlocked.
@@ -4079,7 +4056,7 @@ void UpdateChecker::settle_sentinel_after_connect(helix::IMoonrakerClient& clien
         spdlog::info("[UpdateChecker] Keeping the self-restart sentinel: install.sh is running");
         return;
     }
-    // helixscreen-update.path checks for the sentinel ten seconds after the
+    // helixscreen-update.service checks for the sentinel ten seconds after the
     // tree changes. A sentinel written moments ago (a rollback's restore) is
     // still answering that check, so it is removed once that has passed.
     for (const auto& sentinel : sentinels) {
@@ -4177,11 +4154,12 @@ void UpdateChecker::start_auto_check() {
     }
 
     // A machine that can check but cannot install. Report it: in aggregate it shows as a cohort of
-    // installs that never once fetched a manifest. Emitted here rather than from init() because
-    // TelemetryManager::init() runs after UpdateChecker::init() (application.cpp),
-    // and after the auto_check_timer_ guard so a Moonraker reconnect does not
-    // re-send it. Firmware-managed installs returned above and are not reported:
-    // that is a deliberate configuration, not a fault.
+    // installs that never once fetched a manifest. Emitted here rather than from init()
+    // (src/application/application_startup.cpp#init_process_services), because
+    // TelemetryManager::init() runs after UpdateChecker::init(), and after the
+    // auto_check_timer_ guard so a Moonraker reconnect does not re-send it.
+    // Firmware-managed installs returned above and are not reported: that is a
+    // deliberate configuration, not a fault.
     //
     // The context is a SHAPE, not a path. install_root embeds a username and
     // record_error()'s contract is pre-defined strings only; which of the two
@@ -4202,7 +4180,7 @@ void UpdateChecker::start_auto_check() {
 
     spdlog::info("[UpdateChecker] Starting auto-check (15s initial delay, 24h periodic)");
 
-    // One-shot 15s timer for initial check after startup
+    // 15s before the first check; the callback then makes it repeat every 24h.
     auto_check_timer_ = lv_timer_create(
         [](lv_timer_t* timer) {
             auto* self = static_cast<UpdateChecker*>(lv_timer_get_user_data(timer));
@@ -4263,7 +4241,6 @@ void UpdateChecker::start_auto_check() {
                 helix::publish_ui_request({helix::UiRequestKind::ShowUpdateNotification});
             });
 
-            // Convert to 24h periodic timer
             lv_timer_set_period(timer, 24u * 60u * 60u * 1000u);
             lv_timer_reset(timer);
         },
@@ -4447,6 +4424,7 @@ UpdateChecker::ManifestFetch UpdateChecker::fetch_verified_manifest(const std::s
     return ManifestFetch::Ok;
 }
 
+// Channel-specific fetch methods
 bool UpdateChecker::fetch_stable_release(ReleaseInfo& info, std::string& error) {
     // Try R2 CDN first (manifest has version/assets, but notes may be sparse)
     const auto r2 = fetch_r2_manifest("stable", info, error);
@@ -4554,7 +4532,6 @@ bool UpdateChecker::fetch_beta_line_release(ReleaseInfo& info, std::string& erro
 }
 
 bool UpdateChecker::fetch_dev_release(ReleaseInfo& info, std::string& error) {
-    // If dev_url is explicitly set, use it directly (backward compat)
     std::string dev_url = cached_dev_url_;
     if (!dev_url.empty()) {
         if (dev_url.find("http://") != 0 && dev_url.find("https://") != 0) {
@@ -4569,7 +4546,6 @@ bool UpdateChecker::fetch_dev_release(ReleaseInfo& info, std::string& error) {
                ManifestFetch::Ok;
     }
 
-    // No explicit dev_url -- use R2 default
     return fetch_r2_manifest("dev", info, error) == ManifestFetch::Ok;
 }
 
@@ -4623,7 +4599,6 @@ void UpdateChecker::report_result(Status status, std::optional<ReleaseInfo> info
         callback = pending_callback_;
     }
 
-    // Dispatch to LVGL thread for subject updates and callback
     spdlog::debug("[UpdateChecker] Dispatching to LVGL thread");
     async_lifetime_.defer(
         "UpdateChecker::do_check_complete", [this, callback, status, info, error]() {
