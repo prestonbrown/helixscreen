@@ -653,8 +653,6 @@ class PrintStatusWidget : public PanelWidget {
     // fires, and a captured value would overwrite it.
     void defer_apply_active_thumbnail();
     void apply_active_thumbnail();
-    void update_idle_compact_mode();
-    void update_active_layout_mode();
     // Apply the imperative print-card row/column flex layout for is_column_.
     // Called from on_size_changed and attach() (recycled-instance re-sync, #1109).
     void apply_card_layout();

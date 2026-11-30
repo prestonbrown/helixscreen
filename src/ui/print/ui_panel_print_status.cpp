@@ -434,9 +434,10 @@ PrintStatusPanel::PrintStatusPanel(PrinterState& printer_state, IMoonrakerAPI* a
 
     // Subscribe to the shared print thumbnail path. ActivePrintMediaManager is
     // its sole writer; this panel only reads it.
-    // Use Dispatch::Immediate: the handler only calls lv_image_set_src
-    // (no observer lifecycle changes), and set_print_thumbnail is always called
-    // from the UI thread via queue_update.
+    // Use Dispatch::Immediate: the handler only hands the path to the preview
+    // controller, which records it and sets the idle thumbnail (no observer
+    // lifecycle changes), and set_print_thumbnail is always called from the UI
+    // thread via queue_update.
     print_thumbnail_path_observer_ = ui::observe<const char*>(
         printer_state_.print_state().get_print_thumbnail_path_subject(), this,
         [](PrintStatusPanel* self, const char* path) {

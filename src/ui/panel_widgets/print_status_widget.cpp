@@ -383,7 +383,8 @@ void PrintStatusWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
         },
         printer_state_.get_subjects_lifetime());
 
-    spdlog::debug("[PrintStatusWidget] Subscribed to print state/progress/time/thumbnail/runout");
+    spdlog::debug(
+        "[PrintStatusWidget] Subscribed to print state/thumbnail/runout/job_queue/connection");
 
     // Check initial print state. The active widgets exist only while a print holds the
     // machine, so the idle thumbnail is what proves the tree is this widget's.
@@ -438,8 +439,7 @@ void PrintStatusWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
 
     // Explicit visibility pass — observer fires may be deferred; ensure correct
     // Library/Detailed sibling is shown immediately on attach.
-    update_idle_compact_mode();
-    update_active_layout_mode();
+    update_view_subject();
 
     // Sync the imperative print-card flex layout to the persisted is_column_.
     // Instances are recycled across rebuilds onto a fresh component whose default
@@ -604,8 +604,7 @@ void PrintStatusWidget::on_size_changed(int /*colspan*/, int /*rowspan*/, int wi
     bool compact = (width_band == 0);
     if (compact != is_compact_) {
         is_compact_ = compact;
-        update_idle_compact_mode();
-        update_active_layout_mode();
+        update_view_subject();
     }
 
     if (!print_card_layout_ || !print_card_thumb_wrap_) {
@@ -747,16 +746,6 @@ void PrintStatusWidget::bind_active_branch() {
                                       lv_xml_get_subject(nullptr, "print_status_nozzle_target"));
     bed_icon_binder_.bind(widget_obj_, printer_state_, helix::HeaterType::Bed);
     chamber_icon_binder_.bind(widget_obj_, printer_state_, helix::HeaterType::Chamber);
-}
-
-// Both only call update_view_subject(). They stay as two names so the call
-// sites (attach, on_size_changed, set_config, the picker's layout buttons)
-// read as the mode change being answered.
-void PrintStatusWidget::update_idle_compact_mode() {
-    update_view_subject();
-}
-void PrintStatusWidget::update_active_layout_mode() {
-    update_view_subject();
 }
 
 // Print Card Click Handler
@@ -1422,8 +1411,7 @@ void PrintStatusWidget::set_config(const nlohmann::json& config) {
     }
     // Re-apply layout visibility — layout_style may have changed.
     if (widget_obj_) {
-        update_idle_compact_mode();
-        update_active_layout_mode();
+        update_view_subject();
     }
 }
 
@@ -1652,8 +1640,7 @@ void PrintStatusWidget::ConfigurePicker::select_layout(const char* style) {
     owner_.config_["layout_style"] = style;
     apply_state();
     // Apply to the live widget immediately so the user sees the swap behind the picker overlay.
-    owner_.update_idle_compact_mode();
-    owner_.update_active_layout_mode();
+    owner_.update_view_subject();
 }
 
 void PrintStatusWidget::ConfigurePicker::on_backdrop_clicked() {

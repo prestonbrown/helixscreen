@@ -38,9 +38,6 @@ class HeaterTempWidget : public TiledPanelWidget {
 
     struct Config {
         const char* widget_id; // PanelWidget id() (e.g. "bed_temperature")
-        const char* icon_name; // icon glyph name (nothing reads it; icon lookup
-                               // goes through HeaterIconBinder's own
-                               // default_icon_name(heater))
         const char* log_tag;   // spdlog prefix, e.g. "[BedTempWidget]"
         TempGraphOverlay::Mode mode;
         SubjectGetter temp_getter;   // current temperature subject (exercised by tests)
