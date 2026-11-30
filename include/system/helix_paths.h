@@ -132,10 +132,11 @@ std::string home();
  * @brief Ordered cache-base candidates: $XDG_CACHE_HOME (if set), then
  *        home()+"/.cache" (if home is usable). May be empty.
  *
- * Base directories only — callers append "/helix/<subdir>" and try each in
- * order. Returning BOTH (rather than just the first) preserves the original
- * two-step fallback in app_globals.cpp get_helix_cache_dir (steps 4/5): if the XDG dir can't
- * be created, callers still fall through to $HOME/.cache before the next step.
+ * Base directories only: callers append "/helix/<subdir>" and try each in
+ * order. Returning BOTH (rather than just the first) preserves the two-step
+ * fallback in get_helix_cache_dir (`src/settings/helix_cache_dir.cpp#get_helix_cache_dir`,
+ * steps 4 and 5 of its cascade): if the XDG dir can't be created, callers
+ * still fall through to $HOME/.cache before the next step.
  */
 std::vector<std::string> xdg_cache_bases();
 

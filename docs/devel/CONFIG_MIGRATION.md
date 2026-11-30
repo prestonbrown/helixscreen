@@ -35,7 +35,7 @@ Every config file has an integer `config_version` at the root level:
 The current version is defined in `config.h`:
 
 ```cpp
-static constexpr int kCurrentConfigVersion = 36;
+static constexpr int kCurrentConfigVersion = 37;
 static constexpr int kMinMigratableConfigVersion = 9;
 ```
 
@@ -126,7 +126,7 @@ Steps from v21 on have a dedicated test each, `tests/unit/test_config_migration_
 | **No config file** | `get_default_config()` creates one with `config_version = kCurrentConfigVersion`. No migrations run. |
 | **Existing config, no `config_version` and no printer** | Installer-seeded keys only: no `/printer`, and no printer object under `/printers` (e.g. `{"update":{"channel":1}}`, or the per-printer seed's `input`/`display` blocks). Treated as a fresh install: `get_default_config()` with the seeded keys laid over it by `merge_patch`, stamped CURRENT, so no migration runs over the seeded values. |
 | **Existing config, no `config_version`** | Treated as version 0: a shipped preset (`assets/config/presets/*.json`), a tarball default, an installer seed holding a printer, or a user config from before v0.9.11 (the first release to stamp `config_version`). A rolling backup with a real version replaces it if one exists; otherwise `normalize_versionless_document()` moves the single `/printer` into the `/printers` map and the chain runs from v9. |
-| **Existing config, `config_version` 1-8** | Below the floor. Copied to `settings.json.pre-migration`, one warning logged, and replaced by `get_default_config()`, the same defaults a missing config gets. |
+| **Existing config, `config_version` 1-8** | Below the floor. Copied to `settings.json.pre-migration`, one warning logged, then replaced by `get_default_config()` with the active printer's `moonraker_host`, `moonraker_port` and `moonraker_api_key` and `/update/channel` carried over (`src/settings/config.cpp#carry_across_migration_floor`). When the copy cannot be written, the document is left unmigrated and unstamped for the next boot. |
 | **Existing config, `config_version = 9`** | Only migrations after v9 run (v9->v10, ...). |
 | **Existing config, `config_version = CURRENT`** | No migrations run. |
 
@@ -144,12 +144,16 @@ Steps from v21 on have a dedicated test each, `tests/unit/test_config_migration_
       If 0 < version < CURRENT and the document came from disk, copy
       settings.json to settings.json.pre-migration first
    b. If 0 < version < kMinMigratableConfigVersion: replace with defaults, stop
-   c. If version == 0: normalize_versionless_document() (/printer -> /printers)
+   c. If version == 0: a fresh-install marker beside settings.json
+      (kFreshInstallMarker) keeps the packaged config as shipped; without the
+      marker, a rolling backup with a real version replaces a tarball default.
+      Then normalize_versionless_document() (/printer -> /printers)
    d. Run each kMigrations row whose to_version > version, in order
    e. Set config_version = kCurrentConfigVersion
 4. Ensure required sections exist with defaults (printer, display, input, etc.).
    A /printers map with no printer object gets the default printer, except in
-   a config from a newer build, which is left as written
+   a config from a newer build, which is left as written. A legacy root-level
+   preset marker moves under the active printer (lift_root_preset())
 5. Save to disk if anything changed
 ```
 
@@ -296,7 +300,7 @@ Run HelixScreen with `-vv` (DEBUG) to see migration log output:
 [Config] Versionless config: restructured /printer to /printers/default
 ```
 
-If a config file is corrupt (unparseable JSON), `init()` backs it up as `settings.json.corrupt` and creates a fresh default config.
+If a config file is corrupt (unparseable JSON), `init()` sets it aside as `settings.json.corrupt`, restores the newest parseable file of the rolling backup chain, and only starts from `get_default_config()` when none parses (`src/settings/config.cpp#recover_config_from_backup_or_defaults`).
 
 ---
 

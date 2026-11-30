@@ -394,11 +394,17 @@ std::function<void()> get_wizard_cancel_callback();
  * Determines best location for cache/temp files with priority:
  * 1. HELIX_CACHE_DIR env var + /<subdir>
  * 2. Config /cache/base_directory + /<subdir>
- * 3. Platform-specific (compile-time):
- *    - AD5M:  /data/.helixscreen/cache/<subdir>
- *    - K1:    /usr/data/helixscreen-state/cache/<subdir>
- *    - K2:    /mnt/UDISK/helixscreen-state/cache/<subdir>, then /usr/data
+ * 3. Platform-specific (compile-time): the board's state roots, each with
+ *    /cache/<subdir> appended (board_state_roots(),
+ *    `src/settings/helix_cache_dir.cpp#board_state_roots`):
+ *    - AD5M:  /data/.helixscreen
+ *    - CC1:   /user-resource/helixscreen-state
+ *    - K1:    /usr/data/helixscreen-state
+ *    - K2:    /mnt/UDISK/helixscreen-state, then /usr/data/helixscreen-state
  *             (/usr/data is the small root overlay on the K2, not user storage)
+ *    - AD5X, Creator 5, Creator 5 Pro: /srv/helixscreen-state, or
+ *             /opt/config/mod_data/helixscreen-state under Forge-X
+ *    - Snapmaker U1: /userdata/helixscreen-state
  * 4. XDG_CACHE_HOME/helix/<subdir>
  * 5. $HOME/.cache/helix/<subdir>
  * 6. /var/tmp/helix_<subdir>

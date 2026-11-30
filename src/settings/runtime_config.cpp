@@ -103,12 +103,10 @@ bool RuntimeConfig::hot_reload_enabled() {
 }
 
 bool RuntimeConfig::should_show_runout_modal() const {
-    // If explicitly forced via env var, always show
     if (std::getenv("HELIX_FORCE_RUNOUT_MODAL") != nullptr) {
         return true;
     }
 
-    // Suppress during wizard setup
     if (is_wizard_active()) {
         spdlog::debug("[RuntimeConfig] Suppressing runout modal - wizard active");
         return false;

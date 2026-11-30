@@ -179,7 +179,7 @@ static int validate_timeout_option(int value, const int (&options)[N], int defau
                                    const char* setting_name) {
     for (size_t i = 0; i < N; ++i) {
         if (options[i] == value) {
-            return value; // Valid
+            return value;
         }
     }
 
@@ -482,7 +482,6 @@ bool DisplaySettingsManager::get_dark_mode() const {
 void DisplaySettingsManager::set_dark_mode(bool enabled) {
     spdlog::info("[DisplaySettingsManager] set_dark_mode({})", enabled);
 
-    // Guard: Check if requested mode is supported
     if (enabled && !helix::active_theme().supports_dark()) {
         spdlog::warn("[DisplaySettingsManager] Cannot enable dark mode - theme doesn't support it");
         return;
@@ -508,7 +507,6 @@ bool DisplaySettingsManager::is_dark_mode_available() const {
 }
 
 void DisplaySettingsManager::on_theme_changed() {
-    // Check what modes the current theme supports
     bool supports_dark = helix::active_theme().supports_dark();
     bool supports_light = helix::active_theme().supports_light();
 
@@ -582,7 +580,7 @@ int DisplaySettingsManager::get_theme_index() const {
             return static_cast<int>(i);
         }
     }
-    return 0; // Default to first theme
+    return 0;
 }
 
 void DisplaySettingsManager::set_theme_by_index(int index) {
@@ -591,7 +589,6 @@ void DisplaySettingsManager::set_theme_by_index(int index) {
     if (index >= 0 && index < static_cast<int>(themes.size())) {
         set_theme_name(themes[index].filename);
 
-        // Update subject so UI reflects the change
         lv_subject_set_int(&theme_preset_subject_, index);
     }
 }

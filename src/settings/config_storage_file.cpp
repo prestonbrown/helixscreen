@@ -92,7 +92,8 @@ class FileConfigStorage : public ConfigStorage {
     }
 
     bool read_only() override {
-        // Write-probe, moved verbatim from Config::init() (lines 1340-1359).
+        // A directory that refuses a new file (EROFS or EACCES) is read-only even
+        // when the config file itself is writable; any other outcome is writable.
         std::string probe_path = hfs::join_path(hfs::parent_path(path_), ".helix-write-probe");
         helix::text_io::File probe = helix::text_io::open_file(probe_path, "wb");
         if (!probe) {

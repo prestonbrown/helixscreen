@@ -223,7 +223,8 @@ class Config {
      * Loads JSON configuration file and sets up default printer path.
      * Creates config file with defaults if it doesn't exist.
      *
-     * @param config_path Absolute path to JSON configuration file
+     * @param config_path Path to the JSON configuration file (the shipped
+     *                    callers pass the relative "config/settings.json")
      */
     void init(const std::string& config_path);
 
@@ -396,8 +397,6 @@ class Config {
      *
      * Non-vivifying. Returns an empty vector when the path is absent, is not
      * an array, or holds no string elements; non-string elements are skipped.
-     * Collapses the "probe-then-iterate string array" block that was
-     * hand-rolled at ~10 call sites.
      *
      * @param json_path JSON pointer path
      * @return String elements of the array at path (empty if absent/not an array)
@@ -421,8 +420,8 @@ class Config {
     /**
      * @brief Save current configuration to file
      *
-     * Writes in-memory config to disk with pretty formatting.
-     * Includes error handling and validation.
+     * Writes the in-memory config through the storage backend and refreshes
+     * the rolling backup. Nothing is validated here.
      *
      * @return true if save succeeded, false on error
      */
@@ -434,7 +433,8 @@ class Config {
      * Returns JSON pointer prefix for the printer configuration.
      * Useful for constructing full paths to printer settings.
      *
-     * @return JSON pointer prefix ("/printer/")
+     * @return JSON pointer prefix ("/printers/<id>/", or "/printers/default/"
+     *         with no active printer)
      */
     std::string df() const;
 
@@ -479,10 +479,13 @@ class Config {
     /**
      * @brief Load a preset file and merge hardware config into active printer
      *
-     * Loads assets/config/presets/{preset_name}.json relative to the data root.
-     * Merges the preset's "printer" section (fans, heaters, temp_sensors, leds,
-     * hardware, filament_sensors, default_macros) into the active printer config.
-     * Only applies when wizard_completed is false for the active printer.
+     * Loads presets/<preset_name>.json, from the writable directory or the
+     * shipped seed bundle. Merges the preset's "printer" section (fans, heaters,
+     * temp_sensors, leds, hardware, filament_sensors, default_macros) into the
+     * active printer config. The full merge runs only for a printer that is not
+     * provisioned (its wizard has not completed and this preset was never merged
+     * into it); a provisioned printer still gets the filament_sensors,
+     * default_macros and role entries it lacks.
      *
      * @param preset_name Name of the preset (without .json extension)
      * @return true if preset was loaded and merged, false if skipped or error
@@ -495,8 +498,8 @@ class Config {
     /**
      * @brief Check if first-run wizard is required
      *
-     * Wizard is required if printer configuration is incomplete
-     * (missing IP, port, or API key).
+     * True while wizard_completed is false or absent: the active printer's
+     * own flag first, then the root-level one.
      *
      * @return true if wizard should run, false otherwise
      */
@@ -541,9 +544,9 @@ class Config {
      * @brief Check if beta features are enabled
      *
      * Beta features are gated behind this flag to allow testing
-     * before public release. Returns true if:
-     * - "beta_features" config key is true, OR
-     * - Running in --test mode (RuntimeConfig)
+     * before public release. Reads the "beta_features" config key: true when it
+     * is true, false when it is false, and when it is absent true in --test mode
+     * (RuntimeConfig) and false otherwise.
      *
      * @return true if beta features should be available
      */
@@ -618,7 +621,8 @@ class Config {
     /**
      * @brief Remove a printer configuration
      *
-     * If the removed printer is the active one, active_printer_id is cleared.
+     * The last printer cannot be removed. When the removed printer is the active
+     * one, the first printer object left becomes active.
      *
      * @param printer_id Slug ID of the printer to remove
      */

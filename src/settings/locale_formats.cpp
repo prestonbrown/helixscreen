@@ -148,7 +148,8 @@ enum class ModifiedDatePatternGroup {
 };
 
 // The user's date order picks the arrangement; the language only supplies the
-// names and the punctuation German writes ("28. Feb.").
+// names and its own flourishes within it (German's "28. Feb.", the "de" of
+// Spanish and Portuguese, CJK numerals for a year-first date).
 static DatePatternGroup get_date_pattern(const std::string& lang) {
     // Dates are formatted off the main thread too, so this reads only the atomic
     // saved order; unsaved, the order is the language this module formats in.
@@ -453,7 +454,6 @@ std::string format_localized_short_date(const struct tm* tm_info) {
     int mm = tm_info->tm_mon + 1;
     int yy = tm_info->tm_year + 1900;
 
-    // Show year when date is not from the current year
     time_t now = time(nullptr);
     struct tm now_tm {};
     localtime_r(&now, &now_tm);

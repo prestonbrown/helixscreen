@@ -135,7 +135,9 @@ struct RuntimeConfig {
      * @brief Check if debug touch visualization is enabled
      *
      * When enabled, a ripple effect is drawn at each touch point for debugging
-     * touch accuracy and hit areas. Enabled via --debug-touches flag.
+     * touch accuracy and hit areas. Enabled by the --debug-touches flag, by
+     * HELIX_DEBUG_TOUCH or HELIX_DEBUG_TOUCHES in the environment, or by the
+     * settings_debug_touches setting.
      *
      * @return true if debug touch visualization is enabled
      */

@@ -68,7 +68,6 @@ static void move_single_printer_under_printers(json& config) {
         return;
     }
 
-    // Skip if no old /printer section exists
     const json* printer_obj = helix::json_util::find_object(config, "printer");
     if (printer_obj == nullptr) {
         return;
@@ -105,17 +104,14 @@ static void move_single_printer_under_printers(json& config) {
         config.erase("panel_widgets");
     }
 
-    // Copy root-level wizard_completed into the printer entry
     if (config.contains("wizard_completed")) {
         printer_data["wizard_completed"] = config["wizard_completed"];
         // Keep root-level for backward compatibility
     }
 
-    // Create the new printers map and set the active printer
     config["printers"] = {{slug, printer_data}};
     config["active_printer_id"] = slug;
 
-    // Remove the old singular "printer" key
     config.erase("printer");
 
     // Migrate /display/printer_image to per-printer /printers/{id}/printer_image
@@ -216,7 +212,6 @@ static void migrate_v10_to_v11(json& config, const std::string& /*config_path*/)
     for (const auto& heater : {"extruder", "heater_bed"}) {
         if (helix::json_util::find_path(config, "calibration", "pid_history", heater,
                                         "heat_rate")) {
-            // Copy to new location if not already present
             const bool dest_exists = helix::json_util::find_path(config, "thermal", "rates", heater,
                                                                  "heat_rate") != nullptr;
 
@@ -322,24 +317,22 @@ static void restore_backlight_off_sleep(json& config, const char* log_tag) {
     }
 }
 
-/// Repair stale AD5X display settings from the pre-#431 preset. The original AD5X
-/// preset (#235) set sleep_backlight_off=false under the assumption that backlight
-/// power-off prevented wake-on-touch. #431 corrected this after hardware verification.
-/// Users whose wizard ran between those commits still have the stale combination
-/// (backlight never turns off at sleep).
+/// Repair the AD5X display pair that the preset shipped before #431 wrote (#235):
+/// a config provisioned from it carries sleep_backlight_off=false, so the
+/// backlight never turns off at sleep. The preset sets it true, since backlight
+/// power-off does not block wake-on-touch.
 static void migrate_v12_to_v13(json& config, const std::string& /*config_path*/) {
     // VENDOR_OK: a migration freezes the printers it repairs
     if (config_names_printer(config, "ad5x", "FlashForge Adventurer 5X"))
         restore_backlight_off_sleep(config, "Migration v13");
 }
 
-/// Fold legacy telemetry_config.json into settings.json. The previous
-/// architecture had two sources of truth for /telemetry_enabled: TelemetryManager
-/// owned telemetry_config.json; SystemSettingsManager owned settings.json's
-/// /telemetry_enabled. A sync line in application.cpp clobbered the former
-/// with the latter on every startup, silently disabling telemetry for users
-/// whose settings.json had never had the key set. This migration preserves
-/// whatever state telemetry_config.json held and then retires the file.
+/// Fold legacy telemetry_config.json into settings.json. A config below this
+/// version can carry the sidecar, from the builds where the telemetry choice had
+/// two homes: TelemetryManager's telemetry_config.json and settings.json's
+/// /telemetry_enabled, with a startup sync that copied the latter over the former.
+/// The sidecar is therefore the record to trust when the key is missing: this
+/// migration imports it and retires the file.
 static void migrate_v13_to_v14(json& config, const std::string& config_path) {
     // If /telemetry_enabled is already in settings.json, no migration needed —
     // but still delete the legacy file below if it exists.
@@ -378,12 +371,11 @@ static void migrate_v13_to_v14(json& config, const std::string& config_path) {
     }
 }
 
-/// v14→v15: Re-apply AD5X sleep preset for users whose printer-identify wizard
-/// ran AFTER the v12→v13 migration. The wizard (pre-fix) force-wrote the stale
-/// pre-#431 display config on every confirmation, undoing the v13 restore for
-/// any AD5X user who ran it. The wizard block has been removed in the same
-/// release that introduces this migration. Detection condition is identical to
-/// v12→v13 so the fix is idempotent if the wizard is re-run on an older build.
+/// v14→v15: Re-apply the v12→v13 AD5X sleep repair. A config at version 14 can
+/// carry the pre-#431 display pair again: the printer-identify wizard of the
+/// builds that wrote that version set it on every confirmation. Detection
+/// condition is identical to v12→v13, so the repair is idempotent, and a wizard
+/// run by such a build cannot leave the pair unrepaired.
 static void migrate_v14_to_v15(json& config, const std::string& /*config_path*/) {
     // VENDOR_OK: a migration freezes the printers it repairs
     if (config_names_printer(config, "ad5x", "FlashForge Adventurer 5X"))
@@ -398,9 +390,12 @@ static void migrate_v14_to_v15(json& config, const std::string& /*config_path*/)
 /// leaving a slightly expensive screensaver running on their preferred setting.
 static void migrate_v15_to_v16(json& config, const std::string& /*config_path*/) {
 #if defined(HELIX_SPLASH_ONLY) || defined(HELIX_WATCHDOG)
-    // Splash and watchdog don't render the screensaver and don't link the
-    // PlatformCapabilities object code. The version still advances; the next
-    // helix-screen run will surface the migration notice if applicable.
+    // Neither binary renders the screensaver, and the tier lookup is compiled
+    // out of both (current_tier_for_migration()). The splash never loads the
+    // config through Config. The watchdog does, in the child that shows the
+    // crash dialog, and that init() saves the stamped version: the step is
+    // spent when that child opens a config older than this step before
+    // helix-screen does.
     (void)config;
 #else
     using helix::PlatformTier;
@@ -428,12 +423,12 @@ static void migrate_v15_to_v16(json& config, const std::string& /*config_path*/)
 #endif
 }
 
-/// v16 → v17: Rename retired Voron printer image IDs (#964). The 0.2 and 2.4r2 PNGs
-/// were replaced by voron-v0 / voron-v2 on disk; auto-detect users are covered by
-/// the printer_database.json update, but anyone who manually picked the old image
-/// in the Printer Image overlay has "shipped:voron-24r2" or "shipped:voron-0-2"
-/// frozen in their per-printer printer_image setting and would render the
-/// generic-CoreXY fallback after upgrade.
+/// v16 → v17: Rename retired Voron printer image IDs (#964). The shipped images
+/// are voron-v0 / voron-v2; a config that picked the retired voron-24r2 or
+/// voron-0-2 by hand in the Printer Image overlay holds "shipped:voron-24r2" or
+/// "shipped:voron-0-2" in its per-printer printer_image and renders the
+/// generic-CoreXY fallback. Auto-detected printers take the new name from
+/// printer_database.json.
 static void migrate_v16_to_v17(json& config, const std::string& /*config_path*/) {
     static const std::vector<std::pair<std::string, std::string>> renames = {
         {"shipped:voron-24r2", "shipped:voron-v2"},
@@ -477,14 +472,15 @@ static bool records_finished_wizard(const json& config) {
            helix::json_util::safe_bool(*printer, "wizard_completed", false);
 }
 
-/// v17 → v18: After the #943/#986 touch-scaling fix, the DRM/fbdev backends apply
-/// evdev linear scaling to MT-only digitizers (e.g. Qidi Q2: 800x480 controller on a
-/// 480x272 panel). Any affine calibration captured before the fix was computed in the
-/// wrong (unscaled) coordinate space and would re-break touch on upgrade. We cannot
-/// distinguish a stale capacitive affine from a legitimate resistive one in JSON alone
-/// (large coefficients are valid for resistive panels), so set a one-shot
-/// recheck_pending flag here; the display backend decides at boot — when it knows the
-/// device's resistive/capacitive nature and live ABS range — whether to invalidate.
+/// v17 → v18: The DRM/fbdev backends apply evdev linear scaling to MT-only
+/// digitizers (#943, #986; e.g. Qidi Q2: 800x480 controller on a 480x272 panel).
+/// Any affine calibration captured by a build without that scaling was computed
+/// in the wrong (unscaled) coordinate space and would re-break touch on upgrade.
+/// We cannot distinguish a stale capacitive affine from a legitimate resistive one
+/// in JSON alone (large coefficients are valid for resistive panels), so set a
+/// one-shot recheck_pending flag here; the display backend decides at boot, when
+/// it knows the device's resistive/capacitive nature and live ABS range, whether
+/// to invalidate.
 ///
 /// A versionless document whose wizard never completed is a shipped preset or an
 /// installer seed: its calibration came from a known-good matrix solved for the
@@ -545,10 +541,10 @@ static void migrate_v18_to_v19(json& config, const std::string& /*config_path*/)
 ///
 /// Array elements are deliberately left alone: erasing one shifts every later
 /// index, and no config consumer treats a null array slot as removable.
-/// Audited 2026-07-25 — no config setting uses null as a meaningful tri-state
-/// value; every `.is_null()` check on config data (hardware_validator,
-/// panel_widget_config, config.cpp's own default-filling) means "absent, use
-/// the default", which is exactly what erasing the key produces.
+/// No config setting uses null as a meaningful tri-state value; every
+/// `.is_null()` check on config data (hardware_validator, panel_widget_config,
+/// config.cpp's own default-filling) means "absent, use the default", which is
+/// exactly what erasing the key produces.
 static int strip_null_leaves(json& node) {
     int removed = 0;
     if (node.is_object()) {
@@ -598,11 +594,10 @@ static bool has_any_value(const json& node) {
 /// the /led orphan, so the erase only sticks because the fold is not done there.
 ///
 /// The /printer erase matters beyond tidiness: normalize_versionless_document() gates on
-/// `config.contains("printer") && config["printer"].is_object()`, so a
-/// resurrected /printer node would be split into a bogus printers/default entry
-/// if that migration ever re-ran.
+/// a root /printer object (find_object()), so a resurrected /printer node would be
+/// split into a bogus printers/default entry if that migration ever re-ran.
 static void migrate_v19_to_v20(json& config, const std::string& /*config_path*/) {
-    // --- 1. Fold any real legacy /led values into the active printer ---
+    // 1. Fold any real legacy /led values into the active printer
     //
     // Resolve the fold target exactly the way Config::init() resolves the active
     // printer, INCLUDING its "active_printer_id is empty or dangling → take the
@@ -636,11 +631,11 @@ static void migrate_v19_to_v20(json& config, const std::string& /*config_path*/)
         }
     }
 
-    // --- 2. Erase the orphan top-level nodes ---
+    // 2. Erase the orphan top-level nodes
     //
     // Only ever erase a node we have finished with. Erasing unconditionally
-    // destroyed the whole /led block whenever the fold above was skipped (no
-    // printers map at all, for instance) — the user's settings deleted with
+    // would destroy the whole /led block whenever the fold above is skipped (no
+    // printers map at all, for instance), the user's settings deleted with
     // nothing put in their place. If there is still something of value in there,
     // leave it: a later boot that can resolve a printer gets another chance.
     if (config.contains("led")) {
@@ -665,7 +660,7 @@ static void migrate_v19_to_v20(json& config, const std::string& /*config_path*/)
         }
     }
 
-    // --- 3. Strip the null leaves left behind by vivifying probes ---
+    // 3. Strip the null leaves left behind by vivifying probes
     int removed = strip_null_leaves(config);
     if (removed > 0) {
         spdlog::info("[Config] Migration v20: removed {} null config leaf/leaves", removed);
@@ -788,10 +783,11 @@ static int fan_out_to_printers(json& config, const std::string& root_path,
         ++copied;
     }
 
-    // Only retire the root key once it has somewhere to live. The shipped
-    // template's printers map holds nothing but `show_printer_switcher`, so a
-    // fresh install really can reach here with no printer to fan out into;
-    // erasing then would destroy the setting outright.
+    // Only retire the root key once it has somewhere to live. A versionless
+    // document with no printer object reaches the chain with /printers holding
+    // only show_printer_switcher (normalize_versionless_document() writes it), so
+    // there really can be no printer to fan out into; erasing then would destroy
+    // the setting outright.
     if (printers_seen == 0) {
         return 0;
     }
@@ -868,8 +864,8 @@ static void collapse_scanner_to_root(json& config) {
 ///   upgrade.
 /// * scanner/* describes a USB or Bluetooth device attached to the host running
 ///   HelixScreen, not to any printer, so it moves to the root.
-/// * /console/filter_user_{add,remove} stay exactly where they are. They became
-///   the global layer of a two-layer read (a per-printer layer now sits beside
+/// * /console/filter_user_{add,remove} stay exactly where they are. They are
+///   the global layer of a two-layer read (a per-printer layer sits beside
 ///   them), so no data moves.
 static void migrate_v20_to_v21(json& config, const std::string& /*config_path*/) {
     const int toolhead_copies =
@@ -889,15 +885,15 @@ static void migrate_v20_to_v21(json& config, const std::string& /*config_path*/)
     collapse_scanner_to_root(config);
 }
 
-/// Migration v21→v22: the two filament settings that were still read
-/// per-printer but stored at the root.
+/// Migration v21→v22: the two filament settings read per-printer that an older
+/// build could leave stored at the root.
 ///
 /// Both are read as `df() + "filament/..."`, i.e. under /printers/<id>/, so a
-/// value at the root was never consulted. On a real K2 Plus the root held
-/// {"color_rgb": 16711680, "material": "PETG"} - a red PETG spool from months
-/// earlier - while the live ASA-GF sat in the printer's own node. Harmless as
-/// long as nothing reads it, and exactly the kind of thing that bites the day
-/// something does.
+/// value at the root is never consulted and silently goes stale: a real K2 Plus
+/// config carried a months-old red PETG spool at the root ({"color_rgb":
+/// 16711680, "material": "PETG"}) while the live ASA-GF sat in the printer's own
+/// node. Harmless as long as nothing reads it, and exactly the kind of thing
+/// that bites the day something does.
 ///
 /// fan_out_to_printers() is the right shape for both: a printer that already
 /// holds a real value keeps it (so the live spool above survives untouched),
@@ -927,8 +923,8 @@ static void migrate_v21_to_v22(json& config, const std::string& /*config_path*/)
     }
 }
 
-/// Migration v22→v23: the Macro Button widget's per-instance run gate changed
-/// polarity and name.
+/// Migration v22→v23: rename the Macro Button widget's per-instance run gate and
+/// flip its polarity.
 ///
 /// The old key "skip_param_prompt" (default false) suppressed only the
 /// parameter-entry modal; the Settings → Safety confirmation still fired, so a
@@ -1023,11 +1019,11 @@ static void migrate_v22_to_v23(json& config, const std::string& /*config_path*/)
 /// placement engine or was never added, so the key is dropped and the
 /// registry's default_enabled decides.
 ///
-/// Iterates every printer profile, not just the active one — the shipped
-/// config/settings.json already carries two.
+/// Iterates every printer profile, not just the active one: each profile saves
+/// its own layout.
 static void migrate_v23_to_v24(json& config, const std::string& /*config_path*/) {
     // Harvest the per-panel row cache before dropping the node: nothing else
-    // reads /ui/cached_grid any more, and the port wants it keyed to the panel.
+    // reads /ui/cached_grid, and the port wants it keyed to the panel.
     std::map<std::string, int> cached_rows;
     if (json* ui = helix::json_util::find_object(config, "ui")) {
         if (const json* grid = helix::json_util::find_object(*ui, "cached_grid")) {
@@ -1175,9 +1171,10 @@ static void migrate_v23_to_v24(json& config, const std::string& /*config_path*/)
 /// different phase. A name survives that, so this is the last migration the
 /// history needs.
 static void migrate_v24_to_v25(json& config, const std::string& /*config_path*/) {
-    // PrintStartPhase as it was numbered when these documents were written,
-    // before SOAKING took slot 4. Frozen — it describes stored data, not the
-    // current enum, and must not be regenerated from it.
+    // PrintStartPhase as the documents this step repairs were numbered
+    // (HEATING_BED 3, HEATING_NOZZLE 4), before MOTOR_SYNC, SOAKING and
+    // HEATING_CHAMBER took slots ahead of the nozzle. Frozen: it describes
+    // stored data, not the current enum, and must not be regenerated from it.
     static constexpr const char* kLegacyPhaseNames[] = {
         "IDLE",   "INITIALIZING", "HOMING",   "HEATING_BED", "HEATING_NOZZLE", "QGL",
         "Z_TILT", "BED_MESH",     "CLEANING", "PURGING",     "COMPLETE",
@@ -1437,7 +1434,7 @@ static std::string ad5m_pro_firmware(const json& config, const std::string& prin
     return {};
 }
 
-/// Correct the AD5M Pro fan roles its Forge-X and Z-Mod presets once swapped. chamber_fan is
+/// Correct the AD5M Pro fan roles an earlier Forge-X or Z-Mod preset swapped. chamber_fan is
 /// the side fan FlashForge's M106 P2 drives across the bed, so it is the aux fan, and
 /// internal_fan is the enclosure's circulation fan. Z-Mod exposes neither internal_fan nor
 /// external_fan to Klipper (AIR_CIRCULATION_* drives them), so there the chamber and exhaust
@@ -1687,9 +1684,9 @@ void run_versioned_migrations(json& config, const std::string& config_path) {
         version = stamp.get<int>();
     }
 
-    // A config written by a NEWER build than this one — reachable as soon as
-    // update channels are user-switchable, since moving from the devel channel
-    // back to stable installs an older binary over a newer config.
+    // A config written by a NEWER build than this one: update channels are
+    // user-switchable, and moving from the devel channel back to stable installs
+    // an older binary over a newer config.
     //
     // Every row gates on `version < to_version`, so none of them would fire; the damage
     // is the unconditional stamp at the end, which would rewrite config_version
