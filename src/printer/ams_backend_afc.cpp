@@ -949,6 +949,20 @@ AmsBackendAfc::classify_error(const std::string& raw_line,
     return std::nullopt;
 }
 
+AmsBackend::OperationStepModel AmsBackendAfc::get_operation_step_model(StepOperationType op) const {
+    bool hidden = false;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        hidden = system_info_.hidden_operation;
+    }
+    if (hidden) {
+        OperationStepModel none;
+        none.suppressed = true;
+        return none;
+    }
+    return AmsBackend::get_operation_step_model(op);
+}
+
 std::vector<AmsBackend::ToolchangePhase>
 AmsBackendAfc::toolchange_phase_template(StepOperationType op) const {
     // Mirrors AFC's real CHANGE_TOOL, which is TOOL_UNLOAD(old) then

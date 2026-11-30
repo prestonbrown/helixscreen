@@ -414,6 +414,9 @@ class AmsBackendAfc : public AmsSubscriptionBackend {
     /// correctly (S1) and to surface brush/clean/cut/poop/kick steps (S2).
     [[nodiscard]] std::vector<ToolchangePhase>
     toolchange_phase_template(StepOperationType op) const override;
+    /// The step bar follows the action, so an eject queue (hidden_operation), which the action
+    /// does not show, has no steps to bar.
+    [[nodiscard]] OperationStepModel get_operation_step_model(StepOperationType op) const override;
     [[nodiscard]] std::optional<std::string>
     match_narration_phase(const std::string& narration) const override;
 

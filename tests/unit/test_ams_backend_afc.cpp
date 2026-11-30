@@ -5571,6 +5571,27 @@ TEST_CASE("AFC's eject queue is an operation the action does not show",
     CHECK_FALSE(helper.get_system_info().hidden_operation);
 }
 
+TEST_CASE("AFC's eject queue shows no step bar until it completes",
+          "[ams][afc][eject][stepmodel]") {
+    AmsBackendAfcTestHelper helper;
+    helper.initialize_test_lanes_with_slots(4);
+    helper.set_running(true);
+    helper.defer_lane_unload_complete = true;
+    AfcTestAccess::system_info(helper).tip_method = TipMethod::CUT;
+    REQUIRE_FALSE(helper.get_operation_step_model(StepOperationType::UNLOAD).steps.empty());
+
+    REQUIRE(helper.eject_lane(0).success());
+    REQUIRE(helper.get_system_info().hidden_operation);
+    CHECK(helper.get_operation_step_model(StepOperationType::UNLOAD).suppressed);
+    CHECK(helper.get_operation_step_model(StepOperationType::LOAD_FRESH).suppressed);
+
+    helper.complete_pending_unload();
+    REQUIRE_FALSE(helper.get_system_info().hidden_operation);
+    const auto model = helper.get_operation_step_model(StepOperationType::UNLOAD);
+    CHECK_FALSE(model.suppressed);
+    CHECK_FALSE(model.steps.empty());
+}
+
 TEST_CASE("AFC eject_lane drains queue in order on each completion",
           "[ams][afc][eject][serialization]") {
     AmsBackendAfcTestHelper helper;
