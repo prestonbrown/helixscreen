@@ -416,9 +416,9 @@ AmsPanel* get_existing_ams_panel();
  * object and widget registrations remain for quick recreation.
  * Call this when the panel is closed to free memory on embedded systems.
  */
+namespace helix::ui {
 void destroy_ams_panel_ui();
 
-namespace helix::ui {
 /**
  * @brief Destroy the AMS panel UI unless it is showing
  *

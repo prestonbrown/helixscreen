@@ -426,9 +426,9 @@ AmsOverviewPanel& get_global_ams_overview_panel();
 /**
  * @brief Destroy the AMS overview panel UI
  */
+namespace helix::ui {
 void destroy_ams_overview_panel_ui();
 
-namespace helix::ui {
 /**
  * @brief Destroy the AMS overview UI unless it is showing
  *

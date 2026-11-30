@@ -348,7 +348,7 @@ bool AmsOverviewPanel::rebuild() {
     if (!panel_ || helix::nav::is_showing(panel_)) {
         return false;
     }
-    destroy_ams_overview_panel_ui();
+    helix::ui::destroy_ams_overview_panel_ui();
     return true;
 }
 
@@ -1050,7 +1050,7 @@ namespace {
 void teardown_ams_overview_panel_ui(bool keep_if_showing);
 } // namespace
 
-void destroy_ams_overview_panel_ui() {
+void helix::ui::destroy_ams_overview_panel_ui() {
     teardown_ams_overview_panel_ui(false);
 }
 
@@ -1081,13 +1081,13 @@ void helix::ui::drop_hidden_overview_ui() {
 
 AmsOverviewPanel& get_global_ams_overview_panel() {
     AmsOverviewPanel& panel = helix::lazy_global_with_teardown<AmsOverviewPanel>(
-        "AmsOverviewPanel", destroy_ams_overview_panel_ui, get_printer_state(),
+        "AmsOverviewPanel", helix::ui::destroy_ams_overview_panel_ui, get_printer_state(),
         get_moonraker_api());
 
     const int theme_gen = lv_subject_get_int(theme_manager_get_changed_subject());
     if (s_ams_overview_panel_obj && s_ams_overview_theme_gen != theme_gen &&
         !helix::nav::is_showing(s_ams_overview_panel_obj)) {
-        destroy_ams_overview_panel_ui();
+        helix::ui::destroy_ams_overview_panel_ui();
     }
 
     // Lazy create the panel UI if not yet created
