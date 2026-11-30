@@ -151,7 +151,7 @@ SLIM_INCLUDES = """#include "helix_shared_callback.h"
 
 SLIM_FORWARDS = """
 // Named by the hub's declarations only; their headers come with the Impl header.
-class MockSpoolmanServer;
+class MockSpoolmanServer; // NAMESPACE_OK: the global spoolman mock's own declaration
 namespace helix::calibration {
 class IAccelBatchSource;
 struct SweepPlan;

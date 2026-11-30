@@ -49,6 +49,7 @@ enum class BeltMockFailure { // NAMESPACE_OK: sits beside MoonrakerClientMock, t
     KALICO,                  ///< Kalico dialect: two-part axis names, extra accel_per_hz column
 };
 
+// NAMESPACE_OK: the nested class of the global MoonrakerClientMock
 class MoonrakerClientMock::Impl {
     friend class MoonrakerClientMock;
     friend class helix::MoonrakerClientMockTestAccess;

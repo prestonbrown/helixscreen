@@ -19,7 +19,7 @@
 #include <vector>
 
 // Named by the hub's declarations only; their headers come with the Impl header.
-class MockSpoolmanServer;
+class MockSpoolmanServer; // NAMESPACE_OK: the global spoolman mock's own declaration
 namespace helix::calibration {
 class IAccelBatchSource;
 struct SweepPlan;

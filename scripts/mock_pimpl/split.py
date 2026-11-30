@@ -267,7 +267,8 @@ IMPL_PREAMBLE = """// Copyright (C) 2025-2026 356C LLC
 
 """
 
-IMPL_HEAD = """class {cls}::Impl {{
+IMPL_HEAD = """// NAMESPACE_OK: the nested class of the global MoonrakerClientMock
+class {cls}::Impl {{
     friend class {cls};
     friend class helix::MoonrakerClientMockTestAccess;
 
