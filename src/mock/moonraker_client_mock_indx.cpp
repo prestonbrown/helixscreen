@@ -420,7 +420,13 @@ MoonrakerClientMock::Impl::gcode_indx(const std::string& gcode) {
         return 0;
     }
     if (cmd == "INDX_CAL_HEATER" || cmd == "INDX_CAL_FAN") {
-        // INDX's guided steps fetch a tool and settle the heater themselves.
+        // Without CONFIRM=1 INDX's guided step only asks (an action prompt)
+        // and returns; with it, the step fetches a tool and settles the heater
+        // itself.
+        if (param(gcode, "CONFIRM") != "1") {
+            dispatch_gcode_response("// INDX: " + cmd + " asks before it starts");
+            return 0;
+        }
         dispatch_gcode_response(cmd == "INDX_CAL_HEATER"
                                     ? "INDX calibration complete. Run SAVE_CONFIG to save the new "
                                       "parameters and restart."
