@@ -42,6 +42,10 @@ template <typename Meta> class RecordRing {
     size_t capacity_bytes() const {
         return bytes_.size();
     }
+    /// Bytes the per-record slots take, allocated up front like the buffer.
+    size_t slot_bytes() const {
+        return slots_.size() * sizeof(Slot);
+    }
 
     /// Record @p i, oldest first.
     const Meta& meta(size_t i) const {
@@ -87,6 +91,43 @@ template <typename Meta> class RecordRing {
             left -= n;
         }
         write_ = offset + reserved;
+
+        Slot& s = slots_[(head_ + count_) % slots_.size()];
+        s.meta = m;
+        s.offset = static_cast<uint32_t>(offset);
+        s.length = static_cast<uint32_t>(length);
+        ++count_;
+    }
+
+    /// Contiguous room at the back of the buffer, from reserve_back().
+    struct Room {
+        char* data = nullptr;
+        size_t size = 0;
+    };
+
+    /**
+     * @brief Make room for a record whose length is known only once written
+     *
+     * Evicts the oldest records until @p at_least bytes are free in one run,
+     * and returns that run in full: it may be longer. Write the record into
+     * it, then commit_back() its real length. Nothing else may touch the ring
+     * in between. @p at_least is capped at the byte capacity.
+     */
+    Room reserve_back(size_t at_least) {
+        if (count_ == slots_.size()) {
+            pop_front();
+        }
+        const size_t reserved = std::min(std::max<size_t>(at_least, 1), bytes_.size());
+        const size_t offset = make_room(reserved);
+        const size_t end = count_ > 0 && wrapped_ ? read_ : bytes_.size();
+        pending_offset_ = offset;
+        return {bytes_.data() + offset, end - offset};
+    }
+
+    /// Commits the record reserve_back() made room for, @p length bytes long.
+    void commit_back(const Meta& m, size_t length) {
+        const size_t offset = pending_offset_;
+        write_ = offset + std::max<size_t>(length, 1);
 
         Slot& s = slots_[(head_ + count_) % slots_.size()];
         s.meta = m;
@@ -153,7 +194,10 @@ template <typename Meta> class RecordRing {
                     return write_;
                 }
                 if (reserved <= read_) {
+                    // Written data now continues at the front, so a reservation
+                    // nobody commits leaves the ring consistent.
                     wrap_end_ = write_;
+                    write_ = 0;
                     wrapped_ = true;
                     return 0;
                 }
@@ -171,6 +215,7 @@ template <typename Meta> class RecordRing {
     size_t read_ = 0;
     size_t write_ = 0;
     size_t wrap_end_ = 0;
+    size_t pending_offset_ = 0;
     bool wrapped_ = false;
 };
 

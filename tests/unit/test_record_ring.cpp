@@ -3,6 +3,7 @@
 
 #include "system/record_ring.h"
 
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -110,4 +111,41 @@ TEST_CASE("RecordRing clear empties it for reuse", "[record_ring]") {
     REQUIRE(ring.empty());
     ring.push_back(2, {"12345678"});
     REQUIRE(texts(ring) == std::vector<std::string>{"12345678"});
+}
+
+TEST_CASE("RecordRing reserve_back hands out the whole free run and commits a shorter record",
+          "[record_ring]") {
+    RecordRing<int> ring(8, 10);
+    ring.push_back(1, {"aaaa"});
+    auto room = ring.reserve_back(3);
+    REQUIRE(room.size == 6);
+    std::memcpy(room.data, "bb", 2);
+    ring.commit_back(2, 2);
+    REQUIRE(texts(ring) == std::vector<std::string>{"aaaa", "bb"});
+
+    room = ring.reserve_back(4);
+    REQUIRE(room.size == 4);
+    std::memcpy(room.data, "cccc", 4);
+    ring.commit_back(3, 4);
+    REQUIRE(texts(ring) == std::vector<std::string>{"aaaa", "bb", "cccc"});
+
+    // The buffer is full: "aaaa" leaves and the run wraps to the front, up to
+    // where "bb" starts.
+    room = ring.reserve_back(3);
+    REQUIRE(room.size == 4);
+    std::memcpy(room.data, "ddd", 3);
+    ring.commit_back(4, 3);
+    REQUIRE(texts(ring) == std::vector<std::string>{"bb", "cccc", "ddd"});
+}
+
+TEST_CASE("RecordRing stays consistent when a reservation is never committed", "[record_ring]") {
+    RecordRing<int> ring(8, 10);
+    ring.push_back(1, {"aaaa"});
+    ring.push_back(2, {"bbbb"});
+    (void)ring.reserve_back(4); // wraps to the front, evicting "aaaa"
+    (void)ring.reserve_back(6); // needs "bbbb" gone too
+    ring.push_back(3, {"cc"});
+    REQUIRE(texts(ring) == std::vector<std::string>{"cc"});
+    ring.push_back(4, {"dddd"});
+    REQUIRE(texts(ring) == std::vector<std::string>{"cc", "dddd"});
 }

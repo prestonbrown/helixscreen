@@ -2100,17 +2100,19 @@ HELIX_LOG_RING_LINES=500
 
 Capacity is derived from the machine rather than fixed, because the ring's useful
 size is "how far back can we see" and that should track the hardware. The ring
-preallocates everything: a 96-byte text budget plus a 56-byte slot per line on
-32-bit (64 on 64-bit), ~150 bytes per line, so the formula budgets ~0.24% of RAM.
-Device logs average ~80 bytes a line, so a full ring holds its line count.
-A line over 4 KB keeps its head and a ` [truncated]` marker.
+writes lines into an open 16 KB chunk and seals full chunks with LZ4 (about 3:1
+on device logs) into a pool of 56 bytes per line. Everything is allocated up
+front: the pool, the open chunk and the 16 KB LZ4 state, ~33 kB fixed plus 56
+bytes a line, so the formula budgets ~0.1% of RAM. Device logs seal at ~45
+bytes a line, so a full ring holds its line count. A line over 4 KB keeps its
+head and a ` [truncated]` marker.
 
 | Device | RAM | Lines | Ring RAM |
 |--------|-----|-------|----------|
-| AD5M | 107 MB | 2000 (floor) | ~300 KB |
-| CC1 | 128 MB | 2048 | ~310 KB |
-| AD5X | 473 MB | 7568 | ~1.15 MB |
-| Pi / CB1 | 2 GB+ | 20000 (cap) | ~3.2 MB |
+| AD5M | 107 MB | 2000 (floor) | ~150 KB |
+| CC1 | 128 MB | 2048 | ~150 KB |
+| AD5X | 473 MB | 7568 | ~470 KB |
+| Pi / CB1 | 2 GB+ | 20000 (cap) | ~1.2 MB |
 
 The 2000 floor is the historical fixed size, so no device regresses; it is also
 the fallback when RAM detection fails. Keyed on **total** RAM, not `MemAvailable`

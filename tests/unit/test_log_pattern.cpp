@@ -19,9 +19,12 @@
 #include <spdlog/details/log_msg.h>
 #include <spdlog/pattern_formatter.h>
 
+#include <atomic>
 #include <chrono>
+#include <cstdlib>
 #include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -430,11 +433,10 @@ TEST_CASE("Ring keeps the head of an oversized line and collapses its repeats",
     REQUIRE(sink->size() == 3);
 }
 
-TEST_CASE("A ring smaller than one maximal line still marks a truncated line",
-          "[logging][pattern][ring]") {
+TEST_CASE("A ring of a few lines still marks a truncated line", "[logging][pattern][ring]") {
     auto sink = std::make_shared<helix::logging::MonotonicRingSink>(4, [] { return 1.0; });
     sink->set_formatter(helix::logging::make_formatter(helix::logging::SinkKind::File));
-    const std::string big(1000, 'x');
+    const std::string big(5000, 'x');
     push(sink, 1000.0, big.c_str());
     push(sink, 1001.0, big.c_str());
 
@@ -443,4 +445,40 @@ TEST_CASE("A ring smaller than one maximal line still marks a truncated line",
     REQUIRE(lines.size() == 2);
     REQUIRE(lines[0].find("x [truncated]") != std::string::npos);
     REQUIRE(lines[1].find("repeated 1 more time") != std::string::npos);
+}
+
+TEST_CASE("Ring dumps stay whole while another thread logs and seals chunks",
+          "[logging][pattern][ring]") {
+    // Small enough that the writer seals and evicts chunks throughout.
+    auto sink = std::make_shared<helix::logging::MonotonicRingSink>(300, [] { return 1.0; });
+    sink->set_formatter(helix::logging::make_formatter(helix::logging::SinkKind::File));
+    constexpr int kLines = 20000;
+    std::atomic<bool> done{false};
+    std::thread writer([&] {
+        for (int i = 0; i < kLines; ++i) {
+            const std::string text = fmt::format("seq={} [Moonraker] status update", i);
+            push(sink, 1000.0 + i, text.c_str());
+        }
+        done = true;
+    });
+
+    int dumps = 0;
+    bool whole = true;
+    while (!done || dumps == 0) {
+        const auto lines = sink->last_formatted();
+        int prev = -1;
+        for (const auto& line : lines) {
+            const auto at = line.find("seq=");
+            const int seq = at == std::string::npos ? -2 : std::atoi(line.c_str() + at + 4);
+            whole = whole && (prev < 0 || seq == prev + 1);
+            prev = seq;
+        }
+        ++dumps;
+    }
+    writer.join();
+    CHECK(whole);
+
+    const auto lines = sink->last_formatted();
+    REQUIRE(lines.size() >= 300);
+    REQUIRE(lines.back().find("seq=19999 ") != std::string::npos);
 }
