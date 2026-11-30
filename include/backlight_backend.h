@@ -86,7 +86,8 @@ class BacklightBackend {
     /**
      * @brief Get backend name for logging
      *
-     * @return Backend identifier ("Sysfs", "Allwinner", "None", "Simulated")
+     * @return Backend identifier ("Sysfs", "Allwinner", "BrightnessCLI", "None",
+     *         "Simulated")
      */
     virtual const char* name() const = 0;
 

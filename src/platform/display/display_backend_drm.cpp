@@ -95,7 +95,6 @@ bool drm_device_supports_display(const std::string& device_path) {
         return false;
     }
 
-    // Check for dumb buffer support
     uint64_t has_dumb = 0;
     if (drmGetCap(fd, DRM_CAP_DUMB_BUFFER, &has_dumb) < 0 || !has_dumb) {
         close(fd);
@@ -284,13 +283,11 @@ bool DisplayBackendDRM::is_available() const {
 
     struct stat st;
 
-    // Check if DRM device exists
     if (stat(drm_device_.c_str(), &st) != 0) {
         spdlog::debug("[DRM Backend] DRM device {} not found", drm_device_);
         return false;
     }
 
-    // Check if we can access it
     if (access(drm_device_.c_str(), R_OK | W_OK) != 0) {
         spdlog::debug(
             "[DRM Backend] DRM device {} not accessible (need R/W permissions, check video group)",
@@ -335,7 +332,6 @@ DetectedResolution DisplayBackendDRM::detect_resolution() const {
                 }
             }
 
-            // Use preferred mode if found, otherwise first mode
             drmModeModeInfo* mode = preferred ? preferred : &connector->modes[0];
             result.width = static_cast<int>(mode->hdisplay);
             result.height = static_cast<int>(mode->vdisplay);
@@ -483,9 +479,9 @@ lv_display_t* DisplayBackendDRM::create_display(int width, int height) {
     // HELIX_EGL_XRGB=0 switches the display to ARGB8888. There the fragment shader multiplies
     // RGB by the alpha byte, so LVGL must maintain it as a real alpha or every pixel it did not
     // make fully opaque loses its colour. Same defect the AD5M hit through its LCD controller
-    // (see DisplayBackendFbdev::init), reached here through a different consumer. An XRGB8888
-    // image or canvas drawn into the ARGB8888 display is copied byte for byte, so its X byte
-    // arrives as alpha too.
+    // (see DisplayBackendFbdev::create_display), reached here through a different consumer. An
+    // XRGB8888 image or canvas drawn into the ARGB8888 display is copied byte for byte, so
+    // its X byte arrives as alpha too.
     if (lv_display_get_color_format(display_) == LV_COLOR_FORMAT_XRGB8888) {
         if (helix::egl_xrgb_from_env()) {
             spdlog::info("[DRM Backend] Color format stays XRGB8888 on the EGL path, X byte "
@@ -701,7 +697,6 @@ bool DisplayBackendDRM::open_touch_device(bool reopening) {
                              found);
                 configure_touch_gestures(pointer_);
             } else {
-                // Fall back to libinput if evdev fails
                 pointer_ = lv_libinput_create(LV_INDEV_TYPE_POINTER, found);
                 if (pointer_ != nullptr) {
                     spdlog::info("[DRM Backend] Libinput touch device created on {}", found);
@@ -748,10 +743,11 @@ bool DisplayBackendDRM::open_touch_device(bool reopening) {
             // Query the touch controller's ABS range and propagate it into LVGL's
             // internal calibration. This runs unconditionally (not gated on
             // needs_calibration_) because MT-only digitizers report zero range for
-            // the legacy ABS_X/ABS_Y axes — LVGL's evdev driver derives its scaling
-            // ONLY from those, so without the MT-fallback range it does passthrough
-            // and raw 0..max coords flow unscaled (touch lands only top-left). The
-            // fbdev backend already does this (#943/#986); the DRM backend did not.
+            // the legacy ABS_X/ABS_Y axes: without a usable range lv_evdev skips
+            // scaling and raw 0..max coords flow unscaled (touch lands only
+            // top-left). lv_evdev runs its own MT fallback on open
+            // (lvgl-evdev-protocol-a.patch); this programs the range explicitly as
+            // well. The fbdev backend applies the same fallback (#943, #986).
             struct input_absinfo abs_x = {}, abs_y = {};
             bool got_range = false;
             // Hoisted so the touch diagnostics below can record whether the
@@ -825,20 +821,17 @@ bool DisplayBackendDRM::open_touch_device(bool reopening) {
                 }
             }
 
-            // #943 diagnostic: our explicit lv_evdev_set_calibration call was
-            // skipped (only the MT-fallback and env-override paths make it),
-            // but the panel is known to mismatch the digitizer. Coordinates
-            // still flow coarse-SCALED, not raw: lv_evdev performs its own
-            // EVIOCGABS query on open (legacy ABS_X/Y first, then MT fallback
-            // — lv_evdev.c), and this warning can only fire when that same
-            // query returned a usable range here. The 0.99.114 wording claimed
-            // "UNSCALED / only top-left registers", which sent diagnosis down
-            // the wrong path: bundle N4ZN3YY2 shows this device booting with
-            // scaling active and captures compressed 0.57/0.49 — the real
-            // hazard is a controller that over-reports its emitted range
-            // (taps compress toward the top-left UNTIL calibrated; the
-            // calibration span-check logs the captured/target ratio). Keep it
-            // loud and grep-able either way.
+            // #943 diagnostic: our explicit lv_evdev_set_calibration call is
+            // skipped here (only the MT-fallback and env-override paths make
+            // it), but the panel is known to mismatch the digitizer.
+            // Coordinates still flow coarse-SCALED, not raw: lv_evdev performs
+            // its own EVIOCGABS query on open (legacy ABS_X/Y first, then MT
+            // fallback, lv_evdev.c), and this warning can only fire when that
+            // same query returned a usable range here. The hazard is a
+            // controller that over-reports its emitted range: taps compress
+            // toward the top-left until calibrated, and the calibration
+            // span-check logs the captured/target ratio. Keep it loud and
+            // grep-able either way.
             bool abs_mismatch =
                 got_range && helix::has_abs_display_mismatch(abs_x.maximum, abs_y.maximum,
                                                              screen_width_, screen_height_);
@@ -869,15 +862,14 @@ bool DisplayBackendDRM::open_touch_device(bool reopening) {
                                               "drm_abs_mismatch_evdev_self_scaling");
             }
 
-            // Touch axis / range overrides via environment (parity with the fbdev
-            // backend, which has had these; the DRM backend did not — #943). These
-            // override the kernel-reported EVIOCGABS range, which some controllers
-            // over-report: the digitizer advertises a wider ABS range than it
-            // actually emits, so the auto-installed coarse scale over-divides and
-            // taps collapse into a fraction of the panel (Qidi Q2 class — the
-            // "captured/target ratio < 1.0" symptom from the span-check log).
-            // Setting the true emitted range here restores 1:1 mapping. To invert
-            // an axis, swap min/max (e.g. MIN_Y=3200 MAX_Y=900).
+            // Touch axis / range overrides via environment, the same as the fbdev
+            // backend (#943). These override the kernel-reported EVIOCGABS range,
+            // which some controllers over-report: the digitizer advertises a wider
+            // ABS range than it actually emits, so the auto-installed coarse scale
+            // over-divides and taps collapse into a fraction of the panel (Qidi Q2
+            // class: the "captured/target ratio < 1.0" symptom from the span-check
+            // log). Setting the true emitted range here restores 1:1 mapping. To
+            // invert an axis, swap min/max (e.g. MIN_Y=3200 MAX_Y=900).
             const char* swap_axes = std::getenv("HELIX_TOUCH_SWAP_AXES");
             if (helix::env_truthy(swap_axes)) {
                 if (pointer_is_evdev_) {
@@ -913,9 +905,9 @@ bool DisplayBackendDRM::open_touch_device(bool reopening) {
 
             // Which ABS range wins, loudest first: an explicit environment
             // override, then the range a three-point calibration solved for, then
-            // whatever the kernel (or the MT fallback above) declared. Only the
-            // last of those existed before #1259/#1276, so a device that has never
-            // been calibrated takes exactly the path it always did.
+            // whatever the kernel (or the MT fallback above) declared. A device that
+            // has never been calibrated has no stored range, so it runs on the
+            // declared one (#1259, #1276).
             const bool env_range_override = env_min_x && env_max_x && env_min_y && env_max_y;
             const bool env_swap_override = swap_axes != nullptr;
             const helix::TouchRangeSettings stored_range =
@@ -953,14 +945,14 @@ bool DisplayBackendDRM::open_touch_device(bool reopening) {
                 spdlog::info("[DRM Backend] Touch range source: kernel/MT-declared ABS range");
             }
 
-            // Load stored calibration.
             calibration_ = helix::load_touch_calibration();
 
-            // Post-#943-fix upgrade: a stored affine on a non-resistive panel whose
-            // ABS range mismatches the display was computed in the wrong (unscaled)
-            // coordinate space — those panels now ride on evdev's linear scaling
-            // above. The v17→v18 migration set recheck_pending; decide here, where
-            // the device's resistive nature and live ABS range are known.
+            // An affine solved while MT-only digitizers got no evdev linear scaling
+            // (#943) lives in unscaled coordinates. On a non-resistive panel whose
+            // ABS range mismatches the display it fights the scaling applied above,
+            // so it is dropped. The v17 to v18 config migration sets recheck_pending
+            // for that; decide it here, where the device's resistive nature and live
+            // ABS range are known.
             helix::Config* cfg = helix::Config::get_instance();
             bool recheck_pending = cfg->get<bool>("/input/calibration/recheck_pending", false);
             bool changed = false;
@@ -989,7 +981,7 @@ bool DisplayBackendDRM::open_touch_device(bool reopening) {
             // affine calibration". It must NOT be cleared just because a valid
             // calibration is already loaded — needs_touch_calibration() also gates the
             // manual Settings "Touch Calibration" button (visibility + click), so
-            // clearing it left the button dead on any already-calibrated device
+            // clearing it leaves the button dead on any already-calibrated device
             // (prestonbrown/helixscreen#943, prestonbrown/helixscreen#986). The boot
             // wizard does NOT re-fire on calibrated devices because its own gate
             // (WizardTouchCalibrationStep) independently skips when
@@ -1336,7 +1328,6 @@ bool DisplayBackendDRM::clear_framebuffer(uint32_t color) {
         return false;
     }
 
-    // Get variable screen info
     struct fb_var_screeninfo vinfo;
     if (ioctl(fd, FBIOGET_VSCREENINFO, &vinfo) < 0) {
         spdlog::warn("[DRM Backend] Cannot get vscreeninfo from /dev/fb0");
@@ -1344,7 +1335,6 @@ bool DisplayBackendDRM::clear_framebuffer(uint32_t color) {
         return false;
     }
 
-    // Get fixed screen info
     struct fb_fix_screeninfo finfo;
     if (ioctl(fd, FBIOGET_FSCREENINFO, &finfo) < 0) {
         spdlog::warn("[DRM Backend] Cannot get fscreeninfo from /dev/fb0");
@@ -1352,10 +1342,8 @@ bool DisplayBackendDRM::clear_framebuffer(uint32_t color) {
         return false;
     }
 
-    // Calculate framebuffer size
     size_t screensize = finfo.smem_len;
 
-    // Map framebuffer to memory
     void* fbp = mmap(nullptr, screensize, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
     if (fbp == MAP_FAILED) {
         spdlog::warn("[DRM Backend] Cannot mmap /dev/fb0 for clearing");
@@ -1373,9 +1361,7 @@ bool DisplayBackendDRM::clear_framebuffer(uint32_t color) {
     return true;
 }
 
-// ============================================================================
 // Real panel power-off via DRM connector DPMS (#1049)
-// ============================================================================
 
 bool DisplayBackendDRM::set_connector_dpms(bool on) {
     if (!display_) {
@@ -1590,8 +1576,8 @@ bool DisplayBackendDRM::set_calibration(const helix::TouchCalibration& cal) {
     calibration_ = cal;
     // Update the owned context directly — calibrated_read_cb reads this same
     // member. Never round-trip through lv_indev_get_user_data(pointer_): that
-    // slot can be stale or corrupted (bundle LG9X482B held XML string bytes),
-    // and writing cal through a non-null garbage pointer faults.
+    // slot can be stale or corrupted (it has held XML string bytes), and writing
+    // cal through a non-null garbage pointer faults.
     calibration_context_.calibration = cal;
 
     // Never installs the wrapper: installing it now would put it above the
@@ -1607,7 +1593,7 @@ bool DisplayBackendDRM::set_calibration(const helix::TouchCalibration& cal) {
 void DisplayBackendDRM::disable_affine_calibration() {
     // Operate on the owned member, not lv_indev_get_user_data(pointer_): the
     // indev's user_data can be stale/corrupted and slip past an "if (ctx)" guard
-    // as a non-null garbage pointer, faulting on the write (bundle LG9X482B).
+    // as a non-null garbage pointer, faulting on the write.
     calibration_context_.calibration.valid = false;
     spdlog::debug("[DRM Backend] Affine calibration disabled for recalibration");
 }

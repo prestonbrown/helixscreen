@@ -37,9 +37,9 @@ std::vector<MountAttempt> automount_ladder() {
 }
 
 std::string automount_mount_point(const std::string& device_node) {
-    // /mnt/usb sits inside every prefix is_usb_mount accepts and matches the
-    // boards' own convention. The leaf is the device basename (sda1), which
-    // never contains a path separator.
+    // /mnt/usb sits inside the /mnt/ prefix UsbBackendLinux::is_usb_mount_point
+    // accepts and matches the boards' own convention. The leaf is the device
+    // basename (sda1), which never contains a path separator.
     size_t slash = device_node.rfind('/');
     const std::string name =
         slash == std::string::npos ? device_node : device_node.substr(slash + 1);

@@ -41,7 +41,8 @@ class DisplayBackendFbdev : public DisplayBackend {
      *
      * Defaults:
      * - Framebuffer: /dev/fb0
-     * - Touch device: auto-detect or /dev/input/event0
+     * - Touch device: HELIX_TOUCH_DEVICE, else the config's /input/touch_device,
+     *   else auto-detect
      */
     DisplayBackendFbdev();
 
@@ -186,15 +187,6 @@ class DisplayBackendFbdev : public DisplayBackend {
         splash_active_ = active;
     }
 
-    /**
-     * @brief No-op for fbdev — LVGL handles touch rotation internally
-     *
-     * LVGL's indev_pointer_proc() calls lv_display_rotate_point() to
-     * transform touch coordinates for the current display rotation.
-     * The DRM backend needs this override for hardware plane rotation,
-     * but fbdev software rotation needs no additional touch transform.
-     */
-
   private:
     std::string fb_device_ = "/dev/fb0";
     std::string touch_device_; // Empty = auto-detect
@@ -264,8 +256,9 @@ class DisplayBackendFbdev : public DisplayBackend {
     /**
      * @brief Auto-detect touch input device
      *
-     * Scans /dev/input/event* for touch-capable devices.
-     * Falls back to /dev/input/event0 if detection fails.
+     * HELIX_TOUCH_DEVICE or the config's /input/touch_device wins. Otherwise
+     * scans /dev/input/event* by sysfs capabilities and falls back to the first
+     * readable event node.
      *
      * @return Path to touch device
      */

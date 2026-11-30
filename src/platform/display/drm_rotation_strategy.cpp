@@ -10,7 +10,6 @@ static constexpr uint64_t kDrmRotQuarterTurns = (1 << 1) | (1 << 3);
 
 DrmRotationStrategy choose_drm_rotation_strategy(uint64_t requested_drm_rot,
                                                  uint64_t supported_mask, bool egl_presentation) {
-    // No rotation needed
     if (requested_drm_rot == kDrmRot0) {
         return DrmRotationStrategy::NONE;
     }
@@ -31,12 +30,10 @@ DrmRotationStrategy choose_drm_rotation_strategy(uint64_t requested_drm_rot,
         return DrmRotationStrategy::SOFTWARE;
     }
 
-    // Hardware supports the requested angle
     if (supported_mask & requested_drm_rot) {
         return DrmRotationStrategy::HARDWARE;
     }
 
-    // Hardware doesn't support it — fall back to software
     return DrmRotationStrategy::SOFTWARE;
 }
 

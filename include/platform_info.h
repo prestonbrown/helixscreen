@@ -158,8 +158,8 @@ void set_printer_embedded_override(int override_value);
 /// compile-time platform answer.
 void set_external_updates_default_override(int override_value);
 
-/// Test helper: override firmware_supervised(). Pass -1 to decide it again from the
-/// environment and the board.
+/// Test helper: override firmware_supervised(). Pass -1 to read the
+/// HELIX_FIRMWARE_MANAGED environment flag again.
 void set_firmware_supervised_override(int override_value);
 
 /// Short human-readable host arch line for the About screen and debug bundles.
