@@ -681,9 +681,11 @@ class NavigationManager {
     // Tear down what an overlay leaving the stack owns: its nested-overlay
     // backdrop is deleted and its close callback runs, both on the next tick.
     void retire_overlay(lv_obj_t* overlay);
-    /// Return a closed overlay's freed heap to the OS once closes settle:
-    /// kHeapTrimSettleMs after the last close, at most once per
-    /// kHeapTrimMinIntervalMs, on a worker. No-op without malloc_trim().
+    /// Release what closed overlays leave behind once closes settle,
+    /// kHeapTrimSettleMs after the last close: the XML component definitions no
+    /// live widget uses (unregister_idle_xml_components()), then the freed heap,
+    /// returned to the OS on a worker at most once per kHeapTrimMinIntervalMs
+    /// where the libc has malloc_trim().
     void request_heap_trim();
 
     // Run @p callback on the next tick, unless @p overlay's owner unregistered
@@ -839,6 +841,7 @@ class NavigationManager {
     helix::ui::CoalescedTimer layout_rebuild_retry_{250};
     helix::ui::CoalescedTimer heap_trim_timer_{helix::kHeapTrimSettleMs};
     std::optional<uint32_t> last_heap_trim_ms_;
+    bool idle_xml_release_pending_ = false; ///< a close since the last component release
     DeactivateReason suspend_reason_ = DeactivateReason::Suspended;
     IPanelLifecycle* suspended_view_ = nullptr; // what resume_active() wakes
 

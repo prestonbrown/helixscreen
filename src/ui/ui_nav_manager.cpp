@@ -34,6 +34,7 @@
 #include "system/crash_handler.h"
 #include "system/telemetry_manager.h"
 #include "theme_manager.h"
+#include "xml_registration.h"
 
 #include <spdlog/spdlog.h>
 
@@ -181,10 +182,17 @@ void NavigationManager::retire_overlay(lv_obj_t* overlay) {
 }
 
 void NavigationManager::request_heap_trim() {
-    if (!helix::heap_trim_supported())
-        return;
-    // Trailing debounce: a burst of closes trims once, after the last one.
+    idle_xml_release_pending_ = true;
+    // Trailing debounce: a burst of closes releases once, after the last one.
     heap_trim_timer_.schedule([this]() {
+        // The closed overlays' component definitions go before the trim, so the
+        // trim returns their pages too; the next open registers them again.
+        if (idle_xml_release_pending_) {
+            idle_xml_release_pending_ = false;
+            helix::unregister_idle_xml_components();
+        }
+        if (!helix::heap_trim_supported())
+            return;
         const uint32_t now = lv_tick_get();
         if (!helix::heap_trim_due(now, last_heap_trim_ms_)) {
             request_heap_trim();

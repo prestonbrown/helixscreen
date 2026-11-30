@@ -9,10 +9,12 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_fixtures.h"
+#include "../test_helpers/navigation_manager_test_access.h"
 #include "core/data_root_resolver.h"
 #include "core/static_subject_registry.h"
 #include "core/subject.h"
 #include "core/update_queue.h"
+#include "memory_utils.h"
 #include "xml_hot_reloader.h"
 #include "xml_registration.h"
 
@@ -234,6 +236,21 @@ TEST_CASE_METHOD(LazyXmlFixture,
         static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "lazy_probe_resized", nullptr));
     REQUIRE(after != nullptr);
     CHECK(label_text(after) == "after");
+}
+
+TEST_CASE_METHOD(LazyXmlFixture, "a component no widget uses goes once overlay closes settle",
+                 "[xml][lazy]") {
+    write("lazy_probe_closed.xml", component_with_label("closed"));
+    auto* obj = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "lazy_probe_closed", nullptr));
+    REQUIRE(obj != nullptr);
+    lv_obj_delete(obj);
+    REQUIRE(is_registered("lazy_probe_closed"));
+
+    NavigationManagerTestAccess::request_heap_trim(NavigationManager::instance());
+    process_lvgl(static_cast<int>(helix::kHeapTrimSettleMs) - 500);
+    CHECK(is_registered("lazy_probe_closed"));
+    process_lvgl(1000);
+    CHECK_FALSE(is_registered("lazy_probe_closed"));
 }
 
 TEST_CASE_METHOD(LazyXmlFixture, "a layout change keeps a component with a live instance",
