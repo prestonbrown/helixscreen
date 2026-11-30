@@ -1020,3 +1020,39 @@ TEST_CASE_METHOD(HubStackFixture,
         CHECK(f.hub_fan[i].pts[0].y == outlet_y);
     }
 }
+
+TEST_CASE_METHOD(LVGLTestFixture, "FilamentPath: a faulted sensor dot reads on a head of its color",
+                 "[filament-path][toolhead_strand]") {
+    constexpr int32_t kSize = 40;
+    lv_draw_buf_t* buf = lv_draw_buf_create(kSize, kSize, LV_COLOR_FORMAT_ARGB8888, 0);
+    REQUIRE(buf != nullptr);
+    lv_obj_t* canvas = lv_canvas_create(test_screen());
+    lv_canvas_set_draw_buf(canvas, buf);
+    const lv_color_t red = lv_color_hex(0xD03030);
+    const lv_color_t bg = lv_color_hex(0x101010);
+
+    // Pixels within a few levels of the background: the ring that sets the dot off the head.
+    const auto ring_pixels = [&](helix::ui::fpath::BandState state) {
+        lv_canvas_fill_bg(canvas, red, LV_OPA_COVER); // a head drawn in the error's own red
+        lv_layer_t layer;
+        lv_canvas_init_layer(canvas, &layer);
+        helix::ui::fpath::SensorBand dot{};
+        dot.at = {kSize / 2.0f, kSize / 2.0f};
+        dot.tangent = {0, 1};
+        dot.state = state;
+        dot.dot = true;
+        helix::ui::fpath::draw_sensor_band(&layer, dot, 6, red, bg);
+        lv_canvas_finish_layer(canvas, &layer);
+        int n = 0;
+        for (int32_t y = 0; y < kSize; y++) {
+            const uint8_t* row = buf->data + y * buf->header.stride;
+            for (int32_t x = 0; x < kSize; x++)
+                n += row[x * 4] < 0x30 && row[x * 4 + 1] < 0x30 && row[x * 4 + 2] < 0x30;
+        }
+        return n;
+    };
+    CHECK(ring_pixels(helix::ui::fpath::BandState::Loaded) == 0);
+    CHECK(ring_pixels(helix::ui::fpath::BandState::Error) > 20);
+    lv_obj_delete(canvas);
+    lv_draw_buf_destroy(buf);
+}

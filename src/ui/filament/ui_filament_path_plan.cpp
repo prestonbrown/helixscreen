@@ -1547,20 +1547,24 @@ lv_color_t band_color(const SensorBand& b, const TubePalette& pal) {
     return pal.idle_wall;
 }
 
-void draw_sensor_band(lv_layer_t* layer, const SensorBand& band, int32_t gauge, lv_color_t color) {
+void draw_sensor_band(lv_layer_t* layer, const SensorBand& band, int32_t gauge, lv_color_t color,
+                      lv_color_t bg) {
     pg::PathPoint p0, p1;
     band_segment(band, gauge, p0, p1);
     if (band.dot) {
         // A sensor drawn round, small enough to leave the art round it: a faint light halo keeps
-        // it legible on a head of its own color.
-        const int32_t r = LV_MAX(3, gauge / 2 + 1);
+        // it legible on a head of its own color. A fault stands out on any head: larger, in a
+        // solid ring of the background.
+        const bool fault = band.state == BandState::Error;
+        const int32_t r = LV_MAX(3, gauge / 2 + 1) + (fault ? kFaultDotGrow : 0);
         const int32_t x = (int32_t)std::lround(band.at.x), y = (int32_t)std::lround(band.at.y);
         lv_draw_fill_dsc_t fill;
         lv_draw_fill_dsc_init(&fill);
         fill.radius = LV_RADIUS_CIRCLE;
-        fill.color = lv_color_white();
-        fill.opa = LV_OPA_30;
-        const lv_area_t ring = {x - r - 1, y - r - 1, x + r + 1, y + r + 1};
+        fill.color = fault ? bg : lv_color_white();
+        fill.opa = fault ? LV_OPA_COVER : LV_OPA_30;
+        const int32_t ring_w = fault ? 2 : 1;
+        const lv_area_t ring = {x - r - ring_w, y - r - ring_w, x + r + ring_w, y + r + ring_w};
         lv_draw_fill(layer, &fill, &ring);
         fill.color = color;
         fill.opa = LV_OPA_COVER;
@@ -2274,7 +2278,7 @@ void paint_bands(lv_layer_t* layer, const PathPlan& plan, const TubePalette& pal
     for (int i = 0; i < plan.band_count; i++) {
         const SensorBand& b = plan.bands[i];
         if (b.on_box_edge == on_box_edge)
-            draw_sensor_band(layer, b, pal.gauge, band_color(b, pal));
+            draw_sensor_band(layer, b, pal.gauge, band_color(b, pal), pal.bg);
     }
 }
 

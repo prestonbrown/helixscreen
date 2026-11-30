@@ -632,6 +632,10 @@ inline constexpr int32_t kHubSensorThickness = 3;
 
 /// Centerline of the band bar: at ± normal * ((gauge + kBandExtra)/2 - kBandThickness/2).
 void band_segment(const SensorBand& band, int32_t gauge, pg::PathPoint& p0, pg::PathPoint& p1);
-void draw_sensor_band(lv_layer_t* layer, const SensorBand& band, int32_t gauge, lv_color_t color);
+/// A faulted dot draws kFaultDotGrow px larger, in a ring of @p bg, so it reads on a head of
+/// any color.
+inline constexpr int32_t kFaultDotGrow = 2;
+void draw_sensor_band(lv_layer_t* layer, const SensorBand& band, int32_t gauge, lv_color_t color,
+                      lv_color_t bg);
 
 } // namespace helix::ui::fpath
