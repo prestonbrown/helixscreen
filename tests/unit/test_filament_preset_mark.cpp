@@ -13,6 +13,7 @@
 #include "../test_helpers/filament_panel_test_access.h"
 #include "../test_helpers/material_settings_scope.h"
 #include "../test_helpers/scoped_geometry.h"
+#include "../test_helpers/scoped_int_subject.h"
 #include "../test_helpers/scoped_moonraker_api.h"
 #include "../test_helpers/scoped_pointer_indev.h"
 #include "ams_state.h"
@@ -571,4 +572,105 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     lv_subject_t* heats = lv_xml_get_subject(nullptr, "material_macro_heats");
     REQUIRE(heats != nullptr);
     CHECK(lv_subject_get_int(heats) == 1);
+}
+
+// Crossing into the one-row layout rebuilds the presets in place, freeing the
+// grid's buttons; the panel goes on with the new ones. Under ASan a panel that
+// kept the freed buttons reads freed memory here.
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "A screen size that rebuilds the presets leaves the panel on the new buttons",
+                 "[filament][filament_preset_mark]") {
+    MaterialSettingsScope settings;
+    helix::test::ScopedGeometry wide(800, 480);
+    MarkHarness m(*this);
+    REQUIRE(lv_obj_find_by_name(m.root, "preset_grid") != nullptr);
+    m.panel.set_material(2);
+    m.settle();
+
+    helix::test::ScopedGeometry micro(480, 272);
+    m.settle();
+    REQUIRE(lv_obj_find_by_name(m.root, "preset_grid") == nullptr);
+    // The selection made before the rebuild shows on the new buttons.
+    CHECK(lv_obj_has_state(m.shown("preset_abs"), LV_STATE_CHECKED));
+
+    // Every preset is measured again, and a new selection lands on the button shown.
+    helix::presets::refresh_subjects();
+    m.panel.set_material(0);
+    m.settle();
+    CHECK(lv_obj_has_state(m.shown("preset_pla"), LV_STATE_CHECKED));
+    CHECK_FALSE(lv_obj_has_state(m.shown("preset_abs"), LV_STATE_CHECKED));
+}
+
+// The spool's own preset keeps its highlight when a screen size rebuilds it,
+// and loses it once a fixed preset is chosen.
+TEST_CASE_METHOD(LVGLUITestFixture, "A chosen spool preset stays highlighted across a rebuild",
+                 "[filament][filament_preset_mark]") {
+    MaterialSettingsScope settings;
+    helix::test::ScopedGeometry wide(800, 480);
+    MarkHarness m(*this);
+    // Slot 2 gives ABS up, so a loaded ABS is a material with no button of its own.
+    MaterialSettingsManager::instance().set_preset_material(2, "ASA");
+    helix::SlotInfo spool;
+    spool.material = "ABS";
+    helix::AmsStateTestAccess::seed_external_spool(spool);
+    helix::ui::FilamentPanelTestAccess::update_spool_preset(m.panel);
+    helix::ui::FilamentPanelTestAccess::handle_spool_preset_button(m.panel);
+    m.settle();
+    REQUIRE(lv_obj_has_state(m.shown("preset_spool"), LV_STATE_CHECKED));
+
+    helix::test::ScopedGeometry micro(480, 272);
+    m.settle();
+    REQUIRE(lv_obj_find_by_name(m.root, "preset_grid") == nullptr);
+    CHECK(lv_obj_has_state(m.shown("preset_spool"), LV_STATE_CHECKED));
+
+    m.panel.set_material(0);
+    m.settle();
+    CHECK_FALSE(lv_obj_has_state(m.shown("preset_spool"), LV_STATE_CHECKED));
+}
+
+// A panel set up on a fresh tree after its old one is gone, as a rebuild does:
+// the preset data refreshed during setup measures the new buttons only. A
+// preset changed in between makes that refresh notify every observer.
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "Setting the panel up on a new tree measures only the new presets",
+                 "[filament][filament_preset_mark]") {
+    MaterialSettingsScope settings;
+    MarkHarness m(*this);
+    lv_obj_t* fresh =
+        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "filament_panel", nullptr));
+    REQUIRE(fresh != nullptr);
+    lv_obj_delete(m.root);
+    m.root = fresh;
+    MaterialSettingsManager::instance().set_preset_material(1, "ASA");
+    m.panel.setup(fresh, test_screen());
+    m.settle();
+
+    m.panel.set_material(1);
+    m.settle();
+    CHECK(lv_obj_has_state(m.shown("preset_petg"), LV_STATE_CHECKED));
+}
+
+// A rotation builds the presets twice over: the panel's layout <if>, then the
+// Material card's own <if>s, new in that same notification. The selection
+// shows on the buttons left standing, and a preset changed afterwards is
+// measured and selected on them.
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "A preset changed after a rotation reaches the rotated layout's buttons",
+                 "[filament][filament_preset_mark]") {
+    MaterialSettingsScope settings;
+    helix::test::ScopedIntSubject landscape("ui_is_portrait", 0);
+    MarkHarness m(*this);
+    m.panel.set_material(2);
+    m.settle();
+
+    helix::test::ScopedIntSubject portrait("ui_is_portrait", 1);
+    m.settle();
+    CHECK(lv_obj_has_state(m.shown("preset_abs"), LV_STATE_CHECKED));
+
+    MaterialSettingsManager::instance().set_preset_material(2, "ASA");
+    helix::presets::refresh_subjects();
+    m.panel.set_material(1);
+    m.settle();
+    CHECK(lv_obj_has_state(m.shown("preset_petg"), LV_STATE_CHECKED));
+    CHECK_FALSE(lv_obj_has_state(m.shown("preset_abs"), LV_STATE_CHECKED));
 }
