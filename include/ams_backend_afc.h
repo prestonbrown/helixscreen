@@ -1076,6 +1076,11 @@ class AmsBackendAfc : public AmsSubscriptionBackend {
      */
     void parse_afc_hub(const std::string& hub_name, const nlohmann::json& data);
 
+    /// Set @p unit's hub sensor fields from hub_sensors_ through the hubs its unit
+    /// object lists, else a hub named after it. Leaves them alone when neither
+    /// names one. Must be called with mutex_ held.
+    void apply_unit_hub_sensor_locked(AmsUnit& unit) const;
+
     /**
      * @brief Parse AFC_buffer object for buffer health and fault data
      *

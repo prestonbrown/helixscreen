@@ -3210,6 +3210,35 @@ void AmsBackendAfc::forget_lane_spool_locked(int slot_index, const std::string& 
     helix::ams::reset_lane_to_machine_readings(lane_id(slot_index));
 }
 
+void AmsBackendAfc::apply_unit_hub_sensor_locked(AmsUnit& unit) const {
+    // The unit object's hub list names the hubs (an OpenAMS hub is not named
+    // after its unit). unit_infos_ is in AFC's order and system_info_.units
+    // sorted, so the unit is matched by name, never by index. A lone unit keeps
+    // the name the backend first gave it, and every hub is its own.
+    const bool lone_unit = system_info_.units.size() == 1 && unit_infos_.size() == 1;
+    for (const auto& uinfo : unit_infos_) {
+        if (uinfo.hubs.empty() ||
+            (!lone_unit && uinfo.type + " " + uinfo.name != unit.name && uinfo.name != unit.name)) {
+            continue;
+        }
+        unit.has_hub_sensor = true;
+        unit.hub_sensor_triggered =
+            std::any_of(uinfo.hubs.begin(), uinfo.hubs.end(), [this](const std::string& h) {
+                auto it = hub_sensors_.find(h);
+                return it != hub_sensors_.end() && it->second;
+            });
+        return;
+    }
+    // Before the unit object arrives: a hub named after the unit's instance.
+    for (const std::string& name : {unit.name, unit.display_name}) {
+        if (auto it = hub_sensors_.find(name); it != hub_sensors_.end()) {
+            unit.has_hub_sensor = true;
+            unit.hub_sensor_triggered = it->second;
+            return;
+        }
+    }
+}
+
 void AmsBackendAfc::parse_afc_hub(const std::string& hub_name, const nlohmann::json& data) {
     // Parse AFC_hub object for per-hub sensor state
     // { "state": true }
@@ -3219,50 +3248,8 @@ void AmsBackendAfc::parse_afc_hub(const std::string& hub_name, const nlohmann::j
         hub_sensors_[hub_name] = state;
         spdlog::trace("[AMS AFC] Hub sensor {}: {}", hub_name, state);
 
-        // Update the parent AmsUnit's hub_sensor_triggered for real-time state.
-        // Two strategies:
-        // 1. If unit_infos_ has hub lists (from Klipper unit objects), use those
-        //    to find which unit owns this hub (handles OpenAMS per-lane hubs
-        //    where hub names differ from unit names).
-        // 2. Fallback: match hub name directly against unit.name (works when
-        //    hub names match unit names, e.g., standard Box Turtle "Turtle_1").
-        // unit_infos_ is in AFC JSON order, system_info_.units is alphabetically sorted.
-        // Must find the matching system_info_ unit by name, not by paired index.
-        bool found = false;
-        for (const auto& uinfo : unit_infos_) {
-            bool owns_hub =
-                std::find(uinfo.hubs.begin(), uinfo.hubs.end(), hub_name) != uinfo.hubs.end();
-            if (owns_hub) {
-                // Find the corresponding system_info_ unit by name
-                std::string display_name = uinfo.type + " " + uinfo.name;
-                for (auto& sys_unit : system_info_.units) {
-                    if (sys_unit.name == display_name) {
-                        sys_unit.has_hub_sensor = true;
-                        bool any_triggered = false;
-                        for (const auto& h : uinfo.hubs) {
-                            auto it = hub_sensors_.find(h);
-                            if (it != hub_sensors_.end() && it->second) {
-                                any_triggered = true;
-                                break;
-                            }
-                        }
-                        sys_unit.hub_sensor_triggered = any_triggered;
-                        break;
-                    }
-                }
-                found = true;
-                break;
-            }
-        }
-        // Fallback: direct name match (hub name == unit name)
-        if (!found) {
-            for (auto& unit : system_info_.units) {
-                if (unit.name == hub_name) {
-                    unit.has_hub_sensor = true;
-                    unit.hub_sensor_triggered = state;
-                    break;
-                }
-            }
+        for (auto& unit : system_info_.units) {
+            apply_unit_hub_sensor_locked(unit);
         }
     }
 
@@ -3855,6 +3842,9 @@ void AmsBackendAfc::derive_unit_topology(AfcUnitInfo& unit_info) {
     unit_info.topology = helix::printer::afc_unit_topology(
         {has_direct, has_hub_routed, unit_info.lanes.size(), unit_info.extruders.size(),
          unit_info.hubs.size(), static_cast<size_t>(std::max(num_extruders_, 0))});
+    for (auto& unit : system_info_.units) {
+        apply_unit_hub_sensor_locked(unit);
+    }
 
     spdlog::debug("[AMS AFC] Unit object '{}': {} lanes, {} extruders, {} hubs, {} buffers → {}",
                   unit_info.klipper_key, unit_info.lanes.size(), unit_info.extruders.size(),
@@ -5220,6 +5210,9 @@ void AmsBackendAfc::reorganize_slots() {
                 }
             }
         }
+        for (auto& unit : system_info_.units) {
+            apply_unit_hub_sensor_locked(unit);
+        }
         refresh_unit_toolhead_sensors_unlocked();
         apply_unit_environment();
         return;
@@ -5272,33 +5265,10 @@ void AmsBackendAfc::reorganize_slots() {
         unit.connected = true;
         unit.has_slot_sensors = true;
 
-        // Set hub sensor state — two strategies:
-        // 1. Check unit_infos_ for hub lists (OpenAMS: hub names differ from unit names)
-        // 2. Fallback: direct name match in hub_sensors_ (hub name == unit name)
+        // Hub sensor state through the unit's hub list, else a hub named after it.
         unit.has_hub_sensor = false;
         unit.hub_sensor_triggered = false;
-        bool found_via_uinfo = false;
-        for (const auto& uinfo : unit_infos_) {
-            if (uinfo.name == unit_name && !uinfo.hubs.empty()) {
-                unit.has_hub_sensor = true;
-                for (const auto& h : uinfo.hubs) {
-                    auto hub_it = hub_sensors_.find(h);
-                    if (hub_it != hub_sensors_.end() && hub_it->second) {
-                        unit.hub_sensor_triggered = true;
-                        break;
-                    }
-                }
-                found_via_uinfo = true;
-                break;
-            }
-        }
-        if (!found_via_uinfo) {
-            auto hub_it = hub_sensors_.find(unit_name);
-            if (hub_it != hub_sensors_.end()) {
-                unit.has_hub_sensor = true;
-                unit.hub_sensor_triggered = hub_it->second;
-            }
-        }
+        apply_unit_hub_sensor_locked(unit);
 
         // Populate slots from registry entries (preserves colors, materials, etc.)
         for (int i = 0; i < unit.slot_count; ++i) {
