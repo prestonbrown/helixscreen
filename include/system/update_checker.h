@@ -9,8 +9,9 @@
  * to the GitHub releases API when the manifest is unreachable.
  * Uses background thread to avoid blocking the UI during network operations.
  *
- * SAFETY: Downloads and installs require explicit user confirmation and are
- * blocked while a print is in progress. All errors are handled gracefully
+ * SAFETY: A user-started download or install needs explicit confirmation; the
+ * Automatic Updates setting can also install one overnight without asking. Both
+ * are blocked while a print is in progress. All errors are handled gracefully
  * to ensure the printer is never affected.
  */
 
@@ -90,7 +91,8 @@ void request_update_manager_refresh(IMoonrakerClient& client, const std::string&
  * @brief Async update checker for HelixScreen
  *
  * Checks the R2 CDN manifest (GitHub releases API as fallback) to determine if
- * a newer version is available. Rate-limited to one check per kMinCheckInterval.
+ * a newer version is available. Rate-limited to one check per kMinCheckInterval,
+ * except on the Dev channel.
  *
  * Usage:
  * @code
@@ -111,7 +113,7 @@ class UpdateChecker {
     static constexpr const char* kDefaultR2BaseUrl = "https://releases.helixscreen.org";
 
     /**
-     * @brief Release information from GitHub
+     * @brief Release information from GitHub or a release manifest
      */
     struct ReleaseInfo {
         std::string version;       ///< Stripped version (e.g., "1.2.3")
@@ -119,7 +121,7 @@ class UpdateChecker {
         std::string download_url;  ///< Asset download URL for binary
         std::string release_notes; ///< Body markdown
         std::string published_at;  ///< ISO 8601 timestamp
-        std::string sha256;        ///< SHA-256 hash (for dev channel verification)
+        std::string sha256;        ///< SHA-256 from the manifest; empty for a GitHub release
         size_t download_bytes = 0; ///< Asset size in bytes (0 if unknown)
         /// True when this release is OLDER than what is installed — the selected
         /// channel is behind, typically right after switching from a faster
@@ -127,7 +129,8 @@ class UpdateChecker {
         /// auto-notified.
         bool is_downgrade = false;
         /// True only when the manifest this came from carried a minisign signature that
-        /// verified against the release key. Nothing unverified is ever downloaded.
+        /// verified against a key the channel trusts (the release key, or the dev key on
+        /// the dev channel). Nothing unverified is ever downloaded.
         bool signature_verified = false;
     };
 
@@ -137,7 +140,7 @@ class UpdateChecker {
     enum class Status {
         Idle = 0,            ///< No check in progress
         Checking = 1,        ///< HTTP request pending
-        UpdateAvailable = 2, ///< New version found
+        UpdateAvailable = 2, ///< A release is offered (see ReleaseInfo::is_downgrade)
         UpToDate = 3,        ///< Already on latest
         Error = 4            ///< Check failed
     };
@@ -169,7 +172,9 @@ class UpdateChecker {
     /**
      * @brief Callback invoked when check completes
      * @param status Final status of the check
-     * @param info Release info if update is available, nullopt otherwise
+     * @param info The release the check found, when it found one: with
+     *             UpdateAvailable, with UpToDate, and with an Error for a release
+     *             that has no build for this board; nullopt when none was found
      *
      * Callback is invoked on the LVGL thread (via queue_update).
      */
@@ -181,8 +186,9 @@ class UpdateChecker {
      * Spawns background thread to fetch the channel manifest.
      * Callback is invoked on LVGL thread when check completes.
      *
-     * Rate limited: If called within kMinCheckInterval of last check,
-     * returns cached result immediately instead of making a new request.
+     * Rate limited: If called within kMinCheckInterval of last check (not on
+     * the Dev channel), returns cached result immediately instead of making a
+     * new request.
      *
      * @param callback Optional callback for result notification
      */
@@ -226,10 +232,10 @@ class UpdateChecker {
      * re-reads the channel config for off-thread readers, clears the rate-limit
      * clock, and starts a fresh check. Main thread only.
      *
-     * The rate-limit reset is the load-bearing part: the limiter predates
-     * user-switchable channels, so without it the check returns the PREVIOUS
-     * channel's verdict and the About row keeps advertising a version the newly
-     * selected channel does not serve.
+     * The rate-limit reset is the load-bearing part: without it a check asked
+     * within kMinCheckInterval returns the PREVIOUS channel's verdict, and the
+     * Updates row keeps advertising a version the newly selected channel does
+     * not serve.
      */
     void on_channel_changed();
 
@@ -298,11 +304,12 @@ class UpdateChecker {
      * @brief True while a download worker thread is still running.
      *
      * NOT the same question as get_download_status(). Cancelling a download
-     * only sets a flag that the worker reads AFTER libhv's synchronous
-     * requests::downloadFile() returns, and the modal resets the status to
-     * Idle the moment the user taps Cancel — so the status enum can say "idle"
-     * for up to an hour while the worker is still inside the blocking call.
-     * Re-entry into start_download() is gated on THIS, never on the enum.
+     * only sets a flag that the worker reads AFTER the synchronous
+     * helix::tls::trusted_download() returns, and the modal resets the status
+     * to Idle the moment the user taps Cancel, so the status enum can say
+     * "idle" for up to an hour while the worker is still inside the blocking
+     * call. Re-entry into start_download() is refused on THIS, not on the enum
+     * alone.
      */
     bool download_in_flight() const;
 
@@ -315,7 +322,7 @@ class UpdateChecker {
     lv_subject_t* download_progress_subject();
     lv_subject_t* download_text_subject();
 
-    // Download state reporting (public for tests and SettingsPanel)
+    // Download state reporting (public for tests and UpdatesSettingsOverlay)
     void report_download_status(DownloadStatus status, int progress, const std::string& text,
                                 const std::string& error = "");
     /// Diagnostic info about candidate selection — populated even when no
@@ -462,8 +469,8 @@ class UpdateChecker {
     /// Single source of truth for the release asset name Moonraker's update
     /// manager resolves via release_info.json's asset_name. Static so
     /// repair_release_info() compares against the same expression rather than a
-    /// copy of it — #993 was caused by exactly that name drifting between
-    /// duplicates. A build packaged per board answers its board's package
+    /// copy of it: a second copy of the name can drift from this one (#993).
+    /// A build packaged per board answers its board's package
     /// (helix::platform::package_asset_key), and empty on a board with none.
     static std::string platform_asset_name();
 
@@ -484,9 +491,9 @@ class UpdateChecker {
      * file's `asset_name`. When that name is missing or matches no asset on the
      * release, Moonraker silently falls back to the alphabetically-FIRST asset —
      * never a zip — and extraction dies with "File is not a zip file"
-     * (prestonbrown/helixscreen#993). The file is written once at install time
-     * and was never revalidated, so a stale or wrong value permanently blocked
-     * the very update that would have fixed it; SSH was the only escape.
+     * (prestonbrown/helixscreen#993). The file is written at install time and
+     * nothing else corrects it, so a stale or wrong value blocks the very
+     * update that would fix it.
      *
      * This runs at startup and rewrites the file when `asset_name` is absent,
      * empty, non-string, or != get_platform_asset_name(), preserving the other
@@ -500,8 +507,10 @@ class UpdateChecker {
      * Static and install-root-parameterised so it is unit-testable against a
      * temp directory.
      *
-     * @param install_root Resolved install root (app_get_install_root()), or ""
-     *        if unknown (bind-mounted layout) — then nothing is done.
+     * @param install_root Resolved install root; init() passes
+     *        app_get_writable_install_root(). Empty when the root is unknown
+     *        (a bind-mounted layout) or the firmware owns the install, and
+     *        then nothing is done.
      */
     static ReleaseInfoRepair repair_release_info(const std::string& install_root);
 
@@ -557,8 +566,9 @@ class UpdateChecker {
      * check_for_updates() caches its result into cached_r2_base_url_, and
      * refresh_config_snapshot() stores it for off-thread readers.
      *
-     * @warning MAIN THREAD ONLY — reads Config, which is not thread-safe
-     *          (include/config.h). Off-thread callers want config_snapshot().
+     * @warning MAIN THREAD ONLY by convention, not by need: it reads
+     *          update_urls.json from disk (helix::config_trust::read_update_urls())
+     *          and no Config. Off-thread callers want config_snapshot().
      */
     static std::string effective_r2_base_url();
 
@@ -599,12 +609,14 @@ class UpdateChecker {
     find_local_installer(const std::vector<std::string>& extra_search_paths = {});
 
     /**
-     * @brief Extract install.sh from a release tarball into a directory
-     * @param tarball_path Path to the .tar.gz release tarball
-     * @param extract_dir  Directory to extract into (helixscreen/ subdir created inside it)
+     * @brief Extract install.sh from a release archive into a directory
+     * @param tarball_path Path to the .tar.gz or .zip release archive
+     * @param extract_dir  Directory to extract into (a .tar.gz creates its helixscreen/
+     *                    subdir inside it; a .zip extracts flat)
      * @return Path to the extracted installer (chmod +x applied), or empty string on failure
      *
-     * Tries GNU tar xzf first; falls back to cp+gunzip+tar for BusyBox compatibility.
+     * A .tar.gz is read with GNU tar xzf first, falling back to cp+gunzip+tar for
+     * BusyBox compatibility; a .zip goes through extract_zip_member().
      * The fallback avoids gunzip -k (keep-original) which is absent on older BusyBox builds.
      * Exposed as public static for unit testing.
      */
@@ -625,7 +637,7 @@ class UpdateChecker {
     static std::vector<std::string> self_restart_sentinel_dirs(const std::string& install_root);
 
     /**
-     * @brief Write the self-restart sentinel into self_restart_sentinel_dir()
+     * @brief Write the self-restart sentinel into self_restart_sentinel_dirs()
      *
      * Tells helixscreen-update.service that the app is handling its own restart.
      * Creates the dir first: a box updated only through Moonraker may never have
@@ -651,8 +663,10 @@ class UpdateChecker {
 
     /**
      * @brief After install.sh: keep the sentinel written before it when the
-     *        install succeeded (the restart follows) or install.sh may still be
-     *        running, remove it otherwise. Exposed for unit testing.
+     *        install succeeded (the restart follows), install.sh may still be
+     *        running, or the swap already made the new tree live, so a restart
+     *        follows under the rollback guard; remove it otherwise. Exposed
+     *        for unit testing.
      */
     static void settle_self_restart_sentinel(bool installed);
 
@@ -689,8 +703,8 @@ class UpdateChecker {
      * skips its restart on systemd) and triggers _exit(0) to let the
      * watchdog/systemd restart with the new binary.
      *
-     * Works on all platforms (systemd, SysV, unsupervised) — the universal
-     * replacement for the systemd-only helixscreen-update.path watcher.
+     * Works on all platforms (systemd, SysV, unsupervised). The
+     * helixscreen-update.path watcher covers the same event on systemd only.
      */
     static void handle_external_update_complete();
 
@@ -704,7 +718,9 @@ class UpdateChecker {
      * helixscreen.service) runs it before every start. Without one, helix-watchdog
      * starts the extracted binary directly after an update and nothing else runs
      * it, so the starting process does, whichever version it was updated from
-     * (#2147). Only a deployed layout (is_deployed_layout) has the script to run.
+     * (#2147). Only a deployed layout (is_deployed_layout) has the script to run,
+     * and a firmware-supervised host (helix::firmware_supervised()) never updates
+     * itself, so neither runs it.
      */
     static bool startup_runs_restore(const char* service_restarts, const std::string& install_root);
 
@@ -730,11 +746,13 @@ class UpdateChecker {
     /**
      * @brief React to a (re)connected Moonraker: finish a self-restart and listen for updates
      *
-     * Clears the self-restart sentinel (the app came back up, so
-     * helixscreen-update.service no longer needs to be suppressed) and asks Moonraker to
-     * re-read the version it reports for HelixScreen. Subscribes to
-     * notify_update_response to catch an update finished from Mainsail. Idempotent:
-     * every discovery calls it, and a repeat replaces the earlier subscription.
+     * Settles the self-restart sentinel by settle_sentinel_after_connect()'s rule:
+     * removed once no install runs and it is no longer fresh, because the app came
+     * back up and helixscreen-update.service no longer needs to be suppressed.
+     * Removing it also asks Moonraker to re-read the version it reports for
+     * HelixScreen. Subscribes to notify_update_response to catch an update
+     * finished from Mainsail. Idempotent: every discovery calls it, and a repeat
+     * replaces the earlier subscription.
      */
     void on_connected(helix::IMoonrakerClient& client);
 
@@ -761,7 +779,8 @@ class UpdateChecker {
      * cached release, asks decide_auto_update(), and on InstallNow runs the same
      * download and install path as the Install Update button, without its confirm
      * step. Only a forward, signature-verified, undismissed release qualifies.
-     * Installs at most once per release: a failed attempt waits for the next check.
+     * Installs at most once per release in a run: a failed attempt is retried
+     * only after a restart.
      */
     helix::update::AutoUpdateDecision auto_update_tick(const AutoUpdateNow& now);
 
@@ -791,13 +810,14 @@ class UpdateChecker {
      * | Creality K1              | 1.31.1  | absent — rejects `-t` |
      * | Elegoo Centauri Carbon   | 1.36.1  | present, correct      |
      *
-     * On the first two, `unzip -tqq` exits 1 with "invalid option -- 't'", so an
-     * intact download was reported as a corrupt archive and every in-app update
-     * failed. python3's `zipfile.testzip()` does a real per-entry CRC check and
-     * behaves identically everywhere, so it is tried first — but it needs zlib
+     * On the first two, `unzip -tqq` exits 1 with "invalid option -- 't'", so
+     * its exit code would report an intact download as a corrupt archive.
+     * python3's `zipfile.testzip()` does a real per-entry CRC check and
+     * behaves identically everywhere, so it is tried first, but it needs zlib
      * as well as zipfile (release zips are deflated, and the AD5M's python3.7
-     * has no zlib), so a python that cannot test reports Unverifiable rather
-     * than Corrupt and we fall back to `unzip -l`.
+     * has no zlib). A python that cannot test is not read as Corrupt: the
+     * check falls back to `unzip -l`, and reports Unverifiable only when
+     * there is no unzip either.
      *
      * Public and static so it can be unit-tested directly.
      */
@@ -815,9 +835,9 @@ class UpdateChecker {
      *
      * Not every supported platform ships `unzip`: the Creality K2's OpenWrt
      * firmware has no unzip binary and no BusyBox unzip applet, but does carry
-     * python3 with zipfile+zlib. Requiring unzip outright made every in-app
-     * update on that firmware fail before it even downloaded, with an
-     * apt-get hint that does not apply there.
+     * python3 with zipfile+zlib. So a zip install may not require `unzip`
+     * outright: that fails every in-app update on that firmware before it
+     * downloads.
      */
     static ZipTool available_zip_tool();
 
@@ -846,7 +866,6 @@ class UpdateChecker {
     UpdateChecker() = default;
     ~UpdateChecker();
 
-    // Non-copyable
     UpdateChecker(const UpdateChecker&) = delete;
     UpdateChecker& operator=(const UpdateChecker&) = delete;
 
@@ -860,7 +879,7 @@ class UpdateChecker {
     /// The newer of fetch_beta_line_release() and fetch_stable_release()
     /// (helix::pick_channel_release()), so Beta never trails Stable.
     bool fetch_beta_release(ReleaseInfo& info, std::string& error);
-    /// The beta manifest, or GitHub's newest prerelease when it cannot be reached.
+    /// The beta manifest, or GitHub's newest beta-line release when it cannot be reached.
     bool fetch_beta_line_release(ReleaseInfo& info, std::string& error);
     bool fetch_dev_release(ReleaseInfo& info, std::string& error);
     /// Replace a manifest-read release's sparse notes with its CHANGELOG.md entry.
@@ -887,7 +906,7 @@ class UpdateChecker {
     /**
      * @brief Report result to callback on LVGL thread
      * @param status Final status
-     * @param info Release info (nullopt if not available)
+     * @param info The release that was fetched, or nullopt when none was
      * @param error Error message (empty if no error)
      */
     void report_result(Status status, std::optional<ReleaseInfo> info, const std::string& error);
@@ -1053,8 +1072,9 @@ class UpdateChecker {
      * report_download_status() only QUEUES its subject writes, so calling
      * ::_exit(0) from here leaves the last painted frame at "Installing... Do
      * not power off your printer." Holding between the writes lets the LVGL
-     * thread render them, and the exit itself is marshalled the way
-     * Application defers handle_external_update_complete().
+     * thread render them, and the exit itself is marshalled the way the
+     * notify_update_response handler queues handle_external_update_complete()
+     * instead of calling it from the WebSocket callback.
      *
      * Split out of do_install() so the ordering is unit-testable — do_install()
      * itself runs install.sh and cannot be.

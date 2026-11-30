@@ -280,9 +280,8 @@ TEST_CASE("release signature: a malformed key is named as the key it is", "[rele
 
 TEST_CASE("release signature: the compiled-in dev key is the one release.yml signs alphas with",
           "[release_signature]") {
-    // The dev key reaches clients one release before CI signs with it, so the header may carry
-    // it while .github/release-minisign-dev.pub is still the placeholder; once the .pub holds
-    // a key, the two are the same key.
+    // The header may carry the dev key while .github/release-minisign-dev.pub is still a
+    // placeholder, so the two are compared only once that file holds a key.
     const std::string pub = read_file(".github/release-minisign-dev.pub");
     const std::string compiled(helix::release_signature::kDevPublicKey);
     if (holds_key(pub)) {

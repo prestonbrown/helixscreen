@@ -16,16 +16,15 @@
  * to `AGGRESSIVE` turns it on with no code change.
  *
  * Gating:
- * - `Intensity::OFF`              — this class effectively no-ops. The Settings
- *                                   > About entry still shows the update.
- * - `Intensity::NORMAL`           — red dot on the Settings icon when an
- *                                   update is available and the printer is idle.
- *                                   UI layer observes `should_show_settings_badge()`.
- * - `Intensity::AGGRESSIVE`       — persistent dismissible top-banner on every
- *                                   panel, plus the red dot. Dismissal is
- *                                   per-version (banner reappears on next
- *                                   launch, then suppresses until a *new*
- *                                   version is detected).
+ * - `Intensity::OFF`: this class effectively no-ops. The Settings > Updates
+ *   panel still offers the update.
+ * - `Intensity::NORMAL`: `should_show_settings_badge()` is true when an update
+ *   is available and the printer is idle. No panel reads it, so no red dot is
+ *   drawn on the Settings icon.
+ * - `Intensity::AGGRESSIVE`: persistent dismissible top-banner on every panel.
+ *   Dismissal is per-version and saved in the config, so the banner stays
+ *   suppressed for that version across launches, until a *new* version is
+ *   detected.
  *
  * Never fires while a job owns the machine: all visibility queries return
  * `false` when `job_holds_machine()` is true for the published print
@@ -43,8 +42,8 @@ class UpgradeNudge {
   public:
     enum class Intensity {
         Off = 0,        // No in-app nudge beyond Settings > Updates
-        Normal = 1,     // Red dot on Settings icon
-        Aggressive = 2, // Persistent top-banner for 1.0 rollout
+        Normal = 1,     // should_show_settings_badge() only; no panel reads it
+        Aggressive = 2, // Persistent top-banner
     };
 
     static UpgradeNudge& instance();

@@ -18,8 +18,8 @@ inline constexpr std::string_view kReleasePublicKey =
     "RWRXImmr5YYfqd5aaV48WN+50k5e83NgKuEtxECC6agLUBkXG7t7AH9S";
 
 /// The dev-channel key: alpha releases are signed with it so they publish without a
-/// reviewer. Trusted on the dev channel only, never on stable or beta. Empty while no dev key
-/// exists; once `.github/release-minisign-dev.pub` holds a key, a test pins the two equal.
+/// reviewer. Trusted on the dev channel only, never on stable or beta. A test pins it equal
+/// to `.github/release-minisign-dev.pub`.
 inline constexpr std::string_view kDevPublicKey =
     "RWQ5WGSrpMb3A20ZeKsMXemkvV0Cbbhtf2H+IecKhyrn/ln5w3zhM0tv";
 
