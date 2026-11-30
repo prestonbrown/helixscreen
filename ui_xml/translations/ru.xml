@@ -174,7 +174,6 @@
   <translation tag="2. Place paper between nozzle and bed" ru="2. Положите бумагу между соплом и столом"/>
   <translation tag="2. Results show how much to turn each screw" ru="2. Результаты покажут, насколько повернуть каждый винт"/>
   <translation tag="2. Take the PEI sheet off the bed when asked" ru="2. Снимите лист PEI со стола, когда появится запрос"/>
-  <translation tag="2.4 GHz only" ru="Только 2,4 ГГц"/>
   <translation tag="20 minutes" ru="20 минут"/>
   <translation tag="24 Hour" ru="24 часа"/>
   <translation tag="24-hour" ru="24-часовой"/>
@@ -1356,7 +1355,7 @@
   <translation tag="Couldn&apos;t save the printer&apos;s gate map" ru="Не удалось сохранить карту шлюзов принтера"/>
   <translation tag="Couldn&apos;t save to Spoolman. Nothing changed on this printer." ru="Не удалось сохранить в Spoolman. На этом принтере ничего не изменено."/>
   <translation tag="Couldn&apos;t set the backup" ru="Не удалось задать резерв"/>
-  <translation tag="Country" ru="Страна"/>
+  <translation tag="Country: {}" ru="Страна: {}"/>
   <translation tag="Cover open" ru="Крышка открыта"/>
   <translation tag="Crash Report" ru="Отчёт о сбое"/>
   <translation tag="Crash report sent — thank you!" ru="Отчёт об ошибке отправлен — спасибо!"/>
@@ -3350,6 +3349,7 @@
   <translation tag="Not run" ru="Не выполнено"/>
   <translation tag="Not saved: {}. Try again." ru="Не сохранено: {}. Попробуйте ещё раз."/>
   <translation tag="Not set" ru="Не задана"/>
+  <translation tag="Not set (limited)" ru="Не задана (огран.)"/>
   <translation tag="Not set up for this printer model yet." ru="Для этой модели принтера пока не настроено."/>
   <translation tag="Not turned" ru="Не повёрнут"/>
   <translation tag="Not undone: the lane changed since that save." ru="Не отменено: канал изменился после сохранения."/>
@@ -5001,6 +5001,7 @@
   <translation tag="Tensioner: {}" ru="Натяжитель: {}"/>
   <translation tag="Tensioning belts..." ru="Натяжение ремней..."/>
   <translation tag="Tertiary" ru="Третичный"/>
+  <translation tag="Test" ru="Тест"/>
   <translation tag="Test All Lanes" ru="Проверить все каналы"/>
   <translation tag="Test Both" ru="Тест обоих"/>
   <translation tag="Test Connection" ru="Тест соединения"/>

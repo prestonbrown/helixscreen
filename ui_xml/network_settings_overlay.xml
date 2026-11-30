@@ -11,11 +11,25 @@
     <style name="country_row_beside"
            layout="flex" flex_flow="row" flex_main_place="space_between" flex_cross_place="center"/>
     <style name="country_row_stacked" layout="flex" flex_flow="column" flex_main_place="start" flex_cross_place="start"/>
-    <style name="country_dropdown_beside" flex_grow="1"/>
+    <style name="country_dropdown_beside" width="100%"/>
     <style name="country_dropdown_stacked" width="100%" flex_grow="0"/>
   </styles>
   <view name="network_settings_overlay" extends="overlay_panel" title="Network Settings" bg_color="#screen_bg">
     <!-- Two-Column Content Area -->
+    <!-- Test Network lives in the header, which never collapses it to an icon:
+         the full label where the header has room, a short one below MEDIUM. -->
+    <overlay_panel-actions>
+      <header_action name="test_network_btn_short"
+                     icon="lan_check" text="Test" collapse="never" callback="on_test_network_clicked">
+        <bind_flag_if_ge subject="ui_breakpoint" flag="hidden" ref_value="3"/>
+        <bind_state_if_eq subject="any_network_connected" state="disabled" ref_value="0"/>
+      </header_action>
+      <header_action name="test_network_btn"
+                     icon="lan_check" text="Test Network" collapse="never" callback="on_test_network_clicked">
+        <bind_flag_if_lt subject="ui_breakpoint" flag="hidden" ref_value="3"/>
+        <bind_state_if_eq subject="any_network_connected" state="disabled" ref_value="0"/>
+      </header_action>
+    </overlay_panel-actions>
     <overlay_panel-overlay_content style_pad_all="#space_lg"
                                    style_pad_gap="#space_lg" scrollable="false" flex_flow="row"
                                    style_flex_main_place="start" style_flex_cross_place="start">
@@ -54,7 +68,8 @@
                 </text_small>
               </lv_obj>
               <!-- Toggle Switch -->
-              <ui_switch name="wlan_toggle" size="small">
+              <!-- The card padding covers the knob overflow the preset margins would reserve -->
+              <ui_switch name="wlan_toggle" size="small" flush_vertical="true">
                 <bind_flag_if_eq subject="wifi_can_toggle_radio" flag="hidden" ref_value="0"/>
                 <bind_state_if_eq subject="wifi_toggle_locked" state="disabled" ref_value="1"/>
                 <bind_state_if_eq subject="wifi_enabled" state="checked" ref_value="1"/>
@@ -64,11 +79,11 @@
             <!-- Regulatory country (hidden where the backend cannot set it). Options come from C++,
                  and the not-set option says when the radio is held to 2.4 GHz. -->
             <lv_obj name="wifi_country_row"
-                    width="100%" height="content" style_pad_all="0" scrollable="false" style_pad_gap="#space_xs">
+                    width="100%" height="content" style_pad_all="0" style_pad_top="#space_xxs" scrollable="false"
+                    style_pad_gap="#space_sm">
               <bind_flag_if_eq subject="wifi_can_set_country" flag="hidden" ref_value="0"/>
               <bind_style_if_eq name="country_row_beside" subject="ui_is_portrait" ref_value="0"/>
               <bind_style_if_eq name="country_row_stacked" subject="ui_is_portrait" ref_value="1"/>
-              <text_small text="Country"/>
               <lv_dropdown name="wifi_country_dropdown"
                            height="#button_height_sm" options="" bind_selected="wifi_country_index"
                            style_radius="#border_radius" style_text_font="#font_small" style_pad_top="0"
@@ -80,7 +95,10 @@
               </lv_dropdown>
             </lv_obj>
             <!-- Divider line -->
-            <divider_horizontal/>
+            <divider_horizontal>
+              <!-- Dropped on screens too short to spare the 8px it and its gaps take -->
+              <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="2"/>
+            </divider_horizontal>
             <!-- WiFi Status Container - only ONE child visible at a time -->
             <lv_obj name="wifi_status_container"
                     width="100%" height="content" style_pad_all="0" scrollable="false" flex_flow="column"
@@ -116,15 +134,15 @@
                 <!-- IP Address -->
                 <lv_obj width="100%"
                         height="content" style_pad_all="0" scrollable="false" flex_flow="row"
-                        style_flex_cross_place="center" style_pad_gap="#space_xs">
+                        style_flex_cross_place="center" style_pad_gap="#space_sm">
                   <text_small text="IP:"/>
                   <text_small name="ip_label" bind_text="wifi_ip_display"/>
                 </lv_obj>
-                <!-- MAC Address: the line micro screens give up for the Country row -->
+                <!-- MAC Address: the line every screen below LARGE gives up so both status cards fit without a scrollbar -->
                 <lv_obj width="100%"
                         height="content" style_pad_all="0" scrollable="false" flex_flow="row"
                         style_flex_cross_place="center" style_pad_gap="#space_xs">
-                  <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
+                  <bind_flag_if_lt subject="ui_breakpoint" flag="hidden" ref_value="4"/>
                   <text_small text="MAC:"/>
                   <text_small name="mac_label" bind_text="mac_address"/>
                 </lv_obj>
@@ -172,9 +190,17 @@
                     style_flex_cross_place="center" style_pad_gap="#space_sm">
               <icon src="ethernet" size="sm" variant="secondary"/>
               <text_body text="Ethernet"/>
+              <lv_obj height="1" flex_grow="1" scrollable="false"/>
+              <!-- Link state: the check stands in for a "Connected" row -->
+              <icon src="check_circle" size="sm" variant="success">
+                <bind_flag_if_eq subject="eth_connected" flag="hidden" ref_value="0"/>
+              </icon>
             </lv_obj>
             <!-- Divider line -->
-            <divider_horizontal/>
+            <divider_horizontal>
+              <!-- Dropped on screens too short to spare the 8px it and its gaps take -->
+              <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="2"/>
+            </divider_horizontal>
             <!-- Ethernet Status Container - only ONE child visible at a time -->
             <lv_obj name="eth_status_container"
                     width="100%" height="content" style_pad_all="0" scrollable="false" flex_flow="column"
@@ -184,25 +210,18 @@
                       width="100%" height="content" style_pad_all="0" scrollable="false" flex_flow="column"
                       style_pad_gap="#space_xs">
                 <bind_flag_if_eq subject="eth_connected" flag="hidden" ref_value="0"/>
-                <!-- Connected indicator with IP -->
-                <lv_obj width="100%"
-                        height="content" style_pad_all="0" scrollable="false" flex_flow="row"
-                        style_flex_main_place="start" style_flex_cross_place="center" style_pad_gap="#space_xs">
-                  <icon src="check_circle" size="sm" variant="success"/>
-                  <text_body text="Connected"/>
-                </lv_obj>
                 <!-- IP Address -->
                 <lv_obj width="100%"
                         height="content" style_pad_all="0" scrollable="false" flex_flow="row"
-                        style_flex_cross_place="center" style_pad_gap="#space_xs">
+                        style_flex_cross_place="center" style_pad_gap="#space_sm">
                   <text_small text="IP:"/>
                   <text_small name="eth_ip_label" bind_text="eth_ip_address"/>
                 </lv_obj>
-                <!-- MAC Address: the line micro screens give up for the Country row -->
+                <!-- MAC Address: the line every screen below LARGE gives up so both status cards fit without a scrollbar -->
                 <lv_obj width="100%"
                         height="content" style_pad_all="0" scrollable="false" flex_flow="row"
                         style_flex_cross_place="center" style_pad_gap="#space_xs">
-                  <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
+                  <bind_flag_if_lt subject="ui_breakpoint" flag="hidden" ref_value="4"/>
                   <text_small text="MAC:"/>
                   <text_small name="eth_mac_label" bind_text="eth_mac_address"/>
                 </lv_obj>
@@ -230,14 +249,6 @@
             </lv_obj>
           </lv_obj>
         </lv_obj>
-        <!-- ============================================================== -->
-        <!-- Network Test Button (at bottom of left column) -->
-        <!-- ============================================================== -->
-        <ui_button name="test_network_btn" width="100%" height="content" icon="lan" text="Test Network">
-          <!-- Disable when no network connected -->
-          <bind_state_if_eq subject="any_network_connected" state="disabled" ref_value="0"/>
-          <event_cb trigger="clicked" callback="on_test_network_clicked"/>
-        </ui_button>
       </lv_obj>
       <!-- Vertical Divider -->
       <divider_vertical/>

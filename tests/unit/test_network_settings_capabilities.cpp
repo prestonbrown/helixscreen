@@ -22,6 +22,8 @@
 #include "wifi_country.h"
 #include "wifi_manager.h"
 
+#include <spdlog/fmt/fmt.h>
+
 #include <atomic>
 #include <memory>
 #include <string>
@@ -94,6 +96,35 @@ class CapabilityFixture : public LVGLUITestFixture {
     }
 };
 
+/// Holds the display's tier at one value for a test, then restores it.
+class ScopedBreakpoint {
+  public:
+    explicit ScopedBreakpoint(int32_t tier)
+        : subject_(lv_xml_get_subject(nullptr, "ui_breakpoint")) {
+        REQUIRE(subject_ != nullptr);
+        saved_ = lv_subject_get_int(subject_);
+        lv_subject_set_int(subject_, tier);
+    }
+    ~ScopedBreakpoint() {
+        lv_subject_set_int(subject_, saved_);
+    }
+    ScopedBreakpoint(const ScopedBreakpoint&) = delete;
+    ScopedBreakpoint& operator=(const ScopedBreakpoint&) = delete;
+
+  private:
+    lv_subject_t* subject_;
+    int32_t saved_ = 0;
+};
+
+/// The closed dropdown's text for a selection: the caption plus the value.
+std::string country_label(const std::string& value) {
+    return fmt::format(fmt::runtime(lv_tr("Country: {}")), value);
+}
+
+constexpr int32_t kTinyTier = 1;
+constexpr int32_t kMediumTier = 3;
+constexpr int32_t kLargeTier = 4;
+
 } // namespace
 
 TEST_CASE_METHOD(CapabilityFixture,
@@ -120,6 +151,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(CapabilityFixture,
                  "Network settings hints at 5 GHz under a world-domain dual-band radio",
                  "[network_settings][wifi_country]") {
+    ScopedBreakpoint tier(kMediumTier);
     helix::SystemSettingsManager::instance().set_wifi_country("");
     NetworkSettingsOverlay overlay;
     lv_obj_t* root = open_overlay(overlay, std::make_unique<WifiBackendMock>());
@@ -133,7 +165,7 @@ TEST_CASE_METHOD(CapabilityFixture,
         const char* text = lv_dropdown_get_text(dropdown);
         return std::string(text ? text : "");
     };
-    REQUIRE(wait_until([&] { return shown() == "2.4 GHz only"; }));
+    REQUIRE(wait_until([&] { return shown() == country_label("Not set (limited)"); }));
     CHECK(lv_dropdown_get_selected(dropdown) == 0);
 }
 
@@ -154,12 +186,13 @@ TEST_CASE_METHOD(CapabilityFixture,
     CHECK(static_cast<int>(lv_dropdown_get_selected(dropdown)) == de);
     // Closed, it shows the code alone; the open list carries the name.
     REQUIRE(lv_dropdown_get_text(dropdown) != nullptr);
-    CHECK(std::string(lv_dropdown_get_text(dropdown)) == "DE");
+    CHECK(std::string(lv_dropdown_get_text(dropdown)) == country_label("DE"));
 }
 
 TEST_CASE_METHOD(CapabilityFixture,
                  "Network settings re-translates the country dropdown on a language switch",
                  "[network_settings][wifi_country][i18n]") {
+    ScopedBreakpoint tier(kMediumTier);
     auto& settings = helix::SystemSettingsManager::instance();
     settings.set_wifi_country("");
     NetworkSettingsOverlay overlay;
@@ -170,13 +203,13 @@ TEST_CASE_METHOD(CapabilityFixture,
         const char* text = lv_dropdown_get_text(dropdown);
         return std::string(text ? text : "");
     };
-    REQUIRE(wait_until([&] { return shown() == "2.4 GHz only"; }));
+    REQUIRE(wait_until([&] { return shown() == country_label("Not set (limited)"); }));
 
     settings.set_language("ru");
     helix::ui::UpdateQueue::instance().drain();
-    const std::string hint = lv_tr("2.4 GHz only");
+    const std::string hint = country_label(lv_tr("Not set (limited)"));
     const std::string not_set = lv_tr("Not set");
-    REQUIRE(hint != "2.4 GHz only");
+    REQUIRE(hint != "Country: Not set (limited)");
     CHECK(shown() == hint);
     CHECK(std::string(lv_dropdown_get_options(dropdown)).rfind(not_set + "\n", 0) == 0);
     settings.set_language("en");
@@ -201,7 +234,7 @@ TEST_CASE_METHOD(CapabilityFixture,
     helix::ui::UpdateQueue::instance().drain();
     CHECK(static_cast<int>(lv_dropdown_get_selected(dropdown)) == de);
     REQUIRE(lv_dropdown_get_text(dropdown) != nullptr);
-    CHECK(std::string(lv_dropdown_get_text(dropdown)) == "DE");
+    CHECK(std::string(lv_dropdown_get_text(dropdown)) == country_label("DE"));
     settings.set_language("en");
 }
 
@@ -270,7 +303,7 @@ TEST_CASE_METHOD(CapabilityFixture, "Network settings forgets its country dropdo
     CHECK(Access::country_dropdown(overlay) == nullptr);
 }
 
-TEST_CASE_METHOD(CapabilityFixture, "Micro screens give the Ethernet MAC line up",
+TEST_CASE_METHOD(CapabilityFixture, "Screens below LARGE give the Ethernet MAC line up",
                  "[network_settings]") {
     NetworkSettingsOverlay overlay;
     lv_obj_t* root = open_overlay(overlay, std::make_unique<WifiBackendMock>());
@@ -281,9 +314,11 @@ TEST_CASE_METHOD(CapabilityFixture, "Micro screens give the Ethernet MAC line up
     REQUIRE(bp != nullptr);
     const int32_t saved = lv_subject_get_int(bp);
 
-    lv_subject_set_int(bp, 0);
+    lv_subject_set_int(bp, kTinyTier);
     CHECK(lv_obj_is_hidden(row));
-    lv_subject_set_int(bp, 1);
+    lv_subject_set_int(bp, kMediumTier);
+    CHECK(lv_obj_is_hidden(row));
+    lv_subject_set_int(bp, kLargeTier);
     CHECK_FALSE(lv_obj_is_hidden(row));
     lv_subject_set_int(bp, saved);
 }
@@ -334,6 +369,7 @@ TEST_CASE_METHOD(CapabilityFixture,
 TEST_CASE_METHOD(CapabilityFixture,
                  "Network settings hints at 5 GHz once a scan finds it under a world domain",
                  "[network_settings][wifi_band]") {
+    ScopedBreakpoint tier(kMediumTier);
     helix::SystemSettingsManager::instance().set_wifi_country("");
     auto five_ghz = std::make_shared<std::atomic<bool>>(false);
     NetworkSettingsOverlay overlay;
@@ -346,12 +382,12 @@ TEST_CASE_METHOD(CapabilityFixture,
     };
     // A 2.4 GHz-only radio loses nothing in the world domain, so no hint.
     REQUIRE(wait_until([&] { return Access::radio_country_read(overlay); }));
-    REQUIRE(shown() == "Not set");
+    REQUIRE(shown() == country_label("Not set"));
 
     five_ghz->store(true);
     Access::populate_network_list(overlay, {WiFiNetwork("Fast", 80, true, "WPA2", 5180)});
 
-    CHECK(shown() == "2.4 GHz only");
+    CHECK(shown() == country_label("Not set (limited)"));
 }
 
 TEST_CASE_METHOD(CapabilityFixture,
@@ -381,5 +417,42 @@ TEST_CASE_METHOD(CapabilityFixture,
     // Until the new radio's country is read, no hint may come from the old one.
     Access::populate_network_list(overlay, {WiFiNetwork("Fast", 80, true, "WPA2", 5180)});
     const char* text = lv_dropdown_get_text(dropdown);
-    CHECK(std::string(text ? text : "") == "Not set");
+    CHECK(std::string(text ? text : "") == country_label("Not set"));
+}
+
+TEST_CASE_METHOD(CapabilityFixture,
+                 "Network settings keeps the not-set label short where the card is narrow",
+                 "[network_settings][wifi_country]") {
+    helix::SystemSettingsManager::instance().set_wifi_country("");
+    ScopedBreakpoint tier(kTinyTier);
+    NetworkSettingsOverlay overlay;
+    lv_obj_t* root = open_overlay(overlay, std::make_unique<WifiBackendMock>());
+    lv_obj_t* dropdown = lv_obj_find_by_name(root, "wifi_country_dropdown");
+    REQUIRE(dropdown != nullptr);
+    // The mock radio is dual-band in the world domain, so the hint applies;
+    // on a narrow tier it reads the plain not-set label.
+    REQUIRE(wait_until([&] { return Access::radio_country_read(overlay); }));
+    REQUIRE(lv_dropdown_get_text(dropdown) != nullptr);
+    CHECK(std::string(lv_dropdown_get_text(dropdown)) == country_label(lv_tr("Not set")));
+}
+
+TEST_CASE_METHOD(CapabilityFixture, "The header offers exactly one Test Network button per tier",
+                 "[network_settings]") {
+    NetworkSettingsOverlay overlay;
+    lv_obj_t* root = open_overlay(overlay, std::make_unique<WifiBackendMock>());
+    lv_obj_t* full = lv_obj_find_by_name(root, "test_network_btn");
+    lv_obj_t* shortened = lv_obj_find_by_name(root, "test_network_btn_short");
+    REQUIRE(full != nullptr);
+    REQUIRE(shortened != nullptr);
+    lv_subject_t* bp = lv_xml_get_subject(nullptr, "ui_breakpoint");
+    REQUIRE(bp != nullptr);
+    const int32_t saved = lv_subject_get_int(bp);
+
+    lv_subject_set_int(bp, kTinyTier);
+    CHECK(lv_obj_is_hidden(full));
+    CHECK_FALSE(lv_obj_is_hidden(shortened));
+    lv_subject_set_int(bp, kMediumTier);
+    CHECK_FALSE(lv_obj_is_hidden(full));
+    CHECK(lv_obj_is_hidden(shortened));
+    lv_subject_set_int(bp, saved);
 }

@@ -138,7 +138,6 @@
   <translation tag="2. Place paper between nozzle and bed" de="2. Papier zwischen Düse und Bett legen"/>
   <translation tag="2. Results show how much to turn each screw" de="2. Ergebnisse zeigen, wie viel jede Schraube gedreht werden muss"/>
   <translation tag="2. Take the PEI sheet off the bed when asked" de="2. Nimm die PEI-Platte vom Bett, wenn du dazu aufgefordert wirst"/>
-  <translation tag="2.4 GHz only" de="Nur 2,4 GHz"/>
   <translation tag="20 minutes" de="20 Minuten"/>
   <translation tag="24 Hour" de="24 Stunden"/>
   <translation tag="24-hour" de="24-Stunden"/>
@@ -1311,7 +1310,7 @@
   <translation tag="Couldn&apos;t save the printer&apos;s gate map" de="Gate-Zuordnung des Druckers konnte nicht gespeichert werden"/>
   <translation tag="Couldn&apos;t save to Spoolman. Nothing changed on this printer." de="Speichern in Spoolman fehlgeschlagen. Auf diesem Drucker wurde nichts geändert."/>
   <translation tag="Couldn&apos;t set the backup" de="Ersatz konnte nicht festgelegt werden"/>
-  <translation tag="Country" de="Land"/>
+  <translation tag="Country: {}" de="Land: {}"/>
   <translation tag="Cover open" de="Abdeckung offen"/>
   <translation tag="Crash Report" de="Absturzbericht"/>
   <translation tag="Crash report sent — thank you!" de="Absturzbericht gesendet — vielen Dank!"/>
@@ -3302,6 +3301,7 @@
   <translation tag="Not run" de="Nicht ausgeführt"/>
   <translation tag="Not saved: {}. Try again." de="Nicht gespeichert: {}. Bitte erneut versuchen."/>
   <translation tag="Not set" de="Nicht festgelegt"/>
+  <translation tag="Not set (limited)" de="Offen (begrenzt)"/>
   <translation tag="Not set up for this printer model yet." de="Für dieses Druckermodell noch nicht eingerichtet."/>
   <translation tag="Not turned" de="Ungedreht"/>
   <translation tag="Not undone: the lane changed since that save." de="Nicht rückgängig gemacht: Die Spur hat sich seitdem geändert."/>
@@ -4935,6 +4935,7 @@
   <translation tag="Tensioner: {}" de="Spanner: {}"/>
   <translation tag="Tensioning belts..." de="Riemen werden gespannt..."/>
   <translation tag="Tertiary" de="Tertiär"/>
+  <translation tag="Test" de="Test"/>
   <translation tag="Test All Lanes" de="Alle Spuren testen"/>
   <translation tag="Test Both" de="Beide"/>
   <translation tag="Test Connection" de="Verbindung testen"/>

@@ -202,7 +202,6 @@ translations:
   2. Place paper between nozzle and bed: 2. Włóż kartkę papieru między dyszę a stół
   2. Results show how much to turn each screw: 2. Wyniki pokazują, o ile obrócić każdą śrubę
   2. Take the PEI sheet off the bed when asked: 2. Zdejmij płytę PEI ze stołu, gdy pojawi się prośba
-  2.4 GHz only: Tylko 2,4 GHz
   20 minutes: 20 minut
   24 Hour: 24-godzinny
   24-hour: 24-godzinny
@@ -1466,7 +1465,7 @@ translations:
   Couldn't save the printer's gate map: Nie udało się zapisać mapy gate'ów drukarki
   Couldn't save to Spoolman. Nothing changed on this printer.: Nie udało się zapisać w Spoolman. Na tej drukarce nic się nie zmieniło.
   Couldn't set the backup: Nie udało się ustawić zapasu
-  Country: Kraj
+  'Country: {}': 'Kraj: {}'
   Cover open: Pokrywa otwarta
   Crash Report: Raport awarii
   Crash report sent — thank you!: Raport awarii wysłany — dziękujemy!
@@ -3931,6 +3930,7 @@ translations:
   Power was lost during the print; the printer stopped and saved its progress: Zasilanie zanikło podczas druku; drukarka zatrzymała się i zapisała postęp
   Power was lost less than a minute ago.: Zasilanie zanikło niecałą minutę temu.
   Power-loss recovery: Wznawianie po zaniku zasilania
+  Not set (limited): Brak (ograniczone)
   Not set up for this printer model yet.: Jeszcze nieskonfigurowane dla tego modelu drukarki.
   Power-loss recovery not available: Wznawianie po zaniku zasilania niedostępne
   Pre-heat the extruder first: Najpierw podgrzej ekstruder
@@ -5269,6 +5269,7 @@ translations:
   'Tensioner: {}': 'Napinacz: {}'
   Tensioning belts...: Napinanie pasów...
   Tertiary: Trzeciorzędny
+  Test: Test
   Test All Lanes: Testuj wszystkie tory
   Test Connection: Testuj połączenie
   Test Grip: Testuj chwyt

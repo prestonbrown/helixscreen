@@ -138,7 +138,6 @@
   <translation tag="2. Place paper between nozzle and bed" zh="2. 将纸张放在喷嘴和热床之间"/>
   <translation tag="2. Results show how much to turn each screw" zh="2. 结果显示每个螺丝需要旋转多少"/>
   <translation tag="2. Take the PEI sheet off the bed when asked" zh="2. 提示时从热床上取下 PEI 板"/>
-  <translation tag="2.4 GHz only" zh="仅 2.4 GHz"/>
   <translation tag="20 minutes" zh="20分钟"/>
   <translation tag="24 Hour" zh="24 小时"/>
   <translation tag="24-hour" zh="24小时制"/>
@@ -1311,7 +1310,7 @@
   <translation tag="Couldn&apos;t save the printer&apos;s gate map" zh="无法保存打印机的通道映射"/>
   <translation tag="Couldn&apos;t save to Spoolman. Nothing changed on this printer." zh="无法保存到 Spoolman。此打印机上未做任何更改。"/>
   <translation tag="Couldn&apos;t set the backup" zh="无法设置备用"/>
-  <translation tag="Country" zh="地区"/>
+  <translation tag="Country: {}" zh="地区：{}"/>
   <translation tag="Cover open" zh="盖子未关闭"/>
   <translation tag="Crash Report" zh="崩溃报告"/>
   <translation tag="Crash report sent — thank you!" zh="崩溃报告已发送 — 谢谢！"/>
@@ -3302,6 +3301,7 @@
   <translation tag="Not run" zh="未运行"/>
   <translation tag="Not saved: {}. Try again." zh="未保存：{}。请重试。"/>
   <translation tag="Not set" zh="未设置"/>
+  <translation tag="Not set (limited)" zh="未设置（受限）"/>
   <translation tag="Not set up for this printer model yet." zh="尚未为此打印机型号配置。"/>
   <translation tag="Not turned" zh="未转动"/>
   <translation tag="Not undone: the lane changed since that save." zh="未撤销：保存后耗材通道已更改。"/>
@@ -4935,6 +4935,7 @@
   <translation tag="Tensioner: {}" zh="张紧器：{}"/>
   <translation tag="Tensioning belts..." zh="正在张紧皮带..."/>
   <translation tag="Tertiary" zh="第三"/>
+  <translation tag="Test" zh="测试"/>
   <translation tag="Test All Lanes" zh="测试所有耗材通道"/>
   <translation tag="Test Both" zh="测试两者"/>
   <translation tag="Test Connection" zh="测试连接"/>

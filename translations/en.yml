@@ -154,7 +154,6 @@ translations:
   2. Place paper between nozzle and bed: 2. Place paper between nozzle and bed
   2. Results show how much to turn each screw: 2. Results show how much to turn each screw
   2. Take the PEI sheet off the bed when asked: 2. Take the PEI sheet off the bed when asked
-  2.4 GHz only: 2.4 GHz only
   20 minutes: 20 minutes
   24 Hour: 24 Hour
   24-hour: 24-hour
@@ -1403,7 +1402,7 @@ translations:
   Couldn't save the printer's gate map: Couldn't save the printer's gate map
   Couldn't save to Spoolman. Nothing changed on this printer.: Couldn't save to Spoolman. Nothing changed on this printer.
   Couldn't set the backup: Couldn't set the backup
-  Country: Country
+  'Country: {}': 'Country: {}'
   Cover open: Cover open
   Crash Report: Crash Report
   Crash report sent — thank you!: Crash report sent — thank you!
@@ -3759,6 +3758,7 @@ translations:
   'Power was lost during the print; the printer stopped and saved its progress': 'Power was lost during the print; the printer stopped and saved its progress'
   Power was lost less than a minute ago.: Power was lost less than a minute ago.
   Power-loss recovery: Power-loss recovery
+  Not set (limited): Not set (limited)
   Not set up for this printer model yet.: "Not set up for this printer model yet."
   Power-loss recovery not available: Power-loss recovery not available
   Pre-heat the extruder first: Pre-heat the extruder first
@@ -5063,6 +5063,7 @@ translations:
   'Tensioner: {}': 'Tensioner: {}'
   Tensioning belts...: Tensioning belts...
   Tertiary: Tertiary
+  Test: Test
   Test All Lanes: Test All Lanes
   Test Connection: Test Connection
   Test Grip: Test Grip

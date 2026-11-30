@@ -144,7 +144,6 @@
   <translation tag="2. Place paper between nozzle and bed" fr="2. Placez du papier entre la buse et le plateau"/>
   <translation tag="2. Results show how much to turn each screw" fr="2. Les résultats indiquent combien tourner chaque vis"/>
   <translation tag="2. Take the PEI sheet off the bed when asked" fr="2. Retirez la plaque PEI du plateau lorsque cela vous est demandé"/>
-  <translation tag="2.4 GHz only" fr="2,4 GHz seul"/>
   <translation tag="20 minutes" fr="20 minutes"/>
   <translation tag="24 Hour" fr="24 heures"/>
   <translation tag="24-hour" fr="24 heures"/>
@@ -1317,7 +1316,7 @@
   <translation tag="Couldn&apos;t save the printer&apos;s gate map" fr="Impossible d&apos;enregistrer la table des gates de l&apos;imprimante"/>
   <translation tag="Couldn&apos;t save to Spoolman. Nothing changed on this printer." fr="Impossible d&apos;enregistrer dans Spoolman. Rien n&apos;a été modifié sur cette imprimante."/>
   <translation tag="Couldn&apos;t set the backup" fr="Impossible de définir le secours"/>
-  <translation tag="Country" fr="Pays"/>
+  <translation tag="Country: {}" fr="Pays: {}"/>
   <translation tag="Cover open" fr="Capot ouvert"/>
   <translation tag="Crash Report" fr="Rapport de plantage"/>
   <translation tag="Crash report sent — thank you!" fr="Rapport de crash envoyé — merci !"/>
@@ -3308,6 +3307,7 @@
   <translation tag="Not run" fr="Non exécuté"/>
   <translation tag="Not saved: {}. Try again." fr="Non enregistré : {}. Réessayez."/>
   <translation tag="Not set" fr="Non défini"/>
+  <translation tag="Not set (limited)" fr="Non défini (limité)"/>
   <translation tag="Not set up for this printer model yet." fr="Pas encore configuré pour ce modèle d&apos;imprimante."/>
   <translation tag="Not turned" fr="Pas tourné"/>
   <translation tag="Not undone: the lane changed since that save." fr="Non annulé : la voie a changé depuis cet enregistrement."/>
@@ -4941,6 +4941,7 @@
   <translation tag="Tensioner: {}" fr="Tendeur : {}"/>
   <translation tag="Tensioning belts..." fr="Tension des courroies..."/>
   <translation tag="Tertiary" fr="Tertiaire"/>
+  <translation tag="Test" fr="Tester"/>
   <translation tag="Test All Lanes" fr="Tester toutes les voies"/>
   <translation tag="Test Both" fr="Les deux"/>
   <translation tag="Test Connection" fr="Tester la connexion"/>

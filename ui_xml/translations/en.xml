@@ -138,7 +138,6 @@
   <translation tag="2. Place paper between nozzle and bed" en="2. Place paper between nozzle and bed"/>
   <translation tag="2. Results show how much to turn each screw" en="2. Results show how much to turn each screw"/>
   <translation tag="2. Take the PEI sheet off the bed when asked" en="2. Take the PEI sheet off the bed when asked"/>
-  <translation tag="2.4 GHz only" en="2.4 GHz only"/>
   <translation tag="20 minutes" en="20 minutes"/>
   <translation tag="24 Hour" en="24 Hour"/>
   <translation tag="24-hour" en="24-hour"/>
@@ -1311,7 +1310,7 @@
   <translation tag="Couldn&apos;t save the printer&apos;s gate map" en="Couldn&apos;t save the printer&apos;s gate map"/>
   <translation tag="Couldn&apos;t save to Spoolman. Nothing changed on this printer." en="Couldn&apos;t save to Spoolman. Nothing changed on this printer."/>
   <translation tag="Couldn&apos;t set the backup" en="Couldn&apos;t set the backup"/>
-  <translation tag="Country" en="Country"/>
+  <translation tag="Country: {}" en="Country: {}"/>
   <translation tag="Cover open" en="Cover open"/>
   <translation tag="Crash Report" en="Crash Report"/>
   <translation tag="Crash report sent — thank you!" en="Crash report sent — thank you!"/>
@@ -3302,6 +3301,7 @@
   <translation tag="Not run" en="Not run"/>
   <translation tag="Not saved: {}. Try again." en="Not saved: {}. Try again."/>
   <translation tag="Not set" en="Not set"/>
+  <translation tag="Not set (limited)" en="Not set (limited)"/>
   <translation tag="Not set up for this printer model yet." en="Not set up for this printer model yet."/>
   <translation tag="Not turned" en="Not turned"/>
   <translation tag="Not undone: the lane changed since that save." en="Not undone: the lane changed since that save."/>
@@ -4935,6 +4935,7 @@
   <translation tag="Tensioner: {}" en="Tensioner: {}"/>
   <translation tag="Tensioning belts..." en="Tensioning belts..."/>
   <translation tag="Tertiary" en="Tertiary"/>
+  <translation tag="Test" en="Test"/>
   <translation tag="Test All Lanes" en="Test All Lanes"/>
   <translation tag="Test Both" en="Test Both"/>
   <translation tag="Test Connection" en="Test Connection"/>

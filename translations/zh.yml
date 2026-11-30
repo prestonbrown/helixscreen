@@ -155,7 +155,6 @@ translations:
   2. Place paper between nozzle and bed: 2. 将纸张放在喷嘴和热床之间
   2. Results show how much to turn each screw: 2. 结果显示每个螺丝需要旋转多少
   2. Take the PEI sheet off the bed when asked: 2. 提示时从热床上取下 PEI 板
-  2.4 GHz only: 仅 2.4 GHz
   20 minutes: 20分钟
   24 Hour: 24 小时
   24-hour: 24小时制
@@ -1405,7 +1404,7 @@ translations:
   Couldn't save the printer's gate map: 无法保存打印机的通道映射
   Couldn't save to Spoolman. Nothing changed on this printer.: 无法保存到 Spoolman。此打印机上未做任何更改。
   Couldn't set the backup: 无法设置备用
-  Country: 地区
+  'Country: {}': '地区：{}'
   Cover open: 盖子未关闭
   Crash Report: 崩溃报告
   Crash report sent — thank you!: 崩溃报告已发送 — 谢谢！
@@ -3786,6 +3785,7 @@ translations:
   'Power was lost during the print; the printer stopped and saved its progress': '打印过程中断电，打印机已停止并保存了进度'
   Power was lost less than a minute ago.: 不到一分钟前断电。
   Power-loss recovery: 断电恢复
+  Not set (limited): 未设置（受限）
   Not set up for this printer model yet.: "尚未为此打印机型号配置。"
   Power-loss recovery not available: '断电恢复不可用'
   Pre-heat the extruder first: 请先预热挤出机
@@ -5095,6 +5095,7 @@ translations:
   'Tensioner: {}': "张紧器：{}"
   Tensioning belts...: "正在张紧皮带..."
   Tertiary: 第三
+  Test: 测试
   Test All Lanes: '测试所有耗材通道'
   Test Connection: 测试连接
   Test Grip: '测试夹持'

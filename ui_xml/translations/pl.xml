@@ -174,7 +174,6 @@
   <translation tag="2. Place paper between nozzle and bed" pl="2. Włóż kartkę papieru między dyszę a stół"/>
   <translation tag="2. Results show how much to turn each screw" pl="2. Wyniki pokazują, o ile obrócić każdą śrubę"/>
   <translation tag="2. Take the PEI sheet off the bed when asked" pl="2. Zdejmij płytę PEI ze stołu, gdy pojawi się prośba"/>
-  <translation tag="2.4 GHz only" pl="Tylko 2,4 GHz"/>
   <translation tag="20 minutes" pl="20 minut"/>
   <translation tag="24 Hour" pl="24-godzinny"/>
   <translation tag="24-hour" pl="24-godzinny"/>
@@ -1356,7 +1355,7 @@
   <translation tag="Couldn&apos;t save the printer&apos;s gate map" pl="Nie udało się zapisać mapy gate&apos;ów drukarki"/>
   <translation tag="Couldn&apos;t save to Spoolman. Nothing changed on this printer." pl="Nie udało się zapisać w Spoolman. Na tej drukarce nic się nie zmieniło."/>
   <translation tag="Couldn&apos;t set the backup" pl="Nie udało się ustawić zapasu"/>
-  <translation tag="Country" pl="Kraj"/>
+  <translation tag="Country: {}" pl="Kraj: {}"/>
   <translation tag="Cover open" pl="Pokrywa otwarta"/>
   <translation tag="Crash Report" pl="Raport awarii"/>
   <translation tag="Crash report sent — thank you!" pl="Raport awarii wysłany — dziękujemy!"/>
@@ -3350,6 +3349,7 @@
   <translation tag="Not run" pl="Nie uruchomiono"/>
   <translation tag="Not saved: {}. Try again." pl="Nie zapisano: {}. Spróbuj ponownie."/>
   <translation tag="Not set" pl="Nie ustawiono"/>
+  <translation tag="Not set (limited)" pl="Brak (ograniczone)"/>
   <translation tag="Not set up for this printer model yet." pl="Jeszcze nieskonfigurowane dla tego modelu drukarki."/>
   <translation tag="Not turned" pl="Nieobrócone"/>
   <translation tag="Not undone: the lane changed since that save." pl="Nie cofnięto: tor zmienił się od tego zapisu."/>
@@ -5001,6 +5001,7 @@
   <translation tag="Tensioner: {}" pl="Napinacz: {}"/>
   <translation tag="Tensioning belts..." pl="Napinanie pasów..."/>
   <translation tag="Tertiary" pl="Trzeciorzędny"/>
+  <translation tag="Test" pl="Test"/>
   <translation tag="Test All Lanes" pl="Testuj wszystkie tory"/>
   <translation tag="Test Both" pl="Testuj oba"/>
   <translation tag="Test Connection" pl="Testuj połączenie"/>

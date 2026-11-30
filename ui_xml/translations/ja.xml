@@ -138,7 +138,6 @@
   <translation tag="2. Place paper between nozzle and bed" ja="2. ノズルとベッドの間に紙を置いてください"/>
   <translation tag="2. Results show how much to turn each screw" ja="2. 各ネジをどれだけ回すか結果が表示されます"/>
   <translation tag="2. Take the PEI sheet off the bed when asked" ja="2. 指示が出たらPEIシートをベッドから取り外します"/>
-  <translation tag="2.4 GHz only" ja="2.4 GHz のみ"/>
   <translation tag="20 minutes" ja="20分"/>
   <translation tag="24 Hour" ja="24時間"/>
   <translation tag="24-hour" ja="24時間制"/>
@@ -1311,7 +1310,7 @@
   <translation tag="Couldn&apos;t save the printer&apos;s gate map" ja="プリンターのゲートマップを保存できませんでした"/>
   <translation tag="Couldn&apos;t save to Spoolman. Nothing changed on this printer." ja="Spoolman に保存できませんでした。このプリンターでは何も変更されていません。"/>
   <translation tag="Couldn&apos;t set the backup" ja="予備を設定できませんでした"/>
-  <translation tag="Country" ja="地域"/>
+  <translation tag="Country: {}" ja="地域：{}"/>
   <translation tag="Cover open" ja="カバーが開いています"/>
   <translation tag="Crash Report" ja="クラッシュレポート"/>
   <translation tag="Crash report sent — thank you!" ja="クラッシュレポートを送信しました — ありがとうございます！"/>
@@ -3302,6 +3301,7 @@
   <translation tag="Not run" ja="未実行"/>
   <translation tag="Not saved: {}. Try again." ja="保存されていません: {}。もう一度お試しください。"/>
   <translation tag="Not set" ja="未設定"/>
+  <translation tag="Not set (limited)" ja="未設定（制限あり）"/>
   <translation tag="Not set up for this printer model yet." ja="このプリンターモデルにはまだ対応していません。"/>
   <translation tag="Not turned" ja="未回転"/>
   <translation tag="Not undone: the lane changed since that save." ja="元に戻せません: 保存後にレーンが変更されました。"/>
@@ -4935,6 +4935,7 @@
   <translation tag="Tensioner: {}" ja="テンショナー: {}"/>
   <translation tag="Tensioning belts..." ja="ベルトを調整中..."/>
   <translation tag="Tertiary" ja="ターシャリ"/>
+  <translation tag="Test" ja="テスト"/>
   <translation tag="Test All Lanes" ja="全レーンをテスト"/>
   <translation tag="Test Both" ja="両方テスト"/>
   <translation tag="Test Connection" ja="接続テスト"/>

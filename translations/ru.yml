@@ -203,7 +203,6 @@ translations:
   2. Place paper between nozzle and bed: 2. Положите бумагу между соплом и столом
   2. Results show how much to turn each screw: 2. Результаты покажут, насколько повернуть каждый винт
   2. Take the PEI sheet off the bed when asked: 2. Снимите лист PEI со стола, когда появится запрос
-  2.4 GHz only: Только 2,4 ГГц
   20 minutes: 20 минут
   24 Hour: 24 часа
   24-hour: 24-часовой
@@ -1465,7 +1464,7 @@ translations:
   Couldn't save the printer's gate map: Не удалось сохранить карту шлюзов принтера
   Couldn't save to Spoolman. Nothing changed on this printer.: Не удалось сохранить в Spoolman. На этом принтере ничего не изменено.
   Couldn't set the backup: Не удалось задать резерв
-  Country: Страна
+  'Country: {}': 'Страна: {}'
   Cover open: Крышка открыта
   Crash Report: Отчёт о сбое
   Crash report sent — thank you!: Отчёт об ошибке отправлен — спасибо!
@@ -3850,6 +3849,7 @@ translations:
   'Power was lost during the print; the printer stopped and saved its progress': 'Во время печати пропало питание; принтер остановился и сохранил прогресс'
   Power was lost less than a minute ago.: Питание пропало меньше минуты назад.
   Power-loss recovery: Восстановление после отключения питания
+  Not set (limited): Не задана (огран.)
   Not set up for this printer model yet.: "Для этой модели принтера пока не настроено."
   Power-loss recovery not available: 'Восстановление после сбоя питания недоступно'
   Pre-heat the extruder first: Сначала прогрейте экструдер
@@ -5183,6 +5183,7 @@ translations:
   'Tensioner: {}': "Натяжитель: {}"
   Tensioning belts...: "Натяжение ремней..."
   Tertiary: Третичный
+  Test: Тест
   Test All Lanes: 'Проверить все каналы'
   Test Connection: Тест соединения
   Test Grip: 'Проверить захват'

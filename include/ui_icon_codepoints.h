@@ -184,6 +184,7 @@ inline constexpr IconMapping kIconMap[] = {
 
     // LAN/Network
     {"lan",                "\xF3\xB0\x8C\x97"},  // F0317 lan
+    {"lan_check",          "\xF3\xB1\x8A\xAA"},  // F12AA lan-check
     {"layers",             "\xF3\xB0\x8C\xA8"},  // F0328 layers
     {"leaf",               "\xF3\xB0\x8C\xAA"},  // F032A leaf
     {"led_strip",          "\xF3\xB0\x9F\x96"},  // F07D6 led-strip

@@ -1676,6 +1676,9 @@
         "knob_pad": {
           "type": "int"
         },
+        "flush_vertical": {
+          "type": "string"
+        },
         "checked": {
           "type": "bool"
         },

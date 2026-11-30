@@ -20,6 +20,7 @@
 #include "core/timer_guard.h"
 #include "ethernet_manager.h"
 #include "network_tester.h"
+#include "panel_widget_size.h"
 #include "settings_root_status.h"
 #include "sort_small.h"
 #include "system/subject_registry.h"
@@ -547,14 +548,16 @@ void NetworkSettingsOverlay::show_country_choice(int index, bool hint_5ghz) {
     if (!country_dropdown_) {
         return;
     }
-    // The closed dropdown shows the code alone, which fits the narrowest
-    // card; the open list carries the names. Unset on a 5 GHz radio, it says
-    // what that costs.
+    // The closed dropdown carries its own caption ("Country: DE"); the open
+    // list carries the names. Unset on a 5 GHz radio, it says what that
+    // costs, where the card is wide enough to hold the longer text.
     if (index == 0) {
-        country_button_text_ = hint_5ghz ? lv_tr("2.4 GHz only") : lv_tr("Not set");
+        const bool roomy = helix::widget_size::current_breakpoint() >= helix::UiBreakpoint::Medium;
+        country_button_text_ = (hint_5ghz && roomy) ? lv_tr("Not set (limited)") : lv_tr("Not set");
     } else {
         country_button_text_ = helix::wifi::country::code_at_dropdown_index(index);
     }
+    country_button_text_ = fmt::format(fmt::runtime(lv_tr("Country: {}")), country_button_text_);
     // lv_dropdown keeps the pointer, so the text lives in a member.
     lv_dropdown_set_text(country_dropdown_, country_button_text_.c_str());
 }
