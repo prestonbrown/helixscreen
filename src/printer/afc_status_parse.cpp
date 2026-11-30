@@ -512,7 +512,8 @@ StateDelta parse_state(const nlohmann::json& afc) {
 
 HubDelta parse_hub(const nlohmann::json& data) {
     return HubDelta{ams::read_field<bool>(data, "state"),
-                    ams::read_field<float>(data, "afc_bowden_length")};
+                    ams::read_field<float>(data, "afc_bowden_length"),
+                    ams::read_field<bool>(data, "cut")};
 }
 
 BufferDelta parse_buffer(const nlohmann::json& data) {

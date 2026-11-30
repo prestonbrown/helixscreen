@@ -226,6 +226,7 @@ struct StateDelta {
 struct HubDelta {
     std::optional<bool> state;
     std::optional<float> bowden_length;
+    std::optional<bool> cut; ///< the hub's cutter is enabled
 };
 
 [[nodiscard]] HubDelta parse_hub(const nlohmann::json& data);
