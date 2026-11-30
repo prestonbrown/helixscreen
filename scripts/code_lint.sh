@@ -528,7 +528,7 @@ lint_std_regex() {
 move_arg_order_offenders() {
     perl -ne '
         print "$ARGV:$.: $_" if !m{^\s*//} && index($_, "MOVE_ORDER_OK") < 0
-            && /(\w+)(?:->|\.)\w+\([^()]*\)\s*,\s*std::move\(\1\)/;
+            && /\b(\w+)(?:->|\.)\w+\([^()]*\)\s*,\s*std::move\(\1\)/;
         close ARGV if eof;
     ' "$@"
 }

@@ -177,6 +177,7 @@ stack.adopt(m->backdrop(), std::move(m)); // MOVE_ORDER_OK: test fixture
 lv_obj_t* backdrop = modal->backdrop();
 stack.adopt(backdrop, std::move(modal));
 stack.adopt(other->backdrop(), std::move(modal));
+stack.adopt(this_modal->backdrop(), std::move(modal));
 SHAPES
     run move_arg_order_offenders "$f"
     [ "$status" -eq 0 ]
