@@ -253,31 +253,41 @@ static int art_lane_of(lv_obj_t* slot) {
     return -1;
 }
 
-static void slot_pressed_cb(lv_event_t* e) {
-    lv_obj_t* slot = lv_event_get_current_target_obj(e);
-    // Over a drawn unit the whole lane lights while the finger is down: what will open.
-    if (const int lane = art_lane_of(slot); lane >= 0) {
+// The pressed look a slot shows under a touch, and keeps while its menu is open.
+static void show_slot_pressed(lv_obj_t* slot, bool pressed) {
+    // Over a drawn unit the whole lane lights: what will open.
+    if (const int lane = art_lane_of(slot); lane >= 0 && pressed) {
         s_tray.pressed_lane = lane;
         refresh_unit_view_marks();
+    } else if (!pressed && s_tray.pressed_lane >= 0) {
+        s_tray.pressed_lane = -1;
+        refresh_unit_view_marks();
     }
-    lv_obj_t* spool = lv_obj_find_by_name(slot, "spool_container");
-    if (spool) {
+    if (lv_obj_t* spool = lv_obj_find_by_name(slot, "spool_container")) {
         // The press lands on whichever child was hit, so a pressed-state
         // selector on the spool would miss most taps.
-        lv_obj_set_style_opa(spool, 140, 0); // DECLARATIVE_OK: press on any child
+        lv_obj_set_style_opa(spool, pressed ? 140 : LV_OPA_COVER, 0); // DECLARATIVE_OK: any child
     }
+}
+
+static void slot_pressed_cb(lv_event_t* e) {
+    show_slot_pressed(lv_event_get_current_target_obj(e), true);
 }
 
 static void slot_released_cb(lv_event_t* e) {
     lv_obj_t* slot = lv_event_get_current_target_obj(e);
-    if (s_tray.pressed_lane >= 0) {
-        s_tray.pressed_lane = -1;
-        refresh_unit_view_marks();
-    }
-    lv_obj_t* spool = lv_obj_find_by_name(slot, "spool_container");
-    if (spool) {
-        lv_obj_set_style_opa(spool, LV_OPA_COVER, 0); // DECLARATIVE_OK: see slot_pressed_cb
-    }
+    if (!lv_obj_has_state(slot, LV_STATE_CHECKED)) // its menu holds the look
+        show_slot_pressed(slot, false);
+}
+
+void helix::ui::ams_detail_mark_slot_menu(lv_obj_t* slot, bool open) {
+    if (!slot)
+        return;
+    if (open)
+        lv_obj_add_state(slot, LV_STATE_CHECKED);
+    else
+        lv_obj_remove_state(slot, LV_STATE_CHECKED);
+    show_slot_pressed(slot, open);
 }
 
 AmsDetailSlotResult ams_detail_create_slots(AmsDetailWidgets& w,

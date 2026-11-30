@@ -83,6 +83,18 @@ AmsDetailSlotResult ams_detail_create_slots(AmsDetailWidgets& w,
 void ams_detail_destroy_slots(AmsDetailWidgets& w, helix::ui::WidgetRef slot_widgets[],
                               int& slot_count);
 
+namespace helix::ui {
+/**
+ * @brief Hold, or release, the pressed look on a slot whose menu is open
+ *
+ * While its lane menu is up the slot keeps what a touch shows: the press wash
+ * (LV_STATE_CHECKED, styled in ams_slot_view.xml), the dimmed spool and, over a
+ * drawn unit, the lit lane. A release of the touch that opened the menu leaves
+ * it standing.
+ */
+void ams_detail_mark_slot_menu(lv_obj_t* slot, bool open);
+} // namespace helix::ui
+
 /**
  * @brief Size tray to 1/4 of slot grid height (minimum 20px) with 3D box effect
  *

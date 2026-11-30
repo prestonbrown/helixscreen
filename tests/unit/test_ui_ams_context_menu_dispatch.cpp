@@ -17,6 +17,7 @@
 
 #include "ui_ams_context_menu.h"
 #include "ui_ams_detail.h"
+#include "ui_ams_slot.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/ams_state_test_access.h"
@@ -629,4 +630,65 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         REQUIRE(header != nullptr);
         CHECK(std::string(lv_label_get_text(header)) == "External Spool");
     }
+}
+
+// The slot a lane menu opened from keeps its pressed look until the menu closes
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "helix::ui::AmsContextMenu: its slot stays marked until the menu closes",
+                 "[ui][ams][context_menu][slot_mark]") {
+    REQUIRE(lv_xml_register_component_from_file("A:ui_xml/ams_context_menu.xml") == LV_RESULT_OK);
+    ui_ams_slot_register();
+    auto& ams = helix::AmsState::instance();
+    ams.init_subjects(true);
+    ams.set_backend(std::make_unique<AmsBackendMock>(4));
+    ams.sync_from_backend();
+    helix::AmsBackend* backend = ams.get_backend();
+    const char* a0[] = {"slot_index", "0", nullptr};
+    const char* a1[] = {"slot_index", "1", nullptr};
+    auto* s0 = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "ams_slot", a0));
+    auto* s1 = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "ams_slot", a1));
+    REQUIRE(s0 != nullptr);
+    REQUIRE(s1 != nullptr);
+    const auto marked = [](lv_obj_t* slot) { return lv_obj_has_state(slot, LV_STATE_CHECKED); };
+
+    auto menu = std::make_unique<helix::ui::AmsContextMenu>();
+    REQUIRE(menu->show_near_widget(test_screen(), 0, s0, /*is_loaded=*/false, backend));
+    REQUIRE(marked(s0));
+    CHECK_FALSE(marked(s1));
+
+    SECTION("a backdrop tap clears it") {
+        lv_obj_t* card = lv_obj_find_by_name(test_screen(), "context_menu");
+        REQUIRE(card != nullptr);
+        lv_obj_send_event(lv_obj_get_parent(card), LV_EVENT_CLICKED, nullptr);
+        helix::ui::UpdateQueue::instance().drain();
+        CHECK_FALSE(marked(s0));
+    }
+    SECTION("an action clears it") {
+        lv_obj_t* edit = lv_obj_find_by_name(test_screen(), "btn_edit");
+        REQUIRE(edit != nullptr);
+        lv_obj_send_event(edit, LV_EVENT_CLICKED, nullptr);
+        helix::ui::UpdateQueue::instance().drain();
+        CHECK_FALSE(marked(s0));
+    }
+    SECTION("the panel dropping its menu, as leaving it does, clears it") {
+        menu.reset();
+        CHECK_FALSE(marked(s0));
+    }
+    SECTION("opening on another slot moves it") {
+        REQUIRE(menu->show_near_widget(test_screen(), 1, s1, /*is_loaded=*/false, backend));
+        CHECK_FALSE(marked(s0));
+        CHECK(marked(s1));
+    }
+    SECTION("a tap on the path canvas names no slot widget") {
+        menu->hide();
+        REQUIRE(menu->show_near_widget(test_screen(), 1, test_screen(), /*is_loaded=*/false,
+                                       backend, lv_point_t{10, 10}));
+        CHECK_FALSE(marked(s0));
+        CHECK_FALSE(marked(s1));
+    }
+    menu.reset();
+    lv_obj_delete(s0);
+    lv_obj_delete(s1);
+    ams.clear_backends();
 }
