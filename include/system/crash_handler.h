@@ -264,6 +264,15 @@ HeapSnapshot& open_heap_snapshot_update() noexcept;
 void publish_heap_snapshot(const HeapSnapshot& slot) noexcept;
 
 /**
+ * @brief Keep the published snapshot as it is for the rest of the process
+ *
+ * The crash record calls this before it reads the snapshot. From then on
+ * refresh_heap_snapshot() returns at once, so the slot that is published when
+ * the record reads it is not written again, on any thread.
+ */
+void hold_heap_snapshot() noexcept;
+
+/**
  * @brief Wrap-safe elapsed milliseconds between two 32-bit monotonic samples.
  *
  * All crash-record durations (process uptime, heap-snapshot age) are derived

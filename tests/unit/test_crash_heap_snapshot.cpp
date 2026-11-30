@@ -29,7 +29,7 @@ namespace {
 namespace fs = std::filesystem;
 
 /// A resident size no real process has while running this test's child.
-constexpr long kHalfWrittenRssKb = 0x5a5a5a;
+constexpr long kMarkerRssKb = 0x5a5a5a;
 
 class HeapSnapshotFixture {
   public:
@@ -66,7 +66,7 @@ TEST_CASE_METHOD(
         crash_handler::install(crash_path());
         crash_handler::refresh_heap_snapshot();
         // The next refresh, stopped after one field of its storage.
-        crash_handler::detail::open_heap_snapshot_update().rss_kb = kHalfWrittenRssKb;
+        crash_handler::detail::open_heap_snapshot_update().rss_kb = kMarkerRssKb;
         raise(SIGABRT);
         _exit(99);
     }
@@ -80,8 +80,38 @@ TEST_CASE_METHOD(
     auto result = crash_handler::read_crash_file(crash_path());
     REQUIRE(result.contains("heap_rss_kb"));
     const long rss_kb = result["heap_rss_kb"];
-    CHECK(rss_kb != kHalfWrittenRssKb);
+    CHECK(rss_kb != kMarkerRssKb);
     CHECK(rss_kb > 0);
+}
+
+// A crash on one thread does not stop the main loop on another. Once the crash
+// has started to read the snapshot, a refresh must leave it alone.
+TEST_CASE_METHOD(HeapSnapshotFixture,
+                 "Crash: no refresh replaces the heap snapshot a crash has started to read",
+                 "[telemetry][crash][heap_snapshot][subprocess]") {
+    pid_t pid = fork();
+
+    if (pid == 0) {
+        crash_handler::install(crash_path());
+        auto& slot = crash_handler::detail::open_heap_snapshot_update();
+        slot.ts_ms = 1234;
+        slot.rss_kb = kMarkerRssKb;
+        crash_handler::detail::publish_heap_snapshot(slot);
+        crash_handler::detail::hold_heap_snapshot();
+        crash_handler::refresh_heap_snapshot();
+        raise(SIGABRT);
+        _exit(99);
+    }
+    REQUIRE(pid > 0);
+
+    int status = 0;
+    REQUIRE(waitpid(pid, &status, 0) == pid);
+    REQUIRE(WIFEXITED(status));
+    REQUIRE(WEXITSTATUS(status) == 128 + SIGABRT);
+
+    auto result = crash_handler::read_crash_file(crash_path());
+    REQUIRE(result.contains("heap_rss_kb"));
+    CHECK(result["heap_rss_kb"] == kMarkerRssKb);
 }
 
 #endif // __linux__

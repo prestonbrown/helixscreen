@@ -198,6 +198,9 @@ using HeapSnapshot = crash_handler::detail::HeapSnapshot;
 // the refresh therefore finds the last complete snapshot in the other slot.
 static HeapSnapshot s_heap_snapshots[2] = {};
 static unsigned s_heap_snapshot_active = 0;
+// Set once a crash starts reading a snapshot. After that refresh_heap_snapshot()
+// returns at once, so the slot the index names is never written again.
+static unsigned s_heap_snapshot_held = 0;
 
 HeapSnapshot& crash_handler::detail::open_heap_snapshot_update() noexcept {
     HeapSnapshot& slot =
@@ -208,7 +211,11 @@ HeapSnapshot& crash_handler::detail::open_heap_snapshot_update() noexcept {
 
 void crash_handler::detail::publish_heap_snapshot(const HeapSnapshot& slot) noexcept {
     const unsigned index = static_cast<unsigned>(&slot == s_heap_snapshots ? 0 : 1);
-    __atomic_store_n(&s_heap_snapshot_active, index, __ATOMIC_RELEASE);
+    __atomic_store_n(&s_heap_snapshot_active, index, __ATOMIC_SEQ_CST);
+}
+
+void crash_handler::detail::hold_heap_snapshot() noexcept {
+    __atomic_store_n(&s_heap_snapshot_held, 1, __ATOMIC_SEQ_CST);
 }
 
 /// Innermost LVGL event under dispatch, updated from a hook inside
@@ -1093,10 +1100,14 @@ static void crash_signal_handler(int sig, siginfo_t* info, void* ucontext) {
     }
 
     // Cached heap snapshot (refreshed from the main loop; reads here are
-    // signal-safe). The acquire load of the index pairs with the release store
-    // in publish_heap_snapshot(), so the slot it names is read whole.
-    const HeapSnapshot& h =
-        s_heap_snapshots[__atomic_load_n(&s_heap_snapshot_active, __ATOMIC_ACQUIRE)];
+    // signal-safe). The crash holds the snapshot first: refresh_heap_snapshot()
+    // returns at once from then on, so the slot the index names here is not
+    // written again while the record is written, even with the refresh's thread
+    // still running.
+    crash_handler::detail::hold_heap_snapshot();
+    const HeapSnapshot heap =
+        s_heap_snapshots[__atomic_load_n(&s_heap_snapshot_active, __ATOMIC_SEQ_CST)];
+    const HeapSnapshot& h = heap;
     if (h.ts_ms != 0) {
         // AGE, not the raw capture timestamp: ts_ms is a monotonic-since-boot
         // stamp, and every consumer (crash_reporter's `age_ms`, the issue body,
@@ -1564,6 +1575,10 @@ size_t crash_handler::detail::format_register_line(char* out, size_t out_size, c
 }
 
 void crash_handler::refresh_heap_snapshot() noexcept {
+    // A crash is writing its record from the published snapshot. Leave it as it is.
+    if (__atomic_load_n(&s_heap_snapshot_held, __ATOMIC_SEQ_CST) != 0) {
+        return;
+    }
     HeapSnapshot& snap = detail::open_heap_snapshot_update();
 
     // /proc/self/statm: "size resident shared text lib data dt" in pages
