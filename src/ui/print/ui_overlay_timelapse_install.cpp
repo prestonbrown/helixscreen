@@ -557,7 +557,6 @@ void TimelapseInstallOverlay::download_and_modify_config() {
                 if (!is_current(gen, Step::CONFIGURE_MOONRAKER))
                     return;
 
-                // If [timelapse] already exists in moonraker.conf, config is done
                 if (has_timelapse_section(moonraker_content) ||
                     helix::MoonrakerConfigManager::has_section(moonraker_content, "timelapse")) {
                     spdlog::info("[{}] moonraker.conf already has [timelapse] section", get_name());
@@ -630,7 +629,6 @@ void TimelapseInstallOverlay::download_helix_config(const std::string& moonraker
 void TimelapseInstallOverlay::write_timelapse_config(const std::string& helix_content,
                                                      const std::string& moonraker_content) {
     const unsigned gen = run_generation_;
-    // Add [timelapse] and [update_manager timelapse] sections to helixscreen.conf
     std::string new_helix = helix::MoonrakerConfigManager::add_section(
         helix_content, "timelapse", {}, "Timelapse - added by HelixScreen");
     new_helix = helix::MoonrakerConfigManager::add_section(
@@ -641,7 +639,6 @@ void TimelapseInstallOverlay::write_timelapse_config(const std::string& helix_co
          {"origin", "https://github.com/mainsail-crew/moonraker-timelapse.git"},
          {"managed_services", "klipper moonraker"}});
 
-    // Upload helixscreen.conf
     api_->transfers().upload_file(
         "config", "helixscreen.conf", new_helix,
         lifetime_.bg_cb(
@@ -651,7 +648,6 @@ void TimelapseInstallOverlay::write_timelapse_config(const std::string& helix_co
                     return;
                 spdlog::info("[{}] helixscreen.conf updated with timelapse config", get_name());
 
-                // Ensure [include helixscreen.conf] is in moonraker.conf
                 if (helix::MoonrakerConfigManager::has_include_line(moonraker_content)) {
                     spdlog::info("[{}] moonraker.conf already has include line", get_name());
                     set_status(lv_tr("Configuration added successfully."));
@@ -708,7 +704,6 @@ bool TimelapseInstallOverlay::has_timelapse_section(const std::string& content) 
         if (start == std::string::npos)
             continue;
         std::string trimmed = line.substr(start);
-        // Trim trailing whitespace and carriage returns (Windows line endings)
         size_t end = trimmed.find_last_not_of(" \t\r");
         if (end != std::string::npos)
             trimmed = trimmed.substr(0, end + 1);
@@ -722,7 +717,6 @@ bool TimelapseInstallOverlay::has_timelapse_section(const std::string& content) 
 
 std::string TimelapseInstallOverlay::append_timelapse_config(const std::string& content) {
     std::string result = content;
-    // Ensure trailing newline
     if (!result.empty() && result.back() != '\n') {
         result += '\n';
     }
@@ -817,7 +811,6 @@ void TimelapseInstallOverlay::step_verify() {
                 if (step_progress_) {
                     ui_step_progress_set_completed(step_progress_, static_cast<int>(Step::VERIFY));
                 }
-                // Update capability state so UI reflects timelapse availability
                 get_printer_state().set_timelapse_available(true);
                 show_action_button(lv_tr("Done"), []() { helix::nav::go_back(); });
                 ToastManager::instance().show(ToastSeverity::SUCCESS,

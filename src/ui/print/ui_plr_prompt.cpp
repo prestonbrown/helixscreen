@@ -46,12 +46,12 @@ PlrRecoveryPlan g_active_plan;
 //
 // fail_fmt_tr is the ALREADY-TRANSLATED format string (lv_tr(...) called by
 // the caller, at click time, with a literal). lv_tr(...) returns a
-// static-lifetime pointer (same precedent as the button labels above), so
-// capturing it into the deferred lambda is safe. Translating at the call site
-// rather than re-calling lv_tr() on a stored raw format string keeps the
-// literal directly adjacent to lv_tr( in the source, which the translation
-// sync tool's extractor requires to discover the key — lv_tr(variable) is
-// invisible to it.
+// static-lifetime pointer (same precedent as the button labels in
+// show_plr_recovery_prompt()), so capturing it into the deferred lambda is
+// safe. Translating at the call site rather than re-calling lv_tr() on a
+// stored raw format string keeps the literal directly adjacent to lv_tr( in
+// the source, which the translation sync tool's extractor requires to
+// discover the key: lv_tr(variable) is invisible to it.
 //
 // log_tag must be a string LITERAL: it is captured by pointer into a callback
 // that outlives this frame. Never pass plan.resume_gcode.c_str().

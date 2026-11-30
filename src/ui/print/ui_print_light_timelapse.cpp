@@ -29,7 +29,8 @@ static PrintLightTimelapseControls* g_light_timelapse_controls = nullptr;
 PrintLightTimelapseControls& get_global_light_timelapse_controls() {
     if (!g_light_timelapse_controls) {
         spdlog::error("[PrintLightTimelapseControls] Global instance not set!");
-        // This will crash, but it's a programming error that should never happen
+        // A stand-in with no API and no subjects, so a null global does not crash;
+        // that null is a programming error that should never happen
         static PrintLightTimelapseControls fallback;
         return fallback;
     }
@@ -39,8 +40,6 @@ PrintLightTimelapseControls& get_global_light_timelapse_controls() {
 void set_global_light_timelapse_controls(PrintLightTimelapseControls* instance) {
     g_light_timelapse_controls = instance;
 }
-
-// XML EVENT CALLBACKS (free functions using global accessor)
 
 // CONSTRUCTOR / DESTRUCTOR
 
@@ -129,7 +128,6 @@ void PrintLightTimelapseControls::handle_timelapse_button() {
     spdlog::info("[PrintLightTimelapseControls] Timelapse button clicked (current state: {})",
                  timelapse_enabled_ ? "enabled" : "disabled");
 
-    // Toggle to opposite of current state
     bool new_state = !timelapse_enabled_;
 
     if (api_) {

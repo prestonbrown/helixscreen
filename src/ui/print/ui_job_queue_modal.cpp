@@ -112,7 +112,6 @@ void JobQueueModal::register_callbacks() {
 bool JobQueueModal::show(lv_obj_t* parent) {
     register_callbacks();
 
-    // Refresh data before showing
     auto* jqs = get_job_queue_state();
     if (jqs) {
         jqs->fetch();
@@ -124,7 +123,6 @@ bool JobQueueModal::show(lv_obj_t* parent) {
 void JobQueueModal::on_show() {
     wire_cancel_button("btn_close");
 
-    // Observe job_queue_count to auto-refresh list when data changes (e.g., after delete)
     auto* count_subj = lv_xml_get_subject(nullptr, "job_queue_count");
     auto* jqs = get_job_queue_state();
     if (count_subj) {
@@ -179,7 +177,6 @@ void JobQueueModal::populate_job_list() {
     const auto& jobs = jqs->get_jobs();
 
     for (const auto& job : jobs) {
-        // Extract just the filename
         std::string display_name =
             helix::gcode::strip_slicer_suffix(helix::gcode::get_filename_basename(job.filename));
         helix::gcode::note_displayed_filename(display_name);

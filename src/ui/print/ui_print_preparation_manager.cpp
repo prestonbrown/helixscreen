@@ -53,14 +53,12 @@
 #include <unistd.h>
 #include <utility>
 
-// Forward declaration for global print status panel (declared in ui_panel_print_status.h)
 PrintStatusPanel& get_global_print_status_panel();
 
 namespace helix::ui {
 
 namespace hfs = helix::fs;
 
-// Bring helix:: types into scope for cleaner code
 using helix::CapabilityOrigin;
 using helix::OperationCategory;
 
@@ -128,17 +126,15 @@ PrintPreparationManager::~PrintPreparationManager() {
 // Pre-Print Option Set Cache Helper
 
 const PrePrintOptionSet& PrintPreparationManager::get_cached_options() const {
-    // Delegate to PrinterState which owns the cache
     if (printer_state_) {
         return printer_state_->profile_state().pre_print_option_set();
     }
 
-    // Return empty set if PrinterState not set
     static const PrePrintOptionSet empty_set;
     return empty_set;
 }
 
-// Option State Resolution (LT3)
+// Option State Resolution
 
 bool PrintPreparationManager::enabled_options_need_material(
     const OptionStateProvider& saved) const {
@@ -398,13 +394,11 @@ void PrintPreparationManager::invalidate_predictor_cache() {
 // PRINT_START Macro Analysis
 
 void PrintPreparationManager::analyze_print_start_macro() {
-    // Skip if analysis already in progress
     if (macro_analysis_in_progress_) {
         spdlog::debug("[PrintPreparationManager] PRINT_START analysis already in progress");
         return;
     }
 
-    // Skip if we already have a cached result
     if (macro_analysis_.has_value()) {
         spdlog::debug("[PrintPreparationManager] Using cached PRINT_START analysis");
         // A collector rebuilt since the analysis ran has not seen it yet.
@@ -415,10 +409,8 @@ void PrintPreparationManager::analyze_print_start_macro() {
         return;
     }
 
-    // Reset retry counter when starting fresh
     macro_analysis_retry_count_ = 0;
 
-    // Delegate to internal implementation
     analyze_print_start_macro_internal();
 }
 
@@ -428,7 +420,6 @@ void PrintPreparationManager::analyze_print_start_macro_internal() {
         return;
     }
 
-    // Check if WebSocket connection is actually established
     if (api_->get_connection_state() != ConnectionState::CONNECTED) {
         spdlog::debug("[PrintPreparationManager] Deferring PRINT_START analysis - not connected");
         // A retry can land here mid-analysis; the next connect starts over.
@@ -486,7 +477,6 @@ void PrintPreparationManager::analyze_print_start_macro_internal() {
                                  delay_ms, macro_analysis_retry_count_ + 1,
                                  kMaxMacroAnalysisRetries + 1);
 
-                    // Schedule retry via LVGL timer
                     struct RetryTimerData {
                         PrintPreparationManager* mgr;
                         helix::LifetimeToken token;
@@ -518,7 +508,6 @@ void PrintPreparationManager::analyze_print_start_macro_internal() {
                                        "may be unavailable."));
                 }
 
-                // Set empty result
                 macro_analysis_in_progress_ = false;
                 helix::PrintStartAnalysis not_found;
                 not_found.found = false;
@@ -1017,7 +1006,6 @@ void PrintPreparationManager::set_cached_file_size(size_t size) {
 }
 
 std::string PrintPreparationManager::get_temp_directory() const {
-    // Delegate to global helper for consistent cache directory selection
     return get_helix_cache_dir("gcode_temp");
 }
 
@@ -1117,18 +1105,17 @@ void PrintPreparationManager::start_print(const std::string& filename,
     // No double-tap guard here: the flag is published by PrinterPrintState from
     // the preparing job, and the caller arms that job immediately before calling
     // us, so a check here would only see the job it was just handed and reject
-    // every print. The guard belongs at the arming site, and
-    // PrintStartController::start_now() runs it (can_start_new_print(), before
-    // begin_preparing()).
+    // every print. The guard belongs at the arming site. Each of
+    // PrintStartController's two entry paths runs can_start_new_print()
+    // (refuse_while_printer_busy()) ahead of begin_preparing(): initiate() for a
+    // normal start, and the file-facts callback of a reprint.
 
     // The in-progress flag is published by PrinterPrintState from the preparing
     // job itself, so no wrapper clears it on exit.
     PrintCompletionCallback wrapped_completion = on_completion;
 
-    // Build full path for print
     std::string filename_to_print = gcode::join_gcode_path(current_path, filename);
 
-    // Read checkbox states for logging and timelapse
     PrePrintOptions options = read_options_from_subjects();
 
     spdlog::debug(
@@ -1137,12 +1124,9 @@ void PrintPreparationManager::start_print(const std::string& filename,
         filename_to_print, options.bed_mesh, options.qgl, options.z_tilt, options.nozzle_clean,
         options.timelapse);
 
-    // Check if user disabled operations that are embedded in the G-code file
     std::vector<gcode::OperationType> ops_to_disable =
         collect_ops_to_disable(start_scan_ ? &*start_scan_ : nullptr);
 
-    // Check if user disabled operations that are in the PRINT_START macro
-    // These need skip params appended to the PRINT_START call
     std::vector<std::pair<std::string, std::string>> macro_skip_params =
         collect_macro_skip_params();
 
@@ -1196,7 +1180,6 @@ void PrintPreparationManager::start_print(const std::string& filename,
         return;
     }
 
-    // Mark this as an in-app print for telemetry source tracking
     TelemetryManager::instance().notify_print_started_in_app();
 
     // Dispatch RuntimeCommand-strategy options. Currently used for the
@@ -1308,7 +1291,6 @@ void PrintPreparationManager::start_print(const std::string& filename,
         return;
     }
 
-    // Determine if we need to modify the G-code file
     bool needs_file_modification = !ops_to_disable.empty();
     bool needs_macro_params = !macro_skip_params.empty();
 
@@ -1421,7 +1403,7 @@ std::vector<gcode::OperationType> PrintPreparationManager::ops_user_disabled() c
 
     // Each file-embeddable op the user explicitly disabled, whatever the file holds.
     // Note: hidden (NOT_APPLICABLE) options are NOT candidates for disabling.
-    // State resolution flows through the new framework via get_option_state(id).
+    // State resolution flows through get_option_state(id).
     for (const char* id : {"bed_mesh", "qgl", "z_tilt", "nozzle_clean"}) {
         const std::optional<gcode::OperationType> op = file_embeddable_op_for_id(id);
         if (get_option_state(id) != PrePrintOptionState::DISABLED) {
@@ -1562,10 +1544,11 @@ std::string PrintPreparationManager::describe_dropped_modifications(
 // Every other emitter fires on DISABLED, and those options are hidden up front
 // when the plugin is missing (disabling_option_requires_plugin() ->
 // PrintSelectDetailView's visibility_lookup). The adaptive pair has no such
-// gate: bed_mesh ENABLED is the default, so on a plugin-less printer with no
-// pre-start mechanism start_print() collected the params, found it could not
-// rewrite the file, dropped them, and warned - on every print, for a state the
-// user never chose and no visible toggle could change (#1269).
+// gate: bed_mesh ENABLED is the default, so without this check, on a
+// plugin-less printer with no pre-start mechanism start_print() collects the
+// params, finds it cannot rewrite the file, drops them, and warns - on every
+// print, for a state the user never chose and no visible toggle could change
+// (#1269).
 //
 // So emit only when the params can actually be delivered. The three arms mirror
 // disabling_option_requires_plugin() exactly:
@@ -1577,8 +1560,8 @@ std::string PrintPreparationManager::describe_dropped_modifications(
 //   - pre-start lines   -> the same pre-start path fires for per-option
 //                          PreStartGcode strategies.
 // Otherwise the emit is pure noise: the unmodified file still prints and the
-// macro runs its own default mesh, which is exactly what happens today after
-// the drop - minus the warning.
+// macro runs its own default mesh, which is what happens after start_print()
+// drops the params, minus the warning.
 bool PrintPreparationManager::adaptive_emit_is_deliverable() const {
     if (can_modify_gcode()) {
         return true;
@@ -1849,8 +1832,8 @@ void PrintPreparationManager::continue_print_start(
     // begin_preparing and zeroes it on retire_preparing, so cancel, failure and
     // supersede all land here.
     //
-    // This is what the old 3-minute staleness bound was really reaching for.
-    // The bug it was written against (K1C 2026-08-20: klippy flushed a 370s
+    // The 3-minute time backstop below reaches for this with elapsed time. The
+    // bug it was written against (K1C 2026-08-20: klippy flushed a 370s
     // backed-up ack at cancel time and relaunched the cancelled print) is a
     // question about INTENT, and elapsed time is a poor proxy for it — as a K2
     // Plus proved on 2026-08-25, where a pre-start block containing a bed mesh
@@ -2119,9 +2102,7 @@ void PrintPreparationManager::modify_and_print(
     gcode::EditList edits;
     {
         gcode::GCodeFileModifier modifier;
-        // Disable file-embedded operations (comment them out)
         modifier.disable_operations(*start_scan_, ops_to_disable);
-        // Add skip parameters to PRINT_START call (if any)
         if (!macro_skip_params.empty()) {
             if (modifier.add_print_start_skip_params(*start_scan_, macro_skip_params)) {
                 spdlog::info("[PrintPreparationManager] Added {} skip params to PRINT_START",
@@ -2419,7 +2400,6 @@ void PrintPreparationManager::rewrite_and_print(RewriteRoute route,
                                                 abandon_start("upload_failed", on_completion);
                                             });
                             },
-                            // Upload progress callback
                             [](size_t sent, size_t total) {
                                 BusyOverlay::queue_progress("Uploading", sent, total);
                             });

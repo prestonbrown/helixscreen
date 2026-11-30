@@ -878,11 +878,11 @@ class PrintSelectDetailView : public OverlayBase {
     // scroll/size/layout events and after the option rows are populated.
     helix::Subject detail_options_more_below_{};
     // 0 = mapping/swatch chips not authoritative yet (XML shows skeletons),
-    // 1 = authoritative chip state rendered. Mirrors is_preflight_ready() —
-    // the same readiness the print-start gate waits on. Flips 0→1 at show()
-    // on a tools-used cache hit, else when the headless scan or the viewer
-    // parse completes; back to 0 in on_deactivate(). Published ONLY via
-    // publish_mapping_ready().
+    // 1 = authoritative chip state rendered: is_preflight_ready(), the tools
+    // question the print-start gate waits on, AND palette_settled_. 1 at show()
+    // when the palette is already known, else when the tools scan, the viewer
+    // parse or the footer read settles its question; back to 0 in
+    // on_deactivate(). Published ONLY via publish_mapping_ready().
     helix::Subject detail_mapping_ready_{};
     /// The file's objects with the pending picks as its excluded set. Private
     /// to this view: init_subjects(false) keeps it off the XML registry.
@@ -959,7 +959,7 @@ class PrintSelectDetailView : public OverlayBase {
     // while a download/scan may still be in flight. Gates oversize-reject
     // removal of the canonical gcode file — removing it under a still-running
     // scan would make the scanner see "no file" ≡ "no tools" and persist an
-    // authoritative-empty tools set (the Finding-1 poison).
+    // authoritative-empty tools set (the poison apply_scan_result() guards against).
     bool headless_scan_settled_ = false;
     /// The wait for the file scan's printer-stopping command answer timed out.
     bool printer_stop_wait_timed_out_ = false;

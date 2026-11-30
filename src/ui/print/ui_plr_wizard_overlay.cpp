@@ -143,9 +143,9 @@ bool plr_wizard_open() {
 }
 
 const char* plr_progress_step_text(const std::string& step) {
-    // prepare; the heat steps come again in commit when it re-heats. A nozzle
-    // frozen into the part is heated where it stopped before any lift, then
-    // drops to standby once it has let go.
+    // The steps of prepare; the heat steps come again in commit when it re-heats.
+    // A nozzle frozen into the part is heated where it stopped before any lift,
+    // then drops to standby once it has let go.
     if (step == "bed_wait") {
         return lv_tr("Heating the bed");
     }

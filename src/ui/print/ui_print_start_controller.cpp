@@ -77,7 +77,7 @@ PrintStartController::~PrintStartController() {
                      saved.mapping.size());
     }
 
-    // Clear observers before modal cleanup. All four must be reset here, not
+    // Clear observers before modal cleanup. All five must be reset here, not
     // just the print-state one: each holds a context pointing at this object,
     // and the klippy/AMS guards stay armed across a whole deferred-restore wait
     // (ObserverGuard, never release() — #579).
@@ -187,16 +187,17 @@ void PrintStartController::initiate() {
     end_live_reprint_gates();
     timelapse_choice_.reset();
 
-    // Ordered pre-print gate pipeline: insufficient spool weight, bypass
-    // engaged on a lane print, unaccounted toolhead filament, required
-    // filament present, unresolved tools, material compatibility. Each
-    // warning dialog drives its own continuation (proceed resumes at the next
-    // gate with a freshly gathered context).
+    // Ordered pre-print gate pipeline (helix::default_print_start_gates()):
+    // printer-stopping command, fit, mixed-temperature materials, insufficient
+    // spool weight, insufficient lane weight, bypass engaged on a lane print,
+    // unaccounted toolhead filament, required filament present, unresolved
+    // tools, material compatibility, door open, outer wall speed, timelapse
+    // frames. Each warning dialog drives its own continuation (proceed resumes
+    // at the next gate with a freshly gathered context).
     run_gates_from(0);
 }
 
 void PrintStartController::execute_print_start() {
-    // OPTIMISTIC UI: Disable button immediately to prevent double-clicks
     if (can_print_subject_) {
         lv_subject_set_int(can_print_subject_, 0);
     }
@@ -248,7 +249,6 @@ void PrintStartController::execute_print_start() {
     // RuntimeCommand in BOTH directions (on/off). Writing it here too would
     // double-write on print start (#1094).
 
-    // Capture callbacks for use in lambdas
     auto on_started = on_print_started_;
     auto on_cancelled = on_print_cancelled_;
     auto update_button = update_print_button_;
@@ -312,7 +312,6 @@ void PrintStartController::execute_print_start() {
             // The object picks follow it: Klipper resets exclude_object as a print starts.
             helix::ui::with_pre_start_exclusions(
                 [ps, filename_to_print, path, thumbnail_path, on_started]() {
-                    // Construct full path for metadata lookup (e.g., usb/flowrate_0.gcode)
                     std::string full_path = gcode::join_gcode_path(path, filename_to_print);
                     helix::ui::queue_update(
                         "PrintStartController::execute_print_start",
@@ -327,7 +326,7 @@ void PrintStartController::execute_print_start() {
                             // info
                             if (!thumbnail_path.empty()) {
                                 // Tag it with the same identity handed to
-                                // set_thumbnail_source() above: the manager cannot infer
+                                // set_print_identity_override() above: the manager cannot infer
                                 // it here, since Moonraker may not have reported the
                                 // print filename yet.
                                 helix::get_active_print_media_manager().set_thumbnail_path(
@@ -402,7 +401,6 @@ void PrintStartController::execute_print_start() {
                                     "after failure");
                                 helix::nav::go_back(); // Pop print status overlay
 
-                                // Re-show the detail view so user can retry
                                 if (show_detail) {
                                     show_detail();
                                 }
@@ -412,7 +410,6 @@ void PrintStartController::execute_print_start() {
                                     "leaving navigation alone after failure");
                             }
 
-                            // Re-enable button on failure
                             if (update_button) {
                                 update_button();
                             }
@@ -647,14 +644,13 @@ void PrintStartController::resolve_archive_reprint(const std::string& filename,
         /*silent=*/true);
 }
 
+// path is used for the preparing-job identity; the start RPC takes the bare name.
 void PrintStartController::reprint_impl(const std::string& filename, const std::string& path,
                                         const std::set<int>& tools_used,
                                         const std::optional<std::map<int, int>>& routing,
                                         helix::SharedCallback<void()> on_started,
                                         helix::SharedCallback<void()> on_error, int archive_plate,
                                         std::optional<int> native_plate) {
-    // path is used for the preparing-job identity; the start RPC takes the bare name.
-
     if (!api_) {
         spdlog::error("[PrintStartController] initiate_reprint: no API");
         if (on_error) {
@@ -957,8 +953,8 @@ void PrintStartController::start_reprint(const std::string& filename, const std:
     AmsBackend* backend = AmsState::instance().get_backend();
     if (backend && backend->requires_preprint_send()) {
         auto preprint = [this, routing, start, on_error](const std::set<int>& tools_used) {
-            // Read again here: the file read below answers later, and the
-            // backend may have been replaced meanwhile.
+            // Read again here, defensively: nothing runs between the outer
+            // read and this call, so the answer is the same.
             AmsBackend* backend = AmsState::instance().get_backend();
             if (!backend || !backend->requires_preprint_send()) {
                 start();
@@ -1464,7 +1460,6 @@ bool PrintStartController::apply_filament_remaps() {
             continue;
         }
 
-        // Check if this mapping differs from current firmware mapping
         int current_slot = -1;
         if (m.tool_index >= 0 && m.tool_index < static_cast<int>(current.size())) {
             current_slot = current[static_cast<size_t>(m.tool_index)];
@@ -2139,7 +2134,6 @@ void PrintStartController::recover_pending_remap(ReportedPrintActivity activity)
         return;
     }
 
-    // Load saved state and decide between immediate vs deferred restore.
     const int type_val = helix::json_util::safe_int(j, "backend_type", 0);
     ams.set_pending_tool_map_restore(static_cast<AmsType>(type_val), std::move(mapping));
     const auto& saved = ams.pending_tool_map_restore();
