@@ -46,12 +46,15 @@ int64_t parse_iso_utc_epoch(const std::string& iso) {
 /// the crash: last December's lines then stay before a January crash, and the
 /// reporting session's lines stay after a December one.
 /// Returns -1 when no candidate year converts.
-int64_t nearest_year_epoch(std::tm tm, int crash_year, int64_t crash_epoch) {
-    tm.tm_isdst = -1;
+int64_t nearest_year_epoch(const std::tm& parsed, int crash_year, int64_t crash_epoch) {
     int64_t best = -1;
     int64_t best_distance = 0;
     for (const int year : {crash_year, crash_year - 1, crash_year + 1}) {
+        // mktime() normalizes its struct in place, so each candidate year starts
+        // from the date as parsed.
+        std::tm tm = parsed;
         tm.tm_year = year - 1900;
+        tm.tm_isdst = -1;
         const auto t = static_cast<int64_t>(std::mktime(&tm));
         if (t == -1) {
             continue;
