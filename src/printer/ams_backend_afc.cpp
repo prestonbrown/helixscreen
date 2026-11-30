@@ -5527,6 +5527,18 @@ AmsError AmsBackendAfc::do_cancel() {
 
 namespace {
 
+/// Takes the material off @p lane's pending edit, as a cleared field does,
+/// leaving the rest of the edit waiting for its echo.
+void withdraw_pending_material(helix::ams::LaneId lane) {
+    const auto pending = helix::ams::lane_sources(lane).pending;
+    if (!pending.has_value() || !pending->material.has_value()) {
+        return;
+    }
+    helix::ams::Observation cleared(helix::ams::ObservationSource::Pending);
+    cleared.material = std::string();
+    helix::ams::file_pending(lane, cleared);
+}
+
 /// The weight SET_WEIGHT stores for @p grams: whole grams, a half to even.
 float set_weight_grams(float grams) {
     return std::nearbyint(grams);
@@ -5642,6 +5654,11 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
         // silently bypasses AFC for spool assignment (#644).
         std::string lane_name = slots_.name_of(slot_index);
         if (!lane_name.empty()) {
+            // Binding a spool makes AFC fetch it from Spoolman and take its
+            // material, color and remaining weight (AFC_spool.py set_spoolID),
+            // on some AFC versions after anything sent here. AFC is then their
+            // one writer, so this edit sends none of them.
+            const bool binding_spool = info.spoolman_id > 0 && info.spoolman_id != old_spoolman_id;
             // AFC copies the lane's material into lane_data, where the slicer
             // matches it verbatim. A linked lane's material is the Spoolman
             // filament's, which records the type the slicer knows ("ABS" for
@@ -5696,7 +5713,7 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
 
             // A deliberate pure black (#000000) dispatches to AFC; the
             // "no color reading" sentinel does not.
-            if (ams::is_declarable_color(info.color_rgb)) {
+            if (!binding_spool && ams::is_declarable_color(info.color_rgb)) {
                 char color_hex[8];
                 snprintf(color_hex, sizeof(color_hex), "%06X", info.color_rgb & 0xFFFFFF);
                 execute_gcode(fmt::format("SET_COLOR LANE={} COLOR={}", lane_name, color_hex),
@@ -5707,7 +5724,13 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
             // charset is deliberately wider than an identifier's: `PLA+`,
             // `PA6-CF` and `Silk PLA` are all in our own filament database, and
             // gating this on is_safe_gcode_param() drops every one of them.
-            if (!afc_material.empty() && IMoonrakerAPI::is_safe_material_param(afc_material)) {
+            if (binding_spool) {
+                // The edit may name the material more precisely than the
+                // spool's filament records it, so its pending material would
+                // never echo: the lane shows what AFC takes from Spoolman.
+                withdraw_pending_material(lane_id(slot_index));
+            } else if (!afc_material.empty() &&
+                       IMoonrakerAPI::is_safe_material_param(afc_material)) {
                 execute_gcode(fmt::format("SET_MATERIAL LANE={} MATERIAL={}", lane_name,
                                           IMoonrakerAPI::gcode_param_value(afc_material)),
                               nullptr, withdraw_on_failure("material"));
@@ -5717,7 +5740,7 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
                 rejected_material = info.material;
             }
 
-            if (info.remaining_weight_g > 0) {
+            if (!binding_spool && info.remaining_weight_g > 0) {
                 execute_gcode(set_weight_command(lane_name, info.remaining_weight_g));
                 // A weight AFC metered down holds a fraction the write drops.
                 restate_pending_as_stored(slot_index, std::nullopt, std::string(),

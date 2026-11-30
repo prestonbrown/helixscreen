@@ -104,6 +104,8 @@ TEST_CASE("AFC persistence is independent of the reported version", "[ams][afc][
         CAPTURE(version);
         helper.set_afc_version(version);
         helper.initialize_test_lanes_with_slots(4);
+        // A lane that keeps its spool: binding one leaves these fields to AFC.
+        helper.get_mutable_slot(0)->spoolman_id = 42;
 
         SlotInfo info;
         info.color_rgb = 0xFF0000;
@@ -416,7 +418,7 @@ TEST_CASE("AFC persistence writes each edited field in AFC's format", "[ams][afc
          "SET_MATERIAL LANE=lane1 MATERIAL=PLA+", nullptr},
         {"multi-word material", 0, 0, [](SlotInfo& i) { i.material = "Silk PLA"; },
          "SET_MATERIAL LANE=lane1 MATERIAL=\"Silk PLA\"", nullptr},
-        {"linked lane's material", 0, 0,
+        {"linked lane's material", 0, 152,
          [](SlotInfo& i) {
              i.spoolman_id = 152;
              i.material = "ABS+";
@@ -503,14 +505,15 @@ TEST_CASE("AFC persistence: spool-link clear is emitted before the data writes",
 // The link branch is destructive in the opposite direction: AFC_spool.py's
 // set_spoolID() with a valid id fetches the spool from Spoolman and overwrites
 // material, color, weight, both temps, density, diameter and empty_spool_weight
-// from that record. Emitting it after our own writes replaces them with
-// Spoolman's values, so it must precede them too.
+// from that record. An edit that keeps the lane's spool still names it, so it
+// must precede the edit's own writes.
 TEST_CASE("AFC persistence: spool-link set is emitted before the data writes",
           "[ams][afc][persistence]") {
     AmsBackendAfcTestHelper helper;
 
     helper.set_afc_version("1.0.20");
     helper.initialize_test_lanes_with_slots(4);
+    helper.get_mutable_slot(0)->spoolman_id = 86;
 
     SlotInfo info;
     info.spoolman_id = 86;
