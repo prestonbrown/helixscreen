@@ -226,7 +226,8 @@ live component, not from the documentation.
 ### Unit IDs and read-only strings
 
 translate-toolkit flattens nested keys with `->`, so the string for `Cancel` has the ID
-`translations->Cancel`, and the top-level `locale` field shows up as a string of its own.
+`translations->Cancel`, and the top-level `locale` field shows up as a string of its own
+with the ID `locale` (it is not nested under `translations`).
 Two kinds of string need the `read-only` flag, set on the source string (Weblate's
 "Edit string flags" on the English string, or Bulk edit with a `key:` search):
 
@@ -347,7 +348,7 @@ Steps that remain with the maintainer, in the order the live read shows them ope
 2. Remove `en-GB` from the project's languages if Weblate still lists it after the filter
    changes (it is listed today, with every string untranslated).
 3. Set the `read-only` flag on the English units listed in "Unit IDs and read-only strings":
-   `translations->locale` and each key from `scripts/check_translation_files.py --list-plural-keys`.
+   `locale` and each key from `scripts/check_translation_files.py --list-plural-keys`.
    The unit flags are not readable without a login, so their state is not recorded here.
    Redo this when a plural key is added.
 4. Upload the glossary TBX to the `glossary` component (see [Glossary](#glossary)); the
