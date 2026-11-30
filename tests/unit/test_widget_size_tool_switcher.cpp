@@ -25,6 +25,7 @@
 #include "ui_head_picker.h"
 #include "ui_modal.h"
 #include "ui_stepper_resonance_cal_modal.h"
+#include "ui_system_path_canvas.h"
 #include "ui_tile_rung.h"
 
 #include "../lvgl_ui_test_fixture.h"
@@ -43,6 +44,7 @@
 #include "subject_managed_panel.h"
 #include "theme_manager.h"
 #include "tool_state.h"
+#include "ui/ams_drawing_utils.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -857,4 +859,32 @@ TEST_CASE_METHOD(ToolSwitcherFixture, "a narrow cell counts a configured-name he
         const HeadIdentity head = ToolState::instance().head_identity(heads[i]);
         CHECK(ui::active_head_label(head, ui::ToolLabelForm::Short) == std::to_string(i + 1));
     }
+}
+
+TEST_CASE_METHOD(ToolSwitcherFixture, "the AMS overview badges each toolhead as the switcher does",
+                 "[widget_size][tool_switcher][2030]") {
+    // Three heads with extruder names, on a changer whose tools are its heads.
+    configure_named_tools({"T0", "T1", "T2"});
+    ams_draw::SystemToolLayout layout;
+    layout.total_physical_tools = 3;
+    layout.physical_to_extruder_name = {"extruder", "extruder1", "extruder2"};
+    layout.physical_to_virtual_label = {0, 1, 2};
+    const helix::AmsSystemInfo info;
+    const auto badges = ams_draw::compute_tool_badge_labels(layout, info, -1, -1);
+
+    lv_obj_t* canvas = ui_system_path_canvas_create(test_screen());
+    REQUIRE(canvas != nullptr);
+    std::vector<const char*> text;
+    for (const std::string& b : badges.labels)
+        text.push_back(b.c_str());
+    ui_system_path_canvas_set_tool_badges(canvas, text.data(), static_cast<int>(text.size()));
+    std::vector<std::string> drawn;
+    for (int t = 0; t < 3; ++t) {
+        char buf[16] = {};
+        ui_system_path_canvas_get_tool_badge(canvas, t, buf, sizeof(buf));
+        drawn.emplace_back(buf);
+    }
+    lv_obj_delete(canvas);
+    // The numbers the switcher shows, never E<n>.
+    CHECK(drawn == std::vector<std::string>{"1", "2", "3"});
 }

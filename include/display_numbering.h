@@ -390,4 +390,13 @@ std::string active_slot_head_name_label(const AmsBackend& backend, int slot);
  */
 std::string active_slot_head_badge_label(const AmsBackend& backend, int slot);
 
+/**
+ * @brief The badge on the toolhead that prints through @p extruder: its
+ *        ToolLabelForm::Short, as the tool list names that head, else as a head
+ *        known only by its extruder ("2" counting from one).
+ *
+ * @return empty when @p extruder is not a Klipper extruder name
+ */
+std::string active_extruder_head_badge_label(std::string_view extruder);
+
 } // namespace helix::ui
