@@ -90,9 +90,6 @@ static void move_single_printer_under_printers(json& config) {
         printer_name = *n2;
     }
     std::string slug = printer_name.empty() ? "default" : Config::slugify(printer_name);
-    if (slug.empty()) {
-        slug = "default";
-    }
 
     // Move root-level per-printer sections into the printer entry
     if (const json* filament = helix::json_util::find_object(config, "filament")) {
@@ -1658,7 +1655,7 @@ constexpr struct {
 };
 
 static_assert(kMigrations[std::size(kMigrations) - 1].to_version == kCurrentConfigVersion,
-              "the last migration must reach CURRENT_CONFIG_VERSION");
+              "the last migration must reach kCurrentConfigVersion");
 
 } // namespace
 
