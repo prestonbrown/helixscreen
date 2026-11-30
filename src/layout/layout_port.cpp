@@ -115,6 +115,152 @@ std::map<int, int> map_boundaries(const std::vector<LegacyPlacement>& saved, boo
     return out;
 }
 
+/// Give every seated widget at least its minimum span on each axis.
+///
+/// A widget scaled onto a coarser grid can map narrower than it can draw: two
+/// tracks of sixteen are one and a quarter of ten, which rounds to one. It grows
+/// into free tracks beside it where there are enough; otherwise it is unseated,
+/// and the manager's auto-placement pass finds it a spot it fits, the same
+/// per-widget fallback a collision takes.
+void enforce_min_spans(std::vector<PortedPlacement>& out, int cols, int rows) {
+    std::vector<int> owner(static_cast<size_t>(cols) * static_cast<size_t>(rows), -1);
+    auto at = [&](int x, int y) -> int& {
+        return owner[static_cast<size_t>(y) * static_cast<size_t>(cols) + static_cast<size_t>(x)];
+    };
+    auto stamp = [&](const PortedPlacement& p, int who) {
+        for (int y = p.row; y < p.row + p.rowspan; ++y)
+            for (int x = p.col; x < p.col + p.colspan; ++x)
+                at(x, y) = who;
+    };
+    for (size_t i = 0; i < out.size(); ++i) {
+        if (out[i].seated)
+            stamp(out[i], static_cast<int>(i));
+    }
+
+    for (size_t i = 0; i < out.size(); ++i) {
+        PortedPlacement& p = out[i];
+        const auto* def = find_widget_def(p.id);
+        if (!p.seated || !def)
+            continue;
+        for (bool column_axis : {true, false}) {
+            int& origin = column_axis ? p.col : p.row;
+            int& span = column_axis ? p.colspan : p.rowspan;
+            const int need =
+                (column_axis ? def->effective_min_colspan() : def->effective_min_rowspan()) - span;
+            if (need <= 0)
+                continue;
+            const int lo_cross = column_axis ? p.row : p.col;
+            const int hi_cross = lo_cross + (column_axis ? p.rowspan : p.colspan);
+            const int axis_n = column_axis ? cols : rows;
+            auto free_track = [&](int a, int c) {
+                return a >= 0 && a < axis_n && (column_axis ? at(a, c) : at(c, a)) < 0;
+            };
+            auto run = [&](bool far_side) {
+                int shortest = need;
+                for (int c = lo_cross; c < hi_cross; ++c) {
+                    int n = 0;
+                    while (n < need && free_track(far_side ? origin + span + n : origin - 1 - n, c))
+                        ++n;
+                    shortest = std::min(shortest, n);
+                }
+                return shortest;
+            };
+            const int far = run(true);
+            const int near = std::min(run(false), need - far);
+            if (far + near < need) {
+                stamp(p, -1);
+                p = {p.id, -1, -1, p.colspan, p.rowspan, false};
+                break;
+            }
+            stamp(p, -1);
+            origin -= near;
+            span += need;
+            stamp(p, static_cast<int>(i));
+        }
+    }
+}
+
+/// Close every gap narrower than a cell left beside a seated half-cell widget.
+///
+/// Boundaries are mapped one at a time, so two that sat a cell apart in the old grid
+/// can land a single track apart in the new one: a half-cell edge rounded one way
+/// and its neighbour's whole-cell edge the other. Seated as mapped, that leaves a
+/// one-track strip no widget can fill. The widget whose edge stopped short grows
+/// into the strip when its span allows, and otherwise gives back the rest of a
+/// cell, so what remains beside it is flush or at least a whole cell.
+void close_slivers(std::vector<PortedPlacement>& out, int cols, int rows) {
+    const int cell = kTracksPerCell;
+    std::vector<int> owner(static_cast<size_t>(cols) * static_cast<size_t>(rows), -1);
+    auto at = [&](int x, int y) -> int& {
+        return owner[static_cast<size_t>(y) * static_cast<size_t>(cols) + static_cast<size_t>(x)];
+    };
+    auto stamp = [&](const PortedPlacement& p, int who) {
+        for (int y = p.row; y < p.row + p.rowspan; ++y)
+            for (int x = p.col; x < p.col + p.colspan; ++x)
+                at(x, y) = who;
+    };
+    for (size_t i = 0; i < out.size(); ++i) {
+        if (out[i].seated)
+            stamp(out[i], static_cast<int>(i));
+    }
+
+    for (bool column_axis : {true, false}) {
+        for (size_t i = 0; i < out.size(); ++i) {
+            PortedPlacement& p = out[i];
+            if (!p.seated)
+                continue;
+            const auto [cs, rs] = steps_for(p.id);
+            if ((column_axis ? cs : rs) != 1)
+                continue; // a whole-cell widget's edges are whole; the sliver is its neighbour's
+            const auto* def = find_widget_def(p.id);
+            int& origin = column_axis ? p.col : p.row;
+            int& span = column_axis ? p.colspan : p.rowspan;
+            const int lo_cross = column_axis ? p.row : p.col;
+            const int hi_cross = lo_cross + (column_axis ? p.rowspan : p.colspan);
+            const int axis_n = column_axis ? cols : rows;
+            const int max_span =
+                def ? (column_axis ? def->effective_max_colspan() : def->effective_max_rowspan())
+                    : span;
+            const int min_span =
+                def ? (column_axis ? def->effective_min_colspan() : def->effective_min_rowspan())
+                    : span;
+            auto free_track = [&](int a, int c) {
+                return column_axis ? at(a, c) < 0 : at(c, a) < 0;
+            };
+            // The free run beside one side, over every track the widget spans across.
+            auto run = [&](bool far_side) {
+                int shortest = axis_n;
+                for (int c = lo_cross; c < hi_cross; ++c) {
+                    int n = 0;
+                    int a = far_side ? origin + span : origin - 1;
+                    while (a >= 0 && a < axis_n && free_track(a, c)) {
+                        ++n;
+                        a += far_side ? 1 : -1;
+                    }
+                    shortest = std::min(shortest, n);
+                }
+                return shortest;
+            };
+            for (bool far_side : {true, false}) {
+                const int gap = run(far_side);
+                if (gap <= 0 || gap >= cell)
+                    continue;
+                stamp(p, -1);
+                if (span + gap <= max_span) {
+                    if (!far_side)
+                        origin -= gap;
+                    span += gap;
+                } else if (span - (cell - gap) >= std::max(min_span, 1)) {
+                    if (!far_side)
+                        origin += cell - gap;
+                    span -= cell - gap;
+                }
+                stamp(p, static_cast<int>(i));
+            }
+        }
+    }
+}
+
 } // namespace
 
 int legacy_grid_cols(int panel_w, int panel_h) {
@@ -248,6 +394,8 @@ std::vector<PortedPlacement> port_legacy_layout(const std::vector<LegacyPlacemen
         occupy(col, row, colspan, rowspan);
         out[i] = {in.id, col, row, colspan, rowspan, true};
     }
+    enforce_min_spans(out, new_cols, new_rows);
+    close_slivers(out, new_cols, new_rows);
     return out;
 }
 
