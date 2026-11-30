@@ -12,6 +12,7 @@
 #include <cstring>
 #include <filesystem>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -355,14 +356,31 @@ TEST_CASE("Budget: settle_tier keeps the first rung whose real build fits",
     // N8 fits alone but not with the mesh its 2M triangles bring: N4.
     CHECK(settle(60u << 20, 2'000'000).tube_sides == 4);
 
-    // Nothing fits: no 3D.
+    // Nothing fits: every rung is tried once, then no 3D.
+    std::vector<std::pair<int, float>> rungs;
     const auto none =
-        mgr.settle_tier(start, moving, [](const GeometryBudgetManager::BudgetConfig&) {
+        mgr.settle_tier(start, moving, [&](const GeometryBudgetManager::BudgetConfig& c) {
+            rungs.emplace_back(c.tube_sides, c.simplification_tolerance);
             GeometryBudgetManager::RungBuild built;
             built.exceeded = true;
             return built;
         });
     CHECK(none.tier == 4);
+    CHECK(rungs ==
+          std::vector<std::pair<int, float>>{{16, 0.01f}, {8, 0.2f}, {4, 1.0f}, {4, 2.0f}});
+
+    // A cancelled build ends the walk: nothing coarser is built for a load
+    // that is going away.
+    int cancelled_builds = 0;
+    const auto cancelled =
+        mgr.settle_tier(start, moving, [&](const GeometryBudgetManager::BudgetConfig&) {
+            ++cancelled_builds;
+            GeometryBudgetManager::RungBuild built;
+            built.cancelled = true;
+            return built;
+        });
+    CHECK(cancelled.tier == 4);
+    CHECK(cancelled_builds == 1);
 }
 
 // exclude_object_test on a Pi 5: priced at the worst file's N8 rate it fell to

@@ -603,7 +603,10 @@ RibbonGeometry GeometryBuilder::build(const ParsedGCodeFile& gcode,
         const size_t projected_bytes = vertex_count * sizeof(RibbonVertex) +
                                        strip_count * sizeof(decltype(geometry.strips)::value_type) +
                                        strip_count * sizeof(uint16_t) + // strip_layer_index
-                                       strip_count * sizeof(uint8_t);   // strip_color_index
+                                       strip_count * sizeof(uint8_t) +  // strip_color_index
+                                       // The VBOs each strip expands into, as the in-build
+                                       // check counts them (drawn_memory_usage()).
+                                       strip_count * GeometryBudgetManager::kUploadBytesPerStrip;
 
         if (budget_limit_bytes_ == 0 || projected_bytes <= budget_limit_bytes_) {
             geometry.vertices.reserve(vertex_count);
