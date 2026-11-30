@@ -17,7 +17,6 @@
     <prop name="material" type="string" default="1"/>
     <prop name="heats_nozzle" type="string" default="0"/>
     <prop name="preset_callback" type="string" default="on_temp_graph_preset_clicked"/>
-    <prop name="fit_callback" type="string" default="temp_graph_preset_fit"/>
   </api>
   <view extends="lv_obj"
         height="#heater_preset_h" style_pad_all="0" style_border_width="0" style_bg_opa="0" scrollable="false">
@@ -25,7 +24,7 @@
     <if cond="$material eq 1">
       <filament_preset_button name="${heater}_preset_${button}"
                               width="100%" height="100%" slot="$slot" callback="$preset_callback" scope="$scope"
-                              temp_line="temp" short_line="temp" fit_callback="$fit_callback"
+                              temp_line="temp" short_line="temp" fit_callback="temp_graph_preset_fit"
                               heats_nozzle="$heats_nozzle">
         <style name="styles.choice_raised_idle"/>
         <style name="styles.choice_raised_selected" selector="checked"/>
