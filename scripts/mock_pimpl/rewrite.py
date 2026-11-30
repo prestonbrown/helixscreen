@@ -99,6 +99,13 @@ DTOR_NEW = (
     f"{cfg.CLASS}::~{cfg.CLASS}() {{\n"
     "    impl_->shutdown();\n"
     "}\n\n"
+    f"{cfg.CLASS}::Impl::~Impl() {{\n"
+    "    cancel_replay_timer();\n"
+    "}\n\n"
+    f"void {cfg.CLASS}::Impl::cancel_replay_timer() {{\n"
+    "    helix::ui::lv_timer_cancel_safe(replay_timer_);\n"
+    "    replay_timer_ = nullptr;\n"
+    "}\n\n"
     f"void {cfg.CLASS}::Impl::shutdown() {{\n"
 )
 

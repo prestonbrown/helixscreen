@@ -116,6 +116,10 @@ SPECIAL_EDITS = [
     ("src/mock/moonraker_client_mock.cpp",
      r"static_cast<(?:MoonrakerClientMock|Impl)\*>\(lv_timer_get_user_data\(t\)\);(\s*)self->impl\(\)\.pump_replay\(\);",
      r"static_cast<Impl*>(lv_timer_get_user_data(t));\1self->pump_replay();"),
+    # shutdown() and ~Impl cancel the replay timer through one helper.
+    ("src/mock/moonraker_client_mock.cpp",
+     r"if \(replay_timer_ != nullptr\) \{\s*lv_timer_delete\(replay_timer_\);\s*replay_timer_ = nullptr;\s*\}",
+     "cancel_replay_timer();"),
     # The console-step player's timer state points back at the Impl that owns the timers.
     ("src/mock/moonraker_client_mock.cpp", r"(struct PlaybackState \{\s*)MoonrakerClientMock\* mock;",
      r"\1Impl* mock;"),
