@@ -1812,7 +1812,9 @@ void crash_handler::install(const std::string& crash_file_path) {
 
     // A stack overflow leaves no room to run the handler on the faulting stack,
     // so it runs on its own. sigaltstack is per thread: this covers the
-    // installing (main) thread, and helix::make_thread covers the rest.
+    // installing (main) thread, helix::make_thread covers the threads the app
+    // starts, and a library's thread is covered only where app code on it
+    // calls install_thread_altstack().
 #ifdef __linux__
     if (s_probe_pipe[0] < 0 && pipe2(s_probe_pipe, O_NONBLOCK | O_CLOEXEC) != 0) {
         s_probe_pipe[0] = s_probe_pipe[1] = -1;

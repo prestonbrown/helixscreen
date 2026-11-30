@@ -2041,10 +2041,10 @@ static size_t bytes_literal_end(const std::string& line, size_t i) {
     return std::string::npos;
 }
 
-/// Collapse digit runs so lines that differ only by numbers share a shape:
-/// "Stats 14645.9: ... sysload=0.60" and "Stats 14646.9: ... sysload=0.58"
-/// both become "Stats N.N: ... sysload=N.N".
-/// A line's shape: every number folded to N, so repeats of one message collapse.
+/// A line's shape: every number folded to N, so repeats of one message collapse
+/// and lines that differ only by numbers share a shape. "Stats 14645.9: ...
+/// sysload=0.60" and "Stats 14646.9: ... sysload=0.58" both become "Stats N.N:
+/// ... sysload=N.N".
 /// A number runs on through hex digits (0x1a, 3f), and a Python bytes literal
 /// folds whole, because serial-bus logging (a Creality CFS polls over RS-485)
 /// prints a fresh payload on every line of otherwise identical chatter.

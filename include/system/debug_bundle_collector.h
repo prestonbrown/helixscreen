@@ -609,10 +609,8 @@ class DebugBundleCollector {
     /// Deliberately shape-based rather than a list of known-noisy prefixes. A
     /// list of Klipper's per-second "Stats " line alone would miss what
     /// dominates a real ZMOD AD5X log: a 4-line
-    /// `toolhead: max_velocity/max_accel/...` dump repeated 7916 times, which
-    /// made a shipped payload reach *less* far than the unfiltered tail it
-    /// replaced. Shape-collapse catches both, and whatever the next firmware
-    /// invents.
+    /// `toolhead: max_velocity/max_accel/...` dump repeated 7916 times.
+    /// Shape-collapse catches both, and whatever the next firmware invents.
     ///
     /// Measured on two real AD5X logs: a 4 MiB (~85 min) window of the 11.7 MB
     /// crash log condenses 36142 lines to ~1300 (~340 KiB) while keeping the MCU

@@ -187,8 +187,8 @@ std::shared_ptr<MonotonicRingSink> g_ring_sink;
 bool g_early_ring_unadopted = false;
 
 // Level of the console sink init_early() installs, and the level the early ring
-// falls back to when HELIX_BUNDLE_LOG_DEBUG=0 declines debug capture. It is
-// also the fallback for an unrecognized configured level (resolve_log_level).
+// falls back to when HELIX_BUNDLE_LOG_DEBUG=0 declines debug capture. It
+// matches the fallback for an unrecognized configured level (resolve_log_level).
 // The production default is info, so early info lines never reach this console.
 constexpr spdlog::level::level_enum kEarlyConsoleLevel = spdlog::level::warn;
 

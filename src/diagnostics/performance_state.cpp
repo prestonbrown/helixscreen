@@ -96,7 +96,7 @@ void PerformanceState::deinit_subjects() {
     // between this clear() and the next sample would deref freed memory. To
     // close the window, unregister each of the four
     // perf_mcu_<safe>_{load_pct,retrans,present,text} names HERE, before
-    // close(), with helix::xml::unregister_subject_in_current_scope(), which
+    // clear(), with helix::xml::unregister_subject_in_current_scope(), which
     // drops a name from the scope that is active when it runs.
     mcu_subjects_.clear();
     subjects_.deinit_all();
