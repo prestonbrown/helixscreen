@@ -335,7 +335,8 @@ class UpdateChecker {
     lv_subject_t* download_progress_subject();
     lv_subject_t* download_text_subject();
 
-    // Download state reporting (public for tests and UpdatesSettingsOverlay)
+    // Download state reporting (public for tests and UpdatesSettingsOverlay).
+    // Main thread only: a download worker reports through its token instead.
     void report_download_status(DownloadStatus status, int progress, const std::string& text,
                                 const std::string& error = "");
     /// Diagnostic info about candidate selection — populated even when no
@@ -350,8 +351,8 @@ class UpdateChecker {
     /// @param diag Optional diagnostic out-param (for error reporting)
     /// @param threshold_bytes Required free bytes; 0 → the threshold for an
     ///        unknown download size (required_download_space_bytes(0)).
-    std::string get_download_path(DownloadPathDiag* diag = nullptr,
-                                  uint64_t threshold_bytes = 0) const;
+    static std::string get_download_path(DownloadPathDiag* diag = nullptr,
+                                         uint64_t threshold_bytes = 0);
 
     /// Free space an in-app download needs before it starts: the archive, plus
     /// what install.sh then needs beside it to extract (three times the archive
@@ -1042,24 +1043,48 @@ class UpdateChecker {
     std::atomic<int> download_progress_{0};
     std::string download_error_;
     std::thread download_thread_;
-    std::atomic<bool> download_cancelled_{false};
 
     /// State of one download worker, shared by the checker and that worker. The
     /// worker holds its own counted copy, so a worker that outlives shutdown()
-    /// or the checker itself clears `active` and reads `abandoned` through it
-    /// and touches nothing else of the checker.
+    /// or the checker itself reads and writes only this.
     struct DownloadWorker {
+        DownloadWorker(helix::LifetimeToken start_lifetime) : lifetime(std::move(start_lifetime)) {}
+
         /// True from just before the worker is spawned until its body returns.
         /// The re-entry guard and the shutdown reap both key off this rather
         /// than download_status_, which a cancel resets to Idle under a live
         /// worker.
         std::atomic<bool> active{true};
-        /// Set once the checker stops waiting for the worker, by a reap that
-        /// detached it. The worker then drops its download at its next check.
-        /// init() never clears it, unlike shutting_down_ and
-        /// download_cancelled_, so the worker stays abandoned across the next
-        /// session's init().
+        /// Set by a reap that stopped waiting for the worker. At its next check
+        /// the worker stops, and a report it queued is dropped by `lifetime`.
+        /// Nothing clears it, so a later init() does not revive the worker.
         std::atomic<bool> abandoned{false};
+        /// True from the handshake that admits the worker into do_install(). A
+        /// reap that stopped waiting first keeps the install from starting. A
+        /// reap that comes after it detaches the worker as it does any other,
+        /// and that worker can outlive the destructor at process exit, the one
+        /// place shutdown() runs in production, still reading members of the
+        /// checker. That is accepted: from there install.sh owns the process,
+        /// it replaces the tree, and the worker's last act is the restart.
+        std::atomic<bool> in_install{false};
+        /// Puts the worker's entry into do_install() and a reap's decision to
+        /// stop waiting one after the other, so each sees the other's flag.
+        std::mutex handshake;
+        /// Set by cancel_download(), by shutdown() and by the destructor: the
+        /// worker stops once its transfer has returned.
+        std::atomic<bool> cancelled{false};
+        /// The checker's generation when the worker started. Every report the
+        /// worker makes is queued through it, and the queue drops a report once
+        /// shutdown() or the destructor has moved the generation on.
+        helix::LifetimeToken lifetime;
+        /// The release as the main thread saw it when the worker started. The
+        /// worker never reads cached_info_.
+        std::string url;
+        std::string version;
+        std::string sha256;
+        size_t download_bytes = 0;
+        /// The progress the worker's callback queued last; the worker's alone.
+        int progress_shown = 0;
     };
     /// The live worker's state. It is created before the worker's thread and
     /// never while a worker is alive, so a joinable download_thread_ always has
@@ -1093,16 +1118,46 @@ class UpdateChecker {
     char download_text_buf_[256]{};
 
     // Download internals
-    /// Runs on the download worker. @p worker is that worker's own state: once
-    /// it reads abandoned, the worker touches nothing of the checker.
-    void do_download(InstallOrigin origin, DownloadWorker& worker);
-    void do_install(const std::string& tarball_path, InstallOrigin origin = InstallOrigin::User);
+    //
+    // The download worker's reports and do_download() itself are static, so
+    // the compiler keeps the worker off the checker: before do_install() it
+    // calls no member function of the checker, and the checker's address goes
+    // only into the lambdas its token queues for the main thread.
+    /// A download worker's status report, queued to the main thread through the
+    /// worker's token. The worker never writes download_status_ or a subject.
+    static void report_from_worker(UpdateChecker* checker, const DownloadWorker& worker,
+                                   DownloadStatus status, int progress, const std::string& text,
+                                   const std::string& error = "");
+    /// A download worker's failure as one queued unit: the status the screen
+    /// shows and the telemetry record behind it, both written on the main
+    /// thread through the worker's token.
+    static void report_download_failure(UpdateChecker* checker, const DownloadWorker& worker,
+                                        const char* telemetry_kind, const std::string& text,
+                                        const std::string& error, int http_code = -1,
+                                        int64_t file_size = -1, int64_t exit_code = -1,
+                                        const std::string& telemetry_error = "",
+                                        int telemetry_code = 0,
+                                        const std::string& telemetry_host = "");
+    /// Where a report goes: through the worker's token from the download
+    /// worker, straight to the status at a call on the main thread.
+    static void report_download(UpdateChecker* checker, DownloadWorker* worker,
+                                DownloadStatus status, int progress, const std::string& text,
+                                const std::string& error);
+    /// Runs on the download worker. Up to do_install() the worker reads its own
+    /// state and static functions only: once a reap marks it abandoned it stops
+    /// at its next check, and every report it makes is queued through its
+    /// token, so nothing it does before the install needs the checker.
+    static void do_download(UpdateChecker& checker, InstallOrigin origin, DownloadWorker& worker);
+    /// @param worker The download worker that got here, when one did. A call on
+    /// the main thread passes none and reports at once.
+    void do_install(const std::string& tarball_path, InstallOrigin origin = InstallOrigin::User,
+                    DownloadWorker* worker = nullptr);
 
     /**
      * @brief Publish the terminal frames, then hand the restart to the LVGL thread.
      *
      * Runs on the download worker, at the tail of a successful do_install().
-     * report_download_status() only QUEUES its subject writes, so calling
+     * Each report is queued for the main thread, so calling
      * ::_exit(0) from here leaves the last painted frame at "Installing... Do
      * not power off your printer." Holding between the writes lets the LVGL
      * thread render them, and the exit itself is marshalled the way the
@@ -1112,7 +1167,8 @@ class UpdateChecker {
      * Split out of do_install() so the ordering is unit-testable — do_install()
      * itself runs install.sh and cannot be.
      */
-    void finish_install_and_restart(const std::string& install_root, const std::string& version);
+    void finish_install_and_restart(const std::string& install_root, const std::string& version,
+                                    DownloadWorker* worker = nullptr);
 
     /**
      * @brief Restart into the newly installed binary. Does not return.
@@ -1127,7 +1183,7 @@ class UpdateChecker {
     void reap_download_thread(std::chrono::milliseconds wait);
 
     /** @brief Validate downloaded tarball contains binary for correct architecture */
-    bool validate_elf_architecture(const std::string& tarball_path);
+    static bool validate_elf_architecture(const std::string& tarball_path);
 
     /// Cancel the auto-check timer without logging. Split out of stop_auto_check()
     /// so the destructor can share it — spdlog may already be gone by then.

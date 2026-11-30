@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "helix_thread.h"
 #include "system/update_checker.h"
 
 #include <cstdint>
@@ -146,9 +147,37 @@ class UpdateCheckerTestAccess {
         c.stop_after_arm_for_test_ = stop;
     }
 
-    /// A cancel left by an earlier case makes do_install() return before the installer.
-    static void clear_download_cancelled(UpdateChecker& c) {
-        c.download_cancelled_ = false;
+    /// Stand in for a download worker that is past its transfer and still busy
+    /// in @p body, which receives the worker's state. The real worker reaches
+    /// that state only after a download, which a test cannot park there.
+    /// @p in_install marks it as inside do_install(), as the handshake does.
+    static void arm_tail_worker(
+        UpdateChecker& c, bool in_install,
+        std::function<void(const std::shared_ptr<UpdateChecker::DownloadWorker>&)> body) {
+        c.download_worker_ =
+            std::make_shared<UpdateChecker::DownloadWorker>(c.async_lifetime_.token());
+        c.download_worker_->in_install.store(in_install);
+        c.download_thread_ =
+            helix::make_thread([worker = c.download_worker_, body = std::move(body)]() {
+                struct ActiveGuard {
+                    std::shared_ptr<UpdateChecker::DownloadWorker> worker;
+                    ~ActiveGuard() {
+                        worker->active.store(false);
+                    }
+                } guard{worker};
+                body(worker);
+            });
+    }
+
+    /// The state of the last download worker started, if one was.
+    static std::shared_ptr<UpdateChecker::DownloadWorker> live_worker(const UpdateChecker& c) {
+        return c.download_worker_;
+    }
+
+    /// Queue a status report the way the download worker does.
+    static void report_as_worker(UpdateChecker& c, const UpdateChecker::DownloadWorker& worker,
+                                 UpdateChecker::DownloadStatus status) {
+        UpdateChecker::report_from_worker(&c, worker, status, 0, "");
     }
 
     /// Shrink the two "let the frame paint" holds so a test does not wait the

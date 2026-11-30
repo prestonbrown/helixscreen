@@ -48,6 +48,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <future>
 #include <iterator>
 #include <mutex>
 #include <netinet/in.h>
@@ -2235,7 +2236,6 @@ TEST_CASE("A timed-out install.sh is stopped together with everything it started
         get_runtime_config()->test_mode = false;
         helix::app_constants::update::detail::backup_fallback_dir_ref() = tmp + "/.helixscreen";
         auto& checker = UpdateChecker::instance();
-        UpdateCheckerTestAccess::clear_download_cancelled(checker);
         UpdateCheckerTestAccess::set_install_log(checker, tmp + "/install.log");
         UpdateCheckerTestAccess::set_install_timeout(checker, 2);
         UpdateCheckerTestAccess::set_restart_action(checker, [] {});
@@ -2287,7 +2287,6 @@ TEST_CASE("The install log falls back beside the backups, outside the install tr
         helix::app_constants::update::detail::backup_fallback_dir_ref() = fallback;
         mkdir(fallback.c_str(), 0755);
         auto& checker = UpdateChecker::instance();
-        UpdateCheckerTestAccess::clear_download_cancelled(checker);
         // Unwritable even for root, so the fallback is always taken.
         UpdateCheckerTestAccess::set_install_log(checker, "/proc/helix-no-such-dir/install.log");
         UpdateCheckerTestAccess::set_restart_action(checker, [] {});
@@ -2343,7 +2342,6 @@ TEST_CASE("do_install holds the self-restart sentinel while install.sh runs",
         get_runtime_config()->test_mode = false;
         helix::app_constants::update::detail::backup_fallback_dir_ref() = fallback;
         auto& checker = UpdateChecker::instance();
-        UpdateCheckerTestAccess::clear_download_cancelled(checker);
         UpdateCheckerTestAccess::set_install_log(checker, tmp + "/install.log");
         UpdateCheckerTestAccess::set_restart_action(checker, [] {});
         UpdateCheckerTestAccess::set_status_hold_ms(checker, 0, 0);
@@ -2393,7 +2391,6 @@ TEST_CASE("A reconnect during the restart hold keeps the sentinel of a successfu
         helix::app_constants::update::detail::backup_fallback_dir_ref() = fallback;
         helix::app_constants::update::detail::legacy_self_restart_sentinel_ref() = legacy;
         auto& checker = UpdateChecker::instance();
-        UpdateCheckerTestAccess::clear_download_cancelled(checker);
         UpdateCheckerTestAccess::set_install_log(checker, tmp + "/install.log");
         // The restart action stands in for the exit that follows the status hold:
         // a reconnect lands here, after the sentinel lost its pid and before exit.
@@ -2454,7 +2451,6 @@ TEST_CASE("A manual install ends an automatic update's rollback trial first",
         setenv("HELIX_ROLLBACK_DIR", guard.c_str(), 1);
         helix::app_constants::update::detail::backup_fallback_dir_ref() = tmp + "/.helixscreen";
         auto& checker = UpdateChecker::instance();
-        UpdateCheckerTestAccess::clear_download_cancelled(checker);
         UpdateCheckerTestAccess::set_install_log(checker, tmp + "/install.log");
         UpdateCheckerTestAccess::set_restart_action(checker, [] {});
         UpdateCheckerTestAccess::set_status_hold_ms(checker, 0, 0);
@@ -2508,7 +2504,6 @@ TEST_CASE("An automatic install that fails after its swap arms the guard from th
         helix::update::set_auto_rollback_supported_for_test(true);
         helix::app_constants::update::detail::backup_fallback_dir_ref() = tmp + "/.helixscreen";
         auto& checker = UpdateChecker::instance();
-        UpdateCheckerTestAccess::clear_download_cancelled(checker);
         UpdateCheckerTestAccess::set_install_log(checker, tmp + "/install.log");
         UpdateCheckerTestAccess::set_machine_busy_hook(checker, [] { return false; });
         UpdateCheckerTestAccess::set_stop_after_arm(checker, true);
@@ -2558,7 +2553,6 @@ TEST_CASE("An automatic install that succeeds records its version for the schedu
             tmp + "/helixscreen_self_restart";
         auto& checker = UpdateChecker::instance();
         UpdateCheckerTestAccess::seed_available_update(checker, "9.9.9");
-        UpdateCheckerTestAccess::clear_download_cancelled(checker);
         UpdateCheckerTestAccess::set_install_log(checker, tmp + "/install.log");
         UpdateCheckerTestAccess::set_machine_busy_hook(checker, [] { return false; });
         UpdateCheckerTestAccess::set_stop_after_arm(checker, true);
@@ -2608,7 +2602,6 @@ TEST_CASE("An automatic install that fails records nothing for the scheduler",
             tmp + "/helixscreen_self_restart";
         auto& checker = UpdateChecker::instance();
         UpdateCheckerTestAccess::seed_available_update(checker, "9.9.9");
-        UpdateCheckerTestAccess::clear_download_cancelled(checker);
         UpdateCheckerTestAccess::set_install_log(checker, tmp + "/install.log");
         UpdateCheckerTestAccess::set_machine_busy_hook(checker, [] { return false; });
         UpdateCheckerTestAccess::set_stop_after_arm(checker, true);
@@ -3783,6 +3776,93 @@ TEST_CASE_METHOD(GlobalPrintStateFixture,
     CHECK(checker.get_download_status() == UpdateChecker::DownloadStatus::Idle);
     checker.clear_cache();
     checker.shutdown();
+}
+
+TEST_CASE_METHOD(GlobalPrintStateFixture,
+                 "UpdateChecker shutdown abandons a worker that is verifying within its bound",
+                 "[update_checker][download][shutdown][slow]") {
+    auto& checker = UpdateChecker::instance();
+    checker.init();
+
+    // A worker between its transfer and the install reads nothing of the
+    // checker, so shutdown() need not wait for it: past its one-second bound
+    // the worker is abandoned, and it stops at its next check.
+    auto release = std::make_shared<std::promise<void>>();
+    auto outcome = std::make_shared<std::atomic<int>>(0);
+    const auto gate = release->get_future().share();
+    UpdateCheckerTestAccess::arm_tail_worker(checker, false, [gate, outcome](const auto& worker) {
+        gate.wait();
+        // What the real worker does at its next check after a slow step.
+        outcome->store(worker->abandoned.load() ? 1 : 2);
+    });
+    REQUIRE(checker.download_in_flight());
+
+    std::thread releaser([release]() {
+        std::this_thread::sleep_for(std::chrono::milliseconds(2000));
+        release->set_value();
+    });
+    const auto started = std::chrono::steady_clock::now();
+    checker.shutdown();
+    const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - started);
+    // Back after its bound and before the worker ended, with the worker still
+    // busy and told to stop.
+    CHECK(elapsed < std::chrono::milliseconds(1800));
+    CHECK(checker.download_in_flight());
+    releaser.join();
+    CHECK(wait_until_true([&] { return !checker.download_in_flight(); }, std::chrono::seconds(5)));
+    CHECK(outcome->load() == 1);
+}
+
+TEST_CASE_METHOD(
+    GlobalPrintStateFixture,
+    "UpdateChecker shutdown does not wait past its bound for a worker that is installing",
+    "[update_checker][download][shutdown][slow]") {
+    auto& checker = UpdateChecker::instance();
+    checker.init();
+
+    // install.sh runs for minutes and may itself stop this service, so a
+    // worker inside do_install() is detached like one inside the transfer.
+    auto release = std::make_shared<std::promise<void>>();
+    const auto gate = release->get_future().share();
+    UpdateCheckerTestAccess::arm_tail_worker(checker, true, [gate](const auto&) { gate.wait(); });
+    REQUIRE(checker.download_in_flight());
+
+    std::thread releaser([release]() {
+        std::this_thread::sleep_for(std::chrono::milliseconds(2000));
+        release->set_value();
+    });
+    const auto started = std::chrono::steady_clock::now();
+    checker.shutdown();
+    const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - started);
+    CHECK(elapsed < std::chrono::milliseconds(1800));
+    CHECK(checker.download_in_flight());
+    releaser.join();
+    CHECK(wait_until_true([&] { return !checker.download_in_flight(); }, std::chrono::seconds(5)));
+}
+
+TEST_CASE_METHOD(GlobalPrintStateFixture,
+                 "UpdateChecker a report queued by a stale download worker is dropped",
+                 "[update_checker][download][shutdown]") {
+    auto& checker = UpdateChecker::instance();
+    checker.init();
+
+    // A worker that started before shutdown() carries that run's generation.
+    UpdateCheckerTestAccess::arm_tail_worker(checker, false, [](const auto&) {});
+    const auto stale = UpdateCheckerTestAccess::live_worker(checker);
+    REQUIRE(stale);
+    REQUIRE(
+        wait_until_true([&] { return !checker.download_in_flight(); }, std::chrono::seconds(5)));
+    checker.shutdown();
+    // A later init() does not bring that generation back.
+    checker.init();
+
+    UpdateCheckerTestAccess::report_as_worker(checker, *stale,
+                                              UpdateChecker::DownloadStatus::Error);
+    helix::ui::UpdateQueue::instance().drain();
+
+    CHECK(checker.get_download_status() == UpdateChecker::DownloadStatus::Idle);
 }
 
 TEST_CASE_METHOD(HelixTestFixture,
