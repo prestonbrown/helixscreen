@@ -1017,6 +1017,7 @@ void ui_filament_path_canvas_set_action(lv_obj_t* obj, int action) {
     set_operation(obj, data, static_cast<helix::AmsAction>(action));
 }
 
+// NAMESPACE_OK: the widget's C getter API, beside its siblings
 bool ui_filament_path_canvas_flow_reversed(lv_obj_t* obj) {
     auto* data = get_data(obj);
     return data && flow_reversed(data->anim);
