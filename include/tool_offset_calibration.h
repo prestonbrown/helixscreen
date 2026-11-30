@@ -103,8 +103,10 @@ struct HeadOffset {
     int y_um = 0;
     int z_um = 0;
     /// Measured by this run; false for a head the run left out, which keeps
-    /// the offset it had
+    /// the position it had and is offset from the reference as it stands now
     bool measured = false;
+    /// The head every offset is measured from, zero on every axis by definition
+    bool reference = false;
 };
 
 /// One step of a PrinterPrompt procedure's run that a printer narrates on the

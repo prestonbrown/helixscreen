@@ -6474,7 +6474,6 @@ translations:
   none: なし
   not detected: 未検出
   not loaded: '未装填'
-  not measured: '未測定'
   not set: 未設定
   nozzle: ノズル
   of: の
@@ -6501,6 +6500,7 @@ translations:
   preparing: 準備中
   ? pressure_advance is set for this extruder somewhere the save did not reach, such as another included file. Comment it out there and save again.
   : "このエクストルーダーのpressure_advanceが、保存の届かない場所（別のインクルードファイルなど）で設定されています。そこでコメントアウトしてから再度保存してください。"
+  previous measurement: '前回の測定値'
   printer default: プリンター既定
   printer.cfg: printer.cfg
   printer.cfg loads more than {} config files; [{}] was not searched for in all of them: "printer.cfg は {} 個を超える設定ファイルを読み込んでいます。[{}] はすべてで検索されていません"
@@ -6508,6 +6508,7 @@ translations:
   pulling...: '引っ張り中...'
   range {:.3f} mm: 範囲 {:.3f} mm
   ready to load: '装填可能'
+  reference: '基準'
   remaining: 残り
   remaining before clog detection triggers: 残りで詰まり検出が作動します
   rendering: レンダリング中

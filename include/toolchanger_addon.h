@@ -297,6 +297,8 @@ struct ZmodHeadOffset {
     int x_um = 0;
     int y_um = 0;
     int z_um = 0;
+    /// The head every offset is measured from, zero on every axis by definition
+    bool reference = false;
 };
 
 /// Each head's offset out of one run's Stored lines: its stored position minus

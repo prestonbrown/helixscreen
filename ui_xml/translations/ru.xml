@@ -6320,7 +6320,6 @@
   <translation tag="none" ru="нет"/>
   <translation tag="not detected" ru="не обнаружено"/>
   <translation tag="not loaded" ru="не загружен"/>
-  <translation tag="not measured" ru="не измерено"/>
   <translation tag="not set" ru="не задано"/>
   <translation tag="nozzle" ru="сопло"/>
   <translation tag="of" ru="из"/>
@@ -6340,6 +6339,7 @@
   <translation tag="plate must be clear" ru="пластина должна быть пустой"/>
   <translation tag="preparing" ru="подготовка"/>
   <translation tag="pressure_advance is set for this extruder somewhere the save did not reach, such as another included file. Comment it out there and save again." ru="pressure_advance для этого экструдера задан там, куда сохранение не дошло, например в другом подключённом файле. Закомментируйте его там и сохраните снова."/>
+  <translation tag="previous measurement" ru="прежнее измерение"/>
   <translation tag="printer default" ru="по умолчанию для принтера"/>
   <translation tag="printer.cfg" ru="printer.cfg"/>
   <translation tag="printer.cfg loads more than {} config files; [{}] was not searched for in all of them" ru="printer.cfg загружает более {} файлов конфигурации; [{}] искали не во всех"/>
@@ -6347,6 +6347,7 @@
   <translation tag="pulling..." ru="натяжение..."/>
   <translation tag="range {:.3f} mm" ru="диапазон {:.3f} мм"/>
   <translation tag="ready to load" ru="готов к загрузке"/>
+  <translation tag="reference" ru="эталон"/>
   <translation tag="remaining" ru="осталось"/>
   <translation tag="remaining before clog detection triggers" ru="осталось до срабатывания обнаружения засора"/>
   <translation tag="rendering" ru="рендеринг"/>

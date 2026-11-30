@@ -6251,7 +6251,6 @@
   <translation tag="none" it="nessuno"/>
   <translation tag="not detected" it="non rilevato"/>
   <translation tag="not loaded" it="non caricato"/>
-  <translation tag="not measured" it="non misurato"/>
   <translation tag="not set" it="non impostato"/>
   <translation tag="nozzle" it="ugello"/>
   <translation tag="of" it="di"/>
@@ -6271,6 +6270,7 @@
   <translation tag="plate must be clear" it="il piatto deve essere libero"/>
   <translation tag="preparing" it="preparazione"/>
   <translation tag="pressure_advance is set for this extruder somewhere the save did not reach, such as another included file. Comment it out there and save again." it="pressure_advance è impostato per questo estrusore in un punto che il salvataggio non ha raggiunto, ad esempio un altro file incluso. Commentalo lì e salva di nuovo."/>
+  <translation tag="previous measurement" it="misura precedente"/>
   <translation tag="printer default" it="predefinito stampante"/>
   <translation tag="printer.cfg" it="printer.cfg"/>
   <translation tag="printer.cfg loads more than {} config files; [{}] was not searched for in all of them" it="printer.cfg carica più di {} file di configurazione; [{}] non è stato cercato in tutti"/>
@@ -6278,6 +6278,7 @@
   <translation tag="pulling..." it="in tensione..."/>
   <translation tag="range {:.3f} mm" it="intervallo {:.3f} mm"/>
   <translation tag="ready to load" it="pronto al caricamento"/>
+  <translation tag="reference" it="riferimento"/>
   <translation tag="remaining" it="rimanente"/>
   <translation tag="remaining before clog detection triggers" it="rimanente prima che si attivi il rilevamento intasamento"/>
   <translation tag="rendering" it="rendering"/>

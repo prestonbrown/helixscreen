@@ -6251,7 +6251,6 @@
   <translation tag="none" es="ninguna"/>
   <translation tag="not detected" es="no detectado"/>
   <translation tag="not loaded" es="no cargado"/>
-  <translation tag="not measured" es="no medido"/>
   <translation tag="not set" es="sin definir"/>
   <translation tag="nozzle" es="boquilla"/>
   <translation tag="of" es="de"/>
@@ -6271,6 +6270,7 @@
   <translation tag="plate must be clear" es="la placa debe estar libre"/>
   <translation tag="preparing" es="preparando"/>
   <translation tag="pressure_advance is set for this extruder somewhere the save did not reach, such as another included file. Comment it out there and save again." es="pressure_advance está definido para este extrusor en un lugar que el guardado no alcanzó, como otro archivo incluido. Coméntalo allí y guarda de nuevo."/>
+  <translation tag="previous measurement" es="medición anterior"/>
   <translation tag="printer default" es="valor por defecto de la impresora"/>
   <translation tag="printer.cfg" es="printer.cfg"/>
   <translation tag="printer.cfg loads more than {} config files; [{}] was not searched for in all of them" es="printer.cfg carga más de {} archivos de configuración; [{}] no se buscó en todos"/>
@@ -6278,6 +6278,7 @@
   <translation tag="pulling..." es="tensando..."/>
   <translation tag="range {:.3f} mm" es="rango {:.3f} mm"/>
   <translation tag="ready to load" es="listo para cargar"/>
+  <translation tag="reference" es="referencia"/>
   <translation tag="remaining" es="restante"/>
   <translation tag="remaining before clog detection triggers" es="restante antes de que se active la detección de obstrucción"/>
   <translation tag="rendering" es="renderizando"/>

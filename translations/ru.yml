@@ -6566,7 +6566,6 @@ translations:
   none: нет
   not detected: не обнаружено
   not loaded: 'не загружен'
-  not measured: 'не измерено'
   not set: не задано
   nozzle: сопло
   of: из
@@ -6593,6 +6592,7 @@ translations:
   preparing: подготовка
   ? pressure_advance is set for this extruder somewhere the save did not reach, such as another included file. Comment it out there and save again.
   : "pressure_advance для этого экструдера задан там, куда сохранение не дошло, например в другом подключённом файле. Закомментируйте его там и сохраните снова."
+  previous measurement: 'прежнее измерение'
   printer default: по умолчанию для принтера
   printer.cfg: printer.cfg
   printer.cfg loads more than {} config files; [{}] was not searched for in all of them: "printer.cfg загружает более {} файлов конфигурации; [{}] искали не во всех"
@@ -6600,6 +6600,7 @@ translations:
   pulling...: 'натяжение...'
   range {:.3f} mm: диапазон {:.3f} мм
   ready to load: 'готов к загрузке'
+  reference: 'эталон'
   remaining: осталось
   remaining before clog detection triggers: осталось до срабатывания обнаружения засора
   rendering: рендеринг

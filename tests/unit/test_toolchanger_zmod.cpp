@@ -1365,6 +1365,8 @@ TEST_CASE("Z-Mod's stored summary gives offsets only when every head is there on
     REQUIRE(offsets->size() == 4);
     CHECK((*offsets)[0].tool == 0);
     CHECK((*offsets)[0].x_um == 0);
+    CHECK((*offsets)[0].reference);
+    CHECK_FALSE((*offsets)[1].reference);
     CHECK((*offsets)[1].tool == 1);
     CHECK((*offsets)[1].x_um == 100);
     CHECK((*offsets)[1].y_um == 200);

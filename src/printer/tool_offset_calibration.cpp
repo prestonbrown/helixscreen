@@ -176,6 +176,7 @@ std::optional<ProgressEvent> summary_results(const RunState& run) {
         offset.x_um = head.x_um;
         offset.y_um = head.y_um;
         offset.z_um = head.z_um;
+        offset.reference = head.reference;
         offset.measured =
             std::find(run.measured.begin(), run.measured.end(), head.tool) != run.measured.end();
         event.offsets.push_back(offset);

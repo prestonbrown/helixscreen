@@ -6444,7 +6444,6 @@ translations:
   none: ''
   not detected: ''
   not loaded: ''
-  not measured: ''
   not set: ''
   nozzle: ''
   of: ''
@@ -6465,6 +6464,7 @@ translations:
   preparing: ''
   ? pressure_advance is set for this extruder somewhere the save did not reach, such as another included file. Comment it out there and save again.
   : ''
+  previous measurement: ''
   printer default: ''
   printer.cfg: ''
   printer.cfg loads more than {} config files; [{}] was not searched for in all of them: ''
@@ -6472,6 +6472,7 @@ translations:
   pulling...: ''
   range {:.3f} mm: ''
   ready to load: ''
+  reference: ''
   remaining: ''
   remaining before clog detection triggers: ''
   rendering: ''

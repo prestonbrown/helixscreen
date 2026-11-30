@@ -6474,7 +6474,6 @@ translations:
   none: ninguna
   not detected: no detectado
   not loaded: 'no cargado'
-  not measured: 'no medido'
   not set: sin definir
   nozzle: boquilla
   of: de
@@ -6501,6 +6500,7 @@ translations:
   preparing: preparando
   ? pressure_advance is set for this extruder somewhere the save did not reach, such as another included file. Comment it out there and save again.
   : "pressure_advance está definido para este extrusor en un lugar que el guardado no alcanzó, como otro archivo incluido. Coméntalo allí y guarda de nuevo."
+  previous measurement: 'medición anterior'
   printer default: valor por defecto de la impresora
   printer.cfg: printer.cfg
   printer.cfg loads more than {} config files; [{}] was not searched for in all of them: "printer.cfg carga más de {} archivos de configuración; [{}] no se buscó en todos"
@@ -6508,6 +6508,7 @@ translations:
   pulling...: 'tensando...'
   range {:.3f} mm: rango {:.3f} mm
   ready to load: 'listo para cargar'
+  reference: 'referencia'
   remaining: restante
   remaining before clog detection triggers: restante antes de que se active la detección de obstrucción
   rendering: renderizando

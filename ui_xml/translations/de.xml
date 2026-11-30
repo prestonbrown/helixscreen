@@ -6251,7 +6251,6 @@
   <translation tag="none" de="keins"/>
   <translation tag="not detected" de="nicht erkannt"/>
   <translation tag="not loaded" de="nicht geladen"/>
-  <translation tag="not measured" de="nicht gemessen"/>
   <translation tag="not set" de="nicht gesetzt"/>
   <translation tag="nozzle" de="Düse"/>
   <translation tag="of" de="von"/>
@@ -6271,6 +6270,7 @@
   <translation tag="plate must be clear" de="Druckplatte muss frei sein"/>
   <translation tag="preparing" de="Vorbereitung"/>
   <translation tag="pressure_advance is set for this extruder somewhere the save did not reach, such as another included file. Comment it out there and save again." de="pressure_advance ist für diesen Extruder an einer Stelle gesetzt, die das Speichern nicht erreicht hat, etwa in einer anderen eingebundenen Datei. Dort auskommentieren und erneut speichern."/>
+  <translation tag="previous measurement" de="vorherige Messung"/>
   <translation tag="printer default" de="Druckerstandard"/>
   <translation tag="printer.cfg" de="printer.cfg"/>
   <translation tag="printer.cfg loads more than {} config files; [{}] was not searched for in all of them" de="printer.cfg lädt mehr als {} Konfigurationsdateien; [{}] wurde nicht in allen gesucht"/>
@@ -6278,6 +6278,7 @@
   <translation tag="pulling..." de="zieht..."/>
   <translation tag="range {:.3f} mm" de="Bereich {:.3f} mm"/>
   <translation tag="ready to load" de="bereit zum Laden"/>
+  <translation tag="reference" de="Referenz"/>
   <translation tag="remaining" de="verbleibend"/>
   <translation tag="remaining before clog detection triggers" de="verbleibend bis Verstopfungserkennung auslöst"/>
   <translation tag="rendering" de="wird gerendert"/>

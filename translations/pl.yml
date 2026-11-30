@@ -6679,7 +6679,6 @@ translations:
   none: brak
   not detected: nie wykryto
   not loaded: niezaładowany
-  not measured: 'nie zmierzono'
   not set: nie ustawiono
   nozzle: dysza
   of: z
@@ -6700,6 +6699,7 @@ translations:
   preparing: przygotowanie
   ? pressure_advance is set for this extruder somewhere the save did not reach, such as another included file. Comment it out there and save again.
   : pressure_advance jest ustawione dla tego ekstrudera w miejscu, do którego zapis nie dotarł, np. w innym dołączanym pliku. Zakomentuj je tam i zapisz ponownie.
+  previous measurement: 'poprzedni pomiar'
   printer default: domyślne drukarki
   printer.cfg: printer.cfg
   printer.cfg loads more than {} config files; [{}] was not searched for in all of them: printer.cfg ładuje więcej niż {} plików konfiguracji; [{}] nie przeszukano we wszystkich
@@ -6707,6 +6707,7 @@ translations:
   pulling...: wyciąganie...
   range {:.3f} mm: zakres {:.3f} mm
   ready to load: gotowy do załadowania
+  reference: 'odniesienie'
   remaining: pozostało
   remaining before clog detection triggers: pozostało do zadziałania wykrywania zatoru
   rendering: renderowanie

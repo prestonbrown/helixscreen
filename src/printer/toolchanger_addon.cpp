@@ -564,7 +564,7 @@ zmod_calibration_offsets(const std::vector<ZmodCalibrationStep>& stored) {
     offsets.reserve(by_head.size());
     for (const ZmodCalibrationStep* head : by_head) {
         offsets.push_back({head->tool, *head->x_um - *base.x_um, *head->y_um - *base.y_um,
-                           *head->z_um - *base.z_um});
+                           *head->z_um - *base.z_um, head == &base});
     }
     return offsets;
 }

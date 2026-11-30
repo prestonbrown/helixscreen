@@ -6251,7 +6251,6 @@
   <translation tag="none" ja="なし"/>
   <translation tag="not detected" ja="未検出"/>
   <translation tag="not loaded" ja="未装填"/>
-  <translation tag="not measured" ja="未測定"/>
   <translation tag="not set" ja="未設定"/>
   <translation tag="nozzle" ja="ノズル"/>
   <translation tag="of" ja="の"/>
@@ -6271,6 +6270,7 @@
   <translation tag="plate must be clear" ja="プレートを空にしてください"/>
   <translation tag="preparing" ja="準備中"/>
   <translation tag="pressure_advance is set for this extruder somewhere the save did not reach, such as another included file. Comment it out there and save again." ja="このエクストルーダーのpressure_advanceが、保存の届かない場所（別のインクルードファイルなど）で設定されています。そこでコメントアウトしてから再度保存してください。"/>
+  <translation tag="previous measurement" ja="前回の測定値"/>
   <translation tag="printer default" ja="プリンター既定"/>
   <translation tag="printer.cfg" ja="printer.cfg"/>
   <translation tag="printer.cfg loads more than {} config files; [{}] was not searched for in all of them" ja="printer.cfg は {} 個を超える設定ファイルを読み込んでいます。[{}] はすべてで検索されていません"/>
@@ -6278,6 +6278,7 @@
   <translation tag="pulling..." ja="引っ張り中..."/>
   <translation tag="range {:.3f} mm" ja="範囲 {:.3f} mm"/>
   <translation tag="ready to load" ja="装填可能"/>
+  <translation tag="reference" ja="基準"/>
   <translation tag="remaining" ja="残り"/>
   <translation tag="remaining before clog detection triggers" ja="残りで詰まり検出が作動します"/>
   <translation tag="rendering" ja="レンダリング中"/>

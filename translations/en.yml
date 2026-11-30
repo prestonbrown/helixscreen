@@ -6441,7 +6441,6 @@ translations:
   none: none
   not detected: not detected
   not loaded: not loaded
-  not measured: not measured
   not set: not set
   nozzle: nozzle
   of: of
@@ -6462,6 +6461,7 @@ translations:
   preparing: preparing
   ? pressure_advance is set for this extruder somewhere the save did not reach, such as another included file. Comment it out there and save again.
   : pressure_advance is set for this extruder somewhere the save did not reach, such as another included file. Comment it out there and save again.
+  previous measurement: previous measurement
   printer default: printer default
   printer.cfg: printer.cfg
   printer.cfg loads more than {} config files; [{}] was not searched for in all of them: printer.cfg loads more than {} config files; [{}] was not searched for in all of them
@@ -6469,6 +6469,7 @@ translations:
   pulling...: pulling...
   range {:.3f} mm: range {:.3f} mm
   ready to load: ready to load
+  reference: reference
   remaining: remaining
   remaining before clog detection triggers: remaining before clog detection triggers
   rendering: rendering

@@ -6251,7 +6251,6 @@
   <translation tag="none" zh="无"/>
   <translation tag="not detected" zh="未检测到"/>
   <translation tag="not loaded" zh="未加载"/>
-  <translation tag="not measured" zh="未测量"/>
   <translation tag="not set" zh="未设置"/>
   <translation tag="nozzle" zh="喷嘴"/>
   <translation tag="of" zh="的"/>
@@ -6271,6 +6270,7 @@
   <translation tag="plate must be clear" zh="打印板必须清空"/>
   <translation tag="preparing" zh="准备中"/>
   <translation tag="pressure_advance is set for this extruder somewhere the save did not reach, such as another included file. Comment it out there and save again." zh="此挤出机的 pressure_advance 设置在保存未覆盖的位置，例如另一个包含的文件。请在该文件中将其注释掉后重新保存。"/>
+  <translation tag="previous measurement" zh="上次测量值"/>
   <translation tag="printer default" zh="打印机默认"/>
   <translation tag="printer.cfg" zh="printer.cfg"/>
   <translation tag="printer.cfg loads more than {} config files; [{}] was not searched for in all of them" zh="printer.cfg 加载了超过 {} 个配置文件；未在全部文件中查找 [{}]"/>
@@ -6278,6 +6278,7 @@
   <translation tag="pulling..." zh="张紧中..."/>
   <translation tag="range {:.3f} mm" zh="范围 {:.3f} mm"/>
   <translation tag="ready to load" zh="可加载"/>
+  <translation tag="reference" zh="基准"/>
   <translation tag="remaining" zh="剩余"/>
   <translation tag="remaining before clog detection triggers" zh="剩余即触发堵料检测"/>
   <translation tag="rendering" zh="渲染中"/>

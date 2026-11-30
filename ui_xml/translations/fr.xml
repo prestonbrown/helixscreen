@@ -6257,7 +6257,6 @@
   <translation tag="none" fr="aucun"/>
   <translation tag="not detected" fr="non détecté"/>
   <translation tag="not loaded" fr="non chargé"/>
-  <translation tag="not measured" fr="non mesuré"/>
   <translation tag="not set" fr="non défini"/>
   <translation tag="nozzle" fr="buse"/>
   <translation tag="of" fr="de"/>
@@ -6277,6 +6276,7 @@
   <translation tag="plate must be clear" fr="le plateau doit être libre"/>
   <translation tag="preparing" fr="préparation"/>
   <translation tag="pressure_advance is set for this extruder somewhere the save did not reach, such as another included file. Comment it out there and save again." fr="pressure_advance est défini pour cet extrudeur à un endroit que l&apos;enregistrement n&apos;a pas atteint, comme un autre fichier inclus. Commentez-le là-bas et enregistrez à nouveau."/>
+  <translation tag="previous measurement" fr="mesure précédente"/>
   <translation tag="printer default" fr="par défaut de l’imprimante"/>
   <translation tag="printer.cfg" fr="printer.cfg"/>
   <translation tag="printer.cfg loads more than {} config files; [{}] was not searched for in all of them" fr="printer.cfg charge plus de {} fichiers de configuration ; [{}] n&apos;a pas été cherché dans tous"/>
@@ -6284,6 +6284,7 @@
   <translation tag="pulling..." fr="tension..."/>
   <translation tag="range {:.3f} mm" fr="plage {:.3f} mm"/>
   <translation tag="ready to load" fr="prêt à charger"/>
+  <translation tag="reference" fr="référence"/>
   <translation tag="remaining" fr="restant"/>
   <translation tag="remaining before clog detection triggers" fr="restant avant le déclenchement de la détection de bouchon"/>
   <translation tag="rendering" fr="rendu en cours"/>

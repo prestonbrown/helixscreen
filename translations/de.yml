@@ -6474,7 +6474,6 @@ translations:
   none: keins
   not detected: nicht erkannt
   not loaded: 'nicht geladen'
-  not measured: 'nicht gemessen'
   not set: nicht gesetzt
   nozzle: Düse
   of: von
@@ -6501,6 +6500,7 @@ translations:
   preparing: Vorbereitung
   ? pressure_advance is set for this extruder somewhere the save did not reach, such as another included file. Comment it out there and save again.
   : "pressure_advance ist für diesen Extruder an einer Stelle gesetzt, die das Speichern nicht erreicht hat, etwa in einer anderen eingebundenen Datei. Dort auskommentieren und erneut speichern."
+  previous measurement: 'vorherige Messung'
   printer default: Druckerstandard
   printer.cfg: printer.cfg
   printer.cfg loads more than {} config files; [{}] was not searched for in all of them: "printer.cfg lädt mehr als {} Konfigurationsdateien; [{}] wurde nicht in allen gesucht"
@@ -6508,6 +6508,7 @@ translations:
   pulling...: 'zieht...'
   range {:.3f} mm: Bereich {:.3f} mm
   ready to load: 'bereit zum Laden'
+  reference: 'Referenz'
   remaining: verbleibend
   remaining before clog detection triggers: verbleibend bis Verstopfungserkennung auslöst
   rendering: wird gerendert

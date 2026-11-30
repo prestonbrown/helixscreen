@@ -6251,7 +6251,6 @@
   <translation tag="none" en="none"/>
   <translation tag="not detected" en="not detected"/>
   <translation tag="not loaded" en="not loaded"/>
-  <translation tag="not measured" en="not measured"/>
   <translation tag="not set" en="not set"/>
   <translation tag="nozzle" en="nozzle"/>
   <translation tag="of" en="of"/>
@@ -6271,6 +6270,7 @@
   <translation tag="plate must be clear" en="plate must be clear"/>
   <translation tag="preparing" en="preparing"/>
   <translation tag="pressure_advance is set for this extruder somewhere the save did not reach, such as another included file. Comment it out there and save again." en="pressure_advance is set for this extruder somewhere the save did not reach, such as another included file. Comment it out there and save again."/>
+  <translation tag="previous measurement" en="previous measurement"/>
   <translation tag="printer default" en="printer default"/>
   <translation tag="printer.cfg" en="printer.cfg"/>
   <translation tag="printer.cfg loads more than {} config files; [{}] was not searched for in all of them" en="printer.cfg loads more than {} config files; [{}] was not searched for in all of them"/>
@@ -6278,6 +6278,7 @@
   <translation tag="pulling..." en="pulling..."/>
   <translation tag="range {:.3f} mm" en="range {:.3f} mm"/>
   <translation tag="ready to load" en="ready to load"/>
+  <translation tag="reference" en="reference"/>
   <translation tag="remaining" en="remaining"/>
   <translation tag="remaining before clog detection triggers" en="remaining before clog detection triggers"/>
   <translation tag="rendering" en="rendering"/>

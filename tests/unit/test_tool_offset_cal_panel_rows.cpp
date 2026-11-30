@@ -15,6 +15,7 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../toolchanger_panel_fixture.h"
+#include "../ui_test_utils.h"
 #include "ams_state.h"
 #include "core/update_queue.h"
 #include "display_numbering.h"
@@ -25,6 +26,7 @@
 #include "tool_state.h"
 
 #include <algorithm>
+#include <cctype>
 #include <string>
 #include <vector>
 
@@ -339,7 +341,72 @@ TEST_CASE_METHOD(ToolCalRowsFixture,
     REQUIRE_FALSE(head_name.empty());
     CHECK(text.find("\n" + head_name + ":") != std::string::npos);
 
+    // The reference head and the head left out carry a mark after their
+    // numbers; the measured heads end on their Z.
+    std::vector<std::string> rows;
+    size_t start = 0;
+    for (size_t nl = text.find('\n'); nl != std::string::npos; nl = text.find('\n', start)) {
+        rows.push_back(text.substr(start, nl - start));
+        start = nl + 1;
+    }
+    rows.push_back(text.substr(start));
+    REQUIRE(rows.size() == 5);
+    CHECK(rows[1].back() == ')'); // head 0, the reference
+    CHECK(rows[2].back() == ')'); // head 1, skipped
+    CHECK(std::isdigit(static_cast<unsigned char>(rows[3].back())));
+    CHECK(std::isdigit(static_cast<unsigned char>(rows[4].back())));
+
     cal::set_progress_sink(nullptr);
     Modal::hide(dialog);
     process_lvgl(50);
+}
+
+TEST_CASE_METHOD(ToolCalRowsFixture,
+                 "tool offset entry: the results alert stands in for the completion toast",
+                 "[ui_integration][toolchanger][tool_offset_cal]") {
+    namespace cal = helix::tool_offset_calibration;
+    helix::AmsState::instance().init_subjects(true);
+    helix::test::RegisteredBackend<helix::test::ToolChangerHelper> tc(4);
+    get_printer_state().set_hardware(creator5(/*opencreator=*/false));
+    helix::ui::UpdateQueue::instance().drain();
+    helix::ui::init_tool_offset_row_handler();
+    int successes = 0;
+    helix::ui::set_test_notification_success_hook(
+        [&successes](const std::string&) { ++successes; });
+    struct Unhook {
+        ~Unhook() {
+            helix::ui::set_test_notification_success_hook(nullptr);
+            cal::set_progress_sink(nullptr);
+            cal::end_progress_run();
+        }
+    } unhook;
+    const auto run = [] {
+        cal::end_progress_run();
+        for (const char* line :
+             {"// [CALIB] TS: ...", "// [CALIB] T0: X=1.000000 Y=2.000000 Z=3.000000",
+              "// Calibration complete."}) {
+            cal::report_progress_line(line);
+        }
+    };
+
+    SECTION("a run whose summary arrives shows the alert and no toast") {
+        run();
+        for (int t = 0; t < 4; ++t) {
+            cal::report_progress_line("// T" + std::to_string(t) +
+                                      ": X=1.000000 Y=2.000000 Z=3.000000");
+        }
+        process_lvgl(3000);
+        lv_obj_t* dialog = Modal::get_top();
+        REQUIRE(dialog != nullptr);
+        CHECK(successes == 0);
+        Modal::hide(dialog);
+        process_lvgl(50);
+    }
+
+    SECTION("a run with no summary still says it finished") {
+        run();
+        process_lvgl(3000);
+        CHECK(Modal::get_top() == nullptr);
+        CHECK(successes == 1);
+    }
 }
