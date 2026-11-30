@@ -18,6 +18,7 @@
 #include "core/update_queue.h"
 #include "filament_database.h"
 #include "gcode_wait_line.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_advanced_api.h"
 #include "moonraker_api.h"
 #include "moonraker_api_mock.h"
@@ -820,7 +821,7 @@ TEST_CASE_METHOD(BedMeshPanelFlowFixture,
                  "[bed_mesh_flow]") {
     detect_macros({"gcode_macro G29"});
     REQUIRE(StandardMacros::instance().get(StandardMacroSlot::BedMesh).get_macro() == "G29");
-    client.force_next_mesh_calibration("G29", "default");
+    client.impl().force_next_mesh_calibration("G29", "default");
 
     BedMeshPanel panel;
     panel.set_api(&api);
@@ -845,7 +846,7 @@ TEST_CASE_METHOD(BedMeshPanelFlowFixture,
                  "a refused save is an error, and the only copy of the mesh is not removed",
                  "[bed_mesh_flow]") {
     detect_macros({"gcode_macro G29"});
-    client.force_next_mesh_calibration("G29", "default");
+    client.impl().force_next_mesh_calibration("G29", "default");
     client.force_next_gcode_console_reply(
         "BED_MESH_PROFILE SAVE=",
         "// Unable to save to profile [cold], the bed has not been probed");
@@ -866,7 +867,7 @@ TEST_CASE_METHOD(BedMeshPanelFlowFixture,
                  "a BED_MESH_CALIBRATE that drops its PROFILE is copied from default",
                  "[bed_mesh_flow]") {
     detect_macros({"gcode_macro BED_MESH_CALIBRATE"});
-    client.force_next_mesh_calibration("BED_MESH_CALIBRATE", "default");
+    client.impl().force_next_mesh_calibration("BED_MESH_CALIBRATE", "default");
 
     BedMeshPanel panel;
     panel.set_api(&api);
@@ -901,7 +902,7 @@ TEST_CASE_METHOD(BedMeshPanelFlowFixture,
 
     SECTION("stored under a profile nobody chose") {
         detect_macros({"gcode_macro BED_MESH_CALIBRATE"});
-        client.force_next_mesh_calibration("BED_MESH_CALIBRATE", "adaptive");
+        client.impl().force_next_mesh_calibration("BED_MESH_CALIBRATE", "adaptive");
         BedMeshPanel panel;
         panel.set_api(&api);
         panel.init_subjects();
@@ -920,7 +921,7 @@ TEST_CASE_METHOD(BedMeshPanelFlowFixture,
                  "SAVE_CONFIG prompt follows it",
                  "[bed_mesh_flow]") {
     detect_macros({"gcode_macro G29"});
-    client.force_next_mesh_calibration("G29", "default");
+    client.impl().force_next_mesh_calibration("G29", "default");
     // The command keeps running after its console reports the mesh, as a macro
     // that goes on to measure a Z offset does.
     client.force_next_gcode_dropped_response("G29");
@@ -1021,7 +1022,7 @@ TEST_CASE_METHOD(BedMeshRunFixture,
     REQUIRE(any_sent(sent(), "BED_MESH_CALIBRATE"));
     REQUIRE(stored.size() == 1);
     CHECK(stored[0].first == "default");
-    const json points = client.bed_mesh_status()["profiles"]["default"]["points"];
+    const json points = client.impl().bed_mesh_status()["profiles"]["default"]["points"];
     REQUIRE(points.size() > 1);
     const double spread = points_spread(points);
     REQUIRE(spread > 0.0);
@@ -1038,7 +1039,7 @@ TEST_CASE_METHOD(BedMeshRunFixture,
 TEST_CASE_METHOD(BedMeshRunFixture,
                  "a guided run whose calibration stored nothing hears why, with no toast",
                  "[bed_mesh_flow][bed_mesh_run]") {
-    client.force_next_mesh_calibration("BED_MESH_CALIBRATE", "adaptive");
+    client.impl().force_next_mesh_calibration("BED_MESH_CALIBRATE", "adaptive");
     panel.calibrate_for_run(&api, hooks());
     drain();
 

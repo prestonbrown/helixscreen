@@ -7,6 +7,7 @@
 #include "json_utils.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
+#include "moonraker_client_mock_spoolman.h"
 #include "moonraker_spoolman_api.h" // For spoolman_detail::parse_spool_info
 #include "printer_state.h"
 #include "spoolman_types.h" // For SpoolInfo, VendorInfo, FilamentInfo

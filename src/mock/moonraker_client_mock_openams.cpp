@@ -5,6 +5,7 @@
 // and the dryers behind it, so real discovery builds the production backend under
 // --test.
 
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_internal.h"
 
@@ -20,7 +21,7 @@
 using namespace helix;
 using mock_internal::effective_mock_ams_env;
 
-bool MoonrakerClientMock::is_mock_openams() const {
+bool MoonrakerClientMock::Impl::is_mock_openams() const {
     return effective_mock_ams_env() == "openams";
 }
 
@@ -86,34 +87,34 @@ const char* openams_lane_extruder(const std::string& lane) {
 
 } // namespace
 
-bool MoonrakerClientMock::openams_shared_lane_units() {
+bool MoonrakerClientMock::Impl::openams_shared_lane_units() {
     const char* units = std::getenv("HELIX_MOCK_OPENAMS_UNITS");
     return units && (std::string(units) == "shared" || std::string(units) == "ams1");
 }
 
-bool MoonrakerClientMock::openams_fleet_lane_units() {
+bool MoonrakerClientMock::Impl::openams_fleet_lane_units() {
     const char* units = std::getenv("HELIX_MOCK_OPENAMS_UNITS");
     return units && std::string(units) == "fleet";
 }
 
-double MoonrakerClientMock::openams_ambient_c(int unit) {
+double MoonrakerClientMock::Impl::openams_ambient_c(int unit) {
     return openams_fleet_lane_units() ? 24.0 + 1.5 * (unit % 5) : 27.7;
 }
 
-bool MoonrakerClientMock::openams_two_lane_units() {
+bool MoonrakerClientMock::Impl::openams_two_lane_units() {
     const char* units = std::getenv("HELIX_MOCK_OPENAMS_UNITS");
     return units && std::string(units) == "two_lanes";
 }
 
-bool MoonrakerClientMock::openams_plugin_units() {
+bool MoonrakerClientMock::Impl::openams_plugin_units() {
     return openams_shared_lane_units() || openams_two_lane_units() || openams_fleet_lane_units();
 }
 
-int MoonrakerClientMock::openams_unit_count() {
+int MoonrakerClientMock::Impl::openams_unit_count() {
     return static_cast<int>(openams_unit_specs().size());
 }
 
-int MoonrakerClientMock::openams_slot_count() {
+int MoonrakerClientMock::Impl::openams_slot_count() {
     int slots = 0;
     for (const auto& spec : openams_unit_specs()) {
         slots += spec.bays;
@@ -121,7 +122,7 @@ int MoonrakerClientMock::openams_slot_count() {
     return slots;
 }
 
-nlohmann::json MoonrakerClientMock::openams_shared_status_json() const {
+nlohmann::json MoonrakerClientMock::Impl::openams_shared_status_json() const {
     // Units spread over one or two hub lanes (an AMS HT and AMS 2 Pro on `fps`, and
     // with two_lanes two AMS 2 Pro on `fps2`): each lane is one hub, one FPS and one
     // extruder. Groups T0-Tn name a slot each; they are filament groups, not
@@ -234,7 +235,7 @@ nlohmann::json MoonrakerClientMock::openams_shared_status_json() const {
     return status;
 }
 
-nlohmann::json MoonrakerClientMock::openams_device_json(int unit) const {
+nlohmann::json MoonrakerClientMock::Impl::openams_device_json(int unit) const {
     // What the openams plugin publishes per unit: capabilities, the environment
     // sensor, the dryer and the actions the unit advertises. An AMS 2 Pro's dryer
     // needs every bay unloaded and tops out at 65 C.
@@ -297,7 +298,7 @@ nlohmann::json MoonrakerClientMock::openams_device_json(int unit) const {
     return device;
 }
 
-void MoonrakerClientMock::service_openams_dryers(double dt_s) {
+void MoonrakerClientMock::Impl::service_openams_dryers(double dt_s) {
     constexpr double kRateCPerS = 0.5;
     for (int unit = 0; unit < kOpenAmsMaxUnits; ++unit) {
         OpenAmsDryerSim& sim = openams_dryers_[unit];
@@ -318,7 +319,7 @@ void MoonrakerClientMock::service_openams_dryers(double dt_s) {
     }
 }
 
-nlohmann::json MoonrakerClientMock::openams_status_json() const {
+nlohmann::json MoonrakerClientMock::Impl::openams_status_json() const {
     if (openams_plugin_units()) {
         return openams_shared_status_json();
     }
@@ -362,7 +363,7 @@ nlohmann::json MoonrakerClientMock::openams_status_json() const {
                                               {{"name", "T2"}, {"lane", "fps"}, {"slots", {2}}}})}};
 }
 
-void MoonrakerClientMock::service_openams_late_links(uint32_t tick) {
+void MoonrakerClientMock::Impl::service_openams_late_links(uint32_t tick) {
     // HELIX_MOCK_OPENAMS_LATE_LINKS=1: the spool links of slots 3 and 4 arrive
     // ~10s after start, the way openams_spoolman writes lane_data and announces
     // it once a Spoolman lookup finishes.

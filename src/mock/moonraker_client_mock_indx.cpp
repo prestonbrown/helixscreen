@@ -9,6 +9,7 @@
 
 #include "core/text_io.h"
 #include "env_knobs.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "mock_persona.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_error.h"
@@ -61,12 +62,12 @@ int tool_command(const std::string& cmd) {
 
 } // namespace
 
-bool MoonrakerClientMock::is_mock_indx() const {
+bool MoonrakerClientMock::Impl::is_mock_indx() const {
     return helix::mock::effective_mock_ams(std::getenv("HELIX_MOCK_AMS"),
                                            std::getenv("HELIX_MOCK_PRINTER")) == "indx";
 }
 
-void MoonrakerClientMock::read_indx_knobs() {
+void MoonrakerClientMock::Impl::read_indx_knobs() {
     std::lock_guard<std::mutex> lock(indx_mutex_);
     indx_ = IndxMockState{};
     indx_.tool_count =
@@ -90,7 +91,7 @@ void MoonrakerClientMock::read_indx_knobs() {
                  indx_.tool_count, f.empty() ? "none" : f, indx_.spool_macros);
 }
 
-void MoonrakerClientMock::append_indx_objects(nlohmann::json& objects) const {
+void MoonrakerClientMock::Impl::append_indx_objects(nlohmann::json& objects) const {
     std::lock_guard<std::mutex> lock(indx_mutex_);
     if (!indx_.kalico) {
         objects.push_back("indx");
@@ -111,7 +112,7 @@ void MoonrakerClientMock::append_indx_objects(nlohmann::json& objects) const {
     }
 }
 
-nlohmann::json MoonrakerClientMock::indx_config_sections() const {
+nlohmann::json MoonrakerClientMock::Impl::indx_config_sections() const {
     std::lock_guard<std::mutex> lock(indx_mutex_);
     nlohmann::json config = nlohmann::json::object();
     config["indx"] = {{"mcu", "indxmcu"}};
@@ -131,7 +132,7 @@ nlohmann::json MoonrakerClientMock::indx_config_sections() const {
     return config;
 }
 
-nlohmann::json MoonrakerClientMock::indx_status_json() const {
+nlohmann::json MoonrakerClientMock::Impl::indx_status_json() const {
     std::lock_guard<std::mutex> lock(indx_mutex_);
     nlohmann::json status = nlohmann::json::object();
     nlohmann::json variables = {{"active_tool", indx_.active_tool},
@@ -175,7 +176,7 @@ nlohmann::json MoonrakerClientMock::indx_status_json() const {
     return status;
 }
 
-void MoonrakerClientMock::publish_indx_if_changed() {
+void MoonrakerClientMock::Impl::publish_indx_if_changed() {
     nlohmann::json frame = indx_status_json();
     {
         std::lock_guard<std::mutex> lock(indx_mutex_);
@@ -187,7 +188,8 @@ void MoonrakerClientMock::publish_indx_if_changed() {
     dispatch_status_update(frame);
 }
 
-MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_indx(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_indx(const std::string& gcode) {
     const size_t token_end = gcode.find_first_of(" \t");
     const std::string cmd = gcode.substr(0, token_end);
     auto refuse = [this](const std::string& message) {
@@ -357,7 +359,7 @@ MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_indx(const std::stri
     return 0;
 }
 
-void MoonrakerClientMock::run_indx_change(int tool, double target_c) {
+void MoonrakerClientMock::Impl::run_indx_change(int tool, double target_c) {
     // The coil goes off before the head drives into a dock.
     set_extruder_target(0.0);
     bool parks = false;
@@ -391,7 +393,7 @@ void MoonrakerClientMock::run_indx_change(int tool, double target_c) {
     }
 }
 
-bool MoonrakerClientMock::simulate_indx_blocking(
+bool MoonrakerClientMock::Impl::simulate_indx_blocking(
     const std::string& script, helix::SharedCallback<void(const nlohmann::json&)> success_cb,
     helix::SharedCallback<void(const MoonrakerError&)> error_cb) {
     if (!is_mock_indx()) {

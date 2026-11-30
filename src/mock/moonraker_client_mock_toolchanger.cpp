@@ -4,6 +4,7 @@
 // per-tool gcode offsets and the offset calibration macro.
 
 #include "core/text_io.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_internal.h"
 
@@ -24,18 +25,18 @@
 using namespace helix;
 using mock_internal::effective_mock_ams_env;
 
-bool MoonrakerClientMock::mock_vrtx_selected() {
+bool MoonrakerClientMock::Impl::mock_vrtx_selected() {
     const std::string ams_type = effective_mock_ams_env();
     return ams_type == "vrtx" || ams_type == "a4tc" || ams_type == "a4t-c";
 }
 
-bool MoonrakerClientMock::mock_toolchanger_selected() {
+bool MoonrakerClientMock::Impl::mock_toolchanger_selected() {
     const std::string ams_type = effective_mock_ams_env();
     return ams_type == "toolchanger" || ams_type == "tool_changer" || ams_type == "tc" ||
            mock_vrtx_selected();
 }
 
-int MoonrakerClientMock::toolchanger_tool_count() {
+int MoonrakerClientMock::Impl::toolchanger_tool_count() {
     if (!mock_toolchanger_selected()) {
         return 4;
     }
@@ -45,19 +46,19 @@ int MoonrakerClientMock::toolchanger_tool_count() {
     return requested >= 1 && requested <= kToolchangerMaxTools ? requested : fallback;
 }
 
-bool MoonrakerClientMock::is_mock_toolchanger() const {
+bool MoonrakerClientMock::Impl::is_mock_toolchanger() const {
     // Reforge's ff_toolchange publishes klipper-toolchanger's objects under AFC too.
     return mock_toolchanger_selected() || is_mock_reforge_afc();
 }
 
-bool MoonrakerClientMock::has_toolchanger_tool_fans() const {
+bool MoonrakerClientMock::Impl::has_toolchanger_tool_fans() const {
     // VRTX's hotend swapper keeps the carriage's one [fan]: its tools have no fan: line.
     return is_mock_toolchanger() && !mock_vrtx_selected() &&
            (helix::mock::descriptor(printer_type_).omit &
             helix::mock::default_object::kToolchangerToolFans) == 0;
 }
 
-void MoonrakerClientMock::seed_tool_lane_records() {
+void MoonrakerClientMock::Impl::seed_tool_lane_records() {
     // klipper-toolchanger reports no material, colour, brand or weight: the
     // override store is the whole of filament identity there, and without these
     // records every tool renders at kAmsDefaultSlotColor, which makes colour and
@@ -121,7 +122,8 @@ void MoonrakerClientMock::seed_tool_lane_records() {
     }
 }
 
-MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_toolchanger(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_toolchanger(const std::string& gcode) {
     const std::string cmd = gcode.substr(0, gcode.find_first_of(" \t"));
     int tool = -1;
     // VRTX's T<n> macros wrap SELECT_TOOL T=<n>; the mock answers them with the same frames.
@@ -160,7 +162,7 @@ MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_toolchanger(const st
     return 0;
 }
 
-void MoonrakerClientMock::dispatch_toolchanger_tool(int tool) {
+void MoonrakerClientMock::Impl::dispatch_toolchanger_tool(int tool) {
     toolchanger_tool_ = tool;
     // klipper-toolchanger publishes `toolchanger.tool` as the gcode name itself,
     // so this is the wire value the mock reproduces, not a label the UI renders.
@@ -177,8 +179,8 @@ void MoonrakerClientMock::dispatch_toolchanger_tool(int tool) {
     }
 }
 
-void MoonrakerClientMock::apply_calibrated_tool_offset(int tool, double x, double y, double z,
-                                                       bool stage) {
+void MoonrakerClientMock::Impl::apply_calibrated_tool_offset(int tool, double x, double y, double z,
+                                                             bool stage) {
     const double values[] = {x, y, z};
     for (helix::Axis axis : helix::kAllAxes) {
         const double value = values[helix::axis_index(axis)];
@@ -199,7 +201,7 @@ void MoonrakerClientMock::apply_calibrated_tool_offset(int tool, double x, doubl
                  tool, x, y, z);
 }
 
-bool MoonrakerClientMock::simulate_tool_offset_calibration(
+bool MoonrakerClientMock::Impl::simulate_tool_offset_calibration(
     const std::string& script, helix::SharedCallback<void(const nlohmann::json&)> success_cb,
     helix::SharedCallback<void(const MoonrakerError&)> error_cb) {
     // Whole-line match: the macro takes no parameters worth modelling.
@@ -319,7 +321,7 @@ bool MoonrakerClientMock::simulate_tool_offset_calibration(
     return true;
 }
 
-void MoonrakerClientMock::dispatch_tool_update(int tool, helix::Axis axis) {
+void MoonrakerClientMock::Impl::dispatch_tool_update(int tool, helix::Axis axis) {
     double value = 0.0;
     {
         std::lock_guard<std::mutex> lock(tool_offsets_mutex_);
@@ -340,12 +342,12 @@ void MoonrakerClientMock::dispatch_tool_update(int tool, helix::Axis axis) {
     dispatch_status_update(update);
 }
 
-const char* MoonrakerClientMock::tool_offset_param(helix::Axis axis) {
+const char* MoonrakerClientMock::Impl::tool_offset_param(helix::Axis axis) {
     static constexpr const char* names[] = {"gcode_x_offset", "gcode_y_offset", "gcode_z_offset"};
     return names[helix::axis_index(axis)];
 }
 
-std::optional<helix::Axis> MoonrakerClientMock::tool_offset_axis(const std::string& param) {
+std::optional<helix::Axis> MoonrakerClientMock::Impl::tool_offset_axis(const std::string& param) {
     for (helix::Axis axis : helix::kAllAxes) {
         if (param == tool_offset_param(axis)) {
             return axis;
@@ -354,7 +356,7 @@ std::optional<helix::Axis> MoonrakerClientMock::tool_offset_axis(const std::stri
     return std::nullopt;
 }
 
-double MoonrakerClientMock::tool_offset_seed(int tool, helix::Axis axis) {
+double MoonrakerClientMock::Impl::tool_offset_seed(int tool, helix::Axis axis) {
     // Distinct per-tool AND per-axis. All-zero would make "every tool shows the
     // same number" — the characteristic per-tool display bug — look correct,
     // and equal X/Y/Z would hide an axis mix-up the same way. T0 is the
@@ -363,7 +365,7 @@ double MoonrakerClientMock::tool_offset_seed(int tool, helix::Axis axis) {
     return seed_per_tool[helix::axis_index(axis)] * tool;
 }
 
-double MoonrakerClientMock::tool_offset(int tool, helix::Axis axis) const {
+double MoonrakerClientMock::Impl::tool_offset(int tool, helix::Axis axis) const {
     std::lock_guard<std::mutex> lock(tool_offsets_mutex_);
     auto tool_it = tool_offsets_.find(tool);
     if (tool_it != tool_offsets_.end()) {

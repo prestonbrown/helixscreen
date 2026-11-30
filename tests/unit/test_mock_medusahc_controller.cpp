@@ -17,6 +17,7 @@
 #include "../test_helpers/scoped_env.h"
 #include "core/update_queue.h"
 #include "macro_param_cache.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_error.h"
 
@@ -51,7 +52,7 @@ json query(MoonrakerClientMock& mock, const std::vector<std::string>& names) {
 void run_to_rest(MoonrakerClientMock& mock) {
     for (int i = 0; i < 40; ++i) {
         MoonrakerClientMockTestAccess::advance_medusa(mock);
-        if (mock.medusa_status_json()["operation"] == "idle") {
+        if (mock.impl().medusa_status_json()["operation"] == "idle") {
             break;
         }
     }
@@ -117,19 +118,19 @@ TEST_CASE_METHOD(StockMedusaFixture, "MedusaHC mock: the layer follows MHC_LAYER
                  "[medusahc][mock]") {
     MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
     REQUIRE(mock.gcode_script("MHC_LAYER_SET L=5") == 0);
-    CHECK(mock.medusa_status_json()["layer"].get<int>() == 5);
+    CHECK(mock.impl().medusa_status_json()["layer"].get<int>() == 5);
     REQUIRE(mock.gcode_script("_LAYER_SET L=7") == 0);
-    CHECK(mock.medusa_status_json()["layer"].get<int>() == 7);
+    CHECK(mock.impl().medusa_status_json()["layer"].get<int>() == 7);
 }
 
 TEST_CASE_METHOD(StockMedusaFixture, "MedusaHC mock: CLEAN brushes only a mounted nozzle",
                  "[medusahc][mock][clean]") {
     MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
-    REQUIRE(mock.medusa_status_json()["current_tool"].get<int>() == 0);
+    REQUIRE(mock.impl().medusa_status_json()["current_tool"].get<int>() == 0);
     CHECK(mock.gcode_script("CLEAN") == 0);
-    CHECK(mock.medusa_status_json()["operation"] == "idle"); // MHC_CLEAN has no phase
+    CHECK(mock.impl().medusa_status_json()["operation"] == "idle"); // MHC_CLEAN has no phase
 
-    mock.medusa_place_tools_by_hand(-1);
+    mock.impl().medusa_place_tools_by_hand(-1);
     CHECK(mock.gcode_script("MHC_CLEAN") == 0); // "no tool installed", not an error
 }
 
@@ -153,13 +154,13 @@ TEST_CASE_METHOD(StockMedusaFixture, "MedusaHC mock: a failed swap mid-print rec
 
     // The user seats the hot ends by hand; T2 (248C) is hot: picked, then the
     // print continues.
-    mock.medusa_place_tools_by_hand(-1);
+    mock.impl().medusa_place_tools_by_hand(-1);
     REQUIRE(mock.gcode_script("SET_GCODE_VARIABLE MACRO=_GLOBAL_STATE VARIABLE=target_tool "
                               "VALUE=2") == 0);
     REQUIRE(mock.gcode_script("RESUME") == 0);
     run_to_rest(mock);
-    CHECK(mock.medusa_status_json()["current_tool"].get<int>() == 2);
-    CHECK_FALSE(mock.medusa_status_json()["sensor_error"].get<bool>());
+    CHECK(mock.impl().medusa_status_json()["current_tool"].get<int>() == 2);
+    CHECK_FALSE(mock.impl().medusa_status_json()["sensor_error"].get<bool>());
     CHECK(mock.get_print_phase() == MoonrakerClientMock::MockPrintPhase::PRINTING);
     global = query(mock, {"gcode_macro _GLOBAL_STATE"})["gcode_macro _GLOBAL_STATE"];
     CHECK(global["error_state"].get<int>() == 0);
@@ -175,7 +176,7 @@ TEST_CASE_METHOD(StockMedusaFixture, "MedusaHC mock: a manual pause with the too
     // T0 on the carriage and the PAUSE saved it: no re-pick, no heat rule.
     REQUIRE(mock.gcode_script("RESUME") == 0);
     CHECK(mock.get_print_phase() == MoonrakerClientMock::MockPrintPhase::PRINTING);
-    CHECK(mock.medusa_status_json()["operation"] == "idle");
+    CHECK(mock.impl().medusa_status_json()["operation"] == "idle");
 }
 
 TEST_CASE_METHOD(StockMedusaFixture, "MedusaHC mock: a secondary hot end follows its own target",
@@ -183,19 +184,19 @@ TEST_CASE_METHOD(StockMedusaFixture, "MedusaHC mock: a secondary hot end follows
     MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
     const double primary_target = mock.extruder_target();
     REQUIRE(mock.gcode_script("SET_HEATER_TEMPERATURE HEATER=extruder1 TARGET=230") == 0);
-    CHECK(mock.secondary_extruder_target(1) == Approx(230.0));
+    CHECK(mock.impl().secondary_extruder_target(1) == Approx(230.0));
     CHECK(mock.extruder_target() == Approx(primary_target)); // the primary is untouched
 
     for (int i = 0; i < 200; ++i) {
         MoonrakerClientMockTestAccess::advance_secondary_extruders(mock, 0.5);
     }
-    CHECK(mock.secondary_extruder_temp(1) == Approx(230.0));
+    CHECK(mock.impl().secondary_extruder_temp(1) == Approx(230.0));
 
     REQUIRE(mock.gcode_script("SET_HEATER_TEMPERATURE HEATER=extruder1 TARGET=0") == 0);
     for (int i = 0; i < 400; ++i) {
         MoonrakerClientMockTestAccess::advance_secondary_extruders(mock, 0.5);
     }
-    CHECK(mock.secondary_extruder_temp(1) == Approx(25.0));
+    CHECK(mock.impl().secondary_extruder_temp(1) == Approx(25.0));
 }
 
 TEST_CASE_METHOD(StockMedusaFixture, "MedusaHC mock: RESUME to a tool heated after the failure",
@@ -208,7 +209,7 @@ TEST_CASE_METHOD(StockMedusaFixture, "MedusaHC mock: RESUME to a tool heated aft
     REQUIRE(mock.get_print_phase() == MoonrakerClientMock::MockPrintPhase::PAUSED);
     REQUIRE(mock.gcode_script("RESUME") != 0); // T1 is cold
 
-    mock.medusa_place_tools_by_hand(-1);
+    mock.impl().medusa_place_tools_by_hand(-1);
     REQUIRE(mock.gcode_script("SET_HEATER_TEMPERATURE HEATER=extruder1 TARGET=220") == 0);
     for (int i = 0; i < 100; ++i) {
         MoonrakerClientMockTestAccess::advance_secondary_extruders(mock, 0.5);
@@ -256,7 +257,7 @@ TEST_CASE_METHOD(StockMedusaFixture,
                  "MedusaHC mock: a park names the parked tool as RESUME's target",
                  "[medusahc][mock][resume]") {
     MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
-    mock.medusa_place_tools_by_hand(1); // T1 on the carriage, no SET behind it
+    mock.impl().medusa_place_tools_by_hand(1); // T1 on the carriage, no SET behind it
     REQUIRE(mock.gcode_script("MHC_DROP") == 0);
     run_to_rest(mock);
     const json global = query(mock, {"gcode_macro _GLOBAL_STATE"})["gcode_macro _GLOBAL_STATE"];
@@ -361,7 +362,7 @@ TEST_CASE_METHOD(StockMedusaFixture, "MedusaHC mock: every tool's extruder has a
                  "[medusahc][mock][nozzle]") {
     MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
     const json settings = query(mock, {"configfile"})["configfile"]["settings"];
-    for (int t = 1; t < MoonrakerClientMock::medusa_tool_count(); ++t) {
+    for (int t = 1; t < MoonrakerClientMock::Impl::medusa_tool_count(); ++t) {
         const std::string name = "extruder" + std::to_string(t);
         INFO(name);
         REQUIRE(settings.contains(name));
@@ -375,8 +376,8 @@ TEST_CASE("Toolchanger mock: every tool's extruder has a config section",
     ScopedEnv ams_env{"HELIX_MOCK_AMS", "toolchanger"};
     MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
     const json settings = query(mock, {"configfile"})["configfile"]["settings"];
-    REQUIRE(MoonrakerClientMock::toolchanger_tool_count() > 1);
-    for (int t = 1; t < MoonrakerClientMock::toolchanger_tool_count(); ++t) {
+    REQUIRE(MoonrakerClientMock::Impl::toolchanger_tool_count() > 1);
+    for (int t = 1; t < MoonrakerClientMock::Impl::toolchanger_tool_count(); ++t) {
         const std::string name = "extruder" + std::to_string(t);
         INFO(name);
         REQUIRE(settings.contains(name));

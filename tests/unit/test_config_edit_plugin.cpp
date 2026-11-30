@@ -20,6 +20,7 @@
 #include "helix_plugin_features.h"
 #include "klipper_config_editor.h"
 #include "klipper_config_includes.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "notice.h"
@@ -1177,7 +1178,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "the --test Kalico printer on PID switches to 
 
     INFO("error: " << Access::error_message(panel));
     CHECK(panel.get_state() == PIDCalibrationPanel::State::CALIBRATING);
-    CHECK(client.kalico_extruder_control() == "mpc");
+    CHECK(client.impl().kalico_extruder_control() == "mpc");
     auto written = api.get_uploaded_config("printer.cfg");
     REQUIRE(written.has_value());
     CHECK(written->find("control: mpc") != std::string::npos);

@@ -19,6 +19,7 @@
 #include "moonraker_api.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
+#include "moonraker_client_mock_spoolman.h"
 #include "preset_materials.h"
 #include "printer_discovery.h"
 #include "printer_state.h"

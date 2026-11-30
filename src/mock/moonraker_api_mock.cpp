@@ -9,6 +9,7 @@
 #include "env_knobs.h"
 #include "gcode_parser.h"
 #include "macro_manager.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "mock_planted_gcodes.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_internal.h"
@@ -79,10 +80,11 @@ MoonrakerAPIMock::MoonrakerAPIMock(MoonrakerClient& client, PrinterState& state)
     rest_api_ = std::make_unique<MoonrakerRestAPIMock>(client, get_http_base_url());
     timelapse_api_ = std::make_unique<MoonrakerTimelapseAPIMock>(client, get_http_base_url());
 
-    if (auto files = MoonrakerClientMock::material_zoffset_config_files(); !files.empty()) {
+    if (auto files = MoonrakerClientMock::Impl::material_zoffset_config_files(); !files.empty()) {
         files_mock().set_config_files(files);
         transfers_mock().set_config_files(files);
-    } else if (auto heater = MoonrakerClientMock::kalico_heater_config_files(); !heater.empty()) {
+    } else if (auto heater = MoonrakerClientMock::Impl::kalico_heater_config_files();
+               !heater.empty()) {
         files_mock().set_config_files(heater);
         transfers_mock().set_config_files(heater);
     }
@@ -520,7 +522,7 @@ std::optional<std::string> mock_toolchanger_config_file(const std::string& path)
  "generic_PLA_generic_unload_temp": 250, "generic_PETG-CF_generic_load_temp": 270,
  "generic_PETG-CF_generic_unload_temp": 270})"},
     };
-    if (!MoonrakerClientMock::mock_toolchanger_selected()) {
+    if (!MoonrakerClientMock::Impl::mock_toolchanger_selected()) {
         return std::nullopt;
     }
     auto it = kFiles.find(path);

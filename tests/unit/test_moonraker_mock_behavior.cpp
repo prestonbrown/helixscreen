@@ -67,6 +67,7 @@
 #include "../helix_test_fixture.h"
 #include "../test_helpers/scoped_env.h"
 #include "../test_helpers/scoped_runtime_config.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_api.h"
 
 #include <atomic>
@@ -581,12 +582,12 @@ TEST_CASE("MoonrakerClientMock object snapshots report the mock's own homed_axes
         return homed;
     };
 
-    REQUIRE(mock.get_homed_axes().empty());
+    REQUIRE(mock.impl().get_homed_axes().empty());
     CHECK(snapshot("printer.objects.query") == "");
     CHECK(snapshot("printer.objects.subscribe") == "");
 
     REQUIRE(mock.gcode_script("G28 X") == 0);
-    REQUIRE(mock.get_homed_axes() == "x");
+    REQUIRE(mock.impl().get_homed_axes() == "x");
     CHECK(snapshot("printer.objects.query") == "x");
     CHECK(snapshot("printer.objects.subscribe") == "x");
 }
@@ -3184,11 +3185,11 @@ TEST_CASE("MoonrakerClientMock idle_timeout simulation", "[mock][idle_timeout][s
         MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
         MockBehaviorTestFixture fixture;
 
-        mock.set_idle_timeout_seconds(1);
-        REQUIRE(mock.get_idle_timeout_seconds() == 1);
+        mock.impl().set_idle_timeout_seconds(1);
+        REQUIRE(mock.impl().get_idle_timeout_seconds() == 1);
 
-        REQUIRE_FALSE(mock.is_idle_timeout_triggered());
-        REQUIRE(mock.are_motors_enabled());
+        REQUIRE_FALSE(mock.impl().is_idle_timeout_triggered());
+        REQUIRE(mock.impl().are_motors_enabled());
 
         mock.register_notify_update(fixture.create_capture_callback());
         mock.connect("ws://mock/websocket", []() {}, []() {});
@@ -3197,8 +3198,8 @@ TEST_CASE("MoonrakerClientMock idle_timeout simulation", "[mock][idle_timeout][s
         std::this_thread::sleep_for(std::chrono::milliseconds(2500));
 
         // Should be triggered now
-        REQUIRE(mock.is_idle_timeout_triggered());
-        REQUIRE_FALSE(mock.are_motors_enabled());
+        REQUIRE(mock.impl().is_idle_timeout_triggered());
+        REQUIRE_FALSE(mock.impl().are_motors_enabled());
 
         // Look for a notification with idle_timeout state = "Idle"
         bool found_idle_notification = fixture.wait_for_matching(
@@ -3222,13 +3223,13 @@ TEST_CASE("MoonrakerClientMock idle_timeout simulation", "[mock][idle_timeout][s
     SECTION("activity resets idle timeout") {
         MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
 
-        mock.set_idle_timeout_seconds(2);
+        mock.impl().set_idle_timeout_seconds(2);
 
         mock.connect("ws://mock/websocket", []() {}, []() {});
 
         // Wait 1 second (less than timeout)
         std::this_thread::sleep_for(std::chrono::milliseconds(1000));
-        REQUIRE_FALSE(mock.is_idle_timeout_triggered());
+        REQUIRE_FALSE(mock.impl().is_idle_timeout_triggered());
 
         // Send G28 to reset the timeout
         mock.gcode_script("G28");
@@ -3237,8 +3238,8 @@ TEST_CASE("MoonrakerClientMock idle_timeout simulation", "[mock][idle_timeout][s
         std::this_thread::sleep_for(std::chrono::milliseconds(1000));
 
         // Should NOT be triggered because G28 reset the timer
-        REQUIRE_FALSE(mock.is_idle_timeout_triggered());
-        REQUIRE(mock.are_motors_enabled());
+        REQUIRE_FALSE(mock.impl().is_idle_timeout_triggered());
+        REQUIRE(mock.impl().are_motors_enabled());
 
         mock.stop_temperature_simulation();
         mock.disconnect();
@@ -3247,7 +3248,7 @@ TEST_CASE("MoonrakerClientMock idle_timeout simulation", "[mock][idle_timeout][s
     SECTION("printing state prevents idle timeout") {
         MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
 
-        mock.set_idle_timeout_seconds(1);
+        mock.impl().set_idle_timeout_seconds(1);
 
         mock.connect("ws://mock/websocket", []() {}, []() {});
 
@@ -3258,8 +3259,8 @@ TEST_CASE("MoonrakerClientMock idle_timeout simulation", "[mock][idle_timeout][s
         std::this_thread::sleep_for(std::chrono::milliseconds(2500));
 
         // Should NOT be triggered during printing (phase != IDLE)
-        REQUIRE_FALSE(mock.is_idle_timeout_triggered());
-        REQUIRE(mock.are_motors_enabled());
+        REQUIRE_FALSE(mock.impl().is_idle_timeout_triggered());
+        REQUIRE(mock.impl().are_motors_enabled());
 
         mock.stop_temperature_simulation();
         mock.disconnect();
@@ -3268,7 +3269,7 @@ TEST_CASE("MoonrakerClientMock idle_timeout simulation", "[mock][idle_timeout][s
     SECTION("temperature commands reset idle timeout") {
         MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
 
-        mock.set_idle_timeout_seconds(2);
+        mock.impl().set_idle_timeout_seconds(2);
 
         mock.connect("ws://mock/websocket", []() {}, []() {});
 
@@ -3282,7 +3283,7 @@ TEST_CASE("MoonrakerClientMock idle_timeout simulation", "[mock][idle_timeout][s
         std::this_thread::sleep_for(std::chrono::milliseconds(1000));
 
         // Should NOT be triggered because M104 reset the timer
-        REQUIRE_FALSE(mock.is_idle_timeout_triggered());
+        REQUIRE_FALSE(mock.impl().is_idle_timeout_triggered());
 
         mock.stop_temperature_simulation();
         mock.disconnect();
@@ -3291,7 +3292,7 @@ TEST_CASE("MoonrakerClientMock idle_timeout simulation", "[mock][idle_timeout][s
     SECTION("movement commands reset idle timeout") {
         MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
 
-        mock.set_idle_timeout_seconds(2);
+        mock.impl().set_idle_timeout_seconds(2);
 
         mock.connect("ws://mock/websocket", []() {}, []() {});
 
@@ -3305,8 +3306,8 @@ TEST_CASE("MoonrakerClientMock idle_timeout simulation", "[mock][idle_timeout][s
         std::this_thread::sleep_for(std::chrono::milliseconds(1000));
 
         // Should NOT be triggered because G1 reset the timer
-        REQUIRE_FALSE(mock.is_idle_timeout_triggered());
-        REQUIRE(mock.are_motors_enabled());
+        REQUIRE_FALSE(mock.impl().is_idle_timeout_triggered());
+        REQUIRE(mock.impl().are_motors_enabled());
 
         mock.stop_temperature_simulation();
         mock.disconnect();
@@ -3315,7 +3316,7 @@ TEST_CASE("MoonrakerClientMock idle_timeout simulation", "[mock][idle_timeout][s
     SECTION("idle_timeout state is returned in objects.query") {
         MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
 
-        mock.set_idle_timeout_seconds(1);
+        mock.impl().set_idle_timeout_seconds(1);
 
         mock.connect("ws://mock/websocket", []() {}, []() {});
 
@@ -3513,7 +3514,7 @@ TEST_CASE("MoonrakerClientMock: M117 sets display_status.message", "[mock][displ
 
 TEST_CASE("MoonrakerClientMock: print-start steps show the macro chatter a printer would",
           "[mock][display_message]") {
-    using Mock = MoonrakerClientMock;
+    using Mock = MoonrakerClientMock::Impl;
     CHECK(std::string(Mock::print_start_display_message(0)) == "Heating...");
     CHECK(std::string(Mock::print_start_display_message(1)) == "Homing...");
     CHECK(std::string(Mock::print_start_display_message(2)) == "Homing...");
@@ -3532,7 +3533,7 @@ TEST_CASE("MoonrakerClientMock: HELIX_MOCK_OBJECTS adds motors-sync to a persona
         helix::ScopedEnv env("HELIX_MOCK_OBJECTS", nullptr);
         TestableMoonrakerMock mock(MoonrakerClientMock::PrinterType::VORON_24);
         mock.connect("ws://mock/websocket", []() {}, []() {});
-        CHECK_FALSE(mock.has_motors_sync());
+        CHECK_FALSE(mock.impl().has_motors_sync());
         mock.disconnect();
     }
 
@@ -3540,7 +3541,7 @@ TEST_CASE("MoonrakerClientMock: HELIX_MOCK_OBJECTS adds motors-sync to a persona
         helix::ScopedEnv env("HELIX_MOCK_OBJECTS", "motors_sync");
         TestableMoonrakerMock mock(MoonrakerClientMock::PrinterType::VORON_24);
         mock.connect("ws://mock/websocket", []() {}, []() {});
-        CHECK(mock.has_motors_sync());
+        CHECK(mock.impl().has_motors_sync());
         mock.disconnect();
     }
 }
@@ -3550,23 +3551,23 @@ TEST_CASE("MoonrakerClientMock: HELIX_MOCK_DISPLAY_MESSAGE presets the display m
     SECTION("idle with no knob and no M117 publishes no message") {
         helix::ScopedEnv env("HELIX_MOCK_DISPLAY_MESSAGE", nullptr);
         TestableMoonrakerMock mock(MoonrakerClientMock::PrinterType::VORON_24);
-        CHECK(mock.current_display_message().is_null());
+        CHECK(mock.impl().current_display_message().is_null());
     }
 
     SECTION("the knob's text is published while idle") {
         helix::ScopedEnv env("HELIX_MOCK_DISPLAY_MESSAGE", "Nozzle wiped, ready");
         TestableMoonrakerMock mock(MoonrakerClientMock::PrinterType::VORON_24);
-        REQUIRE(mock.current_display_message().is_string());
-        CHECK(mock.current_display_message().get<std::string>() == "Nozzle wiped, ready");
+        REQUIRE(mock.impl().current_display_message().is_string());
+        CHECK(mock.impl().current_display_message().get<std::string>() == "Nozzle wiped, ready");
     }
 
     SECTION("an M117 replaces the preset, and a bare M117 clears it") {
         helix::ScopedEnv env("HELIX_MOCK_DISPLAY_MESSAGE", "Nozzle wiped, ready");
         TestableMoonrakerMock mock(MoonrakerClientMock::PrinterType::VORON_24);
         mock.gcode_script("M117 Calibrating");
-        CHECK(mock.current_display_message().get<std::string>() == "Calibrating");
+        CHECK(mock.impl().current_display_message().get<std::string>() == "Calibrating");
         mock.gcode_script("M117");
-        CHECK(mock.current_display_message().get<std::string>() == "");
+        CHECK(mock.impl().current_display_message().get<std::string>() == "");
     }
 
     SECTION("the subscription snapshot carries the preset message") {
@@ -3589,7 +3590,7 @@ TEST_CASE("MoonrakerClientMock: HELIX_MOCK_DISPLAY_MESSAGE presets the display m
     SECTION("an empty knob presets nothing") {
         helix::ScopedEnv env("HELIX_MOCK_DISPLAY_MESSAGE", "");
         TestableMoonrakerMock mock(MoonrakerClientMock::PrinterType::VORON_24);
-        CHECK(mock.current_display_message().is_null());
+        CHECK(mock.impl().current_display_message().is_null());
     }
 }
 

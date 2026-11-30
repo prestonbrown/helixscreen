@@ -10,6 +10,7 @@
 
 #include "../test_helpers/scoped_env.h"
 #include "lvgl_test_fixture.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
 
 #include "../catch_amalgamated.hpp"
@@ -24,7 +25,7 @@ class MockLayerPauseFixture : public LVGLTestFixture {
     MockLayerPauseFixture() : client(MoonrakerClientMock::PrinterType::VORON_24) {}
 
     json schedule() {
-        return client.layer_pause_status()["gcode_macro SET_PRINT_STATS_INFO"];
+        return client.impl().layer_pause_status()["gcode_macro SET_PRINT_STATS_INFO"];
     }
 
     MoonrakerClientMock client;
@@ -34,7 +35,7 @@ class MockLayerPauseFixture : public LVGLTestFixture {
 
 TEST_CASE_METHOD(MockLayerPauseFixture, "Mock layer pause: commands follow client.cfg",
                  "[layer_pause][mock]") {
-    REQUIRE(MoonrakerClientMock::layer_pause_macros_loaded());
+    REQUIRE(MoonrakerClientMock::Impl::layer_pause_macros_loaded());
     CHECK(schedule()["pause_next_layer"]["enable"] == false);
     CHECK(schedule()["pause_at_layer"]["enable"] == false);
 
@@ -67,19 +68,19 @@ TEST_CASE_METHOD(MockLayerPauseFixture, "Mock layer pause: commands follow clien
 TEST_CASE_METHOD(MockLayerPauseFixture, "Mock layer pause: AT_LAYER fires only on its exact layer",
                  "[layer_pause][mock]") {
     client.gcode_script("SET_PAUSE_AT_LAYER LAYER=5");
-    client.layer_pause_on_layer(3, 4);
+    client.impl().layer_pause_on_layer(3, 4);
     CHECK(schedule()["pause_at_layer"]["enable"] == true);
     // Skipping past it never fires, and it stays armed, as client.cfg does.
-    client.layer_pause_on_layer(4, 6);
+    client.impl().layer_pause_on_layer(4, 6);
     CHECK(schedule()["pause_at_layer"]["enable"] == true);
-    client.layer_pause_on_layer(4, 5);
+    client.impl().layer_pause_on_layer(4, 5);
     CHECK(schedule()["pause_at_layer"]["enable"] == false);
 }
 
 TEST_CASE("Mock layer pause: HELIX_MOCK_LAYER_PAUSE=0 removes the macros", "[layer_pause][mock]") {
     helix::ScopedEnv env("HELIX_MOCK_LAYER_PAUSE", "0");
-    CHECK_FALSE(MoonrakerClientMock::layer_pause_macros_loaded());
+    CHECK_FALSE(MoonrakerClientMock::Impl::layer_pause_macros_loaded());
     json objects = json::array();
-    MoonrakerClientMock::append_layer_pause_objects(objects);
+    MoonrakerClientMock::Impl::append_layer_pause_objects(objects);
     CHECK(objects.empty());
 }

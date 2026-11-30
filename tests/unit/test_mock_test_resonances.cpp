@@ -3,6 +3,7 @@
 #include "../lvgl_test_fixture.h"
 #include "belt_settle.h"
 #include "lvgl/lvgl.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "mock_persona.h"
 #include "mock_planted_gcodes.h"
 #include "moonraker_client_mock.h"
@@ -27,7 +28,7 @@ struct BeltMockFixture : LVGLTestFixture {
     MoonrakerClientMock mock{MoonrakerClientMock::PrinterType::VORON_24};
     std::vector<std::string> lines;
     BeltMockFixture() {
-        mock.set_belt_line_interval_ms(1);
+        mock.impl().set_belt_line_interval_ms(1);
         mock.register_method_callback("notify_gcode_response", "belt_mock_test",
                                       [this](const nlohmann::json& msg) {
                                           lines.push_back(msg["params"][0].get<std::string>());
@@ -64,7 +65,7 @@ TEST_CASE_METHOD(BeltMockFixture, "mock sweep emits Klipper's exact lines", "[be
     auto d = parse_resonance_csv(*path);
     REQUIRE(d.error == ResonanceCsvError::NONE);
     auto peak = find_peak_frequency(d.curve, 20.0f, d.curve.back().first);
-    CHECK(peak.frequency == Catch::Approx(mock.belt_peak_hz('A')).margin(1.0f));
+    CHECK(peak.frequency == Catch::Approx(mock.impl().belt_peak_hz('A')).margin(1.0f));
 }
 
 TEST_CASE_METHOD(BeltMockFixture,
@@ -90,18 +91,18 @@ TEST_CASE_METHOD(BeltMockFixture,
 }
 
 TEST_CASE_METHOD(BeltMockFixture, "re-testing a path walks it toward the other", "[belt][mock]") {
-    mock.set_belt_peaks_hz(110.0f, 98.0f);
+    mock.impl().set_belt_peaks_hz(110.0f, 98.0f);
     run("TEST_RESONANCES AXIS=1,-1 OUTPUT=resonances NAME=helix_belt_a");
-    CHECK(mock.belt_peak_hz('A') == Catch::Approx(110.0f)); // first measurement: no move
+    CHECK(mock.impl().belt_peak_hz('A') == Catch::Approx(110.0f)); // first measurement: no move
     run("TEST_RESONANCES AXIS=1,-1 OUTPUT=resonances NAME=helix_belt_a");
-    CHECK(mock.belt_peak_hz('A') == Catch::Approx(106.0f));
+    CHECK(mock.impl().belt_peak_hz('A') == Catch::Approx(106.0f));
     run("TEST_RESONANCES AXIS=1,-1 OUTPUT=resonances NAME=helix_belt_a");
     run("TEST_RESONANCES AXIS=1,-1 OUTPUT=resonances NAME=helix_belt_a");
-    CHECK(mock.belt_peak_hz('A') == Catch::Approx(98.0f)); // never overshoots
+    CHECK(mock.impl().belt_peak_hz('A') == Catch::Approx(98.0f)); // never overshoots
 }
 
 TEST_CASE_METHOD(BeltMockFixture, "mock sweep follows the configured range", "[belt][mock]") {
-    mock.set_resonance_sweep_range(10.0, 60.0, 2.0);
+    mock.impl().set_resonance_sweep_range(10.0, 60.0, 2.0);
     run("TEST_RESONANCES AXIS=1,1 OUTPUT=resonances NAME=helix_belt_b");
     CHECK(lines.front() == "Testing frequency 10 Hz");
     CHECK(lines[lines.size() - 2] == "Testing frequency 60 Hz");
@@ -109,30 +110,30 @@ TEST_CASE_METHOD(BeltMockFixture, "mock sweep follows the configured range", "[b
 
 TEST_CASE_METHOD(BeltMockFixture, "mock failure modes", "[belt][mock]") {
     SECTION("kalico: two-part axis name and extra column") {
-        mock.set_belt_failure(BeltMockFailure::KALICO);
+        mock.impl().set_belt_failure(BeltMockFailure::KALICO);
         auto path = run("TEST_RESONANCES AXIS=1,1 OUTPUT=resonances NAME=helix_belt_b");
         REQUIRE(path);
         CHECK(path->find("axis=1.000,1.000_helix_belt_b") != std::string::npos);
         CHECK(parse_resonance_csv(*path).error == ResonanceCsvError::NONE);
     }
     SECTION("multichip") {
-        mock.set_belt_failure(BeltMockFailure::MULTICHIP);
+        mock.impl().set_belt_failure(BeltMockFailure::MULTICHIP);
         auto path = run("TEST_RESONANCES AXIS=1,-1 OUTPUT=resonances NAME=helix_belt_a");
         REQUIRE(path);
         CHECK(parse_resonance_csv(*path).error == ResonanceCsvError::MULTI_CHIP);
     }
     SECTION("nofile") {
-        mock.set_belt_failure(BeltMockFailure::NO_FILE);
+        mock.impl().set_belt_failure(BeltMockFailure::NO_FILE);
         auto path = run("TEST_RESONANCES AXIS=1,-1 OUTPUT=resonances NAME=helix_belt_a");
         REQUIRE(path);
         CHECK(parse_resonance_csv(*path).error == ResonanceCsvError::MISSING);
     }
     SECTION("stall never reports a file") {
-        mock.set_belt_failure(BeltMockFailure::STALL);
+        mock.impl().set_belt_failure(BeltMockFailure::STALL);
         CHECK_FALSE(run("TEST_RESONANCES AXIS=1,-1 OUTPUT=resonances NAME=helix_belt_a"));
     }
     SECTION("error emits a !! line") {
-        mock.set_belt_failure(BeltMockFailure::ERROR);
+        mock.impl().set_belt_failure(BeltMockFailure::ERROR);
         CHECK_FALSE(run("TEST_RESONANCES AXIS=1,-1 OUTPUT=resonances NAME=helix_belt_a"));
         CHECK(lines.back().rfind("!! ", 0) == 0);
     }
@@ -164,7 +165,7 @@ TEST_CASE_METHOD(BeltMockFixture, "a windowed mock sweep emits lines only inside
 TEST_CASE_METHOD(BeltMockFixture,
                  "the tune script moves the scripted path's peak per sweep after the first",
                  "[belt][mock]") {
-    mock.set_belt_tune_script('B', {102.1f, 107.6f, 109.8f});
+    mock.impl().set_belt_tune_script('B', {102.1f, 107.6f, 109.8f});
     // The first sweep reads the seeded peak; the script starts on the second.
     for (float expected : {98.0f, 102.1f, 107.6f, 109.8f}) {
         auto path = run(kWindowB);
@@ -184,8 +185,8 @@ TEST_CASE_METHOD(BeltMockFixture,
 TEST_CASE_METHOD(BeltMockFixture,
                  "a script turns the walk off and plays on every sweep after the first",
                  "[belt][mock]") {
-    mock.set_belt_peaks_hz(110.0f, 98.0f);
-    mock.set_belt_tune_script('B', {98.3f, 102.1f});
+    mock.impl().set_belt_peaks_hz(110.0f, 98.0f);
+    mock.impl().set_belt_tune_script('B', {98.3f, 102.1f});
     const char* full_a = "TEST_RESONANCES AXIS=1,-1 OUTPUT=resonances NAME=helix_belt_a";
     const char* full_b = "TEST_RESONANCES AXIS=1,1 OUTPUT=resonances NAME=helix_belt_b";
 
@@ -199,11 +200,11 @@ TEST_CASE_METHOD(BeltMockFixture,
     // A full sweep plays the script, then a windowed one plays the next entry.
     auto b1 = run(full_b);
     REQUIRE(b1);
-    CHECK(mock.belt_peak_hz('B') == Catch::Approx(98.3f));
+    CHECK(mock.impl().belt_peak_hz('B') == Catch::Approx(98.3f));
     CHECK(csv_peak(*b1) == Catch::Approx(98.3f).margin(0.8f));
     auto b2 = run(kWindowB);
     REQUIRE(b2);
-    CHECK(mock.belt_peak_hz('B') == Catch::Approx(102.1f));
+    CHECK(mock.impl().belt_peak_hz('B') == Catch::Approx(102.1f));
     CHECK(csv_peak(*b2) == Catch::Approx(102.1f).margin(0.8f));
 
     // A has no script, but a script on B switches the walk off for both paths.
@@ -212,22 +213,22 @@ TEST_CASE_METHOD(BeltMockFixture,
         REQUIRE(a);
         CHECK(csv_peak(*a) == Catch::Approx(110.0f).margin(0.8f));
     }
-    CHECK(mock.belt_peak_hz('A') == Catch::Approx(110.0f));
+    CHECK(mock.impl().belt_peak_hz('A') == Catch::Approx(110.0f));
 }
 
 TEST_CASE_METHOD(BeltMockFixture, "windowed sweeps never apply the re-measure walk",
                  "[belt][mock]") {
-    mock.set_belt_peaks_hz(110.0f, 98.0f);
+    mock.impl().set_belt_peaks_hz(110.0f, 98.0f);
     for (int i = 0; i < 4; ++i) {
         auto path = run(kWindowA);
         REQUIRE(path);
         CHECK(csv_peak(*path) == Catch::Approx(110.0f).margin(0.8f));
     }
-    CHECK(mock.belt_peak_hz('A') == Catch::Approx(110.0f));
+    CHECK(mock.impl().belt_peak_hz('A') == Catch::Approx(110.0f));
 }
 
 TEST_CASE_METHOD(BeltMockFixture, "a malformed script is ignored item by item", "[belt][mock]") {
-    mock.apply_belt_tune_script("B:102,abc,,109");
+    mock.impl().apply_belt_tune_script("B:102,abc,,109");
     REQUIRE(run(kWindowB)); // the first sweep reads the seeded peak
     auto first = run(kWindowB);
     REQUIRE(first);
@@ -237,7 +238,7 @@ TEST_CASE_METHOD(BeltMockFixture, "a malformed script is ignored item by item", 
     CHECK(csv_peak(*second) == Catch::Approx(109.0f).margin(0.8f));
 
     // A letter other than A/B drops the whole spec; the paths keep their peaks.
-    mock.apply_belt_tune_script("Q:50,60");
+    mock.impl().apply_belt_tune_script("Q:50,60");
     auto third = run(kWindowB);
     REQUIRE(third);
     CHECK(csv_peak(*third) == Catch::Approx(109.0f).margin(0.8f));
@@ -259,21 +260,21 @@ TEST_CASE_METHOD(BeltMockFixture, "a flat script item writes a curve with no pea
     };
 
     SECTION("env-string form") {
-        mock.apply_belt_tune_script("B:flat");
+        mock.impl().apply_belt_tune_script("B:flat");
         REQUIRE(run(kWindowB)); // the first sweep reads the seeded peak
         auto path = run(kWindowB);
         REQUIRE(path);
         CHECK(in_window_flatness(*path) < 1.25f);
     }
     SECTION("setter form with NaN") {
-        mock.set_belt_tune_script('B', {std::numeric_limits<float>::quiet_NaN()});
+        mock.impl().set_belt_tune_script('B', {std::numeric_limits<float>::quiet_NaN()});
         REQUIRE(run(kWindowB));
         auto path = run(kWindowB);
         REQUIRE(path);
         CHECK(in_window_flatness(*path) < 1.25f);
     }
     SECTION("a scripted peak is not flat") {
-        mock.apply_belt_tune_script("B:104");
+        mock.impl().apply_belt_tune_script("B:104");
         REQUIRE(run(kWindowB));
         auto path = run(kWindowB);
         REQUIRE(path);
@@ -378,7 +379,7 @@ TEST_CASE_METHOD(BeltMockFixture, "a lap outside the travel is rejected", "[belt
 
 TEST_CASE_METHOD(BeltMockFixture, "the mock's resonance_tester names its accelerometer",
                  "[sweep_preview][target]") {
-    CHECK(mock.resonance_tester_settings()["accel_chip"] == "adxl345");
+    CHECK(mock.impl().resonance_tester_settings()["accel_chip"] == "adxl345");
     CHECK(parse_resonance_tester_config(mock_settings(mock)).accel_chip == "adxl345");
 }
 
@@ -430,15 +431,15 @@ void check_response(const helix::calibration::MockSweepResponse& r, float peak, 
 TEST_CASE_METHOD(BeltMockFixture, "the mock records what each sweep resonates like",
                  "[mock][sweep_preview]") {
     REQUIRE(run("TEST_RESONANCES AXIS=1,-1 OUTPUT=resonances NAME=helix_belt_a SWEEPING_PERIOD=0"));
-    check_response(mock.active_sweep_response(), 110.0f, 10.0f, 300.0f, 0.5f,
+    check_response(mock.impl().active_sweep_response(), 110.0f, 10.0f, 300.0f, 0.5f,
                    {0.671f, 0.671f, 0.316f});
 
     REQUIRE(parse_written_csv_path(run_long(*this, "SHAPER_CALIBRATE AXIS=X").back()));
-    check_response(mock.active_sweep_response(), 53.8f, 8.0f, 0.248f, 0.001f,
+    check_response(mock.impl().active_sweep_response(), 53.8f, 8.0f, 0.248f, 0.001f,
                    {1.0f, 0.387f, 0.283f});
 
     REQUIRE(parse_written_csv_path(run_long(*this, "SHAPER_CALIBRATE AXIS=Y").back()));
-    check_response(mock.active_sweep_response(), 48.2f, 8.0f, 0.248f, 0.001f,
+    check_response(mock.impl().active_sweep_response(), 48.2f, 8.0f, 0.248f, 0.001f,
                    {0.387f, 1.0f, 0.283f});
     MoonrakerClientMock::remove_shaper_csvs();
 }

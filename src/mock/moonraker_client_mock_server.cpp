@@ -4,6 +4,7 @@
 #include "core/http_executor.h"
 #include "env_knobs.h"
 #include "json_utils.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "mock_disk_usage.h"
 #include "moonraker_client_mock_internal.h"
 
@@ -124,12 +125,13 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
         [absent](MoonrakerClientMock* self, const json& /*params*/,
                  helix::SharedCallback<void(const json&)> success_cb,
                  helix::SharedCallback<void(const MoonrakerError&)> error_cb) -> bool {
-        if (!self->openams_spoolman()) {
+        if (!self->impl().openams_spoolman()) {
             absent("server.openams_spoolman.status", error_cb);
             return true;
         }
         if (success_cb) {
-            success_cb(json{{"jsonrpc", "2.0"}, {"result", self->openams_spoolman_status()}});
+            success_cb(
+                json{{"jsonrpc", "2.0"}, {"result", self->impl().openams_spoolman_status()}});
         }
         return true;
     };
@@ -137,11 +139,11 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
         [absent](MoonrakerClientMock* self, const json& params,
                  helix::SharedCallback<void(const json&)> success_cb,
                  helix::SharedCallback<void(const MoonrakerError&)> error_cb) -> bool {
-        if (!self->openams_spoolman()) {
+        if (!self->impl().openams_spoolman()) {
             absent("server.openams_spoolman.edit", error_cb);
             return true;
         }
-        self->record_openams_spoolman_edit(params);
+        self->impl().record_openams_spoolman_edit(params);
         if (success_cb) {
             success_cb(
                 json{{"jsonrpc", "2.0"},
@@ -192,7 +194,7 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
             return true;
         }
         std::string ns = *ns_field;
-        json& db = self->mock_db();
+        json& db = self->impl().mock_db();
         if (!key_field) {
             auto ns_it = db.find(ns);
             if (ns_it == db.end()) {
@@ -240,7 +242,7 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
         }
         const std::string& ns = *ns_field;
         const std::string& key = *key_field;
-        store_db_value(self->mock_db(), ns, key, *value);
+        store_db_value(self->impl().mock_db(), ns, key, *value);
         spdlog::debug("[MoonrakerClientMock] database post_item: {}/{}", ns, key);
         if (success_cb) {
             success_cb(json{{"result", {{"namespace", ns}, {"key", key}, {"value", *value}}}});
@@ -272,7 +274,7 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
         const std::vector<std::string> segments = split_key(key);
         // The PARENT record is what erases the child: the namespace object for
         // a dotless key, the intermediate record for a dotted one.
-        json& db = self->mock_db();
+        json& db = self->impl().mock_db();
         json* parent = nullptr;
         if (segments.size() > 1) {
             parent = find_db_value(db, ns, key.substr(0, key.rfind('.')));
@@ -340,10 +342,10 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
         [](MoonrakerClientMock* self, const json& /*params*/,
            helix::SharedCallback<void(const json&)> success_cb,
            helix::SharedCallback<void(const MoonrakerError&)> /*error_cb*/) -> bool {
-        const int active = self->spoolman_mock().get_mock_active_spool_id();
+        const int active = self->impl().spoolman_mock().get_mock_active_spool_id();
         json response = {{"jsonrpc", "2.0"},
                          {"result",
-                          {{"spoolman_connected", self->is_mock_spoolman_enabled()},
+                          {{"spoolman_connected", self->impl().is_mock_spoolman_enabled()},
                            {"pending_reports", json::array()},
                            {"spool_id", active > 0 ? json(active) : json(nullptr)}}}};
         if (success_cb) {
@@ -357,14 +359,14 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
         [](MoonrakerClientMock* self, const json& params,
            helix::SharedCallback<void(const json&)> success_cb,
            helix::SharedCallback<void(const MoonrakerError&)> error_cb) -> bool {
-        if (!self->is_mock_spoolman_enabled()) {
+        if (!self->impl().is_mock_spoolman_enabled()) {
             if (error_cb) {
                 error_cb(method_not_found("server.spoolman.post_spool_id"));
             }
             return true;
         }
         const int id = helix::json_util::read_integer_field(params, "spool_id").value_or(0);
-        self->spoolman_mock().set_active_spool_id(id);
+        self->impl().spoolman_mock().set_active_spool_id(id);
         if (success_cb) {
             success_cb(json{{"jsonrpc", "2.0"},
                             {"result", {{"spool_id", id > 0 ? json(id) : json(nullptr)}}}});
@@ -378,7 +380,7 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
         [](MoonrakerClientMock* self, const json& params,
            helix::SharedCallback<void(const json&)> success_cb,
            helix::SharedCallback<void(const MoonrakerError&)> error_cb) -> bool {
-        if (!self->is_mock_spoolman_enabled()) {
+        if (!self->impl().is_mock_spoolman_enabled()) {
             if (error_cb) {
                 error_cb(method_not_found("server.spoolman.proxy"));
             }
@@ -386,19 +388,20 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
         }
         json result;
         MoonrakerError err;
-        const bool ok = self->spoolman_mock().proxy(params, result, err);
-        const int latency_ms = self->spoolman_mock().external_search_latency_ms();
+        const bool ok = self->impl().spoolman_mock().proxy(params, result, err);
+        const int latency_ms = self->impl().spoolman_mock().external_search_latency_ms();
         const std::string path = helix::json_util::safe_string(params, "path");
-        if (path == "/v1/info" && self->spoolman_mock().hold_info) {
-            self->spoolman_mock().held_info.push_back([ok, result, err, success_cb, error_cb]() {
-                if (!ok) {
-                    if (error_cb) {
-                        error_cb(err);
+        if (path == "/v1/info" && self->impl().spoolman_mock().hold_info) {
+            self->impl().spoolman_mock().held_info.push_back(
+                [ok, result, err, success_cb, error_cb]() {
+                    if (!ok) {
+                        if (error_cb) {
+                            error_cb(err);
+                        }
+                    } else if (success_cb) {
+                        success_cb(json{{"jsonrpc", "2.0"}, {"result", result}});
                     }
-                } else if (success_cb) {
-                    success_cb(json{{"jsonrpc", "2.0"}, {"result", result}});
-                }
-            });
+                });
             return true;
         }
         if (latency_ms > 0 && path.rfind("/v1/external/filament/search", 0) == 0) {
@@ -435,7 +438,7 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
            helix::SharedCallback<void(const json&)> success_cb,
            helix::SharedCallback<void(const MoonrakerError&)> /*error_cb*/) -> bool {
         json webcams = json::array();
-        for (const auto& cam : self->mock_webcams()) {
+        for (const auto& cam : self->impl().mock_webcams()) {
             webcams.push_back({{"name", cam.name},
                                {"service", cam.service},
                                {"stream_url", cam.stream_url},
@@ -450,7 +453,7 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
                                {"enabled", true}});
         }
         {
-            auto& posted = self->posted_webcams();
+            auto& posted = self->impl().posted_webcams();
             std::lock_guard<std::mutex> lock(posted.mutex);
             for (const auto& item : posted.items) {
                 webcams.push_back(item);
@@ -494,7 +497,7 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
                     helix::SharedCallback<void(const MoonrakerError&)> error_cb) -> bool {
         json stored;
         {
-            auto& posted = self->posted_webcams();
+            auto& posted = self->impl().posted_webcams();
             std::lock_guard<std::mutex> lock(posted.mutex);
             auto& items = posted.items;
             auto it = find_webcam(items, params);
@@ -529,7 +532,7 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
                     helix::SharedCallback<void(const MoonrakerError&)> error_cb) -> bool {
         json removed;
         {
-            auto& posted = self->posted_webcams();
+            auto& posted = self->impl().posted_webcams();
             std::lock_guard<std::mutex> lock(posted.mutex);
             auto& items = posted.items;
             auto it = find_webcam(items, params);
@@ -612,7 +615,7 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
                            {"api", 2},
                            {"features", {{"convert_3mf", convert_3mf}}}}}};
         response["result"]["features"]["event_journal"] = convert_3mf;
-        if (json plr = self->mock_plr_feature_entry(); !disabled && !plr.is_null()) {
+        if (json plr = self->impl().mock_plr_feature_entry(); !disabled && !plr.is_null()) {
             response["result"]["features"]["plr"] = std::move(plr);
         }
         if (!disabled) {
@@ -622,7 +625,8 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
             // plugin whose hooks module failed to load does.
             const char* hooks_mode = std::getenv("HELIX_MOCK_PRINT_HOOKS");
             const bool hooks_unavailable = hooks_mode && std::string(hooks_mode) == "unavailable";
-            const json opt_in = self->mock_db_get("helix-screen", "plugin_features.print_hooks");
+            const json opt_in =
+                self->impl().mock_db_get("helix-screen", "plugin_features.print_hooks");
             response["result"]["features"]["print_hooks"] = {
                 {"version", 1},
                 {"available", !hooks_unavailable},
@@ -630,7 +634,7 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
                 {"reason", hooks_unavailable ? json("load_failed") : json(nullptr)}};
             // Automatic storage cleanup acts on files, so it is off until opted into.
             const json auto_cleanup =
-                self->mock_db_get("helix-screen", "plugin_features.storage_auto_cleanup");
+                self->impl().mock_db_get("helix-screen", "plugin_features.storage_auto_cleanup");
             response["result"]["features"]["storage_auto_cleanup"] = {
                 {"version", 1},
                 {"available", true},
@@ -639,14 +643,15 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
             // filament_accounting is on unless opted out, as the plugin reads
             // helix-screen/plugin_features.
             const json filament_opt_in =
-                self->mock_db_get("helix-screen", "plugin_features.filament_accounting");
+                self->impl().mock_db_get("helix-screen", "plugin_features.filament_accounting");
             response["result"]["features"]["filament_accounting"] = {
                 {"version", 1},
                 {"available", true},
                 {"enabled", !filament_opt_in.is_boolean() || filament_opt_in.get<bool>()},
                 {"reason", nullptr}};
             // photos only observes, so it is on unless opted out.
-            const json photos_opt_in = self->mock_db_get("helix-screen", "plugin_features.photos");
+            const json photos_opt_in =
+                self->impl().mock_db_get("helix-screen", "plugin_features.photos");
             // HELIX_MOCK_PHOTOS=unavailable reports it unable to reach the camera.
             const char* photos_mode = std::getenv("HELIX_MOCK_PHOTOS");
             const bool photos_unavailable =
@@ -661,8 +666,8 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
                                : json(nullptr)}};
             // fit_check_blocks_autostart acts on prints the same way: off until
             // opted into.
-            const json fit_opt_in =
-                self->mock_db_get("helix-screen", "plugin_features.fit_check_blocks_autostart");
+            const json fit_opt_in = self->impl().mock_db_get(
+                "helix-screen", "plugin_features.fit_check_blocks_autostart");
             response["result"]["features"]["fit_check_blocks_autostart"] = {
                 {"version", 1},
                 {"available", true},
@@ -693,7 +698,7 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
            helix::SharedCallback<void(const json&)> success_cb,
            helix::SharedCallback<void(const MoonrakerError&)> /*error_cb*/) -> bool {
         const std::string filename = helix::json_util::safe_string(params, "filename");
-        json result = self->mock_file_analysis(filename);
+        json result = self->impl().mock_file_analysis(filename);
         if (result.is_null()) {
             result = {{"filename", filename}, {"status", "pending"}};
         }
@@ -837,7 +842,7 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
         }
         constexpr uint64_t kMb = 1024ULL * 1024ULL;
         const helix::mock::DiskMb disk = helix::mock::gcodes_disk_mb();
-        const bool cleaned = self->mock_db_get("helix-mock", "storage_cleaned").is_boolean();
+        const bool cleaned = self->impl().mock_db_get("helix-mock", "storage_cleaned").is_boolean();
         auto consumer = [](const char* name, const char* root, uint64_t bytes, uint64_t files,
                            bool cleanable) {
             return json{{"name", name},   {"root", root},      {"bytes", bytes},
@@ -855,7 +860,7 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
             consumer("plr", "data", 2 * kMb, 2, false),
         });
         const json opt_in =
-            self->mock_db_get("helix-screen", "plugin_features.storage_auto_cleanup");
+            self->impl().mock_db_get("helix-screen", "plugin_features.storage_auto_cleanup");
         json result = {
             {"volume",
              {{"total", disk.total * kMb},
@@ -880,7 +885,7 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
         const std::string consumer = helix::json_util::safe_string(params, "consumer");
         uint64_t freed = 0;
         if (consumer == "helix_temp") {
-            self->mock_db_set("helix-mock", "storage_cleaned", true);
+            self->impl().mock_db_set("helix-mock", "storage_cleaned", true);
             freed = 412ULL * 1024ULL * 1024ULL;
         }
         if (success_cb) {
@@ -927,7 +932,7 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
            helix::SharedCallback<void(const MoonrakerError&)> /*error_cb*/) -> bool {
         std::string klippy_state_str;
         bool klippy_connected = false;
-        switch (self->get_klippy_state()) {
+        switch (self->impl().get_klippy_state()) {
         case MoonrakerClientMock::KlippyState::READY:
             klippy_state_str = "ready";
             klippy_connected = true;
@@ -955,23 +960,24 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
         const char* version_env = std::getenv("HELIX_MOCK_MOONRAKER_VERSION");
         const std::string moonraker_version = version_env != nullptr ? version_env : "v0.9.3-mock";
 
-        json response = {{"jsonrpc", "2.0"},
-                         {"result",
-                          {{"klippy_connected", klippy_connected},
-                           {"klippy_state", klippy_state_str},
-                           {"moonraker_version", moonraker_version},
-                           {"api_version", json::array({1, 5, 0})},
-                           {"api_version_string", "1.5.0"},
-                           // Spoolman is reported on the WIRE, the way Moonraker reports it,
-                           // rather than by short-circuiting the capability flag after
-                           // discovery. The short-circuit is why the real sequence's
-                           // spoolman branch went untested and shipped a flag flap.
-                           {"components", mock_server_components(self->is_mock_spoolman_enabled())},
-                           {"failed_components", json::array()},
-                           {"registered_directories", json::array({"gcodes", "config", "logs"})},
-                           {"warnings", json::array()},
-                           {"websocket_count", 1}}}};
-        for (const auto& [key, value] : self->mock_server_info_extra().items()) {
+        json response = {
+            {"jsonrpc", "2.0"},
+            {"result",
+             {{"klippy_connected", klippy_connected},
+              {"klippy_state", klippy_state_str},
+              {"moonraker_version", moonraker_version},
+              {"api_version", json::array({1, 5, 0})},
+              {"api_version_string", "1.5.0"},
+              // Spoolman is reported on the WIRE, the way Moonraker reports it,
+              // rather than by short-circuiting the capability flag after
+              // discovery. The short-circuit is why the real sequence's
+              // spoolman branch went untested and shipped a flag flap.
+              {"components", mock_server_components(self->impl().is_mock_spoolman_enabled())},
+              {"failed_components", json::array()},
+              {"registered_directories", json::array({"gcodes", "config", "logs"})},
+              {"warnings", json::array()},
+              {"websocket_count", 1}}}};
+        for (const auto& [key, value] : self->impl().mock_server_info_extra().items()) {
             response["result"][key] = value;
         }
 
@@ -990,7 +996,7 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
         // Map KlippyState enum to string and state message
         std::string state_str;
         std::string state_message;
-        switch (self->get_klippy_state()) {
+        switch (self->impl().get_klippy_state()) {
         case MoonrakerClientMock::KlippyState::READY:
             state_str = "ready";
             state_message = "Printer is ready";
@@ -1005,8 +1011,9 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
             break;
         case MoonrakerClientMock::KlippyState::ERROR:
             state_str = "error";
-            state_message = self->klippy_error_message().empty() ? "Printer is in error state"
-                                                                 : self->klippy_error_message();
+            state_message = self->impl().klippy_error_message().empty()
+                                ? "Printer is in error state"
+                                : self->impl().klippy_error_message();
             break;
         }
 
@@ -1020,7 +1027,8 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
 
         // The persona's hostname, which PrinterDetector's hostname heuristic
         // scores (an "ad5m" hostname is what loads the AD5M pre-print options).
-        const std::string hostname(helix::mock::descriptor(self->get_printer_type()).hostname);
+        const std::string hostname(
+            helix::mock::descriptor(self->impl().get_printer_type()).hostname);
 
         json response = {{"jsonrpc", "2.0"},
                          {"result",
@@ -1077,7 +1085,7 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
         [](MoonrakerClientMock* self, const json& params,
            helix::SharedCallback<void(const json&)> success_cb,
            helix::SharedCallback<void(const MoonrakerError&)> /*error_cb*/) -> bool {
-        self->record_update_refresh(helix::json_util::safe_string(params, "name"));
+        self->impl().record_update_refresh(helix::json_util::safe_string(params, "name"));
         json response = {{"jsonrpc", "2.0"}, {"result", json::object()}};
         if (success_cb) {
             success_cb(response);
@@ -1093,7 +1101,7 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
            helix::SharedCallback<void(const json&)> success_cb,
            helix::SharedCallback<void(const MoonrakerError&)> /*error_cb*/) -> bool {
         json version_info = json::object();
-        for (const auto& [name, e] : self->update_manager_entries()) {
+        for (const auto& [name, e] : self->impl().update_manager_entries()) {
             if (e.type == "system") {
                 json packages = json::array();
                 for (int i = 0; i < e.package_count; ++i)
@@ -1127,7 +1135,7 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
         }
         json response = {{"jsonrpc", "2.0"},
                          {"result",
-                          {{"busy", self->update_manager_busy()},
+                          {{"busy", self->impl().update_manager_busy()},
                            {"github_rate_limit", 60},
                            {"version_info", version_info}}}};
         if (success_cb) {
@@ -1144,7 +1152,7 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
            helix::SharedCallback<void(const json&)> success_cb,
            helix::SharedCallback<void(const MoonrakerError&)> error_cb) -> bool {
         const std::string name = helix::json_util::safe_string(params, "name");
-        if (!self->start_update_manager_job(name, success_cb)) {
+        if (!self->impl().start_update_manager_job(name, success_cb)) {
             if (error_cb) {
                 MoonrakerError err;
                 err.message = "Update Refused: " + name + " is unknown or an update is running";
@@ -1177,7 +1185,7 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
         [](MoonrakerClientMock* self, const json& /*params*/,
            helix::SharedCallback<void(const json&)> success_cb,
            helix::SharedCallback<void(const MoonrakerError&)> /*error_cb*/) -> bool {
-        TemperatureStore store = self->build_historical_temperature_store();
+        TemperatureStore store = self->impl().build_historical_temperature_store();
 
         json result = json::object();
         for (const auto& [key, series] : store) {
@@ -1206,12 +1214,12 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
 
 } // namespace mock_internal
 
-void MoonrakerClientMock::mock_db_set(const std::string& ns, const std::string& key,
-                                      const json& value) {
+void MoonrakerClientMock::Impl::mock_db_set(const std::string& ns, const std::string& key,
+                                            const json& value) {
     mock_internal::store_db_value(mock_db_, ns, key, value);
 }
 
-json MoonrakerClientMock::mock_db_get(const std::string& ns, const std::string& key) {
+json MoonrakerClientMock::Impl::mock_db_get(const std::string& ns, const std::string& key) {
     json* value = mock_internal::find_db_value(mock_db_, ns, key);
     return value ? *value : json();
 }
@@ -1247,7 +1255,7 @@ const std::vector<std::string>& mock_update_lines(const std::string& type) {
 constexpr double kMockUpdateStepSeconds = 1.5;
 } // namespace
 
-void MoonrakerClientMock::seed_update_manager_demo() {
+void MoonrakerClientMock::Impl::seed_update_manager_demo() {
     std::lock_guard<std::mutex> lock(update_manager_mutex_);
     update_manager_entries_ = {
         {"klipper", {"dev", "git_repo", "v0.13.0-148-g1f3c2e9", "v0.13.0-152-gd04a7b1", 4}},
@@ -1258,8 +1266,8 @@ void MoonrakerClientMock::seed_update_manager_demo() {
     };
 }
 
-bool MoonrakerClientMock::start_update_manager_job(const std::string& name,
-                                                   helix::SharedCallback<void(const json&)> done) {
+bool MoonrakerClientMock::Impl::start_update_manager_job(
+    const std::string& name, helix::SharedCallback<void(const json&)> done) {
     std::lock_guard<std::mutex> lock(update_manager_mutex_);
     if (update_job_ || update_manager_entries_.count(name) == 0) {
         return false;
@@ -1270,7 +1278,7 @@ bool MoonrakerClientMock::start_update_manager_job(const std::string& name,
     return true;
 }
 
-void MoonrakerClientMock::service_update_job(double dt) {
+void MoonrakerClientMock::Impl::service_update_job(double dt) {
     std::string name;
     std::string line;
     bool complete = false;

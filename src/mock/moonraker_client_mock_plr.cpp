@@ -8,6 +8,7 @@
 #include "core/text_io.h"
 #include "env_knobs.h"
 #include "json_utils.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "mock_planted_gcodes.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_internal.h"
@@ -118,7 +119,7 @@ std::int64_t mock_file_size() {
 
 } // namespace
 
-json MoonrakerClientMock::mock_plr_feature_entry() {
+json MoonrakerClientMock::Impl::mock_plr_feature_entry() {
     // HELIX_MOCK_PLR=not_listed: the plugin runs but has no recovery recipe
     // for this printer model.
     if (const MockPlrConfig cfg = mock_plr_config(); cfg.backend == "not_listed") {
@@ -137,16 +138,16 @@ json MoonrakerClientMock::mock_plr_feature_entry() {
                 {"reason", nullptr}};
 }
 
-bool MoonrakerClientMock::mock_plr_saving() {
+bool MoonrakerClientMock::Impl::mock_plr_saving() {
     const json user = mock_db_get(helix::kPlrDbNamespace, helix::kPlrUserKey);
     return helix::json_util::read_field<bool>(user, "enabled").value_or(true);
 }
 
-bool MoonrakerClientMock::mock_plr_interrupted() const {
+bool MoonrakerClientMock::Impl::mock_plr_interrupted() const {
     return mock_plr_config().active && !plr_snapshot_cleared_;
 }
 
-void MoonrakerClientMock::mock_plr_request(
+void MoonrakerClientMock::Impl::mock_plr_request(
     const std::string& method, const json& params,
     helix::SharedCallback<void(const json&)> success_cb,
     helix::SharedCallback<void(const MoonrakerError&)> error_cb) {
@@ -366,7 +367,8 @@ void register_plr_handlers(std::unordered_map<std::string, MethodHandler>& regis
             [method](MoonrakerClientMock* self, const json& params,
                      helix::SharedCallback<void(const json&)> success_cb,
                      helix::SharedCallback<void(const MoonrakerError&)> error_cb) -> bool {
-            self->mock_plr_request(method, params, std::move(success_cb), std::move(error_cb));
+            self->impl().mock_plr_request(method, params, std::move(success_cb),
+                                          std::move(error_cb));
             return true;
         };
     }

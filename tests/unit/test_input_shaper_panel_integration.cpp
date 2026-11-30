@@ -30,6 +30,7 @@
 #include "../ui_test_utils.h"
 #include "app_globals.h"
 #include "lvgl/src/misc/lv_area_private.h" // lv_area_intersect
+#include "mock/moonraker_client_mock_impl.h"
 #include "theme_manager.h"
 
 #include <spdlog/sinks/ringbuffer_sink.h>
@@ -175,7 +176,7 @@ class InputShaperDeltaFixture : public LVGLUITestFixture {
         // zv@100 is far off the mock's 53.8 Hz resonance, so under the
         // thresholded (firmware-matching) residual metric the old setting
         // leaves clearly more vibration than the new fit.
-        mock_client_.set_input_shaper_values("zv", 100.0, "zv", 100.0);
+        mock_client_.impl().set_input_shaper_values("zv", 100.0, "zv", 100.0);
 
         printer_state_.init_subjects(false);
         printer_state_.set_klippy_state_sync(KlippyState::READY);

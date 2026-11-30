@@ -4,6 +4,7 @@
 // the hotend changer's status, macro state and pin_watch docks, with a swap
 // advanced phase by phase from the simulation thread.
 
+#include "mock/moonraker_client_mock_impl.h"
 #include "mock_persona.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_internal.h"
@@ -19,15 +20,15 @@
 using namespace helix;
 using mock_internal::effective_mock_ams_env;
 
-MoonrakerClientMock::MedusaVariant MoonrakerClientMock::mock_medusa_variant() {
+MoonrakerClientMock::Impl::MedusaVariant MoonrakerClientMock::Impl::mock_medusa_variant() {
     return helix::mock::medusa_variant(effective_mock_ams_env());
 }
 
-bool MoonrakerClientMock::is_mock_medusahc() const {
+bool MoonrakerClientMock::Impl::is_mock_medusahc() const {
     return mock_medusa_variant() != MedusaVariant::NONE;
 }
 
-nlohmann::json MoonrakerClientMock::medusa_config_sections() const {
+nlohmann::json MoonrakerClientMock::Impl::medusa_config_sections() const {
     json sections = json::object();
     if (!is_mock_medusahc()) {
         return sections;
@@ -55,9 +56,9 @@ constexpr int kMedusaChangingNotifications = 1;
 /// pin_watch.py's _compute_current_tool(): -1 when the toolhead switch is
 /// released and every dock is seated, the one vacant dock's index when the
 /// toolhead switch is pressed, and -2 for anything else.
-int pin_watch_current_tool(bool head,
-                           const std::array<bool, MoonrakerClientMock::kMedusaMaxTools>& docks,
-                           int count) {
+int pin_watch_current_tool(
+    bool head, const std::array<bool, MoonrakerClientMock::Impl::kMedusaMaxTools>& docks,
+    int count) {
     int seated = 0;
     int vacant = -1;
     for (int i = 0; i < count; ++i) {
@@ -77,7 +78,7 @@ int pin_watch_current_tool(bool head,
 }
 } // namespace
 
-const char* MoonrakerClientMock::medusa_operation_word(MedusaPhase phase) {
+const char* MoonrakerClientMock::Impl::medusa_operation_word(MedusaPhase phase) {
     switch (phase) {
     case MedusaPhase::Changing:
         return "changing";
@@ -91,11 +92,11 @@ const char* MoonrakerClientMock::medusa_operation_word(MedusaPhase phase) {
     return "idle";
 }
 
-int MoonrakerClientMock::medusa_tool_count() {
+int MoonrakerClientMock::Impl::medusa_tool_count() {
     return mock_medusa_variant() == MedusaVariant::CONTROLLER_TN ? kMedusaMaxTools : 4;
 }
 
-int MoonrakerClientMock::medusa_pin_tool_locked() const {
+int MoonrakerClientMock::Impl::medusa_pin_tool_locked() const {
     const int count = medusa_tool_count();
     std::array<bool, kMedusaMaxTools> docks{};
     for (int i = 0; i < count; ++i) {
@@ -104,7 +105,7 @@ int MoonrakerClientMock::medusa_pin_tool_locked() const {
     return pin_watch_current_tool(medusa_.carriage_tool >= 0, docks, count);
 }
 
-int MoonrakerClientMock::sync_medusa_toolchanger_tool() {
+int MoonrakerClientMock::Impl::sync_medusa_toolchanger_tool() {
     const MockPrintPhase phase = print_phase_.load();
     const bool printing = phase == MockPrintPhase::PRINTING || phase == MockPrintPhase::PREHEAT;
     std::lock_guard<std::mutex> lock(medusa_mutex_);
@@ -126,7 +127,7 @@ int MoonrakerClientMock::sync_medusa_toolchanger_tool() {
     return medusa_.toolchanger_tool;
 }
 
-bool MoonrakerClientMock::take_medusa_swap_armed() {
+bool MoonrakerClientMock::Impl::take_medusa_swap_armed() {
     if (!is_mock_medusahc()) {
         return false;
     }
@@ -134,7 +135,7 @@ bool MoonrakerClientMock::take_medusa_swap_armed() {
     return std::exchange(medusa_.swap_armed, false);
 }
 
-nlohmann::json MoonrakerClientMock::medusa_status_json() const {
+nlohmann::json MoonrakerClientMock::Impl::medusa_status_json() const {
     const MedusaVariant variant = mock_medusa_variant();
     if (variant == MedusaVariant::NONE) {
         return nlohmann::json::object();
@@ -165,7 +166,7 @@ nlohmann::json MoonrakerClientMock::medusa_status_json() const {
     return obj;
 }
 
-nlohmann::json MoonrakerClientMock::medusa_macro_status_json() const {
+nlohmann::json MoonrakerClientMock::Impl::medusa_macro_status_json() const {
     if (mock_medusa_variant() == MedusaVariant::NONE) {
         return nlohmann::json::object();
     }
@@ -191,11 +192,11 @@ nlohmann::json MoonrakerClientMock::medusa_macro_status_json() const {
     };
 }
 
-double MoonrakerClientMock::medusa_nozzle_temp(int tool) const {
+double MoonrakerClientMock::Impl::medusa_nozzle_temp(int tool) const {
     return tool == 0 ? extruder_temp_.load() : secondary_extruder_temp(tool);
 }
 
-void MoonrakerClientMock::start_medusa_swap(int tool, bool close_after) {
+void MoonrakerClientMock::Impl::start_medusa_swap(int tool, bool close_after) {
     std::lock_guard<std::mutex> lock(medusa_mutex_);
     MedusaSim& m = medusa_;
     // The controller's _begin(): a new operation clears the last one's latch.
@@ -236,7 +237,7 @@ void MoonrakerClientMock::start_medusa_swap(int tool, bool close_after) {
                  tool >= 0 ? "swap" : "unmount", m.carriage_tool, tool);
 }
 
-void MoonrakerClientMock::medusa_fail_locked(std::string message) {
+void MoonrakerClientMock::Impl::medusa_fail_locked(std::string message) {
     spdlog::info("[MoonrakerClientMock] MedusaHC operation failed: {}", message);
     medusa_.op_failed = true;
     medusa_.last_error = std::move(message);
@@ -245,7 +246,7 @@ void MoonrakerClientMock::medusa_fail_locked(std::string message) {
     medusa_.redock_ticks = medusa_redock_notifications_;
 }
 
-void MoonrakerClientMock::medusa_place_tools_by_hand(int tool) {
+void MoonrakerClientMock::Impl::medusa_place_tools_by_hand(int tool) {
     std::lock_guard<std::mutex> lock(medusa_mutex_);
     medusa_.carriage_tool = tool;
     medusa_.stuck_dock = -1;
@@ -253,7 +254,7 @@ void MoonrakerClientMock::medusa_place_tools_by_hand(int tool) {
     spdlog::info("[MoonrakerClientMock] MedusaHC tools placed by hand: carriage T{}", tool);
 }
 
-void MoonrakerClientMock::advance_medusa_swap() {
+void MoonrakerClientMock::Impl::advance_medusa_swap() {
     bool failed = false;
     std::optional<MedusaReply> reply;
     std::string message;
@@ -374,7 +375,7 @@ void MoonrakerClientMock::advance_medusa_swap() {
     }
 }
 
-void MoonrakerClientMock::hold_medusa_reply(
+void MoonrakerClientMock::Impl::hold_medusa_reply(
     std::string script, size_t resume_at, helix::rpc_error_policy::CallerIntent intent,
     helix::SharedCallback<void(const nlohmann::json&)> success_cb,
     helix::SharedCallback<void(const MoonrakerError&)> error_cb) {
@@ -399,8 +400,9 @@ void MoonrakerClientMock::hold_medusa_reply(
                           message);
 }
 
-void MoonrakerClientMock::complete_medusa_reply(MedusaReply reply, bool failed, bool print_active,
-                                                const std::string& message) {
+void MoonrakerClientMock::Impl::complete_medusa_reply(MedusaReply reply, bool failed,
+                                                      bool print_active,
+                                                      const std::string& message) {
     spdlog::debug("[MoonrakerClientMock] MedusaHC swap reply: {}",
                   !failed        ? "ok"
                   : print_active ? "ok, print paused: " + message
@@ -425,7 +427,7 @@ void MoonrakerClientMock::complete_medusa_reply(MedusaReply reply, bool failed, 
     answer_gcode_script(reply.script, run, reply.intent, reply.success_cb, reply.error_cb);
 }
 
-nlohmann::json MoonrakerClientMock::pin_watch_status_json() const {
+nlohmann::json MoonrakerClientMock::Impl::pin_watch_status_json() const {
     const MedusaVariant variant = mock_medusa_variant();
     if (variant == MedusaVariant::NONE) {
         return nlohmann::json::object();

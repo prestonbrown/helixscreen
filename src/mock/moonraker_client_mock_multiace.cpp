@@ -4,6 +4,7 @@
 // head routes and the gcode that changes them.
 
 #include "core/text_io.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_internal.h"
 
@@ -19,7 +20,7 @@
 using namespace helix;
 using mock_internal::effective_mock_ams_env;
 
-bool MoonrakerClientMock::is_mock_multiace() const {
+bool MoonrakerClientMock::Impl::is_mock_multiace() const {
     return effective_mock_ams_env() == "multiace";
 }
 
@@ -57,7 +58,7 @@ int multiace_token(const std::string& gcode, const char* key, int fallback) {
 
 } // namespace
 
-nlohmann::json MoonrakerClientMock::multiace_status_json() const {
+nlohmann::json MoonrakerClientMock::Impl::multiace_status_json() const {
     std::lock_guard<std::mutex> lock(multiace_mutex_);
     const bool head_mode = multiace_mode_ != "multi";
     nlohmann::json ace = {
@@ -137,7 +138,7 @@ nlohmann::json MoonrakerClientMock::multiace_status_json() const {
     return ace;
 }
 
-bool MoonrakerClientMock::apply_multiace_gcode(const std::string& gcode) {
+bool MoonrakerClientMock::Impl::apply_multiace_gcode(const std::string& gcode) {
     const size_t token_end = gcode.find_first_of(" \t");
     const std::string cmd = gcode.substr(0, token_end);
     const bool load = cmd == "ACE_LOAD_HEAD";
@@ -230,7 +231,7 @@ bool MoonrakerClientMock::apply_multiace_gcode(const std::string& gcode) {
     return true;
 }
 
-void MoonrakerClientMock::read_multiace_knobs() {
+void MoonrakerClientMock::Impl::read_multiace_knobs() {
     std::lock_guard<std::mutex> lock(multiace_mutex_);
     if (const char* mode_env = std::getenv("HELIX_MOCK_MULTIACE_MODE")) {
         const std::string mode = helix::text_io::to_lower(mode_env);

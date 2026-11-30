@@ -19,6 +19,7 @@
 #include "../test_helpers/update_queue_test_access.h"
 #include "ams_backend_snapmaker.h"
 #include "core/update_queue.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_error.h"
@@ -87,7 +88,7 @@ struct NozzleFixture : public LVGLTestFixture {
         // The heads report their nozzles, as the objects query does.
         json frame = json::object();
         for (int h = 0; h < 4; ++h) {
-            const auto [diameter, type] = client.nozzle_properties(h);
+            const auto [diameter, type] = client.impl().nozzle_properties(h);
             frame[h == 0 ? std::string("extruder") : "extruder" + std::to_string(h)] = {
                 {"nozzle_diameter", diameter}, {"nozzle_volume_type", type}};
         }
@@ -114,7 +115,7 @@ struct NozzleFixture : public LVGLTestFixture {
     helix::AmsError change(int head, std::optional<double> mm,
                            std::optional<std::string> volume_type = std::nullopt,
                            helix::AmsBackend::DeviceActionDone on_done = nullptr) {
-        const auto [diameter, type] = client.nozzle_properties(head);
+        const auto [diameter, type] = client.impl().nozzle_properties(head);
         nozzle::Nozzle wanted;
         wanted.diameter = mm;
         wanted.volume_type = volume_type;
@@ -134,7 +135,7 @@ struct NozzleFixture : public LVGLTestFixture {
 
 TEST_CASE("mock: nozzle_properties keeps the firmware's checks", "[mock][snapmaker][nozzle]") {
     RecordingClient client{MoonrakerClientMock::PrinterType::SNAPMAKER_U1, 100.0};
-    REQUIRE(client.nozzle_properties(1) == std::make_pair(0.4, std::string("standard")));
+    REQUIRE(client.impl().nozzle_properties(1) == std::make_pair(0.4, std::string("standard")));
 
     SECTION("a change is stored, reported and answered with success") {
         json pushed;
@@ -146,11 +147,11 @@ TEST_CASE("mock: nozzle_properties keeps the firmware's checks", "[mock][snapmak
         CHECK(send_to_mock(client,
                            {{"extruder", 1}, {"diameter", 0.6}, {"volume_type", "high_flow"}}) ==
               json{{"state", "success"}});
-        CHECK(client.nozzle_properties(1) == std::make_pair(0.6, std::string("high_flow")));
+        CHECK(client.impl().nozzle_properties(1) == std::make_pair(0.6, std::string("high_flow")));
         CHECK(pushed ==
               json{{"extruder1", {{"nozzle_diameter", 0.6}, {"nozzle_volume_type", "high_flow"}}}});
         // The other heads are untouched.
-        CHECK(client.nozzle_properties(0) == std::make_pair(0.4, std::string("standard")));
+        CHECK(client.impl().nozzle_properties(0) == std::make_pair(0.4, std::string("standard")));
     }
     SECTION("refusals arrive inside a successful reply, with the firmware's words") {
         CHECK(send_to_mock(client, {{"diameter", 0.6}}) ==
@@ -159,20 +160,20 @@ TEST_CASE("mock: nozzle_properties keeps the firmware's checks", "[mock][snapmak
               json{{"state", "error"}, {"message", "extruder not found!"}});
         CHECK(send_to_mock(client, {{"extruder", 0}, {"diameter", 0.5}})["message"] ==
               "nozzle_diameter error: 0.5");
-        CHECK(client.nozzle_properties(0).first == 0.4);
+        CHECK(client.impl().nozzle_properties(0).first == 0.4);
     }
     SECTION("a call with no diameter is refused, even one that only changes the flow type") {
         const json reply = send_to_mock(client, {{"extruder", 1}, {"volume_type", "high_flow"}});
         CHECK(reply["state"] == "error");
         CHECK(reply["message"] ==
               "float() argument must be a string or a real number, not 'NoneType'");
-        CHECK(client.nozzle_properties(1).second == "standard");
+        CHECK(client.impl().nozzle_properties(1).second == "standard");
     }
     SECTION("a bad flow type is refused after a good diameter is already set") {
         CHECK(send_to_mock(
                   client, {{"extruder", 2}, {"diameter", 0.8}, {"volume_type", "fast"}})["state"] ==
               "error");
-        CHECK(client.nozzle_properties(2) == std::make_pair(0.8, std::string("standard")));
+        CHECK(client.impl().nozzle_properties(2) == std::make_pair(0.8, std::string("standard")));
     }
     SECTION("nothing changes while printing or paused") {
         for (int print_state : {1, 2}) {
@@ -181,7 +182,7 @@ TEST_CASE("mock: nozzle_properties keeps the firmware's checks", "[mock][snapmak
                   json{{"state", "error"},
                        {"message", "Cannot change nozzle properties during printing!"}});
         }
-        CHECK(client.nozzle_properties(0).first == 0.4);
+        CHECK(client.impl().nozzle_properties(0).first == 0.4);
         MoonrakerClientMockTestAccess::set_print_state(client, 3);
         CHECK(send_to_mock(client, {{"extruder", 0}, {"diameter", 0.6}})["state"] == "success");
     }
@@ -225,7 +226,7 @@ TEST_CASE_METHOD(NozzleFixture, "a flow pick names the head's diameter and the h
     REQUIRE(change(2, std::nullopt, "high_flow").success());
     REQUIRE(client.sent.size() == 1);
     CHECK(client.sent[0] == json{{"extruder", 2}, {"diameter", 0.4}, {"volume_type", "high_flow"}});
-    CHECK(client.nozzle_properties(2) == std::make_pair(0.4, std::string("high_flow")));
+    CHECK(client.impl().nozzle_properties(2) == std::make_pair(0.4, std::string("high_flow")));
     CHECK(user_errors() == 0);
     // The backend reports a failure itself, so the client's own error toast is off.
     CHECK(client.last_send_silent());
@@ -240,7 +241,7 @@ TEST_CASE_METHOD(NozzleFixture, "a tracked change ends when the firmware has ans
         result = r;
     };
     const auto run = [&](int head, double mm) {
-        const auto [diameter, type] = client.nozzle_properties(head);
+        const auto [diameter, type] = client.impl().nozzle_properties(head);
         nozzle::Nozzle wanted;
         wanted.diameter = mm;
         const auto params = nozzle::change_params(head, {diameter, type}, wanted);
@@ -317,7 +318,7 @@ TEST_CASE_METHOD(NozzleFixture, "a head takes one nozzle change at a time",
     SECTION("refused: the head takes the next change, and the report stands") {
         client.fire_deferred_error(nozzle::kMethod, MoonrakerError::unknown("no"));
         drain();
-        CHECK(client.nozzle_properties(2).second == "standard");
+        CHECK(client.impl().nozzle_properties(2).second == "standard");
         CHECK(backend->change_nozzle(again, nullptr).success());
     }
 }
@@ -348,7 +349,7 @@ TEST_CASE_METHOD(NozzleFixture, "a change the head did not take tells the user",
     }
     const int before = state_changes;
     REQUIRE(change(1, 0.6).success());
-    CHECK(client.nozzle_properties(1).first == 0.4);
+    CHECK(client.impl().nozzle_properties(1).first == 0.4);
     CHECK(user_errors() == 1);
     CHECK(logs.count_containing(why) >= 1);
     CHECK(state_changes > before);

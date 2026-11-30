@@ -5,6 +5,7 @@
 #include "../lvgl_test_fixture.h"
 #include "indx_contract.h"
 #include "macro_param_cache.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
 #include "printer_discovery.h"
 #include "test_helpers/scoped_env.h"
@@ -112,7 +113,7 @@ TEST_CASE("INDX mock: a change parks, picks up and records the tool before ackin
     const size_t mark = frames.mark();
     REQUIRE(mock.gcode_script("T2") == 0);
     // The macro has finished when the gcode acks: the tool is already recorded.
-    auto now = helix::indx::read_status(mock.indx_status_json());
+    auto now = helix::indx::read_status(mock.impl().indx_status_json());
     REQUIRE(now.has_value());
     CHECK(now->active_tool == 2);
     // And the park and the pickup both went out as frames, with no
@@ -173,7 +174,7 @@ TEST_CASE("INDX mock: MODE_SPORT publishes the mode", "[ams][indx][mock]") {
     CHECK(helix::indx::check_contract(mock.hardware()).has_speed_modes);
     CHECK(helix::indx::check_contract(mock.hardware()).has_cycle_all);
     REQUIRE(mock.gcode_script("MODE_SPORT") == 0);
-    auto r = helix::indx::read_status(mock.indx_status_json());
+    auto r = helix::indx::read_status(mock.impl().indx_status_json());
     REQUIRE(r.has_value());
     CHECK(r->speed_mode == "sport");
 }
@@ -181,7 +182,7 @@ TEST_CASE("INDX mock: MODE_SPORT publishes the mode", "[ams][indx][mock]") {
 TEST_CASE("INDX mock: offsets are in save_variables", "[ams][indx][mock]") {
     IndxEnv env;
     MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_TRIDENT);
-    const json vars = mock.indx_status_json()["save_variables"]["variables"];
+    const json vars = mock.impl().indx_status_json()["save_variables"]["variables"];
     CHECK(vars["t1_offset_x"].get<double>() == Catch::Approx(0.1));
     CHECK(vars["t1_offset_y"].get<double>() == Catch::Approx(-0.05));
     CHECK(vars["t0_offset_z"].get<double>() == Catch::Approx(0.0));
@@ -209,10 +210,10 @@ TEST_CASE("INDX mock: TC_CYCLE_ALL ends with the head empty and counts every cha
           "[ams][indx][mock]") {
     IndxEnv env;
     MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_TRIDENT);
-    auto before = helix::indx::read_status(mock.indx_status_json());
+    auto before = helix::indx::read_status(mock.impl().indx_status_json());
     REQUIRE(before.has_value());
     REQUIRE(mock.gcode_script("TC_CYCLE_ALL") == 0);
-    auto after = helix::indx::read_status(mock.indx_status_json());
+    auto after = helix::indx::read_status(mock.impl().indx_status_json());
     REQUIRE(after.has_value());
     CHECK(after->active_tool == -1);
     CHECK(*after->toolchange_count == *before->toolchange_count + 4);

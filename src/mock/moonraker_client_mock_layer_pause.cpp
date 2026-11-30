@@ -7,6 +7,7 @@
 
 #include "core/text_io.h"
 #include "env_knobs.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
 
 #include <spdlog/spdlog.h>
@@ -38,12 +39,12 @@ int param_int(const std::string& value, int fallback) {
 
 } // namespace
 
-bool MoonrakerClientMock::layer_pause_macros_loaded() {
+bool MoonrakerClientMock::Impl::layer_pause_macros_loaded() {
     const char* value = std::getenv("HELIX_MOCK_LAYER_PAUSE");
     return value == nullptr || env_truthy(value);
 }
 
-json MoonrakerClientMock::layer_pause_status() const {
+json MoonrakerClientMock::Impl::layer_pause_status() const {
     json status = json::object();
     if (!layer_pause_macros_loaded()) {
         return status;
@@ -57,7 +58,7 @@ json MoonrakerClientMock::layer_pause_status() const {
     return status;
 }
 
-void MoonrakerClientMock::append_layer_pause_objects(json& objects) {
+void MoonrakerClientMock::Impl::append_layer_pause_objects(json& objects) {
     if (!layer_pause_macros_loaded()) {
         return;
     }
@@ -69,7 +70,8 @@ void MoonrakerClientMock::append_layer_pause_objects(json& objects) {
 // Mirrors the client.cfg macro bodies: ENABLE defaults to 1 for NEXT_LAYER;
 // for AT_LAYER it defaults to whether LAYER was given, and LAYER keeps its
 // previous value when omitted.
-MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_layer_pause(const std::string& g) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_layer_pause(const std::string& g) {
     if (!layer_pause_macros_loaded()) {
         return std::nullopt;
     }
@@ -101,7 +103,7 @@ MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_layer_pause(const st
     return std::nullopt;
 }
 
-void MoonrakerClientMock::layer_pause_on_layer(int previous_layer, int current_layer) {
+void MoonrakerClientMock::Impl::layer_pause_on_layer(int previous_layer, int current_layer) {
     if (!layer_pause_macros_loaded() || current_layer <= previous_layer) {
         return;
     }
@@ -124,7 +126,7 @@ void MoonrakerClientMock::layer_pause_on_layer(int previous_layer, int current_l
     pause_print_internal();
 }
 
-void MoonrakerClientMock::reset_layer_pause() {
+void MoonrakerClientMock::Impl::reset_layer_pause() {
     layer_pause_next_ = false;
     layer_pause_at_enable_ = false;
     layer_pause_at_layer_ = 0;

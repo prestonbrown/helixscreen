@@ -35,6 +35,7 @@
 #include "lane_translation.h"
 #include "lvgl.h"
 #include "lvgl_ui_test_fixture.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "post_op_cooldown_manager.h"
@@ -1258,7 +1259,7 @@ TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker a head whose feeder ran empty read
     helix::ScopedEnv u1{"HELIX_MOCK_PRINTER", "snapmaker_u1"};
     helix::ScopedEnv empty{"HELIX_MOCK_U1_EMPTY_PORTS", "2"};
     MoonrakerClientMock u1_mock(MoonrakerClientMock::PrinterType::SNAPMAKER_U1, 100.0);
-    const json status = u1_mock.u1_snapswap_status_json();
+    const json status = u1_mock.impl().u1_snapswap_status_json();
     REQUIRE(status["filament_feed right"]["extruder2"]["channel_state"] == "wait_insert");
     REQUIRE(status["print_task_config"]["filament_exist"][2] == false);
 

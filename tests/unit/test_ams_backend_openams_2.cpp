@@ -23,6 +23,7 @@
 #include "filament_slot_override_store.h"
 #include "lane_source_store.h"
 #include "lvgl_ui_test_fixture.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "print_start_inputs.h"
@@ -193,7 +194,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "[ams][openams][openams_spoolman][late_links]") {
     MockPrinter mock_printer;
     mock_printer.client.set_openams_spoolman(true);
-    mock_printer.client.set_openams_spoolman_status(component_status(41, "PETG", "1F3A93"));
+    mock_printer.client.impl().set_openams_spoolman_status(component_status(41, "PETG", "1F3A93"));
     // Its lane_data is per tool: this record is tool 2's, not slot 2's.
     mock_printer.client.mock_db_set("lane_data", "lane3",
                                     json{{"lane", "2"}, {"material", "ABS"}, {"spool_id", 7}});
@@ -232,7 +233,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "[ams][openams][openams_spoolman][review]") {
     MockPrinter mock_printer;
     mock_printer.client.set_openams_spoolman(true);
-    mock_printer.client.set_openams_spoolman_status(component_status(41, "PETG", "1F3A93"));
+    mock_printer.client.impl().set_openams_spoolman_status(component_status(41, "PETG", "1F3A93"));
     mock_printer.client.mock_db_set("lane_data", "lane3",
                                     json{{"lane", "2"}, {"material", "ABS"}, {"spool_id", 7}});
     mock_printer.client.defer_next("server.openams_spoolman.status");
@@ -304,7 +305,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                 .success());
     helix::ui::UpdateQueue::instance().drain_until_empty();
 
-    const auto& edits = rig.printer.client.openams_spoolman_edits();
+    const auto& edits = rig.printer.client.impl().openams_spoolman_edits();
     REQUIRE(edits.size() == 1);
     CHECK(edits[0]["unit"] == "ams2");
     CHECK(edits[0]["bay"] == 1);
@@ -354,7 +355,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                                     : rig.edit(2, [](SlotInfo& s) { s.spoolman_id = 9; });
     CHECK_FALSE(err.success());
     CHECK_FALSE(err.partially_applied);
-    CHECK(rig.printer.client.openams_spoolman_edits().empty());
+    CHECK(rig.printer.client.impl().openams_spoolman_edits().empty());
     CHECK_FALSE(helix::ams::lane_sources(rig.reg.lane(2)).pending.has_value());
 }
 
@@ -700,7 +701,7 @@ TEST_CASE_METHOD(HelixTestFixture, "OpenAMS fleet mock publishes twelve units on
     MoonrakerClientMock client(MoonrakerClientMock::PrinterType::GENERIC_COREXY);
 
     OpenAmsHarness backend;
-    backend.feed(client.openams_status_json());
+    backend.feed(client.impl().openams_status_json());
 
     const auto info = backend.get_system_info();
     REQUIRE(info.units.size() == 12);

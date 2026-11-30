@@ -17,6 +17,7 @@
 #include "core/http_executor.h"
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_api.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
@@ -265,12 +266,13 @@ TEST_CASE_METHOD(ToolheadFixture,
     helix::nozzle_size::probe_size_command(client);
     REQUIRE(helix::nozzle_size::size_command_state() == helix::nozzle_size::CommandProbe::Present);
     set_moonraker_api(&api);
-    REQUIRE(client.nozzle_properties(0).first == Catch::Approx(0.4));
+    REQUIRE(client.impl().nozzle_properties(0).first == Catch::Approx(0.4));
 
     open({"extruder"}, {{"extruder", {{"nozzle_diameter", 0.4}}}});
     pick_and_confirm_06();
 
-    CHECK(wait_until([&client]() { return client.nozzle_properties(0).first == 0.6; }, 5000));
+    CHECK(
+        wait_until([&client]() { return client.impl().nozzle_properties(0).first == 0.6; }, 5000));
 
     set_moonraker_api(nullptr);
     helix::nozzle_size::set_size_command_state(helix::nozzle_size::CommandProbe::Unknown);
@@ -326,8 +328,8 @@ TEST_CASE_METHOD(ToolheadFixture,
         job_starts(job);
         answer_change();
 
-        CHECK_FALSE(
-            wait_until([&client]() { return client.nozzle_properties(0).first == 0.6; }, 600));
+        CHECK_FALSE(wait_until(
+            [&client]() { return client.impl().nozzle_properties(0).first == 0.6; }, 600));
 
         job_ends();
         set_moonraker_api(nullptr);
@@ -367,7 +369,7 @@ TEST_CASE_METHOD(
         return cfg && cfg->find("nozzle_diameter: 0.6") != std::string::npos;
     };
     CHECK_FALSE(wait_until(written, 600));
-    CHECK(client.nozzle_properties(0).first == Catch::Approx(0.4));
+    CHECK(client.impl().nozzle_properties(0).first == Catch::Approx(0.4));
 
     set_moonraker_api(nullptr);
     client.disconnect();
