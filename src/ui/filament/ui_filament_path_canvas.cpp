@@ -1181,12 +1181,12 @@ void ui_filament_path_canvas_set_lane_entry(lv_obj_t* obj, int32_t offset_from_s
 }
 
 // NAMESPACE_OK: the widget's C setter API, beside its siblings
-// NAMESPACE_OK: the widget's C setter API, beside its siblings
 void ui_filament_path_canvas_set_bowden_move_ms(lv_obj_t* obj, int ms) {
     if (auto* data = get_data(obj))
         data->bowden_move_ms = ms;
 }
 
+// NAMESPACE_OK: the widget's C setter API, beside its siblings
 void ui_filament_path_canvas_set_bowden_fill(lv_obj_t* obj, int percent) {
     auto* data = get_data(obj);
     const int fill = percent < 0 ? -1 : LV_MIN(percent, 100);
