@@ -67,8 +67,9 @@ Optional macros are used only when listed: `MODE_*` (all three), `TC_CYCLE_ALL`,
 ### Recognized, or not
 
 Required in `printer.objects.list`: `save_variables`, `gcode_macro TOOL_POSITIONS`,
-`gcode_macro _TOOLCHANGE_VARS`, `gcode_macro CHANGE_TOOL`, `gcode_macro PARK_TOOL`. With any
-missing, the backend still registers but reports **INDX macros not recognized**: no slots, a
+`gcode_macro _TOOLCHANGE_VARS`, `gcode_macro CHANGE_TOOL`, `gcode_macro PARK_TOOL`. On the
+INDX Suite (`indx_api` listed) `CHANGE_TOOL` is a command its Python module registers, so the
+macro is not required there. With any missing, the backend still registers but reports **INDX macros not recognized**: no slots, a
 `current_error()` naming what is missing, every operation refused, nothing sent.
 `LOAD_FILAMENT` is optional; without it Load is Manual.
 

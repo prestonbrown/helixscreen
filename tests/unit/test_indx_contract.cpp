@@ -154,6 +154,17 @@ TEST_CASE("INDX: each missing required object is named", "[ams][indx][contract]"
     }
 }
 
+TEST_CASE("INDX: the INDX Suite is recognized without a CHANGE_TOOL macro",
+          "[ams][indx][contract]") {
+    // The Suite registers CHANGE_TOOL from Python (indx_api), so the objects
+    // list has no gcode_macro for it.
+    json suite = without(indx_objects(), "gcode_macro CHANGE_TOOL");
+    suite.push_back("indx_api");
+    auto contract = indx::check_contract(discover(suite));
+    CHECK(contract.recognized);
+    CHECK(contract.missing.empty());
+}
+
 TEST_CASE("INDX: the missing objects read as one line", "[ams][indx][contract]") {
     indx::Contract c;
     CHECK(indx::missing_text(c).empty());
