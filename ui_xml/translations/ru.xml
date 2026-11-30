@@ -72,7 +72,9 @@
   <translation tag="%lu days ago_one" ru="%lu день назад"/>
   <translation tag="%lu hours ago" ru="%lu ч. назад"/>
   <translation tag="%lu min ago" ru="%lu мин. назад"/>
+  <translation tag="%s Dryer" ru="Сушилка %s"/>
   <translation tag="%s Filament" ru="%s: Филамент"/>
+  <translation tag="%s Humidity" ru="Влажность %s"/>
   <translation tag="%s has about %.0fg but %s needs about %.0fg. Start anyway?" ru="%s: осталось около %.0fг, но для %s нужно около %.0fг. Всё равно начать?"/>
   <translation tag="%s has no lane assigned. Pick one before printing." ru="Для %s не назначен канал. Выберите его перед печатью."/>
   <translation tag="%s needs filament in %s, which is empty — this print will run out." ru="Для %s нужен филамент, но %s пуст — печати не хватит филамента."/>
@@ -1570,9 +1572,11 @@
   <translation tag="Drying is already running" ru="Сушка уже идёт"/>
   <translation tag="Drying on the bed" ru="Сушка на столе"/>
   <translation tag="Drying progress and humidity for boxes, the chamber, and the bed" ru="Ход сушки и влажность боксов, камеры и стола"/>
+  <translation tag="Drying restarted" ru="Сушка перезапущена"/>
   <translation tag="Drying settings are missing" ru="Не заданы параметры сушки"/>
   <translation tag="Drying started" ru="Сушка запущена"/>
   <translation tag="Drying stopped" ru="Сушка остановлена"/>
+  <translation tag="Drying updated" ru="Сушка обновлена"/>
   <translation tag="Drying was started with no time or no temperature." ru="Сушка запущена без времени или без температуры."/>
   <translation tag="Duplicate" ru="Дублировать"/>
   <translation tag="Duplicate command in the configuration" ru="Дублирующаяся команда в конфигурации"/>
@@ -2334,6 +2338,7 @@
   <translation tag="High Flow needs a 0.4 mm nozzle" ru="Для High Flow нужно сопло 0,4 мм"/>
   <translation tag="High Fly" ru="Над облаками"/>
   <translation tag="High Water Mark" ru="Пиковое значение"/>
+  <translation tag="High-temp" ru="Высокотемп."/>
   <translation tag="Hold anywhere to cancel" ru="Удерживайте в любом месте для отмены"/>
   <translation tag="Hold slicer prints that do not fit" ru="Задерживать печать из слайсера, если файл не подходит"/>
   <translation tag="Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool." ru="Удерживайте {} плотно на головке. Защелка зафиксирует его, и он станет установленным инструментом."/>
@@ -2402,6 +2407,7 @@
   <translation tag="Hotend Fan" ru="Вентилятор хотенда"/>
   <translation tag="Hotend Heater" ru="Нагреватель хотенда"/>
   <translation tag="Hours" ru="Часы"/>
+  <translation tag="Hours left" ru="Осталось часов"/>
   <translation tag="How Z-axis movement is displayed" ru="Как отображается движение по оси Z"/>
   <translation tag="How far and how fast a lane ejects" ru="Насколько далеко и быстро извлекает канал"/>
   <translation tag="How far filament is pushed back into the box on eject" ru="Насколько далеко филамент задвигается обратно в бокс при извлечении"/>
@@ -2976,6 +2982,7 @@
   <translation tag="Matching Spools" ru="Подходящие катушки"/>
   <translation tag="Matching printers" ru="Подходящие принтеры"/>
   <translation tag="Material" ru="Материал"/>
+  <translation tag="Material Comfort" ru="Комфорт материала"/>
   <translation tag="Material Comfort:" ru="Комфорт материала:"/>
   <translation tag="Material Mismatch" ru="Несоответствие материала"/>
   <translation tag="Material Temperatures" ru="Температуры материалов"/>
@@ -4197,6 +4204,8 @@
   <translation tag="Restart Now" ru="Перезапустить сейчас"/>
   <translation tag="Restart Required" ru="Требуется перезапуск"/>
   <translation tag="Restart and try again. If it happens again, check the accelerometer cable." ru="Перезапустите и попробуйте снова. Если повторится, проверьте кабель акселерометра."/>
+  <translation tag="Restart drying?" ru="Перезапустить сушку?"/>
+  <translation tag="Restart failed" ru="Ошибка перезапуска"/>
   <translation tag="Restart failed: not connected" ru="Перезапуск не удался: нет подключения"/>
   <translation tag="Restart failed: {}" ru="Ошибка перезапуска: {}"/>
   <translation tag="Restart from the beginning to recover" ru="Чтобы восстановить печать, запустите её с начала"/>
@@ -5460,6 +5469,7 @@
   <translation tag="This device has very little RAM. Resonance calibration is memory-intensive and may cause a &quot;Timer Too Close&quot; error. Continue anyway?" ru="На этом устройстве очень мало ОЗУ. Калибровка резонансов требует много памяти и может вызвать ошибку &quot;Timer Too Close&quot;. Всё равно продолжить?"/>
   <translation tag="This doesn&apos;t match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?" ru="Это не совпадает с привязанной катушкой Spoolman. Добавить как новую катушку или обновить привязанную?"/>
   <translation tag="This doesn&apos;t match the linked Spoolman spool. Update it in Spoolman, or unlink and keep it on this slot?" ru="Не совпадает со связанной катушкой Spoolman. Обновить в Spoolman или отвязать и оставить на этом слоте?"/>
+  <translation tag="This dryer cannot change a running cycle. It stops, then starts again at {} for {} h." ru="Эта сушилка не может изменить идущий цикл. Она остановится и снова запустится при {} на {} ч."/>
   <translation tag="This dryer cannot run while filament from the unit is loaded" ru="Сушилка не может работать, пока загружен филамент из этого узла"/>
   <translation tag="This extruder runs the nonlinear model, so the tower sweeps its linear advance, not a classic K." ru="Этот экструдер работает на нелинейной модели, поэтому башня изменяет его Linear Advance, а не классический K."/>
   <translation tag="This extruder runs the nonlinear model. A classic K tower would overwrite part of it: use the Nonlinear tuner." ru="Этот экструдер использует нелинейную модель. Классическая K-башня перезапишет часть её параметров: используйте нелинейную настройку."/>
@@ -5835,6 +5845,7 @@
   <translation tag="Update Rolled Back" ru="Обновление отменено"/>
   <translation tag="Update Success" ru="Обновление успешно"/>
   <translation tag="Update complete" ru="Обновление завершено"/>
+  <translation tag="Update failed" ru="Ошибка обновления"/>
   <translation tag="Update from a Terminal" ru="Обновление через терминал"/>
   <translation tag="Update heater model?" ru="Обновить модель нагревателя?"/>
   <translation tag="Update in Spoolman" ru="Обновить в Spoolman"/>

@@ -45,7 +45,9 @@
   <translation tag="%lu days ago" ja="%lu日前"/>
   <translation tag="%lu hours ago" ja="%lu時間前"/>
   <translation tag="%lu min ago" ja="%lu分前"/>
+  <translation tag="%s Dryer" ja="%s ドライヤー"/>
   <translation tag="%s Filament" ja="%s のフィラメント"/>
+  <translation tag="%s Humidity" ja="%s 湿度"/>
   <translation tag="%s has about %.0fg but %s needs about %.0fg. Start anyway?" ja="%s の残量は約 %.0fg ですが、%s には約 %.0fg 必要です。それでも開始しますか？"/>
   <translation tag="%s has no lane assigned. Pick one before printing." ja="%s にレーンが割り当てられていません。印刷前に選択してください。"/>
   <translation tag="%s needs filament in %s, which is empty — this print will run out." ja="%s は %s のフィラメントを必要としますが、空です — この印刷は途中で切れます。"/>
@@ -1525,9 +1527,11 @@
   <translation tag="Drying is already running" ja="乾燥はすでに実行中です"/>
   <translation tag="Drying on the bed" ja="ベッドで乾燥中"/>
   <translation tag="Drying progress and humidity for boxes, the chamber, and the bed" ja="ボックス、チャンバー、ベッドの乾燥の進捗と湿度"/>
+  <translation tag="Drying restarted" ja="乾燥を再開しました"/>
   <translation tag="Drying settings are missing" ja="乾燥の設定がありません"/>
   <translation tag="Drying started" ja="乾燥を開始しました"/>
   <translation tag="Drying stopped" ja="乾燥を停止しました"/>
+  <translation tag="Drying updated" ja="乾燥を更新しました"/>
   <translation tag="Drying was started with no time or no temperature." ja="時間または温度が未設定のまま乾燥が開始されました。"/>
   <translation tag="Duplicate" ja="複製"/>
   <translation tag="Duplicate command in the configuration" ja="設定内でコマンドが重複しています"/>
@@ -2286,6 +2290,7 @@
   <translation tag="High Flow needs a 0.4 mm nozzle" ja="High Flowには0.4 mmノズルが必要です"/>
   <translation tag="High Fly" ja="雲の上"/>
   <translation tag="High Water Mark" ja="最大値"/>
+  <translation tag="High-temp" ja="高温"/>
   <translation tag="Hold anywhere to cancel" ja="どこかを長押ししてキャンセル"/>
   <translation tag="Hold slicer prints that do not fit" ja="合わないスライサーの印刷を保留"/>
   <translation tag="Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool." ja="{}をヘッドにしっかり押し当ててください。ラッチがロックし、装着中のツールになります。"/>
@@ -2354,6 +2359,7 @@
   <translation tag="Hotend Fan" ja="ホットエンドファン"/>
   <translation tag="Hotend Heater" ja="ホットエンドヒーター"/>
   <translation tag="Hours" ja="時間"/>
+  <translation tag="Hours left" ja="残り時間"/>
   <translation tag="How Z-axis movement is displayed" ja="Z軸の移動表示方法"/>
   <translation tag="How far and how fast a lane ejects" ja="レーンの取り出し距離と速度"/>
   <translation tag="How far filament is pushed back into the box on eject" ja="取り出し時にフィラメントをボックスへ押し戻す距離"/>
@@ -2928,6 +2934,7 @@
   <translation tag="Matching Spools" ja="一致するスプール"/>
   <translation tag="Matching printers" ja="一致するプリンター"/>
   <translation tag="Material" ja="素材"/>
+  <translation tag="Material Comfort" ja="素材の適合度"/>
   <translation tag="Material Comfort:" ja="素材の適合度:"/>
   <translation tag="Material Mismatch" ja="素材の不一致"/>
   <translation tag="Material Temperatures" ja="素材温度"/>
@@ -4137,6 +4144,8 @@
   <translation tag="Restart Now" ja="今すぐ再起動"/>
   <translation tag="Restart Required" ja="再起動が必要です"/>
   <translation tag="Restart and try again. If it happens again, check the accelerometer cable." ja="再起動してもう一度お試しください。再発する場合は加速度センサーのケーブルを確認してください。"/>
+  <translation tag="Restart drying?" ja="乾燥を再開しますか？"/>
+  <translation tag="Restart failed" ja="再開に失敗"/>
   <translation tag="Restart failed: not connected" ja="再起動に失敗: 未接続"/>
   <translation tag="Restart failed: {}" ja="再起動に失敗しました: {}"/>
   <translation tag="Restart from the beginning to recover" ja="復旧するには最初からやり直してください"/>
@@ -5394,6 +5403,7 @@
   <translation tag="This device has very little RAM. Resonance calibration is memory-intensive and may cause a &quot;Timer Too Close&quot; error. Continue anyway?" ja="このデバイスの RAM は非常に少ないです。共振キャリブレーションはメモリを大量に消費し、&quot;Timer Too Close&quot; エラーを引き起こす可能性があります。それでも続行しますか？"/>
   <translation tag="This doesn&apos;t match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?" ja="リンクされた Spoolman のスプールと一致しません。新しいスプールとして追加しますか、それともリンク先を一致するよう更新しますか？"/>
   <translation tag="This doesn&apos;t match the linked Spoolman spool. Update it in Spoolman, or unlink and keep it on this slot?" ja="リンクされた Spoolman スプールと一致しません。Spoolman で更新するか、リンクを解除してこのスロットに保持しますか？"/>
+  <translation tag="This dryer cannot change a running cycle. It stops, then starts again at {} for {} h." ja="このドライヤーは実行中のサイクルを変更できません。停止してから {} で {} 時間、再び開始します。"/>
   <translation tag="This dryer cannot run while filament from the unit is loaded" ja="このユニットのフィラメントが装填されている間は乾燥機を動作できません"/>
   <translation tag="This extruder runs the nonlinear model, so the tower sweeps its linear advance, not a classic K." ja="このエクストルーダーは非線形モデルを使用しているため、タワーは従来のKではなくLinear Advanceを変化させます。"/>
   <translation tag="This extruder runs the nonlinear model. A classic K tower would overwrite part of it: use the Nonlinear tuner." ja="このエクストルーダーは非線形モデルを使用しています。従来のKタワーではその一部が上書きされます。非線形チューナーを使用してください。"/>
@@ -5769,6 +5779,7 @@
   <translation tag="Update Rolled Back" ja="更新を元に戻しました"/>
   <translation tag="Update Success" ja="更新成功"/>
   <translation tag="Update complete" ja="更新が完了しました"/>
+  <translation tag="Update failed" ja="更新に失敗"/>
   <translation tag="Update from a Terminal" ja="ターミナルから更新"/>
   <translation tag="Update heater model?" ja="ヒーターモデルを更新しますか？"/>
   <translation tag="Update in Spoolman" ja="Spoolman で更新"/>

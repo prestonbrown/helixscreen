@@ -12,9 +12,11 @@
 #include "ui_ams_zone_overview_overlay.h"
 #include "ui_callback_helpers.h"
 #include "ui_component_keypad.h"
+#include "ui_dryer_halo.h"
 #include "ui_dryer_presentation.h"
 #include "ui_error_reporting.h"
 #include "ui_keyboard_manager.h"
+#include "ui_modal.h"
 #include "ui_nav.h"
 #include "ui_temperature_utils.h"
 #include "ui_unit_art.h"
@@ -32,6 +34,7 @@
 #include "core/temperature_units.h"
 #include "display_numbering.h"
 #include "display_settings_manager.h"
+#include "dryer_text.h"
 #include "filament_database.h"
 #include "filament_tube_stroker.h"
 #include "helix-xml/src/xml/lv_xml.h"
@@ -39,6 +42,7 @@
 #include "preset_materials.h"
 #include "ui/ui_widget_helpers.h"
 
+#include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
@@ -118,11 +122,13 @@ void AmsEnvironmentOverlay::init_subjects() {
             snprintf(name, sizeof(name), "ams_env_comfort_%d_text", i);
             UI_MANAGED_SUBJECT_STRING(comfort_text_[i], comfort_text_buf_[i], "", name, subjects_);
         }
-        UI_MANAGED_SUBJECT_STRING(start_stop_text_subject_, start_stop_text_buf_,
-                                  lv_tr("Start Drying"), "ams_env_overlay_start_stop_text",
-                                  subjects_);
-        UI_MANAGED_SUBJECT_STRING(preset_text_subject_, preset_text_buf_, "",
-                                  "ams_env_overlay_preset_text", subjects_);
+        UI_MANAGED_SUBJECT_STRING(preset_options_subject_, preset_options_buf_, "",
+                                  "ams_env_overlay_preset_options", subjects_);
+        UI_MANAGED_SUBJECT_INT(preset_selected_subject_, 0, "ams_env_overlay_preset_selected",
+                               subjects_);
+        UI_MANAGED_SUBJECT_INT(cycle_edited_subject_, 0, "ams_env_overlay_cycle_edited", subjects_);
+        UI_MANAGED_SUBJECT_STRING(hours_label_subject_, hours_label_buf_, lv_tr("Hours"),
+                                  "ams_env_overlay_hours_label", subjects_);
         // Zone selector + per-zone temperature ceiling.
         UI_MANAGED_SUBJECT_INT(zone_count_subject_, 0, "env_zone_count", subjects_);
         UI_MANAGED_SUBJECT_INT(zone_state_subject_, 0, "env_zone_state", subjects_);
@@ -145,6 +151,21 @@ void AmsEnvironmentOverlay::register_callbacks() {
     register_xml_callbacks({
         {"on_ams_env_start_stop_clicked",
          [](lv_event_t*) { get_ams_environment_overlay().handle_start_stop(); }},
+        {"on_ams_env_apply_clicked",
+         [](lv_event_t*) { get_ams_environment_overlay().handle_apply(); }},
+        {"on_ams_env_preset_changed",
+         [](lv_event_t* e) {
+             auto& self = get_ams_environment_overlay();
+             const int selected =
+                 static_cast<int>(lv_dropdown_get_selected(lv_event_get_target_obj(e)));
+             spdlog::debug("[AmsEnvironmentOverlay] Preset selected: {}", selected);
+             // Before a start, picking a preset by hand hands the fields back to the
+             // preset machinery. During a cycle it is an edit like any other, which
+             // keeps the refresh from walking it back to the running values.
+             self.dryer_inputs_edited_ = lv_subject_get_int(&self.drying_active_subject_) != 0;
+             self.apply_preset(selected);
+             self.publish_cycle_edited();
+         }},
         // The XML event_cb path always hands user_data through as a heap-owned string
         // (lv_obj_xml_event_cb_apply lv_strdup's it), not an encoded integer.
         {"on_zone_tab_clicked",
@@ -217,11 +238,12 @@ lv_obj_t* AmsEnvironmentOverlay::create(lv_obj_t* parent) {
         return nullptr;
     }
 
-    preset_dropdown_ = helix::ui::find_required(overlay_root_, "preset_dropdown", get_name());
     temp_input_ = helix::ui::find_required(overlay_root_, "temp_input", get_name());
     duration_input_ = helix::ui::find_required(overlay_root_, "duration_input", get_name());
     humidity_target_input_ =
         helix::ui::find_required(overlay_root_, "humidity_target_input", get_name());
+    dryer_halo_.attach(lv_obj_find_by_name(overlay_root_, "dryer_halo"),
+                       lv_obj_find_by_name(overlay_root_, "unit_art_picture"));
 
     // These fields are filled by the numeric keypad, so they opt out of the software
     // keyboard <text_input> gives every textarea by default. Without this a tap raises
@@ -229,22 +251,6 @@ lv_obj_t* AmsEnvironmentOverlay::create(lv_obj_t* parent) {
     KeyboardManager::instance().unregister_textarea(temp_input_);
     KeyboardManager::instance().unregister_textarea(duration_input_);
     KeyboardManager::instance().unregister_textarea(humidity_target_input_);
-
-    // The dropdown carries no XML event_cb, so the change handler is attached here.
-    if (preset_dropdown_) {
-        lv_obj_add_event_cb(
-            preset_dropdown_,
-            [](lv_event_t* e) {
-                auto* dropdown = lv_event_get_target_obj(e);
-                const int selected = static_cast<int>(lv_dropdown_get_selected(dropdown));
-                spdlog::debug("[AmsEnvironmentOverlay] Preset selected: {}", selected);
-                // Picking a preset by hand hands the fields back to the preset machinery.
-                auto& self = get_ams_environment_overlay();
-                self.dryer_inputs_edited_ = false;
-                self.apply_preset(selected);
-            },
-            LV_EVENT_VALUE_CHANGED, nullptr);
-    }
 
     return overlay_root_;
 }
@@ -265,13 +271,16 @@ void AmsEnvironmentOverlay::show_zone(lv_obj_t* parent_screen,
 }
 
 void AmsEnvironmentOverlay::before_show() {
+    reset_dryer_inputs();
     rebuild_tabs();
     publish_selected_zone();
-    reset_dryer_inputs();
 }
 
 void AmsEnvironmentOverlay::reset_dryer_inputs() {
     dryer_inputs_edited_ = false;
+    // A cycle already running when the page opens counts as starting now, so the
+    // fields show it.
+    cycle_was_active_ = false;
     // What shows when no loaded material picks a preset.
     if (temp_input_) {
         char buf[8];
@@ -422,6 +431,7 @@ void AmsEnvironmentOverlay::apply_dryer_keypad_value(DryerField field, float val
     }
     lv_textarea_set_text(input, buf);
     dryer_inputs_edited_ = true;
+    publish_cycle_edited();
 }
 
 void AmsEnvironmentOverlay::select_zone(size_t index) {
@@ -511,7 +521,7 @@ void AmsEnvironmentOverlay::publish_dry_gates() {
         const int gate = dry_gates_[i];
         const bool selected = std::find(deselected_dry_gates_.begin(), deselected_dry_gates_.end(),
                                         gate) == deselected_dry_gates_.end();
-        dry_gate_label_pool_.set_string(i, lane_number_text(gate));
+        dry_gate_label_pool_.set_string(i, lane_label(backend->lane_noun(), gate));
         dry_gate_selected_pool_.set_int(i, selected ? 1 : 0);
     }
     if (lv_subject_get_int(&dry_gate_count_subject_) != static_cast<int>(n)) {
@@ -628,17 +638,14 @@ void AmsEnvironmentOverlay::on_deactivating(DeactivateReason) {
     env_humidity_observer_.reset();
     dryer_active_observer_.reset();
     dryer_temp_observer_.reset();
-    if (overlay_root_) {
-        helix::ui::unit_art_set_glow(lv_obj_find_by_name(overlay_root_, "unit_art_picture"),
-                                     helix::ui::UnitArtGlow::Off);
-    }
+    dryer_halo_.update(DryerHalo::Phase::Off, false);
 
     spdlog::debug("[{}] Deactivated", get_name());
 }
 
 void AmsEnvironmentOverlay::on_ui_destroyed() {
     // select_zone() and a confirmed keypad still write the dryer inputs while closed.
-    preset_dropdown_ = nullptr;
+    dryer_halo_.detach();
     temp_input_ = nullptr;
     duration_input_ = nullptr;
     humidity_target_input_ = nullptr;
@@ -689,8 +696,7 @@ void AmsEnvironmentOverlay::publish_selected_zone() {
         lv_subject_set_int(&no_dryer_visible_subject_, 1);
         lv_subject_set_int(&humidity_target_visible_subject_, 0);
         lv_subject_set_int(&drying_active_subject_, 0);
-        helix::ui::unit_art_set_glow(lv_obj_find_by_name(overlay_root_, "unit_art_picture"),
-                                     helix::ui::UnitArtGlow::Off);
+        dryer_halo_.update(DryerHalo::Phase::Off, false);
         lv_subject_set_int(&unit_logo_visible_subject_, 0);
         lv_subject_set_int(&unit_art_visible_subject_, 0);
         lv_subject_set_int(&humidity_visible_subject_, 0);
@@ -728,13 +734,15 @@ void AmsEnvironmentOverlay::publish_selected_zone() {
     // ("Box Turtle 1", "Night Owl"), and an ordinal against the system type cannot tell
     // one from another on the screen where you pick between them.
     //
-    // The name carries the noun only when this zone actually reads humidity. A
-    // temp-only dryer titled "... Humidity" promises a number the card does not show,
-    // so those fall back to the bare name and let the readouts say what is measured.
+    // A unit with a heater is its dryer: "ACE Pro Dryer". Without one, a humidity
+    // sensor is what the page shows ("Box Turtle Humidity"); a box with neither keeps
+    // the bare name rather than promise a number the card does not show. One key each
+    // with the name inside, so a translation can place it.
     const std::string label = zone_display_label(zone, lv_tr("Unit"), slot_noun, type_name);
-    if (zone.env.has_humidity) {
-        snprintf(title_text_buf_, sizeof(title_text_buf_), "%s %s", label.c_str(),
-                 lv_tr("Humidity"));
+    if (zone.dryer.supported) {
+        snprintf(title_text_buf_, sizeof(title_text_buf_), lv_tr("%s Dryer"), label.c_str());
+    } else if (zone.env.has_humidity) {
+        snprintf(title_text_buf_, sizeof(title_text_buf_), lv_tr("%s Humidity"), label.c_str());
     } else {
         snprintf(title_text_buf_, sizeof(title_text_buf_), "%s", label.c_str());
     }
@@ -850,13 +858,19 @@ void AmsEnvironmentOverlay::publish_selected_zone() {
     // Drying active state
     lv_subject_set_int(&drying_active_subject_, dryer.active ? 1 : 0);
 
-    // A closed overlay can still publish, and a queued zone is waiting for the heater.
-    const bool heating_now = is_visible() && has_art && dryer.active &&
-                             zone.state != helix::printer::ZoneDryingState::Queued;
-    helix::ui::unit_art_set_glow(
-        unit_art, helix::ui::unit_art_glow_for(
-                      heating_now, DisplaySettingsManager::instance().get_animations_enabled(),
-                      helix::ui::reduced_effects()));
+    // The halo breathes behind the unit drawing while it dries: brighter while the dryer
+    // climbs to its target, dimmer while it holds there. A logo gets none: behind a mark
+    // it reads as a box. A closed overlay can still publish, and a queued zone is waiting
+    // for the heater.
+    const bool drying_now = is_visible() && has_art && dryer.active &&
+                            zone.state != helix::printer::ZoneDryingState::Queued;
+    const bool climbing = dryer.phase == DryingPhase::Heating ||
+                          (dryer.phase == DryingPhase::Unknown && !dryer.is_at_temp(3.0f));
+    dryer_halo_.update(!drying_now ? DryerHalo::Phase::Off
+                       : climbing  ? DryerHalo::Phase::Heating
+                                   : DryerHalo::Phase::Holding,
+                       DisplaySettingsManager::instance().get_animations_enabled() &&
+                           !helix::ui::reduced_effects());
 
     if (dryer.active) {
         snprintf(drying_text_buf_, sizeof(drying_text_buf_), "%s",
@@ -866,13 +880,7 @@ void AmsEnvironmentOverlay::publish_selected_zone() {
         int progress = dryer.get_progress_pct();
         // Negative when the cycle's length is unknown; the bar hides on it.
         lv_subject_set_int(&drying_progress_subject_, progress);
-
-        // Button text when drying
-        snprintf(start_stop_text_buf_, sizeof(start_stop_text_buf_), "%s", lv_tr("Stop Drying"));
-    } else {
-        snprintf(start_stop_text_buf_, sizeof(start_stop_text_buf_), "%s", lv_tr("Start Drying"));
     }
-    lv_subject_set_string(&start_stop_text_subject_, start_stop_text_buf_);
 
     // Material comfort ranges
     update_comfort_text(humidity_pct);
@@ -896,12 +904,21 @@ void AmsEnvironmentOverlay::publish_selected_zone() {
     // user typed is left alone: refresh() runs on every dryer and environment change,
     // and auto-selecting over it would walk the field back to the preset within a
     // second of them entering it.
+    // While a cycle runs the fields show it: filled when it starts (or when the page
+    // opens on one) and kept current until the user edits a value.
     if (dryer.supported) {
         populate_presets();
-        if (!dryer_inputs_edited_) {
+        if (dryer.active && (!cycle_was_active_ || !dryer_inputs_edited_)) {
+            show_cycle_in_inputs(dryer);
+        } else if (!dryer.active && !dryer_inputs_edited_) {
             auto_select_preset();
         }
     }
+    cycle_was_active_ = dryer.supported && dryer.active;
+    snprintf(hours_label_buf_, sizeof(hours_label_buf_), "%s",
+             cycle_was_active_ ? lv_tr("Hours left") : lv_tr("Hours"));
+    lv_subject_set_string(&hours_label_subject_, hours_label_buf_);
+    publish_cycle_edited();
 
     // Cross-unit affordance: reached from the overview, Back is already the way to the
     // list, so offering a second route would stack a duplicate.
@@ -1006,37 +1023,35 @@ void AmsEnvironmentOverlay::update_comfort_text(float humidity_pct) {
 
 void AmsEnvironmentOverlay::populate_presets() {
     AmsBackend* backend = AmsState::instance().get_backend();
-    if (!backend || !preset_dropdown_) {
+    if (!backend) {
         return;
     }
 
     const IDryer* const drier = backend->as<IDryer>();
     cached_presets_ = drier ? drier->get_drying_presets() : get_default_drying_presets();
 
-    // The box's max settable temp clamps both the dropdown label and the applied
-    // value, so a preset whose nominal dry temp exceeds this box's ceiling (e.g.
-    // PA at 70°C on a 65°C box) displays and sends the same clamped value.
-    DryerInfo dryer = helix::dryer_info(*backend, acting_unit_index());
+    // The box's max settable temp clamps both the label and the applied value, so a
+    // preset whose nominal dry temp exceeds this box's ceiling (e.g. PA at 70°C on a
+    // 65°C box) displays and sends the same clamped value.
+    const DryerInfo dryer = helix::dryer_info(*backend, acting_unit_index());
 
-    // Build dropdown options string (newline-separated)
     std::string options;
     for (const auto& preset : cached_presets_) {
         if (!options.empty()) {
             options += '\n';
         }
-        char buf[64];
-        snprintf(buf, sizeof(buf), "%s %s/%sh", preset.name.c_str(),
-                 helix::units::format_display_temp(dryer.clamp_temp(preset.temp_c)).c_str(),
-                 format_duration_hours(preset.duration_min).c_str());
-        options += buf;
+        options +=
+            drying_preset_label(preset.name, dryer.clamp_temp(preset.temp_c), preset.duration_min);
     }
-
-    // Setting the options resets the selection; refresh() runs on every dryer change,
-    // so keep the preset the user is looking at.
-    const uint32_t selected = lv_dropdown_get_selected(preset_dropdown_);
-    lv_dropdown_set_options(preset_dropdown_, options.c_str());
-    if (selected < cached_presets_.size()) {
-        lv_dropdown_set_selected(preset_dropdown_, selected);
+    // refresh() runs on every dryer change; an unchanged list keeps the dropdown, and
+    // the preset the user is looking at, as they are.
+    if (options != preset_options_buf_) {
+        snprintf(preset_options_buf_, sizeof(preset_options_buf_), "%s", options.c_str());
+        lv_subject_set_string(&preset_options_subject_, preset_options_buf_);
+        if (lv_subject_get_int(&preset_selected_subject_) >=
+            static_cast<int>(cached_presets_.size())) {
+            lv_subject_set_int(&preset_selected_subject_, 0);
+        }
     }
 
     spdlog::debug("[{}] Populated {} presets", get_name(), cached_presets_.size());
@@ -1071,7 +1086,7 @@ void AmsEnvironmentOverlay::apply_preset(int index) {
 }
 
 void AmsEnvironmentOverlay::auto_select_preset() {
-    if (cached_presets_.empty() || !preset_dropdown_) {
+    if (cached_presets_.empty()) {
         return;
     }
 
@@ -1110,7 +1125,7 @@ void AmsEnvironmentOverlay::auto_select_preset() {
 
     if (best_match_name.empty()) {
         // No loaded material picks one: the fields follow the preset the dropdown shows.
-        apply_preset(static_cast<int>(lv_dropdown_get_selected(preset_dropdown_)));
+        apply_preset(lv_subject_get_int(&preset_selected_subject_));
         return;
     }
 
@@ -1126,7 +1141,7 @@ void AmsEnvironmentOverlay::auto_select_preset() {
     }
 
     if (best_idx >= 0) {
-        lv_dropdown_set_selected(preset_dropdown_, static_cast<uint32_t>(best_idx));
+        lv_subject_set_int(&preset_selected_subject_, best_idx);
         apply_preset(best_idx);
         spdlog::debug("[{}] Auto-selected preset '{}' for loaded material '{}' (dry temp {}°C)",
                       get_name(), cached_presets_[best_idx].name, best_match_name, lowest_dry_temp);
@@ -1184,72 +1199,199 @@ void AmsEnvironmentOverlay::handle_start_stop() {
                     helix::ui::notify_ams_error(result, lv_tr("Stop failed"));
                 }
             }
+        } else if (unit < 0) {
+            spdlog::warn("[AmsEnvironmentOverlay] Cannot start drying - zone '{}' cannot be "
+                         "attributed to a unit",
+                         zone_id);
         } else {
-            // Start drying with textarea values, clamped to backend limits.
-            // The duration field shows hours; every backend takes minutes.
-            float temp_c = static_cast<float>(kDefaultDryerTempC);
-            int duration_min = kDefaultDryerDurationMin;
-
-            if (temp_input_) {
-                const char* text = lv_textarea_get_text(temp_input_);
-                if (text && text[0])
-                    temp_c = static_cast<float>(helix::units::display_temp_to_celsius(atoi(text)));
-            }
-            if (duration_input_) {
-                duration_min = parse_duration_hours(lv_textarea_get_text(duration_input_))
-                                   .value_or(duration_min);
-            }
-            // Blank, or a dryer that takes no target, sends the plain temp + time command,
-            // and the printer applies its own default target, if it has one.
-            float humidity_pct = 0.0f;
-            if (humidity_target_input_) {
-                const char* text = lv_textarea_get_text(humidity_target_input_);
-                if (text && text[0])
-                    humidity_pct = static_cast<float>(atoi(text));
-            }
-            const std::optional<float> humidity_target = dryer.humidity_target(humidity_pct);
-
-            // Clamp temperature to backend-reported limits
-            if (temp_c < dryer.min_temp_c)
-                temp_c = dryer.min_temp_c;
-            if (temp_c > dryer.max_temp_c)
-                temp_c = dryer.max_temp_c;
-
-            // Clamp duration to backend limit
-            if (duration_min > dryer.max_duration_min)
-                duration_min = dryer.max_duration_min;
-            if (duration_min <= 0)
-                duration_min = 240;
-
-            if (unit < 0) {
-                spdlog::warn("[AmsEnvironmentOverlay] Cannot start drying - zone '{}' cannot be "
-                             "attributed to a unit",
-                             zone_id);
+            const DryingRequest request = request_from_inputs(dryer, unit);
+            spdlog::info("[AmsEnvironmentOverlay] Starting drying: {}°C for {}min, humidity "
+                         "target {}",
+                         request.temp_c, request.duration_min,
+                         request.humidity_pct ? *request.humidity_pct : 0.0f);
+            AmsError result = drier ? drier->start_drying_request(request)
+                                    : AmsErrorHelper::not_supported("Dryer");
+            if (result.success()) {
+                NOTIFY_INFO("{}", lv_tr("Drying started"));
             } else {
-                spdlog::info("[AmsEnvironmentOverlay] Starting drying: {}°C for {}min, humidity "
-                             "target {}",
-                             temp_c, duration_min, humidity_target ? *humidity_target : 0.0f);
-
-                DryingRequest request;
-                request.temp_c = temp_c;
-                request.duration_min = duration_min;
-                request.humidity_pct = humidity_target;
-                request.unit = unit;
-                request.gates = selected_dry_gates();
-                request.rotate =
-                    dry_rotate_ && lv_subject_get_int(&dry_rotate_visible_subject_) != 0;
-                AmsError result = drier ? drier->start_drying_request(request)
-                                        : AmsErrorHelper::not_supported("Dryer");
-                if (result.success()) {
-                    NOTIFY_INFO("{}", lv_tr("Drying started"));
-                } else {
-                    helix::ui::notify_ams_error(result, lv_tr("Start failed"));
-                }
+                helix::ui::notify_ams_error(result, lv_tr("Start failed"));
             }
         }
 
         refresh();
     }
+}
+
+DryingRequest AmsEnvironmentOverlay::request_from_inputs(const DryerInfo& dryer, int unit) const {
+    // The duration field shows hours; every backend takes minutes.
+    float temp_c = static_cast<float>(kDefaultDryerTempC);
+    int duration_min = kDefaultDryerDurationMin;
+    if (temp_input_) {
+        const char* text = lv_textarea_get_text(temp_input_);
+        if (text && text[0])
+            temp_c = static_cast<float>(helix::units::display_temp_to_celsius(atoi(text)));
+    }
+    if (duration_input_) {
+        duration_min =
+            parse_duration_hours(lv_textarea_get_text(duration_input_)).value_or(duration_min);
+    }
+    // Blank, or a dryer that takes no target, sends the plain temp + time command, and
+    // the printer applies its own default target, if it has one.
+    float humidity_pct = 0.0f;
+    if (humidity_target_input_) {
+        const char* text = lv_textarea_get_text(humidity_target_input_);
+        if (text && text[0])
+            humidity_pct = static_cast<float>(atoi(text));
+    }
+
+    temp_c = dryer.clamp_temp(temp_c);
+    duration_min = std::min(duration_min, dryer.max_duration_min);
+    if (duration_min <= 0)
+        duration_min = kDefaultDryerDurationMin;
+
+    DryingRequest request;
+    request.temp_c = temp_c;
+    request.duration_min = duration_min;
+    request.humidity_pct = dryer.humidity_target(humidity_pct);
+    request.unit = unit;
+    request.gates = selected_dry_gates();
+    request.rotate = dry_rotate_ && lv_subject_get_int(&dry_rotate_visible_subject_) != 0;
+    return request;
+}
+
+void AmsEnvironmentOverlay::show_cycle_in_inputs(const DryerInfo& dryer) {
+    char buf[16] = "";
+    if (temp_input_ && dryer.target_temp_c > 0.0f) {
+        snprintf(buf, sizeof(buf), "%d",
+                 helix::units::to_display_temp_whole(
+                     static_cast<int>(std::lround(dryer.target_temp_c))));
+        lv_textarea_set_text(temp_input_, buf);
+    }
+    // The time left to a tenth of an hour: the field reads "3.9", not a countdown's
+    // "3.98" that changes every minute.
+    constexpr int kTenthHourMin = 6;
+    const int left = dryer.remaining_min > 0 ? dryer.remaining_min : dryer.duration_min;
+    const int minutes = std::max(
+        kTenthHourMin,
+        static_cast<int>(std::lround(left / static_cast<double>(kTenthHourMin))) * kTenthHourMin);
+    if (duration_input_ && left > 0) {
+        lv_textarea_set_text(duration_input_, format_duration_hours(minutes).c_str());
+    }
+    // The running cycle's own humidity target is not reported; blank keeps it.
+    if (humidity_target_input_) {
+        lv_textarea_set_text(humidity_target_input_, "");
+    }
+    cycle_temp_text_ = temp_input_ ? lv_textarea_get_text(temp_input_) : "";
+    cycle_duration_text_ = duration_input_ ? lv_textarea_get_text(duration_input_) : "";
+    dryer_inputs_edited_ = false;
+
+    // The preset that runs this cycle, when one does: its temperature, and its length
+    // where the dryer reports the cycle's.
+    const int target = static_cast<int>(std::lround(dryer.target_temp_c));
+    int match = -1;
+    for (int i = 0; i < static_cast<int>(cached_presets_.size()); ++i) {
+        const auto& p = cached_presets_[static_cast<size_t>(i)];
+        if (static_cast<int>(std::lround(dryer.clamp_temp(p.temp_c))) != target) {
+            continue;
+        }
+        if (match < 0 || p.duration_min == dryer.duration_min) {
+            match = i;
+        }
+    }
+    if (match >= 0) {
+        lv_subject_set_int(&preset_selected_subject_, match);
+    }
+}
+
+void AmsEnvironmentOverlay::publish_cycle_edited() {
+    bool edited = false;
+    if (lv_subject_get_int(&drying_active_subject_) != 0) {
+        const char* temp = temp_input_ ? lv_textarea_get_text(temp_input_) : "";
+        const char* duration = duration_input_ ? lv_textarea_get_text(duration_input_) : "";
+        const char* humidity =
+            humidity_target_input_ ? lv_textarea_get_text(humidity_target_input_) : "";
+        edited = cycle_temp_text_ != temp || cycle_duration_text_ != duration ||
+                 (humidity && humidity[0]);
+    }
+    if (lv_subject_get_int(&cycle_edited_subject_) != (edited ? 1 : 0)) {
+        lv_subject_set_int(&cycle_edited_subject_, edited ? 1 : 0);
+    }
+}
+
+void AmsEnvironmentOverlay::handle_apply() {
+    AmsBackend* backend = AmsState::instance().get_backend();
+    const int unit = acting_unit_index();
+    IDryer* const drier = backend ? backend->as<IDryer>() : nullptr;
+    if (!drier || unit < 0) {
+        return;
+    }
+    const DryerInfo dryer = helix::dryer_info(*backend, unit);
+    if (!dryer.active) {
+        return;
+    }
+    DryingRequest request = request_from_inputs(dryer, unit);
+    const bool temp_changed = std::lround(request.temp_c) != std::lround(dryer.target_temp_c);
+    const bool duration_changed =
+        duration_input_ && cycle_duration_text_ != lv_textarea_get_text(duration_input_);
+    if (!duration_changed) {
+        // An untouched duration restarts on what is left, never on the whole session.
+        request.duration_min = dryer.remaining_min > 0 ? dryer.remaining_min : dryer.duration_min;
+    }
+
+    const bool in_place = !request.humidity_pct && (!temp_changed || dryer.supports_live_temp) &&
+                          (!duration_changed || dryer.supports_live_duration);
+    if (in_place) {
+        const AmsError result =
+            drier->update_drying(temp_changed ? request.temp_c : -1.0f,
+                                 duration_changed ? request.duration_min : -1, -1, unit);
+        if (result.success()) {
+            spdlog::info("[AmsEnvironmentOverlay] Running cycle updated in place: {}°C, {}min",
+                         request.temp_c, request.duration_min);
+            NOTIFY_INFO("{}", lv_tr("Drying updated"));
+            dryer_inputs_edited_ = false;
+            cycle_was_active_ = false;
+            refresh();
+            return;
+        }
+        if (result.result != AmsResult::NOT_SUPPORTED) {
+            helix::ui::notify_ams_error(result, lv_tr("Update failed"));
+            return;
+        }
+    }
+
+    // The dryer cannot take this change while it runs: the cycle stops and starts again.
+    const std::string message = fmt::format(
+        fmt::runtime(lv_tr("This dryer cannot change a running cycle. It stops, then starts "
+                           "again at {} for {} h.")),
+        helix::units::format_display_temp(static_cast<int>(std::lround(request.temp_c))),
+        format_duration_hours(request.duration_min));
+    ConfirmOptions opts;
+    opts.owner_token = lifetime_.token();
+    modal_confirm(
+        lv_tr("Restart drying?"), message.c_str(), ModalSeverity::Warning, lv_tr("Restart"),
+        [request] { get_ams_environment_overlay().restart_cycle(request); }, opts);
+}
+
+void AmsEnvironmentOverlay::restart_cycle(const DryingRequest& request) {
+    AmsBackend* backend = AmsState::instance().get_backend();
+    IDryer* const drier = backend ? backend->as<IDryer>() : nullptr;
+    if (!drier) {
+        return;
+    }
+    spdlog::info("[AmsEnvironmentOverlay] Restarting drying: {}°C for {}min", request.temp_c,
+                 request.duration_min);
+    AmsError result = drier->stop_drying_gates(request.unit, request.gates);
+    if (result.success()) {
+        result = drier->start_drying_request(request);
+    }
+    if (result.success()) {
+        NOTIFY_INFO("{}", lv_tr("Drying restarted"));
+    } else {
+        helix::ui::notify_ams_error(result, lv_tr("Restart failed"));
+    }
+    dryer_inputs_edited_ = false;
+    cycle_was_active_ = false;
+    refresh();
 }
 
 void open_environment_for_unit(int unit_index) {

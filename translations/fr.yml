@@ -57,7 +57,9 @@ translations:
   '%lu days ago': il y a %lu jours
   '%lu hours ago': il y a %lu heures
   '%lu min ago': il y a %lu min
+  '%s Dryer': 'Sécheur %s'
   '%s Filament': '%s : Filament'
+  '%s Humidity': 'Humidité %s'
   '%s has about %.0fg but %s needs about %.0fg. Start anyway?': '%s contient environ %.0fg mais %s nécessite environ %.0fg. Démarrer quand même ?'
   '%s has no lane assigned. Pick one before printing.': '%s n''a aucune voie attribuée. Choisissez-en une avant d''imprimer.'
   '%s needs filament in %s, which is empty — this print will run out.': '%s nécessite du filament dans %s, qui est vide — cette impression manquera de filament.'
@@ -1635,9 +1637,11 @@ translations:
   Drying on the bed: Séchage sur le plateau
 
   Drying progress and humidity for boxes, the chamber, and the bed: 'Progression du séchage et humidité des boîtes, de l''enceinte et du plateau'
+  Drying restarted: 'Séchage redémarré'
   Drying settings are missing: Paramètres de séchage manquants
   Drying started: Séchage démarré
   Drying stopped: Séchage arrêté
+  Drying updated: 'Séchage mis à jour'
   Drying was started with no time or no temperature.: Le séchage a été lancé sans durée ou sans température.
   Duplicate: Dupliquer
   Duplicate command in the configuration: 'Commande en double dans la configuration'
@@ -2407,6 +2411,7 @@ translations:
   High Flow needs a 0.4 mm nozzle: "High Flow nécessite une buse de 0,4 mm"
   High Fly: 'Au-dessus des nuages'
   High Water Mark: Pic d'utilisation
+  High-temp: 'Haute température'
   Hold anywhere to cancel: Maintenez n'importe où pour annuler
   Hold slicer prints that do not fit: 'Retenir les impressions du trancheur qui ne conviennent pas'
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: Maintenez {} bien en place sur la tête. Le verrou se ferme dessus et il devient l'outil monté.
@@ -2475,6 +2480,7 @@ translations:
   Hotend Fan: Ventilateur du hotend
   Hotend Heater: Chauffage du hotend
   Hours: Heures
+  Hours left: 'Heures restantes'
   How Z-axis movement is displayed: Mode d'affichage du mouvement de l'axe Z
   How far and how fast a lane ejects: "Distance et vitesse d'éjection d'une voie"
   How far filament is pushed back into the box on eject: "Distance de recul du filament dans la boîte à l'éjection"
@@ -3072,6 +3078,7 @@ translations:
   Matching Spools: Bobines correspondantes
   Matching printers: Imprimantes correspondantes
   Material: Matériau
+  Material Comfort: 'Confort du matériau'
   'Material Comfort:': 'Confort du matériau :'
   Material Mismatch: Matériau incompatible
   Material Temperatures: Températures des matériaux
@@ -4293,6 +4300,8 @@ translations:
   Restart Now: Redémarrer maintenant
   Restart Required: Redémarrage requis
   Restart and try again. If it happens again, check the accelerometer cable.: 'Redémarrez et réessayez. Si cela se reproduit, vérifiez le câble de l''accéléromètre.'
+  Restart drying?: 'Redémarrer le séchage ?'
+  Restart failed: 'Échec du redémarrage'
   'Restart failed: not connected': 'Échec du redémarrage : non connecté'
   'Restart failed: {}': 'Échec du redémarrage : {}'
   Restart from the beginning to recover: Relancez depuis le début pour récupérer l'impression
@@ -5620,6 +5629,7 @@ translations:
   ? This device has very little RAM. Resonance calibration is memory-intensive and may cause a "Timer Too Close" error. Continue anyway?
   : Cet appareil dispose de très peu de RAM. La calibration de résonance est gourmande en mémoire et peut provoquer une erreur "Timer Too Close". Continuer quand même ?
   This doesn't match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?: Cela ne correspond pas à la bobine Spoolman liée. L'ajouter comme nouvelle bobine, ou mettre à jour la bobine liée pour correspondre ?
+  This dryer cannot change a running cycle. It stops, then starts again at {} for {} h.: 'Ce sécheur ne peut pas modifier un cycle en cours. Il s''arrête, puis redémarre à {} pendant {} h.'
   This dryer cannot run while filament from the unit is loaded: 'Ce séchoir ne peut pas fonctionner tant que du filament de l''unité est chargé'
   Failed to start. See the Moonraker log.: "Échec du démarrage. Voir le journal de Moonraker."
   This extruder runs the nonlinear model, so the tower sweeps its linear advance, not a classic K.: "Cet extrudeur utilise le modèle non linéaire : la tour fait varier son Linear Advance, pas un K classique."
@@ -6013,6 +6023,7 @@ translations:
   Update Rolled Back: Mise à jour annulée
   Update Success: Mise à jour réussie
   Update complete: 'Mise à jour terminée'
+  Update failed: 'Échec de la mise à jour'
   Update from a Terminal: Mettre à jour depuis un terminal
   Update installed!: Mise à jour installée !
   Update printer software and firmware: 'Mettre à jour les logiciels et le firmware de l''imprimante'

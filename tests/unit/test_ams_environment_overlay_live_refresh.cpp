@@ -10,6 +10,7 @@
  */
 
 #include "ui_ams_environment_overlay.h"
+#include "ui_dryer_halo.h"
 #include "ui_unit_art.h"
 
 #include "../lvgl_ui_test_fixture.h"
@@ -27,8 +28,8 @@
 
 using namespace helix;
 
-TEST_CASE_METHOD(LVGLUITestFixture, "The dryer page glows only while its unit is drying",
-                 "[ams][unit-art][glow]") {
+TEST_CASE_METHOD(LVGLUITestFixture, "The dryer page's halo breathes only while its unit dries",
+                 "[ams][unit-art][glow][dryer_halo]") {
     using helix::ui::get_ams_environment_overlay;
     auto& display = DisplaySettingsManager::instance();
     const bool prev_animations = display.get_animations_enabled();
@@ -51,52 +52,78 @@ TEST_CASE_METHOD(LVGLUITestFixture, "The dryer page glows only while its unit is
     REQUIRE(root != nullptr);
     lv_obj_t* art = lv_obj_find_by_name(root, "unit_art_picture");
     REQUIRE(art != nullptr);
+    const auto& halo = overlay.dryer_halo();
+    // Shown, as a push leaves it: the halo runs nothing on a hidden page.
+    lv_obj_set_hidden(root, false);
 
     const auto drain = [this]() {
         helix::ui::UpdateQueue::instance().drain();
         process_lvgl(10);
     };
-    const auto glow_is_on = [art]() {
+    // The halo replaces the drawing's own pulsing glow on this page.
+    const auto art_glow_on = [art]() {
         lv_obj_t* glow = helix::ui::unit_art_glow_obj(art);
         return glow && !lv_obj_is_hidden(glow);
     };
 
     overlay.on_activate();
     drain();
-    REQUIRE(helix::ui::unit_art_is_flattened(art));
-    CHECK_FALSE(glow_is_on());
+    CHECK_FALSE(halo.animating());
+    CHECK(halo.opacity() == LV_OPA_TRANSP);
 
     REQUIRE(backend->start_drying(55.0f, 240, -1, 0).success());
     overlay.refresh();
     drain();
-    REQUIRE(glow_is_on());
-    lv_obj_t* glow = helix::ui::unit_art_glow_obj(art);
-    CHECK(lv_anim_get(glow, nullptr) != nullptr);
+    CHECK(halo.animating());
+    CHECK(halo.opacity() > LV_OPA_TRANSP);
+    CHECK_FALSE(art_glow_on());
 
+    // Animations off: drawn once, no timer.
     display.set_animations_enabled(false);
     overlay.refresh(); // the setting applies at the next publish
     drain();
-    CHECK(glow_is_on());
-    CHECK(lv_anim_get(glow, nullptr) == nullptr);
+    CHECK_FALSE(halo.animating());
+    CHECK(halo.opacity() > LV_OPA_TRANSP);
     display.set_animations_enabled(true);
-    overlay.refresh(); // the setting applies at the next publish
+    overlay.refresh();
     drain();
-    CHECK(lv_anim_get(glow, nullptr) != nullptr);
+    CHECK(halo.animating());
+
+    // A hidden picture runs nothing.
+    lv_obj_t* stage = lv_obj_find_by_name(root, "dryer_art_stage");
+    REQUIRE(stage != nullptr);
+    lv_obj_set_hidden(stage, true);
+    overlay.refresh();
+    drain();
+    CHECK_FALSE(halo.animating());
+    lv_obj_set_hidden(stage, false);
+    overlay.refresh();
+    drain();
+    CHECK(halo.animating());
 
     overlay.on_deactivate(DeactivateReason::NavigateAway);
     drain();
-    CHECK_FALSE(glow_is_on());
-    CHECK(lv_anim_get(glow, nullptr) == nullptr);
+    CHECK_FALSE(halo.animating());
     overlay.refresh(); // select_zone() and the keypad still publish on a closed overlay
-    CHECK_FALSE(glow_is_on());
+    CHECK_FALSE(halo.animating());
 
     overlay.on_activate();
     drain();
-    REQUIRE(glow_is_on());
+    REQUIRE(halo.animating());
     REQUIRE(backend->stop_drying(0).success());
     overlay.refresh();
     drain();
-    CHECK_FALSE(glow_is_on());
+    CHECK_FALSE(halo.animating());
+    CHECK(halo.opacity() == LV_OPA_TRANSP);
+
+    // Destroying the widgets while drying leaves no timer behind.
+    REQUIRE(backend->start_drying(55.0f, 240, -1, 0).success());
+    overlay.refresh();
+    drain();
+    REQUIRE(halo.animating());
+    lv_obj_delete(root);
+    drain();
+    CHECK_FALSE(halo.animating());
 
     overlay.on_deactivate(DeactivateReason::NavigateAway);
     drain();
@@ -142,11 +169,12 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     overlay.refresh();
     helix::ui::UpdateQueue::instance().drain();
     REQUIRE(lv_dropdown_get_option_count(dropdown) > 1);
-    // "PLA 45°C/4h": the field holds the same temperature the label names.
+    // "PLA · 45°C · 4h": the field holds the same temperature the label names.
     CHECK(shown_preset().find(" " + temp_text()) != std::string::npos);
 
     // A refresh keeps the preset the user picked.
     lv_dropdown_set_selected(dropdown, 1);
+    lv_obj_send_event(dropdown, LV_EVENT_VALUE_CHANGED, nullptr);
     overlay.refresh();
     helix::ui::UpdateQueue::instance().drain();
     CHECK(lv_dropdown_get_selected(dropdown) == 1);

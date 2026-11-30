@@ -165,7 +165,7 @@ struct DryerKeypadFixture : LVGLUITestFixture {
 };
 
 void press_start() {
-    lv_obj_send_event(find_widget("btn_start_stop"), LV_EVENT_CLICKED, nullptr);
+    lv_obj_send_event(find_widget("btn_start"), LV_EVENT_CLICKED, nullptr);
 }
 
 } // namespace
@@ -362,7 +362,7 @@ TEST_CASE_METHOD(XMLTestFixture, "A preset's fractional hours reach its label an
 
     lv_obj_t* dropdown = find_widget("preset_dropdown");
     CHECK_THAT(std::string(lv_dropdown_get_options(dropdown)),
-               Catch::Matchers::ContainsSubstring("/1.5h"));
+               Catch::Matchers::ContainsSubstring("\xC2\xB7 1.5h"));
 
     lv_obj_t* duration = find_widget("duration_input");
     lv_textarea_set_text(duration, "");
@@ -387,7 +387,7 @@ TEST_CASE_METHOD(XMLTestFixture, "A running dry shows its phase and time left",
 
     lv_subject_t* text = lv_xml_get_subject(nullptr, "ams_env_overlay_drying_text");
     REQUIRE(text != nullptr);
-    CHECK(std::string(lv_subject_get_string(text)) == "Drying: 3:25 left");
+    CHECK(std::string(lv_subject_get_string(text)) == "Drying \xC2\xB7 3:25 left");
 
     reset_overlay_singleton();
 }

@@ -1174,12 +1174,12 @@ TEST_CASE_METHOD(ChamberOverlayFixture, "chamber dryer row follows the cycle",
 
     SECTION("a running cycle shows its readout and Stop") {
         set_xml_int("chamber_dryer_active", 1);
-        set_xml_string("chamber_dryer_text", "41/55°C  3:12 left");
+        set_xml_string("chamber_dryer_text", "41/55°C \xC2\xB7 3:12 left");
         helix::ui::UpdateQueue::instance().drain();
         CHECK(hidden(start));
         CHECK_FALSE(hidden(stop));
         CHECK_FALSE(hidden(text));
-        CHECK(std::string(lv_label_get_text(text)) == "41/55°C  3:12 left");
+        CHECK(std::string(lv_label_get_text(text)) == "41/55°C \xC2\xB7 3:12 left");
     }
 
     SECTION("Start is disabled while the machine may not move or the appliance is offline") {
@@ -1224,7 +1224,7 @@ TEST_CASE_METHOD(ChamberOverlayFixture,
                 set_xml_int("chamber_dryer_active", 1);
                 // The widest readout a stock cycle produces: a 12-hour run.
                 set_xml_string("chamber_dryer_text",
-                               (std::string("59/60°C  12:00 ") + lv_tr("left")).c_str());
+                               (std::string("59/60°C \xC2\xB7 12:00 ") + lv_tr("left")).c_str());
                 helix::ui::UpdateQueue::instance().drain();
                 lv_obj_update_layout(overlay_);
 

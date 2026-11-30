@@ -592,13 +592,17 @@ TEST_CASE_METHOD(XMLTestFixture, "A queued zone shows no progress bar", "[ams][z
 
     overlay.show_zone(lv_screen_active(), zones, 1, true);
     helix::ui::UpdateQueue::instance().drain();
+    // The bar keeps its place and turns invisible, so the unit's picture never moves.
+    const auto bar_shown = [](lv_obj_t* b) {
+        return !lv_obj_is_hidden(b) && lv_obj_get_style_opa(b, LV_PART_MAIN) > LV_OPA_TRANSP;
+    };
     lv_obj_t* bar = lv_obj_find_by_name(lv_screen_active(), "drying_progress_bar");
     REQUIRE(bar != nullptr);
-    CHECK(lv_obj_is_hidden(bar));
+    CHECK_FALSE(bar_shown(bar));
 
     // The active zone still shows it, so the gate is not simply always-hidden.
     overlay.select_zone(0);
-    CHECK_FALSE(lv_obj_is_hidden(bar));
+    CHECK(bar_shown(bar));
 
     // A dry of unknown length has a countdown and no bar.
     auto unknown = capped_rig_zones();
@@ -607,7 +611,7 @@ TEST_CASE_METHOD(XMLTestFixture, "A queued zone shows no progress bar", "[ams][z
     helix::ui::UpdateQueue::instance().drain();
     bar = lv_obj_find_by_name(lv_screen_active(), "drying_progress_bar");
     REQUIRE(bar != nullptr);
-    CHECK(lv_obj_is_hidden(bar));
+    CHECK_FALSE(bar_shown(bar));
 
     reset_overlay_singleton();
 }
@@ -663,7 +667,7 @@ TEST_CASE_METHOD(XMLTestFixture, "A zone with no attributable unit refuses to st
     helix::ui::UpdateQueue::instance().drain();
     REQUIRE_FALSE(raw->get_dryer_info(0).active);
 
-    lv_obj_t* btn = lv_obj_find_by_name(lv_screen_active(), "btn_start_stop");
+    lv_obj_t* btn = lv_obj_find_by_name(lv_screen_active(), "btn_start");
     REQUIRE(btn != nullptr);
     lv_obj_send_event(btn, LV_EVENT_CLICKED, nullptr);
 

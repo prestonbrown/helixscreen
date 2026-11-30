@@ -45,7 +45,9 @@
   <translation tag="%lu days ago" en="%lu days ago"/>
   <translation tag="%lu hours ago" en="%lu hours ago"/>
   <translation tag="%lu min ago" en="%lu min ago"/>
+  <translation tag="%s Dryer" en="%s Dryer"/>
   <translation tag="%s Filament" en="%s Filament"/>
+  <translation tag="%s Humidity" en="%s Humidity"/>
   <translation tag="%s has about %.0fg but %s needs about %.0fg. Start anyway?" en="%s has about %.0fg but %s needs about %.0fg. Start anyway?"/>
   <translation tag="%s has no lane assigned. Pick one before printing." en="%s has no lane assigned. Pick one before printing."/>
   <translation tag="%s needs filament in %s, which is empty — this print will run out." en="%s needs filament in %s, which is empty — this print will run out."/>
@@ -1525,9 +1527,11 @@
   <translation tag="Drying is already running" en="Drying is already running"/>
   <translation tag="Drying on the bed" en="Drying on the bed"/>
   <translation tag="Drying progress and humidity for boxes, the chamber, and the bed" en="Drying progress and humidity for boxes, the chamber, and the bed"/>
+  <translation tag="Drying restarted" en="Drying restarted"/>
   <translation tag="Drying settings are missing" en="Drying settings are missing"/>
   <translation tag="Drying started" en="Drying started"/>
   <translation tag="Drying stopped" en="Drying stopped"/>
+  <translation tag="Drying updated" en="Drying updated"/>
   <translation tag="Drying was started with no time or no temperature." en="Drying was started with no time or no temperature."/>
   <translation tag="Duplicate" en="Duplicate"/>
   <translation tag="Duplicate command in the configuration" en="Duplicate command in the configuration"/>
@@ -2286,6 +2290,7 @@
   <translation tag="High Flow needs a 0.4 mm nozzle" en="High Flow needs a 0.4 mm nozzle"/>
   <translation tag="High Fly" en="High Fly"/>
   <translation tag="High Water Mark" en="High Water Mark"/>
+  <translation tag="High-temp" en="High-temp"/>
   <translation tag="Hold anywhere to cancel" en="Hold anywhere to cancel"/>
   <translation tag="Hold slicer prints that do not fit" en="Hold slicer prints that do not fit"/>
   <translation tag="Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool." en="Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool."/>
@@ -2354,6 +2359,7 @@
   <translation tag="Hotend Fan" en="Hotend Fan"/>
   <translation tag="Hotend Heater" en="Hotend Heater"/>
   <translation tag="Hours" en="Hours"/>
+  <translation tag="Hours left" en="Hours left"/>
   <translation tag="How Z-axis movement is displayed" en="How Z-axis movement is displayed"/>
   <translation tag="How far and how fast a lane ejects" en="How far and how fast a lane ejects"/>
   <translation tag="How far filament is pushed back into the box on eject" en="How far filament is pushed back into the box on eject"/>
@@ -2928,6 +2934,7 @@
   <translation tag="Matching Spools" en="Matching Spools"/>
   <translation tag="Matching printers" en="Matching printers"/>
   <translation tag="Material" en="Material"/>
+  <translation tag="Material Comfort" en="Material Comfort"/>
   <translation tag="Material Comfort:" en="Material Comfort:"/>
   <translation tag="Material Mismatch" en="Material Mismatch"/>
   <translation tag="Material Temperatures" en="Material Temperatures"/>
@@ -4137,6 +4144,8 @@
   <translation tag="Restart Now" en="Restart Now"/>
   <translation tag="Restart Required" en="Restart Required"/>
   <translation tag="Restart and try again. If it happens again, check the accelerometer cable." en="Restart and try again. If it happens again, check the accelerometer cable."/>
+  <translation tag="Restart drying?" en="Restart drying?"/>
+  <translation tag="Restart failed" en="Restart failed"/>
   <translation tag="Restart failed: not connected" en="Restart failed: not connected"/>
   <translation tag="Restart failed: {}" en="Restart failed: {}"/>
   <translation tag="Restart from the beginning to recover" en="Restart from the beginning to recover"/>
@@ -5394,6 +5403,7 @@
   <translation tag="This device has very little RAM. Resonance calibration is memory-intensive and may cause a &quot;Timer Too Close&quot; error. Continue anyway?" en="This device has very little RAM. Resonance calibration is memory-intensive and may cause a &quot;Timer Too Close&quot; error. Continue anyway?"/>
   <translation tag="This doesn&apos;t match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?" en="This doesn&apos;t match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?"/>
   <translation tag="This doesn&apos;t match the linked Spoolman spool. Update it in Spoolman, or unlink and keep it on this slot?" en="This doesn&apos;t match the linked Spoolman spool. Update it in Spoolman, or unlink and keep it on this slot?"/>
+  <translation tag="This dryer cannot change a running cycle. It stops, then starts again at {} for {} h." en="This dryer cannot change a running cycle. It stops, then starts again at {} for {} h."/>
   <translation tag="This dryer cannot run while filament from the unit is loaded" en="This dryer cannot run while filament from the unit is loaded"/>
   <translation tag="This extruder runs the nonlinear model, so the tower sweeps its linear advance, not a classic K." en="This extruder runs the nonlinear model, so the tower sweeps its linear advance, not a classic K."/>
   <translation tag="This extruder runs the nonlinear model. A classic K tower would overwrite part of it: use the Nonlinear tuner." en="This extruder runs the nonlinear model. A classic K tower would overwrite part of it: use the Nonlinear tuner."/>
@@ -5769,6 +5779,7 @@
   <translation tag="Update Rolled Back" en="Update Rolled Back"/>
   <translation tag="Update Success" en="Update Success"/>
   <translation tag="Update complete" en="Update complete"/>
+  <translation tag="Update failed" en="Update failed"/>
   <translation tag="Update from a Terminal" en="Update from a Terminal"/>
   <translation tag="Update heater model?" en="Update heater model?"/>
   <translation tag="Update in Spoolman" en="Update in Spoolman"/>

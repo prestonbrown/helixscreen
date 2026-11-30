@@ -45,7 +45,9 @@ translations:
   '%lu days ago': '%lu days ago'
   '%lu hours ago': '%lu hours ago'
   '%lu min ago': '%lu min ago'
+  '%s Dryer': '%s Dryer'
   '%s Filament': '%s Filament'
+  '%s Humidity': '%s Humidity'
   '%s has about %.0fg but %s needs about %.0fg. Start anyway?': '%s has about %.0fg but %s needs about %.0fg. Start anyway?'
   '%s has no lane assigned. Pick one before printing.': '%s has no lane assigned. Pick one before printing.'
   '%s needs filament in %s, which is empty — this print will run out.': '%s needs filament in %s, which is empty — this print will run out.'
@@ -1616,9 +1618,11 @@ translations:
   Drying is already running: Drying is already running
   Drying on the bed: Drying on the bed
   Drying progress and humidity for boxes, the chamber, and the bed: Drying progress and humidity for boxes, the chamber, and the bed
+  Drying restarted: Drying restarted
   Drying settings are missing: Drying settings are missing
   Drying started: Drying started
   Drying stopped: Drying stopped
+  Drying updated: Drying updated
   Drying was started with no time or no temperature.: Drying was started with no time or no temperature.
   Duplicate: Duplicate
   Duplicate command in the configuration: Duplicate command in the configuration
@@ -2383,6 +2387,7 @@ translations:
   High Flow needs a 0.4 mm nozzle: High Flow needs a 0.4 mm nozzle
   High Fly: High Fly
   High Water Mark: High Water Mark
+  High-temp: High-temp
   Hold anywhere to cancel: Hold anywhere to cancel
   Hold slicer prints that do not fit: Hold slicer prints that do not fit
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.
@@ -2451,6 +2456,7 @@ translations:
   Hotend Fan: Hotend Fan
   Hotend Heater: Hotend Heater
   Hours: Hours
+  Hours left: Hours left
   How Z-axis movement is displayed: How Z-axis movement is displayed
   How far and how fast a lane ejects: How far and how fast a lane ejects
   How far filament is pushed back into the box on eject: How far filament is pushed back into the box on eject
@@ -3033,6 +3039,7 @@ translations:
   Matching Spools: Matching Spools
   Matching printers: Matching printers
   Material: Material
+  Material Comfort: Material Comfort
   'Material Comfort:': 'Material Comfort:'
   Material Mismatch: Material Mismatch
   Material Temperatures: Material Temperatures
@@ -4254,6 +4261,8 @@ translations:
   Restart Now: Restart Now
   Restart Required: Restart Required
   Restart and try again. If it happens again, check the accelerometer cable.: Restart and try again. If it happens again, check the accelerometer cable.
+  Restart drying?: Restart drying?
+  Restart failed: Restart failed
   'Restart failed: not connected': 'Restart failed: not connected'
   'Restart failed: {}': 'Restart failed: {}'
   Restart from the beginning to recover: Restart from the beginning to recover
@@ -5572,6 +5581,7 @@ translations:
   : This device has very little RAM. Resonance calibration is memory-intensive and may cause a "Timer Too Close" error. Continue anyway?
   This doesn't match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?: This doesn't match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?
   This doesn't match the linked Spoolman spool. Update it in Spoolman, or unlink and keep it on this slot?: This doesn't match the linked Spoolman spool. Update it in Spoolman, or unlink and keep it on this slot?
+  This dryer cannot change a running cycle. It stops, then starts again at {} for {} h.: This dryer cannot change a running cycle. It stops, then starts again at {} for {} h.
   This dryer cannot run while filament from the unit is loaded: This dryer cannot run while filament from the unit is loaded
   Failed to start. See the Moonraker log.: "Failed to start. See the Moonraker log."
   This extruder runs the nonlinear model, so the tower sweeps its linear advance, not a classic K.: This extruder runs the nonlinear model, so the tower sweeps its linear advance, not a classic K.
@@ -5964,6 +5974,7 @@ translations:
   Update Rolled Back: Update Rolled Back
   Update Success: Update Success
   Update complete: Update complete
+  Update failed: Update failed
   Update from a Terminal: Update from a Terminal
   Update heater model?: Update heater model?
   Update in Spoolman: Update in Spoolman

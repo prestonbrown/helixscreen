@@ -51,7 +51,9 @@
   <translation tag="%lu days ago" fr="il y a %lu jours"/>
   <translation tag="%lu hours ago" fr="il y a %lu heures"/>
   <translation tag="%lu min ago" fr="il y a %lu min"/>
+  <translation tag="%s Dryer" fr="Sécheur %s"/>
   <translation tag="%s Filament" fr="%s : Filament"/>
+  <translation tag="%s Humidity" fr="Humidité %s"/>
   <translation tag="%s has about %.0fg but %s needs about %.0fg. Start anyway?" fr="%s contient environ %.0fg mais %s nécessite environ %.0fg. Démarrer quand même ?"/>
   <translation tag="%s has no lane assigned. Pick one before printing." fr="%s n&apos;a aucune voie attribuée. Choisissez-en une avant d&apos;imprimer."/>
   <translation tag="%s needs filament in %s, which is empty — this print will run out." fr="%s nécessite du filament dans %s, qui est vide — cette impression manquera de filament."/>
@@ -1531,9 +1533,11 @@
   <translation tag="Drying is already running" fr="Un séchage est déjà en cours"/>
   <translation tag="Drying on the bed" fr="Séchage sur le plateau"/>
   <translation tag="Drying progress and humidity for boxes, the chamber, and the bed" fr="Progression du séchage et humidité des boîtes, de l&apos;enceinte et du plateau"/>
+  <translation tag="Drying restarted" fr="Séchage redémarré"/>
   <translation tag="Drying settings are missing" fr="Paramètres de séchage manquants"/>
   <translation tag="Drying started" fr="Séchage démarré"/>
   <translation tag="Drying stopped" fr="Séchage arrêté"/>
+  <translation tag="Drying updated" fr="Séchage mis à jour"/>
   <translation tag="Drying was started with no time or no temperature." fr="Le séchage a été lancé sans durée ou sans température."/>
   <translation tag="Duplicate" fr="Dupliquer"/>
   <translation tag="Duplicate command in the configuration" fr="Commande en double dans la configuration"/>
@@ -2292,6 +2296,7 @@
   <translation tag="High Flow needs a 0.4 mm nozzle" fr="High Flow nécessite une buse de 0,4 mm"/>
   <translation tag="High Fly" fr="Au-dessus des nuages"/>
   <translation tag="High Water Mark" fr="Pic d&apos;utilisation"/>
+  <translation tag="High-temp" fr="Haute température"/>
   <translation tag="Hold anywhere to cancel" fr="Maintenez n&apos;importe où pour annuler"/>
   <translation tag="Hold slicer prints that do not fit" fr="Retenir les impressions du trancheur qui ne conviennent pas"/>
   <translation tag="Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool." fr="Maintenez {} bien en place sur la tête. Le verrou se ferme dessus et il devient l&apos;outil monté."/>
@@ -2360,6 +2365,7 @@
   <translation tag="Hotend Fan" fr="Ventilateur du hotend"/>
   <translation tag="Hotend Heater" fr="Chauffage du hotend"/>
   <translation tag="Hours" fr="Heures"/>
+  <translation tag="Hours left" fr="Heures restantes"/>
   <translation tag="How Z-axis movement is displayed" fr="Mode d&apos;affichage du mouvement de l&apos;axe Z"/>
   <translation tag="How far and how fast a lane ejects" fr="Distance et vitesse d&apos;éjection d&apos;une voie"/>
   <translation tag="How far filament is pushed back into the box on eject" fr="Distance de recul du filament dans la boîte à l&apos;éjection"/>
@@ -2934,6 +2940,7 @@
   <translation tag="Matching Spools" fr="Bobines correspondantes"/>
   <translation tag="Matching printers" fr="Imprimantes correspondantes"/>
   <translation tag="Material" fr="Matériau"/>
+  <translation tag="Material Comfort" fr="Confort du matériau"/>
   <translation tag="Material Comfort:" fr="Confort du matériau :"/>
   <translation tag="Material Mismatch" fr="Matériau incompatible"/>
   <translation tag="Material Temperatures" fr="Températures des matériaux"/>
@@ -4143,6 +4150,8 @@
   <translation tag="Restart Now" fr="Redémarrer maintenant"/>
   <translation tag="Restart Required" fr="Redémarrage requis"/>
   <translation tag="Restart and try again. If it happens again, check the accelerometer cable." fr="Redémarrez et réessayez. Si cela se reproduit, vérifiez le câble de l&apos;accéléromètre."/>
+  <translation tag="Restart drying?" fr="Redémarrer le séchage ?"/>
+  <translation tag="Restart failed" fr="Échec du redémarrage"/>
   <translation tag="Restart failed: not connected" fr="Échec du redémarrage : non connecté"/>
   <translation tag="Restart failed: {}" fr="Échec du redémarrage : {}"/>
   <translation tag="Restart from the beginning to recover" fr="Relancez depuis le début pour récupérer l&apos;impression"/>
@@ -5400,6 +5409,7 @@
   <translation tag="This device has very little RAM. Resonance calibration is memory-intensive and may cause a &quot;Timer Too Close&quot; error. Continue anyway?" fr="Cet appareil dispose de très peu de RAM. La calibration de résonance est gourmande en mémoire et peut provoquer une erreur &quot;Timer Too Close&quot;. Continuer quand même ?"/>
   <translation tag="This doesn&apos;t match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?" fr="Cela ne correspond pas à la bobine Spoolman liée. L&apos;ajouter comme nouvelle bobine, ou mettre à jour la bobine liée pour correspondre ?"/>
   <translation tag="This doesn&apos;t match the linked Spoolman spool. Update it in Spoolman, or unlink and keep it on this slot?" fr="Cela ne correspond pas à la bobine Spoolman liée. La mettre à jour dans Spoolman, ou délier et la garder sur cet emplacement ?"/>
+  <translation tag="This dryer cannot change a running cycle. It stops, then starts again at {} for {} h." fr="Ce sécheur ne peut pas modifier un cycle en cours. Il s&apos;arrête, puis redémarre à {} pendant {} h."/>
   <translation tag="This dryer cannot run while filament from the unit is loaded" fr="Ce séchoir ne peut pas fonctionner tant que du filament de l&apos;unité est chargé"/>
   <translation tag="This extruder runs the nonlinear model, so the tower sweeps its linear advance, not a classic K." fr="Cet extrudeur utilise le modèle non linéaire : la tour fait varier son Linear Advance, pas un K classique."/>
   <translation tag="This extruder runs the nonlinear model. A classic K tower would overwrite part of it: use the Nonlinear tuner." fr="Cet extrudeur utilise le modèle non linéaire. Une tour K classique en écraserait une partie : utilisez le réglage non linéaire."/>
@@ -5775,6 +5785,7 @@
   <translation tag="Update Rolled Back" fr="Mise à jour annulée"/>
   <translation tag="Update Success" fr="Mise à jour réussie"/>
   <translation tag="Update complete" fr="Mise à jour terminée"/>
+  <translation tag="Update failed" fr="Échec de la mise à jour"/>
   <translation tag="Update from a Terminal" fr="Mettre à jour depuis un terminal"/>
   <translation tag="Update heater model?" fr="Mettre à jour le modèle de chauffage ?"/>
   <translation tag="Update in Spoolman" fr="Mettre à jour dans Spoolman"/>

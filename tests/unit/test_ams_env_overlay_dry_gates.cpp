@@ -131,8 +131,12 @@ void tap_rotate() {
     lv_obj_send_event(find_widget("dry_rotate_chip"), LV_EVENT_CLICKED, nullptr);
 }
 
+/// Press whichever of Start and Stop the page shows.
 void press_start_stop() {
-    lv_obj_send_event(find_widget("btn_start_stop"), LV_EVENT_CLICKED, nullptr);
+    lv_obj_t* start = find_widget("btn_start");
+    lv_obj_t* button = lv_obj_is_hidden(start) ? find_widget("btn_stop") : start;
+    REQUIRE_FALSE(lv_obj_is_hidden(button));
+    lv_obj_send_event(button, LV_EVENT_CLICKED, nullptr);
 }
 
 void finish() {
@@ -189,8 +193,9 @@ TEST_CASE_METHOD(XMLTestFixture, "A per-lane dryer offers a chip per lane, all s
     REQUIRE(subject_int("env_dry_gate_count") == 4);
     CHECK_FALSE(lv_obj_is_hidden(find_widget("dry_gate_row")));
     CHECK(lv_obj_is_hidden(find_widget("zone_slots_label")));
-    CHECK(subject_string("env_dry_gate_label_0") == "1");
-    CHECK(subject_string("env_dry_gate_label_3") == "4");
+    // Named as the lane tabs name them.
+    CHECK(subject_string("env_dry_gate_label_0") == lane_label(backend->lane_noun(), 0));
+    CHECK(subject_string("env_dry_gate_label_3") == lane_label(backend->lane_noun(), 3));
     for (const char* sel : {"env_dry_gate_selected_0", "env_dry_gate_selected_1",
                             "env_dry_gate_selected_2", "env_dry_gate_selected_3"}) {
         CHECK(subject_int(sel) == 1);

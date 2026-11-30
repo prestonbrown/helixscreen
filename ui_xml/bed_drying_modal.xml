@@ -7,14 +7,17 @@
        printer), optionally heat the chamber alongside (its dryer, or a plain
        chamber heater without one), and acknowledge what
        the run does before Start enables. Backdrop created by the Modal system. -->
-  <view name="bed_drying_modal" extends="dialog_frame" width="80%" title="Dry Filament on the Bed" icon="heat_wave">
-    <lv_dropdown name="material_dropdown" width="100%">
+  <view name="bed_drying_modal"
+        extends="dialog_frame" width="80%" title="Dry Filament on the Bed" icon="heat_wave" icon_variant="warning">
+    <lv_dropdown name="material_dropdown" width="100%" height="#input_height">
       <event_cb trigger="value_changed" callback="on_bed_drying_material_changed"/>
     </lv_dropdown>
     <!-- bed_drying_chamber_assist: 0 nothing heats the chamber, 1 its dryer, 2 a plain heater -->
+    <!-- No side padding: the row's label lines up with the dropdown and the text below. -->
     <lv_obj name="appliance_row"
-            width="100%" height="content" flex_flow="row" style_pad_all="#space_sm" style_pad_gap="#space_sm"
-            style_flex_main_place="space_between" style_flex_cross_place="center" scrollable="false">
+            width="100%" height="content" flex_flow="row" style_pad_all="0" style_pad_ver="#space_sm"
+            style_pad_gap="#space_sm" style_flex_main_place="space_between" style_flex_cross_place="center"
+            scrollable="false">
       <bind_flag_if_eq subject="bed_drying_chamber_assist" flag="hidden" ref_value="0"/>
       <text_body text="Run the chamber dryer too" flex_grow="1" long_mode="wrap">
         <bind_flag_if_not_eq subject="bed_drying_chamber_assist" flag="hidden" ref_value="1"/>

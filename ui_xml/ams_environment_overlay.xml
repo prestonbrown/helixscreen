@@ -5,37 +5,18 @@
   AMS Environment Overlay - Full environment detail and dryer controls.
 
   Opened from the compact environment indicator on the AMS panel.
-  Landscape layout, identical shape with or without a humidity sensor:
-    - Top row: environment readout (left) | divider | dryer controls (right)
-    - The readout shows temperature always, humidity when a sensor is present,
-      and the drying countdown while drying.
-    - When a humidity sensor is present, a horizontal "Material Comfort" strip
-      appears below the row (full width, under the vertical divider).
+  The unit's picture is the page's subject: it stands on the left in one place in
+  every state, named dryer_art_stage with room around it for a drying animation,
+  with the readouts under it (temperature and the cycle's target, humidity, the
+  time left and progress). The controls stand on the right. With a humidity
+  sensor a Material Comfort strip runs under both.
 -->
 <component>
-  <styles>
-    <!-- Material Comfort list orientation. At Micro the card cannot afford a
-         4-tall column: it leaves the dryer stack 94px for 120px of controls,
-         which centers its overflow and slices both the preset dropdown and the
-         Start/Stop button (#1192). Wrapping to 2x2 halves the strip and buys
-         back the 26px the controls need. The lane chips' row costs the same
-         room at every breakpoint, so while it shows the list wraps there too. Set via style, not inline, because an
-         inline attribute would override the bind (CRITICAL RULE #6).
-         `layout` is spelled out in both: flex_flow alone sets FLEX_FLOW but not
-         LAYOUT, and a container with a flow and no layout runs no layout at all
-         — every child lands stacked on the origin. -->
-    <style name="comfort_list_micro" layout="flex" flex_flow="row_wrap" flex_grow="1"/>
-    <style name="comfort_list_wide" layout="flex" flex_flow="column" flex_grow="0"/>
-    <!-- Stop while a cycle runs: the chamber dryer row's Stop, so the running cycle, not
-         the way to end it, is what the page leads with. Start stays primary. -->
-    <style name="dryer_stop_quiet"
-           bg_opa="0" border_width="#border_width" border_color="#border" border_opa="255" text_color="#text"/>
-  </styles>
   <view name="ams_environment_overlay"
         extends="overlay_panel" title="Filament Humidity" title_subject="ams_env_overlay_title_text"
         bg_color="#screen_bg">
 
-    <!-- Content area — no scroll, everything must fit -->
+    <!-- Content area: no scroll, everything must fit -->
     <overlay_panel-overlay_content style_pad_all="#space_md"
                                    style_pad_top="0" scrollable="false" flex_flow="column" style_pad_gap="#space_sm">
 
@@ -59,223 +40,200 @@
 
       <!-- ================================================================ -->
       <!-- Details card:                                                     -->
-      <!--   row:  environment readout | divider | dryer controls           -->
-      <!--   strip: horizontal Material Comfort (only with humidity sensor)  -->
+      <!--   lane chips (a dryer that heats lanes one by one)               -->
+      <!--   row:  the unit and its readouts | divider | dryer controls     -->
+      <!--   strip: Material Comfort (only with a humidity sensor)          -->
       <!-- ================================================================ -->
       <ui_card name="details_card"
-               width="100%" flex_grow="1" style_radius="#border_radius" style_pad_all="#space_md" flex_flow="column"
-               style_pad_gap="#space_xs">
-
-        <!-- How much of the printer is inside this box. The header names the box the
-             controls below command; this says which lanes that covers, which a view
-             of one zone has no other way to show. -->
-        <text_small name="zone_slots_label"
-                    width="100%" bind_text="ams_env_overlay_slots_text" style_text_color="#text_muted">
-          <bind_flag_if_not_eq subject="env_dry_gate_count" flag="hidden" ref_value="0"/>
-        </text_small>
+               width="100%" flex_grow="1" style_pad_all="#space_md" flex_flow="column" style_pad_gap="#space_sm">
 
         <!-- Which lanes a drying start covers, on a dryer that heats lanes one by one.
-             It takes the lane line's place: the chips name the lanes too. Every chip
-             starts selected, which is the whole unit. Each chip is a full finger target
-             (#touch_target_min square); the room comes from the comfort list, which
-             wraps while the chips show, and at Micro from the comfort strip, which hides.
-             Each lane's part in a running cycle is on the zone tabs and the slot badges,
-             so the chips carry no state dot. Rotate turns the selected spools while they
-             dry. -->
+             The chips name lanes the way the tabs above do. Every chip starts
+             selected, which is the whole unit. Each chip is a full finger target; the
+             room comes from the comfort list, which wraps while the chips show.
+             Rotate turns the selected spools while they dry; a dryer with one shared
+             heater shows Rotate alone. A unit has chips or not in every state, so the
+             row never moves the unit's picture. -->
         <lv_obj name="dry_gate_row"
                 width="100%" height="content" flex_flow="row" style_flex_main_place="center"
                 style_flex_cross_place="center" style_flex_track_place="center" style_pad_all="0"
-                style_pad_gap="#space_md" scrollable="false" hidden="true">
+                style_pad_gap="#space_sm" scrollable="false" hidden="true">
           <bind_flag_if cond="env_dry_gate_count eq 0 and env_dry_rotate_visible eq 0" flag="hidden"/>
-          <!-- The label stands a label's distance (space_md) from the chips, which sit a
-               chip's distance (space_sm) from each other and from Rotate. A dryer with one
-               shared heater shows Rotate alone. -->
-          <text_small text="Dry" style_text_color="#text_muted">
-            <bind_flag_if_eq subject="env_dry_gate_count" flag="hidden" ref_value="0"/>
-          </text_small>
-          <lv_obj name="dry_gate_controls"
-                  width="content" height="content" flex_flow="row" style_flex_cross_place="center" style_pad_all="0"
-                  style_pad_gap="#space_sm" scrollable="false">
-            <!-- Its own container, so the subject-bound repeat is the sole child. -->
-            <lv_obj name="dry_gate_chips"
-                    width="content" height="content" flex_flow="row" style_pad_all="0" style_pad_gap="#space_sm"
-                    scrollable="false">
-              <repeat count="env_dry_gate_count">
-                <zone_tab label_subject="env_dry_gate_label_${i}"
-                          active_subject="env_dry_gate_selected_${i}" tab_index="${i}"
-                          callback="on_env_dry_gate_clicked" selected_style="zone_tab_pill_selected"
-                          idle_style="zone_tab_outline_idle" content_selected_style="zone_tab_on_primary"
-                          radius="#border_radius" pad_ver="0" min_height="#touch_target_min"
-                          min_width="#touch_target_min"/>
-              </repeat>
-            </lv_obj>
-            <lv_obj name="dry_rotate_wrap"
-                    width="content" height="content" style_pad_all="0" scrollable="false" hidden="true">
-              <bind_flag_if_eq subject="env_dry_rotate_visible" flag="hidden" ref_value="0"/>
-              <zone_tab name="dry_rotate_chip"
-                        label_subject="env_dry_rotate_label" active_subject="env_dry_rotate_on"
-                        callback="on_env_dry_rotate_clicked" selected_style="zone_tab_pill_selected"
-                        idle_style="zone_tab_outline_idle" content_selected_style="zone_tab_on_primary"
-                        radius="#border_radius" pad_ver="0" min_height="#touch_target_min"/>
-            </lv_obj>
+          <!-- Its own container, so the subject-bound repeat is the sole child. -->
+          <lv_obj name="dry_gate_chips"
+                  width="content" height="content" flex_flow="row" style_pad_all="0" style_pad_gap="#space_sm"
+                  scrollable="false">
+            <repeat count="env_dry_gate_count">
+              <choice_chip height="#touch_target_min"
+                           index="${i}" callback="on_env_dry_gate_clicked" selected_subject="env_dry_gate_selected_${i}"
+                           label_subject="env_dry_gate_label_${i}" radius="#border_radius" min_width="#touch_target_min"
+                           pad_hor="#space_md"/>
+            </repeat>
+          </lv_obj>
+          <lv_obj name="dry_rotate_wrap"
+                  width="content" height="content" style_pad_all="0" scrollable="false" hidden="true">
+            <bind_flag_if_eq subject="env_dry_rotate_visible" flag="hidden" ref_value="0"/>
+            <choice_chip name="dry_rotate_chip"
+                         height="#touch_target_min" callback="on_env_dry_rotate_clicked"
+                         selected_subject="env_dry_rotate_on" label_subject="env_dry_rotate_label"
+                         radius="#border_radius" min_width="#touch_target_min" pad_hor="#space_md"/>
           </lv_obj>
         </lv_obj>
 
-        <!-- Without this a queued box looks like a control that did nothing. -->
-        <lv_obj name="queued_banner"
-                width="100%" height="content" flex_flow="row" style_pad_all="#space_sm" style_pad_gap="#space_sm"
-                style_radius="#border_radius" style_bg_color="#card_bg" style_bg_opa="255" scrollable="false"
-                hidden="true">
-          <bind_flag_if_not_eq subject="env_zone_state" flag="hidden" ref_value="1"/>
-          <icon src="progress_clock" size="sm" variant="secondary"/>
-          <text_small name="queued_banner_label" flex_grow="1" bind_text="env_queued_banner_text" long_mode="wrap"/>
-        </lv_obj>
+        <!-- The unit and its readouts | divider | controls -->
+        <lv_obj name="dryer_main_row"
+                width="100%" flex_grow="1" style_pad_all="0" flex_flow="row" style_pad_gap="#space_md"
+                scrollable="false">
 
-        <!-- Top row: readout | divider | controls -->
-        <lv_obj width="100%"
-                flex_grow="1" style_pad_all="0" flex_flow="row" style_pad_gap="#space_md" scrollable="false">
-
-          <!-- Left: environment readout (temp always; humidity + drying when present) -->
-          <lv_obj name="env_readout_block"
+          <!-- Left: the unit's picture, with its readouts under it. Every part below
+               the picture holds its height in every state (the status line is
+               invisible, not hidden, while idle), so the picture never moves. -->
+          <lv_obj name="dryer_unit_column"
                   width="1" height="100%" flex_grow="1" style_pad_all="0" flex_flow="column"
-                  style_flex_main_place="center" style_flex_cross_place="center" style_pad_gap="#space_md"
-                  scrollable="false">
+                  style_flex_cross_place="center" style_pad_gap="#space_xs" scrollable="false">
 
-            <!-- Temperature and humidity share a line, and wrap to a second one when
-                 the card is too narrow to seat both. Side by side rather than stacked
-                 so the pair costs one readout height instead of two, which is the
-                 vertical room the dryer stack needs at the narrow breakpoints. -->
-            <lv_obj name="readout_pair"
-                    width="100%" height="content" style_pad_all="0" flex_flow="row_wrap" style_flex_main_place="center"
-                    style_flex_cross_place="center" style_pad_gap="#space_md" scrollable="false">
-
-              <!-- Temperature (current → target when drying) -->
-              <lv_obj width="content"
-                      height="content" style_pad_all="0" flex_flow="column" style_flex_cross_place="center"
-                      style_pad_gap="#space_xxs" scrollable="false">
-                <lv_obj width="content"
-                        height="content" style_pad_all="0" flex_flow="row" style_flex_cross_place="center"
-                        style_pad_gap="#space_xs" scrollable="false">
-                  <icon src="thermometer" size="lg" variant="primary"/>
-                  <text_heading bind_text="ams_env_overlay_temp_text"/>
-                  <icon src="arrow_right" size="sm" variant="warning" hidden="true">
-                    <bind_flag_if_eq subject="ams_env_overlay_drying_active" flag="hidden" ref_value="0"/>
-                  </icon>
-                  <text_heading bind_text="ams_env_overlay_target_temp_text" hidden="true">
-                    <bind_flag_if_eq subject="ams_env_overlay_drying_active" flag="hidden" ref_value="0"/>
-                  </text_heading>
-                </lv_obj>
-                <text_small text="Temperature" style_text_color="#text_muted">
-                  <!-- At Micro and Tiny the readouts stack, and the caption under each one is
-                       the height the column does not have; the icon names the reading. -->
-                  <bind_flag_if cond="ui_breakpoint le 1" flag="hidden"/>
-                </text_small>
+            <!-- The picture's stage. While the unit dries, a breathing halo (DryerHalo)
+                 glows behind the unit drawing over the whole stage; the frame's padding is
+                 the room the halo fades out in, so the card edge never clips it. The
+                 picture is contained and centered inside the frame. -->
+            <lv_obj name="dryer_art_stage" width="100%" height="1" flex_grow="1" style_pad_all="0" scrollable="false">
+              <!-- Behind a unit drawing only: behind a logo it reads as a box. -->
+              <lv_obj name="dryer_halo"
+                      width="100%" height="100%" align="center" style_pad_all="0" style_bg_opa="0"
+                      style_border_width="0" clickable="false" scrollable="false">
+                <bind_flag_if_eq subject="ams_env_overlay_unit_art_visible" flag="hidden" ref_value="0"/>
               </lv_obj>
-
-              <!-- Humidity (only when a sensor is present) -->
-              <lv_obj name="humidity_readout"
-                      width="content" height="content" style_pad_all="0" flex_flow="column"
-                      style_flex_cross_place="center" style_pad_gap="#space_xxs" scrollable="false" hidden="true">
-                <bind_flag_if_not_eq subject="ams_env_overlay_humidity_visible" flag="hidden" ref_value="1"/>
-                <lv_obj width="content"
-                        height="content" style_pad_all="0" flex_flow="row" style_flex_cross_place="center"
-                        style_pad_gap="#space_xs" scrollable="false">
-                  <humidity_drop name="humidity_drop" bind_value="ams_env_overlay_humidity" size="lg"/>
-                  <text_heading bind_text="ams_env_overlay_humidity_text"/>
-                </lv_obj>
-                <text_small text="Humidity" style_text_color="#text_muted">
-                  <bind_flag_if cond="ui_breakpoint le 1" flag="hidden"/>
-                </text_small>
-              </lv_obj>
-            </lv_obj>
-
-            <!-- The unit's picture beside the drying countdown + progress. The picture shows
-                 whenever the unit has art; the countdown only while drying. Micro and Tiny have no height for the picture. -->
-            <lv_obj name="dryer_status_row"
-                    width="100%" height="content" style_pad_all="0" flex_flow="row" style_flex_main_place="center"
-                    style_flex_cross_place="center" style_pad_gap="#space_sm" scrollable="false">
-              <bind_flag_if cond="(ui_breakpoint le 1 or (ams_env_overlay_unit_logo_visible eq 0 and ams_env_overlay_unit_art_visible eq 0)) and ams_env_overlay_drying_active eq 0"
-                            flag="hidden"/>
-              <lv_obj name="unit_art_slot"
-                      width="#dryer_unit_art_size" height="#dryer_unit_art_size" style_pad_all="0" scrollable="false">
-                <bind_flag_if cond="ams_env_overlay_unit_art_visible eq 0 or ui_breakpoint le 1" flag="hidden"/>
-                <unit_art name="unit_art_picture" width="100%" height="100%" align="center" tier="full"/>
-              </lv_obj>
-              <lv_obj name="unit_picture"
-                      width="#dryer_unit_picture_size" height="#dryer_unit_picture_size" style_pad_all="0"
-                      scrollable="false">
-                <bind_flag_if cond="ams_env_overlay_unit_art_visible eq 1 or ui_breakpoint le 1 or (ams_env_overlay_unit_logo_visible eq 0 and ams_env_overlay_drying_active eq 0)"
-                              flag="hidden"/>
+              <lv_obj name="dryer_art_frame"
+                      width="100%" height="100%" align="center" style_pad_all="#space_lg" style_bg_opa="0"
+                      style_border_width="0" clickable="false" scrollable="false">
+                <unit_art name="unit_art_picture" width="100%" height="100%" align="center" tier="full">
+                  <bind_flag_if_eq subject="ams_env_overlay_unit_art_visible" flag="hidden" ref_value="0"/>
+                </unit_art>
+                <!-- A unit without a drawing shows its logo in the drawing's place. -->
                 <lv_image name="unit_picture_image"
                           width="100%" height="100%" align="center" inner_align="contain"
                           bind_src="ams_env_overlay_unit_logo">
-                  <bind_flag_if_eq subject="ams_env_overlay_unit_logo_visible" flag="hidden" ref_value="0"/>
+                  <bind_flag_if cond="ams_env_overlay_unit_art_visible eq 1 or ams_env_overlay_unit_logo_visible eq 0"
+                                flag="hidden"/>
                   <bind_style_if_eq name="styles.ams_logo_mono" subject="ams_env_overlay_unit_logo_color" ref_value="0"/>
                 </lv_image>
               </lv_obj>
-              <lv_obj width="1"
-                      height="content" flex_grow="1" style_pad_all="0" flex_flow="column"
-                      style_flex_cross_place="center" style_pad_gap="#space_xs" scrollable="false" hidden="true">
-                <bind_flag_if_eq subject="ams_env_overlay_drying_active" flag="hidden" ref_value="0"/>
-                <lv_obj width="content"
-                        height="content" style_pad_all="0" flex_flow="row" style_flex_cross_place="center"
-                        style_pad_gap="#space_xs" scrollable="false">
-                  <icon src="heat_wave" size="sm" variant="warning"/>
-                  <text_body name="drying_countdown_label" bind_text="ams_env_overlay_drying_text"/>
-                </lv_obj>
-                <!-- SIZE_OK: a fixed hairline track; no bar-height ladder exists, and
-                     the tile_badge_* token that shares the value is unrelated. -->
-                <lv_bar name="drying_progress_bar"
-                        width="100%" height="6" bind_value="ams_env_overlay_drying_progress" min_value="0"
-                        max_value="100" style_radius="#border_radius" style_radius-indicator="#border_radius"
-                        style_bg_color="#screen_bg" style_bg_opa="255">
-                  <bind_flag_if_eq subject="env_zone_state" flag="hidden" ref_value="1"/>
-                  <bind_flag_if_lt subject="ams_env_overlay_drying_progress" flag="hidden" ref_value="0"/>
-                </lv_bar>
+            </lv_obj>
+
+            <!-- Which lanes are in this box, as a caption under its picture. The chips
+                 name the lanes on a dryer that has them. -->
+            <text_small name="zone_slots_label"
+                        bind_text="ams_env_overlay_slots_text" style_text_color="#text_muted" style_text_align="center">
+              <bind_flag_if_not_eq subject="env_dry_gate_count" flag="hidden" ref_value="0"/>
+            </text_small>
+
+            <!-- Temperature (current, and the target while a cycle runs) and humidity
+                 share a line, and wrap to a second one when the column is too narrow. -->
+            <lv_obj name="readout_pair"
+                    width="100%" height="content" style_pad_all="0" flex_flow="row_wrap" style_flex_main_place="center"
+                    style_flex_cross_place="center" style_pad_gap="#space_md" scrollable="false">
+              <lv_obj width="content"
+                      height="content" style_pad_all="0" flex_flow="row" style_flex_cross_place="center"
+                      style_pad_gap="#space_xs" scrollable="false">
+                <icon src="thermometer" size="md" variant="primary"/>
+                <text_heading bind_text="ams_env_overlay_temp_text"/>
+                <icon src="arrow_right" size="sm" variant="warning" hidden="true">
+                  <bind_flag_if_eq subject="ams_env_overlay_drying_active" flag="hidden" ref_value="0"/>
+                </icon>
+                <text_heading bind_text="ams_env_overlay_target_temp_text" hidden="true">
+                  <bind_flag_if_eq subject="ams_env_overlay_drying_active" flag="hidden" ref_value="0"/>
+                </text_heading>
               </lv_obj>
+              <lv_obj name="humidity_readout"
+                      width="content" height="content" style_pad_all="0" flex_flow="row" style_flex_cross_place="center"
+                      style_pad_gap="#space_xs" scrollable="false" hidden="true">
+                <bind_flag_if_not_eq subject="ams_env_overlay_humidity_visible" flag="hidden" ref_value="1"/>
+                <humidity_drop name="humidity_drop" bind_value="ams_env_overlay_humidity" size="md"/>
+                <text_heading bind_text="ams_env_overlay_humidity_text"/>
+              </lv_obj>
+            </lv_obj>
+
+            <!-- The running cycle: what the dryer is doing and the time left, over its
+                 progress. Present on a dryer in every state and invisible while idle,
+                 so the picture above keeps its place when a cycle starts. -->
+            <lv_obj name="dryer_status_block"
+                    width="100%" height="content" style_pad_all="0" flex_flow="column" style_flex_cross_place="center"
+                    style_pad_gap="#space_xs" scrollable="false">
+              <bind_flag_if_eq subject="ams_env_overlay_dryer_visible" flag="hidden" ref_value="0"/>
+              <bind_style_if_eq name="styles.invisible" subject="ams_env_overlay_drying_active" ref_value="0"/>
+              <lv_obj width="content"
+                      height="content" style_pad_all="0" flex_flow="row" style_flex_cross_place="center"
+                      style_pad_gap="#space_xs" scrollable="false">
+                <icon src="heat_wave" size="sm" variant="warning"/>
+                <text_body name="drying_countdown_label" bind_text="ams_env_overlay_drying_text"/>
+              </lv_obj>
+              <progress_bar name="drying_progress_bar" bind_value="ams_env_overlay_drying_progress">
+                <bind_style_if name="styles.invisible"
+                               cond="env_zone_state eq 1 or ams_env_overlay_drying_progress lt 0"/>
+              </progress_bar>
             </lv_obj>
           </lv_obj>
 
-          <!-- Vertical divider -->
           <lv_obj width="content" height="100%" style_pad_all="0" scrollable="false">
             <divider_vertical/>
           </lv_obj>
 
-          <!-- Right: Dryer Controls OR Storage Advice -->
-          <lv_obj width="1"
-                  height="100%" flex_grow="1" style_pad_all="0" style_pad_left="#space_sm" scrollable="false"
-                  flex_flow="column" style_pad_gap="#space_sm">
+          <!-- Right: dryer controls, or storage advice without a dryer -->
+          <lv_obj name="dryer_right_column"
+                  width="1" height="100%" flex_grow="1" style_pad_all="0" scrollable="false" flex_flow="column"
+                  style_pad_gap="#space_sm">
 
-            <!-- Dryer Controls (visible when dryer supported) -->
             <lv_obj name="dryer_controls_section"
-                    width="100%" height="100%" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xs"
+                    width="100%" height="100%" style_pad_all="0" flex_flow="column" style_pad_gap="#space_sm"
                     style_flex_main_place="center" scrollable="false" hidden="true">
               <bind_flag_if_eq subject="ams_env_overlay_dryer_visible" flag="hidden" ref_value="0"/>
 
-              <!-- Heading omitted: the overlay title already reads "Filament Environment" -->
+              <!-- Without this a queued box looks like a control that did nothing. -->
+              <lv_obj name="queued_banner"
+                      width="100%" height="content" flex_flow="row" style_pad_all="#space_sm" style_pad_gap="#space_sm"
+                      style_radius="#border_radius" style_bg_color="#screen_bg" style_bg_opa="255" scrollable="false"
+                      hidden="true">
+                <bind_flag_if_not_eq subject="env_zone_state" flag="hidden" ref_value="1"/>
+                <icon src="progress_clock" size="sm" variant="secondary"/>
+                <text_small name="queued_banner_label" flex_grow="1" bind_text="env_queued_banner_text" long_mode="wrap"/>
+              </lv_obj>
 
-              <!-- Preset dropdown (auto-height — sizes to font + padding per breakpoint) -->
-              <lv_dropdown name="preset_dropdown" width="100%"/>
+              <!-- While a cycle runs, the preset and the fields show its values and stay
+                   editable; a change offers Apply. At Micro the lane chips take the
+                   height of the fields' captions; the fields keep their values. -->
+              <lv_dropdown name="preset_dropdown"
+                           width="100%" height="#input_height" bind_options="ams_env_overlay_preset_options"
+                           bind_value="ams_env_overlay_preset_selected">
+                <event_cb trigger="value_changed" callback="on_ams_env_preset_changed"/>
+                <!-- Two fifths of the screen tall at most, so the open list ends inside the card
+                     rather than running to the screen's edge; the rest scrolls. -->
+                <lv_dropdown-list style_max_height="40%"/>
+              </lv_dropdown>
 
-              <!-- Temp + Duration side by side -->
               <lv_obj width="100%"
                       height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_sm"
                       style_flex_main_place="start" style_flex_cross_place="end" scrollable="false">
-                <!-- Temp gets more width than Hours so "Temp °C (35–70)" doesn't truncate -->
+                <!-- Temp gets more width than Hours so "Temp °C (35-70)" doesn't truncate -->
                 <lv_obj width="1"
                         height="content" flex_grow="2" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xxs"
                         scrollable="false">
                   <!-- i18n: do not translate - universal unit abbreviation -->
-                  <text_small name="temp_range_label" bind_text="env_temp_range" style_text_color="#text_muted"/>
-                  <text_input name="temp_input" width="100%" text="55" one_line="true" max_length="3">
+                  <text_small name="temp_range_label" bind_text="env_temp_range" style_text_color="#text_muted">
+                    <bind_flag_if cond="ui_breakpoint eq 0 and env_dry_gate_count gt 0" flag="hidden"/>
+                  </text_small>
+                  <text_input name="temp_input"
+                              width="100%" height="#input_height" text="55" one_line="true" max_length="3">
                     <event_cb trigger="clicked" callback="on_ams_env_temp_clicked"/>
                   </text_input>
                 </lv_obj>
                 <lv_obj width="1"
                         height="content" flex_grow="1" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xxs"
                         scrollable="false">
-                  <text_small text="Hours" style_text_color="#text_muted"/>
-                  <text_input name="duration_input" width="100%" text="4" one_line="true" max_length="6">
+                  <text_small bind_text="ams_env_overlay_hours_label" style_text_color="#text_muted">
+                    <bind_flag_if cond="ui_breakpoint eq 0 and env_dry_gate_count gt 0" flag="hidden"/>
+                  </text_small>
+                  <text_input name="duration_input"
+                              width="100%" height="#input_height" text="4" one_line="true" max_length="6">
                     <event_cb trigger="clicked" callback="on_ams_env_duration_clicked"/>
                   </text_input>
                 </lv_obj>
@@ -286,140 +244,90 @@
                         width="1" height="content" flex_grow="1" style_pad_all="0" flex_flow="column"
                         style_pad_gap="#space_xxs" scrollable="false" hidden="true">
                   <bind_flag_if_eq subject="ams_env_overlay_humidity_target_visible" flag="hidden" ref_value="0"/>
-                  <text_small text="Target RH" style_text_color="#text_muted"/>
+                  <text_small text="Target RH" style_text_color="#text_muted">
+                    <bind_flag_if cond="ui_breakpoint eq 0 and env_dry_gate_count gt 0" flag="hidden"/>
+                  </text_small>
                   <text_input name="humidity_target_input"
-                              width="100%" text="" placeholder_text="auto" placeholder_tag="auto" one_line="true"
-                              max_length="2">
+                              width="100%" height="#input_height" text="" placeholder_text="auto" placeholder_tag="auto"
+                              one_line="true" max_length="2">
                     <event_cb trigger="clicked" callback="on_ams_env_humidity_target_clicked"/>
                   </text_input>
                 </lv_obj>
               </lv_obj>
 
-              <!-- Start/Stop button. Height is the responsive token, not a
-                   fixed 44: this section is height="100%" and centers its
-                   overflow, so 18 too-tall pixels at Micro get split evenly
-                   and slice both the dropdown above and this button's own
-                   label (#1192). No vertical padding: the label centers
-                   itself, and at Micro the button is too short to fit it
-                   inside the default padding. -->
-              <ui_button name="btn_start_stop"
-                         width="100%" height="#button_height" style_pad_ver="0"
-                         bind_text="ams_env_overlay_start_stop_text">
-                <bind_style_if_eq name="dryer_stop_quiet" subject="ams_env_overlay_drying_active" ref_value="1"/>
-                <event_cb trigger="clicked" callback="on_ams_env_start_stop_clicked"/>
-              </ui_button>
+              <!-- One control height for the dropdown, the fields and the buttons; a
+                   button is never shorter than a finger's target. -->
+              <lv_obj name="dryer_action_row"
+                      width="100%" height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_sm"
+                      scrollable="false">
+                <ui_button name="btn_apply_cycle"
+                           width="1" height="#input_height" flex_grow="1" style_min_height="#touch_target_min"
+                           style_pad_ver="0" text="Apply" variant="primary" hidden="true">
+                  <bind_flag_if cond="ams_env_overlay_drying_active eq 0 or ams_env_overlay_cycle_edited eq 0"
+                                flag="hidden"/>
+                  <event_cb trigger="clicked" callback="on_ams_env_apply_clicked"/>
+                </ui_button>
+                <ui_button name="btn_start"
+                           width="1" height="#input_height" flex_grow="1" style_min_height="#touch_target_min"
+                           style_pad_ver="0" text="Start Drying" variant="primary" moves_machine="true">
+                  <bind_flag_if_eq subject="ams_env_overlay_drying_active" flag="hidden" ref_value="1"/>
+                  <event_cb trigger="clicked" callback="on_ams_env_start_stop_clicked"/>
+                </ui_button>
+                <ui_button name="btn_stop"
+                           width="1" height="#input_height" flex_grow="1" style_min_height="#touch_target_min"
+                           style_pad_ver="0" text="Stop Drying" variant="outline" hidden="true">
+                  <bind_flag_if_eq subject="ams_env_overlay_drying_active" flag="hidden" ref_value="0"/>
+                  <event_cb trigger="clicked" callback="on_ams_env_start_stop_clicked"/>
+                </ui_button>
+              </lv_obj>
             </lv_obj>
 
-            <!-- No Dryer / Storage Advice (visible when no dryer) -->
             <lv_obj name="no_dryer_section"
                     width="100%" height="100%" style_pad_all="0" flex_flow="column" style_pad_gap="#space_sm"
                     style_flex_main_place="center" style_flex_cross_place="center" scrollable="false" hidden="true">
               <bind_flag_if_eq subject="ams_env_overlay_no_dryer_visible" flag="hidden" ref_value="0"/>
-
               <icon src="info" size="md" variant="secondary"/>
               <text_small width="100%"
                           text="No dryer available. Store filament in a sealed dry box with desiccant for best results."
                           style_text_align="center"/>
             </lv_obj>
-
           </lv_obj>
         </lv_obj>
 
-        <!-- ============================================================== -->
-        <!-- Material Comfort strip — horizontal, full width, only when a    -->
-        <!-- humidity sensor is present (it needs humidity to compute).       -->
-        <!-- ============================================================== -->
+        <!-- Material Comfort: only with a humidity sensor, which the verdicts need. A
+             heading over the loaded materials two to a row, in two equal columns across
+             the card. At Micro the controls take the card's height; the humidity
+             readout still shows. -->
         <lv_obj name="comfort_strip"
-                width="100%" height="content" style_pad_all="0" flex_flow="column" style_pad_gap="#space_sm"
+                width="100%" height="content" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xs"
                 scrollable="false" hidden="true">
-          <!-- At Micro the lane chips, a full finger target tall, take the strip's room;
-               the humidity readout above still shows. -->
-          <bind_flag_if cond="ams_env_overlay_humidity_visible ne 1 or (ui_breakpoint eq 0 and env_dry_gate_count gt 0)"
-                        flag="hidden"/>
-
+          <bind_flag_if cond="ams_env_overlay_humidity_visible ne 1 or ui_breakpoint eq 0" flag="hidden"/>
           <divider_horizontal width="100%"/>
-
-          <!-- Center the [label + list] as one group; the material entries inside
-               stay left-aligned with each other (same x) for a clean column. -->
-          <lv_obj width="100%"
-                  height="content" style_pad_all="0" flex_flow="row" style_flex_main_place="center"
-                  style_flex_cross_place="center" style_pad_gap="#space_md" scrollable="false">
-            <text_body text="Material Comfort:"/>
-
-            <!-- Per-material items as a left-aligned list — a column where
-                 there is height for it, wrapped to 2x2 at Micro (see styles).
-                 status: 0=OK (check_circle/success), 1=Marginal (alert_circle/warning), 2=Too humid (close_circle/error) -->
-            <lv_obj width="content"
-                    height="content" style_pad_all="0" style_flex_cross_place="start" style_pad_row="#space_xs"
-                    style_pad_column="#space_md" scrollable="false">
-              <bind_style_if name="comfort_list_micro" cond="ui_breakpoint le 1 or env_dry_gate_count gt 0"/>
-              <bind_style_if name="comfort_list_wide" cond="ui_breakpoint ge 2 and env_dry_gate_count eq 0"/>
-
-              <lv_obj name="comfort_row_0"
-                      width="content" height="content" style_pad_all="0" flex_flow="row" style_flex_cross_place="center"
+          <text_small name="comfort_heading"
+                      text="Material Comfort" text_transform="uppercase" style_text_letter_space="1"
+                      style_text_color="#text_muted"/>
+          <!-- status: 0=OK (check_circle/success), 1=Marginal (alert_circle/warning),
+               2=Too humid (close_circle/error) -->
+          <lv_obj name="comfort_list"
+                  width="100%" height="content" flex_flow="row_wrap" style_pad_all="0" style_pad_row="#space_xs"
+                  style_pad_column="0" scrollable="false">
+            <repeat count="4">
+              <lv_obj name="comfort_row_${i}"
+                      width="50%" height="content" style_pad_all="0" flex_flow="row" style_flex_cross_place="center"
                       style_pad_gap="#space_xs" scrollable="false" hidden="true">
-                <bind_flag_if_eq subject="ams_env_comfort_0_visible" flag="hidden" ref_value="0"/>
+                <bind_flag_if_eq subject="ams_env_comfort_${i}_visible" flag="hidden" ref_value="0"/>
                 <icon src="check_circle" size="xs" variant="success" hidden="true">
-                  <bind_flag_if_not_eq subject="ams_env_comfort_0_status" flag="hidden" ref_value="0"/>
+                  <bind_flag_if_not_eq subject="ams_env_comfort_${i}_status" flag="hidden" ref_value="0"/>
                 </icon>
                 <icon src="alert_circle" size="xs" variant="warning" hidden="true">
-                  <bind_flag_if_not_eq subject="ams_env_comfort_0_status" flag="hidden" ref_value="1"/>
+                  <bind_flag_if_not_eq subject="ams_env_comfort_${i}_status" flag="hidden" ref_value="1"/>
                 </icon>
                 <icon src="close_circle" size="xs" variant="danger" hidden="true">
-                  <bind_flag_if_not_eq subject="ams_env_comfort_0_status" flag="hidden" ref_value="2"/>
+                  <bind_flag_if_not_eq subject="ams_env_comfort_${i}_status" flag="hidden" ref_value="2"/>
                 </icon>
-                <text_small bind_text="ams_env_comfort_0_text"/>
+                <text_small width="1" flex_grow="1" bind_text="ams_env_comfort_${i}_text" long_mode="dots"/>
               </lv_obj>
-
-              <lv_obj name="comfort_row_1"
-                      width="content" height="content" style_pad_all="0" flex_flow="row" style_flex_cross_place="center"
-                      style_pad_gap="#space_xs" scrollable="false" hidden="true">
-                <bind_flag_if_eq subject="ams_env_comfort_1_visible" flag="hidden" ref_value="0"/>
-                <icon src="check_circle" size="xs" variant="success" hidden="true">
-                  <bind_flag_if_not_eq subject="ams_env_comfort_1_status" flag="hidden" ref_value="0"/>
-                </icon>
-                <icon src="alert_circle" size="xs" variant="warning" hidden="true">
-                  <bind_flag_if_not_eq subject="ams_env_comfort_1_status" flag="hidden" ref_value="1"/>
-                </icon>
-                <icon src="close_circle" size="xs" variant="danger" hidden="true">
-                  <bind_flag_if_not_eq subject="ams_env_comfort_1_status" flag="hidden" ref_value="2"/>
-                </icon>
-                <text_small bind_text="ams_env_comfort_1_text"/>
-              </lv_obj>
-
-              <lv_obj name="comfort_row_2"
-                      width="content" height="content" style_pad_all="0" flex_flow="row" style_flex_cross_place="center"
-                      style_pad_gap="#space_xs" scrollable="false" hidden="true">
-                <bind_flag_if_eq subject="ams_env_comfort_2_visible" flag="hidden" ref_value="0"/>
-                <icon src="check_circle" size="xs" variant="success" hidden="true">
-                  <bind_flag_if_not_eq subject="ams_env_comfort_2_status" flag="hidden" ref_value="0"/>
-                </icon>
-                <icon src="alert_circle" size="xs" variant="warning" hidden="true">
-                  <bind_flag_if_not_eq subject="ams_env_comfort_2_status" flag="hidden" ref_value="1"/>
-                </icon>
-                <icon src="close_circle" size="xs" variant="danger" hidden="true">
-                  <bind_flag_if_not_eq subject="ams_env_comfort_2_status" flag="hidden" ref_value="2"/>
-                </icon>
-                <text_small bind_text="ams_env_comfort_2_text"/>
-              </lv_obj>
-
-              <lv_obj name="comfort_row_3"
-                      width="content" height="content" style_pad_all="0" flex_flow="row" style_flex_cross_place="center"
-                      style_pad_gap="#space_xs" scrollable="false" hidden="true">
-                <bind_flag_if_eq subject="ams_env_comfort_3_visible" flag="hidden" ref_value="0"/>
-                <icon src="check_circle" size="xs" variant="success" hidden="true">
-                  <bind_flag_if_not_eq subject="ams_env_comfort_3_status" flag="hidden" ref_value="0"/>
-                </icon>
-                <icon src="alert_circle" size="xs" variant="warning" hidden="true">
-                  <bind_flag_if_not_eq subject="ams_env_comfort_3_status" flag="hidden" ref_value="1"/>
-                </icon>
-                <icon src="close_circle" size="xs" variant="danger" hidden="true">
-                  <bind_flag_if_not_eq subject="ams_env_comfort_3_status" flag="hidden" ref_value="2"/>
-                </icon>
-                <text_small bind_text="ams_env_comfort_3_text"/>
-              </lv_obj>
-
-            </lv_obj>
+            </repeat>
           </lv_obj>
         </lv_obj>
 
