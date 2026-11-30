@@ -40,6 +40,7 @@
 #include "filament_accounting_controller.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
+#include "moonraker_client_mock_spoolman.h"
 #include "print_lifecycle_state.h"
 #include "printer_state.h"
 

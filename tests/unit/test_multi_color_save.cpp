@@ -21,6 +21,7 @@
 #include "lane_translation.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
+#include "moonraker_client_mock_spoolman.h"
 #include "printer_state.h"
 #include "spoolman_catalog_search.h"
 #include "spoolman_slot_saver.h"

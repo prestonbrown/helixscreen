@@ -15,6 +15,7 @@
 #include "lane_source_store.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
+#include "moonraker_client_mock_spoolman.h"
 #include "spoolman_manager.h"
 #include "spoolman_types.h"
 #include "test_helpers/unique_temp_dir.h"

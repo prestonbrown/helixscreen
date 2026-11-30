@@ -3,32 +3,27 @@
 
 #pragma once
 
-#include "accel_batch_source_mock.h"
-#include "async_lifetime_guard.h"
-#include "axis.h"
 #include "helix_shared_callback.h"
 #include "json_fwd.h"
-#include "mock_persona.h"
+#include "mock_printer_type.h"
 #include "moonraker_client.h"
-#include "moonraker_client_mock_happy_hare.h"
-#include "moonraker_client_mock_spoolman.h"
 #include "moonraker_types.h"
-#include "preprint_skip_wrappers.h"
 
-#include <array>
-#include <atomic>
-#include <chrono>
-#include <condition_variable>
-#include <deque>
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
-#include <mutex>
 #include <optional>
 #include <set>
 #include <string>
-#include <thread>
 #include <vector>
+
+// Named by the hub's declarations only; their headers come with the Impl header.
+class MockSpoolmanServer;
+namespace helix::calibration {
+class IAccelBatchSource;
+struct SweepPlan;
+} // namespace helix::calibration
 
 // Forward declaration for shared state
 class MockPrinterState;
