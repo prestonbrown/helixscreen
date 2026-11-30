@@ -70,7 +70,6 @@ int backoff_ticks(int failures);
 bool should_check(CheckState& state, bool checks_suppressed, bool job_holds_machine,
                   bool has_source);
 
-/// Record a check's outcome in @p state.
 void record_check(CheckState& state, bool succeeded);
 
 /// GET @p url; {status, body}, status 0 on a transport failure. BLOCKING.

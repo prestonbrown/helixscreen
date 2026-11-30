@@ -44,7 +44,8 @@ inline constexpr uint32_t kRollbackBusyPollMs = 30 * 1000;
 /// Why this install can or cannot roll an automatic update back.
 enum class RollbackSupport {
     Supported,
-    NoGuard,           ///< The launcher exported no HELIX_ROLLBACK_DIR (no watchdog)
+    NoGuard,           ///< The launcher exported no HELIX_ROLLBACK_DIR: no watchdog,
+                       ///< or a guard directory that is not writable
     NotSupervised,     ///< No watchdog above this process to hand the restart back
     InstallSuppressed, ///< The app cannot install updates here at all
     ModPayload,        ///< A mod owns the install tree and updates it in place
@@ -88,8 +89,9 @@ void set_rollback_device_proven_for_test(std::optional<bool> value);
 /// The launcher's rollback directory, or empty when no guard is listening.
 std::string rollback_dir();
 
-/// Is a rollback armed right now (the previous version installed is still on
-/// trial)? The scheduler installs nothing automatically until it is settled.
+/// Is a rollback armed right now (the new version is still on trial, the previous
+/// one kept for restore)? The scheduler installs nothing automatically until it is
+/// settled.
 bool rollback_guard_armed();
 
 /// Did install.sh record (kRollbackSwappedFile) that its swap made the new tree live?

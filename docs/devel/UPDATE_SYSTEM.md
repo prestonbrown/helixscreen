@@ -48,13 +48,15 @@ Key safety rules:
 - **Config** is read on the main thread and cached before spawning the worker (Config is NOT thread-safe).
 - **LVGL subjects** are only updated via `helix::ui::queue_update()` from background threads.
 - **The LVGL thread never joins the download worker.** `start_download()` runs inside a button's
-  event callback, and the worker sits in libhv's synchronous `requests::downloadFile()`, whose
+  event callback, and the worker sits in the synchronous `helix::tls::trusted_download()`, whose
   `req->timeout` is **3600 seconds** with no abort hook (its progress callback returns `void`).
   Joining there froze the touchscreen until the transfer ended. `shutdown()` and the destructor
   wait a bounded time and then **detach** for the same reason - see `reap_download_thread()`.
-- **Downloads are blocked** while a print is in progress (`PrintJobState::PRINTING` or `PAUSED`).
-- **Rate limited** to one check per `kMinCheckInterval` (10 minutes). A manual tap inside that
-  window returns the cached result and logs only at `debug`, so it looks like nothing happened.
+- **Downloads are blocked** while a job holds the machine (`PrintState::PREPARING`, `PRINTING` or
+  `PAUSED`).
+- **Rate limited** to one check per `kMinCheckInterval` (10 minutes), except on the Dev channel. A
+  manual tap inside that window returns the cached result and logs only at `debug`, so it looks
+  like nothing happened.
 
 ---
 
@@ -146,10 +148,10 @@ inside an update the user is being prevented from installing. It is true when an
    selects this by itself whenever the parent is not writable, **or**
 3. root is reachable - `geteuid() == 0`, or `sudo -n true` succeeds.
 
-Term 2 is what covers the standalone-display layout: no local Klipper or Moonraker, so
-`detect_pi_install_dir()` falls through every ecosystem check to the `/opt/helixscreen`
-fallback. `/opt` is root-owned, so term 1 is false - but the root itself is chowned to the
-service user by the unit's `ExecStartPre`, so the install updates fine.
+Term 2 is what covers an unprivileged install at `/opt/helixscreen`, one that is already on
+disk (`detect_pi_install_dir()` keeps an existing install where it is). `/opt` is root-owned,
+so term 1 is false - but the root itself is chowned to the service user by the unit's
+`ExecStartPre`, so the install updates fine.
 
 **Term 3 cannot rescue term 2's absence, despite what it looks like.** `config/helixscreen.service`
 sets `NoNewPrivileges=true`, which strips setuid on `execve`, so `sudo` fails from the app and
@@ -168,7 +170,7 @@ Debug bundles carry all of this under `update`: `install_parent_writable` (term 
 | parent | root | supported | Meaning |
 |--------|------|-----------|---------|
 | true   | -    | true      | ordinary home-directory / ecosystem install, atomic swap |
-| false  | true | true      | `/opt` standalone-display install, in-place update |
+| false  | true | true      | unprivileged `/opt` install, in-place update |
 | false  | false| true      | running as root, or outside the shipped unit - sudo is carrying it |
 | false  | false| false     | genuinely stuck; the user must re-run the installer |
 
@@ -523,7 +525,7 @@ Idle (0) ─> Confirming (1) ─> Downloading (2) ─> Verifying (3) ─> Instal
 ```
 
 **Cancel is deferred, and the status enum lies about it.** `cancel_download()` only sets a flag
-the worker reads *after* `downloadFile()` returns, while `hide_update_download_modal()` resets
+the worker reads *after* `trusted_download()` returns, while `hide_update_download_modal()` resets
 `download_status` to `Idle` immediately. So "Idle" can mean "a worker is still inside an hour-long
 blocking call". `download_in_flight()` is the real answer, and `start_download()` gates re-entry on
 it - a second Install while the old worker is alive is **refused with an Error**, never queued and
@@ -541,15 +543,15 @@ itself to that thread via `queue_update()`, with a 5s backstop in case no main l
 
 ### Download Steps
 
-1. **Safety check**: Refuses to download if a print is active or paused.
+1. **Safety check**: Refuses to download while a job holds the machine: a print preparing, active or paused.
 2. **Signature gate**: Refuses a release that did not come from a manifest whose signature verified, or has no SHA-256 (`helix::release_is_verified()`).
 3. **Directory selection**: Scans candidate directories (`$TMPDIR`, `/tmp`, `/data`, `$HOME`, etc.) and picks the one with the **most free space** (minimum 50 MB required).
-4. **HTTP download**: Uses `libhv requests::downloadFile()` with progress callback. UI updates throttled to every 2%.
-5. **Size validation**: Rejects files < 1 MB or > 50 MB.
-6. **Archive verification**: Validates archive integrity (`unzip -t` for zip, `gunzip -t` for a tar.gz from an older release) via `safe_exec()` (fork/exec, no shell).
+4. **HTTP download**: Uses `helix::tls::trusted_download()` with progress callback. UI updates throttled to every 2%.
+5. **Size validation**: Rejects files < 1 MB or > 150 MB.
+6. **Archive verification**: Validates archive integrity (python's `zipfile.testzip()` when python3 can test, `unzip -l` when it cannot, `gunzip -t` for a tar.gz from an older release) via `safe_exec()` (fork/exec, no shell).
 7. **Architecture validation**: Extracts the binary from the archive and reads the ELF header to verify it matches the runtime architecture (ARM 32-bit vs AARCH64 64-bit). This prevents installing a Pi 64-bit build on a 32-bit Pi or vice versa.
 8. **SHA-256 check**: The download must match the manifest's hash; a missing hash is refused.
-9. **Install**: Runs `install.sh --local {archive} --update` via `safe_exec()`.
+9. **Install**: Forks `install.sh --local {archive} --update` itself and runs it with `execv()` in its own session, with its output in the install log.
 
 ### Install Script Discovery
 
@@ -564,7 +566,7 @@ The installer is found by searching these paths in order:
 
 ### Safe Execution
 
-All child processes are spawned via `safe_exec()` which uses `fork()/execvp()` directly, bypassing the shell entirely. This prevents command injection via crafted filenames or URLs. Stdout/stderr are redirected to `/dev/null`.
+The tools the download and install steps run are spawned via `safe_exec()`, which uses `fork()/execvp()` directly, bypassing the shell entirely. This prevents command injection via crafted filenames or URLs. Stdout goes to `/dev/null`, and so does stderr unless a caller asks to capture it. `do_install()` forks the installer the same way, without a shell, and sends its stdout and stderr to the install log.
 
 ---
 
@@ -729,9 +731,9 @@ Locations used in the table:
 | `update_rollback.armed` (guard dir). Lines `install_dir=`, `previous_dir=`, `from_version=`, `to_version=` | The app, `arm_rollback_guard`, after an automatic install succeeded or failed past the swap | The watchdog (`src/helix_watchdog.cpp#rollback_marker_present`): an update restart exits to the launcher instead of respawning in place. The launcher (`scripts/helix-launcher.sh#helix_rollback_armed`): validates it, resolves both paths, and runs the guarded start. The app: keeps `<install>.old` during stale-copy cleanup (`rollback_guard_armed`), runs the busy-file timer, and decides at startup whether to report healthy or ask for a rollback | Launcher: `helix_rollback_disarm` on a healthy finish, after a restore, or when the marker is unusable (it also deletes the kept copy if that is this install's own sibling). App: `disarm_rollback_guard` when a manual install ends the trial | The launcher relaunches instead of respawning in place, and a marker that is valid (kept copy still present) runs a guarded trial and can restore an old tree over a good install. An unusable one is dropped at the next launcher start |
 | `update_rollback.starts`, `update_rollback.stops` (guard dir). One integer each | The launcher only: `starts` before each guarded start, `stops` when a recorded stop gives its start back (`helix_rollback_refund_start`); the units-phase handoff resets both | The launcher: more than `HELIX_ROLLBACK_MAX_STARTS` (3) counted starts restores with `too_many_starts`; stops past `HELIX_ROLLBACK_MAX_STOPS` (10) stop being refunded | `helix_rollback_disarm` | Starts already spent: a restore earlier than the trial deserves, with reason `too_many_starts`. A garbled value reads as 0 |
 | `update_rollback.healthy` (guard dir). Empty | The app, `on_ui_ready`, 150 s after the UI is up when the crash-loop detector did not trigger | The launcher's watcher (`helix_rollback_watch`) and its main loop: ends the window, then the launcher removes the kept tree. Under a service manager it also starts the units phase first | The launcher before every guarded start, when the watcher hands off, and in `helix_rollback_disarm` | Would end the next trial at once as healthy. The launcher deletes it before each guarded start, so it cannot outlive a start |
-| `update_rollback.request` (guard dir). `reason=<token>` | The app, `on_ui_ready`, as `reason=crash_loop` when the app's own crash-loop detector put it in Safe Mode; the launcher's watcher as `reason=timeout` when the window runs out | The launcher, which restores the previous tree and passes the reason on in `.result` | `helix_rollback_disarm` | An immediate restore of the next armed trial, with a reason that belongs to an earlier one. Only reachable after a kill between write and disarm |
+| `update_rollback.request` (guard dir). `reason=<token>` | The app, `on_ui_ready`, as `reason=crash_loop` when the app's own crash-loop detector put it in Safe Mode or the watchdog started it in Safe Mode; the launcher's watcher as `reason=timeout` when the window runs out | The launcher, which restores the previous tree and passes the reason on in `.result` | `helix_rollback_disarm` | An immediate restore of the next armed trial, with a reason that belongs to an earlier one. Only reachable after a kill between write and disarm |
 | `update_rollback.stopping` (guard dir). One newline | The watchdog (`src/helix_watchdog.cpp#note_rollback_stop`) on SIGTERM or SIGINT. A stop that reaches only the launcher sets `HELIX_SHUTTING_DOWN` instead, which the loop reads the same way | The launcher after the guarded launch ends: with no request pending, a stop is not a failed update, so the start is refunded and the guard resumes on the next start | The launcher at each guarded start and when it consumes it; `helix_rollback_disarm` | A later failure read as a stop, so no restore. Cleared at every guarded start |
-| `update_rollback.busy` (guard dir). Empty | The app, every few seconds while armed, when a job or a power-loss resume holds the machine | The launcher before the units-phase service restart: it waits while the file exists | The app when idle or disarmed; `helix_rollback_disarm` | A service restart that waits for a job that is gone, until the app starts and refreshes it |
+| `update_rollback.busy` (guard dir). Empty | The app, every 30 seconds while armed (`kRollbackBusyPollMs`), when a job or a power-loss resume holds the machine | The launcher before the units-phase service restart: it waits while the file exists | The app when idle or disarmed; `helix_rollback_disarm` | A service restart that waits for a job that is gone, until the app starts and refreshes it |
 | `update_rollback.phase` (guard dir). The word `units` | The launcher, once a healthy start under a service manager must be restarted with refreshed units | The launcher's loop and watcher: under `HELIX_SERVICE_RESTARTS`, `.healthy` is final only in this phase | `helix_rollback_disarm` | The next trial under a service ends at its first healthy report, skipping the units restart |
 | `update_rollback.handoff` (guard dir). Empty | The launcher, beside `phase=units`, when it ends its own launch so the service manager restarts everything with refreshed units | The launcher after the guarded child exits: it breaks out of its loop instead of restoring | The launcher on that break and at each guarded start; `helix_rollback_disarm` | One launch ended early, which a service manager answers with a restart |
 | `update_rollback.guard` (guard dir). The launcher's PID | The launcher at each guarded start | The launcher after the guarded child exits: its absence while a marker exists means the guard finished healthy and the version it passed installed the next update, so it relaunches under a fresh guard | `helix_rollback_disarm` | A later install's marker read as the old guard's own failure, so a restore instead of a fresh guarded relaunch. Only reachable after a SIGKILL |
@@ -745,7 +747,7 @@ Locations used in the table:
 | `.uninstalling` (`/var/lib/helixscreen/` and `<install parent>/.helixscreen/`). Empty | `uninstall.sh` before any destructive work | `helixscreen-update.service`: does not restart helixscreen while it exists | `clean_helix_state_dirs` at the end of the uninstall | An update restart that never happens on that device |
 | `.helixscreen-update.tar.gz` or `.zip`, with `.validate` and `.installer` scratch dirs (the writable directory with the most free space, never inside the install root; `compute_update_staging_dir`) | The app while downloading | The app (ELF check, installer extraction) and `install.sh --local` | The app after the install and on every failure path | Occupied space on a small partition; the next download overwrites it |
 | `.helixscreen-space-probe.<pid>` (the service definition directory, `/etc/init.d` or the systemd unit dir) | `UpdateChecker::service_dest_probe_error`, before an update that writes the service file | Nobody: creating a new file is the test, because overwriting an existing file succeeds on a full filesystem | The same function, immediately | A few bytes of hidden clutter on a root filesystem that is tight; the PID in the name keeps a leftover from satisfying a later probe |
-| `<dir>/update_urls.json` (state dir) | An operator or `scripts/serve-local-update.sh --configure-remote` | `helix::config_trust::read_update_urls`: counts only when the file and its directory are owned by a trusted user; supplies `dev_url`, `r2_url` and the dev key | Never by the update path | The app checks a dev server or alternate CDN that no longer exists |
+| `<dir>/update_urls.json` (state dir) | An operator or `scripts/serve-local-update.sh --configure-remote` | `helix::config_trust::read_update_urls`: counts only when the file and its directory are owned by a trusted user; supplies `dev_url`, `r2_url` and `release_pubkey` (a named key replaces both compiled-in keys on every channel) | Never by the update path | The app checks a dev server or alternate CDN that no longer exists |
 | `<install>.old`, `<install>.old.<digits>` (beside the install) | `install.sh`'s swap | The launcher restores from it; the app's `cleanup_stale_old_install` removes it unless the guard is armed | The launcher on a healthy finish; the app's cleanup; a manual install | Wasted space, and on a tight partition an install that cannot swap |
 | `.helix-screen.lock` (writable dir) | The app at start, `flock` | The next app instance, which refuses to start while it is held | The kernel, when the process exits | A file lock leaked into a forked child once blocked the post-install restart; it is opened close-on-exec now |
 

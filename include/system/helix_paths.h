@@ -23,18 +23,18 @@ namespace helix::paths {
 /**
  * @brief Cheap, side-effect-free writability check.
  *
- * Converges on update_checker.cpp is_writable_dir: access(dir, W_OK) == 0.
- * Returns false for empty or nonexistent directories (access() fails).
+ * True when access(dir, W_OK) succeeds. Returns false for empty or nonexistent
+ * directories (access() fails).
  */
 bool is_writable_dir(const std::string& dir);
 
 /**
  * @brief 64-bit-safe available space in bytes for the filesystem holding `dir`.
  *
- * Converges on update_checker.cpp get_available_space and log_path_probe.cpp:
  * statvfs, then (uint64_t)f_bavail * (uint64_t)f_frsize with explicit 64-bit
- * casts. The casts matter: on 32-bit platforms (pi32/armhf, MIPS32) the native
- * product wraps for filesystems > ~4 GiB. Returns 0 on statvfs failure.
+ * casts, the same arithmetic as src/diagnostics/log_path_probe.cpp. The casts
+ * matter: on 32-bit platforms (pi32/armhf, MIPS32) the native product wraps for
+ * filesystems > ~4 GiB. Returns 0 on statvfs failure.
  */
 std::uint64_t available_space(const std::string& dir);
 

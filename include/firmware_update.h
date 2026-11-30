@@ -26,7 +26,7 @@ namespace helix::fwupdate {
 /// How a printer's own firmware gets updated.
 enum class Mechanism {
     None,
-    VendorScript,  ///< a root script on the printer flashes an image now, in place
+    VendorScript,  ///< a root script on the printer flashes an image now
     UsbAtBoot,     ///< the firmware installs an image from a USB stick at power-on
     SelfUpdating,  ///< the firmware updates itself through dialogs HelixScreen already renders
     VendorPackage, ///< the vendor's screen app installs a package; community updaters exist
@@ -114,8 +114,8 @@ enum class Blocker {
     SpaceUnknown,      ///< free space where the flasher unpacks could not be read
 };
 
-/// Everything first_blocker() weighs. A field a source cannot answer stays at its
-/// default, which blocks: print_stats_state "" is unknown.
+/// Everything first_blocker() weighs. A caller leaves a field it cannot answer at its
+/// default; for print_stats_state that default ("") is unknown and blocks.
 struct ApplyInputs {
     PrintState lifecycle = PrintState::Idle; ///< the app's own view, Preparing included
     /// print_stats.state queried from the printer right before starting; "" = no answer
@@ -132,7 +132,7 @@ struct ApplyInputs {
 Blocker first_blocker(const ApplyInputs& in);
 
 /// Whether print_stats.state @p state lets an update start: standby, complete,
-/// cancelled and error do; printing, paused and anything unrecognised do not.
+/// cancelled and error do; printing, paused and anything unrecognized do not.
 bool print_stats_state_permits_update(std::string_view state);
 
 /// What the confirm dialog must tell the user before a row's update starts.

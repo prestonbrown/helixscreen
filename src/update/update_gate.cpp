@@ -1,8 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The pure update-gate predicates declared in app_globals.h. They live apart from
-// app_globals.cpp, which the test link leaves out, so the tests exercise these bodies.
+// The pure update-gate predicates declared in app_globals.h.
 
 #include "app_globals.h"
 #include "env_knobs.h"
@@ -36,7 +35,7 @@ bool compute_updates_externally_managed(const char* disable_auto_updates, bool p
 
 bool compute_self_update_supported(const std::string& install_root, bool can_escalate) {
     // install.sh applies an update one of two ways, and this predicate must
-    // recognise BOTH or it hides an updater that would have worked:
+    // recognize BOTH or it hides an updater that would have worked:
     //
     //   atomic swap    "mv <root> <root>.old; mv <new> <root>": renames mutate
     //                  the PARENT's directory entries, so it needs write
@@ -47,9 +46,9 @@ bool compute_self_update_supported(const std::string& install_root, bool can_esc
     //                  automatically when the parent is not writable
     //                  (scripts/lib/installer/release.sh, "replacing install contents in-place").
     //
-    // The standalone-display layout needs the second: with no local Klipper,
-    // detect_pi_install_dir() falls through to /opt/helixscreen, whose parent is
-    // root-owned while the service user owns the root itself (the unit's
+    // An unprivileged install at /opt/helixscreen needs the second:
+    // detect_pi_install_dir() keeps an install already on disk where it is, /opt
+    // stays root-owned, and the service user owns the root itself (the unit's
     // ExecStartPre chowns it). A gate that hides the updater there stays wrong,
     // since its fix can only arrive through an update.
     if (install_root.empty()) {
