@@ -182,9 +182,9 @@ src/calibration/belt_tune_session.cpp  # not in the v1 Core+AMS cut
 src/calibration/calibration_abort.cpp  # not in the v1 Core+AMS cut
 src/calibration/input_shaper_calibrator.cpp  # not in the v1 Core+AMS cut
 src/calibration/live_sweep_preview.cpp  # not in the v1 Core+AMS cut
-src/calibration/pitch_estimator.cpp  # not in the v1 Core+AMS cut
 src/calibration/pluck_aggregator.cpp  # not in the v1 Core+AMS cut
-src/calibration/pluck_detector.cpp  # not in the v1 Core+AMS cut
+src/calibration/pluck_engine.cpp  # not in the v1 Core+AMS cut
+src/calibration/pluck_onsets.cpp  # not in the v1 Core+AMS cut
 src/calibration/shaper_response.cpp  # not in the v1 Core+AMS cut
 src/calibration/shaper_selection.cpp  # not in the v1 Core+AMS cut
 src/calibration/sweep_response_estimator.cpp  # not in the v1 Core+AMS cut

@@ -8,8 +8,8 @@
  * @file pluck_aggregator.h
  * @brief Running median of per-pluck frequency estimates
  *
- * A single gated pluck is right about 95% of the time (measured, see
- * pluck_detector.h). The aggregator keeps collecting past the commit
+ * A single pluck can still be wrong (a knock that rang a belt, the wrong
+ * octave), so the answer is a median over several. The aggregator keeps collecting past the commit
  * threshold so a user can keep plucking and watch the value hold steady.
  */
 

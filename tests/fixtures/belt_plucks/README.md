@@ -2,20 +2,15 @@
 
 Raw accelerometer captures the belt-tuner unit tests run against.
 
-## ⚠ Provenance - read before trusting a threshold these pin
+## Provenance - read before trusting a threshold these pin
 
 **The top-level files come from one printer, on one evening.** A 300mm Voron 2.4 (CB1,
 192.168.1.112), 2026-08-09, two belts, ADXL345 on the toolhead. `voron_2026_11_30/` is a
 second session on the same machine; between them: **one machine, two sessions, two belts.**
 
-Every gate constant in `include/pluck_detector.h`, `include/pluck_aggregator.h` and
-`include/pitch_estimator.h` was measured against this material, and the algorithm was
-then tuned against it. **That is circular**, and it has not been broken yet. A green test
-run here means "still consistent with 2026-08-09", not "correct".
-
-The `60 real captures` cited in `pluck_detector.h` is the *same session's* full pluck
-count, which lives in that session's scratchpad and was never committed. It is not 60
-independent conditions.
+The pluck engine's thresholds come from Chordata, set on its own recordings, not tuned on
+these. A green run here still means "consistent with this one machine", not "correct" on
+any other. Only belt A of the 2026-11-30 session was checked against a microphone.
 
 | File | What it is |
 |---|---|

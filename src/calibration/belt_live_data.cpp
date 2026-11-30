@@ -45,7 +45,7 @@ void BeltLiveData::set_waveform(const std::vector<AccelSample>& window) {
         return;
     }
 
-    // Per-axis DC removal, same definition of "signal" as PluckDetector.
+    // Per-axis DC removal: gravity is a per-axis constant, not signal.
     double mean_x = 0.0, mean_y = 0.0, mean_z = 0.0;
     for (const AccelSample& s : window) {
         mean_x += s.x;

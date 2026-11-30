@@ -1,84 +1,47 @@
 # Belt Tuner (pluck-based)
 
 Developer guide for the pluck-based belt-tension libraries: a belt plucked by hand is
-heard on Klipper's live accelerometer stream, and the belt's fundamental frequency is read
-from the ring-down.
+heard on Klipper's live accelerometer stream, and the belt's tone is read from its ringing.
 
 **Panel**: none. The pluck libraries back no UI, and no user can reach them. The Belt
 Tension screen users see is the driven-sweep comparison in `BELT_TENSION.md`, which shares
 two pieces with this code: `BeltStreamClient` and `evaluate_belt_gate`.
 **User guide**: none.
 
----
-
-## ⚠ Validation status: NOT verified on hardware
-
-**Read this before changing a threshold, before wiring any UI to these libraries, and
-before believing a number they print.**
-
-It is green in CI - 96/96 shards. Its one real-hardware test, on a Voron 2.4 350 (#1721),
-failed: a clean audible pluck almost never cleared
-`kMinRmsRatio`, a pluck hard enough to clear it rang as broadband noise, and one belt
-read ~130, ~85 and ~120 Hz across repeats. Everything below is open.
-
-### The thresholds are circular
-
-Every gate constant in `pluck_detector.h`, `pluck_aggregator.h` and `pitch_estimator.h`
-was measured against captures from **one Voron 2.4, on one evening (2026-08-09)** - and
-the algorithm was then tuned against that same set. Nothing has broken the circle yet.
-
-Two capture counts appear in the tree and they are not the same thing. Conflating them
-overstates the evidence:
-
-| Number | What it actually is |
-|---|---|
-| **60 captures** (cited in `pluck_detector.h`) | Individual plucks from the 2026-08-09 probing session. Scratchpad only, **not committed**. |
-| **8 fixtures** (`tests/fixtures/belt_plucks/`) | The committed corpus the unit tests run against. Two belts, one machine, one evening. See that directory's `README.md`. |
-
-Both come from the same session on the same printer. "60" is not 60 independent
-conditions; it is 60 plucks of two belts.
-
-### What a hardware session must produce
-
-The deliverable is **the capture corpus, not a pass/fail**. Set `HELIX_BELT_CAPTURE_DIR`
-for every run (see `ENVIRONMENT_VARIABLES.md`); every resolved event, accepted or
-rejected, is written in the fixture format and drops straight into
-`tests/fixtures/belt_plucks/` with no conversion.
-
-Minimum matrix, agreed with the maintainer:
-
-1. **Same belt, same pluck, with a known vibration source on and off** - e.g. a BoxTurtle
-   fan running vs unplugged. This is the tone-rejection gate's only real test.
-2. **Deliberate non-plucks** - bump the frame, close the door, let the toolhead settle
-   after a park. Each must be *rejected*. The shape gate has never seen a real thump.
-3. **A deliberately loose belt** - the accepted range has only ever seen belts at 86 Hz
-   and 82 Hz. Nothing pins behaviour far from the reference machine's tension.
-4. A second machine, whenever one is available. Every claim in this file is
-   single-machine until then.
-
-### Known traps when you first run it
-
-- **A soft first pluck producing no response is a threshold, not a hang.**
-  `kMinDetectableRatio` is 5.0, so strikes below 5x the noise floor are dropped
-  silently rather than surfaced as "pluck harder". That is deliberate - the evidence
-  says nothing below 5x was a pluck at all - but behind a UI it reads as a hang.
-- **Replaying the same capture path twice is a no-op** - LVGL does not notify a string
-  subject's observers when the written value equals the current one. Set it to `""`
-  between replays.
-- The absolute frequency target is **span-dependent** (`110 * 150 / L` on a Voron). A/B
-  *matching* is span-independent and is the robust reading; treat the absolute number as
-  the fragile one.
-
-### Open questions this feature cannot answer about itself
-
-- Does the shape gate reject a real frame bump, or only synthetic ones?
-- Does tone rejection survive a fan whose blade-pass frequency lands near f0?
-- Is the 5-pluck median enough when failures are **correlated** (the same belt reading
-  the same wrong octave five times)? An independent-Bernoulli estimate cannot
-  justify it, because correlated failure is the mode this feature actually hits.
-- Does any of it hold on a printer that is not a 300mm Voron 2.4?
+The method follows [Chordata](https://github.com/HydrateFrequently/Chordata)
+(its belt engine, chordata_belts.py, GPL-3.0-or-later), whose values were set on its own recordings and
+checked against a microphone. The port, stage by stage, and what is still to come:
+`plans/2026-11-29-pluck-tuner-chordata.md` and #2212.
 
 ---
+
+## Validation status
+
+**Read this before changing a threshold or wiring a UI to these libraries.**
+
+Everything here has been measured on **one machine**: the reference Voron 2.4 (300 mm,
+CB1, ADXL345 on the toolhead), in two sessions. Its fixtures are
+`tests/fixtures/belt_plucks/` (that directory's `README.md` says what each file is).
+
+| Session | What it holds | Checked against |
+|---|---|---|
+| 2026-08-09 | Eight 0.5 s ring-downs, belts at 86 and 82 Hz | nothing independent |
+| 2026-11-30 | A quiet recording, fans at full, six plucks per belt, four toolhead taps, four frame knocks | a phone microphone on belt A: 78 Hz, where the session reads 79.1 |
+
+What the 2026-11-30 session shows, end to end through `BeltListenSession`:
+
+- every pluck of both belts accepted, belt A at 78.8 to 79.7 Hz and B at 79.9 to 81.9;
+- the taps and three of the knocks refused;
+- nothing heard with the part fan (a CPAP blower) and bed fans at full: their lines sit at
+  649 Hz and above, outside the band belts are read in.
+
+**Still open:**
+
+- A run beside Chordata itself, on the same plucks.
+- A second machine, a belt far from 79 to 86 Hz, and a fan with a line inside the belt band.
+- A double knock (`knock_4`, two knocks 0.3 s apart) reads as a clear 86 Hz belt. Only
+  aggregation over the session can refuse it.
+- The K1's MIPS core has no timing yet (see CPU).
 
 ## Architecture
 
@@ -95,45 +58,59 @@ No panel drives this chain; the unit tests do. Two pieces have users outside it:
 BeltStreamClient (accelerometer batches)
   |
   +-> BeltListenSession             belt_listen_session.h
-  |     Owns the live detection window. Applies kMinDetectableRatio,
-  |     hands accepted strikes to the detector, drives the capture writer.
-  |
-  +-> PluckDetector                 pluck_detector.h
-  |     Onset detection, strength gate, temporal-shape gate. Extracts the
-  |     ring-down segment (kSkipMs past the transient, kAnalyzeMs long).
-  |
-  +-> pitch_estimator               pitch_estimator.h
-  |     Harmonic product spectrum over the ring-down. Search window derived
-  |     from span length, NOT a fixed band.
-  |
-  +-> PluckAggregator               pluck_aggregator.h
-        Running median across plucks. Aggregation is mandatory, not a
-        refinement - a single pluck is ~95% right, a median is the number
-        the user acts on.
+        Learns the background from a quiet recording first, and the toolhead's
+        fingerprint from taps when there is one. One window per onset, kSkipS
+        past it and kWindowS long; a window the next onset cuts short, or one
+        across dropped samples, is never read.
+        |
+        +-> PluckOnsets             pluck_onsets.h
+        |     The band level (25-500 Hz) jumps 3x within 40 ms, 5x over the quiet
+        |     level; 0.45 s dead time after each onset.
+        |
+        +-> read_pluck              pluck_engine.h
+        |     The tone F where F and 2F together stand highest over the noise,
+        |     judged against the background, guarded by the toolhead's lines,
+        |     its octave and knocks settled by how long each line rings.
+        |
+        +-> PluckAggregator         pluck_aggregator.h
+              Running median across accepted plucks.
 ```
 
 Supporting units: `BeltCaptureWriter` (`belt_capture.h`, gated on
-`HELIX_BELT_CAPTURE_DIR`), `belt_dsp_probe` (`belt_dsp_probe.h`, the time one windowed PSD
-takes, for a hardware-speed gate), `belt_live_data.h` (the match and trace values a display
-would draw), `KlippyFrameDecoder` (`klippy_frame_decoder.h`), and `screen_locality`
-(co-location telemetry).
+`HELIX_BELT_CAPTURE_DIR`: every resolved event, accepted or refused, in the fixture format),
+`belt_dsp_probe` (`belt_dsp_probe.h`, the time one pluck read takes, for a hardware-speed
+gate), `belt_live_data.h` (the match and trace values a display would draw),
+`KlippyFrameDecoder` (`klippy_frame_decoder.h`), and `screen_locality` (co-location
+telemetry).
 
-## The detection window is not the ring-down
+## Reading a pluck
 
-The single easiest mistake in this code. `rms_ratio()`, `passes_gate()` and
-`has_sharp_onset()` operate on the **live detection window**, which includes the onset.
-`extract_ringdown()` returns a *different* buffer that has already decayed for `kSkipMs`
-or more, and reads several times lower. `PluckWindow` deliberately has no strength field
-so the two cannot be silently swapped - `extract_ringdown()` is static and has no access
-to the window it came from.
+`read_pluck` (`pluck_engine.h`) and its header comments are the reference. In short:
 
-## Why peak-picking was wrong
+- **F and 2F, never the loudest line.** A plucked span pulls the carriage twice per swing,
+  so the toolhead hears its tone F and 2F; on the reference Voron 2F is often the louder.
+  The toolhead and frame ring at their own lines with nothing at twice them. The score is
+  `log1p(snr F) + log1p(snr 2F)` over target × 0.55 to 1.5; the stronger must clear 12 dB
+  and the weaker 6 dB.
+- **Against the background.** A quiet recording gives the noise per frequency step and the
+  steady lines of fans and motors (`learn_background`), so a fan at F and 2F is not a belt.
+  `hum_near_tone` names a steady line loud enough on F or 2F to hide the belt.
+- **The toolhead's own lines.** Taps learn them (`learn_toolhead`); near one, a tone counts
+  only with a clear 2F. A toolhead whose taps ring nothing is stiff, and is read without a
+  fingerprint: the reference Voron's is.
+- **Ring time.** Each line is timed from the window's two halves. A clear tone dying within
+  0.2 s with no pull within 12 dB at 2F is a knock. The pick moves down an octave when half
+  of it rings 1.4x longer, up when it dies faster than twice it.
+- **Fine spectrum.** A zero-padded FFT (0.095 Hz steps at 3105 samples/s), the peak placed
+  by parabolic interpolation on the log spectrum: two belts a few Hz apart are matched to a
+  fraction of a Hz.
 
-`find_peak_frequency()` took the largest PSD bin in 20-200 Hz. On one real belt, six
-plucks reported 70, 70, 164, 82, 164, 164 Hz - exactly one octave sharp whenever the 2nd
-harmonic dominated, which on that belt it always did. Harmonic product spectrum plus a
-median across plucks fixed it. HPS is search-range sensitive: drop the floor below f0/2
-and it locks onto the subharmonic, which is why the window comes from span length.
+## CPU
+
+On the reference CB1 (Allwinner H616): one `read_pluck` 93 ms, `learn_background` over 3 s
+of quiet 0.85 s, `learn_toolhead` from three taps 0.28 s. Each runs once per event, never
+per frame. `belt_dsp_probe` times one read on the board it runs on and gates the feature at
+`kMaxReadMs` (250 ms).
 
 ## Things established as *not* problems
 
@@ -145,12 +122,19 @@ Measured on the reference machine, so these do not need re-testing first:
 - **Z belts are not measurable** from a toolhead accelerometer - four plucks of one Z belt
   gave 228, 164, 92, 58 Hz, against 5/5 identical on an A/B belt. There is no Z path,
   and none should be added.
+- **A phone tuner app is not a reference.** The Gates Carbon Drive app read the reference
+  Voron's belts at 58 and 62 Hz: it took a 61 Hz frame line, which a recording of the same
+  plucks shows dying twice as fast as the belt at 78 Hz.
+
+## Known traps
+
+- **Replaying the same capture path twice is a no-op** - LVGL does not notify a string
+  subject's observers when the written value equals the current one. Set it to `""`
+  between replays.
+- The absolute target is **span-dependent** (`110 * 150 / L` on a Voron). A/B *matching*
+  is span-independent and is the robust reading.
 
 ## Where it is tracked
 
-- GitHub #1303 (accelerometer-based CoreXY belt tension) and #1231 (Beta: Belt Tension -
-  finish or drop).
-- `CHANGELOG_1_1_DRAFT.md` § Internal lists the libraries as unvalidated, with no user entry.
-
-**Do not wire a UI to these libraries, and do not call them verified in a changelog,
-until the matrix above has actually been run.**
+#2212 (milestone 1.2), and the plan above. `CHANGELOG_1_1_DRAFT.md` § Internal lists the
+libraries with no user entry.

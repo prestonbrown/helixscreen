@@ -38,9 +38,12 @@ and synthetic signals. Synthetic signals may only veto a change, never set a thr
    knocks. Left for stage 6, which has the session: the session-adaptive knock gap, and the
    tie-break by the belt's last reading, which `b_belt_82hz_2` needs at a 110 Hz target (its
    tone is too faint to time in either half).
-5. **Onsets and live readings.** Onsets from the band level (6 dB attack), 30 ms skip, 0.6 s
-   window (shorter when the next onset comes sooner), 0.45 s dead time, readings from 0.12 s
-   after the onset past the pitch glide. Replaces
+5. **Onsets and live readings.** Done: `PluckOnsets` (Chordata's `find_plucks`, streaming,
+   with biquads for its FFT band-pass) and `BeltListenSession` on the engine: 30 ms skip,
+   0.6 s window, 0.45 s dead time; a window the next onset cuts short is refused, not read
+   shorter (the background is learned for one length). `PluckDetector` and the HPS
+   `pitch_estimator` are gone. Left: readings from 0.12 s past the pitch glide (`SETTLED`,
+   off in Chordata too), and a shorter window for a pluck cut short. Replaces
    the total-RMS gate (`kMinRmsRatio`) and the envelope-shape gate in `PluckDetector`.
 6. **Aggregation.** Each pluck shown live; the average of the last plucks that agree within
    1 Hz (up to 5); a 1 Hz other-belt guard; a guided A-then-B flow instead of Reset history.
@@ -57,9 +60,10 @@ and synthetic signals. Synthetic signals may only veto a change, never set a thr
 
 ## Retired as each stage lands
 
-HPS over 4 harmonics (`estimate_pitch`), `harmonic_concentration`, `kMinRmsRatio` and the
-envelope-shape gate, the span-formula search window (target × 0.55 to 1.5 replaces it; the
-span stays for tension in N). `BELT_TUNER.md` is rewritten at stage 5.
+Gone at stage 5: HPS over 4 harmonics (`estimate_pitch`), `harmonic_concentration`,
+`kMinRmsRatio` and the envelope-shape gate (`PluckDetector`), and the span-formula search
+window (target × 0.55 to 1.5 replaces it; the span stays for tension in N). `BELT_TUNER.md`
+is rewritten.
 
 ## CPU
 
