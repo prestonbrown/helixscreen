@@ -1972,13 +1972,18 @@ struct AmsSystemInfo {
     /**
      * @brief The lane the filament path draws as active
      *
-     * The destination of a toolchange under way, else the seated slot. An
-     * unload is still retracting the seated strand, so it keeps the seated
-     * lane even while the toolchange already names its target.
+     * The destination of a toolchange under way, else the head or lane an
+     * operation is working (operation_working_slot: a lane being ejected),
+     * else the seated slot. An unload is still retracting the seated strand,
+     * so it keeps the seated lane even while the toolchange already names its
+     * target.
      */
     [[nodiscard]] int path_active_slot() const {
         if (pending_target_slot >= 0 && action != AmsAction::UNLOADING) {
             return pending_target_slot;
+        }
+        if (operation_working_slot >= 0) {
+            return operation_working_slot;
         }
         return current_slot;
     }

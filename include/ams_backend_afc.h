@@ -1759,6 +1759,9 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// Publish the eject queue as AmsSystemInfo::hidden_operation, and emit
     /// a state change when it flips. Takes mutex_; call without it held.
     void set_eject_queue_running(bool running);
+    /// Publish the lane the eject queue is working as AmsSystemInfo::operation_working_slot
+    /// (empty: none), and emit EVENT_STATE_CHANGED when it moves.
+    void set_ejecting_lane(const std::string& lane_name);
 
   protected:
     /// Dispatch a LANE_UNLOAD via api_->execute_gcode with completion callbacks

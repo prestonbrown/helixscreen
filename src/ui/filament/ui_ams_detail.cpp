@@ -1308,6 +1308,11 @@ bool ams_detail_setup_path_canvas(lv_obj_t* canvas, lv_obj_t* slot_grid, int uni
     // still owns its trunk when one of its lanes is through the hub, seated in its own tool.
     int active_slot = info.path_active_slot();
     helix::PathSegment segment = backend->get_filament_segment();
+    // A lane an operation works without seating it (one being ejected) shows its own reading.
+    if (active_slot >= 0 && active_slot == info.operation_working_slot &&
+        active_slot != info.current_slot) {
+        segment = backend->get_slot_filament_segment(active_slot);
+    }
     if (unit_index >= 0) {
         int local_active = active_slot - slot_offset;
         active_slot = (local_active >= 0 && local_active < slot_count) ? local_active : -1;

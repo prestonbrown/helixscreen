@@ -5406,6 +5406,7 @@ AmsError AmsBackendAfc::enqueue_lane_unload(const std::string& lane_name) {
         // The queue sets no action, and AFC reports Idle between its
         // LANE_UNLOADs: the queue is the operation cancel() and Abort reach.
         set_eject_queue_running(true);
+        set_ejecting_lane(lane_name);
         dispatch_lane_unload(lane_name);
     }
     return AmsErrorHelper::success();
@@ -5464,10 +5465,24 @@ void AmsBackendAfc::on_lane_unload_done() {
         }
     }
     if (queue_done) {
+        set_ejecting_lane(std::string());
         set_eject_queue_running(false);
         return;
     }
+    set_ejecting_lane(next_lane);
     dispatch_lane_unload(next_lane);
+}
+
+void AmsBackendAfc::set_ejecting_lane(const std::string& lane_name) {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        const int slot = lane_name.empty() ? -1 : slots_.index_of(lane_name);
+        if (system_info_.operation_working_slot == slot) {
+            return;
+        }
+        system_info_.operation_working_slot = slot;
+    }
+    emit_event(EVENT_STATE_CHANGED);
 }
 
 void AmsBackendAfc::set_eject_queue_running(bool running) {

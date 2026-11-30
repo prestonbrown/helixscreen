@@ -843,7 +843,7 @@ void draw_animation_parallel(lv_layer_t* layer, const BaseGeometry& g,
     int count = LV_MIN(data->slot_count, FilamentPathData::kMaxSlots);
     for (int i = 0; i < count; i++) {
         const SlotRenderState& s = states[i];
-        if (!s.is_mounted || !s.has_filament)
+        if (!s.is_mounted || !s.has_filament || !is_segment_active(kParallelRunUntil, s.segment))
             continue;
         pg::FilamentPath run;
         run.add_line(static_cast<float>(g.slot_x[i]), static_cast<float>(entry_y),

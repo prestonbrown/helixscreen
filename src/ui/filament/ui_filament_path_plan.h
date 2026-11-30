@@ -501,8 +501,16 @@ int coalesce(const Route& r, Stroke* out, int max_out);
 /// segs[0..k], k = the last segment with filament, painted or not.
 pg::FilamentPath filled_prefix(const Route& r);
 
-SpanStyle span_style(PathSegment span, PathSegment reached, bool on_active_route,
+/// A span is filled once the filament has reached @p until, the sensor at the span's far end,
+/// so no tube shows filament past the furthest sensor that read it. @p span tags the span for
+/// errors.
+SpanStyle span_style(PathSegment span, PathSegment until, PathSegment reached, bool on_active_route,
                      PathSegment error_seg, lv_color_t filament, lv_color_t bg);
+/// A span whose far end is its own tag's sensor.
+inline SpanStyle span_style(PathSegment span, PathSegment reached, bool on_active_route,
+                            PathSegment error_seg, lv_color_t filament, lv_color_t bg) {
+    return span_style(span, span, reached, on_active_route, error_seg, filament, bg);
+}
 BandState band_state(PathSegment sensor, PathSegment reached, bool on_active_route,
                      PathSegment error_seg);
 /// The error a lane shows: the system's on the active route, else the lane's
@@ -520,6 +528,10 @@ struct Lane {
     lv_color_t bg;
     SpanStyle style(PathSegment tag) const {
         return span_style(tag, reached, on, error, color, bg);
+    }
+    /// A span tagged @p tag that ends at the sensor @p until.
+    SpanStyle style(PathSegment tag, PathSegment until) const {
+        return span_style(tag, until, reached, on, error, color, bg);
     }
     BandState band(PathSegment tag) const {
         return band_state(tag, reached, on, error);
@@ -545,6 +557,9 @@ void append_line(Route& r, float x0, float y0, float x1, float y1, SpanStyle s);
 /// down into the gap above its label, then along the merge line to @p merge_x.
 void append_bypass_feed(Route& r, float spool_x, float merge_y, float merge_x, SpanStyle s);
 SpanStyle unpainted(SpanStyle s);
+/// The bypass merge's clamp. The merge is no sensor: it reads filament once the toolhead
+/// sensor below it does, and shows an error at the output.
+BandState merge_band(const Lane& lane);
 void add_band(PathPlan& plan, BandKind kind, pg::PathPoint at, pg::PathPoint tangent,
               BandState state, lv_color_t fill, bool on_box_edge = false);
 /// A band where the route currently ends, across its last segment.
@@ -571,6 +586,9 @@ int32_t lane_band_y(const FilamentPathData& data, const LinearHubFrame& f, int l
 void plan_linear_hub(const LinearHubFrame& f, const FilamentPathData& data, const BaseGeometry& g,
                      PathPlan& out);
 /// One route per tool: entry → sensor band → nozzle top; the mounted tool is active.
+/// A PARALLEL lane's run to its head ends at the head's sensor: it fills, and flows, only once
+/// that sensor reads filament.
+inline constexpr PathSegment kParallelRunUntil = PathSegment::TOOLHEAD;
 void plan_parallel(const FilamentPathData& data, const BaseGeometry& g, PathPlan& out);
 /// Hub lanes: entry → sensor band → fan → hub top. One shared trunk: hub bottom
 /// → nozzle top. Direct lanes: entry → sensor band → their own nozzle top.

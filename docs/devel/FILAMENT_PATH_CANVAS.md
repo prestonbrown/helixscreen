@@ -395,19 +395,29 @@ which lanes show one (none for an empty lane) are the unit view's: FILAMENT_MANA
   top, one trunk route runs hub bottom → nozzle top (styled from the first hub
   lane that reached the nozzle), direct lanes run entry → sensor → their own
   nozzle top.
-- **Span tags.** Each run is tagged with the `PathSegment` at which it fills:
-  spool entry → prep `SPOOL`; prep → hub entry / selector top `LANE`; hub or
+- **Span tags.** Each run is tagged with a `PathSegment` for errors: spool
+  entry → prep `SPOOL`; prep → hub entry / selector top `LANE`; hub or
   selector interior `HUB`; hub bottom → bypass merge (or the toolhead when the
   bypass is hidden) `OUTPUT`; merge → toolhead sensor `TOOLHEAD`; toolhead →
-  inlet `NOZZLE`. `span_style()` turns a tag, how far the lane's filament
-  reached, whether it is the active route and the error segment into a
-  `SpanStyle` (`Plain`/`Active`/`Error` walls, bore, filled, painted). The hub
-  interior is `painted = false` under the opaque HUB box; the LINEAR selector
-  passage is painted and shows through the 60% selector. PARALLEL and MIXED
-  lanes are `SPOOL` down to their sensor and through the hub fan, `NOZZLE` from
-  the sensor (or the hub bottom) to the nozzle top.
+  inlet `NOZZLE`. **A run fills only once the sensor at its far end reads
+  filament**, so no tube, and no flow chevron, shows filament past the
+  furthest sensor that read it: `span_style(tag, until, ...)` takes that
+  sensor as `until`. Spool → prep fills at `PREP`; prep → the load sensor
+  drawn on the tube at `LANE`; on to the hub, and through it, at `OUTPUT`
+  when the hub has a sensor (else `HUB`); the bowden at `TOOLHEAD`, or as far
+  as a backend's measured bowden progress says. `span_style()` turns the tag,
+  that sensor, how far the lane's filament reached, whether it is the active
+  route and the error segment into a `SpanStyle` (`Plain`/`Active`/`Error`
+  walls, bore, filled, painted). The hub interior is `painted = false` under
+  the opaque HUB box; the LINEAR selector passage is painted and shows through
+  the 60% selector. PARALLEL lanes fill down to their head at `TOOLHEAD`
+  (`kParallelRunUntil`) and MIXED lanes down to their sensor at `TOOLHEAD`,
+  the hub fan at `NOZZLE`; `NOZZLE` from the sensor (or the hub bottom) to the
+  nozzle top. The system overview keeps its unit lines as the unit's own hub
+  state; its trunk and head outlets follow the bowden rule.
 - **Bands.** Clamp bands replace the sensor dots: prep (per slot with a prep
-  sensor), hub entry (HUB), output (hub bottom, not on-toolhead), bypass merge
+  sensor), hub entry (HUB), output (hub bottom, not on-toolhead; Error when an
+  error at the hub has no lane on the trunk: a strand no lane owns), bypass merge
   (bypass shown) and toolhead (whenever the unit reports a toolhead sensor,
   `FilamentPathData::has_toolhead_sensor`). MIXED lanes each get one band at
   their sensor, read as `TOOLHEAD`; PARALLEL lanes get it only when the unit
@@ -560,10 +570,12 @@ canvas:
 - **Flow chevrons**: `chevrons_along()` (`filament_path_geometry.h`) placing
   chevrons along the cached `path_cache`, sized from the tube gauge, pointing
   the way the filament travels, at an animated phase. They run during a
-  load/unload (`flow_active`): a segment change starts them, the operation
-  the panel names with `ui_filament_path_canvas_set_action()` sets their
-  direction for as long as it runs, and they stop at either end of the path,
-  when that operation ends, or with the slide itself when none is running.
+  load/unload (`flow_active`): the operation the panel names with
+  `ui_filament_path_canvas_set_action()` starts them and sets their direction
+  for as long as it runs, and a segment change starts them for its slide;
+  they stop at either end of the path, when that operation ends, or with the
+  slide itself when none is running. They run only along the filled part of
+  the active route (`filled_prefix()`).
   They also run during a manual Extrude / Retract
   (`manual_motion`, bound with `bind_motion="filament_manual_motion"`, the
   subject `FilamentPanel` publishes). The cache is in display coordinates

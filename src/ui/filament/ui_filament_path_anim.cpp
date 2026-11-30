@@ -331,7 +331,10 @@ void set_operation(lv_obj_t* obj, FilamentPathData* data, helix::AmsAction actio
     if (data->anim.operation == op)
         return;
     data->anim.operation = op;
-    if (op == AnimDirection::NONE && data->anim.flow_active && !data->anim.segment_active)
+    // The stream runs for the operation, along as much of the path as the sensors confirm.
+    if (op != AnimDirection::NONE)
+        start_flow_animation(obj, data);
+    else if (data->anim.flow_active && !data->anim.segment_active)
         stop_flow_animation(obj, data);
     queue_invalidate(obj);
 }

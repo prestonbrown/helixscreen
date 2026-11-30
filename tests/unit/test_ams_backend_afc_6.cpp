@@ -1031,6 +1031,24 @@ TEST_CASE("AFC enable_bypass sends the sensor enable when nothing is loaded",
     REQUIRE(helper.has_gcode("SET_FILAMENT_SENSOR SENSOR=bypass ENABLE=1"));
 }
 
+TEST_CASE("AFC enable_bypass is allowed after a failed load left current_lane set",
+          "[ams][afc][bypass][hub_strand]") {
+    AmsBackendAfcTestHelper helper;
+    helper.set_running(true);
+    helper.initialize_test_lanes(4);
+    helper.set_supports_bypass(true);
+    // A failed load: AFC still names the lane it worked, nothing reached the toolhead.
+    helper.feed_afc_state(
+        {{"current_state", "Idle"}, {"current_lane", "lane2"}, {"current_load", nullptr}});
+    helper.set_tool_start_sensor(false);
+    helper.clear_captured_gcodes();
+
+    AmsError err = helper.enable_bypass();
+
+    CHECK(err.result == AmsResult::SUCCESS);
+    CHECK(helper.has_gcode_starting_with("SET_FILAMENT_SENSOR"));
+}
+
 // Tool number comes from th_extruder_name, not the AFC_extruder section name
 //
 // AFC derives a toolhead's tool index from `th_extruder_name`

@@ -1233,8 +1233,11 @@ TEST_CASE("AFC eject_lane sends LANE_UNLOAD for a valid lane", "[ams][afc][eject
         CHECK(helper.has_gcode("LANE_UNLOAD LANE=lane1"));
         CHECK(operation_step_model(helper, StepOperationType::UNLOAD).suppressed);
         CHECK(operation_step_model(helper, StepOperationType::LOAD_FRESH).suppressed);
+        // The path draws the lane being ejected, not the seated one.
+        CHECK(helper.get_system_info().path_active_slot() == 0);
         helper.complete_pending_unload();
         CHECK_FALSE(operation_step_model(helper, StepOperationType::UNLOAD).suppressed);
+        CHECK(helper.get_system_info().path_active_slot() == -1);
     }
     SECTION("another lane while slot 0 is loaded") {
         helper.set_filament_loaded(true);

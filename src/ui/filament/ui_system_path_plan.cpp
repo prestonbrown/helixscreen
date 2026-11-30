@@ -892,19 +892,20 @@ void append_junction_outlet(Route& r, const Lane& lane, const HubInfo& hub, floa
     append_line(r, (float)hub.hub_x, (float)hub.mini_hub_y, (float)hub.hub_x, out_y, inside);
     if (hub.hub_x == hub.tool_x) {
         append_line(r, (float)hub.hub_x, out_y, (float)hub.tool_x, nozzle_top,
-                    lane.style(PathSegment::OUTPUT));
+                    lane.style(PathSegment::OUTPUT, PathSegment::TOOLHEAD));
         return;
     }
     pg::MergeLaneIn out_in{(float)hub.hub_x, out_y};
     pg::MergeLaneOut outlet;
     merge_fan(&out_in, 1, hub.tool_x, (int32_t)nozzle_top, 0, &outlet);
-    append_fan(r, outlet, lane.style(PathSegment::OUTPUT));
+    append_fan(r, outlet, lane.style(PathSegment::OUTPUT, PathSegment::TOOLHEAD));
 }
 
 // A lone route's last stretch from above its buffer box (@p from_y) to the
 // nozzle: the output tube, past the box drawn over it.
 void append_lone_outlet(Route& r, const Lane& lane, float x, float from_y, float nozzle_top) {
-    append_line(r, x, from_y, x, nozzle_top, lane.style(PathSegment::OUTPUT));
+    append_line(r, x, from_y, x, nozzle_top,
+                lane.style(PathSegment::OUTPUT, PathSegment::TOOLHEAD));
 }
 
 // The routes as the router takes them: sorted by start, one bus per PARALLEL or
@@ -1086,18 +1087,18 @@ void append_trunk(PathPlan& plan, Route& r, const Lane& lane, const SystemPathDa
     const float cx = (float)L.center_x;
     if (data.has_bypass) {
         append_line(r, cx, (float)y.hub_bottom, cx, (float)y.bypass_merge,
-                    lane.style(PathSegment::OUTPUT));
+                    lane.style(PathSegment::OUTPUT, PathSegment::TOOLHEAD));
         if (bypass_owner) {
             add_band_at_end(plan, BandKind::Trunk, r, bypass_owner->band(PathSegment::OUTPUT),
                             bypass_owner->color);
             return;
         }
-        add_band_at_end(plan, BandKind::Trunk, r, lane.band(PathSegment::OUTPUT), lane.color);
+        add_band_at_end(plan, BandKind::Trunk, r, merge_band(lane), lane.color);
         append_line(r, cx, (float)y.bypass_merge, cx, (float)y.toolhead,
                     lane.style(PathSegment::TOOLHEAD));
     } else {
         append_line(r, cx, (float)y.hub_bottom, cx, (float)y.toolhead,
-                    lane.style(PathSegment::OUTPUT));
+                    lane.style(PathSegment::OUTPUT, PathSegment::TOOLHEAD));
     }
     if (data.has_toolhead_sensor)
         add_band_at_end(plan, BandKind::Trunk, r, lane.band(PathSegment::TOOLHEAD), lane.color);
