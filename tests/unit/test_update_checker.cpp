@@ -182,7 +182,18 @@ TEST_CASE("The sentinel names install.sh and is kept only while it runs",
         _exit(127);
     }
     REQUIRE(installer > 0);
-    usleep(200 * 1000);
+    // The child is the test binary until execl() lands; wait for its argv to name the script.
+    const std::string cmdline_path = "/proc/" + std::to_string(installer) + "/cmdline";
+    const auto exec_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+    std::string cmdline;
+    while (std::chrono::steady_clock::now() < exec_deadline) {
+        std::ifstream in(cmdline_path, std::ios::binary);
+        cmdline.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+        if (cmdline.find("install.sh") != std::string::npos)
+            break;
+        usleep(10 * 1000);
+    }
+    REQUIRE(cmdline.find("install.sh") != std::string::npos);
 
     REQUIRE(UpdateChecker::write_self_restart_sentinel(installer));
     CHECK(UpdateChecker::sentinel_installer_running());
