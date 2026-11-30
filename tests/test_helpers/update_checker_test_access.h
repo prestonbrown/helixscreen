@@ -151,9 +151,8 @@ class UpdateCheckerTestAccess {
     /// Stand in for a download worker that is past its transfer and still busy
     /// in @p body, which receives the worker's state. The real worker reaches
     /// that state only after a download, which a test cannot park there.
-    /// @p in_install marks it as inside do_install(), as the handshake does.
     static void arm_tail_worker(
-        UpdateChecker& c, bool in_install,
+        UpdateChecker& c,
         std::function<void(const std::shared_ptr<UpdateChecker::DownloadWorker>&)> body) {
         // Assigning over a joinable thread terminates the process, so a
         // worker an earlier case left finished but unjoined is joined here.
@@ -162,7 +161,6 @@ class UpdateCheckerTestAccess {
         }
         c.download_worker_ =
             std::make_shared<UpdateChecker::DownloadWorker>(c.async_lifetime_.token());
-        c.download_worker_->in_install.store(in_install);
         c.download_thread_ =
             helix::make_thread([worker = c.download_worker_, body = std::move(body)]() {
                 UpdateChecker::DownloadWorker::ActiveGuard guard{worker};
@@ -175,6 +173,14 @@ class UpdateCheckerTestAccess {
                                 helix::ui::UpdateCallback fn) {
         UpdateChecker::queue_on_main(const_cast<UpdateChecker::DownloadWorker*>(&worker), tag,
                                      std::move(fn));
+    }
+
+    /// Run do_install() the way the download worker reaches it, on @p worker's state.
+    static void do_install_as(UpdateChecker& c,
+                              const std::shared_ptr<UpdateChecker::DownloadWorker>& worker,
+                              const std::string& tarball_path) {
+        UpdateChecker::do_install(&c, c.make_install_plan(), tarball_path,
+                                  UpdateChecker::InstallOrigin::User, worker.get());
     }
 
     /// The state of the last download worker started, if one was.

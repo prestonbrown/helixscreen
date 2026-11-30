@@ -1102,20 +1102,13 @@ class UpdateChecker {
         /// the worker stops, and a report it queued is dropped by `lifetime`.
         /// Nothing clears it, so a later init() does not revive the worker.
         std::atomic<bool> abandoned{false};
-        /// True from the handshake that admits the worker into do_install(). A
-        /// reap that stopped waiting first keeps the install from starting. A
-        /// reap that comes after it detaches the worker as it does any other.
-        /// Process exit is the only production path that runs shutdown(), and
-        /// a worker inside do_install() can outlive the destructor there, so
-        /// the install works from `plan` and reads nothing of the checker.
-        /// install.sh owns the process from there: it replaces the tree, and
-        /// the worker's last act is the restart.
-        std::atomic<bool> in_install{false};
-        /// Puts the worker's entry into do_install() and a reap's decision to
-        /// stop waiting one after the other, so each sees the other's flag.
-        std::mutex handshake;
         /// Set by cancel_download(), by shutdown() and by the destructor: the
-        /// worker stops once its transfer has returned.
+        /// worker stops once its transfer has returned, and do_install()
+        /// refuses to start for it. A worker can pass that refusal just
+        /// before the flag is set and install on. That is safe: do_install()
+        /// reads only `plan` and reports only through `lifetime`, so it needs
+        /// nothing of the checker, not even the one being destroyed at
+        /// process exit.
         std::atomic<bool> cancelled{false};
         /// The checker's generation when the worker started. Every report the
         /// worker makes is queued through it, and the queue drops a report once
@@ -1197,12 +1190,8 @@ class UpdateChecker {
     InstallPlan make_install_plan(const std::string& version) const;
     /// The same for the cached release's version, or "unknown" without one.
     InstallPlan make_install_plan() const;
-    /// The handshake into do_install(): true, with in_install set, while no
-    /// reap has stopped waiting for the worker and nothing cancelled it; false
-    /// otherwise. Under the worker's handshake lock, so the reap's decision and
-    /// this one come one after the other.
-    static bool admit_to_install(DownloadWorker& worker);
     /// Runs install.sh from `plan`. Static: it reads no member of the checker.
+    /// A download worker whose download was cancelled reports Idle instead.
     /// @param checker Receives the status reports.
     /// @param worker The download worker that got here, when one did: its
     ///        reports are queued through its token. A call on the main thread

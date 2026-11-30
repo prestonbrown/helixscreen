@@ -1838,12 +1838,7 @@ void UpdateChecker::reap_download_thread(std::chrono::milliseconds wait) {
             // Not a violation of the "no detach for one-shot work" rule: that
             // rule is about SPAWNING detached (pthread_create EAGAIN then
             // std::terminate, #724/#837). The thread already exists here.
-            {
-                // Under the worker's handshake lock, so it is either told
-                // before it enters do_install(), or is already in it.
-                std::lock_guard<std::mutex> lock(worker.handshake);
-                worker.abandoned.store(true);
-            }
+            worker.abandoned.store(true);
             download_thread_.detach();
             return;
         }
@@ -2127,18 +2122,9 @@ void UpdateChecker::do_download(UpdateChecker& checker, InstallOrigin origin,
 
     spdlog::info("[UpdateChecker] SHA256 verified OK: {}", actual_sha256);
 
-    // do_install() reads the checker, so it starts only while no reap has
-    // stopped waiting for this worker. The lock puts that decision and the
-    // reap's one after the other: whichever runs second sees the first's flag.
-    {
-        std::lock_guard<std::mutex> lock(worker.handshake);
-        if (worker.abandoned.load() || worker.cancelled.load()) {
-            std::remove(download_path.c_str());
-            return;
-        }
-        worker.in_install.store(true);
-    }
-
+    // do_install() refuses a worker whose download was cancelled, which is
+    // every worker a reap abandoned: shutdown() and the destructor set
+    // `cancelled` before they wait.
     do_install(&checker, worker.plan, download_path, origin, &worker);
 }
 
