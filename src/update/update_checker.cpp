@@ -2054,6 +2054,14 @@ void UpdateChecker::do_download(UpdateChecker& checker, InstallOrigin origin,
     } else {
         corrupt = safe_exec({resolve_tool("gunzip"), "-t", download_path}) != 0;
     }
+    // Testing the archive took long enough for a reap to give up waiting.
+    // From here the worker checks after every slow step, before it logs or
+    // reports: at process exit the loggers are gone while a detached worker
+    // still runs.
+    if (worker.abandoned.load()) {
+        std::remove(download_path.c_str());
+        return;
+    }
     if (corrupt) {
         spdlog::error("[UpdateChecker] Archive verification failed");
         std::remove(download_path.c_str());
@@ -2064,21 +2072,18 @@ void UpdateChecker::do_download(UpdateChecker& checker, InstallOrigin origin,
     }
 
     spdlog::info("[UpdateChecker] Archive verified OK");
+
+    const bool right_architecture = validate_elf_architecture(download_path);
     if (worker.abandoned.load()) {
         std::remove(download_path.c_str());
         return;
     }
-
-    if (!validate_elf_architecture(download_path)) {
+    if (!right_architecture) {
         spdlog::error("[UpdateChecker] Downloaded update is for wrong architecture!");
         std::remove(download_path.c_str());
         report_download_failure(&checker, worker, "wrong_architecture",
                                 lv_tr("Error: Wrong architecture"),
                                 "Downloaded binary doesn't match this device's architecture");
-        return;
-    }
-    if (worker.abandoned.load()) {
-        std::remove(download_path.c_str());
         return;
     }
 
