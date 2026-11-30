@@ -57,11 +57,13 @@ TEST_CASE_METHOD(ToolCalRowsFixture, "tool offset panel: the repeat builds one r
         CHECK(lv_obj_find_by_name(root, ("tool_cal_row_" + std::to_string(i)).c_str()) != nullptr);
     }
     CHECK(lv_obj_find_by_name(root, "tool_cal_row_4") == nullptr);
-    // Each row is labeled as the head it is: a tool changer's tools are its heads.
+    // Each row is badged as the head it is, counted as the switcher counts it:
+    // a tool changer's tools are its heads.
     std::vector<std::string> labels;
     collect_labels(lv_obj_find_by_name(root, "tool_cal_row_2"), labels);
     REQUIRE_FALSE(labels.empty());
-    CHECK(labels.front() == "T2");
+    CHECK(labels.front() ==
+          helix::ui::active_head_label_for_tool(2, helix::ui::ToolLabelForm::Short));
 
     panel.cleanup();
     helix::ui::UpdateQueue::instance().drain();
