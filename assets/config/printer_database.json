@@ -4600,7 +4600,7 @@
         "extruder": {
           "watts": 60,
           "source": "https://qidi3d.com/en-br/pages/x-plus3-learn-more",
-          "confidence": "high"
+          "confidence": "medium"
         }
       },
       "image": "qidi-x-plus-3.png",
@@ -5223,7 +5223,7 @@
         "extruder": {
           "watts": 60,
           "source": "https://wiki.flsun3d.com/en/home/FAQ/FLSUNV400",
-          "confidence": "high"
+          "confidence": "medium"
         }
       },
       "image": "flsun-delta.png",
@@ -5291,7 +5291,7 @@
         "extruder": {
           "watts": 40,
           "source": "https://wiki.flsun3d.com/en/home/FAQ/FLSUNSR",
-          "confidence": "high"
+          "confidence": "medium"
         }
       },
       "image": "flsun-delta.png",
@@ -6254,7 +6254,7 @@
         "extruder": {
           "watts": 50,
           "source": "https://github.com/Sovol3d/SV06-Fully-Open-Source/blob/main/SV06%20Mechanical%20PDF/Nozzle%20high%20temperature%20heating%20tube.pdf",
-          "confidence": "high"
+          "confidence": "medium"
         }
       },
       "image": "sovol-sv06.png",
