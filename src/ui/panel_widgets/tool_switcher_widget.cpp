@@ -532,18 +532,22 @@ bool ToolSwitcherWidget::head_hot(int i) const {
 
 std::string ToolSwitcherWidget::detail_head_text(int i, const HeadIdentity& head, bool main) const {
     // The mounted head's line is in the body font and reads
-    // "Tool 2 (T1) · PLA · 215°C" where the content box is wide enough, else
-    // "2 · ..."; the rest are small and always read the Short "1 · ..."
-    // ("T0 · ..." on a printer labeled by G-code name).
+    // "Tool 2 (T1) · PLA · 215°C" where the content box is wide enough; the
+    // rest are small. Any line too wide for that reads "Tool 1 · ...", then the
+    // Short "1 · ..." (both "T0 · ..." on a printer labeled by G-code name).
     const std::string& material = ui::ToolHeadsModel::instance().filament(i).material;
     const std::string temp = head_temp_text(i);
+    const int content_w = current_width_px_ - 2 * resolve_px_token("space_md", 10);
+    const lv_font_t* font = theme_manager_get_font(main ? "font_body" : "font_small");
     if (main) {
         std::string text =
             detail_line(join_lane(tool_text(head, ui::ToolLabelForm::Full), head), material, temp);
-        const int content_w = current_width_px_ - 2 * resolve_px_token("space_md", 10);
-        if (ui::text_width(text.c_str(), theme_manager_get_font("font_body")) <= content_w)
+        if (ui::text_width(text.c_str(), font) <= content_w)
             return text;
     }
+    std::string named = detail_line(join_lane(name_text(head), head), material, temp);
+    if (ui::text_width(named.c_str(), font) <= content_w)
+        return named;
     return detail_line(join_lane(short_text(head), head), material, temp);
 }
 
