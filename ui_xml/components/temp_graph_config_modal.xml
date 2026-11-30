@@ -37,6 +37,21 @@
             <event_cb trigger="value_changed" callback="temp_graph_follow_switch_cb"/>
           </lv_switch>
         </lv_obj>
+        <!-- Of the nozzles, draw only the active tool's (each keeps its own
+             history). Shown on a printer with nozzles to choose between; off,
+             the nozzles' own switches below decide. -->
+        <lv_obj name="follow_tool_row"
+                width="100%" height="content" flex_flow="row" style_flex_main_place="start"
+                style_flex_cross_place="center" style_flex_track_place="center" style_pad_ver="#space_xs"
+                style_pad_gap="#space_md">
+          <bind_flag_if_eq subject="temp_graph_cfg_multi_tool" flag="hidden" ref_value="0"/>
+          <text_body text="Follow active tool" flex_grow="1" style_text_color="#text"/>
+          <!-- SIZE_OK: same 44x24 as the series switches -->
+          <lv_switch name="follow_tool_switch" width="44" height="24">
+            <bind_state_if_eq subject="temp_graph_cfg_follow_tool" state="checked" ref_value="1"/>
+            <event_cb trigger="value_changed" callback="temp_graph_follow_tool_switch_cb"/>
+          </lv_switch>
+        </lv_obj>
         <repeat count="temp_graph_cfg_rows">
           <temp_graph_series_row index="${i}"/>
         </repeat>
