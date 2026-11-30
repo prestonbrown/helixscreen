@@ -59,8 +59,9 @@ struct Reading {
     std::optional<int> toolhead_state;     ///< _TOOLCHANGE_VARS.toolhead_state: 0 locked, 2 open
     std::optional<std::string> speed_mode; ///< _TOOLCHANGE_VARS.mode
     std::optional<int> tool_count;         ///< TOOL_POSITIONS.tool_count
-    std::optional<std::set<int>> no_heat_tools; ///< TOOL_POSITIONS.no_heat_tools
-    std::optional<bool> docks_calibrated;       ///< TOOL_POSITIONS.docks_calibrated
+    std::optional<std::set<int>> no_heat_tools;  ///< TOOL_POSITIONS.no_heat_tools
+    std::optional<bool> docks_calibrated;        ///< TOOL_POSITIONS.docks_calibrated
+    std::optional<bool> screen_docks_calibrated; ///< indx_api.screen.docks_calibrated
     /// LOAD_FILAMENT.filament_presets, keyed as the printer writes them.
     std::optional<std::map<std::string, FilamentPreset>> presets;
     /// T<n>.spool_id, where the T<n> macro declares one (not upstream; the
@@ -73,7 +74,8 @@ struct Reading {
                toolchange_count == o.toolchange_count && toolhead_state == o.toolhead_state &&
                speed_mode == o.speed_mode && tool_count == o.tool_count &&
                no_heat_tools == o.no_heat_tools && docks_calibrated == o.docks_calibrated &&
-               presets == o.presets && tool_spool_ids == o.tool_spool_ids;
+               screen_docks_calibrated == o.screen_docks_calibrated && presets == o.presets &&
+               tool_spool_ids == o.tool_spool_ids;
     }
     bool operator!=(const Reading& o) const {
         return !(*this == o);
@@ -112,6 +114,11 @@ struct Contract {
     bool has_manual_tool_seat = false;
     /// SET_TOOL_FILAMENT is there to update a tool's heater model.
     bool has_set_tool_filament = false;
+    /// INDX's screen API (`indx_api`, the INDX Suite) is published. There
+    /// TOOL_POSITIONS.docks_calibrated only says whether to trust indx.cfg's
+    /// dock positions, so whether the docks are calibrated comes from
+    /// `indx_api.screen` alone.
+    bool has_screen_api = false;
 };
 
 /// The missing objects as one comma-separated line, for logs and the error.
