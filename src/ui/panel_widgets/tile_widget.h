@@ -17,9 +17,9 @@ namespace helix {
  * on_size_changed() and binding needs per-instance subject names to exist
  * before the component is parsed, and both of those live on an instance.
  *
- * Rather than six near-identical widget classes, one class covers every tile
- * whose only need is a TileSizing. A tile that grows real behaviour later stops
- * using this and implements PanelWidget directly.
+ * Rather than one near-identical widget class per tile, one class covers every
+ * tile whose only need is a TileSizing. A tile that grows real behavior later
+ * stops using this and implements PanelWidget directly.
  */
 class TileWidget : public TiledPanelWidget {
   public:

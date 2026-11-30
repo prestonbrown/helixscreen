@@ -56,7 +56,6 @@ void register_fan_stack_widget() {
 
 namespace {
 
-// Fan-related icons available in the font
 static const char* const kFanIcons[] = {
     // clang-format off
     "fan",       "fan_off",    "cooldown",   "heat_wave",
@@ -151,7 +150,6 @@ void FanStackWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
     widget_obj_ = widget_obj;
     parent_screen_ = parent_screen;
 
-    // Pressed feedback: dim widget on touch
     lv_obj_set_style_opa(widget_obj_, LV_OPA_70, LV_PART_MAIN | LV_STATE_PRESSED);
 
     if (is_carousel_mode()) {
@@ -171,7 +169,6 @@ void FanStackWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
 }
 
 void FanStackWidget::attach_stack(lv_obj_t* /*widget_obj*/) {
-    // Cache label, name, and icon pointers
     part_label_ = lv_obj_find_by_name(widget_obj_, "fan_stack_part_speed");
     hotend_label_ = lv_obj_find_by_name(widget_obj_, "fan_stack_hotend_speed");
     aux_label_ = lv_obj_find_by_name(widget_obj_, "fan_stack_aux_speed");
@@ -251,7 +248,6 @@ void FanStackWidget::detach() {
 }
 
 void FanStackWidget::on_size_changed(int colspan, int rowspan, int width_px, int height_px) {
-    // Size adaptation only applies to stack mode
     if (!widget_obj_ || is_carousel_mode())
         return;
 
@@ -369,7 +365,6 @@ void FanStackWidget::on_size_changed(int colspan, int rowspan, int width_px, int
     const lv_font_t* icon_font =
         columns ? column_icon : ((bigger || icon_above) ? &mdi_icons_24 : &mdi_icons_16);
 
-    // Apply text font to all speed labels
     for (lv_obj_t* label : {part_label_.get(), hotend_label_.get(), aux_label_.get()}) {
         if (label)
             lv_obj_set_style_text_font(label, text_font, 0);
@@ -581,7 +576,6 @@ void FanStackWidget::on_size_changed(int colspan, int rowspan, int width_px, int
 }
 
 void FanStackWidget::bind_fans() {
-    // Reset existing per-fan observers
     part_observer_.reset();
     hotend_observer_.reset();
     aux_observer_.reset();
@@ -619,21 +613,19 @@ void FanStackWidget::bind_fans() {
             aux_display_name_ = fan.display_name;
     }
 
-    // Bind part fan
     part_observer_ = bind_fan_observer(part_fan_name_, [this](int speed) {
         part_speed_ = speed;
         update_speed(part_text_, speed);
         update_fan_animation(part_icon_, speed);
     });
 
-    // Bind hotend fan
     hotend_observer_ = bind_fan_observer(hotend_fan_name_, [this](int speed) {
         hotend_speed_ = speed;
         update_speed(hotend_text_, speed);
         update_fan_animation(hotend_icon_, speed);
     });
 
-    // Bind aux fan (its row shows only with one)
+    // The aux row shows only while an aux fan is bound.
     lv_subject_set_int(&has_aux_subject_, aux_fan_name_.empty() ? 0 : 1);
 
     aux_observer_ = bind_fan_observer(aux_fan_name_, [this](int speed) {
@@ -732,7 +724,6 @@ void FanStackWidget::bind_carousel_fans() {
         }
         helix::ui::set_row_label_text(page, "fan_carousel_name", entry.display_name.c_str());
 
-        // Cache arc, label, and icon pointers for observer updates
         CarouselPage cp;
         cp.arc = helix::ui::find_required(arc_core, "dial_arc", "FanStackWidget");
         cp.speed_label = helix::ui::find_required(arc_core, "speed_label", "FanStackWidget");
@@ -740,7 +731,6 @@ void FanStackWidget::bind_carousel_fans() {
         cp.object_name = entry.object_name;
         cp.is_controllable = entry.is_controllable;
 
-        // Shrink speed label font for compact display
         if (xs_font && cp.speed_label)
             lv_obj_set_style_text_font(cp.speed_label, xs_font, 0);
 
@@ -814,8 +804,7 @@ void FanStackWidget::bind_carousel_fans() {
 
     // Attach auto-resize AFTER all pages are reparented into the carousel.
     // Doing it inside the loop above would trigger an initial resize before the
-    // carousel layout is finalized, resulting in 0x0 container dimensions and
-    // the arc collapsing to kMinArcSize.
+    // carousel layout is finalized, with 0x0 container dimensions.
     lv_obj_update_layout(carousel);
     auto* state = ui_carousel_get_state(carousel);
     if (state && state->scroll_container) {

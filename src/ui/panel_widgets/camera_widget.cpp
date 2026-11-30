@@ -329,13 +329,11 @@ void CameraWidget::on_size_changed(int /*colspan*/, int /*rowspan*/, int width_p
     compact_ = (width_px < widget_size::w_normal());
     set_camera_subject(&s_camera_compact_subject, compact_ ? 1 : 0);
 
-    // Ensure scale-to-cover after any resize
     if (camera_image_) {
         lv_image_set_inner_align(camera_image_, LV_IMAGE_ALIGN_COVER);
     }
 
     if (compact_ && !was_compact) {
-        // Transitioning to compact: stop stream, show icon-only overlay
         if (!fullscreen_overlay_) {
             stop_stream();
         }
@@ -365,7 +363,6 @@ void CameraWidget::start_stream() {
             // Re-evaluate fps on the UI thread (overlay/edit state is UI-thread only)
             update_stream_fps();
 
-            // Deliver frame to fullscreen image if open, otherwise widget image
             lv_obj_t* target = fullscreen_image_ ? fullscreen_image_ : camera_image_;
             if (target) {
                 lv_image_set_src(target, frame);
@@ -451,7 +448,6 @@ void CameraWidget::update_stream_fps() {
     if (!view_.has_stream())
         return;
 
-    // Check if overlays are covering us (but NOT our own fullscreen overlay)
     if (!fullscreen_overlay_ && NavigationManager::instance().has_open_overlays()) {
         view_.set_max_fps(0); // Paused — overlay covering us
         // Schedule periodic re-check so we resume when overlay closes.
@@ -466,13 +462,11 @@ void CameraWidget::update_stream_fps() {
         return;
     }
 
-    // Not paused — cancel recheck timer if running
     if (fps_recheck_timer_) {
         lv_timer_delete(fps_recheck_timer_);
         fps_recheck_timer_ = nullptr;
     }
 
-    // Check edit mode
     lv_subject_t* edit_subj = &get_home_edit_mode_subject();
     if (lv_subject_get_int(edit_subj) != 0) {
         view_.set_max_fps(2); // Reduced — edit mode
@@ -515,7 +509,6 @@ void CameraWidget::show_fullscreen_overlay() {
         return;
     }
 
-    // Create overlay as child of active screen (standard overlay pattern)
     lv_obj_t* screen = lv_screen_active();
     if (!screen) {
         return;
@@ -538,7 +531,6 @@ void CameraWidget::show_fullscreen_overlay() {
     if (fullscreen_image_) {
         lv_image_set_inner_align(fullscreen_image_, LV_IMAGE_ALIGN_COVER);
 
-        // Copy the current frame to the fullscreen image immediately
         if (camera_image_) {
             const void* src = lv_image_get_src(camera_image_);
             if (src) {
@@ -563,7 +555,6 @@ void CameraWidget::show_fullscreen_overlay() {
             s_fullscreen_owner = nullptr;
         }
 
-        // Delete the overlay widget tree
         helix::ui::safe_delete_obj(fullscreen_overlay_);
 
         // In compact mode, stop the stream — the widget only shows an icon
@@ -723,7 +714,7 @@ bool StandaloneCameraViewer::open(lv_obj_t* parent_screen) {
         }
     });
 
-    // Same width-unmanaged marking as CameraWidget::open_fullscreen(): this is
+    // Same width-unmanaged marking as CameraWidget::show_fullscreen_overlay(): this is
     // the identical camera_fullscreen component, and without this it goes
     // through the overlay geometry calculator and renders at a partial
     // transient width offset to one side.

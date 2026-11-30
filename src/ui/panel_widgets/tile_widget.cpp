@@ -13,10 +13,10 @@ namespace {
 /// cases, never a live reading, so a size accepted while a tile reads one thing
 /// still draws the widest thing it can ever show.
 ///
-/// Only tiles with no widget class of their own. Every other centred-icon tile
+/// Only tiles with no widget class of their own. Every other centered-icon tile
 /// owns a TileSizing on its own class, including the three heaters, which share
-/// HeaterTempWidget, and power_device and filament, whose classes live outside
-/// src/ui/panel_widgets.
+/// HeaterTempWidget, power_device (PowerDeviceWidget, under src/ui/widgets) and
+/// filament (FilamentSensorWidget).
 struct TileContentRow {
     const char* id;
     const char* widest_value;

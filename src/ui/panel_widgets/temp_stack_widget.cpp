@@ -311,7 +311,6 @@ void TempStackWidget::on_size_changed(int colspan, int rowspan, int width_px, in
                            ? big_size
                            : (icon_above ? kSizeStacked : (tall_pixels ? "sm" : "xs"));
 
-    // Get text font for this size tier
     const char* font_token = theme_manager_size_to_font_token(size, "xs");
     const lv_font_t* text_font = theme_manager_get_font(font_token);
     if (!text_font)
@@ -334,7 +333,6 @@ void TempStackWidget::on_size_changed(int colspan, int rowspan, int width_px, in
         for (uint32_t i = 0; i < lv_obj_get_child_count(row); i++) {
             lv_obj_t* child = lv_obj_get_child(row, static_cast<int32_t>(i));
             if (ui_temp_display_is_valid(child)) {
-                // Update all labels inside the temp_display container
                 for (uint32_t j = 0; j < lv_obj_get_child_count(child); j++) {
                     lv_obj_t* label = lv_obj_get_child(child, static_cast<int32_t>(j));
                     lv_obj_set_style_text_font(label, text_font, 0);

@@ -45,7 +45,6 @@ class ShutdownWidget : public TiledPanelWidget {
 
     ShutdownModal shutdown_modal_;
 
-    // Lifetime guard for async callback safety
     helix::AsyncLifetimeGuard lifetime_;
 
     void handle_click();

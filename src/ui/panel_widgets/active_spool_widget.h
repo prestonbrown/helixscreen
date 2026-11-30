@@ -40,10 +40,8 @@ class ActiveSpoolWidget : public TiledPanelWidget {
     helix::ui::WidgetRef widget_obj_;
     helix::ui::WidgetRef parent_screen_;
 
-    // Compact mode elements
     helix::ui::WidgetRef spool_compact_;
 
-    // Wide mode elements
     helix::ui::WidgetRef spool_wide_;
 
     helix::Subject wide_subject_{};   ///< 1 while the wide row is shown
@@ -63,12 +61,12 @@ class ActiveSpoolWidget : public TiledPanelWidget {
     ObserverGuard current_slot_observer_;
     ObserverGuard slots_version_observer_;
 
-    // MUST stay declared LAST: reverse-declaration destruction makes this the
-    // first member torn down, invalidating every captured token before any
-    // observer destructs. Without this, queued observer callbacks captured
-    // via tok.defer() see token.expired() == false after the observers are
-    // already gone and dereference a half-destroyed widget. See temp_stack_widget.h
-    // (commit 45abc8c2a, bundle AX3CKAKB).
+    // MUST stay declared after the last observer, subject and subject manager:
+    // reverse-declaration destruction tears it down before any of them,
+    // invalidating every captured token before any observer destructs. Without
+    // this, queued observer callbacks captured via tok.defer() see
+    // token.expired() == false after the observers are already gone and
+    // dereference a half-destroyed widget. See temp_stack_widget.h.
     helix::AsyncLifetimeGuard lifetime_;
 
     bool is_wide_ = false;

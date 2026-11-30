@@ -58,9 +58,10 @@ class ToolheadWidget : public PanelWidget {
     }
     bool on_edit_configure() override;
 
-    /// Run preset slot @p index: a position or Park through the plate's lift rule, a Z
-    /// step, or a macro. Does nothing unless the row is on screen, and a slot that moves
-    /// the toolhead does nothing while the plate is inert.
+    /// Run preset slot @p index: a macro; DockTool, which carries its own refusals
+    /// (a print under way, spools on the bed, nothing mounted); or, only while the
+    /// plate is interactive, a position through the plate's lift rule, Park through
+    /// its own, or a Z step. Does nothing unless the row is on screen.
     void run_preset(std::size_t index);
     [[nodiscard]] const ToolheadPresetSlots& preset_slots() const {
         return slots_;

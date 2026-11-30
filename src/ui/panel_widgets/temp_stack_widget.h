@@ -73,10 +73,9 @@ class TempStackWidget : public PanelWidget {
 
     // MUST stay declared LAST: reverse-declaration destruction makes this the
     // first member torn down, invalidating every captured token before any
-    // observer destructs. Kept for future deferred-callback use (e.g.
-    // long-press handling); no longer feeds icon-animator observers directly —
-    // those now live inside the HeaterIconBinder members above. Bundle
-    // AX3CKAKB (k1 v0.99.52).
+    // observer destructs. The icon observers live inside the HeaterIconBinder
+    // members above; no callback defers through this guard, which stays for
+    // deferred-callback use (e.g. long-press handling).
     helix::AsyncLifetimeGuard lifetime_;
 
     bool is_carousel_mode() const;
@@ -92,8 +91,6 @@ class TempStackWidget : public PanelWidget {
     static void temp_stack_nozzle_cb(lv_event_t* e);
     static void temp_stack_bed_cb(lv_event_t* e);
     static void temp_stack_chamber_cb(lv_event_t* e);
-
-    // Carousel page click callback
     static void temp_carousel_page_cb(lv_event_t* e);
 };
 

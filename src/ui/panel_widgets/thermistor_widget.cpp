@@ -265,14 +265,12 @@ void ThermistorWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
 }
 
 void ThermistorWidget::attach_single() {
-    // Apply custom icon
     lv_obj_t* icon_obj = lv_obj_find_by_name(widget_obj_, "thermistor_icon");
     if (icon_obj) {
         const char* icon = icon_name_.empty() ? kDefaultIcon : icon_name_.c_str();
         helix::ui::icon::set_source(icon_obj, icon);
     }
 
-    // If no sensor saved (set_config provided none), auto-select first available
     if (selected_sensor_.empty()) {
         auto& tsm = helix::sensors::TemperatureSensorManager::instance();
         auto sensors = tsm.get_sensors_sorted();
@@ -357,10 +355,8 @@ void ThermistorWidget::bind_carousel_sensors() {
 
     auto& tsm = helix::sensors::TemperatureSensorManager::instance();
 
-    // Determine which sensors to show
     std::vector<std::string> display_sensors;
     if (sensors_.empty()) {
-        // Show all available sensors
         for (const auto& s : tsm.get_sensors_sorted()) {
             display_sensors.push_back(s.klipper_name);
         }
@@ -377,7 +373,6 @@ void ThermistorWidget::bind_carousel_sensors() {
     auto token = lifetime_.token();
 
     for (const auto& klipper_name : display_sensors) {
-        // Resolve display name
         std::string display_name = klipper_name;
         for (const auto& s : tsm.get_sensors_sorted()) {
             if (s.klipper_name == klipper_name) {
@@ -676,7 +671,6 @@ void ThermistorWidget::update_display() {
 void ThermistorWidget::set_config(const nlohmann::json& config) {
     config_ = config;
 
-    // Read icon
     icon_name_ = json_util::read_field<std::string>(config, "icon").value_or(icon_name_);
 
     unit_override_ = unit_override::from_config(config);
@@ -876,14 +870,12 @@ void ThermistorWidget::ConfigurePicker::on_created(lv_obj_t* backdrop) {
     // Icon picker section - the divider above it comes from the XML
     lv_obj_t* context_menu = card();
     if (context_menu) {
-        // Icon section title
         lv_obj_t* icon_title = lv_label_create(context_menu);
         lv_label_set_text(icon_title, lv_tr("Icon"));
         lv_obj_set_style_text_font(icon_title, lv_font_get_default(), 0);
         lv_obj_set_style_text_color(icon_title, theme_manager_get_color("text"), 0);
         lv_obj_set_width(icon_title, LV_PCT(100));
 
-        // Icon grid (wrap flow)
         lv_obj_t* icon_grid = lv_obj_create(context_menu);
         lv_obj_set_name(icon_grid, "thermistor_icon_grid");
         lv_obj_set_width(icon_grid, LV_PCT(100));
@@ -949,7 +941,6 @@ void ThermistorWidget::apply_sensor_selection(const std::vector<std::string>& se
 
     sensors_ = selected;
 
-    // Auto-detect mode: multiple sensors → carousel, single → single
     bool was_carousel = is_carousel_mode();
     bool want_carousel = sensors_.size() > 1;
     if (want_carousel) {
