@@ -155,6 +155,17 @@ TEST_CASE("INDX: each missing required object is named", "[ams][indx][contract]"
     }
 }
 
+TEST_CASE("INDX: the INDX Suite is recognized without a CHANGE_TOOL macro",
+          "[ams][indx][contract]") {
+    // The Suite registers CHANGE_TOOL from Python (indx_api), so the objects
+    // list has no gcode_macro for it.
+    json suite = without(indx_objects(), "gcode_macro CHANGE_TOOL");
+    suite.push_back("indx_api");
+    auto contract = indx::check_contract(discover(suite));
+    CHECK(contract.recognized);
+    CHECK(contract.missing.empty());
+}
+
 TEST_CASE("INDX: the missing objects read as one line", "[ams][indx][contract]") {
     indx::Contract c;
     CHECK(indx::missing_text(c).empty());
@@ -210,7 +221,7 @@ TEST_CASE("INDX: docks_calibrated comes from indx_api.screen, never TOOL_POSITIO
     // indx_api is asked for whether or not it is listed: Klipper answers only
     // for objects that exist.
     auto subs = indx::required_status_objects(discover(indx_objects(2)));
-    CHECK(subs["indx_api"] == json::array({"screen"}));
+    CHECK(subs["indx_api"] == json::array({"api", "api_minor", "screen"}));
     CHECK(subs["gcode_macro TOOL_POSITIONS"] == json::array({"tool_count", "no_heat_tools"}));
 }
 
@@ -526,4 +537,148 @@ TEST_CASE("INDX contract: filament model command", "[ams][indx][contract]") {
     CHECK_FALSE(indx::preset_for_material("Nylon; G28", presets).has_value());
     CHECK_FALSE(indx::preset_for_material("", presets).has_value());
     CHECK_FALSE(indx::preset_for_material("Xenomat-9", presets).has_value());
+}
+
+// ============================================================================
+// The INDX Suite's screen API (indx_api.screen, API 1.2)
+// ============================================================================
+
+namespace {
+
+json screen_status(const json& screen, int api = 1, int api_minor = 2) {
+    return {{"indx_api", {{"api", api}, {"api_minor", api_minor}, {"screen", screen}}}};
+}
+
+indx::ScreenAction screen_action_of(const std::string& cmd, std::optional<std::string> confirmed) {
+    indx::ScreenAction a;
+    a.cmd = cmd;
+    a.confirmed = std::move(confirmed);
+    return a;
+}
+
+} // namespace
+
+TEST_CASE("INDX screen: actions, their hints and the screen fields are read",
+          "[ams][indx][suite][status]") {
+    const json screen = {
+        {"seat_suspect", 2},
+        {"latch", "open"},
+        {"speed_mode", "Sport"},
+        {"speed_modes", {"stealth", "Race"}},
+        {"toolchange_count", 41},
+        {"actions",
+         {{"change",
+           {{"cmd", "T{tool}"},
+            {"confirmed", "T{tool}"},
+            {"allowed", true},
+            {"why", nullptr},
+            {"per_tool", true},
+            {"tools", {{"3", {{"allowed", false}, {"why", "Dock 4 is not measured"}}}}}}},
+          {"seat_by_hand", {{"cmd", "INDX_SEAT_TOOL_BY_HAND TOOL={tool}"}, {"confirmed", nullptr}}},
+          {"speed", {{"cmd", "MODE_{mode}"}, {"modes", {{"Race", {{"allowed", false}}}}}}},
+          {"broken", {{"confirmed", "X"}}}}}};
+    // save_variables says otherwise in the same frame: the screen wins.
+    json status = screen_status(screen);
+    status["save_variables"] = {{"variables", {{"seat_suspect", -1}, {"toolchange_count", 7}}}};
+    const auto r = indx::read_status(status);
+    REQUIRE(r.has_value());
+    CHECK(r->api == 1);
+    CHECK(r->api_minor == 2);
+    CHECK(r->seat_suspect == 2);
+    CHECK(r->toolchange_count == 41);
+    CHECK(r->toolhead_state == 2);
+    CHECK(r->speed_mode == "Sport");
+    CHECK(r->speed_modes == std::vector<std::string>{"stealth", "race"});
+    REQUIRE(r->actions.has_value());
+    CHECK(r->actions->count("broken") == 0); // no cmd, nothing to send
+
+    REQUIRE(indx::screen_api(*r));
+    const auto* change = indx::screen_action(*r, indx::Op::Change);
+    REQUIRE(change != nullptr);
+    CHECK(indx::hint_for_tool(*change, 3) == indx::ActionHint{false, "Dock 4 is not measured"});
+    CHECK(indx::hint_for_tool(*change, 1).allowed);
+    const auto* seat = indx::screen_action(*r, indx::Op::SeatByHand);
+    REQUIRE(seat != nullptr);
+    CHECK_FALSE(seat->confirmed.has_value());
+    const auto* speed = indx::screen_action(*r, indx::Op::Speed);
+    REQUIRE(speed != nullptr);
+    CHECK_FALSE(indx::hint_for_mode(*speed, "RACE").allowed);
+    CHECK(indx::hint_reason(indx::hint_for_mode(*speed, "race")) == "Not available now");
+    CHECK(indx::screen_action(*r, indx::Op::Unload) == nullptr);
+    CHECK_FALSE(indx::offers(*r, indx::Op::Unload, true));
+}
+
+TEST_CASE("INDX screen: only api 1 with api_minor 2 or later is read as the screen API",
+          "[ams][indx][suite][status]") {
+    const json screen = {{"actions", {{"park", {{"cmd", "PARK_TOOL"}}}}}};
+    for (auto [api, minor, usable] : {std::tuple{1, 2, true}, std::tuple{1, 3, true},
+                                      std::tuple{1, 1, false}, std::tuple{2, 2, false}}) {
+        DYNAMIC_SECTION("api " << api << "." << minor) {
+            const auto r = indx::read_status(screen_status(screen, api, minor));
+            REQUIRE(r.has_value());
+            CHECK(indx::screen_api(*r) == usable);
+            CHECK((indx::screen_action(*r, indx::Op::Park) != nullptr) == usable);
+            CHECK(indx::offers(*r, indx::Op::Park, false) == usable);
+        }
+    }
+    // The macro contract answers without the screen API.
+    CHECK(indx::offers(indx::Reading{}, indx::Op::Park, true));
+}
+
+TEST_CASE("INDX screen: a template is filled, or nothing is sent", "[ams][indx][suite][commands]") {
+    const auto load = screen_action_of("INDX_LOAD TOOL={tool} TYPE={type}",
+                                       "LOAD_FILAMENT TOOL={tool} TYPE={type}");
+    CHECK(indx::action_line(load, {2, "PETG", {}, {}}, false) == "INDX_LOAD TOOL=2 TYPE=PETG");
+    CHECK(indx::action_line(load, {2, "PETG", {}, {}}, true) == "LOAD_FILAMENT TOOL=2 TYPE=PETG");
+    // A placeholder without a value, or a value not safe on a G-code line.
+    CHECK_FALSE(indx::action_line(load, {2, {}, {}, {}}, false).has_value());
+    CHECK_FALSE(indx::action_line(load, {2, "PLA;M112", {}, {}}, false).has_value());
+
+    // No confirmed line: the screen sends cmd and INDX asks.
+    const auto seat = screen_action_of("INDX_SEAT_TOOL_BY_HAND TOOL={tool}", std::nullopt);
+    CHECK(indx::action_line(seat, {1, {}, {}, {}}, true) == "INDX_SEAT_TOOL_BY_HAND TOOL=1");
+
+    const auto heat = screen_action_of("INDX_SET_TEMP TARGET={temp}", std::nullopt);
+    CHECK(indx::action_line(heat, {{}, {}, 215, {}}, false) == "INDX_SET_TEMP TARGET=215");
+    const auto speed = screen_action_of("MODE_{mode}", "MODE_{mode} CONFIRM=1");
+    CHECK(indx::action_line(speed, {{}, {}, {}, std::string("race")}, true) ==
+          "MODE_race CONFIRM=1");
+
+    // A placeholder this module does not know, and a template that never closes.
+    CHECK_FALSE(indx::action_line(screen_action_of("X TOOL={tool} LANE={lane}", std::nullopt),
+                                  {1, {}, {}, {}}, false)
+                    .has_value());
+    CHECK_FALSE(
+        indx::action_line(screen_action_of("X TOOL={tool", std::nullopt), {1, {}, {}, {}}, false)
+            .has_value());
+}
+
+TEST_CASE("INDX screen: hints replace the macro contract's motion rules",
+          "[ams][indx][suite][commands]") {
+    indx::Contract recognized;
+    recognized.recognized = true;
+    auto r = indx::read_status(
+        screen_status({{"seat_suspect", 1},
+                       {"docks_calibrated", false},
+                       {"actions",
+                        {{"change",
+                          {{"cmd", "T{tool}"},
+                           {"allowed", true},
+                           {"tools", {{"2", {{"allowed", false}, {"why", "T2 is frozen"}}}}}}}}}}));
+    REQUIRE(r.has_value());
+    CHECK(indx::motion_blocked_reason(recognized, *r, indx::Op::Change, 0).empty());
+    CHECK(indx::motion_blocked_reason(recognized, *r, indx::Op::Change, 2) == "T2 is frozen");
+    // The seat fault itself still reads in the app's words.
+    CHECK_THAT(indx::seat_fault_reason(*r), Catch::Matchers::ContainsSubstring("half seated"));
+    CHECK_FALSE(indx::motion_blocked_reason(indx::Contract{}, *r, indx::Op::Change, 0).empty());
+}
+
+TEST_CASE("INDX: a tool's spool is read from save_variables t<n>_spool",
+          "[ams][indx][status][spool]") {
+    const json vars = {{"t0_spool", 12}, {"t3_spool", 0}, {"t1__spool_id", 5}, {"tx_spool", 4}};
+    const auto r = indx::read_status(json{{"save_variables", {{"variables", vars}}}});
+    REQUIRE(r.has_value());
+    CHECK(r->tool_spool_ids == std::map<int, int>{{0, 12}, {3, 0}});
+    CHECK(indx::set_spool_gcode(2, 42) == "INDX_SET_SPOOL TOOL=2 ID=42");
+    CHECK(indx::set_spool_gcode(2, -1) == "INDX_SET_SPOOL TOOL=2 ID=0");
 }

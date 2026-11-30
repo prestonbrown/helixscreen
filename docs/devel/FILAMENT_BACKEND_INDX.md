@@ -75,8 +75,9 @@ the macro's own instruction is what the user reads.
 ### Recognized, or not
 
 Required in `printer.objects.list`: `save_variables`, `gcode_macro TOOL_POSITIONS`,
-`gcode_macro _TOOLCHANGE_VARS`, `gcode_macro CHANGE_TOOL`, `gcode_macro PARK_TOOL`. With any
-missing, the backend still registers but reports **INDX macros not recognized**: no slots, a
+`gcode_macro _TOOLCHANGE_VARS`, `gcode_macro CHANGE_TOOL`, `gcode_macro PARK_TOOL`. On the
+INDX Suite (`indx_api` listed) `CHANGE_TOOL` is a command its Python module registers, so the
+macro is not required there. With any missing, the backend still registers but reports **INDX macros not recognized**: no slots, a
 `current_error()` naming what is missing, every operation refused, nothing sent.
 `LOAD_FILAMENT` is optional; without it Load is Manual.
 
@@ -84,6 +85,40 @@ The #1333 reporter's macros also define `INDX_LOCK`, `INDX_UNLOCK`, `INDX_FORCE_
 `VERIFY_TOOL_PRESENT` and `T<n>.spool_id`. None of them exists in the upstream repository,
 so none is used. `T<n>.active` (for Mainsail/Fluidd's tool buttons) is recent upstream and
 missing on older installs, so `active_tool` is the only source of the mounted tool.
+
+## The INDX Suite's screen API
+
+The full INDX Suite install (it needs Kalico) publishes `printer.indx_api`. From `api` 1,
+`api_minor` 2, its `screen` key names the command for each action a screen offers and hints
+whether it would run now. With it, HelixScreen sends INDX's lines instead of the macro
+contract's; INDX Macros (on Klipper or Kalico) has no `indx_api`, so there the tables above
+are all there is. `indx::screen_api()` is the switch, `indx::Op` names the actions read.
+
+| Read | Meaning |
+|---|---|
+| `indx_api.api`, `.api_minor` | `api` changes only when something is removed or changes meaning; `api_minor` when something is added. Only `api` 1 with `api_minor` 2 or later is read as the screen API |
+| `screen.actions.<name>` | `cmd` (placeholders `{tool}`, `{type}`, `{temp}`, `{mode}`), `confirmed` (the line for a screen that asked the user itself; null when INDX has none), `allowed`/`why` hints, `tools` (only the tools whose hint differs, keyed by tool number as a string), `modes` for `speed`. An action this install cannot run is left out, and that holds while Klipper runs |
+| `screen.seat_suspect`, `.latch`, `.speed_mode`, `.speed_modes`, `.toolchange_count`, `.docks_calibrated` | Read in place of the macro variables they replace; within one frame the screen value wins. Null is no news |
+| `save_variables.variables.t<n>_spool` | The spool `INDX_SET_SPOOL` recorded for tool n, 0 for none |
+
+| Op | Action | Line sent |
+|---|---|---|
+| Change | `change` | `cmd`, per-tool hint |
+| Park | `park` | `cmd` |
+| Load | `load` | `confirmed` (the user chose Load), when the material names a preset; otherwise `LOAD_FILAMENT ... TEMP=` as above |
+| Unload | `unload` | `confirmed` (the user chose Unload), as the tracked operation: INDX's `cmd` only asks and returns, so the screen would go idle before INDX moves. With the action, Unload is Automatic and `unload_is_manual()` false; an external-spool slot is not INDX's |
+| Seat by hand (device flow, seat fault button) | `seat_by_hand` | `confirmed`, else `cmd` (INDX has none: what it asks depends on the latch) |
+| Remove tool (seat fault button) | `release_by_hand` | `confirmed`: the button asked |
+| Cycle every tool | `test_all_tools` | `confirmed`: the guided flow asked |
+| Heater and fan calibration | `heater_cal`, `fan_cal` | `cmd`, from a plain button with no guided flow of ours: INDX's step may fetch a tool or drive to the purge lane, and its own dialogs say so, run it and offer the save. Only the hint gates them |
+| Speed | `speed` | `cmd` with the mode as INDX names it; the dropdown lists `speed_modes` (race too), and race brings INDX's own question |
+| Heat gate | `heat` | Its refusal first, then the macro contract's rule (no tool on the head, a no-hotend tool): the hint is silent while INDX does not know the mounted tool, and HelixScreen heats with `SET_HEATER_TEMPERATURE`, which INDX's heat rules never see (#2230) |
+| Spool edit | (macro) | `INDX_SET_SPOOL TOOL=<n> ID=<id>` where the macro exists, for any tool, since INDX holds the record |
+
+The hints replace the macro contract's own motion rules (half-seated tool, docks), and a
+refused hint refuses with INDX's sentence. A hint can be wrong: the command checks for itself
+and its `!!` refusal reaches the user. A template with a placeholder this module does not
+know, a value that is not safe on a G-code line, or an unclosed brace sends nothing.
 
 ## Detection
 
@@ -128,7 +163,7 @@ Every tool prints through the one `extruder`, so the backend answers
 | Op | Support |
 |---|---|
 | Load | Automatic through `LOAD_FILAMENT` (the backend auto-heats, the UI never preheats). Manual without the macro; Unavailable on a `no_heat_tools` tool |
-| Unload | Manual: "Pick up the tool, heat it, and pull the filament out". Upstream has no unload macro |
+| Unload | Manual: "Pick up the tool, heat it, and pull the filament out". INDX Macros has no unload macro; the Suite's `unload` action makes it Automatic (above) |
 | Change, park | `T<n>` / `CHANGE_TOOL`, `PARK_TOOL`; refused on an unrecognized contract, a half-seated tool, uncalibrated docks, or a paused print (resuming would print with another nozzle). Loading the mounted tool while paused is allowed; loading a docked one is a swap and is refused |
 
 Batch Load sends one `LOAD_FILAMENT` per tool when the macro exists

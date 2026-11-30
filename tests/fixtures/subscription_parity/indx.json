@@ -76,6 +76,8 @@
     "state"
   ],
   "indx_api": [
+    "api",
+    "api_minor",
     "screen"
   ],
   "manual_probe": [

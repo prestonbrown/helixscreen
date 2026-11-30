@@ -109,8 +109,13 @@ void MoonrakerClientMock::Impl::append_indx_objects(nlohmann::json& objects) con
           "MODE_SPORT", "TC_CYCLE_ALL"}) {
         objects.push_back(std::string("gcode_macro ") + macro);
     }
-    if (!indx_.unrecognized) {
+    // The Suite's CHANGE_TOOL is a command its indx_api registers, not a macro.
+    if (!indx_.unrecognized && !indx_.screen_api) {
         objects.push_back("gcode_macro CHANGE_TOOL");
+    }
+    if (indx_.screen_api) {
+        objects.push_back("gcode_macro MODE_RACE");
+        objects.push_back("gcode_macro INDX_SET_SPOOL");
     }
     for (int i = 0; i < indx_.tool_count; ++i) {
         objects.push_back("gcode_macro T" + std::to_string(i));
@@ -135,6 +140,87 @@ nlohmann::json MoonrakerClientMock::Impl::indx_config_sections() const {
         {"gcode", "{% set t = params.TOOL|int %}\n{% set type = params.TYPE|default('') %}\n"
                   "{% set temp = params.TEMP|default(0) %}\nCHANGE_TOOL TOOL={t}"}};
     return config;
+}
+
+nlohmann::json MoonrakerClientMock::Impl::indx_screen_json() const {
+    // The Suite's screen.actions, with the hints its status gives for the
+    // clear cases. Caller holds indx_mutex_.
+    const auto hint = [](const std::string& why) {
+        return nlohmann::json{{"allowed", why.empty()},
+                              {"why", why.empty() ? nlohmann::json() : nlohmann::json(why)}};
+    };
+    const auto no_heat = [this](int t) {
+        return std::count(indx_.no_heat_tools.begin(), indx_.no_heat_tools.end(), t) > 0;
+    };
+    std::string dock_why;
+    if (indx_.seat_suspect >= 0) {
+        dock_why = "T" + std::to_string(indx_.seat_suspect) + // DISPLAY_NUMBERING_OK: INDX's text
+                   " may be half on the head";
+    } else if (!indx_.docks_calibrated) {
+        dock_why = "A dock is not measured yet";
+    }
+    const auto action = [&](const char* cmd, nlohmann::json confirmed, const std::string& why) {
+        nlohmann::json a = hint(why);
+        a["cmd"] = cmd;
+        a["confirmed"] = std::move(confirmed);
+        a["per_tool"] = false;
+        return a;
+    };
+    const auto per_tool = [&](nlohmann::json a, const std::string& heat_why) {
+        a["per_tool"] = true;
+        a["tools"] = nlohmann::json::object();
+        if (!heat_why.empty()) {
+            for (int t : indx_.no_heat_tools) {
+                a["tools"][std::to_string(t)] = hint(heat_why);
+            }
+        }
+        return a;
+    };
+    nlohmann::json actions = nlohmann::json::object();
+    actions["change"] = per_tool(action("T{tool}", "T{tool}", dock_why), "");
+    actions["park"] =
+        action("PARK_TOOL", "PARK_TOOL", indx_.active_tool < 0 ? "No tool on the head" : dock_why);
+    actions["load"] = per_tool(action("INDX_LOAD TOOL={tool} TYPE={type}",
+                                      "LOAD_FILAMENT TOOL={tool} TYPE={type}", dock_why),
+                               "This tool has no heating");
+    actions["unload"] =
+        per_tool(action("INDX_UNLOAD TOOL={tool}", "INDX_UNLOAD TOOL={tool} CONFIRM=1", dock_why),
+                 "This tool has no heating");
+    actions["seat_by_hand"] =
+        per_tool(action("INDX_SEAT_TOOL_BY_HAND TOOL={tool}", nullptr, ""), "");
+    actions["release_by_hand"] =
+        action("INDX_RELEASE_TOOL_BY_HAND", "INDX_RELEASE_TOOL_BY_HAND CONFIRM=1", "");
+    actions["test_all_tools"] = action("INDX_TEST_ALL_TOOLS", "INDX_TEST_ALL_TOOLS", dock_why);
+    actions["heater_cal"] = action("INDX_CAL_HEATER", "INDX_CAL_HEATER CONFIRM=1", "");
+    actions["fan_cal"] = action("INDX_CAL_FAN", "INDX_CAL_FAN CONFIRM=1", "");
+    nlohmann::json speed = action("MODE_{mode}", "MODE_{mode} CONFIRM=1", "");
+    speed["modes"] = nlohmann::json::object();
+    actions["speed"] = std::move(speed);
+    std::string heat_why;
+    if (indx_.active_tool < 0) {
+        heat_why = "No tool on the head";
+    } else if (no_heat(indx_.active_tool)) {
+        heat_why = "T" + std::to_string(indx_.active_tool) + // DISPLAY_NUMBERING_OK: INDX's text
+                   " has no heating";
+    }
+    actions["heat"] =
+        action("INDX_SET_TEMP TARGET={temp}", "INDX_SET_TEMP TARGET={temp}", heat_why);
+
+    nlohmann::json offsets = nlohmann::json::array();
+    for (const auto& o : indx_.offsets) {
+        offsets.push_back({{"x", o[0]}, {"y", o[1]}, {"z", o[2]}});
+    }
+    return {{"seat_suspect", indx_.seat_suspect},
+            {"docks_calibrated", indx_.docks_calibrated},
+            {"latch", indx_.toolhead_state == 0 ? "locked" : "open"},
+            {"speed_mode", indx_.mode},
+            {"speed_modes", {"stealth", "normal", "sport", "race"}},
+            {"toolchange_count", indx_.toolchange_count},
+            {"offsets", offsets},
+            {"global_z_offset", indx_.global_z},
+            {"homed", true},
+            {"printing", false},
+            {"actions", actions}};
 }
 
 nlohmann::json MoonrakerClientMock::Impl::indx_status_json() const {
@@ -162,8 +248,11 @@ nlohmann::json MoonrakerClientMock::Impl::indx_status_json() const {
         {"no_heat_tools", indx_.no_heat_tools},
         {"docks_calibrated", indx_.screen_api ? false : indx_.docks_calibrated}};
     if (indx_.screen_api) {
-        status["indx_api"] = {{"api_minor", 2},
-                              {"screen", {{"docks_calibrated", indx_.docks_calibrated}}}};
+        status["indx_api"] = {{"api", 1}, {"api_minor", 2}, {"screen", indx_screen_json()}};
+        for (const auto& [t, id] : indx_.saved_spools) {
+            variables["t" + std::to_string(t) + "_spool"] = id;
+        }
+        status["save_variables"] = {{"variables", variables}};
     }
     status["gcode_macro _TOOLCHANGE_VARS"] = {{"toolhead_state", indx_.toolhead_state},
                                               {"mode", indx_.mode}};
@@ -201,7 +290,8 @@ void MoonrakerClientMock::Impl::publish_indx_if_changed() {
 MoonrakerClientMock::Impl::GcodeResult
 MoonrakerClientMock::Impl::gcode_indx(const std::string& gcode) {
     const size_t token_end = gcode.find_first_of(" \t");
-    const std::string cmd = gcode.substr(0, token_end);
+    // Klipper reads a command name in any case.
+    const std::string cmd = helix::text_io::to_upper(gcode.substr(0, token_end));
     auto refuse = [this](const std::string& message) {
         spdlog::warn("[MoonrakerClientMock] INDX gcode rejected: {}", message);
         dispatch_gcode_response("!! " + message);
@@ -243,7 +333,35 @@ MoonrakerClientMock::Impl::gcode_indx(const std::string& gcode) {
         }
         return {};
     };
-    if (cmd == "TC_CYCLE_ALL") {
+    if (cmd == "INDX_SET_SPOOL") {
+        const auto t = helix::text_io::parse_leading<int>(param(gcode, "TOOL"));
+        const auto id = helix::text_io::parse_leading<int>(param(gcode, "ID"));
+        if (!t || !id || *id < 0) {
+            return refuse("INDX_SET_SPOOL: TOOL= and ID=");
+        }
+        {
+            std::lock_guard<std::mutex> lock(indx_mutex_);
+            indx_.saved_spools[*t] = *id;
+        }
+        publish_indx_if_changed();
+        return 0;
+    }
+    if (cmd == "INDX_UNLOAD") {
+        const auto t = helix::text_io::parse_leading<int>(param(gcode, "TOOL"));
+        if (!t) {
+            return refuse("INDX_UNLOAD: TOOL=");
+        }
+        {
+            std::lock_guard<std::mutex> lock(indx_mutex_);
+            if (auto reason = dock_refusal(); !reason.empty()) {
+                return refuse(reason);
+            }
+        }
+        run_indx_change(*t, 0.0);
+        dispatch_gcode_response("INDX: T" + std::to_string(*t) + " unloaded");
+        return 0;
+    }
+    if (cmd == "TC_CYCLE_ALL" || cmd == "INDX_TEST_ALL_TOOLS") {
         int count = 0;
         {
             std::lock_guard<std::mutex> lock(indx_mutex_);
@@ -268,20 +386,23 @@ MoonrakerClientMock::Impl::gcode_indx(const std::string& gcode) {
         }
     }
     const bool park = cmd == "PARK_TOOL";
-    if (cmd == "MANUAL_TOOL_REMOVE" || cmd == "MANUAL_TOOL_SEAT") {
+    const bool seat_cmd = cmd == "MANUAL_TOOL_SEAT" || cmd == "INDX_SEAT_TOOL_BY_HAND";
+    const bool release_cmd = cmd == "MANUAL_TOOL_REMOVE" || cmd == "INDX_RELEASE_TOOL_BY_HAND";
+    if (seat_cmd || release_cmd) {
         std::lock_guard<std::mutex> lock(indx_mutex_);
         indx_.seat_suspect = -1;
-        if (cmd == "MANUAL_TOOL_REMOVE") {
+        if (release_cmd) {
             indx_.active_tool = -1;
         } else if (auto t = helix::text_io::parse_leading<int>(param(gcode, "TOOL"))) {
             indx_.active_tool = *t;
         }
     }
-    if (cmd == "MANUAL_TOOL_REMOVE" || cmd == "MANUAL_TOOL_SEAT") {
+    if (seat_cmd || release_cmd) {
         publish_indx_if_changed();
         return 0;
     }
-    if (cmd == "MODE_STEALTH" || cmd == "MODE_NORMAL" || cmd == "MODE_SPORT") {
+    if (cmd == "MODE_STEALTH" || cmd == "MODE_NORMAL" || cmd == "MODE_SPORT" ||
+        cmd == "MODE_RACE") {
         {
             std::lock_guard<std::mutex> lock(indx_mutex_);
             indx_.mode = helix::text_io::to_lower(cmd.substr(5));
@@ -296,6 +417,20 @@ MoonrakerClientMock::Impl::gcode_indx(const std::string& gcode) {
             }
         }
         spdlog::info("[MoonrakerClientMock] INDX: {}", gcode);
+        return 0;
+    }
+    if (cmd == "INDX_CAL_HEATER" || cmd == "INDX_CAL_FAN") {
+        // Without CONFIRM=1 INDX's guided step only asks (an action prompt)
+        // and returns; with it, the step fetches a tool and settles the heater
+        // itself.
+        if (param(gcode, "CONFIRM") != "1") {
+            dispatch_gcode_response("// INDX: " + cmd + " asks before it starts");
+            return 0;
+        }
+        dispatch_gcode_response(cmd == "INDX_CAL_HEATER"
+                                    ? "INDX calibration complete. Run SAVE_CONFIG to save the new "
+                                      "parameters and restart."
+                                    : "Run SAVE_CONFIG to save the new fan parameters.");
         return 0;
     }
     if (cmd == "INDX_CALIBRATE" || cmd == "INDX_FAN_CALIBRATE") {
@@ -411,7 +546,8 @@ bool MoonrakerClientMock::Impl::simulate_indx_blocking(
     }
     const std::string cmd =
         helix::text_io::to_upper(script.substr(0, script.find_first_of(" \t\n")));
-    if (cmd != "INDX_CALIBRATE" && cmd != "INDX_FAN_CALIBRATE" && cmd != "TC_CYCLE_ALL") {
+    if (cmd != "INDX_CALIBRATE" && cmd != "INDX_FAN_CALIBRATE" && cmd != "TC_CYCLE_ALL" &&
+        cmd != "INDX_CAL_HEATER" && cmd != "INDX_CAL_FAN" && cmd != "INDX_TEST_ALL_TOOLS") {
         return false;
     }
     if (gcode_script(script) != 0) {
