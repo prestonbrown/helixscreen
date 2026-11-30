@@ -283,7 +283,7 @@ void log_subject_debug_info(lv_subject_t* ptr) {
 
     auto* info = SubjectDebugRegistry::instance().lookup(ptr);
     if (info != nullptr) {
-        spdlog::warn("  -> Subject: \"{}\" ({}) registered at {}:{}", info->name,
+        spdlog::warn("  -> Subject: \"{}\" ({}) registered at {}:{}", info->name.view(),
                      SubjectDebugRegistry::type_name(info->type), info->file, info->line);
     } else {
         spdlog::warn("  -> Subject at {} not found in debug registry", static_cast<void*>(ptr));

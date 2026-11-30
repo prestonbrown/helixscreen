@@ -262,4 +262,20 @@ TEST_CASE_METHOD(XMLTestFixture, "A withdrawn name goes back to the newest owner
         CHECK(lv_xml_get_subject(nullptr, kName) == local_subject.get());
     }
     CHECK(lv_xml_get_subject(nullptr, kName) == nullptr);
+    // With three live owners, the newest leaving hands the name to the middle
+    // one, not the oldest.
+    {
+        helix::Subject oldest_subject{};
+        helix::Subject middle_subject{};
+        helix::Subject newest_subject{};
+        SubjectManager oldest;
+        SubjectManager middle;
+        UI_MANAGED_SUBJECT_INT(oldest_subject, 5, kName, oldest);
+        UI_MANAGED_SUBJECT_INT(middle_subject, 6, kName, middle);
+        {
+            SubjectManager newest;
+            UI_MANAGED_SUBJECT_INT(newest_subject, 7, kName, newest);
+        }
+        CHECK(lv_xml_get_subject(nullptr, kName) == middle_subject.get());
+    }
 }

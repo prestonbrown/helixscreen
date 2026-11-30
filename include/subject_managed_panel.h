@@ -62,6 +62,7 @@
 
 #include "core/observer_guard.h" // SubjectLifetime
 #include "core/subject.h"
+#include "core/subject_name.h"
 #include "helix/xml/scoped_subject_registry.h"
 #include "helix_lvgl_anomaly.h"
 #include "lvgl/lvgl.h"
@@ -199,7 +200,7 @@ class SubjectManager {
         }
 
         subjects_.push_back(subject);
-        subject_names_.emplace_back(xml_name ? xml_name : "");
+        subject_names_.emplace_back(xml_name);
         helix::xml::note_subject_owner(xml_name, subject);
     }
 
@@ -310,7 +311,7 @@ class SubjectManager {
                 // newer owner may have re-published the same name at a
                 // different address, and dropping that entry would strand its
                 // live bindings.
-                if (SubjectDebugRegistry::instance().lookup_by_name(info->name) == subject) {
+                if (SubjectDebugRegistry::instance().lookup_by_name(info->name.view()) == subject) {
                     helix::xml::unregister_subject_in_current_scope(info->name.c_str());
                 }
             }
@@ -347,7 +348,7 @@ class SubjectManager {
     std::vector<lv_subject_t*> subjects_;
     /// XML-scope name per entry in subjects_, same index. Empty when a subject was
     /// registered without one (register_subject() called directly, not via a macro).
-    std::vector<std::string> subject_names_;
+    std::vector<helix::SubjectName> subject_names_;
     /// Death signal handed out by get_subjects_lifetime().
     SubjectLifetime subjects_lifetime_ = std::make_shared<bool>(true);
 };

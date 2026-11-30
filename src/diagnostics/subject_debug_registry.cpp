@@ -35,15 +35,15 @@ SubjectDebugRegistry& SubjectDebugRegistry::instance() {
     return instance;
 }
 
-void SubjectDebugRegistry::register_subject(lv_subject_t* subject, const std::string& name,
-                                            lv_subject_type_t type, const std::string& file,
-                                            int line) {
+void SubjectDebugRegistry::register_subject(lv_subject_t* subject, std::string_view name,
+                                            lv_subject_type_t type, const char* file, int line) {
     if (subject == nullptr) {
         return;
     }
+    helix::SubjectName interned(name);
     std::lock_guard<std::mutex> lock(mutex_);
-    subjects_[subject] = SubjectDebugInfo{name, type, file, line};
-    name_to_subject_[name] = subject;
+    subjects_[subject] = SubjectDebugInfo{interned, type, file != nullptr ? file : "", line};
+    name_to_subject_[std::move(interned)] = subject;
 }
 
 void SubjectDebugRegistry::unregister_subject(lv_subject_t* subject) {
@@ -113,14 +113,19 @@ std::string SubjectDebugRegistry::type_name(lv_subject_type_t type) {
     }
 }
 
-lv_subject_t* SubjectDebugRegistry::lookup_by_name(const std::string& name) {
+lv_subject_t* SubjectDebugRegistry::lookup_by_name(std::string_view name) {
     // Same late-caller safety as lookup(): deinit_all() consults this during
     // static destruction and must not lock a destroyed mutex_.
     if (!g_registry_alive.load(std::memory_order_acquire)) {
         return nullptr;
     }
+    // A name no live handle holds was never registered, or is registered no more.
+    const helix::SubjectName key = helix::SubjectName::find(name);
+    if (key == helix::SubjectName()) {
+        return nullptr;
+    }
     std::lock_guard<std::mutex> lock(mutex_);
-    auto it = name_to_subject_.find(name);
+    auto it = name_to_subject_.find(key);
     if (it == name_to_subject_.end()) {
         return nullptr;
     }
@@ -132,7 +137,7 @@ std::vector<std::pair<std::string, SubjectDebugInfo>> SubjectDebugRegistry::list
     std::vector<std::pair<std::string, SubjectDebugInfo>> result;
     result.reserve(subjects_.size());
     for (const auto& [ptr, info] : subjects_) {
-        result.emplace_back(info.name, info);
+        result.emplace_back(std::string(info.name.view()), info);
     }
     return result;
 }
@@ -149,7 +154,8 @@ void publish_subject(lv_subject_t* subject, const char* name, lv_subject_type_t 
                      const char* file, int line) {
     helix::xml::register_subject_in_current_scope(name, subject);
 #if HELIX_SUBJECT_DEBUG_REGISTRY_ENABLED
-    SubjectDebugRegistry::instance().register_subject(subject, name, type, file, line);
+    SubjectDebugRegistry::instance().register_subject(subject, name != nullptr ? name : "", type,
+                                                      file, line);
 #else
     (void)type;
     (void)file;
@@ -162,7 +168,8 @@ void publish_managed_subject(SubjectManager& manager, lv_subject_t* subject, con
     helix::xml::register_subject_in_current_scope(xml_name, subject);
     manager.register_subject(subject, xml_name);
 #if HELIX_SUBJECT_DEBUG_REGISTRY_ENABLED
-    SubjectDebugRegistry::instance().register_subject(subject, xml_name, type, file, line);
+    SubjectDebugRegistry::instance().register_subject(subject, xml_name != nullptr ? xml_name : "",
+                                                      type, file, line);
 #else
     (void)type;
     (void)file;
