@@ -9,6 +9,7 @@
 #include "display_numbering.h"
 #include "lvgl/src/others/translation/lv_translation.h"
 #include "test_helpers/zero_lane_numbering.h"
+#include "tool_state.h"
 
 #include <optional>
 #include <vector>
@@ -257,6 +258,14 @@ TEST_CASE("a tool with no position has no label in any form", "[numbering][1769]
     CHECK(tool_label_in_form(LaneNoun::Tool, "T0", -1, ToolLabelForm::Full).empty());
     CHECK(tool_label_in_form(LaneNoun::Tool, "T0", -1, ToolLabelForm::Code).empty());
     CHECK(tool_label_in_form(LaneNoun::Tool, "Left", -1, ToolLabelForm::Full).empty());
+}
+
+TEST_CASE("a lane rig's toolhead badge keeps its extruder letter", "[numbering][2030]") {
+    // A head with no G-code name (tools name lanes): "E2".
+    CHECK(head_toolhead_badge_label(helix::HeadIdentity{{}, 1, {}}) == extruder_label(1));
+    // A tool changer's head stays the narrow-cell number.
+    CHECK(head_toolhead_badge_label(helix::HeadIdentity{"T1", 1, {}}) == "2");
+    CHECK(head_toolhead_badge_label(helix::HeadIdentity{}).empty());
 }
 
 TEST_CASE("the Short form is the number as the screen counts it", "[numbering][2030]") {

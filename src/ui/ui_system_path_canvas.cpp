@@ -677,9 +677,8 @@ void ui_system_path_canvas_set_total_tools(lv_obj_t* obj, int total_tools) {
     data->total_tools = clamped;
     if (!data->has_tool_badges) {
         for (int i = 0; i < data->total_tools; ++i) {
-            snprintf(
-                data->tool_labels[i], sizeof(data->tool_labels[i]), "%s",
-                helix::ui::active_head_label_for_tool(i, helix::ui::ToolLabelForm::Short).c_str());
+            snprintf(data->tool_labels[i], sizeof(data->tool_labels[i]), "%s",
+                     helix::ui::active_toolhead_badge_label_for_tool(i).c_str());
         }
     }
     lv_obj_invalidate(obj);
@@ -721,9 +720,8 @@ void ui_system_path_canvas_set_tool_badges(lv_obj_t* obj, const char* const* bad
         if (badges && i < n && badges[i])
             snprintf(next, sizeof(next), "%s", badges[i]);
         else
-            snprintf(
-                next, sizeof(next), "%s",
-                helix::ui::active_head_label_for_tool(i, helix::ui::ToolLabelForm::Short).c_str());
+            snprintf(next, sizeof(next), "%s",
+                     helix::ui::active_toolhead_badge_label_for_tool(i).c_str());
         if (strcmp(next, data->tool_labels[i]) != 0) {
             memcpy(data->tool_labels[i], next, sizeof(next));
             changed = true;

@@ -1178,9 +1178,8 @@ TEST_CASE("Toolhead badges: several toolheads are named by extruder, never by a 
         REQUIRE(layout.total_physical_tools == 2);
         const auto badges = compute_tool_badge_labels(layout, info, 5, 0);
         CHECK(badges.labels ==
-              std::vector<std::string>{
-                  helix::ui::active_head_label_for_tool(0, helix::ui::ToolLabelForm::Short),
-                  helix::ui::active_head_label_for_tool(1, helix::ui::ToolLabelForm::Short)});
+              std::vector<std::string>{helix::ui::active_toolhead_badge_label_for_tool(0),
+                                       helix::ui::active_toolhead_badge_label_for_tool(1)});
     }
 
     SECTION("one toolhead keeps the lane alias of the active slot") {

@@ -132,6 +132,18 @@ std::string extruder_label(int index);
  */
 std::string head_name_label(LaneNoun noun, const HeadIdentity& head);
 std::string head_label_in_form(LaneNoun noun, const HeadIdentity& head, ToolLabelForm form);
+
+/**
+ * @brief The badge on a toolhead glyph in the AMS tray and the overview.
+ *
+ * ToolLabelForm::Short, except a head with no G-code name (a lane rig's, known
+ * by its extruder): that one is its extruder_label() ("E2"). The same tray
+ * numbers its lanes 1..N, so a bare number under a lane rig's toolhead would
+ * read as a lane.
+ *
+ * @return empty when the head's index is negative
+ */
+std::string head_toolhead_badge_label(const HeadIdentity& head);
 std::string head_number_or_name(const HeadIdentity& head);
 
 /**
@@ -382,10 +394,10 @@ std::string active_slot_head_name_label(const AmsBackend& backend, int slot);
 /**
  * @brief The badge on the toolhead @p slot feeds: its ToolLabelForm::Short,
  *        found as active_backend_head_name_label() finds the head ("1" on a
- *        Creator 5, a lane rig's extruder number).
+ *        Creator 5, "E2" on a lane rig).
  *
  * A slot whose head cannot be told is badged as its mapped tool's head, else
- * as tool @p slot's (active_head_label_for_tool()). Reads the slots from
+ * as tool @p slot's (active_toolhead_badge_label_for_tool()). Reads the slots from
  * @p info, the snapshot the caller already holds, never the backend again.
  *
  * @return empty when @p slot is negative
@@ -395,11 +407,15 @@ std::string active_slot_head_badge_label(const AmsBackend& backend, const AmsSys
 
 /**
  * @brief The badge on the toolhead that prints through @p extruder: its
- *        ToolLabelForm::Short, as the tool list names that head, else as a head
- *        known only by its extruder ("2" counting from one).
+ *        (head_toolhead_badge_label()): as the tool list names that head, else
+ *        as a head known only by its extruder ("E2").
  *
  * @return empty when @p extruder is not a Klipper extruder name
  */
 std::string active_extruder_head_badge_label(std::string_view extruder);
+
+/// head_toolhead_badge_label() of the head tool @p tool prints through; a tool
+/// the tool list does not hold yet is badged as a tool (active_tool_label(), Short).
+std::string active_toolhead_badge_label_for_tool(int tool);
 
 } // namespace helix::ui
