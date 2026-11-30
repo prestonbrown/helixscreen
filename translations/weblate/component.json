@@ -33,7 +33,7 @@
     }
   ],
   "read_only_units": {
-    "locale_unit": "translations->locale",
+    "locale_unit": "locale",
     "plural_keys_command": ".venv/bin/python scripts/check_translation_files.py --list-plural-keys"
   },
   "live_snapshot": {
