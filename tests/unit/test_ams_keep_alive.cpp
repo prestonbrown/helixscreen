@@ -563,3 +563,132 @@ TEST_CASE_METHOD(AmsKeepAliveFixture, "AMS: a drop whose drain runs a queued ope
     CHECK(panel_obj() == root);
     CHECK(helix::nav::is_showing(root));
 }
+
+TEST_CASE_METHOD(AmsKeepAliveFixture,
+                 "AmsPanel: a hot-reload rebuild whose drain runs a queued open keeps the tree",
+                 "[ams][keep_alive]") {
+    open();
+    close();
+    lv_obj_t* root = panel_obj();
+    REQUIRE(root != nullptr);
+    AmsPanel* panel = get_existing_ams_panel();
+    REQUIRE(panel != nullptr);
+
+    helix::ui::queue_update("test::reopen", []() { navigate_to_ams_panel(); });
+    CHECK_FALSE(panel->rebuild());
+    drain();
+    process_lvgl(50);
+
+    CHECK(panel_obj() == root);
+    CHECK(helix::nav::is_showing(root));
+}
+
+TEST_CASE_METHOD(
+    AmsKeepAliveFixture,
+    "AmsOverviewPanel: a hot-reload rebuild whose drain runs a queued open keeps the tree",
+    "[ams][keep_alive]") {
+    backend_ = use_backend(4, /*multi_unit*/ true);
+    open();
+    close();
+    auto* overview = helix::lazy_global_if_exists<AmsOverviewPanel>();
+    REQUIRE(overview != nullptr);
+    lv_obj_t* root = overview->get_panel();
+    REQUIRE(root != nullptr);
+
+    helix::ui::queue_update("test::reopen", []() { navigate_to_ams_panel(); });
+    CHECK_FALSE(overview->rebuild());
+    drain();
+    process_lvgl(50);
+
+    CHECK(overview->get_panel() == root);
+    CHECK(helix::nav::is_showing(root));
+}
+
+TEST_CASE_METHOD(AmsKeepAliveFixture,
+                 "AMS: a release keeps the tree when its drain starts an operation",
+                 "[ams][keep_alive]") {
+    open();
+    close();
+    lv_obj_t* root = panel_obj();
+    REQUIRE(root != nullptr);
+    AmsPanelTestAccess::set_memory_info_source(small_board_host);
+    lv_subject_t* action = AmsState::instance().get_ams_action_subject();
+    REQUIRE(action != nullptr);
+
+    helix::ui::queue_update("test::start_load", [action]() {
+        lv_subject_set_int(action, static_cast<int>(AmsAction::LOADING));
+    });
+    helix::ui::release_closed_ams_trees();
+    CHECK(panel_obj() == root);
+    lv_subject_set_int(action, static_cast<int>(AmsAction::IDLE));
+}
+
+TEST_CASE_METHOD(AmsKeepAliveFixture,
+                 "AMS: on an ultrawide small board a close releases the tree a waiting band "
+                 "would rebuild, panel switch or not",
+                 "[ams][keep_alive][uw_side_band]") {
+    AmsPanelTestAccess::set_memory_info_source(small_board_host);
+    lv_subject_t* gate = lv_xml_get_subject(nullptr, "has_filament_system_or_multi_tool");
+    REQUIRE(gate != nullptr);
+    const int gate_before = lv_subject_get_int(gate);
+    lv_subject_set_int(gate, 1);
+    {
+        helix::test::ScopedUltrawide ultrawide(1);
+        helix::ui::SideBand band{helix::ui::SideBandContent::Ams,
+                                 helix::ui::make_ams_side_band_guest(), "test_filament_side_band",
+                                 "ams_in_side_band"};
+        band.init_subjects();
+        lv_obj_t* host = helix::test::make_side_band_host(test_screen());
+        band.bind(host);
+
+        // The overlay opens while the band's host is away, then the host comes
+        // back and the band waits for the tree.
+        open();
+        lv_obj_t* root = panel_obj();
+        REQUIRE(root != nullptr);
+        REQUIRE(helix::nav::is_in_stack(root));
+        band.on_host_activate();
+        drain();
+        REQUIRE(band.hosted() == nullptr);
+
+        static bool root_deleted;
+        root_deleted = false;
+        flag_on_delete(root, &root_deleted);
+
+        SECTION("the user switches panels before the band's refresh") {
+            NavigationManager::instance().go_back();
+            drain();
+            band.on_host_deactivate(DeactivateReason::NavigateAway);
+            helix::ui::UpdateQueue::instance().drain_until_empty();
+            process_lvgl(50);
+
+            CHECK(root_deleted);
+            CHECK(panel_obj() == nullptr);
+            CHECK(band.hosted() == nullptr);
+        }
+
+        SECTION("the band's host stays and builds its own tree") {
+            static int root_deletes;
+            root_deletes = 0;
+            lv_obj_add_event_cb(
+                root, [](lv_event_t*) { ++root_deletes; }, LV_EVENT_DELETE, nullptr);
+
+            // The release's teardown drains the queue, which runs the band's
+            // refresh: attach destroys the cached tree and builds its own inside
+            // that drain, and the release must then delete nothing.
+            NavigationManager::instance().go_back();
+            helix::ui::UpdateQueue::instance().drain_until_empty();
+            process_lvgl(50);
+
+            CHECK(root_deletes == 1);
+            lv_obj_t* hosted = band.hosted();
+            REQUIRE(hosted != nullptr);
+            CHECK(hosted != root);
+            CHECK(helix::test::widget_in_tree(hosted));
+            CHECK(panel_obj() == hosted);
+            band.on_host_deactivate(DeactivateReason::NavigateAway);
+        }
+        band.deinit_subjects();
+    }
+    lv_subject_set_int(gate, gate_before);
+}

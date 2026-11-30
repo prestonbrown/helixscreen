@@ -19,6 +19,7 @@
 #include "display_numbering.h"
 
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
@@ -423,28 +424,31 @@ class AmsOverviewPanel : public PanelBase {
  */
 AmsOverviewPanel& get_global_ams_overview_panel();
 
+namespace helix::ui {
 /**
  * @brief Destroy the AMS overview panel UI
  */
-namespace helix::ui {
 void destroy_ams_overview_panel_ui();
 
 /**
- * @brief Destroy the AMS overview UI unless it is showing
+ * @brief Destroy the AMS overview UI unless it is showing or @p also_keep says to
+ *        keep it
  *
  * Asked before the teardown and again after its UpdateQueue drain, which can run
  * a queued open that shows the tree again.
+ * @return true when the tree was deleted
  */
-void drop_hidden_overview_ui();
+bool drop_hidden_overview_ui(const std::function<bool()>& also_keep = {});
 } // namespace helix::ui
 
 namespace helix::ui {
 /**
  * @brief After an AMS view closes, drop the hidden AMS trees where
- *        ams_close_drops_trees() allows
+ *        ams_close_drops_trees() allows, asked again after each drain
  *
- * Also empties the spool render cache. Skipped while a side band is about to
- * take the released tree, and for a tree that is showing again.
+ * Also empties the spool render cache when a tree went. A tree showing again is
+ * kept. A side band that later hosts AMS builds its own tree, so a band waiting
+ * for the released one is no reason to keep it.
  */
 void release_closed_ams_trees();
 

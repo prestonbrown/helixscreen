@@ -661,11 +661,8 @@ void AmsPanel::on_closed() {
 }
 
 bool AmsPanel::rebuild() {
-    if (!panel_ || helix::nav::is_showing(panel_)) {
-        return false;
-    }
-    helix::ui::destroy_ams_panel_ui();
-    return true;
+    // A queued open the teardown's drain runs shows the tree again: it stays.
+    return panel_ && helix::ui::drop_hidden_ams_panel_ui();
 }
 
 void AmsPanel::on_path_canvas_size_changed(lv_event_t* e) {
@@ -1435,40 +1432,48 @@ static int s_ams_panel_theme_gen = 0;
 //      sidebar/context-menu/modal sub-objects that own widgets in this
 //      subtree, so it must run while the tree is still attached.
 namespace {
-void teardown_ams_panel_ui(bool keep_if_showing);
+bool teardown_ams_panel_ui(std::function<bool()> keep_after_drain);
 } // namespace
 
 void helix::ui::destroy_ams_panel_ui() {
-    teardown_ams_panel_ui(false);
+    teardown_ams_panel_ui(nullptr);
 }
 
 namespace {
 
-void teardown_ams_panel_ui(bool keep_if_showing) {
+// With @p keep_after_drain, a tree it keeps stays as it was, released to no one.
+bool teardown_ams_panel_ui(std::function<bool()> keep_after_drain) {
     auto hooks = helix::ui::TeardownHooks::before([]() {
         if (auto* panel = helix::lazy_global_if_exists<AmsPanel>()) {
             panel->clear_panel_reference();
         }
     });
-    if (keep_if_showing) {
-        hooks.keep_after_drain = []() { return helix::nav::is_showing(s_ams_panel_obj); };
+    const bool conditional = static_cast<bool>(keep_after_drain);
+    hooks.keep_after_drain = std::move(keep_after_drain);
+    const bool deleted = helix::ui::teardown_overlay_ui(s_ams_panel_obj, "AmsPanel",
+                                                        helix::ui::TeardownDelete::DetachSubtree,
+                                                        nullptr, std::move(hooks));
+    if (conditional && !deleted) {
+        return false;
     }
-    helix::ui::teardown_overlay_ui(s_ams_panel_obj, "AmsPanel",
-                                   helix::ui::TeardownDelete::DetachSubtree, nullptr,
-                                   std::move(hooks));
 
     helix::ui::SideBand::notify_released(helix::ui::SideBandContent::Ams);
 
     // Note: Widget registrations remain (LVGL doesn't support unregistration)
     // Note: the AmsPanel instance stays for state preservation
+    return deleted;
 }
 
 } // namespace
 
-void helix::ui::drop_hidden_ams_panel_ui() {
-    if (s_ams_panel_obj && !helix::nav::is_showing(s_ams_panel_obj)) {
-        teardown_ams_panel_ui(true);
+bool helix::ui::drop_hidden_ams_panel_ui(const std::function<bool()>& also_keep) {
+    auto keep = [also_keep]() {
+        return helix::nav::is_showing(s_ams_panel_obj) || (also_keep && also_keep());
+    };
+    if (!s_ams_panel_obj || keep()) {
+        return false;
     }
+    return teardown_ams_panel_ui(keep);
 }
 
 AmsPanel& get_global_ams_panel() {

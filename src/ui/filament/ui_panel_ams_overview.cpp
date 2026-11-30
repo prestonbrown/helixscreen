@@ -345,11 +345,8 @@ void AmsOverviewPanel::on_closed() {
 }
 
 bool AmsOverviewPanel::rebuild() {
-    if (!panel_ || helix::nav::is_showing(panel_)) {
-        return false;
-    }
-    helix::ui::destroy_ams_overview_panel_ui();
-    return true;
+    // A queued open the teardown's drain runs shows the tree again: it stays.
+    return panel_ && helix::ui::drop_hidden_overview_ui();
 }
 
 void AmsOverviewPanel::on_deactivating(DeactivateReason) {
@@ -1047,36 +1044,44 @@ static void ensure_overview_registered() {
 //      sidebar and context-menu sub-objects that own widgets in this subtree,
 //      so it must run while the tree is still attached.
 namespace {
-void teardown_ams_overview_panel_ui(bool keep_if_showing);
+bool teardown_ams_overview_panel_ui(std::function<bool()> keep_after_drain);
 } // namespace
 
 void helix::ui::destroy_ams_overview_panel_ui() {
-    teardown_ams_overview_panel_ui(false);
+    teardown_ams_overview_panel_ui(nullptr);
 }
 
 namespace {
 
-void teardown_ams_overview_panel_ui(bool keep_if_showing) {
+// With @p keep_after_drain, a tree it keeps stays as it was, released to no one.
+bool teardown_ams_overview_panel_ui(std::function<bool()> keep_after_drain) {
     auto hooks = helix::ui::TeardownHooks::before([]() {
         if (auto* panel = helix::lazy_global_if_exists<AmsOverviewPanel>()) {
             panel->clear_panel_reference();
         }
     });
-    if (keep_if_showing) {
-        hooks.keep_after_drain = []() { return helix::nav::is_showing(s_ams_overview_panel_obj); };
+    const bool conditional = static_cast<bool>(keep_after_drain);
+    hooks.keep_after_drain = std::move(keep_after_drain);
+    const bool deleted = helix::ui::teardown_overlay_ui(
+        s_ams_overview_panel_obj, "AmsOverviewPanel", helix::ui::TeardownDelete::DetachSubtree,
+        nullptr, std::move(hooks));
+    if (conditional && !deleted) {
+        return false;
     }
-    helix::ui::teardown_overlay_ui(s_ams_overview_panel_obj, "AmsOverviewPanel",
-                                   helix::ui::TeardownDelete::DetachSubtree, nullptr,
-                                   std::move(hooks));
     helix::ui::SideBand::notify_released(helix::ui::SideBandContent::Ams);
+    return deleted;
 }
 
 } // namespace
 
-void helix::ui::drop_hidden_overview_ui() {
-    if (s_ams_overview_panel_obj && !helix::nav::is_showing(s_ams_overview_panel_obj)) {
-        teardown_ams_overview_panel_ui(true);
+bool helix::ui::drop_hidden_overview_ui(const std::function<bool()>& also_keep) {
+    auto keep = [also_keep]() {
+        return helix::nav::is_showing(s_ams_overview_panel_obj) || (also_keep && also_keep());
+    };
+    if (!s_ams_overview_panel_obj || keep()) {
+        return false;
     }
+    return teardown_ams_overview_panel_ui(keep);
 }
 
 AmsOverviewPanel& get_global_ams_overview_panel() {
@@ -1383,20 +1388,23 @@ void open_ams_overview_panel(int units) {
 } // namespace
 
 void helix::ui::release_closed_ams_trees() {
-    lv_subject_t* action = AmsState::instance().get_ams_action_subject();
-    if (!ams_close_drops_trees(AmsPanel::keeps_closed_trees(),
-                               action ? static_cast<AmsAction>(lv_subject_get_int(action))
-                                      : AmsAction::IDLE,
-                               !ModalStack::instance().empty())) {
+    // Asked now and again after each teardown's drain, which can start an
+    // operation or open a modal.
+    auto blocked = []() {
+        lv_subject_t* action = AmsState::instance().get_ams_action_subject();
+        return !ams_close_drops_trees(AmsPanel::keeps_closed_trees(),
+                                      action ? static_cast<AmsAction>(lv_subject_get_int(action))
+                                             : AmsAction::IDLE,
+                                      !ModalStack::instance().empty());
+    };
+    if (blocked()) {
         return;
     }
-    // A side band about to take the released tree would build it again at once.
-    if (SideBand::takes_released(SideBandContent::Ams)) {
-        return;
+    const bool dropped_detail = drop_hidden_ams_panel_ui(blocked);
+    const bool dropped_overview = drop_hidden_overview_ui(blocked);
+    if (dropped_detail || dropped_overview) {
+        spool_render_cache_clear();
     }
-    helix::ui::drop_hidden_ams_panel_ui();
-    helix::ui::drop_hidden_overview_ui();
-    spool_render_cache_clear();
 }
 
 void helix::ui::open_ams_detail_panel() {

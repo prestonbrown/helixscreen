@@ -159,10 +159,6 @@ class SideBand {
     /// for it try again on the next UpdateQueue drain.
     static void notify_released(SideBandContent content);
 
-    /// Whether notify_released(@p content) would have a band take the tree now:
-    /// one is shown on an active host and hosts nothing live.
-    static bool takes_released(SideBandContent content);
-
   private:
     void attach_guest();
     void detach_guest();

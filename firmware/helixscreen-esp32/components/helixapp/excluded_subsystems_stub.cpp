@@ -415,8 +415,5 @@ bool SideBand::take_open_request(SideBandContent) {
     return false;
 }
 void SideBand::notify_released(SideBandContent) {}
-bool SideBand::takes_released(SideBandContent) {
-    return false;
-}
 } // namespace helix::ui
 #endif // !HELIX_HAS_SIDE_BAND
