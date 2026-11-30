@@ -4,6 +4,7 @@
 #include "moonraker_client_mock_spoolman.h"
 
 #include "json_utils.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
 #include "spoolman_tag_uid.h"
 
@@ -868,7 +869,8 @@ void MockSpoolmanServer::init_mock_spools() {
     // The active spool is auto-assigned to the active tool on a changer, so on
     // a MedusaHC mock it must be the spool lane T0 already names, or the
     // "Current" card and the T0 lane describe different filament.
-    if (MoonrakerClientMock::mock_medusa_variant() != MoonrakerClientMock::MedusaVariant::NONE) {
+    if (MoonrakerClientMock::Impl::mock_medusa_variant() !=
+        MoonrakerClientMock::MedusaVariant::NONE) {
         active_spool_id_ = 2;
     }
 

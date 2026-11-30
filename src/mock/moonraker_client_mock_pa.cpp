@@ -9,6 +9,7 @@
 #include "core/gcode_params.h"
 #include "core/text_io.h"
 #include "env_knobs.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -88,12 +89,12 @@ std::optional<double> number_param(const std::string& gcode, const char* key) {
 
 } // namespace
 
-bool MoonrakerClientMock::pa_test_enabled() {
+bool MoonrakerClientMock::Impl::pa_test_enabled() {
     return helix::env_flag("HELIX_MOCK_PA_TEST");
 }
 
 MoonrakerClientMock::PressureAdvance
-MoonrakerClientMock::pressure_advance_for(const std::string& extruder) const {
+MoonrakerClientMock::Impl::pressure_advance_for(const std::string& extruder) const {
     std::lock_guard<std::mutex> lock(pressure_advance_mutex_);
     auto it = pressure_advance_.find(extruder);
     if (it != pressure_advance_.end()) {
@@ -107,7 +108,7 @@ MoonrakerClientMock::pressure_advance_for(const std::string& extruder) const {
     return fresh;
 }
 
-json MoonrakerClientMock::pressure_advance_status(const PressureAdvance& pa) {
+json MoonrakerClientMock::Impl::pressure_advance_status(const PressureAdvance& pa) {
     json status = {{"smooth_time", pa.smooth_time}};
     switch (pa.model) {
     case ModelKind::Classic:
@@ -130,8 +131,8 @@ json MoonrakerClientMock::pressure_advance_status(const PressureAdvance& pa) {
     return status;
 }
 
-MoonrakerClientMock::GcodeResult
-MoonrakerClientMock::gcode_set_pressure_advance(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_set_pressure_advance(const std::string& gcode) {
     // Klipper defaults EXTRUDER to the active one; the mock prints on "extruder".
     const std::string extruder =
         helix::gcode::gcode_param_value(gcode, "EXTRUDER").value_or("extruder");
@@ -202,7 +203,8 @@ MoonrakerClientMock::gcode_set_pressure_advance(const std::string& gcode) {
 }
 
 // TUNING_TOWER COMMAND=SET_PRESSURE_ADVANCE PARAMETER=<p> START=<f> FACTOR=<f>
-MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_tuning_tower(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_tuning_tower(const std::string& gcode) {
     if (helix::gcode::gcode_param_value(gcode, "COMMAND").value_or("") != "SET_PRESSURE_ADVANCE") {
         // A test of any other command replaces the sweep, as in the firmware.
         std::lock_guard<std::mutex> lock(pa_tower_mutex_);
@@ -227,8 +229,8 @@ MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_tuning_tower(const s
 }
 
 // PRINT_PA_TOWER NOZZLE=<f> TARGET_TEMP=<f> [FAST_VELOCITY=<f>]
-MoonrakerClientMock::GcodeResult
-MoonrakerClientMock::gcode_print_pa_tower(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_print_pa_tower(const std::string& gcode) {
     auto reject = [&](std::string message) -> GcodeResult {
         std::lock_guard<std::mutex> lock(gcode_error_mutex_);
         last_gcode_error_ = std::move(message);
@@ -297,7 +299,7 @@ MoonrakerClientMock::gcode_print_pa_tower(const std::string& gcode) {
     return std::nullopt;
 }
 
-void MoonrakerClientMock::service_pa_tower() {
+void MoonrakerClientMock::Impl::service_pa_tower() {
     PaTower tower;
     {
         std::lock_guard<std::mutex> lock(pa_tower_mutex_);
@@ -325,14 +327,14 @@ void MoonrakerClientMock::service_pa_tower() {
     }
 }
 
-void MoonrakerClientMock::end_pa_tower() {
+void MoonrakerClientMock::Impl::end_pa_tower() {
     // The sweep stays armed, as the firmware's does: only another TUNING_TOWER
     // (or an extrusion well below the last height) ends it.
     std::lock_guard<std::mutex> lock(pa_tower_mutex_);
     pa_tower_.active = false;
 }
 
-bool MoonrakerClientMock::pa_sweep_armed() const {
+bool MoonrakerClientMock::Impl::pa_sweep_armed() const {
     std::lock_guard<std::mutex> lock(pa_tower_mutex_);
     return pa_tower_.armed;
 }

@@ -10,6 +10,7 @@
 #include "moonraker_client_mock_happy_hare.h"
 
 #include "core/text_io.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_internal.h"
 
@@ -587,14 +588,14 @@ HappyHareReply HappyHareSim::command(const std::string& gcode) {
 // MoonrakerClientMock glue
 // ============================================================================
 
-bool MoonrakerClientMock::is_mock_happy_hare() const {
+bool MoonrakerClientMock::Impl::is_mock_happy_hare() const {
     return mmu_enabled_ && !is_mock_medusahc() && !is_mock_ifs_module() && !is_mock_zmod_ifs() &&
            !is_mock_openams() && !is_mock_indx() && !is_mock_lane_status() && !is_mock_ace() &&
            !mock_toolchanger_selected() && !is_mock_afc_boxturtle() && !is_mock_u1_snapswap() &&
            helix::mock::inherits_default(printer_type_, helix::mock::default_object::kHappyHareMmu);
 }
 
-void MoonrakerClientMock::init_happy_hare(int gates) {
+void MoonrakerClientMock::Impl::init_happy_hare(int gates) {
     const bool dryer_sensor =
         helix::mock::inherits_default(printer_type_, helix::mock::default_object::kHtu21dDryer);
     const char* development = std::getenv("HELIX_MOCK_HH_DEVELOPMENT");
@@ -621,12 +622,12 @@ void MoonrakerClientMock::init_happy_hare(int gates) {
     }
 }
 
-json MoonrakerClientMock::happy_hare_mmu_status() const {
+json MoonrakerClientMock::Impl::happy_hare_mmu_status() const {
     std::lock_guard<std::mutex> lock(hh_mutex_);
     return hh_sim_->status();
 }
 
-json MoonrakerClientMock::happy_hare_status_json() const {
+json MoonrakerClientMock::Impl::happy_hare_status_json() const {
     if (!is_mock_happy_hare()) {
         return json::object();
     }
@@ -634,7 +635,7 @@ json MoonrakerClientMock::happy_hare_status_json() const {
     return {{"mmu", hh_sim_->status()}, {"mmu_machine", hh_sim_->machine_status()}};
 }
 
-json MoonrakerClientMock::happy_hare_config_sections() const {
+json MoonrakerClientMock::Impl::happy_hare_config_sections() const {
     if (!is_mock_happy_hare()) {
         return json::object();
     }
@@ -642,7 +643,7 @@ json MoonrakerClientMock::happy_hare_config_sections() const {
     return hh_sim_->config_sections();
 }
 
-bool MoonrakerClientMock::happy_hare_drives() const {
+bool MoonrakerClientMock::Impl::happy_hare_drives() const {
     // The mmu object is published either way; its commands are the sim's only while
     // the production backend is the one sending them.
     return is_mock_happy_hare() &&
@@ -650,7 +651,7 @@ bool MoonrakerClientMock::happy_hare_drives() const {
                                               std::getenv("HELIX_MOCK_PRINTER")) != nullptr;
 }
 
-void MoonrakerClientMock::happy_hare_load_tool_now(int tool) {
+void MoonrakerClientMock::Impl::happy_hare_load_tool_now(int tool) {
     if (!happy_hare_drives()) {
         return;
     }
@@ -661,7 +662,8 @@ void MoonrakerClientMock::happy_hare_load_tool_now(int tool) {
     dispatch_status_update({{"mmu", happy_hare_mmu_status()}});
 }
 
-MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_happy_hare(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_happy_hare(const std::string& gcode) {
     if (!happy_hare_drives()) {
         return std::nullopt;
     }

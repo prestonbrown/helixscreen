@@ -3,6 +3,7 @@
 // Creality CFS mock hardware (HELIX_MOCK_AMS=cfs): the stock K1 `box` frame and
 // the box gcode that drives it, so the production AmsBackendCfs runs under --test.
 
+#include "mock/moonraker_client_mock_impl.h"
 #include "mock_persona.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_internal.h"
@@ -17,7 +18,7 @@
 using namespace helix;
 using mock_internal::effective_mock_ams_env;
 
-bool MoonrakerClientMock::is_mock_cfs() const {
+bool MoonrakerClientMock::Impl::is_mock_cfs() const {
     // "cfs"/"cfs-k1": the K1 stock dialect. try_create_mock() declines these
     // values so the production AmsBackendCfs runs (pair with
     // HELIX_MOCK_PRINTER=k1 to latch the dialect).
@@ -25,7 +26,7 @@ bool MoonrakerClientMock::is_mock_cfs() const {
     return ams_type == "cfs" || ams_type == "cfs-k1";
 }
 
-nlohmann::json MoonrakerClientMock::cfs_box_status_json() const {
+nlohmann::json MoonrakerClientMock::Impl::cfs_box_status_json() const {
     // Stock K1 `box` frame: T1 = unit 1, one array entry per bay. Bay A
     // carries a spool; the others report the "none"/-1 sentinels. Same shape
     // the unit-test fixtures feed parse_stock_box_status().
@@ -85,7 +86,7 @@ nlohmann::json MoonrakerClientMock::cfs_box_status_json() const {
     return box;
 }
 
-void MoonrakerClientMock::simulate_cfs_find_cut_pos() {
+void MoonrakerClientMock::Impl::simulate_cfs_find_cut_pos() {
     // The real sweep streams a position line every ~0.4s for ~60s and the
     // gcode/script RPC returns when the macro finishes, so the terminal lines
     // always precede the RPC ack. The mock reproduces that order by
@@ -106,7 +107,7 @@ void MoonrakerClientMock::simulate_cfs_find_cut_pos() {
 
 // Gated only by is_mock_cfs() at the call site: CR_BOX_* is the K2 dialect's
 // vocabulary, and a K1-dialect script never contains it, so no persona check is needed.
-bool MoonrakerClientMock::apply_cfs_cr_box_script(const std::string& gcode) {
+bool MoonrakerClientMock::Impl::apply_cfs_cr_box_script(const std::string& gcode) {
     bool touched = false;
     std::istringstream lines(gcode);
     for (std::string line; std::getline(lines, line);) {
@@ -138,7 +139,7 @@ bool MoonrakerClientMock::apply_cfs_cr_box_script(const std::string& gcode) {
     return touched;
 }
 
-bool MoonrakerClientMock::apply_cfs_box_custom_command(const std::string& gcode) {
+bool MoonrakerClientMock::Impl::apply_cfs_box_custom_command(const std::string& gcode) {
     const size_t c = gcode.find("CMD=");
     if (c == std::string::npos) {
         return false;

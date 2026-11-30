@@ -7,6 +7,7 @@
 // and the real AD5X IFS backend runs against them under --test.
 
 #include "core/text_io.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_internal.h"
 
@@ -66,17 +67,17 @@ int port_param(const std::string& gcode) {
 } // namespace
 } // namespace helix
 
-bool MoonrakerClientMock::is_mock_zmod_ifs_stock() const {
+bool MoonrakerClientMock::Impl::is_mock_zmod_ifs_stock() const {
     const std::string ams_type = effective_mock_ams_env();
     return ams_type == "ifs" || ams_type == "ad5x" || ams_type == "ad5x_ifs";
 }
 
-bool MoonrakerClientMock::is_mock_zmod_ifs() const {
+bool MoonrakerClientMock::Impl::is_mock_zmod_ifs() const {
     const std::string ams_type = effective_mock_ams_env();
     return ams_type == "ifs-jacker" || ams_type == "ifs_jacker" || is_mock_zmod_ifs_stock();
 }
 
-void MoonrakerClientMock::init_ifs_jacker_from_env() {
+void MoonrakerClientMock::Impl::init_ifs_jacker_from_env() {
     if (!is_mock_zmod_ifs()) {
         return;
     }
@@ -97,11 +98,11 @@ void MoonrakerClientMock::init_ifs_jacker_from_env() {
     ifs_jacker_presence_.store(all & ~((1u << 2) | (1u << 6)));
 }
 
-nlohmann::json MoonrakerClientMock::zmod_ifs_status() const {
+nlohmann::json MoonrakerClientMock::Impl::zmod_ifs_status() const {
     return is_mock_zmod_ifs() ? ifs_jacker_zmod_ifs_json() : json::object();
 }
 
-nlohmann::json MoonrakerClientMock::ifs_jacker_zmod_ifs_json() const {
+nlohmann::json MoonrakerClientMock::Impl::ifs_jacker_zmod_ifs_json() const {
     const uint32_t presence = ifs_jacker_presence_.load();
     json ports = json::array();
     for (int i = 0; i < ifs_jacker_ports_; ++i) {
@@ -115,7 +116,7 @@ nlohmann::json MoonrakerClientMock::ifs_jacker_zmod_ifs_json() const {
                 {"Stall", false},    {"stall_state", 0}};
 }
 
-nlohmann::json MoonrakerClientMock::ifs_jacker_zmod_color_json() const {
+nlohmann::json MoonrakerClientMock::Impl::ifs_jacker_zmod_color_json() const {
     const uint32_t presence = ifs_jacker_presence_.load();
     json slots = json::array();
     for (int i = 0; i < ifs_jacker_ports_; ++i) {
@@ -140,7 +141,8 @@ nlohmann::json MoonrakerClientMock::ifs_jacker_zmod_color_json() const {
                 {"slots", std::move(slots)}};
 }
 
-bool MoonrakerClientMock::apply_ifs_jacker_gcode(const std::string& cmd, const std::string& gcode) {
+bool MoonrakerClientMock::Impl::apply_ifs_jacker_gcode(const std::string& cmd,
+                                                       const std::string& gcode) {
     const auto valid = [this](int port) { return port >= 1 && port <= ifs_jacker_ports_; };
 
     if (cmd == "INSERT_PRUTOK_IFS" || cmd == "A_CHANGE_FILAMENT") {
