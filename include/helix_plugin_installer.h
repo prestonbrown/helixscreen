@@ -25,7 +25,6 @@
 #include <vector>
 
 namespace helix {
-class IMoonrakerAPI;
 struct HelixPluginInstallerTestAccess; // test-only friend (tests/test_helpers/)
 
 // Plugin Install State
@@ -89,11 +88,6 @@ class HelixPluginInstaller {
     HelixPluginInstaller& operator=(HelixPluginInstaller&&) = delete;
 
     // === Configuration ===
-
-    /**
-     * @brief Set the IMoonrakerAPI instance for plugin status checks
-     */
-    void set_api(IMoonrakerAPI* api);
 
     /**
      * @brief Set the WebSocket URL (for localhost detection)
@@ -324,7 +318,6 @@ class HelixPluginInstaller {
     /// again clears them itself.
     friend struct HelixPluginInstallerTestAccess;
 
-    IMoonrakerAPI* api_ = nullptr;
     std::string websocket_url_;
     std::atomic<PluginInstallState> state_{PluginInstallState::IDLE};
 

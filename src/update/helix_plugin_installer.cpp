@@ -9,7 +9,6 @@
 #include "helix_fs.h"
 #include "helix_version.h"
 #include "host_identity.h"
-#include "i_moonraker_api.h"
 #include "local_plugin_installer.h"
 #include "lvgl.h"
 #include "platform_info.h"
@@ -332,14 +331,6 @@ std::vector<std::string> script_output_lines(const std::string& output) {
 }
 
 // HelixPluginInstaller Implementation
-
-void HelixPluginInstaller::set_api(IMoonrakerAPI* api) {
-    api_ = api;
-
-    if (api_ && api_->get_connection_state() == ConnectionState::CONNECTED) {
-        websocket_url_ = api_->get_websocket_url();
-    }
-}
 
 void HelixPluginInstaller::set_websocket_url(const std::string& url) {
     websocket_url_ = url;
