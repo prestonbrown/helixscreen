@@ -238,10 +238,14 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: material renders from subject wit
     process_lvgl(50);
     CHECK(std::string(UITest::get_text(material_label)) == "PETG");
 
-    // Empty material falls back to the "--" placeholder.
+    // An empty material shows the placeholder: the label asks for a material, dimmed, and
+    // reads neither the old material nor nothing.
     lv_subject_set_string(mat, "");
     process_lvgl(50);
-    CHECK(std::string(UITest::get_text(material_label)) == "--");
+    const std::string placeholder = UITest::get_text(material_label);
+    CHECK_FALSE(placeholder.empty());
+    CHECK(placeholder != "PETG");
+    CHECK(lv_obj_has_state(material_label, LV_STATE_USER_2));
 
     lv_obj_delete(slot);
 }
@@ -257,7 +261,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: material label binds to subject",
     ui_ams_slot_register();
     // LVGLUITestFixture does not init AmsState subjects. Without this the
     // per-slot material subject is raw memory, sync_from_backend()'s
-    // lv_subject_set_string lands nowhere, and the label stays at "--".
+    // lv_subject_set_string lands nowhere, and the label stays at its placeholder.
     AmsState::instance().init_subjects(true);
 
     // Set up mock backend with known data
