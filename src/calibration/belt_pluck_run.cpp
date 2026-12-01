@@ -81,6 +81,7 @@ bool BeltPluckRun::push(const AccelBatch& batch, float sample_rate_hz) {
 
 void BeltPluckRun::finish_quiet() {
     session_ = std::make_unique<BeltListenSession>(band_target_hz_, rate_);
+    session_->set_read_clock(read_clock_);
     if (!session_->learn_background(quiet_)) {
         // Shorter than one window cannot happen at kPluckQuietS; start over regardless.
         quiet_.clear();

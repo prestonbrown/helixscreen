@@ -3113,6 +3113,7 @@ translations:
   Maximum toolhead speed (mm/s): Vitesse maximale de la tête d'outil (mm/s)
   Measure: 'Mesurer'
   Measure (~{} min): "Mesurer (~{} min)"
+  Measure again: 'Mesurer à nouveau'
   Measure each toolhead's X, Y and Z offset (about 20 minutes): Mesure l'offset X, Y et Z de chaque tête d'outil (environ 20 minutes)
   Measure every tool's XYZ offset automatically: Mesure automatiquement l'offset XYZ de chaque outil
   Measure pressure advance: Mesurer le pressure advance

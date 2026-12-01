@@ -3101,6 +3101,7 @@ translations:
   Maximum toolhead speed (mm/s): Velocidad máxima del cabezal (mm/s)
   Measure: 'Medir'
   Measure (~{} min): "Medir (~{} min)"
+  Measure again: 'Medir de nuevo'
   Measure each toolhead's X, Y and Z offset (about 20 minutes): Mide el offset X, Y y Z de cada cabezal (unos 20 minutos)
   Measure every tool's XYZ offset automatically: Mide el offset XYZ de cada herramienta automáticamente
   Measure pressure advance: Medir pressure advance

@@ -129,14 +129,18 @@ per frame, on the stream's thread.
 - The budget for one read is the share of one core `saver_budget_share` gives a job beside
   the UI, over one pluck every `kPluckEveryS` (1.5 s), capped at `kMaxReadMs` (250 ms):
   150 ms on one core, 250 ms on two or more.
-- `BeltPluckController` times one read (`probe_dsp_throughput`) on the stream's thread at the
-  start of each session, before the quiet recording is used. Over budget, the session stops
-  with a message.
-- Every batch after it is timed too; a second one over budget stops the session the same
-  way. A board slow only under load is caught there.
+- Times are the reading thread's CPU time (`read_thread_cpu_ns`), not the wall clock: the
+  budget is a share of a core, and time preempted by other work is not the read's.
+- `BeltPluckController` times `kProbeReads` (3) reads (`timed_probe_read_ms`) on the
+  stream's thread at the start of each session; the fastest counts, so one spike cannot
+  condemn the board. Over budget, the session stops with a message.
+- Every live pluck read is timed after that (`BeltListenSession::take_read_ms`): learning the
+  background (0.85 s on the CB1) or the toolhead is a one-off and never counts. More than
+  `kSlowReadsAllowed` (1) slow reads in a row stop the session the same way.
 - The time is stored at `/calibration/belt_pluck_read` with the board fingerprint and app
   version (`MeasurementKey`). A stored time over budget disables **Pluck belts** with the
-  reason on the card; another board or version measures again.
+  reason on the card and a **Measure again** button that forgets it; another board or
+  version measures again by itself.
 
 **RAM**: a read holds one transform, n complex doubles (512 KB at 3105 samples/s): x and y
 share it, then z reuses it. Measured on the desktop mock against a control run that sat on

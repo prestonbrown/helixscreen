@@ -3074,6 +3074,7 @@ translations:
   Maximum toolhead speed (mm/s): Maximum toolhead speed (mm/s)
   Measure: Measure
   Measure (~{} min): Measure (~{} min)
+  Measure again: Measure again
   Measure each toolhead's X, Y and Z offset (about 20 minutes): Measure each toolhead's X, Y and Z offset (about 20 minutes)
   Measure every tool's XYZ offset automatically: Measure every tool's XYZ offset automatically
   Measure pressure advance: Measure pressure advance

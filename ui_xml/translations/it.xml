@@ -2969,6 +2969,7 @@
   <translation tag="Maximum toolhead speed (mm/s)" it="Velocità massima testina (mm/s)"/>
   <translation tag="Measure" it="Misura"/>
   <translation tag="Measure (~{} min)" it="Misura (~{} min)"/>
+  <translation tag="Measure again" it="Misura di nuovo"/>
   <translation tag="Measure each toolhead&apos;s X, Y and Z offset (about 20 minutes)" it="Misura l&apos;offset X, Y e Z di ogni testina (circa 20 minuti)"/>
   <translation tag="Measure every tool&apos;s XYZ offset automatically" it="Misura automaticamente l&apos;offset XYZ di ogni strumento"/>
   <translation tag="Measure pressure advance" it="Misura pressure advance"/>

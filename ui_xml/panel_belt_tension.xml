@@ -254,6 +254,11 @@
                           width="100%" bind_text="bp_slow_message" long_mode="wrap" style_text_color="#warning">
                 <bind_flag_if_eq subject="bp_too_slow" flag="hidden" ref_value="0"/>
               </text_small>
+              <ui_button name="btn_pluck_remeasure"
+                         width="100%" height="#button_height" text="Measure again" variant="secondary">
+                <bind_flag_if_eq subject="bp_too_slow" flag="hidden" ref_value="0"/>
+                <event_cb trigger="clicked" callback="belt_tension_pluck_remeasure_cb"/>
+              </ui_button>
               <ui_button name="btn_pluck" width="100%" height="#button_height" text="Pluck belts" variant="primary">
                 <bind_state_if cond="bt_can_start eq 0 or bp_too_slow eq 1" state="disabled"/>
                 <event_cb trigger="clicked" callback="belt_tension_pluck_cb"/>

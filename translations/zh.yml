@@ -3101,6 +3101,7 @@ translations:
   Maximum toolhead speed (mm/s): 打印头最大速度 (mm/s)
   Measure: '测量'
   Measure (~{} min): "测量 (约 {} 分钟)"
+  Measure again: '重新测量'
   Measure each toolhead's X, Y and Z offset (about 20 minutes): 测量每个工具头的 X、Y、Z 偏移（约 20 分钟）
   Measure every tool's XYZ offset automatically: 自动测量每个工具的 XYZ 偏移
   Measure pressure advance: 测量压力提前

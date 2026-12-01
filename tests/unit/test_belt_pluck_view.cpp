@@ -52,8 +52,30 @@ float session_rate() {
     return rate;
 }
 
+/// A CPU clock for the timed reads: the i-th read (the probe's first) takes read_ms[i]
+/// milliseconds, 1 ms once the script runs out. Each read reads the clock twice.
+struct ScriptedClock {
+    std::vector<double> read_ms;
+    uint64_t now_ns = 0;
+    size_t calls = 0;
+
+    uint64_t next() {
+        if (calls % 2 == 1) {
+            const size_t read = calls / 2;
+            now_ns += static_cast<uint64_t>((read < read_ms.size() ? read_ms[read] : 1.0) * 1.0e6);
+        }
+        ++calls;
+        return now_ns;
+    }
+};
+
 struct PluckViewFixture : public LVGLUITestFixture {
-    explicit PluckViewFixture(double budget_ms = 1.0e6) {
+    /// @param script read times for a scripted clock; empty runs on the thread's CPU time
+    explicit PluckViewFixture(double budget_ms = 1.0e6, std::vector<double> script = {})
+        : clock{std::move(script), 0, 0},
+          controller(clock.read_ms.empty()
+                         ? std::function<uint64_t()>{}
+                         : std::function<uint64_t()>([this] { return clock.next(); })) {
         controller.init_subjects();
         controller.set_read_budget_ms(budget_ms);
         view = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "belt_pluck_view", nullptr));
@@ -61,7 +83,7 @@ struct PluckViewFixture : public LVGLUITestFixture {
         controller.attach(view);
         auto owned = std::make_unique<fakes::ManualBatchSource>(log, session_rate());
         source = owned.get();
-        REQUIRE(controller.start("/tmp/klippy_uds", "adxl345", std::move(owned)));
+        REQUIRE(controller.start("klippy_uds", "adxl345", std::move(owned)));
     }
     ~PluckViewFixture() override {
         controller.stop();
@@ -105,6 +127,7 @@ struct PluckViewFixture : public LVGLUITestFixture {
         return lv_obj_is_hidden(obj);
     }
 
+    ScriptedClock clock;
     BeltPluckController controller;
     fakes::SourceLog log;
     fakes::ManualBatchSource* source = nullptr;
@@ -194,6 +217,70 @@ TEST_CASE_METHOD(PluckViewFixture, "A board fast enough reports its read time an
     CHECK(measured > 0.0);
     CHECK_FALSE(too_slow);
     CHECK(num("bp_quiet_pct") > 0);
+}
+
+namespace {
+
+/// A session up to belt A, its probe reads fast: quiet, then three taps.
+struct BeltAFixture : PluckViewFixture {
+    explicit BeltAFixture(std::vector<double> reads)
+        : PluckViewFixture(/*budget_ms=*/250.0, with_fast_probe(std::move(reads))) {
+        controller.set_on_measured([this](double ms, bool slow) {
+            measured.push_back(ms);
+            too_slow = too_slow || slow;
+        });
+        play({"quiet.csv", "quiet.csv", "tap_1.csv", "tap_2.csv", "tap_3.csv"});
+    }
+    static std::vector<double> with_fast_probe(std::vector<double> reads) {
+        reads.insert(reads.begin(), BeltPluckController::kProbeReads, 5.0);
+        return reads;
+    }
+    std::vector<double> measured;
+    bool too_slow = false;
+};
+
+} // namespace
+
+TEST_CASE("Learning the background and the toolhead is never timed as a read",
+          "[belt][pluck_view][pluck_gate]") {
+    BeltAFixture fx({});
+    REQUIRE(PluckViewFixture::num("bp_phase") == 2);
+    // Only the probe's reads touched the clock.
+    CHECK(fx.clock.calls == 2 * BeltPluckController::kProbeReads);
+    CHECK_FALSE(fx.too_slow);
+}
+
+TEST_CASE("One slow read is let pass, and a second in a row ends the session",
+          "[belt][pluck_view][pluck_gate][slow]") {
+    BeltAFixture fx({300.0, 300.0});
+    fx.play({"a_pluck_1.csv"});
+    CHECK_FALSE(fx.too_slow);
+    CHECK(fx.controller.listening());
+    fx.play({"a_pluck_2.csv"});
+    CHECK(fx.too_slow);
+    REQUIRE(fx.measured.size() == 2);
+    CHECK(fx.measured.back() == Catch::Approx(300.0));
+}
+
+TEST_CASE("Slow reads apart from each other never end the session",
+          "[belt][pluck_view][pluck_gate][slow]") {
+    BeltAFixture fx({300.0, 1.0, 300.0, 1.0, 300.0});
+    fx.play({"a_pluck_1.csv", "a_pluck_2.csv", "a_pluck_3.csv", "a_pluck_4.csv", "a_pluck_5.csv"});
+    CHECK_FALSE(fx.too_slow);
+    CHECK(PluckViewFixture::num("bp_can_next") == 1);
+}
+
+TEST_CASE("One slow probe read does not condemn the board", "[belt][pluck_view][pluck_gate]") {
+    PluckViewFixture fx(/*budget_ms=*/250.0, {900.0, 40.0, 50.0});
+    double measured = 0.0;
+    bool too_slow = true;
+    fx.controller.set_on_measured([&](double ms, bool slow) {
+        measured = ms;
+        too_slow = slow;
+    });
+    fx.play({"quiet.csv"});
+    CHECK(measured == Catch::Approx(40.0));
+    CHECK_FALSE(too_slow);
 }
 
 TEST_CASE_METHOD(PluckViewFixture, "Stopping the pluck view stops its stream",

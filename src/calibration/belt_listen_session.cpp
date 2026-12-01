@@ -90,9 +90,13 @@ PluckEvent BeltListenSession::resolve(uint64_t onset, bool cut_short) {
     PluckHints hints;
     hints.prev_hz = series.verdict == SeriesVerdict::GOOD ? series.frequency_hz : last_reading_hz_;
     hints.pull_gap_db = pull_gap_db();
+    const uint64_t t0 = read_clock_ ? read_clock_() : 0;
     const PluckReading r =
         read_pluck(ring, sample_rate_hz_, target_hz_, background_.valid() ? &background_ : nullptr,
                    toolhead_.valid() ? &toolhead_ : nullptr, hints);
+    if (read_clock_) {
+        read_ms_.push_back(static_cast<double>(read_clock_() - t0) / 1.0e6);
+    }
     out.frequency_hz = r.frequency_hz;
     out.tone_db = r.tone_db;
     out.twice_db = r.twice_db;

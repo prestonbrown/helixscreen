@@ -2969,6 +2969,7 @@
   <translation tag="Maximum toolhead speed (mm/s)" zh="打印头最大速度 (mm/s)"/>
   <translation tag="Measure" zh="测量"/>
   <translation tag="Measure (~{} min)" zh="测量 (约 {} 分钟)"/>
+  <translation tag="Measure again" zh="重新测量"/>
   <translation tag="Measure each toolhead&apos;s X, Y and Z offset (about 20 minutes)" zh="测量每个工具头的 X、Y、Z 偏移（约 20 分钟）"/>
   <translation tag="Measure every tool&apos;s XYZ offset automatically" zh="自动测量每个工具的 XYZ 偏移"/>
   <translation tag="Measure pressure advance" zh="测量压力提前"/>

@@ -3017,6 +3017,7 @@
   <translation tag="Maximum toolhead speed (mm/s)" ru="Максимальная скорость печатающей головки (мм/с)"/>
   <translation tag="Measure" ru="Измерить"/>
   <translation tag="Measure (~{} min)" ru="Измерить (~{} мин)"/>
+  <translation tag="Measure again" ru="Измерить снова"/>
   <translation tag="Measure each toolhead&apos;s X, Y and Z offset (about 20 minutes)" ru="Измерить смещение X, Y и Z каждой головки (около 20 минут)"/>
   <translation tag="Measure every tool&apos;s XYZ offset automatically" ru="Автоматически измеряет смещение XYZ каждого инструмента"/>
   <translation tag="Measure pressure advance" ru="Измерить Pressure Advance"/>

@@ -11,6 +11,7 @@
 #include "live_sweep_preview.h"
 #include "lvgl/lvgl.h"
 #include "platform_capabilities.h"
+#include "screensaver_cpu_clock.h"
 #include "theme_manager.h"
 #include "ui/ui_widget_helpers.h"
 
@@ -69,7 +70,9 @@ PluckChipView pluck_chip_view(const PluckChip& chip) {
     return {};
 }
 
-BeltPluckController::BeltPluckController() = default;
+BeltPluckController::BeltPluckController(std::function<uint64_t()> cpu_clock_ns)
+    : cpu_clock_ns_(cpu_clock_ns ? std::move(cpu_clock_ns)
+                                 : std::function<uint64_t()>(read_thread_cpu_ns)) {}
 
 BeltPluckController::~BeltPluckController() {
     stop();
@@ -141,8 +144,9 @@ bool BeltPluckController::start(const std::string& socket_path, const std::strin
     {
         std::lock_guard<std::mutex> lock(run_mutex_);
         run_ = std::make_unique<BeltPluckRun>();
+        run_->set_read_clock(cpu_clock_ns_);
         probed_ = false;
-        slow_reads_ = 0;
+        slow_in_a_row_ = 0;
         too_slow_ = false;
         published_seq_ = 0;
         next_seq_ = 0;
@@ -196,12 +200,18 @@ void BeltPluckController::on_batch_bg(const helix::calibration::AccelBatch& batc
     if (too_slow_) {
         return;
     }
+    const double budget = read_budget_ms_.load();
     if (!probed_) {
-        // One timed read on this board before the first is needed, off the LVGL thread.
+        // Timed reads on this board before the first is needed, off the LVGL thread,
+        // in CPU time: the budget is a share of a core, not of the wall clock.
         probed_ = true;
-        const auto probe = helix::calibration::probe_dsp_throughput();
-        too_slow_ = pluck_read_too_slow(probe.read_ms, read_budget_ms_);
-        report_measured(probe.read_ms, too_slow_);
+        double fastest = 0.0;
+        for (int i = 0; i < kProbeReads; ++i) {
+            const double ms = helix::calibration::timed_probe_read_ms(cpu_clock_ns_);
+            fastest = i == 0 ? ms : std::min(fastest, ms);
+        }
+        too_slow_ = pluck_read_too_slow(fastest, budget);
+        report_measured(fastest, too_slow_);
         if (too_slow_) {
             return;
         }
@@ -213,18 +223,19 @@ void BeltPluckController::on_batch_bg(const helix::calibration::AccelBatch& batc
         if (!run_ || !source_) {
             return;
         }
-        const auto t0 = std::chrono::steady_clock::now();
         const bool changed = run_->push(batch, source_->sample_rate_hz());
-        const double ms =
-            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0)
-                .count();
-        if (pluck_read_too_slow(ms, read_budget_ms_) && ++slow_reads_ > kSlowReadsAllowed) {
-            spdlog::warn("[BeltPluck] a batch took {:.0f} ms against a {:.0f} ms budget; "
-                         "this board is too slow to listen live",
-                         ms, read_budget_ms_);
-            too_slow_ = true;
-            report_measured(ms, true);
-            return;
+        // Only the pluck reads count: learning the background or the toolhead is a
+        // one-off a session waits for.
+        for (const double ms : run_->take_read_ms()) {
+            slow_in_a_row_ = pluck_read_too_slow(ms, budget) ? slow_in_a_row_ + 1 : 0;
+            if (slow_in_a_row_ > kSlowReadsAllowed) {
+                spdlog::warn("[BeltPluck] {} reads in a row over the {:.0f} ms budget, the "
+                             "last {:.0f} ms; this board is too slow to listen live",
+                             slow_in_a_row_, budget, ms);
+                too_slow_ = true;
+                report_measured(ms, true);
+                return;
+            }
         }
         if (!changed) {
             return;

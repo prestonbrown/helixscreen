@@ -2969,6 +2969,7 @@
   <translation tag="Maximum toolhead speed (mm/s)" es="Velocidad máxima del cabezal (mm/s)"/>
   <translation tag="Measure" es="Medir"/>
   <translation tag="Measure (~{} min)" es="Medir (~{} min)"/>
+  <translation tag="Measure again" es="Medir de nuevo"/>
   <translation tag="Measure each toolhead&apos;s X, Y and Z offset (about 20 minutes)" es="Mide el offset X, Y y Z de cada cabezal (unos 20 minutos)"/>
   <translation tag="Measure every tool&apos;s XYZ offset automatically" es="Mide el offset XYZ de cada herramienta automáticamente"/>
   <translation tag="Measure pressure advance" es="Medir pressure advance"/>

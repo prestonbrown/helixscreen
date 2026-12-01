@@ -3226,6 +3226,7 @@ translations:
   Maximum toolhead speed (mm/s): Maksymalna prędkość głowicy (mm/s)
   Measure: Mierz
   Measure (~{} min): Mierz (~{} min)
+  Measure again: 'Zmierz ponownie'
   Measure each toolhead's X, Y and Z offset (about 20 minutes): Zmierz offset X, Y i Z każdej głowicy (ok. 20 minut)
   Measure every tool's XYZ offset automatically: Automatycznie zmierz offset XYZ każdego narzędzia
   Measure pressure advance: Zmierz pressure advance

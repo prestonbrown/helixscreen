@@ -3017,6 +3017,7 @@
   <translation tag="Maximum toolhead speed (mm/s)" pl="Maksymalna prędkość głowicy (mm/s)"/>
   <translation tag="Measure" pl="Mierz"/>
   <translation tag="Measure (~{} min)" pl="Mierz (~{} min)"/>
+  <translation tag="Measure again" pl="Zmierz ponownie"/>
   <translation tag="Measure each toolhead&apos;s X, Y and Z offset (about 20 minutes)" pl="Zmierz offset X, Y i Z każdej głowicy (ok. 20 minut)"/>
   <translation tag="Measure every tool&apos;s XYZ offset automatically" pl="Automatycznie zmierz offset XYZ każdego narzędzia"/>
   <translation tag="Measure pressure advance" pl="Zmierz pressure advance"/>

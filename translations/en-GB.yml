@@ -3077,6 +3077,7 @@ translations:
   Maximum toolhead speed (mm/s): ''
   Measure: ''
   Measure (~{} min): ''
+  Measure again: ''
   Measure each toolhead's X, Y and Z offset (about 20 minutes): ''
   Measure every tool's XYZ offset automatically: ''
   Measure pressure advance: ''

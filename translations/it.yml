@@ -3101,6 +3101,7 @@ translations:
   Maximum toolhead speed (mm/s): Velocità massima testina (mm/s)
   Measure: 'Misura'
   Measure (~{} min): "Misura (~{} min)"
+  Measure again: 'Misura di nuovo'
   Measure each toolhead's X, Y and Z offset (about 20 minutes): Misura l'offset X, Y e Z di ogni testina (circa 20 minuti)
   Measure every tool's XYZ offset automatically: Misura automaticamente l'offset XYZ di ogni strumento
   Measure pressure advance: Misura pressure advance

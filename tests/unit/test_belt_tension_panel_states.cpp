@@ -3080,9 +3080,11 @@ TEST_CASE("A board measured too slow cannot open the pluck mode, and says why",
     fx.panel().handle_pluck_clicked();
     CHECK(fx.state_int("belt_tension_state") ==
           static_cast<int>(BeltTensionPanel::ViewState::START));
-    config->set<nlohmann::json>(helix::ui::kPluckReadPath, nullptr);
-    fx.panel().refresh_pluck_cpu();
+    // Measure again forgets the verdict; the next Pluck belts measures afresh.
+    lv_obj_send_event(named(fx, "btn_pluck_remeasure"), LV_EVENT_CLICKED, nullptr);
     CHECK(fx.state_int("bp_too_slow") == 0);
+    CHECK(helix::ui::stored_pluck_read_ms(*config, key) == 0.0);
+    CHECK_FALSE(lv_obj_has_state(named(fx, "btn_pluck"), LV_STATE_DISABLED));
 }
 
 TEST_CASE("Pluck belts refuses with too little free memory", "[belt][panel][pluck_gate]") {

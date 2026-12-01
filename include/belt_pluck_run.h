@@ -104,6 +104,18 @@ class BeltPluckRun {
      */
     bool push(const AccelBatch& batch, float sample_rate_hz);
 
+    /// Times each pluck read (BeltListenSession::set_read_clock).
+    void set_read_clock(BeltListenSession::ReadClock clock) {
+        read_clock_ = std::move(clock);
+        if (session_) {
+            session_->set_read_clock(read_clock_);
+        }
+    }
+    /// The time each pluck read took since the last call; never the quiet or the taps.
+    std::vector<double> take_read_ms() {
+        return session_ ? session_->take_read_ms() : std::vector<double>{};
+    }
+
     /// Taps: go on to belt A with what the taps taught (nothing, if none).
     void skip_taps();
     /// Belt A to belt B, or belt B to compare: only once the belt has a reading.
@@ -131,6 +143,7 @@ class BeltPluckRun {
     float rate_ = 0.0f;
     std::vector<AccelSample> quiet_;
     std::unique_ptr<BeltListenSession> session_;
+    BeltListenSession::ReadClock read_clock_;
     PluckRunSnapshot snap_;
     /// Every event of the belt being plucked, in order.
     std::vector<PluckEvent> events_;

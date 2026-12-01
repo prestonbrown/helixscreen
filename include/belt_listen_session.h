@@ -11,6 +11,7 @@
 
 #include <cstdint>
 #include <deque>
+#include <functional>
 #include <optional>
 #include <vector>
 
@@ -84,6 +85,19 @@ class BeltListenSession {
     [[nodiscard]] const std::vector<std::vector<AccelSample>>& taps() const {
         return taps_;
     }
+    /// A clock in nanoseconds; each pluck read is timed with it (take_read_ms()).
+    using ReadClock = std::function<uint64_t()>;
+    void set_read_clock(ReadClock clock) {
+        read_clock_ = std::move(clock);
+    }
+    /// The time each read_pluck took since the last call, by the read clock; empty
+    /// without one. Learning the background or the toolhead is never in it.
+    std::vector<double> take_read_ms() {
+        std::vector<double> out;
+        out.swap(read_ms_);
+        return out;
+    }
+
     /// The window of the last pluck read, for a display spectrum; empty before one.
     [[nodiscard]] const std::vector<AccelSample>& last_window() const {
         return last_window_;
@@ -163,6 +177,8 @@ class BeltListenSession {
     size_t rejected_ = 0;
     float last_reading_hz_ = 0.0f;
     bool collecting_taps_ = false;
+    ReadClock read_clock_;
+    std::vector<double> read_ms_;
     std::vector<std::vector<AccelSample>> taps_;
     std::vector<AccelSample> last_window_;
     /// Tone over its pull, of each accepted pluck whose pull stands within kPullGapDb.

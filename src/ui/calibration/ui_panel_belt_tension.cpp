@@ -210,6 +210,8 @@ void ui_panel_belt_tension_register_callbacks() {
          [](lv_event_t* /*e*/) { get_global_belt_tension_panel().handle_names_clicked(); }},
         {"belt_tension_pluck_cb",
          [](lv_event_t* /*e*/) { get_global_belt_tension_panel().handle_pluck_clicked(); }},
+        {"belt_tension_pluck_remeasure_cb",
+         [](lv_event_t* /*e*/) { get_global_belt_tension_panel().handle_pluck_remeasure(); }},
         {"bp_cancel_cb",
          [](lv_event_t* /*e*/) { get_global_belt_tension_panel().handle_pluck_exit(); }},
         {"bp_done_cb",
@@ -869,6 +871,14 @@ void BeltTensionPanel::refresh_pluck_cpu() {
     }
     lv_subject_set_string(&pluck_slow_message_subject_, pluck_slow_message_buf_);
     lv_subject_set_int(&pluck_too_slow_subject_, too_slow ? 1 : 0);
+}
+
+void BeltTensionPanel::handle_pluck_remeasure() {
+    if (helix::Config* config = helix::Config::get_instance()) {
+        config->set<nlohmann::json>(helix::ui::kPluckReadPath, nullptr);
+        config->save();
+    }
+    refresh_pluck_cpu();
 }
 
 void BeltTensionPanel::handle_pluck_clicked() {

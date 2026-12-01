@@ -191,6 +191,9 @@ class BeltTensionPanel : public OverlayBase {
     void handle_pluck_exit();
     /// bp_too_slow and bp_slow_message from the read time stored for this board.
     void refresh_pluck_cpu();
+    /// The card's Measure again: forget the stored read time, so the next Pluck belts
+    /// measures this board afresh.
+    void handle_pluck_remeasure();
     [[nodiscard]] helix::ui::BeltPluckController& pluck() {
         return *pluck_;
     }

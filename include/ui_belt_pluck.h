@@ -11,6 +11,7 @@
 #include "subject_managed_panel.h"
 
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -33,7 +34,9 @@ namespace helix::ui {
  */
 class BeltPluckController {
   public:
-    BeltPluckController();
+    /// @param cpu_clock_ns times the pluck reads; the reading thread's CPU time
+    ///        (read_thread_cpu_ns) unless a test hands in its own.
+    explicit BeltPluckController(std::function<uint64_t()> cpu_clock_ns = {});
     ~BeltPluckController();
     BeltPluckController(const BeltPluckController&) = delete;
     BeltPluckController& operator=(const BeltPluckController&) = delete;
@@ -58,15 +61,18 @@ class BeltPluckController {
 
     /// The longest one pluck read may take on this board (pluck_read_budget_ms).
     void set_read_budget_ms(double budget_ms) {
-        read_budget_ms_ = budget_ms;
+        read_budget_ms_.store(budget_ms);
     }
     /// Reports a read time measured on this board, on the LVGL thread: once per
-    /// session from a timed read at its start, and again with too_slow when the live
-    /// reads fall behind (two over the budget), which also stops the session.
+    /// session from the fastest of kProbeReads timed reads at its start, and again
+    /// with too_slow when live reads fall behind (more than kSlowReadsAllowed over the
+    /// budget in a row), which also stops the session.
     void set_on_measured(std::function<void(double read_ms, bool too_slow)> on_measured) {
         on_measured_ = std::move(on_measured);
     }
-    /// Reads over the budget that end a session.
+    /// Probe reads at a session's start; the fastest counts, so one spike cannot.
+    static constexpr int kProbeReads = 3;
+    /// Live reads over the budget in a row that are let pass; one more ends the session.
     static constexpr int kSlowReadsAllowed = 1;
 
     /// Where a stream that fails is reported, on the LVGL thread.
@@ -93,11 +99,12 @@ class BeltPluckController {
     std::unique_ptr<helix::calibration::BeltPluckRun> run_;
     void report_measured(double read_ms, bool too_slow);
 
-    /// Set before start(); read on the source's thread.
-    double read_budget_ms_ = 250.0;
+    std::function<uint64_t()> cpu_clock_ns_;
+    /// Set on the LVGL thread, read on the source's thread.
+    std::atomic<double> read_budget_ms_{250.0};
     /// The source's thread only.
     bool probed_ = false;
-    int slow_reads_ = 0;
+    int slow_in_a_row_ = 0;
     bool too_slow_ = false;
     std::function<void(double, bool)> on_measured_;
     uint64_t next_seq_ = 0;      ///< under run_mutex_
