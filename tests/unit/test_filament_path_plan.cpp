@@ -2787,6 +2787,39 @@ float line_y(float x0, float y0, float k, float x) {
 }
 } // namespace
 
+TEST_CASE("FilamentPath: the bus runs parallel to the unit's edge whatever each lane drops",
+          "[filament-path][plan][bus]") {
+    // Lanes whose bands drop unequal lengths start the bus at points off any one line.
+    SlopedHub s = sloped_hub(12);
+    const int32_t drops[4] = {12, 26, 12, 20};
+    for (int i = 0; i < 4; i++)
+        s.d->lane_band_drop[i] = drops[i];
+    s.f = compute_linear_hub_frame(*s.d, s.g);
+    const LinearHubFrame& f = s.f;
+    REQUIRE(f.hub_face);
+    pg::MergeLaneIn starts[4];
+    for (int i = 0; i < 4; ++i)
+        starts[i] = {f.hub_bus[i].pts[0].x, f.hub_bus[i].pts[0].y};
+    const float edge = unit_edge_slope(*s.d, s.g);
+    REQUIRE(edge > 0.05f);
+    REQUIRE(pg::merge_bus_slope(starts, 4) != Catch::Approx(edge).margin(0.01));
+    CHECK(f.hub_face->slope == Catch::Approx(edge));
+    // Every lane beside the hub meets the bus on one line at the edge's slope, none climbing.
+    const lv_area_t box = hub_box_drawn_area(*s.d, s.g, f);
+    const float cx = (float)(box.x1 + box.x2) / 2.0f;
+    int beside = 0;
+    for (int i = 0; i < 4; ++i) {
+        CAPTURE(i);
+        const pg::PathPoint* p = f.hub_bus[i].pts;
+        CHECK(p[1].y >= p[0].y);
+        if (p[0].x >= (float)box.x1 && p[0].x <= (float)box.x2)
+            continue;
+        ++beside;
+        CHECK(p[1].y == Catch::Approx(line_y(cx, (float)f.hub_y, edge, p[1].x)).margin(0.01));
+    }
+    CHECK(beside >= 2);
+}
+
 TEST_CASE("FilamentPath: a sloped hub's corners keep clear of the bypass merge under it",
           "[filament-path][plan][bus]") {
     const int32_t step = GENERATE(12, 25);
@@ -2951,7 +2984,7 @@ TEST_CASE("FilamentPath: a hub stands on its bus as high as the bus runs: the dr
     // Each lane beside it drops only as far as the hub's half height and a sensor band's room,
     // a fillet's legs, or the rise of a downhill lane's run back up the bus, whichever is more;
     // and none climbs above its own start.
-    const float k = pg::merge_bus_slope(starts, 4);
+    const float k = f.bus_slope;
     float climb = 0.0f;
     for (int i = 0; i < 4; ++i) {
         const float dx = starts[i].slot_x - (float)f.center_x;
@@ -2978,10 +3011,7 @@ TEST_CASE("FilamentPath: a hub takes its bus's whole slant at the level box's he
     const SlopedHub level = sloped_hub(0, &noto_sans_12);
     const SlopedHub s = sloped_hub(step, &noto_sans_12);
     const LinearHubFrame& f = s.f;
-    pg::MergeLaneIn starts[4];
-    for (int i = 0; i < 4; ++i)
-        starts[i] = {f.hub_bus[i].pts[0].x, f.hub_bus[i].pts[0].y};
-    const float bus = pg::merge_bus_slope(starts, 4);
+    const float bus = unit_edge_slope(*s.d, s.g);
     CAPTURE(bus, f.hub_face->slope, f.hub_h, level.f.hub_h);
     CHECK(f.hub_face->slope == Catch::Approx(bus));
     // Its label shears with the face, so the box needs no extra height for it.
@@ -3058,11 +3088,8 @@ TEST_CASE("FilamentPath: the hub stands on its lanes' bus, each lane ending at i
     const SlopedHub s = sloped_hub(step);
     const LinearHubFrame& f = s.f;
     REQUIRE(f.hub_face);
-    pg::MergeLaneIn starts[4];
-    for (int i = 0; i < 4; ++i)
-        starts[i] = {f.hub_bus[i].pts[0].x, f.hub_bus[i].pts[0].y};
-    // Drawn in the unit's perspective: the hub's slope is the bus's.
-    CHECK(f.hub_face->slope == Catch::Approx(pg::merge_bus_slope(starts, 4)));
+    // Drawn in the unit's perspective: the hub's slope is the bus's, the unit edge's.
+    CHECK(f.hub_face->slope == Catch::Approx(unit_edge_slope(*s.d, s.g)));
     CHECK((step == 0) == (f.hub_face->slope == 0.0f));
 
     const lv_area_t box = hub_box_drawn_area(*s.d, s.g, f);

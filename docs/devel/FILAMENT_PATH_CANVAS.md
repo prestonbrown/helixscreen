@@ -202,13 +202,13 @@ struct MergeLaneIn  { float slot_x; float start_y; };
 struct MergeLaneOut { PathPoint pts[4]; };
 float merge_bus_slope(const MergeLaneIn* lanes, int n);
 float merge_bus_y_at(const MergeLaneIn* lanes, int n, float x, float fillet_r,
-                     float min_drop = 0);
+                     float min_drop = 0, std::optional<float> slope = {});
 // A hub below the bus: each lane runs to the hub's center and drops into its top.
 float merge_bus_hub_top(const MergeLaneIn* lanes, int n, float hub_cx,
-                        float fillet_r, float min_drop = 0);
+                        float fillet_r, float min_drop = 0, std::optional<float> slope = {});
 void build_merge_bus(const MergeLaneIn* lanes, int n, float hub_cx,
                      float hub_top, float fillet_r, MergeLaneOut* out,
-                     float min_drop = 0);
+                     float min_drop = 0, std::optional<float> slope = {});
 // A hub on the bus: the bus runs through its center, each lane to its near side face.
 // HubFace is the one place a point on the hub's sheared face is worked out:
 // edge_y(x, side), offset(x), drop(x) (whole pixels), reach(), across().
@@ -218,11 +218,13 @@ void build_merge_junction(const MergeLaneIn* lanes, int n, const HubFace& hub,
 ```
 
 `build_merge_junction()` lays out a HUB under its unit, `build_merge_bus()` MIXED, a hub on
-the head, and the overview's lines into its combiner. The bus runs at `merge_bus_slope()`, the line through the first and last lanes'
-starts: a unit drawn in perspective has outlets stepping down its slanted bottom edge, and the
-bus runs parallel to that edge. Lanes whose outlets lie on that line drop the same length (a
-fillet leg and a half, or `min_drop` where a load sensor band stands midway down it); an outlet
-below the line lowers the whole bus so that lane still drops the full length. The hub is only as
+the head, and the overview's lines into its combiner. The bus runs parallel to the unit's
+slanted bottom edge: the frame takes its slope once from `lane_starts_slope()`
+(`LinearHubFrame::bus_slope`, the hub face's slope too), whatever each lane drops onto it;
+`merge_bus_slope()`, the line through the first and last lanes' starts, stands in where a
+caller knows no edge. Every lane drops at least a fillet leg and a half (or `min_drop` where a
+load sensor band stands midway down it); the lane whose start lies lowest against the line sets
+how low the whole bus runs, so none climbs. The hub is only as
 wide as its label. On a junction the hub stands where the bus crosses its center, drawn in the
 unit's perspective (its top and bottom edges at the bus's slope): a lane left of it ends at its
 left face, one right of it at its right face, both on the bus, and a lane over it drops into its

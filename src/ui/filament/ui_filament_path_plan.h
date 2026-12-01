@@ -207,6 +207,9 @@ struct LinearHubFrame {
     // label and buffer meter sheared onto it (ShearedPiece). Empty for a hub on the head or a
     // selector.
     std::optional<pg::HubFace> hub_face;
+    // The lanes' bus runs parallel to the unit's bottom edge (lane_starts_slope()), whatever
+    // each lane's own drop onto it; the hub face on it takes the same slope.
+    float bus_slope = 0.0f;
     // HUB with the bypass hidden: hub and buffer stacked upward from the
     // toolhead glyph instead of at their ratio positions.
     bool hub_stacked = false;

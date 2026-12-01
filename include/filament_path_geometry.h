@@ -5,6 +5,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 /**
@@ -158,31 +159,32 @@ struct MergeLaneOut {
     PathPoint pts[4];
 };
 
-/// The bus's slope, dy/dx: the line through the first and last lanes' starts, so the bus runs
-/// parallel to a unit drawn in perspective whose outlets step down its slanted edge. 0 for one
-/// lane, or for lanes stacked in one column.
+/// The line through the first and last lanes' starts, dy/dx: the bus's slope where the caller
+/// knows no edge for the lanes to run parallel to. 0 for one lane, or for lanes stacked in one
+/// column.
 float merge_bus_slope(const MergeLaneIn* lanes, int n);
 
 /// The straight room a bus corner keeps on each of its legs: the fillet and its slack.
 float merge_bus_leg(float fillet_r);
 
-/// The bus's y at @p x: a line at merge_bus_slope(), a drop below the lanes' starts. The drop is
-/// a fillet leg and a half (room for the fillet at each end of it), or @p min_drop where that
-/// is more. Lanes whose starts lie on the line through the first and last drop the same length;
-/// one whose start lies below that line lowers the whole bus so it still drops the full length.
+/// The bus's y at @p x: a line at @p slope (merge_bus_slope() where none is given), a drop below
+/// the lanes' starts. The drop is a fillet leg and a half (room for the fillet at each end of
+/// it), or @p min_drop where that is more, and every lane drops at least that far: the lane whose
+/// start lies lowest against the line sets how low the whole bus runs.
 float merge_bus_y_at(const MergeLaneIn* lanes, int n, float x, float fillet_r,
-                     float min_drop = 0.0f);
+                     float min_drop = 0.0f, std::optional<float> slope = std::nullopt);
 
 /// The highest a hub's top stands under the bus at @p hub_cx, its lanes dropping into its top:
 /// a fillet leg below the bus.
 float merge_bus_hub_top(const MergeLaneIn* lanes, int n, float hub_cx, float fillet_r,
-                        float min_drop = 0.0f);
+                        float min_drop = 0.0f, std::optional<float> slope = std::nullopt);
 
 /**
  * @brief The lanes' routes into a hub over one shared bus.
  *
- * Every lane drops below its own start onto the bus, a straight line at merge_bus_slope()
- * (parallel to the unit's slanted bottom edge) a drop below the lanes (merge_bus_y_at()), runs
+ * Every lane drops below its own start onto the bus, a straight line at @p slope (parallel to
+ * the unit's slanted bottom edge; merge_bus_slope() where none is given) a drop below the lanes
+ * (merge_bus_y_at()), runs
  * along it to the hub's center and drops into the hub's top there. The lanes' runs overlap on
  * the bus: the hub is only as wide as its own label, wherever the lanes sit.
  *
@@ -197,13 +199,15 @@ float merge_bus_hub_top(const MergeLaneIn* lanes, int n, float hub_cx, float fil
  * @param fillet_r fillet radius the caller routes with (sets the drop and leg room).
  * @param out      per-lane waypoints (size @p n).
  * @param min_drop the least drop below each start: room for a sensor band midway down it.
+ * @param slope    the bus's slope; merge_bus_slope() where none is given.
  */
 void build_merge_bus(const MergeLaneIn* lanes, int n, float hub_cx, float hub_top, float fillet_r,
-                     MergeLaneOut* out, float min_drop = 0.0f);
+                     MergeLaneOut* out, float min_drop = 0.0f,
+                     std::optional<float> slope = std::nullopt);
 
 /// A hub's face standing on its lanes' bus where the bus crosses its center: a box @p half_w
 /// either side of (cx, cy) and @p half_h above and below it, its top and bottom edges at @p slope
-/// (the bus's, merge_bus_slope()). The one place a point on the face is worked out.
+/// (the bus's). The one place a point on the face is worked out.
 struct HubFace {
     float cx = 0.0f;
     float cy = 0.0f;
@@ -239,7 +243,7 @@ struct HubFace {
 /**
  * @brief The lanes' routes onto one bus that runs through @p hub's center.
  *
- * The bus is the line merge_bus_slope() through the hub's center. Every lane drops below its
+ * The bus is the line at the face's slope through the hub's center. Every lane drops below its
  * own start onto it (all the same length where their starts lie on the line through the first
  * and last; one below that line lowers the whole bus) and runs along it to the hub's near side
  * face: a lane left of the hub ends at its left face, one right of it at its right face, both on

@@ -444,7 +444,7 @@ float hub_bus_top(const FilamentPathData& data, const LinearHubFrame& f,
     // A lane downhill of the hub runs back up the bus to the hub's face: it drops at least as
     // far as that run rises, so it never climbs above its own start (half the theme's hub width,
     // the narrowest the hub is drawn, measures the run long).
-    const float k = pg::merge_bus_slope(bus_in, n);
+    const float k = f.bus_slope;
     const float half_w = (float)f.hub_box_w / 2.0f;
     float climb = 0.0f;
     for (int i = 0; i < n; ++i) {
@@ -453,7 +453,7 @@ float hub_bus_top(const FilamentPathData& data, const LinearHubFrame& f,
             climb = std::max(climb, std::fabs(k) * std::max(0.0f, std::fabs(dx) - half_w));
     }
     return pg::merge_bus_y_at(bus_in, n, (float)f.center_x, hub_bus_fillet(data),
-                              std::max(hub_junction_drop(data, f), climb)) -
+                              std::max(hub_junction_drop(data, f), climb), k) -
            (float)(f.hub_h / 2);
 }
 
@@ -918,12 +918,14 @@ LinearHubFrame compute_linear_hub_frame(const FilamentPathData& data, const Base
     const ThroughPlacement art = place_through_art(c);
     pg::MergeLaneIn bus_in[FilamentPathData::kMaxSlots];
     const int bus_n = gather_bus_starts(c, bus_in);
+    // A selector on the head gathers its lanes level at its bottom.
+    f.bus_slope = data.hub_on_toolhead ? 0.0f : lane_starts_slope(data, g, f);
     // A hub under the unit stands on its lanes' bus, its face at the bus's slope; one on the head
     // takes its lanes' drops into its top.
     if (c.hub_unit) {
         const HubBoxShape shape = hub_section_shape(data, g, f);
         f.hub_face = pg::HubFace{(float)shape.cx, (float)f.hub_y, (float)(shape.width / 2),
-                                 (float)(f.hub_h / 2), pg::merge_bus_slope(bus_in, bus_n)};
+                                 (float)(f.hub_h / 2), f.bus_slope};
     }
     bool risen = false;
     const int32_t hub_top = choose_hub_top(c, art, bus_in, bus_n, risen);
@@ -936,7 +938,7 @@ LinearHubFrame compute_linear_hub_frame(const FilamentPathData& data, const Base
         pg::build_merge_junction(bus_in, bus_n, *f.hub_face, f.hub_bus);
     } else {
         pg::build_merge_bus(bus_in, bus_n, (float)f.center_x, (float)hub_top, hub_bus_fillet(data),
-                            f.hub_bus, hub_bus_min_drop(data));
+                            f.hub_bus, hub_bus_min_drop(data), f.bus_slope);
     }
     // Units on the hub's other pages: a chip beside the hub, drawn with it.
     if (!data.hub_on_toolhead) {

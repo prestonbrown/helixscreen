@@ -743,12 +743,12 @@ TEST_CASE("build_merge_bus lowers the whole bus for a lane below the outer two",
 
 TEST_CASE("build_merge_junction: lanes end at the hub's near side face, on the bus through it",
           "[filament-path][geometry][bus]") {
-    // Slope 0.25, down to the right; the hub 40 x 20 centered at (80, 60).
+    // Slope 0.25, down to the right; the hub 40 x 20 centered at (80, 60), its face at the slope.
     MergeLaneIn in[4] = {{20.0f, 0.0f}, {60.0f, 10.0f}, {100.0f, 20.0f}, {140.0f, 30.0f}};
-    const HubFace hub{80.0f, 60.0f, 20.0f, 10.0f};
+    const HubFace hub{80.0f, 60.0f, 20.0f, 10.0f, 0.25f};
     MergeLaneOut out[4];
     build_merge_junction(in, 4, hub, out);
-    // The bus is the line at the lanes' slope through the hub's center: 45 below the starts.
+    // The bus is the line at the face's slope through the hub's center: 45 below the starts.
     for (int i = 0; i < 4; ++i) {
         CAPTURE(i);
         CHECK(out[i].pts[0].x == in[i].slot_x);
