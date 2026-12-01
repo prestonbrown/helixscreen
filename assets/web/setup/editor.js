@@ -303,7 +303,7 @@
       if (r.status === 409) { msg("Close the editor on the printer's screen first.", "err"); return null; }
       if (r.status === 404 && path.indexOf("revert") >= 0) { msg("There is nothing to revert.", "warn"); return null; }
       if (r.status === 403) { msg("The printer refused this request. Reload the page and pair again.", "err"); return null; }
-      if (r.status === 503) { msg("The printer's screen did not answer in time. Try again.", "err"); return null; }
+      if (r.status === 503) { msg("The screen did not answer in time, so nothing was changed. Try again.", "err"); return null; }
       if (r.status === 400) {
         return r.json().catch(function () { return {}; }).then(function (j) {
           msg("The printer could not use this layout" + (j && j.error ? ": " + j.error : ".") , "err");
