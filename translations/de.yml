@@ -4692,6 +4692,7 @@ translations:
   Set how bright the screen is and when it rests. You can change any of these later in Settings.: 'Lege fest, wie hell der Bildschirm ist und wann er ruht. Du kannst alles später in den Einstellungen ändern.'
   Set local timezone for time display: Lokale Zeitzone für Zeitanzeige festlegen
   Set logging verbosity for troubleshooting: Protokollierungsdetailgrad für Fehlerbehebung festlegen
+  Set material: Material festlegen
   Set max_accel to your highest.: Setze max_accel auf deinen höchsten Wert.
   Set temperature between {} and {}: Stellen Sie eine Temperatur zwischen {} und {} ein
   Set the X and Y belts with the motorized tensioners: "X- und Y-Riemen mit den motorisierten Spannern einstellen"

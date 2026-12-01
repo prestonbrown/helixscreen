@@ -160,9 +160,15 @@ void ams_lane_spool_notify(lv_obj_t* spool);
  *   Ghosted / Present with no material -> "--"
  *   otherwise -> the material name (not translated)
  *
- * Callers own their own truncation, ellipsizing and ghost opacity.
+ * Callers own their own truncation, ellipsizing and ghost opacity; a caller with
+ * room for it says "Set material" for the unset case (lane_material_kind()).
  */
 const char* lane_material_text(helix::ui::LaneState state, const char* material);
+
+/// What a lane's material label stands for: an empty bay, a spool with no material set, or a
+/// named material. lane_material_text() maps it to the short form.
+enum class LaneMaterialKind : uint8_t { Empty, Unset, Named };
+LaneMaterialKind lane_material_kind(helix::ui::LaneState state, const char* material);
 
 } // namespace helix::ui
 

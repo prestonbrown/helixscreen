@@ -625,12 +625,15 @@ def test_the_shell_table_carries_each_arts_lane_geometry():
 @pytest.mark.parametrize("unit", [u for u in SPOOL_UNITS if u.id in ("ace_pro", "box_turtle", "ams_2_pro", "qidi_box", "cfs")], ids=lambda u: u.id)
 def test_the_bake_records_the_units_bottom_edge(unit):
     scene = _art_scene(unit)
-    x0, y0, x1, y1 = build.art_bottom_edge(scene)
+    geometry = build.art_lane_geometry(scene, unit.lanes)
+    x0, y0, x1, y1 = build.art_bottom_edge(scene, geometry)
     vx, vy, vw, vh = scene._viewbox()
+    drawn = build.art_drawn_box(scene)
     assert x0 < x1
-    # Nothing of the drawing hangs below the edge across its span.
+    # Nothing of the body hangs below the edge across its span; only a foot or post may.
     for item in scene.items:
-        if item.blur:
+        xs = [(px - vx) / vw for px, _ in item.points]
+        if item.blur or not xs or max(xs) - min(xs) < build.FOOT_WIDTH_SHARE * (drawn[2] - drawn[0]):
             continue
         for px, py in item.points:
             sx, sy = (px - vx) / vw, (py - vy) / vw
@@ -644,6 +647,25 @@ def test_the_bake_records_the_units_bottom_edge(unit):
     # And it spans every lane's column.
     for g in build.art_lane_geometry(scene, unit.lanes):
         assert x0 <= g.outlet[0] <= x1
+
+
+@pytest.mark.parametrize("unit_id, raised", [("box_turtle", True), ("ace_pro", False), ("cfs", False)])
+def test_a_units_feet_do_not_pull_its_bottom_edge_below_the_body(unit_id, raised):
+    # The Box Turtle stands on corner posts below its rail; the lanes leave the rail. A box with
+    # no feet keeps the lower hull's edge.
+    unit = next(u for u in SPOOL_UNITS if u.id == unit_id)
+    scene = _art_scene(unit)
+    edge = build.art_bottom_edge(scene, build.art_lane_geometry(scene, unit.lanes))
+    hull = build._hull_bottom_edge(scene)
+
+    def y_at(e, x):
+        return e[1] + (e[3] - e[1]) * (x - e[0]) / (e[2] - e[0])
+
+    mid = (edge[0] + edge[2]) / 2
+    if raised:
+        assert y_at(edge, mid) < y_at(hull, mid) - 0.005
+    else:
+        assert y_at(edge, mid) == pytest.approx(y_at(hull, mid), abs=1e-6)
 
 
 def test_the_shell_table_carries_each_arts_bottom_edge():

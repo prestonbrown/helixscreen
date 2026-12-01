@@ -1412,6 +1412,43 @@ static std::vector<uint8_t> silhouette_mask(SpoolCanvasData* spool, int32_t size
     return mask;
 }
 
+int32_t helix::ui::spool_canvas_silhouette_edge(lv_obj_t* canvas, SilhouetteSide side, int32_t from,
+                                                int32_t to) {
+    SpoolCanvasData* spool = spool_canvas_data(canvas);
+    if (!spool || !spool->draw_buf || !spool->has_rendered)
+        return -1;
+    const lv_image_header_t& h = spool->draw_buf->header;
+    const int32_t w = std::min<int32_t>(h.w, spool->size);
+    const int32_t ht = std::min<int32_t>(h.h, spool->size);
+    const auto alpha = [&](int32_t x, int32_t y) {
+        return reinterpret_cast<const lv_color32_t*>(spool->draw_buf->data + y * h.stride)[x].alpha;
+    };
+    constexpr uint8_t kHalf = 128;
+    int32_t best = -1;
+    if (side == SilhouetteSide::Left) {
+        for (int32_t y = std::max<int32_t>(0, from); y <= std::min(to, ht - 1); ++y)
+            for (int32_t x = 0; x < w && (best < 0 || x < best); ++x)
+                if (alpha(x, y) >= kHalf) {
+                    best = x;
+                    break;
+                }
+        return best;
+    }
+    const bool top = side == SilhouetteSide::Top;
+    for (int32_t x = std::max<int32_t>(0, from); x <= std::min(to, w - 1); ++x) {
+        for (int32_t k = 0; k < ht; ++k) {
+            const int32_t y = top ? k : ht - 1 - k;
+            if (best >= 0 && (top ? y >= best : y <= best))
+                break;
+            if (alpha(x, y) >= kHalf) {
+                best = y;
+                break;
+            }
+        }
+    }
+    return best;
+}
+
 // Show the glow for the layer's bound shape. A 3D spool that has not rendered
 // yet has no silhouette to read: the layer stays empty until its first render.
 static void paint_glow_layer(lv_obj_t* glow, SpoolGlowData& g) {
@@ -1510,6 +1547,18 @@ void spool_glow_clear(lv_obj_t* glow) {
     it->second.lit = false;
     it->second.spool = nullptr;
     set_glow_image(glow, it->second, nullptr, 0);
+}
+
+void spool_glow_show(lv_obj_t* glow, lv_obj_t* spool_canvas, int32_t size, bool on,
+                     lv_color_t color) {
+    if (!glow)
+        return;
+    if (on)
+        spool_glow_paint(glow, spool_canvas, size, color);
+    else
+        spool_glow_clear(glow);
+    lv_obj_set_hidden(glow, !on); // DECLARATIVE_OK: a glow layer created in C++
+    refresh_overhang_chain(glow);
 }
 
 } // namespace helix::ui

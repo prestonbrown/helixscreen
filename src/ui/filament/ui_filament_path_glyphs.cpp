@@ -14,6 +14,8 @@
 
 #include "helix/ui/text_metrics.h"
 #include "hub_buffer_meter.h"
+#include "lv_draw_buf_guard.h"
+#include "lvgl/src/misc/cache/instance/lv_image_cache.h" // not in the lvgl.h umbrella
 #include "nozzle_renderer_dispatch.h"
 #include "settings_manager.h"
 #include "theme_manager.h"
@@ -92,12 +94,14 @@ HubBoxShape hub_box_shape(int32_t cx, int32_t width, int32_t label_w, int32_t ge
         const int64_t over = (int64_t)x + w / 2 - max_right;
         return over > 0 ? x - (int32_t)over : x;
     };
-    if (extras && extras->gear_outside) {
+    const GearPlace gear = extras ? extras->gear : GearPlace::InBox;
+    if (gear != GearPlace::InBox) {
         // The box holds the label and the slot; a gear stands outside where it stays clear.
         const int32_t w = LV_MAX(width, label_w + 2 * kLabelPad + slot_w);
         if (gear_w == 0)
             return {held(cx, w), w, false};
-        if ((int64_t)cx + w / 2 + 2 * kGearPad + gear_w <= max_right)
+        if (gear == GearPlace::BesideBox &&
+            (int64_t)cx + w / 2 + 2 * kGearPad + gear_w <= max_right)
             return {cx, w, true};
     }
     const int32_t gear_in = gear_w > 0 ? gear_w + 2 * kGearPad : 0;
@@ -127,24 +131,151 @@ bool hub_section_interactive(const FilamentPathData& data) {
 HubBoxExtras hub_section_extras(const FilamentPathData& data, const BaseGeometry& g,
                                 const LinearHubFrame& f) {
     HubBoxExtras extras;
-    extras.gear_outside = data.view_hub_h > 0;
+    // A hub on the bus takes lanes into its right face, where an outside gear would stand.
+    if (data.view_hub_h > 0)
+        extras.gear = f.hub_on_bus ? GearPlace::InRoomyBox : GearPlace::BesideBox;
+    extras.face = f.hub_face ? &*f.hub_face : nullptr;
     extras.max_right = hub_box_right_limit(data, g, f);
     extras.slot_w = f.buffer_in_hub ? hub_buffer_glyph_width(f.hub_h) : 0;
     return extras;
 }
 
-lv_area_t hub_box_drawn_area(const FilamentPathData& data, const BaseGeometry& g,
-                             const LinearHubFrame& f) {
+HubBoxShape hub_section_shape(const FilamentPathData& data, const BaseGeometry& g,
+                              const LinearHubFrame& f) {
     const lv_area_t box = hub_box_area(data, g, f);
     const lv_font_t* font = data.theme.label_font;
     const int32_t label_w = font ? helix::ui::text_width(hub_section_label(data), font) : 0;
     const int32_t gear_w =
         hub_section_interactive(data) ? hub_gear_width(hub_gear_font(f.hub_h)) : 0;
     const HubBoxExtras extras = hub_section_extras(data, g, f);
-    const HubBoxShape shape =
-        hub_box_shape((box.x1 + box.x2) / 2, box.x2 - box.x1, label_w, gear_w, &extras);
-    return {shape.cx - shape.width / 2, box.y1, shape.cx + shape.width / 2, box.y2};
+    return hub_box_shape((box.x1 + box.x2) / 2, box.x2 - box.x1, label_w, gear_w, &extras);
 }
+
+lv_area_t hub_box_drawn_area(const FilamentPathData& data, const BaseGeometry& g,
+                             const LinearHubFrame& f) {
+    const lv_area_t box = hub_box_area(data, g, f);
+    const HubBoxShape shape = hub_section_shape(data, g, f);
+    const int32_t reach = f.hub_face ? f.hub_face->reach() : 0;
+    return {shape.cx - shape.width / 2, box.y1 - reach, shape.cx + shape.width / 2, box.y2 + reach};
+}
+
+void ShearedPiece::release() {
+    if (buf_)
+        lv_image_cache_drop(buf_);
+    helix::safe_draw_buf_destroy(buf_, "hub_shear");
+}
+
+void ShearedPiece::draw(lv_layer_t* layer, uint64_t key, const lv_area_t& area, int32_t cx,
+                        float slope, const Paint& paint) {
+    const int32_t w = lv_area_get_width(&area);
+    const int32_t h = lv_area_get_height(&area);
+    if (w <= 0 || h <= 0)
+        return;
+    uint32_t slope_bits = 0;
+    std::memcpy(&slope_bits, &slope, sizeof(slope_bits));
+    key = shear_key(shear_key(shear_key(key, ((uint64_t)(uint32_t)w << 32) | (uint32_t)h),
+                              (uint64_t)(uint32_t)(cx - area.x1)),
+                    slope_bits);
+    if (!buf_ || key != key_) {
+        build(area, cx, slope, paint);
+        key_ = key;
+    }
+    if (!buf_)
+        return;
+    lv_draw_image_dsc_t dsc;
+    lv_draw_image_dsc_init(&dsc);
+    dsc.src = buf_;
+    const lv_area_t at = {area.x1, area.y1 - top_, area.x1 + (int32_t)buf_->header.w - 1,
+                          area.y1 - top_ + (int32_t)buf_->header.h - 1};
+    lv_draw_image(layer, &dsc, &at);
+}
+
+void ShearedPiece::build(const lv_area_t& area, int32_t cx, float slope, const Paint& paint) {
+    release();
+    ++builds_;
+    const int32_t w = lv_area_get_width(&area);
+    const int32_t h = lv_area_get_height(&area);
+    lv_draw_buf_t* flat = lv_draw_buf_create(w, h, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO);
+    if (!flat)
+        return;
+    lv_draw_buf_clear(flat, nullptr);
+    helix::ui::paint_offscreen(flat, paint);
+
+    // Column x drops by the face's slope about cx; the image spans the highest to the lowest.
+    const auto drop = [&](int32_t x) { return slope * (float)(area.x1 + x - cx); };
+    const float lo = std::min(drop(0), drop(w - 1));
+    const float hi = std::max(drop(0), drop(w - 1));
+    top_ = (int32_t)std::ceil(-lo);
+    const int32_t img_h = h + top_ + (int32_t)std::ceil(hi);
+    buf_ = lv_draw_buf_create(w, img_h, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO);
+    if (buf_) {
+        lv_draw_buf_clear(buf_, nullptr);
+        // Each column moves down by the face's drop there, to the nearest whole row.
+        for (int32_t x = 0; x < w; ++x) {
+            const int32_t dy = top_ + (int32_t)std::lround(drop(x));
+            for (int32_t y = 0; y < h; ++y)
+                std::memcpy(lv_draw_buf_goto_xy(buf_, x, y + dy), lv_draw_buf_goto_xy(flat, x, y),
+                            4);
+        }
+        lv_image_cache_drop(buf_);
+    }
+    helix::safe_draw_buf_destroy(flat, "hub_shear_flat");
+}
+
+namespace {
+/// Paints @p face over @p box (its level bounds) in @p fill and outlines it in @p border: the
+/// face as a level band through its middle and a triangle above and below it, each triangle
+/// reaching a pixel into the band so the band, drawn last, covers their seams; then its outline
+/// over their edges, half a pixel inside them.
+void fill_sheared_face(lv_layer_t* layer, const pg::HubFace& face, const lv_area_t& box,
+                       const lv_draw_fill_dsc_t& fill, lv_color_t border) {
+    const float x1 = (float)box.x1 + 0.5f, x2 = (float)box.x2 - 0.5f;
+    const auto at = [&](float x, int side) -> lv_point_precise_t {
+        return {(lv_value_precise_t)x, (lv_value_precise_t)(face.edge_y(x, side) - 0.5f * side)};
+    };
+    const lv_point_precise_t corners[4] = {at(x1, -1), at(x2, -1), at(x2, 1), at(x1, 1)};
+    lv_draw_triangle_dsc_t tri;
+    lv_draw_triangle_dsc_init(&tri);
+    tri.color = fill.color;
+    tri.opa = fill.opa;
+    const bool down = face.slope > 0.0f; // the right end lower
+    const lv_point_precise_t& high_top = down ? corners[1] : corners[0];
+    const lv_point_precise_t& low_bottom = down ? corners[3] : corners[2];
+    const float band_y1 = (float)high_top.y, band_y2 = (float)low_bottom.y;
+    if (band_y2 - band_y1 >= 2.0f) {
+        tri.p[0] = corners[0];
+        tri.p[1] = corners[1];
+        tri.p[2] = {down ? corners[0].x : corners[1].x, (lv_value_precise_t)(band_y1 + 1)};
+        lv_draw_triangle(layer, &tri);
+        tri.p[0] = corners[2];
+        tri.p[1] = corners[3];
+        tri.p[2] = {down ? corners[2].x : corners[3].x, (lv_value_precise_t)(band_y2 - 1)};
+        lv_draw_triangle(layer, &tri);
+        // Out to the pixel rows its edges cross, under the outline drawn over its corners.
+        const lv_area_t band = {box.x1, (int32_t)std::floor(band_y1), box.x2,
+                                (int32_t)std::ceil(band_y2)};
+        lv_draw_fill(layer, &fill, &band);
+    } else {
+        for (int t = 0; t < 2; ++t) {
+            tri.p[0] = corners[0];
+            tri.p[1] = corners[1 + t];
+            tri.p[2] = corners[2 + t];
+            lv_draw_triangle(layer, &tri);
+        }
+    }
+    lv_draw_line_dsc_t edge;
+    lv_draw_line_dsc_init(&edge);
+    edge.color = border;
+    edge.width = 2;
+    edge.round_start = 1;
+    edge.round_end = 1;
+    for (int i = 0; i < 4; ++i) {
+        edge.p1 = corners[i];
+        edge.p2 = corners[(i + 1) % 4];
+        lv_draw_line(layer, &edge);
+    }
+}
+} // namespace
 
 int32_t draw_hub_box(const RenderCtx& ctx, int32_t cx, int32_t cy, int32_t width, int32_t height,
                      lv_color_t bg_color, lv_color_t border_color, const char* label,
@@ -167,27 +298,40 @@ int32_t draw_hub_box(const RenderCtx& ctx, int32_t cx, int32_t cy, int32_t width
     const bool gear_outside = shape.gear_outside;
     const int32_t gear_in = icon_font && !gear_outside ? gear_w + 2 * kGearPad : 0;
 
-    // Background
+    lv_area_t box_area = {cx - width / 2, cy - height / 2, cx + width / 2, cy + height / 2};
+    // On a sheared face the box is a parallelogram about its center column: its right end this
+    // far lower than its middle, its left end as far higher.
+    const pg::HubFace* face = extras ? extras->face : nullptr;
+    const int32_t reach = face ? face->reach() : 0;
+    const bool sheared = reach > 0;
+    // How far the box's face stands lower at @p x than at its center column.
+    const auto drop_at = [&](int32_t x) { return sheared ? face->drop((float)x) : 0; };
+    if (extras) {
+        extras->box = box_area;
+        if (sheared) {
+            extras->box.y1 -= reach;
+            extras->box.y2 += reach;
+        }
+    }
+
     lv_draw_fill_dsc_t fill_dsc;
     lv_draw_fill_dsc_init(&fill_dsc);
     fill_dsc.color = bg_color;
     fill_dsc.opa = bg_opa;
-    fill_dsc.radius = radius;
-
-    lv_area_t box_area = {cx - width / 2, cy - height / 2, cx + width / 2, cy + height / 2};
-    if (extras)
-        extras->box = box_area;
-    lv_draw_fill(layer, &fill_dsc, &box_area);
-
-    // Border
     lv_draw_border_dsc_t border_dsc;
     lv_draw_border_dsc_init(&border_dsc);
     border_dsc.color = border_color;
     border_dsc.width = 2;
-    border_dsc.radius = radius;
-    lv_draw_border(layer, &border_dsc, &box_area);
+    if (!sheared) {
+        fill_dsc.radius = radius;
+        lv_draw_fill(layer, &fill_dsc, &box_area);
+        border_dsc.radius = radius;
+        lv_draw_border(layer, &border_dsc, &box_area);
+    } else {
+        fill_sheared_face(layer, *face, box_area, fill_dsc, border_color);
+    }
 
-    // The slot stands at the box's right end, left of a gear inside it.
+    // The slot stands at the box's right end, left of a gear inside it, on the sheared face.
     const int32_t slot_right = box_area.x2 - gear_in;
     if (extras)
         extras->slot = {slot_right - slot_w, box_area.y1, slot_right, box_area.y2};
@@ -205,8 +349,19 @@ int32_t draw_hub_box(const RenderCtx& ctx, int32_t cx, int32_t cy, int32_t width
         int32_t font_h = lv_font_get_line_height(font);
         const int32_t right = slot_w > 0 ? slot_right - slot_w : box_area.x2;
         const int32_t left = slot_w > 0 ? box_area.x1 + gear_in : box_area.x1;
-        lv_area_t label_area = {left, cy - font_h / 2, right, cy + font_h / 2};
-        lv_draw_label(layer, &label_dsc, &label_area);
+        const lv_area_t label_area = {left, cy - font_h / 2, right, cy + font_h / 2};
+        if (!sheared) {
+            lv_draw_label(layer, &label_dsc, &label_area);
+        } else {
+            // On the face, sheared with it.
+            uint64_t key = shear_key(kShearKeySeed, (uint64_t)(uintptr_t)font);
+            key = shear_key(key, lv_color_to_u32(text_color));
+            for (const char* c = label; *c; ++c)
+                key = shear_key(key, (uint8_t)*c);
+            ctx.data->hub_label_shear.draw(
+                layer, key, label_area, (int32_t)face->cx, face->slope,
+                [&](lv_layer_t* l, const lv_area_t& a) { lv_draw_label(l, &label_dsc, &a); });
+        }
     }
 
     int32_t gear_right = box_area.x2;
@@ -220,8 +375,10 @@ int32_t draw_hub_box(const RenderCtx& ctx, int32_t cx, int32_t cy, int32_t width
         gear_dsc.align = LV_TEXT_ALIGN_RIGHT;
         if (gear_outside)
             gear_right = box_area.x2 + 2 * kGearPad + gear_w;
-        lv_area_t gear_area = {box_area.x1, cy - gear_h / 2,
-                               gear_outside ? gear_right : box_area.x2 - kGearPad, cy + gear_h / 2};
+        const int32_t gear_dy = gear_outside ? 0 : drop_at(box_area.x2 - kGearPad - gear_w / 2);
+        lv_area_t gear_area = {box_area.x1, cy - gear_h / 2 + gear_dy,
+                               gear_outside ? gear_right : box_area.x2 - kGearPad,
+                               cy + gear_h / 2 + gear_dy};
         lv_draw_label(layer, &gear_dsc, &gear_area);
     }
     if (extras)
@@ -255,23 +412,38 @@ void draw_count_pill(lv_layer_t* layer, const lv_area_t& chip, const CountPillSt
     lv_draw_label(layer, &label, &area);
 }
 
-void draw_offpage_chips(const RenderCtx& ctx, const LinearHubFrame& f) {
-    FilamentPathData* data = ctx.data;
-    const ThemeCache& theme = data->theme;
-    data->hits.offpage_valid[0] = data->hits.offpage_valid[1] = false;
+namespace {
+/// What an off-page chip stands clear of: the hub box as tapped, an outside gear included; with
+/// no box (a bare hub) the buffer's meter it carries, else the spot the box would stand on.
+lv_area_t offpage_anchor(const FilamentPathData& data, const BaseGeometry& g,
+                         const LinearHubFrame& f) {
+    if (hub_is_bare(data)) {
+        const int32_t mw = hub_buffer_glyph_width(f.hub_h);
+        return f.buffer_in_hub ? lv_area_t{f.center_x - mw / 2, f.hub_y - f.hub_h / 2,
+                                           f.center_x + mw / 2, f.hub_y + f.hub_h / 2}
+                               : lv_area_t{f.center_x, f.hub_y, f.center_x, f.hub_y};
+    }
+    lv_area_t hub = hub_box_drawn_area(data, g, f);
+    const HubBoxShape shape = hub_section_shape(data, g, f);
+    if (shape.gear_outside && hub_section_interactive(data))
+        hub.x2 += 2 * kGearPad + hub_gear_width(hub_gear_font(f.hub_h));
+    return hub;
+}
+} // namespace
+
+void place_offpage_chips(const FilamentPathData& data, const BaseGeometry& g, LinearHubFrame& f) {
+    const ThemeCache& theme = data.theme;
     const lv_font_t* font = theme.label_font;
-    if (!font || !(data->hits.hub_anchor_valid || data->hits.hub_valid))
+    if (!font || (!f.stubs[0].present && !f.stubs[1].present))
         return;
-    const lv_area_t hub = data->hits.hub_anchor_valid ? data->hits.hub_anchor : data->hits.hub;
+    const lv_area_t hub = offpage_anchor(data, g, f);
     const int32_t pad = LV_MAX(4, f.hub_h / 4);
     const int32_t gap = f.sensor_r + 2;
-    const int32_t h = f.hub_h;
     const lv_font_t* icon_font = theme_manager_get_font("icon_font_sm");
     const char* glyph = helix::ui::icon::lookup_codepoint("heat_wave");
-    const CountPillStyle style{theme.color_hub_bg, theme.color_hub_border, theme.color_text, font,
-                               lv_font_get_line_height(font)};
     for (int side = 0; side < 2; ++side) {
-        const OffpageStub& stub = f.stubs[side];
+        OffpageStub& stub = f.stubs[side];
+        stub.shown = false;
         if (!stub.present)
             continue;
         const int32_t drying_w =
@@ -279,22 +451,67 @@ void draw_offpage_chips(const RenderCtx& ctx, const LinearHubFrame& f) {
         // "+2 units" where it fits beside the hub, inside the canvas and clear of the edge
         // controls on the hub's rows; "+2" where it does not; "+2" without its glyph, or no
         // chip at all, before it covers the hub.
-        const bool shares_rows = data->keepout_y1 <= data->keepout_y0 ||
-                                 (hub.y2 >= data->keepout_y0 && hub.y1 <= data->keepout_y1);
-        const int32_t keep = shares_rows ? data->edge_reserve : 0;
-        const int32_t min_x = ctx.geo.x_off + keep;
-        const int32_t max_x = ctx.geo.x_off + ctx.geo.width - keep;
+        const bool shares_rows = data.keepout_y1 <= data.keepout_y0 ||
+                                 (hub.y2 >= data.keepout_y0 && hub.y1 <= data.keepout_y1);
+        const int32_t keep = shares_rows ? data.edge_reserve : 0;
+        const int32_t min_x = g.x_off + keep;
+        const int32_t max_x = g.x_off + g.width - keep;
         const std::string long_text = "+" + offpage_label_text(stub.count);
         const std::string short_text = "+" + std::to_string(stub.count);
-        const OffpageChipFit fit =
-            fit_offpage_chip(side, hub, helix::ui::text_width(long_text.c_str(), font),
-                             helix::ui::text_width(short_text.c_str(), font),
-                             drying_w > 0 ? drying_w + pad / 2 : 0, pad, h, gap, min_x, max_x);
+        const OffpageChipFit fit = fit_offpage_chip(
+            side, hub, helix::ui::text_width(long_text.c_str(), font),
+            helix::ui::text_width(short_text.c_str(), font), drying_w > 0 ? drying_w + pad / 2 : 0,
+            pad, f.hub_h, gap, min_x, max_x);
         if (!fit.shown)
             continue;
-        const std::string& text = fit.long_text ? long_text : short_text;
-        const lv_area_t& chip = fit.rect;
-        const int32_t glyph_w = fit.glyph ? drying_w : 0;
+        lv_area_t chip = fit.rect;
+        if (f.hub_face) {
+            // Beside a hub on the bus the lanes run in along the hub's rows: the chip hangs
+            // under the bus, clear of its tube along the chip's whole width.
+            const auto bus_y = [&](int32_t x) { return f.hub_face->edge_y((float)x, 0); };
+            const int32_t top = (int32_t)std::ceil(std::max(bus_y(chip.x1), bus_y(chip.x2))) +
+                                theme.tube_gauge / 2 + gap;
+            if (top > chip.y1)
+                lv_area_move(&chip, 0, top - chip.y1);
+            // Hung there it still stands clear above the bypass merge and the head's band, and
+            // out of the paging arrows' columns on their rows; otherwise there is no chip.
+            int32_t floor = f.toolhead_y - f.sensor_r;
+            if (lays_out_bypass(data))
+                floor = LV_MIN(floor, f.bypass_merge_y - theme.tube_gauge / 2);
+            const bool on_arrow_rows = data.keepout_y1 <= data.keepout_y0 ||
+                                       (chip.y2 >= data.keepout_y0 && chip.y1 <= data.keepout_y1);
+            const int32_t edge = on_arrow_rows ? data.edge_reserve : 0;
+            if (chip.y2 + gap > floor || chip.x1 < g.x_off + edge ||
+                chip.x2 > g.x_off + g.width - edge)
+                continue;
+        }
+        stub.shown = true;
+        stub.long_text = fit.long_text;
+        stub.glyph = fit.glyph && drying_w > 0;
+        stub.chip = chip;
+    }
+}
+
+void draw_offpage_chips(const RenderCtx& ctx, const LinearHubFrame& f) {
+    FilamentPathData* data = ctx.data;
+    const ThemeCache& theme = data->theme;
+    data->hits.offpage_valid[0] = data->hits.offpage_valid[1] = false;
+    const lv_font_t* font = theme.label_font;
+    if (!font)
+        return;
+    const int32_t pad = LV_MAX(4, f.hub_h / 4);
+    const lv_font_t* icon_font = theme_manager_get_font("icon_font_sm");
+    const char* glyph = helix::ui::icon::lookup_codepoint("heat_wave");
+    const CountPillStyle style{theme.color_hub_bg, theme.color_hub_border, theme.color_text, font,
+                               lv_font_get_line_height(font)};
+    for (int side = 0; side < 2; ++side) {
+        const OffpageStub& stub = f.stubs[side];
+        if (!stub.shown)
+            continue;
+        const std::string text =
+            "+" + (stub.long_text ? offpage_label_text(stub.count) : std::to_string(stub.count));
+        const lv_area_t& chip = stub.chip;
+        const int32_t glyph_w = stub.glyph ? helix::ui::text_width(glyph, icon_font) : 0;
         const int32_t extra = glyph_w > 0 ? glyph_w + pad / 2 : 0;
 
         // A drying unit among them leads the text with a heat-wave glyph.

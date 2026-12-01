@@ -5,8 +5,8 @@
   <!-- The card behind the bypass spool on the AMS path views. bypass_spool_create()
        creates it floating on the path container, sized from the lane spools
        beside it, and places the spool canvas inside it and the card itself on
-       the merge line; ams_draw::set_active_ring() rings it while bypass feeds,
-       and it ghosts (LV_STATE_USER_1) while bypass is not the path in use. -->
+       the merge line; its spool glows as a feeding lane spool does while bypass
+       feeds, and it ghosts (LV_STATE_USER_1) while bypass is not the path in use. -->
   <api>
     <prop name="size" type="string" default="0"/>
   </api>

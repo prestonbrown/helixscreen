@@ -83,9 +83,11 @@ struct LaneStyle {
 // Paint layers of one tube, bottom to top.
 enum class TubeLayer : uint8_t { Halo, Wall, Bore };
 
-/// Stroke a path with N concentric passes.
+/// Stroke a path with N concentric passes. An open end (@p open_start, @p open_end) is cut
+/// square, every pass stopping at the end point: a tube entering a part, its walls stopping
+/// with nothing drawn across them. A closed end is rounded.
 void stroke_path(lv_layer_t* layer, const pg::FilamentPath& path, const TubePass* passes,
-                 int n_passes);
+                 int n_passes, bool open_start = false, bool open_end = false);
 
 /// Build one layer's concentric passes for a LaneStyle. Returns the number of
 /// passes written into @p out (at most 2). @p simple drops the halo.

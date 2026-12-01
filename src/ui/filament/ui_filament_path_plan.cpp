@@ -12,6 +12,7 @@
 
 #include "i18n_plural.h"
 #include "lvgl.h"
+#include "lvgl/src/misc/lv_area_private.h" // lv_area_intersect
 #include "path_view_scale.h"
 #include "theme_manager.h"
 #include "tube_router.h"
@@ -90,9 +91,8 @@ int32_t hub_box_width(const FilamentPathData& data, const BaseGeometry& g,
 int32_t hub_box_right_limit(const FilamentPathData& data, const BaseGeometry& g,
                             const LinearHubFrame& f) {
     // A spool standing across the merge line stands right of the hub, which it never clips.
-    if (data.topology != static_cast<int>(PathTopology::LINEAR) || !data.show_bypass ||
-        !data.feeds_toolhead || data.hub_on_toolhead || data.slot_count < 1 ||
-        data.bypass_side_entry)
+    if (data.topology != static_cast<int>(PathTopology::LINEAR) || !lays_out_bypass(data) ||
+        !data.feeds_toolhead || data.hub_on_toolhead || data.slot_count < 1 || f.bypass_beside_hub)
         return INT32_MAX;
     // The box the spool widget stands in, over the merge line at its spot.
     const int32_t spool =
@@ -305,6 +305,39 @@ int32_t lane_start_y(const FilamentPathData& data, const LinearHubFrame& f, int 
     return f.entry_y - std::max<int32_t>(0, data.lane_entry_rise[lane]);
 }
 
+float unit_edge_slope(const FilamentPathData& data, const BaseGeometry& g) {
+    const int n = LV_MIN(data.slot_count, FilamentPathData::kMaxSlots);
+    if (n < 2 || g.slot_x[n - 1] == g.slot_x[0])
+        return 0.0f;
+    // A lane rising less starts lower on the edge.
+    return (float)(std::max<int32_t>(0, data.lane_entry_rise[0]) -
+                   std::max<int32_t>(0, data.lane_entry_rise[n - 1])) /
+           (float)(g.slot_x[n - 1] - g.slot_x[0]);
+}
+
+float lane_starts_slope(const FilamentPathData& data, const BaseGeometry& g,
+                        const LinearHubFrame& f) {
+    // On a box edge the lanes start along it (lane_start_y()); elsewhere on one row.
+    const bool on_edge = f.prep_on_box_edge && f.rail.w == 0 && f.through.w == 0;
+    return on_edge ? unit_edge_slope(data, g) : 0.0f;
+}
+
+LaneLoadMark lane_load_mark(const FilamentPathData& data, int lane, bool tube_shows_run) {
+    if (lane < 0 || lane >= FilamentPathData::kMaxSlots)
+        return LaneLoadMark::None;
+    switch (data.slot_load_sensor[lane]) {
+    case helix::ui::LoadSensorPlace::None:
+        return LaneLoadMark::None;
+    case helix::ui::LoadSensorPlace::HubInlet:
+        return LaneLoadMark::FillsToInlet;
+    case helix::ui::LoadSensorPlace::LaneExit:
+        break;
+    }
+    if (data.art_sensors)
+        return LaneLoadMark::OnArtEdge;
+    return tube_shows_run ? LaneLoadMark::OnTube : LaneLoadMark::None;
+}
+
 int32_t lane_band_y(const FilamentPathData& data, const LinearHubFrame& f, int lane) {
     // Below its start, on a line parallel to the edge; a band's width above its row at most.
     if (f.rail.w != 0 || f.through.w != 0 || lane < 0 || lane >= FilamentPathData::kMaxSlots)
@@ -328,7 +361,7 @@ int32_t linear_hub_required_height(const FilamentPathData& data, BaseGeometry g)
         // The hub stands low enough for its lanes' bus: none of them climbs back to reach it.
         const bool bus =
             data.topology == static_cast<int>(PathTopology::HUB) && !data.hub_on_toolhead;
-        if (bus && !hub_bus_fits(data, g, f))
+        if (bus && !hub_bus_fits(data, f))
             return false;
         if (data.view_hub_h <= 0)
             return true;
@@ -394,41 +427,41 @@ int32_t linear_hub_required_height(const FilamentPathData& data, BaseGeometry g)
 }
 
 float hub_bus_min_drop(const FilamentPathData& data) {
-    if (data.art_sensors)
-        return 0.0f;
+    // A band on a lane's drop needs room on it.
     for (int i = 0; i < LV_MIN(data.slot_count, FilamentPathData::kMaxSlots); ++i)
-        if (data.slot_has_load_sensor[i])
+        if (lane_load_mark(data, i, /*tube_shows_run=*/true) == LaneLoadMark::OnTube)
             return 4.0f * (float)data.theme.tube_gauge;
     return 0.0f;
 }
 
-HubBusClearance hub_bus_clearance(const FilamentPathData& data, const BaseGeometry& g,
-                                  const LinearHubFrame& f) {
-    const lv_area_t box = hub_box_drawn_area(data, g, f);
-    HubBusClearance c{(float)(f.center_x - box.x1), (float)(box.x2 - f.center_x)};
-    // An off-page chip stands beside the hub on its rows, out toward the canvas's edge.
-    constexpr float kAllTheWay = 1e6f;
-    if (data.offpage_before > 0)
-        c.left = kAllTheWay;
-    if (data.offpage_after > 0)
-        c.right = kAllTheWay;
-    return c;
+float hub_junction_drop(const FilamentPathData& data, const LinearHubFrame& f) {
+    return std::max(hub_bus_min_drop(data), (float)(f.hub_h / 2 + kBandThickness));
 }
 
-float hub_bus_top(const FilamentPathData& data, const pg::MergeLaneIn* bus_in, int n, float hub_cx,
-                  const HubBusClearance& clear) {
-    return pg::merge_bus_hub_top(bus_in, n, hub_cx, hub_bus_fillet(data), hub_bus_min_drop(data),
-                                 clear.left, clear.right);
+float hub_bus_top(const FilamentPathData& data, const LinearHubFrame& f,
+                  const pg::MergeLaneIn* bus_in, int n) {
+    // A lane downhill of the hub runs back up the bus to the hub's face: it drops at least as
+    // far as that run rises, so it never climbs above its own start (half the theme's hub width,
+    // the narrowest the hub is drawn, measures the run long).
+    const float k = f.bus_slope;
+    const float half_w = (float)f.hub_box_w / 2.0f;
+    float climb = 0.0f;
+    for (int i = 0; i < n; ++i) {
+        const float dx = bus_in[i].slot_x - (float)f.center_x;
+        if (dx * k > 0.0f)
+            climb = std::max(climb, std::fabs(k) * std::max(0.0f, std::fabs(dx) - half_w));
+    }
+    return pg::merge_bus_y_at(bus_in, n, (float)f.center_x, hub_bus_fillet(data),
+                              std::max(hub_junction_drop(data, f), climb), k) -
+           (float)(f.hub_h / 2);
 }
 
-bool hub_bus_fits(const FilamentPathData& data, const BaseGeometry& g, const LinearHubFrame& f) {
+bool hub_bus_fits(const FilamentPathData& data, const LinearHubFrame& f) {
     const int n = LV_MIN(data.slot_count, FilamentPathData::kMaxSlots);
     pg::MergeLaneIn starts[FilamentPathData::kMaxSlots];
     for (int i = 0; i < n; ++i)
         starts[i] = {f.hub_bus[i].pts[0].x, f.hub_bus[i].pts[0].y};
-    return n <= 0 ||
-           (float)(f.hub_y - f.hub_h / 2) + 0.5f >=
-               hub_bus_top(data, starts, n, (float)f.center_x, hub_bus_clearance(data, g, f));
+    return n <= 0 || (float)(f.hub_y - f.hub_h / 2) + 0.5f >= hub_bus_top(data, f, starts, n);
 }
 
 namespace {
@@ -441,6 +474,8 @@ constexpr int32_t kHubMergeGap = 8;
 void set_hub_top(LinearHubFrame& f, int32_t top) {
     f.hub_y = top + f.hub_h / 2;
     f.output_y = f.hub_y + f.hub_h / 2;
+    if (f.hub_face)
+        f.hub_face->cy = (float)f.hub_y;
 }
 
 int32_t hub_top_of(const LinearHubFrame& f) {
@@ -481,7 +516,7 @@ int32_t jog_room(const HubFrameCtx& c) {
 int32_t room_under_hub(const HubFrameCtx& c, bool buffer) {
     if (buffer)
         return 2 * (buffer_gap(c) + 2 * c.r) + c.buf_box_h;
-    return (c.data.show_bypass ? c.r : 0) + 2 * c.r;
+    return (lays_out_bypass(c.data) ? c.r : 0) + 2 * c.r;
 }
 
 /// The lowest a hub's top stands and still leaves its sensor room and a gap above the bypass
@@ -496,6 +531,7 @@ int32_t lowest_free_hub_top(const HubFrameCtx& c) {
 /// The ratio layout's rows, the lanes' row moved onto the spool box's edge where they leave it
 /// there, and the sizes every later step reads.
 void base_rows(const FilamentPathData& data, const BaseGeometry& g, LinearHubFrame& f) {
+    f.bypass_beside_hub = data.bypass_side_entry;
     f.entry_y = g.y_off + (int32_t)(g.height * kEntryYRatio);
     f.prep_y = lanes_row_y(data, g);
     f.prep_band_y = lanes_leave_y(data, g);
@@ -523,17 +559,27 @@ void base_rows(const FilamentPathData& data, const BaseGeometry& g, LinearHubFra
 /// Under a drawn unit each lane's number stands centered on its band, the band dropped below
 /// the lane's start by at least half a number (the least drop): the lowest number's bottom
 /// plus a radius, INT32_MIN when no lane drops its band.
-int32_t lane_numbers_bottom(const FilamentPathData& data, const LinearHubFrame& f) {
+/// @p over, where given, takes only the lanes it gives a shift for (by index), each number's
+/// bottom moved by that shift.
+template <typename Over>
+int32_t lane_numbers_bottom(const FilamentPathData& data, const LinearHubFrame& f, Over over) {
     const int n = LV_MIN(data.slot_count, FilamentPathData::kMaxSlots);
     int32_t least_drop = INT32_MAX;
     for (int i = 0; i < n; ++i)
         if (data.lane_band_drop[i] > 0)
             least_drop = std::min(least_drop, data.lane_band_drop[i]);
     int32_t bottom = INT32_MIN;
-    for (int i = 0; i < n; ++i)
-        if (data.lane_band_drop[i] > 0)
-            bottom = std::max(bottom, lane_band_y(data, f, i) + least_drop + f.sensor_r);
+    for (int i = 0; i < n; ++i) {
+        if (data.lane_band_drop[i] <= 0)
+            continue;
+        if (const std::optional<int32_t> shift = over(i))
+            bottom = std::max(bottom, lane_band_y(data, f, i) + least_drop + f.sensor_r + *shift);
+    }
     return bottom;
+}
+
+int32_t lane_numbers_bottom(const FilamentPathData& data, const LinearHubFrame& f) {
+    return lane_numbers_bottom(data, f, [](int) { return std::optional<int32_t>(0); });
 }
 
 /// The selector's bottom edge: its rail art's outlet, or the bar's bottom.
@@ -620,7 +666,8 @@ void hang_buffer_under_outlet(HubFrameCtx& c) {
         return;
     f.buffer_y = f.output_y + 2 * f.sensor_r + c.buf_box_h;
     f.buf_fil_top = f.buffer_y - c.buf_box_h;
-    const int32_t floor = LV_MIN(c.data.show_bypass ? f.bypass_merge_y : f.toolhead_y, c.glyph_top);
+    const int32_t floor =
+        LV_MIN(lays_out_bypass(c.data) ? f.bypass_merge_y : f.toolhead_y, c.glyph_top);
     if (f.buffer_y + c.buf_box_h / 2 + 2 * f.sensor_r > floor) {
         f.has_buffer = false;
         f.sync_on_output = true;
@@ -637,7 +684,7 @@ void place_buffer_under_unit(HubFrameCtx& c, int32_t top) {
     LinearHubFrame& f = c.f;
     c.buffer_placed = true;
     f.toolhead_y = c.glyph_top - c.r;
-    if (c.data.show_bypass)
+    if (lays_out_bypass(c.data))
         f.bypass_merge_y = c.glyph_top - 2 * c.r;
     if (!f.has_buffer)
         return;
@@ -659,7 +706,7 @@ void place_buffer_under_unit(HubFrameCtx& c, int32_t top) {
 /// too short for it keeps the ratio layout.
 void stack_hub_over_head(HubFrameCtx& c) {
     LinearHubFrame& f = c.f;
-    if (c.linear || c.data.hub_on_toolhead || c.data.show_bypass || f.has_buffer)
+    if (c.linear || c.data.hub_on_toolhead || lays_out_bypass(c.data) || f.has_buffer)
         return;
     const int32_t gap = f.hub_h / 2 + 2 * f.sensor_r;
     const int32_t hub_bottom = c.glyph_top - 2 * gap;
@@ -729,7 +776,7 @@ ThroughPlacement place_through_art(HubFrameCtx& c) {
         return out;
     const RailArtRect slot = selector_slot_rect(data, c.g);
     const int32_t below = slot.y + slot.h + fan;
-    const int32_t limit = (data.show_bypass ? f.bypass_merge_y : c.glyph_top) - 2 * f.sensor_r;
+    const int32_t limit = (lays_out_bypass(data) ? f.bypass_merge_y : c.glyph_top) - 2 * f.sensor_r;
     if (slot.w <= 0 || below + f.hub_h > limit)
         return out;
     f.through = slot;
@@ -766,12 +813,14 @@ int gather_bus_starts(const HubFrameCtx& c, pg::MergeLaneIn* bus_in) {
 /// The hub's top, every rule in the order it applies, each later one winning:
 /// 1. Under a pass-through unit's art, clear of its outlets (or right under it in the
 ///    selector's slot).
-/// 2. Never over the lanes' numbers, nor over their bus (hub_bus_top()).
+/// 2. Never over the lanes' numbers, nor over the bus (hub_bus_top(): its center on it).
 /// 3. A hub whose place leaves too little room under it, and every hub under a view scale,
 ///    rises toward the lanes (under the art and the lanes' starts still): the room under it is
-///    sized for the buffer the hub still carries. Under a view scale it stands just under the
-///    lanes' bus and below the rows a lane takes its taps on, and whatever the canvas has past
-///    that goes to the trunk down to the head.
+///    sized for the buffer the hub still carries. Under a view scale it stands on the lanes'
+///    bus as high as the bus runs, so the lanes' drops onto it stay short, and whatever the
+///    canvas has past that goes to the trunk down to the head. Where it reaches a lane's tap
+///    rows the lane keeps its taps (hit-testing gives a lane its own zone).
+/// Every bound on its top holds for its sheared corners too (pathgeo::HubFace::reach()).
 /// @p risen is set when rule 3 placed it.
 int32_t choose_hub_top(const HubFrameCtx& c, const ThroughPlacement& art,
                        const pg::MergeLaneIn* bus_in, int n, bool& risen) {
@@ -785,13 +834,13 @@ int32_t choose_hub_top(const HubFrameCtx& c, const ThroughPlacement& art,
         top = LV_MAX(top, art.floor);
     if (data.hub_on_toolhead)
         return top;
-    if (top < c.badges_bottom)
-        top = c.badges_bottom;
-    const int32_t roomy_top = c.glyph_top - room_under_hub(c, f.has_buffer) - f.hub_h;
-    const int32_t bus_top = n > 0
-                                ? (int32_t)std::ceil(hub_bus_top(data, bus_in, n, (float)f.center_x,
-                                                                 hub_bus_clearance(data, c.g, f)))
-                                : top;
+    // A hub sheared to the bus's slope reaches this far above its center column's top.
+    const int32_t reach = f.hub_face ? f.hub_face->reach() : 0;
+    if (top - reach < c.badges_bottom)
+        top = c.badges_bottom + reach;
+    // Its sheared corners keep the room under it too: the bypass merge and the toolhead band.
+    const int32_t roomy_top = c.glyph_top - room_under_hub(c, f.has_buffer) - f.hub_h - reach;
+    const int32_t bus_top = n > 0 ? (int32_t)std::ceil(hub_bus_top(data, f, bus_in, n)) : top;
     const bool scaled = data.view_hub_h > 0;
     if (!scaled) {
         // Without a view scale the hub keeps its place, lowered under the lanes' bus where it
@@ -802,14 +851,23 @@ int32_t choose_hub_top(const HubFrameCtx& c, const ThroughPlacement& art,
     }
     int32_t rise_to = roomy_top;
     if (scaled && n > 0) {
-        // Just under the bus, the hub and the chips beside it stand below the lanes' own tap
-        // rows too.
-        const int32_t taps_bottom =
-            c.g.y_off + (int32_t)(c.g.height * kPrepYRatio) + kEntryHitMarginBottom + 1;
-        rise_to = std::min(roomy_top, LV_MAX(bus_top, taps_bottom));
+        // On the bus, as high as it runs: the lanes' drops onto it stay short.
+        rise_to = std::min(roomy_top, bus_top);
     }
     risen = true;
-    return LV_MAX(LV_MAX(rise_to, c.lanes_top), art.floor);
+    // A hub on the bus already keeps its top edge clear under the lanes' starts (hub_bus_top());
+    // past that only the numbers of the lanes over it bound it, its top edge sloping under them.
+    int32_t floor = c.lanes_top + reach;
+    if (f.hub_face) {
+        const pg::HubFace& face = *f.hub_face;
+        floor = lane_numbers_bottom(data, f, [&](int i) -> std::optional<int32_t> {
+            const float x = (float)c.g.slot_x[i];
+            if (x <= face.cx - face.half_w || x >= face.cx + face.half_w)
+                return std::nullopt;
+            return -(int32_t)std::floor(face.offset(x));
+        });
+    }
+    return LV_MAX(LV_MAX(rise_to, floor), art.floor);
 }
 } // namespace
 
@@ -860,6 +918,16 @@ LinearHubFrame compute_linear_hub_frame(const FilamentPathData& data, const Base
     const ThroughPlacement art = place_through_art(c);
     pg::MergeLaneIn bus_in[FilamentPathData::kMaxSlots];
     const int bus_n = gather_bus_starts(c, bus_in);
+    // A selector on the head gathers its lanes level at its bottom.
+    f.bus_slope = data.hub_on_toolhead ? 0.0f : lane_starts_slope(data, g, f);
+    // A hub under the unit stands on its lanes' bus, its face at the bus's slope; one on the head
+    // takes its lanes' drops into its top.
+    f.hub_on_bus = c.hub_unit;
+    if (c.hub_unit) {
+        const HubBoxShape shape = hub_section_shape(data, g, f);
+        f.hub_face = pg::HubFace{(float)shape.cx, (float)f.hub_y, (float)(shape.width / 2),
+                                 (float)(f.hub_h / 2), f.bus_slope};
+    }
     bool risen = false;
     const int32_t hub_top = choose_hub_top(c, art, bus_in, bus_n, risen);
     set_hub_top(f, hub_top);
@@ -867,8 +935,12 @@ LinearHubFrame compute_linear_hub_frame(const FilamentPathData& data, const Base
     // merges and the toolhead band sits in the clear room above the head.
     if (risen)
         place_buffer_under_unit(c, f.output_y);
-    pg::build_merge_bus(bus_in, bus_n, (float)f.center_x, (float)hub_top, hub_bus_fillet(data),
-                        f.hub_bus, hub_bus_min_drop(data));
+    if (f.hub_face) {
+        pg::build_merge_junction(bus_in, bus_n, *f.hub_face, f.hub_bus);
+    } else {
+        pg::build_merge_bus(bus_in, bus_n, (float)f.center_x, (float)hub_top, hub_bus_fillet(data),
+                            f.hub_bus, hub_bus_min_drop(data), f.bus_slope);
+    }
     // Units on the hub's other pages: a chip beside the hub, drawn with it.
     if (!data.hub_on_toolhead) {
         f.stubs[0] = {data.offpage_before > 0, data.offpage_before, data.offpage_before_drying};
@@ -877,6 +949,7 @@ LinearHubFrame compute_linear_hub_frame(const FilamentPathData& data, const Base
     // The buffer stands centered on the trunk between the hub and the head.
     if (f.has_buffer && !c.buffer_placed)
         place_buffer_under_unit(c, f.output_y);
+    place_offpage_chips(data, g, f);
     return f;
 }
 
@@ -1454,7 +1527,7 @@ BandState band_state(PathSegment sensor, PathSegment reached, bool on_active_rou
 }
 
 void band_segment(const SensorBand& band, int32_t gauge, pg::PathPoint& p0, pg::PathPoint& p1) {
-    const float h = (gauge + kBandExtra) / 2.0f - kBandThickness / 2.0f;
+    const float h = (gauge + (band.tube_wide() ? 0 : kBandExtra)) / 2.0f - kBandThickness / 2.0f;
     const float nx = -band.tangent.y;
     const float ny = band.tangent.x;
     p0 = {band.at.x - nx * h, band.at.y - ny * h};
@@ -1485,9 +1558,41 @@ lv_color_t band_color(const SensorBand& b, const TubePalette& pal) {
     return pal.idle_wall;
 }
 
+void snap_skewed_line(pg::PathPoint& p0, pg::PathPoint& p1) {
+    const float dx = p1.x - p0.x;
+    const float dy = p1.y - p0.y;
+    if (std::fabs(dx) < 1e-3f || std::fabs(dy) < 1e-3f)
+        return;
+    const bool flat = std::fabs(dx) >= std::fabs(dy);
+    const float major = flat ? dx : dy;
+    const float k = (flat ? dy : dx) / major;
+    // The whole-pixel length near the line's whose whole-pixel rise comes closest to its slope,
+    // the nearer length breaking a tie.
+    const float len = std::fabs(major);
+    int best = 1;
+    float best_err = INFINITY;
+    for (int run = LV_MAX(1, (int)std::floor(len) - 1); run <= (int)std::ceil(len) + 1; ++run) {
+        const float err = std::fabs(std::round(k * (float)run) / (float)run - k) +
+                          1e-4f * std::fabs((float)run - len);
+        if (err < best_err) {
+            best_err = err;
+            best = run;
+        }
+    }
+    const float run = major < 0.0f ? -(float)best : (float)best;
+    const float rise = std::round(k * run);
+    const float sx = flat ? run : rise;
+    const float sy = flat ? rise : run;
+    const float cx = (p0.x + p1.x) / 2.0f;
+    const float cy = (p0.y + p1.y) / 2.0f;
+    p0 = {std::round(cx - sx / 2.0f), std::round(cy - sy / 2.0f)};
+    p1 = {p0.x + sx, p0.y + sy};
+}
+
 void draw_sensor_band(lv_layer_t* layer, const SensorBand& band, int32_t gauge, lv_color_t color) {
     pg::PathPoint p0, p1;
     band_segment(band, gauge, p0, p1);
+    snap_skewed_line(p0, p1);
     if (band.dot) {
         // A sensor drawn round, small enough to leave the art round it: a faint light halo keeps
         // it legible on a head of its own color.
@@ -1545,7 +1650,9 @@ void add_band(PathPlan& plan, BandKind kind, pg::PathPoint at, pg::PathPoint tan
         return;
     }
     plan.trunk_band_count += kind == BandKind::Trunk;
-    plan.bands[plan.band_count++] = {at, tangent, state, fill, on_box_edge};
+    SensorBand& band = plan.bands[plan.band_count++];
+    band = {at, tangent, state, fill, on_box_edge};
+    band.kind = kind;
 }
 
 // A band where the route currently ends, across its last segment.
@@ -1562,7 +1669,14 @@ Route& new_route(PathPlan& plan) {
     Route& r = plan.routes[plan.route_count++];
     r.path.clear();
     r.dropped = 0;
+    r.cut_count = 0;
     return r;
+}
+
+void cut_tube_end(Route& r, bool at_start, pg::PathPoint at, float slope, bool keep_below) {
+    if (slope == 0.0f || r.path.count == 0 || r.cut_count >= 2)
+        return;
+    r.cuts[r.cut_count++] = {at_start ? 0 : r.path.count - 1, at_start, at, slope, keep_below};
 }
 
 SpanStyle unpainted(SpanStyle s) {
@@ -1667,8 +1781,13 @@ void add_hub_output_band(PathPlan& plan, const Lane& lane, const LinearHubFrame&
     // In the box: its bottom row is the box's last (f.output_y), the band's thickness above it.
     const float y =
         in_box ? (float)f.output_y - (kHubSensorThickness - 1) / 2.0f : (float)f.output_y;
+    // A hub drawn sloped carries it along its bottom edge, tilted with it; the outlet stands at
+    // the face's center column, where that edge is at the level box's bottom row.
+    pg::PathPoint tangent{0, 1};
+    if (in_box && f.hub_face && f.hub_face->reach() > 0)
+        tangent = f.hub_face->across();
     const int before = plan.band_count;
-    add_band(plan, BandKind::Trunk, {(float)f.output_x, y}, {0, 1}, state, fill,
+    add_band(plan, BandKind::Trunk, {(float)f.output_x, y}, tangent, state, fill,
              /*on_box_edge=*/true);
     if (in_box && plan.band_count > before)
         plan.bands[plan.band_count - 1].thickness = kHubSensorThickness;
@@ -1874,10 +1993,12 @@ void plan_parallel(const FilamentPathData& data, const BaseGeometry& g, PathPlan
             // Leaving a drawn unit, the tube starts where the unit's slanted edge crosses its
             // column, and the lane's one sensor mark lies along that edge, as on a hub's lanes.
             const float start = (float)(entry_y - std::max<int32_t>(0, data.lane_entry_rise[i]));
+            const float k = unit_edge_slope(data, g);
             append_line(*r, x, start, x, top, lane.style(PathSegment::SPOOL, kParallelRunUntil));
-            const bool load = data.slot_has_load_sensor[i];
+            cut_tube_end(*r, true, {x, start}, k, true);
+            const bool load =
+                lane_load_mark(data, i, /*tube_shows_run=*/false) == LaneLoadMark::OnArtEdge;
             if (load || (data.slot_has_prep_sensor[i] && !data.art_draws_prep)) {
-                const float k = data.art_edge_slope;
                 const float norm = std::sqrt(1.0f + k * k);
                 const BandState state = data.lane_load_fault[i] ? BandState::Error
                                         : load                  ? lane.band(PathSegment::LANE)
@@ -2036,218 +2157,333 @@ void plan_mixed(const MixedFrame& f, const FilamentPathData& data, const BaseGeo
     total_dropped(out);
 }
 
+float bypass_side_tube_end(const FilamentPathData& data, const BaseGeometry& g, float card_x) {
+    if (data.bypass_rim_x < 0)
+        return card_x;
+    // The tube is open where it meets the spool: its square end stops a pixel short of the rim.
+    return std::max(card_x, (float)(g.x_off + data.bypass_rim_x - 1));
+}
+
+namespace {
+/// What every step of a LINEAR/HUB plan reads: the frame, and what it decides for the whole path.
+struct HubPlanCtx {
+    const LinearHubFrame& f;
+    const FilamentPathData& data;
+    const BaseGeometry& g;
+    PathPlan& out;
+    lv_color_t bg;
+    bool linear;
+    bool on_head;
+    int active;
+    bool feeds; // a hub that feeds no toolhead ends there: no trunk, buffer or bypass
+    bool bypass;
+    bool bypass_on_trunk; // on the head the merge point sits above the head hub, off the trunk
+    bool bare;
+    bool bypass_owns;
+    Lane bypass_lane; // the bypass filament's own route takes an AMS lane's error rules
+    const Lane* bypass_owner;
+    float hub_top; // box edges in whole pixels, as the boxes are drawn
+    float hub_bot;
+    float cx;
+};
+
+HubPlanCtx hub_plan_ctx(const LinearHubFrame& f, const FilamentPathData& data,
+                        const BaseGeometry& g, PathPlan& out) {
+    const bool linear = data.topology == static_cast<int>(PathTopology::LINEAR);
+    const int n = LV_MIN(data.slot_count, FilamentPathData::kMaxSlots);
+    const bool bypass = data.show_bypass && data.feeds_toolhead;
+    const bool on_head = data.hub_on_toolhead && !linear;
+    const bool bypass_on_trunk = bypass && !on_head;
+    HubPlanCtx c{f,
+                 data,
+                 g,
+                 out,
+                 data.theme.color_bg,
+                 linear,
+                 on_head,
+                 (data.active_slot >= 0 && data.active_slot < n) ? data.active_slot : -1,
+                 data.feeds_toolhead,
+                 bypass,
+                 bypass_on_trunk,
+                 hub_is_bare(data),
+                 bypass_on_trunk && data.bypass_active,
+                 Lane{data.bypass_active ? PathSegment::NOZZLE : PathSegment::NONE,
+                      data.bypass_active, data.bypass_active ? f.error_seg : PathSegment::NONE,
+                      lv_color_hex(data.bypass_color), data.theme.color_bg},
+                 nullptr,
+                 (float)(f.hub_y - f.hub_h / 2),
+                 (float)f.output_y,
+                 (float)f.center_x};
+    return c;
+}
+
+/// A lane's run along its bus waypoints @p pts into the hub: on a hub standing on the bus, down
+/// onto it and along it to the hub's side face, the rest inside the hub to its center and down
+/// to its outlet; on a hub on the head, its drop into the hub's top. Inside the hub the tube is
+/// hidden under the box; a lone lane's tube runs on, drawn, where a hub box would stand. False
+/// for a lane that ends at the hub: only the lane that goes on runs through it. @p to_inlet: what
+/// fills the run up to the hub's inlet (the hub sensor's reading, or the lane's load sensor where
+/// that stands at the inlet).
+bool route_into_hub(const HubPlanCtx& c, Route& r, const pg::PathPoint* pts, const Lane& lane,
+                    PathSegment to_hub, PathSegment to_inlet) {
+    const LinearHubFrame& f = c.f;
+    const FilamentPathData& data = c.data;
+    const bool bare = c.bare;
+    const float cx = c.cx, hub_top = c.hub_top, hub_bot = c.hub_bot;
+    if (bare && f.hub_face) {
+        // No hub box stands here: the lone lane drops to the bus's row, turns along it to the
+        // trunk's column and down it, filleted at both corners, in the hub's style past the
+        // place the hub would stand.
+        const pg::PathPoint run[4] = {pts[0], {pts[0].x, pts[3].y}, {cx, pts[3].y}, {cx, hub_bot}};
+        pg::FilamentPath whole, head, tail;
+        pg::route_polyline_filleted(whole, run, 4, hub_bus_fillet(data));
+        pg::split_path(whole, pg::path_project(whole, pts[3], nullptr), head, tail);
+        route_append(r, head, lane.style(PathSegment::LANE, to_inlet));
+        route_append(r, tail, lane.style(PathSegment::HUB, to_hub));
+        return lane.on;
+    }
+    const int shown = f.hub_face ? 3 : 4;
+    pg::FilamentPath bus;
+    pg::route_polyline_filleted(bus, pts, shown, hub_bus_fillet(data));
+    route_append(r, bus, lane.style(PathSegment::LANE, f.hub_face ? to_inlet : to_hub));
+    // A drop into a sheared face's top edge is cut along it; one into its side, a plumb
+    // edge, stays level.
+    if (f.hub_face && f.hub_face->reach() > 0 && pts[1].x == pts[2].x)
+        cut_tube_end(r, false, {pts[2].x, f.hub_face->edge_y(pts[2].x, -1)}, f.hub_face->slope,
+                     false);
+    if (!bare && !lane.on)
+        return false;
+    const SpanStyle inside = bare ? lane.style(PathSegment::HUB, to_hub)
+                                  : unpainted(lane.style(PathSegment::HUB, to_hub));
+    if (f.hub_face) {
+        append_line(r, pts[2].x, pts[2].y, pts[3].x, pts[3].y, inside);
+        append_line(r, pts[3].x, pts[3].y, cx, hub_bot, inside);
+    } else {
+        append_line(r, pts[3].x, hub_top, cx, hub_bot, inside);
+    }
+    return lane.on;
+}
+
+/// The sensor mark where lane @p i leaves the unit. Leaving a drawn unit, a lane shows one: a
+/// short marker where its tube leaves the unit, lying along the unit's bottom edge as drawn. It
+/// stands for the load sensor, or for the prep sensor where the lane has no load sensor and the
+/// art draws no prep region; the lane's color while it sees filament, red on a fault, plain
+/// while empty. A lane with neither sensor has no mark. Without a drawing the prep sensor is a
+/// band across the tube.
+void add_lane_start_marks(const HubPlanCtx& c, int i, const Lane& lane, lv_color_t color,
+                          LaneLoadMark load_mark, float start_y, float band_y) {
+    const FilamentPathData& data = c.data;
+    const float x = (float)c.g.slot_x[i];
+    const BandState prep = lane.band(PathSegment::PREP);
+    if (data.art_sensors) {
+        // The mark where the lane leaves the drawing stands for its load sensor where that
+        // stands there, else for its prep sensor.
+        const bool load = load_mark == LaneLoadMark::OnArtEdge;
+        const bool prep_mark = !load && data.slot_has_prep_sensor[i] && !data.art_draws_prep;
+        if (load || prep_mark) {
+            const float k = lane_starts_slope(data, c.g, c.f);
+            const float norm = std::sqrt(1.0f + k * k);
+            // A prep fault the art cannot show reddens the one mark too.
+            const bool prep_fault = prep == BandState::Error && !data.art_draws_prep;
+            const BandState state = data.lane_load_fault[i] || prep_fault ? BandState::Error
+                                    : load ? lane.band(PathSegment::LANE)
+                                           : prep;
+            add_band(c.out, BandKind::Lane, {x, start_y}, {-k / norm, 1.0f / norm}, state, color,
+                     false);
+        }
+    } else if (data.slot_has_prep_sensor[i]) {
+        add_band(c.out, BandKind::Lane, {x, band_y}, {0, 1}, prep, color,
+                 c.f.prep_on_box_edge && band_y == start_y);
+    }
+}
+
+/// Lane @p i's route: from where it leaves the unit, its sensor marks, down to and into the hub,
+/// and on down the trunk where it is the lane that goes on.
+void plan_hub_lane(const HubPlanCtx& c, int i) {
+    const LinearHubFrame& f = c.f;
+    const FilamentPathData& data = c.data;
+    const BaseGeometry& g = c.g;
+    PathPlan& out = c.out;
+    const bool linear = c.linear, on_head = c.on_head, feeds = c.feeds;
+    const bool bypass_on_trunk = c.bypass_on_trunk;
+    const Lane* bypass_owner = c.bypass_owner;
+    const int active = c.active;
+    const lv_color_t bg = c.bg;
+    const float hub_top = c.hub_top, hub_bot = c.hub_bot;
+    const SlotRenderState& s = f.states[i];
+    const Lane lane{s.has_filament ? s.segment : PathSegment::NONE, i == active,
+                    lane_error(s, i == active, f.error_seg), s.color, bg};
+    const float x = (float)g.slot_x[i];
+    Route& r = new_route(out);
+
+    const bool straight = f.rail.w == 0 && f.through.w == 0;
+    const float start_y = (float)lane_start_y(data, f, i);
+    const float band_y = (float)lane_band_y(data, f, i);
+    // Each span fills only once the sensor at its far end reads filament: the prep sensor,
+    // the load sensor where the tube shows one, then the hub's output sensor.
+    // A load sensor at the hub's inlet (an ACE lane staged at the hub) fills the lane's whole
+    // run up to the hub; one at the lane's exit stands on the tube there.
+    const LaneLoadMark load_mark = lane_load_mark(data, i, !linear && f.through.w == 0);
+    const bool load_at_hub = load_mark == LaneLoadMark::FillsToInlet;
+    const bool load_on_tube = load_mark == LaneLoadMark::OnTube;
+    const PathSegment to_hub = data.has_hub_sensor ? PathSegment::OUTPUT : PathSegment::HUB;
+    const PathSegment to_load = load_on_tube ? PathSegment::LANE : to_hub;
+    const PathSegment to_inlet = load_at_hub ? PathSegment::LANE : to_hub;
+    // The lane whose strand reached past the hub tops the shared bus, the loaded lane's
+    // first: a stuck strand shows over an empty lane that is merely selected.
+    if (is_segment_active(to_hub, lane.reached) && (out.top_route < 0 || i == active))
+        out.top_route = out.route_count - 1;
+    append_line(r, x, start_y, x, band_y,
+                lane.style(PathSegment::SPOOL,
+                           data.slot_has_prep_sensor[i] ? PathSegment::PREP : PathSegment::SPOOL));
+    // Leaving the unit along its slanted edge, the tube's end is cut along it.
+    cut_tube_end(r, true, {x, start_y}, lane_starts_slope(data, g, f), true);
+    add_lane_start_marks(c, i, lane, s.color, load_mark, start_y, band_y);
+    // A hub lane's bus starts at its band's foot; a selector's lanes run on to its row.
+    const bool bus_lane = straight && !linear && !on_head;
+    if (straight && !bus_lane)
+        append_line(r, x, band_y, x, (float)f.prep_y, lane.style(PathSegment::LANE, to_load));
+
+    if (linear && f.rail.w > 0) {
+        // Each lane bends in above the art to its gate and goes in behind the art's face.
+        const pg::PathPoint in = route_to_inlet(r, data, f.rail, i, x, (float)f.prep_band_y,
+                                                lane.style(PathSegment::LANE, to_hub));
+        if (!lane.on)
+            return;
+        append_line(r, in.x, in.y, (float)f.output_x, (float)f.output_y,
+                    unpainted(lane.style(PathSegment::HUB, to_hub)));
+    } else if (f.through.w > 0) {
+        // Into the unit's art and out of its own outlet, then down onto the bus to the hub.
+        route_into_art(r, data, f.through, i, x, (float)f.prep_band_y,
+                       lane.style(PathSegment::LANE, to_hub));
+        if (!route_into_hub(c, r, f.hub_bus[i].pts, lane, to_hub, to_inlet))
+            return;
+    } else if (linear) {
+        append_line(r, x, (float)f.prep_y, x, hub_top, lane.style(PathSegment::LANE, to_hub));
+        if (!lane.on)
+            return;
+        // Hidden through the selector, as through a hub: drawn over it, the tube would cross
+        // the bar's label.
+        append_line(r, x, hub_top, (float)f.output_x, hub_bot,
+                    unpainted(lane.style(PathSegment::HUB, to_hub)));
+    } else {
+        pg::PathPoint pts[4] = {f.hub_bus[i].pts[0], f.hub_bus[i].pts[1], f.hub_bus[i].pts[2],
+                                f.hub_bus[i].pts[3]};
+        // The lane's load sensor sits midway down its straight run below
+        // the prep sensor (to the selector, or to its corner onto the bus).
+        const bool load_band = load_on_tube;
+        if (on_head && data.art_sensors) {
+            // The unit's drawing shows its own selector: each tube runs unbroken from its
+            // outlet down to the combiner on the head.
+            append_line(r, x, (float)f.prep_y, x, pts[0].y, lane.style(PathSegment::LANE, to_hub));
+        } else if (on_head) {
+            const int32_t sel_top_px = f.selector_y - f.hub_h / 2;
+            const float sel_top = (float)sel_top_px;
+            if (load_band) {
+                const float load_y = load_band_y(f, sel_top);
+                append_line(r, x, (float)f.prep_y, x, load_y, lane.style(PathSegment::LANE));
+                add_band_at_end(out, BandKind::Lane, r, lane.band(PathSegment::LANE), s.color);
+                append_line(r, x, load_y, x, sel_top, lane.style(PathSegment::LANE, to_hub));
+            } else {
+                append_line(r, x, (float)f.prep_y, x, sel_top,
+                            lane.style(PathSegment::LANE, to_hub));
+            }
+            append_line(r, x, sel_top, x, pts[0].y,
+                        unpainted(lane.style(PathSegment::LANE, to_hub)));
+        } else {
+            if (!bus_lane)
+                pts[0].y = (float)f.prep_y;
+            if (load_band) {
+                const float load_y =
+                    bus_lane ? (pts[0].y + pts[1].y) / 2 : load_band_y(f, pts[1].y);
+                append_line(r, x, pts[0].y, x, load_y, lane.style(PathSegment::LANE));
+                add_band_at_end(out, BandKind::Lane, r, lane.band(PathSegment::LANE), s.color);
+                pts[0].y = load_y;
+            }
+        }
+        if (!route_into_hub(c, r, pts, lane, to_hub, to_inlet))
+            return;
+    }
+
+    out.active_route = i;
+    if (feeds)
+        append_trunk(out, r, lane, f, data, bypass_on_trunk, bypass_owner);
+    else
+        add_hub_output_band(out, lane, f, data);
+}
+
+/// With nothing loaded, the trunk no lane owns: it still shows an error at its sensors, and the
+/// hub sensor reading a strand no lane owns (stuck after a failed load or unload) at its band.
+void plan_idle_trunk(const HubPlanCtx& c) {
+    const LinearHubFrame& f = c.f;
+    const FilamentPathData& data = c.data;
+    PathPlan& out = c.out;
+    const lv_color_t bg = c.bg;
+    const bool feeds = c.feeds, bypass_on_trunk = c.bypass_on_trunk;
+    const Lane* bypass_owner = c.bypass_owner;
+    // Nothing loaded owns the trunk. It still shows an error at its
+    // sensors, and the hub sensor reading a strand no lane owns (stuck
+    // after a failed load or unload) shows at that sensor's band.
+    const bool parked = data.has_hub_sensor && data.hub_sensor_triggered;
+    const Lane idle{parked ? PathSegment::OUTPUT : PathSegment::NONE, false, f.error_seg,
+                    f.idle_color, bg};
+    if (feeds) {
+        out.trunk_route = out.route_count;
+        Route& r = new_route(out);
+        append_trunk(out, r, idle, f, data, bypass_on_trunk, bypass_owner);
+    } else {
+        add_hub_output_band(out, idle, f, data);
+    }
+}
+
+/// The bypass spool's route to its merge on the trunk, and on down it where the bypass owns it.
+void plan_bypass_route(const HubPlanCtx& c) {
+    const LinearHubFrame& f = c.f;
+    const FilamentPathData& data = c.data;
+    const BaseGeometry& g = c.g;
+    PathPlan& out = c.out;
+    const Lane& bypass_lane = c.bypass_lane;
+    const bool bypass_owns = c.bypass_owns;
+    const float cx = c.cx;
+    const float merge_y = (float)f.bypass_merge_y;
+    const float spool_x = (float)bypass_feed_x(data, g.x_off, g.width);
+    out.bypass_route = out.route_count;
+    Route& b = new_route(out);
+    // Spool → merge carries the SPOOL tag: no AMS error lands on it.
+    if (data.bypass_side_entry) {
+        append_line(b, bypass_side_tube_end(data, g, spool_x), merge_y, cx, merge_y,
+                    bypass_lane.style(PathSegment::SPOOL));
+    } else
+        append_bypass_feed(b, spool_x, merge_y, cx, bypass_lane.style(PathSegment::SPOOL));
+    if (bypass_owns) {
+        append_line(b, cx, merge_y, cx, (float)f.toolhead_y,
+                    bypass_lane.style(PathSegment::TOOLHEAD));
+        if (data.has_toolhead_sensor)
+            add_band_at_end(out, BandKind::Trunk, b, bypass_lane.band(PathSegment::TOOLHEAD),
+                            bypass_lane.color);
+        append_line(b, cx, (float)f.toolhead_y, cx, (float)f.inlet_y,
+                    bypass_lane.style(PathSegment::NOZZLE));
+    }
+}
+} // namespace
+
 void plan_linear_hub(const LinearHubFrame& f, const FilamentPathData& data, const BaseGeometry& g,
                      PathPlan& out) {
     reset_plan(out);
-
-    const lv_color_t bg = data.theme.color_bg;
-    const bool linear = data.topology == static_cast<int>(PathTopology::LINEAR);
-    const bool on_head = data.hub_on_toolhead && !linear;
-    const int n = LV_MIN(data.slot_count, FilamentPathData::kMaxSlots);
-    const int active = (data.active_slot >= 0 && data.active_slot < n) ? data.active_slot : -1;
-    // A hub that feeds no toolhead ends there: no trunk, buffer or bypass below it.
-    const bool feeds = data.feeds_toolhead;
-    const bool bypass = data.show_bypass && feeds;
-    // On-toolhead the merge point sits above the head hub, off the trunk.
-    const bool bypass_on_trunk = bypass && !on_head;
-    const bool bare = hub_is_bare(data);
-    const bool bypass_owns = bypass_on_trunk && data.bypass_active;
-    // The bypass filament reached the nozzle; on its own route it takes the
-    // same error rules as an AMS lane.
-    const Lane bypass_lane{data.bypass_active ? PathSegment::NOZZLE : PathSegment::NONE,
-                           data.bypass_active, data.bypass_active ? f.error_seg : PathSegment::NONE,
-                           lv_color_hex(data.bypass_color), data.theme.color_bg};
-    const Lane* bypass_owner = bypass_owns ? &bypass_lane : nullptr;
-    // Box edges in whole pixels, as the boxes are drawn.
-    const int32_t hub_top_px = f.hub_y - f.hub_h / 2;
-    const float hub_top = (float)hub_top_px;
-    const float hub_bot = (float)f.output_y;
-    const float cx = (float)f.center_x;
+    HubPlanCtx c = hub_plan_ctx(f, data, g, out);
+    c.bypass_owner = c.bypass_owns ? &c.bypass_lane : nullptr;
 
     // The buffer sits on the bowden, which fills only once the toolhead sensor reads.
     out.buffer_has_filament =
-        active >= 0 && !data.bypass_active && is_segment_active(PathSegment::TOOLHEAD, f.fil_seg);
+        c.active >= 0 && !data.bypass_active && is_segment_active(PathSegment::TOOLHEAD, f.fil_seg);
     out.buffer_fill = f.active_color;
 
-    for (int i = 0; i < n; i++) {
-        const SlotRenderState& s = f.states[i];
-        const Lane lane{s.has_filament ? s.segment : PathSegment::NONE, i == active,
-                        lane_error(s, i == active, f.error_seg), s.color, bg};
-        const float x = (float)g.slot_x[i];
-        Route& r = new_route(out);
-
-        const bool straight = f.rail.w == 0 && f.through.w == 0;
-        const float start_y = (float)lane_start_y(data, f, i);
-        const float band_y = (float)lane_band_y(data, f, i);
-        // Each span fills only once the sensor at its far end reads filament: the prep sensor,
-        // the load sensor where the tube shows one, then the hub's output sensor.
-        const bool load_on_tube =
-            data.slot_has_load_sensor[i] && !data.art_sensors && !linear && f.through.w == 0;
-        const PathSegment to_hub = data.has_hub_sensor ? PathSegment::OUTPUT : PathSegment::HUB;
-        const PathSegment to_load = load_on_tube ? PathSegment::LANE : to_hub;
-        // The lane whose strand reached past the hub tops the shared bus, the loaded lane's
-        // first: a stuck strand shows over an empty lane that is merely selected.
-        if (is_segment_active(to_hub, lane.reached) && (out.top_route < 0 || i == active))
-            out.top_route = out.route_count - 1;
-        append_line(r, x, start_y, x, band_y,
-                    lane.style(PathSegment::SPOOL, data.slot_has_prep_sensor[i]
-                                                       ? PathSegment::PREP
-                                                       : PathSegment::SPOOL));
-        // Leaving a drawn unit, a lane shows one sensor mark: a short marker where its tube
-        // leaves the unit, lying along the unit's bottom edge as drawn. It stands for the load
-        // sensor, or for the prep sensor where the lane has no load sensor and the art draws
-        // no prep region; the lane's color while it sees filament, red on a fault, plain
-        // while empty. A lane with neither sensor has no mark. Without a drawing the prep
-        // sensor is a band across the tube.
-        const BandState prep = lane.band(PathSegment::PREP);
-        if (data.art_sensors) {
-            const bool load = data.slot_has_load_sensor[i];
-            const bool prep_mark = !load && data.slot_has_prep_sensor[i] && !data.art_draws_prep;
-            if (load || prep_mark) {
-                const float k = data.art_edge_slope;
-                const float norm = std::sqrt(1.0f + k * k);
-                // A prep fault the art cannot show reddens the one mark too.
-                const bool prep_fault = prep == BandState::Error && !data.art_draws_prep;
-                const BandState state = data.lane_load_fault[i] || prep_fault ? BandState::Error
-                                        : load ? lane.band(PathSegment::LANE)
-                                               : prep;
-                add_band(out, BandKind::Lane, {x, start_y}, {-k / norm, 1.0f / norm}, state,
-                         s.color, false);
-            }
-        } else if (data.slot_has_prep_sensor[i]) {
-            add_band(out, BandKind::Lane, {x, band_y}, {0, 1}, prep, s.color,
-                     f.prep_on_box_edge && band_y == start_y);
-        }
-        // A hub lane's bus starts at its band's foot; a selector's lanes run on to its row.
-        const bool bus_lane = straight && !linear && !on_head;
-        if (straight && !bus_lane)
-            append_line(r, x, band_y, x, (float)f.prep_y, lane.style(PathSegment::LANE, to_load));
-
-        if (linear && f.rail.w > 0) {
-            // Each lane bends in above the art to its gate and goes in behind the art's face.
-            const pg::PathPoint in = route_to_inlet(r, data, f.rail, i, x, (float)f.prep_band_y,
-                                                    lane.style(PathSegment::LANE, to_hub));
-            if (!lane.on)
-                continue;
-            append_line(r, in.x, in.y, (float)f.output_x, (float)f.output_y,
-                        unpainted(lane.style(PathSegment::HUB, to_hub)));
-        } else if (f.through.w > 0) {
-            // Into the unit's art and out of its own outlet, then down onto the bus to the hub.
-            route_into_art(r, data, f.through, i, x, (float)f.prep_band_y,
-                           lane.style(PathSegment::LANE, to_hub));
-            pg::FilamentPath bus;
-            pg::route_polyline_filleted(bus, f.hub_bus[i].pts, 4, hub_bus_fillet(data));
-            route_append(r, bus, lane.style(PathSegment::LANE, to_hub));
-            if (bare)
-                append_line(r, f.hub_bus[i].pts[3].x, hub_top, cx, hub_bot,
-                            lane.style(PathSegment::HUB, to_hub));
-            if (!lane.on)
-                continue;
-            if (!bare)
-                append_line(r, f.hub_bus[i].pts[3].x, hub_top, cx, hub_bot,
-                            unpainted(lane.style(PathSegment::HUB, to_hub)));
-        } else if (linear) {
-            append_line(r, x, (float)f.prep_y, x, hub_top, lane.style(PathSegment::LANE, to_hub));
-            if (!lane.on)
-                continue;
-            // Hidden through the selector, as through a hub: drawn over it, the tube would cross
-            // the bar's label.
-            append_line(r, x, hub_top, (float)f.output_x, hub_bot,
-                        unpainted(lane.style(PathSegment::HUB, to_hub)));
-        } else {
-            pg::PathPoint pts[4] = {f.hub_bus[i].pts[0], f.hub_bus[i].pts[1], f.hub_bus[i].pts[2],
-                                    f.hub_bus[i].pts[3]};
-            // The lane's load sensor sits midway down its straight run below
-            // the prep sensor (to the selector, or to its corner onto the bus).
-            const bool load_band = data.slot_has_load_sensor[i] && !data.art_sensors;
-            if (on_head && data.art_sensors) {
-                // The unit's drawing shows its own selector: each tube runs unbroken from its
-                // outlet down to the combiner on the head.
-                append_line(r, x, (float)f.prep_y, x, pts[0].y,
-                            lane.style(PathSegment::LANE, to_hub));
-            } else if (on_head) {
-                const int32_t sel_top_px = f.selector_y - f.hub_h / 2;
-                const float sel_top = (float)sel_top_px;
-                if (load_band) {
-                    const float load_y = load_band_y(f, sel_top);
-                    append_line(r, x, (float)f.prep_y, x, load_y, lane.style(PathSegment::LANE));
-                    add_band_at_end(out, BandKind::Lane, r, lane.band(PathSegment::LANE), s.color);
-                    append_line(r, x, load_y, x, sel_top, lane.style(PathSegment::LANE, to_hub));
-                } else {
-                    append_line(r, x, (float)f.prep_y, x, sel_top,
-                                lane.style(PathSegment::LANE, to_hub));
-                }
-                append_line(r, x, sel_top, x, pts[0].y,
-                            unpainted(lane.style(PathSegment::LANE, to_hub)));
-            } else {
-                if (!bus_lane)
-                    pts[0].y = (float)f.prep_y;
-                if (load_band) {
-                    const float load_y =
-                        bus_lane ? (pts[0].y + pts[1].y) / 2 : load_band_y(f, pts[1].y);
-                    append_line(r, x, pts[0].y, x, load_y, lane.style(PathSegment::LANE));
-                    add_band_at_end(out, BandKind::Lane, r, lane.band(PathSegment::LANE), s.color);
-                    pts[0].y = load_y;
-                }
-            }
-            pg::FilamentPath bus;
-            pg::route_polyline_filleted(bus, pts, 4, hub_bus_fillet(data));
-            route_append(r, bus, lane.style(PathSegment::LANE, to_hub));
-            // A lone lane's tube runs on, drawn, where a hub box would stand.
-            if (bare)
-                append_line(r, pts[3].x, hub_top, cx, hub_bot,
-                            lane.style(PathSegment::HUB, to_hub));
-            if (!lane.on)
-                continue;
-            if (!bare)
-                append_line(r, pts[3].x, hub_top, cx, hub_bot,
-                            unpainted(lane.style(PathSegment::HUB, to_hub)));
-        }
-
-        out.active_route = i;
-        if (feeds)
-            append_trunk(out, r, lane, f, data, bypass_on_trunk, bypass_owner);
-        else
-            add_hub_output_band(out, lane, f, data);
-    }
-
-    if (active < 0) {
-        // Nothing loaded owns the trunk. It still shows an error at its
-        // sensors, and the hub sensor reading a strand no lane owns (stuck
-        // after a failed load or unload) shows at that sensor's band.
-        const bool parked = data.has_hub_sensor && data.hub_sensor_triggered;
-        const Lane idle{parked ? PathSegment::OUTPUT : PathSegment::NONE, false, f.error_seg,
-                        f.idle_color, bg};
-        if (feeds) {
-            out.trunk_route = out.route_count;
-            Route& r = new_route(out);
-            append_trunk(out, r, idle, f, data, bypass_on_trunk, bypass_owner);
-        } else {
-            add_hub_output_band(out, idle, f, data);
-        }
-    }
-
-    if (bypass) {
-        const float merge_y = (float)f.bypass_merge_y;
-        const float spool_x = (float)bypass_feed_x(data, g.x_off, g.width);
-        out.bypass_route = out.route_count;
-        Route& b = new_route(out);
-        // Spool → merge carries the SPOOL tag: no AMS error lands on it.
-        if (data.bypass_side_entry)
-            append_line(b, spool_x, merge_y, cx, merge_y, bypass_lane.style(PathSegment::SPOOL));
-        else
-            append_bypass_feed(b, spool_x, merge_y, cx, bypass_lane.style(PathSegment::SPOOL));
-        if (bypass_owns) {
-            append_line(b, cx, merge_y, cx, (float)f.toolhead_y,
-                        bypass_lane.style(PathSegment::TOOLHEAD));
-            if (data.has_toolhead_sensor)
-                add_band_at_end(out, BandKind::Trunk, b, bypass_lane.band(PathSegment::TOOLHEAD),
-                                bypass_lane.color);
-            append_line(b, cx, (float)f.toolhead_y, cx, (float)f.inlet_y,
-                        bypass_lane.style(PathSegment::NOZZLE));
-        }
-    }
-
+    for (int i = 0; i < LV_MIN(data.slot_count, FilamentPathData::kMaxSlots); i++)
+        plan_hub_lane(c, i);
+    if (c.active < 0)
+        plan_idle_trunk(c);
+    if (c.bypass)
+        plan_bypass_route(c);
     total_dropped(out);
 }
 
@@ -2262,6 +2498,95 @@ LaneStyle lane_style_for(const SpanStyle& s, const TubePalette& pal) {
     return {wall, s.bore, pal.bg, pal.gauge, s.wall == TubeWall::Active};
 }
 
+/// The clips that together cover what a tube cut at @p cut keeps within @p clip, its end in
+/// column @p x and @p half columns either side: everything past the edge's farthest row, then
+/// each run of columns the edge crosses at one row, down (or up) to that row. They never overlap.
+int cut_keep_rects(const TubeCut& cut, float x, int32_t half, const lv_area_t& clip, lv_area_t* out,
+                   int max_out) {
+    const int32_t c0 = (int32_t)std::floor(x) - half;
+    const int32_t c1 = (int32_t)std::floor(x) + half;
+    int32_t lo = INT32_MAX, hi = INT32_MIN;
+    for (int32_t c = c0; c <= c1; ++c) {
+        lo = std::min(lo, cut.row(c));
+        hi = std::max(hi, cut.row(c));
+    }
+    int count = 0;
+    const auto add = [&](lv_area_t a) {
+        if (count < max_out && lv_area_intersect(&a, &a, &clip))
+            out[count++] = a;
+    };
+    if (cut.keep_below)
+        add({clip.x1, hi, clip.x2, clip.y2});
+    else
+        add({clip.x1, clip.y1, clip.x2, lo - 1});
+    for (int32_t c = c0; c <= c1;) {
+        const int32_t row = cut.row(c);
+        int32_t e = c;
+        while (e + 1 <= c1 && cut.row(e + 1) == row)
+            ++e;
+        if (cut.keep_below && row < hi)
+            add({c, row, e, hi - 1});
+        else if (!cut.keep_below && row > lo)
+            add({c, lo, e, row - 1});
+        c = e + 1;
+    }
+    return count;
+}
+
+/// Strokes @p sub with its open ends at @p cuts cut along their edges: each cut end runs on past
+/// its edge, and the stroke is drawn once in each clip of what every cut keeps, so no pixel is
+/// painted twice. A cut only takes a straight end; an arc's end stays as it is.
+void stroke_cut(lv_layer_t* layer, pg::FilamentPath sub, const TubePass* passes, int n,
+                bool open_start, bool open_end, const TubeCut* const* cuts, int cut_count) {
+    int32_t width = 0;
+    for (int i = 0; i < n; ++i)
+        width = std::max(width, passes[i].width);
+    const int32_t half = width / 2 + 2;
+    // One per column the end spans, at most, and the whole tube past the edge.
+    constexpr int kMaxRects = 64;
+    lv_area_t keep[2][kMaxRects];
+    int keep_n[2] = {0, 0};
+    int used = 0;
+    const lv_area_t clip = layer->_clip_area;
+    for (int k = 0; k < cut_count; ++k) {
+        const TubeCut& cut = *cuts[k];
+        pg::PathSeg& seg = cut.at_start ? sub.segs[0] : sub.segs[sub.count - 1];
+        const float dx = seg.p1.x - seg.p0.x;
+        const float dy = seg.p1.y - seg.p0.y;
+        const float len = std::sqrt(dx * dx + dy * dy);
+        if (seg.type != pg::PathSeg::LINE || len <= 0.0f)
+            continue;
+        const float end_x = cut.at_start ? seg.p0.x : seg.p1.x;
+        const float past = std::fabs(cut.slope) * (float)half + 2.0f;
+        if (cut.at_start)
+            seg.p0 = {seg.p0.x - dx / len * past, seg.p0.y - dy / len * past};
+        else
+            seg.p1 = {seg.p1.x + dx / len * past, seg.p1.y + dy / len * past};
+        keep_n[used] = cut_keep_rects(cut, end_x, half, clip, keep[used], kMaxRects);
+        ++used;
+    }
+    const auto draw_in = [&](const lv_area_t& a) {
+        layer->_clip_area = a;
+        stroke_path(layer, sub, passes, n, open_start, open_end);
+    };
+    if (used == 0) {
+        stroke_path(layer, sub, passes, n, open_start, open_end);
+        return;
+    }
+    for (int i = 0; i < keep_n[0]; ++i) {
+        if (used == 1) {
+            draw_in(keep[0][i]);
+            continue;
+        }
+        for (int j = 0; j < keep_n[1]; ++j) {
+            lv_area_t both;
+            if (lv_area_intersect(&both, &keep[0][i], &keep[1][j]))
+                draw_in(both);
+        }
+    }
+    layer->_clip_area = clip;
+}
+
 void stroke_layer(lv_layer_t* layer, const Route& r, const Stroke& st, const TubePalette& pal,
                   TubeLayer which, bool simple) {
     TubePass passes[2];
@@ -2271,7 +2596,23 @@ void stroke_layer(lv_layer_t* layer, const Route& r, const Stroke& st, const Tub
     pg::FilamentPath sub;
     for (int i = st.first; i < st.end; i++)
         sub.segs[sub.count++] = r.path.segs[i];
-    stroke_path(layer, sub, passes, n);
+    // Where the tube meets a part (a route's own end: the unit it leaves, the head or spool it
+    // reaches; or a box it goes on into unseen) it is open; where it goes on in another style
+    // it joins round.
+    const bool open_start = st.first == 0 || !r.style[st.first - 1].painted;
+    const bool open_end = st.end == r.path.count || !r.style[st.end].painted;
+    const TubeCut* cuts[2];
+    int cut_count = 0;
+    for (int i = 0; i < r.cut_count; ++i) {
+        const TubeCut& cut = r.cuts[i];
+        if ((cut.at_start && open_start && cut.seg == st.first) ||
+            (!cut.at_start && open_end && cut.seg == st.end - 1))
+            cuts[cut_count++] = &cut;
+    }
+    if (cut_count > 0)
+        stroke_cut(layer, sub, passes, n, open_start, open_end, cuts, cut_count);
+    else
+        stroke_path(layer, sub, passes, n, open_start, open_end);
 }
 
 void paint_bands(lv_layer_t* layer, const PathPlan& plan, const TubePalette& pal,

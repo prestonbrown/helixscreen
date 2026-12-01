@@ -13,6 +13,7 @@
 #include "ui_ams_slot_layout.h"
 #include "ui_bypass_spool_widget.h"
 #include "ui_filament_path_canvas.h"
+#include "ui_spool_canvas.h"
 #include "ui_toolhead_view.h"
 #include "ui_unit_art.h"
 #include "ui_utils.h"
@@ -21,6 +22,7 @@
 #include "ams_state.h"
 #include "ams_tray_projection.h"
 #include "core/update_queue.h"
+#include "filament_variants.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "helix/ui/text_metrics.h"
 #include "panel_widget_size.h"
@@ -33,6 +35,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -40,6 +43,18 @@ using helix::ui::ams_tray::s_tray;
 namespace tray = helix::ui::tray;
 
 namespace helix::ui::ams_detail_layout {
+
+/// The column the unit view and its path stand in, or null where they have none: the AMS
+/// panel's column (a single unit), or the overview's page for one unit.
+lv_obj_t* view_column(lv_obj_t* from) {
+    for (lv_obj_t* o = from; o; o = lv_obj_get_parent(o)) {
+        const char* name = lv_obj_get_name(o);
+        if (name && (std::strcmp(name, "left_column") == 0 ||
+                     std::strcmp(name, "unit_detail_container") == 0))
+            return o;
+    }
+    return nullptr;
+}
 
 namespace {
 /// A drawn unit too tall for the path below it at full size takes smaller spools: the size
@@ -70,11 +85,11 @@ bool same_key(const SpoolHeightCap& a, const SpoolHeightCap& b) {
  *
  * The loop: the panel lays the unit out at spool_for(); ams_detail_sync_lane_entry() measures
  * the path and asks fit_*(); a true answer makes the panel lay the unit's slots out again
- * (AmsPanel::create_slots(), AmsOverviewPanel::create_detail_slots()). It ends because each answer
- * moves toward a size that stays: without a view scale the cap only ever falls for one row; with
- * one, a size once seen too tall is never grown back to, a size the row draws a pixel off counts as
- * settled, and a settled row stays until its path no longer fits. The panel's pass limit
- * (kAmsDetailMaxRelayoutPasses) bounds it whatever the drawing does.
+ * (AmsPanel::create_slots(), AmsOverviewPanel::create_detail_slots()). It ends because each
+ * answer moves toward a size that stays: without a view scale the cap only ever falls for one
+ * row; with one, a size once seen too tall is never grown back to, a size the row draws a pixel
+ * off counts as settled, and a settled row stays until its path no longer fits. The panel's
+ * pass limit (kAmsDetailMaxRelayoutPasses) bounds it whatever the drawing does.
  *
  * Every size is kept for one key (unit, slot count, row width, screen): a new key starts over.
  */
@@ -105,8 +120,10 @@ class UnitSizer {
 
     /// Under a view scale: as fit_unscaled(), @p overflow negative where the path leaves room.
     /// Solves for the size whose overflow is zero in one step, growing as well as shrinking.
-    /// True when the unit must be laid out again at a new size.
-    bool fit_scaled(int32_t now, int32_t art_h, int32_t overflow, const SpoolHeightCap& layout);
+    /// True when the unit must be laid out again at a new size. @p exact allows no slack past
+    /// the foot: a content-high path ends at the screen's foot, its head with it.
+    bool fit_scaled(int32_t now, int32_t art_h, int32_t overflow, const SpoolHeightCap& layout,
+                    bool exact = false);
 
   private:
     void cap_at(const SpoolHeightCap& layout, int32_t spool) {
@@ -128,24 +145,12 @@ bool s_layout_path_art = false; // that unit's selector is drawn in the path, un
 helix::ui::WidgetRef s_layout_view;
 helix::ui::PathViewScale s_view_scale;
 
-/// The column the unit view and its path stand in, or null where they have none: the AMS
-/// panel's column (a single unit), or the overview's page for one unit.
-lv_obj_t* view_column(lv_obj_t* from) {
-    for (lv_obj_t* o = from; o; o = lv_obj_get_parent(o)) {
-        const char* name = lv_obj_get_name(o);
-        if (name && (std::strcmp(name, "left_column") == 0 ||
-                     std::strcmp(name, "unit_detail_container") == 0))
-            return o;
-    }
-    return nullptr;
-}
-
 /// The height a path container that fills its column (flex grow) stands short of the room the
 /// column gives it: flex sizes a growing item without its margins, so a negative top margin
 /// (the container tucked up under the unit) lifts its bottom by as much. The canvas reaches
 /// down by it, as far as the column's foot where nothing follows the container, and no further
-/// than the container's bottom margin keeps what does follow clear (the AMS panel's endless-spool
-/// status, the overview's page dots).
+/// than the container's bottom margin keeps what does follow clear (the AMS panel's
+/// endless-spool status, the overview's page dots).
 int32_t tucked_container_shortfall(lv_obj_t* box) {
     if (lv_obj_get_style_flex_grow(box, LV_PART_MAIN) <= 0)
         return 0;
@@ -316,6 +321,22 @@ bool lane_shows_label(lv_obj_t* slot) {
     lv_obj_t* spool = lv_obj_find_by_name(slot, "lane_spool");
     return !(spool && helix::ui::ams_lane_spool_empty(spool));
 }
+
+/// Gives each of a unit's @p n lanes that shows a label its short form, kept apart from the
+/// others' (filament::short_labels()), before anything measures them.
+void give_short_labels(lv_obj_t* const slots[], int n) {
+    std::vector<std::string> names;
+    std::vector<lv_obj_t*> shown;
+    for (int i = 0; i < n; ++i) {
+        if (!lane_shows_label(slots[i]))
+            continue;
+        names.push_back(ui_ams_slot_get_material_text(slots[i], false));
+        shown.push_back(slots[i]);
+    }
+    const std::vector<std::string> shorts = ::filament::short_labels(names);
+    for (size_t k = 0; k < shown.size(); ++k)
+        ui_ams_slot_set_short_material(shown[k], names[k], shorts[k]);
+}
 } // namespace
 
 void note_drawn_spool_size(int32_t size) {
@@ -340,7 +361,8 @@ static int over_lane_label_max_rows() {
     return over_lane_labels_compact() ? 2 : helix::ui::kAmsOverLaneMaxRows;
 }
 
-/// How the labels over the lanes stand: their base material only or their whole names, and
+/// How the labels over the lanes stand: their short forms (filament::short_labels()) or their
+/// whole names, and
 /// whether a crowded row packs them (helix::ui::ams_over_lane_label_spans()).
 struct OverLaneLabelForm {
     bool short_form = false;
@@ -348,10 +370,10 @@ struct OverLaneLabelForm {
 };
 
 /// The form of the labels over the lanes at @p x, @p whole wide with their whole names and
-/// @p base wide with their base materials, which are single words where @p base_one_word. On a
-/// compact screen, where a second row of names costs the unit its height, they read their base
-/// materials when their whole names take more than one row and the base materials, packed,
-/// take one; or when the whole names fit in none of its rows. Elsewhere, whole names unpacked.
+/// @p base wide with their short forms, which are single words where @p base_one_word. On a
+/// compact screen, where a second row of names costs the unit its height, they read their short
+/// forms when their whole names take more than one row and the short forms, packed, take one;
+/// or when the whole names fit in none of its rows. Elsewhere, whole names unpacked.
 static OverLaneLabelForm over_lane_label_form(const float x[], const int32_t whole[],
                                               const int32_t base[], bool base_one_word, int n,
                                               int32_t gap, float lo, float hi) {
@@ -382,6 +404,10 @@ int over_lane_label_rows(const helix::ui::WidgetRef slot_widgets[], int count,
     int lane_of[kAmsDetailMaxSlots];
     int shown = 0;
     bool one_word = true;
+    lv_obj_t* slots[kAmsDetailMaxSlots] = {};
+    for (int i = 0; i < count && i < kAmsDetailMaxSlots; ++i)
+        slots[i] = slot_widgets[i];
+    give_short_labels(slots, std::min(count, kAmsDetailMaxSlots));
     for (int i = 0; i < count && shown < kAmsDetailMaxSlots; ++i) {
         lv_obj_t* label =
             slot_widgets[i] ? ui_ams_slot_get_material_label(slot_widgets[i]) : nullptr;
@@ -405,17 +431,6 @@ int over_lane_label_rows(const helix::ui::WidgetRef slot_widgets[], int count,
     }
     return helix::ui::ams_over_lane_label_rows(x, whole, need, shown, gap, -start, row_w - start,
                                                over_lane_label_max_rows(), form.pack);
-}
-
-int32_t env_pill_lift(const lv_area_t& pill, const lv_area_t& keep_out, int32_t gap, int32_t top) {
-    const bool beside = pill.x2 + gap < keep_out.x1 || keep_out.x2 + gap < pill.x1;
-    // Only what stands below the pill pushes it up: one above it, even within the gap, is left
-    // for its own layout.
-    const bool above = keep_out.y1 + keep_out.y2 < pill.y1 + pill.y2;
-    if (beside || above)
-        return 0;
-    const int32_t lift = std::max<int32_t>(0, pill.y2 - (keep_out.y1 - gap));
-    return std::min(lift, std::max<int32_t>(0, pill.y1 - top));
 }
 
 /// How far below where a lane's tube leaves a drawn unit's bottom edge its sensor band stands:
@@ -484,9 +499,10 @@ int32_t on_screen_bottom(lv_obj_t* obj) {
 }
 
 bool UnitSizer::fit_scaled(int32_t now, int32_t art_h, int32_t overflow,
-                           const SpoolHeightCap& layout) {
-    // A path a pixel or two past the foot still shows whole.
-    constexpr int32_t kOverflowSlack = 2;
+                           const SpoolHeightCap& layout, bool exact) {
+    // A path a pixel or two past the foot still shows whole, where the column's foot is not the
+    // screen's (@p exact: a content-high path ends at it, its head with it).
+    const int32_t slack = exact ? 0 : 2;
     // Below this many pixels of overflow per spool pixel the two sizes tried say nothing
     // reliable about the path's response.
     constexpr float kMinOverflowPerPx = 0.05f;
@@ -494,7 +510,7 @@ bool UnitSizer::fit_scaled(int32_t now, int32_t art_h, int32_t overflow,
         return false;
     // Once a unit has settled at a size for its row and screen, later passes (a lane filling,
     // a label changing) leave it there unless the path no longer fits: it does not hunt.
-    if (same_key(settled_, layout) && overflow <= kOverflowSlack) {
+    if (same_key(settled_, layout) && overflow <= slack) {
         cap_at(layout, now);
         return false;
     }
@@ -508,7 +524,7 @@ bool UnitSizer::fit_scaled(int32_t now, int32_t art_h, int32_t overflow,
         too_big_ = layout;
         too_big_.spool = INT32_MAX;
     }
-    const bool over = overflow > kOverflowSlack;
+    const bool over = overflow > slack;
     if (over)
         too_big_.spool = std::min(too_big_.spool, now);
     // It never shrinks below a third of its row's size, and never grows to get there.
@@ -626,9 +642,9 @@ bool ams_detail_fit_unit_to_path(lv_obj_t* canvas, int32_t reach, const SpoolHei
         }
         int32_t over = std::max(cc.y1 + need - 1 - limit, over_top);
         // A row that moved lays out again even where the unit's size holds.
-        const bool refit =
-            ui_filament_path_canvas_get_slot_grid(canvas) == s_tray.slot_grid &&
-            s_sizer.fit_scaled((int32_t)s_tray.spool_size, s_tray.art_drawn_h, over, layout);
+        const bool refit = ui_filament_path_canvas_get_slot_grid(canvas) == s_tray.slot_grid &&
+                           s_sizer.fit_scaled((int32_t)s_tray.spool_size, s_tray.art_drawn_h, over,
+                                              layout, !fills_column);
         return refit || moved;
     }
     return s_sizer.fit_unscaled(s_tray.spool_size, s_tray.art_drawn_h, overflow, layout);
@@ -674,7 +690,6 @@ void refresh_unit_view_marks() {
     helix::ui::unit_art_set_lane_marks(art, marks);
 }
 
-namespace {
 /// The width @p label's text takes, not the whole width the label was given.
 int32_t shown_text_width(lv_obj_t* label) {
     return helix::ui::text_width(lv_label_get_text(label),
@@ -682,11 +697,50 @@ int32_t shown_text_width(lv_obj_t* label) {
                                  lv_obj_get_style_text_letter_space(label, LV_PART_MAIN));
 }
 
+namespace {
 /// Whether @p a and @p b share a pixel.
 bool areas_touch(const lv_area_t& a, const lv_area_t& b) {
     return a.x1 <= b.x2 && b.x1 <= a.x2 && a.y1 <= b.y2 && b.y1 <= a.y2;
 }
 } // namespace
+
+bool shown_area(lv_obj_t* obj, lv_area_t& out) {
+    bool any = false;
+    // Up to the view's column: past it the panel may still be sliding into the screen.
+    lv_obj_t* column = view_column(obj);
+    for (lv_obj_t* a = obj; a; a = a == column ? nullptr : lv_obj_get_parent(a)) {
+        if (a != obj && lv_obj_is_overflow_visible(a))
+            continue;
+        lv_area_t own;
+        lv_obj_get_coords(a, &own);
+        if (any)
+            out = {std::max(out.x1, own.x1), std::max(out.y1, own.y1), std::min(out.x2, own.x2),
+                   std::min(out.y2, own.y2)};
+        else
+            out = own;
+        any = true;
+        if (out.x1 > out.x2 || out.y1 > out.y2)
+            return false;
+    }
+    return any;
+}
+
+int32_t reserved_labels_top(LabelRowMemory& memory, int unit, int lanes, int32_t label_bottom,
+                            int rows_shown, int32_t row_h) {
+    if (lanes <= 0)
+        return INT32_MAX;
+    lv_display_t* display = lv_display_get_default();
+    const int32_t screen_w = display ? lv_display_get_horizontal_resolution(display) : 0;
+    const int32_t screen_h = display ? lv_display_get_vertical_resolution(display) : 0;
+    if (memory.unit != unit || memory.lanes != lanes || memory.screen_w != screen_w ||
+        memory.screen_h != screen_h)
+        memory = {unit, lanes, screen_w, screen_h, 0, 0};
+    memory.rows = std::max(
+        {memory.rows, rows_shown, std::min(lanes > 1 ? 2 : 1, over_lane_label_max_rows())});
+    memory.row_h = std::max(memory.row_h, row_h);
+    return label_bottom - memory.rows * memory.row_h -
+           (memory.rows - 1) * theme_manager_get_spacing("space_xxs") + 1;
+}
 
 /// Lays the labels over the unit out from s_tray: which lanes show one (an empty lane's "+"
 /// badge says it), each over its own spool, centered where the room allows, in the fewest rows
@@ -709,6 +763,10 @@ int32_t place_unit_labels() {
     int lane_of[kAmsDetailMaxSlots];
     int shown = 0;
     bool one_word = true;
+    lv_obj_t* slots[kAmsDetailMaxSlots] = {};
+    for (int i = 0; i < n && i < kAmsDetailMaxSlots; ++i)
+        slots[i] = s_tray.slot[i];
+    give_short_labels(slots, std::min(n, kAmsDetailMaxSlots));
     for (int i = 0; i < n; ++i) {
         lv_obj_t* slot = s_tray.slot[i];
         lv_obj_t* label = slot ? ui_ams_slot_get_material_label(slot) : nullptr;
@@ -757,6 +815,15 @@ int32_t place_unit_labels() {
     // On a drawn tray a lane's climate reading stands over its label, so a row of labels steps
     // up past the tallest reading too; on a unit's drawing it stands beside the label.
     int32_t reading_h = 0;
+    // A label's own height, shown or not: its font's line.
+    int32_t label_row_h = 0;
+    for (int i = 0; i < n; ++i) {
+        lv_obj_t* label = s_tray.slot[i] ? ui_ams_slot_get_material_label(s_tray.slot[i]) : nullptr;
+        if (label && lv_obj_get_parent(label) == layer) {
+            const lv_font_t* font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
+            label_row_h = std::max(label_row_h, font ? lv_font_get_line_height(font) : 0);
+        }
+    }
     for (int k = 0; k < shown && rows > 1 && !s_tray.art; ++k) {
         lv_obj_t* reading = ui_ams_slot_get_lane_humidity(s_tray.slot[lane_of[k]]);
         if (reading && !lv_obj_is_hidden(reading)) {
@@ -790,8 +857,14 @@ int32_t place_unit_labels() {
             lv_area_get_height(&la) + reading_h + theme_manager_get_spacing("space_xxs");
         // Its middle over the spool, or slid toward the side with room.
         const float middle = shown_x[k] + (float)(span[k].right - span[k].left) / 2.0f;
-        lv_obj_set_style_translate_x(
-            label, origin.x + (int32_t)std::lround(middle) - (la.x1 + la.x2) / 2, LV_PART_MAIN);
+        int32_t dx = origin.x + (int32_t)std::lround(middle) - (la.x1 + la.x2) / 2;
+        // Rounded to whole pixels it still stands over its own tick.
+        const float tick = (float)origin.x + shown_x[k];
+        if ((float)(la.x1 + dx) > tick)
+            dx -= (int32_t)std::ceil((float)(la.x1 + dx) - tick);
+        else if ((float)(la.x2 + dx) < tick)
+            dx += (int32_t)std::ceil(tick - (float)(la.x2 + dx));
+        lv_obj_set_style_translate_x(label, dx, LV_PART_MAIN);
         // The nearest row stands space_md over the unit, each other a row above.
         lv_obj_set_style_translate_y(label, label_bottom - row_of[k] * row_step - la.y2,
                                      LV_PART_MAIN);
@@ -908,7 +981,9 @@ int32_t place_unit_labels() {
         leader[2] = {x, std::max(y, s_tray.tick_end_y[i])};
     }
     lv_obj_invalidate(layer);
-    return highest;
+    return std::min(highest,
+                    reserved_labels_top(s_tray.label_rows, s_tray.unit_index, s_tray.lane_count,
+                                        label_bottom, rows, label_row_h + reading_h));
 }
 
 /// Over the art each lane's tool badge stands just right of its label, off the drawing.
@@ -956,9 +1031,8 @@ void place_tool_badges() {
 
 /// A lane filled or emptied, or its name changed width, while the unit is shown: its label comes,
 /// goes or takes new room, and the labels and ticks are laid out again. Where the labels then rise
-/// past the unit row's top, or the numbers under the art need another row or lose their "+", the
-/// whole tray is laid out again (ams_detail_update_tray), which makes the room; otherwise only the
-/// labels move.
+/// past the unit row's top, the whole tray is laid out again (ams_detail_update_tray), which makes
+/// the room; otherwise only the labels move.
 void relabel_if_lanes_changed() {
     if (!s_tray.valid || !s_tray.labels_layer || !s_tray.container)
         return;
@@ -976,6 +1050,7 @@ void relabel_if_lanes_changed() {
     if (!changed)
         return;
     const int32_t highest = place_unit_labels();
+    update_env_pill();
     lv_area_t c;
     lv_obj_get_coords(s_tray.container, &c);
     bool relayout = highest != INT32_MAX && highest < c.y1;
@@ -1033,36 +1108,11 @@ void refresh_unit_view_art() {
 using namespace helix::ui::ams_detail_layout;
 
 namespace {
-/// The environment pill stands against the drawn unit's foot; a unit drawn large brings it
-/// down onto the bypass spool beside the path, which it rises clear of. Measured from the
-/// pill's own place each time, so the spool's label coming or going moves it back as well.
+/// The environment pill keeps clear of the bypass spool @p canvas's path keeps room for: noted,
+/// and the pill placed again.
 void keep_env_pill_clear_of_bypass(lv_obj_t* canvas) {
-    lv_obj_t* pill = s_tray.env_indicator;
-    if (!pill || !canvas || view_column(pill) != view_column(canvas))
-        return;
-    // DECLARATIVE_OK: measured layout; the pill clears the bypass spool below it
-    if (s_tray.env_pill_lift != 0) {
-        lv_obj_set_style_translate_y(
-            pill, lv_obj_get_style_translate_y(pill, LV_PART_MAIN) + s_tray.env_pill_lift,
-            LV_PART_MAIN);
-        s_tray.env_pill_lift = 0;
-    }
-    lv_area_t spool;
-    if (lv_obj_is_hidden(pill) ||
-        !helix::ui::bypass_spool_drawn_area(lv_obj_get_parent(canvas), &spool))
-        return;
-    lv_obj_update_layout(pill);
-    lv_area_t a, view;
-    lv_obj_get_coords(pill, &a);
-    lv_obj_get_coords(lv_obj_get_parent(pill), &view);
-    const int32_t lift = env_pill_lift(a, spool, theme_manager_get_spacing("space_xs"), view.y1);
-    if (lift <= 0)
-        return;
-    // DECLARATIVE_OK: measured layout; the pill clears the bypass spool below it
-    lv_obj_set_style_translate_y(pill, lv_obj_get_style_translate_y(pill, LV_PART_MAIN) - lift,
-                                 LV_PART_MAIN);
-    s_tray.env_pill_lift = lift;
-    spdlog::debug("[AmsDetail] Env pill lifted {} px clear of the bypass spool", lift);
+    s_tray.path_canvas = canvas;
+    update_env_pill();
 }
 } // namespace
 
@@ -1197,8 +1247,8 @@ void helix::ui::ams_detail_place_bypass_spool(lv_obj_t* canvas, BypassSpoolWidge
         return;
     int32_t home_x = 0;
     int32_t merge_y = 0;
-    if (lv_obj_is_hidden(w.box) ||
-        !helix::ui::filament_path_get_bypass_home(canvas, &home_x, &merge_y)) {
+    // A hidden spool whose room the path keeps is placed all the same: the pill clears it.
+    if (!helix::ui::filament_path_get_bypass_home(canvas, &home_x, &merge_y)) {
         // Off the path, the spool leaves the canvas nothing to clear or route to.
         helix::ui::filament_path_set_bypass_spot(canvas, -1, 0, false);
         keep_env_pill_clear_of_bypass(canvas);
@@ -1207,16 +1257,33 @@ void helix::ui::ams_detail_place_bypass_spool(lv_obj_t* canvas, BypassSpoolWidge
     const BypassSpoolSpot spot = bypass_spot_for_unit(canvas, w, home_x, merge_y);
     bypass_spool_set_size(w, spot.spool);
     const bool home = !spot.side_entry && spot.cx == home_x && spot.spool == ams_slot_spool_size();
-    lv_area_t c;
-    lv_obj_get_coords(canvas, &c);
-    helix::ui::filament_path_set_bypass_spot(canvas, home ? -1 : spot.cx - c.x1,
-                                             home ? 0 : spot.spool, spot.side_entry);
     lv_area_t parent_abs;
     lv_obj_get_content_coords(lv_obj_get_parent(w.box), &parent_abs);
     if (spot.side_entry)
         bypass_spool_set_card_position(w, spot.cx - parent_abs.x1, spot.top - parent_abs.y1);
     else
         bypass_spool_set_position(w, spot.cx - parent_abs.x1, merge_y - parent_abs.y1);
+    // Hidden, the spool keeps its room for the pill to clear but gives the path no spot to
+    // route to. Standing across the merge line, the tube runs up to its drawn rim on the
+    // tube's rows.
+    const bool shown = !lv_obj_is_hidden(w.box);
+    lv_area_t c;
+    lv_obj_get_coords(canvas, &c);
+    int32_t rim_x = -1;
+    if (shown && spot.side_entry && !home) {
+        lv_obj_update_layout(w.box);
+        lv_area_t sc;
+        lv_obj_get_coords(w.spool_canvas, &sc);
+        const int32_t half = (helix::ui::filament_path_tube_width(canvas) + 1) / 2;
+        const int32_t rim =
+            helix::ui::spool_canvas_silhouette_edge(w.spool_canvas, helix::ui::SilhouetteSide::Left,
+                                                    merge_y - half - sc.y1, merge_y + half - sc.y1);
+        if (rim >= 0)
+            rim_x = sc.x1 + rim - c.x1;
+    }
+    helix::ui::filament_path_set_bypass_spot(canvas, home || !shown ? -1 : spot.cx - c.x1,
+                                             home || !shown ? 0 : spot.spool,
+                                             shown && spot.side_entry, rim_x);
     keep_env_pill_clear_of_bypass(canvas);
 }
 
@@ -1272,7 +1339,7 @@ bool helix::ui::ams_detail_sync_lane_entry(lv_obj_t* canvas, lv_obj_t* slot_grid
             lv_obj_set_height(canvas, h);
     };
     if (!art || !helix::ui::unit_art_bottom_edge(s_tray.art_obj, edge_a, edge_b)) {
-        ui_filament_path_canvas_set_art_sensors(canvas, false, false, 0.0f, nullptr, 0);
+        ui_filament_path_canvas_set_art_sensors(canvas, false, false, nullptr, 0);
         fill_container(0);
         // DECLARATIVE_OK: measured layout; the canvas reaches up only under a drawn unit
         lv_obj_set_style_margin_top(canvas, 0, LV_PART_MAIN);
@@ -1312,11 +1379,8 @@ bool helix::ui::ams_detail_sync_lane_entry(lv_obj_t* canvas, lv_obj_t* slot_grid
         for (int i = 0; i < n; ++i)
             load_fault[i] =
                 lane_sensor_fault(lv_obj_get_child(slot_grid, i)) == helix::LaneSensor::LOAD;
-        const float slope = edge_b.x != edge_a.x
-                                ? (float)(edge_b.y - edge_a.y) / (float)(edge_b.x - edge_a.x)
-                                : 0.0f;
         ui_filament_path_canvas_set_art_sensors(
-            canvas, true, helix::ui::unit_art_draws_prep(s_tray.art_obj), slope, load_fault, n);
+            canvas, true, helix::ui::unit_art_draws_prep(s_tray.art_obj), load_fault, n);
     }
     for (int i = 0; i < kAmsDetailMaxSlots; ++i) {
         ui_filament_path_canvas_set_lane_entry_rise(

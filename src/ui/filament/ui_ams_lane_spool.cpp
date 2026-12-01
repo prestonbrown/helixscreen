@@ -320,16 +320,8 @@ static void apply_highlight(LaneSpoolData* d) {
         lv_obj_set_style_opa(glow, LV_OPA_COVER, LV_PART_MAIN);
     }
     notify_listener(d);
-    if (!on) {
-        helix::ui::spool_glow_clear(glow);
-        lv_obj_set_hidden(glow, true);
-        helix::ui::refresh_overhang_chain(glow);
-        return;
-    }
-    helix::ui::spool_glow_paint(glow, d->sv.canvas, d->sv.spool_size, color);
-    lv_obj_set_hidden(glow, false);
-    helix::ui::refresh_overhang_chain(glow);
-    if (pulse && !pulsing) {
+    helix::ui::spool_glow_show(glow, d->sv.canvas, d->sv.spool_size, on, color);
+    if (on && pulse && !pulsing) {
         constexpr int32_t kPulseDimOpa = LV_OPA_40;
         constexpr uint32_t kPulseDurationMs = 600;
         lv_anim_t anim;
@@ -804,11 +796,23 @@ void ams_lane_spool_set_highlight(lv_obj_t* spool, SpoolHighlight highlight) {
     apply_highlight(data);
 }
 
-const char* lane_material_text(helix::ui::LaneState state, const char* material) {
+LaneMaterialKind lane_material_kind(helix::ui::LaneState state, const char* material) {
     if (state == helix::ui::LaneState::Empty)
-        return lv_tr("Empty"); // UI copy, not a material name
+        return LaneMaterialKind::Empty;
     if (!material || material[0] == '\0')
+        return LaneMaterialKind::Unset;
+    return LaneMaterialKind::Named;
+}
+
+const char* lane_material_text(helix::ui::LaneState state, const char* material) {
+    switch (lane_material_kind(state, material)) {
+    case LaneMaterialKind::Empty:
+        return lv_tr("Empty"); // UI copy, not a material name
+    case LaneMaterialKind::Unset:
         return "--";
+    case LaneMaterialKind::Named:
+        break;
+    }
     return material;
 }
 

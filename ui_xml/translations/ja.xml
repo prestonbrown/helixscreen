@@ -4540,6 +4540,7 @@
   <translation tag="Set how bright the screen is and when it rests. You can change any of these later in Settings." ja="画面の明るさと休止するタイミングを設定します。すべて後で「設定」から変更できます。"/>
   <translation tag="Set local timezone for time display" ja="時刻表示用のローカルタイムゾーンを設定"/>
   <translation tag="Set logging verbosity for troubleshooting" ja="トラブルシューティング用のログの詳細レベルを設定"/>
+  <translation tag="Set material" ja="素材を設定"/>
   <translation tag="Set max_accel to your highest." ja="max_accel を最も高い値に設定してください。"/>
   <translation tag="Set temperature between {} and {}" ja="温度は {}〜{} にしてください"/>
   <translation tag="Set the X and Y belts with the motorized tensioners" ja="電動テンショナーでXとYのベルトを調整します"/>

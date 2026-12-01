@@ -4600,6 +4600,7 @@
   <translation tag="Set how bright the screen is and when it rests. You can change any of these later in Settings." ru="Настройте яркость экрана и когда он отдыхает. Всё это можно изменить позже в Настройках."/>
   <translation tag="Set local timezone for time display" ru="Установить часовой пояс для отображения времени"/>
   <translation tag="Set logging verbosity for troubleshooting" ru="Установить уровень детализации журнала для устранения неполадок"/>
+  <translation tag="Set material" ru="Задать материал"/>
   <translation tag="Set max_accel to your highest." ru="Задайте max_accel по вашему максимуму."/>
   <translation tag="Set temperature between {} and {}" ru="Установите температуру от {} до {}"/>
   <translation tag="Set the X and Y belts with the motorized tensioners" ru="Натянуть ремни X и Y моторизованными натяжителями"/>

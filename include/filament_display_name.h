@@ -193,8 +193,9 @@ inline constexpr size_t kSlotCardCrowdedMaterialBytes = 4;
  * when the card shows one line.
  */
 struct SlotCardLines {
-    std::string name;  ///< Upper line; empty = no upper line
-    std::string lower; ///< The material, or the name when the lane has no material
+    std::string name;               ///< Upper line; empty = no upper line
+    std::string lower;              ///< The material, or the name when the lane has no material
+    bool lower_is_material = false; ///< lower reads the material text, not the name
 };
 
 /**

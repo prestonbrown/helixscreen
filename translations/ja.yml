@@ -4692,6 +4692,7 @@ translations:
   Set how bright the screen is and when it rests. You can change any of these later in Settings.: '画面の明るさと休止するタイミングを設定します。すべて後で「設定」から変更できます。'
   Set local timezone for time display: 時刻表示用のローカルタイムゾーンを設定
   Set logging verbosity for troubleshooting: トラブルシューティング用のログの詳細レベルを設定
+  Set material: 素材を設定
   Set max_accel to your highest.: max_accel を最も高い値に設定してください。
   Set temperature between {} and {}: 温度は {}〜{} にしてください
   Set the X and Y belts with the motorized tensioners: "電動テンショナーでXとYのベルトを調整します"

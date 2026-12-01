@@ -348,6 +348,13 @@
     <px name="loaded_swatch_narrow_w_small" value="14"/>
     <px name="loaded_swatch_narrow_w_medium" value="14"/>
     <px name="loaded_swatch_narrow_w_large" value="14"/>
+    <!-- loaded_swatch_inset: how far the card's lines stand right of its edge beside that bar,
+         the bar and a space_sm gap (the bar floats, so the row's gap does not apply). -->
+    <px name="loaded_swatch_inset_micro" value="18"/>
+    <px name="loaded_swatch_inset_tiny" value="18"/>
+    <px name="loaded_swatch_inset_small" value="20"/>
+    <px name="loaded_swatch_inset_medium" value="21"/>
+    <px name="loaded_swatch_inset_large" value="22"/>
 
     <!-- buffer_tile_pad: the Filament Buffer tile's padding. space_sm, but held at
          the medium value at tiny and small, where space_sm leaves the 2x1 trace

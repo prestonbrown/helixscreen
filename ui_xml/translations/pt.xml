@@ -4540,6 +4540,7 @@
   <translation tag="Set how bright the screen is and when it rests. You can change any of these later in Settings." pt="Defina o brilho da tela e quando ela descansa. Você pode mudar tudo depois em Configurações."/>
   <translation tag="Set local timezone for time display" pt="Definir fuso horário local para exibição"/>
   <translation tag="Set logging verbosity for troubleshooting" pt="Definir nível de detalhe do log para solução de problemas"/>
+  <translation tag="Set material" pt="Definir material"/>
   <translation tag="Set max_accel to your highest." pt="Defina max_accel como o seu valor mais alto."/>
   <translation tag="Set temperature between {} and {}" pt="Defina uma temperatura entre {} e {}"/>
   <translation tag="Set the X and Y belts with the motorized tensioners" pt="Ajustar as correias X e Y com os tensores motorizados"/>

@@ -379,34 +379,6 @@ inline int ams_over_lane_label_rows(const float x[], const int32_t whole[],
     return max_rows;
 }
 
-/// How the lane numbers under a drawn unit stand: in one row or alternating between two (odd
-/// lanes a number lower), and whether an empty lane's number keeps its "+".
-struct AmsLaneBadgeLayout {
-    int rows = 1;
-    bool plus = true;
-};
-
-/**
- * @brief Lane numbers whose left edges stand at @p left (ascending), @p number wide with the
- * number alone and @p with_plus wide carrying an empty lane's "+": one row while neighbours
- * stand @p gap apart; else alternating rows; and where even that crowds them, no "+" (the
- * number's own tap state says it).
- */
-inline AmsLaneBadgeLayout ams_lane_badge_layout(const float left[], const int32_t number[],
-                                                const int32_t with_plus[], int n, int32_t gap) {
-    const auto fits = [&](int rows, const int32_t w[]) {
-        for (int i = 0; i + rows < n; ++i)
-            if (left[i + rows] - (left[i] + (float)w[i]) < (float)gap)
-                return false;
-        return true;
-    };
-    if (fits(1, with_plus))
-        return {1, true};
-    if (fits(2, with_plus))
-        return {2, true};
-    return {2, false};
-}
-
 /**
  * @brief Widest a staggered label may be, or 0 for no limit.
  *

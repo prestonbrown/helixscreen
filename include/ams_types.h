@@ -1525,6 +1525,9 @@ struct AmsUnit {
     std::string firmware_version;               ///< Firmware version if available
     std::string serial_number;                  ///< Hardware serial number
     std::optional<EnvironmentData> environment; ///< Per-unit temp/humidity (nullopt = no sensors)
+    /// Configured to report its climate (an environment sensor or an enclosure heater), whether
+    /// or not a reading has arrived: what the unit is, known before its first reading.
+    bool reports_climate = false;
 
     // Sensors (Happy Hare)
     bool has_encoder = false;               ///< Has filament encoder

@@ -427,15 +427,21 @@ void AmsOperationSidebar::register_callbacks_static() {
 void AmsOperationSidebar::place_summary(bool portrait) {
     if (!loaded_card_ || !status_section_ || !sidebar_root_)
         return;
-    lv_obj_t* home = portrait && summary_slot_ ? summary_slot_ : sidebar_root_;
+    const bool in_strip = portrait && summary_slot_;
+    lv_obj_t* home = in_strip ? summary_slot_ : sidebar_root_;
     if (lv_obj_get_parent(loaded_card_) == home)
         return;
     // DECLARATIVE_OK: one strip and status line, placed by orientation; the
-    // widgets keep their bindings and the meters wired to them
+    // widgets keep their bindings and the meters wired to them. In portrait the status line
+    // rides at the end of the strip's row, so its own row's height goes to the diagram.
     lv_obj_set_parent(loaded_card_, home);
-    lv_obj_set_parent(status_section_, home);
     lv_obj_move_to_index(loaded_card_, 0);
-    lv_obj_move_to_index(status_section_, 1);
+    if (in_strip) {
+        lv_obj_set_parent(status_section_, loaded_card_);
+    } else {
+        lv_obj_set_parent(status_section_, home);
+        lv_obj_move_to_index(status_section_, 1);
+    }
 }
 
 // Static Callback Routing

@@ -864,6 +864,7 @@ src/ui/notify/ui_toast_manager.cpp
 src/ui/calibration/ui_touch_calibration_overlay.cpp
 src/ui/filament/ui_unload_lane_choice.cpp
 src/ui/ui_utils.cpp
+src/ui/lvgl_offscreen.cpp
 src/ui/ui_variant.cpp
 src/ui/home/ui_widget_catalog_overlay.cpp
 src/ui/ui_widget_ref.cpp
@@ -903,6 +904,7 @@ src/ui/home/ui_tile_edit_callout.cpp
 src/ui/components/ui_progress_bar.cpp
 src/ui/filament/ui_ams_detail.cpp
 src/ui/filament/ui_ams_detail_labels.cpp
+src/ui/filament/ui_ams_detail_env_pill.cpp
 src/ui/filament/path_view_scale.cpp
 src/ui/filament/ui_ams_detail_tray.cpp
 src/core/helix_paths.cpp

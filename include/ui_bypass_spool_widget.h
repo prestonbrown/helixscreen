@@ -94,8 +94,10 @@ inline constexpr uint32_t kBypassNoSpoolRgb = 0x505050;
 struct BypassSpoolWidgets {
     WeakWidget box;            ///< Card container with click target
     WeakWidget spool_canvas;   ///< The spool icon inside the box
+    WeakWidget glow;           ///< The spool's glow while bypass feeds, behind the icon
     WeakWidget bypass_label;   ///< "Bypass" text below the box
     WeakWidget material_label; ///< Material name above the box (hidden if empty)
+    WeakWidget leader;         ///< Dotted leader from the spool up to its material name
     int32_t spool_size = 0;    ///< The spool icon's edge
     int32_t box_size = 0;      ///< Box edge: the spool plus padding
 
@@ -216,9 +218,9 @@ void bypass_spool_set_has_spool(BypassSpoolWidgets& w, bool has_spool);
 /// No-op when text is unchanged.
 void bypass_spool_set_material(BypassSpoolWidgets& w, const char* material);
 
-/// Draw (or clear) the active ring around the bypass card - the same
-/// border-plus-glow a lane slot wears when it is the active node, via
-/// ams_draw::set_active_ring(). No-op when unchanged.
+/// Light (or clear) the bypass spool's glow - the glow a lane spool wears when it is the
+/// active node (spool_glow_show()) - and ghost the card while bypass is not the path in use.
+/// No-op when unchanged.
 void bypass_spool_set_active(BypassSpoolWidgets& w, bool active);
 
 /// How far above the bypass merge line the spool's bottom edge stands: its tube leaves
@@ -231,9 +233,18 @@ int32_t bypass_spool_label_room();
 /// Just under the card of a spool standing on the merge line at @p merge_y: its bottom edge.
 int32_t bypass_spool_card_bottom_on(int32_t merge_y);
 
-/// What the overlay among @p parent's children covers on screen: its spool box, and its material
-/// label where that shows. False where @p parent holds no overlay or its box is hidden.
-[[nodiscard]] bool bypass_spool_drawn_area(lv_obj_t* parent, lv_area_t* out);
+/// Which area of the bypass overlay bypass_spool_area() measures.
+enum class BypassSpoolArea : uint8_t {
+    /// What it covers on screen: its spool box, and its material label where that shows. None
+    /// while its box is hidden.
+    Drawn,
+    /// The room it keeps where it was last placed, shown or not: its spool box and its material
+    /// label's row above it, the label's width where that shows.
+    Reserved,
+};
+/// The @p which area of the overlay among @p parent's children. False where @p parent holds no
+/// overlay, or for Drawn where its box is hidden.
+[[nodiscard]] bool bypass_spool_area(lv_obj_t* parent, BypassSpoolArea which, lv_area_t* out);
 
 /// Place the overlay on the bypass merge line at (`cx`, `cy`), parent-relative: the spool
 /// box stands above it (bypass_spool_bottom_above_merge()), the material label above the

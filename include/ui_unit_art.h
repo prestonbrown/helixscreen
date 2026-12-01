@@ -135,6 +135,11 @@ bool unit_art_drawn_area(lv_obj_t* art, lv_area_t& out);
 /// drawing is not flattened at its current size.
 bool unit_art_row_right_edges(lv_obj_t* art, std::vector<int32_t>& out);
 
+/// The topmost y the unit covers in each column of @p art, relative to the widget, read as
+/// unit_art_row_right_edges() reads its rows: -1 where a column is empty. False while the
+/// drawing is not flattened at its current size.
+bool unit_art_column_tops(lv_obj_t* art, std::vector<int32_t>& out);
+
 /// How one lane of the drawing is marked.
 struct UnitArtLaneMark {
     bool glow = false; ///< soft light just behind the spool, in @p color

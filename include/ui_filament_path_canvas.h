@@ -163,11 +163,11 @@ void ui_filament_path_canvas_set_slot_grid(lv_obj_t* obj, lv_obj_t* slot_grid);
 lv_obj_t* ui_filament_path_canvas_get_slot_grid(lv_obj_t* obj);
 
 /// Lanes that leave a unit's drawing: @p on, whether the drawing shows the lanes' prep sensors
-/// (@p draws_prep: no prep band on the tubes then), the slope of the unit's bottom edge (dy
-/// over dx) each load sensor's marker lies along, and which lanes' load sensors report a
-/// fault (@p load_fault, @p n lanes). Only faults show.
+/// (@p draws_prep: no prep band on the tubes then), and which lanes' load sensors report a
+/// fault (@p load_fault, @p n lanes). Only faults show. Each lane's marker lies along the unit's
+/// bottom edge, as the lanes' entry rises draw it.
 void ui_filament_path_canvas_set_art_sensors(lv_obj_t* obj, bool on, bool draws_prep,
-                                             float edge_slope, const bool* load_fault, int n);
+                                             const bool* load_fault, int n);
 
 /**
  * @brief Set the active slot (whose path is highlighted)
@@ -323,11 +323,16 @@ void ui_filament_path_canvas_set_lane_band_drop(lv_obj_t* obj, int slot, int32_t
 bool ui_filament_path_canvas_get_lane_rows(lv_obj_t* obj, int slot, int32_t* start_out,
                                            int32_t* band_out);
 
-/**
- * @brief Set whether a slot has a load sensor between its prep sensor and the
- *        hub (AFC's per-lane `load`); the HUB layout draws its band, read as LANE
- */
-void ui_filament_path_canvas_set_slot_load_sensor(lv_obj_t* obj, int slot, bool has_sensor);
+namespace helix::ui {
+/// Where a slot's load sensor (AFC's per-lane `load`, read as LANE) stands: none; where the lane
+/// leaves its unit; or at the hub's inlet (ILoadSensorPlace::load_sensor_at_hub()), its reading
+/// filling the lane's run up to the inlet.
+enum class LoadSensorPlace : uint8_t { None, LaneExit, HubInlet };
+} // namespace helix::ui
+
+/// Set where a slot's load sensor stands (helix::ui::LoadSensorPlace).
+void ui_filament_path_canvas_set_slot_load_sensor(lv_obj_t* obj, int slot,
+                                                  helix::ui::LoadSensorPlace place);
 
 /**
  * @brief Set whether a slot reports an error of its own. A lane off the active
@@ -355,6 +360,14 @@ void ui_filament_path_canvas_clear_slot_filaments(lv_obj_t* obj);
  * @param show true to draw bypass elements, false to hide them
  */
 void ui_filament_path_canvas_set_show_bypass(lv_obj_t* obj, bool show);
+
+/**
+ * @brief Keep the bypass's room in the path whether or not it is drawn
+ *
+ * A unit with a bypass lays its path out around it always, so the bypass coming and going
+ * (AFC draws it only while engaged) moves nothing else and asks for no other height.
+ */
+void ui_filament_path_canvas_set_bypass_room(lv_obj_t* obj, bool keep);
 
 /**
  * @brief Set bypass mode active state
@@ -598,16 +611,22 @@ namespace helix::ui {
  * @param spool_size The spool's edge in px; 0 restores the lane spool size
  * @param side_entry The spool stands across the merge line, and the tube runs into its card's
  *        left side instead of dropping from under it
+ * @param rim_x With @p side_entry, where the spool's drawn rim crosses the tube's rows, px from
+ *        the canvas's left edge: the tube runs up to it, stopping short; -1 to the card's side
  */
 void filament_path_set_bypass_spot(lv_obj_t* obj, int32_t cx, int32_t spool_size,
-                                   bool side_entry = false);
+                                   bool side_entry = false, int32_t rim_x = -1);
+
+/// The width the path draws a tube at, its halo included: the rows a tube end covers.
+int32_t filament_path_tube_width(lv_obj_t* obj);
 
 /// The hub or selector box as drawn whole, clipped by no bypass spool beside it: what a spool
 /// standing below the unit must clear, whatever spot the spool held before. Absolute coords.
 bool filament_path_get_hub_box_unclipped(lv_obj_t* obj, lv_area_t* area_out);
 
 /// Where the bypass tube would terminate at its default spot, before any
-/// filament_path_set_bypass_spot(): the spot a unit view starts from.
+/// filament_path_set_bypass_spot(): the spot a unit view starts from. A bypass the path keeps the
+/// room of (ui_filament_path_canvas_set_bypass_room()) has its home drawn or not.
 bool filament_path_get_bypass_home(lv_obj_t* obj, int32_t* cx_out, int32_t* cy_out);
 } // namespace helix::ui
 

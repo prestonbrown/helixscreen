@@ -161,6 +161,16 @@ static void cleanup_all_slot_data() {
 
 // Name and Material Labels
 
+namespace helix::ui {
+namespace {
+/// What a slot's label reads, and whether its material line asks for a material.
+struct SlotLabelLines : helix::SlotCardLines {
+    bool asks = false;
+};
+} // namespace
+} // namespace helix::ui
+using helix::ui::SlotLabelLines;
+
 /**
  * @brief Paint the name and material lines from the per-slot subjects.
  *
@@ -176,7 +186,7 @@ static void cleanup_all_slot_data() {
  * Reads both subjects rather than taking an observer's value, because either
  * one changing changes what both lines read.
  */
-static helix::SlotCardLines slot_lines(const AmsSlotData* data, bool short_form) {
+static SlotLabelLines slot_lines(const AmsSlotData* data, bool short_form) {
     AmsState& state = AmsState::instance();
     lv_subject_t* material_subject = state.get_slot_material_subject(data->slot_index);
     lv_subject_t* name_subject = state.get_slot_name_subject(data->slot_index);
@@ -184,17 +194,28 @@ static helix::SlotCardLines slot_lines(const AmsSlotData* data, bool short_form)
     const char* name = name_subject ? lv_subject_get_string(name_subject) : "";
 
     // A label standing above a drawn unit has its own share of the width, so it reads
-    // like an uncrowded card's material line, alone.
-    helix::SlotCardLines lines = helix::slot_card_lines(
-        name, material, helix::ui::lane_material_text(data->last_lane_state, material),
-        data->label_spread ? 1 : data->total_count,
-        data->last_lane_state == helix::ui::LaneState::Empty);
+    // like an uncrowded card's material line, alone. With that room a spool with no material
+    // asks for one; a crowded card keeps the short form.
+    const int shown = data->label_spread ? 1 : data->total_count;
+    const bool asks = shown <= helix::kSlotCardMaxTwoLineCount &&
+                      helix::ui::lane_material_kind(data->last_lane_state, material) ==
+                          helix::ui::LaneMaterialKind::Unset;
+    const char* material_text =
+        asks ? lv_tr("Set material")
+             : helix::ui::lane_material_text(data->last_lane_state, material);
+    SlotLabelLines lines;
+    static_cast<helix::SlotCardLines&>(lines) = helix::slot_card_lines(
+        name, material, material_text, shown, data->last_lane_state == helix::ui::LaneState::Empty);
+    lines.asks = asks && lines.lower_is_material;
     if (data->label_spread) {
         lines.name.clear();
-        // Too tight for whole names, a spread label reads the base material and the fillers it
-        // carries ("Silk PLA" reads "PLA", "PLA-CF" stays); the lane card keeps the whole name.
+        // Too tight for whole names, a spread label reads its short form, which its unit keeps
+        // apart from its neighbours' (filament::short_labels()); the lane card keeps the whole
+        // name.
         if (short_form && material[0] && lines.lower == material)
-            lines.lower = ::filament::display_grade(material);
+            lines.lower = data->short_for == material
+                              ? data->short_material
+                              : ::filament::short_labels({std::string(material)}).front();
     }
     return lines;
 }
@@ -216,8 +237,8 @@ static bool card_name_fits(const AmsSlotData* data, const std::string& name) {
 
 /// What the card reads: slot_lines(), with a name too wide for the slot
 /// dropped rather than cut to its first letters.
-static helix::SlotCardLines card_lines(const AmsSlotData* data, bool short_form) {
-    helix::SlotCardLines lines = slot_lines(data, short_form);
+static SlotLabelLines card_lines(const AmsSlotData* data, bool short_form) {
+    SlotLabelLines lines = slot_lines(data, short_form);
     if (!card_name_fits(data, lines.name)) {
         lines.name.clear();
     }
@@ -254,10 +275,15 @@ static void apply_row_name_lines(lv_obj_t* row) {
 static void apply_slot_label(AmsSlotData* data) {
     if (!data || data->slot_index < 0)
         return;
-    const helix::SlotCardLines lines = card_lines(data, data->label_short);
+    const SlotLabelLines lines = card_lines(data, data->label_short);
 
-    if (data->material_label)
+    if (data->material_label) {
         lv_label_set_text(data->material_label, lines.lower.c_str());
+        // Asking for a material, it reads dimmer than a material (the label's user_2 style).
+        // DECLARATIVE_OK: the dim look is the label's user_2 style; the state follows a rule
+        // over two per-slot subjects
+        lv_obj_set_state(data->material_label, LV_STATE_USER_2, lines.asks);
+    }
     if (data->name_label) {
         // DECLARATIVE_OK: per-slot subjects whose index arrives after view creation
         lv_label_set_text(data->name_label, lines.name.c_str());
@@ -1192,6 +1218,18 @@ void ui_ams_slot_set_label_short(lv_obj_t* obj, bool short_form) {
         return;
     data->label_short = short_form;
     apply_slot_label(data);
+}
+
+// NAMESPACE_OK: the widget's C API, beside its siblings
+void ui_ams_slot_set_short_material(lv_obj_t* obj, const std::string& material,
+                                    const std::string& short_text) {
+    auto* data = get_slot_data(obj);
+    if (!data || (data->short_for == material && data->short_material == short_text))
+        return;
+    data->short_for = material;
+    data->short_material = short_text;
+    if (data->label_short)
+        apply_slot_label(data);
 }
 
 // NAMESPACE_OK: the widget's C API, beside its siblings

@@ -52,8 +52,11 @@
 #include "filament_tube_stroker.h"
 #include "hub_buffer_meter.h"
 #include "lvgl/lvgl.h"
+#include "lvgl_offscreen.h"
 
 #include <array>
+#include <cmath>
+#include <functional>
 #include <optional>
 
 // The configured head is drawn by ui_toolhead_view; the path code names it unqualified.
@@ -308,6 +311,59 @@ struct PathCache {
     bool valid = false;
 };
 
+/// A piece of the hub's face (its label, its buffer meter) painted once into its own buffer and
+/// sheared there by the bus slope, then drawn as one image while its key holds. LVGL's software
+/// renderer has no skew, so the shear is done here on the pixels, each column moved by the face's
+/// drop to the nearest whole row. Owns its buffer, freed with the canvas.
+class ShearedPiece {
+  public:
+    /// Paints the piece into @p layer with its top-left at @p area's.
+    using Paint = helix::ui::OffscreenPaint;
+
+    ShearedPiece() = default;
+    ShearedPiece(const ShearedPiece&) = delete;
+    ShearedPiece& operator=(const ShearedPiece&) = delete;
+    ~ShearedPiece() {
+        release();
+    }
+
+    /// Draws on @p layer the piece @p area covers when level, sheared by @p slope about column
+    /// @p cx. @p key names everything @p paint draws from (text, font, colors, state); the piece
+    /// is painted and sheared again only when it, the piece's size, @p cx or @p slope changes.
+    void draw(lv_layer_t* layer, uint64_t key, const lv_area_t& area, int32_t cx, float slope,
+              const Paint& paint);
+    void release();
+
+    /// Times the piece was painted and sheared.
+    int builds() const {
+        return builds_;
+    }
+    /// The sheared image, nullptr before the first draw().
+    const lv_draw_buf_t* image() const {
+        return buf_;
+    }
+    /// Rows the image's top stands above the level piece's.
+    int32_t image_top() const {
+        return top_;
+    }
+
+  private:
+    void build(const lv_area_t& area, int32_t cx, float slope, const Paint& paint);
+
+    lv_draw_buf_t* buf_ = nullptr;
+    uint64_t key_ = 0;
+    int32_t top_ = 0;
+    int builds_ = 0;
+};
+
+/// Mixes @p v into the key @p h (FNV-1a over its bytes).
+inline uint64_t shear_key(uint64_t h, uint64_t v) {
+    for (int i = 0; i < 8; ++i, v >>= 8)
+        h = (h ^ (v & 0xffu)) * 1099511628211ull;
+    return h;
+}
+inline constexpr uint64_t kShearKeySeed = 14695981039346656037ull;
+
 // All per-widget state. Plain fields are the widget's CONFIG (pushed in via
 // the public setters / XML attributes); the named sub-structs hold derived or
 // subsystem-owned state.
@@ -341,15 +397,13 @@ struct FilamentPathData {
     // lane's tube starts, and how far below its start it stands its prep band.
     int32_t lane_entry_rise[kMaxSlots] = {};
     int32_t lane_band_drop[kMaxSlots] = {};
-    // Per-slot load sensor between prep and hub (AFC), read as LANE
-    bool slot_has_load_sensor[kMaxSlots] = {};
+    // Per-slot load sensor (AFC's `load`, read as LANE), where it stands
+    helix::ui::LoadSensorPlace slot_load_sensor[kMaxSlots] = {};
     // Lanes leaving a unit's drawing (ui_filament_path_canvas_set_art_sensors): its prep
     // sensors drawn in the art, so no prep band on the tube; each load sensor a short marker
-    // where the tube leaves the unit, along its bottom edge (art_edge_slope, dy over dx), red
-    // on a fault.
+    // where the tube leaves the unit, along its bottom edge (unit_edge_slope()), red on a fault.
     bool art_sensors = false;
     bool art_draws_prep = false;
-    float art_edge_slope = 0.0f;
     bool lane_load_fault[kMaxSlots] = {};
     // Per-slot error the slot reports (SlotInfo::error at ERROR severity)
     bool slot_has_error[kMaxSlots] = {};
@@ -380,6 +434,9 @@ struct FilamentPathData {
     uint32_t bypass_color = 0x888888; // Default gray for bypass filament
     bool bypass_has_spool = false;    // true when external spool is assigned
     bool show_bypass = true; // false = hide bypass path/spool entirely (e.g. tool changers)
+    // The path keeps the bypass's room whether or not it is drawn: a unit with a bypass that
+    // comes and goes (AFC's, drawn only while engaged) lays out the same either way.
+    bool bypass_room = false;
     // Where the bypass spool stands and how large, once a unit view has placed it beside a
     // drawn unit: its centre across the canvas (-1 = kBypassXRatio) and its edge (0 = the
     // lane spool token).
@@ -388,6 +445,9 @@ struct FilamentPathData {
     // The spool stands across the merge line right of the hub: the tube runs into its card's
     // side instead of dropping from its bottom.
     bool bypass_side_entry = false;
+    // Standing across the merge line, where the spool's drawn rim crosses the tube's rows, px
+    // from the canvas's left edge: the tube runs up to it (-1: to the card's side).
+    int32_t bypass_rim_x = -1;
 
     // Paging: units of this hub shown on other pages, before and after the one
     // on screen (0 = none). The hub draws each side's as one dashed stub.
@@ -465,6 +525,9 @@ struct FilamentPathData {
     LayerState layers;
     HitRects hits;
     PathCache path_cache;
+    // The hub face's label and buffer meter, sheared to the bus slope.
+    ShearedPiece hub_label_shear;
+    ShearedPiece hub_meter_shear;
 
     FilamentPathData() {
         std::fill(std::begin(mapped_tool), std::end(mapped_tool), -1);
@@ -490,6 +553,11 @@ void format_tool_badge_label(const FilamentPathData* data, int lane, int fallbac
 
 /// Look up the widget's data block (nullptr when obj isn't a filament path canvas).
 FilamentPathData* get_data(lv_obj_t* obj);
+
+/// Whether the path lays itself out around a bypass: one drawn, or one whose room it keeps.
+inline bool lays_out_bypass(const FilamentPathData& data) {
+    return data.show_bypass || data.bypass_room;
+}
 
 /// Slot center X relative to the canvas left edge.
 /// Primary: uses cached spool_container pointers for pixel-perfect alignment.
@@ -575,15 +643,27 @@ struct RenderCtx {
 // Glyphs (ui_filament_path_glyphs.cpp)
 // ============================================================================
 
+/// Where a hub box's gear may stand.
+enum class GearPlace : uint8_t {
+    InBox,      ///< the box grows to hold its label, gear and slot
+    BesideBox,  ///< a roomy box holds its label and slot; the gear stands just outside its
+                ///< right edge where that stays clear, else in the box's right end
+    InRoomyBox, ///< a roomy box whose right face takes lanes: the gear stays in its right end
+};
+
 /// What a hub box carries beyond its label and gear, and where it put them.
 struct HubBoxExtras {
-    bool gear_outside = false; ///< the gear stands just outside the box's right edge
-    int32_t slot_w = 0;        ///< a slot this wide at the box's right end, inside it
+    GearPlace gear = GearPlace::InBox;
+    int32_t slot_w = 0; ///< a slot this wide at the box's right end, inside it
     /// The gear stays left of this x: an outside gear that would cross it stands inside the
     /// box's right end instead.
     int32_t max_right = INT32_MAX;
-    lv_area_t slot{};       ///< out: the slot's area
-    lv_area_t box{};        ///< out: the box drawn, without an outside gear
+    /// The face the box stands on (a parallelogram in the unit's perspective, its label and slot
+    /// sheared onto it by ShearedPiece); none, or one sheared under half a pixel, draws the plain
+    /// rounded box.
+    const pg::HubFace* face = nullptr;
+    lv_area_t slot{}; ///< out: the slot's area, level; drawn sheared onto the face
+    lv_area_t box{};  ///< out: the box drawn (its bounds when sheared), without an outside gear
     int32_t gear_right = 0; ///< out: the right edge of what was drawn, the gear included
 };
 

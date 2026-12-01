@@ -888,6 +888,7 @@ BackendTraits AmsBackendMock::traits_locked() const {
     // that do need a backend that says so.
     t.tracks_consumption_natively = tracks_consumption_natively_;
     t.firmware_owns_lane_identity = firmware_owns_lane_identity_;
+    t.bypass_is_virtual = t.bypass_is_virtual || bypass_is_virtual_;
     // No firmware stands behind the mock's slot table, so nothing it is told
     // survives a restart: ToolState has to save the assignments itself.
     // Environment data is faked for every persona (HELIX_MOCK_AMS_ENV) so the
@@ -1767,6 +1768,12 @@ void AmsBackendMock::populate_environment_data(AmsSystemInfo& info) const {
     // to exercise the temp-only overlay layout. See HELIX_MOCK_NO_HUMIDITY.
     const bool no_humidity = std::getenv("HELIX_MOCK_NO_HUMIDITY") != nullptr;
     auto mode = resolve_environment_mode();
+    // A unit configured with a sensor whose first reading has not come yet.
+    if (mode == "configured") {
+        for (auto& unit : info.units)
+            unit.reports_climate = true;
+        return;
+    }
     if (mode != "passive" && mode != "dryer" && mode != "slot" && mode != "emu" &&
         mode != "emu_dryer" && mode != "mixed" && mode != "capped") {
         return;

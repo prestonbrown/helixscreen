@@ -353,6 +353,10 @@ TEST_CASE("tray projection: any climate data gets glass", "[ams][tray]") {
     SECTION("dryer only, tray") {
         CHECK(lid_mode(unit, true, true) == LidMode::Unit);
     }
+    SECTION("a sensor configured, no reading yet, tray") {
+        unit.reports_climate = true;
+        CHECK(lid_mode(unit, true, false) == LidMode::Unit);
+    }
     SECTION("per-slot environment only, tray") {
         unit.slots[2].environment = helix::EnvironmentData{};
         CHECK(lid_mode(unit, true, false) == LidMode::PerLane);
@@ -560,22 +564,6 @@ TEST_CASE("labels over a drawn unit: a wide label takes the room narrower neighb
     CHECK(std::abs(s[2].left - s[2].right) <= 4);
     // Held to the row's ends, there is no room to slide: a second row.
     CHECK(helix::ui::ams_over_lane_label_rows(x, need, need, 4, 2, -10, 76, 3, true) == 2);
-}
-
-TEST_CASE("lane numbers under a drawn unit: one row, then two, then no \"+\"",
-          "[ams][tray][lane-badges]") {
-    using helix::ui::ams_lane_badge_layout;
-    const int32_t number[4] = {16, 16, 16, 16};
-    const int32_t plus[4] = {26, 26, 26, 26};
-    const float roomy[4] = {0, 40, 80, 120};
-    CHECK(ams_lane_badge_layout(roomy, number, plus, 4, 4).rows == 1);
-    CHECK(ams_lane_badge_layout(roomy, number, plus, 4, 4).plus);
-    const float close[4] = {0, 20, 40, 60};
-    CHECK(ams_lane_badge_layout(close, number, plus, 4, 4).rows == 2);
-    CHECK(ams_lane_badge_layout(close, number, plus, 4, 4).plus);
-    const float tight[4] = {0, 12, 24, 36};
-    CHECK(ams_lane_badge_layout(tight, number, plus, 4, 4).rows == 2);
-    CHECK_FALSE(ams_lane_badge_layout(tight, number, plus, 4, 4).plus);
 }
 
 TEST_CASE("lane badge: on the front face, inside the lane's bay", "[ams][tray][badge]") {

@@ -20,6 +20,7 @@
 #include "../test_fixtures.h"
 #include "../test_helpers/ams_panel_test_access.h"
 #include "../test_helpers/backend_user_edit.h"
+#include "../test_helpers/lvgl_assert_count.h"
 #include "../test_helpers/scoped_geometry.h"
 #include "../test_helpers/toolchanger_test_helper.h"
 #include "ams_backend_mock.h"
@@ -31,6 +32,7 @@
 #include "helix-xml/src/xml/lv_xml.h"
 #include "helix/ui/text_metrics.h"
 #include "panel_widget_size.h"
+#include "src/ui/filament/ui_ams_detail_env_pill.h"
 #include "src/ui/filament/ui_ams_detail_labels.h"
 #include "src/ui/filament/ui_ams_detail_tray.h"
 #include "src/ui/filament/ui_filament_path_internal.h"
@@ -81,6 +83,10 @@ void register_ams_xml_once() {
 
 class AmsTrayPanelFixture : public XMLTestFixture {
   public:
+    // Each case lays its unit out from nothing: the label rows another case kept are not its.
+    AmsTrayPanelFixture() {
+        helix::ui::ams_tray::s_tray.label_rows = {};
+    }
     /// A tool changer has no housing, and flat spools stand in none, so build()
     /// finds no tray for either.
     static constexpr int kAllLanesEmpty = -2;
@@ -450,8 +456,7 @@ TEST_CASE_METHOD(AmsTrayPanelFixture, "AMS unit with a reading: spools in the bo
     // The pill takes its width from the box's row.
     lv_obj_t* pill = lv_obj_find_by_name(panel_obj_, "env_indicator");
     lv_obj_t* unit = lv_obj_get_parent(container_);
-    CHECK(lv_obj_get_width(container_) <
-          lv_obj_get_content_width(unit) - lv_obj_get_width(pill) + 1);
+    CHECK(lv_obj_get_width(container_) < lv_obj_get_width(unit) - lv_obj_get_width(pill) + 1);
 }
 
 TEST_CASE_METHOD(AmsTrayPanelFixture,
@@ -602,7 +607,7 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     }
     lv_obj_t* row = lv_obj_get_parent(container_);
     lv_area_t rc;
-    lv_obj_get_content_coords(row, &rc);
+    lv_obj_get_coords(row, &rc);
     INFO("unit " << left << ".." << right << " in row " << rc.x1 << ".." << rc.x2);
     CHECK(std::abs((left - rc.x1) - (rc.x2 - right)) <= 4);
 
@@ -986,23 +991,21 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     lv_obj_get_coords(right, &ra);
     CHECK(ra.y1 >= ca.y2);
     CHECK(lv_area_get_width(&ra) == lv_obj_get_width(panel_obj_));
-    // The tube run is capped rather than grown to fill, and the toolhead is drawn
-    // whole inside it. The cap's value is resolved when the panel's XML registers,
-    // which in this binary may be at another tier, so only the shape is pinned;
-    // the no-scroll budget is measured on the running app (ctl geom).
+    // The tube run fills the height the sidebar leaves, the unit sized down to fit, and the
+    // toolhead is drawn whole inside it; the sidebar stands at its own height below the
+    // diagram, and nothing scrolls.
     lv_obj_t* path = lv_obj_find_by_name(panel_obj_, "path_container");
     REQUIRE(path != nullptr);
-    CHECK(lv_obj_get_style_flex_grow(path, LV_PART_MAIN) == 0);
-    CHECK(lv_obj_get_style_height(path, LV_PART_MAIN) > 0);
-    // The sidebar stands at its own height below the diagram, in a panel that scrolls to it.
+    CHECK(lv_obj_get_style_flex_grow(path, LV_PART_MAIN) == 1);
     CHECK(lv_obj_get_style_flex_grow(right, LV_PART_MAIN) == 0);
-    CHECK(lv_obj_is_scrollable(panel_obj_));
     CHECK(lv_obj_get_height(right) > 0);
+    CHECK(lv_obj_get_scroll_bottom(panel_obj_) <= 0);
     lv_area_t toolhead, cc;
     REQUIRE(ui_filament_path_canvas_get_toolhead_box(canvas, &toolhead));
     lv_obj_get_coords(canvas, &cc);
     CHECK(toolhead.y2 <= cc.y2);
-    // The loaded strip and the status line stand above the diagram, in that order.
+    // The loaded strip stands above the diagram with the status line at the end of its row:
+    // no row of its own, so that height goes to the diagram.
     lv_obj_t* strip = lv_obj_find_by_name(panel_obj_, "current_loaded_card");
     lv_obj_t* status = lv_obj_find_by_name(panel_obj_, "status_section");
     lv_obj_t* slot_parent = lv_obj_find_by_name(panel_obj_, "portrait_summary_slot");
@@ -1010,37 +1013,52 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     REQUIRE(status != nullptr);
     REQUIRE(slot_parent != nullptr);
     CHECK(lv_obj_get_parent(strip) == slot_parent);
-    CHECK(lv_obj_get_parent(status) == slot_parent);
-    lv_area_t sa, sta, ua;
+    CHECK(lv_obj_get_parent(status) == strip);
+    lv_area_t sa, sta, ua, slot_area;
     lv_obj_get_coords(strip, &sa);
     lv_obj_get_coords(status, &sta);
+    lv_obj_get_coords(slot_parent, &slot_area);
     lv_obj_get_coords(lv_obj_find_by_name(panel_obj_, "ams_unit_card"), &ua);
-    CHECK(sa.y2 < sta.y1);
-    CHECK(sta.y2 < ua.y1);
-    // The strip is one row: its meters stand right of the lines, not under them.
+    CHECK((sta.y1 >= sa.y1 && sta.y2 <= sa.y2 && sta.x1 > sa.x1));
+    CHECK(sa.y2 < ua.y1);
+    // The summary is the strip's one row.
+    CHECK(lv_obj_get_content_height(slot_parent) == lv_area_get_height(&sa));
+    // The status and the toggle keep their touch size.
+    CHECK(lv_area_get_height(&sta) >= theme_manager_get_spacing("touch_target_min"));
+    // The narrow strip stands as two lines at the status line's height: the lane and its
+    // filament across the first, whole; the weight and the meters on the second, side by side.
     lv_obj_t* details = lv_obj_find_by_name(panel_obj_, "loaded_details");
-    REQUIRE(details != nullptr);
+    lv_obj_t* position = lv_obj_find_by_name(panel_obj_, "loaded_position");
+    lv_obj_t* material = lv_obj_find_by_name(panel_obj_, "loaded_material");
+    lv_obj_t* weight2 = lv_obj_find_by_name(panel_obj_, "loaded_weight_line2");
+    REQUIRE((details && position && material && weight2));
     lv_area_t da;
     lv_obj_get_coords(details, &da);
-    int meters_seen = 0;
-    for (const char* meter : {"clog_meter", "buffer_mini"}) {
-        lv_obj_t* m = lv_obj_find_by_name(panel_obj_, meter);
+    for (lv_obj_t* line1 : {position, material}) {
+        const char* text = lv_label_get_text(line1);
+        const int32_t need =
+            helix::ui::text_width(text, lv_obj_get_style_text_font(line1, LV_PART_MAIN),
+                                  lv_obj_get_style_text_letter_space(line1, LV_PART_MAIN));
+        CAPTURE(text, need, lv_obj_get_width(line1));
+        CHECK(lv_obj_get_width(line1) >= need);
+    }
+    std::vector<lv_area_t> line2;
+    for (const char* part : {"loaded_weight_line2", "clog_meter", "buffer_mini"}) {
+        lv_obj_t* m = lv_obj_find_by_name(panel_obj_, part);
         REQUIRE(m != nullptr);
         if (lv_obj_is_hidden(m))
             continue;
-        ++meters_seen;
         lv_area_t ma;
         lv_obj_get_coords(m, &ma);
-        CAPTURE(meter, ma.x1, ma.y1, ma.y2, da.x2, da.y1, da.y2);
-        CHECK(ma.x1 > da.x2);
-        CHECK(ma.y1 <= da.y2);
-        CHECK(ma.y2 >= da.y1);
+        CAPTURE(part, ma.x1, ma.x2, ma.y1, da.y2);
+        CHECK(ma.y1 >= da.y2);
+        for (const lv_area_t& before : line2)
+            CHECK(ma.x1 > before.x2);
+        line2.push_back(ma);
     }
-    REQUIRE(meters_seen > 0);
-    // In a narrow text column the weight ends the position line.
-    lv_area_t wa;
-    lv_obj_get_coords(lv_obj_find_by_name(panel_obj_, "loaded_weight"), &wa);
-    CHECK(wa.x2 == da.x2);
+    REQUIRE(line2.size() >= 2);
+    // Both lines stand inside the strip, no taller than the status line beside them.
+    CHECK(lv_obj_get_content_height(strip) == lv_obj_get_height(status));
     // The hub stands clear of every lane's number.
     {
         auto* cd = helix::ui::fpath::get_data(canvas);
@@ -1265,6 +1283,51 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
 }
 
 TEST_CASE_METHOD(AmsTrayPanelFixture,
+                 "AMS unit art: a climate reading arriving after the first layout moves nothing",
+                 "[ams][tray][ui_integration][unit-art][slow]") {
+    // A Box Turtle configured with a sensor is drawn enclosed from its first layout, before its
+    // first reading; the reading then changes neither its drawing nor where it and its pill
+    // stand.
+    unit_name_ = "BoxTurtle 1";
+    build("configured", 4);
+    process_lvgl(20);
+    lv_obj_update_layout(test_screen());
+    lv_obj_t* drawing = lv_obj_find_by_name(container_, "unit_view_art");
+    lv_obj_t* pill = lv_obj_find_by_name(panel_obj_, "env_indicator");
+    REQUIRE((drawing && pill));
+    REQUIRE_FALSE(lv_obj_is_hidden(drawing));
+    const bool enclosed = helix::ui::unit_reports_climate(0);
+    CHECK(enclosed);
+    lv_area_t art_before, art_after;
+    lv_obj_get_coords(drawing, &art_before);
+    // The pill has nothing to show yet; where the layout stands it is already decided.
+    const auto plan_before = helix::ui::ams_tray::s_tray.env_pill;
+    REQUIRE(plan_before.valid);
+
+    static_cast<AmsBackendMock*>(AmsState::instance().get_backend())
+        ->set_environment_mode("passive");
+    AmsState::instance().sync_from_backend();
+    panel_->refresh_slots();
+    process_lvgl(20);
+    lv_obj_update_layout(test_screen());
+    drawing = lv_obj_find_by_name(container_, "unit_view_art");
+    REQUIRE(drawing);
+    CHECK(helix::ui::unit_reports_climate(0) == enclosed);
+    lv_obj_get_coords(drawing, &art_after);
+    CAPTURE(art_before.y1, art_after.y1, art_before.x2, art_after.x2);
+    CHECK((art_after.x1 == art_before.x1 && art_after.y1 == art_before.y1 &&
+           art_after.x2 == art_before.x2 && art_after.y2 == art_before.y2));
+    // The reading shows the pill at the spot the first layout decided, over the unit.
+    const auto plan_after = helix::ui::ams_tray::s_tray.env_pill;
+    CHECK_FALSE(lv_obj_is_hidden(pill));
+    CAPTURE(plan_before.left, plan_after.left, plan_before.y, plan_after.y);
+    CHECK((plan_after.left == plan_before.left && plan_after.y == plan_before.y &&
+           plan_after.over_unit == plan_before.over_unit &&
+           plan_after.from_bottom == plan_before.from_bottom));
+    CHECK(plan_after.over_unit);
+}
+
+TEST_CASE_METHOD(AmsTrayPanelFixture,
                  "AMS unit art: a unit with every lane empty stays below its column's top",
                  "[ams][tray][ui_integration][unit-art]") {
     // With no labels over it the drawing has nothing holding it down: the fit must keep its
@@ -1341,7 +1404,7 @@ TEST_CASE_METHOD(AmsTrayPanelFixture, "AMS unit art: no two lane numbers overlap
     CAPTURE(unit);
     host_at(size);
     unit_name_ = unit == 0 ? "BoxTurtle 1" : unit == 1 ? "ACE 1" : "AMS2";
-    // One lane empty: its number carries the "+", and it shows no label.
+    // One lane empty: it shows no label.
     build("passive", 4, /*tool_changer=*/false, /*ace=*/unit == 1, /*openams=*/unit == 2,
           /*buffer=*/unit == 2, /*empty_lane=*/1);
     lv_obj_update_layout(test_screen());
@@ -1476,12 +1539,17 @@ TEST_CASE_METHOD(LVGLTestFixture,
     REQUIRE(info->units.size() == 1);
     REQUIRE(helix::ui::unit_art_available(*info, 0));
     REQUIRE_FALSE(helix::ui::ams_detail_layout::unit_view_draws_art(*info, 0, 12));
+    // The unit view's row, with the pill floating in it.
+    lv_obj_t* row = lv_obj_create(test_screen());
     AmsDetailWidgets w;
-    w.env_indicator = lv_obj_create(test_screen());
+    w.env_indicator = lv_obj_create(row);
+    lv_obj_set_size(w.env_indicator, 60, 40);
+    lv_obj_set_style_margin_left(w.env_indicator, 2, LV_PART_MAIN);
     lv_obj_set_floating(w.env_indicator, true);
     ams_detail_pre_show_env_indicator(w, 0);
-    CHECK_FALSE(lv_obj_is_floating(w.env_indicator));
-    lv_obj_delete(w.env_indicator);
+    CHECK(lv_obj_is_floating(w.env_indicator));
+    CHECK(lv_obj_get_style_pad_right(row, LV_PART_MAIN) == 60 + 2);
+    lv_obj_delete(row);
     AmsState::instance().set_backend(nullptr);
 }
 
@@ -1556,7 +1624,7 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
 
 TEST_CASE_METHOD(AmsTrayPanelFixture,
                  "AMS unit art: the path below gets the height its stack needs, the head on screen",
-                 "[ams][tray][ui_integration][unit-art][art-fit]") {
+                 "[ams][tray][ui_integration][unit-art][art-fit][slow]") {
     // Screens, and the panel area each gives the AMS panel: short enough that the drawing,
     // at the size its width gives it, leaves its path too little room.
     const int size = GENERATE(range(0, kHostSizes));
@@ -1584,17 +1652,32 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     // A path a pixel or two past the foot still shows whole (the fit's slack).
     if (!smallest)
         CHECK(lv_area_get_height(&cc) >= need - 2);
-    // The hub stands clear of every lane's number.
+    // The hub stands clear of every lane's number: under each badge, the top edge of its face,
+    // which runs at the bus's slope down from the box's high corner.
     auto* cd = helix::ui::fpath::get_data(canvas);
     REQUIRE((cd != nullptr && cd->hits.hub_valid));
+    const auto frame = helix::ui::fpath::compute_linear_hub_frame(
+        *cd, helix::ui::fpath::compute_base_geometry(canvas, cd));
+    REQUIRE(frame.hub_face);
+    const float hub_slope = frame.hub_face->slope;
+    const lv_area_t& hub = cd->hits.hub;
+    const auto face_top = [&](int32_t x) {
+        const int32_t high_x = hub_slope > 0.0f ? hub.x1 : hub.x2;
+        return (float)hub.y1 + hub_slope * (float)(x - high_x);
+    };
     for (int i = 0; i < 4; ++i) {
         lv_obj_t* badge = ui_ams_slot_get_status_badge(slot(i));
         if (!badge || lv_obj_is_hidden(badge))
             continue;
         lv_area_t ba;
         lv_obj_get_coords(badge, &ba);
-        CAPTURE(i, ba.y2, cd->hits.hub.y1);
-        CHECK(ba.y2 < cd->hits.hub.y1);
+        const int32_t x1 = LV_MAX(ba.x1, hub.x1);
+        const int32_t x2 = LV_MIN(ba.x2, hub.x2);
+        if (x1 > x2)
+            continue;
+        const float top = std::min(face_top(x1), face_top(x2));
+        CAPTURE(i, ba.y2, ba.x1, ba.x2, hub.x1, hub.x2, hub.y1, hub_slope, top);
+        CHECK((float)ba.y2 < top);
     }
     if (!smallest)
         return;
@@ -1763,7 +1846,7 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
 
 TEST_CASE_METHOD(AmsTrayPanelFixture,
                  "AMS unit with baked art: the art stands in for the tray, lanes leave its foot",
-                 "[ams][tray][ui_integration][unit-art]") {
+                 "[ams][tray][ui_integration][unit-art][slow]") {
     unit_name_ = "ACE 1";
     build("passive", 4, /*tool_changer=*/false, /*ace=*/true);
     lv_obj_t* art = lv_obj_find_by_name(container_, "unit_view_art");
@@ -1863,52 +1946,421 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
         lowest_start = std::max(lowest_start, start);
     }
     CHECK(path->lane_entry_offset + g.y1 == lowest_start);
-    // The readout tucks low over the drawing's end, clear of the last number.
+    // The readout stands over the drawing where it has the room: right of the labels over the
+    // unit, above the unit in its own columns, whole inside what shows of the view.
     lv_obj_t* pill = lv_obj_find_by_name(panel_obj_, "env_indicator");
     REQUIRE(pill != nullptr);
     REQUIRE_FALSE(lv_obj_is_hidden(pill));
-    lv_area_t pa, last;
+    lv_area_t pa, view;
     lv_obj_get_coords(pill, &pa);
-    lv_obj_get_coords(lv_obj_get_child(badges, -1), &last);
-    const int32_t tuck = theme_manager_get_spacing("space_sm");
-    CHECK(pa.x1 > last.x2);
-    // At the drawing's foot, or the view's bottom where the foot stands lower.
-    lv_area_t view;
-    lv_obj_get_coords(lv_obj_get_parent(pill), &view);
-    // At the drawing's foot, or the view's bottom where the foot stands lower, risen clear of
-    // the bypass spool below it where it would stand on it.
-    const int32_t rest = std::min(aa.y1 + drawn.y2 + tuck, view.y2);
-    lv_area_t spool;
-    REQUIRE(helix::ui::bypass_spool_drawn_area(
-        lv_obj_get_parent(lv_obj_find_by_name(panel_obj_, "path_canvas")), &spool));
-    CAPTURE(rest, spool.x1, spool.y1, spool.x2, spool.y2);
-    const int32_t gap = theme_manager_get_spacing("space_xs");
-    const bool over_spool = pa.x2 + gap >= spool.x1 && spool.x2 + gap >= pa.x1;
-    REQUIRE(over_spool);
-    CHECK(pa.y2 == std::min(rest, spool.y1 - gap));
-    // The spool's label appearing above it lifts the pill clear of that too, and going away
-    // lets it back down; asking again changes nothing.
+    REQUIRE(helix::ui::ams_detail_layout::shown_area(lv_obj_get_parent(pill), view));
+    CAPTURE(pa.x1, pa.y1, pa.x2, pa.y2, view.x1, view.y1, view.x2, view.y2);
+    CHECK((pa.x1 >= view.x1 && pa.x2 <= view.x2 && pa.y1 >= view.y1 && pa.y2 <= view.y2));
+    std::vector<int32_t> tops;
+    REQUIRE(helix::ui::unit_art_column_tops(art, tops));
+    int32_t unit_top = INT32_MAX;
+    for (int32_t x = std::max(pa.x1, aa.x1);
+         x <= std::min<int32_t>(pa.x2, aa.x1 + (int32_t)tops.size() - 1); ++x)
+        if (tops[(size_t)(x - aa.x1)] >= 0)
+            unit_top = std::min(unit_top, aa.y1 + tops[(size_t)(x - aa.x1)]);
+    REQUIRE(unit_top != INT32_MAX);
+    CHECK(pa.y2 < unit_top);
+    int32_t labels_end = INT32_MIN;
+    lv_obj_t* labels = lv_obj_find_by_name(panel_obj_, "labels_layer");
+    REQUIRE(labels != nullptr);
+    for (uint32_t i = 0; i < lv_obj_get_child_count(labels); ++i) {
+        lv_obj_t* l = lv_obj_get_child(labels, (int32_t)i);
+        if (lv_obj_is_hidden(l) || !lv_obj_check_type(l, &lv_label_class))
+            continue;
+        lv_area_t la;
+        lv_obj_get_coords(l, &la);
+        const int32_t text = helix::ui::text_width(lv_label_get_text(l),
+                                                   lv_obj_get_style_text_font(l, LV_PART_MAIN));
+        labels_end = std::max(labels_end, (la.x1 + la.x2) / 2 + text / 2);
+    }
+    REQUIRE(labels_end != INT32_MIN);
+    CHECK(pa.x1 > labels_end);
+    // The bypass spool far below it, its label coming and going, leaves it where it is.
     lv_obj_t* canvas = lv_obj_find_by_name(panel_obj_, "path_canvas");
     lv_obj_t* material = lv_obj_find_by_name(lv_obj_get_parent(canvas), "bypass_material_label");
     REQUIRE(material != nullptr);
     lv_label_set_text(material, "PLA");
     lv_obj_set_hidden(material, false);
     helix::ui::ams_detail_keep_env_pill_clear(canvas);
-    helix::ui::ams_detail_keep_env_pill_clear(canvas);
     lv_obj_update_layout(test_screen());
-    lv_area_t with_label;
-    REQUIRE(helix::ui::bypass_spool_drawn_area(lv_obj_get_parent(canvas), &with_label));
-    lv_area_t lifted;
-    lv_obj_get_coords(pill, &lifted);
-    CAPTURE(with_label.y1, lifted.y2);
-    CHECK(lifted.y2 == std::min(rest, with_label.y1 - gap));
+    lv_area_t after;
+    lv_obj_get_coords(pill, &after);
+    CHECK((after.x1 == pa.x1 && after.y1 == pa.y1));
+}
+
+TEST_CASE_METHOD(AmsTrayPanelFixture,
+                 "AMS unit view: the environment pill holds its place as the bypass comes and goes",
+                 "[ams][tray][ui_integration][bypass][no-jump][slow]") {
+    const bool flat = GENERATE(true, false);
+    const int size = GENERATE(range(0, kHostSizes));
+    CAPTURE(flat, size);
+    flat_ = flat;
+    host_at(size);
+    unit_name_ = "ACE 1";
+    build("passive", 4, /*tool_changer=*/false, /*ace=*/true);
+    auto* backend = static_cast<AmsBackendMock*>(AmsState::instance().get_backend());
+    REQUIRE(backend != nullptr);
+    // AFC's bypass: drawn only while engaged.
+    backend->set_bypass_is_virtual_for_testing(true);
+    lv_obj_t* pill = lv_obj_find_by_name(panel_obj_, "env_indicator");
+    REQUIRE(pill != nullptr);
+    // Labels across the unit's whole width leave the pill no room over it: it stands at the
+    // drawing's foot, where the bypass spool stands near it.
+    for (int i = 0; i < 4; ++i)
+        set_lane_live(i, "Polymaker PolyTerra Matte PLA Cotton White");
+    const auto settle = [&] {
+        AmsState::instance().sync_from_backend();
+        panel_->refresh_slots();
+        for (int i = 0; i < 6; ++i) {
+            process_lvgl(30);
+            lv_obj_update_layout(test_screen());
+        }
+        REQUIRE_FALSE(lv_obj_is_hidden(pill));
+        lv_area_t a;
+        lv_obj_get_coords(pill, &a);
+        return a;
+    };
+    const lv_area_t off = settle();
+    REQUIRE(backend->enable_bypass().success());
+    const lv_area_t on = settle();
+    REQUIRE(backend->disable_bypass().success());
+    const lv_area_t off_again = settle();
+    CAPTURE(off.x1, off.y1, on.x1, on.y1, off_again.x1, off_again.y1);
+    CHECK((on.x1 == off.x1 && on.y1 == off.y1 && on.x2 == off.x2 && on.y2 == off.y2));
+    CHECK((off_again.x1 == off.x1 && off_again.y1 == off.y1));
+}
+
+TEST_CASE_METHOD(AmsTrayPanelFixture,
+                 "AMS unit view: the environment pill stands right-justified in the labels' row, "
+                 "one label or four",
+                 "[ams][tray][ui_integration][no-jump][slow]") {
+    // 800x480 and 480x272, the sizes with room in the row over an ACE for it.
+    const int size = GENERATE(1, 3);
+    CAPTURE(size);
+    host_at(size);
+    unit_name_ = "ACE 1";
+    build("passive", 4, /*tool_changer=*/false, /*ace=*/true);
+    lv_obj_t* pill = lv_obj_find_by_name(panel_obj_, "env_indicator");
+    REQUIRE(pill != nullptr);
+    const auto settle = [&] {
+        AmsState::instance().sync_from_backend();
+        panel_->refresh_slots();
+        for (int i = 0; i < 6; ++i) {
+            process_lvgl(30);
+            lv_obj_update_layout(test_screen());
+        }
+        REQUIRE_FALSE(lv_obj_is_hidden(pill));
+        lv_area_t a;
+        lv_obj_get_coords(pill, &a);
+        return a;
+    };
+    // One label: lane 0's, the others bare bays with nothing known about a spool.
+    set_lane_live(0, "PLA");
+    auto* mock = static_cast<AmsBackendMock*>(AmsState::instance().get_backend());
+    REQUIRE(mock != nullptr);
+    for (int i = 1; i < 4; ++i)
+        mock->force_slot_cleared(i);
+    const lv_area_t one = settle();
+    lv_area_t view;
+    REQUIRE(helix::ui::ams_detail_layout::shown_area(lv_obj_get_parent(pill), view));
+    const int32_t gap = theme_manager_get_spacing("space_xs");
+    CAPTURE(one.x1, one.y1, one.x2, one.y2, view.x2, gap);
+    CHECK(one.x2 == view.x2 - gap);
+    for (int i = 1; i < 4; ++i)
+        set_lane_live(i, "PETG");
+    const lv_area_t four = settle();
+    CAPTURE(four.x1, four.y1);
+    CHECK((four.x1 == one.x1 && four.y1 == one.y1 && four.x2 == one.x2 && four.y2 == one.y2));
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "The room kept over a unit for its labels starts over on another screen",
+                 "[ams][tray][no-jump]") {
+    using helix::ui::ams_detail_layout::LabelRowMemory;
+    using helix::ui::ams_detail_layout::reserved_labels_top;
+    LabelRowMemory memory;
+    int32_t compact = 0, gap = 0;
+    {
+        // Two rows of 22 px kept at 800x480, as a long material's labels take there.
+        helix::test::ScopedGeometry wide(800, 480);
+        reserved_labels_top(memory, 0, 4, 200, 2, 22);
+    }
+    {
+        // The same unit at 480x272 keeps its own rows, 15 px tall, not the 800's.
+        helix::test::ScopedGeometry small(480, 272);
+        compact = reserved_labels_top(memory, 0, 4, 200, 1, 15);
+        gap = theme_manager_get_spacing("space_xxs");
+    }
+    CHECK(compact == 200 - 2 * 15 - gap + 1);
+}
+
+TEST_CASE_METHOD(AmsTrayPanelFixture,
+                 "AMS panel: in portrait the unit sizes down so the panel never scrolls",
+                 "[ams][tray][ui_integration][no-jump]") {
+    host_at(0); // 320x480, portrait
+    const bool ace = GENERATE(true, false);
+    CAPTURE(ace);
+    unit_name_ = ace ? "ACE 1" : "BoxTurtle 1";
+    build("passive", 4, /*tool_changer=*/false, ace);
+    for (int i = 0; i < 6; ++i) {
+        process_lvgl(30);
+        lv_obj_update_layout(test_screen());
+    }
+    lv_obj_t* left = lv_obj_find_by_name(panel_obj_, "left_column");
+    lv_obj_t* buttons = lv_obj_find_by_name(panel_obj_, "action_buttons_container");
+    REQUIRE((left && buttons));
+    // Nothing to scroll, in the panel or in the diagram's column.
+    CHECK(lv_obj_get_scroll_bottom(panel_obj_) <= 0);
+    CHECK(lv_obj_get_scroll_bottom(left) <= 0);
+    // The actions stand whole on screen, under the diagram.
+    lv_area_t panel, b, l;
+    lv_obj_get_coords(panel_obj_, &panel);
+    lv_obj_get_coords(buttons, &b);
+    lv_obj_get_coords(left, &l);
+    CAPTURE(panel.y2, b.y1, b.y2, l.y2);
+    CHECK(b.y2 <= panel.y2);
+    CHECK(b.y1 >= l.y2);
+}
+
+TEST_CASE("The room kept over a unit for its labels holds every row it has needed",
+          "[ams][tray][no-jump]") {
+    using helix::ui::ams_detail_layout::LabelRowMemory;
+    using helix::ui::ams_detail_layout::reserved_labels_top;
+    LabelRowMemory memory;
+    const int32_t gap = theme_manager_get_spacing("space_xxs");
+    // Two rows of 20 px kept with no label shown, where lanes alternate.
+    const int32_t two = reserved_labels_top(memory, 0, 4, 200, 0, 20);
+    CHECK(two == 200 - 2 * 20 - gap + 1);
+    // A third row, or a taller one, once needed, is kept as the labels go again.
+    const int32_t three = reserved_labels_top(memory, 0, 4, 200, 3, 20);
+    CHECK(three == 200 - 3 * 20 - 2 * gap + 1);
+    CHECK(reserved_labels_top(memory, 0, 4, 200, 1, 20) == three);
+    CHECK(reserved_labels_top(memory, 0, 4, 200, 0, 24) == 200 - 3 * 24 - 2 * gap + 1);
+    CHECK(reserved_labels_top(memory, 0, 4, 200, 2, 20) == 200 - 3 * 24 - 2 * gap + 1);
+    // Another unit starts over.
+    CHECK(reserved_labels_top(memory, 1, 4, 200, 0, 20) == two);
+    // One lane alone alternates nothing: one row.
+    CHECK(reserved_labels_top(memory, 1, 1, 200, 0, 20) == 200 - 20 + 1);
+}
+
+TEST_CASE_METHOD(
+    AmsTrayPanelFixture,
+    "AMS sidebar: in portrait the status line keeps its height as Cancel comes and goes",
+    "[ams][tray][ui_integration][no-jump]") {
+    host_at(0); // 320x480, portrait
+    unit_name_ = "ACE 1";
+    build("passive", 4, /*tool_changer=*/false, /*ace=*/true);
+    lv_obj_t* status = lv_obj_find_by_name(panel_obj_, "status_section");
+    REQUIRE(status != nullptr);
+    lv_subject_t* cancel = lv_xml_get_subject(nullptr, "ams_sidebar_cancel_shown");
+    REQUIRE(cancel != nullptr);
+    REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "ui_is_portrait")) == 1);
+    lv_subject_t* action = lv_xml_get_subject(nullptr, "ams_action");
+    REQUIRE(action != nullptr);
+    // An operation running shows Cancel on the status line, the Bypass toggle gone from it.
+    const auto height = [&](int shown) {
+        lv_subject_set_int(action, shown ? static_cast<int>(helix::AmsAction::LOADING) : 0);
+        lv_subject_set_int(cancel, shown);
+        process_lvgl(20);
+        lv_obj_update_layout(test_screen());
+        return lv_obj_get_height(status);
+    };
+    const int32_t without = height(0);
+    const int32_t with = height(1);
+    CAPTURE(without, with);
+    CHECK(with == without);
+    lv_subject_set_int(cancel, 0);
+    lv_subject_set_int(action, 0);
+}
+
+TEST_CASE_METHOD(
+    AmsTrayPanelFixture,
+    "AMS unit art: a pill at the drawing's foot rises clear of the bypass spool and its "
+    "label",
+    "[ams][tray][ui_integration][unit-art][bypass][slow]") {
+    const int size = GENERATE(range(0, kHostSizes));
+    CAPTURE(size);
+    host_at(size);
+    unit_name_ = "ACE 1";
+    build("passive", 4, /*tool_changer=*/false, /*ace=*/true);
+    REQUIRE(AmsState::instance().get_backend()->enable_bypass().success());
+    AmsState::instance().sync_from_backend();
+    process_lvgl(50);
+    panel_->refresh_slots();
+    process_lvgl(20);
+    lv_obj_update_layout(test_screen());
+    lv_obj_t* pill = lv_obj_find_by_name(panel_obj_, "env_indicator");
+    lv_obj_t* canvas = lv_obj_find_by_name(panel_obj_, "path_canvas");
+    REQUIRE(pill != nullptr);
+    REQUIRE(canvas != nullptr);
+    const int32_t gap = theme_manager_get_spacing("space_xs");
+    lv_obj_t* material = lv_obj_find_by_name(lv_obj_get_parent(canvas), "bypass_material_label");
+    REQUIRE(material != nullptr);
+    for (const bool labelled : {false, true}) {
+        CAPTURE(labelled);
+        lv_label_set_text(material, "PLA");
+        lv_obj_set_hidden(material, !labelled);
+        helix::ui::ams_detail_keep_env_pill_clear(canvas);
+        lv_obj_update_layout(test_screen());
+        lv_area_t pa, spool;
+        lv_obj_get_coords(pill, &pa);
+        if (lv_obj_is_hidden(pill) ||
+            !helix::ui::bypass_spool_area(lv_obj_get_parent(canvas),
+                                          helix::ui::BypassSpoolArea::Drawn, &spool))
+            continue;
+        CAPTURE(pa.x1, pa.y1, pa.x2, pa.y2, spool.x1, spool.y1, spool.x2, spool.y2);
+        const bool beside = pa.x2 + gap < spool.x1 || spool.x2 + gap < pa.x1;
+        const bool above = pa.y2 < spool.y1;
+        // Over the spool's columns it stands a gap above it, label and all, or wholly below.
+        if (!beside && above)
+            CHECK(pa.y2 + gap <= spool.y1);
+        CHECK((beside || above || pa.y1 > spool.y2));
+    }
     lv_obj_set_hidden(material, true);
-    helix::ui::ams_detail_keep_env_pill_clear(canvas);
-    lv_obj_update_layout(test_screen());
-    lv_area_t back;
-    lv_obj_get_coords(pill, &back);
-    CHECK(back.y2 == pa.y2);
-    CHECK(pa.x2 <= view.x2);
+}
+
+namespace {
+/// Where the unit view's fixed parts stand: the drawn unit, the spools' row, the path's box and
+/// its canvas.
+struct UnitViewBoxes {
+    lv_area_t art{}, grid{}, container{}, canvas{};
+    // The sidebar beside it: the bypass row and the action buttons (hidden during an
+    // operation, when nothing is recorded for them).
+    static constexpr int kSidebarParts = 4;
+    lv_area_t sidebar[kSidebarParts]{};
+    bool sidebar_shown = false;
+};
+
+bool same_area(const lv_area_t& a, const lv_area_t& b) {
+    return a.x1 == b.x1 && a.y1 == b.y1 && a.x2 == b.x2 && a.y2 == b.y2;
+}
+} // namespace
+
+TEST_CASE_METHOD(AmsTrayPanelFixture,
+                 "AMS unit with baked art: the unit view holds still as lanes fill, load and the "
+                 "bypass comes and goes",
+                 "[ams][tray][ui_integration][unit-art][no-jump][slow]") {
+    // The landscape screens: a portrait column scrolls in its viewport as the sidebar under it
+    // grows.
+    const int size = GENERATE(1, 2, 3);
+    CAPTURE(size);
+    host_at(size);
+    unit_name_ = "ACE 1";
+    const bool buffer = GENERATE(false, true);
+    CAPTURE(buffer);
+    build("passive", 4, /*tool_changer=*/false, /*ace=*/true, false, buffer, kAllLanesEmpty);
+    auto* backend = static_cast<AmsBackendMock*>(AmsState::instance().get_backend());
+    REQUIRE(backend != nullptr);
+    // AFC's bypass: drawn only while engaged.
+    backend->set_bypass_is_virtual_for_testing(true);
+    AmsState::instance().sync_from_backend();
+    panel_->refresh_slots();
+    lv_obj_t* art = lv_obj_find_by_name(container_, "unit_view_art");
+    if (!art || lv_obj_is_hidden(art))
+        SKIP("no art for this unit here");
+    lv_obj_t* box = lv_obj_find_by_name(panel_obj_, "path_container");
+    lv_obj_t* canvas = lv_obj_find_by_name(panel_obj_, "path_canvas");
+    REQUIRE(box != nullptr);
+    REQUIRE(canvas != nullptr);
+    lv_obj_t* left_column = lv_obj_find_by_name(panel_obj_, "left_column");
+    REQUIRE(left_column != nullptr);
+    lv_area_t column;
+    lv_obj_get_coords(left_column, &column);
+    const auto settle = [&] {
+        for (int i = 0; i < 6; ++i) {
+            process_lvgl(30);
+            lv_obj_update_layout(test_screen());
+        }
+    };
+    const auto boxes = [&] {
+        settle();
+        UnitViewBoxes b;
+        lv_area_t drawn;
+        REQUIRE(helix::ui::unit_art_drawn_area(art, drawn));
+        lv_area_t a;
+        lv_obj_get_coords(art, &a);
+        b.art = {a.x1 + drawn.x1, a.y1 + drawn.y1, a.x1 + drawn.x2, a.y1 + drawn.y2};
+        lv_obj_get_coords(slot_grid_, &b.grid);
+        lv_obj_get_coords(box, &b.container);
+        lv_obj_get_coords(canvas, &b.canvas);
+        static constexpr const char* kParts[UnitViewBoxes::kSidebarParts] = {
+            "bypass_row", "btn_load", "btn_unload", "btn_reset"};
+        lv_obj_t* buttons = lv_obj_find_by_name(panel_obj_, "action_buttons_container");
+        b.sidebar_shown = buttons && !lv_obj_is_hidden(buttons);
+        for (int i = 0; b.sidebar_shown && i < UnitViewBoxes::kSidebarParts; ++i) {
+            lv_obj_t* part = lv_obj_find_by_name(panel_obj_, kParts[i]);
+            REQUIRE(part != nullptr);
+            lv_obj_get_coords(part, &b.sidebar[i]);
+        }
+        return b;
+    };
+    const auto check_same = [&](const char* step, const UnitViewBoxes& was,
+                                const UnitViewBoxes& now) {
+        CAPTURE(step, was.art.y1, now.art.y1, was.art.y2, now.art.y2, was.grid.y1, now.grid.y1,
+                was.grid.y2, now.grid.y2, was.container.y1, now.container.y1, was.container.y2,
+                now.container.y2, was.canvas.y1, now.canvas.y1, was.canvas.y2, now.canvas.y2);
+        CHECK(same_area(was.art, now.art));
+        CHECK(same_area(was.grid, now.grid));
+        CHECK(same_area(was.container, now.container));
+        CHECK(same_area(was.canvas, now.canvas));
+        // The path, its head included, stands inside what shows of its column.
+        CHECK(now.canvas.y2 <= column.y2);
+        for (int i = 0; was.sidebar_shown && now.sidebar_shown && i < UnitViewBoxes::kSidebarParts;
+             ++i) {
+            CAPTURE(i, was.sidebar[i].y1, now.sidebar[i].y1);
+            CHECK(same_area(was.sidebar[i], now.sidebar[i]));
+        }
+    };
+
+    const UnitViewBoxes empty = boxes();
+    REQUIRE(empty.sidebar_shown);
+    const auto* path = helix::ui::fpath::get_data(canvas);
+    REQUIRE(path != nullptr);
+    REQUIRE_FALSE(path->show_bypass);
+    // The bypass comes and goes.
+    REQUIRE(backend->enable_bypass().success());
+    AmsState::instance().sync_from_backend();
+    panel_->refresh_slots();
+    const UnitViewBoxes bypassed = boxes();
+    REQUIRE(path->show_bypass);
+    check_same("bypass on", empty, bypassed);
+    REQUIRE(backend->disable_bypass().success());
+    AmsState::instance().sync_from_backend();
+    panel_->refresh_slots();
+    check_same("bypass off", empty, boxes());
+    // A reason a filament action is unavailable shows under the buttons, and goes again.
+    lv_subject_t* reason = lv_xml_get_subject(nullptr, "ams_sidebar_action_reason");
+    lv_subject_t* reason_shown = lv_xml_get_subject(nullptr, "ams_sidebar_action_reason_shown");
+    REQUIRE(reason != nullptr);
+    REQUIRE(reason_shown != nullptr);
+    lv_subject_set_string(reason, "Assign a slot first");
+    lv_subject_set_int(reason_shown, 1);
+    check_same("reason shown", empty, boxes());
+    lv_subject_set_int(reason_shown, 0);
+    check_same("reason gone", empty, boxes());
+    // A spool goes into lane 0: its prep sensor reads it, nothing known about it yet.
+    SlotInfo info = backend->get_slot_info(0);
+    info.status = SlotStatus::AVAILABLE;
+    info.material = "";
+    info.color_rgb = 0x2E7D32;
+    REQUIRE(helix::test::apply_edit(*backend, 0, info).success());
+    backend->force_slot_status(0, SlotStatus::AVAILABLE);
+    AmsState::instance().sync_from_backend();
+    check_same("staged", empty, boxes());
+    // It loads: in flight, then loaded.
+    backend->hold_operations(true);
+    REQUIRE(backend->load_filament(0).success());
+    AmsState::instance().sync_from_backend();
+    check_same("loading", empty, boxes());
+    backend->hold_operations(false);
+    backend->wait_for_operation_thread();
+    AmsState::instance().sync_from_backend();
+    check_same("loaded", empty, boxes());
 }
 
 TEST_CASE_METHOD(
@@ -1977,9 +2429,11 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
 TEST_CASE_METHOD(AmsTrayPanelFixture,
                  "AMS unit: on a compact screen, the unit reserves the label rows its short "
                  "labels take",
-                 "[ams][tray][ui_integration][over-lane][short-label]") {
+                 "[ams][tray][ui_integration][over-lane][short-label][slow]") {
     // Four "Silk PLA" lanes at 480x272 stand in one row of "PLA": the row laid out for them
-    // reserves that one row, not the two the whole names would take.
+    // reserves that one row, not the two the whole names would take. The row settles: the
+    // environment pill floats over it, so where the pill stands never moves the unit.
+    helix::test::LvglAssertCount asserts;
     helix::test::ScopedGeometry geometry(480, 272);
     build("passive", 4);
     for (int i = 0; i < 4; ++i)
@@ -1994,6 +2448,71 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
         ams_detail_create_slots(w, slots, kAmsDetailMaxSlots, -1, nullptr, nullptr);
     REQUIRE(made.slot_count == 4);
     CHECK(made.layout.label_rows == 1);
+
+    // Wherever the pill stands, lifted clear of the bypass or not, the unit and the canvas
+    // under it keep their places.
+    lv_obj_t* pill = lv_obj_find_by_name(panel_obj_, "env_indicator");
+    lv_obj_t* canvas = lv_obj_find_by_name(panel_obj_, "path_canvas");
+    REQUIRE(pill != nullptr);
+    REQUIRE(canvas != nullptr);
+    REQUIRE_FALSE(lv_obj_is_hidden(pill));
+    auto& plan = helix::ui::ams_tray::s_tray.env_pill;
+    REQUIRE(plan.valid);
+    process_lvgl(20);
+    lv_obj_update_layout(test_screen());
+    lv_area_t unit_before, unit_after, before, after;
+    lv_obj_get_coords(w.root, &unit_before);
+    lv_obj_get_coords(canvas, &before);
+    plan.y += 60;
+    helix::ui::ams_detail_layout::update_env_pill();
+    process_lvgl(20);
+    lv_obj_update_layout(test_screen());
+    lv_obj_get_coords(w.root, &unit_after);
+    lv_obj_get_coords(canvas, &after);
+    CHECK(unit_after.y2 == unit_before.y2);
+    CHECK(after.y1 == before.y1);
+    CHECK(asserts.count() == 0);
+
+    // A pill the layout moves while it is hidden stands in its new place when it shows again,
+    // with no size change to place it.
+    lv_obj_set_hidden(pill, true);
+    plan.y -= 30;
+    helix::ui::ams_detail_layout::update_env_pill();
+    lv_obj_set_hidden(pill, false);
+    lv_obj_update_layout(test_screen());
+    lv_area_t shown, placed;
+    lv_obj_get_coords(pill, &shown);
+    helix::ui::ams_detail_layout::update_env_pill();
+    lv_obj_update_layout(test_screen());
+    lv_obj_get_coords(pill, &placed);
+    CHECK((shown.x1 == placed.x1 && shown.y1 == placed.y1));
+}
+
+TEST_CASE_METHOD(AmsTrayPanelFixture,
+                 "AMS unit: on a compact screen, shortened labels still tell their lanes apart",
+                 "[ams][tray][ui_integration][over-lane][short-label][slow]") {
+    // "PLA", "Silk PLA" and "PLA+" all reduce to "PLA": too crowded for whole names, each reads
+    // what sets it apart, and the same filament twice reads alike.
+    helix::test::ScopedGeometry geometry(480, 272);
+    const char* names[4] = {"PLA", "Silk PLA", "PLA+", "Silk PLA"};
+    build("passive", 4);
+    for (int i = 0; i < 4; ++i)
+        set_lane_live(i, names[i]);
+    panel_->refresh_slots();
+    process_lvgl(20);
+    lv_obj_update_layout(test_screen());
+    const std::vector<lv_obj_t*> labels = over_lane_labels();
+    REQUIRE(labels.size() == 4);
+    std::string text[4];
+    for (int i = 0; i < 4; ++i)
+        text[i] = lv_label_get_text(labels[(size_t)i]);
+    CAPTURE(text[0], text[1], text[2], text[3]);
+    // Short here: the whole names take more than the row.
+    REQUIRE(text[1] != "Silk PLA");
+    CHECK(text[0] != text[1]);
+    CHECK(text[0] != text[2]);
+    CHECK(text[1] != text[2]);
+    CHECK(text[1] == text[3]);
 }
 
 TEST_CASE_METHOD(AmsTrayPanelFixture,
@@ -2070,6 +2589,54 @@ TEST_CASE("The environment pill rises clear of what stands below it, and only th
     CHECK(env_pill_lift(pill, {220, 110, 270, 180}, 4, 95) == 5);
 }
 
+TEST_CASE("The environment pill stands in the labels' row right-justified, whole, or not at all",
+          "[ams][tray]") {
+    using helix::ui::ams_detail_layout::env_pill_over_unit;
+    using helix::ui::ams_detail_layout::EnvPillRoom;
+    // The last label's text and its leader down to the spool, ending at x = 130.
+    lv_area_t keep[3] = {{100, 10, 130, 25}, {114, 27, 116, 80}, {0, 0, -1, -1}};
+    EnvPillRoom room{{0, 0, 300, 200}, 4, keep, 2};
+    const auto at = [](int32_t top) { return [top](int32_t, int32_t) { return top; }; };
+    lv_area_t out{};
+    // Its right edge a gap inside the view's, its foot a gap above the unit's highest point.
+    int32_t asked_x1 = -1, asked_x2 = -1;
+    REQUIRE(env_pill_over_unit(
+        40, 30, room,
+        [&](int32_t x1, int32_t x2) {
+            asked_x1 = x1;
+            asked_x2 = x2;
+            return 90;
+        },
+        out));
+    CHECK((out.x1 == 257 && out.x2 == 296 && out.y1 == 56 && out.y2 == 85));
+    CHECK((asked_x1 == 0 && asked_x2 == 300));
+    // Labels coming or going leave it where it is.
+    room.keep_out_n = 0;
+    lv_area_t alone{};
+    REQUIRE(env_pill_over_unit(40, 30, room, at(90), alone));
+    CHECK((alone.x1 == out.x1 && alone.y1 == out.y1));
+    room.keep_out_n = 2;
+    // Too tall for the room above the unit, it comes down from the view's top onto the unit,
+    // by half its height at most.
+    REQUIRE(env_pill_over_unit(40, 30, room, at(30), out));
+    CHECK((out.y1 == 0 && out.y2 == 29));
+    lv_area_t before = out;
+    CHECK_FALSE(env_pill_over_unit(40, 30, room, at(10), out));
+    // A view too narrow, a keep-out in its way, or nothing drawn: no room there.
+    room.view.x2 = 40;
+    CHECK_FALSE(env_pill_over_unit(40, 30, room, at(90), out));
+    room.view.x2 = 300;
+    keep[2] = {250, 60, 260, 70};
+    room.keep_out_n = 3;
+    CHECK_FALSE(env_pill_over_unit(40, 30, room, at(90), out));
+    keep[2] = {150, 60, 252, 70};
+    CHECK(env_pill_over_unit(40, 30, room, at(90), out));
+    room.keep_out_n = 2;
+    before = out;
+    CHECK_FALSE(env_pill_over_unit(40, 30, room, at(INT32_MAX), out));
+    CHECK((out.x1 == before.x1 && out.y1 == before.y1));
+}
+
 TEST_CASE_METHOD(XMLTestFixture, "The bypass spool's drawn area is its box and its shown label",
                  "[ams][tray]") {
     lv_obj_t* parent = lv_obj_create(test_screen());
@@ -2079,14 +2646,14 @@ TEST_CASE_METHOD(XMLTestFixture, "The bypass spool's drawn area is its box and i
     REQUIRE(w.valid());
     helix::ui::bypass_spool_set_position(w, 300, 200);
     lv_area_t area, box;
-    REQUIRE(helix::ui::bypass_spool_drawn_area(parent, &area));
+    REQUIRE(helix::ui::bypass_spool_area(parent, helix::ui::BypassSpoolArea::Drawn, &area));
     lv_obj_get_coords(w.box, &box);
     CHECK((area.x1 == box.x1 && area.y1 == box.y1 && area.x2 == box.x2 && area.y2 == box.y2));
     // A material name wider than the box widens the area to the label's own width.
     helix::ui::bypass_spool_set_material(w, "A material name far wider than the spool box");
     helix::ui::bypass_spool_set_position(w, 300, 200);
     lv_area_t label;
-    REQUIRE(helix::ui::bypass_spool_drawn_area(parent, &area));
+    REQUIRE(helix::ui::bypass_spool_area(parent, helix::ui::BypassSpoolArea::Drawn, &area));
     lv_obj_get_coords(w.material_label, &label);
     CHECK(area.y1 == label.y1);
     CHECK(area.x1 == std::min(box.x1, label.x1));
@@ -2094,7 +2661,7 @@ TEST_CASE_METHOD(XMLTestFixture, "The bypass spool's drawn area is its box and i
     CHECK(lv_area_get_width(&label) > lv_area_get_width(&box));
     // Hidden, it covers nothing.
     helix::ui::bypass_spool_set_visible(w, false);
-    CHECK_FALSE(helix::ui::bypass_spool_drawn_area(parent, &area));
+    CHECK_FALSE(helix::ui::bypass_spool_area(parent, helix::ui::BypassSpoolArea::Drawn, &area));
     helix::ui::bypass_spool_destroy(w);
 }
 
@@ -2221,6 +2788,94 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
         CHECK(d->bypass_spool_size == spool);
         CHECK(d->bypass_side_entry == side);
     }
+}
+
+TEST_CASE_METHOD(AmsTrayPanelFixture,
+                 "AMS unit art: a bypass tube into the spool's side runs up to its drawn rim",
+                 "[ams][tray][ui_integration][unit-art][bypass]") {
+    const int size = GENERATE(range(0, kHostSizes));
+    CAPTURE(size);
+    host_at(size);
+    // A Box Turtle's spool stands across the merge line beside it.
+    unit_name_ = "BoxTurtle 1";
+    build("passive", 4, /*tool_changer=*/false, /*ace=*/false, /*openams=*/false,
+          /*buffer=*/false, /*empty_lane=*/kAllLanesEmpty);
+    REQUIRE(AmsState::instance().get_backend()->enable_bypass().success());
+    AmsState::instance().sync_from_backend();
+    panel_->refresh_slots();
+    for (int i = 0; i < 4; ++i) {
+        process_lvgl(30);
+        lv_obj_update_layout(test_screen());
+    }
+    auto& w = helix::AmsPanelTestAccess::bypass(*panel_);
+    lv_obj_t* path = helix::AmsPanelTestAccess::path_canvas(*panel_);
+    const auto* d = helix::ui::fpath::get_data(path);
+    REQUIRE(w.valid());
+    // Portrait puts the spool across the merge line here; the others stand it beside the unit
+    // (the canvas-level case covers 800 and 480 wide).
+    if (!d->bypass_side_entry)
+        SKIP("the spool stands beside the unit at this size");
+    int32_t merge_y = 0;
+    REQUIRE(ui_filament_path_canvas_get_bypass_merge_pos(path, nullptr, &merge_y));
+
+    // The card is placed from the row the tube is drawn along, and stands across it clear of
+    // its rounded corners.
+    {
+        using namespace helix::ui::fpath;
+        const BaseGeometry g = compute_base_geometry(path, d);
+        const LinearHubFrame f = compute_linear_hub_frame(*d, g);
+        static PathPlan plan;
+        plan_linear_hub(f, *d, g, plan);
+        REQUIRE(plan.bypass_route >= 0);
+        const float tube_y = plan.routes[plan.bypass_route].path.segs[0].p0.y;
+        lv_area_t c;
+        lv_obj_get_coords(w.box, &c);
+        const int32_t clear = theme_manager_get_spacing("border_radius");
+        CAPTURE(c.y1, c.y2, merge_y, tube_y, clear);
+        CHECK((float)merge_y == Catch::Approx(tube_y).margin(0.5));
+        CHECK((c.y1 + clear <= merge_y && merge_y <= c.y2 - clear));
+    }
+    // The spool's drawn rim across the tube's rows.
+    lv_area_t sc, card;
+    lv_obj_get_coords(w.spool_canvas, &sc);
+    lv_obj_get_coords(w.box, &card);
+    const int32_t half = (helix::ui::filament_path_tube_width(path) + 1) / 2;
+    const int32_t edge =
+        helix::ui::spool_canvas_silhouette_edge(w.spool_canvas, helix::ui::SilhouetteSide::Left,
+                                                merge_y - half - sc.y1, merge_y + half - sc.y1);
+    REQUIRE(edge >= 0);
+    const int32_t rim = sc.x1 + edge;
+
+    // The tube as painted once the canvas has settled at its size: its last covered pixel in
+    // its rows, right of the hub.
+    for (int i = 0; i < 4; ++i) {
+        process_lvgl(60);
+        lv_obj_update_layout(test_screen());
+    }
+    REQUIRE(ui_filament_path_canvas_get_bypass_merge_pos(path, nullptr, &merge_y));
+    const lv_draw_buf_t* buf = d->layers.overlay_buf;
+    REQUIRE(buf);
+    lv_area_t pc;
+    lv_obj_get_coords(path, &pc);
+    const int32_t bx = d->layers.painted_x;
+    const int32_t by = pc.y2 - (int32_t)buf->header.h + 1;
+    int32_t tube_right = INT32_MIN;
+    for (int32_t y = merge_y - half; y <= merge_y + half; ++y) {
+        for (int32_t x = card.x2; x >= card.x1 - 40 && x > tube_right; --x) {
+            if (x - bx < 0 || x - bx >= (int32_t)buf->header.w || y - by < 0 ||
+                y - by >= (int32_t)buf->header.h)
+                continue;
+            const auto* px = static_cast<const uint8_t*>(lv_draw_buf_goto_xy(buf, x - bx, y - by));
+            if (px[3] > 0) {
+                tube_right = x;
+                break;
+            }
+        }
+    }
+    CAPTURE(rim, tube_right, card.x1, merge_y, half);
+    REQUIRE(tube_right != INT32_MIN);
+    CHECK(tube_right < rim);
+    CHECK(rim - tube_right <= 3);
 }
 
 TEST_CASE_METHOD(

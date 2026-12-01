@@ -12,7 +12,7 @@
 #include "ui_spinner.h"
 
 #include "../lvgl_ui_test_fixture.h"
-#include "lvgl_assert_handler.h"
+#include "../test_helpers/lvgl_assert_count.h"
 #include "theme_manager.h"
 
 #include "../catch_amalgamated.hpp"
@@ -139,29 +139,12 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ui_spinner: a frozen spinner stays still un
     lv_obj_delete(spinner);
 }
 
-namespace {
-int g_lvgl_asserts = 0;
-
-void count_lvgl_assert(const char* /*file*/, int /*line*/, const char* /*func*/) {
-    ++g_lvgl_asserts;
-}
-} // namespace
-
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "ui_spinner: a parked spinner restarts on its draw without moving mid-render",
                  "[ui_spinner]") {
     // The restart runs inside the draw, where changing an angle invalidates the arc
     // during rendering. The arc keeps the angles it parked on until the next tick.
-    struct AssertHook {
-        helix_assert_callback_t prev = g_helix_assert_cpp_callback;
-        AssertHook() {
-            g_lvgl_asserts = 0;
-            g_helix_assert_cpp_callback = count_lvgl_assert;
-        }
-        ~AssertHook() {
-            g_helix_assert_cpp_callback = prev;
-        }
-    } hook;
+    helix::test::LvglAssertCount asserts;
 
     lv_obj_t* box = lv_obj_create(test_screen());
     lv_obj_set_size(box, 200, 200);
@@ -186,7 +169,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     REQUIRE(lv_anim_get(spinner, nullptr) != nullptr);
     CHECK(lv_arc_get_angle_start(spinner) == parked_start);
     CHECK(lv_arc_get_angle_end(spinner) == parked_end);
-    CHECK(g_lvgl_asserts == 0);
+    CHECK(asserts.count() == 0);
 
     lv_obj_delete(box);
 }

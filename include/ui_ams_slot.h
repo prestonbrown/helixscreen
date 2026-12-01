@@ -234,8 +234,14 @@ std::string ui_ams_slot_get_material_text(lv_obj_t* obj);
 // NAMESPACE_OK: the widget's C API, beside its siblings
 std::string ui_ams_slot_get_material_text(lv_obj_t* obj, bool short_form);
 
-/// A label spread over a drawn unit reads its base material only ("Silk PLA" reads "PLA") in
-/// @p short_form, for a row too tight for whole names; the lane card keeps the whole name.
+/// A label spread over a drawn unit reads its short form in @p short_form, for a row too tight
+/// for whole names; the lane card keeps the whole name.
 // NAMESPACE_OK: the widget's C API, beside its siblings
 void ui_ams_slot_set_label_short(lv_obj_t* obj, bool short_form);
+
+/// The short form the slot's unit gives its @p material (filament::short_labels(), kept apart
+/// from its neighbours'); a material it was not given for reads its own grade.
+// NAMESPACE_OK: the widget's C API, beside its siblings
+void ui_ams_slot_set_short_material(lv_obj_t* obj, const std::string& material,
+                                    const std::string& short_text);
 #endif

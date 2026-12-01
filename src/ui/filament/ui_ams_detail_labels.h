@@ -12,6 +12,7 @@
 #include "ams_tray_projection.h"
 #include "lvgl/lvgl.h"
 
+#include <algorithm>
 #include <cstdint>
 
 namespace helix {
@@ -70,9 +71,32 @@ int32_t place_unit_labels();
 void place_tool_badges();
 /// A lane's spool changed what it shows: the labels and the art's marks follow.
 void unit_view_lane_changed(void* user);
-/// How far the environment pill at @p pill must rise to stand @p gap clear above @p keep_out
-/// standing below it, where the two overlap, each side grown by @p gap: never past @p top, and
-/// 0 where they do not overlap or @p keep_out stands higher than the pill.
-int32_t env_pill_lift(const lv_area_t& pill, const lv_area_t& keep_out, int32_t gap, int32_t top);
+/// The label rows kept over a drawn unit, for the unit, lane count and screen size they were
+/// kept for: rows measured on another screen are not this one's.
+struct LabelRowMemory {
+    int unit = 0;
+    int lanes = 0;
+    int32_t screen_w = 0;
+    int32_t screen_h = 0;
+    int rows = 0;
+    int32_t row_h = 0;
+};
+
+/// The top of the room kept over drawn unit @p unit's @p lanes labels, their nearest row's
+/// bottom at @p label_bottom: every row its labels have needed since @p memory was kept for that
+/// unit, lane count and screen (two at least where its lanes alternate; @p rows_shown now), each
+/// as tall as the tallest it has been (@p row_h now). Kept whichever lanes show a label, so none
+/// moves the unit; a new unit, lane count or screen size starts @p memory over.
+int32_t reserved_labels_top(LabelRowMemory& memory, int unit, int lanes, int32_t label_bottom,
+                            int rows_shown, int32_t row_h);
+
+/// What shows of @p obj: its box cut to every clipping ancestor's (one without
+/// LV_OBJ_FLAG_OVERFLOW_VISIBLE) up to the view's column. False where nothing of it shows.
+bool shown_area(lv_obj_t* obj, lv_area_t& out);
+
+/// The column of the unit view @p from stands in.
+lv_obj_t* view_column(lv_obj_t* from);
+/// How wide @p label's text shows.
+int32_t shown_text_width(lv_obj_t* label);
 
 } // namespace helix::ui::ams_detail_layout

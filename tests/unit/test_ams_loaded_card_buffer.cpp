@@ -109,10 +109,14 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         const lv_area_t body = coords_of(card, "loaded_body");
         const lv_area_t buffer = coords_of(card, "buffer_mini");
         if (breakpoint < 3) {
-            // A colour bar leads; both lines take the body's width.
+            // A colour bar leads; both lines take the body's width right of it.
             CHECK_FALSE(hidden(card, "loaded_swatch"));
             CHECK(hidden(card, "loaded_spool"));
-            CHECK(lv_area_get_width(&details) == lv_area_get_width(&body));
+            const lv_area_t swatch = coords_of(card, "loaded_swatch");
+            CHECK(details.x1 > swatch.x2);
+            CHECK(details.x2 == body.x2);
+            CHECK(lv_area_get_width(&details) ==
+                  lv_obj_get_content_width(lv_obj_find_by_name(card, "loaded_body")));
         } else {
             // The spool leads, and the lines take the rest of its track.
             CHECK(hidden(card, "loaded_swatch"));

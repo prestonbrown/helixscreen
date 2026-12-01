@@ -21,6 +21,7 @@
 #include <algorithm>
 #include <cmath>
 #include <utility>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -325,7 +326,7 @@ TEST_CASE_METHOD(HubStackFixture,
         CHECK(f.bypass_merge_y <= head_top - 2 * r);
         CHECK(f.bypass_merge_y > (buffer ? f.buffer_y + buf_h / 2 : hub_bottom));
     }
-    // The lanes still come down from the spool box into the hub's top.
+    // The lanes still come down from the spool box into the hub on their bus.
     static PathPlan plan;
     plan_linear_hub(f, d, g, plan);
     for (int i = 0; i < 4; i++) {
@@ -335,7 +336,7 @@ TEST_CASE_METHOD(HubStackFixture,
             CHECK(std::hypot(seg_start(lane.segs[k]).x - seg_end(lane.segs[k - 1]).x,
                              seg_start(lane.segs[k]).y - seg_end(lane.segs[k - 1]).y) < 0.01);
         const pg::PathPoint end = seg_end(lane.segs[lane.count - 1]);
-        CHECK(end.y == Catch::Approx(f.hub_y - f.hub_h / 2));
+        CHECK(std::hypot(end.x - f.hub_bus[i].pts[2].x, end.y - f.hub_bus[i].pts[2].y) < 0.01);
         CHECK(end.y >= (float)g.lane_entry_y);
     }
 }
@@ -557,7 +558,7 @@ bool full_size_at(const FilamentPathData& d, BaseGeometry g, int32_t height, boo
         d, g, toolhead_top_y(linear_hub_nozzle_y(d, g), canvas_head_scale(d, g)));
     // Under a view scale the head's full size is the scale's (grown on a hub), else the theme's.
     const int32_t full = d.view_hub_h > 0 ? canvas_head_scale(d, g) : d.theme.extruder_scale;
-    return f.tool_scale == full && (!with_buffer || f.has_buffer) && hub_bus_fits(d, g, f);
+    return f.tool_scale == full && (!with_buffer || f.has_buffer) && hub_bus_fits(d, f);
 }
 } // namespace
 
@@ -606,19 +607,19 @@ TEST_CASE("Under a view scale the lanes merge over a bus into a hub only as wide
         d, g, toolhead_top_y(linear_hub_nozzle_y(d, g), canvas_head_scale(d, g)));
     CHECK(f.hub_box_w == d.theme.hub_width);
     CHECK(f.hub_box_w < g.slot_x[3] - g.slot_x[0]);
-    // Each lane drops straight down from its column onto the bus, runs along it and drops
-    // into the hub's center, a fillet's leg above the hub.
-    const int32_t hub_top = f.hub_y - f.hub_h / 2;
+    // Each lane drops straight down from its column onto the bus and runs along it to the
+    // hub's near face, the hub standing on the bus at its center.
+    REQUIRE(f.hub_face);
+    const lv_area_t box = hub_box_drawn_area(d, g, f);
     for (int i = 0; i < 4; ++i) {
         CAPTURE(i);
         const auto& lane = f.hub_bus[i];
         CHECK(lane.pts[0].x == (float)g.slot_x[i]);
         CHECK(lane.pts[1].x == lane.pts[0].x);
         CHECK(lane.pts[1].y > lane.pts[0].y);
-        CHECK(lane.pts[2].x == (float)f.center_x);
-        CHECK(lane.pts[3].x == (float)f.center_x);
-        CHECK(lane.pts[3].y == (float)hub_top);
-        CHECK(lane.pts[3].y - lane.pts[2].y >= kScaledFillet);
+        CHECK(lane.pts[2].x == (float)(lane.pts[0].x < (float)f.center_x ? box.x1 : box.x2));
+        CHECK(lane.pts[2].y == Catch::Approx((float)f.hub_y));
+        CHECK(lane.pts[3].y == Catch::Approx((float)f.hub_y));
     }
 }
 
@@ -636,7 +637,7 @@ TEST_CASE("Under a view scale a hub path keeps its runs under the unit short at 
         d.lane_band_drop[i] = 2;
     // 480x272's unit, 800x480's and 1280x720's, and the head's foot room at each.
     const auto [unit, want_foot] =
-        GENERATE(std::pair{5.45f, 2}, std::pair{9.5f, 2}, std::pair{14.6f, 4});
+        GENERATE(std::pair{5.45f, 4}, std::pair{9.5f, 7}, std::pair{14.6f, 10});
     CAPTURE(unit);
     d.view_unit = unit;
     // Below the spool box's edge the lanes keep one tube and band straight before their row,
@@ -647,12 +648,12 @@ TEST_CASE("Under a view scale a hub path keeps its runs under the unit short at 
 
     g.height = linear_hub_required_height(d, g);
     const LinearHubFrame f = compute_linear_hub_frame(d, g);
-    // Every corner's fillet fits on its legs.
+    // Every corner's fillet fits on its legs: the drop, and the run along the bus to the hub.
     for (int i = 0; i < 4; ++i) {
         CAPTURE(i);
         const auto& lane = f.hub_bus[i];
         CHECK(lane.pts[1].y - lane.pts[0].y >= kScaledFillet);
-        CHECK(lane.pts[3].y - lane.pts[2].y >= kScaledFillet);
+        CHECK(std::fabs(lane.pts[2].x - lane.pts[1].x) >= kScaledFillet);
     }
     // The head stands a little off the canvas bottom, more on a larger view.
     const int32_t foot = toolhead_glyph_bounds(0, f.nozzle_y, f.tool_scale).bottom;
@@ -756,9 +757,9 @@ TEST_CASE("Under a view scale per-lane paths keep their box-edge rule; a selecto
     SECTION("a LINEAR selector's head stands its foot off the canvas bottom") {
         d.topology = static_cast<int>(helix::PathTopology::LINEAR);
         const int32_t nozzle = linear_hub_nozzle_y(d, g);
-        // 9.5 px to the unit: a quarter unit rounds to 2 px.
+        // 9.5 px to the unit: seven-tenths of a unit rounds to 7 px.
         CHECK(toolhead_glyph_bounds(0, nozzle, d.theme.extruder_scale).bottom ==
-              g.y_off + g.height - 2);
+              g.y_off + g.height - 7);
     }
 }
 
@@ -936,9 +937,7 @@ TEST_CASE_METHOD(HubStackFixture,
         const int n = c.data->slot_count;
         for (int i = 0; i < n; ++i)
             starts[i] = {f.hub_bus[i].pts[0].x, f.hub_bus[i].pts[0].y};
-        const BaseGeometry g = compute_base_geometry(c.obj, c.data);
-        return (int32_t)std::ceil(
-            hub_bus_top(*c.data, starts, n, (float)f.center_x, hub_bus_clearance(*c.data, g, f)));
+        return (int32_t)std::ceil(hub_bus_top(*c.data, f, starts, n));
     };
     // Too short to stack: the stack would set the hub above its ratio place.
     const auto unstackable = [&](int32_t height) {
@@ -959,14 +958,18 @@ TEST_CASE_METHOD(HubStackFixture,
     };
     // The canvas heights, too short to stack, where the bus fits under the canvas's own height
     // (@p fits) or asks for more: the theme sizes them, so they are found, not fixed.
-    const auto short_height = [&](bool fits) {
-        for (int32_t h = 60; h <= 240; h += 5) {
+    // @p wanted picks among them by the frame laid out there.
+    const auto short_height = [&](bool fits, auto&& wanted) {
+        for (int32_t h = 30; h <= 240; h += 2) {
             auto c = unstackable(h);
             const BaseGeometry g = compute_base_geometry(c.obj, c.data);
             const bool holds = linear_hub_required_height(*c.data, g) == h;
             const bool stacks = stackable(c, h);
+            LinearHubFrame f;
+            plan_of(c, &f);
+            const bool picked = wanted(c, f);
             lv_obj_delete(c.obj);
-            if (!stacks && holds == fits)
+            if (!stacks && holds == fits && picked)
                 return h;
         }
         return -1;
@@ -985,8 +988,12 @@ TEST_CASE_METHOD(HubStackFixture,
               Catch::Approx(ratio_y(shown, kHubYRatio)).margin(1));
         check_buffer_on_drop(sf, splan, toolhead_top_y(sf.nozzle_y, sf.tool_scale));
     }
-    SECTION("too short to stack, the bus needing it lower: the hub stands at the bus's limit") {
-        const int32_t h = short_height(true);
+    SECTION("too short to stack, its ratio place over the bus: the hub stands on the bus") {
+        // Heights this short ask for more (the head's room), and lay the hub out all the same.
+        const int32_t h = short_height(false, [&](const HubCanvas& at, const LinearHubFrame& f) {
+            return bus_top(at, f) > ratio_y(at, kHubYRatio) - f.hub_h / 2 &&
+                   f.hub_y - f.hub_h / 2 >= bus_top(at, f);
+        });
         REQUIRE(h > 0);
         auto c = unstackable(h);
         LinearHubFrame f;
@@ -996,10 +1003,12 @@ TEST_CASE_METHOD(HubStackFixture,
         REQUIRE(bus_top(c, f) > ratio_y(c, kHubYRatio) - f.hub_h / 2);
         CHECK_FALSE(f.hub_stacked);
         CHECK(top == bus_top(c, f));
-        CHECK(c.data->hits.hub.y1 == top);
+        CHECK(c.data->hits.hub.y1 == top - (f.hub_face ? f.hub_face->reach() : 0));
     }
     SECTION("too short even for the bus: the canvas asks for the height that holds it") {
-        const int32_t h = short_height(false);
+        const int32_t h = short_height(false, [&](const HubCanvas& at, const LinearHubFrame& f) {
+            return f.hub_y - f.hub_h / 2 < bus_top(at, f);
+        });
         REQUIRE(h > 0);
         auto c = unstackable(h);
         LinearHubFrame f;
@@ -1088,4 +1097,155 @@ TEST_CASE_METHOD(HubStackFixture,
         CAPTURE(i);
         CHECK(f.hub_bus[i].pts[0].y == outlet_y);
     }
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "A sheared piece moves each column by the slope, painted once per key",
+                 "[filament-path][hub-stack]") {
+    // A 21x11 piece about column 110 holding one level row at its row 5, sheared 0.25 px per px.
+    lv_draw_buf_t* target = lv_draw_buf_create(200, 120, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO);
+    REQUIRE(target);
+    lv_obj_t* canvas = lv_canvas_create(test_screen());
+    lv_canvas_set_draw_buf(canvas, target);
+    int paints = 0;
+    const ShearedPiece::Paint row = [&](lv_layer_t* l, const lv_area_t& a) {
+        ++paints;
+        lv_draw_fill_dsc_t fill;
+        lv_draw_fill_dsc_init(&fill);
+        fill.color = lv_color_white();
+        const lv_area_t line = {a.x1, a.y1 + 5, a.x2, a.y1 + 5};
+        lv_draw_fill(l, &fill, &line);
+    };
+    ShearedPiece piece;
+    const auto draw = [&](uint64_t key, float slope) {
+        lv_layer_t layer;
+        lv_canvas_init_layer(canvas, &layer);
+        piece.draw(&layer, key, {100, 50, 120, 60}, 110, slope, row);
+        lv_canvas_finish_layer(canvas, &layer);
+    };
+    draw(1, 0.25f);
+    const lv_draw_buf_t* img = piece.image();
+    REQUIRE(img);
+    CHECK((img->header.w == 21 && piece.image_top() == 3 && img->header.h == 11 + 3 + 3));
+    // Each column's row, read as the alpha-weighted mean of its pixels, falls by the slope to the
+    // nearest whole row.
+    int32_t wrong_x = -1;
+    float wrong_row = 0.0f;
+    for (int32_t x = 0; x < 21 && wrong_x < 0; ++x) {
+        float sum = 0.0f, weight = 0.0f;
+        for (int32_t y = 0; y < (int32_t)img->header.h; ++y) {
+            const float a = (float)static_cast<const uint8_t*>(lv_draw_buf_goto_xy(img, x, y))[3];
+            sum += a * (float)y;
+            weight += a;
+        }
+        const float want = 5.0f + 3.0f + (float)std::lround(0.25f * (float)(x - 10));
+        if (weight <= 0.0f || std::fabs(sum / weight - want) > 0.05f) {
+            wrong_x = x;
+            wrong_row = weight > 0.0f ? sum / weight : -1.0f;
+        }
+    }
+    CAPTURE(wrong_row);
+    CHECK(wrong_x == -1);
+
+    // An unchanged key draws the image it has; a new slope or key paints and shears again.
+    draw(1, 0.25f);
+    CHECK((piece.builds() == 1 && paints == 1));
+    draw(1, 0.2f);
+    CHECK((piece.builds() == 2 && paints == 2));
+    draw(2, 0.2f);
+    CHECK((piece.builds() == 3 && paints == 3));
+    lv_obj_delete(canvas);
+    lv_draw_buf_destroy(target);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "A bypass tube into its spool's side stops just short of the spool's drawn rim",
+                 "[filament-path][hub-stack][bypass]") {
+    // 800 and 480 wide, the tube idle and feeding (haloed).
+    const int32_t width = GENERATE(800, 480);
+    const bool active = GENERATE(false, true);
+    CAPTURE(width, active);
+    lv_obj_t* w = ui_filament_path_canvas_create(test_screen());
+    lv_obj_set_size(w, width, width / 2);
+    ui_filament_path_canvas_set_slot_count(w, 4);
+    ui_filament_path_canvas_set_slot_width(w, width / 8);
+    ui_filament_path_canvas_set_slot_overlap(w, 0);
+    ui_filament_path_canvas_set_topology(w, static_cast<int>(helix::PathTopology::HUB));
+    ui_filament_path_canvas_set_show_bypass(w, true);
+    ui_filament_path_canvas_set_bypass_active(w, active);
+    const int32_t spool = width / 10;
+    const int32_t cx = width * 3 / 4;
+    // The spool's rim at the merge line stands 6 px inside its card's side.
+    const int32_t card_left = cx - helix::ui::bypass_spool_box_size(spool) / 2;
+    const int32_t rim = card_left + 6;
+    helix::ui::filament_path_set_bypass_spot(w, cx, spool, true, rim);
+    lv_obj_update_layout(test_screen());
+    process_lvgl(120);
+    const FilamentPathData* d = get_data(w);
+    int32_t merge_y = 0;
+    REQUIRE(ui_filament_path_canvas_get_bypass_merge_pos(w, nullptr, &merge_y));
+    lv_area_t pc;
+    lv_obj_get_coords(w, &pc);
+    const lv_draw_buf_t* buf = d->layers.overlay_buf;
+    REQUIRE(buf);
+    const int32_t bx = d->layers.painted_x;
+    const int32_t by = pc.y2 - (int32_t)buf->header.h + 1;
+    const int32_t half = (helix::ui::filament_path_tube_width(w) + 1) / 2;
+    // The tube's last painted pixel across its rows, the rim's column taken from the canvas.
+    int32_t tube_right = INT32_MIN;
+    for (int32_t y = merge_y - half; y <= merge_y + half; ++y)
+        for (int32_t x = pc.x1 + rim + 10; x >= pc.x1 + card_left - 40 && x > tube_right; --x) {
+            if (x - bx < 0 || x - bx >= (int32_t)buf->header.w || y - by < 0 ||
+                y - by >= (int32_t)buf->header.h)
+                continue;
+            if (static_cast<const uint8_t*>(lv_draw_buf_goto_xy(buf, x - bx, y - by))[3] > 0) {
+                tube_right = x;
+                break;
+            }
+        }
+    CAPTURE(tube_right, pc.x1 + rim);
+    REQUIRE(tube_right != INT32_MIN);
+    CHECK(tube_right < pc.x1 + rim);
+    CHECK(pc.x1 + rim - tube_right <= 3);
+}
+
+TEST_CASE_METHOD(
+    LVGLTestFixture,
+    "A route's tube is open where it meets a part: its own ends and a box it goes into",
+    "[filament-path][hub-stack][stroker]") {
+    lv_draw_buf_t* buf = lv_draw_buf_create(60, 120, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO);
+    REQUIRE(buf);
+    lv_obj_t* canvas = lv_canvas_create(test_screen());
+    lv_canvas_set_draw_buf(canvas, buf);
+    // Down a column: an empty run from y = 20, a filled run to y = 60, then hidden in a box.
+    static PathPlan plan;
+    reset_plan(plan);
+    Route& r = plan.routes[plan.route_count++];
+    r.path.clear();
+    const lv_color_t fil = lv_color_hex(0xE53935);
+    const lv_color_t bg = lv_color_black();
+    append_line(r, 30, 20, 30, 40, SpanStyle{TubeWall::Plain, bg, false, true});
+    append_line(r, 30, 40, 30, 60, SpanStyle{TubeWall::Plain, fil, true, true});
+    append_line(r, 30, 60, 30, 90, SpanStyle{TubeWall::Plain, fil, true, false});
+    const TubePalette pal{lv_color_white(), lv_color_white(), lv_color_white(), bg, 9};
+    lv_canvas_fill_bg(canvas, lv_color_black(), LV_OPA_TRANSP);
+    lv_layer_t layer;
+    lv_canvas_init_layer(canvas, &layer);
+    paint_tubes(&layer, plan, pal, /*simple=*/true);
+    lv_canvas_finish_layer(canvas, &layer);
+    const auto painted_rows = [&](int32_t y1, int32_t y2) {
+        for (int32_t y = y1; y <= y2; ++y)
+            for (int32_t x = 20; x <= 40; ++x)
+                if (static_cast<const uint8_t*>(lv_draw_buf_goto_xy(buf, x, y))[3] > 0)
+                    return true;
+        return false;
+    };
+    // Nothing past the route's start, nor past where it goes into the box.
+    CHECK_FALSE(painted_rows(0, 19));
+    CHECK_FALSE(painted_rows(61, 119));
+    // The tube runs whole between them.
+    CHECK(painted_rows(20, 20));
+    CHECK(painted_rows(59, 59));
+    lv_obj_delete(canvas);
+    lv_draw_buf_destroy(buf);
 }

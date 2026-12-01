@@ -5,6 +5,8 @@
 
 #include "ams_unit_shell.h"
 
+#include <optional>
+
 /**
  * @file ui_filament_path_plan.h
  * @brief Route plan for the LINEAR/HUB detail canvas: frame → plan → paint.
@@ -34,6 +36,12 @@ struct OffpageStub {
     bool present = false;
     int count = 0;       ///< units it stands for
     bool drying = false; ///< one of them is drying
+    // Its chip as laid out (place_offpage_chips()): shown where some form of it fits clear of
+    // the hub, reading "+N units" or "+N", led by the heat-wave glyph or not.
+    bool shown = false;
+    bool long_text = false;
+    bool glyph = false;
+    lv_area_t chip{};
 };
 
 /// The label an off-page stub carries: "N units", "1 unit" for one.
@@ -106,8 +114,8 @@ inline float hub_bus_fillet(const FilamentPathData& data) {
 float hub_bus_min_drop(const FilamentPathData& data);
 
 /// Under a view scale a hub path's head stands this share of a view unit above the canvas
-/// bottom, never under kMinHeadFoot px.
-inline constexpr float kHeadFootUnits = 0.25f;
+/// bottom (about 7 px at 800x480, 4 at 480x272), never under kMinHeadFoot px.
+inline constexpr float kHeadFootUnits = 0.7f;
 inline constexpr int32_t kMinHeadFoot = 2;
 /// The head's foot room at @p view_unit pixels to the unit.
 inline int32_t head_foot(float view_unit) {
@@ -189,10 +197,26 @@ struct LinearHubFrame {
     PathSegment error_seg = PathSegment::NONE;
     PathSegment fil_seg = PathSegment::NONE;
 
-    // HUB merge bus: each lane's drop, its run along the bus and its drop into the hub, one
-    // 4-point polyline per lane.
+    // HUB merge bus, one polyline per lane. With the hub on the bus (hub_face) each lane drops
+    // onto it and runs to the hub's near side face (pathgeo::build_merge_junction()); a hub on
+    // the head takes each lane's drop into its top (pathgeo::build_merge_bus()).
     pg::MergeLaneOut hub_bus[FilamentPathData::kMaxSlots];
     int32_t hub_box_w = 0; // the HUB box's drawn width
+    // A hub standing on its lanes' bus: its face, where the bus crosses its center, drawn in the
+    // unit's perspective with its top and bottom edges at the bus's slope (0 when level), its
+    // label and buffer meter sheared onto it (ShearedPiece). Empty for a hub on the head or a
+    // selector.
+    std::optional<pg::HubFace> hub_face;
+    // The hub stands on its lanes' bus (it has hub_face once the frame has sized it): it takes
+    // lanes into its side faces, so its gear stays inside it. Set before anything sizes the box.
+    bool hub_on_bus = false;
+    // The lanes' bus runs parallel to the unit's bottom edge (lane_starts_slope()), whatever
+    // each lane's own drop onto it; the hub face on it takes the same slope.
+    float bus_slope = 0.0f;
+    // The bypass spool stands across the merge line, right of the hub: it clips no hub box
+    // (hub_box_right_limit()). The widget's spot by default; a caller asking for the box drawn
+    // whole sets it on its own copy of the frame.
+    bool bypass_beside_hub = false;
     // HUB with the bypass hidden: hub and buffer stacked upward from the
     // toolhead glyph instead of at their ratio positions.
     bool hub_stacked = false;
@@ -241,6 +265,21 @@ int32_t lanes_leave_y(const FilamentPathData& data, const BaseGeometry& g);
 /// The lanes' row (their prep sensors' straight run's end): its ratio row, or lower when lanes
 /// drop their bands below a box edge, by a band's room under the lowest band.
 int32_t lanes_row_y(const FilamentPathData& data, const BaseGeometry& g);
+
+/// The slope of a drawn unit's bottom edge (dy over dx) as its lanes meet it: the line through
+/// the first and last lanes' starts, from their entry rises. Exit marks lie along it.
+float unit_edge_slope(const FilamentPathData& data, const BaseGeometry& g);
+/// The slope of the line the lanes start on: unit_edge_slope() where they start on the box's
+/// edge (lane_start_y()), else level.
+float lane_starts_slope(const FilamentPathData& data, const BaseGeometry& g,
+                        const LinearHubFrame& f);
+
+/// How a lane's load sensor shows on the path: nothing; a band on its tube, where the path draws
+/// the run between prep and hub (@p tube_shows_run); a mark where it leaves a drawn unit; or, at
+/// the hub's inlet, as filament filling the lane up to the inlet. Each topology draws the
+/// classification its own way.
+enum class LaneLoadMark : uint8_t { None, OnTube, OnArtEdge, FillsToInlet };
+LaneLoadMark lane_load_mark(const FilamentPathData& data, int lane, bool tube_shows_run);
 
 /// A sliding selector's art in the LINEAR bar's place: between the lanes' sensors and the
 /// buffer, centred, as tall as fits. Empty for a canvas without such art, and for one too small
@@ -320,27 +359,26 @@ lv_area_t hub_box_area(const FilamentPathData& data, const BaseGeometry& g,
 HubBoxExtras hub_section_extras(const FilamentPathData& data, const BaseGeometry& g,
                                 const LinearHubFrame& f);
 
+/// Where the LINEAR/HUB hub or selector box stands across the canvas once its label and gear fit
+/// it: hub_box_area() grown by hub_box_shape().
+HubBoxShape hub_section_shape(const FilamentPathData& data, const BaseGeometry& g,
+                              const LinearHubFrame& f);
 /// The LINEAR/HUB hub or selector box as draw_hub_section() draws it, without an outside gear:
-/// hub_box_area() grown by hub_box_shape() for its label and gear.
+/// hub_section_shape() at the hub's rows, its sheared corners included (pathgeo::HubFace::reach()).
 lv_area_t hub_box_drawn_area(const FilamentPathData& data, const BaseGeometry& g,
                              const LinearHubFrame& f);
 
-/// How far either side of a HUB's center its bus keeps its leg over what stands on the hub's
-/// rows: the hub box as drawn (its label, gear and buffer meter), and all the way out on a side
-/// with an off-page chip.
-struct HubBusClearance {
-    float left = 0.0f;
-    float right = 0.0f;
-};
-HubBusClearance hub_bus_clearance(const FilamentPathData& data, const BaseGeometry& g,
-                                  const LinearHubFrame& f);
-/// The highest a HUB's top stands under its lanes' bus (pathgeo::merge_bus_hub_top()), the bus
-/// a leg clear of @p clear on its downhill side.
-float hub_bus_top(const FilamentPathData& data, const pathgeo::MergeLaneIn* bus_in, int n,
-                  float hub_cx, const HubBusClearance& clear);
-/// Whether the frame's hub stands low enough for its lanes' bus: none of them climbs back, and
-/// a sloped bus clears the hub box and the chips beside it.
-bool hub_bus_fits(const FilamentPathData& data, const BaseGeometry& g, const LinearHubFrame& f);
+/// The highest a HUB on its lanes' bus stands its top: its center on the bus, every lane
+/// dropping its full length (pathgeo::merge_bus_y_at() at hub_junction_drop()).
+float hub_bus_top(const FilamentPathData& data, const LinearHubFrame& f,
+                  const pathgeo::MergeLaneIn* bus_in, int n);
+/// How far a lane drops onto the bus a hub stands on: its usual drop, and at least far enough
+/// that the hub's top edge stands a sensor band's width under the lanes' starts, clear of their
+/// exit marks.
+float hub_junction_drop(const FilamentPathData& data, const LinearHubFrame& f);
+/// Whether the frame's hub stands low enough for its lanes' bus: its center on the bus or below
+/// it, so none of them climbs back to reach it.
+bool hub_bus_fits(const FilamentPathData& data, const LinearHubFrame& f);
 
 /// The LINEAR/HUB nozzle row: the configured toolhead's glyph stands on
 /// kToolheadGlyphBottomRatio of the canvas height; under a view scale head_foot() above its bottom.
@@ -463,11 +501,34 @@ struct SpanStyle {
 };
 bool operator==(const SpanStyle& a, const SpanStyle& b);
 
+/// A tube's open end cut along the sloped edge it meets (a drawn unit's bottom, a sheared hub
+/// face's top): each wall, its halo and its bore end where the edge crosses their column.
+struct TubeCut {
+    int seg = 0;            // the route segment whose open end is cut (a line)
+    bool at_start = true;   // its start, leaving the edge; else its end, entering it
+    pg::PathPoint at;       // a point on the edge
+    float slope = 0.0f;     // the edge's dy/dx
+    bool keep_below = true; // the tube stands below the edge, else above it
+
+    /// The edge's row in column @p col: the first the tube keeps below it, the first it gives up
+    /// above it.
+    int32_t row(int32_t col) const {
+        return (int32_t)std::lround(at.y + slope * ((float)col + 0.5f - at.x));
+    }
+};
+
 struct Route {
     pg::FilamentPath path;
     SpanStyle style[pg::FilamentPath::kMaxSegs];
     int dropped = 0; // segments that did not fit in kMaxSegs
+    TubeCut cuts[2];
+    int cut_count = 0;
 };
+
+/// Cuts @p r's start (@p at_start), or its end so far, along the edge through @p at at
+/// @p slope, the tube standing below the edge (@p keep_below) or above it. A level edge needs no
+/// cut: the open end is level already.
+void cut_tube_end(Route& r, bool at_start, pg::PathPoint at, float slope, bool keep_below);
 
 /// Append @p piece's segments with style @p s. Segments past kMaxSegs are
 /// dropped and counted in Route::dropped; returns false when any were.
@@ -475,6 +536,7 @@ bool route_append(Route& r, const pg::FilamentPath& piece, SpanStyle s);
 
 /// Sync: a rail's sync sensor at its outlet, banded in the buffer's colour (fill).
 enum class BandState : uint8_t { Empty, Loaded, Active, Error, Sync };
+enum class BandKind : uint8_t { Lane, Trunk };
 
 struct SensorBand {
     pg::PathPoint at;
@@ -485,6 +547,12 @@ struct SensorBand {
     bool dot = false;         // a round dot, ringed dark, instead of a band across the tube
     int32_t thickness = 0;    // the band's stroke along the tube; 0 for kBandThickness
     bool merge = false;       // the bypass merge's clamp: no sensor stands there
+    BandKind kind = BandKind::Lane;
+
+    /// An inline mark on the trunk spans its tube and no more; one on a box edge clamps the box.
+    bool tube_wide() const {
+        return kind == BandKind::Trunk && !on_box_edge;
+    }
 };
 
 inline constexpr int kMaxRoutes = FilamentPathData::kMaxSlots + 2; // lanes + trunk + bypass
@@ -564,8 +632,6 @@ struct Lane {
 /// band table drops a lane band and never the trunk's output, merge or
 /// toolhead band.
 inline constexpr int kTrunkBands = 3;
-enum class BandKind : uint8_t { Lane, Trunk };
-
 void reset_plan(PathPlan& out);
 /// Adds every route's dropped segments to PathPlan::dropped; call once, last.
 void total_dropped(PathPlan& out);
@@ -601,6 +667,11 @@ int32_t lane_start_y(const FilamentPathData& data, const LinearHubFrame& f, int 
 /// The row of @p lane's prep band: its band drop below its start, held a band's width above
 /// the lane's row.
 int32_t lane_band_y(const FilamentPathData& data, const LinearHubFrame& f, int lane);
+
+/// Where a bypass tube running into the side of its spool @p card_x ends: open, a pixel short
+/// of the spool's drawn rim (FilamentPathData::bypass_rim_x), never left of the card's side; the
+/// card's side where no rim is known.
+float bypass_side_tube_end(const FilamentPathData& data, const BaseGeometry& g, float card_x);
 
 void plan_linear_hub(const LinearHubFrame& f, const FilamentPathData& data, const BaseGeometry& g,
                      PathPlan& out);
@@ -682,8 +753,11 @@ lv_color_t band_color(const SensorBand& band, const TubePalette& pal);
 /// The bands on a hub/selector edge; called after the boxes are drawn.
 void paint_box_bands(lv_layer_t* layer, const PathPlan& plan, const TubePalette& pal);
 
-/// The frame's off-page chips beside the hub box drawn this pass ("+1 unit"), each a tap
-/// target recorded in the widget's hits.
+/// Lays out @p f's off-page chips ("+1 unit") beside the hub as drawn (its box and outside gear,
+/// or a bare hub's meter or spot), in @p f.stubs.
+void place_offpage_chips(const FilamentPathData& data, const BaseGeometry& g, LinearHubFrame& f);
+/// Draws the chips place_offpage_chips() laid out, each a tap target recorded in the widget's
+/// hits.
 void draw_offpage_chips(const RenderCtx& ctx, const LinearHubFrame& f);
 
 // Clamp band: a short rounded bar across the tube.
@@ -693,8 +767,14 @@ inline constexpr int32_t kBandThickness = 4; // stroke width, round caps
 /// tube so the box's label keeps clear of it on a short box.
 inline constexpr int32_t kHubSensorThickness = 3;
 
-/// Centerline of the band bar: at ± normal * ((gauge + kBandExtra)/2 - kBandThickness/2).
+/// Centerline of the band bar: at ± normal * ((gauge + kBandExtra)/2 - kBandThickness/2), or with
+/// no kBandExtra for a mark no wider than its tube (SensorBand::tube_wide()).
 void band_segment(const SensorBand& band, int32_t gauge, pg::PathPoint& p0, pg::PathPoint& p1);
+/// Moves a skewed line's ends @p p0, @p p1 to whole pixels whose whole-pixel rise over run
+/// comes closest to its slope, about its middle. LVGL's software renderer truncates a line's
+/// ends to whole pixels, which can tilt a short bar several degrees off its slope. A level or
+/// plumb line is left as it is.
+void snap_skewed_line(pg::PathPoint& p0, pg::PathPoint& p1);
 void draw_sensor_band(lv_layer_t* layer, const SensorBand& band, int32_t gauge, lv_color_t color);
 
 } // namespace helix::ui::fpath

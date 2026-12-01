@@ -123,6 +123,20 @@ TEST_CASE("filled grade keeps its fillers and drops finishes and ratings",
     CHECK(filament::display_grade("") == "");
 }
 
+TEST_CASE("a unit's short labels keep its lanes apart", "[filament][family][short-label]") {
+    using V = std::vector<std::string>;
+    // Alone, each reads its grade.
+    CHECK(filament::short_labels({"Silk PLA", "PETG", "PLA-CF"}) == V{"PLA", "PETG", "PLA-CF"});
+    // Names that would read alike read what sets each apart.
+    CHECK(filament::short_labels({"PLA", "Silk PLA", "PLA+"}) == V{"PLA", "Silk", "PLA+"});
+    // The same name twice is the same filament: both read the grade.
+    CHECK(filament::short_labels({"Silk PLA", "Silk PLA"}) == V{"PLA", "PLA"});
+    // A variant that would still read like another's reads its whole name.
+    const V three = filament::short_labels({"Silk PLA", "Silk PLA-HS", "PLA"});
+    CHECK(three == V{"Silk", "Silk PLA-HS", "PLA"});
+    CHECK(filament::short_labels({"", "PLA"}) == V{"", "PLA"});
+}
+
 TEST_CASE("filled grade reads hand-typed names once, filler and all",
           "[filament][family][derivation][short-label]") {
     CHECK(filament::display_grade("silk pla-cf") == "PLA-CF");

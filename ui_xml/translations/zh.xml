@@ -4540,6 +4540,7 @@
   <translation tag="Set how bright the screen is and when it rests. You can change any of these later in Settings." zh="设置屏幕亮度以及何时休眠。以后可在“设置”中更改。"/>
   <translation tag="Set local timezone for time display" zh="设置本地时区以显示时间"/>
   <translation tag="Set logging verbosity for troubleshooting" zh="设置日志详细级别以便故障排除"/>
+  <translation tag="Set material" zh="设置材料"/>
   <translation tag="Set max_accel to your highest." zh="请将 max_accel 设为你的最高值。"/>
   <translation tag="Set temperature between {} and {}" zh="请设置 {} 到 {} 之间的温度"/>
   <translation tag="Set the X and Y belts with the motorized tensioners" zh="用电动张紧器调整X和Y皮带"/>

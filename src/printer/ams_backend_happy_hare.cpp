@@ -263,6 +263,8 @@ AmsSystemInfo AmsBackendHappyHare::get_system_info() const {
         if (sensor.empty() && gi >= 0 && gi < static_cast<int>(environment_sensors_.size())) {
             sensor = environment_sensors_[gi];
         }
+        // Its configured heater or sensor says the unit reports its climate before any reading.
+        unit.reports_climate = !heater.empty() || !sensor.empty();
 
         // Temperature: prefer a live heater reading, then the env sensor's own
         // ambient temperature (heater-less enclosures), then the global dryer

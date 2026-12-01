@@ -4,6 +4,8 @@
 #pragma once
 
 #include "ui_ams_detail.h"
+#include "ui_ams_detail_env_pill.h"
+#include "ui_ams_detail_labels.h"
 #include "ui_widget_ref.h"
 
 #include "ams_tray_projection.h"
@@ -70,8 +72,12 @@ struct TrayState {
     helix::ui::WidgetRef labels_layer;
     // The rest of the unit view the tray was laid out in, to lay it out again in place.
     helix::ui::WidgetRef slot_grid, slot_tray, badge_layer, env_indicator;
-    // How far the environment pill stands raised over its place to clear the bypass spool.
-    int32_t env_pill_lift = 0;
+    // Where the environment pill stands against the unit (ams_detail_layout::update_env_pill()),
+    // and the path canvas whose bypass spool it keeps clear of.
+    ams_detail_layout::EnvPillPlan env_pill;
+    helix::ui::WidgetRef path_canvas;
+    // The label rows kept over a drawn unit (ams_detail_layout::reserved_labels_top()).
+    ams_detail_layout::LabelRowMemory label_rows;
     float label_x[kAmsDetailMaxSlots] = {};
     float tick_end_y[kAmsDetailMaxSlots] = {};
     int32_t label_bottom = 0;

@@ -674,9 +674,6 @@ void ui_filament_path_canvas_set_active_slot(lv_obj_t* obj, int slot) {
     // LINEAR topology: animate output_x sliding to new slot position
     if (data->topology == 0 && slot >= 0 && old_slot >= 0 && slot < data->slot_count &&
         old_slot < data->slot_count) {
-        lv_area_t coords;
-        lv_obj_get_coords(obj, &coords);
-        int32_t x_off = coords.x1;
         const BaseGeometry g = compute_base_geometry(obj, data);
         int32_t new_x = helix::ui::fpath::linear_exit_x(*data, g, slot);
         int32_t old_x = data->anim.output_x_current;
@@ -715,7 +712,7 @@ void ui_filament_path_canvas_set_filament_segment(lv_obj_t* obj, int segment) {
     const bool entry_reading_stands =
         data->topology == static_cast<int>(helix::PathTopology::PARALLEL) &&
         data->active_slot >= 0 && data->active_slot < FilamentPathData::kMaxSlots &&
-        !data->slot_has_load_sensor[data->active_slot];
+        data->slot_load_sensor[data->active_slot] == helix::ui::LoadSensorPlace::None;
     if (!data->eject_mode && !entry_reading_stands && data->active_slot >= 0 &&
         data->active_slot < FilamentPathData::kMaxSlots &&
         data->slot_has_prep_sensor[data->active_slot] && new_segment > 0 &&
@@ -966,15 +963,16 @@ void ui_filament_path_canvas_set_lane_band_drop(lv_obj_t* obj, int slot, int32_t
     }
 }
 
-void ui_filament_path_canvas_set_slot_load_sensor(lv_obj_t* obj, int slot, bool has_sensor) {
+// NAMESPACE_OK: the widget's C setter API, beside its siblings
+void ui_filament_path_canvas_set_slot_load_sensor(lv_obj_t* obj, int slot,
+                                                  helix::ui::LoadSensorPlace place) {
     auto* data = get_data(obj);
-    if (!data || slot < 0 || slot >= FilamentPathData::kMaxSlots)
+    if (!data || slot < 0 || slot >= FilamentPathData::kMaxSlots ||
+        data->slot_load_sensor[slot] == place)
         return;
-    if (data->slot_has_load_sensor[slot] != has_sensor) {
-        data->slot_has_load_sensor[slot] = has_sensor;
-        spdlog::trace("[FilamentPath] Slot {} load sensor: {}", slot, has_sensor);
-        layered_mark_dirty(obj);
-    }
+    data->slot_load_sensor[slot] = place;
+    spdlog::trace("[FilamentPath] Slot {} load sensor: {}", slot, static_cast<int>(place));
+    layered_mark_dirty(obj);
 }
 
 // NAMESPACE_OK: the widget's C setter API, beside its siblings
@@ -1143,6 +1141,15 @@ void ui_filament_path_canvas_set_show_bypass(lv_obj_t* obj, bool show) {
         spdlog::debug("[FilamentPath] Show bypass: {}", show ? "yes" : "no");
         layered_mark_dirty(obj);
     }
+}
+
+// NAMESPACE_OK: the widget's C setter API, beside its siblings
+void ui_filament_path_canvas_set_bypass_room(lv_obj_t* obj, bool keep) {
+    auto* data = get_data(obj);
+    if (!data || data->bypass_room == keep)
+        return;
+    data->bypass_room = keep;
+    layered_mark_dirty(obj);
 }
 
 void ui_filament_path_canvas_set_bypass_active(lv_obj_t* obj, bool active) {
@@ -1382,15 +1389,13 @@ bool ui_filament_path_canvas_get_toolhead_box(lv_obj_t* obj, lv_area_t* area_out
 
 // NAMESPACE_OK: the widget's C setter API, beside its siblings
 void ui_filament_path_canvas_set_art_sensors(lv_obj_t* obj, bool on, bool draws_prep,
-                                             float edge_slope, const bool* load_fault, int n) {
+                                             const bool* load_fault, int n) {
     auto* data = get_data(obj);
     if (!data)
         return;
-    bool changed = data->art_sensors != on || data->art_draws_prep != draws_prep ||
-                   data->art_edge_slope != edge_slope;
+    bool changed = data->art_sensors != on || data->art_draws_prep != draws_prep;
     data->art_sensors = on;
     data->art_draws_prep = draws_prep;
-    data->art_edge_slope = edge_slope;
     for (int i = 0; i < FilamentPathData::kMaxSlots; ++i) {
         const bool fault = on && load_fault && i < n && load_fault[i];
         changed |= data->lane_load_fault[i] != fault;
@@ -1434,7 +1439,11 @@ bool ui_filament_path_canvas_get_lane_rows(lv_obj_t* obj, int slot, int32_t* sta
 }
 
 // NAMESPACE_OK: the widget's C getter API, beside its siblings
-bool ui_filament_path_canvas_get_hub_box(lv_obj_t* obj, lv_area_t* area_out) {
+namespace helix::ui {
+namespace {
+/// The hub or selector box as drawn, absolute; @p whole draws it as a spool beside the hub
+/// leaves it, clipped by none.
+bool hub_box_of(lv_obj_t* obj, bool whole, lv_area_t* area_out) {
     auto* data = get_data(obj);
     if (!data || !area_out)
         return false;
@@ -1445,47 +1454,65 @@ bool ui_filament_path_canvas_get_hub_box(lv_obj_t* obj, lv_area_t* area_out) {
     if (g.width <= 0 || g.height <= 0)
         return false;
     refresh_theme_colors(data);
-    const LinearHubFrame f = compute_linear_hub_frame(*data, g);
+    LinearHubFrame f = compute_linear_hub_frame(*data, g);
+    f.bypass_beside_hub = f.bypass_beside_hub || whole;
     *area_out = hub_box_drawn_area(*data, g, f);
     return true;
 }
+} // namespace
+} // namespace helix::ui
 
-bool ui_filament_path_canvas_get_bypass_merge_pos(lv_obj_t* obj, int32_t* cx_out, int32_t* cy_out) {
-    auto* data = get_data(obj);
-    if (!data || !data->show_bypass || (is_linear_hub(*data) && !data->feeds_toolhead)) {
+// NAMESPACE_OK: the widget's C getter API, beside its siblings
+bool ui_filament_path_canvas_get_hub_box(lv_obj_t* obj, lv_area_t* area_out) {
+    return helix::ui::hub_box_of(obj, /*whole=*/false, area_out);
+}
+
+namespace {
+/// Where the bypass tube meets the trunk, absolute: the spool's x, and the row the path draws the
+/// tube on (the frame's, which keeps it clear of the head; a share of the height where no
+/// linear/hub frame lays the path out). False where the path lays out no bypass: none drawn, or
+/// with @p count_room none whose room it keeps either.
+bool bypass_merge_at(lv_obj_t* obj, bool count_room, int32_t* cx_out, int32_t* cy_out) {
+    const FilamentPathData* data = get_data(obj);
+    const bool laid_out = data && (count_room ? lays_out_bypass(*data) : data->show_bypass);
+    if (!laid_out || (is_linear_hub(*data) && !data->feeds_toolhead))
         return false;
-    }
     lv_obj_update_layout(obj);
     lv_area_t obj_coords;
     lv_obj_get_coords(obj, &obj_coords);
-    int32_t width = lv_area_get_width(&obj_coords);
-    int32_t height = lv_area_get_height(&obj_coords);
-    if (width <= 0 || height <= 0) {
+    const int32_t width = lv_area_get_width(&obj_coords);
+    const int32_t height = lv_area_get_height(&obj_coords);
+    if (width <= 0 || height <= 0)
         return false;
-    }
-    if (cx_out) {
+    if (cx_out)
         *cx_out = bypass_spool_x(*data, obj_coords.x1, width);
-    }
     if (cy_out) {
-        *cy_out = obj_coords.y1 + (int32_t)(height * kBypassMergeYRatio);
+        *cy_out =
+            is_linear_hub(*data)
+                ? compute_linear_hub_frame(*data, compute_base_geometry(obj, data)).bypass_merge_y
+                : obj_coords.y1 + (int32_t)(height * kBypassMergeYRatio);
     }
     return true;
 }
+} // namespace
+
+// NAMESPACE_OK: the widget's C getter API, beside its siblings
+bool ui_filament_path_canvas_get_bypass_merge_pos(lv_obj_t* obj, int32_t* cx_out, int32_t* cy_out) {
+    return bypass_merge_at(obj, /*count_room=*/false, cx_out, cy_out);
+}
+
+int32_t helix::ui::filament_path_tube_width(lv_obj_t* obj) {
+    auto* data = get_data(obj);
+    return data ? haloed_tube_width(data->theme.tube_gauge) : 0;
+}
 
 bool helix::ui::filament_path_get_hub_box_unclipped(lv_obj_t* obj, lv_area_t* area_out) {
-    auto* data = get_data(obj);
-    if (!data)
-        return false;
-    // The bar as drawn with the spool standing across the merge line, where it clips nothing.
-    const bool side_entry = data->bypass_side_entry;
-    data->bypass_side_entry = true;
-    const bool ok = ui_filament_path_canvas_get_hub_box(obj, area_out);
-    data->bypass_side_entry = side_entry;
-    return ok;
+    return hub_box_of(obj, /*whole=*/true, area_out);
 }
 
 bool helix::ui::filament_path_get_bypass_home(lv_obj_t* obj, int32_t* cx_out, int32_t* cy_out) {
-    if (!ui_filament_path_canvas_get_bypass_merge_pos(obj, nullptr, cy_out))
+    // A bypass whose room the path keeps has its home whether or not it is drawn.
+    if (!bypass_merge_at(obj, /*count_room=*/true, nullptr, cy_out))
         return false;
     if (cx_out) {
         lv_area_t c;
@@ -1496,13 +1523,16 @@ bool helix::ui::filament_path_get_bypass_home(lv_obj_t* obj, int32_t* cx_out, in
 }
 
 void helix::ui::filament_path_set_bypass_spot(lv_obj_t* obj, int32_t cx, int32_t spool_size,
-                                              bool side_entry) {
+                                              bool side_entry, int32_t rim_x) {
     auto* data = get_data(obj);
+    if (!side_entry)
+        rim_x = -1;
     if (!data || (data->bypass_spool_cx == cx && data->bypass_spool_size == spool_size &&
-                  data->bypass_side_entry == side_entry))
+                  data->bypass_side_entry == side_entry && data->bypass_rim_x == rim_x))
         return;
     data->bypass_spool_cx = cx;
     data->bypass_spool_size = spool_size;
     data->bypass_side_entry = side_entry;
+    data->bypass_rim_x = rim_x;
     layered_mark_dirty(obj);
 }

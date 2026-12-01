@@ -5,6 +5,7 @@
 #include "screensaver_canvas.h"
 
 #include "lvgl/src/display/lv_display_private.h" // LV_INV_BUF_SIZE
+#include "lvgl_offscreen.h"
 #include "screensaver.h"
 
 #include <spdlog/spdlog.h>
@@ -98,18 +99,8 @@ void SaverCanvas::finish_layer(lv_layer_t* layer) {
     // scene step changes a few patches of it. Suppressing invalidation around
     // lv_canvas_finish_layer() is no substitute: the display's enable count is shared, and while
     // it is above 1 a single disable leaves invalidation on.
-    if (layer->draw_task_head) {
-        layer->all_tasks_added = true;
-        lv_display_t* disp = lv_obj_get_display(canvas_);
-        while (layer->draw_task_head) {
-            lv_draw_dispatch_wait_for_request();
-            if (!lv_draw_dispatch_layer(disp, layer)) {
-                lv_draw_wait_for_finish();
-                lv_draw_dispatch_request();
-            }
-        }
-        lv_draw_unit_send_event(nullptr, LV_EVENT_SCREEN_LOAD_START, layer);
-    }
+    if (layer->draw_task_head)
+        drain_layer(layer, lv_obj_get_display(canvas_));
     lv_draw_unit_send_event(nullptr, LV_EVENT_CHILD_DELETED, layer);
 
     invalidate(layer_dirty_);

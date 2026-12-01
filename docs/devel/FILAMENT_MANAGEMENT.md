@@ -967,7 +967,7 @@ button, in the grid, in the portrait strip and in the small twin, carries the ma
 shared button's own icon, `icon="script_text"`, hidden while
 `preset_material_<slot>_has_macro` is 0. Its name is capped at what the button holds beside
 the mark, so a name that fits shows whole and a longer one ends in dots inside the button
-(`src/ui/controls/ui_overlay_temp_graph.cpp#fit_preset_name`). The room is the button's width
+(`src/ui/controls/ui_overlay_temp_graph.cpp#fit_preset_names`). The room is the button's width
 less 2px at each edge, because the centered row sets a group wider than the content box into
 the padding: ABS/ASA beside its mark fills the 72px twin's button at 480x320 to that. The cap
 is set when the overlay opens, when a preset's name changes or its mark appears or leaves, on
@@ -1310,11 +1310,10 @@ drawing is `src/ui/filament/ui_ams_detail.cpp`.
   (`include/display_numbering.h#tool_badges_add_information`): an identity map in index
   space (tool N feeds slot N, which displays as lane N+1) hides them; a remap, a tool
   with no lane, or an empty map shows them. Under a unit's art each number stands right of
-  its lane's tube, level with the lane's sensor band under the drawing's slanted foot.
-  Where neighbouring numbers would stand closer than a number and a gap they alternate
-  rows, odd lanes a number lower less what the foot's slant already gives them
-  (`art_lane_band_drop`); where even that crowds them, empty lanes drop their "+" and the
-  number's own tap state says it (`include/ui_ams_slot_layout.h#ams_lane_badge_layout`).
+  its lane's tube, level with the lane's sensor band under the drawing's slanted foot
+  (`art_lane_band_drop`), all in one row: readable where the lanes leave room, as dots
+  where they do not. An empty lane's number carries no "+" there, since the drawing marks
+  the bare bay (`src/ui/filament/ui_ams_detail.cpp#ams_detail_update_tray`).
 - **A drawing too tall for its path.** Under a unit's art the path keeps the height it
   needs at full size (a full-size head, the buffer on the trunk), found by the planner
   itself (`ui_filament_path_canvas_required_height()`). Where the path falls short, or the
@@ -1326,11 +1325,15 @@ drawing is `src/ui/filament/ui_ams_detail.cpp`.
   their own height (`ams_sidebar.xml` binds its height: full in landscape, content in
   portrait).
 - **Environment pill.** `ams_env_pill.xml` (instance `env_indicator` in
-  `ams_unit_detail.xml`) is a flex sibling of the slot container, so it takes its width
-  from the unit's row: the box narrows to make room and box and pill centre as one.
-  `ams_detail_update_tray()` stands it against the box's right end
-  (`tray::pill_left_x`, the back-right corner) at the box's height, unit top to front
-  bottom. It holds two rows, a thermometer beside the temperature over a droplet beside
+  `ams_unit_detail.xml`) floats over the unit view, so where it stands never sizes the
+  row (the row's height feeding the pill's place would never settle). Beside a unit with
+  no drawing the row keeps its width as right padding: the box narrows to make room and
+  box and pill centre as one. `ams_detail_update_tray()` records a plan
+  (`EnvPillPlan`: against the box's right end, `tray::pill_left_x`, at the box's height,
+  unit top to front bottom; under a drawn unit, its bottom right corner), and
+  `update_env_pill()` (`src/ui/filament/ui_ams_detail_env_pill.cpp`) is its one writer:
+  it places the pill from the plan, the labels and the bypass spool's room through the
+  pure `env_pill_spot()`. It holds two rows, a thermometer beside the temperature over a droplet beside
   the humidity (colour-coded by the material comfort range); the box is too short at
   the small sizes to stack each icon over its value. While the unit dries the
   temperature row turns to the heat icon and the dryer's short status (time left) in the
@@ -1382,11 +1385,16 @@ that shows a fifth button adds a third row, which scrolls at 480x272.
 `ams_panel.xml` and `ams_overview_panel.xml` are one tree each, restyled on `ui_is_portrait`
 (`bind_style_if_eq` pairs on the panel, its content column, the left column, the path
 containers and the right column). In portrait the panel is a column, top to bottom: the
-header; the loaded strip and the status line (with the Bypass toggle at its end); the
-diagram full width, its tube run capped at `ams_portrait_path_h` (125 px at 272x480 and
-320x480, 170 at 480x800, 300 at 600x1024) so it ends at the toolhead, the canvas tucking
-12 px under the box instead of 8; and the right column as the bottom section, holding the
-actions and, during an operation, the step progress.
+header; the loaded strip with the status line and the Bypass toggle (its icon alone) at the
+end of its row, so they cost the diagram no row of their own (below medium the strip stands
+as two lines at the status line's height: the lane and its filament across the first, the
+weight and meters on the second, the toggle over the status text at the end; from medium up
+one row, its lines truncating first); the
+diagram full width, filling the height the right column leaves, the canvas tucking 12 px
+under the box instead of 8; and the right column as the bottom section at its own height,
+holding the actions and, during an operation, the step progress. Nothing scrolls: the unit's
+spools size down until the toolhead and the actions stand whole on screen
+(`src/ui/filament/ui_ams_detail_labels.cpp#ams_detail_fit_unit_to_path`).
 
 The strip and the status line are one instance each. They live at the top of the sidebar,
 and `AmsOperationSidebar` moves them into the panel's `portrait_summary_slot` in portrait
