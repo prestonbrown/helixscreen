@@ -584,9 +584,15 @@ nothing listens for `notify_analysis_ready` there.
 unresolved-tools gate covers lanes); the plugin always nulls it, since it cannot see a filament
 system's `T` commands. So `too_many_tools` never holds a slicer start and fires on the screen
 only on a printer with no filament system. The tools counted are the record's `commanded_tools`
-(the `T<n>` lines the file sends) when the record has that field, else the tools whose filament
-it uses: a manual filament change prints two filaments on one tool through `M600` and sends no
-`T1`.
+(the `T<n>` lines the file sends) when they account for the filaments it uses, else those
+filaments: a manual filament change prints two filaments on one tool through `M600` and sends no
+`T1`. They account for them when the file selects no tool by macro (`tool_select_macros`:
+`SELECT_TOOL`, `KTC_T<n>`, `ACTIVATE_EXTRUDER`, `MMU_CHANGE_TOOL`) and its `manual_swaps` (the
+larger of its pause lines and `; MANUAL_TOOL_CHANGE` markers) cover every filament past the
+tools sent, counting at least one tool (`moonraker-plugin/helix_fitcheck.py#tools_judged`, `src/printer/fit_check.cpp#tools_judged`).
+Without the plugin the screen reads the same three facts from the file itself
+(`gcode::ToolsSentScanner`) when the filaments alone would block; `cases.json` `scans` pins both
+scanners to one table.
 
 **Plugin hold.** Which uploads: one into `gcodes` whose form asks for the print (`print=true`)
 of a file Moonraker prints (`holds_upload`, with the extensions read from Moonraker's own

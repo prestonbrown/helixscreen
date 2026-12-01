@@ -16,6 +16,7 @@
 #include "ui_print_start_controller.h"
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/log_capture.h"
 #include "../test_helpers/moonraker_client_mock_test_access.h"
 #include "../test_helpers/print_select_panel_fixture.h"
 #include "../test_helpers/print_select_panel_test_access.h"
@@ -28,11 +29,13 @@
 #include "gcode_parser.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "helix_plugin_features.h"
+#include "moonraker_api_mock.h"
 #include "print_start_checks.h"
 #include "print_start_inputs.h"
 #include "printer_discovery.h"
 #include "printer_plugin_status_state.h"
 #include "printer_state.h"
+#include "tools_used_cache.h"
 
 #include <algorithm>
 #include <fstream>
@@ -105,6 +108,14 @@ std::vector<FitLiveNozzle> live_of(const json& j) {
     return live;
 }
 
+gcode::ToolsSent table_sent(const json& j) {
+    gcode::ToolsSent sent;
+    sent.tools = j["commanded_tools"].get<std::set<int>>();
+    sent.manual_swaps = j.value("manual_swaps", 0);
+    sent.tool_select_macros = j.value("tool_select_macros", false);
+    return sent;
+}
+
 FitFile file_of(const json& j) {
     FitFile f;
     if (j["print"].is_object()) {
@@ -119,7 +130,7 @@ FitFile file_of(const json& j) {
         f.tools.insert(t.get<int>());
     }
     if (j.contains("commanded_tools")) {
-        f.commanded_tools = j["commanded_tools"].get<std::set<int>>();
+        f.sent = table_sent(j);
     }
     f.nozzle_diameters = j["nozzle_diameters"].get<std::vector<double>>();
     if (j.contains("nozzle_volume_types")) {
@@ -185,6 +196,25 @@ TEST_CASE("findings match the table the plugin reads too", "[plugin_fitcheck]") 
             got.push_back(fit_finding_json(f));
         }
         CHECK(got == c["findings"]);
+    }
+}
+
+TEST_CASE("what a file sends matches the table the plugin reads too", "[plugin_fitcheck][2236]") {
+    const json cases = shared_cases();
+    REQUIRE(cases["scans"].size() >= 12);
+    const FitMachine one_tool = fit_machine_from_settings(kSettings);
+    for (const auto& c : cases["scans"]) {
+        INFO(c["name"].get<std::string>());
+        const gcode::ToolsSent sent = gcode::scan_tools_sent_from_content(c["gcode"]);
+        CHECK(sent == table_sent(c["sent"]));
+        FitFile file;
+        file.tools = c["filaments"].get<std::set<int>>();
+        file.sent = sent;
+        const auto findings = check_fit(one_tool, file);
+        const bool blocks = std::any_of(findings.begin(), findings.end(), [](const FitFinding& f) {
+            return f.kind == FitKind::TooManyTools && f.severity == FitSeverity::Block;
+        });
+        CHECK(blocks == c["blocks"].get<bool>());
     }
 }
 
@@ -523,12 +553,14 @@ TEST_CASE("a one-extruder printer judges the tools a record says the file sends"
           "[plugin_fitcheck][2236]") {
     // Two filaments used, as a manual filament change writes them; what the
     // file sends varies by section.
-    const auto findings_for = [](const json* commanded) {
+    const auto findings_for = [](const json* commanded, bool macros = false) {
         json analysis = {{"schema", 1},
                          {"filename", "swap.gcode"},
                          {"tools", json::array({json{{"tool", 0}}, json{{"tool", 1}}})}};
         if (commanded != nullptr) {
             analysis["commanded_tools"] = *commanded;
+            analysis["manual_swaps"] = 1;
+            analysis["tool_select_macros"] = macros;
         }
         const FileAnalysisReply reply =
             parse_file_analysis_reply(json{{"status", "ready"}, {"analysis", analysis}});
@@ -555,6 +587,12 @@ TEST_CASE("a one-extruder printer judges the tools a record says the file sends"
         CHECK(findings[0].kind == FitKind::TooManyTools);
         CHECK(findings[0].severity == FitSeverity::Block);
         CHECK(findings[0].tool == 1);
+    }
+    SECTION("a file that selects tools by macro is judged on the filaments it uses") {
+        const json none = json::array();
+        const auto findings = findings_for(&none, /*macros=*/true);
+        REQUIRE(findings.size() == 1);
+        CHECK(findings[0].severity == FitSeverity::Block);
     }
     SECTION("a record that does not say is judged on the filaments it uses") {
         const auto findings = findings_for(nullptr);
@@ -1003,6 +1041,38 @@ TEST_CASE_METHOD(FitNoPluginFixture,
     CHECK(start_queued(file) != CheckResult::Verdict::Block);
     CHECK(open(file) == 0);
     CHECK(start_from_view(file) != CheckResult::Verdict::Block);
+}
+
+TEST_CASE_METHOD(FitNoPluginFixture,
+                 "a read of what a file sends that fails is tried once per open",
+                 "[plugin_fitcheck][2236]") {
+    PlantedGcode file("swap_unreadable.gcode", "", kManualSwap);
+    FileStartFactsLoader loader(api_.get());
+    std::optional<FileStartFacts> facts;
+    loader.load(
+        file.name(), [&facts](FileStartFacts f) { facts = std::move(f); }, nullptr, nullptr,
+        FileRead::MetadataOnly);
+    drain();
+    REQUIRE(facts.has_value());
+    tools_used_cache().store(file.name(), file_version_of(facts->metadata), {0, 1});
+    // Nowhere to keep a copy: every read of the file fails.
+    static_cast<MoonrakerAPIMock&>(*api_).transfers_mock().mock_no_local_copies(true);
+
+    TextLogCapture log;
+    CHECK(open(file) == 3); // judged on the filaments it uses
+    auto* detail = PrintSelectPanelTestAccess::detail_view(*panel_);
+    for (int i = 0; i < 3; ++i) {
+        detail->refresh_fit_check();
+        drain();
+    }
+    const std::string text = log.get_captured();
+    const std::string attempt = "Reading what " + file.name() + " sends";
+    size_t attempts = 0;
+    for (size_t at = text.find(attempt); at != std::string::npos; at = text.find(attempt, at + 1)) {
+        ++attempts;
+    }
+    CHECK(attempts == 1);
+    CHECK(start_from_view(file) == CheckResult::Verdict::Block);
 }
 
 TEST_CASE_METHOD(

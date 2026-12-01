@@ -51,28 +51,35 @@ TEST_CASE("ToolsUsedCache persistence across instances", "[tools_used_cache]") {
     REQUIRE(b.lookup("persist.gcode", {10, 20}).value_or(std::set<int>{}) == tools);
 }
 
-TEST_CASE("ToolsUsedCache keeps the tools a file sends beside the tools it uses",
+TEST_CASE("ToolsUsedCache keeps what a file sends beside the tools it uses",
           "[tools_used_cache][2236]") {
     CacheDirGuard guard;
     helix::ToolsUsedCache a;
+    helix::gcode::ToolsSent swap;
+    swap.manual_swaps = 2;
+    helix::gcode::ToolsSent macro;
+    macro.tools = {0};
+    macro.tool_select_macros = true;
 
-    SECTION("a read that saw no T lines leaves them unknown") {
+    SECTION("a read that saw no lines leaves it unknown") {
         a.store("swap.gcode", {10, 20}, {0, 1});
-        CHECK(a.lookup_commanded("swap.gcode", {10, 20}) == std::nullopt);
+        CHECK(a.lookup_sent("swap.gcode", {10, 20}) == std::nullopt);
     }
-    SECTION("they persist, and a later store of the tools used alone keeps them") {
+    SECTION("it persists, and a later store of the tools used alone keeps it") {
         a.store("swap.gcode", {10, 20}, {0, 1});
-        a.store_commanded("swap.gcode", {10, 20}, {});
+        a.store_sent("swap.gcode", {10, 20}, swap);
         a.store("swap.gcode", {10, 20}, {0, 1});
+        a.store("macro.gcode", {10, 20}, {0, 1}, macro);
         helix::ToolsUsedCache b;
         CHECK(b.lookup("swap.gcode", {10, 20}) == std::set<int>{0, 1});
-        CHECK(b.lookup_commanded("swap.gcode", {10, 20}) == std::set<int>{});
+        CHECK(b.lookup_sent("swap.gcode", {10, 20}) == swap);
+        CHECK(b.lookup_sent("macro.gcode", {10, 20}) == macro);
     }
-    SECTION("they belong to the file version they were read from") {
-        a.store("swap.gcode", {10, 20}, {0, 1}, std::set<int>{0});
+    SECTION("it belongs to the file version it was read from") {
+        a.store("swap.gcode", {10, 20}, {0, 1}, swap);
         a.store("swap.gcode", {11, 20}, {0, 1});
-        CHECK(a.lookup_commanded("swap.gcode", {11, 20}) == std::nullopt);
-        a.store_commanded("other.gcode", {10, 20}, {0});
+        CHECK(a.lookup_sent("swap.gcode", {11, 20}) == std::nullopt);
+        a.store_sent("other.gcode", {10, 20}, swap);
         CHECK(a.lookup("other.gcode", {10, 20}) == std::nullopt);
     }
 }

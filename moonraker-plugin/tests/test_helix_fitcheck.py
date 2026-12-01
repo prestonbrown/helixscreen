@@ -90,6 +90,21 @@ def test_findings_match_the_table(case):
     assert check_fit(case["machine"], case["file"]) == case["findings"]
 
 
+@pytest.mark.parametrize("case", CASES["scans"], ids=[c["name"] for c in CASES["scans"]])
+def test_what_a_file_sends_matches_the_table(tmp_path, case):
+    from helix_analysis import analyze_file
+    gc = tmp_path / "gcodes"
+    gc.mkdir()
+    (gc / "scan.gcode").write_text(case["gcode"])
+    record = analyze_file(gc, "scan.gcode", {}).record
+    assert [t["tool"] for t in record["tools"]] == case["filaments"]
+    sent = {k: record[k] for k in ("commanded_tools", "manual_swaps", "tool_select_macros")}
+    assert sent == case["sent"]
+    found = check_fit(machine_limits(SETTINGS), fit_file_from_record(record))
+    assert any(f["kind"] == "too_many_tools" and f["severity"] == "block"
+               for f in found) is case["blocks"]
+
+
 def test_the_table_covers_every_kind_and_both_kinematics_families():
     severities = {f["kind"]: f["severity"] for c in CASES["checks"] for f in c["findings"]}
     assert severities["printer_model_mismatch"] == "note"

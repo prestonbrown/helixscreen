@@ -109,13 +109,15 @@ std::optional<FileAnalysisRecord> record_of(const json& r) {
         rec.fit.tools.insert(t.tool);
     }
     if (const json* sent = json_util::find_member(r, "commanded_tools"); sent && sent->is_array()) {
-        std::set<int> commanded;
+        gcode::ToolsSent read;
         for (const auto& t : *sent) {
             if (t.is_number_integer() && t.get<int64_t>() >= 0 && t.get<int64_t>() < kMaxTools) {
-                commanded.insert(static_cast<int>(t.get<int64_t>()));
+                read.tools.insert(static_cast<int>(t.get<int64_t>()));
             }
         }
-        rec.fit.commanded_tools = std::move(commanded);
+        read.manual_swaps = std::max(0, json_util::safe_int(r, "manual_swaps", 0));
+        read.tool_select_macros = json_util::safe_bool(r, "tool_select_macros", false);
+        rec.fit.sent = std::move(read);
     }
     if (const json* bounds = json_util::find_member(r, "bounds")) {
         if (const json* b = json_util::find_member(*bounds, "print")) {

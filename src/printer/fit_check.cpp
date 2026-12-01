@@ -297,10 +297,23 @@ std::optional<FitFinding> too_many_tools(const FitMachine& machine, const std::s
     return f;
 }
 
+// The tools sent are judged only when they account for every filament used:
+// a file sends at least the tool it starts on, and each manual swap feeds one
+// more filament through a tool already counted. A tool macro can switch tools
+// without a T line, so its file is judged on the filaments it uses.
+const std::set<int>& tools_judged(const FitFile& file) {
+    if (!file.sent || file.sent->tool_select_macros) {
+        return file.tools;
+    }
+    const size_t sent = std::max<size_t>(1, file.sent->tools.size());
+    const size_t swaps = static_cast<size_t>(std::max(0, file.sent->manual_swaps));
+    return file.tools.size() > sent + swaps ? file.tools : file.sent->tools;
+}
+
 } // namespace
 
-bool fit_wants_commanded_tools(const FitMachine& machine, const FitFile& file) {
-    return !file.commanded_tools && too_many_tools(machine, file.tools).has_value();
+bool fit_wants_tools_sent(const FitMachine& machine, const FitFile& file) {
+    return !file.sent && too_many_tools(machine, file.tools).has_value();
 }
 
 std::vector<FitFinding> check_fit(const FitMachine& machine, const FitFile& file) {
@@ -368,8 +381,7 @@ std::vector<FitFinding> check_fit(const FitMachine& machine, const FitFile& file
         }
     }
 
-    if (auto f =
-            too_many_tools(machine, file.commanded_tools ? *file.commanded_tools : file.tools)) {
+    if (auto f = too_many_tools(machine, tools_judged(file))) {
         out.push_back(std::move(*f));
     }
 
@@ -659,7 +671,7 @@ FitHeadFacts fit_head_facts(std::string_view head) {
 FitFile fit_file_from_sources(const std::optional<FitFile>& record, const FitHeadFacts* head,
                               const std::optional<FileMetadata>& metadata,
                               const std::optional<FitBox>& preview_bounds, std::set<int> tools,
-                              std::optional<std::set<int>> commanded) {
+                              std::optional<gcode::ToolsSent> sent) {
     FitFile file = record.value_or(FitFile{});
     if (!file.print && !file.travel && preview_bounds) {
         file.print = preview_bounds;
@@ -711,8 +723,8 @@ FitFile fit_file_from_sources(const std::optional<FitFile>& record, const FitHea
     if (!tools.empty()) {
         file.tools = std::move(tools);
     }
-    if (!file.commanded_tools) {
-        file.commanded_tools = std::move(commanded);
+    if (!file.sent) {
+        file.sent = std::move(sent);
     }
     return file;
 }

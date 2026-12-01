@@ -5,6 +5,8 @@
 
 #include "filament_database.h"
 #include "gcode_color_metadata.h"
+#include "gcode_pause_scan.h"
+#include "gcode_tools_sent.h"
 #include "text_io.h"
 #include "thumbnail_rules.h"
 #include "utils/decimal_parse.h"
@@ -2159,6 +2161,97 @@ std::set<int> scan_tools_used_from_file(const std::string& filepath,
         }
     }
     return tools;
+}
+
+namespace {
+
+/// A tool selected by a macro: SELECT_TOOL, ACTIVATE_EXTRUDER, MMU_CHANGE_TOOL,
+/// or KTC_T<n>.
+bool is_tool_select_macro(std::string_view line) {
+    using pause_scan_detail::first_word_is;
+    if (first_word_is(line, "select_tool") || first_word_is(line, "activate_extruder") ||
+        first_word_is(line, "mmu_change_tool")) {
+        return true;
+    }
+    size_t pos = 0;
+    const std::string_view word = pause_scan_detail::next_word(line, pos);
+    constexpr std::string_view kKtc = "ktc_t";
+    if (word.size() <= kKtc.size()) {
+        return false;
+    }
+    for (size_t k = 0; k < kKtc.size(); ++k) {
+        if (pause_scan_detail::ascii_lower(word[k]) != kKtc[k]) {
+            return false;
+        }
+    }
+    return std::all_of(word.begin() + static_cast<std::ptrdiff_t>(kKtc.size()), word.end(),
+                       [](char c) { return c >= '0' && c <= '9'; });
+}
+
+/// The slicer's manual filament change marker: `; MANUAL_TOOL_CHANGE T<n>`.
+bool is_manual_change_marker(std::string_view line) {
+    size_t i = 0;
+    while (i < line.size() && (line[i] == ' ' || line[i] == '\t')) {
+        ++i;
+    }
+    if (i >= line.size() || line[i] != ';') {
+        return false;
+    }
+    ++i;
+    while (i < line.size() && (line[i] == ' ' || line[i] == '\t')) {
+        ++i;
+    }
+    return line.substr(i).rfind("MANUAL_TOOL_CHANGE", 0) == 0;
+}
+
+} // namespace
+
+void ToolsSentScanner::line(const std::string& raw) {
+    const int tool = tool_index_for_line(raw);
+    if (tool >= 0) {
+        sent_.tools.insert(tool);
+    } else if (classify_pause_command(raw)) {
+        ++pause_lines_;
+    } else if (is_manual_change_marker(raw)) {
+        ++markers_;
+    } else if (is_tool_select_macro(raw)) {
+        sent_.tool_select_macros = true;
+    }
+}
+
+ToolsSent ToolsSentScanner::result() const {
+    ToolsSent out = sent_;
+    // A manual change writes its marker and, through the slicer's change
+    // G-code, usually an M600 too: one swap, counted once.
+    out.manual_swaps = std::max(pause_lines_, markers_);
+    return out;
+}
+
+ToolsSent scan_tools_sent_from_content(const std::string& content) {
+    ToolsSentScanner scanner;
+    size_t start = 0;
+    while (start < content.size()) {
+        size_t nl = content.find('\n', start);
+        if (nl == std::string::npos) {
+            nl = content.size();
+        }
+        scanner.line(content.substr(start, nl - start));
+        start = nl + 1;
+    }
+    return scanner.result();
+}
+
+ToolsSent scan_tools_sent_from_file(const std::string& filepath, bool* opened) {
+    ToolsSentScanner scanner;
+    helix::text_io::LineReader in(filepath);
+    if (opened) {
+        *opened = static_cast<bool>(in);
+    }
+    std::string line;
+    while (in && in.next(line)) {
+        scanner.line(line);
+    }
+    return scanner.result();
 }
 
 } // namespace gcode
