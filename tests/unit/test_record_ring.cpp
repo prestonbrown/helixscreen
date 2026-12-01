@@ -1,6 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "../test_helpers/sample_checks.h"
 #include "system/record_ring.h"
 
 #include <cstring>
@@ -80,28 +81,34 @@ TEST_CASE("RecordRing keeps the newest records intact through many wraps", "[rec
     constexpr size_t kCapacity = 64;
     RecordRing<int> ring(16, kCapacity);
     std::vector<std::string> pushed;
+    helix::test::SampleChecks samples;
+    std::size_t expected_checks = 0;
     for (int i = 0; i < 500; ++i) {
         std::string text = std::to_string(i) + ":";
         text.resize(text.size() + static_cast<size_t>(i % 13), static_cast<char>('a' + i % 26));
         ring.push_back(i, {text});
         pushed.push_back(text);
 
-        REQUIRE(ring.size() >= 1);
-        REQUIRE(ring.size() <= 16);
+        SAMPLE_REQUIRE(samples, ring.size() >= 1, i);
+        SAMPLE_REQUIRE(samples, ring.size() <= 16, i);
+        expected_checks += 3;
         size_t bytes = 0;
         for (size_t k = 0; k < ring.size(); ++k) {
             const size_t want = pushed.size() - ring.size() + k;
-            REQUIRE(ring.meta(k) == static_cast<int>(want));
-            REQUIRE(ring.text(k) == pushed[want]);
+            SAMPLE_REQUIRE(samples, ring.meta(k) == static_cast<int>(want), i);
+            SAMPLE_REQUIRE(samples, ring.text(k) == pushed[want], i);
+            expected_checks += 2;
             bytes += ring.text(k).size();
         }
-        REQUIRE(bytes <= kCapacity);
+        SAMPLE_REQUIRE(samples, bytes <= kCapacity, i);
         // Eviction stops once the record fits: at most the wrap leaves the
         // tail unused, so a full ring holds more than a third of the buffer.
         if (i >= 20) {
-            REQUIRE(bytes > kCapacity / 3);
+            SAMPLE_REQUIRE(samples, bytes > kCapacity / 3, i);
+            expected_checks += 1;
         }
     }
+    samples.done(expected_checks);
 }
 
 TEST_CASE("RecordRing clear empties it for reuse", "[record_ring]") {
