@@ -578,6 +578,18 @@ TEST_CASE_METHOD(TouchFixture,
     lv_obj_delete(list);
 }
 
+TEST_CASE_METHOD(TouchFixture,
+                 "service: once the code row is gone and housekeeping ran, the right code pairs "
+                 "nothing",
+                 "[remote_screen][http][control]") {
+    // The fixture paired with the row up, then deleted it and ticked housekeeping.
+    const std::string code = RemoteScreenSettingsManager::instance().get_pair_code();
+    auto r = helix::test::raw_http(RemoteScreenService::instance().port(), "POST", "/pair",
+                                   json_headers(), "{\"code\":\"" + code + "\"}");
+    CHECK(r.status == 403);
+    CHECK(r.body.find("code_not_shown") != std::string::npos);
+}
+
 TEST_CASE_METHOD(TouchFixture, "the remote-control indicator follows accepted touches",
                  "[remote_screen][control]") {
     auto& svc = RemoteScreenService::instance();
