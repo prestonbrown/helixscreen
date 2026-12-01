@@ -142,14 +142,16 @@ The sequencer adapts to what the backend can do. Features not supported by the b
 
 | Backend | Waveforms | Amplitude | Filter | NoteEvent | min_tick_ms | Notes |
 |---------|-----------|-----------|--------|-----------|-------------|-------|
-| SDL     | yes       | yes       | yes    | yes       | 1.0         | Full synthesis: 4 waveforms, biquad filter, 64-sample buffer (~1.5ms) |
+| SDL     | yes       | yes       | yes    | yes       | 1.0         | Full synthesis: 5 waveforms (noise included), per-voice biquad filter, 64-sample buffer (~1.5ms) |
 | ALSA    | yes       | yes       | yes    | yes       | 1.0         | Same synthesis as SDL, hardware-negotiated buffer size |
 | PWM     | no*       | yes       | no     | no        | 20.0        | Tone mode: waveform approximation via duty cycle ratios, sequencer per-tick. 20 ms is the audible floor (HELIX_PWM_MIN_NOTE_MS, clamped 10-100) - every theme step sounds at least that long. Tones only: [buzzers play no music](#buzzers-play-no-music-pwm-m300) |
 | M300    | no        | no        | no     | no        | 50.0        | Frequency only, 100-10000 Hz, deduplicates commands; sequencer drives per-tick |
-| JzPwm   | yes       | yes       | no     | yes       | 20.0        | AD5X piezo: full per-sample synthesis (ADSR/sweep/LFO/waveforms via VoiceSlot), 4-voice chords, one duty-encoded buffer per theme step; tracker PC-speaker mode drives it through set_voice (mods on the piezo) |
+| JzPwm   | no**      | yes       | yes    | yes       | 20.0        | AD5X piezo: full per-sample synthesis (ADSR/sweep/LFO/filter/waveforms via VoiceSlot at the carrier rate), 4-voice chords, one duty-encoded buffer per theme step; tracker PC-speaker mode drives it through set_voice (mods on the piezo) |
 | PcmPipe | yes       | yes       | yes    | yes       | 1.0         | Same synthesis as ALSA, S16 mono 44.1 kHz piped to a child `aplay`; render source supported (tracker PCM) |
 
 *PWM `supports_waveforms()` returns `false`, but `set_waveform()` stores the waveform internally to adjust the duty cycle ratio: Square=50%, Saw=25%, Triangle=35%, Sine=40%. This gives perceptually different timbres even on a single-pin buzzer.
+
+**JzPwm renders every waveform through `VoiceSlot`, but `supports_waveforms()` stays `false`: to a theme it is a buzzer, so it plays `"output": "buzzer"` steps, gets NOISE as SQUARE, and no humanize.
 
 ### Tracker playback on ad5x (PC-speaker mode)
 
@@ -334,7 +336,8 @@ Shipped themes live in `assets/config/sounds/{name}.json`. The parser is lenient
       "repeat": 3,                 // Optional: repeat count (default 1)
       "humanize": {                // Optional: per-play variation
         "pitch": 0.04,             // each play scales every freq by 1 +/- 4% (0-0.5)
-        "vel": 0.12                // ...and every velocity by 1 +/- 12% (0-0.5)
+        "vel": 0.12                // ...and every velocity by 1 +/- 12% (0-0.5).
+                                   // Speakers only: a buzzer's click stays fixed
       },
 
       "steps": [
@@ -358,8 +361,9 @@ Shipped themes live in `assets/config/sounds/{name}.json`. The parser is lenient
                                    // Overrides theme default_wave. noise is white
                                    // noise (ignores freq); buzzers play it as
                                    // square at the step's freq
-          "output": "speaker",     // Optional: "speaker" (backends that shape
-                                   // waveforms) | "buzzer" (all others); omitted
+          "output": "speaker",     // Optional: "speaker" (supports_waveforms():
+                                   // SDL, ALSA, PCM pipe) | "buzzer" (PWM, M300,
+                                   // JzPwm); omitted
                                    // = both. Lets one sound carry a version per output
           "vel": 0.9,              // Velocity/volume 0.0-1.0
                                    // Overrides theme default_velocity
@@ -387,7 +391,7 @@ Shipped themes live in `assets/config/sounds/{name}.json`. The parser is lenient
             "end": 2400            // End value -- linearly interpolated over step
           },
 
-          // === Filter (speaker backends: SDL, ALSA, PCM pipe, JzPwm): ===
+          // === Filter (note-event backends: SDL, ALSA, PCM pipe, JzPwm): ===
           "filter": {
             "type": "lowpass",     // "lowpass" | "highpass" (biquad, Butterworth Q)
             "cutoff": 800,         // Initial cutoff frequency in Hz
@@ -756,9 +760,11 @@ Amplitude
 ```
 
 - **Attack** (0 to A ms): Linear ramp from 0.0 to 1.0
-- **Decay** (A to A+D ms): Linear ramp from 1.0 to sustain level
+- **Decay** (A to A+D ms): Ramp from 1.0 to sustain level
 - **Sustain** (A+D to D-R ms): Hold at sustain level
-- **Release** (D-R to D ms): Linear ramp from sustain to 0.0
+- **Release** (D-R to D ms): Ramp from sustain to 0.0
+
+Decay and release are linear by default. With `"curve": "exp"` they follow a normalized exponential (`exp(-5x)`, rescaled to land exactly on the target), which falls fast and then trails off like a struck object. Both the per-sample and the per-tick paths call one function, `helix::audio::adsr_level` (`include/sound_synthesis.h`).
 
 If `A + D + R > duration`, the sustain phase is skipped and release starts immediately after decay.
 

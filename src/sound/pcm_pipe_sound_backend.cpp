@@ -475,13 +475,7 @@ void PcmPipeSoundBackend::set_waveform(Waveform w) {
 void PcmPipeSoundBackend::set_voice(int slot, float freq_hz, float amplitude, float duty_cycle) {
     if (slot < 0 || slot >= kMaxVoices)
         return;
-    voice_slots_[slot].edit(
-        [&](NoteEvent& ev) {
-            ev.freq_hz = freq_hz;
-            ev.velocity = amplitude;
-            ev.duty_cycle = duty_cycle;
-        },
-        true);
+    voice_slots_[slot].retune(freq_hz, amplitude, duty_cycle);
 }
 
 void PcmPipeSoundBackend::set_voice_waveform(int slot, Waveform w) {

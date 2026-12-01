@@ -77,6 +77,19 @@ struct VoiceSlot {
             generation.fetch_add(1, std::memory_order_release);
     }
 
+    /// Sequencer side: restart the voice as a plain tone (the set_voice /
+    /// set_tone path). The last published note's filter does not carry over.
+    void retune(float freq_hz, float amplitude, float duty_cycle) {
+        edit(
+            [&](NoteEvent& ev) {
+                ev.freq_hz = freq_hz;
+                ev.velocity = amplitude;
+                ev.duty_cycle = duty_cycle;
+                ev.filter_type = 0;
+            },
+            true);
+    }
+
     /// Audio side: start the pending note if one was announced. Never blocks:
     /// if the sequencer is mid-publish the note starts on the next call.
     bool start_pending_note(float sample_rate) {

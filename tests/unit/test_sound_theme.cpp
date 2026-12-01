@@ -603,9 +603,10 @@ TEST_CASE("shape_for_playback: each output keeps its own steps; a buzzer plays n
           "[sound][theme]") {
     auto tap = SoundThemeParser::load_from_string(kTactileThemeJson)->sounds.at("button_tap");
 
-    auto buzzer = shape_for_playback(tap, false, 0.0f, 0.0f);
+    auto buzzer = shape_for_playback(tap, false, 1.0f, -1.0f); // humanize is speaker-only
     REQUIRE(buzzer.steps.size() == 3);
     CHECK(buzzer.steps[0].freq_hz == Approx(3000.0f));
+    CHECK(buzzer.steps[0].velocity == Approx(0.8f));
     CHECK(buzzer.steps[1].wave == Waveform::SQUARE);
     CHECK(buzzer.steps[1].freq_hz == Approx(4000.0f));
     CHECK(buzzer.steps[2].is_pause);

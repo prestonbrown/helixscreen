@@ -91,7 +91,7 @@ namespace helix::audio {
 /// The sound as one play of it should sound on a backend. `shapes_waveforms` is
 /// the backend's supports_waveforms(): it keeps the ANY steps plus the SPEAKER or
 /// BUZZER ones, and a buzzer plays NOISE as SQUARE. `pitch_draw` and `vel_draw`
-/// are uniform in [-1, 1] and scale the sound's humanize ranges.
+/// are uniform in [-1, 1] and scale the sound's humanize ranges, on speakers only.
 SoundDefinition shape_for_playback(const SoundDefinition& def, bool shapes_waveforms,
                                    float pitch_draw, float vel_draw);
 } // namespace helix::audio

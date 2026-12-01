@@ -148,3 +148,19 @@ TEST_CASE("VoiceSlot: a lowpass note filters its output", "[sound][voice_slot]")
     CHECK(dry == Catch::Approx(0.5f).margin(0.01f));
     CHECK(lowpassed < dry * 0.1f); // 6 kHz is over four octaves above a 300 Hz cutoff
 }
+
+TEST_CASE("VoiceSlot: a retuned voice drops the last note's filter", "[sound][voice_slot]") {
+    VoiceSlot slot;
+    NoteEvent filtered;
+    filtered.filter_type = 1;
+    filtered.filter_cutoff = 300;
+    slot.publish(filtered);
+    REQUIRE(slot.start_pending_note(48000.0f));
+    REQUIRE(slot.filter.active);
+
+    slot.retune(440.0f, 0.5f, 0.5f);
+    REQUIRE(slot.start_pending_note(48000.0f));
+    CHECK(slot.active.freq_hz == 440.0f);
+    CHECK(slot.active.filter_type == 0);
+    CHECK_FALSE(slot.filter.active);
+}

@@ -77,8 +77,8 @@ float adsr_level(float attack_ms, float decay_ms, float sustain, float release_m
         if (!exp_decay)
             return 1.0f - x;
         constexpr float kRate = 5.0f; // about 99% of the fall is done at x=1
-        const float floor = std::exp(-kRate);
-        return (std::exp(-kRate * x) - floor) / (1.0f - floor);
+        const float tail = std::exp(-kRate);
+        return (std::exp(-kRate * x) - tail) / (1.0f - tail);
     };
 
     const float release_start = total_ms - release_ms;

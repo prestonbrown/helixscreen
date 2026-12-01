@@ -408,8 +408,12 @@ SoundDefinition shape_for_playback(const SoundDefinition& def, bool shapes_wavef
                                    float pitch_draw, float vel_draw) {
     SoundDefinition out = def;
     out.steps.clear();
-    const float pitch = 1.0f + def.humanize.pitch * std::clamp(pitch_draw, -1.0f, 1.0f);
-    const float vel = 1.0f + def.humanize.vel * std::clamp(vel_draw, -1.0f, 1.0f);
+    // A buzzer's click stays fixed: a resonant piezo turns a small pitch change
+    // into a loudness change.
+    const float pitch_range = shapes_waveforms ? def.humanize.pitch : 0.0f;
+    const float vel_range = shapes_waveforms ? def.humanize.vel : 0.0f;
+    const float pitch = 1.0f + pitch_range * std::clamp(pitch_draw, -1.0f, 1.0f);
+    const float vel = 1.0f + vel_range * std::clamp(vel_draw, -1.0f, 1.0f);
 
     for (SoundStep step : def.steps) {
         const StepOutput skipped = shapes_waveforms ? StepOutput::BUZZER : StepOutput::SPEAKER;
