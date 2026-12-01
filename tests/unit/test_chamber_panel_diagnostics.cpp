@@ -25,6 +25,7 @@
  */
 
 #include "../test_fixtures.h"
+#include "../test_helpers/sample_checks.h"
 #include "../test_helpers/scoped_geometry.h"
 #include "../test_helpers/xml_stand_in_subject.h"
 #include "app_globals.h"
@@ -63,14 +64,18 @@ namespace {
 /// live subject the overlay's bindings observe.
 lv_subject_t* set_xml_int(const char* name, int value) {
     lv_subject_t* subject = lv_xml_get_subject(nullptr, name);
-    REQUIRE(subject != nullptr);
+    if (subject == nullptr) {
+        FAIL("subject not registered: " << name);
+    }
     lv_subject_set_int(subject, value);
     return subject;
 }
 
 lv_subject_t* set_xml_string(const char* name, const char* value) {
     lv_subject_t* subject = lv_xml_get_subject(nullptr, name);
-    REQUIRE(subject != nullptr);
+    if (subject == nullptr) {
+        FAIL("subject not registered: " << name);
+    }
     lv_subject_set_string(subject, value);
     return subject;
 }
@@ -142,7 +147,8 @@ constexpr uint32_t kLabelDotBeginNone = 0xFFFFFFFF;
 /// ellipsis (vendor reasons of unbounded length share a row with the Reset
 /// action), so its subtree is skipped by name. Hidden subtrees are skipped
 /// too: they take no layout, so their widths are stale.
-void check_no_label_truncated(lv_obj_t* root) {
+void check_no_label_truncated_in(lv_obj_t* root, helix::test::SampleChecks& samples,
+                                 std::size_t& expected) {
     for (uint32_t i = 0; i < lv_obj_get_child_count(root); ++i) {
         lv_obj_t* child = lv_obj_get_child(root, i);
         const char* child_name = lv_obj_get_name(child);
@@ -150,22 +156,31 @@ void check_no_label_truncated(lv_obj_t* root) {
             continue;
         if (lv_obj_is_hidden(child))
             continue;
-        check_no_label_truncated(child);
+        check_no_label_truncated_in(child, samples, expected);
         if (lv_obj_check_type(child, &lv_label_class)) {
             const lv_label_long_mode_t mode = lv_label_get_long_mode(child);
             if (mode == LV_LABEL_LONG_MODE_DOTS) {
                 const lv_label_t* label = (const lv_label_t*)child;
-                CAPTURE(child_name);
-                CHECK(label->dot_begin == kLabelDotBeginNone);
+                ++expected;
+                SAMPLE_CHECK(samples, label->dot_begin == kLabelDotBeginNone,
+                             std::string(child_name ? child_name : "(unnamed)"));
             } else if (mode == LV_LABEL_LONG_MODE_CLIP) {
                 const int32_t content_width = lv_obj_get_width(child) -
                                               lv_obj_get_style_pad_left(child, LV_PART_MAIN) -
                                               lv_obj_get_style_pad_right(child, LV_PART_MAIN);
-                CAPTURE(child_name);
-                CHECK(label_text_width(child) <= content_width);
+                ++expected;
+                SAMPLE_CHECK(samples, label_text_width(child) <= content_width,
+                             std::string(child_name ? child_name : "(unnamed)"));
             }
         }
     }
+}
+
+void check_no_label_truncated(lv_obj_t* root) {
+    helix::test::SampleChecks samples;
+    std::size_t expected = 0;
+    check_no_label_truncated_in(root, samples, expected);
+    samples.done(expected);
 }
 
 /// Every visible widget in the card must end inside the card's content area.
@@ -175,15 +190,26 @@ void check_no_label_truncated(lv_obj_t* root) {
 /// truncation check sees because the labels themselves never ellipsize.
 /// Hidden subtrees are skipped: they take no layout, so their coordinates
 /// are stale.
-void check_no_descendant_past_card_content(lv_obj_t* node, int32_t content_right) {
+void check_no_descendant_past_card_content_in(lv_obj_t* node, int32_t content_right,
+                                              helix::test::SampleChecks& samples,
+                                              std::size_t& expected) {
     for (uint32_t i = 0; i < lv_obj_get_child_count(node); ++i) {
         lv_obj_t* child = lv_obj_get_child(node, i);
         if (lv_obj_is_hidden(child))
             continue;
-        check_no_descendant_past_card_content(child, content_right);
-        CAPTURE(lv_obj_get_name(child));
-        CHECK(abs_x2(child) <= content_right);
+        check_no_descendant_past_card_content_in(child, content_right, samples, expected);
+        const char* name = lv_obj_get_name(child);
+        ++expected;
+        SAMPLE_CHECK(samples, abs_x2(child) <= content_right,
+                     std::string(name ? name : "(unnamed)"));
     }
+}
+
+void check_no_descendant_past_card_content(lv_obj_t* node, int32_t content_right) {
+    helix::test::SampleChecks samples;
+    std::size_t expected = 0;
+    check_no_descendant_past_card_content_in(node, content_right, samples, expected);
+    samples.done(expected);
 }
 
 /// Nominal faulted dragonbreath frame (same shape as
