@@ -670,8 +670,9 @@ The overview's unit view shows one unit of a hub at a time; the other units of t
 are shown on the hub itself (`ui_filament_path_canvas_set_offpage_units(obj, before,
 before_drying, after, after_drying)`, fed from `UnitPage::{same_hub_before, same_hub_after,
 drying_before, drying_after}`). `compute_linear_hub_frame()` marks each side that has units in
-`LinearHubFrame::stubs[0]` (earlier pages) and `[1]` (later pages); the topology renderer
-draws a chip for each through `draw_offpage_chips()` just after the hub box.
+`LinearHubFrame::stubs[0]` (earlier pages) and `[1]` (later pages) and lays each one's chip out
+there (`place_offpage_chips()`: its rect, its text form and glyph); the topology renderer draws
+them through `draw_offpage_chips()` just after the hub box.
 
 - **The chip.** A pill as tall as the hub, beside its left edge for earlier pages and its
   right edge (past the gear) for later ones (`offpage_chip_rect()`), hung under the bus the lanes

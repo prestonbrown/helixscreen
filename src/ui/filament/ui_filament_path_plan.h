@@ -36,6 +36,12 @@ struct OffpageStub {
     bool present = false;
     int count = 0;       ///< units it stands for
     bool drying = false; ///< one of them is drying
+    // Its chip as laid out (place_offpage_chips()): shown where some form of it fits clear of
+    // the hub, reading "+N units" or "+N", led by the heat-wave glyph or not.
+    bool shown = false;
+    bool long_text = false;
+    bool glyph = false;
+    lv_area_t chip{};
 };
 
 /// The label an off-page stub carries: "N units", "1 unit" for one.
@@ -710,8 +716,11 @@ lv_color_t band_color(const SensorBand& band, const TubePalette& pal);
 /// The bands on a hub/selector edge; called after the boxes are drawn.
 void paint_box_bands(lv_layer_t* layer, const PathPlan& plan, const TubePalette& pal);
 
-/// The frame's off-page chips beside the hub box drawn this pass ("+1 unit"), each a tap
-/// target recorded in the widget's hits.
+/// Lays out @p f's off-page chips ("+1 unit") beside the hub as drawn (its box and outside gear,
+/// or a bare hub's meter or spot), in @p f.stubs.
+void place_offpage_chips(const FilamentPathData& data, const BaseGeometry& g, LinearHubFrame& f);
+/// Draws the chips place_offpage_chips() laid out, each a tap target recorded in the widget's
+/// hits.
 void draw_offpage_chips(const RenderCtx& ctx, const LinearHubFrame& f);
 
 // Clamp band: a short rounded bar across the tube.

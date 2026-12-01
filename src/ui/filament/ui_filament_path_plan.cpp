@@ -944,6 +944,7 @@ LinearHubFrame compute_linear_hub_frame(const FilamentPathData& data, const Base
     // The buffer stands centered on the trunk between the hub and the head.
     if (f.has_buffer && !c.buffer_placed)
         place_buffer_under_unit(c, f.output_y);
+    place_offpage_chips(data, g, f);
     return f;
 }
 

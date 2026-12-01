@@ -435,23 +435,38 @@ void draw_count_pill(lv_layer_t* layer, const lv_area_t& chip, const CountPillSt
     lv_draw_label(layer, &label, &area);
 }
 
-void draw_offpage_chips(const RenderCtx& ctx, const LinearHubFrame& f) {
-    FilamentPathData* data = ctx.data;
-    const ThemeCache& theme = data->theme;
-    data->hits.offpage_valid[0] = data->hits.offpage_valid[1] = false;
+namespace {
+/// What an off-page chip stands clear of: the hub box as tapped, an outside gear included; with
+/// no box (a bare hub) the buffer's meter it carries, else the spot the box would stand on.
+lv_area_t offpage_anchor(const FilamentPathData& data, const BaseGeometry& g,
+                         const LinearHubFrame& f) {
+    if (hub_is_bare(data)) {
+        const int32_t mw = hub_buffer_glyph_width(f.hub_h);
+        return f.buffer_in_hub ? lv_area_t{f.center_x - mw / 2, f.hub_y - f.hub_h / 2,
+                                           f.center_x + mw / 2, f.hub_y + f.hub_h / 2}
+                               : lv_area_t{f.center_x, f.hub_y, f.center_x, f.hub_y};
+    }
+    lv_area_t hub = hub_box_drawn_area(data, g, f);
+    const HubBoxShape shape = hub_section_shape(data, g, f);
+    if (shape.gear_outside && hub_section_interactive(data))
+        hub.x2 += 2 * kGearPad + hub_gear_width(hub_gear_font(f.hub_h));
+    return hub;
+}
+} // namespace
+
+void place_offpage_chips(const FilamentPathData& data, const BaseGeometry& g, LinearHubFrame& f) {
+    const ThemeCache& theme = data.theme;
     const lv_font_t* font = theme.label_font;
-    if (!font || !(data->hits.hub_anchor_valid || data->hits.hub_valid))
+    if (!font || (!f.stubs[0].present && !f.stubs[1].present))
         return;
-    const lv_area_t hub = data->hits.hub_anchor_valid ? data->hits.hub_anchor : data->hits.hub;
+    const lv_area_t hub = offpage_anchor(data, g, f);
     const int32_t pad = LV_MAX(4, f.hub_h / 4);
     const int32_t gap = f.sensor_r + 2;
-    const int32_t h = f.hub_h;
     const lv_font_t* icon_font = theme_manager_get_font("icon_font_sm");
     const char* glyph = helix::ui::icon::lookup_codepoint("heat_wave");
-    const CountPillStyle style{theme.color_hub_bg, theme.color_hub_border, theme.color_text, font,
-                               lv_font_get_line_height(font)};
     for (int side = 0; side < 2; ++side) {
-        const OffpageStub& stub = f.stubs[side];
+        OffpageStub& stub = f.stubs[side];
+        stub.shown = false;
         if (!stub.present)
             continue;
         const int32_t drying_w =
@@ -459,20 +474,19 @@ void draw_offpage_chips(const RenderCtx& ctx, const LinearHubFrame& f) {
         // "+2 units" where it fits beside the hub, inside the canvas and clear of the edge
         // controls on the hub's rows; "+2" where it does not; "+2" without its glyph, or no
         // chip at all, before it covers the hub.
-        const bool shares_rows = data->keepout_y1 <= data->keepout_y0 ||
-                                 (hub.y2 >= data->keepout_y0 && hub.y1 <= data->keepout_y1);
-        const int32_t keep = shares_rows ? data->edge_reserve : 0;
-        const int32_t min_x = ctx.geo.x_off + keep;
-        const int32_t max_x = ctx.geo.x_off + ctx.geo.width - keep;
+        const bool shares_rows = data.keepout_y1 <= data.keepout_y0 ||
+                                 (hub.y2 >= data.keepout_y0 && hub.y1 <= data.keepout_y1);
+        const int32_t keep = shares_rows ? data.edge_reserve : 0;
+        const int32_t min_x = g.x_off + keep;
+        const int32_t max_x = g.x_off + g.width - keep;
         const std::string long_text = "+" + offpage_label_text(stub.count);
         const std::string short_text = "+" + std::to_string(stub.count);
-        const OffpageChipFit fit =
-            fit_offpage_chip(side, hub, helix::ui::text_width(long_text.c_str(), font),
-                             helix::ui::text_width(short_text.c_str(), font),
-                             drying_w > 0 ? drying_w + pad / 2 : 0, pad, h, gap, min_x, max_x);
+        const OffpageChipFit fit = fit_offpage_chip(
+            side, hub, helix::ui::text_width(long_text.c_str(), font),
+            helix::ui::text_width(short_text.c_str(), font), drying_w > 0 ? drying_w + pad / 2 : 0,
+            pad, f.hub_h, gap, min_x, max_x);
         if (!fit.shown)
             continue;
-        const std::string& text = fit.long_text ? long_text : short_text;
         lv_area_t chip = fit.rect;
         if (f.hub_face) {
             // Beside a hub on the bus the lanes run in along the hub's rows: the chip hangs
@@ -485,16 +499,42 @@ void draw_offpage_chips(const RenderCtx& ctx, const LinearHubFrame& f) {
             // Hung there it still stands clear above the bypass merge and the head's band, and
             // out of the paging arrows' columns on their rows; otherwise there is no chip.
             int32_t floor = f.toolhead_y - f.sensor_r;
-            if (lays_out_bypass(*data))
+            if (lays_out_bypass(data))
                 floor = LV_MIN(floor, f.bypass_merge_y - theme.tube_gauge / 2);
-            const bool on_arrow_rows = data->keepout_y1 <= data->keepout_y0 ||
-                                       (chip.y2 >= data->keepout_y0 && chip.y1 <= data->keepout_y1);
-            const int32_t edge = on_arrow_rows ? data->edge_reserve : 0;
-            if (chip.y2 + gap > floor || chip.x1 < ctx.geo.x_off + edge ||
-                chip.x2 > ctx.geo.x_off + ctx.geo.width - edge)
+            const bool on_arrow_rows = data.keepout_y1 <= data.keepout_y0 ||
+                                       (chip.y2 >= data.keepout_y0 && chip.y1 <= data.keepout_y1);
+            const int32_t edge = on_arrow_rows ? data.edge_reserve : 0;
+            if (chip.y2 + gap > floor || chip.x1 < g.x_off + edge ||
+                chip.x2 > g.x_off + g.width - edge)
                 continue;
         }
-        const int32_t glyph_w = fit.glyph ? drying_w : 0;
+        stub.shown = true;
+        stub.long_text = fit.long_text;
+        stub.glyph = fit.glyph && drying_w > 0;
+        stub.chip = chip;
+    }
+}
+
+void draw_offpage_chips(const RenderCtx& ctx, const LinearHubFrame& f) {
+    FilamentPathData* data = ctx.data;
+    const ThemeCache& theme = data->theme;
+    data->hits.offpage_valid[0] = data->hits.offpage_valid[1] = false;
+    const lv_font_t* font = theme.label_font;
+    if (!font)
+        return;
+    const int32_t pad = LV_MAX(4, f.hub_h / 4);
+    const lv_font_t* icon_font = theme_manager_get_font("icon_font_sm");
+    const char* glyph = helix::ui::icon::lookup_codepoint("heat_wave");
+    const CountPillStyle style{theme.color_hub_bg, theme.color_hub_border, theme.color_text, font,
+                               lv_font_get_line_height(font)};
+    for (int side = 0; side < 2; ++side) {
+        const OffpageStub& stub = f.stubs[side];
+        if (!stub.shown)
+            continue;
+        const std::string text =
+            "+" + (stub.long_text ? offpage_label_text(stub.count) : std::to_string(stub.count));
+        const lv_area_t& chip = stub.chip;
+        const int32_t glyph_w = stub.glyph ? helix::ui::text_width(glyph, icon_font) : 0;
         const int32_t extra = glyph_w > 0 ? glyph_w + pad / 2 : 0;
 
         // A drying unit among them leads the text with a heat-wave glyph.
