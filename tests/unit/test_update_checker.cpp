@@ -3075,9 +3075,29 @@ bool truncate_zip(const std::string& path) {
                               path);
 }
 
-std::string zip_fixture_path(const char* name) {
-    return std::string("/tmp/helix_zip_fixture_") + name + ".zip";
-}
+/// The zip fixtures of one run of a test, under a directory of that run's own.
+/// The processes of a parallel run share /tmp. At one fixed path a second
+/// process rebuilds or removes the fixture between the first one's write and
+/// its read, and the first reads the second's archive.
+class ZipFixtureDir {
+  public:
+    explicit ZipFixtureDir(const char* tag) : dir_(make_temp_dir(tag)) {}
+    ZipFixtureDir(const ZipFixtureDir&) = delete;
+    ZipFixtureDir& operator=(const ZipFixtureDir&) = delete;
+    ~ZipFixtureDir() {
+        remove_dir(dir_);
+    }
+    /// The directory, or "" when it could not be made.
+    const std::string& dir() const {
+        return dir_;
+    }
+    std::string zip(const char* name) const {
+        return dir_ + "/" + name + ".zip";
+    }
+
+  private:
+    std::string dir_;
+};
 
 } // namespace
 
@@ -3089,6 +3109,8 @@ TEST_CASE("verify_zip_integrity tells an intact zip from a damaged one",
     if (!zip_fixture_tooling_available()) {
         SKIP("python3 with zipfile/zlib required to build zip fixtures");
     }
+    ZipFixtureDir fixture("helix_zip_integrity");
+    REQUIRE(!fixture.dir().empty());
     enum class Damage { None, Crc, Truncate, Html, Empty, Missing };
     struct Row {
         const char* name;
@@ -3108,8 +3130,7 @@ TEST_CASE("verify_zip_integrity tells an intact zip from a damaged one",
     };
     for (const Row& r : rows) {
         DYNAMIC_SECTION(r.name) {
-            const auto path = zip_fixture_path("integrity");
-            std::remove(path.c_str());
+            const auto path = fixture.zip("integrity");
             switch (r.damage) {
             case Damage::None:
                 REQUIRE(make_valid_zip(path));
@@ -3133,7 +3154,6 @@ TEST_CASE("verify_zip_integrity tells an intact zip from a damaged one",
                 break;
             }
             CHECK(UpdateChecker::verify_zip_integrity(path) == r.expected);
-            std::remove(path.c_str());
         }
     }
 }
@@ -3161,9 +3181,10 @@ TEST_CASE("extract_zip_member extracts one member, executable, and only if prese
     if (!zip_fixture_tooling_available()) {
         SKIP("python3 with zipfile/zlib required to build zip fixtures");
     }
-    const auto zip = zip_fixture_path("extract");
-    const std::string dir = "/tmp/helix_zip_fixture_extract_dir";
-    std::system(("rm -rf '" + dir + "'").c_str());
+    ZipFixtureDir fixture("helix_zip_extract");
+    REQUIRE(!fixture.dir().empty());
+    const auto zip = fixture.zip("extract");
+    const std::string dir = fixture.dir() + "/extract";
     REQUIRE(mkdir(dir.c_str(), 0750) == 0);
 
     SECTION("the member's exact contents") {
@@ -3194,9 +3215,6 @@ TEST_CASE("extract_zip_member extracts one member, executable, and only if prese
         REQUIRE(make_valid_zip(zip));
         CHECK(UpdateChecker::extract_zip_member(zip, dir, "no/such/member") != 0);
     }
-
-    std::system(("rm -rf '" + dir + "'").c_str());
-    std::remove(zip.c_str());
 }
 
 // ============================================================================
