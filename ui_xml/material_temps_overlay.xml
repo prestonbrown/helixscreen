@@ -191,7 +191,8 @@
             <text_body name="macro_label_heats" style_pad_bottom="#space_xs" text="Macro" hidden="true">
               <bind_flag_if_eq subject="material_macro_heats" flag="hidden" ref_value="0"/>
             </text_body>
-            <lv_dropdown name="macro_dropdown" width="100%" options="None">
+            <lv_dropdown name="macro_dropdown"
+                         width="100%" bind_options="material_macro_options" bind_selected="material_macro_selected">
               <event_cb trigger="value_changed" callback="on_macro_dropdown_changed"/>
             </lv_dropdown>
             <!-- The help lines give way where the form has no room for them. -->

@@ -11,10 +11,56 @@
 #include "subject_managed_panel.h"
 #include "temperature_controller.h"
 
+#include <optional>
 #include <string>
 #include <vector>
 
 namespace helix::settings {
+
+/// The bounds a material's fields accept, in degrees C: properties of the fields
+/// themselves. The printer's live ceiling is a send-time bound (TemperatureController),
+/// so a material may hold values the current printer cannot reach.
+inline constexpr int kMaterialNozzleMinC = 100;
+inline constexpr int kMaterialNozzleMaxC = 500;
+inline constexpr int kMaterialBedMaxC = 200;
+inline constexpr int kMaterialChamberMaxC = 120;
+
+/// One material as its edit view shows it: temperatures in degrees C.
+struct MaterialEdit {
+    int nozzle_min = 0;
+    int nozzle_max = 0;
+    int bed = 0;
+    int chamber = 0;
+    /// The most this material melts, mm³/s; nullopt is the material's default.
+    std::optional<float> max_flow;
+    /// The preheat macro, "" for none.
+    std::string macro;
+    /// The macro does the whole heat-up; false sets the temperatures first.
+    bool macro_heats = true;
+};
+
+/// Why an edit cannot be saved.
+enum class MaterialEditCheck { Ok, NozzleRange, BedRange, ChamberRange, NozzleOrder, FlowRange };
+
+/// What @p material's edit view opens with: its values with the user's override applied.
+MaterialEdit material_edit_now(const std::string& material);
+
+/// What @p material falls back to with no override: its shipped row, or for a type the
+/// user defined, its own values. `max_flow` is the default limit, 0 when it has none.
+MaterialEdit material_edit_defaults(const std::string& material);
+
+/// The edit's fields against their bounds. Pure.
+MaterialEditCheck check_material_edit(const MaterialEdit& edit);
+
+/// The refusal a check states, translated, in the display temperature unit.
+std::string material_edit_refusal(MaterialEditCheck check);
+
+/// Stores a checked edit as the screen's Save does: sparse against the shipped row (every
+/// field for a type the user defined), or no override at all when nothing differs.
+void save_material_edit(const std::string& material, const MaterialEdit& edit);
+
+/// The macros a material may preheat with: the printer's, sorted, without the `_` ones.
+std::vector<std::string> preheat_macro_choices();
 
 /**
  * @class MaterialTempsOverlay
@@ -115,13 +161,16 @@ class MaterialTempsOverlay : public OverlayBase {
     helix::Subject shipped_subject_{}; // 1=editing a shipped type (has a default to reset to)
     helix::Subject dirty_subject_{};   // 1=the open material has unsaved edits
     helix::ui::WidgetRef discard_dialog_;
-    lv_obj_t* macro_dropdown_ = nullptr;
+    // The macro picker's list ("None", then preheat_macro_choices()) and its selection.
+    helix::Subject macro_options_subject_{};
+    char macro_options_buf_[2048];
+    helix::Subject macro_selected_subject_{};
 
     void on_ui_destroyed() override;
-    std::vector<std::string> macro_names_; // Parallel to dropdown options (index 0 = "None")
+    std::vector<std::string> macro_names_; // Parallel to the picker's options (index 0 = "None")
 
     void populate_macro_dropdown();
-    void handle_macro_dropdown_changed();
+    void handle_macro_dropdown_changed(int index);
 
     // === Static Callbacks ===
 

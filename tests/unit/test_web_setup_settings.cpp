@@ -9,8 +9,10 @@
  */
 
 #include "ui_panel_settings.h"
+#include "ui_settings_print_cost.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "settings_manager.h"
 #include "web_setup_settings.h"
 
 #include <algorithm>
@@ -638,4 +640,58 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         }
     }
     CHECK(checked > 20);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "web settings: Print Cost numbers keep the keypad's bounds and decimals, and "
+                 "revert exactly",
+                 "[web_setup][web_settings][ui]") {
+    get_global_settings_panel().init_subjects();
+    auto& sm = SettingsManager::instance();
+    sm.set_cost_price_per_kg("PLA", 20.0);
+    sm.set_cost_currency("USD");
+    SettingsEndpoint endpoint(app_settings_env());
+    auto post = [&endpoint](SetupRoute route, const std::string& body) {
+        return endpoint.handle(route, body);
+    };
+
+    const SetupReply got = post(SetupRoute::GetSettings, "");
+    REQUIRE(got.status == 200);
+    const json j = json::parse(got.body, nullptr, false);
+    const json* pla = nullptr;
+    const json* currency = nullptr;
+    for (const auto& g : j["groups"]) {
+        for (const auto& s : g["sections"]) {
+            for (const auto& v : s["settings"]) {
+                if (v["key"] == "/print_cost/price_per_kg/PLA") {
+                    pla = &v;
+                } else if (v["key"] == "/print_cost/currency") {
+                    currency = &v;
+                }
+            }
+        }
+    }
+    REQUIRE(pla != nullptr);
+    CHECK((*pla)["kind"] == "number");
+    CHECK((*pla)["value"] == 20.0);
+    CHECK((*pla)["max"] == settings::kMaxPricePerKg);
+    REQUIRE(currency != nullptr);
+    CHECK((*currency)["value"] == 0); // USD, the list's first code
+
+    // Past the keypad's bound: refused, nothing changed.
+    CHECK(post(SetupRoute::ApplySettings, R"({"values":{"/print_cost/price_per_kg/PLA":100001}})")
+              .status == 400);
+    CHECK(sm.get_cost_price_per_kg("PLA") == 20.0);
+
+    // Kept to the keypad's two decimals; the currency stored as the code the list names.
+    const SetupReply set =
+        post(SetupRoute::ApplySettings,
+             R"({"values":{"/print_cost/price_per_kg/PLA":24.987,"/print_cost/currency":1}})");
+    CHECK(set.status == 200);
+    CHECK(sm.get_cost_price_per_kg("PLA") == 24.99);
+    CHECK(sm.get_cost_currency() == "EUR");
+
+    CHECK(post(SetupRoute::RevertSettings, "").status == 200);
+    CHECK(sm.get_cost_price_per_kg("PLA") == 20.0);
+    CHECK(sm.get_cost_currency() == "USD");
 }

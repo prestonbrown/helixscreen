@@ -153,7 +153,29 @@
     };
   }
 
-  var kBuilders = { toggle: buildToggle, range: buildRange, choice: buildChoice };
+  // A value the screen edits with a keypad: any number in [min, max], kept to the step's
+  // decimals as the keypad keeps it.
+  function buildNumber(def, ctl, labelFor) {
+    var step = def.step > 0 ? def.step : 1;
+    var decimals = Math.max(0, Math.round(-Math.log10(step)));
+    var nb = document.createElement("input");
+    nb.type = "number";
+    nb.min = def.min; nb.max = def.max; nb.step = step;
+    nb.setAttribute("aria-labelledby", labelFor);
+    var unit = el("span", "unit", def.unit || "");
+    nb.onchange = function () {
+      var n = +nb.value;
+      if (nb.value === "" || !isFinite(n)) { nb.value = current(def.key); return; }
+      n = Math.max(def.min, Math.min(def.max, +n.toFixed(decimals)));
+      setEdit(def.key, n);
+    };
+    ctl.appendChild(nb); ctl.appendChild(unit);
+    return function (v) {
+      if (document.activeElement !== nb || +nb.value !== v) nb.value = v;
+    };
+  }
+
+  var kBuilders = { toggle: buildToggle, range: buildRange, choice: buildChoice, number: buildNumber };
 
   function buildRow(def, idx) {
     var row = el("div", "srow");

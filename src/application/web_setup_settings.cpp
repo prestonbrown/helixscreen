@@ -7,6 +7,7 @@
 #include "ui_settings_display.h"
 #include "ui_settings_hardware.h"
 #include "ui_settings_macro_buttons.h"
+#include "ui_settings_print_cost.h"
 #include "ui_settings_printing.h"
 #include "ui_settings_sound.h"
 #include "ui_settings_touch.h"
@@ -30,6 +31,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <fstream>
 #include <iterator>
 #include <memory>
@@ -124,6 +126,71 @@ Restore save_audio_device() {
         return helix::audio::resolve_alsa_device() == pcm || settings::apply_audio_device(pcm);
     };
 }
+
+/// Printing > Print Cost: each field's keypad bounds and its confirm.
+double cost_price(const char* material) {
+    return SettingsManager::instance().get_cost_price_per_kg(material);
+}
+const NumberAction kCostPriceDefault{0.0,
+                                     settings::kMaxPricePerKg,
+                                     settings::kPriceDecimals,
+                                     "/ kg",
+                                     [](double v) { settings::apply_cost_price("", v); },
+                                     [] { return cost_price(""); }};
+const NumberAction kCostPricePLA{0.0,
+                                 settings::kMaxPricePerKg,
+                                 settings::kPriceDecimals,
+                                 "/ kg",
+                                 [](double v) { settings::apply_cost_price("PLA", v); },
+                                 [] { return cost_price("PLA"); }};
+const NumberAction kCostPricePETG{0.0,
+                                  settings::kMaxPricePerKg,
+                                  settings::kPriceDecimals,
+                                  "/ kg",
+                                  [](double v) { settings::apply_cost_price("PETG", v); },
+                                  [] { return cost_price("PETG"); }};
+const NumberAction kCostPriceABS{0.0,
+                                 settings::kMaxPricePerKg,
+                                 settings::kPriceDecimals,
+                                 "/ kg",
+                                 [](double v) { settings::apply_cost_price("ABS", v); },
+                                 [] { return cost_price("ABS"); }};
+const NumberAction kCostPriceASA{0.0,
+                                 settings::kMaxPricePerKg,
+                                 settings::kPriceDecimals,
+                                 "/ kg",
+                                 [](double v) { settings::apply_cost_price("ASA", v); },
+                                 [] { return cost_price("ASA"); }};
+const NumberAction kCostPriceTPU{0.0,
+                                 settings::kMaxPricePerKg,
+                                 settings::kPriceDecimals,
+                                 "/ kg",
+                                 [](double v) { settings::apply_cost_price("TPU", v); },
+                                 [] { return cost_price("TPU"); }};
+const NumberAction kCostPricePA{0.0,
+                                settings::kMaxPricePerKg,
+                                settings::kPriceDecimals,
+                                "/ kg",
+                                [](double v) { settings::apply_cost_price("PA", v); },
+                                [] { return cost_price("PA"); }};
+const NumberAction kCostPricePC{0.0,
+                                settings::kMaxPricePerKg,
+                                settings::kPriceDecimals,
+                                "/ kg",
+                                [](double v) { settings::apply_cost_price("PC", v); },
+                                [] { return cost_price("PC"); }};
+const NumberAction kCostWatts{0.0,
+                              settings::kMaxWatts,
+                              settings::kWattsDecimals,
+                              "W",
+                              [](double v) { settings::apply_cost_watts(v); },
+                              [] { return SettingsManager::instance().get_cost_watts(); }};
+const NumberAction kCostKwh{0.0,
+                            settings::kMaxPricePerKwh,
+                            settings::kKwhDecimals,
+                            "",
+                            [](double v) { settings::apply_cost_kwh(v); },
+                            [] { return SettingsManager::instance().get_cost_price_per_kwh(); }};
 
 /// Each `set` is what that row's XML callback runs, with the callback's own value.
 const std::vector<SettingAction> kActions = {
@@ -258,6 +325,26 @@ const std::vector<SettingAction> kActions = {
     {"row_park_toolhead", "/standard_macros/park_toolhead",
      [](int i) { settings::apply_standard_macro_pick(StandardMacroSlot::ParkToolhead, i); },
      nullptr, [] { return settings::save_standard_macro(StandardMacroSlot::ParkToolhead); }},
+    // Printing > Print Cost
+    {"row_cost_currency", "/print_cost/currency", nullptr, nullptr, nullptr, nullptr,
+     [](const std::string& code) { settings::apply_cost_currency(code); },
+     [] { return SettingsManager::instance().get_cost_currency(); }},
+    {"row_cost_price_default", "/print_cost/price_per_kg/default", nullptr, nullptr, nullptr,
+     &kCostPriceDefault},
+    {"row_cost_price_PLA", "/print_cost/price_per_kg/PLA", nullptr, nullptr, nullptr,
+     &kCostPricePLA},
+    {"row_cost_price_PETG", "/print_cost/price_per_kg/PETG", nullptr, nullptr, nullptr,
+     &kCostPricePETG},
+    {"row_cost_price_ABS", "/print_cost/price_per_kg/ABS", nullptr, nullptr, nullptr,
+     &kCostPriceABS},
+    {"row_cost_price_ASA", "/print_cost/price_per_kg/ASA", nullptr, nullptr, nullptr,
+     &kCostPriceASA},
+    {"row_cost_price_TPU", "/print_cost/price_per_kg/TPU", nullptr, nullptr, nullptr,
+     &kCostPriceTPU},
+    {"row_cost_price_PA", "/print_cost/price_per_kg/PA", nullptr, nullptr, nullptr, &kCostPricePA},
+    {"row_cost_price_PC", "/print_cost/price_per_kg/PC", nullptr, nullptr, nullptr, &kCostPricePC},
+    {"row_cost_watts", "print_cost_watts", nullptr, nullptr, nullptr, &kCostWatts},
+    {"row_cost_kwh", "/print_cost/price_per_kwh", nullptr, nullptr, nullptr, &kCostKwh},
     // Devices
     {"row_chamber_light_fitted", "capabilities/chamber_light",
      [](int v) { settings::set_chamber_light_fitted(v != 0); }, nullptr},
@@ -324,6 +411,7 @@ const std::vector<HubPage> kHubPages = {
 
 /// Pages a row on a hub page opens whose rows are settings too, scanned after their parent.
 const std::vector<SubPage> kSubPages = {
+    {"settings_printing_overlay", "row_print_cost", "print_cost_overlay"},
     {"settings_printing_overlay", "row_macro_buttons", "macro_buttons_overlay"},
 };
 
@@ -398,6 +486,9 @@ std::optional<SettingKind> kind_of(const std::string& tag) {
     }
     if (tag == "setting_dropdown_row") {
         return SettingKind::Choice;
+    }
+    if (tag == "setting_value_row") {
+        return SettingKind::Number;
     }
     return std::nullopt;
 }
@@ -522,9 +613,10 @@ void fill_row(XmlSettingRow& row, SettingKind kind,
         row.options = get("options");
     }
     row.options_subject = get("bind_options");
-    row.subject = kind == SettingKind::Toggle  ? get("subject")
-                  : kind == SettingKind::Range ? get("value_subject")
-                                               : get("bind_selected");
+    row.subject = kind == SettingKind::Toggle ? get("subject")
+                  : kind == SettingKind::Range || kind == SettingKind::Number
+                      ? get("value_subject")
+                      : get("bind_selected");
     // A disabled row cannot be changed on the screen, so the browser is not offered it.
     if (const std::string disabled = get("disabled"); !disabled.empty()) {
         const std::string ref = get("disabled_ref_value");
@@ -820,6 +912,8 @@ const char* kind_name(SettingKind kind) {
         return "range";
     case SettingKind::Choice:
         return "choice";
+    case SettingKind::Number:
+        return "number";
     }
     return "toggle";
 }
@@ -833,6 +927,12 @@ std::string unit_of(const std::string& format) {
     }
     const size_t first = unit.find_first_not_of(' ');
     return first == std::string::npos ? std::string() : unit.substr(first);
+}
+
+/// @p v to @p decimals places, as the keypad hands a number back.
+double round_to(double v, int decimals) {
+    const double scale = std::pow(10.0, decimals);
+    return std::round(v * scale) / scale;
 }
 
 std::string shown_key(const std::string& key) {
@@ -891,7 +991,13 @@ std::vector<SettingsEndpoint::Offered> SettingsEndpoint::offered() {
             continue;
         }
         Offered o{std::move(row), &*action, {}, 0, 0};
-        if (o.xml.kind == SettingKind::Choice) {
+        if (o.xml.kind == SettingKind::Number) {
+            if (!o.action->number || !o.action->number->set || !o.action->number->get) {
+                spdlog::warn("[WebSetup] Settings row '{}' is a number with no NumberAction",
+                             o.xml.row);
+                continue;
+            }
+        } else if (o.xml.kind == SettingKind::Choice) {
             std::string options = o.xml.options;
             if (!o.xml.options_subject.empty()) {
                 options = env_.subject_string(o.xml.options_subject).value_or("");
@@ -917,6 +1023,10 @@ std::vector<SettingsEndpoint::Offered> SettingsEndpoint::offered() {
 }
 
 int SettingsEndpoint::read(const Offered& o) const {
+    if (o.action->get_option) {
+        const auto it = std::find(o.options.begin(), o.options.end(), o.action->get_option());
+        return it == o.options.end() ? -1 : static_cast<int>(it - o.options.begin());
+    }
     if (o.action->get) {
         return o.action->get();
     }
@@ -940,7 +1050,7 @@ SetupReply SettingsEndpoint::get_settings() {
                                 {"name", env_.translate(o.xml.section)},
                                 {"settings", nlohmann::json::array()}});
         }
-        const int value = read(o);
+        const int value = o.xml.kind == SettingKind::Number ? 0 : read(o);
         nlohmann::json setting = {
             {"key", o.action->key},
             {"label", env_.translate(o.xml.label)},
@@ -948,7 +1058,14 @@ SetupReply SettingsEndpoint::get_settings() {
             {"kind", kind_name(o.xml.kind)},
             {"value", o.xml.kind == SettingKind::Toggle ? nlohmann::json(value != 0)
                                                         : nlohmann::json(value)}};
-        if (o.xml.kind == SettingKind::Range) {
+        if (o.xml.kind == SettingKind::Number) {
+            const NumberAction& n = *o.action->number;
+            setting["value"] = round_to(n.get(), n.decimals);
+            setting["min"] = n.min;
+            setting["max"] = n.max;
+            setting["step"] = std::pow(10.0, -n.decimals);
+            setting["unit"] = n.unit;
+        } else if (o.xml.kind == SettingKind::Range) {
             setting["min"] = o.min;
             setting["max"] = o.max;
             setting["step"] = 1;
@@ -1010,6 +1127,20 @@ SetupReply SettingsEndpoint::apply(const std::string& body) {
             return json_reply(400, {{"error", why}, {"key", shown_key(key)}});
         };
         int v = 0;
+        if (o->xml.kind == SettingKind::Number) {
+            const NumberAction& n = *o->action->number;
+            if (!value.is_number()) {
+                return bad("needs a number");
+            }
+            // The action rounds to its decimals, as the keypad's confirm does.
+            const double d = value.get<double>();
+            if (!(d >= n.min && d <= n.max)) {
+                return bad("out of range");
+            }
+            changes.push_back({key, o->action, o->xml.kind, 0, o->xml.subject, {}, d});
+            before.push_back({key, o->action, o->xml.kind, 0, o->xml.subject, Restore(), n.get()});
+            continue;
+        }
         if (o->xml.kind == SettingKind::Toggle) {
             if (!value.is_boolean()) {
                 return bad("needs true or false");
@@ -1038,12 +1169,28 @@ SetupReply SettingsEndpoint::apply(const std::string& body) {
                                   {{"error", "the list changed: reload"}, {"key", shown_key(key)}});
             }
         }
-        changes.push_back({key, o->action, o->xml.kind, v, o->xml.subject, {}});
-        before.push_back({key, o->action, o->xml.kind, read(*o), o->xml.subject,
-                          o->action->save ? o->action->save() : Restore()});
+        const int was = read(*o);
+        const bool by_option = o->action->set_option != nullptr;
+        changes.push_back({key,
+                           o->action,
+                           o->xml.kind,
+                           v,
+                           o->xml.subject,
+                           {},
+                           0.0,
+                           by_option ? o->options[static_cast<size_t>(v)] : std::string()});
+        before.push_back({key, o->action, o->xml.kind, was, o->xml.subject,
+                          o->action->save ? o->action->save() : Restore(), 0.0,
+                          by_option ? o->action->get_option() : std::string()});
     }
     for (const Change& c : changes) {
-        c.action->set(c.value);
+        if (c.kind == SettingKind::Number) {
+            c.action->number->set(c.number);
+        } else if (c.action->set_option) {
+            c.action->set_option(c.option);
+        } else {
+            c.action->set(c.value);
+        }
     }
     revert_ = std::move(before);
     revert_printer_ = env_.printer_id ? env_.printer_id() : std::string();
@@ -1079,7 +1226,19 @@ SetupReply SettingsEndpoint::revert() {
         const auto o = std::find_if(rows.begin(), rows.end(),
                                     [&c](const Offered& r) { return c.key == r.action->key; });
         bool ok = o != rows.end();
-        if (ok && c.restore) {
+        if (ok && c.kind == SettingKind::Number) {
+            const NumberAction& n = *c.action->number;
+            ok = c.number >= n.min && c.number <= n.max;
+            if (ok) {
+                n.set(c.number);
+            }
+        } else if (ok && c.action->set_option) {
+            // The option itself, whatever index it sits at now.
+            ok = !c.option.empty();
+            if (ok) {
+                c.action->set_option(c.option);
+            }
+        } else if (ok && c.restore) {
             ok = c.restore();
         } else if (ok) {
             const int hi = o->xml.kind == SettingKind::Range ? o->max
@@ -1106,6 +1265,14 @@ SetupReply SettingsEndpoint::revert() {
 nlohmann::json SettingsEndpoint::values_now(const std::vector<Change>& changes) const {
     nlohmann::json out = nlohmann::json::object();
     for (const Change& c : changes) {
+        if (c.kind == SettingKind::Number) {
+            out[c.key] = round_to(c.action->number->get(), c.action->number->decimals);
+            continue;
+        }
+        if (c.action->set_option) {
+            out[c.key] = c.action->get_option() == c.option ? c.value : -1;
+            continue;
+        }
         const int now =
             c.action->get ? c.action->get() : env_.subject_int(c.subject).value_or(c.value);
         out[c.key] = c.kind == SettingKind::Toggle ? nlohmann::json(now != 0) : nlohmann::json(now);

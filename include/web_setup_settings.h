@@ -23,7 +23,8 @@
 /// kept off the browser with the reason.
 namespace helix::web_setup {
 
-enum class SettingKind { Toggle, Range, Choice };
+/// Number: a value a keypad edits (`setting_value_row`), bounded and set by its NumberAction.
+enum class SettingKind { Toggle, Range, Choice, Number };
 
 /// One setting row as a Settings page declares it, in hub order.
 struct XmlSettingRow {
@@ -81,6 +82,18 @@ scan_settings_rows(const std::function<std::optional<std::string>(const std::str
 /// is no longer possible (the entry it named is gone from its list).
 using Restore = std::function<bool()>;
 
+/// A number row's bounds and the functions its keypad's confirm runs. The XML says only
+/// the label: the bounds and decimals are the keypad's, which C++ configures.
+struct NumberAction {
+    double min = 0.0;
+    double max = 0.0;
+    int decimals = 0;
+    /// What the keypad shows after the value ("W", "/ kg"), "" for none.
+    const char* unit = "";
+    void (*set)(double value) = nullptr;
+    double (*get)() = nullptr;
+};
+
 /// What a browser change of one row runs: the same function its XML callback runs.
 struct SettingAction {
     const char* row;
@@ -96,6 +109,14 @@ struct SettingAction {
     /// raw seconds behind a preset index, settings the change also moves. Null: a
     /// revert sets the shown value back through `set`.
     Restore (*save)() = nullptr;
+    /// A Number row's action; `set` and `get` are unused then.
+    const NumberAction* number = nullptr;
+    /// A choice whose callback acts on the picked option's text (a code the XML lists,
+    /// such as a currency), in place of `set` and `get`: called with the option, and
+    /// asked for the one in effect (matched against the row's options; none matching
+    /// reads as -1).
+    void (*set_option)(const std::string& option) = nullptr;
+    std::string (*get_option)() = nullptr;
 };
 const std::vector<SettingAction>& setting_actions();
 
@@ -165,7 +186,9 @@ class SettingsEndpoint {
         SettingKind kind;
         int value;
         std::string subject;
-        Restore restore; ///< From SettingAction::save; empty sets `value` back
+        Restore restore;     ///< From SettingAction::save; empty sets `value` back
+        double number = 0.0; ///< A Number row's value
+        std::string option;  ///< The option text of a `set_option` row's value
     };
     /// The values now of @p changes' keys, each once.
     nlohmann::json values_now(const std::vector<Change>& changes) const;

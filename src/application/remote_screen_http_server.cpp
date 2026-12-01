@@ -332,6 +332,15 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
     impl->router.POST("/setup/api/settings/revert", [this](HttpRequest* req, HttpResponse* resp) {
         return setup_api(req, resp, SetupRoute::RevertSettings);
     });
+    impl->router.GET("/setup/api/materials", [this](HttpRequest* req, HttpResponse* resp) {
+        return setup_api(req, resp, SetupRoute::GetMaterials);
+    });
+    impl->router.POST("/setup/api/materials", [this](HttpRequest* req, HttpResponse* resp) {
+        return setup_api(req, resp, SetupRoute::ApplyMaterials);
+    });
+    impl->router.POST("/setup/api/materials/revert", [this](HttpRequest* req, HttpResponse* resp) {
+        return setup_api(req, resp, SetupRoute::RevertMaterials);
+    });
     impl->router.POST("/setup/api/unlock", [this](HttpRequest* req, HttpResponse* resp) {
         return setup_api(req, resp, SetupRoute::Unlock);
     });
@@ -488,7 +497,9 @@ int ScreenHttpServer::setup_api(HttpRequest* req, HttpResponse* resp, SetupRoute
     if (!hooks_.pairing || !hooks_.pairing->is_paired(req->GetHeader(kPairHeaderName))) {
         return static_cast<int>(HTTP_STATUS_UNAUTHORIZED);
     }
-    if (route != SetupRoute::GetLayout && route != SetupRoute::GetSettings) {
+    const bool read_only = route == SetupRoute::GetLayout || route == SetupRoute::GetSettings ||
+                           route == SetupRoute::GetMaterials;
+    if (!read_only) {
         // touch's cross-site rules; Web Setup is not remote control, so control is
         // not asked for (true), and pairing was checked above.
         const TouchGate gate = check_touch_request(

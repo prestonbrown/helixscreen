@@ -24,6 +24,7 @@
 #include "remote_screen_webcam.h"
 #include "screen_secrets.h"
 #include "web_setup_layout.h"
+#include "web_setup_materials.h"
 #include "web_setup_pin.h"
 #include "web_setup_settings.h"
 
@@ -167,6 +168,9 @@ void RemoteScreenService::init(RemoteScreenManager* screens) {
         if (web_settings_) {
             web_settings_->forget_revert();
         }
+        if (web_materials_) {
+            web_materials_->forget_revert();
+        }
         if (pin_gate_) {
             pin_gate_->forget();
         }
@@ -262,6 +266,9 @@ void RemoteScreenService::apply_server() {
     if (!web_settings_) {
         web_settings_ = make_web_settings();
     }
+    if (!web_materials_) {
+        web_materials_ = std::make_unique<web_setup::MaterialsEndpoint>();
+    }
     if (!pin_gate_) {
         pin_gate_ = std::make_unique<web_setup::PinGate>(web_setup::app_pin_env(pairing_));
     }
@@ -326,6 +333,9 @@ void RemoteScreenService::stop_server() {
     }
     if (web_settings_) {
         web_settings_->forget_revert();
+    }
+    if (web_materials_) {
+        web_materials_->forget_revert();
     }
     if (pin_gate_) {
         pin_gate_->forget();
@@ -401,6 +411,12 @@ SetupReply RemoteScreenService::answer_web_setup(SetupRoute route, const std::st
                                 route == SetupRoute::RevertSettings;
     if (settings_route && web_settings_) {
         return web_settings_->handle(route, body);
+    }
+    const bool materials_route = route == SetupRoute::GetMaterials ||
+                                 route == SetupRoute::ApplyMaterials ||
+                                 route == SetupRoute::RevertMaterials;
+    if (materials_route) {
+        return web_materials_ ? web_materials_->handle(route, body) : SetupReply{503, {}};
     }
     if (!settings_route && web_setup_) {
         return web_setup_->handle(route, body);
