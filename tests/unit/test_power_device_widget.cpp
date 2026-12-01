@@ -177,6 +177,25 @@ TEST_CASE_METHOD(PowerTileFixture, "Power tile: two tiles keep their own state",
     CHECK((badge(psu) == muted && badge(lamp) == danger));
 }
 
+// The state colours are theme tokens, so a mode switch repaints a tile that is on.
+TEST_CASE_METHOD(PowerTileFixture, "Power tile: a mode switch repaints the state colours",
+                 "[power_device_widget][tile_color]") {
+    PowerDeviceState::instance().set_devices({{"printer_psu", "gpio", "on", false}});
+    make_tile({{"device", "printer_psu"}});
+    const uint32_t before = rgb(theme_manager_get_color("danger"));
+    REQUIRE(badge_rgb() == before);
+
+    const helix::ThemeData theme = theme_manager_get_active_theme();
+    theme_manager_apply_theme(theme, !theme_manager_is_dark_mode());
+    drain();
+    const uint32_t after = rgb(theme_manager_get_color("danger"));
+    REQUIRE(after != before);
+    CHECK(badge_rgb() == after);
+    lv_obj_t* status = harness_->child("power_device_status");
+    REQUIRE(status != nullptr);
+    CHECK(rgb(lv_obj_get_style_text_color(status, LV_PART_MAIN)) == after);
+}
+
 TEST_CASE_METHOD(PowerTileFixture, "Power tile: a user colour paints on, mutes off, spares locked",
                  "[power_device_widget][tile_color]") {
     auto& ps = get_printer_state();
