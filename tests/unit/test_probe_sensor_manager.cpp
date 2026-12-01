@@ -16,6 +16,7 @@
 #include "hardware_object_table.h"
 #include "printer_detector.h"
 #include "printer_discovery.h"
+#include "printer_state.h"
 #include "probe_sensor_manager.h"
 #include "probe_sensor_types.h"
 
@@ -797,6 +798,23 @@ TEST_CASE_METHOD(ProbeSensorTestFixture,
 
     // A printer type without one clears it for the next discovery.
     mgr().set_probe_type_override(ProbeSensorType::STANDARD);
+    discover({"probe"});
+    CHECK(mgr().get_sensors()[0].type == ProbeSensorType::STANDARD);
+}
+
+// The override is the printer's, read from its database entry: forgetting the
+// printer (deinit_subjects(), on a switch) forgets it, so a next printer whose
+// type is never set starts from STANDARD.
+TEST_CASE_METHOD(ProbeSensorTestFixture,
+                 "ProbeSensorManager - forgetting the printer forgets the probe type override",
+                 "[probe][discovery]") {
+    PrinterState state;
+    state.init_subjects(false);
+    state.set_printer_type_sync("Creality K2 Plus");
+    discover({"probe"});
+    REQUIRE(mgr().get_sensors()[0].type == ProbeSensorType::PRTOUCH_V3);
+
+    state.deinit_subjects();
     discover({"probe"});
     CHECK(mgr().get_sensors()[0].type == ProbeSensorType::STANDARD);
 }

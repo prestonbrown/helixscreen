@@ -214,6 +214,12 @@ void PrinterState::clear_printer_data() {
     last_kinematics_.clear();
     discovery_ = helix::PrinterDiscovery();
     network_state_.reset_klippy_state_freshness();
+
+    // The probe type override is the printer's, read from its database entry by
+    // set_printer_type_internal(). It is forgotten with the printer: the next
+    // printer's probe starts as STANDARD even when its own type is never set.
+    helix::sensors::ProbeSensorManager::instance().set_probe_type_override(
+        helix::sensors::ProbeSensorType::STANDARD);
 }
 
 void PrinterState::init_subjects(bool register_xml) {
