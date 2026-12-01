@@ -7,6 +7,7 @@
 #include "hv/hconfig.h"
 #include "hv/herr.h"
 #include "hv/hsocket.h"
+#include "scope_exit.h"
 
 #include <spdlog/spdlog.h>
 
@@ -294,10 +295,19 @@ HttpResponsePtr trusted_request(const HttpRequestPtr& req, void* ssl_ctx, Transf
     // verifying context, so redirects are followed here instead.
     constexpr int kMaxRedirects = 5;
     req->redirect = false;
+    const bool limited = max_body_bytes != kNoBodyLimit;
     bool too_large = false;
-    if (max_body_bytes != kNoBodyLimit)
+    if (limited)
         limit_body(*req, max_body_bytes, too_large);
     auto resp = std::make_shared<HttpResponse>();
+    // libhv moves the limit's callback into the response, and it points into this frame.
+    // The lambda holds the response by address: `return resp` moves the pointer out first.
+    const ScopeExit unhook([&req, limited, response = resp.get()] {
+        if (limited) {
+            req->http_cb = nullptr;
+            response->http_cb = nullptr;
+        }
+    });
     for (int hop = 0; hop <= kMaxRedirects; ++hop) {
         hv::HttpClient cli;
         if (ssl_ctx)

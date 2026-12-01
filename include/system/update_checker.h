@@ -1422,10 +1422,16 @@ bool parse_signed_github_release_manifest(const std::string& json_str, int sig_s
                                           UpdateChecker::ReleaseInfo& info, std::string& error,
                                           const std::vector<std::string>& asset_keys);
 
-/// A GET returning {status, body}; status 0 when the request failed or its body was over
-/// @p max_bytes.
-using HttpGet =
-    std::function<std::pair<int, std::string>(const std::string& url, size_t max_bytes)>;
+/// What a GET answered. status is 0 when the request failed, too_large set as well when
+/// the failure was a body over the request's size limit.
+struct HttpGetResult {
+    int status = 0;
+    std::string body;
+    bool too_large = false;
+};
+
+/// A GET of @p url that reads at most @p max_bytes of body.
+using HttpGet = std::function<HttpGetResult(const std::string& url, size_t max_bytes)>;
 
 /// What a stable or beta check falls back to when the channel manifest is unreachable:
 /// @p api_release, the release the GitHub API picked, replaced by the release its signed

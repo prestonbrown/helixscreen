@@ -192,6 +192,7 @@ TEST_CASE("update check verifies the served manifest's signature end to end",
         served_manifest = fixture("manifest.json") + std::string(4u << 20, ' ');
         served_sig = fixture("good.minisig");
         REQUIRE(run_check() == UpdateChecker::Status::Error);
+        CHECK(checker.get_error_message().find("too large") != std::string::npos);
         CHECK(sig_requests == 0);
         CHECK_FALSE(checker.get_cached_update());
     }
@@ -315,14 +316,14 @@ struct FakeGithub {
     std::map<std::string, size_t> limits;
 
     helix::HttpGet get() {
-        return [this](const std::string& url, size_t max_bytes) -> std::pair<int, std::string> {
+        return [this](const std::string& url, size_t max_bytes) -> helix::HttpGetResult {
             requested.push_back(url);
             limits[url] = max_bytes;
             const auto it = files.find(url);
             if (it == files.end())
                 return {404, "Not Found"};
             if (it->second.size() > max_bytes)
-                return {0, ""};
+                return {0, "", true};
             return {200, it->second};
         };
     }

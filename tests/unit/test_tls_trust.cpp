@@ -13,6 +13,7 @@
 #include <arpa/inet.h>
 #include <atomic>
 #include <cerrno>
+#include <chrono>
 #include <fcntl.h>
 #include <filesystem>
 #include <fstream>
@@ -669,14 +670,21 @@ namespace {
 
 constexpr size_t kBodyLimit = 10;
 
-/// trusted_request() of `url` with kBodyLimit. A server that stalls fails it with
-/// Timeout after one second, never TooLarge.
-HttpResponsePtr limited_get(const std::string& url, TransferFailure& failure) {
+/// A refusal ends the request well inside its 5 s timeout.
+constexpr auto kRefusalBound = std::chrono::seconds(2);
+
+/// trusted_request() of `url` with kBodyLimit, and how long it took.
+HttpResponsePtr limited_get(const std::string& url, TransferFailure& failure,
+                            std::chrono::steady_clock::duration* took = nullptr) {
     auto req = std::make_shared<HttpRequest>();
     req->method = HTTP_GET;
     req->url = url;
-    req->timeout = 1;
-    return detail::trusted_request(req, nullptr, &failure, kBodyLimit);
+    req->timeout = 5;
+    const auto start = std::chrono::steady_clock::now();
+    auto resp = detail::trusted_request(req, nullptr, &failure, kBodyLimit);
+    if (took)
+        *took = std::chrono::steady_clock::now() - start;
+    return resp;
 }
 
 } // namespace
@@ -696,9 +704,25 @@ TEST_CASE("trusted_request refuses a body over its limit", "[tls][transfer_failu
     }
     RawServer server(reply, AfterReply::Stall);
     TransferFailure failure;
-    CHECK_FALSE(limited_get(server.url("http", "/big"), failure));
+    std::chrono::steady_clock::duration took{};
+    CHECK_FALSE(limited_get(server.url("http", "/big"), failure, &took));
     CHECK(failure.kind == FailureKind::TooLarge);
     CHECK(failure.http_status == 200);
+    // The refusal stops the transfer rather than waiting out the stall.
+    CHECK(took < kRefusalBound);
+}
+
+TEST_CASE("trusted_request holds a redirect's target to the limit",
+          "[tls][transfer_failure][2239]") {
+    RawServer target("HTTP/1.1 200 OK\r\nContent-Length: 11\r\n\r\n", AfterReply::Stall);
+    RawServer origin("HTTP/1.1 302 Found\r\nLocation: " + target.url("http", "/big") +
+                         "\r\nContent-Length: 0\r\n\r\n",
+                     AfterReply::EndBody);
+    TransferFailure failure;
+    std::chrono::steady_clock::duration took{};
+    CHECK_FALSE(limited_get(origin.url("http", "/moved"), failure, &took));
+    CHECK(failure.kind == FailureKind::TooLarge);
+    CHECK(took < kRefusalBound);
 }
 
 TEST_CASE("trusted_request keeps a body of exactly its limit", "[tls][transfer_failure][2239]") {
@@ -719,6 +743,8 @@ TEST_CASE("trusted_request keeps a body of exactly its limit", "[tls][transfer_f
     REQUIRE(resp);
     CHECK(resp->body == "0123456789");
     CHECK(failure.kind == FailureKind::None);
+    // The limit's callback pointed into the finished call's frame.
+    CHECK_FALSE(resp->http_cb);
 }
 
 TEST_CASE("classify_send_failure separates the connection stages", "[tls][transfer_failure]") {

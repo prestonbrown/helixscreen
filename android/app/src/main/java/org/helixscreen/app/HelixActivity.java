@@ -775,7 +775,8 @@ public class HelixActivity extends SDLActivity {
      * @param timeoutSec  Connection + read timeout in seconds
      * @param maxBytes    Largest body read; a larger one, declared or received, fails
      * @return            "STATUS_CODE\nRESPONSE_BODY" on success,
-     *                    "0\nERROR_MESSAGE" on failure
+     *                    "0\nERROR_MESSAGE" on failure,
+     *                    "-1\nERROR_MESSAGE" for a body over maxBytes
      */
     public static String httpsGet(String url, String userAgent, String accept, int timeoutSec,
                                   int maxBytes) {
@@ -794,7 +795,7 @@ public class HelixActivity extends SDLActivity {
             String body = readResponseBody(conn, status, maxBytes);
             if (body == null) {
                 Log.w("HelixHTTPS", "GET body over " + maxBytes + " bytes");
-                return "0\nresponse body over " + maxBytes + " bytes";
+                return "-1\nresponse body over " + maxBytes + " bytes";
             }
             return status + "\n" + body;
         } catch (Exception e) {
