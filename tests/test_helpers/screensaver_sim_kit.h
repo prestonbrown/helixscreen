@@ -155,7 +155,10 @@ struct FrameDiff {
 /// Compares `frame` with `before` (a snapshot() of it) pixel by pixel.
 inline FrameDiff diff_against(const std::vector<uint8_t>& before, const TestFrame& frame,
                               const std::vector<DirtyRect>& dirty) {
-    REQUIRE(before.size() == frame.bytes.size());
+    // Silent when it passes: callers diff once per simulated step.
+    if (before.size() != frame.bytes.size()) {
+        FAIL("diff_against needs a snapshot of the same frame");
+    }
     const FrameTarget& t = frame.target;
     const uint32_t bpp = helix::ui::pixel_bytes(t.format);
     FrameDiff diff;
