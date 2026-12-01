@@ -401,6 +401,7 @@ TEST_CASE_METHOD(IndxFixture, "INDX Suite: a nozzle target is INDX's heat line",
 
     // A template that names the tool gets the mounted one.
     actions["heat"]["cmd"] = "INDX_SET_TEMP TARGET={temp} TOOL={tool}";
+    actions["heat"]["confirmed"] = "INDX_SET_TEMP TARGET={temp} TOOL={tool}";
     b.feed(screen_frame({{"actions", actions}}));
     CHECK(b.nozzle_target_gcode("extruder", 230.0) == "INDX_SET_TEMP TARGET=230 TOOL=1");
 
@@ -435,22 +436,22 @@ TEST_CASE_METHOD(IndxFixture, "INDX Suite: the heat gate reads INDX's hint for t
     CHECK(b.nozzle_heat_blocked_reason() == "T2 has no heating");
 }
 
-TEST_CASE_METHOD(IndxFixture, "INDX Suite: up to 64 tools, the last one changed by number",
+TEST_CASE_METHOD(IndxFixture, "INDX Suite: up to 12 tools, the last one changed by number",
                  "[ams][indx][suite]") {
     test::RegisteredBackend<SuiteIndx> harness;
     SuiteIndx& b = *harness;
-    b.set_discovery(discover(suite_objects(64), /*config_tools=*/64));
+    b.set_discovery(discover(suite_objects(12), /*config_tools=*/12));
     b.feed(suite_frame());
-    b.feed(json{{"gcode_macro TOOL_POSITIONS", {{"tool_count", 64}}},
-                {"save_variables", {{"variables", {{"t63_spool", 12}}}}}});
-    REQUIRE(b.get_system_info().total_slots == 64);
-    CHECK(b.get_slot_info(63).spoolman_id == 12);
-    REQUIRE(b.change_tool(63).success());
-    CHECK(b.sent().back() == "_INDX_CHANGE_TOOL TOOL=63");
+    b.feed(json{{"gcode_macro TOOL_POSITIONS", {{"tool_count", 12}}},
+                {"save_variables", {{"variables", {{"t11_spool", 12}}}}}});
+    REQUIRE(b.get_system_info().total_slots == 12);
+    CHECK(b.get_slot_info(11).spoolman_id == 12);
+    REQUIRE(b.change_tool(11).success());
+    CHECK(b.sent().back() == "_INDX_CHANGE_TOOL TOOL=11");
 
-    // A count past what INDX can address is held at 64.
-    b.feed(json{{"gcode_macro TOOL_POSITIONS", {{"tool_count", 65}}}});
-    CHECK(b.get_system_info().total_slots == 64);
+    // A count past what the panel shows readably is held at 12.
+    b.feed(json{{"gcode_macro TOOL_POSITIONS", {{"tool_count", 64}}}});
+    CHECK(b.get_system_info().total_slots == 12);
 }
 
 TEST_CASE_METHOD(IndxFixture, "INDX Suite: setup, support bundle and status send INDX's lines",
@@ -491,4 +492,91 @@ TEST_CASE_METHOD(IndxFixture, "INDX Suite: setup, support bundle and status send
     CHECK_FALSE(b.execute_device_action("indx_setup", {}).success());
     CHECK_FALSE(b.execute_device_action("indx_status", {}).success());
     CHECK(b.sent().size() == 3);
+}
+
+TEST_CASE_METHOD(IndxFixture,
+                 "INDX Suite: a heat line without {temp}, or a target under a degree, "
+                 "heats with the heater command",
+                 "[ams][indx][suite][heat]") {
+    SuiteIndx b;
+    b.set_discovery(discover(suite_objects()));
+    json actions = suite_actions();
+    actions["heat"] = action("INDX_HEAT_ON", "INDX_HEAT_ON");
+    b.feed(suite_frame(actions, 2, /*active_tool=*/1));
+    CHECK_FALSE(b.nozzle_target_gcode("extruder", 215.0).has_value());
+
+    // Only the line that is sent counts: here the confirmed one carries {temp}.
+    actions["heat"] = action("INDX_HEAT_ON", "INDX_SET_TEMP TARGET={temp}");
+    b.feed(screen_frame({{"actions", actions}}));
+    CHECK(b.nozzle_target_gcode("extruder", 215.0) == "INDX_SET_TEMP TARGET=215");
+
+    CHECK_FALSE(b.nozzle_target_gcode("extruder", 0.4).has_value());
+    CHECK(b.nozzle_target_gcode("extruder", 0.6) == "INDX_SET_TEMP TARGET=1");
+}
+
+namespace {
+
+class PrintingSuiteIndx : public SuiteIndx {
+  public:
+    bool printing = false;
+
+  protected:
+    [[nodiscard]] bool print_holds_printer() const override {
+        return printing;
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(IndxFixture, "INDX Suite: no support bundle while a print holds the printer",
+                 "[ams][indx][suite][device]") {
+    PrintingSuiteIndx b;
+    b.set_discovery(discover(suite_objects()));
+    json actions = suite_actions();
+    actions["support_bundle"] = action("INDX_BUNDLE", "INDX_BUNDLE");
+    actions["status"] = action("INDX_STATE", "INDX_STATE");
+    b.feed(suite_frame(actions));
+    b.printing = true;
+
+    const auto device = b.get_device_actions();
+    const auto* bundle = find_action(device, "support_bundle");
+    REQUIRE(bundle != nullptr);
+    CHECK_FALSE(bundle->enabled);
+    CHECK_FALSE(b.execute_device_action("support_bundle", {}).success());
+    // The status report reads only; it runs mid-print.
+    CHECK(find_action(device, "indx_status")->enabled);
+    REQUIRE(b.execute_device_action("indx_status", {}).success());
+    CHECK(b.sent() == std::vector<std::string>{"INDX_STATE"});
+}
+
+TEST_CASE_METHOD(IndxFixture, "INDX Suite: an offset INDX clears leaves the offsets list",
+                 "[ams][indx][suite]") {
+    SuiteIndx b;
+    b.set_discovery(discover(suite_objects()));
+    b.feed(suite_frame());
+    const json saved = json::array(
+        {{{"x", 0.0}, {"y", 0.0}, {"z", 0.0}}, {{"x", 0.12}, {"y", -0.05}, {"z", 0.03}}});
+    b.feed(screen_frame({{"offsets", saved}, {"global_z_offset", 0.1}}));
+    auto row = [&b]() {
+        for (const auto& a : b.get_device_actions()) {
+            if (a.id == "tool_offset" && a.tool_index == 1) {
+                return std::any_cast<std::string>(a.current_value);
+            }
+        }
+        return std::string("missing");
+    };
+    CHECK(row() == "X 0.120  Y -0.050  Z 0.030 mm");
+
+    // A frame stating an api this module does not read is not read.
+    const json cleared = json::array({{{"x", 0.0}, {"y", 0.0}, {"z", 0.0}}, nullptr});
+    b.feed(json{{"indx_api", {{"api", 2}, {"screen", {{"offsets", cleared}}}}}});
+    CHECK(row() == "X 0.120  Y -0.050  Z 0.030 mm");
+
+    b.feed(json{{"indx_api",
+                 {{"api", 1}, {"screen", {{"offsets", cleared}, {"global_z_offset", nullptr}}}}}});
+    CHECK(row() == "-");
+    const auto device = b.get_device_actions();
+    const auto* global = find_action(device, "global_z_offset");
+    REQUIRE(global != nullptr);
+    CHECK(std::any_cast<std::string>(global->current_value) == "-");
 }

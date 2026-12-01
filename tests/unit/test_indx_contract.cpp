@@ -92,10 +92,10 @@ TEST_CASE("INDX: the tool count is read from the config section in any case",
     auto hw = discover(indx_objects(),
                        json{{"gcode_macro tool_positions", {{"variable_tool_count", "3"}}}});
     CHECK(indx::config_tool_count() == 3);
+    discover(indx_objects(), json{{"gcode_macro TOOL_POSITIONS", {{"variable_tool_count", "12"}}}});
+    CHECK(indx::config_tool_count() == 12);
     discover(indx_objects(), json{{"gcode_macro TOOL_POSITIONS", {{"variable_tool_count", "64"}}}});
-    CHECK(indx::config_tool_count() == 64);
-    discover(indx_objects(), json{{"gcode_macro TOOL_POSITIONS", {{"variable_tool_count", "65"}}}});
-    CHECK(indx::config_tool_count() == 64);
+    CHECK(indx::config_tool_count() == 12);
 }
 
 TEST_CASE("INDX: the macros without the [indx] module are someone else's", "[ams][indx][detect]") {

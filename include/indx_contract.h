@@ -30,9 +30,12 @@ class PrinterDiscovery;
 
 namespace helix::indx {
 
-/// The INDX Suite counts up to 64 tools, and indx_api.screen bounds its
-/// per-tool lists at 64; INDX Macros ships T0..T3 and stays well below.
-inline constexpr int kMaxTools = 64;
+/// The most tools the AMS panel shows readably, badges and nozzle row, at
+/// 800x480 and 480x272. The INDX Suite counts up to 64 (indx_api.screen bounds
+/// its per-tool lists there); past this the lane list must scroll sideways
+/// instead of shrinking, the multi-filament path canvas's follow-up. The mock
+/// (HELIX_MOCK_INDX_TOOLS) goes to 64 for that work.
+inline constexpr int kMaxTools = 12;
 
 /// One entry of `gcode_macro LOAD_FILAMENT.filament_presets`.
 struct FilamentPreset {
@@ -190,8 +193,15 @@ struct ActionParams {
 [[nodiscard]] const nlohmann::json* screen_tool_offset(const nlohmann::json& status, int tool,
                                                        char axis);
 
+/// The frame carries indx_api.screen.offsets[@p tool].<@p axis> as null: INDX
+/// holds no saved value for it now.
+[[nodiscard]] bool screen_tool_offset_cleared(const nlohmann::json& status, int tool, char axis);
+
 /// indx_api.screen.global_z_offset in @p status, or nullptr (absent or null).
 [[nodiscard]] const nlohmann::json* screen_global_z_offset(const nlohmann::json& status);
+
+/// The frame carries indx_api.screen.global_z_offset as null.
+[[nodiscard]] bool screen_global_z_offset_cleared(const nlohmann::json& status);
 
 /// Fold @p update into @p into: every field the update carried replaces the
 /// held one, every field it did not carry is kept.
