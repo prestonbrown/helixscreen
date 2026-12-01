@@ -2,6 +2,7 @@
 #include "lock_manager.h"
 
 #include "config.h"
+#include "core/secret_compare.h"
 #include "core/subject.h"
 #include "system/sha256_util.h"
 #include "widget_subjects.h"
@@ -41,6 +42,7 @@ bool LockManager::set_pin(const std::string& pin) {
         return false;
     }
     pin_hash_ = hash_pin(pin);
+    ++pin_epoch_;
     save_to_config();
     spdlog::info("[LockManager] PIN set");
     if (s_subjects.initialized()) {
@@ -52,6 +54,7 @@ bool LockManager::set_pin(const std::string& pin) {
 void LockManager::remove_pin() {
     pin_hash_.clear();
     locked_ = false;
+    ++pin_epoch_;
     save_to_config();
     spdlog::info("[LockManager] PIN removed, lock disabled");
     if (s_subjects.initialized()) {
@@ -62,7 +65,7 @@ void LockManager::remove_pin() {
 bool LockManager::verify_pin(const std::string& pin) const {
     if (pin_hash_.empty() || pin.empty())
         return false;
-    return hash_pin(pin) == pin_hash_;
+    return secret_equal(hash_pin(pin), pin_hash_);
 }
 
 bool LockManager::is_locked() const {

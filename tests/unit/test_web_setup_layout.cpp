@@ -532,6 +532,8 @@ struct SetupServerFixture {
     std::shared_ptr<PairingStore> pairing;
     std::mutex mutex;
     std::vector<std::pair<SetupRoute, std::string>> calls;
+    std::vector<std::string> tokens; ///< The pair token each call carried
+
     std::unique_ptr<ScreenHttpServer> server;
     std::string dir;
 
@@ -550,9 +552,11 @@ struct SetupServerFixture {
         hooks.request_full_redraw = [] {};
         hooks.is_printing = [] { return false; };
         hooks.pairing = pairing;
-        hooks.web_setup = [this](SetupRoute route, const std::string& body) {
+        hooks.web_setup = [this](SetupRoute route, const std::string& body,
+                                 const std::string& token) {
             std::lock_guard<std::mutex> lock(mutex);
             calls.emplace_back(route, body);
+            tokens.push_back(token);
             return SetupReply{200, R"({"ok":true})"};
         };
         server = std::make_unique<ScreenHttpServer>(store, hooks);
@@ -744,4 +748,17 @@ TEST_CASE("web_setup http: the page and its files are served, nothing outside th
         CHECK((r.status == 404 || r.status == 400));
         CHECK(r.body.find("setup</html>") == std::string::npos);
     }
+}
+
+TEST_CASE("web_setup http: the PIN unlock is a paired, same-site POST that carries its token",
+          "[web_setup][http][remote_screen][web_pin]") {
+    SetupServerFixture fx(false);
+    CHECK(fx.post("/setup/api/unlock").status == 401);
+    CHECK(fx.post("/setup/api/unlock", "tok", "", false).status == 403);
+    CHECK(fx.call_count() == 0);
+    CHECK(fx.post("/setup/api/unlock", "tok").status == 200);
+    std::lock_guard<std::mutex> lock(fx.mutex);
+    REQUIRE(fx.calls.size() == 1);
+    CHECK(fx.calls[0].first == SetupRoute::Unlock);
+    CHECK(fx.tokens[0] == "tok");
 }

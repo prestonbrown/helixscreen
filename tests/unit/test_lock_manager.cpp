@@ -1,6 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "../lvgl_test_fixture.h"
+#include "core/secret_compare.h"
 #include "lock_manager.h"
 
 #include "../catch_amalgamated.hpp"
@@ -155,4 +156,29 @@ TEST_CASE_METHOD(LVGLTestFixture, "LockManager: lock_pin_set follows setting and
     CHECK(lv_subject_get_int(pin_set) == 1);
     mgr.remove_pin();
     CHECK(lv_subject_get_int(pin_set) == 0);
+}
+
+TEST_CASE("LockManager: setting or removing the PIN moves its epoch", "[lock]") {
+    auto& mgr = helix::LockManager::instance();
+    LockManagerTestAccess::reset(mgr);
+
+    const uint32_t start = mgr.pin_epoch();
+    mgr.set_pin("1234");
+    const uint32_t set = mgr.pin_epoch();
+    CHECK(set != start);
+    CHECK(mgr.verify_pin("1234")); // verifying grants nothing new
+    CHECK(mgr.pin_epoch() == set);
+    mgr.set_pin("5678"); // a change, though a PIN was set already
+    CHECK(mgr.pin_epoch() != set);
+    const uint32_t changed = mgr.pin_epoch();
+    mgr.remove_pin();
+    CHECK(mgr.pin_epoch() != changed);
+}
+
+TEST_CASE("secret_equal compares whole secrets", "[lock]") {
+    CHECK(helix::secret_equal("abc123", "abc123"));
+    CHECK_FALSE(helix::secret_equal("abc123", "abc124"));
+    CHECK_FALSE(helix::secret_equal("xbc123", "abc123"));
+    CHECK_FALSE(helix::secret_equal("abc12", "abc123"));
+    CHECK(helix::secret_equal("", ""));
 }

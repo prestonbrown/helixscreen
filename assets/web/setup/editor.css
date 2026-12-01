@@ -84,13 +84,13 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 
 footer { padding: 8px 14px; border-top: 1px solid var(--line); font-size: 12px; color: var(--dim); }
 
-#pair { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #111; z-index: 10; }
-#pair[hidden], #fatal[hidden] { display: none; }
-#pair form { background: #222; padding: 20px 24px; border-radius: 8px; max-width: 340px; text-align: center; }
-#pair h1 { font-size: 18px; margin-bottom: 8px; }
-#pair input { font-size: 24px; letter-spacing: 6px; width: 8.5em; text-align: center; margin: 12px 0; padding: 6px;
+#pair, #pin { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #111; z-index: 10; }
+#pair[hidden], #pin[hidden], #fatal[hidden] { display: none; }
+#pair form, #pin form { background: #222; padding: 20px 24px; border-radius: 8px; max-width: 340px; text-align: center; }
+#pair h1, #pin h1 { font-size: 18px; margin-bottom: 8px; }
+#pair input, #pin input { font-size: 24px; letter-spacing: 6px; width: 8.5em; text-align: center; margin: 12px 0; padding: 6px;
               color: var(--text); background: #111; border: 1px solid var(--line); border-radius: 5px; }
-#pair-error { color: #f88; min-height: 1.2em; }
+#pair-error, #pin-error { color: #f88; min-height: 1.2em; }
 #fatal { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
          background: #111; z-index: 9; padding: 20px; text-align: center; }
 

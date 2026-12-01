@@ -232,11 +232,9 @@
     });
   }
 
-  function showPair() { $("pair").hidden = false; }
-
   function load() {
     return request("api/settings").then(function (r) {
-      if (r.status === 401) { showPair(); return null; }
+      if (r.status === 401) return window.helixAuthRefused(r);
       if (!r.ok) throw new Error("HTTP " + r.status);
       return r.json();
     }).then(function (j) {
@@ -267,7 +265,7 @@
 
   // Statuses every route shares. Returns true when the status was handled.
   function commonStatus(r) {
-    if (r.status === 401) { showPair(); return true; }
+    if (r.status === 401) { window.helixAuthRefused(r); return true; }
     if (r.status === 403) { msg("The printer refused this request. Reload the page and pair again.", "err"); return true; }
     if (r.status === 413) { msg("This change is too large for the printer to accept.", "err"); return true; }
     if (r.status === 503) { msg("The screen did not answer in time, so nothing was changed. Try again.", "err"); return true; }
@@ -366,11 +364,14 @@
     if (dirty()) { e.preventDefault(); e.returnValue = ""; }
   });
 
-  // The pairing overlay belongs to the layout tab's code; when it closes on this tab, reload.
-  new MutationObserver(function () {
-    if (!$("pair").hidden || $("tabSettings").hidden) return;
+  // The pairing and PIN overlays belong to the layout tab's code; when they close on this
+  // tab, reload.
+  var authObserver = new MutationObserver(function () {
+    if (!$("pair").hidden || !$("pin").hidden || $("tabSettings").hidden) return;
     if (!loaded || !dirty()) load();
-  }).observe($("pair"), { attributes: true, attributeFilter: ["hidden"] });
+  });
+  authObserver.observe($("pair"), { attributes: true, attributeFilter: ["hidden"] });
+  authObserver.observe($("pin"), { attributes: true, attributeFilter: ["hidden"] });
 
   var saved = "layout";
   try { saved = localStorage.getItem(kTabKey) || "layout"; } catch (e) {}
