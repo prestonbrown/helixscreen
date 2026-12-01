@@ -55,10 +55,19 @@ struct HubPage {
 };
 const std::vector<HubPage>& hub_pages();
 
+/// A page a `setting_action_row` on a hub page opens whose rows are offered too, as a
+/// section after its parent page's, hidden wherever the row that opens it is.
+struct SubPage {
+    const char* parent_page; ///< The hub page holding the row
+    const char* action_row;  ///< The row that opens it
+    const char* page;
+};
+const std::vector<SubPage>& sub_pages();
+
 /// Every setting row on the hub's pages, in the hub's order, from the XML @p read
 /// returns for a component stem. Rows of a component that extends a setting row
 /// (display_sleep_row) take its view's attributes, `$prop`s resolved. The scan reads
-/// the hub's pages, not the pages a row on them opens.
+/// the hub's pages and the sub_pages() they open, not any other page a row opens.
 ///
 /// @param other_controls When set, receives "<page>#<name> (<tag>)" for each control on
 ///        those pages that is not one of the three setting rows (a setting_state_row, a
