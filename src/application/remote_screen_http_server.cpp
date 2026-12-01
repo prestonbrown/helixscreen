@@ -5,6 +5,7 @@
 
 #include "helix_thread.h"
 #include "http_listen_socket.h"
+#include "hv/EventLoop.h"
 #include "hv/HttpServer.h"
 #include "json_utils.h"
 #include "remote_screen_server_sink.h"
@@ -13,6 +14,7 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <atomic>
 #include <condition_variable>
 #include <fstream>
 #include <iterator>
@@ -57,16 +59,28 @@ struct ScreenHttpServer::Impl {
     hv::HttpService router;
     hv::HttpServer server;
 
-    /// Every open stream.mjpg, fed by one thread so no request owns a thread of its own.
+    /// Every open stream.mjpg. One thread encodes the frames and posts each to the
+    /// server's event loop; every writer call (state reads, writes, close) runs on
+    /// that loop, because libhv's channel is not safe to touch from another thread.
     struct Stream {
         HttpResponseWriterPtr writer;
         uint64_t sent_generation = 0;
         bool sent_any = false;
     };
+    std::vector<Stream> streams; ///< event loop thread only
+
+    /// Under streams_mutex: what the encoding thread needs to know about the loop's streams.
     std::mutex streams_mutex;
     std::condition_variable streams_cv;
-    std::vector<Stream> streams;
+    size_t stream_count = 0;
     bool stopping = false;
+    /// The loop that serves stream.mjpg, recorded by its first request: frames and
+    /// closes go to this loop, and a stream on any other loop is refused. It stays
+    /// valid until server.stop() frees the loops, after every post to it.
+    hv::EventLoop* stream_loop = nullptr;
+
+    /// A frame posted to the loop and not yet written: the next one waits rather than queue.
+    std::atomic<bool> delivery_pending{false};
     std::thread stream_thread;
 };
 
@@ -133,9 +147,23 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
         return static_cast<int>(HTTP_STATUS_OK);
     });
 
-    impl->router.GET("/stream.mjpg", [this, raw = impl.get()](const HttpContextPtr& ctx) {
-        std::lock_guard<std::mutex> lock(raw->streams_mutex);
-        if (raw->stopping || raw->streams.size() >= kMaxStreams) {
+    // Runs on the event loop, like every other touch of a stream's writer.
+    impl->router.GET("/stream.mjpg", [raw = impl.get()](const HttpContextPtr& ctx) {
+        prune_closed_streams(raw);
+        hv::EventLoop* const here = currentThreadEventLoop;
+        bool refuse = false;
+        {
+            std::lock_guard<std::mutex> lock(raw->streams_mutex);
+            if (!raw->stream_loop) {
+                raw->stream_loop = here;
+            }
+            if (here == nullptr || here != raw->stream_loop) {
+                spdlog::error("[RemoteScreen] stream.mjpg served off the stream loop; refused");
+                refuse = true;
+            }
+            refuse = refuse || raw->stopping || raw->streams.size() >= kMaxStreams;
+        }
+        if (refuse) {
             ctx->writer->Begin();
             ctx->writer->WriteStatus(HTTP_STATUS_SERVICE_UNAVAILABLE);
             ctx->writer->WriteHeader("Retry-After", "1");
@@ -149,7 +177,7 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
         ctx->writer->WriteHeader("Cache-Control", "no-store");
         ctx->writer->EndHeaders();
         raw->streams.push_back({ctx->writer});
-        raw->streams_cv.notify_all();
+        publish_stream_count(raw);
         return static_cast<int>(HTTP_STATUS_UNFINISHED);
     });
 
@@ -310,6 +338,8 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
     return true;
 }
 
+// Never from the server's loop thread (a route handler or a posted functor):
+// server.stop() joins that thread, so the call would wait on itself.
 void ScreenHttpServer::stop() {
     if (!impl_) {
         return;
@@ -324,22 +354,80 @@ void ScreenHttpServer::stop() {
     if (impl_->stream_thread.joinable()) {
         impl_->stream_thread.join();
     }
-    for (auto& s : impl_->streams) {
-        s.writer->close();
+    // Closed on the loop that owns them. A close the loop never runs is no leak: the
+    // loop's teardown in server.stop() closes every connection, which marks each
+    // writer disconnected before impl_ (and the writers it holds) is destroyed.
+    // stream_loop is set only by a request the loop is running, so the post never
+    // reaches a loop that has not started.
+    hv::EventLoop* loop = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(impl_->streams_mutex);
+        loop = impl_->stream_loop;
     }
-    impl_->streams.clear();
+    if (loop) {
+        loop->queueInLoop([raw = impl_.get()] {
+            for (auto& s : raw->streams) {
+                s.writer->close();
+            }
+            raw->streams.clear();
+        });
+    }
     impl_->server.stop();
     impl_.reset();
     port_ = 0;
     spdlog::info("[RemoteScreen] Screen server stopped");
 }
 
+void ScreenHttpServer::prune_closed_streams(Impl* impl) {
+    auto& streams = impl->streams;
+    const auto gone = std::remove_if(streams.begin(), streams.end(), [](const Impl::Stream& s) {
+        return !s.writer->isConnected();
+    });
+    if (gone != streams.end()) {
+        streams.erase(gone, streams.end());
+        publish_stream_count(impl);
+    }
+}
+
+void ScreenHttpServer::publish_stream_count(Impl* impl) {
+    {
+        std::lock_guard<std::mutex> lock(impl->streams_mutex);
+        impl->stream_count = impl->streams.size();
+    }
+    impl->streams_cv.notify_all();
+}
+
+void ScreenHttpServer::deliver_frame(Impl* impl, const EncodedSnapshot& snap) {
+    prune_closed_streams(impl);
+    for (auto& s : impl->streams) {
+        if (s.sent_any && s.sent_generation == snap.generation) {
+            continue;
+        }
+        // A client that stopped reading (a phone that locked with Mainsail open)
+        // would otherwise have frames queued for it until libhv's 16 MB cap.
+        // Skip it until its last frame has gone out; it gets the newest one then.
+        if (s.writer->writeBufsize() > 0) {
+            continue;
+        }
+        const std::string head =
+            std::string("--") + kStreamBoundary +
+            "\r\nContent-Type: image/jpeg\r\nContent-Length: " + std::to_string(snap.jpeg->size()) +
+            "\r\n\r\n";
+        s.writer->WriteBody(head);
+        s.writer->WriteBody(reinterpret_cast<const char*>(snap.jpeg->data()),
+                            static_cast<int>(snap.jpeg->size()));
+        s.writer->WriteBody("\r\n", 2);
+        s.sent_generation = snap.generation;
+        s.sent_any = true;
+    }
+}
+
 void ScreenHttpServer::run_streams(Impl* impl, SnapshotRateCap cap) {
     std::unique_lock<std::mutex> lock(impl->streams_mutex);
     while (!impl->stopping) {
-        if (impl->streams.empty()) {
+        if (impl->stream_count == 0) {
             impl->streams_cv.wait(lock,
-                                  [impl] { return impl->stopping || !impl->streams.empty(); });
+                                  [impl] { return impl->stopping || impl->stream_count > 0; });
             continue;
         }
         lock.unlock();
@@ -350,36 +438,25 @@ void ScreenHttpServer::run_streams(Impl* impl, SnapshotRateCap cap) {
             hooks_.request_full_redraw();
         }
         const bool printing = hooks_.is_printing && hooks_.is_printing();
-        const auto snap = store_->snapshot(printing, cap);
+        auto snap = store_->snapshot(printing, cap);
+
+        // The frame is encoded here; only the writes go to the loop. The posted
+        // functor uses impl, which outlives the loop: stop() joins the loop's
+        // thread in server.stop() before destroying impl, and a functor still
+        // queued then is dropped unrun.
+        hv::EventLoop* loop = nullptr;
+        {
+            std::lock_guard<std::mutex> guard(impl->streams_mutex);
+            loop = impl->stream_loop;
+        }
+        if (snap && loop && !impl->delivery_pending.exchange(true)) {
+            loop->queueInLoop([impl, snap = std::move(snap)] {
+                deliver_frame(impl, *snap);
+                impl->delivery_pending.store(false);
+            });
+        }
 
         lock.lock();
-        auto& streams = impl->streams;
-        streams.erase(
-            std::remove_if(streams.begin(), streams.end(),
-                           [](const Impl::Stream& s) { return !s.writer->isConnected(); }),
-            streams.end());
-        if (snap) {
-            for (auto& s : streams) {
-                if (s.sent_any && s.sent_generation == snap->generation) {
-                    continue;
-                }
-                // A client that stopped reading (a phone that locked with Mainsail open)
-                // would otherwise have frames queued for it until libhv's 16 MB cap.
-                // Skip it until its last frame has gone out; it gets the newest one then.
-                if (s.writer->writeBufsize() > 0) {
-                    continue;
-                }
-                std::string head = std::string("--") + kStreamBoundary +
-                                   "\r\nContent-Type: image/jpeg\r\nContent-Length: " +
-                                   std::to_string(snap->jpeg->size()) + "\r\n\r\n";
-                s.writer->WriteBody(head);
-                s.writer->WriteBody(reinterpret_cast<const char*>(snap->jpeg->data()),
-                                    static_cast<int>(snap->jpeg->size()));
-                s.writer->WriteBody("\r\n", 2);
-                s.sent_generation = snap->generation;
-                s.sent_any = true;
-            }
-        }
         impl->streams_cv.wait_for(lock, min_encode_interval(cap, printing),
                                   [impl] { return impl->stopping; });
     }
