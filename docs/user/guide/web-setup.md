@@ -16,8 +16,8 @@ Use the Screen Sharing address with `setup/` added to the end:
 
 | Your printer | Address |
 |---|---|
-| Asks for a pairing code | `http://<printer address>:7130/setup/` |
-| No pairing code | `http://<printer address>/helixscreen/screen/setup/` |
+| Asks for a code to watch the screen | `http://<printer address>:7130/setup/` |
+| Watching needs no code | `http://<printer address>/helixscreen/screen/setup/` |
 
 `<printer address>` is the IP address or name you already use for Mainsail or Fluidd. [Screen Sharing § Two ways it works](screen-sharing.md#two-ways-it-works) explains which kind your printer is.
 

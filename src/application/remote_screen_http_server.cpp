@@ -165,8 +165,9 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
     });
 
     impl->router.POST("/touch", [this](HttpRequest* req, HttpResponse* resp) {
+        // A paired browser in both modes (prestonbrown/helixscreen#2233).
         const TouchGate gate = check_touch_request(
-            control_allowed_.load(), cfg_.lan_mode, req->GetHeader("Content-Type"),
+            control_allowed_.load(), true, req->GetHeader("Content-Type"),
             req->GetHeader("X-Helix-Touch"), req->GetHeader("Origin"), req->GetHeader("Host"),
             forwarded_host(cfg_.lan_mode, req), request_paired(req));
         if (gate != TouchGate::Allowed) {
@@ -375,7 +376,7 @@ int ScreenHttpServer::setup_api(HttpRequest* req, HttpResponse* resp, SetupRoute
     // A settings read can return what the browser must not see unpaired, so every
     // API route needs a paired browser, reads included, and in both modes: behind
     // nginx a DNS-rebound host name passes the Origin check, a pairing token does not.
-    if (!hooks_.pairing || !hooks_.pairing->is_paired(req->GetHeader(kPairHeaderName))) {
+    if (!request_paired(req)) {
         return static_cast<int>(HTTP_STATUS_UNAUTHORIZED);
     }
     if (route != SetupRoute::GetLayout) {
@@ -406,9 +407,6 @@ int ScreenHttpServer::setup_api(HttpRequest* req, HttpResponse* resp, SetupRoute
 }
 
 bool ScreenHttpServer::request_paired(HttpRequest* req) const {
-    if (!cfg_.lan_mode) {
-        return true;
-    }
     return hooks_.pairing && hooks_.pairing->is_paired(req->GetHeader(kPairHeaderName));
 }
 

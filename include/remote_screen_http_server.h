@@ -97,8 +97,9 @@ class ScreenHttpServer {
     void set_control_allowed(bool allowed);
 
   private:
-    /// Behind nginx every request that reached us is authenticated; on the LAN, only
-    /// one carrying a paired browser's token in kPairHeaderName.
+    /// The request carries a paired browser's token in kPairHeaderName. Asked in both
+    /// modes: behind nginx a DNS-rebound host name passes the Origin check and the
+    /// nginx auth, but a token held in the page's storage does not travel with it.
     bool request_paired(::HttpRequest* req) const;
 
     /// Auth for one API request, then hand it to hooks_.web_setup.

@@ -107,10 +107,10 @@ bool request_body_allowed(bool is_post, const std::string& content_length,
     return length && *length <= kMaxRequestBodyBytes;
 }
 
-TouchGate check_touch_request(bool control_allowed, bool lan_mode, const std::string& content_type,
-                              const std::string& x_helix_touch, const std::string& origin,
-                              const std::string& host, const std::string& forwarded_host,
-                              bool paired) {
+TouchGate check_touch_request(bool control_allowed, bool require_paired,
+                              const std::string& content_type, const std::string& x_helix_touch,
+                              const std::string& origin, const std::string& host,
+                              const std::string& forwarded_host, bool paired) {
     if (!control_allowed) {
         return TouchGate::ControlOff;
     }
@@ -124,7 +124,7 @@ TouchGate check_touch_request(bool control_allowed, bool lan_mode, const std::st
         (forwarded_host.empty() || origin_authority(origin) != forwarded_host)) {
         return TouchGate::OriginMismatch;
     }
-    if (lan_mode && !paired) {
+    if (require_paired && !paired) {
         return TouchGate::NotPaired;
     }
     return TouchGate::Allowed;

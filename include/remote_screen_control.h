@@ -72,13 +72,13 @@ std::string trusted_forwarded_host(bool behind_nginx, const std::string& x_forwa
 
 /// Whether a touch POST may drive the screen. Pure. @p origin may be empty (a
 /// same-origin request from some browsers); when present its host:port must be
-/// @p host or a non-empty @p forwarded_host (from trusted_forwarded_host). Pairing is
-/// only consulted in @p lan_mode: behind nginx, auth_request already authenticated the
-/// request.
-TouchGate check_touch_request(bool control_allowed, bool lan_mode, const std::string& content_type,
-                              const std::string& x_helix_touch, const std::string& origin,
-                              const std::string& host, const std::string& forwarded_host,
-                              bool paired);
+/// @p host or a non-empty @p forwarded_host (from trusted_forwarded_host). @p paired is
+/// consulted only when @p require_paired: touch and the setup API ask it in both modes,
+/// pairing itself does not.
+TouchGate check_touch_request(bool control_allowed, bool require_paired,
+                              const std::string& content_type, const std::string& x_helix_touch,
+                              const std::string& origin, const std::string& host,
+                              const std::string& forwarded_host, bool paired);
 
 /**
  * @brief Pairing for a screen server that faces the LAN.

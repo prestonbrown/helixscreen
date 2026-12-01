@@ -211,11 +211,12 @@ struct ControlFixture {
     std::atomic<bool> code_shown{true};
     std::unique_ptr<ScreenHttpServer> server;
 
+    /// A browser paired before the case starts; control needs one in both modes.
+    static constexpr const char* kToken = "0123456789abcdef0123456789abcdef";
+
     ControlFixture(bool control, bool lan_mode) {
-        if (lan_mode) {
-            pairing = std::make_shared<PairingStore>("123456", std::vector<std::string>{},
-                                                     PairingStore::Persist{});
-        }
+        pairing = std::make_shared<PairingStore>("123456", std::vector<std::string>{kToken},
+                                                 PairingStore::Persist{});
         ScreenServerHooks hooks;
         hooks.request_full_redraw = [] {};
         hooks.is_printing = [] { return false; };
@@ -295,12 +296,19 @@ TEST_CASE("http: touch is refused unless every gate passes", "[remote_screen][ht
     }
     SECTION("a point outside the image is 400") {
         ControlFixture fx(true, false);
-        CHECK(fx.touch(R"({"type":"down","x":64,"y":0})").status == 400);
+        CHECK(
+            fx.touch(R"({"type":"down","x":64,"y":0})", true, "", ControlFixture::kToken).status ==
+            400);
+        CHECK(fx.touch_count() == 0);
+    }
+    SECTION("unpaired behind nginx is 401 too") {
+        ControlFixture fx(true, false);
+        CHECK(fx.touch(kDown, true, "http://" + fx.host()).status == 401);
         CHECK(fx.touch_count() == 0);
     }
     SECTION("behind nginx with every gate passed, the event is applied") {
         ControlFixture fx(true, false);
-        auto r = fx.touch(kDown, true, "http://" + fx.host());
+        auto r = fx.touch(kDown, true, "http://" + fx.host(), ControlFixture::kToken);
         CHECK(r.status == 204);
         REQUIRE(fx.touch_count() == 1);
         CHECK(fx.touches[0].type == TouchEvent::Type::Down);
@@ -588,7 +596,7 @@ TEST_CASE("viewer: a plain snapshot captures frames but is no page viewer; a mar
 
 TEST_CASE("viewer: a touch is no page viewer", "[remote_screen][http][remote_viewer]") {
     ControlFixture fx(true, false);
-    REQUIRE(fx.touch(kDown, true, "http://" + fx.host()).status == 204);
+    REQUIRE(fx.touch(kDown, true, "http://" + fx.host(), ControlFixture::kToken).status == 204);
     CHECK(fx.store->wants_frames());
     CHECK_FALSE(fx.store->page_viewer_present());
 }

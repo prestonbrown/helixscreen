@@ -53,8 +53,8 @@ When you switch to a printer with sharing off, the previous printer's **HelixScr
 
 | Your printer | Address |
 |---|---|
-| Asks for a pairing code | `http://<printer address>:7130/` |
-| No pairing code | `http://<printer address>/helixscreen/screen/` (the same address you use for Mainsail, followed by `/helixscreen/screen/`) |
+| Asks for a code to watch the screen | `http://<printer address>:7130/` |
+| Watching needs no code | `http://<printer address>/helixscreen/screen/` (the same address you use for Mainsail, followed by `/helixscreen/screen/`) |
 
 `<printer address>` is the IP address or name you already use to reach Mainsail or Fluidd, for example `http://192.168.1.50:7130/`.
 
@@ -83,13 +83,14 @@ Any printer where HelixScreen runs on a different computer from the printer's Mo
 - **Forget Paired Browsers** (under the pairing code) asks you to confirm, then signs every browser out and makes a new code. Use it if someone you shared the code with should no longer have access.
 - After five wrong codes in a minute the browser has to wait before trying again. After fifty wrong codes the printer changes the code on its own.
 
-### Printers where Moonraker decides (no code)
+### Printers where Moonraker decides who watches
 
 **Raspberry Pi and similar boards running MainsailOS, or set up with KIAUH**, where Mainsail or Fluidd is served by nginx.
 
-The installer adds the screen to that web server, and Moonraker's own access rules decide who gets in, exactly as they do for Mainsail:
+The installer adds the screen to that web server, and Moonraker's own access rules decide who may watch, exactly as they do for Mainsail:
 
 - If your computer is on Moonraker's **trusted clients** list (the usual home setup), the screen opens with no code.
+- **Controlling** still needs the pairing code, once per browser, just as on the printers above: the first tap asks for it.
 - If Moonraker has logins turned on and your computer is **not** trusted, the screen won't show. A webcam picture can't carry a Mainsail login, so only trusted addresses can see it.
 - [Web Setup](web-setup.md) still asks each browser for the pairing code once.
 
