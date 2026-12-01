@@ -3512,6 +3512,7 @@
   <translation tag="PID: heating the bed in cycles to tune its control" zh="PID：循环加热热床以调整控制"/>
   <translation tag="PID: heating the nozzle in cycles to tune its control" zh="PID：循环加热喷嘴以调整控制"/>
   <translation tag="PIN must be 4-6 digits" zh="PIN 码必须为 4-6 位数字"/>
+  <translation tag="PIN must be at least 4 digits" zh="PIN 至少需要 4 位数字"/>
   <translation tag="PIN removed" zh="PIN 码已移除"/>
   <translation tag="PIN set" zh="PIN 码已设置"/>
   <translation tag="PINs don&apos;t match" zh="PIN 码不匹配"/>
@@ -5603,6 +5604,7 @@
   <translation tag="Toggle:" zh="切换:"/>
   <translation tag="Too humid" zh="湿度过高"/>
   <translation tag="Too little" zh="太少"/>
+  <translation tag="Too many wrong PINs.&#10;Try again in {}" zh="PIN 错误次数过多。&#10;请在 {} 后重试"/>
   <translation tag="Too much" zh="太多"/>
   <translation tag="Too much filament for one move" zh="单次移动的耗材过多"/>
   <translation tag="Tool" zh="工具"/>

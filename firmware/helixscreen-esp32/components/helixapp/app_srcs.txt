@@ -425,6 +425,7 @@ src/settings/settings_manager.cpp
 src/content/unit_colors.cpp
 src/update/release_signature.cpp
 src/core/sha256_util.cpp
+src/core/random_bytes.cpp  # the lock PIN salt
 src/settings/simulated_clock.cpp
 src/sound/sound_manager.cpp
 src/sound/sound_sequencer.cpp

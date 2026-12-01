@@ -7,3 +7,4 @@ directory. Dual-licensed CC0 / 2-clause BSD (`LICENCE.md`).
 
 HelixScreen uses BLAKE2b and Ed25519 (SHA-512) from it to check minisign signatures on release
 manifests: `src/update/release_signature.cpp`, `docs/devel/RELEASE_SIGNING.md`.
+Its HMAC-SHA512 also stretches the screen-lock PIN (PBKDF2): `src/settings/lock_manager.cpp`.

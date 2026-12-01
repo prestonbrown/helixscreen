@@ -6,7 +6,7 @@
  * @brief Every toolhead style's drawn bounds lie inside the canvas that draws it, at the head
  *        scale and canvas shape of every breakpoint: a short canvas shrinks the head (#1873),
  *        and a per-lane head by a side edge moves in from it (#2214), instead of drawing it past
- *        the edge.
+ *        the edge. The overview's tool row badges each head under its own glyph.
  */
 
 #include "ui_filament_path_canvas.h"
@@ -262,4 +262,47 @@ TEST_CASE_METHOD(LVGLTestFixture, "Per-lane heads a pixel short of a head's step
         CAPTURE(i, step);
         CHECK(parallel_head_x(data, g, rows, i) == lanes[i]);
     }
+}
+
+TEST_CASE("Overview tool row puts each badge under its own head", "[toolhead_badge][system_path]") {
+    // The overview's path area on a 480x272 and an 800x480 screen, with the head scale
+    // (LV_MAX(8, space_md)) and tool badge (height, minimum width) each draws at.
+    struct Screen {
+        int32_t w, h, scale, badge_h, badge_w;
+    };
+    constexpr Screen kScreens[] = {{285, 150, 8, 14, 18}, {430, 279, 10, 16, 22}};
+    constexpr int kToolCounts[] = {2, 4, 7};
+    constexpr int32_t kInset = 2;
+    helix::test::SampleChecks samples;
+    helix::ui::syspath::SystemPathData d;
+    for (int s = static_cast<int>(ToolheadStyle::DEFAULT); s <= kLastStyle; ++s) {
+        d.toolhead_style = static_cast<ToolheadStyle>(s);
+        for (const Screen& screen : kScreens) {
+            d.extruder_scale = screen.scale;
+            const lv_area_t area = {0, 0, screen.w - 1, screen.h - 1};
+            for (int tools : kToolCounts) {
+                d.total_tools = tools;
+                const auto L = helix::ui::syspath::compute_sys_layout(d, area);
+                for (int t = 0; t < tools; ++t) {
+                    const int32_t x =
+                        helix::ui::syspath::calc_tool_x(t, tools, L.x_off, L.width) +
+                        helix::ui::toolhead_inlet(d.toolhead_style, L.tools_y, L.tool_scale).dx;
+                    const GlyphBounds g =
+                        helix::ui::toolhead_bounds(d.toolhead_style, x, L.tools_y, L.tool_scale);
+                    const lv_area_t badge = helix::ui::toolhead_badge_rect(
+                        g, screen.badge_w, screen.badge_h, kInset, helix::ui::kToolRowBadgeCorner);
+                    const int32_t badge_cx = (badge.x1 + badge.x2) / 2;
+                    SAMPLE_CHECK(
+                        samples, (badge_cx >= g.left && badge_cx <= g.right && badge.y2 <= area.y2),
+                        "style " + std::to_string(s) + " screen " + std::to_string(screen.w) + "x" +
+                            std::to_string(screen.h) + " tools " + std::to_string(tools) +
+                            " tool " + std::to_string(t) + " badge x [" + std::to_string(badge.x1) +
+                            "," + std::to_string(badge.x2) + "] bottom " +
+                            std::to_string(badge.y2) + " " + describe(g, area));
+                }
+            }
+        }
+    }
+    samples.done((kLastStyle - static_cast<int>(ToolheadStyle::DEFAULT) + 1) * std::size(kScreens) *
+                 (2 + 4 + 7));
 }

@@ -44,19 +44,6 @@ std::optional<SetupReply> PinGate::check(const std::string& token) {
     return reply(401, {{"reason", "pin_required"}});
 }
 
-int64_t PinGate::blocked_for(Count& c, int limit, Clock::time_point now) const {
-    if (now - c.since >= kWrongPinWindow) {
-        c.wrong = 0;
-        c.since = now;
-    }
-    if (c.wrong < limit) {
-        return 0;
-    }
-    const auto left =
-        std::chrono::duration_cast<std::chrono::seconds>(c.since + kWrongPinWindow - now).count();
-    return std::max<int64_t>(left, 1);
-}
-
 SetupReply PinGate::unlock(const std::string& token, const std::string& body) {
     const nlohmann::json j = nlohmann::json::parse(body, nullptr, false);
     const auto found = j.is_object() ? j.find("pin") : j.end();
@@ -72,24 +59,15 @@ SetupReply PinGate::unlock(const std::string& token, const std::string& body) {
         return reply(200, {{"unlocked", true}});
     }
     prune();
-    const Clock::time_point now = env_.now();
-    const auto mine = wrong_by_token_.find(token);
-    const int64_t wait = std::max(mine == wrong_by_token_.end()
-                                      ? int64_t{0}
-                                      : blocked_for(mine->second, kMaxWrongPinsPerToken, now),
-                                  blocked_for(wrong_total_, kMaxWrongPinsTotal, now));
-    if (wait > 0) {
-        spdlog::info("[WebSetup] PIN refused unchecked: too many wrong tries");
-        return reply(429, {{"reason", "too_many_tries"}, {"retry_after", wait}});
+    const PinAttempt attempt = env_.attempt_pin(pin);
+    if (attempt.result == PinAttempt::Result::Refused) {
+        spdlog::info("[WebSetup] PIN refused unchecked: the device is waiting out wrong tries");
+        return reply(429, {{"reason", "too_many_tries"}, {"retry_after", attempt.wait_seconds}});
     }
-    if (!env_.verify_pin(pin)) {
+    if (attempt.result == PinAttempt::Result::Wrong) {
         // A count starts at a token's first wrong PIN, never at a refused try.
-        Count& c = wrong_by_token_.try_emplace(token, Count{0, now, 0}).first->second;
-        ++c.wrong;
-        ++c.total;
-        ++wrong_total_.wrong;
-        if (c.total >= kMaxWrongPinsBeforeUnpair) {
-            // Guessing that outlasts every window ends at the screen: pairing again
+        if (++wrong_by_token_[token] >= kMaxWrongPinsBeforeUnpair) {
+            // Guessing that outlasts every wait ends at the screen: pairing again
             // needs the code, read off the display.
             wrong_by_token_.erase(token);
             unlocks_.erase(token);
@@ -102,6 +80,7 @@ SetupReply PinGate::unlock(const std::string& token, const std::string& body) {
         return reply(401, {{"reason", "wrong_pin"}});
     }
     wrong_by_token_.erase(token);
+    const Clock::time_point now = env_.now();
     unlocks_[token] = Unlock{env_.pin_epoch(), now, now};
     spdlog::info("[WebSetup] A paired browser unlocked Web Setup with the lock PIN");
     return reply(200, {{"unlocked", true}});
@@ -119,7 +98,6 @@ void PinGate::prune() {
 void PinGate::forget() {
     unlocks_.clear();
     wrong_by_token_.clear();
-    wrong_total_ = Count{};
 }
 
 PinGate::Env app_pin_env(std::shared_ptr<PairingStore> pairing) {
@@ -133,7 +111,9 @@ PinGate::Env app_pin_env(std::shared_ptr<PairingStore> pairing) {
         }
     };
     env.has_pin = [] { return LockManager::instance().has_pin(); };
-    env.verify_pin = [](const std::string& pin) { return LockManager::instance().verify_pin(pin); };
+    env.attempt_pin = [](const std::string& pin) {
+        return LockManager::instance().attempt_pin(pin, PinSource::Remote);
+    };
     env.pin_epoch = [] { return LockManager::instance().pin_epoch(); };
     env.now = [] { return std::chrono::steady_clock::now(); };
     return env;

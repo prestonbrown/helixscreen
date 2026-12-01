@@ -3560,6 +3560,7 @@
   <translation tag="PID: heating the bed in cycles to tune its control" ru="PID: циклический нагрев стола для настройки регулирования"/>
   <translation tag="PID: heating the nozzle in cycles to tune its control" ru="PID: циклический нагрев сопла для настройки регулирования"/>
   <translation tag="PIN must be 4-6 digits" ru="PIN должен содержать 4-6 цифр"/>
+  <translation tag="PIN must be at least 4 digits" ru="PIN должен содержать не менее 4 цифр"/>
   <translation tag="PIN removed" ru="PIN удалён"/>
   <translation tag="PIN set" ru="PIN установлен"/>
   <translation tag="PINs don&apos;t match" ru="PIN-коды не совпадают"/>
@@ -5669,6 +5670,7 @@
   <translation tag="Toggle:" ru="Переключить:"/>
   <translation tag="Too humid" ru="Слишком влажно"/>
   <translation tag="Too little" ru="Слишком мало"/>
+  <translation tag="Too many wrong PINs.&#10;Try again in {}" ru="Слишком много неверных PIN.&#10;Повторите через {}"/>
   <translation tag="Too much" ru="Слишком много"/>
   <translation tag="Too much filament for one move" ru="Слишком много филамента для одного перемещения"/>
   <translation tag="Tool" ru="Инструмент"/>

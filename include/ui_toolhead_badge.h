@@ -9,8 +9,9 @@
  *
  * The badge has the spool tool badge's look (ams_slot_view.xml "tool_badge"):
  * both read the ams_slot_tool_badge_* tokens and tool_badge_colors(). On a
- * toolhead it sits in one corner of the glyph for every nozzle style, the
- * corner the filament tube never reaches.
+ * lone toolhead it sits in one corner of the glyph for every nozzle style, the
+ * corner the filament tube never reaches; in a row of heads it sits under its
+ * own head.
  */
 
 #include "lvgl/lvgl.h"
@@ -60,16 +61,21 @@ struct ToolBadgeLook {
 /// The spool tool badge's look at the current breakpoint and theme.
 ToolBadgeLook tool_badge_look(bool is_override = false);
 
-enum class BadgeCorner : uint8_t { UpperLeft, LowerRight };
+enum class BadgeCorner : uint8_t { UpperLeft, LowerRight, BelowCenter };
 
 /// The corner every toolhead badge takes. The filament tube enters a glyph at
 /// its top center, and an upper-left badge reaches across that column on the
 /// narrower styles.
 inline constexpr BadgeCorner kToolheadBadgeCorner = BadgeCorner::LowerRight;
 
+/// Where each head's badge sits in the overview's tool row. Heads there stand
+/// about a badge's width apart, so a badge overhanging a head's side lands
+/// under its neighbor; centered under its own head it names that head.
+inline constexpr BadgeCorner kToolRowBadgeCorner = BadgeCorner::BelowCenter;
+
 /// The badge rect overhanging @p corner of the glyph: a third of its width and
 /// half its height over the glyph, kept @p inset clear of the glyph's center
-/// column.
+/// column. BelowCenter centers it on that column, @p inset under the glyph.
 lv_area_t toolhead_badge_rect(const GlyphBounds& glyph, int32_t width, int32_t height,
                               int32_t inset, BadgeCorner corner = kToolheadBadgeCorner);
 
@@ -80,9 +86,9 @@ bool badge_clears_tube(const lv_area_t& badge, int32_t cx, int32_t tube_end_y, i
 /// Badge width for @p label: its text plus padding, at least the minimum width.
 int32_t tool_badge_width(const ToolBadgeLook& look, const char* label);
 
-/// Draw @p label's badge on the glyph's corner, at full opacity whatever the
+/// Draw @p label's badge at @p corner of the glyph, at full opacity whatever the
 /// glyph's dim. Paint it after every glyph, so a neighbour never covers it.
 void draw_toolhead_badge(lv_layer_t* layer, const ToolBadgeLook& look, const GlyphBounds& glyph,
-                         const char* label);
+                         const char* label, BadgeCorner corner = kToolheadBadgeCorner);
 
 } // namespace helix::ui

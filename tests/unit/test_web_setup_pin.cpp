@@ -7,6 +7,7 @@
  * expiry, and what ends an unlock.
  */
 
+#include "../test_helpers/lock_manager_test_access.h"
 #include "lock_manager.h"
 #include "remote_screen_control.h"
 #include "web_setup_pin.h"
@@ -32,6 +33,7 @@ struct FakeGate {
     std::string pin = kPin;
     uint32_t epoch = 1;
     int verifies = 0;
+    int refuse_for = 0; ///< Seconds the device's wait has left; 0 when PINs are taken
     std::chrono::steady_clock::time_point at{std::chrono::hours(1000)};
     std::set<std::string> unpaired; ///< Tokens no longer paired
     std::vector<std::string> unpair_calls;
@@ -41,9 +43,13 @@ struct FakeGate {
     static PinGate::Env make_env(FakeGate* self) {
         PinGate::Env env;
         env.has_pin = [self] { return self->has_pin; };
-        env.verify_pin = [self](const std::string& p) {
+        env.attempt_pin = [self](const std::string& p) {
+            if (self->refuse_for > 0) {
+                return PinAttempt{PinAttempt::Result::Refused, self->refuse_for};
+            }
             ++self->verifies;
-            return p == self->pin;
+            return PinAttempt{
+                p == self->pin ? PinAttempt::Result::Accepted : PinAttempt::Result::Wrong, 0};
         };
         env.pin_epoch = [self] { return self->epoch; };
         env.now = [self] { return self->at; };
@@ -109,36 +115,23 @@ TEST_CASE("web pin: a body that is no PIN is refused without a guess counted",
     CHECK(fx.unlock("tok", kPin) == 200);
 }
 
-TEST_CASE("web pin: wrong PINs are limited per token and in total, the PIN then unchecked",
+TEST_CASE("web pin: while the device waits out wrong PINs, none is checked or counted",
           "[web_setup][web_pin]") {
     FakeGate fx;
-    for (int i = 0; i < kMaxWrongPinsPerToken; ++i) {
-        CHECK(fx.unlock("tok", "0000") == 401);
-    }
-    const int checked = fx.verifies;
+    fx.refuse_for = 42;
     json body;
-    CHECK(fx.unlock("tok", kPin, &body) == 429); // the right PIN too, while blocked
-    CHECK(body["reason"] == "too_many_tries");
-    CHECK(body["retry_after"].get<int>() > 0);
-    CHECK(fx.verifies == checked);
-    CHECK(fx.unlock("other", kPin) == 200); // another token is not held up
-
-    fx.at += kWrongPinWindow;
-    CHECK(fx.unlock("tok", kPin) == 200);
-
-    SECTION("every token together") {
-        fx.at += kWrongPinWindow;
-        int wrong = 0;
-        for (int t = 0; wrong < kMaxWrongPinsTotal; ++t) {
-            for (int i = 0; i < kMaxWrongPinsPerToken - 1 && wrong < kMaxWrongPinsTotal; ++i) {
-                CHECK(fx.unlock("t" + std::to_string(t), "0000") == 401);
-                ++wrong;
-            }
-        }
-        CHECK(fx.unlock("fresh", kPin) == 429);
-        fx.at += kWrongPinWindow;
-        CHECK(fx.unlock("fresh", kPin) == 200);
+    for (int i = 0; i < kMaxWrongPinsBeforeUnpair; ++i) {
+        REQUIRE(fx.unlock("tok", "0000") == 429);
     }
+    CHECK(fx.unlock("tok", kPin, &body) == 429); // the right PIN too
+    CHECK(body["reason"] == "too_many_tries");
+    CHECK(body["retry_after"] == 42);
+    CHECK(fx.verifies == 0);
+    CHECK(fx.unpair_calls.empty());
+    CHECK_FALSE(fx.passes("tok"));
+
+    fx.refuse_for = 0;
+    CHECK(fx.unlock("tok", kPin) == 200);
 }
 
 TEST_CASE("web pin: an unlock ends when idle, and at its cap however busy",
@@ -171,13 +164,15 @@ TEST_CASE("web pin: an unlock ends when idle, and at its cap however busy",
 TEST_CASE("web pin: forgetting ends every unlock and resets the counts", "[web_setup][web_pin]") {
     FakeGate fx;
     REQUIRE(fx.unlock("tok", kPin) == 200);
-    for (int i = 0; i < kMaxWrongPinsPerToken; ++i) {
-        fx.unlock("bad", "0000");
+    for (int i = 0; i < kMaxWrongPinsBeforeUnpair - 1; ++i) {
+        REQUIRE(fx.unlock("bad", "0000") == 401);
     }
-    REQUIRE(fx.unlock("bad", kPin) == 429);
     fx.gate.forget();
     CHECK_FALSE(fx.passes("tok"));
-    CHECK(fx.unlock("bad", kPin) == 200);
+    json body;
+    CHECK(fx.unlock("bad", "0000", &body) == 401);
+    CHECK(body["reason"] == "wrong_pin");
+    CHECK(fx.unpair_calls.empty());
 }
 
 TEST_CASE("web pin: removing or changing the device's PIN ends an unlock", "[web_setup][web_pin]") {
@@ -200,23 +195,15 @@ TEST_CASE("web pin: removing or changing the device's PIN ends an unlock", "[web
     lock.remove_pin();
 }
 
-TEST_CASE("web pin: a token that keeps guessing across windows is unpaired",
-          "[web_setup][web_pin]") {
+TEST_CASE("web pin: a token that keeps guessing is unpaired", "[web_setup][web_pin]") {
     FakeGate fx;
     REQUIRE(fx.unlock("tok", kPin) == 200);
     // A right PIN starts the count over.
     for (int i = 0; i < kMaxWrongPinsBeforeUnpair - 1; ++i) {
-        if (i > 0 && i % kMaxWrongPinsPerToken == 0) {
-            fx.at += kWrongPinWindow;
-        }
         REQUIRE(fx.unlock("tok", "0000") == 401);
     }
-    fx.at += kWrongPinWindow;
     REQUIRE(fx.unlock("tok", kPin) == 200);
     for (int i = 0; i < kMaxWrongPinsBeforeUnpair - 1; ++i) {
-        if (i > 0 && i % kMaxWrongPinsPerToken == 0) {
-            fx.at += kWrongPinWindow;
-        }
         REQUIRE(fx.unlock("tok", "0000") == 401);
     }
     CHECK(fx.unpair_calls.empty());
@@ -231,14 +218,15 @@ TEST_CASE("web pin: a token that keeps guessing across windows is unpaired",
 TEST_CASE("web pin: what the gate holds for a token goes when the token is unpaired",
           "[web_setup][web_pin]") {
     FakeGate fx;
-    for (int i = 0; i < kMaxWrongPinsPerToken; ++i) {
+    for (int i = 0; i < kMaxWrongPinsBeforeUnpair - 1; ++i) {
         REQUIRE(fx.unlock("old", "0000") == 401);
     }
-    REQUIRE(fx.unlock("old", kPin) == 429);
     fx.unpaired.insert("old"); // forgotten on the screen, say, then the same token returns
     fx.unlock("other", "1111");
     fx.unpaired.erase("old");
-    CHECK(fx.unlock("old", kPin) == 200);
+    json body;
+    CHECK(fx.unlock("old", "0000", &body) == 401);
+    CHECK(body["reason"] == "wrong_pin");
 }
 
 TEST_CASE("web pin: unpairing in the app takes the token out of the pairing store, saved",
@@ -254,19 +242,39 @@ TEST_CASE("web pin: unpairing in the app takes the token out of the pairing stor
     lock.remove_pin();
     REQUIRE(lock.set_pin(kPin));
     PinGate::Env env = app_pin_env(store);
-    auto at = std::chrono::steady_clock::time_point(std::chrono::hours(1000));
-    env.now = [&at] { return at; };
+    env.attempt_pin = [](const std::string&) { return PinAttempt{PinAttempt::Result::Wrong, 0}; };
     PinGate gate(env);
 
     const std::string wrong = json{{"pin", "0000"}}.dump();
     for (int i = 0; i < kMaxWrongPinsBeforeUnpair; ++i) {
-        if (i > 0 && i % kMaxWrongPinsPerToken == 0) {
-            at += kWrongPinWindow;
-        }
         gate.unlock(token, wrong);
     }
     CHECK_FALSE(store->holds(token));
     CHECK(store->holds(other));
     CHECK(saved == std::vector<std::string>{other});
     lock.remove_pin();
+}
+
+TEST_CASE("web pin: Web Setup's wrong PINs count as remote, apart from the touchscreen",
+          "[web_setup][web_pin][lock]") {
+    LockManagerFakeClock clock;
+    auto& lock = LockManager::instance();
+    REQUIRE(lock.set_pin(kPin));
+    lock.lock();
+    PinGate gate(app_pin_env(std::make_shared<PairingStore>(
+        "123456", std::vector<std::string>{"tok"}, PairingStore::Persist{})));
+    const std::string wrong = json{{"pin", "0000"}}.dump();
+
+    for (int i = 0; i < 5; ++i) {
+        REQUIRE(gate.unlock("tok", wrong).status == 401);
+    }
+    CHECK(lock.retry_wait_seconds(PinSource::Remote) == 30);
+    const SetupReply refused = gate.unlock("tok", json{{"pin", kPin}}.dump());
+    CHECK(refused.status == 429);
+    CHECK(json::parse(refused.body, nullptr, false)["retry_after"] == 30);
+
+    // The owner at the touchscreen is not held up, and the right PIN there clears the
+    // remote wait too.
+    CHECK(lock.try_unlock(kPin, PinSource::Local).result == PinAttempt::Result::Accepted);
+    CHECK(gate.unlock("tok", json{{"pin", kPin}}.dump()).status == 200);
 }

@@ -44,6 +44,13 @@ PinEntryModal* PinEntryModal::from_event(lv_event_t* e) {
 // Public static API
 
 void PinEntryModal::show_pin_entry(const std::string& heading, PinCallback on_complete) {
+    show_pin_entry(heading, SourcedPinCallback([cb = std::move(on_complete)](const std::string& pin,
+                                                                             helix::PinSource) {
+                       return cb(pin);
+                   }));
+}
+
+void PinEntryModal::show_pin_entry(const std::string& heading, SourcedPinCallback on_complete) {
     spdlog::debug("[PinEntryModal] show_pin_entry: heading='{}'", heading);
 
     // Close any open pad first. Its callback is not called: the pad replacing it
@@ -68,7 +75,7 @@ void PinEntryModal::dismiss() {
 
 // Constructor / Destructor
 
-PinEntryModal::PinEntryModal(const std::string& heading, PinCallback on_complete)
+PinEntryModal::PinEntryModal(const std::string& heading, SourcedPinCallback on_complete)
     : heading_(heading), on_complete_(std::move(on_complete)) {
     spdlog::trace("[PinEntryModal] Created for '{}'", heading_);
 }
@@ -160,7 +167,7 @@ void PinEntryModal::destroy_async() {
 
 // Digit input handling
 
-void PinEntryModal::on_digit(int digit) {
+void PinEntryModal::on_digit(int digit, helix::PinSource source) {
     if (!dialog_) {
         return;
     }
@@ -170,6 +177,7 @@ void PinEntryModal::on_digit(int digit) {
     }
 
     digit_buffer_ += static_cast<char>('0' + digit);
+    remote_entry_ = remote_entry_ || source == helix::PinSource::Remote;
     spdlog::debug("[PinEntryModal] Digit entered, buffer length={}", digit_buffer_.size());
     update_dots();
     hide_error();
@@ -177,6 +185,7 @@ void PinEntryModal::on_digit(int digit) {
     // Auto-submit at max digits, deferred so on_digit() returns before on_confirm()
     // can delete this modal. A pad closed in the meantime drops the submit.
     if (static_cast<int>(digit_buffer_.size()) == kMaxDigits) {
+        // on_confirm() reads remote_entry_, so the deferred submit keeps the source.
         lifetime_.defer("PinEntryModal::auto_submit", [this]() { on_confirm(); });
     }
 }
@@ -191,7 +200,7 @@ void PinEntryModal::on_backspace() {
     hide_error();
 }
 
-void PinEntryModal::on_confirm() {
+void PinEntryModal::on_confirm(helix::PinSource source) {
     if (!dialog_) {
         return;
     }
@@ -204,13 +213,16 @@ void PinEntryModal::on_confirm() {
     }
 
     std::string pin = digit_buffer_;
+    const helix::PinSource from = source == helix::PinSource::Remote || remote_entry_
+                                      ? helix::PinSource::Remote
+                                      : helix::PinSource::Local;
     spdlog::debug("[PinEntryModal] Confirm with {} digit PIN", pin.size());
 
     if (on_complete_) {
         // Callback may call show_pin_entry(), which closes this pad and opens a new one.
         auto callback = std::move(on_complete_);
         on_complete_ = nullptr;
-        std::string error = callback(pin);
+        std::string error = callback(pin, from);
         if (!error.empty()) {
             // Callback rejected the PIN — show error and clear for retry.
             // But only if the callback did not replace this pad.
@@ -238,7 +250,7 @@ void PinEntryModal::on_cancel() {
     destroy_async();
 
     if (callback) {
-        callback(""); // Return value ignored on cancel
+        callback("", helix::PinSource::Local); // Return value ignored on cancel
     }
 }
 
@@ -250,6 +262,7 @@ void PinEntryModal::update_dots() {
 
 void PinEntryModal::clear_digits() {
     digit_buffer_.clear();
+    remote_entry_ = false;
     update_dots();
     hide_error();
 }
@@ -275,7 +288,7 @@ void PinEntryModal::on_digit_clicked(lv_event_t* e) {
 
     const int digit = key_digit(e);
     if (digit >= 0) {
-        pad->on_digit(digit);
+        pad->on_digit(digit, pin_input_source());
     }
     LVGL_SAFE_EVENT_CB_END();
 }
@@ -291,7 +304,7 @@ void PinEntryModal::on_backspace_clicked(lv_event_t* e) {
 void PinEntryModal::on_confirm_clicked(lv_event_t* e) {
     LVGL_SAFE_EVENT_CB_BEGIN("pin_modal_confirm_clicked");
     if (PinEntryModal* pad = from_event(e)) {
-        pad->on_confirm();
+        pad->on_confirm(pin_input_source());
     }
     LVGL_SAFE_EVENT_CB_END();
 }
