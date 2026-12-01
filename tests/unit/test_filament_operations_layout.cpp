@@ -125,17 +125,33 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Operations controls fit the card at each la
                 }
             }
         }
-        // Where the card is wide the length chips take their own width and
-        // Extrude and Retract the rest, so their arrows fit beside the labels.
+        // Every length chip is at least a touch target wide, and Extrude and
+        // Retract give up width first.
+        const char* touch_c = lv_xml_get_const(nullptr, "touch_target_min");
+        REQUIRE(touch_c != nullptr);
+        const int touch_w = std::stoi(touch_c);
+        for (const char* name : {"extrude_length_0", "extrude_length_1", "extrude_length_2"}) {
+            INFO(name);
+            lv_obj_t* chip = require_named(card, name);
+            CHECK(lv_obj_get_width(chip) >= touch_w);
+            helix::test::require_label_fits(ui_button_get_label(chip),
+                                            std::string(s.what) + " " + name);
+        }
+        // Extrude and Retract take what the chips leave: their labels stay whole,
+        // and an icon shows only where it fits beside the label.
         if (s.icons) {
-            for (const char* name : {"extrude_length_0", "extrude_length_1", "extrude_length_2",
-                                     "btn_extrude", "btn_retract"}) {
+            for (const char* name : {"btn_extrude", "btn_retract"}) {
                 lv_obj_t* btn = require_named(card, name);
                 helix::test::require_label_fits(ui_button_get_label(btn),
                                                 std::string(s.what) + " " + name);
-            }
-            for (const char* name : {"btn_extrude", "btn_retract"}) {
-                CHECK_FALSE(lv_obj_is_hidden(ui_button_get_icon(require_named(card, name))));
+                lv_obj_t* icon = ui_button_get_icon(btn);
+                if (!lv_obj_is_hidden(icon)) {
+                    lv_area_t ia;
+                    lv_area_t la;
+                    lv_obj_get_coords(icon, &ia);
+                    lv_obj_get_coords(ui_button_get_label(btn), &la);
+                    CHECK(ia.x2 < la.x1);
+                }
             }
         }
         lv_obj_delete(card);
