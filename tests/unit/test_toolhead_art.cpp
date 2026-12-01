@@ -161,7 +161,7 @@ namespace {
 const std::set<std::string> kNoArtYet = {
     "creality_cr10", "elegoo_neptune_4", "elegoo_neptune_4_pro", "elegoo_neptune_4_plus",
     "elegoo_neptune_4_max", "kingroon_klp1", "prusa_mk4", "prusawire", "qidi_x_max_3",
-    "qidi_x_plus_3", "qidi_x_smart_3", "qidi_plus_5", "flsun_v400", "flsun_sr", "flsun_delta",
+    "qidi_x_plus_3", "qidi_x_smart_3", "flsun_v400", "flsun_sr", "flsun_delta",
     "flsun_s1", "flsun_t1_pro", "doron_velta", "venture_delta", "ratrig_vcore3", "ratrig_vminion",
     "ratrig_vcore4", "ratrig_vcore_idex", "ratrig_vcore_pro", "rh3d_e3ng", "sovol_zero",
     "sovol_sv06", "sovol_sv06_ace", "sovol_sv06_plus", "sovol_sv06_plus_ace", "sovol_sv07",
