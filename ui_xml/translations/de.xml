@@ -545,7 +545,9 @@
   <translation tag="BACK" de="HINTEN"/>
   <translation tag="BEACON" de="BEACON"/>
   <translation tag="BELT A" de="RIEMEN A"/>
+  <translation tag="BELT A · {}" de="RIEMEN A · {}"/>
   <translation tag="BELT B" de="RIEMEN B"/>
+  <translation tag="BELT B · {}" de="RIEMEN B · {}"/>
   <translation tag="BETA" de="BETA"/>
   <translation tag="BLE connect failed: {}" de="BLE-Verbindung fehlgeschlagen: {}"/>
   <translation tag="BLE write failed at packet {}: {}" de="BLE-Schreibvorgang bei Paket {} fehlgeschlagen: {}"/>
@@ -4586,6 +4588,7 @@
   <translation tag="Show and enter temperatures in Celsius or Fahrenheit" de="Temperaturen in Celsius oder Fahrenheit anzeigen und eingeben"/>
   <translation tag="Show instead of dimming" de="Anzeigen statt Abdunkeln"/>
   <translation tag="Show light controls for a light connected to this printer" de="Lichtsteuerung für ein an diesen Drucker angeschlossenes Licht anzeigen"/>
+  <translation tag="Show me" de="Zeigen"/>
   <translation tag="Show print speed and flow as mm/s and mm³/s instead of percent" de="Druckgeschwindigkeit und Fluss in mm/s und mm³/s statt in Prozent anzeigen"/>
   <translation tag="Show printer icon in navigation bar" de="Druckersymbol in Navigationsleiste anzeigen"/>
   <translation tag="Show sliced colors" de="Slice-Farben anzeigen"/>
@@ -5589,6 +5592,7 @@
   <translation tag="Tip Forming Failed" de="Spitzenformung fehlgeschlagen"/>
   <translation tag="Tip shaping configuration" de="Konfiguration der Spitzenformung"/>
   <translation tag="Tip:" de="Tipp:"/>
+  <translation tag="Tip: name the belts with Which belt is which? first." de="Tipp: Benenne die Riemen zuerst mit „Welcher Riemen ist welcher?“."/>
   <translation tag="Tips" de="Tipps"/>
   <translation tag="Tips database format error" de="Formatfehler der Tipps-Datenbank"/>
   <translation tag="Tips database not found" de="Tipps-Datenbank nicht gefunden"/>

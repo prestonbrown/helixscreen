@@ -4,6 +4,7 @@
 #include "ui_belt_pluck.h"
 
 #include "ui_belt_gap_gauge.h"
+#include "ui_belt_path_names.h"
 #include "ui_frequency_response_chart.h"
 
 #include "belt_dsp_probe.h"
@@ -12,6 +13,7 @@
 #include "lvgl/lvgl.h"
 #include "platform_capabilities.h"
 #include "screensaver_cpu_clock.h"
+#include "settings_manager.h"
 #include "theme_manager.h"
 #include "ui/ui_widget_helpers.h"
 
@@ -62,6 +64,16 @@ void set_text(helix::Subject& subject, char* buf, size_t size, const std::string
 }
 
 } // namespace
+
+std::string pluck_belt_title(PluckBelt belt, helix::calibration::BeltLayout layout) {
+    const bool a = belt == PluckBelt::A;
+    if (layout == helix::calibration::BeltLayout::UNSET) {
+        return a ? lv_tr("BELT A") : lv_tr("BELT B");
+    }
+    const auto name = helix::ui::belt_path_name(
+        a ? helix::calibration::BeltPath::PATH_A : helix::calibration::BeltPath::PATH_B, layout);
+    return fmt::format(fmt::runtime(a ? lv_tr("BELT A · {}") : lv_tr("BELT B · {}")), name.title);
+}
 
 std::string pluck_advice(const helix::calibration::PluckComparison& c) {
     if (!c.tighten) {
@@ -120,6 +132,7 @@ void BeltPluckController::init_subjects() {
     }
     UI_MANAGED_SUBJECT_INT(phase_subject_, 0, "bp_phase", subjects_);
     UI_MANAGED_SUBJECT_INT(preparing_subject_, 0, "bp_preparing", subjects_);
+    UI_MANAGED_SUBJECT_INT(heard_subject_, 0, "bp_heard", subjects_);
     UI_MANAGED_SUBJECT_INT(quiet_pct_subject_, 0, "bp_quiet_pct", subjects_);
     UI_MANAGED_SUBJECT_INT(taps_subject_, 0, "bp_taps", subjects_);
     UI_MANAGED_SUBJECT_INT(has_hum_subject_, 0, "bp_has_hum", subjects_);
@@ -337,7 +350,10 @@ void BeltPluckController::publish(const PluckRunSnapshot& snap, uint64_t seq) {
 
     const bool a = snap.phase == PluckPhase::BELT_A;
     set_text(belt_title_subject_, belt_title_buf_, sizeof(belt_title_buf_),
-             a ? lv_tr("BELT A") : lv_tr("BELT B"));
+             pluck_belt_title(a ? PluckBelt::A : PluckBelt::B,
+                              helix::calibration::belt_layout_from_int(
+                                  SettingsManager::instance().get_belt_layout())));
+    lv_subject_set_int(&heard_subject_, static_cast<int>(snap.heard));
     const bool reads = snap.reading.verdict == SeriesVerdict::GOOD;
     set_text(reading_subject_, reading_buf_, sizeof(reading_buf_),
              reads ? fmt::format("{:.1f} Hz", snap.reading.frequency_hz) : std::string("--"));

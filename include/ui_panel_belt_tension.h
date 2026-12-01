@@ -194,6 +194,8 @@ class BeltTensionPanel : public OverlayBase {
     void handle_pluck_exit();
     /// Compare's Pluck A / Pluck B: settle the belts after the adjustment, then pluck it again.
     void handle_pluck_repluck(helix::calibration::PluckBelt belt);
+    /// A belt's Show me: buzz its motor, then start the belt over, so the buzz is never read.
+    void handle_pluck_show_belt();
     /// bp_too_slow and bp_slow_message from the read time stored for this board.
     void refresh_pluck_cpu();
     /// The card's Measure again: forget the stored read time, so the next Pluck belts
@@ -273,8 +275,8 @@ class BeltTensionPanel : public OverlayBase {
     /// Pluck mode: home if needed, settle the belts and park at the probe point with the
     /// motors holding, showing bp_preparing, then `then`. Ends in ERROR on a refusal.
     void pluck_settle_then(std::function<void()> then);
-    /// Stop a pluck settle in flight: its late answer starts nothing.
-    void cancel_pluck_settle();
+    /// Stop a pluck settle or buzz in flight: its late answer starts nothing.
+    void cancel_pluck_motion();
     void on_settle_done();
     void on_settle_refused(helix::calibration::BeltSettleRefusal refusal);
     /// The laps' inputs from the printer's limits, homing origin, max velocity
@@ -640,6 +642,7 @@ class BeltTensionPanel : public OverlayBase {
     uint32_t settle_generation_ = 0;
     /// A pluck settle in flight, and which one: a late answer to an older one is dropped.
     bool pluck_settling_ = false;
+    bool pluck_buzzing_ = false; ///< Show me's buzz in flight; shares the settle's generation
     uint32_t pluck_settle_generation_ = 0;
     helix::ui::LvglTimerGuard elapsed_timer_;
     helix::ui::LvglTimerGuard note_age_timer_;

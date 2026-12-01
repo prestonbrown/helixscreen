@@ -545,7 +545,9 @@
   <translation tag="BACK" it="RETRO"/>
   <translation tag="BEACON" it="BEACON"/>
   <translation tag="BELT A" it="CINGHIA A"/>
+  <translation tag="BELT A · {}" it="CINGHIA A · {}"/>
   <translation tag="BELT B" it="CINGHIA B"/>
+  <translation tag="BELT B · {}" it="CINGHIA B · {}"/>
   <translation tag="BETA" it="BETA"/>
   <translation tag="BLE connect failed: {}" it="Connessione BLE fallita: {}"/>
   <translation tag="BLE write failed at packet {}: {}" it="Scrittura BLE fallita al pacchetto {}: {}"/>
@@ -4586,6 +4588,7 @@
   <translation tag="Show and enter temperatures in Celsius or Fahrenheit" it="Mostra e inserisci le temperature in Celsius o Fahrenheit"/>
   <translation tag="Show instead of dimming" it="Mostra invece di attenuare"/>
   <translation tag="Show light controls for a light connected to this printer" it="Mostra i controlli di una luce collegata a questa stampante"/>
+  <translation tag="Show me" it="Mostra"/>
   <translation tag="Show print speed and flow as mm/s and mm³/s instead of percent" it="Mostra velocità e flusso in mm/s e mm³/s invece che in percentuale"/>
   <translation tag="Show printer icon in navigation bar" it="Mostra icona stampante nella barra di navigazione"/>
   <translation tag="Show sliced colors" it="Mostra colori sezionati"/>
@@ -5589,6 +5592,7 @@
   <translation tag="Tip Forming Failed" it="Formazione della punta non riuscita"/>
   <translation tag="Tip shaping configuration" it="Configurazione della modellazione della punta"/>
   <translation tag="Tip:" it="Suggerimento:"/>
+  <translation tag="Tip: name the belts with Which belt is which? first." it="Suggerimento: dai prima un nome alle cinghie con «Quale cinghia è quale?»."/>
   <translation tag="Tips" it="Suggerimenti"/>
   <translation tag="Tips database format error" it="Errore nel formato del database dei suggerimenti"/>
   <translation tag="Tips database not found" it="Database dei suggerimenti non trovato"/>

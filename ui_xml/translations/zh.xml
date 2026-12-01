@@ -545,7 +545,9 @@
   <translation tag="BACK" zh="后侧"/>
   <translation tag="BEACON" zh="BEACON"/>
   <translation tag="BELT A" zh="皮带 A"/>
+  <translation tag="BELT A · {}" zh="皮带A · {}"/>
   <translation tag="BELT B" zh="皮带 B"/>
+  <translation tag="BELT B · {}" zh="皮带B · {}"/>
   <translation tag="BETA" zh="测试版"/>
   <translation tag="BLE connect failed: {}" zh="BLE 连接失败: {}"/>
   <translation tag="BLE write failed at packet {}: {}" zh="BLE 在数据包 {} 处写入失败: {}"/>
@@ -4586,6 +4588,7 @@
   <translation tag="Show and enter temperatures in Celsius or Fahrenheit" zh="以 °C 或 °F 显示和输入温度"/>
   <translation tag="Show instead of dimming" zh="显示而非变暗"/>
   <translation tag="Show light controls for a light connected to this printer" zh="显示连接到此打印机的灯的控制"/>
+  <translation tag="Show me" zh="指给我看"/>
   <translation tag="Show print speed and flow as mm/s and mm³/s instead of percent" zh="以 mm/s 和 mm³/s 而非 % 显示打印速度和流量"/>
   <translation tag="Show printer icon in navigation bar" zh="在导航栏中显示打印机图标"/>
   <translation tag="Show sliced colors" zh="显示切片颜色"/>
@@ -5589,6 +5592,7 @@
   <translation tag="Tip Forming Failed" zh="料尖成型失败"/>
   <translation tag="Tip shaping configuration" zh="尖端成型配置"/>
   <translation tag="Tip:" zh="提示："/>
+  <translation tag="Tip: name the belts with Which belt is which? first." zh="提示：先用“哪条皮带是哪条?”给皮带命名。"/>
   <translation tag="Tips" zh="提示"/>
   <translation tag="Tips database format error" zh="提示数据库格式错误"/>
   <translation tag="Tips database not found" zh="未找到提示数据库"/>

@@ -577,7 +577,9 @@ translations:
   BACK: TRÁS
   BEACON: BEACON
   BELT A: 'CORREIA A'
+  BELT A · {}: 'CORREIA A · {}'
   BELT B: 'CORREIA B'
+  BELT B · {}: 'CORREIA B · {}'
   BETA: BETA
   'BLE connect failed: {}': 'Falha ao conectar BLE: {}'
   'BLE write failed at packet {}: {}': 'Falha na escrita BLE no pacote {}: {}'
@@ -4739,6 +4741,7 @@ translations:
   Show and enter temperatures in Celsius or Fahrenheit: Exibir e inserir temperaturas em Celsius ou Fahrenheit
   Show instead of dimming: Exibir em vez de escurecer
   Show light controls for a light connected to this printer: 'Mostrar os controles de uma luz conectada a esta impressora'
+  Show me: 'Mostrar'
   Show print speed and flow as mm/s and mm³/s instead of percent: "Mostrar velocidade e fluxo em mm/s e mm³/s em vez de porcentagem"
   Show printer icon in navigation bar: Mostrar ícone da impressora na barra de navegação
   Show sliced colors: Mostrar cores fatiadas
@@ -5825,6 +5828,7 @@ translations:
   Tip Forming Failed: 'Falha ao formar a ponta'
   Tip shaping configuration: 'Configuração da modelagem da ponta'
   'Tip:': 'Dica:'
+  'Tip: name the belts with Which belt is which? first.': 'Dica: nomeie as correias primeiro em “Qual correia é qual?”.'
   Tips: 'Dicas'
   Tips database format error: Erro de formato do banco de dados de dicas
   Tips database not found: Banco de dados de dicas não encontrado

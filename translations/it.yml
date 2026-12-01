@@ -577,7 +577,9 @@ translations:
   BACK: RETRO
   BEACON: BEACON
   BELT A: 'CINGHIA A'
+  BELT A · {}: 'CINGHIA A · {}'
   BELT B: 'CINGHIA B'
+  BELT B · {}: 'CINGHIA B · {}'
   BETA: BETA
   'BLE connect failed: {}': 'Connessione BLE fallita: {}'
   'BLE write failed at packet {}: {}': 'Scrittura BLE fallita al pacchetto {}: {}'
@@ -4739,6 +4741,7 @@ translations:
   Show and enter temperatures in Celsius or Fahrenheit: Mostra e inserisci le temperature in Celsius o Fahrenheit
   Show instead of dimming: Mostra invece di attenuare
   Show light controls for a light connected to this printer: 'Mostra i controlli di una luce collegata a questa stampante'
+  Show me: 'Mostra'
   Show print speed and flow as mm/s and mm³/s instead of percent: "Mostra velocità e flusso in mm/s e mm³/s invece che in percentuale"
   Show printer icon in navigation bar: Mostra icona stampante nella barra di navigazione
   Show sliced colors: Mostra colori sezionati
@@ -5825,6 +5828,7 @@ translations:
   Tip Forming Failed: 'Formazione della punta non riuscita'
   Tip shaping configuration: 'Configurazione della modellazione della punta'
   'Tip:': 'Suggerimento:'
+  'Tip: name the belts with Which belt is which? first.': 'Suggerimento: dai prima un nome alle cinghie con «Quale cinghia è quale?».'
   Tips: 'Suggerimenti'
   Tips database format error: Errore nel formato del database dei suggerimenti
   Tips database not found: Database dei suggerimenti non trovato

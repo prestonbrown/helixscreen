@@ -10,6 +10,7 @@
  * the subjects belt_pluck_view.xml draws.
  */
 
+#include "ui_belt_path_names.h"
 #include "ui_belt_pluck.h"
 
 #include "../lvgl_ui_test_fixture.h"
@@ -361,4 +362,19 @@ TEST_CASE("Compare's advice fits its buffer in every language", "[belt][pluck_vi
             CHECK(advice.size() < BeltPluckController::kLongTextBytes);
         }
     }
+}
+
+TEST_CASE("A belt's title takes its name once the belts are named", "[belt][pluck_view]") {
+    using helix::calibration::BeltLayout;
+    using helix::calibration::BeltPath;
+    using helix::calibration::PluckBelt;
+    CHECK(helix::ui::pluck_belt_title(PluckBelt::A, BeltLayout::UNSET) == "BELT A");
+    CHECK(helix::ui::pluck_belt_title(PluckBelt::B, BeltLayout::UNSET) == "BELT B");
+    const auto a = helix::ui::pluck_belt_title(PluckBelt::A, BeltLayout::A_RIGHT_B_LEFT);
+    const auto b = helix::ui::pluck_belt_title(PluckBelt::B, BeltLayout::A_RIGHT_B_LEFT);
+    CHECK(a.find(helix::ui::belt_path_name(BeltPath::PATH_A, BeltLayout::A_RIGHT_B_LEFT).title) !=
+          std::string::npos);
+    CHECK(b.find(helix::ui::belt_path_name(BeltPath::PATH_B, BeltLayout::A_RIGHT_B_LEFT).title) !=
+          std::string::npos);
+    CHECK(a != b);
 }

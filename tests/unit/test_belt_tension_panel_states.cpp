@@ -4387,3 +4387,37 @@ TEST_CASE("a panel that has been left stops following the layout", "[belt][panel
     UpdateQueue::instance().drain();
     CHECK(fx.text("bt_slot_0_name") == "Left belt");
 }
+
+TEST_CASE("Show me buzzes the motor of the belt being plucked", "[belt][panel][pluck_view]") {
+    BeltPanelFixture fx;
+    REQUIRE(fx.wait_gate_open());
+    lv_obj_send_event(named(fx, "btn_pluck"), LV_EVENT_CLICKED, nullptr);
+    REQUIRE(fx.pump_until([&] { return fx.panel().pluck().listening(); }, 10000));
+    for (const auto& [phase, stepper] :
+         {std::pair{helix::calibration::PluckPhase::BELT_A, "STEPPER_BUZZ STEPPER=stepper_y"},
+          std::pair{helix::calibration::PluckPhase::BELT_B, "STEPPER_BUZZ STEPPER=stepper_x"}}) {
+        fx.mock().clear_gcode_script_history();
+        lv_subject_set_int(lv_xml_get_subject(nullptr, "bp_phase"), static_cast<int>(phase));
+        fx.panel().handle_pluck_show_belt();
+        REQUIRE(fx.pump_until([&] { return !buzz_lines(fx).empty(); }, 5000));
+        CHECK(buzz_lines(fx).front() == stepper);
+        fx.pump_ms(1000);
+    }
+}
+
+TEST_CASE("Show me hides once the belt is heard, the naming tip once it is named",
+          "[belt][panel][pluck_view]") {
+    BeltPanelFixture fx;
+    REQUIRE(fx.wait_gate_open());
+    set_layout(helix::calibration::BeltLayout::UNSET);
+    UpdateQueue::instance().drain();
+    CHECK_FALSE(lv_obj_has_flag(named(fx, "bp_name_belts_hint"), LV_OBJ_FLAG_HIDDEN));
+    set_layout(helix::calibration::BeltLayout::A_RIGHT_B_LEFT);
+    UpdateQueue::instance().drain();
+    CHECK(lv_obj_has_flag(named(fx, "bp_name_belts_hint"), LV_OBJ_FLAG_HIDDEN));
+    lv_subject_set_int(lv_xml_get_subject(nullptr, "bp_heard"), 0);
+    CHECK_FALSE(lv_obj_has_flag(named(fx, "bp_btn_show_belt"), LV_OBJ_FLAG_HIDDEN));
+    lv_subject_set_int(lv_xml_get_subject(nullptr, "bp_heard"), 1);
+    CHECK(lv_obj_has_flag(named(fx, "bp_btn_show_belt"), LV_OBJ_FLAG_HIDDEN));
+    set_layout(helix::calibration::BeltLayout::UNSET);
+}

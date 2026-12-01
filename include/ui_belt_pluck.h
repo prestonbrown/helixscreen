@@ -132,6 +132,7 @@ class BeltPluckController {
     bool subjects_initialized_ = false;
     helix::Subject phase_subject_{};
     helix::Subject preparing_subject_{};
+    helix::Subject heard_subject_{};
     helix::Subject quiet_pct_subject_{};
     helix::Subject taps_subject_{};
     helix::Subject has_hum_subject_{};
@@ -170,6 +171,11 @@ struct PluckChipView {
     int kind = 0;
 };
 PluckChipView pluck_chip_view(const helix::calibration::PluckChip& chip);
+
+/// A belt's title while it is plucked: "BELT A", and the name "Which belt is which?" gave
+/// it once the belts are named. Pluck belt A is Sweep's Path A: both turn stepper_y.
+std::string pluck_belt_title(helix::calibration::PluckBelt belt,
+                             helix::calibration::BeltLayout layout);
 
 /// Compare's advice line, in the current language.
 std::string pluck_advice(const helix::calibration::PluckComparison& comparison);

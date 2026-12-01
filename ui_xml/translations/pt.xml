@@ -545,7 +545,9 @@
   <translation tag="BACK" pt="TRÁS"/>
   <translation tag="BEACON" pt="BEACON"/>
   <translation tag="BELT A" pt="CORREIA A"/>
+  <translation tag="BELT A · {}" pt="CORREIA A · {}"/>
   <translation tag="BELT B" pt="CORREIA B"/>
+  <translation tag="BELT B · {}" pt="CORREIA B · {}"/>
   <translation tag="BETA" pt="BETA"/>
   <translation tag="BLE connect failed: {}" pt="Falha ao conectar BLE: {}"/>
   <translation tag="BLE write failed at packet {}: {}" pt="Falha na escrita BLE no pacote {}: {}"/>
@@ -4586,6 +4588,7 @@
   <translation tag="Show and enter temperatures in Celsius or Fahrenheit" pt="Exibir e inserir temperaturas em Celsius ou Fahrenheit"/>
   <translation tag="Show instead of dimming" pt="Exibir em vez de escurecer"/>
   <translation tag="Show light controls for a light connected to this printer" pt="Mostrar os controles de uma luz conectada a esta impressora"/>
+  <translation tag="Show me" pt="Mostrar"/>
   <translation tag="Show print speed and flow as mm/s and mm³/s instead of percent" pt="Mostrar velocidade e fluxo em mm/s e mm³/s em vez de porcentagem"/>
   <translation tag="Show printer icon in navigation bar" pt="Mostrar ícone da impressora na barra de navegação"/>
   <translation tag="Show sliced colors" pt="Mostrar cores fatiadas"/>
@@ -5589,6 +5592,7 @@
   <translation tag="Tip Forming Failed" pt="Falha ao formar a ponta"/>
   <translation tag="Tip shaping configuration" pt="Configuração da modelagem da ponta"/>
   <translation tag="Tip:" pt="Dica:"/>
+  <translation tag="Tip: name the belts with Which belt is which? first." pt="Dica: nomeie as correias primeiro em “Qual correia é qual?”."/>
   <translation tag="Tips" pt="Dicas"/>
   <translation tag="Tips database format error" pt="Erro de formato do banco de dados de dicas"/>
   <translation tag="Tips database not found" pt="Banco de dados de dicas não encontrado"/>

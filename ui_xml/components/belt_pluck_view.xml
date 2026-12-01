@@ -175,6 +175,12 @@
         <ui_button name="bp_btn_restart" height="#button_height" text="Start over" variant="secondary">
           <event_cb trigger="clicked" callback="bp_restart_cb"/>
         </ui_button>
+        <!-- Buzzes this belt's motor so the user sees which belt it is; only before a pluck -->
+        <ui_button name="bp_btn_show_belt"
+                   height="#button_height" icon="help" text="Show me" variant="secondary" moves_machine="true">
+          <bind_flag_if_not_eq subject="bp_heard" flag="hidden" ref_value="0"/>
+          <event_cb trigger="clicked" callback="bp_show_belt_cb"/>
+        </ui_button>
         <text_small width="0"
                     flex_grow="1" bind_text="bp_listen_status" style_text_align="center" long_mode="dots"
                     style_text_color="#text_muted"/>

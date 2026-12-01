@@ -584,7 +584,9 @@
   <translation tag="BACK" ru="ЗАД"/>
   <translation tag="BEACON" ru="BEACON"/>
   <translation tag="BELT A" ru="РЕМЕНЬ A"/>
+  <translation tag="BELT A · {}" ru="РЕМЕНЬ A · {}"/>
   <translation tag="BELT B" ru="РЕМЕНЬ B"/>
+  <translation tag="BELT B · {}" ru="РЕМЕНЬ B · {}"/>
   <translation tag="BETA" ru="БЕТА"/>
   <translation tag="BLE connect failed: {}" ru="Не удалось подключиться по BLE: {}"/>
   <translation tag="BLE write failed at packet {}: {}" ru="Не удалось записать по BLE в пакете {}: {}"/>
@@ -4646,6 +4648,7 @@
   <translation tag="Show and enter temperatures in Celsius or Fahrenheit" ru="Показывать и вводить температуру в градусах Цельсия или Фаренгейта"/>
   <translation tag="Show instead of dimming" ru="Показывать вместо затемнения"/>
   <translation tag="Show light controls for a light connected to this printer" ru="Показывать управление подсветкой, подключённой к этому принтеру"/>
+  <translation tag="Show me" ru="Показать"/>
   <translation tag="Show print speed and flow as mm/s and mm³/s instead of percent" ru="Показывать скорость и поток в мм/с и мм³/с вместо процентов"/>
   <translation tag="Show printer icon in navigation bar" ru="Показывать значок принтера в панели навигации"/>
   <translation tag="Show sliced colors" ru="Показать цвета из слайсера"/>
@@ -5655,6 +5658,7 @@
   <translation tag="Tip Forming Failed" ru="Не удалось сформировать кончик"/>
   <translation tag="Tip shaping configuration" ru="Настройка формирования кончика"/>
   <translation tag="Tip:" ru="Совет:"/>
+  <translation tag="Tip: name the belts with Which belt is which? first." ru="Совет: сначала назовите ремни в «Где какой ремень?»."/>
   <translation tag="Tips" ru="Советы"/>
   <translation tag="Tips database format error" ru="Ошибка формата базы данных советов"/>
   <translation tag="Tips database not found" ru="База данных советов не найдена"/>

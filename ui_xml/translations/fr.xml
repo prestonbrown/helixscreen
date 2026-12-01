@@ -551,7 +551,9 @@
   <translation tag="BACK" fr="ARRIÈRE"/>
   <translation tag="BEACON" fr="BEACON"/>
   <translation tag="BELT A" fr="COURROIE A"/>
+  <translation tag="BELT A · {}" fr="COURROIE A · {}"/>
   <translation tag="BELT B" fr="COURROIE B"/>
+  <translation tag="BELT B · {}" fr="COURROIE B · {}"/>
   <translation tag="BETA" fr="BETA"/>
   <translation tag="BLE connect failed: {}" fr="Échec de la connexion BLE : {}"/>
   <translation tag="BLE write failed at packet {}: {}" fr="Échec de l&apos;écriture BLE au paquet {} : {}"/>
@@ -4592,6 +4594,7 @@
   <translation tag="Show and enter temperatures in Celsius or Fahrenheit" fr="Afficher et saisir les températures en Celsius ou en Fahrenheit"/>
   <translation tag="Show instead of dimming" fr="Afficher au lieu d&apos;atténuer"/>
   <translation tag="Show light controls for a light connected to this printer" fr="Afficher les commandes d&apos;éclairage d&apos;une lumière connectée à cette imprimante"/>
+  <translation tag="Show me" fr="Montrer"/>
   <translation tag="Show print speed and flow as mm/s and mm³/s instead of percent" fr="Afficher la vitesse et le débit en mm/s et mm³/s plutôt qu&apos;en pourcentage"/>
   <translation tag="Show printer icon in navigation bar" fr="Afficher l&apos;icône de l&apos;imprimante dans la barre de navigation"/>
   <translation tag="Show sliced colors" fr="Afficher les couleurs tranchées"/>
@@ -5595,6 +5598,7 @@
   <translation tag="Tip Forming Failed" fr="Échec de la formation de la pointe"/>
   <translation tag="Tip shaping configuration" fr="Configuration de la mise en forme de la pointe"/>
   <translation tag="Tip:" fr="Conseil :"/>
+  <translation tag="Tip: name the belts with Which belt is which? first." fr="Astuce : nommez d’abord les courroies avec « Quelle courroie est laquelle ? »."/>
   <translation tag="Tips" fr="Astuces"/>
   <translation tag="Tips database format error" fr="Erreur de format de la base de données de conseils"/>
   <translation tag="Tips database not found" fr="Base de données de conseils introuvable"/>

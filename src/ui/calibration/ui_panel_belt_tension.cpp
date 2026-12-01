@@ -219,6 +219,8 @@ void ui_panel_belt_tension_register_callbacks() {
         {"bp_skip_taps_cb",
          [](lv_event_t* /*e*/) { get_global_belt_tension_panel().pluck().skip_taps(); }},
         {"bp_next_cb", [](lv_event_t* /*e*/) { get_global_belt_tension_panel().pluck().next(); }},
+        {"bp_show_belt_cb",
+         [](lv_event_t* /*e*/) { get_global_belt_tension_panel().handle_pluck_show_belt(); }},
         {"bp_restart_cb",
          [](lv_event_t* /*e*/) { get_global_belt_tension_panel().pluck().restart_belt(); }},
         {"bp_repluck_a_cb",
@@ -619,7 +621,7 @@ void BeltTensionPanel::on_deactivating(DeactivateReason reason) {
         spdlog::info("[BeltTension] Cancelling measurement on deactivate");
     }
     cancel_run();
-    cancel_pluck_settle();
+    cancel_pluck_motion();
     end_tuning();
     pluck_->stop();
     set_view_state(ViewState::START);
@@ -704,7 +706,7 @@ helix::calibration::StageNeeds BeltTensionPanel::stage_needs(ViewState view, Tun
 
 void BeltTensionPanel::refresh_holds() {
     holds_.apply(stage_needs(static_cast<ViewState>(lv_subject_get_int(&s_belt_tension_state)),
-                             tune_phase_, pluck_settling_));
+                             tune_phase_, pluck_settling_ || pluck_buzzing_));
 }
 
 lv_obj_t* BeltTensionPanel::chart_host_for(ViewState state) const {
@@ -777,7 +779,7 @@ void BeltTensionPanel::on_hardware_detected(const helix::calibration::BeltTensio
 void BeltTensionPanel::on_error(const std::string& message) {
     spdlog::warn("[BeltTension] Error: {}", message);
     cancel_run();
-    cancel_pluck_settle();
+    cancel_pluck_motion();
     pluck_->stop();
     snprintf(error_message_buf_, sizeof(error_message_buf_), "%s", message.c_str());
     lv_subject_set_string(&error_message_subject_, error_message_buf_);
@@ -917,17 +919,43 @@ void BeltTensionPanel::handle_pluck_clicked() {
     });
 }
 
+void BeltTensionPanel::handle_pluck_show_belt() {
+    if (pluck_settling_ || pluck_buzzing_ || !gate_allows_sweep("Show me") || !calibrator_) {
+        return;
+    }
+    const int phase = lv_subject_get_int(lv_xml_get_subject(nullptr, "bp_phase"));
+    const auto path = phase == static_cast<int>(helix::calibration::PluckPhase::BELT_B)
+                          ? helix::calibration::BeltPath::PATH_B
+                          : helix::calibration::BeltPath::PATH_A;
+    const uint32_t generation = ++pluck_settle_generation_;
+    pluck_buzzing_ = true;
+    refresh_holds();
+    auto done = [this, generation]() {
+        if (!pluck_buzzing_ || generation != pluck_settle_generation_) {
+            return;
+        }
+        pluck_buzzing_ = false;
+        refresh_holds();
+        // The buzz rang the belt: forget anything it was heard as.
+        pluck_->restart_belt();
+    };
+    calibrator_->buzz_path(path, done, [done](const std::string& message) {
+        spdlog::warn("[BeltTension] Show me: {}", message);
+        done();
+    });
+}
+
 void BeltTensionPanel::handle_pluck_repluck(helix::calibration::PluckBelt belt) {
     // After an adjustment the change sits in the span beside the tensioner until the
     // belt runs its loop. Compare reads nothing, so the stream may stay open meanwhile.
-    if (pluck_settling_ || !gate_allows_sweep("Pluck again")) {
+    if (pluck_settling_ || pluck_buzzing_ || !gate_allows_sweep("Pluck again")) {
         return;
     }
     pluck_settle_then([this, belt]() { pluck_->repluck(belt); });
 }
 
 void BeltTensionPanel::handle_pluck_exit() {
-    cancel_pluck_settle();
+    cancel_pluck_motion();
     pluck_->stop();
     // The session's buffers stay with the allocator after free() until trimmed.
     helix::nav::request_heap_trim();
@@ -1276,11 +1304,12 @@ void BeltTensionPanel::pluck_settle_then(std::function<void()> then) {
         });
 }
 
-void BeltTensionPanel::cancel_pluck_settle() {
-    if (!pluck_settling_) {
+void BeltTensionPanel::cancel_pluck_motion() {
+    if (!pluck_settling_ && !pluck_buzzing_) {
         return;
     }
     pluck_settling_ = false;
+    pluck_buzzing_ = false;
     ++pluck_settle_generation_;
     pluck_->set_preparing(false);
     if (calibrator_) {

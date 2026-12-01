@@ -369,8 +369,9 @@ constexpr GuardedFile kGuardedFiles[] = {
     {"ui_xml/calibration_pa_panel.xml", 3},
     {"ui_xml/input_shaper_panel.xml", 1},
     {"ui_xml/panel_belt_tension.xml", 2},
-    // Pluck A / Pluck B settle the belts (home, a lap, park) before plucking again.
-    {"ui_xml/components/belt_pluck_view.xml", 2},
+    // Pluck A / Pluck B settle the belts (home, a lap, park) before plucking again;
+    // Show me buzzes a belt's motor.
+    {"ui_xml/components/belt_pluck_view.xml", 3},
     {"ui_xml/components/bed_mesh_intro_footer.xml", 1},
     {"ui_xml/controls_panel.xml", 18},
     {"ui_xml/components/quick_action_slot.xml", 1},
