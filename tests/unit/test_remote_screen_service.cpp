@@ -10,6 +10,7 @@
 #include "../test_helpers/config_test_access.h"
 #include "../test_helpers/display_manager_test_access.h"
 #include "../test_helpers/raw_http_client.h"
+#include "../test_helpers/unique_temp_dir.h"
 #include "app_globals.h"
 #include "config.h"
 #include "core/static_subject_registry.h"
@@ -250,14 +251,13 @@ TEST_CASE_METHOD(RemoteScreenFixture, "service: print tracking survives a printe
 }
 
 TEST_CASE("route: missing, blank and present route files", "[remote_screen][settings]") {
-    const std::string path = "/tmp/helix_remote_screen_route_test";
-    std::remove(path.c_str());
+    helix::test::ScopedTempDir dir("helix_remote_screen_route_test");
+    const std::string path = dir.file("route");
     CHECK(remote_screen_route(path).empty());
     { std::ofstream(path) << "  \n"; }
     CHECK(remote_screen_route(path).empty());
     { std::ofstream(path) << "/helixscreen/screen/\n"; }
     CHECK(remote_screen_route(path) == "/helixscreen/screen/");
-    std::remove(path.c_str());
 }
 
 TEST_CASE("firmware_provides: both env spellings", "[remote_screen][settings]") {
