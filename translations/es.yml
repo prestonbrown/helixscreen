@@ -1410,6 +1410,7 @@ translations:
   Couldn't load spools — tap to retry: No se pudieron cargar las bobinas — toca para reintentar
   "Couldn't map filament: internal error": 'No se pudo mapear el filamento: error interno'
   "Couldn't map filament: no temp directory available": 'No se pudo mapear el filamento: directorio temporal no disponible'
+  Couldn't reach the release server, so v%s can't be verified or installed here.: "No se pudo conectar con el servidor de versiones, así que v%s no se puede verificar ni instalar aquí."
   Couldn't save the material name: 'No se pudo guardar el nombre del material'
   Couldn't save the printer's gate map: No se pudo guardar el mapa de gates de la impresora
   Couldn't save to Spoolman. Nothing changed on this printer.: No se pudo guardar en Spoolman. No se cambió nada en esta impresora.

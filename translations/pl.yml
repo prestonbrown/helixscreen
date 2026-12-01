@@ -1471,6 +1471,7 @@ translations:
   Couldn't load spools — tap to retry: Nie udało się wczytać szpul — dotknij, aby ponowić
   'Couldn''t map filament: internal error': 'Nie udało się zmapować filamentu: błąd wewnętrzny'
   'Couldn''t map filament: no temp directory available': 'Nie udało się zmapować filamentu: brak katalogu tymczasowego'
+  Couldn't reach the release server, so v%s can't be verified or installed here.: "Nie udało się połączyć z serwerem wydań, więc v%s nie może zostać tutaj zweryfikowana ani zainstalowana."
   Couldn't save the material name: Nie udało się zapisać nazwy materiału
   Couldn't save the printer's gate map: Nie udało się zapisać mapy gate'ów drukarki
   Couldn't save to Spoolman. Nothing changed on this printer.: Nie udało się zapisać w Spoolman. Na tej drukarce nic się nie zmieniło.

@@ -1410,6 +1410,7 @@ translations:
   Couldn't load spools — tap to retry: 无法加载料盘 — 点按重试
   "Couldn't map filament: internal error": 无法映射耗材：内部错误
   "Couldn't map filament: no temp directory available": 无法映射耗材：没有可用的临时目录
+  Couldn't reach the release server, so v%s can't be verified or installed here.: "无法连接发布服务器，因此无法在此验证或安装 v%s。"
   Couldn't save the material name: '无法保存材料名称'
   Couldn't save the printer's gate map: 无法保存打印机的通道映射
   Couldn't save to Spoolman. Nothing changed on this printer.: 无法保存到 Spoolman。此打印机上未做任何更改。

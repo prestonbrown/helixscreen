@@ -1408,6 +1408,7 @@ translations:
   Couldn't load spools — tap to retry: Couldn't load spools — tap to retry
   "Couldn't map filament: internal error": "Couldn't map filament: internal error"
   "Couldn't map filament: no temp directory available": "Couldn't map filament: no temp directory available"
+  Couldn't reach the release server, so v%s can't be verified or installed here.: Couldn't reach the release server, so v%s can't be verified or installed here.
   Couldn't save the material name: Couldn't save the material name
   Couldn't save the printer's gate map: Couldn't save the printer's gate map
   Couldn't save to Spoolman. Nothing changed on this printer.: Couldn't save to Spoolman. Nothing changed on this printer.

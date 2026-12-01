@@ -1361,6 +1361,7 @@
   <translation tag="Couldn&apos;t load spools — tap to retry" ru="Не удалось загрузить катушки — нажмите, чтобы повторить"/>
   <translation tag="Couldn&apos;t map filament: internal error" ru="Не удалось сопоставить филамент: внутренняя ошибка"/>
   <translation tag="Couldn&apos;t map filament: no temp directory available" ru="Не удалось сопоставить филамент: нет доступной временной директории"/>
+  <translation tag="Couldn&apos;t reach the release server, so v%s can&apos;t be verified or installed here." ru="Не удалось связаться с сервером выпусков, поэтому v%s нельзя здесь проверить или установить."/>
   <translation tag="Couldn&apos;t save the material name" ru="Не удалось сохранить название материала"/>
   <translation tag="Couldn&apos;t save the printer&apos;s gate map" ru="Не удалось сохранить карту шлюзов принтера"/>
   <translation tag="Couldn&apos;t save to Spoolman. Nothing changed on this printer." ru="Не удалось сохранить в Spoolman. На этом принтере ничего не изменено."/>

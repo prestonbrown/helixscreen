@@ -1316,6 +1316,7 @@
   <translation tag="Couldn&apos;t load spools — tap to retry" it="Impossibile caricare le bobine — tocca per riprovare"/>
   <translation tag="Couldn&apos;t map filament: internal error" it="Impossibile mappare il filamento: errore interno"/>
   <translation tag="Couldn&apos;t map filament: no temp directory available" it="Impossibile mappare il filamento: directory temporanea non disponibile"/>
+  <translation tag="Couldn&apos;t reach the release server, so v%s can&apos;t be verified or installed here." it="Impossibile raggiungere il server delle versioni, quindi v%s non può essere verificata né installata qui."/>
   <translation tag="Couldn&apos;t save the material name" it="Impossibile salvare il nome del materiale"/>
   <translation tag="Couldn&apos;t save the printer&apos;s gate map" it="Impossibile salvare la mappa dei gate della stampante"/>
   <translation tag="Couldn&apos;t save to Spoolman. Nothing changed on this printer." it="Impossibile salvare su Spoolman. Nulla è stato modificato su questa stampante."/>
