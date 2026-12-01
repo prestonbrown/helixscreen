@@ -1386,10 +1386,11 @@ that shows a fifth button adds a third row, which scrolls at 480x272.
 (`bind_style_if_eq` pairs on the panel, its content column, the left column, the path
 containers and the right column). In portrait the panel is a column, top to bottom: the
 header; the loaded strip and the status line (with the Bypass toggle at its end); the
-diagram full width, its tube run capped at `ams_portrait_path_h` (125 px at 272x480 and
-320x480, 170 at 480x800, 300 at 600x1024) so it ends at the toolhead, the canvas tucking
-12 px under the box instead of 8; and the right column as the bottom section, holding the
-actions and, during an operation, the step progress.
+diagram full width, filling the height the right column leaves, the canvas tucking 12 px
+under the box instead of 8; and the right column as the bottom section at its own height,
+holding the actions and, during an operation, the step progress. Nothing scrolls: the unit's
+spools size down until the toolhead and the actions stand whole on screen
+(`src/ui/filament/ui_ams_detail_labels.cpp#ams_detail_fit_unit_to_path`).
 
 The strip and the status line are one instance each. They live at the top of the sidebar,
 and `AmsOperationSidebar` moves them into the panel's `portrait_summary_slot` in portrait

@@ -2535,7 +2535,7 @@ int cut_keep_rects(const TubeCut& cut, float x, int32_t half, const lv_area_t& c
 
 /// Strokes @p sub with its open ends at @p cuts cut along their edges: each cut end runs on past
 /// its edge, and the stroke is drawn once in each clip of what every cut keeps, so no pixel is
-/// painted twice.
+/// painted twice. A cut only takes a straight end; an arc's end stays as it is.
 void stroke_cut(lv_layer_t* layer, pg::FilamentPath sub, const TubePass* passes, int n,
                 bool open_start, bool open_end, const TubeCut* const* cuts, int cut_count) {
     int32_t width = 0;
@@ -2546,6 +2546,7 @@ void stroke_cut(lv_layer_t* layer, pg::FilamentPath sub, const TubePass* passes,
     constexpr int kMaxRects = 64;
     lv_area_t keep[2][kMaxRects];
     int keep_n[2] = {0, 0};
+    int used = 0;
     const lv_area_t clip = layer->_clip_area;
     for (int k = 0; k < cut_count; ++k) {
         const TubeCut& cut = *cuts[k];
@@ -2553,24 +2554,27 @@ void stroke_cut(lv_layer_t* layer, pg::FilamentPath sub, const TubePass* passes,
         const float dx = seg.p1.x - seg.p0.x;
         const float dy = seg.p1.y - seg.p0.y;
         const float len = std::sqrt(dx * dx + dy * dy);
-        if (seg.type != pg::PathSeg::LINE || len <= 0.0f) {
-            stroke_path(layer, sub, passes, n, open_start, open_end);
-            return;
-        }
+        if (seg.type != pg::PathSeg::LINE || len <= 0.0f)
+            continue;
         const float end_x = cut.at_start ? seg.p0.x : seg.p1.x;
         const float past = std::fabs(cut.slope) * (float)half + 2.0f;
         if (cut.at_start)
             seg.p0 = {seg.p0.x - dx / len * past, seg.p0.y - dy / len * past};
         else
             seg.p1 = {seg.p1.x + dx / len * past, seg.p1.y + dy / len * past};
-        keep_n[k] = cut_keep_rects(cut, end_x, half, clip, keep[k], kMaxRects);
+        keep_n[used] = cut_keep_rects(cut, end_x, half, clip, keep[used], kMaxRects);
+        ++used;
     }
     const auto draw_in = [&](const lv_area_t& a) {
         layer->_clip_area = a;
         stroke_path(layer, sub, passes, n, open_start, open_end);
     };
+    if (used == 0) {
+        stroke_path(layer, sub, passes, n, open_start, open_end);
+        return;
+    }
     for (int i = 0; i < keep_n[0]; ++i) {
-        if (cut_count == 1) {
+        if (used == 1) {
             draw_in(keep[0][i]);
             continue;
         }

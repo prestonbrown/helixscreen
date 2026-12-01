@@ -126,10 +126,10 @@ void leader_draw_cb(lv_event_t* e) {
 /// Runs the leader from under the material name down to the spool's drawn top, as a lane's
 /// label's leader runs to its spool; hidden with the name or where they touch.
 void place_leader(BypassSpoolWidgets& w) {
-    if (!w.leader)
+    if (!w.leader || !w.box)
         return;
-    const bool named = w.box && w.material_label && !lv_obj_is_hidden(w.box) &&
-                       !lv_obj_is_hidden(w.material_label);
+    const bool named =
+        w.material_label && !lv_obj_is_hidden(w.box) && !lv_obj_is_hidden(w.material_label);
     int32_t top = 0, bottom = -1;
     // Down the spool's middle column.
     const int32_t mid = w.spool_size / 2;
