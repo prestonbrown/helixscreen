@@ -1504,7 +1504,7 @@
   <translation tag="Dock sensors disagree" zh="归位传感器不一致"/>
   <translation tag="Dock tool" zh="归位工具"/>
   <translation tag="Docking tool" zh="正在归位工具"/>
-  <translation tag="Docks, offsets and heater, step by step in INDX&apos;s dialogs" zh="在INDX的对话框中逐步设置停靠位、偏移和加热器"/>
+  <translation tag="Docks, offsets and heater, step by step in INDX&apos;s dialogs" zh="在INDX的对话框中依次设置停靠位、偏移和加热器"/>
   <translation tag="Does clean filament come out of the nozzle?" zh="喷嘴是否挤出干净的耗材?"/>
   <translation tag="Don&apos;t Save" zh="不保存"/>
   <translation tag="Don&apos;t ask again" zh="不再询问"/>
