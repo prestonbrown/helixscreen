@@ -110,7 +110,8 @@ LIBHV_PATCHED_FILES := \
 	http/client/WebSocketClient.cpp \
 	http/client/AsyncHttpClient.cpp \
 	http/client/HttpClient.h \
-	http/client/HttpClient.cpp
+	http/client/HttpClient.cpp \
+	http/Http1Parser.cpp
 
 # The patched sources themselves, for use as build prerequisites, so an applied
 # patch invalidates the objects built from it and not only the stamp.
@@ -661,6 +662,7 @@ $(PATCHES_STAMP): $(PATCH_FILES) $(LVGL_HEAD) $(LIBHV_HEAD) $(LUA_HEAD) $(APPLIE
 	$(Q)$(APPLY_PATCH) $(LIBHV_DIR) $(PATCH_DIR)/libhv-websocket-open-install-once.patch "libhv WebSocketClient install-once patch" "Without it a reconnect from another thread overwrites onConnection while the loop thread is running it, and a redirect reassigns onMessage from inside onMessage."
 	$(Q)$(APPLY_PATCH) $(LIBHV_DIR) $(PATCH_DIR)/libhv-outbound-socket-hook.patch "libhv outbound socket hook patch" "Without it the Android app cannot route LAN printer sockets over a Wi-Fi that has no internet."
 	$(Q)$(APPLY_PATCH) $(LIBHV_DIR) $(PATCH_DIR)/libhv-http-request-hook.patch "libhv HTTP request hook patch" "Without it no HTTP request carries the Moonraker API key, so a printer with force_logins rejects every one."
+	$(Q)$(APPLY_PATCH) $(LIBHV_DIR) $(PATCH_DIR)/libhv-chunk-size.patch "libhv HTTP chunk size patch" "Without it a chunk size of 2^31 or more turns negative in an int, the body reserve throws std::length_error out of http_parser's C callback, and the request's thread aborts (tests/unit/test_tls_trust.cpp sends one)."
 	$(Q)if [ -d "$(LIBHV_DIR)/include/hv" ]; then \
 		for h in evpp/TcpClient.h http/client/WebSocketClient.h cpputil/hthreadpool.h http/HttpMessage.h base/hsocket.h http/client/HttpClient.h; do \
 			base=$$(basename $$h); \
