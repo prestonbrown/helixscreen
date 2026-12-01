@@ -176,22 +176,46 @@ wait_for_line() { # <substring> <file>
     contains "awake: -is $SCRIPT --help" "$output"
 }
 
-@test "a lock connection lost right after locking reports the failed start" {
-    mock_command_script ssh '
-while [ $# -gt 0 ]; do
-    case "$1" in -o) shift 2 ;; -*) shift ;; *) break ;; esac
+# The lock connection, ssh [-o opt]... <host> bash -s, with what it does once the
+# lock script reaches hold and it has answered LOCKED.
+lock_connection() { # <shell run after LOCKED>
+    mock_command_script ssh "
+while [ \$# -gt 0 ]; do
+    case \"\$1\" in -o) shift 2 ;; -*) shift ;; *) break ;; esac
 done
 shift
-if [ "$*" = "bash -s" ]; then
-    while IFS= read -r line; do [ "$line" = hold ] && break; done
+if [ \"\$*\" = 'bash -s' ]; then
+    while IFS= read -r line; do [ \"\$line\" = hold ] && break; done
     echo LOCKED
-    exit 0
+    $1
 fi
-exec "$@"'
-    run "$SCRIPT" --commit test "[tag]"
+exec \"\$@\""
+}
+
+# The connection here dies the moment it locks, and whether bash reaps it before
+# or after the lock script's write returns is a race the runner wins on a quiet
+# machine. A stand-in for that write which lingers after it has the runner still
+# waiting on the write with the connection reaped, on every run. The real cat by
+# its path: a stand-in calling `cat` calls itself.
+@test "a lock connection lost right after locking reports the failed start" {
+    mock_command_script cat '/bin/cat "$@"; exec sleep "${MOCK_CAT_HOLD:-0}"'
+    lock_connection 'exit 0'
+    run env MOCK_CAT_HOLD=0.1 "$SCRIPT" --commit test "[tag]"
     [ "$status" -eq 255 ]
     contains "could not start the job" "$output"
     ! contains "unbound variable" "$output"
+}
+
+# The connection can also die with the job line on its way. A line longer than the
+# pipe, as a long command to exec makes, blocks its writer until the reader is gone,
+# and the byte written next then meets a closed pipe, which ends a writer by SIGPIPE
+# without a word. This connection leaves as the line's first byte lands.
+@test "a lock connection that dies as the job line is written reports the failed start" {
+    lock_connection 'dd bs=1 count=1 2>/dev/null; exit 0'
+    # Three hundred arguments of a thousand characters: one long one is too long for exec.
+    run "$SCRIPT" --commit test $(head -c 300000 /dev/zero | tr '\0' x | fold -w 1000)
+    [ "$status" -eq 255 ]
+    contains "could not start the job" "$output"
 }
 
 @test "a run over the load ceiling waits, then starts when the load falls" {

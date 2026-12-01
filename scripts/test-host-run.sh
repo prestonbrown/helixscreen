@@ -820,9 +820,14 @@ take_lock() { # <lock file name> <what it guards> <holder note>
         attempt=$((attempt + 1))
         coproc LOCKER { ssh "${SSH_OPTS[@]}" "$HOST" bash -s 2>&1; }
         pid=$LOCKER_PID
+        # Bash drops the coproc's array, and closes its pipes, the moment it reaps
+        # the connection. One that dies as soon as it locks can be reaped while the
+        # lock script is still being written, and what it printed would go with the
+        # pipes. Descriptors of this script's own keep it until it has been read.
+        exec 7<&"${LOCKER[0]}" 8>&"${LOCKER[1]}"
         # hold is defined before it is called on the script's last line, so bash
         # has read the whole script by then and its read gets the JOB line.
-        cat >&"${LOCKER[1]}" <<LOCK
+        cat >&8 <<LOCK
 set -eu
 mkdir -p "$JOB_DIR"
 ATTEMPT="$JOB_DIR/attempt"
@@ -878,7 +883,7 @@ hold() {
 }
 hold
 LOCK
-        while IFS= read -r line <&"${LOCKER[0]}"; do
+        while IFS= read -r line <&7; do
             [ "$line" = LOCKED ] && return 0
             printf '%s\n' "$line"
             connected=1
@@ -929,10 +934,12 @@ run_detached() {
         echo "✗ could not start the job on $HOST: the connection holding the lock is gone" >&2
         return 255
     fi
-    local lock_in=${LOCKER[0]} lock_out=${LOCKER[1]}
-    printf 'JOB %s\n' "$(base64 | tr -d '\n')" >&"$lock_out"
+    # Until bash has reaped the connection the array still says it is up, and a write
+    # into a dead connection's pipe would end this script by SIGPIPE. The write may
+    # fail: the read below says whether the job started.
+    ( trap '' PIPE; printf 'JOB %s\n' "$(base64 | tr -d '\n')" >&8 ) || true
     while :; do
-        if ! IFS= read -r line <&"$lock_in"; then
+        if ! IFS= read -r line <&7; then
             echo "✗ could not start the job on $HOST" >&2
             return 255
         fi
