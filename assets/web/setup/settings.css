@@ -42,8 +42,6 @@
   .srow input[type=range] { width: 130px; }
 }
 #materials { max-width: 1500px; margin: 0 auto 14px; }
-#materials h3 { display: flex; align-items: center; gap: 12px; }
-#materials h3 .tools { margin-left: auto; }
 #mmsgs .msg { margin: 8px 14px 0; }
 .mscroll { overflow-x: auto; }
 .mtable { border-collapse: collapse; width: 100%; font-size: 13px; }

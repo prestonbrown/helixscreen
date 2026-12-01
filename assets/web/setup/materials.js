@@ -3,7 +3,8 @@
 //
 // GET api/materials describes every material, the limits, the printer's macros and the
 // column labels; the page holds no material list or bounds of its own. Edits stay in this
-// page until Apply, which sends the changed materials whole; Reset sends null for one.
+// page until the tab's Apply (settings.js), which sends the changed materials whole; Reset
+// sends null for one.
 // Every string from the device is set as text, never as markup.
 (function () {
   "use strict";
@@ -19,7 +20,6 @@
 
   var data = null;    // last GET response
   var edits = {};     // name -> record to send, or null to reset
-  var busy = false;
 
   function byName(name) {
     var ms = (data && data.materials) || [];
@@ -46,17 +46,24 @@
 
   // Only the row changes, so focus stays where the user moved it.
   function setField(m, field, v) {
+    var hadColumn = heatsColumn();
     var rec = Object.assign({}, shown(m));
     rec[field] = v;
     if (same(rec, m.value)) delete edits[m.name]; else edits[m.name] = rec;
-    redrawRow(m);
+    if (heatsColumn() !== hadColumn) render(); else redrawRow(m);
+  }
+
+  // "Macro handles heating" means something only for a material with a macro, as the
+  // screen shows its switch only then: the column exists while some row has one.
+  function heatsColumn() {
+    return ((data && data.materials) || []).some(function (m) { return !!shown(m).macro; });
   }
 
   function redrawRow(m) {
     var old = rowEls[m.name];
     var tr = buildRow(m);
     if (old && old.parentNode) old.parentNode.replaceChild(tr, old);
-    renderTools();
+    window.helixSettingsChanged();
   }
 
   function numberInput(m, field, lim, rec) {
@@ -108,7 +115,7 @@
   function render() {
     var body = $("mbody");
     body.textContent = "";
-    renderTools();
+    window.helixSettingsChanged();
     if (!data) return;
     var L = data.labels;
     var table = el("table", "mtable");
@@ -134,7 +141,8 @@
   function columns() {
     var cols = ["material", "nozzle_min", "nozzle_max", "bed"];
     if (data.chamber) cols.push("chamber");
-    cols.push("max_flow", "macro", "macro_heats");
+    cols.push("max_flow", "macro");
+    if (heatsColumn()) cols.push("macro_heats");
     return cols;
   }
 
@@ -162,21 +170,15 @@
       if (m.shipped && (m.overridden || Object.prototype.hasOwnProperty.call(edits, m.name))) {
         var b = el("button", "", L.reset);
         b.onclick = function () {
+          var hadColumn = heatsColumn();
           if (m.overridden) edits[m.name] = null; else delete edits[m.name];
-          redrawRow(m);
+          if (heatsColumn() !== hadColumn) render(); else redrawRow(m);
         };
         act.appendChild(b);
       }
       tr.appendChild(act);
       rowEls[m.name] = tr;
       return tr;
-  }
-
-  function renderTools() {
-    var d = dirty();
-    $("btnMApply").disabled = busy || !d;
-    $("btnMDiscard").disabled = busy || !d;
-    $("btnMRevert").disabled = busy || !data || !data.can_revert;
   }
 
   var badMaterial = "";
@@ -201,49 +203,51 @@
     });
   }
 
+  // Sends the changed materials; a promise of true when they were saved.
   function apply() {
-    if (!dirty() || busy) return;
-    busy = true;
     badMaterial = "";
-    renderTools();
-    request("api/materials", { materials: edits }).then(function (r) {
-      if (r.status === 401) return window.helixAuthRefused(r);
+    msg("");
+    return request("api/materials", { materials: edits }).then(function (r) {
+      if (r.status === 401) { window.helixAuthRefused(r); return false; }
       if (r.status === 400) {
         return r.json().catch(function () { return {}; }).then(function (j) {
           badMaterial = (j && j.material) || "";
-          msg("The printer did not accept " + (badMaterial || "these changes") + (j && j.error ? ": " + j.error : "") + ". Nothing was applied.", "err");
+          msg("The printer did not accept " + (badMaterial || "these changes") + (j && j.error ? ": " + j.error : "") + ". No material was changed.", "err");
           render();
+          return false;
         });
       }
-      if (!r.ok) { msg("The printer answered " + r.status + ".", "err"); return; }
+      if (!r.ok) { msg("The printer answered " + r.status + ".", "err"); return false; }
       edits = {};
-      msg("Saved", "ok");
-      return load();
+      msg("Materials saved", "ok");
+      return load().then(function () { return true; });
     }).catch(function () {
       msg("Could not reach the printer.", "err");
-    }).then(function () { busy = false; renderTools(); });
+      return false;
+    });
   }
 
   function revert() {
-    if (busy) return;
-    if (dirty() && !window.confirm("Reverting also drops the changes you have not sent. Continue?")) return;
-    busy = true;
-    renderTools();
-    request("api/materials/revert", {}).then(function (r) {
-      if (r.status === 401) return window.helixAuthRefused(r);
-      if (r.status === 404) { msg("There is nothing to revert.", "warn"); return load(); }
-      if (!r.ok) { msg("The printer answered " + r.status + ".", "err"); return; }
+    return request("api/materials/revert", {}).then(function (r) {
+      if (r.status === 401) { window.helixAuthRefused(r); return false; }
+      if (r.status === 404) { return load().then(function () { return false; }); }
+      if (!r.ok) { msg("The printer answered " + r.status + ".", "err"); return false; }
       edits = {};
-      msg("Reverted.", "ok");
-      return load();
+      msg("Materials reverted", "ok");
+      return load().then(function () { return true; });
     }).catch(function () {
       msg("Could not reach the printer.", "err");
-    }).then(function () { busy = false; renderTools(); });
+      return false;
+    });
   }
 
-  $("btnMApply").onclick = apply;
-  $("btnMDiscard").onclick = function () { edits = {}; badMaterial = ""; msg(""); render(); };
-  $("btnMRevert").onclick = revert;
+  window.helixSettingsRegister({
+    dirty: dirty,
+    canRevert: function () { return !!(data && data.can_revert); },
+    apply: apply,
+    revert: revert,
+    discard: function () { edits = {}; badMaterial = ""; msg(""); render(); }
+  });
 
   // The pairing and PIN overlays close over this tab too: load then.
   var authObserver = new MutationObserver(function () {
@@ -256,7 +260,4 @@
   // Loaded with the Settings tab; unsent edits survive a switch away and back.
   $("tabBtnSettings").addEventListener("click", function () { if (!dirty()) load(); });
   if (!$("tabSettings").hidden) load();
-  window.addEventListener("beforeunload", function (e) {
-    if (dirty()) { e.preventDefault(); e.returnValue = ""; }
-  });
 })();

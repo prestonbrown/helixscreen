@@ -234,11 +234,23 @@
     renderTools();
   }
 
+  // Other editors on this tab (the material table) share the header's Apply, Discard and
+  // Revert, so one set of buttons acts on everything the tab has pending. Each registers
+  // { dirty(), canRevert(), apply(), discard(), revert(), confirmRevert() }; apply and
+  // revert return a promise of true when that part succeeded.
+  var parts = [];
+  window.helixSettingsRegister = function (part) { parts.push(part); renderTools(); };
+  window.helixSettingsChanged = function () { renderTools(); };
+  function anyDirty() { return dirty() || parts.some(function (p) { return p.dirty(); }); }
+  function anyRevert() {
+    return (data && data.can_revert) || parts.some(function (p) { return p.canRevert(); });
+  }
+
   function renderTools() {
-    var d = dirty();
+    var d = anyDirty();
     $("btnSApply").disabled = busy || !d;
     $("btnSDiscard").disabled = busy || !d;
-    $("btnSRevert").disabled = busy || !data || !data.can_revert;
+    $("btnSRevert").disabled = busy || !anyRevert();
     $("tabDot").hidden = !d;
   }
 
@@ -297,20 +309,19 @@
     return false;
   }
 
-  function apply() {
-    if (!dirty() || busy) return;
+  // Sends the settings rows' edits; a promise of true when they were applied.
+  function applyRows() {
     var sent = {};
     Object.keys(edits).forEach(function (k) { sent[k] = edits[k]; });
-    setBusy(true);
-    clearMsgs();
-    request("api/settings", { values: sent }).then(function (r) {
-      if (commonStatus(r)) return;
+    return request("api/settings", { values: sent }).then(function (r) {
+      if (commonStatus(r)) return false;
       if (r.status === 400) {
         return r.json().catch(function () { return {}; }).then(function (j) {
           var t = errorText(j);
           msg("The printer did not accept these changes" + (t ? ": " + t.replace(/[.\s]+$/, "") : "") + ". Nothing was applied.", "err");
           var bad = j && typeof j.key === "string" ? [j.key] : Object.keys(sent).filter(function (k) { return t.indexOf(k) >= 0; });
           bad.forEach(function (k) { if (rows[k]) rows[k].el.classList.add("bad"); });
+          return false;
         });
       }
       if (r.status === 409) {
@@ -319,9 +330,10 @@
         return r.json().catch(function () { return {}; }).then(function (j) {
           msg("A list on the printer changed since this page loaded, so nothing was applied. Reload the page and pick again.", "err");
           if (j && typeof j.key === "string" && rows[j.key]) rows[j.key].el.classList.add("bad");
+          return false;
         });
       }
-      if (!r.ok) { msg("The printer answered " + r.status + ".", "err"); return; }
+      if (!r.ok) { msg("The printer answered " + r.status + ".", "err"); return false; }
       return r.json().then(function (j) {
         var back = (j && j.values) || {};
         var adjusted = [];
@@ -341,32 +353,66 @@
           msg("Saved", "ok");
         }
         refreshRevertFlag();
+        return true;
       });
     }).catch(function () {
       msg("Could not reach the printer.", "err");
-    }).then(function () { setBusy(false); });
+      return false;
+    });
+  }
+
+  // Runs @p steps in order, each a function returning a promise of true on success.
+  // With @p stopOnFailure, a failed step leaves the rest unsent.
+  function runSteps(steps, stopOnFailure) {
+    return steps.reduce(function (prev, step) {
+      return prev.then(function (ok) {
+        if (!ok && stopOnFailure) return false;
+        return step().then(function (r) { return ok && r !== false; });
+      });
+    }, Promise.resolve(true));
+  }
+
+  function apply() {
+    if (!anyDirty() || busy) return;
+    setBusy(true);
+    clearMsgs();
+    var steps = [];
+    if (dirty()) steps.push(applyRows);
+    parts.forEach(function (p) { if (p.dirty()) steps.push(p.apply); });
+    runSteps(steps, true).then(function () { setBusy(false); });
   }
 
   function discard() {
     edits = {};
+    parts.forEach(function (p) { p.discard(); });
     clearMsgs();
     if (data) render();
+    renderTools();
   }
 
-  function revert() {
-    if (busy) return;
-    if (dirty() && !window.confirm("Reverting also drops the changes you have not sent. Continue?")) return;
-    setBusy(true);
-    clearMsgs();
-    request("api/settings/revert", {}).then(function (r) {
-      if (r.status === 404) { msg("There is nothing to revert.", "warn"); return refreshRevertFlag(); }
-      if (commonStatus(r)) return;
-      if (!r.ok) { msg("The printer answered " + r.status + ".", "err"); return; }
+  function revertRows() {
+    return request("api/settings/revert", {}).then(function (r) {
+      if (r.status === 404) { msg("There is nothing to revert.", "warn"); return refreshRevertFlag().then(function () { return false; }); }
+      if (commonStatus(r)) return false;
+      if (!r.ok) { msg("The printer answered " + r.status + ".", "err"); return false; }
       edits = {};
-      return load().then(function () { msg("Reverted.", "ok"); });
+      return load().then(function () { msg("Reverted.", "ok"); return true; });
     }).catch(function () {
       msg("Could not reach the printer.", "err");
-    }).then(function () { setBusy(false); });
+      return false;
+    });
+  }
+
+  // Each part puts back its own last apply; one failing does not hold back the others.
+  function revert() {
+    if (busy) return;
+    if (anyDirty() && !window.confirm("Reverting also drops the changes you have not sent. Continue?")) return;
+    setBusy(true);
+    clearMsgs();
+    var steps = [];
+    if (data && data.can_revert) steps.push(revertRows);
+    parts.forEach(function (p) { if (p.canRevert()) steps.push(p.revert); });
+    runSteps(steps, false).then(function () { setBusy(false); });
   }
 
   // --- tabs ----------------------------------------------------------------------------
@@ -394,7 +440,7 @@
   $("btnSRevert").onclick = revert;
 
   window.addEventListener("beforeunload", function (e) {
-    if (dirty()) { e.preventDefault(); e.returnValue = ""; }
+    if (anyDirty()) { e.preventDefault(); e.returnValue = ""; }
   });
 
   // The pairing and PIN overlays belong to the layout tab's code; when they close on this
