@@ -554,7 +554,7 @@ def generate_shell_table(units):
 
 
 # World height, at size 1, of a head drawn at the app's nominal height.
-COMBINERS = {"internal": "Internal", "external": "External", "none": "Absent", "parallel": "Parallel"}
+COMBINERS = {"internal": "Internal", "external": "External", "none": "Absent", "per_tool": "PerTool"}
 
 
 def unit_color_regions(unit):

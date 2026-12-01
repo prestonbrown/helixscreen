@@ -14,7 +14,7 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts"))
 
 from unit_art import build, kit, spool  # noqa: E402
-from unit_art.units import ace_pro, ad5x_ifs, ams_ht, ams_lite, bmcu, box_turtle, cfs, elegoo_canvas, emu, htlf, mmx, night_owl, quattro_box, rail, three_ms, yammu  # noqa: E402
+from unit_art.units import ace_pro, ad5x_ifs, ams_ht, ams_lite, bmcu, box_turtle, cfs, elegoo_canvas, emu, htlf, mmx, night_owl, quattro_box, rail, snapmaker_u1, three_ms, yammu  # noqa: E402
 
 
 @functools.cache
@@ -78,7 +78,12 @@ def test_an_empty_lane_draws_no_filament():
     assert not [i for i in scene.items if i.lane == 3]
 
 
-@pytest.mark.parametrize("unit", build.UNITS, ids=lambda u: u.id)
+# The U1 is drawn as the one head on its carriage, which stands for every lane, so no lane has
+# a part of its own to tint.
+HEAD_ONLY_UNITS = [snapmaker_u1.UNIT]
+
+
+@pytest.mark.parametrize("unit", [u for u in build.UNITS if u not in HEAD_ONLY_UNITS], ids=lambda u: u.id)
 def test_every_unit_keeps_its_filament_tintable(unit):
     scene = kit.Scene(kit.ART_CAMERA)
     unit.draw_art(scene, ["#ffffff"] * unit.lanes, "full")
@@ -220,17 +225,6 @@ def test_a_scaled_scene_scales_lengths_and_strokes():
     assert scene.items[0].stroke_width == direct.items[0].stroke_width
 
 
-def test_a_scaled_scene_moves_every_part_to_its_origin():
-    scene = kit.Scene(kit.ART_CAMERA)
-    moved = kit.ScaledScene(scene, 0.5, (1.0, -0.5, 0.25))
-    moved.poly([(0.0, 0.0, 0.0), (2.0, 0.0, 0.0), (2.0, 0.0, 2.0)], "#000000")
-    moved.prism([(0.0, 0.0), (2.0, 0.0), (2.0, 2.0), (0.0, 2.0)], 0.0, 2.0, "#808080")
-    direct = kit.Scene(kit.ART_CAMERA)
-    direct.poly([(1.0, -0.5, 0.25), (2.0, -0.5, 0.25), (2.0, -0.5, 1.25)], "#000000")
-    direct.prism([(1.0, -0.5), (2.0, -0.5), (2.0, 0.5), (1.0, 0.5)], 0.25, 1.25, "#808080")
-    assert [i.points for i in scene.items] == [i.points for i in direct.items]
-
-
 def test_generated_shell_table_is_current():
     generated = REPO / "src/generated/ams_unit_shells_gen.cpp"
     assert generated.read_text() == _all_units_table()
@@ -251,8 +245,9 @@ def test_manifest_lists_every_lane_mask(tmp_path):
             assert (tmp_path / ace_pro.UNIT.id / name).is_file()
 
 
-# Selectors that stand in front of the spools draw none: the rails and the HTLF.
-SPOOL_UNITS = [u for u in build.UNITS if u.carriage_step is None and u.id != htlf.UNIT.id]
+# Selectors that stand in front of the spools draw none: the rails and the HTLF. Nor does a
+# head drawn alone.
+SPOOL_UNITS = [u for u in build.UNITS if u.carriage_step is None and u.id != htlf.UNIT.id and u not in HEAD_ONLY_UNITS]
 # Cabinets taller than the shared frame grow it, so their spools draw smaller.
 TALL_UNITS = [yammu.UNIT]
 

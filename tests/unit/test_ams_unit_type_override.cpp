@@ -152,8 +152,7 @@ TEST_CASE("unit type: the choices are every drawing with art for the unit's bays
     };
     std::set<std::string> offered;
     for (int lanes = 1; lanes <= 16; ++lanes) {
-        for (PathTopology topology :
-             {PathTopology::HUB, PathTopology::LINEAR, PathTopology::PARALLEL}) {
+        for (PathTopology topology : {PathTopology::HUB, PathTopology::LINEAR}) {
             for (const tray::ShellChoice& choice :
                  tray::unit_shell_choices(unit(lanes, topology))) {
                 const tray::UnitShell* shell = tray::unit_shell_by_id(choice.shell_id);
@@ -183,11 +182,6 @@ TEST_CASE("unit type: the choices are every drawing with art for the unit's bays
     CHECK(ids(unit(6, PathTopology::LINEAR)).count("ercf_rail") == 1);
     CHECK(ids(unit(6, PathTopology::HUB)).count("ercf_rail") == 0);
     CHECK(ids(unit(6, PathTopology::HUB)).count("tradrack_rail") == 0);
-    CHECK(ids(unit(6, PathTopology::PARALLEL)).count("ercf_rail") == 0);
-    // A tool changer's carriage carries one head per lane, so only lanes on their own paths.
-    CHECK(ids(unit(4, PathTopology::PARALLEL)).count("snapmaker_u1") == 1);
-    CHECK(ids(unit(4, PathTopology::LINEAR)).count("snapmaker_u1") == 0);
-    CHECK(ids(unit(4, PathTopology::HUB)).count("snapmaker_u1") == 0);
     // A pick the unit is not offered keeps detection, however it was saved.
     const AmsSystemInfo hub = happy_hare_unit("MMU", "Other", 6);
     CHECK(id_of(tray::unit_shell_for(hub, 0, false, {"ercf_rail"})).empty());

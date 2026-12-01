@@ -154,7 +154,7 @@ TEST_CASE("unit shell: every unit names where its lanes merge", "[ams][unit-art]
         {"bmcu", Combiner::External},          {"mmx", Combiner::External},
         {"3ms", Combiner::External},           {"kms", Combiner::External},
         {"quattro_box", Combiner::External},   {"ams_ht", Combiner::Absent},
-        {"snapmaker_u1", Combiner::Parallel},
+        {"snapmaker_u1", Combiner::PerTool},
     };
     for (const auto& [id, combiner] : table) {
         CAPTURE(id);

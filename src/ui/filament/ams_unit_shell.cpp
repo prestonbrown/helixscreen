@@ -158,17 +158,12 @@ constexpr ShellRow kShellRows[] = {
     {"yammu", "YAMMU"},
 };
 
-/// Whether @p choice is a drawing @p unit may be shown as: art for its bays, a sliding selector
-/// only over lanes that share one path, and a tool changer's carriage only over lanes that each
-/// run to their own head.
+/// Whether @p choice is a drawing @p unit may be shown as: art for its bays, and a sliding
+/// selector only over lanes that share one path.
 [[maybe_unused]] bool offered(const ShellChoice& choice, const AmsUnit& unit) {
     const UnitShell* shell = unit_shell_by_id(choice.shell_id);
-    if (!shell || !unit_shell_has_art_for(*shell, unit.slot_count))
-        return false;
-    if (shell->carriage_n == 0)
-        return true;
-    return unit.topology ==
-           (shell->combiner == Combiner::Parallel ? PathTopology::PARALLEL : PathTopology::LINEAR);
+    return shell && unit_shell_has_art_for(*shell, unit.slot_count) &&
+           (shell->carriage_n == 0 || unit.topology == PathTopology::LINEAR);
 }
 
 /// Climate readings or a dryer mean the unit is closed up.

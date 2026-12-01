@@ -23,8 +23,7 @@
           "color": "full_lane3.png",
           "shade": "full_lane3_shade.png"
         }
-      ],
-      "carriage": "full_carriage.png"
+      ]
     },
     "thumb": {
       "width": 40,
@@ -47,8 +46,7 @@
           "color": "thumb_lane3.png",
           "shade": "thumb_lane3_shade.png"
         }
-      ],
-      "carriage": "thumb_carriage.png"
+      ]
     }
   }
 }
