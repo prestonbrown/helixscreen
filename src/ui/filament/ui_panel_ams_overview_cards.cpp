@@ -54,8 +54,11 @@ static constexpr int32_t kTileArtHeightPct = 75;
 /// height allows.
 static constexpr int32_t kTileMinSharePct = 45;
 
-/// Height of each mini slot bar (decorative, no need for responsive scaling)
+/// Height of each mini slot bar on a card (decorative, no need for responsive scaling)
 static constexpr int32_t kMiniBarHeightPx = 40;
+
+/// A tile's lane bars are at most this many times taller than wide.
+static constexpr int32_t kTileBarAspect = 4;
 
 int32_t helix::ui::overview_peek_card_width(int32_t row_width, int32_t gap,
                                             const std::vector<int32_t>& min_widths) {
@@ -112,18 +115,34 @@ static void set_slot_count_label(lv_obj_t* label, helix::ui::LaneNoun noun, int 
     lv_label_set_text(label, helix::ui::lane_count_label(noun, slot_count).c_str());
 }
 
+/// A tile's lane bars fill the art area's height, like the drawing they stand in for. A card's
+/// bars keep their fixed height.
+static int32_t measured_bar_height(lv_obj_t* bars_container, bool tile) {
+    if (!tile)
+        return kMiniBarHeightPx;
+    lv_obj_update_layout(bars_container);
+    // The widget is the bar plus its status line underneath.
+    return LV_MAX(kMiniBarHeightPx, lv_obj_get_content_height(bars_container) -
+                                        ams_draw::kStatusLineHeightPx - ams_draw::kStatusLineGapPx);
+}
+
 /// The measured width one mini bar gets for this container and lane count.
 /// Both create_mini_bars() and the update-path rebuild check recompute it, so
 /// the two can never disagree about when a rebuild is due.
-static int32_t measured_bar_width(lv_obj_t* bars_container, int slot_count) {
+static int32_t measured_bar_width(lv_obj_t* bars_container, int slot_count, bool tile) {
     lv_obj_update_layout(bars_container);
     int32_t container_width = lv_obj_get_content_width(bars_container);
     if (container_width <= 0) {
         container_width = 80; // Fallback if layout not yet calculated
     }
     int32_t gap = theme_manager_get_spacing("space_xxs");
+    // A tile's bars stand as tall as the art would, so they are as wide as a tall bar looks right.
+    const int32_t max_width =
+        tile
+            ? LV_MAX(kMiniBarMaxWidthPx, measured_bar_height(bars_container, true) / kTileBarAspect)
+            : kMiniBarMaxWidthPx;
     return ams_draw::calc_bar_width(container_width, slot_count, gap, kMiniBarMinWidthPx,
-                                    kMiniBarMaxWidthPx);
+                                    max_width);
 }
 
 /// One bit per lane of @p unit, set when that lane's spool lives upstream of
@@ -629,10 +648,11 @@ void AmsOverviewPanel::update_unit_card(UnitCard& card, const AmsUnit& unit,
         lv_obj_update_layout(card.bars_container);
         int slot_count = static_cast<int>(unit.slots.size());
         const int bars_shown = card_fit(card.bars_container, unit, 0).bars_shown;
-        if (helix::ui::lane_bars_stale(card.bars_built,
-                                       {unit.first_slot_global_index, slot_count,
-                                        measured_bar_width(card.bars_container, slot_count),
-                                        bars_mask(unit, bars_shown)})) {
+        if (helix::ui::lane_bars_stale(
+                card.bars_built, {unit.first_slot_global_index, slot_count,
+                                  measured_bar_width(card.bars_container, slot_count, card.tile),
+                                  bars_mask(unit, bars_shown),
+                                  measured_bar_height(card.bars_container, card.tile)})) {
             helix::ui::safe_clean_children(card.bars_container);
             create_mini_bars(card, unit);
         }
@@ -665,12 +685,14 @@ void AmsOverviewPanel::create_mini_bars(UnitCard& card, const AmsUnit& unit) {
     // rebuilt on every refresh.
     // The bars take the card's full width; a unit with more lanes than fit at
     // the floor width draws the ones that do, and its lane count says how many.
-    int32_t bar_width = measured_bar_width(card.bars_container, slot_count);
+    const bool tile = card.tile;
+    int32_t bar_width = measured_bar_width(card.bars_container, slot_count, tile);
+    const int32_t bar_height = measured_bar_height(card.bars_container, tile);
     const uint32_t mask = bars_mask(unit, card_fit(card.bars_container, unit, 0).bars_shown);
-    card.bars_built = {unit.first_slot_global_index, slot_count, bar_width, mask};
+    card.bars_built = {unit.first_slot_global_index, slot_count, bar_width, mask, bar_height};
 
     helix::ui::ams_lane_bar_create_range(card.bars_container, unit.first_slot_global_index,
-                                         bars_end(unit, mask), bar_width, kMiniBarHeightPx, mask);
+                                         bars_end(unit, mask), bar_width, bar_height, mask);
 }
 
 // System Path

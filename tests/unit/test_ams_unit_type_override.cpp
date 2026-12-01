@@ -400,11 +400,37 @@ TEST_CASE_METHOD(UnitTypePanel, "unit type: the overview and its unit page draw 
     CHECK(tile_drawing(0) == first);
 }
 
-TEST_CASE_METHOD(UnitTypePanel, "overview: a toolchanger unit with no art shows lane bars, no head",
-                 "[ams][ui_integration][htlf]") {
-    auto mock = std::make_unique<AmsBackendMock>(4);
-    mock->set_htlf_toolchanger_mode(true);
-    install(std::move(mock));
+namespace {
+/// The multi-unit mock with its second unit a PARALLEL "Tools" unit no drawing names: a
+/// toolchanger's heads, each fed by its own lane.
+class ToolsUnitBackend : public AmsBackendMock {
+  public:
+    ToolsUnitBackend() : AmsBackendMock(4) {
+        set_multi_unit_mode(true);
+    }
+    [[nodiscard]] AmsSystemInfo get_system_info() const override {
+        AmsSystemInfo info = AmsBackendMock::get_system_info();
+        if (info.units.size() > 1) {
+            info.units[1].name = "Toolchanger Tools";
+            info.units[1].display_name = "Tools";
+            info.units[1].model.clear();
+            info.units[1].topology = PathTopology::PARALLEL;
+        }
+        return info;
+    }
+    [[nodiscard]] PathTopology get_unit_topology(int unit_index) const override {
+        return unit_index == 1 ? PathTopology::PARALLEL
+                               : AmsBackendMock::get_unit_topology(unit_index);
+    }
+};
+} // namespace
+
+TEST_CASE_METHOD(
+    UnitTypePanel,
+    "overview: a PARALLEL unit with no art stands its lane bars on the art's baseline, "
+    "with no head",
+    "[ams][ui_integration][unit-type]") {
+    install(std::make_unique<ToolsUnitBackend>());
     open();
 
     const auto tiles = AmsPanelTestAccess::unit_cards(overview());
@@ -420,9 +446,15 @@ TEST_CASE_METHOD(UnitTypePanel, "overview: a toolchanger unit with no art shows 
     // The heads are drawn once, in the tool row below the units.
     lv_obj_t* head = lv_obj_find_by_name(tools, "tile_head");
     CHECK((head == nullptr || lv_obj_is_hidden(head)));
+
+    // The bars take the art's area: down to the art frame's bottom edge, as tall as it allows.
     lv_obj_t* bars = lv_obj_find_by_name(tools, "bars_container");
     REQUIRE(bars != nullptr);
-    CHECK(lv_obj_get_child_count(bars) > 0);
+    REQUIRE(lv_obj_get_child_count(bars) > 0);
+    lv_obj_update_layout(bars);
+    lv_obj_t* bar = lv_obj_get_child(bars, 0);
+    CHECK(lv_obj_get_y2(bar) == lv_obj_get_y2(bars));
+    CHECK(lv_obj_get_height(bar) == lv_obj_get_content_height(bars));
 }
 
 TEST_CASE_METHOD(UnitTypePanel, "unit type: the detail page draws the pick",

@@ -63,6 +63,7 @@ struct LaneBarsGeometry {
     /// unit (a fed head's chain ends at its routed bay): those lanes get no
     /// spool box here, the upstream lane already draws the box.
     uint32_t upstream_mask = 0;
+    int32_t height = 0; ///< A tile's bars take the art area's height
 };
 
 /// Whether bars built for @p built must be rebuilt for @p now. Each bar binds
@@ -70,7 +71,8 @@ struct LaneBarsGeometry {
 /// count still needs new bars; color, fill and state repaint in place.
 inline bool lane_bars_stale(const LaneBarsGeometry& built, const LaneBarsGeometry& now) {
     return built.first_slot != now.first_slot || built.slot_count != now.slot_count ||
-           built.width != now.width || built.upstream_mask != now.upstream_mask;
+           built.width != now.width || built.upstream_mask != now.upstream_mask ||
+           built.height != now.height;
 }
 
 /// What a unit card does with its environment readout.
