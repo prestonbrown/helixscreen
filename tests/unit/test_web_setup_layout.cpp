@@ -664,7 +664,9 @@ TEST_CASE("web_setup: a request body is allowed only with a stated length under 
     CHECK(request_body_allowed(true, "2", ""));
     CHECK(request_body_allowed(true, cap, ""));
     CHECK(request_body_allowed(false, "", ""));
-    CHECK(request_body_allowed(false, over, "chunked"));
+    CHECK(request_body_allowed(false, "2", ""));
+    CHECK_FALSE(request_body_allowed(false, "100000000", "")); // a PUT, any route
+    CHECK_FALSE(request_body_allowed(false, "", "chunked"));   // a chunked GET
     CHECK_FALSE(request_body_allowed(true, over, ""));
     CHECK_FALSE(request_body_allowed(true, "", ""));
     CHECK_FALSE(request_body_allowed(true, "2", "chunked"));
@@ -673,21 +675,23 @@ TEST_CASE("web_setup: a request body is allowed only with a stated length under 
     CHECK_FALSE(request_body_allowed(true, "12abc", ""));
 }
 
-TEST_CASE("web_setup http: an oversized POST is refused at its headers, body never sent",
+TEST_CASE("web_setup http: an oversized body is refused at its headers, body never sent",
           "[web_setup][http][remote_screen][slow]") {
     SetupServerFixture fx(true);
     const int port = fx.server->port();
-    const std::string head =
-        "POST /setup/api/layout HTTP/1.1\r\nHost: 127.0.0.1:" + std::to_string(port) +
-        "\r\nContent-Type: application/json\r\nX-Helix-Touch: 1\r\n" +
-        std::string(kPairHeaderName) + ": tok\r\n";
-    for (const std::string& framing :
-         {std::string("Content-Length: 100000000\r\n"),
-          std::string("Transfer-Encoding: chunked\r\n"), std::string()}) {
-        INFO(framing);
+    const std::string rest = " HTTP/1.1\r\nHost: 127.0.0.1:" + std::to_string(port) +
+                             "\r\nContent-Type: application/json\r\nX-Helix-Touch: 1\r\n" +
+                             std::string(kPairHeaderName) + ": tok\r\n";
+    const std::string post = "POST /setup/api/layout" + rest;
+    const std::string huge = "Content-Length: 100000000\r\n";
+    // Any method: a PUT, on a route or not, would be buffered before its 405 or 404.
+    for (const std::string& head :
+         {post + huge, post + "Transfer-Encoding: chunked\r\n", post,
+          "PUT /setup/api/layout" + rest + huge, "PUT /nowhere" + rest + huge}) {
+        INFO(head);
         // Refused before any body: the server closes (or answers 413) without waiting
         // for 100 MB that never comes.
-        const HeadersOnlyReply reply = send_headers_only(port, head + framing + "\r\n");
+        const HeadersOnlyReply reply = send_headers_only(port, head + "\r\n");
         CHECK(reply.closed);
         CHECK((reply.bytes.empty() || reply.bytes.find(" 413 ") != std::string::npos));
     }

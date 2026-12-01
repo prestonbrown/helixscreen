@@ -33,9 +33,10 @@ constexpr const char* kPairHeaderName = "X-Helix-Pair";
 /// headers.
 constexpr size_t kMaxRequestBodyBytes = 32 * 1024;
 
-/// Whether a request's body may be read, judged from its headers alone. A request
-/// that is not a POST carries none we read. A POST must state a Content-Length of at
-/// most kMaxRequestBodyBytes: a chunked one, or one with no length, could be any size.
+/// Whether a request's body may be read, judged from its headers alone, whatever
+/// the method or route: a chunked body, or a stated Content-Length over
+/// kMaxRequestBodyBytes, is refused. A POST must also state its length; any other
+/// method may omit it (no body).
 bool request_body_allowed(bool is_post, const std::string& content_length,
                           const std::string& transfer_encoding);
 

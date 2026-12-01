@@ -97,11 +97,11 @@ std::string trusted_forwarded_host(bool behind_nginx, const std::string& x_forwa
 
 bool request_body_allowed(bool is_post, const std::string& content_length,
                           const std::string& transfer_encoding) {
-    if (!is_post) {
-        return true;
-    }
-    if (!transfer_encoding.empty() || content_length.empty()) {
+    if (!transfer_encoding.empty()) {
         return false;
+    }
+    if (content_length.empty()) {
+        return !is_post;
     }
     const auto length = text_io::parse_int<unsigned long long>(content_length);
     return length && *length <= kMaxRequestBodyBytes;
