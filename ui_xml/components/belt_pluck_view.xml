@@ -5,7 +5,8 @@
   <!-- Belt Tension's pluck mode: get ready (quiet, then taps), listen to belt A,
        then belt B, then compare. Driven by the bp_* subjects of BeltPluckController
        (ui_belt_pluck.h); bp_phase is BeltPluckRun's PluckPhase (0 quiet, 1 taps,
-       2 belt A, 3 belt B, 4 compare). -->
+       2 belt A, 3 belt B, 4 compare). bp_preparing is the head homing, settling the
+       belts and parking before a listen: every section hides behind its card. -->
   <styles>
     <style name="bp_chip_kept" bg_color="#primary" bg_opa="30%" text_color="#text"/>
     <style name="bp_chip_older" bg_color="#elevated_bg" bg_opa="60%" text_color="#text_muted"/>
@@ -24,12 +25,40 @@
         extends="lv_obj" width="100%" height="100%" style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0"
         style_border_width="0" flex_flow="column" scrollable="false">
     <!-- ======================================================= -->
+    <!-- PREPARING: home, settle, park (bp_preparing 1)          -->
+    <!-- ======================================================= -->
+    <lv_obj name="bp_preparing_card"
+            width="100%" flex_grow="1" style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0"
+            style_border_width="0" flex_flow="column" scrollable="false">
+      <bind_flag_if_not_eq subject="bp_preparing" flag="hidden" ref_value="1"/>
+      <lv_obj width="100%"
+              height="content" style_radius="#border_radius" style_bg_color="#elevated_bg" style_bg_opa="24%"
+              style_border_width="0" style_pad_all="#space_md" style_pad_gap="#space_xs" flex_flow="column"
+              scrollable="false">
+        <text_heading text="Settling the belts"/>
+        <text_small width="100%"
+                    style_text_color="#text_muted"
+                    text="The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off."/>
+        <text_small width="100%"
+                    style_text_color="#text_muted"
+                    text="Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once."/>
+      </lv_obj>
+      <lv_obj width="100%" height="0" flex_grow="1" style_bg_opa="0" style_border_width="0" scrollable="false"/>
+      <lv_obj width="100%"
+              height="content" style_pad_all="0" style_bg_opa="0" style_border_width="0" flex_flow="row"
+              scrollable="false">
+        <ui_button name="bp_btn_cancel_preparing" height="#button_height" text="Cancel" variant="secondary">
+          <event_cb trigger="clicked" callback="bp_cancel_cb"/>
+        </ui_button>
+      </lv_obj>
+    </lv_obj>
+    <!-- ======================================================= -->
     <!-- GET READY: quiet (bp_phase 0), then taps (bp_phase 1)  -->
     <!-- ======================================================= -->
     <lv_obj name="bp_prepare"
             width="100%" flex_grow="1" style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0"
             style_border_width="0" flex_flow="column" scrollable="false">
-      <bind_flag_if cond="bp_phase gt 1" flag="hidden"/>
+      <bind_flag_if cond="bp_phase gt 1 or bp_preparing eq 1" flag="hidden"/>
       <lv_obj name="bp_quiet_card"
               width="100%" height="content" style_radius="#border_radius" style_bg_color="#elevated_bg"
               style_bg_opa="24%" style_border_width="0" style_pad_all="#space_md" style_pad_gap="#space_xs"
@@ -100,7 +129,7 @@
     <lv_obj name="bp_listen"
             width="100%" flex_grow="1" style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0"
             style_border_width="0" flex_flow="column" scrollable="false">
-      <bind_flag_if cond="bp_phase lt 2 or bp_phase gt 3" flag="hidden"/>
+      <bind_flag_if cond="bp_phase lt 2 or bp_phase gt 3 or bp_preparing eq 1" flag="hidden"/>
       <lv_obj width="100%"
               height="content" style_pad_all="0" style_pad_gap="#space_lg" style_bg_opa="0" style_border_width="0"
               flex_flow="row" scrollable="false">
@@ -146,6 +175,12 @@
         <ui_button name="bp_btn_restart" height="#button_height" text="Start over" variant="secondary">
           <event_cb trigger="clicked" callback="bp_restart_cb"/>
         </ui_button>
+        <!-- Buzzes this belt's motor so the user sees which belt it is; only before a pluck -->
+        <ui_button name="bp_btn_show_belt"
+                   height="#button_height" icon="help" text="Show me" variant="secondary" moves_machine="true">
+          <bind_flag_if_not_eq subject="bp_heard" flag="hidden" ref_value="0"/>
+          <event_cb trigger="clicked" callback="bp_show_belt_cb"/>
+        </ui_button>
         <text_small width="0"
                     flex_grow="1" bind_text="bp_listen_status" style_text_align="center" long_mode="dots"
                     style_text_color="#text_muted"/>
@@ -161,7 +196,7 @@
     <lv_obj name="bp_compare"
             width="100%" flex_grow="1" style_pad_all="0" style_pad_gap="#space_md" style_bg_opa="0"
             style_border_width="0" flex_flow="column" scrollable="false">
-      <bind_flag_if_not_eq subject="bp_phase" flag="hidden" ref_value="4"/>
+      <bind_flag_if cond="bp_phase ne 4 or bp_preparing eq 1" flag="hidden"/>
       <lv_obj width="100%"
               height="content" style_pad_all="0" style_bg_opa="0" style_border_width="0" flex_flow="row"
               style_flex_main_place="space_between" style_flex_cross_place="center" scrollable="false">
@@ -196,10 +231,12 @@
       <lv_obj width="100%"
               height="content" style_pad_all="0" style_pad_gap="#space_md" style_bg_opa="0" style_border_width="0"
               flex_flow="row" scrollable="false">
-        <ui_button name="bp_btn_repluck_a" height="#button_height" icon="refresh" text="Pluck A" variant="secondary">
+        <ui_button name="bp_btn_repluck_a"
+                   height="#button_height" icon="refresh" text="Pluck A" variant="secondary" moves_machine="true">
           <event_cb trigger="clicked" callback="bp_repluck_a_cb"/>
         </ui_button>
-        <ui_button name="bp_btn_repluck_b" height="#button_height" icon="refresh" text="Pluck B" variant="secondary">
+        <ui_button name="bp_btn_repluck_b"
+                   height="#button_height" icon="refresh" text="Pluck B" variant="secondary" moves_machine="true">
           <event_cb trigger="clicked" callback="bp_repluck_b_cb"/>
         </ui_button>
         <lv_obj width="0" height="1" flex_grow="1" style_bg_opa="0" style_border_width="0" scrollable="false"/>

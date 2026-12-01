@@ -577,7 +577,9 @@ translations:
   BACK: 背面
   BEACON: BEACON
   BELT A: 'ベルト A'
+  BELT A · {}: 'ベルトA · {}'
   BELT B: 'ベルト B'
+  BELT B · {}: 'ベルトB · {}'
   BETA: BETA
   'BLE connect failed: {}': 'BLE 接続に失敗しました: {}'
   'BLE write failed at packet {}: {}': 'パケット {} で BLE 書き込みに失敗しました: {}'
@@ -654,7 +656,9 @@ translations:
   Before you start: 始める前に
   Below target: 目標より低い
   Belt A: 'ベルト A'
+  Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'ベルトAがかなり低く鳴っています。調整する前に、両方のベルトを同じ位置でもう一度はじいて確認してください'
   Belt B: 'ベルト B'
+  Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'ベルトBがかなり低く鳴っています。調整する前に、両方のベルトを同じ位置でもう一度はじいて確認してください'
   Belt Tension: ベルトテンション
   Belt Tension Check: ベルトテンション確認
   Belt Tension needs a CoreXY printer. This one is {}.: 'ベルトテンションには CoreXY プリンターが必要です。このプリンターは{}です。'
@@ -866,6 +870,7 @@ translations:
   Cancel macro not configured: キャンセルマクロが未設定です
   Cancel print: '印刷をキャンセル'
   Cancel sent. The printer finishes its start sequence, then stops before printing.: 'キャンセルを送信しました。プリンターは開始シーケンスを終えてから、印刷前に停止します。'
+  Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once.: 'キャンセルすると聞き取りを止めますが、ヘッドは一周を終えるまで動きます。緊急停止ならすぐに止まります。'
   Canceled: キャンセル済み
   Canceled From: 'キャンセル元'
   Canceling turns the chamber target off so the wait ends, then stops the print.: 'キャンセルするとチャンバーの目標温度をオフにして待機を終了し、その後印刷を停止します。'
@@ -4712,6 +4717,7 @@ translations:
   Settings Snapshot: 設定スナップショット
   Settings reset to defaults. Restarting...: 設定をデフォルトにリセットしました。再起動中...
   Settling belts: 'ベルトをなじませ中'
+  Settling the belts: 'ベルトをなじませています'
   Setup: 'セットアップ'
   Setup Timelapse: タイムラプスを設定
   Several printers match - choose yours: 複数のプリンターが一致します - 選択してください
@@ -4737,6 +4743,7 @@ translations:
   Show and enter temperatures in Celsius or Fahrenheit: 温度を°Cまたは°Fで表示・入力します
   Show instead of dimming: 暗くする代わりに表示
   Show light controls for a light connected to this printer: 'このプリンターに接続したライトの操作を表示'
+  Show me: 'どれか見る'
   Show print speed and flow as mm/s and mm³/s instead of percent: "印刷速度とフローをパーセントではなく mm/s と mm³/s で表示"
   Show printer icon in navigation bar: ナビゲーションバーにプリンターアイコンを表示
   Show sliced colors: スライスした色を表示
@@ -5564,6 +5571,8 @@ translations:
   The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?: ツールヘッドにフィラメントがありますが、装填済みと報告しているAMSスロットはありません。印刷前に手動で引き抜いてください。それでも印刷を開始しますか？
   ? The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?
   : ツールヘッドにフィラメントがありますが、装填済みと報告しているAMSスロットはありません。取り除くまで、プリンターがスロットの装填を拒否する場合があります。それでも印刷を開始しますか？
+  ? The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off.
+  : '必要ならホーミングし、ベルトを一周させてから、ベルトを測る位置に停止します。モーターはオンのままなので、各ベルトは自分の区間で鳴ります。手を触れないでください。'
   The toolhead is already loaded: ツールヘッドにはすでに装填されています
   The toolhead is not homed, so this would home into the print: 'ツールヘッドがホーミングされていないため、ホーミングするとノズルが造形物に当たります'
   The toolhead is not loaded: ツールヘッドに装填されていません
@@ -5790,7 +5799,9 @@ translations:
   'Thumbnail: ': 'サムネイル: '
   Thumbnails: 'サムネイル'
   Tighten belt A a little, then pluck A again: 'ベルト A を少し締めてから、もう一度 A を弾く'
+  Tighten belt A, then pluck A again: 'ベルトAを締めてから、Aをもう一度はじいてください'
   Tighten belt B a little, then pluck B again: 'ベルト B を少し締めてから、もう一度 B を弾く'
+  Tighten belt B, then pluck B again: 'ベルトBを締めてから、Bをもう一度はじいてください'
   Tighten {0} noticeably: "{0}をはっきり締める"
   Tighten {0} one full turn: "{0}を1回転締める"
   Tighten {0} {1}: '{0}を{1}締める'
@@ -5819,6 +5830,7 @@ translations:
   Tip Forming Failed: '先端形成に失敗しました'
   Tip shaping configuration: 'チップ形状の設定'
   'Tip:': 'ヒント:'
+  'Tip: name the belts with Which belt is which? first.': 'ヒント：先に「どのベルトがどれ?」でベルトに名前を付けてください。'
   Tips: 'ヒント'
   Tips database format error: ヒントデータベースの形式エラー
   Tips database not found: ヒントデータベースが見つかりません

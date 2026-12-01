@@ -1545,7 +1545,7 @@ override and not a setting. Logged once at info: `[LiveSweepPreview] HELIX_SWEEP
 
 Write every resolved pluck event from the pluck belt tuner's `BeltListenSession` to disk, in the
 same format `tests/fixtures/belt_plucks/` already uses. Diagnostic only, for hardware sessions: the
-pluck engine's thresholds were set on one machine's captures, and this is the instrument that
+pluck engine's thresholds were set on two machines' captures, and this is the instrument that
 collects the next round. A capture drops straight in as a new fixture with no conversion step.
 
 Off unless set: unset costs nothing and a normal user run never writes these files. When set, each
@@ -1562,9 +1562,22 @@ an incrementing sequence number so same-second events cannot collide:
 | **Default** | Unset |
 | **File** | `include/belt_capture.h`, `src/calibration/belt_capture.cpp`, `src/calibration/belt_listen_session.cpp` |
 
-No screen runs a `BeltListenSession` (`BELT_TUNER.md`: the pluck libraries back no UI), so the
-app writes nothing here whatever the variable says; the writer serves a harness or test that
-drives a session itself. The Belt Tension screen's sweeps never pass through it.
+Belt Tension's pluck mode runs a `BeltListenSession`, so a pluck session on the screen writes
+here. The sweeps never pass through it.
+
+**Setting it on a device:** the launcher refuses directory keys from `helixscreen.env` (it
+names the refusal in `HELIX_ENV_LINES_SKIPPED`), so this variable comes from the service
+instead. With sudo: a drop-in, removed when done,
+
+```bash
+sudo mkdir -p /etc/systemd/system/helixscreen.service.d
+printf '[Service]\nEnvironment=HELIX_BELT_CAPTURE_DIR=%s/belt-captures\n' "$HOME" |
+  sudo tee /etc/systemd/system/helixscreen.service.d/belt-capture.conf
+sudo systemctl daemon-reload && sudo systemctl restart helixscreen
+```
+
+or, until the next reboot, `sudo systemctl set-environment HELIX_BELT_CAPTURE_DIR=$HOME/belt-captures`
+and a restart (`unset-environment` undoes it).
 
 Each rendered file's header extends the existing `sample_rate_hz=` / `rms_over_noise_floor=` line
 with the verdict fields (`verdict=`, `onset_rise=`, `decay_end_ratio=`, `harmonic_concentration=`,

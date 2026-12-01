@@ -47,6 +47,7 @@ struct BeltSettleInputs {
     float origin_z = 0.0f;
     float max_velocity_mm_s = 0.0f; ///< toolhead max_velocity; 0 when not yet reported
     int tool_count = 1;             ///< physical toolheads; docks are in the travel past one
+    int laps = belt_settle::kLaps;  ///< rectangles to run; at least one
 };
 
 enum class BeltSettleRefusal {
@@ -59,7 +60,7 @@ enum class BeltSettleRefusal {
 
 struct BeltSettlePlan {
     BeltSettleRefusal refusal = BeltSettleRefusal::NONE;
-    /// One script: SAVE_GCODE_STATE, G90, Z to the probe height, kLaps
+    /// One script: SAVE_GCODE_STATE, G90, Z to the probe height, `laps`
     /// rectangles, back to the probe point's X/Y, M400, RESTORE_GCODE_STATE.
     /// Empty when refused.
     std::string gcode;

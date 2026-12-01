@@ -589,7 +589,9 @@ translations:
   BACK: ARRIÈRE
   BEACON: BEACON
   BELT A: 'COURROIE A'
+  BELT A · {}: 'COURROIE A · {}'
   BELT B: 'COURROIE B'
+  BELT B · {}: 'COURROIE B · {}'
   BETA: BETA
   'BLE connect failed: {}': 'Échec de la connexion BLE : {}'
   'BLE write failed at packet {}: {}': 'Échec de l''écriture BLE au paquet {} : {}'
@@ -666,7 +668,9 @@ translations:
   Before you start: Avant de commencer
   Below target: Sous la cible
   Belt A: 'Courroie A'
+  Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'La courroie A sonne bien plus grave. Pincez à nouveau les deux courroies au même endroit pour confirmer avant de toucher quoi que ce soit'
   Belt B: 'Courroie B'
+  Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'La courroie B sonne bien plus grave. Pincez à nouveau les deux courroies au même endroit pour confirmer avant de toucher quoi que ce soit'
   Belt Tension: Tension de courroie
   Belt Tension Check: Vérification de tension de courroie
   Belt Tension needs a CoreXY printer. This one is {}.: 'La tension de courroie nécessite une imprimante CoreXY. Celle-ci est {}.'
@@ -878,6 +882,7 @@ translations:
   Cancel macro not configured: Macro d'annulation non configurée
   Cancel print: 'Annuler l''impression'
   Cancel sent. The printer finishes its start sequence, then stops before printing.: 'Annulation envoyée. L''imprimante termine sa séquence de démarrage, puis s''arrête avant d''imprimer.'
+  Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once.: 'Annuler arrête l’écoute ; la tête termine d’abord son tour. L’arrêt d’urgence l’arrête aussitôt.'
   Canceled: Annulé
   Canceled From: 'Annulé depuis'
   Canceling turns the chamber target off so the wait ends, then stops the print.: 'L''annulation coupe la consigne de la chambre pour mettre fin à l''attente, puis arrête l''impression.'
@@ -4724,6 +4729,7 @@ translations:
   Settings Snapshot: Instantané des paramètres
   Settings reset to defaults. Restarting...: Paramètres réinitialisés par défaut. Redémarrage...
   Settling belts: 'Mise en place des courroies'
+  Settling the belts: 'Mise en place des courroies'
   Setup: 'Configuration'
   Setup Timelapse: Configurer le timelapse
   Several printers match - choose yours: Plusieurs imprimantes correspondent - choisissez la vôtre
@@ -4749,6 +4755,7 @@ translations:
   Show and enter temperatures in Celsius or Fahrenheit: Afficher et saisir les températures en Celsius ou en Fahrenheit
   Show instead of dimming: Afficher au lieu d'atténuer
   Show light controls for a light connected to this printer: 'Afficher les commandes d''éclairage d''une lumière connectée à cette imprimante'
+  Show me: 'Montrer'
   Show print speed and flow as mm/s and mm³/s instead of percent: "Afficher la vitesse et le débit en mm/s et mm³/s plutôt qu'en pourcentage"
   Show printer icon in navigation bar: Afficher l'icône de l'imprimante dans la barre de navigation
   Show sliced colors: Afficher les couleurs tranchées
@@ -5576,6 +5583,8 @@ translations:
   The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?: La tête d'outil contient du filament mais aucun slot de l'AMS ne le signale comme chargé. Retirez-le manuellement avant d'imprimer. Démarrer quand même ?
   ? The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?
   : La tête d'outil contient du filament mais aucun slot de l'AMS ne le signale comme chargé. L'imprimante peut refuser de charger un slot tant qu'il n'est pas vidé. Démarrer quand même ?
+  ? The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off.
+  : 'La tête fait son origine si nécessaire, fait tourner les courroies une fois et se gare là où les courroies sont mesurées. Les moteurs restent alimentés, ainsi chaque courroie vibre sur son propre brin. Ne touchez pas l’imprimante.'
   The toolhead is already loaded: La tête d'outil est déjà chargée
   The toolhead is not homed, so this would home into the print: 'La tête d''outil n''est pas référencée, le référencement heurterait l''impression'
   The toolhead is not loaded: La tête d'outil n'est pas chargée
@@ -5802,7 +5811,9 @@ translations:
   'Thumbnail: ': 'Miniature : '
   Thumbnails: 'Miniatures'
   Tighten belt A a little, then pluck A again: 'Tendez un peu la courroie A, puis pincez A à nouveau'
+  Tighten belt A, then pluck A again: 'Tendez la courroie A, puis pincez A à nouveau'
   Tighten belt B a little, then pluck B again: 'Tendez un peu la courroie B, puis pincez B à nouveau'
+  Tighten belt B, then pluck B again: 'Tendez la courroie B, puis pincez B à nouveau'
   Tighten {0} noticeably: "Tendre {0} nettement"
   Tighten {0} one full turn: "Tendre {0} d'un tour complet"
   Tighten {0} {1}: 'Tendre {0} de {1}'
@@ -5831,6 +5842,7 @@ translations:
   Tip Forming Failed: 'Échec de la formation de la pointe'
   Tip shaping configuration: 'Configuration de la mise en forme de la pointe'
   'Tip:': 'Conseil :'
+  'Tip: name the belts with Which belt is which? first.': 'Astuce : nommez d’abord les courroies avec « Quelle courroie est laquelle ? ».'
   Tips: 'Astuces'
   Tips database format error: Erreur de format de la base de données de conseils
   Tips database not found: Base de données de conseils introuvable

@@ -551,7 +551,9 @@
   <translation tag="BACK" fr="ARRIÈRE"/>
   <translation tag="BEACON" fr="BEACON"/>
   <translation tag="BELT A" fr="COURROIE A"/>
+  <translation tag="BELT A · {}" fr="COURROIE A · {}"/>
   <translation tag="BELT B" fr="COURROIE B"/>
+  <translation tag="BELT B · {}" fr="COURROIE B · {}"/>
   <translation tag="BETA" fr="BETA"/>
   <translation tag="BLE connect failed: {}" fr="Échec de la connexion BLE : {}"/>
   <translation tag="BLE write failed at packet {}: {}" fr="Échec de l&apos;écriture BLE au paquet {} : {}"/>
@@ -628,7 +630,9 @@
   <translation tag="Before you start" fr="Avant de commencer"/>
   <translation tag="Below target" fr="Sous la cible"/>
   <translation tag="Belt A" fr="Courroie A"/>
+  <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything" fr="La courroie A sonne bien plus grave. Pincez à nouveau les deux courroies au même endroit pour confirmer avant de toucher quoi que ce soit"/>
   <translation tag="Belt B" fr="Courroie B"/>
+  <translation tag="Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything" fr="La courroie B sonne bien plus grave. Pincez à nouveau les deux courroies au même endroit pour confirmer avant de toucher quoi que ce soit"/>
   <translation tag="Belt Tension" fr="Tension de courroie"/>
   <translation tag="Belt Tension Check" fr="Vérification de tension de courroie"/>
   <translation tag="Belt Tension needs a CoreXY printer. This one is {}." fr="La tension de courroie nécessite une imprimante CoreXY. Celle-ci est {}."/>
@@ -838,6 +842,7 @@
   <translation tag="Cancel macro not configured" fr="Macro d&apos;annulation non configurée"/>
   <translation tag="Cancel print" fr="Annuler l&apos;impression"/>
   <translation tag="Cancel sent. The printer finishes its start sequence, then stops before printing." fr="Annulation envoyée. L&apos;imprimante termine sa séquence de démarrage, puis s&apos;arrête avant d&apos;imprimer."/>
+  <translation tag="Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once." fr="Annuler arrête l’écoute ; la tête termine d’abord son tour. L’arrêt d’urgence l’arrête aussitôt."/>
   <translation tag="Canceled" fr="Annulé"/>
   <translation tag="Canceled From" fr="Annulé depuis"/>
   <translation tag="Canceling turns the chamber target off so the wait ends, then stops the print." fr="L&apos;annulation coupe la consigne de la chambre pour mettre fin à l&apos;attente, puis arrête l&apos;impression."/>
@@ -4565,6 +4570,7 @@
   <translation tag="Settings Snapshot" fr="Instantané des paramètres"/>
   <translation tag="Settings reset to defaults. Restarting..." fr="Paramètres réinitialisés par défaut. Redémarrage..."/>
   <translation tag="Settling belts" fr="Mise en place des courroies"/>
+  <translation tag="Settling the belts" fr="Mise en place des courroies"/>
   <translation tag="Setup" fr="Configuration"/>
   <translation tag="Setup Timelapse" fr="Configurer le timelapse"/>
   <translation tag="Setup, navigation and gestures" fr="Configuration, navigation et gestes"/>
@@ -4590,6 +4596,7 @@
   <translation tag="Show and enter temperatures in Celsius or Fahrenheit" fr="Afficher et saisir les températures en Celsius ou en Fahrenheit"/>
   <translation tag="Show instead of dimming" fr="Afficher au lieu d&apos;atténuer"/>
   <translation tag="Show light controls for a light connected to this printer" fr="Afficher les commandes d&apos;éclairage d&apos;une lumière connectée à cette imprimante"/>
+  <translation tag="Show me" fr="Montrer"/>
   <translation tag="Show print speed and flow as mm/s and mm³/s instead of percent" fr="Afficher la vitesse et le débit en mm/s et mm³/s plutôt qu&apos;en pourcentage"/>
   <translation tag="Show printer icon in navigation bar" fr="Afficher l&apos;icône de l&apos;imprimante dans la barre de navigation"/>
   <translation tag="Show sliced colors" fr="Afficher les couleurs tranchées"/>
@@ -5376,6 +5383,7 @@
   <translation tag="The tool list is read when HelixScreen connects. Restart now to apply the change." fr="La liste des outils est lue quand HelixScreen se connecte. Redémarrez maintenant pour appliquer la modification."/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?" fr="La tête d&apos;outil contient du filament mais aucun slot de l&apos;AMS ne le signale comme chargé. Retirez-le manuellement avant d&apos;imprimer. Démarrer quand même ?"/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?" fr="La tête d&apos;outil contient du filament mais aucun slot de l&apos;AMS ne le signale comme chargé. L&apos;imprimante peut refuser de charger un slot tant qu&apos;il n&apos;est pas vidé. Démarrer quand même ?"/>
+  <translation tag="The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off." fr="La tête fait son origine si nécessaire, fait tourner les courroies une fois et se gare là où les courroies sont mesurées. Les moteurs restent alimentés, ainsi chaque courroie vibre sur son propre brin. Ne touchez pas l’imprimante."/>
   <translation tag="The toolhead is already loaded" fr="La tête d&apos;outil est déjà chargée"/>
   <translation tag="The toolhead is not homed, so this would home into the print" fr="La tête d&apos;outil n&apos;est pas référencée, le référencement heurterait l&apos;impression"/>
   <translation tag="The toolhead is not loaded" fr="La tête d&apos;outil n&apos;est pas chargée"/>
@@ -5557,7 +5565,9 @@
   <translation tag="Thumbnail: " fr="Miniature : "/>
   <translation tag="Thumbnails" fr="Miniatures"/>
   <translation tag="Tighten belt A a little, then pluck A again" fr="Tendez un peu la courroie A, puis pincez A à nouveau"/>
+  <translation tag="Tighten belt A, then pluck A again" fr="Tendez la courroie A, puis pincez A à nouveau"/>
   <translation tag="Tighten belt B a little, then pluck B again" fr="Tendez un peu la courroie B, puis pincez B à nouveau"/>
+  <translation tag="Tighten belt B, then pluck B again" fr="Tendez la courroie B, puis pincez B à nouveau"/>
   <translation tag="Tighten {0} noticeably" fr="Tendre {0} nettement"/>
   <translation tag="Tighten {0} one full turn" fr="Tendre {0} d&apos;un tour complet"/>
   <translation tag="Tighten {0} {1}" fr="Tendre {0} de {1}"/>
@@ -5590,6 +5600,7 @@
   <translation tag="Tip Forming Failed" fr="Échec de la formation de la pointe"/>
   <translation tag="Tip shaping configuration" fr="Configuration de la mise en forme de la pointe"/>
   <translation tag="Tip:" fr="Conseil :"/>
+  <translation tag="Tip: name the belts with Which belt is which? first." fr="Astuce : nommez d’abord les courroies avec « Quelle courroie est laquelle ? »."/>
   <translation tag="Tips" fr="Astuces"/>
   <translation tag="Tips database format error" fr="Erreur de format de la base de données de conseils"/>
   <translation tag="Tips database not found" fr="Base de données de conseils introuvable"/>

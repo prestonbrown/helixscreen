@@ -22,14 +22,16 @@ checked against a microphone. The port, stage by stage, and what is still to com
 **Read this before changing a threshold.** The Pluck mode ships in 1.2 once a session
 beside Chordata itself on the Voron agrees with it.
 
-Everything here has been measured on **one machine**: the reference Voron 2.4 (300 mm,
-CB1, ADXL345 on the toolhead), in two sessions. Its fixtures are
-`tests/fixtures/belt_plucks/` (that directory's `README.md` says what each file is).
+Everything here has been measured on **two machines**: the reference Voron 2.4 (300 mm,
+CB1, ADXL345 on the toolhead), in two sessions, and a Voron V0.2 (120 mm, Pi 4, ADXL345
+on an SHT36 CAN toolhead), in one. The fixtures are `tests/fixtures/belt_plucks/` (that
+directory's `README.md` says what each file is).
 
 | Session | What it holds | Checked against |
 |---|---|---|
 | 2026-08-09 | Eight 0.5 s ring-downs, belts at 86 and 82 Hz | nothing independent |
-| 2026-11-30 | A quiet recording, fans at full, six plucks per belt, four toolhead taps, four frame knocks | a phone microphone on belt A: 78 Hz, where the session reads 79.1 |
+| 2026-11-30 | A quiet recording, fans at full, six plucks per belt, four toolhead taps, four frame knocks | a phone microphone on belt A: 78 Hz, where the session reads 79.1; Chordata's own engine, within 0.2 Hz per belt |
+| 2026-12-01, V0 | A quiet recording, three toolhead taps, both belts plucked, captured by the app | Chordata's own engine on belt A: 71.6 Hz, where the session reads 71.7; the belt sweep agrees the belts match |
 
 What the 2026-11-30 session shows, end to end through `BeltListenSession`:
 
@@ -41,14 +43,22 @@ What the 2026-11-30 session shows, end to end through `BeltListenSession`:
 
 **Still open:**
 
-- A run beside Chordata itself, on the same plucks.
-- A second machine, a belt far from 79 to 86 Hz, and a fan with a line inside the belt band.
+- A third kind of machine, a belt far from 71 to 86 Hz, and a fan with a line inside the belt band.
 - The K1's MIPS core has no timing yet (see CPU).
 
 ## Architecture
 
 `BeltPluckController` drives this chain through `BeltPluckRun`; the unit tests drive it
-with recorded sessions. Two pieces have users outside it:
+with recorded sessions. Before it listens, the panel settles the belts
+(`BeltTensionPanel::pluck_settle_then`): bed clear and the Start gate as Sweep asks them,
+then `BeltTensionCalibrator::settle` with `kPluckSettleLaps` (1) lap of `plan_belt_settle`,
+which homes if needed and parks at the `[resonance_tester]` probe point, and `bp_preparing`
+shows it. Compare's **Pluck A** / **Pluck B** settle the same way before
+`BeltPluckRun::repluck`; Compare reads no batches, so the stream stays open meanwhile. A settle or
+a Show me buzz that is cancelled still runs on the printer:
+`BeltTensionCalibrator::motion_in_flight()` counts each G28, settle and buzz until it
+answers, and the E-stop (`stage_needs`) and the Start gate follow it, not the panel.
+Two pieces have users outside it:
 
 - `evaluate_belt_gate()` (`belt_gating.h`) is the Belt Tension panel's Start gate: one
   ordered predicate chain to one user-facing reason string.
@@ -203,6 +213,15 @@ Measured on the reference machine, so these do not need re-testing first:
 - **Replaying the same capture path twice is a no-op** - LVGL does not notify a string
   subject's observers when the written value equals the current one. Set it to `""`
   between replays.
+- **Motors off reads the wrong belt.** A free pulley lets the whole belt loop ring, lower
+  than the plucked span: on the reference Voron the rear-right belt read 62.7 Hz with the
+  motors off and 70.5 Hz homed and parked. Hence the settle before every listen.
+  The motors hold until Klipper's `idle_timeout` (600 s unless the printer sets it): Pluck
+  A / Pluck B settle again, homing if the timeout dropped the motors, but one belt plucked
+  for longer than the timeout reads with its pulleys free.
+- **Toolhead taps ring the belts.** A knock on the toolhead sets the belts fastened to it
+  ringing; `tap_lines` drops a line with a partner at twice or half it, searched within
+  `partner_reach_hz` because a short span's second line runs sharp.
 - The absolute target is **span-dependent** (`110 * 150 / L` on a Voron). A/B *matching*
   is span-independent and is the robust reading.
 

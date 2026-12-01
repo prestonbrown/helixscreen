@@ -584,7 +584,9 @@
   <translation tag="BACK" ru="ЗАД"/>
   <translation tag="BEACON" ru="BEACON"/>
   <translation tag="BELT A" ru="РЕМЕНЬ A"/>
+  <translation tag="BELT A · {}" ru="РЕМЕНЬ A · {}"/>
   <translation tag="BELT B" ru="РЕМЕНЬ B"/>
+  <translation tag="BELT B · {}" ru="РЕМЕНЬ B · {}"/>
   <translation tag="BETA" ru="БЕТА"/>
   <translation tag="BLE connect failed: {}" ru="Не удалось подключиться по BLE: {}"/>
   <translation tag="BLE write failed at packet {}: {}" ru="Не удалось записать по BLE в пакете {}: {}"/>
@@ -664,7 +666,9 @@
   <translation tag="Before you start" ru="Перед началом"/>
   <translation tag="Below target" ru="Ниже цели"/>
   <translation tag="Belt A" ru="Ремень A"/>
+  <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything" ru="Ремень A звучит заметно ниже. Дёрните оба ремня ещё раз в том же месте, чтобы убедиться, прежде чем что-то подтягивать"/>
   <translation tag="Belt B" ru="Ремень B"/>
+  <translation tag="Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything" ru="Ремень B звучит заметно ниже. Дёрните оба ремня ещё раз в том же месте, чтобы убедиться, прежде чем что-то подтягивать"/>
   <translation tag="Belt Tension" ru="Натяжение ремня"/>
   <translation tag="Belt Tension Check" ru="Проверка натяжения ремня"/>
   <translation tag="Belt Tension needs a CoreXY printer. This one is {}." ru="Для натяжения ремня нужен принтер CoreXY. Этот принтер: {}."/>
@@ -874,6 +878,7 @@
   <translation tag="Cancel macro not configured" ru="Макрос отмены не настроен"/>
   <translation tag="Cancel print" ru="Отменить печать"/>
   <translation tag="Cancel sent. The printer finishes its start sequence, then stops before printing." ru="Отмена отправлена. Принтер завершит стартовую последовательность и остановится до начала печати."/>
+  <translation tag="Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once." ru="«Отмена» прекращает прослушивание; голова сначала закончит круг. Аварийная остановка остановит её сразу."/>
   <translation tag="Canceled" ru="Отменено"/>
   <translation tag="Canceled From" ru="Отменено из"/>
   <translation tag="Canceling turns the chamber target off so the wait ends, then stops the print." ru="Отмена выключит целевую температуру камеры, чтобы ожидание закончилось, затем остановит печать."/>
@@ -4619,6 +4624,7 @@
   <translation tag="Settings Snapshot" ru="Снимок настроек"/>
   <translation tag="Settings reset to defaults. Restarting..." ru="Настройки сброшены к значениям по умолчанию. Перезапуск..."/>
   <translation tag="Settling belts" ru="Приработка ремней"/>
+  <translation tag="Settling the belts" ru="Обкатка ремней"/>
   <translation tag="Setup" ru="Настройка"/>
   <translation tag="Setup Timelapse" ru="Настроить таймлапс"/>
   <translation tag="Setup, navigation and gestures" ru="Настройка, навигация и жесты"/>
@@ -4644,6 +4650,7 @@
   <translation tag="Show and enter temperatures in Celsius or Fahrenheit" ru="Показывать и вводить температуру в градусах Цельсия или Фаренгейта"/>
   <translation tag="Show instead of dimming" ru="Показывать вместо затемнения"/>
   <translation tag="Show light controls for a light connected to this printer" ru="Показывать управление подсветкой, подключённой к этому принтеру"/>
+  <translation tag="Show me" ru="Показать"/>
   <translation tag="Show print speed and flow as mm/s and mm³/s instead of percent" ru="Показывать скорость и поток в мм/с и мм³/с вместо процентов"/>
   <translation tag="Show printer icon in navigation bar" ru="Показывать значок принтера в панели навигации"/>
   <translation tag="Show sliced colors" ru="Показать цвета из слайсера"/>
@@ -5436,6 +5443,7 @@
   <translation tag="The tool list is read when HelixScreen connects. Restart now to apply the change." ru="Список инструментов читается при подключении HelixScreen. Перезапустите сейчас, чтобы применить изменение."/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?" ru="В печатающей головке есть филамент, но ни один слот AMS не сообщает о его загрузке. Извлеките его вручную перед печатью. Всё равно начать?"/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?" ru="В печатающей головке есть филамент, но ни один слот AMS не сообщает о его загрузке. Принтер может отказаться загружать слот, пока она не будет очищена. Всё равно начать?"/>
+  <translation tag="The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off." ru="Голова при необходимости паркуется в ноль, прогоняет ремни один круг и встаёт туда, где ремни измеряются. Моторы остаются включёнными, поэтому каждый ремень звучит на своём участке. Не трогайте принтер."/>
   <translation tag="The toolhead is already loaded" ru="Печатающая головка уже загружена"/>
   <translation tag="The toolhead is not homed, so this would home into the print" ru="Печатающая головка не запаркована, парковка ударит её о модель"/>
   <translation tag="The toolhead is not loaded" ru="Печатающая головка не загружена"/>
@@ -5617,7 +5625,9 @@
   <translation tag="Thumbnail: " ru="Миниатюра: "/>
   <translation tag="Thumbnails" ru="Миниатюры"/>
   <translation tag="Tighten belt A a little, then pluck A again" ru="Слегка подтяните ремень A, затем снова щипните A"/>
+  <translation tag="Tighten belt A, then pluck A again" ru="Подтяните ремень A, затем дёрните A ещё раз"/>
   <translation tag="Tighten belt B a little, then pluck B again" ru="Слегка подтяните ремень B, затем снова щипните B"/>
+  <translation tag="Tighten belt B, then pluck B again" ru="Подтяните ремень B, затем дёрните B ещё раз"/>
   <translation tag="Tighten {0} noticeably" ru="Заметно натянуть {0}"/>
   <translation tag="Tighten {0} one full turn" ru="Натянуть {0} на полный оборот"/>
   <translation tag="Tighten {0} {1}" ru="Натянуть {0} на {1}"/>
@@ -5650,6 +5660,7 @@
   <translation tag="Tip Forming Failed" ru="Не удалось сформировать кончик"/>
   <translation tag="Tip shaping configuration" ru="Настройка формирования кончика"/>
   <translation tag="Tip:" ru="Совет:"/>
+  <translation tag="Tip: name the belts with Which belt is which? first." ru="Совет: сначала назовите ремни в «Где какой ремень?»."/>
   <translation tag="Tips" ru="Советы"/>
   <translation tag="Tips database format error" ru="Ошибка формата базы данных советов"/>
   <translation tag="Tips database not found" ru="База данных советов не найдена"/>

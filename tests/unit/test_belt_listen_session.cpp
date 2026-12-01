@@ -29,11 +29,13 @@ using namespace helix::calibration;
 namespace {
 
 constexpr const char* kSession = "tests/fixtures/belt_plucks/voron_2026_11_30/";
+/// A Voron V0 with short spans: its belts' twice-the-tone runs a little sharp.
+constexpr const char* kV0Session = "tests/fixtures/belt_plucks/voron_v0_2026_12_01/";
 constexpr float kTarget = 110.0f; // the Voron's own
 constexpr size_t kBatch = 64;
 
-std::vector<AccelSample> load(const std::string& name) {
-    std::ifstream in(std::string(kSession) + name);
+std::vector<AccelSample> load(const std::string& name, const char* dir = kSession) {
+    std::ifstream in(std::string(dir) + name);
     REQUIRE(in.good());
     std::stringstream ss;
     ss << in.rdbuf();
@@ -342,4 +344,95 @@ TEST_CASE("BeltListenSession reset forgets the plucks", "[belt_tension][belt_lis
     CHECK(s.accepted_count() == 0);
     CHECK(s.rejected_count() == 0);
     CHECK(s.reading().verdict == SeriesVerdict::AGAIN);
+}
+
+namespace {
+
+/// The V0 session as the app runs it: its quiet, then its three toolhead taps taught.
+BeltListenSession v0_session_after_taps() {
+    const auto quiet = load("quiet.csv", kV0Session);
+    const float rate =
+        static_cast<float>(quiet.size() - 1) / (quiet.back().time - quiet.front().time);
+    BeltListenSession s(kTarget, rate);
+    REQUIRE(s.learn_background(quiet));
+    s.set_collecting_taps(true);
+    std::vector<AccelSample> taps;
+    for (const char* t : {"tap_1.csv", "tap_2.csv", "tap_3.csv"}) {
+        const auto clip = load(t, kV0Session);
+        taps.insert(taps.end(), clip.begin(), clip.end());
+        taps.insert(taps.end(), quiet.begin(), quiet.begin() + 1500);
+    }
+    play(s, taps);
+    REQUIRE(s.taps().size() == 3);
+    s.set_toolhead(learn_toolhead(s.taps(), rate, kTarget, &s.background()));
+    s.set_collecting_taps(false);
+    return s;
+}
+
+} // namespace
+
+TEST_CASE("A V0's toolhead taps teach no line at its belts' tone",
+          "[belt_tension][belt_listen][slow]") {
+    // A knock on the toolhead rings the belts fastened to it; on short spans their
+    // twice-the-tone runs sharp (142.6-143.5 Hz for a 71.2 Hz tone), and it still
+    // marks the line as a belt, not the toolhead.
+    const auto quiet = load("quiet.csv", kV0Session);
+    const float rate =
+        static_cast<float>(quiet.size() - 1) / (quiet.back().time - quiet.front().time);
+    auto s = v0_session_after_taps();
+    const ToolheadPrint print = learn_toolhead(s.taps(), rate, kTarget, &s.background());
+    for (const auto& line : print.lines) {
+        INFO("learned " << line.freq_hz << " Hz");
+        CHECK(std::fabs(line.freq_hz - 71.5f) > 3.0f);
+    }
+}
+
+TEST_CASE("A V0's plucks read at the tone after its taps, never twice it",
+          "[belt_tension][belt_listen][slow]") {
+    auto s = v0_session_after_taps();
+    const auto quiet = load("quiet.csv", kV0Session);
+    // Every belt A clip Preston plucked but a_07 (a knock to the app; its own case).
+    std::vector<AccelSample> stream;
+    for (const char* c :
+         {"a_04_too_soft.csv", "a_05_accepted.csv", "a_06_accepted.csv", "a_08_too_soft.csv",
+          "a_09_accepted.csv", "a_10_accepted.csv", "a_11_accepted.csv"}) {
+        const auto clip = load(c, kV0Session);
+        stream.insert(stream.end(), clip.begin(), clip.end());
+        stream.insert(stream.end(), quiet.begin(), quiet.begin() + 1500);
+    }
+    const auto events = play(s, stream);
+    REQUIRE(events.size() == 7);
+    for (size_t i = 0; i < events.size(); ++i) {
+        INFO("pluck " << i + 1 << ": " << events[i].frequency_hz << " Hz");
+        CHECK(events[i].accepted);
+        CHECK(std::fabs(events[i].frequency_hz - 71.7f) < 1.0f);
+    }
+    CHECK(s.reading().frequency_hz == Catch::Approx(71.7f).margin(0.3f));
+}
+
+TEST_CASE("A V0's belt B and its doubtful clips never read off the tone",
+          "[belt_tension][belt_listen][slow]") {
+    // Belt B's clips, and a_07, which the app called a knock: each is either refused or
+    // read at the belt's tone, never accepted anywhere else.
+    auto s = v0_session_after_taps();
+    const auto quiet = load("quiet.csv", kV0Session);
+    std::vector<AccelSample> stream;
+    for (const char* c : {"a_07_knock.csv", "b_12_knock.csv", "b_13_too_soft.csv",
+                          "b_15_accepted.csv", "b_16_accepted.csv", "b_17_accepted.csv"}) {
+        const auto clip = load(c, kV0Session);
+        stream.insert(stream.end(), clip.begin(), clip.end());
+        stream.insert(stream.end(), quiet.begin(), quiet.begin() + 1500);
+    }
+    const auto events = play(s, stream);
+    REQUIRE(events.size() == 6);
+    size_t accepted = 0;
+    for (size_t i = 0; i < events.size(); ++i) {
+        INFO("clip " << i + 1 << ": " << events[i].frequency_hz << " Hz, accepted "
+                     << events[i].accepted);
+        if (events[i].accepted) {
+            ++accepted;
+            CHECK(std::fabs(events[i].frequency_hz - 71.5f) < 1.0f);
+        }
+    }
+    CHECK(accepted >= 4);
 }

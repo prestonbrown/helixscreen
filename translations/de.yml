@@ -577,7 +577,9 @@ translations:
   BACK: HINTEN
   BEACON: BEACON
   BELT A: 'RIEMEN A'
+  BELT A · {}: 'RIEMEN A · {}'
   BELT B: 'RIEMEN B'
+  BELT B · {}: 'RIEMEN B · {}'
   BETA: BETA
   'BLE connect failed: {}': 'BLE-Verbindung fehlgeschlagen: {}'
   'BLE write failed at packet {}: {}': 'BLE-Schreibvorgang bei Paket {} fehlgeschlagen: {}'
@@ -654,7 +656,9 @@ translations:
   Before you start: Bevor du beginnst
   Below target: Unter dem Ziel
   Belt A: 'Riemen A'
+  Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'Riemen A klingt deutlich tiefer. Beide Riemen an derselben Stelle erneut zupfen, um es zu bestätigen, bevor du etwas verstellst'
   Belt B: 'Riemen B'
+  Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'Riemen B klingt deutlich tiefer. Beide Riemen an derselben Stelle erneut zupfen, um es zu bestätigen, bevor du etwas verstellst'
   Belt Tension: Riemenspannung
   Belt Tension Check: Riemenspannungsprüfung
   Belt Tension needs a CoreXY printer. This one is {}.: 'Die Riemenspannung benötigt einen CoreXY-Drucker. Dieser Drucker ist {}.'
@@ -866,6 +870,7 @@ translations:
   Cancel macro not configured: Abbruch-Makro nicht konfiguriert
   Cancel print: 'Druck abbrechen'
   Cancel sent. The printer finishes its start sequence, then stops before printing.: 'Abbruch gesendet. Der Drucker beendet seine Startsequenz und hält dann vor dem Drucken an.'
+  Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once.: 'Abbrechen beendet das Zuhören; der Druckkopf fährt seine Runde noch zu Ende. Der Not-Aus stoppt ihn sofort.'
   Canceled: Abgebrochen
   Canceled From: 'Abgebrochen über'
   Canceling turns the chamber target off so the wait ends, then stops the print.: 'Beim Abbrechen wird das Kammerziel ausgeschaltet, damit das Warten endet; dann wird der Druck gestoppt.'
@@ -4712,6 +4717,7 @@ translations:
   Settings Snapshot: Einstellungen-Momentaufnahme
   Settings reset to defaults. Restarting...: Einstellungen auf Standardwerte zurückgesetzt. Neustart...
   Settling belts: 'Riemen setzen sich'
+  Settling the belts: 'Riemen werden eingelaufen'
   Setup: 'Einrichtung'
   Setup Timelapse: Zeitraffer einrichten
   Several printers match - choose yours: Mehrere Drucker passen - Drucker auswählen
@@ -4737,6 +4743,7 @@ translations:
   Show and enter temperatures in Celsius or Fahrenheit: Temperaturen in Celsius oder Fahrenheit anzeigen und eingeben
   Show instead of dimming: Anzeigen statt Abdunkeln
   Show light controls for a light connected to this printer: 'Lichtsteuerung für ein an diesen Drucker angeschlossenes Licht anzeigen'
+  Show me: 'Zeigen'
   Show print speed and flow as mm/s and mm³/s instead of percent: "Druckgeschwindigkeit und Fluss in mm/s und mm³/s statt in Prozent anzeigen"
   Show printer icon in navigation bar: Druckersymbol in Navigationsleiste anzeigen
   Show sliced colors: Slice-Farben anzeigen
@@ -5564,6 +5571,8 @@ translations:
   The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?: Im Werkzeugkopf befindet sich Filament, aber kein AMS-Slot meldet es als geladen. Ziehen Sie es vor dem Drucken manuell heraus. Trotzdem starten?
   ? The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?
   : Im Werkzeugkopf befindet sich Filament, aber kein AMS-Slot meldet es als geladen. Der Drucker verweigert möglicherweise das Laden eines Slots, bis er geleert ist. Trotzdem starten?
+  ? The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off.
+  : 'Der Druckkopf fährt bei Bedarf in die Referenzposition, lässt die Riemen einmal umlaufen und parkt dort, wo die Riemen gemessen werden. Die Motoren bleiben an, damit jeder Riemen auf seinem eigenen Abschnitt schwingt. Hände weg.'
   The toolhead is already loaded: Der Werkzeugkopf ist bereits geladen
   The toolhead is not homed, so this would home into the print: 'Der Werkzeugkopf ist nicht referenziert, das Referenzieren würde in den Druck fahren'
   The toolhead is not loaded: Der Werkzeugkopf ist nicht geladen
@@ -5790,7 +5799,9 @@ translations:
   'Thumbnail: ': 'Miniaturbild: '
   Thumbnails: 'Vorschaubilder'
   Tighten belt A a little, then pluck A again: 'Riemen A etwas spannen, dann A erneut zupfen'
+  Tighten belt A, then pluck A again: 'Riemen A spannen, dann A erneut zupfen'
   Tighten belt B a little, then pluck B again: 'Riemen B etwas spannen, dann B erneut zupfen'
+  Tighten belt B, then pluck B again: 'Riemen B spannen, dann B erneut zupfen'
   Tighten {0} noticeably: "{0} spürbar spannen"
   Tighten {0} one full turn: "{0} eine volle Umdrehung spannen"
   Tighten {0} {1}: '{0} um {1} spannen'
@@ -5819,6 +5830,7 @@ translations:
   Tip Forming Failed: 'Spitzenformung fehlgeschlagen'
   Tip shaping configuration: 'Konfiguration der Spitzenformung'
   'Tip:': 'Tipp:'
+  'Tip: name the belts with Which belt is which? first.': 'Tipp: Benenne die Riemen zuerst mit „Welcher Riemen ist welcher?“.'
   Tips: 'Tipps'
   Tips database format error: Formatfehler der Tipps-Datenbank
   Tips database not found: Tipps-Datenbank nicht gefunden

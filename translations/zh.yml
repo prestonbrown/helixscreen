@@ -577,7 +577,9 @@ translations:
   BACK: 后侧
   BEACON: BEACON
   BELT A: '皮带 A'
+  BELT A · {}: '皮带A · {}'
   BELT B: '皮带 B'
+  BELT B · {}: '皮带B · {}'
   BETA: 测试版
   'BLE connect failed: {}': 'BLE 连接失败: {}'
   'BLE write failed at packet {}: {}': 'BLE 在数据包 {} 处写入失败: {}'
@@ -654,7 +656,9 @@ translations:
   Before you start: 开始之前
   Below target: 低于目标
   Belt A: '皮带 A'
+  Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: '皮带A的音调低得多。调整之前，请在同一位置再拨一次两条皮带以确认'
   Belt B: '皮带 B'
+  Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything: '皮带B的音调低得多。调整之前，请在同一位置再拨一次两条皮带以确认'
   Belt Tension: 皮带张力
   Belt Tension Check: 皮带张力检查
   Belt Tension needs a CoreXY printer. This one is {}.: '皮带张力需要 CoreXY 打印机。此打印机为{}。'
@@ -866,6 +870,7 @@ translations:
   Cancel macro not configured: 取消宏未配置
   Cancel print: '取消打印'
   Cancel sent. The printer finishes its start sequence, then stops before printing.: '已发送取消。打印机会先完成启动流程，然后在打印前停止。'
+  Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once.: '取消会停止监听，但打印头会先走完这一圈。急停会立即停止它。'
   Canceled: 已取消
   Canceled From: '取消来源'
   Canceling turns the chamber target off so the wait ends, then stops the print.: '取消会关闭腔体目标温度以结束等待，然后停止打印。'
@@ -4712,6 +4717,7 @@ translations:
   Settings Snapshot: 设置快照
   Settings reset to defaults. Restarting...: 设置已重置为默认值。正在重启...
   Settling belts: '正在稳定皮带'
+  Settling the belts: '正在磨合皮带'
   Setup: '设置向导'
   Setup Timelapse: 设置延时摄影
   Several printers match - choose yours: 多台打印机匹配 - 请选择您的打印机
@@ -4737,6 +4743,7 @@ translations:
   Show and enter temperatures in Celsius or Fahrenheit: 以 °C 或 °F 显示和输入温度
   Show instead of dimming: 显示而非变暗
   Show light controls for a light connected to this printer: '显示连接到此打印机的灯的控制'
+  Show me: '指给我看'
   Show print speed and flow as mm/s and mm³/s instead of percent: "以 mm/s 和 mm³/s 而非 % 显示打印速度和流量"
   Show printer icon in navigation bar: 在导航栏中显示打印机图标
   Show sliced colors: 显示切片颜色
@@ -5564,6 +5571,8 @@ translations:
   The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?: 工具头内有耗材，但没有 AMS 槽位报告已装载。请在打印前手动取出耗材。仍要开始打印吗？
   ? The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?
   : '工具头内有耗材，但没有 AMS 槽位报告已装载。在清空之前，打印机可能拒绝装载槽位。仍要开始打印吗？'
+  ? The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off.
+  : '如有需要，打印头会先归零，让皮带运转一圈，然后停在测量皮带的位置。电机保持通电，这样每条皮带只在自己的那一段上振动。请勿触碰打印机。'
   The toolhead is already loaded: 工具头已加载
   The toolhead is not homed, so this would home into the print: '工具头尚未归位，归位会使喷嘴碰到打印件'
   The toolhead is not loaded: 工具头未加载
@@ -5790,7 +5799,9 @@ translations:
   'Thumbnail: ': '缩略图: '
   Thumbnails: '缩略图'
   Tighten belt A a little, then pluck A again: '将皮带 A 稍微拧紧，然后再拨一次 A'
+  Tighten belt A, then pluck A again: '拉紧皮带A，然后再拨一次A'
   Tighten belt B a little, then pluck B again: '将皮带 B 稍微拧紧，然后再拨一次 B'
+  Tighten belt B, then pluck B again: '拉紧皮带B，然后再拨一次B'
   Tighten {0} noticeably: "明显拉紧 {0}"
   Tighten {0} one full turn: "将 {0} 拉紧一整圈"
   Tighten {0} {1}: '拉紧 {0} {1}'
@@ -5819,6 +5830,7 @@ translations:
   Tip Forming Failed: '料尖成型失败'
   Tip shaping configuration: '尖端成型配置'
   'Tip:': 提示：
+  'Tip: name the belts with Which belt is which? first.': '提示：先用“哪条皮带是哪条?”给皮带命名。'
   Tips: '提示'
   Tips database format error: 提示数据库格式错误
   Tips database not found: 未找到提示数据库
