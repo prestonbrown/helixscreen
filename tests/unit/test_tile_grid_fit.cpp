@@ -5,6 +5,7 @@
 // the icon-plus-label minimum by the most, so the same tile count lays out
 // differently in a wide, a tall and a large box.
 
+#include "../test_helpers/sample_checks.h"
 #include "tile_grid_fit.h"
 
 #include "../catch_amalgamated.hpp"
@@ -111,22 +112,31 @@ TEST_CASE("fit_tile_grid degenerate inputs", "[tile-grid-fit][calib-grid]") {
 TEST_CASE("fit_tile_grid tile size plus gaps never exceeds the box",
           "[tile-grid-fit][calib-grid]") {
     // A narrow box with a large gap is where percentage widths overflow.
+    helix::test::SampleChecks samples;
+    std::size_t fits = 0;
     for (int count = 1; count <= 7; ++count) {
         for (int w : {150, 211, 266, 333}) {
             for (int h : {99, 153, 183, 300}) {
                 for (int gap : {2, 6, 12}) {
                     const TileGridFit f = fit_tile_grid(count, w, h, gap, gap + 1, kMinW, kMinH);
-                    CAPTURE(count, w, h, gap, f.cols, f.rows, f.tile_w, f.tile_h);
-                    CHECK(f.cols * f.rows >= count);
-                    CHECK(f.cols * f.tile_w + (f.cols - 1) * gap <= w);
-                    CHECK(f.rows * f.tile_h + (f.rows - 1) * (gap + 1) <= h);
+                    ++fits;
+                    const std::string label =
+                        "count " + std::to_string(count) + " box " + std::to_string(w) + "x" +
+                        std::to_string(h) + " gap " + std::to_string(gap) + " -> " +
+                        std::to_string(f.cols) + "x" + std::to_string(f.rows) + " tiles " +
+                        std::to_string(f.tile_w) + "x" + std::to_string(f.tile_h);
+                    SAMPLE_CHECK(samples, f.cols * f.rows >= count, label);
+                    SAMPLE_CHECK(samples, f.cols * f.tile_w + (f.cols - 1) * gap <= w, label);
+                    SAMPLE_CHECK(samples, f.rows * f.tile_h + (f.rows - 1) * (gap + 1) <= h, label);
                     // Floored, not shrunk: one more pixel each would no longer fit.
-                    CHECK(f.cols * (f.tile_w + 1) + (f.cols - 1) * gap > w);
-                    CHECK(f.rows * (f.tile_h + 1) + (f.rows - 1) * (gap + 1) > h);
+                    SAMPLE_CHECK(samples, f.cols * (f.tile_w + 1) + (f.cols - 1) * gap > w, label);
+                    SAMPLE_CHECK(samples, f.rows * (f.tile_h + 1) + (f.rows - 1) * (gap + 1) > h,
+                                 label);
                 }
             }
         }
     }
+    samples.done(fits * 5);
 }
 
 TEST_CASE("fit_tile_grid uses the row gap for rows and the column gap for columns",
