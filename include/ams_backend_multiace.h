@@ -7,6 +7,7 @@
 #include "multiace_status.h"
 
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <optional>
@@ -33,6 +34,11 @@ namespace helix {
 class AmsBackendMultiAce : public AmsBackendSnapmaker {
   public:
     AmsBackendMultiAce(IMoonrakerAPI* api, helix::IMoonrakerClient* client);
+
+    /// While the engine is active a head is a Toolhead, or a Feeder when it
+    /// takes its own side feeder (head_feeder in head mode, head_manual), and
+    /// a bay is a Slot. Otherwise every head is the U1's Feeder.
+    [[nodiscard]] helix::ui::LaneNoun lane_noun_for(int global_slot) const override;
 
     /// Unit 0 is the heads (PARALLEL). An ACE unit is a HUB in head mode, its
     /// four bays merging into the one head wired to it, and PARALLEL in multi
@@ -153,8 +159,8 @@ class AmsBackendMultiAce : public AmsBackendSnapmaker {
     /// beyond the units shown. Caller holds mutex_.
     [[nodiscard]] const multiace::Unit* unit_for_index_locked(int unit_index) const;
 
-    /// Replaces every unit after unit 0 from the held engine state, and
-    /// total_slots with them. Caller holds mutex_.
+    /// Names unit 0 and its heads, then replaces every unit after it from the
+    /// held engine state, and total_slots with them. Caller holds mutex_.
     void rebuild_units_locked();
 
     /// A bay load waiting on its head's unload. ACE_LOAD_HEAD feeds nothing
@@ -203,6 +209,12 @@ class AmsBackendMultiAce : public AmsBackendSnapmaker {
     int64_t event_seq_ = -1;
     /// api_version mismatch already logged, so a stream of frames logs once.
     bool api_mismatch_logged_ = false;
+
+    /// Each head's lane_noun_for(), written by rebuild_units_locked() and read
+    /// without mutex_, since error text composed under it names heads too.
+    std::array<std::atomic<helix::ui::LaneNoun>, kHeads> head_nouns_{
+        helix::ui::LaneNoun::Feeder, helix::ui::LaneNoun::Feeder, helix::ui::LaneNoun::Feeder,
+        helix::ui::LaneNoun::Feeder};
 
     /// Under mutex_.
     std::optional<PendingBayLoad> pending_load_;

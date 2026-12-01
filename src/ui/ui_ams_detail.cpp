@@ -1206,7 +1206,8 @@ bool clear_slot_spool(int slot) {
     if (helix::ui::clear_spool_blocked_by_print(
             get_printer_state().print_state().get_print_lifecycle(),
             backend->slot_is_actively_loaded(slot))) {
-        NOTIFY_WARNING("{}", helix::ui::clear_spool_blocked_hint(backend->lane_noun(), slot));
+        NOTIFY_WARNING("{}",
+                       helix::ui::clear_spool_blocked_hint(backend->lane_noun_for(slot), slot));
         return false;
     }
     // The menu greys Clear with this reason; a caller holding an older
@@ -1256,7 +1257,8 @@ bool clear_slot_spool(int slot) {
         backend->clear_slot_override(slot);
     }
     if (error.success()) {
-        NOTIFY_INFO(lv_tr("{} spool cleared"), helix::ui::lane_label(backend->lane_noun(), slot));
+        NOTIFY_INFO(lv_tr("{} spool cleared"),
+                    helix::ui::lane_label(backend->lane_noun_for(slot), slot));
     } else {
         notify_ams_error(error, lv_tr("Clear failed"));
     }
@@ -1476,7 +1478,7 @@ void offer_clear_after_unverified_insert(int slot) {
     offers[slot] = {snapshot, now};
     const std::string message =
         fmt::format(lv_tr("Same spool in {}? Tap Clear if it is a new one."),
-                    lane_label(backend->lane_noun(), slot));
+                    lane_label(backend->lane_noun_for(slot), slot));
     // The slot rides in user_data by value: the toast can outlive any object
     // that could own it, and the dispatch re-checks every guard at tap time.
     ToastManager::instance().show_with_action(

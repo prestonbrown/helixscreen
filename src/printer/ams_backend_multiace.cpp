@@ -213,8 +213,21 @@ void AmsBackendMultiAce::apply_extension_locked(const nlohmann::json& status, bo
 
 void AmsBackendMultiAce::rebuild_units_locked() {
     system_info_.units.resize(1);
+    // While the engine feeds the heads they are toolheads, not the SnapSwap's
+    // feeders; only a head switched to its own side feeder still is one.
+    AmsUnit& heads = system_info_.units[0];
+    const bool active = active_locked();
+    heads.name = active ? "Toolheads" : kUnitName;
+    heads.display_name =
+        active ? helix::ui::noun_text_plural(helix::ui::LaneNoun::Toolhead) : kUnitName;
+    for (int h = 0; h < kHeads; ++h) {
+        head_nouns_[static_cast<size_t>(h)] = active && ace_fed_locked(h)
+                                                  ? helix::ui::LaneNoun::Toolhead
+                                                  : helix::ui::LaneNoun::Feeder;
+    }
+
     int total = kHeads;
-    if (active_locked()) {
+    if (active) {
         std::array<multiace::HeadFeed, kHeads> feed{};
         for (int h = 0; h < kHeads; ++h) {
             const auto i = static_cast<size_t>(h);
@@ -330,6 +343,16 @@ void AmsBackendMultiAce::rebuild_units_locked() {
 }
 
 // ============================================================================
+helix::ui::LaneNoun AmsBackendMultiAce::lane_noun_for(int global_slot) const {
+    if (global_slot >= 0 && global_slot < kHeads) {
+        return head_nouns_[static_cast<size_t>(global_slot)].load();
+    }
+    if (multiace::bay_of(global_slot)) {
+        return helix::ui::LaneNoun::Slot;
+    }
+    return lane_noun();
+}
+
 // Base hooks
 // ============================================================================
 
@@ -584,7 +607,7 @@ bool AmsBackendMultiAce::slot_is_actively_loaded(int slot_index) const {
 std::optional<AmsError> AmsBackendMultiAce::head_load_refusal(int head, bool ace_head) const {
     if (AmsBackendSnapmaker::slot_has_filament_at_toolhead(head)) {
         return AmsErrorHelper::slot_ineligible(
-            lane_noun(), head,
+            lane_noun_for(head), head,
             filament_op_eligibility_reason(FilamentOpEligibility::AlreadyLoaded));
     }
     if (ace_head) {
@@ -596,7 +619,7 @@ std::optional<AmsError> AmsBackendMultiAce::head_load_refusal(int head, bool ace
     case FilamentOpEligibility::AlreadyLoaded:
     case FilamentOpEligibility::FeederUnavailable:
     case FilamentOpEligibility::SensorDisabled:
-        return AmsErrorHelper::slot_ineligible(lane_noun(), head,
+        return AmsErrorHelper::slot_ineligible(lane_noun_for(head), head,
                                                filament_op_eligibility_reason(e));
     default:
         return std::nullopt;
@@ -645,7 +668,7 @@ AmsError AmsBackendMultiAce::do_load_filament(int slot_index) {
     const bool head_loaded = AmsBackendSnapmaker::slot_has_filament_at_toolhead(head);
     const auto already_loaded = [&] {
         return AmsErrorHelper::slot_ineligible(
-            lane_noun(), slot_index,
+            lane_noun_for(slot_index), slot_index,
             filament_op_eligibility_reason(FilamentOpEligibility::AlreadyLoaded));
     };
 
@@ -692,7 +715,7 @@ AmsError AmsBackendMultiAce::do_load_filament(int slot_index) {
         return err;
     }
     if (bay_empty) {
-        return AmsErrorHelper::slot_not_available(lane_noun(), slot_index);
+        return AmsErrorHelper::slot_not_available(lane_noun_for(slot_index), slot_index);
     }
     if (head_loaded && recorded == bay) {
         return already_loaded();
@@ -895,7 +918,7 @@ AmsError AmsBackendMultiAce::do_select_slot(int slot_index) {
         // Selecting a bay is a tool change to its head, which prints that bay
         // only once it is the head's routed bay.
         return AmsErrorHelper::slot_ineligible(
-            lane_noun(), slot_index,
+            lane_noun_for(slot_index), slot_index,
             filament_op_eligibility_reason(FilamentOpEligibility::NotLoaded));
     }
     return do_change_tool(head);

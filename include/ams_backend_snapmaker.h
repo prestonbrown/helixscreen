@@ -674,6 +674,9 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend {
     get_endless_spool_capabilities() const override;
 
   protected:
+    /// Unit 0's name: the U1's own name for its four heads and their feeders.
+    static constexpr const char* kUnitName = "SnapSwap";
+
     /// SET_PRINT_PREFERENCES AUTO_REPLENISH_FILAMENT=0|1.
     AmsError apply_endless_spool_enabled(bool enabled) override;
 

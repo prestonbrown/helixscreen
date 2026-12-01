@@ -139,7 +139,7 @@ bool commit_assigned_tool(AmsBackend& backend, int slot, int tool) {
             // locale that inflects would otherwise have the verb or a
             // preposition agree with a noun that changes per backend.
             std::string msg =
-                helix::ui::lane_label(backend.lane_noun(), slot) + ": " +
+                helix::ui::lane_label(backend.lane_noun_for(slot), slot) + ": " +
                 fmt::format(lv_tr("{} and {} are both mapped here"), helix::ui::tool_label(tool),
                             helix::ui::tool_label(static_cast<int>(i)));
             ToastManager::instance().show(ToastSeverity::WARNING, msg.c_str());

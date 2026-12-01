@@ -2585,7 +2585,7 @@ void AmsState::finish_tag_spool_link(int slot_index, int spool_id,
     if (!backend) {
         return;
     }
-    const std::string lane = helix::ui::lane_label(backend->lane_noun(), slot_index);
+    const std::string lane = helix::ui::lane_label(backend->lane_noun_for(slot_index), slot_index);
     if (!spool) {
         // A spool seated across a restart warned when it was put in.
         if (!inserted) {
