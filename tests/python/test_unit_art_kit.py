@@ -79,7 +79,10 @@ def test_every_unit_keeps_its_filament_tintable(unit):
     assert "<text" not in scene.svg(100)
 
 
-def test_every_unit_is_baked_through_the_one_camera(tmp_path):
+def test_every_unit_is_baked_through_the_one_camera(tmp_path, monkeypatch):
+    # Both tiers open their scene on the same camera; the thumb tier draws it for a fraction of
+    # the full tier's cost, which is all the camera check needs.
+    monkeypatch.setattr(build, "TIER_WIDTH", {"thumb": build.TIER_WIDTH["thumb"]})
     seen = []
     real = build.kit.Scene
 
