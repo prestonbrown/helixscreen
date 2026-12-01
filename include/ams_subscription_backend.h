@@ -172,10 +172,6 @@ class AmsSubscriptionBackend : public AmsBackend {
 
     // --- Shared utilities (public for AmsState and tests) ---
     void emit_event(const std::string& event, const std::string& data = "");
-    /// Whether a gate asks the unit's link (IUnitLink). Skip is for the way out of a stuck
-    /// operation (cancel), which must stay reachable when the unit stops
-    /// answering.
-    enum class LinkGate { Required, Skip };
     /// Common gating before an AMS action runs.
     /// @param requires_toolhead_motion When true, additionally run
     ///        refuse_if_printing(): always refuse while PRINTING, and refuse
@@ -184,8 +180,7 @@ class AmsSubscriptionBackend : public AmsBackend {
     ///        see). Pausing to swap filament is the runout recovery workflow, so
     ///        every other backend is allowed through while paused. Pass false for
     ///        no-motion ops (eject_lane, select, unlock/recovery).
-    AmsError check_preconditions(bool requires_toolhead_motion = false,
-                                 LinkGate link = LinkGate::Required) const;
+    AmsError check_preconditions(bool requires_toolhead_motion = false) const;
     virtual AmsError execute_gcode(const std::string& gcode);
     /// Same as execute_gcode(gcode), but invokes @p on_complete when the gcode
     /// command finishes (Klipper acks the script — i.e. a long macro has fully
@@ -824,7 +819,7 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// self-deadlock on a non-recursive re-acquire. claim_filament_op() calls
     /// this WITH mutex_ held, which is what makes the gate's read of
     /// system_info_.action race-free on the filament-op path.
-    [[nodiscard]] AmsError state_preconditions_unlocked(LinkGate link = LinkGate::Required) const;
+    [[nodiscard]] AmsError state_preconditions_unlocked() const;
 
     /// cancel()'s question: an action other than IDLE (ERROR and PAUSED
     /// included: each is an operation left standing), system_info_.hidden_operation,

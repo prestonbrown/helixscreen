@@ -107,6 +107,9 @@ PreflightResult PreflightValidator::validate(const std::vector<GcodeToolInfo>& t
         if (slot == nullptr || slot->is_empty) {
             c.slot_present = false;
             c.severity = ToolCheck::Severity::EmptySlot;
+            if (slot != nullptr) {
+                c.reason = slot->unavailable_reason;
+            }
         } else if (material_needed && slot->material_required) {
             // Filament is seated, so this is not an empty slot, but an option
             // this print enables refuses it until a material is set: starting

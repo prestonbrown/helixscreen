@@ -910,6 +910,9 @@ AmsError AmsSubscriptionBackend::claim_filament_op(FilamentOp op, bool check_sta
         if (auto e = state_preconditions_unlocked(); !e.success()) {
             return e;
         }
+    } else if (auto e = unit_link_refusal(*this); !e.success()) {
+        // A unit that does not answer refuses whichever gate its backend runs.
+        return e;
     }
     if (filament_op_in_flight_) {
         return AmsErrorHelper::busy(ams_action_to_string(filament_op_claimed_action_));
@@ -1037,7 +1040,7 @@ AmsError AmsSubscriptionBackend::unload_filament_batch(const std::vector<int>& s
     return run_filament_op(FilamentOp::Unload, -1, &slots);
 }
 
-AmsError AmsSubscriptionBackend::state_preconditions_unlocked(LinkGate link) const {
+AmsError AmsSubscriptionBackend::state_preconditions_unlocked() const {
     if (!running_) {
         return AmsErrorHelper::not_connected(std::string(backend_log_tag()) +
                                              " backend not started");
@@ -1050,7 +1053,7 @@ AmsError AmsSubscriptionBackend::state_preconditions_unlocked(LinkGate link) con
     if (tracked_run_active_.load()) {
         return AmsErrorHelper::busy("a device action");
     }
-    return link == LinkGate::Required ? unit_link_refusal(*this) : AmsErrorHelper::success();
+    return unit_link_refusal(*this);
 }
 
 AmsError AmsSubscriptionBackend::validate_slot_index_locked(int slot_index) const {
@@ -1069,9 +1072,8 @@ AmsError AmsSubscriptionBackend::validate_slot_index(int slot_index) const {
     return validate_slot_index_locked(slot_index);
 }
 
-AmsError AmsSubscriptionBackend::check_preconditions(bool requires_toolhead_motion,
-                                                     LinkGate link) const {
-    if (auto e = state_preconditions_unlocked(link); !e.success()) {
+AmsError AmsSubscriptionBackend::check_preconditions(bool requires_toolhead_motion) const {
+    if (auto e = state_preconditions_unlocked(); !e.success()) {
         return e;
     }
     // Toolhead-motion ops (load/unload/tool-change) additionally refuse while a

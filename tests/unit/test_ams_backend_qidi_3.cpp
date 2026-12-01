@@ -15,6 +15,7 @@
 #include "ams_device_action_value.h"
 #include "ams_error.h"
 #include "ams_types.h"
+#include "ams_unit_link.h"
 #include "app_globals.h"
 #include "core/temperature_units.h"
 #include "core/text_io.h"
@@ -1027,4 +1028,41 @@ TEST_CASE("QIDI Box a controller delta without both id and type pairs nothing",
     fire_vars(backend, json{{"filament_slot0", "QFA90"}, {"color_slot0", json::array({"FAFAFA"})}});
     CHECK(QidiBoxTestAccess::last_fingerprint(backend, 0) == "QFA90|#FAFAFA");
     CHECK(QidiBoxTestAccess::get_override(backend, 0).has_value());
+}
+
+namespace {
+
+/// A QIDI box whose unit reports its link: the gate it runs (print-active only)
+/// still asks it.
+class LinkedQidi : public RecordingQidiWithApi, public helix::IUnitLink {
+  public:
+    using RecordingQidiWithApi::RecordingQidiWithApi;
+    [[nodiscard]] void* capability(helix::TypeTag tag) override {
+        if (tag == helix::type_tag<helix::IUnitLink>()) {
+            return static_cast<helix::IUnitLink*>(this);
+        }
+        return RecordingQidiWithApi::capability(tag);
+    }
+    [[nodiscard]] helix::AmsError link_refusal() const override {
+        return offline ? helix::AmsErrorHelper::unit_offline("test unit offline")
+                       : helix::AmsErrorHelper::success();
+    }
+    bool offline = false;
+};
+
+} // namespace
+
+TEST_CASE_METHOD(QidiHomingGuardFixture, "QIDI filament ops refuse while the unit reports no link",
+                 "[ams][qidi_box][2240]") {
+    LinkedQidi qidi(api.get(), &mock_client);
+    QidiBoxTestAccess::set_fw_caps(qidi, /*m603=*/true, /*clear_nozzle=*/false);
+    set_print_state(helix::PrintJobState::STANDBY);
+
+    qidi.offline = true;
+    CHECK(qidi.load_filament(2).result == helix::AmsResult::NOT_CONNECTED);
+    CHECK(qidi.sent.empty());
+
+    qidi.offline = false;
+    CHECK(qidi.load_filament(2).success());
+    CHECK_FALSE(qidi.sent.empty());
 }

@@ -136,12 +136,13 @@ TEST_CASE("An AD5X IFS cancel with an operation in flight sends what it always h
         CHECK(backend.captured_gcodes == std::vector<std::string>{"IFS_UNLOCK"});
         CHECK(backend.get_current_action() == AmsAction::IDLE);
     }
-    SECTION("an operation the IFS reports running: refused as busy, nothing sent") {
+    SECTION("an operation the IFS reports running: IFS_UNLOCK stops it") {
         helix::Ad5xIfsTestAccess::set_action(backend, AmsAction::LOADING);
         backend.captured_gcodes.clear();
 
-        CHECK(backend.cancel().result == AmsResult::BUSY);
-        CHECK(backend.captured_gcodes.empty());
+        REQUIRE(backend.cancel().success());
+        CHECK(backend.captured_gcodes == std::vector<std::string>{"IFS_UNLOCK"});
+        CHECK(backend.get_current_action() == AmsAction::IDLE);
     }
 }
 
