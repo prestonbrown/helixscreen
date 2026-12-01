@@ -546,6 +546,17 @@ void theme_manager_register_responsive_spacing(lv_display_t* display);
 bool theme_manager_refresh_layout_constants(lv_display_t* display);
 
 /**
+ * @brief The resolution the responsive state (px tokens, layout subjects, font
+ * tier, switch presets, layout hooks) was last resolved for
+ *
+ * Set by theme_manager_register_responsive_spacing() and
+ * theme_manager_refresh_layout_constants().
+ *
+ * @return false when nothing has resolved it yet; @p w and @p h are then untouched
+ */
+bool theme_manager_layout_resolution(int32_t* w, int32_t* h);
+
+/**
  * @brief Re-point the theme's default text font at the display's breakpoint
  *
  * Labels without a font of their own inherit it. Called by

@@ -110,11 +110,19 @@ void LVGLTestFixture::reclaim_display() {
         helix::theme_manager_init_subjects(s_display);
         return;
     }
-    // A subject can go stale with the pixels untouched - a scope that
-    // republished from moved geometry and restored only the pixels, or a
-    // direct subject write (tests/test_helpers/scoped_breakpoint.h). One
-    // subject read is cheap; disagreeing with the display-derived tier
-    // means the derived state needs the repaint.
+    // A scope that resized the display, refreshed the layout and then restored
+    // only the pixels (ScopedResolution under ScopedLayoutClass) leaves the
+    // tokens resolved for its size even when the tier is the same.
+    int32_t resolved_w = 0;
+    int32_t resolved_h = 0;
+    if (theme_manager_layout_resolution(&resolved_w, &resolved_h) &&
+        (resolved_w != kTestDisplayWidth || resolved_h != kTestDisplayHeight)) {
+        geometry_moved = true;
+    }
+    // A subject can go stale with the pixels untouched - a direct subject
+    // write (tests/test_helpers/scoped_breakpoint.h). One subject read is
+    // cheap; disagreeing with the display-derived tier means the derived
+    // state needs the repaint.
     if (!geometry_moved) {
         lv_subject_t* const bp = theme_manager_get_breakpoint_subject();
         if (bp == nullptr || bp->type != LV_SUBJECT_TYPE_INT) {

@@ -327,9 +327,37 @@ std::string dialog_max_width_value(int32_t ver_res) {
 }
 } // namespace
 
+namespace {
+struct LayoutResolution {
+    int32_t w = 0;
+    int32_t h = 0;
+    bool resolved = false;
+};
+
+LayoutResolution& layout_resolution() {
+    static LayoutResolution resolution;
+    return resolution;
+}
+
+void note_layout_resolution(int32_t w, int32_t h) {
+    layout_resolution() = LayoutResolution{w, h, true};
+}
+} // namespace
+
+bool theme_manager_layout_resolution(int32_t* w, int32_t* h) {
+    const LayoutResolution& resolution = layout_resolution();
+    if (!resolution.resolved) {
+        return false;
+    }
+    *w = resolution.w;
+    *h = resolution.h;
+    return true;
+}
+
 void theme_manager_register_responsive_spacing(lv_display_t* display) {
     int32_t hor_res = lv_display_get_horizontal_resolution(display);
     int32_t ver_res = lv_display_get_vertical_resolution(display);
+    note_layout_resolution(hor_res, ver_res);
 
     // Logging only — the per-token axis choice lives in the resolver below. The
     // cramped axis is what most tokens follow, so it is what the summary reports.
@@ -447,6 +475,7 @@ void helix::theme_manager_remove_layout_refresh_hook(int id) {
 bool theme_manager_refresh_layout_constants(lv_display_t* display) {
     int32_t hor_res = lv_display_get_horizontal_resolution(display);
     int32_t ver_res = lv_display_get_vertical_resolution(display);
+    note_layout_resolution(hor_res, ver_res);
 
     lv_xml_component_scope_t* scope = lv_xml_component_get_scope("globals");
     if (!scope)
