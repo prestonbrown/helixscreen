@@ -436,7 +436,7 @@ TEST_CASE("GitHub fallback: the manifest URL is built from a release tag only",
     }
 }
 
-TEST_CASE("GitHub fallback: a release manifest over 4 MiB is refused unread",
+TEST_CASE("GitHub fallback: a release manifest over 4 MiB is refused",
           "[update_checker][signature][2237]") {
     // Validly signed and valid JSON (trailing whitespace), so only the size limit refuses it.
     const helix::test::MinisignTestKey key(9);
