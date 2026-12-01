@@ -235,7 +235,7 @@ void on_end(void* user, const char*) {
     }
 }
 
-std::optional<Tree> parse(const std::string& xml) {
+std::optional<Tree> parse_tree(const std::string& xml) {
     Tree tree;
     std::unique_ptr<XML_ParserStruct, decltype(&XML_ParserFree)> parser(XML_ParserCreate(nullptr),
                                                                         &XML_ParserFree);
@@ -250,7 +250,7 @@ std::optional<Tree> parse(const std::string& xml) {
     return tree;
 }
 
-std::string attr(const Node& n, const char* key) {
+std::string xml_attr(const Node& n, const char* key) {
     const auto it = n.attrs.find(key);
     return it == n.attrs.end() ? std::string() : it->second;
 }
@@ -275,12 +275,12 @@ std::vector<std::string> hide_conditions(const Tree& tree, const Node& n) {
     bool bound = false;
     for (int c : n.children) {
         const Node& b = tree.nodes[static_cast<size_t>(c)];
-        if (b.tag.rfind("bind_flag_if", 0) != 0 || attr(b, "flag") != "hidden") {
+        if (b.tag.rfind("bind_flag_if", 0) != 0 || xml_attr(b, "flag") != "hidden") {
             continue;
         }
         std::string expr;
         if (b.tag == "bind_flag_if") {
-            expr = attr(b, "cond");
+            expr = xml_attr(b, "cond");
         } else {
             static const std::map<std::string, const char*> kOps = {
                 {"bind_flag_if_eq", "eq"}, {"bind_flag_if_not_eq", "ne"},
@@ -290,16 +290,16 @@ std::vector<std::string> hide_conditions(const Tree& tree, const Node& n) {
             if (op == kOps.end()) {
                 continue;
             }
-            expr = attr(b, "subject") + " " + op->second + " " + attr(b, "ref_value");
+            expr = xml_attr(b, "subject") + " " + op->second + " " + xml_attr(b, "ref_value");
         }
         if (expr.empty()) {
             continue;
         }
         bound = true;
-        out.push_back(attr(b, "invert") == "true" ? "not (" + expr + ")" : "(" + expr + ")");
+        out.push_back(xml_attr(b, "invert") == "true" ? "not (" + expr + ")" : "(" + expr + ")");
     }
     // A static hidden with no binding to show it is hidden for good.
-    if (!bound && attr(n, "hidden") == "true") {
+    if (!bound && xml_attr(n, "hidden") == "true") {
         out.push_back("1");
     }
     return out;
@@ -377,7 +377,7 @@ std::vector<XmlSettingRow>
 scan_settings_rows(const std::function<std::optional<std::string>(const std::string& stem)>& read) {
     std::vector<XmlSettingRow> rows;
     const auto hub_xml = read(kHub);
-    const auto hub = hub_xml ? parse(*hub_xml) : std::nullopt;
+    const auto hub = hub_xml ? parse_tree(*hub_xml) : std::nullopt;
     if (!hub) {
         spdlog::warn("[WebSetup] Settings hub XML unreadable");
         return rows;
@@ -388,19 +388,19 @@ scan_settings_rows(const std::function<std::optional<std::string>(const std::str
         if (it == components.end()) {
             std::optional<RowComponent> found;
             if (const auto xml = read(tag)) {
-                if (auto tree = parse(*xml)) {
+                if (auto tree = parse_tree(*xml)) {
                     RowComponent rc{std::move(*tree), -1, SettingKind::Toggle, {}};
                     for (size_t i = 0; i < rc.tree.nodes.size(); ++i) {
                         const Node& n = rc.tree.nodes[i];
                         if (n.tag == "prop") {
-                            rc.defaults[attr(n, "name")] = attr(n, "default");
+                            rc.defaults[xml_attr(n, "name")] = xml_attr(n, "default");
                         } else if (n.tag == "view" && rc.view < 0) {
                             rc.view = static_cast<int>(i);
                         }
                     }
                     if (rc.view >= 0) {
-                        const auto kind =
-                            kind_of(attr(rc.tree.nodes[static_cast<size_t>(rc.view)], "extends"));
+                        const auto kind = kind_of(
+                            xml_attr(rc.tree.nodes[static_cast<size_t>(rc.view)], "extends"));
                         if (kind) {
                             rc.kind = *kind;
                             found = std::move(rc);
@@ -417,7 +417,7 @@ scan_settings_rows(const std::function<std::optional<std::string>(const std::str
         if (hub_node.tag != "setting_action_row") {
             continue;
         }
-        const std::string hub_row = attr(hub_node, "name");
+        const std::string hub_row = xml_attr(hub_node, "name");
         const auto page_it = std::find_if(kHubPages.begin(), kHubPages.end(),
                                           [&](const HubPage& p) { return hub_row == p.hub_row; });
         if (page_it == kHubPages.end() || page_it->page[0] == '\0') {
@@ -430,21 +430,21 @@ scan_settings_rows(const std::function<std::optional<std::string>(const std::str
             if (g.tag != "setting_group") {
                 continue;
             }
-            group = attr(g, "name");
+            group = xml_attr(g, "name");
             if (group.rfind("group_", 0) == 0) {
                 group = group.substr(6);
             }
             for (int c : g.children) {
                 const Node& h = hub->nodes[static_cast<size_t>(c)];
                 if (h.tag == "setting_group_header") {
-                    group_title = attr(h, "title");
+                    group_title = xml_attr(h, "title");
                 }
             }
             break;
         }
 
         const auto page_xml = read(page_it->page);
-        const auto page = page_xml ? parse(*page_xml) : std::nullopt;
+        const auto page = page_xml ? parse_tree(*page_xml) : std::nullopt;
         if (!page) {
             spdlog::warn("[WebSetup] Settings page {} unreadable", page_it->page);
             continue;
@@ -452,7 +452,7 @@ scan_settings_rows(const std::function<std::optional<std::string>(const std::str
         std::string section;
         for (const Node& n : page->nodes) {
             if (n.tag == "view") {
-                section = attr(n, "title");
+                section = xml_attr(n, "title");
                 break;
             }
         }
@@ -464,16 +464,17 @@ scan_settings_rows(const std::function<std::optional<std::string>(const std::str
             row.page = page_it->page;
             row.section = section;
             if (const auto kind = kind_of(n.tag)) {
-                row.row = attr(n, "name");
-                fill_row(row, *kind, [&n](const char* k) { return attr(n, k); });
+                row.row = xml_attr(n, "name");
+                fill_row(row, *kind, [&n](const char* k) { return xml_attr(n, k); });
             } else if (const RowComponent* rc =
                            might_be_component(n.tag) ? component(n.tag) : nullptr) {
                 const Node& view = rc->tree.nodes[static_cast<size_t>(rc->view)];
-                row.row = attr(n, "name").empty() ? attr(view, "name") : attr(n, "name");
+                row.row =
+                    xml_attr(n, "name").empty() ? xml_attr(view, "name") : xml_attr(n, "name");
                 fill_row(row, rc->kind, [&](const char* k) {
                     const auto own = n.attrs.find(k);
                     return own != n.attrs.end() ? own->second
-                                                : resolve(attr(view, k), n.attrs, rc->defaults);
+                                                : resolve(xml_attr(view, k), n.attrs, rc->defaults);
                 });
                 for (auto& c : hide_conditions(rc->tree, view)) {
                     row.hidden_when.push_back(std::move(c));

@@ -33,7 +33,7 @@ bool is_int(const nlohmann::json& obj, const char* key) {
 }
 
 /// A browser-chosen string as it may appear in a log line or an error.
-std::string shown(const std::string& s) {
+std::string id_for_log(const std::string& s) {
     return s.size() <= kMaxLoggedIdChars ? s : s.substr(0, kMaxLoggedIdChars) + "...";
 }
 
@@ -66,7 +66,7 @@ std::string clean_entry(const nlohmann::json& w, nlohmann::json& out) {
     const std::string& name = id->get_ref<const std::string&>();
     const nlohmann::json* enabled = json_util::find_member(w, "enabled");
     if (!enabled || !enabled->is_boolean()) {
-        return "widget '" + shown(name) + "' has no enabled flag";
+        return "widget '" + id_for_log(name) + "' has no enabled flag";
     }
     out = {{"id", name}, {"enabled", enabled->get<bool>()}};
     for (const char* key : {"col", "row", "colspan", "rowspan"}) {
@@ -74,11 +74,11 @@ std::string clean_entry(const nlohmann::json& w, nlohmann::json& out) {
             continue;
         }
         if (!is_int(w, key)) {
-            return "widget '" + shown(name) + "' has a non-integer " + key;
+            return "widget '" + id_for_log(name) + "' has a non-integer " + key;
         }
         const int v = json_util::safe_int(w, key, 0);
         if (v < -1 || v > kMaxGridAxis) {
-            return "widget '" + shown(name) + "' has " + key + " out of range";
+            return "widget '" + id_for_log(name) + "' has " + key + " out of range";
         }
         out[key] = v;
     }
