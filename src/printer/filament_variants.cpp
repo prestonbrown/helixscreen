@@ -521,6 +521,44 @@ std::string display_grade(std::string_view type) {
 }
 
 // NAMESPACE_OK: namespace filament, beside extract_base_material
+std::vector<std::string> short_labels(const std::vector<std::string>& types) {
+    const size_t n = types.size();
+    std::vector<std::string> out(n);
+    for (size_t i = 0; i < n; ++i)
+        out[i] = display_grade(types[i]);
+    // Lanes whose different names read alike: true for each such lane.
+    const auto alike = [&](const std::vector<std::string>& labels) {
+        std::vector<bool> hit(n, false);
+        for (size_t i = 0; i < n; ++i) {
+            for (size_t j = 0; j < n && !hit[i]; ++j) {
+                hit[i] = j != i && !labels[i].empty() &&
+                         helix::text_io::equals_ignore_case(labels[i], labels[j]) &&
+                         !helix::text_io::equals_ignore_case(helix::text_io::trim(types[i]),
+                                                             helix::text_io::trim(types[j]));
+            }
+        }
+        return hit;
+    };
+    const std::vector<bool> first = alike(out);
+    for (size_t i = 0; i < n; ++i) {
+        if (!first[i])
+            continue;
+        const std::string_view typed = helix::text_io::trim(types[i]);
+        if (helix::text_io::equals_ignore_case(typed, out[i]))
+            continue;
+        out[i] = typed.find(' ') == std::string_view::npos
+                     ? std::string(typed)
+                     : variant_label(typed, display_family(typed));
+    }
+    const std::vector<bool> still = alike(out);
+    for (size_t i = 0; i < n; ++i) {
+        if (still[i])
+            out[i] = std::string(helix::text_io::trim(types[i]));
+    }
+    return out;
+}
+
+// NAMESPACE_OK: namespace filament, beside extract_base_material
 std::string variant_label(std::string_view type, std::string_view family) {
     std::string_view work = helix::text_io::trim(type);
     if (work.empty()) {

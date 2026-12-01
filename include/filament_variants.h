@@ -7,6 +7,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <vector>
 
 /**
  * @file filament_variants.h
@@ -123,6 +124,19 @@ std::string display_family(std::string_view type);
  */
 // NAMESPACE_OK: module convention - extract_base_material lives in namespace filament
 std::string display_grade(std::string_view type);
+
+/**
+ * @brief What each of one unit's lane labels reads when too crowded for whole names, every
+ * label still telling its lane from the others.
+ *
+ * Each reads its display_grade(). Where lanes whose names differ would read alike, each of
+ * them reads what sets it apart instead: its own grade where that is its whole name, its whole
+ * name where that is one word ("PLA+"), else the variant it adds (variant_label(): "Silk" for
+ * "Silk PLA"). Lanes still alike after that read their whole names. Names compare trimmed and
+ * ignoring case; an empty name reads empty.
+ */
+// NAMESPACE_OK: module convention - extract_base_material lives in namespace filament
+std::vector<std::string> short_labels(const std::vector<std::string>& types);
 
 /**
  * @brief The variant a @p type adds over its @p family, as a chip label.

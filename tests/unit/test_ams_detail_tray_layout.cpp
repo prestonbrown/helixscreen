@@ -2473,6 +2473,33 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
 }
 
 TEST_CASE_METHOD(AmsTrayPanelFixture,
+                 "AMS unit: on a compact screen, shortened labels still tell their lanes apart",
+                 "[ams][tray][ui_integration][over-lane][short-label][slow]") {
+    // "PLA", "Silk PLA" and "PLA+" all reduce to "PLA": too crowded for whole names, each reads
+    // what sets it apart, and the same filament twice reads alike.
+    helix::test::ScopedGeometry geometry(480, 272);
+    const char* names[4] = {"PLA", "Silk PLA", "PLA+", "Silk PLA"};
+    build("passive", 4);
+    for (int i = 0; i < 4; ++i)
+        set_lane_live(i, names[i]);
+    panel_->refresh_slots();
+    process_lvgl(20);
+    lv_obj_update_layout(test_screen());
+    const std::vector<lv_obj_t*> labels = over_lane_labels();
+    REQUIRE(labels.size() == 4);
+    std::string text[4];
+    for (int i = 0; i < 4; ++i)
+        text[i] = lv_label_get_text(labels[(size_t)i]);
+    CAPTURE(text[0], text[1], text[2], text[3]);
+    // Short here: the whole names take more than the row.
+    REQUIRE(text[1] != "Silk PLA");
+    CHECK(text[0] != text[1]);
+    CHECK(text[0] != text[2]);
+    CHECK(text[1] != text[2]);
+    CHECK(text[1] == text[3]);
+}
+
+TEST_CASE_METHOD(AmsTrayPanelFixture,
                  "AMS unit: on a compact screen, labels too crowded for whole names read the "
                  "base material",
                  "[ams][tray][ui_integration][over-lane][short-label]") {

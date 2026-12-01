@@ -22,6 +22,7 @@
 #include "ams_state.h"
 #include "ams_tray_projection.h"
 #include "core/update_queue.h"
+#include "filament_variants.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "helix/ui/text_metrics.h"
 #include "panel_widget_size.h"
@@ -320,6 +321,22 @@ bool lane_shows_label(lv_obj_t* slot) {
     lv_obj_t* spool = lv_obj_find_by_name(slot, "lane_spool");
     return !(spool && helix::ui::ams_lane_spool_empty(spool));
 }
+
+/// Gives each of a unit's @p n lanes that shows a label its short form, kept apart from the
+/// others' (filament::short_labels()), before anything measures them.
+void give_short_labels(lv_obj_t* const slots[], int n) {
+    std::vector<std::string> names;
+    std::vector<lv_obj_t*> shown;
+    for (int i = 0; i < n; ++i) {
+        if (!lane_shows_label(slots[i]))
+            continue;
+        names.push_back(ui_ams_slot_get_material_text(slots[i], false));
+        shown.push_back(slots[i]);
+    }
+    const std::vector<std::string> shorts = ::filament::short_labels(names);
+    for (size_t k = 0; k < shown.size(); ++k)
+        ui_ams_slot_set_short_material(shown[k], names[k], shorts[k]);
+}
 } // namespace
 
 void note_drawn_spool_size(int32_t size) {
@@ -344,7 +361,8 @@ static int over_lane_label_max_rows() {
     return over_lane_labels_compact() ? 2 : helix::ui::kAmsOverLaneMaxRows;
 }
 
-/// How the labels over the lanes stand: their base material only or their whole names, and
+/// How the labels over the lanes stand: their short forms (filament::short_labels()) or their
+/// whole names, and
 /// whether a crowded row packs them (helix::ui::ams_over_lane_label_spans()).
 struct OverLaneLabelForm {
     bool short_form = false;
@@ -352,10 +370,10 @@ struct OverLaneLabelForm {
 };
 
 /// The form of the labels over the lanes at @p x, @p whole wide with their whole names and
-/// @p base wide with their base materials, which are single words where @p base_one_word. On a
-/// compact screen, where a second row of names costs the unit its height, they read their base
-/// materials when their whole names take more than one row and the base materials, packed,
-/// take one; or when the whole names fit in none of its rows. Elsewhere, whole names unpacked.
+/// @p base wide with their short forms, which are single words where @p base_one_word. On a
+/// compact screen, where a second row of names costs the unit its height, they read their short
+/// forms when their whole names take more than one row and the short forms, packed, take one;
+/// or when the whole names fit in none of its rows. Elsewhere, whole names unpacked.
 static OverLaneLabelForm over_lane_label_form(const float x[], const int32_t whole[],
                                               const int32_t base[], bool base_one_word, int n,
                                               int32_t gap, float lo, float hi) {
@@ -386,6 +404,10 @@ int over_lane_label_rows(const helix::ui::WidgetRef slot_widgets[], int count,
     int lane_of[kAmsDetailMaxSlots];
     int shown = 0;
     bool one_word = true;
+    lv_obj_t* slots[kAmsDetailMaxSlots] = {};
+    for (int i = 0; i < count && i < kAmsDetailMaxSlots; ++i)
+        slots[i] = slot_widgets[i];
+    give_short_labels(slots, std::min(count, kAmsDetailMaxSlots));
     for (int i = 0; i < count && shown < kAmsDetailMaxSlots; ++i) {
         lv_obj_t* label =
             slot_widgets[i] ? ui_ams_slot_get_material_label(slot_widgets[i]) : nullptr;
@@ -741,6 +763,10 @@ int32_t place_unit_labels() {
     int lane_of[kAmsDetailMaxSlots];
     int shown = 0;
     bool one_word = true;
+    lv_obj_t* slots[kAmsDetailMaxSlots] = {};
+    for (int i = 0; i < n && i < kAmsDetailMaxSlots; ++i)
+        slots[i] = s_tray.slot[i];
+    give_short_labels(slots, std::min(n, kAmsDetailMaxSlots));
     for (int i = 0; i < n; ++i) {
         lv_obj_t* slot = s_tray.slot[i];
         lv_obj_t* label = slot ? ui_ams_slot_get_material_label(slot) : nullptr;
