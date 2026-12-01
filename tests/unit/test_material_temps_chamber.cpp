@@ -277,6 +277,11 @@ TEST_CASE_METHOD(XMLTestFixture, "Destroying the overlay releases its ui_breakpo
                  "[material_temps][chamber]") {
     lv_subject_t* breakpoint = lv_xml_get_subject(nullptr, "ui_breakpoint");
     REQUIRE(breakpoint != nullptr);
+    // The first overlay built in a process also adds the XML engine's own
+    // observers for the component's <subject_expr> definitions that read
+    // ui_breakpoint. They live as long as the component's scope, so the
+    // baseline has to hold them: open one before measuring.
+    open_abs_edit_view(*this);
     reset_material_temps_singleton();
     const uint32_t baseline = lv_ll_get_len(&breakpoint->subs_ll);
 

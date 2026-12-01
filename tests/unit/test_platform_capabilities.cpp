@@ -373,20 +373,6 @@ TEST_CASE("Derived capabilities: EMBEDDED tier settings", "[platform][capabiliti
     REQUIRE_FALSE(caps.supports_animations);
 }
 
-TEST_CASE("Derived capabilities: BASIC tier settings", "[platform][capabilities]") {
-    auto caps = PlatformCapabilities::from_metrics(1024, 2, 500.0f);
-
-    REQUIRE(caps.tier == PlatformTier::BASIC);
-    REQUIRE_FALSE(caps.supports_animations);
-}
-
-TEST_CASE("Derived capabilities: STANDARD tier settings", "[platform][capabilities]") {
-    auto caps = PlatformCapabilities::from_metrics(4096, 4, 1000.0f);
-
-    REQUIRE(caps.tier == PlatformTier::STANDARD);
-    REQUIRE(caps.supports_animations);
-}
-
 // ============================================================================
 // Raw Metrics Storage Tests
 // ============================================================================

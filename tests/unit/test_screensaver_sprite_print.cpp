@@ -316,11 +316,17 @@ TEST_CASE_METHOD(LVGLTestFixture, "a failed print tints the sprite red", "[scree
     const lv_color_t red = lv_color_make(helix::ui::kPrintFailed.r, helix::ui::kPrintFailed.g,
                                          helix::ui::kPrintFailed.b);
     // Steady through every wall it meets.
+    helix::test::SampleChecks samples;
     for (int i = 0; i < 20000 / 33; i++) {
         advance_saver(*ss, 33);
-        REQUIRE(lv_color_eq(lv_obj_get_style_image_recolor(ss->sprite(), LV_PART_MAIN), red));
-        REQUIRE(lv_obj_get_style_image_recolor_opa(ss->sprite(), LV_PART_MAIN) > LV_OPA_TRANSP);
+        SAMPLE_REQUIRE(samples,
+                       lv_color_eq(lv_obj_get_style_image_recolor(ss->sprite(), LV_PART_MAIN), red),
+                       i);
+        SAMPLE_REQUIRE(
+            samples, lv_obj_get_style_image_recolor_opa(ss->sprite(), LV_PART_MAIN) > LV_OPA_TRANSP,
+            i);
     }
+    samples.done(2 * (20000 / 33));
     // The picture keeps the progress the print reached.
     CHECK(lv_image_get_src(ss->sprite()) == ss->fill_art());
     check_fill(*ss->sprite_art(), *ss->fill_art(), fill_line(*ss->sprite_art(), 40));
@@ -447,6 +453,8 @@ TEST_CASE_METHOD(LVGLTestFixture, "a finished print pops toast", "[screensaver][
 
     std::vector<uint32_t> pop_starts;
     bool was_shown = false;
+    helix::test::SampleChecks samples;
+    size_t shown_frames = 0;
     for (uint32_t t = 33; t <= 9000; t += 33) {
         advance_saver(ss, 33);
         const bool shown = !lv_obj_is_hidden(pop);
@@ -470,8 +478,10 @@ TEST_CASE_METHOD(LVGLTestFixture, "a finished print pops toast", "[screensaver][
                 lv_obj_get_style_x(child, LV_PART_MAIN) == lv_obj_get_style_x(pop, LV_PART_MAIN) &&
                 lv_obj_get_style_y(child, LV_PART_MAIN) > lv_obj_get_style_y(pop, LV_PART_MAIN);
         }
-        REQUIRE(from_toaster);
+        shown_frames++;
+        SAMPLE_REQUIRE(samples, from_toaster, t);
     }
+    samples.done(shown_frames);
     REQUIRE(pop_starts.size() >= 2);
     for (size_t i = 1; i < pop_starts.size(); i++) {
         CHECK(pop_starts[i] - pop_starts[i - 1] >= 3000);
@@ -479,10 +489,12 @@ TEST_CASE_METHOD(LVGLTestFixture, "a finished print pops toast", "[screensaver][
 
     // No print, no pop.
     in = print_input(ClockPrintPhase::NONE, 0);
+    helix::test::SampleChecks idle;
     for (int i = 0; i < 4000 / 33; i++) {
         advance_saver(ss, 33);
-        REQUIRE(lv_obj_is_hidden(pop));
+        SAMPLE_REQUIRE(idle, lv_obj_is_hidden(pop), i);
     }
+    idle.done(4000 / 33);
 }
 
 // ============================================================================

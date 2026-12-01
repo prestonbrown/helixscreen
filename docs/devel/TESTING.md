@@ -220,6 +220,17 @@ shard 95
 > contents. A failure moving from shard 51 to shard 85 between runs is not
 > evidence that your change caused it — the isolation re-run is.
 
+### A red that goes away: `make flake-hunt`
+
+The triage above sees only the shards the sweep cut, in declaration order. `make flake-hunt`
+runs the fast tier in random order for six rounds (216 shards, a logged seed per round; Catch2
+shuffles before it splits, so a seed picks both the order inside each shard and which cases
+share a process), on the test host when one is set. It names every case that failed in some
+rounds and passed in others, every case that failed in each, and every shard that died, each
+with the command that runs its shard again: the same cases in the same order. The nightly runs
+three rounds. `FLAKE_RUNS`, `FLAKE_SEED`, `FLAKE_SHARDS`, `FLAKE_AT_ONCE` and `FLAKE_FILTER`
+override the defaults; `python3 scripts/flake_hunt.py --dry-run` prints the plan.
+
 ---
 
 ## Excluded Tests Breakdown

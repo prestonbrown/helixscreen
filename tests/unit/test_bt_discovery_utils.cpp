@@ -23,84 +23,64 @@ using namespace helix::bluetooth;
 // is_label_printer_uuid
 // ============================================================================
 
-TEST_CASE("is_label_printer_uuid - matches full SPP UUID", "[bluetooth][discovery]") {
-    REQUIRE(is_label_printer_uuid("00001101-0000-1000-8000-00805f9b34fb"));
+// Only the first eight characters are compared, case-insensitively; no dash is required.
+TEST_CASE("is_label_printer_uuid - accepts the SPP and Phomemo BLE prefixes in any case",
+          "[bluetooth][discovery]") {
+    for (const char* uuid :
+         {"00001101-0000-1000-8000-00805f9b34fb", "00001101",
+          "00001101-0000-1000-8000-00805F9B34FB", "00001101-ABCD-1000-8000-00805f9b34fb",
+          "00001101-abcd-1000-8000-00805f9b34fb", "0000ff00-0000-1000-8000-00805f9b34fb",
+          "0000ff00", "0000FF00-0000-1000-8000-00805f9b34fb",
+          "0000Ff00-0000-1000-8000-00805f9b34fb", "0000FF00-ABCD-1000-8000-00805f9b34fb",
+          "0000fF00-abcd-1000-8000-00805f9b34fb"}) {
+        INFO(uuid);
+        CHECK(is_label_printer_uuid(uuid));
+    }
 }
 
-TEST_CASE("is_label_printer_uuid - matches SPP UUID prefix only", "[bluetooth][discovery]") {
-    REQUIRE(is_label_printer_uuid("00001101"));
-}
-
-TEST_CASE("is_label_printer_uuid - matches full Phomemo BLE UUID", "[bluetooth][discovery]") {
-    REQUIRE(is_label_printer_uuid("0000ff00-0000-1000-8000-00805f9b34fb"));
-}
-
-TEST_CASE("is_label_printer_uuid - matches Phomemo BLE prefix only", "[bluetooth][discovery]") {
-    REQUIRE(is_label_printer_uuid("0000ff00"));
-}
-
-TEST_CASE("is_label_printer_uuid - case insensitive SPP", "[bluetooth][discovery]") {
-    REQUIRE(is_label_printer_uuid("00001101-0000-1000-8000-00805F9B34FB"));
-}
-
-TEST_CASE("is_label_printer_uuid - case insensitive Phomemo", "[bluetooth][discovery]") {
-    REQUIRE(is_label_printer_uuid("0000FF00-0000-1000-8000-00805f9b34fb"));
-    REQUIRE(is_label_printer_uuid("0000Ff00-0000-1000-8000-00805f9b34fb"));
-}
-
-TEST_CASE("is_label_printer_uuid - rejects null", "[bluetooth][discovery]") {
-    REQUIRE_FALSE(is_label_printer_uuid(nullptr));
-}
-
-TEST_CASE("is_label_printer_uuid - rejects empty string", "[bluetooth][discovery]") {
-    REQUIRE_FALSE(is_label_printer_uuid(""));
-}
-
-TEST_CASE("is_label_printer_uuid - rejects random UUID", "[bluetooth][discovery]") {
-    // A2DP audio sink UUID
-    REQUIRE_FALSE(is_label_printer_uuid("0000110b-0000-1000-8000-00805f9b34fb"));
-}
-
-TEST_CASE("is_label_printer_uuid - rejects short non-matching string", "[bluetooth][discovery]") {
-    REQUIRE_FALSE(is_label_printer_uuid("0000"));
-    REQUIRE_FALSE(is_label_printer_uuid("abcdefgh"));
-}
-
-TEST_CASE("is_label_printer_uuid - rejects partial prefix match", "[bluetooth][discovery]") {
-    // Starts with 0000110 but 8th char is '0' not '1'
-    REQUIRE_FALSE(is_label_printer_uuid("00001100-0000-1000-8000-00805f9b34fb"));
+TEST_CASE(
+    "is_label_printer_uuid - rejects null, short strings, other UUIDs and prefixes off by one",
+    "[bluetooth][discovery]") {
+    CHECK_FALSE(is_label_printer_uuid(nullptr));
+    for (const char* uuid : {"",
+                             // A2DP audio sink.
+                             "0000110b-0000-1000-8000-00805f9b34fb", "0000", "abcdefgh",
+                             // Starts with 0000110 but the 8th char is '0', not '1'.
+                             "00001100-0000-1000-8000-00805f9b34fb", "0",
+                             // Seven characters: one short of either prefix.
+                             "0000110", "0000ff0", "1234567",
+                             // Differs at position 7 of either prefix.
+                             "00001102-0000-1000-8000-00805f9b34fb",
+                             "0000ff01-0000-1000-8000-00805f9b34fb", "12345678", "FFFFFFFF"}) {
+        INFO(uuid);
+        CHECK_FALSE(is_label_printer_uuid(uuid));
+    }
 }
 
 // ============================================================================
 // uuid_is_ble
 // ============================================================================
 
-TEST_CASE("uuid_is_ble - Phomemo UUID is BLE", "[bluetooth][discovery]") {
-    REQUIRE(uuid_is_ble("0000ff00-0000-1000-8000-00805f9b34fb"));
+TEST_CASE("uuid_is_ble - accepts the Phomemo prefix in any case", "[bluetooth][discovery]") {
+    for (const char* uuid : {"0000ff00-0000-1000-8000-00805f9b34fb", "0000ff00",
+                             "0000FF00-0000-1000-8000-00805f9b34fb",
+                             "0000Ff00-0000-1000-8000-00805f9b34fb", "0000fF00"}) {
+        INFO(uuid);
+        CHECK(uuid_is_ble(uuid));
+    }
 }
 
-TEST_CASE("uuid_is_ble - Phomemo prefix only is BLE", "[bluetooth][discovery]") {
-    REQUIRE(uuid_is_ble("0000ff00"));
-}
-
-TEST_CASE("uuid_is_ble - case insensitive", "[bluetooth][discovery]") {
-    REQUIRE(uuid_is_ble("0000FF00-0000-1000-8000-00805f9b34fb"));
-}
-
-TEST_CASE("uuid_is_ble - SPP UUID is not BLE", "[bluetooth][discovery]") {
-    REQUIRE_FALSE(uuid_is_ble("00001101-0000-1000-8000-00805f9b34fb"));
-}
-
-TEST_CASE("uuid_is_ble - null returns false", "[bluetooth][discovery]") {
-    REQUIRE_FALSE(uuid_is_ble(nullptr));
-}
-
-TEST_CASE("uuid_is_ble - empty string returns false", "[bluetooth][discovery]") {
-    REQUIRE_FALSE(uuid_is_ble(""));
-}
-
-TEST_CASE("uuid_is_ble - random UUID returns false", "[bluetooth][discovery]") {
-    REQUIRE_FALSE(uuid_is_ble("0000110b-0000-1000-8000-00805f9b34fb"));
+TEST_CASE("uuid_is_ble - rejects null, short strings, SPP and other UUIDs",
+          "[bluetooth][discovery]") {
+    CHECK_FALSE(uuid_is_ble(nullptr));
+    for (const char* uuid :
+         {"", "00001101-0000-1000-8000-00805f9b34fb", "0000110b-0000-1000-8000-00805f9b34fb",
+          "0000ff0", "0000", "0", "0000ff01-0000-1000-8000-00805f9b34fb",
+          "0000fe00-0000-1000-8000-00805f9b34fb", "abcdefgh",
+          "FFFFFFFF-0000-0000-0000-000000000000"}) {
+        INFO(uuid);
+        CHECK_FALSE(uuid_is_ble(uuid));
+    }
 }
 
 // ============================================================================
@@ -180,85 +160,6 @@ TEST_CASE("is_likely_label_printer - M/Q without digit is not matched", "[blueto
     // M or Q followed by non-digit should not match the Phomemo model pattern
     REQUIRE_FALSE(is_likely_label_printer("MacBook"));
     REQUIRE_FALSE(is_likely_label_printer("Quiet Fan"));
-}
-
-// ============================================================================
-// is_label_printer_uuid — additional edge cases
-// ============================================================================
-
-TEST_CASE("is_label_printer_uuid - mixed case prefix chars match SPP", "[bluetooth][discovery]") {
-    // The first 8 chars are compared case-insensitively; 'A'-'F' in various cases
-    REQUIRE(is_label_printer_uuid("00001101-ABCD-1000-8000-00805f9b34fb"));
-    REQUIRE(is_label_printer_uuid("00001101-abcd-1000-8000-00805f9b34fb"));
-}
-
-TEST_CASE("is_label_printer_uuid - mixed case prefix chars match Phomemo",
-          "[bluetooth][discovery]") {
-    REQUIRE(is_label_printer_uuid("0000FF00-ABCD-1000-8000-00805f9b34fb"));
-    REQUIRE(is_label_printer_uuid("0000fF00-abcd-1000-8000-00805f9b34fb"));
-}
-
-TEST_CASE("is_label_printer_uuid - strings shorter than 8 chars always reject",
-          "[bluetooth][discovery]") {
-    REQUIRE_FALSE(is_label_printer_uuid("0"));
-    REQUIRE_FALSE(is_label_printer_uuid("0000110")); // 7 chars — one short of SPP prefix
-    REQUIRE_FALSE(is_label_printer_uuid("0000ff0")); // 7 chars — one short of Phomemo prefix
-    REQUIRE_FALSE(is_label_printer_uuid("1234567")); // 7 chars — unrelated
-}
-
-TEST_CASE("is_label_printer_uuid - exact 8-char SPP prefix without dash suffix matches",
-          "[bluetooth][discovery]") {
-    // The function only inspects the first 8 chars; no dash is required
-    REQUIRE(is_label_printer_uuid("00001101"));
-}
-
-TEST_CASE("is_label_printer_uuid - exact 8-char Phomemo prefix without dash suffix matches",
-          "[bluetooth][discovery]") {
-    REQUIRE(is_label_printer_uuid("0000ff00"));
-}
-
-TEST_CASE("is_label_printer_uuid - partial prefix match off by one digit rejects",
-          "[bluetooth][discovery]") {
-    // Differs at position 7: '1' vs '2'
-    REQUIRE_FALSE(is_label_printer_uuid("00001102-0000-1000-8000-00805f9b34fb"));
-    // Differs at position 7: '0' vs '1' in Phomemo prefix
-    REQUIRE_FALSE(is_label_printer_uuid("0000ff01-0000-1000-8000-00805f9b34fb"));
-}
-
-TEST_CASE("is_label_printer_uuid - unrelated 8-char strings reject", "[bluetooth][discovery]") {
-    REQUIRE_FALSE(is_label_printer_uuid("abcdefgh"));
-    REQUIRE_FALSE(is_label_printer_uuid("12345678"));
-    REQUIRE_FALSE(is_label_printer_uuid("FFFFFFFF"));
-}
-
-// ============================================================================
-// uuid_is_ble — additional edge cases
-// ============================================================================
-
-TEST_CASE("uuid_is_ble - mixed case Phomemo prefix matches", "[bluetooth][discovery]") {
-    REQUIRE(uuid_is_ble("0000Ff00-0000-1000-8000-00805f9b34fb"));
-    REQUIRE(uuid_is_ble("0000fF00"));
-}
-
-TEST_CASE("uuid_is_ble - strings shorter than 8 chars reject", "[bluetooth][discovery]") {
-    REQUIRE_FALSE(uuid_is_ble("0000ff0")); // 7 chars
-    REQUIRE_FALSE(uuid_is_ble("0000"));
-    REQUIRE_FALSE(uuid_is_ble("0"));
-}
-
-TEST_CASE("uuid_is_ble - exact 8-char Phomemo prefix without dash matches",
-          "[bluetooth][discovery]") {
-    REQUIRE(uuid_is_ble("0000ff00"));
-}
-
-TEST_CASE("uuid_is_ble - partial Phomemo prefix off by one rejects", "[bluetooth][discovery]") {
-    REQUIRE_FALSE(uuid_is_ble("0000ff01-0000-1000-8000-00805f9b34fb"));
-    REQUIRE_FALSE(uuid_is_ble("0000fe00-0000-1000-8000-00805f9b34fb"));
-}
-
-TEST_CASE("uuid_is_ble - unrelated non-empty strings reject", "[bluetooth][discovery]") {
-    REQUIRE_FALSE(uuid_is_ble("abcdefgh"));
-    REQUIRE_FALSE(uuid_is_ble("FFFFFFFF-0000-0000-0000-000000000000"));
 }
 
 // ============================================================================

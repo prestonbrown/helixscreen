@@ -61,21 +61,6 @@ TEST_CASE_METHOD(ApplicationTestFixture, "AssetManager registers MDI icon fonts"
     REQUIRE(AssetManager::fonts_registered() == true);
 }
 
-TEST_CASE_METHOD(ApplicationTestFixture, "AssetManager registers Noto Sans fonts",
-                 "[application][assets][fonts]") {
-    AssetManager::register_fonts();
-
-    REQUIRE(AssetManager::fonts_registered() == true);
-}
-
-TEST_CASE_METHOD(ApplicationTestFixture, "AssetManager registers Montserrat aliases",
-                 "[application][assets][fonts]") {
-    // Montserrat fonts are aliased to Noto Sans for XML compatibility
-    AssetManager::register_fonts();
-
-    REQUIRE(AssetManager::fonts_registered() == true);
-}
-
 // ============================================================================
 // Image Registration Tests (require LVGL)
 // ============================================================================

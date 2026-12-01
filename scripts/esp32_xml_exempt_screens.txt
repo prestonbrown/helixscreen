@@ -25,6 +25,7 @@ components/barcode_scanner_device_row.xml
 components/bed_check_modal.xml
 components/bed_mesh_intro_footer.xml
 components/bed_mesh_intro_settings.xml
+components/belt_pluck_view.xml
 components/calibration_live_belt.xml
 components/calibration_live_card.xml
 components/calibration_live_heat.xml

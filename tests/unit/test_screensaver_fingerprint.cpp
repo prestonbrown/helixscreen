@@ -60,7 +60,9 @@ using helix::test::kUnevenFrameMs;
 
 /// Hash of every pixel byte of the canvas, row by row, leaving out any stride padding.
 uint64_t canvas_hash(lv_obj_t* canvas) {
-    REQUIRE(canvas != nullptr);
+    if (canvas == nullptr) {
+        FAIL("the saver has no canvas");
+    }
     return frame_fnv1a(frame_of(lv_canvas_get_draw_buf(canvas)));
 }
 

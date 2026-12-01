@@ -14,6 +14,8 @@
 #include "theme_manager.h"
 #include "thermal_rate_model.h"
 
+#include <string>
+
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
@@ -158,4 +160,38 @@ TEST_CASE("A fixture hands the next case the theme every case starts from",
     CHECK(ThemeManager::instance().is_glass() == glass);
     CHECK_FALSE(helix::theme_preview_active());
     CHECK_FALSE(ThemeManager::instance().is_previewing());
+
+    // A case that replaces only the palettes leaves the theme and the mode as
+    // they were, so nothing above puts them back.
+    const lv_color_t primary = ThemeManager::instance().light_palette().primary;
+    {
+        LVGLUITestFixture fixture;
+        ThemePalette replaced = ThemeManager::instance().light_palette();
+        replaced.primary = lv_color_hex(0x123456);
+        ThemeManager::instance().set_palettes(replaced, replaced);
+    }
+    CHECK(lv_color_eq(ThemeManager::instance().light_palette().primary, primary));
+}
+
+TEST_CASE("A fixture repaints the layout a case resolved for another size",
+          "[test-fixture][isolation]") {
+    // 480x1000 is the fixture's tier on its short side, so only the resolved
+    // size tells the tokens apart: the overlay widths follow the width.
+    auto transient = [] {
+        const char* value = lv_xml_get_const(nullptr, "overlay_width_transient");
+        REQUIRE(value != nullptr);
+        return std::string(value);
+    };
+    std::string started_with;
+    {
+        LVGLUITestFixture fixture;
+        started_with = transient();
+        {
+            ScopedResolution tall(lv_display_get_default(), 480, 1000);
+            theme_manager_refresh_layout_constants(lv_display_get_default());
+        }
+        REQUIRE(transient() != started_with);
+    }
+    LVGLTestFixture next;
+    CHECK(transient() == started_with);
 }

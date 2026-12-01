@@ -128,12 +128,27 @@ void LVGLUITestFixture::init_assets() {
 void LVGLUITestFixture::init_theme() {
     spdlog::debug("[LVGLUITestFixture] Initializing theme...");
 
+    // Once per process. A theme already up for this display, at this size and in
+    // light mode, is the one an earlier case initialized, and everything its
+    // repeat path would redo is already done: restore_theme() put the theme,
+    // the mode, glass and the palette back when that case ended, and
+    // reclaim_display() republished the layout subjects and px tokens if the
+    // geometry or the tier moved. That repeat path re-reads every ui_xml file
+    // for the px tokens, which is most of a case's setup.
+    lv_display_t* display = lv_display_get_default();
+    if (theme_manager_init_is_current(display, false) &&
+        lv_xml_component_get_scope("globals") != nullptr) {
+        helix::test::restore_theme();
+        m_theme_initialized = true;
+        return;
+    }
+
     // globals.xml must be registered before theme (provides constants)
     lv_xml_register_component_from_file("A:ui_xml/globals.xml");
 
     // Initialize theme in light mode for test consistency
     // (dark mode can make screenshots harder to compare)
-    theme_manager_init(lv_display_get_default(), false);
+    theme_manager_init(display, false);
     m_theme_initialized = true;
     // What every case starts from; the first fixture to get here records it.
     helix::test::note_theme_baseline();

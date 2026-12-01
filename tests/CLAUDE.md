@@ -429,6 +429,12 @@ Fixture ctor **and** dtor call `reset_all()`. Cross-test leaks through `UpdateQu
 ratcheted by `scripts/check_update_queue_leaks.py` — if you add a test that queues callbacks
 without draining, the nightly leak gate will name it.
 
+An environment variable or a working directory a case leaves changed is put back by the
+isolation listener (`tests/unit/test_isolation_listener.cpp`), reported as
+`[ISOLATION-LEAK] ... did not restore`, and fails the sweep and the nightly
+(`scripts/check_env_leaks.py`): take a `helix::ScopedEnv` (`test_helpers/scoped_env.h`) for
+each variable the case sets, and `chdir()` back from where the case started.
+
 The theme goes back too. A case may flip dark mode, apply another theme, turn glass on or
 start a preview; `restore_theme()` puts all of it back to what the first theme init
 established, from `LVGLTestFixture`'s destructor. A case that fails between two
@@ -447,10 +453,14 @@ case touches may be shared between processes: a temp file or directory lives und
 own `mkdtemp` directory, never at a fixed `/tmp` path. A process-wide value a case changes (an
 environment variable, a cached answer, a singleton's mode) is put back by the case or its
 fixture, and a cached answer is settled on the process's own state before the case changes
-what it reads.
+what it reads. `scripts/check_test_tmp_paths.py` (`qc_test_tmp_paths`) enforces the first half: a
+`/tmp` path literal in a test carries something of the process's own (an `XXXXXX` template,
+`getpid()`, `unique_suffix()`, `helix::test::ScopedTempDir`), or is only compared, or is marked
+`// FIXED_TMP_OK: <reason>` on its line or the line above.
 
-A red that goes away on a rerun is a bug with an owner, not a pass: name the case, reproduce it
-(random order, parallel processes), and fix the cause in its own change.
+A red that goes away on a rerun is a bug with an owner, not a pass: `make flake-hunt` runs the
+fast tier in random order for six rounds on the test host and names each such case with the
+command that runs its shard again; fix the cause in its own change.
 
 XML subjects still register into LVGL's **global** scope (per-test scopes are blocked by LVGL
 internals). Each test refreshes them with `init_subjects(true)`.

@@ -2070,7 +2070,7 @@ TEST_CASE("The environment pill rises clear of what stands below it, and only th
     CHECK(env_pill_lift(pill, {220, 110, 270, 180}, 4, 95) == 5);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "The bypass spool's drawn area is its box and its shown label",
+TEST_CASE_METHOD(XMLTestFixture, "The bypass spool's drawn area is its box and its shown label",
                  "[ams][tray]") {
     lv_obj_t* parent = lv_obj_create(test_screen());
     lv_obj_set_size(parent, 480, 272);

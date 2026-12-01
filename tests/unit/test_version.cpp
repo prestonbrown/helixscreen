@@ -1,6 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "../test_helpers/sample_checks.h"
 #include "helix_version.h"
 #include "version.h"
 
@@ -485,20 +486,21 @@ TEST_CASE("Precedence corpus orders strictly ascending", "[version][precedence][
     INFO("corpus entries loaded: " << corpus.size());
     REQUIRE(corpus.size() >= 15);
 
+    helix::test::SampleChecks samples;
     for (size_t i = 0; i < corpus.size(); ++i) {
         const std::string& text_i = corpus[i].first;
         const Version& vi = corpus[i].second;
 
         {
             INFO("reflexive: " << text_i);
-            CHECK(vi == vi);
-            CHECK_FALSE(vi != vi);
-            CHECK_FALSE(vi < vi);
-            CHECK(vi <= vi);
-            CHECK(vi >= vi);
+            SAMPLE_CHECK(samples, vi == vi, text_i);
+            SAMPLE_CHECK_FALSE(samples, vi != vi, text_i);
+            SAMPLE_CHECK_FALSE(samples, vi < vi, text_i);
+            SAMPLE_CHECK(samples, vi <= vi, text_i);
+            SAMPLE_CHECK(samples, vi >= vi, text_i);
             // The corpus carries no v prefix and no build metadata, so each line
             // is also the canonical spelling of what it parsed to.
-            CHECK(to_string(vi) == text_i);
+            SAMPLE_CHECK(samples, to_string(vi) == text_i, text_i);
         }
 
         // Every later entry outranks this one, not just the adjacent line.
@@ -506,15 +508,18 @@ TEST_CASE("Precedence corpus orders strictly ascending", "[version][precedence][
             const std::string& text_j = corpus[j].first;
             const Version& vj = corpus[j].second;
             INFO(text_i << " must precede " << text_j);
-            CHECK(vi < vj);
-            CHECK(vj > vi);
-            CHECK_FALSE(vj < vi);
-            CHECK_FALSE(vi == vj);
-            CHECK(vi != vj);
-            CHECK(vi <= vj);
-            CHECK(vj >= vi);
+            SAMPLE_CHECK(samples, vi < vj, text_i + " < " + text_j);
+            SAMPLE_CHECK(samples, vj > vi, text_i + " < " + text_j);
+            SAMPLE_CHECK_FALSE(samples, vj < vi, text_i + " < " + text_j);
+            SAMPLE_CHECK_FALSE(samples, vi == vj, text_i + " < " + text_j);
+            SAMPLE_CHECK(samples, vi != vj, text_i + " < " + text_j);
+            SAMPLE_CHECK(samples, vi <= vj, text_i + " < " + text_j);
+            SAMPLE_CHECK(samples, vj >= vi, text_i + " < " + text_j);
         }
     }
+    // Six reflexive checks per entry, seven per ordered pair.
+    const size_t n = corpus.size();
+    samples.done(6 * n + 7 * (n * (n - 1) / 2));
 }
 
 // ============================================================================

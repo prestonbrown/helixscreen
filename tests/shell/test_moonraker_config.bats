@@ -45,6 +45,12 @@ setup() {
     # sed misreads as a backup suffix. The shim makes the GNU form work here, so
     # macOS exercises the same branch the Linux devices take.
     install_gnu_sed_shim
+
+    # Configuring the stanza ends in restart_moonraker, a wait of up to ten
+    # seconds on Moonraker's answers. Every case but the restart ones below
+    # (stage_moonraker_on_port) runs on a restart that does nothing.
+    REAL_RESTART_MOONRAKER=$(declare -f restart_moonraker)
+    restart_moonraker() { :; }
 }
 
 # Helper: create a moonraker.conf with basic content
@@ -1280,6 +1286,7 @@ stage_moonraker_on_port() {
         mock_command_script "$cmd" "printf '%s %s\\n' $cmd \"\$*\" >> '$BATS_TEST_TMPDIR/service.log'; exit 1"
     done
     mock_moonraker_http "$BATS_TEST_TMPDIR/mr"
+    eval "$REAL_RESTART_MOONRAKER"
 }
 
 @test "installer_moonraker_url: loopback on the port moonraker.conf names" {

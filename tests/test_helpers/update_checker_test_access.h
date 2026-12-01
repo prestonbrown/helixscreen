@@ -238,6 +238,12 @@ class UpdateCheckerTestAccess {
         c.restart_hold_ms_ = restart_ms;
     }
 
+    /// How long the worker waits for the main loop to run the queued restart
+    /// before restarting itself. A test with no main loop sets it short.
+    static void set_restart_marshal_timeout_ms(UpdateChecker& c, uint32_t ms) {
+        c.restart_marshal_timeout_ms_ = ms;
+    }
+
     /// perform_update_restart() is once-only (the worker's backstop races the
     /// marshalled main-thread call). Reset it so a second test can run the
     /// sequence again.

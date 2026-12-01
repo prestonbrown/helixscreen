@@ -10,6 +10,7 @@
  */
 
 #include "../test_helpers/scoped_env.h"
+#include "../test_helpers/unique_temp_dir.h"
 #include "app_globals.h"
 
 #include <cstdlib>
@@ -23,8 +24,7 @@
 
 // Helper: create a unique temp directory for test isolation
 static std::string make_test_tmpdir(const std::string& label) {
-    std::string path = std::string("/tmp/helix_test_cache_") + label + "_" +
-                       std::to_string(static_cast<unsigned long>(time(nullptr)));
+    std::string path = helix::test::unique_temp_dir("helix_test_cache_" + label);
     std::filesystem::create_directories(path);
     return path;
 }
@@ -70,7 +70,9 @@ TEST_CASE("get_helix_cache_dir falls through on empty env", "[cache]") {
     helix::ScopedEnv helix_guard("HELIX_CACHE_DIR");
     unsetenv("HELIX_CACHE_DIR");
 
-    std::string result = get_helix_cache_dir("fallthrough_test");
+    // The fallback root is every shard's, so the subdirectory is this process's own.
+    const std::string result =
+        get_helix_cache_dir("fallthrough_test_" + helix::test::unique_suffix());
 
     // Should still resolve to something valid (XDG, HOME, /var/tmp, or /tmp)
     REQUIRE(!result.empty());
@@ -84,7 +86,7 @@ TEST_CASE("get_helix_cache_dir falls through on invalid env path", "[cache]") {
     // Set to a path that can't be created (nested under /nonexistent)
     setenv("HELIX_CACHE_DIR", "/nonexistent/readonly/cache", 1);
 
-    std::string result = get_helix_cache_dir("invalid_test");
+    const std::string result = get_helix_cache_dir("invalid_test_" + helix::test::unique_suffix());
 
     // Should gracefully fall through to a working directory
     REQUIRE(!result.empty());
@@ -94,7 +96,7 @@ TEST_CASE("get_helix_cache_dir falls through on invalid env path", "[cache]") {
 }
 
 TEST_CASE("get_helix_cache_dir result is writable", "[cache]") {
-    std::string result = get_helix_cache_dir("writable_test");
+    const std::string result = get_helix_cache_dir("writable_test_" + helix::test::unique_suffix());
     REQUIRE(!result.empty());
 
     // Verify we can actually write a file there
@@ -111,8 +113,9 @@ TEST_CASE("get_helix_cache_dir result is writable", "[cache]") {
 }
 
 TEST_CASE("get_helix_cache_dir different subdirs get different paths", "[cache]") {
-    std::string dir_a = get_helix_cache_dir("subdir_alpha");
-    std::string dir_b = get_helix_cache_dir("subdir_beta");
+    const std::string suffix = "_" + helix::test::unique_suffix();
+    const std::string dir_a = get_helix_cache_dir("subdir_alpha" + suffix);
+    const std::string dir_b = get_helix_cache_dir("subdir_beta" + suffix);
 
     REQUIRE(dir_a != dir_b);
     REQUIRE(dir_a.find("subdir_alpha") != std::string::npos);
@@ -190,7 +193,9 @@ TEST_CASE("get_helix_cache_dir creates only the winning tier", "[cache]") {
 
     // Lower rungs of the cascade must be untouched — the override won, so
     // nothing below it had any reason to be materialized.
+    // FIXED_TMP_OK: read-only input: the case asks whether anything was made there
     REQUIRE_FALSE(std::filesystem::exists("/var/tmp/helix_" + sub));
+    // FIXED_TMP_OK: read-only input: the case asks whether anything was made there
     REQUIRE_FALSE(std::filesystem::exists("/tmp/helix_" + sub));
 
     cleanup_dir(tmpdir);
@@ -361,7 +366,9 @@ std::vector<CacheCandidate> device_shape() {
         {"/usr/data/helixscreen/cache/helix_thumbs", "HELIX_CACHE_DIR", false},
         {"/usr/data/helixscreen-state/cache/helix_thumbs", "k1", true},
         {"/root/.cache/helix/helix_thumbs", nullptr, false},
+        // FIXED_TMP_OK: read-only input: a candidate select_stale_paths only compares
         {"/var/tmp/helix_helix_thumbs", nullptr, false},
+        // FIXED_TMP_OK: read-only input: a candidate select_stale_paths only compares
         {"/tmp/helix_helix_thumbs", nullptr, false},
     };
 }
@@ -397,6 +404,7 @@ TEST_CASE("select_stale_paths returns nothing without a platform rung", "[cache]
     std::vector<CacheCandidate> c = {
         {"/pinned/helix_thumbs", "HELIX_CACHE_DIR", false},
         {"/home/dev/.cache/helix/helix_thumbs", nullptr, false},
+        // FIXED_TMP_OK: read-only input: a candidate select_stale_paths only compares
         {"/tmp/helix_helix_thumbs", nullptr, false},
     };
     CHECK(select_stale_paths(c, all_viable).empty());

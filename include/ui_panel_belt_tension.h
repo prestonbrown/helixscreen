@@ -77,6 +77,10 @@ class BeltPanelFixture;
  * panel.show();
  * ```
  */
+namespace helix::ui {
+class BeltPluckController;
+}
+
 class BeltTensionPanel : public OverlayBase {
   public:
     enum class ViewState {
@@ -85,6 +89,7 @@ class BeltTensionPanel : public OverlayBase {
         RESULTS = 2, ///< both paths measured, compared
         ERROR = 3,
         TUNING = 4, ///< guided tuning loop, phased by TunePhase
+        PLUCK = 5,  ///< pluck mode (BeltPluckController, belt_pluck_view.xml)
     };
 
     /// bt_tune_phase: what the TUNING view is waiting on.
@@ -115,7 +120,7 @@ class BeltTensionPanel : public OverlayBase {
     /// How often RESULTS refreshes the notes' ages.
     static constexpr uint32_t kNoteAgeRefreshMs = 30000;
 
-    BeltTensionPanel() = default;
+    BeltTensionPanel();
     ~BeltTensionPanel() override;
 
     //
@@ -180,6 +185,18 @@ class BeltTensionPanel : public OverlayBase {
     // Which belt is which
     /// Open the "Which belt is which?" dialog.
     void handle_names_clicked();
+    /// Start: Pluck belts. Opens the pluck mode on the stream the gate checked.
+    void handle_pluck_clicked();
+    /// The pluck mode's Cancel and Done: stop listening, back to START.
+    void handle_pluck_exit();
+    /// bp_too_slow and bp_slow_message from the read time stored for this board.
+    void refresh_pluck_cpu();
+    /// The card's Measure again: forget the stored read time, so the next Pluck belts
+    /// measures this board afresh.
+    void handle_pluck_remeasure();
+    [[nodiscard]] helix::ui::BeltPluckController& pluck() {
+        return *pluck_;
+    }
     /// Buzz @p path's motor (STEPPER_BUZZ), so the user can see which belt it
     /// drives. Allowed exactly when Start is, so never during a sweep or
     /// while another buzz is still running.
@@ -526,6 +543,12 @@ class BeltTensionPanel : public OverlayBase {
     // probed once per activation, not per gate refresh: the gate recomputes on
     // every subject change and a connect() syscall each time would be waste.
     std::string klippy_socket_path_;
+    /// Behind a pointer: its header reaches libhv's event loop, which a header the
+    /// ESP32 build parses may not.
+    std::unique_ptr<helix::ui::BeltPluckController> pluck_;
+    helix::Subject pluck_too_slow_subject_{};
+    helix::Subject pluck_slow_message_subject_{};
+    char pluck_slow_message_buf_[192] = {};
     bool klippy_socket_reachable_ = false;
 
     std::unique_ptr<helix::calibration::BeltTensionCalibrator> calibrator_;

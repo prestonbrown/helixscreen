@@ -86,7 +86,8 @@ size_t FineSpectrum::index(float freq_hz) const {
 namespace {
 
 /// In-place radix-2 FFT; size a power of two.
-void fft(std::vector<std::complex<double>>& a) {
+/// In-place radix-2 FFT of a power-of-two buffer; tw[j] = e^{-2 pi i j / a.size()}.
+void fft(std::vector<std::complex<double>>& a, const std::vector<std::complex<double>>& tw) {
     const size_t n = a.size();
     for (size_t i = 1, j = 0; i < n; ++i) {
         size_t bit = n >> 1;
@@ -98,17 +99,75 @@ void fft(std::vector<std::complex<double>>& a) {
             std::swap(a[i], a[j]);
         }
     }
+    // Real arithmetic: std::complex's operator* checks every product for inf and NaN.
     for (size_t len = 2; len <= n; len <<= 1) {
-        const double angle = -2.0 * M_PI / static_cast<double>(len);
-        const std::complex<double> step(std::cos(angle), std::sin(angle));
+        const size_t half = len / 2;
+        const size_t stride = n / len;
         for (size_t i = 0; i < n; i += len) {
-            std::complex<double> w(1.0, 0.0);
-            for (size_t k = 0; k < len / 2; ++k) {
-                const std::complex<double> u = a[i + k];
-                const std::complex<double> v = a[i + k + len / 2] * w;
-                a[i + k] = u + v;
-                a[i + k + len / 2] = u - v;
-                w *= step;
+            for (size_t k = 0; k < half; ++k) {
+                const double wr = tw[k * stride].real();
+                const double wi = tw[k * stride].imag();
+                const double br = a[i + k + half].real();
+                const double bi = a[i + k + half].imag();
+                const double vr = br * wr - bi * wi;
+                const double vi = br * wi + bi * wr;
+                const double ur = a[i + k].real();
+                const double ui = a[i + k].imag();
+                a[i + k] = {ur + vr, ui + vi};
+                a[i + k + half] = {ur - vr, ui - vi};
+            }
+        }
+    }
+}
+
+/// The DFT of @p x zero-padded to @p n points (a power of two, at least x.size()), at bins
+/// k0..k1 only: at[k - k0] = X[k] and, when @p mirror is given, mirror[k - k0] = X[(n - k) % n].
+///
+/// The padded transform is L = n / n2 transforms of n2 points, n2 the power of two that holds
+/// x: X[L q + r] = sum_i (x_i e^{-2 pi i r i / n}) e^{-2 pi i q i / n2}. That is fewer
+/// multiplies than one n-point transform, and holds n2 points instead of n.
+void padded_bins(const std::vector<std::complex<double>>& x, size_t n, size_t k0, size_t k1,
+                 std::vector<std::complex<double>>& at, std::vector<std::complex<double>>* mirror) {
+    const size_t m = x.size();
+    size_t n2 = 1;
+    while (n2 < m) {
+        n2 <<= 1;
+    }
+    const size_t L = n / n2;
+    std::vector<std::complex<double>> tw(n2 / 2);
+    for (size_t j = 0; j < tw.size(); ++j) {
+        tw[j] = std::polar(1.0, -2.0 * M_PI * static_cast<double>(j) / static_cast<double>(n2));
+    }
+    at.assign(k1 - k0 + 1, {});
+    if (mirror) {
+        mirror->assign(k1 - k0 + 1, {});
+    }
+    std::vector<std::complex<double>> buf(n2);
+    for (size_t r = 0; r < L; ++r) {
+        const double sr = std::cos(-2.0 * M_PI * static_cast<double>(r) / static_cast<double>(n));
+        const double si = std::sin(-2.0 * M_PI * static_cast<double>(r) / static_cast<double>(n));
+        double wr = 1.0;
+        double wi = 0.0;
+        for (size_t i = 0; i < m; ++i) {
+            const double xr = x[i].real();
+            const double xi = x[i].imag();
+            buf[i] = {xr * wr - xi * wi, xr * wi + xi * wr};
+            const double next = wr * sr - wi * si;
+            wi = wr * si + wi * sr;
+            wr = next;
+        }
+        std::fill(buf.begin() + static_cast<std::ptrdiff_t>(m), buf.end(),
+                  std::complex<double>(0.0, 0.0));
+        fft(buf, tw);
+        // Bin L q + r is this pass's q-th output.
+        for (size_t k = k0 + (r + L - k0 % L) % L; k <= k1; k += L) {
+            at[k - k0] = buf[k / L];
+        }
+        if (mirror) {
+            // (n - k) % n has residue r when k has residue (L - r) % L.
+            const size_t want = (L - r) % L;
+            for (size_t k = k0 + (want + L - k0 % L) % L; k <= k1; k += L) {
+                (*mirror)[k - k0] = buf[((n - k) % n) / L];
             }
         }
     }
@@ -157,28 +216,34 @@ FineSpectrum fine_spectrum(const std::vector<AccelSample>& samples, float sample
     }
 
     // Two real axes share one complex transform (x + iy), split by the symmetry of a
-    // real signal's spectrum; z takes a second.
-    std::vector<double> x, y, z;
-    hann_axis(samples, &AccelSample::x, x);
-    hann_axis(samples, &AccelSample::y, y);
-    hann_axis(samples, &AccelSample::z, z);
-    std::vector<std::complex<double>> xy(n), zz(n);
+    // real signal's spectrum; z takes a second. Only the band's bins are kept.
+    std::vector<double> axis_a, axis_b;
+    hann_axis(samples, &AccelSample::x, axis_a);
+    hann_axis(samples, &AccelSample::y, axis_b);
+    std::vector<std::complex<double>> x(samples.size());
     for (size_t i = 0; i < samples.size(); ++i) {
-        xy[i] = {x[i], y[i]};
-        zz[i] = {z[i], 0.0};
+        x[i] = {axis_a[i], axis_b[i]};
     }
-    fft(xy);
-    fft(zz);
+    std::vector<std::complex<double>> at, mirror;
+    padded_bins(x, n, k0, k1, at, &mirror);
 
     out.lo_hz = static_cast<float>(static_cast<double>(k0) * bin_hz);
     out.step_hz = static_cast<float>(bin_hz);
-    out.power.resize(k1 - k0 + 1);
+    std::vector<double> power(k1 - k0 + 1);
     for (size_t k = k0; k <= k1; ++k) {
-        const std::complex<double> a = xy[k];
-        const std::complex<double> b = std::conj(xy[(n - k) % n]);
-        const double px = std::norm(a + b) / 4.0;
-        const double py = std::norm(a - b) / 4.0;
-        out.power[k - k0] = static_cast<float>(px + py + std::norm(zz[k]));
+        const std::complex<double> a = at[k - k0];
+        const std::complex<double> b = std::conj(mirror[k - k0]);
+        power[k - k0] = std::norm(a + b) / 4.0 + std::norm(a - b) / 4.0;
+    }
+
+    hann_axis(samples, &AccelSample::z, axis_a);
+    for (size_t i = 0; i < samples.size(); ++i) {
+        x[i] = {axis_a[i], 0.0};
+    }
+    padded_bins(x, n, k0, k1, at, nullptr);
+    out.power.resize(power.size());
+    for (size_t k = k0; k <= k1; ++k) {
+        out.power[k - k0] = static_cast<float>(power[k - k0] + std::norm(at[k - k0]));
     }
     return out;
 }
@@ -682,7 +747,8 @@ ToolheadPrint learn_toolhead(const std::vector<std::vector<AccelSample>>& taps, 
 }
 
 PluckReading read_pluck(const std::vector<AccelSample>& samples, float sample_rate, float target_hz,
-                        const PluckBackground* background, const ToolheadPrint* toolhead) {
+                        const PluckBackground* background, const ToolheadPrint* toolhead,
+                        const PluckHints& hints) {
     PluckReading out;
     if (samples.size() < 4 || !(sample_rate > 0.0f) || !(target_hz > 0.0f)) {
         return out;
@@ -822,6 +888,26 @@ PluckReading read_pluck(const std::vector<AccelSample>& samples, float sample_ra
         spdlog::debug("[PluckEngine] {:.2f} Hz dies faster than twice it: no belt's tone", fk);
         return out;
     }
+    if (alt == 0.0f && hints.prev_hz > 0.0f) {
+        // The ring times can't tell, or nearly: the octave nearer the belt's last reading.
+        auto score = [&](float f) {
+            return std::log1p(line_snr(f)) + std::log1p(line_snr(2.0f * f));
+        };
+        const float edge = 2.0f * s.step_hz;
+        for (const float at : {fk / 2.0f, 2.0f * fk}) {
+            if (at < band_lo + edge || at > band_hi - edge) {
+                continue;
+            }
+            const float c = interpolate_peak(s, near_step(s, at, 0.6f));
+            const bool fits = c < fk ? harmonic(c) != -1 : harmonic(fk) != 1;
+            if (fits && !guarded(c, false) && line_snr(c) >= weak && line_snr(2.0f * c) >= weak &&
+                score(c) >= score(fk) - kOctaveTie &&
+                std::fabs(std::log(c / hints.prev_hz)) < std::fabs(std::log(fk / hints.prev_hz))) {
+                alt = c;
+                break;
+            }
+        }
+    }
     if (alt != 0.0f) {
         spdlog::debug("[PluckEngine] octave: {:.2f} Hz read as {:.2f} Hz", fk, alt);
         best = climb(s.power, s.index(alt), climb_steps);
@@ -835,10 +921,11 @@ PluckReading read_pluck(const std::vector<AccelSample>& samples, float sample_ra
     out.twice_db = db(s2);
 
     // A knock rings the toolhead or the frame at a line that dies fast, with only its
-    // click at twice it; a plucked belt's pull stands within kPullGapDb of its tone.
+    // click at twice it; a plucked belt's pull stands within the knock gap of its tone
+    // (hints.pull_gap_db: kPullGapDb, or wider where the session's own plucks pull weakly).
     // Twice the tone on a toolhead line says nothing about a pull.
     const bool pull = !guarded(s.freq(k2), true) && out.twice_db >= kWeakDb &&
-                      out.tone_db < out.twice_db + kPullGapDb;
+                      out.tone_db < out.twice_db + hints.pull_gap_db;
     // A tau of 0 is no ring time read, not a fast one.
     const float tau = timed ? halves.tau(s.freq(best)) : 0.0f;
     out.knock = tau > 0.0f && out.tone_db >= kStrongDb && !pull && tau < kKnockTauS;

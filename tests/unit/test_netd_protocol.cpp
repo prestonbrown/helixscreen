@@ -431,11 +431,14 @@ TEST_CASE("netd socket_path and binary_path read the env per call and default",
     REQUIRE(helix::netd::socket_path() == "/run/netd.sock");
     REQUIRE(helix::netd::binary_path() == "/opt/config/mod/.bin/exec/netd");
 
+    // FIXED_TMP_OK: read-only input: the setter stores the path and the case reads it back
     sock.set("/tmp/one.sock");
     REQUIRE(helix::netd::socket_path() == "/tmp/one.sock");
+    // FIXED_TMP_OK: read-only input: the setter stores the path and the case reads it back
     sock.set("/tmp/two.sock");
     REQUIRE(helix::netd::socket_path() == "/tmp/two.sock");
 
+    // FIXED_TMP_OK: read-only input: the setter stores the path and the case reads it back
     bin.set("/tmp/netd-alt");
     REQUIRE(helix::netd::binary_path() == "/tmp/netd-alt");
 
@@ -646,6 +649,7 @@ TEST_CASE("netd query_snapshot reports unreachable on a nonexistent socket path"
           "[netd][protocol]") {
     EnvVarGuard sock("HELIX_NETD_SOCKET");
     EnvVarGuard bin("HELIX_NETD_BIN");
+    // FIXED_TMP_OK: read-only input: the setter stores the path and the case reads it back
     sock.set("/tmp/helix_netd_no_such_dir/netd.sock");
     bin.unset();
 

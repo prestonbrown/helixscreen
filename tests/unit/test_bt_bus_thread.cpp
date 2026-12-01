@@ -140,11 +140,17 @@ TEST_CASE("BusThread stop breaks pending futures", "[bt][slow]") {
     BusThread t(nullptr);
     t.start();
 
-    auto slow = t.submit([](sd_bus*) { std::this_thread::sleep_for(100ms); });
+    std::promise<void> started;
+    auto slow_running = started.get_future();
+    auto slow = t.submit([&started](sd_bus*) {
+        started.set_value();
+        std::this_thread::sleep_for(100ms);
+    });
     auto pending = t.submit([](sd_bus*) {});
     // stop() runs while the worker is still inside the slow item; pending stays queued
-    // and gets its promise broken in stop()'s post-join drain.
-    std::this_thread::sleep_for(10ms); // ensure worker has picked up slow
+    // and gets its promise broken in stop()'s post-join drain. A worker that has not
+    // dequeued slow yet when stop() lands breaks slow's promise too.
+    slow_running.wait();
     t.stop();
 
     REQUIRE_NOTHROW(slow.get());

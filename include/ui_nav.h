@@ -98,6 +98,10 @@ void shutdown();
 /// True when @p panel is the topmost stack entry, so go_back() would pop it.
 bool is_on_top(lv_obj_t* panel);
 
+/// A screen freed a large working set without closing: release freed heap as closes do
+/// (NavigationManager::request_heap_trim()).
+void request_heap_trim();
+
 /// True when @p panel is anywhere in the overlay stack.
 bool is_in_stack(lv_obj_t* panel);
 

@@ -627,6 +627,7 @@ class InputShaperPreviewFixture : public InputShaperDeltaFixture {
 
     void set_reachable(bool reachable) {
         LiveSweepFacts facts;
+        // FIXED_TMP_OK: read-only input: nothing listens at this socket
         facts.socket_path = "/tmp/k.sock";
         facts.socket_reachable = reachable;
         facts.cfg.accel_chip = "adxl345";

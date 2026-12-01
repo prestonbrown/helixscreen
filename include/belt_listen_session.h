@@ -11,6 +11,7 @@
 
 #include <cstdint>
 #include <deque>
+#include <functional>
 #include <optional>
 #include <vector>
 
@@ -27,6 +28,8 @@ struct PluckEvent {
     float twice_db = 0.0f; ///< 2F over the noise, when the window was read
     bool accepted = false;
     PluckReject reject = PluckReject::NONE;
+    /// Collected as a toolhead tap (set_collecting_taps), not read.
+    bool tap = false;
 };
 
 /**
@@ -74,6 +77,53 @@ class BeltListenSession {
         toolhead_ = std::move(print);
     }
 
+    /// While on, each event's window is kept as a toolhead tap (taps()) instead of
+    /// being read as a pluck.
+    void set_collecting_taps(bool on) {
+        collecting_taps_ = on;
+    }
+    [[nodiscard]] const std::vector<std::vector<AccelSample>>& taps() const {
+        return taps_;
+    }
+    /// A clock in nanoseconds; each pluck read is timed with it (take_read_ms()).
+    using ReadClock = std::function<uint64_t()>;
+    void set_read_clock(ReadClock clock) {
+        read_clock_ = std::move(clock);
+    }
+    /// The time each read_pluck took since the last call, by the read clock; empty
+    /// without one. Learning the background or the toolhead is never in it.
+    std::vector<double> take_read_ms() {
+        std::vector<double> out;
+        out.swap(read_ms_);
+        return out;
+    }
+
+    /// The window of the last pluck read, for a display spectrum; empty before one.
+    [[nodiscard]] const std::vector<AccelSample>& last_window() const {
+        return last_window_;
+    }
+
+    /// This belt's last reading, 0 for none: it settles a tone against its octave when
+    /// one pluck can't. The session's own reading takes over once there is one.
+    void set_last_reading(float frequency_hz) {
+        last_reading_hz_ = frequency_hz;
+    }
+    /// The other belt's reading, 0 for none: a pluck on it, away from this belt's
+    /// plucks, is that belt ringing along.
+    void set_other_belt(float frequency_hz) {
+        aggregator_.set_other_belt(frequency_hz);
+    }
+
+    /// Accepted plucks whose pull sets the knock gap, before it follows them...
+    static constexpr size_t kGapMinPlucks = 5;
+    /// ...and how far over their median gap (tone over its pull) it then sits, never
+    /// under kPullGapDb: on a printer whose plucks pull weakly, a pluck whose pull is a
+    /// little further under its tone than kPullGapDb is still a pluck. Only gaps within
+    /// kPullGapDb are counted, so the gap cannot creep up on knocks.
+    static constexpr float kGapOverMedianDb = 8.0f;
+    /// The knock gap read_pluck is given now.
+    [[nodiscard]] float pull_gap_db() const;
+
     /**
      * @brief Consume a batch
      * @return the event, if this batch completed a pluck's window; nullopt otherwise
@@ -86,21 +136,25 @@ class BeltListenSession {
 
     [[nodiscard]] size_t accepted_count() const;
     [[nodiscard]] size_t rejected_count() const;
-    [[nodiscard]] float median_hz() const;
-    [[nodiscard]] bool committed() const;
-
-    /**
-     * @brief Is median_hz() safe to hand on as this belt's answer?
-     *
-     * A non-zero median is NOT the same question: PluckAggregator::median() is
-     * positive from the first accepted pluck. The rule lives here rather than in a
-     * panel because a UI binding is not an enforcement point: `ctl click` sends
-     * LV_EVENT_CLICKED with no disabled check.
-     */
-    [[nodiscard]] bool may_advance() const {
-        return median_hz() > 0.0f && committed();
+    /// The belt's reading from the plucks accepted so far (PluckAggregator).
+    [[nodiscard]] SeriesReading reading() const {
+        return aggregator_.reading();
     }
 
+    /**
+     * @brief Is reading() safe to hand on as this belt's answer?
+     *
+     * The rule lives here rather than in a panel because a UI binding is not an
+     * enforcement point: `ctl click` sends LV_EVENT_CLICKED with no disabled check.
+     */
+    [[nodiscard]] bool may_advance() const {
+        return reading().verdict == SeriesVerdict::GOOD;
+    }
+
+    /// Forget the plucks, readings and any pluck not yet read; keep listening: the
+    /// stream and its onsets go on.
+    void forget_plucks();
+    /// Forget the plucks and the stream too.
     void reset();
 
   private:
@@ -121,6 +175,14 @@ class BeltListenSession {
     /// Resolved events not handed out yet: push() returns one per call.
     std::deque<PluckEvent> ready_;
     size_t rejected_ = 0;
+    float last_reading_hz_ = 0.0f;
+    bool collecting_taps_ = false;
+    ReadClock read_clock_;
+    std::vector<double> read_ms_;
+    std::vector<std::vector<AccelSample>> taps_;
+    std::vector<AccelSample> last_window_;
+    /// Tone over its pull, of each accepted pluck whose pull stands within kPullGapDb.
+    std::vector<float> gaps_;
 
     /// Writes every resolved event to HELIX_BELT_CAPTURE_DIR when set;
     /// every method is a no-op otherwise. See belt_capture.h.

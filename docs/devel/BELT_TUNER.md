@@ -3,10 +3,12 @@
 Developer guide for the pluck-based belt-tension libraries: a belt plucked by hand is
 heard on Klipper's live accelerometer stream, and the belt's tone is read from its ringing.
 
-**Panel**: none. The pluck libraries back no UI, and no user can reach them. The Belt
-Tension screen users see is the driven-sweep comparison in `BELT_TENSION.md`, which shares
-two pieces with this code: `BeltStreamClient` and `evaluate_belt_gate`.
-**User guide**: none.
+**Panel**: Belt Tension's Pluck mode. Its Start screen offers two cards, Sweep
+(`BELT_TENSION.md`) and Pluck; the pluck mode is `BeltPluckController`
+(`ui_belt_pluck.h`) drawing `ui_xml/components/belt_pluck_view.xml`, hosted by
+`BeltTensionPanel` as view state PLUCK. Both modes share `BeltStreamClient` and
+`evaluate_belt_gate`.
+**User guide**: `docs/user/guide/calibration.md` § Plucking the Belts.
 
 The method follows [Chordata](https://github.com/HydrateFrequently/Chordata)
 (its belt engine, chordata_belts.py, GPL-3.0-or-later), whose values were set on its own recordings and
@@ -17,7 +19,8 @@ checked against a microphone. The port, stage by stage, and what is still to com
 
 ## Validation status
 
-**Read this before changing a threshold or wiring a UI to these libraries.**
+**Read this before changing a threshold.** The Pluck mode ships in 1.2 once a session
+beside Chordata itself on the Voron agrees with it.
 
 Everything here has been measured on **one machine**: the reference Voron 2.4 (300 mm,
 CB1, ADXL345 on the toolhead), in two sessions. Its fixtures are
@@ -31,7 +34,8 @@ CB1, ADXL345 on the toolhead), in two sessions. Its fixtures are
 What the 2026-11-30 session shows, end to end through `BeltListenSession`:
 
 - every pluck of both belts accepted, belt A at 78.8 to 79.7 Hz and B at 79.9 to 81.9;
-- the taps and three of the knocks refused;
+- the taps and three of the knocks refused, and the fourth, a double knock that reads as a
+  clear 86 Hz tone, left out of belt A's reading by the series;
 - nothing heard with the part fan (a CPAP blower) and bed fans at full: their lines sit at
   649 Hz and above, outside the band belts are read in.
 
@@ -39,13 +43,12 @@ What the 2026-11-30 session shows, end to end through `BeltListenSession`:
 
 - A run beside Chordata itself, on the same plucks.
 - A second machine, a belt far from 79 to 86 Hz, and a fan with a line inside the belt band.
-- A double knock (`knock_4`, two knocks 0.3 s apart) reads as a clear 86 Hz belt. Only
-  aggregation over the session can refuse it.
 - The K1's MIPS core has no timing yet (see CPU).
 
 ## Architecture
 
-No panel drives this chain; the unit tests do. Two pieces have users outside it:
+`BeltPluckController` drives this chain through `BeltPluckRun`; the unit tests drive it
+with recorded sessions. Two pieces have users outside it:
 
 - `evaluate_belt_gate()` (`belt_gating.h`) is the Belt Tension panel's Start gate: one
   ordered predicate chain to one user-facing reason string.
@@ -55,9 +58,14 @@ No panel drives this chain; the unit tests do. Two pieces have users outside it:
   preview (`BELT_TENSION.md` § Live preview) through `IAccelBatchSource`.
 
 ```
-BeltStreamClient (accelerometer batches)
-  |
-  +-> BeltListenSession             belt_listen_session.h
+BeltStreamClient (accelerometer batches), or MockPluckBatchSource under --test
+  |   (make_pluck_batch_source, live_sweep_preview.h)
+  v
+BeltPluckController (ui_belt_pluck.h)    the bp_* subjects; reads on the stream's
+  |                                      thread, publishes through a lifetime defer
+  +-> BeltPluckRun (belt_pluck_run.h)    quiet (3 s), taps (optional), belt A,
+        |                                belt B, compare (compare_pluck_belts)
+        +-> BeltListenSession           belt_listen_session.h
         Learns the background from a quiet recording first, and the toolhead's
         fingerprint from taps when there is one. One window per onset, kSkipS
         past it and kWindowS long; a window the next onset cuts short, or one
@@ -73,7 +81,9 @@ BeltStreamClient (accelerometer batches)
         |     its octave and knocks settled by how long each line rings.
         |
         +-> PluckAggregator         pluck_aggregator.h
-              Running median across accepted plucks.
+              The belt's reading: the mean of the latest plucks that agree within
+              1 Hz (3 at least, 5 at most). A pluck 5% from the group most agree
+              in, one stray, or one on the other belt's reading is left out.
 ```
 
 Supporting units: `BeltCaptureWriter` (`belt_capture.h`, gated on
@@ -99,18 +109,75 @@ telemetry).
   only with a clear 2F. A toolhead whose taps ring nothing is stiff, and is read without a
   fingerprint: the reference Voron's is.
 - **Ring time.** Each line is timed from the window's two halves. A clear tone dying within
-  0.2 s with no pull within 12 dB at 2F is a knock. The pick moves down an octave when half
-  of it rings 1.4x longer, up when it dies faster than twice it.
+  0.2 s with no pull within 12 dB at 2F is a knock; once five plucks have pulled weakly, the
+  gap follows them (their median plus 8 dB). The pick moves down an octave when half of it
+  rings 1.4x longer, up when it dies faster than twice it; when neither can be timed, a
+  near tie goes to the octave nearer the belt's last reading (the caller's, or the session's
+  own once it has one).
 - **Fine spectrum.** A zero-padded FFT (0.095 Hz steps at 3105 samples/s), the peak placed
   by parabolic interpolation on the log spectrum: two belts a few Hz apart are matched to a
   fraction of a Hz.
 
-## CPU
+## CPU and RAM
 
 On the reference CB1 (Allwinner H616): one `read_pluck` 93 ms, `learn_background` over 3 s
 of quiet 0.85 s, `learn_toolhead` from three taps 0.28 s. Each runs once per event, never
-per frame. `belt_dsp_probe` times one read on the board it runs on and gates the feature at
-`kMaxReadMs` (250 ms).
+per frame, on the stream's thread.
+
+Every board a release ships to, measured 2026-12-01 with the engine alone in a static binary
+(peak resident memory 1.4-2.5 MB) on idle printers, whatever screen each runs: 15 reads of one
+synthetic pluck per run. Each read is the thread's CPU time; "wall" is the slowest read by the
+clock, which counts time the board gave to other work. Every board read the same 79.10 Hz.
+
+| Board | Cores | Typical read | Slowest read | Slowest, wall | `learn_background` | Free RAM |
+|---|---|---|---|---|---|---|
+| Pi 5 | 4 | 7 ms | 7 ms | 7 ms | 0.05 s | 3.6 GB |
+| Voron V0 (Pi 4) | 4 | 14 ms | 14 ms | 14 ms | 0.1 s | 3.3 GB |
+| Snapmaker U1 | 4 | 27 ms | 29 ms | 29 ms | 0.2 s | 566 MB |
+| CB1 (reference Voron) | 4 | 34 ms | 35 ms | 35 ms | 0.3 s | 618 MB |
+| Pi 3B | 4 | 42 ms | 43 ms | 43 ms | 0.3 s | 543 MB |
+| K1C (MIPS) | 2 | 49 ms | 58 ms | 65 ms | 0.4 s | 131 MB |
+| AD5X (MIPS) | 2 | 58 ms | 61 ms | 82 ms | 0.5 s | 384 MB |
+| Creator 5 Pro (MIPS) | 2 | 58 ms | 67 ms | 69 ms | 0.5 s | 128 MB |
+| K2 Plus (ARMv7) | 2 | 69 ms | 71 ms | 71 ms | 0.6 s | 299 MB |
+| AD5M (ARMv7) | 2 | 76 ms | 76 ms | 77 ms | 0.7 s | 44 MB |
+| CC1 (ARMv7) | 2 | 77 ms | 86 ms | 117 ms | 0.7 s | 32 MB |
+
+The slowest board uses about a third of the 250 ms budget. The CC1 has the least memory to
+spare, twice the 16 MB floor.
+
+**The gate** (`belt_pluck_gate.h`), measured as the screensavers are, never guessed:
+
+- The budget for one read is the share of one core `saver_budget_share` gives a job beside
+  the UI, over one pluck every `kPluckEveryS` (1.5 s), capped at `kMaxReadMs` (250 ms):
+  150 ms on one core, 250 ms on two or more.
+- Times are the reading thread's CPU time (`read_thread_cpu_ns`), not the wall clock: the
+  budget is a share of a core, and time preempted by other work is not the read's.
+- `BeltPluckController` times `kProbeReads` (3) reads (`timed_probe_read_ms`) on the
+  stream's thread at the start of each session; the fastest counts, so one spike cannot
+  condemn the board. Over budget, the session stops with a message.
+- Every live pluck read is timed after that (`BeltListenSession::take_read_ms`): learning the
+  background (0.85 s on the CB1) or the toolhead is a one-off and never counts. More than
+  `kSlowReadsAllowed` (1) slow reads in a row stop the session the same way.
+- The time is stored at `/calibration/belt_pluck_read` with the board fingerprint and app
+  version (`MeasurementKey`). A stored time over budget disables **Pluck belts** with the
+  reason on the card and a **Measure again** button that forgets it; another board or
+  version measures again by itself.
+
+**The transform**: each spectrum is the window zero-padded to n points (0.1 Hz steps, 32768
+points at 3105 samples/s), but only the band's bins are used. `padded_bins` computes it as
+n / n2 transforms of n2 points, n2 the power of two that holds the window (2048 for a whole
+ring), one per bin residue, each on the window turned by that residue's phase; it keeps only
+the band's bins. That is a third of the work of one 32768-point transform, and the butterflies
+use real arithmetic, since `std::complex`'s product checks every result for inf and NaN.
+
+**RAM**: a read holds the window and one n2-point buffer (32 KB for a whole ring): x and y
+share a transform, then z takes a second. Measured on the desktop mock over two full sessions
+(quiet, taps, both belts, Compare, Done), resident memory against the same instance on Start:
+about 0.2 MB more while listening, and nothing still held after Done.
+Pluck mode allocates nothing until **Pluck belts**, frees the stream, run and session on
+every exit, and asks `NavigationManager::request_heap_trim()` to hand freed heap back. It
+refuses to start with less than `kPluckMinHeadroomMb` (16 MB) free (`pluck_memory_ok`).
 
 The spectrum pads to the next power of two past 0.1 Hz steps: 32768 points up to 3277
 samples/s, 65536 above it, so a sensor delivering more than that costs about twice the

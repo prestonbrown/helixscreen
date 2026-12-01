@@ -179,6 +179,19 @@ inline constexpr float kKnockTauS = 0.2f;
 /// A line at twice a fast-dying line this far under it (dB) is the knock's click, not
 /// a belt's pull.
 inline constexpr float kPullGapDb = 12.0f;
+/// A tone and its octave whose scores are this close (log1p units, as the pick is
+/// scored) are a tie, settled by the belt's last reading.
+inline constexpr float kOctaveTie = 0.7f;
+
+/// What a session knows about a belt that one pluck cannot tell.
+struct PluckHints {
+    /// This belt's last reading, 0 for none: between a tone and its octave that score
+    /// within kOctaveTie and ring alike, the one nearer it.
+    float prev_hz = 0.0f;
+    /// A clear tone dying within kKnockTauS with its pull further under it than this
+    /// (dB) is a knock.
+    float pull_gap_db = kPullGapDb;
+};
 /// A belt's tone rings at least this much longer than twice it: the pull goes with
 /// the swing squared, so it dies twice as fast. A pick whose half rings that much
 /// longer was the belt's 2F, and a pick that dies faster than twice it is no tone.
@@ -256,11 +269,12 @@ ToolheadPrint learn_toolhead(const std::vector<std::vector<AccelSample>>& taps, 
  * How long each line rings settles the octave: the pick moves down to half when that
  * rings kHarmonicTauRatio longer than the pick, and up to twice when the pick dies
  * faster than twice it; a pick that dies faster than twice it with nowhere to move is
- * no belt's tone and gives no reading.
+ * no belt's tone and gives no reading. When ring times can't tell, hints.prev_hz
+ * settles a near tie.
  */
 PluckReading read_pluck(const std::vector<AccelSample>& samples, float sample_rate, float target_hz,
                         const PluckBackground* background = nullptr,
-                        const ToolheadPrint* toolhead = nullptr);
+                        const ToolheadPrint* toolhead = nullptr, const PluckHints& hints = {});
 
 /// The band read_pluck computes for a target: the tone band and twice it, with a
 /// margin for the self-noise median.

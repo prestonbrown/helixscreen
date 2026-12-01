@@ -1078,16 +1078,12 @@ TEST_CASE("UpdateChecker lifecycle", "[update_checker][lifecycle]") {
     }
 }
 
-// [slow]: the thread-neutrality assertion below compares live_thread_count()
-// before and after, and that reads /proc/self/status "Threads:", which still
-// counts a thread the kernel has not finished reaping. A correctly JOINED libhv
-// loop therefore lingers in the count for a moment, so under the 96-way parallel
-// shard pool this reports 9 == 8 and reads as the very leak it exists to catch
-// (seen twice; passes 5/5 in isolation). Keeping it out of the parallel run
-// preserves what it is for - naming a regression at its source rather than as a
-// crash in an unrelated test (prestonbrown/helixscreen#1212) - without the false
-// positive. A condition-based wait for the count to settle would let it come
-// back into the default run.
+// [slow]: the thread-neutrality assertion below reads a process-wide count, so
+// a case sharing the fast tier's processes could start or end a thread of its
+// own between the two samples. It reads the settled count and bounds it from
+// above: a correctly joined libhv loop can stay listed for a moment while the
+// kernel reaps it, and one sample would read that as the very leak this case
+// exists to name at its source (prestonbrown/helixscreen#1212).
 TEST_CASE("UpdateChecker callback is optional", "[update_checker][callback][slow]") {
     // Hermetic by construction: no real network. The dev channel reads its
     // endpoint from the root-owned update_urls.json (settings.json's copy is
@@ -1148,7 +1144,9 @@ TEST_CASE("UpdateChecker callback is optional", "[update_checker][callback][slow
         // libhv's requests:: client spins up event-loop threads that outlive the
         // call, and an unjoined loop later fires on freed state and crashes an
         // unrelated test (prestonbrown/helixscreen#1212).
-        CHECK(helix::test::live_thread_count() == threads_before);
+        const int threads_added =
+            helix::test::settled_live_thread_count(threads_before) - threads_before;
+        CHECK(threads_added <= 0);
     }
 }
 
@@ -2457,6 +2455,8 @@ TEST_CASE("A reconnect during the restart hold keeps the sentinel of a successfu
             checker.settle_sentinel_after_connect(client);
         });
         UpdateCheckerTestAccess::set_status_hold_ms(checker, 0, 0);
+        // This child runs no main loop, so the worker's own restart is the one that fires.
+        UpdateCheckerTestAccess::set_restart_marshal_timeout_ms(checker, 0);
         UpdateCheckerTestAccess::do_install(checker, tarball);
         // The legacy sentinel lands at its configured path, never the host's /tmp.
         _exit(access(sentinel.c_str(), F_OK) != 0 ? 1 : access(legacy.c_str(), F_OK) != 0 ? 2 : 0);
@@ -4261,6 +4261,7 @@ TEST_CASE_METHOD(HelixTestFixture,
     // The download worker's half: install.sh has returned 0, publish the
     // terminal frames and hand the restart over.
     std::thread worker([&] {
+        // FIXED_TMP_OK: read-only input: the restart is a stand-in, nothing opens the directory
         UpdateCheckerTestAccess::finish_install_and_restart(checker, "/tmp/helix-test-install-root",
                                                             "9.9.9");
     });

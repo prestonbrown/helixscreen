@@ -1443,6 +1443,8 @@ class MoonrakerClientMock::Impl {
     /// set_belt_line_interval_ms() override, else one simulated second per
     /// hz_per_sec Hz shortened by the sim speed. Shared by both sweeps.
     [[nodiscard]] uint32_t sweep_line_interval_ms() const;
+    /// A console playback tick of @p base_ms at speed 1, shortened by the simulation speedup.
+    [[nodiscard]] uint32_t scaled_interval_ms(int base_ms) const;
 
     /**
      * @brief Dispatch TEST_RESONANCES response sequence

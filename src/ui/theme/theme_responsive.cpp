@@ -327,6 +327,33 @@ std::string dialog_max_width_value(int32_t ver_res) {
 }
 } // namespace
 
+namespace {
+struct LayoutResolution {
+    int32_t w = 0;
+    int32_t h = 0;
+    bool resolved = false;
+};
+
+LayoutResolution& layout_resolution() {
+    static LayoutResolution resolution;
+    return resolution;
+}
+
+void note_layout_resolution(int32_t w, int32_t h) {
+    layout_resolution() = LayoutResolution{w, h, true};
+}
+} // namespace
+
+bool theme_manager_layout_resolution(int32_t* w, int32_t* h) {
+    const LayoutResolution& resolution = layout_resolution();
+    if (!resolution.resolved) {
+        return false;
+    }
+    *w = resolution.w;
+    *h = resolution.h;
+    return true;
+}
+
 void theme_manager_register_responsive_spacing(lv_display_t* display) {
     int32_t hor_res = lv_display_get_horizontal_resolution(display);
     int32_t ver_res = lv_display_get_vertical_resolution(display);
@@ -342,6 +369,7 @@ void theme_manager_register_responsive_spacing(lv_display_t* display) {
         spdlog::warn("[Theme] Failed to get globals scope for spacing constants");
         return;
     }
+    note_layout_resolution(hor_res, ver_res);
 
     // Auto-discover and resolve every px token — including nav_width, which the
     // resolver gives its own horizontal ladder. Shared with the resize path so
@@ -451,6 +479,7 @@ bool theme_manager_refresh_layout_constants(lv_display_t* display) {
     lv_xml_component_scope_t* scope = lv_xml_component_get_scope("globals");
     if (!scope)
         return false;
+    note_layout_resolution(hor_res, ver_res);
     bool moved = false;
 
     // Update every responsive px token for the new size — nav_width included.

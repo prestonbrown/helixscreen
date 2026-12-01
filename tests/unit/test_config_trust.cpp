@@ -165,11 +165,15 @@ TEST_CASE_METHOD(HelixTestFixture, "UpdateChecker: untrusted update_urls.json fa
 }
 
 TEST_CASE("config_trust: log path roots", "[config-trust][log-path]") {
+    // FIXED_TMP_OK: read-only input: log_path_allowed only compares the string
     REQUIRE(helix::config_trust::log_path_allowed("/tmp/helix-screen.log"));
     REQUIRE(helix::config_trust::log_path_allowed("/var/log/helix-screen.log"));
     REQUIRE_FALSE(helix::config_trust::log_path_allowed("helix-screen.log"));
+    // FIXED_TMP_OK: read-only input: log_path_allowed only compares the string
     REQUIRE_FALSE(helix::config_trust::log_path_allowed("/tmp/helix-screen.txt"));
+    // FIXED_TMP_OK: read-only input: log_path_allowed only compares the string
     REQUIRE_FALSE(helix::config_trust::log_path_allowed("/tmp/../etc/helix-screen.log"));
+    // FIXED_TMP_OK: read-only input: log_path_allowed only compares the string
     REQUIRE_FALSE(helix::config_trust::log_path_allowed("/tmp/./helix-screen.log"));
     REQUIRE_FALSE(helix::config_trust::log_path_allowed("/proc/helix-screen.log"));
     // Short values must be refused, never throw: a 2-3 char path wraps the

@@ -110,10 +110,6 @@ constexpr const char* kGithubReleasesUrl =
 
 constexpr int kHttpTimeoutSeconds = 30;
 
-/// How long the download worker waits for the LVGL thread to run the queued
-/// restart before doing it itself. Must comfortably exceed one main-loop tick;
-/// the only thing it guards against is a main loop that is no longer running.
-constexpr int kRestartMarshalTimeoutMs = 5000;
 /// Where the "Update Rolled Back" notice waits until it has been seen.
 constexpr const char* kRollbackNoticeKey = "/update/rollback_notice";
 // The release the scheduler last installed successfully. It survives the restart the install
@@ -2300,6 +2296,7 @@ UpdateChecker::InstallPlan UpdateChecker::make_install_plan(const std::string& v
     plan.timeout_seconds = install_timeout_seconds_;
     plan.complete_hold_ms = complete_hold_ms_;
     plan.restart_hold_ms = restart_hold_ms_;
+    plan.restart_marshal_timeout_ms = restart_marshal_timeout_ms_;
     plan.stop_after_arm_for_test = stop_after_arm_for_test_;
     plan.machine_busy_hook = machine_busy_hook_;
     return plan;
@@ -2900,8 +2897,8 @@ void UpdateChecker::finish_install_and_restart(UpdateChecker* checker, const Ins
     // the main loop is gone (headless run, shutdown already underway). If the
     // marshalled call has not fired by the deadline, restart from here instead.
     // perform_update_restart() is once-only, so at most one of the two forks.
-    const auto deadline =
-        std::chrono::steady_clock::now() + std::chrono::milliseconds(kRestartMarshalTimeoutMs);
+    const auto deadline = std::chrono::steady_clock::now() +
+                          std::chrono::milliseconds(plan.restart_marshal_timeout_ms);
     while (!state->restart_initiated.load() && std::chrono::steady_clock::now() < deadline) {
         std::this_thread::sleep_for(std::chrono::milliseconds(20));
     }

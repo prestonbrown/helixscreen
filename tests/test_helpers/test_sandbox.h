@@ -21,6 +21,7 @@ namespace helix::test {
 /// Parent of every helix-tests run's sandbox, one directory per run named by its
 /// pid. One parent keeps the startup sweep a scan of this directory, never of
 /// /tmp, and keeps a dead run's leftovers to one place the next run can find.
+// FIXED_TMP_OK: read-only input here: each run's sandbox is a child of it named by the run's pid
 constexpr const char* kTestSandboxParent = "/tmp/helix-test-sandboxes";
 
 namespace detail {

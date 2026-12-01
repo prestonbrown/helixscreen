@@ -6,6 +6,7 @@
 #include "core/error_reporting.h"
 #include "helix_thread.h"
 #include "safe_log.h"
+#include "simulated_clock.h"
 #include "spdlog/spdlog.h"
 #include "wifi_country.h"
 #include "wifi_saved_config.h"
@@ -140,8 +141,9 @@ void WifiBackendMock::cancel_sim(std::atomic<bool>& active) {
 
 bool WifiBackendMock::sim_delay(const std::atomic<bool>& active, int delay_ms) {
     std::unique_lock<std::mutex> lock(sim_wait_mutex_);
-    sim_wait_cv_.wait_for(lock, std::chrono::milliseconds(delay_ms),
-                          [&active] { return !active.load(); });
+    sim_wait_cv_.wait_for(
+        lock, std::chrono::milliseconds(helix::sim::SimSpeed::global().shorten_wait_ms(delay_ms)),
+        [&active] { return !active.load(); });
     return active.load();
 }
 

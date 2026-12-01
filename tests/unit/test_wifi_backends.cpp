@@ -1,6 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "../../include/runtime_config.h"
 #include "../../include/wifi_backend.h"
 #include "../../include/wifi_backend_mock.h"
 #if !defined(__APPLE__) && !defined(__ANDROID__)
@@ -46,6 +47,12 @@
 class WiFiBackendTestFixture {
   public:
     WiFiBackendTestFixture() {
+        // The mock's 2 s scan and 2-3 s connect delays run at a tenth of their length: long
+        // enough that a stop() right after trigger_scan() still cancels one in flight.
+        auto* config = get_runtime_config();
+        original_speedup_ = config->sim_speedup;
+        config->sim_speedup = 10.0;
+
         // Create mock backend directly for testing
         backend = std::make_unique<WifiBackendMock>();
 
@@ -59,6 +66,7 @@ class WiFiBackendTestFixture {
         if (backend) {
             backend->stop();
         }
+        get_runtime_config()->sim_speedup = original_speedup_;
     }
 
     /**
@@ -115,6 +123,7 @@ class WiFiBackendTestFixture {
     std::unique_ptr<WifiBackend> backend;
 
     // Test state (protected by mutex for thread safety)
+    double original_speedup_ = 1.0;
     std::mutex event_mutex_;
     std::condition_variable event_cv_;
     int event_count = 0;
@@ -401,6 +410,15 @@ TEST_CASE_METHOD(WiFiBackendTestFixture, "Mock backend scan behavior",
 
 // Mock Backend Connection Tests
 
+// An open network strong enough that the mock never times its connection out, so a connect to it
+// ends in CONNECTED. (The strongest scan result can be a secured one the test has no password for.)
+static const WiFiNetwork* find_connectable_open_network(const std::vector<WiFiNetwork>& networks) {
+    auto it = std::find_if(networks.begin(), networks.end(), [](const WiFiNetwork& n) {
+        return !n.is_secured && n.signal_strength >= 20;
+    });
+    return it == networks.end() ? nullptr : &*it;
+}
+
 TEST_CASE_METHOD(WiFiBackendTestFixture, "Mock backend connection behavior",
                  "[network][backend][mock][connect][slow]") {
     SECTION("connect_network() fails when backend not running") {
@@ -465,15 +483,13 @@ TEST_CASE_METHOD(WiFiBackendTestFixture, "Mock backend connection behavior",
             notify_event();
         });
 
-        // Connect to first network (mock backend simulates 2-3s delay)
-        WiFiError result = backend->connect_network(networks[0].ssid, "test_password");
+        // The mock simulates a 2-3 s connect delay
+        const WiFiNetwork* open = find_connectable_open_network(networks);
+        REQUIRE(open != nullptr);
+        WiFiError result = backend->connect_network(open->ssid, "");
         REQUIRE(result.success()); // Connection initiated
 
-        // Wait for CONNECTED event with proper synchronization
-        bool connected = wait_for_event_count(1, 5000);
-
-        // Note: Mock has 5% chance of auth failure, might not always succeed
-        INFO("Got CONNECTED event: " << (connected ? "yes" : "no"));
+        REQUIRE(wait_for_event_count(1, 5000));
     }
 
     SECTION("disconnect_network() is safe when not connected") {
@@ -507,17 +523,16 @@ TEST_CASE_METHOD(WiFiBackendTestFixture, "Mock backend connection behavior",
             notify_event();
         });
 
-        backend->connect_network(networks[0].ssid, "test_password");
+        const WiFiNetwork* open = find_connectable_open_network(networks);
+        REQUIRE(open != nullptr);
+        REQUIRE(backend->connect_network(open->ssid, "").success());
 
-        // Wait for connection with proper synchronization
-        bool connected = wait_for_event_count(1, 5000);
+        REQUIRE(wait_for_event_count(1, 5000));
 
-        if (connected) {
-            status = backend->get_status();
-            REQUIRE(status.connected);
-            REQUIRE_FALSE(status.ssid.empty());
-            REQUIRE_FALSE(status.ip_address.empty());
-        }
+        status = backend->get_status();
+        REQUIRE(status.connected);
+        REQUIRE_FALSE(status.ssid.empty());
+        REQUIRE_FALSE(status.ip_address.empty());
     }
 }
 
@@ -635,8 +650,9 @@ TEST_CASE_METHOD(WiFiBackendTestFixture, "Backend timer cleanup",
         // Stop immediately (before scan completes)
         backend->stop();
 
-        // Wait to ensure scan thread is fully cleaned up
-        std::this_thread::sleep_for(std::chrono::milliseconds(3000));
+        // Three times the fixture's shortened 200 ms scan, so a scan that survived stop() would
+        // have fired by now.
+        std::this_thread::sleep_for(std::chrono::milliseconds(600));
 
         // Event should NOT fire (thread was canceled)
         REQUIRE(event_count == 0);

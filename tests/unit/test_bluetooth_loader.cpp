@@ -13,12 +13,6 @@
 
 using namespace helix::bluetooth;
 
-TEST_CASE("BluetoothLoader - no crash when plugin missing", "[bluetooth]") {
-    auto& loader = BluetoothLoader::instance();
-    // On dev machines without the .so, is_available() should not crash
-    REQUIRE_NOTHROW(loader.is_available());
-}
-
 TEST_CASE("BluetoothLoader - function pointers null when unavailable", "[bluetooth]") {
     auto& loader = BluetoothLoader::instance();
     if (!loader.is_available()) {

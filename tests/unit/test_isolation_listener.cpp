@@ -5,20 +5,22 @@
 //
 // Many flaky failures in the single-process test binary come from a test that
 // mutates PROCESS-GLOBAL state and never restores it: the working directory
-// (chdir) or the HELIX_DATA_DIR / HELIX_CONFIG_DIR env vars that drive
-// find_readable()/get_data_dir(). A later test in the same process then can't
+// (chdir) or an environment variable (HELIX_DATA_DIR and HELIX_CONFIG_DIR drive
+// find_readable()/get_data_dir()). A later test in the same process then can't
 // locate assets/config/* and fails with confusing "file not found" symptoms
 // (e.g. MacroManager returns 0 macros, default_layout.json falls back to
 // hardcoded anchors). These are invisible in isolation and shard-dependent in
 // CI.
 //
-// This listener captures CWD + the data/config env vars before each TEST_CASE
-// and reports any test that leaves them changed — pinpointing the leaking test
-// by name, deterministically, in a single run. It does not fail the run (so it
-// can also serve as a passive regression tripwire); grep stderr for
+// This listener captures CWD and every environment variable before each
+// TEST_CASE and reports any test that leaves them changed, pinpointing the
+// leaking test by name, deterministically, in a single run. It does not fail
+// the run: scripts/check_env_leaks.py reads the reports after a sweep's shards
+// and in the nightly, and any report fails it. grep stderr for
 // "[ISOLATION-LEAK]".
 
 #include "../helix_test_fixture.h"
+#include "../test_helpers/env_snapshot.h"
 #include "../test_helpers/live_thread_count.h"
 #include "../test_helpers/log_capture.h"
 #include "../test_helpers/thumbnail_processor_test_access.h"
@@ -58,11 +60,6 @@ std::string current_cwd() {
     std::array<char, 4096> buf{};
     const char* r = getcwd(buf.data(), buf.size());
     return r ? std::string(r) : std::string("<getcwd-failed>");
-}
-
-std::string env_or(const char* name) {
-    const char* v = std::getenv(name);
-    return v ? std::string(v) : std::string("<unset>");
 }
 
 // Live thread count for this process. A test that spawns a background thread
@@ -289,8 +286,7 @@ class IsolationListener : public Catch::EventListenerBase {
 
         name_ = info.name;
         cwd_ = current_cwd();
-        data_dir_ = env_or("HELIX_DATA_DIR");
-        config_dir_ = env_or("HELIX_CONFIG_DIR");
+        env_ = helix::test::env_snapshot();
 
         // lv_init() starts LVGL's software render thread, which lives until
         // lv_deinit(). Every case gets LVGL from CacheSandboxListener, and Catch2
@@ -317,17 +313,25 @@ class IsolationListener : public Catch::EventListenerBase {
     void testCaseEnded(Catch::TestCaseStats const& stats) override {
         record_progress("after", stats.testInfo->name);
 
-        // Report AND auto-heal: a leaked CWD / data-dir env breaks find_readable()
-        // for every later test in the process (cascading "file not found"
-        // failures). Restoring here makes that failure class structurally
-        // impossible even if a future test forgets to clean up, while the warning
-        // ensures the offending test still gets fixed at the source.
+        // Report AND auto-heal: a leaked CWD breaks find_readable() for every
+        // later test in the process (cascading "file not found" failures), and
+        // so does an environment variable left changed: every later case reads
+        // the leaky case's value, and which case runs later is the shard's
+        // choice. Restoring here makes both failure classes impossible even if a
+        // future test forgets to clean up, while the report ensures the
+        // offending test still gets fixed at the source.
         if (cwd_ != current_cwd()) {
             warn("cwd", cwd_, current_cwd());
             (void)chdir(cwd_.c_str());
         }
-        heal_env("HELIX_DATA_DIR", data_dir_);
-        heal_env("HELIX_CONFIG_DIR", config_dir_);
+        const std::vector<std::string> env_now = helix::test::env_snapshot();
+        if (const std::vector<std::string> changed = helix::test::env_changed(env_, env_now);
+            !changed.empty()) {
+            std::fprintf(stderr,
+                         "\n[ISOLATION-LEAK] test \"%s\" did not restore: %s (auto-healed)\n",
+                         name_.c_str(), join_names(changed).c_str());
+            helix::test::env_restore(env_, env_now);
+        }
 
         // A test that returns with callbacks still queued hands them to the NEXT
         // test: HelixTestFixture's ctor drains the queue before the new test
@@ -437,23 +441,19 @@ class IsolationListener : public Catch::EventListenerBase {
                      name_.c_str(), what, before.c_str(), after.c_str());
     }
 
-    void heal_env(const char* var, const std::string& before) {
-        std::string after = env_or(var);
-        if (before == after) {
-            return;
+    static std::string join_names(const std::vector<std::string>& names) {
+        std::string joined;
+        for (const auto& n : names) {
+            joined += joined.empty() ? "" : ", ";
+            joined += n;
         }
-        warn(var, before, after);
-        if (before == "<unset>") {
-            unsetenv(var);
-        } else {
-            setenv(var, before.c_str(), 1);
-        }
+        return joined;
     }
 
     std::string name_;
     std::string cwd_;
-    std::string data_dir_;
-    std::string config_dir_;
+    /// Every variable as it was before the case, as env_snapshot() writes it.
+    std::vector<std::string> env_;
     int threads_ = -1;
     /// Every thread the listener has already accounted for. Empty where the
     /// platform has no /proc, which turns the report back into count-only.

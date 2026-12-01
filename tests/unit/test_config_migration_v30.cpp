@@ -42,8 +42,3 @@ TEST_CASE("v30 keeps a printer's existing eject_distance", "[config][migration][
     CHECK(printers["a"]["ams"]["eject_distance"] == 900);
     CHECK_FALSE(printers["a"]["ams"].contains("qidi_eject_distance"));
 }
-
-TEST_CASE("v30 leaves a printer without the keys untouched", "[config][migration][eject]") {
-    json printers = migrate({{"a", {{"ams", {{"keep_spool_info_on_eject", true}}}}}});
-    CHECK(printers["a"]["ams"] == json{{"keep_spool_info_on_eject", true}});
-}

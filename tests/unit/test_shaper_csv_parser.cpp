@@ -150,6 +150,7 @@ TEST_CASE("X vs Y axis selection", "[shaper_csv]") {
 }
 
 TEST_CASE("Missing file returns empty data", "[shaper_csv]") {
+    // FIXED_TMP_OK: read-only input: the file does not exist
     auto data = parse_shaper_csv("/tmp/nonexistent_shaper_csv_test_file.csv", 'X');
 
     CHECK(data.frequencies.empty());
@@ -274,6 +275,7 @@ TEST_CASE("resonance CSV: per-chip columns are reported, not guessed", "[shaper_
 }
 
 TEST_CASE("resonance CSV: missing file", "[shaper_csv][belt]") {
+    // FIXED_TMP_OK: read-only input: the file does not exist
     auto d = parse_resonance_csv("/tmp/helix-no-such-resonances.csv");
     CHECK(d.error == ResonanceCsvError::MISSING);
 }

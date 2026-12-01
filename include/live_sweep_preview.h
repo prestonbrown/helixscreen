@@ -166,6 +166,11 @@ class IAccelBatchSource {
 /// through an unchanged BeltStreamClient.
 [[nodiscard]] std::unique_ptr<IAccelBatchSource> make_accel_batch_source(const SweepPlan& plan);
 
+/// The source Belt Tension's pluck mode listens on: the mock printer's scripted pluck
+/// session (MockPluckBatchSource) when RuntimeConfig::should_mock_moonraker(), else
+/// klippy's dump endpoint through an unchanged BeltStreamClient.
+[[nodiscard]] std::unique_ptr<IAccelBatchSource> make_pluck_batch_source();
+
 class LiveSweepPreview {
   public:
     enum class State {

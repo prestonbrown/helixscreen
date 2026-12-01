@@ -10,6 +10,7 @@
 #include "panel_widget_manager.h"
 #include "refresh_period_hold.h"
 #include "screen_hide_hold.h"
+#include "test_helpers/pending_object_deletes.h"
 #include "test_helpers/refresh_period_hold_test_access.h"
 #include "test_helpers/screen_hide_hold_test_access.h"
 #include "theme_manager.h"
@@ -110,11 +111,19 @@ void LVGLTestFixture::reclaim_display() {
         helix::theme_manager_init_subjects(s_display);
         return;
     }
-    // A subject can go stale with the pixels untouched - a scope that
-    // republished from moved geometry and restored only the pixels, or a
-    // direct subject write (tests/test_helpers/scoped_breakpoint.h). One
-    // subject read is cheap; disagreeing with the display-derived tier
-    // means the derived state needs the repaint.
+    // A scope that resized the display, refreshed the layout and then restored
+    // only the pixels (ScopedResolution under ScopedLayoutClass) leaves the
+    // tokens resolved for its size even when the tier is the same.
+    int32_t resolved_w = 0;
+    int32_t resolved_h = 0;
+    if (theme_manager_layout_resolution(&resolved_w, &resolved_h) &&
+        (resolved_w != kTestDisplayWidth || resolved_h != kTestDisplayHeight)) {
+        geometry_moved = true;
+    }
+    // A subject can go stale with the pixels untouched - a direct subject
+    // write (tests/test_helpers/scoped_breakpoint.h). One subject read is
+    // cheap; disagreeing with the display-derived tier means the derived
+    // state needs the repaint.
     if (!geometry_moved) {
         lv_subject_t* const bp = theme_manager_get_breakpoint_subject();
         if (bp == nullptr || bp->type != LV_SUBJECT_TYPE_INT) {
@@ -193,6 +202,14 @@ LVGLTestFixture::~LVGLTestFixture() {
         lv_obj_delete(m_test_screen);
         m_test_screen = nullptr;
     }
+
+    // The XML engine parks the branch a rebuilt <if> or <repeat> replaces on the
+    // top layer and frees it on the next LVGL tick, which nothing here runs.
+    // Left alone, every rebuild of every case stays for the rest of the process,
+    // and every later layout, refresh and subject change walks them all. Free
+    // them before the last drain, so whatever their delete handlers queue still
+    // lands.
+    helix::test::run_pending_object_deletes();
 
     // Per L053/L054: Drain pending callbacks before shutdown
     helix::ui::UpdateQueue::instance().drain();
