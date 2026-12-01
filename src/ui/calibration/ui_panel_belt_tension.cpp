@@ -464,12 +464,20 @@ lv_obj_t* BeltTensionPanel::create(lv_obj_t* parent) {
 
 void BeltTensionPanel::set_api(helix::IMoonrakerClient* client, IMoonrakerAPI* api) {
     client_ = client;
+    // Every open hands the API in again. The calibrator stays for the same API: it counts
+    // the motion still running on the printer, which a reopen must not forget.
+    if (calibrator_ && api == api_) {
+        return;
+    }
     api_ = api;
 
     calibrator_ = std::make_unique<helix::calibration::BeltTensionCalibrator>(api_);
     // A cancelled G28, settle or buzz still runs on the printer: the E-stop and the gate
     // follow it to its answer, not the panel.
     calibrator_->set_on_motion_settled([this]() {
+        if (!subjects_initialized_) {
+            return; // the answer outlived the panel's subjects
+        }
         refresh_holds();
         // A running sweep owns its own gate checks and refreshes it when it ends; a
         // refresh mid-run would end it over a stream socket the sweep does not need.
@@ -941,14 +949,16 @@ void BeltTensionPanel::handle_pluck_show_belt() {
     const uint32_t generation = ++pluck_settle_generation_;
     pluck_buzzing_ = true;
     refresh_holds();
-    auto done = [this, generation]() {
+    auto done = [this, generation, phase]() {
         if (!pluck_buzzing_ || generation != pluck_settle_generation_) {
             return;
         }
         pluck_buzzing_ = false;
         refresh_holds();
-        // The buzz rang the belt: forget anything it was heard as.
-        pluck_->restart_belt();
+        // The buzz rang the belt: forget anything it was heard as, unless Next moved on.
+        if (lv_subject_get_int(lv_xml_get_subject(nullptr, "bp_phase")) == phase) {
+            pluck_->restart_belt();
+        }
     };
     calibrator_->buzz_path(path, done, [done](const std::string& message) {
         spdlog::warn("[BeltTension] Show me: {}", message);

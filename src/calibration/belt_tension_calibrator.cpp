@@ -153,6 +153,18 @@ void BeltTensionCalibrator::measure_path(
 // settle() - home, then run the settling laps
 // ============================================================================
 
+namespace {
+
+/// Ends one counted motion when its answer's handler returns, after the state it stores.
+struct MotionEnd {
+    std::function<void()> end;
+    ~MotionEnd() {
+        end();
+    }
+};
+
+} // namespace
+
 void BeltTensionCalibrator::motion_begin() {
     motion_in_flight_.fetch_add(1);
 }
@@ -206,7 +218,7 @@ void BeltTensionCalibrator::settle(const BeltSettleInputs& inputs, std::function
                 plan.gcode,
                 lifetime_.bg_cb("BeltTensionCalibrator::settle_done",
                                 [this, generation, on_done]() {
-                                    motion_end();
+                                    const MotionEnd end{[this]() { motion_end(); }};
                                     if (generation != run_generation_)
                                         return;
                                     state_.store(State::IDLE);
@@ -215,7 +227,7 @@ void BeltTensionCalibrator::settle(const BeltSettleInputs& inputs, std::function
                                 }),
                 lifetime_.bg_cb("BeltTensionCalibrator::settle_error",
                                 [this, generation, on_error](const MoonrakerError& err) {
-                                    motion_end();
+                                    const MotionEnd end{[this]() { motion_end(); }};
                                     if (generation != run_generation_)
                                         return;
                                     state_.store(State::ERROR);
@@ -227,7 +239,7 @@ void BeltTensionCalibrator::settle(const BeltSettleInputs& inputs, std::function
                 /*caller_surfaces_errors=*/true);
         },
         [this, generation, on_error](const MoonrakerError& err) {
-            motion_end();
+            const MotionEnd end{[this]() { motion_end(); }};
             if (generation != run_generation_)
                 return;
             state_.store(State::ERROR);
@@ -258,7 +270,7 @@ void BeltTensionCalibrator::buzz_path(BeltPath path, std::function<void()> on_do
     spdlog::info("[BeltTension] Identifying path {}: {}", output_name(path), gcode);
 
     auto done = [this, generation, on_done]() {
-        motion_end();
+        const MotionEnd end{[this]() { motion_end(); }};
         if (generation != run_generation_)
             return;
         state_.store(State::IDLE);
@@ -269,7 +281,7 @@ void BeltTensionCalibrator::buzz_path(BeltPath path, std::function<void()> on_do
     api_->execute_gcode(gcode, lifetime_.bg_cb("BeltTensionCalibrator::buzz_done", done),
                         lifetime_.bg_cb("BeltTensionCalibrator::buzz_error",
                                         [this, generation, on_error](const MoonrakerError& err) {
-                                            motion_end();
+                                            const MotionEnd end{[this]() { motion_end(); }};
                                             if (generation != run_generation_)
                                                 return;
                                             state_.store(State::IDLE);

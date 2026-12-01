@@ -160,6 +160,13 @@ class BeltPanelFixture : public XMLTestFixture {
     BeltTensionPanel& panel() {
         return *panel_;
     }
+    /// Back, then open the panel again, as open_belt_tension_panel() does.
+    void reopen() {
+        panel_->on_deactivating(DeactivateReason::NavigateAway);
+        panel_->set_api(&client_, &api_);
+        panel_->on_activate();
+    }
+
     MoonrakerClientMock& mock() {
         return client_;
     }
@@ -3093,6 +3100,10 @@ TEST_CASE("Pluck belts settles the belts once and parks, then listens",
     CHECK(fx.state_int("bp_preparing") == 0);
 }
 
+namespace {
+std::vector<std::string> buzz_lines(BeltPanelFixture& fx); // defined with the identify cases
+} // namespace
+
 /// Anything that moves the head: a home, or a settle's laps.
 static bool sent_motion(BeltPanelFixture& fx) {
     for (const auto& g : fx.mock().gcode_script_history()) {
@@ -3151,6 +3162,8 @@ TEST_CASE("After Cancel the gate stays shut until the motion already sent answer
     REQUIRE(fx.pump_until([&] { return fx.panel().pluck().listening(); }, 10000));
     // Show me sends its buzz at once; Cancel then stops listening for its answer.
     fx.panel().handle_pluck_show_belt();
+    REQUIRE_FALSE(buzz_lines(fx).empty());
+    REQUIRE(fx.state_int("bt_can_start") == 0);
     lv_obj_send_event(named(fx, "bp_btn_cancel"), LV_EVENT_CLICKED, nullptr);
     CHECK(fx.state_int("belt_tension_state") ==
           static_cast<int>(BeltTensionPanel::ViewState::START));
@@ -3158,12 +3171,26 @@ TEST_CASE("After Cancel the gate stays shut until the motion already sent answer
     REQUIRE(fx.pump_until([&] { return fx.state_int("bt_can_start") == 1; }, 10000));
 }
 
-TEST_CASE("Pluck belts after a cancelled settle settles once and listens",
+TEST_CASE("Reopening the panel mid-motion keeps the gate shut until the motion answers",
+          "[belt][panel][pluck_view]") {
+    BeltPanelFixture fx;
+    REQUIRE(fx.wait_gate_open());
+    lv_obj_send_event(named(fx, "btn_pluck"), LV_EVENT_CLICKED, nullptr);
+    REQUIRE(fx.pump_until([&] { return fx.panel().pluck().listening(); }, 10000));
+    fx.panel().handle_pluck_show_belt();
+    REQUIRE_FALSE(buzz_lines(fx).empty());
+    fx.reopen();
+    CHECK(fx.state_int("bt_can_start") == 0);
+    REQUIRE(fx.pump_until([&] { return fx.state_int("bt_can_start") == 1; }, 10000));
+}
+
+TEST_CASE("Pluck belts after a settle cancelled during its probe-point query settles once",
           "[belt][panel][pluck_view]") {
     BeltPanelFixture fx;
     REQUIRE(fx.wait_gate_open());
     fx.mock().clear_gcode_script_history();
     lv_obj_send_event(named(fx, "btn_pluck"), LV_EVENT_CLICKED, nullptr);
+    REQUIRE(fx.state_int("bp_preparing") == 1);
     lv_obj_send_event(named(fx, "bp_btn_cancel_preparing"), LV_EVENT_CLICKED, nullptr);
     REQUIRE(fx.pump_until([&] { return fx.state_int("bt_can_start") == 1; }, 10000));
     fx.mock().clear_gcode_script_history();
@@ -4433,7 +4460,7 @@ TEST_CASE("Show me buzzes the motor of the belt being plucked", "[belt][panel][p
         fx.panel().handle_pluck_show_belt();
         REQUIRE(fx.pump_until([&] { return !buzz_lines(fx).empty(); }, 5000));
         CHECK(buzz_lines(fx).front() == stepper);
-        fx.pump_ms(1000);
+        REQUIRE(fx.pump_until([&] { return fx.state_int("bt_can_start") == 1; }, 5000));
     }
 }
 

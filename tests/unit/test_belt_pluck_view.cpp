@@ -243,8 +243,9 @@ struct BeltAFixture : PluckViewFixture {
 
 } // namespace
 
+// Slow: it plays the quiet and the taps through a whole session.
 TEST_CASE("Learning the background and the toolhead is never timed as a read",
-          "[belt][pluck_view][pluck_gate]") {
+          "[belt][pluck_view][pluck_gate][slow]") {
     BeltAFixture fx({});
     REQUIRE(PluckViewFixture::num("bp_phase") == 2);
     // Only the probe's reads touched the clock.
@@ -315,8 +316,9 @@ TEST_CASE("pluck_chip_view shows a reading for kept and left-out plucks only",
     CHECK(helix::ui::pluck_chip_view({PluckChip::Kind::NO_TONE, 0.0f}).kind == 6);
 }
 
+// Slow: it loads every language's catalog.
 TEST_CASE("Every line the pluck view writes fits its buffer in every language",
-          "[belt][pluck_view]") {
+          "[belt][pluck_view][slow]") {
     // Each translated line with the buffer it goes into; 16 bytes over for its numbers.
     struct Line {
         const char* key;
