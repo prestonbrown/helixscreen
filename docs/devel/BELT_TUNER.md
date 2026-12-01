@@ -167,9 +167,17 @@ helps all three. The CC1 also has the least memory to spare, twice the 16 MB flo
   reason on the card and a **Measure again** button that forgets it; another board or
   version measures again by itself.
 
-**RAM**: a read holds one transform, n complex doubles (512 KB at 3105 samples/s): x and y
-share it, then z reuses it. Measured on the desktop mock against a control run that sat on
-Start for the same time: about 1.1 MB more while listening, 0.8 MB still held after Done.
+**The transform**: each spectrum is the window zero-padded to n points (0.1 Hz steps, 32768
+points at 3105 samples/s), but only the band's bins are used. `padded_bins` computes it as
+n / n2 transforms of n2 points, n2 the power of two that holds the window (2048 for a whole
+ring), one per bin residue, each on the window turned by that residue's phase; it keeps only
+the band's bins. That is a third of the work of one 32768-point transform, and the butterflies
+use real arithmetic, since `std::complex`'s product checks every result for inf and NaN.
+
+**RAM**: a read holds the window and one n2-point buffer (32 KB for a whole ring): x and y
+share a transform, then z takes a second. Measured on the desktop mock with a 32768-point
+buffer (512 KB), against a control run that sat on Start for the same time: about 1.1 MB more
+while listening, 0.8 MB still held after Done; the smaller buffer only lowers that.
 Pluck mode allocates nothing until **Pluck belts**, frees the stream, run and session on
 every exit, and asks `NavigationManager::request_heap_trim()` to hand freed heap back. It
 refuses to start with less than `kPluckMinHeadroomMb` (16 MB) free (`pluck_memory_ok`).
