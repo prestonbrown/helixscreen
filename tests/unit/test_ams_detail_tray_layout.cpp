@@ -2457,7 +2457,7 @@ TEST_CASE("The environment pill stands in the labels' row right-justified, whole
     CHECK((out.x1 == before.x1 && out.y1 == before.y1));
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "The bypass spool's drawn area is its box and its shown label",
+TEST_CASE_METHOD(XMLTestFixture, "The bypass spool's drawn area is its box and its shown label",
                  "[ams][tray]") {
     lv_obj_t* parent = lv_obj_create(test_screen());
     lv_obj_set_size(parent, 480, 272);
