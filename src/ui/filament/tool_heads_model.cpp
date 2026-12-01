@@ -454,11 +454,17 @@ void ToolHeadsModel::publish() {
     const auto& ts = ToolState::instance();
     const auto& all_heads = ts.physical_heads();
     for (int i = 0; i < heads; ++i) {
-        // What the head is loaded with is what the tool it stands for draws.
-        const int tool =
-            all_heads[static_cast<size_t>(i)].representative_tool(ts.active_tool_index());
+        // What the head is loaded with is what the tool it stands for draws. A
+        // head several lanes feed holds only the active or seated one; with
+        // neither it holds nothing, and its first lane's color is not its own.
+        const PhysicalHead& head = all_heads[static_cast<size_t>(i)];
+        const int active = ts.active_tool_index();
+        const bool holds_nothing =
+            head.tool_indices.size() > 1 && !head.holds_tool(active) && head.seated_tool < 0;
         HeadFilament& f = filament_[static_cast<size_t>(i)];
-        f = read_filament(ts.tools()[static_cast<size_t>(tool)]);
+        if (!holds_nothing) {
+            f = read_filament(ts.tools()[static_cast<size_t>(head.representative_tool(active))]);
+        }
         copy_string_if_changed(s_seg_temp.at(i), head_temp_text(i).c_str());
         set_int_if_changed(s_seg_has_color.at(i), f.has_color ? 1 : 0);
         if (f.has_color) {
