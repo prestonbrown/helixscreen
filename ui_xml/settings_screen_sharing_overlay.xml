@@ -23,9 +23,10 @@
                             description="Let a browser tap and drag on this screen"
                             subject="settings_remote_screen_control" callback="on_remote_control_changed"
                             disabled="settings_remote_screen_enabled" disabled_ref_value="0"/>
-        <!-- Pairing: only when the server faces the LAN with nothing in front of it -->
+        <!-- Pairing: only when the server faces the LAN with nothing in front of it. Web Setup needs a
+             paired browser whether or not control is on. -->
         <lv_obj name="container_remote_pairing" width="100%" style_pad_all="0" scrollable="false" flex_flow="column">
-          <bind_flag_if cond="remote_screen_lan_mode eq 0 or settings_remote_screen_control eq 0" flag="hidden"/>
+          <bind_flag_if cond="remote_screen_lan_mode eq 0" flag="hidden"/>
           <setting_info_row name="row_remote_pair_code"
                             label="Pairing Code" icon="link" bind_value="remote_screen_pair_code"/>
           <setting_action_row name="row_remote_forget"

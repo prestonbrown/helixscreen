@@ -10,6 +10,8 @@ Useful when:
 
 Both sharing and control are **off** until you turn them on, on the printer itself.
 
+While sharing is on you can also arrange the home screen from your browser: see [Web Setup](web-setup.md).
+
 If HelixScreen controls more than one printer, each printer keeps its own Screen Sharing settings. Turning sharing on while one printer is selected shares the screen with that printer's Mainsail or Fluidd only. Switching to another printer uses that printer's settings, so the screen stops being shared if sharing is off there.
 
 ![HelixScreen in a desktop browser](../../images/user/screen-sharing-browser.png)
@@ -26,7 +28,7 @@ If HelixScreen controls more than one printer, each printer keeps its own Screen
 
 ![Screen Sharing settings](../../images/user/screen-sharing-settings.png)
 
-On some printers a **Pairing Code** row and a **Forget Paired Browsers** row appear once **Allow Remote Control** is on. See [Two ways it works](#two-ways-it-works) below for which printers, and why.
+On some printers a **Pairing Code** row and a **Forget Paired Browsers** row appear once **Share Screen** is on. A browser needs the code to control the screen or to use [Web Setup](web-setup.md). See [Two ways it works](#two-ways-it-works) below for which printers, and why.
 
 > The **Screen Sharing** row is hidden on printers whose own firmware already shares the screen, such as the Snapmaker U1 with its stock screen page. Use that instead.
 >
