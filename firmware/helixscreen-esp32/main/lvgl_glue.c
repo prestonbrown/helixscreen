@@ -20,6 +20,7 @@
 #include "ktouch.h"
 #include "lvgl.h"
 #include "ota_health.h"
+#include "ota_update_esp.h"
 #include "serial_snapshot.h"
 #include "soc/lcd_cam_struct.h"
 #include "src/xml/lv_xml.h"
@@ -644,6 +645,7 @@ static void* ui_thread_main(void* arg) {
             s_ui_tick();
         }
         serial_snapshot_poll();
+        ota_update_poll();
         vTaskDelay(pdMS_TO_TICKS(delay < 5 ? 5 : delay > 50 ? 50 : delay));
     }
     return NULL;

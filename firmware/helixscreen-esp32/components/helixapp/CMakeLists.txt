@@ -85,7 +85,8 @@ set(LOCAL_SRCS
     wifi_backend_esp.cpp
     wall_clock_esp.cpp
     lan_sweep_esp.cpp
-    provisioning_esp.cpp)
+    provisioning_esp.cpp
+    ota_update_esp.cpp)
 
 idf_component_register(
     SRCS ${APP_SRCS} ${MOCK_SRCS} ${LOCAL_SRCS}
@@ -96,8 +97,9 @@ idf_component_register(
     # (app_boot.cpp, Task 8) brings up the WiFi station before connecting.
     # esp_http_server: Task 14's provisioning captive portal (provisioning_esp.cpp).
     # esp_littlefs: erase-ahead on the settings partition (cfg_erase_ahead.cpp).
+    # app_update: the over-the-air update's slot writes (ota_update_esp.cpp).
     PRIV_REQUIRES pthread esp_timer esp_wifi esp_netif esp_event nvs_flash esp_http_server
-                  esp_littlefs)
+                  esp_littlefs app_update)
 
 # The PCH -include is C++-only: font/image .c sources compile as plain C.
 target_compile_options(${COMPONENT_LIB} PRIVATE

@@ -7,7 +7,8 @@
 // at panel coordinates. "notes": every notification since boot as "NOTE:" lines.
 // "stack": the UI thread's stack high-water mark, internal/PSRAM heap and the
 // LVGL image cache's fill as one "STACK:" line, then each FreeRTOS task's
-// stack high-water mark and size on "TASK:" lines.
+// stack high-water mark and size on "TASK:" lines. "ota stable|beta|dev": install the
+// channel's newer release over the air (ota_update_esp.h).
 // scripts/esp32_serial_snapshot.py drives snap and tap and writes a PNG.
 
 #ifdef __cplusplus
