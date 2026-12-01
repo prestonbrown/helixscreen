@@ -5,6 +5,7 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_fixtures.h"
+#include "../test_helpers/sample_checks.h"
 #include "core/subject.h"
 #include "display_settings_manager.h"
 #include "helix-xml/src/xml/lv_xml.h"
@@ -176,14 +177,23 @@ TEST_CASE("humidity_drop: the wave stays within its amplitude and repeats each d
     const DropShape s = fit_drop(64, 64);
     const float level = 30.0f;
     const float a = 2.0f;
+    helix::test::SampleChecks samples;
+    std::size_t columns = 0;
     for (float x = 0; x < 64; x += 0.25f) {
         const float y = wave_y(s, level, a, 0.3f, x);
-        CHECK(y >= level - a - 1e-4f);
-        CHECK(y <= level + a + 1e-4f);
-        CHECK(wave_y(s, level, a, 0.3f, x + 2.0f * s.r) == Catch::Approx(y).margin(1e-3));
+        const std::string label = "x " + std::to_string(x);
+        ++columns;
+        SAMPLE_CHECK(samples, y >= level - a - 1e-4f, label);
+        SAMPLE_CHECK(samples, y <= level + a + 1e-4f, label);
+        SAMPLE_CHECK(samples,
+                     wave_y(s, level, a, 0.3f, x + 2.0f * s.r) == Catch::Approx(y).margin(1e-3),
+                     label);
         // Seamless as the phase wraps.
-        CHECK(wave_y(s, level, a, 0.3f + 6.2831853f, x) == Catch::Approx(y).margin(1e-3));
+        SAMPLE_CHECK(samples,
+                     wave_y(s, level, a, 0.3f + 6.2831853f, x) == Catch::Approx(y).margin(1e-3),
+                     label);
     }
+    samples.done(columns * 4);
     // The phase moves it: some column reads differently a quarter turn later.
     CHECK(wave_y(s, level, a, 0.0f, s.cx) != Catch::Approx(wave_y(s, level, a, 1.57f, s.cx)));
     CHECK(back_phase(0.0f) != Catch::Approx(0.0f));
