@@ -858,9 +858,18 @@ void AmsBackendMultiAce::advance_pending_load() {
     if (!dropped.empty()) {
         spdlog::warn("{} Not loading ACE {} bay {} into head {}: {}", backend_log_tag(),
                      pending.bay.first + 1, pending.bay.second + 1, pending.head + 1, dropped);
-        emit_event(kEventError,
-                   fmt::format("ACE {} bay {} was not loaded: {}", pending.bay.first + 1,
-                               helix::ui::lane_number(pending.bay.second), dropped));
+        std::string unit_name;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            const int pos = unit_position_locked(pending.bay.first);
+            multiace::Unit gone;
+            gone.idx = pending.bay.first;
+            gone.place = pending.bay.first;
+            unit_name =
+                multiace::unit_display_name(pos >= 0 ? units_[static_cast<size_t>(pos)] : gone);
+        }
+        emit_event(kEventError, fmt::format("{} bay {} was not loaded: {}", unit_name,
+                                            helix::ui::lane_number(pending.bay.second), dropped));
         return;
     }
     spdlog::info("{} Head {} is empty; loading ACE {} bay {}", backend_log_tag(), pending.head + 1,

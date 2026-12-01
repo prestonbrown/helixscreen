@@ -303,7 +303,7 @@ TEST_CASE_METHOD(MultiAceFixture, "head mode shows each ACE as a hub into its he
     for (int k = 0; k < 4; ++k) {
         const AmsUnit& u = info.units[static_cast<size_t>(k + 1)];
         CHECK(u.unit_index == k + 1);
-        CHECK(u.name == "ACE " + std::to_string(k + 1));
+        CHECK(u.name == "MMU " + std::to_string(k + 1));
         CHECK(u.first_slot_global_index == multiace::bay_global(k, 0));
         CHECK(u.topology == PathTopology::HUB);
         CHECK(b.get_unit_topology(k + 1) == PathTopology::HUB);
@@ -346,10 +346,10 @@ TEST_CASE_METHOD(MultiAceFixture, "an emptied place shows no unit and the rest k
     const AmsSystemInfo info = b.get_system_info();
 
     REQUIRE(info.units.size() == 4);
-    CHECK(info.units[1].name == "ACE 1");
-    CHECK(info.units[2].name == "ACE 3");
+    CHECK(info.units[1].name == "MMU 1");
+    CHECK(info.units[2].name == "MMU 3");
     CHECK(info.units[2].first_slot_global_index == multiace::bay_global(2, 0));
-    CHECK(info.units[3].name == "CFS 4");
+    CHECK(info.units[3].name == "MMU 4");
 
     // The emptied place's bays feed no head and cannot be loaded.
     CHECK_FALSE(b.head_for_slot(multiace::bay_global(1, 0)).has_value());
@@ -1086,7 +1086,7 @@ TEST_CASE_METHOD(MultiAceFixture, "a dropped bay load counts bays and heads as t
     b.frame(feed_frame(0, "preload_finish"));
     REQUIRE(b.errors.size() == 1);
     CHECK(b.errors[0] ==
-          "ACE 1 bay 1 was not loaded: toolhead 0 did not empty in time after its unload");
+          "MMU 1 bay 1 was not loaded: toolhead 0 did not empty in time after its unload");
 }
 
 TEST_CASE_METHOD(MultiAceFixture, "a dropped bay load says so", "[multiace]") {
@@ -1101,7 +1101,7 @@ TEST_CASE_METHOD(MultiAceFixture, "a dropped bay load says so", "[multiace]") {
         b.answer_ok();
         b.frame(feed_frame(0, "preload_finish"));
         REQUIRE(b.errors.size() == 1);
-        CHECK(b.errors[0].find("ACE 1 bay 2 was not loaded") == 0);
+        CHECK(b.errors[0].find("MMU 1 bay 2 was not loaded") == 0);
         // Dropped for good: a later empty frame sends nothing.
         b.frame(json{{"ace", {{"head_source", json::object()}}}});
         CHECK(b.sent.size() == 1);
@@ -1242,9 +1242,9 @@ TEST_CASE_METHOD(MultiAceFixture, "an ACE-fed head's upstream caption names its 
     const AmsSystemInfo info = b.get_system_info();
 
     CHECK(helix::ui::upstream_lane_caption(info, b, 0) ==
-          std::string("ACE 1 ") + helix::ui::kUnitSeparator + " 1");
+          std::string("MMU 1 ") + helix::ui::kUnitSeparator + " 1");
     CHECK(helix::ui::upstream_lane_caption(info, b, 2) ==
-          std::string("ACE 3 ") + helix::ui::kUnitSeparator + " 4");
+          std::string("MMU 3 ") + helix::ui::kUnitSeparator + " 4");
     // An unrouted head and a bay have no upstream to name.
     CHECK(helix::ui::upstream_lane_caption(info, b, 1).empty());
     CHECK(helix::ui::upstream_lane_caption(info, b, multiace::bay_global(0, 0)).empty());
@@ -1645,4 +1645,16 @@ TEST_CASE_METHOD(MultiAceFixture, "a routed head activates the spool linked to i
     CHECK(spool_to_activate(&b, 1) == 77);
     CHECK(spool_to_activate(&b, bay) == 77);
     CHECK(spool_to_activate(&b, 0) == 0);
+}
+
+TEST_CASE_METHOD(MultiAceFixture, "each unit is named by its place unless the user named it",
+                 "[multiace][capture]") {
+    CapturingMultiAce b;
+    b.frame(ace_frame("capture_run2_idle.json"));
+    const AmsSystemInfo info = b.get_system_info();
+    REQUIRE(info.units.size() == 5);
+    CHECK(info.units[1].name == "Upper");
+    CHECK_FALSE(info.units[2].connected); // assigned, unplugged
+    CHECK(info.units[3].name == "MMU 3"); // an ACE Pro
+    CHECK(info.units[4].name == "MMU 4"); // a CFS Nano
 }
