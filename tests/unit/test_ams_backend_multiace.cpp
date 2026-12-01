@@ -1533,3 +1533,51 @@ TEST_CASE_METHOD(MultiAceFixture, "a captured load routes its head and the unloa
         CHECK(b.sent.empty());
     }
 }
+
+// Presentation of the heads
+
+TEST_CASE_METHOD(MultiAceFixture, "while the engine feeds the heads they are toolheads",
+                 "[multiace][capture]") {
+    using helix::ui::LaneNoun;
+    const std::string toolheads = helix::ui::noun_text_plural(LaneNoun::Toolhead);
+    const auto nouns = [](const CapturingMultiAce& b) {
+        std::array<LaneNoun, 4> out{};
+        for (int h = 0; h < 4; ++h) {
+            out[static_cast<size_t>(h)] = b.lane_noun_for(h);
+        }
+        return out;
+    };
+    constexpr auto T = LaneNoun::Toolhead;
+    constexpr auto F = LaneNoun::Feeder;
+
+    SECTION("no head on its feeder") {
+        CapturingMultiAce b;
+        b.frame(ace_frame("capture_run1_idle.json"));
+        const AmsSystemInfo info = b.get_system_info();
+        CHECK(info.units[0].display_name == toolheads);
+        CHECK(nouns(b) == std::array<LaneNoun, 4>{T, T, T, T});
+        CHECK(b.lane_noun_for(multiace::bay_global(1, 2)) == LaneNoun::Slot);
+        CHECK(helix::ui::backend_lane_label(b, 0) == helix::ui::lane_label(T, 0));
+    }
+    SECTION("multi mode: a manual head is on its side feeder") {
+        CapturingMultiAce b;
+        b.frame(ace_frame("multi_mode_2ace.json"));
+        CHECK(b.get_system_info().units[0].display_name == toolheads);
+        CHECK(nouns(b) == std::array<LaneNoun, 4>{T, T, T, F});
+    }
+    SECTION("head mode: the feeder heads") {
+        CapturingMultiAce b;
+        b.frame(ace_frame("head_mode_2ace_2feeder.json"));
+        CHECK(nouns(b) == std::array<LaneNoun, 4>{T, T, F, F});
+    }
+    SECTION("the plain U1: the SnapSwap's feeders") {
+        CapturingMultiAce b;
+        CHECK(b.get_system_info().units[0].display_name == "SnapSwap");
+        CHECK(nouns(b) == std::array<LaneNoun, 4>{F, F, F, F});
+
+        b.frame(ace_frame("capture_run1_idle.json"));
+        b.frame(json{{"ace", {{"mode", "normal"}}}});
+        CHECK(b.get_system_info().units[0].display_name == "SnapSwap");
+        CHECK(nouns(b) == std::array<LaneNoun, 4>{F, F, F, F});
+    }
+}

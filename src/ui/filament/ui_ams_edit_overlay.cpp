@@ -19,6 +19,7 @@
 #include "ui_utils.h"
 
 #include "ams_backend.h"
+#include "ams_lane_nouns.h"
 #include "ams_state.h"
 #include "ams_tag_reading.h"
 #include "app_globals.h"
@@ -117,7 +118,10 @@ std::string editor_lane_label(int slot_index) {
     if (slot_index == -2) {
         return lv_tr("External Filament");
     }
-    return helix::ui::active_tool_lane_label(helix::ui::active_lane_noun(), slot_index);
+    const AmsBackend* backend = AmsState::instance().get_backend();
+    return helix::ui::active_tool_lane_label(backend ? helix::lane_noun_for(*backend, slot_index)
+                                                     : helix::ui::active_lane_noun(),
+                                             slot_index);
 }
 
 /// The Clear Lane confirmation. Its buttons are XML callbacks

@@ -17,6 +17,7 @@
 
 #include "ams_backend.h"
 #include "ams_dryer.h"
+#include "ams_lane_nouns.h"
 #include "ams_shared_spool_lanes.h"
 #include "ams_state.h"
 #include "ams_types.h"
@@ -230,13 +231,13 @@ void AmsOverviewPanel::refresh_units() {
         // Unit count changed - rebuild all cards
         spdlog::debug("[{}] Unit count changed {} -> {}, rebuilding cards", get_name(),
                       old_unit_count, new_unit_count);
-        create_unit_cards(info, backend->lane_noun());
+        create_unit_cards(info, *backend);
     } else {
         // Same number of units - update existing cards in place. unit_cards_ is in
         // DISPLAY order (see create_unit_cards), so each card names its own unit.
         for (auto& uc : unit_cards_) {
             if (uc.unit_index >= 0 && uc.unit_index < new_unit_count)
-                update_unit_card(uc, info.units[uc.unit_index], backend->lane_noun());
+                update_unit_card(uc, info.units[uc.unit_index], *backend);
         }
     }
 
@@ -440,7 +441,7 @@ void AmsOverviewPanel::on_cards_row_resized(lv_event_t* e) {
         self->on_state_changed("[AmsOverviewPanel] cards row resized");
 }
 
-void AmsOverviewPanel::create_unit_cards(const AmsSystemInfo& info, helix::ui::LaneNoun noun) {
+void AmsOverviewPanel::create_unit_cards(const AmsSystemInfo& info, const AmsBackend& backend) {
     if (!cards_row_) {
         return;
     }
@@ -590,7 +591,9 @@ void AmsOverviewPanel::create_unit_cards(const AmsSystemInfo& info, helix::ui::L
         uc.display_name = helix::ui::unit_display_name(unit, i);
         helix::ui::set_row_label_text(uc.card, "unit_name", uc.display_name.c_str());
 
-        set_slot_count_label(uc.slot_count_label, noun, unit.slot_count);
+        set_slot_count_label(uc.slot_count_label,
+                             helix::lane_noun_for(backend, unit.first_slot_global_index),
+                             unit.slot_count);
 
         // Create the mini bars for this unit (dynamic — slot count varies)
         create_mini_bars(uc, unit);
@@ -615,7 +618,7 @@ void AmsOverviewPanel::create_unit_cards(const AmsSystemInfo& info, helix::ui::L
 }
 
 void AmsOverviewPanel::update_unit_card(UnitCard& card, const AmsUnit& unit,
-                                        helix::ui::LaneNoun noun) {
+                                        const AmsBackend& backend) {
     if (!card.card) {
         return;
     }
@@ -647,7 +650,9 @@ void AmsOverviewPanel::update_unit_card(UnitCard& card, const AmsUnit& unit,
         }
     }
 
-    set_slot_count_label(card.slot_count_label, noun, unit.slot_count);
+    set_slot_count_label(card.slot_count_label,
+                         helix::lane_noun_for(backend, unit.first_slot_global_index),
+                         unit.slot_count);
 
     if (card.error_badge) {
         bool animate = DisplaySettingsManager::instance().get_animations_enabled();

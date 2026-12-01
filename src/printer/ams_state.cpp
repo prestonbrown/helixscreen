@@ -18,6 +18,7 @@
 #include "ams_dryer.h"
 #include "ams_feeder_control.h"
 #include "ams_lane_faults.h"
+#include "ams_lane_nouns.h"
 #include "ams_lane_state.h"
 #include "ams_print_area_intrusion.h"
 #include "ams_runout_grace.h"
@@ -2627,7 +2628,8 @@ void AmsState::finish_tag_spool_link(int slot_index, int spool_id,
     if (!backend) {
         return;
     }
-    const std::string lane = helix::ui::active_tool_lane_label(backend->lane_noun(), slot_index);
+    const std::string lane =
+        helix::ui::active_tool_lane_label(helix::lane_noun_for(*backend, slot_index), slot_index);
     if (!spool) {
         // A spool seated across a restart warned when it was put in.
         if (!inserted) {
