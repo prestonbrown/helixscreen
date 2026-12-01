@@ -1005,9 +1005,8 @@ void place_tool_badges() {
 
 /// A lane filled or emptied, or its name changed width, while the unit is shown: its label comes,
 /// goes or takes new room, and the labels and ticks are laid out again. Where the labels then rise
-/// past the unit row's top, or the numbers under the art need another row or lose their "+", the
-/// whole tray is laid out again (ams_detail_update_tray), which makes the room; otherwise only the
-/// labels move.
+/// past the unit row's top, the whole tray is laid out again (ams_detail_update_tray), which makes
+/// the room; otherwise only the labels move.
 void relabel_if_lanes_changed() {
     if (!s_tray.valid || !s_tray.labels_layer || !s_tray.container)
         return;

@@ -674,9 +674,6 @@ void ui_filament_path_canvas_set_active_slot(lv_obj_t* obj, int slot) {
     // LINEAR topology: animate output_x sliding to new slot position
     if (data->topology == 0 && slot >= 0 && old_slot >= 0 && slot < data->slot_count &&
         old_slot < data->slot_count) {
-        lv_area_t coords;
-        lv_obj_get_coords(obj, &coords);
-        int32_t x_off = coords.x1;
         const BaseGeometry g = compute_base_geometry(obj, data);
         int32_t new_x = helix::ui::fpath::linear_exit_x(*data, g, slot);
         int32_t old_x = data->anim.output_x_current;

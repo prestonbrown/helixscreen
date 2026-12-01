@@ -1310,11 +1310,10 @@ drawing is `src/ui/filament/ui_ams_detail.cpp`.
   (`include/display_numbering.h#tool_badges_add_information`): an identity map in index
   space (tool N feeds slot N, which displays as lane N+1) hides them; a remap, a tool
   with no lane, or an empty map shows them. Under a unit's art each number stands right of
-  its lane's tube, level with the lane's sensor band under the drawing's slanted foot.
-  Where neighbouring numbers would stand closer than a number and a gap they alternate
-  rows, odd lanes a number lower less what the foot's slant already gives them
-  (`art_lane_band_drop`); where even that crowds them, empty lanes drop their "+" and the
-  number's own tap state says it (`include/ui_ams_slot_layout.h#ams_lane_badge_layout`).
+  its lane's tube, level with the lane's sensor band under the drawing's slanted foot
+  (`art_lane_band_drop`), all in one row: readable where the lanes leave room, as dots
+  where they do not. An empty lane's number carries no "+" there, since the drawing marks
+  the bare bay (`src/ui/filament/ui_ams_detail.cpp#ams_detail_update_tray`).
 - **A drawing too tall for its path.** Under a unit's art the path keeps the height it
   needs at full size (a full-size head, the buffer on the trunk), found by the planner
   itself (`ui_filament_path_canvas_required_height()`). Where the path falls short, or the

@@ -1343,7 +1343,7 @@ TEST_CASE_METHOD(AmsTrayPanelFixture, "AMS unit art: no two lane numbers overlap
     CAPTURE(unit);
     host_at(size);
     unit_name_ = unit == 0 ? "BoxTurtle 1" : unit == 1 ? "ACE 1" : "AMS2";
-    // One lane empty: its number carries the "+", and it shows no label.
+    // One lane empty: it shows no label.
     build("passive", 4, /*tool_changer=*/false, /*ace=*/unit == 1, /*openams=*/unit == 2,
           /*buffer=*/unit == 2, /*empty_lane=*/1);
     lv_obj_update_layout(test_screen());
