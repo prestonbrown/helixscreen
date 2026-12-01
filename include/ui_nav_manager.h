@@ -115,7 +115,7 @@ class NavigationManager {
     void wire_events(lv_obj_t* navbar);
 
     /// The panel button under @p point, or nullptr. How a tap on the
-    /// backdrop's snapshot of the navbar reaches the live navbar under an overlay.
+    /// backdrop over the navbar reaches the live navbar under an overlay.
     [[nodiscard]] static lv_obj_t* navbar_target_at(lv_obj_t* navbar, const lv_point_t& point);
 
     /// The keyboard's top edge in screen coordinates while it is open, or -1
@@ -763,35 +763,15 @@ class NavigationManager {
     // Attach the LV_EVENT_DELETE scrub callback to a widget exactly once.
     void ensure_delete_hook(lv_obj_t* widget);
     static void overlay_delete_event_cb(lv_event_t* e);
-    // Create the darkened backdrop over `screen` and adopt it as
-    // the primary backdrop, wiring its click handlers. `arriving` (the overlay
-    // being pushed) and the navbar E-stop are hidden for the snapshot: both sit
-    // above the backdrop, and a dimmed copy baked into the image would trail
-    // the live overlay wherever it does not cover it. The backdrop is a child
-    // of `screen`, so any path that deletes the screen frees it without going
-    // through go_back(); the backdrop clears itself when that happens.
-    void adopt_overlay_backdrop(lv_obj_t* screen, lv_obj_t* arriving);
-    /**
-     * @brief Re-take the overlay backdrop snapshot from the live widget tree
-     *
-     * The backdrop is a frozen bitmap of the screen as it looked when the first
-     * overlay opened, so anything outside the overlay — the navigation bar —
-     * stops tracking the widgets beneath it. A setting whose UI lives in an
-     * overlay but whose effect lands in the navbar (show_printer_switcher) would
-     * otherwise appear to do nothing until the stack popped.
-     *
-     * Hides every screen child except the app layout and un-hides the base
-     * panel, so the new snapshot captures the same content the original did
-     * rather than the overlays and the outgoing backdrop stacked on top of it.
-     * The replacement is inserted directly above the outgoing one, which is then
-     * deleted deferred — z-order is preserved without touching the overlays.
-     *
-     * No-op when no backdrop is live. Safe to call from a subject observer.
-     */
-    void refresh_overlay_backdrop();
+    // Create the dim layer over `screen` and adopt it as the primary backdrop,
+    // wiring its click handlers. The backdrop is a child of `screen`, so any path
+    // that deletes the screen frees it without going through go_back(); the
+    // backdrop clears itself when that happens.
+    void adopt_overlay_backdrop(lv_obj_t* screen);
 
     /// Have every open modal re-take the picture behind it once this navigation
-    /// has settled: its backdrop is a snapshot of the screen it opened over.
+    /// has settled: on a 32-bit build its backdrop is a picture of the screen it
+    /// opened over. A dim layer has nothing to re-take.
     void refresh_modal_backdrops_after_settle();
 
     helix::ui::NavbarButton navbar_estop_{"nav_estop_slot", "navbar_estop", "nav_btn_estop", true};
@@ -879,7 +859,7 @@ class NavigationManager {
     std::unordered_map<lv_obj_t*, helix::OverlayCloseCallback> overlay_close_callbacks_;
 
     // The dismiss backdrop behind the overlay stack, and its bookkeeping
-    helix::ui::OverlayBackdrop backdrop_{[this] { refresh_overlay_backdrop(); }};
+    helix::ui::OverlayBackdrop backdrop_;
 
     // Per overlay, written by apply_overlay_width() on every push, read by the
     // next push to inherit and by Application's resize handler to re-apply the

@@ -9,40 +9,30 @@
 
 namespace helix::ui {
 
+/// Whether a modal backdrop is a live dim layer rather than a blurred picture.
+/// A picture freezes whatever the dialog covers (temperatures, position) for as
+/// long as it stays open and holds a full frame, which a 16-bit build cannot
+/// spare: true on every 16-bit build (CC1, AD5M, K1, Creator 5, ESP32), whatever
+/// format its framebuffer runs, and on any display that renders RGB565.
+bool backdrop_uses_dim_layer(int build_color_depth, lv_color_format_t display_format);
+
 /// Returns an lv_image widget containing a blurred snapshot of the current
-/// screen, or nullptr if blur is unavailable or permanently disabled.
-/// On failure, permanently disables blur for the rest of the app lifecycle
-/// (circuit breaker pattern).
+/// screen, or nullptr where blur is not used: where backdrop_uses_dim_layer()
+/// says so, the caller's dim layer keeps what the dialog covers live and holds
+/// no frame; or once blur is permanently disabled. A failed snapshot or allocation disables it for
+/// the rest of the app lifecycle (circuit breaker pattern).
 ///
 /// @param parent  Parent object for the image widget
 /// @param dim_opacity  Opacity of the dark tint overlay (0-255)
 /// @return Image widget with blurred backdrop, or nullptr (caller should fall back)
 lv_obj_t* create_blurred_backdrop(lv_obj_t* parent, lv_opa_t dim_opacity);
 
-/// Returns a fully opaque lv_image widget containing a darkened snapshot of the
-/// current screen.  The snapshot is taken once and darkened in-place — no
-/// per-frame opacity blending cost.
-///
-/// Where snapshots are off (ESP32, whose 8MB PSRAM cannot spare a full-frame
-/// copy for a dimmed navbar) or once one has failed to allocate, returns
-/// create_dim_layer() instead. Returns nullptr only without a parent or screen.
-///
-/// @param parent  Parent object for the image widget
-/// @param dim_opacity  Dimming amount (same scale as bg_opa: 0=no dim, 255=black)
-lv_obj_t* create_darkened_backdrop(lv_obj_t* parent, lv_opa_t dim_opacity);
-
-/// Re-take the snapshot of a create_darkened_backdrop() image into the buffer it
-/// already owns, so a refresh never holds a second full frame. Returns false,
-/// leaving the old pixels, when @p backdrop is not a snapshot image or the
-/// screen no longer fits its buffer.
-bool retake_darkened_backdrop(lv_obj_t* backdrop, lv_opa_t dim_opacity);
-
-/// Re-take the picture of any snapshot backdrop, blurred or darkened, into the
-/// buffer it already owns. A blurred one takes a full-size shot to blur down, freed
-/// before returning, so it holds one full frame at most. Returns false, leaving
-/// the old pixels, for a dim layer (it is translucent over the live screen and
-/// never stale), once blur is off, or when the shot fails. A failed re-take does
-/// not trip the blur circuit breaker; a failed create does.
+/// Re-take the picture of a blurred backdrop into the buffer it already owns. It
+/// takes a full-size shot to blur down, freed before returning, so it holds one
+/// full frame at most. Returns false, leaving the old pixels, for a dim layer (it
+/// is translucent over the live screen and never stale), once blur is off, or
+/// when the shot fails. A failed re-take does not trip the blur circuit breaker;
+/// a failed create does.
 bool retake_backdrop(lv_obj_t* backdrop, lv_opa_t dim_opacity);
 
 /// Full-size, clickable, translucent black rectangle. Costs no pixel buffer, but
@@ -81,18 +71,11 @@ void downscale_2x_argb8888(const uint8_t* src, uint8_t* dst, int src_width, int 
 void darken_argb8888_inplace(uint8_t* data, int width, int height, int stride,
                              lv_opa_t dim_opacity);
 
-/// Darken RGB565 pixels in-place, the same way as darken_argb8888_inplace().
-void darken_rgb565_inplace(uint8_t* data, int width, int height, int stride, lv_opa_t dim_opacity);
-
 /// Reset the circuit breaker (for testing only).
 void reset_circuit_breaker();
 
 /// Check if blur is permanently disabled.
 bool is_blur_disabled();
-
-/// Whether create_darkened_backdrop() takes snapshots (set it for testing only).
-bool snapshot_backdrops_enabled();
-void set_snapshot_backdrops_enabled(bool enabled);
 
 } // namespace detail
 } // namespace helix::ui

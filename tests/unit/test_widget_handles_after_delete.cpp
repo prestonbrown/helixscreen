@@ -34,15 +34,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "always-on-top chrome skips a widget that died
         CHECK(kept_raises == 1);
     }
 
-    SECTION("a chrome hide that spans the delete") {
-        {
-            ScopedHideChrome hide;
-            CHECK(lv_obj_is_hidden(kept));
-            lv_obj_delete(doomed);
-        }
-        CHECK_FALSE(lv_obj_is_hidden(kept));
-    }
-
     remove_always_on_top(nullptr);
     remove_always_on_top(kept);
 }

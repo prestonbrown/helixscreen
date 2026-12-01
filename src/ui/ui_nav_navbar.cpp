@@ -107,26 +107,20 @@ void NavigationManager::wire_events(lv_obj_t* navbar) {
     printer_badge_.wire(navbar);
 
     // The printer badge is the one navbar element a setting can add or remove
-    // while the user is looking at it, and its toggle lives inside an overlay —
-    // so the navbar the user sees is the backdrop's frozen snapshot, not the
-    // widget the binding just un-hid. Re-take the snapshot, and any open modal's,
-    // so the change lands immediately instead of waiting for the stack to pop.
-    printer_switcher_observer_ = observe<int>(
-        SettingsManager::instance().subject_show_printer_switcher(), this,
-        [](NavigationManager* mgr, int /* shown */) {
-            mgr->refresh_overlay_backdrop();
-            mgr->refresh_modal_backdrops_after_settle();
-        },
-        SettingsManager::instance().get_subjects_lifetime());
-
-    // The E-stop and bed-drying slots open in the navbar on their own, often
-    // while an overlay is up (Print Status as a print starts). The live buttons
-    // re-flow to make room; the backdrops have to as well, or the old spacing
-    // shows under the live E-stop.
+    // while the user is looking at it, and its toggle can sit behind an open
+    // modal, whose blurred backdrop is a picture of the navbar. Re-take it so the
+    // change lands immediately instead of waiting for the modal to close.
     auto refresh_on_change = [](NavigationManager* mgr, int /* value */) {
-        mgr->refresh_overlay_backdrop();
         mgr->refresh_modal_backdrops_after_settle();
     };
+    printer_switcher_observer_ =
+        observe<int>(SettingsManager::instance().subject_show_printer_switcher(), this,
+                     refresh_on_change, SettingsManager::instance().get_subjects_lifetime());
+
+    // The E-stop and bed-drying slots open in the navbar on their own, often
+    // while a modal is up. The live buttons re-flow to make room; a modal's
+    // picture of them has to as well, or the old spacing shows under the live
+    // E-stop.
     auto& estop = EmergencyStopOverlay::instance();
     estop_slot_observer_ = observe<int>(estop.get_visible_subject(), this, refresh_on_change,
                                         estop.get_subjects_lifetime());
@@ -135,17 +129,13 @@ void NavigationManager::wire_events(lv_obj_t* navbar) {
                                              drying->get_subjects_lifetime());
     }
 
-    // A live theme or mode switch from inside an overlay (Settings > Appearance)
-    // repaints the navbar widget the snapshot hides, so re-take it too, and the
-    // picture behind any open modal. The
-    // change subject fires after the repaint, so the new shot shows the new mode.
-    // It also fires on subscription and on re-applies of the same palette, which
-    // change no pixel.
+    // A live theme or mode switch repaints the navbar a modal's picture shows,
+    // so re-take it. The change subject fires after the repaint, so the new
+    // shot shows the new mode. It also fires on subscription and on re-applies
+    // of the same palette, which change no pixel.
     theme_observer_ = observe<int>(
         theme_manager_get_changed_subject(), this,
         [](NavigationManager* mgr, int /* generation */) {
-            if (mgr->backdrop_.palette_changed())
-                mgr->refresh_overlay_backdrop();
             std::string key = helix::ui::active_palette_key();
             if (key != mgr->modal_palette_key_) {
                 mgr->modal_palette_key_ = std::move(key);

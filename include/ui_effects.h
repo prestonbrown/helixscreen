@@ -9,7 +9,6 @@
 
 #include <cstdint>
 #include <functional>
-#include <vector>
 
 namespace helix::ui {
 
@@ -99,21 +98,6 @@ void set_chrome_covered(bool covered);
 
 /// True while a modal holds the chrome under its backdrop.
 bool chrome_covered();
-
-/**
- * @brief Hides every always-on-top object while a screen snapshot is taken,
- *        so a dimmed copy is not baked into the image
- */
-class ScopedHideChrome {
-  public:
-    ScopedHideChrome();
-    ~ScopedHideChrome();
-    ScopedHideChrome(const ScopedHideChrome&) = delete;
-    ScopedHideChrome& operator=(const ScopedHideChrome&) = delete;
-
-  private:
-    std::vector<WeakWidget> hidden_;
-};
 
 /**
  * @brief Bring @p obj to the front of its parent, keeping the always-on-top

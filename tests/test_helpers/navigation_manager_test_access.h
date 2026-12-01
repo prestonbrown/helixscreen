@@ -49,17 +49,9 @@ class NavigationManagerTestAccess {
         nav.backdrop_.nested_[overlay] = backdrop;
     }
 
-    /// Create the darkened snapshot backdrop, as the first push_overlay() does.
-    /// `arriving` is the overlay being pushed; null when the test drives the
-    /// snapshot with nothing arriving.
-    static void adopt_overlay_backdrop(NavigationManager& nav, lv_obj_t* screen,
-                                       lv_obj_t* arriving = nullptr) {
-        nav.adopt_overlay_backdrop(screen, arriving);
-    }
-
-    /// Re-take the backdrop snapshot from the live tree.
-    static void refresh_overlay_backdrop(NavigationManager& nav) {
-        nav.refresh_overlay_backdrop();
+    /// Create the dim-layer backdrop, as the first push_overlay() does.
+    static void adopt_overlay_backdrop(NavigationManager& nav, lv_obj_t* screen) {
+        nav.adopt_overlay_backdrop(screen);
     }
 
     /// Seed panel_stack_ without going through the queued push path, so a test
