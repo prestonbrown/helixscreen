@@ -26,7 +26,7 @@ struct OpsSize {
     const char* height;
     const char* row_height;
     bool three_rows; ///< Purge and Clean share a row of their own
-    bool icons;      ///< the action buttons show an icon above the label
+    bool icons;      ///< the action buttons are wide enough to show an icon beside the label
 };
 
 constexpr OpsSize kSizes[] = {
@@ -107,7 +107,22 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Operations controls fit the card at each la
             if (std::string(name) != "btn_clean_nozzle" || s.three_rows) {
                 lv_obj_t* icon = ui_button_get_icon(btn);
                 REQUIRE(icon != nullptr);
-                CHECK(lv_obj_is_hidden(icon) == !s.icons);
+                // The icon shows only where it fits beside the label, never
+                // above it; where it does not fit the label stands alone.
+                if (!lv_obj_is_hidden(icon)) {
+                    lv_area_t ia;
+                    lv_area_t la;
+                    lv_obj_get_coords(icon, &ia);
+                    lv_obj_get_coords(ui_button_get_label(btn), &la);
+                    CHECK(ia.x2 < la.x1);
+                    CHECK(ia.y1 < la.y2);
+                    CHECK(ia.y2 > la.y1);
+                } else {
+                    CHECK_FALSE(s.icons);
+                }
+                if (s.icons) {
+                    CHECK_FALSE(lv_obj_is_hidden(icon));
+                }
             }
         }
         lv_obj_delete(card);
