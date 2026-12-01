@@ -72,6 +72,7 @@ struct SoundsFx {
     ScopedTempDir dir{"web_setup_sounds"};
     std::string active = "default";
     uint64_t free = uint64_t{1} << 40;
+    int changed = 0; ///< times the device's theme list was told to refresh
     std::unique_ptr<SoundsEndpoint> ep;
 
     SoundsFx() {
@@ -81,6 +82,7 @@ struct SoundsFx {
         env.shipped_dir = shipped();
         env.active_theme = [this] { return active; };
         env.free_bytes = [this](const std::string&) { return free; };
+        env.themes_changed = [this] { ++changed; };
         ep = std::make_unique<SoundsEndpoint>(std::move(env));
     }
     std::string user() const {
@@ -128,8 +130,10 @@ TEST_CASE("web_setup sounds: a theme is moved into place only once it parses",
     CHECK_FALSE(on_disk(fx.user_file("mine"))); // the theme scan sees nothing yet
     REQUIRE(r.upload->write(good.data(), 10));
     REQUIRE(r.upload->write(good.data() + 10, good.size() - 10));
+    CHECK(fx.changed == 0);
     const SetupReply done = r.upload->finish();
     CHECK(done.status == 201);
+    CHECK(fx.changed == 1); // an open Sound Theme dropdown gets the new list
     r.upload.reset();
     CHECK(on_disk(fx.user_file("mine")));
     CHECK(no_partial_files(fx.user()));
@@ -145,6 +149,8 @@ TEST_CASE("web_setup sounds: a theme is moved into place only once it parses",
         CHECK_FALSE(on_disk(fx.user_file("bad")));
         CHECK(no_partial_files(fx.user()));
     }
+
+    CHECK(fx.changed == 1); // a refused theme changed no list
 
     // Abandoned part-way: nothing is left.
     SetupReply gone = fx.begin("gone", good.size());
@@ -170,7 +176,9 @@ TEST_CASE("web_setup sounds: the list marks user themes and the active one; only
 
     CHECK(fx.reason(fx.ep->handle(SetupRoute::DeleteSound, R"({"name":"mine"})", "")) == "in_use");
     CHECK(fx.ep->handle(SetupRoute::DeleteSound, R"({"name":"default"})", "").status == 404);
+    CHECK(fx.changed == 0);
     CHECK(fx.ep->handle(SetupRoute::DeleteSound, R"({"name":"other"})", "").status == 200);
+    CHECK(fx.changed == 1);
     CHECK_FALSE(on_disk(fx.user_file("other")));
     CHECK(on_disk(fx.user_file("mine")));
 

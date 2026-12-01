@@ -33,9 +33,11 @@ bool rename_no_replace(const std::string& from, const std::string& to);
 class FileUpload : public SetupUpload {
   public:
     using Validate = std::function<bool(const std::string& path)>;
-    /// Null when the temp file cannot be created.
+    /// Null when the temp file cannot be created. @p on_placed runs once the file is in
+    /// place, on the thread that called finish().
     static std::shared_ptr<FileUpload> open(const std::string& final_path, Validate validate,
-                                            std::string reply_name);
+                                            std::string reply_name,
+                                            std::function<void()> on_placed = {});
     ~FileUpload() override;
 
     bool write(const char* data, size_t size) override;
@@ -49,6 +51,7 @@ class FileUpload : public SetupUpload {
     bool write_failed_ = false;
     Validate validate_;
     std::string reply_name_;
+    std::function<void()> on_placed_;
     bool done_ = false;
 };
 
@@ -70,6 +73,10 @@ class SoundsEndpoint {
         std::function<bool(const std::string& path)> valid_theme;
         /// Free bytes on the disk holding a directory.
         std::function<uint64_t(const std::string& dir)> free_bytes;
+        /// The theme list changed (an upload landed, a theme was deleted): the device's
+        /// own Sound Theme list is refreshed, so an open dropdown never offers a stale
+        /// list whose index names another theme. Any thread.
+        std::function<void()> themes_changed;
     };
 
     explicit SoundsEndpoint(Env env);

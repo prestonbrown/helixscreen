@@ -3,8 +3,10 @@
 
 #include "web_setup_sounds.h"
 
+#include "audio_settings_manager.h"
 #include "core/data_root_resolver.h"
 #include "core/text_io.h"
+#include "core/update_queue.h"
 #include "json_utils.h"
 #include "sound_manager.h"
 #include "sound_theme.h"
@@ -77,12 +79,14 @@ bool rename_no_replace(const std::string& from, const std::string& to) {
 }
 
 std::shared_ptr<FileUpload> FileUpload::open(const std::string& final_path, Validate validate,
-                                             std::string reply_name) {
+                                             std::string reply_name,
+                                             std::function<void()> on_placed) {
     std::shared_ptr<FileUpload> u(new FileUpload());
     u->final_path_ = final_path;
     u->tmp_path_ = final_path + ".part";
     u->validate_ = std::move(validate);
     u->reply_name_ = std::move(reply_name);
+    u->on_placed_ = std::move(on_placed);
     // A .part left by a crash is this server's own (one upload runs at a time). unlink
     // removes a link planted at that name, never what it points to, and O_EXCL |
     // O_NOFOLLOW then creates a fresh file or fails.
@@ -137,6 +141,9 @@ SetupReply FileUpload::finish() {
     }
     done_ = true;
     spdlog::info("[WebSetup] Sound theme '{}' uploaded by a paired browser", reply_name_);
+    if (on_placed_) {
+        on_placed_();
+    }
     return json_reply(201, {{"name", reply_name_}});
 }
 
@@ -191,7 +198,8 @@ SetupReply SoundsEndpoint::handle(SetupRoute route, const std::string& body,
             return json_reply(507, {{"reason", "no_space"}});
         }
         SetupReply r;
-        r.upload = FileUpload::open(env_.user_dir + "/" + name + kThemeExt, env_.valid_theme, name);
+        r.upload = FileUpload::open(env_.user_dir + "/" + name + kThemeExt, env_.valid_theme, name,
+                                    env_.themes_changed);
         if (!r.upload) {
             return json_reply(507, {{"reason", "write_failed"}});
         }
@@ -226,6 +234,9 @@ SetupReply SoundsEndpoint::handle(SetupRoute route, const std::string& body,
             return json_reply(500, {{"reason", "delete_failed"}});
         }
         spdlog::info("[WebSetup] Sound theme '{}' deleted by a paired browser", name);
+        if (env_.themes_changed) {
+            env_.themes_changed();
+        }
         return json_reply(200, {{"deleted", name}});
     }
     default:
@@ -245,6 +256,10 @@ SoundsEndpoint::Env app_sounds_env() {
         return theme && !theme->sounds.empty();
     };
     env.free_bytes = disk_free_bytes;
+    env.themes_changed = [] {
+        ui::queue_update("web_setup::sound_themes",
+                         [] { AudioSettingsManager::instance().refresh_sound_lists(); });
+    };
     return env;
 }
 
