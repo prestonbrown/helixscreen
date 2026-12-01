@@ -41,4 +41,18 @@
   .srow { flex-wrap: wrap; }
   .srow input[type=range] { width: 130px; }
 }
+#materials { max-width: 1500px; margin: 0 auto 14px; }
+#materials h3 { display: flex; align-items: center; gap: 12px; }
+#materials h3 .tools { margin-left: auto; }
+#mmsgs .msg { margin: 8px 14px 0; }
+.mscroll { overflow-x: auto; }
+.mtable { border-collapse: collapse; width: 100%; font-size: 13px; }
+.mtable th { text-align: left; font-weight: normal; color: var(--dim); padding: 8px 6px; white-space: nowrap; }
+.mtable td { padding: 4px 6px; border-top: 1px solid var(--line); }
+.mtable tr.changed td { background: #16222f; }
+.mtable tr.changed td:first-child { box-shadow: inset 3px 0 var(--accent); }
+.mtable tr.bad td { background: #2a1719; }
+.mtable .mname { white-space: nowrap; padding-left: 14px; }
+.mtable input[type=number] { width: 72px; padding: 3px 6px; }
+.mtable select { max-width: 200px; }
 #tabSettings:not([hidden]) ~ #fatal { display: none; }

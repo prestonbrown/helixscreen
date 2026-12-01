@@ -29,6 +29,9 @@
     });
   }
 
+  // The material table (materials.js) sends through the same request.
+  window.helixSetupRequest = request;
+
   // --- state ---------------------------------------------------------------------------
   var data = null;        // last GET response
   var rows = {};          // key -> { def, el, setValue(v) }
