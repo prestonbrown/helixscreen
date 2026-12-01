@@ -59,7 +59,7 @@ void LockScreenOverlay::hide() {
 void LockScreenOverlay::create_overlay() {
     // The lock_screen component is the full-screen root: background, card and
     // keypad, clickable so it absorbs every touch on lv_layer_top()
-    pin_display_ = std::make_unique<PinDisplay>("lock_pin");
+    pin_display_ = std::make_unique<PinDisplay>("lock_pin", PinDisplay::Keys::CanWait);
     overlay_ =
         static_cast<lv_obj_t*>(lv_xml_create(lv_layer_top(), "lock_screen", pin_display_->attrs()));
     if (!overlay_) {
@@ -180,10 +180,16 @@ bool LockScreenOverlay::show_wait() {
         if (wait_timer_) {
             wait_timer_.reset();
             hide_error();
+            if (pin_display_) {
+                pin_display_->set_waiting(false);
+            }
         }
         return false;
     }
     show_error(pin_wait_message(wait).c_str());
+    if (pin_display_) {
+        pin_display_->set_waiting(true);
+    }
     if (!wait_timer_) {
         wait_timer_.reset(lv_timer_create(
             [](lv_timer_t*) { LockScreenOverlay::instance().show_wait(); }, 1000, nullptr));

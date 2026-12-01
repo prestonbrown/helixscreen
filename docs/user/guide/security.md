@@ -72,6 +72,13 @@ Both **Change PIN** and **Remove PIN** require you to enter your current PIN fir
 
 Because of this, pick a PIN you'll remember. There's no recovery code and no "reset by email" — this is a local lock on a printer touchscreen, not an online account.
 
+**Moved back to an older HelixScreen and your right PIN is refused?** HelixScreen stores the PIN salted, and builds from before that change can't read a PIN stored that way. After installing an older build, clear the PIN by hand, then set it again:
+
+1. Connect to the printer over SSH.
+2. Open `settings.json` in HelixScreen's config folder (usually `~/helixscreen/config/`) in an editor.
+3. In the `"security"` section, delete the `"pin_hash"` and `"pin_misses"` lines (keep the JSON valid: no comma left before the closing brace).
+4. Restart HelixScreen. The screen is no longer locked, and you can set a PIN again in **Security**.
+
 ---
 
 ## Storage & Factory Reset

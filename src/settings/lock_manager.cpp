@@ -278,12 +278,16 @@ void LockManager::set_auto_lock(bool enabled) {
     save_to_config();
 }
 
+std::string pin_record(std::string_view pin, std::string_view salt) {
+    return std::string(kKdfTag) + "$" + std::to_string(kKdfIterations) + "$" +
+           to_hex(reinterpret_cast<const uint8_t*>(salt.data()), salt.size()) + "$" +
+           pin_kdf_hex(pin, salt, kKdfIterations);
+}
+
 std::string LockManager::hash_pin(const std::string& pin) {
     uint8_t salt[kSaltBytes];
     fill_random_bytes(salt, sizeof(salt));
-    const std::string_view salt_view(reinterpret_cast<const char*>(salt), sizeof(salt));
-    return std::string(kKdfTag) + "$" + std::to_string(kKdfIterations) + "$" +
-           to_hex(salt, sizeof(salt)) + "$" + pin_kdf_hex(pin, salt_view, kKdfIterations);
+    return pin_record(pin, std::string_view(reinterpret_cast<const char*>(salt), sizeof(salt)));
 }
 
 void LockManager::load_from_config() {

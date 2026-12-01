@@ -35,9 +35,15 @@ std::string pin_attempt_message(const helix::PinAttempt& attempt);
  */
 class PinDisplay {
   public:
+    /// Whether the pad's keys are taken, or shown disabled through a wait after too many
+    /// wrong PINs.
+    enum class Keys { AlwaysTaken, CanWait };
+
     /// @param prefix Names the subjects "<prefix>_<n>_digits" and "<prefix>_<n>_error",
     ///               n unique per process.
-    explicit PinDisplay(const char* prefix);
+    /// @param keys CanWait also publishes "<prefix>_<n>_waiting" as prop waiting_subject:
+    ///             1 while set_waiting(true), for the component's keys to bind disabled.
+    explicit PinDisplay(const char* prefix, Keys keys = Keys::AlwaysTaken);
 
     PinDisplay(const PinDisplay&) = delete;
     PinDisplay& operator=(const PinDisplay&) = delete;
@@ -53,10 +59,13 @@ class PinDisplay {
     void show_error(const char* text);
     /// Blank the error line; it keeps its height.
     void hide_error();
+    /// Show the keys disabled, or taken again. Only for a Keys::CanWait pad.
+    void set_waiting(bool waiting);
 
   private:
     helix::Subject digits_{};
     helix::Subject error_{};
+    helix::Subject waiting_{};
     char error_buf_[128] = {};
     helix::InstanceSubjects names_; ///< After the subjects it publishes
 };

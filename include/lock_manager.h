@@ -32,6 +32,13 @@ struct PinAttempt {
 std::string pin_kdf_hex(std::string_view pin, std::string_view salt, uint32_t iterations);
 
 /**
+ * The stored form of @p pin under @p salt (raw bytes) at this build's round count:
+ * "pbkdf2-sha512$<rounds>$<salt hex>$<pin_kdf_hex>". release/1.1 writes the same record
+ * for the same input, so either line reads a PIN the other stored.
+ */
+std::string pin_record(std::string_view pin, std::string_view salt);
+
+/**
  * @brief Screen lock manager — PIN storage, lock state, auto-lock flag.
  *
  * The PIN is stored in Config as "pbkdf2-sha512$<iterations>$<salt hex>$<key hex>" with

@@ -219,6 +219,15 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Lock screen counts down a wait and takes no
         return text && std::string(text).find(left) != std::string::npos;
     };
     CHECK(shows_wait("0:30"));
+    const auto keys_disabled = [] {
+        bool all = true;
+        for (const char* key : {"lock_digit_1", "lock_digit_0", "lock_backspace", "lock_confirm"}) {
+            lv_obj_t* obj = find_on_top_layer(key);
+            all = all && obj && lv_obj_has_state(obj, LV_STATE_DISABLED);
+        }
+        return all;
+    };
+    CHECK(keys_disabled());
 
     clock.at += std::chrono::seconds(5);
     for (int d : {1, 2, 3, 4}) {
@@ -229,7 +238,9 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Lock screen counts down a wait and takes no
     CHECK(mgr.is_locked());
 
     clock.at += std::chrono::seconds(25);
-    for (int d : {1, 2, 3, 4}) {
+    screen.on_digit(1);
+    CHECK_FALSE(lv_obj_has_state(find_on_top_layer("lock_digit_1"), LV_STATE_DISABLED));
+    for (int d : {2, 3, 4}) {
         screen.on_digit(d);
     }
     screen.on_confirm();

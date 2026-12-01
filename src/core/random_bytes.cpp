@@ -3,23 +3,29 @@
 
 #include "random_bytes.h"
 
+#include "core/file_io.h"
+
 #include <spdlog/spdlog.h>
 
 #include <cstdint>
-#include <fstream>
+#include <cstring>
 #include <random>
+
+#if defined(ESP_PLATFORM)
+#include "esp_random.h"
+#endif
 
 namespace helix {
 
 void fill_random_bytes(unsigned char* out, size_t count) {
-    std::ifstream urandom("/dev/urandom", std::ios::binary);
-    size_t filled = 0;
-    while (filled < count && urandom.good()) {
-        urandom.read(reinterpret_cast<char*>(out + filled),
-                     static_cast<std::streamsize>(count - filled));
-        filled += static_cast<size_t>(urandom.gcount());
-    }
-    if (filled == count) {
+#if defined(ESP_PLATFORM)
+    // The hardware RNG; with the radio or the bootloader's entropy source on, it is
+    // cryptographically strong.
+    esp_fill_random(out, count);
+#else
+    const auto bytes = text_io::read_file("/dev/urandom", count);
+    if (bytes && bytes->size() == count) {
+        std::memcpy(out, bytes->data(), count);
         return;
     }
     // A short read leaves the tail uninitialized, so the whole buffer is
@@ -32,6 +38,7 @@ void fill_random_bytes(unsigned char* out, size_t count) {
             out[i + b] = static_cast<unsigned char>((val >> (8 * b)) & 0xFF);
         }
     }
+#endif
 }
 
 } // namespace helix

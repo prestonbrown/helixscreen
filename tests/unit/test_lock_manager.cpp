@@ -78,6 +78,16 @@ TEST_CASE("LockManager: the PIN key is PBKDF2-HMAC-SHA512", "[lock]") {
           "e1d9c16aa681708a45f5c7c4e215ceb66e011a2e9f0040713f18aefdb866d53c");
 }
 
+TEST_CASE("LockManager: the stored PIN record is the one release/1.1 writes", "[lock]") {
+    // The same case, with the same literal, is in release/1.1's test_lock_manager.cpp:
+    // change one, change both. Key from hashlib.pbkdf2_hmac('sha512', b'1234',
+    // bytes(range(16)), 4000)[:32].
+    const std::string salt{"\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\x0a\x0b\x0c\x0d\x0e\x0f", 16};
+    CHECK(helix::pin_record("1234", salt) ==
+          "pbkdf2-sha512$4000$000102030405060708090a0b0c0d0e0f$"
+          "cd6937de89d79703ea0620c5faeb50bee2f433ae47c0925c04a4e6c33665559b");
+}
+
 TEST_CASE("LockManager: a stored PIN is checked with the salt and rounds it names", "[lock]") {
     LockManagerFakeClock clock;
     auto& mgr = helix::LockManager::instance();

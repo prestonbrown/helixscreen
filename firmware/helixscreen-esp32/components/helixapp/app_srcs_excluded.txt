@@ -445,7 +445,6 @@ src/ui/plugin/plugin_presenter.cpp  # not in the v1 Core+AMS cut
 src/ui/plugin/plugin_surfaces.cpp  # not in the v1 Core+AMS cut
 src/ui/plugin/plugin_consts.cpp  # not in the v1 Core+AMS cut
 src/network/http_listen_socket.cpp  # only the screen server and the mock file server listen
-src/core/random_bytes.cpp  # its callers (telemetry, screen server pairing) are not in the firmware
 src/platform/android_lan_route.cpp  # Android only
 src/core/lan_host.cpp  # only the Android LAN routing uses it
 src/plugin/lua_bind_sound.cpp  # not in the v1 Core+AMS cut
