@@ -1257,7 +1257,8 @@ void keep_env_pill_clear_of_bypass(lv_obj_t* canvas) {
     lv_area_t spool;
     if (lv_obj_is_hidden(pill) ||
         !helix::ui::filament_path_get_bypass_home(canvas, nullptr, nullptr) ||
-        !helix::ui::bypass_spool_reserved_area(lv_obj_get_parent(canvas), &spool))
+        !helix::ui::bypass_spool_area(lv_obj_get_parent(canvas),
+                                      helix::ui::BypassSpoolArea::Reserved, &spool))
         return;
     lv_obj_update_layout(pill);
     lv_area_t a, view;
@@ -1416,22 +1417,20 @@ void helix::ui::ams_detail_place_bypass_spool(lv_obj_t* canvas, BypassSpoolWidge
     const BypassSpoolSpot spot = bypass_spot_for_unit(canvas, w, home_x, merge_y);
     bypass_spool_set_size(w, spot.spool);
     const bool home = !spot.side_entry && spot.cx == home_x && spot.spool == ams_slot_spool_size();
-    lv_area_t c;
-    lv_obj_get_coords(canvas, &c);
-    // Hidden, the spool keeps its room for the pill to clear but gives the path no spot to
-    // route to.
-    const bool shown = !lv_obj_is_hidden(w.box);
-    helix::ui::filament_path_set_bypass_spot(canvas, home || !shown ? -1 : spot.cx - c.x1,
-                                             home || !shown ? 0 : spot.spool,
-                                             shown && spot.side_entry);
     lv_area_t parent_abs;
     lv_obj_get_content_coords(lv_obj_get_parent(w.box), &parent_abs);
     if (spot.side_entry)
         bypass_spool_set_card_position(w, spot.cx - parent_abs.x1, spot.top - parent_abs.y1);
     else
         bypass_spool_set_position(w, spot.cx - parent_abs.x1, merge_y - parent_abs.y1);
+    // Hidden, the spool keeps its room for the pill to clear but gives the path no spot to
+    // route to. Standing across the merge line, the tube runs up to its drawn rim on the
+    // tube's rows.
+    const bool shown = !lv_obj_is_hidden(w.box);
+    lv_area_t c;
+    lv_obj_get_coords(canvas, &c);
+    int32_t rim_x = -1;
     if (shown && spot.side_entry && !home) {
-        // The tube runs up to the spool's drawn rim across its rows.
         lv_obj_update_layout(w.box);
         lv_area_t sc;
         lv_obj_get_coords(w.spool_canvas, &sc);
@@ -1440,9 +1439,11 @@ void helix::ui::ams_detail_place_bypass_spool(lv_obj_t* canvas, BypassSpoolWidge
             helix::ui::spool_canvas_silhouette_edge(w.spool_canvas, helix::ui::SilhouetteSide::Left,
                                                     merge_y - half - sc.y1, merge_y + half - sc.y1);
         if (rim >= 0)
-            helix::ui::filament_path_set_bypass_spot(canvas, spot.cx - c.x1, spot.spool, true,
-                                                     sc.x1 + rim - c.x1);
+            rim_x = sc.x1 + rim - c.x1;
     }
+    helix::ui::filament_path_set_bypass_spot(canvas, home || !shown ? -1 : spot.cx - c.x1,
+                                             home || !shown ? 0 : spot.spool,
+                                             shown && spot.side_entry, rim_x);
     keep_env_pill_clear_of_bypass(canvas);
 }
 

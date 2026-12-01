@@ -107,7 +107,7 @@ constexpr int32_t kLabelHeight = 16;
 // line and the "Bypass" label under it.
 constexpr int32_t kTubeDrop = 10;
 constexpr int32_t kTubeClear = 8;
-// The part names bypass_spool_drawn_area() finds the overlay by among its parent's children;
+// The part names bypass_spool_area() finds the overlay by among its parent's children;
 // bypass_spool_box.xml names the card.
 constexpr const char* kBoxName = "bypass_spool_box";
 constexpr const char* kMaterialLabelName = "bypass_material_label";
@@ -229,7 +229,7 @@ int32_t box_top_on(int32_t cy, int32_t box_size) {
 }
 } // namespace
 
-bool bypass_spool_drawn_area(lv_obj_t* parent, lv_area_t* out) {
+bool bypass_spool_area(lv_obj_t* parent, BypassSpoolArea which, lv_area_t* out) {
     if (!parent || !out)
         return false;
     lv_obj_t* box = nullptr;
@@ -244,47 +244,22 @@ bool bypass_spool_drawn_area(lv_obj_t* parent, lv_area_t* out) {
         else if (std::strcmp(name, kMaterialLabelName) == 0)
             material = child;
     }
-    if (!box || lv_obj_is_hidden(box))
+    const bool reserved = which == BypassSpoolArea::Reserved;
+    if (!box || (!reserved && lv_obj_is_hidden(box)))
         return false;
     lv_obj_update_layout(parent);
     lv_obj_get_coords(box, out);
+    // The room keeps the material label's row above the card, shown or not.
+    if (reserved)
+        out->y1 -= kLabelHeight + kLabelGap;
     if (material && !lv_obj_is_hidden(material)) {
         lv_area_t m;
         lv_obj_get_coords(material, &m);
         out->x1 = LV_MIN(out->x1, m.x1);
         out->y1 = LV_MIN(out->y1, m.y1);
         out->x2 = LV_MAX(out->x2, m.x2);
-        out->y2 = LV_MAX(out->y2, m.y2);
-    }
-    return true;
-}
-
-bool bypass_spool_reserved_area(lv_obj_t* parent, lv_area_t* out) {
-    if (!parent || !out)
-        return false;
-    lv_obj_t* box = nullptr;
-    lv_obj_t* material = nullptr;
-    for (uint32_t i = 0; i < lv_obj_get_child_count(parent); ++i) {
-        lv_obj_t* child = lv_obj_get_child(parent, (int32_t)i);
-        const char* name = lv_obj_get_name(child);
-        if (!name)
-            continue;
-        if (std::strcmp(name, kBoxName) == 0)
-            box = child;
-        else if (std::strcmp(name, kMaterialLabelName) == 0)
-            material = child;
-    }
-    if (!box)
-        return false;
-    lv_obj_update_layout(parent);
-    lv_obj_get_coords(box, out);
-    out->y1 -= kLabelHeight + kLabelGap;
-    if (material && !lv_obj_is_hidden(material)) {
-        lv_area_t m;
-        lv_obj_get_coords(material, &m);
-        out->x1 = LV_MIN(out->x1, m.x1);
-        out->x2 = LV_MAX(out->x2, m.x2);
-        out->y1 = LV_MIN(out->y1, m.y1);
+        if (!reserved)
+            out->y2 = LV_MAX(out->y2, m.y2);
     }
     return true;
 }

@@ -1458,31 +1458,38 @@ bool ui_filament_path_canvas_get_hub_box(lv_obj_t* obj, lv_area_t* area_out) {
     return true;
 }
 
-bool ui_filament_path_canvas_get_bypass_merge_pos(lv_obj_t* obj, int32_t* cx_out, int32_t* cy_out) {
-    auto* data = get_data(obj);
-    if (!data || !data->show_bypass || (is_linear_hub(*data) && !data->feeds_toolhead)) {
+namespace {
+/// Where the bypass tube meets the trunk, absolute: the spool's x, and the row the path draws the
+/// tube on (the frame's, which keeps it clear of the head; a share of the height where no
+/// linear/hub frame lays the path out). False where the path lays out no bypass: none drawn, or
+/// with @p count_room none whose room it keeps either.
+bool bypass_merge_at(lv_obj_t* obj, bool count_room, int32_t* cx_out, int32_t* cy_out) {
+    const FilamentPathData* data = get_data(obj);
+    const bool laid_out = data && (count_room ? lays_out_bypass(*data) : data->show_bypass);
+    if (!laid_out || (is_linear_hub(*data) && !data->feeds_toolhead))
         return false;
-    }
     lv_obj_update_layout(obj);
     lv_area_t obj_coords;
     lv_obj_get_coords(obj, &obj_coords);
-    int32_t width = lv_area_get_width(&obj_coords);
-    int32_t height = lv_area_get_height(&obj_coords);
-    if (width <= 0 || height <= 0) {
+    const int32_t width = lv_area_get_width(&obj_coords);
+    const int32_t height = lv_area_get_height(&obj_coords);
+    if (width <= 0 || height <= 0)
         return false;
-    }
-    if (cx_out) {
+    if (cx_out)
         *cx_out = bypass_spool_x(*data, obj_coords.x1, width);
-    }
     if (cy_out) {
-        // The row the path draws the bypass tube on: the frame's, which keeps it clear of the
-        // head; a share of the height where no linear/hub frame lays the path out.
         *cy_out =
             is_linear_hub(*data)
                 ? compute_linear_hub_frame(*data, compute_base_geometry(obj, data)).bypass_merge_y
                 : obj_coords.y1 + (int32_t)(height * kBypassMergeYRatio);
     }
     return true;
+}
+} // namespace
+
+// NAMESPACE_OK: the widget's C getter API, beside its siblings
+bool ui_filament_path_canvas_get_bypass_merge_pos(lv_obj_t* obj, int32_t* cx_out, int32_t* cy_out) {
+    return bypass_merge_at(obj, /*count_room=*/false, cx_out, cy_out);
 }
 
 int32_t helix::ui::filament_path_tube_width(lv_obj_t* obj) {
@@ -1504,14 +1511,7 @@ bool helix::ui::filament_path_get_hub_box_unclipped(lv_obj_t* obj, lv_area_t* ar
 
 bool helix::ui::filament_path_get_bypass_home(lv_obj_t* obj, int32_t* cx_out, int32_t* cy_out) {
     // A bypass whose room the path keeps has its home whether or not it is drawn.
-    auto* data = get_data(obj);
-    const bool hidden_room = data && !data->show_bypass && data->bypass_room;
-    if (hidden_room)
-        data->show_bypass = true;
-    const bool on_path = ui_filament_path_canvas_get_bypass_merge_pos(obj, nullptr, cy_out);
-    if (hidden_room)
-        data->show_bypass = false;
-    if (!on_path)
+    if (!bypass_merge_at(obj, /*count_room=*/true, nullptr, cy_out))
         return false;
     if (cx_out) {
         lv_area_t c;

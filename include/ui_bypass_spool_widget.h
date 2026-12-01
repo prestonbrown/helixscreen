@@ -233,14 +233,18 @@ int32_t bypass_spool_label_room();
 /// Just under the card of a spool standing on the merge line at @p merge_y: its bottom edge.
 int32_t bypass_spool_card_bottom_on(int32_t merge_y);
 
-/// What the overlay among @p parent's children covers on screen: its spool box, and its material
-/// label where that shows. False where @p parent holds no overlay or its box is hidden.
-[[nodiscard]] bool bypass_spool_drawn_area(lv_obj_t* parent, lv_area_t* out);
-
-/// The room the overlay among @p parent's children keeps where it was last placed, shown or not:
-/// its spool box and its material label's row above it, the label's width where that shows.
-/// False where @p parent holds no overlay.
-[[nodiscard]] bool bypass_spool_reserved_area(lv_obj_t* parent, lv_area_t* out);
+/// Which area of the bypass overlay bypass_spool_area() measures.
+enum class BypassSpoolArea : uint8_t {
+    /// What it covers on screen: its spool box, and its material label where that shows. None
+    /// while its box is hidden.
+    Drawn,
+    /// The room it keeps where it was last placed, shown or not: its spool box and its material
+    /// label's row above it, the label's width where that shows.
+    Reserved,
+};
+/// The @p which area of the overlay among @p parent's children. False where @p parent holds no
+/// overlay, or for Drawn where its box is hidden.
+[[nodiscard]] bool bypass_spool_area(lv_obj_t* parent, BypassSpoolArea which, lv_area_t* out);
 
 /// Place the overlay on the bypass merge line at (`cx`, `cy`), parent-relative: the spool
 /// box stands above it (bypass_spool_bottom_above_merge()), the material label above the

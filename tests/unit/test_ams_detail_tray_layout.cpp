@@ -2153,7 +2153,8 @@ TEST_CASE_METHOD(
         lv_area_t pa, spool;
         lv_obj_get_coords(pill, &pa);
         if (lv_obj_is_hidden(pill) ||
-            !helix::ui::bypass_spool_drawn_area(lv_obj_get_parent(canvas), &spool))
+            !helix::ui::bypass_spool_area(lv_obj_get_parent(canvas),
+                                          helix::ui::BypassSpoolArea::Drawn, &spool))
             continue;
         CAPTURE(pa.x1, pa.y1, pa.x2, pa.y2, spool.x1, spool.y1, spool.x2, spool.y2);
         const bool beside = pa.x2 + gap < spool.x1 || spool.x2 + gap < pa.x1;
@@ -2521,14 +2522,14 @@ TEST_CASE_METHOD(XMLTestFixture, "The bypass spool's drawn area is its box and i
     REQUIRE(w.valid());
     helix::ui::bypass_spool_set_position(w, 300, 200);
     lv_area_t area, box;
-    REQUIRE(helix::ui::bypass_spool_drawn_area(parent, &area));
+    REQUIRE(helix::ui::bypass_spool_area(parent, helix::ui::BypassSpoolArea::Drawn, &area));
     lv_obj_get_coords(w.box, &box);
     CHECK((area.x1 == box.x1 && area.y1 == box.y1 && area.x2 == box.x2 && area.y2 == box.y2));
     // A material name wider than the box widens the area to the label's own width.
     helix::ui::bypass_spool_set_material(w, "A material name far wider than the spool box");
     helix::ui::bypass_spool_set_position(w, 300, 200);
     lv_area_t label;
-    REQUIRE(helix::ui::bypass_spool_drawn_area(parent, &area));
+    REQUIRE(helix::ui::bypass_spool_area(parent, helix::ui::BypassSpoolArea::Drawn, &area));
     lv_obj_get_coords(w.material_label, &label);
     CHECK(area.y1 == label.y1);
     CHECK(area.x1 == std::min(box.x1, label.x1));
@@ -2536,7 +2537,7 @@ TEST_CASE_METHOD(XMLTestFixture, "The bypass spool's drawn area is its box and i
     CHECK(lv_area_get_width(&label) > lv_area_get_width(&box));
     // Hidden, it covers nothing.
     helix::ui::bypass_spool_set_visible(w, false);
-    CHECK_FALSE(helix::ui::bypass_spool_drawn_area(parent, &area));
+    CHECK_FALSE(helix::ui::bypass_spool_area(parent, helix::ui::BypassSpoolArea::Drawn, &area));
     helix::ui::bypass_spool_destroy(w);
 }
 
