@@ -3,6 +3,8 @@
 
 #include "ui_timer_guard.h"
 
+#include "lock_manager.h"
+
 #include <lvgl.h>
 #include <string>
 
@@ -35,9 +37,10 @@ class LockScreenOverlay {
     bool is_visible() const;
 
     // Called from static XML event callbacks
-    void on_digit(int digit);
-    void on_backspace();
-    void on_confirm();
+    // @p source is where the key press came from; a PIN with any remote key is Remote.
+    void on_digit(int digit, helix::PinSource source = helix::PinSource::Local);
+    void on_backspace(helix::PinSource source = helix::PinSource::Local);
+    void on_confirm(helix::PinSource source = helix::PinSource::Local);
 
     // Public so the animation completed callback can call it
     void clear_digits();
@@ -56,10 +59,18 @@ class LockScreenOverlay {
     bool show_wait();
     /// Shows every keypad key disabled, or enabled again.
     void set_keys_disabled(bool disabled);
+    /// True, with the wait shown, while @p source's wait runs. A local wait also shows
+    /// the keys disabled; a remote one never does, so the owner can still type.
+    bool refuse_while_waiting(helix::PinSource source);
+    /// Where the digits typed so far came from.
+    helix::PinSource entry_source() const {
+        return remote_entry_ ? helix::PinSource::Remote : helix::PinSource::Local;
+    }
 
     lv_obj_t* overlay_ = nullptr;
     LvglTimerGuard wait_timer_; ///< 1 Hz while a wait shows
     std::string digit_buffer_;
+    bool remote_entry_ = false; ///< A digit of digit_buffer_ came from a browser or ctl
 
     static constexpr int kMaxDigits = 6;
     static constexpr int kMinDigits = 4;

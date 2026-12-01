@@ -13,9 +13,15 @@
 #include <algorithm>
 #include <array>
 #include <lvgl.h>
+#include <optional>
+
+#if defined(HELIX_PLATFORM_ESP32)
+#include "mbedtls/md.h"
+#include "mbedtls/platform_util.h"
+#else
 #include <monocypher-ed25519.h>
 #include <monocypher.h>
-#include <optional>
+#endif
 
 // Module-level subject storage — kept out of the header so lock_manager.h
 // compiles cleanly in test contexts where LVGL is not fully available.
@@ -28,24 +34,13 @@ namespace helix {
 namespace {
 
 constexpr std::string_view kKdfTag = "pbkdf2-sha512";
-/// PBKDF2 rounds for a new PIN; each verify runs this many, on the UI thread. One round
-/// is three SHA-512 blocks, 0.63 us on a desktop x86-64. Software SHA-512 runs near 100
-/// cycles a byte on the ESP32-S3 (240 MHz, 32-bit) and near 70 on the MIPS boards (about
-/// 1.2 GHz, 32-bit), so a verify is about 190 ms on the S3 at 1200 rounds and about 90 ms
-/// on MIPS at 4000. The stored record names its own count, so the two builds read each
-/// other's PINs.
-#if defined(HELIX_PLATFORM_ESP32)
-constexpr uint32_t kKdfIterations = 1200;
-#else
-constexpr uint32_t kKdfIterations = 4000;
-#endif
-/// Rounds a stored PIN may name, so a corrupt or hand-edited one cannot stall a check.
-constexpr uint32_t kKdfMaxIterations = 1000000;
 constexpr size_t kSaltBytes = 16;
 constexpr size_t kKeyBytes = 32;
 /// Misses a saved count may claim; beyond this it is corrupt, and the wait is capped
 /// long before anyway.
 constexpr int kMaxSavedMisses = 1000;
+/// Where each PinSource's miss count is saved, in PinSource order.
+constexpr const char* kMissesKeys[] = {"/security/pin_misses", "/security/pin_misses_remote"};
 
 std::string to_hex(const uint8_t* data, size_t n) {
     static constexpr char kDigits[] = "0123456789abcdef";
@@ -89,7 +84,7 @@ std::optional<KdfRecord> parse_kdf_record(std::string_view stored) {
     const std::string_view key_hex = stored;
     if (iters.empty() || iters.size() > 7 ||
         !std::all_of(iters.begin(), iters.end(), [](char c) { return c >= '0' && c <= '9'; }) ||
-        salt_hex.empty() || salt_hex.size() % 2 != 0 || !is_lower_hex(salt_hex) ||
+        salt_hex.size() != kSaltBytes * 2 || !is_lower_hex(salt_hex) ||
         key_hex.size() != kKeyBytes * 2 || !is_lower_hex(key_hex)) {
         return std::nullopt;
     }
@@ -97,7 +92,7 @@ std::optional<KdfRecord> parse_kdf_record(std::string_view stored) {
     for (char c : iters) {
         r.iterations = r.iterations * 10 + static_cast<uint32_t>(c - '0');
     }
-    if (r.iterations == 0 || r.iterations > kKdfMaxIterations) {
+    if (r.iterations == 0 || r.iterations > kPinKdfMaxIterations) {
         return std::nullopt;
     }
     const auto nibble = [](char c) { return c <= '9' ? c - '0' : c - 'a' + 10; };
@@ -110,32 +105,108 @@ std::optional<KdfRecord> parse_kdf_record(std::string_view stored) {
 
 } // namespace
 
+#if defined(HELIX_PLATFORM_ESP32)
 std::string pin_kdf_hex(std::string_view pin, std::string_view salt, uint32_t iterations) {
-    // PBKDF2 (RFC 8018) for one block: U1 = HMAC(pin, salt || INT(1)), Un = HMAC(pin,
-    // Un-1), key = U1 ^ ... ^ Uc. The keyed context is set up once and copied per round.
-    crypto_sha512_hmac_ctx keyed;
-    crypto_sha512_hmac_init(&keyed, reinterpret_cast<const uint8_t*>(pin.data()), pin.size());
+    // PBKDF2 (RFC 8018) for one block, as the Linux build computes it: U1 = HMAC(pin,
+    // salt || INT(1)), Un = HMAC(pin, Un-1), key = U1 ^ ... ^ Uc. mbedtls keeps the keyed
+    // pads in the context, and hmac_reset() starts the next round from them.
+    const mbedtls_md_info_t* info = mbedtls_md_info_from_type(MBEDTLS_MD_SHA512);
+    mbedtls_md_context_t ctx;
+    mbedtls_md_init(&ctx);
+    if (info == nullptr || mbedtls_md_setup(&ctx, info, 1) != 0) {
+        mbedtls_md_free(&ctx);
+        return {};
+    }
     uint8_t u[64];
     uint8_t acc[64];
-    crypto_sha512_hmac_ctx ctx = keyed;
-    crypto_sha512_hmac_update(&ctx, reinterpret_cast<const uint8_t*>(salt.data()), salt.size());
     static constexpr uint8_t kBlockIndex[4] = {0, 0, 0, 1};
-    crypto_sha512_hmac_update(&ctx, kBlockIndex, sizeof(kBlockIndex));
-    crypto_sha512_hmac_final(&ctx, u);
+    mbedtls_md_hmac_starts(&ctx, reinterpret_cast<const uint8_t*>(pin.data()), pin.size());
+    mbedtls_md_hmac_update(&ctx, reinterpret_cast<const uint8_t*>(salt.data()), salt.size());
+    mbedtls_md_hmac_update(&ctx, kBlockIndex, sizeof(kBlockIndex));
+    mbedtls_md_hmac_finish(&ctx, u);
     std::copy(std::begin(u), std::end(u), std::begin(acc));
     for (uint32_t i = 1; i < iterations; ++i) {
-        ctx = keyed;
-        crypto_sha512_hmac_update(&ctx, u, sizeof(u));
-        crypto_sha512_hmac_final(&ctx, u);
+        mbedtls_md_hmac_reset(&ctx);
+        mbedtls_md_hmac_update(&ctx, u, sizeof(u));
+        mbedtls_md_hmac_finish(&ctx, u);
         for (size_t b = 0; b < sizeof(acc); ++b) {
             acc[b] ^= u[b];
         }
     }
-    crypto_wipe(&keyed, sizeof(keyed));
-    crypto_wipe(u, sizeof(u));
+    mbedtls_md_free(&ctx);
     std::string out = to_hex(acc, kKeyBytes);
+    mbedtls_platform_zeroize(u, sizeof(u));
+    mbedtls_platform_zeroize(acc, sizeof(acc));
+    return out;
+}
+#else
+std::string pin_kdf_hex(std::string_view pin, std::string_view salt, uint32_t iterations) {
+    // PBKDF2 (RFC 8018) for one block: U1 = HMAC(pin, salt || INT(1)), Un = HMAC(pin,
+    // Un-1), key = U1 ^ ... ^ Uc. HMAC's inner and outer hashes start from the padded key
+    // blocks, hashed once here, so a round costs two SHA-512 blocks.
+    uint8_t key[128] = {};
+    if (pin.size() > sizeof(key)) {
+        crypto_sha512(key, reinterpret_cast<const uint8_t*>(pin.data()), pin.size());
+    } else {
+        std::copy(pin.begin(), pin.end(), key);
+    }
+    uint8_t pad[128];
+    crypto_sha512_ctx inner;
+    crypto_sha512_ctx outer;
+    for (size_t i = 0; i < sizeof(pad); ++i) {
+        pad[i] = key[i] ^ 0x36;
+    }
+    crypto_sha512_init(&inner);
+    crypto_sha512_update(&inner, pad, sizeof(pad));
+    for (size_t i = 0; i < sizeof(pad); ++i) {
+        pad[i] = key[i] ^ 0x5c;
+    }
+    crypto_sha512_init(&outer);
+    crypto_sha512_update(&outer, pad, sizeof(pad));
+
+    uint8_t h[64];
+    uint8_t u[64];
+    uint8_t acc[64];
+    const auto finish_round = [&](crypto_sha512_ctx& ctx) {
+        crypto_sha512_final(&ctx, h);
+        ctx = outer;
+        crypto_sha512_update(&ctx, h, sizeof(h));
+        crypto_sha512_final(&ctx, u);
+    };
+    crypto_sha512_ctx ctx = inner;
+    crypto_sha512_update(&ctx, reinterpret_cast<const uint8_t*>(salt.data()), salt.size());
+    static constexpr uint8_t kBlockIndex[4] = {0, 0, 0, 1};
+    crypto_sha512_update(&ctx, kBlockIndex, sizeof(kBlockIndex));
+    finish_round(ctx);
+    std::copy(std::begin(u), std::end(u), std::begin(acc));
+    for (uint32_t i = 1; i < iterations; ++i) {
+        ctx = inner;
+        crypto_sha512_update(&ctx, u, sizeof(u));
+        finish_round(ctx);
+        for (size_t b = 0; b < sizeof(acc); ++b) {
+            acc[b] ^= u[b];
+        }
+    }
+    std::string out = to_hex(acc, kKeyBytes);
+    crypto_wipe(key, sizeof(key));
+    crypto_wipe(pad, sizeof(pad));
+    crypto_wipe(&inner, sizeof(inner));
+    crypto_wipe(&outer, sizeof(outer));
+    crypto_wipe(&ctx, sizeof(ctx));
+    crypto_wipe(h, sizeof(h));
+    crypto_wipe(u, sizeof(u));
     crypto_wipe(acc, sizeof(acc));
     return out;
+}
+#endif
+
+std::string pin_record(std::string_view pin, std::string_view salt) {
+    const std::string key = pin_kdf_hex(pin, salt, kPinKdfIterations);
+    if (key.empty()) {
+        return {};
+    }
+    return std::string(kKdfTag) + "$" + std::to_string(kPinKdfIterations) + "$" +
+           to_hex(reinterpret_cast<const uint8_t*>(salt.data()), salt.size()) + "$" + key;
 }
 
 LockManager& LockManager::instance() {
@@ -159,8 +230,13 @@ bool LockManager::set_pin(const std::string& pin) {
     if (!std::all_of(pin.begin(), pin.end(), ::isdigit)) {
         return false;
     }
-    pin_hash_ = hash_pin(pin);
-    misses_ = 0;
+    std::string record = hash_pin(pin);
+    if (record.empty()) {
+        spdlog::error("[LockManager] PIN not set: the key derivation could not run");
+        return false;
+    }
+    pin_hash_ = std::move(record);
+    misses_ = {};
     retry_at_ = {};
     save_to_config();
     spdlog::info("[LockManager] PIN set");
@@ -173,7 +249,7 @@ bool LockManager::set_pin(const std::string& pin) {
 void LockManager::remove_pin() {
     pin_hash_.clear();
     locked_ = false;
-    misses_ = 0;
+    misses_ = {};
     retry_at_ = {};
     save_to_config();
     spdlog::info("[LockManager] PIN removed, lock disabled");
@@ -191,7 +267,10 @@ bool LockManager::pin_matches(const std::string& pin) const {
     }
     const auto record = parse_kdf_record(pin_hash_);
     if (!record) {
-        spdlog::warn("[LockManager] The stored PIN is in no format this build reads");
+        // No PIN can match; the owner clears it by deleting security.pin_hash from
+        // settings.json (docs/user/guide/security.md, "Forgot Your PIN?").
+        spdlog::error("[LockManager] The stored PIN is corrupt or in no format this build "
+                      "reads; no PIN can unlock until security.pin_hash is cleared");
         return false;
     }
     return secret_equal(pin_kdf_hex(pin, record->salt, record->iterations), record->key_hex);
@@ -208,8 +287,8 @@ int LockManager::miss_wait_seconds(int misses) {
     return std::min(wait, kMaxWaitSeconds);
 }
 
-int LockManager::retry_wait_seconds() const {
-    const auto left = retry_at_ - now_();
+int LockManager::retry_wait_seconds(PinSource source) const {
+    const auto left = retry_at_[static_cast<size_t>(source)] - now_();
     if (left <= Clock::duration::zero()) {
         return 0;
     }
@@ -217,32 +296,37 @@ int LockManager::retry_wait_seconds() const {
     return static_cast<int>(std::chrono::ceil<std::chrono::seconds>(left).count());
 }
 
-PinAttempt LockManager::attempt_pin(const std::string& pin) {
-    if (const int wait = retry_wait_seconds(); wait > 0) {
-        spdlog::info("[LockManager] PIN refused unchecked: {} s left of a wait after {} misses",
-                     wait, misses_);
+PinAttempt LockManager::attempt_pin(const std::string& pin, PinSource source) {
+    const size_t at = static_cast<size_t>(source);
+    const char* from = source == PinSource::Remote ? "remote" : "local";
+    if (const int wait = retry_wait_seconds(source); wait > 0) {
+        spdlog::info("[LockManager] {} PIN refused unchecked: {} s left of a wait after {} misses",
+                     from, wait, misses_[at]);
         return {PinAttempt::Result::Refused, wait};
     }
     if (!pin_matches(pin)) {
-        misses_ = std::min(misses_ + 1, kMaxSavedMisses);
-        const int wait = miss_wait_seconds(misses_);
-        retry_at_ = now_() + std::chrono::seconds(wait);
+        misses_[at] = std::min(misses_[at] + 1, kMaxSavedMisses);
+        const int wait = miss_wait_seconds(misses_[at]);
+        retry_at_[at] = now_() + std::chrono::seconds(wait);
         save_to_config();
         if (wait > 0) {
-            spdlog::warn("[LockManager] Wrong PIN, miss {}: no PIN is taken for {} s", misses_,
-                         wait);
+            spdlog::warn("[LockManager] Wrong {} PIN, miss {}: no {} PIN is taken for {} s", from,
+                         misses_[at], from, wait);
         } else {
-            spdlog::info("[LockManager] Wrong PIN, miss {}", misses_);
+            spdlog::info("[LockManager] Wrong {} PIN, miss {}", from, misses_[at]);
         }
         return {PinAttempt::Result::Wrong, wait};
     }
-    const bool rewrite = is_legacy_hash(pin_hash_);
+    std::string moved = is_legacy_hash(pin_hash_) ? hash_pin(pin) : std::string();
+    const bool rewrite = !moved.empty();
     if (rewrite) {
-        pin_hash_ = hash_pin(pin);
+        pin_hash_ = std::move(moved);
         spdlog::info("[LockManager] Stored PIN moved to the salted format");
     }
-    if (rewrite || misses_ != 0) {
-        misses_ = 0;
+    const bool had_misses = misses_ != std::array<int, 2>{};
+    misses_ = {};
+    retry_at_ = {};
+    if (rewrite || had_misses) {
         save_to_config();
     }
     return {PinAttempt::Result::Accepted, 0};
@@ -259,8 +343,8 @@ void LockManager::lock() {
     spdlog::info("[LockManager] Screen locked");
 }
 
-PinAttempt LockManager::try_unlock(const std::string& pin) {
-    const PinAttempt attempt = attempt_pin(pin);
+PinAttempt LockManager::try_unlock(const std::string& pin, PinSource source) {
+    const PinAttempt attempt = attempt_pin(pin, source);
     if (attempt.result == PinAttempt::Result::Accepted) {
         locked_ = false;
         spdlog::info("[LockManager] Screen unlocked");
@@ -277,12 +361,6 @@ void LockManager::set_auto_lock(bool enabled) {
     save_to_config();
 }
 
-std::string pin_record(std::string_view pin, std::string_view salt) {
-    return std::string(kKdfTag) + "$" + std::to_string(kKdfIterations) + "$" +
-           to_hex(reinterpret_cast<const uint8_t*>(salt.data()), salt.size()) + "$" +
-           pin_kdf_hex(pin, salt, kKdfIterations);
-}
-
 std::string LockManager::hash_pin(const std::string& pin) {
     uint8_t salt[kSaltBytes];
     fill_random_bytes(salt, sizeof(salt));
@@ -293,16 +371,20 @@ void LockManager::load_from_config() {
     auto* config = Config::get_instance();
     pin_hash_ = config->get<std::string>("/security/pin_hash", "");
     auto_lock_ = config->get<bool>("/security/auto_lock", false);
-    misses_ = std::clamp(config->get<int>("/security/pin_misses", 0), 0, kMaxSavedMisses);
-    // A restart starts the wait the count is in over, so forcing one never shortens it.
-    retry_at_ = now_() + std::chrono::seconds(miss_wait_seconds(misses_));
+    // A restart starts the wait each count is in over, so forcing one never shortens it.
+    for (size_t at = 0; at < misses_.size(); ++at) {
+        misses_[at] = std::clamp(config->get<int>(kMissesKeys[at], 0), 0, kMaxSavedMisses);
+        retry_at_[at] = now_() + std::chrono::seconds(miss_wait_seconds(misses_[at]));
+    }
 }
 
 void LockManager::save_to_config() {
     auto* config = Config::get_instance();
     config->set<std::string>("/security/pin_hash", pin_hash_);
     config->set<bool>("/security/auto_lock", auto_lock_);
-    config->set<int>("/security/pin_misses", misses_);
+    for (size_t at = 0; at < misses_.size(); ++at) {
+        config->set<int>(kMissesKeys[at], misses_[at]);
+    }
     config->save();
 }
 

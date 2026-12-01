@@ -85,8 +85,6 @@
 lib/lv_markdown/deps/md4c/md4c.c
 lib/lv_markdown/src/lv_markdown.c
 lib/lv_markdown/src/lv_markdown_style.c
-lib/monocypher/monocypher.c
-lib/monocypher/monocypher-ed25519.c
 src/abort/abort_manager.cpp
 src/application/asset_manager.cpp
 src/application/data_root_resolver.cpp

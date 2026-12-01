@@ -36,6 +36,13 @@ PinEntryModal* PinEntryModal::g_active_modal = nullptr;
 // ============================================================================
 
 void PinEntryModal::show_pin_entry(const std::string& heading, PinCallback on_complete) {
+    show_pin_entry(heading, SourcedPinCallback([cb = std::move(on_complete)](const std::string& pin,
+                                                                             helix::PinSource) {
+                       return cb(pin);
+                   }));
+}
+
+void PinEntryModal::show_pin_entry(const std::string& heading, SourcedPinCallback on_complete) {
     spdlog::debug("[PinEntryModal] show_pin_entry: heading='{}'", heading);
 
     // Dismiss any active modal first
@@ -57,7 +64,7 @@ void PinEntryModal::dismiss() {
     auto* modal = g_active_modal;
     g_active_modal = nullptr;
     if (modal->on_complete_) {
-        modal->on_complete_(""); // Return value ignored on dismiss
+        modal->on_complete_("", helix::PinSource::Local); // Return value ignored on dismiss
     }
     modal->destroy_async();
 }
@@ -66,7 +73,7 @@ void PinEntryModal::dismiss() {
 // Constructor / Destructor
 // ============================================================================
 
-PinEntryModal::PinEntryModal(const std::string& heading, PinCallback on_complete)
+PinEntryModal::PinEntryModal(const std::string& heading, SourcedPinCallback on_complete)
     : heading_(heading), on_complete_(std::move(on_complete)) {
     spdlog::trace("[PinEntryModal] Created for '{}'", heading_);
 }
@@ -166,7 +173,7 @@ void PinEntryModal::destroy_async() {
 // Digit input handling
 // ============================================================================
 
-void PinEntryModal::on_digit(int digit) {
+void PinEntryModal::on_digit(int digit, helix::PinSource source) {
     if (!dialog_) {
         return;
     }
@@ -176,12 +183,14 @@ void PinEntryModal::on_digit(int digit) {
     }
 
     digit_buffer_ += static_cast<char>('0' + digit);
+    remote_entry_ = remote_entry_ || source == helix::PinSource::Remote;
     spdlog::debug("[PinEntryModal] Digit entered, buffer length={}", digit_buffer_.size());
     update_dots();
     hide_error();
 
     // Auto-submit at max digits — defer via run_next_tick so on_digit() returns
-    // before on_confirm() can delete this modal (avoids UB from delete-this-in-member)
+    // before on_confirm() can delete this modal (avoids UB from delete-this-in-member).
+    // on_confirm() reads remote_entry_, so the deferred submit keeps the source.
     if (static_cast<int>(digit_buffer_.size()) == kMaxDigits) {
         helix::ui::run_next_tick([]() {
             if (g_active_modal) {
@@ -201,7 +210,7 @@ void PinEntryModal::on_backspace() {
     hide_error();
 }
 
-void PinEntryModal::on_confirm() {
+void PinEntryModal::on_confirm(helix::PinSource source) {
     if (!dialog_) {
         return;
     }
@@ -214,6 +223,9 @@ void PinEntryModal::on_confirm() {
     }
 
     std::string pin = digit_buffer_;
+    const helix::PinSource from = source == helix::PinSource::Remote || remote_entry_
+                                      ? helix::PinSource::Remote
+                                      : helix::PinSource::Local;
     spdlog::debug("[PinEntryModal] Confirm with {} digit PIN", pin.size());
 
     if (on_complete_) {
@@ -221,7 +233,7 @@ void PinEntryModal::on_confirm() {
         // creates a new one. Check g_active_modal after callback returns.
         auto callback = std::move(on_complete_);
         on_complete_ = nullptr;
-        std::string error = callback(pin);
+        std::string error = callback(pin, from);
         if (!error.empty()) {
             // Callback rejected the PIN — show error and clear for retry.
             // But only if we're still the active modal (callback didn't replace us).
@@ -252,7 +264,7 @@ void PinEntryModal::on_cancel() {
     g_active_modal = nullptr;
 
     if (callback) {
-        callback(""); // Return value ignored on cancel
+        callback("", helix::PinSource::Local); // Return value ignored on cancel
     }
 
     destroy_async();
@@ -268,6 +280,7 @@ void PinEntryModal::update_dots() {
 
 void PinEntryModal::clear_digits() {
     digit_buffer_.clear();
+    remote_entry_ = false;
     update_dots();
     hide_error();
 }
@@ -309,7 +322,7 @@ void PinEntryModal::on_digit_clicked(lv_event_t* e) {
     size_t len = strlen(name);
     if (len >= 1 && name[len - 1] >= '0' && name[len - 1] <= '9') {
         int digit = name[len - 1] - '0';
-        g_active_modal->on_digit(digit);
+        g_active_modal->on_digit(digit, pin_input_source());
     } else {
         spdlog::warn("[PinEntryModal] Could not parse digit from button name '{}'", name);
     }
@@ -327,7 +340,7 @@ void PinEntryModal::on_backspace_clicked(lv_event_t* /*e*/) {
 void PinEntryModal::on_confirm_clicked(lv_event_t* /*e*/) {
     LVGL_SAFE_EVENT_CB_BEGIN("pin_modal_confirm_clicked");
     if (g_active_modal) {
-        g_active_modal->on_confirm();
+        g_active_modal->on_confirm(pin_input_source());
     }
     LVGL_SAFE_EVENT_CB_END();
 }

@@ -17,7 +17,7 @@ class LockManagerTestAccess {
         mgr.pin_hash_.clear();
         mgr.locked_ = false;
         mgr.auto_lock_ = false;
-        mgr.misses_ = 0;
+        mgr.misses_ = {};
         mgr.retry_at_ = {};
         use_real_clock(mgr);
     }

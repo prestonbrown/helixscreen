@@ -32,6 +32,10 @@ void show_pin_error(lv_obj_t* parent, const char* label_name, const char* text);
  */
 void hide_pin_error(lv_obj_t* parent, const char* label_name);
 
+/// Where the key press being handled came from: Remote for a browser or `ctl`
+/// (RemoteScreenSettingsManager::input_is_remote()), else Local.
+helix::PinSource pin_input_source();
+
 /// "Too many wrong PINs." over "Try again in m:ss", translated, for a wait of @p seconds.
 std::string pin_wait_message(int seconds);
 

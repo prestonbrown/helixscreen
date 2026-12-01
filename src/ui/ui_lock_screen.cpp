@@ -104,6 +104,7 @@ void LockScreenOverlay::destroy_overlay() {
         lv_obj_delete_async(overlay_);
         overlay_ = nullptr;
         digit_buffer_.clear();
+        remote_entry_ = false;
         spdlog::debug("[LockScreen] Overlay destroyed");
     }
 }
@@ -112,12 +113,12 @@ void LockScreenOverlay::destroy_overlay() {
 // Digit input handling
 // ============================================================================
 
-void LockScreenOverlay::on_digit(int digit) {
+void LockScreenOverlay::on_digit(int digit, helix::PinSource source) {
     if (!is_visible()) {
         return;
     }
 
-    if (show_wait()) {
+    if (refuse_while_waiting(source)) {
         spdlog::debug("[LockScreen] Digit ignored: waiting out wrong PINs");
         return;
     }
@@ -128,6 +129,7 @@ void LockScreenOverlay::on_digit(int digit) {
     }
 
     digit_buffer_ += static_cast<char>('0' + digit);
+    remote_entry_ = remote_entry_ || source == helix::PinSource::Remote;
     spdlog::debug("[LockScreen] Digit entered, buffer length={}", digit_buffer_.size());
 
     update_dots();
@@ -136,12 +138,13 @@ void LockScreenOverlay::on_digit(int digit) {
     // Auto-submit when max digits reached — defer to avoid UB if on_confirm()
     // destroys the overlay while we're still in on_digit()
     if (static_cast<int>(digit_buffer_.size()) == kMaxDigits) {
-        helix::ui::run_next_tick([]() { LockScreenOverlay::instance().on_confirm(); });
+        const helix::PinSource from = entry_source();
+        helix::ui::run_next_tick([from]() { LockScreenOverlay::instance().on_confirm(from); });
     }
 }
 
-void LockScreenOverlay::on_backspace() {
-    if (!is_visible() || digit_buffer_.empty() || show_wait()) {
+void LockScreenOverlay::on_backspace(helix::PinSource source) {
+    if (!is_visible() || digit_buffer_.empty() || refuse_while_waiting(source)) {
         return;
     }
 
@@ -152,8 +155,8 @@ void LockScreenOverlay::on_backspace() {
     hide_error();
 }
 
-void LockScreenOverlay::on_confirm() {
-    if (!is_visible() || show_wait()) {
+void LockScreenOverlay::on_confirm(helix::PinSource source) {
+    if (!is_visible() || refuse_while_waiting(source)) {
         return;
     }
 
@@ -167,7 +170,9 @@ void LockScreenOverlay::on_confirm() {
 
     spdlog::debug("[LockScreen] Attempting unlock with {} digit PIN", digit_buffer_.size());
 
-    const helix::PinAttempt attempt = helix::LockManager::instance().try_unlock(digit_buffer_);
+    const helix::PinSource from = source == helix::PinSource::Remote ? source : entry_source();
+    const helix::PinAttempt attempt =
+        helix::LockManager::instance().try_unlock(digit_buffer_, from);
     if (attempt.result == helix::PinAttempt::Result::Accepted) {
         spdlog::info("[LockScreen] Unlock successful");
         // Defer hide() to avoid deleting objects in input event handler
@@ -175,8 +180,9 @@ void LockScreenOverlay::on_confirm() {
     } else if (attempt.wait_seconds > 0) {
         spdlog::info("[LockScreen] PIN not taken: {} s to wait", attempt.wait_seconds);
         digit_buffer_.clear();
+        remote_entry_ = false;
         update_dots();
-        show_wait();
+        refuse_while_waiting(from);
     } else {
         spdlog::info("[LockScreen] Wrong PIN entered");
         show_error(lv_tr("Wrong PIN"));
@@ -189,8 +195,20 @@ void LockScreenOverlay::on_confirm() {
 // Wait after too many wrong PINs
 // ============================================================================
 
+bool LockScreenOverlay::refuse_while_waiting(helix::PinSource source) {
+    if (source == helix::PinSource::Local) {
+        return show_wait();
+    }
+    const int wait = helix::LockManager::instance().retry_wait_seconds(source);
+    if (wait <= 0) {
+        return false;
+    }
+    show_error(pin_wait_message(wait).c_str());
+    return true;
+}
+
 bool LockScreenOverlay::show_wait() {
-    const int wait = helix::LockManager::instance().retry_wait_seconds();
+    const int wait = helix::LockManager::instance().retry_wait_seconds(helix::PinSource::Local);
     if (wait <= 0) {
         if (wait_timer_) {
             wait_timer_.reset();
@@ -230,6 +248,7 @@ void LockScreenOverlay::update_dots() {
 
 void LockScreenOverlay::clear_digits() {
     digit_buffer_.clear();
+    remote_entry_ = false;
     update_dots();
     hide_error();
     spdlog::debug("[LockScreen] Digits cleared");
@@ -323,7 +342,7 @@ static void lock_digit_clicked(lv_event_t* e) {
 
     int digit = last - '0';
     spdlog::debug("[LockScreen] Digit {} clicked (button={})", digit, name);
-    LockScreenOverlay::instance().on_digit(digit);
+    LockScreenOverlay::instance().on_digit(digit, pin_input_source());
 
     LVGL_SAFE_EVENT_CB_END();
 }
@@ -331,14 +350,14 @@ static void lock_digit_clicked(lv_event_t* e) {
 static void lock_backspace_clicked(lv_event_t* e) {
     (void)e;
     LVGL_SAFE_EVENT_CB_BEGIN("lock_backspace_clicked");
-    LockScreenOverlay::instance().on_backspace();
+    LockScreenOverlay::instance().on_backspace(pin_input_source());
     LVGL_SAFE_EVENT_CB_END();
 }
 
 static void lock_confirm_clicked(lv_event_t* e) {
     (void)e;
     LVGL_SAFE_EVENT_CB_BEGIN("lock_confirm_clicked");
-    LockScreenOverlay::instance().on_confirm();
+    LockScreenOverlay::instance().on_confirm(pin_input_source());
     LVGL_SAFE_EVENT_CB_END();
 }
 

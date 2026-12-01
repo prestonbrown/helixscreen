@@ -92,7 +92,9 @@ idf_component_register(
     # esp_wifi/esp_netif/esp_event/nvs_flash: the non-mock connect path
     # (app_boot.cpp, Task 8) brings up the WiFi station before connecting.
     # esp_http_server: Task 14's provisioning captive portal (provisioning_esp.cpp).
-    PRIV_REQUIRES pthread esp_timer esp_wifi esp_netif esp_event nvs_flash esp_http_server)
+    # mbedtls: the lock PIN's PBKDF2 (lock_manager.cpp), on the SHA-512 TLS already links.
+    PRIV_REQUIRES pthread esp_timer esp_wifi esp_netif esp_event nvs_flash esp_http_server
+                  mbedtls)
 
 # The PCH -include is C++-only: font/image .c sources compile as plain C.
 target_compile_options(${COMPONENT_LIB} PRIVATE
@@ -176,5 +178,4 @@ target_include_directories(${COMPONENT_LIB} SYSTEM PRIVATE
     ${REPO_ROOT}/lib/lvgl/src
     ${REPO_ROOT}/lib/stb
     ${REPO_ROOT}/lib/lv_markdown/src
-    ${REPO_ROOT}/lib/lv_markdown/deps/md4c
-    ${REPO_ROOT}/lib/monocypher)
+    ${REPO_ROOT}/lib/lv_markdown/deps/md4c)

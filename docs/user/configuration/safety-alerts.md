@@ -56,4 +56,5 @@ These are in the `security` section. Manage them at **Settings > System > Securi
 |-----|---------|--------------|
 | `security.pin_hash` | `""` | A salted, slow one-way hash of your PIN (PBKDF2-HMAC-SHA512). HelixScreen never stores the PIN itself. Empty means no PIN and no lock screen. **Do not edit it by hand.** Set, change or remove the PIN from **Security**, which writes the value for you. |
 | `security.auto_lock` | `false` | Locks the screen every time the display sleeps and wakes, so your PIN is needed to get back in. It does nothing without a PIN. **Auto-lock**. |
-| `security.pin_misses` | `0` | Wrong PINs since the last right one. From the fifth on, each starts a wait (30 seconds, doubling, at most 15 minutes) before another PIN is taken. HelixScreen keeps it so a restart does not clear the wait. Do not edit it by hand. |
+| `security.pin_misses` | `0` | Wrong PINs typed on the printer's own screen since the last right one. From the fifth on, each starts a wait (30 seconds, doubling, at most 15 minutes) before another PIN is taken there. HelixScreen keeps it so a restart does not clear the wait. Do not edit it by hand. |
+| `security.pin_misses_remote` | `0` | The same count for PINs typed from a browser (Screen Sharing), with its own wait, so guessing from a browser never holds up the owner at the printer. Do not edit it by hand. |

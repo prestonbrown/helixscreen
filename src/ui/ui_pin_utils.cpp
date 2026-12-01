@@ -2,6 +2,7 @@
 
 #include "ui_pin_utils.h"
 
+#include "remote_screen_settings_manager.h"
 #include "theme_manager.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -42,6 +43,12 @@ void update_pin_dots(lv_obj_t* parent, const char* dot_prefix, int max_dots, int
             lv_obj_set_style_border_opa(dot, LV_OPA_COVER, 0);
         }
     }
+}
+
+helix::PinSource pin_input_source() {
+    return helix::RemoteScreenSettingsManager::instance().input_is_remote()
+               ? helix::PinSource::Remote
+               : helix::PinSource::Local;
 }
 
 std::string pin_wait_message(int seconds) {
