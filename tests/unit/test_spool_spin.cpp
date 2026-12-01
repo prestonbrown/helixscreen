@@ -7,6 +7,7 @@
 #include "ui_spool_canvas.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/sample_checks.h"
 #include "spool_spin.h"
 #include "spool_vents.h"
 
@@ -168,14 +169,21 @@ TEST_CASE("spool vents: a full phase cycle returns the vents to where they start
         spool_vent_face_set_phase(wrapped, phases);
 
         int moved = 0;
+        helix::test::SampleChecks samples;
+        std::size_t probed = 0;
         for (float y = 20.0f; y < 180.0f; y += 3.1f) {
             for (float x = 20.0f; x < 180.0f; x += 3.1f) {
                 const float at_rest = spool_vent_coverage(rest, x, y);
-                CHECK(spool_vent_coverage(wrapped, x, y) == Catch::Approx(at_rest).margin(0.02f));
+                ++probed;
+                SAMPLE_CHECK(samples,
+                             spool_vent_coverage(wrapped, x, y) ==
+                                 Catch::Approx(at_rest).margin(0.02f),
+                             std::to_string(x) + "," + std::to_string(y));
                 if (std::abs(spool_vent_coverage(turned, x, y) - at_rest) > 0.5f)
                     ++moved;
             }
         }
+        samples.done(probed);
         CHECK(moved > 20);
     }
 }
