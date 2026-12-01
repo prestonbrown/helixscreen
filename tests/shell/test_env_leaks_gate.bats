@@ -83,11 +83,18 @@ summary() {
     [ "$status" -eq 0 ] || fail "$output"
 }
 
-@test "a log without Catch2's summary fails, and still shows what it holds" {
+@test "a cut log that holds a report is a leak, and says it is cut" {
     line '[ISOLATION-LEAK] test "cut short" did not restore: X (auto-healed)'
-    [ "$status" -eq 2 ]
+    [ "$status" -eq 1 ]
     contains "cut short left changed: X" "$output"
     contains "no Catch2 summary" "$output"
+}
+
+@test "a cut log that holds no report is not trusted" {
+    line 'a shard killed before its summary'
+    [ "$status" -eq 2 ]
+    contains "no Catch2 summary" "$output"
+    lacks "left changed" "$output"
 }
 
 @test "an empty log is not a clean run" {
@@ -114,7 +121,7 @@ summary() {
     [ "$output" -ge 1 ]
     run grep -q 'ENV_LEAK_GATE ?= 1' mk/tests.mk
     [ "$status" -eq 0 ]
-    run grep -qF '"$(ENV_LEAK_GATE)" != "0" ] && ! python3 scripts/check_env_leaks.py' mk/tests.mk
+    run grep -qF 'if [ "$(ENV_LEAK_GATE)" != "0" ]; then' mk/tests.mk
     [ "$status" -eq 0 ]
 }
 

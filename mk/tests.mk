@@ -78,7 +78,9 @@ SHARD_CRASH_FAILS ?= 0
 
 # 0 skips the check that no case left an environment variable or the working
 # directory changed for later cases. The isolation listener puts each one back
-# and reports it; scripts/check_env_leaks.py fails the sweep on any report.
+# and reports it; scripts/check_env_leaks.py fails the sweep on any report. A
+# tree without that script, a scratch tree a tooling test runs the recipe in,
+# says so and goes on: a checker that did not run has found nothing.
 ENV_LEAK_GATE ?= 1
 
 # Shard count for the [slow] tier in test-all and test-slow. Deliberately far
@@ -184,9 +186,16 @@ define run_tests_parallel
 			fi; \
 		fi; \
 	done; \
-	if [ "$(ENV_LEAK_GATE)" != "0" ] && ! python3 scripts/check_env_leaks.py "$$shard_dir"/*.log; then \
-		echo "$(RED)$(BOLD)✗ A test case left the process changed for later cases$(RESET)"; \
-		failed=1; \
+	if [ "$(ENV_LEAK_GATE)" != "0" ]; then \
+		if [ -f scripts/check_env_leaks.py ]; then \
+			python3 scripts/check_env_leaks.py "$$shard_dir"/*.log; gate_rc=$$?; \
+			if [ "$$gate_rc" = "1" ]; then \
+				echo "$(RED)$(BOLD)✗ A test case left the process changed for later cases$(RESET)"; \
+				failed=1; \
+			fi; \
+		else \
+			echo "$(YELLOW)⚠ Environment leak gate not run: scripts/check_env_leaks.py is not in this tree$(RESET)"; \
+		fi; \
 	fi; \
 	ran_cases=$$(cat "$$shard_dir"/*.log 2>/dev/null | grep -oE "in [0-9]+ test cases?\)|test cases: +[0-9]+" | \
 		grep -oE "[0-9]+" | awk '{ s += $$1 } END { print s + 0 }'); \

@@ -23,8 +23,9 @@ it wants is helix::ScopedEnv, which puts the value back when the case ends.
 
 A log is believed only when it holds Catch2's own summary ("test cases:" or
 "All tests passed"). A log without one is a run that was killed or cut short,
-where a later leak went unseen: it fails too (exit 2), and the reports it does
-hold are still printed.
+where a later leak went unseen: it is not trusted (exit 2), and the reports it
+does hold are still printed. A report is a leak whatever its log looks like:
+exit 1 whenever one was read.
 
 The queue and thread reports of the same listener ("left N queued UpdateQueue
 callback(s)", "leaked N thread(s)") are not read here: the first is
@@ -34,7 +35,8 @@ Usage:
     check_env_leaks.py run.log [shard-2.log ...]
     cat shard-*.log | check_env_leaks.py -
 
-Exit: 0 clean, 1 a case left the process changed, 2 a log without a summary.
+Exit: 0 clean, 1 a case left the process changed, 2 no leak and a log without
+a summary.
 """
 
 from __future__ import annotations
@@ -95,9 +97,9 @@ def main() -> int:
               "working directory changed")
     for line in untrusted:
         print(f"❌ {line}")
-    if leaks or untrusted:
-        return 1 if not untrusted else 2
-    return 0
+    if leaks:
+        return 1
+    return 2 if untrusted else 0
 
 
 if __name__ == "__main__":

@@ -625,6 +625,9 @@ PY
     printf '#!/bin/sh\ncase "$1" in pool) exit 0 ;; esac\nexit 0\n' >"$dir/scripts/helix-claim"
     printf '#!/bin/sh\nexit 0\n' >"$dir/scripts/triage_shard.sh"
     printf '#!/bin/sh\n[ "$1" = with-token ] && shift 2\nexec "$@"\n' >"$dir/bin/fakejp"
+    # The shard runner reads every shard log for environment leaks once the
+    # shards are done, as a real tree's does.
+    cp "$REPO_ROOT/scripts/check_env_leaks.py" "$dir/scripts/"
     # Catch2 refuses a --shard-count without a number (exit 255); otherwise
     # shard i runs the input file's cases i, i+count, ...
     cat >"$dir/bin/helix-tests" <<'SH'
@@ -658,6 +661,19 @@ SH
     contains "Running 5 test shards" "$output"
     lacks "exit 255" "$output"
     contains "ran 5 of 5 selected case(s)" "$output"
+    contains "no case left an environment variable or the working directory changed" "$output"
+}
+
+@test "a selected sweep in a tree without the leak checker runs on and says so" {
+    local dir
+    dir=$(sweep_makefile)
+    rm "$dir/scripts/check_env_leaks.py"
+    FAKE_CASES=2 HELIX_JOBPOOL="$dir/bin/fakejp" run make --no-print-directory -C "$dir" unit-sweep \
+        TEST_SELECT_CHANGED=src/a.cpp NPROCS=8 SHARD_TIMEOUT=60
+    [ "$status" -eq 0 ] || fail "$output"
+    contains "Environment leak gate not run" "$output"
+    lacks "left the process changed" "$output"
+    contains "ran 2 of 2 selected case(s)" "$output"
 }
 
 @test "a selected sweep that runs fewer cases than it selected fails, crash setting or not" {
