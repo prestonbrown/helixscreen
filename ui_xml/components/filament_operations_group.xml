@@ -312,7 +312,7 @@
             </if>
           </lv_obj>
           <ui_button name="btn_extrude"
-                     width="0" height="100%" flex_grow="1" style_min_width="content" style_pad_hor="#space_sm"
+                     width="0" height="100%" flex_grow="1" style_pad_hor="#space_sm" icon_fit="auto"
                      label_hidden_cond="ui_is_portrait eq 0 and ui_breakpoint le 1" icon="arrow_down" text="Extrude"
                      style_text_font="#font_small" bind_op_state="filament_op_extrude_state">
             <bind_state_if_eq subject="filament_safety_warning_visible" state="disabled" ref_value="1"/>
@@ -320,7 +320,7 @@
             <event_cb trigger="clicked" callback="on_filament_extrude"/>
           </ui_button>
           <ui_button name="btn_retract"
-                     width="0" height="100%" flex_grow="1" style_min_width="content" style_pad_hor="#space_sm"
+                     width="0" height="100%" flex_grow="1" style_pad_hor="#space_sm" icon_fit="auto"
                      label_hidden_cond="ui_is_portrait eq 0 and ui_breakpoint le 1" icon="arrow_up" text="Retract"
                      style_text_font="#font_small" bind_op_state="filament_op_retract_state">
             <bind_state_if_eq subject="filament_safety_warning_visible" state="disabled" ref_value="1"/>
