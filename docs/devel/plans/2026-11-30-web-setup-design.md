@@ -67,13 +67,21 @@ New routes live **inside the existing mount** (`/helixscreen/screen/setup/...` b
 `/setup/...` on the LAN port), so the installer's nginx route and its auth cover them with no
 installer change.
 
-### Auth
+### Threat check
 
-- Every `setup/api/*` route, **GET included**, needs a paired browser on the LAN (or the
-  nginx-authenticated route). Unlike `snapshot.jpg`, a settings read can return secrets
-  (printer manager API keys); those fields are returned masked and are write-only.
-- Every state-changing route goes through the same checks as `POST touch`: JSON content type,
-  the custom header, Origin vs Host.
+Web Setup is network-facing: any LAN host, and any website open in a LAN browser, can reach it.
+Every phase answers these five before it is built; phase 1's answers:
+
+| Question | Phase 1 |
+|---|---|
+| Who may call it, and how is that authenticated? | Every `setup/api/*` route, GET included, needs a paired browser (`X-Helix-Pair` token) in **both** modes, LAN and nginx. Pairing needs the 6-digit code, and `POST pair` accepts a code only while the Pairing Code row is on the device's screen, so pairing needs someone at the printer. Code and token compare in constant time; 5 wrong codes per minute, then 429; 50 rotate the code. A settings read that would return a secret (printer API keys, phase 3) returns it masked; secrets are write-only. |
+| Origin and DNS rebinding? | Rebinding defeats Origin-vs-Host and Moonraker's address-based `trusted_clients`, which is why nginx mode no longer counts as authenticated for setup: a rebound page has no pair token. State-changing routes also need `Content-Type: application/json` and `X-Helix-Touch: 1` (forced CORS preflight the server never answers) and an Origin matching Host. |
+| Size and depth limits? | At the headers, before libhv stores a body: any request with `Content-Length` over 32 KB or a chunked body is refused, on every route and method; a POST must carry a length. In the route: the page cap, 64 widgets per page, ids 1 to 64 chars from `[A-Za-z0-9_:.-]`, positions and spans in -1..64. No browser JSON is kept as-is, so depth never reaches storage. |
+| Validation before anything is stored? | Entries are rebuilt from the contract's fields only (page id; widget id, enabled, col, row, colspan, rowspan). Each widget keeps the device's own `config` by id; the browser's `config`, `retained` and unknown keys are dropped. The import runs the same validation and fitting as an on-screen edit. |
+| Exact revert? | Before an apply the whole stored home node (parked grids and default block included) is snapshotted per printer; Revert writes it back verbatim, byte-identical. One level deep. |
+
+Phase 4 uploads add their own answers (see that section): a streaming route with its own
+limit, free-space check, and validation before the file is moved into place.
 
 ### Threading
 
