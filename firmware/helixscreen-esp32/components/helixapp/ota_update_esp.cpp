@@ -285,7 +285,7 @@ void show_install_notice() {
     lv_obj_set_size(s_notice, LV_PCT(100), LV_PCT(100));
     lv_obj_set_style_bg_color(s_notice, lv_color_black(), 0);
     lv_obj_set_style_bg_opa(s_notice, LV_OPA_COVER, 0);
-    lv_obj_add_flag(s_notice, LV_OBJ_FLAG_CLICKABLE); // swallows taps meant for the UI below
+    lv_obj_set_clickable(s_notice, true); // swallows taps meant for the UI below
     s_notice_label = lv_label_create(s_notice);
     lv_obj_set_style_text_color(s_notice_label, lv_color_white(), 0);
     lv_obj_set_style_text_font(s_notice_label, &lv_font_montserrat_14, 0);
