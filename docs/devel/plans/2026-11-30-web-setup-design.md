@@ -151,7 +151,7 @@ and `setup/fonts/helix-custom-icons.ttf` serve `assets/fonts/materialdesignicons
 {
   "schema": 1,
   "app_version": "1.2.0-alpha.4",
-  "screen": {"w": 800, "h": 480},
+  "screen": {"w": 800, "h": 480, "content": {"x": 102, "y": 8, "w": 690, "h": 464}, "nav_w": 94},
   "grid": {"cols": 12, "rows": 8},
   "edit_session_open": false,
   "printing": false,
@@ -168,6 +168,9 @@ and `setup/fonts/helix-custom-icons.ttf` serve `assets/fonts/materialdesignicons
   "can_revert": false
 }
 ```
+
+`screen.content` is the home widget grid's content box in screen pixels; `nav_w` is the width
+of a side navbar, 0 when the navbar is hidden or at the bottom.
 
 `POST setup/api/layout` body `{"grid": {"cols": C, "rows": R}, "main_page_index": N, "pages": [...]}`
 in the same page shape `GET` returned. 200 `{"applied": true, "layout": {...}, "moved": [ids],

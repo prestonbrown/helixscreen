@@ -3,6 +3,7 @@
 
 #include "remote_screen_service.h"
 
+#include "ui_nav_manager.h"
 #include "ui_panel_home.h"
 
 #include "app_globals.h"
@@ -56,6 +57,27 @@ struct SetupHandoff {
     SetupReply reply;
 };
 
+web_setup::ScreenGeometry web_setup_screen_geometry() {
+    web_setup::ScreenGeometry g;
+    if (lv_display_t* disp = lv_display_get_default()) {
+        g.w = lv_display_get_horizontal_resolution(disp);
+        g.h = lv_display_get_vertical_resolution(disp);
+    }
+    lv_area_t area{};
+    if (get_global_home_panel().grid_content_area(area)) {
+        g.content_x = area.x1;
+        g.content_y = area.y1;
+        g.content_w = lv_area_get_width(&area);
+        g.content_h = lv_area_get_height(&area);
+    }
+    // A bottom navbar (portrait) takes height, not width.
+    lv_obj_t* nav = NavigationManager::instance().navbar();
+    if (nav && lv_obj_is_visible(nav) && lv_obj_get_height(nav) > lv_obj_get_width(nav)) {
+        g.nav_w = lv_obj_get_width(nav);
+    }
+    return g;
+}
+
 std::unique_ptr<web_setup::LayoutEndpoint> make_web_setup() {
     web_setup::LayoutEndpoint::Env env;
     env.home_config = []() -> PanelWidgetConfig* {
@@ -65,14 +87,7 @@ std::unique_ptr<web_setup::LayoutEndpoint> make_web_setup() {
     env.would_close_ui = [] { return get_global_home_panel().rebuild_would_close_ui(); };
     env.rebuild = [] { PanelWidgetManager::instance().notify_config_changed(kHomePanelId); };
     env.printing = [] { return RemoteScreenService::instance().printing(); };
-    env.screen_size = []() -> std::pair<int, int> {
-        lv_display_t* disp = lv_display_get_default();
-        if (!disp) {
-            return {0, 0};
-        }
-        return {lv_display_get_horizontal_resolution(disp),
-                lv_display_get_vertical_resolution(disp)};
-    };
+    env.screen = [] { return web_setup_screen_geometry(); };
     env.gated = [](const PanelWidgetDef& def) { return widget_hardware_gated(def); };
     env.app_version = helix_version();
     return std::make_unique<web_setup::LayoutEndpoint>(std::move(env));

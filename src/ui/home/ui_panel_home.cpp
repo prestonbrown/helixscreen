@@ -887,6 +887,18 @@ bool HomePanel::widget_overlay_open() const {
     return false;
 }
 
+bool HomePanel::grid_content_area(lv_area_t& out) const {
+    if (active_page_index_ < 0 || active_page_index_ >= static_cast<int>(pages_.size())) {
+        return false;
+    }
+    lv_obj_t* container = pages_[static_cast<size_t>(active_page_index_)].container;
+    if (!container) {
+        return false;
+    }
+    lv_obj_get_content_coords(container, &out);
+    return true;
+}
+
 bool HomePanel::rebuild_would_close_ui() const {
     return !ModalStack::instance().empty() || helix::ui::ContextMenu::active() ||
            widget_overlay_open();

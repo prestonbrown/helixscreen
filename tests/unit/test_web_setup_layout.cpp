@@ -71,8 +71,7 @@ TEST_CASE("web_setup: schema carries the catalog in tracks, availability and the
           "[web_setup]") {
     SchemaInputs in;
     in.app_version = "9.9.9";
-    in.screen_w = 800;
-    in.screen_h = 480;
+    in.screen = {800, 480, 102, 8, 690, 464, 94};
     in.cols = 12;
     in.rows = 8;
     in.can_revert = true;
@@ -84,7 +83,10 @@ TEST_CASE("web_setup: schema carries the catalog in tracks, availability and the
     const json s = build_schema(in);
     CHECK(s["schema"] == home_layout::kSchema);
     CHECK(s["app_version"] == "9.9.9");
-    CHECK(s["screen"] == json{{"w", 800}, {"h", 480}});
+    CHECK(s["screen"] == json{{"w", 800},
+                              {"h", 480},
+                              {"content", {{"x", 102}, {"y", 8}, {"w", 690}, {"h", 464}}},
+                              {"nav_w", 94}});
     CHECK(s["grid"] == json{{"cols", 12}, {"rows", 8}});
     CHECK(s["can_revert"] == true);
     CHECK(s["apply_pending"] == false);
@@ -230,7 +232,7 @@ struct EndpointFixture {
         env.would_close_ui = [this] { return busy; };
         env.rebuild = [this] { ++rebuilds; };
         env.printing = [] { return true; };
-        env.screen_size = [] { return std::pair<int, int>{800, 480}; };
+        env.screen = [] { return ScreenGeometry{800, 480, 0, 0, 800, 480, 0}; };
         env.app_version = "9.9.9";
         endpoint = std::make_unique<LayoutEndpoint>(std::move(env));
     }

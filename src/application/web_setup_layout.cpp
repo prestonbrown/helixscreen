@@ -136,7 +136,15 @@ nlohmann::json build_schema(const SchemaInputs& in) {
 
     return {{"schema", home_layout::kSchema},
             {"app_version", in.app_version},
-            {"screen", {{"w", in.screen_w}, {"h", in.screen_h}}},
+            {"screen",
+             {{"w", in.screen.w},
+              {"h", in.screen.h},
+              {"content",
+               {{"x", in.screen.content_x},
+                {"y", in.screen.content_y},
+                {"w", in.screen.content_w},
+                {"h", in.screen.content_h}}},
+              {"nav_w", in.screen.nav_w}}},
             {"grid", {{"cols", in.cols}, {"rows", in.rows}}},
             {"edit_session_open", in.edit_session_open},
             {"printing", in.printing},
@@ -314,8 +322,8 @@ SetupReply LayoutEndpoint::get_layout() {
     }
     SchemaInputs in;
     in.app_version = env_.app_version;
-    if (env_.screen_size) {
-        std::tie(in.screen_w, in.screen_h) = env_.screen_size();
+    if (env_.screen) {
+        in.screen = env_.screen();
     }
     std::tie(in.cols, in.rows) = cfg->stamped_grid();
     in.edit_session_open = cfg->edit_session_open();

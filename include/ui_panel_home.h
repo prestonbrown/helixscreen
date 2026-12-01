@@ -59,6 +59,9 @@ class HomePanel : public PanelBase {
     /// the screen waits for this to clear rather than shutting a dialog under the
     /// user.
     bool rebuild_would_close_ui() const;
+    /// The shown page's widget grid content box, in screen pixels; false with
+    /// no page built.
+    bool grid_content_area(lv_area_t& out) const;
     /// Complete the parts of setup that depend on the widget config / AMS
     /// detection state. Called after the first-run wizard finishes (so Moonraker
     /// has had a chance to report ams_slot_count), or immediately after setup

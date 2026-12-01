@@ -124,6 +124,11 @@ class NavigationManager {
     /// keyboard covers it.
     void set_navbar_estop_keyboard_top(int32_t top);
 
+    /// The navigation bar wire_events() was given, or nullptr before then.
+    [[nodiscard]] lv_obj_t* navbar() const {
+        return navbar_widget_;
+    }
+
     /// The E-stop kept over the navbar's nav_estop_slot, or nullptr.
     [[nodiscard]] lv_obj_t* navbar_estop() const {
         return navbar_estop_.widget();

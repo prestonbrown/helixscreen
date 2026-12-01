@@ -31,11 +31,23 @@ inline constexpr const char* kRevertKey = "home_layout_revert";
 /// The wire id of a catalog category ("print_status", "plugins").
 const char* category_id(WidgetCategory category);
 
+/// The display as GET api/layout reports it, in logical screen pixels.
+struct ScreenGeometry {
+    int w = 0;
+    int h = 0;
+    /// The home widget grid's content box.
+    int content_x = 0;
+    int content_y = 0;
+    int content_w = 0;
+    int content_h = 0;
+    /// Width of a navbar beside the content; 0 when it is hidden or not a side column.
+    int nav_w = 0;
+};
+
 /// Everything GET api/layout reports besides the registry, which it reads itself.
 struct SchemaInputs {
     std::string app_version;
-    int screen_w = 0;
-    int screen_h = 0;
+    ScreenGeometry screen;
     int cols = 0;
     int rows = 0;
     bool edit_session_open = false;
@@ -96,8 +108,8 @@ class LayoutEndpoint {
         /// Rebuild home from its saved config.
         std::function<void()> rebuild;
         std::function<bool()> printing;
-        /// Logical display size.
-        std::function<std::pair<int, int>()> screen_size;
+        /// The display, the home grid's content box and the navbar width.
+        std::function<ScreenGeometry()> screen;
         std::function<bool(const PanelWidgetDef&)> gated;
         std::string app_version;
     };
