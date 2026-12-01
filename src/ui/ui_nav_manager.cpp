@@ -581,7 +581,7 @@ void NavigationManager::switch_to_panel_impl(int panel_id) {
     backdrop_.retire_all();
     spdlog::trace("[NavigationManager] Panel stack and overlay maps cleared (nav button clicked)");
 
-    // The primary snapshot goes too: every overlay is being cleared
+    // The primary backdrop goes too: every overlay is being cleared
     backdrop_.release_primary();
     SwitchTrace::mark("overlays");
 
@@ -650,10 +650,10 @@ void NavigationManager::init() {
 }
 
 void NavigationManager::init_overlay_backdrop(lv_obj_t* screen) {
-    // Backdrop is now created dynamically as a darkened snapshot when the first
-    // overlay is pushed.  Nothing to pre-create.
+    // The dim-layer backdrop is created when the first overlay is pushed.
+    // Nothing to pre-create.
     (void)screen;
-    spdlog::trace("[NavigationManager] Overlay backdrop init (dynamic snapshot mode)");
+    spdlog::trace("[NavigationManager] Overlay backdrop init (created on first push)");
 }
 
 void NavigationManager::set_app_layout(lv_obj_t* app_layout) {
@@ -1095,18 +1095,12 @@ void NavigationManager::overlay_delete_event_cb(lv_event_t* e) {
     NavigationManager::instance().scrub_deleted_widget(target);
 }
 
-void NavigationManager::adopt_overlay_backdrop(lv_obj_t* screen, lv_obj_t* arriving) {
-    backdrop_.adopt(screen, arriving, backdrop_click_event_cb);
+void NavigationManager::adopt_overlay_backdrop(lv_obj_t* screen) {
+    backdrop_.adopt(screen, backdrop_click_event_cb);
 }
 
 void NavigationManager::set_navbar_estop_keyboard_top(int32_t top) {
     navbar_estop_.set_keyboard_top(top);
-}
-
-void NavigationManager::refresh_overlay_backdrop() {
-    if (shutting_down_)
-        return;
-    backdrop_.refresh(app_layout_widget_, panel_stack_.empty() ? nullptr : panel_stack_.front());
 }
 
 void NavigationManager::refresh_modal_backdrops_after_settle() {
@@ -1449,23 +1443,20 @@ void NavigationManager::push_overlay(lv_obj_t* overlay_panel, bool hide_previous
             }
         }
 
-        // Create snapshot-darkened backdrop BEFORE hiding — snapshot must capture
-        // the visible content, not a blank screen.
         lv_obj_t* screen = lv_obj_get_screen(overlay_panel);
         if (screen && is_first_overlay) {
-            mgr.adopt_overlay_backdrop(screen, overlay_panel);
+            mgr.adopt_overlay_backdrop(screen);
         }
 
         // Resolve and apply the width class before the overlay becomes visible,
         // while panel_stack_.back() is still the widget beneath it. #1178
         const bool is_destination = mgr.apply_overlay_width(overlay_panel, is_first_overlay);
 
-        // Optionally hide current top panel (after snapshot). A dim layer is
-        // translucent, so beside a transient overlay the base panel stays drawn
+        // Optionally hide current top panel. The backdrop is a translucent dim
+        // layer, so beside a transient overlay the base panel stays drawn
         // through it; a destination overlay covers it, and drawing it there
         // would cost frames for nothing.
-        const bool base_shows_through =
-            is_first_overlay && !is_destination && mgr.backdrop_.primary_is_dim_layer();
+        const bool base_shows_through = is_first_overlay && !is_destination;
         if (hide_previous && !mgr.panel_stack_.empty() && !base_shows_through) {
             lv_obj_t* current_top = mgr.panel_stack_.back();
             lv_obj_set_hidden(current_top, true);

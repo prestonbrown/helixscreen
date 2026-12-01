@@ -5,9 +5,6 @@
 
 #include "ui_widget_ref.h"
 
-#include "core/timer_guard.h"
-
-#include <functional>
 #include <lvgl.h>
 #include <string>
 #include <unordered_map>
@@ -22,10 +19,11 @@ std::string active_palette_key();
 /**
  * @brief What sits behind the overlay stack: the dismiss backdrop and its bookkeeping
  *
- * The primary backdrop is a darkened snapshot of the screen taken when the first
- * overlay opens (or a translucent dim layer where a snapshot is too costly). It is
- * a child of the screen, so any path that deletes the screen frees it without
- * going through the overlay stack; the handle clears itself when that happens.
+ * The primary backdrop is a translucent dim layer over the live screen, made
+ * when the first overlay opens, so the navbar beside an overlay keeps tracking
+ * what it shows. It is a child of the screen, so any path that deletes the
+ * screen frees it without going through the overlay stack; the handle clears
+ * itself when that happens.
  * Deletions go through safe_delete_deferred, since they run inside UpdateQueue
  * drains. Nested overlays can carry a backdrop of their own, tracked per overlay.
  */
@@ -33,34 +31,14 @@ class OverlayBackdrop {
     friend class ::NavigationManagerTestAccess;
 
   public:
-    /// @p retake re-takes the primary snapshot (NavigationManager's refresh).
-    explicit OverlayBackdrop(std::function<void()> retake = {}) : retake_(std::move(retake)) {}
-
-    /// Take the snapshot of @p screen as the primary backdrop and wire @p click_cb to
-    /// its press and click. The live E-stop and the @p arriving overlay stay out of
-    /// the image: both sit above the backdrop. No-op replacement if the snapshot
-    /// cannot be created. A style transition caught mid-way (the navbar crossfade
-    /// when an overlay opens right after a panel switch) would stay frozen in the
-    /// shot, so it is re-taken once the longest one still running has ended.
-    void adopt(lv_obj_t* screen, lv_obj_t* arriving, lv_event_cb_t click_cb);
-
-    /// Re-take the snapshot from the live widget tree, for a change outside the
-    /// overlay that lands behind it (the navbar). Hides every screen child except
-    /// @p app_layout and shows @p base_panel while the picture is taken, so the new
-    /// snapshot matches the original rather than the overlays stacked on top.
-    /// @p base_panel is nullptr or live. No-op without a live snapshot.
-    void refresh(lv_obj_t* app_layout, lv_obj_t* base_panel);
+    /// Create the dim layer over @p screen as the primary backdrop and wire
+    /// @p click_cb to its press and click.
+    void adopt(lv_obj_t* screen, lv_event_cb_t click_cb);
 
     /// The primary backdrop, or nullptr.
     [[nodiscard]] lv_obj_t* primary() const {
         return primary_.get();
     }
-
-    /// A dim layer rather than a snapshot: translucent over the live screen.
-    [[nodiscard]] bool primary_is_dim_layer() const;
-
-    /// Whether the theme palette changed since the snapshot was taken.
-    [[nodiscard]] bool palette_changed() const;
 
     /// Delete the primary backdrop, deferred.
     void release_primary();
@@ -96,12 +74,7 @@ class OverlayBackdrop {
     void reset();
 
   private:
-    void cancel_settle_retake();
-
     WidgetRef primary_;
-    std::function<void()> retake_;
-    LvglTimerGuard settle_timer_;
-    std::string palette_key_;
     bool press_keyboard_visible_ = false;
     std::unordered_map<lv_obj_t*, WeakWidget> nested_;
 };

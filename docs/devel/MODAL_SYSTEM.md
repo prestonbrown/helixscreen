@@ -41,7 +41,7 @@ on a navbar button. The one exception is the E-stop's own confirmation, which ca
 
 Backdrops are always created in C++, never in XML, so a dialog never ends up with two.
 
-**A backdrop is a picture of the screen, taken without closing modals.** Where blur is on,
+**On a 32-bit display a backdrop is a picture of the screen, taken without closing modals.** Where blur is on,
 `helix::ui::create_fullscreen_backdrop()` snapshots the screen (`lv_snapshot_take()` in
 `src/ui/effects/backdrop_blur.cpp#create_blurred_backdrop`) and shows it blurred and dimmed; the
 image does not follow later changes by itself. A modal still in its exit animation when the next one opens would
@@ -51,8 +51,11 @@ hides every backdrop `ModalStack::exiting_backdrops()` lists for the one snapsho
 them so their exit animation finishes. A caller replacing one dialog with another (the runout
 dialog closing as a recovery dialog opens) needs no delay between `hide()` and the next show.
 
-The picture is blurred on 32-bit displays and darkened on RGB565; on ESP32, or once a snapshot
-has failed, the backdrop is a plain translucent dim layer instead. A picture does not track what
+On a 16-bit (RGB565) display, which includes the ESP32, and once blur has failed, the backdrop
+is a plain translucent dim layer instead (`create_dim_layer()`): what the dialog covers
+(temperatures, position) stays live behind it, and it holds no frame. On a CC1 (armv7, 480x272)
+it costs about 3 ms per redraw and no measurable CPU, and saves about 0.5 MB against a
+picture. A dim layer has nothing to re-take. A picture does not track what
 changes beneath it, so `NavigationManager` asks
 `ModalStack::schedule_backdrop_refresh()` to re-take every visible modal's picture after a panel
 switch, an overlay push or pop, a theme or light/dark switch, and the printer switcher appearing
@@ -667,7 +670,7 @@ class ControlsPanel {
 
 - **Z-ordering**: Multiple stacked modals maintain correct visual order
 - **Top-modal queries**: `Modal::get_top()` returns the topmost dialog
-- **Animation state**: `mark_exiting()` prevents double-hide during exit animation; `exiting_backdrops()` lists the backdrops still fading out, which a new modal's snapshot leaves out
+- **Animation state**: `mark_exiting()` prevents double-hide during exit animation; `exiting_backdrops()` lists the backdrops still fading out, which a new modal's blurred snapshot leaves out
 - **Backdrop-to-dialog mapping**: Links each backdrop to its dialog
 - **Owner tracking**: Records the `Modal*` that shows each dialog, so a dialog can be traced back to the C++ instance behind it
 

@@ -40,15 +40,6 @@ namespace helix::ui {
 
 static bool s_blur_disabled = false;
 
-// The ESP32 has 8MB of PSRAM for everything, and a full-frame RGB565 snapshot is
-// 768KB at 800x480: enough to starve the print thumbnail decode, all to show a
-// dimmed copy of the navbar. A dim layer shows the same thing for free.
-#ifdef ESP_PLATFORM
-static bool s_snapshot_backdrops = false;
-#else
-static bool s_snapshot_backdrops = true;
-#endif
-
 namespace detail {
 
 void reset_circuit_breaker() {
@@ -57,14 +48,6 @@ void reset_circuit_breaker() {
 
 bool is_blur_disabled() {
     return s_blur_disabled;
-}
-
-bool snapshot_backdrops_enabled() {
-    return s_snapshot_backdrops;
-}
-
-void set_snapshot_backdrops_enabled(bool enabled) {
-    s_snapshot_backdrops = enabled;
 }
 
 } // namespace detail
@@ -183,23 +166,6 @@ void darken_argb8888_inplace(uint8_t* data, int width, int height, int stride,
             pixel[1] = static_cast<uint8_t>((pixel[1] * scale) / 255);
             pixel[2] = static_cast<uint8_t>((pixel[2] * scale) / 255);
             pixel[3] = 255; // Fully opaque
-        }
-    }
-}
-
-void darken_rgb565_inplace(uint8_t* data, int width, int height, int stride, lv_opa_t dim_opacity) {
-    if (!data || width < 1 || height < 1) {
-        return;
-    }
-    const uint32_t scale = 255 - dim_opacity;
-    for (int y = 0; y < height; y++) {
-        auto* row = reinterpret_cast<uint16_t*>(data + y * stride);
-        for (int x = 0; x < width; x++) {
-            const uint32_t px = row[x];
-            const uint32_t r = (((px >> 11) & 0x1F) * scale) / 255;
-            const uint32_t g = (((px >> 5) & 0x3F) * scale) / 255;
-            const uint32_t b = ((px & 0x1F) * scale) / 255;
-            row[x] = static_cast<uint16_t>((r << 11) | (g << 5) | b);
         }
     }
 }
@@ -687,21 +653,16 @@ static bool gpu_blur(uint8_t* data, int width, int height) {
 // Snapshot + Blur Pipeline
 // ============================================================================
 
-/// Event callback to free the draw_buf when the image widget is deleted.
-/// The render thread may still be blending this very image when the modal
-/// teardown deletes it, so the free must drain the draw units first.
-static void on_backdrop_image_deleted(lv_event_t* e) {
+/// Frees a blurred backdrop's draw_buf when its image widget is deleted. The
+/// render thread may still be blending this very image when the modal teardown
+/// deletes it, so the free must drain the draw units first. Also marks the
+/// image as a blurred backdrop for a re-take.
+static void on_blurred_image_deleted(lv_event_t* e) {
     auto* buf = static_cast<lv_draw_buf_t*>(lv_event_get_user_data(e));
     if (buf) {
         helix::safe_draw_buf_destroy(buf, "bd_img");
         spdlog::trace("[Backdrop Blur] Freed backdrop draw buffer");
     }
-}
-
-/// The delete hook of a blurred backdrop: the same free, under a name of its own
-/// so a re-take can tell a blurred image from a darkened one.
-static void on_blurred_image_deleted(lv_event_t* e) {
-    on_backdrop_image_deleted(e);
 }
 
 static bool is_blurred_backdrop(lv_obj_t* obj) {
@@ -790,6 +751,15 @@ void copy_shot(const BlurredShot& shot, lv_draw_buf_t* dst) {
 
 } // namespace
 
+/// A 16-bit panel gets a live dim layer instead of a picture: a picture freezes
+/// whatever the dialog covers (temperatures, position) for as long as it stays
+/// open, and holds a full frame. On a 480x272 armv7 panel the dim layer costs
+/// about 3 ms per redraw and no measurable CPU, and saves about 0.5 MB.
+static bool renders_16_bit(lv_obj_t* screen) {
+    lv_display_t* disp = lv_obj_get_display(screen);
+    return disp && lv_display_get_color_format(disp) == LV_COLOR_FORMAT_RGB565;
+}
+
 lv_obj_t* create_blurred_backdrop(lv_obj_t* parent, lv_opa_t dim_opacity) {
     if (s_blur_disabled) {
         return nullptr;
@@ -801,16 +771,14 @@ lv_obj_t* create_blurred_backdrop(lv_obj_t* parent, lv_opa_t dim_opacity) {
         return nullptr;
     }
 
-#if LV_COLOR_DEPTH == 16
-    // RGB565 devices: skip blur — use darkened snapshot instead.
-    // lv_snapshot_take with ARGB8888 works on all color depths.
-    return create_darkened_backdrop(parent, dim_opacity);
-#endif
-
     lv_obj_t* screen = lv_screen_active();
     if (!screen) {
         spdlog::warn("[Backdrop Blur] No active screen — disabling blur permanently");
         s_blur_disabled = true;
+        return nullptr;
+    }
+
+    if (renders_16_bit(screen)) {
         return nullptr;
     }
 
@@ -861,93 +829,6 @@ lv_obj_t* create_dim_layer(lv_obj_t* parent, lv_opa_t dim_opacity) {
     return layer;
 }
 
-static void darken_inplace(lv_draw_buf_t* buf, lv_opa_t dim_opacity) {
-    const int w = static_cast<int>(buf->header.w);
-    const int h = static_cast<int>(buf->header.h);
-    const int stride = static_cast<int>(buf->header.stride);
-    if (buf->header.cf == LV_COLOR_FORMAT_RGB565) {
-        detail::darken_rgb565_inplace(buf->data, w, h, stride, dim_opacity);
-    } else {
-        detail::darken_argb8888_inplace(buf->data, w, h, stride, dim_opacity);
-    }
-}
-
-lv_obj_t* create_darkened_backdrop(lv_obj_t* parent, lv_opa_t dim_opacity) {
-    if (!parent) {
-        spdlog::warn("[Backdrop Darken] Null parent");
-        return nullptr;
-    }
-
-    // Step 1: Snapshot current screen
-    lv_obj_t* screen = lv_screen_active();
-    if (!screen) {
-        spdlog::warn("[Backdrop Darken] No active screen");
-        return nullptr;
-    }
-
-    if (!s_snapshot_backdrops) {
-        return create_dim_layer(parent, dim_opacity);
-    }
-
-    // A 16-bit display snapshots in its own format: half the memory of ARGB8888
-    // (768KB rather than 1.5MB at 800x480) and a plain copy to draw. The
-    // snapshot buffer itself becomes the image source.
-    lv_display_t* disp = lv_obj_get_display(screen);
-    const bool rgb565 = disp && lv_display_get_color_format(disp) == LV_COLOR_FORMAT_RGB565;
-    lv_draw_buf_t* snapshot =
-        lv_snapshot_take(screen, rgb565 ? LV_COLOR_FORMAT_RGB565 : LV_COLOR_FORMAT_ARGB8888);
-    if (!snapshot) {
-        // A full frame that did not fit once will not fit on the next overlay
-        // either, and every attempt fragments the heap a little more.
-        spdlog::warn("[Backdrop Darken] Snapshot failed: every later backdrop is a plain dim "
-                     "layer until restart");
-        s_snapshot_backdrops = false;
-        return create_dim_layer(parent, dim_opacity);
-    }
-
-    spdlog::debug("[Backdrop Darken] Snapshot {}x{} (stride={}, {})",
-                  static_cast<uint32_t>(snapshot->header.w),
-                  static_cast<uint32_t>(snapshot->header.h),
-                  static_cast<uint32_t>(snapshot->header.stride), rgb565 ? "RGB565" : "ARGB8888");
-
-    // Step 2: Darken the snapshot pixels in-place
-    darken_inplace(snapshot, dim_opacity);
-
-    // Step 3: Create image widget
-    lv_obj_t* img = lv_image_create(parent);
-    lv_obj_set_size(img, LV_PCT(100), LV_PCT(100));
-    lv_obj_align(img, LV_ALIGN_CENTER, 0, 0);
-    lv_image_set_src(img, snapshot);
-    lv_image_set_inner_align(img, LV_IMAGE_ALIGN_STRETCH);
-    lv_obj_set_clickable(img, true);
-    lv_obj_set_scrollable(img, false);
-
-    // Free draw buffer when image is deleted
-    lv_obj_add_event_cb(img, on_backdrop_image_deleted, LV_EVENT_DELETE, snapshot);
-
-    spdlog::debug("[Backdrop Darken] Created darkened backdrop (dim_opacity={})", dim_opacity);
-    return img;
-}
-
-bool retake_darkened_backdrop(lv_obj_t* backdrop, lv_opa_t dim_opacity) {
-    if (!backdrop || !lv_obj_check_type(backdrop, &lv_image_class))
-        return false;
-    auto* buf = static_cast<lv_draw_buf_t*>(const_cast<void*>(lv_image_get_src(backdrop)));
-    lv_obj_t* screen = lv_screen_active();
-    if (!buf || !screen)
-        return false;
-
-    // A draw unit may still be blending the old pixels on the render thread.
-    lv_draw_wait_for_finish();
-    if (lv_snapshot_take_to_draw_buf(screen, static_cast<lv_color_format_t>(buf->header.cf), buf) !=
-        LV_RESULT_OK)
-        return false;
-    darken_inplace(buf, dim_opacity);
-    lv_image_cache_drop(buf);
-    lv_obj_invalidate(backdrop);
-    return true;
-}
-
 static bool retake_blurred_backdrop(lv_obj_t* backdrop, lv_opa_t dim_opacity) {
     if (s_blur_disabled)
         return false;
@@ -977,11 +858,9 @@ static bool retake_blurred_backdrop(lv_obj_t* backdrop, lv_opa_t dim_opacity) {
 }
 
 bool retake_backdrop(lv_obj_t* backdrop, lv_opa_t dim_opacity) {
-    if (!backdrop || !lv_obj_check_type(backdrop, &lv_image_class))
+    if (!backdrop || !is_blurred_backdrop(backdrop))
         return false;
-    if (is_blurred_backdrop(backdrop))
-        return retake_blurred_backdrop(backdrop, dim_opacity);
-    return retake_darkened_backdrop(backdrop, dim_opacity);
+    return retake_blurred_backdrop(backdrop, dim_opacity);
 }
 
 void backdrop_blur_cleanup() {

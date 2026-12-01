@@ -1,6 +1,8 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "ui_effects.h"
+
 #include "../lvgl_test_fixture.h"
 #include "../wait_finish_spy.h"
 #include "backdrop_blur.h"
@@ -236,7 +238,7 @@ TEST_CASE("circuit breaker: cleanup keeps blur disabled", "[backdrop_blur][circu
 
 TEST_CASE_METHOD(LVGLTestFixture, "backdrop image delete drains the draw units before freeing",
                  "[backdrop_blur][drawbuf][1673]") {
-    // The blurred/darkened backdrop is a live image source until the modal
+    // The blurred backdrop is a live image source until the modal
     // teardown deletes its widget. The free must go through
     // helix::safe_draw_buf_destroy() so no in-flight blend on the render
     // thread reads the buffer after it is gone - the same failure shape as
@@ -254,51 +256,43 @@ TEST_CASE_METHOD(LVGLTestFixture, "backdrop image delete drains the draw units b
 }
 
 // ============================================================================
-// RGB565 darkening
+// Modal backdrop by display depth
 // ============================================================================
 
-TEST_CASE("darken_rgb565: scales each channel and leaves row padding alone",
-          "[backdrop_blur][darken]") {
-    // Two white pixels, then two padding bytes the stride skips.
-    std::vector<uint8_t> buf(6, 0xAB);
-    auto* px = reinterpret_cast<uint16_t*>(buf.data());
-    px[0] = 0xFFFF;
-    px[1] = 0xFFFF;
+TEST_CASE_METHOD(LVGLTestFixture, "a modal backdrop is a live dim layer on 16 bits, blurred on 32",
+                 "[backdrop_blur][modal][backdrop]") {
+    reset_circuit_breaker();
 
-    darken_rgb565_inplace(buf.data(), 2, 1, 6, 40);
+    SECTION("16-bit: a translucent layer over the live screen, no picture") {
+        lv_display_t* prev = lv_display_get_default();
+        alignas(64) static uint8_t draw_buf[64 * 32 * 2];
+        lv_display_t* disp = lv_display_create(64, 32);
+        lv_display_set_color_format(disp, LV_COLOR_FORMAT_RGB565);
+        lv_display_set_buffers(disp, draw_buf, nullptr, sizeof(draw_buf),
+                               LV_DISPLAY_RENDER_MODE_PARTIAL);
+        lv_display_set_flush_cb(
+            disp, [](lv_display_t* d, const lv_area_t*, uint8_t*) { lv_display_flush_ready(d); });
+        lv_display_set_default(disp);
 
-    // 31*215/255 = 26, 63*215/255 = 53
-    CHECK(px[0] == ((26u << 11) | (53u << 5) | 26u));
-    CHECK(px[1] == px[0]);
-    CHECK(buf[4] == 0xAB);
-    CHECK(buf[5] == 0xAB);
-}
+        lv_obj_t* backdrop =
+            helix::ui::create_fullscreen_backdrop(lv_display_get_screen_active(disp), 120);
+        REQUIRE(backdrop != nullptr);
+        // A picture freezes the temperatures and position behind the dialog.
+        CHECK_FALSE(lv_obj_check_type(backdrop, &lv_image_class));
+        CHECK(lv_obj_get_style_bg_opa(backdrop, LV_PART_MAIN) == 120);
+        CHECK_FALSE(helix::ui::retake_backdrop(backdrop, 120));
+        // A 16-bit screen is not a failure: the next 32-bit modal still blurs.
+        CHECK_FALSE(is_blur_disabled());
 
-TEST_CASE_METHOD(LVGLTestFixture, "darkened backdrop on a 16-bit display is an RGB565 snapshot",
-                 "[backdrop_blur][darken]") {
-    lv_display_t* prev = lv_display_get_default();
-    alignas(64) static uint8_t draw_buf[64 * 32 * 2];
-    lv_display_t* disp = lv_display_create(64, 32);
-    lv_display_set_color_format(disp, LV_COLOR_FORMAT_RGB565);
-    lv_display_set_buffers(disp, draw_buf, nullptr, sizeof(draw_buf),
-                           LV_DISPLAY_RENDER_MODE_PARTIAL);
-    lv_display_set_flush_cb(
-        disp, [](lv_display_t* d, const lv_area_t*, uint8_t*) { lv_display_flush_ready(d); });
-    lv_display_set_default(disp);
+        lv_obj_delete(backdrop);
+        lv_display_set_default(prev);
+        lv_display_delete(disp);
+    }
 
-    lv_obj_t* scr = lv_display_get_screen_active(disp);
-    lv_obj_set_style_bg_color(scr, lv_color_white(), 0);
-    lv_obj_set_style_bg_opa(scr, LV_OPA_COVER, 0);
-
-    lv_obj_t* img = helix::ui::create_darkened_backdrop(scr, 40);
-    REQUIRE(img != nullptr);
-    const auto* src = static_cast<const lv_draw_buf_t*>(lv_image_get_src(img));
-    REQUIRE(src != nullptr);
-    CHECK(src->header.cf == LV_COLOR_FORMAT_RGB565);
-    CHECK(src->header.w == 64);
-    CHECK(reinterpret_cast<const uint16_t*>(src->data)[0] == ((26u << 11) | (53u << 5) | 26u));
-
-    lv_obj_delete(img);
-    lv_display_set_default(prev);
-    lv_display_delete(disp);
+    SECTION("32-bit: the blurred picture") {
+        lv_obj_t* backdrop = helix::ui::create_fullscreen_backdrop(lv_screen_active(), 120);
+        REQUIRE(backdrop != nullptr);
+        CHECK(lv_obj_check_type(backdrop, &lv_image_class));
+        lv_obj_delete(backdrop);
+    }
 }
