@@ -1207,6 +1207,7 @@
   <translation tag="Connection Request" de="Verbindungsanfrage"/>
   <translation tag="Connection Stability" de="Verbindungsstabilität"/>
   <translation tag="Connection failed" de="Verbindung fehlgeschlagen"/>
+  <translation tag="Connection failed (R2 + GitHub)" de="Verbindung fehlgeschlagen (R2 + GitHub)"/>
   <translation tag="Connection failed to {}:{}" de="Verbindung zu {}:{} fehlgeschlagen"/>
   <translation tag="Connection failed. Check IP/port and try again." de="Verbindung fehlgeschlagen. IP/Port prüfen und erneut versuchen."/>
   <translation tag="Connection failed. Check credentials." de="Verbindung fehlgeschlagen. Zugangsdaten prüfen."/>
@@ -2151,6 +2152,7 @@
   <translation tag="Getting address…" de="Adresse wird bezogen…"/>
   <translation tag="Getting ready..." de="Wird vorbereitet..."/>
   <translation tag="Getting worse as it climbs? Stop Tower and judge it." de="Wird es nach oben schlechter? Turm stoppen und beurteilen."/>
+  <translation tag="GitHub response too large" de="GitHub-Antwort zu groß"/>
   <translation tag="Give each feature its own pin and check its spelling against the board&apos;s sample configuration, then restart Klipper." de="Jeder Funktion einen eigenen Pin geben und die Schreibweise mit der Beispielkonfiguration der Platine vergleichen, dann Klipper neu starten."/>
   <translation tag="Glass Effects" de="Glaseffekte"/>
   <translation tag="Global" de="Global"/>

@@ -1207,6 +1207,7 @@
   <translation tag="Connection Request" es="Solicitud de conexión"/>
   <translation tag="Connection Stability" es="Estabilidad de la conexión"/>
   <translation tag="Connection failed" es="Conexión fallida"/>
+  <translation tag="Connection failed (R2 + GitHub)" es="Conexión fallida (R2 + GitHub)"/>
   <translation tag="Connection failed to {}:{}" es="Conexión fallida a {}:{}"/>
   <translation tag="Connection failed. Check IP/port and try again." es="Conexión fallida. Verifique la IP/puerto e intente de nuevo."/>
   <translation tag="Connection failed. Check credentials." es="Conexión fallida. Verifica las credenciales."/>
@@ -2151,6 +2152,7 @@
   <translation tag="Getting address…" es="Obteniendo dirección…"/>
   <translation tag="Getting ready..." es="Preparando..."/>
   <translation tag="Getting worse as it climbs? Stop Tower and judge it." es="¿Empeora al subir? Detén la torre y júzgala."/>
+  <translation tag="GitHub response too large" es="Respuesta de GitHub demasiado grande"/>
   <translation tag="Give each feature its own pin and check its spelling against the board&apos;s sample configuration, then restart Klipper." es="Asigna a cada función su propio pin y comprueba su ortografía con la configuración de ejemplo de la placa, y reinicia Klipper."/>
   <translation tag="Glass Effects" es="Efectos de Cristal"/>
   <translation tag="Global" es="Global"/>

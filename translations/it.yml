@@ -1259,6 +1259,7 @@ translations:
   Connection Request: 'Richiesta di connessione'
   Connection Stability: Stabilità della connessione
   Connection failed: Connessione fallita
+  Connection failed (R2 + GitHub): 'Connessione non riuscita (R2 + GitHub)'
   Connection failed to {}:{}: Connessione fallita a {}:{}
   Connection failed. Check IP/port and try again.: Connessione fallita. Verificare IP/porta e riprovare.
   Connection failed. Check credentials.: Connessione fallita. Controlla le credenziali.
@@ -2257,6 +2258,7 @@ translations:
   No address from the network: Nessun indirizzo dalla rete
   Getting ready...: 'Preparazione...'
   Getting worse as it climbs? Stop Tower and judge it.: Peggiora salendo? Ferma la torre e valutala.
+  GitHub response too large: 'Risposta di GitHub troppo grande'
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: Assegna a ogni funzione il proprio pin e controllane l'ortografia rispetto alla configurazione di esempio della scheda, poi riavvia Klipper.
   Glass Effects: Effetti vetro
   Global: Globale

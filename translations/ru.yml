@@ -1319,6 +1319,7 @@ translations:
   Connection Request: 'Запрос на подключение'
   Connection Stability: Стабильность подключения
   Connection failed: Ошибка подключения
+  Connection failed (R2 + GitHub): 'Не удалось подключиться (R2 + GitHub)'
   Connection failed to {}:{}: Не удалось подключиться к {}:{}
   Connection failed. Check IP/port and try again.: Ошибка подключения. Проверьте IP/порт и попробуйте снова.
   Connection failed. Check credentials.: Ошибка подключения. Проверьте учётные данные.
@@ -2321,6 +2322,7 @@ translations:
   No address from the network: Сеть не выдала адрес
   Getting ready...: 'Подготовка...'
   Getting worse as it climbs? Stop Tower and judge it.: Становится хуже по мере роста? Остановите башню и оцените.
+  GitHub response too large: 'Ответ GitHub слишком большой'
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: Назначьте каждой функции свой пин и сверьте написание с примером конфигурации платы, затем перезапустите Klipper.
   Glass Effects: Эффекты стекла
   Global: Общий
