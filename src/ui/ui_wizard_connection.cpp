@@ -1064,7 +1064,8 @@ lv_obj_t* WizardConnectionStep::printer_dropdown() const {
 
 void WizardConnectionStep::on_printer_dropdown_closed_cb(lv_event_t* e) {
     if (auto* self = get_wizard_connection_step()) {
-        self->discovered_printers_.closed(static_cast<lv_obj_t*>(lv_event_get_target(e)));
+        self->discovered_printers_.closed(self->discovery_lifetime_.token(),
+                                          [self]() { return self->printer_dropdown(); });
     }
 }
 

@@ -48,11 +48,30 @@ merge_discovered_printers(const std::vector<DiscoveredPrinter>& mdns,
     return merged;
 }
 
+std::string discovered_printer_text(std::string text) {
+    for (char& c : text) {
+        const auto b = static_cast<unsigned char>(c);
+        if (b < 0x20 || b == 0x7f) {
+            c = ' ';
+        }
+    }
+    if (text.size() > kDiscoveredTextMax) {
+        size_t cut = kDiscoveredTextMax;
+        // Back off to the lead byte of the character the cut would split.
+        while (cut > 0 && (static_cast<unsigned char>(text[cut]) & 0xC0) == 0x80) {
+            --cut;
+        }
+        text.resize(cut);
+    }
+    return text;
+}
+
 std::string discovered_printer_label(const DiscoveredPrinter& printer) {
     std::string label;
-    const bool named = !printer.name.empty() && printer.name != printer.ip_address;
+    const std::string name = discovered_printer_text(printer.name);
+    const bool named = !name.empty() && name != printer.ip_address;
     if (named) {
-        label = printer.name + " (";
+        label = name + " (";
     }
     label += printer.ip_address;
     char port[8];
@@ -88,11 +107,24 @@ void DiscoveredPrinterDropdown::update(lv_obj_t* dropdown,
         has_waiting_ = true;
         return;
     }
+    // Newer than anything held for a close still to be handled.
+    waiting_.clear();
+    has_waiting_ = false;
     show(dropdown, printers, searching);
 }
 
-void DiscoveredPrinterDropdown::closed(lv_obj_t* dropdown) {
+void DiscoveredPrinterDropdown::closed(const LifetimeToken& owner,
+                                       std::function<lv_obj_t*()> find_dropdown) {
     if (!has_waiting_) {
+        return;
+    }
+    owner.defer("DiscoveredPrinterDropdown::closed",
+                [this, find = std::move(find_dropdown)]() { show_waiting(find()); });
+}
+
+void DiscoveredPrinterDropdown::show_waiting(lv_obj_t* dropdown) {
+    // Open again already: the next close shows them.
+    if (!has_waiting_ || (dropdown && lv_dropdown_is_open(dropdown))) {
         return;
     }
     std::vector<DiscoveredPrinter> printers = std::move(waiting_);
