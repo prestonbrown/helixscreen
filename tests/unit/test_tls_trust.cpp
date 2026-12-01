@@ -2,6 +2,7 @@
 
 #include "../test_helpers/scoped_env.h"
 #include "../test_helpers/test_cert.h"
+#include "hv/HttpParser.h"
 #include "hv/hconfig.h"
 #include "system/tls_trust.h"
 
@@ -17,6 +18,7 @@
 #include <fcntl.h>
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include <mutex>
 #include <netinet/in.h>
 #include <openssl/pem.h>
@@ -745,6 +747,55 @@ TEST_CASE("trusted_request keeps a body of exactly its limit", "[tls][transfer_f
     CHECK(failure.kind == FailureKind::None);
     // The limit's callback pointed into the finished call's frame.
     CHECK_FALSE(resp->http_cb);
+}
+
+// ============================================================================
+// libhv's HTTP parser and hostile sizes (patches/libhv-chunk-size.patch)
+// ============================================================================
+
+TEST_CASE("a chunk size past 31 bits ends the request without a crash", "[tls][libhv]") {
+    // Sizes an int cannot hold with the 1 the parser adds for its reserve: INT_MAX, 2^31,
+    // and a 64-bit size whose low half is 2^31.
+    const std::string size = GENERATE("7fffffff", "80000000", "ffffffff80000000");
+    CAPTURE(size);
+    RawServer server("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n" + size + "\r\n0123");
+    auto req = std::make_shared<HttpRequest>();
+    req->method = HTTP_GET;
+    req->url = server.url("http", "/chunked");
+    req->timeout = 2;
+    TransferFailure failure;
+    const auto resp = detail::trusted_request(req, nullptr, &failure);
+    // The server closes four bytes into the chunk, so at most those four arrive.
+    if (resp) {
+        CHECK(resp->body.size() <= 4);
+    } else {
+        CHECK(failure.kind != FailureKind::None);
+    }
+}
+
+TEST_CASE("libhv reserves no body for a response that streams through http_cb", "[tls][libhv]") {
+    std::string head;
+    SECTION("a chunk size") {
+        head = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n1000000\r\n";
+    }
+    SECTION("a Content-Length") {
+        head = "HTTP/1.1 200 OK\r\nContent-Length: 16777216\r\n\r\n";
+    }
+    std::unique_ptr<HttpParser> parser(HttpParser::New(HTTP_CLIENT, HTTP_V1));
+    REQUIRE(parser);
+    HttpResponse resp;
+    size_t streamed = 0;
+    resp.http_cb = [&streamed](HttpMessage*, http_parser_state state, const char* data,
+                               size_t size) {
+        if (state == HP_BODY && data)
+            streamed += size;
+    };
+    parser->InitResponse(&resp);
+    const std::string wire = head + "0123";
+    CHECK(parser->FeedRecvData(wire.data(), wire.size()) == static_cast<int>(wire.size()));
+    CHECK(streamed == 4);
+    // The body goes to http_cb, so room for the declared 16 MiB is never taken.
+    CHECK(resp.body.capacity() < 4096);
 }
 
 TEST_CASE("classify_send_failure separates the connection stages", "[tls][transfer_failure]") {
