@@ -37,12 +37,30 @@ echo "ran under token=${FAKE_TOKEN:-none}"
 [ "$i" = "${FAIL_SHARD:-x}" ] && { echo "test cases: 1 | 1 failed"; exit 1; }
 [ -n "${HELIX_TEST_PROGRESS_FILE:-}" ] && echo "running case of shard $i" > "$HELIX_TEST_PROGRESS_FILE"
 [ "$i" = "${HANG_SHARD:-x}" ] && sleep "${HANG_SECS:-5}"
+[ "$i" = "${LEAK_SHARD:-x}" ] && echo '[ISOLATION-LEAK] test "leaky case" did not restore: HOME (auto-healed)'
 echo "All tests passed"
 [ "$i" = "${CRASH_SHARD:-x}" ] && exit 139
 [ -n "${FAKE_TOKEN:-}" ] && echo "end $FAKE_TOKEN" >> "$POOL_LOG"
 exit 0
 EOF
     chmod +x "$FAKE_BIN"
+}
+
+# A case that leaves the environment changed fails the sweep whatever the
+# shards' exit statuses say, and ENV_LEAK_GATE=0 skips that check.
+@test "a case that leaves an environment variable changed fails the sweep" {
+    JOBPOOL=0 LEAK_SHARD=1 run sweep 4
+    [ "$status" -ne 0 ]
+    contains "leaky case left changed: HOME" "$output"
+    contains "A test case left the process changed for later cases" "$output"
+    contains "One or more test shards failed" "$output"
+    JOBPOOL=0 LEAK_SHARD=1 ENV_LEAK_GATE=0 run sweep 4
+    [ "$status" -eq 0 ]
+    lacks "left changed" "$output"
+    lacks "One or more test shards failed" "$output"
+    JOBPOOL=0 run sweep 4
+    [ "$status" -eq 0 ]
+    contains "no case left an environment variable or the working directory changed" "$output"
 }
 
 # A live pool. with-token logs take/give around the command and names the

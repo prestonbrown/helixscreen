@@ -114,7 +114,7 @@ tests/shell/test_json_dump_utf8_gate.bats	scripts/check_source_rules.py scripts/
 tests/shell/test_keep_unchanged_mtimes.bats	Makefile mk/deps.mk scripts/keep-unchanged-mtimes.sh
 tests/shell/test_l081_gate.bats	scripts/check_l081_anti_pattern.py scripts/source_strip.py scripts/staged_content.py
 tests/shell/test_land_gate.bats	.githooks/lib/land-gate-stamp.sh .github/workflows/build.yml Makefile mk/tests.mk scripts/check_no_mocks.py scripts/gate_select.py scripts/helix-claim scripts/land-gate.sh scripts/lib/build_hosts.sh scripts/lib/mem_available.sh scripts/lib/sweep_location.sh
-tests/shell/test_land_gate_select.bats	.githooks/lib/land-gate-stamp.sh Makefile mk/display-lib.mk mk/splash.mk mk/tests.mk mk/watchdog.mk scripts/gate_select.py scripts/helix-claim scripts/land-gate.sh scripts/lib/build_hosts.sh scripts/lib/sweep_location.sh scripts/quality-checks.sh scripts/qc/link_parity.sh scripts/qc/translation_files.sh scripts/qc/shellcheck.sh
+tests/shell/test_land_gate_select.bats	.githooks/lib/land-gate-stamp.sh Makefile mk/display-lib.mk mk/splash.mk mk/tests.mk mk/watchdog.mk scripts/gate_select.py scripts/helix-claim scripts/land-gate.sh scripts/lib/build_hosts.sh scripts/lib/sweep_location.sh scripts/quality-checks.sh scripts/qc/link_parity.sh scripts/qc/translation_files.sh scripts/qc/shellcheck.sh scripts/check_env_leaks.py
 tests/shell/test_latest_green_sha.bats	scripts/latest-green-sha.sh
 tests/shell/test_lfs_sites_gate.bats	mk/patches.mk mk/rules.mk patches/lvgl-drm-mmap64.patch scripts/check_lfs_sites.py
 tests/shell/test_libhv_dns_resolver_patch.bats	lib/libhv mk/patches.mk mk/rules.mk patches/libhv-dns-resolver-fallback.patch
@@ -188,7 +188,7 @@ tests/shell/test_bats_parallel_guard.bats	tests/shell/setup_suite.bash tests/she
 tests/shell/test_screensaver_perf_names.bats	include/screensaver_registry.h scripts/screensaver-perf/
 tests/shell/test_screenshot_printer_ids.bats	include/mock_persona.h scripts/screenshot.sh
 tests/shell/test_section_return_gate.bats	scripts/check_source_rules.py scripts/code_lint.sh scripts/source_strip.py
-tests/shell/test_shard_batching.bats	mk/tests.mk
+tests/shell/test_shard_batching.bats	mk/tests.mk scripts/check_env_leaks.py
 tests/shell/test_shared_callback_std_function.bats	include/exception_policy.h include/helix_callback.h include/helix_shared_callback.h
 tests/shell/test_shellcheck_gate.bats	scripts/qc/shellcheck.sh config/creality-backend.init config/helixscreen.init docs/devel/BUILD_SYSTEM.md scripts/helix-launcher.sh scripts/install-dev.sh scripts/lib/installer/main.sh scripts/qc/_lib.sh src/ui/controls/ui_panel_macros.cpp ui_xml/globals.xml
 tests/shell/test_shipped_spacing_tokens_gate.bats	mk/cross.mk scripts/check_xml_rules.py scripts/path_scope.py scripts/source_strip.py scripts/staged_content.py
@@ -249,5 +249,6 @@ tests/shell/test_zoneinfo_bundle_gate.bats	assets/zoneinfo/ scripts/regen_zonein
 tests/shell/test_doc_images_gate.bats	scripts/check_doc_images.py scripts/qc/doc_images.sh scripts/quality-checks.sh
 tests/shell/test_doc_anchors_gate.bats	scripts/doc_anchors.py scripts/qc/doc_anchors.sh scripts/quality-checks.sh
 tests/shell/test_depfile_moved_source.bats	mk/depfiles.mk
+tests/shell/test_env_leaks_gate.bats	scripts/check_env_leaks.py mk/tests.mk .github/workflows/nightly.yml
 tests/shell/test_helpers_tmpdir.bats	tests/shell/helpers.bash
 tests/shell/test_lab_smoke.bats	scripts/lab-smoke.sh

@@ -131,6 +131,7 @@ elsewhere. Rows carry what a gate fails on and its opt-out marker.
 | `check_weblate_component.py` | `translations/weblate/component.json` matches the locale files and TRANSLATION_SYSTEM.md; `--live` lists where the hosted component differs. Tests in `tests/python/test_check_weblate_component.py` |
 | `check_cjk_font_staleness.sh` + `check_cjk_font_coverage.py` | Fail if the runtime CJK fonts miss a codepoint translations or filenames need |
 | `check_update_queue_leaks.py` | Ratchet on cross-test UpdateQueue leaks vs a baseline |
+| `check_env_leaks.py` | Fail on a case that left an environment variable or the working directory changed, from the isolation listener's `[ISOLATION-LEAK] ... did not restore` reports; no baseline. Runs after every sweep's shards (`ENV_LEAK_GATE=0` skips) and in the nightly |
 | `check_asan_leaks.py` | Ratchet on LeakSanitizer at-exit leaks vs a baseline |
 | `tsan_resplit_shard.sh` | `make test-tsan` retry that re-splits a shard killed by TSan's reporter abort |
 | `triage_shard.sh` | Unit sweep post-mortem for a failed shard: alone, pinned, repeated |
