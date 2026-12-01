@@ -3,6 +3,7 @@
 
 #include "sound_synthesis.h"
 
+#include <algorithm>
 #include <cmath>
 #include <vector>
 
@@ -355,4 +356,46 @@ TEST_CASE("All four waveforms produce non-zero output at non-zero amplitude",
         INFO("Waveform: " << names[w] << " RMS=" << rms);
         REQUIRE(rms > 0.1f);
     }
+}
+
+// ============================================================================
+// ADSR envelope shape
+// ============================================================================
+
+TEST_CASE("adsr_level: exponential decay falls faster than linear and lands on sustain",
+          "[sound][synthesis]") {
+    // attack 0, decay 10ms to 0.2, no release, 20ms note
+    const float lin_mid = adsr_level(0, 10, 0.2f, 0, false, 5.0f, 20.0f);
+    const float exp_mid = adsr_level(0, 10, 0.2f, 0, true, 5.0f, 20.0f);
+    CHECK(lin_mid == Approx(0.6f));
+    CHECK(exp_mid < 0.4f);
+    CHECK(exp_mid > 0.2f);
+    CHECK(adsr_level(0, 10, 0.2f, 0, true, 0.0f, 20.0f) == Approx(1.0f));
+    CHECK(adsr_level(0, 10, 0.2f, 0, true, 9.999f, 20.0f) == Approx(0.2f).margin(0.01f));
+}
+
+TEST_CASE("adsr_level: exponential release falls from sustain to silence", "[sound][synthesis]") {
+    // sustain 0.5 held, release over the last 10ms of a 30ms note
+    const float lin_mid = adsr_level(0, 0, 0.5f, 10, false, 25.0f, 30.0f);
+    const float exp_mid = adsr_level(0, 0, 0.5f, 10, true, 25.0f, 30.0f);
+    CHECK(lin_mid == Approx(0.25f));
+    CHECK(exp_mid < 0.1f);
+    CHECK(adsr_level(0, 0, 0.5f, 10, true, 30.0f, 30.0f) == Approx(0.0f).margin(1e-4f));
+}
+
+TEST_CASE("Noise wave is broadband within its amplitude", "[sound][synthesis]") {
+    std::vector<float> buffer(kSamples10ms * 4);
+    float phase = 0;
+    generate_samples(buffer.data(), static_cast<int>(buffer.size()), kSampleRate, Waveform::NOISE,
+                     440.0f, 0.5f, 0.5f, phase);
+    float peak = 0;
+    int crossings = 0;
+    for (size_t i = 0; i < buffer.size(); ++i) {
+        peak = std::max(peak, std::abs(buffer[i]));
+        if (i > 0 && (buffer[i] > 0) != (buffer[i - 1] > 0))
+            ++crossings;
+    }
+    CHECK(peak <= 0.5f);
+    CHECK(compute_rms(buffer.data(), static_cast<int>(buffer.size())) > 0.2f);
+    CHECK(crossings > static_cast<int>(buffer.size()) / 4); // a 440 Hz tone crosses ~35 times
 }

@@ -4,6 +4,7 @@
 #include "../test_helpers/thread_wakes.h"
 #include "../ui_test_utils.h"
 #include "audio_settings_manager.h"
+#include "note_event.h"
 #include "settings_manager.h"
 #include "sound_sequencer.h"
 
@@ -109,6 +110,37 @@ class MockBackend : public SoundBackend {
     void resume() override {
         resume_calls.fetch_add(1);
     }
+};
+
+/// A note-event backend (the SDL/ALSA/PCM-pipe shape) that records every note
+/// published on voice 0. `waveforms` picks speaker or buzzer output class.
+class NoteRecordingBackend : public SoundBackend {
+  public:
+    explicit NoteRecordingBackend(bool waveforms) : waveforms_(waveforms) {}
+
+    void set_tone(float, float, float) override {}
+    void silence() override {}
+    bool supports_waveforms() const override {
+        return waveforms_;
+    }
+    bool supports_note_events() const override {
+        return true;
+    }
+    void publish_note(int slot, const NoteEvent& event) override {
+        if (slot != 0 || event.velocity <= 0)
+            return;
+        std::lock_guard<std::mutex> lock(mutex_);
+        notes_.push_back(event);
+    }
+    std::vector<NoteEvent> notes() const {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return notes_;
+    }
+
+  private:
+    bool waveforms_;
+    mutable std::mutex mutex_;
+    std::vector<NoteEvent> notes_;
 };
 
 } // namespace
@@ -1117,4 +1149,83 @@ TEST_CASE("SoundSequencer: an external tick that finishes is dropped and the dev
     std::this_thread::sleep_for(std::chrono::milliseconds(50));
     CHECK(ticks.load() == 3);
     seq.shutdown();
+}
+
+// ============================================================================
+// Per-play shaping: output class, noise fallback, exp decay
+// ============================================================================
+
+static SoundDefinition make_tap_with_outputs() {
+    SoundDefinition def;
+    def.name = "tap";
+    SoundStep tick;
+    tick.freq_hz = 3000;
+    tick.duration_ms = 20;
+    tick.velocity = 0.8f;
+    tick.wave = Waveform::NOISE;
+    tick.envelope = {0, 10, 0, 0, true};
+    def.steps.push_back(tick);
+    SoundStep body = tick;
+    body.freq_hz = 150;
+    body.wave = Waveform::SINE;
+    body.output = helix::audio::StepOutput::SPEAKER;
+    def.steps.push_back(body);
+    return def;
+}
+
+TEST_CASE_METHOD(FullVolume, "SoundSequencer: each play is shaped for the backend's output class",
+                 "[sound][sequencer][slow]") {
+    auto speaker = std::make_shared<NoteRecordingBackend>(true);
+    auto buzzer = std::make_shared<NoteRecordingBackend>(false);
+    for (auto& backend : {speaker, buzzer}) {
+        SoundSequencer seq{backend};
+        seq.start();
+        seq.play(make_tap_with_outputs());
+        REQUIRE(wait_until_done(seq));
+        seq.shutdown();
+    }
+
+    auto on_speaker = speaker->notes();
+    REQUIRE(on_speaker.size() == 2);
+    CHECK(on_speaker[0].wave == Waveform::NOISE);
+    CHECK(on_speaker[0].exp_decay);
+    CHECK(on_speaker[1].freq_hz == Catch::Approx(150.0f));
+
+    auto on_buzzer = buzzer->notes();
+    REQUIRE(on_buzzer.size() == 1);
+    CHECK(on_buzzer[0].wave == Waveform::SQUARE);
+}
+
+TEST_CASE_METHOD(LoudSequencer, "SoundSequencer: exp decay on a tick backend falls fast",
+                 "[sound][sequencer][slow]") {
+    SoundStep step;
+    step.freq_hz = 1000;
+    step.duration_ms = 1200;
+    step.velocity = 1.0f;
+    step.wave = Waveform::SQUARE;
+    step.envelope = {0, 600, 0.0f, 0, true}; // 600 ms exponential decay to silence
+
+    SoundDefinition def;
+    def.name = "exp_decay";
+    def.steps.push_back(step);
+    seq.play(def);
+    REQUIRE(wait_until_done(seq));
+
+    auto tones = backend->get_tones();
+    REQUIRE(tones.size() >= 5);
+    const auto start = tones[0].timestamp;
+    float max_mid = 0;
+    int mid_count = 0;
+    for (const auto& t : tones) {
+        const auto ms =
+            std::chrono::duration_cast<std::chrono::milliseconds>(t.timestamp - start).count();
+        if (ms >= 250 && ms <= 350) {
+            max_mid = std::max(max_mid, t.amplitude);
+            ++mid_count;
+        }
+    }
+    REQUIRE(mid_count > 0);
+    // At least 250 ms into the decay: linear would still be above 0.5, the
+    // exponential curve is already under 0.12 (a late first tick only lowers it).
+    CHECK(max_mid < 0.2f);
 }

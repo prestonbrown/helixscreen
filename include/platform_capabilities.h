@@ -13,10 +13,8 @@
  * Usage:
  * @code
  *   auto caps = PlatformCapabilities::detect();
- *   if (caps.supports_charts) {
- *       // Show frequency response chart
- *   } else {
- *       // Show table fallback
+ *   if (caps.tier == PlatformTier::EMBEDDED) {
+ *       // Keep to what the smallest tier can afford
  *   }
  * @endcode
  */
@@ -65,7 +63,6 @@ enum class PlatformTier {
 struct CpuInfo {
     int core_count = 0;    ///< Number of logical CPU cores
     float bogomips = 0.0f; ///< BogoMIPS value (approximate speed indicator)
-    int cpu_mhz = 0;       ///< CPU frequency in MHz (if available)
     /// Every core reported is one of Arm's in-order efficiency designs (Cortex-A5,
     /// A7, A35, A53, A55, A510, A520), read from "CPU implementer" and "CPU part".
     /// False when any core is another design or no core names one (x86, MIPS).
@@ -93,9 +90,7 @@ struct PlatformCapabilities {
     // Derived capabilities
 
     PlatformTier tier = PlatformTier::EMBEDDED; ///< Classified tier
-    bool supports_charts = false;               ///< Can render LVGL charts
     bool supports_animations = false;           ///< Can render smooth animations
-    size_t max_chart_points = 0;                ///< Max data points for charts
 
     // Tier thresholds (static constexpr for configuration)
 

@@ -10,10 +10,11 @@
 /// Runs a test against an empty StaticSubjectRegistry and puts the process-wide
 /// entries back when it ends, slots and callbacks unchanged.
 ///
-/// clear() drops entries no fixture re-creates: a source behind a process-once
-/// guard (SwatchGridSubjects) never registers again, so a later test that expects
-/// it fails or passes depending on which tests shared its process. Entries the test
-/// registers are discarded, since they may close over its stack.
+/// Emptying the registry outright would drop entries no fixture re-creates: a
+/// source behind a process-once guard (SwatchGridSubjects) never registers again,
+/// so a later test that expects it fails or passes depending on which tests
+/// shared its process. Entries the test registers are discarded, since they may
+/// close over its stack.
 class ScopedSubjectRegistryIsolation {
   public:
     ScopedSubjectRegistryIsolation()

@@ -2,6 +2,7 @@
 
 #include "tool_offset_calibration.h"
 
+#include "core/update_queue.h"
 #include "indx_contract.h"
 #include "printer_discovery.h"
 #include "toolchanger_addon.h"
@@ -148,13 +149,6 @@ RunState& run_state() {
     static RunState state;
     return state;
 }
-
-/// The longest silence inside a live run. The gap between lines is a head's
-/// nozzle heating to purge temperature, the purge, and two measuring passes,
-/// which takes minutes (Z-Mod documents "several minutes" for the whole run).
-/// An estimate, not a measured figure: a run quiet for longer is treated as
-/// aborted.
-constexpr std::chrono::minutes kRunIdleTimeout{15};
 
 /// How long after the completion sentence the stored-position summary may still
 /// arrive. The printer echoes it in the same command, right after the sentence;
@@ -323,7 +317,7 @@ bool report_progress_line(const std::string& line, std::chrono::steady_clock::ti
         }
         return true;
     }
-    if (run.active && now - run.last_line > kRunIdleTimeout) {
+    if (run.active && now - run.last_line > kRunSilenceLimit) {
         run.active = false;
     }
     if (event->kind == ProgressEvent::Kind::Complete) {
@@ -351,8 +345,22 @@ bool report_progress_line(const std::string& line, std::chrono::steady_clock::ti
 }
 
 void end_progress_run() {
-    run_state().active = false;
+    RunState& run = run_state();
+    const bool was_active = run.active;
+    run.active = false;
     abandon_summary("ended with the run");
+    if (!was_active) {
+        return;
+    }
+    // A backend stopping may end the run off the main thread; the sink hears it
+    // on the main thread, as it hears every other event.
+    helix::ui::queue_update("ToolOffsetCal::progress_run_ended", [] {
+        if (progress_sink()) {
+            ProgressEvent event;
+            event.kind = ProgressEvent::Kind::Ended;
+            progress_sink()(event);
+        }
+    });
 }
 
 Procedure resolve_procedure(const PrinterDiscovery& hw) {

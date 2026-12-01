@@ -410,6 +410,12 @@ Fixture ctor **and** dtor call `reset_all()`. Cross-test leaks through `UpdateQu
 ratcheted by `scripts/check_update_queue_leaks.py` — if you add a test that queues callbacks
 without draining, the nightly leak gate will name it.
 
+The theme goes back too. A case may flip dark mode, apply another theme, turn glass on or
+start a preview; `restore_theme()` puts all of it back to what the first theme init
+established, from `LVGLTestFixture`'s destructor. A case that fails between two
+`theme_manager_toggle_dark_mode()` calls therefore cannot hand the other mode to what runs
+next, and a case that changes the theme for its own body needs no cleanup of its own.
+
 A test that forks keeps every Catch2 macro on the parent side: fork, run the child block
 to `_exit()`, and only then `REQUIRE(pid > 0)`. A macro evaluated in the child is
 reported by the child, and Catch2's XML writer flushes each element into the report file

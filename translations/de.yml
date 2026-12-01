@@ -1530,7 +1530,6 @@ translations:
   Detection Mode: Erkennungsmodus
   Detection turned off: Erkennung ausgeschaltet
   Dev: Dev
-  Dev channel requires dev_url in update_urls.json: Dev-Kanal erfordert dev_url in update_urls.json
   Device: Gerät
   Device Section: Geräteabschnitt
   Device connected: 'Gerät verbunden'

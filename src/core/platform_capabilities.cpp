@@ -59,23 +59,12 @@ PlatformTier classify_tier(size_t ram_mb, int cores) {
 void set_derived_capabilities(PlatformCapabilities& caps) {
     switch (caps.tier) {
     case PlatformTier::EMBEDDED:
-        // Temp graphs already run 1200 live points on AD5M (EMBEDDED),
-        // so a static 132-point frequency response chart is lighter
-        caps.supports_charts = true;
-        caps.supports_animations = false;
-        caps.max_chart_points = 50;
-        break;
-
     case PlatformTier::BASIC:
-        caps.supports_charts = true;
         caps.supports_animations = false;
-        caps.max_chart_points = PlatformCapabilities::kBasicChartPoints;
         break;
 
     case PlatformTier::STANDARD:
-        caps.supports_charts = true;
         caps.supports_animations = true;
-        caps.max_chart_points = PlatformCapabilities::kStandardChartPoints;
         break;
     }
 }
@@ -152,15 +141,6 @@ CpuInfo parse_cpuinfo(const std::string& content) {
     if (helix::regex_search(content, match, bogomips_regex) && match.size() > 1) {
         // Ignore parse failures
         info.bogomips = helix::text_io::parse_leading<float>(match[1].str()).value_or(0.0f);
-    }
-
-    // Extract CPU MHz if BogoMIPS not found or as supplement
-    // Format: "cpu MHz : 2400.000"
-    helix::Regex mhz_regex(R"(cpu MHz\s*:\s*([0-9.]+))");
-    if (helix::regex_search(content, match, mhz_regex) && match.size() > 1) {
-        // Ignore parse failures
-        info.cpu_mhz =
-            static_cast<int>(helix::text_io::parse_leading<float>(match[1].str()).value_or(0.0f));
     }
 
     // Each core's design. A block per core carries its implementer and part; only

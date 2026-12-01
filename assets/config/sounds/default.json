@@ -9,10 +9,17 @@
   },
   "sounds": {
     "button_tap": {
-      "description": "Crisp tactile click",
+      "description": "Soft tactile tap: a dull tick and a short low thump; a crisp click on buzzers",
+      "humanize": { "pitch": 0.04, "vel": 0.12 },
       "steps": [
-        { "freq": 4000, "dur": 6, "wave": "square", "vel": 0.9,
-          "env": { "a": 1, "d": 5, "s": 0, "r": 1 } }
+        { "freq": 4000, "dur": 6, "wave": "square", "vel": 0.9, "output": "buzzer",
+          "env": { "a": 1, "d": 5, "s": 0, "r": 1 } },
+        { "freq": 4000, "dur": 4, "wave": "noise", "vel": 0.35, "output": "speaker",
+          "env": { "a": 0.3, "d": 3.5, "s": 0, "r": 0, "curve": "exp" },
+          "filter": { "type": "lowpass", "cutoff": 1800 } },
+        { "freq": 180, "dur": 22, "wave": "sine", "vel": 0.9, "output": "speaker",
+          "sweep": { "target": "freq", "end": 95 },
+          "env": { "a": 0.5, "d": 20, "s": 0, "r": 0, "curve": "exp" } }
       ]
     },
     "toggle_on": {

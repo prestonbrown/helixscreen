@@ -187,15 +187,13 @@ std::string telemetry_text(std::string_view text, const std::vector<std::string>
                            size_t max_len);
 
 /**
- * @brief Deterministic variants that take an explicit salt.
+ * @brief ip() with a salt of the caller's choosing.
  *
- * `ssid()`, `mac()` and `ip()` are these, applied to the process-wide per-boot
- * salt. Only a test has a reason to pass its own: the boot salt is never
- * logged or exported, so a token in a bundle cannot be recomputed from one, and
- * a fixed salt in production would defeat the point of salting.
+ * ip() is this, applied to the process-wide per-boot salt. Only a test has a
+ * reason to pass its own: the boot salt is never logged or exported, so a
+ * token in a bundle cannot be recomputed from one, and a fixed salt in
+ * production would defeat the point of salting.
  */
-std::string ssid_with_salt(std::string_view ssid, uint64_t salt);
-std::string mac_with_salt(std::string_view mac, uint64_t salt);
 std::string ip_with_salt(std::string_view addr, uint64_t salt);
 
 } // namespace helix::redact

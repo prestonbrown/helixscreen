@@ -18,7 +18,9 @@
 #include "../ui_test_utils.h"
 #include "ams_state.h"
 #include "core/update_queue.h"
+#include "display_awake_hold.h"
 #include "display_numbering.h"
+#include "test_helpers/emergency_stop_test_access.h"
 #include "test_helpers/registered_backend.h"
 #include "test_helpers/tool_topologies.h"
 #include "test_helpers/toolchanger_test_helper.h"
@@ -456,4 +458,161 @@ TEST_CASE_METHOD(ToolCalRowsFixture,
         CHECK(Modal::get_top() == nullptr);
         CHECK(successes == 2);
     }
+}
+
+namespace {
+
+/// The run's machine hold: the E-stop's count and the display's keep-awake.
+struct RunHoldProbe {
+    static int busy() {
+        return EmergencyStopOverlayTestAccess::machine_busy_count(EmergencyStopOverlay::instance());
+    }
+    static bool awake() {
+        return helix::display_awake_hold().is_held();
+    }
+    static void idle_timeout(const char* state) {
+        get_printer_state().update_from_status({{"idle_timeout", {{"state", state}}}});
+    }
+    static void settle() {
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(ToolCalRowsFixture,
+                 "tool offset entry: a Z-Mod run holds the E-stop and the screen until it ends",
+                 "[ui_integration][toolchanger][tool_offset_cal]") {
+    namespace cal = helix::tool_offset_calibration;
+    using P = RunHoldProbe;
+    helix::AmsState::instance().init_subjects(true);
+    helix::test::RegisteredBackend<helix::test::ToolChangerHelper> tc(4);
+    get_printer_state().set_hardware(creator5(/*opencreator=*/false));
+    P::settle();
+    helix::ui::init_tool_offset_row_handler();
+    struct Unhook {
+        ~Unhook() {
+            cal::end_progress_run();
+            cal::set_progress_sink(nullptr);
+            RunHoldProbe::idle_timeout("Ready");
+            RunHoldProbe::settle();
+        }
+    } unhook;
+    cal::end_progress_run();
+    P::settle();
+    REQUIRE(P::busy() == 0);
+    REQUIRE_FALSE(P::awake());
+
+    // The macro runs for minutes with Klipper busy before and between its steps.
+    P::idle_timeout("Printing");
+    cal::report_progress_line("// [CALIB] TS: ...");
+    P::settle();
+    CHECK(P::busy() == 1);
+    CHECK(P::awake());
+
+    // Every later step keeps the one hold.
+    cal::report_progress_line("// [CALIB] TS: X=27.4480 Y=213.5984 Z=-1.5990");
+    cal::report_progress_line("// [CALIB] T0: ...");
+    P::settle();
+    CHECK(P::busy() == 1);
+
+    SECTION("its completion ends it") {
+        cal::report_progress_line("// [CALIB] T0: X=14.816852 Y=213.866394 Z=1.751736");
+        cal::report_progress_line("// Calibration complete.");
+        P::settle();
+    }
+    SECTION("the printer going idle without a completion ends it") {
+        P::idle_timeout("Ready");
+        P::settle();
+    }
+    SECTION("the run being given up ends it") {
+        cal::end_progress_run();
+        P::settle();
+    }
+    SECTION("a run silent past the parser's limit ends it") {
+        lv_timer_t* backstop = helix::ui::prompt_run_backstop_for_test();
+        REQUIRE(backstop != nullptr);
+        lv_timer_ready(backstop);
+        process_lvgl(50);
+        P::settle();
+    }
+    CHECK(P::busy() == 0);
+    CHECK_FALSE(P::awake());
+}
+
+TEST_CASE_METHOD(ToolCalRowsFixture,
+                 "tool offset entry: a Z-Mod run's hold waits for Klipper to report it busy",
+                 "[ui_integration][toolchanger][tool_offset_cal]") {
+    namespace cal = helix::tool_offset_calibration;
+    using P = RunHoldProbe;
+    helix::AmsState::instance().init_subjects(true);
+    helix::test::RegisteredBackend<helix::test::ToolChangerHelper> tc(4);
+    get_printer_state().set_hardware(creator5(/*opencreator=*/false));
+    P::settle();
+    helix::ui::init_tool_offset_row_handler();
+    struct Unhook {
+        ~Unhook() {
+            cal::end_progress_run();
+            cal::set_progress_sink(nullptr);
+            RunHoldProbe::idle_timeout("Ready");
+            RunHoldProbe::settle();
+        }
+    } unhook;
+    cal::end_progress_run();
+    P::idle_timeout("Ready");
+    P::settle();
+
+    // A step that lands before idle_timeout's "Printing" frame is a run all the
+    // same: the idle reading it starts from is no end.
+    cal::report_progress_line("// [CALIB] TS: ...");
+    P::settle();
+    CHECK(P::awake());
+
+    P::idle_timeout("Printing");
+    P::settle();
+    CHECK(P::awake());
+    P::idle_timeout("Ready");
+    P::settle();
+    CHECK_FALSE(P::awake());
+}
+
+TEST_CASE_METHOD(ToolCalRowsFixture, "tool offset entry: each Z-Mod run takes the hold afresh",
+                 "[ui_integration][toolchanger][tool_offset_cal]") {
+    namespace cal = helix::tool_offset_calibration;
+    using P = RunHoldProbe;
+    helix::AmsState::instance().init_subjects(true);
+    helix::test::RegisteredBackend<helix::test::ToolChangerHelper> tc(4);
+    get_printer_state().set_hardware(creator5(/*opencreator=*/false));
+    P::settle();
+    helix::ui::init_tool_offset_row_handler();
+    struct Unhook {
+        ~Unhook() {
+            cal::end_progress_run();
+            cal::set_progress_sink(nullptr);
+            RunHoldProbe::idle_timeout("Ready");
+            RunHoldProbe::settle();
+        }
+    } unhook;
+    cal::end_progress_run();
+    P::settle();
+
+    const auto run_to = [](const char* end) {
+        P::idle_timeout("Printing");
+        cal::report_progress_line("// [CALIB] TS: ...");
+        P::settle();
+        CHECK(P::busy() == 1);
+        CHECK(P::awake());
+        cal::report_progress_line(end);
+        P::settle();
+    };
+
+    // The first run ends on Klipper going idle, the second on its completion.
+    run_to("// [CALIB] T0: X=14.816852 Y=213.866394 Z=1.751736");
+    P::idle_timeout("Ready");
+    P::settle();
+    REQUIRE_FALSE(P::awake());
+
+    run_to("// Calibration complete.");
+    CHECK(P::busy() == 0);
+    CHECK_FALSE(P::awake());
 }

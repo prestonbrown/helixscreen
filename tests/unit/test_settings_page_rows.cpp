@@ -99,7 +99,7 @@ TEST_CASE_METHOD(PageRowsFixture, "settings pages: every row lives on its page, 
          {"row_remote_screen", "row_remote_webcam", "row_remote_control", "row_remote_pair_code",
           "row_remote_forget"}},
         {"settings_updates_overlay",
-         {"row_update_channel", "row_update_channel_dev", "row_check_updates", "row_install_update",
+         {"row_update_channel", "row_check_updates", "row_install_update",
           "row_updates_unavailable"}},
         {"about_settings_overlay", {"row_version"}, {"row_check_updates"}},
         // Each plugin feature's switch is on the page its PluginFeatureHome opens:

@@ -1542,7 +1542,6 @@ translations:
   Detection Mode: Mode de détection
   Detection turned off: Détection désactivée
   Dev: Dev
-  Dev channel requires dev_url in update_urls.json: Le canal de développement nécessite dev_url dans update_urls.json
   Device: Appareil
   Device Section: Section des appareils
   Device connected: 'Appareil connecté'

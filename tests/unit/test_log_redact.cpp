@@ -118,14 +118,11 @@ TEST_CASE("redact::ssid is stable within a process", "[redact]") {
 }
 
 TEST_CASE("redact::ssid distinguishes different networks", "[redact]") {
-    // Fixed salt so the assertion is deterministic rather than depending on
-    // this boot's random value.
-    constexpr uint64_t kSalt = 0xC0FFEE0000000001ULL;
-
+    // Whatever this boot's salt is, four networks have to read as four tokens.
     std::set<std::string> tokens;
     for (const std::string s :
          {"Pretzel Logic Cafe", "Basement Lab 5G", "tin can and string", "((o))"}) {
-        tokens.insert(helix::redact::ssid_with_salt(s, kSalt));
+        tokens.insert(ssid(s));
     }
     // A redactor returning a constant would leak nothing but tell you nothing.
     REQUIRE(tokens.size() == 4);
@@ -171,18 +168,20 @@ TEST_CASE("redact::ssid handles non-ASCII and control bytes", "[redact][privacy]
 // Salt behaviour
 // =============================================================================
 
-TEST_CASE("redact::ssid changes token when the salt changes", "[redact][privacy]") {
-    // Per-boot salting is what stops tokens being compared across sessions or
-    // matched against a precomputed table of common SSIDs.
-    using helix::redact::ssid_with_salt;
+TEST_CASE("redact::tokens change when the salt changes", "[redact][privacy]") {
+    // Per-boot salting is what stops tokens being correlated across sessions or
+    // matched against a precomputed table. ssid(), mac() and ip() go through
+    // one digest with the boot salt; ip_with_salt() is the one way to hand that
+    // digest a salt of a test's own choosing.
+    using helix::redact::ip_with_salt;
 
-    const std::string a = ssid_with_salt("Pretzel Logic Cafe", 0x1111111111111111ULL);
-    const std::string b = ssid_with_salt("Pretzel Logic Cafe", 0x2222222222222222ULL);
+    const std::string a = ip_with_salt("203.0.113.5", 0x1111111111111111ULL);
+    const std::string b = ip_with_salt("203.0.113.5", 0x2222222222222222ULL);
     REQUIRE(a != b);
 
-    // Same salt, same token — proves the salt is the only varying input, i.e.
-    // the hash itself is deterministic.
-    REQUIRE(ssid_with_salt("Pretzel Logic Cafe", 0x1111111111111111ULL) == a);
+    // Same salt, same token: the salt is the only varying input, so the hash
+    // itself is deterministic.
+    REQUIRE(ip_with_salt("203.0.113.5", 0x1111111111111111ULL) == a);
 }
 
 // =============================================================================
@@ -384,10 +383,11 @@ TEST_CASE("redact::ips_in_text tokens are stable within a line and distinguish h
     REQUIRE(helix::redact::ip("203.0.113.5") != helix::redact::ip("203.0.113.6"));
 
     // Separate hash domain from mac(), so a bundle reader cannot notice that
-    // some address and some hardware address share bytes. Compare the digests,
-    // not the whole tokens -- the prefixes differ trivially.
-    const std::string as_ip = helix::redact::ip_with_salt("203.0.113.5", 99);
-    const std::string as_mac = helix::redact::mac_with_salt("203.0.113.5", 99);
+    // some address and some hardware address share bytes. Both run on this
+    // boot's salt; compare the digests, not the whole tokens, because the
+    // prefixes differ trivially.
+    const std::string as_ip = helix::redact::ip("203.0.113.5");
+    const std::string as_mac = helix::redact::mac("203.0.113.5");
     REQUIRE(as_ip.substr(3) != as_mac.substr(4));
 }
 

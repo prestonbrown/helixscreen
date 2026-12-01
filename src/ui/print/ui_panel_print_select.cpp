@@ -189,6 +189,8 @@ std::vector<std::string> PrintSelectPanel::printer_thumbnail_keys() const {
 
 PrintSelectPanel::PrintSelectPanel(PrinterState& printer_state, IMoonrakerAPI* api)
     : PanelBase(printer_state, api) {
+    plugin_installer_.set_url_source(
+        [this]() { return api_ ? api_->get_websocket_url() : std::string(); });
     spdlog::trace("[{}] Constructed", get_name());
 }
 
@@ -808,10 +810,6 @@ void PrintSelectPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
                         self->check_moonraker_usb_symlink();
                     }
 
-                    // Update installer's websocket URL for local/remote detection
-                    if (self->api_) {
-                        self->plugin_installer_.set_websocket_url(self->api_->get_websocket_url());
-                    }
                     // Plugin detection happens in the discovery flow (application.cpp);
                     // the install prompt is triggered by helix_plugin_observer_.
                 }
@@ -3455,6 +3453,23 @@ void PrintSelectPanel::on_preflight_remap() {
     open_remap_modal();
 }
 
+void PrintSelectPanel::arm_plugin_prompt_recheck() {
+    // A sleeping display runs no timer; its wake runs the recheck.
+    if (DisplayManager* dm = DisplayManager::instance(); dm && dm->is_display_sleeping()) {
+        plugin_prompt_timer_.reset();
+        return;
+    }
+    if (plugin_prompt_timer_) {
+        return;
+    }
+    plugin_prompt_timer_.reset(lv_timer_create(
+        [](lv_timer_t* timer) {
+            static_cast<PrintSelectPanel*>(lv_timer_get_user_data(timer))
+                ->maybe_prompt_plugin_install();
+        },
+        kPluginPromptRecheckMs, this));
+}
+
 void PrintSelectPanel::maybe_prompt_plugin_install() {
     using helix::PluginTurnStep;
     helix::PluginScreenState screen = plugin_screen_state();
@@ -3481,20 +3496,16 @@ void PrintSelectPanel::maybe_prompt_plugin_install() {
         return;
     case PluginTurnStep::WaitForScreen:
         plugin_prompt_wait_ = step;
-        if (DisplayManager* dm = DisplayManager::instance(); dm && dm->is_display_sleeping()) {
-            plugin_prompt_timer_.reset();
-            return;
-        }
-        if (!plugin_prompt_timer_) {
-            plugin_prompt_timer_.reset(lv_timer_create(
-                [](lv_timer_t* timer) {
-                    static_cast<PrintSelectPanel*>(lv_timer_get_user_data(timer))
-                        ->maybe_prompt_plugin_install();
-                },
-                kPluginPromptRecheckMs, this));
-        }
+        arm_plugin_prompt_recheck();
         return;
     case PluginTurnStep::Go:
+        // Local or remote cannot be told before the first connection attempt names a
+        // URL; guessing remote would offer the wrong modal on the printer itself.
+        if (!plugin_installer_.has_moonraker_url()) {
+            plugin_prompt_wait_ = PluginTurnStep::WaitForScreen;
+            arm_plugin_prompt_recheck();
+            return;
+        }
         plugin_prompt_wait_ = PluginTurnStep::Stop;
         plugin_prompt_timer_.reset();
         if (plugin_installer_.should_prompt_install()) {

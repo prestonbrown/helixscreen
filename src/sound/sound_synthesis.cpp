@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
@@ -47,6 +48,15 @@ void generate_samples(float* buffer, int num_samples, int sample_rate, Waveform 
         case Waveform::SINE:
             sample = amplitude * std::sin(2.0f * static_cast<float>(M_PI) * phase);
             break;
+
+        case Waveform::NOISE: {
+            thread_local uint32_t state = 0x9E3779B9u; // xorshift32; never zero
+            state ^= state << 13;
+            state ^= state >> 17;
+            state ^= state << 5;
+            sample = amplitude * (static_cast<float>(state >> 8) * (2.0f / 16777216.0f) - 1.0f);
+            break;
+        }
         }
 
         buffer[i] = sample;

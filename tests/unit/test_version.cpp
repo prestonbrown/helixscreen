@@ -26,6 +26,16 @@ TEST_CASE("parse_version() handles valid version strings", "[version][parse]") {
         REQUIRE(v->patch == 3);
     }
 
+    SECTION("prerelease identifiers may be words") {
+        auto v = parse_version("1.0.0-alpha.beta");
+        REQUIRE(v.has_value());
+        REQUIRE(v->prerelease == "alpha.beta");
+
+        auto rc = parse_version("1.2.0-rc.x");
+        REQUIRE(rc.has_value());
+        REQUIRE(rc->prerelease == "rc.x");
+    }
+
     SECTION("major only") {
         auto v = parse_version("2");
         REQUIRE(v.has_value());
@@ -117,6 +127,61 @@ TEST_CASE("parse_version() handles invalid version strings", "[version][parse]")
         auto v = parse_version("v");
         REQUIRE_FALSE(v.has_value());
     }
+
+    SECTION("only whitespace") {
+        REQUIRE_FALSE(parse_version("  \n").has_value());
+    }
+
+    SECTION("a number too large for its component") {
+        REQUIRE_FALSE(parse_version("99999999999.0.0").has_value());
+        REQUIRE_FALSE(parse_version("1.99999999999.0").has_value());
+        // The largest component there is still parses.
+        REQUIRE(parse_version("2147483647.0.0").has_value());
+    }
+
+    SECTION("a dot with no number after it") {
+        REQUIRE_FALSE(parse_version("1.").has_value());
+        REQUIRE_FALSE(parse_version("1.2.").has_value());
+        REQUIRE_FALSE(parse_version("1.2.3.").has_value());
+    }
+
+    SECTION("whitespace inside the version") {
+        REQUIRE_FALSE(parse_version("1.2.3 -beta").has_value());
+        REQUIRE_FALSE(parse_version("1. 2.3").has_value());
+    }
+}
+
+TEST_CASE("parse_version() ignores whitespace at either end", "[version][parse]") {
+    // A version read from a file or a command's output carries its line end,
+    // and a JSON field can carry a blank.
+    auto plain = parse_version("\n 1.2.3\r\n");
+    REQUIRE(plain.has_value());
+    REQUIRE(plain->major == 1);
+    REQUIRE(plain->minor == 2);
+    REQUIRE(plain->patch == 3);
+
+    auto pre = parse_version("\t1.1.0-beta.1\n");
+    REQUIRE(pre.has_value());
+    REQUIRE(pre->prerelease == "beta.1");
+
+    REQUIRE(parse_version(" v1.2.3+sha.abc\n").has_value());
+}
+
+TEST_CASE("parse_version() rejects trailing garbage and a fourth number", "[version][parse]") {
+    // After the numbers comes a prerelease, build metadata or nothing.
+    CHECK_FALSE(parse_version("1abc").has_value());
+    CHECK_FALSE(parse_version("1.2abc").has_value());
+    CHECK_FALSE(parse_version("1.2.3abc").has_value());
+    CHECK_FALSE(parse_version("1..2").has_value());
+    // A fourth number is not a semantic version.
+    CHECK_FALSE(parse_version("1.2.3.4").has_value());
+    CHECK_FALSE(parse_version("1.2.3.4-beta").has_value());
+
+    // The forms the header lists still parse.
+    REQUIRE(parse_version("1").has_value());
+    REQUIRE(parse_version("1.2").has_value());
+    REQUIRE(parse_version("1.2.3-beta.1+sha.abc").has_value());
+    REQUIRE(parse_version("1.2.3  ").has_value());
 }
 
 // ============================================================================

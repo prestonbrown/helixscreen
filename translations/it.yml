@@ -1530,7 +1530,6 @@ translations:
   Detection Mode: Modalità rilevamento
   Detection turned off: Rilevamento disattivato
   Dev: Dev
-  Dev channel requires dev_url in update_urls.json: Il canale dev richiede dev_url in update_urls.json
   Device: Dispositivo
   Device Section: Sezione dispositivo
   Device connected: 'Dispositivo connesso'

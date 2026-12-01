@@ -7,6 +7,7 @@
 
 #include "core/observer_guard.h"
 #include "core/subject.h"
+#include "display_awake_hold.h"
 #include "i_moonraker_api.h"
 #include "lvgl.h"
 #include "printer_state.h"
@@ -457,7 +458,9 @@ namespace helix {
 /// At most one EmergencyStopOverlay::acquire_machine_busy(), released by reset()
 /// or destruction. A flow that runs a script that moves or heats the machine
 /// acquires it before the send and resets it when the script answers or the flow
-/// ends. Main thread only.
+/// ends. While it is held the display also stays awake (DisplayAwakeToken): an
+/// operation the app runs or follows, a calibration above all, is watched the
+/// way a print is, and a screen saver over it hides its progress. Main thread only.
 class MachineBusyToken {
   public:
     MachineBusyToken() = default;
@@ -471,12 +474,14 @@ class MachineBusyToken {
         if (!held_) {
             held_ = true;
             EmergencyStopOverlay::instance().acquire_machine_busy();
+            awake_.acquire();
         }
     }
     void reset() {
         if (held_) {
             held_ = false;
             EmergencyStopOverlay::instance().release_machine_busy();
+            awake_.reset();
         }
     }
     [[nodiscard]] bool held() const {
@@ -485,6 +490,7 @@ class MachineBusyToken {
 
   private:
     bool held_ = false;
+    DisplayAwakeToken awake_;
 };
 
 namespace ui {

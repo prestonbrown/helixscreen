@@ -43,20 +43,6 @@ class EnvironmentConfig {
     static std::optional<int> get_int(const char* name, int min, int max);
 
     /**
-     * @brief Parse integer with divisor and range validation on scaled result
-     *
-     * Useful for converting milliseconds to seconds, etc.
-     * Result is rounded up (ceiling) before range validation.
-     *
-     * @param name Environment variable name
-     * @param min Minimum valid scaled result (inclusive)
-     * @param max Maximum valid scaled result (inclusive)
-     * @param divisor Value to divide by (must be > 0)
-     * @return Scaled value if valid, nullopt otherwise
-     */
-    static std::optional<int> get_int_scaled(const char* name, int min, int max, int divisor);
-
-    /**
      * @brief Check if environment variable exists (regardless of value)
      *
      * @param name Environment variable name

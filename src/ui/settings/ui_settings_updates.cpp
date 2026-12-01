@@ -11,7 +11,6 @@
 #include "helix_version.h"
 #include "lvgl.h"
 #include "platform_info.h"
-#include "system/config_trust.h"
 #include "system/update_checker.h"
 #include "system_settings_manager.h"
 #include "ui/ui_widget_helpers.h"
@@ -56,16 +55,6 @@ void UpdatesSettingsOverlay::register_callbacks() {
          [](lv_event_t* e) {
              lv_obj_t* dropdown = lv_event_get_current_target_obj(e);
              const int index = helix::ui::event_selected(e);
-
-             if (index == 2 && helix::config_trust::read_update_urls().dev_url.empty()) {
-                 spdlog::warn("[UpdatesSettings] Dev channel selected but no dev_url configured");
-                 int current = SystemSettingsManager::instance().get_update_channel();
-                 lv_dropdown_set_selected(dropdown, static_cast<uint32_t>(current));
-                 ToastManager::instance().show(
-                     ToastSeverity::WARNING,
-                     lv_tr("Dev channel requires dev_url in update_urls.json"), 3000);
-                 return;
-             }
 
              spdlog::info("[UpdatesSettings] Update channel changed: {} ({})", index,
                           index == 0 ? "Stable" : (index == 1 ? "Beta" : "Dev"));
@@ -273,23 +262,13 @@ void UpdatesSettingsOverlay::sync_update_channel_rows(lv_obj_t* root, int effect
         return;
     }
 
-    const auto selected = static_cast<uint32_t>(effective_channel);
-
-    for (const char* row_name : {"row_update_channel", "row_update_channel_dev"}) {
-        lv_obj_t* row = helix::ui::find_optional(root, row_name);
-        if (!row) {
-            continue;
-        }
-        lv_obj_t* dropdown = helix::ui::find_required(row, "dropdown", "UpdatesSettingsOverlay");
-        if (!dropdown) {
-            continue;
-        }
-        // A row too short for this channel is the one that is hidden right now.
-        // Skipping it rather than letting LVGL clamp keeps Dev's index 2 from
-        // rendering as Beta on the two-entry row if it ever became visible.
-        if (selected < lv_dropdown_get_option_count(dropdown)) {
-            lv_dropdown_set_selected(dropdown, selected);
-        }
+    lv_obj_t* row = helix::ui::find_optional(root, "row_update_channel");
+    if (!row) {
+        return;
+    }
+    lv_obj_t* dropdown = helix::ui::find_required(row, "dropdown", "UpdatesSettingsOverlay");
+    if (dropdown) {
+        lv_dropdown_set_selected(dropdown, static_cast<uint32_t>(effective_channel));
     }
 }
 

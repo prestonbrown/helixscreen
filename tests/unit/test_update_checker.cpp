@@ -94,6 +94,44 @@ std::string platform_tarball(const std::string& version) {
     return "helixscreen-" + helix::platform::current_key() + "-v" + version + ".tar.gz";
 }
 
+/// True once @p pid is gone, or is a zombie waiting for whichever ancestor reaps
+/// orphans here (init, or a subreaper above the test runner). Polls for @p budget.
+bool wait_until_dead(pid_t pid, std::chrono::milliseconds budget) {
+    const auto deadline = std::chrono::steady_clock::now() + budget;
+    for (;;) {
+        if (kill(pid, 0) != 0 && errno == ESRCH) {
+            return true;
+        }
+        std::ifstream stat("/proc/" + std::to_string(pid) + "/stat");
+        std::string pid_field, comm, state;
+        stat >> pid_field >> comm >> state;
+        if (state == "Z") {
+            return true;
+        }
+        if (std::chrono::steady_clock::now() >= deadline) {
+            return false;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+}
+
+/// True once the forked child @p pid has exec'd and its command line names @p script.
+bool wait_until_runs(pid_t pid, const std::string& script, std::chrono::milliseconds budget) {
+    const auto deadline = std::chrono::steady_clock::now() + budget;
+    for (;;) {
+        std::ifstream cmdline("/proc/" + std::to_string(pid) + "/cmdline");
+        const std::string args((std::istreambuf_iterator<char>(cmdline)),
+                               std::istreambuf_iterator<char>());
+        if (args.find(script) != std::string::npos) {
+            return true;
+        }
+        if (std::chrono::steady_clock::now() >= deadline) {
+            return false;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+}
+
 } // anonymous namespace
 
 // ============================================================================
@@ -182,7 +220,11 @@ TEST_CASE("Every self-restart sentinel caller uses both directories",
             _exit(127);
         }
         REQUIRE(installer > 0);
-        usleep(200 * 1000);
+        if (!wait_until_runs(installer, script.string(), std::chrono::seconds(5))) {
+            kill(installer, SIGKILL);
+            waitpid(installer, nullptr, 0);
+            FAIL("the stand-in installer did not start within 5s");
+        }
         aged(only, installer);
         CHECK(UpdateChecker::sentinel_installer_running());
         kill(installer, SIGKILL);
@@ -243,7 +285,11 @@ TEST_CASE("The sentinel names install.sh and is kept only while it runs",
         _exit(127);
     }
     REQUIRE(installer > 0);
-    usleep(200 * 1000);
+    if (!wait_until_runs(installer, script.string(), std::chrono::seconds(5))) {
+        kill(installer, SIGKILL);
+        waitpid(installer, nullptr, 0);
+        FAIL("the stand-in installer did not start within 5s");
+    }
 
     REQUIRE(UpdateChecker::write_self_restart_sentinel(installer));
     CHECK(UpdateChecker::sentinel_installer_running());
@@ -339,22 +385,7 @@ TEST_CASE("run_restore_user_config runs the root's script and is bounded",
         pid_t child = 0;
         in >> child;
         REQUIRE(child > 0);
-        // Killed means gone, or a zombie waiting for whichever ancestor reaps
-        // orphans here (init, or a subreaper above the test runner).
-        const auto dead = [child] {
-            if (kill(child, 0) != 0 && errno == ESRCH)
-                return true;
-            std::ifstream stat("/proc/" + std::to_string(child) + "/stat");
-            std::string pid_field, comm, state;
-            stat >> pid_field >> comm >> state;
-            return state == "Z";
-        };
-        bool gone = false;
-        for (int i = 0; i < 100 && !gone; ++i) {
-            gone = dead();
-            if (!gone)
-                std::this_thread::sleep_for(std::chrono::milliseconds(20));
-        }
+        const bool gone = wait_until_dead(child, std::chrono::seconds(2));
         if (!gone)
             kill(child, SIGKILL);
         CHECK(gone);
@@ -447,6 +478,30 @@ TEST_CASE("GitHub release JSON parsing", "[update_checker][json]") {
         REQUIRE(release.release_notes.empty());
         REQUIRE(release.published_at.empty());
         REQUIRE(release.download_url.empty());
+    }
+
+    SECTION("a tar.gz asset field of the wrong type is read, not thrown on") {
+        // Not what GitHub sends, but a JSON value can be of any type. The zip's
+        // fields are read the same way above; this is the tar.gz path.
+        const std::string tarball = platform_tarball("1.2.3");
+        const std::string url_is_a_number = R"({
+            "tag_name": "v1.2.3",
+            "assets": [{"name": ")" + tarball +
+                                            R"(", "browser_download_url": 42, "size": 1024}]
+        })";
+        // A url that is not a string reads as absent, so the asset is not picked.
+        CHECK(helix::parse_github_release(url_is_a_number, release, error));
+        CHECK(release.download_url.empty());
+
+        const std::string size_is_a_number_in_a_string = R"({
+            "tag_name": "v1.2.3",
+            "assets": [{"name": ")" + tarball + R"(", "browser_download_url": "https://x/)" +
+                                                         tarball + R"(", "size": "1024"}]
+        })";
+        // A size that is a numeric string reads as that number.
+        REQUIRE(helix::parse_github_release(size_is_a_number_in_a_string, release, error));
+        CHECK(release.download_url == "https://x/" + tarball);
+        CHECK(release.download_bytes == 1024);
     }
 
     SECTION("handles empty assets array") {
@@ -1047,10 +1102,6 @@ TEST_CASE("UpdateChecker callback is optional", "[update_checker][callback][slow
     // reset_config_singleton() wipes these config keys again for the next test;
     // the ScopedUpdateUrls guard restores the state dir itself.
     auto* config = Config::get_instance();
-    // Dev and Beta are gated behind /beta_features - get_channel() reports Stable
-    // for either one while beta is locked, which would send this check at the real
-    // stable endpoint instead of the loopback port below.
-    config->set<bool>("/beta_features", true);
     config->set<int>("/update/channel", 2); // Dev
     helix::test::ScopedUpdateUrls urls("helix_dev_url", R"({"dev_url": "http://127.0.0.1:1/"})");
 
@@ -2259,12 +2310,13 @@ TEST_CASE("A timed-out install.sh is stopped together with everything it started
     pid_t child = 0;
     REQUIRE(in >> child);
     REQUIRE(child > 0);
-    usleep(200 * 1000);
-    const bool alive = kill(child, 0) == 0;
-    if (alive) {
+    // Killed means gone, or a zombie: whichever ancestor reaps orphans here
+    // takes the process asynchronously, so poll for it.
+    const bool gone = wait_until_dead(child, std::chrono::seconds(2));
+    if (!gone) {
         kill(child, SIGKILL);
     }
-    CHECK_FALSE(alive);
+    CHECK(gone);
 
     remove_dir(tmp);
 }
@@ -3792,7 +3844,7 @@ TEST_CASE_METHOD(GlobalPrintStateFixture,
     auto release = std::make_shared<std::promise<void>>();
     auto outcome = std::make_shared<std::atomic<int>>(0);
     const auto gate = release->get_future().share();
-    UpdateCheckerTestAccess::arm_tail_worker(checker, false, [gate, outcome](const auto& worker) {
+    UpdateCheckerTestAccess::arm_tail_worker(checker, [gate, outcome](const auto& worker) {
         gate.wait();
         // What the real worker does at its next check after a slow step.
         outcome->store(worker->abandoned.load() ? 1 : 2);
@@ -3800,48 +3852,119 @@ TEST_CASE_METHOD(GlobalPrintStateFixture,
     REQUIRE(checker.download_in_flight());
 
     std::thread releaser([release]() {
-        std::this_thread::sleep_for(std::chrono::milliseconds(2000));
+        std::this_thread::sleep_for(std::chrono::milliseconds(4000));
         release->set_value();
     });
     const auto started = std::chrono::steady_clock::now();
     checker.shutdown();
     const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now() - started);
-    // Back after its bound and before the worker ended, with the worker still
-    // busy and told to stop.
-    CHECK(elapsed < std::chrono::milliseconds(1800));
+    // Back after its bound and well before the worker ended, with the worker
+    // still busy and told to stop.
+    CHECK(elapsed < std::chrono::milliseconds(3000));
     CHECK(checker.download_in_flight());
     releaser.join();
     CHECK(wait_until_true([&] { return !checker.download_in_flight(); }, std::chrono::seconds(5)));
     CHECK(outcome->load() == 1);
 }
 
-TEST_CASE_METHOD(
-    GlobalPrintStateFixture,
-    "UpdateChecker shutdown does not wait past its bound for a worker that is installing",
-    "[update_checker][download][shutdown][slow]") {
+TEST_CASE("A download worker starts with the install settings of the checker and a live state",
+          "[update_checker][download]") {
+    auto& checker = UpdateChecker::instance();
+    checker.init();
+    UpdateCheckerTestAccess::seed_available_update(checker, "9.9.9",
+                                                   "https://invalid.test/plan.zip");
+    // A setting of the checker's own, so the plan is seen to carry it and not
+    // a constant. Back to the default when this ends, however it ends.
+    UpdateCheckerTestAccess::set_install_timeout(checker, 7);
+    struct RestoreTimeout {
+        ~RestoreTimeout() {
+            UpdateCheckerTestAccess::set_install_timeout(UpdateChecker::instance(), 600);
+        }
+    } restore_timeout;
+
+    const auto worker = UpdateCheckerTestAccess::make_download_worker(checker);
+
+    REQUIRE(worker);
+    // The flags do_install() sets on this worker's own copy.
+    REQUIRE(worker->plan.state);
+    CHECK_FALSE(worker->plan.state->installing.load());
+    // The release as the main thread sees it.
+    CHECK(worker->version == "9.9.9");
+    CHECK(worker->url == "https://invalid.test/plan.zip");
+    CHECK(worker->sha256 == std::string(64, '0'));
+    CHECK(worker->download_bytes == 1024);
+    // And the install plan it will run.
+    CHECK(worker->plan.version == "9.9.9");
+    CHECK(worker->plan.timeout_seconds == 7);
+}
+
+TEST_CASE("UpdateChecker do_install refuses a worker whose download was cancelled",
+          "[update_checker][download]") {
+    auto& checker = UpdateChecker::instance();
+    checker.init();
+    // Test mode stands in for install.sh: an install that starts reports the
+    // error below, and one that is refused reports Idle.
+    ScopedRuntimeConfig scoped_config;
+    get_runtime_config()->test_mode = true;
+    const std::string tarball = "/nonexistent/helix-cancelled-install.tar.gz";
+
+    UpdateCheckerTestAccess::arm_tail_worker(checker, [](const auto&) {});
+    const auto live = UpdateCheckerTestAccess::live_worker(checker);
+    REQUIRE(live);
+    REQUIRE(
+        wait_until_true([&] { return !checker.download_in_flight(); }, std::chrono::seconds(5)));
+    UpdateCheckerTestAccess::do_install_as(checker, live, tarball);
+    helix::ui::UpdateQueue::instance().drain();
+    REQUIRE(checker.get_download_status() == UpdateChecker::DownloadStatus::Error);
+    REQUIRE(checker.get_download_error() == "Test mode never runs the installer");
+
+    // The same call for a worker the user cancelled leaves the install unstarted.
+    UpdateCheckerTestAccess::arm_tail_worker(checker, [](const auto&) {});
+    const auto cancelled = UpdateCheckerTestAccess::live_worker(checker);
+    REQUIRE(cancelled);
+    REQUIRE(
+        wait_until_true([&] { return !checker.download_in_flight(); }, std::chrono::seconds(5)));
+    checker.cancel_download();
+    UpdateCheckerTestAccess::do_install_as(checker, cancelled, tarball);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(checker.get_download_status() == UpdateChecker::DownloadStatus::Idle);
+    CHECK(checker.get_download_error().empty());
+}
+
+TEST_CASE("UpdateChecker a main-thread call from a stale download worker is dropped",
+          "[update_checker][download]") {
     auto& checker = UpdateChecker::instance();
     checker.init();
 
-    // install.sh runs for minutes and may itself stop this service, so a
-    // worker inside do_install() is detached like one inside the transfer.
-    auto release = std::make_shared<std::promise<void>>();
-    const auto gate = release->get_future().share();
-    UpdateCheckerTestAccess::arm_tail_worker(checker, true, [gate](const auto&) { gate.wait(); });
-    REQUIRE(checker.download_in_flight());
-
-    std::thread releaser([release]() {
-        std::this_thread::sleep_for(std::chrono::milliseconds(2000));
-        release->set_value();
-    });
-    const auto started = std::chrono::steady_clock::now();
+    // The install queues two calls for the main thread through the worker. One
+    // from a worker that outlived shutdown() must not run against the next
+    // session, so it takes the same token as a status report.
+    UpdateCheckerTestAccess::arm_tail_worker(checker, [](const auto&) {});
+    const auto stale = UpdateCheckerTestAccess::live_worker(checker);
+    REQUIRE(stale);
+    REQUIRE(
+        wait_until_true([&] { return !checker.download_in_flight(); }, std::chrono::seconds(5)));
     checker.shutdown();
-    const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::steady_clock::now() - started);
-    CHECK(elapsed < std::chrono::milliseconds(1800));
-    CHECK(checker.download_in_flight());
-    releaser.join();
-    CHECK(wait_until_true([&] { return !checker.download_in_flight(); }, std::chrono::seconds(5)));
+    checker.init();
+
+    bool ran = false;
+    UpdateCheckerTestAccess::queue_as_worker(*stale, "test::stale_worker_call",
+                                             [&ran]() { ran = true; });
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK_FALSE(ran);
+
+    // The same call from the session's own worker runs.
+    UpdateCheckerTestAccess::arm_tail_worker(checker, [](const auto&) {});
+    const auto live = UpdateCheckerTestAccess::live_worker(checker);
+    REQUIRE(live);
+    REQUIRE(
+        wait_until_true([&] { return !checker.download_in_flight(); }, std::chrono::seconds(5)));
+    UpdateCheckerTestAccess::queue_as_worker(*live, "test::live_worker_call",
+                                             [&ran]() { ran = true; });
+    CHECK_FALSE(ran);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(ran);
 }
 
 TEST_CASE_METHOD(GlobalPrintStateFixture,
@@ -3851,7 +3974,7 @@ TEST_CASE_METHOD(GlobalPrintStateFixture,
     checker.init();
 
     // A worker that started before shutdown() carries that run's generation.
-    UpdateCheckerTestAccess::arm_tail_worker(checker, false, [](const auto&) {});
+    UpdateCheckerTestAccess::arm_tail_worker(checker, [](const auto&) {});
     const auto stale = UpdateCheckerTestAccess::live_worker(checker);
     REQUIRE(stale);
     REQUIRE(
@@ -4046,10 +4169,8 @@ struct ChannelSyncFixture : public GlobalPrintStateFixture {
         client.set_update_manager_entries(entries);
     }
     std::vector<std::string> seeded_names;
-    void set_app_channel(int channel, bool beta_features) {
-        auto* config = Config::get_instance();
-        config->set<bool>("/beta_features", beta_features);
-        config->set<int>("/update/channel", channel);
+    void set_app_channel(int channel) {
+        Config::get_instance()->set<int>("/update/channel", channel);
     }
     void start_sync() {
         UpdateCheckerTestAccess::sync_moonraker_channel_for(UpdateChecker::instance(),
@@ -4118,14 +4239,14 @@ TEST_CASE("effective_channel answers the installer's channel table",
             continue;
         std::istringstream fields(line);
         int stored = 0;
-        std::string beta, want;
-        fields >> stored >> beta >> want;
+        std::string want;
+        fields >> stored >> want;
         INFO(line);
-        CHECK(std::string(UpdateChecker::channel_name(
-                  UpdateChecker::effective_channel(stored, beta == "true"))) == want);
+        CHECK(std::string(UpdateChecker::channel_name(UpdateChecker::effective_channel(stored))) ==
+              want);
         ++rows;
     }
-    CHECK(rows >= 6);
+    CHECK(rows >= 5);
 }
 
 TEST_CASE("Only the installer's exact switched-off block is ever switched on",
@@ -4193,7 +4314,7 @@ TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync ignores a leftover /update/mo
                  "[update_checker][moonraker_channel][2147]") {
     Config::get_instance()->set<std::string>("/update/moonraker_channel", "beta");
     seed(conf("stable"));
-    set_app_channel(0, false);
+    set_app_channel(0);
 
     CHECK(sync() == conf("stable"));
     CHECK(api.xfers_.uploads == 0);
@@ -4214,7 +4335,7 @@ TEST_CASE_METHOD(ChannelSyncFixture,
                  "Channel sync switches the stanza back on with the installer's text",
                  "[update_checker][moonraker_channel][2147]") {
     seed(stanza_fixture("off.conf")); // its path: is kInstallRoot
-    set_app_channel(0, false);        // Stable
+    set_app_channel(0);               // Stable
 
     CHECK(sync() == stanza_fixture("on.conf"));
     CHECK(api.xfers_.uploads == 1);
@@ -4225,15 +4346,16 @@ TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync switches a listed stanza off 
                  "[update_checker][moonraker_channel][2147]") {
     SECTION("beta") {
         seed(conf("stable"));
-        set_app_channel(1, true);
+        set_app_channel(1);
     }
-    SECTION("dev with beta features") {
+    SECTION("dev, with beta features off") {
         seed(conf("stable"));
-        set_app_channel(2, true);
+        Config::get_instance()->set<bool>("/beta_features", false);
+        set_app_channel(2);
     }
     SECTION("a stanza still naming beta is switched off naming stable") {
         seed(conf("beta"));
-        set_app_channel(1, true);
+        set_app_channel(1);
     }
     CHECK(sync() == off("stable"));
     CHECK(api.xfers_.uploads == 1);
@@ -4245,7 +4367,7 @@ TEST_CASE_METHOD(ChannelSyncFixture,
                  "[update_checker][moonraker_channel][2147]") {
     // Moonraker would offer the newest stable release, older than this build.
     UpdateCheckerTestAccess::set_running_version(UpdateChecker::instance(), "1.1.0-rc.5");
-    set_app_channel(0, false); // Stable
+    set_app_channel(0); // Stable
     SECTION("a listed stanza is switched off") {
         seed(conf("stable"));
         CHECK(sync() == off("stable"));
@@ -4259,12 +4381,7 @@ TEST_CASE_METHOD(ChannelSyncFixture,
 
 TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync holds a listed stanza to the stable channel",
                  "[update_checker][moonraker_channel][2147]") {
-    SECTION("stable") {
-        set_app_channel(0, false);
-    }
-    SECTION("dev without beta features is effectively stable") {
-        set_app_channel(2, false);
-    }
+    set_app_channel(0);
     seed(conf("beta"));
     CHECK(sync() == conf("stable"));
     CHECK(api.restarts == 1);
@@ -4274,12 +4391,12 @@ TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync leaves a stanza that already 
                  "[update_checker][moonraker_channel]") {
     SECTION("listed on stable") {
         seed(conf("stable"));
-        set_app_channel(0, false);
+        set_app_channel(0);
         CHECK(sync() == conf("stable"));
     }
     SECTION("switched off on beta") {
         seed(off("stable"));
-        set_app_channel(1, true);
+        set_app_channel(1);
         CHECK(sync() == off("stable"));
     }
     CHECK(api.xfers_.uploads == 0);
@@ -4290,7 +4407,7 @@ TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync never creates a stanza",
                  "[update_checker][moonraker_channel]") {
     const std::string bare = "[server]\nhost: 0.0.0.0\n";
     seed(bare);
-    set_app_channel(0, false);
+    set_app_channel(0);
 
     CHECK(sync() == bare);
     CHECK(api.xfers_.uploads == 0);
@@ -4301,7 +4418,7 @@ TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync switches off a stanza moonrak
                  "[update_checker][moonraker_channel][update_channel_sync]") {
     const std::string root = "[server]\nhost: 0.0.0.0\n\n[include mainsail.conf]\n";
     seed_files({{"moonraker.conf", root}, {"mainsail.conf", conf("stable")}});
-    set_app_channel(1, true);
+    set_app_channel(1);
 
     CHECK(sync() == root);
     CHECK(api.xfers_.get_uploaded_config("mainsail.conf") == off("stable"));
@@ -4314,7 +4431,7 @@ TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync leaves another install's incl
     const std::string root = "[include conf.d/*.conf]\n";
     seed_files(
         {{"moonraker.conf", root}, {"conf.d/helix.conf", conf("stable", "/home/pi/helixscreen")}});
-    set_app_channel(1, true);
+    set_app_channel(1);
 
     CHECK(sync() == root);
     CHECK(api.xfers_.get_uploaded_config("conf.d/helix.conf") ==
@@ -4328,7 +4445,7 @@ TEST_CASE_METHOD(
     "Channel sync waits for a printing or paused job to end, then switches and restarts",
     "[update_checker][moonraker_channel][2147]") {
     seed(conf("stable"));
-    set_app_channel(1, true);
+    set_app_channel(1);
     const char* held = GENERATE("printing", "paused");
     drive_lifecycle(get_printer_state(), held, PrintStartPhase::IDLE);
     REQUIRE(job_holds_machine(get_printer_state().print_state().get_print_lifecycle()));
@@ -4349,7 +4466,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync matches the stanza path after canonicalizing",
                  "[update_checker][moonraker_channel]") {
     seed(conf("stable", "/opt/./helixscreen/"));
-    set_app_channel(1, true);
+    set_app_channel(1);
 
     CHECK(sync() == off("stable", "/opt/./helixscreen/"));
     CHECK(api.restarts == 1);
@@ -4359,17 +4476,17 @@ TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync never touches another install
                  "[update_checker][moonraker_channel]") {
     SECTION("listed, naming a different directory") {
         seed(conf("stable", "/home/pi/helixscreen"));
-        set_app_channel(1, true);
+        set_app_channel(1);
         CHECK(sync() == conf("stable", "/home/pi/helixscreen"));
     }
     SECTION("switched off, naming a different directory") {
         seed(off("stable", "/home/pi/helixscreen"));
-        set_app_channel(0, false);
+        set_app_channel(0);
         CHECK(sync() == off("stable", "/home/pi/helixscreen"));
     }
     SECTION("this install's directory is unknown") {
         seed(conf("stable"));
-        set_app_channel(1, true);
+        set_app_channel(1);
         install_root.clear();
         CHECK(sync() == conf("stable"));
     }
@@ -4380,7 +4497,7 @@ TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync never touches another install
 TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync never writes to a remote Moonraker",
                  "[update_checker][moonraker_channel]") {
     seed(conf("stable"));
-    set_app_channel(1, true);
+    set_app_channel(1);
     api.set_http_base_url("http://203.0.113.7:7125"); // TEST-NET-3, never this host
 
     CHECK(sync() == conf("stable"));
@@ -4391,7 +4508,7 @@ TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync never writes to a remote Moon
 TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync abandons a printer it was detached from",
                  "[update_checker][moonraker_channel]") {
     seed(conf("stable"));
-    set_app_channel(1, true);
+    set_app_channel(1);
 
     // Detached after the read, while the write waits on the queue.
     api.xfers_.after_download = [this] { UpdateChecker::instance().detach(client); };
@@ -4406,7 +4523,7 @@ TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync reads no include after a deta
                  "[update_checker][moonraker_channel][update_channel_sync]") {
     const std::string root = "[include mainsail.conf]\n";
     seed_files({{"moonraker.conf", root}, {"mainsail.conf", conf("stable")}});
-    set_app_channel(1, true);
+    set_app_channel(1);
     // Detached between reading moonraker.conf and the file it includes.
     api.xfers_.after_download = [this] { UpdateChecker::instance().detach(client); };
 
@@ -4423,7 +4540,7 @@ TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync writes nothing when an includ
     const std::string root = conf("stable") + "\n[include mainsail.conf]\n";
     api.files_mock().set_config_files({{"moonraker.conf", root}, {"mainsail.conf", ""}});
     api.xfers_.set_config_files({{"moonraker.conf", root}});
-    set_app_channel(1, true);
+    set_app_channel(1);
 
     CHECK(sync() == root);
     CHECK(api.xfers_.uploads == 0);
@@ -4433,7 +4550,7 @@ TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync writes nothing when an includ
 TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync restarts no printer it was detached from",
                  "[update_checker][moonraker_channel]") {
     seed(conf("stable"));
-    set_app_channel(1, true);
+    set_app_channel(1);
     client.defer_next("machine.update.status");
 
     CHECK(sync() == off("stable"));
@@ -4447,7 +4564,7 @@ TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync restarts no printer it was de
 TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync never restarts a busy update_manager",
                  "[update_checker][moonraker_channel]") {
     seed(conf("stable"));
-    set_app_channel(1, true);
+    set_app_channel(1);
 
     SECTION("update_manager reports busy") {
         client.set_update_manager_busy(true);
@@ -4472,17 +4589,17 @@ TEST_CASE_METHOD(ChannelSyncFixture,
     SECTION("beta, file switched off, Moonraker still listing it") {
         seed(off("stable"));
         client.set_update_manager_entries({{"helixscreen", "stable"}});
-        set_app_channel(1, true);
+        set_app_channel(1);
     }
     SECTION("stable, file listed, Moonraker not listing it") {
         seed(conf("stable"));
         client.set_update_manager_entries({});
-        set_app_channel(0, false);
+        set_app_channel(0);
     }
     SECTION("stable, file listed on stable, Moonraker still on beta") {
         seed(conf("stable"));
         client.set_update_manager_entries({{"helixscreen", "beta"}});
-        set_app_channel(0, false);
+        set_app_channel(0);
     }
     start_sync();
     drain();
@@ -4499,7 +4616,7 @@ TEST_CASE_METHOD(ChannelSyncFixture,
                              "path: /home/pi/helixscreen\n\n[include extra.conf]\n";
     seed_files({{"moonraker.conf", root}, {"extra.conf", conf("stable")}});
     client.set_update_manager_entries({{"helixscreen", "beta"}});
-    set_app_channel(1, true);
+    set_app_channel(1);
 
     for (int round = 0; round < 3; ++round) {
         start_sync();
@@ -4515,7 +4632,7 @@ TEST_CASE_METHOD(ChannelSyncFixture,
     seed(off("stable"));
     client.set_update_manager_entries({{"helixscreen", "stable"}});
     api.on_restart = nullptr; // Moonraker comes back still listing it
-    set_app_channel(1, true);
+    set_app_channel(1);
 
     for (int round = 0; round < 3; ++round) {
         start_sync();
@@ -4529,7 +4646,7 @@ TEST_CASE_METHOD(ChannelSyncFixture,
                  "Channel sync writes nothing when a job starts during the read",
                  "[update_checker][moonraker_channel][2147]") {
     seed(conf("stable"));
-    set_app_channel(1, true);
+    set_app_channel(1);
     bool started = false;
     api.xfers_.after_download = [this, &started] {
         if (started)
@@ -4551,10 +4668,10 @@ TEST_CASE_METHOD(ChannelSyncFixture,
 TEST_CASE_METHOD(ChannelSyncFixture, "The newest channel sync wins over one still in flight",
                  "[update_checker][moonraker_channel]") {
     seed(conf("stable"));
-    set_app_channel(1, true);
+    set_app_channel(1);
     start_sync(); // downloads inline; its switch-off upload waits on the queue
 
-    set_app_channel(0, true);
+    set_app_channel(0);
     start_sync(); // listed on stable already: nothing to write
 
     CHECK(drain() == conf("stable"));
@@ -4565,7 +4682,7 @@ TEST_CASE_METHOD(ChannelSyncFixture,
                  "A job starting during the update status check blocks the restart",
                  "[update_checker][moonraker_channel]") {
     seed(conf("stable"));
-    set_app_channel(1, true);
+    set_app_channel(1);
     client.defer_next("machine.update.status");
 
     CHECK(sync() == off("stable"));

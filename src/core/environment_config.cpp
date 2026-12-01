@@ -32,35 +32,6 @@ std::optional<int> EnvironmentConfig::get_int(const char* name, int min, int max
     return static_cast<int>(parsed);
 }
 
-std::optional<int> EnvironmentConfig::get_int_scaled(const char* name, int min, int max,
-                                                     int divisor) {
-    if (divisor <= 0) {
-        return std::nullopt;
-    }
-
-    const char* value = std::getenv(name);
-    if (value == nullptr || *value == '\0') {
-        return std::nullopt;
-    }
-
-    char* endptr = nullptr;
-    long parsed = strtol(value, &endptr, 10);
-
-    if (endptr == value || *endptr != '\0') {
-        return std::nullopt;
-    }
-
-    // Ceiling division: (parsed + divisor - 1) / divisor
-    long scaled = (parsed + divisor - 1) / divisor;
-
-    // Range validation on scaled result
-    if (scaled < min || scaled > max) {
-        return std::nullopt;
-    }
-
-    return static_cast<int>(scaled);
-}
-
 bool EnvironmentConfig::exists(const char* name) {
     return std::getenv(name) != nullptr;
 }

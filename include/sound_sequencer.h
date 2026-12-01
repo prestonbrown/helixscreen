@@ -7,12 +7,14 @@
 #include "sound_theme.h"
 
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <cstddef>
 #include <functional>
 #include <memory>
 #include <mutex>
 #include <queue>
+#include <random>
 #include <thread>
 
 /// Core playback engine for synthesized sounds.
@@ -120,6 +122,9 @@ class SoundSequencer {
 
     // Current playback state (only accessed from sequencer thread)
     SoundDefinition current_sound_;
+    /// Draws each play's humanize variation. Sequencer thread only.
+    std::minstd_rand humanize_rng_{static_cast<std::minstd_rand::result_type>(
+        std::chrono::steady_clock::now().time_since_epoch().count())};
     SoundPriority current_priority_ = SoundPriority::UI;
     StepState step_state_;
 

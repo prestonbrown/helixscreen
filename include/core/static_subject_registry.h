@@ -146,14 +146,6 @@ class StaticSubjectRegistry {
     bool unregister(const char* name, const void* owner = nullptr);
 
     /**
-     * @brief Clear all registered entries without running callbacks
-     *
-     * Drops the Lifetime::Process entries too, the ones a printer switch must
-     * keep: that path is deinit_all(Scope::PrinterSwitch), never this.
-     */
-    void clear();
-
-    /**
      * @brief Get count of registered singletons (for testing/debugging)
      */
     size_t count() const {
