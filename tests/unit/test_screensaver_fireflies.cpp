@@ -602,19 +602,22 @@ TEST_CASE("stop halts the baits, loop circles them, hyperspeed triples them, a g
         s.run_for(1000, 10);
         const std::vector<size_t> baits = alive_baits(s.sim);
         std::vector<float> travelled(kFirefliesMaxBaits, 0.0f);
-        for (int i = 0; i < 300; i++) {
+        helix::test::SampleChecks samples;
+        constexpr int kLoopFrames = 300;
+        for (int i = 0; i < kLoopFrames; i++) {
             std::vector<SaverVec3> was;
             for (const FirefliesSim::Bait& b : s.sim.baits()) {
                 was.push_back(b.pos);
             }
             s.step(10);
-            REQUIRE(s.sim.mode() == FirefliesMode::LOOP);
+            SAMPLE_REQUIRE(samples, s.sim.mode() == FirefliesMode::LOOP, i);
             for (const size_t b : baits) {
                 const FirefliesSim::Bait& bait = s.sim.baits()[b];
-                REQUIRE(length(bait.pos - bait.loop_centre) <= 20.0f);
+                SAMPLE_REQUIRE(samples, length(bait.pos - bait.loop_centre) <= 20.0f, i);
                 travelled[b] += length(bait.pos - was[b]);
             }
         }
+        samples.done(static_cast<size_t>(kLoopFrames) * (1 + baits.size()));
         for (const size_t b : baits) {
             CHECK(travelled[b] >= 60.0f);
         }
@@ -635,9 +638,11 @@ TEST_CASE("stop halts the baits, loop circles them, hyperspeed triples them, a g
         s.run_for(2000, 10);
         REQUIRE(s.sim.mode() == FirefliesMode::NORMAL);
         s.run_for(2000, 10);
+        size_t too_fast = 0;
         for (const FirefliesSim::Fly& f : s.sim.flies()) {
-            CHECK(length(f.vel) <= kFirefliesFlySpeed + 1e-3f);
+            too_fast += length(f.vel) <= kFirefliesFlySpeed + 1e-3f ? 0 : 1;
         }
+        CHECK(too_fast == 0);
     }
 
     SECTION("wind gust") {
@@ -681,6 +686,10 @@ TEST_CASE("every changed fireflies pixel lies in a dirty box", "[screensaver][fi
             const bool split_first = s.sim.baits_alive() < kFirefliesMaxBaits;
             bool split = false;
             bool merged = false;
+            size_t over_areas = 0;
+            size_t uncovered = 0;
+            int first_over = -1;
+            int first_uncovered = -1;
             for (int frame = 0; frame < 300; frame++) {
                 if (frame == (split_first ? 100 : 200)) {
                     split = s.sim.begin_mode(FirefliesMode::SPLIT, 0, s.rng);
@@ -697,12 +706,23 @@ TEST_CASE("every changed fireflies pixel lies in a dirty box", "[screensaver][fi
                 }
                 const std::vector<uint8_t> before = s.frame.snapshot();
                 s.step();
-                REQUIRE(s.dirty.size() <= helix::ui::kFirefliesMaxDirtyAreas);
                 const FrameDiff diff = diff_against(before, s.frame, s.dirty);
                 changed_any = changed_any || diff.changed > 0;
-                CAPTURE(frame);
-                REQUIRE(diff.uncovered == 0);
+                if (s.dirty.size() > helix::ui::kFirefliesMaxDirtyAreas) {
+                    over_areas++;
+                    first_over = first_over < 0 ? frame : first_over;
+                }
+                if (diff.uncovered > 0) {
+                    uncovered += diff.uncovered;
+                    first_uncovered = first_uncovered < 0 ? frame : first_uncovered;
+                }
             }
+            INFO("first frame over the dirty area cap " << first_over
+                                                        << ", first frame with an "
+                                                           "uncovered pixel "
+                                                        << first_uncovered);
+            REQUIRE(over_areas == 0);
+            REQUIRE(uncovered == 0);
             CHECK(split);
             CHECK(merged);
             CHECK(changed_any);
