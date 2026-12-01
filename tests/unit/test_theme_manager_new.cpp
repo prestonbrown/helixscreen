@@ -11,7 +11,9 @@
  * - StyleEntry struct: binds a role to a configure function
  */
 
+#include "../lvgl_ui_test_fixture.h"
 #include "../ui_test_utils.h"
+#include "active_theme.h"
 #include "theme_loader.h"
 #include "theme_manager.h"
 
@@ -391,6 +393,36 @@ TEST_CASE_METHOD(LVGLTestFixture, "Styles update when mode changes",
     // color from them.
     REQUIRE((tm.light_palette().text.red + tm.light_palette().text.green +
              tm.light_palette().text.blue) > 0);
+}
+
+// Where no theme init ran in a process there is no noted baseline, and the
+// restore has nothing of its own to put back: a theme a case applied since
+// is the one to leave standing. This fixture noted one, so the case lends
+// itself the other state for a stretch.
+TEST_CASE_METHOD(LVGLUITestFixture, "restore_theme leaves a theme standing where none was noted",
+                 "[theme-manager][fixture]") {
+    const helix::ThemeData noted = helix::active_theme();
+    REQUIRE(noted.is_valid());
+    helix::ThemeData other = noted;
+    other.name = "restore-theme-other";
+    other.light.at(0) = "#13579b";
+    {
+        helix::test::ScopedNoThemeBaseline no_baseline;
+        theme_manager_apply_theme(other, false);
+        REQUIRE(helix::active_theme().name == "restore-theme-other");
+
+        helix::test::restore_theme();
+        CHECK(helix::active_theme().is_valid());
+        CHECK(helix::active_theme().name == "restore-theme-other");
+        // The mode flag still goes back to what a process starts in.
+        CHECK(ThemeManager::instance().is_dark_mode());
+    }
+    // The stretch's end put the noted theme back, and with the baseline noted
+    // again the restore puts it back itself.
+    CHECK(helix::active_theme().name == noted.name);
+    theme_manager_apply_theme(other, false);
+    helix::test::restore_theme();
+    CHECK(helix::active_theme().name == noted.name);
 }
 
 // ============================================================================
