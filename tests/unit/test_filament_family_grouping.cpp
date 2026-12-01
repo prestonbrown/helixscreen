@@ -15,6 +15,7 @@
 #include "ui_filament_catalog_selector.h"
 
 #include "../test_fixtures.h"
+#include "../test_helpers/sample_checks.h"
 #include "ams_backend_ad5x_ifs.h"
 #include "core/update_queue.h"
 #include "filament_catalog.h"
@@ -430,6 +431,7 @@ TEST_CASE("grouping never alters the type string a product emits",
     REQUIRE(raw.all_products().size() > 300); // catalog actually loaded
 
     size_t checked = 0;
+    helix::test::SampleChecks samples;
     for (const auto& jp : doc["filaments"]) {
         std::string id = jp.value("id", "");
         std::string json_type = jp.value("type", "");
@@ -437,15 +439,16 @@ TEST_CASE("grouping never alters the type string a product emits",
             continue;
         const auto* p = raw.resolve_id(id);
         INFO("product id=" << id << " json type=" << json_type);
-        REQUIRE(p != nullptr);
+        SAMPLE_REQUIRE(samples, p != nullptr, id);
         // The emitted material string, byte-identical to the asset.
-        CHECK(p->type == json_type);
+        SAMPLE_CHECK(samples, p->type == json_type, id);
         // Deriving a family must not be able to rewrite it.
-        CHECK_FALSE(filament::display_family(p->type).empty());
-        CHECK(p->type == json_type);
+        SAMPLE_CHECK_FALSE(samples, filament::display_family(p->type).empty(), id);
+        SAMPLE_CHECK(samples, p->type == json_type, id);
         ++checked;
     }
     CHECK(checked > 300);
+    samples.done(4 * checked);
 
     // Generic ASA variants keep their distinct type strings.
     bool saw_asa_cf = false, saw_asa_gf = false;
