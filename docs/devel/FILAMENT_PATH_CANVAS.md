@@ -367,7 +367,7 @@ hub's height; under half a pixel of shear (`hub_shear_reach_px()`) it is the pla
 The face is a level band with a triangle above and below it, under its outline. Its label and
 buffer meter lie on that face, sheared with it (`ShearedPiece`: LVGL's software renderer has
 no skew, so each is painted once into its own small buffer, each column moved there by the face's
-drop with its rows interpolated, and drawn as one image until its key changes: the label's text,
+drop to whole pixel rows, and drawn as one image until its key changes: the label's text,
 font and color, the meter's position, fault state and colors, the slope, the size); the gear
 rides it upright. The meter's tap target is its sheared bounds. `hub_box_drawn_area()` and the hub's tap
 target are its bounds, the sheared corners included (`hub_shear_reach()`). The hub's center stands no higher than

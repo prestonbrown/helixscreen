@@ -313,7 +313,7 @@ struct PathCache {
 /// A piece of the hub's face (its label, its buffer meter) painted once into its own buffer and
 /// sheared there by the bus slope, then drawn as one image while its key holds. LVGL's software
 /// renderer has no skew, so the shear is done here on the pixels, each column moved by the face's
-/// drop with its rows interpolated. Owns its buffer, freed with the canvas.
+/// drop (kShearInterpolateRows). Owns its buffer, freed with the canvas.
 class ShearedPiece {
   public:
     /// Paints the piece into @p layer with its top-left at @p area's.

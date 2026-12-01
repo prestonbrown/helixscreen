@@ -155,6 +155,10 @@ lv_area_t hub_box_drawn_area(const FilamentPathData& data, const BaseGeometry& g
 
 namespace {
 
+/// A sheared column lands on whole pixel rows (crisp, a one-pixel step where the drop crosses a
+/// row) or between them, its rows blended (smooth edges, level strokes a little softer).
+constexpr bool kShearInterpolateRows = false;
+
 /// Paints @p paint into @p buf (ARGB8888, cleared) and waits for it to land. Runs from the
 /// overlay repaint, outside the display's render pass, so a nested dispatch is legal here.
 void paint_offscreen(lv_draw_buf_t* buf, const ShearedPiece::Paint& paint) {
@@ -241,9 +245,10 @@ void ShearedPiece::build(const lv_area_t& area, int32_t cx, float slope, const P
                                    : static_cast<const uint8_t*>(lv_draw_buf_goto_xy(flat, x, y));
         };
         for (int32_t x = 0; x < w; ++x) {
-            // The image row y shows the piece's row y - top_ - drop: between two of its rows,
-            // their colors weighted by coverage.
-            const float shift = (float)top_ + drop(x);
+            // The image row y shows the piece's row y - top_ - drop: the nearest row, or between
+            // two of its rows with their colors weighted by coverage.
+            const float shift = kShearInterpolateRows ? (float)top_ + drop(x)
+                                                      : (float)(top_ + std::lround(drop(x)));
             const int32_t whole = (int32_t)std::floor(shift);
             const float t = shift - (float)whole; // the share taken from the row above
             for (int32_t y = 0; y < img_h; ++y) {

@@ -1104,7 +1104,8 @@ TEST_CASE_METHOD(LVGLTestFixture,
     const lv_draw_buf_t* img = piece.image();
     REQUIRE(img);
     CHECK((img->header.w == 21 && piece.image_top() == 3 && img->header.h == 11 + 3 + 3));
-    // Each column's row, read as the alpha-weighted mean of its pixels, falls by the slope.
+    // Each column's row, read as the alpha-weighted mean of its pixels, falls by the slope to the
+    // nearest whole row.
     int32_t wrong_x = -1;
     float wrong_row = 0.0f;
     for (int32_t x = 0; x < 21 && wrong_x < 0; ++x) {
@@ -1114,7 +1115,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
             sum += a * (float)y;
             weight += a;
         }
-        const float want = 5.0f + 3.0f + 0.25f * (float)(x - 10);
+        const float want = 5.0f + 3.0f + (float)std::lround(0.25f * (float)(x - 10));
         if (weight <= 0.0f || std::fabs(sum / weight - want) > 0.05f) {
             wrong_x = x;
             wrong_row = weight > 0.0f ? sum / weight : -1.0f;
