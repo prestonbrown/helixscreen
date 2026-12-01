@@ -299,7 +299,7 @@ void GCodeParser::parse_line(std::string_view line) {
         }
     }
 
-    if (trimmed[0] == 'T' || trimmed[0] == 't') {
+    if (trimmed[0] == 'T' || trimmed[0] == 't' || trimmed[0] == 'N' || trimmed[0] == 'n') {
         parse_tool_change_command(std::string(trimmed));
     }
 
@@ -1950,14 +1950,30 @@ int tool_index_for_line(const std::string& raw, std::pair<size_t, size_t>* digit
     }
     sv = sv.substr(start, end - start);
 
-    // Must start with 'T' (Klipper upper-cases a command) and at least one digit.
-    if (sv.length() < 2 || (sv[0] != 'T' && sv[0] != 't')) {
+    // Klipper skips a leading line number ("N10 T1", "N10T1").
+    size_t t_pos = 0;
+    if (!sv.empty() && (sv[0] == 'N' || sv[0] == 'n')) {
+        size_t i = 1;
+        while (i < sv.length() && std::isdigit(static_cast<unsigned char>(sv[i]))) {
+            ++i;
+        }
+        if (i == 1) {
+            return -1;
+        }
+        while (i < sv.length() && std::isspace(static_cast<unsigned char>(sv[i]))) {
+            ++i;
+        }
+        t_pos = i;
+    }
+
+    // 'T' (Klipper upper-cases a command) and at least one digit.
+    if (sv.length() < t_pos + 2 || (sv[t_pos] != 'T' && sv[t_pos] != 't')) {
         return -1;
     }
 
     // Parse the tool number. Guard against overflow on absurd input.
     long value = 0;
-    size_t number_end = 1;
+    size_t number_end = t_pos + 1;
     while (number_end < sv.length() && std::isdigit(static_cast<unsigned char>(sv[number_end]))) {
         value = value * 10 + (sv[number_end] - '0');
         if (value > 100000) {
@@ -1965,20 +1981,23 @@ int tool_index_for_line(const std::string& raw, std::pair<size_t, size_t>* digit
         }
         ++number_end;
     }
-    if (number_end == 1) {
+    if (number_end == t_pos + 1) {
         return -1;
     }
 
-    // Klipper runs the line as Tn whatever parameters follow it, G-code words
-    // ("T0 X1") or macro ones ("T0 PURGE_LENGTH=121.4"). A glued suffix
-    // ("T0X1", "TURN") is another command.
-    if (number_end < sv.length() && !std::isspace(static_cast<unsigned char>(sv[number_end]))) {
-        return -1;
+    // Klipper splits the upper-cased line at letters (klippy/gcode.py args_r),
+    // so the command ends at whitespace or a letter: "T0 X1", "T0X1" and
+    // "T0 PURGE_LENGTH=121.4" all run as T0. "T0.5" is a command of its own.
+    if (number_end < sv.length()) {
+        const auto next = static_cast<unsigned char>(sv[number_end]);
+        if (!std::isspace(next) && !std::isalpha(next)) {
+            return -1;
+        }
     }
 
     if (digits) {
-        const size_t begin = static_cast<size_t>(sv.data() - raw.data()) + 1;
-        *digits = {begin, begin + number_end - 1};
+        const size_t begin = static_cast<size_t>(sv.data() - raw.data()) + t_pos + 1;
+        *digits = {begin, static_cast<size_t>(sv.data() - raw.data()) + number_end};
     }
     return static_cast<int>(value);
 }

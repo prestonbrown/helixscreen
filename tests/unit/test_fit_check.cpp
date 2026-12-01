@@ -205,7 +205,7 @@ TEST_CASE("findings match the table the plugin reads too", "[plugin_fitcheck]") 
 
 TEST_CASE("what a file sends matches the table the plugin reads too", "[plugin_fitcheck][2236]") {
     const json cases = shared_cases();
-    REQUIRE(cases["scans"].size() >= 20);
+    REQUIRE(cases["scans"].size() >= 23);
     const FitMachine one_tool = fit_machine_from_settings(kSettings);
     for (const auto& c : cases["scans"]) {
         INFO(c["name"].get<std::string>());

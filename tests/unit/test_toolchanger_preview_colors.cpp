@@ -110,17 +110,17 @@ TEST_CASE("Layer index: a standalone T survives leading whitespace",
           "[gcode][toolchanger][layer_index]") {
     // A hand-rolled T parse such as `line[0] == 'T'` differs from the
     // canonical tool_index_for_line(): it misses an indented tool change and
-    // takes "T0X1" (another command) as one. The index goes through the one
+    // takes "T0.5" (another command) as one. The index goes through the one
     // parser the full-file path uses.
     TempGCodeFile file(R"(G28
-T0X1
+T0.5
   t2 ; indented tool change
 G1 Z0.3 F1000
 G1 X10 Y10 E1
 )");
     GCodeLayerIndex index;
     REQUIRE(index.build_from_file(file.path()));
-    // "T0X1" is not a tool change; the indented t2 is.
+    // "T0.5" is not a tool change; the indented t2 is.
     REQUIRE(index.get_stats().initial_tool_index == 2);
 }
 
