@@ -119,6 +119,8 @@ constexpr const char* kRollbackNoticeKey = "/update/rollback_notice";
 // The release the scheduler last installed successfully. It survives the restart the install
 // causes, so a build that reports a version other than its release's is not reinstalled.
 constexpr const char* kAutoInstalledVersionKey = "/update/auto_installed_version";
+/// The version an install plan carries when no release is cached.
+constexpr const char* kUncachedVersion = "unknown";
 /// A sentinel younger than this may still be answering helixscreen-update.service's
 /// sentinel check, ten seconds after the tree changed.
 constexpr int kFreshSentinelSeconds = 30;
@@ -2308,7 +2310,7 @@ UpdateChecker::InstallPlan UpdateChecker::make_install_plan(const std::string& v
 }
 
 UpdateChecker::InstallPlan UpdateChecker::make_install_plan() const {
-    std::string version = "unknown";
+    std::string version = kUncachedVersion;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (cached_info_) {
@@ -2322,7 +2324,7 @@ std::shared_ptr<UpdateChecker::DownloadWorker> UpdateChecker::make_download_work
     // Main thread only, before the worker's thread exists: everything the
     // worker reads from then on is copied here.
     std::lock_guard<std::mutex> lock(mutex_);
-    InstallPlan plan = make_install_plan(cached_info_ ? cached_info_->version : std::string());
+    InstallPlan plan = make_install_plan(cached_info_ ? cached_info_->version : kUncachedVersion);
     auto worker = std::make_shared<DownloadWorker>(async_lifetime_.token(), std::move(plan));
     if (cached_info_) {
         worker->url = cached_info_->download_url;
