@@ -570,16 +570,21 @@ TEST_CASE("Tool picker: a small screen shrinks the cells to the floor, then scro
         CHECK(g.cell == kMin);
     }
     SECTION("no cell is ever under the floor") {
+        helix::test::SampleChecks samples;
+        std::size_t grids = 0;
         for (int heads = 1; heads <= 12; heads++) {
             for (int w = 40; w <= 500; w += 23) {
                 for (int h = 40; h <= 400; h += 23) {
                     const auto g = fit_tool_picker_grid(heads, w, h, kMin, kGap, 72);
                     INFO(heads << " heads on " << w << "x" << h);
-                    REQUIRE(g.cell >= kMin);
-                    REQUIRE(g.cols * g.rows >= heads);
+                    SAMPLE_REQUIRE(samples, g.cell >= kMin, heads);
+                    SAMPLE_REQUIRE(samples, g.cols * g.rows >= heads, heads);
+                    grids++;
                 }
             }
         }
+        REQUIRE(grids == 12 * 21 * 16);
+        samples.done(2 * grids);
     }
     CHECK(fit_tool_picker_grid(0, 440, 150, kMin, kGap, 72).cols == 0);
 }
