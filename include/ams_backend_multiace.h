@@ -193,6 +193,9 @@ class AmsBackendMultiAce : public AmsBackendSnapmaker,
     struct PendingBayLoad {
         int head = -1;
         std::pair<int, int> bay{-1, -1};
+        /// The bay's unit as the screen named it when the load was asked for,
+        /// so a message about a unit that has since left still names it.
+        std::string unit_name;
         uint64_t id = 0;
         bool unload_answered = false;
         std::chrono::steady_clock::time_point unload_answered_at{};
@@ -233,6 +236,14 @@ class AmsBackendMultiAce : public AmsBackendSnapmaker,
     bool api_mismatch_logged_ = false;
     /// Each head's load latch as the units were last built from it.
     std::array<bool, kHeads> built_head_loaded_{};
+    /// The bay each head's load latch belongs to: the routed bay first seen
+    /// while the latch is set, cleared when the latch clears. A bay routed to
+    /// a head whose latch another bay set is not loaded yet.
+    std::array<std::optional<std::pair<int, int>>, kHeads> latched_bay_{};
+
+    /// Brings latched_bay_ up to this frame's latches and routes. Caller
+    /// holds mutex_.
+    void note_head_latches_locked();
 
     /// Each head's lane_noun_for(), written by rebuild_units_locked() and read
     /// without mutex_, since error text composed under it names heads too.

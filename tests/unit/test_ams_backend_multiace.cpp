@@ -1505,6 +1505,22 @@ void replay(CapturingMultiAce& b, const std::string& fixture) {
     }
 }
 
+/// The engine's state after the last frame of @p fixture that carried it
+/// whole: every top-level field merged across the delta frames.
+json last_whole_ace(CapturingMultiAce&, const std::string& fixture) {
+    std::ifstream f(fixture_path(fixture));
+    REQUIRE(f.is_open());
+    json frames;
+    f >> frames;
+    json merged = json::object();
+    for (const json& frame : frames) {
+        for (auto it = frame["ace"].begin(); it != frame["ace"].end(); ++it) {
+            merged[it.key()] = it.value();
+        }
+    }
+    return merged;
+}
+
 struct CapturedSwap {
     const char* load;
     const char* unload;
@@ -1711,15 +1727,83 @@ TEST_CASE_METHOD(MultiAceFixture, "a routed bay stating no filament shows what t
     b.frame(ace_frame("capture_run2_idle.json"));
     const int bay = multiace::bay_global(3, 3);
     // The CFS Nano reports bay 4 ready with no material while nothing is routed.
-    CHECK(b.get_slot_info(bay).material.empty());
+    REQUIRE(b.get_slot_info(bay).material.empty());
 
     replay(b, "capture_run2_load_cfs.json");
+    b.frame(feed_frame(3, "load_finish"));
     const SlotInfo routed = b.get_slot_info(bay);
     CHECK(routed.material == "PLA");
     CHECK(routed.color_rgb == 0xFF5AA8);
     CHECK(routed.brand == "Generic");
+    CHECK(routed.status == SlotStatus::LOADED);
 
-    // A bay stating its own filament keeps it whatever the head recorded.
-    replay(b, "capture_run1_load_ace2k.json");
-    CHECK(b.get_slot_info(multiace::bay_global(1, 1)).material == "PETG");
+    // The engine's last whole state, for the frames below to change.
+    const json last = last_whole_ace(b, "capture_run2_load_cfs.json");
+
+    SECTION("the bay runs empty while the head holds its filament") {
+        json aces = last["aces"];
+        aces[3]["slots"][3]["status"] = "empty";
+        b.frame(json{{"ace", {{"aces", aces}}}});
+        const SlotInfo empty = b.get_slot_info(bay);
+        CHECK(empty.status == SlotStatus::EMPTY);
+        CHECK(empty.material.empty());
+        CHECK(empty.color_rgb == kAmsDefaultSlotColor);
+    }
+    SECTION("the load failed") {
+        json source = last["head_source"];
+        source["3"]["load_failed"] = true;
+        b.frame(json{{"ace", {{"head_source", source}}}});
+        CHECK(b.get_slot_info(bay).material.empty());
+        CHECK(b.get_slot_info(bay).status != SlotStatus::LOADED);
+    }
+    SECTION("the head is switched to its side feeder while loaded") {
+        json manual = last["head_manual"];
+        manual["3"] = true;
+        b.frame(json{{"ace", {{"head_manual", manual}}}});
+        CHECK(b.lane_noun_for(3) == helix::ui::LaneNoun::Feeder);
+        CHECK(b.get_slot_info(bay).material.empty());
+        CHECK(b.get_slot_info(bay).status != SlotStatus::LOADED);
+    }
+    SECTION("a bay stating its own filament keeps it whatever the head recorded") {
+        replay(b, "capture_run1_load_ace2k.json");
+        CHECK(b.get_slot_info(multiace::bay_global(1, 1)).material == "PETG");
+    }
+}
+
+TEST_CASE_METHOD(MultiAceFixture, "a bay routed onto a latched head waits for its own load",
+                 "[multiace]") {
+    CapturingMultiAce b;
+    const json frame = ace_frame("head_mode_4ace.json");
+    b.frame(frame);
+    const int first = multiace::bay_global(0, 0);
+    const int second = multiace::bay_global(0, 1);
+    b.frame(feed_frame(0, "load_finish"));
+    REQUIRE(b.get_slot_info(first).status == SlotStatus::LOADED);
+
+    // The engine moves head 1's route to bay 2 while the head's load latch,
+    // set by bay 1's load, is still set: bay 2 has not loaded yet.
+    json source = frame["ace"]["head_source"];
+    source["0"]["slot"] = 1;
+    b.frame(json{{"ace", {{"head_source", source}}}});
+    CHECK(b.get_slot_info(second).status == SlotStatus::AVAILABLE);
+    CHECK(b.get_slot_info(first).status == SlotStatus::AVAILABLE);
+
+    // Its own load: the head empties and loads again.
+    b.frame(feed_frame(0, "preload_finish"));
+    b.frame(feed_frame(0, "load_finish"));
+    CHECK(b.get_slot_info(second).status == SlotStatus::LOADED);
+}
+
+TEST_CASE_METHOD(MultiAceFixture, "a dropped bay load names the unit by its place", "[multiace]") {
+    CapturingMultiAce b;
+    b.record_errors();
+    json frame = ace_frame("head_mode_4ace.json");
+    frame["ace"]["aces"][0]["unit_place"] = 2;
+    b.frame(frame);
+    REQUIRE(b.load_filament(multiace::bay_global(0, 1)).success());
+    b.close_pending_window();
+    b.answer_ok();
+    b.frame(feed_frame(0, "preload_finish"));
+    REQUIRE(b.errors.size() == 1);
+    CHECK(b.errors[0].find("MMU 3 bay 2 was not loaded") == 0);
 }

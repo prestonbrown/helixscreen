@@ -2584,7 +2584,8 @@ void AmsEditOverlay::update_ui() {
     const bool print_blocks = lane_feeds_print(slot_index_);
     lv_subject_set_int(&clear_blocked_subject_, print_blocks ? 1 : 0);
     const std::string hint =
-        print_blocks ? helix::ui::clear_spool_blocked_hint(clear_backend->lane_noun(), slot_index_)
+        print_blocks ? helix::ui::clear_spool_blocked_hint(
+                           helix::lane_noun_for(*clear_backend, slot_index_), slot_index_)
                      : std::string();
     snprintf(clear_hint_buf_, sizeof(clear_hint_buf_), "%s", hint.c_str());
     lv_subject_set_string(&clear_hint_subject_, clear_hint_buf_);

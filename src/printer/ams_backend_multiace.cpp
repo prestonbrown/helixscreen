@@ -219,6 +219,7 @@ void AmsBackendMultiAce::rebuild_units_locked() {
     heads.name = active ? "Toolheads" : kUnitName;
     heads.display_name =
         active ? helix::ui::noun_text_plural(helix::ui::LaneNoun::Toolhead) : kUnitName;
+    note_head_latches_locked();
     for (int h = 0; h < kHeads; ++h) {
         built_head_loaded_[static_cast<size_t>(h)] = head_loaded_locked(h);
         head_nouns_[static_cast<size_t>(h)] = active && ace_fed_locked(h)
@@ -271,32 +272,39 @@ void AmsBackendMultiAce::rebuild_units_locked() {
                     bay = *found;
                 }
                 const auto head = multiace::head_for_bay(mode_, u.idx, s, head_ace_, feed);
-                const bool routed = head && routed_bay_locked(*head) == std::make_pair(u.idx, s);
-                // A bay that states no filament of its own (a CFS reports a
-                // ready bay with no material) is named by what the engine
-                // recorded loading from it.
-                if (routed && bay && bay->material.empty() && !bay->color) {
+                const auto here = std::make_pair(u.idx, s);
+                const bool routed = head && routed_bay_locked(*head) == here;
+                // What the bay shows: its own entry, or for a routed bay that
+                // holds filament but states none of its own (a CFS reports a
+                // ready bay with no material), what the engine recorded
+                // loading from it. An empty bay shows nothing: its spool ran
+                // out or was pulled, whatever the head still holds.
+                std::optional<multiace::Bay> shown = bay;
+                if (routed && shown && shown->status != SlotStatus::EMPTY &&
+                    shown->material.empty() && !shown->color) {
                     const multiace::HeadSource& src = *head_source_[static_cast<size_t>(*head)];
-                    bay->material = src.type;
-                    bay->color = multiace::head_source_color(src);
-                    if (bay->brand.empty()) {
-                        bay->brand = src.brand;
+                    shown->material = src.type;
+                    shown->color = multiace::head_source_color(src);
+                    if (shown->brand.empty()) {
+                        shown->brand = src.brand;
                     }
                 }
-                if (bay) {
-                    slot.status = bay->status;
-                    slot.material = bay->material;
-                    slot.brand = bay->brand;
-                    if (bay->color) {
-                        slot.color_rgb = *bay->color;
+                if (shown) {
+                    slot.status = shown->status;
+                    slot.material = shown->material;
+                    slot.brand = shown->brand;
+                    if (shown->color) {
+                        slot.color_rgb = *shown->color;
                     }
                 }
                 if (head) {
                     slot.mapped_tool = *head;
                     slot.extruder_name = helix::extruder_name_for_tool(*head);
                     // head_source names the bay as soon as a load starts; the
-                    // bay is loaded once the head's own load finishes.
-                    if (routed && head_loaded_locked(*head)) {
+                    // bay is loaded once its own load finished: the head's
+                    // latch is set and this bay set it.
+                    if (routed && slot.status != SlotStatus::EMPTY && head_loaded_locked(*head) &&
+                        latched_bay_[static_cast<size_t>(*head)] == here) {
                         slot.status = SlotStatus::LOADED;
                     }
                 }
@@ -328,14 +336,14 @@ void AmsBackendMultiAce::rebuild_units_locked() {
                 // holds. Temps no engine frame carries come from the stored
                 // record alone.
                 helix::ams::Observation engine(helix::ams::ObservationSource::Firmware);
-                if (bay) {
-                    if (!bay->material.empty()) {
-                        engine.material = bay->material;
+                if (shown) {
+                    if (!shown->material.empty()) {
+                        engine.material = shown->material;
                     }
-                    if (!bay->brand.empty()) {
-                        engine.brand = bay->brand;
+                    if (!shown->brand.empty()) {
+                        engine.brand = shown->brand;
                     }
-                    engine.color_rgb = bay->color;
+                    engine.color_rgb = shown->color;
                 }
                 // No documented engine command stores a bay edit, so the
                 // lane record holds it and stands over the engine's table.
@@ -373,6 +381,17 @@ helix::ui::LaneNoun AmsBackendMultiAce::lane_noun_for(int global_slot) const {
 }
 
 // Base hooks
+
+void AmsBackendMultiAce::note_head_latches_locked() {
+    for (int h = 0; h < kHeads; ++h) {
+        auto& latched = latched_bay_[static_cast<size_t>(h)];
+        if (!head_loaded_locked(h)) {
+            latched.reset();
+        } else if (!latched) {
+            latched = routed_bay_locked(h);
+        }
+    }
+}
 
 void AmsBackendMultiAce::finish_extension_locked(bool& changed) {
     if (!active_locked()) {
@@ -754,6 +773,9 @@ AmsError AmsBackendMultiAce::do_load_filament(int slot_index) {
         PendingBayLoad pending;
         pending.head = head;
         pending.bay = *bay;
+        if (const int pos = unit_position_locked(bay->first); pos >= 0) {
+            pending.unit_name = multiace::unit_display_name(units_[static_cast<size_t>(pos)]);
+        }
         pending.id = id;
         pending_load_ = pending;
     }
@@ -864,17 +886,7 @@ void AmsBackendMultiAce::advance_pending_load() {
     if (!dropped.empty()) {
         spdlog::warn("{} Not loading ACE {} bay {} into head {}: {}", backend_log_tag(),
                      pending.bay.first + 1, pending.bay.second + 1, pending.head + 1, dropped);
-        std::string unit_name;
-        {
-            std::lock_guard<std::mutex> lock(mutex_);
-            const int pos = unit_position_locked(pending.bay.first);
-            multiace::Unit gone;
-            gone.idx = pending.bay.first;
-            gone.place = pending.bay.first;
-            unit_name =
-                multiace::unit_display_name(pos >= 0 ? units_[static_cast<size_t>(pos)] : gone);
-        }
-        emit_event(kEventError, fmt::format("{} bay {} was not loaded: {}", unit_name,
+        emit_event(kEventError, fmt::format("{} bay {} was not loaded: {}", pending.unit_name,
                                             helix::ui::lane_number(pending.bay.second), dropped));
         return;
     }
