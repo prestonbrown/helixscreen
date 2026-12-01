@@ -273,6 +273,10 @@ struct ThemeBaseline {
     bool palette_dark = true; // ThemeManager's own default before any init
     bool dark = false;        // the theme manager's C API default
     bool glass = false;
+    // The palette manager's two palettes, which a case can replace outright
+    // (ThemeManager::set_palettes) without touching the theme or the mode.
+    ThemePalette light_palette;
+    ThemePalette dark_palette;
     bool recorded = false;
 };
 
@@ -297,6 +301,27 @@ bool same_theme(const helix::ThemeData& a, const helix::ThemeData& b) {
                         pb.handle_color);
 }
 
+// Every field a theme sets. glass and dark are the manager's own flags,
+// restored through set_glass() and set_dark_mode().
+bool same_palette(const ThemePalette& a, const ThemePalette& b) {
+    const lv_color_t ThemePalette::*const colors[] = {
+        &ThemePalette::screen_bg,   &ThemePalette::overlay_bg,  &ThemePalette::card_bg,
+        &ThemePalette::elevated_bg, &ThemePalette::border,      &ThemePalette::text,
+        &ThemePalette::text_muted,  &ThemePalette::text_subtle, &ThemePalette::primary,
+        &ThemePalette::secondary,   &ThemePalette::tertiary,    &ThemePalette::info,
+        &ThemePalette::success,     &ThemePalette::warning,     &ThemePalette::danger,
+        &ThemePalette::focus};
+    for (const auto color : colors) {
+        if (!lv_color_eq(a.*color, b.*color)) {
+            return false;
+        }
+    }
+    return std::tie(a.border_radius, a.button_radius, a.border_width, a.border_opacity,
+                    a.shadow_width, a.shadow_opa, a.shadow_offset_y) ==
+           std::tie(b.border_radius, b.button_radius, b.border_width, b.border_opacity,
+                    b.shadow_width, b.shadow_opa, b.shadow_offset_y);
+}
+
 } // namespace
 
 namespace helix::test {
@@ -310,6 +335,8 @@ void note_theme_baseline() {
     baseline.palette_dark = ThemeManager::instance().is_dark_mode();
     baseline.dark = theme_manager_is_dark_mode();
     baseline.glass = ThemeManager::instance().is_glass();
+    baseline.light_palette = ThemeManager::instance().light_palette();
+    baseline.dark_palette = ThemeManager::instance().dark_palette();
     baseline.recorded = true;
 }
 
@@ -334,6 +361,10 @@ void restore_theme() {
         } else {
             helix::set_active_theme(baseline.theme);
         }
+    }
+    if (baseline.recorded && (!same_palette(palettes.light_palette(), baseline.light_palette) ||
+                              !same_palette(palettes.dark_palette(), baseline.dark_palette))) {
+        palettes.set_palettes(baseline.light_palette, baseline.dark_palette);
     }
     if (palettes.is_dark_mode() != baseline.palette_dark) {
         palettes.set_dark_mode(baseline.palette_dark);

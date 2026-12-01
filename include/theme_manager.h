@@ -377,6 +377,14 @@ void theme_manager_init_subjects(lv_display_t* display);
 int theme_manager_full_init_count();
 
 /**
+ * @brief Whether theme_manager_init(@p display, @p use_dark_mode) would take its
+ * repeat guard: the theme is initialized for this display, at this size, in this
+ * mode, with its subjects live, so the call would register nothing.
+ */
+// NAMESPACE_OK: joins the global theme_manager_init/deinit family
+bool theme_manager_init_is_current(lv_display_t* display, bool use_dark_mode);
+
+/**
  * @brief Deinitialize the theme subjects, after the XML engine is gone
  *
  * Deinits theme_changed_subject, the breakpoint/orientation subjects and the
