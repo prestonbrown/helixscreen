@@ -34,6 +34,7 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/panel_widget_size_harness.h"
+#include "../test_helpers/sample_checks.h"
 #include "../test_helpers/scoped_breakpoint.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "lvgl/src/misc/lv_event_private.h"
@@ -462,6 +463,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "temp_stack big rows sit inside the padded b
             grants.emplace_back(width, height);
 
     int rows_seen = 0;
+    helix::test::SampleChecks samples;
     for (UiBreakpoint bp :
          {UiBreakpoint::Tiny, UiBreakpoint::Small, UiBreakpoint::Medium, UiBreakpoint::Large}) {
         helix::test::ScopedBreakpoint tier(bp);
@@ -481,9 +483,11 @@ TEST_CASE_METHOD(LVGLUITestFixture, "temp_stack big rows sit inside the padded b
                 last = h.child("temp_stack_bed_row");
             // The rows themselves, not their glyphs: the classifier budgets the
             // row heights, and a row is as tall as its largest part.
-            CHECK(lv_obj_get_y(first) >= pad);
-            CHECK(lv_obj_get_y(last) + lv_obj_get_height(last) <= height - pad);
+            SAMPLE_CHECK(samples, lv_obj_get_y(first) >= pad, height);
+            SAMPLE_CHECK(samples, lv_obj_get_y(last) + lv_obj_get_height(last) <= height - pad,
+                         height);
         }
     }
     REQUIRE(rows_seen > 0);
+    samples.done(2 * static_cast<size_t>(rows_seen));
 }
