@@ -168,6 +168,48 @@ TEST_CASE("BeltListenSession reads each pluck of both belts once, at its tone",
     CHECK(s.reading().frequency_hz == Catch::Approx(belt.median_hz).margin(0.5f));
 }
 
+TEST_CASE("BeltListenSession reads the 2026-11-30 plucks as Chordata itself does",
+          "[belt_tension][belt_listen][slow]") {
+    // Chordata's own engine (chordata_belts.analyse, HydrateFrequently/Chordata at
+    // 70c04a0) on the same clips at the same 110 Hz target, pluck by pluck. Its fit of
+    // the lines beside a toolhead line (_refine) is not ported, which moves a few
+    // plucks by up to half a hertz; the readings agree within 0.2 Hz.
+    struct Belt {
+        const char* prefix;
+        std::vector<float> chordata; ///< each pluck, 0 where Chordata left it out
+        float chordata_reading;
+        float other_hz;
+    };
+    const Belt belt =
+        GENERATE(Belt{"a_pluck_", {79.68f, 78.73f, 78.57f, 78.80f, 78.92f, 79.36f}, 79.0f, 0.0f},
+                 // Chordata leaves B's first pluck out: the other belt (A) ringing along.
+                 Belt{"b_pluck_", {0.0f, 81.41f, 81.73f, 81.61f, 81.10f, 81.51f}, 81.47f, 79.08f});
+    INFO("belt " << belt.prefix);
+    std::vector<std::string> clips;
+    for (int i = 1; i <= 6; ++i) {
+        clips.push_back(std::string(belt.prefix) + std::to_string(i) + ".csv");
+    }
+    clips.push_back("quiet.csv");
+    auto s = voron_session();
+    s.set_other_belt(belt.other_hz);
+    const auto events = play(s, stream_of(clips));
+    REQUIRE(events.size() == belt.chordata.size());
+    const SeriesReading r = s.reading();
+    REQUIRE(r.verdict == SeriesVerdict::GOOD);
+    for (size_t i = 0; i < events.size(); ++i) {
+        INFO("pluck " << i + 1 << ": ours " << events[i].frequency_hz << ", Chordata "
+                      << belt.chordata[i]);
+        CHECK(events[i].accepted);
+        if (belt.chordata[i] > 0.0f) {
+            CHECK(std::fabs(events[i].frequency_hz - belt.chordata[i]) < 0.6f);
+            CHECK(r.drops[i] != SeriesDrop::OTHER_BELT);
+        } else {
+            CHECK(r.drops[i] == SeriesDrop::OTHER_BELT);
+        }
+    }
+    CHECK(r.frequency_hz == Catch::Approx(belt.chordata_reading).margin(0.2f));
+}
+
 TEST_CASE("BeltListenSession leaves a double knock out of belt A's reading",
           "[belt_tension][belt_listen][slow]") {
     // knock_4 is two knocks 0.3 s apart, inside the dead time: one window, and the
