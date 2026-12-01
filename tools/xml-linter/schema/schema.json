@@ -1589,7 +1589,8 @@
           "type": "string"
         },
         "icon_fit": {
-          "type": "string"
+          "type": "enum",
+          "enum": "icon_fit"
         },
         "icon_hidden_subject": {
           "type": "string"
@@ -2484,6 +2485,9 @@
       "right",
       "top",
       "bottom"
+    ],
+    "icon_fit": [
+      "auto"
     ],
     "button_layout": [
       "row",

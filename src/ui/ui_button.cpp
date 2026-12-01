@@ -415,6 +415,16 @@ void update_button_text_contrast(lv_obj_t* btn) {
     }
 }
 
+/// The square the icon slot occupies: the op-state spinner is sized to the icon
+/// font's line height, which can exceed the glyph's own width.
+int32_t icon_slot_size(const lv_obj_t* icon) {
+    const lv_font_t* font = lv_obj_get_style_text_font(icon, LV_PART_MAIN);
+    const int32_t line = font ? static_cast<int32_t>(lv_font_get_line_height(font)) : 16;
+    return LV_MAX(line, lv_obj_get_self_width(const_cast<lv_obj_t*>(icon)));
+}
+
+void update_icon_fit(lv_obj_t* btn, UiButtonData* data);
+
 struct PendingContrast {
     lv_obj_t* btn;
     uint64_t gen; // the button's identity token when the update was queued
@@ -448,6 +458,8 @@ void drain_pending_contrast() {
         // A style bound after create (bind_style, bind_style_if) can bring a
         // content minimum to a column button.
         fit_column_min_width(p.btn, d);
+        // Padding, gap and border changes move the room the icon has.
+        update_icon_fit(p.btn, d);
     }
 }
 
@@ -588,14 +600,18 @@ void update_icon_fit(lv_obj_t* btn, UiButtonData* data) {
     data->in_fit_pass = true;
     const int32_t chrome = lv_obj_get_style_space_left(btn, LV_PART_MAIN) +
                            lv_obj_get_style_space_right(btn, LV_PART_MAIN);
-    const int32_t label_w = lv_obj_get_self_width(data->label);
-    const int32_t icon_w = lv_obj_get_self_width(data->icon);
+    const int32_t icon_w = icon_slot_size(data->icon);
+    // A collapsed label leaves an icon-only button: nothing to fit against, so
+    // the icon holds its slot and the button's minimum is the icon's.
+    const bool label_shown = !lv_obj_has_flag(data->label, LV_OBJ_FLAG_HIDDEN);
+    const int32_t label_w = label_shown ? lv_obj_get_self_width(data->label) : 0;
     const int32_t gap = lv_obj_get_style_pad_column(btn, LV_PART_MAIN);
-    if (lv_obj_get_style_min_width(btn, LV_PART_MAIN) != label_w + chrome) {
-        // DECLARATIVE_OK: measured from the button's own label, which XML cannot name
-        lv_obj_set_style_min_width(btn, label_w + chrome, LV_PART_MAIN);
+    const int32_t min_w = (label_shown ? label_w : icon_w) + chrome;
+    if (lv_obj_get_style_min_width(btn, LV_PART_MAIN) != min_w) {
+        // DECLARATIVE_OK: measured from the button's own parts, which XML cannot name
+        lv_obj_set_style_min_width(btn, min_w, LV_PART_MAIN);
     }
-    const bool no_fit = lv_obj_get_width(btn) < icon_w + gap + label_w + chrome;
+    const bool no_fit = label_shown && lv_obj_get_width(btn) < icon_w + gap + label_w + chrome;
     if (no_fit != data->icon_no_fit) {
         data->icon_no_fit = no_fit;
         refresh_icon_slot(btn, data);
@@ -725,6 +741,11 @@ lv_obj_t* create_button_icon(lv_obj_t* btn, const char* icon_name,
  * - icon_position: "left" (default), "right", "top" or "bottom". Honoured whether
  *   the icon comes from the static icon= attribute or from a bind_icon subject.
  * - label_align: "center" (default) or "start"; where a long_mode label puts its text.
+ * - icon_fit: "auto" shows the icon beside the label only while the button is wide
+ *   enough for both, and the label alone otherwise (op-state check and spinner
+ *   included). Needs a width that does not depend on the icon (width="0" with
+ *   flex_grow); the button's minimum is the label's width. While the label is
+ *   collapsed by a label_hidden_* binding the icon always shows.
  *
  * @param state XML parser state
  * @param attrs XML attributes
@@ -1601,6 +1622,7 @@ void ui_button_set_label_hidden(lv_obj_t* btn, bool hidden) {
     if (data->min_width_content) {
         fit_column_min_width(btn, data);
     }
+    update_icon_fit(btn, data);
 }
 
 // NAMESPACE_OK: joins this header's global ui_button_* free-function API
