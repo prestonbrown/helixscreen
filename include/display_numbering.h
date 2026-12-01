@@ -358,6 +358,23 @@ std::string active_lane_label(int slot);
  */
 std::string backend_lane_label(const AmsBackend& backend, int slot);
 
+/// How upstream_lane_caption() spells the lane it names.
+enum class UpstreamLaneForm {
+    Caption, ///< Unit and 1-based position, "ACE 2 · 3": a fed lane's column caption
+    Label,   ///< Unit and the position's own label, "MMU 2 Slot 3": a header naming the source
+};
+
+/**
+ * @brief The lane whose spool feeds @p slot, named by its unit and position.
+ *
+ * Built from helix::upstream_slot(): empty when the lane's spool is its own,
+ * when it has no backend answer, or when the upstream lane is not one @p info
+ * shows. The position counts from 1 inside its unit.
+ */
+[[nodiscard]] std::string upstream_lane_caption(const helix::AmsSystemInfo& info,
+                                                const AmsBackend& backend, int slot,
+                                                UpstreamLaneForm form = UpstreamLaneForm::Caption);
+
 /**
  * @brief The noun for the printing end of the currently connected printer.
  *

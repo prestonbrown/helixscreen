@@ -5,6 +5,7 @@
 
 #include "ams_backend.h"
 #include "ams_lane_nouns.h"
+#include "ams_shared_spool_lanes.h"
 #include "ams_state.h"
 #include "klipper_extruder_naming.h"
 #include "lvgl.h"
@@ -274,6 +275,27 @@ LaneNoun active_lane_noun() {
 std::string backend_lane_label(const AmsBackend& backend, int slot) {
     std::string name = backend.lane_name(slot);
     return name.empty() ? lane_label(helix::lane_noun_for(backend, slot), slot) : name;
+}
+
+std::string upstream_lane_caption(const helix::AmsSystemInfo& info, const AmsBackend& backend,
+                                  int slot, UpstreamLaneForm form) {
+    const auto upstream = helix::upstream_slot(backend, slot);
+    if (!upstream) {
+        return {};
+    }
+    for (size_t u = 0; u < info.units.size(); ++u) {
+        const helix::AmsUnit& unit = info.units[u];
+        if (*upstream >= unit.first_slot_global_index &&
+            *upstream < unit.first_slot_global_index + unit.slot_count) {
+            const int local = *upstream - unit.first_slot_global_index;
+            const std::string name = unit_display_name(unit, static_cast<int>(u));
+            if (form == UpstreamLaneForm::Label) {
+                return name + " " + lane_label(helix::lane_noun_for(backend, *upstream), local);
+            }
+            return unit_scoped_label(name, lane_number_text(local));
+        }
+    }
+    return {};
 }
 
 std::string active_lane_label(int slot) {

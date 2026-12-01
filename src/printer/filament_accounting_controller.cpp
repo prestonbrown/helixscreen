@@ -3,6 +3,7 @@
 #include "filament_accounting_controller.h"
 
 #include "ams_backend.h"
+#include "ams_shared_spool_lanes.h"
 #include "ams_state.h"
 #include "app_globals.h"
 #include "connection_state.h"
@@ -80,7 +81,9 @@ int spool_to_activate(const AmsBackend* backend, int slot) {
     if (backend == nullptr || slot < 0 || !helix_sets_active_spool(backend)) {
         return 0;
     }
-    return std::max(backend->get_slot_info(slot).spoolman_id, 0);
+    // A lane fed from another lane shows that lane's spool, linked where it lives.
+    const int lane = helix::upstream_slot(*backend, slot).value_or(slot);
+    return std::max(backend->get_slot_info(lane).spoolman_id, 0);
 }
 
 bool helix_sets_active_spool_on_edit(const AmsBackend* backend, bool external_spool) {
