@@ -696,16 +696,18 @@ TEST_CASE("the hatch stripes exactly the excluded pixels on the stripe phase", "
     stroke_exclusion_hatch(s.target(), 6, 2, kHatch, ChannelOrder::Bgra, RowOrder::TopDown);
 
     int striped = 0;
+    helix::test::SampleChecks samples;
     for (int y = 0; y < 24; ++y) {
         for (int x = 0; x < 24; ++x) {
-            CAPTURE(x, y);
             const bool want = x < 12 && (x + y) % 6 < 2;
-            REQUIRE(is_hatch_bgra(s, x, y) == want);
+            SAMPLE_REQUIRE(samples, is_hatch_bgra(s, x, y) == want, y * 100 + x);
             striped += want;
             // Alpha is never written: the tag survives for the next pass.
-            REQUIRE(s.channel(x, y, 3) == (x < 12 ? kExcludedAlpha : 255));
+            SAMPLE_REQUIRE(samples, s.channel(x, y, 3) == (x < 12 ? kExcludedAlpha : 255),
+                           y * 100 + x);
         }
     }
+    samples.done(2 * 24 * 24);
     REQUIRE(striped > 0);
     REQUIRE(s.guard_band_clean());
 }

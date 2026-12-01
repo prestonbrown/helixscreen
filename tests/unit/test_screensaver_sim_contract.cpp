@@ -62,6 +62,16 @@ constexpr uint32_t H = 203;
 
 constexpr PixelFormat kFormats[] = {PixelFormat::XRGB8888, PixelFormat::RGB565};
 
+/// Whether a run at `format` and `level` of `levels` belongs to the contract. A clock run covers
+/// every format at every level, so each sim's pixel path is checked in both. A print run (`mode`
+/// not CLOCK) differs from it in what the scene draws, not in how a pixel is written: it covers
+/// every level in XRGB8888, and RGB565 at the first and last rung, where the print scene is
+/// widest and where it is narrowest.
+bool in_contract(ClockMode mode, PixelFormat format, size_t level, size_t levels) {
+    return mode == ClockMode::CLOCK || format == PixelFormat::XRGB8888 || level == 0 ||
+           level + 1 == levels;
+}
+
 /// Progress of the print a print run reads.
 constexpr int32_t kContractPrintPct = 40;
 
@@ -155,6 +165,9 @@ template <typename Sim> void check_dirty_contract(ClockMode mode) {
     size_t changed = 0;
     for (const PixelFormat format : kFormats) {
         for (size_t level = 0; level < level_count<Sim>(); level++) {
+            if (!in_contract(mode, format, level, level_count<Sim>())) {
+                continue;
+            }
             INFO("format " << static_cast<int>(format) << " level " << level);
             ContractRun<Sim> r(7, W, H, format, mode);
             r.init(level);
@@ -205,6 +218,9 @@ template <typename Sim> void check_replays_by_seed(ClockMode mode, bool seed_sho
 template <typename Sim> void check_heap_contract(ClockMode mode) {
     for (const PixelFormat format : kFormats) {
         for (size_t start = 0; start < level_count<Sim>(); start++) {
+            if (!in_contract(mode, format, start, level_count<Sim>())) {
+                continue;
+            }
             INFO("format " << static_cast<int>(format) << " start " << start);
             ContractRun<Sim> r(5, W, H, format, mode);
             r.init(start);

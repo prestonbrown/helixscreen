@@ -3,6 +3,7 @@
 #if HELIX_ENABLE_SCREENSAVER
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/sample_checks.h"
 #include "../test_helpers/screensaver_sim_kit.h"
 #include "../test_helpers/screensaver_test_access.h"
 #include "screensaver_clock_reading.h"
@@ -349,42 +350,53 @@ TEST_CASE("the tubes, colon tubes and their sealed tips fit every screen at the 
                                                    face.sub_colons, face.sub_meridiem,
                                                    kNixieTubeGeometry),
                     screen.w, screen.h);
+    helix::test::SampleChecks corners;
+    size_t corner_checks = 0;
     for (const int32_t sx : {-1, 1}) {
         for (const int32_t sy : {-1, 1}) {
+            CAPTURE(sx, sy);
             const FlipLayout layout = helix::ui::layout_flip_cards(
                 screen.w, screen.h, face.shape, face.sub_shape, sx * drift.max_dx,
                 sy * drift.max_dy, face.sub_colons, face.sub_meridiem, kNixieTubeGeometry);
-            CHECK(inside(layout.bounds(), whole));
+            SAMPLE_CHECK(corners, inside(layout.bounds(), whole), 0);
+            corner_checks++;
             // Each tube's and colon tube's tip moves with its box.
             const FlipLayout& still = sim.layout();
             for (size_t i = 0; i < layout.card_count + size_t{layout.sub_count}; i++) {
                 const DirtyRect tip = sim.tip_box(i);
                 const int32_t dx = layout.cards[i].x1 - still.cards[i].x1;
                 const int32_t dy = layout.cards[i].y1 - still.cards[i].y1;
-                CHECK(inside({tip.x1 + dx, tip.y1 + dy, tip.x2 + dx, tip.y2 + dy}, whole));
+                const DirtyRect moved{tip.x1 + dx, tip.y1 + dy, tip.x2 + dx, tip.y2 + dy};
+                SAMPLE_CHECK(corners, inside(moved, whole), i);
+                corner_checks++;
             }
             for (size_t c = 0; c < layout.colon_count; c++) {
-                CHECK(inside(layout.colons[c], whole));
+                SAMPLE_CHECK(corners, inside(layout.colons[c], whole), c);
                 const DirtyRect tip = sim.colon_tip_box(c);
                 const int32_t dx = layout.colons[c].x1 - still.colons[c].x1;
                 const int32_t dy = layout.colons[c].y1 - still.colons[c].y1;
-                CHECK(inside({tip.x1 + dx, tip.y1 + dy, tip.x2 + dx, tip.y2 + dy}, whole));
+                const DirtyRect moved{tip.x1 + dx, tip.y1 + dy, tip.x2 + dx, tip.y2 + dy};
+                SAMPLE_CHECK(corners, inside(moved, whole), c);
+                corner_checks += 2;
             }
         }
     }
+    corners.done(corner_checks);
     // Every tube and colon tube has its tip drawn inside its own box, alone in its top rows.
     const PixelWriter writer(frame.target);
     std::vector<std::pair<DirtyRect, DirtyRect>> tubes;
-    for (size_t i = 0; i < sim.layout().card_count + size_t{sim.layout().sub_count}; i++) {
+    helix::test::SampleChecks tube_checks;
+    const size_t digit_tubes = sim.layout().card_count + size_t{sim.layout().sub_count};
+    for (size_t i = 0; i < digit_tubes; i++) {
         tubes.emplace_back(sim.layout().cards[i], sim.tip_box(i));
-        CHECK(sim.tip_box(i).y2 < sim.glow_box(i).y1 + 1);
+        SAMPLE_CHECK(tube_checks, sim.tip_box(i).y2 < sim.glow_box(i).y1 + 1, i);
     }
     for (size_t c = 0; c < sim.layout().colon_count; c++) {
         tubes.emplace_back(sim.layout().colons[c], sim.colon_tip_box(c));
     }
     for (const auto& [box, tip] : tubes) {
         CAPTURE(box.x1, box.y1);
-        CHECK(inside(tip, box));
+        SAMPLE_CHECK(tube_checks, inside(tip, box), box.x1);
         size_t glass = 0;
         size_t stray = 0;
         for (int32_t y = tip.y1; y < tip.y1 + 3; y++) {
@@ -394,18 +406,21 @@ TEST_CASE("the tubes, colon tubes and their sealed tips fit every screen at the 
                 stray += lit && (x < tip.x1 || x > tip.x2) ? 1 : 0;
             }
         }
-        CHECK(glass > 0);
-        CHECK(stray == 0);
+        SAMPLE_CHECK(tube_checks, glass > 0, box.x1);
+        SAMPLE_CHECK(tube_checks, stray == 0, box.x1);
     }
+    tube_checks.done(digit_tubes + 3 * tubes.size());
     // The main row's colon tubes stand on sockets level with the digit tubes'.
     const int32_t socket_row = sim.meridiem_box().y1 - 2;
     const DirtyRect& first = sim.layout().cards[0];
     const Rgb socket_edge = writer.get((first.x1 + first.x2) / 2, socket_row);
+    helix::test::SampleChecks sockets;
     for (size_t c = 0; c < sim.layout().main_colon_count; c++) {
         const int32_t mid = (sim.layout().colons[c].x1 + sim.layout().colons[c].x2) / 2;
-        CHECK(writer.get(mid, socket_row) == socket_edge);
-        CHECK_FALSE(writer.get(mid, socket_row - 1) == socket_edge);
+        SAMPLE_CHECK(sockets, writer.get(mid, socket_row) == socket_edge, c);
+        SAMPLE_CHECK_FALSE(sockets, writer.get(mid, socket_row - 1) == socket_edge, c);
     }
+    sockets.done(2 * static_cast<size_t>(sim.layout().main_colon_count));
     const DirtyRect marker = sim.meridiem_box();
     CHECK(inside(marker, sim.layout().cards[0]));
     CHECK(marker.y1 > sim.glow_box(0).y2);

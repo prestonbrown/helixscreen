@@ -57,12 +57,8 @@ TEST_CASE("CameraWidget: registered in widget registry", "[camera][panel_widget]
 // MJPEG boundary parser
 // ============================================================================
 
-TEST_CASE("CameraStream: construct and destroy without crash", "[camera]") {
-    CameraStream stream;
-    REQUIRE_FALSE(stream.is_running());
-}
-
 TEST_CASE_METHOD(HelixTestFixture, "CameraStream: start with empty URLs does nothing", "[camera]") {
+    // Also the camera teardown path: a stream that never started is destroyed at the end.
     CameraStream stream;
     bool callback_called = false;
     stream.start("", "", [&](lv_draw_buf_t*) { callback_called = true; });

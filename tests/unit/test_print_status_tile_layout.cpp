@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "../test_helpers/sample_checks.h"
 #include "print_status_tile_layout.h"
 
 #include "../catch_amalgamated.hpp"
@@ -185,6 +186,7 @@ TEST_CASE("ultrawide columns show Tune only while the info column keeps its floo
 TEST_CASE("ultrawide columns never narrow the printer picture for Tune",
           "[print_status_tile_layout][ultrawide][tune_inline]") {
     int shown = 0;
+    helix::test::SampleChecks samples;
     for (int32_t h = 200; h <= 480; h += 20) {
         for (int32_t w = 2 * h; w <= 2600; w += 37) {
             const auto c = decide_print_status_columns(w, h, 8, true);
@@ -193,12 +195,13 @@ TEST_CASE("ultrawide columns never narrow the printer picture for Tune",
             }
             ++shown;
             INFO(w << "x" << h);
-            CHECK(c.printer_w == h * 140 / 100);
-            CHECK(c.info_w >= h * 70 / 100);
-            CHECK(columns_total(c, 8) == w);
+            SAMPLE_CHECK(samples, c.printer_w == h * 140 / 100, w * 1000 + h);
+            SAMPLE_CHECK(samples, c.info_w >= h * 70 / 100, w * 1000 + h);
+            SAMPLE_CHECK(samples, columns_total(c, 8) == w, w * 1000 + h);
         }
     }
     CHECK(shown > 0);
+    samples.done(3 * static_cast<size_t>(shown));
 }
 
 TEST_CASE("ultrawide columns keep their natural widths without a running print",

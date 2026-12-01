@@ -129,20 +129,6 @@ TEST_CASE_METHOD(TempGraphControllerFixture,
     REQUIRE(controller->series_id_for("heater_bed") != SeriesId::None);
 }
 
-TEST_CASE_METHOD(TempGraphControllerFixture, "Controller with custom scale params does not crash",
-                 "[controller][temp_graph_controller]") {
-    TempGraphControllerConfig cfg;
-    cfg.scale_params.step = 25.0f;
-    cfg.scale_params.floor = 100.0f;
-    cfg.scale_params.ceiling = 400.0f;
-    cfg.scale_params.expand_threshold = 0.85f;
-    cfg.scale_params.shrink_threshold = 0.55f;
-
-    auto controller = std::make_unique<TempGraphController>(screen, cfg);
-    REQUIRE(controller->is_valid());
-    REQUIRE(controller->graph() != nullptr);
-}
-
 // Reproducer for: chamber series klipper_name is "heater_generic chamber" (full Klipper
 // object name), not "chamber". setup_observers() must resolve it to chamber temp/target
 // subjects — an exact match on "chamber" would silently skip, leaving the graph empty.

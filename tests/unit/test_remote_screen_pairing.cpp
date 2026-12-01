@@ -7,6 +7,7 @@
  *        the stale-press guard.
  */
 
+#include "../test_helpers/sample_checks.h"
 #include "remote_screen_control.h"
 
 #include <algorithm>
@@ -226,12 +227,16 @@ TEST_CASE("pairing: an empty stored code is generated and saved", "[remote_scree
 
 TEST_CASE("generate_code is 6 digits", "[remote_screen][control]") {
     std::set<std::string> seen;
+    helix::test::SampleChecks samples;
     for (int i = 0; i < 1000; ++i) {
         const std::string c = PairingStore::generate_code();
-        REQUIRE(c.size() == 6);
-        REQUIRE(std::all_of(c.begin(), c.end(), [](char ch) { return ch >= '0' && ch <= '9'; }));
+        const bool digits =
+            std::all_of(c.begin(), c.end(), [](char ch) { return ch >= '0' && ch <= '9'; });
+        SAMPLE_REQUIRE(samples, c.size() == 6, c);
+        SAMPLE_REQUIRE(samples, digits, c);
         seen.insert(c);
     }
+    samples.done(2 * 1000);
     // 1000 draws from a million codes: collisions are rare, a constant is not.
     CHECK(seen.size() > 990);
 }

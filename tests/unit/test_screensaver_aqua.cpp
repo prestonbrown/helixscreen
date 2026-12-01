@@ -176,12 +176,15 @@ TEST_CASE("impulses start behind the near edge and expire after 12 sim seconds",
     std::minstd_rand rng(5);
     water.init(rng, 20, 8, 0.4f);
     std::vector<double> starts;
+    helix::test::SampleChecks samples;
+    size_t impulse_samples = 0;
     for (float t = 0.0f; t < 120.0f; t += 0.05f) {
         water.evaluate(t, rng);
         for (const auto& e : water.impulses()) {
-            CHECK(e.z >= 4.7f - 1e-4f);
-            CHECK(e.z <= 5.9f + 1e-4f);
-            CHECK(t - e.t0 < 12.0f);
+            impulse_samples++;
+            SAMPLE_CHECK(samples, e.z >= 4.7f - 1e-4f, t);
+            SAMPLE_CHECK(samples, e.z <= 5.9f + 1e-4f, t);
+            SAMPLE_CHECK(samples, t - e.t0 < 12.0f, t);
             if (std::find(starts.begin(), starts.end(), e.t0) == starts.end()) {
                 starts.push_back(e.t0);
             }
@@ -192,9 +195,10 @@ TEST_CASE("impulses start behind the near edge and expire after 12 sim seconds",
     CHECK(starts.front() == Catch::Approx(0.6f));
     for (size_t i = 1; i < starts.size(); i++) {
         const auto gap = static_cast<float>(starts[i] - starts[i - 1]);
-        CHECK(gap >= 2.0f - 1e-4f);
-        CHECK(gap <= 4.0f + 1e-4f);
+        SAMPLE_CHECK(samples, gap >= 2.0f - 1e-4f, i);
+        SAMPLE_CHECK(samples, gap <= 4.0f + 1e-4f, i);
     }
+    samples.done(3 * impulse_samples + 2 * (starts.size() - 1));
 }
 
 TEST_CASE("evaluate allocates nothing", "[screensaver][aqua]") {
@@ -225,13 +229,16 @@ TEST_CASE("a droplet is removed only once it is below the surface at its own pos
     std::vector<AquaLanding> landed;
     landed.reserve(kAquaMaxDroplets);
     size_t landings = 0;
+    helix::test::SampleChecks samples;
+    size_t landing_samples = 0;
     for (int i = 0; i < 24000; i++) {
         const float t = static_cast<float>(i) * 0.0125f;
         water.evaluate(t, rng);
         landed.clear();
         splashes.step(0.0125f, water, rng, &landed);
         for (const AquaLanding& l : landed) {
-            CHECK(l.y < l.surface);
+            landing_samples++;
+            SAMPLE_CHECK(samples, l.y < l.surface, i);
         }
         landings += landed.size();
         for (const AquaDroplet& d : splashes.droplets()) {
@@ -240,6 +247,7 @@ TEST_CASE("a droplet is removed only once it is below the surface at its own pos
             }
         }
     }
+    samples.done(landing_samples);
     CHECK(splashes.emitted() > 10);
     CHECK(landings > 0);
 }
@@ -327,13 +335,17 @@ TEST_CASE("droplets stay inside the tank depth", "[screensaver][aqua][droplets]"
         d.vz = (i % 2 == 0 ? 1.0f : -1.0f) * 3.0f;
         REQUIRE(splashes.emit(d));
     }
+    helix::test::SampleChecks samples;
+    size_t flying = 0;
     for (int i = 0; i < 600; i++) {
         splashes.move(0.01f, water, nullptr);
         for (const AquaDroplet& d : splashes.droplets()) {
-            CHECK(d.z >= kAquaZNear);
-            CHECK(d.z <= kAquaZNear + kAquaDepth);
+            flying++;
+            SAMPLE_CHECK(samples, d.z >= kAquaZNear, i);
+            SAMPLE_CHECK(samples, d.z <= kAquaZNear + kAquaDepth, i);
         }
     }
+    samples.done(2 * flying);
 }
 
 // ============================================================================

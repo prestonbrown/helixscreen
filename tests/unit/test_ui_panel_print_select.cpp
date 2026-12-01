@@ -3,6 +3,7 @@
 
 #include "ui_panel_print_select.h"
 
+#include "../test_helpers/sample_checks.h"
 #include "core/gcode_filename.h"
 #include "display_format.h"
 
@@ -837,6 +838,8 @@ TEST_CASE("choose_card_columns prefers the designed card width", "[print_select]
     }
 
     SECTION("The chosen width is never beaten by another legal column count") {
+        helix::test::SampleChecks samples;
+        std::size_t compared = 0;
         for (int width = 300; width <= 1600; width += 7) {
             int cols = choose_card_columns(width, 11);
             if (cols == 0) {
@@ -851,30 +854,41 @@ TEST_CASE("choose_card_columns prefers the designed card width", "[print_select]
                 if (other_width < kCardWidthMin || other_width > kCardWidthMax) {
                     continue;
                 }
-                INFO("container " << width << ": chose " << cols << " cols (" << chosen
-                                  << "px), alternative " << other << " cols (" << other_width
-                                  << "px)");
-                REQUIRE(chosen_distance <= std::abs(other_width - kCardWidthTarget));
+                ++compared;
+                SAMPLE_REQUIRE(samples, chosen_distance <= std::abs(other_width - kCardWidthTarget),
+                               "container " + std::to_string(width) + ": chose " +
+                                   std::to_string(cols) + " cols (" + std::to_string(chosen) +
+                                   "px), alternative " + std::to_string(other) + " cols (" +
+                                   std::to_string(other_width) + "px)");
             }
         }
+        samples.done(compared);
     }
 
     SECTION("Chosen width always lands inside the card bounds") {
+        helix::test::SampleChecks samples;
+        std::size_t chosen_widths = 0;
         for (int width = 300; width <= 1600; width += 7) {
             int cols = choose_card_columns(width, 11);
             if (cols == 0) {
                 continue;
             }
             int card = card_width_for_columns(width, 11, cols);
-            INFO("container " << width << " -> " << cols << " cols, " << card << "px");
-            REQUIRE(card >= kCardWidthMin);
-            REQUIRE(card <= kCardWidthMax);
+            const std::string label = "container " + std::to_string(width) + " -> " +
+                                      std::to_string(cols) + " cols, " + std::to_string(card) +
+                                      "px";
+            ++chosen_widths;
+            SAMPLE_REQUIRE(samples, card >= kCardWidthMin, label);
+            SAMPLE_REQUIRE(samples, card <= kCardWidthMax, label);
         }
+        samples.done(chosen_widths * 2);
     }
 
     SECTION("Ties keep the wider card") {
         // Contrived container where two counts sit equidistant from the target.
         // Whichever way the tie falls, it must be the lower column count.
+        helix::test::SampleChecks samples;
+        std::size_t ties = 0;
         for (int width = 300; width <= 1600; width += 1) {
             int cols = choose_card_columns(width, 0);
             if (cols <= 1) {
@@ -883,10 +897,14 @@ TEST_CASE("choose_card_columns prefers the designed card width", "[print_select]
             int chosen = card_width_for_columns(width, 0, cols);
             int wider = card_width_for_columns(width, 0, cols - 1);
             if (wider >= kCardWidthMin && wider <= kCardWidthMax) {
-                INFO("container " << width << ": " << cols << " cols");
-                REQUIRE(std::abs(chosen - kCardWidthTarget) < std::abs(wider - kCardWidthTarget));
+                ++ties;
+                SAMPLE_REQUIRE(
+                    samples,
+                    std::abs(chosen - kCardWidthTarget) < std::abs(wider - kCardWidthTarget),
+                    "container " + std::to_string(width) + ": " + std::to_string(cols) + " cols");
             }
         }
+        samples.done(ties);
     }
 
     SECTION("No legal column count reports zero rather than guessing") {

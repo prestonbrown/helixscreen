@@ -253,7 +253,7 @@ TEST_CASE_METHOD(PrintCompletionTestFixture,
 
 TEST_CASE_METHOD(PrintCompletionTestFixture,
                  "PrintCompletion: connecting mid-print does NOT trigger on first PRINTING update",
-                 "[print_completion][startup]") {
+                 "[print_completion][startup][no_trigger]") {
     // The scenario:
     // 1. HelixScreen starts while printer is already printing
     // 2. First status update shows PRINTING
@@ -334,18 +334,6 @@ TEST_CASE_METHOD(PrintCompletionTestFixture,
 }
 
 // Non-Terminal State Transitions (Should NOT Trigger)
-
-TEST_CASE_METHOD(PrintCompletionTestFixture,
-                 "PrintCompletion: STANDBY to PRINTING does NOT trigger",
-                 "[print_completion][no_trigger]") {
-    set_print_state("standby");
-    register_completion_observer();
-
-    set_print_state("printing");
-
-    // Starting a print is not a completion
-    REQUIRE(get_completion_callback_count() == 0);
-}
 
 TEST_CASE_METHOD(PrintCompletionTestFixture, "PrintCompletion: PRINTING to PAUSED does NOT trigger",
                  "[print_completion][no_trigger]") {

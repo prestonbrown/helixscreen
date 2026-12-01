@@ -10,6 +10,8 @@
 
 #include "ui_ams_mini_status.h"
 
+#include "../test_helpers/sample_checks.h"
+
 #include <algorithm>
 #include <numeric>
 #include <random>
@@ -252,6 +254,8 @@ TEST_CASE("ams_mini bars: no plan leaves its box", "[ams_mini][ams_mini_bars]") 
     std::uniform_int_distribution<int> width(40, 260);
     std::uniform_int_distribution<int> height(16, 140);
 
+    helix::test::SampleChecks samples;
+    std::size_t expected = 0;
     for (int trial = 0; trial < 500; ++trial) {
         std::vector<int> lanes(static_cast<size_t>(unit_count(rng)));
         for (int& n : lanes)
@@ -269,22 +273,26 @@ TEST_CASE("ams_mini bars: no plan leaves its box", "[ams_mini][ams_mini_bars]") 
         const auto m = metrics(std::clamp(w / 8, 4, 24));
 
         const AmsMiniBarPlan p = plan_ams_mini_bars(lanes, active, w, h, m);
-        INFO("trial " << trial << " " << w << "x" << h);
+        const std::string label =
+            "trial " + std::to_string(trial) + " " + std::to_string(w) + "x" + std::to_string(h);
+        expected += 9 + (active >= 0 ? 1 : 0);
 
         const int total = std::accumulate(lanes.begin(), lanes.end(), 0);
-        CHECK(placed_lanes(p, lanes) + p.hidden_lanes == total);
+        SAMPLE_CHECK(samples, placed_lanes(p, lanes) + p.hidden_lanes == total, label);
         const std::vector<int> units = placed_units(p);
-        CHECK(std::is_sorted(units.begin(), units.end()));
+        SAMPLE_CHECK(samples, std::is_sorted(units.begin(), units.end()), label);
         if (active >= 0)
-            CHECK(std::find(units.begin(), units.end(), active) != units.end());
-        CHECK(p.bar_w <= m.max_bar_w);
-        CHECK(p.bar_w * 3 <= p.bar_h * 2);
-        CHECK(p.bar_h <= m.max_bar_h);
+            SAMPLE_CHECK(samples, std::find(units.begin(), units.end(), active) != units.end(),
+                         label);
+        SAMPLE_CHECK(samples, p.bar_w <= m.max_bar_w, label);
+        SAMPLE_CHECK(samples, p.bar_w * 3 <= p.bar_h * 2, label);
+        SAMPLE_CHECK(samples, p.bar_h <= m.max_bar_h, label);
 
         const Extent e = extent(p, lanes, m);
-        CHECK(e.w <= w - (p.hidden_lanes > 0 ? m.overflow_w : 0));
-        CHECK(e.h <= h);
-        CHECK(p.bar_w >= m.min_bar_w);
-        CHECK(p.bar_h >= m.min_bar_h);
+        SAMPLE_CHECK(samples, e.w <= w - (p.hidden_lanes > 0 ? m.overflow_w : 0), label);
+        SAMPLE_CHECK(samples, e.h <= h, label);
+        SAMPLE_CHECK(samples, p.bar_w >= m.min_bar_w, label);
+        SAMPLE_CHECK(samples, p.bar_h >= m.min_bar_h, label);
     }
+    samples.done(expected);
 }

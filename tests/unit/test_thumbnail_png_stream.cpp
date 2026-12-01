@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../../lib/tinfl/tinfl_copy.h"
+#include "../test_helpers/sample_checks.h"
 #include "stb_image.h"
 #include "thumbnail_downscale.h"
 #include "thumbnail_png_stream.h"
@@ -181,10 +182,15 @@ TEST_CASE("the row decoder takes its input in pieces of any size", "[thumbnail][
             },
             &got);
         REQUIRE(rows.ok());
+        helix::test::SampleChecks fed;
+        size_t pieces = 0;
         for (int at = 0; at < raw_len; at += static_cast<int>(piece)) {
             const size_t n = std::min(piece, static_cast<size_t>(raw_len - at));
-            REQUIRE(rows.feed(reinterpret_cast<const uint8_t*>(raw) + at, n));
+            SAMPLE_REQUIRE(fed, rows.feed(reinterpret_cast<const uint8_t*>(raw) + at, n), at);
+            pieces++;
         }
+        REQUIRE(pieces == (static_cast<size_t>(raw_len) + piece - 1) / piece);
+        fed.done(pieces);
         CHECK(rows.complete());
         CHECK(got == want);
     }

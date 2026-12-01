@@ -2,6 +2,7 @@
 
 #if HELIX_ENABLE_SCREENSAVER
 
+#include "../test_helpers/sample_checks.h"
 #include "../test_helpers/screensaver_sim_kit.h"
 #include "screensaver_heightfield.h"
 #include "screensaver_pixel_writer.h"
@@ -199,16 +200,18 @@ TEST_CASE("a near tall surface hides a far low one", "[screensaver][heightfield]
         v, [](size_t s, int32_t) { return s < 5 ? 10.0f : 20.0f; },
         [&](size_t s, int32_t) { return s < 5 ? near : far; });
     r.render(scene);
+    helix::test::SampleChecks samples;
     for (int32_t x = 0; x < v.w; x++) {
-        CHECK(r.top_at(x) == Catch::Approx(10.0f));
+        SAMPLE_CHECK(samples, r.top_at(x) == Catch::Approx(10.0f), x);
         for (int32_t y = 0; y < 10; y++) {
-            CHECK(r.coverage_at(x, y) == 0);
+            SAMPLE_CHECK(samples, r.coverage_at(x, y) == 0, x * v.h + y);
         }
         for (int32_t y = 10; y < v.h; y++) {
-            CHECK(r.coverage_at(x, y) == 255);
-            CHECK(r.color_at(x, y).b < 100);
+            SAMPLE_CHECK(samples, r.coverage_at(x, y) == 255, x * v.h + y);
+            SAMPLE_CHECK(samples, r.color_at(x, y).b < 100, x * v.h + y);
         }
     }
+    samples.done(static_cast<size_t>(v.w) * (1 + 10 + 2 * (v.h - 10)));
 }
 
 TEST_CASE("a span shades from this slice's colour at its top to the last slice's at its bottom",
@@ -514,12 +517,13 @@ TEST_CASE("a 2x upscale gives each channel its own exact 3:1 bilinear mix",
     }
     const PixelWriter read(got.target);
     const PixelWriter ref(want.target);
+    helix::test::SampleChecks samples;
     for (int32_t oy = y_from * 2; oy < y_to * 2; oy++) {
         for (int32_t ox = 0; ox < kW * 2; ox++) {
-            CAPTURE(ox, oy);
-            REQUIRE(read.get(ox, oy) == ref.get(ox, oy));
+            SAMPLE_REQUIRE(samples, read.get(ox, oy) == ref.get(ox, oy), oy * kW * 2 + ox);
         }
     }
+    samples.done(static_cast<size_t>((y_to - y_from) * 2) * (kW * 2));
 }
 
 TEST_CASE("upscale writes only the rows asked for and returns that box",
@@ -551,16 +555,17 @@ TEST_CASE("upscale writes only the columns asked for and returns that box",
     const DirtyRect box = upscale_frame(frame, 10, 6, scale, 1, 4, c.target, 3, 7);
     CHECK(box == DirtyRect{3 * scale, scale, 7 * scale - 1, 4 * scale - 1});
     const PixelWriter w(c.target);
+    helix::test::SampleChecks samples;
     for (int32_t y = 0; y < 6 * scale; y++) {
         for (int32_t x = 0; x < 10 * scale; x++) {
             const bool in = x >= box.x1 && x <= box.x2 && y >= box.y1 && y <= box.y2;
             const uint32_t bpp = helix::ui::pixel_bytes(format);
             const bool touched =
                 c.bytes[static_cast<size_t>(y) * c.target.stride + x * bpp] != 0x11;
-            CAPTURE(x, y);
-            CHECK(touched == in);
+            SAMPLE_CHECK(samples, touched == in, y * 10 * scale + x);
         }
     }
+    samples.done(static_cast<size_t>(6 * scale) * (10 * scale));
 }
 
 TEST_CASE("an odd-sized canvas never writes past a row", "[screensaver][heightfield]") {

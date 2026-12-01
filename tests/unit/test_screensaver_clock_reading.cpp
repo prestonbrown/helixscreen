@@ -3,6 +3,7 @@
 #if HELIX_ENABLE_SCREENSAVER
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/sample_checks.h"
 #include "../test_helpers/screensaver_clock_scopes.h"
 #include "../test_helpers/screensaver_sim_kit.h"
 #include "display_settings_manager.h"
@@ -355,15 +356,16 @@ TEST_CASE("a blitted stroke digit blends its coverage over the frame and clips a
     helix::ui::PixelWriter writer(frame.target);
     helix::ui::blit_stroke_digit(writer, set, 4, 4, 4, white, 1.0f);
     size_t full = 0;
+    helix::test::SampleChecks samples;
     for (int32_t gy = 0; gy < set.h; gy++) {
         for (int32_t gx = 0; gx < set.w; gx++) {
             const uint8_t cov = set.at(4, gx, gy);
             const helix::ui::Rgb c = frame.at(gx + 4, gy + 4);
-            CAPTURE(gx, gy, static_cast<int>(cov));
-            CHECK(c.g == cov);
+            SAMPLE_CHECK(samples, c.g == cov, gy * set.w + gx);
             full += cov == 255 ? 1 : 0;
         }
     }
+    samples.done(static_cast<size_t>(set.w) * static_cast<size_t>(set.h));
     CHECK(full > 0);
     CHECK(frame.at(1, 1) == helix::ui::Rgb{});
 
@@ -375,14 +377,19 @@ TEST_CASE("a blitted stroke digit blends its coverage over the frame and clips a
     helix::ui::blit_stroke_digit(half_writer, set, 8, -set.w / 2, -set.h / 2, white, 1.0f);
     helix::ui::blit_stroke_digit(half_writer, set, 8, set.w / 2, set.h / 2, white, 1.0f);
     CHECK(half.padding_intact());
+    helix::test::SampleChecks half_samples;
+    size_t half_pixels = 0;
     for (int32_t gy = 0; gy < set.h; gy++) {
         for (int32_t gx = 0; gx < set.w; gx++) {
             if (set.at(8, gx, gy) == 255 && set.at(8, gx + set.w / 2, gy + set.h / 2) == 0 &&
                 set.at(8, gx - set.w / 2, gy - set.h / 2) == 0) {
-                CHECK(half.at(gx, gy).g == 128);
+                half_pixels++;
+                SAMPLE_CHECK(half_samples, half.at(gx, gy).g == 128, gy * set.w + gx);
             }
         }
     }
+    half_samples.done(half_pixels);
+    CHECK(half_pixels > 0);
 }
 
 TEST_CASE("a digit's halo spreads past its strokes and fades out", "[screensaver][clock_reading]") {

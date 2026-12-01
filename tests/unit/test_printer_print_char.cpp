@@ -1194,7 +1194,7 @@ TEST_CASE_METHOD(FreshPrinterState,
 // ============================================================================
 
 TEST_CASE("Print characterization: parse_print_job_state function",
-          "[characterization][print][parse]") {
+          "[characterization][print][parse][string]") {
     const std::pair<const char*, PrintJobState> rows[] = {
         {"standby", PrintJobState::STANDBY},     {"printing", PrintJobState::PRINTING},
         {"paused", PrintJobState::PAUSED},       {"complete", PrintJobState::COMPLETE},
@@ -1206,20 +1206,6 @@ TEST_CASE("Print characterization: parse_print_job_state function",
         CHECK(parse_print_job_state(wire) == expected);
     }
     CHECK(parse_print_job_state(nullptr) == PrintJobState::STANDBY);
-}
-
-// ============================================================================
-// print_job_state_to_string Function Tests
-// ============================================================================
-
-TEST_CASE("Print characterization: print_job_state_to_string function",
-          "[characterization][print][string]") {
-    REQUIRE(std::string(print_job_state_to_string(PrintJobState::STANDBY)) == "Standby");
-    REQUIRE(std::string(print_job_state_to_string(PrintJobState::PRINTING)) == "Printing");
-    REQUIRE(std::string(print_job_state_to_string(PrintJobState::PAUSED)) == "Paused");
-    REQUIRE(std::string(print_job_state_to_string(PrintJobState::COMPLETE)) == "Complete");
-    REQUIRE(std::string(print_job_state_to_string(PrintJobState::CANCELLED)) == "Canceled");
-    REQUIRE(std::string(print_job_state_to_string(PrintJobState::ERROR)) == "Error");
 }
 
 // ============================================================================

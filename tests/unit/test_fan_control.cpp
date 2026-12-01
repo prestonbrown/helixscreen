@@ -1,6 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "../test_helpers/sample_checks.h"
 #include "fan_gcode.h"
 #include "printer_fan_state.h"
 
@@ -79,12 +80,18 @@ TEST_CASE("Fan gcode fractional values match fixed two-decimal formatting", "[fa
         for (double v = 0.0; v <= 100.0; v += 0.037) {
             values.push_back(v);
         }
+        helix::test::SampleChecks samples;
         for (double v : values) {
             INFO("speed_percent=" << v);
-            CHECK(helix::fan_gcode("output_pin aux", v) == reference("SET_PIN PIN=aux VALUE=", v));
-            CHECK(helix::fan_gcode("fan_generic aux", v) ==
-                  reference("SET_FAN_SPEED FAN=aux SPEED=", v));
+            SAMPLE_CHECK(
+                samples,
+                helix::fan_gcode("output_pin aux", v) == reference("SET_PIN PIN=aux VALUE=", v), v);
+            SAMPLE_CHECK(samples,
+                         helix::fan_gcode("fan_generic aux", v) ==
+                             reference("SET_FAN_SPEED FAN=aux SPEED=", v),
+                         v);
         }
+        samples.done(2 * values.size());
     }
 }
 

@@ -19,29 +19,17 @@
 // Core Path Resolution
 // ============================================================================
 
-TEST_CASE("resolve_thumbnail_path: root directory files unchanged",
+// A file's thumbnail path is relative to the file; the URL path is that relative path under the
+// file's own directory.
+TEST_CASE("resolve_thumbnail_path: a thumbnail path gets its file's directory as prefix",
           "[thumbnail][path][resolution]") {
-    // Files at gcodes root — relative_path is already correct
-    REQUIRE(resolve_thumbnail_path(".thumbs/model-300x300.png", "") == ".thumbs/model-300x300.png");
-}
-
-TEST_CASE("resolve_thumbnail_path: subdirectory files get prefix",
-          "[thumbnail][path][resolution]") {
-    // File: prints/model.gcode → thumb relative_path: .thumbs/model-300x300.png
-    // Correct URL path: prints/.thumbs/model-300x300.png
-    REQUIRE(resolve_thumbnail_path(".thumbs/model-300x300.png", "prints") ==
-            "prints/.thumbs/model-300x300.png");
-}
-
-TEST_CASE("resolve_thumbnail_path: nested subdirectories", "[thumbnail][path][resolution]") {
-    // File: prints/favorites/model.gcode
-    REQUIRE(resolve_thumbnail_path(".thumbs/model-300x300.png", "prints/favorites") ==
-            "prints/favorites/.thumbs/model-300x300.png");
-}
-
-TEST_CASE("resolve_thumbnail_path: deeply nested path", "[thumbnail][path][resolution]") {
-    REQUIRE(resolve_thumbnail_path(".thumbs/model-32x32.png", "a/b/c/d") ==
-            "a/b/c/d/.thumbs/model-32x32.png");
+    CHECK(resolve_thumbnail_path(".thumbs/model-300x300.png", "") == ".thumbs/model-300x300.png");
+    CHECK(resolve_thumbnail_path(".thumbs/model-300x300.png", "prints") ==
+          "prints/.thumbs/model-300x300.png");
+    CHECK(resolve_thumbnail_path(".thumbs/model-300x300.png", "prints/favorites") ==
+          "prints/favorites/.thumbs/model-300x300.png");
+    CHECK(resolve_thumbnail_path(".thumbs/model-32x32.png", "a/b/c/d") ==
+          "a/b/c/d/.thumbs/model-32x32.png");
 }
 
 // ============================================================================
@@ -91,45 +79,4 @@ TEST_CASE("resolve_thumbnail_path: non-.thumbs relative path", "[thumbnail][path
     REQUIRE(resolve_thumbnail_path(".thumbnails/model.png", "prints") ==
             "prints/.thumbnails/model.png");
     REQUIRE(resolve_thumbnail_path("thumbs/model.png", "prints") == "prints/thumbs/model.png");
-}
-
-// ============================================================================
-// Integration-style: simulates the full metadata → URL construction flow
-// ============================================================================
-
-TEST_CASE("resolve_thumbnail_path: simulated URL construction for root file",
-          "[thumbnail][path][resolution]") {
-    // Simulate: file at root, metadata returns .thumbs/benchy-300x300.png
-    std::string current_path = "";
-    std::string thumb_relative = ".thumbs/benchy-300x300.png";
-
-    std::string resolved = resolve_thumbnail_path(thumb_relative, current_path);
-
-    // URL would be: /server/files/gcodes/.thumbs/benchy-300x300.png
-    std::string url = "/server/files/gcodes/" + resolved;
-    REQUIRE(url == "/server/files/gcodes/.thumbs/benchy-300x300.png");
-}
-
-TEST_CASE("resolve_thumbnail_path: simulated URL construction for subfolder file",
-          "[thumbnail][path][resolution]") {
-    // Simulate: file in prints/, metadata returns .thumbs/benchy-300x300.png
-    std::string current_path = "prints";
-    std::string thumb_relative = ".thumbs/benchy-300x300.png";
-
-    std::string resolved = resolve_thumbnail_path(thumb_relative, current_path);
-
-    // URL would be: /server/files/gcodes/prints/.thumbs/benchy-300x300.png
-    std::string url = "/server/files/gcodes/" + resolved;
-    REQUIRE(url == "/server/files/gcodes/prints/.thumbs/benchy-300x300.png");
-}
-
-TEST_CASE("resolve_thumbnail_path: simulated URL construction for nested subfolder",
-          "[thumbnail][path][resolution]") {
-    std::string current_path = "prints/favorites";
-    std::string thumb_relative = ".thumbs/benchy-300x300.png";
-
-    std::string resolved = resolve_thumbnail_path(thumb_relative, current_path);
-
-    std::string url = "/server/files/gcodes/" + resolved;
-    REQUIRE(url == "/server/files/gcodes/prints/favorites/.thumbs/benchy-300x300.png");
 }

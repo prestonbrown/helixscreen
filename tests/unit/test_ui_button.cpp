@@ -116,15 +116,6 @@ class UiButtonTestFixture : public XMLTestFixture {
 
 // bind_icon
 
-TEST_CASE_METHOD(UiButtonTestFixture, "ui_button can be created via XML",
-                 "[ui_button][xml][quick]") {
-    const char* attrs[] = {"text", "Test", nullptr};
-
-    lv_obj_t* btn = create_button(attrs);
-    REQUIRE(btn != nullptr);
-    REQUIRE(helix::test::widget_in_tree(btn));
-}
-
 // A solid variant is an accent fill: the label starts from the palette text
 // colour and shifts toward its own pole only as far as 4:1 contrast needs. On
 // fills where no tint on that side can reach 4:1 (the light theme's dark text

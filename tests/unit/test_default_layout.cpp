@@ -760,6 +760,8 @@ void check_table_at_tier(const nlohmann::json& table, int bp_idx, const std::str
 
     std::vector<AnchorRect> placed;
     std::set<std::string> keys_used;
+    helix::test::SampleChecks samples;
+    std::size_t expected = 0;
     for (const auto& anchor : anchors) {
         // A slot's region is checked like an anchor's rectangle: whatever fills
         // it stays inside it.
@@ -769,8 +771,9 @@ void check_table_at_tier(const nlohmann::json& table, int bp_idx, const std::str
         if (off.count(id)) {
             continue;
         }
-        INFO("anchor " << id << " bp " << bp_name);
-        REQUIRE(anchor.contains("placements"));
+        const std::string label = "anchor " + id + " bp " + bp_name;
+        ++expected;
+        SAMPLE_REQUIRE(samples, anchor.contains("placements"), label);
         const char* key = resolve_key(anchor["placements"], bp_idx);
         if (!key) {
             continue;
@@ -782,13 +785,14 @@ void check_table_at_tier(const nlohmann::json& table, int bp_idx, const std::str
         const auto& p = anchor["placements"][key];
         const AnchorRect r{id, p.value("col", 0), p.value("row", 0), p.value("colspan", 1),
                            p.value("rowspan", 1)};
-        CHECK(r.col >= 0);
-        CHECK(r.row >= 0);
-        CHECK(r.col + r.colspan <= budget->cols);
-        CHECK(r.row + r.rowspan <= budget->rows);
+        expected += 4 + placed.size();
+        SAMPLE_CHECK(samples, r.col >= 0, label);
+        SAMPLE_CHECK(samples, r.row >= 0, label);
+        SAMPLE_CHECK(samples, r.col + r.colspan <= budget->cols, label);
+        SAMPLE_CHECK(samples, r.row + r.rowspan <= budget->rows, label);
         for (const auto& other : placed) {
-            INFO("overlaps anchor " << other.id);
-            CHECK_FALSE(anchors_overlap(r, other));
+            SAMPLE_CHECK_FALSE(samples, anchors_overlap(r, other),
+                               label + " overlaps anchor " + other.id);
         }
         placed.push_back(r);
     }
@@ -797,8 +801,9 @@ void check_table_at_tier(const nlohmann::json& table, int bp_idx, const std::str
     for (const auto& k : keys_used) {
         joined += (joined.empty() ? "" : ", ") + k;
     }
-    INFO("tier " << bp_name << " resolves placements from key(s): " << joined);
-    CHECK(keys_used.size() <= 1);
+    SAMPLE_CHECK(samples, keys_used.size() <= 1,
+                 "tier " + bp_name + " resolves placements from key(s): " + joined);
+    samples.done(expected + 1);
 }
 
 const char* kBpNames[] = {"micro", "tiny", "small", "medium", "large", "xlarge", "xxlarge"};
@@ -1575,25 +1580,32 @@ TEST_CASE("default_layout: every shipped span is one its widget can take",
     // Within the registry's min and max, and an odd track count only on an axis
     // the widget resolves to half a cell on.
     const auto layout = load_shipped_layout();
-    auto check_span = [](const std::string& id, int colspan, int rowspan) {
+    helix::test::SampleChecks samples;
+    std::size_t expected = 0;
+    std::string context;
+    auto check_span = [&](const std::string& id, int colspan, int rowspan) {
         const auto* def = helix::find_widget_def(id);
-        INFO("widget " << id << " at " << colspan << "x" << rowspan);
-        REQUIRE(def != nullptr);
-        CHECK(colspan >= def->effective_min_colspan());
-        CHECK(colspan <= def->effective_max_colspan());
-        CHECK(rowspan >= def->effective_min_rowspan());
-        CHECK(rowspan <= def->effective_max_rowspan());
+        const std::string label = context + " widget " + id + " at " + std::to_string(colspan) +
+                                  "x" + std::to_string(rowspan);
+        expected += 5;
+        SAMPLE_REQUIRE(samples, def != nullptr, label);
+        SAMPLE_CHECK(samples, colspan >= def->effective_min_colspan(), label);
+        SAMPLE_CHECK(samples, colspan <= def->effective_max_colspan(), label);
+        SAMPLE_CHECK(samples, rowspan >= def->effective_min_rowspan(), label);
+        SAMPLE_CHECK(samples, rowspan <= def->effective_max_rowspan(), label);
         if (colspan % 2 != 0) {
-            CHECK(def->supports_half_col);
+            ++expected;
+            SAMPLE_CHECK(samples, def->supports_half_col, label);
         }
         if (rowspan % 2 != 0) {
-            CHECK(def->supports_half_row);
+            ++expected;
+            SAMPLE_CHECK(samples, def->supports_half_row, label);
         }
     };
 
     int spans = 0;
     for (const auto& t : shipped_tables(layout)) {
-        INFO("table " << t.name);
+        context = std::string("table ") + t.name;
         for (const auto& entry : (*t.table)["anchors"]) {
             if (!entry.contains("slot")) {
                 const std::string id = entry["id"].get<std::string>();
@@ -1603,7 +1615,7 @@ TEST_CASE("default_layout: every shipped span is one its widget can take",
                 }
                 continue;
             }
-            INFO("slot " << entry["slot"].get<std::string>());
+            context = std::string("table ") + t.name + " slot " + entry["slot"].get<std::string>();
             for (const auto& alt : entry["alternatives"]) {
                 for (const auto& cell : alt["cells"]) {
                     for (const auto& c : cell_candidate_list(layout, cell)) {
@@ -1615,6 +1627,7 @@ TEST_CASE("default_layout: every shipped span is one its widget can take",
             }
         }
     }
+    samples.done(expected);
     CHECK(spans > 0);
 }
 
@@ -2032,51 +2045,64 @@ const std::vector<Persona> kPersonas = {
 TEST_CASE("default_layout: shipped tables resolve each printer persona",
           "[default_layout][shipped][persona]") {
     const auto layout = load_shipped_layout();
+    helix::test::SampleChecks samples;
+    std::size_t expected = 0;
     for (const auto& persona : kPersonas) {
-        INFO("persona: " << persona.name);
+        const std::string persona_label = std::string("persona: ") + persona.name;
         CapabilitySnapshot caps = all_closed(layout);
         for (const auto& [subject, value] : persona.open) {
-            REQUIRE(caps.subjects.count(subject) == 1);
+            ++expected;
+            SAMPLE_REQUIRE(samples, caps.subjects.count(subject) == 1, persona_label);
             caps.subjects[subject] = value;
         }
         for (const auto& [subject, value] : persona.unnamed) {
-            REQUIRE(caps.subjects.count(subject) == 0);
+            ++expected;
+            SAMPLE_REQUIRE(samples, caps.subjects.count(subject) == 0, persona_label);
             caps.subjects[subject] = value;
         }
 
         const ResolvedDefault r = helix::layout::resolve_default_layout(
             layout, nullptr, persona.tier, persona.cols, persona.rows, persona.chain, "", caps);
-        REQUIRE(r.ok);
+        ++expected;
+        SAMPLE_REQUIRE(samples, r.ok, persona_label);
 
         for (const auto& e : persona.placed) {
-            INFO("widget " << e.id);
+            const std::string label = persona_label + " widget " + e.id;
             const auto* p = placed_widget(r, e.id);
-            REQUIRE(p != nullptr);
-            CHECK(p->col == e.col);
-            CHECK(p->row == e.row);
-            CHECK(p->colspan == e.colspan);
-            CHECK(p->rowspan == e.rowspan);
+            expected += 5;
+            SAMPLE_REQUIRE(samples, p != nullptr, label);
+            SAMPLE_CHECK(samples, p->col == e.col, label);
+            SAMPLE_CHECK(samples, p->row == e.row, label);
+            SAMPLE_CHECK(samples, p->colspan == e.colspan, label);
+            SAMPLE_CHECK(samples, p->rowspan == e.rowspan, label);
         }
         for (const char* id : persona.not_placed) {
-            INFO("widget " << id << " is placed");
-            CHECK(placed_widget(r, id) == nullptr);
+            ++expected;
+            SAMPLE_CHECK(samples, placed_widget(r, id) == nullptr,
+                         persona_label + " widget " + id + " is placed");
         }
 
-        CHECK(r.placed.size() == persona.placed.size());
+        ++expected;
+        SAMPLE_CHECK(samples, r.placed.size() == persona.placed.size(), persona_label);
         std::set<std::string> ids;
         for (const auto& p : r.placed) {
-            INFO("placed twice: " << p.id);
-            CHECK(ids.insert(p.id).second);
+            ++expected;
+            SAMPLE_CHECK(samples, ids.insert(p.id).second,
+                         persona_label + " placed twice: " + p.id);
         }
         // Nothing default-enabled is left for auto-placement to squeeze in.
         for (const auto& def : helix::get_all_widget_defs()) {
             if (!def.default_enabled) {
                 continue;
             }
-            INFO("default-enabled widget " << def.id << " neither placed nor disabled");
-            CHECK((placed_widget(r, def.id) != nullptr || resolved_disabled(r, def.id)));
+            ++expected;
+            SAMPLE_CHECK(samples,
+                         (placed_widget(r, def.id) != nullptr || resolved_disabled(r, def.id)),
+                         persona_label + " default-enabled widget " + def.id +
+                             " neither placed nor disabled");
         }
     }
+    samples.done(expected);
 }
 
 namespace {
@@ -2277,6 +2303,8 @@ TEST_CASE("default_layout: every declared gap is whole cells on its grid",
     // one whole cell and never straddles one.
     const auto layout = load_shipped_layout();
     int gaps = 0;
+    helix::test::SampleChecks samples;
+    std::size_t expected = 0;
     for (const auto& t : shipped_tables(layout)) {
         if (!t.table->contains("gaps")) {
             continue;
@@ -2290,34 +2318,42 @@ TEST_CASE("default_layout: every declared gap is whole cells on its grid",
             int rows = pk.rows;
             if (!pk.grid_qualified()) {
                 const auto b = t.budgets->find(pk.tier);
-                REQUIRE(b != t.budgets->end());
+                ++expected;
+                SAMPLE_REQUIRE(samples, b != t.budgets->end(),
+                               std::string("table ") + t.name + " key " + key.key());
                 cols = b->second.cols;
                 rows = b->second.rows;
             }
             for (const auto& g : key.value()) {
-                INFO("table " << t.name << " key " << key.key() << " gap " << g.dump());
-                REQUIRE(g.is_array());
-                REQUIRE(g.size() == 4);
+                const std::string label =
+                    std::string("table ") + t.name + " key " + key.key() + " gap " + g.dump();
+                expected += 2;
+                SAMPLE_REQUIRE(samples, g.is_array(), label);
+                SAMPLE_REQUIRE(samples, g.size() == 4, label);
                 const int c = g[0].get<int>(), r = g[1].get<int>(), w = g[2].get<int>(),
                           h = g[3].get<int>();
-                CHECK(c % 2 == 0);
-                CHECK(r % 2 == 0);
-                CHECK(w >= 2);
-                CHECK(h >= 2);
-                CHECK(w % 2 == 0);
-                CHECK(h % 2 == 0);
-                CHECK(c + w <= cols);
-                CHECK(r + h <= rows);
+                expected += 8;
+                SAMPLE_CHECK(samples, c % 2 == 0, label);
+                SAMPLE_CHECK(samples, r % 2 == 0, label);
+                SAMPLE_CHECK(samples, w >= 2, label);
+                SAMPLE_CHECK(samples, h >= 2, label);
+                SAMPLE_CHECK(samples, w % 2 == 0, label);
+                SAMPLE_CHECK(samples, h % 2 == 0, label);
+                SAMPLE_CHECK(samples, c + w <= cols, label);
+                SAMPLE_CHECK(samples, r + h <= rows, label);
                 for (int y = r; y < r + h; ++y) {
                     for (int x = c; x < c + w; ++x) {
-                        INFO("track (" << x << "," << y << ")");
-                        CHECK(declared.insert({x, y}).second);
+                        ++expected;
+                        SAMPLE_CHECK(samples, declared.insert({x, y}).second,
+                                     label + " track (" + std::to_string(x) + "," +
+                                         std::to_string(y) + ")");
                     }
                 }
                 ++gaps;
             }
         }
     }
+    samples.done(expected);
     CHECK(gaps > 0);
 }
 
@@ -2375,6 +2411,9 @@ TEST_CASE("default_layout: a printer that is not a tool changer gets the layout 
     CapabilitySnapshot open_no_ams = open;
     open_no_ams.subjects["ams_slot_count"] = 0;
 
+    helix::test::SampleChecks samples;
+    std::size_t resolutions = 0;
+    std::size_t entries = 0;
     for (const auto& g : helix::test::kMeasuredGrids) {
         LayoutTypeGuard layout_type(g.panel_w, g.panel_h);
         const std::vector<std::string> chain = helix::LayoutManager::instance().variant_chain();
@@ -2385,19 +2424,22 @@ TEST_CASE("default_layout: a printer that is not a tool changer gets the layout 
                 layout, nullptr, kBpNames[bp], g.cols, g.rows, chain, "", *caps);
             const ResolvedDefault before = helix::layout::resolve_default_layout(
                 baseline, nullptr, kBpNames[bp], g.cols, g.rows, chain, "", *caps);
-            REQUIRE(now.ok);
-            REQUIRE(now.placed.size() == before.placed.size());
+            SAMPLE_REQUIRE(samples, now.ok, g.name);
+            SAMPLE_REQUIRE(samples, now.placed.size() == before.placed.size(), g.name);
+            resolutions++;
             for (size_t i = 0; i < now.placed.size(); ++i) {
                 const auto& a = now.placed[i];
                 const auto& b = before.placed[i];
                 INFO("entry " << i << ": " << a.id << " vs " << b.id);
-                CHECK(a.id == b.id);
-                CHECK(a.col == b.col);
-                CHECK(a.row == b.row);
-                CHECK(a.colspan == b.colspan);
-                CHECK(a.rowspan == b.rowspan);
-                CHECK(a.config == b.config);
+                SAMPLE_CHECK(samples, a.id == b.id, g.name);
+                SAMPLE_CHECK(samples, a.col == b.col, g.name);
+                SAMPLE_CHECK(samples, a.row == b.row, g.name);
+                SAMPLE_CHECK(samples, a.colspan == b.colspan, g.name);
+                SAMPLE_CHECK(samples, a.rowspan == b.rowspan, g.name);
+                SAMPLE_CHECK(samples, a.config == b.config, g.name);
+                entries++;
             }
         }
     }
+    samples.done(2 * resolutions + 6 * entries);
 }
