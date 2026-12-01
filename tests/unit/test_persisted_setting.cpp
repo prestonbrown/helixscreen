@@ -123,9 +123,10 @@ const std::vector<Row>& rows() {
         {"settings_remote_screen_webcam", Mgr::RemoteScreen, true, "remote_screen/webcam", true, 1,
          0, 1, "remote_screen_webcam", true, SETB(rs().set_webcam), GET(rs().get_webcam),
          SUBJ(rs().subject_webcam)},
-        {"settings_remote_screen_pairing_off", Mgr::RemoteScreen, true, "remote_screen/pairing_off",
-         true, 0, 0, 1, "remote_screen_pairing_off", true, SETB(rs().set_pairing_off),
-         GET(rs().get_pairing_off), SUBJ(rs().subject_pairing_off)},
+        {"settings_remote_screen_pairing_required", Mgr::RemoteScreen, true,
+         "remote_screen/pairing_required", true, 0, 0, 1, "remote_screen_pairing_required", true,
+         SETB(rs().set_pairing_required), GET(rs().get_pairing_required),
+         SUBJ(rs().subject_pairing_required)},
 
         // InputSettingsManager
         {"settings_scroll_throw", Mgr::Input, false, "/input/scroll_throw", false, 25, 5, 50,

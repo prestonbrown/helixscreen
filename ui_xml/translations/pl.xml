@@ -938,7 +938,6 @@
   <translation tag="Context" pl="Kontekst"/>
   <translation tag="Continue" pl="Dalej"/>
   <translation tag="Continues from {} on runout" pl="Po skończeniu filamentu kontynuuje z {}"/>
-  <translation tag="Control Without Pairing Code" pl="Sterowanie bez kodu parowania"/>
   <translation tag="Control optional print start features" pl="Steruj opcjonalnymi funkcjami startu druku"/>
   <translation tag="Control power relays and smart outlets" pl="Steruj przekaźnikami zasilania i inteligentnymi gniazdkami"/>
   <translation tag="Controllable Fans" pl="Sterowane wentylatory"/>
@@ -1201,6 +1200,7 @@
   <translation tag="EMPTY" pl="PUSTY"/>
   <translation tag="ETA {}" pl="Koniec {}"/>
   <translation tag="EXTRAS" pl="DODATKI"/>
+  <translation tag="Each browser enters a code before it can control this screen" pl="Każda przeglądarka wpisuje kod, zanim będzie mogła sterować tym ekranem"/>
   <translation tag="Each fan can only be selected once" pl="Każdy wentylator można wybrać tylko raz"/>
   <translation tag="Each head keeps its own Z offset on this printer. Use its tool offset calibration instead." pl="Na tej drukarce każda głowica ma własny offset Z. Użyj zamiast tego kalibracji offsetu jej narzędzia."/>
   <translation tag="Edit" pl="Edytuj"/>
@@ -2095,7 +2095,6 @@
   <translation tag="Length of the cooling tube section" pl="Długość odcinka rurki chłodzącej"/>
   <translation tag="Length:" pl="Długość:"/>
   <translation tag="Let a browser tap and drag on this screen" pl="Pozwól przeglądarce dotykać i przeciągać na tym ekranie"/>
-  <translation tag="Let any browser on your network control this screen without the code" pl="Pozwól każdej przeglądarce w sieci sterować tym ekranem bez kodu"/>
   <translation tag="Let&apos;s take a quick tour so you can find things fast." pl="Krótka wycieczka, abyś szybko wszystko znalazł."/>
   <translation tag="Level" pl="Poziom"/>
   <translation tag="Leveling Gantry..." pl="Poziomowanie bramy..."/>
@@ -3219,6 +3218,7 @@
   <translation tag="Request Failed" pl="Żądanie nieudane"/>
   <translation tag="Request timed out. The printer may be busy." pl="Przekroczono czas żądania. Drukarka może być zajęta."/>
   <translation tag="Require Confirmation?" pl="Wymagać potwierdzenia?"/>
+  <translation tag="Require Pairing Code" pl="Wymagaj kodu parowania"/>
   <translation tag="Require confirmation before emergency stop" pl="Wymagaj potwierdzenia przed zatrzymaniem awaryjnym"/>
   <translation tag="Requires Moonraker power device" pl="Wymaga urządzenia zasilania Moonraker"/>
   <translation tag="Requires Moonraker-Timelapse plugin" pl="Wymaga wtyczki Moonraker-Timelapse"/>

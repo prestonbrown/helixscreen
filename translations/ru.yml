@@ -1036,7 +1036,6 @@ translations:
   Context: Контекст
   Continue: Продолжить
   Continues from {} on runout: 'При окончании продолжает с {}'
-  Control Without Pairing Code: 'Управление без кода сопряжения'
   Control optional print start features: Управление дополнительными функциями начала
     печати
   Control power relays and smart outlets: Управление реле и умными розетками
@@ -1339,6 +1338,7 @@ translations:
   EMPTY: ПУСТО
   ETA {}: 'Окончание {}'
   EXTRAS: ДОПОЛНИТЕЛЬНО
+  Each browser enters a code before it can control this screen: 'Каждый браузер вводит код, прежде чем сможет управлять этим экраном'
   Each fan can only be selected once: Каждый вентилятор можно выбрать только один
     раз
   Each head keeps its own Z offset on this printer. Use its tool offset calibration instead.: 'У каждой печатающей головки на этом принтере своё Z-смещение. Используйте калибровку смещений инструментов.'
@@ -2307,7 +2307,6 @@ translations:
   Length of the cooling tube section: 'Длина участка трубки охлаждения'
   'Length:': 'Длина:'
   Let a browser tap and drag on this screen: 'Разрешить браузеру нажимать и перетаскивать на этом экране'
-  Let any browser on your network control this screen without the code: 'Разрешить любому браузеру в сети управлять этим экраном без кода'
   Let's take a quick tour so you can find things fast.: 'Давайте устроим краткий тур, чтобы вы могли быстро находить всё нужное.'
   Level: Уровень
   Leveling Gantry...: Выравнивание портала...
@@ -3490,6 +3489,7 @@ translations:
   Request Failed: Запрос не выполнен
   Request timed out. The printer may be busy.: Время ожидания запроса истекло. Возможно, принтер занят.
   Require Confirmation?: Запрашивать подтверждение?
+  Require Pairing Code: 'Требовать код сопряжения'
   Require confirmation before emergency stop: Требовать подтверждение перед аварийной
     остановкой
   Requires Moonraker power device: 'Требуется устройство питания Moonraker'

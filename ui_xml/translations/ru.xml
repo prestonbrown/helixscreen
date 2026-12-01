@@ -941,7 +941,6 @@
   <translation tag="Context" ru="Контекст"/>
   <translation tag="Continue" ru="Продолжить"/>
   <translation tag="Continues from {} on runout" ru="При окончании продолжает с {}"/>
-  <translation tag="Control Without Pairing Code" ru="Управление без кода сопряжения"/>
   <translation tag="Control optional print start features" ru="Управление дополнительными функциями начала печати"/>
   <translation tag="Control power relays and smart outlets" ru="Управление реле и умными розетками"/>
   <translation tag="Controllable Fans" ru="Управляемые вентиляторы"/>
@@ -1204,6 +1203,7 @@
   <translation tag="EMPTY" ru="ПУСТО"/>
   <translation tag="ETA {}" ru="Окончание {}"/>
   <translation tag="EXTRAS" ru="ДОПОЛНИТЕЛЬНО"/>
+  <translation tag="Each browser enters a code before it can control this screen" ru="Каждый браузер вводит код, прежде чем сможет управлять этим экраном"/>
   <translation tag="Each fan can only be selected once" ru="Каждый вентилятор можно выбрать только один раз"/>
   <translation tag="Each head keeps its own Z offset on this printer. Use its tool offset calibration instead." ru="У каждой печатающей головки на этом принтере своё Z-смещение. Используйте калибровку смещений инструментов."/>
   <translation tag="Edit" ru="Редактировать"/>
@@ -2098,7 +2098,6 @@
   <translation tag="Length of the cooling tube section" ru="Длина участка трубки охлаждения"/>
   <translation tag="Length:" ru="Длина:"/>
   <translation tag="Let a browser tap and drag on this screen" ru="Разрешить браузеру нажимать и перетаскивать на этом экране"/>
-  <translation tag="Let any browser on your network control this screen without the code" ru="Разрешить любому браузеру в сети управлять этим экраном без кода"/>
   <translation tag="Let&apos;s take a quick tour so you can find things fast." ru="Давайте устроим краткий тур, чтобы вы могли быстро находить всё нужное."/>
   <translation tag="Level" ru="Уровень"/>
   <translation tag="Leveling Gantry..." ru="Выравнивание портала..."/>
@@ -3222,6 +3221,7 @@
   <translation tag="Request Failed" ru="Запрос не выполнен"/>
   <translation tag="Request timed out. The printer may be busy." ru="Время ожидания запроса истекло. Возможно, принтер занят."/>
   <translation tag="Require Confirmation?" ru="Запрашивать подтверждение?"/>
+  <translation tag="Require Pairing Code" ru="Требовать код сопряжения"/>
   <translation tag="Require confirmation before emergency stop" ru="Требовать подтверждение перед аварийной остановкой"/>
   <translation tag="Requires Moonraker power device" ru="Требуется устройство питания Moonraker"/>
   <translation tag="Requires Moonraker-Timelapse plugin" ru="Требуется плагин Moonraker-Timelapse"/>

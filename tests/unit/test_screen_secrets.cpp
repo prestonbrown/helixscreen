@@ -99,6 +99,7 @@ TEST_CASE_METHOD(ScreenSharingPageFixture,
     m.set_enabled(true);
     m.set_lan_mode(true);
     m.set_control(true);
+    m.set_pairing_required(true);
     helix::ui::UpdateQueue::instance().drain();
     process_lvgl(5);
 

@@ -966,7 +966,6 @@ translations:
   Context: Kontekst
   Continue: Dalej
   Continues from {} on runout: Po skończeniu filamentu kontynuuje z {}
-  Control Without Pairing Code: 'Sterowanie bez kodu parowania'
   Control optional print start features: Steruj opcjonalnymi funkcjami startu druku
   Control power relays and smart outlets: Steruj przekaźnikami zasilania i inteligentnymi gniazdkami
   Controllable Fans: Sterowane wentylatory
@@ -1262,6 +1261,7 @@ translations:
   EMPTY: PUSTY
   ETA {}: Koniec {}
   EXTRAS: DODATKI
+  Each browser enters a code before it can control this screen: 'Każda przeglądarka wpisuje kod, zanim będzie mogła sterować tym ekranem'
   Each fan can only be selected once: Każdy wentylator można wybrać tylko raz
   Each head keeps its own Z offset on this printer. Use its tool offset calibration instead.: Na tej drukarce każda głowica ma własny offset Z. Użyj zamiast tego kalibracji offsetu jej narzędzia.
   Edit: Edytuj
@@ -2195,7 +2195,6 @@ translations:
   Length of the cooling tube section: Długość odcinka rurki chłodzącej
   'Length:': 'Długość:'
   Let a browser tap and drag on this screen: Pozwól przeglądarce dotykać i przeciągać na tym ekranie
-  Let any browser on your network control this screen without the code: 'Pozwól każdej przeglądarce w sieci sterować tym ekranem bez kodu'
   Let's take a quick tour so you can find things fast.: Krótka wycieczka, abyś szybko wszystko znalazł.
   Level: Poziom
   Leveling Gantry...: Poziomowanie bramy...
@@ -3378,6 +3377,7 @@ translations:
   Request Failed: Żądanie nieudane
   Request timed out. The printer may be busy.: Przekroczono czas żądania. Drukarka może być zajęta.
   Require Confirmation?: Wymagać potwierdzenia?
+  Require Pairing Code: 'Wymagaj kodu parowania'
   Require confirmation before emergency stop: Wymagaj potwierdzenia przed zatrzymaniem awaryjnym
   Requires Moonraker power device: Wymaga urządzenia zasilania Moonraker
   Requires Moonraker-Timelapse plugin: Wymaga wtyczki Moonraker-Timelapse

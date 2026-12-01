@@ -899,7 +899,6 @@
   <translation tag="Context" pt="Contexto"/>
   <translation tag="Continue" pt="Continuar"/>
   <translation tag="Continues from {} on runout" pt="No fim de filamento, continua a partir de {}"/>
-  <translation tag="Control Without Pairing Code" pt="Controlar sem código de pareamento"/>
   <translation tag="Control optional print start features" pt="Controlar recursos opcionais de início de impressão"/>
   <translation tag="Control power relays and smart outlets" pt="Controlar relés e tomadas inteligentes"/>
   <translation tag="Controllable Fans" pt="Ventiladores controláveis"/>
@@ -1162,6 +1161,7 @@
   <translation tag="EMPTY" pt="VAZIO"/>
   <translation tag="ETA {}" pt="Término {}"/>
   <translation tag="EXTRAS" pt="EXTRAS"/>
+  <translation tag="Each browser enters a code before it can control this screen" pt="Cada navegador insere um código antes de poder controlar esta tela"/>
   <translation tag="Each fan can only be selected once" pt="Cada ventoinha só pode ser selecionada uma vez"/>
   <translation tag="Each head keeps its own Z offset on this printer. Use its tool offset calibration instead." pt="Cada cabeçote tem seu próprio Z-offset nesta impressora. Use a calibração de offset de ferramenta."/>
   <translation tag="Edit" pt="Editar"/>
@@ -2053,7 +2053,6 @@
   <translation tag="Length of the cooling tube section" pt="Comprimento da seção do tubo de resfriamento"/>
   <translation tag="Length:" pt="Comprimento:"/>
   <translation tag="Let a browser tap and drag on this screen" pt="Permitir que um navegador toque e arraste nesta tela"/>
-  <translation tag="Let any browser on your network control this screen without the code" pt="Permitir que qualquer navegador da sua rede controle esta tela sem o código"/>
   <translation tag="Let&apos;s take a quick tour so you can find things fast." pt="Vamos fazer um tour rápido para você encontrar as coisas com facilidade."/>
   <translation tag="Level" pt="Nível"/>
   <translation tag="Leveling Gantry..." pt="Nivelando pórtico..."/>
@@ -3165,6 +3164,7 @@
   <translation tag="Request Failed" pt="Solicitação Falhou"/>
   <translation tag="Request timed out. The printer may be busy." pt="A solicitação expirou. A impressora pode estar ocupada."/>
   <translation tag="Require Confirmation?" pt="Exigir confirmação?"/>
+  <translation tag="Require Pairing Code" pt="Exigir código de pareamento"/>
   <translation tag="Require confirmation before emergency stop" pt="Exigir confirmação antes da parada de emergência"/>
   <translation tag="Requires Moonraker power device" pt="Requer um dispositivo de energia do Moonraker"/>
   <translation tag="Requires Moonraker-Timelapse plugin" pt="Requer plugin Moonraker-Timelapse"/>

@@ -992,7 +992,6 @@ translations:
   Context: Contexto
   Continue: Continuar
   Continues from {} on runout: 'Al agotarse continúa desde {}'
-  Control Without Pairing Code: 'Controlar sin código de emparejamiento'
   Control optional print start features: Controlar funciones opcionales de inicio
     de impresión
   Control power relays and smart outlets: Controlar relés y enchufes inteligentes
@@ -1296,6 +1295,7 @@ translations:
   EMPTY: VACÍO
   ETA {}: 'Fin {}'
   EXTRAS: EXTRAS
+  Each browser enters a code before it can control this screen: 'Cada navegador introduce un código antes de poder controlar esta pantalla'
   Each fan can only be selected once: Cada ventilador solo se puede seleccionar una
     vez
   Each head keeps its own Z offset on this printer. Use its tool offset calibration instead.: 'Cada cabezal tiene su propio Z-offset en esta impresora. Usa la calibración de offset de herramienta.'
@@ -2265,7 +2265,6 @@ translations:
   Length of the cooling tube section: 'Longitud de la sección del tubo de enfriamiento'
   'Length:': 'Longitud:'
   Let a browser tap and drag on this screen: 'Permitir que un navegador toque y arrastre en esta pantalla'
-  Let any browser on your network control this screen without the code: 'Permitir que cualquier navegador de tu red controle esta pantalla sin el código'
   Let's take a quick tour so you can find things fast.: Hagamos un recorrido rápido para que encuentres las cosas fácilmente.
   Level: Nivel
   Leveling Gantry...: Nivelando pórtico...
@@ -3439,6 +3438,7 @@ translations:
   Request Failed: Solicitud Fallida
   Request timed out. The printer may be busy.: La solicitud agotó el tiempo de espera. La impresora puede estar ocupada.
   Require Confirmation?: ¿Requerir confirmación?
+  Require Pairing Code: 'Requerir código de emparejamiento'
   Require confirmation before emergency stop: Requerir confirmación antes de parada
     de emergencia
   Requires Moonraker power device: 'Requiere un dispositivo de energía de Moonraker'

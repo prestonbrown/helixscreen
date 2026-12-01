@@ -149,7 +149,7 @@ void RemoteScreenService::apply_server() {
     }
     if (server_) {
         server_->set_control_allowed(settings.get_control());
-        server_->set_pairing_required(!settings.get_pairing_off());
+        server_->set_pairing_required(settings.get_pairing_required());
         return;
     }
 
@@ -192,7 +192,7 @@ void RemoteScreenService::apply_server() {
     cfg.port = settings.get_port();
     cfg.control_allowed = settings.get_control();
     cfg.lan_mode = lan_mode;
-    cfg.pairing_required = !settings.get_pairing_off();
+    cfg.pairing_required = settings.get_pairing_required();
     cfg.device_hostname = local_hostname();
     cfg.page_path = asset_path("assets/remote_screen/index.html");
 

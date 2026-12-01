@@ -26,7 +26,7 @@ If HelixScreen controls more than one printer, each printer keeps its own Screen
 
 ![Screen Sharing settings](../../images/user/screen-sharing-settings.png)
 
-On some printers a **Pairing Code** row and a **Forget Paired Browsers** row appear once **Allow Remote Control** is on. See [Two ways it works](#two-ways-it-works) below for which printers, and why.
+On some printers a **Require Pairing Code** row appears once **Allow Remote Control** is on. It is off unless you turn it on. See [Two ways it works](#two-ways-it-works) below for which printers, and why.
 
 > The **Screen Sharing** row is hidden on printers whose own firmware already shares the screen, such as the Snapmaker U1 with its stock screen page. Use that instead.
 >
@@ -51,8 +51,8 @@ When you switch to a printer with sharing off, the previous printer's **HelixScr
 
 | Your printer | Address |
 |---|---|
-| Asks for a pairing code | `http://<printer address>:7130/` |
-| No pairing code | `http://<printer address>/helixscreen/screen/` (the same address you use for Mainsail, followed by `/helixscreen/screen/`) |
+| Shows **Require Pairing Code** | `http://<printer address>:7130/` |
+| Does not | `http://<printer address>/helixscreen/screen/` (the same address you use for Mainsail, followed by `/helixscreen/screen/`) |
 
 `<printer address>` is the IP address or name you already use to reach Mainsail or Fluidd, for example `http://192.168.1.50:7130/`.
 
@@ -64,12 +64,18 @@ The page works on phones and tablets too: tap and drag with your finger.
 
 Who may see and use the screen depends on what your printer runs in front of Moonraker.
 
-### Printers that ask for a pairing code
+### Printers that serve the screen themselves (port 7130)
 
-Any printer where HelixScreen runs on a different computer from the printer's Moonraker, and any printer whose web server cannot check Moonraker's access rules. That includes the Creality K1 series and K2 series. If the **Pairing Code** row appears, your printer works this way.
+Any printer where HelixScreen runs on a different computer from the printer's Moonraker, and any printer whose web server cannot check Moonraker's access rules. That includes the Creality K1 series and K2 series. If the **Require Pairing Code** row appears, your printer works this way.
 
 - **Watching** is open to anyone on your home network.
-- **Controlling** needs pairing. The first time a browser tries to use the screen, it asks for a six-digit code:
+- **Controlling** works from any browser on your network, as it does in Mainsail and Fluidd, as long as the page was opened by the printer's **IP address** or its **`<name>.local`** address, for example `http://192.168.1.50:7130/` or `http://k1.local:7130/`. A page opened through any other name, such as the bare name `http://k1:7130/` or a custom name your router hands out, shows the screen but cannot control it: that check is what keeps other websites you visit from taking over the printer's screen.
+
+#### Requiring a pairing code
+
+If you share your network with people or devices you don't trust, turn on **Require Pairing Code**. Each browser then has to enter a six-digit code once before it can control the screen, whatever address it opened the page by. Turning it on works from anywhere and asks nothing. Like the other Screen Sharing settings, it belongs to the printer you have selected. While it is on, a **Pairing Code** row and a **Forget Paired Browsers** row appear under it.
+
+The first time a browser tries to use the screen, it asks for the code:
 
 ![The pairing prompt](../../images/user/screen-sharing-pair.png)
 
@@ -81,13 +87,7 @@ Any printer where HelixScreen runs on a different computer from the printer's Mo
 - **Forget Paired Browsers** (under the pairing code) asks you to confirm, then signs every browser out and makes a new code. Use it if someone you shared the code with should no longer have access.
 - After five wrong codes in a minute the browser has to wait before trying again. After fifty wrong codes the printer changes the code on its own.
 
-#### Turning the pairing code off
-
-If every device on your network is one you trust, **Control Without Pairing Code** (above the pairing code) lets any browser control the screen without entering a code. Turning it on asks you to confirm, because anyone who can reach the printer on your network can then tap and drag on its screen. It can only be turned on at the printer itself, not from a browser. Like the other Screen Sharing settings, it belongs to the printer you have selected. While it is on, the **Pairing Code** and **Forget Paired Browsers** rows are hidden.
-
-With the code off, open the screen by the printer's **IP address** or its **`<name>.local`** address, for example `http://192.168.1.50:7130/` or `http://k1.local:7130/`. A page opened through any other name, such as the bare name `http://k1:7130/` or a custom name your router hands out, shows the screen but cannot control it: that check is what keeps other websites you visit from taking over the printer's screen. Browsers you paired earlier keep working under any name.
-
-Turning it back off brings the code back. Browsers you paired before stay paired.
+Turning **Require Pairing Code** off again asks you to confirm, because anyone who can reach the printer on your network can then tap and drag on its screen, and it can only be turned off at the printer itself, not from a browser. Browsers you paired stay paired, and keep working under any name; turning the code back on brings back the same code.
 
 ### Printers where Moonraker decides (no code)
 
@@ -98,7 +98,7 @@ The installer adds the screen to that web server, and Moonraker's own access rul
 - If your computer is on Moonraker's **trusted clients** list (the usual home setup), the screen opens with no code.
 - If Moonraker has logins turned on and your computer is **not** trusted, the screen won't show. A webcam picture can't carry a Mainsail login, so only trusted addresses can see it.
 
-This is set up when HelixScreen is installed or updated, and only when the printer's web server supports it and Moonraker has its authorization section enabled. Otherwise the printer uses a pairing code instead.
+This is set up when HelixScreen is installed or updated, and only when the printer's web server supports it and Moonraker has its authorization section enabled. Otherwise the printer serves the screen itself on port 7130.
 
 ---
 
@@ -132,7 +132,7 @@ The printer is starting up, or HelixScreen isn't running. The page keeps trying 
 Read the code again from **Settings > Connection > Screen Sharing**. If someone pressed **Forget Paired Browsers**, the code has changed.
 
 **"View only: open this page by the printer's IP address or <name>.local to control it"**
-The pairing code is off on this printer, and the page was opened through another name. Use the printer's IP address or its `.local` name, or turn the code back on and pair this browser.
+The page was opened through another name. Use the printer's IP address or its `.local` name, or turn on **Require Pairing Code** and pair this browser.
 
 **"Too many tries. Wait a minute and try again."**
 Five wrong codes in a minute pause pairing for everyone. Wait a minute.
@@ -143,14 +143,14 @@ Five wrong codes in a minute pause pairing for everyone. Wait a minute.
 **Nothing at `http://<printer address>/helixscreen/screen/` (no-code printers).**
 Your computer isn't on Moonraker's trusted list and Moonraker requires logins. Add your network to `trusted_clients` in `moonraker.conf`, or use the printer from a trusted computer.
 
-**Nothing at `http://<printer address>:7130/` (pairing printers).**
+**Nothing at `http://<printer address>:7130/` (port 7130 printers).**
 Check **Share Screen** is on, and that nothing on your network blocks port 7130.
 
 **Behind my own reverse proxy (for example `https://example.com/printer/`), the webcam tile is blank or taps are refused.**
-Mainsail and Fluidd look for webcams at the root of your site, so the **HelixScreen Screen** tile does not follow a path like `/printer/`. Open the screen page itself instead: `https://example.com/printer/helixscreen/screen/` on printers that need no code. For taps to work, your proxy must pass the browser's host name on, either by keeping the `Host` header or by sending `X-Forwarded-Host` or `Forwarded` (Caddy and Traefik send `X-Forwarded-Host`; in nginx add `proxy_set_header X-Forwarded-Host $host;`). The page address also works without its final slash, and the redirect stays on your proxy's address; a printer set up by an older HelixScreen gets that redirect when you run the installer again. Printers that use a pairing code serve the screen on port 7130 over plain `http`, which a proxy has to forward separately, and they ignore the forwarded headers, so there the proxy must keep the `Host` header.
+Mainsail and Fluidd look for webcams at the root of your site, so the **HelixScreen Screen** tile does not follow a path like `/printer/`. Open the screen page itself instead: `https://example.com/printer/helixscreen/screen/` on printers that need no code. For taps to work, your proxy must pass the browser's host name on, either by keeping the `Host` header or by sending `X-Forwarded-Host` or `Forwarded` (Caddy and Traefik send `X-Forwarded-Host`; in nginx add `proxy_set_header X-Forwarded-Host $host;`). The page address also works without its final slash, and the redirect stays on your proxy's address; a printer set up by an older HelixScreen gets that redirect when you run the installer again. Printers that serve the screen themselves use port 7130 over plain `http`, which a proxy has to forward separately, and they ignore the forwarded headers, so there the proxy must keep the `Host` header and, for taps under your own name, **Require Pairing Code** must be on with the browser paired.
 
 **I use HelixScreen on a separate screen (for example a Pi) to drive a different printer.**
-Then it always uses a pairing code, and its webcam is named **HelixScreen Screen (your-pi's-name)** so it never replaces the printer's own entry.
+Then it serves the screen itself on port 7130 (pairing is optional, as above), and its webcam is named **HelixScreen Screen (your-pi's-name)** so it never replaces the printer's own entry.
 
 ---
 

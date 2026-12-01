@@ -925,7 +925,6 @@ translations:
   Context: 上下文
   Continue: 继续
   Continues from {} on runout: '用尽时从{}继续'
-  Control Without Pairing Code: '无需配对码即可控制'
   Control optional print start features: 控制可选的打印启动功能
   Control power relays and smart outlets: 控制电源继电器和智能插座
   Controllable Fans: 可控风扇
@@ -1224,6 +1223,7 @@ translations:
   EMPTY: 空
   ETA {}: '预计 {}'
   EXTRAS: 其他
+  Each browser enters a code before it can control this screen: '每个浏览器需输入代码后才能控制此屏幕'
   Each fan can only be selected once: 每个风扇只能选择一次
   Each head keeps its own Z offset on this printer. Use its tool offset calibration instead.: '此打印机的每个工具头都有自己的 Z 偏移。请改用工具偏移校准。'
   Edit: 编辑
@@ -2143,7 +2143,6 @@ translations:
   Length of the cooling tube section: '冷却管段的长度'
   'Length:': 长度：
   Let a browser tap and drag on this screen: '允许浏览器在此屏幕上点击和拖动'
-  Let any browser on your network control this screen without the code: '允许网络中的任何浏览器无需配对码即可控制此屏幕'
   Let's take a quick tour so you can find things fast.: 让我们快速浏览一下，帮助您快速找到所需内容。
   Level: 级别
   Leveling Gantry...: 正在调平龙门...
@@ -3272,6 +3271,7 @@ translations:
   Request Failed: 请求失败
   Request timed out. The printer may be busy.: 请求超时。打印机可能正忙。
   Require Confirmation?: 需要确认？
+  Require Pairing Code: '需要配对码'
   Require confirmation before emergency stop: 紧急停止前需要确认
   Requires Moonraker power device: '需要 Moonraker 电源设备'
   Requires Moonraker-Timelapse plugin: 需要 Moonraker-Timelapse 插件
