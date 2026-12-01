@@ -51,24 +51,6 @@ inline uint32_t gamma1(uint32_t x) {
     return rotr(x, 17) ^ rotr(x, 19) ^ (x >> 10);
 }
 
-struct Sha256Ctx {
-    uint32_t state[8];
-    uint64_t count;
-    unsigned char buf[64];
-};
-
-static void sha256_init(Sha256Ctx& ctx) {
-    ctx.state[0] = 0x6a09e667;
-    ctx.state[1] = 0xbb67ae85;
-    ctx.state[2] = 0x3c6ef372;
-    ctx.state[3] = 0xa54ff53a;
-    ctx.state[4] = 0x510e527f;
-    ctx.state[5] = 0x9b05688c;
-    ctx.state[6] = 0x1f83d9ab;
-    ctx.state[7] = 0x5be0cd19;
-    ctx.count = 0;
-}
-
 static void sha256_transform(uint32_t state[8], const unsigned char block[64]) {
     uint32_t W[64];
     for (int i = 0; i < 16; ++i) {
@@ -107,58 +89,6 @@ static void sha256_transform(uint32_t state[8], const unsigned char block[64]) {
     state[7] += h;
 }
 
-static void sha256_update(Sha256Ctx& ctx, const unsigned char* data, size_t len) {
-    size_t buf_len = static_cast<size_t>(ctx.count % 64);
-    ctx.count += len;
-
-    if (buf_len > 0) {
-        size_t fill = 64 - buf_len;
-        if (len < fill) {
-            std::memcpy(ctx.buf + buf_len, data, len);
-            return;
-        }
-        std::memcpy(ctx.buf + buf_len, data, fill);
-        sha256_transform(ctx.state, ctx.buf);
-        data += fill;
-        len -= fill;
-    }
-
-    while (len >= 64) {
-        sha256_transform(ctx.state, data);
-        data += 64;
-        len -= 64;
-    }
-
-    if (len > 0) {
-        std::memcpy(ctx.buf, data, len);
-    }
-}
-
-static void sha256_final(Sha256Ctx& ctx, unsigned char hash[32]) {
-    uint64_t total_bits = ctx.count * 8;
-    size_t buf_len = static_cast<size_t>(ctx.count % 64);
-
-    ctx.buf[buf_len++] = 0x80;
-    if (buf_len > 56) {
-        std::memset(ctx.buf + buf_len, 0, 64 - buf_len);
-        sha256_transform(ctx.state, ctx.buf);
-        buf_len = 0;
-    }
-    std::memset(ctx.buf + buf_len, 0, 56 - buf_len);
-
-    for (int i = 0; i < 8; ++i) {
-        ctx.buf[56 + i] = static_cast<unsigned char>(total_bits >> (56 - i * 8));
-    }
-    sha256_transform(ctx.state, ctx.buf);
-
-    for (int i = 0; i < 8; ++i) {
-        hash[i * 4] = static_cast<unsigned char>(ctx.state[i] >> 24);
-        hash[i * 4 + 1] = static_cast<unsigned char>(ctx.state[i] >> 16);
-        hash[i * 4 + 2] = static_cast<unsigned char>(ctx.state[i] >> 8);
-        hash[i * 4 + 3] = static_cast<unsigned char>(ctx.state[i]);
-    }
-}
-
 std::string to_hex(const unsigned char hash[32]) {
     static constexpr char kHex[] = "0123456789abcdef";
     std::string hex(64, '0');
@@ -171,13 +101,70 @@ std::string to_hex(const unsigned char hash[32]) {
 
 } // anonymous namespace
 
-std::string sha256_hex(std::string_view data) {
-    Sha256Ctx ctx;
-    sha256_init(ctx);
-    sha256_update(ctx, reinterpret_cast<const unsigned char*>(data.data()), data.size());
+Sha256Hasher::Sha256Hasher()
+    : state_{0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+             0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19},
+      count_(0), buf_{} {}
+
+void Sha256Hasher::update(const void* data_in, size_t len) {
+    const auto* data = static_cast<const unsigned char*>(data_in);
+    size_t buf_len = static_cast<size_t>(count_ % 64);
+    count_ += len;
+
+    if (buf_len > 0) {
+        size_t fill = 64 - buf_len;
+        if (len < fill) {
+            std::memcpy(buf_ + buf_len, data, len);
+            return;
+        }
+        std::memcpy(buf_ + buf_len, data, fill);
+        sha256_transform(state_, buf_);
+        data += fill;
+        len -= fill;
+    }
+
+    while (len >= 64) {
+        sha256_transform(state_, data);
+        data += 64;
+        len -= 64;
+    }
+
+    if (len > 0) {
+        std::memcpy(buf_, data, len);
+    }
+}
+
+std::string Sha256Hasher::hex_digest() {
+    uint64_t total_bits = count_ * 8;
+    size_t buf_len = static_cast<size_t>(count_ % 64);
+
+    buf_[buf_len++] = 0x80;
+    if (buf_len > 56) {
+        std::memset(buf_ + buf_len, 0, 64 - buf_len);
+        sha256_transform(state_, buf_);
+        buf_len = 0;
+    }
+    std::memset(buf_ + buf_len, 0, 56 - buf_len);
+
+    for (int i = 0; i < 8; ++i) {
+        buf_[56 + i] = static_cast<unsigned char>(total_bits >> (56 - i * 8));
+    }
+    sha256_transform(state_, buf_);
+
     unsigned char hash[32];
-    sha256_final(ctx, hash);
+    for (int i = 0; i < 8; ++i) {
+        hash[i * 4] = static_cast<unsigned char>(state_[i] >> 24);
+        hash[i * 4 + 1] = static_cast<unsigned char>(state_[i] >> 16);
+        hash[i * 4 + 2] = static_cast<unsigned char>(state_[i] >> 8);
+        hash[i * 4 + 3] = static_cast<unsigned char>(state_[i]);
+    }
     return to_hex(hash);
+}
+
+std::string sha256_hex(std::string_view data) {
+    Sha256Hasher hasher;
+    hasher.update(data.data(), data.size());
+    return hasher.hex_digest();
 }
 
 std::string compute_file_sha256(const std::string& file_path) {
@@ -185,13 +172,11 @@ std::string compute_file_sha256(const std::string& file_path) {
     if (!f)
         return {};
 
-    Sha256Ctx ctx;
-    sha256_init(ctx);
-
+    Sha256Hasher hasher;
     unsigned char buf[8192];
     size_t n;
     while ((n = std::fread(buf, 1, sizeof(buf), f)) > 0) {
-        sha256_update(ctx, buf, n);
+        hasher.update(buf, n);
     }
     // A read that failed hashed a prefix of the file, which is no digest of it.
     const bool read_failed = std::ferror(f) != 0;
@@ -200,9 +185,7 @@ std::string compute_file_sha256(const std::string& file_path) {
         return {};
     }
 
-    unsigned char hash[32];
-    sha256_final(ctx, hash);
-    return to_hex(hash);
+    return hasher.hex_digest();
 }
 
 } // namespace helix

@@ -36,3 +36,21 @@ TEST_CASE("compute_file_sha256 hashes a file and reports one it cannot read", "[
 
     std::filesystem::remove_all(path, ec);
 }
+
+TEST_CASE("Sha256Hasher hashes data fed in pieces as one block", "[sha256_util]") {
+    std::string data;
+    for (int i = 0; i < 1000; ++i)
+        data += static_cast<char>(i * 37);
+    // Pieces of 1, 63, 64 and 65 bytes cross the 64-byte block boundary every way.
+    helix::Sha256Hasher hasher;
+    size_t pos = 0;
+    for (size_t piece : {1u, 63u, 64u, 65u, 7u}) {
+        hasher.update(data.data() + pos, piece);
+        pos += piece;
+    }
+    hasher.update(data.data() + pos, data.size() - pos);
+    CHECK(hasher.hex_digest() == helix::sha256_hex(data));
+    // FIPS 180-2 appendix B.1.
+    CHECK(helix::sha256_hex("abc") ==
+          "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+}
