@@ -51,6 +51,32 @@ TEST_CASE("ToolsUsedCache persistence across instances", "[tools_used_cache]") {
     REQUIRE(b.lookup("persist.gcode", {10, 20}).value_or(std::set<int>{}) == tools);
 }
 
+TEST_CASE("ToolsUsedCache keeps the tools a file sends beside the tools it uses",
+          "[tools_used_cache][2236]") {
+    CacheDirGuard guard;
+    helix::ToolsUsedCache a;
+
+    SECTION("a read that saw no T lines leaves them unknown") {
+        a.store("swap.gcode", {10, 20}, {0, 1});
+        CHECK(a.lookup_commanded("swap.gcode", {10, 20}) == std::nullopt);
+    }
+    SECTION("they persist, and a later store of the tools used alone keeps them") {
+        a.store("swap.gcode", {10, 20}, {0, 1});
+        a.store_commanded("swap.gcode", {10, 20}, {});
+        a.store("swap.gcode", {10, 20}, {0, 1});
+        helix::ToolsUsedCache b;
+        CHECK(b.lookup("swap.gcode", {10, 20}) == std::set<int>{0, 1});
+        CHECK(b.lookup_commanded("swap.gcode", {10, 20}) == std::set<int>{});
+    }
+    SECTION("they belong to the file version they were read from") {
+        a.store("swap.gcode", {10, 20}, {0, 1}, std::set<int>{0});
+        a.store("swap.gcode", {11, 20}, {0, 1});
+        CHECK(a.lookup_commanded("swap.gcode", {11, 20}) == std::nullopt);
+        a.store_commanded("other.gcode", {10, 20}, {0});
+        CHECK(a.lookup("other.gcode", {10, 20}) == std::nullopt);
+    }
+}
+
 TEST_CASE("ToolsUsedCache LRU bound", "[tools_used_cache]") {
     CacheDirGuard guard;
     helix::ToolsUsedCache a;

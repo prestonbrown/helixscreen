@@ -131,7 +131,7 @@ void fill_file_context(PrintStartContext& ctx, const FileStartFacts& facts) {
     ctx.tools_used = file_tools_used(facts);
     ctx.tool_grams = facts.tool_grams;
     ctx.fit_file = fit_file_from_sources(facts.fit_record, nullptr, facts.metadata, std::nullopt,
-                                         ctx.tools_used);
+                                         ctx.tools_used, facts.commanded_tools);
 }
 
 namespace {
@@ -172,6 +172,14 @@ std::vector<FitLiveNozzle> live_nozzles(const PrinterTemperatureState& temperatu
 }
 
 } // namespace
+
+bool file_wants_commanded_tools(const FileStartFacts& facts) {
+    const auto machine = current_fit_machine();
+    return machine && fit_wants_commanded_tools(
+                          *machine, fit_file_from_sources(facts.fit_record, nullptr, facts.metadata,
+                                                          std::nullopt, file_tools_used(facts),
+                                                          facts.commanded_tools));
+}
 
 std::optional<FitMachine> current_fit_machine() {
     PrinterState& state = get_printer_state();
@@ -258,6 +266,7 @@ void FileStartFactsLoader::load(const std::string& filename, ReadyFn on_ready, D
         auto cached = tools_used_cache().lookup(filename, version);
         if (cached) {
             facts->tools_used = *cached;
+            facts->commanded_tools = tools_used_cache().lookup_commanded(filename, version);
         }
         if (read == FileRead::MetadataOnly) {
             on_ready(std::move(*facts));
@@ -277,7 +286,26 @@ void FileStartFactsLoader::load(const std::string& filename, ReadyFn on_ready, D
             req.download = download;
             req.allow_full_scan = read == FileRead::Whole;
 
-            auto answer = [facts, on_ready]() { on_ready(std::move(*facts)); };
+            // Last, the tools the file sends, when the fit verdict waits on
+            // them: the footer and the record name only the filaments used.
+            auto answer = [this, facts, on_ready, req, read]() {
+                if (read != FileRead::Whole || !file_wants_commanded_tools(*facts)) {
+                    on_ready(std::move(*facts));
+                    return;
+                }
+                ScanRequest commanded = req;
+                commanded.commanded_only = true;
+                ScanHooks hooks;
+                hooks.on_tools_scanned = [facts, on_ready](std::set<int> tools, bool read_file) {
+                    if (read_file) {
+                        facts->commanded_tools = std::move(tools);
+                    }
+                    on_ready(std::move(*facts));
+                };
+                // Runs from the hook of the read scan() started, which is
+                // current, or answers nothing.
+                start_full_scan(generation_, std::move(commanded), std::move(hooks));
+            };
 
             ScanHooks hooks;
             hooks.on_footer = [facts, answer](const gcode::GcodeFooterSummary& s,
@@ -293,7 +321,10 @@ void FileStartFactsLoader::load(const std::string& filename, ReadyFn on_ready, D
                     answer();
                 }
             };
-            hooks.on_tools_scanned = [facts, answer](std::set<int> tools, bool /*read_file*/) {
+            hooks.on_tools_scanned = [facts, answer](std::set<int> tools, bool read_file) {
+                if (read_file) {
+                    facts->commanded_tools = tools;
+                }
                 facts->tools_used = std::move(tools);
                 answer();
             };
@@ -378,6 +409,17 @@ FileStartFactsLoader::ScanStart FileStartFactsLoader::scan(ScanRequest req, Scan
     // `need`'s call: recovering a tool set earns that cost, recovering a
     // palette does not.
     start_tail_read(generation, std::move(req), std::move(hooks));
+    return ScanStart::Started;
+}
+
+FileStartFactsLoader::ScanStart FileStartFactsLoader::scan_commanded(ScanRequest req,
+                                                                     ScanHooks hooks) {
+    const uint32_t generation = ++generation_;
+    if (!api_ || req.file_key.empty() || gcode::is_3mf(req.file_key)) {
+        return ScanStart::Unreadable;
+    }
+    req.commanded_only = true;
+    start_full_scan(generation, std::move(req), std::move(hooks));
     return ScanStart::Started;
 }
 
@@ -510,21 +552,25 @@ void FileStartFactsLoader::start_full_scan(uint32_t generation, ScanRequest req,
     const bool own_copy = !req.download;
     const std::string file_key = req.file_key;
     const FileVersion version = req.version;
+    const bool commanded_only = req.commanded_only;
 
     // Callable from any thread: `this` is only dereferenced inside the defer.
-    auto finish = [this, tok, generation, shared_hooks, file_key, version](std::set<int> tools,
-                                                                           bool read_file) {
+    auto finish = [this, tok, generation, shared_hooks, file_key, version,
+                   commanded_only](std::set<int> tools, bool read_file) {
         tok.defer("FileStartFacts::tools_scanned",
-                  [this, generation, shared_hooks, file_key, version, tools = std::move(tools),
-                   read_file]() mutable {
+                  [this, generation, shared_hooks, file_key, version, commanded_only,
+                   tools = std::move(tools), read_file]() mutable {
                       if (generation != generation_) {
                           return;
                       }
                       // Even an empty set read from the file is its answer (a
                       // single-extruder file); a file that could not be had
                       // answered nothing.
-                      if (read_file) {
-                          tools_used_cache().store(file_key, version, tools);
+                      // The scan reads T lines: what the file sends.
+                      if (read_file && commanded_only) {
+                          tools_used_cache().store_commanded(file_key, version, tools);
+                      } else if (read_file) {
+                          tools_used_cache().store(file_key, version, tools, tools);
                       }
                       if (shared_hooks->on_tools_scanned) {
                           shared_hooks->on_tools_scanned(std::move(tools), read_file);

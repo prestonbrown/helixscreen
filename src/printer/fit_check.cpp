@@ -271,6 +271,38 @@ FitMachine fit_machine_with_live_nozzles(FitMachine base, const std::vector<FitL
     return base;
 }
 
+namespace {
+
+// A tool number names a filament slot as often as a nozzle: a one-filament
+// file sliced on filament 4 says T3 in its accounting, or selects T3 once,
+// and Klipper runs an unknown T3 as a no-op. So a one-tool printer prints
+// any one-tool file, and only a file needing more tools than the printer
+// has blocks; a number past the last otherwise asks. The tools judged are
+// the ones the file sends, where known: a manual filament change swaps
+// through M600 on the one tool and never sends the next T.
+std::optional<FitFinding> too_many_tools(const FitMachine& machine, const std::set<int>& tools) {
+    if (!machine.tool_count || tools.empty()) {
+        return std::nullopt;
+    }
+    const int highest = *tools.rbegin();
+    const int needed = static_cast<int>(tools.size());
+    const bool one_on_one = *machine.tool_count == 1 && needed == 1;
+    if (highest < *machine.tool_count || one_on_one) {
+        return std::nullopt;
+    }
+    const bool blocks = machine.tool_count_confirmed && needed > *machine.tool_count;
+    FitFinding f = finding(FitKind::TooManyTools, blocks ? FitSeverity::Block : FitSeverity::Warn);
+    f.tool = highest;
+    f.limit = *machine.tool_count;
+    return f;
+}
+
+} // namespace
+
+bool fit_wants_commanded_tools(const FitMachine& machine, const FitFile& file) {
+    return !file.commanded_tools && too_many_tools(machine, file.tools).has_value();
+}
+
 std::vector<FitFinding> check_fit(const FitMachine& machine, const FitFile& file) {
     std::vector<FitFinding> out;
 
@@ -336,26 +368,9 @@ std::vector<FitFinding> check_fit(const FitMachine& machine, const FitFile& file
         }
     }
 
-    // A tool number names a filament slot as often as a nozzle: a one-filament
-    // file sliced on filament 4 says T3 in its accounting, or selects T3 once,
-    // and Klipper runs an unknown T3 as a no-op. So a one-tool printer prints
-    // any one-tool file, and only a file needing more tools than the printer
-    // has blocks; a number past the last otherwise asks. The tools judged are
-    // the ones the file sends, where known: a manual filament change swaps
-    // through M600 on the one tool and never sends the next T.
-    const std::set<int>& switched = file.commanded_tools ? *file.commanded_tools : file.tools;
-    if (machine.tool_count && !switched.empty()) {
-        const int highest = *switched.rbegin();
-        const int needed = static_cast<int>(switched.size());
-        const bool one_on_one = *machine.tool_count == 1 && needed == 1;
-        if (highest >= *machine.tool_count && !one_on_one) {
-            const bool blocks = machine.tool_count_confirmed && needed > *machine.tool_count;
-            FitFinding f =
-                finding(FitKind::TooManyTools, blocks ? FitSeverity::Block : FitSeverity::Warn);
-            f.tool = highest;
-            f.limit = *machine.tool_count;
-            out.push_back(std::move(f));
-        }
+    if (auto f =
+            too_many_tools(machine, file.commanded_tools ? *file.commanded_tools : file.tools)) {
+        out.push_back(std::move(*f));
     }
 
     // A file naming its tools is judged on those tools' nozzles alone: a slicer
@@ -643,7 +658,8 @@ FitHeadFacts fit_head_facts(std::string_view head) {
 
 FitFile fit_file_from_sources(const std::optional<FitFile>& record, const FitHeadFacts* head,
                               const std::optional<FileMetadata>& metadata,
-                              const std::optional<FitBox>& preview_bounds, std::set<int> tools) {
+                              const std::optional<FitBox>& preview_bounds, std::set<int> tools,
+                              std::optional<std::set<int>> commanded) {
     FitFile file = record.value_or(FitFile{});
     if (!file.print && !file.travel && preview_bounds) {
         file.print = preview_bounds;
@@ -694,6 +710,9 @@ FitFile fit_file_from_sources(const std::optional<FitFile>& record, const FitHea
     }
     if (!tools.empty()) {
         file.tools = std::move(tools);
+    }
+    if (!file.commanded_tools) {
+        file.commanded_tools = std::move(commanded);
     }
     return file;
 }

@@ -139,6 +139,11 @@ struct FitLiveNozzle {
 /// are compared only for the tools the file uses, when it names any.
 [[nodiscard]] std::vector<FitFinding> check_fit(const FitMachine& machine, const FitFile& file);
 
+/// True when the tool-count verdict on @p file waits on the tools it sends:
+/// they are unread, and the filaments it uses alone would raise TooManyTools.
+/// A screen without the plugin's record then reads the file's T lines.
+[[nodiscard]] bool fit_wants_commanded_tools(const FitMachine& machine, const FitFile& file);
+
 /// Whether any finding blocks a start.
 [[nodiscard]] bool fit_blocks(const std::vector<FitFinding>& findings);
 
@@ -179,11 +184,14 @@ struct FitHeadFacts {
 
 /// The file side of the check from what this screen holds: the plugin's
 /// analysis when it answered (@p record), else the head scan, Moonraker's
-/// metadata and the preview's model box, field by field.
+/// metadata and the preview's model box, field by field. @p tools replaces the
+/// record's filaments used when non-empty; @p commanded (the T lines this screen
+/// read) stands in where the record lists no tools sent.
 [[nodiscard]] FitFile fit_file_from_sources(const std::optional<FitFile>& record,
                                             const FitHeadFacts* head,
                                             const std::optional<FileMetadata>& metadata,
                                             const std::optional<FitBox>& preview_bounds,
-                                            std::set<int> tools);
+                                            std::set<int> tools,
+                                            std::optional<std::set<int>> commanded = std::nullopt);
 
 } // namespace helix
