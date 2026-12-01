@@ -3347,6 +3347,21 @@ constexpr std::array<MultiaceBaySeed, 4> kMultiaceBays{{
     {"ready", "PLA", "Generic", {0, 0, 0}},
 }};
 
+/// The model string the engine reports for a unit of @p kind, as real rigs
+/// report it.
+const char* multiace_model(const std::string& kind) {
+    if (kind == "ace2k") {
+        return "ACE 2 Pro (ace2k)"; // i18n: do not translate
+    }
+    if (kind == "v2") {
+        return "ACE 2 Pro"; // i18n: do not translate
+    }
+    if (kind == "cfs") {
+        return "Creality CFS Nano"; // i18n: do not translate
+    }
+    return "ACE Pro"; // i18n: do not translate
+}
+
 /// One integer VAL= token of a gcode line, or @p fallback when absent.
 int multiace_token(const std::string& gcode, const char* key, int fallback) {
     const std::string needle = std::string(key) + "=";
@@ -3379,6 +3394,7 @@ nlohmann::json MoonrakerClientMock::multiace_status_json() const {
 
     nlohmann::json head_ace = nlohmann::json::object();
     nlohmann::json head_feeder = nlohmann::json::object();
+    nlohmann::json head_manual = nlohmann::json::object();
     nlohmann::json head_source = nlohmann::json::object();
     nlohmann::json ace_heads = nlohmann::json::array();
     for (int h = 0; h < 4; ++h) {
@@ -3387,7 +3403,8 @@ nlohmann::json MoonrakerClientMock::multiace_status_json() const {
         // fed from the side feeder, the state head_mode_2ace_2feeder models.
         const bool ace_fed = !multiace_head_is_feeder(h);
         head_ace[key] = head_mode ? (ace_fed ? h : -1) : 0;
-        head_feeder[key] = !ace_fed;
+        head_feeder[key] = head_mode && !ace_fed;
+        head_manual[key] = !head_mode && !ace_fed;
         if (ace_fed) {
             ace_heads.push_back(h);
         }
@@ -3408,7 +3425,7 @@ nlohmann::json MoonrakerClientMock::multiace_status_json() const {
     }
     ace["head_ace"] = head_ace;
     ace["head_source"] = head_source;
-    ace["head_manual"] = {{"0", false}, {"1", false}, {"2", false}, {"3", false}};
+    ace["head_manual"] = head_manual;
     ace["head_feeder"] = head_feeder;
     ace["ace_heads"] = ace_heads;
 
@@ -3426,11 +3443,16 @@ nlohmann::json MoonrakerClientMock::multiace_status_json() const {
                 {"rfid", s == 0 ? 2 : 0},
             });
         }
+        const std::string kind = u < static_cast<int>(multiace_kinds_.size())
+                                     ? multiace_kinds_[static_cast<size_t>(u)]
+                                     : "v1";
         aces.push_back({
             {"idx", u},
             {"connected", true},
-            {"protocol", "v1"},
-            {"model", "ACE Pro"},
+            {"unit_place", u},
+            {"protocol", kind},
+            {"kind", kind},
+            {"model", multiace_model(kind)},
             {"firmware", "V1.3.84"},
             {"status", "ready"},
             {"temp", 25},
@@ -3567,14 +3589,39 @@ void MoonrakerClientMock::read_multiace_knobs() {
             multiace_units_ = 1;
         }
     }
+    multiace_kinds_.clear();
+    if (const char* kinds_env = std::getenv("HELIX_MOCK_MULTIACE_KINDS")) {
+        for (std::string_view kind : helix::text_io::Lines(kinds_env, ',')) {
+            multiace_kinds_.push_back(helix::text_io::to_lower(std::string(kind)));
+        }
+    }
+    multiace_side_feeder_ = {};
+    if (const char* heads_env = std::getenv("HELIX_MOCK_MULTIACE_FEEDER_HEADS")) {
+        for (std::string_view head : helix::text_io::Lines(heads_env, ',')) {
+            const auto n = helix::text_io::parse_int<int>(head);
+            if (n && *n >= 1 && *n <= 4) {
+                multiace_side_feeder_[static_cast<size_t>(*n - 1)] = true;
+            } else {
+                spdlog::warn("[MoonrakerClientMock] HELIX_MOCK_MULTIACE_FEEDER_HEADS: '{}' is "
+                             "not a head 1-4",
+                             head);
+            }
+        }
+    }
     // One routed head at rest, so the path view has a chain to draw.
     const bool unrouted = std::all_of(multiace_route_.begin(), multiace_route_.end(),
                                       [](const auto& r) { return r.first < 0; });
     if (unrouted) {
-        multiace_route_[0] = {0, 0};
+        for (int h = 0; h < 4; ++h) {
+            if (!multiace_head_is_feeder(h)) {
+                multiace_route_[static_cast<size_t>(h)] =
+                    multiace_mode_ != "multi" ? std::make_pair(h, 0) : std::make_pair(0, h);
+                break;
+            }
+        }
     }
-    spdlog::info("[MoonrakerClientMock] multiACE mock: mode={}, units={}", multiace_mode_,
-                 multiace_units_);
+    spdlog::info("[MoonrakerClientMock] multiACE mock: mode={}, units={}, kinds listed={}",
+                 multiace_mode_, multiace_units_, multiace_kinds_.size());
 }
 
 void MoonrakerClientMock::populate_hardware() {

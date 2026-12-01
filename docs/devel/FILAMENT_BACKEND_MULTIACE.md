@@ -5,12 +5,15 @@ Snapmaker U1's four heads. `AmsBackendMultiAce` (`include/ams_backend_multiace.h
 Snapmaker U1 backend with those units added upstream of the heads: the U1 stays the printer,
 the ACE units are inventory feeding it. Tracking issue: prestonbrown/helixscreen#1660.
 
-> **Status: built from the source read, no hardware seen.** Written against multiACE 1.27b
-> (`multiace/VERSION`) and its engine API document (ENGINE_API.md in its docs). The fixtures in
-> `tests/fixtures/multiace/` are synthesised from its `get_status()`; a tester's capture
-> replaces them. Load/unload/select, the dryer, coded errors, the path view, spool numbering
-> and bay editing are wired; device actions and batch preload are not yet (see
-> [Not yet](#not-yet); plan: `docs/devel/plans/2026-10-17-multiace-1660.md`).
+> **Status: checked against three real rigs in multi mode, head mode not yet seen.** Written
+> against multiACE 1.27b and its engine API document (ENGINE_API.md in its docs), then read
+> against captures from a U1 in multi mode with ACE 2 Pro units on community (`ace2k`) and
+> stock (`v2`) firmware, an ACE Pro (`v1`) and a CFS Nano (`cfs`). The `capture_*` fixtures in
+> `tests/fixtures/multiace/` are those captures, anonymized: three idle objects and one load and
+> one unload per kind as delta frames, the first frame whole. The other fixtures are
+> synthesised from `get_status()` and stand in for head mode. Load/unload/select, the dryer,
+> coded errors, the path view, spool numbering and bay editing are wired; device actions and
+> batch preload are not yet (see [Not yet](#not-yet); plan: `docs/devel/plans/2026-10-17-multiace-1660.md`).
 
 ## Detection
 
@@ -35,7 +38,17 @@ that carries `mode`, the per-head flags, `head_source` or `aces`.
 | Global slot | Meaning | Unit |
 |---|---|---|
 | 0..3 | U1 head h, exactly as the U1 backend has it | unit 0, PARALLEL |
-| `4 + 4k + s` | ACE unit k (`aces[k].idx`), bay s | one unit per place, named by `multiace::unit_display_name` |
+| `4 + 4k + s` | unit k (`aces[k].idx`), bay s | one unit per place, named by `multiace::unit_display_name` |
+
+While the engine contract is in force unit 0 is "Toolheads", not the stock "SnapSwap": the
+units feed the heads, and a head is a toolhead. Each lane's word comes from
+`AmsBackend::lane_noun_for()`: a head the
+units feed is a Toolhead, a head switched to its own side feeder (`head_feeder` in head mode,
+`head_manual` in multi mode, the heads `multiace::head_feed` does not call ACE-fed) is a
+Feeder, and a bay is a Slot. Out of the contract every head is the SnapSwap's Feeder, as on a
+stock U1. The backend's `lane_noun()` stays Feeder, so the surfaces that name the
+system's positions in general, and `positions_are_heads()` in AmsState, read as on a stock
+U1; every surface naming one lane asks `lane_noun_for()`.
 
 `multiace::bay_global()` / `multiace::bay_of()` (`include/multiace_status.h`) are the only
 translation.
@@ -43,9 +56,11 @@ translation.
 From multiACE 1.30b `aces[]` is a unit table with one entry per place (index = place). A place
 the user emptied comes with `unit_present` false and no `unit_key`; the parser drops it, so it
 shows no unit. An assigned unit that is unplugged keeps its key and shows as a disconnected
-unit. A unit is named by its `unit_name` when the user set one, else by family and place:
-"CFS n" for a `cfs` unit, "ACE n" for every other `kind` (`protocol` on older engines). Every inherited per-head array is bounded to the four heads, so bay indices
-never reach the U1 logic.
+unit. A unit is named by its `unit_name` when the user set one, else by its place as the
+engine names places, "MMU n" from `unit_place` (`idx` on engines that predate it), whatever
+kind of unit sits there. The parser keeps each unit's `model` ("ACE 2 Pro (ace2k)",
+"Anycubic Color Engine Pro", "ACE 2 Pro", "Creality CFS Nano" on the captured rigs). Every inherited
+per-head array is bounded to the four heads, so bay indices never reach the U1 logic.
 
 Which heads an ACE feeds (`multiace::head_feed`, mirroring multiACE's `head_uses_ace`): a
 `head_manual` head never; a `head_feeder` head only outside head mode; every other head
@@ -57,8 +72,15 @@ always. Which bay can feed which head (`multiace::candidate_bays`, `head_for_bay
 | multi | PARALLEL | bay h of every unit |
 
 A bay's `mapped_tool` and `extruder_name` are the head it feeds. The head's routed bay is
-`head_source[h]` (null: unloaded); that bay reads LOADED. The head lane's own colour and
-material stay the U1's, from `print_task_config`, which multiACE stamps on every load.
+`head_source[h]` (null: unloaded). The engine writes it within seconds of `ACE_LOAD_HEAD`,
+a minute or more before the filament reaches the nozzle, and the `ace` object carries no
+completion signal common to every kind (an `ace2k` or `v2` load fills in the head_source
+identity at the end, a CFS load at the start). So the routed bay reads LOADED only once its
+head's own load has finished: the channel_state latch the U1 sets at `load_finish`, which an
+engine load reaches as a stock one does. The units are rebuilt when that latch moves
+(`AmsBackendMultiAce::finish_extension_locked`, run after the U1's own sections of a frame).
+The head lane's own colour and material stay the U1's, from `print_task_config`, which
+multiACE stamps on every load.
 
 ## Status parse
 
@@ -66,9 +88,14 @@ material stay the U1's, from `print_task_config`, which multiACE stamps on every
 every field optional, an absent key unchanged, a present one replacing what was held.
 Per-head dicts are keyed `"0".."3"`; any other key, or a value of the wrong type, leaves that
 head at its default. `head_source` color is bare hex: `""` unknown, `"000000"` a declared
-black. A bay's raw `[0,0,0]` is black only beside a material. Bay status words go through the
+black. A bay's raw `[0,0,0]` is black only beside a material. An empty bay states no
+identity at all: an ACE Pro keeps the last spool's material, colour and sku in an empty bay,
+and the parser drops them. A routed bay that states no filament of its own (a CFS Nano
+reports a ready bay with no material) shows the type, colour and brand `head_source` recorded
+for the load. Bay status words go through the
 same reader as the ACE backend (`helix::ace::slot_status_from_string`), with `gate_status[s]`
-answering presence when the word is unrecognised; the dryer goes through
+answering presence when the word is unrecognised (an ACE 2 Pro on stock firmware reports
+`unknown` for a loaded bay, and its gate says AVAILABLE); the dryer goes through
 `helix::ace::apply_dryer_state` with the ACE Pro's range (`include/ace_slot_parse.h`).
 
 On an ACE-fed head the feed channel's `filament_detected` is the ACE gate (multiACE shadows
@@ -162,8 +189,11 @@ A routed head lane's spool lives in its bay, so `upstream_slot(h)` answers the r
 and `spool_display_number()` resolves through it: a routed head wears its bay's number and
 the badges on lanes holding their own spools run 1..N with no gap or repeat. The unit view
 draws the upstream lane's name as a small caption on the fed head's column
-(`helix::ui::upstream_lane_caption`, "ACE 2" + middle dot + bay number), on the row a prep
-sensor would occupy - an ACE-fed head has no prep sensor of its own.
+(`helix::ui::upstream_lane_caption`, "MMU 2" + middle dot + bay number), on the row a prep
+sensor would occupy - an ACE-fed head has no prep sensor of its own. The loaded card's header
+names the head and the same bay through the same function's `Label` form, "Toolhead 1" +
+middle dot + "MMU 2 Slot 1" (`AmsState::set_current_slot_header`), and the Spoolman spool
+HelixScreen activates for a routed head is the one linked to its bay (`spool_to_activate`).
 
 Filament use follows the same rule. `slot_for_extruder(h)` is `head_source_slot(h)`, so
 what an ACE-fed nozzle extrudes comes off its routed bay's spool, re-read on every
@@ -208,10 +238,11 @@ the stored record, the only place they live.
 
 `HELIX_MOCK_AMS=multiace` (pair with `HELIX_MOCK_PRINTER=snapmaker_u1`) is mock HARDWARE:
 `MoonrakerClientMock` lists the U1 feed objects plus the plain `ace` object and serves
-engine-shaped `ace` frames from `HELIX_MOCK_MULTIACE_MODE` (head default, multi) and
-`HELIX_MOCK_MULTIACE_UNITS` (1-4), so real discovery builds this backend and runs against
-them. In head mode the units wire the heads 1:1 (head h to unit h) and the heads past the
-unit count are side-feeder heads; head 1 starts routed to ACE 1 bay 1. `ACE_LOAD_HEAD` /
+engine-shaped `ace` frames from `HELIX_MOCK_MULTIACE_MODE` (head default, multi),
+`HELIX_MOCK_MULTIACE_UNITS` (1-4), `HELIX_MOCK_MULTIACE_KINDS` (each unit's kind and the model
+a real rig of that kind reports) and `HELIX_MOCK_MULTIACE_FEEDER_HEADS` (heads on their side
+feeder), so real discovery builds this backend and runs against them. In head mode the units wire the heads 1:1 (head h to unit h) and the heads past the
+unit count are side-feeder heads; the first head the units feed starts routed and loaded. `ACE_LOAD_HEAD` /
 `ACE_UNLOAD_HEAD` answer by routing (or clearing) and walking the head's channel_state, an
 unload parking at `preload_finish`; a feeder head loads from its side port (no route) and
 `ACE_UNLOAD_ALL_HEADS` unloads every head whose sensor sees filament, feeder heads
@@ -221,6 +252,8 @@ parser and backend. Full knob table: `docs/devel/MOCK_ENVIRONMENT_VARIABLES.md` 
 
 ## Not yet
 
+- Head mode against real data: the captures are all multi mode, so a head-mode rig with a
+  head on its side feeder is still read from the source and the synthesised fixtures.
 - A print started from another client (Mainsail, Fluidd, the slicer) while a bay swap's
   unload runs: if its start has not reached a status frame by the frame that shows the head
   empty, the deferred load is still sent, and Klipper queues it behind the start. This screen
