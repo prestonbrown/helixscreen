@@ -111,6 +111,14 @@ const std::map<std::string, std::string> kFakeXml = {
       </setting_toggle_row>
     </lv_obj>
     <setting_toggle_row name="row_static" label="Static" subject="s_subj" hidden="true"/>
+    <fake_group_rows/>
+  </view>
+</component>)"},
+    {"fake_group_rows", R"(<component>
+  <api><prop name="what" type="string" default="Nested"/></api>
+  <view name="fake_group_rows" extends="lv_obj">
+    <bind_flag_if_eq subject="grp" flag="hidden" ref_value="0"/>
+    <setting_toggle_row name="row_nested" label="$what" subject="n_subj"/>
   </view>
 </component>)"},
     {"fake_choice_row", R"(<component>
@@ -150,8 +158,8 @@ TEST_CASE("web settings: the scanner reads rows, components, groups and hide bin
     for (const auto& r : rows) {
         order.push_back(r.row);
     }
-    CHECK(order ==
-          std::vector<std::string>{"row_t", "row_r", "row_c", "row_boxed", "row_static", "row_o"});
+    CHECK(order == std::vector<std::string>{"row_t", "row_r", "row_c", "row_boxed", "row_static",
+                                            "row_nested", "row_o"});
 
     const auto* t = row_named(rows, "row_t");
     REQUIRE(t != nullptr);
@@ -183,6 +191,14 @@ TEST_CASE("web settings: the scanner reads rows, components, groups and hide bin
     const auto* s = row_named(rows, "row_static");
     REQUIRE(s != nullptr);
     CHECK(s->hidden_when == std::vector<std::string>{"1"});
+
+    // A row inside a component that is not itself a row: its props resolve, and the
+    // component's own hide binding applies.
+    const auto* nested = row_named(rows, "row_nested");
+    REQUIRE(nested != nullptr);
+    CHECK(nested->label == "Nested");
+    CHECK(nested->section == "Display");
+    CHECK(nested->hidden_when == std::vector<std::string>{"(grp eq 0)"});
 
     const auto* o = row_named(rows, "row_o");
     REQUIRE(o != nullptr);
@@ -221,6 +237,7 @@ const std::vector<SettingAction> kFakeActions = {
      [] { return g_choice; }},
     {"row_boxed", "/b", [](int) {}, nullptr},
     {"row_static", "/s", [](int) {}, nullptr},
+    {"row_nested", "/n", [](int) {}, nullptr},
 };
 const std::vector<ExcludedRow> kFakeExcluded = {{"settings_system_overlay", "not offered"}};
 
@@ -279,6 +296,7 @@ TEST_CASE("web settings: GET offers what the page shows, translated, hidden rows
           "[web_setup][web_settings]") {
     FakeEndpoint fx;
     fx.exprs["(kind ne 2)"] = 1; // the boxed row is hidden on this screen
+    fx.exprs["(grp eq 0)"] = 1;  // and so is the nested one
     int status = 0;
     json j = fx.call(SetupRoute::GetSettings, "", status);
     REQUIRE(status == 200);

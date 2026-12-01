@@ -162,6 +162,8 @@ const std::vector<SettingAction> kActions = {
 
 constexpr const char* kRestart = "needs a restart: the screen asks to restart after it";
 constexpr const char* kSafety = "safety setting: never changed from a browser";
+constexpr const char* kPluginFeature =
+    "a HelixPrint plugin feature, switched through the plugin and its install state (phase 3)";
 constexpr const char* kCppOptions =
     "its options are rebuilt per board in C++ (heavy savers dropped, a too-slow marker, a "
     "closed-field label), not yet bound declaratively";
@@ -174,6 +176,14 @@ const std::vector<ExcludedRow> kExcluded = {
     {"row_allow_cold_extrude", kSafety},
     {"row_tool_change_confirm", kSafety},
     {"row_nozzle_offset_cal", "a macro choice, from the printer's macro list (phase 3)"},
+    {"plugin_feature_row_plr", kPluginFeature},
+    {"plugin_feature_row_print_hooks", kPluginFeature},
+    {"plugin_feature_row_photos", kPluginFeature},
+    {"greyed_row", "the greyed stand-in of a plugin feature switch: it changes nothing"},
+    {"row_telemetry", "consent: telemetry is opted into on the device, beside what it sends"},
+    {"row_update_channel",
+     "picks which builds this printer installs; with Install overnight a browser could put a "
+     "Dev build on an unattended printer"},
     {"row_screensaver", kCppOptions},
 };
 
@@ -305,16 +315,37 @@ std::vector<std::string> hide_conditions(const Tree& tree, const Node& n) {
     return out;
 }
 
-/// A component's view, with its props' defaults, when it extends a setting row.
-struct RowComponent {
+/// A component file: its view and its props' defaults. `kind` is set when the view
+/// itself extends a setting row; otherwise its subtree may hold rows.
+struct Component {
     Tree tree;
     int view = -1;
-    SettingKind kind;
+    std::optional<SettingKind> kind;
     std::map<std::string, std::string> defaults;
 };
 
+/// How deep components may nest inside a page before the scan stops looking.
+constexpr int kMaxComponentDepth = 4;
+
 std::string resolve(const std::string& value, const std::map<std::string, std::string>& instance,
                     const std::map<std::string, std::string>& defaults) {
+    // "${prop}" inside a longer value composes; a whole "$prop" is the prop.
+    if (value.find("${") != std::string::npos) {
+        std::string out;
+        size_t at = 0;
+        while (at < value.size()) {
+            const size_t open = value.find("${", at);
+            const size_t close = open == std::string::npos ? open : value.find('}', open);
+            if (close == std::string::npos) {
+                out += value.substr(at);
+                break;
+            }
+            out += value.substr(at, open - at);
+            out += resolve("$" + value.substr(open + 2, close - open - 2), instance, defaults);
+            at = close + 1;
+        }
+        return out;
+    }
     if (value.empty() || value[0] != '$') {
         return value;
     }
@@ -382,29 +413,26 @@ scan_settings_rows(const std::function<std::optional<std::string>(const std::str
         spdlog::warn("[WebSetup] Settings hub XML unreadable");
         return rows;
     }
-    std::map<std::string, std::optional<RowComponent>> components;
-    auto component = [&](const std::string& tag) -> const RowComponent* {
+    std::map<std::string, std::optional<Component>> components;
+    auto component = [&](const std::string& tag) -> const Component* {
         auto it = components.find(tag);
         if (it == components.end()) {
-            std::optional<RowComponent> found;
+            std::optional<Component> found;
             if (const auto xml = read(tag)) {
                 if (auto tree = parse_tree(*xml)) {
-                    RowComponent rc{std::move(*tree), -1, SettingKind::Toggle, {}};
-                    for (size_t i = 0; i < rc.tree.nodes.size(); ++i) {
-                        const Node& n = rc.tree.nodes[i];
+                    Component c{std::move(*tree), -1, std::nullopt, {}};
+                    for (size_t i = 0; i < c.tree.nodes.size(); ++i) {
+                        const Node& n = c.tree.nodes[i];
                         if (n.tag == "prop") {
-                            rc.defaults[xml_attr(n, "name")] = xml_attr(n, "default");
-                        } else if (n.tag == "view" && rc.view < 0) {
-                            rc.view = static_cast<int>(i);
+                            c.defaults[xml_attr(n, "name")] = xml_attr(n, "default");
+                        } else if (n.tag == "view" && c.view < 0) {
+                            c.view = static_cast<int>(i);
                         }
                     }
-                    if (rc.view >= 0) {
-                        const auto kind = kind_of(
-                            xml_attr(rc.tree.nodes[static_cast<size_t>(rc.view)], "extends"));
-                        if (kind) {
-                            rc.kind = *kind;
-                            found = std::move(rc);
-                        }
+                    if (c.view >= 0) {
+                        c.kind =
+                            kind_of(xml_attr(c.tree.nodes[static_cast<size_t>(c.view)], "extends"));
+                        found = std::move(c);
                     }
                 }
             }
@@ -412,6 +440,89 @@ scan_settings_rows(const std::function<std::optional<std::string>(const std::str
         }
         return it->second ? &*it->second : nullptr;
     };
+
+    // Every row under @p root of @p tree, with @p outer the hide conditions of what
+    // holds @p tree (the page and component instances around it) and @p props the
+    // values a component's $props resolve to.
+    std::function<void(const Tree&, int, const std::vector<std::string>&,
+                       const std::map<std::string, std::string>&, int, const XmlSettingRow&)>
+        scan = [&](const Tree& tree, int root, const std::vector<std::string>& outer,
+                   const std::map<std::string, std::string>& props, int depth,
+                   const XmlSettingRow& place) {
+            auto value = [&props](const Node& n, const char* k) {
+                return resolve(xml_attr(n, k), props, {});
+            };
+            // The conditions on @p i and every node up to @p root, then @p outer.
+            auto conditions = [&](int i) {
+                std::vector<std::string> out;
+                for (int p = i; p >= 0; p = tree.nodes[static_cast<size_t>(p)].parent) {
+                    for (auto& c : hide_conditions(tree, tree.nodes[static_cast<size_t>(p)])) {
+                        out.push_back(std::move(c));
+                    }
+                    if (p == root) {
+                        break;
+                    }
+                }
+                out.insert(out.end(), outer.begin(), outer.end());
+                return out;
+            };
+            auto inside = [&](int i) {
+                for (int p = i; p >= 0; p = tree.nodes[static_cast<size_t>(p)].parent) {
+                    if (p == root) {
+                        return true;
+                    }
+                }
+                return false;
+            };
+            for (size_t i = 0; i < tree.nodes.size(); ++i) {
+                const int id = static_cast<int>(i);
+                if (!inside(id)) {
+                    continue;
+                }
+                const Node& n = tree.nodes[i];
+                if (const auto kind = kind_of(n.tag)) {
+                    XmlSettingRow row = place;
+                    row.row = value(n, "name");
+                    fill_row(row, *kind, [&](const char* k) { return value(n, k); });
+                    for (auto& c : conditions(id)) {
+                        row.hidden_when.push_back(std::move(c));
+                    }
+                    rows.push_back(std::move(row));
+                    continue;
+                }
+                const Component* c =
+                    id != root && might_be_component(n.tag) && depth < kMaxComponentDepth
+                        ? component(n.tag)
+                        : nullptr;
+                if (!c) {
+                    continue;
+                }
+                // An instance's attributes are the component's props.
+                std::map<std::string, std::string> inner = c->defaults;
+                for (const auto& kv : n.attrs) {
+                    inner[kv.first] = resolve(kv.second, props, {});
+                }
+                const Node& view = c->tree.nodes[static_cast<size_t>(c->view)];
+                if (c->kind) {
+                    XmlSettingRow row = place;
+                    row.row = n.attrs.count("name") ? inner["name"] : xml_attr(view, "name");
+                    fill_row(row, *c->kind, [&](const char* k) {
+                        const auto own = n.attrs.find(k);
+                        return own != n.attrs.end() ? resolve(own->second, props, {})
+                                                    : resolve(xml_attr(view, k), inner, {});
+                    });
+                    for (auto& cond : hide_conditions(c->tree, view)) {
+                        row.hidden_when.push_back(std::move(cond));
+                    }
+                    for (auto& cond : conditions(id)) {
+                        row.hidden_when.push_back(std::move(cond));
+                    }
+                    rows.push_back(std::move(row));
+                } else {
+                    scan(c->tree, c->view, conditions(id), inner, depth + 1, place);
+                }
+            }
+        };
 
     for (const Node& hub_node : hub->nodes) {
         if (hub_node.tag != "setting_action_row") {
@@ -456,40 +567,19 @@ scan_settings_rows(const std::function<std::optional<std::string>(const std::str
                 break;
             }
         }
-        for (size_t i = 0; i < page->nodes.size(); ++i) {
-            const Node& n = page->nodes[i];
-            XmlSettingRow row;
-            row.group = group;
-            row.group_title = group_title;
-            row.page = page_it->page;
-            row.section = section;
-            if (const auto kind = kind_of(n.tag)) {
-                row.row = xml_attr(n, "name");
-                fill_row(row, *kind, [&n](const char* k) { return xml_attr(n, k); });
-            } else if (const RowComponent* rc =
-                           might_be_component(n.tag) ? component(n.tag) : nullptr) {
-                const Node& view = rc->tree.nodes[static_cast<size_t>(rc->view)];
-                row.row =
-                    xml_attr(n, "name").empty() ? xml_attr(view, "name") : xml_attr(n, "name");
-                fill_row(row, rc->kind, [&](const char* k) {
-                    const auto own = n.attrs.find(k);
-                    return own != n.attrs.end() ? own->second
-                                                : resolve(xml_attr(view, k), n.attrs, rc->defaults);
-                });
-                for (auto& c : hide_conditions(rc->tree, view)) {
-                    row.hidden_when.push_back(std::move(c));
-                }
-            } else {
-                continue;
+        XmlSettingRow place;
+        place.group = group;
+        place.group_title = group_title;
+        place.page = page_it->page;
+        place.section = section;
+        int page_view = -1;
+        for (size_t i = 0; i < page->nodes.size() && page_view < 0; ++i) {
+            if (page->nodes[i].tag == "view") {
+                page_view = static_cast<int>(i);
             }
-            // The row's own bindings, then every container around it.
-            for (int p = static_cast<int>(i); p >= 0;
-                 p = page->nodes[static_cast<size_t>(p)].parent) {
-                for (auto& c : hide_conditions(*page, page->nodes[static_cast<size_t>(p)])) {
-                    row.hidden_when.push_back(std::move(c));
-                }
-            }
-            rows.push_back(std::move(row));
+        }
+        if (page_view >= 0) {
+            scan(*page, page_view, {}, {}, 0, place);
         }
     }
     return rows;
@@ -691,7 +781,11 @@ SetupReply SettingsEndpoint::apply(const std::string& body) {
     // Every value checked before any action runs: all or nothing.
     std::vector<Change> changes;
     std::vector<Change> before;
-    for (const auto& [key, value] : values->items()) {
+    for (const auto& item : values->items()) {
+        // Named, not structured bindings: a lambda below captures the key, which a
+        // structured binding cannot be in C++17.
+        const std::string& key = item.key();
+        const nlohmann::ordered_json& value = item.value();
         const auto o = std::find_if(rows.begin(), rows.end(),
                                     [&key](const Offered& r) { return key == r.action->key; });
         if (o == rows.end()) {
