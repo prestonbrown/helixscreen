@@ -106,8 +106,7 @@ MaterialEditCheck check_material_edit(const MaterialEdit& e) {
     if (e.nozzle_min > e.nozzle_max) {
         return MaterialEditCheck::NozzleOrder;
     }
-    if (e.max_flow && (*e.max_flow < helix::max_flow::kMinSettableMm3S ||
-                       *e.max_flow > helix::max_flow::kMaxSettableMm3S)) {
+    if (e.max_flow && !helix::max_flow::is_settable(*e.max_flow)) {
         return MaterialEditCheck::FlowRange;
     }
     return MaterialEditCheck::Ok;

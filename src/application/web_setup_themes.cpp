@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdint>
 #include <map>
 #include <vector>
 
@@ -92,6 +93,69 @@ bool is_keyword(const nlohmann::json& v) {
                        [](char c) { return (c >= 'a' && c <= 'z') || c == '_'; });
 }
 
+/// The name's code points, decoded from UTF-8; nullopt for bytes that are not UTF-8.
+std::optional<std::vector<uint32_t>> code_points(const std::string& s) {
+    std::vector<uint32_t> out;
+    for (size_t i = 0; i < s.size();) {
+        const auto b = static_cast<unsigned char>(s[i]);
+        const size_t len = b < 0x80           ? 1
+                           : (b >> 5) == 0x6  ? 2
+                           : (b >> 4) == 0xE  ? 3
+                           : (b >> 3) == 0x1E ? 4
+                                              : 0;
+        if (len == 0 || i + len > s.size()) {
+            return std::nullopt;
+        }
+        uint32_t cp = len == 1 ? b : b & (0xFF >> (len + 1));
+        for (size_t k = 1; k < len; ++k) {
+            const auto c = static_cast<unsigned char>(s[i + k]);
+            if ((c >> 6) != 0x2) {
+                return std::nullopt;
+            }
+            cp = (cp << 6) | (c & 0x3F);
+        }
+        out.push_back(cp);
+        i += len;
+    }
+    return out;
+}
+
+/// A name shows as written: no control characters, and no direction marks or overrides,
+/// which can make a name read as another.
+bool name_char_ok(uint32_t cp) {
+    if (cp < 0x20 || (cp >= 0x7F && cp < 0xA0)) {
+        return false;
+    }
+    return !(cp == 0x061C || cp == 0x200E || cp == 0x200F || (cp >= 0x202A && cp <= 0x202E) ||
+             (cp >= 0x2066 && cp <= 0x2069));
+}
+
+/// The least contrast a text role keeps against a surface it sits on (WCAG's large-text
+/// floor). The screen's editor shows its result live; a browser save applies unseen, so a
+/// palette whose text cannot be read is refused rather than applied.
+constexpr double kMinTextContrast = 3.0;
+
+/// The first text role on a surface below kMinTextContrast, as "dark text on card_bg".
+std::optional<std::string> unreadable_pair(const nlohmann::json& theme) {
+    for (const char* mode : {"dark", "light"}) {
+        const auto p = theme.find(mode);
+        if (p == theme.end()) {
+            continue;
+        }
+        for (const char* fg : {"text", "text_muted"}) {
+            for (const char* bg : {"screen_bg", "card_bg", "elevated_bg"}) {
+                const double ratio = contrast_ratio(
+                    theme_manager_parse_hex_color((*p)[fg].get<std::string>().c_str()),
+                    theme_manager_parse_hex_color((*p)[bg].get<std::string>().c_str()));
+                if (ratio < kMinTextContrast) {
+                    return std::string(mode) + " " + fg + " on " + bg;
+                }
+            }
+        }
+    }
+    return std::nullopt;
+}
+
 /// A theme from the browser, rebuilt in the file format from its known fields only;
 /// nullopt with @p why when a field is missing or out of bounds.
 std::optional<nlohmann::json> rebuild_theme(const nlohmann::json& t,
@@ -108,10 +172,11 @@ std::optional<nlohmann::json> rebuild_theme(const nlohmann::json& t,
         return std::nullopt;
     }
     const std::string n = name->get<std::string>();
-    if (n.empty() || n.size() > kMaxThemeNameChars || std::any_of(n.begin(), n.end(), [](char c) {
-            return static_cast<unsigned char>(c) < 0x20;
-        })) {
-        why = "theme name needs 1 to " + std::to_string(kMaxThemeNameChars) + " characters";
+    const auto cps = code_points(n);
+    if (!cps || cps->empty() || cps->size() > kMaxThemeNameChars ||
+        !std::all_of(cps->begin(), cps->end(), name_char_ok)) {
+        why = "theme name needs 1 to " + std::to_string(kMaxThemeNameChars) +
+              " characters, none of them control or direction characters";
         return std::nullopt;
     }
     out["name"] = n;
@@ -160,6 +225,11 @@ std::optional<nlohmann::json> rebuild_theme(const nlohmann::json& t,
         if (!int_in(key, b.min, b.max)) {
             return std::nullopt;
         }
+    }
+    if (const auto pair = unreadable_pair(out)) {
+        why = *pair + ": text under " + json_util::safe_dump(kMinTextContrast) +
+              ":1 contrast cannot be read";
+        return std::nullopt;
     }
     if (!int_in("shadow_opa", 0, kMaxShadowOpa) ||
         !int_in("shadow_offset_y", -kMaxShadowOffset, kMaxShadowOffset)) {
@@ -285,11 +355,19 @@ SetupReply ThemesEndpoint::save(const std::string& body) {
     }
 
     const std::string path = dir + "/" + filename + ".json";
-    Revert before{filename, text_io::read_file(path),
-                  DisplaySettingsManager::instance().get_theme_name()};
+    Revert before{filename, std::nullopt, DisplaySettingsManager::instance().get_theme_name(), {}};
+    if (fs::exists(path)) {
+        // A file there that cannot be read cannot be put back: write nothing over it.
+        before.before = text_io::read_file(path);
+        if (!before.before) {
+            return json_reply(500, {{"error", "the theme file there could not be read"}});
+        }
+    }
     if (!settings::save_and_apply_theme(theme)) {
         return json_reply(500, {{"error", "the theme file could not be written"}});
     }
+    // What this save left, so a revert can tell when the screen has changed it since.
+    before.written = text_io::read_file(path).value_or("");
     revert_ = std::move(before);
     spdlog::info("[WebSetup] Theme {} saved from the browser", filename);
     return json_reply(
@@ -303,14 +381,22 @@ SetupReply ThemesEndpoint::revert() {
     if (env_.editing && env_.editing()) {
         return json_reply(409, {{"reason", "editing"}});
     }
-    const Revert r = std::move(*revert_);
-    revert_.reset();
-    const std::string path = get_themes_directory() + "/" + r.filename + ".json";
-    const bool restored = r.before ? text_io::write_file(path, *r.before) : fs::remove(path);
+    const std::string path = get_themes_directory() + "/" + revert_->filename + ".json";
+    // A save or a theme change on the screen since then is newer than this revert.
+    if (text_io::read_file(path).value_or("") != revert_->written ||
+        DisplaySettingsManager::instance().get_theme_name() != revert_->filename) {
+        revert_.reset();
+        return json_reply(409, {{"reason", "changed_on_screen"}});
+    }
+    const bool restored = revert_->before ? text_io::write_file_atomic(path, *revert_->before)
+                                          : (!fs::exists(path) || fs::remove(path));
     if (!restored) {
+        // Kept: the next try may succeed.
         spdlog::warn("[WebSetup] Theme revert could not restore {}", path);
         return json_reply(500, {{"error", "the theme file could not be restored"}});
     }
+    const Revert r = std::move(*revert_);
+    revert_.reset();
     ThemeData active = load_theme_from_file(r.active);
     if (!active.is_valid()) {
         active = load_theme_from_file(kDefaultTheme);

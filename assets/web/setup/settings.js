@@ -234,10 +234,11 @@
     renderTools();
   }
 
-  // Other editors on this tab (the material table) share the header's Apply, Discard and
-  // Revert, so one set of buttons acts on everything the tab has pending. Each registers
-  // { dirty(), canRevert(), apply(), discard(), revert(), confirmRevert() }; apply and
-  // revert return a promise of true when that part succeeded.
+  // Other editors on this tab (the material table, the theme) share the header's Apply,
+  // Discard and Revert, so one set of buttons acts on everything the tab has pending. Each
+  // registers { name, dirty(), canRevert(), apply(), discard(), revert(), blocked() }: apply
+  // and revert return a promise of true when that part succeeded, and blocked() a reason it
+  // cannot apply now (or "").
   var parts = [];
   window.helixSettingsRegister = function (part) { parts.push(part); renderTools(); };
   window.helixSettingsChanged = function () { renderTools(); };
@@ -361,24 +362,34 @@
     });
   }
 
-  // Runs @p steps in order, each a function returning a promise of true on success.
-  // With @p stopOnFailure, a failed step leaves the rest unsent.
+  // Runs @p steps ({ name, run }) in order, each run returning a promise of true on
+  // success. With @p stopOnFailure, a failed step leaves the rest unsent, and says which.
   function runSteps(steps, stopOnFailure) {
+    var unsent = [];
     return steps.reduce(function (prev, step) {
       return prev.then(function (ok) {
-        if (!ok && stopOnFailure) return false;
-        return step().then(function (r) { return ok && r !== false; });
+        if (!ok && stopOnFailure) { unsent.push(step.name); return false; }
+        return step.run().then(function (r) { return ok && r !== false; });
       });
-    }, Promise.resolve(true));
+    }, Promise.resolve(true)).then(function (ok) {
+      if (unsent.length) msg("Not sent: " + unsent.join(", ") + ".", "warn");
+      return ok;
+    });
   }
 
   function apply() {
     if (!anyDirty() || busy) return;
-    setBusy(true);
     clearMsgs();
+    // A part that cannot apply now holds back the whole Apply, before anything is sent.
+    var held = parts.filter(function (p) { return p.dirty() && p.blocked && p.blocked(); });
+    if (held.length) {
+      held.forEach(function (p) { msg(p.blocked() + " Nothing was sent.", "err"); });
+      return;
+    }
+    setBusy(true);
     var steps = [];
-    if (dirty()) steps.push(applyRows);
-    parts.forEach(function (p) { if (p.dirty()) steps.push(p.apply); });
+    if (dirty()) steps.push({ name: "Settings", run: applyRows });
+    parts.forEach(function (p) { if (p.dirty()) steps.push({ name: p.name, run: p.apply }); });
     runSteps(steps, true).then(function () { setBusy(false); });
   }
 
@@ -410,8 +421,8 @@
     setBusy(true);
     clearMsgs();
     var steps = [];
-    if (data && data.can_revert) steps.push(revertRows);
-    parts.forEach(function (p) { if (p.canRevert()) steps.push(p.revert); });
+    if (data && data.can_revert) steps.push({ name: "Settings", run: revertRows });
+    parts.forEach(function (p) { if (p.canRevert()) steps.push({ name: p.name, run: p.revert }); });
     runSteps(steps, false).then(function () { setBusy(false); });
   }
 

@@ -260,7 +260,14 @@
   function revert() {
     return request("api/themes/revert", {}).then(function (r) {
       if (r.status === 401) { window.helixAuthRefused(r); return false; }
-      if (r.status === 409) { msg("The theme editor is open on the printer's screen. Close it there, then revert.", "err"); return false; }
+      if (r.status === 409) {
+        return r.json().catch(function () { return {}; }).then(function (j) {
+          msg(j && j.reason === "changed_on_screen"
+            ? "The theme changed on the printer's screen since, so it was left as it is."
+            : "The theme editor is open on the printer's screen. Close it there, then revert.", "err");
+          return load().then(function () { return false; });
+        });
+      }
       if (r.status === 404) return load().then(function () { return false; });
       if (!r.ok) { msg("The printer answered " + r.status + ".", "err"); return false; }
       edited = null;
@@ -274,6 +281,10 @@
   }
 
   window.helixSettingsRegister({
+    name: "Theme",
+    blocked: function () {
+      return data && data.editing ? "The theme editor is open on the printer's screen: close it there to save the theme." : "";
+    },
     dirty: dirty,
     canRevert: function () { return !!(data && data.can_revert); },
     apply: apply,

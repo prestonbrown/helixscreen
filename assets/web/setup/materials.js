@@ -242,6 +242,7 @@
   }
 
   window.helixSettingsRegister({
+    name: "Materials",
     dirty: dirty,
     canRevert: function () { return !!(data && data.can_revert); },
     apply: apply,

@@ -202,6 +202,7 @@
   }
 
   window.helixSettingsRegister({
+    name: "Z offsets",
     dirty: dirty,
     canRevert: function () { return !!(data && data.can_revert); },
     apply: apply,

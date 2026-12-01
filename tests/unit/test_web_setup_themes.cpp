@@ -21,6 +21,7 @@
 
 #include <filesystem>
 #include <string>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -170,4 +171,114 @@ TEST_CASE_METHOD(WebThemesFixture,
     call(SetupRoute::SaveTheme, json{{"theme", base_theme()}}.dump(), status);
     CHECK(status == 409);
     CHECK(std::filesystem::is_empty(dir + "/themes"));
+}
+
+TEST_CASE_METHOD(WebThemesFixture,
+                 "web themes: a palette whose text cannot be read is refused, in either mode",
+                 "[web_setup][web_themes]") {
+    int status = 0;
+    json dark = base_theme();
+    dark["dark"]["text"] = dark["dark"]["screen_bg"];
+    json j = call(SetupRoute::SaveTheme, json{{"theme", dark}}.dump(), status);
+    CHECK(status == 400);
+    CHECK(j["error"].get<std::string>().find("dark text on screen_bg") != std::string::npos);
+
+    json light = base_theme();
+    light["light"]["text_muted"] = light["light"]["elevated_bg"];
+    j = call(SetupRoute::SaveTheme, json{{"theme", light}}.dump(), status);
+    CHECK(status == 400);
+    CHECK(j["error"].get<std::string>().find("light text_muted on") != std::string::npos);
+    CHECK(std::filesystem::is_empty(dir + "/themes"));
+}
+
+TEST_CASE_METHOD(WebThemesFixture, "web themes: malformed themes and names are refused",
+                 "[web_setup][web_themes]") {
+    auto named = [](const std::string& name) {
+        json t = base_theme();
+        t["name"] = name;
+        return json{{"theme", t}}.dump();
+    };
+    json no_palette = base_theme();
+    no_palette["dark"] = nullptr;
+    no_palette["light"] = nullptr;
+    const std::vector<std::pair<const char*, std::string>> refused = {
+        {"not an object", "[1,2]"},
+        {"theme not an object", R"({"theme":"x"})"},
+        {"no palette", json{{"theme", no_palette}}.dump()},
+        {"a control character", named("A\tB")},
+        {"DEL", named("A\x7f")},
+        {"a direction override", named("abc\xE2\x80\xAE")},
+        {"too long", named(std::string(kMaxThemeNameChars + 1, 'a'))},
+        {"not UTF-8",
+         [&named] {
+             std::string b = named("PLACEHOLDER");
+             return b.replace(b.find("PLACEHOLDER"), 11, "\xff\xfe");
+         }()},
+    };
+    int status = 0;
+    for (const auto& [what, body] : refused) {
+        CAPTURE(what);
+        call(SetupRoute::SaveTheme, body, status);
+        CHECK(status == 400);
+    }
+    CHECK(std::filesystem::is_empty(dir + "/themes"));
+
+    // The limit counts characters: 48 two-byte ones fit.
+    std::string accented;
+    for (size_t i = 0; i < kMaxThemeNameChars; ++i) {
+        accented += "\xC3\xA9";
+    }
+    call(SetupRoute::SaveTheme, named(accented), status);
+    CHECK(status == 200);
+}
+
+TEST_CASE_METHOD(WebThemesFixture,
+                 "web themes: a new theme never takes a shipped theme's name, so never hides it",
+                 "[web_setup][web_themes]") {
+    REQUIRE(has_default_theme("nord"));
+    json theme = base_theme();
+    theme["name"] = "Nord";
+    int status = 0;
+    const json j = call(SetupRoute::SaveTheme, json{{"theme", theme}}.dump(), status);
+    REQUIRE(status == 200);
+    CHECK(j["filename"] != "nord");
+    CHECK_FALSE(std::filesystem::exists(user_file("nord")));
+}
+
+TEST_CASE_METHOD(WebThemesFixture,
+                 "web themes: a revert after the screen changed the theme is refused and dropped",
+                 "[web_setup][web_themes]") {
+    json theme = base_theme();
+    theme["name"] = "Mine";
+    int status = 0;
+    call(SetupRoute::SaveTheme, json{{"theme", theme}}.dump(), status);
+    REQUIRE(status == 200);
+    // The screen's editor saved over it since.
+    REQUIRE(text_io::write_file(user_file("mine"), base_theme().dump()));
+    const json j = call(SetupRoute::RevertTheme, "", status);
+    CHECK(status == 409);
+    CHECK(j["reason"] == "changed_on_screen");
+    CHECK_FALSE(endpoint.can_revert());
+    CHECK(std::filesystem::exists(user_file("mine")));
+}
+
+TEST_CASE_METHOD(WebThemesFixture,
+                 "web themes: a revert that cannot write keeps itself for the next try",
+                 "[web_setup][web_themes]") {
+    json theme = base_theme();
+    theme["name"] = "Mine";
+    int status = 0;
+    call(SetupRoute::SaveTheme, json{{"theme", theme}}.dump(), status);
+    REQUIRE(status == 200);
+    const auto themes = std::filesystem::path(dir) / "themes";
+    std::filesystem::permissions(themes, std::filesystem::perms::owner_read |
+                                             std::filesystem::perms::owner_exec);
+    call(SetupRoute::RevertTheme, "", status);
+    std::filesystem::permissions(themes, std::filesystem::perms::owner_all);
+    CHECK(status == 500);
+    CHECK(endpoint.can_revert());
+
+    call(SetupRoute::RevertTheme, "", status);
+    CHECK(status == 200);
+    CHECK_FALSE(std::filesystem::exists(user_file("mine")));
 }

@@ -56,6 +56,7 @@ class ThemesEndpoint {
         std::string filename;              ///< The user theme file the save wrote
         std::optional<std::string> before; ///< Its bytes before, nullopt when it was new
         std::string active;                ///< The active theme before
+        std::string written;               ///< The file's bytes as the save left them
     };
 
     Env env_;

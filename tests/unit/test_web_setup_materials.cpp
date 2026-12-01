@@ -329,3 +329,22 @@ TEST_CASE_METHOD(WebMaterialsFixture,
     CHECK(j["skipped"] == json::array({"MYPLA"}));
     CHECK_FALSE(filament::find_material("MYPLA").has_value());
 }
+
+TEST_CASE_METHOD(WebMaterialsFixture,
+                 "web materials: a flow of 0 or null is the default; any other must be settable",
+                 "[web_setup][web_materials]") {
+    int status = 0;
+    json record = pla_record();
+    record["max_flow"] = 500;
+    const json j = call(SetupRoute::ApplyMaterials, body("PLA", record), status);
+    CHECK(status == 400);
+    CHECK(j["error"].get<std::string>().find("0.5 to 100") != std::string::npos);
+
+    record["max_flow"] = 0;
+    record["bed"] = 61;
+    call(SetupRoute::ApplyMaterials, body("PLA", record), status);
+    CHECK(status == 200);
+    const auto* saved = MaterialSettingsManager::instance().get_override("PLA");
+    REQUIRE(saved != nullptr);
+    CHECK_FALSE(saved->max_flow_mm3_s.has_value());
+}

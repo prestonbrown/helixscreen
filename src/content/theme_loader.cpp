@@ -390,7 +390,8 @@ bool save_theme_to_file(const ThemeData& theme, const std::string& filepath) {
     }
 
     // Write with pretty formatting
-    if (!tio::write_file(filepath, helix::json_util::safe_dump(json, 2))) {
+    // Whole or not at all: a theme file cut short by a crash or a full disk is not a theme.
+    if (!tio::write_file_atomic(filepath, helix::json_util::safe_dump(json, 2))) {
         spdlog::error("[ThemeLoader] Failed to write {}", filepath);
         return false;
     }

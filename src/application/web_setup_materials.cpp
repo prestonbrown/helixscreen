@@ -87,12 +87,17 @@ std::optional<MaterialEdit> parse_edit(const nlohmann::json& j, std::string& why
     if (flow->is_number()) {
         // Bounded as a double first: a float cannot hold every number JSON can.
         const double v = flow->get<double>();
-        if (!(v >= 0.0 && v <= static_cast<double>(max_flow::kMaxSettableMm3S) * 10.0)) {
-            why = "max_flow out of range";
-            return std::nullopt;
+        // 0 is no limit of the material's own, as null is.
+        if (v != 0.0) {
+            if (!max_flow::is_settable(v)) {
+                why = "max_flow needs " + max_flow::text_for_field(max_flow::kMinSettableMm3S) +
+                      " to " + max_flow::text_for_field(max_flow::kMaxSettableMm3S) +
+                      " mm³/s, or 0 or null for the material's default";
+                return std::nullopt;
+            }
+            // Tenths, as the screen's field keeps it.
+            e.max_flow = static_cast<float>(std::round(v * 10.0) / 10.0);
         }
-        // Tenths, as the screen's field keeps it.
-        e.max_flow = static_cast<float>(std::round(v * 10.0) / 10.0);
     }
     const auto macro = j.find("macro");
     if (macro == j.end() || !macro->is_string() ||

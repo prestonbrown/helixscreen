@@ -82,20 +82,19 @@ std::string sanitize_filename(const std::string& name) {
 std::string generate_unique_filename(const std::string& base_name, const std::string& themes_dir) {
     struct stat st {};
 
-    // Check if base name is available
-    std::string candidate = base_name;
-    std::string filepath = themes_dir + "/" + candidate + ".json";
-
-    if (stat(filepath.c_str(), &st) != 0) {
-        return candidate;
+    // Free: no user file by that name, and no shipped theme it would hide.
+    auto free = [&st, &themes_dir](const std::string& candidate) {
+        const std::string filepath = themes_dir + "/" + candidate + ".json";
+        return stat(filepath.c_str(), &st) != 0 && !helix::has_default_theme(candidate);
+    };
+    if (free(base_name)) {
+        return base_name;
     }
 
     // Append numbers until we find an available name
     for (int i = 2; i < 100; ++i) {
-        candidate = base_name + "_" + std::to_string(i);
-        filepath = themes_dir + "/" + candidate + ".json";
-
-        if (stat(filepath.c_str(), &st) != 0) {
+        const std::string candidate = base_name + "_" + std::to_string(i);
+        if (free(candidate)) {
             return candidate;
         }
     }
