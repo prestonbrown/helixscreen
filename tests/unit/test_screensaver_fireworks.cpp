@@ -103,7 +103,7 @@ TEST_CASE("the fireworks sky is a gradient with faint stars over rolling hills, 
             painter.put_dithered(x, y, sim.sky_at(x, y));
         }
     }
-    CHECK(frame.bytes == expected.bytes);
+    CHECK(helix::test::bytes_differing(frame.bytes, expected.bytes) == 0);
 
     const Rgb ground = sim.sky_at(0, static_cast<int32_t>(H) - 1);
     int32_t lowest_top = static_cast<int32_t>(H);

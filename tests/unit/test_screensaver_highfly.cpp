@@ -810,7 +810,7 @@ TEST_CASE("the ladder drops layers before coarsening the deck, slows, and ends s
         const std::vector<uint8_t> before = frame.bytes;
         sim.step(250, frame.target, rng, reading_at(sod), dirty);
         CHECK(dirty.empty());
-        CHECK(frame.bytes == before);
+        CHECK(helix::test::bytes_differing(frame.bytes, before) == 0);
     }
     const DirtyRect clock = sim.clock_layout().bounds;
     const DirtyRect padded{clock.x1 - 4, clock.y1 - 4, clock.x2 + 4, clock.y2 + 4};
