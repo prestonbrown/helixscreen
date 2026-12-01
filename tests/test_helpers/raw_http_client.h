@@ -10,6 +10,7 @@
 // It reports failure as status 0 for the caller to assert on: tests also call it from
 // client threads, where a Catch2 macro races the main thread's assertion state.
 
+#include <algorithm>
 #include <arpa/inet.h>
 #include <cctype>
 #include <cstdlib>
@@ -42,8 +43,14 @@ inline std::string raw_http_lower(std::string s) {
 inline RawHttpReply raw_http(int port, const std::string& method, const std::string& path,
                              const std::vector<std::pair<std::string, std::string>>& headers = {},
                              const std::string& body = "") {
-    std::string req =
-        method + " " + path + " HTTP/1.0\r\nHost: 127.0.0.1:" + std::to_string(port) + "\r\n";
+    // A Host among @p headers replaces the loopback one, as a rebound name would.
+    const bool own_host = std::any_of(headers.begin(), headers.end(), [](const auto& h) {
+        return raw_http_lower(h.first) == "host";
+    });
+    std::string req = method + " " + path + " HTTP/1.0\r\n";
+    if (!own_host) {
+        req += "Host: 127.0.0.1:" + std::to_string(port) + "\r\n";
+    }
     for (const auto& [name, value] : headers) {
         req += name + ": " + value + "\r\n";
     }

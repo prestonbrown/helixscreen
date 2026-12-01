@@ -63,6 +63,7 @@ translations:
   "Both belts": "Beide Riemen"
   "Cutter Calibration": "Schneider-Kalibrierung"
   "Find the filament cutter's position": "Position des Filamentschneiders ermitteln"
+  Let any browser on your network control this screen. Web Setup still needs the code.: 'Jedem Browser im Netzwerk die Steuerung dieses Bildschirms erlauben. Web Setup braucht weiterhin den Code.'
   Let it cool, lower run_current for {1} or improve the cooling over the drivers, then restart the firmware.: Abkühlen lassen, run_current für {1} senken oder die Kühlung der Treiber verbessern, dann die Firmware neu starten.
   "Let the printer's tensioners set the belts": "Die Spanner des Druckers stellen die Riemen ein"
   ? The printer homes X and Y if needed, then drives the toolhead into the cutter to find its position. Unload the filament and clear the bed first.
@@ -486,6 +487,8 @@ translations:
   Another update is already running: 'Ein anderes Update läuft bereits'
   Any notes...: Notizen...
   Any other material: "Jedes andere Material"
+  ? Anyone who can reach this printer on your network will be able to control its screen from a web browser, without entering a code.
+  : 'Jeder, der diesen Drucker in Ihrem Netzwerk erreichen kann, kann seinen Bildschirm dann ohne Code über einen Webbrowser steuern.'
   App Background: App-Hintergrund
   App startup encountered an error. Some features may be unavailable.: Beim Starten der App ist ein Fehler aufgetreten. Einige Funktionen sind möglicherweise nicht verfügbar.
   Appearance: Darstellung
@@ -1275,6 +1278,7 @@ translations:
   Continue the print on {}? The printer moves the rest of the print to it, heats it and resumes.: 'Druck auf {} fortsetzen? Der Drucker verlegt den Rest des Drucks dorthin, heizt ihn auf und setzt fort.'
   Continue with the remaining steps, or stop the calibration?: 'Mit den übrigen Schritten fortfahren oder die Kalibrierung stoppen?'
   Continues from {} on runout: 'Bei Auslauf weiter mit {}'
+  Control Without Pairing Code: 'Steuern ohne Kopplungscode'
   Control optional print start features: Optionale Druckstartfunktionen steuern
   Control power relays and smart outlets: Relais und smarte Steckdosen steuern
   Controllable Fans: Steuerbare Lüfter
@@ -5927,7 +5931,9 @@ translations:
   Turn Endless Spool on, then set the Backup Gate: 'Aktivieren Sie die Endlosspule und legen Sie dann das Backup-Gate fest'
   'Turn LED off when the print ends': 'LED am Druckende ausschalten'
   Turn Off: Ausschalten
+  Turn Off Code: 'Code ausschalten'
   Turn Off LEDs: "LEDs ausschalten"
+  Turn Off Pairing Code?: 'Kopplungscode ausschalten?'
   Turn Off Toolhead LED: "Werkzeugkopf-LED ausschalten"
   Turn Off WiFi?: WiFi ausschalten?
   Turn On: Einschalten
@@ -5943,6 +5949,7 @@ translations:
   Turn on the lights your light buttons control: Schaltet die Lichter ein, die Ihre Lichttasten steuern
   Turn the extruder heater off after a load or unload finishes: Extruder-Heizung nach Laden oder Entladen ausschalten
   Turn the nozzle heater off first: Schalten Sie zuerst die Düsenheizung aus
+  Turn the pairing code off on the printer's own screen.: 'Schalten Sie den Kopplungscode am Bildschirm des Druckers selbst aus.'
   Turn the picture to match how the screen is mounted. Applies after restart.: Dreht das Bild passend zur Einbaulage des Bildschirms. Wird nach einem Neustart wirksam.
   Turn the printer's lights on or off: Druckerlicht ein- oder ausschalten
   Two belt paths: Zwei Riemenwege

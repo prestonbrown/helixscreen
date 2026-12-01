@@ -457,6 +457,7 @@
   <translation tag="Another update is already running" es="Ya hay otra actualización en curso"/>
   <translation tag="Any notes..." es="Notas..."/>
   <translation tag="Any other material" es="Cualquier otro material"/>
+  <translation tag="Anyone who can reach this printer on your network will be able to control its screen from a web browser, without entering a code." es="Cualquiera que pueda acceder a esta impresora en tu red podrá controlar su pantalla desde un navegador web, sin introducir un código."/>
   <translation tag="App Background" es="Fondo de la Aplicación"/>
   <translation tag="App startup encountered an error. Some features may be unavailable." es="El inicio de la aplicación encontró un error. Algunas funciones pueden no estar disponibles."/>
   <translation tag="Appearance" es="Apariencia"/>
@@ -1224,6 +1225,7 @@
   <translation tag="Continue the print on {}? The printer moves the rest of the print to it, heats it and resumes." es="¿Continuar la impresión en {}? La impresora le pasa el resto de la impresión, lo calienta y reanuda."/>
   <translation tag="Continue with the remaining steps, or stop the calibration?" es="¿Continuar con los pasos restantes o detener la calibración?"/>
   <translation tag="Continues from {} on runout" es="Al agotarse continúa desde {}"/>
+  <translation tag="Control Without Pairing Code" es="Controlar sin código de emparejamiento"/>
   <translation tag="Control optional print start features" es="Controlar funciones opcionales de inicio de impresión"/>
   <translation tag="Control power relays and smart outlets" es="Controlar relés y enchufes inteligentes"/>
   <translation tag="Controllable Fans" es="Ventiladores controlables"/>
@@ -2716,6 +2718,7 @@
   <translation tag="Length of the cooling tube section" es="Longitud de la sección del tubo de enfriamiento"/>
   <translation tag="Length:" es="Longitud:"/>
   <translation tag="Let a browser tap and drag on this screen" es="Permitir que un navegador toque y arrastre en esta pantalla"/>
+  <translation tag="Let any browser on your network control this screen. Web Setup still needs the code." es="Permitir que cualquier navegador de tu red controle esta pantalla. Web Setup sigue necesitando el código."/>
   <translation tag="Let it cool, lower run_current for {1} or improve the cooling over the drivers, then restart the firmware." es="Deja que se enfríe, baja run_current de {1} o mejora la refrigeración de los drivers, y reinicia el firmware."/>
   <translation tag="Let the printer&apos;s tensioners set the belts" es="Deja que los tensores de la impresora ajusten las correas"/>
   <translation tag="Let&apos;s take a quick tour so you can find things fast." es="Hagamos un recorrido rápido para que encuentres las cosas fácilmente."/>
@@ -5691,7 +5694,9 @@
   <translation tag="Turn Endless Spool on, then set the Backup Gate" es="Active la bobina infinita y luego configure el Gate de respaldo"/>
   <translation tag="Turn LED off when the print ends" es="Apagar el LED al terminar la impresión"/>
   <translation tag="Turn Off" es="Apagar"/>
+  <translation tag="Turn Off Code" es="Desactivar código"/>
   <translation tag="Turn Off LEDs" es="Apagar los LED"/>
+  <translation tag="Turn Off Pairing Code?" es="¿Desactivar el código de emparejamiento?"/>
   <translation tag="Turn Off Toolhead LED" es="Apagar el LED del cabezal"/>
   <translation tag="Turn Off WiFi?" es="¿Desactivar WiFi?"/>
   <translation tag="Turn On" es="Encender"/>
@@ -5707,6 +5712,7 @@
   <translation tag="Turn on the lights your light buttons control" es="Enciende las luces que controlan tus botones de luz"/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" es="Apagar el calentador del extrusor al terminar una carga o descarga"/>
   <translation tag="Turn the nozzle heater off first" es="Apague primero el calentador de la boquilla"/>
+  <translation tag="Turn the pairing code off on the printer&apos;s own screen." es="Desactiva el código de emparejamiento en la propia pantalla de la impresora."/>
   <translation tag="Turn the picture to match how the screen is mounted. Applies after restart." es="Gira la imagen para que coincida con el montaje de la pantalla. Se aplica tras reiniciar."/>
   <translation tag="Turn the printer&apos;s lights on or off" es="Encender o apagar las luces"/>
   <translation tag="Two belt paths" es="Dos recorridos de correa"/>

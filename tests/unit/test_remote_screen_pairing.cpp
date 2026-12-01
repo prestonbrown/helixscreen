@@ -72,23 +72,24 @@ TEST_CASE("check_touch_request gates control, CSRF, origin and pairing",
           "[remote_screen][control]") {
     const std::string json = "application/json";
     const std::string host = "192.168.1.9:7130";
-    CHECK(check_touch_request(false, false, json, "1", "", host, "", false) ==
+    CHECK(check_touch_request(false, false, json, "1", "", host, "", TouchPairing::NotPaired) ==
           TouchGate::ControlOff);
-    CHECK(check_touch_request(true, false, "text/plain", "1", "", host, "", false) ==
-          TouchGate::BadContentType);
-    CHECK(check_touch_request(true, false, json, "", "", host, "", false) ==
+    CHECK(check_touch_request(true, false, "text/plain", "1", "", host, "",
+                              TouchPairing::NotPaired) == TouchGate::BadContentType);
+    CHECK(check_touch_request(true, false, json, "", "", host, "", TouchPairing::NotPaired) ==
           TouchGate::MissingHeader);
-    CHECK(check_touch_request(true, false, json, "1", "http://evil.example", host, "", false) ==
-          TouchGate::OriginMismatch);
-    CHECK(check_touch_request(true, true, json, "1", "http://" + host, host, "", false) ==
-          TouchGate::NotPaired);
-    CHECK(check_touch_request(true, true, json, "1", "http://" + host, host, "", true) ==
-          TouchGate::Allowed);
+    CHECK(check_touch_request(true, false, json, "1", "http://evil.example", host, "",
+                              TouchPairing::NotPaired) == TouchGate::OriginMismatch);
+    CHECK(check_touch_request(true, true, json, "1", "http://" + host, host, "",
+                              TouchPairing::NotPaired) == TouchGate::NotPaired);
+    CHECK(check_touch_request(true, true, json, "1", "http://" + host, host, "",
+                              TouchPairing::Paired) == TouchGate::Allowed);
     // Behind nginx, auth_request already decided: no cookie needed.
-    CHECK(check_touch_request(true, false, json, "1", "", host, "", false) == TouchGate::Allowed);
+    CHECK(check_touch_request(true, false, json, "1", "", host, "", TouchPairing::NotPaired) ==
+          TouchGate::Allowed);
     // A charset parameter on the content type is still JSON.
     CHECK(check_touch_request(true, false, "application/json; charset=utf-8", "1", "", host, "",
-                              false) == TouchGate::Allowed);
+                              TouchPairing::NotPaired) == TouchGate::Allowed);
 }
 
 TEST_CASE("a forwarded host counts for the origin check only behind nginx",
@@ -120,25 +121,96 @@ TEST_CASE("a forwarded host counts for the origin check only behind nginx",
     }
     SECTION("through nginx, an Origin naming the forwarded host is accepted") {
         const std::string fwd = trusted_forwarded_host(true, "proxy.example", "");
-        CHECK(check_touch_request(true, false, json, "1", origin, host, fwd, false) ==
-              TouchGate::Allowed);
+        CHECK(check_touch_request(true, false, json, "1", origin, host, fwd,
+                                  TouchPairing::NotPaired) == TouchGate::Allowed);
         // Any other origin is still refused.
         CHECK(check_touch_request(true, false, json, "1", "https://evil.example", host, fwd,
-                                  false) == TouchGate::OriginMismatch);
+                                  TouchPairing::NotPaired) == TouchGate::OriginMismatch);
     }
     SECTION("a direct request with a mismatched Origin is refused whatever it forwards") {
         const std::string fwd = trusted_forwarded_host(false, "proxy.example", "");
-        CHECK(check_touch_request(true, true, json, "1", origin, host, fwd, true) ==
+        CHECK(check_touch_request(true, true, json, "1", origin, host, fwd, TouchPairing::Paired) ==
               TouchGate::OriginMismatch);
     }
     SECTION("through nginx without forwarding headers the mismatch is still refused") {
-        CHECK(check_touch_request(true, false, json, "1", origin, host, "", false) ==
-              TouchGate::OriginMismatch);
+        CHECK(check_touch_request(true, false, json, "1", origin, host, "",
+                                  TouchPairing::NotPaired) == TouchGate::OriginMismatch);
     }
     SECTION("an accepted forwarded origin on the LAN still needs pairing") {
-        CHECK(check_touch_request(true, true, json, "1", origin, host, "proxy.example", false) ==
-              TouchGate::NotPaired);
+        CHECK(check_touch_request(true, true, json, "1", origin, host, "proxy.example",
+                                  TouchPairing::NotPaired) == TouchGate::NotPaired);
     }
+}
+
+TEST_CASE("host_addresses_device: the printer's own addresses only",
+          "[remote_screen][control][pairing_off]") {
+    const std::string own = "voron";
+    SECTION("IP literals, localhost and the device's own names, port or not") {
+        for (const char* host :
+             {"192.168.1.9", "192.168.1.9:7130", "10.0.0.2:80", "[fe80::1]", "[::1]:7130",
+              "[2001:db8::5]:8080", "localhost", "LOCALHOST:7130", "voron", "Voron:7130",
+              "voron.local", "VORON.LOCAL:7130", "voron.local.", "localhost."}) {
+            CAPTURE(host);
+            CHECK(host_addresses_device(host, own));
+        }
+    }
+    SECTION("a domain name, which a DNS-rebinding page sends, is refused") {
+        for (const char* host :
+             {"evil.example", "evil.example:7130", "192.168.1.9.evil.example", "voron.evil.example",
+              "voron.local.evil.example", "evilvoron.local", "voron.lan", "printer.home.arpa",
+              "localhost.evil.example", "other.local"}) {
+            CAPTURE(host);
+            CHECK_FALSE(host_addresses_device(host, own));
+        }
+    }
+    SECTION("malformed Host values are refused") {
+        for (const char* host :
+             {"", "   ", ":7130", "[::1", "[::1]x", "[::1]:", "[not-ip]", "fe80::1",
+              "192.168.1.9:port", "192.168.1.9:123456", "192.168.1.9:7130:1", "1.2.3"}) {
+            CAPTURE(host);
+            CHECK_FALSE(host_addresses_device(host, own));
+        }
+    }
+    SECTION("a fully qualified device name also answers to its first label .local") {
+        CHECK(host_addresses_device("voron.lan", "voron.lan"));
+        CHECK(host_addresses_device("voron.local", "voron.lan"));
+        CHECK_FALSE(host_addresses_device("lan.local", "voron.lan"));
+    }
+    SECTION("without a device name only addresses and localhost pass") {
+        CHECK(host_addresses_device("192.168.1.9", ""));
+        CHECK(host_addresses_device("localhost", ""));
+        CHECK_FALSE(host_addresses_device(".local", ""));
+        CHECK_FALSE(host_addresses_device("voron", ""));
+    }
+}
+
+TEST_CASE("touch_pairing: a token always counts; without one, pairing off needs the device's "
+          "own address",
+          "[remote_screen][control][pairing_off]") {
+    CHECK(touch_pairing(true, true, "evil.example", "voron") == TouchPairing::Paired);
+    CHECK(touch_pairing(false, true, "evil.example", "voron") == TouchPairing::Paired);
+    CHECK(touch_pairing(true, false, "192.168.1.9", "voron") == TouchPairing::NotPaired);
+    CHECK(touch_pairing(false, false, "192.168.1.9:7130", "voron") == TouchPairing::Paired);
+    CHECK(touch_pairing(false, false, "voron.local", "voron") == TouchPairing::Paired);
+    CHECK(touch_pairing(false, false, "evil.example:7130", "voron") ==
+          TouchPairing::HostNotAllowed);
+}
+
+TEST_CASE("check_touch_request: a refused Host is its own verdict, after the cross-site checks",
+          "[remote_screen][control][pairing_off]") {
+    const std::string json = "application/json";
+    // A rebound page: same-origin, so Origin matches Host and it may set any header.
+    const std::string host = "evil.example:7130";
+    const std::string origin = "http://evil.example:7130";
+    CHECK(check_touch_request(true, true, json, "1", origin, host, "",
+                              TouchPairing::HostNotAllowed) == TouchGate::HostNotAllowed);
+    // Cross-site rules still come first with pairing off.
+    CHECK(check_touch_request(true, true, json, "1", "http://other.example", "192.168.1.9:7130", "",
+                              TouchPairing::Paired) == TouchGate::OriginMismatch);
+    CHECK(check_touch_request(true, true, "text/plain", "1", "", "192.168.1.9:7130", "",
+                              TouchPairing::Paired) == TouchGate::BadContentType);
+    CHECK(check_touch_request(true, true, json, "", "", "192.168.1.9:7130", "",
+                              TouchPairing::Paired) == TouchGate::MissingHeader);
 }
 
 TEST_CASE("pairing: right code mints a token that is_paired accepts; wrong code does not",
