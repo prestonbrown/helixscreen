@@ -429,6 +429,12 @@ Fixture ctor **and** dtor call `reset_all()`. Cross-test leaks through `UpdateQu
 ratcheted by `scripts/check_update_queue_leaks.py` — if you add a test that queues callbacks
 without draining, the nightly leak gate will name it.
 
+An environment variable or a working directory a case leaves changed is put back by the
+isolation listener (`tests/unit/test_isolation_listener.cpp`), reported as
+`[ISOLATION-LEAK] ... did not restore`, and fails the sweep and the nightly
+(`scripts/check_env_leaks.py`): take a `helix::ScopedEnv` (`test_helpers/scoped_env.h`) for
+each variable the case sets, and `chdir()` back from where the case started.
+
 The theme goes back too. A case may flip dark mode, apply another theme, turn glass on or
 start a preview; `restore_theme()` puts all of it back to what the first theme init
 established, from `LVGLTestFixture`'s destructor. A case that fails between two

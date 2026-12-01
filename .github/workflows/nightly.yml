@@ -798,6 +798,12 @@ jobs:
           --baseline scripts/update_queue_leak_baseline.txt \
           unsharded.log
 
+    - name: Environment leak gate
+      # Any case that left an environment variable or the working directory
+      # changed is named above by the isolation listener, which put it back.
+      if: always()
+      run: python3 scripts/check_env_leaks.py unsharded.log
+
     - name: Upload unsharded log
       if: always()
       uses: actions/upload-artifact@v7
