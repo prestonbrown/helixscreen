@@ -2045,7 +2045,7 @@ bool AmsBackendAd5xIfs::can_unload_from_toolhead(int slot_index) const {
 
 PathSegment AmsBackendAd5xIfs::get_filament_segment() const {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (head_filament_) {
+    if (head_reads_loaded_locked()) {
         return PathSegment::NOZZLE;
     }
     if (ifs_answering() && active_tool_ >= 0 && active_tool_ < kToolMapSize) {
@@ -2884,6 +2884,11 @@ AmsError AmsBackendAd5xIfs::do_cancel() {
     if (!running_) {
         return AmsErrorHelper::not_connected(std::string(backend_log_tag()) +
                                              " backend not started");
+    }
+    // The rule the Cancel button follows: a Z-Mod filament change owns the
+    // action, and its own macro is moving filament that IFS_UNLOCK would cut.
+    if (!can_cancel_operation()) {
+        return AmsErrorHelper::busy("a Z-Mod filament change");
     }
 
     // IFS_UNLOCK to abort current operation; the module's abort is IFS_STOP

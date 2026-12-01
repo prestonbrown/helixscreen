@@ -1802,6 +1802,15 @@ void AmsState::refresh_fault_cause() {
     }
 }
 
+std::optional<ErrorEvent> AmsState::standing_fault_for(const ErrorEvent& shown) const {
+    auto standing = standing_fault();
+    if (!standing || standing->source == ErrorSource::GENERIC || standing->source != shown.source ||
+        standing->code != shown.code) {
+        return std::nullopt;
+    }
+    return standing;
+}
+
 std::optional<ErrorEvent> AmsState::standing_fault() const {
     const AmsBackend* backend = get_backend();
     if (!backend) {

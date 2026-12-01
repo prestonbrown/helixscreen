@@ -436,6 +436,16 @@ class AmsState {
     [[nodiscard]] std::optional<ErrorEvent> standing_fault() const;
 
     /**
+     * @brief standing_fault() when it is the fault @p shown describes
+     *
+     * The same fault: raised by the filament system (a source of its own, not
+     * GENERIC, which other surfaces raise under) with the same source and code.
+     * Its text can differ, since the standing copy may carry its cause or a
+     * note the dialog was built without. Main thread only.
+     */
+    [[nodiscard]] std::optional<ErrorEvent> standing_fault_for(const ErrorEvent& shown) const;
+
+    /**
      * @brief Bring fault_cause() up to the fault standing now
      *
      * AmsState's own observers do this; a reader whose observer on the same

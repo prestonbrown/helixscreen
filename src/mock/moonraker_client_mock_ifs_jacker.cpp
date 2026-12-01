@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstdlib>
 #include <string>
 #include <string_view>
@@ -85,6 +86,12 @@ void MoonrakerClientMock::Impl::init_ifs_jacker_from_env() {
     if (const char* offline = std::getenv("HELIX_MOCK_IFS_OFFLINE")) {
         ifs_jacker_offline_ = std::string_view(offline) == "1";
     }
+    if (const char* after = std::getenv("HELIX_MOCK_IFS_OFFLINE_AFTER_MS")) {
+        if (const auto ms = text_io::parse_leading<int>(after); ms && *ms >= 0) {
+            ifs_jacker_offline_at_ =
+                std::chrono::steady_clock::now() + std::chrono::milliseconds(*ms);
+        }
+    }
     if (is_mock_zmod_ifs_stock()) {
         // The stock IFS: four full ports, port 1 in the head.
         ifs_jacker_ports_ = 4;
@@ -113,7 +120,10 @@ nlohmann::json MoonrakerClientMock::Impl::ifs_jacker_zmod_ifs_json() const {
         ports.push_back((presence & (1u << i)) != 0);
     }
     // Shape of zmod_ifs.get_status(): the IFS_STATUS keys plus color_limit.
-    return json{{"available", !ifs_jacker_offline_},
+    const bool offline =
+        ifs_jacker_offline_ ||
+        (ifs_jacker_offline_at_ && std::chrono::steady_clock::now() >= *ifs_jacker_offline_at_);
+    return json{{"available", !offline},
                 {"color_limit", ifs_jacker_ports_},
                 {"State", 5},
                 {"Ports", std::move(ports)},
