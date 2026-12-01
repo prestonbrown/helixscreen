@@ -827,7 +827,9 @@ take_lock() { # <lock file name> <what it guards> <holder note>
         exec 7<&"${LOCKER[0]}" 8>&"${LOCKER[1]}"
         # hold is defined before it is called on the script's last line, so bash
         # has read the whole script by then and its read gets the JOB line.
-        cat >&8 <<LOCK
+        # A connection that left already has no reader for the script: its write
+        # fails where SIGPIPE is ignored, and the read below reports the lock lost.
+        ( trap '' PIPE; cat >&8 <<LOCK
 set -eu
 mkdir -p "$JOB_DIR"
 ATTEMPT="$JOB_DIR/attempt"
@@ -883,6 +885,7 @@ hold() {
 }
 hold
 LOCK
+        ) || true
         while IFS= read -r line <&7; do
             [ "$line" = LOCKED ] && return 0
             printf '%s\n' "$line"
