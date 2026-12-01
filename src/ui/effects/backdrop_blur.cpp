@@ -12,6 +12,7 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <cstdlib>
 #include <cstring>
 #include <vector>
 
@@ -885,9 +886,23 @@ lv_obj_t* create_darkened_backdrop(lv_obj_t* parent, lv_opa_t dim_opacity) {
         return nullptr;
     }
 
+    // Measurement spike: HELIX_SNAPSHOT_BACKDROPS=0 selects the live dim layer.
+    static const bool s_env_applied = [] {
+        const char* v = std::getenv("HELIX_SNAPSHOT_BACKDROPS");
+        if (v && v[0] == '0') {
+            s_snapshot_backdrops = false;
+        }
+        spdlog::info("[Backdrop Darken] HELIX_SNAPSHOT_BACKDROPS={} -> {}", v ? v : "(unset)",
+                     s_snapshot_backdrops ? "snapshot" : "dim layer");
+        return true;
+    }();
+    (void)s_env_applied;
+
     if (!s_snapshot_backdrops) {
+        spdlog::info("[Backdrop Darken] Path: dim layer");
         return create_dim_layer(parent, dim_opacity);
     }
+    spdlog::info("[Backdrop Darken] Path: snapshot");
 
     // A 16-bit display snapshots in its own format: half the memory of ARGB8888
     // (768KB rather than 1.5MB at 800x480) and a plain copy to draw. The
