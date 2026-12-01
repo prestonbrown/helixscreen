@@ -56,6 +56,7 @@ All relative to the mount (`/helixscreen/screen/` behind nginx, `/` on the LAN p
 | `GET /` | The page |
 | `POST touch` | `{type: down|move|up, x, y}` in image pixels |
 | `POST pair` | `{code}` → the pairing cookie |
+| `GET setup/`, `setup/api/layout` | Web Setup (docs/devel/plans/2026-11-30-web-setup-design.md): page files public, API paired only; POSTs pass the touch cross-site checks without needing control |
 
 ## Control
 

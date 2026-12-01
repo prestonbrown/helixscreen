@@ -8,6 +8,7 @@
 #include "hv/HttpServer.h"
 #include "json_utils.h"
 #include "remote_screen_server_sink.h"
+#include "web_setup_layout.h"
 
 #include <spdlog/spdlog.h>
 
@@ -34,6 +35,21 @@ constexpr const char* kStreamBoundary = "helixframe";
 std::string forwarded_host(bool lan_mode, HttpRequest* req) {
     return trusted_forwarded_host(!lan_mode, req->GetHeader("X-Forwarded-Host"),
                                   req->GetHeader("Forwarded"));
+}
+
+/// @p path as the response body, or 404 when it cannot be read.
+int serve_file(HttpResponse* resp, const std::string& path, const char* content_type,
+               const char* cache_control) {
+    std::ifstream in(path, std::ios::binary);
+    if (!in) {
+        resp->content_type = TEXT_PLAIN;
+        resp->body = "not found\n";
+        return static_cast<int>(HTTP_STATUS_NOT_FOUND);
+    }
+    resp->headers["Content-Type"] = content_type;
+    resp->headers["Cache-Control"] = cache_control;
+    resp->body.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    return static_cast<int>(HTTP_STATUS_OK);
 }
 } // namespace
 
@@ -201,6 +217,8 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
         return static_cast<int>(HTTP_STATUS_OK);
     });
 
+    register_setup_routes(impl->router);
+
     impl->server.registerHttpService(&impl->router);
     impl->server.setListenFD(fd);
     impl->server.setPort(0); // leave libhv's own Listen() path disabled
@@ -292,6 +310,82 @@ void ScreenHttpServer::run_streams(Impl* impl, SnapshotRateCap cap) {
         impl->streams_cv.wait_for(lock, min_encode_interval(cap, printing),
                                   [impl] { return impl->stopping; });
     }
+}
+
+void ScreenHttpServer::register_setup_routes(hv::HttpService& router) {
+    // Relative links in the page resolve against "setup/", so the bare mount
+    // point sends the browser there (relative too: nginx may have a prefix).
+    router.GET("/setup", [](HttpRequest*, HttpResponse* resp) {
+        resp->headers["Location"] = "setup/";
+        return static_cast<int>(HTTP_STATUS_FOUND);
+    });
+    router.GET("/setup/", [this](HttpRequest*, HttpResponse* resp) {
+        return serve_file(resp, cfg_.setup_dir + "/index.html",
+                          web_setup::static_content_type("index.html"), "no-cache");
+    });
+    // One path segment: a name with a '/' never reaches this route.
+    router.GET("/setup/:file", [this](HttpRequest* req, HttpResponse* resp) {
+        const std::string name = req->GetParam("file");
+        const char* type = web_setup::static_content_type(name);
+        if (!type) {
+            resp->content_type = TEXT_PLAIN;
+            resp->body = "not found\n";
+            return static_cast<int>(HTTP_STATUS_NOT_FOUND);
+        }
+        return serve_file(resp, cfg_.setup_dir + "/" + name, type, "no-cache");
+    });
+    router.GET("/setup/fonts/mdi.ttf", [this](HttpRequest*, HttpResponse* resp) {
+        return serve_file(resp, cfg_.font_dir + "/materialdesignicons-webfont.ttf", "font/ttf",
+                          "max-age=86400");
+    });
+    router.GET("/setup/fonts/helix-custom-icons.ttf", [this](HttpRequest*, HttpResponse* resp) {
+        return serve_file(resp, cfg_.font_dir + "/helix-custom-icons.ttf", "font/ttf",
+                          "max-age=86400");
+    });
+
+    router.GET("/setup/api/layout", [this](HttpRequest* req, HttpResponse* resp) {
+        return setup_api(req, resp, SetupRoute::GetLayout);
+    });
+    router.POST("/setup/api/layout", [this](HttpRequest* req, HttpResponse* resp) {
+        return setup_api(req, resp, SetupRoute::ApplyLayout);
+    });
+    router.POST("/setup/api/layout/revert", [this](HttpRequest* req, HttpResponse* resp) {
+        return setup_api(req, resp, SetupRoute::RevertLayout);
+    });
+}
+
+int ScreenHttpServer::setup_api(HttpRequest* req, HttpResponse* resp, SetupRoute route) {
+    resp->headers["Cache-Control"] = "no-store";
+    // A settings read can return what the browser must not see unpaired, so every
+    // API route needs a paired browser, reads included.
+    if (!request_paired(req)) {
+        return static_cast<int>(HTTP_STATUS_UNAUTHORIZED);
+    }
+    if (route != SetupRoute::GetLayout) {
+        // touch's cross-site rules; Web Setup is not remote control, so control is
+        // not asked for (true).
+        const TouchGate gate =
+            check_touch_request(true, cfg_.lan_mode, req->GetHeader("Content-Type"),
+                                req->GetHeader("X-Helix-Touch"), req->GetHeader("Origin"),
+                                req->GetHeader("Host"), forwarded_host(cfg_.lan_mode, req), true);
+        if (gate != TouchGate::Allowed) {
+            spdlog::debug("[RemoteScreen] setup request refused ({})", static_cast<int>(gate));
+            return static_cast<int>(HTTP_STATUS_FORBIDDEN);
+        }
+    }
+    if (!hooks_.web_setup) {
+        resp->headers["Retry-After"] = "1";
+        return static_cast<int>(HTTP_STATUS_SERVICE_UNAVAILABLE);
+    }
+    const SetupReply reply = hooks_.web_setup(route, req->body);
+    if (!reply.body.empty()) {
+        resp->content_type = APPLICATION_JSON;
+        resp->body = reply.body;
+    }
+    if (reply.status == static_cast<int>(HTTP_STATUS_SERVICE_UNAVAILABLE)) {
+        resp->headers["Retry-After"] = "1";
+    }
+    return reply.status;
 }
 
 bool ScreenHttpServer::request_paired(HttpRequest* req) const {

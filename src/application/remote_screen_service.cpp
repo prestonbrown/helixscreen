@@ -3,11 +3,16 @@
 
 #include "remote_screen_service.h"
 
+#include "ui_panel_home.h"
+
 #include "app_globals.h"
+#include "config.h"
 #include "core/data_root_resolver.h"
 #include "core/observer_factory.h"
 #include "core/timer_guard.h"
 #include "core/update_queue.h"
+#include "helix_version.h"
+#include "panel_widget_manager.h"
 #include "printer_state.h"
 #include "remote_pointer.h"
 #include "remote_screen_http_server.h"
@@ -15,13 +20,16 @@
 #include "remote_screen_server_sink.h"
 #include "remote_screen_settings_manager.h"
 #include "remote_screen_webcam.h"
+#include "web_setup_layout.h"
 
 #include <spdlog/spdlog.h>
 
+#include <condition_variable>
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <future>
+#include <mutex>
 
 namespace helix {
 
@@ -34,6 +42,41 @@ constexpr auto kTouchSampleWait = std::chrono::seconds(2);
 constexpr auto kTouchWaitSlice = std::chrono::milliseconds(20);
 /// Handed back by the UI thread when there is no display to point at.
 constexpr uint64_t kNoPointer = UINT64_MAX;
+/// How long a Web Setup request waits for the UI thread's answer. An apply rebuilds
+/// home, which takes seconds of UI thread on a slow board.
+constexpr auto kSetupWait = std::chrono::seconds(15);
+constexpr const char* kHomePanelId = "home";
+
+/// A Web Setup answer handed from the UI thread to the waiting HTTP thread. Owned by
+/// both, so a request that gave up leaves the queued work safe to run.
+struct SetupHandoff {
+    std::mutex mutex;
+    std::condition_variable cv;
+    bool done = false;
+    SetupReply reply;
+};
+
+std::unique_ptr<web_setup::LayoutEndpoint> make_web_setup() {
+    web_setup::LayoutEndpoint::Env env;
+    env.home_config = []() -> PanelWidgetConfig* {
+        return &PanelWidgetManager::instance().get_widget_config(kHomePanelId);
+    };
+    env.settings = [] { return Config::get_instance(); };
+    env.would_close_ui = [] { return home_rebuild_would_close_ui(); };
+    env.rebuild = [] { PanelWidgetManager::instance().notify_config_changed(kHomePanelId); };
+    env.printing = [] { return RemoteScreenService::instance().printing(); };
+    env.screen_size = []() -> std::pair<int, int> {
+        lv_display_t* disp = lv_display_get_default();
+        if (!disp) {
+            return {0, 0};
+        }
+        return {lv_display_get_horizontal_resolution(disp),
+                lv_display_get_vertical_resolution(disp)};
+    };
+    env.gated = [](const PanelWidgetDef& def) { return widget_hardware_gated(def); };
+    env.app_version = helix_version();
+    return std::make_unique<web_setup::LayoutEndpoint>(std::move(env));
+}
 } // namespace
 
 bool remote_screen_firmware_provides() {
@@ -181,6 +224,12 @@ void RemoteScreenService::apply_server() {
     hooks.is_printing = [this] { return printing_.load(); };
     hooks.apply_touch = [this](const TouchEvent& e) { return apply_touch(e); };
     hooks.pairing = pairing_;
+    hooks.web_setup = [this](SetupRoute route, const std::string& body) {
+        return run_web_setup(route, body);
+    };
+    if (!web_setup_) {
+        web_setup_ = make_web_setup();
+    }
 
     ScreenServerConfig cfg;
     cfg.bind_host = lan_mode ? "0.0.0.0" : "127.0.0.1";
@@ -188,6 +237,8 @@ void RemoteScreenService::apply_server() {
     cfg.control_allowed = settings.get_control();
     cfg.lan_mode = lan_mode;
     cfg.page_path = asset_path("assets/remote_screen/index.html");
+    cfg.setup_dir = asset_path("assets/web/setup");
+    cfg.font_dir = asset_path("assets/fonts");
 
     auto server = std::make_unique<ScreenHttpServer>(store_, hooks);
     if (!server->start(cfg)) {
@@ -217,6 +268,9 @@ void RemoteScreenService::housekeeping_tick(std::chrono::steady_clock::time_poin
     }
     RemoteScreenSettingsManager::instance().set_control_active(
         serving_.load() && remote_control_active(touch_session_.last_event(), now));
+    if (web_setup_) {
+        web_setup_->tick();
+    }
 }
 
 void RemoteScreenService::stop_server() {
@@ -227,6 +281,9 @@ void RemoteScreenService::stop_server() {
     }
     cancel_housekeeping_timer();
     touch_session_.reset();
+    if (web_setup_) {
+        web_setup_->drop_pending();
+    }
     RemoteScreenSettingsManager::instance().set_control_active(false);
     if (remote::RemotePointer::instance().pressed()) {
         auto& ptr = remote::RemotePointer::instance();
@@ -279,6 +336,33 @@ bool RemoteScreenService::apply_touch(const TouchEvent& e) {
     return remote::RemotePointer::instance().wait_for_samples(before, kTouchSampleWait, [this] {
         return serving_.load();
     }) == remote::RemotePointer::WaitResult::Sampled;
+}
+
+SetupReply RemoteScreenService::run_web_setup(SetupRoute route, const std::string& body) {
+    auto handoff = std::make_shared<SetupHandoff>();
+    ui::queue_update("remote_screen::web_setup", [handoff, route, body] {
+        auto& self = RemoteScreenService::instance();
+        SetupReply reply{503, {}};
+        if (self.serving_.load() && self.web_setup_) {
+            reply = self.web_setup_->handle(route, body);
+        }
+        std::lock_guard<std::mutex> lock(handoff->mutex);
+        handoff->reply = std::move(reply);
+        handoff->done = true;
+        handoff->cv.notify_all();
+    });
+    // Waited in slices so stop_server(), which joins this thread from the UI thread,
+    // is never held for the whole wait by a queue only the UI thread can drain.
+    const auto deadline = std::chrono::steady_clock::now() + kSetupWait;
+    std::unique_lock<std::mutex> lock(handoff->mutex);
+    while (!handoff->done) {
+        if (!serving_.load() || std::chrono::steady_clock::now() >= deadline) {
+            spdlog::warn("[RemoteScreen] Web Setup request got no answer from the UI thread");
+            return {503, {}};
+        }
+        handoff->cv.wait_for(lock, kTouchWaitSlice);
+    }
+    return handoff->reply;
 }
 
 void RemoteScreenService::cancel_housekeeping_timer() {

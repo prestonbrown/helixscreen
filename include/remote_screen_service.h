@@ -6,6 +6,7 @@
 #include "core/observer_guard.h"
 #include "lvgl/lvgl.h"
 #include "remote_screen_control.h"
+#include "remote_screen_http_server.h"
 
 #include <atomic>
 #include <chrono>
@@ -17,7 +18,9 @@ namespace helix {
 class PairingStore;
 class RemoteScreenManager;
 class ScreenFrameStore;
-class ScreenHttpServer;
+namespace web_setup {
+class LayoutEndpoint;
+}
 
 /// The firmware already runs a screen server of its own (a platform hook exported
 /// HELIX_REMOTE_SCREEN=firmware, or set up the fb0 mirror it serves from).
@@ -78,12 +81,16 @@ class RemoteScreenService {
     /// HTTP thread: hand @p e to the UI thread's synthetic pointer and wait until
     /// LVGL has sampled it.
     bool apply_touch(const TouchEvent& e);
+    /// HTTP thread: run a Web Setup API request on the UI thread and wait for its answer.
+    SetupReply run_web_setup(SetupRoute route, const std::string& body);
 
     std::shared_ptr<ScreenFrameStore> store_;
     std::unique_ptr<ScreenHttpServer> server_;
     bool lan_mode_ = false;
     bool sink_attached_ = false;
     std::shared_ptr<PairingStore> pairing_;
+    /// Web Setup's layout routes; UI thread only.
+    std::unique_ptr<web_setup::LayoutEndpoint> web_setup_;
     TouchSession touch_session_;
     /// Read by HTTP handlers; false before the server stops so a waiting touch returns.
     std::atomic<bool> serving_{false};

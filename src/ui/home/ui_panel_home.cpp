@@ -5,6 +5,7 @@
 
 #include "ui_callback_helpers.h"
 #include "ui_carousel.h"
+#include "ui_context_menu.h"
 #include "ui_drag_surface.h"
 #include "ui_event_safety.h"
 #include "ui_fonts.h"
@@ -875,6 +876,17 @@ void HomePanel::populate_widgets(bool force) {
     update_populated_pages_subject();
 }
 
+bool HomePanel::widget_overlay_open() const {
+    for (const auto& page : pages_) {
+        for (const auto& w : page.widgets) {
+            if (w && w->has_overlay_open()) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 void HomePanel::setup_widget_gate_observers() {
     auto& mgr = helix::PanelWidgetManager::instance();
     // Gate observer rebuilds are the only path that benefits from the
@@ -888,15 +900,10 @@ void HomePanel::setup_widget_gate_observers() {
             spdlog::debug("[{}] Skipping gate rebuild during edit mode", get_name());
             return;
         }
-        // Skip if any widget on any page has a fullscreen overlay open
-        for (const auto& page : pages_) {
-            for (const auto& w : page.widgets) {
-                if (w && w->has_overlay_open()) {
-                    spdlog::debug("[{}] Skipping gate rebuild while widget '{}' has overlay open",
-                                  get_name(), w->id());
-                    return;
-                }
-            }
+        if (widget_overlay_open()) {
+            spdlog::debug("[{}] Skipping gate rebuild while a widget has its overlay open",
+                          get_name());
+            return;
         }
         // A live default rearranged by this change can keep the same widget
         // list, which the unforced path would read as nothing to do.
@@ -1327,4 +1334,9 @@ void HomePanel::request_delete_edit_page() {
 
 HomePanel& get_global_home_panel() {
     return helix::lazy_global<HomePanel>("HomePanel", get_printer_state(), nullptr);
+}
+
+bool home_rebuild_would_close_ui() {
+    return !ModalStack::instance().empty() || helix::ui::ContextMenu::active() ||
+           get_global_home_panel().widget_overlay_open();
 }

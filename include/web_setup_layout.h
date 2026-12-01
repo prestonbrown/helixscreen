@@ -1,0 +1,135 @@
+// Copyright (C) 2026 356C LLC
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#pragma once
+
+#include "home_layout_share.h"
+#include "panel_widget_registry.h"
+#include "remote_screen_http_server.h"
+
+#include <functional>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "hv/json.hpp" // JSON_HPP_OK: ParsedLayout and the pending op hold json by value
+
+namespace helix {
+
+class Config;
+class PanelWidgetConfig;
+
+/// Web Setup's home layout API (docs/devel/plans/2026-11-30-web-setup-design.md,
+/// "Phase 1 wire contract"). Spans and positions on the wire are grid tracks.
+namespace web_setup {
+
+/// Settings key, under the active printer's node (Config::df()), holding the
+/// layout the last web apply replaced, as a home_layout::build_payload value.
+inline constexpr const char* kRevertKey = "home_layout_revert";
+
+/// The wire id of a catalog category ("print_status", "plugins").
+const char* category_id(WidgetCategory category);
+
+/// Everything GET api/layout reports besides the registry, which it reads itself.
+struct SchemaInputs {
+    std::string app_version;
+    int screen_w = 0;
+    int screen_h = 0;
+    int cols = 0;
+    int rows = 0;
+    bool edit_session_open = false;
+    bool printing = false;
+    bool can_revert = false;
+    bool apply_pending = false;
+    /// PanelWidgetConfig::published_pages().
+    nlohmann::json published_pages;
+    /// True when this printer lacks the hardware @p def needs; null reads as available.
+    std::function<bool(const PanelWidgetDef&)> gated;
+};
+
+/// The GET api/layout body: the screen, the grid, the widget catalog from the
+/// registry (runtime definitions included) and the current pages.
+nlohmann::json build_schema(const SchemaInputs& in);
+
+/// A POST api/layout body (`{"grid":{"cols","rows"},"main_page_index","pages"}`) as
+/// a layout that keeps its screen-scoped widgets, or nullopt with @p error set to
+/// why it is malformed.
+std::optional<home_layout::ParsedLayout> parse_apply_body(const std::string& body,
+                                                          std::string& error);
+
+/// The requested widgets the device did not seat as asked. A requested placed
+/// widget (enabled, col and row >= 0) that is not placed on any result page is
+/// dropped; one placed with another span is resized; one on another page or
+/// cell is moved. Both arguments are `pages` arrays; ids are listed once.
+struct PlacementDiff {
+    std::vector<std::string> moved;
+    std::vector<std::string> resized;
+    std::vector<std::string> dropped;
+};
+PlacementDiff diff_placements(const nlohmann::json& requested_pages,
+                              const nlohmann::json& result_pages);
+
+/// The content type to serve a file of the setup page as, or nullptr when @p name
+/// is not one: a plain name of [A-Za-z0-9._-] with no "..", ending .html, .js,
+/// .css or .svg.
+const char* static_content_type(const std::string& name);
+
+/**
+ * @brief The layout routes, run on the UI thread.
+ *
+ * Everything it touches (the home PanelWidgetConfig, settings, the home panel)
+ * belongs to the UI thread; the screen server hands requests here through
+ * ui::queue_update. An apply that would rebuild home under an open modal,
+ * picker or widget overlay is held (202) and run by tick() once it closes;
+ * a newer apply or revert replaces it.
+ */
+class LayoutEndpoint {
+  public:
+    struct Env {
+        /// The home panel's config, or null when there is none yet.
+        std::function<PanelWidgetConfig*()> home_config;
+        /// settings.json, holding the revert slot.
+        std::function<Config*()> settings;
+        /// Rebuilding home now would close something the user has open.
+        std::function<bool()> would_close_ui;
+        /// Rebuild home from its saved config.
+        std::function<void()> rebuild;
+        std::function<bool()> printing;
+        /// Logical display size.
+        std::function<std::pair<int, int>()> screen_size;
+        std::function<bool(const PanelWidgetDef&)> gated;
+        std::string app_version;
+    };
+
+    explicit LayoutEndpoint(Env env);
+
+    SetupReply handle(SetupRoute route, const std::string& body);
+    /// Run the held apply or revert once nothing on screen would close under it.
+    void tick();
+    /// Forget a held apply or revert (the server stopped).
+    void drop_pending();
+    bool pending() const {
+        return pending_.has_value();
+    }
+
+  private:
+    enum class OpKind { Apply, Revert };
+    struct Op {
+        OpKind kind;
+        std::optional<home_layout::ParsedLayout> layout; ///< Apply only.
+    };
+
+    SetupReply get_layout();
+    SetupReply submit(Op op);
+    SetupReply run(const Op& op);
+    std::string revert_path(Config& config) const;
+    bool can_revert(Config& config) const;
+    void set_revert_slot(Config& config, const nlohmann::json& value);
+
+    Env env_;
+    std::optional<Op> pending_;
+};
+
+} // namespace web_setup
+} // namespace helix

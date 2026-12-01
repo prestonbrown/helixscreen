@@ -211,9 +211,22 @@ management, uploaded sounds and images, read-only calibration and hardware-healt
 
 ## Left to the builder
 
-- Exact JSON field names for the catalog and the apply result.
-- Where the revert slot lives in `settings.json`.
-- Icon font serving (whole font or a subset).
+- Exact JSON field names for the catalog and the apply result: as in the contract above.
+  `codepoint` is the glyph itself (UTF-8), `""` when the icon has no mapping. GET also
+  reports `apply_pending` (a 202 apply or revert still waiting); the page polls until it
+  is false. A page removes a widget by sending it back with `enabled: false`: an entry a
+  page omits is appended from the registry, enabled when the widget is default-enabled.
+- Revert slot: `/printers/<id>/home_layout_revert` (`web_setup::kRevertKey`, beside
+  `panel_widgets`), a `home_layout::build_payload` value. A revert empties it.
+- Icon fonts: whole files from `assets/fonts/`. Release archives strip
+  `assets/fonts/*.ttf` (`mk/cross.mk#release-clean-assets`), so the font routes answer 404
+  on an installed device until packaging keeps these two (open).
+- The wait (202): `home_rebuild_would_close_ui()` (`src/ui/home/ui_panel_home.cpp`): a
+  modal, a context menu or picker, or a home widget's own overlay is open. Home widgets
+  close what they opened in `detach()`, which a rebuild calls on every widget, so a
+  rebuild never frees a dialog under the user but does shut it. The held change runs from
+  the screen server's housekeeping tick once that clears, and is dropped if the
+  touchscreen editor opened meanwhile or the server stops.
 - Page layout and styling, within the existing screen page's look.
 
 ## Open
