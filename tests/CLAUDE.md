@@ -295,6 +295,10 @@ second-guessed.
 | `UNEXAMINED` | the run stopped first (`--max-minutes`, default 45, or its parent exited) |
 | `NOT COVERED` | nothing mutates that path (`tests/`, `lib/`, anything outside `src/`, `include/`, `ui_xml/`, `assets/config/`, scripts) |
 
+A mutant green under its filter is asked once more of the `[slow]` cases that
+filter leaves out, so a line only a slow case reaches reads `killed` (with the
+note `[only [slow] cases detected it]`), not `SURVIVED`.
+
 The run answers `CLEAN` only when every hunk it built was mutated and every
 mutant died. Declaration-only skips do not stop a run being `CLEAN`, but they are
 unexamined and the verdict says so: `CLEAN (N hunk(s) not built: declaration-only,
