@@ -112,7 +112,7 @@ PinGate::Env app_pin_env(std::shared_ptr<PairingStore> pairing) {
     };
     env.has_pin = [] { return LockManager::instance().has_pin(); };
     env.attempt_pin = [](const std::string& pin) {
-        return LockManager::instance().attempt_pin(pin);
+        return LockManager::instance().attempt_pin(pin, PinSource::Remote);
     };
     env.pin_epoch = [] { return LockManager::instance().pin_epoch(); };
     env.now = [] { return std::chrono::steady_clock::now(); };

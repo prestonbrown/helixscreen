@@ -307,13 +307,14 @@ Threat check, the lock PIN:
   (`LockManager::pin_epoch()` moves on every `set_pin` and `remove_pin`, and the unlock holds
   only while it is the one it was granted under), Forget Paired Browsers, and the server
   stopping.
-- Guessing: every PIN goes to `LockManager::attempt_pin`, the one count of wrong PINs the
-  device keeps for the lock screen, Settings and Web Setup alike. From the fifth miss on, each
-  miss starts a wait (30 s, doubling, capped at 15 minutes) in which no PIN is checked: the
-  unlock answers 429 with `retry_after` and the PIN unchecked. A right PIN anywhere clears the
-  count, and the count is saved, so a restart re-arms its wait rather than clearing it. A
-  browser guessing therefore slows the owner at the touchscreen too; that is the same rule a
-  remote tap on the lock screen meets. A token's 10th wrong PIN since its last right one
+- Guessing: every PIN goes to `LockManager::attempt_pin` as `PinSource::Remote`, the count
+  of wrong PINs the device keeps for browser input (Web Setup, and a remote tap on the lock
+  screen or in Settings); the touchscreen has a count of its own. From a source's fifth miss
+  on, each miss starts a wait (30 s, doubling, capped at 15 minutes) in which no PIN from
+  that source is checked: the unlock answers 429 with `retry_after` and the PIN unchecked. A
+  right PIN from either source clears both counts, and the counts are saved, so a restart
+  re-arms their waits rather than clearing them. A browser guessing never holds up the owner
+  at the touchscreen. A token's 10th wrong PIN since its last right one
   unpairs it (`PairingStore::revoke`, saved as Forget saves): further guesses need the code
   read off the screen again. What the gate counts for a token goes when it is no longer
   paired, and a refused try is not counted. A body that is not a PIN (not a string, empty,

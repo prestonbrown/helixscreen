@@ -3,6 +3,7 @@
 #include "ui_pin_utils.h"
 
 #include "core/subject.h"
+#include "remote_screen_settings_manager.h"
 
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
@@ -25,6 +26,12 @@ int key_digit(lv_event_t* e) {
         return -1;
     }
     return name[len - 1] - '0';
+}
+
+helix::PinSource pin_input_source() {
+    return helix::RemoteScreenSettingsManager::instance().input_is_remote()
+               ? helix::PinSource::Remote
+               : helix::PinSource::Local;
 }
 
 std::string pin_wait_message(int seconds) {

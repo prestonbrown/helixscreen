@@ -255,7 +255,7 @@ TEST_CASE("web pin: unpairing in the app takes the token out of the pairing stor
     lock.remove_pin();
 }
 
-TEST_CASE("web pin: Web Setup and the lock screen share one count of wrong PINs",
+TEST_CASE("web pin: Web Setup's wrong PINs count as remote, apart from the touchscreen",
           "[web_setup][web_pin][lock]") {
     LockManagerFakeClock clock;
     auto& lock = LockManager::instance();
@@ -265,22 +265,16 @@ TEST_CASE("web pin: Web Setup and the lock screen share one count of wrong PINs"
         "123456", std::vector<std::string>{"tok"}, PairingStore::Persist{})));
     const std::string wrong = json{{"pin", "0000"}}.dump();
 
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < 5; ++i) {
         REQUIRE(gate.unlock("tok", wrong).status == 401);
     }
-    REQUIRE(lock.try_unlock("0000").result == PinAttempt::Result::Wrong);
-    const PinAttempt fifth = lock.try_unlock("0000");
-    CHECK(fifth.result == PinAttempt::Result::Wrong);
-    CHECK(fifth.wait_seconds == 30);
-
+    CHECK(lock.retry_wait_seconds(PinSource::Remote) == 30);
     const SetupReply refused = gate.unlock("tok", json{{"pin", kPin}}.dump());
     CHECK(refused.status == 429);
     CHECK(json::parse(refused.body, nullptr, false)["retry_after"] == 30);
 
-    clock.at += std::chrono::seconds(30);
-    REQUIRE(gate.unlock("tok", json{{"pin", kPin}}.dump()).status == 200);
-    // The right PIN through Web Setup cleared the count the lock screen keeps too.
-    for (int i = 0; i < 4; ++i) {
-        CHECK(lock.try_unlock("0000").wait_seconds == 0);
-    }
+    // The owner at the touchscreen is not held up, and the right PIN there clears the
+    // remote wait too.
+    CHECK(lock.try_unlock(kPin, PinSource::Local).result == PinAttempt::Result::Accepted);
+    CHECK(gate.unlock("tok", json{{"pin", kPin}}.dump()).status == 200);
 }

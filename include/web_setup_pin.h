@@ -38,10 +38,11 @@ inline constexpr size_t kMaxPinChars = 16;
  * a live unlock: granted by `POST setup/api/unlock` with the right PIN, ended by
  * kUnlockIdle without a request, kUnlockMax after it was granted, a changed or removed
  * PIN (LockManager::pin_epoch()), forget(), or a request made after either limit. No
- * PIN set: everything passes. Each PIN goes to LockManager::attempt_pin(), so a wrong one
- * counts toward the same wait as a miss at the lock screen, and while that wait runs the
- * unlock answers 429 with the PIN unchecked. Apart from that, the gate counts each
- * token's wrong PINs only to unpair a token that keeps guessing. The PIN is never logged
+ * PIN set: everything passes. Each PIN goes to LockManager::attempt_pin() as a remote
+ * try, so a wrong one counts toward the device's remote wait (never the touchscreen's),
+ * and while that wait runs the unlock answers 429 with the PIN unchecked. Apart from
+ * that, the gate counts each token's wrong PINs only to unpair a token that keeps
+ * guessing. The PIN is never logged
  * or answered. UI thread only (LockManager is).
  */
 class PinGate {
