@@ -61,7 +61,7 @@ scripts/setup-worktree.sh feature/my-branch  # MAJOR work: .worktrees/, never En
 
 **Several changes or agents at once: one test plan, owned by one session** (helix-ops skill § "Several agents or sessions on one batch").
 
-**Main lands on a train:** cleared branches wait for the next batch (every 2-3 hours, one review and one gate for the batch), except a fix for a crash, a red main or a release blocker. **Network-facing work** (anything a browser, app or LAN host can call) gets a threat check before it is built: who may call it and how that is authenticated, origin and DNS-rebinding, size and depth limits, validation before anything is stored, and an exact revert. **A test case stays under 100 ms or is tagged `[slow]`**, and a flaky red is a bug with an owner (`tests/CLAUDE.md` § "Test isolation").
+**Main lands on a train:** cleared branches wait for the next batch (every 2-3 hours, one review and one gate for the batch), except a fix for a crash, a red main or a release blocker. **Network-facing work** (anything a browser, app or LAN host can call) gets a threat check before it is built: who may call it and how that is authenticated, origin and DNS-rebinding, size and depth limits, validation before anything is stored, and an exact revert. **A test case stays under 100 ms (the timing ledger's median on a quiet zeus) or is tagged `[slow]`**, and a flaky red is a bug with an owner (`tests/CLAUDE.md` § "Test isolation").
 
 ---
 

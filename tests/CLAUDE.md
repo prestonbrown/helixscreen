@@ -249,13 +249,17 @@ than gated. The judgment is the author's and the reviewer's.
 
 A case that buys nothing (`writing-tests` § "Before writing one") is the one to cut
 (prestonbrown/helixscreen#1965). These do not earn a place: a case that pins copy (label
-text, a translated string) rather than behavior, one that only shows something constructs or
-renders without crashing, one that restates the implementation line by line, and a sweep that
-drives one branch hundreds of times. Delete them; do not maintain them.
+text, a translated string) rather than behavior, one that only constructs or renders something
+another case already constructs, one that restates the implementation line by line, and a sweep that
+drives one branch hundreds of times. Delete them; do not maintain them. A construct-then-destroy
+case whose point is teardown (widget delete paths, observer and timer cleanup, the ASAN runs) is
+behavior, and says so in a one-line comment.
 
 ### A test case has a time budget
 
-A case runs in under 100 ms, or it is tagged `[slow]` with a comment saying why. The fast tier
+A case runs in under 100 ms, or it is tagged `[slow]` with a comment saying why. The measure is
+the median of the timing ledger's sweeps on zeus when it is quiet, never a single run, a CI
+runner or a device. The fast tier
 runs on every landing, so a case over budget is paid on every change anyone makes. A case
 that goes over budget is fixed or tagged in the change that made it slow.
 `docs/devel/plans/2026-11-30-test-time-and-dev-flow.md` adds the per-case timing ledger that
