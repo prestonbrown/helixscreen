@@ -1259,11 +1259,17 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
      * @brief Compute filament segment from sensor states (no locking)
      *
      * Internal helper called from locked contexts to avoid deadlock.
-     * Uses slots_ sensors, hub_sensors_, tool_start_sensor_, tool_end_sensor_.
+     * Uses slots_ sensors, hub_sensors_, and the current lane's extruder sensors
+     * (tool_start_sensor_ / tool_end_sensor_ when that extruder is unknown).
      *
      * @return PathSegment indicating filament position
      */
     [[nodiscard]] PathSegment compute_filament_segment_unlocked() const;
+
+    /// Toolhead sensors of the extruder @p lane_name feeds, or nullptr when the
+    /// lane names no extruder or that extruder has not reported. Caller holds mutex_.
+    [[nodiscard]] const AfcExtruderSensors*
+    extruder_sensors_for_lane_unlocked(const std::string& lane_name) const;
 
     /**
      * @brief A hub sensor reads filament that no loaded lane accounts for

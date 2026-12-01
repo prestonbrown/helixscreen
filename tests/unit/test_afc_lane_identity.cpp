@@ -7,9 +7,13 @@
  *
  * The current lane is held as a slot index, and the units reorder by lowest
  * lane number once they arrive, so the index must be re-resolved by name.
+ * Toolhead sensors belong to one extruder each, so the current lane's path is
+ * judged by the sensors of the extruder it feeds.
  */
 
 #include "../test_helpers/afc_test_fixtures.h"
+#include "ams_backend_afc.h"
+#include "ams_types.h"
 
 #include "../catch_amalgamated.hpp"
 
@@ -39,4 +43,28 @@ TEST_CASE("AFC current and next lane survive the unit reorder by name",
     REQUIRE(slots.name_of(0) == "e0");
     CHECK(slots.name_of(info.current_slot) == "lane2");
     CHECK(slots.name_of(info.next_slot) == "lane3");
+}
+
+// Each extruder publishes its own tool_start; the last one parsed must not
+// decide how far the current lane's filament reaches.
+TEST_CASE("AFC current lane path follows its own extruder's toolhead sensor",
+          "[ams][afc][multi_extruder][path]") {
+    AmsBackendAfcTestHelper helper;
+    helper.initialize_test_lanes(2);
+    helper.feed_afc_state({{"extruders", {"extruder", "extruder1"}}});
+    helper.feed_afc_stepper("lane1", {{"extruder", "extruder"}, {"prep", true}, {"load", true}});
+    helper.feed_afc_stepper("lane2", {{"extruder", "extruder1"}, {"prep", true}, {"load", true}});
+
+    SECTION("its extruder tripped, another parsed after it clear") {
+        helper.feed_afc_extruder("extruder", {{"tool_start_status", true}});
+        helper.feed_afc_extruder("extruder1", {{"tool_start_status", false}});
+        helper.feed_afc_state({{"current_load", "lane1"}});
+        CHECK(helper.get_filament_segment() == PathSegment::TOOLHEAD);
+    }
+    SECTION("its extruder clear, another parsed after it tripped") {
+        helper.feed_afc_extruder("extruder1", {{"tool_start_status", false}});
+        helper.feed_afc_extruder("extruder", {{"tool_start_status", true}});
+        helper.feed_afc_state({{"current_load", "lane2"}});
+        CHECK(helper.get_filament_segment() == PathSegment::LANE);
+    }
 }

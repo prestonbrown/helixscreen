@@ -1308,6 +1308,23 @@ bool AmsBackendAfc::hub_holds_unowned_strand_locked() const {
            std::chrono::steady_clock::now() - *hub_strand_since_ >= kHubStrandHold;
 }
 
+const AfcExtruderSensors*
+AmsBackendAfc::extruder_sensors_for_lane_unlocked(const std::string& lane_name) const {
+    const auto* entry = slots_.find_by_name(lane_name);
+    if (entry == nullptr || entry->info.extruder_name.empty()) {
+        return nullptr;
+    }
+    // The lane names its extruder by Klipper name; the sensors are keyed by
+    // AFC_extruder section, which resolves to that name.
+    for (const auto& [section, sensors] : extruder_sensors_) {
+        if (section == entry->info.extruder_name ||
+            klipper_extruder_name_unlocked(section) == entry->info.extruder_name) {
+            return &sensors;
+        }
+    }
+    return nullptr;
+}
+
 PathSegment AmsBackendAfc::compute_filament_segment_unlocked() const {
     // Must be called with mutex_ held!
     // Returns the furthest point filament has reached based on sensor states.
@@ -1328,12 +1345,20 @@ PathSegment AmsBackendAfc::compute_filament_segment_unlocked() const {
     // distinguish "at hub" from "prepped once"; the hub sensor already covers
     // the real transition as OUTPUT. HUB stays in the enum for Happy Hare.
 
-    // Check toolhead sensors first (furthest along path)
-    if (tool_end_sensor_) {
+    // Check toolhead sensors first (furthest along path). Each extruder has its
+    // own pair, so the current lane is judged by the extruder it feeds; the
+    // whole-system pair answers only when that extruder is unknown.
+    const std::string current_lane = !current_lane_name_.empty()
+                                         ? current_lane_name_
+                                         : slots_.name_of(system_info_.current_slot);
+    const AfcExtruderSensors* lane_extruder = extruder_sensors_for_lane_unlocked(current_lane);
+    const bool tool_end = lane_extruder ? lane_extruder->tool_end : tool_end_sensor_;
+    const bool tool_start = lane_extruder ? lane_extruder->tool_start : tool_start_sensor_;
+    if (tool_end) {
         return PathSegment::NOZZLE;
     }
 
-    if (tool_start_sensor_) {
+    if (tool_start) {
         return PathSegment::TOOLHEAD;
     }
 
