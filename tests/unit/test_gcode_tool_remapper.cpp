@@ -268,8 +268,9 @@ TEST_CASE("a tool change's macro parameters survive the rewrite byte for byte",
           "T2 PURGE_LENGTH=121.399 NEW_EXTRUDER_TEMP=222\n");
     CHECK(stream_remap("  T0\tPURGE_LENGTH=0 ; change\r\n", remap) ==
           "  T2\tPURGE_LENGTH=0 ; change\r\n");
-    // A G-code word among the parameters keeps the line out of the rewrite.
-    CHECK(stream_remap("T0 PURGE_LENGTH=1 X1\n", remap) == "T0 PURGE_LENGTH=1 X1\n");
+    // Klipper runs it as T0 whatever follows, so it is rewritten too.
+    CHECK(stream_remap("T0 PURGE_LENGTH=1 X1\n", remap) == "T2 PURGE_LENGTH=1 X1\n");
+    CHECK(stream_remap("t0\n", remap) == "t2\n");
 }
 
 TEST_CASE("near-miss tokens are left alone", "[remap][gcode][stream]") {

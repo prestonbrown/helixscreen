@@ -98,7 +98,7 @@ def test_what_a_file_sends_matches_the_table(tmp_path, case):
     (gc / "scan.gcode").write_text(case["gcode"])
     record = analyze_file(gc, "scan.gcode", {}).record
     assert [t["tool"] for t in record["tools"]] == case["filaments"]
-    sent = {k: record[k] for k in ("commanded_tools", "manual_swaps", "tool_select_macros")}
+    sent = {k: record[k] for k in ("commanded_tools", "manual_change_tools", "tool_select_macros")}
     assert sent == case["sent"]
     found = check_fit(machine_limits(SETTINGS), fit_file_from_record(record))
     assert any(f["kind"] == "too_many_tools" and f["severity"] == "block"
@@ -220,7 +220,7 @@ G1 X10 Y20 E1.0
 @pytest.mark.parametrize("swap,commanded,blocked", [
     ("", [], False),          # a manual filament change sends no T
     ("T0", [0], False),       # or only selects the one tool
-    ("T1", [1], False),       # a one-tool file whatever its number
+    ("T1", [1], True),        # starts on T1, so filament 0 is no tool it accounts for
     ("T0\nT1", [0, 1], True),  # really switching to a second tool
 ])
 def test_a_one_tool_printer_judges_the_tools_a_file_sends(tmp_path, swap, commanded, blocked):

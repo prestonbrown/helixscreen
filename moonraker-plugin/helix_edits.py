@@ -265,14 +265,6 @@ def _parse_uint(line: bytes, pos: int) -> Tuple[int, int]:
     return int(line[pos:end]), end
 
 
-def _is_macro_param(word: bytes) -> bool:
-    eq = word.find(b"=")
-    if eq <= 0 or eq + 1 == len(word):
-        return False
-    return all(c in _DIGITS or (65 <= c <= 90) or (97 <= c <= 122) or c == 95
-               for c in word[:eq])
-
-
 def tool_index_for_line(raw: bytes) -> Optional[Tuple[int, int, int]]:
     """(tool, digits_begin, digits_end) when `raw` is a standalone tool change,
     as helix::gcode::tool_index_for_line reads one, else None."""
@@ -285,7 +277,7 @@ def tool_index_for_line(raw: bytes) -> Optional[Tuple[int, int, int]]:
     while end > start and raw[end - 1] in _SPACE:
         end -= 1
     sv = raw[start:end]
-    if len(sv) < 2 or sv[0] != ord("T"):
+    if len(sv) < 2 or sv[0] not in (ord("T"), ord("t")):
         return None
     value = 0
     number_end = 1
@@ -296,17 +288,10 @@ def tool_index_for_line(raw: bytes) -> Optional[Tuple[int, int, int]]:
         number_end += 1
     if number_end == 1:
         return None
-    pos = number_end
-    if pos < len(sv) and sv[pos] not in _SPACE:
+    # Klipper runs the line as Tn whatever parameters follow it; a glued
+    # suffix ("T0X1", "TURN") is another command.
+    if number_end < len(sv) and sv[number_end] not in _SPACE:
         return None
-    while pos < len(sv):
-        while pos < len(sv) and sv[pos] in _SPACE:
-            pos += 1
-        word_begin = pos
-        while pos < len(sv) and sv[pos] not in _SPACE:
-            pos += 1
-        if not _is_macro_param(sv[word_begin:pos]):
-            return None
     return value, start + 1, start + number_end
 
 

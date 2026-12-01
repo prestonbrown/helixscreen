@@ -56,7 +56,7 @@ TEST_CASE("ToolsUsedCache keeps what a file sends beside the tools it uses",
     CacheDirGuard guard;
     helix::ToolsUsedCache a;
     helix::gcode::ToolsSent swap;
-    swap.manual_swaps = 2;
+    swap.manual_change_tools = {1, 2};
     helix::gcode::ToolsSent macro;
     macro.tools = {0};
     macro.tool_select_macros = true;

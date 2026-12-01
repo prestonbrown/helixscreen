@@ -24,8 +24,8 @@ Record (schema 1); a field the file does not answer is null, never a guess:
                      "material": "footer"}}  # footer | metadata | scan, per field
       ],
       "commanded_tools": [0, 1],     # the T<n> numbers the file sends, ascending
-      "manual_swaps": 1,             # the larger of the pause lines and the slicer's
-                                     # `; MANUAL_TOOL_CHANGE` markers
+      "manual_change_tools": [1],    # the tools OrcaSlicer's `; MANUAL_TOOL_CHANGE T<n>`
+                                     # markers name, ascending
       "tool_select_macros": false,   # a tool selected by SELECT_TOOL, KTC_T<n>,
                                      # ACTIVATE_EXTRUDER or MMU_CHANGE_TOOL
                                      # (the three are absent from an older record)
@@ -133,7 +133,8 @@ PAUSE_COMMANDS = frozenset((b"M600", b"M601", b"PAUSE", b"M0"))
 # Macros that select a tool without a T line: a file using one sends tool
 # changes its T numbers do not show. KTC_T<n> is matched by prefix.
 TOOL_SELECT_MACROS = frozenset((b"SELECT_TOOL", b"ACTIVATE_EXTRUDER", b"MMU_CHANGE_TOOL"))
-# The slicer's comment at a manual filament change: `; MANUAL_TOOL_CHANGE T1`.
+# OrcaSlicer's comment at a manual filament change, ";" + " MANUAL_TOOL_CHANGE "
+# + "T<n>" (GCodeWriter::toolchange_prefix()), compared upper-cased.
 MANUAL_CHANGE_MARKER = b"MANUAL_TOOL_CHANGE"
 
 # `;TYPE:` sections that are not the part (start gcode purge, wipe tower):
@@ -366,6 +367,16 @@ def merge_tools(used: Iterable[int], footer: Dict[str, List[Any]],
         entry["sources"] = sources
         out.append(entry)
     return out
+
+
+def _manual_change_tool(rest: bytes) -> Optional[int]:
+    """The tool after a manual change marker's tag: ` T1`, ` t1 ; change extruder`."""
+    if not rest[:1].isspace():
+        return None
+    word = rest.split(b";", 1)[0].split()
+    if not word or word[0][:1] not in (b"T", b"t") or not word[0][1:].isdigit():
+        return None
+    return int(word[0][1:])
 
 
 def tools_used(footer: Dict[str, List[Any]], scan_mm: Dict[int, float],
@@ -705,7 +716,7 @@ class AnalysisCollector(ScanObserver):
         self.tool_mm = {}  # type: Dict[int, float]
         self.tools_seen = set()  # type: Set[int]
         self.tool_select_macros = False
-        self.manual_change_markers = 0
+        self.manual_change_tools = set()  # type: Set[int]
         self.max_hotend = None  # type: Optional[float]
         self.max_bed = None  # type: Optional[float]
         self.config = {}  # type: Dict[str, str]
@@ -858,9 +869,11 @@ class AnalysisCollector(ScanObserver):
             # unterminated, and this line is read as any other comment.
             self._thumb = None
         text = line[1:].lstrip()
-        if text.startswith(MANUAL_CHANGE_MARKER):
-            self.manual_change_markers += 1
-            return
+        if text.upper().startswith(MANUAL_CHANGE_MARKER):
+            tool = _manual_change_tool(text[len(MANUAL_CHANGE_MARKER):])
+            if tool is not None:
+                self.manual_change_tools.add(tool)
+                return
         if text.startswith(b"TYPE:"):
             self.feature = text[5:].strip().decode("utf-8", "replace") or None
             return
@@ -985,9 +998,7 @@ def analyze_file(
         "slicer": collector.slicer,
         "tools": tools,
         "commanded_tools": sorted(collector.tools_seen),
-        # A manual change writes its marker and, through the slicer's change
-        # G-code, usually an M600 too: one swap, counted once.
-        "manual_swaps": max(collector.pauses, collector.manual_change_markers),
+        "manual_change_tools": sorted(collector.manual_change_tools),
         "tool_select_macros": collector.tool_select_macros,
         "bounds": {
             "print": _box_out(collector.print_box),

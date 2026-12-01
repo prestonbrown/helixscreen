@@ -299,16 +299,32 @@ std::optional<FitFinding> too_many_tools(const FitMachine& machine, const std::s
 }
 
 // The tools sent are judged only when they account for every filament used:
-// a file sends at least the tool it starts on, and each manual swap feeds one
-// more filament through a tool already counted. A tool macro can switch tools
-// without a T line, so its file is judged on the filaments it uses.
+// each filament is a tool the file sends, one a manual change marker names,
+// or the tool it starts on. The starting tool is the first T sent; a file
+// that sends none starts on whatever filament is loaded, taken as the lowest
+// filament no marker names (Orca marks every change but the first). A pause
+// vouches for nothing, and a tool macro can switch tools without a T line, so
+// either way the file is judged on the filaments it uses.
 const std::set<int>& tools_judged(const FitFile& file) {
     if (!file.sent || file.sent->tool_select_macros) {
         return file.tools;
     }
-    const size_t sent = std::max<size_t>(1, file.sent->tools.size());
-    const size_t swaps = static_cast<size_t>(std::max(0, file.sent->manual_swaps));
-    return file.tools.size() > sent + swaps ? file.tools : file.sent->tools;
+    const auto& sent = *file.sent;
+    std::optional<int> start;
+    if (sent.tools.empty()) {
+        for (int t : file.tools) {
+            if (sent.manual_change_tools.count(t) == 0) {
+                start = t;
+                break;
+            }
+        }
+    }
+    for (int t : file.tools) {
+        if (sent.tools.count(t) == 0 && sent.manual_change_tools.count(t) == 0 && start != t) {
+            return file.tools;
+        }
+    }
+    return sent.tools;
 }
 
 } // namespace

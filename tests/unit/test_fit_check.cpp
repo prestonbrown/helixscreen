@@ -113,7 +113,9 @@ std::vector<FitLiveNozzle> live_of(const json& j) {
 gcode::ToolsSent table_sent(const json& j) {
     gcode::ToolsSent sent;
     sent.tools = j["commanded_tools"].get<std::set<int>>();
-    sent.manual_swaps = j.value("manual_swaps", 0);
+    if (j.contains("manual_change_tools")) {
+        sent.manual_change_tools = j["manual_change_tools"].get<std::set<int>>();
+    }
     sent.tool_select_macros = j.value("tool_select_macros", false);
     return sent;
 }
@@ -203,7 +205,7 @@ TEST_CASE("findings match the table the plugin reads too", "[plugin_fitcheck]") 
 
 TEST_CASE("what a file sends matches the table the plugin reads too", "[plugin_fitcheck][2236]") {
     const json cases = shared_cases();
-    REQUIRE(cases["scans"].size() >= 12);
+    REQUIRE(cases["scans"].size() >= 20);
     const FitMachine one_tool = fit_machine_from_settings(kSettings);
     for (const auto& c : cases["scans"]) {
         INFO(c["name"].get<std::string>());
@@ -713,7 +715,7 @@ TEST_CASE("a one-extruder printer judges the tools a record says the file sends"
                          {"tools", json::array({json{{"tool", 0}}, json{{"tool", 1}}})}};
         if (commanded != nullptr) {
             analysis["commanded_tools"] = *commanded;
-            analysis["manual_swaps"] = 1;
+            analysis["manual_change_tools"] = json::array({1});
             analysis["tool_select_macros"] = macros;
         }
         const FileAnalysisReply reply =

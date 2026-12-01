@@ -13,15 +13,17 @@ namespace gcode {
 /// moonraker-plugin/helix_fitcheck.py.
 struct ToolsSent {
     std::set<int> tools; ///< the T<n> numbers sent
-    /// Manual filament swaps: the larger of the pause lines (M600, M601,
-    /// PAUSE, M0) and the slicer's `; MANUAL_TOOL_CHANGE T<n>` markers.
-    int manual_swaps = 0;
-    /// A tool is selected through a macro (SELECT_TOOL, KTC_T<n>,
+    /// The tools OrcaSlicer's manual filament change markers name
+    /// (`; MANUAL_TOOL_CHANGE T<n>`, GCodeWriter::toolchange_prefix()): the
+    /// slicer's own word that a person swaps to that filament. A pause line
+    /// never counts, since any pause can sit beside a tool change macro.
+    std::set<int> manual_change_tools;
+    /// A tool is selected through a known macro (SELECT_TOOL, KTC_T<n>,
     /// ACTIVATE_EXTRUDER, MMU_CHANGE_TOOL): `tools` cannot say what is sent.
     bool tool_select_macros = false;
 
     bool operator==(const ToolsSent& o) const {
-        return tools == o.tools && manual_swaps == o.manual_swaps &&
+        return tools == o.tools && manual_change_tools == o.manual_change_tools &&
                tool_select_macros == o.tool_select_macros;
     }
 };
@@ -34,8 +36,6 @@ class ToolsSentScanner {
 
   private:
     ToolsSent sent_;
-    int pause_lines_ = 0;
-    int markers_ = 0;
 };
 
 /// ToolsSent of @p content, a whole file in memory.

@@ -594,9 +594,12 @@ only on a printer with no filament system. The tools counted are the record's `c
 (the `T<n>` lines the file sends) when they account for the filaments it uses, else those
 filaments: a manual filament change prints two filaments on one tool through `M600` and sends no
 `T1`. They account for them when the file selects no tool by macro (`tool_select_macros`:
-`SELECT_TOOL`, `KTC_T<n>`, `ACTIVATE_EXTRUDER`, `MMU_CHANGE_TOOL`) and its `manual_swaps` (the
-larger of its pause lines and `; MANUAL_TOOL_CHANGE` markers) cover every filament past the
-tools sent, counting at least one tool (`moonraker-plugin/helix_fitcheck.py#tools_judged`, `src/printer/fit_check.cpp#tools_judged`).
+`SELECT_TOOL`, `KTC_T<n>`, `ACTIVATE_EXTRUDER`, `MMU_CHANGE_TOOL`) and every filament it uses is
+a tool it sends, one OrcaSlicer's `; MANUAL_TOOL_CHANGE T<n>` markers name
+(`manual_change_tools`), or its starting tool: the first `T` sent, else the lowest filament no
+marker names. Pause lines (`M600`, `M601`, `PAUSE`, `M0`) vouch for nothing, since any pause can
+sit beside an unlisted tool-change macro (`moonraker-plugin/helix_fitcheck.py#tools_judged`,
+`src/printer/fit_check.cpp#tools_judged`).
 Without the plugin the screen reads the same three facts from the file itself
 (`gcode::ToolsSentScanner`) when the filaments alone would block; `cases.json` `scans` pins both
 scanners to one table.

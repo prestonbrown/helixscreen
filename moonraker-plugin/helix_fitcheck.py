@@ -19,9 +19,9 @@ the nozzles its extruders report at runtime, and gives findings
     printer_model_mismatch  note   the slicer's printer is not this printer
 
 Tools are counted from the T<n> numbers a file sends (`commanded_tools`) when
-they account for the filaments it uses, else from those filaments: a manual
-filament change prints several filaments through one tool and sends no second
-T (tools_judged).
+they and the slicer's manual change markers account for the filaments it uses,
+else from those filaments: a manual filament change prints several filaments
+through one tool and sends no second T (tools_judged).
 
 Nozzles are compared only for the tools a file uses, when it names any, and
 file tool i with extruder i: a printer's own filament mapping is not followed.
@@ -251,20 +251,26 @@ def _tool_numbers(values: Iterable[Any]) -> List[int]:
 
 def tools_judged(facts: Dict[str, Any], used: List[int]) -> List[int]:
     """The tools the tool-count check judges: the ones the file sends, when
-    they account for every filament it uses (it sends at least the tool it
-    starts on, and each manual swap feeds one more filament through a tool
-    already counted), else the filaments. A tool macro can switch tools
-    without a T line, so its file is judged on the filaments.
+    every filament it uses is a tool it sends, one a manual change marker
+    names (`manual_change_tools`), or the tool it starts on; else the
+    filaments. The starting tool is the first T sent; a file that sends none
+    starts on the lowest filament no marker names (Orca marks every change but
+    the first). A pause vouches for nothing, and a tool macro can switch tools
+    without a T line, so either way the file is judged on its filaments.
     src/printer/fit_check.cpp#tools_judged is the same rule."""
     sent = facts.get("commanded_tools")
     if not isinstance(sent, list) or facts.get("tool_select_macros") is True:
         return used
-    sent = [t for t in sent if isinstance(t, int) and not isinstance(t, bool)]
-    swaps = facts.get("manual_swaps")
-    swaps = max(0, swaps) if isinstance(swaps, int) and not isinstance(swaps, bool) else 0
-    if len(set(used)) > max(1, len(set(sent))) + swaps:
+    sent = set(_tool_numbers(sent))
+    named = facts.get("manual_change_tools")
+    named = set(_tool_numbers(named)) if isinstance(named, list) else set()
+    covered = sent | named
+    if not sent:
+        start = [t for t in sorted(set(used)) if t not in named]
+        covered |= set(start[:1])
+    if not set(used) <= covered:
         return used
-    return sent
+    return sorted(sent)
 
 
 def fit_file_from_record(record: Any) -> Dict[str, Any]:
@@ -274,7 +280,7 @@ def fit_file_from_record(record: Any) -> Dict[str, Any]:
     header = record.get("header") if isinstance(record.get("header"), dict) else {}
     tools = [t.get("tool") for t in record.get("tools") or [] if isinstance(t, dict)]
     commanded = record.get("commanded_tools")
-    swaps = record.get("manual_swaps")
+    named = record.get("manual_change_tools")
     return {
         "print": bounds.get("print"),
         "travel": bounds.get("travel"),
@@ -282,7 +288,7 @@ def fit_file_from_record(record: Any) -> Dict[str, Any]:
         "max_bed_temp": bounds.get("max_bed_temp"),
         "tools": _tool_numbers(tools),
         "commanded_tools": _tool_numbers(commanded) if isinstance(commanded, list) else None,
-        "manual_swaps": swaps if isinstance(swaps, int) and not isinstance(swaps, bool) else 0,
+        "manual_change_tools": _tool_numbers(named) if isinstance(named, list) else [],
         "tool_select_macros": record.get("tool_select_macros") is True,
         "nozzle_diameters": list(header.get("nozzle_diameters") or []),
         "nozzle_volume_types": _known_volume_types(header.get("nozzle_volume_types")),
