@@ -3893,6 +3893,10 @@ TEST_CASE("The install suppression reason follows HELIX_DISABLE_AUTO_UPDATES",
           "[update_checker][installer]") {
     // A set flag names itself. A value that says no leaves the platform default
     // to answer, and that answer does not call the flag set.
+    // updates_externally_managed() reads the environment on its first call and
+    // keeps that answer for the process, so settle it on the environment this
+    // process started with, before this case changes the variable.
+    (void)updates_externally_managed();
     ScopedEnv on("HELIX_DISABLE_AUTO_UPDATES", "1");
     const char* with_flag = UpdateCheckerTestAccess::install_suppression_reason();
     REQUIRE(with_flag != nullptr);
