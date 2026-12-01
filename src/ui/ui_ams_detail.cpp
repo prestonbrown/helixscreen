@@ -420,6 +420,34 @@ void place_env_pill_beside_spools(lv_obj_t* pill, lv_obj_t* container,
     lv_obj_set_style_translate_y(pill, top - a.y1, LV_PART_MAIN);
 }
 
+/// Set on a pill while it stands where place_env_pill_beside_spools() put it.
+constexpr lv_obj_flag_t kEnvPillPlaced = LV_OBJ_FLAG_USER_1;
+
+/// The pill's binding unhides it after the layout that skipped it: that lays its row out again,
+/// which is when it takes its place. The target is that row, the user data its lane container,
+/// whose slot grid holds the lanes. Placing sets the pill's size, which lays the row out once
+/// more; the placed flag ends that.
+void env_pill_row_laid_out_cb(lv_event_t* e) {
+    lv_obj_t* row = lv_event_get_current_target_obj(e);
+    lv_obj_t* pill = lv_obj_find_by_name(row, "env_indicator");
+    auto* container = static_cast<lv_obj_t*>(lv_event_get_user_data(e));
+    lv_obj_t* grid = container ? lv_obj_find_by_name(container, "slot_grid") : nullptr;
+    if (!pill || !grid)
+        return;
+    if (lv_obj_has_flag(pill, LV_OBJ_FLAG_HIDDEN)) {
+        lv_obj_remove_flag(pill, kEnvPillPlaced);
+        return;
+    }
+    if (lv_obj_has_flag(pill, kEnvPillPlaced))
+        return;
+    lv_obj_t* slots[kAmsDetailMaxSlots] = {};
+    const int n = std::min<int>(lv_obj_get_child_count(grid), kAmsDetailMaxSlots);
+    for (int i = 0; i < n; ++i)
+        slots[i] = lv_obj_get_child(grid, i);
+    lv_obj_add_flag(pill, kEnvPillPlaced);
+    place_env_pill_beside_spools(pill, container, slots, n);
+}
+
 } // namespace
 
 AmsDetailWidgets ams_detail_find_widgets(lv_obj_t* root) {
@@ -707,6 +735,13 @@ void ams_detail_update_tray(AmsDetailWidgets& w, lv_obj_t* const slot_widgets[],
         show_lane_humidity(slot_widgets, n, unit_lid_mode(unit_index));
         lv_obj_update_layout(container);
         place_env_pill_beside_spools(w.env_indicator, container, slot_widgets, n);
+        if (w.env_indicator)
+            lv_obj_set_flag(w.env_indicator, kEnvPillPlaced,
+                            !lv_obj_has_flag(w.env_indicator, LV_OBJ_FLAG_HIDDEN));
+        if (lv_obj_t* row = w.env_indicator ? lv_obj_get_parent(w.env_indicator) : nullptr) {
+            lv_obj_remove_event_cb(row, env_pill_row_laid_out_cb);
+            lv_obj_add_event_cb(row, env_pill_row_laid_out_cb, LV_EVENT_LAYOUT_CHANGED, container);
+        }
         return;
     }
     lv_obj_remove_flag(w.slot_tray, LV_OBJ_FLAG_HIDDEN);

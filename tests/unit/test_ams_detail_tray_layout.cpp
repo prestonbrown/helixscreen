@@ -541,6 +541,31 @@ TEST_CASE_METHOD(AmsTrayPanelFixture, "AMS flat spool style: the readout stands 
 }
 
 TEST_CASE_METHOD(AmsTrayPanelFixture,
+                 "AMS flat spool style: a readout that appears later stands beside the spools",
+                 "[ams][tray][ui_integration]") {
+    flat_ = true;
+    build("off");
+    lv_obj_t* pill = lv_obj_find_by_name(panel_obj_, "env_indicator");
+    REQUIRE(pill != nullptr);
+    REQUIRE(lv_obj_has_flag(pill, LV_OBJ_FLAG_HIDDEN));
+
+    // The sensors report after the layout: the binding unhides the pill, nothing resizes.
+    lv_subject_t* visible = lv_xml_get_subject(nullptr, "ams_env_ind_detail_visible");
+    REQUIRE(visible != nullptr);
+    lv_subject_set_int(visible, 1);
+    process_lvgl(20);
+    lv_obj_update_layout(test_screen());
+    REQUIRE_FALSE(lv_obj_has_flag(pill, LV_OBJ_FLAG_HIDDEN));
+
+    lv_area_t pa, sa;
+    lv_obj_get_coords(pill, &pa);
+    lv_obj_get_coords(lv_obj_find_by_name(slot(0), "spool_graphic"), &sa);
+    CAPTURE(pa.y1, pa.y2, sa.y1, sa.y2);
+    CHECK(std::abs(pa.y1 - sa.y1) <= 1);
+    CHECK(std::abs(pa.y2 - sa.y2) <= 1);
+}
+
+TEST_CASE_METHOD(AmsTrayPanelFixture,
                  "AMS tool changer: every lane's number badge stays inside its row",
                  "[ams][tray][ui_integration]") {
     // Without a tray the badges keep the spool container's corner, which is
