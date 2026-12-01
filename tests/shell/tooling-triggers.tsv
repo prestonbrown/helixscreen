@@ -250,5 +250,6 @@ tests/shell/test_doc_images_gate.bats	scripts/check_doc_images.py scripts/qc/doc
 tests/shell/test_doc_anchors_gate.bats	scripts/doc_anchors.py scripts/qc/doc_anchors.sh scripts/quality-checks.sh
 tests/shell/test_depfile_moved_source.bats	mk/depfiles.mk
 tests/shell/test_env_leaks_gate.bats	scripts/check_env_leaks.py mk/tests.mk .github/workflows/nightly.yml
+tests/shell/test_flake_hunt.bats	scripts/flake-hunt.sh scripts/flake_hunt.py scripts/check_test_order_dependence.py mk/tests.mk .github/workflows/nightly.yml
 tests/shell/test_helpers_tmpdir.bats	tests/shell/helpers.bash
 tests/shell/test_lab_smoke.bats	scripts/lab-smoke.sh
