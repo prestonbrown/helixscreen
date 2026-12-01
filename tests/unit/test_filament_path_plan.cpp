@@ -302,7 +302,7 @@ std::unique_ptr<FilamentPathData> make_data(helix::PathTopology topo) {
     // PARALLEL lanes start as a tool changer's: no sensor before the toolhead.
     for (int i = 0; i < 4 && topo != helix::PathTopology::PARALLEL; i++) {
         d->slot_has_prep_sensor[i] = true;
-        d->slot_has_load_sensor[i] = true;
+        d->slot_load_sensor[i] = helix::ui::LoadSensorPlace::LaneExit;
     }
     d->has_hub_sensor = true;
     d->show_bypass = true;
@@ -644,8 +644,10 @@ TEST_CASE("FilamentPath plan: under a drawn unit each lane shows one sensor mark
     d->view_hub_h = 24;
     d->art_sensors = true;
     d->art_draws_prep = false;
-    for (int i = 0; i < 4; i++)
-        d->slot_has_prep_sensor[i] = d->slot_has_load_sensor[i] = true;
+    for (int i = 0; i < 4; i++) {
+        d->slot_has_prep_sensor[i] = true;
+        d->slot_load_sensor[i] = helix::ui::LoadSensorPlace::LaneExit;
+    }
     const PathPlan& plan = plan_for(*d);
     for (int i = 0; i < 4; i++) {
         int marks = 0;
@@ -663,10 +665,9 @@ TEST_CASE("FilamentPath plan: under a drawn unit a prep-only lane's mark lies al
     d->view_hub_h = 24;
     d->art_sensors = true;
     d->art_draws_prep = false;
-    d->art_edge_slope = 0.2f;
     for (int i = 0; i < 4; i++) {
         d->slot_has_prep_sensor[i] = true;
-        d->slot_has_load_sensor[i] = false;
+        d->slot_load_sensor[i] = helix::ui::LoadSensorPlace::None;
         // The lanes start on the slanted edge, stepping down 20 px a lane.
         d->lane_entry_rise[i] = 20 * (3 - i);
         d->lane_band_drop[i] = 2;
@@ -763,7 +764,7 @@ BaseGeometry slanted_bus(FilamentPathData& d) {
     for (int i = 0; i < 4; i++) {
         d.lane_entry_rise[i] = 6 * (3 - i);
         d.lane_band_drop[i] = 12;
-        d.slot_has_load_sensor[i] = false;
+        d.slot_load_sensor[i] = helix::ui::LoadSensorPlace::None;
     }
     BaseGeometry g = geometry();
     g.lane_entry_y = -20;
@@ -1280,7 +1281,7 @@ TEST_CASE("FilamentPath plan: sixteen HUB lanes fit the segment and band budgets
     d->slot_count = 16;
     for (int i = 0; i < 16; i++) {
         d->slot_has_prep_sensor[i] = true;
-        d->slot_has_load_sensor[i] = true;
+        d->slot_load_sensor[i] = helix::ui::LoadSensorPlace::LaneExit;
     }
     d->buffer_present = true;
     load_active(*d, 1, PathSegment::NOZZLE);
@@ -1418,7 +1419,7 @@ TEST_CASE("FilamentPath plan: sensor bands only where the unit reports the senso
 
     SECTION("no load sensors: no band between prep and hub") {
         for (int i = 0; i < 4; i++)
-            d->slot_has_load_sensor[i] = false;
+            d->slot_load_sensor[i] = helix::ui::LoadSensorPlace::None;
         const PathPlan& plan = plan_for(*d);
         for (int i = 0; i < 4; i++)
             CHECK(band_at(plan, 50.0f + 100 * i, load_band_y(*d, i)) == nullptr);
@@ -1851,6 +1852,34 @@ TEST_CASE("FilamentPath plan: idle PARALLEL tools are one stroke each through th
     }
 }
 
+TEST_CASE("FilamentPath plan: under a drawn unit a PARALLEL lane's mark stands for its load "
+          "sensor only where that sensor stands at the lane's exit",
+          "[filament-path][plan][parallel]") {
+    auto d = make_data(helix::PathTopology::PARALLEL);
+    d->art_sensors = true;
+    d->art_draws_prep = false;
+    using helix::ui::LoadSensorPlace;
+    // Lane 0's load sensor at the lane's exit; lane 1's at the hub's inlet; neither has a
+    // prep sensor the art would leave to the tube.
+    d->slot_load_sensor[0] = LoadSensorPlace::LaneExit;
+    d->slot_load_sensor[1] = LoadSensorPlace::HubInlet;
+    for (int i = 0; i < 4; i++)
+        d->slot_has_prep_sensor[i] = false;
+    BaseGeometry g = geometry();
+    g.lane_entry_y = 60;
+    static PathPlan plan;
+    plan_parallel(*d, g, plan);
+    const auto marks_at = [&](float x) {
+        int marks = 0;
+        for (int b = 0; b < plan.band_count; b++)
+            marks += std::fabs(plan.bands[b].at.x - x) < 1.0f && !plan.bands[b].dot;
+        return marks;
+    };
+    CHECK(marks_at(50.0f) == 1);
+    // Staged at the hub, it marks nothing where the lane leaves the unit.
+    CHECK(marks_at(150.0f) == 0);
+}
+
 TEST_CASE("FilamentPath plan: PARALLEL tubes hang from below their spools",
           "[filament-path][plan][parallel][lane_entry]") {
     auto d = make_data(helix::PathTopology::PARALLEL);
@@ -1977,7 +2006,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     // AFC's PARALLEL units: prep and load sensors on every lane.
     lv_obj_t* w = make_canvas(test_screen(), static_cast<int>(helix::PathTopology::PARALLEL));
     ui_filament_path_canvas_set_slot_prep_sensor(w, 1, true);
-    ui_filament_path_canvas_set_slot_load_sensor(w, 1, true);
+    ui_filament_path_canvas_set_slot_load_sensor(w, 1, helix::ui::LoadSensorPlace::LaneExit);
     ui_filament_path_canvas_set_active_slot(w, 1);
     ui_filament_path_canvas_set_filament_segment(w, static_cast<int>(PathSegment::PREP));
     CHECK(get_data(w)->filament_segment == static_cast<int>(PathSegment::LANE));
@@ -2793,8 +2822,6 @@ TEST_CASE("FilamentPath: a lane's exit mark lies along the line its lanes start 
     SlopedHub s = sloped_hub(16);
     FilamentPathData& d = *s.d;
     d.art_sensors = true;
-    // The edge slope handed in off the line the lanes start on: the marks follow the lanes.
-    d.art_edge_slope = 0.3f;
     s.f = compute_linear_hub_frame(d, s.g);
     static PathPlan plan;
     plan_linear_hub(s.f, d, s.g, plan);
@@ -2828,7 +2855,8 @@ TEST_CASE("FilamentPath: a lane staged at an ACE's hub fills its run up to the h
     d.slot_filament_states[0] = {PathSegment::LANE, kSlotColors[0]};
     const auto filled_end = [&](bool at_hub) {
         for (int i = 0; i < 4; ++i)
-            d.slot_load_at_hub[i] = at_hub;
+            d.slot_load_sensor[i] = at_hub ? helix::ui::LoadSensorPlace::HubInlet
+                                           : helix::ui::LoadSensorPlace::LaneExit;
         s.f = compute_linear_hub_frame(d, s.g);
         static PathPlan plan;
         plan_linear_hub(s.f, d, s.g, plan);
@@ -2847,7 +2875,8 @@ TEST_CASE("FilamentPath: a lane staged at an ACE's hub fills its run up to the h
     d.slot_filament_states[0] = {PathSegment::NOZZLE, kSlotColors[0]};
     load_active(d, 0, PathSegment::NOZZLE);
     for (int i = 0; i < 4; ++i)
-        d.slot_load_at_hub[i] = true;
+        d.slot_load_sensor[i] =
+            true ? helix::ui::LoadSensorPlace::HubInlet : helix::ui::LoadSensorPlace::LaneExit;
     s.f = compute_linear_hub_frame(d, s.g);
     static PathPlan loaded;
     plan_linear_hub(s.f, d, s.g, loaded);
@@ -2866,7 +2895,8 @@ TEST_CASE("FilamentPath: every lane staged at an ACE's hub fills in its color; o
     d.buffer_present = false;
     d.buffer_in_hub = false;
     for (int i = 0; i < 4; ++i)
-        d.slot_load_at_hub[i] = true;
+        d.slot_load_sensor[i] =
+            true ? helix::ui::LoadSensorPlace::HubInlet : helix::ui::LoadSensorPlace::LaneExit;
     // Lanes 1 and 2 staged at the hub, lane 3 loaded through to the head.
     d.slot_filament_states[1] = {PathSegment::LANE, kSlotColors[1]};
     d.slot_filament_states[2] = {PathSegment::LANE, kSlotColors[2]};

@@ -715,7 +715,7 @@ void ui_filament_path_canvas_set_filament_segment(lv_obj_t* obj, int segment) {
     const bool entry_reading_stands =
         data->topology == static_cast<int>(helix::PathTopology::PARALLEL) &&
         data->active_slot >= 0 && data->active_slot < FilamentPathData::kMaxSlots &&
-        !data->slot_has_load_sensor[data->active_slot];
+        data->slot_load_sensor[data->active_slot] == helix::ui::LoadSensorPlace::None;
     if (!data->eject_mode && !entry_reading_stands && data->active_slot >= 0 &&
         data->active_slot < FilamentPathData::kMaxSlots &&
         data->slot_has_prep_sensor[data->active_slot] && new_segment > 0 &&
@@ -967,24 +967,15 @@ void ui_filament_path_canvas_set_lane_band_drop(lv_obj_t* obj, int slot, int32_t
 }
 
 // NAMESPACE_OK: the widget's C setter API, beside its siblings
-void ui_filament_path_canvas_set_slot_load_at_hub(lv_obj_t* obj, int slot, bool at_hub) {
+void ui_filament_path_canvas_set_slot_load_sensor(lv_obj_t* obj, int slot,
+                                                  helix::ui::LoadSensorPlace place) {
     auto* data = get_data(obj);
     if (!data || slot < 0 || slot >= FilamentPathData::kMaxSlots ||
-        data->slot_load_at_hub[slot] == at_hub)
+        data->slot_load_sensor[slot] == place)
         return;
-    data->slot_load_at_hub[slot] = at_hub;
+    data->slot_load_sensor[slot] = place;
+    spdlog::trace("[FilamentPath] Slot {} load sensor: {}", slot, static_cast<int>(place));
     layered_mark_dirty(obj);
-}
-
-void ui_filament_path_canvas_set_slot_load_sensor(lv_obj_t* obj, int slot, bool has_sensor) {
-    auto* data = get_data(obj);
-    if (!data || slot < 0 || slot >= FilamentPathData::kMaxSlots)
-        return;
-    if (data->slot_has_load_sensor[slot] != has_sensor) {
-        data->slot_has_load_sensor[slot] = has_sensor;
-        spdlog::trace("[FilamentPath] Slot {} load sensor: {}", slot, has_sensor);
-        layered_mark_dirty(obj);
-    }
 }
 
 // NAMESPACE_OK: the widget's C setter API, beside its siblings
@@ -1401,15 +1392,13 @@ bool ui_filament_path_canvas_get_toolhead_box(lv_obj_t* obj, lv_area_t* area_out
 
 // NAMESPACE_OK: the widget's C setter API, beside its siblings
 void ui_filament_path_canvas_set_art_sensors(lv_obj_t* obj, bool on, bool draws_prep,
-                                             float edge_slope, const bool* load_fault, int n) {
+                                             const bool* load_fault, int n) {
     auto* data = get_data(obj);
     if (!data)
         return;
-    bool changed = data->art_sensors != on || data->art_draws_prep != draws_prep ||
-                   data->art_edge_slope != edge_slope;
+    bool changed = data->art_sensors != on || data->art_draws_prep != draws_prep;
     data->art_sensors = on;
     data->art_draws_prep = draws_prep;
-    data->art_edge_slope = edge_slope;
     for (int i = 0; i < FilamentPathData::kMaxSlots; ++i) {
         const bool fault = on && load_fault && i < n && load_fault[i];
         changed |= data->lane_load_fault[i] != fault;

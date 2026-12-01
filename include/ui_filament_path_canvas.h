@@ -163,11 +163,11 @@ void ui_filament_path_canvas_set_slot_grid(lv_obj_t* obj, lv_obj_t* slot_grid);
 lv_obj_t* ui_filament_path_canvas_get_slot_grid(lv_obj_t* obj);
 
 /// Lanes that leave a unit's drawing: @p on, whether the drawing shows the lanes' prep sensors
-/// (@p draws_prep: no prep band on the tubes then), the slope of the unit's bottom edge (dy
-/// over dx) each load sensor's marker lies along, and which lanes' load sensors report a
-/// fault (@p load_fault, @p n lanes). Only faults show.
+/// (@p draws_prep: no prep band on the tubes then), and which lanes' load sensors report a
+/// fault (@p load_fault, @p n lanes). Only faults show. Each lane's marker lies along the unit's
+/// bottom edge, as the lanes' entry rises draw it.
 void ui_filament_path_canvas_set_art_sensors(lv_obj_t* obj, bool on, bool draws_prep,
-                                             float edge_slope, const bool* load_fault, int n);
+                                             const bool* load_fault, int n);
 
 /**
  * @brief Set the active slot (whose path is highlighted)
@@ -323,18 +323,16 @@ void ui_filament_path_canvas_set_lane_band_drop(lv_obj_t* obj, int slot, int32_t
 bool ui_filament_path_canvas_get_lane_rows(lv_obj_t* obj, int slot, int32_t* start_out,
                                            int32_t* band_out);
 
-/**
- * @brief Set whether a slot has a load sensor between its prep sensor and the
- *        hub (AFC's per-lane `load`); the HUB layout draws its band, read as LANE
- */
-void ui_filament_path_canvas_set_slot_load_sensor(lv_obj_t* obj, int slot, bool has_sensor);
+namespace helix::ui {
+/// Where a slot's load sensor (AFC's per-lane `load`, read as LANE) stands: none; where the lane
+/// leaves its unit; or at the hub's inlet (ILoadSensorPlace::load_sensor_at_hub()), its reading
+/// filling the lane's run up to the inlet.
+enum class LoadSensorPlace : uint8_t { None, LaneExit, HubInlet };
+} // namespace helix::ui
 
-/**
- * @brief Stand a slot's load sensor at its hub's inlet (ILoadSensorPlace::load_sensor_at_hub())
- *
- * Its LANE reading then fills the lane's run up to the hub's inlet, not just its exit.
- */
-void ui_filament_path_canvas_set_slot_load_at_hub(lv_obj_t* obj, int slot, bool at_hub);
+/// Set where a slot's load sensor stands (helix::ui::LoadSensorPlace).
+void ui_filament_path_canvas_set_slot_load_sensor(lv_obj_t* obj, int slot,
+                                                  helix::ui::LoadSensorPlace place);
 
 /**
  * @brief Set whether a slot reports an error of its own. A lane off the active

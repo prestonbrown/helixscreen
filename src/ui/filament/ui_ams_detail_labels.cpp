@@ -1498,7 +1498,7 @@ bool helix::ui::ams_detail_sync_lane_entry(lv_obj_t* canvas, lv_obj_t* slot_grid
             lv_obj_set_height(canvas, h);
     };
     if (!art || !helix::ui::unit_art_bottom_edge(s_tray.art_obj, edge_a, edge_b)) {
-        ui_filament_path_canvas_set_art_sensors(canvas, false, false, 0.0f, nullptr, 0);
+        ui_filament_path_canvas_set_art_sensors(canvas, false, false, nullptr, 0);
         fill_container(0);
         // DECLARATIVE_OK: measured layout; the canvas reaches up only under a drawn unit
         lv_obj_set_style_margin_top(canvas, 0, LV_PART_MAIN);
@@ -1538,11 +1538,8 @@ bool helix::ui::ams_detail_sync_lane_entry(lv_obj_t* canvas, lv_obj_t* slot_grid
         for (int i = 0; i < n; ++i)
             load_fault[i] =
                 lane_sensor_fault(lv_obj_get_child(slot_grid, i)) == helix::LaneSensor::LOAD;
-        const float slope = edge_b.x != edge_a.x
-                                ? (float)(edge_b.y - edge_a.y) / (float)(edge_b.x - edge_a.x)
-                                : 0.0f;
         ui_filament_path_canvas_set_art_sensors(
-            canvas, true, helix::ui::unit_art_draws_prep(s_tray.art_obj), slope, load_fault, n);
+            canvas, true, helix::ui::unit_art_draws_prep(s_tray.art_obj), load_fault, n);
     }
     for (int i = 0; i < kAmsDetailMaxSlots; ++i) {
         ui_filament_path_canvas_set_lane_entry_rise(

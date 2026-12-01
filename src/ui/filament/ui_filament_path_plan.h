@@ -250,11 +250,20 @@ int32_t lanes_leave_y(const FilamentPathData& data, const BaseGeometry& g);
 /// drop their bands below a box edge, by a band's room under the lowest band.
 int32_t lanes_row_y(const FilamentPathData& data, const BaseGeometry& g);
 
-/// The slope of the line the lanes start on under a drawn unit (the first lane's start to the
-/// last's): the unit's slanted bottom edge as the lanes meet it, the slope their bus runs at and
-/// the slope their exit marks lie along.
+/// The slope of a drawn unit's bottom edge (dy over dx) as its lanes meet it: the line through
+/// the first and last lanes' starts, from their entry rises. Exit marks lie along it.
+float unit_edge_slope(const FilamentPathData& data, const BaseGeometry& g);
+/// The slope of the line the lanes start on: unit_edge_slope() where they start on the box's
+/// edge (lane_start_y()), else level.
 float lane_starts_slope(const FilamentPathData& data, const BaseGeometry& g,
                         const LinearHubFrame& f);
+
+/// How a lane's load sensor shows on the path: nothing; a band on its tube, where the path draws
+/// the run between prep and hub (@p tube_shows_run); a mark where it leaves a drawn unit; or, at
+/// the hub's inlet, as filament filling the lane up to the inlet. Each topology draws the
+/// classification its own way.
+enum class LaneLoadMark : uint8_t { None, OnTube, OnArtEdge, FillsToInlet };
+LaneLoadMark lane_load_mark(const FilamentPathData& data, int lane, bool tube_shows_run);
 
 /// A sliding selector's art in the LINEAR bar's place: between the lanes' sensors and the
 /// buffer, centred, as tall as fits. Empty for a canvas without such art, and for one too small

@@ -1409,11 +1409,13 @@ bool ams_detail_setup_path_canvas(lv_obj_t* canvas, lv_obj_t* slot_grid, int uni
     for (int i = 0; i < slot_count; ++i) {
         ui_filament_path_canvas_set_slot_prep_sensor(
             canvas, i, backend->slot_has_prep_sensor(slot_offset + i));
-        ui_filament_path_canvas_set_slot_load_sensor(
-            canvas, i, backend->slot_has_load_sensor(slot_offset + i));
         const helix::ILoadSensorPlace* const place = backend->as<helix::ILoadSensorPlace>();
-        ui_filament_path_canvas_set_slot_load_at_hub(
-            canvas, i, place && place->load_sensor_at_hub(slot_offset + i));
+        using helix::ui::LoadSensorPlace;
+        ui_filament_path_canvas_set_slot_load_sensor(
+            canvas, i,
+            !backend->slot_has_load_sensor(slot_offset + i)       ? LoadSensorPlace::None
+            : place && place->load_sensor_at_hub(slot_offset + i) ? LoadSensorPlace::HubInlet
+                                                                  : LoadSensorPlace::LaneExit);
         const auto& err = backend->get_slot_info(slot_offset + i).error;
         ui_filament_path_canvas_set_slot_error(
             canvas, i, err.has_value() && err->severity == helix::SlotError::ERROR);

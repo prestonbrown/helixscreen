@@ -305,13 +305,37 @@ int32_t lane_start_y(const FilamentPathData& data, const LinearHubFrame& f, int 
     return f.entry_y - std::max<int32_t>(0, data.lane_entry_rise[lane]);
 }
 
-float lane_starts_slope(const FilamentPathData& data, const BaseGeometry& g,
-                        const LinearHubFrame& f) {
+float unit_edge_slope(const FilamentPathData& data, const BaseGeometry& g) {
     const int n = LV_MIN(data.slot_count, FilamentPathData::kMaxSlots);
     if (n < 2 || g.slot_x[n - 1] == g.slot_x[0])
         return 0.0f;
-    return (float)(lane_start_y(data, f, n - 1) - lane_start_y(data, f, 0)) /
+    // A lane rising less starts lower on the edge.
+    return (float)(std::max<int32_t>(0, data.lane_entry_rise[0]) -
+                   std::max<int32_t>(0, data.lane_entry_rise[n - 1])) /
            (float)(g.slot_x[n - 1] - g.slot_x[0]);
+}
+
+float lane_starts_slope(const FilamentPathData& data, const BaseGeometry& g,
+                        const LinearHubFrame& f) {
+    // On a box edge the lanes start along it (lane_start_y()); elsewhere on one row.
+    const bool on_edge = f.prep_on_box_edge && f.rail.w == 0 && f.through.w == 0;
+    return on_edge ? unit_edge_slope(data, g) : 0.0f;
+}
+
+LaneLoadMark lane_load_mark(const FilamentPathData& data, int lane, bool tube_shows_run) {
+    if (lane < 0 || lane >= FilamentPathData::kMaxSlots)
+        return LaneLoadMark::None;
+    switch (data.slot_load_sensor[lane]) {
+    case helix::ui::LoadSensorPlace::None:
+        return LaneLoadMark::None;
+    case helix::ui::LoadSensorPlace::HubInlet:
+        return LaneLoadMark::FillsToInlet;
+    case helix::ui::LoadSensorPlace::LaneExit:
+        break;
+    }
+    if (data.art_sensors)
+        return LaneLoadMark::OnArtEdge;
+    return tube_shows_run ? LaneLoadMark::OnTube : LaneLoadMark::None;
 }
 
 int32_t lane_band_y(const FilamentPathData& data, const LinearHubFrame& f, int lane) {
@@ -403,10 +427,9 @@ int32_t linear_hub_required_height(const FilamentPathData& data, BaseGeometry g)
 }
 
 float hub_bus_min_drop(const FilamentPathData& data) {
-    if (data.art_sensors)
-        return 0.0f;
+    // A band on a lane's drop needs room on it.
     for (int i = 0; i < LV_MIN(data.slot_count, FilamentPathData::kMaxSlots); ++i)
-        if (data.slot_has_load_sensor[i] && !data.slot_load_at_hub[i])
+        if (lane_load_mark(data, i, /*tube_shows_run=*/true) == LaneLoadMark::OnTube)
             return 4.0f * (float)data.theme.tube_gauge;
     return 0.0f;
 }
@@ -1958,9 +1981,10 @@ void plan_parallel(const FilamentPathData& data, const BaseGeometry& g, PathPlan
             // column, and the lane's one sensor mark lies along that edge, as on a hub's lanes.
             const float start = (float)(entry_y - std::max<int32_t>(0, data.lane_entry_rise[i]));
             append_line(*r, x, start, x, top, lane.style(PathSegment::SPOOL, kParallelRunUntil));
-            const bool load = data.slot_has_load_sensor[i];
+            const bool load =
+                lane_load_mark(data, i, /*tube_shows_run=*/false) == LaneLoadMark::OnArtEdge;
             if (load || (data.slot_has_prep_sensor[i] && !data.art_draws_prep)) {
-                const float k = data.art_edge_slope;
+                const float k = unit_edge_slope(data, g);
                 const float norm = std::sqrt(1.0f + k * k);
                 const BandState state = data.lane_load_fault[i] ? BandState::Error
                                         : load                  ? lane.band(PathSegment::LANE)
@@ -2212,9 +2236,9 @@ void plan_linear_hub(const LinearHubFrame& f, const FilamentPathData& data, cons
         // the load sensor where the tube shows one, then the hub's output sensor.
         // A load sensor at the hub's inlet (an ACE lane staged at the hub) fills the lane's whole
         // run up to the hub; one at the lane's exit stands on the tube there.
-        const bool load_at_hub = data.slot_has_load_sensor[i] && data.slot_load_at_hub[i];
-        const bool load_on_tube = data.slot_has_load_sensor[i] && !load_at_hub &&
-                                  !data.art_sensors && !linear && f.through.w == 0;
+        const LaneLoadMark load_mark = lane_load_mark(data, i, !linear && f.through.w == 0);
+        const bool load_at_hub = load_mark == LaneLoadMark::FillsToInlet;
+        const bool load_on_tube = load_mark == LaneLoadMark::OnTube;
         const PathSegment to_hub = data.has_hub_sensor ? PathSegment::OUTPUT : PathSegment::HUB;
         const PathSegment to_load = load_on_tube ? PathSegment::LANE : to_hub;
         const PathSegment to_inlet = load_at_hub ? PathSegment::LANE : to_hub;
@@ -2236,7 +2260,7 @@ void plan_linear_hub(const LinearHubFrame& f, const FilamentPathData& data, cons
         if (data.art_sensors) {
             // The mark where the lane leaves the drawing stands for its load sensor where that
             // stands there, else for its prep sensor.
-            const bool load = data.slot_has_load_sensor[i] && !load_at_hub;
+            const bool load = load_mark == LaneLoadMark::OnArtEdge;
             const bool prep_mark = !load && data.slot_has_prep_sensor[i] && !data.art_draws_prep;
             if (load || prep_mark) {
                 const float k = lane_starts_slope(data, g, f);
