@@ -1,6 +1,6 @@
 # Web Setup phase 3: structured settings
 
-Issues: #1604. Status: slices 1 and 2 built; Z offset by material open. Parent design:
+Issues: #1604. Status: slices 1 to 3 built; Z offset by material waits on a decision. Parent design:
 `docs/devel/plans/2026-11-30-web-setup-design.md` (intent, anti-goals, the phase 1 and 2
 threat checks, the PIN gate). Everything here inherits those: the same `setup/api` mount,
 pairing, cross-site rules, PIN gate, 32 KB header cap and UI-thread handoff.
@@ -123,3 +123,50 @@ Wire, materials:
   the user's config file) through an async queue, behind an install flow. Offer the
   per-material values (and the two switches) as phase 2 rows answered when the queue
   finishes, or keep it screen-only?
+
+## Slice 3: theme editor
+
+### What the device has
+
+Themes are JSON files: the shipped defaults (`assets/config/themes/defaults/`) and the user
+themes directory (`config/themes/`), where a file with a default's name replaces it. The
+editor (Settings > Appearance > Theme Colors > Edit) edits the 16 color roles of one palette
+at a time and four properties (border radius, border width, border opacity, shadow) with
+sliders, then Save writes the user file under the theme's filename and makes it active,
+or Save As New writes a new file named from the name the user typed.
+
+### Design
+
+- **One format.** A theme travels as the theme file (`theme_to_json`, what
+  `save_theme_to_file` writes and `parse_theme_json` reads), so GET returns each theme as
+  its file, Export downloads it unchanged and Import reads any theme file.
+- **The editor's save, shared.** `save_and_apply_theme`, `new_theme_filename` and
+  `apply_as_active_theme` (`include/ui_theme_editor_overlay.h`) are what the editor's Save,
+  Save As and the browser run.
+- **The editor's bounds, from its XML.** `scan_page_rows` (phase 2's scanner, on one page)
+  reads the four slider rows of `theme_editor_overlay.xml`: label, description, min, max. C++
+  maps each row to its file key (`kPropertyRows`).
+- **The page.** A card on the Settings tab: the theme picker, its name, "Save as a new
+  theme", Export and Import, each role's dark and light color with a real color picker and
+  its hex, and the property sliders. The tab's Apply saves, its Revert reverts.
+
+Wire:
+
+- `GET setup/api/themes` → `{"title","max_name","themes":[{"filename","shipped","user_file",
+  "theme":<file>}],"active","dark_mode","tokens":[{"key","label"}],"properties":[{"key",
+  "label","description","min","max"}],"editing","can_revert"}`.
+- `POST setup/api/themes {"theme": <file>, "filename"?: <a listed theme>}`: with a filename,
+  saved over that theme (the editor's Save); without, saved as a new theme named from
+  `theme.name` (Save As New; Import). 200 `{"filename","theme","active"}`; 400 `{"error"}`;
+  409 `{"reason":"editing"}` while the editor is open on the screen.
+- `POST setup/api/themes/revert` → 200 `{"active"}`, 404, 409 as above.
+
+### Threat check
+
+| Question | Slice 3 |
+|---|---|
+| Who may call it, and how is that authenticated? | `setup_api`: paired browser, PIN gate, cross-site rules on the POSTs. |
+| Origin and DNS rebinding? | Unchanged. |
+| Size and depth limits? | 32 KB body (a theme file is about 1.3 KB); the page refuses an import over 16 KB before reading it. Name at most 48 characters, no control characters. Nothing nested is kept. |
+| Validation before anything is stored? | The theme is rebuilt from the file format's fields only: name; each palette given must have all 16 roles as `#RRGGBB`, and at least one palette; the four editor properties inside the editor sliders' XML bounds; `shadow_opa` 0 to 255 and `shadow_offset_y` -64 to 64 (no slider); `handle_style`/`handle_color` lower-case words of at most 16 characters (the renderer falls back on any it does not know). Then `parse_theme_json` and `ThemeData::is_valid`. A save over a theme names one `discover_themes` lists, so no path comes from the browser; a new theme's filename is the editor's sanitizer (`[a-z0-9_]`, 32 characters, unique). Refused while the editor is open, so neither overwrites the other. |
+| Exact revert? | One deep: the user file's bytes before the save (or its absence, so a new theme is removed and a replaced default shows again) and the active theme's name, put back and applied. |

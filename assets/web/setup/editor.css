@@ -12,7 +12,7 @@ body { display: flex; flex-direction: column; }
 a { color: var(--accent); }
 h1 { font-size: 16px; margin: 0; }
 h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); margin: 12px 0 6px; }
-button, select, input[type=number] { font: inherit; color: var(--text); background: var(--panel2);
+button, select, input[type=number], input[type=text] { font: inherit; color: var(--text); background: var(--panel2);
   border: 1px solid var(--line); border-radius: 5px; padding: 5px 12px; }
 button { cursor: pointer; }
 button:hover:not(:disabled) { border-color: var(--accent); }

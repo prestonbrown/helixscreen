@@ -642,16 +642,14 @@ const std::vector<ExcludedRow>& excluded_rows() {
     return kExcluded;
 }
 
+namespace {
+
+/// The rows of the hub's pages and their sub-pages, or with @p only_page, of that one page
+/// alone (its view's title as the section, no group).
 std::vector<XmlSettingRow>
-scan_settings_rows(const std::function<std::optional<std::string>(const std::string& stem)>& read,
-                   std::vector<std::string>* other_controls) {
+scan_rows(const std::function<std::optional<std::string>(const std::string& stem)>& read,
+          std::vector<std::string>* other_controls, const std::string* only_page) {
     std::vector<XmlSettingRow> rows;
-    const auto hub_xml = read(kHub);
-    const auto hub = hub_xml ? parse_tree(*hub_xml) : std::nullopt;
-    if (!hub) {
-        spdlog::warn("[WebSetup] Settings hub XML unreadable");
-        return rows;
-    }
     std::map<std::string, std::optional<Component>> components;
     auto component = [&](const std::string& tag) -> const Component* {
         auto it = components.find(tag);
@@ -769,6 +767,31 @@ scan_settings_rows(const std::function<std::optional<std::string>(const std::str
             }
         };
 
+    if (only_page) {
+        const auto xml = read(*only_page);
+        const auto tree = xml ? parse_tree(*xml) : std::nullopt;
+        if (!tree) {
+            spdlog::warn("[WebSetup] Page {} unreadable", *only_page);
+            return rows;
+        }
+        for (size_t i = 0; i < tree->nodes.size(); ++i) {
+            if (tree->nodes[i].tag == "view") {
+                XmlSettingRow place;
+                place.page = *only_page;
+                place.section = xml_attr(tree->nodes[i], "title");
+                scan(*tree, static_cast<int>(i), {}, {}, 0, place);
+                break;
+            }
+        }
+        return rows;
+    }
+
+    const auto hub_xml = read(kHub);
+    const auto hub = hub_xml ? parse_tree(*hub_xml) : std::nullopt;
+    if (!hub) {
+        spdlog::warn("[WebSetup] Settings hub XML unreadable");
+        return rows;
+    }
     for (const Node& hub_node : hub->nodes) {
         if (hub_node.tag != "setting_action_row") {
             continue;
@@ -875,6 +898,20 @@ scan_settings_rows(const std::function<std::optional<std::string>(const std::str
         }
     }
     return rows;
+}
+
+} // namespace
+
+std::vector<XmlSettingRow>
+scan_settings_rows(const std::function<std::optional<std::string>(const std::string& stem)>& read,
+                   std::vector<std::string>* other_controls) {
+    return scan_rows(read, other_controls, nullptr);
+}
+
+std::vector<XmlSettingRow>
+scan_page_rows(const std::function<std::optional<std::string>(const std::string& stem)>& read,
+               const std::string& page) {
+    return scan_rows(read, nullptr, &page);
 }
 
 // ---------------------------------------------------------------------------

@@ -53,4 +53,16 @@
 .mtable .mname { white-space: nowrap; padding-left: 14px; }
 .mtable input[type=number] { width: 72px; padding: 3px 6px; }
 .mtable select { max-width: 200px; }
+#themes { max-width: 1500px; margin: 0 auto 14px; }
+#tmsgs .msg { margin: 8px 14px 0; }
+.trow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.trow input[type=text] { width: 220px; padding: 3px 6px; }
+.trow .spacer { flex: 1; }
+.trow .chk { color: var(--dim); }
+.ttable { border-collapse: collapse; font-size: 13px; margin: 6px 8px; }
+.ttable th { text-align: left; font-weight: normal; color: var(--dim); padding: 4px 8px; }
+.ttable td { padding: 3px 8px; }
+.ttable td.role { padding-left: 6px; white-space: nowrap; }
+.ttable input[type=color] { width: 34px; height: 24px; padding: 0; border: 1px solid var(--line); background: none; vertical-align: middle; }
+.ttable input.hex { width: 76px; padding: 3px 6px; margin-left: 6px; font-family: monospace; }
 #tabSettings:not([hidden]) ~ #fatal { display: none; }

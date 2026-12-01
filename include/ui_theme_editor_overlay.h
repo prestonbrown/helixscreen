@@ -29,6 +29,26 @@
  * Allows editing theme colors and properties with immediate preview.
  * Tracks dirty state and prompts for save on exit.
  */
+namespace helix::settings {
+
+/// Makes @p theme (already on disk as `<filename>.json`) the active theme and applies it
+/// live, the theme picker following.
+void apply_as_active_theme(const helix::ThemeData& theme);
+
+/// Writes @p theme to the user themes directory as `<filename>.json`, makes it the active
+/// theme and applies it live: what the editor's Save and Save As run, and Web Setup's theme
+/// save. False, changing nothing else, when the file cannot be written.
+bool save_and_apply_theme(const helix::ThemeData& theme);
+
+/// The filename a new theme named @p name saves under: the name lower-cased to
+/// `[a-z0-9_]` (32 characters at most), made unique in @p themes_dir.
+std::string new_theme_filename(const std::string& name, const std::string& themes_dir);
+
+/// The editor's name (an English key) for palette slot @p index, ModePalette order.
+const char* theme_role_label(size_t index);
+
+} // namespace helix::settings
+
 class ThemeEditorOverlay : public OverlayBase {
   public:
     ~ThemeEditorOverlay() override;
@@ -158,11 +178,6 @@ class ThemeEditorOverlay : public OverlayBase {
 
     // Save As dialog handlers
     void handle_save_as_confirm();
-
-    // Filename helpers
-    static std::string sanitize_filename(const std::string& name);
-    static std::string generate_unique_filename(const std::string& base_name,
-                                                const std::string& themes_dir);
 
     helix::ThemeData editing_theme_;
     helix::ThemeData original_theme_;

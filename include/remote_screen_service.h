@@ -23,6 +23,7 @@ class LayoutEndpoint;
 class PinGate;
 class SettingsEndpoint;
 class MaterialsEndpoint;
+class ThemesEndpoint;
 } // namespace web_setup
 
 /// The firmware already runs a screen server of its own (a platform hook exported
@@ -105,6 +106,8 @@ class RemoteScreenService {
     std::unique_ptr<web_setup::SettingsEndpoint> web_settings_;
     /// Web Setup's material table routes; UI thread only.
     std::unique_ptr<web_setup::MaterialsEndpoint> web_materials_;
+    /// Web Setup's theme routes; UI thread only.
+    std::unique_ptr<web_setup::ThemesEndpoint> web_themes_;
     /// The lock PIN in front of every Web Setup route. UI thread.
     std::unique_ptr<web_setup::PinGate> pin_gate_;
     TouchSession touch_session_;

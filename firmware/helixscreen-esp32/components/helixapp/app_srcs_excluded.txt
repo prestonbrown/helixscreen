@@ -171,6 +171,7 @@ src/application/web_setup_layout.cpp  # Web Setup rides the screen server, which
 src/application/web_setup_materials.cpp  # Web Setup rides the screen server, which the K-Touch has none of
 src/application/web_setup_pin.cpp  # Web Setup rides the screen server, which the K-Touch has none of
 src/application/web_setup_settings.cpp  # Web Setup rides the screen server, which the K-Touch has none of
+src/application/web_setup_themes.cpp  # Web Setup rides the screen server, which the K-Touch has none of
 src/application/splash_screen_manager.cpp  # not in the v1 Core+AMS cut
 src/application/xml_hot_reloader.cpp  # not in the v1 Core+AMS cut
 src/calibration/belt_capture.cpp  # not in the v1 Core+AMS cut

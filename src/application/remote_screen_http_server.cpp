@@ -341,6 +341,15 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
     impl->router.POST("/setup/api/materials/revert", [this](HttpRequest* req, HttpResponse* resp) {
         return setup_api(req, resp, SetupRoute::RevertMaterials);
     });
+    impl->router.GET("/setup/api/themes", [this](HttpRequest* req, HttpResponse* resp) {
+        return setup_api(req, resp, SetupRoute::GetThemes);
+    });
+    impl->router.POST("/setup/api/themes", [this](HttpRequest* req, HttpResponse* resp) {
+        return setup_api(req, resp, SetupRoute::SaveTheme);
+    });
+    impl->router.POST("/setup/api/themes/revert", [this](HttpRequest* req, HttpResponse* resp) {
+        return setup_api(req, resp, SetupRoute::RevertTheme);
+    });
     impl->router.POST("/setup/api/unlock", [this](HttpRequest* req, HttpResponse* resp) {
         return setup_api(req, resp, SetupRoute::Unlock);
     });
@@ -498,7 +507,7 @@ int ScreenHttpServer::setup_api(HttpRequest* req, HttpResponse* resp, SetupRoute
         return static_cast<int>(HTTP_STATUS_UNAUTHORIZED);
     }
     const bool read_only = route == SetupRoute::GetLayout || route == SetupRoute::GetSettings ||
-                           route == SetupRoute::GetMaterials;
+                           route == SetupRoute::GetMaterials || route == SetupRoute::GetThemes;
     if (!read_only) {
         // touch's cross-site rules; Web Setup is not remote control, so control is
         // not asked for (true), and pairing was checked above.

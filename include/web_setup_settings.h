@@ -78,6 +78,13 @@ std::vector<XmlSettingRow>
 scan_settings_rows(const std::function<std::optional<std::string>(const std::string& stem)>& read,
                    std::vector<std::string>* other_controls = nullptr);
 
+/// The setting rows of one page (@p page, a component stem), as scan_settings_rows reads
+/// them, for an endpoint that edits what a page other than the Settings hub's declares
+/// (the theme editor's property sliders). `section` is the page's title; no group.
+std::vector<XmlSettingRow>
+scan_page_rows(const std::function<std::optional<std::string>(const std::string& stem)>& read,
+               const std::string& page);
+
 /// Puts a setting back as it was when it was saved; false, changing nothing, when that
 /// is no longer possible (the entry it named is gone from its list).
 using Restore = std::function<bool()>;
