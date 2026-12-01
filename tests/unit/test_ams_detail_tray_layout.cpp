@@ -20,6 +20,7 @@
 #include "../test_fixtures.h"
 #include "../test_helpers/ams_panel_test_access.h"
 #include "../test_helpers/backend_user_edit.h"
+#include "../test_helpers/happy_hare_test_fixtures.h"
 #include "../test_helpers/lvgl_assert_count.h"
 #include "../test_helpers/scoped_geometry.h"
 #include "../test_helpers/toolchanger_test_helper.h"
@@ -1520,6 +1521,50 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
         lv_obj_get_coords(reading, &ra);
         CAPTURE(la.y1, la.y2, ra.y1, ra.y2);
         CHECK(std::abs((ra.y1 + ra.y2) - (la.y1 + la.y2)) <= 2);
+    }
+}
+
+TEST_CASE_METHOD(AmsTrayPanelFixture,
+                 "EMU on Happy Hare: each lane's reading comes from its own sensor",
+                 "[ams][tray][ui_integration][happy_hare][emu]") {
+    // Happy Hare names one sensor per gate; the humidity sits on the chip of the same name.
+    struct EmuBackend : AmsBackendHappyHareTestHelper {
+        EmuBackend() {
+            initialize_test_gates(2);
+            system_info_.units[0].name = "EMU";
+        }
+    };
+    auto hh = std::make_unique<EmuBackend>();
+    hh->test_apply_heater_config(
+        nlohmann::json::object(),
+        {{"happy_hare_version", "4.0.0"},
+         {"num_units", 1},
+         {"unit_0",
+          {{"name", "EMU"},
+           {"num_gates", 2},
+           {"environment_sensors",
+            nlohmann::json::array({"temperature_sensor Lane_0", "temperature_sensor Lane_1"})}}}});
+    REQUIRE(hh->test_apply_environment_sensor_status(
+        {{"temperature_sensor Lane_0", {{"temperature", 24.0}}},
+         {"aht10 Lane_0", {{"temperature", 24.0}, {"humidity", 31.0}}},
+         {"temperature_sensor Lane_1", {{"temperature", 26.0}}},
+         {"aht10 Lane_1", {{"temperature", 26.0}, {"humidity", 58.0}}}}));
+    helix::Config::get_instance()->set<std::string>("/ams/spool_style", "3d");
+    AmsState::instance().set_backend(std::move(hh));
+    AmsState::instance().init_subjects(true);
+    AmsState::instance().sync_from_backend();
+    register_ams_xml_once();
+    build_panel(false);
+
+    REQUIRE(lid_ == tray::LidMode::PerLane);
+    const char* expected[] = {"31%", "58%"};
+    for (int i = 0; i < 2; ++i) {
+        CAPTURE(i);
+        lv_obj_t* row = ui_ams_slot_get_lane_humidity(slot(i));
+        REQUIRE(row != nullptr);
+        lv_obj_t* hum_row = lv_obj_find_by_name(row, "lane_humidity_row");
+        REQUIRE(hum_row != nullptr);
+        CHECK(std::strcmp(lv_label_get_text(lv_obj_get_child(hum_row, 1)), expected[i]) == 0);
     }
 }
 

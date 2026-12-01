@@ -305,6 +305,33 @@ AmsSystemInfo AmsBackendHappyHare::get_system_info() const {
         unit.environment = env;
     }
 
+    // A gate sealed in its own box (EMU) carries its own sensor's reading.
+    for (auto& unit : info.units) {
+        for (auto& slot : unit.slots) {
+            const size_t gate =
+                static_cast<size_t>(std::max(unit.first_slot_global_index + slot.slot_index, 0));
+            if (gate >= lane_environment_sensors_.size() ||
+                lane_environment_sensors_[gate].empty()) {
+                continue;
+            }
+            const std::string& sensor = lane_environment_sensors_[gate];
+            const auto t = sensor_temp_.find(sensor);
+            const auto h = sensor_humidity_.find(sensor);
+            if (t == sensor_temp_.end() && h == sensor_humidity_.end()) {
+                continue;
+            }
+            EnvironmentData env;
+            if (t != sensor_temp_.end()) {
+                env.temperature_c = t->second;
+            }
+            if (h != sensor_humidity_.end()) {
+                env.humidity_pct = h->second;
+                env.has_humidity = true;
+            }
+            slot.environment = env;
+        }
+    }
+
     return info;
 }
 
@@ -2005,6 +2032,7 @@ void AmsBackendHappyHare::apply_heater_config(const nlohmann::json& settings,
             environment_sensor_name_ = sensors.shared;
             spdlog::info("[AMS HappyHare] Environment sensor: {}", environment_sensor_name_);
         }
+        lane_environment_sensors_ = sensors.own_per_gate;
         if (std::any_of(sensors.per_gate.begin(), sensors.per_gate.end(),
                         [](const std::string& n) { return !n.empty(); })) {
             environment_sensors_ = sensors.per_gate;

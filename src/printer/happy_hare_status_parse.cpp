@@ -384,6 +384,14 @@ UnitObjects collect_unit_objects(const std::vector<MachineUnit>& units, UnitObje
     };
 
     UnitObjects out;
+    for (const auto& u : units) {
+        if (!list(u).empty()) {
+            out.own_per_gate.insert(out.own_per_gate.end(), list(u).begin(), list(u).end());
+        } else {
+            out.own_per_gate.insert(out.own_per_gate.end(),
+                                    static_cast<size_t>(std::max(u.num_gates, 0)), std::string());
+        }
+    }
     if (units.size() == 1) {
         out.shared = scalar(units[0]);
         out.per_gate = list(units[0]);
