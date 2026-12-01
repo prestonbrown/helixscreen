@@ -534,7 +534,7 @@ bool full_size_at(const FilamentPathData& d, BaseGeometry g, int32_t height, boo
         d, g, toolhead_top_y(linear_hub_nozzle_y(d, g), canvas_head_scale(d, g)));
     // Under a view scale the head's full size is the scale's (grown on a hub), else the theme's.
     const int32_t full = d.view_hub_h > 0 ? canvas_head_scale(d, g) : d.theme.extruder_scale;
-    return f.tool_scale == full && (!with_buffer || f.has_buffer) && hub_bus_fits(d, g, f);
+    return f.tool_scale == full && (!with_buffer || f.has_buffer) && hub_bus_fits(d, f);
 }
 } // namespace
 

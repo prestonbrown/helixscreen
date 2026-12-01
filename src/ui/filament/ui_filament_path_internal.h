@@ -642,12 +642,17 @@ struct RenderCtx {
 // Glyphs (ui_filament_path_glyphs.cpp)
 // ============================================================================
 
+/// Where a hub box's gear may stand.
+enum class GearPlace : uint8_t {
+    InBox,      ///< the box grows to hold its label, gear and slot
+    BesideBox,  ///< a roomy box holds its label and slot; the gear stands just outside its
+                ///< right edge where that stays clear, else in the box's right end
+    InRoomyBox, ///< a roomy box whose right face takes lanes: the gear stays in its right end
+};
+
 /// What a hub box carries beyond its label and gear, and where it put them.
 struct HubBoxExtras {
-    /// The box holds its label and slot with room to spare, and the gear stands just outside
-    /// its right edge, unless gear_inside keeps it in the box's right end.
-    bool gear_outside = false;
-    bool gear_inside = false;
+    GearPlace gear = GearPlace::InBox;
     int32_t slot_w = 0; ///< a slot this wide at the box's right end, inside it
     /// The gear stays left of this x: an outside gear that would cross it stands inside the
     /// box's right end instead.

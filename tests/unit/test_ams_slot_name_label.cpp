@@ -429,6 +429,12 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     lv_obj_update_layout(test_screen());
     CHECK(text_of(material_label(slot)) == "PLA");
     CHECK_FALSE(lv_obj_has_state(material_label(slot), LV_STATE_USER_2));
+    // A named spool with no material reads its name there, undimmed.
+    seed_slot(0, "Onyx", "");
+    process_lvgl(20);
+    lv_obj_update_layout(test_screen());
+    CHECK(text_of(material_label(slot)) == "Onyx");
+    CHECK_FALSE(lv_obj_has_state(material_label(slot), LV_STATE_USER_2));
 
     lv_obj_delete(slot);
 }

@@ -368,7 +368,7 @@ float hub_bus_top(const FilamentPathData& data, const LinearHubFrame& f,
 float hub_junction_drop(const FilamentPathData& data, const LinearHubFrame& f);
 /// Whether the frame's hub stands low enough for its lanes' bus: its center on the bus or below
 /// it, so none of them climbs back to reach it.
-bool hub_bus_fits(const FilamentPathData& data, const BaseGeometry& g, const LinearHubFrame& f);
+bool hub_bus_fits(const FilamentPathData& data, const LinearHubFrame& f);
 
 /// The LINEAR/HUB nozzle row: the configured toolhead's glyph stands on
 /// kToolheadGlyphBottomRatio of the canvas height; under a view scale head_foot() above its bottom.
@@ -503,6 +503,7 @@ bool route_append(Route& r, const pg::FilamentPath& piece, SpanStyle s);
 
 /// Sync: a rail's sync sensor at its outlet, banded in the buffer's colour (fill).
 enum class BandState : uint8_t { Empty, Loaded, Active, Error, Sync };
+enum class BandKind : uint8_t { Lane, Trunk };
 
 struct SensorBand {
     pg::PathPoint at;
@@ -513,7 +514,12 @@ struct SensorBand {
     bool dot = false;         // a round dot, ringed dark, instead of a band across the tube
     int32_t thickness = 0;    // the band's stroke along the tube; 0 for kBandThickness
     bool merge = false;       // the bypass merge's clamp: no sensor stands there
-    bool tube_wide = false;   // an inline mark on the trunk: across the tube and no wider
+    BandKind kind = BandKind::Lane;
+
+    /// An inline mark on the trunk spans its tube and no more; one on a box edge clamps the box.
+    bool tube_wide() const {
+        return kind == BandKind::Trunk && !on_box_edge;
+    }
 };
 
 inline constexpr int kMaxRoutes = FilamentPathData::kMaxSlots + 2; // lanes + trunk + bypass
@@ -593,8 +599,6 @@ struct Lane {
 /// band table drops a lane band and never the trunk's output, merge or
 /// toolhead band.
 inline constexpr int kTrunkBands = 3;
-enum class BandKind : uint8_t { Lane, Trunk };
-
 void reset_plan(PathPlan& out);
 /// Adds every route's dropped segments to PathPlan::dropped; call once, last.
 void total_dropped(PathPlan& out);
@@ -731,7 +735,7 @@ inline constexpr int32_t kBandThickness = 4; // stroke width, round caps
 inline constexpr int32_t kHubSensorThickness = 3;
 
 /// Centerline of the band bar: at ± normal * ((gauge + kBandExtra)/2 - kBandThickness/2), or with
-/// no kBandExtra for a mark no wider than its tube (SensorBand::tube_wide).
+/// no kBandExtra for a mark no wider than its tube (SensorBand::tube_wide()).
 void band_segment(const SensorBand& band, int32_t gauge, pg::PathPoint& p0, pg::PathPoint& p1);
 /// Moves a skewed line's ends @p p0, @p p1 to whole pixels whose whole-pixel rise over run
 /// comes closest to its slope, about its middle. LVGL's software renderer truncates a line's

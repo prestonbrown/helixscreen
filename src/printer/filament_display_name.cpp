@@ -210,6 +210,7 @@ SlotCardLines slot_card_lines(std::string_view name, std::string_view material,
     const std::string name_part = normalize_ws(name);
     if (lane_empty || crowded || name_part.empty()) {
         lines.lower = std::string(material_text);
+        lines.lower_is_material = true;
         if (crowded && !lane_empty) {
             lines.lower =
                 std::string(text_io::utf8_prefix(lines.lower, kSlotCardCrowdedMaterialBytes));
@@ -225,6 +226,7 @@ SlotCardLines slot_card_lines(std::string_view name, std::string_view material,
     }
     lines.name = name_part;
     lines.lower = std::string(material_text);
+    lines.lower_is_material = true;
     return lines;
 }
 

@@ -200,7 +200,7 @@ TEST_CASE("FilamentPath: a hub box its label and gear widen stays left of its li
 
     // An outside gear is placed by the widened box: widened, the box would put it past 140.
     HubBoxExtras outside;
-    outside.gear_outside = true;
+    outside.gear = GearPlace::BesideBox;
     outside.max_right = 140;
     const HubBoxShape out = hub_box_shape(100, 20, 60, 10, &outside);
     CHECK_FALSE(out.gear_outside);
@@ -503,7 +503,7 @@ TEST_CASE("FilamentPath plan: band_segment crosses the tube", "[filament-path][p
 
     // A mark inline on the trunk is no wider than its tube: the bar's ends and round caps span
     // the gauge exactly.
-    b.tube_wide = true;
+    b.kind = BandKind::Trunk;
     band_segment(b, 5, p0, p1);
     CHECK(std::fabs(p1.y - p0.y) + (float)kBandThickness == Catch::Approx(5.0f));
 }
@@ -520,10 +520,10 @@ TEST_CASE("FilamentPath plan: the trunk's inline marks span the tube, a box edge
         // The trunk runs down x 200 under the hub; its bypass merge and toolhead marks lie on it.
         const bool on_trunk = std::fabs(b.at.x - 200.0f) < 0.5f && b.at.y > (float)kHubOutputBandY;
         if (on_trunk) {
-            CHECK(b.tube_wide);
+            CHECK(b.tube_wide());
             ++inline_marks;
         } else {
-            CHECK_FALSE(b.tube_wide);
+            CHECK_FALSE(b.tube_wide());
         }
     }
     CHECK(inline_marks >= 2);
@@ -900,7 +900,7 @@ TEST_CASE("FilamentPath plan: a short HUB canvas lowers its hub under the lanes'
     const int32_t bus_top = (int32_t)std::ceil(hub_bus_top(*d, f, starts, 4));
     REQUIRE(bus_top > g.y_off + (int32_t)(g.height * 0.25f));
     CHECK(f.hub_y - f.hub_h / 2 == bus_top);
-    CHECK(hub_bus_fits(*d, g, f));
+    CHECK(hub_bus_fits(*d, f));
     for (int i = 0; i < 4; ++i) {
         CAPTURE(i);
         CHECK(f.hub_bus[i].pts[1].y - f.hub_bus[i].pts[0].y >= hub_bus_min_drop(*d) - 0.5f);
@@ -922,14 +922,14 @@ TEST_CASE("FilamentPath plan: a HUB canvas too short for its bus asks for the he
             *d, at, toolhead_top_y(linear_hub_nozzle_y(*d, at), canvas_head_scale(*d, at)));
     };
     // The tallest canvas whose hub stands over its bus: too short for the room under the hub.
-    for (g.height = kShortBusCanvas; g.height > 30 && hub_bus_fits(*d, g, frame_at(g.height));)
+    for (g.height = kShortBusCanvas; g.height > 30 && hub_bus_fits(*d, frame_at(g.height));)
         --g.height;
     CAPTURE(g.height);
-    REQUIRE_FALSE(hub_bus_fits(*d, g, frame_at(g.height)));
+    REQUIRE_FALSE(hub_bus_fits(*d, frame_at(g.height)));
     const int32_t need = linear_hub_required_height(*d, g);
     CAPTURE(need);
     CHECK(need > g.height);
-    CHECK(hub_bus_fits(*d, g, frame_at(need)));
+    CHECK(hub_bus_fits(*d, frame_at(need)));
 }
 
 TEST_CASE("FilamentPath plan: a short MIXED canvas lowers its hub under the lanes' bus",

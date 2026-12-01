@@ -967,7 +967,7 @@ button, in the grid, in the portrait strip and in the small twin, carries the ma
 shared button's own icon, `icon="script_text"`, hidden while
 `preset_material_<slot>_has_macro` is 0. Its name is capped at what the button holds beside
 the mark, so a name that fits shows whole and a longer one ends in dots inside the button
-(`src/ui/controls/ui_overlay_temp_graph.cpp#fit_preset_name`). The room is the button's width
+(`src/ui/controls/ui_overlay_temp_graph.cpp#fit_preset_names`). The room is the button's width
 less 2px at each edge, because the centered row sets a group wider than the content box into
 the padding: ABS/ASA beside its mark fills the 72px twin's button at 480x320 to that. The cap
 is set when the overlay opens, when a preset's name changes or its mark appears or leaves, on

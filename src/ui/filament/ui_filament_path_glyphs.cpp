@@ -94,12 +94,14 @@ HubBoxShape hub_box_shape(int32_t cx, int32_t width, int32_t label_w, int32_t ge
         const int64_t over = (int64_t)x + w / 2 - max_right;
         return over > 0 ? x - (int32_t)over : x;
     };
-    if (extras && extras->gear_outside) {
+    const GearPlace gear = extras ? extras->gear : GearPlace::InBox;
+    if (gear != GearPlace::InBox) {
         // The box holds the label and the slot; a gear stands outside where it stays clear.
         const int32_t w = LV_MAX(width, label_w + 2 * kLabelPad + slot_w);
         if (gear_w == 0)
             return {held(cx, w), w, false};
-        if (!extras->gear_inside && (int64_t)cx + w / 2 + 2 * kGearPad + gear_w <= max_right)
+        if (gear == GearPlace::BesideBox &&
+            (int64_t)cx + w / 2 + 2 * kGearPad + gear_w <= max_right)
             return {cx, w, true};
     }
     const int32_t gear_in = gear_w > 0 ? gear_w + 2 * kGearPad : 0;
@@ -129,9 +131,9 @@ bool hub_section_interactive(const FilamentPathData& data) {
 HubBoxExtras hub_section_extras(const FilamentPathData& data, const BaseGeometry& g,
                                 const LinearHubFrame& f) {
     HubBoxExtras extras;
-    extras.gear_outside = data.view_hub_h > 0;
     // A hub on the bus takes lanes into its right face, where an outside gear would stand.
-    extras.gear_inside = f.hub_face.has_value();
+    if (data.view_hub_h > 0)
+        extras.gear = f.hub_face ? GearPlace::InRoomyBox : GearPlace::BesideBox;
     extras.face = f.hub_face ? &*f.hub_face : nullptr;
     extras.max_right = hub_box_right_limit(data, g, f);
     extras.slot_w = f.buffer_in_hub ? hub_buffer_glyph_width(f.hub_h) : 0;

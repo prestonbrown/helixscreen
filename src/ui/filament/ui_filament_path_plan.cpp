@@ -361,7 +361,7 @@ int32_t linear_hub_required_height(const FilamentPathData& data, BaseGeometry g)
         // The hub stands low enough for its lanes' bus: none of them climbs back to reach it.
         const bool bus =
             data.topology == static_cast<int>(PathTopology::HUB) && !data.hub_on_toolhead;
-        if (bus && !hub_bus_fits(data, g, f))
+        if (bus && !hub_bus_fits(data, f))
             return false;
         if (data.view_hub_h <= 0)
             return true;
@@ -456,8 +456,7 @@ float hub_bus_top(const FilamentPathData& data, const LinearHubFrame& f,
            (float)(f.hub_h / 2);
 }
 
-bool hub_bus_fits(const FilamentPathData& data, const BaseGeometry& /*g*/,
-                  const LinearHubFrame& f) {
+bool hub_bus_fits(const FilamentPathData& data, const LinearHubFrame& f) {
     const int n = LV_MIN(data.slot_count, FilamentPathData::kMaxSlots);
     pg::MergeLaneIn starts[FilamentPathData::kMaxSlots];
     for (int i = 0; i < n; ++i)
@@ -559,8 +558,8 @@ void base_rows(const FilamentPathData& data, const BaseGeometry& g, LinearHubFra
 /// Under a drawn unit each lane's number stands centered on its band, the band dropped below
 /// the lane's start by at least half a number (the least drop): the lowest number's bottom
 /// plus a radius, INT32_MIN when no lane drops its band.
-/// @p over, where given, takes only the lanes it accepts (by index), each number's bottom moved
-/// by what it returns.
+/// @p over, where given, takes only the lanes it gives a shift for (by index), each number's
+/// bottom moved by that shift.
 template <typename Over>
 int32_t lane_numbers_bottom(const FilamentPathData& data, const LinearHubFrame& f, Over over) {
     const int n = LV_MIN(data.slot_count, FilamentPathData::kMaxSlots);
@@ -570,15 +569,16 @@ int32_t lane_numbers_bottom(const FilamentPathData& data, const LinearHubFrame& 
             least_drop = std::min(least_drop, data.lane_band_drop[i]);
     int32_t bottom = INT32_MIN;
     for (int i = 0; i < n; ++i) {
-        int32_t shift = 0;
-        if (data.lane_band_drop[i] > 0 && over(i, shift))
-            bottom = std::max(bottom, lane_band_y(data, f, i) + least_drop + f.sensor_r + shift);
+        if (data.lane_band_drop[i] <= 0)
+            continue;
+        if (const std::optional<int32_t> shift = over(i))
+            bottom = std::max(bottom, lane_band_y(data, f, i) + least_drop + f.sensor_r + *shift);
     }
     return bottom;
 }
 
 int32_t lane_numbers_bottom(const FilamentPathData& data, const LinearHubFrame& f) {
-    return lane_numbers_bottom(data, f, [](int, int32_t&) { return true; });
+    return lane_numbers_bottom(data, f, [](int) { return std::optional<int32_t>(0); });
 }
 
 /// The selector's bottom edge: its rail art's outlet, or the bar's bottom.
@@ -859,10 +859,11 @@ int32_t choose_hub_top(const HubFrameCtx& c, const ThroughPlacement& art,
     int32_t floor = c.lanes_top + reach;
     if (f.hub_face) {
         const pg::HubFace& face = *f.hub_face;
-        floor = lane_numbers_bottom(data, f, [&](int i, int32_t& shift) {
+        floor = lane_numbers_bottom(data, f, [&](int i) -> std::optional<int32_t> {
             const float x = (float)c.g.slot_x[i];
-            shift = -(int32_t)std::floor(face.offset(x));
-            return x > face.cx - face.half_w && x < face.cx + face.half_w;
+            if (x <= face.cx - face.half_w || x >= face.cx + face.half_w)
+                return std::nullopt;
+            return -(int32_t)std::floor(face.offset(x));
         });
     }
     return LV_MAX(LV_MAX(rise_to, floor), art.floor);
@@ -1522,7 +1523,7 @@ BandState band_state(PathSegment sensor, PathSegment reached, bool on_active_rou
 }
 
 void band_segment(const SensorBand& band, int32_t gauge, pg::PathPoint& p0, pg::PathPoint& p1) {
-    const float h = (gauge + (band.tube_wide ? 0 : kBandExtra)) / 2.0f - kBandThickness / 2.0f;
+    const float h = (gauge + (band.tube_wide() ? 0 : kBandExtra)) / 2.0f - kBandThickness / 2.0f;
     const float nx = -band.tangent.y;
     const float ny = band.tangent.x;
     p0 = {band.at.x - nx * h, band.at.y - ny * h};
@@ -1645,9 +1646,9 @@ void add_band(PathPlan& plan, BandKind kind, pg::PathPoint at, pg::PathPoint tan
         return;
     }
     plan.trunk_band_count += kind == BandKind::Trunk;
-    plan.bands[plan.band_count++] = {at, tangent, state, fill, on_box_edge};
-    // A mark inline on the trunk spans its tube and no more; one on a box edge clamps the box.
-    plan.bands[plan.band_count - 1].tube_wide = kind == BandKind::Trunk && !on_box_edge;
+    SensorBand& band = plan.bands[plan.band_count++];
+    band = {at, tangent, state, fill, on_box_edge};
+    band.kind = kind;
 }
 
 // A band where the route currently ends, across its last segment.
