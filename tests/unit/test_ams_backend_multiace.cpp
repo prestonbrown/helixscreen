@@ -1496,3 +1496,55 @@ TEST_CASE_METHOD(MultiAceFixture, "clearing a bay spool drops the edit and yield
     CHECK(reframed.material == "PLA");
     CHECK(reframed.color_rgb == 0xFF0000u);
 }
+
+// Real-rig captures (#1660)
+
+namespace {
+
+/// Feeds every frame of a captured delta sequence to @p b, in order.
+void replay(CapturingMultiAce& b, const std::string& fixture) {
+    std::ifstream f(fixture_path(fixture));
+    INFO("fixture missing or unreadable: " << fixture_path(fixture));
+    REQUIRE(f.is_open());
+    json frames;
+    f >> frames;
+    REQUIRE(frames.is_array());
+    for (const json& frame : frames) {
+        b.frame(json{{"ace", frame["ace"]}});
+    }
+}
+
+struct CapturedSwap {
+    const char* load;
+    const char* unload;
+    int head;
+    int ace;
+    int bay;
+};
+
+/// One load and its unload per unit kind the captures cover.
+const std::vector<CapturedSwap> kCapturedSwaps{
+    {"capture_run1_load_ace2k.json", "capture_run1_unload_ace2k.json", 1, 1, 1},
+    {"capture_run2_load_v1.json", "capture_run2_unload_v1.json", 2, 2, 2},
+    {"capture_run2_load_cfs.json", "capture_run2_unload_cfs.json", 3, 3, 3},
+    {"capture_run3_load_v2.json", "capture_run3_unload_v2.json", 1, 1, 1},
+};
+
+} // namespace
+
+TEST_CASE_METHOD(MultiAceFixture, "a captured load routes its head and the unload clears it",
+                 "[multiace][capture]") {
+    for (const CapturedSwap& swap : kCapturedSwaps) {
+        INFO(swap.load);
+        CapturingMultiAce b;
+        replay(b, swap.load);
+        const int bay = multiace::bay_global(swap.ace, swap.bay);
+        CHECK(b.upstream_slot(swap.head) == std::optional<int>{bay});
+        CHECK(b.head_for_slot(bay) == std::optional<int>{swap.head});
+        CHECK(b.get_system_info().units.size() > 1);
+
+        replay(b, swap.unload);
+        CHECK_FALSE(b.upstream_slot(swap.head).has_value());
+        CHECK(b.sent.empty());
+    }
+}
