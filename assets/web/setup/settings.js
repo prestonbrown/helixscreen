@@ -182,11 +182,14 @@
     body.textContent = "";
     rows = {};
     var n = 0;
+    var cards = el("div", "cards");
+    body.appendChild(cards);
     (data.groups || []).forEach(function (g) {
-      body.appendChild(el("h2", "grp", g.name || g.id));
-      var cards = el("div", "cards");
-      body.appendChild(cards);
+      var first = true;
       (g.sections || []).forEach(function (s) {
+        var wrap = el("div", "cwrap");
+        if (first) wrap.appendChild(el("h2", "grp", g.name || g.id));
+        first = false;
         var card = el("div", "card");
         card.appendChild(el("h3", "", s.name));
         (s.settings || []).forEach(function (def) {
@@ -198,7 +201,8 @@
           }
           card.appendChild(r.el);
         });
-        cards.appendChild(card);
+        wrap.appendChild(card);
+        cards.appendChild(wrap);
       });
     });
     if (!n) body.appendChild(el("div", "dim", "This screen has no settings to show."));

@@ -10,10 +10,11 @@
 #tabSettings { flex: 1; min-height: 0; overflow: auto; padding: 0 14px 20px; }
 #smsgs { max-width: 1500px; margin: 0 auto; }
 #sbody { max-width: 1500px; margin: 0 auto; }
-#sbody h2.grp { font-size: 13px; margin: 22px 0 4px; }
+#sbody h2.grp { font-size: 12px; margin: 0 0 6px 2px; }
 .cards { column-gap: 14px; margin-top: 8px; }
 @media (min-width: 1100px) { .cards { columns: 2; } }
-.card { break-inside: avoid; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; margin: 0 0 14px; overflow: hidden; }
+.cwrap { break-inside: avoid; margin: 0 0 14px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; margin: 0; overflow: hidden; }
 .card h3 { margin: 0; padding: 10px 14px; font-size: 14px; border-bottom: 1px solid var(--line); }
 .srow { display: flex; align-items: center; gap: 16px; padding: 10px 14px; border-left: 3px solid transparent;
         border-bottom: 1px solid var(--line); }
