@@ -23,7 +23,7 @@ Use the Screen Sharing address with `setup/` added to the end:
 
 Web Setup asks for the pairing code the first time a browser opens it, on every printer, even if **Allow Remote Control** is off. Open **Settings > Connection > Screen Sharing** on the printer, read the **Pairing Code**, and type it in while that page is still showing: the printer only accepts the code while it is on its own screen. A browser you already paired for Screen Sharing is paired for Web Setup too.
 
-If the printer's screen is locked with a PIN (**Settings > System > Security**), Web Setup also asks for that PIN before it shows anything. Once entered, it stays unlocked in that browser while you work: after 15 minutes without using it, or 2 hours in all, it asks again. Changing or removing the PIN on the printer, or **Forget Paired Browsers**, asks again at once. After five wrong PINs in a minute the browser has to wait before trying again. None of this affects the lock screen on the printer itself.
+If the printer's screen is locked with a PIN (**Settings > System > Security**), Web Setup also asks for that PIN before it shows anything. Once entered, it stays unlocked in that browser while you work: after 15 minutes without using it, or 2 hours in all, it asks again. Changing or removing the PIN on the printer, or **Forget Paired Browsers**, asks again at once. After five wrong PINs in a minute the browser has to wait before trying again, and after ten wrong PINs in a row it is signed out and has to be paired again with the code on the printer's screen. None of this affects the lock screen on the printer itself.
 
 ---
 
