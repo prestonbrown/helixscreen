@@ -125,29 +125,26 @@ of quiet 0.85 s, `learn_toolhead` from three taps 0.28 s. Each runs once per eve
 per frame, on the stream's thread.
 
 Every board a release ships to, measured 2026-12-01 with the engine alone in a static binary
-(peak resident memory 1.7-2.7 MB) on idle printers, whatever screen each runs: 15 reads of one
-synthetic pluck per run, two or more runs an hour apart. Each read is the thread's CPU time;
-"wall" is the slowest read by the clock, which counts time the board gave to other work. Every
-board read the same 79.10 Hz.
+(peak resident memory 1.4-2.5 MB) on idle printers, whatever screen each runs: 15 reads of one
+synthetic pluck per run. Each read is the thread's CPU time; "wall" is the slowest read by the
+clock, which counts time the board gave to other work. Every board read the same 79.10 Hz.
 
 | Board | Cores | Typical read | Slowest read | Slowest, wall | `learn_background` | Free RAM |
 |---|---|---|---|---|---|---|
-| Pi 5 | 4 | 11 ms | 11 ms | 11 ms | 0.1 s | 3.6 GB |
-| Voron V0 (Pi 4) | 4 | 20 ms | 24 ms | 24 ms | 0.16 s | 3.3 GB |
-| Snapmaker U1 | 4 | 50 ms | 57 ms | 58 ms | 0.4 s | 566 MB |
-| Pi 3B | 4 | 65 ms | 69 ms | 71 ms | 0.5 s | 542 MB |
-| CB1 (reference Voron) | 4 | 90 ms | 93 ms | 93 ms | 0.8 s | 619 MB |
-| AD5X (MIPS) | 2 | 133 ms | 136 ms | 163 ms | 1.1 s | 384 MB |
-| K1C (MIPS) | 2 | 140 ms | 166 ms | 178 ms | 1.1 s | 131 MB |
-| Creator 5 Pro (MIPS) | 2 | 145 ms | 150 ms | 154 ms | 1.1 s | 128 MB |
-| AD5M (ARMv7) | 2 | 199 ms | 206 ms | 207 ms | 1.7 s | 44 MB |
-| K2 Plus (ARMv7) | 2 | 210 ms | 223 ms | 224 ms | 1.8 s | 298 MB |
-| CC1 (ARMv7) | 2 | 218 ms | 249 ms | 315 ms | 1.8 s | 32 MB |
+| Pi 5 | 4 | 7 ms | 7 ms | 7 ms | 0.05 s | 3.6 GB |
+| Voron V0 (Pi 4) | 4 | 14 ms | 14 ms | 14 ms | 0.1 s | 3.3 GB |
+| Snapmaker U1 | 4 | 27 ms | 29 ms | 29 ms | 0.2 s | 566 MB |
+| CB1 (reference Voron) | 4 | 34 ms | 35 ms | 35 ms | 0.3 s | 618 MB |
+| Pi 3B | 4 | 42 ms | 43 ms | 43 ms | 0.3 s | 543 MB |
+| K1C (MIPS) | 2 | 49 ms | 58 ms | 65 ms | 0.4 s | 131 MB |
+| AD5X (MIPS) | 2 | 58 ms | 61 ms | 82 ms | 0.5 s | 384 MB |
+| Creator 5 Pro (MIPS) | 2 | 58 ms | 67 ms | 69 ms | 0.5 s | 128 MB |
+| K2 Plus (ARMv7) | 2 | 69 ms | 71 ms | 71 ms | 0.6 s | 299 MB |
+| AD5M (ARMv7) | 2 | 76 ms | 76 ms | 77 ms | 0.7 s | 44 MB |
+| CC1 (ARMv7) | 2 | 77 ms | 86 ms | 117 ms | 0.7 s | 32 MB |
 
-Every board fits the 250 ms budget of a two-core board, but the three two-core ARMv7 boards
-sit within a fifth of it, and the CC1's slowest read reached it: there two slow reads in a
-row, and so the stop, are within reach of a busy moment. A cheaper read is the fix that
-helps all three. The CC1 also has the least memory to spare, twice the 16 MB floor.
+The slowest board uses about a third of the 250 ms budget. The CC1 has the least memory to
+spare, twice the 16 MB floor.
 
 **The gate** (`belt_pluck_gate.h`), measured as the screensavers are, never guessed:
 
