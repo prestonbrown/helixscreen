@@ -125,7 +125,8 @@ TEST_CASE("BatchFilamentModal sifts eligible slots and names the first refusal",
     }
 }
 
-TEST_CASE("Head picker row label names the head, its slot and why it is disabled", "[ams][batch]") {
+TEST_CASE("Head picker row label names the head by its badge, its slot and why it is disabled",
+          "[ams][batch]") {
     using helix::SlotInfo;
     using helix::ui::LaneNoun;
     const helix::AmsBackendMock backend(8);
@@ -136,27 +137,27 @@ TEST_CASE("Head picker row label names the head, its slot and why it is disabled
 
     SECTION("the slot is named only where asked") {
         text.show_slot = true;
-        CHECK(BatchFilamentModal::head_row_label(backend, text) == "Tool 2 \u00b7 Slot 5");
+        CHECK(BatchFilamentModal::head_row_label(backend, text) == "2 \u00b7 Slot 5");
         text.show_slot = false;
-        CHECK(BatchFilamentModal::head_row_label(backend, text) == "Tool 2");
+        CHECK(BatchFilamentModal::head_row_label(backend, text) == "2");
     }
     SECTION("contents follow, as on a lane row") {
         text.info.material = "PLA";
         text.at_toolhead = true;
         CHECK(BatchFilamentModal::head_row_label(backend, text) ==
-              std::string("Tool 2 (PLA - ") + lv_tr("loaded") + ")");
+              std::string("2 (PLA - ") + lv_tr("loaded") + ")");
     }
     SECTION("a disabled row says why instead of what it holds") {
         text.info.material = "PLA";
         text.show_slot = true;
         text.reason = "Assign a slot first";
         CHECK(BatchFilamentModal::head_row_label(backend, text) ==
-              "Tool 2 \u00b7 Slot 5 (Assign a slot first)");
+              "2 \u00b7 Slot 5 (Assign a slot first)");
     }
     SECTION("a row naming no slot is the head alone") {
         text.slot = -1;
         text.show_slot = true;
         text.present = false;
-        CHECK(BatchFilamentModal::head_row_label(backend, text) == "Tool 2");
+        CHECK(BatchFilamentModal::head_row_label(backend, text) == "2");
     }
 }

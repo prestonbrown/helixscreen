@@ -177,7 +177,8 @@ bool BatchFilamentModal::row_at_toolhead(const AmsBackend& backend, int head, in
 }
 
 std::string BatchFilamentModal::head_row_label(const AmsBackend& backend, const HeadRowText& text) {
-    std::string label = active_backend_head_name_label(backend, text.head);
+    std::string label =
+        active_backend_head_badge_label(backend, backend.get_system_info(), text.head);
     if (text.show_slot && text.slot >= 0) {
         label += " \u00b7 " + active_tool_lane_label(text.slot_noun, text.slot);
     }

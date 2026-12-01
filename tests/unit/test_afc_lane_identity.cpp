@@ -11,6 +11,8 @@
  * judged by the sensors of the extruder it feeds.
  */
 
+#include "ui_batch_filament_modal.h"
+
 #include "../test_helpers/afc_lane_feed.h"
 #include "../test_helpers/afc_test_fixtures.h"
 #include "ams_backend_afc.h"
@@ -215,6 +217,10 @@ TEST_CASE_METHOD(LVGLTestFixture, "AFC lanes badge the head their own extruder d
         CAPTURE(slot);
         CHECK(helper.head_for_slot(slot) == slot);
         CHECK(helix::ui::active_slot_head_badge_label(helper, info, slot) == badges[slot]);
+        // The load and unload pickers name each head by that same badge.
+        helix::ui::BatchFilamentModal::HeadRowText row;
+        row.head = slot;
+        CHECK(helix::ui::BatchFilamentModal::head_row_label(helper, row) == badges[slot]);
     }
 
     tools.deinit_subjects();

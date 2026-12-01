@@ -435,15 +435,32 @@ std::string active_toolhead_badge_label_for_tool(int tool) {
                           : head_toolhead_badge_label(active_tool_number_style(), head);
 }
 
+namespace {
+/// The badge on @p backend's head @p head where its extruder tells it apart,
+/// else empty.
+std::string backend_head_badge(const AmsBackend& backend, const AmsSystemInfo& info, int head) {
+    const HeadIdentity identity = head_for_extruder(backend_head_extruder(backend, info, head));
+    return identity.index >= 0 ? head_toolhead_badge_label(active_tool_number_style(), identity)
+                               : std::string();
+}
+} // namespace
+
+std::string active_backend_head_badge_label(const AmsBackend& backend, const AmsSystemInfo& info,
+                                            int head) {
+    if (head < 0)
+        return {};
+    std::string badge = backend_head_badge(backend, info, head);
+    return badge.empty() ? active_toolhead_badge_label_for_tool(head) : badge;
+}
+
 std::string active_slot_head_badge_label(const AmsBackend& backend, const AmsSystemInfo& info,
                                          int slot) {
     if (slot < 0)
         return {};
     if (const auto head = backend.head_for_slot(slot)) {
-        const HeadIdentity identity =
-            head_for_extruder(backend_head_extruder(backend, info, *head));
-        if (identity.index >= 0)
-            return head_toolhead_badge_label(active_tool_number_style(), identity);
+        std::string badge = backend_head_badge(backend, info, *head);
+        if (!badge.empty())
+            return badge;
     }
     const SlotInfo* s = info.get_slot_global(slot);
     const int mapped = s ? s->mapped_tool : -1;
