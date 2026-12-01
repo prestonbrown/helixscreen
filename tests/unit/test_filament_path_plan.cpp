@@ -1257,6 +1257,23 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(get_data(w)->filament_segment == static_cast<int>(PathSegment::LANE));
 }
 
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "FilamentPath: a slot whose load sensor stands at the hub shows no load band",
+                 "[filament-path][plan][sensor_bound]") {
+    lv_obj_t* w = make_canvas(test_screen(), static_cast<int>(helix::PathTopology::HUB));
+    for (int i = 0; i < 4; i++) {
+        ui_filament_path_canvas_set_slot_prep_sensor(w, i, true);
+        ui_filament_path_canvas_set_slot_load_sensor(w, i, true);
+    }
+    const auto bands = [&] { return plan_for(*get_data(w)).band_count; };
+    const int with_band = bands();
+    ui_filament_path_canvas_set_slot_load_at_hub(w, 1, true);
+    CHECK(get_data(w)->slot_load_at_hub[1]);
+    CHECK(bands() == with_band - 1);
+    ui_filament_path_canvas_set_slot_load_at_hub(w, 1, false);
+    CHECK(bands() == with_band);
+}
+
 TEST_CASE("FilamentPath plan: the mounted PARALLEL tool is one active stroke",
           "[filament-path][plan][parallel]") {
     auto d = make_data(helix::PathTopology::PARALLEL);

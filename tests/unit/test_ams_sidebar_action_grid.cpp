@@ -179,6 +179,7 @@ TEST_CASE_METHOD(SidebarGridFixture,
     for (int breakpoint = 0; breakpoint <= 4; ++breakpoint) {
         CAPTURE(breakpoint);
         use_breakpoint(breakpoint);
+        lv_subject_copy_string(reason, "");
         lv_subject_set_int(reason_shown, 0);
         process_lvgl(20);
         lv_obj_update_layout(test_screen());
