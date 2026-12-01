@@ -552,7 +552,7 @@ TEST_CASE_METHOD(TouchFixture, "touch through LVGL: down/up at a button center f
 
 TEST_CASE_METHOD(TouchFixture,
                  "touch through LVGL: a drag across a list scrolls it and clicks nothing",
-                 "[remote_screen][control]") {
+                 "[remote_screen][control][slow]") {
     lv_obj_t* list = lv_obj_create(lv_screen_active());
     lv_obj_set_pos(list, 0, 0);
     lv_obj_set_size(list, 300, 300);
@@ -628,7 +628,7 @@ TEST_CASE_METHOD(RemoteScreenFixture, "pairing secrets never reach a debug bundl
 
 TEST_CASE_METHOD(TouchFixture,
                  "turning sharing off mid-touch neither strands a press nor stalls the UI",
-                 "[remote_screen][control]") {
+                 "[remote_screen][control][slow]") {
     auto& svc = RemoteScreenService::instance();
     auto headers = json_headers();
     headers.push_back({"X-Helix-Pair", token});
