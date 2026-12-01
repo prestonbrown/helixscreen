@@ -621,6 +621,45 @@ TEST_CASE_METHOD(ChangeHostRestoreFixture,
 }
 
 TEST_CASE_METHOD(ChangeHostRestoreFixture,
+                 "Add printer: a pick from the open list is the printer its row showed",
+                 "[change_host][lan_sweep][discovery_dropdown]") {
+    auto mock = std::make_unique<MockMdnsDiscovery>();
+    MockMdnsDiscovery* mdns = mock.get();
+    mdns->add_fake_printer("voron", "voron.local", "192.168.1.112", 7125);
+    mdns->add_fake_printer("ender", "ender.local", "192.168.1.30", 7125);
+    helix::set_printer_discovery_source(
+        [&mock]() -> std::unique_ptr<helix::IMdnsDiscovery> { return std::move(mock); });
+    helix::ui::show_add_printer_modal(decline_add);
+    UpdateQueue::instance().drain();
+    helix::set_printer_discovery_source(nullptr);
+    lv_obj_t* dialog = Modal::get_top();
+    REQUIRE(dialog != nullptr);
+    lv_obj_t* dropdown = lv_obj_find_by_name(dialog, "printer_dropdown");
+    REQUIRE(dropdown != nullptr);
+    REQUIRE(lv_dropdown_get_option_count(dropdown) == 3);
+
+    // A new printer arrives ahead of the others while the list is open under the finger.
+    lv_dropdown_open(dropdown);
+    REQUIRE(lv_dropdown_is_open(dropdown));
+    mdns->clear_fake_printers();
+    mdns->add_fake_printer("prusa", "prusa.local", "192.168.1.7", 7125);
+    mdns->add_fake_printer("voron", "voron.local", "192.168.1.112", 7125);
+    mdns->add_fake_printer("ender", "ender.local", "192.168.1.30", 7125);
+    mdns->simulate_discovery();
+    CHECK(lv_dropdown_get_option_count(dropdown) == 3);
+
+    // The user taps row 2, which showed ender; the list closes, then the pick lands.
+    lv_dropdown_set_selected(dropdown, 2);
+    lv_dropdown_close(dropdown);
+    lv_obj_send_event(dropdown, LV_EVENT_VALUE_CHANGED, nullptr);
+
+    CHECK(std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "change_host_ip"))) ==
+          "192.168.1.30");
+    CHECK(lv_dropdown_get_option_count(dropdown) == 4);
+    CHECK(lv_dropdown_get_selected(dropdown) == 3);
+}
+
+TEST_CASE_METHOD(ChangeHostRestoreFixture,
                  "Change Host: with no discovery source the discovered-printers row stays hidden",
                  "[change_host][lan_sweep]") {
     helix::set_printer_discovery_source(nullptr);

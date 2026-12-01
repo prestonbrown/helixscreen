@@ -21,6 +21,7 @@
         <text_body width="100%" text="Discovered Printers"/>
         <lv_dropdown name="printer_dropdown" width="100%">
           <event_cb trigger="value_changed" callback="on_change_host_printer_picked"/>
+          <event_cb trigger="cancel" callback="on_change_host_dropdown_closed"/>
         </lv_dropdown>
       </lv_obj>
       <!-- Input row: Host (75%) + Port (25%) -->
