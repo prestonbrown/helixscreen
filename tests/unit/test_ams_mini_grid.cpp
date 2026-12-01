@@ -13,6 +13,7 @@
 #include "ui_toolhead_badge.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/sample_checks.h"
 #include "../ui_test_utils.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
@@ -266,24 +267,28 @@ int text_w(lv_obj_t* label) {
 /// Every lane is usable: a spool of at least kAmsMiniUsableSpoolPx, its
 /// number whole inside its badge, its material whole inside its label.
 void check_lanes_usable(lv_obj_t* tray, int lanes) {
+    helix::test::SampleChecks samples;
     for (int i = 0; i < lanes; ++i) {
-        INFO("lane " << i);
+        const std::string label = "lane " + std::to_string(i);
         lv_obj_t* cell = UITest::find_by_name(tray, ("spool_cell_" + std::to_string(i)).c_str());
-        REQUIRE(cell != nullptr);
+        SAMPLE_REQUIRE(samples, cell != nullptr, label);
         lv_obj_t* spool = lv_obj_find_by_name(cell, "lane_spool");
-        REQUIRE(spool != nullptr);
+        SAMPLE_REQUIRE(samples, spool != nullptr, label);
         // The lane spool widget is its graphic plus the badge's slack.
-        CHECK(lv_obj_get_height(spool) >=
-              helix::ui::kAmsMiniUsableSpoolPx + helix::ui::kAmsLaneSpoolBadgeMarginPx);
+        SAMPLE_CHECK(samples,
+                     lv_obj_get_height(spool) >=
+                         helix::ui::kAmsMiniUsableSpoolPx + helix::ui::kAmsLaneSpoolBadgeMarginPx,
+                     label);
         lv_obj_t* badge = lv_obj_find_by_name(cell, ("spool_badge_" + std::to_string(i)).c_str());
-        REQUIRE(badge != nullptr);
+        SAMPLE_REQUIRE(samples, badge != nullptr, label);
         lv_obj_t* number = lv_obj_find_by_name(badge, "lane_badge_label");
-        REQUIRE(number != nullptr);
-        CHECK(text_w(number) <= lv_obj_get_width(badge));
+        SAMPLE_REQUIRE(samples, number != nullptr, label);
+        SAMPLE_CHECK(samples, text_w(number) <= lv_obj_get_width(badge), label);
         lv_obj_t* mat = lv_obj_find_by_name(cell, ("spool_material_" + std::to_string(i)).c_str());
-        REQUIRE(mat != nullptr);
-        CHECK(text_w(mat) <= lv_obj_get_width(mat));
+        SAMPLE_REQUIRE(samples, mat != nullptr, label);
+        SAMPLE_CHECK(samples, text_w(mat) <= lv_obj_get_width(mat), label);
     }
+    samples.done(static_cast<std::size_t>(lanes) * 8);
 }
 
 /// Every lane's cell is laid out inside the tray or reachable by scrolling,
@@ -293,16 +298,21 @@ void check_no_lane_clipped(lv_obj_t* tray, int lanes) {
     REQUIRE(sc != nullptr);
     lv_area_t box;
     lv_obj_get_coords(sc, &box);
+    helix::test::SampleChecks samples;
     for (int i = 0; i < lanes; ++i) {
         lv_obj_t* cell = UITest::find_by_name(tray, ("spool_cell_" + std::to_string(i)).c_str());
-        REQUIRE(cell != nullptr);
-        CHECK_FALSE(lv_obj_is_hidden(cell));
         lv_area_t a;
+        const std::string label = "lane " + std::to_string(i);
+        SAMPLE_REQUIRE(samples, cell != nullptr, label);
+        SAMPLE_CHECK_FALSE(samples, lv_obj_is_hidden(cell), label);
         lv_obj_get_coords(cell, &a);
-        INFO("lane " << i << " y " << a.y1 << ".." << a.y2 << " in " << box.y1 << ".." << box.y2);
-        CHECK(a.y1 >= box.y1);
-        CHECK(a.y2 <= box.y2);
+        const std::string where = label + " y " + std::to_string(a.y1) + ".." +
+                                  std::to_string(a.y2) + " in " + std::to_string(box.y1) + ".." +
+                                  std::to_string(box.y2);
+        SAMPLE_CHECK(samples, a.y1 >= box.y1, where);
+        SAMPLE_CHECK(samples, a.y2 <= box.y2, where);
     }
+    samples.done(static_cast<std::size_t>(lanes) * 4);
 }
 
 } // namespace

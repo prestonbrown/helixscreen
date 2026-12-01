@@ -1,6 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "../test_helpers/sample_checks.h"
 #include "system/compressed_record_log.h"
 
 #include <cstdio>
@@ -27,9 +28,12 @@ std::string seq_record(size_t seq) {
 void require_newest_suffix(const std::vector<std::string_view>& got, size_t pushed) {
     REQUIRE(got.size() <= pushed);
     const size_t first = pushed - got.size();
+    helix::test::SampleChecks samples;
     for (size_t k = 0; k < got.size(); ++k) {
-        REQUIRE(got[k] == seq_record(first + k));
+        SAMPLE_REQUIRE(samples, got[k] == seq_record(first + k),
+                       "record " + std::to_string(first + k));
     }
+    samples.done(got.size());
 }
 
 } // namespace

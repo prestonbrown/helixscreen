@@ -22,6 +22,7 @@
 // those predicates are now unconditional. Prefer fixing the data over adding an
 // allowlist back; an allowlist that outlives its fix is just a slower drift.
 
+#include "../test_helpers/sample_checks.h"
 #include "ams_backend_ad5x_ifs.h"
 #include "ams_backend_mock.h"
 #include "filament_catalog.h"
@@ -450,9 +451,10 @@ TEST_CASE("are_materials_compatible is reflexive and symmetric",
     // Endless spool asks this question in an arbitrary argument order. An
     // asymmetric answer means a swap is allowed in one direction and refused in
     // the other, which surfaces as an intermittent, unreproducible bug.
+    helix::test::SampleChecks samples;
+    const std::size_t count = shipped_materials()->size();
     for (const auto& a : *shipped_materials()) {
-        INFO("material: " << a.name);
-        CHECK(are_materials_compatible(a.name, a.name));
+        SAMPLE_CHECK(samples, are_materials_compatible(a.name, a.name), a.name);
         for (const auto& b : *shipped_materials()) {
             const bool ab = are_materials_compatible(a.name, b.name);
             const bool ba = are_materials_compatible(b.name, a.name);
@@ -462,13 +464,15 @@ TEST_CASE("are_materials_compatible is reflexive and symmetric",
                                  std::string_view(b.category) == "Support";
             const bool expected =
                 support ? std::string_view(a.name) == std::string_view(b.name) : same_group;
-            INFO("  vs: " << b.name << " (" << a.compat_group << " / " << b.compat_group << ")");
-            CHECK(ab == ba);
+            const std::string pair = std::string(a.name) + " vs " + b.name + " (" + a.compat_group +
+                                     " / " + b.compat_group + ")";
+            SAMPLE_CHECK(samples, ab == ba, pair);
             // Both names are known here: same group <=> compatible, except that a
             // support material is compatible only with itself.
-            CHECK(ab == expected);
+            SAMPLE_CHECK(samples, ab == expected, pair);
         }
     }
+    samples.done(count + count * count * 2);
 }
 
 TEST_CASE("are_materials_compatible is DELIBERATELY permissive for unknown materials",
@@ -499,23 +503,28 @@ TEST_CASE("MATERIALS - names survive JSON and Orca string matching",
     // filament type strings, and compared verbatim by AMS backends. A quote,
     // backslash, control character or stray edge whitespace breaks one of those
     // paths without breaking the build.
+    helix::test::SampleChecks samples;
+    std::size_t expected = 0;
     for (const auto& mat : *shipped_materials()) {
         const std::string name = mat.name;
-        INFO("material: [" << name << "]");
-        REQUIRE_FALSE(name.empty()); // front()/back() below need a non-empty string
-        CHECK(name.find('"') == std::string::npos);
-        CHECK(name.find('\\') == std::string::npos);
-        CHECK(name.find(',') == std::string::npos); // breaks CSV-ish gcode params
-        CHECK(name.front() != ' ');
-        CHECK(name.back() != ' ');
+        const std::string label = "material: [" + name + "]";
+        SAMPLE_REQUIRE(samples, !name.empty(),
+                       label); // front()/back() below need a non-empty string
+        SAMPLE_CHECK(samples, name.find('"') == std::string::npos, label);
+        SAMPLE_CHECK(samples, name.find('\\') == std::string::npos, label);
+        SAMPLE_CHECK(samples, name.find(',') == std::string::npos, label); // breaks CSV-ish params
+        SAMPLE_CHECK(samples, name.front() != ' ', label);
+        SAMPLE_CHECK(samples, name.back() != ' ', label);
         for (unsigned char c : name) {
-            INFO("  char: " << static_cast<int>(c));
-            CHECK(c >= 0x20); // no control chars
-            CHECK(c < 0x7F);  // pure ASCII; non-ASCII breaks byte-wise matching
+            const std::string char_label = label + " char: " + std::to_string(c);
+            SAMPLE_CHECK(samples, c >= 0x20, char_label); // no control chars
+            SAMPLE_CHECK(samples, c < 0x7F, char_label);  // pure ASCII; non-ASCII breaks matching
         }
         // Double spaces are almost always an accidental paste artifact.
-        CHECK(name.find("  ") == std::string::npos);
+        SAMPLE_CHECK(samples, name.find("  ") == std::string::npos, label);
+        expected += 7 + 2 * name.size();
     }
+    samples.done(expected);
 }
 
 // Cross-consumer guards — independent hardcoded lists that drift apart
@@ -850,47 +859,51 @@ TEST_CASE_METHOD(HelixTestFixture, "catalog - every effective field is fully res
     // (build_product() now discards a degenerate Orca range and falls back to the
     // type range, and _assert_no_degenerate_ranges() refuses to emit a catalog
     // containing one from ANY source), so this is now an unconditional gate.
+    helix::test::SampleChecks samples;
+    std::size_t expected = 0;
     for (const auto* p : all) {
-        INFO("product: " << p->id << " (type " << p->type << ")");
-        REQUIRE(find_material(p->type).has_value());
+        const std::string label = p->id + " (type " + p->type + ")";
+        SAMPLE_REQUIRE(samples, find_material(p->type).has_value(), label);
 
-        CHECK(p->nozzle_min > 0);
-        CHECK(p->nozzle_max > 0);
-        CHECK(p->nozzle_min < p->nozzle_max);
-        CHECK(p->nozzle_recommended > 0);
-        CHECK(p->nozzle_min <= p->nozzle_recommended);
-        CHECK(p->nozzle_recommended <= p->nozzle_max);
-        CHECK(p->nozzle_min >= kNozzleFloor);
-        CHECK(p->nozzle_max <= kNozzleCeil);
+        SAMPLE_CHECK(samples, p->nozzle_min > 0, label);
+        SAMPLE_CHECK(samples, p->nozzle_max > 0, label);
+        SAMPLE_CHECK(samples, p->nozzle_min < p->nozzle_max, label);
+        SAMPLE_CHECK(samples, p->nozzle_recommended > 0, label);
+        SAMPLE_CHECK(samples, p->nozzle_min <= p->nozzle_recommended, label);
+        SAMPLE_CHECK(samples, p->nozzle_recommended <= p->nozzle_max, label);
+        SAMPLE_CHECK(samples, p->nozzle_min >= kNozzleFloor, label);
+        SAMPLE_CHECK(samples, p->nozzle_max <= kNozzleCeil, label);
 
-        CHECK(p->bed_temp >= 20);
-        CHECK(p->bed_temp <= 160);
+        SAMPLE_CHECK(samples, p->bed_temp >= 20, label);
+        SAMPLE_CHECK(samples, p->bed_temp <= 160, label);
 
-        CHECK(p->density_g_cm3 >= 0.80f);
-        CHECK(p->density_g_cm3 <= 2.20f);
+        SAMPLE_CHECK(samples, p->density_g_cm3 >= 0.80f, label);
+        SAMPLE_CHECK(samples, p->density_g_cm3 <= 2.20f, label);
 
-        CHECK_FALSE(p->compat_group.empty());
+        SAMPLE_CHECK_FALSE(samples, p->compat_group.empty(), label);
 
         // chamber/dry are inherited wholesale from the type, so they must match
         // the type row exactly — a mismatch means to_effective() grew a bug.
         auto base = find_material(p->type);
-        CHECK(p->chamber_temp_c == base->chamber_temp_c);
-        CHECK(p->dry_temp_c == base->dry_temp_c);
-        CHECK(p->dry_time_min == base->dry_time_min);
-        CHECK(p->compat_group == std::string(base->compat_group));
+        SAMPLE_CHECK(samples, p->chamber_temp_c == base->chamber_temp_c, label);
+        SAMPLE_CHECK(samples, p->dry_temp_c == base->dry_temp_c, label);
+        SAMPLE_CHECK(samples, p->dry_time_min == base->dry_time_min, label);
+        SAMPLE_CHECK(samples, p->compat_group == std::string(base->compat_group), label);
         // Product-level drying pairing, same rule as Layer A.
         if (p->dry_temp_c == 0)
-            CHECK(p->dry_time_min == 0);
+            SAMPLE_CHECK(samples, p->dry_time_min == 0, label);
         else
-            CHECK(p->dry_time_min > 0);
+            SAMPLE_CHECK(samples, p->dry_time_min > 0, label);
+        expected += 19 + 2 * p->codes.size();
 
         // Code values must be non-empty, or resolve_code() indexes on "".
         for (const auto& [scheme, code] : p->codes) {
-            INFO("  code scheme: " << scheme);
-            CHECK_FALSE(scheme.empty());
-            CHECK_FALSE(code.empty());
+            const std::string code_label = label + " code scheme: " + scheme;
+            SAMPLE_CHECK_FALSE(samples, scheme.empty(), code_label);
+            SAMPLE_CHECK_FALSE(samples, code.empty(), code_label);
         }
     }
+    samples.done(expected);
 }
 
 TEST_CASE_METHOD(HelixTestFixture, "catalog - product temps do not wildly contradict their type",

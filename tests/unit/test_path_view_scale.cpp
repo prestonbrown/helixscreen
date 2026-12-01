@@ -12,6 +12,7 @@
 #include "ui_toolhead_view.h"
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/sample_checks.h"
 #include "lvgl/lvgl.h"
 #include "path_view_scale.h"
 #include "src/ui/filament/ui_filament_path_internal.h"
@@ -52,28 +53,39 @@ TEST_CASE("View scale keeps the tube between its floor and ceiling", "[filament-
 }
 
 TEST_CASE("View scale never draws a head narrower than three tubes", "[filament-path]") {
+    helix::test::SampleChecks samples;
+    std::size_t probed = 0;
     for (const TubeLimits limits : {TubeLimits{3, 6}, TubeLimits{4, 8}, TubeLimits{5, 10}}) {
         for (int32_t h = kShortestColumn; h <= kTallestColumn; ++h) {
-            CAPTURE(limits.floor, limits.ceil, h);
+            ++probed;
             const PathViewScale s = path_view_scale(h, limits, real_head_width);
-            CHECK((float)real_head_width(s.head_scale) >=
-                  helix::ui::kHeadMinTubes * (float)s.tube_gauge);
+            SAMPLE_CHECK(samples,
+                         (float)real_head_width(s.head_scale) >=
+                             helix::ui::kHeadMinTubes * (float)s.tube_gauge,
+                         "limits " + std::to_string(limits.floor) + "/" +
+                             std::to_string(limits.ceil) + " h " + std::to_string(h));
         }
     }
+    samples.done(probed);
     // A thick floor on a short column raises the head past its share of the scale.
     const PathViewScale thick = path_view_scale(kShortestColumn, {8, 8}, real_head_width);
     CHECK(thick.head_scale > (int32_t)thick.unit + 1);
 }
 
 TEST_CASE("View scale keeps the capsule no taller than the hub", "[filament-path][buffer]") {
+    helix::test::SampleChecks samples;
+    std::size_t probed = 0;
     for (int32_t label_h : {0, 15, 30}) {
         for (int32_t h = kShortestColumn; h <= kTallestColumn; ++h) {
-            CAPTURE(label_h, h);
+            ++probed;
+            const std::string label =
+                "label_h " + std::to_string(label_h) + " h " + std::to_string(h);
             const PathViewScale s = path_view_scale(h, {4, 8}, nullptr, label_h);
-            CHECK(s.cap_h <= s.hub_h);
-            CHECK(s.hub_h >= label_h + 2);
+            SAMPLE_CHECK(samples, s.cap_h <= s.hub_h, label);
+            SAMPLE_CHECK(samples, s.hub_h >= label_h + 2, label);
         }
     }
+    samples.done(probed * 2);
 }
 
 TEST_CASE("View scale always carries the buffer in the hub", "[filament-path][buffer]") {

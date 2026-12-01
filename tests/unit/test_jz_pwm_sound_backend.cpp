@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "../test_helpers/sample_checks.h"
 #include "jz_pwm_sound_backend.h"
 #include "note_event.h"
 #include "test_helpers/scoped_board.h"
@@ -165,8 +166,10 @@ TEST_CASE("render: opposite-phase voices cancel to center duty", "[sound][jz]") 
     // both voices swing fully in phase at the beat peak). The real check
     // is the halves contract held under mixing.
     REQUIRE(peak(beaten) <= peak(solo));
-    for (uint32_t w : beaten)
-        REQUIRE(active_of(w) + inactive_of(w) == period);
+    helix::test::SampleChecks samples;
+    for (size_t i = 0; i < beaten.size(); ++i)
+        SAMPLE_REQUIRE(samples, active_of(beaten[i]) + inactive_of(beaten[i]) == period, i);
+    samples.done(beaten.size());
 }
 
 TEST_CASE("voices_to_events: snapshot becomes sustained chord events", "[sound][jz]") {

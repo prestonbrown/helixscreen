@@ -30,8 +30,9 @@ inline std::string printers_fixture_path(const std::string& slug) {
 inline nlohmann::json load_printer_capture(const std::string& slug) {
     const std::string path = printers_fixture_path(slug);
     std::ifstream f(path);
-    INFO("capture fixture missing or unreadable: " << path);
-    REQUIRE(f.is_open());
+    if (!f.is_open()) {
+        FAIL("capture fixture missing or unreadable: " << path);
+    }
     nlohmann::json j;
     f >> j;
     return j;
@@ -61,8 +62,9 @@ inline PrinterHardwareData hardware_from_json(const nlohmann::json& j, const std
                                                      "configfile_settings",
                                                      "objects_reported"};
     for (const auto& item : j.items()) {
-        INFO("'" << label << "' has a key the loader does not read: " << item.key());
-        CHECK(kKnownKeys.count(item.key()) == 1);
+        if (kKnownKeys.count(item.key()) != 1) {
+            FAIL_CHECK("'" << label << "' has a key the loader does not read: " << item.key());
+        }
     }
 
     auto strings = [&j](const char* key) {
@@ -98,8 +100,9 @@ inline PrinterHardwareData hardware_from_json(const nlohmann::json& j, const std
     // capture takes the same reading a live connection does.
     if (j.contains("configfile_settings")) {
         helix::PrinterDiscovery discovery;
-        INFO("'" << label << "' configfile_settings carries no stepper extent");
-        REQUIRE(discovery.parse_build_volume(j.at("configfile_settings")));
+        if (!discovery.parse_build_volume(j.at("configfile_settings"))) {
+            FAIL("'" << label << "' configfile_settings carries no stepper extent");
+        }
         hardware.build_volume = discovery.build_volume();
     }
     return hardware;

@@ -25,6 +25,7 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/navigation_manager_test_access.h"
+#include "../test_helpers/sample_checks.h"
 #include "../test_helpers/xml_stand_in_subject.h"
 #include "core/subject.h"
 #include "core/update_queue.h"
@@ -44,7 +45,10 @@ namespace {
 
 std::string read_xml(const std::string& path) {
     std::ifstream file(path);
-    REQUIRE(file.is_open());
+    // Called for every source file under src/, so a passing open stays out of the report.
+    if (!file.is_open()) {
+        FAIL("cannot open " << path);
+    }
     std::stringstream buffer;
     buffer << file.rdbuf();
     return buffer.str();
