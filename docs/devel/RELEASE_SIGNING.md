@@ -115,7 +115,13 @@ file:release-manifest.json tag:<tag> channels:<declared channels, comma-separate
 ```
 
 where the channels are the release job's `channels` output (`stable,beta` for a stable
-release, `beta,dev` for a beta). `upload-r2` hands the pair to `publish-release` as the
+release, `beta,dev` for a beta). These are the declared channels, not the upload guard's narrowed list:
+the guard leaves a following channel off R2 only so its manifest never moves backward, and the
+fallback already refuses anything not newer than the install, so the narrowing has nothing to
+add there. The declared list is also a fixed property of the release, where the narrowed one
+depends on what R2 held when it was published; and a beta client reads stable releases anyway
+(§ "Beta reads Stable too" in UPDATE_SYSTEM.md), so a stable release listing beta offers beta
+nothing it would not otherwise see. `upload-r2` hands the pair to `publish-release` as the
 `github-release-manifest` artifact, which attaches it to the draft before making the release
 public. A dev-key release (an alpha publishing to dev alone) gets none: the dev key signs the
 dev channel's manifest only, and the dev channel has no GitHub fallback. A dry run signs it

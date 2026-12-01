@@ -4,6 +4,7 @@
 // (docs/devel/RELEASE_SIGNING.md). Fixtures: tests/fixtures/release_signing/README.md.
 
 #include "../test_helpers/loopback_http_server.h"
+#include "../test_helpers/minisign_test_key.h"
 #include "../test_helpers/scoped_update_urls.h"
 #include "../test_helpers/update_checker_test_access.h"
 #include "config.h"
@@ -433,4 +434,21 @@ TEST_CASE("GitHub fallback: the manifest URL is built from a release tag only",
         CAPTURE(tag);
         CHECK(helix::github_release_asset_url(tag, "release-manifest.json").empty());
     }
+}
+
+TEST_CASE("GitHub fallback: a release manifest over 4 MiB is refused unread",
+          "[update_checker][signature][2237]") {
+    // Validly signed and valid JSON (trailing whitespace), so only the size limit refuses it.
+    const helix::test::MinisignTestKey key(9);
+    const std::string pub = key.pub();
+    const std::string manifest =
+        fixture("release_manifest.json") + std::string((4u << 20) + 1, ' ');
+    FakeGithub github;
+    github.serve(manifest,
+                 key.sign(manifest, "file:release-manifest.json tag:v99.0.0 channels:stable"));
+
+    const auto info = helix::verify_github_fallback_release(github_api_release(), "1.0.0", "stable",
+                                                            github.get(), test_keys(pub), kPi);
+    CHECK_FALSE(info.signature_verified);
+    CHECK(info.sha256.empty());
 }
