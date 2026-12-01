@@ -1475,7 +1475,6 @@
   <translation tag="Detection Mode" ru="Режим обнаружения"/>
   <translation tag="Detection turned off" ru="Обнаружение отключено"/>
   <translation tag="Dev" ru="Разработка"/>
-  <translation tag="Dev channel requires dev_url in update_urls.json" ru="Dev-канал требует dev_url в update_urls.json"/>
   <translation tag="Device" ru="Устройство"/>
   <translation tag="Device Section" ru="Раздел устройств"/>
   <translation tag="Device connected" ru="Устройство подключено"/>
