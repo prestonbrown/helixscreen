@@ -407,8 +407,9 @@ https://releases.helixscreen.org/
 
 The plain-HTTP mirror `dl.helixscreen.org` (`server/dl-worker`) serves an allowlist of the
 same paths for printers whose shell cannot speak HTTPS: `install.sh`, each channel's
-`manifest.json` and `manifest.json.minisig`, the release archives under `releases/`, and
-`verify/<platform>/<sha256>/helix-verify`.
+`manifest.json` and `manifest.json.minisig`, the release archives under `releases/`, the ESP32 boards'
+over-the-air app and storage images beside them (`releases/<tag>/helixscreen-esp32-<board>-{app,storage}-<tag>.bin`),
+and `verify/<platform>/<sha256>/helix-verify`.
 
 ### R2 Base URL Override
 

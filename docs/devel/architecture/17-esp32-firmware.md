@@ -218,7 +218,7 @@ splits the heap for the next one. The order is chosen so the large, unavoidable 
    come after every UI gate has passed, and the hardware bring-up is gated
    (`wifi_backend_esp_allow_hardware_bringup()`) so a `WiFiManager` constructed earlier by a widget cannot start
    the radio on the wrong stack.
-5. Once `app_boot_ui()` returns, `ota_health_confirm()` marks the image valid
+5. Once `app_boot_ui()` returns, `ota_health_confirm()` marks a pending image valid when its assets are mounted
    (`firmware/helixscreen-esp32/main/ota_health.c#ota_health_confirm`) and the render loop starts.
 6. The first Moonraker connect waits for **both** WiFi up and `app_net` gone (`include/boot_connect_handoff.h`):
    the WebSocket task's 10KB stack allocated while `app_net`'s 24KB is still held would split the largest block for
@@ -348,10 +348,14 @@ healthy ten minutes.
 
 `partitions.csv` is the authority: two 6.5MB OTA app slots, the 2.75MB `storage` container, the 128KB `cfg`, `nvs`,
 `otadata` and `phy_init`. `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE` makes an image written to the other slot pending
-until `ota_health_confirm()` runs after the shell is built, so an image that cannot reach its UI rolls back. The
-firmware carries no updater of its own: updates arrive over USB or the helixscreen.org/flash web flasher
-([`../../user/guide/install-esp32.md`](../../user/guide/install-esp32.md)). A partition table cannot change over
-OTA; a layout change needs a USB reflash, which keeps `nvs` and `cfg` at their offsets.
+until `ota_health_confirm()` runs after the shell is built with its assets mounted, so an image that cannot reach
+its UI rolls back. Before mounting, `app_main` hashes `storage` against the asset image the app was built beside;
+on a mismatch the app boots into the asset recovery screen instead of the shell
+(`firmware/helixscreen-esp32/components/helixapp/asset_recovery_esp.h`). Updates arrive over the air from the
+signed channel manifest (`docs/devel/ESP32_PORT.md`, "Over-the-air updates"), over USB, or through the
+helixscreen.org/flash web flasher ([`../../user/guide/install-esp32.md`](../../user/guide/install-esp32.md)). A
+partition table cannot change over OTA; a layout change needs a USB reflash, which keeps `nvs` and `cfg` at their
+offsets.
 
 Assets are a build input, not compiled in. `scripts/esp32_stage_assets.py` assembles the tree (applying
 `ui_xml_overrides/` over the shared XML), `scripts/esp32_pack_assets.py` packs it and gates it on the `storage`

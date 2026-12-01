@@ -155,6 +155,8 @@ bench-only values there, never in a committed file:
 | `CONFIG_HELIX_AMS_HTTP_POLL_BACKENDS=y` | Let the ACE and AD5X IFS backends run |
 | `CONFIG_HELIX_FAULT_CRASH_HOST` | Abort when connected to a matching host, to exercise the boot crash guard (#1750) |
 | `CONFIG_HELIX_NET_HIL` / `CONFIG_HELIX_HTTP_HIL` | Test-only transport and HTTP-lane probes |
+| `CONFIG_HELIX_ASSET_CHECK=n` | Mount whatever the asset partition holds instead of checking it against the app's built-in asset hash (section "Flashing") |
+| `CONFIG_HELIX_OTA_MIRROR_URL` / `CONFIG_HELIX_OTA_TEST_PUBKEY` | Point over-the-air updates at a local mirror and trust a throwaway minisign key, for a bench test (section "Over-the-air updates") |
 
 `HELIX_SDKCONFIG_OVERLAY=<file>` layers one more file last; the debug-heap build uses it.
 
@@ -174,13 +176,31 @@ Changing `partitions.csv` needs this full USB flash; OTA cannot move partitions.
 (`scripts/esp32_package_release.sh`) carries a merged factory image that stops short of `cfg` and refuses to build
 one that would reach it.
 
-After a `ui_xml/` or asset edit, re-run stage and pack and reflash only the asset partition:
-`idf.py -p /dev/ttyUSB0 storage-flash` (the target is defined in `main/CMakeLists.txt`). The app image is
-untouched.
+The app embeds the SHA-256 of the asset image it was built beside (`main/asset_image_id.cmake`) and checks the
+asset partition against it at boot. On a mismatch it does not mount the partition: it shows a recovery screen and
+fetches its own version's asset image from the release mirror. So after a `ui_xml/` or asset edit, re-run stage
+and pack, run `idf.py build` (which records the new hash) and write both with `flash_args`. An asset-only reflash
+(`idf.py -p /dev/ttyUSB0 storage-flash`) leaves the old app's hash in place and boots into recovery, unless
+`sdkconfig.local` sets `CONFIG_HELIX_ASSET_CHECK=n`.
 
 Without a dev setup, the same images install from a browser through the helixscreen.org/flash web flasher, or from
-a release zip with esptool; [`../user/guide/install-esp32.md`](../user/guide/install-esp32.md) has both. The
-firmware has no on-device updater.
+a release zip with esptool; [`../user/guide/install-esp32.md`](../user/guide/install-esp32.md) has both.
+
+## Over-the-air updates
+
+The board installs a newer release into its inactive app slot (prestonbrown/helixscreen#2221). The decisions are
+platform-free in `include/system/ota_update.h` with host tests (`[ota_update]`); the board's side is
+`components/helixapp/ota_update_esp.cpp` and `asset_recovery_esp.cpp`.
+
+- The channel's `manifest.json` and `.minisig` come from the plain-HTTP mirror (`CONFIG_HELIX_OTA_MIRROR_URL`,
+  `dl.helixscreen.org`). The signature must verify for that channel (`release_signature`), the tag must be
+  `v<version>`, and the version must be newer than the installed one; an older one needs the user's confirmation.
+- The app image (`assets["esp32-ktouch"].app`) streams into the inactive slot through an incremental SHA-256. The
+  slot becomes the boot slot only when the whole image arrived at the manifest's size and hash.
+- The asset partition has no twin. The first boot of the new app finds the old assets, shows the recovery screen
+  and fetches the asset image its build recorded, writing the partition's header sector last so an interrupted
+  write never mounts. The new app is confirmed only once its assets mount; after three failed fetches it rolls back.
+- The serial console's `ota stable|beta|dev` starts an update. It is refused during a print.
 
 ## Serial console
 
