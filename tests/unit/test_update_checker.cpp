@@ -115,6 +115,23 @@ bool wait_until_dead(pid_t pid, std::chrono::milliseconds budget) {
     }
 }
 
+/// True once the forked child @p pid has exec'd and its command line names @p script.
+bool wait_until_runs(pid_t pid, const std::string& script, std::chrono::milliseconds budget) {
+    const auto deadline = std::chrono::steady_clock::now() + budget;
+    for (;;) {
+        std::ifstream cmdline("/proc/" + std::to_string(pid) + "/cmdline");
+        const std::string args((std::istreambuf_iterator<char>(cmdline)),
+                               std::istreambuf_iterator<char>());
+        if (args.find(script) != std::string::npos) {
+            return true;
+        }
+        if (std::chrono::steady_clock::now() >= deadline) {
+            return false;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+}
+
 } // anonymous namespace
 
 // ============================================================================
@@ -203,7 +220,11 @@ TEST_CASE("Every self-restart sentinel caller uses both directories",
             _exit(127);
         }
         REQUIRE(installer > 0);
-        usleep(200 * 1000);
+        if (!wait_until_runs(installer, script.string(), std::chrono::seconds(5))) {
+            kill(installer, SIGKILL);
+            waitpid(installer, nullptr, 0);
+            FAIL("the stand-in installer did not start within 5s");
+        }
         aged(only, installer);
         CHECK(UpdateChecker::sentinel_installer_running());
         kill(installer, SIGKILL);
@@ -264,7 +285,11 @@ TEST_CASE("The sentinel names install.sh and is kept only while it runs",
         _exit(127);
     }
     REQUIRE(installer > 0);
-    usleep(200 * 1000);
+    if (!wait_until_runs(installer, script.string(), std::chrono::seconds(5))) {
+        kill(installer, SIGKILL);
+        waitpid(installer, nullptr, 0);
+        FAIL("the stand-in installer did not start within 5s");
+    }
 
     REQUIRE(UpdateChecker::write_self_restart_sentinel(installer));
     CHECK(UpdateChecker::sentinel_installer_running());
