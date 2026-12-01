@@ -828,7 +828,9 @@ TEST_CASE("the ladder drops layers before coarsening the deck, slows, and ends s
 TEST_CASE(
     "high fly frames and step-downs never grow the heap, and the still rung keeps only the clock",
     "[screensaver][highfly]") {
-    const size_t start = GENERATE(range(size_t{0}, kHighflyLevelCount));
+    // The full-size budget is the first rung's, and the last rung starts already still. Every
+    // starting rung in between is held to the same bound at a small size by the sim contract.
+    const size_t start = GENERATE(size_t{0}, kHighflyLevelCount - 1);
     CAPTURE(start);
     TestFrame frame(800, 480, PixelFormat::XRGB8888);
     std::minstd_rand rng(3);
