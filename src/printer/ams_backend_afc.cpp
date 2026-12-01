@@ -806,6 +806,20 @@ bool AmsBackendAfc::slot_has_load_sensor(int slot_index) const {
     return slot_index >= 0 && slot_index < system_info_.total_slots;
 }
 
+bool AmsBackendAfc::slot_load_sensor_at_hub(int slot_index) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const std::string lane_name = slots_.name_of(slot_index);
+    if (lane_name.empty())
+        return false;
+    // AFC_ACE.py: an ACE unit's lanes ("ACE" and "ACE2" units) have no load switch, and AFC
+    // reads `load` as the lane staged at the hub.
+    for (const AfcUnitInfo& unit : unit_infos_) {
+        if (std::find(unit.lanes.begin(), unit.lanes.end(), lane_name) != unit.lanes.end())
+            return unit.type.rfind("ACE", 0) == 0;
+    }
+    return false;
+}
+
 bool AmsBackendAfc::slot_has_filament_at_toolhead(int slot_index) const {
     std::lock_guard<std::mutex> lock(mutex_);
 

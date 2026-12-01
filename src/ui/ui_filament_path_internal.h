@@ -294,6 +294,9 @@ struct FilamentPathData {
     bool slot_has_prep_sensor[kMaxSlots] = {};
     // Per-slot load sensor between prep and hub (AFC), read as LANE
     bool slot_has_load_sensor[kMaxSlots] = {};
+    // Per-slot: that load sensor stands at the hub's inlet (an ACE lane staged at the hub), so
+    // the lane's run carries no load band
+    bool slot_load_at_hub[kMaxSlots] = {};
     // Per-slot error the slot reports (SlotInfo::error at ERROR severity)
     bool slot_has_error[kMaxSlots] = {};
     // How much of the bowden (OUTPUT) tube a load or unload has filled, in

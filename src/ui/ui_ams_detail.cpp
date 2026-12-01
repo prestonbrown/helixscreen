@@ -1039,6 +1039,8 @@ void ams_detail_setup_path_canvas(lv_obj_t* canvas, lv_obj_t* slot_grid, int uni
             canvas, i, backend->slot_has_prep_sensor(slot_offset + i));
         ui_filament_path_canvas_set_slot_load_sensor(
             canvas, i, backend->slot_has_load_sensor(slot_offset + i));
+        ui_filament_path_canvas_set_slot_load_at_hub(
+            canvas, i, backend->slot_load_sensor_at_hub(slot_offset + i));
         const auto& err = backend->get_slot_info(slot_offset + i).error;
         ui_filament_path_canvas_set_slot_error(
             canvas, i, err.has_value() && err->severity == helix::SlotError::ERROR);

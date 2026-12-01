@@ -869,7 +869,9 @@ void plan_linear_hub(const LinearHubFrame& f, const FilamentPathData& data, cons
                                     f.hub_fan[i].pts[3]};
             // The lane's load sensor sits midway down its straight run below
             // the prep sensor (to the selector, or to the fan's first bend).
-            const bool load_band = data.slot_has_load_sensor[i];
+            // A load sensor at the hub's inlet shows no band on the run: the lane's LANE reading
+            // fills the run up to the hub.
+            const bool load_band = data.slot_has_load_sensor[i] && !data.slot_load_at_hub[i];
             if (on_head) {
                 const int32_t sel_top_px = f.selector_y - f.hub_h / 2;
                 const float sel_top = (float)sel_top_px;

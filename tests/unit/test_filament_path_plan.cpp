@@ -419,6 +419,40 @@ TEST_CASE("FilamentPath plan: hub-edge bands are painted after the hub box",
     CHECK_FALSE(band_at(plan, 200, 272)->on_box_edge);
 }
 
+TEST_CASE("FilamentPath plan: a lane staged at an ACE's hub fills up to the hub's inlet",
+          "[filament-path][plan][sensor_bound]") {
+    auto d = make_data(helix::PathTopology::HUB);
+    const auto fill_end = [&](bool at_hub, PathSegment seg) {
+        for (int i = 0; i < 4; i++)
+            d->slot_load_at_hub[i] = at_hub;
+        load_active(*d, 1, seg);
+        const PathPlan& plan = plan_for(*d);
+        REQUIRE(plan.active_route >= 0);
+        const pg::FilamentPath filled = filled_prefix(plan.routes[plan.active_route]);
+        REQUIRE(filled.count > 0);
+        return seg_end(filled.segs[filled.count - 1]);
+    };
+    const LinearHubFrame f = compute_linear_hub_frame(*d, geometry(), kGlyphTop);
+    const pg::PathPoint inlet = f.hub_fan[1].pts[3];
+
+    SECTION("an ACE lane staged at the hub fills to the hub's face and has no band on its run") {
+        const pg::PathPoint end = fill_end(true, PathSegment::LANE);
+        CHECK(near(end, inlet.x, inlet.y, 0.5f));
+        CHECK(band_at(plan_for(*d), 150, load_band_y(*d, 1)) == nullptr);
+    }
+    SECTION("a Box Turtle lane with the same reading keeps its load band") {
+        const pg::PathPoint end = fill_end(false, PathSegment::LANE);
+        CHECK(near(end, inlet.x, inlet.y, 0.5f));
+        const SensorBand* load = band_at(plan_for(*d), 150, load_band_y(*d, 1));
+        REQUIRE(load != nullptr);
+        CHECK(load->state == BandState::Active);
+    }
+    SECTION("an ACE lane loaded to the toolhead fills on through the hub") {
+        const pg::PathPoint end = fill_end(true, PathSegment::NOZZLE);
+        CHECK(near(end, 200, f.inlet_y, 0.5f));
+    }
+}
+
 TEST_CASE("FilamentPath plan: a lane loaded to the hub fills to the hub bottom",
           "[filament-path][plan]") {
     auto d = make_data(helix::PathTopology::HUB);

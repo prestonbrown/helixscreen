@@ -361,6 +361,9 @@ class AmsBackendAfc : public AmsSubscriptionBackend {
     [[nodiscard]] PathSegment infer_error_segment() const override;
     [[nodiscard]] bool slot_has_prep_sensor(int slot_index) const override;
     [[nodiscard]] bool slot_has_load_sensor(int slot_index) const override;
+    /// An ACE unit's lanes have no load switch of their own: AFC's `load` reads the lane staged
+    /// at the hub, its filament parked just before it.
+    [[nodiscard]] bool slot_load_sensor_at_hub(int slot_index) const override;
 
     /// True when the extruder that names this lane as loaded has filament at
     /// either of its sensors. AFC_extruder carries tool_start_status /

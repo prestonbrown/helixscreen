@@ -1214,6 +1214,20 @@ class AmsBackend {
     }
 
     /**
+     * @brief Whether a slot's load sensor stands at its hub's inlet, not on the lane's run
+     *
+     * A lane whose load sensor reads there has its filament parked just short of the hub: its
+     * LANE reading fills the run up to the hub, and the path draws no load band partway down it.
+     * AFC answers true for its ACE units, whose lanes have no load switch of their own.
+     *
+     * Default implementation returns false (the load sensor is on the lane's run).
+     */
+    [[nodiscard]] virtual bool slot_load_sensor_at_hub(int slot_index) const {
+        (void)slot_index;
+        return false;
+    }
+
+    /**
      * @brief How the spool last inserted in this lane was identified
      *
      * A backend whose tag reader answers after the lane's presence rises
