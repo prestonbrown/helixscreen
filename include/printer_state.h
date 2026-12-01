@@ -265,6 +265,8 @@ class PrinterState {
      * Touches no subject. capability_overrides_ is not cleared: the
      * per-printer cache invalidator has already loaded the next printer's.
      * The fan and extruder lists go with their subjects in deinit_subjects().
+     * The probe type override the printer's type gave ProbeSensorManager goes
+     * with the printer.
      */
     void clear_printer_data();
 
