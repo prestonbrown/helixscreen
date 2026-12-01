@@ -467,11 +467,15 @@ std::string PrinterFanState::disambiguate_chamber_fan_name(const std::string& ob
     }
 }
 
+std::string PrinterFanState::custom_name(const std::string& object_name) const {
+    auto* config = Config::get_instance();
+    return config->get<std::string>(config->df() + "fans/names/" + object_name, "");
+}
+
 std::string PrinterFanState::resolve_display_name(const std::string& object_name,
                                                   FanType type) const {
     // Name priority: custom name > role name > auto-generated
-    auto* config = Config::get_instance();
-    std::string custom = config->get<std::string>(config->df() + "fans/names/" + object_name, "");
+    const std::string custom = custom_name(object_name);
     if (!custom.empty()) {
         return custom;
     }

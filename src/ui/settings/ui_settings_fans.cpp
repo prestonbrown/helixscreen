@@ -232,20 +232,21 @@ void FanSettingsOverlay::confirm_rename() {
     const char* text = lv_textarea_get_text(input);
     std::string new_name = text ? text : "";
 
-    get_printer_state().fan_state().rename_fan(pending_rename_object_, new_name);
-    spdlog::info("[{}] Renamed '{}' -> '{}'", get_name(), pending_rename_object_, new_name);
-
+    const std::string object = pending_rename_object_;
     pending_rename_object_.clear();
 
     if (rename_modal_) {
         helix::ui::modal_hide(rename_modal_);
         rename_modal_ = nullptr;
     }
+    apply_fan_name(object, new_name);
+}
 
-    // Refresh settings list to show new name
-    if (overlay_root_) {
-        populate_fans();
-    }
+void apply_fan_name(const std::string& object_name, const std::string& name) {
+    get_printer_state().fan_state().rename_fan(object_name, name);
+    spdlog::info("[Fans] Renamed '{}' -> '{}'", object_name, name);
+    // The open page shows the new name.
+    get_fan_settings_overlay().refresh();
 }
 
 void FanSettingsOverlay::cancel_rename() {

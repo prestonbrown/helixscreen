@@ -32,6 +32,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <fstream>
 #include <iterator>
 #include <memory>
@@ -912,6 +913,86 @@ std::vector<XmlSettingRow>
 scan_page_rows(const std::function<std::optional<std::string>(const std::string& stem)>& read,
                const std::string& page) {
     return scan_rows(read, nullptr, &page);
+}
+
+namespace {
+
+/// The name's code points, decoded from UTF-8; nullopt for bytes that are not UTF-8.
+std::optional<std::vector<uint32_t>> code_points(const std::string& s) {
+    std::vector<uint32_t> out;
+    for (size_t i = 0; i < s.size();) {
+        const auto b = static_cast<unsigned char>(s[i]);
+        const size_t len = b < 0x80           ? 1
+                           : (b >> 5) == 0x6  ? 2
+                           : (b >> 4) == 0xE  ? 3
+                           : (b >> 3) == 0x1E ? 4
+                                              : 0;
+        if (len == 0 || i + len > s.size()) {
+            return std::nullopt;
+        }
+        uint32_t cp = len == 1 ? b : b & (0xFF >> (len + 1));
+        for (size_t k = 1; k < len; ++k) {
+            const auto c = static_cast<unsigned char>(s[i + k]);
+            if ((c >> 6) != 0x2) {
+                return std::nullopt;
+            }
+            cp = (cp << 6) | (c & 0x3F);
+        }
+        out.push_back(cp);
+        i += len;
+    }
+    return out;
+}
+
+/// A name shows as written: no control characters, and no direction marks or overrides,
+/// which can make a name read as another.
+bool name_char_ok(uint32_t cp) {
+    if (cp < 0x20 || (cp >= 0x7F && cp < 0xA0)) {
+        return false;
+    }
+    return !(cp == 0x061C || cp == 0x200E || cp == 0x200F || (cp >= 0x202A && cp <= 0x202E) ||
+             (cp >= 0x2066 && cp <= 0x2069));
+}
+
+} // namespace
+
+std::vector<XmlNode>
+xml_nodes(const std::function<std::optional<std::string>(const std::string& stem)>& read,
+          const std::string& page, const std::string& tag) {
+    std::vector<XmlNode> out;
+    const auto xml = read(page);
+    const auto tree = xml ? parse_tree(*xml) : std::nullopt;
+    if (!tree) {
+        return out;
+    }
+    for (const Node& n : tree->nodes) {
+        if (n.tag != tag) {
+            continue;
+        }
+        XmlNode node{n.attrs, {}};
+        for (int p = n.parent; p >= 0 && node.group_title.empty();
+             p = tree->nodes[static_cast<size_t>(p)].parent) {
+            const Node& g = tree->nodes[static_cast<size_t>(p)];
+            if (g.tag != "setting_group") {
+                continue;
+            }
+            for (int c : g.children) {
+                const Node& h = tree->nodes[static_cast<size_t>(c)];
+                if (h.tag == "setting_group_header") {
+                    node.group_title = xml_attr(h, "title");
+                }
+            }
+            break;
+        }
+        out.push_back(std::move(node));
+    }
+    return out;
+}
+
+bool is_display_name(const std::string& name, size_t max_chars) {
+    const auto cps = code_points(name);
+    return cps && !cps->empty() && cps->size() <= max_chars &&
+           std::all_of(cps->begin(), cps->end(), name_char_ok);
 }
 
 std::optional<std::string>

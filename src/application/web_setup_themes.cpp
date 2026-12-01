@@ -93,43 +93,6 @@ bool is_keyword(const nlohmann::json& v) {
                        [](char c) { return (c >= 'a' && c <= 'z') || c == '_'; });
 }
 
-/// The name's code points, decoded from UTF-8; nullopt for bytes that are not UTF-8.
-std::optional<std::vector<uint32_t>> code_points(const std::string& s) {
-    std::vector<uint32_t> out;
-    for (size_t i = 0; i < s.size();) {
-        const auto b = static_cast<unsigned char>(s[i]);
-        const size_t len = b < 0x80           ? 1
-                           : (b >> 5) == 0x6  ? 2
-                           : (b >> 4) == 0xE  ? 3
-                           : (b >> 3) == 0x1E ? 4
-                                              : 0;
-        if (len == 0 || i + len > s.size()) {
-            return std::nullopt;
-        }
-        uint32_t cp = len == 1 ? b : b & (0xFF >> (len + 1));
-        for (size_t k = 1; k < len; ++k) {
-            const auto c = static_cast<unsigned char>(s[i + k]);
-            if ((c >> 6) != 0x2) {
-                return std::nullopt;
-            }
-            cp = (cp << 6) | (c & 0x3F);
-        }
-        out.push_back(cp);
-        i += len;
-    }
-    return out;
-}
-
-/// A name shows as written: no control characters, and no direction marks or overrides,
-/// which can make a name read as another.
-bool name_char_ok(uint32_t cp) {
-    if (cp < 0x20 || (cp >= 0x7F && cp < 0xA0)) {
-        return false;
-    }
-    return !(cp == 0x061C || cp == 0x200E || cp == 0x200F || (cp >= 0x202A && cp <= 0x202E) ||
-             (cp >= 0x2066 && cp <= 0x2069));
-}
-
 /// The least contrast a text role keeps against a surface it sits on (WCAG's large-text
 /// floor). The screen's editor shows its result live; a browser save applies unseen, so a
 /// palette whose text cannot be read is refused rather than applied.
@@ -172,9 +135,7 @@ std::optional<nlohmann::json> rebuild_theme(const nlohmann::json& t,
         return std::nullopt;
     }
     const std::string n = name->get<std::string>();
-    const auto cps = code_points(n);
-    if (!cps || cps->empty() || cps->size() > kMaxThemeNameChars ||
-        !std::all_of(cps->begin(), cps->end(), name_char_ok)) {
+    if (!is_display_name(n, kMaxThemeNameChars)) {
         why = "theme name needs 1 to " + std::to_string(kMaxThemeNameChars) +
               " characters, none of them control or direction characters";
         return std::nullopt;

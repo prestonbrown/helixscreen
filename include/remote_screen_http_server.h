@@ -40,6 +40,9 @@ enum class SetupRoute {
     GetZOffset,
     ApplyZOffset,
     RevertZOffset,
+    GetDevices,
+    ApplyDevices,
+    RevertDevices,
     Unlock, ///< POST setup/api/unlock: the lock PIN, when one is set (web_setup::PinGate)
     Count   ///< Not a route: how many there are, for walking them all
 };

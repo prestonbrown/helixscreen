@@ -211,3 +211,40 @@ Wire:
 | Size and depth limits? | 32 KB body (a theme file is about 1.3 KB); the page refuses an import over 16 KB before reading it. Name at most 48 characters, no control characters. Nothing nested is kept. |
 | Validation before anything is stored? | The theme is rebuilt from the file format's fields only: name (1 to 48 characters, counted as code points; no control characters, DEL or direction marks and overrides); each palette given must have all 16 roles as `#RRGGBB`, and at least one palette; the four editor properties inside the editor sliders' XML bounds; `shadow_opa` 0 to 255 and `shadow_offset_y` -64 to 64 (no slider); `handle_style`/`handle_color` lower-case words of at most 16 characters (the renderer falls back on any it does not know). Then `parse_theme_json` and `ThemeData::is_valid`. **Readable text, browser only:** a save from the browser is applied with no one looking at the screen, so a palette whose `text` or `text_muted` is under 3:1 contrast (`helix::contrast_ratio`) against `screen_bg`, `card_bg` or `elevated_bg`, in either mode, is refused naming the pair; an unreadable screen could only be recovered over SSH. The screen's editor shows its result live and keeps no such rule. A new theme's filename never takes a shipped theme's name (`new_theme_filename`, for the editor's Save As too), so an import never hides a shipped theme. A save over a theme names one `discover_themes` lists, so no path comes from the browser; a new theme's filename is the editor's sanitizer (`[a-z0-9_]`, 32 characters, unique). Refused while the editor is open, so neither overwrites the other. |
 | Exact revert? | One deep: the user file's bytes before the save (or its absence, so a new theme is removed and a replaced default shows again) and the active theme's name, put back and applied. Theme files are written whole (`write_file_atomic`). A save over a file that exists but cannot be read is refused, since it could not be put back. A revert after the screen saved over the file or picked another theme is refused (409 `changed_on_screen`) and dropped; a revert whose write fails is kept for the next try. |
+
+## Slice 5a: fans and sensors
+
+Preston, 2026-12-01: editable any time, printing or not.
+
+### What the device has
+
+Settings > Devices > Fans lists every fan with its name, and a tap renames it
+(`PrinterFanState::rename_fan`, per printer; an empty name returns the role or generated
+name). Settings > Devices > Sensors lists every sensor manager's rows: a role dropdown
+whose labels the page declares (`sensor_row`'s `role_options`), an Enabled or Invert switch,
+and per section a switch above the rows (Enable Monitoring for switch sensors, "Warn if a
+door is open" for inputs). Not in this slice: the chamber heater and sensor assignment
+dropdowns (filled in C++; they become declarative in a follow-up) and Fans' chamber air
+targets.
+
+### Design
+
+- **The pages' functions, shared.** `apply_fan_name`, `apply_sensor_role`,
+  `apply_sensor_toggle`, `apply_filament_monitoring`, `apply_door_check` are what the rows'
+  callbacks run and what the browser runs.
+- **The pages' words.** Section titles and role labels from `sensors_overlay.xml`
+  (`xml_nodes` on `sensor_row`), the two switches' labels by name (`xml_node_text`), the
+  page titles from their views.
+- **Routes:** `GET/POST setup/api/devices`, `POST setup/api/devices/revert`. A POST is
+  `{"fans": {object: name}, "sensors": {"roles": {sensor: option}, "toggles": {sensor: bool},
+  "monitoring": bool, "door_check": bool}}`.
+
+### Threat check
+
+| Question | Slice 5a |
+|---|---|
+| Who may call it, and how is that authenticated? | `setup_api`: paired browser, PIN gate, cross-site rules on the POSTs. Roles decide what a runout does, so they are never reachable unpaired. |
+| Origin and DNS rebinding? | Unchanged. |
+| Size and depth limits? | 32 KB body; at most 64 changes a POST; fan names 1 to 48 code points (`is_display_name`), or empty for the fan's own name. |
+| Validation before anything is stored? | Every change is checked before any runs: a fan the printer reports, a sensor a Sensors section lists, a role option inside the row's offered roles, a switch the row has, booleans for switches. Allowed while printing, as on the screen. |
+| Exact revert? | One deep, per printer (409 `printer_changed`). Fan names go back to the custom name each had (or none). A role change keeps every row of that manager, since an exclusive role taken from another sensor is that sensor's change too; the revert puts roles back holders-of-nothing first, so exclusive roles land where they were. Switches go back. A sensor or fan gone since is listed in `skipped`. The `role_user_set` flag a pick sets stays set: a revert is a user choice too. |

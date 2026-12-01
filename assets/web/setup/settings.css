@@ -53,7 +53,11 @@
 .mtable .mname { white-space: nowrap; padding-left: 14px; }
 .mtable input[type=number] { width: 72px; padding: 3px 6px; }
 .mtable select { max-width: 200px; }
-#themes, #zoffset { max-width: 1500px; margin: 0 auto 14px; }
+#themes, #zoffset, #devices { max-width: 1500px; margin: 0 auto 14px; }
+#dmsgs .msg { margin: 8px 14px 0; }
+.dsub { margin: 12px 14px 4px; font-size: 13px; color: var(--dim); text-transform: uppercase; letter-spacing: .05em; }
+.dsec { margin: 10px 14px 2px; font-size: 12px; color: var(--dim); }
+#dbody input[type=text] { width: 200px; padding: 3px 6px; }
 #zmsgs .msg { margin: 8px 14px 0; }
 .zstep { flex-direction: column; align-items: flex-start; gap: 6px; }
 .zstep code { background: var(--panel2); padding: 4px 8px; border-radius: 4px; font-size: 12px; }

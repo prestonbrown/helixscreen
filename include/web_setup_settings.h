@@ -92,6 +92,24 @@ std::optional<std::string>
 xml_node_text(const std::function<std::optional<std::string>(const std::string& stem)>& read,
               const std::string& page, const std::string& name);
 
+/// A node of a page: its attributes, `$`/`${}` props left as written, and the title of the
+/// `setting_group_header` of the `setting_group` around it ("" outside one).
+struct XmlNode {
+    std::map<std::string, std::string> attrs;
+    std::string group_title;
+};
+
+/// Every node of @p page whose tag is @p tag, in document order: for an endpoint that reads
+/// what a page declares about rows it builds from data (a section's role options).
+std::vector<XmlNode>
+xml_nodes(const std::function<std::optional<std::string>(const std::string& stem)>& read,
+          const std::string& page, const std::string& tag);
+
+/// A name a user gives something (a theme, a fan), shown as written: valid UTF-8, 1 to
+/// @p max_chars code points, no control characters, DEL, or direction marks and overrides
+/// (which can make a name read as another).
+bool is_display_name(const std::string& name, size_t max_chars);
+
 /// Puts a setting back as it was when it was saved; false, changing nothing, when that
 /// is no longer possible (the entry it named is gone from its list).
 using Restore = std::function<bool()>;

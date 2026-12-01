@@ -23,6 +23,7 @@
 #include "remote_screen_settings_manager.h"
 #include "remote_screen_webcam.h"
 #include "screen_secrets.h"
+#include "web_setup_devices.h"
 #include "web_setup_layout.h"
 #include "web_setup_materials.h"
 #include "web_setup_pin.h"
@@ -164,6 +165,9 @@ void RemoteScreenService::init(RemoteScreenManager* screens) {
         if (web_zoffset_) {
             web_zoffset_->forget();
         }
+        if (web_devices_) {
+            web_devices_->forget_revert();
+        }
         apply_server();
     });
     settings.set_forget_handler([this] {
@@ -182,6 +186,9 @@ void RemoteScreenService::init(RemoteScreenManager* screens) {
         }
         if (web_zoffset_) {
             web_zoffset_->forget();
+        }
+        if (web_devices_) {
+            web_devices_->forget_revert();
         }
         if (pin_gate_) {
             pin_gate_->forget();
@@ -287,6 +294,9 @@ void RemoteScreenService::apply_server() {
     if (!web_zoffset_) {
         web_zoffset_ = std::make_unique<web_setup::ZOffsetEndpoint>(web_setup::app_zoffset_env());
     }
+    if (!web_devices_) {
+        web_devices_ = std::make_unique<web_setup::DevicesEndpoint>(web_setup::app_devices_env());
+    }
     if (!pin_gate_) {
         pin_gate_ = std::make_unique<web_setup::PinGate>(web_setup::app_pin_env(pairing_));
     }
@@ -360,6 +370,9 @@ void RemoteScreenService::stop_server() {
     }
     if (web_zoffset_) {
         web_zoffset_->forget();
+    }
+    if (web_devices_) {
+        web_devices_->forget_revert();
     }
     if (pin_gate_) {
         pin_gate_->forget();
@@ -452,6 +465,12 @@ SetupReply RemoteScreenService::answer_web_setup(SetupRoute route, const std::st
                                route == SetupRoute::RevertZOffset;
     if (zoffset_route) {
         return web_zoffset_ ? web_zoffset_->handle(route, body) : SetupReply{503, {}};
+    }
+    const bool devices_route = route == SetupRoute::GetDevices ||
+                               route == SetupRoute::ApplyDevices ||
+                               route == SetupRoute::RevertDevices;
+    if (devices_route) {
+        return web_devices_ ? web_devices_->handle(route, body) : SetupReply{503, {}};
     }
     if (!settings_route && web_setup_) {
         return web_setup_->handle(route, body);
