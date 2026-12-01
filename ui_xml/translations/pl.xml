@@ -4617,6 +4617,7 @@
   <translation tag="Settings Snapshot" pl="Migawka ustawień"/>
   <translation tag="Settings reset to defaults. Restarting..." pl="Przywrócono ustawienia domyślne. Restart..."/>
   <translation tag="Settling belts" pl="Układanie się pasów"/>
+  <translation tag="Settling the belts" pl="Układanie pasków"/>
   <translation tag="Setup" pl="Konfiguracja"/>
   <translation tag="Setup Timelapse" pl="Konfiguruj timelapse"/>
   <translation tag="Setup, navigation and gestures" pl="Konfiguracja, nawigacja i gesty"/>
@@ -5434,6 +5435,7 @@
   <translation tag="The tool list is read when HelixScreen connects. Restart now to apply the change." pl="Lista narzędzi jest odczytywana, gdy HelixScreen się łączy. Uruchom ponownie teraz, aby zastosować zmianę."/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?" pl="Głowica ma filament, ale żaden slot AMS nie zgłasza go jako załadowanego. Wyciągnij go ręcznie przed drukiem. Rozpocząć mimo to?"/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?" pl="Głowica ma filament, ale żaden slot AMS nie zgłasza go jako załadowanego. Drukarka może odmówić załadowania slotu, dopóki go nie usuniesz. Rozpocząć mimo to?"/>
+  <translation tag="The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off." pl="Głowica w razie potrzeby bazuje, przeprowadza paski raz dookoła i parkuje tam, gdzie paski są mierzone. Silniki pozostają włączone, więc każdy pasek drga na własnym odcinku. Nie dotykaj drukarki."/>
   <translation tag="The toolhead is already loaded" pl="Głowica jest już załadowana"/>
   <translation tag="The toolhead is not homed, so this would home into the print" pl="Głowica nie jest zbazowana, więc bazowanie uderzyłoby w wydruk"/>
   <translation tag="The toolhead is not loaded" pl="Głowica nie jest załadowana"/>

@@ -223,11 +223,11 @@ void ui_panel_belt_tension_register_callbacks() {
          [](lv_event_t* /*e*/) { get_global_belt_tension_panel().pluck().restart_belt(); }},
         {"bp_repluck_a_cb",
          [](lv_event_t* /*e*/) {
-             get_global_belt_tension_panel().pluck().repluck(calibration::PluckBelt::A);
+             get_global_belt_tension_panel().handle_pluck_repluck(calibration::PluckBelt::A);
          }},
         {"bp_repluck_b_cb",
          [](lv_event_t* /*e*/) {
-             get_global_belt_tension_panel().pluck().repluck(calibration::PluckBelt::B);
+             get_global_belt_tension_panel().handle_pluck_repluck(calibration::PluckBelt::B);
          }},
         {"belt_tension_identify_a_cb",
          [](lv_event_t* /*e*/) {
@@ -773,6 +773,7 @@ void BeltTensionPanel::on_hardware_detected(const helix::calibration::BeltTensio
 void BeltTensionPanel::on_error(const std::string& message) {
     spdlog::warn("[BeltTension] Error: {}", message);
     cancel_run();
+    cancel_pluck_settle();
     pluck_->stop();
     snprintf(error_message_buf_, sizeof(error_message_buf_), "%s", message.c_str());
     lv_subject_set_string(&error_message_subject_, error_message_buf_);
@@ -893,17 +894,33 @@ void BeltTensionPanel::handle_pluck_clicked() {
                              mem.headroom_mb(), helix::kPluckMinHeadroomMb));
         return;
     }
-    const auto chip = helix::calibration::accel_chip_for_sweep(
-        sweep_cfg_, helix::calibration::SweepAxis::DIAGONAL);
-    if (!pluck_->start(klippy_socket_path_, chip.value_or("adxl345"))) {
-        on_error(lv_tr("Could not open Klipper's accelerometer stream. Check that Klipper "
-                       "is running, then retry."));
-        return;
-    }
-    set_view_state(ViewState::PLUCK);
+    // The belts are read as Chordata reads them: homed, run once around their loop, and
+    // the head parked at the probe point with the motors holding. A pulley left free
+    // lets the whole loop ring, a lower tone than the span's.
+    ensure_bed_clear_then(lifetime_.token(), [this]() {
+        if (!gate_allows_sweep("Pluck belts")) {
+            return;
+        }
+        set_view_state(ViewState::PLUCK);
+        pluck_settle_then([this]() {
+            const auto chip = helix::calibration::accel_chip_for_sweep(
+                sweep_cfg_, helix::calibration::SweepAxis::DIAGONAL);
+            if (!pluck_->start(klippy_socket_path_, chip.value_or("adxl345"))) {
+                on_error(lv_tr("Could not open Klipper's accelerometer stream. Check that "
+                               "Klipper is running, then retry."));
+            }
+        });
+    });
+}
+
+void BeltTensionPanel::handle_pluck_repluck(helix::calibration::PluckBelt belt) {
+    // After an adjustment the change sits in the span beside the tensioner until the
+    // belt runs its loop. Compare reads nothing, so the stream may stay open meanwhile.
+    pluck_settle_then([this, belt]() { pluck_->repluck(belt); });
 }
 
 void BeltTensionPanel::handle_pluck_exit() {
+    cancel_pluck_settle();
     pluck_->stop();
     // The session's buffers stay with the allocator after free() until trimmed.
     helix::nav::request_heap_trim();
@@ -1152,22 +1169,46 @@ void BeltTensionPanel::start_settle() {
         return;
     }
 
+    settle_after_query(
+        helix::calibration::belt_settle::kLaps,
+        [this, generation]() {
+            if (generation == settle_generation_) {
+                on_settle_done();
+            }
+        },
+        [this, generation](helix::calibration::BeltSettleRefusal refusal) {
+            if (generation == settle_generation_) {
+                on_settle_refused(refusal);
+            }
+        },
+        [this, generation](const std::string& message) {
+            if (generation == settle_generation_) {
+                on_sweep_error(message);
+            }
+        });
+}
+
+void BeltTensionPanel::settle_after_query(
+    int laps, std::function<void()> on_done,
+    std::function<void(helix::calibration::BeltSettleRefusal)> on_refused,
+    std::function<void(const std::string&)> on_error_cb) {
+    if (!calibrator_) {
+        on_error_cb(lv_tr("No printer connection"));
+        return;
+    }
     // The laps run at the probe point's height, so the probe point is re-read
     // rather than trusted from a query that may not have answered yet. The
     // stall guard stays off: the script's own timeout covers the laps.
-    auto go = [this, generation]() {
-        if (!run_active_ || !settling_ || generation != settle_generation_) {
-            return;
-        }
+    auto go = [this, laps, on_done = std::move(on_done), on_refused = std::move(on_refused),
+               on_error_cb = std::move(on_error_cb)]() {
         settle_query_pending_ = false;
         if (!calibrator_) {
-            on_error(lv_tr("No printer connection"));
+            on_error_cb(lv_tr("No printer connection"));
             return;
         }
-        calibrator_->settle(
-            settle_inputs(), [this]() { on_settle_done(); },
-            [this](helix::calibration::BeltSettleRefusal refusal) { on_settle_refused(refusal); },
-            [this](const std::string& message) { on_sweep_error(message); });
+        auto inputs = settle_inputs();
+        inputs.laps = laps;
+        calibrator_->settle(inputs, on_done, on_refused, on_error_cb);
     };
     if (!client_) {
         go();
@@ -1184,6 +1225,51 @@ void BeltTensionPanel::start_settle() {
                                       }
                                       go();
                                   }));
+}
+
+void BeltTensionPanel::pluck_settle_then(std::function<void()> then) {
+    const uint32_t generation = ++pluck_settle_generation_;
+    pluck_settling_ = true;
+    pluck_->set_preparing(true);
+    auto current = [this, generation]() {
+        return pluck_settling_ && generation == pluck_settle_generation_;
+    };
+    auto finish = [this]() {
+        pluck_settling_ = false;
+        pluck_->set_preparing(false);
+    };
+    settle_after_query(
+        helix::calibration::kPluckSettleLaps,
+        [current, finish, then = std::move(then)]() {
+            if (current()) {
+                finish();
+                then();
+            }
+        },
+        [this, current, finish](helix::calibration::BeltSettleRefusal refusal) {
+            if (current()) {
+                finish();
+                on_error(settle_refusal_message(refusal));
+            }
+        },
+        [this, current, finish](const std::string& message) {
+            if (current()) {
+                finish();
+                on_error(message);
+            }
+        });
+}
+
+void BeltTensionPanel::cancel_pluck_settle() {
+    if (!pluck_settling_) {
+        return;
+    }
+    pluck_settling_ = false;
+    ++pluck_settle_generation_;
+    pluck_->set_preparing(false);
+    if (calibrator_) {
+        calibrator_->cancel();
+    }
 }
 
 void BeltTensionPanel::on_settle_done() {

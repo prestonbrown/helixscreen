@@ -4557,6 +4557,7 @@
   <translation tag="Settings Snapshot" en="Settings Snapshot"/>
   <translation tag="Settings reset to defaults. Restarting..." en="Settings reset to defaults. Restarting..."/>
   <translation tag="Settling belts" en="Settling belts"/>
+  <translation tag="Settling the belts" en="Settling the belts"/>
   <translation tag="Setup" en="Setup"/>
   <translation tag="Setup Timelapse" en="Setup Timelapse"/>
   <translation tag="Setup, navigation and gestures" en="Setup, navigation and gestures"/>
@@ -5368,6 +5369,7 @@
   <translation tag="The tool list is read when HelixScreen connects. Restart now to apply the change." en="The tool list is read when HelixScreen connects. Restart now to apply the change."/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?" en="The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?"/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?" en="The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?"/>
+  <translation tag="The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off." en="The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off."/>
   <translation tag="The toolhead is already loaded" en="The toolhead is already loaded"/>
   <translation tag="The toolhead is not homed, so this would home into the print" en="The toolhead is not homed, so this would home into the print"/>
   <translation tag="The toolhead is not loaded" en="The toolhead is not loaded"/>

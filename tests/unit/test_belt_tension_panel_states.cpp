@@ -3056,13 +3056,78 @@ TEST_CASE("portrait START stacks the Sweep card over the Pluck card", "[belt][pa
     }
 }
 
+namespace {
+
+/// The settle scripts the mock received: each one's lap count.
+std::vector<int> settle_laps_sent(BeltPanelFixture& fx) {
+    std::vector<int> out;
+    bool in_script = false;
+    int corners = 0;
+    for (const auto& g : fx.mock().gcode_script_history()) {
+        if (g == "SAVE_GCODE_STATE NAME=helix_belt_settle") {
+            in_script = true;
+            corners = 0;
+        } else if (in_script && g.rfind("RESTORE_GCODE_STATE", 0) == 0) {
+            in_script = false;
+            // The approach and the return to the probe point are not corners.
+            out.push_back((corners - 2) / 4);
+        } else if (in_script && g.rfind("G1 X", 0) == 0) {
+            ++corners;
+        }
+    }
+    return out;
+}
+
+} // namespace
+
+TEST_CASE("Pluck belts settles the belts once and parks, then listens",
+          "[belt][panel][pluck_view]") {
+    BeltPanelFixture fx;
+    REQUIRE(fx.wait_gate_open());
+    fx.mock().clear_gcode_script_history();
+    lv_obj_send_event(named(fx, "btn_pluck"), LV_EVENT_CLICKED, nullptr);
+    REQUIRE(fx.state_int("belt_tension_state") ==
+            static_cast<int>(BeltTensionPanel::ViewState::PLUCK));
+    REQUIRE(fx.pump_until([&] { return fx.panel().pluck().listening(); }, 10000));
+    CHECK(settle_laps_sent(fx) == std::vector<int>{helix::calibration::kPluckSettleLaps});
+    CHECK(fx.state_int("bp_preparing") == 0);
+}
+
+TEST_CASE("Cancel while the belts settle never starts listening", "[belt][panel][pluck_view]") {
+    BeltPanelFixture fx;
+    REQUIRE(fx.wait_gate_open());
+    lv_obj_send_event(named(fx, "btn_pluck"), LV_EVENT_CLICKED, nullptr);
+    REQUIRE(fx.state_int("bp_preparing") == 1);
+    CHECK_FALSE(fx.panel().pluck().listening());
+    lv_obj_send_event(named(fx, "bp_btn_cancel_preparing"), LV_EVENT_CLICKED, nullptr);
+    fx.pump_ms(2000);
+    CHECK(fx.state_int("belt_tension_state") ==
+          static_cast<int>(BeltTensionPanel::ViewState::START));
+    CHECK(fx.state_int("bp_preparing") == 0);
+    CHECK_FALSE(fx.panel().pluck().listening());
+}
+
+TEST_CASE("Pluck A after an adjustment settles the belts again first",
+          "[belt][panel][pluck_view]") {
+    BeltPanelFixture fx;
+    REQUIRE(fx.wait_gate_open());
+    lv_obj_send_event(named(fx, "btn_pluck"), LV_EVENT_CLICKED, nullptr);
+    REQUIRE(fx.pump_until([&] { return fx.panel().pluck().listening(); }, 10000));
+    fx.mock().clear_gcode_script_history();
+    fx.panel().handle_pluck_repluck(helix::calibration::PluckBelt::A);
+    CHECK(fx.state_int("bp_preparing") == 1);
+    REQUIRE(fx.pump_until_int("bp_preparing", 0, 10000));
+    CHECK(settle_laps_sent(fx) == std::vector<int>{helix::calibration::kPluckSettleLaps});
+    CHECK(fx.panel().pluck().listening());
+}
+
 TEST_CASE("Pluck belts opens the pluck mode, and Cancel ends it", "[belt][panel][pluck_view]") {
     BeltPanelFixture fx;
     REQUIRE(fx.wait_gate_open());
     lv_obj_send_event(named(fx, "btn_pluck"), LV_EVENT_CLICKED, nullptr);
     REQUIRE(fx.state_int("belt_tension_state") ==
             static_cast<int>(BeltTensionPanel::ViewState::PLUCK));
-    CHECK(fx.panel().pluck().listening());
+    REQUIRE(fx.pump_until([&] { return fx.panel().pluck().listening(); }, 10000));
     CHECK(fx.state_int("bp_phase") == 0);
     lv_obj_send_event(named(fx, "bp_btn_cancel"), LV_EVENT_CLICKED, nullptr);
     CHECK(fx.state_int("belt_tension_state") ==

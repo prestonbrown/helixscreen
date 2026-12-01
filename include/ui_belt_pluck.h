@@ -55,6 +55,9 @@ class BeltPluckController {
                std::unique_ptr<helix::calibration::IAccelBatchSource> source = nullptr);
     /// Stop the stream (joins its thread) and forget the run.
     void stop();
+    /// bp_preparing: the head is homing and settling before listening, LVGL thread.
+    void set_preparing(bool on);
+
     [[nodiscard]] bool listening() const {
         return source_ != nullptr;
     }
@@ -120,6 +123,7 @@ class BeltPluckController {
     SubjectManager subjects_;
     bool subjects_initialized_ = false;
     helix::Subject phase_subject_{};
+    helix::Subject preparing_subject_{};
     helix::Subject quiet_pct_subject_{};
     helix::Subject taps_subject_{};
     helix::Subject has_hum_subject_{};

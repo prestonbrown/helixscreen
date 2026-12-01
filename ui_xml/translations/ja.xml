@@ -4557,6 +4557,7 @@
   <translation tag="Settings Snapshot" ja="設定スナップショット"/>
   <translation tag="Settings reset to defaults. Restarting..." ja="設定をデフォルトにリセットしました。再起動中..."/>
   <translation tag="Settling belts" ja="ベルトをなじませ中"/>
+  <translation tag="Settling the belts" ja="ベルトをなじませています"/>
   <translation tag="Setup" ja="セットアップ"/>
   <translation tag="Setup Timelapse" ja="タイムラプスを設定"/>
   <translation tag="Setup, navigation and gestures" ja="セットアップ、操作、ジェスチャー"/>
@@ -5368,6 +5369,7 @@
   <translation tag="The tool list is read when HelixScreen connects. Restart now to apply the change." ja="ツールの一覧は HelixScreen の接続時に読み込まれます。今すぐ再起動して変更を適用してください。"/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?" ja="ツールヘッドにフィラメントがありますが、装填済みと報告しているAMSスロットはありません。印刷前に手動で引き抜いてください。それでも印刷を開始しますか？"/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?" ja="ツールヘッドにフィラメントがありますが、装填済みと報告しているAMSスロットはありません。取り除くまで、プリンターがスロットの装填を拒否する場合があります。それでも印刷を開始しますか？"/>
+  <translation tag="The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off." ja="必要ならホーミングし、ベルトを一周させてから、ベルトを測る位置に停止します。モーターはオンのままなので、各ベルトは自分の区間で鳴ります。手を触れないでください。"/>
   <translation tag="The toolhead is already loaded" ja="ツールヘッドにはすでに装填されています"/>
   <translation tag="The toolhead is not homed, so this would home into the print" ja="ツールヘッドがホーミングされていないため、ホーミングするとノズルが造形物に当たります"/>
   <translation tag="The toolhead is not loaded" ja="ツールヘッドに装填されていません"/>

@@ -4563,6 +4563,7 @@
   <translation tag="Settings Snapshot" fr="Instantané des paramètres"/>
   <translation tag="Settings reset to defaults. Restarting..." fr="Paramètres réinitialisés par défaut. Redémarrage..."/>
   <translation tag="Settling belts" fr="Mise en place des courroies"/>
+  <translation tag="Settling the belts" fr="Mise en place des courroies"/>
   <translation tag="Setup" fr="Configuration"/>
   <translation tag="Setup Timelapse" fr="Configurer le timelapse"/>
   <translation tag="Setup, navigation and gestures" fr="Configuration, navigation et gestes"/>
@@ -5374,6 +5375,7 @@
   <translation tag="The tool list is read when HelixScreen connects. Restart now to apply the change." fr="La liste des outils est lue quand HelixScreen se connecte. Redémarrez maintenant pour appliquer la modification."/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?" fr="La tête d&apos;outil contient du filament mais aucun slot de l&apos;AMS ne le signale comme chargé. Retirez-le manuellement avant d&apos;imprimer. Démarrer quand même ?"/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?" fr="La tête d&apos;outil contient du filament mais aucun slot de l&apos;AMS ne le signale comme chargé. L&apos;imprimante peut refuser de charger un slot tant qu&apos;il n&apos;est pas vidé. Démarrer quand même ?"/>
+  <translation tag="The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off." fr="La tête fait son origine si nécessaire, fait tourner les courroies une fois et se gare là où les courroies sont mesurées. Les moteurs restent alimentés, ainsi chaque courroie vibre sur son propre brin. Ne touchez pas l’imprimante."/>
   <translation tag="The toolhead is already loaded" fr="La tête d&apos;outil est déjà chargée"/>
   <translation tag="The toolhead is not homed, so this would home into the print" fr="La tête d&apos;outil n&apos;est pas référencée, le référencement heurterait l&apos;impression"/>
   <translation tag="The toolhead is not loaded" fr="La tête d&apos;outil n&apos;est pas chargée"/>

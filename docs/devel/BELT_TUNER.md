@@ -49,7 +49,13 @@ What the 2026-11-30 session shows, end to end through `BeltListenSession`:
 ## Architecture
 
 `BeltPluckController` drives this chain through `BeltPluckRun`; the unit tests drive it
-with recorded sessions. Two pieces have users outside it:
+with recorded sessions. Before it listens, the panel settles the belts
+(`BeltTensionPanel::pluck_settle_then`): bed clear and the Start gate as Sweep asks them,
+then `BeltTensionCalibrator::settle` with `kPluckSettleLaps` (1) lap of `plan_belt_settle`,
+which homes if needed and parks at the `[resonance_tester]` probe point, and `bp_preparing`
+shows it. Compare's **Pluck A** / **Pluck B** settle the same way before
+`BeltPluckRun::repluck`; Compare reads no batches, so the stream stays open meanwhile.
+Two pieces have users outside it:
 
 - `evaluate_belt_gate()` (`belt_gating.h`) is the Belt Tension panel's Start gate: one
   ordered predicate chain to one user-facing reason string.
@@ -204,6 +210,12 @@ Measured on the reference machine, so these do not need re-testing first:
 - **Replaying the same capture path twice is a no-op** - LVGL does not notify a string
   subject's observers when the written value equals the current one. Set it to `""`
   between replays.
+- **Motors off reads the wrong belt.** A free pulley lets the whole belt loop ring, lower
+  than the plucked span: on the reference Voron the rear-right belt read 62.7 Hz with the
+  motors off and 70.5 Hz homed and parked. Hence the settle before every listen.
+- **Toolhead taps ring the belts.** A knock on the toolhead sets the belts fastened to it
+  ringing; `tap_lines` drops a line with a partner at twice or half it, searched within
+  `partner_reach_hz` because a short span's second line runs sharp.
 - The absolute target is **span-dependent** (`110 * 150 / L` on a Voron). A/B *matching*
   is span-independent and is the robust reading.
 

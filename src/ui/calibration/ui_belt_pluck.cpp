@@ -78,11 +78,18 @@ BeltPluckController::~BeltPluckController() {
     stop();
 }
 
+void BeltPluckController::set_preparing(bool on) {
+    if (subjects_initialized_) {
+        lv_subject_set_int(&preparing_subject_, on ? 1 : 0);
+    }
+}
+
 void BeltPluckController::init_subjects() {
     if (subjects_initialized_) {
         return;
     }
     UI_MANAGED_SUBJECT_INT(phase_subject_, 0, "bp_phase", subjects_);
+    UI_MANAGED_SUBJECT_INT(preparing_subject_, 0, "bp_preparing", subjects_);
     UI_MANAGED_SUBJECT_INT(quiet_pct_subject_, 0, "bp_quiet_pct", subjects_);
     UI_MANAGED_SUBJECT_INT(taps_subject_, 0, "bp_taps", subjects_);
     UI_MANAGED_SUBJECT_INT(has_hum_subject_, 0, "bp_has_hum", subjects_);

@@ -4686,6 +4686,7 @@ translations:
   Settings Snapshot: ''
   Settings reset to defaults. Restarting...: ''
   Settling belts: ''
+  Settling the belts: ''
   Setup: ''
   Setup Timelapse: ''
   Several printers match - choose yours: ''
@@ -5527,6 +5528,8 @@ translations:
   The tool list is read when HelixScreen connects. Restart now to apply the change.: ''
   The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?: ''
   ? The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?
+  : ''
+  ? The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off.
   : ''
   The toolhead is already loaded: ''
   The toolhead is not homed, so this would home into the print: ''

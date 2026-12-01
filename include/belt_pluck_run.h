@@ -32,6 +32,8 @@ namespace helix::calibration {
 inline constexpr float kPluckBandTargetHz = 110.0f;
 /// Seconds of quiet recorded before listening.
 inline constexpr float kPluckQuietS = 3.0f;
+/// Laps the belts run before a pluck: one is enough to spread an adjustment around the loop.
+inline constexpr int kPluckSettleLaps = 1;
 /// Two belts this close (Hz) are matched...
 inline constexpr float kPluckMatchedHz = 1.0f;
 /// ...and this close, close.
