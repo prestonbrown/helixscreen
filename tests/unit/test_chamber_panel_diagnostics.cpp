@@ -25,6 +25,7 @@
  */
 
 #include "../test_fixtures.h"
+#include "../test_helpers/sample_checks.h"
 #include "../test_helpers/scoped_geometry.h"
 #include "../test_helpers/xml_stand_in_subject.h"
 #include "app_globals.h"
@@ -63,14 +64,19 @@ namespace {
 /// live subject the overlay's bindings observe.
 lv_subject_t* set_xml_int(const char* name, int value) {
     lv_subject_t* subject = lv_xml_get_subject(nullptr, name);
-    REQUIRE(subject != nullptr);
+    // Called many times per sweep, so a present subject costs no assertion.
+    if (subject == nullptr) {
+        FAIL("subject not registered: " << name);
+    }
     lv_subject_set_int(subject, value);
     return subject;
 }
 
 lv_subject_t* set_xml_string(const char* name, const char* value) {
     lv_subject_t* subject = lv_xml_get_subject(nullptr, name);
-    REQUIRE(subject != nullptr);
+    if (subject == nullptr) {
+        FAIL("subject not registered: " << name);
+    }
     lv_subject_set_string(subject, value);
     return subject;
 }
@@ -175,14 +181,19 @@ void check_no_label_truncated(lv_obj_t* root) {
 /// truncation check sees because the labels themselves never ellipsize.
 /// Hidden subtrees are skipped: they take no layout, so their coordinates
 /// are stale.
-void check_no_descendant_past_card_content(lv_obj_t* node, int32_t content_right) {
+/// `visited` counts the widgets checked; the caller ends with
+/// `samples.done(visited)`.
+void check_no_descendant_past_card_content(lv_obj_t* node, int32_t content_right,
+                                           helix::test::SampleChecks& samples,
+                                           std::size_t& visited) {
     for (uint32_t i = 0; i < lv_obj_get_child_count(node); ++i) {
         lv_obj_t* child = lv_obj_get_child(node, i);
         if (lv_obj_is_hidden(child))
             continue;
-        check_no_descendant_past_card_content(child, content_right);
-        CAPTURE(lv_obj_get_name(child));
-        CHECK(abs_x2(child) <= content_right);
+        check_no_descendant_past_card_content(child, content_right, samples, visited);
+        visited++;
+        const char* name = lv_obj_get_name(child);
+        SAMPLE_CHECK(samples, abs_x2(child) <= content_right, name ? name : "(unnamed)");
     }
 }
 
@@ -899,6 +910,8 @@ TEST_CASE_METHOD(ChamberOverlayFixture,
     // of scrolling.
     const std::pair<int32_t, int32_t> sizes[] = {{480, 272},  {480, 320}, {800, 480},
                                                  {1024, 600}, {272, 480}, {320, 480}};
+    helix::test::SampleChecks samples;
+    std::size_t visited = 0;
     for (const auto& [w, h] : sizes) {
         CAPTURE(w);
         CAPTURE(h);
@@ -924,7 +937,7 @@ TEST_CASE_METHOD(ChamberOverlayFixture,
                     REQUIRE(card != nullptr);
                     const int32_t content_right =
                         abs_x2(card) - lv_obj_get_style_pad_right(card, LV_PART_MAIN);
-                    check_no_descendant_past_card_content(card, content_right);
+                    check_no_descendant_past_card_content(card, content_right, samples, visited);
 
                     if (w > h) {
                         // Vertical fit at every landscape size: the column's
@@ -943,6 +956,8 @@ TEST_CASE_METHOD(ChamberOverlayFixture,
             }
         }
     }
+    REQUIRE(visited > 0);
+    samples.done(visited);
 }
 
 TEST_CASE_METHOD(ChamberOverlayFixture,
@@ -1208,6 +1223,8 @@ TEST_CASE_METHOD(ChamberOverlayFixture,
                  "[chamber][panel][geometry][dryer][1299]") {
     const std::pair<int32_t, int32_t> sizes[] = {{480, 272},  {480, 320}, {800, 480},
                                                  {1024, 600}, {272, 480}, {320, 480}};
+    helix::test::SampleChecks samples;
+    std::size_t visited = 0;
     for (const auto& [w, h] : sizes) {
         CAPTURE(w);
         CAPTURE(h);
@@ -1233,7 +1250,7 @@ TEST_CASE_METHOD(ChamberOverlayFixture,
                 REQUIRE(card != nullptr);
                 const int32_t content_right =
                     abs_x2(card) - lv_obj_get_style_pad_right(card, LV_PART_MAIN);
-                check_no_descendant_past_card_content(card, content_right);
+                check_no_descendant_past_card_content(card, content_right, samples, visited);
                 check_no_label_truncated(card);
 
                 if (w > h) {
@@ -1247,6 +1264,8 @@ TEST_CASE_METHOD(ChamberOverlayFixture,
             }
         }
     }
+    REQUIRE(visited > 0);
+    samples.done(visited);
 }
 
 TEST_CASE_METHOD(ChamberOverlayFixture, "chamber dryer Stop drives the controller",
