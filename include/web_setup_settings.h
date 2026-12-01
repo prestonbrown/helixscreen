@@ -104,6 +104,9 @@ class SettingsEndpoint {
         std::function<std::optional<int>(const std::string& expr)> evaluate;
         std::function<std::optional<int>(const std::string& subject)> subject_int;
         std::function<std::optional<std::string>(const std::string& subject)> subject_string;
+        /// Run before rows are read: publishes the lists that can change while the app
+        /// runs (screensavers per board and language, sound themes, output devices).
+        std::function<void()> refresh;
     };
 
     explicit SettingsEndpoint(Env env);

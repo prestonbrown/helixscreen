@@ -243,6 +243,7 @@ const std::vector<ExcludedRow> kFakeExcluded = {{"settings_system_overlay", "not
 
 struct FakeEndpoint {
     std::map<std::string, int> exprs;
+    int refreshes = 0;
     SettingsEndpoint endpoint;
     FakeEndpoint() : endpoint(make_env(this)) {
         g_subjects = {{"t_subj", 0}, {"r_subj", 20}};
@@ -268,6 +269,7 @@ struct FakeEndpoint {
             return it == g_subjects.end() ? std::nullopt : std::optional<int>(it->second);
         };
         env.subject_string = [](const std::string&) { return std::optional<std::string>(); };
+        env.refresh = [self] { ++self->refreshes; };
         return env;
     }
     json call(SetupRoute route, const std::string& body, int& status) {
@@ -300,6 +302,7 @@ TEST_CASE("web settings: GET offers what the page shows, translated, hidden rows
     int status = 0;
     json j = fx.call(SetupRoute::GetSettings, "", status);
     REQUIRE(status == 200);
+    CHECK(fx.refreshes == 1); // lists that change while the app runs are published first
     CHECK(j["can_revert"] == false);
     REQUIRE(j["groups"].size() == 1); // the System page is excluded
     CHECK(j["groups"][0]["name"] == "tr:SCREEN");

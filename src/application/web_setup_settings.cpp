@@ -65,6 +65,8 @@ const std::vector<SettingAction> kActions = {
     {"row_screensaver_after", "/display/dim_sec",
      [](int i) { settings::apply_display_dim_index(i); },
      [] { return settings::display_dim_index(); }},
+    {"row_screensaver", "/display/screensaver_type",
+     [](int i) { settings::apply_screensaver_pick(nullptr, i); }, nullptr},
     {"row_display_sleep", "/display/sleep_sec",
      [](int i) { settings::apply_display_sleep_index(i); },
      [] { return settings::display_sleep_index(); }},
@@ -164,9 +166,6 @@ constexpr const char* kRestart = "needs a restart: the screen asks to restart af
 constexpr const char* kSafety = "safety setting: never changed from a browser";
 constexpr const char* kPluginFeature =
     "a HelixPrint plugin feature, switched through the plugin and its install state (phase 3)";
-constexpr const char* kCppOptions =
-    "its options are rebuilt per board in C++ (heavy savers dropped, a too-slow marker, a "
-    "closed-field label), not yet bound declaratively";
 
 const std::vector<ExcludedRow> kExcluded = {
     {"settings_safety_overlay", kSafety},
@@ -184,7 +183,6 @@ const std::vector<ExcludedRow> kExcluded = {
     {"row_update_channel",
      "picks which builds this printer installs; with Install overnight a browser could put a "
      "Dev build on an unattended printer"},
-    {"row_screensaver", kCppOptions},
 };
 
 const std::vector<HubPage> kHubPages = {
@@ -658,6 +656,9 @@ SetupReply SettingsEndpoint::handle(SetupRoute route, const std::string& body) {
 }
 
 std::vector<SettingsEndpoint::Offered> SettingsEndpoint::offered() {
+    if (env_.refresh) {
+        env_.refresh();
+    }
     std::vector<Offered> out;
     for (XmlSettingRow& row : scan_settings_rows(env_.read_xml)) {
         const bool excluded =
@@ -865,6 +866,10 @@ SettingsEndpoint::Env app_settings_env() {
     env.actions = &setting_actions();
     env.excluded = &excluded_rows();
     env.translate = [](const std::string& s) { return std::string(lv_tr(s.c_str())); };
+    env.refresh = [] {
+        settings::publish_screensaver_choices();
+        AudioSettingsManager::instance().refresh_sound_lists();
+    };
     env.evaluate = [](const std::string& expr) -> std::optional<int> {
         lv_xml_expr_t* compiled = lv_xml_expr_compile(
             expr.c_str(), [](void*, const char* name) { return lv_xml_get_subject(nullptr, name); },

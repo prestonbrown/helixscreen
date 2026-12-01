@@ -23,6 +23,7 @@
 // Subject initialization
 #include "ui_nav_manager.h"
 #include "ui_notification_manager.h"
+#include "ui_settings_display.h"
 #include "ui_wizard.h"
 
 #include "app_globals.h"
@@ -183,6 +184,7 @@ void LVGLUITestFixture::init_subjects() {
     helix::ui::TargetTool::instance().attach(get_printer_state());
     helix::ui::ToolHeadsModel::instance().attach(get_printer_state());
     helix::ui::ToolPicker::init_subjects();
+    helix::settings::init_screensaver_row_subjects();
 
     // Create disconnected client and API for tests that need them
     m_client = std::make_unique<MoonrakerClient>();

@@ -98,13 +98,24 @@ void populate_ui_scale_row(lv_obj_t* root, UiScaleOffer offer);
 /// Stores the scale at dropdown @p index of a row filled by populate_ui_scale_row().
 void apply_ui_scale_pick(int index);
 
-/// Lists Off and the savers this board can run in row_screensaver, selecting the one
-/// that runs for the stored type: a too-heavy stored choice shows its fallback, and
-/// the stored value is left alone.
+/// Brings up the subjects row_screensaver binds (empty until published), before any XML
+/// binds them: SubjectInitializer at startup. Idempotent.
+void init_screensaver_row_subjects();
+
+/// Publishes what row_screensaver offers on this board: settings_screensaver_options
+/// (Off and the savers it can run, translated, a too-heavy stored saver marked too
+/// slow), settings_screensaver_index (the saver that runs for the stored type) and
+/// settings_screensaver_closed_text. Creates the subjects on first call. UI thread.
+void publish_screensaver_choices();
+
+/// publish_screensaver_choices(), then the parts of row_screensaver under @p root
+/// (nullptr for none) a binding cannot reach: the closed field's label and the
+/// language-change republish.
 void populate_screensaver_row(lv_obj_t* root);
 
-/// Stores the saver at dropdown @p index of row_screensaver, then refreshes the rows
-/// under @p root that the choice can change (the saver list, dim and sleep).
+/// Stores the saver at dropdown @p index of row_screensaver, publishes the list again,
+/// then refreshes the rows under @p root (nullptr for none) that the choice can change
+/// (dim and sleep).
 void apply_screensaver_pick(lv_obj_t* root, int index);
 
 } // namespace helix::settings

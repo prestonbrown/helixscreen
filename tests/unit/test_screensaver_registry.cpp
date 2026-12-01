@@ -7,7 +7,6 @@
 
 #include <algorithm>
 #include <fstream>
-#include <regex>
 #include <set>
 #include <sstream>
 #include <string>
@@ -17,48 +16,6 @@
 
 using helix::ui::kScreensaverCount;
 using helix::ui::kScreensavers;
-
-namespace {
-
-/// Value of `attr` on the self-closing element whose name is `name`, with &#10; decoded to a
-/// newline, or "" when there is no such element or attribute.
-std::string attribute_of_named(const std::string& xml, const std::string& name,
-                               const std::string& attr) {
-    const size_t at = xml.find("name=\"" + name + "\"");
-    if (at == std::string::npos) {
-        return "";
-    }
-    const size_t open = xml.rfind('<', at);
-    const size_t close = xml.find("/>", at);
-    if (open == std::string::npos || close == std::string::npos) {
-        return "";
-    }
-    const std::string element = xml.substr(open, close - open);
-    const std::regex pattern("\\s" + attr + "=\"([^\"]*)\"");
-    std::smatch match;
-    if (!std::regex_search(element, match, pattern)) {
-        return "";
-    }
-    std::string value = match[1].str();
-    for (size_t pos = value.find("&#10;"); pos != std::string::npos;
-         pos = value.find("&#10;", pos)) {
-        value.replace(pos, 5, "\n");
-        pos += 1;
-    }
-    return value;
-}
-
-std::vector<std::string> split_option_lines(const std::string& text) {
-    std::vector<std::string> lines;
-    std::stringstream stream(text);
-    std::string line;
-    while (std::getline(stream, line)) {
-        lines.push_back(line);
-    }
-    return lines;
-}
-
-} // namespace
 
 TEST_CASE("screensaver registry rows run in type order from 1 with unique names",
           "[screensaver][screensaver_registry]") {
@@ -126,25 +83,6 @@ TEST_CASE("HELIX_SCREENSAVER_NOW falls back to the configured saver, then flying
     CHECK(resolve_screensaver_now("1", ScreensaverType::OFF) == ScreensaverType::FLYING_TOASTERS);
     CHECK(resolve_screensaver_now("random", ScreensaverType::OFF) == ScreensaverType::RANDOM);
     CHECK(resolve_screensaver_now("1", ScreensaverType::RANDOM) == ScreensaverType::RANDOM);
-}
-
-TEST_CASE(
-    "the settings dropdown lists Off, every registered screensaver in type order, then Random",
-    "[screensaver][screensaver_registry]") {
-    std::ifstream file("ui_xml/display_screensaver_row.xml");
-    REQUIRE(file.is_open()); // helix-tests runs from the repo root
-    std::stringstream buffer;
-    buffer << file.rdbuf();
-    const std::string xml = buffer.str();
-
-    std::vector<std::string> expected{helix::ui::kScreensaverOffLabelKey};
-    for (const helix::ui::ScreensaverInfo& info : kScreensavers) {
-        expected.emplace_back(info.label_key);
-    }
-    expected.emplace_back(helix::ui::kScreensaverRandomLabelKey);
-    CHECK(split_option_lines(attribute_of_named(xml, "row_screensaver", "options")) == expected);
-    CHECK(split_option_lines(attribute_of_named(xml, "row_screensaver", "options_tag")) ==
-          expected);
 }
 
 TEST_CASE("every screensaver label the dropdown can show has an en.xml translation",

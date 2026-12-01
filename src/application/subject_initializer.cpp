@@ -43,6 +43,7 @@
 #include "ui_print_completion_modal.h"
 #include "ui_printer_status_icon.h"
 #include "ui_probe_overlay.h"
+#include "ui_settings_display.h"
 #if !defined(HELIX_PLATFORM_ESP32)
 #include "ui_settings_firmware_update.h"
 #endif
@@ -269,6 +270,7 @@ void SubjectInitializer::init_ams_subjects() {
     helix::ui::TargetTool::instance().attach(get_printer_state());
     helix::ui::ToolHeadsModel::instance().attach(get_printer_state());
     helix::ui::ToolPicker::init_subjects();
+    helix::settings::init_screensaver_row_subjects(); // Settings > Display, setup wizard
     helix::ui::register_heater_row_callbacks();
 
     // Initialize SpoolmanManager AFTER AmsState (it reads slot data from AmsState)

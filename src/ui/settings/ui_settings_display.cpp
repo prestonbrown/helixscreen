@@ -12,13 +12,16 @@
 #include "ui_panel_settings.h" // get_global_settings_panel() owns the restart prompt
 #include "ui_toast_manager.h"
 
+#include "core/static_subject_registry.h"
 #include "display_manager.h"
 #include "display_metrics.h"
 #include "display_settings_manager.h"
 #include "lvgl.h"
 #include "screensaver.h"
+#include "subject_managed_panel.h"
 #include "theme_manager.h" // UI_SCREEN_MICRO_W/H
 #include "ui/ui_widget_helpers.h"
+#include "widget_subjects.h"
 
 #include <spdlog/spdlog.h>
 
@@ -305,11 +308,39 @@ void apply_ui_scale_pick(int index) {
     ToastManager::instance().show(ToastSeverity::INFO, lv_tr("UI scale applies after restart"));
 }
 
-#if HELIX_ENABLE_SCREENSAVER
 namespace {
 
-// The row's options_tag puts the full XML list back on a language change; this runs after it
-// and rebuilds the list the pick handler maps positions with.
+/// The screensaver row's list for this board, the index of the saver that runs, and the
+/// label its closed field shows instead when that saver is marked too slow.
+struct ScreensaverRowSubjects {
+    helix::Subject options{};
+    char options_buf[768] = {};
+    helix::Subject index{};
+    helix::Subject closed_text{};
+    char closed_text_buf[64] = {};
+};
+
+helix::WidgetSubjects s_screensaver_row_subjects{"ScreensaverRow",
+                                                 StaticSubjectRegistry::Lifetime::Process};
+
+ScreensaverRowSubjects& screensaver_row_subjects() {
+    static ScreensaverRowSubjects s;
+    s_screensaver_row_subjects.ensure_init(
+        [] {
+            UI_MANAGED_SUBJECT_STRING(s.options, s.options_buf, "", "settings_screensaver_options",
+                                      s_screensaver_row_subjects);
+            UI_MANAGED_SUBJECT_INT(s.index, 0, "settings_screensaver_index",
+                                   s_screensaver_row_subjects);
+            UI_MANAGED_SUBJECT_STRING(s.closed_text, s.closed_text_buf, "",
+                                      "settings_screensaver_closed_text",
+                                      s_screensaver_row_subjects);
+        },
+        [] {});
+    return s;
+}
+
+#if HELIX_ENABLE_SCREENSAVER
+// Translated labels: a language change publishes the list again in the new language.
 void screensaver_language_changed_cb(lv_event_t* e) {
     populate_screensaver_row(screensaver_rows_root(lv_event_get_current_target_obj(e)));
 }
@@ -324,30 +355,24 @@ bool has_language_rebuild(lv_obj_t* dropdown) {
     }
     return false;
 }
-
-} // namespace
 #endif
 
-void populate_screensaver_row(lv_obj_t* root) {
-#if !HELIX_ENABLE_SCREENSAVER
-    (void)root;
-#else
-    if (!root)
-        return;
-    lv_obj_t* dropdown = row_dropdown(root, "row_screensaver");
-    if (!dropdown)
-        return;
-    if (!has_language_rebuild(dropdown)) {
-        // DECLARATIVE_OK: rebuilds C++-built options after the engine's options_tag reset.
-        lv_obj_add_event_cb(dropdown, screensaver_language_changed_cb,
-                            LV_EVENT_TRANSLATION_LANGUAGE_CHANGED, nullptr);
-    }
+} // namespace
 
+void init_screensaver_row_subjects() {
+    screensaver_row_subjects();
+}
+
+void publish_screensaver_choices() {
+    ScreensaverRowSubjects& subs = screensaver_row_subjects();
+#if !HELIX_ENABLE_SCREENSAVER
+    lv_subject_set_string(&subs.options, lv_tr(helix::ui::kScreensaverOffLabelKey));
+    lv_subject_set_int(&subs.index, 0);
+#else
     const ScreensaverType configured = ScreensaverManager::configured_type();
     const ScreensaverManager::SettingsDropdown listed =
         ScreensaverManager::settings_dropdown(configured);
     std::string options;
-    // The closed field shows the plain label: the marked one runs under the arrow at 800x480.
     std::string closed_text;
     for (ScreensaverType type : listed.choices) {
         if (!options.empty()) {
@@ -360,15 +385,38 @@ void populate_screensaver_row(lv_obj_t* root) {
             closed_text = label;
         }
     }
-    lv_dropdown_set_options(dropdown, options.c_str());
-    lv_dropdown_set_text(dropdown, closed_text.empty() ? nullptr : closed_text.c_str());
-
+    // The list first, then the selection, so the selection lands on the new list.
+    lv_subject_set_string(&subs.options, options.c_str());
+    lv_subject_set_string(&subs.closed_text, closed_text.c_str());
     const size_t index = helix::ui::screensaver_choice_index(listed.choices, listed.runs);
-    lv_dropdown_set_selected(dropdown, static_cast<uint32_t>(index));
+    lv_subject_set_int(&subs.index, static_cast<int>(index));
+    // An unchanged index notifies nothing, yet the list under it may have changed.
+    lv_subject_notify(&subs.index);
 
     spdlog::debug("[{}] Screensaver row: {} of {} savers offered, stored type {} runs as {}",
                   kOwner, listed.choices.size() - 1, helix::ui::kScreensaverCount,
                   static_cast<int>(configured), static_cast<int>(listed.runs));
+#endif
+}
+
+void populate_screensaver_row(lv_obj_t* root) {
+    publish_screensaver_choices();
+#if HELIX_ENABLE_SCREENSAVER
+    if (!root)
+        return;
+    lv_obj_t* dropdown = row_dropdown(root, "row_screensaver");
+    if (!dropdown)
+        return;
+    if (!has_language_rebuild(dropdown)) {
+        // DECLARATIVE_OK: the list is bound (settings_screensaver_options), but its labels are
+        // translated when published, so a language change publishes it again.
+        lv_obj_add_event_cb(dropdown, screensaver_language_changed_cb,
+                            LV_EVENT_TRANSLATION_LANGUAGE_CHANGED, nullptr);
+    }
+    // DECLARATIVE_OK: a dropdown's closed field has no binding; where the running saver is
+    // listed as too slow, the field shows its plain label so it fits beside the arrow.
+    const char* closed = lv_subject_get_string(&screensaver_row_subjects().closed_text);
+    lv_dropdown_set_text(dropdown, closed[0] != '\0' ? closed : nullptr);
 #endif
 }
 
@@ -388,11 +436,11 @@ void apply_screensaver_pick(lv_obj_t* root, int index) {
     }
     DisplaySettingsManager::instance().set_screensaver_type(
         static_cast<int>(choices[static_cast<size_t>(index)]));
+    // A choice can change what the list offers: Off drops a too-slow stored saver.
+    populate_screensaver_row(root);
     if (!root) {
         return;
     }
-    // A choice can change what the list offers: Off drops a too-slow stored saver.
-    populate_screensaver_row(root);
     // Turning a saver on can seed the dim timeout, and that can raise sleep to match.
     select_dim_rows(root);
     select_sleep_row(root);

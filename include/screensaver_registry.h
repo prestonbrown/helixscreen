@@ -2,6 +2,8 @@
 
 #pragma once
 
+#include "translation_loader.h" // TR_NOOP
+
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
@@ -69,50 +71,49 @@ struct ScreensaverInfo {
     PrintDisplay print_display;
 };
 
-/// Every screensaver, in type order starting at 1: row i has type i + 1. The settings
-/// dropdown in ui_xml/settings_display_overlay.xml lists "Off" and then these labels in
-/// this order, which a test checks.
+/// Every screensaver, in type order starting at 1: row i has type i + 1. The labels are
+/// the translation keys the settings dropdown's list is built from.
 inline constexpr ScreensaverInfo kScreensavers[] = {
-    {ScreensaverType::FLYING_TOASTERS, "toasters", "Flying Toasters",
+    {ScreensaverType::FLYING_TOASTERS, "toasters", TR_NOOP("Flying Toasters"),
      SAVER_DEPTH_16 | SAVER_DEPTH_32, PrintDisplay::CARD},
-    {ScreensaverType::STARFIELD, "starfield", "Starfield", SAVER_DEPTH_16 | SAVER_DEPTH_32,
+    {ScreensaverType::STARFIELD, "starfield", TR_NOOP("Starfield"), SAVER_DEPTH_16 | SAVER_DEPTH_32,
      PrintDisplay::CARD},
-    {ScreensaverType::PIPES_3D, "pipes", "3D Pipes", SAVER_DEPTH_16 | SAVER_DEPTH_32,
+    {ScreensaverType::PIPES_3D, "pipes", TR_NOOP("3D Pipes"), SAVER_DEPTH_16 | SAVER_DEPTH_32,
      PrintDisplay::CARD},
-    {ScreensaverType::BOUNCING_PRINTER, "bounce", "Bouncing Printer",
+    {ScreensaverType::BOUNCING_PRINTER, "bounce", TR_NOOP("Bouncing Printer"),
      SAVER_DEPTH_16 | SAVER_DEPTH_32, PrintDisplay::CARD},
-    {ScreensaverType::FIREWORKS, "fireworks", "Fireworks", SAVER_DEPTH_16 | SAVER_DEPTH_32,
+    {ScreensaverType::FIREWORKS, "fireworks", TR_NOOP("Fireworks"), SAVER_DEPTH_16 | SAVER_DEPTH_32,
      PrintDisplay::CARD},
-    {ScreensaverType::BOUNCING_LOGO, "logo", "Bouncing Logo", SAVER_DEPTH_16 | SAVER_DEPTH_32,
+    {ScreensaverType::BOUNCING_LOGO, "logo", TR_NOOP("Bouncing Logo"),
+     SAVER_DEPTH_16 | SAVER_DEPTH_32, PrintDisplay::CARD},
+    {ScreensaverType::MAZE_3D, "maze", TR_NOOP("3D Maze"), SAVER_DEPTH_16 | SAVER_DEPTH_32,
      PrintDisplay::CARD},
-    {ScreensaverType::MAZE_3D, "maze", "3D Maze", SAVER_DEPTH_16 | SAVER_DEPTH_32,
+    {ScreensaverType::HYPERSPACE, "hyperspace", TR_NOOP("Hyperspace"),
+     SAVER_DEPTH_16 | SAVER_DEPTH_32, PrintDisplay::CARD},
+    {ScreensaverType::FLIP_CLOCK, "flipclock", TR_NOOP("Flip Clock"),
+     SAVER_DEPTH_16 | SAVER_DEPTH_32, PrintDisplay::SCENE},
+    {ScreensaverType::FIREFLIES, "fireflies", TR_NOOP("Fireflies"), SAVER_DEPTH_16 | SAVER_DEPTH_32,
      PrintDisplay::CARD},
-    {ScreensaverType::HYPERSPACE, "hyperspace", "Hyperspace", SAVER_DEPTH_16 | SAVER_DEPTH_32,
-     PrintDisplay::CARD},
-    {ScreensaverType::FLIP_CLOCK, "flipclock", "Flip Clock", SAVER_DEPTH_16 | SAVER_DEPTH_32,
+    {ScreensaverType::AQUA, "aqua", TR_NOOP("Aqua Surface"), SAVER_DEPTH_16 | SAVER_DEPTH_32,
      PrintDisplay::SCENE},
-    {ScreensaverType::FIREFLIES, "fireflies", "Fireflies", SAVER_DEPTH_16 | SAVER_DEPTH_32,
-     PrintDisplay::CARD},
-    {ScreensaverType::AQUA, "aqua", "Aqua Surface", SAVER_DEPTH_16 | SAVER_DEPTH_32,
+    {ScreensaverType::HIGHFLY, "highfly", TR_NOOP("High Fly"), SAVER_DEPTH_16 | SAVER_DEPTH_32,
      PrintDisplay::SCENE},
-    {ScreensaverType::HIGHFLY, "highfly", "High Fly", SAVER_DEPTH_16 | SAVER_DEPTH_32,
+    {ScreensaverType::NIXIE_CLOCK, "nixie", TR_NOOP("Nixie Clock"), SAVER_DEPTH_16 | SAVER_DEPTH_32,
      PrintDisplay::SCENE},
-    {ScreensaverType::NIXIE_CLOCK, "nixie", "Nixie Clock", SAVER_DEPTH_16 | SAVER_DEPTH_32,
-     PrintDisplay::SCENE},
-    {ScreensaverType::ANALOG_CLOCK, "analog", "Analog Clock", SAVER_DEPTH_16 | SAVER_DEPTH_32,
-     PrintDisplay::SCENE},
+    {ScreensaverType::ANALOG_CLOCK, "analog", TR_NOOP("Analog Clock"),
+     SAVER_DEPTH_16 | SAVER_DEPTH_32, PrintDisplay::SCENE},
 };
 
 inline constexpr size_t kScreensaverCount = std::size(kScreensavers);
 
 /// Translation key and English label of the dropdown's first option.
-inline constexpr const char* kScreensaverOffLabelKey = "Off";
+inline constexpr const char* kScreensaverOffLabelKey = TR_NOOP("Off");
 
 /// Stable name of OFF, the persisted value of a screensaver turned off.
 inline constexpr const char* kScreensaverOffName = "off";
 
 /// Translation key and English label of the dropdown's last option.
-inline constexpr const char* kScreensaverRandomLabelKey = "Random";
+inline constexpr const char* kScreensaverRandomLabelKey = TR_NOOP("Random");
 
 /// Stable name of RANDOM.
 inline constexpr const char* kScreensaverRandomName = "random";
