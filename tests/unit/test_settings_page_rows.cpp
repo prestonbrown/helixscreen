@@ -336,15 +336,15 @@ TEST_CASE_METHOD(PageRowsFixture, "settings dropdowns show the lists and picks t
               lv_subject_get_string(named_subject("settings_screensaver_options")));
         lv_subject_t* index = named_subject("settings_screensaver_index");
         const int count = static_cast<int>(lv_dropdown_get_option_count(dd));
-        if (count > 1) {
-            const int saved = lv_subject_get_int(index);
-            const int other = saved == count - 1 ? 0 : count - 1;
-            lv_subject_set_int(index, other);
-            process_lvgl(5);
-            const auto picked = lv_dropdown_get_selected(dd);
-            lv_subject_set_int(index, saved);
-            CHECK(picked == static_cast<uint32_t>(other));
-        }
+        // The test build has screensavers: Off plus at least one saver.
+        REQUIRE(count > 1);
+        const int saved = lv_subject_get_int(index);
+        const int other = saved == count - 1 ? 0 : count - 1;
+        lv_subject_set_int(index, other);
+        process_lvgl(5);
+        const auto picked = lv_dropdown_get_selected(dd);
+        lv_subject_set_int(index, saved);
+        CHECK(picked == static_cast<uint32_t>(other));
     }
 }
 

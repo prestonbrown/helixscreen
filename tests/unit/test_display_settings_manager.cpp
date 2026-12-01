@@ -801,15 +801,17 @@ TEST_CASE_METHOD(LVGLTestFixture,
     lv_subject_t* index = lv_xml_get_subject(nullptr, "settings_gcode_mode_index");
     REQUIRE(options != nullptr);
     REQUIRE(index != nullptr);
+    const int saved_mode = dsm.get_gcode_render_mode();
 
     CHECK(std::string(lv_subject_get_string(options)) ==
           DisplaySettingsManager::gcode_mode_options());
     dsm.set_gcode_render_mode(3); // Thumbnail Only: offered in every build, never first
-    CHECK(lv_subject_get_int(index) == DisplaySettingsManager::gcode_index_for_mode(3));
-    CHECK(lv_subject_get_int(index) > 0);
+    const int picked = lv_subject_get_int(index);
 
-    dsm.set_gcode_render_mode(0);
+    dsm.set_gcode_render_mode(saved_mode);
     dsm.deinit_subjects();
+    CHECK(picked == DisplaySettingsManager::gcode_index_for_mode(3));
+    CHECK(picked > 0);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
@@ -817,9 +819,13 @@ TEST_CASE_METHOD(LVGLTestFixture,
                  "[display_settings][i18n]") {
     auto& dsm = DisplaySettingsManager::instance();
     dsm.init_subjects();
+    const std::string english_gcode = DisplaySettingsManager::gcode_mode_options();
+    const std::string english_zones = DisplaySettingsManager::get_timezone_options();
     helix::ui::ensure_translation_loaded("fr");
     lv_translation_set_language("fr");
     dsm.on_language_changed();
+    const std::string french_gcode = DisplaySettingsManager::gcode_mode_options();
+    const std::string french_zones = DisplaySettingsManager::get_timezone_options();
 
     lv_subject_t* gcode = lv_xml_get_subject(nullptr, "settings_gcode_mode_options");
     lv_subject_t* zones = lv_xml_get_subject(nullptr, "settings_timezone_options");
@@ -832,6 +838,9 @@ TEST_CASE_METHOD(LVGLTestFixture,
     dsm.on_language_changed();
     dsm.deinit_subjects();
 
-    CHECK(gcode_list.find("Miniature uniquement") != std::string::npos);
-    CHECK(zone_list.rfind("Système", 0) == 0);
+    // The lists really differ between the two languages, so following one is visible.
+    REQUIRE(french_gcode != english_gcode);
+    REQUIRE(french_zones != english_zones);
+    CHECK(gcode_list == french_gcode);
+    CHECK(zone_list == french_zones);
 }

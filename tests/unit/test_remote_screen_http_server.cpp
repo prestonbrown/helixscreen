@@ -702,18 +702,30 @@ TEST_CASE("stream: the encoder stops once its only stream closes", "[remote_scre
     });
 
     const std::string raw = read_stream(server.port(), 2, 3s);
-    // The closed client is found on the next frame the loop delivers.
-    std::this_thread::sleep_for(600ms);
-    const int before = encoder_passes.load();
-    std::this_thread::sleep_for(600ms);
+    // The closed client is found on the next frame the loop delivers. Once no pass
+    // runs for two encode intervals the encoder is waiting; one more interval says
+    // it stays that way.
+    const auto interval =
+        min_encode_interval(snapshot_rate_cap(remote_screen_host_is_constrained()), false);
+    const auto deadline = std::chrono::steady_clock::now() + 3s;
+    int settled = encoder_passes.load();
+    bool stable = false;
+    while (!stable && std::chrono::steady_clock::now() < deadline) {
+        std::this_thread::sleep_for(2 * interval);
+        const int now = encoder_passes.load();
+        stable = now == settled;
+        settled = now;
+    }
+    std::this_thread::sleep_for(interval);
     const int after = encoder_passes.load();
     stop_feeding = true;
     feeder.join();
     server.stop();
 
     REQUIRE_FALSE(raw.empty());
-    CHECK(before > 0);
-    CHECK(after == before);
+    CHECK(settled > 0);
+    CHECK(stable);
+    CHECK(after == settled);
 }
 
 // ---------------------------------------------------------------------------
