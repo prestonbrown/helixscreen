@@ -22,7 +22,8 @@ on:
 # leaves one completing result and one pending rather than a queue of 2-hour
 # runs. Cancelling instead means a busy hour completes nothing and main reads
 # green because it was never measured. tests/shell/test_workflow_concurrency_gate.bats
-# pins both halves.
+# pins both halves. main relies on batched landings (CLAUDE.md "Main lands on a
+# train") so each batch's Build completes instead of being replaced while pending.
 #
 # cancel-in-progress needs fromJSON to get an actual boolean: a bare
 # `${{ github.ref != 'refs/heads/main' }}` yields the STRING "false", which is
@@ -895,10 +896,13 @@ jobs:
     permissions:
       actions: write
 
+  # build-macos is deliberately not in needs: macOS is a development platform,
+  # so a Mac compile break shows as its own red job and a runner shortage there
+  # never turns the Build verdict red.
   build-status:
     name: Build Status
     runs-on: ubuntu-latest
-    needs: [compile-ubuntu, test-ubuntu, build-macos, build-android, link-aux-binaries, test-shell, test-plugin-py38, test-telemetry-worker]
+    needs: [compile-ubuntu, test-ubuntu, build-android, link-aux-binaries, test-shell, test-plugin-py38, test-telemetry-worker]
     if: always()
 
     steps:
@@ -916,7 +920,6 @@ jobs:
         failed=()
         [ "${{ needs.compile-ubuntu.result }}" = "success" ]        || failed+=("Ubuntu compile")
         [ "${{ needs.test-ubuntu.result }}" = "success" ]           || failed+=("Ubuntu tests")
-        [ "${{ needs.build-macos.result }}" = "success" ]           || failed+=("macOS build")
         [ "${{ needs.build-android.result }}" = "success" ]         || failed+=("Android build")
         [ "${{ needs.test-shell.result }}" = "success" ]            || failed+=("Shell tests")
         [ "${{ needs.test-plugin-py38.result }}" = "success" ]      || failed+=("Plugin tests on Python 3.8")
