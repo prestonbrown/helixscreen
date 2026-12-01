@@ -325,6 +325,10 @@ class UpdateChecker {
      * is true; the check gate has one cause and names it inline.
      */
     static const char* suppression_reason(bool disable_flag_truthy, bool externally_managed);
+    /// The checker's answer for this process: the flag from the environment
+    /// (HELIX_DISABLE_AUTO_UPDATES), then the platform default through the
+    /// cached predicate. Asked only when installing is suppressed.
+    static const char* install_suppression_reason();
 
     DownloadStatus get_download_status() const;
     int get_download_progress() const;

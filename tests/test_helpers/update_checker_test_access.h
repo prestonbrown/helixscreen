@@ -187,6 +187,11 @@ class UpdateCheckerTestAccess {
         return c.make_download_worker();
     }
 
+    /// The install suppression reason for the environment as it stands.
+    static const char* install_suppression_reason() {
+        return UpdateChecker::install_suppression_reason();
+    }
+
     /// The state of the last download worker started, if one was.
     static std::shared_ptr<UpdateChecker::DownloadWorker> live_worker(const UpdateChecker& c) {
         return c.download_worker_;

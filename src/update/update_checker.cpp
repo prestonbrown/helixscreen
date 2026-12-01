@@ -399,15 +399,6 @@ void populate_release_urls_from_manifest(const json& platform_asset,
     }
 }
 
-// The checker's answer for this process: the flag from the environment, the
-// platform default through the cached predicate. Asked only when installing is
-// suppressed.
-const char* install_suppression_reason() {
-    const char* flag = std::getenv("HELIX_DISABLE_AUTO_UPDATES");
-    return UpdateChecker::suppression_reason(flag != nullptr && helix::env_truthy(flag),
-                                             updates_externally_managed());
-}
-
 /**
  * @brief Execute a command safely via fork/exec (no shell interpretation)
  *
@@ -523,6 +514,11 @@ const char* UpdateChecker::suppression_reason(bool disable_flag_truthy, bool ext
                "HELIX_DISABLE_AUTO_UPDATES=0 turns self-update back on)";
     }
     return "install tree not writable and root not obtainable";
+}
+
+const char* UpdateChecker::install_suppression_reason() {
+    return suppression_reason(helix::env_flag("HELIX_DISABLE_AUTO_UPDATES"),
+                              updates_externally_managed());
 }
 
 /**

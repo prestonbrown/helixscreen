@@ -3868,6 +3868,21 @@ TEST_CASE_METHOD(GlobalPrintStateFixture,
     CHECK(outcome->load() == 1);
 }
 
+TEST_CASE("The install suppression reason follows HELIX_DISABLE_AUTO_UPDATES",
+          "[update_checker][installer]") {
+    // A set flag names itself. A value that says no leaves the platform default
+    // to answer, and that answer does not call the flag set.
+    ScopedEnv on("HELIX_DISABLE_AUTO_UPDATES", "1");
+    const char* with_flag = UpdateCheckerTestAccess::install_suppression_reason();
+    REQUIRE(with_flag != nullptr);
+    CHECK(std::string(with_flag).find("HELIX_DISABLE_AUTO_UPDATES is set") != std::string::npos);
+
+    ScopedEnv off("HELIX_DISABLE_AUTO_UPDATES", "0");
+    const char* without_flag = UpdateCheckerTestAccess::install_suppression_reason();
+    REQUIRE(without_flag != nullptr);
+    CHECK(std::string(without_flag).find("HELIX_DISABLE_AUTO_UPDATES is set") == std::string::npos);
+}
+
 TEST_CASE("A download worker starts with the install settings of the checker and a live state",
           "[update_checker][download]") {
     auto& checker = UpdateChecker::instance();
