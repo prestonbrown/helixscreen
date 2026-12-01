@@ -130,7 +130,9 @@ void update_env_pill() {
         return;
     const EnvPillPlan& plan = s_tray.env_pill;
     reserve_env_pill_room(pill, plan.valid && plan.in_row);
-    if (!plan.valid || lv_obj_is_hidden(pill))
+    // A hidden pill is placed too: its binding can show it again with no size change to place
+    // it then.
+    if (!plan.valid)
         return;
     // DECLARATIVE_OK: measured layout; the pill's place depends on the drawn unit and labels
     lv_obj_set_height(pill, plan.height > 0 ? plan.height : LV_SIZE_CONTENT);

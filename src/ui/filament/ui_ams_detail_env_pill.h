@@ -105,7 +105,7 @@ lv_area_t env_pill_spot(const EnvPillPlan& plan, int32_t w, int32_t h, const lv_
 
 /// Places the environment pill from the tray's recorded plan, the labels over the unit and the
 /// bypass spool's kept room, and keeps its width in the unit view's row where the plan asks.
-/// The one writer of its place; run whenever any of those moves.
+/// The one writer of its place, hidden or shown; run whenever any of those moves.
 void update_env_pill();
 /// The unit view's row keeps @p pill's width beside the unit (@p in_row), or none.
 void reserve_env_pill_room(lv_obj_t* pill, bool in_row);

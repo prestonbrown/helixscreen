@@ -2411,6 +2411,20 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     CHECK(unit_after.y2 == unit_before.y2);
     CHECK(after.y1 == before.y1);
     CHECK(asserts.count() == 0);
+
+    // A pill the layout moves while it is hidden stands in its new place when it shows again,
+    // with no size change to place it.
+    lv_obj_set_hidden(pill, true);
+    plan.y -= 30;
+    helix::ui::ams_detail_layout::update_env_pill();
+    lv_obj_set_hidden(pill, false);
+    lv_obj_update_layout(test_screen());
+    lv_area_t shown, placed;
+    lv_obj_get_coords(pill, &shown);
+    helix::ui::ams_detail_layout::update_env_pill();
+    lv_obj_update_layout(test_screen());
+    lv_obj_get_coords(pill, &placed);
+    CHECK((shown.x1 == placed.x1 && shown.y1 == placed.y1));
 }
 
 TEST_CASE_METHOD(AmsTrayPanelFixture,
