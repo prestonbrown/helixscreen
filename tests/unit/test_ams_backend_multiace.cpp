@@ -6,6 +6,7 @@
 
 #include "../helix_test_fixture.h"
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/ams_state_test_access.h"
 #include "../test_helpers/backend_user_edit.h"
 #include "../test_helpers/mock_printer.h"
 #include "../test_helpers/print_state_test_drivers.h"
@@ -18,6 +19,7 @@
 #include "ams_backend_snapmaker.h"
 #include "ams_state.h"
 #include "app_globals.h"
+#include "filament_accounting_controller.h"
 #include "filament_slot_override_store.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
@@ -1595,4 +1597,52 @@ TEST_CASE_METHOD(MultiAceFixture, "while the engine feeds the heads they are too
         CHECK(b.get_system_info().units[0].display_name == "SnapSwap");
         CHECK(nouns(b) == std::array<LaneNoun, 4>{F, F, F, F});
     }
+}
+
+TEST_CASE_METHOD(MultiAceFixture, "the loaded header names the head and the bay feeding it",
+                 "[multiace][capture][ams]") {
+    using helix::ui::LaneNoun;
+    CapturingMultiAce b;
+    replay(b, "capture_run1_load_ace2k.json");
+    const AmsSystemInfo info = b.get_system_info();
+    // Head 2 (index 1) was loaded from the second unit's second bay.
+    const AmsUnit& source = info.units[2];
+    REQUIRE(b.upstream_slot(1) == std::optional<int>{source.first_slot_global_index + 1});
+
+    AmsState& ams = AmsState::instance();
+    ams.init_subjects(false);
+    const auto header = [&](int slot) {
+        AmsStateTestAccess::set_current_slot_header(ams, b, info, slot);
+        return std::string(lv_subject_get_string(ams.get_current_slot_text_subject()));
+    };
+
+    const std::string bay =
+        helix::ui::upstream_lane_caption(info, b, 1, helix::ui::UpstreamLaneForm::Label);
+    CHECK(bay == ams_draw::get_unit_display_name(source, 2) + " " +
+                     helix::ui::lane_label(LaneNoun::Slot, 1));
+    CHECK(header(1) ==
+          helix::ui::unit_scoped_label(helix::ui::lane_label(LaneNoun::Toolhead, 1), bay));
+    // An unrouted head is named alone: a toolhead needs no unit in front of it.
+    CHECK(header(0) == helix::ui::lane_label(LaneNoun::Toolhead, 0));
+    // The unit view's caption and the header name one bay from one formatter.
+    CHECK(helix::ui::upstream_lane_caption(info, b, 1) ==
+          helix::ui::unit_scoped_label(ams_draw::get_unit_display_name(source, 2),
+                                       helix::ui::lane_number_text(1)));
+    ams.deinit_subjects();
+}
+
+TEST_CASE_METHOD(MultiAceFixture, "a routed head activates the spool linked to its bay",
+                 "[multiace][capture][active_spool]") {
+    CapturingMultiAce b;
+    replay(b, "capture_run1_load_ace2k.json");
+    const int bay = multiace::bay_global(1, 1);
+    REQUIRE(b.upstream_slot(1) == std::optional<int>{bay});
+
+    SlotInfo linked = b.get_slot_info(bay);
+    linked.spoolman_id = 77;
+    helix::test::apply_edit(b, bay, linked);
+
+    CHECK(spool_to_activate(&b, 1) == 77);
+    CHECK(spool_to_activate(&b, bay) == 77);
+    CHECK(spool_to_activate(&b, 0) == 0);
 }

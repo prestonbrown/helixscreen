@@ -2106,11 +2106,10 @@ void AmsState::sync_current_loaded_from_backend() {
 
 void AmsState::set_current_slot_header(AmsBackend& backend, const AmsSystemInfo& sys,
                                        int slot_index) {
-    char tmp[64];
+    std::string text;
     if (is_tool_changer(sys.type) && sys.units.empty()) {
         // Pure tool changer with no AMS units: name the toolhead the slot is
-        snprintf(tmp, sizeof(tmp), "%s",
-                 helix::ui::active_slot_head_name_label(backend, slot_index).c_str());
+        text = helix::ui::active_slot_head_name_label(backend, slot_index);
     } else {
         std::string unit_display;
         for (const auto& unit : sys.units) {
@@ -2124,21 +2123,29 @@ void AmsState::set_current_slot_header(AmsBackend& backend, const AmsSystemInfo&
         }
         // A position that is a toolhead names the head, with the G-code name it
         // answers to where that is another number ("Tool 2 (T1)").
-        const helix::ui::LaneNoun noun = backend.lane_noun();
+        const helix::ui::LaneNoun noun = backend.lane_noun_for(slot_index);
         const std::string slot_label =
             ams_state_detail::positions_are_heads(backend)
                 ? helix::ui::active_slot_head_label(backend, sys, slot_index,
                                                     helix::ui::ToolLabelForm::Full)
                 : helix::ui::lane_label(noun, slot_index);
-        if (!unit_display.empty() && sys.units.size() > 1) {
+        // A lane fed from another unit's lane is named with that lane, where its
+        // spool lives ("Toolhead 1 · MMU 2 Slot 1"); a toolhead needs no unit
+        // name in front of it.
+        const std::string source = helix::ui::upstream_lane_caption(
+            sys, backend, slot_index, helix::ui::UpstreamLaneForm::Label);
+        if (!source.empty()) {
+            text = helix::ui::unit_scoped_label(slot_label, source);
+        } else if (!unit_display.empty() && sys.units.size() > 1 &&
+                   noun != helix::ui::LaneNoun::Toolhead) {
             // Multi-unit: show unit name + slot label on one line
-            snprintf(tmp, sizeof(tmp), "%s · %s", unit_display.c_str(), slot_label.c_str());
+            text = helix::ui::unit_scoped_label(unit_display, slot_label);
         } else {
-            snprintf(tmp, sizeof(tmp), "%s", slot_label.c_str());
+            text = slot_label;
         }
     }
-    if (strcmp(lv_subject_get_string(&current_slot_text_), tmp) != 0) {
-        lv_subject_copy_string(&current_slot_text_, tmp);
+    if (text != lv_subject_get_string(&current_slot_text_)) {
+        lv_subject_copy_string(&current_slot_text_, text.c_str());
     }
 }
 
