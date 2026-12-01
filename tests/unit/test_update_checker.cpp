@@ -94,6 +94,27 @@ std::string platform_tarball(const std::string& version) {
     return "helixscreen-" + helix::platform::current_key() + "-v" + version + ".tar.gz";
 }
 
+/// True once @p pid is gone, or is a zombie waiting for whichever ancestor reaps
+/// orphans here (init, or a subreaper above the test runner). Polls for @p budget.
+bool wait_until_dead(pid_t pid, std::chrono::milliseconds budget) {
+    const auto deadline = std::chrono::steady_clock::now() + budget;
+    for (;;) {
+        if (kill(pid, 0) != 0 && errno == ESRCH) {
+            return true;
+        }
+        std::ifstream stat("/proc/" + std::to_string(pid) + "/stat");
+        std::string pid_field, comm, state;
+        stat >> pid_field >> comm >> state;
+        if (state == "Z") {
+            return true;
+        }
+        if (std::chrono::steady_clock::now() >= deadline) {
+            return false;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+}
+
 } // anonymous namespace
 
 // ============================================================================
@@ -339,22 +360,7 @@ TEST_CASE("run_restore_user_config runs the root's script and is bounded",
         pid_t child = 0;
         in >> child;
         REQUIRE(child > 0);
-        // Killed means gone, or a zombie waiting for whichever ancestor reaps
-        // orphans here (init, or a subreaper above the test runner).
-        const auto dead = [child] {
-            if (kill(child, 0) != 0 && errno == ESRCH)
-                return true;
-            std::ifstream stat("/proc/" + std::to_string(child) + "/stat");
-            std::string pid_field, comm, state;
-            stat >> pid_field >> comm >> state;
-            return state == "Z";
-        };
-        bool gone = false;
-        for (int i = 0; i < 100 && !gone; ++i) {
-            gone = dead();
-            if (!gone)
-                std::this_thread::sleep_for(std::chrono::milliseconds(20));
-        }
+        const bool gone = wait_until_dead(child, std::chrono::seconds(2));
         if (!gone)
             kill(child, SIGKILL);
         CHECK(gone);
@@ -2259,12 +2265,13 @@ TEST_CASE("A timed-out install.sh is stopped together with everything it started
     pid_t child = 0;
     REQUIRE(in >> child);
     REQUIRE(child > 0);
-    usleep(200 * 1000);
-    const bool alive = kill(child, 0) == 0;
-    if (alive) {
+    // Killed means gone, or a zombie: whichever ancestor reaps orphans here
+    // takes the process asynchronously, so poll for it.
+    const bool gone = wait_until_dead(child, std::chrono::seconds(2));
+    if (!gone) {
         kill(child, SIGKILL);
     }
-    CHECK_FALSE(alive);
+    CHECK(gone);
 
     remove_dir(tmp);
 }
