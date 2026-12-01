@@ -30,9 +30,9 @@ class PrinterDiscovery;
 
 namespace helix::indx {
 
-/// Upstream ships T0..T3 and tells users to add more; the README's own
-/// ceiling is ten tools.
-inline constexpr int kMaxTools = 10;
+/// The INDX Suite counts up to 64 tools, and indx_api.screen bounds its
+/// per-tool lists at 64; INDX Macros ships T0..T3 and stays well below.
+inline constexpr int kMaxTools = 64;
 
 /// One entry of `gcode_macro LOAD_FILAMENT.filament_presets`.
 struct FilamentPreset {

@@ -434,3 +434,21 @@ TEST_CASE_METHOD(IndxFixture, "INDX Suite: the heat gate reads INDX's hint for t
     b.feed(json{{"save_variables", {{"variables", {{"active_tool", 2}}}}}});
     CHECK(b.nozzle_heat_blocked_reason() == "T2 has no heating");
 }
+
+TEST_CASE_METHOD(IndxFixture, "INDX Suite: up to 64 tools, the last one changed by number",
+                 "[ams][indx][suite]") {
+    test::RegisteredBackend<SuiteIndx> harness;
+    SuiteIndx& b = *harness;
+    b.set_discovery(discover(suite_objects(64), /*config_tools=*/64));
+    b.feed(suite_frame());
+    b.feed(json{{"gcode_macro TOOL_POSITIONS", {{"tool_count", 64}}},
+                {"save_variables", {{"variables", {{"t63_spool", 12}}}}}});
+    REQUIRE(b.get_system_info().total_slots == 64);
+    CHECK(b.get_slot_info(63).spoolman_id == 12);
+    REQUIRE(b.change_tool(63).success());
+    CHECK(b.sent().back() == "_INDX_CHANGE_TOOL TOOL=63");
+
+    // A count past what INDX can address is held at 64.
+    b.feed(json{{"gcode_macro TOOL_POSITIONS", {{"tool_count", 65}}}});
+    CHECK(b.get_system_info().total_slots == 64);
+}

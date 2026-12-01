@@ -71,7 +71,7 @@ void MoonrakerClientMock::Impl::read_indx_knobs() {
     std::lock_guard<std::mutex> lock(indx_mutex_);
     indx_ = IndxMockState{};
     indx_.tool_count =
-        static_cast<int>(helix::env_float("HELIX_MOCK_INDX_TOOLS", 6.0f, 2.0f, 10.0f));
+        static_cast<int>(helix::env_float("HELIX_MOCK_INDX_TOOLS", 6.0f, 2.0f, 64.0f));
     const char* fault = std::getenv("HELIX_MOCK_INDX_FAULT");
     const std::string f = fault ? fault : "";
     indx_.seat_suspect = f == "seat_suspect" ? 1 : -1;
