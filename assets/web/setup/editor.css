@@ -1,6 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-@font-face { font-family: "HelixMDI"; src: url("fonts/mdi.ttf") format("truetype"); }
-@font-face { font-family: "HelixCustom"; src: url("fonts/helix-custom-icons.ttf") format("truetype"); }
+@font-face { font-family: "HelixIcons"; src: url("fonts/icons.ttf") format("truetype"); }
 
 :root { --bg: #111; --panel: #1b1b1d; --panel2: #222; --line: #333; --text: #ddd; --dim: #8a8f98;
         --accent: #4aa3ff; --bad: #e5484d; --warn: #e5a23d; --ok: #46a758; }
@@ -19,7 +18,7 @@ button { cursor: pointer; }
 button:hover:not(:disabled) { border-color: var(--accent); }
 button:disabled { opacity: .45; cursor: default; }
 button.primary { background: var(--accent); border-color: var(--accent); color: #04121f; font-weight: 600; }
-.ic { font-family: "HelixMDI", "HelixCustom", sans-serif; font-style: normal; line-height: 1; }
+.ic { font-family: "HelixIcons", sans-serif; font-style: normal; line-height: 1; }
 
 #top { display: flex; align-items: center; gap: 8px; padding: 8px 14px; background: var(--panel);
        border-bottom: 1px solid var(--line); flex-wrap: wrap; }
