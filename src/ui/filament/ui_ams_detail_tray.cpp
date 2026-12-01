@@ -8,6 +8,7 @@
 #include "filament_tube_stroker.h"
 #include "sort_small.h"
 #include "theme_manager.h"
+#include "ui/ams_drawing_utils.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -254,24 +255,8 @@ void leader_draw_cb(lv_event_t* e) {
     if (!layer || !s_tray.valid || s_tray.leader_count <= 0)
         return;
     const lv_point_t o = container_origin(lv_event_get_target_obj(e));
-    // Dots a pixel square on a small spool, two on a large one, a dot and a half apart.
-    const int32_t dot = s_tray.spool_size >= 80 ? 2 : 1;
-    const float step = (float)(2 * dot + 1);
-    lv_draw_rect_dsc_t dsc;
-    lv_draw_rect_dsc_init(&dsc);
-    dsc.bg_color = theme_manager_get_color("text_muted");
-    dsc.bg_opa = LV_OPA_80;
-    constexpr int kMaxDots = 256;
-    tray::PointF dots[kMaxDots];
-    for (int i = 0; i < s_tray.leader_count; ++i) {
-        const int n = tray::leader_dots(s_tray.leader[i], 3, step, dots, kMaxDots);
-        for (int k = 0; k < n; ++k) {
-            const int32_t x = o.x + (int32_t)dots[k].x - dot / 2;
-            const int32_t y = o.y + (int32_t)dots[k].y - dot / 2;
-            const lv_area_t a = {x, y, x + dot - 1, y + dot - 1};
-            lv_draw_rect(layer, &dsc, &a);
-        }
-    }
+    for (int i = 0; i < s_tray.leader_count; ++i)
+        draw_leader(layer, o, s_tray.leader[i], 3, (int32_t)s_tray.spool_size);
 }
 
 } // namespace helix::ui::ams_tray

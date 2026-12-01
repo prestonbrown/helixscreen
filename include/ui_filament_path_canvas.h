@@ -613,9 +613,19 @@ namespace helix::ui {
  * @param spool_size The spool's edge in px; 0 restores the lane spool size
  * @param side_entry The spool stands across the merge line, and the tube runs into its card's
  *        left side instead of dropping from under it
+ * @param rim_x With @p side_entry, where the spool's drawn rim crosses the tube's rows, px from
+ *        the canvas's left edge: the tube runs up to it, stopping short; -1 to the card's side
  */
 void filament_path_set_bypass_spot(lv_obj_t* obj, int32_t cx, int32_t spool_size,
-                                   bool side_entry = false);
+                                   bool side_entry = false, int32_t rim_x = -1);
+
+/// The width the path draws a tube at, its halo included: the rows a tube end covers.
+int32_t filament_path_tube_width(lv_obj_t* obj);
+
+/// The row the bypass tube runs along to its spool, absolute: where the path draws it, which
+/// can differ from ui_filament_path_canvas_get_bypass_merge_pos()'s share of the height. False
+/// where no bypass is drawn.
+bool filament_path_bypass_tube_y(lv_obj_t* obj, int32_t* y_out);
 
 /// The hub or selector box as drawn whole, clipped by no bypass spool beside it: what a spool
 /// standing below the unit must clear, whatever spot the spool held before. Absolute coords.

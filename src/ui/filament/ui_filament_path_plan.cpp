@@ -2131,6 +2131,18 @@ void plan_mixed(const MixedFrame& f, const FilamentPathData& data, const BaseGeo
     total_dropped(out);
 }
 
+float bypass_side_tube_end(const FilamentPathData& data, const BaseGeometry& g, float card_x,
+                           const SpanStyle& style) {
+    if (data.bypass_rim_x < 0)
+        return card_x;
+    // The span's round end, as wide as it is stroked, stops a pixel short of the rim.
+    const int32_t width = style.wall == TubeWall::Active && !reduced_effects()
+                              ? haloed_tube_width(data.theme.tube_gauge)
+                              : data.theme.tube_gauge;
+    const float end = (float)(g.x_off + data.bypass_rim_x - 1) - (float)(width + 1) / 2.0f;
+    return std::max(card_x, std::floor(end));
+}
+
 void plan_linear_hub(const LinearHubFrame& f, const FilamentPathData& data, const BaseGeometry& g,
                      PathPlan& out) {
     reset_plan(out);
@@ -2354,9 +2366,11 @@ void plan_linear_hub(const LinearHubFrame& f, const FilamentPathData& data, cons
         out.bypass_route = out.route_count;
         Route& b = new_route(out);
         // Spool → merge carries the SPOOL tag: no AMS error lands on it.
-        if (data.bypass_side_entry)
-            append_line(b, spool_x, merge_y, cx, merge_y, bypass_lane.style(PathSegment::SPOOL));
-        else
+        if (data.bypass_side_entry) {
+            const SpanStyle style = bypass_lane.style(PathSegment::SPOOL);
+            append_line(b, bypass_side_tube_end(data, g, spool_x, style), merge_y, cx, merge_y,
+                        style);
+        } else
             append_bypass_feed(b, spool_x, merge_y, cx, bypass_lane.style(PathSegment::SPOOL));
         if (bypass_owns) {
             append_line(b, cx, merge_y, cx, (float)f.toolhead_y,

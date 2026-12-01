@@ -1491,6 +1491,21 @@ bool ui_filament_path_canvas_get_bypass_merge_pos(lv_obj_t* obj, int32_t* cx_out
     return true;
 }
 
+int32_t helix::ui::filament_path_tube_width(lv_obj_t* obj) {
+    auto* data = get_data(obj);
+    return data ? haloed_tube_width(data->theme.tube_gauge) : 0;
+}
+
+bool helix::ui::filament_path_bypass_tube_y(lv_obj_t* obj, int32_t* y_out) {
+    auto* data = get_data(obj);
+    if (!data || !data->show_bypass || !is_linear_hub(*data) || !y_out)
+        return false;
+    lv_obj_update_layout(obj);
+    const BaseGeometry g = compute_base_geometry(obj, data);
+    *y_out = compute_linear_hub_frame(*data, g).bypass_merge_y;
+    return true;
+}
+
 bool helix::ui::filament_path_get_hub_box_unclipped(lv_obj_t* obj, lv_area_t* area_out) {
     auto* data = get_data(obj);
     if (!data)
@@ -1523,13 +1538,16 @@ bool helix::ui::filament_path_get_bypass_home(lv_obj_t* obj, int32_t* cx_out, in
 }
 
 void helix::ui::filament_path_set_bypass_spot(lv_obj_t* obj, int32_t cx, int32_t spool_size,
-                                              bool side_entry) {
+                                              bool side_entry, int32_t rim_x) {
     auto* data = get_data(obj);
+    if (!side_entry)
+        rim_x = -1;
     if (!data || (data->bypass_spool_cx == cx && data->bypass_spool_size == spool_size &&
-                  data->bypass_side_entry == side_entry))
+                  data->bypass_side_entry == side_entry && data->bypass_rim_x == rim_x))
         return;
     data->bypass_spool_cx = cx;
     data->bypass_spool_size = spool_size;
     data->bypass_side_entry = side_entry;
+    data->bypass_rim_x = rim_x;
     layered_mark_dirty(obj);
 }

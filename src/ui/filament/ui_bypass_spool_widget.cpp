@@ -5,10 +5,12 @@
 
 #include "ui_ams_lane_spool.h"
 #include "ui_spool_canvas.h"
+#include "ui_utils.h"
 
 #include "ams_backend.h"
 #include "ams_bypass_policy.h"
 #include "ams_state.h"
+#include "filament_tube_stroker.h"
 #include "settings_manager.h"
 #include "ui/ams_drawing_utils.h"
 
@@ -64,7 +66,7 @@ void bypass_spool_sync_from_state(BypassSpoolWidgets& w, bool show) {
         bypass_spool_set_has_spool(w, false);
         bypass_spool_set_material(w, "");
     }
-    // Same ring a lane slot wears when it is the active node - bypass IS a node
+    // The glow a lane spool wears when it is the active node - bypass IS a node
     // on the path, and while it is engaged it is the one feeding the toolhead.
     bypass_spool_set_active(w, lv_subject_get_int(ams.get_bypass_active_subject()) != 0);
 }
@@ -92,6 +94,9 @@ void bypass_spool_set_visible(BypassSpoolWidgets& w, bool visible) {
     if (!visible && w.material_label != nullptr) {
         lv_obj_set_hidden(w.material_label, true);
     }
+    if (!visible && w.leader != nullptr) {
+        lv_obj_set_hidden(w.leader, true);
+    }
 }
 
 namespace {
@@ -106,6 +111,47 @@ constexpr int32_t kTubeClear = 8;
 // bypass_spool_box.xml names the card.
 constexpr const char* kBoxName = "bypass_spool_box";
 constexpr const char* kMaterialLabelName = "bypass_material_label";
+
+/// The leader's dots, down its own column, sized for the spool in its user data.
+void leader_draw_cb(lv_event_t* e) {
+    lv_obj_t* obj = lv_event_get_target_obj(e);
+    lv_layer_t* layer = lv_event_get_layer(e);
+    lv_area_t a;
+    lv_obj_get_coords(obj, &a);
+    const float x = (float)(lv_area_get_width(&a) / 2);
+    const tray::PointF pts[2] = {{x, 0.0f}, {x, (float)(lv_area_get_height(&a) - 1)}};
+    draw_leader(layer, {a.x1, a.y1}, pts, 2, (int32_t)(intptr_t)lv_obj_get_user_data(obj));
+}
+
+/// Runs the leader from under the material name down to the spool's drawn top, as a lane's
+/// label's leader runs to its spool; hidden with the name or where they touch.
+void place_leader(BypassSpoolWidgets& w) {
+    if (!w.leader)
+        return;
+    const bool named = w.box && w.material_label && !lv_obj_is_hidden(w.box) &&
+                       !lv_obj_is_hidden(w.material_label);
+    int32_t top = 0, bottom = -1;
+    // Down the spool's middle column.
+    const int32_t mid = w.spool_size / 2;
+    const int32_t cx = lv_obj_get_style_x(w.box, LV_PART_MAIN) + kBoxPad + mid;
+    if (named) {
+        lv_obj_update_layout(w.material_label);
+        top = lv_obj_get_style_y(w.material_label, LV_PART_MAIN) +
+              lv_obj_get_height(w.material_label);
+        const int32_t rim =
+            spool_canvas_silhouette_edge(w.spool_canvas, SilhouetteSide::Top, mid - 1, mid + 1);
+        bottom = lv_obj_get_style_y(w.box, LV_PART_MAIN) + kBoxPad + std::max<int32_t>(0, rim) - 2;
+    }
+    if (bottom - top < 2) {
+        lv_obj_set_hidden(w.leader, true); // DECLARATIVE_OK: follows the measured name and spool
+        return;
+    }
+    // DECLARATIVE_OK: measured layout; the leader spans the gap between two placed parts
+    lv_obj_set_pos(w.leader, cx - 1, top);
+    lv_obj_set_size(w.leader, 3, bottom - top + 1);
+    lv_obj_set_user_data(w.leader, (void*)(intptr_t)w.spool_size);
+    lv_obj_set_hidden(w.leader, false); // DECLARATIVE_OK: as above
+}
 } // namespace
 
 int32_t bypass_spool_bottom_above_merge() {
@@ -260,6 +306,16 @@ BypassSpoolWidgets bypass_spool_create(lv_obj_t* parent, lv_event_cb_t on_click,
         return w;
     }
 
+    // The glow a lane spool wears while it feeds, created first so it draws behind the spool;
+    // the card lets it reach past its edges.
+    pass_child_overhang(w.box);
+    w.glow = spool_glow_create(w.box);
+    if (w.glow) {
+        // DECLARATIVE_OK: placed and sized with the spool canvas it lights
+        lv_obj_set_size(w.glow, spool_size, spool_size);
+        lv_obj_set_pos(w.glow, kBoxPad, kBoxPad);
+        lv_obj_set_hidden(w.glow, true); // DECLARATIVE_OK: lit by bypass_spool_set_active()
+    }
     w.spool_canvas = ui_spool_canvas_create(w.box, spool_size);
     if (!w.spool_canvas) {
         lv_obj_delete(w.box);
@@ -287,6 +343,12 @@ BypassSpoolWidgets bypass_spool_create(lv_obj_t* parent, lv_event_cb_t on_click,
     w.material_label =
         static_cast<lv_obj_t*>(lv_xml_create(parent, "bypass_spool_label", material_attrs));
 
+    w.leader = static_cast<lv_obj_t*>(lv_xml_create(parent, "bypass_spool_leader", nullptr));
+    if (w.leader) {
+        // DECLARATIVE_OK: draw hook; nothing in XML draws the lanes' dotted leader
+        lv_obj_add_event_cb(w.leader, leader_draw_cb, LV_EVENT_DRAW_MAIN, nullptr);
+    }
+
     return w;
 }
 
@@ -300,6 +362,9 @@ void bypass_spool_destroy(BypassSpoolWidgets& w) {
     if (w.material_label) {
         lv_obj_delete(w.material_label);
     }
+    if (w.leader) {
+        lv_obj_delete(w.leader);
+    }
     w = {};
 }
 
@@ -311,6 +376,11 @@ void bypass_spool_set_size(BypassSpoolWidgets& w, int32_t spool_size) {
     w.box_size = bypass_spool_box_size(spool_size);
     lv_obj_set_size(w.box, w.box_size, w.box_size);
     ui_spool_canvas_set_size(w.spool_canvas, spool_size);
+    if (w.glow) {
+        lv_obj_set_size(w.glow, spool_size, spool_size); // DECLARATIVE_OK: as at create
+        spool_glow_show(w.glow, w.spool_canvas, spool_size, w.active_applied && w.cached_active,
+                        tube_accent());
+    }
 }
 
 void bypass_spool_set_color(BypassSpoolWidgets& w, uint32_t color_rgb) {
@@ -352,10 +422,10 @@ void bypass_spool_set_active(BypassSpoolWidgets& w, bool active) {
     }
     w.active_applied = true;
     w.cached_active = active;
-    ams_draw::set_active_ring(w.box, active);
+    spool_glow_show(w.glow, w.spool_canvas, w.spool_size, active, tube_accent());
     // A bypass that is not the path in use ghosts, card and captions alike, the
     // way a lane spool that is assigned but not loaded does.
-    for (lv_obj_t* o : {w.box, w.bypass_label, w.material_label}) {
+    for (lv_obj_t* o : {w.box, w.bypass_label, w.material_label, w.leader}) {
         if (o) {
             // DECLARATIVE_OK: the ghost look is the components' user_1 style
             lv_obj_set_state(o, LV_STATE_USER_1, !active);
@@ -381,6 +451,7 @@ void bypass_spool_set_material(BypassSpoolWidgets& w, const char* material) {
     } else {
         lv_obj_set_hidden(w.material_label, false);
     }
+    place_leader(w);
 }
 
 namespace {
@@ -398,6 +469,7 @@ void place_card(BypassSpoolWidgets& w, int32_t cx, int32_t box_top, int32_t labe
         int32_t mat_w = lv_obj_get_width(w.material_label);
         lv_obj_set_pos(w.material_label, cx - mat_w / 2, box_top - kLabelHeight - kLabelGap);
     }
+    place_leader(w);
 }
 } // namespace
 

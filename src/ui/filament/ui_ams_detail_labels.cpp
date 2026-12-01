@@ -13,6 +13,7 @@
 #include "ui_ams_slot_layout.h"
 #include "ui_bypass_spool_widget.h"
 #include "ui_filament_path_canvas.h"
+#include "ui_spool_canvas.h"
 #include "ui_toolhead_view.h"
 #include "ui_unit_art.h"
 #include "ui_utils.h"
@@ -1423,6 +1424,21 @@ void helix::ui::ams_detail_place_bypass_spool(lv_obj_t* canvas, BypassSpoolWidge
         bypass_spool_set_card_position(w, spot.cx - parent_abs.x1, spot.top - parent_abs.y1);
     else
         bypass_spool_set_position(w, spot.cx - parent_abs.x1, merge_y - parent_abs.y1);
+    if (shown && spot.side_entry && !home) {
+        // The tube runs up to the spool's drawn rim across its rows.
+        lv_obj_update_layout(w.box);
+        lv_area_t sc;
+        lv_obj_get_coords(w.spool_canvas, &sc);
+        const int32_t half = (helix::ui::filament_path_tube_width(canvas) + 1) / 2;
+        int32_t tube_y = merge_y;
+        helix::ui::filament_path_bypass_tube_y(canvas, &tube_y);
+        const int32_t rim =
+            helix::ui::spool_canvas_silhouette_edge(w.spool_canvas, helix::ui::SilhouetteSide::Left,
+                                                    tube_y - half - sc.y1, tube_y + half - sc.y1);
+        if (rim >= 0)
+            helix::ui::filament_path_set_bypass_spot(canvas, spot.cx - c.x1, spot.spool, true,
+                                                     sc.x1 + rim - c.x1);
+    }
     keep_env_pill_clear_of_bypass(canvas);
 }
 

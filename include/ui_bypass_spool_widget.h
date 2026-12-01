@@ -94,8 +94,10 @@ inline constexpr uint32_t kBypassNoSpoolRgb = 0x505050;
 struct BypassSpoolWidgets {
     WeakWidget box;            ///< Card container with click target
     WeakWidget spool_canvas;   ///< The spool icon inside the box
+    WeakWidget glow;           ///< The spool's glow while bypass feeds, behind the icon
     WeakWidget bypass_label;   ///< "Bypass" text below the box
     WeakWidget material_label; ///< Material name above the box (hidden if empty)
+    WeakWidget leader;         ///< Dotted leader from the spool up to its material name
     int32_t spool_size = 0;    ///< The spool icon's edge
     int32_t box_size = 0;      ///< Box edge: the spool plus padding
 
@@ -216,9 +218,9 @@ void bypass_spool_set_has_spool(BypassSpoolWidgets& w, bool has_spool);
 /// No-op when text is unchanged.
 void bypass_spool_set_material(BypassSpoolWidgets& w, const char* material);
 
-/// Draw (or clear) the active ring around the bypass card - the same
-/// border-plus-glow a lane slot wears when it is the active node, via
-/// ams_draw::set_active_ring(). No-op when unchanged.
+/// Light (or clear) the bypass spool's glow - the glow a lane spool wears when it is the
+/// active node (spool_glow_show()) - and ghost the card while bypass is not the path in use.
+/// No-op when unchanged.
 void bypass_spool_set_active(BypassSpoolWidgets& w, bool active);
 
 /// How far above the bypass merge line the spool's bottom edge stands: its tube leaves

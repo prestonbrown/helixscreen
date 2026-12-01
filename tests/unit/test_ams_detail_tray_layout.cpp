@@ -2607,6 +2607,77 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     }
 }
 
+TEST_CASE_METHOD(AmsTrayPanelFixture,
+                 "AMS unit art: a bypass tube into the spool's side runs up to its drawn rim",
+                 "[ams][tray][ui_integration][unit-art][bypass]") {
+    const int size = GENERATE(range(0, kHostSizes));
+    CAPTURE(size);
+    host_at(size);
+    // A Box Turtle's spool stands across the merge line beside it.
+    unit_name_ = "BoxTurtle 1";
+    build("passive", 4, /*tool_changer=*/false, /*ace=*/false, /*openams=*/false,
+          /*buffer=*/false, /*empty_lane=*/kAllLanesEmpty);
+    REQUIRE(AmsState::instance().get_backend()->enable_bypass().success());
+    AmsState::instance().sync_from_backend();
+    panel_->refresh_slots();
+    for (int i = 0; i < 4; ++i) {
+        process_lvgl(30);
+        lv_obj_update_layout(test_screen());
+    }
+    auto& w = helix::AmsPanelTestAccess::bypass(*panel_);
+    lv_obj_t* path = helix::AmsPanelTestAccess::path_canvas(*panel_);
+    const auto* d = helix::ui::fpath::get_data(path);
+    REQUIRE(w.valid());
+    // Portrait puts the spool across the merge line here; the others stand it beside the unit
+    // (the canvas-level case covers 800 and 480 wide).
+    if (!d->bypass_side_entry)
+        SKIP("the spool stands beside the unit at this size");
+    int32_t merge_y = 0;
+    REQUIRE(helix::ui::filament_path_bypass_tube_y(path, &merge_y));
+
+    // The spool's drawn rim across the tube's rows.
+    lv_area_t sc, card;
+    lv_obj_get_coords(w.spool_canvas, &sc);
+    lv_obj_get_coords(w.box, &card);
+    const int32_t half = (helix::ui::filament_path_tube_width(path) + 1) / 2;
+    const int32_t edge =
+        helix::ui::spool_canvas_silhouette_edge(w.spool_canvas, helix::ui::SilhouetteSide::Left,
+                                                merge_y - half - sc.y1, merge_y + half - sc.y1);
+    REQUIRE(edge >= 0);
+    const int32_t rim = sc.x1 + edge;
+
+    // The tube as painted once the canvas has settled at its size: its last covered pixel in
+    // its rows, right of the hub.
+    for (int i = 0; i < 4; ++i) {
+        process_lvgl(60);
+        lv_obj_update_layout(test_screen());
+    }
+    REQUIRE(helix::ui::filament_path_bypass_tube_y(path, &merge_y));
+    const lv_draw_buf_t* buf = d->layers.overlay_buf;
+    REQUIRE(buf);
+    lv_area_t pc;
+    lv_obj_get_coords(path, &pc);
+    const int32_t bx = d->layers.painted_x;
+    const int32_t by = pc.y2 - (int32_t)buf->header.h + 1;
+    int32_t tube_right = INT32_MIN;
+    for (int32_t y = merge_y - half; y <= merge_y + half; ++y) {
+        for (int32_t x = card.x2; x >= card.x1 - 40 && x > tube_right; --x) {
+            if (x - bx < 0 || x - bx >= (int32_t)buf->header.w || y - by < 0 ||
+                y - by >= (int32_t)buf->header.h)
+                continue;
+            const auto* px = static_cast<const uint8_t*>(lv_draw_buf_goto_xy(buf, x - bx, y - by));
+            if (px[3] > 0) {
+                tube_right = x;
+                break;
+            }
+        }
+    }
+    CAPTURE(rim, tube_right, card.x1, merge_y, half);
+    REQUIRE(tube_right != INT32_MIN);
+    CHECK(tube_right < rim);
+    CHECK(rim - tube_right <= 3);
+}
+
 TEST_CASE_METHOD(
     AmsTrayPanelFixture,
     "AMS unit art: a bypass spool that leaves the path gives the canvas its default spot",

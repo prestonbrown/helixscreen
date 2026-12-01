@@ -873,3 +873,24 @@ std::string upstream_lane_caption(const helix::AmsSystemInfo& info,
 }
 
 } // namespace helix::ui
+
+void helix::ui::draw_leader(lv_layer_t* layer, lv_point_t origin, const tray::PointF* pts, int n,
+                            int32_t spool_size) {
+    if (!layer || !pts || n < 2)
+        return;
+    const int32_t dot = spool_size >= 80 ? 2 : 1;
+    const float step = (float)(2 * dot + 1);
+    lv_draw_rect_dsc_t dsc;
+    lv_draw_rect_dsc_init(&dsc);
+    dsc.bg_color = theme_manager_get_color("text_muted");
+    dsc.bg_opa = LV_OPA_80;
+    constexpr int kMaxDots = 256;
+    tray::PointF dots[kMaxDots];
+    const int count = tray::leader_dots(pts, n, step, dots, kMaxDots);
+    for (int k = 0; k < count; ++k) {
+        const int32_t x = origin.x + (int32_t)dots[k].x - dot / 2;
+        const int32_t y = origin.y + (int32_t)dots[k].y - dot / 2;
+        const lv_area_t a = {x, y, x + dot - 1, y + dot - 1};
+        lv_draw_rect(layer, &dsc, &a);
+    }
+}

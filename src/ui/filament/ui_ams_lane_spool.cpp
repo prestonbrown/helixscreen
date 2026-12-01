@@ -320,16 +320,8 @@ static void apply_highlight(LaneSpoolData* d) {
         lv_obj_set_style_opa(glow, LV_OPA_COVER, LV_PART_MAIN);
     }
     notify_listener(d);
-    if (!on) {
-        helix::ui::spool_glow_clear(glow);
-        lv_obj_set_hidden(glow, true);
-        helix::ui::refresh_overhang_chain(glow);
-        return;
-    }
-    helix::ui::spool_glow_paint(glow, d->sv.canvas, d->sv.spool_size, color);
-    lv_obj_set_hidden(glow, false);
-    helix::ui::refresh_overhang_chain(glow);
-    if (pulse && !pulsing) {
+    helix::ui::spool_glow_show(glow, d->sv.canvas, d->sv.spool_size, on, color);
+    if (on && pulse && !pulsing) {
         constexpr int32_t kPulseDimOpa = LV_OPA_40;
         constexpr uint32_t kPulseDurationMs = 600;
         lv_anim_t anim;

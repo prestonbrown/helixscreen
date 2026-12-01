@@ -1134,3 +1134,54 @@ TEST_CASE_METHOD(LVGLTestFixture,
     lv_obj_delete(canvas);
     lv_draw_buf_destroy(target);
 }
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "A bypass tube into its spool's side stops just short of the spool's drawn rim",
+                 "[filament-path][hub-stack][bypass]") {
+    // 800 and 480 wide, the tube idle and feeding (haloed).
+    const int32_t width = GENERATE(800, 480);
+    const bool active = GENERATE(false, true);
+    CAPTURE(width, active);
+    lv_obj_t* w = ui_filament_path_canvas_create(test_screen());
+    lv_obj_set_size(w, width, width / 2);
+    ui_filament_path_canvas_set_slot_count(w, 4);
+    ui_filament_path_canvas_set_slot_width(w, width / 8);
+    ui_filament_path_canvas_set_slot_overlap(w, 0);
+    ui_filament_path_canvas_set_topology(w, static_cast<int>(helix::PathTopology::HUB));
+    ui_filament_path_canvas_set_show_bypass(w, true);
+    ui_filament_path_canvas_set_bypass_active(w, active);
+    const int32_t spool = width / 10;
+    const int32_t cx = width * 3 / 4;
+    // The spool's rim at the merge line stands 6 px inside its card's side.
+    const int32_t card_left = cx - helix::ui::bypass_spool_box_size(spool) / 2;
+    const int32_t rim = card_left + 6;
+    helix::ui::filament_path_set_bypass_spot(w, cx, spool, true, rim);
+    lv_obj_update_layout(test_screen());
+    process_lvgl(120);
+    const FilamentPathData* d = get_data(w);
+    int32_t merge_y = 0;
+    REQUIRE(helix::ui::filament_path_bypass_tube_y(w, &merge_y));
+    lv_area_t pc;
+    lv_obj_get_coords(w, &pc);
+    const lv_draw_buf_t* buf = d->layers.overlay_buf;
+    REQUIRE(buf);
+    const int32_t bx = d->layers.painted_x;
+    const int32_t by = pc.y2 - (int32_t)buf->header.h + 1;
+    const int32_t half = (helix::ui::filament_path_tube_width(w) + 1) / 2;
+    // The tube's last painted pixel across its rows, the rim's column taken from the canvas.
+    int32_t tube_right = INT32_MIN;
+    for (int32_t y = merge_y - half; y <= merge_y + half; ++y)
+        for (int32_t x = pc.x1 + rim + 10; x >= pc.x1 + card_left - 40 && x > tube_right; --x) {
+            if (x - bx < 0 || x - bx >= (int32_t)buf->header.w || y - by < 0 ||
+                y - by >= (int32_t)buf->header.h)
+                continue;
+            if (static_cast<const uint8_t*>(lv_draw_buf_goto_xy(buf, x - bx, y - by))[3] > 0) {
+                tube_right = x;
+                break;
+            }
+        }
+    CAPTURE(tube_right, pc.x1 + rim);
+    REQUIRE(tube_right != INT32_MIN);
+    CHECK(tube_right < pc.x1 + rim);
+    CHECK(pc.x1 + rim - tube_right <= 3);
+}

@@ -448,6 +448,9 @@ struct FilamentPathData {
     // The spool stands across the merge line right of the hub: the tube runs into its card's
     // side instead of dropping from its bottom.
     bool bypass_side_entry = false;
+    // Standing across the merge line, where the spool's drawn rim crosses the tube's rows, px
+    // from the canvas's left edge: the tube runs up to it (-1: to the card's side).
+    int32_t bypass_rim_x = -1;
 
     // Paging: units of this hub shown on other pages, before and after the one
     // on screen (0 = none). The hub draws each side's as one dashed stub.

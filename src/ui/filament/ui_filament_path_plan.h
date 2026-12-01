@@ -614,6 +614,12 @@ int32_t lane_start_y(const FilamentPathData& data, const LinearHubFrame& f, int 
 /// the lane's row.
 int32_t lane_band_y(const FilamentPathData& data, const LinearHubFrame& f, int lane);
 
+/// Where a bypass tube running into the side of its spool @p card_x ends: a pixel short of the
+/// spool's drawn rim (FilamentPathData::bypass_rim_x) with its round end as wide as @p style is
+/// stroked, never left of the card's side; the card's side where no rim is known.
+float bypass_side_tube_end(const FilamentPathData& data, const BaseGeometry& g, float card_x,
+                           const SpanStyle& style);
+
 void plan_linear_hub(const LinearHubFrame& f, const FilamentPathData& data, const BaseGeometry& g,
                      PathPlan& out);
 /// One route per tool: entry → sensor band → nozzle top; the mounted tool is active.

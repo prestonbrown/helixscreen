@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include "ams_tray_projection.h"
 #include "ams_types.h"
 #include "lvgl/lvgl.h"
 
@@ -334,6 +335,14 @@ SystemToolLayout compute_system_tool_layout(const helix::AmsSystemInfo& info,
 } // namespace ams_draw
 
 namespace helix::ui {
+
+/**
+ * @brief Draw a label's dotted leader along the polyline @p pts (@p n points, px from
+ *        @p origin): muted dots a pixel square beside a small spool, two beside one
+ *        @p spool_size of 80 px or more, a dot and a half apart.
+ */
+void draw_leader(lv_layer_t* layer, lv_point_t origin, const tray::PointF* pts, int n,
+                 int32_t spool_size);
 
 /// The number the overview canvas tags @p unit's hub with: 0 for a unit on a hub
 /// of its own (or none), else 1 + its index in SystemToolLayout::hub_groups for a

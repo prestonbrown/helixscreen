@@ -1,21 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * @file test_bypass_spool_widget_ring.cpp
- * @brief The bypass node wears the same active ring a lane slot does.
+ * @brief The bypass node is marked active the way a lane spool is, and its parts.
  *
- * A lane slot gets a primary border plus outer glow while it is the node
- * feeding the toolhead (apply_current_slot_highlight). Bypass is a node on the
- * same path and feeds the toolhead the same way, but had no such marker - so an
- * engaged bypass looked identical to an idle one, and the only clue was the
- * filament panel's own controls.
- *
- * The styling lives in ams_draw::set_active_ring() precisely so the two cannot
- * drift; these tests pin the widget's use of it, including the change-detection
- * pair that keeps panel refreshes from restyling on every tick.
+ * A lane spool glows while it is the node feeding the toolhead. Bypass is a node on the same
+ * path and feeds the toolhead the same way, so its spool wears the same glow
+ * (spool_glow_show()) and its card no ring. These tests pin that, the change-detection pair
+ * that keeps panel refreshes from relighting it on every tick, and the dotted leader from its
+ * material name down to the spool.
  */
 
 #include "ui_ams_lane_spool.h"
 #include "ui_bypass_spool_widget.h"
+#include "ui_spool_canvas.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_fixtures.h"
@@ -28,58 +25,81 @@ using helix::ui::bypass_spool_create;
 using helix::ui::bypass_spool_set_active;
 using helix::ui::BypassSpoolWidgets;
 
-TEST_CASE_METHOD(LVGLTestFixture, "bypass node draws the active ring when engaged",
+TEST_CASE_METHOD(XMLTestFixture, "bypass node glows behind its spool when engaged, its card bare",
                  "[ams][bypass][spool_widget]") {
     BypassSpoolWidgets w = bypass_spool_create(lv_screen_active(), nullptr, nullptr);
-    REQUIRE(w.valid());
-
+    REQUIRE((w.valid() && w.glow));
     bypass_spool_set_active(w, true);
-
-    CHECK(lv_obj_get_style_border_width(w.box, LV_PART_MAIN) == ams_draw::kActiveRingBorderWidth);
-    CHECK(lv_obj_get_style_border_opa(w.box, LV_PART_MAIN) == LV_OPA_COVER);
-    // The glow is what makes it read as "active" rather than merely outlined.
-    CHECK(lv_obj_get_style_shadow_width(w.box, LV_PART_MAIN) == ams_draw::kActiveRingGlowWidth);
-    CHECK(lv_obj_get_style_shadow_spread(w.box, LV_PART_MAIN) == ams_draw::kActiveRingGlowSpread);
-
-    helix::ui::bypass_spool_destroy(w);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "bypass node clears the ring when disengaged",
-                 "[ams][bypass][spool_widget]") {
-    // Disengaging must actually remove it. A ring left behind says the printer
-    // is feeding from bypass when it is not - worse than never drawing one.
-    BypassSpoolWidgets w = bypass_spool_create(lv_screen_active(), nullptr, nullptr);
-    REQUIRE(w.valid());
-
-    bypass_spool_set_active(w, true);
-    REQUIRE(lv_obj_get_style_border_width(w.box, LV_PART_MAIN) == ams_draw::kActiveRingBorderWidth);
-
-    bypass_spool_set_active(w, false);
-
+    lv_obj_update_layout(lv_screen_active());
+    CHECK_FALSE(lv_obj_is_hidden(w.glow));
     CHECK(lv_obj_get_style_border_width(w.box, LV_PART_MAIN) == 0);
     CHECK(lv_obj_get_style_shadow_width(w.box, LV_PART_MAIN) == 0);
-
+    // Behind the spool, centered on it.
+    CHECK(lv_obj_get_index(w.glow) < lv_obj_get_index(w.spool_canvas));
+    lv_area_t g, sc;
+    lv_obj_get_coords(w.glow, &g);
+    lv_obj_get_coords(w.spool_canvas, &sc);
+    CAPTURE(g.x1, g.y1, g.x2, g.y2, sc.x1, sc.y1, sc.x2, sc.y2);
+    CHECK(lv_area_get_width(&g) > 0);
+    CHECK(((g.x1 + g.x2) / 2 == (sc.x1 + sc.x2) / 2 && (g.y1 + g.y2) / 2 == (sc.y1 + sc.y2) / 2));
     helix::ui::bypass_spool_destroy(w);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "bypass ring applies on the first call even when inactive",
+TEST_CASE_METHOD(LVGLTestFixture, "bypass node's glow goes out when disengaged",
                  "[ams][bypass][spool_widget]") {
-    // The same trap the colour guard fell into: "off" is the natural default,
-    // so a bare cached_active could not tell "never applied" from "already
-    // off". active_applied is the bit that separates them.
+    // A glow left behind says the printer is feeding from bypass when it is not.
+    BypassSpoolWidgets w = bypass_spool_create(lv_screen_active(), nullptr, nullptr);
+    REQUIRE(w.valid());
+    bypass_spool_set_active(w, true);
+    REQUIRE_FALSE(lv_obj_is_hidden(w.glow));
+    bypass_spool_set_active(w, false);
+    CHECK(lv_obj_is_hidden(w.glow));
+    helix::ui::bypass_spool_destroy(w);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "bypass glow applies on the first call even when inactive",
+                 "[ams][bypass][spool_widget]") {
+    // "Off" is the natural default, so a bare cached_active could not tell "never applied"
+    // from "already off"; active_applied is the bit that separates them.
     BypassSpoolWidgets w = bypass_spool_create(lv_screen_active(), nullptr, nullptr);
     REQUIRE(w.valid());
     REQUIRE_FALSE(w.active_applied);
-
     bypass_spool_set_active(w, false);
     CHECK(w.active_applied);
     CHECK_FALSE(w.cached_active);
-
-    // And the guard still dedups once applied.
     bypass_spool_set_active(w, true);
     CHECK(w.cached_active);
-    CHECK(lv_obj_get_style_border_width(w.box, LV_PART_MAIN) == ams_draw::kActiveRingBorderWidth);
+    CHECK_FALSE(lv_obj_is_hidden(w.glow));
+    helix::ui::bypass_spool_destroy(w);
+}
 
+TEST_CASE_METHOD(XMLTestFixture, "bypass spool's material name has a dotted leader to the spool",
+                 "[ams][bypass][spool_widget]") {
+    lv_obj_t* parent = lv_obj_create(lv_screen_active());
+    lv_obj_set_size(parent, 480, 272);
+    lv_obj_set_style_pad_all(parent, 0, LV_PART_MAIN);
+    BypassSpoolWidgets w = bypass_spool_create(parent, nullptr, nullptr);
+    REQUIRE((w.valid() && w.leader && w.material_label));
+    helix::ui::bypass_spool_set_material(w, "ASA");
+    helix::ui::bypass_spool_set_position(w, 300, 200);
+    lv_obj_update_layout(lv_screen_active());
+    REQUIRE_FALSE(lv_obj_is_hidden(w.leader));
+    lv_area_t leader, label, sc;
+    lv_obj_get_coords(w.leader, &leader);
+    lv_obj_get_coords(w.material_label, &label);
+    lv_obj_get_coords(w.spool_canvas, &sc);
+    // From under the name, down the spool's middle, to just above the spool as drawn.
+    const int32_t top = helix::ui::spool_canvas_silhouette_edge(
+        w.spool_canvas, helix::ui::SilhouetteSide::Top, w.spool_size / 2 - 1, w.spool_size / 2 + 1);
+    REQUIRE(top >= 0);
+    CAPTURE(leader.y1, leader.y2, label.y2, sc.y1 + top);
+    CHECK(leader.y1 == label.y2 + 1);
+    CHECK(leader.y2 < sc.y1 + top);
+    CHECK(leader.y2 >= sc.y1 + top - 3);
+    CHECK((leader.x1 + leader.x2) / 2 == sc.x1 + w.spool_size / 2);
+    // No name, no leader.
+    helix::ui::bypass_spool_set_material(w, "");
+    CHECK(lv_obj_is_hidden(w.leader));
     helix::ui::bypass_spool_destroy(w);
 }
 
