@@ -252,7 +252,7 @@ int leader_dots(const PointF* pts, int n, float step, PointF* out, int max) {
 LidMode lid_mode(const AmsUnit& unit, bool has_physical_tray, bool dryer_supported) {
     if (!has_physical_tray)
         return LidMode::None;
-    if (unit.environment.has_value() || dryer_supported)
+    if (unit.environment.has_value() || unit.reports_climate || dryer_supported)
         return LidMode::Unit;
     for (const auto& slot : unit.slots) {
         if (slot.environment.has_value())

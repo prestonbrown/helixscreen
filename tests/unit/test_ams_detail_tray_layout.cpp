@@ -1267,6 +1267,51 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
 }
 
 TEST_CASE_METHOD(AmsTrayPanelFixture,
+                 "AMS unit art: a climate reading arriving after the first layout moves nothing",
+                 "[ams][tray][ui_integration][unit-art][slow]") {
+    // A Box Turtle configured with a sensor is drawn enclosed from its first layout, before its
+    // first reading; the reading then changes neither its drawing nor where it and its pill
+    // stand.
+    unit_name_ = "BoxTurtle 1";
+    build("configured", 4);
+    process_lvgl(20);
+    lv_obj_update_layout(test_screen());
+    lv_obj_t* drawing = lv_obj_find_by_name(container_, "unit_view_art");
+    lv_obj_t* pill = lv_obj_find_by_name(panel_obj_, "env_indicator");
+    REQUIRE((drawing && pill));
+    REQUIRE_FALSE(lv_obj_is_hidden(drawing));
+    const bool enclosed = helix::ui::unit_reports_climate(0);
+    CHECK(enclosed);
+    lv_area_t art_before, art_after;
+    lv_obj_get_coords(drawing, &art_before);
+    // The pill has nothing to show yet; where the layout stands it is already decided.
+    const auto plan_before = helix::ui::ams_tray::s_tray.env_pill;
+    REQUIRE(plan_before.valid);
+
+    static_cast<AmsBackendMock*>(AmsState::instance().get_backend())
+        ->set_environment_mode("passive");
+    AmsState::instance().sync_from_backend();
+    panel_->refresh_slots();
+    process_lvgl(20);
+    lv_obj_update_layout(test_screen());
+    drawing = lv_obj_find_by_name(container_, "unit_view_art");
+    REQUIRE(drawing);
+    CHECK(helix::ui::unit_reports_climate(0) == enclosed);
+    lv_obj_get_coords(drawing, &art_after);
+    CAPTURE(art_before.y1, art_after.y1, art_before.x2, art_after.x2);
+    CHECK((art_after.x1 == art_before.x1 && art_after.y1 == art_before.y1 &&
+           art_after.x2 == art_before.x2 && art_after.y2 == art_before.y2));
+    // The reading shows the pill at the spot the first layout decided, over the unit.
+    const auto plan_after = helix::ui::ams_tray::s_tray.env_pill;
+    CHECK_FALSE(lv_obj_is_hidden(pill));
+    CAPTURE(plan_before.left, plan_after.left, plan_before.y, plan_after.y);
+    CHECK((plan_after.left == plan_before.left && plan_after.y == plan_before.y &&
+           plan_after.over_unit == plan_before.over_unit &&
+           plan_after.from_bottom == plan_before.from_bottom));
+    CHECK(plan_after.over_unit);
+}
+
+TEST_CASE_METHOD(AmsTrayPanelFixture,
                  "AMS unit art: a unit with every lane empty stays below its column's top",
                  "[ams][tray][ui_integration][unit-art]") {
     // With no labels over it the drawing has nothing holding it down: the fit must keep its

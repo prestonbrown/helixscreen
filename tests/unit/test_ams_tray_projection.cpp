@@ -353,6 +353,10 @@ TEST_CASE("tray projection: any climate data gets glass", "[ams][tray]") {
     SECTION("dryer only, tray") {
         CHECK(lid_mode(unit, true, true) == LidMode::Unit);
     }
+    SECTION("a sensor configured, no reading yet, tray") {
+        unit.reports_climate = true;
+        CHECK(lid_mode(unit, true, false) == LidMode::Unit);
+    }
     SECTION("per-slot environment only, tray") {
         unit.slots[2].environment = helix::EnvironmentData{};
         CHECK(lid_mode(unit, true, false) == LidMode::PerLane);

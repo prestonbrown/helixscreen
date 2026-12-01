@@ -472,6 +472,7 @@ class AmsBackendMock : public AmsBackend,
      * - "slot": Per-slot temp/humidity (different values per slot)
      * - "emu_dryer": A sealed box, a sensor and a heater per lane; the dryer takes a gate
      *   selection and rotation, and a cycle is already running on lanes 1-3
+     * - "configured": A unit configured with a sensor whose first reading has not come yet
      * - "" or unset: auto-detect from dryer state (dryer enabled → "dryer", else "passive")
      *
      * Can also be set via HELIX_MOCK_AMS_ENV environment variable.
