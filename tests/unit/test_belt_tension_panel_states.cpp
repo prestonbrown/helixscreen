@@ -325,14 +325,20 @@ class BeltPanelFixture : public XMLTestFixture {
 
     int state_int(const char* name) {
         lv_subject_t* s = lv_xml_get_subject(nullptr, name);
-        INFO("subject not registered: " << name);
-        REQUIRE(s != nullptr);
+        // Polling loops read a subject on every step, so a present subject costs
+        // no assertion; only a missing one reports.
+        if (s == nullptr) {
+            FAIL("subject not registered: " << name);
+        }
         return lv_subject_get_int(s);
     }
     std::string text(const char* name) {
         lv_subject_t* s = lv_xml_get_subject(nullptr, name);
-        INFO("subject not registered: " << name);
-        REQUIRE(s != nullptr);
+        // Polling loops read a subject on every step, so a present subject costs
+        // no assertion; only a missing one reports.
+        if (s == nullptr) {
+            FAIL("subject not registered: " << name);
+        }
         return lv_subject_get_string(s);
     }
 
