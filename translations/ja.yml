@@ -1254,6 +1254,7 @@ translations:
   Connection Request: '接続リクエスト'
   Connection Stability: 接続の安定性
   Connection failed: 接続に失敗しました
+  Connection failed (R2 + GitHub): '接続に失敗しました (R2 + GitHub)'
   Connection failed to {}:{}: '{}:{} への接続に失敗しました'
   Connection failed. Check IP/port and try again.: 接続に失敗しました。IPアドレス/ポートを確認して再試行してください。
   Connection failed. Check credentials.: 接続に失敗しました。認証情報を確認してください。
@@ -2252,6 +2253,7 @@ translations:
   No address from the network: ネットワークからアドレスなし
   Getting ready...: '準備中...'
   Getting worse as it climbs? Stop Tower and judge it.: 上に行くほど悪化しますか？ タワーを停止して判断してください。
+  GitHub response too large: 'GitHubのレスポンスが大きすぎます'
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: 機能ごとに別のピンを割り当て、ボードのサンプル設定と綴りを照らし合わせてから、Klipper を再起動してください。
   Glass Effects: ガラス効果
   Global: グローバル

@@ -1202,6 +1202,7 @@
   <translation tag="Connection Request" ja="接続リクエスト"/>
   <translation tag="Connection Stability" ja="接続の安定性"/>
   <translation tag="Connection failed" ja="接続に失敗しました"/>
+  <translation tag="Connection failed (R2 + GitHub)" ja="接続に失敗しました (R2 + GitHub)"/>
   <translation tag="Connection failed to {}:{}" ja="{}:{} への接続に失敗しました"/>
   <translation tag="Connection failed. Check IP/port and try again." ja="接続に失敗しました。IPアドレス/ポートを確認して再試行してください。"/>
   <translation tag="Connection failed. Check credentials." ja="接続に失敗しました。認証情報を確認してください。"/>
@@ -2146,6 +2147,7 @@
   <translation tag="Getting address…" ja="アドレス取得中…"/>
   <translation tag="Getting ready..." ja="準備中..."/>
   <translation tag="Getting worse as it climbs? Stop Tower and judge it." ja="上に行くほど悪化しますか？ タワーを停止して判断してください。"/>
+  <translation tag="GitHub response too large" ja="GitHubのレスポンスが大きすぎます"/>
   <translation tag="Give each feature its own pin and check its spelling against the board&apos;s sample configuration, then restart Klipper." ja="機能ごとに別のピンを割り当て、ボードのサンプル設定と綴りを照らし合わせてから、Klipper を再起動してください。"/>
   <translation tag="Glass Effects" ja="ガラス効果"/>
   <translation tag="Global" ja="グローバル"/>

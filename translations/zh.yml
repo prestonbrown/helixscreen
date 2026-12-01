@@ -1254,6 +1254,7 @@ translations:
   Connection Request: '连接请求'
   Connection Stability: 连接稳定性
   Connection failed: 连接失败
+  Connection failed (R2 + GitHub): '连接失败 (R2 + GitHub)'
   Connection failed to {}:{}: 连接 {}:{} 失败
   Connection failed. Check IP/port and try again.: 连接失败。请检查 IP/端口并重试。
   Connection failed. Check credentials.: 连接失败，请检查凭据。
@@ -2252,6 +2253,7 @@ translations:
   No address from the network: 网络未分配地址
   Getting ready...: '正在准备...'
   Getting worse as it climbs? Stop Tower and judge it.: 越往上越差？停止测试塔并判断。
+  GitHub response too large: 'GitHub 响应过大'
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: 请为每个功能分配独立的引脚，并对照主板的示例配置检查拼写，然后重启 Klipper。
   Glass Effects: 玻璃效果
   Global: 全局

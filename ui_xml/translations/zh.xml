@@ -1202,6 +1202,7 @@
   <translation tag="Connection Request" zh="连接请求"/>
   <translation tag="Connection Stability" zh="连接稳定性"/>
   <translation tag="Connection failed" zh="连接失败"/>
+  <translation tag="Connection failed (R2 + GitHub)" zh="连接失败 (R2 + GitHub)"/>
   <translation tag="Connection failed to {}:{}" zh="连接 {}:{} 失败"/>
   <translation tag="Connection failed. Check IP/port and try again." zh="连接失败。请检查 IP/端口并重试。"/>
   <translation tag="Connection failed. Check credentials." zh="连接失败，请检查凭据。"/>
@@ -2146,6 +2147,7 @@
   <translation tag="Getting address…" zh="正在获取地址…"/>
   <translation tag="Getting ready..." zh="正在准备..."/>
   <translation tag="Getting worse as it climbs? Stop Tower and judge it." zh="越往上越差？停止测试塔并判断。"/>
+  <translation tag="GitHub response too large" zh="GitHub 响应过大"/>
   <translation tag="Give each feature its own pin and check its spelling against the board&apos;s sample configuration, then restart Klipper." zh="请为每个功能分配独立的引脚，并对照主板的示例配置检查拼写，然后重启 Klipper。"/>
   <translation tag="Glass Effects" zh="玻璃效果"/>
   <translation tag="Global" zh="全局"/>
