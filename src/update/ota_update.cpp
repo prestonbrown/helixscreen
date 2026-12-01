@@ -67,7 +67,8 @@ Selection select_release(std::string_view manifest, std::string_view minisig,
         return out;
     }
 
-    const json j = json::parse(manifest.begin(), manifest.end(), nullptr, false);
+    // From a std::string, the parser instantiation the rest of the image already carries.
+    const json j = json::parse(std::string(manifest), nullptr, false);
     if (j.is_discarded() || !j.is_object()) {
         out.verdict = Verdict::Malformed;
         return out;
