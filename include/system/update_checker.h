@@ -1113,9 +1113,10 @@ class UpdateChecker {
         /// worker stops once its transfer has returned, and do_install()
         /// refuses to start for it. A worker can pass that refusal just
         /// before the flag is set and install on. That is safe: do_install()
-        /// reads only `plan` and reports only through `lifetime`, so it needs
-        /// nothing of the checker, not even the one being destroyed at
-        /// process exit.
+        /// reads only `plan` and reaches the checker only through the lambdas
+        /// `lifetime` queues, so it needs nothing of the checker, not even the
+        /// one being destroyed at process exit. Its one other stop is
+        /// TelemetryManager, where a failed install leaves its record.
         std::atomic<bool> cancelled{false};
         /// The checker's generation when the worker started. Every report the
         /// worker makes is queued through it, and the queue drops a report once
