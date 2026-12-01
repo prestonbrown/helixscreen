@@ -286,9 +286,8 @@
         return r.json().catch(function () { return {}; }).then(function (j) {
           var t = errorText(j);
           msg("The printer did not accept these changes" + (t ? ": " + t.replace(/[.\s]+$/, "") : "") + ". Nothing was applied.", "err");
-          Object.keys(sent).forEach(function (k) {
-            if (t && t.indexOf(k) >= 0 && rows[k]) rows[k].el.classList.add("bad");
-          });
+          var bad = j && typeof j.key === "string" ? [j.key] : Object.keys(sent).filter(function (k) { return t.indexOf(k) >= 0; });
+          bad.forEach(function (k) { if (rows[k]) rows[k].el.classList.add("bad"); });
         });
       }
       if (!r.ok) { msg("The printer answered " + r.status + ".", "err"); return; }
