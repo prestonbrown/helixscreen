@@ -79,6 +79,8 @@ Any printer where HelixScreen runs on a different computer from the printer's Mo
   2. Type it into the browser and press **Pair**.
   3. That browser is now paired and won't ask again. Each new browser or device needs the code once.
 
+  Press **Just watch** instead to close the prompt and keep watching without the code.
+
 - Up to eight browsers stay paired at once. Pairing a ninth drops the one used least recently, and a paired browser stays paired for a year.
 - **Forget Paired Browsers** (under the pairing code) asks you to confirm, then signs every browser out and makes a new code. Use it if someone you shared the code with should no longer have access.
 - After five wrong codes in a minute the browser has to wait before trying again. After fifty wrong codes the printer changes the code on its own.

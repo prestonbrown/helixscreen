@@ -22,7 +22,7 @@
   #pair h1 { font-size: 18px; margin: 0 0 8px; }
   #pair input { font-size: 24px; letter-spacing: 6px; width: 8.5em; text-align: center;
                 margin: 12px 0; padding: 6px; }
-  #pair button { font-size: 15px; padding: 6px 16px; }
+  #pair button { font-size: 15px; padding: 6px 16px; margin: 0 4px; }
   #pair-error { color: #f88; min-height: 1.2em; }
 </style>
 </head>
@@ -30,6 +30,7 @@
 <img id="screen" alt="Printer screen" draggable="false">
 <div id="status" class="badge"></div>
 <div id="viewonly" class="badge">View only</div>
+<div id="tappair" class="badge">Watching. Tap the screen to pair and control it.</div>
 <div id="pair">
   <form id="pair-form">
     <h1>Pair this browser</h1>
@@ -37,6 +38,7 @@
     <input id="pair-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6"
            pattern="[0-9]{6}" required>
     <div id="pair-error"></div>
+    <button type="button" id="pair-cancel">Just watch</button>
     <button type="submit">Pair</button>
   </form>
 </div>
@@ -46,6 +48,7 @@
   var img = document.getElementById("screen");
   var status = document.getElementById("status");
   var viewonly = document.getElementById("viewonly");
+  var tappair = document.getElementById("tappair");
   var pair = document.getElementById("pair");
   var pairError = document.getElementById("pair-error");
   // The server caps its own encode rate; polling faster only returns cached frames.
@@ -54,6 +57,8 @@
   var kInfoMs = 5000;
   var timer = null;
   var info = null;
+  // An unpaired browser watches; the pairing prompt opens when it asks to control.
+  var wantPair = false;
   // The pairing token lives in this page's storage and goes out as a header: Mainsail
   // opened by host name frames this page from the printer's IP, another site, and a
   // cross-site frame is sent no cookies.
@@ -77,7 +82,7 @@
   // --- the picture ---------------------------------------------------------
   // The screen is fetched only once the server has said what this browser may do, and
   // never while the pairing prompt covers it.
-  function pairing() { return !!(info && info.control && !info.paired); }
+  function pairing() { return !!(wantPair && info && info.control && !info.paired); }
 
   function schedule(ms) {
     clearTimeout(timer);
@@ -112,21 +117,41 @@
       .then(function (j) {
         var polling = info && !pairing();
         info = j;
-        img.classList.toggle("control", !!(info.control && info.paired));
-        show(viewonly, !info.control);
-        show(pair, pairing());
-        if (pairing()) {
-          schedule(0);
-          img.removeAttribute("src");
-        } else if (!polling) {
-          schedule(0);
-        }
+        if (info.paired) wantPair = false;
+        updateView(polling);
       })
       .catch(function () {
         if (!info) setStatus("Waiting for the printer screen…");
       });
   }
   setInterval(refreshInfo, kInfoMs);
+
+  // @p polling: whether the picture was being fetched before this change.
+  function updateView(polling) {
+    img.classList.toggle("control", !!(info.control));
+    show(viewonly, !info.control);
+    show(tappair, !!(info.control && !info.paired && !wantPair));
+    show(pair, pairing());
+    if (pairing()) {
+      schedule(0);
+      img.removeAttribute("src");
+    } else if (!polling) {
+      schedule(0);
+    }
+  }
+
+  function askToPair() {
+    if (pairing()) return;
+    wantPair = true;
+    updateView(true);
+    document.getElementById("pair-code").focus();
+  }
+
+  document.getElementById("pair-cancel").addEventListener("click", function () {
+    wantPair = false;
+    pairError.textContent = "";
+    updateView(false);
+  });
 
   // --- pairing -------------------------------------------------------------
   document.getElementById("pair-form").addEventListener("submit", function (ev) {
@@ -178,7 +203,13 @@
     sending = true;
     var ev = queue.shift();
     post("touch", ev).then(function (r) {
-      if (r.status === 401 || r.status === 403) {
+      if (r.status === 401) {
+        // The token was forgotten on the printer: pair again to keep controlling.
+        queue = [];
+        pressed = false;
+        wantPair = true;
+        refreshInfo();
+      } else if (r.status === 403) {
         queue = [];
         refreshInfo();
       }
@@ -200,6 +231,11 @@
   function canControl() { return !!(info && info.control && info.paired); }
 
   img.addEventListener("pointerdown", function (e) {
+    if (info && info.control && !info.paired) {
+      e.preventDefault();
+      askToPair();
+      return;
+    }
     if (!canControl()) return;
     var p = imagePoint(e);
     if (!p) return;
