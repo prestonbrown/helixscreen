@@ -131,14 +131,25 @@ constexpr int kRestartMarshalTimeoutMs = 5000;
 /// helix::tls::trusted_request(), which verifies our servers' certificates.
 ///
 /// Returns {status_code, body}. A status_code of 0 means transport failure
-/// (DNS, connection, TLS, JNI) or a body over @p max_bytes; the body is then empty
-/// everywhere but Android, where it carries a short error message.
-static std::pair<int, std::string> do_http_get(const std::string& url, size_t max_bytes,
-                                               const std::string& accept = "") {
+/// (DNS, connection, TLS, JNI) or a body over @p max_bytes, which also sets too_large.
+/// The body is then empty everywhere but Android, where a transport failure carries a
+/// short error message.
+struct HttpGetResult {
+    int status = 0;
+    std::string body;
+    bool too_large = false;
+};
+
+static HttpGetResult do_http_get(const std::string& url, size_t max_bytes,
+                                 const std::string& accept = "") {
     const std::string ua = HELIX_USER_AGENT;
 
 #ifdef __ANDROID__
-    return helix::android::https_get(url, ua, accept, kHttpTimeoutSeconds, max_bytes);
+    auto [status, body] =
+        helix::android::https_get(url, ua, accept, kHttpTimeoutSeconds, max_bytes);
+    if (status == helix::android::kBodyTooLarge)
+        return {0, "", true};
+    return {status, std::move(body)};
 #else
     auto req = std::make_shared<HttpRequest>();
     req->method = HTTP_GET;
@@ -148,12 +159,24 @@ static std::pair<int, std::string> do_http_get(const std::string& url, size_t ma
     if (!accept.empty()) {
         req->headers["Accept"] = accept;
     }
-    auto resp = helix::tls::trusted_request(req, nullptr, max_bytes);
+    helix::tls::TransferFailure failure;
+    auto resp = helix::tls::trusted_request(req, &failure, max_bytes);
     if (!resp) {
-        return {0, ""};
+        return {0, "", failure.kind == helix::tls::FailureKind::TooLarge};
     }
-    return {resp->status_code, resp->body};
+    return {resp->status_code, std::move(resp->body)};
 #endif
+}
+
+/// Why a GitHub API answer cannot be read, or empty for a 200.
+std::string github_answer_error(const HttpGetResult& got) {
+    if (got.too_large)
+        return "GitHub response too large";
+    if (got.status == 0)
+        return "Connection failed (R2 + GitHub)";
+    if (got.status != 200)
+        return "HTTP " + std::to_string(got.status);
+    return "";
 }
 
 /// Pre-update backup paths (fallback tier, defined in app_constants.h)
@@ -344,14 +367,15 @@ std::string fetch_changelog_for_version(const std::string& version) {
         "https://raw.githubusercontent.com/prestonbrown/helixscreen/main/CHANGELOG.md";
 
     spdlog::debug("[UpdateChecker] Fetching CHANGELOG.md for v{}", version);
-    auto [status, body] = do_http_get(url, kMaxChangelogBytes);
+    const auto got = do_http_get(url, kMaxChangelogBytes);
 
-    if (status != 200) {
-        spdlog::debug("[UpdateChecker] CHANGELOG.md fetch failed (HTTP {})", status);
+    if (got.status != 200) {
+        spdlog::debug("[UpdateChecker] CHANGELOG.md fetch failed (HTTP {}{})", got.status,
+                      got.too_large ? ", too large" : "");
         return "";
     }
 
-    auto section = extract_changelog_section(body, version);
+    auto section = extract_changelog_section(got.body, version);
     if (section.empty()) {
         spdlog::debug("[UpdateChecker] No changelog section found for v{}", version);
     } else {
@@ -4105,23 +4129,28 @@ bool UpdateChecker::fetch_r2_manifest(const std::string& channel, ReleaseInfo& i
     std::string manifest_url = base + "/" + channel + "/manifest.json";
 
     spdlog::debug("[UpdateChecker] Requesting R2 manifest: {}", manifest_url);
-    auto [status, body] = do_http_get(manifest_url, kMaxReleaseManifestBytes);
+    const auto got = do_http_get(manifest_url, kMaxReleaseManifestBytes);
 
     if (cancelled_)
         return false;
 
-    if (status == 0) {
+    if (got.too_large) {
+        error = "Manifest too large (" + manifest_url + ")";
+        return false;
+    }
+
+    if (got.status == 0) {
         error = "Connection failed (" + manifest_url + ")";
         return false;
     }
 
-    if (status != 200) {
-        error = "R2 HTTP " + std::to_string(status);
+    if (got.status != 200) {
+        error = "R2 HTTP " + std::to_string(got.status);
         return false;
     }
 
     // Same schema as the dev channel manifest (generate-manifest.sh)
-    if (!helix::parse_release_manifest(body, info, error, this_build_release_asset_keys())) {
+    if (!helix::parse_release_manifest(got.body, info, error, this_build_release_asset_keys())) {
         error = "R2 " + error;
         return false;
     }
@@ -4140,23 +4169,17 @@ bool UpdateChecker::fetch_stable_release(ReleaseInfo& info, std::string& error) 
     error.clear();
 
     spdlog::debug("[UpdateChecker] Requesting: {}", kGithubApiUrl);
-    auto [status, body] =
+    const auto got =
         do_http_get(kGithubApiUrl, kMaxGithubReleaseBytes, "application/vnd.github.v3+json");
 
     if (cancelled_)
         return false;
 
-    if (status == 0) {
-        error = "Connection failed (R2 + GitHub)";
+    error = github_answer_error(got);
+    if (!error.empty())
         return false;
-    }
 
-    if (status != 200) {
-        error = "HTTP " + std::to_string(status);
-        return false;
-    }
-
-    return helix::parse_github_release(body, info, error);
+    return helix::parse_github_release(got.body, info, error);
 }
 
 bool UpdateChecker::fetch_beta_release(ReleaseInfo& info, std::string& error) {
@@ -4208,23 +4231,17 @@ bool UpdateChecker::fetch_beta_line_release(ReleaseInfo& info, std::string& erro
     error.clear();
 
     spdlog::debug("[UpdateChecker] Requesting (beta): {}", kGithubReleasesUrl);
-    auto [status, body] = do_http_get(kGithubReleasesUrl, kMaxGithubReleaseListBytes,
-                                      "application/vnd.github.v3+json");
+    const auto got = do_http_get(kGithubReleasesUrl, kMaxGithubReleaseListBytes,
+                                 "application/vnd.github.v3+json");
 
     if (cancelled_)
         return false;
 
-    if (status == 0) {
-        error = "Connection failed (R2 + GitHub)";
+    error = github_answer_error(got);
+    if (!error.empty())
         return false;
-    }
 
-    if (status != 200) {
-        error = "HTTP " + std::to_string(status);
-        return false;
-    }
-
-    if (!helix::parse_github_beta_release(body, info, error, this_build_release_asset_keys()))
+    if (!helix::parse_github_beta_release(got.body, info, error, this_build_release_asset_keys()))
         return false;
     spdlog::debug("[UpdateChecker] Beta: GitHub offers {}", info.tag_name);
     return true;
@@ -4247,22 +4264,28 @@ bool UpdateChecker::fetch_dev_release(ReleaseInfo& info, std::string& error) {
         std::string manifest_url = dev_url + "manifest.json";
 
         spdlog::debug("[UpdateChecker] Requesting (dev): {}", manifest_url);
-        auto [status, body] = do_http_get(manifest_url, kMaxReleaseManifestBytes);
+        const auto got = do_http_get(manifest_url, kMaxReleaseManifestBytes);
 
         if (cancelled_)
             return false;
 
-        if (status == 0) {
+        if (got.too_large) {
+            error = "Manifest too large (" + manifest_url + ")";
+            return false;
+        }
+
+        if (got.status == 0) {
             error = "Connection failed (" + manifest_url + ")";
             return false;
         }
 
-        if (status != 200) {
-            error = "HTTP " + std::to_string(status) + " (" + manifest_url + ")";
+        if (got.status != 200) {
+            error = "HTTP " + std::to_string(got.status) + " (" + manifest_url + ")";
             return false;
         }
 
-        return helix::parse_release_manifest(body, info, error, this_build_release_asset_keys());
+        return helix::parse_release_manifest(got.body, info, error,
+                                             this_build_release_asset_keys());
     }
 
     // No explicit dev_url -- use R2 default
