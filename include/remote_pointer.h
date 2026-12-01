@@ -117,6 +117,12 @@ class RemotePointer {
 
     [[nodiscard]] bool is_created() const;
 
+    /// Whether @p indev is this device: an event LVGL is handling came from a browser or
+    /// `ctl` when lv_indev_active() is. UI thread only.
+    [[nodiscard]] bool owns(const lv_indev_t* indev) const {
+        return indev != nullptr && indev == indev_;
+    }
+
     /// Current state, in the logical coordinates it was last set in. Safe from any thread.
     [[nodiscard]] int32_t x() const;
     [[nodiscard]] int32_t y() const;

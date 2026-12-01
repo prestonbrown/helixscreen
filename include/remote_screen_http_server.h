@@ -17,6 +17,7 @@ namespace helix {
 
 class ScreenFrameStore;
 struct SnapshotRateCap;
+struct EncodedSnapshot;
 
 /// snapshot.jpg?viewer=1 is the HelixScreen viewer page's poll (assets/remote_screen/index.html),
 /// the only request that counts as a person watching.
@@ -38,6 +39,11 @@ struct ScreenServerConfig {
     bool control_allowed = false;
     /// Facing the LAN with nothing in front: control needs a paired browser.
     bool lan_mode = false;
+    /// Facing the LAN, whether control needs a paired browser. Off, a request without a
+    /// token is accepted only when its Host addresses the device (touch_pairing).
+    bool pairing_required = true;
+    /// This device's host name, for the Host check while pairing is off.
+    std::string device_hostname;
     std::string page_path = "assets/remote_screen/index.html";
     /// The Web Setup page's files, served under /setup/, and its icons.ttf.
     std::string setup_dir = "assets/web/setup";
@@ -67,7 +73,8 @@ struct ScreenServerHooks {
  *
  * Routes, all relative to the mount point (nginx strips its prefix):
  *   GET /snapshot.jpg  one JPEG of the current screen (query strings ignored)
- *   GET /info          {"w","h","control","paired"} so the page can size itself
+ *   GET /info          {"w","h","control","paired"} so the page can size itself, plus
+ *                      "reason":"host_not_allowed" when pairing is off and Host is refused
  *   GET /stream.mjpg   multipart MJPEG at the same rate cap, one part per new frame
  *   GET /              the control page
  *   POST /touch        {"type":"down|move|up","x","y"} in image pixels (control on)
@@ -95,23 +102,32 @@ class ScreenHttpServer {
     int port() const;
 
     void set_control_allowed(bool allowed);
+    void set_pairing_required(bool required);
 
   private:
-    /// Behind nginx every request that reached us is authenticated; on the LAN, only
-    /// one carrying a paired browser's token in kPairHeaderName.
-    bool request_paired(::HttpRequest* req) const;
+    /// Behind nginx every request that reached us is authenticated; on the LAN, one
+    /// carrying a paired browser's token in kPairHeaderName, or, with pairing off, one
+    /// addressed to the device directly.
+    TouchPairing request_pairing(::HttpRequest* req) const;
 
     /// Auth for one API request, then hand it to hooks_.web_setup.
     int setup_api(::HttpRequest* req, ::HttpResponse* resp, SetupRoute route);
 
     struct Impl;
-    /// The stream thread: one JPEG part per new frame to every open stream.mjpg.
+    /// The stream thread: encodes each new frame and posts it to the event loop.
     void run_streams(Impl* impl, SnapshotRateCap cap);
+    /// Event loop thread only: one JPEG part to every open stream.mjpg ready for it.
+    static void deliver_frame(Impl* impl, const EncodedSnapshot& snap);
+    /// Event loop thread only: drops streams whose client has gone.
+    static void prune_closed_streams(Impl* impl);
+    /// Event loop thread only: hands the stream count to the stream thread.
+    static void publish_stream_count(Impl* impl);
     std::unique_ptr<Impl> impl_;
     std::shared_ptr<ScreenFrameStore> store_;
     ScreenServerHooks hooks_;
     ScreenServerConfig cfg_;
     std::atomic<bool> control_allowed_{false};
+    std::atomic<bool> pairing_required_{true};
     int port_ = 0;
 };
 

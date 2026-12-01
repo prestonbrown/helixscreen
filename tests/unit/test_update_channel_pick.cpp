@@ -19,6 +19,7 @@ ChannelRead served(const std::string& version) {
     read.ok = true;
     read.info.version = version;
     read.info.tag_name = "v" + version;
+    read.info.signature_verified = true;
     return read;
 }
 

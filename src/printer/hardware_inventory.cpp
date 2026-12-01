@@ -97,6 +97,11 @@ std::optional<Kind> kind_of(std::string_view name) {
     }
 }
 
+bool is_ams_owned(const std::string& name, Kind kind, const PrinterDiscovery& hw) {
+    return kind == Kind::FilamentSensor &&
+           PrinterHardware::is_ams_sensor(name, hw, kFilamentHardwareAbsent);
+}
+
 std::vector<Discovered> discovered_items(const PrinterDiscovery& hw) {
     std::vector<Discovered> out;
     auto add = [&out](const std::string& name, Kind kind) {
@@ -113,8 +118,7 @@ std::vector<Discovered> discovered_items(const PrinterDiscovery& hw) {
             if (!kind) {
                 continue;
             }
-            if (*kind == Kind::FilamentSensor &&
-                PrinterHardware::is_ams_sensor(name, hw, kFilamentHardwareAbsent)) {
+            if (is_ams_owned(name, *kind, hw)) {
                 continue;
             }
             add(name, *kind);
@@ -306,7 +310,8 @@ std::vector<std::string> Inventory::record_discovery(const std::vector<Discovere
 }
 
 std::vector<Item> Inventory::classify(const std::vector<Discovered>& present,
-                                      const std::vector<std::string>& in_use) const {
+                                      const std::vector<std::string>& in_use,
+                                      const PrinterDiscovery& hw) const {
     std::vector<Item> out;
     auto state_for = [&](const std::string& name) -> std::optional<State> {
         const auto s = stored(name);
@@ -349,6 +354,10 @@ std::vector<Item> Inventory::classify(const std::vector<Discovered>& present,
         const auto kind = kind_of(name);
         const auto state = state_for(name);
         if (!kind || !state || *state == State::New) {
+            continue;
+        }
+        // Discovery never lists an AMS-owned sensor, so a stored one is not gone.
+        if (is_ams_owned(name, *kind, hw)) {
             continue;
         }
         out.push_back({name, *kind, *state, false});

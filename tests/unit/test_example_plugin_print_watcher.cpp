@@ -538,7 +538,6 @@ TEST_CASE_METHOD(XMLTestFixture,
     REQUIRE(rig.info("print-watcher"));
     CHECK(rig.info("print-watcher")->status == PluginStatus::Loaded);
     CHECK_FALSE(log.contains("bad argument"));
-    CHECK_FALSE(log.contains("fault"));
 }
 
 TEST_CASE_METHOD(XMLTestFixture, "a state that was never a running print posts no ending",

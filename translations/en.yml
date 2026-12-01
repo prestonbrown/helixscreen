@@ -63,6 +63,7 @@ translations:
   "Both belts": "Both belts"
   "Cutter Calibration": "Cutter Calibration"
   "Find the filament cutter's position": "Find the filament cutter's position"
+  Let any browser on your network control this screen. Web Setup still needs the code.: Let any browser on your network control this screen. Web Setup still needs the code.
   Let it cool, lower run_current for {1} or improve the cooling over the drivers, then restart the firmware.: Let it cool, lower run_current for {1} or improve the cooling over the drivers, then restart the firmware.
   "Let the printer's tensioners set the belts": "Let the printer's tensioners set the belts"
   ? The printer homes X and Y if needed, then drives the toolhead into the cutter to find its position. Unload the filament and clear the bed first.
@@ -489,6 +490,8 @@ translations:
   Another update is already running: Another update is already running
   Any notes...: Any notes...
   Any other material: Any other material
+  ? Anyone who can reach this printer on your network will be able to control its screen from a web browser, without entering a code.
+  : Anyone who can reach this printer on your network will be able to control its screen from a web browser, without entering a code.
   App Background: App Background
   App startup encountered an error. Some features may be unavailable.: App startup encountered an error. Some features may be unavailable.
   Appearance: Appearance
@@ -1276,6 +1279,7 @@ translations:
   Continue the print on {}? The printer moves the rest of the print to it, heats it and resumes.: Continue the print on {}? The printer moves the rest of the print to it, heats it and resumes.
   Continue with the remaining steps, or stop the calibration?: Continue with the remaining steps, or stop the calibration?
   Continues from {} on runout: Continues from {} on runout
+  Control Without Pairing Code: Control Without Pairing Code
   Control optional print start features: Control optional print start features
   Control power relays and smart outlets: Control power relays and smart outlets
   Controllable Fans: Controllable Fans
@@ -1408,6 +1412,7 @@ translations:
   Couldn't load spools — tap to retry: Couldn't load spools — tap to retry
   "Couldn't map filament: internal error": "Couldn't map filament: internal error"
   "Couldn't map filament: no temp directory available": "Couldn't map filament: no temp directory available"
+  Couldn't reach the release server, so v%s can't be verified or installed here.: Couldn't reach the release server, so v%s can't be verified or installed here.
   Couldn't save the material name: Couldn't save the material name
   Couldn't save the printer's gate map: Couldn't save the printer's gate map
   Couldn't save to Spoolman. Nothing changed on this printer.: Couldn't save to Spoolman. Nothing changed on this printer.
@@ -5888,7 +5893,9 @@ translations:
   Turn Endless Spool on, then set the Backup Gate: Turn Endless Spool on, then set the Backup Gate
   'Turn LED off when the print ends': 'Turn LED off when the print ends'
   Turn Off: Turn Off
+  Turn Off Code: Turn Off Code
   Turn Off LEDs: Turn Off LEDs
+  Turn Off Pairing Code?: Turn Off Pairing Code?
   Turn Off Toolhead LED: Turn Off Toolhead LED
   Turn Off WiFi?: Turn Off WiFi?
   Turn On: Turn On
@@ -5904,6 +5911,7 @@ translations:
   Turn on the lights your light buttons control: Turn on the lights your light buttons control
   Turn the extruder heater off after a load or unload finishes: Turn the extruder heater off after a load or unload finishes
   Turn the nozzle heater off first: Turn the nozzle heater off first
+  Turn the pairing code off on the printer's own screen.: Turn the pairing code off on the printer's own screen.
   Turn the picture to match how the screen is mounted. Applies after restart.: Turn the picture to match how the screen is mounted. Applies after restart.
   Turn the printer's lights on or off: Turn the printer's lights on or off
   Two belt paths: Two belt paths

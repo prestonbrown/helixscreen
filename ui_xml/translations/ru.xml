@@ -493,6 +493,7 @@
   <translation tag="Another update is already running" ru="Уже выполняется другое обновление"/>
   <translation tag="Any notes..." ru="Заметки..."/>
   <translation tag="Any other material" ru="Любой другой материал"/>
+  <translation tag="Anyone who can reach this printer on your network will be able to control its screen from a web browser, without entering a code." ru="Любой, кто может подключиться к этому принтеру в вашей сети, сможет управлять его экраном из веб-браузера без ввода кода."/>
   <translation tag="App Background" ru="Фон приложения"/>
   <translation tag="App startup encountered an error. Some features may be unavailable." ru="При запуске приложения произошла ошибка. Некоторые функции могут быть недоступны."/>
   <translation tag="Appearance" ru="Внешний вид"/>
@@ -1269,6 +1270,7 @@
   <translation tag="Continue the print on {}? The printer moves the rest of the print to it, heats it and resumes." ru="Продолжить печать на {}? Принтер перенесёт на неё остаток печати, нагреет её и возобновит печать."/>
   <translation tag="Continue with the remaining steps, or stop the calibration?" ru="Продолжить оставшиеся шаги или остановить калибровку?"/>
   <translation tag="Continues from {} on runout" ru="При окончании продолжает с {}"/>
+  <translation tag="Control Without Pairing Code" ru="Управление без кода сопряжения"/>
   <translation tag="Control optional print start features" ru="Управление дополнительными функциями начала печати"/>
   <translation tag="Control power relays and smart outlets" ru="Управление реле и умными розетками"/>
   <translation tag="Controllable Fans" ru="Управляемые вентиляторы"/>
@@ -1361,6 +1363,7 @@
   <translation tag="Couldn&apos;t load spools — tap to retry" ru="Не удалось загрузить катушки — нажмите, чтобы повторить"/>
   <translation tag="Couldn&apos;t map filament: internal error" ru="Не удалось сопоставить филамент: внутренняя ошибка"/>
   <translation tag="Couldn&apos;t map filament: no temp directory available" ru="Не удалось сопоставить филамент: нет доступной временной директории"/>
+  <translation tag="Couldn&apos;t reach the release server, so v%s can&apos;t be verified or installed here." ru="Не удалось связаться с сервером выпусков, поэтому v%s нельзя здесь проверить или установить."/>
   <translation tag="Couldn&apos;t save the material name" ru="Не удалось сохранить название материала"/>
   <translation tag="Couldn&apos;t save the printer&apos;s gate map" ru="Не удалось сохранить карту шлюзов принтера"/>
   <translation tag="Couldn&apos;t save to Spoolman. Nothing changed on this printer." ru="Не удалось сохранить в Spoolman. На этом принтере ничего не изменено."/>
@@ -2764,6 +2767,7 @@
   <translation tag="Length of the cooling tube section" ru="Длина участка трубки охлаждения"/>
   <translation tag="Length:" ru="Длина:"/>
   <translation tag="Let a browser tap and drag on this screen" ru="Разрешить браузеру нажимать и перетаскивать на этом экране"/>
+  <translation tag="Let any browser on your network control this screen. Web Setup still needs the code." ru="Разрешить любому браузеру в сети управлять этим экраном. Для Web Setup код по-прежнему нужен."/>
   <translation tag="Let it cool, lower run_current for {1} or improve the cooling over the drivers, then restart the firmware." ru="Дайте ему остыть, уменьшите run_current для {1} или улучшите охлаждение драйверов, затем перезапустите прошивку."/>
   <translation tag="Let the printer&apos;s tensioners set the belts" ru="Натяжители принтера сами настроят ремни"/>
   <translation tag="Let&apos;s take a quick tour so you can find things fast." ru="Давайте устроим краткий тур, чтобы вы могли быстро находить всё нужное."/>
@@ -5758,7 +5762,9 @@
   <translation tag="Turn Endless Spool on, then set the Backup Gate" ru="Включите бесконечную катушку, затем задайте резервный шлюз"/>
   <translation tag="Turn LED off when the print ends" ru="Выключать светодиод по окончании печати"/>
   <translation tag="Turn Off" ru="Выключить"/>
+  <translation tag="Turn Off Code" ru="Отключить код"/>
   <translation tag="Turn Off LEDs" ru="Выключить LED"/>
+  <translation tag="Turn Off Pairing Code?" ru="Отключить код сопряжения?"/>
   <translation tag="Turn Off Toolhead LED" ru="Выключить LED печатающей головки"/>
   <translation tag="Turn Off WiFi?" ru="Выключить WiFi?"/>
   <translation tag="Turn On" ru="Включить"/>
@@ -5774,6 +5780,7 @@
   <translation tag="Turn on the lights your light buttons control" ru="Включает свет, которым управляют кнопки света"/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" ru="Выключать нагреватель экструдера после загрузки или выгрузки"/>
   <translation tag="Turn the nozzle heater off first" ru="Сначала выключите нагреватель сопла"/>
+  <translation tag="Turn the pairing code off on the printer&apos;s own screen." ru="Отключите код сопряжения на экране самого принтера."/>
   <translation tag="Turn the picture to match how the screen is mounted. Applies after restart." ru="Поворачивает изображение в соответствии с положением экрана. Применяется после перезапуска."/>
   <translation tag="Turn the printer&apos;s lights on or off" ru="Включить или выключить подсветку"/>
   <translation tag="Two belt paths" ru="Два пути ремней"/>

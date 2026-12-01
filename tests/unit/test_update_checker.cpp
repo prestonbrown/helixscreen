@@ -641,6 +641,7 @@ TEST_CASE("The Android app has no release asset and is never refused for lacking
                                           release_asset_keys("android", Board::Generic)));
     CHECK(info.version == "1.0.6");
     CHECK(info.download_url.empty());
+    info.signature_verified = true; // as the signed manifest read marks it
 
     const auto android_keys = release_asset_keys("android", Board::Generic);
     CHECK(helix::release_has_build_for(info, android_keys));
@@ -711,6 +712,8 @@ TEST_CASE("A release with no asset for this board is refused, never given anothe
 
         UpdateChecker::ReleaseInfo with_asset = from_manifest;
         with_asset.download_url = "https://r/mips.zip";
+        with_asset.signature_verified = true;
+        with_asset.sha256 = "mm";
         auto up = helix::decide_check_outcome("1.0.4", with_asset);
         CHECK(up.status == UpdateChecker::Status::UpdateAvailable);
         CHECK_FALSE(up.is_downgrade);
@@ -742,6 +745,8 @@ TEST_CASE("a release with this board's legacy asset is offered normally",
 
     CHECK(release.download_url.find("helixscreen-k1-v1.0.5.tar.gz") != std::string::npos);
     CHECK(helix::release_has_build_for_this_board(release));
+    release.signature_verified = true; // as a signed manifest naming the same asset
+    release.sha256 = "kk";
     CHECK(helix::decide_check_outcome("1.0.4", release).status ==
           UpdateChecker::Status::UpdateAvailable);
 }
@@ -776,6 +781,63 @@ TEST_CASE("an armv7 build updates to its own board's package and never the other
         REQUIRE(helix::parse_github_release(ad5m_only, release, error,
                                             helix::platform::release_asset_keys("armv7", board)));
         CHECK(release.download_url.empty());
+    }
+}
+
+TEST_CASE("a release only GitHub announces is refused at the check, never offered for install",
+          "[update_checker][signature][2235]") {
+    // A printer that reaches GitHub but not the release server: the GitHub fallback finds
+    // the newer release with a download for this board, but no signature vouches for it.
+    const std::vector<std::string> pi{"pi"};
+    UpdateChecker::ReleaseInfo github;
+    std::string error;
+    REQUIRE(helix::parse_github_release(R"({"tag_name": "v1.0.5", "assets": [)" +
+                                            asset_json("helixscreen-pi.zip") + R"(]})",
+                                        github, error, pi));
+    REQUIRE_FALSE(github.download_url.empty());
+    REQUIRE_FALSE(github.signature_verified);
+
+    const auto newer = helix::decide_check_outcome("1.0.4", github, pi);
+    CHECK(newer.status == UpdateChecker::Status::Error);
+    CHECK(newer.refusal == helix::CheckRefusal::Unverified);
+    const auto older = helix::decide_check_outcome("1.1.0", github, pi);
+    CHECK(older.status == UpdateChecker::Status::Error);
+    CHECK_FALSE(older.is_downgrade);
+    CHECK(helix::decide_check_outcome("1.0.5", github, pi).status ==
+          UpdateChecker::Status::UpToDate);
+
+    // Signed but with no hash for the download: start_download() refuses it too.
+    UpdateChecker::ReleaseInfo signed_release = github;
+    signed_release.signature_verified = true;
+    CHECK(helix::decide_check_outcome("1.0.4", signed_release, pi).refusal ==
+          helix::CheckRefusal::Unverified);
+
+    signed_release.sha256 = "0000000000000000000000000000000000000000000000000000000000000001";
+    const auto offered = helix::decide_check_outcome("1.0.4", signed_release, pi);
+    CHECK(offered.status == UpdateChecker::Status::UpdateAvailable);
+    CHECK(offered.refusal == helix::CheckRefusal::None);
+
+    SECTION("the row names the version and the unreachable release server") {
+        auto& checker = UpdateChecker::instance();
+        checker.clear_cache();
+        checker.init();
+        UpdateChecker::ReleaseInfo board_release;
+        board_release.version = "99.0.0";
+        board_release.tag_name = "v99.0.0";
+        board_release.download_url = "https://github.com/x/helixscreen-this-board.zip";
+        REQUIRE(helix::release_has_build_for_this_board(board_release));
+
+        UpdateCheckerTestAccess::report_fetched_release(checker, board_release, "1.0.4");
+        helix::ui::UpdateQueue::instance().drain();
+
+        CHECK(lv_subject_get_int(checker.status_subject()) ==
+              static_cast<int>(UpdateChecker::Status::Error));
+        const std::string shown = lv_subject_get_string(checker.version_text_subject());
+        CHECK(shown.find("release server") != std::string::npos);
+        CHECK(shown.find("v99.0.0") != std::string::npos);
+        CHECK(std::string(lv_subject_get_string(checker.new_version_subject())).empty());
+        checker.clear_cache();
+        checker.shutdown();
     }
 }
 
@@ -4163,7 +4225,9 @@ TEST_CASE("UpdateChecker do_install refuses a worker whose download was cancelle
     REQUIRE(
         wait_until_true([&] { return !checker.download_in_flight(); }, std::chrono::seconds(5)));
     UpdateCheckerTestAccess::do_install_as(checker, live, tarball);
-    helix::ui::UpdateQueue::instance().drain();
+    // A worker's report is two hops on the queue: the worker's, then the
+    // subject update it defers. One pass leaves the second hop queued.
+    helix::ui::UpdateQueue::instance().drain_until_empty();
     REQUIRE(checker.get_download_status() == UpdateChecker::DownloadStatus::Error);
     REQUIRE(checker.get_download_error() == "Test mode never runs the installer");
 
@@ -4175,7 +4239,7 @@ TEST_CASE("UpdateChecker do_install refuses a worker whose download was cancelle
         wait_until_true([&] { return !checker.download_in_flight(); }, std::chrono::seconds(5)));
     checker.cancel_download();
     UpdateCheckerTestAccess::do_install_as(checker, cancelled, tarball);
-    helix::ui::UpdateQueue::instance().drain();
+    helix::ui::UpdateQueue::instance().drain_until_empty();
     CHECK(checker.get_download_status() == UpdateChecker::DownloadStatus::Idle);
     CHECK(checker.get_download_error().empty());
 }

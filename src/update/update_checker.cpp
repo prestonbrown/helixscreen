@@ -749,6 +749,29 @@ std::string no_build_message(const std::string& version, const std::string& boar
     return buf;
 }
 
+std::string unverified_release_message(const std::string& version) {
+    char buf[256];
+    std::snprintf(buf, sizeof(buf),
+                  lv_tr("Couldn't reach the release server, so v%s can't be verified or "
+                        "installed here."),
+                  version.c_str());
+    return buf;
+}
+
+CheckRefusal check_refusal(const UpdateChecker::ReleaseInfo& info,
+                           const std::vector<std::string>& asset_keys) {
+    if (!release_has_build_for(info, asset_keys))
+        return CheckRefusal::NoBuild;
+    // start_download() refuses what release_is_verified() refuses, so it is never offered:
+    // the GitHub fallback can name a version, never make it installable. A build with no
+    // asset keys installs outside the release assets and has no hash to check, so for it
+    // the signature alone decides.
+    const bool verified = asset_keys.empty() ? info.signature_verified : release_is_verified(info);
+    if (!verified)
+        return CheckRefusal::Unverified;
+    return CheckRefusal::None;
+}
+
 CheckOutcome decide_check_outcome(const std::string& installed,
                                   const UpdateChecker::ReleaseInfo& info) {
     return decide_check_outcome(installed, info, this_build_release_asset_keys());
@@ -763,9 +786,10 @@ CheckOutcome decide_check_outcome(const std::string& installed,
         out.is_downgrade = true;
         [[fallthrough]];
     case ChannelVersionRelation::Newer:
-        // A release offered with nothing this board can install is refused up
-        // front, rather than as a dead Install button.
-        if (release_has_build_for(info, asset_keys)) {
+        // A release this board cannot install is refused up front, rather than as
+        // an Install button that fails.
+        out.refusal = check_refusal(info, asset_keys);
+        if (out.refusal == CheckRefusal::None) {
             out.status = UpdateChecker::Status::UpdateAvailable;
         } else {
             out.status = UpdateChecker::Status::Error;
@@ -1053,12 +1077,22 @@ void UpdateChecker::render_version_text() {
     case Status::UpToDate:
         lv_subject_set_string(&version_text_subject_, lv_tr("Up to date"));
         return;
-    case Status::Error:
-        snprintf(version_text_buf_, sizeof(version_text_buf_), lv_tr("Error: %s"),
-                 shown_.no_build_for_board
-                     ? no_build_message(shown_.version, this_board_display_name()).c_str()
-                     : shown_.error.c_str());
+    case Status::Error: {
+        std::string reason;
+        switch (shown_.refusal) {
+        case helix::CheckRefusal::NoBuild:
+            reason = no_build_message(shown_.version, this_board_display_name());
+            break;
+        case helix::CheckRefusal::Unverified:
+            reason = unverified_release_message(shown_.version);
+            break;
+        case helix::CheckRefusal::None:
+            reason = shown_.error;
+            break;
+        }
+        snprintf(version_text_buf_, sizeof(version_text_buf_), lv_tr("Error: %s"), reason.c_str());
         break;
+    }
     case Status::Idle:
         lv_subject_set_string(&version_text_subject_,
                               fmt::format(lv_tr("Version {}"), HELIX_VERSION).c_str());
@@ -4676,10 +4710,18 @@ void UpdateChecker::report_fetched_release(ReleaseInfo info, const std::string& 
     case Status::Error:
         // The user-visible text is composed on the main thread; this one is the
         // untranslated diagnostic that lands in logs and bundles.
-        spdlog::warn("[UpdateChecker] Release {} has no build for {}", info.version,
-                     describe_asset_keys(this_build_release_asset_keys()));
-        report_result(Status::Error, info,
-                      "no build for " + this_board_display_name() + " in v" + info.version);
+        if (outcome.refusal == helix::CheckRefusal::Unverified) {
+            spdlog::warn("[UpdateChecker] v{} was found only through the GitHub fallback; no "
+                         "signed manifest vouches for it, so it is not offered",
+                         info.version);
+            report_result(Status::Error, info,
+                          "v" + info.version + " unverified: release server unreachable");
+        } else {
+            spdlog::warn("[UpdateChecker] Release {} has no build for {}", info.version,
+                         describe_asset_keys(this_build_release_asset_keys()));
+            report_result(Status::Error, info,
+                          "no build for " + this_board_display_name() + " in v" + info.version);
+        }
         break;
     default:
         spdlog::info("[UpdateChecker] Already up to date ({})", current_version);
@@ -4713,34 +4755,36 @@ void UpdateChecker::report_result(Status status, std::optional<ReleaseInfo> info
     }
 
     spdlog::debug("[UpdateChecker] Dispatching to LVGL thread");
-    async_lifetime_.defer(
-        "UpdateChecker::do_check_complete", [this, callback, status, info, error]() {
-            spdlog::debug("[UpdateChecker] Executing on LVGL thread");
+    async_lifetime_.defer("UpdateChecker::do_check_complete", [this, callback, status, info,
+                                                               error]() {
+        spdlog::debug("[UpdateChecker] Executing on LVGL thread");
 
-            if (subjects_initialized_) {
-                lv_subject_set_int(&status_subject_, static_cast<int>(status));
+        if (subjects_initialized_) {
+            lv_subject_set_int(&status_subject_, static_cast<int>(status));
 
-                if (status == Status::UpdateAvailable && info) {
-                    shown_ = {status, info->version, info->is_downgrade, ""};
-                    render_version_text();
-                    lv_subject_set_string(&new_version_subject_, info->version.c_str());
-                } else if (status == Status::UpToDate) {
-                    shown_ = {status, "", false, ""};
-                    render_version_text();
-                    lv_subject_set_string(&new_version_subject_, "");
-                } else if (status == Status::Error) {
-                    // An Error carrying a release means the release is the problem:
-                    // it has no build for this board.
-                    const bool no_build = info && !release_has_build_for_this_board(*info);
-                    shown_ = {status, no_build ? info->version : "", false, no_build ? "" : error,
-                              no_build};
-                    render_version_text();
-                    lv_subject_set_string(&new_version_subject_, "");
-                }
+            if (status == Status::UpdateAvailable && info) {
+                shown_ = {status, info->version, info->is_downgrade, ""};
+                render_version_text();
+                lv_subject_set_string(&new_version_subject_, info->version.c_str());
+            } else if (status == Status::UpToDate) {
+                shown_ = {status, "", false, ""};
+                render_version_text();
+                lv_subject_set_string(&new_version_subject_, "");
+            } else if (status == Status::Error) {
+                // An Error carrying a release means the release is the problem: the
+                // check refused it.
+                const auto refusal = info ? check_refusal(*info, this_build_release_asset_keys())
+                                          : CheckRefusal::None;
+                const bool refused = refusal != CheckRefusal::None;
+                shown_ = {status, refused ? info->version : "", false, refused ? "" : error,
+                          refusal};
+                render_version_text();
+                lv_subject_set_string(&new_version_subject_, "");
             }
+        }
 
-            if (callback) {
-                callback(status, info);
-            }
-        });
+        if (callback) {
+            callback(status, info);
+        }
+    });
 }

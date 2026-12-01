@@ -40,6 +40,8 @@ HelixScreen also checks by itself, about 15 seconds after it starts and then onc
 
 If the newest release on your channel has no build for your printer, the row says so instead of offering an install, for example "v1.0.5 has no build for the FlashForge Creator 5 Pro, so it can't be installed here. Pick a channel with a newer release."
 
+If your printer can't reach the release server but can reach GitHub, HelixScreen can still see that a newer version exists, but it can't check that version's signature. The row then reads "Couldn't reach the release server, so v1.2.0 can't be verified or installed here." and no install is offered. Check that the printer can open `https://releases.helixscreen.org`; some networks and regions block or throttle it.
+
 
 If there's a new version, a dialog walks you through installing it:
 

@@ -457,6 +457,7 @@
   <translation tag="Another update is already running" zh="另一个更新正在进行"/>
   <translation tag="Any notes..." zh="备注..."/>
   <translation tag="Any other material" zh="其他所有材料"/>
+  <translation tag="Anyone who can reach this printer on your network will be able to control its screen from a web browser, without entering a code." zh="网络中任何能访问此打印机的人都可以通过网页浏览器控制其屏幕，无需输入配对码。"/>
   <translation tag="App Background" zh="应用背景"/>
   <translation tag="App startup encountered an error. Some features may be unavailable." zh="应用程序启动时遇到错误。某些功能可能不可用。"/>
   <translation tag="Appearance" zh="外观"/>
@@ -1224,6 +1225,7 @@
   <translation tag="Continue the print on {}? The printer moves the rest of the print to it, heats it and resumes." zh="在{}上继续打印？打印机会将剩余打印转到该工具头，加热后继续。"/>
   <translation tag="Continue with the remaining steps, or stop the calibration?" zh="继续剩余步骤，还是停止校准？"/>
   <translation tag="Continues from {} on runout" zh="用尽时从{}继续"/>
+  <translation tag="Control Without Pairing Code" zh="无需配对码即可控制"/>
   <translation tag="Control optional print start features" zh="控制可选的打印启动功能"/>
   <translation tag="Control power relays and smart outlets" zh="控制电源继电器和智能插座"/>
   <translation tag="Controllable Fans" zh="可控风扇"/>
@@ -1316,6 +1318,7 @@
   <translation tag="Couldn&apos;t load spools — tap to retry" zh="无法加载料盘 — 点按重试"/>
   <translation tag="Couldn&apos;t map filament: internal error" zh="无法映射耗材：内部错误"/>
   <translation tag="Couldn&apos;t map filament: no temp directory available" zh="无法映射耗材：没有可用的临时目录"/>
+  <translation tag="Couldn&apos;t reach the release server, so v%s can&apos;t be verified or installed here." zh="无法连接发布服务器，因此无法在此验证或安装 v%s。"/>
   <translation tag="Couldn&apos;t save the material name" zh="无法保存材料名称"/>
   <translation tag="Couldn&apos;t save the printer&apos;s gate map" zh="无法保存打印机的通道映射"/>
   <translation tag="Couldn&apos;t save to Spoolman. Nothing changed on this printer." zh="无法保存到 Spoolman。此打印机上未做任何更改。"/>
@@ -2716,6 +2719,7 @@
   <translation tag="Length of the cooling tube section" zh="冷却管段的长度"/>
   <translation tag="Length:" zh="长度："/>
   <translation tag="Let a browser tap and drag on this screen" zh="允许浏览器在此屏幕上点击和拖动"/>
+  <translation tag="Let any browser on your network control this screen. Web Setup still needs the code." zh="允许网络中的任何浏览器控制此屏幕。Web Setup 仍需要配对码。"/>
   <translation tag="Let it cool, lower run_current for {1} or improve the cooling over the drivers, then restart the firmware." zh="请等待冷却，降低 {1} 的 run_current 或改善驱动散热，然后重启固件。"/>
   <translation tag="Let the printer&apos;s tensioners set the belts" zh="由打印机的张紧器调整皮带"/>
   <translation tag="Let&apos;s take a quick tour so you can find things fast." zh="让我们快速浏览一下，帮助您快速找到所需内容。"/>
@@ -5692,7 +5696,9 @@
   <translation tag="Turn Endless Spool on, then set the Backup Gate" zh="请先开启无限料盘，再设置备用通道"/>
   <translation tag="Turn LED off when the print ends" zh="打印结束时关闭 LED"/>
   <translation tag="Turn Off" zh="关闭"/>
+  <translation tag="Turn Off Code" zh="关闭配对码"/>
   <translation tag="Turn Off LEDs" zh="关闭 LED"/>
+  <translation tag="Turn Off Pairing Code?" zh="关闭配对码？"/>
   <translation tag="Turn Off Toolhead LED" zh="关闭工具头 LED"/>
   <translation tag="Turn Off WiFi?" zh="关闭 WiFi？"/>
   <translation tag="Turn On" zh="开启"/>
@@ -5708,6 +5714,7 @@
   <translation tag="Turn on the lights your light buttons control" zh="开启灯光按钮所控制的灯光"/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" zh="加载或卸载完成后关闭挤出机加热器"/>
   <translation tag="Turn the nozzle heater off first" zh="请先关闭喷嘴加热器"/>
+  <translation tag="Turn the pairing code off on the printer&apos;s own screen." zh="请在打印机本身的屏幕上关闭配对码。"/>
   <translation tag="Turn the picture to match how the screen is mounted. Applies after restart." zh="旋转画面以匹配屏幕的安装方向。重启后生效。"/>
   <translation tag="Turn the printer&apos;s lights on or off" zh="开启或关闭打印机灯光"/>
   <translation tag="Two belt paths" zh="两条皮带路径"/>
