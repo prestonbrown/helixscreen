@@ -119,3 +119,23 @@ def test_live_extras_names_an_addon_a_hidden_language_and_a_readonly_miscount(tm
     assert any("weblate.cleanup.generic" in m for m in found)
     assert any("en_GB" in m for m in found)
     assert any("read-only" in m for m in found)
+
+
+def test_fetch_follows_next_to_the_last_page():
+    import io
+    pages = {
+        "u1": {"results": [{"code": "a"}], "next": "u2"},
+        "u2": {"results": [{"code": "b"}], "next": None},
+    }
+
+    class Reply(io.StringIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    def opener(url, timeout):
+        return Reply(json.dumps(pages[url]))
+
+    assert component.fetch("u1", opener) == [{"code": "a"}, {"code": "b"}]

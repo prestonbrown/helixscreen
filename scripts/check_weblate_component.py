@@ -136,11 +136,18 @@ def live_extras(root: Path, cfg: dict, live: dict, languages: list, statistics: 
     return messages
 
 
-def fetch(url: str):
-    """The decoded JSON of an anonymous GET; the paged endpoints return {"results": [...]}."""
-    with urllib.request.urlopen(url, timeout=30) as response:
-        data = json.load(response)
-    return data["results"] if isinstance(data, dict) and "results" in data else data
+def fetch(url: str, opener=urllib.request.urlopen):
+    """The decoded JSON of an anonymous GET. A paged endpoint ({"results", "next"}) is
+    followed to its last page and returns every row."""
+    rows = []
+    while url:
+        with opener(url, timeout=30) as response:
+            data = json.load(response)
+        if not isinstance(data, dict) or "results" not in data:
+            return data
+        rows += data["results"]
+        url = data.get("next")
+    return rows
 
 
 def main() -> int:
