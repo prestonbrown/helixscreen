@@ -1083,7 +1083,7 @@ class UpdateChecker {
         int timeout_seconds = 0;
         uint32_t complete_hold_ms = 0;
         uint32_t restart_hold_ms = 0;
-        uint32_t restart_marshal_timeout_ms = 0;
+        uint32_t restart_marshal_timeout_ms = 5000;
         bool stop_after_arm_for_test = false;
         std::function<bool()> machine_busy_hook;
     };

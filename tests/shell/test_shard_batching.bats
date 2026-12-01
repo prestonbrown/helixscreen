@@ -169,13 +169,13 @@ token_of() { # <shard> <output>
 }
 
 @test "a shard that only a loaded host starves gets the stretched budget" {
-    HANG_SECS=3 HANG_SHARD=2 run sweep 3 SHARD_TIMEOUT=2
+    HANG_SHARD=2 run sweep 3 SHARD_TIMEOUT=4
     [ "$status" -ne 0 ]
     contains "Shard 2 failed (exit 124)" "$output"
 
-    HANG_SECS=3 HELIX_SHARD_HOST_LOAD=11700 HELIX_SHARD_HOST_CORES=72 HANG_SHARD=2 run sweep 3 SHARD_TIMEOUT=2
+    HELIX_SHARD_HOST_LOAD=11700 HELIX_SHARD_HOST_CORES=72 HANG_SHARD=2 run sweep 3 SHARD_TIMEOUT=4
     [ "$status" -eq 0 ]
-    contains "stretches it to 4s" "$output"
+    contains "stretches it to 7s" "$output"
 }
 
 @test "the triage's budgets stretch with the shard's" {
