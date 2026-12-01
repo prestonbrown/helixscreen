@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "../test_helpers/config_dir_guard.h"
 #include "../test_helpers/mock_config_storage.h"
+#include "../test_helpers/sample_checks.h"
 #include "../test_helpers/scoped_runtime_config.h"
 #include "../test_helpers/unique_temp_dir.h"
 #include "config.h"
@@ -216,17 +217,18 @@ TEST_CASE("small-footprint storage keeps a 4-printer K-Touch settings.json insid
         after.load();
         CAPTURE(id);
         REQUIRE(before.entries().size() == after.entries().size());
+        helix::test::SampleChecks samples;
         for (const auto& e : before.entries()) {
-            CAPTURE(e.id);
             auto it = std::find_if(after.entries().begin(), after.entries().end(),
                                    [&](const auto& a) { return a.id == e.id; });
-            REQUIRE(it != after.entries().end());
-            REQUIRE(it->enabled == e.enabled);
-            REQUIRE(it->col == e.col);
-            REQUIRE(it->row == e.row);
-            REQUIRE(it->colspan == e.colspan);
-            REQUIRE(it->rowspan == e.rowspan);
+            SAMPLE_REQUIRE(samples, it != after.entries().end(), e.id);
+            SAMPLE_REQUIRE(samples, it->enabled == e.enabled, e.id);
+            SAMPLE_REQUIRE(samples, it->col == e.col, e.id);
+            SAMPLE_REQUIRE(samples, it->row == e.row, e.id);
+            SAMPLE_REQUIRE(samples, it->colspan == e.colspan, e.id);
+            SAMPLE_REQUIRE(samples, it->rowspan == e.rowspan, e.id);
         }
+        samples.done(6 * before.entries().size());
     }
 
     reread.clear_path();

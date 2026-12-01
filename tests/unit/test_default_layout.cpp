@@ -2411,6 +2411,9 @@ TEST_CASE("default_layout: a printer that is not a tool changer gets the layout 
     CapabilitySnapshot open_no_ams = open;
     open_no_ams.subjects["ams_slot_count"] = 0;
 
+    helix::test::SampleChecks samples;
+    std::size_t resolutions = 0;
+    std::size_t entries = 0;
     for (const auto& g : helix::test::kMeasuredGrids) {
         LayoutTypeGuard layout_type(g.panel_w, g.panel_h);
         const std::vector<std::string> chain = helix::LayoutManager::instance().variant_chain();
@@ -2421,19 +2424,22 @@ TEST_CASE("default_layout: a printer that is not a tool changer gets the layout 
                 layout, nullptr, kBpNames[bp], g.cols, g.rows, chain, "", *caps);
             const ResolvedDefault before = helix::layout::resolve_default_layout(
                 baseline, nullptr, kBpNames[bp], g.cols, g.rows, chain, "", *caps);
-            REQUIRE(now.ok);
-            REQUIRE(now.placed.size() == before.placed.size());
+            SAMPLE_REQUIRE(samples, now.ok, g.name);
+            SAMPLE_REQUIRE(samples, now.placed.size() == before.placed.size(), g.name);
+            resolutions++;
             for (size_t i = 0; i < now.placed.size(); ++i) {
                 const auto& a = now.placed[i];
                 const auto& b = before.placed[i];
                 INFO("entry " << i << ": " << a.id << " vs " << b.id);
-                CHECK(a.id == b.id);
-                CHECK(a.col == b.col);
-                CHECK(a.row == b.row);
-                CHECK(a.colspan == b.colspan);
-                CHECK(a.rowspan == b.rowspan);
-                CHECK(a.config == b.config);
+                SAMPLE_CHECK(samples, a.id == b.id, g.name);
+                SAMPLE_CHECK(samples, a.col == b.col, g.name);
+                SAMPLE_CHECK(samples, a.row == b.row, g.name);
+                SAMPLE_CHECK(samples, a.colspan == b.colspan, g.name);
+                SAMPLE_CHECK(samples, a.rowspan == b.rowspan, g.name);
+                SAMPLE_CHECK(samples, a.config == b.config, g.name);
+                entries++;
             }
         }
     }
+    samples.done(2 * resolutions + 6 * entries);
 }

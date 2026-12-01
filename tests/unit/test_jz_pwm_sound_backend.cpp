@@ -3,6 +3,7 @@
 #include "../test_helpers/sample_checks.h"
 #include "jz_pwm_sound_backend.h"
 #include "note_event.h"
+#include "test_helpers/sample_checks.h"
 #include "test_helpers/scoped_board.h"
 
 #include <cmath>
@@ -112,12 +113,16 @@ TEST_CASE("render: every word is a whole period with in-range halves", "[sound][
     auto words = jz_pwm_render_step(&e, 1, p);
     REQUIRE_FALSE(words.empty());
     const long period = (long)(p.clock_hz / p.carrier_hz);
+    helix::test::SampleChecks samples;
+    size_t index = 0;
     for (uint32_t w : words) {
-        REQUIRE(active_of(w) >= 1);
-        REQUIRE(active_of(w) <= period - 1);
+        SAMPLE_REQUIRE(samples, active_of(w) >= 1, index);
+        SAMPLE_REQUIRE(samples, active_of(w) <= period - 1, index);
         // halves always sum to exactly one period word
-        REQUIRE(active_of(w) + inactive_of(w) == period);
+        SAMPLE_REQUIRE(samples, active_of(w) + inactive_of(w) == period, index);
+        index++;
     }
+    samples.done(3 * words.size());
 }
 
 TEST_CASE("render: envelope starts at center duty and deviates later", "[sound][jz]") {

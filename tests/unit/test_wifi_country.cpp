@@ -6,6 +6,7 @@
 // rescan a regulatory domain change triggers.
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/sample_checks.h"
 #include "../test_helpers/wifi_manager_test_access.h"
 #include "../ui_test_utils.h"
 #include "async_lifetime_guard.h"
@@ -42,17 +43,19 @@ TEST_CASE("country table is ISO 3166 alpha-2, unique and round-trips the dropdow
     REQUIRE(country::table_size() == 249);
     std::set<std::string> codes;
     std::set<int> rows;
+    helix::test::SampleChecks samples;
     for (size_t i = 0; i < country::table_size(); ++i) {
         const std::string code = country::table_entry(i).code;
-        CHECK(code.size() == 2);
-        CHECK(codes.insert(code).second);
+        SAMPLE_CHECK(samples, code.size() == 2, code);
+        SAMPLE_CHECK(samples, codes.insert(code).second, code);
         // Every country has exactly one row, after the not-set row at 0.
         const int row = country::dropdown_index(code);
-        CHECK(row >= 1);
-        CHECK(row <= static_cast<int>(country::table_size()));
-        CHECK(rows.insert(row).second);
-        CHECK(country::code_at_dropdown_index(row) == code);
+        SAMPLE_CHECK(samples, row >= 1, code);
+        SAMPLE_CHECK(samples, row <= static_cast<int>(country::table_size()), code);
+        SAMPLE_CHECK(samples, rows.insert(row).second, code);
+        SAMPLE_CHECK(samples, country::code_at_dropdown_index(row) == code, code);
     }
+    samples.done(6 * country::table_size());
     CHECK(country::dropdown_index("") == 0);
     CHECK(country::dropdown_index("00") == 0);
     CHECK(country::code_at_dropdown_index(0).empty());

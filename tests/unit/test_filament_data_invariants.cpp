@@ -812,34 +812,40 @@ TEST_CASE_METHOD(HelixTestFixture, "catalog - identity fields are present and un
     // resolves to whichever loaded first.
     std::set<std::string> cfs_codes;
 
+    helix::test::SampleChecks samples;
+    std::size_t cfs_checked = 0;
     for (const auto* p : all) {
         INFO("product: " << p->id);
         // REQUIRE, not CHECK: front()/back() below are UB on an empty string.
-        REQUIRE_FALSE(p->id.empty());
-        REQUIRE_FALSE(p->brand.empty());
-        REQUIRE_FALSE(p->name.empty());
-        REQUIRE_FALSE(p->type.empty());
+        SAMPLE_REQUIRE(samples, !p->id.empty(), p->id);
+        SAMPLE_REQUIRE(samples, !p->brand.empty(), p->id);
+        SAMPLE_REQUIRE(samples, !p->name.empty(), p->id);
+        SAMPLE_REQUIRE(samples, !p->type.empty(), p->id);
         // No edge whitespace — it survives into settings.json and breaks lookups.
-        CHECK(p->id.front() != ' ');
-        CHECK(p->id.back() != ' ');
-        CHECK(p->brand.front() != ' ');
-        CHECK(p->brand.back() != ' ');
-        CHECK(p->name.front() != ' ');
-        CHECK(p->name.back() != ' ');
-        CHECK(p->type.front() != ' ');
-        CHECK(p->type.back() != ' ');
-        CHECK(ids.insert(p->id).second); // ids are the merge key for the overlay
+        SAMPLE_CHECK(samples, p->id.front() != ' ', p->id);
+        SAMPLE_CHECK(samples, p->id.back() != ' ', p->id);
+        SAMPLE_CHECK(samples, p->brand.front() != ' ', p->id);
+        SAMPLE_CHECK(samples, p->brand.back() != ' ', p->id);
+        SAMPLE_CHECK(samples, p->name.front() != ' ', p->id);
+        SAMPLE_CHECK(samples, p->name.back() != ' ', p->id);
+        SAMPLE_CHECK(samples, p->type.front() != ' ', p->id);
+        SAMPLE_CHECK(samples, p->type.back() != ' ', p->id);
+        // ids are the merge key for the overlay
+        SAMPLE_CHECK(samples, ids.insert(p->id).second, p->id);
         pair_counts[{p->brand, p->name}]++;
         auto cfs = p->codes.find("cfs");
         if (cfs != p->codes.end()) {
-            CHECK(cfs_codes.insert(cfs->second).second);
+            SAMPLE_CHECK(samples, cfs_codes.insert(cfs->second).second, p->id);
+            cfs_checked++;
         }
     }
 
     for (const auto& [key, count] : pair_counts) {
         INFO("duplicate {brand, name}: " << key.first << " / " << key.second << " x" << count);
-        CHECK(count == 1);
+        SAMPLE_CHECK(samples, count == 1, key.second);
     }
+    // 13 checks per product, one more for each CFS code, one per {brand, name} pair.
+    samples.done(all.size() * 13 + cfs_checked + pair_counts.size());
 }
 
 TEST_CASE_METHOD(HelixTestFixture, "catalog - every effective field is fully resolved",
@@ -920,25 +926,27 @@ TEST_CASE_METHOD(HelixTestFixture, "catalog - product temps do not wildly contra
     REQUIRE(!all.empty());
 
     std::set<std::string> notable;
+    helix::test::SampleChecks samples;
 
     for (const auto* p : all) {
         auto base = find_material(p->type);
-        REQUIRE(base.has_value());
-        INFO("product: " << p->id << " (type " << p->type << ")"
-                         << " nozzle " << p->nozzle_min << "-" << p->nozzle_max << " vs type "
-                         << base->nozzle_min << "-" << base->nozzle_max << ", bed " << p->bed_temp
-                         << " vs type " << base->bed_temp);
+        SAMPLE_REQUIRE(samples, base.has_value(), p->id);
+        INFO("product: " << p->id << " (type " << p->type << ")" << " nozzle " << p->nozzle_min
+                         << "-" << p->nozzle_max << " vs type " << base->nozzle_min << "-"
+                         << base->nozzle_max << ", bed " << p->bed_temp << " vs type "
+                         << base->bed_temp);
 
-        CHECK(p->nozzle_min >= base->nozzle_min - kTypeDivergenceTolerance);
-        CHECK(p->nozzle_max <= base->nozzle_max + kTypeDivergenceTolerance);
-        CHECK(p->bed_temp >= base->bed_temp - kTypeDivergenceTolerance);
-        CHECK(p->bed_temp <= base->bed_temp + kTypeDivergenceTolerance);
+        SAMPLE_CHECK(samples, p->nozzle_min >= base->nozzle_min - kTypeDivergenceTolerance, p->id);
+        SAMPLE_CHECK(samples, p->nozzle_max <= base->nozzle_max + kTypeDivergenceTolerance, p->id);
+        SAMPLE_CHECK(samples, p->bed_temp >= base->bed_temp - kTypeDivergenceTolerance, p->id);
+        SAMPLE_CHECK(samples, p->bed_temp <= base->bed_temp + kTypeDivergenceTolerance, p->id);
 
         if (p->nozzle_min < base->nozzle_min - 25 || p->nozzle_max > base->nozzle_max + 25 ||
             std::abs(p->bed_temp - base->bed_temp) > 25) {
             notable.insert(p->id + " (" + p->type + ")");
         }
     }
+    samples.done(all.size() * 5);
 
     WARN("products diverging >25 C from their type's range: " << join(notable));
 }

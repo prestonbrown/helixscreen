@@ -3,6 +3,7 @@
 
 #include "ui_print_select_file_sorter.h"
 
+#include "../test_helpers/sample_checks.h"
 #include "print_file_data.h"
 
 #include "../catch_amalgamated.hpp"
@@ -427,6 +428,7 @@ TEST_CASE("[FileSorter] Duplicate entries survive every column and direction", "
                           SortColumn::PRINT_TIME, SortColumn::FILAMENT};
     const auto directions = {SortDirection::ASCENDING, SortDirection::DESCENDING};
 
+    helix::test::SampleChecks samples;
     for (auto column : columns) {
         for (auto direction : directions) {
             std::vector<PrintFileData> files;
@@ -438,10 +440,11 @@ TEST_CASE("[FileSorter] Duplicate entries survive every column and direction", "
             sorter.set_sort(column, direction);
             sorter.apply_sort(files);
 
-            REQUIRE(files.size() == 200);
+            SAMPLE_REQUIRE(samples, files.size() == 200, files.size());
             for (const auto& f : files) {
-                REQUIRE(f.filename == "same.gcode");
+                SAMPLE_REQUIRE(samples, f.filename == "same.gcode", f.filename);
             }
         }
     }
+    samples.done(columns.size() * directions.size() * (1 + 200));
 }

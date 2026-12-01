@@ -6,6 +6,7 @@
  * @brief Unit tests for color_utils parsing and naming functions
  */
 
+#include "../test_helpers/sample_checks.h"
 #include "color_utils.h"
 
 #include <map>
@@ -317,13 +318,15 @@ TEST_CASE("is_derived_color_name: describe_color's own names", "[color][describe
 }
 
 TEST_CASE("is_derived_color_name accepts every name describe_color gives", "[color][describe]") {
+    helix::test::SampleChecks samples;
     for (uint32_t r = 0; r <= 0xFF; r += 0x11)
         for (uint32_t g = 0; g <= 0xFF; g += 0x11)
             for (uint32_t b = 0; b <= 0xFF; b += 0x11) {
                 const std::string name = helix::describe_color((r << 16) | (g << 8) | b);
                 INFO(name);
-                REQUIRE(helix::is_derived_color_name(name));
+                SAMPLE_REQUIRE(samples, helix::is_derived_color_name(name), name);
             }
+    samples.done(16 * 16 * 16);
 }
 
 // ============================================================================

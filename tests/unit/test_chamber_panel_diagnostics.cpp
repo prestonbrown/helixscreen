@@ -925,6 +925,8 @@ TEST_CASE_METHOD(ChamberOverlayFixture,
     // of scrolling.
     const std::pair<int32_t, int32_t> sizes[] = {{480, 272},  {480, 320}, {800, 480},
                                                  {1024, 600}, {272, 480}, {320, 480}};
+    helix::test::SampleChecks samples;
+    std::size_t visited = 0;
     for (const auto& [w, h] : sizes) {
         CAPTURE(w);
         CAPTURE(h);
@@ -950,7 +952,7 @@ TEST_CASE_METHOD(ChamberOverlayFixture,
                     REQUIRE(card != nullptr);
                     const int32_t content_right =
                         abs_x2(card) - lv_obj_get_style_pad_right(card, LV_PART_MAIN);
-                    check_no_descendant_past_card_content(card, content_right);
+                    check_no_descendant_past_card_content_in(card, content_right, samples, visited);
 
                     if (w > h) {
                         // Vertical fit at every landscape size: the column's
@@ -969,6 +971,8 @@ TEST_CASE_METHOD(ChamberOverlayFixture,
             }
         }
     }
+    REQUIRE(visited > 0);
+    samples.done(visited);
 }
 
 TEST_CASE_METHOD(ChamberOverlayFixture,
@@ -1234,6 +1238,8 @@ TEST_CASE_METHOD(ChamberOverlayFixture,
                  "[chamber][panel][geometry][dryer][1299]") {
     const std::pair<int32_t, int32_t> sizes[] = {{480, 272},  {480, 320}, {800, 480},
                                                  {1024, 600}, {272, 480}, {320, 480}};
+    helix::test::SampleChecks samples;
+    std::size_t visited = 0;
     for (const auto& [w, h] : sizes) {
         CAPTURE(w);
         CAPTURE(h);
@@ -1259,7 +1265,7 @@ TEST_CASE_METHOD(ChamberOverlayFixture,
                 REQUIRE(card != nullptr);
                 const int32_t content_right =
                     abs_x2(card) - lv_obj_get_style_pad_right(card, LV_PART_MAIN);
-                check_no_descendant_past_card_content(card, content_right);
+                check_no_descendant_past_card_content_in(card, content_right, samples, visited);
                 check_no_label_truncated(card);
 
                 if (w > h) {
@@ -1273,6 +1279,8 @@ TEST_CASE_METHOD(ChamberOverlayFixture,
             }
         }
     }
+    REQUIRE(visited > 0);
+    samples.done(visited);
 }
 
 TEST_CASE_METHOD(ChamberOverlayFixture, "chamber dryer Stop drives the controller",

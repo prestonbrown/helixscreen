@@ -446,11 +446,13 @@ TEST_CASE("BedMeshBuffer solid triangle fill", "[bed_mesh]") {
         buf.fill_triangle_solid(100, 5, 90, 15, 110, 15, 255, 0, 0, 255);
 
         // Buffer should still be all zeros
+        helix::test::SampleChecks samples;
         for (int y = 0; y < 20; y++) {
             for (int x = 0; x < 20; x++) {
-                CHECK(buf.pixel_at(x, y)[2] == 0);
+                SAMPLE_CHECK(samples, buf.pixel_at(x, y)[2] == 0, y * 100 + x);
             }
         }
+        samples.done(20 * 20);
     }
 
     SECTION("partially off-screen clips correctly") {
@@ -479,11 +481,14 @@ TEST_CASE("BedMeshBuffer solid triangle fill", "[bed_mesh]") {
         buf2.fill_triangle_solid(25, 25, 15, 5, 5, 25, 255, 0, 0, 255);
 
         // Both should produce identical output
+        helix::test::SampleChecks samples;
         for (int y = 0; y < 30; y++) {
             for (int x = 0; x < 30; x++) {
-                CHECK(buf1.pixel_at(x, y)[2] == buf2.pixel_at(x, y)[2]);
+                SAMPLE_CHECK(samples, buf1.pixel_at(x, y)[2] == buf2.pixel_at(x, y)[2],
+                             y * 100 + x);
             }
         }
+        samples.done(30 * 30);
     }
 }
 

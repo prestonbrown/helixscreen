@@ -85,16 +85,20 @@ TEST_CASE("compiled splash ladder matches the manifest", "[assets][splash][manif
     const json manifest = load_manifest();
     const json& rules = manifest["size_classes"]["splash"];
 
+    helix::test::SampleChecks samples;
     for (int w : probe_axis()) {
         for (int h : probe_axis()) {
             const std::string expected = evaluate<std::string>(rules, w, h, "class");
             INFO("resolution " << w << "x" << h);
-            REQUIRE(std::string(get_splash_3d_size_name(w, h)) == expected);
+            SAMPLE_REQUIRE(samples, std::string(get_splash_3d_size_name(w, h)) == expected,
+                           w * 10000 + h);
             // The 2D logo uses the same ladder, so the two entry points must
             // never disagree about which class a panel is.
-            REQUIRE(std::string(get_splash_size_name(w, h)) == expected);
+            SAMPLE_REQUIRE(samples, std::string(get_splash_size_name(w, h)) == expected,
+                           w * 10000 + h);
         }
     }
+    samples.done(2 * probe_axis().size() * probe_axis().size());
 }
 
 TEST_CASE("manifest thresholds still match the breakpoint ladder", "[assets][splash][manifest]") {
