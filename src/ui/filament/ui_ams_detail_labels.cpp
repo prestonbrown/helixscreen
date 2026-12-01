@@ -790,7 +790,7 @@ void settle_env_pill() {
     }
     lv_area_t c;
     lv_obj_get_coords(container, &c);
-    // The labels' texts and their leaders: the pill stands right of them all.
+    // The labels' texts and their leaders: the pill stands clear of them all.
     lv_area_t keep[2 * kAmsDetailMaxSlots];
     int kept = 0;
     int32_t left = INT32_MIN;
@@ -815,7 +815,7 @@ void settle_env_pill() {
     }
     if (left == INT32_MIN)
         return;
-    const EnvPillRoom room{view, left, theme_manager_get_spacing("space_xs"), keep, kept};
+    const EnvPillRoom room{view, theme_manager_get_spacing("space_xs"), keep, kept};
     const UnitTops unit(art);
     lv_area_t spot;
     const bool over = env_pill_over_unit(
@@ -824,9 +824,7 @@ void settle_env_pill() {
     spdlog::debug("[AmsDetail] Env pill {}x{}: view x {}..{} y {}..{}, labels end {}, unit top "
                   "{} ({}), {}",
                   lv_area_get_width(&home), lv_area_get_height(&home), view.x1, view.x2, view.y1,
-                  view.y2, left,
-                  unit.top_in(left + room.gap + 1, left + room.gap + lv_area_get_width(&home)),
-                  unit.from_image() ? "drawn" : "box",
+                  view.y2, left, unit.top_in(view.x1, view.x2), unit.from_image() ? "drawn" : "box",
                   over ? fmt::format("over the unit at ({}, {})..({}, {})", spot.x1, spot.y1,
                                      spot.x2, spot.y2)
                        : std::string("no room over the unit: at its foot"));

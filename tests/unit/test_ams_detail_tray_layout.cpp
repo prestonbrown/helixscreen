@@ -1966,6 +1966,46 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     CHECK((off_again.x1 == off.x1 && off_again.y1 == off.y1));
 }
 
+TEST_CASE_METHOD(AmsTrayPanelFixture,
+                 "AMS unit view: the environment pill stands right-justified in the labels' row, "
+                 "one label or four",
+                 "[ams][tray][ui_integration][no-jump]") {
+    // 800x480 and 480x272, the sizes with room in the row over an ACE for it.
+    const int size = GENERATE(1, 3);
+    CAPTURE(size);
+    host_at(size);
+    unit_name_ = "ACE 1";
+    build("passive", 4, /*tool_changer=*/false, /*ace=*/true);
+    lv_obj_t* pill = lv_obj_find_by_name(panel_obj_, "env_indicator");
+    REQUIRE(pill != nullptr);
+    const auto settle = [&] {
+        AmsState::instance().sync_from_backend();
+        panel_->refresh_slots();
+        for (int i = 0; i < 6; ++i) {
+            process_lvgl(30);
+            lv_obj_update_layout(test_screen());
+        }
+        REQUIRE_FALSE(lv_obj_is_hidden(pill));
+        lv_area_t a;
+        lv_obj_get_coords(pill, &a);
+        return a;
+    };
+    set_lane_live(0, "PLA");
+    for (int i = 1; i < 4; ++i)
+        set_lane_live(i, nullptr);
+    const lv_area_t one = settle();
+    lv_area_t view;
+    REQUIRE(helix::ui::ams_detail_layout::shown_area(lv_obj_get_parent(pill), view));
+    const int32_t gap = theme_manager_get_spacing("space_xs");
+    CAPTURE(one.x1, one.y1, one.x2, one.y2, view.x2, gap);
+    CHECK(one.x2 == view.x2 - gap);
+    for (int i = 1; i < 4; ++i)
+        set_lane_live(i, "PETG");
+    const lv_area_t four = settle();
+    CAPTURE(four.x1, four.y1);
+    CHECK((four.x1 == one.x1 && four.y1 == one.y1 && four.x2 == one.x2 && four.y2 == one.y2));
+}
+
 TEST_CASE("The room kept over a unit for its labels holds every row it has needed",
           "[ams][tray][no-jump]") {
     namespace at = helix::ui::ams_tray;
@@ -2366,45 +2406,47 @@ TEST_CASE("The environment pill rises clear of what stands below it, and only th
     CHECK(env_pill_lift(pill, {220, 110, 270, 180}, 4, 95) == 5);
 }
 
-TEST_CASE("The environment pill stands over the unit right of its labels, whole, or not at all",
+TEST_CASE("The environment pill stands in the labels' row right-justified, whole, or not at all",
           "[ams][tray]") {
     using helix::ui::ams_detail_layout::env_pill_over_unit;
     using helix::ui::ams_detail_layout::EnvPillRoom;
     // The last label's text and its leader down to the spool, ending at x = 130.
     lv_area_t keep[3] = {{100, 10, 130, 25}, {114, 27, 116, 80}, {0, 0, -1, -1}};
-    EnvPillRoom room{{0, 0, 300, 200}, 130, 4, keep, 2};
+    EnvPillRoom room{{0, 0, 300, 200}, 4, keep, 2};
     const auto at = [](int32_t top) { return [top](int32_t, int32_t) { return top; }; };
     lv_area_t out{};
-    // A gap right of the labels, its foot a gap above the unit in its columns.
-    REQUIRE(env_pill_over_unit(40, 30, room, at(90), out));
-    CHECK(out.x1 == 135);
-    CHECK(out.x2 == 174);
-    CHECK(out.y2 == 85);
-    CHECK(out.y1 == 56);
-    // The unit's own outline in the pill's columns sets its foot.
-    int32_t asked_x1 = 0, asked_x2 = 0;
+    // Its right edge a gap inside the view's, its foot a gap above the unit's highest point.
+    int32_t asked_x1 = -1, asked_x2 = -1;
     REQUIRE(env_pill_over_unit(
         40, 30, room,
         [&](int32_t x1, int32_t x2) {
             asked_x1 = x1;
             asked_x2 = x2;
-            return 60;
+            return 90;
         },
         out));
-    CHECK(asked_x1 == 135);
-    CHECK(asked_x2 == 174);
-    CHECK(out.y2 == 55);
-    // Past the view's right edge, above its top, over a keep-out, or over nothing drawn: no
-    // room there.
+    CHECK((out.x1 == 257 && out.x2 == 296 && out.y1 == 56 && out.y2 == 85));
+    CHECK((asked_x1 == 0 && asked_x2 == 300));
+    // Labels coming or going leave it where it is.
+    room.keep_out_n = 0;
+    lv_area_t alone{};
+    REQUIRE(env_pill_over_unit(40, 30, room, at(90), alone));
+    CHECK((alone.x1 == out.x1 && alone.y1 == out.y1));
+    room.keep_out_n = 2;
+    // Too tall for the room above the unit, it comes down from the view's top onto the unit,
+    // by half its height at most.
+    REQUIRE(env_pill_over_unit(40, 30, room, at(30), out));
+    CHECK((out.y1 == 0 && out.y2 == 29));
     lv_area_t before = out;
-    room.view.x2 = 170;
+    CHECK_FALSE(env_pill_over_unit(40, 30, room, at(10), out));
+    // A view too narrow, a keep-out in its way, or nothing drawn: no room there.
+    room.view.x2 = 40;
     CHECK_FALSE(env_pill_over_unit(40, 30, room, at(90), out));
     room.view.x2 = 300;
-    CHECK_FALSE(env_pill_over_unit(40, 30, room, at(30), out));
-    keep[2] = {176, 60, 190, 70};
+    keep[2] = {250, 60, 260, 70};
     room.keep_out_n = 3;
     CHECK_FALSE(env_pill_over_unit(40, 30, room, at(90), out));
-    keep[2] = {179, 60, 190, 70};
+    keep[2] = {150, 60, 252, 70};
     CHECK(env_pill_over_unit(40, 30, room, at(90), out));
     room.keep_out_n = 2;
     before = out;

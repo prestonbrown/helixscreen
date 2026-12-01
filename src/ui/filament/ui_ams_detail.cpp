@@ -1030,8 +1030,8 @@ void offset_env_pill(lv_obj_t* pill, int32_t dx, int32_t dy) {
     lv_obj_set_style_translate_y(pill, dy, LV_PART_MAIN);
 }
 
-/// Places the environment pill against the unit: on art right of the labels over the unit and
-/// above its last lane where that holds it whole (settle_env_pill()), else at the drawing's
+/// Places the environment pill against the unit: on art in the labels' row over the unit,
+/// right-justified, where that holds it whole (settle_env_pill()), else at the drawing's
 /// right end level with its foot (over the end, whole, where the row has no room beside it),
 /// inside what shows of the view either way; in a housing low and
 /// tucked over the end of the body, where it covers neither a spool nor the lid's outline; in
