@@ -38,13 +38,24 @@
   <styles>
     <style name="gap_landscape" pad_row="#space_sm"/>
     <style name="gap_portrait" pad_row="#space_xxs"/>
-    <style name="status_landscape" width="100%" pad_all="#space_sm" layout="flex" flex_flow="row_wrap"/>
+    <style name="status_landscape"
+           width="100%" height="content" pad_all="#space_sm" pad_row="#space_sm" pad_column="#space_sm" layout="flex"
+           flex_flow="row_wrap"/>
     <!-- In portrait the status line rides at the end of the loaded strip's row, at its own
-         width, at most most of the row; the lane's lines truncate first. It keeps the Cancel
+         width, at most 60% of the row; the lane's lines truncate first. It keeps the Cancel
          button's height whether or not one shows, so an operation starting never moves the
          unit. -->
     <style name="status_portrait"
-           width="content" max_width="60%" pad_all="0" min_height="#touch_target_min" layout="flex" flex_flow="row"/>
+           width="content" height="content" max_width="60%" pad_all="0" pad_row="#space_sm" pad_column="#space_sm"
+           min_height="#touch_target_min" layout="flex" flex_flow="row"/>
+    <!-- Beside a two-line strip (narrow portrait) it is a column the strip's height: the
+         Bypass toggle over the status text, ending the strip's two lines; during an operation
+         Cancel stands beside the status text instead. Wrapping in reverse puts the toggle,
+         the last child, first. -->
+    <style name="status_stacked"
+           height="#touch_target_min" max_width="50%" flex_flow="column_wrap_reverse" flex_main_place="center"
+           flex_cross_place="end" flex_track_place="end" pad_row="0" pad_column="#space_xs"/>
+    <style name="status_text_short" max_width="100%" text_font="#font_small"/>
     <!-- The Bypass row is a button's height, except on a 480x320 column, which
          holds three rows of action buttons under it only when it is compact. -->
     <style name="bypass_row" height="#button_height"/>
@@ -92,14 +103,14 @@
       <event_cb trigger="clicked" callback="ams_sidebar_loaded_card_clicked"/>
     </ams_loaded_card>
     <!-- Status Section -->
-    <lv_obj name="status_section"
-            height="content" style_flex_main_place="center" style_flex_cross_place="center" style_pad_gap="#space_sm"
-            scrollable="false">
+    <lv_obj name="status_section" style_flex_main_place="center" style_flex_cross_place="center" scrollable="false">
       <bind_style_if_eq name="status_landscape" subject="ui_is_portrait" ref_value="0"/>
       <bind_style_if_eq name="status_portrait" subject="ui_is_portrait" ref_value="1"/>
+      <bind_style_if name="status_stacked" cond="ui_is_portrait eq 1 and ui_breakpoint lt 3"/>
       <!-- Status label - bound to ams_action_detail subject -->
       <text_body name="status_label" bind_text="ams_action_detail" style_text_align="center">
         <bind_style_if_eq name="status_text_landscape" subject="ui_is_portrait" ref_value="0"/>
+        <bind_style_if name="status_text_short" cond="ui_is_portrait eq 1 and ui_breakpoint lt 3"/>
         <bind_style_if name="status_text_floor" cond="ams_sidebar_cancel_shown eq 1 and ui_is_portrait eq 0"/>
       </text_body>
       <!-- Cancel rides at the end of the status line while an operation the

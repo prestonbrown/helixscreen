@@ -1025,30 +1025,40 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     CHECK(lv_obj_get_content_height(slot_parent) == lv_area_get_height(&sa));
     // The status and the toggle keep their touch size.
     CHECK(lv_area_get_height(&sta) >= theme_manager_get_spacing("touch_target_min"));
-    // The strip is one row: its meters stand right of the lines, not under them.
+    // The narrow strip stands as two lines at the status line's height: the lane and its
+    // filament across the first, whole; the weight and the meters on the second, side by side.
     lv_obj_t* details = lv_obj_find_by_name(panel_obj_, "loaded_details");
-    REQUIRE(details != nullptr);
+    lv_obj_t* position = lv_obj_find_by_name(panel_obj_, "loaded_position");
+    lv_obj_t* material = lv_obj_find_by_name(panel_obj_, "loaded_material");
+    lv_obj_t* weight2 = lv_obj_find_by_name(panel_obj_, "loaded_weight_line2");
+    REQUIRE((details && position && material && weight2));
     lv_area_t da;
     lv_obj_get_coords(details, &da);
-    int meters_seen = 0;
-    for (const char* meter : {"clog_meter", "buffer_mini"}) {
-        lv_obj_t* m = lv_obj_find_by_name(panel_obj_, meter);
+    for (lv_obj_t* line1 : {position, material}) {
+        const char* text = lv_label_get_text(line1);
+        const int32_t need =
+            helix::ui::text_width(text, lv_obj_get_style_text_font(line1, LV_PART_MAIN),
+                                  lv_obj_get_style_text_letter_space(line1, LV_PART_MAIN));
+        CAPTURE(text, need, lv_obj_get_width(line1));
+        CHECK(lv_obj_get_width(line1) >= need);
+    }
+    std::vector<lv_area_t> line2;
+    for (const char* part : {"loaded_weight_line2", "clog_meter", "buffer_mini"}) {
+        lv_obj_t* m = lv_obj_find_by_name(panel_obj_, part);
         REQUIRE(m != nullptr);
         if (lv_obj_is_hidden(m))
             continue;
-        ++meters_seen;
         lv_area_t ma;
         lv_obj_get_coords(m, &ma);
-        CAPTURE(meter, ma.x1, ma.y1, ma.y2, da.x2, da.y1, da.y2);
-        CHECK(ma.x1 > da.x2);
-        CHECK(ma.y1 <= da.y2);
-        CHECK(ma.y2 >= da.y1);
+        CAPTURE(part, ma.x1, ma.x2, ma.y1, da.y2);
+        CHECK(ma.y1 >= da.y2);
+        for (const lv_area_t& before : line2)
+            CHECK(ma.x1 > before.x2);
+        line2.push_back(ma);
     }
-    REQUIRE(meters_seen > 0);
-    // In a narrow text column the weight ends the position line.
-    lv_area_t wa;
-    lv_obj_get_coords(lv_obj_find_by_name(panel_obj_, "loaded_weight"), &wa);
-    CHECK(wa.x2 == da.x2);
+    REQUIRE(line2.size() >= 2);
+    // Both lines stand inside the strip, no taller than the status line beside them.
+    CHECK(lv_obj_get_content_height(strip) == lv_obj_get_height(status));
     // The hub stands clear of every lane's number.
     {
         auto* cd = helix::ui::fpath::get_data(canvas);
