@@ -62,9 +62,11 @@ enum class TouchPairing {
 constexpr const char* kHostNotAllowedReason = "host_not_allowed";
 
 /// Whether @p host (a Host header, port optional) addresses this device directly: an
-/// IPv4 literal, a bracketed IPv6 literal, `localhost`, @p device_hostname, or
-/// `<first label of device_hostname>.local`; case-insensitive, a trailing dot allowed.
-/// A DNS-rebinding page sends its own domain as Host and can never send one of these.
+/// IPv4 literal, a bracketed IPv6 literal, `localhost`, or `<first label of
+/// device_hostname>.local`; case-insensitive, a trailing dot allowed. The bare host name
+/// is refused: a single label (`raspberrypi`) resolves through search domains, LLMNR or
+/// NBNS, which an attacker on those paths can answer. A DNS-rebinding page sends its own
+/// domain as Host and can never send one of the accepted forms.
 bool host_addresses_device(const std::string& host, const std::string& device_hostname);
 
 /// Pairing for a request facing the LAN (prestonbrown/helixscreen#2231). A paired

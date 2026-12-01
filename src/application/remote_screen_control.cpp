@@ -147,7 +147,7 @@ bool host_addresses_device(const std::string& host, const std::string& device_ho
     if (own.empty()) {
         return false;
     }
-    return name == own || name == own.substr(0, own.find('.')) + ".local";
+    return name == own.substr(0, own.find('.')) + ".local";
 }
 
 TouchPairing touch_pairing(bool pairing_required, bool token_paired, const std::string& host,

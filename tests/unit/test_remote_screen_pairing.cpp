@@ -144,11 +144,10 @@ TEST_CASE("a forwarded host counts for the origin check only behind nginx",
 TEST_CASE("host_addresses_device: the printer's own addresses only",
           "[remote_screen][control][pairing_off]") {
     const std::string own = "voron";
-    SECTION("IP literals, localhost and the device's own names, port or not") {
-        for (const char* host :
-             {"192.168.1.9", "192.168.1.9:7130", "10.0.0.2:80", "[fe80::1]", "[::1]:7130",
-              "[2001:db8::5]:8080", "localhost", "LOCALHOST:7130", "voron", "Voron:7130",
-              "voron.local", "VORON.LOCAL:7130", "voron.local.", "localhost."}) {
+    SECTION("IP literals, localhost and the device's .local name, port or not") {
+        for (const char* host : {"192.168.1.9", "192.168.1.9:7130", "10.0.0.2:80", "[fe80::1]",
+                                 "[::1]:7130", "[2001:db8::5]:8080", "localhost", "LOCALHOST:7130",
+                                 "voron.local", "VORON.LOCAL:7130", "voron.local.", "localhost."}) {
             CAPTURE(host);
             CHECK(host_addresses_device(host, own));
         }
@@ -170,8 +169,13 @@ TEST_CASE("host_addresses_device: the printer's own addresses only",
             CHECK_FALSE(host_addresses_device(host, own));
         }
     }
-    SECTION("a fully qualified device name also answers to its first label .local") {
-        CHECK(host_addresses_device("voron.lan", "voron.lan"));
+    SECTION("the bare host name is refused: search domains, LLMNR and NBNS resolve it") {
+        CHECK_FALSE(host_addresses_device("voron", own));
+        CHECK_FALSE(host_addresses_device("Voron:7130", own));
+        CHECK_FALSE(host_addresses_device("raspberrypi", "raspberrypi"));
+    }
+    SECTION("a fully qualified device name answers only to its first label .local") {
+        CHECK_FALSE(host_addresses_device("voron.lan", "voron.lan"));
         CHECK(host_addresses_device("voron.local", "voron.lan"));
         CHECK_FALSE(host_addresses_device("lan.local", "voron.lan"));
     }

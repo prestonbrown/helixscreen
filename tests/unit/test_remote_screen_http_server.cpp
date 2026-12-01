@@ -373,7 +373,9 @@ TEST_CASE("http: with pairing off, a DNS-rebound Host is refused with a reason",
     auto body = nlohmann::json::parse(r.body, nullptr, false);
     REQUIRE(body.is_object());
     CHECK(body.value("reason", "") == "host_not_allowed");
-    CHECK_THAT(body.value("message", ""), Catch::Matchers::ContainsSubstring("voron.local"));
+    // Generic: the device's name is not sent to a page that addressed it by another.
+    CHECK_FALSE(body.value("message", "").empty());
+    CHECK(body.value("message", "").find("voron") == std::string::npos);
     CHECK(fx.touch_count() == 0);
 
     auto info = nlohmann::json::parse(
