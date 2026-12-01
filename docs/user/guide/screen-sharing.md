@@ -68,7 +68,7 @@ Who may see and use the screen depends on what your printer runs in front of Moo
 
 ### Printers that ask for a pairing code
 
-Any printer where HelixScreen runs on a different computer from the printer's Moonraker, and any printer whose web server cannot check Moonraker's access rules. That includes the Creality K1 series and K2 series. If the address that works for you is the `:7130` one, your printer works this way.
+Any printer where HelixScreen runs on a different computer from the printer's Moonraker, and any printer whose web server cannot check Moonraker's access rules. That includes the Creality K1 series and K2 series. If the address that works for you is the one ending in :7130, your printer works this way.
 
 - **Watching** is open to anyone on your home network.
 - **Controlling** needs pairing. The first time a browser tries to use the screen, it asks for a six-digit code:
