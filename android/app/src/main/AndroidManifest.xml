@@ -11,6 +11,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Kiosk installs start at boot (KioskBootReceiver) -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- Touchscreen (not required - works on emulator too) -->
     <uses-feature
@@ -44,5 +46,31 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Kiosk mode: makes HelixScreen eligible as the home app, so a
+             dedicated tablet boots straight into it. Disabled by default so a
+             phone never offers it as a launcher; a kiosk install has the app
+             enable it (Fire OS refuses `pm enable` from the shell):
+             start HelixActivity with the boolean extra kiosk_home=true (HelixActivity#applyKioskHomeExtra) -->
+        <activity-alias
+            android:name="org.helixscreen.app.KioskHome"
+            android:targetActivity="org.helixscreen.app.HelixActivity"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Starts HelixScreen at boot once KioskHome is enabled; a no-op otherwise. -->
+        <receiver
+            android:name="org.helixscreen.app.KioskBootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>
