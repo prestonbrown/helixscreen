@@ -802,6 +802,9 @@ SNIPPET
 # the holder is a remote shell that waits for its stdin to close, which happens
 # when this process ends, however it ends. The lock has to cover the sync and
 # the job both, and they are two connections, so neither can hold it alone.
+# The holder's connection is this script's descriptors 7 and 8 from here to the
+# end, and a child started in between inherits them: none may outlive the run,
+# or the holder waits for it too.
 # The holder is also what starts the job (run_detached), and the job inherits
 # its lock descriptor: a link that drops kills the holder, but the tree stays
 # locked until the job itself has finished.
@@ -819,12 +822,16 @@ take_lock() { # <lock file name> <what it guards> <holder note>
     while :; do
         attempt=$((attempt + 1))
         coproc LOCKER { ssh "${SSH_OPTS[@]}" "$HOST" bash -s 2>&1; }
-        pid=$LOCKER_PID
+        pid=${LOCKER_PID-}
         # Bash drops the coproc's array, and closes its pipes, the moment it reaps
         # the connection. One that dies as soon as it locks can be reaped while the
         # lock script is still being written, and what it printed would go with the
-        # pipes. Descriptors of this script's own keep it until it has been read.
-        exec 7<&"${LOCKER[0]}" 8>&"${LOCKER[1]}"
+        # pipes. Descriptors of this script's own keep it until it has been read; a
+        # connection reaped before they are taken makes the copy below fail.
+        if ! { exec 7<&"${LOCKER[0]:-}" 8>&"${LOCKER[1]:-}"; } 2>/dev/null; then
+            echo "✗ could not take the $2 lock on $HOST: the connection was lost as it opened" >&2
+            return 1
+        fi
         # hold is defined before it is called on the script's last line, so bash
         # has read the whole script by then and its read gets the JOB line.
         # A connection that left already has no reader for the script: its write
@@ -896,11 +903,13 @@ LOCK
         wait "$pid" 2>/dev/null || rc=$?
         if [ "$rc" -ne 255 ] || [ "$connected" = 0 ]; then
             echo "✗ could not take the $2 lock on $HOST" >&2
+            exec 7<&- 8>&-
             return 1
         fi
         [ -n "$down_since" ] || down_since=$(date +%s)
         if [ $(( $(date +%s) - down_since )) -ge "$RECONNECT_SECS" ]; then
             echo "✗ $HOST unreachable for ${RECONNECT_SECS}s while waiting for the $2 lock" >&2
+            exec 7<&- 8>&-
             return 1
         fi
         echo "→ lost the connection to $HOST while waiting for the $2 lock (ssh exit $rc); reconnecting" >&2
@@ -935,6 +944,7 @@ run_detached() {
     # lock can drop at any moment after LOCKED.
     if [ -z "${LOCKER[1]-}" ]; then
         echo "✗ could not start the job on $HOST: the connection holding the lock is gone" >&2
+        exec 7<&- 8>&-
         return 255
     fi
     # Until bash has reaped the connection the array still says it is up, and a write
@@ -944,6 +954,7 @@ run_detached() {
     while :; do
         if ! IFS= read -r line <&7; then
             echo "✗ could not start the job on $HOST" >&2
+            exec 7<&- 8>&-
             return 255
         fi
         [ "$line" = STARTED ] && break
