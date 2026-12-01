@@ -464,6 +464,9 @@ class Ad5xIfsTestAccess {
     static void set_zcolor_query_active(AmsBackendAd5xIfs& b, bool active) {
         b.zcolor_query_active_.store(active);
     }
+    static void finalize_zcolor_response(AmsBackendAd5xIfs& b) {
+        b.finalize_zcolor_response();
+    }
     static uint32_t zcolor_schedule_count(const AmsBackendAd5xIfs& b) {
         return b.zcolor_schedule_count_.load();
     }

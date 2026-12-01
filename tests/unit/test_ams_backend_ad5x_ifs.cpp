@@ -9779,6 +9779,32 @@ struct Ad5xRunoutOpFixture : public Ad5xRunoutFixture {
 } // namespace
 
 TEST_CASE_METHOD(Ad5xRunoutFixture,
+                 "AD5X IFS runout while offline offers nothing that needs the IFS",
+                 "[ams][ad5x_ifs][runout][2240]") {
+    helix::test::RegisteredBackend<AmsBackendAd5xIfs> backend_reg(nullptr, nullptr);
+    AmsBackendAd5xIfs& backend = *backend_reg;
+    Ad5xIfsTestAccess::set_zcolor_supported(backend, false);
+    set_print_state(helix::PrintJobState::PAUSED);
+    set_homed_axes("xyz");
+    seat_then_drop_head(backend);
+    Ad5xIfsTestAccess::set_current_slot(backend, 2);
+    Ad5xIfsTestAccess::age_head_empty(backend, std::chrono::seconds(600));
+    REQUIRE(Ad5xIfsTestAccess::evaluate_runout(backend));
+    Ad5xIfsTestAccess::handle_status(
+        backend, json{{"zmod_ifs",
+                       {{"available", false}, {"Chan", 3}, {"Ports", {true, true, true, false}}}}});
+
+    const auto ev = backend.current_error();
+    REQUIRE(ev.has_value());
+    REQUIRE_FALSE(ev->recovery_actions.empty());
+    for (const auto& a : ev->recovery_actions) {
+        CHECK(a.gcode.find("INSERT_PRUTOK_IFS") == std::string::npos);
+        CHECK(a.gcode.find("IFS_UNLOCK") == std::string::npos);
+    }
+    CHECK(ev->detail.find(backend.link_refusal().user_msg) != std::string::npos);
+}
+
+TEST_CASE_METHOD(Ad5xRunoutFixture,
                  "AD5X IFS runout: head drop while paused and idle raises the fault",
                  "[ams][ad5x_ifs][runout][1250]") {
     helix::test::RegisteredBackend<AmsBackendAd5xIfs> backend_reg(nullptr, nullptr);

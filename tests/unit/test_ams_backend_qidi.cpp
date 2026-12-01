@@ -3269,3 +3269,34 @@ TEST_CASE("QIDI Box a controller delta without both id and type pairs nothing",
     CHECK(QidiBoxTestAccess::last_fingerprint(backend, 0) == "QFA90|#FAFAFA");
     CHECK(QidiBoxTestAccess::get_override(backend, 0).has_value());
 }
+
+namespace {
+
+/// A QIDI box whose unit reports its link: the gate it runs (print-active only)
+/// still asks it.
+class LinkedQidi : public RecordingQidiWithApi {
+  public:
+    using RecordingQidiWithApi::RecordingQidiWithApi;
+    [[nodiscard]] helix::AmsError link_refusal() const override {
+        return offline ? helix::AmsErrorHelper::unit_offline("test unit offline")
+                       : helix::AmsErrorHelper::success();
+    }
+    bool offline = false;
+};
+
+} // namespace
+
+TEST_CASE_METHOD(QidiHomingGuardFixture, "QIDI filament ops refuse while the unit reports no link",
+                 "[ams][qidi_box][2240]") {
+    LinkedQidi qidi(api.get(), &mock_client);
+    QidiBoxTestAccess::set_fw_caps(qidi, /*m603=*/true, /*clear_nozzle=*/false);
+    set_print_state(helix::PrintJobState::STANDBY);
+
+    qidi.offline = true;
+    CHECK(qidi.load_filament(2).result == helix::AmsResult::NOT_CONNECTED);
+    CHECK(qidi.sent.empty());
+
+    qidi.offline = false;
+    CHECK(qidi.load_filament(2).success());
+    CHECK_FALSE(qidi.sent.empty());
+}

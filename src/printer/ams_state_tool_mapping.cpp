@@ -114,6 +114,9 @@ std::vector<helix::AvailableSlot> AmsState::collect_available_slots() const {
         }
         const AmsSystemInfo& info = *snapshot;
         bool multi_unit = info.units.size() > 1;
+        // A unit that does not answer has lanes whose presence nobody can
+        // judge; the check says so instead of calling them empty.
+        const AmsError link = backend->link_refusal();
 
         for (size_t pos = 0; pos < info.units.size(); ++pos) {
             const AmsUnit& unit = info.units[pos];
@@ -136,6 +139,9 @@ std::vector<helix::AvailableSlot> AmsState::collect_available_slots() const {
                 as.current_tool_mapping = slot_info.mapped_tool;
                 as.unit_index = unit.unit_index;
                 as.noun = backend->lane_noun();
+                if (!link.success()) {
+                    as.unavailable_reason = link.user_msg;
+                }
                 if (multi_unit) {
                     // The name the overview's unit card shows, so both surfaces agree.
                     as.unit_display_name =

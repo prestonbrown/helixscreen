@@ -113,6 +113,9 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend {
     static constexpr int kNumPorts = 4;
     static constexpr int kToolMapSize = 16;
     static constexpr int kUnmappedPort = 5;
+    /// Waits before each re-read of the IFS objects after it comes back
+    /// (refresh_zmod_status_objects()).
+    static constexpr std::array<uint32_t, 3> kIfsRefreshRetryDelaysMs{2000, 5000, 10000};
     /// The module's _IFS_CLEAR_EXTRUDER refuses below this nozzle temperature.
     static constexpr int kClearToolheadMinTempC = 150;
     /// Extruder-clear temperature when no lane names a material and the nozzle
@@ -246,6 +249,8 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend {
         std::string load_gcode;
         std::string purge_gcode; ///< runout_purge_gcode()
         std::string unlock_gcode;
+        /// The IFS does not answer: nothing that needs it (Load, Recover) is offered.
+        bool unit_offline = false;
     };
 
     /**
@@ -1066,8 +1071,25 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend {
     /// objects, since a diff frame does not resend a reading that did not
     /// change. Logs each transition once. Call with mutex_ RELEASED.
     void note_ifs_available(bool available);
-    /// Query zmod_ifs / zmod_color whole and apply the answer.
-    void refresh_zmod_status_objects();
+    /// Query zmod_ifs / zmod_color whole and apply the answer. An answer that
+    /// fails, or carries no port reading, is asked again after
+    /// kIfsRefreshRetryDelaysMs; past the last, the lanes stay unknown until a
+    /// frame carrying Ports arrives.
+    void refresh_zmod_status_objects(int attempt = 1);
+    void retry_zmod_status_refresh(int attempt, const std::string& why);
+    /// The IFS answers and its lanes have a port reading taken since it last
+    /// went down. False means presence is unknown and lane actions are refused.
+    [[nodiscard]] bool ifs_answering() const {
+        return ifs_available_.load() && !ifs_ports_stale_.load();
+    }
+    /// The toolhead holds filament by either reading: head_filament_, or the
+    /// head switch pair, which stays true on a loaded lane the motion sensor
+    /// reads idle. Caller holds mutex_.
+    [[nodiscard]] bool head_reads_loaded_locked() const {
+        return head_filament_ || (head_switch_seen_ && head_switch_present_);
+    }
+    /// @p detail, plus the link refusal while the IFS does not answer.
+    [[nodiscard]] std::string with_link_note(std::string detail) const;
 
     /// Apply a status frame's `ifs` / `ifs_materials` objects (the standalone
     /// IFS module) through the normal apply path, then refine system_info_
@@ -1720,6 +1742,13 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend {
     /// does not publish the field keeps the IFS answering. While false, Ports
     /// and Chan are the reading from before the link dropped, and are ignored.
     std::atomic<bool> ifs_available_{true};
+    /// Set when the IFS goes down, cleared when a port reading lands after it
+    /// is back: until then port_presence_ is the pre-outage reading.
+    std::atomic<bool> ifs_ports_stale_{false};
+    /// The pending re-read of the IFS objects (retry_zmod_status_refresh()),
+    /// cancelled with the backend. Main thread.
+    helix::ui::LvglTimerGuard ifs_refresh_retry_timer_;
+    int ifs_refresh_next_attempt_ = 1;
     /// Last `Chan` a zmod_ifs frame actually carried. Moonraker publishes
     /// diffs, so a frame that moved only a silk sensor omits Chan entirely -
     /// and every presence update in apply_zcolor_result() lives inside its
