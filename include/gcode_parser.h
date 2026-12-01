@@ -1002,17 +1002,18 @@ std::set<int> scan_tools_used_from_content(const std::string& content,
  *
  * The single T-parse shared by every scan in the tree: the full parser, the
  * streaming layer index, the tools-used scans and the tool remapper. Strip a
- * trailing `;` comment, trim surrounding whitespace, then require `T` followed
- * by one or more digits, optionally followed by whitespace-separated Klipper
- * macro parameters (`KEY=VALUE`, KEY of letters, digits and `_`, VALUE
- * non-empty). `  T2 ; change` and `T0 PURGE_LENGTH=121.4 NEW_EXTRUDER_TEMP=222`
- * are tool changes; `T0 X1`, `T0X1`, `TURN_OFF_HEATERS` and a `Tn` inside a
- * comment are not. Scans disagreeing
+ * trailing `;` comment, trim surrounding whitespace, skip an optional `N<digits>`
+ * line number, then require `T` or `t`, one or more digits, and the end,
+ * whitespace or a letter: what Klipper's parser (klippy/gcode.py) runs as Tn.
+ * `  T2 ; change`, `t1`, `T1 X1`, `T0X1`, `N10 T1` and
+ * `T0 PURGE_LENGTH=121.4 NEW_EXTRUDER_TEMP=222` are tool changes; `T0.5`,
+ * `TURN_OFF_HEATERS` and a `Tn` inside a comment are not. The plugin's
+ * helix_gcode_reader agrees (tests/fixtures/fit_check/cases.json `scans`). Scans disagreeing
  * about what a tool change is put the streamed and full-load previews on
  * different tool sets, and leave a remapped file on the original tool.
  *
  * Callers on a hot per-line path should pre-filter (first non-blank character
- * is `T`) before calling: this scans for `;` across the whole line.
+ * is `T`, `t`, `N` or `n`) before calling: this scans for `;` across the whole line.
  *
  * @param raw One raw G-code line, with or without a trailing `\r`.
  * @param digits When non-null and @p raw is a tool change, receives the

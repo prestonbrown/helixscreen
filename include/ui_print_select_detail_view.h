@@ -424,6 +424,15 @@ class PrintSelectDetailView : public OverlayBase {
     /// Ask the plugin for the shown file's analysis, for the fit check.
     void request_fit_record();
 
+    /// Read what the shown file sends (helix::gcode::ToolsSent) when the fit
+    /// check's tool verdict waits on it (helix::fit_wants_tools_sent()) and no
+    /// plugin record is still to come; once per file version.
+    void read_tools_sent_if_wanted();
+
+    /// Print need not wait on what the file sends: read, given up on, timed
+    /// out, or not needed for the fit verdict.
+    [[nodiscard]] bool tools_sent_settled() const;
+
     /// Pick or un-pick a defined object (matched upper-case). A name the
     /// printer cannot be sent is refused with a toast.
     void toggle_exclude_pick(const std::string& name);
@@ -999,6 +1008,18 @@ class PrintSelectDetailView : public OverlayBase {
     char detail_fit_text_buf_[512]{};
     // The plugin's analysis of the shown file, as the fit check reads it.
     std::optional<helix::FitFile> fit_record_;
+    // No plugin record is still to come for the shown file: none was asked
+    // for, or its answer landed.
+    bool fit_record_settled_ = false;
+    // What the shown file sends, from this view's read or the tools-used
+    // cache; unset when nothing read it.
+    std::optional<helix::gcode::ToolsSent> tools_sent_;
+    // The file version that read was started for: one attempt per version.
+    std::optional<std::pair<std::string, FileVersion>> tools_sent_attempt_;
+    // The read is in flight.
+    bool tools_sent_pending_ = false;
+    // The Print readiness timeout gave up waiting on it.
+    bool tools_sent_wait_timed_out_ = false;
     /// 1 while an enabled plugin declares a print_file menu item: the button row
     /// becomes Delete, more, Print as square icon buttons. Set on every show().
     lv_subject_t print_detail_has_plugin_items_{};
@@ -1075,6 +1096,9 @@ class PrintSelectDetailView : public OverlayBase {
     // The footer read and whole-file tools scan, shared with a queued start
     // that has no file view.
     helix::FileStartFactsLoader facts_loader_{nullptr};
+    // The fit check's read of what a file sends: its own loader, so it never
+    // supersedes the footer read above.
+    helix::FileStartFactsLoader tools_sent_loader_{nullptr};
 
     // Cached metadata from the async fetch (nullopt until fetch completes or when file changes)
     std::optional<FileMetadata> cached_file_metadata_;

@@ -54,6 +54,10 @@ struct FileStartFacts {
     std::vector<double> tool_grams; ///< empty means unknown, never zero
     /// The plugin's analysis as the fit check reads it; unset without one.
     std::optional<FitFile> fit_record;
+    /// What a whole-file read of its lines says the file sends; unset when
+    /// nothing read them. `tools_used` can be the footer's filaments used
+    /// instead, which a manual filament change makes differ.
+    std::optional<gcode::ToolsSent> tools_sent;
 };
 
 /// The mapping a print uses: @p card_mappings when the file view's mapping card
@@ -95,6 +99,11 @@ void fill_file_context(PrintStartContext& ctx, const FileStartFacts& facts);
 /// nozzles its extruders report live: fit_machine_with_live_nozzles()), or
 /// unset before the printer's config was read.
 [[nodiscard]] std::optional<FitMachine> current_fit_machine();
+
+/// True when the fit check of @p facts on the connected printer waits on what
+/// the file sends: unread, and the filaments it uses alone would raise
+/// TooManyTools (fit_wants_tools_sent()).
+[[nodiscard]] bool file_wants_tools_sent(const FileStartFacts& facts);
 
 /// The tools @p facts shows the file using: its scanned tools, else the tools
 /// its metadata gives filament weight to. Empty when neither answers; a palette
@@ -161,6 +170,12 @@ class FileStartFactsLoader {
         DownloadFn download;      ///< null: download to a temp file, deleted after the scan
         /// false: a footer that does not answer ends the read; no download.
         bool allow_full_scan = true;
+        /// The whole-file read is for what the file sends alone
+        /// (gcode::ToolsSent, through ScanHooks::on_tools_sent): its answer
+        /// joins the ToolsUsedCache entry, leaving the entry's tools as they
+        /// were. Read from local_source in place when it names a copy, else
+        /// from a temp copy deleted after the read.
+        bool tools_sent_only = false;
     };
 
     /// What a scan reports. Each runs on the main thread, and none runs once a
@@ -178,6 +193,8 @@ class FileStartFactsLoader {
         /// The whole-file scan finished. @p read_file is false when the file
         /// could not be had, in which case @p tools is empty and says nothing.
         std::function<void(std::set<int> tools, bool read_file)> on_tools_scanned;
+        /// A tools_sent_only read finished; nullopt when the file could not be had.
+        std::function<void(std::optional<gcode::ToolsSent> sent)> on_tools_sent;
     };
 
     enum class ScanStart {
@@ -188,6 +205,11 @@ class FileStartFactsLoader {
 
     /// Read @p req's file; supersedes any scan or load still unanswered.
     [[nodiscard]] ScanStart scan(ScanRequest req, ScanHooks hooks);
+
+    /// Read the whole of @p req's file for what it sends (a tools_sent_only
+    /// read), answered through hooks.on_tools_sent; supersedes like scan().
+    /// For a fit check whose tool verdict waits on it (fit_wants_tools_sent()).
+    [[nodiscard]] ScanStart scan_tools_sent(ScanRequest req, ScanHooks hooks);
 
     /// Drop every unanswered scan or load.
     void cancel();

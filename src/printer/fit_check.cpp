@@ -271,6 +271,67 @@ FitMachine fit_machine_with_live_nozzles(FitMachine base, const std::vector<FitL
     return base;
 }
 
+namespace {
+
+// A tool number names a filament slot as often as a nozzle: a one-filament
+// file sliced on filament 4 says T3 in its accounting, or selects T3 once,
+// and Klipper runs an unknown T3 as a no-op. So a one-tool printer prints
+// any one-tool file, and only a file needing more tools than the printer
+// has blocks; a number past the last otherwise asks. The tools judged are
+// the ones the file sends, where known: a manual filament change swaps
+// through M600 on the one tool and never sends the next T.
+std::optional<FitFinding> too_many_tools(const FitMachine& machine, const std::set<int>& tools) {
+    if (!machine.tool_count || tools.empty()) {
+        return std::nullopt;
+    }
+    const int highest = *tools.rbegin();
+    const int needed = static_cast<int>(tools.size());
+    const bool one_on_one = *machine.tool_count == 1 && needed == 1;
+    if (highest < *machine.tool_count || one_on_one) {
+        return std::nullopt;
+    }
+    const bool blocks = machine.tool_count_confirmed && needed > *machine.tool_count;
+    FitFinding f = finding(FitKind::TooManyTools, blocks ? FitSeverity::Block : FitSeverity::Warn);
+    f.tool = highest;
+    f.limit = *machine.tool_count;
+    return f;
+}
+
+// The tools sent are judged only when they account for every filament used:
+// each filament is a tool the file sends, one a manual change marker names,
+// or the tool it starts on. The starting tool is the first T sent; a file
+// that sends none starts on whatever filament is loaded, taken as the lowest
+// filament no marker names (Orca marks every change but the first). A pause
+// vouches for nothing, and a tool macro can switch tools without a T line, so
+// either way the file is judged on the filaments it uses.
+const std::set<int>& tools_judged(const FitFile& file) {
+    if (!file.sent || file.sent->tool_select_macros) {
+        return file.tools;
+    }
+    const auto& sent = *file.sent;
+    std::optional<int> start;
+    if (sent.tools.empty()) {
+        for (int t : file.tools) {
+            if (sent.manual_change_tools.count(t) == 0) {
+                start = t;
+                break;
+            }
+        }
+    }
+    for (int t : file.tools) {
+        if (sent.tools.count(t) == 0 && sent.manual_change_tools.count(t) == 0 && start != t) {
+            return file.tools;
+        }
+    }
+    return sent.tools;
+}
+
+} // namespace
+
+bool fit_wants_tools_sent(const FitMachine& machine, const FitFile& file) {
+    return !file.sent && too_many_tools(machine, file.tools).has_value();
+}
+
 std::vector<FitFinding> check_fit(const FitMachine& machine, const FitFile& file) {
     std::vector<FitFinding> out;
 
@@ -336,23 +397,8 @@ std::vector<FitFinding> check_fit(const FitMachine& machine, const FitFile& file
         }
     }
 
-    // A tool number names a filament slot as often as a nozzle: a one-filament
-    // file sliced on filament 4 says T3 in its accounting, or selects T3 once,
-    // and Klipper runs an unknown T3 as a no-op. So a one-tool printer prints
-    // any one-tool file, and only a file needing more tools than the printer
-    // has blocks; a number past the last otherwise asks.
-    if (machine.tool_count && !file.tools.empty()) {
-        const int highest = *file.tools.rbegin();
-        const int needed = static_cast<int>(file.tools.size());
-        const bool one_on_one = *machine.tool_count == 1 && needed == 1;
-        if (highest >= *machine.tool_count && !one_on_one) {
-            const bool blocks = machine.tool_count_confirmed && needed > *machine.tool_count;
-            FitFinding f =
-                finding(FitKind::TooManyTools, blocks ? FitSeverity::Block : FitSeverity::Warn);
-            f.tool = highest;
-            f.limit = *machine.tool_count;
-            out.push_back(std::move(f));
-        }
+    if (auto f = too_many_tools(machine, tools_judged(file))) {
+        out.push_back(std::move(*f));
     }
 
     // A file naming its tools is judged on those tools' nozzles alone: a slicer
@@ -640,7 +686,8 @@ FitHeadFacts fit_head_facts(std::string_view head) {
 
 FitFile fit_file_from_sources(const std::optional<FitFile>& record, const FitHeadFacts* head,
                               const std::optional<FileMetadata>& metadata,
-                              const std::optional<FitBox>& preview_bounds, std::set<int> tools) {
+                              const std::optional<FitBox>& preview_bounds, std::set<int> tools,
+                              std::optional<gcode::ToolsSent> sent) {
     FitFile file = record.value_or(FitFile{});
     if (!file.print && !file.travel && preview_bounds) {
         file.print = preview_bounds;
@@ -691,6 +738,9 @@ FitFile fit_file_from_sources(const std::optional<FitFile>& record, const FitHea
     }
     if (!tools.empty()) {
         file.tools = std::move(tools);
+    }
+    if (!file.sent) {
+        file.sent = std::move(sent);
     }
     return file;
 }
