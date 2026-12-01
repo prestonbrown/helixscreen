@@ -167,6 +167,12 @@ LVGLTestFixture::~LVGLTestFixture() {
     // deleted_cb, never exec_cb or ready_cb, so it cannot itself touch a dead var.
     lv_anim_delete_all();
 
+    // The theme is process-wide. A case that flipped the mode, replaced the
+    // theme, turned glass on or left a preview showing, and ended before putting
+    // it back, would hand all of that to the next case. Back to the baseline
+    // here, while this case's queue and screen still exist.
+    helix::test::restore_theme();
+
     // The shared screen hold is process-wide. A test that fails between acquire and
     // release would leave it held, so the next test's first acquire would not hide
     // its screen. Reset it while the screen it may have hidden still exists.
