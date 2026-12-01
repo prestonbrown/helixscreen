@@ -388,8 +388,8 @@ TEST_CASE("the unit table drops an emptied place and keeps an unplugged unit", "
     CHECK(units[2].idx == 3);
 
     CHECK(unit_display_name(units[0]) == "Silk");
-    CHECK(unit_display_name(units[1]) == "ACE 3");
-    CHECK(unit_display_name(units[2]) == "CFS 4");
+    CHECK(unit_display_name(units[1]) == "MMU 3");
+    CHECK(unit_display_name(units[2]) == "MMU 4");
 }
 
 TEST_CASE("a unit's kind falls back to its protocol", "[multiace]") {
@@ -397,7 +397,7 @@ TEST_CASE("a unit's kind falls back to its protocol", "[multiace]") {
         json{{"aces", json::array({json{{"idx", 0}, {"protocol", "cfs"}, {"connected", true}}})}});
     REQUIRE(d.aces);
     REQUIRE(d.aces->size() == 1);
-    CHECK(unit_display_name((*d.aces)[0]) == "CFS 1");
+    CHECK((*d.aces)[0].kind == "cfs");
 }
 
 // Real-rig captures (#1660): three U1 rigs in multi mode, anonymized. The idle
@@ -455,4 +455,22 @@ TEST_CASE("every captured delta frame parses", "[multiace][capture]") {
             CHECK_FALSE(d.api_version.has_value());
         }
     }
+}
+
+TEST_CASE("an unnamed unit is named by its place, whatever kind it is", "[multiace][capture]") {
+    const StatusDelta d = parse_ace_status(load_fixture("capture_run2_idle.json"));
+    REQUIRE(d.aces);
+    REQUIRE(d.aces->size() == 4);
+    const auto& units = *d.aces;
+    CHECK(unit_display_name(units[0]) == "Upper"); // the user's own name
+    CHECK(unit_display_name(units[2]) == "MMU 3"); // an ACE Pro
+    CHECK(unit_display_name(units[3]) == "MMU 4"); // a CFS Nano
+    CHECK(units[2].model == "Anycubic Color Engine Pro");
+    CHECK(units[3].model == "Creality CFS Nano");
+
+    // The place, not the table position, numbers the unit.
+    const StatusDelta moved = parse_ace_status(
+        json{{"aces", json::array({json{{"idx", 0}, {"unit_place", 2}, {"connected", true}}})}});
+    REQUIRE(moved.aces);
+    CHECK(unit_display_name((*moved.aces)[0]) == "MMU 3");
 }

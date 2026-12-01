@@ -153,6 +153,7 @@ bool is_free_place(const json& u) {
 Unit parse_unit(const json& u, int position) {
     Unit unit;
     unit.idx = int_of(field(u, "idx")).value_or(position);
+    unit.place = int_of(field(u, "unit_place")).value_or(unit.idx);
     unit.connected = bool_of(field(u, "connected")).value_or(false);
     unit.protocol = str_or_empty(u, "protocol");
     unit.kind = str_or_empty(u, "kind");
@@ -193,7 +194,7 @@ std::string unit_display_name(const Unit& unit) {
     if (!unit.name.empty()) {
         return unit.name;
     }
-    return fmt::format("{} {}", unit.kind == "cfs" ? "CFS" : "ACE", unit.idx + 1);
+    return fmt::format("MMU {}", unit.place + 1);
 }
 
 bool present(const helix::PrinterDiscovery& hw) {
