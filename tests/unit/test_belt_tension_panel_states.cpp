@@ -3129,8 +3129,11 @@ TEST_CASE("Leaving the panel while a settle's query is out sends no motion",
         fx.mock().clear_gcode_script_history();
         if (pluck) {
             lv_obj_send_event(named(fx, "btn_pluck"), LV_EVENT_CLICKED, nullptr);
+            REQUIRE(fx.state_int("bp_preparing") == 1);
         } else {
             fx.panel().handle_start_clicked();
+            REQUIRE(fx.state_int("belt_tension_state") ==
+                    static_cast<int>(BeltTensionPanel::ViewState::RUNNING));
         }
         fx.panel().on_deactivating(DeactivateReason::NavigateAway);
         fx.pump_ms(2000);
@@ -3138,6 +3141,35 @@ TEST_CASE("Leaving the panel while a settle's query is out sends no motion",
         CHECK(fx.state_int("bp_preparing") == 0);
         CHECK_FALSE(fx.panel().pluck().listening());
     }
+}
+
+TEST_CASE("After Cancel the gate stays shut until the motion already sent answers",
+          "[belt][panel][pluck_view]") {
+    BeltPanelFixture fx;
+    REQUIRE(fx.wait_gate_open());
+    lv_obj_send_event(named(fx, "btn_pluck"), LV_EVENT_CLICKED, nullptr);
+    REQUIRE(fx.pump_until([&] { return fx.panel().pluck().listening(); }, 10000));
+    // Show me sends its buzz at once; Cancel then stops listening for its answer.
+    fx.panel().handle_pluck_show_belt();
+    lv_obj_send_event(named(fx, "bp_btn_cancel"), LV_EVENT_CLICKED, nullptr);
+    CHECK(fx.state_int("belt_tension_state") ==
+          static_cast<int>(BeltTensionPanel::ViewState::START));
+    CHECK(fx.state_int("bt_can_start") == 0);
+    REQUIRE(fx.pump_until([&] { return fx.state_int("bt_can_start") == 1; }, 10000));
+}
+
+TEST_CASE("Pluck belts after a cancelled settle settles once and listens",
+          "[belt][panel][pluck_view]") {
+    BeltPanelFixture fx;
+    REQUIRE(fx.wait_gate_open());
+    fx.mock().clear_gcode_script_history();
+    lv_obj_send_event(named(fx, "btn_pluck"), LV_EVENT_CLICKED, nullptr);
+    lv_obj_send_event(named(fx, "bp_btn_cancel_preparing"), LV_EVENT_CLICKED, nullptr);
+    REQUIRE(fx.pump_until([&] { return fx.state_int("bt_can_start") == 1; }, 10000));
+    fx.mock().clear_gcode_script_history();
+    lv_obj_send_event(named(fx, "btn_pluck"), LV_EVENT_CLICKED, nullptr);
+    REQUIRE(fx.pump_until([&] { return fx.panel().pluck().listening(); }, 10000));
+    CHECK(settle_laps_sent(fx) == std::vector<int>{helix::calibration::kPluckSettleLaps});
 }
 
 TEST_CASE("The settle before a pluck shows the E-stop", "[belt][panel][pluck_view]") {

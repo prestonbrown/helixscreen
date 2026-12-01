@@ -54,7 +54,10 @@ with recorded sessions. Before it listens, the panel settles the belts
 then `BeltTensionCalibrator::settle` with `kPluckSettleLaps` (1) lap of `plan_belt_settle`,
 which homes if needed and parks at the `[resonance_tester]` probe point, and `bp_preparing`
 shows it. Compare's **Pluck A** / **Pluck B** settle the same way before
-`BeltPluckRun::repluck`; Compare reads no batches, so the stream stays open meanwhile.
+`BeltPluckRun::repluck`; Compare reads no batches, so the stream stays open meanwhile. A settle or
+a Show me buzz that is cancelled still runs on the printer:
+`BeltTensionCalibrator::motion_in_flight()` counts each G28, settle and buzz until it
+answers, and the E-stop (`stage_needs`) and the Start gate follow it, not the panel.
 Two pieces have users outside it:
 
 - `evaluate_belt_gate()` (`belt_gating.h`) is the Belt Tension panel's Start gate: one

@@ -228,7 +228,7 @@ class BeltTensionPanel : public OverlayBase {
     /// What a view holds: a sweep shakes the machine; the tuning loop waits on the
     /// user's hands on a tensioner, so the screen stays awake through it.
     [[nodiscard]] static helix::calibration::StageNeeds stage_needs(ViewState view, TunePhase phase,
-                                                                    bool pluck_settling = false);
+                                                                    bool moving = false);
 
   private:
     helix::calibration::StageHolds holds_;
@@ -634,9 +634,6 @@ class BeltTensionPanel : public OverlayBase {
     uint32_t run_started_ms_ = 0;
     /// The run is in its settling laps; no sweep has started yet.
     bool settling_ = false;
-    /// The settle is waiting on its [resonance_tester] query, which a
-    /// suspension expires; a wake re-asks it.
-    bool settle_query_pending_ = false;
     /// Bumped by every start_settle() and cancel_run(); a query answer acts
     /// only while it still holds the current value.
     uint32_t settle_generation_ = 0;
