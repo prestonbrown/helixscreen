@@ -27,6 +27,8 @@ struct PluckEvent {
     float twice_db = 0.0f; ///< 2F over the noise, when the window was read
     bool accepted = false;
     PluckReject reject = PluckReject::NONE;
+    /// Collected as a toolhead tap (set_collecting_taps), not read.
+    bool tap = false;
 };
 
 /**
@@ -72,6 +74,19 @@ class BeltListenSession {
     /// The toolhead's fingerprint, from taps (learn_toolhead).
     void set_toolhead(ToolheadPrint print) {
         toolhead_ = std::move(print);
+    }
+
+    /// While on, each event's window is kept as a toolhead tap (taps()) instead of
+    /// being read as a pluck.
+    void set_collecting_taps(bool on) {
+        collecting_taps_ = on;
+    }
+    [[nodiscard]] const std::vector<std::vector<AccelSample>>& taps() const {
+        return taps_;
+    }
+    /// The window of the last pluck read, for a display spectrum; empty before one.
+    [[nodiscard]] const std::vector<AccelSample>& last_window() const {
+        return last_window_;
     }
 
     /// This belt's last reading, 0 for none: it settles a tone against its octave when
@@ -122,6 +137,10 @@ class BeltListenSession {
         return reading().verdict == SeriesVerdict::GOOD;
     }
 
+    /// Forget the plucks, readings and any pluck not yet read; keep listening: the
+    /// stream and its onsets go on.
+    void forget_plucks();
+    /// Forget the plucks and the stream too.
     void reset();
 
   private:
@@ -143,6 +162,9 @@ class BeltListenSession {
     std::deque<PluckEvent> ready_;
     size_t rejected_ = 0;
     float last_reading_hz_ = 0.0f;
+    bool collecting_taps_ = false;
+    std::vector<std::vector<AccelSample>> taps_;
+    std::vector<AccelSample> last_window_;
     /// Tone over its pull, of each accepted pluck whose pull stands within kPullGapDb.
     std::vector<float> gaps_;
 

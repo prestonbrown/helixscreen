@@ -53,8 +53,16 @@ and synthetic signals. Synthetic signals may only veto a change, never set a thr
    (`set_other_belt`) and its own last one (`set_last_reading`).
 7. **Fitting toolhead lines out** (`_refine`). Only when a long-ringing line sits within 4 Hz
    of F or 2F. Measure its CPU cost on CB1 and K1 first.
-8. **UI and hardware.** A panel only after a Voron session that records background, taps and
-   plucks with a microphone as reference, run beside Chordata itself. The 2026-11-30 session
+8. **UI and hardware.** Settled with Preston 2026-11-30, boards at
+   https://claude.ai/artifact/QMuyPvF988khZSoR7ATs3y: a mode of Belt Tension, not its own
+   entry. Start offers two cards, Sweep and Pluck, each with its own button. The pluck flow is
+   quiet (3 s), taps (optional, Skip), belt A, belt B, compare. Listen shows the live series
+   reading, every pluck as a chip (left out and knocks marked), and the last pluck's spectrum.
+   Compare shows the A/B match only: the absolute target waits for a measured span per model.
+   The isometric pluck animation comes back from `8f43a70a84^`. Ships in 1.2 without a beta
+   gate. Code: `BeltPluckRun` (pure flow, played the 11-30 session in tests), a pluck view
+   component and controller, and the panel hosting it. Then the run beside Chordata on the
+   Voron, which gates the release. The 2026-11-30 session
    (`tests/fixtures/belt_plucks/voron_2026_11_30/`) covers the recording half, with a phone
    memo as the microphone; the run beside Chordata is still to do. The
    `BELT_TUNER.md` matrix (fan on/off, knocks, a loose belt, a second machine) gates it.

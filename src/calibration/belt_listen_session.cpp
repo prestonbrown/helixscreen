@@ -79,6 +79,13 @@ PluckEvent BeltListenSession::resolve(uint64_t onset, bool cut_short) {
     }
 
     const std::vector<AccelSample> ring = slice(a0, a1);
+    if (collecting_taps_) {
+        out.tap = true;
+        taps_.push_back(ring);
+        capture_.write_event(event, &ring, sample_rate_hz_, v);
+        return out;
+    }
+    last_window_ = ring;
     const SeriesReading series = aggregator_.reading();
     PluckHints hints;
     hints.prev_hz = series.verdict == SeriesVerdict::GOOD ? series.frequency_hz : last_reading_hz_;
@@ -169,15 +176,22 @@ std::optional<PluckEvent> BeltListenSession::push(const AccelBatch& batch) {
     return out;
 }
 
+void BeltListenSession::forget_plucks() {
+    // A pluck still ringing belongs to whatever came before.
+    pending_.clear();
+    ready_.clear();
+    aggregator_.reset();
+    gaps_.clear();
+    last_window_.clear();
+    rejected_ = 0;
+}
+
 void BeltListenSession::reset() {
     onsets_.reset();
     buffer_.clear();
     buffer_start_ = 0;
     pending_.clear();
-    ready_.clear();
-    aggregator_.reset();
-    gaps_.clear();
-    rejected_ = 0;
+    forget_plucks();
 }
 
 } // namespace helix::calibration
