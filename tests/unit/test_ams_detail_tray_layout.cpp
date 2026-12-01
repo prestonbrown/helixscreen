@@ -1910,6 +1910,33 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     CHECK((after.x1 == pa.x1 && after.y1 == pa.y1));
 }
 
+TEST_CASE("The room kept over a unit for its labels holds every row it has needed",
+          "[ams][tray][no-jump]") {
+    namespace at = helix::ui::ams_tray;
+    using helix::ui::ams_detail_layout::reserved_labels_top;
+    at::s_tray.unit_index = 0;
+    at::s_tray.lane_count = 4;
+    at::s_tray.labels_kept_lanes = 0;
+    const int32_t gap = theme_manager_get_spacing("space_xxs");
+    // Two rows of 20 px kept with no label shown, where lanes alternate.
+    const int32_t two = reserved_labels_top(200, 0, 20);
+    CHECK(two == 200 - 2 * 20 - gap + 1);
+    // A third row, or a taller one, once needed, is kept as the labels go again.
+    const int32_t three = reserved_labels_top(200, 3, 20);
+    CHECK(three == 200 - 3 * 20 - 2 * gap + 1);
+    CHECK(reserved_labels_top(200, 1, 20) == three);
+    CHECK(reserved_labels_top(200, 0, 24) == 200 - 3 * 24 - 2 * gap + 1);
+    CHECK(reserved_labels_top(200, 2, 20) == 200 - 3 * 24 - 2 * gap + 1);
+    // Another unit starts over.
+    at::s_tray.unit_index = 1;
+    CHECK(reserved_labels_top(200, 0, 20) == two);
+    // One lane alone alternates nothing: one row.
+    at::s_tray.lane_count = 1;
+    CHECK(reserved_labels_top(200, 0, 20) == 200 - 20 + 1);
+    at::s_tray.lane_count = 0;
+    at::s_tray.labels_kept_lanes = 0;
+}
+
 TEST_CASE_METHOD(
     AmsTrayPanelFixture,
     "AMS sidebar: in portrait the status line keeps its height as Cancel comes and goes",

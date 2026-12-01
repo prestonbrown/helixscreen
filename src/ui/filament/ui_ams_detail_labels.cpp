@@ -106,8 +106,10 @@ class UnitSizer {
 
     /// Under a view scale: as fit_unscaled(), @p overflow negative where the path leaves room.
     /// Solves for the size whose overflow is zero in one step, growing as well as shrinking.
-    /// True when the unit must be laid out again at a new size.
-    bool fit_scaled(int32_t now, int32_t art_h, int32_t overflow, const SpoolHeightCap& layout);
+    /// True when the unit must be laid out again at a new size. @p exact allows no slack past the
+    /// foot: a content-high path ends at the screen's foot, its head with it.
+    bool fit_scaled(int32_t now, int32_t art_h, int32_t overflow, const SpoolHeightCap& layout,
+                    bool exact = false);
 
   private:
     void cap_at(const SpoolHeightCap& layout, int32_t spool) {
@@ -485,9 +487,10 @@ int32_t on_screen_bottom(lv_obj_t* obj) {
 }
 
 bool UnitSizer::fit_scaled(int32_t now, int32_t art_h, int32_t overflow,
-                           const SpoolHeightCap& layout) {
-    // A path a pixel or two past the foot still shows whole.
-    constexpr int32_t kOverflowSlack = 2;
+                           const SpoolHeightCap& layout, bool exact) {
+    // A path a pixel or two past the foot still shows whole, where the column's foot is not the
+    // screen's (@p exact: a content-high path ends at it, its head with it).
+    const int32_t slack = exact ? 0 : 2;
     // Below this many pixels of overflow per spool pixel the two sizes tried say nothing
     // reliable about the path's response.
     constexpr float kMinOverflowPerPx = 0.05f;
@@ -495,7 +498,7 @@ bool UnitSizer::fit_scaled(int32_t now, int32_t art_h, int32_t overflow,
         return false;
     // Once a unit has settled at a size for its row and screen, later passes (a lane filling,
     // a label changing) leave it there unless the path no longer fits: it does not hunt.
-    if (same_key(settled_, layout) && overflow <= kOverflowSlack) {
+    if (same_key(settled_, layout) && overflow <= slack) {
         cap_at(layout, now);
         return false;
     }
@@ -509,7 +512,7 @@ bool UnitSizer::fit_scaled(int32_t now, int32_t art_h, int32_t overflow,
         too_big_ = layout;
         too_big_.spool = INT32_MAX;
     }
-    const bool over = overflow > kOverflowSlack;
+    const bool over = overflow > slack;
     if (over)
         too_big_.spool = std::min(too_big_.spool, now);
     // It never shrinks below a third of its row's size, and never grows to get there.
@@ -627,9 +630,9 @@ bool ams_detail_fit_unit_to_path(lv_obj_t* canvas, int32_t reach, const SpoolHei
         }
         int32_t over = std::max(cc.y1 + need - 1 - limit, over_top);
         // A row that moved lays out again even where the unit's size holds.
-        const bool refit =
-            ui_filament_path_canvas_get_slot_grid(canvas) == s_tray.slot_grid &&
-            s_sizer.fit_scaled((int32_t)s_tray.spool_size, s_tray.art_drawn_h, over, layout);
+        const bool refit = ui_filament_path_canvas_get_slot_grid(canvas) == s_tray.slot_grid &&
+                           s_sizer.fit_scaled((int32_t)s_tray.spool_size, s_tray.art_drawn_h, over,
+                                              layout, !fills_column);
         return refit || moved;
     }
     return s_sizer.fit_unscaled(s_tray.spool_size, s_tray.art_drawn_h, overflow, layout);
@@ -851,20 +854,22 @@ void env_pill_resized_cb(lv_event_t* /*e*/) {
     helix::ui::queue_update("AmsDetail::env_pill", [pending] { settle_env_pill(); });
 }
 
-/// The top of the room kept over the unit for its labels, their nearest row's bottom at
-/// @p label_bottom: as many rows as a full set of names takes (two where the lanes alternate,
-/// held to the screen's most), or @p rows_shown where the labels shown take more. It is kept
-/// whichever lanes show a label, so a lane filling, emptying or loading never moves the unit.
-int32_t reserved_labels_top(int32_t label_bottom, int rows_shown) {
+int32_t reserved_labels_top(int32_t label_bottom, int rows_shown, int32_t row_h) {
     const int n = s_tray.lane_count;
-    lv_obj_t* slot = n > 0 ? s_tray.slot[0].get() : nullptr;
-    lv_obj_t* label = slot ? ui_ams_slot_get_material_label(slot) : nullptr;
-    if (!label)
+    if (n <= 0)
         return INT32_MAX;
-    const lv_font_t* font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
-    const int32_t line = font ? lv_font_get_line_height(font) : lv_obj_get_height(label);
-    const int rows = std::max(rows_shown, std::min(n > 1 ? 2 : 1, over_lane_label_max_rows()));
-    return label_bottom - rows * line - (rows - 1) * theme_manager_get_spacing("space_xxs") + 1;
+    if (s_tray.labels_kept_unit != s_tray.unit_index || s_tray.labels_kept_lanes != n) {
+        s_tray.labels_kept_unit = s_tray.unit_index;
+        s_tray.labels_kept_lanes = n;
+        s_tray.label_rows_kept = 0;
+        s_tray.label_row_h_kept = 0;
+    }
+    s_tray.label_rows_kept = std::max(
+        {s_tray.label_rows_kept, rows_shown, std::min(n > 1 ? 2 : 1, over_lane_label_max_rows())});
+    s_tray.label_row_h_kept = std::max(s_tray.label_row_h_kept, row_h);
+    const int rows = s_tray.label_rows_kept;
+    return label_bottom - rows * s_tray.label_row_h_kept -
+           (rows - 1) * theme_manager_get_spacing("space_xxs") + 1;
 }
 
 /// Lays the labels over the unit out from s_tray: which lanes show one (an empty lane's "+"
@@ -936,6 +941,15 @@ int32_t place_unit_labels() {
     // On a drawn tray a lane's climate reading stands over its label, so a row of labels steps
     // up past the tallest reading too; on a unit's drawing it stands beside the label.
     int32_t reading_h = 0;
+    // A label's own height, shown or not: its font's line.
+    int32_t label_row_h = 0;
+    for (int i = 0; i < n; ++i) {
+        lv_obj_t* label = s_tray.slot[i] ? ui_ams_slot_get_material_label(s_tray.slot[i]) : nullptr;
+        if (label && lv_obj_get_parent(label) == layer) {
+            const lv_font_t* font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
+            label_row_h = std::max(label_row_h, font ? lv_font_get_line_height(font) : 0);
+        }
+    }
     for (int k = 0; k < shown && rows > 1 && !s_tray.art; ++k) {
         lv_obj_t* reading = ui_ams_slot_get_lane_humidity(s_tray.slot[lane_of[k]]);
         if (reading && !lv_obj_is_hidden(reading)) {
@@ -1093,7 +1107,7 @@ int32_t place_unit_labels() {
         leader[2] = {x, std::max(y, s_tray.tick_end_y[i])};
     }
     lv_obj_invalidate(layer);
-    return std::min(highest, reserved_labels_top(label_bottom, rows));
+    return std::min(highest, reserved_labels_top(label_bottom, rows, label_row_h + reading_h));
 }
 
 /// Over the art each lane's tool badge stands just right of its label, off the drawing.

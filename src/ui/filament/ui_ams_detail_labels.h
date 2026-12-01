@@ -115,6 +115,12 @@ bool env_pill_over_unit(int32_t w, int32_t h, const EnvPillRoom& room, UnitTop u
     return true;
 }
 
+/// The top of the room kept over the drawn unit for its labels, their nearest row's bottom at
+/// @p label_bottom: every row its labels have needed since the unit and its lane count were laid
+/// out (two at least where its lanes alternate; @p rows_shown now), each as tall as the tallest
+/// it has been (@p row_h now). Kept whichever lanes show a label, so none moves the unit.
+int32_t reserved_labels_top(int32_t label_bottom, int rows_shown, int32_t row_h);
+
 /// What shows of @p obj: its box cut to every clipping ancestor's (one without
 /// LV_OBJ_FLAG_OVERFLOW_VISIBLE) up to the view's column. False where nothing of it shows.
 bool shown_area(lv_obj_t* obj, lv_area_t& out);
