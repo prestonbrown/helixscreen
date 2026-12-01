@@ -329,6 +329,23 @@ TEST_CASE_METHOD(AfcMock, "AFC mock: discovery claims AFC on one Box Turtle, lan
     CHECK(lane(2)["loaded_to_hub"] == true);
 }
 
+TEST_CASE("AFC mock: a lane staging at an ACE already reads Loaded", "[ams][mock][afc]") {
+    // Lane 2's spool is in, its filament short of the load sensor. AFC_ACE.py takes the
+    // ACE's ready slot as loaded; a Box Turtle waits for its load sensor.
+    auto [mode, key, status] = GENERATE(table<const char*, const char*, const char*>({
+        {"afc", "AFC_stepper lane2", "None"},
+        {"afc_ace", "AFC_lane lane2", "Loaded"},
+        {"stealth", "AFC_lane lane2", "Loaded"},
+    }));
+    CAPTURE(mode);
+    helix::ScopedEnv fill{"HELIX_MOCK_AMS_FILL", "100,staging"};
+    MockHardware rig(mode);
+    const json lane = rig.mock->impl().afc_rig_status_json()[key];
+    REQUIRE(lane["prep"] == true);
+    REQUIRE(lane["load"] == false);
+    CHECK(lane["status"] == status);
+}
+
 TEST_CASE("AFC mock: a rig's ACE 2 publishes as one and reports what it is doing",
           "[ams][mock][afc]") {
     MockHardware rig("stealth");

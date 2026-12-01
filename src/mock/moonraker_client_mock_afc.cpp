@@ -474,7 +474,8 @@ void MoonrakerClientMock::Impl::init_afc_rig(int lanes) {
     // or the spool taken out with its identity kept; a "prepfault" lane ran out past its prep
     // sensor with no lane to switch to; a "loadfault" lane stands in error short of its load
     // sensor, each named on its own line of AFC's message; a "toolfault" lane stops short of the
-    // toolhead's post-gear sensor.
+    // toolhead's post-gear sensor; a "staging" lane has its spool in but its filament not yet at
+    // the load sensor.
     int tooled_fault = -1;
     if (const char* fill = std::getenv("HELIX_MOCK_AMS_FILL")) {
         std::string_view rest(fill);
@@ -497,6 +498,8 @@ void MoonrakerClientMock::Impl::init_afc_rig(int lanes) {
                 l.fault = 1;
             } else if (item == "loadfault") {
                 l.fault = 2;
+            } else if (item == "staging") {
+                l.staged = false;
             } else if (item == "toolfault") {
                 l.fault = 3;
                 tooled_fault = static_cast<int>(i);
@@ -613,6 +616,11 @@ const char* mock_turtleneck_state() {
     if (v == "advancing")
         return "Advancing";
     return "Trailing";
+}
+
+/// Whether a unit of @p type is an ACE, which AFC_ACE.py drives.
+bool ace_type(const std::string& type) {
+    return type == "ACE" || type == "ACE2";
 }
 
 /// A filament switch as Klipper's filament_switch_sensor reports it.
@@ -988,11 +996,14 @@ nlohmann::json MoonrakerClientMock::Impl::afc_rig_status_json() const {
             {"runout_lane", nullptr},
             {"filament_status", filament_status},
             {"filament_status_led", led},
-            {"status", !l.status_word.empty()         ? l.status_word
-                       : l.fault == 1 || l.fault == 2 ? "Error"
-                       : l.tooled                     ? "Tooled"
-                       : load                         ? "Loaded"
-                                                      : "None"},
+            // An ACE's slot reading "ready" is its load indicator: AFC_ACE.py marks the lane
+            // Loaded on it without waiting for the hub inlet, so a lane the ACE is still
+            // feeding reads Loaded. Every other unit waits for its load sensor.
+            {"status", !l.status_word.empty()                ? l.status_word
+                       : l.fault == 1 || l.fault == 2        ? "Error"
+                       : l.tooled                            ? "Tooled"
+                       : (ace_type(unit.type) ? prep : load) ? "Loaded"
+                                                             : "None"},
             {"dist_hub", 194.57},
             {"td1_td", ""},
             {"td1_color", ""},
