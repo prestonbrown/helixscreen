@@ -134,6 +134,7 @@ elsewhere. Rows carry what a gate fails on and its opt-out marker.
 | `triage_shard.sh` | Unit sweep post-mortem for a failed shard: alone, pinned, repeated |
 | `shard_budget.sh` | A sweep shard's time budget: the timeout stretched by the load other work puts on the host, at most to twice. Tests: `tests/shell/test_shard_batching.bats` |
 | `check_required_names.py` | Fail if a `find_required()` name is missing from the XML its unit creates |
+| `check_test_tmp_paths.py` | Fail on a `/tmp` path literal in a test that another test process can name too: no `XXXXXX` template, pid or `unique_suffix()`, and not only compared. A path a case only reads takes `// FIXED_TMP_OK: <reason>`. Per-file gate `qc_test_tmp_paths` |
 | `check_orphan_callbacks.py` | Ratchet on XML callbacks nobody registers or registered twice (fail) and registrations nobody uses (warn) |
 | `check_esp32_xml_bindings.py` | XML subjects and callbacks the desktop registers but the ESP32 firmware does not |
 | `check_esp32_stub_coverage.py` | Fail on a virtual or constructor the firmware links that only an excluded file defines; `ESP32_STUB_OK` |

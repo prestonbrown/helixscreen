@@ -348,6 +348,7 @@ TEST_CASE_METHOD(ThemeConstantsFixture, "ui_theme: empty XML directory - gracefu
 TEST_CASE_METHOD(ThemeConstantsFixture, "ui_theme: non-existent directory - graceful handling",
                  "[ui_theme][constants][edge]") {
     // Use a path that definitely doesn't exist
+    // FIXED_TMP_OK: read-only input: the directory does not exist
     std::string nonexistent = "/tmp/definitely_does_not_exist_12345";
 
     auto result = theme_manager_parse_all_xml_for_element(nonexistent.c_str(), "color");

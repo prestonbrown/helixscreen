@@ -97,6 +97,7 @@ TEST_CASE("Firmware update: only the stock U1 can apply, and only behind the fla
           host(Board::Cc1), host(Board::Generic, "none", "QIDI Q2")}) {
         INFO(id_of(h));
         CHECK_FALSE(apply_enabled(*provider_for(h), true));
+        // FIXED_TMP_OK: read-only input: apply_plan only builds the plan
         CHECK(apply_plan(*provider_for(h), "/media/usb0/x", "/tmp/log").argv.empty());
     }
 }
@@ -218,6 +219,7 @@ TEST_CASE("Firmware update: the stock U1 confirm says HelixScreen is removed", "
 // ============================================================================
 
 TEST_CASE("Firmware update: the stock U1 plan launches systemUpgrade.sh detached", "[fwupdate]") {
+    // FIXED_TMP_OK: read-only input: apply_plan only builds the plan
     const ApplyPlan plan = apply_plan(u1_stock(), "/media/usb0/U1 1.2.bin", "/tmp/run.x");
     CHECK(plan.argv ==
           std::vector<std::string>{

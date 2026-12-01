@@ -219,6 +219,7 @@ std::vector<AccelBatch> collect_batches(const std::string& path, size_t want) {
 } // namespace
 
 TEST_CASE("socket_reachable is false for a path that does not exist", "[belt][stream][slow]") {
+    // FIXED_TMP_OK: read-only input: nothing listens at this socket
     CHECK_FALSE(BeltStreamClient::socket_reachable("/tmp/helix-belt-nope-does-not-exist.sock"));
 }
 
@@ -586,6 +587,7 @@ TEST_CASE("client reports an error for an absent socket", "[belt][stream][slow]"
 
     BeltStreamClient client;
     const bool ok =
+        // FIXED_TMP_OK: read-only input: the client only tries to connect to this socket
         client.start("/tmp/helix-belt-absent.sock", "adxl345", nullptr, [&](const std::string& e) {
             std::lock_guard<std::mutex> lk(m);
             err = e;

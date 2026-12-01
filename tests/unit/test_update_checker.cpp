@@ -4261,6 +4261,7 @@ TEST_CASE_METHOD(HelixTestFixture,
     // The download worker's half: install.sh has returned 0, publish the
     // terminal frames and hand the restart over.
     std::thread worker([&] {
+        // FIXED_TMP_OK: read-only input: the restart is a stand-in, nothing opens the directory
         UpdateCheckerTestAccess::finish_install_and_restart(checker, "/tmp/helix-test-install-root",
                                                             "9.9.9");
     });

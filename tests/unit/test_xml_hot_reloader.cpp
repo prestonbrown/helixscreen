@@ -175,6 +175,7 @@ TEST_CASE_METHOD(HotReloadFixture, "initial scan handles non-existent directory 
 
     helix::XmlHotReloader hr;
     hr.set_reload_callback([](const std::string&, const std::string&) {});
+    // FIXED_TMP_OK: read-only input: the directory does not exist
     hr.start({temp_dir_.string(), "/tmp/nonexistent_dir_12345"}, 50);
 
     // Should still track the one file from the valid directory
