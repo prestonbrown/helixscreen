@@ -371,7 +371,7 @@ TEST_CASE("parse_cli_args: HELIX_MOCK_PRINTER=creator5_zmod implies --real-ams u
 
 TEST_CASE("parse_cli_args: an explicit HELIX_MOCK_AMS wins over the persona", "[cli_args][mock]") {
     ScopedRuntimeConfig scoped_config;
-    ScopedEnv ams{"HELIX_MOCK_AMS", "mixed"};
+    ScopedEnv ams{"HELIX_MOCK_AMS", "none"};
     ScopedEnv printer{"HELIX_MOCK_PRINTER", "creator5_zmod"};
     CliArgs args;
     REQUIRE(parse({"helix-screen", "--test"}, args));

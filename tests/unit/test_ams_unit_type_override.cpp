@@ -34,6 +34,7 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <optional>
 #include <set>
 #include <string>
 
@@ -291,8 +292,8 @@ std::string drawn_id(lv_obj_t* art) {
     return data && data->built_id ? data->built_id : "";
 }
 
-/// The real AMS screens against the mock: @p multi_unit puts a Box Turtle and a Night Owl on
-/// the overview; otherwise one Happy Hare unit of vendor "Other", which nothing names, opens
+/// The real AMS screens: @p multi_unit puts AFC's Box Turtle and Night Owl on the overview;
+/// otherwise the mock's one Happy Hare unit of vendor "Other", which nothing names, opens
 /// straight on its detail page.
 class UnitTypePanel : public LVGLUITestFixture {
   public:
@@ -315,11 +316,14 @@ class UnitTypePanel : public LVGLUITestFixture {
     }
 
     void install(bool multi_unit) {
+        if (multi_unit) {
+            afc_.emplace(helix::test::afc_rig("multi"));
+            AmsState::instance().init_subjects(true);
+            AmsState::instance().sync_from_backend();
+            return;
+        }
         auto mock = std::make_unique<AmsBackendMock>(4);
-        if (multi_unit)
-            mock->set_multi_unit_mode(true);
-        else
-            mock->set_unit_model("Other", PathTopology::HUB);
+        mock->set_unit_model("Other", PathTopology::HUB);
         install(std::move(mock));
     }
     void install(std::unique_ptr<AmsBackendMock> mock) {
@@ -370,6 +374,8 @@ class UnitTypePanel : public LVGLUITestFixture {
     }
 
     TwoPrinterConfig config_;
+    /// The AFC Box Turtle and Night Owl, when install(true) put them up.
+    std::optional<helix::test::RegisteredAfc<>> afc_;
 
   private:
     bool animations_were_enabled_ = true;
@@ -430,12 +436,12 @@ TEST_CASE_METHOD(UnitTypePanel, "unit type: a pick made while the panel is close
 
 namespace {
 
-/// The multi-unit mock with each unit numbered apart from its position, as a CFS numbers
-/// its boxes 1 and 3 when box 2 is absent.
+/// Two Happy Hare units, each numbered apart from its position, as a CFS numbers its boxes
+/// 1 and 3 when box 2 is absent.
 class NumberedUnits : public AmsBackendMock {
   public:
-    NumberedUnits() : AmsBackendMock(4) {
-        set_multi_unit_mode(true);
+    NumberedUnits() : AmsBackendMock(6) {
+        set_unit_layout({4, 2});
     }
     AmsSystemInfo get_system_info() const override {
         AmsSystemInfo info = AmsBackendMock::get_system_info();
@@ -662,7 +668,7 @@ TEST_CASE("unit colors: the menu offers the drawing's own colors, each preset an
 
 namespace {
 
-/// The Box Turtle and Night Owl rig behind the device operations overlay.
+/// AFC's Box Turtle and Night Owl behind the device operations overlay.
 class UnitColorsRows : public UnitTypePanel {
   public:
     UnitColorsRows() {
@@ -790,7 +796,7 @@ TEST_CASE_METHOD(UnitColorsRows, "unit colors: a pick is saved and the unit's ar
         CHECK(subject_int("ams_unit_colors_option") == 1);
         unit_art_set_unit(art, info, 0);
         CHECK(tint_of(art, "front_accent_tint") == preset.accent);
-        CHECK(tint_of(art, "back_main_tint") == preset.main);
+        CHECK(tint_of(art, "front_main_tint") == preset.main);
         CHECK(tint_of(art, "front_panels_tint") == preset.panels);
 
         choose("unit_colors_dropdown", 0);
@@ -844,7 +850,7 @@ TEST_CASE_METHOD(UnitColorsRows, "unit colors: a pick is saved and the unit's ar
         CHECK_FALSE(saved.panels.has_value());
         CHECK(subject_int("ams_unit_colors_option") == unit_color_option_count() - 1);
         unit_art_set_unit(art, info, 0);
-        CHECK(tint_of(art, "back_main_tint") == picked);
+        CHECK(tint_of(art, "front_main_tint") == picked);
         CHECK(lv_obj_find_by_name(art, "front_accent_tint") == nullptr);
     }
 }

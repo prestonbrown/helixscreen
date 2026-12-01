@@ -353,7 +353,7 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
         if (self->impl().get_printer_type() == MoonrakerClientMock::PrinterType::CREALITY_K2_PLUS) {
             commands["SET_NOZZLE_DIAMETER"] = "Set the nozzle diameter";
         }
-        if (self->impl().is_mock_afc_boxturtle()) {
+        if (self->impl().is_mock_afc_rig()) {
             // The AFC DEV lane commands the AFC mock answers.
             commands["AFC_SET_SPOOL_TEMP"] = "Set spool temperatures for a lane";
             commands["SET_FILAMENT_INFO"] = "Sets filament vendor and name for a lane";

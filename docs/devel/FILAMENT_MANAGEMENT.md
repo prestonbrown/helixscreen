@@ -3963,7 +3963,7 @@ Mock mode is activated when `RuntimeConfig::should_mock_ams()` returns true (typ
 
 Pass `--real-ams` alongside `--test` to opt back out and drive a real backend (e.g. `AmsBackendHappyHare`) against the mock Moonraker client instead of `AmsBackendMock`. This is what makes backend-specific chokepoints reachable under `--test`: for example `AmsSubscriptionBackend::ensure_homed_then()`'s G28 in front of an unhomed operation, which `AmsBackendMock` never goes near since it doesn't inherit `AmsSubscriptionBackend`. The default persona's Happy Hare is itself mock hardware: `helix::mock::HappyHareSim` (`src/mock/moonraker_client_mock_happy_hare.cpp`) publishes Happy Hare 4 on one unit (an ERCF by default; `ercf`, `tradrack`, `kms` and the `hh_*` modes name another) and answers the `MMU_*` and `T<n>` commands the backend sends, stepping `action` and `filament_pos` through each move, so plain `--test` already runs `AmsBackendHappyHare` unless a knob only `AmsBackendMock` serves is set (`docs/devel/MOCK_ENVIRONMENT_VARIABLES.md` § `HELIX_MOCK_AMS`).
 
-**`--real-ams` seeds Happy Hare only and does not compose with `HELIX_MOCK_AMS`.** The backend comes from mock hardware discovery, not from `HELIX_MOCK_AMS`: that variable is read inside `AmsBackend::create()`'s mock branch (`src/printer/ams_backend.cpp`), which `--real-ams` bypasses entirely. So a mode `AmsBackendMock` simulates (`mixed`, say) combined with `--real-ams` gets the default persona's Happy Hare, not that topology. The modes that are mock hardware (`helix::mock::mock_hardware_backend()`) imply `--real-ams` on their own.
+**`--real-ams` seeds Happy Hare only and does not compose with `HELIX_MOCK_AMS`.** The backend comes from mock hardware discovery, not from `HELIX_MOCK_AMS`: that variable is read inside `AmsBackend::create()`'s mock branch (`src/printer/ams_backend.cpp`), which `--real-ams` bypasses entirely. So a knob only `AmsBackendMock` serves (`HELIX_MOCK_AMS_UNITS`, say) combined with `--real-ams` gets the default persona's Happy Hare, not that layout. The modes that are mock hardware (`helix::mock::mock_hardware_backend()`) imply `--real-ams` on their own.
 
 The seed dispatches `handle_status` from the main thread (inside an `UpdateQueue` drain), which is also where production runs it: the libhv WebSocket thread only enqueues the notification. A threading bug in a backend's `handle_status` is therefore about its callers on other threads (RPC responses, UI reads under the mutex), which `--real-ams` does not exercise.
 
@@ -3984,13 +3984,15 @@ hardware driving a production backend (`afc`, `toolchanger`, `ifs` and others) r
 HELIX_MOCK_AMS=mixed ./build/bin/helix-screen --test
 ```
 
-Simulates a real-world 6-toolhead toolchanger with mixed AFC hardware (based on production data):
+A real-world 6-toolhead toolchanger with mixed AFC hardware, published by the `--test` printer
+as AFC's own status objects (`src/mock/moonraker_client_mock_afc.cpp`) and run by the
+production `AmsBackendAfc`, as every multi-unit AFC mode is (`multi`, `vivid`, `htlf`,
+`torture`, `stealth`, `afc_direct`):
 
-- **Unit 0**: Box Turtle "Turtle_1": 4 lanes, PARALLEL, lanes 0-3 → T0-T3, TurtleNeck buffers, no hub sensor
-- **Unit 1**: OpenAMS "AMS_1": 4 lanes, HUB, lanes 4-7 all → T4, per-lane hubs (Hub_1-Hub_4), no buffers
-- **Unit 2**: OpenAMS "AMS_2": 4 lanes, HUB, lanes 8-11 all → T5, per-lane hubs (Hub_5-Hub_8), no buffers
-- Total: 12 slots, 6 physical toolheads
-- Per-unit topology via `get_unit_topology()`
+- **Unit 0**: Box Turtle "Turtle_1": 4 lanes, each straight to its own extruder (PARALLEL), T0-T3, a buffer watching for faults
+- **Unit 1**: OpenAMS "AMS_1": 4 lanes through its hub to extruder4 (HUB), T4-T7
+- **Unit 2**: OpenAMS "AMS_2": 4 lanes through its hub to extruder5 (HUB), T8-T11
+- Total: 12 lanes, 6 physical toolheads
 - `tests/unit/test_ams_system_tool_layout.cpp` checks the physical tool layout this setup produces
 
 ### Mock Realistic Mode

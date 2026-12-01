@@ -859,7 +859,7 @@ Select the mock AMS topology/type.
 
 | Value | Units | What it simulates |
 |-------|-------|-------------------|
-| *(unset)* | 1 | The persona's default AMS (see **Default**). Where that is Happy Hare it is **mock HARDWARE, real backend**: Happy Hare 4 on one ERCF (`HELIX_AMS_GATES` gates, spools 1-8 of the mock Spoolman in turn, gate 1 loaded, gate 4 empty), publishing `mmu`, `mmu_machine` and the v4 configfile sections and answering `MMU_LOAD` / `MMU_UNLOAD` / `MMU_EJECT` / `MMU_SELECT` / `MMU_SELECT_BYPASS` / `MMU_HOME` / `T<n>` with frame-by-frame `action` and `filament_pos`, plus `MMU_GATE_MAP`, `MMU_TTG_MAP`, `MMU_ENDLESS_SPOOL`, `MMU_PRELOAD`, `MMU_RECOVER`, `MMU_SYNC_FEEDBACK` and `MMU_FAN` (`src/mock/moonraker_client_mock_happy_hare.cpp`), so real discovery builds the production `AmsBackendHappyHare`. Setting any knob only `AmsBackendMock` serves (`helix::mock::kMockBackendKnobs`: `HELIX_MOCK_AMS_STATE` other than `idle`, the `HELIX_MOCK_DRYER*` / `HELIX_MOCK_DRYING` family, `HELIX_MOCK_AMS_ENV`, `HELIX_MOCK_NO_HUMIDITY`, `HELIX_MOCK_REMAP*`, `HELIX_MOCK_BUFFER_STATE`) keeps the default on `AmsBackendMock`'s Happy Hare simulation |
+| *(unset)* | 1 | The persona's default AMS (see **Default**). Where that is Happy Hare it is **mock HARDWARE, real backend**: Happy Hare 4 on one ERCF (`HELIX_AMS_GATES` gates, spools 1-8 of the mock Spoolman in turn, gate 1 loaded, gate 4 empty), publishing `mmu`, `mmu_machine` and the v4 configfile sections and answering `MMU_LOAD` / `MMU_UNLOAD` / `MMU_EJECT` / `MMU_SELECT` / `MMU_SELECT_BYPASS` / `MMU_HOME` / `T<n>` with frame-by-frame `action` and `filament_pos`, plus `MMU_GATE_MAP`, `MMU_TTG_MAP`, `MMU_ENDLESS_SPOOL`, `MMU_PRELOAD`, `MMU_RECOVER`, `MMU_SYNC_FEEDBACK` and `MMU_FAN` (`src/mock/moonraker_client_mock_happy_hare.cpp`), so real discovery builds the production `AmsBackendHappyHare`. Setting any knob only `AmsBackendMock` serves (`helix::mock::kMockBackendKnobs`: `HELIX_MOCK_AMS_STATE` other than `idle`, the `HELIX_MOCK_DRYER*` / `HELIX_MOCK_DRYING` family, `HELIX_MOCK_AMS_ENV`, `HELIX_MOCK_NO_HUMIDITY`, `HELIX_MOCK_REMAP*`, `HELIX_MOCK_BUFFER_STATE`, `HELIX_MOCK_AMS_UNITS`) keeps the default on `AmsBackendMock`'s Happy Hare simulation |
 | `happy_hare` / `hh` | 1 | The Happy Hare mock hardware above, whatever scenario knobs are set |
 | `none` | - | No mock AMS at all |
 | `ace` | 1 | **One ACE Pro on the ACEPRO driver - mock HARDWARE, real backend.** Publishes the manager `ace` (and its `ace_state` twin) and `ace_instance_0` in the shape of a live Kobra S1 capture (fw `V1.3.856`, #1069) with no `mmu`, so real discovery builds the production `AmsBackendAce` on its object path. Four slots whatever `HELIX_AMS_GATES` says: a green PLA (seated, feed assist on), a white PETG, a red PETG and an empty bay; dryer off at the unit's 34 °C. `ACE_CHANGE_TOOL TOOL=` walks `target_index`, `toolhead_sensor`, `rdm_sensor` and `current_index` through the captured notify deltas, one every 600 ms (`TOOL=-1` unloads); `ACE_START_DRYING INSTANCE=0 TEMP= DURATION=` counts `dryer_status.remain_time` down with the unit warming toward the target, `ACE_STOP_DRYING` ends it; `ACE_ENABLE_FEED_ASSIST` / `ACE_DISABLE_FEED_ASSIST` and `ACE_SET_SLOT` rewrite the unit (`src/mock/moonraker_client_mock_ace.cpp`). The `HELIX_MOCK_DRYER*` and other `AmsBackendMock` knobs do not apply |
@@ -882,14 +882,14 @@ Select the mock AMS topology/type.
 | `afc_bmcu` | 1 | AFC BMCU - **mock HARDWARE, real backend**: `[AFC_BMCU BMCU_1]` over `AFC_lane` lanes with the TurtleNeck buffer, always 4 lanes: the BMCU drawing, its spools on a roller tray. Alias: `afc-bmcu` |
 | `toolchanger` / `tc` | 1 | **klipper-toolchanger - mock HARDWARE, real backend.** Publishes `toolchanger` and `tool T0`..`tool T3` (`HELIX_MOCK_TOOLCHANGER_TOOLS` sets the count) with no `mmu`, seeds `lane_data` from Spoolman spools 1-4 (then 5, 6, 13, 15 for tools 5-8), and answers `SELECT_TOOL` / `UNSELECT_TOOL` with a "changing" then "ready" frame on the new `tool_number`, so real discovery builds the production `AmsBackendToolChanger`. Alias: `tool_changer`; the `creator5` persona's default |
 | `vrtx` | 1 | **A4T-C / VRTX hotend swapper - mock HARDWARE, real backend.** `toolchanger` with 8 tools (`HELIX_MOCK_TOOLCHANGER_TOOLS` changes the count), as VRTX (Slimohan/VRTX) lays it out: heater-only `extruder`..`extruder7`, one `[extruder_stepper shared_drive]`, the carriage's one `[fan]` and no per-tool fans, `T0`..`T7` macros over `_VRTX_T` (answered like `SELECT_TOOL`), `VRTX_CALIBRATE` / `_XY` / `_Z`, and no `CALIBRATE_TOOL_OFFSETS`. Aliases: `a4tc`, `a4t-c` |
-| `mixed` | 3 | Box Turtle + 2x OpenAMS, 6 tools |
-| `multi` | 2 | Box Turtle (4 slots) + Night Owl (2 slots), single toolhead |
-| `torture` | **5** | **Its unit-card row overflows.** See below |
-| `stealth` | 5 | StealthChanger-style AFC toolchanger: ACE straight to T0-T3, four hub units on T4-T6 (two four-lane Bambu AMS share T6), 7 toolheads close together, the mock printer listing all 7 extruders. Exercises the overview's mini-hub row and the head chooser on a hub-fed rig |
-| `afc_direct` | 6 | AFC toolchanger with five hub units on 3 extruders plus a one-lane "Tools" unit wired straight to a fourth, the mock printer listing all 4 extruders. Each unit's topology comes from the AFC backend's own rule (`helix::printer::afc_unit_topology`), so the overview shows whether a direct unit gets a hub box |
-| `vivid` | 3 | 2x Box Turtle + ViViD, 12 slots |
+| `mixed` | 3 | **AFC rig - mock HARDWARE, real backend**, as is every multi-unit AFC row: a Box Turtle with a direct lane to each of four extruders (its buffer watching for faults) beside two OpenAMS units, each through its own hub to an extruder of its own; 6 tools |
+| `multi` | 2 | AFC: Box Turtle (4 lanes) + Night Owl (2 lanes), both through their hubs to one extruder |
+| `torture` | **5** | AFC. **Its unit-card row overflows.** See below |
+| `stealth` | 5 | AFC StealthChanger-style toolchanger: an ACE straight to T0-T3 (its unit object carries AFC_ACE.py's dryer and climate, as `afc_ace`'s does), four hub units on T4-T6 (two four-lane Bambu AMS, run as AFC runs them, through OpenAMS, share T6), 7 toolheads close together, the mock printer listing all 7 extruders. Exercises the overview's mini-hub row and the head chooser on a hub-fed rig |
+| `afc_direct` | 6 | AFC toolchanger with five hub units on 3 extruders plus a one-lane "Tools" unit wired straight to a fourth, the mock printer listing all 4 extruders, so the overview shows whether a direct unit gets a hub box |
+| `vivid` | 3 | AFC: 2x Box Turtle + ViViD, each through its own hub to one extruder, 12 lanes |
 | `ifs` | 1 | **Native Z-Mod AD5X IFS - mock HARDWARE, real backend.** `zmod_ifs` / `zmod_color` for the stock four ports (black PLA, white PETG, purple PLA, brown ABS; port 1 in the head) with the commands `ifs-jacker` answers, so the production `AmsBackendAd5xIfs` runs. Aliases: `ad5x`, `ad5x_ifs`; the `ad5x` persona's default |
-| `htlf_toolchanger` | 2 | AFC HTLF + Toolchanger: 4 HTLF lanes (2 direct, 2 hub→shared extruder) + 3 standalone toolheads. Tests MIXED topology. Aliases: `htlf_tc`, `htlf` |
+| `htlf_toolchanger` | 2 | AFC HTLF + Toolchanger, after `tests/fixtures/afc_toolchanger_multiunit.json`: 4 HTLF lanes (2 direct, 2 hub→shared extruder) + a Tools unit of 3 heads. Tests MIXED topology. Aliases: `htlf_tc`, `htlf` |
 | `snapmaker` | 1 | **A stock Snapmaker U1's SnapSwap - mock HARDWARE, real backend.** Publishes `filament_detect` (RFID tags), `print_task_config`, both `filament_feed` sides and each head's park/active pins over four extruders, with no `mmu`; `T<n>` moves the carriage, `AUTO_FEEDING` walks a feeder (an unload empties the head's record) and `SET_PRINT_FILAMENT_CONFIG` rewrites one, so real discovery builds the production `AmsBackendSnapmaker`. Aliases: `snapswap`, `u1`; the `snapmaker_u1` persona's default |
 | `medusahc` | 1 | **MedusaHC hotend changer - mock HARDWARE, real backend.** The stock Irbis3D install: controller + dock sensors, no klipper-toolchanger. Aliases: `medusa`, `mhc`. See below |
 | `medusahc-ktc` | 1 | The same controller with the optional klipper-toolchanger beside it. Alias: `medusa-ktc` |
@@ -966,10 +966,10 @@ HELIX_MOCK_AMS=afc ./build/bin/helix-screen --test
 # Simulate toolchanger
 HELIX_MOCK_AMS=toolchanger ./build/bin/helix-screen --test
 
-# Simulate mixed topology (BT + 2x OpenAMS)
+# AFC mixed topology (BT + 2x OpenAMS)
 HELIX_MOCK_AMS=mixed ./build/bin/helix-screen --test
 
-# Simulate multi-unit (Box Turtle + Night Owl, 6 slots, single toolhead)
+# AFC multi-unit (Box Turtle + Night Owl, 6 lanes, single toolhead)
 HELIX_MOCK_AMS=multi ./build/bin/helix-screen --test
 ```
 
@@ -1255,7 +1255,7 @@ HELIX_MOCK_AMS_STATE=grade ./build/bin/helix-screen --test -vv
 
 # Combine with topology selection
 HELIX_MOCK_AMS=afc HELIX_MOCK_AMS_STATE=error ./build/bin/helix-screen --test
-HELIX_MOCK_AMS=mixed HELIX_MOCK_AMS_STATE=loading ./build/bin/helix-screen --test
+HELIX_MOCK_AMS_UNITS=4,2 HELIX_MOCK_AMS_STATE=loading ./build/bin/helix-screen --test
 ```
 
 
@@ -1274,7 +1274,7 @@ Each lane's remaining weight on the mock backend, as a comma-separated list of p
 | **File** | `src/printer/ams_backend.cpp` |
 
 ```bash
-HELIX_MOCK_AMS=multi HELIX_MOCK_AMS_FILL=100,50,10,100 ./build/bin/helix-screen --test
+HELIX_MOCK_AMS_UNITS=4,2 HELIX_MOCK_AMS_FILL=100,50,10,100 ./build/bin/helix-screen --test
 ```
 
 
@@ -2193,46 +2193,51 @@ Force the mock filament unit's environment-sensor mode, overriding the auto-dete
 
 | Property | Value |
 |----------|-------|
-| **Values** | `passive`, `dryer`, `slot`, `emu`, `emu_dryer`, `mixed`, `capped`, `configured` (lowercased before use). `configured` is a unit with a sensor whose first reading has not come yet (`AmsUnit::reports_climate`, no reading). Any other value leaves the unit with **no** environment sensors. |
+| **Values** | `passive`, `dryer`, `emu_dryer`, `mixed`, `capped`, `configured` (lowercased before use). `configured` is a unit with a sensor whose first reading has not come yet (`AmsUnit::reports_climate`, no reading). Any other value leaves the unit with **no** environment sensors. Every reading is a unit's own, as every real backend reports it; no lane carries one. |
 | **Default** | Unset — auto: `dryer` when `HELIX_MOCK_DRYER` is on, otherwise `passive` |
 | **File** | `src/printer/ams_backend.cpp` (applied via `AmsBackendMock::set_environment_mode`) |
 
 ```bash
-# Per-slot environment sensors
-HELIX_MOCK_AMS_ENV=slot ./build/bin/helix-screen --test -vv
-
 # Explicitly no environment sensors (any unrecognized value works)
 HELIX_MOCK_AMS_ENV=off ./build/bin/helix-screen --test -vv
 ```
 
 Pairs with [`HELIX_MOCK_NO_HUMIDITY`](#helix_mock_no_humidity), which strips the humidity channel from whichever mode is active.
 
-`emu`, `mixed` and `capped` each rig a specific `EnvironmentZone` shape so every zone-selector
-presentation branch has something to exercise. They pair with `HELIX_MOCK_AMS=multi` (2 units,
-6 lanes); `emu` also runs standalone on the default single unit.
+`mixed` and `capped` each rig a specific `EnvironmentZone` shape over two units, so they pair
+with `HELIX_MOCK_AMS_UNITS=4,2` (Happy Hare with a 4-lane and a 2-lane unit).
 
 | Mode | Pairs with | Zones | Presentation |
 |---|---|---|---|
-| `emu` | `HELIX_MOCK_AMS=multi` | 6 passive, one per lane over 2 units | `List` (6 > `kMaxZoneTabs`) |
-| `emu` | default single unit | 4 passive lanes | `Tabs` |
-| `mixed` | `HELIX_MOCK_AMS=multi` | 1 heated unit zone + 2 passive lane zones | `List` (capability split) |
-| `capped` | `HELIX_MOCK_AMS=multi` | 2 heated unit zones, one Active one Queued | `Tabs` |
-| `emu_dryer` | default single unit | 4 heated lanes; the dryer takes a lane selection and rotation, lane chips in the overlay and a drying badge on each slot. A cycle is running at start: lane 1 Active, lane 2 Queued, lane 3 Complete | `Tabs` |
+| `mixed` | `HELIX_MOCK_AMS_UNITS=4,2` | 1 heated unit zone + 1 passive unit zone | `List` (capability split) |
+| `capped` | `HELIX_MOCK_AMS_UNITS=4,2` | 2 heated unit zones, one Active one Queued | `Tabs` |
+| `emu_dryer` | default single unit | One heated unit zone; the dryer takes a lane selection and rotation, lane chips in the overlay and a drying badge on each slot. A cycle is running at start: lane 1 Active, lane 2 Queued, lane 3 Complete | - |
 
 ```bash
-# 6-lane EMU rig, forced to the list presentation
-HELIX_MOCK_AMS=multi HELIX_MOCK_AMS_ENV=emu ./build/bin/helix-screen --test -vv
-
 # Two heated boxes sharing one heater's worth of power: the second zone queues
-HELIX_MOCK_AMS=multi HELIX_MOCK_AMS_ENV=capped ./build/bin/helix-screen --test -vv
+HELIX_MOCK_AMS_UNITS=4,2 HELIX_MOCK_AMS_ENV=capped ./build/bin/helix-screen --test -vv
 
 # A heater per lane: pick lanes to dry, watch each slot's drying badge
 HELIX_MOCK_AMS_ENV=emu_dryer ./build/bin/helix-screen --test -vv
 ```
 
+### `HELIX_MOCK_AMS_UNITS`
+
+Split the mock backend's Happy Hare lanes into several MMU units, as a Happy Hare machine with more than one unit reports them. Each entry is one unit's lane count, and together they set the lane count (`HELIX_AMS_GATES` is ignored). The overview, the environment zone layouts and the stacked mini strip need more than one unit. Setting it keeps the default persona on `AmsBackendMock` (it is in `helix::mock::kMockBackendKnobs`).
+
+| Property | Value |
+|----------|-------|
+| **Values** | Comma-separated lane counts, first unit first (`4,2`) |
+| **Default** | Unset: one unit |
+| **File** | `src/printer/ams_backend.cpp` |
+
+```bash
+HELIX_MOCK_AMS_UNITS=4,2 ./build/bin/helix-screen --test -vv
+```
+
 ### `HELIX_MOCK_BUFFER_STATE`
 
-Cycle the mock AFC TurtleNeck buffer through its health states, so the buffer indicator and its fault-proximity coloring can be checked without a real Box Turtle. Applies to the Box Turtle mock unit (`HELIX_MOCK_AMS=afc` and the multi-unit topologies that include one).
+Cycle the mock AFC TurtleNeck buffer through its health states, so the buffer indicator and its fault-proximity coloring can be checked without a real Box Turtle. Applies to the TurtleNeck of the one-unit AFC rigs (`HELIX_MOCK_AMS=afc`, `quattro_box`, `afc_bmcu`); the multi-unit AFC rigs give their buffers a fixed state.
 
 | Property | Value |
 |----------|-------|
@@ -2313,10 +2318,10 @@ The trace holds each reading as a step, so a scenario change shows as a step in 
 
 ### Lane sensor scenarios
 
-`lane2_filled` and `lane2_empty` set the second lane's sensor to reading a spool or reading empty, as a spool fed in or a runout reports it, so an open spool editor can be watched following its lane. They need the mock AMS backend (`HELIX_MOCK_AMS=multi` and the other types not marked "real backend"); on a real backend they log a warning and change nothing.
+`lane2_filled` and `lane2_empty` set the second lane's sensor to reading a spool or reading empty, as a spool fed in or a runout reports it, so an open spool editor can be watched following its lane. They need the mock AMS backend (`HELIX_MOCK_AMS_UNITS`, or any other knob only it serves); on a real backend they log a warning and change nothing.
 
 ```bash
-HELIX_MOCK_AMS=multi ./build/bin/helix-screen --test -vv --remote-socket "$HELIX_SOCK"
+HELIX_MOCK_AMS_UNITS=4,2 ./build/bin/helix-screen --test -vv --remote-socket "$HELIX_SOCK"
 ./build/bin/helix-screen ctl -s "$HELIX_SOCK" scenario lane2_empty
 ```
 

@@ -2304,15 +2304,20 @@ class MoonrakerClientMock::Impl {
         std::vector<std::array<double, 3>> offsets;
         double global_z = -0.05; ///< save_variables global_z_offset
     };
-    // --- AFC Box Turtle (moonraker_client_mock_afc.cpp), behind afc_mutex_ ---
+    // --- AFC rigs (moonraker_client_mock_afc.cpp), behind afc_mutex_ ---
     struct AfcLane {
-        std::string name; ///< filament_name, "" when unlinked
+        std::string lane;     ///< AFC's lane name
+        int unit = 0;         ///< index into the rig's units
+        std::string extruder; ///< the AFC_extruder the lane feeds
+        bool direct = false;  ///< runs straight to its extruder, not through its unit's hub
+        std::string name;     ///< filament_name, "" when unlinked
         std::string material;
         std::string color;
-        int spool_id;          ///< 0 = not linked
-        double weight;         ///< < 0 = unknown
-        int map;               ///< T number, -1 = none
-        bool present;          ///< prep/load sensors see filament
+        int spool_id = 0;      ///< 0 = not linked
+        double weight = -1.0;  ///< < 0 = unknown
+        int map = -1;          ///< T number, -1 = none
+        bool present = false;  ///< prep/load sensors see filament
+        bool tooled = false;   ///< in its extruder's toolhead
         std::string vendor;    ///< spool_vendor, from SET_FILAMENT_INFO
         int extruder_temp = 0; ///< 0 = none, from AFC_SET_SPOOL_TEMP
         int bed_temp = 0;      ///< 0 = none
@@ -2321,7 +2326,7 @@ class MoonrakerClientMock::Impl {
     };
     mutable std::mutex afc_mutex_;
     std::vector<AfcLane> afc_lanes_;
-    int afc_loaded_ = -1; ///< lane index in the toolhead, -1 = none
+    int afc_loaded_ = -1; ///< lane index AFC.current_load names, -1 = none
     /// HELIX_MOCK_AMS_STATE=hubstrand: the hub sensor reads a strand no lane owns, and AFC
     /// refuses every load until it is cleared.
     bool afc_hub_strand_ = false;
@@ -2331,7 +2336,7 @@ class MoonrakerClientMock::Impl {
     /// an unload takes 10 s; off by default, so a move completes in 1.5 s.
     bool afc_move_at_hub_ = false;
     std::string afc_state_ = "Idle";
-    /// The ACE dryer under HELIX_MOCK_AMS=afc_ace, mid cycle at start.
+    /// The dryer of the rig's ACE unit, mid cycle at start.
     struct AfcAceDryer {
         std::string status = "drying";
         int target_c = 50;
@@ -2339,9 +2344,10 @@ class MoonrakerClientMock::Impl {
         int remain_min = 205;
     };
     AfcAceDryer afc_ace_dryer_;
-    /// @p lanes is HELIX_AMS_GATES, clamped to the lanes the mock has spools for.
-    void init_afc_boxturtle(int lanes);
-    void append_afc_boxturtle_objects(nlohmann::json& objects) const;
+    /// @p lanes is HELIX_AMS_GATES, clamped to the lanes the mock has spools for; a rig
+    /// with a fixed layout ignores it.
+    void init_afc_rig(int lanes);
+    void append_afc_rig_objects(nlohmann::json& objects) const;
     /// Publishes `state`, then after a beat the lane (-1 = none) at rest in the toolhead.
     void afc_move(int lane, const char* state);
 
@@ -2640,14 +2646,15 @@ class MoonrakerClientMock::Impl {
     void merge_mock_ams_hardware_status(nlohmann::json& into,
                                         const nlohmann::json* only = nullptr) const;
 
-    // --- AFC on one Box Turtle (HELIX_MOCK_AMS=afc; public for the mock tests) ---
-    bool is_mock_afc_boxturtle() const;
-    /// The AFC mock runs an ACE Pro unit instead (HELIX_MOCK_AMS=afc_ace).
-    bool is_mock_afc_ace() const;
-    /// Every AFC object the Box Turtle mock publishes, keyed as Klipper names them.
-    [[nodiscard]] nlohmann::json afc_boxturtle_status_json() const;
-    /// The AFC objects of whichever AFC mock hardware runs (Box Turtle or Reforge), else {}.
+    // --- AFC rigs (HELIX_MOCK_AMS=afc and the multi-unit modes; public for the mock tests) ---
+    bool is_mock_afc_rig() const;
+    /// Every AFC object the rig publishes, keyed as Klipper names them.
+    [[nodiscard]] nlohmann::json afc_rig_status_json() const;
+    /// The AFC objects of whichever AFC mock hardware runs (a rig or Reforge), else {}.
     [[nodiscard]] nlohmann::json afc_status_json() const;
+    /// The extruders the rig's lanes feed, which Klipper lists as objects of their own;
+    /// 1 when no rig runs.
+    [[nodiscard]] int afc_rig_extruder_count() const;
 
     // --- Bondtech INDX mock hardware (public for the mock tests) ---
     bool is_mock_indx() const;
@@ -2704,8 +2711,8 @@ class MoonrakerClientMock::Impl {
     void seed_tool_lane_records();
     GcodeResult gcode_openams_line(const std::string& gcode);
     GcodeResult gcode_happy_hare(const std::string& gcode);
-    /// AFC's lane commands on the Box Turtle mock (TOOL_LOAD, T<n>, TOOL_UNLOAD, SET_*).
-    GcodeResult gcode_afc_boxturtle(const std::string& gcode);
+    /// AFC's lane commands on the AFC rig mock (TOOL_LOAD, T<n>, TOOL_UNLOAD, SET_*).
+    GcodeResult gcode_afc_rig(const std::string& gcode);
     /// T<n> moves the carriage's pins; SET_PRINT_FILAMENT_CONFIG rewrites a head's record.
     GcodeResult gcode_u1_snapswap(const std::string& gcode);
     /// klipper-toolchanger's SELECT_TOOL and UNSELECT_TOOL in the plain toolchanger mode:
