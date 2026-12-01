@@ -268,13 +268,14 @@ def sensor_region(scene, lane, kind, points):
 
 
 class ScaledScene:
-    """Draws into a scene with every length multiplied by k, so a body keeps its own units."""
+    """Draws into a scene with every length multiplied by k, then moved to origin, so a body
+    keeps its own units wherever it stands."""
 
-    def __init__(self, scene, k):
-        self.scene, self.k, self.camera = scene, k, scene.camera
+    def __init__(self, scene, k, origin=(0.0, 0.0, 0.0)):
+        self.scene, self.k, self.camera, self.origin = scene, k, scene.camera, origin
 
     def _pts(self, pts):
-        return [tuple(a * self.k for a in p) for p in pts]
+        return [tuple(a * self.k + o for a, o in zip(p, self.origin)) for p in pts]
 
     def poly(self, pts3, fill, opacity=1.0, stroke=None, sw=0.0, **kw):
         self.scene.poly(self._pts(pts3), fill, opacity, stroke, sw * self.k, **kw)
@@ -283,10 +284,14 @@ class ScaledScene:
         self.scene.line(self._pts(pts3), stroke, sw * self.k, opacity, **kw)
 
     def prism(self, foot, z0, z1, color, **kw):
-        self.scene.prism(self._pts(foot), z0 * self.k, z1 * self.k, color, **kw)
+        ox, oy, oz = self.origin
+        foot = [(x * self.k + ox, y * self.k + oy) for x, y in foot]
+        self.scene.prism(foot, z0 * self.k + oz, z1 * self.k + oz, color, **kw)
 
     def extrude_x(self, profile, x0, x1, color, opacity, front):
-        self.scene.extrude_x(self._pts(profile), x0 * self.k, x1 * self.k, color, opacity, front)
+        ox, oy, oz = self.origin
+        profile = [(y * self.k + oy, z * self.k + oz) for y, z in profile]
+        self.scene.extrude_x(profile, x0 * self.k + ox, x1 * self.k + ox, color, opacity, front)
 
     def painted(self, region):
         return self.scene.painted(region)
@@ -317,7 +322,7 @@ class TrayShellDef:
     corner: int = 0
     front: Optional[list] = None
     # Where the unit's lanes merge into one output, from Preston's table in docs/devel/UNIT_ART.md
-    # § "Combiner": "internal", "external" or "none". A unit missing from that table: ask him.
+    # § "Combiner": "internal", "external", "none" or "parallel". A unit missing from that table: ask him.
     combiner: Optional[str] = None
     port_block: bool = False  # its selector is a fixed block with one port per lane
     lid_color: int = 0  # a box per lane: each box's solid top around its glass; 0 for all glass

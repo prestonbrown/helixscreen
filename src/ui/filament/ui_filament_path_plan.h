@@ -238,7 +238,8 @@ inline helix::PathTopology combined_topology(helix::ui::tray::Combiner combiner,
                                              helix::PathTopology reported) {
     using helix::PathTopology;
     const bool one_nozzle = reported == PathTopology::LINEAR || reported == PathTopology::HUB;
-    if (!one_nozzle || has_carriage || combiner == helix::ui::tray::Combiner::Absent)
+    if (!one_nozzle || has_carriage || combiner == helix::ui::tray::Combiner::Absent ||
+        combiner == helix::ui::tray::Combiner::Parallel)
         return reported;
     return PathTopology::HUB;
 }

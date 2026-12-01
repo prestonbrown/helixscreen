@@ -38,6 +38,7 @@ from unit_art.units import (  # noqa: E402
     three_ms,
     yammu,
 )
+from unit_art.units import snapmaker_u1 as snapswap  # noqa: E402
 
 UNITS = [
     ace_pro.UNIT,
@@ -65,6 +66,7 @@ UNITS = [
     yammu.LOWER,
     rail.ERCF,
     rail.TRADRACK,
+    snapswap.UNIT,
 ]
 HEADS = [
     stealthburner.HEAD,
@@ -552,7 +554,7 @@ def generate_shell_table(units):
 
 
 # World height, at size 1, of a head drawn at the app's nominal height.
-COMBINERS = {"internal": "Internal", "external": "External", "none": "Absent"}
+COMBINERS = {"internal": "Internal", "external": "External", "none": "Absent", "parallel": "Parallel"}
 
 
 def unit_color_regions(unit):

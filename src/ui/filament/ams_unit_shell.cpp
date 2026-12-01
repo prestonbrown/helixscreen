@@ -106,6 +106,7 @@ constexpr ShellRow kShellRows[] = {
     {"cfs", nullptr, "cfs", nullptr, 0},
     // multiACE reports each ACE beside the SnapSwap as "ACE <n>".
     {"snapmaker", "\nace ", "ace_pro", nullptr, 0},
+    {"snapmaker", "\nsnapswap", "snapmaker_u1", nullptr, 0},
     {"qidi_box", nullptr, "qidi_box", nullptr, 0},
     // openams publishes each unit's family as its model; a family with no drawing keeps the logo.
     {"openams", "\nams1", "ams", nullptr, 0},
@@ -152,16 +153,22 @@ constexpr ShellRow kShellRows[] = {
     {"night_owl", "Night Owl"},
     {"qidi_box", "QIDI Box"},
     {"quattro_box", "Quattro Box"},
+    {"snapmaker_u1", "Snapmaker U1"},
     {"tradrack_rail", "Tradrack"},
     {"yammu", "YAMMU"},
 };
 
-/// Whether @p choice is a drawing @p unit may be shown as: art for its bays, and a sliding
-/// selector only over lanes that share one path.
+/// Whether @p choice is a drawing @p unit may be shown as: art for its bays, a sliding selector
+/// only over lanes that share one path, and a tool changer's carriage only over lanes that each
+/// run to their own head.
 [[maybe_unused]] bool offered(const ShellChoice& choice, const AmsUnit& unit) {
     const UnitShell* shell = unit_shell_by_id(choice.shell_id);
-    return shell && unit_shell_has_art_for(*shell, unit.slot_count) &&
-           (shell->carriage_n == 0 || unit.topology == PathTopology::LINEAR);
+    if (!shell || !unit_shell_has_art_for(*shell, unit.slot_count))
+        return false;
+    if (shell->carriage_n == 0)
+        return true;
+    return unit.topology ==
+           (shell->combiner == Combiner::Parallel ? PathTopology::PARALLEL : PathTopology::LINEAR);
 }
 
 /// Climate readings or a dryer mean the unit is closed up.
