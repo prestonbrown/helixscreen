@@ -54,6 +54,8 @@ namespace {
 
 constexpr uint32_t kSpinFrameMs = 66; ///< a turning spool redraws at most this often
 constexpr int32_t kSpinTenthsPerTurn = 3600;
+/// A front layer this opaque hides the flange entirely: all four pixels a sample blends.
+constexpr float kOpaqueFront = 254.5f / 255.0f;
 
 /// A baked layer's pixels inside a flange's box, or nullptr when it cannot be decoded.
 lv_draw_buf_t* decode_crop(const std::string& path, int32_t x0, int32_t y0, int32_t w, int32_t h) {
@@ -176,10 +178,13 @@ Premul sample(const lv_draw_buf_t* buf, float x, float y) {
     return out;
 }
 
-/// @p over laid on @p under.
-Premul over(const Premul& top, const Premul& under) {
+/// @p top laid on @p under only where the flange covers (@p coverage): the result covers no
+/// more than @p under does, so a flange's antialiased rim keeps its own alpha and an opaque
+/// layer over it hides it there as fully as it does in the still drawing.
+Premul over_within(const Premul& top, float coverage, const Premul& under) {
     const float k = 1 - top.a;
-    return {top.r + under.r * k, top.g + under.g * k, top.b + under.b * k, top.a + under.a * k};
+    return {top.r * coverage + under.r * k, top.g * coverage + under.g * k,
+            top.b * coverage + under.b * k, top.a * coverage + under.a * k};
 }
 
 /// Draws flange @p which of lane @p lane at the spool's current angle into its next frame and
@@ -262,21 +267,20 @@ void render_flange(lv_obj_t* art, ArtData* data, int lane, int which) {
             tray::flange_unturn(turn, u, v, ru, rv);
             const float bx = (g.ey_x * ru + g.ez_x * rv) * k + vents_cx;
             const float by = (g.ey_y * ru + g.ez_y * rv) * k + vents_cy;
-            Premul out = face;
-            Premul vents = sample(flange.vents, bx, by);
             // Vents show only where the flange does.
-            vents = {vents.r * face.a, vents.g * face.a, vents.b * face.a, vents.a * face.a};
-            out = over(vents, out);
+            Premul out = over_within(sample(flange.vents, bx, by), face.a, face);
             if (filled && flange.lit) {
-                Premul lit = sample(flange.lit, bx, by);
-                lit = {lit.r * fr * face.a, lit.g * fg * face.a, lit.b * fb * face.a,
-                       lit.a * face.a};
-                out = over(lit, out);
+                const Premul lit = sample(flange.lit, bx, by);
+                out = over_within({lit.r * fr, lit.g * fg, lit.b * fb, lit.a}, face.a, out);
             }
             // Whatever the front layer lays over the flange, glass included, lies over the vents.
-            Premul front = sample(flange.front, fx, fy);
-            front = {front.r * face.a, front.g * face.a, front.b * face.a, front.a * face.a};
-            out = over(front, out);
+            // Where it is opaque the flat image under this one already shows it, unresampled.
+            const Premul front = sample(flange.front, fx, fy);
+            if (front.a >= kOpaqueFront) {
+                std::memset(px, 0, 4);
+                continue;
+            }
+            out = over_within(front, face.a, out);
             const float a = std::min(out.a, 1.0f);
             const float inv = a > 0.0f ? 255.0f / a : 0.0f;
             px[0] = (uint8_t)std::min(255.0f, out.b * inv);
