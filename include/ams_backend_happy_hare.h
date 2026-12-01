@@ -777,6 +777,10 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
 
     // Dryer state (v4 - KMS/EMU hardware)
     DryerInfo dryer_info_;
+    /// printer.mmu.action as Happy Hare spells it ("Preload", "Checking", ...).
+    std::string action_word_;
+    /// Each gate's LaneMotion from the action word; caller holds mutex_.
+    void refresh_lane_motion_locked();
     std::time_t dry_end_epoch_ = 0; ///< HelixScreen-initiated drying end (epoch s), 0 = none
     /// printer.mmu.drying per unit: the cycle Happy Hare is running, whoever
     /// started it. Empty on a Happy Hare that does not publish it.

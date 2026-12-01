@@ -635,7 +635,9 @@ canvas:
   and the hub and buffer boxes' hit rects. With animations off a manual move
   shows still chevrons; a load/unload shows none.
   A lane the unit moves filament along on its own (`SlotInfo::motion`, a
-  `LaneMotion`: an ACE staging a spool toward the hub, or winding an eject back)
+  `LaneMotion`: an ACE or a lane motor staging a spool toward the hub, Happy Hare
+  preloading a gate, or an eject winding back; each backend maps its own signals
+  through `lane_motion_for()`)
   streams along its own run to the hub inlet, painted segments only
   (`PathCache::motion_path`), toward the hub or back, whether or not an
   operation runs (`ui_filament_path_canvas_set_lane_motion()`, fed from the
