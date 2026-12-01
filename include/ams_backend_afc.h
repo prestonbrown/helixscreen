@@ -244,17 +244,18 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
      * Fixed extruder sensors tool_start / tool_end; per-lane sensors
      * <lane>_prep / <lane>_load / <lane>_selector for every discovered lane;
      * per-buffer sensors <buffer>_expanded / <buffer>_compressed for every
-     * discovered buffer; and the HTLF <unit>_home_pin suffix (any unit name).
-     * Reads lane/buffer names from @p discovery. Static; see
+     * discovered buffer; <hub>_Hub for every discovered AFC_hub; AFC's own
+     * quiet_mode switch; and the HTLF <unit>_home_pin suffix (any unit name).
+     * Reads lane/buffer/hub names from @p discovery. Static; see
      * AmsBackend::sensor_belongs_to_backend (#1054).
      */
     static bool owns_filament_sensor(const std::string& bare_name,
                                      const helix::PrinterDiscovery& discovery);
 
     /// Substrings of a lowercased sensor name that mark it as AFC hardware's
-    /// (BoxTurtle, quiet-mode switches) whether or not AFC was detected. See
+    /// (BoxTurtle) whether or not AFC was detected. See
     /// AmsBackend::sensor_name_names_filament_system.
-    static constexpr const char* kSensorNameKeywords[] = {"afc", "turtle", "quiet"};
+    static constexpr const char* kSensorNameKeywords[] = {"afc", "turtle"};
 
     /// What query_afc_configfile_topology() keeps from configfile.settings.
     struct ConfigfileTopology {

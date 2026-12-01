@@ -222,9 +222,16 @@ bool AmsBackendAfc::owns_filament_sensor(const std::string& bare_name,
                s.compare(s.size() - suffix.size(), suffix.size(), suffix) == 0;
     };
 
-    // Fixed names at the extruder.
-    if (bare_name == "tool_start" || bare_name == "tool_end") {
+    // Fixed names: the extruder's, and the quiet-mode switch AFC registers on itself
+    // (show_quiet_mode), whose ENABLE toggles AFC's quiet moves.
+    if (bare_name == "tool_start" || bare_name == "tool_end" || bare_name == "quiet_mode") {
         return true;
+    }
+    // Each [AFC_hub <name>] registers its switch as <name>_Hub.
+    for (const auto& hub : discovery.afc_hub_names()) {
+        if (bare_name == hub + "_Hub") {
+            return true;
+        }
     }
     // Per-extruder toolhead sensors are <extruder>_tool_start, <extruder>_tool_end.
     // A `pin_tool_start: virtual` one is a software switch whose ENABLE sets AFC's
