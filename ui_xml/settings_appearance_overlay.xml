@@ -61,7 +61,8 @@
         <setting_group_header title="PRINTER VISUALS"/>
         <setting_dropdown_row name="row_toolhead_style"
                               label="Toolhead Style" icon="palette" description="How the toolhead icon appears"
-                              options="Auto" callback="on_toolhead_style_changed"/>
+                              bind_options="settings_toolhead_style_options" bind_selected="settings_toolhead_style"
+                              callback="on_toolhead_style_changed"/>
         <!-- Tool numbers: shown only where a tool number appears (more than one nozzle) -->
         <setting_dropdown_row name="row_tool_number_style"
                               label="Tool Numbers" icon="nozzle"
@@ -73,8 +74,7 @@
         <setting_dropdown_row name="row_gcode_mode"
                               label="G-code Preview" icon="printer_3d"
                               description="Choose rendering mode for G-code visualization"
-                              options="Auto&#10;3D View&#10;2D Layers&#10;Thumbnail Only"
-                              options_tag="Auto&#10;3D View&#10;2D Layers&#10;Thumbnail Only"
+                              bind_options="settings_gcode_mode_options" bind_selected="settings_gcode_mode_index"
                               callback="on_gcode_mode_changed"/>
         <setting_dropdown_row name="row_bed_mesh_mode"
                               label="Bed Mesh Render" icon="grid_large"

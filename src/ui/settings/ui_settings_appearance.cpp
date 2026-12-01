@@ -104,8 +104,7 @@ void AppearanceSettingsOverlay::register_callbacks() {
          }},
         {"on_toolhead_style_changed",
          [](lv_event_t* e) {
-             SettingsManager::instance().set_toolhead_style(
-                 SettingsManager::dropdown_index_to_toolhead_style(event_selected(e)));
+             SettingsManager::instance().set_toolhead_style_by_index(event_selected(e));
          }},
         {"on_tool_number_style_changed",
          [](lv_event_t* e) {
@@ -114,14 +113,7 @@ void AppearanceSettingsOverlay::register_callbacks() {
          }},
         {"on_gcode_mode_changed",
          [](lv_event_t* e) {
-             int index = event_selected(e);
-#ifndef ENABLE_GLES_3D
-             static const int kIndexToMode[] = {0, 2, 3}; // Auto, 2D Layers, Thumbnail Only
-             int mode = (index >= 0 && index <= 2) ? kIndexToMode[index] : 0;
-#else
-             int mode = index;
-#endif
-             DisplaySettingsManager::instance().set_gcode_render_mode(mode);
+             DisplaySettingsManager::instance().set_gcode_render_mode_by_index(event_selected(e));
          }},
 
         // Theme explorer
@@ -151,54 +143,6 @@ void AppearanceSettingsOverlay::register_callbacks() {
         {"on_apply_theme_clicked",
          [](lv_event_t*) { get_appearance_settings_overlay().handle_apply_theme_clicked(); }},
     });
-}
-
-void AppearanceSettingsOverlay::on_activate() {
-    OverlayBase::on_activate();
-
-    init_toolhead_style_dropdown();
-    init_gcode_mode_dropdown();
-}
-
-// Rows whose widget index is not the stored value (the toolhead style list is
-// built at runtime, the G-code list loses "3D View" without GLES) are filled
-// here; the other rows bind to their subjects in XML.
-void AppearanceSettingsOverlay::init_toolhead_style_dropdown() {
-    lv_obj_t* row = helix::ui::find_required(overlay_root_, "row_toolhead_style", get_name());
-    if (lv_obj_t* dropdown = helix::ui::find_required(row, "dropdown", get_name())) {
-        lv_dropdown_set_options(dropdown, SettingsManager::get_toolhead_style_options().c_str());
-        auto style = SettingsManager::instance().get_toolhead_style();
-        lv_dropdown_set_selected(
-            dropdown,
-            static_cast<uint32_t>(SettingsManager::toolhead_style_to_dropdown_index(style)));
-        spdlog::trace("[{}] Toolhead style dropdown initialized (style={}, dropdown_index={})",
-                      get_name(), static_cast<int>(style),
-                      SettingsManager::toolhead_style_to_dropdown_index(style));
-    }
-}
-
-void AppearanceSettingsOverlay::init_gcode_mode_dropdown() {
-    lv_obj_t* row = helix::ui::find_required(overlay_root_, "row_gcode_mode", get_name());
-    if (lv_obj_t* dropdown = helix::ui::find_required(row, "dropdown", get_name())) {
-        auto& display_settings = DisplaySettingsManager::instance();
-#ifndef ENABLE_GLES_3D
-        // Without GLES, remove "3D View" option
-        lv_dropdown_set_options(dropdown, (std::string(lv_tr("Auto")) + "\n" + lv_tr("2D Layers") +
-                                           "\n" + lv_tr("Thumbnail Only"))
-                                              .c_str());
-        int mode = display_settings.get_gcode_render_mode();
-        int index = 0; // Auto
-        if (mode == 2)
-            index = 1; // 2D Layers
-        else if (mode == 3)
-            index = 2; // Thumbnail Only
-        lv_dropdown_set_selected(dropdown, index);
-#else
-        int mode = display_settings.get_gcode_render_mode();
-        lv_dropdown_set_selected(dropdown, mode);
-#endif
-        spdlog::trace("[{}] G-code mode dropdown initialized", get_name());
-    }
 }
 
 void AppearanceSettingsOverlay::init_theme_preset_dropdown(lv_obj_t* root) {

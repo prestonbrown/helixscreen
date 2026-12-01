@@ -320,6 +320,18 @@ class DisplaySettingsManager {
     /** @brief Set G-code render mode; an explicit pick also clears the GPU crash blocks */
     void set_gcode_render_mode(int mode);
 
+    /// The G-code preview options this build offers, one per line, translated: without
+    /// GLES there is no "3D View", so a row's index is not always the stored mode.
+    static std::string gcode_mode_options();
+    /// The render mode of option @p index of gcode_mode_options().
+    static int gcode_mode_for_index(int index);
+    /// The option index gcode_mode_options() shows for render mode @p mode.
+    static int gcode_index_for_mode(int mode);
+    /// What picking G-code preview option @p index does (the Appearance row's callback).
+    void set_gcode_render_mode_by_index(int index) {
+        set_gcode_render_mode(gcode_mode_for_index(index));
+    }
+
     /// The clock format: the saved choice, or the active language's while none is saved.
     TimeFormat get_time_format() const {
         return static_cast<TimeFormat>(std::clamp(settings_.get(Key::TimeFormat), 0, 1));
@@ -740,6 +752,10 @@ class DisplaySettingsManager {
     /// The timezone dropdown's options, in row order (bind_options); its "System" row
     /// is translated, so it is rewritten on a language change.
     helix::Subject timezone_options_subject_{};
+    /// The G-code preview row's options and selected index (bind_options, bind_selected).
+    helix::Subject gcode_mode_options_subject_{};
+    char gcode_mode_options_buf_[128] = {};
+    helix::Subject gcode_mode_index_subject_{};
     char timezone_options_buf_[1536] = {};
     helix::Subject glass_available_subject_{};
 

@@ -86,11 +86,15 @@ const std::vector<SettingAction> kActions = {
      [](int v) { display().set_speed_flow_physical_units(v != 0); }, nullptr},
     {"row_temp_unit", "/display/temp_unit",
      [](int i) { display().set_temp_unit(static_cast<units::TempUnit>(i)); }, nullptr},
+    {"row_toolhead_style", "appearance/toolhead_style",
+     [](int i) { printer().set_toolhead_style_by_index(i); }, nullptr},
     {"row_tool_number_style", "appearance/tool_number_style",
      [](int i) {
          printer().set_tool_number_style_setting(static_cast<ui::ToolNumberStyleSetting>(i));
      },
      nullptr},
+    {"row_gcode_mode", "/display/gcode_render_mode",
+     [](int i) { display().set_gcode_render_mode_by_index(i); }, nullptr},
     {"row_bed_mesh_mode", "/display/bed_mesh_render_mode",
      [](int i) { display().set_bed_mesh_render_mode(i); }, nullptr},
     // Touch & Input
@@ -116,6 +120,10 @@ const std::vector<SettingAction> kActions = {
     {"row_sounds", "/sounds_enabled", [](int v) { settings::apply_sounds_enabled(v != 0); },
      nullptr},
     {"row_volume", "/sounds/volume", [](int v) { settings::commit_volume(v); }, nullptr},
+    {"row_sound_theme", "/sound_theme", [](int i) { settings::apply_sound_theme_index(i); },
+     nullptr},
+    {"row_audio_device", "/sounds/device", [](int i) { settings::apply_audio_device_index(i); },
+     nullptr},
     {"row_ui_sounds", "/ui_sounds_enabled", [](int v) { audio().set_ui_sounds_enabled(v != 0); },
      nullptr},
     // Printing
@@ -155,7 +163,8 @@ const std::vector<SettingAction> kActions = {
 constexpr const char* kRestart = "needs a restart: the screen asks to restart after it";
 constexpr const char* kSafety = "safety setting: never changed from a browser";
 constexpr const char* kCppOptions =
-    "its options are filled in C++, so the browser cannot read them from the page";
+    "its options are rebuilt per board in C++ (heavy savers dropped, a too-slow marker, a "
+    "closed-field label), not yet bound declaratively";
 
 const std::vector<ExcludedRow> kExcluded = {
     {"settings_safety_overlay", kSafety},
@@ -166,10 +175,6 @@ const std::vector<ExcludedRow> kExcluded = {
     {"row_tool_change_confirm", kSafety},
     {"row_nozzle_offset_cal", "a macro choice, from the printer's macro list (phase 3)"},
     {"row_screensaver", kCppOptions},
-    {"row_toolhead_style", kCppOptions},
-    {"row_gcode_mode", kCppOptions},
-    {"row_sound_theme", kCppOptions},
-    {"row_audio_device", kCppOptions},
 };
 
 const std::vector<HubPage> kHubPages = {
@@ -347,6 +352,11 @@ void fill_row(XmlSettingRow& row, SettingKind kind,
     row.subject = kind == SettingKind::Toggle  ? get("subject")
                   : kind == SettingKind::Range ? get("value_subject")
                                                : get("bind_selected");
+    // A disabled row cannot be changed on the screen, so the browser is not offered it.
+    if (const std::string disabled = get("disabled"); !disabled.empty()) {
+        const std::string ref = get("disabled_ref_value");
+        row.hidden_when.push_back("(" + disabled + " eq " + (ref.empty() ? "1" : ref) + ")");
+    }
 }
 
 } // namespace

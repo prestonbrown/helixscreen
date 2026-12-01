@@ -26,9 +26,11 @@
         extends="setting_row" label="$label" label_tag="$label_tag" icon="$icon" description="$description"
         description_tag="$description_tag" hide_description="$hide_description" disabled="$disabled"
         info_callback="$info_callback">
+    <!-- bind_options before bind_selected: attributes apply in order, and a selection
+         applied to a list not yet filled is lost. -->
     <lv_dropdown name="dropdown"
                  width="$dropdown_width" height="content" options="$options" options_tag="$options_tag"
-                 bind_selected="$bind_selected" bind_options="$bind_options" style_radius="#border_radius">
+                 bind_options="$bind_options" bind_selected="$bind_selected" style_radius="#border_radius">
       <bind_state_if_eq subject="$disabled" state="disabled" ref_value="1"/>
       <event_cb trigger="value_changed" callback="$callback"/>
     </lv_dropdown>

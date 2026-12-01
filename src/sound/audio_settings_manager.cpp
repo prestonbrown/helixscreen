@@ -3,6 +3,7 @@
 
 #include "audio_settings_manager.h"
 
+#include "alsa_device_enum.h"
 #include "config.h"
 #include "core/static_subject_registry.h"
 #include "lvgl.h"
@@ -10,6 +11,7 @@
 #include "spdlog/spdlog.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <iterator>
 
 using namespace helix;
@@ -56,6 +58,15 @@ void AudioSettingsManager::init_subjects() {
     UI_MANAGED_SUBJECT_INT(audio_device_available_subject_, 0, "settings_audio_device_available",
                            subjects_);
     UI_MANAGED_SUBJECT_INT(music_available_subject_, 0, "settings_music_available", subjects_);
+    // Filled by refresh_sound_lists() once SoundManager knows its themes and backend.
+    UI_MANAGED_SUBJECT_STRING(sound_theme_options_subject_, sound_theme_options_buf_, "",
+                              "settings_sound_theme_options", subjects_);
+    UI_MANAGED_SUBJECT_INT(sound_theme_index_subject_, 0, "settings_sound_theme", subjects_);
+    UI_MANAGED_SUBJECT_STRING(audio_device_options_subject_, audio_device_options_buf_, "",
+                              "settings_audio_device_options", subjects_);
+    UI_MANAGED_SUBJECT_INT(audio_device_index_subject_, 0, "settings_audio_device", subjects_);
+    UI_MANAGED_SUBJECT_INT(audio_device_locked_subject_, 0, "settings_audio_device_locked",
+                           subjects_);
 
     subjects_initialized_ = true;
 
@@ -129,6 +140,41 @@ void AudioSettingsManager::set_output_device(const std::string& pcm) {
     config->save();
 }
 
+void AudioSettingsManager::refresh_sound_lists() {
+    if (!subjects_initialized_) {
+        return;
+    }
+    const auto themes = SoundManager::instance().get_available_themes();
+    const std::string current_theme = get_sound_theme();
+    std::string options;
+    int selected = 0;
+    for (size_t i = 0; i < themes.size(); ++i) {
+        options += (i ? "\n" : "") + themes[i];
+        if (themes[i] == current_theme) {
+            selected = static_cast<int>(i);
+        }
+    }
+    lv_subject_set_string(&sound_theme_options_subject_, options.c_str());
+    lv_subject_set_int(&sound_theme_index_subject_, selected);
+
+    options.clear();
+    selected = 0;
+    if (SoundManager::instance().has_alsa_backend()) {
+        const auto devices = helix::audio::list();
+        const std::string current = helix::audio::resolve_alsa_device();
+        for (size_t i = 0; i < devices.size(); ++i) {
+            options += (i ? "\n" : "") + devices[i].label;
+            if (devices[i].pcm == current) {
+                selected = static_cast<int>(i);
+            }
+        }
+    }
+    lv_subject_set_string(&audio_device_options_subject_, options.c_str());
+    lv_subject_set_int(&audio_device_index_subject_, selected);
+    const char* pinned = std::getenv("HELIX_ALSA_DEVICE");
+    lv_subject_set_int(&audio_device_locked_subject_, pinned && pinned[0] != '\0' ? 1 : 0);
+}
+
 void AudioSettingsManager::refresh_backend_subjects() {
     if (!subjects_initialized_)
         return;
@@ -143,4 +189,5 @@ void AudioSettingsManager::refresh_backend_subjects() {
                  music);
     lv_subject_set_int(&audio_device_available_subject_, device);
     lv_subject_set_int(&music_available_subject_, music);
+    refresh_sound_lists();
 }

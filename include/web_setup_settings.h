@@ -40,8 +40,9 @@ struct XmlSettingRow {
     std::string options;         ///< Dropdown options, '\n'-separated English keys
     std::string options_subject; ///< Dropdown `bind_options` string subject, "" when none
     std::string min, max, value_format;
-    /// The row is hidden while any of these lv_xml_expr expressions is nonzero
-    /// ("1" for a row hidden with nothing to show it).
+    /// The row is not offered while any of these lv_xml_expr expressions is nonzero:
+    /// its hide bindings, its `disabled` subject, "1" for a row hidden with nothing
+    /// to show it.
     std::vector<std::string> hidden_when;
 };
 

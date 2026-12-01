@@ -239,6 +239,9 @@ void SettingsManager::init_subjects() {
     MaterialSettingsManager::instance().init();
 
     settings_.init(subjects_);
+    UI_MANAGED_SUBJECT_STRING(toolhead_style_options_subject_, toolhead_style_options_buf_,
+                              get_toolhead_style_options().c_str(),
+                              "settings_toolhead_style_options", subjects_);
     sync_tool_number_style_mirror();
     resolve_lane_numbering();
 
@@ -487,6 +490,13 @@ std::string SettingsManager::get_toolhead_style_options() {
            "\nA4T\nAntHead\nJabberWocky\nStealthburner\nCreality K1\nCreality K2"
            "\nDragonburner\nMini Stealthburner\nBambu Lab\nEnder 3\nXOL\nSnapmaker U1\nFlashForge "
            "AD5\nFlashForge Creator 5\nElegoo Centauri\nArtillery M1\nQidi\nSovol SV08\nMedusaHC";
+}
+
+void SettingsManager::on_language_changed() {
+    if (subjects_initialized_) {
+        lv_subject_set_string(&toolhead_style_options_subject_,
+                              get_toolhead_style_options().c_str());
+    }
 }
 
 int SettingsManager::toolhead_style_to_dropdown_index(ToolheadStyle style) {

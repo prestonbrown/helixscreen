@@ -24,6 +24,7 @@
 #include "spdlog/spdlog.h"
 #include "theme_loader.h"
 #include "timezone_env.h"
+#include "translation_loader.h"
 #include "wizard_config_paths.h"
 
 #include <algorithm>
@@ -311,6 +312,11 @@ void DisplaySettingsManager::init_subjects() {
     UI_MANAGED_SUBJECT_INT(display_sleep_subject_, sleep_sec, "settings_display_sleep", subjects_);
 
     settings_.init(subjects_);
+    UI_MANAGED_SUBJECT_STRING(gcode_mode_options_subject_, gcode_mode_options_buf_,
+                              gcode_mode_options().c_str(), "settings_gcode_mode_options",
+                              subjects_);
+    UI_MANAGED_SUBJECT_INT(gcode_mode_index_subject_, gcode_index_for_mode(get_gcode_render_mode()),
+                           "settings_gcode_mode_index", subjects_);
     units::set_display_temp_unit(get_temp_unit());
     units::publish_temp_unit();
     UI_MANAGED_SUBJECT_STRING(temp_unit_symbol_subject_, temp_unit_symbol_buf_,
@@ -913,6 +919,7 @@ void DisplaySettingsManager::on_language_changed() {
     if (subjects_initialized_) {
         follow_language_clock();
         lv_subject_set_string(&timezone_options_subject_, get_timezone_options().c_str());
+        lv_subject_set_string(&gcode_mode_options_subject_, gcode_mode_options().c_str());
     }
 }
 
@@ -942,6 +949,43 @@ void DisplaySettingsManager::set_gcode_render_mode(int mode) {
     config->set<bool>("/display/gpu_3d_blocked", false);
     config->set<bool>("/display/gpu_blur_blocked", false);
     settings_.set(Key::GcodeRenderMode, mode);
+    if (subjects_initialized_) {
+        lv_subject_set_int(&gcode_mode_index_subject_,
+                           gcode_index_for_mode(get_gcode_render_mode()));
+    }
+}
+
+#ifdef ENABLE_GLES_3D
+// Auto, 3D View, 2D Layers, Thumbnail Only: the index is the mode.
+static constexpr int kGcodeModes[] = {0, 1, 2, 3};
+#else
+// No 3D View: Auto, 2D Layers, Thumbnail Only.
+static constexpr int kGcodeModes[] = {0, 2, 3};
+#endif
+
+std::string DisplaySettingsManager::gcode_mode_options() {
+    static constexpr const char* kLabels[] = {TR_NOOP("Auto"), TR_NOOP("3D View"),
+                                              TR_NOOP("2D Layers"), TR_NOOP("Thumbnail Only")};
+    std::string options;
+    for (int mode : kGcodeModes) {
+        options += (options.empty() ? "" : "\n") + std::string(lv_tr(kLabels[mode]));
+    }
+    return options;
+}
+
+int DisplaySettingsManager::gcode_mode_for_index(int index) {
+    constexpr int kCount = static_cast<int>(sizeof(kGcodeModes) / sizeof(kGcodeModes[0]));
+    return index >= 0 && index < kCount ? kGcodeModes[index] : 0;
+}
+
+int DisplaySettingsManager::gcode_index_for_mode(int mode) {
+    constexpr int kCount = static_cast<int>(sizeof(kGcodeModes) / sizeof(kGcodeModes[0]));
+    for (int i = 0; i < kCount; ++i) {
+        if (kGcodeModes[i] == mode) {
+            return i;
+        }
+    }
+    return 0;
 }
 
 // TIMEZONE

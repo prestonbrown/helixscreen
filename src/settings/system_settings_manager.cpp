@@ -12,6 +12,7 @@
 #include "logging_init.h"
 #include "lvgl.h"
 #include "printer_state.h"
+#include "settings_manager.h"
 #include "spdlog/spdlog.h"
 #include "system/crash_handler.h"
 #include "system/telemetry_manager.h"
@@ -242,6 +243,7 @@ void SystemSettingsManager::set_language(const std::string& lang) {
     config->save();
     // An unsaved date order follows the language just saved.
     DisplaySettingsManager::instance().on_language_changed();
+    SettingsManager::instance().on_language_changed();
     crash_handler::breadcrumb::note("lang", "set_end", static_cast<long>(index));
 }
 

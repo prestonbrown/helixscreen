@@ -39,19 +39,20 @@ class SoundSettingsOverlay : public OverlayBase {
 
     void handle_sounds_changed(bool enabled);
     void handle_volume_changed(int value);
-    void handle_sound_theme_changed(int index);
-    void handle_audio_device_changed(int index);
     void handle_preview_sounds();
     void handle_test_tracker();
-
-  private:
-    void init_sound_theme_dropdown();
-    void init_audio_device_dropdown();
 };
 
 inline SoundSettingsOverlay& get_sound_settings_overlay() {
     return lazy_global<SoundSettingsOverlay>("SoundSettingsOverlay");
 }
+
+/// What picking sound theme @p index (of settings_sound_theme_options) does: stored,
+/// switched to, and a test beep in it.
+void apply_sound_theme_index(int index);
+/// What picking output device @p index (of settings_audio_device_options) does; a
+/// device that does not open leaves the published lists showing the one in use.
+void apply_audio_device_index(int index);
 
 /// What turning Sounds on or off on the Sound page does: stored, and a test beep when on.
 void apply_sounds_enabled(bool enabled);

@@ -46,13 +46,9 @@ void SoundSettingsOverlay::register_callbacks() {
              AudioSettingsManager::instance().set_ui_sounds_enabled(event_checked(e));
          }},
         {"on_sound_theme_changed",
-         [](lv_event_t* e) {
-             get_sound_settings_overlay().handle_sound_theme_changed(event_selected(e));
-         }},
+         [](lv_event_t* e) { apply_sound_theme_index(event_selected(e)); }},
         {"on_audio_device_changed",
-         [](lv_event_t* e) {
-             get_sound_settings_overlay().handle_audio_device_changed(event_selected(e));
-         }},
+         [](lv_event_t* e) { apply_audio_device_index(event_selected(e)); }},
         {"on_preview_sounds",
          [](lv_event_t*) { get_sound_settings_overlay().handle_preview_sounds(); }},
         {"on_test_tracker",
@@ -64,8 +60,8 @@ void SoundSettingsOverlay::on_activate() {
     OverlayBase::on_activate();
 
     select_volume_slider(overlay_root_);
-    init_sound_theme_dropdown();
-    init_audio_device_dropdown();
+    // Themes and output devices can change while the app runs.
+    AudioSettingsManager::instance().refresh_sound_lists();
 }
 
 // INIT METHODS
@@ -79,89 +75,22 @@ void select_volume_slider(lv_obj_t* root) {
     }
 }
 
-void SoundSettingsOverlay::init_sound_theme_dropdown() {
-    lv_obj_t* row = find_required(overlay_root_, "row_sound_theme", get_name());
-    lv_obj_t* dropdown = find_required(row, "dropdown", get_name());
-    if (!dropdown) {
-        return;
-    }
-    auto themes = SoundManager::instance().get_available_themes();
-    std::string current_theme = AudioSettingsManager::instance().get_sound_theme();
-
-    std::string options;
-    int selected_index = 0;
-    for (int i = 0; i < static_cast<int>(themes.size()); i++) {
-        if (i > 0)
-            options += "\n";
-        options += themes[i];
-        if (themes[i] == current_theme) {
-            selected_index = i;
-        }
-    }
-
-    if (!options.empty()) {
-        lv_dropdown_set_options(dropdown, options.c_str());
-        lv_dropdown_set_selected(dropdown, static_cast<uint32_t>(selected_index));
-    }
-}
-
-void SoundSettingsOverlay::init_audio_device_dropdown() {
-    // Visibility is driven declaratively by the compound cond on
-    // container_audio_device (sounds_enabled OR audio_device_available). On
-    // non-ALSA backends the row is hidden by the binding, so there is nothing
-    // to populate.
-    if (!SoundManager::instance().has_alsa_backend()) {
-        return;
-    }
-
-    lv_obj_t* container = find_required(overlay_root_, "container_audio_device", get_name());
-    lv_obj_t* row = find_required(container, "row_audio_device", get_name());
-    lv_obj_t* dropdown = find_required(row, "dropdown", get_name());
-    if (!dropdown)
-        return;
-
-    auto devices = helix::audio::list();
-    std::string current = helix::audio::resolve_alsa_device();
-
-    std::string options;
-    int selected_index = 0;
-    for (int i = 0; i < static_cast<int>(devices.size()); i++) {
-        if (i > 0)
-            options += "\n";
-        options += devices[i].label;
-        if (devices[i].pcm == current) {
-            selected_index = i;
-        }
-    }
-    if (!options.empty()) {
-        lv_dropdown_set_options(dropdown, options.c_str());
-        lv_dropdown_set_selected(dropdown, static_cast<uint32_t>(selected_index));
-    }
-
-    // Env lock: HELIX_ALSA_DEVICE wins, so the picker can't change anything.
-    if (const char* e = std::getenv("HELIX_ALSA_DEVICE"); e && e[0] != '\0') {
-        lv_obj_add_state(dropdown, LV_STATE_DISABLED);
-        spdlog::info("[{}] Output device picker disabled (HELIX_ALSA_DEVICE override)", get_name());
-    }
-}
-
 // EVENT HANDLERS
 
-void SoundSettingsOverlay::handle_audio_device_changed(int index) {
+void apply_audio_device_index(int index) {
     auto devices = helix::audio::list();
     if (index < 0 || index >= static_cast<int>(devices.size())) {
-        spdlog::warn("[{}] Output device index {} out of range ({})", get_name(), index,
+        spdlog::warn("[SoundSettings] Output device index {} out of range ({})", index,
                      devices.size());
         return;
     }
     const std::string& pcm = devices[index].pcm;
-    spdlog::info("[{}] Output device changed: {} ({})", get_name(), devices[index].label, pcm);
-
+    spdlog::info("[SoundSettings] Output device changed: {} ({})", devices[index].label, pcm);
     if (!SoundManager::instance().set_output_device(pcm)) {
-        // Device failed (or fell back) — re-sync the dropdown to what's actually open.
-        spdlog::warn("[{}] Output device '{}' did not apply; re-syncing dropdown", get_name(), pcm);
-        init_audio_device_dropdown();
+        // Device failed (or fell back): the published list shows what is actually open.
+        spdlog::warn("[SoundSettings] Output device '{}' did not apply", pcm);
     }
+    AudioSettingsManager::instance().refresh_sound_lists();
 }
 
 void apply_sounds_enabled(bool enabled) {
@@ -186,18 +115,19 @@ void SoundSettingsOverlay::handle_volume_changed(int value) {
     AudioSettingsManager::instance().preview_volume(value);
 }
 
-void SoundSettingsOverlay::handle_sound_theme_changed(int index) {
+void apply_sound_theme_index(int index) {
     auto themes = SoundManager::instance().get_available_themes();
     if (index >= 0 && index < static_cast<int>(themes.size())) {
         const auto& theme_name = themes[index];
-        spdlog::info("[{}] Sound theme changed: {} (index {})", get_name(), theme_name, index);
+        spdlog::info("[SoundSettings] Sound theme changed: {} (index {})", theme_name, index);
         AudioSettingsManager::instance().set_sound_theme(theme_name);
         SoundManager::instance().set_theme(theme_name);
         SoundManager::instance().play("test_beep");
     } else {
-        spdlog::warn("[{}] Sound theme index {} out of range ({})", get_name(), index,
+        spdlog::warn("[SoundSettings] Sound theme index {} out of range ({})", index,
                      themes.size());
     }
+    AudioSettingsManager::instance().refresh_sound_lists();
 }
 
 void SoundSettingsOverlay::handle_preview_sounds() {

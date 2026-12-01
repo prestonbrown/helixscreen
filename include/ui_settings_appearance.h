@@ -45,7 +45,6 @@ class AppearanceSettingsOverlay : public OverlayBase {
 
     void init_subjects() override;
     void register_callbacks() override;
-    void on_activate() override;
 
     //
     // === Theme explorer (called from the callback table) ===
@@ -70,8 +69,6 @@ class AppearanceSettingsOverlay : public OverlayBase {
     void apply_preview_palette_to_screen_popups();
 
   private:
-    void init_toolhead_style_dropdown();
-    void init_gcode_mode_dropdown();
     void init_theme_preset_dropdown(lv_obj_t* root);
 
     /// Theme Explorer overlay (primary - for browsing and selecting themes)

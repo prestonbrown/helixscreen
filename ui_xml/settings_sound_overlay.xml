@@ -45,6 +45,7 @@
           <bind_flag_if_eq subject="settings_sounds_enabled" flag="hidden" ref_value="0"/>
           <setting_dropdown_row name="row_sound_theme"
                                 label="Sound Theme" icon="tune" description="Choose sound style"
+                                bind_options="settings_sound_theme_options" bind_selected="settings_sound_theme"
                                 callback="on_sound_theme_changed"/>
         </lv_obj>
         <!-- Output Device Dropdown: shown only when sounds are on AND an ALSA
@@ -54,7 +55,8 @@
           <bind_flag_if cond="settings_sounds_enabled eq 0 or settings_audio_device_available eq 0" flag="hidden"/>
           <setting_dropdown_row name="row_audio_device"
                                 label="Output Device" icon="volume_high" description="Where UI sounds play"
-                                callback="on_audio_device_changed"/>
+                                bind_options="settings_audio_device_options" bind_selected="settings_audio_device"
+                                disabled="settings_audio_device_locked" callback="on_audio_device_changed"/>
         </lv_obj>
         <!-- Preview Sounds (hidden when master sounds off) -->
         <lv_obj name="container_preview_sounds" width="100%" style_pad_all="0" scrollable="false">

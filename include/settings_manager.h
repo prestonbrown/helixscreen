@@ -253,8 +253,16 @@ class SettingsManager {
         settings_.set(Key::ToolheadStyle, static_cast<int>(style));
     }
 
-    /** @brief Get dropdown options string */
+    /** @brief The toolhead style options, one per line, in ToolheadStyle order */
     static std::string get_toolhead_style_options();
+
+    /** @brief What picking toolhead option @p index does (the Appearance row's callback) */
+    void set_toolhead_style_by_index(int index) {
+        set_toolhead_style(dropdown_index_to_toolhead_style(index));
+    }
+
+    /** @brief Rewrite settings_toolhead_style_options in the new language */
+    void on_language_changed();
 
     /** @brief Convert toolhead style to dropdown index (native styles map to 0/Auto) */
     static int toolhead_style_to_dropdown_index(ToolheadStyle style);
@@ -1290,6 +1298,9 @@ class SettingsManager {
     /// effective value to the labels.
     void resolve_lane_numbering();
     bool subjects_initialized_ = false;
+    /// The toolhead style row's options (bind_options); "Auto" and "Default" are translated.
+    helix::Subject toolhead_style_options_subject_{};
+    char toolhead_style_options_buf_[512] = {};
 };
 
 } // namespace helix

@@ -11,6 +11,7 @@
 #include "settings_manager.h"
 #include "timezone_env.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <optional>
 #include <string>
@@ -764,3 +765,18 @@ TEST_CASE_METHOD(LVGLTestFixture, "dim row and sleep coupling follow the screens
 }
 
 #endif // HELIX_ENABLE_SCREENSAVER
+
+TEST_CASE("DisplaySettingsManager: every G-code preview option maps to its mode and back",
+          "[settings][web_setup]") {
+    const std::string options = DisplaySettingsManager::gcode_mode_options();
+    const int count = static_cast<int>(std::count(options.begin(), options.end(), '\n')) + 1;
+    REQUIRE(count >= 3);
+    CHECK(DisplaySettingsManager::gcode_mode_for_index(0) == 0); // Auto
+    for (int i = 0; i < count; ++i) {
+        INFO(i);
+        CHECK(DisplaySettingsManager::gcode_index_for_mode(
+                  DisplaySettingsManager::gcode_mode_for_index(i)) == i);
+    }
+    // Thumbnail Only is the last option in every build.
+    CHECK(DisplaySettingsManager::gcode_mode_for_index(count - 1) == 3);
+}
