@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <cmath>
+#include <cstdint>
 #include <vector>
 
 /**
@@ -199,21 +201,40 @@ float merge_bus_hub_top(const MergeLaneIn* lanes, int n, float hub_cx, float fil
 void build_merge_bus(const MergeLaneIn* lanes, int n, float hub_cx, float hub_top, float fillet_r,
                      MergeLaneOut* out, float min_drop = 0.0f);
 
-/// A hub standing on its lanes' bus where the bus crosses its center: a box @p half_w either
-/// side of (cx, cy) and @p half_h above and below it, its top and bottom edges at @p slope (the
-/// bus's, merge_bus_slope()).
-struct MergeHub {
+/// A hub's face standing on its lanes' bus where the bus crosses its center: a box @p half_w
+/// either side of (cx, cy) and @p half_h above and below it, its top and bottom edges at @p slope
+/// (the bus's, merge_bus_slope()). The one place a point on the face is worked out.
+struct HubFace {
     float cx = 0.0f;
     float cy = 0.0f;
     float half_w = 0.0f;
     float half_h = 0.0f;
     float slope = 0.0f;
-};
 
-/// The y of @p hub's top edge (@p side -1) or bottom edge (+1) at @p x, sheared by @p slope.
-inline float merge_hub_edge_y(const MergeHub& hub, float slope, float x, int side) {
-    return hub.cy + (float)side * hub.half_h + slope * (x - hub.cx);
-}
+    /// How far the face stands lower at @p x than at its center column.
+    float offset(float x) const {
+        return slope * (x - cx);
+    }
+    /// offset() in whole pixels: how far a piece drawn on the face moves at column @p x.
+    int32_t drop(float x) const {
+        return (int32_t)std::lround(offset(x));
+    }
+    /// The y of its top edge (@p side -1), center line (0) or bottom edge (+1) at @p x.
+    float edge_y(float x, int side) const {
+        return cy + (float)side * half_h + offset(x);
+    }
+    /// How far its corners reach past its center column's top and bottom, in whole pixels: 0
+    /// where that comes to under half a pixel, the face then drawn level.
+    int32_t reach() const {
+        const float r = std::fabs(slope) * std::floor(half_w);
+        return r >= 0.5f ? (int32_t)std::ceil(r) : 0;
+    }
+    /// The unit direction across the face's bottom edge, downward: a band lying along that edge.
+    PathPoint across() const {
+        const float norm = std::sqrt(1.0f + slope * slope);
+        return {-slope / norm, 1.0f / norm};
+    }
+};
 
 /**
  * @brief The lanes' routes onto one bus that runs through @p hub's center.
@@ -230,7 +251,7 @@ inline float merge_hub_edge_y(const MergeHub& hub, float slope, float x, int sid
  * on its drop), pts[2] where it meets the hub, pts[3] the hub's center. The visible route is
  * pts[0..2]; pts[2] -> pts[3] runs inside the hub.
  */
-void build_merge_junction(const MergeLaneIn* lanes, int n, const MergeHub& hub, MergeLaneOut* out);
+void build_merge_junction(const MergeLaneIn* lanes, int n, const HubFace& hub, MergeLaneOut* out);
 
 /// One straight piece of a dash. A dash that crosses a bend of the polyline is two or more
 /// pieces sharing @p dash, each ending where the next begins.

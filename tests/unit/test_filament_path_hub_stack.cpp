@@ -585,7 +585,7 @@ TEST_CASE("Under a view scale the lanes merge over a bus into a hub only as wide
     CHECK(f.hub_box_w < g.slot_x[3] - g.slot_x[0]);
     // Each lane drops straight down from its column onto the bus and runs along it to the
     // hub's near face, the hub standing on the bus at its center.
-    REQUIRE(f.hub_on_bus);
+    REQUIRE(f.hub_face);
     const lv_area_t box = hub_box_drawn_area(d, g, f);
     for (int i = 0; i < 4; ++i) {
         CAPTURE(i);
@@ -979,8 +979,7 @@ TEST_CASE_METHOD(HubStackFixture,
         REQUIRE(bus_top(c, f) > ratio_y(c, kHubYRatio) - f.hub_h / 2);
         CHECK_FALSE(f.hub_stacked);
         CHECK(top == bus_top(c, f));
-        CHECK(c.data->hits.hub.y1 ==
-              top - hub_shear_reach(*c.data, compute_base_geometry(c.obj, c.data), f));
+        CHECK(c.data->hits.hub.y1 == top - (f.hub_face ? f.hub_face->reach() : 0));
     }
     SECTION("too short even for the bus: the canvas asks for the height that holds it") {
         const int32_t h = short_height(false, [&](const HubCanvas& at, const LinearHubFrame& f) {

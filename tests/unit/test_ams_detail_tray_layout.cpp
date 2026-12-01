@@ -1589,9 +1589,10 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     // which runs at the bus's slope down from the box's high corner.
     auto* cd = helix::ui::fpath::get_data(canvas);
     REQUIRE((cd != nullptr && cd->hits.hub_valid));
-    const float hub_slope = helix::ui::fpath::compute_linear_hub_frame(
-                                *cd, helix::ui::fpath::compute_base_geometry(canvas, cd))
-                                .hub_slope;
+    const auto frame = helix::ui::fpath::compute_linear_hub_frame(
+        *cd, helix::ui::fpath::compute_base_geometry(canvas, cd));
+    REQUIRE(frame.hub_face);
+    const float hub_slope = frame.hub_face->slope;
     const lv_area_t& hub = cd->hits.hub;
     const auto face_top = [&](int32_t x) {
         const int32_t high_x = hub_slope > 0.0f ? hub.x1 : hub.x2;

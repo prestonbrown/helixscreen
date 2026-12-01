@@ -210,8 +210,10 @@ void build_merge_bus(const MergeLaneIn* lanes, int n, float hub_cx,
                      float hub_top, float fillet_r, MergeLaneOut* out,
                      float min_drop = 0);
 // A hub on the bus: the bus runs through its center, each lane to its near side face.
-struct MergeHub { float cx, cy, half_w, half_h, slope; };
-void build_merge_junction(const MergeLaneIn* lanes, int n, const MergeHub& hub,
+// HubFace is the one place a point on the hub's sheared face is worked out:
+// edge_y(x, side), offset(x), drop(x) (whole pixels), reach(), across().
+struct HubFace { float cx, cy, half_w, half_h, slope; /* ... */ };
+void build_merge_junction(const MergeLaneIn* lanes, int n, const HubFace& hub,
                           MergeLaneOut* out);
 ```
 
@@ -359,18 +361,19 @@ same badge.
 
 The LINEAR/HUB frame (`compute_linear_hub_frame(data, g, glyph_top)`) draws the
 HUB box at the theme's hub width, only as wide as its label, stands it on the lanes' bus and
-lays the lanes into its side faces (`pathgeo::build_merge_junction()`, `LinearHubFrame::hub_on_bus`),
+lays the lanes into its side faces (`pathgeo::build_merge_junction()`, `LinearHubFrame::hub_face`),
 each lane's drop starting at the foot of its band under the unit's edge. The box is a
-parallelogram at the bus's slope (`LinearHubFrame::hub_slope`, `HubBoxExtras::slope`), its
+parallelogram at the bus's slope (`pathgeo::HubFace`, built once in the frame and read by the
+paint through `HubBoxExtras::face`), its
 gear inside its right end, where the lanes come in. It takes the bus's whole slant at a level
-hub's height; under half a pixel of shear (`hub_shear_reach_px()`) it is the plain rounded box.
+hub's height; under half a pixel of shear (`HubFace::reach()`) it is the plain rounded box.
 The face is a level band with a triangle above and below it, under its outline. Its label and
 buffer meter lie on that face, sheared with it (`ShearedPiece`: LVGL's software renderer has
 no skew, so each is painted once into its own small buffer, each column moved there by the face's
 drop to whole pixel rows, and drawn as one image until its key changes: the label's text,
 font and color, the meter's position, fault state and colors, the slope, the size); the gear
 rides it upright. The meter's tap target is its sheared bounds. `hub_box_drawn_area()` and the hub's tap
-target are its bounds, the sheared corners included (`hub_shear_reach()`). The hub's center stands no higher than
+target are its bounds, the sheared corners included (`HubFace::reach()`). The hub's center stands no higher than
 `hub_bus_top()`: on the bus, every lane dropping the same short way and the hub's top edge a
 sensor band's width under the lanes' starts, clear of their exit marks (`hub_junction_drop()`).
 Under a view scale it stands there, as high as the bus runs, so the drops stay short; a lane

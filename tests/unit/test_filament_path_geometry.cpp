@@ -745,7 +745,7 @@ TEST_CASE("build_merge_junction: lanes end at the hub's near side face, on the b
           "[filament-path][geometry][bus]") {
     // Slope 0.25, down to the right; the hub 40 x 20 centered at (80, 60).
     MergeLaneIn in[4] = {{20.0f, 0.0f}, {60.0f, 10.0f}, {100.0f, 20.0f}, {140.0f, 30.0f}};
-    const MergeHub hub{80.0f, 60.0f, 20.0f, 10.0f};
+    const HubFace hub{80.0f, 60.0f, 20.0f, 10.0f};
     MergeLaneOut out[4];
     build_merge_junction(in, 4, hub, out);
     // The bus is the line at the lanes' slope through the hub's center: 45 below the starts.
@@ -772,12 +772,12 @@ TEST_CASE("build_merge_junction: lanes end at the hub's near side face, on the b
 TEST_CASE("build_merge_junction: a lane over the hub drops into its sheared top edge",
           "[filament-path][geometry][bus]") {
     MergeLaneIn in[3] = {{20.0f, 0.0f}, {84.0f, 16.0f}, {140.0f, 30.0f}};
-    const MergeHub hub{80.0f, 60.0f, 20.0f, 10.0f, 0.25f};
+    const HubFace hub{80.0f, 60.0f, 20.0f, 10.0f, 0.25f};
     MergeLaneOut out[3];
     build_merge_junction(in, 3, hub, out);
     CHECK(out[1].pts[1].x == 84.0f);
     CHECK(out[1].pts[2].x == 84.0f);
-    CHECK(out[1].pts[2].y == Catch::Approx(merge_hub_edge_y(hub, 0.25f, 84.0f, -1)));
+    CHECK(out[1].pts[2].y == Catch::Approx(hub.edge_y(84.0f, -1)));
     CHECK(out[1].pts[2].y == Catch::Approx(51.0f));
     CHECK(out[1].pts[1].y > out[1].pts[0].y);
     CHECK(out[1].pts[1].y < out[1].pts[2].y);
@@ -786,12 +786,12 @@ TEST_CASE("build_merge_junction: a lane over the hub drops into its sheared top 
 TEST_CASE("build_merge_junction: a level bus gives the flat box's faces",
           "[filament-path][geometry][bus]") {
     MergeLaneIn in[2] = {{0.0f, 5.0f}, {100.0f, 5.0f}};
-    const MergeHub hub{50.0f, 40.0f, 15.0f, 8.0f};
+    const HubFace hub{50.0f, 40.0f, 15.0f, 8.0f};
     MergeLaneOut out[2];
     build_merge_junction(in, 2, hub, out);
     CHECK(merge_bus_slope(in, 2) == 0.0f);
-    CHECK(merge_hub_edge_y(hub, 0.0f, 35.0f, -1) == 32.0f);
-    CHECK(merge_hub_edge_y(hub, 0.0f, 65.0f, 1) == 48.0f);
+    CHECK(hub.edge_y(35.0f, -1) == 32.0f);
+    CHECK(hub.edge_y(65.0f, 1) == 48.0f);
     CHECK(out[0].pts[2].x == 35.0f);
     CHECK(out[1].pts[2].x == 65.0f);
     CHECK(out[0].pts[2].y == 40.0f);
@@ -801,7 +801,7 @@ TEST_CASE("build_merge_junction: a level bus gives the flat box's faces",
 TEST_CASE("build_merge_junction never climbs back to a hub over the lanes' row",
           "[filament-path][geometry][bus]") {
     MergeLaneIn in[3] = {{0.0f, 20.0f}, {50.0f, 20.0f}, {100.0f, 20.0f}};
-    const MergeHub hub{50.0f, 5.0f, 10.0f, 6.0f};
+    const HubFace hub{50.0f, 5.0f, 10.0f, 6.0f};
     MergeLaneOut out[3];
     build_merge_junction(in, 3, hub, out);
     for (int i = 0; i < 3; ++i) {

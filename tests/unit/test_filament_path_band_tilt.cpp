@@ -130,7 +130,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     const FilamentPathData* d = get_data(w);
     const BaseGeometry g = compute_base_geometry(w, d);
     const LinearHubFrame f = compute_linear_hub_frame(*d, g);
-    REQUIRE((f.hub_on_bus && f.hub_slope > 0.05f));
+    REQUIRE((f.hub_face && f.hub_face->slope > 0.05f));
     static PathPlan plan;
     plan_linear_hub(f, *d, g, plan);
     const SensorBand* hub = nullptr;
@@ -157,7 +157,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     const double got = drawn_angle_deg(canvas, buf, [&](lv_layer_t* l) {
         draw_sensor_band(l, alone, d->theme.tube_gauge, lv_color_white());
     });
-    const double want = std::atan(f.hub_slope) * 180.0 / kPi;
+    const double want = std::atan(f.hub_face->slope) * 180.0 / kPi;
     CAPTURE(want, got, d->theme.tube_gauge);
     CHECK(std::fabs(got - want) <= 1.0);
     lv_obj_delete(canvas);

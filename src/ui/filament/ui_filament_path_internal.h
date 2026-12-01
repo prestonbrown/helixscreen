@@ -656,23 +656,14 @@ struct HubBoxExtras {
     /// The gear stays left of this x: an outside gear that would cross it stands inside the
     /// box's right end instead.
     int32_t max_right = INT32_MAX;
-    /// The box's top and bottom edges run at this slope about its center (a parallelogram in
-    /// the unit's perspective); 0 draws the plain rounded box. Its label lies on that face,
-    /// sheared with it (ShearedPiece).
-    float slope = 0.0f;
-    lv_area_t slot{};    ///< out: the slot's area, level; drawn sheared about the box's center
-    int32_t face_cx = 0; ///< out: the column the face shears about
-    lv_area_t box{};     ///< out: the box drawn (its bounds when sheared), without an outside gear
+    /// The face the box stands on (a parallelogram in the unit's perspective, its label and slot
+    /// sheared onto it by ShearedPiece); none, or one sheared under half a pixel, draws the plain
+    /// rounded box.
+    const pg::HubFace* face = nullptr;
+    lv_area_t slot{}; ///< out: the slot's area, level; drawn sheared onto the face
+    lv_area_t box{};  ///< out: the box drawn (its bounds when sheared), without an outside gear
     int32_t gear_right = 0; ///< out: the right edge of what was drawn, the gear included
 };
-
-/// How far a box @p width wide, sheared to @p slope about its center column, reaches past that
-/// column's top and bottom: 0 where the shear comes to under half a pixel, drawn as the plain
-/// box.
-inline int32_t hub_shear_reach_px(float slope, int32_t width) {
-    const float reach = std::fabs(slope) * (float)(width / 2);
-    return reach >= 0.5f ? (int32_t)std::ceil(reach) : 0;
-}
 
 /// Where a hub box stands once its label and gear fit it.
 struct HubBoxShape {

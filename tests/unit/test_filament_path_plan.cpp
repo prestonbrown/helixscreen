@@ -2569,8 +2569,8 @@ TEST_CASE_METHOD(LVGLTestFixture,
 
     const FilamentPathData* d = get_data(w);
     const LinearHubFrame f = widget_frame(w);
-    REQUIRE(f.hub_on_bus);
-    REQUIRE(f.hub_slope > 0.0f);
+    REQUIRE(f.hub_face);
+    REQUIRE(f.hub_face->slope > 0.0f);
     REQUIRE(d->hits.hub_valid);
     const BaseGeometry g = compute_base_geometry(w, d);
     CHECK(area_eq(d->hits.hub, hub_box_drawn_area(*d, g, f)));
@@ -2582,11 +2582,12 @@ TEST_CASE_METHOD(LVGLTestFixture,
     {
         const lv_area_t& m = d->hits.buffer;
         const float cx = (float)(d->hits.hub.x1 + d->hits.hub.x2) / 2.0f;
-        REQUIRE(f.hub_slope * (float)(m.x2 - m.x1) > 3.0f);
+        REQUIRE(f.hub_face->slope * (float)(m.x2 - m.x1) > 3.0f);
         for (const int32_t x : {m.x1, m.x2}) {
             CAPTURE(x, m.y1, m.y2);
-            const float top = (float)(f.hub_y - f.hub_h / 2) + f.hub_slope * ((float)x - cx);
-            const float bottom = (float)(f.hub_y + f.hub_h / 2) + f.hub_slope * ((float)x - cx);
+            const float top = (float)(f.hub_y - f.hub_h / 2) + f.hub_face->slope * ((float)x - cx);
+            const float bottom =
+                (float)(f.hub_y + f.hub_h / 2) + f.hub_face->slope * ((float)x - cx);
             CHECK((float)m.y1 <= top + 1.0f);
             CHECK((float)m.y2 >= bottom - 1.0f);
         }
@@ -2600,7 +2601,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
         const lv_area_t hub = d->hits.hub;
         const float cx = (float)(hub.x1 + hub.x2) / 2.0f;
         const auto on_face = [&](int32_t x) {
-            return (int32_t)std::lround((float)f.hub_y + f.hub_slope * ((float)x - cx));
+            return (int32_t)std::lround((float)f.hub_y + f.hub_face->slope * ((float)x - cx));
         };
         UITest::init(test_screen());
         const int32_t mx = (m.x1 + m.x2) / 2;
@@ -2763,7 +2764,7 @@ TEST_CASE("FilamentPath: a sloped hub's corners keep clear of the bypass merge u
     CAPTURE(step);
     const SlopedHub s = sloped_hub(step);
     REQUIRE(s.d->show_bypass);
-    REQUIRE(s.f.hub_slope > 0.0f);
+    REQUIRE(s.f.hub_face->slope > 0.0f);
     const lv_area_t box = hub_box_drawn_area(*s.d, s.g, s.f);
     CAPTURE(box.y2, s.f.bypass_merge_y, s.f.toolhead_y);
     // Its downhill corner stands above the bypass merge's tube and the head's band.
@@ -2773,11 +2774,15 @@ TEST_CASE("FilamentPath: a sloped hub's corners keep clear of the bypass merge u
 
 TEST_CASE("FilamentPath: a hub sheared under half a pixel is the plain box",
           "[filament-path][plan][bus]") {
-    CHECK(hub_shear_reach_px(0.005f, 80) == 0);
-    CHECK(hub_shear_reach_px(0.0125f, 80) == 1);
-    CHECK(hub_shear_reach_px(-0.1f, 81) == 4);
+    const auto reach = [](float slope, float half_w) {
+        return pg::HubFace{0.0f, 0.0f, half_w, 10.0f, slope}.reach();
+    };
+    CHECK(reach(0.005f, 40.0f) == 0);
+    CHECK(reach(0.0125f, 40.0f) == 1);
+    CHECK(reach(-0.1f, 40.5f) == 4);
     SlopedHub s = sloped_hub(0);
-    s.f.hub_slope = 0.005f;
+    REQUIRE(s.f.hub_face);
+    s.f.hub_face->slope = 0.005f;
     const lv_area_t box = hub_box_drawn_area(*s.d, s.g, s.f);
     CHECK(box.y1 == s.f.hub_y - s.f.hub_h / 2);
     CHECK(box.y2 == s.f.hub_y + s.f.hub_h / 2);
@@ -2947,8 +2952,8 @@ TEST_CASE("FilamentPath: a hub takes its bus's whole slant at the level box's he
     for (int i = 0; i < 4; ++i)
         starts[i] = {f.hub_bus[i].pts[0].x, f.hub_bus[i].pts[0].y};
     const float bus = pg::merge_bus_slope(starts, 4);
-    CAPTURE(bus, f.hub_slope, f.hub_h, level.f.hub_h);
-    CHECK(f.hub_slope == Catch::Approx(bus));
+    CAPTURE(bus, f.hub_face->slope, f.hub_h, level.f.hub_h);
+    CHECK(f.hub_face->slope == Catch::Approx(bus));
     // Its label shears with the face, so the box needs no extra height for it.
     CHECK(f.hub_h == level.f.hub_h);
 }
@@ -2967,7 +2972,7 @@ TEST_CASE("FilamentPath: a lone lane turns along the bus to the trunk, filleted,
     CAPTURE(offset);
     g.slot_x[0] = g.center_x + offset;
     const LinearHubFrame f = compute_linear_hub_frame(*d, g);
-    REQUIRE(f.hub_on_bus);
+    REQUIRE(f.hub_face);
     static PathPlan plan;
     plan_linear_hub(f, *d, g, plan);
     const pg::FilamentPath& p = plan.routes[0].path;
@@ -3022,17 +3027,17 @@ TEST_CASE("FilamentPath: the hub stands on its lanes' bus, each lane ending at i
     CAPTURE(step);
     const SlopedHub s = sloped_hub(step);
     const LinearHubFrame& f = s.f;
-    REQUIRE(f.hub_on_bus);
+    REQUIRE(f.hub_face);
     pg::MergeLaneIn starts[4];
     for (int i = 0; i < 4; ++i)
         starts[i] = {f.hub_bus[i].pts[0].x, f.hub_bus[i].pts[0].y};
     // Drawn in the unit's perspective: the hub's slope is the bus's.
-    CHECK(f.hub_slope == Catch::Approx(pg::merge_bus_slope(starts, 4)));
-    CHECK((step == 0) == (f.hub_slope == 0.0f));
+    CHECK(f.hub_face->slope == Catch::Approx(pg::merge_bus_slope(starts, 4)));
+    CHECK((step == 0) == (f.hub_face->slope == 0.0f));
 
     const lv_area_t box = hub_box_drawn_area(*s.d, s.g, f);
     const float cx = (float)(box.x1 + box.x2) / 2.0f;
-    const float k = f.hub_slope;
+    const float k = f.hub_face->slope;
     const float drop = f.hub_bus[0].pts[1].y - f.hub_bus[0].pts[0].y;
     int left = 0, right = 0;
     for (int i = 0; i < 4; ++i) {

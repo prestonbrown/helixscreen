@@ -5,6 +5,8 @@
 
 #include "ams_unit_shell.h"
 
+#include <optional>
+
 /**
  * @file ui_filament_path_plan.h
  * @brief Route plan for the LINEAR/HUB detail canvas: frame → plan → paint.
@@ -189,16 +191,16 @@ struct LinearHubFrame {
     PathSegment error_seg = PathSegment::NONE;
     PathSegment fil_seg = PathSegment::NONE;
 
-    // HUB merge bus, one polyline per lane. With the hub on the bus (hub_on_bus) each lane drops
+    // HUB merge bus, one polyline per lane. With the hub on the bus (hub_face) each lane drops
     // onto it and runs to the hub's near side face (pathgeo::build_merge_junction()); a hub on
     // the head takes each lane's drop into its top (pathgeo::build_merge_bus()).
     pg::MergeLaneOut hub_bus[FilamentPathData::kMaxSlots];
     int32_t hub_box_w = 0; // the HUB box's drawn width
-    // The hub stands on its lanes' bus where the bus crosses its center, drawn in the unit's
-    // perspective: its top and bottom edges run at the bus's slope (hub_slope, 0 when level),
-    // its label and buffer meter sheared onto that face (ShearedPiece).
-    bool hub_on_bus = false;
-    float hub_slope = 0.0f;
+    // A hub standing on its lanes' bus: its face, where the bus crosses its center, drawn in the
+    // unit's perspective with its top and bottom edges at the bus's slope (0 when level), its
+    // label and buffer meter sheared onto it (ShearedPiece). Empty for a hub on the head or a
+    // selector.
+    std::optional<pg::HubFace> hub_face;
     // HUB with the bypass hidden: hub and buffer stacked upward from the
     // toolhead glyph instead of at their ratio positions.
     bool hub_stacked = false;
@@ -332,8 +334,12 @@ lv_area_t hub_box_area(const FilamentPathData& data, const BaseGeometry& g,
 HubBoxExtras hub_section_extras(const FilamentPathData& data, const BaseGeometry& g,
                                 const LinearHubFrame& f);
 
+/// Where the LINEAR/HUB hub or selector box stands across the canvas once its label and gear fit
+/// it: hub_box_area() grown by hub_box_shape().
+HubBoxShape hub_section_shape(const FilamentPathData& data, const BaseGeometry& g,
+                              const LinearHubFrame& f);
 /// The LINEAR/HUB hub or selector box as draw_hub_section() draws it, without an outside gear:
-/// hub_box_area() grown by hub_box_shape() for its label and gear.
+/// hub_section_shape() at the hub's rows, its sheared corners included (pathgeo::HubFace::reach()).
 lv_area_t hub_box_drawn_area(const FilamentPathData& data, const BaseGeometry& g,
                              const LinearHubFrame& f);
 
@@ -345,10 +351,6 @@ float hub_bus_top(const FilamentPathData& data, const LinearHubFrame& f,
 /// that the hub's top edge stands a sensor band's width under the lanes' starts, clear of their
 /// exit marks.
 float hub_junction_drop(const FilamentPathData& data, const LinearHubFrame& f);
-/// How far a hub sheared to @p f's bus slope reaches above (and below) its center column's top
-/// (bottom): the slope times half its drawn width.
-int32_t hub_shear_reach(const FilamentPathData& data, const BaseGeometry& g,
-                        const LinearHubFrame& f);
 /// Whether the frame's hub stands low enough for its lanes' bus: its center on the bus or below
 /// it, so none of them climbs back to reach it.
 bool hub_bus_fits(const FilamentPathData& data, const BaseGeometry& g, const LinearHubFrame& f);

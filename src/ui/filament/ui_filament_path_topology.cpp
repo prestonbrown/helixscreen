@@ -631,7 +631,8 @@ void draw_hub_section(const RenderCtx& ctx, const LinearHubFrame& f) {
         // On the box's face, sheared with it; a tap anywhere over it opens the buffer.
         const lv_area_t& slot = extras.slot;
         lv_area_t hit = slot;
-        if (hub_shear_reach_px(extras.slope, extras.box.x2 - extras.box.x1) > 0) {
+        if (extras.face && extras.face->reach() > 0) {
+            const pg::HubFace& face = *extras.face;
             const ThemeCache& t = data->theme;
             uint64_t key = shear_key(kShearKeySeed, (uint64_t)data->buffer_fault_state);
             float pos = buffer_tension_position(*data);
@@ -641,16 +642,14 @@ void draw_hub_section(const RenderCtx& ctx, const LinearHubFrame& f) {
             for (const lv_color_t c : {t.color_bg, t.color_hub_border, t.color_text, t.color_error,
                                        t.color_accent, t.color_warning, t.color_success})
                 key = shear_key(key, lv_color_to_u32(c));
-            data->hub_meter_shear.draw(ctx.layer, key, slot, extras.face_cx, extras.slope,
+            data->hub_meter_shear.draw(ctx.layer, key, slot, (int32_t)face.cx, face.slope,
                                        [&](lv_layer_t* l, const lv_area_t& a) {
                                            RenderCtx at = ctx;
                                            at.layer = l;
                                            draw_hub_buffer_glyph(at, a);
                                        });
-            const int32_t a =
-                (int32_t)std::lround(extras.slope * (float)(slot.x1 - extras.face_cx));
-            const int32_t b =
-                (int32_t)std::lround(extras.slope * (float)(slot.x2 - extras.face_cx));
+            const int32_t a = face.drop((float)slot.x1);
+            const int32_t b = face.drop((float)slot.x2);
             hit.y1 += LV_MIN(a, b);
             hit.y2 += LV_MAX(a, b);
         } else {
