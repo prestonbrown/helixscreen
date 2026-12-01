@@ -209,14 +209,63 @@ the API says so (202 with a status the page polls), rather than rebuilding under
 
 ## Settings (phases 2 and 3)
 
-**Phase 2: every int/bool setting, generically.** Each `PersistedSettings` manager already
-exposes its table (`TableView`: json path, scope, bool or int, default, min, max). What a
-page needs and the table lacks (a label translation key, a group, option labels for enum
-ints) goes in the separate non-ESP32 metadata table above. `GET setup/api/settings`
-enumerates every manager's table minus the excluded group; `PUT setup/api/settings` sets
-values through `PersistedSettings::set` on the UI thread, so subjects, persistence and
-telemetry run as if the user had touched the screen. Type, default and range stay on the
-manager's own row, the single source.
+**Phase 2: every int/bool setting, generically.**
+
+The touchscreen never writes a setting's stored value directly: it calls the owning manager's
+public setter, and many setters do more than store (`DisplaySettingsManager::set_brightness`
+drives the backlight, `InputSettingsManager::set_scroll_throw` re-applies to the pointers).
+So the web path calls **the same public setter** the settings page calls, on the UI thread,
+never `PersistedSettings::set`.
+
+One table, `web_setup_settings` (its own `.cpp`, on the ESP32 excluded list), one row per
+web-editable setting:
+
+| Field | Meaning |
+|---|---|
+| `key` | The setting's json path (`/display/sleep_while_printing`); the wire id |
+| `group` | `screen`, `printer` or `helixscreen`: the Settings hub group (`ui_xml/settings_panel.xml`) |
+| `section` | The settings page it lives on (`Display`, `Sound`, ...), same English text as that page's title |
+| `label`, `description` | The same English strings the touchscreen row uses; they are translation keys, so the server answers in the screen's language through the existing translations |
+| `kind` | `toggle`, `range` (min, max, step, unit) or `choice` (option labels, same strings as the device dropdown) |
+| `get`, `set` | Lambdas calling the manager's own public getter and setter |
+
+Coverage is enforced, not remembered: a test walks every manager's `TableView` and requires
+each row to be either in `web_setup_settings` or in the excluded list below, with a reason. A
+second test requires every `label` to appear as a `label=` in some `ui_xml/settings*.xml`
+file, so the web copy cannot drift from the screen's. Settings stored outside
+`PersistedSettings` but set through an int/bool/index setter (dark mode, animations, dim and
+sleep timeouts, UI scale, screensaver type, theme, language, log level) are rows too, with
+their option lists from the same source the device dropdown uses.
+
+**Excluded from the browser** (the list the coverage test reads): everything in
+`SafetySettingsManager` and the security settings (PIN, lock), Screen Sharing itself
+(`RemoteScreenSettingsManager`: turning it off would cut off the browser making the change),
+Wi-Fi (`/wifi_enabled`, country), touch calibration, and anything that needs a restart to
+apply until the page can say so (the builder lists those with the reason).
+
+Wire contract:
+
+- `GET setup/api/settings` → `{"groups":[{"id","name","sections":[{"name","settings":[{"key",
+  "label","description","kind","value", "min","max","step","unit" | "options":[{"value","label"}]}]}]}],
+  "can_revert": bool}`. Names and labels already translated.
+- `POST setup/api/settings` body `{"values": {"<key>": <int|bool>, ...}}`, at most 64 keys.
+  Every key must be a row; every value must match its kind (bool for toggle, integer in
+  [min, max] on the step for range, one of the option values for choice), else 400 naming the
+  key, and **nothing** is applied. Valid: on the UI thread, each value through its row's
+  setter, in the order sent. Answer `{"values": {<key>: <value read back through get>}}`.
+- `POST setup/api/settings/revert`: puts back the values the last POST replaced (one deep,
+  read through `get` before the POST), 404 when there is nothing to revert.
+- Same handoff, timeout and abandon rules as the layout routes; settings changes are not held
+  for open dialogs (they do not rebuild home).
+
+Threat check, phase 2: same pairing and cross-site rules as phase 1; the 32 KB header cap
+plus the 64-key cap; only allowlisted keys, typed and range-checked before anything runs, all
+or nothing; values reach storage only through the managers' own setters, which clamp again;
+exact one-deep revert of the keys changed; no secrets among int/bool settings.
+
+The page gets a **Settings** tab beside **Layout**: the three groups, each section a card,
+toggles, sliders with the unit, dropdowns. Changes batch locally and go out on **Apply**,
+with **Revert** beside it, the same pattern as the layout editor.
 
 **Phase 3: structured settings**, one endpoint each, each reusing its manager's own
 load/validate/save: macro buttons, theme editor (themes as shareable files), material temps
