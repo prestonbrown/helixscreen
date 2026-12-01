@@ -125,8 +125,13 @@ class SimSaverTestAccess {
 
 /// Runs `timer`'s callback once, as lv_timer_handler() does when it comes due.
 inline void fire_timer(lv_timer_t* timer) {
-    REQUIRE(timer != nullptr);
-    REQUIRE(timer->timer_cb != nullptr);
+    // A passing call writes no assertion: a run fires its timer once per frame.
+    if (timer == nullptr) {
+        FAIL("no timer to fire");
+    }
+    if (timer->timer_cb == nullptr) {
+        FAIL("the timer has no callback");
+    }
     timer->timer_cb(timer);
 }
 
