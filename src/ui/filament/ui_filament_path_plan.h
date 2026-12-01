@@ -207,6 +207,9 @@ struct LinearHubFrame {
     // label and buffer meter sheared onto it (ShearedPiece). Empty for a hub on the head or a
     // selector.
     std::optional<pg::HubFace> hub_face;
+    // The hub stands on its lanes' bus (it has hub_face once the frame has sized it): it takes
+    // lanes into its side faces, so its gear stays inside it. Set before anything sizes the box.
+    bool hub_on_bus = false;
     // The lanes' bus runs parallel to the unit's bottom edge (lane_starts_slope()), whatever
     // each lane's own drop onto it; the hub face on it takes the same slope.
     float bus_slope = 0.0f;

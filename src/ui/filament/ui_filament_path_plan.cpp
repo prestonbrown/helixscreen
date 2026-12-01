@@ -922,6 +922,7 @@ LinearHubFrame compute_linear_hub_frame(const FilamentPathData& data, const Base
     f.bus_slope = data.hub_on_toolhead ? 0.0f : lane_starts_slope(data, g, f);
     // A hub under the unit stands on its lanes' bus, its face at the bus's slope; one on the head
     // takes its lanes' drops into its top.
+    f.hub_on_bus = c.hub_unit;
     if (c.hub_unit) {
         const HubBoxShape shape = hub_section_shape(data, g, f);
         f.hub_face = pg::HubFace{(float)shape.cx, (float)f.hub_y, (float)(shape.width / 2),

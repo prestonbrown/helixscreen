@@ -133,7 +133,7 @@ HubBoxExtras hub_section_extras(const FilamentPathData& data, const BaseGeometry
     HubBoxExtras extras;
     // A hub on the bus takes lanes into its right face, where an outside gear would stand.
     if (data.view_hub_h > 0)
-        extras.gear = f.hub_face ? GearPlace::InRoomyBox : GearPlace::BesideBox;
+        extras.gear = f.hub_on_bus ? GearPlace::InRoomyBox : GearPlace::BesideBox;
     extras.face = f.hub_face ? &*f.hub_face : nullptr;
     extras.max_right = hub_box_right_limit(data, g, f);
     extras.slot_w = f.buffer_in_hub ? hub_buffer_glyph_width(f.hub_h) : 0;

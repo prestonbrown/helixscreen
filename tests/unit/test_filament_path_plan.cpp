@@ -2820,6 +2820,33 @@ TEST_CASE("FilamentPath: the bus runs parallel to the unit's edge whatever each 
     CHECK(beside >= 2);
 }
 
+TEST_CASE("FilamentPath: a tappable hub on the bus is laid out as wide as it is drawn",
+          "[filament-path][plan][bus]") {
+    // Under a view scale a hub with a gear and its buffer meter: the frame's face and the box
+    // drawn on it place the gear alike, so lanes right of it end at the drawn box's right face.
+    SlopedHub s = sloped_hub(12, &noto_sans_12);
+    s.d->hub_callback = [](lv_point_t, void*) {};
+    s.d->hub_has_actions = true;
+    s.f = compute_linear_hub_frame(*s.d, s.g);
+    const LinearHubFrame& f = s.f;
+    REQUIRE(f.hub_face);
+    REQUIRE(hub_section_interactive(*s.d));
+    const lv_area_t box = hub_box_drawn_area(*s.d, s.g, f);
+    CAPTURE(box.x1, box.x2, f.hub_face->cx, f.hub_face->half_w);
+    CHECK((float)box.x1 == Catch::Approx(f.hub_face->cx - f.hub_face->half_w).margin(0.5));
+    CHECK((float)box.x2 == Catch::Approx(f.hub_face->cx + f.hub_face->half_w).margin(0.5));
+    int right = 0;
+    for (int i = 0; i < 4; ++i) {
+        const pg::PathPoint* p = f.hub_bus[i].pts;
+        if (p[0].x <= (float)box.x2)
+            continue;
+        ++right;
+        CAPTURE(i, p[2].x);
+        CHECK(p[2].x == Catch::Approx((float)box.x2).margin(0.5));
+    }
+    CHECK(right > 0);
+}
+
 TEST_CASE("FilamentPath: a sloped hub's corners keep clear of the bypass merge under it",
           "[filament-path][plan][bus]") {
     const int32_t step = GENERATE(12, 25);
