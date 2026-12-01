@@ -2970,6 +2970,7 @@ translations:
   Loosen {0} {1}: 'Détendre {0} de {1}'
   Loosen {}: "Détendre {}"
   Looking for the active spool...: Recherche de la bobine active...
+  "Lost Klipper's accelerometer stream: {}": 'Flux de l''accéléromètre de Klipper perdu : {}'
   Lost connection during print — try again: Connexion perdue pendant l'impression — réessayez
   Lost connection to CFS unit: Connexion perdue avec l'unité CFS
   Lost connection to board '{1}': Connexion perdue avec la carte '{1}'

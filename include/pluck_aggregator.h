@@ -30,7 +30,7 @@ enum class SeriesDrop {
     OTHER_BELT, ///< within kOtherGuardHz of the other belt, away from this one's plucks
     APART,      ///< beyond kSpanShare of the group most plucks agree in
     STRAY,      ///< the one pluck beyond kSpreadHz of the rest
-    EARLIER,    ///< agrees, but kUseLast later plucks do too
+    EARLIER,    ///< older than the plucks the reading is made of (kConsidered, kUseLast)
 };
 
 struct SeriesReading {
@@ -59,6 +59,9 @@ class PluckAggregator {
     /// The reading averages at most this many of the latest agreeing plucks: a belt
     /// just tensioned still settles over its first seconds.
     static constexpr size_t kUseLast = 5;
+    /// The series looks only at this many of the latest plucks, so plucks from before
+    /// a belt settled never hold its reading back: room for one stray among them.
+    static constexpr size_t kConsidered = kUseLast + 1;
 
     /// Record a pluck the engine read clearly. Non-positive values are ignored.
     void add(float frequency_hz);

@@ -366,15 +366,15 @@
           </ui_button>
         </lv_obj>
         <!-- ============================================================ -->
-        <!-- STATE 4: TUNING - turn one tensioner, re-measure the zone -->
-        <!-- ============================================================ -->
-        <!-- ============================================================ -->
         <!-- STATE 5: PLUCK - the pluck mode (belt_pluck_view.xml)        -->
         <!-- ============================================================ -->
         <lv_obj name="state_pluck" width="100%" flex_grow="1" style_pad_all="0" scrollable="false">
           <bind_flag_if_not_eq subject="belt_tension_state" flag="hidden" ref_value="5"/>
           <belt_pluck_view name="bp_view"/>
         </lv_obj>
+        <!-- ============================================================ -->
+        <!-- STATE 4: TUNING - turn one tensioner, re-measure the zone -->
+        <!-- ============================================================ -->
         <lv_obj name="state_tuning"
                 width="100%" flex_grow="1" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xs"
                 scrollable="false">

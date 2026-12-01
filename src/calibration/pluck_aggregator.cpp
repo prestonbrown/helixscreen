@@ -69,6 +69,11 @@ SeriesReading PluckAggregator::reading() const {
             return std::fabs(f - other_hz_) <= kOtherGuardHz && std::fabs(f - med) > kOtherApartHz;
         });
     }
+    // Only the latest plucks count: a belt settles over its first ones.
+    while (ok.size() > kConsidered) {
+        out.drops[ok.front()] = SeriesDrop::EARLIER;
+        ok.erase(ok.begin());
+    }
     if (ok.size() < kMinGood) {
         return out;
     }

@@ -116,7 +116,12 @@ std::string format_turn_amount(float turns) {
 // State subject (0=START, 1=RUNNING, 2=RESULTS, 3=ERROR, 4=TUNING, 5=PLUCK)
 static helix::Subject s_belt_tension_state;
 
-BeltTensionPanel::BeltTensionPanel() : pluck_(std::make_unique<helix::ui::BeltPluckController>()) {}
+BeltTensionPanel::BeltTensionPanel() : pluck_(std::make_unique<helix::ui::BeltPluckController>()) {
+    pluck_->set_on_error([this](const std::string& message) {
+        on_error(
+            fmt::format(fmt::runtime(lv_tr("Lost Klipper's accelerometer stream: {}")), message));
+    });
+}
 
 BeltTensionPanel::~BeltTensionPanel() {
     // lifetime_'s destructor auto-invalidates all outstanding tokens.
@@ -750,6 +755,7 @@ void BeltTensionPanel::on_hardware_detected(const helix::calibration::BeltTensio
 void BeltTensionPanel::on_error(const std::string& message) {
     spdlog::warn("[BeltTension] Error: {}", message);
     cancel_run();
+    pluck_->stop();
     snprintf(error_message_buf_, sizeof(error_message_buf_), "%s", message.c_str());
     lv_subject_set_string(&error_message_subject_, error_message_buf_);
     set_view_state(ViewState::ERROR);
@@ -2219,7 +2225,9 @@ void BeltTensionPanel::refresh_gate() {
     // that makes this real is a print starting while the user is measuring: the
     // toolhead is now doing two jobs at once, and every later reading is
     // garbage from both.
-    if (gate != helix::calibration::BeltGate::OK && measuring()) {
+    const bool plucking =
+        lv_subject_get_int(&s_belt_tension_state) == static_cast<int>(ViewState::PLUCK);
+    if (gate != helix::calibration::BeltGate::OK && (measuring() || plucking)) {
         spdlog::warn("[BeltTension] Gate closed mid-measurement: {}",
                      helix::calibration::belt_gate_message(gate));
         on_error(lv_tr(helix::calibration::belt_gate_message(gate)));

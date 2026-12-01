@@ -2831,6 +2831,7 @@
   <translation tag="Loosen {0} one full turn" zh="将 {0} 放松一整圈"/>
   <translation tag="Loosen {0} {1}" zh="放松 {0} {1}"/>
   <translation tag="Loosen {}" zh="放松 {}"/>
+  <translation tag="Lost Klipper&apos;s accelerometer stream: {}" zh="Klipper 的加速度计数据流已中断：{}"/>
   <translation tag="Lost connection during print — try again" zh="打印过程中连接丢失 — 请重试"/>
   <translation tag="Lost connection to CFS unit" zh="与 CFS 单元的连接已断开"/>
   <translation tag="Lost connection to board &apos;{1}&apos;" zh="与主板 &apos;{1}&apos; 失去连接"/>

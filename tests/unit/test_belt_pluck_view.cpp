@@ -164,16 +164,23 @@ TEST_CASE_METHOD(PluckViewFixture, "The pluck view follows a session from quiet 
     CHECK(text("bp_advice").find("belt A") != std::string::npos);
 }
 
-TEST_CASE_METHOD(PluckViewFixture, "Stopping the pluck view joins the stream and ignores it after",
+TEST_CASE_METHOD(PluckViewFixture, "Stopping the pluck view stops its stream",
                  "[belt][pluck_view]") {
     play({"quiet.csv"});
-    const int pct = num("bp_quiet_pct");
-    REQUIRE(pct > 0);
+    REQUIRE(num("bp_quiet_pct") > 0);
     controller.stop();
+    source = nullptr; // the controller owned it
     CHECK(log.stopped == 1);
     CHECK_FALSE(controller.listening());
-    play({"quiet.csv"});
-    CHECK(num("bp_quiet_pct") == pct);
+}
+
+TEST_CASE_METHOD(PluckViewFixture, "A stream that fails reaches the pluck view's owner",
+                 "[belt][pluck_view]") {
+    std::string reported;
+    controller.set_on_error([&](const std::string& message) { reported = message; });
+    source->fail("socket closed");
+    UpdateQueue::instance().drain();
+    CHECK(reported.find("socket closed") != std::string::npos);
 }
 
 TEST_CASE("pluck_chip_view shows a reading for kept and left-out plucks only",

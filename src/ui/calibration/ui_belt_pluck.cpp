@@ -138,7 +138,9 @@ bool BeltPluckController::start(const std::string& socket_path, const std::strin
     {
         std::lock_guard<std::mutex> lock(run_mutex_);
         run_ = std::make_unique<BeltPluckRun>();
-        publish(run_->snapshot());
+        published_seq_ = 0;
+        next_seq_ = 0;
+        publish(run_->snapshot(), ++next_seq_);
     }
     source_ = source ? std::move(source) : helix::calibration::make_pluck_batch_source();
     if (!source_) {
@@ -150,7 +152,14 @@ bool BeltPluckController::start(const std::string& socket_path, const std::strin
     const bool ok = source_->start(
         socket_path, accel_chip,
         [this](const helix::calibration::AccelBatch& batch) { on_batch_bg(batch); },
-        [](const std::string& message) { spdlog::warn("[BeltPluck] stream error: {}", message); });
+        [this](const std::string& message) {
+            spdlog::warn("[BeltPluck] stream error: {}", message);
+            lifetime_.token().defer("BeltPluck::stream_error", [this, message]() {
+                if (on_error_) {
+                    on_error_(message);
+                }
+            });
+        });
     if (!ok) {
         source_.reset();
         return false;
@@ -171,6 +180,7 @@ void BeltPluckController::stop() {
 
 void BeltPluckController::on_batch_bg(const helix::calibration::AccelBatch& batch) {
     PluckRunSnapshot snap;
+    uint64_t seq = 0;
     {
         std::lock_guard<std::mutex> lock(run_mutex_);
         if (!run_ || !source_) {
@@ -180,14 +190,16 @@ void BeltPluckController::on_batch_bg(const helix::calibration::AccelBatch& batc
             return;
         }
         snap = run_->snapshot();
+        seq = ++next_seq_;
     }
     // LifetimeToken::defer is safe off the LVGL thread; lifetime_.defer is not.
     lifetime_.token().defer("BeltPluck::publish",
-                            [this, snap = std::move(snap)]() { publish(snap); });
+                            [this, snap = std::move(snap), seq]() { publish(snap, seq); });
 }
 
 void BeltPluckController::act(const std::function<void(BeltPluckRun&)>& action) {
     PluckRunSnapshot snap;
+    uint64_t seq = 0;
     {
         std::lock_guard<std::mutex> lock(run_mutex_);
         if (!run_) {
@@ -195,8 +207,9 @@ void BeltPluckController::act(const std::function<void(BeltPluckRun&)>& action) 
         }
         action(*run_);
         snap = run_->snapshot();
+        seq = ++next_seq_;
     }
-    publish(snap);
+    publish(snap, seq);
 }
 
 void BeltPluckController::skip_taps() {
@@ -215,10 +228,11 @@ void BeltPluckController::repluck(PluckBelt belt) {
     act([belt](BeltPluckRun& run) { run.repluck(belt); });
 }
 
-void BeltPluckController::publish(const PluckRunSnapshot& snap) {
-    if (!subjects_initialized_) {
+void BeltPluckController::publish(const PluckRunSnapshot& snap, uint64_t seq) {
+    if (!subjects_initialized_ || seq < published_seq_) {
         return;
     }
+    published_seq_ = seq;
     lv_subject_set_int(&phase_subject_, static_cast<int>(snap.phase));
     lv_subject_set_int(&quiet_pct_subject_,
                        static_cast<int>(std::lround(snap.quiet_progress * 100.0f)));
@@ -303,7 +317,15 @@ void BeltPluckController::publish(const PluckRunSnapshot& snap) {
 }
 
 void BeltPluckController::publish_chart(const PluckRunSnapshot& snap) {
-    if (!chart_host_ || snap.spectrum_hz.empty()) {
+    if (!chart_host_) {
+        return;
+    }
+    if (snap.spectrum_hz.empty()) {
+        // A belt not yet plucked: no earlier belt's curve.
+        if (chart_) {
+            ui_frequency_response_chart_clear(chart_);
+            ui_frequency_response_chart_clear_peak(chart_, chart_series_);
+        }
         return;
     }
     if (!chart_) {

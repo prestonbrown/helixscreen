@@ -3057,6 +3057,7 @@ translations:
   Loosen {0} {1}: Poluzuj {0} {1}
   Loosen {}: Poluzuj {}
   Looking for the active spool...: Szukanie aktywnej szpuli...
+  "Lost Klipper's accelerometer stream: {}": 'Utracono strumień akcelerometru Klippera: {}'
   Lost connection during print — try again: Utracono połączenie w trakcie druku — spróbuj ponownie
   Lost connection to CFS unit: Utracono połączenie z jednostką CFS
   Lost connection to board '{1}': Utracono połączenie z płytą „{1}”

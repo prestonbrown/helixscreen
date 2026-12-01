@@ -2958,6 +2958,7 @@ translations:
   Loosen {0} {1}: '{0} um {1} lockern'
   Loosen {}: "{} lockern"
   Looking for the active spool...: Suche aktive Spule...
+  "Lost Klipper's accelerometer stream: {}": 'Verbindung zum Beschleunigungssensor-Stream von Klipper verloren: {}'
   Lost connection during print — try again: Verbindung während des Drucks verloren — erneut versuchen
   Lost connection to CFS unit: Verbindung zur CFS-Einheit verloren
   Lost connection to board '{1}': Verbindung zu Platine '{1}' verloren

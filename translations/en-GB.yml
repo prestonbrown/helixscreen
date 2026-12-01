@@ -2936,6 +2936,7 @@ translations:
   Loosen {0} {1}: ''
   Loosen {}: ''
   Looking for the active spool...: ''
+  "Lost Klipper's accelerometer stream: {}": ''
   Lost connection during print — try again: ''
   Lost connection to CFS unit: ''
   Lost connection to board '{1}': ''

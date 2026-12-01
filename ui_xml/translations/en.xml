@@ -2831,6 +2831,7 @@
   <translation tag="Loosen {0} one full turn" en="Loosen {0} one full turn"/>
   <translation tag="Loosen {0} {1}" en="Loosen {0} {1}"/>
   <translation tag="Loosen {}" en="Loosen {}"/>
+  <translation tag="Lost Klipper&apos;s accelerometer stream: {}" en="Lost Klipper&apos;s accelerometer stream: {}"/>
   <translation tag="Lost connection during print — try again" en="Lost connection during print — try again"/>
   <translation tag="Lost connection to CFS unit" en="Lost connection to CFS unit"/>
   <translation tag="Lost connection to board &apos;{1}&apos;" en="Lost connection to board &apos;{1}&apos;"/>

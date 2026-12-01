@@ -2958,6 +2958,7 @@ translations:
   Loosen {0} {1}: 'Aflojar {0} {1}'
   Loosen {}: "Aflojar {}"
   Looking for the active spool...: Buscando la bobina activa...
+  "Lost Klipper's accelerometer stream: {}": 'Se perdió el flujo del acelerómetro de Klipper: {}'
   Lost connection during print — try again: Se perdió la conexión durante la impresión — inténtalo de nuevo
   Lost connection to CFS unit: Se perdió la conexión con la unidad CFS
   Lost connection to board '{1}': Se perdió la conexión con la placa '{1}'

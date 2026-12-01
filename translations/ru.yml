@@ -3022,6 +3022,7 @@ translations:
   Loosen {0} {1}: 'Ослабить {0} на {1}'
   Loosen {}: "Ослабить {}"
   Looking for the active spool...: Поиск активной катушки...
+  "Lost Klipper's accelerometer stream: {}": 'Поток акселерометра Klipper потерян: {}'
   Lost connection during print — try again: Потеряно соединение во время печати — попробуйте снова
   Lost connection to CFS unit: Потеряна связь с блоком CFS
   Lost connection to board '{1}': Потеряна связь с платой '{1}'

@@ -53,22 +53,25 @@ bool BeltPluckRun::push(const AccelBatch& batch, float sample_rate_hz) {
     case PluckPhase::TAPS:
     case PluckPhase::BELT_A:
     case PluckPhase::BELT_B: {
-        const auto event = session_->push(batch);
-        if (!event) {
-            return false;
-        }
-        if (snap_.phase == PluckPhase::TAPS) {
-            if (!event->tap) {
-                return false;
+        // One batch can complete more than one window: take every event it holds,
+        // so the chips keep up with the reading.
+        bool changed = false;
+        for (auto event = session_->push(batch); event; event = session_->push(AccelBatch{})) {
+            if (snap_.phase == PluckPhase::TAPS) {
+                if (!event->tap) {
+                    continue;
+                }
+                snap_.taps_heard = static_cast<int>(session_->taps().size());
+                changed = true;
+                if (snap_.taps_heard >= kTapsNeeded) {
+                    learn_taps();
+                }
+            } else if (snap_.phase == PluckPhase::BELT_A || snap_.phase == PluckPhase::BELT_B) {
+                record(*event);
+                changed = true;
             }
-            snap_.taps_heard = static_cast<int>(session_->taps().size());
-            if (snap_.taps_heard >= kTapsNeeded) {
-                learn_taps();
-            }
-            return true;
         }
-        record(*event);
-        return true;
+        return changed;
     }
     case PluckPhase::COMPARE:
         return false;

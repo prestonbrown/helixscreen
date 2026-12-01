@@ -2831,6 +2831,7 @@
   <translation tag="Loosen {0} one full turn" ja="{0}を1回転緩める"/>
   <translation tag="Loosen {0} {1}" ja="{0}を{1}緩める"/>
   <translation tag="Loosen {}" ja="{}を緩める"/>
+  <translation tag="Lost Klipper&apos;s accelerometer stream: {}" ja="Klipper の加速度センサーストリームが切断されました: {}"/>
   <translation tag="Lost connection during print — try again" ja="印刷中に接続が切断されました — もう一度お試しください"/>
   <translation tag="Lost connection to CFS unit" ja="CFS ユニットとの接続が切断されました"/>
   <translation tag="Lost connection to board &apos;{1}&apos;" ja="ボード &apos;{1}&apos; との接続が切れました"/>

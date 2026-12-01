@@ -2831,6 +2831,7 @@
   <translation tag="Loosen {0} one full turn" de="{0} eine volle Umdrehung lockern"/>
   <translation tag="Loosen {0} {1}" de="{0} um {1} lockern"/>
   <translation tag="Loosen {}" de="{} lockern"/>
+  <translation tag="Lost Klipper&apos;s accelerometer stream: {}" de="Verbindung zum Beschleunigungssensor-Stream von Klipper verloren: {}"/>
   <translation tag="Lost connection during print — try again" de="Verbindung während des Drucks verloren — erneut versuchen"/>
   <translation tag="Lost connection to CFS unit" de="Verbindung zur CFS-Einheit verloren"/>
   <translation tag="Lost connection to board &apos;{1}&apos;" de="Verbindung zu Platine &apos;{1}&apos; verloren"/>

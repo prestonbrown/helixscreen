@@ -2837,6 +2837,7 @@
   <translation tag="Loosen {0} one full turn" fr="Détendre {0} d&apos;un tour complet"/>
   <translation tag="Loosen {0} {1}" fr="Détendre {0} de {1}"/>
   <translation tag="Loosen {}" fr="Détendre {}"/>
+  <translation tag="Lost Klipper&apos;s accelerometer stream: {}" fr="Flux de l&apos;accéléromètre de Klipper perdu : {}"/>
   <translation tag="Lost connection during print — try again" fr="Connexion perdue pendant l&apos;impression — réessayez"/>
   <translation tag="Lost connection to CFS unit" fr="Connexion perdue avec l&apos;unité CFS"/>
   <translation tag="Lost connection to board &apos;{1}&apos;" fr="Connexion perdue avec la carte &apos;{1}&apos;"/>

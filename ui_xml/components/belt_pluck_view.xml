@@ -12,7 +12,7 @@
     <style name="bp_chip_left_out" bg_color="#warning" bg_opa="20%" text_color="#warning" text_decor="strikethrough"/>
     <style name="bp_chip_refused" bg_color="#elevated_bg" bg_opa="60%" text_color="#text_muted"/>
     <style name="bp_dimmed" opa="50%"/>
-    <style name="bp_tap_waiting" bg_opa="0%"/>
+    <style name="bp_tap_waiting" bg_opa="0%" border_color="#text_muted"/>
     <style name="bp_tap_heard" bg_color="#success" bg_opa="100%" border_color="#success"/>
     <style name="bp_title_a" text_color="#belt_path_a"/>
     <style name="bp_title_b" text_color="#belt_path_b"/>
@@ -65,9 +65,7 @@
                 flex_flow="row" scrollable="false">
           <repeat count="3">
             <!-- SIZE_OK: a tap dot, the size of a small icon -->
-            <lv_obj width="#space_lg"
-                    height="#space_lg" style_radius="9999" style_border_width="2" style_border_color="#text_muted"
-                    scrollable="false">
+            <lv_obj width="#space_lg" height="#space_lg" style_radius="9999" style_border_width="2" scrollable="false">
               <bind_style_if name="bp_tap_waiting" cond="bp_taps le ${i}"/>
               <bind_style_if name="bp_tap_heard" cond="bp_taps gt ${i}"/>
             </lv_obj>

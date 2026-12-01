@@ -2958,6 +2958,7 @@ translations:
   Loosen {0} {1}: '放松 {0} {1}'
   Loosen {}: "放松 {}"
   Looking for the active spool...: 正在查找当前料盘...
+  "Lost Klipper's accelerometer stream: {}": 'Klipper 的加速度计数据流已中断：{}'
   Lost connection during print — try again: 打印过程中连接丢失 — 请重试
   Lost connection to CFS unit: 与 CFS 单元的连接已断开
   Lost connection to board '{1}': 与主板 '{1}' 失去连接

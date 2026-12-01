@@ -88,6 +88,16 @@ TEST_CASE("PluckAggregator averages the latest plucks that agree",
     CHECK(r.frequency_hz == Catch::Approx(80.4f).margin(0.01f));
 }
 
+TEST_CASE("PluckAggregator reads a belt that settled once its latest plucks agree",
+          "[belt_tension][pluck_aggregate]") {
+    // A belt just tensioned rings low for its first plucks, then settles: the early
+    // pair is no reason to refuse the reading the latest five agree on.
+    const auto r = series({78.0f, 78.5f, 80.0f, 80.1f, 80.2f, 80.1f, 80.0f}).reading();
+    REQUIRE(r.verdict == SeriesVerdict::GOOD);
+    CHECK(r.drops[0] == SeriesDrop::EARLIER);
+    CHECK(r.frequency_hz == Catch::Approx(80.08f).margin(0.01f));
+}
+
 TEST_CASE("PluckAggregator reset forgets the plucks and ignores non-positive ones",
           "[belt_tension][pluck_aggregate]") {
     auto agg = series({80.0f, 80.1f, 80.2f, 0.0f, -5.0f});

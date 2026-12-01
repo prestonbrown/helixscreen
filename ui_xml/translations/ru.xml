@@ -2879,6 +2879,7 @@
   <translation tag="Loosen {0} one full turn" ru="Ослабить {0} на полный оборот"/>
   <translation tag="Loosen {0} {1}" ru="Ослабить {0} на {1}"/>
   <translation tag="Loosen {}" ru="Ослабить {}"/>
+  <translation tag="Lost Klipper&apos;s accelerometer stream: {}" ru="Поток акселерометра Klipper потерян: {}"/>
   <translation tag="Lost connection during print — try again" ru="Потеряно соединение во время печати — попробуйте снова"/>
   <translation tag="Lost connection to CFS unit" ru="Потеряна связь с блоком CFS"/>
   <translation tag="Lost connection to board &apos;{1}&apos;" ru="Потеряна связь с платой &apos;{1}&apos;"/>

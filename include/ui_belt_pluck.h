@@ -11,6 +11,8 @@
 #include "subject_managed_panel.h"
 
 #include <array>
+#include <cstdint>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -54,6 +56,11 @@ class BeltPluckController {
         return source_ != nullptr;
     }
 
+    /// Where a stream that fails is reported, on the LVGL thread.
+    void set_on_error(std::function<void(const std::string&)> on_error) {
+        on_error_ = std::move(on_error);
+    }
+
     void skip_taps();
     void next();
     void restart_belt();
@@ -61,7 +68,9 @@ class BeltPluckController {
 
   private:
     void on_batch_bg(const helix::calibration::AccelBatch& batch);
-    void publish(const helix::calibration::PluckRunSnapshot& snap);
+    /// Snapshots carry the order they were taken in: a deferred one that a button's
+    /// newer one already overtook is dropped.
+    void publish(const helix::calibration::PluckRunSnapshot& snap, uint64_t seq);
     void publish_chart(const helix::calibration::PluckRunSnapshot& snap);
     void act(const std::function<void(helix::calibration::BeltPluckRun&)>& action);
 
@@ -69,6 +78,9 @@ class BeltPluckController {
     /// The run, touched on the source's thread and by the buttons on the LVGL thread.
     std::mutex run_mutex_;
     std::unique_ptr<helix::calibration::BeltPluckRun> run_;
+    uint64_t next_seq_ = 0;      ///< under run_mutex_
+    uint64_t published_seq_ = 0; ///< LVGL thread only
+    std::function<void(const std::string&)> on_error_;
     helix::AsyncLifetimeGuard lifetime_;
 
     helix::ui::WidgetRef chart_host_;

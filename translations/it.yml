@@ -2958,6 +2958,7 @@ translations:
   Loosen {0} {1}: 'Allenta {0} di {1}'
   Loosen {}: "Allenta {}"
   Looking for the active spool...: Ricerca della bobina attiva...
+  "Lost Klipper's accelerometer stream: {}": 'Flusso dell''accelerometro di Klipper perso: {}'
   Lost connection during print — try again: Connessione persa durante la stampa — riprova
   Lost connection to CFS unit: Connessione persa con l'unità CFS
   Lost connection to board '{1}': Connessione persa con la scheda '{1}'
