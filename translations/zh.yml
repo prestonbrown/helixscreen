@@ -3440,6 +3440,7 @@ translations:
   Not connected to the printer: 未连接到打印机
   Not detected: 未检测到
   Not drying: 未在烘干
+  'Not enough free memory to listen to belts: {} MB free, {} MB needed.': '可用内存不足，无法聆听皮带：可用 {} MB，需要 {} MB。'
   Not enough free space on the printer for this file. Free some in Settings > System > Storage.: '打印机上的可用空间不足以存放此文件。请在设置 > 系统 > 存储中释放空间。'
   Not enough free space on the printer to unpack the firmware: '打印机可用空间不足，无法解压固件'
   Not enough frequency data from the sweeps. Try again.: '扫频得到的频率数据不足，请重试。'
@@ -5645,6 +5646,7 @@ translations:
   : 此设备仅有 {} MB 内存。共振校准会占用大量内存，可能导致打印机固件报告 "Timer Too Close" 错误或在测试中途重启。仍要继续吗？
   ? This device has very little RAM. Resonance calibration is memory-intensive and may cause a "Timer Too Close" error. Continue anyway?
   : 此设备内存极少。共振校准会占用大量内存，可能导致 "Timer Too Close" 错误。仍要继续吗？
+  'This display is too slow to listen to belts live: one pluck takes {:.0f} ms here, and it has {:.0f} ms.': '此屏幕太慢，无法实时聆听皮带：这里一次拨弦需要 {:.0f} ms，而可用时间为 {:.0f} ms。'
   This doesn't match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?: 这与关联的 Spoolman 料盘不匹配。是否添加为新料盘，或更新关联料盘以匹配？
   This dryer cannot change a running cycle. It stops, then starts again at {} for {} h.: '此烘干器无法更改正在运行的周期。它会停止，然后以 {} 重新开始 {} 小时。'
   This dryer cannot run while filament from the unit is loaded: '此单元的耗材处于装载状态时，烘干机无法运行'

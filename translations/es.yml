@@ -3440,6 +3440,7 @@ translations:
   Not connected to the printer: No conectado a la impresora
   Not detected: No detectado
   Not drying: Sin secar
+  'Not enough free memory to listen to belts: {} MB free, {} MB needed.': 'No hay suficiente memoria libre para escuchar las correas: {} MB libres, se necesitan {} MB.'
   Not enough free space on the printer for this file. Free some in Settings > System > Storage.: 'No hay suficiente espacio libre en la impresora para este archivo. Libera espacio en Ajustes > Sistema > Almacenamiento.'
   Not enough free space on the printer to unpack the firmware: 'No hay suficiente espacio libre en la impresora para descomprimir el firmware'
   Not enough frequency data from the sweeps. Try again.: 'No hay suficientes datos de frecuencia de los barridos. Intente de nuevo.'
@@ -5645,6 +5646,7 @@ translations:
   : Este dispositivo solo tiene {} MB de RAM. La calibración de resonancia consume mucha memoria y puede hacer que el firmware de la impresora informe un error "Timer Too Close" o se reinicie a mitad de la prueba. ¿Continuar de todos modos?
   ? This device has very little RAM. Resonance calibration is memory-intensive and may cause a "Timer Too Close" error. Continue anyway?
   : Este dispositivo tiene muy poca RAM. La calibración de resonancia consume mucha memoria y puede causar un error "Timer Too Close". ¿Continuar de todos modos?
+  'This display is too slow to listen to belts live: one pluck takes {:.0f} ms here, and it has {:.0f} ms.': 'Esta pantalla es demasiado lenta para escuchar las correas en directo: un pulso tarda {:.0f} ms aquí y dispone de {:.0f} ms.'
   This doesn't match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?: Esto no coincide con la bobina de Spoolman vinculada. ¿Añadirla como bobina nueva o actualizar la vinculada para que coincida?
   This dryer cannot change a running cycle. It stops, then starts again at {} for {} h.: 'Este secador no puede cambiar un ciclo en curso. Se detiene y vuelve a empezar a {} durante {} h.'
   This dryer cannot run while filament from the unit is loaded: 'Este secador no puede funcionar mientras haya filamento de la unidad cargado'

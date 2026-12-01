@@ -3440,6 +3440,7 @@ translations:
   Not connected to the printer: Nicht mit dem Drucker verbunden
   Not detected: Nicht erkannt
   Not drying: Trocknet nicht
+  'Not enough free memory to listen to belts: {} MB free, {} MB needed.': 'Nicht genug freier Speicher, um Riemen abzuhören: {} MB frei, {} MB nötig.'
   Not enough free space on the printer for this file. Free some in Settings > System > Storage.: 'Nicht genug freier Speicher auf dem Drucker für diese Datei. Schaffen Sie Platz unter Einstellungen > System > Speicher.'
   Not enough free space on the printer to unpack the firmware: 'Nicht genug freier Speicher auf dem Drucker, um die Firmware zu entpacken'
   Not enough frequency data from the sweeps. Try again.: 'Nicht genügend Frequenzdaten aus den Messungen. Versuchen Sie es erneut.'
@@ -5645,6 +5646,7 @@ translations:
   : Dieses Gerät hat nur {} MB RAM. Die Resonanzkalibrierung ist speicherintensiv und kann dazu führen, dass die Drucker-Firmware einen "Timer Too Close"-Fehler meldet oder mitten im Test neu startet. Trotzdem fortfahren?
   ? This device has very little RAM. Resonance calibration is memory-intensive and may cause a "Timer Too Close" error. Continue anyway?
   : Dieses Gerät hat sehr wenig RAM. Die Resonanzkalibrierung ist speicherintensiv und kann einen "Timer Too Close"-Fehler verursachen. Trotzdem fortfahren?
+  'This display is too slow to listen to belts live: one pluck takes {:.0f} ms here, and it has {:.0f} ms.': 'Diese Anzeige ist zu langsam, um Riemen live abzuhören: Ein Zupfen braucht hier {:.0f} ms, verfügbar sind {:.0f} ms.'
   This doesn't match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?: Dies passt nicht zur verknüpften Spoolman-Spule. Als neue Spule hinzufügen oder die verknüpfte entsprechend aktualisieren?
   This dryer cannot change a running cycle. It stops, then starts again at {} for {} h.: 'Dieser Trockner kann einen laufenden Zyklus nicht ändern. Er stoppt und startet dann neu mit {} für {} h.'
   This dryer cannot run while filament from the unit is loaded: 'Der Trockner kann nicht laufen, solange Filament aus der Einheit geladen ist'

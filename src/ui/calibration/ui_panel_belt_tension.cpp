@@ -14,9 +14,11 @@
 
 #include "app_globals.h"
 #include "bed_plate_context.h"
+#include "belt_pluck_gate.h"
 #include "belt_stream_client.h"
 #include "calibration_history_store.h"
 #include "calibration_intro_text.h"
+#include "config.h"
 #include "core/observer_factory.h"
 #include "core/static_panel_registry.h"
 #include "core/static_subject_registry.h"
@@ -120,6 +122,16 @@ BeltTensionPanel::BeltTensionPanel() : pluck_(std::make_unique<helix::ui::BeltPl
     pluck_->set_on_error([this](const std::string& message) {
         on_error(
             fmt::format(fmt::runtime(lv_tr("Lost Klipper's accelerometer stream: {}")), message));
+    });
+    pluck_->set_on_measured([this](double read_ms, bool too_slow) {
+        if (helix::Config* config = helix::Config::get_instance()) {
+            const auto& key = helix::ui::pluck_measurement_key();
+            helix::ui::save_pluck_read(*config, {read_ms, key.board, key.version});
+        }
+        refresh_pluck_cpu();
+        if (too_slow) {
+            on_error(pluck_slow_message_buf_);
+        }
     });
 }
 
@@ -380,6 +392,9 @@ void BeltTensionPanel::init_subjects() {
                               "bt_tune_next_zone_label", subjects_);
 
     pluck_->init_subjects();
+    UI_MANAGED_SUBJECT_INT(pluck_too_slow_subject_, 0, "bp_too_slow", subjects_);
+    UI_MANAGED_SUBJECT_STRING(pluck_slow_message_subject_, pluck_slow_message_buf_, "",
+                              "bp_slow_message", subjects_);
     subjects_initialized_ = true;
     refresh_names();
 
@@ -432,6 +447,7 @@ lv_obj_t* BeltTensionPanel::create(lv_obj_t* parent) {
     chart_host_tuning_ = helix::ui::find_required(overlay_root_, "chart_host_tuning", get_name());
     chart_host_wide_ = helix::ui::find_required(overlay_root_, "chart_host_wide", get_name());
     pluck_->attach(helix::ui::find_required(overlay_root_, "bp_view", get_name()));
+    refresh_pluck_cpu();
 
     ensure_gate_observers();
     refresh_gate();
@@ -832,8 +848,39 @@ void BeltTensionPanel::hide_retest_menu() {
 
 // WHICH BELT IS WHICH
 
+void BeltTensionPanel::refresh_pluck_cpu() {
+    const auto caps = helix::PlatformCapabilities::detect();
+    const double budget =
+        helix::ui::pluck_read_budget_ms(caps.cpu_cores, caps.efficiency_cores_only);
+    pluck_->set_read_budget_ms(budget);
+    const helix::Config* config = helix::Config::get_instance();
+    const double read_ms =
+        config ? helix::ui::stored_pluck_read_ms(*config, helix::ui::pluck_measurement_key()) : 0.0;
+    const bool too_slow = helix::ui::pluck_read_too_slow(read_ms, budget);
+    if (too_slow) {
+        snprintf(pluck_slow_message_buf_, sizeof(pluck_slow_message_buf_), "%s",
+                 fmt::format(fmt::runtime(lv_tr("This display is too slow to listen to belts "
+                                                "live: one pluck takes {:.0f} ms here, and it "
+                                                "has {:.0f} ms.")),
+                             read_ms, budget)
+                     .c_str());
+    } else {
+        pluck_slow_message_buf_[0] = '\0';
+    }
+    lv_subject_set_string(&pluck_slow_message_subject_, pluck_slow_message_buf_);
+    lv_subject_set_int(&pluck_too_slow_subject_, too_slow ? 1 : 0);
+}
+
 void BeltTensionPanel::handle_pluck_clicked() {
-    if (lv_subject_get_int(&can_start_subject_) == 0) {
+    if (lv_subject_get_int(&can_start_subject_) == 0 ||
+        lv_subject_get_int(&pluck_too_slow_subject_) != 0) {
+        return;
+    }
+    const helix::MemoryInfo mem = mem_override_.value_or(helix::get_system_memory_info());
+    if (!helix::pluck_memory_ok(mem)) {
+        on_error(fmt::format(fmt::runtime(lv_tr("Not enough free memory to listen to belts: "
+                                                "{} MB free, {} MB needed.")),
+                             mem.headroom_mb(), helix::kPluckMinHeadroomMb));
         return;
     }
     const auto chip = helix::calibration::accel_chip_for_sweep(
@@ -848,6 +895,8 @@ void BeltTensionPanel::handle_pluck_clicked() {
 
 void BeltTensionPanel::handle_pluck_exit() {
     pluck_->stop();
+    // The session's buffers stay with the allocator after free() until trimmed.
+    helix::nav::request_heap_trim();
     set_view_state(ViewState::START);
 }
 

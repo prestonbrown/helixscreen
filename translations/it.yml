@@ -3440,6 +3440,7 @@ translations:
   Not connected to the printer: Non connesso alla stampante
   Not detected: Non rilevato
   Not drying: Non in essiccazione
+  'Not enough free memory to listen to belts: {} MB free, {} MB needed.': 'Memoria libera insufficiente per ascoltare le cinghie: {} MB liberi, {} MB necessari.'
   Not enough free space on the printer for this file. Free some in Settings > System > Storage.: 'Spazio libero insufficiente sulla stampante per questo file. Liberane in Impostazioni > Sistema > Archiviazione.'
   Not enough free space on the printer to unpack the firmware: 'Spazio libero insufficiente sulla stampante per estrarre il firmware'
   Not enough frequency data from the sweeps. Try again.: 'Dati di frequenza insufficienti dalle misurazioni. Riprovare.'
@@ -5645,6 +5646,7 @@ translations:
   : Questo dispositivo ha solo {} MB di RAM. La calibrazione della risonanza usa molta memoria e può causare un errore "Timer Too Close" nel firmware della stampante o un riavvio a metà test. Continuare comunque?
   ? This device has very little RAM. Resonance calibration is memory-intensive and may cause a "Timer Too Close" error. Continue anyway?
   : Questo dispositivo ha pochissima RAM. La calibrazione della risonanza usa molta memoria e può causare un errore "Timer Too Close". Continuare comunque?
+  'This display is too slow to listen to belts live: one pluck takes {:.0f} ms here, and it has {:.0f} ms.': 'Questo display è troppo lento per ascoltare le cinghie dal vivo: un pizzico richiede qui {:.0f} ms e ne ha a disposizione {:.0f}.'
   This doesn't match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?: Non corrisponde alla bobina Spoolman collegata. Aggiungerla come nuova bobina o aggiornare quella collegata?
   This dryer cannot change a running cycle. It stops, then starts again at {} for {} h.: 'Questo essiccatore non può modificare un ciclo in corso. Si ferma, poi riparte a {} per {} h.'
   This dryer cannot run while filament from the unit is loaded: 'Questo essiccatore non può funzionare finché è caricato filamento dell''unità'

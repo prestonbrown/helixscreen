@@ -3583,6 +3583,7 @@ translations:
   Not connected to the printer: Brak połączenia z drukarką
   Not detected: Nie wykryto
   Not drying: Nie suszy
+  'Not enough free memory to listen to belts: {} MB free, {} MB needed.': 'Za mało wolnej pamięci, aby słuchać pasków: wolne {} MB, potrzeba {} MB.'
   Not enough free space on the printer for this file. Free some in Settings > System > Storage.: Za mało wolnego miejsca na drukarce na ten plik. Zwolnij miejsce w Ustawienia > System > Pamięć.
   Not enough free space on the printer to unpack the firmware: Za mało wolnego miejsca na drukarce, aby rozpakować firmware
   Not enough frequency data from the sweeps. Try again.: Za mało danych częstotliwości z przemiatań. Spróbuj ponownie.
@@ -5820,6 +5821,7 @@ translations:
   : To urządzenie ma tylko {} MB RAM. Kalibracja rezonansu zużywa dużo pamięci i może spowodować błąd firmware „Timer Too Close” lub restart w trakcie testu. Kontynuować mimo to?
   ? This device has very little RAM. Resonance calibration is memory-intensive and may cause a "Timer Too Close" error. Continue anyway?
   : To urządzenie ma bardzo mało RAM. Kalibracja rezonansu zużywa dużo pamięci i może spowodować błąd „Timer Too Close”. Kontynuować mimo to?
+  'This display is too slow to listen to belts live: one pluck takes {:.0f} ms here, and it has {:.0f} ms.': 'Ten wyświetlacz jest zbyt wolny, aby słuchać pasków na żywo: jedno szarpnięcie zajmuje tu {:.0f} ms, a dostępne jest {:.0f} ms.'
   This doesn't match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?: To nie zgadza się z powiązaną szpulą Spoolman. Dodać jako nową szpulę czy zaktualizować powiązaną?
   This doesn't match the linked Spoolman spool. Update it in Spoolman, or unlink and keep it on this slot?: To nie zgadza się z powiązaną szpulą Spoolman. Zaktualizować ją w Spoolman czy odłączyć i zostawić w tym slocie?
   This dryer cannot change a running cycle. It stops, then starts again at {} for {} h.: 'Ta suszarka nie może zmienić trwającego cyklu. Zatrzyma się, a potem uruchomi ponownie w {} na {} h.'

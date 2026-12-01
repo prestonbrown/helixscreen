@@ -140,7 +140,7 @@ TEST_CASE("PluckOnsets finds each pluck where it starts, once", "[belt_tension][
 }
 
 TEST_CASE("BeltListenSession reads each pluck of both belts once, at its tone",
-          "[belt_tension][belt_listen]") {
+          "[belt_tension][belt_listen][slow]") {
     // A phone microphone heard belt A ring at 78 Hz; B rings about 2 Hz above it.
     struct Belt {
         const char* prefix;
@@ -169,7 +169,7 @@ TEST_CASE("BeltListenSession reads each pluck of both belts once, at its tone",
 }
 
 TEST_CASE("BeltListenSession leaves a double knock out of belt A's reading",
-          "[belt_tension][belt_listen]") {
+          "[belt_tension][belt_listen][slow]") {
     // knock_4 is two knocks 0.3 s apart, inside the dead time: one window, and the
     // engine reads it as a clear tone. Only the series shows it is no reading of A.
     auto s = voron_session();
@@ -188,7 +188,7 @@ TEST_CASE("BeltListenSession leaves a double knock out of belt A's reading",
 }
 
 TEST_CASE("BeltListenSession widens the knock gap for plucks that pull weakly",
-          "[belt_tension][belt_listen]") {
+          "[belt_tension][belt_listen][slow]") {
     const float rate = 3105.0f;
     BeltListenSession s(100.0f, rate);
     REQUIRE(s.learn_background(synthetic(2.0f, {}, rate)));
@@ -215,7 +215,7 @@ TEST_CASE("BeltListenSession widens the knock gap for plucks that pull weakly",
 }
 
 TEST_CASE("BeltListenSession refuses toolhead taps and frame knocks",
-          "[belt_tension][belt_listen]") {
+          "[belt_tension][belt_listen][slow]") {
     auto s = voron_session();
     const auto events = play(s, stream_of({"tap_1.csv", "tap_2.csv", "tap_3.csv", "tap_4.csv",
                                            "knock_1.csv", "knock_2.csv", "knock_3.csv"}));
@@ -228,7 +228,8 @@ TEST_CASE("BeltListenSession refuses toolhead taps and frame knocks",
     CHECK(s.rejected_count() == 7);
 }
 
-TEST_CASE("BeltListenSession hears no pluck with the fans at full", "[belt_tension][belt_listen]") {
+TEST_CASE("BeltListenSession hears no pluck with the fans at full",
+          "[belt_tension][belt_listen][slow]") {
     auto s = voron_session();
     CHECK(play(s, load("fans_full.csv")).empty());
 }
@@ -291,7 +292,7 @@ TEST_CASE("BeltListenSession refuses a quiet recording shorter than a window",
     CHECK_FALSE(s.background().valid());
 }
 
-TEST_CASE("BeltListenSession reset forgets the plucks", "[belt_tension][belt_listen]") {
+TEST_CASE("BeltListenSession reset forgets the plucks", "[belt_tension][belt_listen][slow]") {
     auto s = voron_session();
     play(s, stream_of({"a_pluck_1.csv", "a_pluck_2.csv"}));
     REQUIRE(s.accepted_count() == 2);

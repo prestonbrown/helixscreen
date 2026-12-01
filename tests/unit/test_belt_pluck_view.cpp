@@ -53,8 +53,9 @@ float session_rate() {
 }
 
 struct PluckViewFixture : public LVGLUITestFixture {
-    PluckViewFixture() {
+    explicit PluckViewFixture(double budget_ms = 1.0e6) {
         controller.init_subjects();
+        controller.set_read_budget_ms(budget_ms);
         view = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "belt_pluck_view", nullptr));
         REQUIRE(view != nullptr);
         controller.attach(view);
@@ -122,7 +123,7 @@ std::vector<std::string> plucks(const char* belt) {
 } // namespace
 
 TEST_CASE_METHOD(PluckViewFixture, "The pluck view follows a session from quiet to compare",
-                 "[belt][pluck_view]") {
+                 "[belt][pluck_view][slow]") {
     CHECK(num("bp_phase") == 0);
     CHECK_FALSE(hidden("bp_prepare"));
     play({"quiet.csv", "quiet.csv"});
@@ -164,8 +165,39 @@ TEST_CASE_METHOD(PluckViewFixture, "The pluck view follows a session from quiet 
     CHECK(text("bp_advice").find("belt A") != std::string::npos);
 }
 
+TEST_CASE("A board too slow for the pluck mode is reported and stops listening",
+          "[belt][pluck_view][pluck_gate]") {
+    struct Fixture : PluckViewFixture {
+        Fixture() : PluckViewFixture(/*budget_ms=*/0.0001) {}
+    } fx;
+    double measured = 0.0;
+    bool too_slow = false;
+    fx.controller.set_on_measured([&](double ms, bool slow) {
+        measured = ms;
+        too_slow = slow;
+    });
+    fx.play({"quiet.csv"});
+    CHECK(measured > 0.0);
+    CHECK(too_slow);
+    CHECK(PluckViewFixture::num("bp_quiet_pct") == 0);
+}
+
+TEST_CASE_METHOD(PluckViewFixture, "A board fast enough reports its read time and listens on",
+                 "[belt][pluck_view][pluck_gate][slow]") {
+    double measured = 0.0;
+    bool too_slow = true;
+    controller.set_on_measured([&](double ms, bool slow) {
+        measured = ms;
+        too_slow = slow;
+    });
+    play({"quiet.csv"});
+    CHECK(measured > 0.0);
+    CHECK_FALSE(too_slow);
+    CHECK(num("bp_quiet_pct") > 0);
+}
+
 TEST_CASE_METHOD(PluckViewFixture, "Stopping the pluck view stops its stream",
-                 "[belt][pluck_view]") {
+                 "[belt][pluck_view][slow]") {
     play({"quiet.csv"});
     REQUIRE(num("bp_quiet_pct") > 0);
     controller.stop();

@@ -69,7 +69,7 @@ std::vector<std::string> plucks(const char* belt) {
 } // namespace
 
 TEST_CASE("BeltPluckRun reads both belts of the 2026-11-30 Voron and compares them",
-          "[belt_tension][pluck_run]") {
+          "[belt_tension][pluck_run][slow]") {
     BeltPluckRun run;
     play(run, {"quiet.csv", "quiet.csv"});
     REQUIRE(run.snapshot().phase == PluckPhase::TAPS);
@@ -120,7 +120,7 @@ TEST_CASE("BeltPluckRun reads both belts of the 2026-11-30 Voron and compares th
 }
 
 TEST_CASE("BeltPluckRun moves to the next belt only once this one reads",
-          "[belt_tension][pluck_run]") {
+          "[belt_tension][pluck_run][slow]") {
     BeltPluckRun run;
     play(run, {"quiet.csv", "quiet.csv"});
     run.skip_taps();

@@ -189,6 +189,8 @@ class BeltTensionPanel : public OverlayBase {
     void handle_pluck_clicked();
     /// The pluck mode's Cancel and Done: stop listening, back to START.
     void handle_pluck_exit();
+    /// bp_too_slow and bp_slow_message from the read time stored for this board.
+    void refresh_pluck_cpu();
     [[nodiscard]] helix::ui::BeltPluckController& pluck() {
         return *pluck_;
     }
@@ -541,6 +543,9 @@ class BeltTensionPanel : public OverlayBase {
     /// Behind a pointer: its header reaches libhv's event loop, which a header the
     /// ESP32 build parses may not.
     std::unique_ptr<helix::ui::BeltPluckController> pluck_;
+    helix::Subject pluck_too_slow_subject_{};
+    helix::Subject pluck_slow_message_subject_{};
+    char pluck_slow_message_buf_[192] = {};
     bool klippy_socket_reachable_ = false;
 
     std::unique_ptr<helix::calibration::BeltTensionCalibrator> calibrator_;

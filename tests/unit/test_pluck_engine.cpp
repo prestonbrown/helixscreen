@@ -234,7 +234,7 @@ TEST_CASE("read_pluck reads belt A of the reference Voron at 86 Hz",
 }
 
 TEST_CASE("read_pluck reads belt B of the reference Voron at 82 Hz",
-          "[belt_tension][pluck_engine]") {
+          "[belt_tension][pluck_engine][slow]") {
     // Each has the 70 Hz toolhead line beside it; in two the tone barely stands
     // out and twice the tone carries the reading. Alone, b_belt_82hz_2 can't settle
     // its octave at the 110 Hz target (the next case).
@@ -388,7 +388,7 @@ PluckBackground session_background() {
 } // namespace
 
 TEST_CASE("read_pluck reads both belts of the 2026-11-30 Voron session",
-          "[belt_tension][pluck_engine]") {
+          "[belt_tension][pluck_engine][slow]") {
     // A microphone heard belt A ring at 78 Hz. B was not checked by microphone; the
     // case pins that it reads above A, as it did by ear and by app. b_pluck_6 is the
     // deliberately weak pluck.
@@ -417,7 +417,7 @@ TEST_CASE("read_pluck reads both belts of the 2026-11-30 Voron session",
 }
 
 TEST_CASE("read_pluck finds no belt in a toolhead tap or a frame knock",
-          "[belt_tension][pluck_engine]") {
+          "[belt_tension][pluck_engine][slow]") {
     const float rate = session_rate();
     const PluckBackground background = session_background();
     REQUIRE(background.valid());
@@ -500,7 +500,7 @@ TEST_CASE("read_pluck reads past a toolhead line the taps learned",
 }
 
 TEST_CASE("learn_toolhead finds the 2026-11-30 Voron's toolhead too damped to ring",
-          "[belt_tension][pluck_engine]") {
+          "[belt_tension][pluck_engine][slow]") {
     // Past the impact itself, none of the four taps rings a line clear of the quiet
     // recording: there is nothing to guard, and the plucks read as they do without it.
     const float rate = session_rate();

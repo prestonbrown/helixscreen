@@ -157,28 +157,35 @@ FineSpectrum fine_spectrum(const std::vector<AccelSample>& samples, float sample
     }
 
     // Two real axes share one complex transform (x + iy), split by the symmetry of a
-    // real signal's spectrum; z takes a second.
-    std::vector<double> x, y, z;
-    hann_axis(samples, &AccelSample::x, x);
-    hann_axis(samples, &AccelSample::y, y);
-    hann_axis(samples, &AccelSample::z, z);
-    std::vector<std::complex<double>> xy(n), zz(n);
+    // real signal's spectrum; z takes a second through the same buffer, so a read holds
+    // one transform's memory (n complex doubles, 512 KB at 3105 Hz) at a time.
+    std::vector<double> axis_a, axis_b;
+    hann_axis(samples, &AccelSample::x, axis_a);
+    hann_axis(samples, &AccelSample::y, axis_b);
+    std::vector<std::complex<double>> buf(n);
     for (size_t i = 0; i < samples.size(); ++i) {
-        xy[i] = {x[i], y[i]};
-        zz[i] = {z[i], 0.0};
+        buf[i] = {axis_a[i], axis_b[i]};
     }
-    fft(xy);
-    fft(zz);
+    fft(buf);
 
     out.lo_hz = static_cast<float>(static_cast<double>(k0) * bin_hz);
     out.step_hz = static_cast<float>(bin_hz);
-    out.power.resize(k1 - k0 + 1);
+    std::vector<double> power(k1 - k0 + 1);
     for (size_t k = k0; k <= k1; ++k) {
-        const std::complex<double> a = xy[k];
-        const std::complex<double> b = std::conj(xy[(n - k) % n]);
-        const double px = std::norm(a + b) / 4.0;
-        const double py = std::norm(a - b) / 4.0;
-        out.power[k - k0] = static_cast<float>(px + py + std::norm(zz[k]));
+        const std::complex<double> a = buf[k];
+        const std::complex<double> b = std::conj(buf[(n - k) % n]);
+        power[k - k0] = std::norm(a + b) / 4.0 + std::norm(a - b) / 4.0;
+    }
+
+    hann_axis(samples, &AccelSample::z, axis_a);
+    std::fill(buf.begin(), buf.end(), std::complex<double>(0.0, 0.0));
+    for (size_t i = 0; i < samples.size(); ++i) {
+        buf[i] = {axis_a[i], 0.0};
+    }
+    fft(buf);
+    out.power.resize(power.size());
+    for (size_t k = k0; k <= k1; ++k) {
+        out.power[k - k0] = static_cast<float>(power[k - k0] + std::norm(buf[k]));
     }
     return out;
 }

@@ -3312,6 +3312,7 @@
   <translation tag="Not connected to the printer" it="Non connesso alla stampante"/>
   <translation tag="Not detected" it="Non rilevato"/>
   <translation tag="Not drying" it="Non in essiccazione"/>
+  <translation tag="Not enough free memory to listen to belts: {} MB free, {} MB needed." it="Memoria libera insufficiente per ascoltare le cinghie: {} MB liberi, {} MB necessari."/>
   <translation tag="Not enough free space on the printer for this file. Free some in Settings &gt; System &gt; Storage." it="Spazio libero insufficiente sulla stampante per questo file. Liberane in Impostazioni &gt; Sistema &gt; Archiviazione."/>
   <translation tag="Not enough free space on the printer to unpack the firmware" it="Spazio libero insufficiente sulla stampante per estrarre il firmware"/>
   <translation tag="Not enough frequency data from the sweeps. Try again." it="Dati di frequenza insufficienti dalle misurazioni. Riprovare."/>
@@ -5430,6 +5431,7 @@
   <translation tag="This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen." it="Questo dispositivo non dispone di una connessione di rete cablata. Se disattivi il WiFi, potrà essere riattivato solo da questa schermata."/>
   <translation tag="This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a &quot;Timer Too Close&quot; error or restart mid-test. Continue anyway?" it="Questo dispositivo ha solo {} MB di RAM. La calibrazione della risonanza usa molta memoria e può causare un errore &quot;Timer Too Close&quot; nel firmware della stampante o un riavvio a metà test. Continuare comunque?"/>
   <translation tag="This device has very little RAM. Resonance calibration is memory-intensive and may cause a &quot;Timer Too Close&quot; error. Continue anyway?" it="Questo dispositivo ha pochissima RAM. La calibrazione della risonanza usa molta memoria e può causare un errore &quot;Timer Too Close&quot;. Continuare comunque?"/>
+  <translation tag="This display is too slow to listen to belts live: one pluck takes {:.0f} ms here, and it has {:.0f} ms." it="Questo display è troppo lento per ascoltare le cinghie dal vivo: un pizzico richiede qui {:.0f} ms e ne ha a disposizione {:.0f}."/>
   <translation tag="This doesn&apos;t match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?" it="Non corrisponde alla bobina Spoolman collegata. Aggiungerla come nuova bobina o aggiornare quella collegata?"/>
   <translation tag="This doesn&apos;t match the linked Spoolman spool. Update it in Spoolman, or unlink and keep it on this slot?" it="Non corrisponde alla bobina Spoolman collegata. Aggiornarla in Spoolman oppure scollegarla e tenerla su questo slot?"/>
   <translation tag="This dryer cannot change a running cycle. It stops, then starts again at {} for {} h." it="Questo essiccatore non può modificare un ciclo in corso. Si ferma, poi riparte a {} per {} h."/>

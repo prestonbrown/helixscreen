@@ -3415,6 +3415,7 @@ translations:
   Not connected to the printer: Not connected to the printer
   Not detected: Not detected
   Not drying: Not drying
+  'Not enough free memory to listen to belts: {} MB free, {} MB needed.': 'Not enough free memory to listen to belts: {} MB free, {} MB needed.'
   Not enough free space on the printer for this file. Free some in Settings > System > Storage.: Not enough free space on the printer for this file. Free some in Settings > System > Storage.
   Not enough free space on the printer to unpack the firmware: Not enough free space on the printer to unpack the firmware
   Not enough frequency data from the sweeps. Try again.: 'Not enough frequency data from the sweeps. Try again.'
@@ -5608,6 +5609,7 @@ translations:
   : This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a "Timer Too Close" error or restart mid-test. Continue anyway?
   ? This device has very little RAM. Resonance calibration is memory-intensive and may cause a "Timer Too Close" error. Continue anyway?
   : This device has very little RAM. Resonance calibration is memory-intensive and may cause a "Timer Too Close" error. Continue anyway?
+  'This display is too slow to listen to belts live: one pluck takes {:.0f} ms here, and it has {:.0f} ms.': 'This display is too slow to listen to belts live: one pluck takes {:.0f} ms here, and it has {:.0f} ms.'
   This doesn't match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?: This doesn't match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?
   This doesn't match the linked Spoolman spool. Update it in Spoolman, or unlink and keep it on this slot?: This doesn't match the linked Spoolman spool. Update it in Spoolman, or unlink and keep it on this slot?
   This dryer cannot change a running cycle. It stops, then starts again at {} for {} h.: This dryer cannot change a running cycle. It stops, then starts again at {} for {} h.

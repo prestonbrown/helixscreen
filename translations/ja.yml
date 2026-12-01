@@ -3440,6 +3440,7 @@ translations:
   Not connected to the printer: プリンターに未接続
   Not detected: 検出されません
   Not drying: 乾燥していません
+  'Not enough free memory to listen to belts: {} MB free, {} MB needed.': 'ベルトを聴き取るための空きメモリが足りません: 空き {} MB、必要 {} MB。'
   Not enough free space on the printer for this file. Free some in Settings > System > Storage.: 'このファイルを置く空き容量がプリンターにありません。設定 > システム > ストレージで空き容量を確保してください。'
   Not enough free space on the printer to unpack the firmware: 'ファームウェアを展開するための空き容量がプリンターにありません'
   Not enough frequency data from the sweeps. Try again.: '測定から十分な周波数データが得られませんでした。再試行してください。'
@@ -5645,6 +5646,7 @@ translations:
   : このデバイスの RAM は {} MB しかありません。共振キャリブレーションはメモリを大量に消費し、プリンターのファームウェアが "Timer Too Close" エラーを報告したり、テスト中に再起動したりする可能性があります。それでも続行しますか？
   ? This device has very little RAM. Resonance calibration is memory-intensive and may cause a "Timer Too Close" error. Continue anyway?
   : このデバイスの RAM は非常に少ないです。共振キャリブレーションはメモリを大量に消費し、"Timer Too Close" エラーを引き起こす可能性があります。それでも続行しますか？
+  'This display is too slow to listen to belts live: one pluck takes {:.0f} ms here, and it has {:.0f} ms.': 'このディスプレイはベルトをリアルタイムで聴き取るには遅すぎます: ここでは1回の弾きに {:.0f} ms かかり、使える時間は {:.0f} ms です。'
   This doesn't match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?: リンクされた Spoolman のスプールと一致しません。新しいスプールとして追加しますか、それともリンク先を一致するよう更新しますか？
   This dryer cannot change a running cycle. It stops, then starts again at {} for {} h.: 'このドライヤーは実行中のサイクルを変更できません。停止してから {} で {} 時間、再び開始します。'
   This dryer cannot run while filament from the unit is loaded: 'このユニットのフィラメントが装填されている間は乾燥機を動作できません'

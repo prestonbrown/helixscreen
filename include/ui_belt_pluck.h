@@ -56,6 +56,19 @@ class BeltPluckController {
         return source_ != nullptr;
     }
 
+    /// The longest one pluck read may take on this board (pluck_read_budget_ms).
+    void set_read_budget_ms(double budget_ms) {
+        read_budget_ms_ = budget_ms;
+    }
+    /// Reports a read time measured on this board, on the LVGL thread: once per
+    /// session from a timed read at its start, and again with too_slow when the live
+    /// reads fall behind (two over the budget), which also stops the session.
+    void set_on_measured(std::function<void(double read_ms, bool too_slow)> on_measured) {
+        on_measured_ = std::move(on_measured);
+    }
+    /// Reads over the budget that end a session.
+    static constexpr int kSlowReadsAllowed = 1;
+
     /// Where a stream that fails is reported, on the LVGL thread.
     void set_on_error(std::function<void(const std::string&)> on_error) {
         on_error_ = std::move(on_error);
@@ -78,6 +91,15 @@ class BeltPluckController {
     /// The run, touched on the source's thread and by the buttons on the LVGL thread.
     std::mutex run_mutex_;
     std::unique_ptr<helix::calibration::BeltPluckRun> run_;
+    void report_measured(double read_ms, bool too_slow);
+
+    /// Set before start(); read on the source's thread.
+    double read_budget_ms_ = 250.0;
+    /// The source's thread only.
+    bool probed_ = false;
+    int slow_reads_ = 0;
+    bool too_slow_ = false;
+    std::function<void(double, bool)> on_measured_;
     uint64_t next_seq_ = 0;      ///< under run_mutex_
     uint64_t published_seq_ = 0; ///< LVGL thread only
     std::function<void(const std::string&)> on_error_;

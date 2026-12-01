@@ -3312,6 +3312,7 @@
   <translation tag="Not connected to the printer" zh="未连接到打印机"/>
   <translation tag="Not detected" zh="未检测到"/>
   <translation tag="Not drying" zh="未在烘干"/>
+  <translation tag="Not enough free memory to listen to belts: {} MB free, {} MB needed." zh="可用内存不足，无法聆听皮带：可用 {} MB，需要 {} MB。"/>
   <translation tag="Not enough free space on the printer for this file. Free some in Settings &gt; System &gt; Storage." zh="打印机上的可用空间不足以存放此文件。请在设置 &gt; 系统 &gt; 存储中释放空间。"/>
   <translation tag="Not enough free space on the printer to unpack the firmware" zh="打印机可用空间不足，无法解压固件"/>
   <translation tag="Not enough frequency data from the sweeps. Try again." zh="扫频得到的频率数据不足，请重试。"/>
@@ -5430,6 +5431,7 @@
   <translation tag="This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen." zh="此设备没有有线网络连接。关闭 WiFi 后，只能在此界面重新开启。"/>
   <translation tag="This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a &quot;Timer Too Close&quot; error or restart mid-test. Continue anyway?" zh="此设备仅有 {} MB 内存。共振校准会占用大量内存，可能导致打印机固件报告 &quot;Timer Too Close&quot; 错误或在测试中途重启。仍要继续吗？"/>
   <translation tag="This device has very little RAM. Resonance calibration is memory-intensive and may cause a &quot;Timer Too Close&quot; error. Continue anyway?" zh="此设备内存极少。共振校准会占用大量内存，可能导致 &quot;Timer Too Close&quot; 错误。仍要继续吗？"/>
+  <translation tag="This display is too slow to listen to belts live: one pluck takes {:.0f} ms here, and it has {:.0f} ms." zh="此屏幕太慢，无法实时聆听皮带：这里一次拨弦需要 {:.0f} ms，而可用时间为 {:.0f} ms。"/>
   <translation tag="This doesn&apos;t match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?" zh="这与关联的 Spoolman 料盘不匹配。是否添加为新料盘，或更新关联料盘以匹配？"/>
   <translation tag="This doesn&apos;t match the linked Spoolman spool. Update it in Spoolman, or unlink and keep it on this slot?" zh="与关联的 Spoolman 料盘不匹配。在 Spoolman 中更新，还是取消关联并保留在此料位？"/>
   <translation tag="This dryer cannot change a running cycle. It stops, then starts again at {} for {} h." zh="此烘干器无法更改正在运行的周期。它会停止，然后以 {} 重新开始 {} 小时。"/>

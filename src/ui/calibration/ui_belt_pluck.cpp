@@ -6,6 +6,8 @@
 #include "ui_belt_gap_gauge.h"
 #include "ui_frequency_response_chart.h"
 
+#include "belt_dsp_probe.h"
+#include "belt_pluck_gate.h"
 #include "live_sweep_preview.h"
 #include "lvgl/lvgl.h"
 #include "platform_capabilities.h"
@@ -16,6 +18,7 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 
@@ -138,6 +141,9 @@ bool BeltPluckController::start(const std::string& socket_path, const std::strin
     {
         std::lock_guard<std::mutex> lock(run_mutex_);
         run_ = std::make_unique<BeltPluckRun>();
+        probed_ = false;
+        slow_reads_ = 0;
+        too_slow_ = false;
         published_seq_ = 0;
         next_seq_ = 0;
         publish(run_->snapshot(), ++next_seq_);
@@ -178,7 +184,28 @@ void BeltPluckController::stop() {
     run_.reset();
 }
 
+void BeltPluckController::report_measured(double read_ms, bool too_slow) {
+    lifetime_.token().defer("BeltPluck::measured", [this, read_ms, too_slow]() {
+        if (on_measured_) {
+            on_measured_(read_ms, too_slow);
+        }
+    });
+}
+
 void BeltPluckController::on_batch_bg(const helix::calibration::AccelBatch& batch) {
+    if (too_slow_) {
+        return;
+    }
+    if (!probed_) {
+        // One timed read on this board before the first is needed, off the LVGL thread.
+        probed_ = true;
+        const auto probe = helix::calibration::probe_dsp_throughput();
+        too_slow_ = pluck_read_too_slow(probe.read_ms, read_budget_ms_);
+        report_measured(probe.read_ms, too_slow_);
+        if (too_slow_) {
+            return;
+        }
+    }
     PluckRunSnapshot snap;
     uint64_t seq = 0;
     {
@@ -186,7 +213,20 @@ void BeltPluckController::on_batch_bg(const helix::calibration::AccelBatch& batc
         if (!run_ || !source_) {
             return;
         }
-        if (!run_->push(batch, source_->sample_rate_hz())) {
+        const auto t0 = std::chrono::steady_clock::now();
+        const bool changed = run_->push(batch, source_->sample_rate_hz());
+        const double ms =
+            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0)
+                .count();
+        if (pluck_read_too_slow(ms, read_budget_ms_) && ++slow_reads_ > kSlowReadsAllowed) {
+            spdlog::warn("[BeltPluck] a batch took {:.0f} ms against a {:.0f} ms budget; "
+                         "this board is too slow to listen live",
+                         ms, read_budget_ms_);
+            too_slow_ = true;
+            report_measured(ms, true);
+            return;
+        }
+        if (!changed) {
             return;
         }
         snap = run_->snapshot();

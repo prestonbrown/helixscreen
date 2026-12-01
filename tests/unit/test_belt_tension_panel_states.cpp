@@ -43,7 +43,9 @@
 #include "../test_helpers/sweep_preview_fakes.h"
 #include "../test_helpers/widget_in_tree.h"
 #include "app_globals.h"
+#include "belt_pluck_gate.h"
 #include "belt_tension_types.h"
+#include "config.h"
 #include "core/subject.h"
 #include "core/update_queue.h"
 #include "lvgl/lvgl.h"
@@ -3061,6 +3063,38 @@ TEST_CASE("Pluck belts opens the pluck mode, and Cancel ends it", "[belt][panel]
     lv_obj_send_event(named(fx, "bp_btn_cancel"), LV_EVENT_CLICKED, nullptr);
     CHECK(fx.state_int("belt_tension_state") ==
           static_cast<int>(BeltTensionPanel::ViewState::START));
+    CHECK_FALSE(fx.panel().pluck().listening());
+}
+
+TEST_CASE("A board measured too slow cannot open the pluck mode, and says why",
+          "[belt][panel][pluck_gate]") {
+    BeltPanelFixture fx;
+    REQUIRE(fx.wait_gate_open());
+    auto* config = helix::Config::get_instance();
+    const auto& key = helix::ui::pluck_measurement_key();
+    helix::ui::save_pluck_read(*config, {5000.0, key.board, key.version});
+    fx.panel().refresh_pluck_cpu();
+    CHECK(fx.state_int("bp_too_slow") == 1);
+    CHECK(fx.text("bp_slow_message").find("5000 ms") != std::string::npos);
+    CHECK(lv_obj_has_state(named(fx, "btn_pluck"), LV_STATE_DISABLED));
+    fx.panel().handle_pluck_clicked();
+    CHECK(fx.state_int("belt_tension_state") ==
+          static_cast<int>(BeltTensionPanel::ViewState::START));
+    config->set<nlohmann::json>(helix::ui::kPluckReadPath, nullptr);
+    fx.panel().refresh_pluck_cpu();
+    CHECK(fx.state_int("bp_too_slow") == 0);
+}
+
+TEST_CASE("Pluck belts refuses with too little free memory", "[belt][panel][pluck_gate]") {
+    BeltPanelFixture fx;
+    REQUIRE(fx.wait_gate_open());
+    helix::MemoryInfo m;
+    m.total_kb = 128 * 1024;
+    m.available_kb = 8 * 1024;
+    fx.panel().set_memory_for_test(m);
+    fx.panel().handle_pluck_clicked();
+    CHECK(fx.state_int("belt_tension_state") ==
+          static_cast<int>(BeltTensionPanel::ViewState::ERROR));
     CHECK_FALSE(fx.panel().pluck().listening());
 }
 

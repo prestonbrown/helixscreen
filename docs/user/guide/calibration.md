@@ -598,6 +598,8 @@ Each belt rings at its own pitch when plucked, like a guitar string: a tighter b
 
 Use **Pluck A** or **Pluck B** to measure one belt again after turning its tensioner; the other belt's reading stays. **Start over** forgets the belt you are plucking. **Done** returns to the start.
 
+**On a slow display.** The first time you tap **Pluck belts**, HelixScreen times one reading on your printer's computer. If it is too slow to keep up with your plucks, it says so and stops; from then on **Pluck belts** stays disabled with the reason on its card, and **Sweep belts** still works. A display with one processor core gets less time than one with several, so the screen stays responsive. The measurement is kept in `calibration.belt_pluck_read` and is redone after an update or on different hardware. Pluck mode also needs 16 MB of free memory to start.
+
 Pluck each belt at the same spot every time, and pluck firmly enough that it rings. The reading compares the two belts with each other; it does not tell you an absolute tension.
 
 ---

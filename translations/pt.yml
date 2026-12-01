@@ -3440,6 +3440,7 @@ translations:
   Not connected to the printer: Não conectado à impressora
   Not detected: Não detectado
   Not drying: Sem secagem
+  'Not enough free memory to listen to belts: {} MB free, {} MB needed.': 'Memória livre insuficiente para ouvir as correias: {} MB livres, {} MB necessários.'
   Not enough free space on the printer for this file. Free some in Settings > System > Storage.: 'Não há espaço livre suficiente na impressora para este arquivo. Libere espaço em Configurações > Sistema > Armazenamento.'
   Not enough free space on the printer to unpack the firmware: 'Espaço livre insuficiente na impressora para descompactar o firmware'
   Not enough frequency data from the sweeps. Try again.: 'Dados de frequência insuficientes nas medições. Tente novamente.'
@@ -5645,6 +5646,7 @@ translations:
   : Este dispositivo tem apenas {} MB de RAM. A calibração de ressonância consome muita memória e pode fazer o firmware da impressora reportar um erro "Timer Too Close" ou reiniciar durante o teste. Continuar mesmo assim?
   ? This device has very little RAM. Resonance calibration is memory-intensive and may cause a "Timer Too Close" error. Continue anyway?
   : Este dispositivo tem muito pouca RAM. A calibração de ressonância consome muita memória e pode causar um erro "Timer Too Close". Continuar mesmo assim?
+  'This display is too slow to listen to belts live: one pluck takes {:.0f} ms here, and it has {:.0f} ms.': 'Esta tela é lenta demais para ouvir as correias ao vivo: um dedilhado leva aqui {:.0f} ms, e há {:.0f} ms disponíveis.'
   This doesn't match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?: Isto não corresponde ao carretel do Spoolman vinculado. Adicionar como um novo carretel ou atualizar o vinculado para corresponder?
   This dryer cannot change a running cycle. It stops, then starts again at {} for {} h.: 'Este secador não pode alterar um ciclo em andamento. Ele para e começa de novo a {} por {} h.'
   This dryer cannot run while filament from the unit is loaded: 'Este secador não pode funcionar enquanto houver filamento da unidade carregado'

@@ -3504,6 +3504,7 @@ translations:
   Not connected to the printer: Нет подключения к принтеру
   Not detected: Не обнаружено
   Not drying: Не сушится
+  'Not enough free memory to listen to belts: {} MB free, {} MB needed.': 'Недостаточно свободной памяти, чтобы слушать ремни: свободно {} МБ, нужно {} МБ.'
   Not enough free space on the printer for this file. Free some in Settings > System > Storage.: 'На принтере недостаточно свободного места для этого файла. Освободите место в разделе Настройки > Система > Хранилище.'
   Not enough free space on the printer to unpack the firmware: 'Недостаточно свободного места на принтере для распаковки прошивки'
   Not enough frequency data from the sweeps. Try again.: 'Недостаточно данных о частоте по результатам измерений. Попробуйте снова.'
@@ -5733,6 +5734,7 @@ translations:
   : На этом устройстве всего {} МБ ОЗУ. Калибровка резонансов требует много памяти и может привести к тому, что прошивка принтера сообщит об ошибке "Timer Too Close" или перезапустится во время теста. Всё равно продолжить?
   ? This device has very little RAM. Resonance calibration is memory-intensive and may cause a "Timer Too Close" error. Continue anyway?
   : На этом устройстве очень мало ОЗУ. Калибровка резонансов требует много памяти и может вызвать ошибку "Timer Too Close". Всё равно продолжить?
+  'This display is too slow to listen to belts live: one pluck takes {:.0f} ms here, and it has {:.0f} ms.': 'Этот дисплей слишком медленный, чтобы слушать ремни в реальном времени: один щипок здесь занимает {:.0f} мс, а доступно {:.0f} мс.'
   This doesn't match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?: Это не совпадает с привязанной катушкой Spoolman. Добавить как новую катушку или обновить привязанную?
   This dryer cannot change a running cycle. It stops, then starts again at {} for {} h.: 'Эта сушилка не может изменить идущий цикл. Она остановится и снова запустится при {} на {} ч.'
   This dryer cannot run while filament from the unit is loaded: 'Сушилка не может работать, пока загружен филамент из этого узла'

@@ -3360,6 +3360,7 @@
   <translation tag="Not connected to the printer" pl="Brak połączenia z drukarką"/>
   <translation tag="Not detected" pl="Nie wykryto"/>
   <translation tag="Not drying" pl="Nie suszy"/>
+  <translation tag="Not enough free memory to listen to belts: {} MB free, {} MB needed." pl="Za mało wolnej pamięci, aby słuchać pasków: wolne {} MB, potrzeba {} MB."/>
   <translation tag="Not enough free space on the printer for this file. Free some in Settings &gt; System &gt; Storage." pl="Za mało wolnego miejsca na drukarce na ten plik. Zwolnij miejsce w Ustawienia &gt; System &gt; Pamięć."/>
   <translation tag="Not enough free space on the printer to unpack the firmware" pl="Za mało wolnego miejsca na drukarce, aby rozpakować firmware"/>
   <translation tag="Not enough frequency data from the sweeps. Try again." pl="Za mało danych częstotliwości z przemiatań. Spróbuj ponownie."/>
@@ -5496,6 +5497,7 @@
   <translation tag="This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen." pl="To urządzenie nie ma przewodowego połączenia sieciowego. Jeśli wyłączysz WiFi, włączysz je z powrotem tylko z tego ekranu."/>
   <translation tag="This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a &quot;Timer Too Close&quot; error or restart mid-test. Continue anyway?" pl="To urządzenie ma tylko {} MB RAM. Kalibracja rezonansu zużywa dużo pamięci i może spowodować błąd firmware „Timer Too Close” lub restart w trakcie testu. Kontynuować mimo to?"/>
   <translation tag="This device has very little RAM. Resonance calibration is memory-intensive and may cause a &quot;Timer Too Close&quot; error. Continue anyway?" pl="To urządzenie ma bardzo mało RAM. Kalibracja rezonansu zużywa dużo pamięci i może spowodować błąd „Timer Too Close”. Kontynuować mimo to?"/>
+  <translation tag="This display is too slow to listen to belts live: one pluck takes {:.0f} ms here, and it has {:.0f} ms." pl="Ten wyświetlacz jest zbyt wolny, aby słuchać pasków na żywo: jedno szarpnięcie zajmuje tu {:.0f} ms, a dostępne jest {:.0f} ms."/>
   <translation tag="This doesn&apos;t match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?" pl="To nie zgadza się z powiązaną szpulą Spoolman. Dodać jako nową szpulę czy zaktualizować powiązaną?"/>
   <translation tag="This doesn&apos;t match the linked Spoolman spool. Update it in Spoolman, or unlink and keep it on this slot?" pl="To nie zgadza się z powiązaną szpulą Spoolman. Zaktualizować ją w Spoolman czy odłączyć i zostawić w tym slocie?"/>
   <translation tag="This dryer cannot change a running cycle. It stops, then starts again at {} for {} h." pl="Ta suszarka nie może zmienić trwającego cyklu. Zatrzyma się, a potem uruchomi ponownie w {} na {} h."/>

@@ -118,12 +118,32 @@ telemetry).
   by parabolic interpolation on the log spectrum: two belts a few Hz apart are matched to a
   fraction of a Hz.
 
-## CPU
+## CPU and RAM
 
 On the reference CB1 (Allwinner H616): one `read_pluck` 93 ms, `learn_background` over 3 s
 of quiet 0.85 s, `learn_toolhead` from three taps 0.28 s. Each runs once per event, never
-per frame. `belt_dsp_probe` times one read on the board it runs on and gates the feature at
-`kMaxReadMs` (250 ms).
+per frame, on the stream's thread.
+
+**The gate** (`belt_pluck_gate.h`), measured as the screensavers are, never guessed:
+
+- The budget for one read is the share of one core `saver_budget_share` gives a job beside
+  the UI, over one pluck every `kPluckEveryS` (1.5 s), capped at `kMaxReadMs` (250 ms):
+  150 ms on one core, 250 ms on two or more.
+- `BeltPluckController` times one read (`probe_dsp_throughput`) on the stream's thread at the
+  start of each session, before the quiet recording is used. Over budget, the session stops
+  with a message.
+- Every batch after it is timed too; a second one over budget stops the session the same
+  way. A board slow only under load is caught there.
+- The time is stored at `/calibration/belt_pluck_read` with the board fingerprint and app
+  version (`MeasurementKey`). A stored time over budget disables **Pluck belts** with the
+  reason on the card; another board or version measures again.
+
+**RAM**: a read holds one transform, n complex doubles (512 KB at 3105 samples/s): x and y
+share it, then z reuses it. Measured on the desktop mock against a control run that sat on
+Start for the same time: about 1.1 MB more while listening, 0.8 MB still held after Done.
+Pluck mode allocates nothing until **Pluck belts**, frees the stream, run and session on
+every exit, and asks `NavigationManager::request_heap_trim()` to hand freed heap back. It
+refuses to start with less than `kPluckMinHeadroomMb` (16 MB) free (`pluck_memory_ok`).
 
 The spectrum pads to the next power of two past 0.1 Hz steps: 32768 points up to 3277
 samples/s, 65536 above it, so a sensor delivering more than that costs about twice the
