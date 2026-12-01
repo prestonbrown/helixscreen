@@ -38,8 +38,20 @@ void note_theme_baseline();
 /// Puts the theme back to that baseline. A case that flipped the mode, replaced
 /// the theme or the palettes, turned glass on or left a preview showing would otherwise hand
 /// all of it to the next case, as one does that fails between two toggles.
-/// Nothing moves when nothing was changed.
+/// Nothing moves when nothing was changed. Where no baseline was noted it puts
+/// no theme back: a theme applied since is the one to leave standing.
 void restore_theme();
+
+/// For a case that asks what restore_theme() does where no theme init noted a
+/// baseline: while it lives there is none. The noted baseline returns when it
+/// ends, with the theme put back to it. Needs a noted baseline to hold.
+class ScopedNoThemeBaseline {
+  public:
+    ScopedNoThemeBaseline();
+    ~ScopedNoThemeBaseline();
+    ScopedNoThemeBaseline(const ScopedNoThemeBaseline&) = delete;
+    ScopedNoThemeBaseline& operator=(const ScopedNoThemeBaseline&) = delete;
+};
 
 } // namespace helix::test
 

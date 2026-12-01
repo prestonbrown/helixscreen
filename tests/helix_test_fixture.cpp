@@ -267,8 +267,9 @@ void reset_config_singleton() {
 
 namespace {
 
-// The theme as the first LVGLUITestFixture established it, or, in a process
-// where no theme init has run yet, what a fresh process starts with.
+// The theme as the first theme init established it. Where none has run in the
+// process, recorded stays false and restore_theme() puts no theme back, only
+// the flags a fresh process starts with.
 struct ThemeBaseline {
     helix::ThemeData theme;
     bool palette_dark = true; // ThemeManager's own default before any init
@@ -284,6 +285,12 @@ struct ThemeBaseline {
 ThemeBaseline& theme_baseline() {
     static ThemeBaseline baseline;
     return baseline;
+}
+
+// Where ScopedNoThemeBaseline keeps the noted baseline for the length of its life.
+ThemeBaseline& held_theme_baseline() {
+    static ThemeBaseline held;
+    return held;
 }
 
 bool same_theme(const helix::ThemeData& a, const helix::ThemeData& b) {
@@ -352,25 +359,39 @@ void restore_theme() {
         palettes.cancel_preview();
     }
 
-    const bool theme_moved = !same_theme(helix::active_theme(), baseline.theme);
-    const bool mode_moved = baseline.recorded && theme_manager_is_dark_mode() != baseline.dark;
-    if (theme_moved || mode_moved) {
-        if (baseline.recorded) {
+    // Where no theme init ran in this process there is no theme to put back:
+    // the one held here by default is what no process started with, and a
+    // theme a case applied since is the one to leave standing. The flags below
+    // still go back to a fresh process's.
+    if (baseline.recorded) {
+        if (!same_theme(helix::active_theme(), baseline.theme) ||
+            theme_manager_is_dark_mode() != baseline.dark) {
             // The one door that moves both records of the mode, the C API's and
             // the palette manager's, and registers the theme's colors again.
             theme_manager_apply_theme(baseline.theme, baseline.dark);
-        } else {
-            helix::set_active_theme(baseline.theme);
         }
-    }
-    if (baseline.recorded && (!same_palette(palettes.light_palette(), baseline.light_palette) ||
-                              !same_palette(palettes.dark_palette(), baseline.dark_palette))) {
-        palettes.set_palettes(baseline.light_palette, baseline.dark_palette);
+        if (!same_palette(palettes.light_palette(), baseline.light_palette) ||
+            !same_palette(palettes.dark_palette(), baseline.dark_palette)) {
+            palettes.set_palettes(baseline.light_palette, baseline.dark_palette);
+        }
     }
     if (palettes.is_dark_mode() != baseline.palette_dark) {
         palettes.set_dark_mode(baseline.palette_dark);
     }
     palettes.set_glass(baseline.glass);
+}
+
+ScopedNoThemeBaseline::ScopedNoThemeBaseline() {
+    held_theme_baseline() = theme_baseline();
+    // What the baseline is where no theme init has run: nothing noted, and the
+    // flags a fresh process starts with.
+    theme_baseline() = ThemeBaseline{};
+}
+
+ScopedNoThemeBaseline::~ScopedNoThemeBaseline() {
+    // A theme init inside the stretch notes what stands there as its baseline.
+    theme_baseline() = held_theme_baseline();
+    restore_theme();
 }
 
 } // namespace helix::test

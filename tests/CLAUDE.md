@@ -439,7 +439,9 @@ The theme goes back too. A case may flip dark mode, apply another theme, turn gl
 start a preview; `restore_theme()` puts all of it back to what the first theme init
 established, from `LVGLTestFixture`'s destructor. A case that fails between two
 `theme_manager_toggle_dark_mode()` calls therefore cannot hand the other mode to what runs
-next, and a case that changes the theme for its own body needs no cleanup of its own.
+next, and a case that changes the theme for its own body needs no cleanup of its own. Where
+no theme init ran in the process there is no baseline and it puts no theme back: one applied
+without the fixtures stays applied.
 
 A test that forks keeps every Catch2 macro on the parent side: fork, run the child block
 to `_exit()`, and only then `REQUIRE(pid > 0)`. A macro evaluated in the child is
