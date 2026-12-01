@@ -107,6 +107,7 @@ translations:
   "Both belts": "Оба ремня"
   "Cutter Calibration": "Калибровка резака"
   "Find the filament cutter's position": "Определить положение резака филамента"
+  Let any browser on your network control this screen. Web Setup still needs the code.: 'Разрешить любому браузеру в сети управлять этим экраном. Для Web Setup код по-прежнему нужен.'
   Let it cool, lower run_current for {1} or improve the cooling over the drivers, then restart the firmware.: Дайте ему остыть, уменьшите run_current для {1} или улучшите охлаждение драйверов, затем перезапустите прошивку.
   "Let the printer's tensioners set the belts": "Натяжители принтера сами настроят ремни"
   ? The printer homes X and Y if needed, then drives the toolhead into the cutter to find its position. Unload the filament and clear the bed first.
@@ -534,6 +535,8 @@ translations:
   Another update is already running: 'Уже выполняется другое обновление'
   Any notes...: Заметки...
   Any other material: "Любой другой материал"
+  ? Anyone who can reach this printer on your network will be able to control its screen from a web browser, without entering a code.
+  : 'Любой, кто может подключиться к этому принтеру в вашей сети, сможет управлять его экраном из веб-браузера без ввода кода.'
   App Background: Фон приложения
   App startup encountered an error. Some features may be unavailable.: При запуске приложения произошла ошибка. Некоторые функции могут быть недоступны.
   Appearance: Внешний вид
@@ -1335,6 +1338,7 @@ translations:
   Continue the print on {}? The printer moves the rest of the print to it, heats it and resumes.: 'Продолжить печать на {}? Принтер перенесёт на неё остаток печати, нагреет её и возобновит печать.'
   Continue with the remaining steps, or stop the calibration?: 'Продолжить оставшиеся шаги или остановить калибровку?'
   Continues from {} on runout: 'При окончании продолжает с {}'
+  Control Without Pairing Code: 'Управление без кода сопряжения'
   Control optional print start features: Управление дополнительными функциями начала печати
   Control power relays and smart outlets: Управление реле и умными розетками
   Controllable Fans: Управляемые вентиляторы
@@ -6016,7 +6020,9 @@ translations:
   Turn Endless Spool on, then set the Backup Gate: 'Включите бесконечную катушку, затем задайте резервный шлюз'
   'Turn LED off when the print ends': 'Выключать светодиод по окончании печати'
   Turn Off: Выключить
+  Turn Off Code: 'Отключить код'
   Turn Off LEDs: "Выключить LED"
+  Turn Off Pairing Code?: 'Отключить код сопряжения?'
   Turn Off Toolhead LED: "Выключить LED печатающей головки"
   Turn Off WiFi?: Выключить WiFi?
   Turn On: Включить
@@ -6032,6 +6038,7 @@ translations:
   Turn on the lights your light buttons control: Включает свет, которым управляют кнопки света
   Turn the extruder heater off after a load or unload finishes: Выключать нагреватель экструдера после загрузки или выгрузки
   Turn the nozzle heater off first: Сначала выключите нагреватель сопла
+  Turn the pairing code off on the printer's own screen.: 'Отключите код сопряжения на экране самого принтера.'
   Turn the picture to match how the screen is mounted. Applies after restart.: Поворачивает изображение в соответствии с положением экрана. Применяется после перезапуска.
   Turn the printer's lights on or off: Включить или выключить подсветку
   Two belt paths: Два пути ремней

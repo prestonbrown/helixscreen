@@ -60,7 +60,34 @@ enum class TouchGate {
     MissingHeader,  ///< 403: X-Helix-Touch: 1, which forces a CORS preflight we never answer
     OriginMismatch, ///< 403
     NotPaired,      ///< 401: facing the LAN without a paired browser's token
+    HostNotAllowed, ///< 403: pairing is off and Host is not the printer's own address
 };
+
+/// Whether a request facing the LAN counts as paired for control.
+enum class TouchPairing {
+    Paired,         ///< a paired browser's token, or pairing off and a direct address
+    NotPaired,      ///< pairing on and no paired browser's token
+    HostNotAllowed, ///< pairing off, no token, and Host is a name this device does not own
+};
+
+/// Reason string sent in a HostNotAllowed refusal and in `GET info`.
+constexpr const char* kHostNotAllowedReason = "host_not_allowed";
+
+/// Whether @p host (a Host header, port optional) addresses this device directly: an
+/// IPv4 literal, a bracketed IPv6 literal, `localhost`, or `<first label of
+/// device_hostname>.local`; case-insensitive, a trailing dot allowed. The bare host name
+/// is refused: a single label (`raspberrypi`) resolves through search domains, LLMNR or
+/// NBNS, which an attacker on those paths can answer. A DNS-rebinding page sends its own
+/// domain as Host and can never send one of the accepted forms.
+bool host_addresses_device(const std::string& host, const std::string& device_hostname);
+
+/// Pairing for a request facing the LAN (prestonbrown/helixscreen#2231). A paired
+/// browser's token always counts. With @p pairing_required off, a request without one
+/// counts only when its Host addresses the device directly: pairing is what stops DNS
+/// rebinding, so the Host check takes its place. Forwarding headers never feed it: a
+/// rebound page is same-origin and may set them.
+TouchPairing touch_pairing(bool pairing_required, bool token_paired, const std::string& host,
+                           const std::string& device_hostname);
 
 /// The host a reverse proxy in front of the installer's nginx route says the browser
 /// addressed: the first `X-Forwarded-Host` entry, else the `host=` of the first
@@ -72,13 +99,13 @@ std::string trusted_forwarded_host(bool behind_nginx, const std::string& x_forwa
 
 /// Whether a touch POST may drive the screen. Pure. @p origin may be empty (a
 /// same-origin request from some browsers); when present its host:port must be
-/// @p host or a non-empty @p forwarded_host (from trusted_forwarded_host). Pairing is
-/// only consulted in @p lan_mode: behind nginx, auth_request already authenticated the
-/// request.
+/// @p host or a non-empty @p forwarded_host (from trusted_forwarded_host). @p pairing
+/// (from touch_pairing) is only consulted in @p lan_mode: behind nginx, auth_request
+/// already authenticated the request.
 TouchGate check_touch_request(bool control_allowed, bool lan_mode, const std::string& content_type,
                               const std::string& x_helix_touch, const std::string& origin,
                               const std::string& host, const std::string& forwarded_host,
-                              bool paired);
+                              TouchPairing pairing);
 
 /**
  * @brief Pairing for a screen server that faces the LAN.
